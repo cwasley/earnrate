@@ -960,8 +960,8 @@ struct WalletHome: Decodable {
     struct TripTodo: Decodable, Hashable {
         let flag: String
         let title: String // "Your trip to Japan"
-        let detail: String // "Mar 12 to 22"
-        let when: String // "Starts in 12 days"
+        let detail: String? // "Mar 12 to 22", before it leaves
+        let when: String // "Starts in 12 days", "Through Mar 22"
     }
 
     struct ReminderOffer: Decodable, Hashable {
@@ -1601,6 +1601,7 @@ struct Trip: Decodable {
         let `where`: String
         let more: String
         let moreTitle: String
+        let find: String
         let when: String
         let leave: String
         let back: String

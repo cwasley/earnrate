@@ -6932,6 +6932,7 @@ export type TripSheet = {
   where: string
   more: string
   moreTitle: string
+  find: string // the search field's hint over every place
   when: string
   leave: string
   back: string
@@ -6968,6 +6969,7 @@ const TRIP = {
     where: 'Where',
     more: 'More',
     moreTitle: 'Where to?',
+    find: 'Find a country',
     when: 'When',
     leave: 'Leave',
     back: 'Back',
@@ -7344,7 +7346,8 @@ function tripSheet(): TripSheet {
 export type TripTodo = {
   flag: string
   title: string // "Your trip to Japan"
-  detail: string // "Mar 12 to 22"
+  // "Mar 12 to 22" before it leaves; during it `when` says the back day.
+  detail: string | null
   when: string // "Starts in 12 days", "Through Mar 22"
 }
 
@@ -7356,7 +7359,7 @@ function tripTodo(raw: unknown, today: string): TripTodo | null {
   return {
     flag: flagOf(trip.country.code),
     title: TRIP.todoTitle(tripPlaceWords(trip.country)),
-    detail: tripWhen(trip.from, trip.to, today),
+    detail: trip.from > today ? tripWhen(trip.from, trip.to, today) : null,
     when:
       trip.from > today
         ? TRIP.todoWhen(daysBetween(today, trip.from))
@@ -11001,11 +11004,19 @@ function renewalNotice(
 const REMINDER_MONTHS = 2
 const REMINDERS_KEPT = 24
 
-// An activation's title names its quarter only until the quarter starts, so
-// its id keeps only the places. Ids saved as arrived by earlier builds go
-// through this too, or a reminder that arrived would be sent again. The id
-// must still end with the due date: the app forgets arrived ids by it.
-const stableReminderId = (id: string) => id.replace(/-Activate .*?bonus: /, '-')
+// An activation's id keeps only its first place: the title's quarter and
+// the rest of its list ("and 1 more" in earlier builds, commas when a place
+// has "and" in its name) change, but the list always starts with it. Ids
+// saved as arrived by earlier builds go through this too, or a reminder
+// that arrived would be sent again. The id must still end with the due
+// date: the app forgets arrived ids by it.
+const stableReminderId = (id: string) => {
+  const kept = id.replace(/-Activate .*?bonus: /, '-')
+  if (!kept.startsWith('activate-')) return kept
+  const due = kept.slice(-11)
+  const first = kept.slice(0, -11).split(', ')[0]?.split(' and ')[0] ?? ''
+  return `${first}${due}`
+}
 
 // The dated to-do items worth a reminder: this month's, and those the next
 // months bring (next month's credits, next quarter's activation), soonest

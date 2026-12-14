@@ -89,6 +89,21 @@ function tripArgs(country: string, from: number, to: number): string[] {
   return ['-EarnrateTrip', `${country}:${day(from)}:${day(to)}:remind`]
 }
 
+// A trip saved before this launch whose back day was yesterday, as
+// `TripStore` stores it (`savedTrip`, a launch argument as plist data), so
+// the launch forgets it the way a phone does the day after a trip.
+function endedTripArgs(): string[] {
+  const day = (n: number) => {
+    const d = new Date(Date.now() + n * 86_400_000)
+    return `${String(d.getFullYear())}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+  }
+  const trip = { country: 'JP', from: day(-10), to: day(-1), remind: true }
+  return [
+    '-savedTrip',
+    `<${Buffer.from(JSON.stringify(trip)).toString('hex')}>`,
+  ]
+}
+
 type WalletName = 'empty' | 'one' | 'nine' | 'smoke' | 'trip'
 
 // Every screen `-EarnrateOpen` reaches (AppModel.openForScreenshot), with
@@ -185,6 +200,20 @@ export const SCREENS: Screen[] = [
     wallet: 'trip',
     wait: 8,
     args: tripArgs('JP', 10, 20),
+  },
+  {
+    name: 'wallet-trip-todo-now',
+    open: 'wallet:todo',
+    wallet: 'trip',
+    wait: 8,
+    args: tripArgs('JP', -2, 5),
+  },
+  {
+    name: 'trip-ended',
+    open: 'travel',
+    wallet: 'trip',
+    wait: 8,
+    args: endedTripArgs(),
   },
   { name: 'protection-phone', open: 'protection:phone' },
   { name: 'protection-rental', open: 'protection:rental' },

@@ -151,13 +151,23 @@ import SwiftUI
         Day.date(trip.to).flatMap { Calendar.current.date(byAdding: .day, value: 1, to: Calendar.current.startOfDay(for: $0)) }
     }
 
-    // At launch, in the foreground and when the trip is saved: on for a
-    // trip abroad's days when no lookup has found the phone in the last
-    // day, off once that trip is over, removed or moved. Never on for a
-    // trip turned off by hand during it.
-    func followTrip(now: Date = .now) {
+    // At launch, in the foreground, at midnight and when the trip is saved:
+    // on for a trip abroad's days when no lookup has found the phone in the
+    // last day, off once that trip is over, removed or moved. Never on for a
+    // trip turned off by hand during it. `was`, the trip as saved before:
+    // edited while under way and still under way in the same country, it's
+    // the same trip, so abroad mode stays as it was, ending on the new back
+    // day.
+    func followTrip(now: Date = .now, was: SavedTrip? = nil) {
         let trip = Self.tripNow(now)
         var changed = false
+        if let was, let trip, was.country == trip.country, was.now(Day.text(now)) {
+            if byTrip == was.key {
+                byTrip = trip.key
+                if stored, until != nil { until = Self.after(trip) }
+            }
+            if tripDeclined == was.key { tripDeclined = trip.key }
+        }
         if let key = byTrip, trip?.key != key {
             if stored, until != nil {
                 stored = false

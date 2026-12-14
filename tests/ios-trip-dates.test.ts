@@ -214,7 +214,11 @@ describe("My wallet's To do row for a trip", () => {
       when: 'Starts in 14 days',
     })
     expect(row('2027-03-11')?.when).toBe('Starts tomorrow')
-    expect(row('2027-03-12')?.when).toBe('Through Mar 22')
+    expect(row('2027-03-11')?.detail).toBe('Mar 12 to 22')
+    expect(row('2027-03-12')).toMatchObject({
+      detail: null,
+      when: 'Through Mar 22',
+    })
     expect(row('2027-03-22')?.when).toBe('Through Mar 22')
     expect(row('2027-03-23')).toBeNull()
     expect(row('2027-03-01', { ...JAPAN, country: 'NL' })?.title).toBe(

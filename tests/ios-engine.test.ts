@@ -1995,7 +1995,9 @@ describe('phase 2: widgets, Siri, Spotlight and reminders', () => {
     })
     expect(
       walletHome({ wallet, today }).todo.map((row) => row.title),
-    ).toContain('Activate bonus: grocery stores, restaurants and 1 more')
+    ).toContain(
+      'Activate bonus: grocery stores, restaurants and American Red Cross',
+    )
   })
 
   test('a credit reminder named for several stores is titled without them', () => {
@@ -2164,13 +2166,22 @@ describe('phase 2: widgets, Siri, Spotlight and reminders', () => {
         .todo.filter((t) => t.focus === 'activations')
         .map((t) => [t.title, t.when])
     expect(rows('2026-11-19')).toEqual([
-      ['Activate bonus: grocery stores, restaurants and 1 more', 'by Dec 14'],
+      [
+        'Activate bonus: grocery stores, restaurants and American Red Cross',
+        'by Dec 14',
+      ],
     ])
     expect(rows('2026-12-14')).toEqual([
-      ['Activate bonus: grocery stores, restaurants and 1 more', 'by Dec 14'],
+      [
+        'Activate bonus: grocery stores, restaurants and American Red Cross',
+        'by Dec 14',
+      ],
     ])
     expect(rows('2026-12-15')).toEqual([
-      ['Activate Q1 2027 bonus: grocery stores and 1 more', 'by Mar 14, 2027'],
+      [
+        'Activate Q1 2027 bonus: grocery stores and select streaming services',
+        'by Mar 14, 2027',
+      ],
     ])
     const opens = reminders({ wallet, today: '2026-11-19' }).reminders.find(
       (r) => r.title === 'Activate your Q1 2027 bonus',
@@ -2365,6 +2376,44 @@ describe('reminders for picks at the bank and activations that count late', () =
         ],
       }).mornings,
     ).toEqual([])
+    expect(
+      reminders({
+        wallet: flex,
+        today: '2027-03-11',
+        sent: [
+          'activate-chase-freedom-flex-grocery stores and 1 more-2027-03-14',
+        ],
+      }).mornings,
+    ).toEqual([])
+  })
+
+  test('an activation reminder an earlier build sent stays sent when a place\'s name has "and" in it', () => {
+    const renamed = structuredClone(catalog)
+    for (const k of renamed.categories)
+      if (k.id === 'dining') k.name = 'Bars and nightclubs'
+    for (const m of renamed.merchants.seed)
+      if (m.id === 'american-red-cross') m.name = 'Red Cross'
+    useCatalog(renamed)
+    try {
+      expect(
+        walletHome({ wallet: flex, today: '2026-12-12' })
+          .todo.filter((t) => t.focus === 'activations')
+          .map((t) => t.title),
+      ).toEqual([
+        'Activate bonus: grocery stores, Red Cross, bars and nightclubs',
+      ])
+      expect(
+        reminders({
+          wallet: flex,
+          today: '2026-12-12',
+          sent: [
+            'activate-chase-freedom-flex-Activate bonus: grocery stores, Red Cross and 1 more-2026-12-14',
+          ],
+        }).mornings.map((m) => m.on),
+      ).toEqual(['2026-12-15', '2027-03-11'])
+    } finally {
+      useCatalog(catalog)
+    }
   })
 
   test('a morning with one thing to tell reads as that thing, never "1 things due"', () => {

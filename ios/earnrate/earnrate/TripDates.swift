@@ -28,22 +28,30 @@ struct SavedTrip: Codable, Equatable {
     private(set) var trip: SavedTrip?
     private static let key = "savedTrip"
 
+    // Never through `save` here: abroad mode's `followTrip` reads `shared`,
+    // which is still being made, and that traps. `AppModel.start` runs
+    // `followTrip` right after.
     private init() {
-        trip = UserDefaults.standard.data(forKey: Self.key).flatMap { try? JSONDecoder().decode(SavedTrip.self, from: $0) }
-        dropIfOver()
+        let stored = UserDefaults.standard.data(forKey: Self.key).flatMap { try? JSONDecoder().decode(SavedTrip.self, from: $0) }
+        if let stored, stored.to < Day.text(.now) {
+            UserDefaults.standard.removeObject(forKey: Self.key)
+        } else {
+            trip = stored
+        }
     }
 
     // What the engine is given: the trip, or nothing.
     var field: Any { trip?.fields ?? NSNull() }
 
     func save(_ next: SavedTrip?) {
+        let was = trip
         trip = next
         if let next {
             UserDefaults.standard.set(try? JSONEncoder().encode(next), forKey: Self.key)
         } else {
             UserDefaults.standard.removeObject(forKey: Self.key)
         }
-        AbroadMode.shared.followTrip()
+        AbroadMode.shared.followTrip(was: was)
     }
 
     // The day after its back day a trip is over, and forgotten.
@@ -280,14 +288,36 @@ struct TripDatesSheet: View {
     }
 }
 
-// Every place behind More, by name; a tap picks it and goes back.
+// Every place behind More, by name, with a search field over them; a tap
+// picks one and goes back.
 private struct TripCountryList: View {
     let sheet: Trip.Sheet
     @Binding var picked: String?
     let close: () -> Void
+    @State private var query = ""
+
+    private var shown: [Trip.Country] {
+        let q = Self.plain(query)
+        return q.isEmpty ? sheet.all : sheet.all.filter { c in
+            Self.names(c).contains { Self.plain($0).localizedStandardContains(q) }
+        }
+    }
+
+    // Found by its listed name ("U.K."), its full English name ("United
+    // Kingdom") or one of these, dots or none.
+    private static let alsoCalled = ["GB": ["England", "Scotland", "Wales", "Britain", "Northern Ireland"]]
+    private static let english = Locale(identifier: "en_US")
+
+    private static func names(_ c: Trip.Country) -> [String] {
+        [c.name] + [english.localizedString(forRegionCode: c.code)].compactMap { $0 } + (alsoCalled[c.code] ?? [])
+    }
+
+    private static func plain(_ text: String) -> String {
+        text.replacingOccurrences(of: ".", with: "").trimmingCharacters(in: .whitespaces)
+    }
 
     var body: some View {
-        List(sheet.all) { c in
+        List(shown) { c in
             Button {
                 picked = c.code
                 close()
@@ -308,28 +338,46 @@ private struct TripCountryList: View {
             .buttonStyle(.plain)
             .accessibilityAddTraits(picked == c.code ? [.isSelected] : [])
         }
+        .overlay {
+            if shown.isEmpty { ContentUnavailableView.search(text: query) }
+        }
         .navigationTitle(sheet.moreTitle)
         .navigationBarTitleDisplayMode(.inline)
+        .searchHintColor(sheet.find)
+        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: sheet.find)
+        .autocorrectionDisabled()
     }
 }
 
 // My wallet's To do row for a trip: a tap opens the trip page.
 struct TripTodoRow: View {
+    @Environment(\.dynamicTypeSize) private var size
     let trip: WalletHome.TripTodo
 
     var body: some View {
         RowLink(value: Route.travel) {
-            HStack(alignment: .top, spacing: 12) {
+            // At accessibility sizes the flag outgrows a fixed column, so it
+            // goes above the words, as other To do rows' art does.
+            let layout = size.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
+                : AnyLayout(HStackLayout(alignment: .top, spacing: 12))
+            layout {
                 Text(trip.flag)
                     .font(.title3)
-                    .frame(width: 32)
+                    .frame(width: size.isAccessibilitySize ? nil : 32)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(trip.title)
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(Color.primary)
-                    Text("\(Text(trip.detail).foregroundStyle(Color.inkSecondary)) · \(Text(trip.when).foregroundStyle(Color.caution))")
-                        .font(.footnote)
+                    Group {
+                        if let detail = trip.detail {
+                            Text("\(Text(detail).foregroundStyle(Color.inkSecondary)) · \(Text(trip.when).foregroundStyle(Color.caution))")
+                        } else {
+                            Text(trip.when).foregroundStyle(Color.caution)
+                        }
+                    }
+                    .font(.footnote)
                 }
                 .fixedSize(horizontal: false, vertical: true)
             }

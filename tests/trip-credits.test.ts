@@ -93,6 +93,36 @@ describe('trip_credits', () => {
     ])
   })
 
+  test('a store or kind named only inside another word names nothing', () => {
+    const quoted = (quote: string): Catalog => ({
+      ...withTags([
+        {
+          card: 'amex-gold',
+          credit: 'uber-cash',
+          books: ['transit.rideshare'],
+        },
+      ]),
+      cards: real.cards.map((c) =>
+        c.id === 'amex-gold'
+          ? {
+              ...c,
+              evidence: [
+                ...c.evidence.filter((e) => e.rule !== 'uber-cash'),
+                { rule: 'uber-cash', url: c.evidence[0]?.url ?? '', quote },
+              ],
+            }
+          : c,
+      ),
+    })
+    const named = (quote: string) =>
+      catalogProblems(quoted(quote)).filter((p) =>
+        p.endsWith('no quote for the credit names transit.rideshare'),
+      )
+    expect(named('use it in the Uberish app for ridesharers')).toHaveLength(1)
+    expect(named('use it in the Uber app')).toEqual([])
+    expect(named('good for taxis')).toEqual([])
+  })
+
   test('only in the U.S. needs a quote that says so', () => {
     expect(tagProblems([{ ...hotel, us_only: true }])).toEqual([
       'perks trip_credits chase-sapphire-preferred chase-travel-hotels: no quote for the credit names the U.S.',

@@ -116,7 +116,19 @@ struct TravelView: View {
         List {
             if there {
                 Section {
-                    ThereRow(trip: trip)
+                    // A saved trip's dates open from here: the dates row
+                    // isn't shown while the switch is on.
+                    if trip.saved != nil {
+                        Button { editing = true } label: {
+                            ThereRow(trip: trip)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityHint(trip.sheet.title)
+                    } else {
+                        ThereRow(trip: trip)
+                    }
                 }
                 .listRowBackground(Color("AccentColor").opacity(0.14))
             } else {
