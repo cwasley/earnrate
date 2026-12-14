@@ -11003,10 +11003,18 @@ const REMINDER_MONTHS = 2
 const REMINDERS_KEPT = 24
 
 // An activation's title names its quarter only until the quarter starts, so
-// its id keeps only the places. Ids saved as arrived by earlier builds go
-// through this too, or a reminder that arrived would be sent again. The id
-// must still end with the due date: the app forgets arrived ids by it.
-const stableReminderId = (id: string) => id.replace(/-Activate .*?bonus: /, '-')
+// its id keeps only the places, and of those only what comes before the
+// last "and": earlier builds counted a last place ("and 1 more") that the
+// title now names. Ids saved as arrived by earlier builds go through this
+// too, or a reminder that arrived would be sent again. The id must still
+// end with the due date: the app forgets arrived ids by it.
+const stableReminderId = (id: string) => {
+  const kept = id.replace(/-Activate .*?bonus: /, '-')
+  if (!kept.startsWith('activate-')) return kept
+  const due = kept.slice(-11)
+  const cut = kept.lastIndexOf(' and ', kept.length - 11)
+  return cut < 0 ? kept : `${kept.slice(0, cut)}${due}`
+}
 
 // The dated to-do items worth a reminder: this month's, and those the next
 // months bring (next month's credits, next quarter's activation), soonest
