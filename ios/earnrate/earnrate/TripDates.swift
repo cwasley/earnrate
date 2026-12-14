@@ -315,14 +315,20 @@ private struct TripCountryList: View {
 
 // My wallet's To do row for a trip: a tap opens the trip page.
 struct TripTodoRow: View {
+    @Environment(\.dynamicTypeSize) private var size
     let trip: WalletHome.TripTodo
 
     var body: some View {
         RowLink(value: Route.travel) {
-            HStack(alignment: .top, spacing: 12) {
+            // At accessibility sizes the flag outgrows a fixed column, so it
+            // goes above the words, as other To do rows' art does.
+            let layout = size.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
+                : AnyLayout(HStackLayout(alignment: .top, spacing: 12))
+            layout {
                 Text(trip.flag)
                     .font(.title3)
-                    .frame(width: 32)
+                    .frame(width: size.isAccessibilitySize ? nil : 32)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(trip.title)
