@@ -24,7 +24,7 @@ welcome_offer:
   spend: 0
   months: 1
   not_with: [td-bank-nordstrom-visa]
-  note: A $40 Nordstrom Note, not a statement credit, for applying and getting approved for a new Nordstrom credit card. No purchase is required; the Note posts to the Nordy Club account 7-10 business days after approval. Current and previous Nordstrom credit cardmembers and Nordstrom employees are not eligible.
+  note: A $40 Nordstrom Note for applying and getting approved for a new Nordstrom credit card. No purchase is required. The Note can take 7-10 business days after approval to reach the Nordy Club account, and can't be used as a statement credit or payment. Current and previous Nordstrom credit cardmembers and Nordstrom employees are not eligible.
 rules:
   - id: nordstrom
     match: { merchants: [nordstrom] }
