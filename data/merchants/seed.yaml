@@ -339,7 +339,12 @@
     category: dining.fast_food,
   }
 - { id: doordash, name: DoorDash, domains: [doordash.com], category: dining }
-- { id: uber-eats, name: Uber Eats, aliases: [ubereats], category: dining }
+- {
+    id: uber-eats,
+    name: Uber Eats,
+    aliases: [ubereats, uber eat],
+    category: dining,
+  }
 - { id: olive-garden, name: Olive Garden, category: dining }
 - { id: applebees, name: "Applebee's", aliases: [applebees], category: dining }
 - {

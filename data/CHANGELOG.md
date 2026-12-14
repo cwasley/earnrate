@@ -2,6 +2,10 @@
 
 Every change to card rules, merchants, categories or currencies under `data/`. Bump `data/VERSION` (`YYYY.MM.DD`, plus `.N` for a second release on the same day) and add a section here in the same commit, with the same release's entries in `data/changes.yaml` (the structured record, each change tagged by cause). Each row cites the issuer page the new value came from.
 
+## 2026.12.13.2
+
+Two names for stores earnrate already knows. "Uber Eat" finds Uber Eats (`uber-eats`); it had matched Uber, the start of the name, so it was answered as a ride. "Wholefoods" as one word finds Whole Foods Market (`whole-foods`), which answers took for an unknown store. No rate, credit or offer changed.
+
 ## 2026.12.13.1
 
 Capital One Travel (`capital-one-travel`), Citi Travel (`citi-travel`) and Bilt Travel (`bilt-travel`) now have an entry for the whole site in `data/travel-sites.yaml`, saying what each sells: flights, hotels and car rentals. None of the three banks' pages says the site sells cruises (Capital One Travel's [terms](https://travel.capitalone.com/terms-of-service/) have sections for flights, hotels, vacation rentals, packages, rental cars and activities; Citi Travel's [FAQ](https://www.citi.com/citi-partner/cititravel/login) says hotels, flights, car rentals and attractions; Bilt's help articles say flights, hotels and rental cars; all read in a browser on 2026-12-13), so a cruise line booked through one of them, such as "Carnival through Capital One Travel", is now an unknown store answered as a guess, as "cruise through Citi Travel" already was. It had been answered as the site itself, "a sure answer", at the site's rate. Vacation rentals, activities and attractions have no category of their own, so they aren't listed.

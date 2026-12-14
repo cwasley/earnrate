@@ -6801,3 +6801,20 @@ describe('#54 a brand or kind booked through a travel site, and a bare travel si
     },
   )
 })
+
+describe('#55 names typed loosely, and a brand booked through a travel site', () => {
+  goldenTest.each([
+    ['uber eat', 'uber-eats', 'dining'],
+    ['Uber Eat', 'uber-eats', 'dining'],
+    ['uber eats', 'uber-eats', 'dining'],
+    ['uber', 'uber', 'transit.rideshare'],
+    ['wholefoods', 'whole-foods', 'grocery.supermarket'],
+  ])('#55a "%s" is %s', (typed, id, category) => {
+    const r = resolveMerchant(catalog, typed, null)
+    expect([r.merchantId, r.category, r.confidence]).toEqual([
+      id,
+      category,
+      'high',
+    ])
+  })
+})

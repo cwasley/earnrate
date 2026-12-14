@@ -157,7 +157,7 @@
 - id: whole-foods
   name: Whole Foods Market
   # WHOLEFDS is how it appears on card statements.
-  aliases: [whole foods, wholefds]
+  aliases: [whole foods, wholefoods, wholefds]
   domains: [wholefoodsmarket.com]
   category: grocery.supermarket
   likely_mcc: 5411
