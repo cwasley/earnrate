@@ -120,12 +120,12 @@ describe('a kind of booking named with a travel site', () => {
     expect(resolved(text)).toBe(id)
   })
 
-  test.each([
-    ['pizza through Chase Travel', null],
-    ['airbnb through Chase Travel', 'airbnb'],
-  ])('%s is not taken for a booking there', (text, id) => {
-    expect(resolved(text)).toBe(id)
-  })
+  test.each([['pizza through Chase Travel', null]])(
+    '%s is not taken for a booking there',
+    (text, id) => {
+      expect(resolved(text)).toBe(id)
+    },
+  )
 })
 
 describe('a kind of booking a site books, in another word than its own', () => {
@@ -398,17 +398,13 @@ describe('every travel site, named with every word for a kind of booking', () =>
 
 describe('a store that is booked on one travel site, named with another', () => {
   test.each([
-    'Chase Travel airbnb',
-    'Chase Travel airbnb stay',
-    'Capital One Travel airbnb',
-    'Citi Travel airbnb stays',
-  ])('%s is the store, as with "through"', (text) => {
+    ['Chase Travel airbnb', 'chase-travel', 'high'],
+    ['Chase Travel airbnb stay', 'chase-travel', 'high'],
+    ['Capital One Travel airbnb', null, 'low'],
+    ['Citi Travel airbnb stays', null, 'low'],
+  ])('%s is %s, as with "through"', (text, id, confidence) => {
     const r = resolvePlace(catalog, text, null)
-    expect([r.merchantId, r.category, r.confidence]).toEqual([
-      'airbnb',
-      'travel',
-      'high',
-    ])
+    expect([r.merchantId, r.confidence]).toEqual([id, confidence])
   })
 
   test('American Express Travel airbnb is its Airbnb booking', () => {
@@ -510,7 +506,6 @@ describe('a brand or a kind of booking named with a travel site or agency', () =
     ['pizza through Chase Travel', null],
     ['Hilton', 'hilton'],
     ['Hilton with Chase Travel credit', 'hilton'],
-    ['airbnb through Chase Travel', 'airbnb'],
   ])('%s is answered as before', (text, id) => {
     const r = resolvePlace(catalog, text, null)
     expect([r.merchantId, r.bookedThrough]).toEqual([id, undefined])
@@ -663,7 +658,13 @@ describe('a brand or a kind of booking named with a travel site or agency', () =
         const text = `${brand.name} through ${site}`
         const r = resolvePlace(catalog, text, null)
         if (r.merchantId === null && r.bookedThrough === undefined) {
-          if (listed) listedUnknown++
+          const covered = own?.books.some(
+            (c) =>
+              c === 'travel' ||
+              brand.category === c ||
+              brand.category.startsWith(`${c}.`),
+          )
+          if (listed && covered !== true) listedUnknown++
           else unknown.push(text)
           continue
         }
@@ -681,6 +682,33 @@ describe('a brand or a kind of booking named with a travel site or agency', () =
     expect(listedUnknown).toBeGreaterThan(0)
     expect(unknown).toEqual([])
     expect(otherKind).toEqual([])
+  })
+
+  test('a vacation rental site or travel agency through any site is never answered as booked with it', () => {
+    const brands = [
+      ...catalog.merchants.overrides,
+      ...catalog.merchants.seed,
+    ].filter(
+      (m) =>
+        m.kind === undefined &&
+        m.category === 'travel' &&
+        !(catalog.travelSites ?? []).some((s) => s.merchant === m.id),
+    )
+    const sites = [...new Set((catalog.travelSites ?? []).map((s) => s.site))]
+    const direct: string[] = []
+    let checked = 0
+    for (const site of sites) {
+      const own = resolvePlace(catalog, site, null).merchantId
+      for (const brand of brands) {
+        if (brand.id === own) continue
+        const text = `${brand.name} through ${site}`
+        if (resolvePlace(catalog, text, null).merchantId === brand.id)
+          direct.push(text)
+        checked++
+      }
+    }
+    expect(checked).toBeGreaterThan(100)
+    expect(direct).toEqual([])
   })
 
   test.each([

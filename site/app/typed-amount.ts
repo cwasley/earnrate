@@ -1,4 +1,5 @@
 import { splitPurchaseText } from '../../src/merchants/resolve.ts'
+import type { Catalog } from '../../src/schema/catalog.ts'
 
 const DOLLARS = String.raw`\$?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{1,2})?`
 // After other words only, as splitPurchaseText reads a trailing amount.
@@ -11,7 +12,10 @@ export const negativeAmountText = (typed: string) =>
   `An amount can't be negative (${typed}).`
 export const ZERO_AMOUNT_TEXT = 'The amount must be more than $0.'
 
-export function askedPurchase(text: string): {
+export function askedPurchase(
+  catalog: Catalog,
+  text: string,
+): {
   merchant: string
   amount: number | null
   problem: string | null
@@ -20,11 +24,11 @@ export function askedPurchase(text: string): {
   if (negative) {
     const rest = text.trim().slice(0, negative.index)
     return {
-      ...splitPurchaseText(rest),
+      ...splitPurchaseText(catalog, rest),
       problem: negativeAmountText(negative[1] ?? ''),
     }
   }
-  const asked = splitPurchaseText(text)
+  const asked = splitPurchaseText(catalog, text)
   return {
     ...asked,
     problem:
