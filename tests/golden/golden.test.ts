@@ -3381,7 +3381,7 @@ describe('#40 keep or replace a fee card', () => {
         /^With a Robinhood Gold membership, Robinhood Gold adds about \$[\d,]+ a year after its fee\.$/,
       )
       const usaa: unknown = expect.stringMatching(
-        /^With a USAA membership, USAA Eagle Adapt Visa adds about \$[\d,]+ a year after its fee; /,
+        /^With a USAA membership, USAA Eagle Adapt Visa adds about \$[\d,]+ a year after its fee\.$/,
       )
       expect(k.members).toEqual([
         robinhood,
@@ -3396,7 +3396,7 @@ describe('#40 keep or replace a fee card', () => {
           { memberships: ['verizon-account'] },
         ),
       )
-      expect(member.members).toEqual([robinhood])
+      expect(member.members).toEqual([robinhood, usaa])
     },
   )
 

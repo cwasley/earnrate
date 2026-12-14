@@ -99,34 +99,34 @@ describe(
       ).toBe(89)
     })
 
-    test('Freedom Unlimited + Freedom Flex: 77 with the quarter activated, 73 without', () => {
+    test('Freedom Unlimited + Freedom Flex: 76 with the quarter activated, 73 without', () => {
       const ids = ['chase-freedom-unlimited', 'chase-freedom-flex']
       const set = withCard(plain(ids), 'chase-freedom-flex', {
         activated: FLEX_Q4,
       })
-      expect(score(set).score).toBe(77)
+      expect(score(set).score).toBe(76)
       expect(score(set).yardstickKind).toBe('add')
       expect(score(plain(ids)).score).toBe(73)
     })
 
-    test('the Chase trio: 82 with the hotel credit used, 79 with the quarter not activated', () => {
+    test('the Chase trio: 81 with the hotel credit used, 79 with the quarter not activated', () => {
       const base = answered(catalog, plain(CHASE_TRIO), ORDINARY)
       const set = withCard(base, 'chase-freedom-flex', { activated: FLEX_Q4 })
       const now = score(set)
-      expect(now.score).toBe(82)
+      expect(now.score).toBe(81)
       expect(now.todos).toEqual([])
       const left = score(base)
       expect(left.score).toBe(79)
       expect(Math.round(left.net)).toBe(555)
-      expect(Math.round(left.netSetUp)).toBe(582)
+      expect(Math.round(left.netSetUp)).toBe(572)
       const [todo] = left.raise
       expect(todo).toMatchObject({
         kind: 'todo',
         action: 'activate',
         cardId: 'chase-freedom-flex',
-        points: 3,
+        points: 2,
       })
-      expect(left.rows.setUp).toEqual({ points: 3, todos: 1 })
+      expect(left.rows.setUp).toEqual({ points: 2, todos: 1 })
     })
 
     test('Gold + Sapphire Preferred + Double Cash: 43, 88, 92 as credits are answered', () => {

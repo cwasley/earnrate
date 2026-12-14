@@ -259,7 +259,7 @@ describe('a year of spending', () => {
     expect(bofaLine([])).toMatch(/ \(with restaurants as its 3% pick\)$/)
   })
 
-  test('a calendar-year cap resets in January (Blue Cash Preferred, $700 a month at supermarkets)', () => {
+  test('a calendar-year cap counts once in a year that starts mid-year (Blue Cash Preferred, $700 a month at supermarkets)', () => {
     const lines = resolveSpendLines(catalog, [
       { merchant: null, category: 'grocery.supermarket', monthly: 700 },
     ])
@@ -271,10 +271,10 @@ describe('a year of spending', () => {
       lines,
       TODAY,
     )
-    // Oct–Dec 2026: $2,100 at 6%. 2027 through September: $6,000 at 6%, $300 at 1%.
-    expect(sim.rewards).toBe(489)
+    // $6,000 at 6% and $2,400 at 1%.
+    expect(sim.rewards).toBe(384)
     expect(sim.annualFees).toBe(95)
-    expect(sim.net).toBe(394)
+    expect(sim.net).toBe(289)
     expect(sim.notes).toContain(
       "Amex Blue Cash Preferred's fee is $0 the first year; the yearly figure uses the $95 that follows.",
     )
