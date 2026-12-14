@@ -164,6 +164,9 @@ struct TripDatesSheet: View {
     private var today: Date { Calendar.current.startOfDay(for: .now) }
     // A trip under way keeps the day it left.
     private var earliest: Date { min(today, saved.flatMap { Day.date($0.from) } ?? today) }
+    // The reminder comes the morning before the trip leaves, so a trip
+    // leaving today or already under way has none to offer.
+    private var canRemind: Bool { leave > today }
 
     var body: some View {
         NavigationStack {
@@ -188,15 +191,17 @@ struct TripDatesSheet: View {
                 }
 
                 Section {
-                    Toggle(isOn: Binding(get: { remind }, set: { setRemind($0) })) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(sheet.remind)
-                            Text(sheet.remindLine)
-                                .font(.footnote)
-                                .foregroundStyle(Color.inkSecondary)
+                    if canRemind {
+                        Toggle(isOn: Binding(get: { remind }, set: { setRemind($0) })) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(sheet.remind)
+                                Text(sheet.remindLine)
+                                    .font(.footnote)
+                                    .foregroundStyle(Color.inkSecondary)
+                            }
                         }
                     }
-                    if denied {
+                    if denied && canRemind {
                         VStack(alignment: .leading, spacing: 6) {
                             Text(sheet.remindOff)
                                 .font(.footnote)
@@ -325,7 +330,7 @@ struct TripDatesSheet: View {
 
     private func done() {
         guard let country else { return }
-        let trip = SavedTrip(country: country, from: Day.text(leave), to: Day.text(max(back, leave)), remind: remind)
+        let trip = SavedTrip(country: country, from: Day.text(leave), to: Day.text(max(back, leave)), remind: remind && canRemind)
         model.setTrip(trip)
         dismiss()
     }
