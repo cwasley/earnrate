@@ -13,7 +13,7 @@
           amex-delta-skymiles-platinum-business,
           amex-delta-skymiles-reserve-business,
         ]
-      summary: "The three Delta SkyMiles business cards from American Express are new: Gold Business, Platinum Business and Reserve Business. Answers for Delta, hotels, transit, shipping and other business spending can now name them, and the weekly source check reads their pages."
+      summary: 'The three Delta SkyMiles business cards from American Express are new: Gold Business, Platinum Business and Reserve Business. Answers for Delta, hotels, transit, shipping and other business spending can now name them, and the weekly source check reads their pages.'
 
 - version: '2026.12.13.3'
   date: 2026-12-13

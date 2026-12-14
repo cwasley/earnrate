@@ -143,7 +143,7 @@ evidence:
     url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/delta-skymiles-reserve/73819-9-0#offer-terms
     quote: 'can earn up to $250 in statement credits per calendar year when a Basic Card'
 todo:
-  - '1.5X on every purchase after $150,000 of eligible purchases in a calendar year, through December 31, can''t be expressed: earnrate has no rate that starts after a yearly spending total.'
+  - "1.5X on every purchase after $150,000 of eligible purchases in a calendar year, through December 31, can't be expressed: earnrate has no rate that starts after a yearly spending total."
   - MQD Boost ($1 Medallion Qualification Dollar per $10 of purchases each calendar year) can't be expressed, since it's a second per-dollar currency, not miles and not a one-time spend total.
   - Not tied to spending, so not modeled as milestones the $2,500 MQD Headstart each Medallion Qualification Year and the Companion Certificate each year after renewal.
   - Not modeled (perks, not miles per dollar) 15 Sky Club Visits a year, Centurion Lounge access and TakeOff 15 (15% off Delta award flights).
