@@ -2847,15 +2847,15 @@ describe('the answer options and the wallet extras', () => {
     expect(JSON.stringify(every)).not.toContain(ABROAD)
   })
 
-  test('a card whose foreign fee outweighs what it earns says what it costs, with no minus', () => {
+  test("a card whose foreign fee outweighs what it earns says what it costs, with no minus, and never as the row's figure", () => {
     const wallet = walletWith(['citi-double-cash', 'amex-blue-cash-everyday'])
     const situation = nextCard({ wallet, today }).situations.find(
       (s) => s.id === 'abroad',
     )
     expect([situation?.lead, situation?.value, situation?.rate]).toEqual([
       'Abroad:',
-      'Double Cash',
-      'Costs 1%',
+      'Double Cash · costs 1%',
+      null,
     ])
     const t = travel({ wallet, today })
     expect(t.best?.rate).toBe('Costs 1%')
@@ -6204,8 +6204,8 @@ describe('Next card situations', () => {
     expect([trip?.title, trip?.lead, trip?.value, trip?.rate]).toEqual([
       'A trip',
       'Abroad:',
-      'Double Cash',
-      'Costs 1%',
+      'Double Cash · costs 1%',
+      null,
     ])
     expect(rows.find((r) => r.id === 'phone')?.value).toBe('None of yours')
     const every = nextCard({ today }).situations

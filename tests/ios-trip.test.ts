@@ -43,10 +43,13 @@ describe('the trip page', () => {
     expect(a.tiles[1]?.credit).toBe('+ $100 credit')
     expect(a.rental).toBeNull()
     const hotels = a.notes.find((n) => n.key === 'travel.hotels')
+    expect(a.notes).toHaveLength(1)
     expect(hotels?.text).toBe(
-      'Chase Freedom Flex and Amex Gold also earn 5% on hotels.',
+      'Freedom Flex and Amex Gold also earn 5% on hotels.',
     )
-    expect(hotels?.why).toMatch(/^Chase Sapphire Preferred is named for its/)
+    expect(hotels?.why).toBe(
+      "Sapphire Preferred is named for its $100 hotel credit, which isn't used up. Once it is, the usual order comes back. Sapphire Preferred also earns 5% on flights.",
+    )
     expect(a.coverage.map((c) => [c.id, c.title, c.tag, c.line])).toEqual([
       [
         'rental',
@@ -54,7 +57,7 @@ describe('the trip page', () => {
         'Primary',
         'Chase Sapphire Preferred · up to $60,000',
       ],
-      ['phone', 'Phone', null, 'None on file for your cards'],
+      ['phone', 'Phone', null, 'None of your cards has it'],
     ])
     expect(
       a.credits.map((c) => [c.cardId, c.figure, c.name, c.detail]),
@@ -63,7 +66,7 @@ describe('the trip page', () => {
         'chase-sapphire-preferred',
         '$100',
         'Hotel credit',
-        'Chase Sapphire Preferred, through Chase Travel',
+        'Sapphire Preferred, through Chase Travel',
       ],
     ])
     expect(a.whileThere).toEqual([])
@@ -81,6 +84,10 @@ describe('the trip page', () => {
       'amex-gold',
     ])
     expect(t.picks).toHaveLength(5)
+    expect([t.yoursTitle, t.picksTitle]).toEqual([
+      'Your other cards abroad',
+      'Every card with no foreign fee',
+    ])
     expect([t.modeLabel, t.modeLine, t.bestTitle]).toEqual([
       "I'm abroad now",
       'Then every answer in the app counts foreign fees.',
@@ -144,6 +151,7 @@ describe('the trip page', () => {
     ])
     expect(a.pair?.line).toBe('No annual fee, no foreign fee, two networks.')
     expect(a.bookNote).toBe('No annual fee')
+    expect(a.notes).toEqual([])
     expect(names(a.tiles)).toEqual(['chase-freedom-flex', 'usbank-smartly'])
     expect(a.fee?.title).toBe('Highest rates, with an annual fee')
     expect(a.fee?.text).toBe('Flights 8% · Hotels 12%')
@@ -167,6 +175,36 @@ describe('the trip page', () => {
     expect(u.rental?.card?.id).toBe('usbank-smartly')
     expect(u.fee?.text).toBe('Flights 8% · Hotels 12% · Car rentals 12%')
     expect(u.whileThere.length).toBeGreaterThan(0)
+  })
+
+  test('a tie no credit settled gets no line under the tiles, and two other cards are both named', () => {
+    const plain = travel({
+      wallet: { cards: [{ id: 'chase-freedom-flex' }, { id: 'amex-gold' }] },
+      today,
+    }).trip.abroad
+    expect(plain.notes).toEqual([])
+    const two = travel({
+      wallet: {
+        cards: [
+          { id: 'capital-one-venture-x' },
+          { id: 'capital-one-venture-x-business' },
+          { id: 'citi-strata-premier' },
+        ],
+      },
+      today,
+    }).trip.us
+    expect(two.notes.map((n) => [n.key, n.text, n.why])).toEqual([
+      [
+        'travel.hotels',
+        'Strata Premier and Venture X Business also earn 10% on hotels.',
+        "Venture X is named for its $300 travel credit, which isn't used up. Venture X Business also earns 5% on flights.",
+      ],
+      [
+        'travel.car_rental',
+        'Strata Premier and Venture X Business also earn 10% on car rentals.',
+        "Venture X is named for its $300 travel credit, which isn't used up.",
+      ],
+    ])
   })
 
   test('the Next card row is "A trip", naming the best card abroad', () => {

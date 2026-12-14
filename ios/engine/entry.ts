@@ -6549,10 +6549,19 @@ function situationRows(
     {
       id: 'abroad',
       title: SITUATIONS.abroad,
-      value: abroad ? narrowName(c, abroad.cardId) : null,
+      // A cost is never the row's figure: it's said after the name, in the
+      // row's quiet text, as build 68 did.
+      value: abroad
+        ? costsBelowZero(abroad.effectiveReturnPct)
+          ? `${narrowName(c, abroad.cardId)} · ${returnWords(abroad.effectiveReturnPct)}`
+          : narrowName(c, abroad.cardId)
+        : null,
       art: abroad ? artOf(abroad.cardId) : null,
       lead: abroad ? SITUATIONS.abroadLead : null,
-      rate: abroad ? returnFigure(abroad.effectiveReturnPct) : null,
+      rate:
+        abroad && !costsBelowZero(abroad.effectiveReturnPct)
+          ? returnFigure(abroad.effectiveReturnPct)
+          : null,
     },
     plain('bills', BILLS.title),
     protection('phone'),
@@ -6658,7 +6667,7 @@ const TRAVEL = {
   bestTitle: 'Your best card abroad',
   allCharge: 'All of your cards charge a foreign fee',
   yoursTitle: 'Your other cards abroad',
-  picksTitle: 'No foreign fee · every card',
+  picksTitle: 'Every card with no foreign fee',
   noFee: 'No foreign fee',
   unknownFee: 'Fee not on file',
   howTitle: HOW_CALCULATED,
@@ -6824,7 +6833,8 @@ export type TripState = {
   bookNote: string | null // "No annual fee", with no cards saved
   tiles: TripBookView[] // flights and hotels
   rental: TripBookView | null // in the U.S.
-  // Under the tiles: who else earns the same, and why the pick was named.
+  // Under the tiles, and under the rental row: at most one line each, only
+  // where a credit moved the card named (`tripNote`).
   notes: { key: string; text: string; why: string | null }[]
   whyLabel: string
   fee: { title: string; text: string; picks: TripBookView[] } | null
@@ -6950,6 +6960,20 @@ function tripPack(
 
 const cardName = (cardId: string) => names().shortName(cardId)
 
+// At most one line under a group of bookings: only where a credit moved the
+// card named, that booking's "also" line, with the why behind "Why". A tie
+// the engine's order settled is said only inside that why.
+function tripNote(books: TripBooking[]): TripState['notes'] {
+  const moved = books.filter((b) => b.tie === 'credit' && b.why !== null)
+  const [first] = moved
+  if (first === undefined || first.also === null) return []
+  const why = [
+    ...new Set(moved.flatMap((b) => (b.why === null ? [] : [b.why]))),
+    ...books.flatMap((b) => (b === first || b.also === null ? [] : [b.also])),
+  ]
+  return [{ key: first.category, text: first.also, why: why.join(' ') }]
+}
+
 function tripState(p: TripPlan, held: Set<string>, how: string[]): TripState {
   const shown = p.abroad
     ? ['travel.flights', 'travel.hotels']
@@ -6995,9 +7019,10 @@ function tripState(p: TripPlan, held: Set<string>, how: string[]): TripState {
     bookNote: p.bookNote,
     tiles,
     rental: rental ? tripBook(rental, held) : null,
-    notes: books.flatMap((b) =>
-      b.also === null ? [] : [{ key: b.category, text: b.also, why: b.why }],
-    ),
+    notes: [
+      ...tripNote(books.filter((b) => b.category !== 'travel.car_rental')),
+      ...tripNote(books.filter((b) => b.category === 'travel.car_rental')),
+    ],
     whyLabel: TRIP.whyLabel,
     fee:
       feePicks.length > 0
@@ -7039,7 +7064,14 @@ function tripScreen(
   today: string,
 ): TripScreen {
   const plan = (country: string) =>
-    tripPlan(c, { wallet, country, today, dates: null, place: null })
+    tripPlan(c, {
+      wallet,
+      country,
+      today,
+      dates: null,
+      place: null,
+      nameOf: (id) => narrowName(c, id),
+    })
   return {
     title: TRIP.title,
     abroadLabel: TRIP.abroadLabel,

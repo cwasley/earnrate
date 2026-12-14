@@ -83,7 +83,7 @@ describe('#59 the trip page', () => {
         'Chase Freedom Flex and Amex Gold also earn 5% on hotels.',
       )
       expect(hotels?.why).toBe(
-        "Chase Sapphire Preferred is named for its $100 hotel credit, which isn't marked used. Once it is, the usual order comes back.",
+        "Chase Sapphire Preferred is named for its $100 hotel credit, which isn't used up. Once it is, the usual order comes back.",
       )
       expect(booking(p, 'travel.car_rental')?.pick?.cardId).toBe(
         'chase-sapphire-preferred',
@@ -285,7 +285,7 @@ describe('#59 the trip page', () => {
         expect(b?.tie).toBe('credit')
         expect(b?.credit?.creditId).toBe('capital-one-travel')
         expect(b?.why).toBe(
-          "Capital One Venture X Rewards is named for its $300 travel credit, which isn't marked used. Once it is, the usual order comes back.",
+          "Capital One Venture X Rewards is named for its $300 travel credit, which isn't used up. Once it is, the usual order comes back.",
         )
       }
 
@@ -423,9 +423,12 @@ describe('#59 the trip page', () => {
         expect(b?.pick?.cardId).toBe('capital-one-venture-x')
         expect(b?.tie).toBe('credit')
         expect(b?.why).toBe(
-          "Capital One Venture X Rewards is named for its $300 travel credit, which isn't marked used.",
+          "Capital One Venture X Rewards is named for its $300 travel credit, which isn't used up.",
         )
       }
+      expect(booking(p, 'travel.hotels')?.also).toBe(
+        'Citi Strata Premier and Capital One Venture X Business also earn 10% on hotels.',
+      )
 
       const next = plan(
         wallet([
