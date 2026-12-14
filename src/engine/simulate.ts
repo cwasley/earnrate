@@ -615,7 +615,7 @@ export function simulateWallet(
         const card = cards.find((c) => c.card.id === t.cardId)?.card
         return siteLineText(
           l.label,
-          shortCardName(card?.name ?? t.cardId),
+          card?.short_name ?? shortCardName(card?.name ?? t.cardId),
           t.reminder,
         )
       }),

@@ -370,10 +370,11 @@ export const bookedAsKindsText = (
 }
 
 // A simulated spending line where a card took some of it through its own
-// travel site: "Hotels: counts Capital One Venture X's rate only for hotels
-// booked through Capital One Travel."
+// travel site: "Hotels: counts the Capital One Venture X rate only for
+// hotels booked through Capital One Travel." No possessive, as in
+// `directBookingText` beside it: some short names can't take one cleanly.
 export const siteLineText = (line: string, card: string, reminder: string) =>
-  `${line}: counts ${possessive(card)} rate ${reminder.charAt(0).toLowerCase()}${reminder.slice(1)}`
+  `${line}: counts the ${card} rate ${reminder.charAt(0).toLowerCase()}${reminder.slice(1)}`
 const SITE_LINE = /^([^:]+): counts .+ rate /
 
 // Notes from several simulations, with the travel-site lines after the

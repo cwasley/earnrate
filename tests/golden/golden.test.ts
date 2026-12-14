@@ -5379,7 +5379,7 @@ describe('#48 a kind of travel counts each card’s own travel site', () => {
       expect(line('Other travel')?.through).toBeUndefined()
       expect(line('Other travel')?.returnPct).toBeCloseTo(2)
       expect(vx.notes).toContain(
-        "Hotels: counts Capital One Venture X Rewards' rate only for hotels booked through Capital One Travel.",
+        'Hotels: counts the Capital One Venture X rate only for hotels booked through Capital One Travel.',
       )
       const reserve = alone('chase-sapphire-reserve')
       expect(

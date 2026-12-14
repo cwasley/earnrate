@@ -152,17 +152,17 @@ describe('answer wording', () => {
   test('travel-site notes come after the rest, grouped by spending line', () => {
     expect(
       groupedNotes([
-        'Hotels: counts A rate only for hotels.',
+        'Hotels: counts the A rate only for hotels.',
         "B's fee is $0 the first year.",
-        'Flights: counts C rate only for flights.',
-        'Hotels: counts D rate only for hotels.',
+        'Flights: counts the C rate only for flights.',
+        'Hotels: counts the D rate only for hotels.',
         "B's fee is $0 the first year.",
       ]),
     ).toEqual([
       "B's fee is $0 the first year.",
-      'Hotels: counts A rate only for hotels.',
-      'Hotels: counts D rate only for hotels.',
-      'Flights: counts C rate only for flights.',
+      'Hotels: counts the A rate only for hotels.',
+      'Hotels: counts the D rate only for hotels.',
+      'Flights: counts the C rate only for flights.',
     ])
   })
 
