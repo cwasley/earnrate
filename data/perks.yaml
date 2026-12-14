@@ -1878,7 +1878,7 @@ brand_only:
         banana-republic-factory,
         athleta,
       ]
-    name: Gap brands
+    name: Gap
     evidence:
       - card: barclays-gap-encore-mastercard
         url: https://www.gap.com/customer-service/encore-program-credit-card-faq?cid=1099006
@@ -1894,7 +1894,7 @@ brand_only:
         quote: 'Points also can’t be used to make payments on an Encore Credit Card account.'
   - currency: tjx-rewards
     at: [tj-maxx, marshalls, homegoods, sierra, homesense]
-    name: TJX stores
+    name: TJX
     evidence:
       - card: tjx-rewards-platinum-mastercard
         url: https://apply.syf.com/cs/groups/public/documents/et_tcdoc/e045275.html
