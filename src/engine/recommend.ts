@@ -81,6 +81,7 @@ import {
   currencyName,
   brandOnlyBrand,
   brandOnlyFigure,
+  NONE_SPENDABLE,
   brandOnlyShort,
   figureAside,
   brandOnlyWhere,
@@ -300,7 +301,21 @@ const earning = (e: Entry): Earning => ({
   ...(e.cover === null ? {} : { cover: e.cover }),
 })
 
+// What rewards spendable only at another brand are worth there, as a
+// percent: 0 for any other card.
+const brandPct = (e: Entry) =>
+  e.valuation.onlyAt === null
+    ? 0
+    : e.evaluation.best.rate * (e.valuation.brandCents ?? 0)
+
+// Cards that earn the same here go by `byEarning`, except that rewards
+// spendable only at another brand go by what they're worth there first, so
+// "2% · TJX only" comes before "1% · Gap only".
 function compareEntries(a: Entry, b: Entry): number {
+  if (Math.abs(a.effectiveReturnPct - b.effectiveReturnPct) <= EPSILON) {
+    const byBrand = brandPct(b) - brandPct(a)
+    if (Math.abs(byBrand) > EPSILON) return byBrand
+  }
   return byEarning(earning(a), earning(b)) || a.card.id.localeCompare(b.card.id)
 }
 
@@ -2010,7 +2025,19 @@ export function recommend(
     notes.push(
       `${displayName(open.entry)} earns ${pct(open.entry.rateReturnPct)} here, ${percentagePoints(gap)} less than ${pct(best)}, and would help its welcome bonus (${toGo}). There's time to reach it with your usual spending, so this uses the higher rate.`,
     )
-  const chosen = leader ?? bonus?.entry ?? creditEntry ?? winner
+  // Every card earns rewards spendable only at another brand: none is the
+  // pick, however the ranking orders them.
+  const noneSpendable =
+    !leader &&
+    !bonus &&
+    !creditEntry &&
+    entries.length > 0 &&
+    entries.every(
+      (e) => e.valuation.onlyAt !== null && e.effectiveReturnPct <= EPSILON,
+    )
+  const chosen = noneSpendable
+    ? undefined
+    : (leader ?? bonus?.entry ?? creditEntry ?? winner)
   if (
     chosen &&
     merchant.accepts === null &&
@@ -2376,6 +2403,7 @@ export function recommend(
     categoryNote: taxFee?.net.note ?? note,
     taxNet: taxFee?.net ?? null,
     ranked,
+    ...(noneSpendable ? { noneSpendable: NONE_SPENDABLE } : {}),
     excluded,
     assumptions: [
       ...assumptionsFor(

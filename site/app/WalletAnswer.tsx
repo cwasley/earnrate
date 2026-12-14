@@ -221,7 +221,7 @@ export function WalletAnswer({
                 : `. ${cost}.`}
         </p>
       ) : (
-        <p class="verdict">{NONE_OF_YOURS}</p>
+        <p class="verdict">{rec.noneSpendable ?? NONE_OF_YOURS}</p>
       )}
       {(() => {
         const reminder = verdictReminder(rec)

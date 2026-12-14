@@ -15,6 +15,7 @@ import {
 import { walletScore } from '../../src/engine/wallet-score.ts'
 import { formatCheatSheet } from '../../src/format/cheat-sheet.ts'
 import { formatRecommendation } from '../../src/format/recommendation.ts'
+import { NONE_SPENDABLE } from '../../src/engine/text.ts'
 import { recommendationPhrases, sheetPhrases } from '../../src/mcp/phrases.ts'
 import { resolvePlace } from '../../src/merchants/resolve.ts'
 import type { Catalog } from '../../src/schema/catalog.ts'
@@ -29,6 +30,7 @@ const KOHLS_VISA = 'capital-one-kohls-rewards-visa'
 const KOHLS_STORE = 'capital-one-kohls-card'
 const NORDSTROM_VISA = 'td-bank-nordstrom-visa'
 const GAP_MASTERCARD = 'barclays-gap-encore-mastercard'
+const TJX_MASTERCARD = 'tjx-rewards-platinum-mastercard'
 const BRAND_ONLY = [
   REI,
   KOHLS_VISA,
@@ -133,10 +135,12 @@ describe('rewards spendable only at one brand count only on purchases there', ()
   )
 
   goldenTest(
-    'holding only the REI card, at Nike: it says what it earns and that its rewards are spendable only at REI',
+    'holding only the REI card, at Nike: no pick, its row says what it earns and that its rewards are spendable only at REI',
     () => {
       const { rec, text } = ask(wallet([REI]), 'Nike', 50)
       const [top] = rec.ranked
+      expect(rec.decision).toBeNull()
+      expect(rec.noneSpendable).toBe(NONE_SPENDABLE)
       expect(top?.cardId).toBe(REI)
       expect(top?.rate).toBe(1.5)
       expect(top?.effectiveReturnPct).toBe(0)
@@ -146,12 +150,10 @@ describe('rewards spendable only at one brand count only on purchases there', ()
         short: '1.5% · REI only',
       })
       expect(top?.warnings).toEqual([])
-      expect(text.match(/spendable only at REI/g)).toHaveLength(2)
+      expect(text.match(/spendable only at REI/g)).toHaveLength(1)
       expect(text).not.toMatch(/can be spent only/)
-      expect(text).toContain(
-        'Use REI Co-op Mastercard: 1.5x REI Co-op Mastercard rewards, spendable only at REI.',
-      )
-      expect(text).not.toMatch(/0¢|nothing back/)
+      expect(text).toContain(NONE_SPENDABLE)
+      expect(text).not.toMatch(/0¢|nothing back|sure answer|Use REI/)
     },
   )
 
@@ -176,7 +178,7 @@ describe('rewards spendable only at one brand count only on purchases there', ()
       const gap = rec.ranked.find((r) => r.cardId === GAP_MASTERCARD)
       expect(gap?.rate).toBe(5)
       expect(gap?.brandOnly?.short).toBe('1% · Gap only')
-      expect(gap?.brandOnly?.figure).toMatch(/^5x Gap Encore points, spendable/)
+      expect(gap?.reasoning[0]).toMatch(/^5x Gap Encore points, /)
       expect(text).toMatch(/Gap Encore Mastercard +1% · Gap only\n/)
       expect(text).not.toMatch(/5x · Gap/)
       expect(
@@ -188,45 +190,40 @@ describe('rewards spendable only at one brand count only on purchases there', ()
   )
 
   goldenTest(
-    "holding only the Kohl's Rewards Visa, at Nike in France: the headline says what it costs, as its row does, not where its rewards go",
+    "holding only the Kohl's Rewards Visa, at Nike in France: no pick, and its row says what it costs, not where its rewards go",
     () => {
       const { rec, text } = ask(wallet([KOHLS_VISA]), 'Nike', 50, 'FR')
-      expect(rec.decision?.cardId).toBe(KOHLS_VISA)
+      expect(rec.decision).toBeNull()
       expect(rec.ranked[0]?.brandOnly).toBeDefined()
       expect(rec.ranked[0]?.effectiveReturnPct).toBeLessThan(0)
-      const headline = text.split('\n').find((l) => l.includes('Use '))
-      expect(headline).toMatch(/^Use Kohl's Rewards Visa: costs 3%/)
-      expect(headline).not.toMatch(/spendable only/)
+      expect(text).toContain(NONE_SPENDABLE)
       const phrases = recommendationPhrases(rec)
-      expect(phrases.decision?.returnText).toBe('Costs 3%')
       expect(phrases.ranked[0]?.returnText).toBe('Costs 3%')
-      const pick = iosAnswer({
+      const app = iosAnswer({
         query: 'Nike',
         wallet: { cards: [{ id: KOHLS_VISA }] },
         abroad: true,
         today: DATE,
-      }).pick
-      expect(pick?.cardId).toBe(KOHLS_VISA)
-      expect(pick?.detail).not.toMatch(/spendable only/)
-      expect(pick?.detail).toMatch(/[Cc]osts 3%/)
+      })
+      expect(app.pick).toBeNull()
+      expect(app.verdict).toBe(NONE_SPENDABLE)
     },
   )
 
   goldenTest(
     'holding only a brand-only Mastercard, at Costco (Visa only in store): the online line says where its rewards go, not 0%',
     () => {
-      const where = {
-        [REI]: 'REI',
-        'tjx-rewards-platinum-mastercard': /T\.J\. Maxx/,
-        [GAP_MASTERCARD]: /Gap, .*Old Navy/,
+      const lines = {
+        [REI]:
+          'Ordering online instead? REI Co-op Mastercard works there, with rewards spendable only at REI.',
+        [TJX_MASTERCARD]:
+          'Ordering online instead? TJX Rewards Platinum Mastercard works there, with rewards spendable only at T.J. Maxx, Marshalls, HomeGoods, Sierra or Homesense.',
+        [GAP_MASTERCARD]:
+          'Ordering online instead? Gap Encore Mastercard works there, with rewards spendable only at Gap, Gap Factory, Old Navy, Banana Republic, Banana Republic Factory or Athleta.',
       }
-      for (const [id, place] of Object.entries(where)) {
+      for (const [id, line] of Object.entries(lines)) {
         const { rec, text } = ask(wallet([id]), 'Costco')
-        const line = rec.warnings.find((w) => w.startsWith('Ordering online'))
-        expect(line, id).toMatch(
-          /^Ordering online instead\? .+ works there, with rewards spendable only at /,
-        )
-        expect(line, id).toMatch(place)
+        expect(rec.warnings, id).toContain(line)
         expect(text, id).not.toMatch(/\(0%\)|(?<![\d.])0%/)
         const app = JSON.stringify(
           iosAnswer({
@@ -254,13 +251,13 @@ describe('rewards spendable only at one brand count only on purchases there', ()
   })
 
   goldenTest(
-    "the Kohl's Rewards Visa abroad: its row's note is that its foreign fee isn't on file",
+    "the Kohl's Rewards Visa alone, abroad: its row names no card",
     () => {
       const abroad = cheatSheet(catalog, wallet([KOHLS_VISA]), DATE).rows.find(
         (r) => r.label === 'Abroad',
       )
-      expect(abroad?.cardId).toBe(KOHLS_VISA)
-      expect(abroad?.note).toMatch(/^Its foreign transaction fee isn't on file/)
+      expect(abroad?.cardId).toBeNull()
+      expect(abroad?.note).toBeNull()
     },
   )
 
@@ -298,21 +295,21 @@ describe('rewards spendable only at one brand count only on purchases there', ()
   )
 
   goldenTest(
-    'the cheat sheet picks a brand-only card at home only when it is the only card, and says why; abroad it costs nothing, where the cash card pays a fee',
+    'the cheat sheet never picks a brand-only card at home, and says why once; abroad it costs nothing, where the cash card pays a fee',
     () => {
       const mixed = cheatSheet(catalog, wallet([REI, ONE_PERCENT]), DATE)
       for (const row of mixed.rows.filter((r) => r.cardId !== null))
         expect(row.cardId).toBe(row.label === 'Abroad' ? REI : ONE_PERCENT)
       const alone = cheatSheet(catalog, wallet([REI]), DATE)
       const everything = alone.rows.find((r) => r.label === 'Everything else')
-      expect(everything?.cardId).toBe(REI)
-      expect(everything?.effectiveReturnPct).toBe(0)
-      expect(everything?.brandOnly).toEqual({ short: '1.5% · REI only' })
+      expect(everything?.cardId).toBeNull()
+      expect(everything?.effectiveReturnPct).toBeNull()
+      expect(everything?.brandOnly).toBeUndefined()
       expect(formatCheatSheet(alone, catalog)).not.toMatch(/(?<![\d.])0%/)
       expect(
         sheetPhrases(alone).rows.find((r) => r.label === 'Everything else')
           ?.returnText,
-      ).toBe('1.5% · REI only')
+      ).toBeNull()
       expect(
         mixed.rows.find((r) => r.label === 'Abroad')?.brandOnly?.short,
       ).toBe('1.5% · REI only')
@@ -431,6 +428,104 @@ describe('rewards spendable only at one brand count only on purchases there', ()
         }
       }
       expect(weigh(REI)).toEqual(weigh(KOHLS_STORE))
+    },
+  )
+})
+
+describe('a wallet whose cards earn nothing spendable here gets no pick', () => {
+  const gapTjx = () => wallet([GAP_MASTERCARD, TJX_MASTERCARD])
+
+  for (const place of ['Restaurants', 'Groceries'])
+    goldenTest(
+      `Gap Encore and TJX Rewards Mastercards at ${place}: says none earns rewards you can spend, not a sure pick, TJX's 2% before Gap's 1%`,
+      () => {
+        const { rec, text } = ask(gapTjx(), place)
+        expect(rec.decision).toBeNull()
+        expect(rec.noneSpendable).toBe(
+          'None of your cards earns rewards you can spend here.',
+        )
+        expect(rec.ranked.map((r) => r.cardId)).toEqual([
+          TJX_MASTERCARD,
+          GAP_MASTERCARD,
+        ])
+        expect(rec.ranked.map((r) => r.brandOnly?.short)).toEqual([
+          '2% · TJX only',
+          '1% · Gap only',
+        ])
+        expect(text).toContain(
+          'None of your cards earns rewards you can spend here.',
+        )
+        expect(text).not.toMatch(/sure answer|likely answer|Use /)
+        expect(text).not.toMatch(/None of your cards work/)
+        expect(text).toMatch(
+          /1\. TJX Rewards Platinum Mastercard +2% · TJX only\n[^]*2\. Gap Encore Mastercard +1% · Gap only\n/,
+        )
+        expect(recommendationPhrases(rec).decision).toBeNull()
+        const app = iosAnswer({
+          query: place,
+          wallet: { cards: [{ id: GAP_MASTERCARD }, { id: TJX_MASTERCARD }] },
+          today: DATE,
+        })
+        expect(app.pick).toBeNull()
+        expect(app.verdict).toBe(NONE_SPENDABLE)
+      },
+    )
+
+  goldenTest(
+    'Gap Encore and TJX Rewards Mastercards at a restaurant abroad: no pick, TJX (no foreign fee) first, then Gap, which costs 3%',
+    () => {
+      const { rec, text } = ask(gapTjx(), 'Restaurants', null, 'FR')
+      expect(rec.decision).toBeNull()
+      expect(rec.ranked.map((r) => r.cardId)).toEqual([
+        TJX_MASTERCARD,
+        GAP_MASTERCARD,
+      ])
+      expect(text).toContain(NONE_SPENDABLE)
+      expect(text).not.toMatch(/sure answer|Use /)
+      const rows = recommendationPhrases(rec).ranked
+      expect([rows[0]?.returnText, rows[1]?.returnText]).toEqual([
+        '2% · TJX only',
+        'Costs 3%',
+      ])
+    },
+  )
+
+  goldenTest(
+    'Gap Encore, TJX Rewards and a 1% cash card at a restaurant: the cash card, a sure answer, as before',
+    () => {
+      const { rec, text } = ask(
+        wallet([GAP_MASTERCARD, TJX_MASTERCARD, ONE_PERCENT]),
+        'Restaurants',
+      )
+      expect(rec.decision?.cardId).toBe(ONE_PERCENT)
+      expect(rec.decision?.confidence).toBe('high')
+      expect(rec.noneSpendable).toBeUndefined()
+      expect(rec.ranked.map((r) => r.cardId)).toEqual([
+        ONE_PERCENT,
+        TJX_MASTERCARD,
+        GAP_MASTERCARD,
+      ])
+      expect(text).toContain('This is a sure answer.')
+      expect(text).not.toContain(NONE_SPENDABLE)
+    },
+  )
+
+  goldenTest(
+    "the cheat sheet for Gap Encore and TJX Rewards: no row names either card; the footer says once where each one's points go",
+    () => {
+      const sheet = cheatSheet(catalog, gapTjx(), DATE)
+      for (const row of sheet.rows) {
+        expect(row.cardId, row.label).toBeNull()
+        expect(row.effectiveReturnPct, row.label).toBeNull()
+      }
+      expect(sheet.rows.find((r) => r.label === 'Dining')?.note).toBeNull()
+      expect(sheet.brandOnly).toEqual([
+        'TJX Rewards points can be spent only at T.J. Maxx, Marshalls, HomeGoods, Sierra or Homesense.',
+        'Gap Encore points can be spent only at Gap, Gap Factory, Old Navy, Banana Republic, Banana Republic Factory or Athleta.',
+      ])
+      const text = formatCheatSheet(sheet, catalog)
+      expect(text).toMatch(/Dining +none of your cards\n/)
+      expect(text).not.toMatch(/Gap Encore Mastercard|TJX Rewards Platinum/)
     },
   )
 })

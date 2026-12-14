@@ -460,7 +460,9 @@ export function cheatSheet(
     membersOnly: [],
     brandOnly: brandOnlyLines(
       catalog,
-      ranked.flatMap((r) => r.cards.filter((c) => c.cardId === r.listed)),
+      ranked.flatMap((r) =>
+        r.cards.filter((c) => r.listed === undefined || c.cardId === r.listed),
+      ),
     ),
     assumptions: sheetAssumptions(
       catalog,
@@ -676,7 +678,9 @@ export function catalogCheatSheet(
   }
 }
 
-// One line for each brand-only currency the rows' cards earn.
+// One line for each brand-only currency the rows' cards earn, and on a row
+// that names no card, the cards it ranked (it names none because their
+// rewards are spendable only at their brands).
 function brandOnlyLines(catalog: Catalog, picked: RankedCard[]): string[] {
   const lines = new Map<string, string>()
   for (const r of picked)

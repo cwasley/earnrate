@@ -213,6 +213,9 @@ const RecommendationSchema = z.object({
     .nullable()
     .optional(),
   ranked: z.array(RankedCardSchema),
+  // In the pick's place, with no decision, when every ranked card earns
+  // rewards spendable only at another brand.
+  noneSpendable: z.string().optional(),
   excluded: z.array(
     z.object({
       cardId: z.string(),

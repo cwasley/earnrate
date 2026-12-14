@@ -151,12 +151,15 @@ describe('a sent cheat sheet', () => {
     expect(ranOut(catalog, open(COUPLE), '2027-01-02')).toBe(true)
   })
 
-  test('a sent REI-only sheet reads what the card earns and where, never 0%, and says once where its rewards go', () => {
+  test('a sent sheet with the REI card abroad reads what the card earns and where, never 0%, and says once where its rewards go', () => {
     const link = open({
       ...COUPLE,
       valuations: {},
       memberships: [],
-      cards: [holding('capital-one-rei-co-op-mastercard')],
+      cards: [
+        holding('capital-one-rei-co-op-mastercard'),
+        holding('amex-blue-cash-everyday'),
+      ],
     })
     const sheet = cheatSheet(catalog, link.wallet, TODAY)
     const figures = sheet.rows.map((r) =>

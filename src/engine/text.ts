@@ -742,6 +742,11 @@ export const brandOnlyWhere = (catalog: Catalog, at: readonly string[]) =>
 export const brandOnlyFigure = (earn: string, where: string) =>
   `${earn}, spendable only at ${where}`
 
+// When every card in the answer earns rewards spendable only at another
+// brand: in the pick's place, with no pick.
+export const NONE_SPENDABLE =
+  'None of your cards earns rewards you can spend here.'
+
 // A row's figure for such a card, where a row has room for its rate only:
 // what it's worth at the brand, "1% · Gap only" for 5x at 0.2¢ a point, so
 // a points multiplier never reads as a percent back.
