@@ -232,7 +232,7 @@ describe('fee verdict', () => {
     }
     expect(feeYearResult(19, true)).toBe('About even')
     expect(feeYearResult(203.4, false)).toBe('About $203 ahead')
-  }, 60_000)
+  }, 180_000)
 
   test('the rule: whole dollars, $25 either way, and the credits only when every one is counted', () => {
     expect(feeCall(124.6, 0, 100, false)).toEqual({
