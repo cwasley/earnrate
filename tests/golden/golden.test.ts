@@ -6858,3 +6858,39 @@ describe('#55 USAA Cashback Rewards Plus pays its military base rate at exchange
     },
   )
 })
+
+describe('#56 USAA live entertainment leaves out tourist attractions', () => {
+  const wallet = WalletSchema.parse({
+    memberships: ['usaa'],
+    cards: [
+      { id: 'usaa-eagle-adapt' },
+      {
+        id: 'usaa-eagle-ascend',
+        chosen: {
+          period: '2026-10',
+          picks: { 'top-category': ['live-entertainment-and-streaming'] },
+        },
+      },
+    ],
+  })
+  const rateAt = (merchant: string, cardId: string) =>
+    entry(
+      recommend(
+        catalog,
+        wallet,
+        purchase(merchant),
+        resolvePlace(catalog, merchant, null),
+      ),
+      cardId,
+    ).effectiveReturnPct
+
+  goldenTest.each([
+    ['concert tickets', 'usaa-eagle-adapt', 3],
+    ['amusement park', 'usaa-eagle-adapt', 3],
+    ['tourist attraction', 'usaa-eagle-adapt', 1],
+    ['concert tickets', 'usaa-eagle-ascend', 2],
+    ['tourist attraction', 'usaa-eagle-ascend', 1],
+  ])('#56a %s on %s earns %d percent', (merchant, cardId, pct) => {
+    expect(rateAt(merchant, cardId)).toBeCloseTo(pct)
+  })
+})

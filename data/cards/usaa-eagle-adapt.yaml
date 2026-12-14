@@ -52,6 +52,7 @@ rules:
     note: Home supply warehouses, home furnishings, appliance, hardware, paint and floor covering stores, lumber and building materials, nurseries and lawn and garden stores, landscaping and carpet cleaning. Florists, wholesale construction and glass stores don't count. Shares the $3,000 quarterly cap.
   - id: live-entertainment-and-streaming
     match: { categories: [entertainment, streaming] }
+    exclude: { categories: [entertainment.attractions] }
     rate: 3
     cap: eligible-categories
     note: Ticketing agencies, live sports, theater, amusement parks, concerts, cable, satellite and other pay TV, radio and streaming services. Shares the $3,000 quarterly cap.

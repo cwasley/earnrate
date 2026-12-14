@@ -41,6 +41,7 @@ choices:
 rules:
   - id: top-category
     match: { choice: top-category }
+    exclude: { categories: [entertainment.attractions] }
     rate: 2
     note: 2% on every purchase in whichever eligible category had the most spend that calendar month, with no cap. The categories are dining; gas and EV charging; grocery stores (not warehouse clubs); drugstores, cosmetic stores, fitness clubs, country clubs and private golf; home improvement and furnishings; live entertainment, pay TV and streaming; transit; and travel.
 todo:
