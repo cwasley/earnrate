@@ -3,8 +3,8 @@
 # changed a term after earnrate had recorded the old value correctly; see
 # src/schema/changes.ts for the fields.
 
-- version: '2026.12.13.3'
-  date: 2026-12-13
+- version: '2026.12.14.2'
+  date: 2026-12-14
   changes:
     - cause: addition
       cards:
@@ -52,8 +52,8 @@
       currencies: [usaa-rewards]
       summary: USAA Rewards points, which the Eagle Navigator card earns, count at 1 cent toward travel and 0.7 cents as cash back, from USAA's terms.
 
-- version: '2026.12.13.2'
-  date: 2026-12-13
+- version: '2026.12.14.1'
+  date: 2026-12-14
   changes:
     - cause: addition
       cards:
@@ -97,6 +97,62 @@
     - cause: addition
       memberships: [walmart-plus]
       summary: Walmart+ is a membership people can say they have, since the OnePay CashRewards Mastercard pays 5% at Walmart with it and 3% without.
+
+- version: '2026.12.14'
+  date: 2026-12-14
+  changes:
+    - cause: issuer
+      card: td-bank-nordstrom-credit-card
+      field: welcome_offer
+      was: { dollars: 60, spend: 0, months: 1, valid_to: '2026-12-13' }
+      now: { dollars: 40, spend: 0, months: 1 }
+      source: https://www.nordstrom.com/becomecardmember
+      detected: 2026-12-14
+    - cause: issuer
+      card: td-bank-nordstrom-credit-card
+      field: welcome_offer.valid_to
+      was: 2026-12-13
+      now: null
+      source: https://www.nordstrom.com/becomecardmember
+      detected: 2026-12-14
+    - cause: issuer
+      card: td-bank-nordstrom-visa
+      field: welcome_offer
+      was: { dollars: 60, spend: 0, months: 1, valid_to: '2026-12-13' }
+      now: { dollars: 40, spend: 0, months: 1 }
+      source: https://www.nordstrom.com/becomecardmember
+      detected: 2026-12-14
+    - cause: issuer
+      card: td-bank-nordstrom-visa
+      field: welcome_offer.valid_to
+      was: 2026-12-13
+      now: null
+      source: https://www.nordstrom.com/becomecardmember
+      detected: 2026-12-14
+    - cause: wording
+      cards: [td-bank-nordstrom-credit-card, td-bank-nordstrom-visa]
+      field: welcome_offer.note
+      summary: The offer notes describe the $40 Nordstrom Note, with no end date, since the offer terms give none.
+    - cause: quote
+      cards: [td-bank-nordstrom-credit-card, td-bank-nordstrom-visa]
+      field: evidence
+      summary: 'The offer is quoted as "Get $40 Off Your Next Purchase. Apply Today!", as the card page now says. The quote of the old offer''s dates is gone, since the new offer gives none.'
+    - cause: review
+      cards: [td-bank-nordstrom-credit-card, td-bank-nordstrom-visa]
+      field: offer_checked
+      summary: The welcome offer was re-read on Nordstrom's card page on Dec 14, 2026.
+
+- version: '2026.12.13.2'
+  date: 2026-12-13
+  changes:
+    - cause: addition
+      merchants: [uber-eats, whole-foods]
+      field: aliases
+      summary: '"Uber Eat" finds Uber Eats, where answers had taken it for an Uber ride, and "Wholefoods" written as one word finds Whole Foods Market, which answers took for an unknown store. No rates, credits or offers changed.'
+    - cause: addition
+      merchants: [aadvantage-cars]
+      field: aliases
+      summary: '"AAdvantage car rentals" finds AAdvantage Cars, as "AAdvantage car rental" already did; answers had taken it for an unknown store. No rates, credits or offers changed.'
 
 - version: '2026.12.13.1'
   date: 2026-12-13

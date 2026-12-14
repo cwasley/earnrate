@@ -1029,6 +1029,25 @@ describe('the iPhone app bridge', () => {
     expect(JSON.stringify(summit)).not.toMatch(/'[a-z0-9-]+'/)
   })
 
+  test('activating a credit as if it were a rule names the credit and card, never their ids', () => {
+    const wallet = {
+      version: 1,
+      memberships: [],
+      valuations: {},
+      cards: [{ id: 'chase-sapphire-reserve' }],
+    }
+    const refused = editCard({
+      wallet,
+      id: 'chase-sapphire-reserve',
+      edit: { activate: { rule: 'stubhub', on: true } },
+      today,
+    })
+    expect(refused.ok).toBe(false)
+    const error = refused.ok ? '' : refused.error
+    expect(error).toMatch(/^The .*StubHub.* credit on .*Sapphire Reserve/)
+    expect(error).not.toMatch(/'[a-z0-9-]+'|chase-sapphire-reserve/)
+  })
+
   test('a month with no day saves nothing', () => {
     const wallet = walletWith(['amex-gold'])
     expect(
@@ -1530,7 +1549,7 @@ describe('phase 1d: lighter next cards, card pages, card data updates', () => {
         'https://apps.apple.com/app/id6837844691?action=write-review',
         'https://github.com/cwasley/earnrate',
       ])
-      expect(a.privacy).toMatch(/sends nothing else/)
+      expect(a.privacy).toMatch(/sends earnrate nothing else/)
       expect(a.lead).toMatch(/ It's information, not financial advice\.$/)
       expect(a.data.refused).toBeNull()
       expect(
@@ -2337,9 +2356,11 @@ describe('reminders for picks at the bank and activations that count late', () =
     expect(morningsOf(flex, '2026-12-11')).toEqual([
       ['2026-12-11', 'Activate your bonus', 1],
       ['2026-12-15', 'Activate your Q1 2027 bonus', 1],
+      ['2027-03-11', 'Activate your bonus', 1],
     ])
     expect(morningsOf(flex, '2026-12-15')).toEqual([
       ['2026-12-15', 'Activate your Q1 2027 bonus', 1],
+      ['2027-03-11', 'Activate your Q1 2027 bonus', 1],
     ])
     expect(morningsOf(flex, '2026-12-20')).toEqual([
       ['2027-03-11', 'Activate your Q1 2027 bonus', 1],
@@ -2349,11 +2370,12 @@ describe('reminders for picks at the bank and activations that count late', () =
     ])
   })
 
-  test('one activation is one reminder while its title names the quarter and after', () => {
+  test("an activation's deadline reminder keeps its id while its title names the quarter and after, apart from the opening morning's", () => {
     const before = reminders({ wallet: flex, today: '2026-12-15' }).reminders
     const after = reminders({ wallet: flex, today: '2027-03-11' }).reminders
-    expect(before).toHaveLength(1)
-    expect(before.map((r) => r.id)).toEqual(after.map((r) => r.id))
+    expect(before.map((r) => r.due)).toEqual(['2026-12-15', '2027-03-14'])
+    expect(new Set(before.map((r) => r.id)).size).toBe(2)
+    expect(before.slice(1).map((r) => r.id)).toEqual(after.map((r) => r.id))
     // An id an earlier build saved as arrived still counts as arrived.
     expect(
       reminders({
@@ -2363,7 +2385,7 @@ describe('reminders for picks at the bank and activations that count late', () =
           'activate-chase-freedom-flex-Activate bonus: grocery stores, restaurants and 1 more-2026-12-14',
         ],
       }).mornings.map((m) => m.on),
-    ).toEqual(['2026-12-15'])
+    ).toEqual(['2026-12-15', '2027-03-11'])
     expect(
       reminders({
         wallet: flex,
@@ -2454,19 +2476,24 @@ describe('reminders day by day, as the phone keeps them', () => {
   // The app opens before 9 am on `opened` days and books the mornings
   // again; a booked morning arrives at 9 am and its items count as arrived.
   const arrivals = (
-    wallet: unknown,
+    walletOn: unknown,
     from: string,
     to: string,
     opened: (day: string) => boolean,
+    arrived: string[] = [],
   ) => {
     let booked: ReturnType<typeof reminders>['mornings'] = []
-    let sent: string[] = []
+    let sent: string[] = [...arrived]
     let log: NoticeLog | undefined
     const seen = new Set<string>()
     const out: [string, string, string | null, string][] = []
     for (let day = from; day <= to; day = nextDay(day)) {
       if (opened(day)) {
         sent = sent.filter((id) => id.slice(-10) >= day)
+        const wallet =
+          typeof walletOn === 'function'
+            ? (walletOn as (day: string) => unknown)(day)
+            : walletOn
         booked = reminders({ wallet, today: day, sent }).mornings
         log = noticeMornings({
           log,
@@ -2555,36 +2582,138 @@ describe('reminders day by day, as the phone keeps them', () => {
     ])
   })
 
-  test("Freedom Flex's Q1 activation arrives once, the morning it opens, however often the app is opened", () => {
-    const Q4 = [
-      'q4-2026-grocery',
-      'q4-2026-dining',
-      'q4-2026-american-red-cross',
-    ]
-    const schedules = {
-      'every day from Dec 10 to Jan 5': everyDay,
-      'Dec 10 and Jan 5': onDays('2026-12-10', '2027-01-05'),
-      'Dec 14 and Dec 16': onDays('2026-12-14', '2026-12-16'),
-      'Dec 10, Dec 15 and Dec 16': onDays(
-        '2026-12-10',
-        '2026-12-15',
-        '2026-12-16',
+  const flexMar11 = [
+    '2027-03-11',
+    'Activate your bonus',
+    'Chase Freedom Flex',
+    "Activate Chase Freedom Flex's bonus at grocery stores and on select streaming services by Mar 14, 2027.",
+  ]
+  const Q1 = ['q1-2027-grocery', 'q1-2027-streaming']
+  const sure = <T>(x: T | undefined): T => {
+    if (x === undefined) throw new Error('missing')
+    return x
+  }
+  const flexQ1 = (body: string) => body.includes('select streaming services')
+  const q1Arrivals = (
+    walletOn: unknown,
+    opened: (day: string) => boolean,
+    arrived: string[] = [],
+  ) =>
+    arrivals(walletOn, '2026-12-01', '2027-04-15', opened, arrived)
+      .filter(([, , , body]) => flexQ1(body))
+      .map(([day]) => day)
+  const flexOnly = { version: 1, cards: [{ id: 'chase-freedom-flex' }] }
+  const activatedFrom = (from: string) => (day: string) => ({
+    version: 1,
+    cards: [
+      { id: 'chase-freedom-flex', ...(day >= from ? { activated: Q1 } : {}) },
+    ],
+  })
+
+  test("Freedom Flex's Q1 activation: the morning it opens, then three days before its deadline while it's not activated, each once", () => {
+    expect(
+      arrivals(flexOnly, '2026-12-01', '2027-04-15', everyDay).filter(
+        ([, , , body]) => flexQ1(body),
       ),
-    }
-    for (const q4 of [false, true]) {
-      const wallet = {
-        version: 1,
-        cards: [{ id: 'chase-freedom-flex', ...(q4 ? { activated: Q4 } : {}) }],
-      }
-      for (const [name, opened] of Object.entries(schedules)) {
-        const q1 = arrivals(wallet, '2026-12-10', '2027-03-31', (day) =>
-          day <= '2027-01-05' ? opened(day) : false,
-        ).filter(([, , , body]) => body.includes('select streaming services'))
-        expect(
-          q1,
-          `${q4 ? 'Q4 activated' : 'Q4 not activated'}, opened ${name}`,
-        ).toEqual([flexDec15])
-      }
+    ).toEqual([flexDec15, flexMar11])
+    const cases: [string, unknown, (day: string) => boolean, string[]][] = [
+      ['opened every day', flexOnly, everyDay, ['2026-12-15', '2027-03-11']],
+      [
+        'opened only Dec 10',
+        flexOnly,
+        onDays('2026-12-10'),
+        ['2026-12-15', '2027-03-11'],
+      ],
+      [
+        'opened Dec 14 and Dec 16',
+        flexOnly,
+        onDays('2026-12-14', '2026-12-16'),
+        ['2026-12-15', '2027-03-11'],
+      ],
+      [
+        'opened only Dec 15 before 9',
+        flexOnly,
+        onDays('2026-12-15'),
+        ['2026-12-15', '2027-03-11'],
+      ],
+      ['opened only Dec 20', flexOnly, onDays('2026-12-20'), ['2027-03-11']],
+      ['first opened Mar 10', flexOnly, onDays('2027-03-10'), ['2027-03-11']],
+      [
+        'opened Dec 1 and Mar 10',
+        flexOnly,
+        onDays('2026-12-01', '2027-03-10'),
+        ['2026-12-15', '2027-03-11'],
+      ],
+      [
+        'opened every day, activated Dec 20',
+        activatedFrom('2026-12-20'),
+        everyDay,
+        ['2026-12-15'],
+      ],
+      [
+        'opened every day, activated Dec 15 before 9',
+        activatedFrom('2026-12-15'),
+        everyDay,
+        [],
+      ],
+    ]
+    for (const [name, wallet, opened, expected] of cases)
+      expect(q1Arrivals(wallet, opened), name).toEqual(expected)
+  })
+
+  test("a phone that got Freedom Flex's Dec 15 reminder on 1.5.2 never gets it or Mar 11 twice after updating", () => {
+    const dec10 = reminders({ wallet: flexOnly, today: '2026-12-10' })
+    const opening = dec10.reminders.find(
+      (r) => r.cardId === 'chase-freedom-flex' && r.due === '2026-12-15',
+    )
+    expect(opening?.id.slice(-10)).toBe('2026-12-15')
+    const arrived = [sure(opening).id]
+    for (const opened of [everyDay, onDays('2026-12-16'), onDays('2027-03-10')])
+      expect(
+        arrivals(flexOnly, '2026-12-16', '2027-04-15', opened, arrived)
+          .filter(([, , , body]) => flexQ1(body))
+          .map(([day]) => day),
+      ).toEqual(['2027-03-11'])
+    const deadline = reminders({
+      wallet: flexOnly,
+      today: '2027-03-10',
+    }).reminders.find((r) => r.cardId === 'chase-freedom-flex')
+    expect(
+      arrivals(flexOnly, '2027-03-12', '2027-04-15', everyDay, [
+        sure(deadline).id,
+      ]).filter(([, , , body]) => flexQ1(body)),
+    ).toEqual([])
+  })
+
+  test("a next quarter that opens before the last one's deadline keeps both quarters' reminders apart", () => {
+    const overlapping = structuredClone(catalog)
+    const flex = sure(
+      overlapping.cards.find((k) => k.id === 'chase-freedom-flex'),
+    )
+    const q2 = flex.rules
+      .filter((r) => r.id.startsWith('q1-2027-'))
+      .map((r) => ({
+        ...r,
+        id: r.id.replace('q1-', 'q2-'),
+        valid_from: '2027-04-01',
+        valid_to: '2027-06-30',
+        activate_from: '2027-03-01',
+        activate_by: '2027-06-14',
+      }))
+    flex.rules.push(...q2)
+    useCatalog(overlapping)
+    try {
+      const days = arrivals(flexOnly, '2026-12-01', '2027-06-30', everyDay)
+        .filter(([, , , body]) => flexQ1(body))
+        .map(([day, title]) => `${day} ${title}`)
+      expect(days.filter((d) => d.startsWith('2026-12-15'))).toHaveLength(1)
+      expect(days.filter((d) => d.startsWith('2027-03-11'))).toHaveLength(1)
+      expect(days.filter((d) => d.startsWith('2027-03-01'))).toHaveLength(1)
+      expect(days.filter((d) => d.startsWith('2027-06-11'))).toHaveLength(1)
+      expect(new Set(days.map((d) => d.slice(0, 10))).size).toBe(days.length)
+      expect(days).toHaveLength(4)
+    } finally {
+      useCatalog(catalog)
     }
   })
 
@@ -2681,7 +2810,7 @@ describe('reminders day by day, as the phone keeps them', () => {
         '2026-12-28',
         'Use Uber Cash',
         'Amex Gold',
-        'Use your $10 of Uber Cash from Amex Gold by Dec 31, 2026: $10 left.',
+        'Use your $10 of Uber Cash from Amex Gold by Dec 31, 2026.',
       ],
     ])
   })

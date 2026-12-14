@@ -10,6 +10,7 @@ source_urls:
   - https://creditcards.chase.com/rewards-credit-cards/disney/inspire
   - https://asset.chase.com/content/dam/card/rulesregulations/en/RPC0044_0474_0553.pdf
   - https://disneyrewards.com/rewards-dollars/inspire-and-premier-earn/
+  - https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC64083.html
   - https://www.chase.com/personal/credit-cards/rewards-category-faq
 # Units are cents of Disney Rewards Dollars per dollar, so 3 is 3%.
 base_rate: 1
@@ -104,7 +105,7 @@ evidence:
     quote: 'You will receive a $10.00 statement credit applied to your account after $10.00 or more'
   - rule: streaming-credit
     url: https://creditcards.chase.com/rewards-credit-cards/disney/inspire
-    quote: 'You must activate each calendar year on Chase.com, the Chase Mobile® app, or by calling the number'
+    quote: 'You must activate each calendar year on Chase.com'
   - rule: streaming-credit
     url: https://creditcards.chase.com/rewards-credit-cards/disney/inspire
     quote: 'An annual subscription would only be eligible for a one-time $10.00 statement credit in the month of the purchase.'
@@ -114,9 +115,12 @@ evidence:
   - rule: annual_fee
     url: https://creditcards.chase.com/rewards-credit-cards/disney/inspire
     quote: 'ANNUAL FEE $149'
+  - rule: annual_fee
+    url: https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC64083.html
+    quote: 'Annual Membership Fee $149'
   - rule: foreign_transaction_fee
-    url: https://creditcards.chase.com/rewards-credit-cards/disney/inspire
-    quote: 'You will pay no foreign transaction fees when you use your card for purchases made outside the United States.'
+    url: https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC64083.html
+    quote: 'Foreign Transactions None'
   - rule: welcome_offer
     url: https://creditcards.chase.com/rewards-credit-cards/disney/inspire
     quote: 'Get a $300 Disney Gift Card eGift to use today upon approval'
@@ -126,3 +130,4 @@ evidence:
   - rule: repeat
     url: https://creditcards.chase.com/rewards-credit-cards/disney/inspire
     quote: 'who received a new cardmember bonus for this credit card within the last 24 months'
+    in_collapsed: true

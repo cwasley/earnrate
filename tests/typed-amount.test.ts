@@ -1,5 +1,9 @@
 import { describe, expect, test } from 'vitest'
-import { askedPurchase } from '../site/app/typed-amount.ts'
+import { askedPurchase as asked } from '../site/app/typed-amount.ts'
+import { loadCatalog } from '../src/data/load.ts'
+
+const catalog = await loadCatalog()
+const askedPurchase = (text: string) => asked(catalog, text)
 
 describe('an amount typed in the search box', () => {
   test('"starbucks -5" says the amount can\'t be negative, as the CLI does, and answers for Starbucks', () => {

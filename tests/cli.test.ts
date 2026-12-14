@@ -336,6 +336,19 @@ describe('wallet setup commands', () => {
     )
   })
 
+  test('update --activated with a credit names --enrolled', async () => {
+    const file = await newWalletPath()
+    await cli(['add', 'chase-sapphire-reserve'], file)
+    const wrong = await cli(
+      ['update', 'chase-sapphire-reserve', '--activated', 'doordash'],
+      file,
+    )
+    expect(wrong.code).not.toBe(0)
+    expect(wrong.stderr).toContain(
+      "'doordash' is a credit on chase-sapphire-reserve, not a rule: mark it with enrolled.",
+    )
+  })
+
   test('update sets and clears what a free night is worth', async () => {
     const file = await newWalletPath()
     await cli(['add', 'amex-hilton-honors-aspire'], file)

@@ -615,7 +615,7 @@ export function simulateWallet(
         const card = cards.find((c) => c.card.id === t.cardId)?.card
         return siteLineText(
           l.label,
-          shortCardName(card?.name ?? t.cardId),
+          card?.short_name ?? shortCardName(card?.name ?? t.cardId),
           t.reminder,
         )
       }),
@@ -1127,7 +1127,10 @@ const rateValue = (rate: string) => Number.parseFloat(rate)
 // rates at one site together, lowest first: "the 5x and 10x Capital One
 // Venture X earns through …". No possessive: names like "Spark Cash Plus"
 // and "BofA Travel Rewards" can't take one cleanly.
-function doesntApply(sites: DirectBooking['sites']): string {
+function siteRates(sites: DirectBooking['sites']): {
+  text: string
+  one: boolean
+} {
   const groups: { card: string; site: string; rates: string[] }[] = []
   for (const s of sites) {
     const g = groups.find((x) => x.card === s.card && x.site === s.site)
@@ -1144,22 +1147,26 @@ function doesntApply(sites: DirectBooking['sites']): string {
     (g) => `the ${rates(g.rates)} ${g.card} earns through ${g.site}`,
   )
   const one = groups.length === 1 && (groups[0]?.rates.length ?? 0) === 1
-  return `where ${inOrder(each)} ${one ? "doesn't" : "don't"} apply`
+  return { text: inOrder(each), one }
 }
 
 // Said wherever a figure for one card booked a line direct: "Counts flights
 // booked direct, where the 5% Freedom Flex earns through Chase Travel
 // doesn't apply."
-export const directBookingText = (d: DirectBooking): string =>
-  `Counts ${inOrder(d.whats)} booked direct, ${doesntApply(d.sites)}.`
+export const directBookingText = (d: DirectBooking): string => {
+  const { text, one } = siteRates(d.sites)
+  return `Counts ${inOrder(d.whats)} booked direct, where ${text} ${one ? "doesn't" : "don't"} apply.`
+}
 
-// The same under a list of cards, some of them counted that way; null when
-// none is.
+// The same under a list of cards, some of them counted that way, as one
+// sentence a reader can carry over whole: "Where a card adds more with
+// flights booked direct, its figure counts them that way, leaving out the 5%
+// Freedom Flex earns through Chase Travel." Null when none is.
 export function directBookingListText(ds: DirectBooking[]): string | null {
   if (ds.length === 0) return null
   const whats = whatsInOrder(ds.flatMap((d) => d.whats))
   const sites = ds.flatMap((d) => d.sites)
-  return `For a card that adds more that way, counts ${inOrder(whats)} booked direct, ${doesntApply(sites)}.`
+  return `Where a card adds more with ${inOrder(whats)} booked direct, its figure counts them that way, leaving out ${siteRates(sites).text}.`
 }
 
 // What adding a card (or keeping one) adds, like with like: `withCard` and

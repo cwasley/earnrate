@@ -48,26 +48,36 @@ const SHIPPED_HARNESS = harness(false)
 
 // What yarn site:build writes once a source check has passed: the shape
 // build 49's reader keeps.
+const CHECKED_CARDS = [
+  'alliant-cashback-visa-signature',
+  'amex-blue-business-cash',
+  'amex-blue-business-plus',
+]
 const checked: Catalog = {
   ...catalog,
   checks: {
     version: 1,
     cards: Object.fromEntries(
-      catalog.cards.slice(0, 3).map((c) => [
-        c.id,
-        {
-          full: {
-            passed: '2099-01-01',
-            hash: quotesHash({ evidence: checkedEvidence(catalog, c) }, 'full'),
-            by: 'automatic' as const,
+      catalog.cards
+        .filter((c) => CHECKED_CARDS.includes(c.id))
+        .map((c) => [
+          c.id,
+          {
+            full: {
+              passed: '2099-01-01',
+              hash: quotesHash(
+                { evidence: checkedEvidence(catalog, c) },
+                'full',
+              ),
+              by: 'automatic' as const,
+            },
+            offers: {
+              passed: '2099-01-02',
+              hash: quotesHash(c, 'offers'),
+              by: 'automatic' as const,
+            },
           },
-          offers: {
-            passed: '2099-01-02',
-            hash: quotesHash(c, 'offers'),
-            by: 'automatic' as const,
-          },
-        },
-      ]),
+        ]),
     ),
   },
 }
@@ -286,7 +296,9 @@ describe.skipIf(!shipped)('engines already shipped', () => {
     expect(count).toBe(3)
     expect(kept).toEqual(
       Object.fromEntries(
-        catalog.cards.slice(0, 3).map((c) => [c.id, '2099-01-01']),
+        catalog.cards
+          .filter((c) => CHECKED_CARDS.includes(c.id))
+          .map((c) => [c.id, '2099-01-01']),
       ),
     )
   })

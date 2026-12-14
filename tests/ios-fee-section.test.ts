@@ -235,6 +235,44 @@ describe('a held card', () => {
     expect(s.view?.against).toBeNull()
   })
 
+  test('one remembered "Compared with" pick opens every card on that side, held or not', () => {
+    const held = sure(
+      cardFeeCheck({ id: GOLD, wallet: holding(example, GOLD), today }).basis,
+    )
+    const notHeld = sure(
+      cardFeeCheck({ id: PRIORITY, wallet: example, today }).basis,
+    )
+    const heldCards = feeCheckView({ basis: held, against: 'cards' })
+    expect(heldCards.against?.selected).toBe('cards')
+    expect(heldCards.resultNote).not.toBe('next to a no-fee 2% card')
+    const notHeldBaseline = feeCheckView({
+      basis: notHeld,
+      against: 'baseline',
+    })
+    expect(notHeldBaseline.against?.selected).toBe('baseline')
+    expect(notHeldBaseline.resultNote).toBe('next to a no-fee 2% card')
+  })
+
+  test('a remembered pick where the switch is not offered shows what the page shows without one', () => {
+    for (const s of [
+      cardFeeCheck({ id: PRIORITY, today }),
+      cardFeeCheck({
+        id: GOLD,
+        wallet: { version: 1, cards: [{ id: GOLD }] },
+        today,
+      }),
+    ]) {
+      const basis = sure(s.basis)
+      const opened = sure(s.view)
+      for (const against of ['cards', 'baseline'] as const) {
+        const v = feeCheckView({ basis, against })
+        expect(v.against).toBeNull()
+        expect(v.headline).toBe(opened.headline)
+        expect(v.resultNote).toBe(opened.resultNote)
+      }
+    }
+  })
+
   test('Venture not held, next to the example wallet: the cards already cover it, and its fee adds nothing', () => {
     const v = sure(cardFeeCheck({ id: VENTURE, wallet: example, today }).view)
     expect(v.zero).toEqual({

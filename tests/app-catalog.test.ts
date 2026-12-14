@@ -89,10 +89,10 @@ describe("the iPhone app's card data download", () => {
     expect(changes).toMatch(/"td-bank-nordstrom-visa"/)
     const written = JSON.stringify(
       (await loadCatalog()).cards.find(
-        (c) => c.id === 'td-bank-nordstrom-visa',
+        (c) => c.id === 'navy-federal-cash-rewards',
       ),
     )
-    expect(written).toMatch(/"valid_to":"2026-12-13"/)
+    expect(written).toMatch(/"valid_to":"2027-01-03"/)
     expect(
       appChanges([
         {

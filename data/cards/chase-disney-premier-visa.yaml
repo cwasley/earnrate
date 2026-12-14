@@ -10,11 +10,12 @@ source_urls:
   - https://creditcards.chase.com/rewards-credit-cards/disney/premier
   - https://asset.chase.com/content/dam/card/rulesregulations/en/RPC0044_0474_0553.pdf
   - https://disneyrewards.com/rewards-dollars/inspire-and-premier-earn/
+  - https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC63172.html
   - https://www.chase.com/personal/credit-cards/rewards-category-faq
 # Units are cents of Disney Rewards Dollars per dollar, so 2 is 2%.
 base_rate: 1
 annual_fee: 49
-foreign_transaction_fee: null
+foreign_transaction_fee: 3
 welcome_offer:
   dollars: 300
   spend: 500
@@ -47,7 +48,6 @@ rules:
     rate: 2
     note: "Dining includes takeout and eligible delivery services. Delivery services count as grocery only if they code as a grocery store. Bakeries, caterers, meal kit delivery and gift card sellers don't count as dining."
 todo:
-  - "Foreign transaction fee: neither the card page nor the rewards terms state it, and Chase's pricing and terms page (LGC63172) couldn't be read from this sandbox. Read it, add it to source_urls and quote its Foreign Transactions and Annual Membership Fee rows."
   - "Disney Rewards also lists Disney Springs and Downtown Disney District shops and restaurants, Disney Vacation Club, Disney's Hilton Head Island and Vero Beach resorts, D23, DisneyGiftCard.com and merchandise at Disney Live! and Disney on Ice as earning 2%; earnrate has no stores for them yet."
   - "A year of DashPass (activate by Dec 31, 2027) and, once DashPass is first activated between 09/01/2026 and 12/31/2027, $10 off one non-restaurant DoorDash order each calendar month, isn't modeled: it needs a data/perks.yaml DashPass entry and an end date the page doesn't give."
 # Issuer text backing each rule; `yarn check-sources` checks it weekly.
@@ -91,6 +91,12 @@ evidence:
   - rule: annual_fee
     url: https://creditcards.chase.com/rewards-credit-cards/disney/premier
     quote: 'ANNUAL FEE $49'
+  - rule: annual_fee
+    url: https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC63172.html
+    quote: 'Annual Membership Fee $49'
+  - rule: foreign_transaction_fee
+    url: https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC63172.html
+    quote: 'Foreign Transactions 3% of the amount of each transaction in U.S. dollars'
   - rule: welcome_offer
     url: https://creditcards.chase.com/rewards-credit-cards/disney/premier
     quote: 'Get a $200 Disney Gift Card eGift to use today upon approval'
@@ -100,3 +106,4 @@ evidence:
   - rule: repeat
     url: https://creditcards.chase.com/rewards-credit-cards/disney/premier
     quote: 'who received a new cardmember bonus for this credit card within the last 24 months.'
+    in_collapsed: true
