@@ -1,0 +1,28 @@
+id: credit-one-premier-amex
+name: Credit One Bank Premier American Express Card
+short_name: Credit One Premier Amex
+color: '#1c2f5c'
+issuer: credit-one
+network: amex
+currency: cash
+last_verified: 2026-12-13
+verified_by: claude
+# Credit One's pages draw their text with scripts. The terms page needs the
+# card's product code in its address.
+source_urls:
+  - https://www.creditonebank.com/credit-cards/american-express-card
+  - https://www.creditonebank.com/terms/7gs?pc=WXR2
+base_rate: 1
+annual_fee: 39
+foreign_transaction_fee: 0
+rules: []
+evidence:
+  - rule: base_rate
+    url: https://www.creditonebank.com/credit-cards/american-express-card
+    quote: 'Earn unlimited 1% cash back rewards on all purchases'
+  - rule: annual_fee
+    url: https://www.creditonebank.com/credit-cards/american-express-card
+    quote: 'Card has an annual fee of $39.'
+  - rule: foreign_transaction_fee
+    url: https://www.creditonebank.com/credit-cards/american-express-card
+    quote: 'does not have a foreign transaction fee.'

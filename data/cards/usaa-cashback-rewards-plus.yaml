@@ -1,0 +1,109 @@
+id: usaa-cashback-rewards-plus
+name: USAA Cashback Rewards Plus American Express Card
+short_name: Cashback Rewards Plus
+color: '#1f4e79'
+issuer: usaa
+network: amex
+currency: cash
+last_verified: 2026-12-13
+verified_by: claude
+# USAA's pages draw their text with scripts; the reward terms state every
+# rate, category and cap.
+source_urls:
+  - https://www.usaa.com/banking/credit-cards-public/
+  - https://www.usaa.com/banking/credit-cards-public/cash-back/rewards-plus/
+  - https://www.usaa.com/banking/credit-cards-public/cash-back/rewards-plus/rates-and-fees/
+  - https://www.usaa.com/banking/terms/cashback-rewards-plus-amex-credit-card-reward-program/
+base_rate: 1
+annual_fee: 0
+foreign_transaction_fee: 0
+requires_membership: usaa
+caps:
+  - id: gas
+    amount: 3000
+    period: calendar_year
+    then_rate: 1
+  - id: grocery
+    amount: 3000
+    period: calendar_year
+    then_rate: 1
+  - id: military-base
+    amount: 5000
+    period: calendar_year
+    then_rate: 1
+rules:
+  - id: gas
+    match: { categories: [gas] }
+    rate: 5
+    cap: gas
+    note: 5% on the first $3,000 a calendar year at gas stations, then 1%.
+  - id: grocery
+    match: { categories: [grocery.supermarket] }
+    exclude: { merchants: [commissary] }
+    rate: 3
+    cap: grocery
+    note: 3% on the first $3,000 a calendar year at grocery stores and supermarkets, then 1%. Warehouse clubs (Costco, Sam's Club) and some discount and variety stores (Dollar General) don't count.
+  - id: military-base
+    match: { categories: [military_base] }
+    rate: 5
+    cap: military-base
+    note: 5% on the first $5,000 a calendar year at stores on U.S. military bases, such as commissaries and exchanges, then 1%.
+  - id: military-base-commissary
+    match: { merchants: [commissary] }
+    rate: 5
+    cap: military-base
+    note: 5% on the first $5,000 a calendar year at commissaries, combined with exchanges and other stores on U.S. military bases, then 1%. USAA counts a commissary as a military base purchase, not a grocery one.
+todo:
+  - "Welcome offer not recorded: $200 after $1,000 of purchases by March 31, 2027, a fixed date rather than a window from account opening, which earnrate can't hold yet."
+evidence:
+  - rule: base_rate
+    url: https://www.usaa.com/banking/terms/cashback-rewards-plus-amex-credit-card-reward-program/
+    quote: 'Earn 1% in Cash Back for each dollar spent for all Qualifying Purchases.'
+  - rule: gas
+    url: https://www.usaa.com/banking/terms/cashback-rewards-plus-amex-credit-card-reward-program/
+    quote: '(for a total of 5% Cash Back) on the first $3,000 of Gas Station Qualifying Purchases each calendar year.'
+  - rule: gas
+    url: https://www.usaa.com/banking/credit-cards-public/cash-back/rewards-plus/
+    quote: 'This applies to your first $3,000 in gas station purchases yearly.'
+  - rule: gas
+    url: https://www.usaa.com/banking/terms/cashback-rewards-plus-amex-credit-card-reward-program/
+    quote: 'primarily selling automobile gasoline to consumers, such as Shell® and ExxonMobil® stations.'
+  - rule: grocery
+    url: https://www.usaa.com/banking/terms/cashback-rewards-plus-amex-credit-card-reward-program/
+    quote: '(for a total of 3% Cash Back) on the first $3,000 of Grocery Qualifying Purchases each calendar year.'
+  - rule: grocery
+    url: https://www.usaa.com/banking/credit-cards-public/cash-back/rewards-plus/
+    quote: 'This applies to your first $3,000 in grocery purchases yearly.'
+  - rule: grocery
+    url: https://www.usaa.com/banking/terms/cashback-rewards-plus-amex-credit-card-reward-program/
+    quote: "Purchases of grocery items at wholesale stores and clubs (such as Costco® and Sam's Club®)"
+  - rule: military-base
+    url: https://www.usaa.com/banking/terms/cashback-rewards-plus-amex-credit-card-reward-program/
+    quote: '(for a total of 5% Cash Back) on the first $5,000 of Military Base Qualifying Purchases each calendar year.'
+  - rule: military-base
+    url: https://www.usaa.com/banking/credit-cards-public/cash-back/rewards-plus/
+    quote: 'Earn 5% cash back on your first $5,000 in military base purchases yearly.'
+  - rule: military-base
+    url: https://www.usaa.com/banking/terms/cashback-rewards-plus-amex-credit-card-reward-program/
+    quote: 'primarily selling goods or services on United States military bases (such as commissaries and exchanges).'
+  - rule: military-base-commissary
+    url: https://www.usaa.com/banking/terms/cashback-rewards-plus-amex-credit-card-reward-program/
+    quote: '(for a total of 5% Cash Back) on the first $5,000 of Military Base Qualifying Purchases each calendar year.'
+  - rule: military-base-commissary
+    url: https://www.usaa.com/banking/terms/cashback-rewards-plus-amex-credit-card-reward-program/
+    quote: 'primarily selling goods or services on United States military bases (such as commissaries and exchanges).'
+  - rule: annual_fee
+    url: https://www.usaa.com/banking/credit-cards-public/cash-back/rewards-plus/rates-and-fees/
+    quote: 'Annual Fee None Transaction Fees'
+  - rule: foreign_transaction_fee
+    url: https://www.usaa.com/banking/credit-cards-public/cash-back/rewards-plus/rates-and-fees/
+    quote: 'Foreign Transaction None Penalty Fee'
+  - rule: annual_fee
+    url: https://www.usaa.com/banking/credit-cards-public/cash-back/rewards-plus/
+    quote: 'No Annual Fee; No Foreign Transaction Fees;'
+  - rule: foreign_transaction_fee
+    url: https://www.usaa.com/banking/credit-cards-public/cash-back/rewards-plus/
+    quote: 'No Annual Fee; No Foreign Transaction Fees;'
+  - rule: requires_membership
+    url: https://www.usaa.com/banking/credit-cards-public/
+    quote: "If you're a USAA member, you can apply for any of the credit cards we offer."

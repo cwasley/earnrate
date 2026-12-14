@@ -2957,12 +2957,12 @@ describe('#39 cards that need a membership, when every card is ranked', () => {
   goldenTest(
     '#39b a card that needs a membership is named only where it would have placed',
     () => {
-      const top4 = topOf(groceries(), 4)
-      expect(top4.membersOnly.map((e) => e.cardId)).toEqual([
+      const top5 = topOf(groceries(), 5)
+      expect(top5.membersOnly.map((e) => e.cardId)).toEqual([
         'verizon-visa-card',
       ])
-      // 4%, the same as #3: a tie isn't named.
-      expect(topOf(groceries(), 3).membersOnly).toEqual([])
+      // 4%, the same as #4: a tie isn't named.
+      expect(topOf(groceries(), 4).membersOnly).toEqual([])
       const top1 = topOf(groceries(), 1)
       expect(top1.membersOnly).toEqual([])
     },
@@ -2973,7 +2973,7 @@ describe('#39 cards that need a membership, when every card is ranked', () => {
     () => {
       const r = groceries(['verizon-account'])
       const ids = r.ranked.map((e) => e.cardId)
-      expect(ids.indexOf('verizon-visa-card')).toBe(2)
+      expect(ids.indexOf('verizon-visa-card')).toBe(3)
       expect(r.membersOnly.some((e) => e.cardId === 'verizon-visa-card')).toBe(
         false,
       )
@@ -3380,11 +3380,15 @@ describe('#40 keep or replace a fee card', () => {
       const robinhood: unknown = expect.stringMatching(
         /^With a Robinhood Gold membership, Robinhood Gold adds about \$[\d,]+ a year after its fee\.$/,
       )
+      const usaa: unknown = expect.stringMatching(
+        /^With a USAA membership, USAA Eagle Adapt Visa adds about \$[\d,]+ a year after its fee; /,
+      )
       expect(k.members).toEqual([
         robinhood,
         expect.stringMatching(
           /^With a Verizon wireless or Fios account, Verizon Visa adds about \$[\d,]+ a year after its fee\.$/,
         ),
+        usaa,
       ])
       const member = ask(
         reserve(
@@ -5150,7 +5154,7 @@ describe('#48 a kind of travel counts each card’s own travel site', () => {
         'Only for hotels booked through Citi Travel.',
       )
       expect(r.notes).toContain(
-        'Booked direct or at the hotel: Wells Fargo Autograph Journey, 5%.',
+        'Booked direct or at the hotel: Credit One Bank Wander American Express, 5%.',
       )
       expectSome(r.assumptions, /own travel site/)
     },
@@ -5168,7 +5172,9 @@ describe('#48 a kind of travel counts each card’s own travel site', () => {
       expect(t.reminder).toBe(
         'Only for prepaid flights booked through Chase Travel.',
       )
-      expect(r.notes).toContain('Booked direct: Amex Platinum, 5%.')
+      expect(r.notes).toContain(
+        'Booked direct: Credit One Bank Wander American Express, 5%.',
+      )
     },
   )
 
@@ -7116,5 +7122,92 @@ describe("#63 any travel brand that isn't a site, booked through a travel site",
       { brand: 'Airbnb', site: 'Expedia' },
       'high',
     ])
+  })
+})
+
+describe('#64 USAA Cashback Rewards Plus pays its military base rate at exchanges and commissaries', () => {
+  const CARD = 'usaa-cashback-rewards-plus'
+  const holder = (spent?: number) =>
+    WalletSchema.parse({
+      memberships: ['usaa'],
+      cards: [
+        {
+          id: CARD,
+          ...(spent === undefined
+            ? {}
+            : { cap_usage: { 'military-base': { period: '2026', spent } } }),
+        },
+        { id: 'citi-double-cash' },
+      ],
+    })
+  const rateAt = (wallet: Wallet, merchant: string, amount: number | null) =>
+    entry(recommend(catalog, wallet, purchase(merchant, { amount })), CARD)
+      .effectiveReturnPct
+
+  goldenTest.each(['Navy Exchange', 'Commissary'])(
+    '#64a %s earns 5 percent for a holder',
+    (merchant) => {
+      expect(rateAt(holder(), merchant, null)).toBeCloseTo(5)
+    },
+  )
+
+  goldenTest.each(['Navy Exchange', 'Commissary'])(
+    '#64b %s earns 1 percent once the 5,000 dollar military base cap is used up',
+    (merchant) => {
+      expect(rateAt(holder(5000), merchant, null)).toBeCloseTo(1)
+    },
+  )
+
+  goldenTest(
+    '#64c spending recorded at an exchange draws down the cap a commissary purchase uses',
+    () => {
+      const after = bookPurchase(catalog, withProfile(holder(), 'flat'), {
+        cardId: CARD,
+        merchant: 'Navy Exchange',
+        amount: 4950,
+        date: TODAY,
+        channel: 'in_store',
+      }).wallet
+      expect(
+        after.cards.find((c) => c.id === CARD)?.cap_usage['military-base'],
+      ).toEqual({ period: '2026', spent: 4950 })
+      expect(rateAt(after, 'Commissary', 100)).toBeCloseTo(3)
+    },
+  )
+})
+
+describe('#65 USAA live entertainment leaves out tourist attractions', () => {
+  const wallet = WalletSchema.parse({
+    memberships: ['usaa'],
+    cards: [
+      { id: 'usaa-eagle-adapt' },
+      {
+        id: 'usaa-eagle-ascend',
+        chosen: {
+          period: '2026-10',
+          picks: { 'top-category': ['live-entertainment-and-streaming'] },
+        },
+      },
+    ],
+  })
+  const rateAt = (merchant: string, cardId: string) =>
+    entry(
+      recommend(
+        catalog,
+        wallet,
+        purchase(merchant),
+        resolvePlace(catalog, merchant, null),
+      ),
+      cardId,
+    ).effectiveReturnPct
+
+  goldenTest.each([
+    ['concert tickets', 'usaa-eagle-adapt', 3],
+    ['amusement park', 'usaa-eagle-adapt', 3],
+    ['tourist attraction', 'usaa-eagle-adapt', 1],
+    ['concert tickets', 'usaa-eagle-ascend', 2],
+    ['tourist attraction', 'usaa-eagle-ascend', 1],
+  ])('#65a %s on %s earns %d percent', (merchant, cardId, pct) => {
+    expect(rateAt(merchant, cardId)).toBeCloseTo(pct)
   })
 })

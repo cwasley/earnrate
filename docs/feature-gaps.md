@@ -76,6 +76,7 @@ Merchant types some cards name that have no earnrate category, so they fall to `
 - `bank-of-america-premium-rewards`: travel includes art galleries, aquariums and zoos.
 - `usbank-smartly`: gift cards, business-to-business merchants and third-party bill payment earn 2% at every Smartly tier and don't count toward the $10,000.
 - `venmo-credit-card`: cable, satellite and pay TV earn 3% as entertainment, but earnrate's `tv_internet` also covers internet service, which earns 1%.
+- `usaa-eagle-adapt`, `usaa-eagle-ascend`, `usaa-eagle-ascend-secured`: cable and satellite TV count as live entertainment, but `tv_internet` also covers internet service, so it's left out of that category.
 
 ### Housing payments and second currencies
 
@@ -90,6 +91,7 @@ A welcome offer has one spend threshold and one bonus.
 - `chase-aeroplan`: 1.5X on purchases that normally earn 1X for the first 2 months, up to 20,000 more points. An intro rate (`intro_rates`) can raise only named rules or every rate on the card, not just the base rate, and has no points cap; the offer note states it.
 - `capital-one-rei-co-op-mastercard`: the $100 REI gift card needs a purchase outside REI; welcome-offer progress counts every purchase.
 - `chase-marriott-bonvoy-boundless`: 3 Free Night Awards (each up to 50,000 points) after $3,000 in 3 months. A welcome offer holds only points or dollars, so it isn't recorded.
+- `usaa-eagle-adapt`, `usaa-cashback-rewards-plus`, `usaa-preferred-cash-rewards`, `usaa-eagle-navigator`: the spending has to be done by a fixed date (March 31, 2027), not within months of opening. A welcome offer counts only from opening, so these aren't recorded.
 
 ### Per-card fees
 
@@ -104,6 +106,7 @@ A welcome offer has one spend threshold and one bonus.
 - `verizon-visa-card`: a Verizon wireless or Fios account.
 - `capital-one-rei-co-op-mastercard`: an REI Co-op membership, whose price isn't on file.
 - `alliant-cashback-visa-signature`: Alliant Credit Union membership (anyone may apply to join), held 90 days before applying.
+- `usaa-eagle-adapt`, `usaa-eagle-ascend`, `usaa-eagle-ascend-secured`, `usaa-cashback-rewards-plus`, `usaa-preferred-cash-rewards`, `usaa-eagle-navigator`: USAA membership.
 
 ### One application, two cards
 

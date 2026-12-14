@@ -73,23 +73,23 @@ describe(
       expect(s.creditsUnanswered).toBe(0)
     })
 
-    test('Citi Double Cash alone: Blue Cash Preferred adds 17, to 88, or 89 with its Disney+ credit used', () => {
+    test('Citi Double Cash alone: Blue Cash Preferred adds 16, to 87, or 89 with its Disney+ credit used', () => {
       const input = plain(['citi-double-cash'])
       const s = score(input)
       const row = s.raise.at(-1)
       if (row?.kind !== 'card') throw new Error('no card row')
       expect(row).toMatchObject({
         cardId: 'amex-blue-cash-preferred',
-        points: 17,
+        points: 16,
       })
       expect(Math.round(row.dollars)).toBe(185)
       expect(s.rows.cards).toEqual({
-        points: 17,
+        points: 16,
         cardId: 'amex-blue-cash-preferred',
       })
       const after = withAdded(input, row)
-      expect(score(after).score).toBe(88)
-      expect(score(answered(catalog, after, 'none')).score).toBe(88)
+      expect(score(after).score).toBe(87)
+      expect(score(answered(catalog, after, 'none')).score).toBe(87)
       expect(
         score(
           answered(catalog, after, {
@@ -181,20 +181,20 @@ describe(
       expect(score(withAdded(active(middle), row)).score).toBe(100)
     })
 
-    test('the no-fee four: 84 with the Cash+ picks not made, 94 once made', () => {
+    test('the no-fee four: 81 with the Cash+ picks not made, 90 once made', () => {
       const base = answered(catalog, plain(NO_FEE_FOUR), ORDINARY)
       const left = score(base)
-      expect(left.score).toBe(84)
+      expect(left.score).toBe(81)
       expect(left.raise[0]).toMatchObject({
         kind: 'todo',
         action: 'pick',
         cardId: 'usbank-cash-plus',
-        points: 10,
+        points: 9,
       })
       const made = withCard(base, 'usbank-cash-plus', {
         picks: CASH_PLUS_PICKS,
       })
-      expect(score(made).score).toBe(94)
+      expect(score(made).score).toBe(90)
     })
 
     test('Platinum + Gold + Sapphire Reserve: 0 with no credits used, and no minus anywhere', () => {
@@ -251,8 +251,22 @@ describe(
     })
 
     test('three hotel cards, Sapphire Preferred and Freedom Unlimited, every credit used: no card row, since Blue Cash Preferred would take it from 96 to 95', () => {
-      const input = answered(catalog, plain(HOTEL_FIVE), 'all')
-      const s = score(input)
+      // Without Credit One Wander, which adds a little to this wallet (the
+      // next test), so the best card left is one that would lower it.
+      const without = {
+        ...catalog,
+        cards: catalog.cards.filter((c) => c.id !== 'credit-one-wander-amex'),
+      }
+      const own = scratchBest(without, plain([]), SCORE_TODAY, typical(without))
+      const at = (i: ScoreInput) => {
+        const s = walletScore(without, i, SCORE_TODAY, typical(without), {
+          scratch: own,
+        })
+        if (s === null) throw new Error('no score')
+        return s
+      }
+      const input = answered(without, plain(HOTEL_FIVE), 'all')
+      const s = at(input)
       expect(s.score).toBe(96)
       expect(s.rows.cards.cardId).toBe('amex-blue-cash-preferred')
       expect(s.raise.some((r) => r.kind === 'card')).toBe(false)
@@ -261,7 +275,22 @@ describe(
         cardId: 'amex-blue-cash-preferred',
         done: { picks: {}, activated: [] },
       })
-      expect(score(after).score).toBe(95)
+      expect(at(after).score).toBe(95)
+    })
+
+    test('the same five: Credit One Wander adds under a point, so its card row has none', () => {
+      const s = score(answered(catalog, plain(HOTEL_FIVE), 'all'))
+      expect(s.score).toBe(96)
+      expect(s.rows.cards).toEqual({
+        points: 0,
+        cardId: 'credit-one-wander-amex',
+      })
+      expect(s.cardPoints).toEqual([
+        expect.objectContaining({
+          cardId: 'credit-one-wander-amex',
+          points: 0,
+        }),
+      ])
     })
 
     test('Blue Cash Everyday + Cash+ + Active Cash with ThankYou points at 1.9¢: Strata Premier adds 28, since Double Cash then pools into it', () => {
