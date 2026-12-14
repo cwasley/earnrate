@@ -1031,12 +1031,12 @@
       "offers": {
         "passed": "2026-12-14",
         "hash": "06132cbb2275fb57",
-        "by": "automatic"
+        "by": "hand"
       },
       "full": {
         "passed": "2026-12-14",
         "hash": "3f7282a9df79aece",
-        "by": "automatic"
+        "by": "hand"
       }
     },
     "citi-my-best-buy-visa": {
@@ -1308,7 +1308,7 @@
       },
       "full": {
         "passed": "2026-12-14",
-        "hash": "46d6b839f159881e",
+        "hash": "a6f6b99db64e52ab",
         "by": "hand"
       }
     },
@@ -1320,7 +1320,7 @@
       },
       "full": {
         "passed": "2026-12-14",
-        "hash": "9d131109d64b0845",
+        "hash": "e752629f95d3822c",
         "by": "hand"
       }
     },
