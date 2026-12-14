@@ -996,7 +996,7 @@ export async function smoke(options: {
     devices.map(async (d) => {
       wasBooted.set(d.udid, await boot(d.udid))
       const probe = path.join(options.out, `.posture-${d.udid}.png`)
-      const found = await shot(d.udid, probe)
+      const found = await shot(d.udid, probe).catch(() => null)
       rmSync(probe, { force: true })
       screens.set(d.udid, found ?? undefined)
       return found && found.side !== POSTURE_SIDE[options.posture]
@@ -1215,7 +1215,7 @@ async function main(): Promise<number> {
       const given = f.get('wallet')
       const screen = f.rest[1]
       const known = screen === undefined ? undefined : knownScreen(screen)
-      const named = given ?? known?.wallet
+      const named = given
       const opened = await open(
         udid,
         known ? known.open : (screen ?? null),
