@@ -186,6 +186,13 @@ export const SCREENS: Screen[] = [
     wait: 8,
     args: tripArgs('JP', 10, 20),
   },
+  {
+    name: 'wallet-trip-todo-now',
+    open: 'wallet:todo',
+    wallet: 'trip',
+    wait: 8,
+    args: tripArgs('JP', -2, 5),
+  },
   { name: 'protection-phone', open: 'protection:phone' },
   { name: 'protection-rental', open: 'protection:rental' },
   { name: 'bills', open: 'bills' },
