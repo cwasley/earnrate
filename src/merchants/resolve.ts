@@ -798,10 +798,10 @@ function resolveWords(
   return found.source === 'none' ? asGiven : found
 }
 
-const AMOUNT_WORDS =
-  /^\$\s?(\d{1,3}(?:,\d{3})+|\d+)(\.\d{1,2})?\s+(?:(?:at|on|for|in)\s+)?/i
+const AMOUNT_WORDS = /^\$\s?(\d{1,3}(?:,\d{3})+|\d+)(\.\d{1,2})?\s+/i
 const TRAILING_AMOUNT = /\s+\$?(\d{1,3}(?:,\d{3})+|\d+)(\.\d{1,2})?$/
-const LEADING_WORD = /^(?:at|on|for)\s+/i
+const LEADING_WORD = /^(at|on|for)\s+/i
+const WORD_AFTER_AMOUNT = /^(at|on|for|in)\s+/i
 const LAST_WORD_A_NUMBER = /\s\d+$/
 
 // A store whose own name or alias ends in a whole number, typed whole:
@@ -816,6 +816,33 @@ export function namedWithNumber(catalog: Catalog, text: string): boolean {
   )
 }
 
+// "at Costco" is Costco, but On The Border, OnCue's "on cue" and AT&T's "at
+// and t" start with the same words: a store's own name keeps its first word,
+// typed whole, or at the start of more words that name no store without it.
+function withoutLeadingWord(
+  catalog: Catalog,
+  text: string,
+  word: RegExp,
+): string {
+  const typed = text.trim()
+  const lead = word.exec(typed)
+  if (!lead) return typed
+  const dropped = typed.slice(lead[0].length).trim()
+  const query = normalizeMerchantName(typed)
+  const first = normalizeMerchantName(lead[1] ?? '')
+  const named = [
+    buildIndex(catalog.merchants.overrides),
+    buildIndex(catalog.merchants.seed),
+  ]
+    .map((index) => lookup(index, query))
+    .filter((found) => found !== null && found.key.length > first.length)
+  if (named.some((found) => found?.key === query)) return typed
+  return named.length > 0 &&
+    resolveMerchant(catalog, dropped, null).source === 'none'
+    ? typed
+    : dropped
+}
+
 // What someone types in one box: "$50 at Starbucks", "starbucks $50", "at
 // Costco". A trailing bare number counts only after other words, so a store
 // named "76" still works, and never when it ends a store's own name.
@@ -828,11 +855,13 @@ export function splitPurchaseText(
 } {
   let rest = text.trim()
   let amount: number | null = null
+  let word = LEADING_WORD
   const lead = AMOUNT_WORDS.exec(rest)
-  const named = rest.replace(LEADING_WORD, '').trim()
+  const named = withoutLeadingWord(catalog, rest, LEADING_WORD)
   if (lead) {
     amount = Number(`${(lead[1] ?? '').replace(/,/g, '')}${lead[2] ?? ''}`)
     rest = rest.slice(lead[0].length)
+    word = WORD_AFTER_AMOUNT
   } else if (namedWithNumber(catalog, named)) {
     return { merchant: named, amount: null }
   } else {
@@ -842,7 +871,7 @@ export function splitPurchaseText(
       rest = rest.slice(0, trail.index)
     }
   }
-  rest = rest.replace(LEADING_WORD, '').trim()
+  rest = withoutLeadingWord(catalog, rest, word)
   return rest === ''
     ? { merchant: text.trim(), amount: null }
     : { merchant: rest, amount: amount !== null && amount > 0 ? amount : null }
