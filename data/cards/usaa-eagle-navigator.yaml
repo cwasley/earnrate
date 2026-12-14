@@ -12,6 +12,7 @@ verified_by: claude
 source_urls:
   - https://www.usaa.com/banking/credit-cards-public/
   - https://www.usaa.com/banking/credit-cards-public/rewards/travel-eagle-navigator/
+  - https://www.usaa.com/banking/credit-cards-public/rewards/travel-eagle-navigator/rates-and-fees/
   - https://www.usaa.com/banking/terms/usaa-eagle-navigator-visa-credit-card-reward-program/
 base_rate: 2
 annual_fee: 95
@@ -39,6 +40,12 @@ evidence:
   - rule: travel-and-transit
     url: https://www.usaa.com/banking/terms/usaa-eagle-navigator-visa-credit-card-reward-program/
     quote: 'taxis, rideshares, limousines, buses, ferries, parking lots, parking meters and garages, tolls and bridge fees'
+  - rule: annual_fee
+    url: https://www.usaa.com/banking/credit-cards-public/rewards/travel-eagle-navigator/rates-and-fees/
+    quote: 'Annual Fee $95 Transaction Fees'
+  - rule: foreign_transaction_fee
+    url: https://www.usaa.com/banking/credit-cards-public/rewards/travel-eagle-navigator/rates-and-fees/
+    quote: 'Foreign Transaction None Penalty Fee'
   - rule: annual_fee
     url: https://www.usaa.com/banking/credit-cards-public/rewards/travel-eagle-navigator/
     quote: '$95 Annual Fee; No Foreign Transaction Fees;'

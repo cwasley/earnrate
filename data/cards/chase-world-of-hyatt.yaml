@@ -9,6 +9,7 @@ last_verified: 2026-12-13
 verified_by: claude
 source_urls:
   - https://creditcards.chase.com/travel-credit-cards/world-of-hyatt-credit-card
+  - https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC65549.html
   - https://www.chase.com/personal/credit-cards/rewards-category-faq
 base_rate: 1
 annual_fee: 95
@@ -50,7 +51,7 @@ evidence:
     quote: '4 Bonus Points for each $1 USD spent on qualifying purchases made at Hyatt hotels and resorts'
   - rule: hyatt-hotels
     url: https://creditcards.chase.com/travel-credit-cards/world-of-hyatt-credit-card
-    quote: 'on purchases of World of Hyatt Experiences made at hyatt.com/experiences.'
+    quote: 'on purchases of World of Hyatt Experiences made at hyatt.com/experiences'
   - rule: hyatt-hotels
     url: https://creditcards.chase.com/travel-credit-cards/world-of-hyatt-credit-card
     quote: 'Plus, up to 5 Base Points from Hyatt per eligible $1 spent for being a World of Hyatt member.'
@@ -96,9 +97,12 @@ evidence:
   - rule: annual_fee
     url: https://creditcards.chase.com/travel-credit-cards/world-of-hyatt-credit-card
     quote: 'ANNUAL FEE $95'
+  - rule: annual_fee
+    url: https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC65549.html
+    quote: 'Annual Membership Fee $95'
   - rule: foreign_transaction_fee
-    url: https://creditcards.chase.com/travel-credit-cards/world-of-hyatt-credit-card
-    quote: 'You will pay no foreign transaction fees when you use your card for purchases made outside the United States.'
+    url: https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC65549.html
+    quote: 'Foreign Transactions None'
 todo:
   - 'The welcome offer isn''t recorded: Chase offers 4 free nights at any Category 1-4 Hyatt hotel after $5,000 in purchases in the first 3 months, and a welcome offer holds only points or dollars. Chase: "This product is available to you if you do not have this card and have not received a new cardmember bonus for this card in the past 24 months."'
   - The anniversary and $15,000 free nights are capped by Hyatt hotel category (1-4), not by points, so the anniversary night has no point value here and counts only at what the cardholder says it's worth.

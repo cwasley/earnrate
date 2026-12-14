@@ -2092,6 +2092,18 @@ describe('#32 merchant statement credits', () => {
   )
 
   goldenTest(
+    '#32i the to-do list: a credit with nothing used yet says its amount once',
+    () => {
+      const use = checklist(catalog, wallet(enrolled(0)), TODAY).find(
+        (i) => i.kind === 'credit',
+      )
+      expect(use?.text).toBe(
+        'Use your $75 Lululemon credit on The Platinum Card from American Express by Dec 31, 2026.',
+      )
+    },
+  )
+
+  goldenTest(
     '#32h the to-do list: use what is left by the period end, or enroll',
     () => {
       const items = checklist(catalog, wallet(enrolled(40)), TODAY)
@@ -2822,7 +2834,7 @@ describe('#38 yearly free nights', () => {
     "#38a until the cardholder says they use it, the night doesn't offset the fee, and the check says what it would",
     () => {
       expect(renewal(ihg())?.text).toMatch(
-        /^IHG One Rewards Premier Credit Card renews around Nov 15, 2026 \(\$150 fee\)\. At typical spending, it earns about \$\d+ a year more than your other cards would: about \$\d+ a year short of the fee\. Its anniversary free night \(up to \$250\) isn't counted until you say you use it; with it, up to about \$\d+ a year ahead\. Check with Chase before the fee posts\.$/,
+        /^IHG One Rewards Premier Credit Card renews around Nov 15, 2026 \(\$150 fee\)\. At typical spending, it earns about \$\d+ a year more than your other cards would: about \$\d+ a year short of the fee\. Counts hotels booked direct, where the 5% Citi Double Cash earns through Citi Travel doesn't apply\. Its anniversary free night \(up to \$250\) isn't counted until you say you use it; with it, up to about \$\d+ a year ahead\. Check with Chase before the fee posts\.$/,
       )
     },
   )
@@ -2832,7 +2844,7 @@ describe('#38 yearly free nights', () => {
     () => {
       const w = ihg({ enrolled: ['anniversary-night'] })
       expect(renewal(w)?.text).toMatch(
-        /, plus up to \$250 for its anniversary free night: about \$\d+ a year ahead after the fee, but only with the free night at its full value\.$/,
+        /, plus up to \$250 for its anniversary free night: about \$\d+ a year ahead after the fee, but only with the free night at its full value\. Counts hotels booked direct, where the 5% Citi Double Cash earns through Citi Travel doesn't apply\.$/,
       )
       const lines = typicalSpendLines(catalog)
       expect(simulateWallet(catalog, w, lines, TODAY, both).heldCredits).toBe(
@@ -5385,7 +5397,7 @@ describe('#48 a kind of travel counts each card’s own travel site', () => {
       expect(line('Other travel')?.through).toBeUndefined()
       expect(line('Other travel')?.returnPct).toBeCloseTo(2)
       expect(vx.notes).toContain(
-        "Hotels: counts Capital One Venture X Rewards' rate only for hotels booked through Capital One Travel.",
+        'Hotels: counts the Capital One Venture X rate only for hotels booked through Capital One Travel.',
       )
       const reserve = alone('chase-sapphire-reserve')
       expect(
@@ -6806,4 +6818,396 @@ describe('#54 a brand or kind booked through a travel site, and a bare travel si
       ).toBe('capital-one-travel')
     },
   )
+})
+
+describe('#55 names typed loosely, and a brand booked through a travel site', () => {
+  goldenTest.each([
+    ['uber eat', 'uber-eats', 'dining'],
+    ['Uber Eat', 'uber-eats', 'dining'],
+    ['uber eats', 'uber-eats', 'dining'],
+    ['uber', 'uber', 'transit.rideshare'],
+    ['wholefoods', 'whole-foods', 'grocery.supermarket'],
+    ['AAdvantage car rentals', 'aadvantage-cars', 'travel'],
+    ['AAdvantage car rental', 'aadvantage-cars', 'travel'],
+  ])('#55a "%s" is %s', (typed, id, category) => {
+    const r = resolveMerchant(catalog, typed, null)
+    expect([r.merchantId, r.category, r.confidence]).toEqual([
+      id,
+      category,
+      'high',
+    ])
+  })
+})
+
+describe('#56 Airbnb and Vrbo booked through a travel site', () => {
+  const DATE = '2026-12-12'
+  const answer = (merchant: string) =>
+    recommend(
+      catalog,
+      nine,
+      purchase(merchant, { date: DATE }),
+      resolvePlace(catalog, merchant, null),
+      { today: DATE, travelSites: true },
+    )
+
+  goldenTest.each([
+    ['Airbnb through Chase Travel', 'Airbnb', 'Chase Travel'],
+    ['Vrbo through Chase Travel', 'Vrbo', 'Chase Travel'],
+    ['Chase Travel vrbo', 'Vrbo', 'Chase Travel'],
+    ['Vrbo through Expedia', 'Vrbo', 'Expedia'],
+    ['Airbnb through Expedia', 'Airbnb', 'Expedia'],
+  ])(
+    '#56a %s is booked through the site, which sells any travel',
+    (typed, brand, site) => {
+      const r = resolvePlace(catalog, typed, null)
+      expect([r.resolvedName, r.bookedThrough, r.confidence]).toEqual([
+        `${brand} through ${site}`,
+        { brand, site },
+        'high',
+      ])
+    },
+  )
+
+  goldenTest.each([
+    'Airbnb through Capital One Travel',
+    'Vrbo through Capital One Travel',
+    'Capital One Travel airbnb',
+    'Airbnb through Citi Travel',
+    'Vrbo through Bilt Travel',
+    'Airbnb through U.S. Bank Travel Center',
+    'Vrbo through Amex Travel',
+  ])(
+    '#56b %s, a site whose data lists no such booking, is an unknown place, not Airbnb or Vrbo direct',
+    (typed) => {
+      const r = resolvePlace(catalog, typed, null)
+      expect([r.merchantId, r.confidence]).toEqual([null, 'low'])
+    },
+  )
+
+  goldenTest('#56c Airbnb through Amex Travel stays its own booking', () => {
+    expect(
+      resolvePlace(catalog, 'Airbnb through Amex Travel', null).merchantId,
+    ).toBe('airbnb-amex-travel')
+  })
+
+  goldenTest(
+    '#56d Airbnb through Chase Travel, nine cards: earns what Chase Travel earns, and says it',
+    () => {
+      const r = answer('Airbnb through Chase Travel')
+      const top = r.ranked.find((x) => x.cardId === r.decision?.cardId)
+      expect([r.merchant.merchantId, top?.cardId]).toEqual([
+        'chase-travel',
+        'chase-freedom-flex',
+      ])
+      expect(r.assumptions).toContain(
+        'Booked through Chase Travel, not with Airbnb, so a card that earns more at Airbnb may earn only its everyday rate here.',
+      )
+    },
+  )
+})
+
+describe('#57 a brand booked through a site its own card earns at', () => {
+  const DATE = '2026-12-12'
+  const answer = (cards: string[], merchant: string) =>
+    recommend(
+      catalog,
+      WalletSchema.parse({ cards: cards.map((id) => ({ id })) }),
+      purchase(merchant, { date: DATE }),
+      resolvePlace(catalog, merchant, null),
+      { today: DATE, travelSites: true },
+    )
+
+  goldenTest(
+    '#57a JetBlue through TrueBlue Travel: JetBlue Plus earns its 6% there, so no line says it may not',
+    () => {
+      const r = answer(
+        ['barclays-jetblue-plus', 'citi-double-cash'],
+        'JetBlue through TrueBlue Travel',
+      )
+      expect(r.decision?.cardId).toBe('barclays-jetblue-plus')
+      expect(r.assumptions).toContain(
+        'Booked through TrueBlue Travel, not with JetBlue.',
+      )
+      expect(r.assumptions.join(' ')).not.toMatch(
+        /may earn only its everyday rate|bills the ticket itself/,
+      )
+    },
+  )
+
+  goldenTest(
+    '#57b Hilton through Chase Travel still says what Hilton cards may lose',
+    () => {
+      expect(
+        answer(['citi-double-cash'], 'Hilton through Chase Travel').assumptions,
+      ).toContain(
+        'Booked through Chase Travel, not with Hilton, so a card that earns more at Hilton may earn only its everyday rate here.',
+      )
+    },
+  )
+})
+
+describe('#58 a kind of booking on a travel site, named mid-sentence', () => {
+  goldenTest(
+    '#58a hotel through Citi Travel: the credit group names it as the assumption does',
+    () => {
+      const r = exploreCards(
+        catalog,
+        {
+          merchant: 'hotel through Citi Travel',
+          category: null,
+          amount: null,
+          channel: null,
+          date: TODAY,
+        },
+        { filters: ALL_PERSONAL_CARDS, memberships: [], valuations: {} },
+      )
+      const out = formatExploration(r, catalog, false)
+      expect(out).toContain(
+        'With a statement credit at hotel through Citi Travel:',
+      )
+      expect(out).not.toContain('at Hotel through Citi Travel')
+    },
+  )
+})
+
+describe('#59 a place after a brand booked through a travel site', () => {
+  goldenTest(
+    '#59a Hilton through Chase Travel in Paris keeps the site, and the place',
+    () => {
+      const r = resolvePlace(
+        catalog,
+        'Hilton through Chase Travel in Paris',
+        null,
+      )
+      expect([r.merchantId, r.bookedThrough, r.place?.words]).toEqual([
+        'chase-travel-hotels',
+        { brand: 'Hilton', site: 'Chase Travel' },
+        'in Paris',
+      ])
+    },
+  )
+
+  goldenTest.each([
+    ['Jack in the Box', 'jack-in-the-box'],
+    ['Hilton in Paris', 'hilton'],
+  ])('#59b %s is answered as before', (typed, id) => {
+    expect(resolvePlace(catalog, typed, null).merchantId).toBe(id)
+  })
+})
+
+describe('#60 the renewal to-do says when it booked a line direct', () => {
+  goldenTest(
+    '#60a Amex Platinum beside Freedom Flex: its renewal check names the Chase Travel rate it left out',
+    () => {
+      const w = WalletSchema.parse({
+        cards: [
+          { id: 'chase-freedom-flex' },
+          { id: 'amex-platinum', anniversary: '11-10' },
+        ],
+      })
+      const r = checklist(catalog, w, TODAY).find(
+        (i) => i.kind === 'renewal' && i.cardId === 'amex-platinum',
+      )
+      expect(r?.text).toContain(
+        "Counts flights booked direct, where the 5% Freedom Flex earns through Chase Travel doesn't apply.",
+      )
+    },
+  )
+})
+
+describe('#61 a named card that comes out behind still says what it booked direct', () => {
+  goldenTest(
+    '#61a Amex Platinum alone beside Freedom Flex: the booked-direct line is in the notes',
+    () => {
+      const r = compareOffers(
+        catalog,
+        WalletSchema.parse({ cards: [{ id: 'chase-freedom-flex' }] }),
+        {
+          kind: 'any',
+          business: false,
+          noAnnualFee: false,
+          includeHeld: false,
+          only: ['amex-platinum'],
+        },
+        '2026-12-12',
+      )
+      expect(r.offers[0]?.plan?.twoYears ?? 0).toBeLessThan(0)
+      expect(r.notes).toContain(
+        'Where a card adds more with flights booked direct, its figure counts them that way, leaving out the 5% Freedom Flex earns through Chase Travel.',
+      )
+    },
+  )
+})
+
+describe("#62 a credit's setup in the issuer's word, the mark included", () => {
+  const todo = (cards: string[]) =>
+    checklist(
+      catalog,
+      WalletSchema.parse({ cards: cards.map((id) => ({ id })) }),
+      TODAY,
+    ).map((i) => i.text)
+
+  goldenTest(
+    '#62a Sapphire Reserve: Chase says activate, so the to-do says mark them activated',
+    () => {
+      const texts = todo(['chase-sapphire-reserve'])
+      expect(texts).toContain(
+        "Activate Chase Sapphire Reserve's Peloton membership, StubHub and viagogo credits with Chase, then mark them activated.",
+      )
+      expect(texts).toContain(
+        'Activate DashPass with Chase Sapphire Reserve for its DoorDash credit, then mark it activated.',
+      )
+      expect(texts.join(' ')).not.toMatch(/enroll/i)
+    },
+  )
+
+  goldenTest('#62b United Explorer: opt in, then mark it opted in', () => {
+    expect(todo(['chase-united-explorer'])).toContain(
+      "Opt in to United Explorer Card's rideshare and taxis credit with Chase each year, then mark it opted in.",
+    )
+  })
+
+  goldenTest('#62c Amex still says enroll', () => {
+    expect(todo(['amex-gold']).join(' ')).toMatch(
+      /^Enroll in |, then mark (it|them) enrolled\./,
+    )
+  })
+
+  goldenTest(
+    '#62d an answer at DoorDash: activate DashPass, then mark it activated',
+    () => {
+      const r = recommend(
+        catalog,
+        WalletSchema.parse({ cards: [{ id: 'chase-sapphire-reserve' }] }),
+        purchase('DoorDash'),
+      )
+      expect(formatRecommendation(r, purchase('DoorDash'), catalog)).toContain(
+        'activate DashPass with the card, then mark it activated in your wallet.',
+      )
+    },
+  )
+})
+
+describe("#63 any travel brand that isn't a site, booked through a travel site", () => {
+  const resolved = (typed: string) => {
+    const r = resolvePlace(catalog, typed, null)
+    return [r.merchantId, r.bookedThrough ?? null, r.confidence]
+  }
+
+  goldenTest(
+    '#63a Expedia through Chase Travel is a Chase Travel booking',
+    () => {
+      expect(resolved('Expedia through Chase Travel')).toEqual([
+        'chase-travel',
+        { brand: 'Expedia', site: 'Chase Travel' },
+        'high',
+      ])
+    },
+  )
+
+  goldenTest(
+    '#63b Booking.com through Citi Travel is an unknown place, answered as a guess',
+    () => {
+      expect(resolved('Booking.com through Citi Travel')).toEqual([
+        null,
+        null,
+        'low',
+      ])
+    },
+  )
+
+  goldenTest('#63c Airbnb through Expedia is Expedia', () => {
+    expect(resolved('Airbnb through Expedia')).toEqual([
+      'expedia',
+      { brand: 'Airbnb', site: 'Expedia' },
+      'high',
+    ])
+  })
+})
+
+describe('#64 USAA Cashback Rewards Plus pays its military base rate at exchanges and commissaries', () => {
+  const CARD = 'usaa-cashback-rewards-plus'
+  const holder = (spent?: number) =>
+    WalletSchema.parse({
+      memberships: ['usaa'],
+      cards: [
+        {
+          id: CARD,
+          ...(spent === undefined
+            ? {}
+            : { cap_usage: { 'military-base': { period: '2026', spent } } }),
+        },
+        { id: 'citi-double-cash' },
+      ],
+    })
+  const rateAt = (wallet: Wallet, merchant: string, amount: number | null) =>
+    entry(recommend(catalog, wallet, purchase(merchant, { amount })), CARD)
+      .effectiveReturnPct
+
+  goldenTest.each(['Navy Exchange', 'Commissary'])(
+    '#64a %s earns 5 percent for a holder',
+    (merchant) => {
+      expect(rateAt(holder(), merchant, null)).toBeCloseTo(5)
+    },
+  )
+
+  goldenTest.each(['Navy Exchange', 'Commissary'])(
+    '#64b %s earns 1 percent once the 5,000 dollar military base cap is used up',
+    (merchant) => {
+      expect(rateAt(holder(5000), merchant, null)).toBeCloseTo(1)
+    },
+  )
+
+  goldenTest(
+    '#64c spending recorded at an exchange draws down the cap a commissary purchase uses',
+    () => {
+      const after = bookPurchase(catalog, withProfile(holder(), 'flat'), {
+        cardId: CARD,
+        merchant: 'Navy Exchange',
+        amount: 4950,
+        date: TODAY,
+        channel: 'in_store',
+      }).wallet
+      expect(
+        after.cards.find((c) => c.id === CARD)?.cap_usage['military-base'],
+      ).toEqual({ period: '2026', spent: 4950 })
+      expect(rateAt(after, 'Commissary', 100)).toBeCloseTo(3)
+    },
+  )
+})
+
+describe('#65 USAA live entertainment leaves out tourist attractions', () => {
+  const wallet = WalletSchema.parse({
+    memberships: ['usaa'],
+    cards: [
+      { id: 'usaa-eagle-adapt' },
+      {
+        id: 'usaa-eagle-ascend',
+        chosen: {
+          period: '2026-10',
+          picks: { 'top-category': ['live-entertainment-and-streaming'] },
+        },
+      },
+    ],
+  })
+  const rateAt = (merchant: string, cardId: string) =>
+    entry(
+      recommend(
+        catalog,
+        wallet,
+        purchase(merchant),
+        resolvePlace(catalog, merchant, null),
+      ),
+      cardId,
+    ).effectiveReturnPct
+
+  goldenTest.each([
+    ['concert tickets', 'usaa-eagle-adapt', 3],
+    ['amusement park', 'usaa-eagle-adapt', 3],
+    ['tourist attraction', 'usaa-eagle-adapt', 1],
+    ['concert tickets', 'usaa-eagle-ascend', 2],
+    ['tourist attraction', 'usaa-eagle-ascend', 1],
+  ])('#65a %s on %s earns %d percent', (merchant, cardId, pct) => {
+    expect(rateAt(merchant, cardId)).toBeCloseTo(pct)
+  })
 })

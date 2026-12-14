@@ -12,6 +12,7 @@ verified_by: claude
 source_urls:
   - https://www.usaa.com/banking/credit-cards-public/
   - https://www.usaa.com/banking/credit-cards-public/build-credit/eagle-ascend/
+  - https://www.usaa.com/banking/credit-cards-public/build-credit/eagle-ascend/rates-and-fees/
   - https://www.usaa.com/banking/terms/eagle-ascend-amex-credit-card-reward-program/
 # Paid as points worth 1¢ each as a Cash Reward, so a point here is 1%.
 base_rate: 1
@@ -41,6 +42,7 @@ choices:
 rules:
   - id: top-category
     match: { choice: top-category }
+    exclude: { categories: [entertainment.attractions] }
     rate: 2
     note: 2% on every purchase in whichever eligible category had the most spend that calendar month, with no cap. The categories are dining; gas and EV charging; grocery stores (not warehouse clubs); drugstores, cosmetic stores, fitness clubs, country clubs and private golf; home improvement and furnishings; live entertainment, pay TV and streaming; transit; and travel.
 todo:
@@ -83,6 +85,12 @@ evidence:
   - rule: top-category
     url: https://www.usaa.com/banking/terms/eagle-ascend-amex-credit-card-reward-program/
     quote: 'third party travel websites (including the USAA Rewards Center), car rental agencies'
+  - rule: annual_fee
+    url: https://www.usaa.com/banking/credit-cards-public/build-credit/eagle-ascend/rates-and-fees/
+    quote: 'Annual Fee None Transaction Fees'
+  - rule: foreign_transaction_fee
+    url: https://www.usaa.com/banking/credit-cards-public/build-credit/eagle-ascend/rates-and-fees/
+    quote: 'Foreign Transaction None Penalty Fee'
   - rule: annual_fee
     url: https://www.usaa.com/banking/credit-cards-public/build-credit/eagle-ascend/
     quote: 'No Annual Fee; No Foreign Transaction Fees;'

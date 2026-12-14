@@ -4,7 +4,7 @@ import SwiftUI
 // on a card, with its amount a tap away (typical where earnrate has one).
 // From the saved cards, a bill also names the card to get where one earns
 // more; from every card, one card for all of them leads. The picks are
-// kept on this phone only (AppModel.billPicks).
+// kept on this phone and in its iCloud copy (AppModel.billPicks).
 struct BillsView: View {
     @Environment(AppModel.self) private var model
     // A bill an answer's "Pay this every month?" adds on the way in.

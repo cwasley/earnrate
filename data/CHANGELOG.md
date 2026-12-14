@@ -2,7 +2,7 @@
 
 Every change to card rules, merchants, categories or currencies under `data/`. Bump `data/VERSION` (`YYYY.MM.DD`, plus `.N` for a second release on the same day) and add a section here in the same commit, with the same release's entries in `data/changes.yaml` (the structured record, each change tagged by cause). Each row cites the issuer page the new value came from.
 
-## 2026.12.13.4
+## 2026.12.14.3
 
 The three Delta SkyMiles business cards from American Express, bringing the catalog to 144 cards. Each was read from Amex's own card page and terms on 2026-12-13.
 
@@ -14,7 +14,7 @@ Their Delta Stays, Resy and rideshare credits, the Gold Business card's $200 fli
 
 The American Express Green Card was also on the list to add, but its page on Amex's site now leads to the list of all cards, so there were no terms to read it from.
 
-## 2026.12.13.3
+## 2026.12.14.2
 
 Fifteen new cards from two issuers earnrate didn't have yet, USAA and Credit One Bank, bringing the catalog to 141 cards. Both banks' pages draw their text with scripts, so each card was read in a browser on 2026-12-13, and every quote was checked against the live page.
 
@@ -23,7 +23,7 @@ Fifteen new cards from two issuers earnrate didn't have yet, USAA and Credit One
 
 New beside them: the USAA membership, a military base stores category with the Army and Air Force Exchange, Navy Exchange, Marine Corps Exchange, Coast Guard Exchange and commissaries (a commissary stays a grocery store for every other card), USAA Rewards points (1¢ toward travel, 0.7¢ as cash back, per USAA's terms), and Credit One's travel partner as a travel site for Wander's hotel and car rental bookings.
 
-## 2026.12.13.2
+## 2026.12.14.1
 
 Fourteen new cards, from issuers earnrate already reads, chosen by how many people hold them, bringing the catalog to 126 cards. Each is modeled from its issuer's own pages, read on 2026-12-13, with quotes the weekly source check reads from now on.
 
@@ -35,6 +35,14 @@ Fourteen new cards, from issuers earnrate already reads, chosen by how many peop
 Eleven stores are new (Walt Disney World, Disneyland Resort, the Disney Store, Aulani, Adventures by Disney, Amazon Business, AWS, Walmart Fuel Station, Homesense, Gap Factory, Banana Republic Factory), with four currencies (World of Hyatt points at a cautious 1¢, Disney Rewards Dollars, TJX Rewards points, Gap Encore points at 0.2¢) and the Walmart+ membership. Hyatt joins the hotel brands, so a Hyatt answer names both World of Hyatt cards.
 
 With the Amazon Business World Elite Mastercard as the best no-fee business card, Amex Business Gold's fee check reads about even, not ahead, if you use only its ChatGPT credit.
+
+## 2026.12.14
+
+Nordstrom's card offer dropped from $60 to $40. The **Nordstrom Credit Card** (`td-bank-nordstrom-credit-card`) and **Nordstrom Visa** (`td-bank-nordstrom-visa`) offer is now a $40 Nordstrom Note for getting approved for a new Nordstrom credit card, with no purchase required: "Get $40 Off Your Next Purchase. Apply Today!" ([card page](https://www.nordstrom.com/becomecardmember), read in a browser and by the source checker on 2026-12-14, the same on two clean loads). The $60 offer ended December 13 as recorded. The offer terms, which open on click, give no end date ("Offer terms subject to change, extension or cancellation at any time"), so none is recorded. The Note still posts to the Nordy Club account 7-10 business days after approval, can't be used as a statement credit, and current and previous Nordstrom cardmembers and Nordstrom employees still aren't eligible. Answers show $40, and `/changes` and the cards' earnrate.dev pages list the change.
+
+## 2026.12.13.2
+
+Three names for stores and travel sites earnrate already knows. "Uber Eat" finds Uber Eats (`uber-eats`); it had matched Uber, the start of the name, so it was answered as a ride. "Wholefoods" as one word finds Whole Foods Market (`whole-foods`), which answers took for an unknown store. "AAdvantage car rentals" finds AAdvantage Cars (`aadvantage-cars`), as "AAdvantage car rental" already did. No rate, credit or offer changed.
 
 ## 2026.12.13.1
 

@@ -9,6 +9,7 @@ last_verified: 2026-12-13
 verified_by: claude
 source_urls:
   - https://creditcards.chase.com/business-credit-cards/world-of-hyatt/hyatt-business-card
+  - https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC65087.html
   - https://www.chase.com/personal/credit-cards/rewards-category-faq
 base_rate: 1
 business: true
@@ -68,7 +69,7 @@ evidence:
     quote: 'made at Hyatt hotels and resorts participating in the World of Hyatt Program'
   - rule: hyatt-hotels
     url: https://creditcards.chase.com/business-credit-cards/world-of-hyatt/hyatt-business-card
-    quote: 'on purchases of World of Hyatt Experiences made at hyatt.com/experiences.'
+    quote: 'on purchases of World of Hyatt Experiences made at hyatt.com/experiences'
   - rule: top-three
     url: https://creditcards.chase.com/business-credit-cards/world-of-hyatt/hyatt-business-card
     quote: 'Earn 2 Bonus Points total per $1 spent in your top three spend categories each quarter.'
@@ -126,9 +127,15 @@ evidence:
   - rule: annual_fee
     url: https://creditcards.chase.com/business-credit-cards/world-of-hyatt/hyatt-business-card
     quote: 'ANNUAL FEE $199'
+  - rule: annual_fee
+    url: https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC65087.html
+    quote: 'Annual Membership Fee $199'
   - rule: foreign_transaction_fee
     url: https://creditcards.chase.com/business-credit-cards/world-of-hyatt/hyatt-business-card
     quote: 'You will pay no foreign transaction fees when you use your card for purchases made outside the United States.'
+  - rule: foreign_transaction_fee
+    url: https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC65087.html
+    quote: 'Foreign Transactions None'
   - rule: welcome_offer
     url: https://creditcards.chase.com/business-credit-cards/world-of-hyatt/hyatt-business-card
     quote: 'Earn 70,000 Bonus Points after you spend $7,000 on purchases in the first 3 months of account opening.'

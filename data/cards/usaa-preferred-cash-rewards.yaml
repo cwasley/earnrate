@@ -11,6 +11,7 @@ verified_by: claude
 source_urls:
   - https://www.usaa.com/banking/credit-cards-public/
   - https://www.usaa.com/banking/credit-cards-public/cash-back/preferred-cash/
+  - https://www.usaa.com/banking/credit-cards-public/cash-back/preferred-cash/rates-and-fees/
   - https://www.usaa.com/banking/terms/preferred-cash-rewards-visa-credit-card-reward-program/
 base_rate: 1.5
 annual_fee: 0
@@ -26,6 +27,12 @@ evidence:
   - rule: base_rate
     url: https://www.usaa.com/banking/terms/preferred-cash-rewards-visa-credit-card-reward-program/
     quote: 'You will earn 1.5% in Cash Back for each dollar ($1.00) spent for all Qualifying Purchases'
+  - rule: annual_fee
+    url: https://www.usaa.com/banking/credit-cards-public/cash-back/preferred-cash/rates-and-fees/
+    quote: 'Annual Fee None Transaction Fees'
+  - rule: foreign_transaction_fee
+    url: https://www.usaa.com/banking/credit-cards-public/cash-back/preferred-cash/rates-and-fees/
+    quote: 'Foreign Transaction None Penalty Fee'
   - rule: annual_fee
     url: https://www.usaa.com/banking/credit-cards-public/cash-back/preferred-cash/
     quote: 'No Annual Fee; No Foreign Transaction Fees;'

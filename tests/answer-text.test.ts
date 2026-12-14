@@ -510,7 +510,7 @@ describe('answers', () => {
       'list_wallet',
     )
     expect(out).toContain(
-      'Credit: $10 back each quarter on one non-restaurant DoorDash order, such as groceries or retail, through Dec 31, 2029: activate DashPass first, then mark it enrolled.',
+      'Credit: $10 back each quarter on one non-restaurant DoorDash order, such as groceries or retail, through Dec 31, 2029: activate DashPass first, then mark it activated.',
     )
   })
 
@@ -525,7 +525,7 @@ describe('answers', () => {
       "Or Chase Sapphire Reserve, if you've activated DashPass with it: its DoorDash credit has $15 left this month.",
     )
     expect(dash).toContain(
-      'Has a DoorDash credit ($15 off each month) here: activate DashPass with the card, then mark it enrolled in your wallet.',
+      'Has a DoorDash credit ($15 off each month) here: activate DashPass with the card, then mark it activated in your wallet.',
     )
     const lulu = await call(client, 'best_card_for_purchase', {
       merchant: 'lululemon',
@@ -533,10 +533,10 @@ describe('answers', () => {
     expect(lulu).toContain("if you've enrolled its Lululemon credit")
     const todo = await call(client, 'list_wallet')
     expect(todo).toContain(
-      "Activate Chase Sapphire Reserve's Peloton membership, StubHub and viagogo credits with Chase, then mark them enrolled.",
+      "Activate Chase Sapphire Reserve's Peloton membership, StubHub and viagogo credits with Chase, then mark them activated.",
     )
     expect(todo).toContain(
-      'Activate DashPass with Chase Sapphire Reserve for its DoorDash credit, then mark it enrolled.',
+      'Activate DashPass with Chase Sapphire Reserve for its DoorDash credit, then mark it activated.',
     )
     expect(todo).toContain("Enroll in Amex Platinum's")
   })
@@ -549,17 +549,17 @@ describe('answers', () => {
       merchant: 'uber',
     })
     expect(uber).toContain(
-      'Has a rideshare and taxis credit ($5 back each month) here: opt in with Chase each year, then mark it enrolled in your wallet.',
+      'Has a rideshare and taxis credit ($5 back each month) here: opt in with Chase each year, then mark it opted in.',
     )
     expect(uber).toContain(
       "Or United Explorer, if you've opted in to its rideshare and taxis credit: $5 left this month.",
     )
     const todo = await call(client, 'list_wallet')
     expect(todo).toContain(
-      "Opt in to United Explorer's rideshare and taxis credit with Chase each year, then mark it enrolled.",
+      "Opt in to United Explorer's rideshare and taxis credit with Chase each year, then mark it opted in.",
     )
     expect(todo).toContain(
-      'rideshare and taxis: opt in each year, then mark it enrolled.',
+      'rideshare and taxis: opt in each year, then mark it opted in.',
     )
     expect(
       await call(client, 'search_cards', { query: 'united explorer' }),
@@ -585,7 +585,7 @@ describe('answers', () => {
       merchant: 'instacart',
     })
     expect(row).toMatch(
-      /\n {5}Has an Instacart credit \(\$10 back each month\) here: activate Instacart\+ with the card, then mark it enrolled in your wallet\. It isn't counted until then\.\n/,
+      /\n {5}Has an Instacart credit \(\$10 back each month\) here: activate Instacart\+ with the card, then mark it activated in your wallet\. It isn't counted until then\.\n/,
     )
     expect(row).not.toContain('Needs an active Instacart+')
     const enrolled = await call(

@@ -12,6 +12,7 @@ verified_by: claude
 source_urls:
   - https://www.usaa.com/banking/credit-cards-public/
   - https://www.usaa.com/banking/credit-cards-public/cash-back/eagle-adapt/
+  - https://www.usaa.com/banking/credit-cards-public/cash-back/eagle-adapt/rates-and-fees/
   - https://www.usaa.com/banking/terms/eagle-adapt-visa-credit-card-reward-program/
 # Paid as points worth 1¢ each as a Cash Reward, so a point here is 1%.
 base_rate: 1
@@ -52,6 +53,7 @@ rules:
     note: Home supply warehouses, home furnishings, appliance, hardware, paint and floor covering stores, lumber and building materials, nurseries and lawn and garden stores, landscaping and carpet cleaning. Florists, wholesale construction and glass stores don't count. Shares the $3,000 quarterly cap.
   - id: live-entertainment-and-streaming
     match: { categories: [entertainment, streaming] }
+    exclude: { categories: [entertainment.attractions] }
     rate: 3
     cap: eligible-categories
     note: Ticketing agencies, live sports, theater, amusement parks, concerts, cable, satellite and other pay TV, radio and streaming services. Shares the $3,000 quarterly cap.
@@ -68,7 +70,6 @@ rules:
 todo:
   - "Welcome offer not recorded: $200 after $1,000 of purchases by March 31, 2027, a fixed date rather than a window from account opening, which earnrate can't hold yet."
   - 'Cable and satellite TV count as live entertainment, but earnrate files them with internet service (TV and internet service), so that category is left out of the rule.'
-  - 'The rates and fees page (cash-back/eagle-adapt/rates-and-fees/) was not read; the card page states the annual and foreign transaction fees.'
 evidence:
   - rule: base_rate
     url: https://www.usaa.com/banking/terms/eagle-adapt-visa-credit-card-reward-program/
@@ -109,6 +110,12 @@ evidence:
   - rule: dining
     url: https://www.usaa.com/banking/terms/eagle-adapt-visa-credit-card-reward-program/
     quote: 'you will continue to earn 1% “cash back” on any subsequent Qualifying Purchases made in the Eligible Spend Categories'
+  - rule: annual_fee
+    url: https://www.usaa.com/banking/credit-cards-public/cash-back/eagle-adapt/rates-and-fees/
+    quote: 'Annual Fee None Transaction Fees'
+  - rule: foreign_transaction_fee
+    url: https://www.usaa.com/banking/credit-cards-public/cash-back/eagle-adapt/rates-and-fees/
+    quote: 'Foreign Transaction None Penalty Fee'
   - rule: annual_fee
     url: https://www.usaa.com/banking/credit-cards-public/cash-back/eagle-adapt/
     quote: 'No Annual Fee; No Foreign Transaction Fees;'

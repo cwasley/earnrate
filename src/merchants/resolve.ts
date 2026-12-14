@@ -240,6 +240,11 @@ function siteBookings(catalog: Catalog): SiteIndex {
   return index
 }
 
+// A vacation rental site or agency (Airbnb, Vrbo, Expedia): booked through a
+// card's site, it's the site only where the site's own `books` says
+// `travel`, since no data says which of them any other site sells.
+const TRAVEL = 'travel'
+
 const BOOKING_LEAD =
   /^(?:(?:book|booking|reserve|reserving)\s+(?:(?:a|an|the|my|some)\s+)?)/
 const BOOKING_NOUN = /\s+(?:booking|bookings|reservation|reservations)$/
@@ -309,7 +314,7 @@ function siteBooking(
     const found = (lookup(overrides, thing) ?? lookup(seeds, thing))?.merchant
     return found?.kind === undefined &&
       !siteIds.has(found?.id ?? '') &&
-      kindIn.has(found?.category ?? '')
+      (kindIn.has(found?.category ?? '') || found?.category === TRAVEL)
       ? found
       : undefined
   }
@@ -317,8 +322,10 @@ function siteBooking(
     const brand = brandIn(words)
     if (!brand) return undefined
     const to =
-      kindAt(at, kindIn.get(brand.category) ?? '') ??
-      (noEntry(at) ? at.site : undefined)
+      brand.category === TRAVEL
+        ? kindAt(at, '')
+        : (kindAt(at, kindIn.get(brand.category) ?? '') ??
+          (noEntry(at) ? at.site : undefined))
     if (!to) return { none: true }
     const site = siteName(at, to)
     return {
@@ -750,12 +757,16 @@ export function resolvePlace(
       resolveWords(catalog, at, channel).source !== 'none')
   )
     return asGiven
-  // A store whose own name has "in" or "at" in it (Jack in the Box).
+  // A store whose own name has "in" or "at" in it (Jack in the Box). A
+  // booking through a travel site before the place is that booking, not the
+  // brand the whole text starts with.
   if (
     found.source === 'none' ||
     (asGiven.source !== 'none' &&
       (asGiven.merchantId !== found.merchantId ||
-        asGiven.category !== found.category))
+        asGiven.category !== found.category) &&
+      (found.bookedThrough === undefined ||
+        asGiven.bookedThrough !== undefined))
   )
     return asGiven
   return { ...found, place: { words, abroad: abroad !== null } }
@@ -791,20 +802,39 @@ const AMOUNT_WORDS =
   /^\$\s?(\d{1,3}(?:,\d{3})+|\d+)(\.\d{1,2})?\s+(?:(?:at|on|for|in)\s+)?/i
 const TRAILING_AMOUNT = /\s+\$?(\d{1,3}(?:,\d{3})+|\d+)(\.\d{1,2})?$/
 const LEADING_WORD = /^(?:at|on|for)\s+/i
+const LAST_WORD_A_NUMBER = /\s\d+$/
+
+// A store whose own name or alias ends in a whole number, typed whole:
+// "Phillips 66", "Motel 6". A dollar sign or cents always make it an amount.
+export function namedWithNumber(catalog: Catalog, text: string): boolean {
+  const typed = text.trim()
+  if (!LAST_WORD_A_NUMBER.test(typed)) return false
+  const key = normalizeMerchantName(typed)
+  return (
+    buildIndex(catalog.merchants.overrides).has(key) ||
+    buildIndex(catalog.merchants.seed).has(key)
+  )
+}
 
 // What someone types in one box: "$50 at Starbucks", "starbucks $50", "at
 // Costco". A trailing bare number counts only after other words, so a store
-// named "76" still works.
-export function splitPurchaseText(text: string): {
+// named "76" still works, and never when it ends a store's own name.
+export function splitPurchaseText(
+  catalog: Catalog,
+  text: string,
+): {
   merchant: string
   amount: number | null
 } {
   let rest = text.trim()
   let amount: number | null = null
   const lead = AMOUNT_WORDS.exec(rest)
+  const named = rest.replace(LEADING_WORD, '').trim()
   if (lead) {
     amount = Number(`${(lead[1] ?? '').replace(/,/g, '')}${lead[2] ?? ''}`)
     rest = rest.slice(lead[0].length)
+  } else if (namedWithNumber(catalog, named)) {
+    return { merchant: named, amount: null }
   } else {
     const trail = TRAILING_AMOUNT.exec(rest)
     if (trail && trail.index > 0) {

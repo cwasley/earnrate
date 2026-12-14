@@ -497,7 +497,7 @@ export function BestFor({
     () => (wallet ? walletProblems(wallet, catalog) : []),
     [wallet],
   )
-  const asked = useMemo(() => askedPurchase(query), [query])
+  const asked = useMemo(() => askedPurchase(catalog, query), [query])
   const amount = asked.amount
   const empty = query.trim() === ''
   const result = useMemo(

@@ -1762,12 +1762,14 @@ card_perks:
         evidence:
           - url: https://creditcards.chase.com/travel-credit-cards/world-of-hyatt-credit-card
             quote: 'Receive World of Hyatt Discoverist status for as long as your account is open.'
+            in_popup: true
       - kind: special
         order: 2
         label: 5 elite night credits a year
         evidence:
           - url: https://creditcards.chase.com/travel-credit-cards/world-of-hyatt-credit-card
             quote: 'You receive 5 qualifying night credits towards your next tier status every calendar year.'
+            in_popup: true
   - card: chase-world-of-hyatt-business
     perks:
       - kind: elite-status
