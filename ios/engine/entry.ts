@@ -64,10 +64,9 @@ import {
 } from '../../src/engine/bonus-rules.ts'
 import {
   CARDS_INDEX,
+  cardMatchesTyped,
   cardNames,
-  cardSearchWords,
   cardsIndexLead,
-  matchesTyped,
   typedCloseness,
 } from '../../src/engine/card-search.ts'
 import { cardDetails } from '../../src/engine/card-details.ts'
@@ -5313,8 +5312,7 @@ export function comparePicker(request: {
     list
       .filter((card) => {
         if (shown.has(card.id)) return false
-        if (!matchesTyped(cardSearchWords(c, card, shortName), query))
-          return false
+        if (!cardMatchesTyped(c, card, shortName, query)) return false
         shown.add(card.id)
         return true
       })
@@ -7908,7 +7906,7 @@ export function cardIndex(request: {
   type Ranked = { row: CardRow; closeness: number }
   const byIssuer = new Map<string, Ranked[]>()
   for (const card of c.cards) {
-    if (!matchesTyped(cardSearchWords(c, card, shortName), query)) continue
+    if (!cardMatchesTyped(c, card, shortName, query)) continue
     const row = cardRow(card.id, held)
     const { spoken, abbreviated } = cardNames(card, shortName)
     const closeness =
@@ -8001,9 +7999,7 @@ export function bonusRulesScreen(request: {
     none: CARDS_INDEX.none,
     groups: rules.groups.flatMap(({ issuer, rules: list }) => {
       const rows = list
-        .filter((r) =>
-          matchesTyped(cardSearchWords(c, r.card, shortName), query),
-        )
+        .filter((r) => cardMatchesTyped(c, r.card, shortName, query))
         .map((r) => {
           const yours = wallet
             ? bonusEligibility(c, wallet, r.card.id, today)

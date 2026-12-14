@@ -126,6 +126,7 @@ import { eventPath, lifeEventPage } from './pages/life-events.ts'
 import { rankedOffers } from '../src/engine/welcome-offers.ts'
 import { categoryPageFor, categoryPages } from './pages/categories.ts'
 import {
+  cardIssuerAttr,
   cardNames,
   cardSearchText,
   filterBox,
@@ -2222,7 +2223,7 @@ function renderCardIndex(): string {
         `<section data-section><h2>${esc(issuerName(issuer))}</h2><ul class="card-grid">${list
           .map(
             (c) =>
-              `<li data-q="${cardSearchText(catalog, c, shortName)}"${c.foreign_transaction_fee === 0 ? ' data-no-fx' : ''}><a href="/cards/${c.id}">${art(c.id, 44)}<span>${esc(cardIndexName(c, shortName))}</span></a></li>`,
+              `<li data-q="${cardSearchText(catalog, c, shortName)}"${cardIssuerAttr(catalog, c, shortName)}${c.foreign_transaction_fee === 0 ? ' data-no-fx' : ''}><a href="/cards/${c.id}">${art(c.id, 44)}<span>${esc(cardIndexName(c, shortName))}</span></a></li>`,
           )
           .join('')}</ul></section>`,
     )
