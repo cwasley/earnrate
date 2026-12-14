@@ -27,7 +27,8 @@ const plan = (
   w: Wallet | null,
   country: string,
   dates: { from: string; to: string } | null = null,
-) => tripPlan(catalog, { wallet: w, country, dates, today: TODAY })
+  place: { name: string; the: boolean } | null = null,
+) => tripPlan(catalog, { wallet: w, country, dates, place, today: TODAY })
 
 const booking = (p: TripPlan, category: string) =>
   p.book.find((b) => b.category === category)
@@ -269,4 +270,140 @@ describe('#59 the trip page', () => {
       )
     },
   )
+
+  goldenTest(
+    '#59h Strata Premier and Venture X: the $300 travel credit names Venture X for hotels and car rentals; once used, Premier is the engine pick with its $500-stay hotel credit and no credit tie',
+    () => {
+      const open = plan(
+        wallet(['citi-strata-premier', 'capital-one-venture-x']),
+        'US',
+      )
+      for (const category of ['travel.hotels', 'travel.car_rental']) {
+        const b = booking(open, category)
+        expect(b?.pick?.cardId).toBe('capital-one-venture-x')
+        expect(b?.pick?.rate).toBe('10%')
+        expect(b?.tie).toBe('credit')
+        expect(b?.credit?.creditId).toBe('capital-one-travel')
+        expect(b?.why).toBe(
+          "Capital One Venture X Rewards is named for its $300 travel credit, which isn't marked used. Once it is, the usual order comes back.",
+        )
+      }
+
+      const used = plan(
+        wallet([
+          'citi-strata-premier',
+          {
+            id: 'capital-one-venture-x',
+            anniversary: '03-01',
+            credit_usage: {
+              'capital-one-travel': { period: '2026', used: 300 },
+            },
+          },
+        ]),
+        'US',
+      )
+      const hotels = booking(used, 'travel.hotels')
+      expect(hotels?.pick?.cardId).toBe('citi-strata-premier')
+      expect(hotels?.tie).toBe('engine')
+      expect(hotels?.why).toBeNull()
+      expect(hotels?.also).toBe(
+        'Capital One Venture X Rewards also earns 10% on hotels.',
+      )
+      expect(hotels?.credit?.creditId).toBe('annual-hotel-benefit')
+      expect(hotels?.credit?.terms).toBe('with a purchase of $500 or more')
+      expect(hotels?.credit?.detail).toBe(
+        'Citi Strata Premier, through Citi Travel, with a purchase of $500 or more',
+      )
+      const cars = booking(used, 'travel.car_rental')
+      expect(cars?.pick?.cardId).toBe('citi-strata-premier')
+      expect(cars?.tie).toBe('engine')
+      expect(cars?.credit).toBeNull()
+      expect(cars?.why).toBeNull()
+      expect(used.credits.map((c) => [c.creditId, c.terms])).toEqual([
+        ['annual-hotel-benefit', 'with a purchase of $500 or more'],
+      ])
+    },
+  )
+
+  goldenTest(
+    "#59i the engine's own pick holding the credit is no credit tie: Venture X beside Venture X Business",
+    () => {
+      const p = plan(
+        wallet(['capital-one-venture-x', 'capital-one-venture-x-business']),
+        'US',
+      )
+      const hotels = booking(p, 'travel.hotels')
+      expect(hotels?.pick?.cardId).toBe('capital-one-venture-x')
+      expect(hotels?.tie).toBe('engine')
+      expect(hotels?.why).toBeNull()
+      expect(hotels?.credit?.creditId).toBe('capital-one-travel')
+    },
+  )
+
+  goldenTest(
+    "#59j Autograph Journey's airline credit shows its $50 minimum on the chip and under credits to use",
+    () => {
+      const p = plan(wallet(['wells-fargo-autograph-journey']), 'US')
+      const flights = booking(p, 'travel.flights')
+      expect(flights?.tie).toBeNull()
+      expect(flights?.credit?.creditId).toBe('airline-credit')
+      expect(flights?.credit?.detail).toBe(
+        'Wells Fargo Autograph Journey, with a purchase of $50 or more',
+      )
+      expect(p.credits.map((c) => c.terms)).toEqual([
+        'with a purchase of $50 or more',
+      ])
+    },
+  )
+
+  goldenTest(
+    '#59k every card charges a foreign fee in France: a kind that earns nothing after the fee is no reason to pack a card',
+    () => {
+      const p = plan(
+        wallet([
+          'citi-double-cash',
+          'amex-blue-cash-everyday',
+          'chase-freedom-unlimited',
+        ]),
+        'FR',
+      )
+      expect(JSON.stringify(p.alsoPack)).not.toContain('0%')
+      expect(
+        p.alsoPack.map((r) => [r.card.cardId, r.kinds.length, r.text]),
+      ).toEqual([['chase-freedom-unlimited', 0, 'Backup Visa']])
+    },
+  )
+
+  goldenTest(
+    "#59l place names: the caller's name, the code's name, and abroad for a code with none",
+    () => {
+      const w = wallet(['sofi-unlimited-2'])
+      const given = plan(w, 'NL', null, { name: 'Holland', the: false })
+      expect(given.place).toBe('Holland')
+      expect(coverage(given, 'car_rental')?.where).toBe('in Holland')
+      for (const [code, where] of [
+        ['NL', 'in the Netherlands'],
+        ['PH', 'in the Philippines'],
+        ['BS', 'in the Bahamas'],
+        ['MV', 'in the Maldives'],
+        ['JP', 'in Japan'],
+      ] as const)
+        expect(coverage(plan(w, code), 'car_rental')?.where).toBe(where)
+      const unknown = plan(w, 'XX', JAPAN_DATES)
+      expect(unknown.place).toBe('abroad')
+      expect(unknown.title).toBe('Abroad · Mar 12 – Mar 22, 2027')
+      expect(coverage(unknown, 'car_rental')?.where).toBe('abroad')
+      expect(unknown.best?.cardId).toBe('sofi-unlimited-2')
+    },
+  )
+
+  goldenTest('#59m a trip that ends before it starts is refused', () => {
+    expect(() =>
+      plan(wallet(SAMPLE), 'JP', { from: '2027-03-22', to: '2027-03-12' }),
+    ).toThrow('the trip ends 2027-03-12, before it starts 2027-03-22')
+    expect(
+      plan(wallet(SAMPLE), 'JP', { from: '2027-03-12', to: '2027-03-12' }).dates
+        ?.text,
+    ).toBeTruthy()
+  })
 })

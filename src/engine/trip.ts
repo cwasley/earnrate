@@ -34,6 +34,7 @@ import {
   capitalize,
   categoryPhrase,
   categorySingular,
+  creditTerms,
   dateRange,
   listedFew,
   money,
@@ -55,6 +56,9 @@ export type TripRequest = {
   // 'US' for a trip in the U.S.; ABROAD, or a two-letter country code.
   country: string
   dates?: { from: string; to: string } | null
+  // The place as the caller names it ("Netherlands", the: true); without
+  // one, the name comes from the code.
+  place?: { name: string; the: boolean } | null
   today: string
 }
 
@@ -96,6 +100,9 @@ export type TripCreditRow = {
   left: number | null // this period, when earnrate can tell
   figure: string // "$100"
   until: string | null
+  // What the issuer asks beyond the booking: "with a purchase of $500 or
+  // more".
+  terms: string | null
   detail: string // "Chase Sapphire Preferred, through Chase Travel"
 }
 
@@ -109,10 +116,11 @@ export type TripBooking = {
         reminder: string | null
       })
     | null
-  // The unused credit that named the pick among cards that earn the same.
+  // The pick's unused credit for this kind of booking, tie or not.
   credit: TripCreditRow | null
-  // How the pick was chosen among cards that earn the same: by its credit,
-  // or by the engine's own order; null when no card ties it.
+  // How the pick was chosen among cards that earn the same: 'credit' when
+  // its credit named it over the engine's first card, else the engine's own
+  // order; null when no card ties it.
   tie: 'credit' | 'engine' | null
   also: string | null // "Chase Freedom Flex also earns 5% on hotels."
   why: string | null
@@ -224,13 +232,16 @@ type Ranking = {
 }
 
 // Country names said with "the": "the United Kingdom", "the Czech Republic".
-const TAKES_THE = /\b(?:United|Republic|Kingdom|Islands|Emirates|Federation)\b/
+const TAKES_THE =
+  /\b(?:United|Republic|Kingdom|Islands|Emirates|Federation|Netherlands|Philippines|Bahamas|Maldives)\b/
 
-function countryName(code: string): string {
+// Null for a code with no name: Intl hands an unknown code back as it is.
+function countryName(code: string): string | null {
   try {
-    return new Intl.DisplayNames(['en'], { type: 'region' }).of(code) ?? code
+    const name = new Intl.DisplayNames(['en'], { type: 'region' }).of(code)
+    return name === undefined || name === code ? null : name
   } catch {
-    return code
+    return null
   }
 }
 
@@ -372,6 +383,13 @@ function creditRow(
       : (categorySingular(catalog, kind) ?? categoryPhrase(catalog, kind))
   const site = creditSite(catalog, state.credit)
   const name = cardName(catalog, wallet, cardId)
+  const terms =
+    creditTerms(
+      state.credit.min_amount === undefined
+        ? {}
+        : { min_amount: state.credit.min_amount },
+    ).trim() || null
+  const where = site === null ? name : `${name}, ${TRIP_TEXT.through(site)}`
   return {
     cardId,
     creditId: tag.credit,
@@ -381,18 +399,22 @@ function creditRow(
     left: state.left,
     figure: money(state.left ?? state.periodAmount),
     until: state.until,
-    detail: site === null ? name : `${name}, ${TRIP_TEXT.through(site)}`,
+    terms,
+    detail: terms === null ? where : `${where}, ${terms}`,
   }
 }
 
 // A held card's unused credit that pays on this booking as the card would
 // make it: through its travel site, or direct for a credit on a category.
+// `settles` leaves out a credit with a minimum purchase, which never decides
+// a tie, as it never leads an answer (`walletCreditsAt`).
 function bookingCredit(
   catalog: Catalog,
   wallet: Wallet,
   r: RankedCard,
   category: string,
   today: string,
+  settles = false,
 ): { tag: TripCredit; state: CreditState } | null {
   const card = cardOf(catalog, r.cardId)
   const held = wallet.cards.find((c) => c.id === r.cardId)
@@ -404,6 +426,7 @@ function bookingCredit(
   const found = taggedCredits(catalog, card, held, today).find(
     ({ tag, state }) =>
       unused(state) &&
+      !(settles && state.credit.min_amount !== undefined) &&
       (tag.books.includes('travel') ||
         tag.books.some((k) => categoryMatches(k, category))) &&
       (at !== null
@@ -481,7 +504,7 @@ function heldBooking(
   )
   const tied = tiedWith(ranking.ranked)
   const withCredit = tied.flatMap((r) => {
-    const c = bookingCredit(catalog, wallet, r, category, today)
+    const c = bookingCredit(catalog, wallet, r, category, today, true)
     return c ? [{ r, c }] : []
   })[0]
   const [top] = ranking.ranked
@@ -500,17 +523,18 @@ function heldBooking(
       },
       ranking,
     }
-  const credit = withCredit
-    ? creditRow(
-        catalog,
-        wallet,
-        named.cardId,
-        withCredit.c.tag,
-        withCredit.c.state,
-      )
+  const held =
+    withCredit?.c ?? bookingCredit(catalog, wallet, named, category, today)
+  const credit = held
+    ? creditRow(catalog, wallet, named.cardId, held.tag, held.state)
     : null
   const others = tied.filter((r) => r.cardId !== named.cardId)
-  const tie = others.length === 0 ? null : withCredit ? 'credit' : 'engine'
+  const tie =
+    others.length === 0
+      ? null
+      : named.cardId !== top?.cardId
+        ? 'credit'
+        : 'engine'
   return {
     booking: {
       category,
@@ -554,24 +578,39 @@ function everyBooking(
   }
 }
 
-function placeOf(country: string): {
+// A code with no name and none passed reads as abroad anywhere, never as
+// the code itself.
+function placeOf(
+  country: string,
+  given: TripRequest['place'],
+): {
   abroad: boolean
+  named: boolean
   place: string
   where: string
 } {
   if (country.toUpperCase() === 'US')
     return {
       abroad: false,
+      named: true,
       place: TRIP_TEXT.theUS,
       where: `in ${TRIP_TEXT.theUS}`,
     }
-  if (country === ABROAD)
-    return { abroad: true, place: TRIP_TEXT.abroad, where: TRIP_TEXT.abroad }
-  const name = countryName(country.toUpperCase())
+  const generic = {
+    abroad: true,
+    named: false,
+    place: TRIP_TEXT.abroad,
+    where: TRIP_TEXT.abroad,
+  }
+  if (country.toUpperCase() === ABROAD) return generic
+  const name = given?.name ?? countryName(country.toUpperCase())
+  if (name === null) return generic
+  const the = given ? given.the : TAKES_THE.test(name)
   return {
     abroad: true,
+    named: true,
     place: name,
-    where: `in ${TAKES_THE.test(name) ? `the ${name}` : name}`,
+    where: `in ${the ? `the ${name}` : name}`,
   }
 }
 
@@ -704,9 +743,14 @@ export function tripPlan(catalog: Catalog, request: TripRequest): TripPlan {
     request.wallet !== null && request.wallet.cards.length > 0
       ? request.wallet
       : null
-  const { abroad, place, where } = placeOf(request.country)
+  const { abroad, named, place, where } = placeOf(
+    request.country,
+    request.place,
+  )
   const country = abroad ? request.country.toUpperCase() : 'US'
   const dates = request.dates ?? null
+  if (dates !== null && dates.to < dates.from)
+    throw new Error(`the trip ends ${dates.to}, before it starts ${dates.from}`)
   // The trip's purchases are ranked on its first day when it's ahead, so a
   // quarter's bonus is the one in effect then; bookings are made today.
   const date = dates !== null && dates.from > today ? dates.from : today
@@ -719,11 +763,7 @@ export function tripPlan(catalog: Catalog, request: TripRequest): TripPlan {
           text: dateRange(dates.from, dates.to),
           now: dates.from <= today && today <= dates.to,
         }
-  const lead = abroad
-    ? country === ABROAD
-      ? TRIP_TEXT.abroadTitle
-      : place
-    : TRIP_TEXT.inUS
+  const lead = abroad ? (named ? place : TRIP_TEXT.abroadTitle) : TRIP_TEXT.inUS
   const title = datesOut === null ? lead : `${lead} · ${datesOut.text}`
   const assumptions: string[] = [
     TRIP_TEXT.booked,
@@ -774,6 +814,7 @@ export function tripPlan(catalog: Catalog, request: TripRequest): TripPlan {
         if (
           first === undefined ||
           first.cardId === top.cardId ||
+          first.effectiveReturnPct <= EPSILON ||
           first.effectiveReturnPct <=
             (own?.effectiveReturnPct ?? -Infinity) + EPSILON
         )
