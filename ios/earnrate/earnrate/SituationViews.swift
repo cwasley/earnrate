@@ -1,13 +1,15 @@
 import SwiftUI
 
-// Next card's Situations, each its own screen: International travel (also
-// where the abroad banner and the cheat sheet's Abroad row go) and the two
+// Next card's Situations, each its own screen: the trip page (also where
+// the abroad banner and the cheat sheet's Abroad row go) and the two
 // protections. Rows and figures; the rule, assumptions and conditions are
 // a tap away.
 
-// International travel: the person's best card abroad after foreign fees,
-// the switch that ranks answers for paying abroad, which of theirs charge
-// one, and every card that doesn't.
+// The trip page: build 68's Abroad page (the person's best card abroad
+// after foreign fees and the switch that ranks answers for paying abroad)
+// grown into a plan, abroad or in the U.S. With the switch on it's the
+// "you're there" page, booking last. Build 68's lists of the person's other
+// cards and every no-fee card follow the plan abroad.
 struct TravelView: View {
     @Environment(AppModel.self) private var model
     @State private var screen: Travel?
@@ -15,6 +17,9 @@ struct TravelView: View {
     @State private var attempt = 0
     @State private var open: Set<String> = []
     @State private var all = false
+    @State private var way: TripWay = .abroad
+    @State private var yoursOpen = false
+    @State private var picksOpen = false
 
     private struct Key: Equatable {
         let revision: Int
@@ -49,7 +54,13 @@ struct TravelView: View {
                 failure = error.localizedDescription
             }
         }
+        .onAppear {
+            #if DEBUG
+            if model.screenshotDetail?.hasPrefix("us") == true { way = .us }
+            #endif
+        }
         .sensoryFeedback(.selection, trigger: open)
+        .sensoryFeedback(.selection, trigger: way)
         .sensoryFeedback(.selection, trigger: AbroadMode.shared.on)
     }
 
@@ -57,51 +68,104 @@ struct TravelView: View {
         Binding(get: { AbroadMode.shared.on }, set: { AbroadMode.shared.set($0) })
     }
 
+    private var there: Bool { AbroadMode.shared.on }
+
     private func list(_ t: Travel) -> some View {
-        List {
-            if t.best == nil { mode(t) }
-
-            if let best = t.best {
-                Section {
-                    BestAbroad(row: best, expanded: open.contains(best.id)) { toggle(best.id) }
-                    if let allCharge = t.allCharge {
-                        Warning(text: allCharge)
+        let trip = t.trip
+        let away = there || way == .abroad
+        let state = away ? trip.abroad : trip.us
+        return ScrollViewReader { reader in
+            page(t, trip: trip, away: away, state: state)
+                .onAppear {
+                    #if DEBUG
+                    // `travel:us#credits`: scrolled to that section.
+                    if let detail = model.screenshotDetail, let at = detail.split(separator: "#").dropFirst().first {
+                        Task {
+                            try? await Task.sleep(for: .seconds(1))
+                            reader.scrollTo("trip-\(at)", anchor: .top)
+                        }
                     }
-                } header: {
-                    SectionTitle(t.bestTitle)
+                    #endif
                 }
-                .surfaceRows()
+        }
+    }
 
-                mode(t)
+    private func page(_ t: Travel, trip: Trip, away: Bool, state: TripState) -> some View {
+        List {
+            if there {
+                Section {
+                    ThereRow(trip: trip)
+                }
+                .listRowBackground(Color("AccentColor").opacity(0.14))
+            } else {
+                Section {
+                    Picker(trip.title, selection: $way.animation(.snappy)) {
+                        Text(trip.abroadLabel).tag(TripWay.abroad)
+                        Text(trip.usLabel).tag(TripWay.us)
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                }
+                .listRowBackground(Color.clear)
+                .listRowInsets(EdgeInsets(top: 4, leading: 20, bottom: 4, trailing: 20))
+            }
 
-                if !t.yours.isEmpty {
+            if away {
+                if let best = t.best {
                     Section {
-                        ForEach(t.yours) { row in
-                            TravelRowView(row: row, expanded: open.contains(row.id)) { toggle(row.id) }
+                        BestAbroad(row: best, expanded: open.contains(best.id)) { toggle(best.id) }
+                        if let allCharge = t.allCharge {
+                            Warning(text: allCharge)
                         }
                     } header: {
-                        SectionTitle(t.yoursTitle)
+                        SectionTitle(there ? trip.there.bestTitle : t.bestTitle)
+                    }
+                    .surfaceRows()
+                } else if let pair = state.pair {
+                    TripPairSection(pair: pair, open: push)
+                }
+                mode(t)
+            }
+
+            TripSections(state: state, order: away && there ? state.thereOrder : state.order, packTitle: there ? trip.there.packTitle : state.packTitle, open: push)
+
+            if away {
+                if !t.yours.isEmpty {
+                    Section {
+                        DisclosureGroup(isExpanded: $yoursOpen) {
+                            ForEach(t.yours) { row in
+                                TravelRowView(row: row, expanded: open.contains(row.id)) { toggle(row.id) }
+                            }
+                        } label: {
+                            Text(t.yoursTitle)
+                                .font(.body.weight(.semibold))
+                        }
+                        .disclosureGroupStyle(RowDisclosureStyle())
                     }
                     .surfaceRows()
                 }
-            }
 
-            Section {
-                ForEach(all ? t.picks + t.more : t.picks) { row in
-                    TravelRowView(row: row, marksHeld: true, expanded: open.contains("every|\(row.id)")) { toggle("every|\(row.id)") }
+                Section {
+                    DisclosureGroup(isExpanded: $picksOpen) {
+                        ForEach(all ? t.picks + t.more : t.picks) { row in
+                            TravelRowView(row: row, marksHeld: true, expanded: open.contains("every|\(row.id)")) { toggle("every|\(row.id)") }
+                        }
+                        if let more = t.moreLabel, !all {
+                            Button(more) { withAnimation { all = true } }
+                                .font(.subheadline)
+                        }
+                    } label: {
+                        Text(t.picksTitle)
+                            .font(.body.weight(.semibold))
+                    }
+                    .disclosureGroupStyle(RowDisclosureStyle())
                 }
-                if let more = t.moreLabel, !all {
-                    Button(more) { withAnimation { all = true } }
-                        .font(.subheadline)
-                }
-            } header: {
-                SectionTitle(t.picksTitle)
+                .surfaceRows()
             }
-            .surfaceRows()
 
             Section {
                 DisclosureGroup(t.howTitle) {
-                    ForEach(t.how, id: \.self) {
+                    ForEach(away ? t.how + state.how : state.how, id: \.self) {
                         Text($0)
                             .font(.footnote)
                             .foregroundStyle(Color.inkSecondary)
@@ -114,7 +178,9 @@ struct TravelView: View {
         .cardBackdrop((t.best ?? t.picks.first).map { [$0.card.art] } ?? [])
     }
 
-    // Under the best card; first only when there's none to show.
+    private func push(_ route: Route) { model.push(route) }
+
+    // Under the best card abroad.
     private func mode(_ t: Travel) -> some View {
         Section {
             Toggle(isOn: abroad) {
@@ -130,13 +196,9 @@ struct TravelView: View {
                 }
             }
         } footer: {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(AbroadMode.shared.on ? t.modeLineOn : t.modeLine)
-                if AbroadMode.shared.on, let text = model.home?.abroad.until, let until = AbroadMode.shared.untilLine(text) {
-                    Text(until)
-                }
-            }
-            .foregroundStyle(Color.inkSecondary)
+            // While it's on, the band over the page says until when.
+            Text(AbroadMode.shared.on ? t.modeLineOn : t.modeLine)
+                .foregroundStyle(Color.inkSecondary)
         }
         .surfaceRows()
     }
@@ -145,6 +207,41 @@ struct TravelView: View {
         withAnimation(.snappy) {
             if open.contains(id) { open.remove(id) } else { open.insert(id) }
         }
+    }
+}
+
+enum TripWay: Hashable {
+    case abroad
+    case us
+}
+
+// Over the page while the switch is on: the flag and the country, or that
+// it's abroad, and when a hand-set "on" ends.
+private struct ThereRow: View {
+    @Environment(AppModel.self) private var model
+    let trip: Trip
+    private var mode: AbroadMode { .shared }
+
+    var body: some View {
+        let line = mode.countryName.map { trip.there.named.replacingOccurrences(of: "{country}", with: $0) } ?? trip.there.plain
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            if let flag = mode.flag {
+                Text(flag).accessibilityHidden(true)
+            } else {
+                Image(systemName: "globe").accessibilityHidden(true)
+            }
+            Text(line)
+                .font(.subheadline.weight(.semibold))
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 8)
+            if let text = model.home?.abroad.until, let until = mode.untilLine(text) {
+                Text(until)
+                    .font(.subheadline)
+                    .multilineTextAlignment(.trailing)
+            }
+        }
+        .foregroundStyle(.tint)
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -545,7 +642,7 @@ private struct ProtectionRowView: View {
     }
 }
 
-private struct CoverageTag: View {
+struct CoverageTag: View {
     let text: String
     let strong: Bool
 

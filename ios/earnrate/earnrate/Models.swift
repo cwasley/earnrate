@@ -1483,6 +1483,8 @@ struct NextCard: Decodable {
         let title: String
         let value: String?
         let art: CardArt?
+        let lead: String? // "Abroad:", before the card on A trip
+        let rate: String? // what the card nets, at the row's end
     }
 }
 
@@ -1512,6 +1514,120 @@ struct Travel: Decodable {
     let more: [Row]
     let moreLabel: String?
     let howTitle: String
+    let how: [String]
+    let trip: Trip
+}
+
+// The trip page Abroad grows into: a trip abroad and one in the U.S., each
+// with its sections in the order the engine gives.
+struct Trip: Decodable {
+    struct There: Decodable {
+        let named: String // "You're in {country}"
+        let plain: String
+        let bestTitle: String
+        let packTitle: String
+    }
+
+    let title: String
+    let abroadLabel: String
+    let usLabel: String
+    let there: There
+    let abroad: TripState
+    let us: TripState
+}
+
+struct TripState: Decodable {
+    struct Pair: Decodable {
+        struct Card: Decodable, Identifiable {
+            let card: CardRow
+            let rate: String
+            let network: String
+            var id: String { card.id }
+        }
+
+        let title: String
+        let note: String
+        let cards: [Card]
+        let line: String?
+    }
+
+    struct Pack: Decodable, Identifiable {
+        let card: CardRow
+        let rate: String
+        let kind: String?
+        let backup: String?
+        let network: String?
+        var id: String { card.id }
+    }
+
+    struct Book: Decodable, Identifiable {
+        let key: String
+        let label: String
+        let card: CardRow?
+        let rate: String?
+        let via: String?
+        let credit: String?
+        let creditTerms: String?
+        var id: String { key }
+    }
+
+    struct Note: Decodable, Identifiable {
+        let key: String
+        let text: String
+        let why: String?
+        var id: String { key }
+    }
+
+    struct Fee: Decodable {
+        let title: String
+        let text: String
+        let picks: [Book]
+    }
+
+    struct Cover: Decodable, Identifiable {
+        let id: String // "rental" or "phone", the protection screen it opens
+        let title: String
+        let tag: String?
+        let line: String
+    }
+
+    struct Credit: Decodable, Identifiable {
+        let cardId: String
+        let creditId: String
+        let figure: String
+        let name: String
+        let detail: String
+        var id: String { "\(cardId)|\(creditId)" }
+    }
+
+    struct There: Decodable, Identifiable {
+        let label: String
+        let card: CardRow
+        let rate: String
+        let query: String
+        var id: String { label }
+    }
+
+    let pair: Pair?
+    let packTitle: String
+    let pack: [Pack]
+    let noBackup: String?
+    let bookTitle: String
+    let bookNote: String?
+    let tiles: [Book]
+    let rental: Book?
+    let notes: [Note]
+    let whyLabel: String
+    let fee: Fee?
+    let coverageTitle: String
+    let coverage: [Cover]
+    let creditsTitle: String
+    let credits: [Credit]
+    let whileThereTitle: String
+    let whileThere: [There]
+    let addCards: String?
+    let order: [String]
+    let thereOrder: [String]
     let how: [String]
 }
 

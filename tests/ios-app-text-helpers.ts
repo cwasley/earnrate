@@ -93,6 +93,11 @@ export const ALLOWED: Allowed[] = [
     match: /\{(country|time)\}/,
     why: "abroad mode's {country} and {time}, filled in by the app",
   },
+  {
+    where: /^travel\.trip\.there\.named$/,
+    match: /\{country\}/,
+    why: "the trip page's {country} while abroad, filled in by the app",
+  },
 ]
 
 // Text that never belongs in front of a person: a date format, a field

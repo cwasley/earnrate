@@ -83,7 +83,7 @@ describe('#59 the trip page', () => {
         'Chase Freedom Flex and Amex Gold also earn 5% on hotels.',
       )
       expect(hotels?.why).toBe(
-        "Chase Sapphire Preferred is named for its $100 hotel credit, which isn't marked used. Once it is, the usual order comes back.",
+        "Chase Sapphire Preferred is named for its $100 hotel credit, which isn't used up. Once it is, the usual order comes back.",
       )
       expect(booking(p, 'travel.car_rental')?.pick?.cardId).toBe(
         'chase-sapphire-preferred',
@@ -285,7 +285,7 @@ describe('#59 the trip page', () => {
         expect(b?.tie).toBe('credit')
         expect(b?.credit?.creditId).toBe('capital-one-travel')
         expect(b?.why).toBe(
-          "Capital One Venture X Rewards is named for its $300 travel credit, which isn't marked used. Once it is, the usual order comes back.",
+          "Capital One Venture X Rewards is named for its $300 travel credit, which isn't used up. Once it is, the usual order comes back.",
         )
       }
 
@@ -406,4 +406,95 @@ describe('#59 the trip page', () => {
         ?.text,
     ).toBeTruthy()
   })
+
+  goldenTest(
+    '#59n Venture X, Venture X Business and Strata Premier: Venture X is named for its credit, with no promise of the usual order, since Venture X Business would be named for its own next',
+    () => {
+      const p = plan(
+        wallet([
+          'capital-one-venture-x',
+          'capital-one-venture-x-business',
+          'citi-strata-premier',
+        ]),
+        'US',
+      )
+      for (const category of ['travel.hotels', 'travel.car_rental']) {
+        const b = booking(p, category)
+        expect(b?.pick?.cardId).toBe('capital-one-venture-x')
+        expect(b?.tie).toBe('credit')
+        expect(b?.why).toBe(
+          "Capital One Venture X Rewards is named for its $300 travel credit, which isn't used up.",
+        )
+      }
+      expect(booking(p, 'travel.hotels')?.also).toBe(
+        'Citi Strata Premier and Capital One Venture X Business also earn 10% on hotels.',
+      )
+
+      const next = plan(
+        wallet([
+          {
+            id: 'capital-one-venture-x',
+            anniversary: '03-01',
+            credit_usage: {
+              'capital-one-travel': { period: '2026', used: 300 },
+            },
+          },
+          'capital-one-venture-x-business',
+          'citi-strata-premier',
+        ]),
+        'US',
+      )
+      const hotels = booking(next, 'travel.hotels')
+      expect(hotels?.pick?.cardId).toBe('capital-one-venture-x-business')
+      expect(hotels?.tie).toBe('credit')
+    },
+  )
+
+  goldenTest(
+    "#59o part of the hotel credit used: Sapphire Preferred is named for it while it isn't used up, with what's left",
+    () => {
+      const p = plan(
+        wallet([
+          'sofi-unlimited-2',
+          'amex-gold',
+          {
+            id: 'chase-sapphire-preferred',
+            anniversary: '03-01',
+            credit_usage: {
+              'chase-travel-hotels': { period: '2026', used: 40 },
+            },
+          },
+          'chase-freedom-flex',
+        ]),
+        'US',
+      )
+      const hotels = booking(p, 'travel.hotels')
+      expect(hotels?.pick?.cardId).toBe('chase-sapphire-preferred')
+      expect(hotels?.credit?.figure).toBe('$60')
+      expect(hotels?.why).toBe(
+        "Chase Sapphire Preferred is named for its hotel credit, which isn't used up. Once it is, the usual order comes back.",
+      )
+    },
+  )
+
+  goldenTest(
+    '#59p a blank place name falls back to the code\'s, and a name with its own "the" keeps one',
+    () => {
+      const w = wallet(['sofi-unlimited-2'])
+      for (const name of ['', '   '])
+        expect(
+          coverage(plan(w, 'NL', null, { name, the: false }), 'car_rental')
+            ?.where,
+        ).toBe('in the Netherlands')
+      const own = plan(w, 'NL', null, { name: 'the Netherlands', the: true })
+      expect(own.place).toBe('Netherlands')
+      expect(coverage(own, 'car_rental')?.where).toBe('in the Netherlands')
+      const capital = plan(w, 'BS', JAPAN_DATES, {
+        name: 'The Bahamas',
+        the: false,
+      })
+      expect(coverage(capital, 'car_rental')?.where).toBe('in the Bahamas')
+      expect(capital.title).toBe('Bahamas · Mar 12 – Mar 22, 2027')
+    },
+  )
 })

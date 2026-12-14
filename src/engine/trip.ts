@@ -36,6 +36,7 @@ import {
   categorySingular,
   creditTerms,
   dateRange,
+  listed,
   listedFew,
   money,
   NETWORK_SHORT,
@@ -60,6 +61,9 @@ export type TripRequest = {
   // one, the name comes from the code.
   place?: { name: string; the: boolean } | null
   today: string
+  // How the plan's sentences name a card; else the wallet's own label or
+  // the card's short name.
+  nameOf?: ((cardId: string) => string) | null
 }
 
 // A card as the page shows it, with the rule its rate comes from, the
@@ -188,7 +192,7 @@ export const TRIP_TEXT = {
   backup: (network: string) => `Backup ${network}`,
   rental: 'Rental car',
   phone: 'Phone',
-  noneOnFile: 'None on file for your cards',
+  noneOnFile: 'None of your cards has it',
   primaryCount: (n: number) =>
     `${String(n)} ${n === 1 ? 'card' : 'cards'} with primary coverage`,
   coverCount: (n: number) =>
@@ -197,8 +201,8 @@ export const TRIP_TEXT = {
   through: (site: string) => `through ${site}`,
   also: (names: string, one: boolean, rate: string, what: string) =>
     `${names} also ${one ? 'earns' : 'earn'} ${rate} on ${what}.`,
-  creditWhy: (card: string, credit: string) =>
-    `${card} is named for its ${credit}, which isn't marked used. Once it is, the usual order comes back.`,
+  creditWhy: (card: string, credit: string, back: boolean) =>
+    `${card} is named for its ${credit}, which isn't used up.${back ? ' Once it is, the usual order comes back.' : ''}`,
 } as const
 
 // The kinds of purchase a trip is made of, from the cheat sheet's: abroad,
@@ -251,13 +255,22 @@ function cardOf(catalog: Catalog, id: string): Card {
   return card
 }
 
-const cardName = (catalog: Catalog, wallet: Wallet | null, id: string) =>
-  wallet?.cards.find((c) => c.id === id)?.checkout_label ??
-  shortCardName(catalog.cards.find((c) => c.id === id)?.name ?? id)
+type Namer = (cardId: string) => string
+
+const namer =
+  (
+    catalog: Catalog,
+    wallet: Wallet | null,
+    nameOf: TripRequest['nameOf'],
+  ): Namer =>
+  (id) =>
+    nameOf?.(id) ??
+    wallet?.cards.find((c) => c.id === id)?.checkout_label ??
+    shortCardName(catalog.cards.find((c) => c.id === id)?.name ?? id)
 
 function tripCard(
   catalog: Catalog,
-  wallet: Wallet | null,
+  name: Namer,
   r: RankedCard,
   ranking: Ranking,
   today: string,
@@ -265,7 +278,7 @@ function tripCard(
   const card = cardOf(catalog, r.cardId)
   return {
     cardId: r.cardId,
-    name: cardName(catalog, wallet, r.cardId),
+    name: name(r.cardId),
     network: card.network,
     annualFee: card.annual_fee ?? null,
     foreignFee: card.foreign_transaction_fee,
@@ -371,7 +384,7 @@ function creditSite(catalog: Catalog, credit: Credit): string | null {
 
 function creditRow(
   catalog: Catalog,
-  wallet: Wallet,
+  cardName: Namer,
   cardId: string,
   tag: TripCredit,
   state: CreditState,
@@ -382,7 +395,7 @@ function creditRow(
       ? categoryPhrase(catalog, kind)
       : (categorySingular(catalog, kind) ?? categoryPhrase(catalog, kind))
   const site = creditSite(catalog, state.credit)
-  const name = cardName(catalog, wallet, cardId)
+  const name = cardName(cardId)
   const terms =
     creditTerms(
       state.credit.min_amount === undefined
@@ -440,13 +453,13 @@ function bookingCredit(
 
 function bookingPick(
   catalog: Catalog,
-  wallet: Wallet | null,
+  name: Namer,
   r: RankedCard,
   ranking: Ranking,
   today: string,
 ): NonNullable<TripBooking['pick']> {
   return {
-    ...tripCard(catalog, wallet, r, ranking, today),
+    ...tripCard(catalog, name, r, ranking, today),
     through: r.through ?? null,
     via: r.through?.site ?? null,
     reminder: r.reminder ?? null,
@@ -465,20 +478,24 @@ const tiedWith = (ranked: RankedCard[]) => {
 
 function alsoLine(
   catalog: Catalog,
-  wallet: Wallet | null,
+  name: Namer,
   others: RankedCard[],
   category: string,
 ): string | null {
   const [first] = others
   if (first === undefined) return null
-  const names = others.map((r) => cardName(catalog, wallet, r.cardId))
+  const names = others.map((r) => name(r.cardId))
   return TRIP_TEXT.also(
-    listedFew(names),
+    names.length <= 2 ? listed(names) : listedFew(names),
     names.length === 1,
     pct(first.effectiveReturnPct),
     categoryPhrase(catalog, category),
   )
 }
+
+// Some of it used this period: its figure is what's left, not the credit.
+const partUsed = (credit: TripCreditRow) =>
+  credit.left !== null && credit.left > 0 && credit.left < credit.amount
 
 const bookingLabel = (catalog: Catalog, category: string) =>
   catalog.categories.find((c) => c.id === category)?.name ?? category
@@ -490,6 +507,7 @@ const bookingLabel = (catalog: Catalog, category: string) =>
 function heldBooking(
   catalog: Catalog,
   wallet: Wallet,
+  name: Namer,
   category: string,
   today: string,
 ): { booking: TripBooking; ranking: Ranking } {
@@ -503,10 +521,11 @@ function heldBooking(
     true,
   )
   const tied = tiedWith(ranking.ranked)
-  const withCredit = tied.flatMap((r) => {
+  const credited = tied.flatMap((r) => {
     const c = bookingCredit(catalog, wallet, r, category, today, true)
     return c ? [{ r, c }] : []
-  })[0]
+  })
+  const [withCredit, nextCredited] = credited
   const [top] = ranking.ranked
   const named = withCredit?.r ?? top
   const label = bookingLabel(catalog, category)
@@ -526,7 +545,7 @@ function heldBooking(
   const held =
     withCredit?.c ?? bookingCredit(catalog, wallet, named, category, today)
   const credit = held
-    ? creditRow(catalog, wallet, named.cardId, held.tag, held.state)
+    ? creditRow(catalog, name, named.cardId, held.tag, held.state)
     : null
   const others = tied.filter((r) => r.cardId !== named.cardId)
   const tie =
@@ -539,15 +558,21 @@ function heldBooking(
     booking: {
       category,
       label,
-      pick: bookingPick(catalog, wallet, named, ranking, today),
+      pick: bookingPick(catalog, name, named, ranking, today),
       credit,
       tie,
-      also: alsoLine(catalog, wallet, others, category),
+      also: alsoLine(catalog, name, others, category),
       why:
         tie === 'credit' && credit
           ? TRIP_TEXT.creditWhy(
-              cardName(catalog, wallet, named.cardId),
-              `${credit.figure} ${credit.name.toLowerCase()}`,
+              name(named.cardId),
+              partUsed(credit)
+                ? credit.name.toLowerCase()
+                : `${credit.figure} ${credit.name.toLowerCase()}`,
+              // Once it's used, the next tied card with a credit of its own
+              // is named, unless that's the engine's first anyway.
+              nextCredited === undefined ||
+                nextCredited.r.cardId === top?.cardId,
             )
           : null,
     },
@@ -558,6 +583,7 @@ function heldBooking(
 // With no cards saved: the best card with no annual fee.
 function everyBooking(
   catalog: Catalog,
+  name: Namer,
   category: string,
   today: string,
   filters: CardFilters,
@@ -570,10 +596,10 @@ function everyBooking(
   return {
     category,
     label: bookingLabel(catalog, category),
-    pick: top ? bookingPick(catalog, null, top, ranking, today) : null,
+    pick: top ? bookingPick(catalog, name, top, ranking, today) : null,
     credit: null,
     tie: others.length === 0 ? null : 'engine',
-    also: alsoLine(catalog, null, others, category),
+    also: alsoLine(catalog, name, others, category),
     why: null,
   }
 }
@@ -603,9 +629,15 @@ function placeOf(
     where: TRIP_TEXT.abroad,
   }
   if (country.toUpperCase() === ABROAD) return generic
-  const name = given?.name ?? countryName(country.toUpperCase())
+  const passed = given?.name.trim().replace(/\s+/g, ' ') ?? ''
+  // A passed name that brings its own "the" keeps one.
+  const bare = passed.replace(/^the\s+/i, '')
+  const name = bare !== '' ? bare : countryName(country.toUpperCase())
   if (name === null) return generic
-  const the = given ? given.the : TAKES_THE.test(name)
+  const the =
+    bare !== ''
+      ? (given?.the ?? false) || bare !== passed
+      : TAKES_THE.test(name)
   return {
     abroad: true,
     named: true,
@@ -622,6 +654,7 @@ const termsOf = (note: ProtectionNote | null): string | null => {
 function heldCoverage(
   catalog: Catalog,
   wallet: Wallet,
+  name: Namer,
   country: string,
   where: string,
   rental: Ranking,
@@ -630,7 +663,7 @@ function heldCoverage(
   const named = (ranked: RankedCard[]) =>
     ranked.map((r) => ({
       cardId: r.cardId,
-      name: cardName(catalog, wallet, r.cardId),
+      name: name(r.cardId),
       pct: r.effectiveReturnPct,
     }))
   const [car = null] = heldProtections(catalog, RENTAL, named(rental.ranked), {
@@ -642,7 +675,7 @@ function heldCoverage(
     PHONE,
     wallet.cards.map((c) => ({
       cardId: c.id,
-      name: cardName(catalog, wallet, c.id),
+      name: name(c.id),
     })),
   )
   const row = (
@@ -719,6 +752,7 @@ function everyCoverage(
 // second card on another network.
 function everyAbroad(
   catalog: Catalog,
+  name: Namer,
   country: string,
   date: string,
   today: string,
@@ -729,7 +763,7 @@ function everyAbroad(
     noForeignFee: true,
   })
   const cards = ranking.ranked.map((r) =>
-    tripCard(catalog, null, r, ranking, today),
+    tripCard(catalog, name, r, ranking, today),
   )
   const [first, ...rest] = cards
   if (first === undefined) return []
@@ -743,6 +777,7 @@ export function tripPlan(catalog: Catalog, request: TripRequest): TripPlan {
     request.wallet !== null && request.wallet.cards.length > 0
       ? request.wallet
       : null
+  const name = namer(catalog, wallet, request.nameOf)
   const { abroad, named, place, where } = placeOf(
     request.country,
     request.place,
@@ -781,7 +816,7 @@ export function tripPlan(catalog: Catalog, request: TripRequest): TripPlan {
   const whileThere: TripPlan['whileThere'] = []
 
   if (wallet === null && abroad) {
-    const pair = everyAbroad(catalog, country, date, today)
+    const pair = everyAbroad(catalog, name, country, date, today)
     best = pair[0] ?? null
     second = pair[1] ?? null
     if (second) bestLine = TRIP_TEXT.bestLine
@@ -791,7 +826,7 @@ export function tripPlan(catalog: Catalog, request: TripRequest): TripPlan {
     const ranking = heldRanking(catalog, wallet, 'other', country, date, today)
     const [top, ...rest] = ranking.ranked
     if (top) {
-      best = tripCard(catalog, wallet, top, ranking, today)
+      best = tripCard(catalog, name, top, ranking, today)
       if (
         ranking.ranked.every(
           (r) => cardOf(catalog, r.cardId).foreign_transaction_fee !== 0,
@@ -801,7 +836,7 @@ export function tripPlan(catalog: Catalog, request: TripRequest): TripPlan {
           top.foreignFee ?? 0,
           top.effectiveReturnPct,
         )
-        noFeeCards = everyAbroad(catalog, country, date, today)
+        noFeeCards = everyAbroad(catalog, name, country, date, today)
       }
       const kinds = TRIP_KINDS.map((k) => ({
         ...k,
@@ -822,7 +857,7 @@ export function tripPlan(catalog: Catalog, request: TripRequest): TripPlan {
         const row = packed.get(first.cardId) ?? {
           card: tripCard(
             catalog,
-            wallet,
+            name,
             rest.find((r) => r.cardId === first.cardId) ?? first,
             ranking,
             today,
@@ -841,7 +876,7 @@ export function tripPlan(catalog: Catalog, request: TripRequest): TripPlan {
       }
       alsoPack.push(...packed.values())
       const restCards = rest.map((r) =>
-        tripCard(catalog, wallet, r, ranking, today),
+        tripCard(catalog, name, r, ranking, today),
       )
       backup = otherNetwork(best, restCards)
       if (backup) {
@@ -886,13 +921,13 @@ export function tripPlan(catalog: Catalog, request: TripRequest): TripPlan {
           whileThere.push({
             category: k.category,
             label: k.label,
-            card: tripCard(catalog, wallet, first, ranking, today),
+            card: tripCard(catalog, name, first, ranking, today),
           })
       }
       whileThere.push({
         category: 'other',
         label: EVERYDAY?.label ?? categoryPhrase(catalog, 'other'),
-        card: tripCard(catalog, wallet, base, everyday, today),
+        card: tripCard(catalog, name, base, everyday, today),
       })
     }
   }
@@ -903,9 +938,11 @@ export function tripPlan(catalog: Catalog, request: TripRequest): TripPlan {
   const credits: TripCreditRow[] = []
   if (wallet === null) {
     const noFee = { ...ALL_PERSONAL_CARDS, noAnnualFee: true }
-    book = TRIP_BOOKINGS.map((k) => everyBooking(catalog, k, today, noFee))
+    book = TRIP_BOOKINGS.map((k) =>
+      everyBooking(catalog, name, k, today, noFee),
+    )
     const fee = TRIP_BOOKINGS.flatMap((k, i) => {
-      const b = everyBooking(catalog, k, today, ALL_PERSONAL_CARDS)
+      const b = everyBooking(catalog, name, k, today, ALL_PERSONAL_CARDS)
       const free = book[i]?.pick?.effectiveReturnPct ?? -Infinity
       return b.pick && b.pick.effectiveReturnPct > free + EPSILON ? [b] : []
     })
@@ -917,13 +954,14 @@ export function tripPlan(catalog: Catalog, request: TripRequest): TripPlan {
     coverage = everyCoverage(catalog, country, where)
   } else {
     const made = TRIP_BOOKINGS.map((k) =>
-      heldBooking(catalog, wallet, k, today),
+      heldBooking(catalog, wallet, name, k, today),
     )
     book = made.map((m) => m.booking)
     const rental = made.find((m) => m.booking.category === RENTAL)
     coverage = heldCoverage(
       catalog,
       wallet,
+      name,
       country,
       where,
       rental?.ranking ?? { ranked: [], assumptions: [], confidence: 'high' },
@@ -934,7 +972,7 @@ export function tripPlan(catalog: Catalog, request: TripRequest): TripPlan {
       if (!card) continue
       for (const { tag, state } of taggedCredits(catalog, card, held, today))
         if (unused(state) && !(abroad && tag.us_only === true))
-          credits.push(creditRow(catalog, wallet, card.id, tag, state))
+          credits.push(creditRow(catalog, name, card.id, tag, state))
     }
     credits.sort(
       (a, b) =>

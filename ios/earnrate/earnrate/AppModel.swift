@@ -278,8 +278,14 @@ enum AppTab: Hashable {
             } else if hasCards {
                 tab = .wallet
             }
+            var welcome = !arriving && !UserDefaults.standard.bool(forKey: Self.welcomedKey) && !hasCards
             #if DEBUG
-            if let screen = UserDefaults.standard.string(forKey: "EarnrateOpen") { openForScreenshot(screen) }
+            if let screen = UserDefaults.standard.string(forKey: "EarnrateOpen") {
+                openForScreenshot(screen)
+                // The trip page and its row with no cards are shot without the
+                // welcome over them.
+                if screen.hasPrefix("travel") || screen == "next:situations" { welcome = false }
+            }
             if let id = UserDefaults.standard.string(forKey: "EarnrateOfferWatchTest") {
                 Task { await debugOfferWatch(id, engine) }
             }
@@ -291,9 +297,7 @@ enum AppTab: Hashable {
                 Task { await setAnnouncements(true) }
             }
             #endif
-            if !arriving && !UserDefaults.standard.bool(forKey: Self.welcomedKey) && !hasCards {
-                showingWelcome = true
-            }
+            if welcome { showingWelcome = true }
         } catch {
             phase = .failed(error.localizedDescription)
             return
@@ -309,7 +313,7 @@ enum AppTab: Hashable {
     }
 
     #if DEBUG
-    // `-EarnrateOpen next`, `big` (Big purchase), `travel` (Abroad), `protection:phone` or `protection:rental`, `store`, `here` (Card for here), `purchases` (Apple Pay purchases), `answer:Whole Foods`, `card:amex-gold`,
+    // `-EarnrateOpen next`, `big` (Big purchase), `travel` (the trip page; `travel:us`, `travel:there`), `protection:phone` or `protection:rental`, `store`, `here` (Card for here), `purchases` (Apple Pay purchases), `answer:Whole Foods`, `card:amex-gold`,
     // `compare:amex-gold,chase-sapphire-preferred` (from the first card's page),
     // `wallet:sheet` (scrolled to the cheat sheet), `wallet:deck` (each
     // card brought forward in turn), `wallet:worth` (the year's figure's
@@ -332,7 +336,7 @@ enum AppTab: Hashable {
         let parts = screen.split(separator: ":", maxSplits: 1).map(String.init)
         screenshotDetail = parts.count == 2 ? parts[1] : nil
         switch parts.first {
-        case "next": tab = .next
+        case "next": tab = .next // `next:situations` is scrolled to Times to switch cards
         case "setups":
             // `setups:members` and `setups:pairs` are scrolled to those groups.
             tab = .next
@@ -341,6 +345,10 @@ enum AppTab: Hashable {
             tab = .next
             nextPath = [.bigPurchase]
         case "travel":
+            // `travel:us` opens on a U.S. trip; `travel:there` as if the
+            // phone were in Japan, for this launch only; `#book` and the
+            // like scroll to a section.
+            if parts.count == 2, parts[1].hasPrefix("there") { AbroadMode.shared.pretend(country: "JP") }
             tab = .next
             nextPath = [.travel]
         case "protection" where parts.count == 2:
@@ -1208,8 +1216,8 @@ enum AppTab: Hashable {
         try JSONDecoder().decode(BigPurchase.self, from: try await slow(pick.key, "bigPurchase", pick.fields))
     }
 
-    // International travel and the protection screens: every card is
-    // ranked, so they're worked out on the second engine.
+    // The trip page and the protection screens: every card is ranked, so
+    // they're worked out on the second engine.
     func cachedTravel() -> Travel? {
         done["travel"].flatMap { try? JSONDecoder().decode(Travel.self, from: $0) }
     }

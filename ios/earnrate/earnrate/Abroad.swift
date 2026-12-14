@@ -114,6 +114,17 @@ import SwiftUI
 
     private static let handSet: TimeInterval = 24 * 60 * 60
 
+    #if DEBUG
+    // `-EarnrateOpen travel:there`: on in that country for this launch only,
+    // never saved, so later launches start as they were. Held as a hand-set
+    // "on" is, so the simulator's U.S. location doesn't turn it off.
+    func pretend(country code: String) {
+        stored = true
+        country = code
+        until = Date.now.addingTimeInterval(Self.handSet)
+    }
+    #endif
+
     // "Until 3:40 pm", or "Until 3:40 pm tomorrow": when a hand-set "on"
     // turns itself off. Nil once a country is found.
     func untilLine(_ text: AbroadText.Until) -> String? {
@@ -139,8 +150,7 @@ import SwiftUI
 }
 
 // Above an answer or Card for here while it ranks for paying abroad: the
-// flag and what it's assuming, a tap to International travel, and one tap
-// back.
+// flag and what it's assuming, a tap to the trip page, and one tap back.
 struct AbroadBanner: View {
     @Environment(AppModel.self) private var model
     private var mode: AbroadMode { .shared }
