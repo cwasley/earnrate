@@ -12,6 +12,7 @@ verified_by: claude
 source_urls:
   - https://www.usaa.com/banking/credit-cards-public/
   - https://www.usaa.com/banking/credit-cards-public/cash-back/rewards-plus/
+  - https://www.usaa.com/banking/credit-cards-public/cash-back/rewards-plus/rates-and-fees/
   - https://www.usaa.com/banking/terms/cashback-rewards-plus-amex-credit-card-reward-program/
 base_rate: 1
 annual_fee: 0
@@ -91,6 +92,12 @@ evidence:
   - rule: military-base-commissary
     url: https://www.usaa.com/banking/terms/cashback-rewards-plus-amex-credit-card-reward-program/
     quote: 'primarily selling goods or services on United States military bases (such as commissaries and exchanges).'
+  - rule: annual_fee
+    url: https://www.usaa.com/banking/credit-cards-public/cash-back/rewards-plus/rates-and-fees/
+    quote: 'Annual Fee None Transaction Fees'
+  - rule: foreign_transaction_fee
+    url: https://www.usaa.com/banking/credit-cards-public/cash-back/rewards-plus/rates-and-fees/
+    quote: 'Foreign Transaction None Penalty Fee'
   - rule: annual_fee
     url: https://www.usaa.com/banking/credit-cards-public/cash-back/rewards-plus/
     quote: 'No Annual Fee; No Foreign Transaction Fees;'
