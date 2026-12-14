@@ -10348,8 +10348,46 @@ export function reminders(request: {
   const spending = spendingOf(request.spending)
   const rows = (day: string) =>
     checklistRows(c, wallet, day, undefined, shortName, spending)
-  for (const { day, picksOf } of days)
-    for (const item of rows(day)) {
+  const idOf = (item: ChecklistRowItem, due: string) =>
+    stableReminderId(
+      `${item.kind}-${item.cardId}-${item.ref ?? item.row.title}-${due}`,
+    )
+  // An activation reminded the morning it opens is the same reminder as the
+  // one before its deadline: it takes that id, so once either arrives the
+  // other isn't booked, and the app keeps the arrived id until the deadline.
+  const openingId = (item: ChecklistRowItem, opens: string) => {
+    const open = rows(opens).find(
+      (i) =>
+        i.kind === 'activate' &&
+        i.cardId === item.cardId &&
+        i.due !== null &&
+        idOf(i, '') === idOf(item, ''),
+    )
+    return open?.due ? idOf(item, open.due) : idOf(item, opens)
+  }
+  // Worked out on the morning it opens, before 9, its row already counts to
+  // the deadline, so the day before's row keeps that morning's reminder.
+  const yesterday = addDays(today, -1)
+  const opensToday = wallet.cards.some((held) =>
+    c.cards
+      .find((k) => k.id === held.id)
+      ?.rules.some((r) => r.activate_from === today),
+  )
+  const opening = opensToday
+    ? rows(yesterday).filter(
+        (i) =>
+          activationNotOpen(i, yesterday) &&
+          i.due === today &&
+          reminderLead(i) === 0,
+      )
+    : []
+  const passes: {
+    day: string
+    picksOf?: string
+    items?: ChecklistRowItem[]
+  }[] = [{ day: yesterday, items: opening }, ...days]
+  for (const { day, picksOf, items } of passes)
+    for (const item of items ?? rows(day)) {
       if (
         picksOf !== undefined &&
         (item.kind !== 'pick' || item.cardId !== picksOf)
@@ -10358,9 +10396,10 @@ export function reminders(request: {
       const lead = reminderLead(item)
       const due = reminderDue(item)
       if (lead === null || due === null || due < today) continue
-      const id = stableReminderId(
-        `${item.kind}-${item.cardId}-${item.ref ?? item.row.title}-${due}`,
-      )
+      const id =
+        lead === 0 && activationNotOpen(item, day)
+          ? openingId(item, due)
+          : idOf(item, due)
       if (found.has(id) || sent.has(id)) continue
       labels.set(id, reminderLabel(c, item))
       const card = c.cards.find((k) => k.id === item.cardId)

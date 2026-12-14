@@ -243,9 +243,27 @@ export function appOfferStatus(
   return status
 }
 
+// A card field added after this engine was built is left out before the
+// card is checked, so a release that adds one still reaches the app; a
+// field it would misread needs a new CATALOG_FILE_FORMAT instead
+// (tests/app-catalog.test.ts pins the fields). Only a card's own fields:
+// anything unknown inside them, or a key that isn't a field's name, is
+// still refused.
+const CARD_FIELDS = new Set(Object.keys(CardSchema.shape))
+const FIELD_NAME = /^[a-z][a-z0-9_]*$/
+
+function knownCardFields(raw: unknown): unknown {
+  if (!isObject(raw) || Array.isArray(raw)) return raw
+  return Object.fromEntries(
+    Object.entries(raw).filter(
+      ([key]) => CARD_FIELDS.has(key) || !FIELD_NAME.test(key),
+    ),
+  )
+}
+
 // A downloaded catalog file, checked as the data files themselves are
-// checked (schemas, then the integrity rules). Throws on anything this
-// engine can't read.
+// checked (schemas, then the integrity rules), less card fields this engine
+// doesn't know. Throws on anything else this engine can't read.
 export function parseCatalogFile(raw: unknown): {
   version: string
   catalog: Catalog
@@ -282,7 +300,7 @@ export function parseCatalogFile(raw: unknown): {
       MembershipsFileSchema,
     ),
     cards: data.cards.map((card, i) =>
-      parsePart(`cards[${String(i)}]`, card, CardSchema),
+      parsePart(`cards[${String(i)}]`, knownCardFields(card), CardSchema),
     ),
     merchants: {
       seed: parsePart(
