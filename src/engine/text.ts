@@ -2415,13 +2415,15 @@ export function renewalText(
     net: number
     against: string | null
     typical: boolean
+    direct?: string | null
   },
 ): string {
   const when = `${name} renews around ${shortDate(r.due)} (${renewalFeeWords(r)})`
+  const direct = r.direct ? ` ${r.direct}` : ''
   // The free night is what puts it ahead: give the math and name it.
   const tipped = r.freeNights > 0 && r.net >= 0 && r.net < r.freeNights
   if (r.net >= r.fee && !tipped)
-    return `${when}: it's paying for itself, about ${wholeDollars(r.net)} a year ahead after the fee.`
+    return `${when}: it's paying for itself, about ${wholeDollars(r.net)} a year ahead after the fee.${direct}`
   const basis = r.typical ? 'At typical spending' : 'On your spending'
   const over =
     r.against === null
@@ -2439,8 +2441,8 @@ export function renewalText(
         : ''
   const result =
     r.net >= 0
-      ? `about ${wholeDollars(r.net)} a year ahead after the fee${tipped ? ', but only with the free night at its full value' : ''}.`
-      : `about ${wholeDollars(-r.net)} a year short of the fee.${uncounted} Check with ${issuer} before the fee posts.`
+      ? `about ${wholeDollars(r.net)} a year ahead after the fee${tipped ? ', but only with the free night at its full value' : ''}.${direct}`
+      : `about ${wholeDollars(-r.net)} a year short of the fee.${direct}${uncounted} Check with ${issuer} before the fee posts.`
   return `${when}. ${basis}, ${earns}${credits}: ${result}`
 }
 

@@ -2822,7 +2822,7 @@ describe('#38 yearly free nights', () => {
     "#38a until the cardholder says they use it, the night doesn't offset the fee, and the check says what it would",
     () => {
       expect(renewal(ihg())?.text).toMatch(
-        /^IHG One Rewards Premier Credit Card renews around Nov 15, 2026 \(\$150 fee\)\. At typical spending, it earns about \$\d+ a year more than your other cards would: about \$\d+ a year short of the fee\. Its anniversary free night \(up to \$250\) isn't counted until you say you use it; with it, up to about \$\d+ a year ahead\. Check with Chase before the fee posts\.$/,
+        /^IHG One Rewards Premier Credit Card renews around Nov 15, 2026 \(\$150 fee\)\. At typical spending, it earns about \$\d+ a year more than your other cards would: about \$\d+ a year short of the fee\. Counts hotels booked direct, where the 5% Citi Double Cash earns through Citi Travel doesn't apply\. Its anniversary free night \(up to \$250\) isn't counted until you say you use it; with it, up to about \$\d+ a year ahead\. Check with Chase before the fee posts\.$/,
       )
     },
   )
@@ -2832,7 +2832,7 @@ describe('#38 yearly free nights', () => {
     () => {
       const w = ihg({ enrolled: ['anniversary-night'] })
       expect(renewal(w)?.text).toMatch(
-        /, plus up to \$250 for its anniversary free night: about \$\d+ a year ahead after the fee, but only with the free night at its full value\.$/,
+        /, plus up to \$250 for its anniversary free night: about \$\d+ a year ahead after the fee, but only with the free night at its full value\. Counts hotels booked direct, where the 5% Citi Double Cash earns through Citi Travel doesn't apply\.$/,
       )
       const lines = typicalSpendLines(catalog)
       expect(simulateWallet(catalog, w, lines, TODAY, both).heldCredits).toBe(
@@ -6975,4 +6975,24 @@ describe('#59 a place after a brand booked through a travel site', () => {
   ])('#59b %s is answered as before', (typed, id) => {
     expect(resolvePlace(catalog, typed, null).merchantId).toBe(id)
   })
+})
+
+describe('#60 the renewal to-do says when it booked a line direct', () => {
+  goldenTest(
+    '#60a Amex Platinum beside Freedom Flex: its renewal check names the Chase Travel rate it left out',
+    () => {
+      const w = WalletSchema.parse({
+        cards: [
+          { id: 'chase-freedom-flex' },
+          { id: 'amex-platinum', anniversary: '11-10' },
+        ],
+      })
+      const r = checklist(catalog, w, TODAY).find(
+        (i) => i.kind === 'renewal' && i.cardId === 'amex-platinum',
+      )
+      expect(r?.text).toContain(
+        "Counts flights booked direct, where the 5% Freedom Flex earns through Chase Travel doesn't apply.",
+      )
+    },
+  )
 })
