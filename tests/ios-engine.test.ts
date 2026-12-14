@@ -1530,7 +1530,7 @@ describe('phase 1d: lighter next cards, card pages, card data updates', () => {
         'https://apps.apple.com/app/id6837844691?action=write-review',
         'https://github.com/cwasley/earnrate',
       ])
-      expect(a.privacy).toMatch(/sends nothing else/)
+      expect(a.privacy).toMatch(/sends earnrate nothing else/)
       expect(a.lead).toMatch(/ It's information, not financial advice\.$/)
       expect(a.data.refused).toBeNull()
       expect(

@@ -32,6 +32,8 @@ import {
   walletHome,
   walletPass,
   walletSettings,
+  restoreOffer,
+  walletCopy,
   mySpending,
   walletWorth,
   walletScore,
@@ -230,6 +232,17 @@ export function screens(wallet: Wallets[string]): [string, unknown][] {
     ['cards', cards({ wallet, today })],
     ['wallet cards', walletCards({ wallet })],
     ['wallet settings', walletSettings({ wallet })],
+    [
+      'welcome back',
+      restoreOffer({ copy: walletCopy({ wallet, today }).write }),
+    ],
+    [
+      'welcome back, a card on the phone',
+      restoreOffer({
+        copy: walletCopy({ wallet, today }).write,
+        wallet: { version: 1, cards: wallet?.cards.slice(0, 1) ?? [] },
+      }),
+    ],
     ['my spending', mySpending({})],
     ['my spending, changed', mySpending({ spending: OWN_SPENDING })],
     [
