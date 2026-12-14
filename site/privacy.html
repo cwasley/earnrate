@@ -619,8 +619,26 @@
         <h2 id="iphone">In the iPhone app</h2>
         <p>
           The iPhone app works out every answer on your phone. Your wallet,
-          searches, the bills you pick on Bills and settings are saved only
-          there, in the app's own storage, and deleting the app deletes them.
+          searches, the bills you pick on Bills and settings are saved there, in
+          the app's own storage. Up to version 1.5.2, that's the only place, and
+          deleting the app deletes them.
+        </p>
+        <p id="icloud">
+          From version 1.5.3, the app also keeps a copy of your wallet, what you
+          set in My spending, the bills you pick on Bills and what a card's fee
+          is compared with, in your own iCloud (iCloud's key-value storage for
+          the app, under your Apple ID), so they can come back if you delete the
+          app and install it again, or on a new iPhone signed in to the same
+          Apple ID. The app asks before it restores them. The copy goes from
+          your phone to Apple, never to earnrate, and I can't read it. Your
+          searches, Apple Pay purchase log, score history, notices and other
+          settings aren't in it, and deleting the app still deletes them. Keep a
+          copy in iCloud, in the wallet's settings, is on until you turn it off,
+          which deletes the copy. Deleting the app leaves the copy in iCloud, so
+          turn the switch off first to delete it too. With no iCloud account, or
+          iCloud off for earnrate, there's no copy.
+        </p>
+        <p>
           There's no account and no analytics. It's
           <a href="https://apps.apple.com/app/id6837844691">on the App Store</a
           >.
@@ -978,6 +996,11 @@
           2026: the iPhone app's announcements, off until you turn them on,
           picked on the phone from the card data check's file and your saved
           cards, with what it has shown kept on the phone and sent nowhere.
+          December 13, 2026: from version 1.5.3, the iPhone app keeps a copy of
+          your wallet, My spending, your Bills picks and what a card's fee is
+          compared with in your own iCloud, never sent to earnrate, so they can
+          come back after you delete and reinstall the app; a switch in its
+          settings turns it off and deletes the copy.
         </p>
       </section>
 
