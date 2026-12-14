@@ -7081,3 +7081,40 @@ describe("#62 a credit's setup in the issuer's word, the mark included", () => {
     },
   )
 })
+
+describe("#63 any travel brand that isn't a site, booked through a travel site", () => {
+  const resolved = (typed: string) => {
+    const r = resolvePlace(catalog, typed, null)
+    return [r.merchantId, r.bookedThrough ?? null, r.confidence]
+  }
+
+  goldenTest(
+    '#63a Expedia through Chase Travel is a Chase Travel booking',
+    () => {
+      expect(resolved('Expedia through Chase Travel')).toEqual([
+        'chase-travel',
+        { brand: 'Expedia', site: 'Chase Travel' },
+        'high',
+      ])
+    },
+  )
+
+  goldenTest(
+    '#63b Booking.com through Citi Travel is an unknown place, answered as a guess',
+    () => {
+      expect(resolved('Booking.com through Citi Travel')).toEqual([
+        null,
+        null,
+        'low',
+      ])
+    },
+  )
+
+  goldenTest('#63c Airbnb through Expedia is Expedia', () => {
+    expect(resolved('Airbnb through Expedia')).toEqual([
+      'expedia',
+      { brand: 'Airbnb', site: 'Expedia' },
+      'high',
+    ])
+  })
+})
