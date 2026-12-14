@@ -737,7 +737,7 @@ describe('the built static pages', () => {
     expect(html).toContain('<input id="filter-no-fx" type="checkbox" />')
     const marked = [
       ...html.matchAll(
-        /<li data-q="[^"]*" data-no-fx><a href="\/cards\/([^"]+)"/g,
+        /<li data-q="[^"]*"(?: data-by="[^"]*")? data-no-fx><a href="\/cards\/([^"]+)"/g,
       ),
     ].map((m) => m[1])
     expect(marked.sort()).toEqual(
@@ -747,6 +747,84 @@ describe('the built static pages', () => {
         .sort(),
     )
     expect(html).toContain('href="/abroad"')
+  })
+
+  test("the card index's box keeps to an issuer once its name is typed in full", () => {
+    const html = readFileSync(path.join(out, 'cards/index.html'), 'utf8')
+    const rows = [
+      ...html.matchAll(
+        /<li data-q="([^"]*)"(?: data-by="([^"]*)")?[^>]*><a href="\/cards\/([^"]+)"/g,
+      ),
+    ].map((m) => ({
+      id: m[3] ?? '',
+      hidden: false,
+      dataset: {
+        q: unescape(m[1] ?? ''),
+        ...(m[2] === undefined ? {} : { by: unescape(m[2]) }),
+      },
+    }))
+    expect(rows).toHaveLength(catalog.cards.length)
+    const listeners: (() => void)[] = []
+    const input = {
+      value: '',
+      closest: () => wrap,
+      addEventListener: (_: string, f: () => void) => listeners.push(f),
+    }
+    const box = () => ({ top: 0, bottom: 0 })
+    const wrap = { hidden: true, offsetHeight: 0, getBoundingClientRect: box }
+    const none = { hidden: true, querySelector: () => null }
+    const section = {
+      hidden: false,
+      tagName: 'SECTION',
+      querySelectorAll: () => rows,
+      querySelector: () => null,
+    }
+    const list = {
+      parentElement: { closest: () => null },
+      style: { setProperty: () => undefined },
+      addEventListener: () => undefined,
+      getBoundingClientRect: box,
+      querySelectorAll: (q: string) =>
+        q === '[data-by]'
+          ? rows.filter((r) => r.dataset.by !== undefined)
+          : [section],
+    }
+    const ids: Record<string, unknown> = {
+      filter: input,
+      'filter-no-fx': null,
+      'no-match': none,
+    }
+    runInNewContext(FILTER_SCRIPT, {
+      document: {
+        getElementById: (id: string) => ids[id],
+        querySelector: () => list,
+      },
+      ResizeObserver: class {
+        observe() {}
+      },
+      window: { scrollBy: () => undefined },
+    })
+    const shown = (typed: string) => {
+      input.value = typed
+      for (const f of listeners) f()
+      return rows.filter((r) => !r.hidden).map((r) => r.id)
+    }
+    const issuers = (typed: string) => [
+      ...new Set(
+        shown(typed).map(
+          (id) => catalog.cards.find((c) => c.id === id)?.issuer,
+        ),
+      ),
+    ]
+    expect(issuers('credit one')).toEqual(['credit-one'])
+    expect(shown('Credit One Wander')).toEqual(['credit-one-wander-amex'])
+    expect(issuers('us bank')).toEqual(['usbank'])
+    expect(issuers('U.S. Bank')).toEqual(['usbank'])
+    expect(shown('american express')).toContain('credit-one-wander-amex')
+    expect(issuers('one')).toEqual(
+      expect.arrayContaining(['capital-one', 'credit-one']),
+    )
+    expect(shown('')).toHaveLength(catalog.cards.length)
   })
 
   test('the card index and bonus rules find cards by name, short name and issuer', () => {

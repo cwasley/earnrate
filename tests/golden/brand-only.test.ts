@@ -212,6 +212,39 @@ describe('rewards spendable only at one brand count only on purchases there', ()
     },
   )
 
+  goldenTest(
+    'holding only a brand-only Mastercard, at Costco (Visa only in store): the online line says where its rewards go, not 0%',
+    () => {
+      const where = {
+        [REI]: 'REI',
+        'tjx-rewards-platinum-mastercard': /T\.J\. Maxx/,
+        [GAP_MASTERCARD]: /Gap, .*Old Navy/,
+      }
+      for (const [id, place] of Object.entries(where)) {
+        const { rec, text } = ask(wallet([id]), 'Costco')
+        const line = rec.warnings.find((w) => w.startsWith('Ordering online'))
+        expect(line, id).toMatch(
+          /^Ordering online instead\? .+ works there, with rewards spendable only at /,
+        )
+        expect(line, id).toMatch(place)
+        expect(text, id).not.toMatch(/\(0%\)|(?<![\d.])0%/)
+        const app = JSON.stringify(
+          iosAnswer({
+            query: 'Costco',
+            wallet: { cards: [{ id }] },
+            today: DATE,
+          }),
+        )
+        expect(app, id).toContain(line)
+        expect(app, id).not.toMatch(/\(0%\)/)
+      }
+      const { rec } = ask(wallet(['citi-double-cash']), 'Costco')
+      expect(rec.warnings).toContain(
+        'Ordering online instead? Citi Double Cash works there (2%).',
+      )
+    },
+  )
+
   goldenTest('the REI card and a 1% cash card, at REI: the REI card', () => {
     const { rec } = ask(wallet([REI, ONE_PERCENT]), 'REI', 50)
     expect(rec.decision?.cardId).toBe(REI)

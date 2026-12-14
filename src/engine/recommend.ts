@@ -82,6 +82,7 @@ import {
   brandOnlyBrand,
   brandOnlyFigure,
   brandOnlyShort,
+  figureAside,
   brandOnlyWhere,
   earnText,
   foreignFeesText,
@@ -425,6 +426,12 @@ function balancesAt(
     ]
   })
 }
+
+// Where an entry's rewards can be spent when only at one brand, else null.
+const onlyAtWhere = (catalog: Catalog, entry: Entry) =>
+  entry.valuation.onlyAt === null
+    ? null
+    : brandOnlyWhere(catalog, entry.valuation.onlyAt)
 
 function rankEntries(
   catalog: Catalog,
@@ -1725,7 +1732,7 @@ export function recommend(
       const as = `If it counts ${categoryAs(catalog, category)}`
       if (alt.card.id !== winner.card.id) {
         ifCounts.push(
-          `${as}, ${displayName(alt)} wins (${returnWords(alt.rateReturnPct)}).`,
+          `${as}, ${displayName(alt)} wins${figureAside(alt.rateReturnPct, onlyAtWhere(catalog, alt))}.`,
         )
         continue
       }
@@ -1778,7 +1785,7 @@ export function recommend(
       : undefined
     if (alt)
       warnings.push(
-        `Ordering online instead? ${displayName(alt)} works there (${returnWords(alt.rateReturnPct)}).`,
+        `Ordering online instead? ${displayName(alt)} works there${figureAside(alt.rateReturnPct, onlyAtWhere(catalog, alt))}.`,
       )
   }
   // Filled in once the pick is known, which a welcome bonus or a credit can

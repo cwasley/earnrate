@@ -1,7 +1,11 @@
 // The search box the list pages share (/best/, /cards/, /bonus-rules): the
 // box itself, what each row can be found by, and the one script that
 // narrows the list.
-import { cardSearchWords, searchWords } from '../../src/engine/card-search.ts'
+import {
+  cardIssuerPhrases,
+  cardSearchWords,
+  searchWords,
+} from '../../src/engine/card-search.ts'
 import type { Card } from '../../src/schema/card.ts'
 import type { Catalog } from '../../src/schema/catalog.ts'
 import { esc } from './site.ts'
@@ -39,8 +43,18 @@ export const cardSearchText = (
   shortName: (id: string) => string,
 ): string => esc(cardSearchWords(catalog, card, shortName).join(' '))
 
+// The issuer phrases that name a card's row (`cardIssuerPhrases`), as its
+// `data-by` attribute.
+export const cardIssuerAttr = (
+  catalog: Catalog,
+  card: Card,
+  shortName: (id: string) => string,
+): string =>
+  ` data-by="${esc(cardIssuerPhrases(catalog, card, shortName).join('|'))}"`
+
 // Shows the rows ([data-q]) holding every word typed and the groups
-// ([data-section]) with one. It runs only in the page: nothing typed is sent
+// ([data-section]) with one. Once an issuer phrase from any row's [data-by]
+// is typed in full, a row with [data-by] must list it too. It runs only in the page: nothing typed is sent
 // or saved. Closing a category whose name was stuck to the top scrolls back
 // to it, so the visitor isn't left far down the page.
 export const FILTER_SCRIPT = `(() => {
@@ -65,10 +79,14 @@ export const FILTER_SCRIPT = `(() => {
     details.addEventListener('toggle', () => summary.scrollIntoView({ block: 'start' }), { once: true })
   })
   let before = null
+  const phrases = [...new Set([...list.querySelectorAll('[data-by]')].flatMap((el) => el.dataset.by.split('|')).filter((p) => p !== ''))]
+  const asWords = (t) => ' ' + t.toLowerCase().replace(/\\./g, '').replace(/[^a-z0-9]+/g, ' ').trim() + ' '
   const apply = () => {
     const typed = input.value.trim()
     const q = typed.toLowerCase()
     const words = q.split(/\\s+/).filter((w) => w !== '')
+    const spaced = asWords(typed)
+    const asked = phrases.filter((p) => spaced.includes(' ' + p + ' '))
     const onlyNoFx = noFx !== null && noFx.checked
     const narrowed = q !== '' || onlyNoFx
     if (all) {
@@ -87,6 +105,7 @@ export const FILTER_SCRIPT = `(() => {
       for (const el of s.querySelectorAll('[data-q]')) {
         const hit =
           words.every((w) => el.dataset.q.includes(w)) &&
+          (asked.length === 0 || el.dataset.by === undefined || asked.some((p) => el.dataset.by.split('|').includes(p))) &&
           (!onlyNoFx || el.dataset.noFx !== undefined)
         el.hidden = !hit
         if (hit) shown++

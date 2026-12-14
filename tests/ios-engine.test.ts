@@ -1399,6 +1399,30 @@ describe('Next card and Cards in the app', () => {
     expect(cardIndex({ query: 'zzzz' }).groups).toEqual([])
   })
 
+  test("an issuer's name typed in full lists only its cards and those named with it, on every card list", () => {
+    const issuerOf = (id: string) =>
+      catalog.cards.find((c) => c.id === id)?.issuer
+    for (const query of ['credit one', 'Credit One Wander']) {
+      const lists = [
+        cards({ query, today }).groups.flatMap((g) => g.cards),
+        cardIndex({ query, today }).groups.flatMap((g) => g.cards),
+        comparePicker({ query }).groups.flatMap((g) => g.cards),
+      ]
+      for (const list of lists) {
+        expect(list.length, query).toBeGreaterThan(0)
+        expect(
+          list.map((c) => issuerOf(c.id)),
+          query,
+        ).toEqual(list.map(() => 'credit-one'))
+      }
+    }
+    const rules = bonusRulesScreen({ query: 'capital one', today })
+      .groups.flatMap((g) => g.rows)
+      .map((r) => issuerOf(r.card.id))
+    expect(rules.length).toBeGreaterThan(0)
+    expect(new Set(rules)).toEqual(new Set(['capital-one']))
+  })
+
   test('the card list puts business cards apart, by name, closest first', () => {
     const all = cardIndex({})
     const business = all.groups.filter((g) => g.id.startsWith('business:'))
