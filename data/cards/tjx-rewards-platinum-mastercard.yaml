@@ -1,0 +1,85 @@
+id: tjx-rewards-platinum-mastercard
+name: TJX Rewards Platinum Mastercard
+short_name: TJX Rewards Platinum
+# Issued by Synchrony Bank. Rewards are TJX Rewards points: every 1,000
+# become a $10 Rewards Certificate for T.J. Maxx, Marshalls, HomeGoods,
+# Sierra and Homesense.
+issuer: synchrony
+network: mastercard
+currency: tjx-rewards
+last_verified: 2026-12-13
+verified_by: claude
+source_urls:
+  - https://www.synchrony.com/partner/tjx
+  - https://apply.syf.com/tjx
+  - https://apply.syf.com/cs/groups/public/documents/et_tcdoc/e045275.html
+  # Rates and fees for both TJX cards, linked from homegoods.com's card page.
+  - https://apply.syf.com/cs/groups/public/documents/et_tcdoc/e044647.pdf
+  - https://homegoods.com/tjx-rewards-credit-card
+# Units are TJX Rewards points per dollar, worth 1¢ each as certificates.
+base_rate: 1
+annual_fee: 0
+foreign_transaction_fee: 0
+rules:
+  - id: tjx-stores
+    match: { merchants: [tj-maxx, marshalls, homegoods, sierra, homesense] }
+    rate: 5
+    geography: us_only
+    note: T.J. Maxx, Marshalls, HomeGoods, Sierra and Homesense stores in the U.S. and Puerto Rico, and online at tjmaxx.com, marshalls.com and sierra.com. TJX stores outside the U.S. and Puerto Rico earn 1 point per dollar. Gift cards bought at Cashstar.com don't earn 5%.
+  - id: gas
+    match: { categories: [gas] }
+    exclude: { categories: [gas.grocery_store, gas.superstore] }
+    rate: 2
+    note: Service stations and automated fuel dispensers, not fuel stations at warehouse clubs and certain supercenters and supermarkets.
+  - id: groceries
+    match: { categories: [grocery.supermarket] }
+    rate: 2
+    note: Supermarkets and grocery stores.
+  - id: dining
+    match: { categories: [dining, caterers] }
+    rate: 2
+    note: Restaurants, bars, lounges, fast food places and caterers.
+todo:
+  - "No fixed-amount welcome offer. New cardholders get 10% off their first in-store purchase (a coupon, gift cards excluded), a percentage discount, so it isn't modeled as welcome_offer."
+  - "tjx.syf.com refuses automated reads, so the card's own Synchrony page there isn't in source_urls; synchrony.com/partner/tjx and apply.syf.com/tjx state the same rates."
+  - "Puerto Rico TJX stores earn 5% too, but a purchase whose country isn't US counts as foreign here, so the rule's us_only leaves them at 1%."
+evidence:
+  - rule: base_rate
+    url: https://www.synchrony.com/partner/tjx
+    quote: '1% back in Rewards Points when you shop anywhere else Mastercard is accepted.'
+  - rule: base_rate
+    url: https://apply.syf.com/cs/groups/public/documents/et_tcdoc/e045275.html
+    quote: 'a $10 Rewards Certificate will be issued for every 1,000 points earned.'
+  - rule: tjx-stores
+    url: https://www.synchrony.com/partner/tjx
+    quote: '5% back in Rewards Points every time you shop our family of stores.'
+  - rule: tjx-stores
+    url: https://apply.syf.com/cs/groups/public/documents/et_tcdoc/e045275.html
+    quote: 'five (5) points for each dollar at T.J. Maxx, Marshalls, HomeGoods, Sierra, and Homesense stores'
+  - rule: tjx-stores
+    url: https://www.synchrony.com/partner/tjx
+    quote: 'Marshalls, HomeGoods, Sierra, Homesense, and online at tjmaxx.com, marshalls.com, sierra.com.'
+  - rule: tjx-stores
+    url: https://apply.syf.com/cs/groups/public/documents/et_tcdoc/e045275.html
+    quote: 'Gift card purchases made at Cashstar.com do not qualify for 5% back in rewards.'
+  - rule: gas
+    url: https://www.synchrony.com/partner/tjx
+    quote: '2% back in Rewards Points on gas, grocery store, and restaurant purchases.'
+  - rule: gas
+    url: https://apply.syf.com/cs/groups/public/documents/et_tcdoc/e045275.html
+    quote: 'excluding purchases at fuel stations located at or part of warehouse clubs'
+  - rule: groceries
+    url: https://apply.syf.com/cs/groups/public/documents/et_tcdoc/e045275.html
+    quote: 'two (2) points for each dollar spent on purchases of groceries (purchases made at supermarkets and grocery stores);'
+  - rule: dining
+    url: https://apply.syf.com/cs/groups/public/documents/et_tcdoc/e045275.html
+    quote: '(dining purchases are generally identified as restaurants, bars, lounges,'
+  - rule: dining
+    url: https://apply.syf.com/cs/groups/public/documents/et_tcdoc/e045275.html
+    quote: 'two (2) points for each dollar spent on dining purchases'
+  - rule: annual_fee
+    url: https://apply.syf.com/tjx
+    quote: 'No Annual Fee.'
+  - rule: foreign_transaction_fee
+    url: https://apply.syf.com/cs/groups/public/documents/et_tcdoc/e044647.pdf
+    quote: 'We will not charge a foreign transaction fee.'
