@@ -137,6 +137,15 @@ evidence:
     url: https://www.usbank.com/business-banking/business-credit-cards/amazon-business-credit-cards.html
     quote: 'Automatic rewards on your top 3 spending categories outside of Amazon'
   - rule: top-three
+    url: https://www.usbank.com/business-banking/business-credit-cards/amazon-business-credit-cards.html
+    quote: 'Automatically earn 2% back on Net Purchases on your top 3 spending categories'
+  - rule: top-three
+    url: https://www.usbank.com/business-banking/business-credit-cards/amazon-business-credit-cards.html
+    quote: '2% earn is on the first $150,000 spent each calendar year outside of Amazon'
+  - rule: top-three
+    url: https://www.usbank.com/business-banking/business-credit-cards/amazon-business-credit-cards.html
+    quote: 'professional sport venues, and qualifying ticket sellers.'
+  - rule: top-three
     url: https://onboarding.usbank.com/access/terms-HD8W35MF2E55E4S
     quote: 'on the first $150,000 spent each calendar year on the top 3 categories'
   - rule: top-three

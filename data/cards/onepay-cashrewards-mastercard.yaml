@@ -28,10 +28,12 @@ rules:
     match: { merchants: [walmart, walmart-gas, walmart-pharmacy] }
     rate: 5
     requires: { membership: walmart-plus }
+    geography: us_only
     note: For Walmart+ members whose membership is linked to the card (by the same email address) when the purchase settles. Walmart stores and Walmart-branded gas stations in the U.S. and its territories, the Walmart app and Walmart.com. Not Sam's Club, third-party sellers on Walmart.com or the Walmart app, or third-party businesses inside Walmart stores and gas stations.
   - id: walmart
     match: { merchants: [walmart, walmart-gas, walmart-pharmacy] }
     rate: 3
+    geography: us_only
     note: Without a linked Walmart+ membership. Walmart stores and Walmart-branded gas stations in the U.S. and its territories, the Walmart app and Walmart.com. Not Sam's Club, third-party sellers on Walmart.com or the Walmart app, or third-party businesses inside Walmart stores and gas stations.
   # The card's 1.5% outside Walmart, as a rule so the first-90-days bonus
   # below can raise it without touching Walmart's rates.
@@ -48,7 +50,7 @@ intro_rates:
     note: 3% outside Walmart for the first 90 days from account opening, for applications approved during the Bonus Term (9/2/26-12/31/26). It doesn't stack with other bonuses, and Walmart purchases keep their 5% or 3%.
 todo:
   - 'The first-90-days 3% (intro_rates first-90-days) is only for accounts from applications approved 9/2/26-12/31/26, and intro rates have no application window. Remove it from this file in the first data release after 2026-12-31, or a card opened later with its date saved would be ranked at 3% (docs/feature-gaps.md: intro rate tied to an application window).'
-  - "There's no merchant for Walmart-branded gas stations unless walmart-gas exists in data/merchants; Murphy USA stations at Walmart aren't Walmart-branded and don't count."
+  - "Murphy USA stations at Walmart aren't Walmart-branded and don't count."
   - 'Points redeemed for gift cards "may redeem at a different rate" shown in the OnePay app; earnrate values them at the 1¢ statement-credit rate.'
 evidence:
   - rule: base_rate

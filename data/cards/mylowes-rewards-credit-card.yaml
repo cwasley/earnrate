@@ -15,7 +15,6 @@ source_urls:
   - https://www.lowes.com/l/Credit/lowes-advantage-card-credit-offers
   - https://www.lowes.com/l/Credit/consumer-credit-center
 base_rate: 0
-annual_fee: 0
 foreign_transaction_fee: null
 rules:
   - id: lowes
@@ -24,6 +23,7 @@ rules:
     geography: us_only
     note: An instant 5% discount on eligible purchases in U.S. Lowe's stores and on Lowes.com, after other discounts, unless you choose special financing instead. Not combined with other credit promotions, coupons, rebates or Lowe's volume, military or employee discounts or price guarantees, and not on services (rentals, protection plans, shipping, delivery, assembly or installation fees), fees, taxes, previous sales, gift cards, or Weber, Kichler or Miele products.
 todo:
+  - "Annual fee not on file: Lowe's credit page says only 'Upgrade to Silver status. No annual fee.', which may be about MyLowe's Rewards Silver status rather than the card, and Synchrony's rates and fees for the card weren't found on a readable page."
   - "Foreign transaction fee not on file: no Lowe's page states one and Synchrony's rates and fees for the card weren't found on a readable page. It works only at Lowe's in the U.S., so it doesn't matter abroad."
   - "No fixed-amount welcome offer. New cardholders get 20% off one purchase (up to $100 off) when they open and use the account, a percentage discount, so it isn't modeled as welcome_offer."
   - 'Special financing (6 or 12 months no interest on $299 or more, fixed payments at 9.99% APR on larger purchases) replaces the 5% on that purchase. Not modeled.'
@@ -47,6 +47,3 @@ evidence:
   - rule: lowes
     url: https://www.lowes.com/l/Credit/consumer-credit-center
     quote: 'Excludes Lowe’s Business Credit Accounts, Lowe’s Visa® Accounts and all Lowe’s Canada Credit Accounts.'
-  - rule: annual_fee
-    url: https://www.lowes.com/l/Credit
-    quote: 'Upgrade to Silver status. No annual fee.'

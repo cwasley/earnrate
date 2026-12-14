@@ -67,13 +67,16 @@ evidence:
     quote: '2% back in Rewards Points on gas, grocery store, and restaurant purchases.'
   - rule: gas
     url: https://apply.syf.com/cs/groups/public/documents/et_tcdoc/e045275.html
-    quote: 'excluding purchases at fuel stations located at or part of warehouse clubs'
+    quote: 'excluding purchases at fuel stations located at or part of warehouse clubs and certain supercenters and supermarkets);'
   - rule: groceries
     url: https://apply.syf.com/cs/groups/public/documents/et_tcdoc/e045275.html
     quote: 'two (2) points for each dollar spent on purchases of groceries (purchases made at supermarkets and grocery stores);'
   - rule: dining
     url: https://apply.syf.com/cs/groups/public/documents/et_tcdoc/e045275.html
     quote: '(dining purchases are generally identified as restaurants, bars, lounges,'
+  - rule: dining
+    url: https://apply.syf.com/cs/groups/public/documents/et_tcdoc/e045275.html
+    quote: 'bars, lounges, fast food places, and caterers);'
   - rule: dining
     url: https://apply.syf.com/cs/groups/public/documents/et_tcdoc/e045275.html
     quote: 'two (2) points for each dollar spent on dining purchases'
