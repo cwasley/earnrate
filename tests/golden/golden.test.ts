@@ -6887,3 +6887,44 @@ describe('#56 Airbnb and Vrbo booked through a travel site', () => {
     },
   )
 })
+
+describe('#57 a brand booked through a site its own card earns at', () => {
+  const DATE = '2026-12-12'
+  const answer = (cards: string[], merchant: string) =>
+    recommend(
+      catalog,
+      WalletSchema.parse({ cards: cards.map((id) => ({ id })) }),
+      purchase(merchant, { date: DATE }),
+      resolvePlace(catalog, merchant, null),
+      { today: DATE, travelSites: true },
+    )
+
+  goldenTest(
+    '#57a JetBlue through TrueBlue Travel: JetBlue Plus earns its 6% there, so no line says it may not',
+    () => {
+      const r = answer(
+        ['barclays-jetblue-plus', 'citi-double-cash'],
+        'JetBlue through TrueBlue Travel',
+      )
+      expect(r.decision?.cardId).toBe('barclays-jetblue-plus')
+      expect(r.assumptions).toContain(
+        'Booked through TrueBlue Travel, not with JetBlue.',
+      )
+      expect(r.assumptions.join(' ')).not.toMatch(
+        /may earn only its everyday rate|bills the ticket itself/,
+      )
+    },
+  )
+
+  goldenTest(
+    '#57b Hilton through Chase Travel still says what Hilton cards may lose',
+    () => {
+      expect(
+        answer(['citi-double-cash'], 'Hilton through Chase Travel')
+          .assumptions,
+      ).toContain(
+        'Booked through Chase Travel, not with Hilton, so a card that earns more at Hilton may earn only its everyday rate here.',
+      )
+    },
+  )
+})
