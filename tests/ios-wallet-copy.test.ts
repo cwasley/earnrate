@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { beforeAll, describe, expect, test } from 'vitest'
 import { loadCatalog, loadWallet } from '../src/data/load.ts'
@@ -39,6 +40,17 @@ const dated = (w: Wallet): Wallet => ({
     added: `2026-0${String((i % 9) + 1)}-15`,
   })),
 })
+
+const reversed = (x: unknown): unknown =>
+  Array.isArray(x)
+    ? x.map(reversed)
+    : x !== null && typeof x === 'object'
+      ? Object.fromEntries(
+          Object.entries(x)
+            .reverse()
+            .map(([k, v]) => [k, reversed(v)]),
+        )
+      : x
 
 const ids = (...xs: string[]): Wallet => ({
   version: 1,
@@ -285,13 +297,88 @@ describe('the offer after a reinstall', () => {
     expect(offer.held).toBe('On this phone')
   })
 
-  test('nothing to bring back settles it: a copy with no cards, or one whose cards are all here', () => {
+  test('Start fresh on an empty phone asks once before the copy is replaced', () => {
+    const offer = restoreOffer({ copy: written({ wallet: example }) })
+    if (offer.kind !== 'offer') throw new Error(offer.kind)
+    expect(offer.confirmFresh).toEqual({
+      title: 'Start fresh?',
+      message:
+        'Your wallet in iCloud will be replaced once you change anything.',
+      fresh: 'Start fresh',
+    })
+    const [first] = example.cards
+    const keep = restoreOffer({
+      copy: written({ wallet: example }),
+      wallet: ids(sure(first).id),
+    })
+    if (keep.kind !== 'offer') throw new Error(keep.kind)
+    expect(keep.confirmFresh).toBeNull()
+  })
+
+  test('a copy with no cards settles it', () => {
     expect(restoreOffer({ copy: written({ wallet: null }) })).toEqual({
       kind: 'settle',
     })
     expect(
-      restoreOffer({ copy: written({ wallet: example }), wallet: example }),
+      restoreOffer({
+        copy: written({ wallet: null, spending: { Groceries: 600 } }),
+        wallet: example,
+      }),
     ).toEqual({ kind: 'settle' })
+  })
+
+  test('a copy the same as the phone settles it, whatever order its keys come in', () => {
+    const saved = {
+      wallet: example,
+      spending: { Groceries: 600, Restaurants: 300 },
+      bills: [{ key: 'phone', monthly: 85 }],
+      against: 'cards',
+    }
+    expect(
+      restoreOffer({
+        copy: written(saved),
+        ...saved,
+        spending: { Restaurants: 300, Groceries: 600 },
+        wallet: reversed(example),
+      }),
+    ).toEqual({ kind: 'settle' })
+  })
+
+  test('the same cards with other settings, spending, bills or pick are offered, never settled', () => {
+    const saved = {
+      wallet: example,
+      spending: { Groceries: 600 },
+      bills: [{ key: 'phone', monthly: 85 }],
+      against: 'cards',
+    }
+    const copy = written(saved)
+    const [first, ...rest] = example.cards
+    const phones = {
+      settings: {
+        ...saved,
+        wallet: {
+          ...example,
+          cards: [{ ...sure(first), checkout_label: 'Blue one' }, ...rest],
+        },
+      },
+      memberships: { ...saved, wallet: { ...example, memberships: [] } },
+      spending: { ...saved, spending: {} },
+      bills: { ...saved, bills: [] },
+      pick: { ...saved, against: 'baseline' },
+    }
+    for (const [what, phone] of Object.entries(phones)) {
+      const offer = restoreOffer({ copy, ...phone })
+      if (offer.kind !== 'offer') throw new Error(`${what}: ${offer.kind}`)
+      expect(offer.add, what).toBeNull()
+      expect(offer.restore, what).toBeNull()
+      expect(offer.replace, what).toBe('Replace my wallet')
+      expect(offer.confirmReplace?.title, what).toBe('Replace your wallet?')
+      expect(offer.fresh, what).toBe("Keep this phone's cards")
+      expect(
+        offer.cards.every((c) => c.held),
+        what,
+      ).toBe(true)
+    }
   })
 
   test("cards the phone's card data doesn't have yet are said, not dropped", () => {
@@ -403,5 +490,68 @@ describe('restoring', () => {
       error:
         "This copy of your wallet can't be read by this version of earnrate.",
     })
+  })
+})
+
+const swift = (file: string) =>
+  readFile(path.join(ROOT, 'ios/earnrate/earnrate', file), 'utf8')
+
+// The body of the first `func <name>`, braces balanced.
+function block(source: string, head: string): string {
+  const start = source.indexOf(head)
+  if (start < 0) throw new Error(`No ${head}`)
+  const open = source.indexOf('{', start)
+  let depth = 0
+  for (let i = open; i < source.length; i++) {
+    if (source[i] === '{') depth++
+    if (source[i] === '}' && --depth === 0) return source.slice(start, i + 1)
+  }
+  throw new Error(`${head} never closes`)
+}
+
+describe('the app', () => {
+  test('every launch writes the copy once the wallet is loaded, unless Start fresh left it', async () => {
+    const model = await swift('AppModel.swift')
+    const start = block(model, 'func start() async')
+    const loaded = start.indexOf('walletLoaded = true')
+    expect(loaded).toBeGreaterThan(0)
+    expect(start.indexOf('walletCopyChanged(atLaunch: true)')).toBeGreaterThan(
+      loaded,
+    )
+    expect(start).toMatch(/if WalletCopy\.allowed \{\s*NotificationCenter/)
+    expect(block(model, 'func walletCopyChanged(')).toContain(
+      '!(atLaunch && WalletCopy.kept)',
+    )
+    expect(block(model, 'func keepWithoutCopy()')).toContain(
+      'WalletCopy.kept = true',
+    )
+  })
+
+  test('a restore settles the phone only after its wallet is saved', async () => {
+    const restore = block(await swift('AppModel.swift'), 'func restoreCopy(')
+    const settled = restore.indexOf('WalletCopy.settled = true')
+    const welcomed = restore.indexOf('forKey: Self.welcomedKey')
+    expect(restore.match(/WalletCopy\.settled = true/g)).toHaveLength(1)
+    for (const step of [
+      'try wallet.save(',
+      'try wallet.clear()',
+      'Self.save(amounts',
+      'setBillPicks(',
+      'setFeeAgainst(',
+    ])
+      expect(restore.indexOf(step), step).toBeLessThan(settled)
+    expect(welcomed).toBeGreaterThan(settled)
+    expect(restore.indexOf('walletCopyChanged()')).toBeGreaterThan(settled)
+  })
+
+  test('Welcome back waits while any sheet is up, the welcome aside', async () => {
+    const look = block(await swift('AppModel.swift'), 'func lookForCopy()')
+    expect(look).toContain('showingWelcome || !Self.presenting')
+  })
+
+  test('the fee section falls back to the section as it opened, never a spinner', async () => {
+    const show = block(await swift('CardPageView.swift'), 'func showFee()')
+    expect(show).toContain('feeView = next ?? fee.section.view')
+    expect(show).toContain('feeView = fee?.section.view')
   })
 })

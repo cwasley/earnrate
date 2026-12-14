@@ -684,8 +684,15 @@ struct RestoreOffer: Decodable {
     let replace: String?
     let confirmReplace: ReplaceAsk?
     let fresh: String?
+    let confirmFresh: FreshAsk?
     let cancel: String?
     let held: String?
+
+    struct FreshAsk: Decodable {
+        let title: String
+        let message: String
+        let fresh: String
+    }
 }
 
 // Cards moved from earnrate.dev, offered before anything is added.

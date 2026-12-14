@@ -162,6 +162,7 @@ private struct RestoreSheet: View {
     @State private var attempt = 0
     @State private var saving = false
     @State private var replacing = false
+    @State private var startingFresh = false
     @State private var error: String?
     @State private var finished = 0
 
@@ -272,14 +273,21 @@ private struct RestoreSheet: View {
             }
             if let fresh = offer.fresh {
                 Button {
-                    model.keepWithoutCopy()
-                    dismiss()
+                    if offer.confirmFresh == nil { startFresh() } else { startingFresh = true }
                 } label: {
                     Text(fresh)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 6)
                 }
                 .buttonStyle(.glass)
+                .confirmationDialog(offer.confirmFresh?.title ?? "", isPresented: $startingFresh, titleVisibility: .visible) {
+                    if let ask = offer.confirmFresh {
+                        Button(ask.fresh, role: .destructive) { startFresh() }
+                        Button(offer.cancel ?? "Cancel", role: .cancel) {}
+                    }
+                } message: {
+                    if let ask = offer.confirmFresh { Text(ask.message) }
+                }
             }
         }
         .disabled(saving)
@@ -289,6 +297,11 @@ private struct RestoreSheet: View {
         // Solid under three buttons: the cards scrolling behind glass made
         // their labels hard to read.
         .background(Color.canvas.ignoresSafeArea(edges: .bottom))
+    }
+
+    private func startFresh() {
+        model.keepWithoutCopy()
+        dismiss()
     }
 
     private func save(_ mode: String) {

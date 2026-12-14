@@ -10,6 +10,7 @@ enum WalletCopy {
     private static let key = "wallet"
     private static let offKey = "walletCopyOff"
     private static let settledKey = "walletCopySettled"
+    private static let keptKey = "walletCopyKept"
 
     private static var store: NSUbiquitousKeyValueStore { .default }
 
@@ -34,6 +35,13 @@ enum WalletCopy {
     static var settled: Bool {
         get { UserDefaults.standard.bool(forKey: settledKey) }
         set { UserDefaults.standard.set(newValue, forKey: settledKey) }
+    }
+
+    // Start fresh or Keep this phone's cards: iCloud's copy stays as it is
+    // until something is saved here, so a launch never writes over it.
+    static var kept: Bool {
+        get { UserDefaults.standard.bool(forKey: keptKey) }
+        set { UserDefaults.standard.set(newValue, forKey: keptKey) }
     }
 
     // On an app's first launch with the copy: one that already had a wallet

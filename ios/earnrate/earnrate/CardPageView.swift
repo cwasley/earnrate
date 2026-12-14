@@ -534,7 +534,8 @@ struct CardPageView: View {
     }
 
     // The section as `fee` opened it, with the engine's own comparison: held
-    // back when the phone remembers the other one, so it never shows first.
+    // back while the one the phone remembers is worked out, so it doesn't
+    // flash first.
     private var opening: FeeCheckScreen? {
         guard let view = fee?.section.view else { return nil }
         if let pick = model.feeAgainst, let choice = view.against, choice.selected != pick { return nil }
@@ -544,10 +545,11 @@ struct CardPageView: View {
     // The fee section for the level, comparison and credits picked, from
     // what was worked out: a held card's credits as marked in the wallet, a
     // card not held's as tried here. Should that fail, the section as `fee`
-    // opened, never one left from before.
+    // opened, whatever comparison is remembered: never one left from before,
+    // and never a spinner that doesn't end.
     private func showFee() async {
         guard let fee, let basis = fee.basis else {
-            feeView = nil
+            feeView = fee?.section.view
             return
         }
         let picked = held ? (page?.creditUse?.tiles.filter { $0.answer == "used" }.map(\.id) ?? []) : whatIf
@@ -555,7 +557,7 @@ struct CardPageView: View {
         let ask = feeAsks
         let next = try? await model.feeCheckView(basis, level: level, picked: picked, against: model.feeAgainst)
         guard ask == feeAsks else { return }
-        withAnimation(.snappy) { feeView = next }
+        withAnimation(.snappy) { feeView = next ?? fee.section.view }
     }
 }
 

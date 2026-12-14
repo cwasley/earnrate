@@ -3,6 +3,7 @@ import CoreLocation
 import CryptoKit
 import Foundation
 import Observation
+import UIKit
 import UserNotifications
 import WidgetKit
 
@@ -249,8 +250,8 @@ enum AppTab: Hashable {
         guard case .loading = phase else { return }
         WalletCopy.noteInstall(existing: UserDefaults.standard.string(forKey: Self.firstOpenedKey) != nil || wallet.load() != nil)
         noteOpened()
-        if WalletCopy.active {
-            WalletCopy.start()
+        WalletCopy.start()
+        if WalletCopy.allowed {
             NotificationCenter.default.addObserver(forName: NSUbiquitousKeyValueStore.didChangeExternallyNotification, object: nil, queue: .main) { _ in
                 Task { @MainActor in await AppModel.shared.lookForCopy() }
             }
@@ -276,6 +277,8 @@ enum AppTab: Hashable {
             if let home { StoreNudges.shared.useText(home.nudges) }
             try await refreshWallet()
             walletLoaded = true
+            // An update, or a write that failed, still gets its copy.
+            walletCopyChanged(atLaunch: true)
             routable = true
             // Someone who opened the app from a link sees what it opened,
             // not the welcome.
@@ -460,25 +463,31 @@ enum AppTab: Hashable {
             Task { await debugScoreRace() }
         case "welcome-back":
             // Welcome back, offering the wallet on the phone as iCloud's copy:
-            // to an empty phone, or with `welcome-back:add` to one holding its
-            // first two cards. Nothing is read from or written to iCloud.
+            // to an empty phone, with `welcome-back:add` to one holding its
+            // first two cards, or with `welcome-back:same` to one holding all
+            // of them but not the copy's My spending. Nothing is read from or
+            // written to iCloud.
             tab = .wallet
-            Task { await debugWelcomeBack(add: screenshotDetail == "add") }
+            Task { await debugWelcomeBack(screenshotDetail) }
         default: tab = .wallet
         }
     }
 
-    private func debugWelcomeBack(add: Bool) async {
-        guard let data = try? await raw("walletCopy", copyFields(), wallet: true),
+    private func debugWelcomeBack(_ detail: String?) async {
+        var fields = copyFields()
+        if detail == "same" { fields["spending"] = ["Groceries": 650] }
+        guard let data = try? await raw("walletCopy", fields, wallet: true),
               let text = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["write"] as? String
         else { return }
         var phone = "null"
-        if add, let saved = wallet.load(),
+        if detail == "add", let saved = wallet.load(),
            var object = try? JSONSerialization.jsonObject(with: saved) as? [String: Any],
            let cards = object["cards"] as? [Any] {
             object["cards"] = Array(cards.prefix(2))
             object.removeValue(forKey: "past_cards")
             if let json = try? JSONSerialization.data(withJSONObject: object) { phone = String(decoding: json, as: UTF8.self) }
+        } else if detail == "same", let saved = wallet.load() {
+            phone = String(decoding: saved, as: UTF8.self)
         }
         incoming = .restore(text, phone: phone)
     }
@@ -1629,8 +1638,9 @@ enum AppTab: Hashable {
 
     // After a save: the copy is written once the engine says what it is,
     // the newest state each time, one write at a time.
-    func walletCopyChanged() {
-        guard WalletCopy.active, WalletCopy.settled else { return }
+    func walletCopyChanged(atLaunch: Bool = false) {
+        guard WalletCopy.active, WalletCopy.settled, !(atLaunch && WalletCopy.kept) else { return }
+        WalletCopy.kept = false
         copyAgain = true
         guard copying == nil else { return }
         copying = Task {
@@ -1671,14 +1681,16 @@ enum AppTab: Hashable {
             settleWithoutCopy()
             return false
         }
-        guard let offer: RestoreOffer = try? await request("restoreOffer", ["copy": copy], wallet: true) else { return false }
+        guard let offer: RestoreOffer = try? await restoreOffer(copy, phone: nil) else { return false }
         switch offer.kind {
         case "settle":
             WalletCopy.settled = true
             walletCopyChanged()
             return false
         case "offer":
-            guard !addingCards, !showingSettings, incoming == nil, webPage == nil else { return false }
+            guard !addingCards, !showingSettings, incoming == nil, webPage == nil,
+                  showingWelcome || !Self.presenting
+            else { return false }
             if showingWelcome {
                 showingWelcome = false
                 try? await Task.sleep(for: .milliseconds(600))
@@ -1688,6 +1700,13 @@ enum AppTab: Hashable {
             return true
         default:
             return false
+        }
+    }
+
+    // Any sheet, alert or share sheet up, whichever screen put it there.
+    private static var presenting: Bool {
+        UIApplication.shared.connectedScenes.contains { scene in
+            (scene as? UIWindowScene)?.windows.contains { $0.rootViewController?.presentedViewController != nil } == true
         }
     }
 
@@ -1704,7 +1723,11 @@ enum AppTab: Hashable {
     // What Welcome back offers; `phone` stands in for the wallet on debug
     // screens.
     func restoreOffer(_ copy: String, phone: String?) async throws -> RestoreOffer {
-        guard let phone else { return try await request("restoreOffer", ["copy": copy], wallet: true) }
+        guard let phone else {
+            var fields = copyFields()
+            fields["copy"] = copy
+            return try await request("restoreOffer", fields, wallet: true)
+        }
         let wallet = try JSONSerialization.jsonObject(with: Data(phone.utf8), options: .fragmentsAllowed)
         return try await request("restoreOffer", ["copy": copy, "wallet": wallet])
     }
@@ -1723,8 +1746,6 @@ enum AppTab: Hashable {
             guard result["ok"] as? Bool == true else {
                 return result["error"] as? String ?? "That didn't work."
             }
-            WalletCopy.settled = true
-            UserDefaults.standard.set(true, forKey: Self.welcomedKey)
             if let amounts = result["spending"] as? [String: Double], amounts != spending {
                 spending = amounts
                 Self.save(amounts, Self.spendingKey)
@@ -1740,6 +1761,11 @@ enum AppTab: Hashable {
             } else {
                 try wallet.clear()
             }
+            // Only now: until then the copy is never written over, so an
+            // answer that fails or is cut short is asked again.
+            WalletCopy.settled = true
+            UserDefaults.standard.set(true, forKey: Self.welcomedKey)
+            walletCopyChanged()
             try await refreshWallet()
             if mode == "replace" && scoreStale {
                 ScoreHistory.shared.walletReplaced()
@@ -1755,6 +1781,7 @@ enum AppTab: Hashable {
     // until the next save writes this phone's over it. An empty phone that
     // hasn't been welcomed gets the welcome next.
     func keepWithoutCopy() {
+        WalletCopy.kept = true
         WalletCopy.settled = true
         guard !hasCards, !UserDefaults.standard.bool(forKey: Self.welcomedKey) else { return }
         Task {
