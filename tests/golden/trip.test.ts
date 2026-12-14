@@ -539,4 +539,35 @@ describe('#59 the trip page', () => {
       expect(freedom?.body).toMatch(/^Rent the car with Chase Freedom Flex/)
     },
   )
+
+  goldenTest(
+    '#59r three or more other cards tie: the first is named and the rest counted, never "and 1 more"',
+    () => {
+      const short: Record<string, string> = {
+        'chase-freedom-flex': 'Flex',
+        'chase-freedom-unlimited': 'Unlimited',
+        'amex-gold': 'Gold',
+        'chase-sapphire-preferred': 'Sapphire',
+      }
+      const p = tripPlan(catalog, {
+        wallet: wallet([
+          'chase-sapphire-preferred',
+          'chase-freedom-flex',
+          'chase-freedom-unlimited',
+          'amex-gold',
+        ]),
+        country: 'US',
+        dates: null,
+        place: null,
+        today: TODAY,
+        nameOf: (id) => short[id] ?? id,
+      })
+      expect(booking(p, 'travel.hotels')?.also).toBe(
+        'Flex and 2 more also earn 5% on hotels.',
+      )
+      expect(booking(p, 'travel.flights')?.also).toBe(
+        'Unlimited and Sapphire also earn 5% on flights.',
+      )
+    },
+  )
 })

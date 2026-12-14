@@ -161,6 +161,7 @@ describe('the trip page with a trip saved', () => {
     expect(during.saved?.now).toBe(true)
     expect(during.there.line).toBe("You're in Japan")
     expect(during.there.through).toBe('through Mar 22')
+    expect(during.modeAuto).toBeNull()
     const korea = page(JAPAN, '2027-03-15', 'KR')
     expect(korea.there.line).toBe("You're in South Korea")
     expect(korea.there.through).toBe('through Mar 22')

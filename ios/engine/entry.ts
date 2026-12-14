@@ -7074,9 +7074,9 @@ const cardName = (cardId: string) => names().shortName(cardId)
 // At most one line under a group of bookings: only where a credit moved the
 // card named, that booking's "also" line, with the why behind "Why". A tie
 // the engine's order settled is said only inside that why.
-function tripNote(books: TripBooking[]): TripState['notes'] {
+export function tripNote(books: TripBooking[]): TripState['notes'] {
   const moved = books.filter((b) => b.tie === 'credit' && b.why !== null)
-  const [first] = moved
+  const first = moved.find((b) => b.also !== null)
   if (first === undefined || first.also === null) return []
   const why = [
     ...new Set(moved.flatMap((b) => (b.why === null ? [] : [b.why]))),
@@ -7235,7 +7235,10 @@ function tripScreen(
           },
     addDates: TRIP.addDates,
     edit: TRIP.edit,
-    modeAuto: away ? TRIP.modeAuto(`in ${tripPlaceWords(trip.country)}`) : null,
+    // Only ahead of the trip: during it the switch shows what it is, and
+    // one turned off by hand stays off.
+    modeAuto:
+      away && !now ? TRIP.modeAuto(`in ${tripPlaceWords(trip.country)}`) : null,
     sheet: tripSheet(),
     abroad: tripState(abroadPlan, held, []),
     us: tripState(usPlan, held, [TRAVEL.values]),

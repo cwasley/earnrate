@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, test } from 'vitest'
 import { loadCatalog } from '../src/data/load.ts'
-import { nextCard, travel, useCatalog } from '../ios/engine/entry.ts'
+import { nextCard, travel, tripNote, useCatalog } from '../ios/engine/entry.ts'
+import type { TripBooking } from '../src/engine/trip.ts'
 
 const today = '2026-12-13'
 const SAMPLE = {
@@ -233,5 +234,30 @@ describe('the trip page', () => {
       value: 'Fidelity Rewards Visa',
       rate: '2%',
     })
+  })
+
+  test('the line under the tiles is the first credit-moved booking that has one', () => {
+    const moved = (category: string, also: string | null): TripBooking => ({
+      category,
+      label: category,
+      pick: null,
+      credit: null,
+      tie: 'credit',
+      also,
+      why: `Named for ${category}.`,
+    })
+    expect(
+      tripNote([
+        moved('travel.flights', null),
+        moved('travel.hotels', 'Venture X also earns 10% on hotels.'),
+      ]),
+    ).toEqual([
+      {
+        key: 'travel.hotels',
+        text: 'Venture X also earns 10% on hotels.',
+        why: 'Named for travel.flights. Named for travel.hotels.',
+      },
+    ])
+    expect(tripNote([moved('travel.flights', null)])).toEqual([])
   })
 })

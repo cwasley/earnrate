@@ -38,7 +38,6 @@ import {
   creditTerms,
   dateRange,
   listed,
-  listedFew,
   money,
   NETWORK_SHORT,
   pct,
@@ -502,8 +501,11 @@ function alsoLine(
   const [first] = others
   if (first === undefined) return null
   const names = others.map((r) => name(r.cardId))
+  // Three or more: the first and a count, never a lone "and 1 more".
   return TRIP_TEXT.also(
-    names.length <= 2 ? listed(names) : listedFew(names),
+    names.length <= 2
+      ? listed(names)
+      : `${name(first.cardId)} and ${String(names.length - 1)} more`,
     names.length === 1,
     pct(first.effectiveReturnPct),
     categoryPhrase(catalog, category),
