@@ -19,12 +19,17 @@ const esc = (text: string) =>
   text.replace(/[&<>"']/g, (c) => `&#${String(c.charCodeAt(0))};`)
 
 // Inter semibold averages about half an em, so the card column (about 200pt
-// before the rate) holds 26 characters at 15px. Pass names are at most 24
-// (PASS_NAME_MAX); anything longer is cut short rather than overlap the rate.
+// before a rate of up to 4 characters) holds 26 characters at 15px; each
+// character of a longer rate ("costs 3%", "1x · TJX only") takes one from the
+// name. Pass names are at most 24 (PASS_NAME_MAX); anything longer is cut
+// short rather than overlap the rate.
 const FITS = 26
+const RATE_FITS = 4
 
-export const cardFit = (name: string) =>
-  name.length <= FITS ? name : `${name.slice(0, FITS - 1).trimEnd()}…`
+export const cardFit = (name: string, rate = '') => {
+  const fits = FITS - Math.max(0, rate.length - RATE_FITS)
+  return name.length <= fits ? name : `${name.slice(0, fits - 1).trimEnd()}…`
+}
 
 export function stripSvg(rows: StripRow[]): string {
   const { width, height } = STRIP
@@ -43,7 +48,7 @@ export function stripSvg(rows: StripRow[]): string {
         : ''
     return [
       `<text x="${String(labelX)}" y="${String(baseline)}" font-family="Inter" font-size="13" font-weight="400" fill="${COLORS.label}">${esc(row.label)}</text>`,
-      `<text x="${String(cardX)}" y="${String(baseline)}" font-family="Inter" font-size="15" font-weight="600" fill="${COLORS.card}">${esc(cardFit(row.card))}</text>`,
+      `<text x="${String(cardX)}" y="${String(baseline)}" font-family="Inter" font-size="15" font-weight="600" fill="${COLORS.card}">${esc(cardFit(row.card, row.rate))}</text>`,
       `<text x="${String(rateX)}" y="${String(baseline)}" text-anchor="end" font-family="Inter" font-size="15" font-weight="700" fill="${COLORS.rate}">${esc(row.rate)}</text>`,
       rule,
     ].join('')

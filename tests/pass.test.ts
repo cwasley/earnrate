@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process'
 import { mkdtemp, readdir, readFile, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
+import { Resvg } from '@resvg/resvg-wasm'
 import { unzipSync } from 'fflate'
 import forge from 'node-forge'
 import { beforeAll, describe, expect, test } from 'vitest'
@@ -13,7 +14,7 @@ import {
   type PassWallet,
 } from '../pass/src/pass.ts'
 import { makeRenderer } from '../pass/src/render.ts'
-import { cardFit, stripSvg } from '../pass/src/strip.ts'
+import { cardFit, STRIP, stripSvg } from '../pass/src/strip.ts'
 import { loadCatalog } from '../src/data/load.ts'
 import { cheatSheet } from '../src/engine/cheat-sheet.ts'
 import { pct } from '../src/engine/text.ts'
@@ -203,6 +204,53 @@ describe('the cheat-sheet pass', () => {
     expect(cardFit('An unusually long name that would hit the rate')).toMatch(
       /^.{25}…$/,
     )
+  })
+
+  test("no card name runs into a brand-only card's figure on the strip, at the fonts the Worker draws with", async () => {
+    await renderPng(stripSvg([]), STRIP.width)
+    const fonts = await Promise.all(
+      ['Inter_600SemiBold.ttf', 'Inter_700Bold.ttf'].map(
+        async (f) =>
+          new Uint8Array(
+            await readFile(
+              path.join(ROOT, 'node_modules/@expo-google-fonts/inter', f),
+            ),
+          ),
+      ),
+    )
+    const width = (text: string, weight: number) =>
+      new Resvg(
+        `<svg xmlns="http://www.w3.org/2000/svg" width="900" height="40"><text x="0" y="20" font-family="Inter" font-size="15" font-weight="${String(weight)}">${text.replace(/&/g, '&#38;')}</text></svg>`,
+        {
+          font: {
+            fontBuffers: fonts,
+            loadSystemFonts: false,
+            defaultFontFamily: 'Inter',
+          },
+        },
+      ).getBBox()?.width ?? 0
+    const brandOnly = new Set(catalog.perks?.brand_only?.map((b) => b.currency))
+    const rows = catalog.cards
+      .filter((c) => brandOnly.has(c.currency))
+      .flatMap(
+        (card) =>
+          passContents(
+            catalog,
+            { memberships: [], cards: [{ id: card.id }] },
+            '2026-12-14',
+            IDENTITY,
+            'serial',
+          ).strip,
+      )
+      .filter((r) => r.rate.includes(' only'))
+    expect(rows.map((r) => r.rate)).toContain('2x · Nordstrom only')
+    // The card column starts at 122 and the rate ends 14 in from the edge.
+    const room = STRIP.width - 14 - 122
+    for (const r of rows)
+      expect(
+        width(cardFit(r.card, r.rate), 600) + 6 + width(r.rate, 700),
+        `${r.card} · ${r.rate}`,
+      ).toBeLessThanOrEqual(room)
   })
 
   test('the Worker returns a signed .pkpass whose manifest matches its files', async () => {
