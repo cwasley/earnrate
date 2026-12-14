@@ -23,7 +23,7 @@ const wallet = {
   ],
 }
 const TYPICAL_TOTAL = TYPICAL_MONTHLY_SPEND.reduce((s, t) => s + t.monthly, 0)
-const groceries = { Groceries: 1200 }
+const groceries = { Groceries: 3000 }
 const allZero = Object.fromEntries(
   TYPICAL_MONTHLY_SPEND.map((t) => [t.what, 0]),
 )
@@ -57,7 +57,7 @@ describe('My spending', () => {
 
   test('a changed row turns every yearly figure to the person’s spending, and says so', () => {
     const spending = groceries
-    const total = TYPICAL_TOTAL - 500 + 1200
+    const total = TYPICAL_TOTAL - 500 + 3000
     const mo = `$${total.toLocaleString('en-US')}`
     const worth = walletWorth({ wallet, today, spending })
     expect(worth?.assumes[0]).toBe(`On your spending, ${mo} a month.`)
@@ -207,7 +207,7 @@ describe('My spending', () => {
       value: 'Typical',
     })
     expect(walletSettings({ spending: groceries }).spending.value).toBe(
-      `$${(TYPICAL_TOTAL + 700).toLocaleString('en-US')}/mo`,
+      `$${(TYPICAL_TOTAL + 2500).toLocaleString('en-US')}/mo`,
     )
   })
 })
