@@ -204,10 +204,10 @@ describe('fee verdict', () => {
     const gold = verdictOf('amex-business-gold')
     expect(gold?.rows.map((r) => r.value)).toEqual([
       expect.stringMatching(/^Costs about \$\d+ vs\. the best no-fee card$/),
-      expect.stringMatching(/^About \$\d+ ahead$/),
+      'About even',
       expect.stringMatching(/^About \$\d+ ahead$/),
     ])
-    expect(gold?.rows[1]?.tone).toBe('good')
+    expect(gold?.rows[1]?.tone).toBe('plain')
   })
 
   test('a no-fee card has no fee question', () => {
