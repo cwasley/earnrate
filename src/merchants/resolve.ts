@@ -757,12 +757,16 @@ export function resolvePlace(
       resolveWords(catalog, at, channel).source !== 'none')
   )
     return asGiven
-  // A store whose own name has "in" or "at" in it (Jack in the Box).
+  // A store whose own name has "in" or "at" in it (Jack in the Box). A
+  // booking through a travel site before the place is that booking, not the
+  // brand the whole text starts with.
   if (
     found.source === 'none' ||
     (asGiven.source !== 'none' &&
       (asGiven.merchantId !== found.merchantId ||
-        asGiven.category !== found.category))
+        asGiven.category !== found.category) &&
+      (found.bookedThrough === undefined ||
+        asGiven.bookedThrough !== undefined))
   )
     return asGiven
   return { ...found, place: { words, abroad: abroad !== null } }

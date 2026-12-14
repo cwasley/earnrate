@@ -6920,8 +6920,7 @@ describe('#57 a brand booked through a site its own card earns at', () => {
     '#57b Hilton through Chase Travel still says what Hilton cards may lose',
     () => {
       expect(
-        answer(['citi-double-cash'], 'Hilton through Chase Travel')
-          .assumptions,
+        answer(['citi-double-cash'], 'Hilton through Chase Travel').assumptions,
       ).toContain(
         'Booked through Chase Travel, not with Hilton, so a card that earns more at Hilton may earn only its everyday rate here.',
       )
@@ -6951,4 +6950,29 @@ describe('#58 a kind of booking on a travel site, named mid-sentence', () => {
       expect(out).not.toContain('at Hotel through Citi Travel')
     },
   )
+})
+
+describe('#59 a place after a brand booked through a travel site', () => {
+  goldenTest(
+    '#59a Hilton through Chase Travel in Paris keeps the site, and the place',
+    () => {
+      const r = resolvePlace(
+        catalog,
+        'Hilton through Chase Travel in Paris',
+        null,
+      )
+      expect([r.merchantId, r.bookedThrough, r.place?.words]).toEqual([
+        'chase-travel-hotels',
+        { brand: 'Hilton', site: 'Chase Travel' },
+        'in Paris',
+      ])
+    },
+  )
+
+  goldenTest.each([
+    ['Jack in the Box', 'jack-in-the-box'],
+    ['Hilton in Paris', 'hilton'],
+  ])('#59b %s is answered as before', (typed, id) => {
+    expect(resolvePlace(catalog, typed, null).merchantId).toBe(id)
+  })
 })
