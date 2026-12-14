@@ -91,6 +91,13 @@ describe('rewards spendable only at one brand count only on purchases there', ()
     },
   )
 
+  goldenTest("rei.com is REI, so the REI card's rewards count there", () => {
+    const { rec } = ask(wallet([REI, ONE_PERCENT]), 'rei.com', 50)
+    expect(rec.merchant.merchantId).toBe('rei')
+    expect(rec.decision?.cardId).toBe(REI)
+    expect(rec.ranked[0]?.brandOnly).toBeUndefined()
+  })
+
   goldenTest(
     'holding only the REI card, at Nike: it says what it earns and that its rewards are spendable only at REI',
     () => {

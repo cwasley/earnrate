@@ -9,6 +9,10 @@
     - cause: addition
       currencies: [rei-rewards, kohls-rewards, nordy-club]
       summary: "These rewards can be spent only at REI, Kohl's, or Nordstrom and Nordstrom Rack, so they now count only on purchases there. Elsewhere the REI Co-op Mastercard, Kohl's Rewards Visa and Nordstrom Visa don't rank in answers from every card, Next card, Best setups or the score, and a wallet holding one sees what it earns and where it can be spent. No rate, credit or offer changed."
+    - cause: addition
+      merchants: [rei]
+      field: domains
+      summary: 'rei.com finds REI, which answers took for an unknown store, so the REI Co-op Mastercard earns its REI rate there. No rates, credits or offers changed.'
 
 - version: '2026.12.14'
   date: 2026-12-14
