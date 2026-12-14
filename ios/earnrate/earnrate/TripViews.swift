@@ -7,15 +7,16 @@ struct TripSections: View {
     let state: TripState
     let order: [String]
     let packTitle: String
+    let open: (Route) -> Void
 
     var body: some View {
         ForEach(order, id: \.self) { id in
             Group {
                 switch id {
                 case "pack": TripPackSection(state: state, title: packTitle)
-                case "book": TripBookSections(state: state)
+                case "book": TripBookSections(state: state, open: open)
                 case "coverage": TripCoverageSection(state: state)
-                case "credits": TripCreditsSection(state: state)
+                case "credits": TripCreditsSection(state: state, open: open)
                 case "whileThere": TripWhileThereSection(state: state)
                 case "addCards": TripAddCardsSection(state: state)
                 default: EmptyView()
@@ -109,6 +110,26 @@ private struct Pairs<Content: View>: View {
     }
 }
 
+// A tile that opens a screen. Tiles share a list row, and a row fires every
+// NavigationLink in it, so each is a borderless button that pushes its one
+// route onto the showing tab's path.
+private struct TileButton<Label: View>: View {
+    let route: Route
+    let open: (Route) -> Void
+    @ViewBuilder let label: Label
+
+    var body: some View {
+        Button { open(route) } label: {
+            label
+                .multilineTextAlignment(.leading)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.borderless)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isButton)
+    }
+}
+
 // A tile on the backdrop: the surface, rounded, as the list's rows are.
 private extension View {
     func tile() -> some View {
@@ -127,6 +148,7 @@ private extension View {
 // With no cards saved: every card's best two abroad, side by side.
 struct TripPairSection: View {
     let pair: TripState.Pair
+    let open: (Route) -> Void
     @Environment(\.dynamicTypeSize) private var size
 
     var body: some View {
@@ -136,7 +158,7 @@ struct TripPairSection: View {
                     if i > 0 && !size.isAccessibilitySize {
                         Divider()
                     }
-                    NavigationLink(value: Route.card(c.card.id)) {
+                    TileButton(route: .card(c.card.id), open: open) {
                         VStack(alignment: .leading, spacing: 6) {
                             if !size.isAccessibilitySize {
                                 CardArtView(art: c.card.art, width: 64)
@@ -150,10 +172,7 @@ struct TripPairSection: View {
                             TripChip(text: c.network)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .contentShape(Rectangle())
                     }
-                    .buttonStyle(.borderless)
-                    .navigationLinkIndicatorVisibility(.hidden)
                 }
             }
             .padding(.vertical, 4)
@@ -257,18 +276,20 @@ private struct TripCardLine<Below: View>: View {
     }
 }
 
-// Book with: the flights and hotels tiles, who else earns the same and why
-// the pick was named; in the U.S. the car rental row; with no cards, the
+// Book with: the flights and hotels tiles, the one line the engine gives
+// when a credit named a tile's card, with its "Why"; in the U.S. the car
+// rental row; with no cards, the
 // highest rates with an annual fee.
 private struct TripBookSections: View {
     let state: TripState
+    let open: (Route) -> Void
     @State private var why: Set<String> = []
     @State private var feeOpen = false
 
     var body: some View {
         Section {
             Pairs {
-                ForEach(state.tiles) { TripBookTile(book: $0) }
+                ForEach(state.tiles) { TripBookTile(book: $0, open: open) }
             }
             .tilesRow()
         } header: {
@@ -325,30 +346,28 @@ private struct TripBookSections: View {
             VStack(alignment: .leading, spacing: 6) {
                 ForEach(notes) { note in
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(note.text)
-                            .foregroundStyle(Color.inkSecondary)
                         if let reason = note.why {
+                            let shown = why.contains(note.key)
                             Button {
                                 withAnimation(.snappy) {
-                                    if why.contains(note.key) { why.remove(note.key) } else { why.insert(note.key) }
+                                    if shown { why.remove(note.key) } else { why.insert(note.key) }
                                 }
                             } label: {
-                                HStack(spacing: 4) {
-                                    Text(state.whyLabel)
-                                    Image(systemName: "chevron.forward")
-                                        .font(.caption2.weight(.semibold))
-                                        .rotationEffect(.degrees(why.contains(note.key) ? 90 : 0))
-                                }
-                                .font(.footnote.weight(.semibold))
-                                .foregroundStyle(.tint)
+                                Text("\(Text(note.text).foregroundStyle(Color.inkSecondary)) \(Text("\(state.whyLabel)\u{00A0}\(Image(systemName: shown ? "chevron.down" : "chevron.forward"))").fontWeight(.semibold).foregroundStyle(.tint))")
+                                    .multilineTextAlignment(.leading)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
-                            .accessibilityValue(why.contains(note.key) ? "Expanded" : "Collapsed")
-                            if why.contains(note.key) {
+                            .accessibilityValue(shown ? "Expanded" : "Collapsed")
+                            if shown {
                                 Text(reason)
                                     .foregroundStyle(Color.inkSecondary)
                                     .transition(.opacity)
                             }
+                        } else {
+                            Text(note.text)
+                                .foregroundStyle(Color.inkSecondary)
                         }
                     }
                 }
@@ -392,17 +411,15 @@ private struct TripIcon: View {
 // their room to the words.
 private struct TripBookTile: View {
     let book: TripState.Book
+    let open: (Route) -> Void
     @Environment(\.dynamicTypeSize) private var size
 
     var body: some View {
         if let card = book.card, let rate = book.rate {
-            NavigationLink(value: Route.card(card.id)) {
+            TileButton(route: .card(card.id), open: open) {
                 content(card, rate)
                     .tile()
-                    .contentShape(Rectangle())
             }
-            .buttonStyle(.borderless)
-            .navigationLinkIndicatorVisibility(.hidden)
         } else {
             Text(book.label)
                 .font(.subheadline)
@@ -445,7 +462,6 @@ private struct TripBookTile: View {
             }
         }
         .multilineTextAlignment(.leading)
-        .accessibilityElement(children: .combine)
     }
 }
 
@@ -465,7 +481,7 @@ private struct TripCoverageSection: View {
                                     .font(.body)
                                     .foregroundStyle(Color.primary)
                                 if let tag = row.tag {
-                                    TripChip(text: tag, tone: tag == "Primary" ? .positive : .plain)
+                                    CoverageTag(text: tag, strong: tag == "Primary")
                                 }
                             }
                             Text(row.line)
@@ -484,9 +500,11 @@ private struct TripCoverageSection: View {
     }
 }
 
-// The travel credits to use, each opening where it's marked used.
+// The travel credits to use, each opening at its details in the card's
+// settings, where what's used so far is entered.
 private struct TripCreditsSection: View {
     let state: TripState
+    let open: (Route) -> Void
 
     var body: some View {
         if !state.credits.isEmpty {
@@ -494,7 +512,7 @@ private struct TripCreditsSection: View {
                 ForEach(Array(stride(from: 0, to: state.credits.count, by: 2)), id: \.self) { i in
                     Pairs {
                         ForEach(state.credits[i..<min(i + 2, state.credits.count)]) { credit in
-                            NavigationLink(value: Route.credit(credit.cardId, credit.creditId)) {
+                            TileButton(route: .credit(credit.cardId, credit.creditId), open: open) {
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(credit.figure)
                                         .font(.figure(.title2))
@@ -509,17 +527,15 @@ private struct TripCreditsSection: View {
                                 }
                                 .multilineTextAlignment(.leading)
                                 .tile()
-                                .contentShape(Rectangle())
-                                .accessibilityElement(children: .combine)
                             }
-                            .buttonStyle(.borderless)
-                            .navigationLinkIndicatorVisibility(.hidden)
                         }
                         if i + 1 >= state.credits.count {
                             Color.clear.frame(maxWidth: .infinity, maxHeight: 0)
                         }
                     }
+                    .padding(.top, i > 0 ? 10 : 0)
                     .tilesRow()
+                    .listRowSeparator(.hidden)
                 }
             } header: {
                 SectionTitle(state.creditsTitle)
