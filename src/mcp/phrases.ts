@@ -6,6 +6,7 @@ import {
   capitalize,
   costsFigure,
   gainYearText,
+  brandOnlyHeadline,
   rankedFigure,
   twoYearText,
 } from '../engine/text.ts'
@@ -44,8 +45,10 @@ export const recommendationPhrases = <R extends Recommendation>(rec: R) => ({
   decision: rec.decision && {
     ...rec.decision,
     returnText: capitalize(
-      rec.ranked.find((r) => r.cardId === rec.decision?.cardId)?.brandOnly
-        ?.figure ?? backWords(rec.decision.effectiveReturnPct),
+      brandOnlyHeadline(
+        rec.decision.effectiveReturnPct,
+        rec.ranked.find((r) => r.cardId === rec.decision?.cardId)?.brandOnly,
+      ) ?? backWords(rec.decision.effectiveReturnPct),
     ),
   },
   ranked: rec.ranked.map(withReturnText),

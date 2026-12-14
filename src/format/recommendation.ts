@@ -10,6 +10,7 @@ import {
   dollarsAndCents,
   money,
   pct,
+  brandOnlyHeadline,
   rankedFigure,
   confidenceText,
   backWords,
@@ -178,9 +179,8 @@ export function formatRecommendation(
       covered ??
       (rec.taxNet
         ? lowerFirst(rec.taxNet.headline)
-        : top.brandOnly
-          ? top.brandOnly.figure
-          : `${backWords(top.effectiveReturnPct)}${pct(top.effectiveReturnPct) === '0%' ? '' : earned}${milestone}${credit}`)
+        : (brandOnlyHeadline(top.effectiveReturnPct, top.brandOnly) ??
+          `${backWords(top.effectiveReturnPct)}${pct(top.effectiveReturnPct) === '0%' ? '' : earned}${milestone}${credit}`))
     lines.push(
       `${style('bold', `Use ${label(top)}${why}: ${figure}.`)} ${confidenceText(confidence, rec.merchant, catalog)}`,
     )

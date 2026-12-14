@@ -763,6 +763,13 @@ export function brandOnlyBrand(
 export const brandOnlyText = (rewards: string, where: string) =>
   `${capitalize(rewards)} can be spent only at ${where}.`
 
+// A pick's headline for such a card: its figure, unless a foreign fee makes
+// the card cost money here, which the headline then says instead.
+export const brandOnlyHeadline = (
+  n: number,
+  brandOnly?: { figure: string } | null,
+) => (brandOnly && !costsBelowZero(n) ? brandOnly.figure : null)
+
 // A ranked card's row figure: "2%", "Costs 1%" (or the surface's own
 // `figure`), or, for rewards spendable only at another brand, its short
 // figure in place of "0%".

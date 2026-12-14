@@ -362,6 +362,7 @@ import {
   dollarsAndCents,
   earnsWords,
   rankedFigure,
+  brandOnlyHeadline,
   returnWords,
   roundCents,
   categoryAs,
@@ -1922,7 +1923,10 @@ export function answer(request: {
                   : top.charged === 0 && top.credit?.dollars
                     ? `${creditPlus(top.credit, top.credit.dollars)} covers all of it`
                     : (rec.taxNet?.headline ??
-                      top.brandOnly?.figure ??
+                      brandOnlyHeadline(
+                        decided.effectiveReturnPct,
+                        top.brandOnly,
+                      ) ??
                       answerDetail(
                         decided.effectiveReturnPct,
                         top.earned,

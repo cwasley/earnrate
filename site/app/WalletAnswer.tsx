@@ -5,6 +5,7 @@ import { localToday } from '../../src/engine/periods.ts'
 import { shortReason } from '../../src/engine/short-reason.ts'
 import { ABROAD, noteOnly, recommend } from '../../src/engine/recommend.ts'
 import {
+  brandOnlyHeadline,
   cantUseLines,
   CREDIT_LEFT,
   creditLeadLine,
@@ -159,6 +160,9 @@ export function WalletAnswer({
         top?.credit?.dollars ?? null,
       )
     : null
+  const brandHeadline = decided
+    ? brandOnlyHeadline(decided.effectiveReturnPct, top?.brandOnly)
+    : null
   const lead = rec.creditLead
   // With an amount, what Uber Cash pays goes right under the pick.
   const balanceLine = rec.balance && !lead ? rec.balance.text : null
@@ -206,8 +210,8 @@ export function WalletAnswer({
           {rec.bonus ? ` ${FOR_WELCOME_BONUS}` : ''}
           {rec.taxNet
             ? `: ${lowerFirst(rec.taxNet.headline)}.`
-            : top?.brandOnly
-              ? `: ${top.brandOnly.figure}.`
+            : brandHeadline
+              ? `: ${brandHeadline}.`
               : cost === null
                 ? `: ${verdictDetail(
                     decided.effectiveReturnPct,

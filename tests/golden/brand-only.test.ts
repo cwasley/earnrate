@@ -20,6 +20,7 @@ import { resolvePlace } from '../../src/merchants/resolve.ts'
 import type { Catalog } from '../../src/schema/catalog.ts'
 import { WalletSchema, type Wallet } from '../../src/schema/wallet.ts'
 import { plain, SCORE_TODAY, typical } from './score-wallets.ts'
+import { answer as iosAnswer, useCatalog } from '../../ios/engine/entry.ts'
 
 const goldenTest = test
 const DATE = '2026-12-14'
@@ -42,18 +43,24 @@ const ONE_PERCENT = 'amex-blue-cash-everyday'
 let catalog: Catalog
 beforeAll(async () => {
   catalog = await loadCatalog()
+  useCatalog(catalog)
 })
 
 const wallet = (ids: string[]): Wallet =>
   WalletSchema.parse({ cards: ids.map((id) => ({ id })) })
 
-const ask = (w: Wallet, merchant: string, amount: number | null = null) => {
+const ask = (
+  w: Wallet,
+  merchant: string,
+  amount: number | null = null,
+  country = 'US',
+) => {
   const purchase = {
     merchant,
     amount,
     channel: null,
     date: DATE,
-    country: 'US',
+    country,
   }
   const rec = recommend(
     catalog,
@@ -159,6 +166,31 @@ describe('rewards spendable only at one brand count only on purchases there', ()
       expect(recommendationPhrases(rec).ranked[1]?.returnText).toBe(
         '1.5x · REI only',
       )
+    },
+  )
+
+  goldenTest(
+    "holding only the Kohl's Rewards Visa, at Nike in France: the headline says what it costs, as its row does, not where its rewards go",
+    () => {
+      const { rec, text } = ask(wallet([KOHLS_VISA]), 'Nike', 50, 'FR')
+      expect(rec.decision?.cardId).toBe(KOHLS_VISA)
+      expect(rec.ranked[0]?.brandOnly).toBeDefined()
+      expect(rec.ranked[0]?.effectiveReturnPct).toBeLessThan(0)
+      const headline = text.split('\n').find((l) => l.includes('Use '))
+      expect(headline).toMatch(/^Use Kohl's Rewards Visa: costs 3%/)
+      expect(headline).not.toMatch(/spendable only/)
+      const phrases = recommendationPhrases(rec)
+      expect(phrases.decision?.returnText).toBe('Costs 3%')
+      expect(phrases.ranked[0]?.returnText).toBe('Costs 3%')
+      const pick = iosAnswer({
+        query: 'Nike',
+        wallet: { cards: [{ id: KOHLS_VISA }] },
+        abroad: true,
+        today: DATE,
+      }).pick
+      expect(pick?.cardId).toBe(KOHLS_VISA)
+      expect(pick?.detail).not.toMatch(/spendable only/)
+      expect(pick?.detail).toMatch(/[Cc]osts 3%/)
     },
   )
 
