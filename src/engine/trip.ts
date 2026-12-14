@@ -197,8 +197,8 @@ export const TRIP_TEXT = {
   through: (site: string) => `through ${site}`,
   also: (names: string, one: boolean, rate: string, what: string) =>
     `${names} also ${one ? 'earns' : 'earn'} ${rate} on ${what}.`,
-  creditWhy: (card: string, credit: string) =>
-    `${card} is named for its ${credit}, which isn't marked used. Once it is, the usual order comes back.`,
+  creditWhy: (card: string, credit: string, part: boolean, back: boolean) =>
+    `${card} is named for its ${credit}, which ${part ? "isn't used up" : "isn't marked used"}.${back ? ' Once it is, the usual order comes back.' : ''}`,
 } as const
 
 // The kinds of purchase a trip is made of, from the cheat sheet's: abroad,
@@ -480,6 +480,10 @@ function alsoLine(
   )
 }
 
+// Some of it used this period: its figure is what's left, not the credit.
+const partUsed = (credit: TripCreditRow) =>
+  credit.left !== null && credit.left > 0 && credit.left < credit.amount
+
 const bookingLabel = (catalog: Catalog, category: string) =>
   catalog.categories.find((c) => c.id === category)?.name ?? category
 
@@ -503,10 +507,11 @@ function heldBooking(
     true,
   )
   const tied = tiedWith(ranking.ranked)
-  const withCredit = tied.flatMap((r) => {
+  const credited = tied.flatMap((r) => {
     const c = bookingCredit(catalog, wallet, r, category, today, true)
     return c ? [{ r, c }] : []
-  })[0]
+  })
+  const [withCredit, nextCredited] = credited
   const [top] = ranking.ranked
   const named = withCredit?.r ?? top
   const label = bookingLabel(catalog, category)
@@ -547,7 +552,14 @@ function heldBooking(
         tie === 'credit' && credit
           ? TRIP_TEXT.creditWhy(
               cardName(catalog, wallet, named.cardId),
-              `${credit.figure} ${credit.name.toLowerCase()}`,
+              partUsed(credit)
+                ? credit.name.toLowerCase()
+                : `${credit.figure} ${credit.name.toLowerCase()}`,
+              partUsed(credit),
+              // Once it's used, the next tied card with a credit of its own
+              // is named, unless that's the engine's first anyway.
+              nextCredited === undefined ||
+                nextCredited.r.cardId === top?.cardId,
             )
           : null,
     },
@@ -603,9 +615,15 @@ function placeOf(
     where: TRIP_TEXT.abroad,
   }
   if (country.toUpperCase() === ABROAD) return generic
-  const name = given?.name ?? countryName(country.toUpperCase())
+  const passed = given?.name.trim().replace(/\s+/g, ' ') ?? ''
+  // A passed name that brings its own "the" keeps one.
+  const bare = passed.replace(/^the\s+/i, '')
+  const name = bare !== '' ? bare : countryName(country.toUpperCase())
   if (name === null) return generic
-  const the = given ? given.the : TAKES_THE.test(name)
+  const the =
+    bare !== ''
+      ? (given?.the ?? false) || bare !== passed
+      : TAKES_THE.test(name)
   return {
     abroad: true,
     named: true,
