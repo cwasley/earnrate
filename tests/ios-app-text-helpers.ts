@@ -243,6 +243,18 @@ export function screens(wallet: Wallets[string]): [string, unknown][] {
         wallet: { version: 1, cards: wallet?.cards.slice(0, 1) ?? [] },
       }),
     ],
+    [
+      'welcome back, a copy with no cards',
+      restoreOffer({
+        copy: walletCopy({
+          wallet: { version: 1, cards: [], memberships: ['costco'] },
+          spending: OWN_SPENDING,
+          bills: [{ key: 'phone', monthly: 85 }],
+          today,
+        }).write,
+        wallet,
+      }),
+    ],
     ['my spending', mySpending({})],
     ['my spending, changed', mySpending({ spending: OWN_SPENDING })],
     [

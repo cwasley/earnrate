@@ -102,6 +102,8 @@ export const SCREENS: Screen[] = [
   { name: 'welcome-back', open: 'welcome-back', wait: 6 },
   { name: 'welcome-back-add', open: 'welcome-back:add', wait: 6 },
   { name: 'welcome-back-same', open: 'welcome-back:same', wait: 6 },
+  { name: 'welcome-back-keep', open: 'welcome-back:keep', wait: 6 },
+  { name: 'welcome-back-spending', open: 'welcome-back:spending', wait: 6 },
   { name: 'purchases', open: 'purchases' },
   {
     name: 'card-marriott-business',

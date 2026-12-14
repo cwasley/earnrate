@@ -465,8 +465,9 @@ enum AppTab: Hashable {
             // Welcome back, offering the wallet on the phone as iCloud's copy:
             // to an empty phone, with `welcome-back:add` to one holding its
             // first two cards, or with `welcome-back:same` to one holding all
-            // of them but not the copy's My spending. Nothing is read from or
-            // written to iCloud.
+            // of them but not the copy's My spending (`:keep` with Keep's
+            // question up), or `:spending` a copy with only My spending.
+            // Nothing is read from or written to iCloud.
             tab = .wallet
             Task { await debugWelcomeBack(screenshotDetail) }
         default: tab = .wallet
@@ -475,8 +476,9 @@ enum AppTab: Hashable {
 
     private func debugWelcomeBack(_ detail: String?) async {
         var fields = copyFields()
-        if detail == "same" { fields["spending"] = ["Groceries": 650] }
-        guard let data = try? await raw("walletCopy", fields, wallet: true),
+        if detail == "same" || detail == "keep" || detail == "spending" { fields["spending"] = ["Groceries": 650] }
+        if detail == "spending" { fields["wallet"] = NSNull() }
+        guard let data = try? await raw("walletCopy", fields, wallet: detail != "spending"),
               let text = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["write"] as? String
         else { return }
         var phone = "null"
@@ -486,7 +488,7 @@ enum AppTab: Hashable {
             object["cards"] = Array(cards.prefix(2))
             object.removeValue(forKey: "past_cards")
             if let json = try? JSONSerialization.data(withJSONObject: object) { phone = String(decoding: json, as: UTF8.self) }
-        } else if detail == "same", let saved = wallet.load() {
+        } else if detail == "same" || detail == "keep", let saved = wallet.load() {
             phone = String(decoding: saved, as: UTF8.self)
         }
         incoming = .restore(text, phone: phone)
@@ -1635,18 +1637,22 @@ enum AppTab: Hashable {
     private(set) var walletCopyOn = WalletCopy.on
     @ObservationIgnored private var copying: Task<Void, Never>?
     @ObservationIgnored private var copyAgain = false
+    @ObservationIgnored private var copySaved = false
 
     // After a save: the copy is written once the engine says what it is,
-    // the newest state each time, one write at a time.
+    // the newest state each time, one write at a time. At launch the engine
+    // writes only what changed here since this phone last wrote.
     func walletCopyChanged(atLaunch: Bool = false) {
-        guard WalletCopy.active, WalletCopy.settled, !(atLaunch && WalletCopy.kept) else { return }
-        WalletCopy.kept = false
+        guard WalletCopy.active, WalletCopy.settled else { return }
         copyAgain = true
+        if !atLaunch { copySaved = true }
         guard copying == nil else { return }
         copying = Task {
             while copyAgain {
                 copyAgain = false
-                await writeCopy()
+                let launch = !copySaved
+                copySaved = false
+                await writeCopy(launch: launch)
             }
             copying = nil
         }
@@ -1660,14 +1666,21 @@ enum AppTab: Hashable {
         return fields
     }
 
-    private func writeCopy() async {
+    private func writeCopy(launch: Bool) async {
         var fields = copyFields()
+        fields["launch"] = launch
         if let current = WalletCopy.read() { fields["current"] = current }
+        if let last = WalletCopy.wrote { fields["last"] = last }
         guard let data = try? await raw("walletCopy", fields, wallet: true),
               let result = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let text = result["write"] as? String
+              let key = result["key"] as? String
         else { return }
-        WalletCopy.write(text)
+        if let text = result["write"] as? String {
+            WalletCopy.write(text)
+            WalletCopy.wrote = key
+        } else if result["same"] as? Bool == true {
+            WalletCopy.wrote = key
+        }
     }
 
     // After a reinstall: Welcome back, once the copy is here and no other
@@ -1778,16 +1791,19 @@ enum AppTab: Hashable {
     }
 
     // Start fresh, or keep this phone's cards: the copy is left as it is
-    // until the next save writes this phone's over it. An empty phone that
-    // hasn't been welcomed gets the welcome next.
-    func keepWithoutCopy() {
-        WalletCopy.kept = true
+    // until something here changes, since this phone's contents count as
+    // written. Settled only once that's stored, so a launch can't write
+    // over the copy first. An empty phone that hasn't been welcomed gets
+    // the welcome next.
+    func keepWithoutCopy() async {
+        guard let data = try? await raw("walletCopy", copyFields(), wallet: true),
+              let key = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["key"] as? String
+        else { return }
+        WalletCopy.wrote = key
         WalletCopy.settled = true
         guard !hasCards, !UserDefaults.standard.bool(forKey: Self.welcomedKey) else { return }
-        Task {
-            try? await Task.sleep(for: .milliseconds(600))
-            if incoming == nil && !addingCards { showingWelcome = true }
-        }
+        try? await Task.sleep(for: .milliseconds(600))
+        if incoming == nil && !addingCards { showingWelcome = true }
     }
 
     // The switch in Wallet settings. Off deletes the copy from iCloud.

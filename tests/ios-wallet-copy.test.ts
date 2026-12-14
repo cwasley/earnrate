@@ -248,6 +248,154 @@ describe('the copy written to iCloud', () => {
   })
 })
 
+// One phone's side of iCloud, as `writeCopy` in AppModel.swift keeps it:
+// the copy, and the key of what this phone last wrote (`walletCopyWrote`).
+type Cloud = { copy?: string }
+type Prefs = { last?: string }
+type Contents = Omit<Parameters<typeof walletCopy>[0], 'current' | 'launch'>
+
+function sync(
+  phone: Contents,
+  cloud: Cloud,
+  prefs: Prefs,
+  launch: boolean,
+): boolean {
+  const result = walletCopy({
+    today,
+    ...phone,
+    current: cloud.copy,
+    launch,
+    last: prefs.last,
+  })
+  if (result.write !== null) cloud.copy = result.write
+  if (result.write !== null || result.same) prefs.last = sure(result.key)
+  return result.write !== null
+}
+
+const keyOf = (phone: Contents) => sure(walletCopy({ today, ...phone }).key)
+
+describe('a launch', () => {
+  let a: Contents
+  let b: Contents
+  beforeAll(() => {
+    a = { wallet: example, spending: { Groceries: 600 } }
+    b = { wallet: example, spending: { Groceries: 900 } }
+  })
+
+  test('writes when this phone has never written', () => {
+    const cloud: Cloud = { copy: written(b) }
+    expect(sync(a, cloud, {}, true)).toBe(true)
+    expect(JSON.parse(sure(cloud.copy))).toMatchObject({
+      spending: { Groceries: 600 },
+    })
+    expect(sync(a, {}, {}, true)).toBe(true)
+  })
+
+  test("doesn't write when this phone's contents are what it last wrote, whatever another phone saved since", () => {
+    const cloud: Cloud = {}
+    const prefs: Prefs = {}
+    expect(sync(a, cloud, prefs, true)).toBe(true)
+    const other = written(b)
+    cloud.copy = other
+    for (let i = 0; i < 3; i++) expect(sync(a, cloud, prefs, true)).toBe(false)
+    expect(cloud.copy).toBe(other)
+  })
+
+  test('writes once this phone changed something since it last wrote', () => {
+    const cloud: Cloud = {}
+    const prefs: Prefs = {}
+    sync(a, cloud, prefs, true)
+    cloud.copy = written(b)
+    const changed = { ...a, bills: [{ key: 'phone', monthly: 85 }] }
+    expect(sync(changed, cloud, prefs, true)).toBe(true)
+    expect(JSON.parse(sure(cloud.copy))).toMatchObject({
+      spending: { Groceries: 600 },
+      bills: [{ key: 'phone', monthly: 85 }],
+    })
+    expect(sync(changed, cloud, prefs, true)).toBe(false)
+  })
+
+  test('after Start fresh the old copy stays through reopens until something changes', () => {
+    const old = written({ wallet: example, spending: { Groceries: 600 } })
+    const cloud: Cloud = { copy: old }
+    const fresh: Contents = { wallet: null }
+    const prefs: Prefs = { last: keyOf(fresh) }
+    for (let i = 0; i < 3; i++)
+      expect(sync(fresh, cloud, prefs, true), `launch ${String(i)}`).toBe(false)
+    expect(cloud.copy).toBe(old)
+    const added: Contents = { wallet: ids('amex-gold') }
+    expect(sync(added, { ...cloud }, { ...prefs }, true)).toBe(true)
+    expect(sync(added, cloud, prefs, false)).toBe(true)
+    expect(JSON.parse(sure(cloud.copy))).toMatchObject({
+      wallet: { cards: [{ id: 'amex-gold' }] },
+    })
+  })
+
+  test('a save writes whenever the copy differs from the phone, as it did before', () => {
+    const cloud: Cloud = {}
+    const prefs: Prefs = {}
+    sync(a, cloud, prefs, false)
+    cloud.copy = written(b)
+    expect(sync(a, cloud, prefs, false)).toBe(true)
+    expect(JSON.parse(sure(cloud.copy))).toMatchObject({
+      spending: { Groceries: 600 },
+    })
+    expect(sync(a, cloud, prefs, false)).toBe(false)
+  })
+
+  test("finding the phone's own contents in iCloud counts as written", () => {
+    const prefs: Prefs = {}
+    expect(sync(a, { copy: written(a) }, prefs, true)).toBe(false)
+    expect(prefs.last).toBe(keyOf(a))
+  })
+})
+
+describe('the content key', () => {
+  let saved: Contents
+  beforeAll(() => {
+    saved = {
+      wallet: example,
+      spending: { Groceries: 600, Restaurants: 300 },
+      bills: [{ key: 'phone', monthly: 85 }],
+      against: 'cards',
+    }
+  })
+
+  test('ignores key order and filled-in defaults, as the equality check does', () => {
+    expect(
+      keyOf({
+        ...saved,
+        wallet: reversed(example),
+        spending: { Restaurants: 300, Groceries: 600 },
+      }),
+    ).toBe(keyOf(saved))
+    expect(
+      keyOf({ wallet: { version: 1, cards: [{ id: 'amex-gold' }] } }),
+    ).toBe(keyOf({ wallet: ids('amex-gold') }))
+    expect(keyOf({ ...saved, today: '2027-03-01' })).toBe(keyOf(saved))
+  })
+
+  test('differs when a card setting, membership, spending, bills or pick differs', () => {
+    const [first, ...rest] = example.cards
+    const changed = {
+      'card setting': {
+        ...saved,
+        wallet: {
+          ...example,
+          cards: [{ ...sure(first), checkout_label: 'Blue one' }, ...rest],
+        },
+      },
+      membership: { ...saved, wallet: { ...example, memberships: [] } },
+      spending: { ...saved, spending: { Groceries: 601, Restaurants: 300 } },
+      bills: { ...saved, bills: [{ key: 'phone', monthly: 86 }] },
+      pick: { ...saved, against: 'baseline' },
+    }
+    const base = keyOf(saved)
+    for (const [what, phone] of Object.entries(changed))
+      expect(keyOf(phone), what).not.toBe(base)
+  })
+})
+
 describe('the offer after a reinstall', () => {
   test('no copy, or one this app cannot read, offers nothing yet', () => {
     expect(restoreOffer({})).toEqual({ kind: 'none' })
@@ -306,25 +454,127 @@ describe('the offer after a reinstall', () => {
         'Your wallet in iCloud will be replaced once you change anything.',
       fresh: 'Start fresh',
     })
+  })
+
+  test("Keep this phone's cards asks once, whether the copy adds cards or only settings", () => {
+    const keepAsk = {
+      title: "Keep this phone's cards?",
+      message:
+        'Your wallet in iCloud will be replaced once you change anything.',
+      fresh: 'Keep',
+    }
     const [first] = example.cards
-    const keep = restoreOffer({
+    const adding = restoreOffer({
       copy: written({ wallet: example }),
       wallet: ids(sure(first).id),
     })
-    if (keep.kind !== 'offer') throw new Error(keep.kind)
-    expect(keep.confirmFresh).toBeNull()
+    if (adding.kind !== 'offer') throw new Error(adding.kind)
+    expect(adding.add).not.toBeNull()
+    expect(adding.confirmFresh).toEqual(keepAsk)
+    const same = restoreOffer({
+      copy: written({ wallet: example, spending: { Groceries: 600 } }),
+      wallet: example,
+    })
+    if (same.kind !== 'offer') throw new Error(same.kind)
+    expect(same.add).toBeNull()
+    expect(same.fresh).toBe("Keep this phone's cards")
+    expect(same.confirmFresh).toEqual(keepAsk)
   })
 
-  test('a copy with no cards settles it', () => {
+  test('a copy with nothing in it settles it', () => {
     expect(restoreOffer({ copy: written({ wallet: null }) })).toEqual({
       kind: 'settle',
     })
     expect(
       restoreOffer({
-        copy: written({ wallet: null, spending: { Groceries: 600 } }),
+        copy: written({ wallet: { version: 1, cards: [] }, bills: [] }),
         wallet: example,
       }),
     ).toEqual({ kind: 'settle' })
+  })
+
+  test('a copy with no cards but My spending is offered to an empty phone in one line', () => {
+    const copy = written({ wallet: null, spending: { Groceries: 600 } })
+    const offer = restoreOffer({ copy })
+    if (offer.kind !== 'offer') throw new Error(offer.kind)
+    expect(offer).toMatchObject({
+      title: 'Welcome back',
+      message: 'My spending is in your iCloud.',
+      cards: [],
+      also: null,
+      unknown: null,
+      restore: null,
+      add: 'Restore',
+      replace: null,
+      fresh: 'Start fresh',
+      confirmFresh: { title: 'Start fresh?' },
+    })
+    const restored = applyRestore({ copy, mode: 'add' })
+    if (!restored.ok) throw new Error(restored.error)
+    expect(restored).toMatchObject({
+      wallet: null,
+      spending: { Groceries: 600 },
+      bills: [],
+      against: null,
+    })
+  })
+
+  test("a copy with no cards but memberships is offered to a phone with cards, and Restore keeps the phone's", () => {
+    const copy = written({
+      wallet: { version: 1, cards: [], memberships: ['costco'] },
+    })
+    const offer = restoreOffer({ copy, wallet: ids('amex-gold') })
+    if (offer.kind !== 'offer') throw new Error(offer.kind)
+    expect(offer).toMatchObject({
+      message: 'Your saved settings are in your iCloud.',
+      cards: [],
+      add: 'Restore',
+      restore: null,
+      replace: null,
+      fresh: "Keep this phone's cards",
+      confirmFresh: { title: "Keep this phone's cards?", fresh: 'Keep' },
+    })
+    const restored = applyRestore({
+      copy,
+      mode: 'add',
+      wallet: ids('amex-gold'),
+      spending: { Groceries: 900 },
+    })
+    if (!restored.ok) throw new Error(restored.error)
+    expect(restored.wallet?.cards.map((h) => h.id)).toEqual(['amex-gold'])
+    expect(restored.wallet?.memberships).toEqual(['costco'])
+    expect(restored.spending).toEqual({ Groceries: 900 })
+  })
+
+  test('the one line names what a copy with no cards holds', () => {
+    const line = (c: Contents) => {
+      const offer = restoreOffer({ copy: written(c) })
+      if (offer.kind !== 'offer') throw new Error(offer.kind)
+      return offer.message
+    }
+    expect(
+      line({
+        wallet: null,
+        spending: { Groceries: 600 },
+        bills: [{ key: 'phone', monthly: 85 }],
+        against: 'baseline',
+      }),
+    ).toBe(
+      'Your saved settings, My spending and your bills are in your iCloud.',
+    )
+    expect(line({ wallet: null, bills: [{ key: 'phone', monthly: 85 }] })).toBe(
+      'Your bills are in your iCloud.',
+    )
+    expect(line({ wallet: null, against: 'cards' })).toBe(
+      'Your saved settings are in your iCloud.',
+    )
+  })
+
+  test('a copy with no cards equal to the phone settles it', () => {
+    const saved = { wallet: null, spending: { Groceries: 600 } }
+    expect(restoreOffer({ copy: written(saved), ...saved })).toEqual({
+      kind: 'settle',
+    })
   })
 
   test('a copy the same as the phone settles it, whatever order its keys come in', () => {
@@ -510,23 +760,6 @@ function block(source: string, head: string): string {
 }
 
 describe('the app', () => {
-  test('every launch writes the copy once the wallet is loaded, unless Start fresh left it', async () => {
-    const model = await swift('AppModel.swift')
-    const start = block(model, 'func start() async')
-    const loaded = start.indexOf('walletLoaded = true')
-    expect(loaded).toBeGreaterThan(0)
-    expect(start.indexOf('walletCopyChanged(atLaunch: true)')).toBeGreaterThan(
-      loaded,
-    )
-    expect(start).toMatch(/if WalletCopy\.allowed \{\s*NotificationCenter/)
-    expect(block(model, 'func walletCopyChanged(')).toContain(
-      '!(atLaunch && WalletCopy.kept)',
-    )
-    expect(block(model, 'func keepWithoutCopy()')).toContain(
-      'WalletCopy.kept = true',
-    )
-  })
-
   test('a restore settles the phone only after its wallet is saved', async () => {
     const restore = block(await swift('AppModel.swift'), 'func restoreCopy(')
     const settled = restore.indexOf('WalletCopy.settled = true')
@@ -553,5 +786,13 @@ describe('the app', () => {
     const show = block(await swift('CardPageView.swift'), 'func showFee()')
     expect(show).toContain('feeView = next ?? fee.section.view')
     expect(show).toContain('feeView = fee?.section.view')
+  })
+
+  test('"Compared with" shows the comparison on screen, not the one remembered', async () => {
+    const rows = block(await swift('CardPageView.swift'), 'func feeRows(')
+    expect(rows).toContain(
+      'FeeCheckAgainst(against: choice, selected: Binding(get: { choice.selected }',
+    )
+    expect(rows).not.toContain('model.feeAgainst ?? choice.selected')
   })
 })

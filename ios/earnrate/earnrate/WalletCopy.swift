@@ -10,7 +10,7 @@ enum WalletCopy {
     private static let key = "wallet"
     private static let offKey = "walletCopyOff"
     private static let settledKey = "walletCopySettled"
-    private static let keptKey = "walletCopyKept"
+    private static let wroteKey = "walletCopyWrote"
 
     private static var store: NSUbiquitousKeyValueStore { .default }
 
@@ -37,11 +37,13 @@ enum WalletCopy {
         set { UserDefaults.standard.set(newValue, forKey: settledKey) }
     }
 
-    // Start fresh or Keep this phone's cards: iCloud's copy stays as it is
-    // until something is saved here, so a launch never writes over it.
-    static var kept: Bool {
-        get { UserDefaults.standard.bool(forKey: keptKey) }
-        set { UserDefaults.standard.set(newValue, forKey: keptKey) }
+    // The engine's key for what this phone last wrote (or found already
+    // there, or left there with Start fresh or Keep this phone's cards). A
+    // launch writes only when the phone's contents no longer match it, so
+    // opening one phone never writes over another phone's saves.
+    static var wrote: String? {
+        get { UserDefaults.standard.string(forKey: wroteKey) }
+        set { UserDefaults.standard.set(newValue, forKey: wroteKey) }
     }
 
     // On an app's first launch with the copy: one that already had a wallet
@@ -53,7 +55,9 @@ enum WalletCopy {
 
     static func setOn(_ next: Bool) {
         UserDefaults.standard.set(!next, forKey: offKey)
-        if !next && allowed { store.removeObject(forKey: key) }
+        guard !next else { return }
+        wrote = nil
+        if allowed { store.removeObject(forKey: key) }
     }
 
     // Asks iCloud for anything newer; returns at once.

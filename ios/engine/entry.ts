@@ -11021,24 +11021,42 @@ const copyContent = (c: Omit<WalletCopyFile, 'saved'>) =>
     sortedKeys,
   )
 
-// The copy to write after a save, or null to leave iCloud's as it is: when
-// it can't be read here (a newer app wrote it), when nothing in it would
-// change, or when it wouldn't fit.
+// FNV-1a twice with different starting points: JavaScriptCore has no
+// `crypto`, and the key only has to tell this phone's own contents apart.
+function contentKey(c: Omit<WalletCopyFile, 'saved'>): string {
+  const text = copyContent(c)
+  let a = 0x811c9dc5
+  let b = 0x01000193
+  for (let i = 0; i < text.length; i++) {
+    const code = text.charCodeAt(i)
+    a = Math.imul(a ^ code, 0x01000193)
+    b = Math.imul(b ^ code, 0x811c9dc5)
+  }
+  const hex = (n: number) => (n >>> 0).toString(16).padStart(8, '0')
+  return `${hex(a)}${hex(b)}`
+}
+
+// The copy to write, or null to leave iCloud's as it is: when it can't be
+// read here (a newer app wrote it), when nothing in it would change, or when
+// it wouldn't fit. At launch (`launch`) it's written only when this phone's
+// own contents changed since it last wrote (`last`, the `key` it stored
+// then), so a phone that's only opened never writes over another's saves.
+// `same`: iCloud's copy already holds this phone's contents.
 export function walletCopy(request: {
   wallet?: unknown
   spending?: unknown
   bills?: unknown
   against?: unknown
   current?: unknown
+  launch?: boolean
+  last?: unknown
   today?: string
-}): { write: string | null; bytes: number } {
-  const now = readCopy(request.current)
-  if (now !== null && !now.ok) return { write: null, bytes: 0 }
+}): { write: string | null; bytes: number; key: string | null; same: boolean } {
   let wallet: Wallet | null
   try {
     wallet = walletOf(request.wallet)
   } catch {
-    return { write: null, bytes: 0 }
+    return { write: null, bytes: 0, key: null, same: false }
   }
   const file: WalletCopyFile = {
     format: WALLET_COPY_FORMAT,
@@ -11048,19 +11066,27 @@ export function walletCopy(request: {
     bills: billPicks(request.bills),
     against: againstOf(request.against),
   }
-  if (now?.ok && copyContent(now.copy) === copyContent(file))
-    return { write: null, bytes: 0 }
+  const key = contentKey(file)
+  const now = readCopy(request.current)
+  if (now !== null && !now.ok)
+    return { write: null, bytes: 0, key, same: false }
+  const same = now !== null && copyContent(now.copy) === copyContent(file)
+  const unchanged =
+    request.launch === true &&
+    typeof request.last === 'string' &&
+    request.last === key
+  if (same || unchanged) return { write: null, bytes: 0, key, same }
   const text = JSON.stringify(file)
   const bytes = utf8Bytes(text)
   return bytes > WALLET_COPY_MAX_BYTES
-    ? { write: null, bytes }
-    : { write: text, bytes }
+    ? { write: null, bytes, key, same }
+    : { write: text, bytes, key, same }
 }
 
 export type RestoreOffer =
   // No copy, or one this app can't read yet: ask again later.
   | { kind: 'none' }
-  // A copy with nothing the phone lacks: no cards, or the phone's own.
+  // A copy with nothing in it, or the phone's own.
   | { kind: 'settle' }
   | {
       kind: 'offer'
@@ -11069,12 +11095,14 @@ export type RestoreOffer =
       cards: CardRow[]
       // Cards the copy has that this app's card data doesn't have yet.
       unknown: string | null
-      // Under the cards: what else comes back.
-      also: string
+      // Under the cards: what else comes back. None when the copy has no
+      // cards: the message says what it holds.
+      also: string | null
       // A phone with no cards: Restore or Start fresh.
       restore: string | null
       // A phone with cards: add the copy's others (none when it has them
-      // all), or replace them.
+      // all), or replace them. A copy with no cards: Restore, which adds
+      // what's in it and keeps what the phone has.
       add: string | null
       replace: string | null
       confirmReplace: { title: string; message: string; replace: string } | null
@@ -11087,6 +11115,31 @@ export type RestoreOffer =
 const RESTORE_TITLE = 'Welcome back'
 const RESTORE_ALSO =
   'Their settings, My spending and your bills come back with them.'
+const FRESH_ASK = {
+  title: 'Start fresh?',
+  message: 'Your wallet in iCloud will be replaced once you change anything.',
+  fresh: 'Start fresh',
+}
+const KEEP_ASK = {
+  title: "Keep this phone's cards?",
+  message: 'Your wallet in iCloud will be replaced once you change anything.',
+  fresh: 'Keep',
+}
+
+// A copy with no cards, in one line: "Your saved settings, My spending and
+// your bills are in your iCloud."
+function copyHolds(copy: WalletCopyFile): string {
+  const parts = [
+    ...(copy.wallet !== null || copy.against !== null
+      ? ['your saved settings']
+      : []),
+    ...(Object.keys(copy.spending).length > 0 ? ['My spending'] : []),
+    ...(copy.bills.length > 0 ? ['your bills'] : []),
+  ]
+  const line = listed(parts)
+  const verb = parts.length === 1 && parts[0] === 'My spending' ? 'is' : 'are'
+  return `${line.charAt(0).toUpperCase()}${line.slice(1)} ${verb} in your iCloud.`
+}
 
 const copyCards = (copy: WalletCopyFile) =>
   (copy.wallet?.cards ?? []).filter((h) => names().cards.has(h.id))
@@ -11112,9 +11165,31 @@ export function restoreOffer(request: {
     bills: billPicks(request.bills),
     against: againstOf(request.against),
   }
-  if (all.length === 0 || copyContent(copy) === copyContent(phone))
+  const empty =
+    copy.wallet === null &&
+    Object.keys(copy.spending).length === 0 &&
+    copy.bills.length === 0 &&
+    copy.against === null
+  if (empty || copyContent(copy) === copyContent(phone))
     return { kind: 'settle' }
   const held = heldIds(wallet)
+  if (all.length === 0)
+    return {
+      kind: 'offer',
+      title: RESTORE_TITLE,
+      message: copyHolds(copy),
+      cards: [],
+      unknown: null,
+      also: null,
+      restore: null,
+      add: 'Restore',
+      replace: null,
+      confirmReplace: null,
+      fresh: held.size === 0 ? 'Start fresh' : "Keep this phone's cards",
+      confirmFresh: held.size === 0 ? FRESH_ASK : KEEP_ASK,
+      cancel: 'Cancel',
+      held: 'On this phone',
+    }
   const fresh = all.filter((h) => !held.has(h.id))
   const unknown = all.length - known.length
   const from = `Your wallet from ${shortDate(copy.saved)} is saved in your iCloud.`
@@ -11142,12 +11217,7 @@ export function restoreOffer(request: {
       replace: null,
       confirmReplace: null,
       fresh: 'Start fresh',
-      confirmFresh: {
-        title: 'Start fresh?',
-        message:
-          'Your wallet in iCloud will be replaced once you change anything.',
-        fresh: 'Start fresh',
-      },
+      confirmFresh: FRESH_ASK,
     }
   return {
     ...base,
@@ -11161,7 +11231,7 @@ export function restoreOffer(request: {
       replace: 'Replace',
     },
     fresh: "Keep this phone's cards",
-    confirmFresh: null,
+    confirmFresh: KEEP_ASK,
   }
 }
 

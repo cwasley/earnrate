@@ -228,6 +228,9 @@ private struct RestoreSheet: View {
                 let found = try await model.restoreOffer(copy, phone: phone)
                 if found.kind == "offer" {
                     offer = found
+                    #if DEBUG
+                    if model.screenshotDetail == "keep" { startingFresh = true }
+                    #endif
                 } else {
                     dismiss()
                 }
@@ -300,7 +303,7 @@ private struct RestoreSheet: View {
     }
 
     private func startFresh() {
-        model.keepWithoutCopy()
+        Task { await model.keepWithoutCopy() }
         dismiss()
     }
 

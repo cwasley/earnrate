@@ -488,8 +488,10 @@ struct CardPageView: View {
         // Rows that read as one: the first is short at every text size, so a
         // scroll to it can leave the heading in view above (a tall row lands
         // with its heading under the bar).
+        // The comparison shown, which is the remembered one unless its view
+        // failed and the section fell back to the engine's own.
         if let choice = view.against {
-            FeeCheckAgainst(against: choice, selected: Binding(get: { model.feeAgainst ?? choice.selected }, set: { model.setFeeAgainst($0) }))
+            FeeCheckAgainst(against: choice, selected: Binding(get: { choice.selected }, set: { model.setFeeAgainst($0) }))
                 .listRowInsets(EdgeInsets(top: 16, leading: 20, bottom: 0, trailing: 20))
                 .listRowSeparator(.hidden, edges: .bottom)
                 .id(Self.feeAnchor)
