@@ -11126,7 +11126,7 @@ const FRESH_ASK = {
   fresh: 'Start fresh',
 }
 const KEEP_ASK = {
-  title: "Keep this phone's cards?",
+  title: 'Keep these cards?',
   message: 'Your wallet in iCloud will be replaced once you change anything.',
   fresh: 'Keep',
 }
