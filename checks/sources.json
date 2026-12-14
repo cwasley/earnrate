@@ -536,12 +536,12 @@
       "offers": {
         "passed": "2026-12-14",
         "hash": "8f0b37dbf2e0ac99",
-        "by": "automatic"
+        "by": "hand"
       },
       "full": {
-        "passed": "2026-12-12",
+        "passed": "2026-12-14",
         "hash": "934d7e223f0dcb2a",
-        "by": "automatic"
+        "by": "hand"
       }
     },
     "chase-freedom-rise": {
@@ -826,12 +826,12 @@
       "offers": {
         "passed": "2026-12-14",
         "hash": "ad77048b1826034f",
-        "by": "automatic"
+        "by": "hand"
       },
       "full": {
-        "passed": "2026-12-12",
+        "passed": "2026-12-14",
         "hash": "913bb3ce24ebbe87",
-        "by": "automatic"
+        "by": "hand"
       }
     },
     "citi-aadvantage-business": {
@@ -1041,7 +1041,7 @@
     },
     "paypal-cashback-mastercard": {
       "full": {
-        "passed": "2026-12-12",
+        "passed": "2026-12-14",
         "hash": "4b7365bef69308dc",
         "by": "hand"
       }
@@ -1062,10 +1062,10 @@
       "offers": {
         "passed": "2026-12-14",
         "hash": "302caddad678cabb",
-        "by": "browser"
+        "by": "hand"
       },
       "full": {
-        "passed": "2026-12-12",
+        "passed": "2026-12-14",
         "hash": "f87f2a0894320610",
         "by": "hand"
       }
@@ -1119,10 +1119,10 @@
       "offers": {
         "passed": "2026-12-14",
         "hash": "60451b0909ee8bb8",
-        "by": "automatic"
+        "by": "hand"
       },
       "full": {
-        "passed": "2026-12-12",
+        "passed": "2026-12-14",
         "hash": "29b299a98d9311bb",
         "by": "hand"
       }
