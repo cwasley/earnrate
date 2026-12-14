@@ -305,25 +305,32 @@ private struct BestAbroad: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Button(action: toggle) {
-                let layout = size.isAccessibilitySize
-                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
-                    : AnyLayout(HStackLayout(alignment: .center, spacing: 14))
-                layout {
-                    CardArtView(art: row.card.art, width: 76)
-                    VStack(alignment: .leading, spacing: 4) {
-                        WholeWords(row.card.shortName, narrow: row.card.narrowName)
-                            .font(.body.weight(.semibold))
-                        let figures = size.isAccessibilitySize
-                            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
-                            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 8))
-                        figures {
-                            Text(row.rate)
-                                .font(.figure(.title))
-                                .foregroundStyle(row.charges ? AnyShapeStyle(Color.caution) : AnyShapeStyle(.tint))
-                            TravelFee(row: row)
+                // The figure stays whole ("1% · TJX only"): beside the card
+                // while it fits on one line there, else under the card as at
+                // the accessibility sizes, wrapping only where it can't fit
+                // even then. The hidden copy only measures it.
+                ViewThatFits(in: .horizontal) {
+                    if !size.isAccessibilitySize {
+                        HStack(alignment: .center, spacing: 14) {
+                            art
+                            VStack(alignment: .leading, spacing: 4) {
+                                name.frame(idealWidth: 0, maxWidth: .infinity, alignment: .leading)
+                                ZStack(alignment: .leading) {
+                                    rate.fixedSize().hidden()
+                                    figures(wraps: false)
+                                        .frame(idealWidth: 0, maxWidth: .infinity, alignment: .leading)
+                                }
+                            }
                         }
                     }
-                    if !size.isAccessibilitySize { Spacer(minLength: 0) }
+                    VStack(alignment: .leading, spacing: 8) {
+                        art
+                        VStack(alignment: .leading, spacing: 4) {
+                            name
+                            figures(wraps: true)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .contentShape(Rectangle())
             }
@@ -334,6 +341,37 @@ private struct BestAbroad: View {
             if expanded { TravelDetails(row: row) }
         }
         .padding(.vertical, 4)
+    }
+
+    private var art: some View {
+        CardArtView(art: row.card.art, width: 76)
+    }
+
+    private var name: some View {
+        WholeWords(row.card.shortName, narrow: row.card.narrowName)
+            .font(.body.weight(.semibold))
+    }
+
+    // The fee beside the figure while both fit on one line, else under it.
+    private func figures(wraps: Bool) -> some View {
+        ViewThatFits(in: .horizontal) {
+            if !size.isAccessibilitySize {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    rate.fixedSize()
+                    TravelFee(row: row)
+                }
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                rate.fixedSize(horizontal: !wraps, vertical: true)
+                TravelFee(row: row)
+            }
+        }
+    }
+
+    private var rate: some View {
+        Text(row.rate)
+            .font(.figure(.title))
+            .foregroundStyle(row.charges ? AnyShapeStyle(Color.caution) : AnyShapeStyle(.tint))
     }
 }
 
