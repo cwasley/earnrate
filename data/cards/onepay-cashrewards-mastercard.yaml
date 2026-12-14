@@ -77,12 +77,18 @@ evidence:
   - rule: walmart-plus
     url: https://www.onepay.com/legal/onepay-rewards-terms
     quote: 'To receive 5% cash back at Walmart, you must be a Walmart+ member at the time the Purchase is settled'
+  - rule: walmart-plus
+    url: https://www.onepay.com/legal/onepay-rewards-terms
+    quote: 'Walmart retail stores, and Walmart branded gas stations in the United States and its territories'
   - rule: walmart
     url: https://apply.syf.com/cs/groups/public/documents/et_tcdoc/e079073.pdf
     quote: '3% on Purchases at Walmart for all other cardholders'
   - rule: walmart
     url: https://apply.syf.com/cs/groups/public/documents/et_tcdoc/e079073.pdf
     quote: 'in the United States and its territories, the Walmart app, and Walmart.com.'
+  - rule: walmart
+    url: https://www.onepay.com/legal/onepay-rewards-terms
+    quote: 'Walmart retail stores, and Walmart branded gas stations in the United States and its territories'
   - rule: walmart
     url: https://www.onepay.com/legal/onepay-rewards-terms
     quote: 'Purchases made through third-party merchants on Walmart.com or the Walmart app are not treated as Walmart Purchases'
