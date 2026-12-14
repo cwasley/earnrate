@@ -1882,13 +1882,13 @@ brand_only:
     evidence:
       - card: barclays-gap-encore-mastercard
         url: https://www.gap.com/customer-service/encore-program-credit-card-faq?cid=1099006
-        quote: 'Members can redeem their points on merchandise purchased from the Family of Brands'
+        quote: 'Points can only be used toward purchases of merchandise in-store or online at Old Navy, Old Navy Outlet, Gap'
       - card: barclays-gap-encore-mastercard
         url: https://www.gap.com/customer-service/encore-program-credit-card-faq?cid=1099006
         quote: 'Points also can’t be used to make payments on an Encore Credit Card account.'
       - card: barclays-gap-encore-credit-card
         url: https://www.gap.com/customer-service/encore-program-credit-card-faq?cid=1099006
-        quote: 'Members can redeem their points on merchandise purchased from the Family of Brands'
+        quote: 'Points can only be used toward purchases of merchandise in-store or online at Old Navy, Old Navy Outlet, Gap'
       - card: barclays-gap-encore-credit-card
         url: https://www.gap.com/customer-service/encore-program-credit-card-faq?cid=1099006
         quote: 'Points also can’t be used to make payments on an Encore Credit Card account.'
