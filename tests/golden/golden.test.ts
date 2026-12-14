@@ -6807,3 +6807,54 @@ describe('#54 a brand or kind booked through a travel site, and a bare travel si
     },
   )
 })
+
+describe('#55 USAA Cashback Rewards Plus pays its military base rate at exchanges and commissaries', () => {
+  const CARD = 'usaa-cashback-rewards-plus'
+  const holder = (spent?: number) =>
+    WalletSchema.parse({
+      memberships: ['usaa'],
+      cards: [
+        {
+          id: CARD,
+          ...(spent === undefined
+            ? {}
+            : { cap_usage: { 'military-base': { period: '2026', spent } } }),
+        },
+        { id: 'citi-double-cash' },
+      ],
+    })
+  const rateAt = (wallet: Wallet, merchant: string, amount: number | null) =>
+    entry(recommend(catalog, wallet, purchase(merchant, { amount })), CARD)
+      .effectiveReturnPct
+
+  goldenTest.each(['Navy Exchange', 'Commissary'])(
+    '#55a %s earns 5 percent for a holder',
+    (merchant) => {
+      expect(rateAt(holder(), merchant, null)).toBeCloseTo(5)
+    },
+  )
+
+  goldenTest.each(['Navy Exchange', 'Commissary'])(
+    '#55b %s earns 1 percent once the 5,000 dollar military base cap is used up',
+    (merchant) => {
+      expect(rateAt(holder(5000), merchant, null)).toBeCloseTo(1)
+    },
+  )
+
+  goldenTest(
+    '#55c spending recorded at an exchange draws down the cap a commissary purchase uses',
+    () => {
+      const after = bookPurchase(catalog, withProfile(holder(), 'flat'), {
+        cardId: CARD,
+        merchant: 'Navy Exchange',
+        amount: 4950,
+        date: TODAY,
+        channel: 'in_store',
+      }).wallet
+      expect(
+        after.cards.find((c) => c.id === CARD)?.cap_usage['military-base'],
+      ).toEqual({ period: '2026', spent: 4950 })
+      expect(rateAt(after, 'Commissary', 100)).toBeCloseTo(3)
+    },
+  )
+})

@@ -38,14 +38,20 @@ rules:
     note: 5% on the first $3,000 a calendar year at gas stations, then 1%.
   - id: grocery
     match: { categories: [grocery.supermarket] }
+    exclude: { merchants: [commissary] }
     rate: 3
     cap: grocery
     note: 3% on the first $3,000 a calendar year at grocery stores and supermarkets, then 1%. Warehouse clubs (Costco, Sam's Club) and some discount and variety stores (Dollar General) don't count.
   - id: military-base
-    match: { categories: [military_base], merchants: [commissary] }
+    match: { categories: [military_base] }
     rate: 5
     cap: military-base
     note: 5% on the first $5,000 a calendar year at stores on U.S. military bases, such as commissaries and exchanges, then 1%.
+  - id: military-base-commissary
+    match: { merchants: [commissary] }
+    rate: 5
+    cap: military-base
+    note: 5% on the first $5,000 a calendar year at commissaries, combined with exchanges and other stores on U.S. military bases, then 1%. USAA counts a commissary as a military base purchase, not a grocery one.
 todo:
   - "Welcome offer not recorded: $200 after $1,000 of purchases by March 31, 2027, a fixed date rather than a window from account opening, which earnrate can't hold yet."
 evidence:
@@ -77,6 +83,12 @@ evidence:
     url: https://www.usaa.com/banking/credit-cards-public/cash-back/rewards-plus/
     quote: 'Earn 5% cash back on your first $5,000 in military base purchases yearly.'
   - rule: military-base
+    url: https://www.usaa.com/banking/terms/cashback-rewards-plus-amex-credit-card-reward-program/
+    quote: 'primarily selling goods or services on United States military bases (such as commissaries and exchanges).'
+  - rule: military-base-commissary
+    url: https://www.usaa.com/banking/terms/cashback-rewards-plus-amex-credit-card-reward-program/
+    quote: '(for a total of 5% Cash Back) on the first $5,000 of Military Base Qualifying Purchases each calendar year.'
+  - rule: military-base-commissary
     url: https://www.usaa.com/banking/terms/cashback-rewards-plus-amex-credit-card-reward-program/
     quote: 'primarily selling goods or services on United States military bases (such as commissaries and exchanges).'
   - rule: annual_fee
