@@ -301,6 +301,18 @@ describe('a launch', () => {
     expect(cloud.copy).toBe(other)
   })
 
+  test('writes again when its copy is gone from iCloud, though nothing here changed', () => {
+    const cloud: Cloud = {}
+    const prefs: Prefs = {}
+    expect(sync(a, cloud, prefs, true)).toBe(true)
+    expect(sync(a, cloud, prefs, true)).toBe(false)
+    const gone: Cloud = {}
+    expect(sync(a, gone, prefs, true)).toBe(true)
+    expect(JSON.parse(sure(gone.copy))).toMatchObject({
+      spending: { Groceries: 600 },
+    })
+  })
+
   test('writes once this phone changed something since it last wrote', () => {
     const cloud: Cloud = {}
     const prefs: Prefs = {}

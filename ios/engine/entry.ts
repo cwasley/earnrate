@@ -11073,6 +11073,7 @@ export function walletCopy(request: {
   const same = now !== null && copyContent(now.copy) === copyContent(file)
   const unchanged =
     request.launch === true &&
+    now !== null &&
     typeof request.last === 'string' &&
     request.last === key
   if (same || unchanged) return { write: null, bytes: 0, key, same }
