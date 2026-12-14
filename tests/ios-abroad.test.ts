@@ -48,3 +48,10 @@ test('a trip edited while under way stays the same trip for abroad mode', async 
   )
   expect(save).toContain('followTrip(was: was)')
 })
+
+test("the saved trip's store forgets an ended trip without reaching abroad mode while it's being made", async () => {
+  const made = body(await read('TripDates.swift'), 'private init() {')
+  expect(made).toContain('removeObject(forKey: Self.key)')
+  for (const reach of ['save(', 'dropIfOver(', 'AbroadMode', '.shared'])
+    expect(made).not.toContain(reach)
+})

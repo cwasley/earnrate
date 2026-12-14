@@ -28,9 +28,16 @@ struct SavedTrip: Codable, Equatable {
     private(set) var trip: SavedTrip?
     private static let key = "savedTrip"
 
+    // Never through `save` here: abroad mode's `followTrip` reads `shared`,
+    // which is still being made, and that traps. `AppModel.start` runs
+    // `followTrip` right after.
     private init() {
-        trip = UserDefaults.standard.data(forKey: Self.key).flatMap { try? JSONDecoder().decode(SavedTrip.self, from: $0) }
-        dropIfOver()
+        let stored = UserDefaults.standard.data(forKey: Self.key).flatMap { try? JSONDecoder().decode(SavedTrip.self, from: $0) }
+        if let stored, stored.to < Day.text(.now) {
+            UserDefaults.standard.removeObject(forKey: Self.key)
+        } else {
+            trip = stored
+        }
     }
 
     // What the engine is given: the trip, or nothing.
