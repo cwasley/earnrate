@@ -100,6 +100,15 @@ import {
 } from '../../src/engine/fee-check.ts'
 import { feeLegend as legendOf, morePerks } from '../../src/format/fee-bar.ts'
 import {
+  TRIP_KINDS,
+  tripPlan,
+  type TripBooking,
+  type TripCard,
+  type TripCoverage,
+  type TripCreditRow,
+  type TripPlan,
+} from '../../src/engine/trip.ts'
+import {
   catalogCheatSheet,
   cheatSheet,
   EVERYDAY_PURCHASES,
@@ -402,6 +411,7 @@ import {
   MONTH_NAMES,
   nearDate,
   NETWORK_NAMES,
+  NETWORK_SHORT,
   NEWER_DATA_NEEDS_APP,
   NONE_OF_YOURS,
   num,
@@ -808,14 +818,12 @@ export type AbroadText = {
   open: string
 }
 
-const TRAVEL_TITLE = 'Abroad'
-
 const ABROAD_TEXT: AbroadText = {
   named: 'In {country} · ranked after foreign fees',
   plain: 'Ranked after foreign fees',
   until: { today: 'Until {time}', tomorrow: 'Until {time} tomorrow' },
   back: "I'm in the U.S.",
-  open: TRAVEL_TITLE,
+  open: 'Opens the trip page',
 }
 
 // What a screen says when the engine couldn't answer it, with a button to
@@ -6459,7 +6467,8 @@ const MORE_OFFERS = 'More offers'
 
 const SITUATIONS = {
   title: 'Times to switch cards',
-  abroad: TRAVEL_TITLE,
+  abroad: 'A trip',
+  abroadLead: 'Abroad:',
   phone: 'Phone protection',
   rental: 'Rental car coverage',
   noneYours: 'None of yours',
@@ -6473,9 +6482,13 @@ export type SituationRow = {
   id: SituationId
   title: string
   // The person's own answer at a glance ("Venture X · 2%"), or how many
-  // cards have it with none saved.
+  // cards have it with none saved. A trip: the best card abroad's name.
   value: string | null
   art: CardArt | null
+  // A trip: "Abroad:" before the card (the app shows the country's flag
+  // there while abroad) and what it nets, at the row's end.
+  lead: string | null
+  rate: string | null
 }
 
 type ProtectionSituation = 'phone' | 'rental'
@@ -6491,15 +6504,23 @@ function situationRows(
   today: string,
 ): SituationRow[] {
   const hasCards = (wallet?.cards.length ?? 0) > 0
+  // With no cards, the trip page's own best: no annual fee either.
   const abroad =
     hasCards && wallet
       ? heldAbroad(c, wallet, today)[0]
-      : noFeeAbroad(c, today)[0]
+      : exploreAbroad(c, today, 'other', true).ranked[0]
   const protection = (id: ProtectionSituation): SituationRow => {
     const title = SITUATIONS[id]
     if (!hasCards || !wallet) {
       const every = everyProtection(c, id, today).covered
-      return { id, title, value: SITUATIONS.cards(every.length), art: null }
+      return {
+        id,
+        title,
+        value: SITUATIONS.cards(every.length),
+        art: null,
+        lead: null,
+        rate: null,
+      }
     }
     const [best] = heldProtection(c, wallet, id, today).covered
     return {
@@ -6511,23 +6532,29 @@ function situationRows(
             .join(' · ')
         : SITUATIONS.noneYours,
       art: best ? artOf(best.cardId) : null,
+      lead: null,
+      rate: null,
     }
   }
+  const plain = (id: SituationId, title: string): SituationRow => ({
+    id,
+    title,
+    value: null,
+    art: null,
+    lead: null,
+    rate: null,
+  })
   return [
-    { id: 'bigPurchase', title: BIG_PURCHASE.title, value: null, art: null },
+    plain('bigPurchase', BIG_PURCHASE.title),
     {
       id: 'abroad',
       title: SITUATIONS.abroad,
-      value: abroad
-        ? `${narrowName(c, abroad.cardId)} · ${
-            abroad.effectiveReturnPct < -EPSILON
-              ? `${returnFigure(abroad.effectiveReturnPct, true)} abroad`
-              : pct(abroad.effectiveReturnPct)
-          }`
-        : null,
+      value: abroad ? narrowName(c, abroad.cardId) : null,
       art: abroad ? artOf(abroad.cardId) : null,
+      lead: abroad ? SITUATIONS.abroadLead : null,
+      rate: abroad ? returnFigure(abroad.effectiveReturnPct) : null,
     },
-    { id: 'bills', title: BILLS.title, value: null, art: null },
+    plain('bills', BILLS.title),
     protection('phone'),
     protection('rental'),
   ]
@@ -6562,7 +6589,12 @@ const heldAbroad = (c: Catalog, wallet: Wallet, today: string) =>
 
 // Every personal card with no foreign transaction fee, as the site's
 // /abroad ranks them.
-function exploreAbroad(c: Catalog, today: string, category = 'other') {
+function exploreAbroad(
+  c: Catalog,
+  today: string,
+  category = 'other',
+  noAnnualFee = false,
+) {
   return exploreCards(
     c,
     {
@@ -6574,7 +6606,11 @@ function exploreAbroad(c: Catalog, today: string, category = 'other') {
       country: ABROAD,
     },
     {
-      filters: { ...ALL_PERSONAL_CARDS, noForeignFee: true },
+      filters: {
+        ...ALL_PERSONAL_CARDS,
+        noForeignFee: true,
+        ...(noAnnualFee ? { noAnnualFee } : {}),
+      },
       memberships: [],
       valuations: {},
     },
@@ -6583,15 +6619,6 @@ function exploreAbroad(c: Catalog, today: string, category = 'other') {
 
 const noFeeAbroad = (c: Catalog, today: string) =>
   exploreAbroad(c, today).ranked
-
-// The kinds of purchase a trip is made of, from the cheat sheet's.
-const TRIP_KINDS = EVERYDAY_PURCHASES.flatMap((item) =>
-  'category' in item &&
-  item.category !== 'other' &&
-  item.category !== 'drugstore'
-    ? [{ category: item.category, label: item.label }]
-    : [],
-)
 
 export type TravelRow = {
   card: CardRow
@@ -6619,10 +6646,12 @@ export type Travel = {
   moreLabel: string | null
   howTitle: string
   how: string[]
+  // The trip page this grows into: its two ways ("Abroad", "In the U.S.")
+  // and, with the switch on, the abroad way in its "you're there" order.
+  trip: TripScreen
 }
 
 const TRAVEL = {
-  title: TRAVEL_TITLE,
   modeLabel: "I'm abroad now",
   modeLine: 'Then every answer in the app counts foreign fees.',
   modeLineOn: 'Every answer in the app counts foreign fees.',
@@ -6715,7 +6744,7 @@ export function travel(request: { wallet?: unknown; today?: string }): Travel {
   )
   const more = picks.slice(TRAVEL_PICKS, TRAVEL_MORE)
   return {
-    title: TRAVEL.title,
+    title: TRIP.title,
     modeLabel: TRAVEL.modeLabel,
     modeLine: TRAVEL.modeLine,
     modeLineOn: TRAVEL.modeLineOn,
@@ -6731,6 +6760,293 @@ export function travel(request: { wallet?: unknown; today?: string }): Travel {
     moreLabel: more.length > 0 ? showMoreText(more.length) : null,
     howTitle: TRAVEL.howTitle,
     how: [...TRAVEL.how, TRAVEL.values, ...(mine?.assumptions ?? [])],
+    trip: tripScreen(c, wallet, held, today),
+  }
+}
+
+// ---------------------------------------------------------------------------
+// The trip page (`src/engine/trip.ts`), as the app lays it out: the sections
+// below the best card abroad and the switch, for a trip abroad and one in
+// the U.S. The app has no trip dates or country yet, so abroad is ranked
+// for anywhere outside the U.S.
+
+export type TripSectionId =
+  'pack' | 'book' | 'coverage' | 'credits' | 'whileThere' | 'addCards'
+
+// A card to pack: its one best kind of purchase abroad ("Dining", 4%), and
+// whether it's the backup on another network.
+export type TripPackView = {
+  card: CardRow
+  rate: string
+  kind: string | null // "Dining"
+  backup: string | null // "Backup"
+  network: string | null // "Visa", beside the backup
+}
+
+// The card to book one kind of travel with.
+export type TripBookView = {
+  key: string // the kind of booking, for its icon
+  label: string // "Flights"
+  card: CardRow | null
+  rate: string | null
+  via: string | null // "via Chase Travel"
+  credit: string | null // "+ $100 credit"
+  creditTerms: string | null // "with a purchase of $500 or more"
+}
+
+export type TripCoverView = {
+  id: 'rental' | 'phone' // the protection screen a tap opens
+  title: string // "Rental car abroad"
+  tag: string | null // "Primary"
+  line: string // "Chase Sapphire Preferred · up to $60,000"
+}
+
+export type TripCreditView = {
+  cardId: string
+  creditId: string
+  figure: string // "$100"
+  name: string // "Hotel credit"
+  detail: string // "Chase Sapphire Preferred, through Chase Travel"
+}
+
+export type TripState = {
+  // With no cards saved, abroad: every card's best pair, no annual fee.
+  pair: {
+    title: string
+    note: string // "Every card"
+    cards: { card: CardRow; rate: string; network: string }[]
+    line: string | null
+  } | null
+  packTitle: string
+  pack: TripPackView[]
+  noBackup: string | null
+  bookTitle: string
+  bookNote: string | null // "No annual fee", with no cards saved
+  tiles: TripBookView[] // flights and hotels
+  rental: TripBookView | null // in the U.S.
+  // Under the tiles: who else earns the same, and why the pick was named.
+  notes: { key: string; text: string; why: string | null }[]
+  whyLabel: string
+  fee: { title: string; text: string; picks: TripBookView[] } | null
+  coverageTitle: string
+  coverage: TripCoverView[]
+  creditsTitle: string
+  credits: TripCreditView[]
+  whileThereTitle: string
+  whileThere: { label: string; card: CardRow; rate: string; query: string }[]
+  addCards: string | null
+  order: TripSectionId[]
+  // With the switch on (abroad only): booking is done, so it goes last.
+  thereOrder: TripSectionId[]
+  how: string[]
+}
+
+export type TripScreen = {
+  title: string
+  abroadLabel: string
+  usLabel: string
+  // Over the page while the switch is on: the app puts the country's name
+  // for {country}, or shows `plain` when it has none.
+  there: { named: string; plain: string; bestTitle: string; packTitle: string }
+  abroad: TripState
+  us: TripState
+}
+
+const TRIP = {
+  title: 'A trip',
+  abroadLabel: 'Abroad',
+  usLabel: 'In the U.S.',
+  there: {
+    named: "You're in {country}",
+    plain: "You're abroad",
+    bestTitle: 'Your best card here',
+    packTitle: 'Also in your pocket',
+  },
+  pairTitle: 'Best cards abroad',
+  pairNote: 'Every card',
+  packTitle: 'Also pack',
+  backup: 'Backup',
+  via: (site: string) => `via ${site}`,
+  credit: (figure: string) => `+ ${figure} credit`,
+  whyLabel: 'Why',
+  feeTitle: 'Highest rates, with an annual fee',
+  coverageTitle: 'Coverage',
+  creditsTitle: 'Credits to use',
+  whileThereTitle: "While you're there",
+  addCards: 'Add cards for your own plan',
+  rental: 'Rental car',
+  phone: 'Phone',
+  primary: 'Primary',
+  secondary: 'Secondary',
+} as const
+
+function tripBook(b: TripBooking, held: Set<string>): TripBookView {
+  const p = b.pick
+  return {
+    key: b.category,
+    label: b.label,
+    card: p ? cardRow(p.cardId, held) : null,
+    rate: p?.rate ?? null,
+    via: p?.via ? TRIP.via(p.via) : null,
+    credit: b.credit ? TRIP.credit(b.credit.figure) : null,
+    creditTerms: b.credit?.terms ?? null,
+  }
+}
+
+function tripCover(t: TripCoverage, abroad: boolean): TripCoverView {
+  const rental = t.kind === 'car_rental'
+  const line =
+    t.cardId !== null
+      ? [cardName(t.cardId), t.terms].filter((x) => x !== null).join(' · ')
+      : t.text
+  return {
+    id: rental ? 'rental' : 'phone',
+    title:
+      rental && abroad && t.where !== null
+        ? `${TRIP.rental} ${t.where}`
+        : rental
+          ? TRIP.rental
+          : TRIP.phone,
+    // With no cards saved the line counts cards with primary coverage.
+    tag:
+      t.count !== null
+        ? null
+        : t.coverage === 'primary'
+          ? TRIP.primary
+          : t.coverage === 'secondary'
+            ? TRIP.secondary
+            : null,
+    line,
+  }
+}
+
+const tripCredit = (t: TripCreditRow): TripCreditView => ({
+  cardId: t.cardId,
+  creditId: t.creditId,
+  figure: t.figure,
+  name: t.name,
+  detail: t.detail,
+})
+
+// A card packed for its single best kind abroad; the backup with no kind of
+// its own shows what it nets on everything else.
+function tripPack(
+  row: TripPlan['alsoPack'][number],
+  held: Set<string>,
+): TripPackView {
+  const [best] = [...row.kinds].sort(
+    (a, b) => b.effectiveReturnPct - a.effectiveReturnPct,
+  )
+  return {
+    card: cardRow(row.card.cardId, held),
+    rate: best ? pct(best.effectiveReturnPct) : row.card.rate,
+    kind: best?.label ?? null,
+    backup: row.backup ? TRIP.backup : null,
+    network: row.backup
+      ? (NETWORK_SHORT[row.card.network] ?? row.card.network)
+      : null,
+  }
+}
+
+const cardName = (cardId: string) => names().shortName(cardId)
+
+function tripState(p: TripPlan, held: Set<string>, how: string[]): TripState {
+  const shown = p.abroad
+    ? ['travel.flights', 'travel.hotels']
+    : ['travel.flights', 'travel.hotels', 'travel.car_rental']
+  const books = p.book.filter((b) => shown.includes(b.category))
+  const tiles = books
+    .filter((b) => b.category !== 'travel.car_rental')
+    .map((b) => tripBook(b, held))
+  const rental = books.find((b) => b.category === 'travel.car_rental')
+  const feePicks = (p.feeBook?.picks ?? []).filter((b) =>
+    shown.includes(b.category),
+  )
+  const every = p.scope === 'every card'
+  const pairCards = [p.best, p.second].filter((x): x is TripCard => x !== null)
+  const order: TripSectionId[] = p.abroad
+    ? ['pack', 'book', 'coverage', 'credits']
+    : ['book', 'coverage', 'credits', 'whileThere']
+  if (every) order.push('addCards')
+  const rest = order.filter((x) => x !== 'book' && x !== 'addCards')
+  const thereOrder: TripSectionId[] = [
+    ...rest,
+    'book',
+    ...(every ? (['addCards'] as const) : []),
+  ]
+  return {
+    pair:
+      every && p.abroad && pairCards.length > 0
+        ? {
+            title: TRIP.pairTitle,
+            note: TRIP.pairNote,
+            cards: pairCards.map((x) => ({
+              card: cardRow(x.cardId, held),
+              rate: x.rate,
+              network: NETWORK_SHORT[x.network] ?? x.network,
+            })),
+            line: p.bestLine,
+          }
+        : null,
+    packTitle: TRIP.packTitle,
+    pack: p.alsoPack.map((r) => tripPack(r, held)),
+    noBackup: p.noBackup,
+    bookTitle: p.bookTitle,
+    bookNote: p.bookNote,
+    tiles,
+    rental: rental ? tripBook(rental, held) : null,
+    notes: books.flatMap((b) =>
+      b.also === null ? [] : [{ key: b.category, text: b.also, why: b.why }],
+    ),
+    whyLabel: TRIP.whyLabel,
+    fee:
+      feePicks.length > 0
+        ? {
+            title: TRIP.feeTitle,
+            text: feePicks
+              .map((b) => `${b.label} ${b.pick?.rate ?? ''}`.trim())
+              .join(' · '),
+            picks: feePicks.map((b) => tripBook(b, held)),
+          }
+        : null,
+    coverageTitle: TRIP.coverageTitle,
+    coverage: p.coverage.map((t) => tripCover(t, p.abroad)),
+    creditsTitle: TRIP.creditsTitle,
+    credits: p.credits.map(tripCredit),
+    whileThereTitle: TRIP.whileThereTitle,
+    whileThere: p.whileThere.map((w) => {
+      const item = EVERYDAY_PURCHASES.find(
+        (x) => 'category' in x && x.category === w.category,
+      )
+      return {
+        label: w.label,
+        card: cardRow(w.card.cardId, held),
+        rate: w.card.rate,
+        query: item ? rowQuery(item) : w.label,
+      }
+    }),
+    addCards: every ? TRIP.addCards : null,
+    order,
+    thereOrder: p.abroad ? thereOrder : order,
+    how: [...how, ...p.assumptions],
+  }
+}
+
+function tripScreen(
+  c: Catalog,
+  wallet: Wallet | null,
+  held: Set<string>,
+  today: string,
+): TripScreen {
+  const plan = (country: string) =>
+    tripPlan(c, { wallet, country, today, dates: null, place: null })
+  return {
+    title: TRIP.title,
+    abroadLabel: TRIP.abroadLabel,
+    usLabel: TRIP.usLabel,
+    there: TRIP.there,
+    abroad: tripState(plan(ABROAD), held, []),
+    us: tripState(plan('US'), held, [TRAVEL.values]),
   }
 }
 

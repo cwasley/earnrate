@@ -2852,7 +2852,11 @@ describe('the answer options and the wallet extras', () => {
     const situation = nextCard({ wallet, today }).situations.find(
       (s) => s.id === 'abroad',
     )
-    expect(situation?.value).toBe('Double Cash · costs 1% abroad')
+    expect([situation?.lead, situation?.value, situation?.rate]).toEqual([
+      'Abroad:',
+      'Double Cash',
+      'Costs 1%',
+    ])
     const t = travel({ wallet, today })
     expect(t.best?.rate).toBe('Costs 1%')
     const away = answer({ query: 'Lunch $40', wallet, today, abroad: true })
@@ -2874,7 +2878,7 @@ describe('the answer options and the wallet extras', () => {
     }).rows
     expect(here?.card?.rate).toBe('costs 1%')
     const figures = [
-      situation?.value,
+      situation?.rate,
       t.best?.rate,
       ...t.yours.map((r) => r.rate),
       away.pick?.detail,
@@ -5162,7 +5166,7 @@ describe('abroad', () => {
       tomorrow: 'Until {time} tomorrow',
     })
     expect(home().abroad.back).toBe("I'm in the U.S.")
-    expect(home().abroad.open).toBe('Abroad')
+    expect(home().abroad.open).toBe('Opens the trip page')
   })
 })
 
@@ -6196,9 +6200,13 @@ describe('Next card situations', () => {
       'phone',
       'rental',
     ])
-    expect(rows.find((r) => r.id === 'abroad')?.value).toBe(
-      'Double Cash · costs 1% abroad',
-    )
+    const trip = rows.find((r) => r.id === 'abroad')
+    expect([trip?.title, trip?.lead, trip?.value, trip?.rate]).toEqual([
+      'A trip',
+      'Abroad:',
+      'Double Cash',
+      'Costs 1%',
+    ])
     expect(rows.find((r) => r.id === 'phone')?.value).toBe('None of yours')
     const every = nextCard({ today }).situations
     expect(every.find((r) => r.id === 'phone')?.value).toMatch(/^\d+ cards$/)

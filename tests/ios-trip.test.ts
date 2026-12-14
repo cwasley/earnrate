@@ -1,0 +1,187 @@
+import { beforeAll, describe, expect, test } from 'vitest'
+import { loadCatalog } from '../src/data/load.ts'
+import { nextCard, travel, useCatalog } from '../ios/engine/entry.ts'
+
+const today = '2026-12-13'
+const SAMPLE = {
+  cards: [
+    { id: 'sofi-unlimited-2' },
+    { id: 'amex-gold' },
+    { id: 'chase-sapphire-preferred' },
+    { id: 'chase-freedom-flex' },
+  ],
+}
+
+beforeAll(async () => {
+  useCatalog(await loadCatalog())
+})
+
+const names = (rows: { card: { id: string } | null }[]) =>
+  rows.map((r) => r.card?.id)
+
+describe('the trip page', () => {
+  test('abroad with cards: also pack, book with, coverage and credits, in that order', () => {
+    const t = travel({ wallet: SAMPLE, today })
+    expect(t.title).toBe('A trip')
+    expect([t.trip.abroadLabel, t.trip.usLabel]).toEqual([
+      'Abroad',
+      'In the U.S.',
+    ])
+    const a = t.trip.abroad
+    expect(a.order).toEqual(['pack', 'book', 'coverage', 'credits'])
+    expect(a.pair).toBeNull()
+    expect(
+      a.pack.map((r) => [r.card.id, r.rate, r.kind, r.backup, r.network]),
+    ).toEqual([
+      ['amex-gold', '4%', 'Dining', null, null],
+      ['chase-sapphire-preferred', '3%', 'Gas', 'Backup', 'Visa'],
+    ])
+    expect(a.tiles.map((b) => [b.label, b.card?.id, b.rate, b.via])).toEqual([
+      ['Flights', 'chase-freedom-flex', '5%', 'via Chase Travel'],
+      ['Hotels', 'chase-sapphire-preferred', '5%', 'via Chase Travel'],
+    ])
+    expect(a.tiles[1]?.credit).toBe('+ $100 credit')
+    expect(a.rental).toBeNull()
+    const hotels = a.notes.find((n) => n.key === 'travel.hotels')
+    expect(hotels?.text).toBe(
+      'Chase Freedom Flex and Amex Gold also earn 5% on hotels.',
+    )
+    expect(hotels?.why).toMatch(/^Chase Sapphire Preferred is named for its/)
+    expect(a.coverage.map((c) => [c.id, c.title, c.tag, c.line])).toEqual([
+      [
+        'rental',
+        'Rental car abroad',
+        'Primary',
+        'Chase Sapphire Preferred · up to $60,000',
+      ],
+      ['phone', 'Phone', null, 'None on file for your cards'],
+    ])
+    expect(
+      a.credits.map((c) => [c.cardId, c.figure, c.name, c.detail]),
+    ).toEqual([
+      [
+        'chase-sapphire-preferred',
+        '$100',
+        'Hotel credit',
+        'Chase Sapphire Preferred, through Chase Travel',
+      ],
+    ])
+    expect(a.whileThere).toEqual([])
+    expect(a.addCards).toBeNull()
+  })
+
+  test("build 68's Abroad page is all still there, with the same figures", () => {
+    const t = travel({ wallet: SAMPLE, today })
+    expect(t.best?.card.id).toBe('sofi-unlimited-2')
+    expect(t.best?.rate).toBe('2%')
+    expect(t.best?.fee).toBe('No foreign fee')
+    expect(t.yours.map((r) => r.card.id)).toEqual([
+      'chase-freedom-flex',
+      'chase-sapphire-preferred',
+      'amex-gold',
+    ])
+    expect(t.picks).toHaveLength(5)
+    expect([t.modeLabel, t.modeLine, t.bestTitle]).toEqual([
+      "I'm abroad now",
+      'Then every answer in the app counts foreign fees.',
+      'Your best card abroad',
+    ])
+  })
+
+  test("you're there: the same sections, booking last, and the page's words for being there", () => {
+    const t = travel({ wallet: SAMPLE, today })
+    expect(t.trip.abroad.thereOrder).toEqual([
+      'pack',
+      'coverage',
+      'credits',
+      'book',
+    ])
+    expect(t.trip.there).toEqual({
+      named: "You're in {country}",
+      plain: "You're abroad",
+      bestTitle: 'Your best card here',
+      packTitle: 'Also in your pocket',
+    })
+    expect(t.modeLineOn).toBe('Every answer in the app counts foreign fees.')
+  })
+
+  test('a U.S. trip: book with (car rentals too), coverage, credits and what to use there', () => {
+    const u = travel({ wallet: SAMPLE, today }).trip.us
+    expect(u.order).toEqual(['book', 'coverage', 'credits', 'whileThere'])
+    expect(u.thereOrder).toEqual(u.order)
+    expect(u.pack).toEqual([])
+    expect(names(u.tiles)).toEqual([
+      'chase-freedom-flex',
+      'chase-sapphire-preferred',
+    ])
+    expect([u.rental?.label, u.rental?.card?.id, u.rental?.rate]).toEqual([
+      'Car rentals',
+      'chase-sapphire-preferred',
+      '5%',
+    ])
+    expect(u.coverage[0]?.title).toBe('Rental car')
+    expect(u.coverage[0]?.tag).toBe('Primary')
+    expect(u.credits.map((c) => c.creditId)).toEqual(['chase-travel-hotels'])
+    expect(
+      u.whileThere.map((w) => [w.label, w.card.id, w.rate, w.query]),
+    ).toContainEqual(['Dining', 'amex-gold', '4%', 'Dining'])
+    expect(u.whileThere.at(-1)).toMatchObject({
+      label: 'Everything else',
+      rate: '2%',
+    })
+    expect(u.whileThere.at(-1)?.card.id).toBe('sofi-unlimited-2')
+  })
+
+  test('no cards: the best pair abroad, no-annual-fee bookings first, coverage as counts, a way to add cards', () => {
+    const t = travel({ today })
+    expect(t.best).toBeNull()
+    const a = t.trip.abroad
+    expect(a.pair?.title).toBe('Best cards abroad')
+    expect(a.pair?.note).toBe('Every card')
+    expect(a.pair?.cards.map((c) => [c.card.id, c.rate, c.network])).toEqual([
+      ['fidelity-rewards-visa-signature', '2%', 'Visa'],
+      ['sofi-unlimited-2', '2%', 'Mastercard'],
+    ])
+    expect(a.pair?.line).toBe('No annual fee, no foreign fee, two networks.')
+    expect(a.bookNote).toBe('No annual fee')
+    expect(names(a.tiles)).toEqual(['chase-freedom-flex', 'usbank-smartly'])
+    expect(a.fee?.title).toBe('Highest rates, with an annual fee')
+    expect(a.fee?.text).toBe('Flights 8% · Hotels 12%')
+    expect(a.coverage.map((c) => [c.tag, c.line])).toEqual([
+      [null, '9 cards with primary coverage'],
+      [null, '12 cards cover it'],
+    ])
+    expect(a.credits).toEqual([])
+    expect(a.addCards).toBe('Add cards for your own plan')
+    expect(a.order.at(-1)).toBe('addCards')
+    expect(a.thereOrder).toEqual([
+      'pack',
+      'coverage',
+      'credits',
+      'book',
+      'addCards',
+    ])
+
+    const u = t.trip.us
+    expect(u.pair).toBeNull()
+    expect(u.rental?.card?.id).toBe('usbank-smartly')
+    expect(u.fee?.text).toBe('Flights 8% · Hotels 12% · Car rentals 12%')
+    expect(u.whileThere.length).toBeGreaterThan(0)
+  })
+
+  test('the Next card row is "A trip", naming the best card abroad', () => {
+    const row = (wallet?: unknown) =>
+      nextCard({ wallet, today }).situations.find((s) => s.id === 'abroad')
+    expect(row(SAMPLE)).toMatchObject({
+      title: 'A trip',
+      lead: 'Abroad:',
+      value: 'SoFi Unlimited 2%',
+      rate: '2%',
+    })
+    expect(row()).toMatchObject({
+      lead: 'Abroad:',
+      value: 'Fidelity Rewards Visa',
+      rate: '2%',
+    })
+  })
+})
