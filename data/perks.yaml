@@ -1868,3 +1868,43 @@ brand_only:
       - card: td-bank-nordstrom-credit-card
         url: https://www.nordstrom.com/browse/nordy-club/terms-conditions
         quote: 'Points and Notes have no cash value, cannot be exchanged for cash or credit'
+  - currency: gap-encore
+    at:
+      [
+        gap,
+        gap-factory,
+        old-navy,
+        banana-republic,
+        banana-republic-factory,
+        athleta,
+      ]
+    name: Gap brands
+    evidence:
+      - card: barclays-gap-encore-mastercard
+        url: https://www.gap.com/customer-service/encore-program-credit-card-faq?cid=1099006
+        quote: 'Members can redeem their points on merchandise purchased from the Family of Brands'
+      - card: barclays-gap-encore-mastercard
+        url: https://www.gap.com/customer-service/encore-program-credit-card-faq?cid=1099006
+        quote: 'Points also can’t be used to make payments on an Encore Credit Card account.'
+      - card: barclays-gap-encore-credit-card
+        url: https://www.gap.com/customer-service/encore-program-credit-card-faq?cid=1099006
+        quote: 'Members can redeem their points on merchandise purchased from the Family of Brands'
+      - card: barclays-gap-encore-credit-card
+        url: https://www.gap.com/customer-service/encore-program-credit-card-faq?cid=1099006
+        quote: 'Points also can’t be used to make payments on an Encore Credit Card account.'
+  - currency: tjx-rewards
+    at: [tj-maxx, marshalls, homegoods, sierra, homesense]
+    name: TJX stores
+    evidence:
+      - card: tjx-rewards-platinum-mastercard
+        url: https://apply.syf.com/cs/groups/public/documents/et_tcdoc/e045275.html
+        quote: 'Rewards Certificates are only valid for purchases at participating T.J. Maxx, Marshalls, HomeGoods, Sierra, and Homesense stores'
+      - card: tjx-rewards-platinum-mastercard
+        url: https://apply.syf.com/cs/groups/public/documents/et_tcdoc/e045275.html
+        quote: 'Rewards Certificates have no cash value and may not be redeemed for cash or its equivalent'
+      - card: tjx-rewards-credit-card
+        url: https://apply.syf.com/cs/groups/public/documents/et_tcdoc/e045275.html
+        quote: 'Rewards Certificates are only valid for purchases at participating T.J. Maxx, Marshalls, HomeGoods, Sierra, and Homesense stores'
+      - card: tjx-rewards-credit-card
+        url: https://apply.syf.com/cs/groups/public/documents/et_tcdoc/e045275.html
+        quote: 'Rewards Certificates have no cash value and may not be redeemed for cash or its equivalent'

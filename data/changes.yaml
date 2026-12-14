@@ -9,6 +9,9 @@
     - cause: addition
       currencies: [rei-rewards, kohls-rewards, nordy-club]
       summary: "These rewards can be spent only at REI, Kohl's, or Nordstrom and Nordstrom Rack, so they now count only on purchases there. Elsewhere the REI Co-op Mastercard, Kohl's Rewards Visa and Nordstrom Visa don't rank in answers from every card, Next card, Best setups or the score, and a wallet holding one sees what it earns and where it can be spent. No rate, credit or offer changed."
+    - cause: addition
+      currencies: [gap-encore, tjx-rewards]
+      summary: "Gap Encore points can be spent only at Gap Inc.'s brands, and TJX Rewards points only at T.J. Maxx, Marshalls, HomeGoods, Sierra and Homesense, so they now count only on purchases there. Elsewhere the Gap Encore Mastercard and TJX Rewards Platinum Mastercard don't rank in answers from every card, Next card, Best setups or the score. No rate, credit or offer changed."
     - cause: quote
       cards: [capital-one-kohls-rewards-visa, capital-one-kohls-card]
       field: source_urls

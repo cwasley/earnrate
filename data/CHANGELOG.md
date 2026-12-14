@@ -10,6 +10,8 @@ A row with room for only a figure shows what such a card earns and where its rew
 
 "rei.com" now finds REI, which answers took for an unknown store, so the REI Co-op Mastercard earns its REI rate there.
 
+Two more currencies from the cards added in 2026.12.14.1 are marked the same way: Gap Encore points (`gap-encore`, at Gap, Gap Factory, Old Navy, Banana Republic, Banana Republic Factory and Athleta: "Members can redeem their points on merchandise purchased from the Family of Brands" and "Points also can’t be used to make payments on an Encore Credit Card account.", [Encore credit card FAQ](https://www.gap.com/customer-service/encore-program-credit-card-faq?cid=1099006)) and TJX Rewards points (`tjx-rewards`, at T.J. Maxx, Marshalls, HomeGoods, Sierra and Homesense: "Rewards Certificates are only valid for purchases at participating T.J. Maxx, Marshalls, HomeGoods, Sierra, and Homesense stores" and "Rewards Certificates have no cash value and may not be redeemed for cash or its equivalent", [rewards terms](https://apply.syf.com/cs/groups/public/documents/et_tcdoc/e045275.html)). The Gap Encore Mastercard, which every-card answers had ranked first at clothing stores such as Nike (3%), and the TJX Rewards Platinum Mastercard no longer rank away from those stores. Disney Rewards Dollars aren't marked: they also pay back airline tickets bought with the card.
+
 ## 2026.12.14.1
 
 Fourteen new cards, from issuers earnrate already reads, chosen by how many people hold them, bringing the catalog to 126 cards. Each is modeled from its issuer's own pages, read on 2026-12-13, with quotes the weekly source check reads from now on.

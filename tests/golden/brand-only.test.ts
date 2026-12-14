@@ -27,7 +27,15 @@ const REI = 'capital-one-rei-co-op-mastercard'
 const KOHLS_VISA = 'capital-one-kohls-rewards-visa'
 const KOHLS_STORE = 'capital-one-kohls-card'
 const NORDSTROM_VISA = 'td-bank-nordstrom-visa'
-const BRAND_ONLY = [REI, KOHLS_VISA, KOHLS_STORE, NORDSTROM_VISA]
+const GAP_MASTERCARD = 'barclays-gap-encore-mastercard'
+const BRAND_ONLY = [
+  REI,
+  KOHLS_VISA,
+  KOHLS_STORE,
+  NORDSTROM_VISA,
+  GAP_MASTERCARD,
+  'tjx-rewards-platinum-mastercard',
+]
 // 1% cash back on everything outside its bonus categories.
 const ONE_PERCENT = 'amex-blue-cash-everyday'
 
@@ -98,6 +106,24 @@ describe('rewards spendable only at one brand count only on purchases there', ()
     expect(rec.decision?.cardId).toBe(REI)
     expect(rec.ranked[0]?.brandOnly).toBeUndefined()
   })
+
+  goldenTest(
+    'the Gap Encore Mastercard: left out at Nike, where it led every card at 3%; at Old Navy it earns 4% as before',
+    () => {
+      const ids = (store: string) =>
+        everyCard(store).ranked.map((r) => r.cardId)
+      expect(ids('Nike')).not.toContain(GAP_MASTERCARD)
+      const oldNavy = everyCard('Old Navy').ranked.find(
+        (r) => r.cardId === GAP_MASTERCARD,
+      )
+      expect(oldNavy?.effectiveReturnPct).toBeCloseTo(4)
+      const marshalls = everyCard('Marshalls').ranked.find(
+        (r) => r.cardId === 'tjx-rewards-platinum-mastercard',
+      )
+      expect(marshalls?.effectiveReturnPct).toBeCloseTo(5)
+      expect(ids('Target')).not.toContain('tjx-rewards-platinum-mastercard')
+    },
+  )
 
   goldenTest(
     'holding only the REI card, at Nike: it says what it earns and that its rewards are spendable only at REI',
