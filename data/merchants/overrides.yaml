@@ -54,7 +54,8 @@
   category: travel
 - id: aadvantage-cars
   name: AAdvantage Cars
-  aliases: [american airlines cars, aadvantage car rental]
+  aliases:
+    [american airlines cars, aadvantage car rental, aadvantage car rentals]
   domains: [aadvantagecars.com]
   category: travel
 - id: amex-travel

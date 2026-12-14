@@ -4,7 +4,7 @@ Every change to card rules, merchants, categories or currencies under `data/`. B
 
 ## 2026.12.13.2
 
-Two names for stores earnrate already knows. "Uber Eat" finds Uber Eats (`uber-eats`); it had matched Uber, the start of the name, so it was answered as a ride. "Wholefoods" as one word finds Whole Foods Market (`whole-foods`), which answers took for an unknown store. No rate, credit or offer changed.
+Three names for stores and travel sites earnrate already knows. "Uber Eat" finds Uber Eats (`uber-eats`); it had matched Uber, the start of the name, so it was answered as a ride. "Wholefoods" as one word finds Whole Foods Market (`whole-foods`), which answers took for an unknown store. "AAdvantage car rentals" finds AAdvantage Cars (`aadvantage-cars`), as "AAdvantage car rental" already did. No rate, credit or offer changed.
 
 ## 2026.12.13.1
 

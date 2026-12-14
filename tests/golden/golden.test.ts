@@ -6809,6 +6809,8 @@ describe('#55 names typed loosely, and a brand booked through a travel site', ()
     ['uber eats', 'uber-eats', 'dining'],
     ['uber', 'uber', 'transit.rideshare'],
     ['wholefoods', 'whole-foods', 'grocery.supermarket'],
+    ['AAdvantage car rentals', 'aadvantage-cars', 'travel'],
+    ['AAdvantage car rental', 'aadvantage-cars', 'travel'],
   ])('#55a "%s" is %s', (typed, id, category) => {
     const r = resolveMerchant(catalog, typed, null)
     expect([r.merchantId, r.category, r.confidence]).toEqual([
