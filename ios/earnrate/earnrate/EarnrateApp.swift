@@ -90,6 +90,7 @@ struct RootView: View {
                 Task {
                     await ApplePayLog.shared.process()
                     await model.checkForData()
+                    await model.lookForCopy()
                 }
             } else if scenePhase == .background {
                 OfferWatch.scheduleRefresh()
