@@ -77,9 +77,12 @@ export function countsAt(
 }
 
 // A card's valuation for one purchase, at `merchantIds`: brand-only rewards
-// away from their brand are worth nothing here, and `onlyAt` names where
-// they can be spent.
-export type PurchaseValuation = Valuation & { onlyAt: string[] | null }
+// away from their brand are worth nothing here, `onlyAt` names where they
+// can be spent and `brandCents` what each is worth there.
+export type PurchaseValuation = Valuation & {
+  onlyAt: string[] | null
+  brandCents: number | null
+}
 export function purchaseValuation(
   catalog: Catalog,
   wallet: Wallet,
@@ -89,12 +92,13 @@ export function purchaseValuation(
 ): PurchaseValuation {
   const valuation = cardValuation(catalog, wallet, card, alsoHeld)
   return countsAt(catalog, valuation.currency, merchantIds)
-    ? { ...valuation, onlyAt: null }
+    ? { ...valuation, onlyAt: null, brandCents: null }
     : {
         ...valuation,
         centsPerUnit: 0,
         range: null,
         onlyAt: brandOnlyAt(catalog, valuation.currency),
+        brandCents: valuation.centsPerUnit,
       }
 }
 

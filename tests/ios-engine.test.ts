@@ -625,7 +625,7 @@ describe('the iPhone app bridge', () => {
     const rows = w.sheet?.rows.filter((r) => r.cardId !== null) ?? []
     expect(rows.length).toBeGreaterThan(0)
     for (const r of rows) {
-      expect(r.rate).toBe('1.5x · REI only')
+      expect(r.rate).toBe('1.5% · REI only')
       expect(r.note ?? '').not.toMatch(/spent only/)
     }
     expect(w.sheet?.brandOnly).toEqual([

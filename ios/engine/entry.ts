@@ -1586,7 +1586,7 @@ function returnFigure(n: number, inLine = false): string {
 }
 
 // A held card's figure in a row: its rewards spendable only at another
-// brand read "1.5x · REI only" in place of "0%".
+// brand read "1.5% · REI only" in place of "0%".
 const rowFigure = (
   n: number,
   brandOnly: { short: string } | undefined,

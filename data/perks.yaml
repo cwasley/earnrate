@@ -1842,7 +1842,7 @@ brand_prices:
 # purchase there (`at`, merchant ids): anywhere else a card earning them is
 # ranked as earning nothing, and the answer says what it earns and where it
 # can be spent. Each card earning the currency quotes where they can be used.
-# `name` is the brand where a row has room for its rate only ("2x · Nordstrom
+# `name` is the brand where a row has room for its rate only ("2% · Nordstrom
 # only"), when its stores' names are too long.
 brand_only:
   - currency: rei-rewards

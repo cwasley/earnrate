@@ -19,8 +19,8 @@ describe('a return on the site', () => {
   })
 
   test('a held card whose rewards are spent at another brand reads what it earns there, not 0%, unless its fee costs money', () => {
-    const short = { short: '1.5x · REI only' }
-    expect(rowReturnText(0, short)).toBe('1.5x · REI only')
+    const short = { short: '1.5% · REI only' }
+    expect(rowReturnText(0, short)).toBe('1.5% · REI only')
     expect(rowReturnText(-3, short)).toBe('Costs 3%')
     expect(rowReturnText(2)).toBe('2%')
   })

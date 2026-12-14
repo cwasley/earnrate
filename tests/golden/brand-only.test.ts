@@ -143,7 +143,7 @@ describe('rewards spendable only at one brand count only on purchases there', ()
       expect(top?.brandOnly).toEqual({
         where: 'REI',
         figure: '1.5x REI Co-op Mastercard rewards, spendable only at REI',
-        short: '1.5x · REI only',
+        short: '1.5% · REI only',
       })
       expect(top?.warnings).toEqual([])
       expect(text.match(/spendable only at REI/g)).toHaveLength(2)
@@ -161,11 +161,29 @@ describe('rewards spendable only at one brand count only on purchases there', ()
       const { rec, text } = ask(wallet([REI, ONE_PERCENT]), 'Nike', 50)
       expect(rec.decision?.cardId).toBe(ONE_PERCENT)
       expect(rec.ranked.map((r) => r.cardId)).toEqual([ONE_PERCENT, REI])
-      expect(text).toMatch(/2\. REI Co-op Mastercard +1\.5x · REI only\n/)
+      expect(text).toMatch(/2\. REI Co-op Mastercard +1\.5% · REI only\n/)
       expect(text).not.toMatch(/(?<![\d.])0%/)
       expect(recommendationPhrases(rec).ranked[1]?.returnText).toBe(
-        '1.5x · REI only',
+        '1.5% · REI only',
       )
+    },
+  )
+
+  goldenTest(
+    "the Gap Encore Mastercard and a 1% cash card, at Target: the Gap card's row reads 1% · Gap only (5 points at 0.2¢), never 5x, while its reason keeps the points it earns",
+    () => {
+      const { rec, text } = ask(wallet([GAP_MASTERCARD, ONE_PERCENT]), 'Target')
+      const gap = rec.ranked.find((r) => r.cardId === GAP_MASTERCARD)
+      expect(gap?.rate).toBe(5)
+      expect(gap?.brandOnly?.short).toBe('1% · Gap only')
+      expect(gap?.brandOnly?.figure).toMatch(/^5x Gap Encore points, spendable/)
+      expect(text).toMatch(/Gap Encore Mastercard +1% · Gap only\n/)
+      expect(text).not.toMatch(/5x · Gap/)
+      expect(
+        recommendationPhrases(rec).ranked[
+          rec.ranked.findIndex((r) => r.cardId === GAP_MASTERCARD)
+        ]?.returnText,
+      ).toBe('1% · Gap only')
     },
   )
 
@@ -241,7 +259,7 @@ describe('rewards spendable only at one brand count only on purchases there', ()
         where: 'Nordstrom or Nordstrom Rack',
         figure:
           '2x Nordy Club points, spendable only at Nordstrom or Nordstrom Rack',
-        short: '2x · Nordstrom only',
+        short: '2% · Nordstrom only',
       })
     },
   )
@@ -256,15 +274,15 @@ describe('rewards spendable only at one brand count only on purchases there', ()
       const everything = alone.rows.find((r) => r.label === 'Everything else')
       expect(everything?.cardId).toBe(REI)
       expect(everything?.effectiveReturnPct).toBe(0)
-      expect(everything?.brandOnly).toEqual({ short: '1.5x · REI only' })
+      expect(everything?.brandOnly).toEqual({ short: '1.5% · REI only' })
       expect(formatCheatSheet(alone, catalog)).not.toMatch(/(?<![\d.])0%/)
       expect(
         sheetPhrases(alone).rows.find((r) => r.label === 'Everything else')
           ?.returnText,
-      ).toBe('1.5x · REI only')
+      ).toBe('1.5% · REI only')
       expect(
         mixed.rows.find((r) => r.label === 'Abroad')?.brandOnly?.short,
-      ).toBe('1.5x · REI only')
+      ).toBe('1.5% · REI only')
       expect(everything?.note).toBeNull()
       expect(alone.brandOnly).toEqual([
         'REI Co-op Mastercard rewards can be spent only at REI.',

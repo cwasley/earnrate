@@ -1092,7 +1092,7 @@ export const CheatSheetSchema = z.object({
       // The travel site the rate needs ("Chase Travel"), when it's site-only.
       via: z.string().optional(),
       // Its card's rewards can be spent only at another brand: `short` is
-      // the row's figure ("1.5x · REI only"), as `returnText` says it.
+      // the row's figure ("1.5% · REI only"), as `returnText` says it.
       brandOnly: z.object({ short: z.string() }).optional(),
     }),
   ),

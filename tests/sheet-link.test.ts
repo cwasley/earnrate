@@ -164,7 +164,7 @@ describe('a sent cheat sheet', () => {
         ? ''
         : rowReturnText(r.effectiveReturnPct, r.brandOnly),
     )
-    expect(figures).toContain('1.5x · REI only')
+    expect(figures).toContain('1.5% · REI only')
     expect(figures).not.toContain('0%')
     expect(sheet.brandOnly).toEqual([
       'REI Co-op Mastercard rewards can be spent only at REI.',

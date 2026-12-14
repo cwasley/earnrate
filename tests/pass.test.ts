@@ -243,7 +243,7 @@ describe('the cheat-sheet pass', () => {
           ).strip,
       )
       .filter((r) => r.rate.includes(' only'))
-    expect(rows.map((r) => r.rate)).toContain('2x · Nordstrom only')
+    expect(rows.map((r) => r.rate)).toContain('2% · Nordstrom only')
     // The card column starts at 122 and the rate ends 14 in from the edge.
     const room = STRIP.width - 14 - 122
     for (const r of rows)

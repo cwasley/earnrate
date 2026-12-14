@@ -1174,6 +1174,7 @@ function toRanked(
             ),
             short: brandOnlyShort(
               evaluation.best.rate,
+              valuation.brandCents ?? 0,
               brandOnlyBrand(catalog, valuation.currency) ??
                 brandOnlyWhere(catalog, valuation.onlyAt),
             ),

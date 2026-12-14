@@ -743,9 +743,10 @@ export const brandOnlyFigure = (earn: string, where: string) =>
   `${earn}, spendable only at ${where}`
 
 // A row's figure for such a card, where a row has room for its rate only:
-// "1.5x · REI only".
-export const brandOnlyShort = (rate: number, brand: string) =>
-  `${num(rate)}x · ${brand} only`
+// what it's worth at the brand, "1% · Gap only" for 5x at 0.2¢ a point, so
+// a points multiplier never reads as a percent back.
+export const brandOnlyShort = (rate: number, cents: number, brand: string) =>
+  `${pct(rate * cents)} · ${brand} only`
 
 // The brand in a row's figure: its `name` in data/perks.yaml, else its
 // stores' names.

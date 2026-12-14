@@ -8,7 +8,7 @@ export const returnText = (n: number) =>
   costs(n) ? `Costs ${pct(-n)}` : pct(n)
 
 // A held card's return in a row, with rewards spendable only at another
-// brand said as "1.5x · REI only" in place of "0%".
+// brand said as "1.5% · REI only" in place of "0%".
 export const rowReturnText = (n: number, brandOnly?: { short: string }) =>
   rankedFigure(n, brandOnly, returnText)
 
