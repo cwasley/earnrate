@@ -244,6 +244,9 @@ export type CheatSheetRow = {
   // The travel site its card's rate needs, by its short name ("Chase
   // Travel"), for surfaces with no room for the note's reminder.
   via?: string
+  // Its card's rewards can be spent only at another brand: `short` is the
+  // row's figure in place of "0%" (`rankedFigure`).
+  brandOnly?: { short: string }
 }
 
 export type CheatSheet = {
@@ -355,6 +358,7 @@ export function cheatSheet(
           .filter((t) => t !== undefined)
           .join(' ') || null,
       ...(site ? { via: site.via } : {}),
+      ...(top?.brandOnly ? { brandOnly: { short: top.brandOnly.short } } : {}),
     }
   })
   const abroad = abroadRow(catalog, wallet, date)
@@ -531,6 +535,7 @@ function abroadRow(
         allCharge && top?.foreignFee
           ? allChargeAbroadText(top.foreignFee, top.effectiveReturnPct)
           : (top?.warnings[0] ?? null),
+      ...(top?.brandOnly ? { brandOnly: { short: top.brandOnly.short } } : {}),
     },
     top: top === undefined ? [] : [top],
     ranked: rec.ranked,

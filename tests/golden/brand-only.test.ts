@@ -14,7 +14,9 @@ import {
 } from '../../src/engine/simulate.ts'
 import { brandOnlyText } from '../../src/engine/text.ts'
 import { walletScore } from '../../src/engine/wallet-score.ts'
+import { formatCheatSheet } from '../../src/format/cheat-sheet.ts'
 import { formatRecommendation } from '../../src/format/recommendation.ts'
+import { recommendationPhrases, sheetPhrases } from '../../src/mcp/phrases.ts'
 import { resolvePlace } from '../../src/merchants/resolve.ts'
 import type { Catalog } from '../../src/schema/catalog.ts'
 import { WalletSchema, type Wallet } from '../../src/schema/wallet.ts'
@@ -109,6 +111,7 @@ describe('rewards spendable only at one brand count only on purchases there', ()
       expect(top?.brandOnly).toEqual({
         where: 'REI',
         figure: '1.5x REI Co-op Mastercard rewards, spendable only at REI',
+        short: '1.5x · REI only',
       })
       expect(top?.warnings).toContain(brandOnlyText('REI'))
       expect(text).toContain(
@@ -118,11 +121,19 @@ describe('rewards spendable only at one brand count only on purchases there', ()
     },
   )
 
-  goldenTest('the REI card and a 1% cash card, at Nike: the cash card', () => {
-    const { rec } = ask(wallet([REI, ONE_PERCENT]), 'Nike', 50)
-    expect(rec.decision?.cardId).toBe(ONE_PERCENT)
-    expect(rec.ranked.map((r) => r.cardId)).toEqual([ONE_PERCENT, REI])
-  })
+  goldenTest(
+    "the REI card and a 1% cash card, at Nike: the cash card, and the REI card's row says what it earns and where, not 0%",
+    () => {
+      const { rec, text } = ask(wallet([REI, ONE_PERCENT]), 'Nike', 50)
+      expect(rec.decision?.cardId).toBe(ONE_PERCENT)
+      expect(rec.ranked.map((r) => r.cardId)).toEqual([ONE_PERCENT, REI])
+      expect(text).toMatch(/2\. REI Co-op Mastercard +1\.5x · REI only\n/)
+      expect(text).not.toMatch(/(?<![\d.])0%/)
+      expect(recommendationPhrases(rec).ranked[1]?.returnText).toBe(
+        '1.5x · REI only',
+      )
+    },
+  )
 
   goldenTest('the REI card and a 1% cash card, at REI: the REI card', () => {
     const { rec } = ask(wallet([REI, ONE_PERCENT]), 'REI', 50)
@@ -151,6 +162,7 @@ describe('rewards spendable only at one brand count only on purchases there', ()
         where: 'Nordstrom or Nordstrom Rack',
         figure:
           '2x Nordy Club points, spendable only at Nordstrom or Nordstrom Rack',
+        short: '2x · Nordstrom only',
       })
     },
   )
@@ -165,6 +177,15 @@ describe('rewards spendable only at one brand count only on purchases there', ()
       const everything = alone.rows.find((r) => r.label === 'Everything else')
       expect(everything?.cardId).toBe(REI)
       expect(everything?.effectiveReturnPct).toBe(0)
+      expect(everything?.brandOnly).toEqual({ short: '1.5x · REI only' })
+      expect(formatCheatSheet(alone, catalog)).not.toMatch(/(?<![\d.])0%/)
+      expect(
+        sheetPhrases(alone).rows.find((r) => r.label === 'Everything else')
+          ?.returnText,
+      ).toBe('1.5x · REI only')
+      expect(
+        mixed.rows.find((r) => r.label === 'Abroad')?.brandOnly?.short,
+      ).toBe('1.5x · REI only')
       expect(everything?.note).toBe(brandOnlyText('REI'))
       expect(alone.assumptions.join(' ')).not.toMatch(/0¢/)
     },

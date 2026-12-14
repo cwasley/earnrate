@@ -6,6 +6,7 @@ import {
   costMark,
   costVerdict,
   returnText,
+  rowReturnText,
   rowWarning,
   sheetNote,
 } from '../site/app/return-text.ts'
@@ -15,6 +16,13 @@ describe('a return on the site', () => {
     expect(returnText(-1.5)).toBe('Costs 1.5%')
     expect(returnText(2)).toBe('2%')
     expect(returnText(0)).toBe('0%')
+  })
+
+  test('a held card whose rewards are spent at another brand reads what it earns there, not 0%, unless its fee costs money', () => {
+    const short = { short: '1.5x · REI only' }
+    expect(rowReturnText(0, short)).toBe('1.5x · REI only')
+    expect(rowReturnText(-3, short)).toBe('Costs 3%')
+    expect(rowReturnText(2)).toBe('2%')
   })
 
   test("a row's dollar figure that costs money is marked, so it isn't shown in the reward color", () => {

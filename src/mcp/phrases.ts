@@ -6,7 +6,7 @@ import {
   capitalize,
   costsFigure,
   gainYearText,
-  returnFigure,
+  rankedFigure,
   twoYearText,
 } from '../engine/text.ts'
 import type { Recommendation } from '../engine/types.ts'
@@ -31,14 +31,12 @@ export const PROTECTIONS_ON_FILE_NOTE =
 // "Costs 1%" rather than printing -1 itself.
 
 const withReturnText = <
-  T extends { effectiveReturnPct: number; brandOnly?: { figure: string } },
+  T extends { effectiveReturnPct: number; brandOnly?: { short: string } },
 >(
   r: T,
 ) => ({
   ...r,
-  returnText: r.brandOnly
-    ? capitalize(r.brandOnly.figure)
-    : returnFigure(r.effectiveReturnPct),
+  returnText: rankedFigure(r.effectiveReturnPct, r.brandOnly),
 })
 
 export const recommendationPhrases = <R extends Recommendation>(rec: R) => ({
@@ -69,7 +67,9 @@ export const sheetPhrases = (sheet: CheatSheet) => ({
   rows: sheet.rows.map((r) => ({
     ...r,
     returnText:
-      r.effectiveReturnPct === null ? null : returnFigure(r.effectiveReturnPct),
+      r.effectiveReturnPct === null
+        ? null
+        : rankedFigure(r.effectiveReturnPct, r.brandOnly),
   })),
 })
 

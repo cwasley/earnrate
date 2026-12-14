@@ -7,6 +7,7 @@ export {
   costVerdict,
   returnCostMark,
   returnText,
+  rowReturnText,
   rowWarning,
   sheetNote,
 } from './return-text.ts'

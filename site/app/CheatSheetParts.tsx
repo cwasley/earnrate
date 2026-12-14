@@ -4,7 +4,7 @@ import type { CheatSheet } from '../../src/engine/cheat-sheet.ts'
 import { localToday } from '../../src/engine/periods.ts'
 import type { Wallet } from '../../src/schema/wallet.ts'
 import { encodeSheet, sendable } from '../sheet/link.ts'
-import { returnText, shortName } from './format.ts'
+import { rowReturnText, shortName } from './format.ts'
 import { passForm, PASS_NOTE, PASS_URL } from './pass-request.ts'
 import { passDiffers, PASS_VALUES_NOTE } from './pass-values.ts'
 import { prefersDark, savePicture } from './picture.ts'
@@ -45,7 +45,7 @@ export function WalletPass({ wallet }: { wallet: Wallet }) {
 // Drawn and encoded within the tap: Safari opens the share sheet only while
 // the tap is fresh.
 function saveSheet(sheet: CheatSheet) {
-  const blob = cheatSheetImage(sheet, shortName, returnText, prefersDark())
+  const blob = cheatSheetImage(sheet, shortName, rowReturnText, prefersDark())
   if (!blob) return
   void savePicture(blob, sheetPictureFile(sheet.quarter), { share: true })
 }

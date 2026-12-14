@@ -1782,6 +1782,8 @@ brand_prices:
 # purchase there (`at`, merchant ids): anywhere else a card earning them is
 # ranked as earning nothing, and the answer says what it earns and where it
 # can be spent. Each card earning the currency quotes where they can be used.
+# `name` is the brand where a row has room for its rate only ("2x · Nordstrom
+# only"), when its stores' names are too long.
 brand_only:
   - currency: rei-rewards
     at: [rei]
@@ -1803,6 +1805,7 @@ brand_only:
         quote: 'Your rewards balance will be converted and issued in $5 Kohl’s Cash increments'
   - currency: nordy-club
     at: [nordstrom, nordstrom-rack]
+    name: Nordstrom
     evidence:
       - card: td-bank-nordstrom-visa
         url: https://www.nordstrom.com/browse/nordy-club/terms-conditions

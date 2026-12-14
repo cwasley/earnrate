@@ -35,7 +35,7 @@ import { CardArt } from './CardArt.tsx'
 import {
   costVerdict,
   returnCostMark,
-  returnText,
+  rowReturnText,
   rowWarning,
   shortName,
 } from './format.ts'
@@ -309,7 +309,7 @@ export function WalletAnswer({
                     class="rate"
                     data-cost={returnCostMark(r.effectiveReturnPct)}
                   >
-                    {returnText(r.effectiveReturnPct)}
+                    {rowReturnText(r.effectiveReturnPct, r.brandOnly)}
                   </span>
                 )}
               </div>

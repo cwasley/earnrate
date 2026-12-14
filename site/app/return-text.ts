@@ -1,4 +1,4 @@
-import { dollarsAndCents, pct } from '../../src/engine/text.ts'
+import { dollarsAndCents, pct, rankedFigure } from '../../src/engine/text.ts'
 
 const costs = (n: number) => Math.round(n * 100) < 0
 
@@ -6,6 +6,11 @@ const costs = (n: number) => Math.round(n * 100) < 0
 // taken) said in words as the iPhone app says it: "Costs 1.5%".
 export const returnText = (n: number) =>
   costs(n) ? `Costs ${pct(-n)}` : pct(n)
+
+// A held card's return in a row, with rewards spendable only at another
+// brand said as "1.5x · REI only" in place of "0%".
+export const rowReturnText = (n: number, brandOnly?: { short: string }) =>
+  rankedFigure(n, brandOnly, returnText)
 
 // `data-cost` on a row's whole-dollar figure that reads "Costs $40", so it
 // isn't shown in the reward color.

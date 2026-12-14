@@ -79,7 +79,9 @@ import {
   creditOwnRateText,
   creditThenText,
   currencyName,
+  brandOnlyBrand,
   brandOnlyFigure,
+  brandOnlyShort,
   brandOnlyText,
   brandOnlyWhere,
   earnText,
@@ -1172,6 +1174,11 @@ function toRanked(
             figure: brandOnlyFigure(
               earnText(catalog, evaluation.best.rate, valuation.currency),
               brandOnlyWhere(catalog, valuation.onlyAt),
+            ),
+            short: brandOnlyShort(
+              evaluation.best.rate,
+              brandOnlyBrand(catalog, valuation.currency) ??
+                brandOnlyWhere(catalog, valuation.onlyAt),
             ),
           },
         }),

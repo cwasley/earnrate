@@ -71,7 +71,7 @@ import {
   issuerName,
   issuers,
   membershipName,
-  returnText,
+  rowReturnText,
   sheetNote,
   shortName,
 } from './format.ts'
@@ -179,7 +179,7 @@ function CheatSheet({ wallet }: { wallet: Wallet }) {
               >
                 {row.effectiveReturnPct === null
                   ? ''
-                  : returnText(row.effectiveReturnPct)}
+                  : rowReturnText(row.effectiveReturnPct, row.brandOnly)}
               </span>
             </li>
           )

@@ -242,6 +242,9 @@ export const BrandPricesSchema = z.strictObject({
 export const BrandOnlySchema = z.strictObject({
   currency: CurrencyId,
   at: z.array(KebabId).min(1), // merchant ids
+  // The brand's name where a row has room for its rate only ("Nordstrom"),
+  // when its stores' names are too long for that.
+  name: z.string().min(1).optional(),
   evidence: z
     .array(
       z.strictObject({

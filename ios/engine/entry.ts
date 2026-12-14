@@ -361,6 +361,7 @@ import {
   costsFigure,
   dollarsAndCents,
   earnsWords,
+  rankedFigure,
   returnWords,
   roundCents,
   categoryAs,
@@ -1583,6 +1584,14 @@ function returnFigure(n: number, inLine = false): string {
   return `${inLine ? 'costs' : 'Costs'} ${pct(-n)}`
 }
 
+// A held card's figure in a row: its rewards spendable only at another
+// brand read "1.5x · REI only" in place of "0%".
+const rowFigure = (
+  n: number,
+  brandOnly: { short: string } | undefined,
+  inLine = false,
+): string => rankedFigure(n, brandOnly, (x) => returnFigure(x, inLine))
+
 // What one purchase earns beside its return: a cost reads as a plain
 // amount, since the return beside it already says "Costs".
 const earnedFigure = (n: number | null) =>
@@ -1647,8 +1656,8 @@ function yourRow(
     rate:
       leads && r.credit?.left != null
         ? creditLeftFigure(r.credit.left, r.credit.called)
-        : returnFigure(r.effectiveReturnPct),
-    earned: leads ? null : earnedFigure(r.earned),
+        : rowFigure(r.effectiveReturnPct, r.brandOnly),
+    earned: leads || r.brandOnly ? null : earnedFigure(r.earned),
     tag:
       enrollable.has(r.cardId) && r.credit?.left != null
         ? creditLeftFigure(r.credit.left, r.credit.called)
@@ -3416,7 +3425,7 @@ function sheetRows(
       rate:
         row.effectiveReturnPct === null
           ? ''
-          : returnFigure(row.effectiveReturnPct),
+          : rowFigure(row.effectiveReturnPct, row.brandOnly),
       note: item ? row.note : null,
       condition: item ? rowCondition(c, item, row) : null,
       fee: fee === null || fee === 0 ? null : travelFee(fee).fee,
@@ -6531,7 +6540,7 @@ function situationRows(
         ? `${narrowName(c, abroad.cardId)} · ${
             abroad.effectiveReturnPct < -EPSILON
               ? `${returnFigure(abroad.effectiveReturnPct, true)} abroad`
-              : pct(abroad.effectiveReturnPct)
+              : rowFigure(abroad.effectiveReturnPct, abroad.brandOnly)
           }`
         : null,
       art: abroad ? artOf(abroad.cardId) : null,
@@ -6677,7 +6686,7 @@ function travelRow(
   const fee = travelFee(card.foreign_transaction_fee)
   return {
     card: cardRow(r.cardId, held),
-    rate: returnFigure(r.effectiveReturnPct),
+    rate: rowFigure(r.effectiveReturnPct, r.brandOnly),
     ...fee,
     kinds: kinds.flatMap(({ label, ranked }) => {
       const k = ranked.find((x) => x.cardId === r.cardId)
@@ -8160,8 +8169,8 @@ export function widgets(request: { wallet?: unknown; today?: string }): {
           row.effectiveReturnPct === null
             ? ['', '']
             : [
-                returnFigure(row.effectiveReturnPct),
-                returnFigure(row.effectiveReturnPct, true),
+                rowFigure(row.effectiveReturnPct, row.brandOnly),
+                rowFigure(row.effectiveReturnPct, row.brandOnly, true),
               ]
         return {
           label: row.label,
@@ -8788,7 +8797,11 @@ export function nearby(request: {
       if (pick)
         card = {
           name: shortName(pick.cardId),
-          rate: returnFigure(pick.effectiveReturnPct, true),
+          rate: rowFigure(
+            pick.effectiveReturnPct,
+            rec.ranked.find((r) => r.cardId === pick.cardId)?.brandOnly,
+            true,
+          ),
           art: artOf(pick.cardId),
         }
       else if (why !== '') note = `${NONE_OF_YOURS} ${why}`
@@ -9140,6 +9153,7 @@ function arrivalRate(
   place: MerchantResolution,
 ): string {
   const n = r.effectiveReturnPct
+  if (r.brandOnly && n >= -EPSILON) return r.brandOnly.figure
   const back =
     n >= -EPSILON ? `${pct(Math.max(n, 0))} back` : returnFigure(n, true)
   const card = cardOf(r.cardId)

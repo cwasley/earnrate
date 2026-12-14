@@ -742,6 +742,30 @@ export const brandOnlyWhere = (catalog: Catalog, at: readonly string[]) =>
 export const brandOnlyFigure = (earn: string, where: string) =>
   `${earn}, spendable only at ${where}`
 
+// A row's figure for such a card, where a row has room for its rate only:
+// "1.5x · REI only".
+export const brandOnlyShort = (rate: number, brand: string) =>
+  `${num(rate)}x · ${brand} only`
+
+// The brand in a row's figure: its `name` in data/perks.yaml, else its
+// stores' names.
+export function brandOnlyBrand(
+  catalog: Catalog,
+  currency: string,
+): string | null {
+  const b = catalog.perks?.brand_only?.find((x) => x.currency === currency)
+  return b ? (b.name ?? brandOnlyWhere(catalog, b.at)) : null
+}
+
+// A ranked card's row figure: "2%", "Costs 1%" (or the surface's own
+// `figure`), or, for rewards spendable only at another brand, its short
+// figure in place of "0%".
+export const rankedFigure = (
+  n: number,
+  brandOnly?: { short: string } | null,
+  figure: (n: number) => string = returnFigure,
+) => (brandOnly && !costsBelowZero(n) ? brandOnly.short : figure(n))
+
 // Said with a card ranked away from its brand, whose rewards count nothing
 // toward the ranking there.
 export const brandOnlyText = (where: string) =>

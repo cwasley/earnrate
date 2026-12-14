@@ -10,7 +10,7 @@ import {
   dollarsAndCents,
   money,
   pct,
-  returnFigure,
+  rankedFigure,
   confidenceText,
   backWords,
   rowDollars,
@@ -36,7 +36,7 @@ const label = (c: RankedCard | ExcludedCard) => c.checkoutLabel ?? c.cardName
 const figure = (c: RankedCard) =>
   c.leadsOnCredit && c.credit?.left != null
     ? creditLeftFigure(c.credit.left, c.credit.called)
-    : returnFigure(c.effectiveReturnPct)
+    : rankedFigure(c.effectiveReturnPct, c.brandOnly)
 
 function header(
   catalog: Catalog,
