@@ -3,7 +3,7 @@
 # changed a term after earnrate had recorded the old value correctly; see
 # src/schema/changes.ts for the fields.
 
-- version: '2026.12.14.3'
+- version: '2026.12.14.4'
   date: 2026-12-14
   changes:
     - cause: addition
@@ -21,6 +21,18 @@
       merchants: [rei]
       field: domains
       summary: 'rei.com finds REI, which answers took for an unknown store, so the REI Co-op Mastercard earns its REI rate there. No rates, credits or offers changed.'
+
+- version: '2026.12.14.3'
+  date: 2026-12-14
+  changes:
+    - cause: addition
+      cards:
+        [
+          amex-delta-skymiles-gold-business,
+          amex-delta-skymiles-platinum-business,
+          amex-delta-skymiles-reserve-business,
+        ]
+      summary: 'The three Delta SkyMiles business cards from American Express are new: Gold Business, Platinum Business and Reserve Business. Answers for Delta, hotels, transit, shipping and other business spending can now name them, and the weekly source check reads their pages.'
 
 - version: '2026.12.14.2'
   date: 2026-12-14

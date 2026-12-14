@@ -2,7 +2,7 @@
 
 Every change to card rules, merchants, categories or currencies under `data/`. Bump `data/VERSION` (`YYYY.MM.DD`, plus `.N` for a second release on the same day) and add a section here in the same commit, with the same release's entries in `data/changes.yaml` (the structured record, each change tagged by cause). Each row cites the issuer page the new value came from.
 
-## 2026.12.14.3
+## 2026.12.14.4
 
 Rewards that can be spent only at one store's brand now count only on purchases there. Three currencies are marked in `data/perks.yaml` (`brand_only`), each quoted from its cards' own pages: REI Co-op Mastercard rewards (`rei-rewards`, at REI: "REI Co-op Mastercard Rewards are not available via cash or check." and "your rewards can be redeemed as they're earned at REI, online or in-store", [card page](https://www.capitalone.com/credit-cards/rei/)), Kohl's Rewards (`kohls-rewards`, at Kohl's: "Your rewards balance will be converted and issued in $5 Kohl’s Cash increments", [card page](https://www.capitalone.com/credit-cards/kohls/), and "All issued Kohl’s Cash coupons can be redeemed at a Kohl’s store or online only during their stated redemption window.", [Kohl's Rewards terms](https://www.kohls.com/feature/rewards-terms.jsp), now a source of both Kohl's cards) and Nordy Club points (`nordy-club`, at Nordstrom and Nordstrom Rack: Notes are "redeemed to make a purchase in store and online at Nordstrom, Nordstrom Local, Nordstrom Rack, and Last Chance" and "Points and Notes have no cash value, cannot be exchanged for cash or credit", [Nordy Club terms](https://www.nordstrom.com/browse/nordy-club/terms-conditions)). Anywhere else, the REI Co-op Mastercard, Kohl's Rewards Visa and Nordstrom Visa no longer rank in answers from every card, Next card, Best setups, the score or the cheat sheet; a wallet holding one sees what it earns and that its rewards can be spent only at that store, ranked below any card that earns cash or points spendable anywhere. At REI, Kohl's, Nordstrom and Nordstrom Rack nothing changes. My Best Buy points aren't marked: Citi's page says they also redeem for "gift cards to top merchants". Welcome offers are still counted at face value. No rate, credit or offer changed.
 
@@ -11,6 +11,18 @@ A row with room for only a figure shows what such a card's rewards are worth at 
 "rei.com" now finds REI, which answers took for an unknown store, so the REI Co-op Mastercard earns its REI rate there.
 
 Two more currencies from the cards added in 2026.12.14.1 are marked the same way: Gap Encore points (`gap-encore`, at Gap, Gap Factory, Old Navy, Banana Republic, Banana Republic Factory and Athleta: "Points can only be used toward purchases of merchandise in-store or online at Old Navy, Old Navy Outlet, Gap" and "Points also can’t be used to make payments on an Encore Credit Card account.", [Encore credit card FAQ](https://www.gap.com/customer-service/encore-program-credit-card-faq?cid=1099006)) and TJX Rewards points (`tjx-rewards`, at T.J. Maxx, Marshalls, HomeGoods, Sierra and Homesense: "Rewards Certificates are only valid for purchases at participating T.J. Maxx, Marshalls, HomeGoods, Sierra, and Homesense stores" and "Rewards Certificates have no cash value and may not be redeemed for cash or its equivalent", [rewards terms](https://apply.syf.com/cs/groups/public/documents/et_tcdoc/e045275.html)). The Gap Encore Mastercard, which every-card answers had ranked first at clothing stores such as Nike (3%), and the TJX Rewards Platinum Mastercard no longer rank away from those stores. Disney Rewards Dollars aren't marked: they also pay back airline tickets bought with the card.
+
+## 2026.12.14.3
+
+The three Delta SkyMiles business cards from American Express, bringing the catalog to 144 cards. Each was read from Amex's own card page and terms on 2026-12-13.
+
+- Delta SkyMiles Gold Business (`amex-delta-skymiles-gold-business`): 2 miles on Delta, at restaurants, and on U.S. shipping and U.S. advertising (the first $50,000 a year each), $0 the first year then $150 ([terms](https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/delta-skymiles-gold/73754-9-0#offer-terms)).
+- Delta SkyMiles Platinum Business (`amex-delta-skymiles-platinum-business`): 3 miles on Delta and at hotels booked directly, 1.5 on transit, U.S. shipping and single purchases of $5,000 or more (the first $100,000 a year across the three), $350 ([terms](https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/delta-skymiles-platinum/73773-9-0#offer-terms)).
+- Delta SkyMiles Reserve Business (`amex-delta-skymiles-reserve-business`): 3 miles on Delta, 1.5 on transit, U.S. shipping and U.S. office supply stores, $650 ([terms](https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/delta-skymiles-reserve/73819-9-0#offer-terms)). Its 1.5 miles on everything after $150,000 in a calendar year can't be held yet.
+
+Their Delta Stays, Resy and rideshare credits, the Gold Business card's $200 flight credit after $10,000 a year, the Reserve Business card's unlimited Sky Club access after $75,000 a year, and their perks (checked bags, companion certificates, lounges) are recorded too.
+
+The American Express Green Card was also on the list to add, but its page on Amex's site now leads to the list of all cards, so there were no terms to read it from.
 
 ## 2026.12.14.2
 

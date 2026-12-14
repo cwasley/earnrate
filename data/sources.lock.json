@@ -3117,6 +3117,65 @@
         "a2c6abb382dc4912",
         "a526fe82af760ce4"
       ]
+    },
+    "https://www.americanexpress.com/en-us/business/credit-cards/delta-skymiles-gold/": {
+      "checked": "2026-12-14",
+      "lines": [
+        "7c6ab886626f73e4",
+        "976471ff09334a35"
+      ]
+    },
+    "https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/delta-skymiles-gold/73754-9-0": {
+      "checked": "2026-12-14",
+      "lines": [
+        "4db3311144b50bb6",
+        "56f120e8a90bf874",
+        "657e66482d5fbf9c",
+        "76fc301f7d67aafb",
+        "9e5fa8fd9b4a79f5",
+        "aa33b464ae841679",
+        "f1e53528aba8b6a2",
+        "fbda5ba221ced42f"
+      ]
+    },
+    "https://www.americanexpress.com/en-us/business/credit-cards/delta-skymiles-platinum/": {
+      "checked": "2026-12-14",
+      "lines": [
+        "66ed7be6a7d03a76"
+      ]
+    },
+    "https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/delta-skymiles-platinum/73773-9-0": {
+      "checked": "2026-12-14",
+      "lines": [
+        "494d991774bf392b",
+        "4db3311144b50bb6",
+        "56f120e8a90bf874",
+        "657e66482d5fbf9c",
+        "76fc301f7d67aafb",
+        "9985ed28acd35d21",
+        "aa33b464ae841679",
+        "f1e53528aba8b6a2",
+        "fbda5ba221ced42f"
+      ]
+    },
+    "https://www.americanexpress.com/en-us/business/credit-cards/delta-skymiles-reserve/": {
+      "checked": "2026-12-14",
+      "lines": [
+        "659d3a2526e46b8b"
+      ]
+    },
+    "https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/delta-skymiles-reserve/73819-9-0": {
+      "checked": "2026-12-14",
+      "lines": [
+        "050922484db41cb7",
+        "4db3311144b50bb6",
+        "56f120e8a90bf874",
+        "657e66482d5fbf9c",
+        "76fc301f7d67aafb",
+        "aa33b464ae841679",
+        "f1e53528aba8b6a2",
+        "fbda5ba221ced42f"
+      ]
     }
   }
 }
