@@ -7008,3 +7008,27 @@ describe('#60 the renewal to-do says when it booked a line direct', () => {
     },
   )
 })
+
+describe('#61 a named card that comes out behind still says what it booked direct', () => {
+  goldenTest(
+    '#61a Amex Platinum alone beside Freedom Flex: the booked-direct line is in the notes',
+    () => {
+      const r = compareOffers(
+        catalog,
+        WalletSchema.parse({ cards: [{ id: 'chase-freedom-flex' }] }),
+        {
+          kind: 'any',
+          business: false,
+          noAnnualFee: false,
+          includeHeld: false,
+          only: ['amex-platinum'],
+        },
+        '2026-12-12',
+      )
+      expect(r.offers[0]?.plan?.twoYears ?? 0).toBeLessThan(0)
+      expect(r.notes).toContain(
+        'Where a card adds more with flights booked direct, its figure counts them that way, without the 5% Freedom Flex earns through Chase Travel.',
+      )
+    },
+  )
+})

@@ -424,10 +424,12 @@ export function compareOffers(
 
   const cardName = (id: string) =>
     catalog.cards.find((c) => c.id === id)?.name ?? id
-  // Only where a card ranked ahead was counted that way.
+  // Only where a card ranked ahead, or one named, was counted that way.
   const direct = directBookingListText(
     offers.flatMap((o) =>
-      (o.plan?.twoYears ?? 0) > 0 ? (bookedDirect.get(o.cardId) ?? []) : [],
+      only !== null || (o.plan?.twoYears ?? 0) > 0
+        ? (bookedDirect.get(o.cardId) ?? [])
+        : [],
     ),
   )
   const notes = [
