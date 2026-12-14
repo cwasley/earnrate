@@ -54,7 +54,19 @@ private struct NextCardList: View {
                     .buttonStyle(AccentButtonStyle())
                 }
             } else if let next {
-                list(next)
+                ScrollViewReader { reader in
+                    list(next)
+                        .onAppear {
+                            #if DEBUG
+                            // `-EarnrateOpen next:situations`: scrolled to Times to switch cards.
+                            guard model.screenshotDetail == "situations" else { return }
+                            Task {
+                                try? await Task.sleep(for: .seconds(1))
+                                reader.scrollTo("situations", anchor: .top)
+                            }
+                            #endif
+                        }
+                }
             } else if let failure {
                 LoadFailed(title: model.home?.failed.answer ?? "", message: failure) {
                     self.failure = nil
@@ -150,6 +162,7 @@ private struct NextCardList: View {
                 SectionTitle(next.situationsTitle)
             }
             .surfaceRows()
+            .id("situations")
 
             Section {
                 if let empty = next.empty {
@@ -632,19 +645,52 @@ private struct SituationRow: View {
         }
     }
 
+    // A trip: "Abroad:" before the card, the country's flag in its place
+    // while abroad.
+    private var lead: String? {
+        guard let lead = row.lead else { return nil }
+        return AbroadMode.shared.on ? (AbroadMode.shared.flag ?? lead) : lead
+    }
+
     private var lines: some View {
-        VStack(alignment: .leading, spacing: 3) {
-            Text(row.title)
-                .font(.body.weight(.semibold))
-            if let value = row.value {
-                HStack(spacing: 6) {
-                    if let art = row.art, !size.isAccessibilitySize {
-                        CardArtView(art: art, width: 22)
+        HStack(alignment: .center, spacing: 8) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(row.title)
+                    .font(.body.weight(.semibold))
+                if let value = row.value {
+                    if size.isAccessibilitySize {
+                        Text([lead, value].compactMap { $0 }.joined(separator: " "))
+                            .font(.subheadline)
+                            .foregroundStyle(Color.inkSecondary)
+                        if let rate = row.rate {
+                            Text(rate)
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(.tint)
+                        }
+                    } else {
+                        HStack(spacing: 6) {
+                            if let lead {
+                                Text(lead)
+                                    .font(.subheadline)
+                                    .foregroundStyle(Color.inkSecondary)
+                            }
+                            if let art = row.art {
+                                CardArtView(art: art, width: 22)
+                            }
+                            Text(value)
+                                .font(.subheadline)
+                                .foregroundStyle(Color.inkSecondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
                     }
-                    Text(value)
-                        .font(.subheadline)
-                        .foregroundStyle(Color.inkSecondary)
                 }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if let rate = row.rate, !size.isAccessibilitySize {
+                Text(rate)
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(.tint)
+                    .fixedSize()
             }
         }
         .accessibilityElement(children: .combine)

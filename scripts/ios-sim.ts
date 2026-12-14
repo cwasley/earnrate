@@ -79,7 +79,7 @@ export type Screen = {
   wait?: number
 }
 
-type WalletName = 'empty' | 'one' | 'nine' | 'smoke'
+type WalletName = 'empty' | 'one' | 'nine' | 'smoke' | 'trip'
 
 // Every screen `-EarnrateOpen` reaches (AppModel.openForScreenshot), with
 // the welcome a fresh install shows.
@@ -129,6 +129,11 @@ export const SCREENS: Screen[] = [
   { name: 'setups-pairs', open: 'setups:pairs', wait: 12 },
   { name: 'big', open: 'big' },
   { name: 'travel', open: 'travel' },
+  { name: 'trip-abroad', open: 'travel', wallet: 'trip', wait: 8 },
+  { name: 'trip-us', open: 'travel:us', wallet: 'trip', wait: 8 },
+  { name: 'trip-there', open: 'travel:there', wallet: 'trip', wait: 8 },
+  { name: 'trip-none', open: 'travel', wallet: 'empty', wait: 12 },
+  { name: 'trip-none-us', open: 'travel:us', wallet: 'empty', wait: 12 },
   { name: 'protection-phone', open: 'protection:phone' },
   { name: 'protection-rental', open: 'protection:rental' },
   { name: 'bills', open: 'bills' },
@@ -490,12 +495,21 @@ function daysAgo(n: number): string {
 }
 
 // `nine` is wallet.example.yaml; `smoke` adds cards whose screens differ (a
-// tracked welcome bonus, a hotel card's free night, a $695-fee card). Any
-// other name is a wallet JSON file.
+// tracked welcome bonus, a hotel card's free night, a $695-fee card); `trip`
+// is the trip page mockups' four cards. Any other name is a wallet JSON file.
 export async function wallet(name: string): Promise<Wallet | null> {
   if (name === 'empty') return null
   if (name === 'one')
     return WalletSchema.parse({ cards: [{ id: 'amex-gold' }] })
+  if (name === 'trip')
+    return WalletSchema.parse({
+      cards: [
+        { id: 'sofi-unlimited-2' },
+        { id: 'amex-gold' },
+        { id: 'chase-sapphire-preferred' },
+        { id: 'chase-freedom-flex' },
+      ],
+    })
   if (name !== 'nine' && name !== 'smoke')
     return WalletSchema.parse(JSON.parse(readFileSync(name, 'utf8')))
   const nine = await loadWallet(path.join(ROOT, 'wallet.example.yaml'))
@@ -1004,7 +1018,7 @@ const HELP = `Usage: node scripts/ios-sim.ts <command> …   (<phone>: 17e, 18pm
   backup <phone> <dir>            copy the app's data and app-group containers, appearance, text size, location access
   restore <phone> <dir>           put them back
   look <phone> [--appearance light|dark] [--size default|xxxl|ax1…ax5]
-  open <phone> [<screen>] [--wallet empty|one|nine|smoke|<file.json>]
+  open <phone> [<screen>] [--wallet empty|one|nine|smoke|trip|<file.json>]
                                   relaunch on a debug screen (-EarnrateOpen); no screen opens the app as it is
   shot <phone> <file.png>         screenshot
   shutdown <phone>
