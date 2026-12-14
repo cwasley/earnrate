@@ -1093,26 +1093,26 @@
     },
     "td-bank-nordstrom-credit-card": {
       "offers": {
-        "passed": "2026-12-12",
-        "hash": "05e90df78f86e320",
-        "by": "automatic"
+        "passed": "2026-12-14",
+        "hash": "0223b64f97ad7f5d",
+        "by": "hand"
       },
       "full": {
-        "passed": "2026-12-12",
-        "hash": "6e91192cd566c415",
-        "by": "browser"
+        "passed": "2026-12-14",
+        "hash": "46d6b839f159881e",
+        "by": "hand"
       }
     },
     "td-bank-nordstrom-visa": {
       "offers": {
-        "passed": "2026-12-12",
-        "hash": "05e90df78f86e320",
-        "by": "automatic"
+        "passed": "2026-12-14",
+        "hash": "0223b64f97ad7f5d",
+        "by": "hand"
       },
       "full": {
-        "passed": "2026-12-12",
-        "hash": "ce2b0400ada6de08",
-        "by": "browser"
+        "passed": "2026-12-14",
+        "hash": "9d131109d64b0845",
+        "by": "hand"
       }
     },
     "td-bank-target-circle-card": {
