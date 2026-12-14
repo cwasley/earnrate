@@ -242,3 +242,34 @@
   sources:
     - https://www.nordstrom.com/browse/nordy-club/terms-conditions
     - https://www.nordstrom.com/browse/nordy-club
+
+- id: world-of-hyatt
+  name: World of Hyatt points
+  value_cents: 1.0
+  range: [1.0, 1.65]
+  note: Hyatt publishes no general cash value for points. 1.0¢ is a conservative default, below every published valuation, since Hyatt's award chart gets far more from a point than other hotel programs. 1.65¢ is TPG's December 2026 valuation.
+  sources:
+    - https://thepointsguy.com/loyalty-programs/monthly-valuations/
+
+- id: disney-rewards-dollars
+  name: Disney Rewards Dollars
+  value_cents: 1.0
+  note: Each Rewards Dollar is worth $1 toward Disney goods and services in the U.S., on a Disney Rewards Redemption Card at most U.S. Disney locations or as a Pay Yourself Back statement credit for purchases from the past 90 days at select U.S. Disney locations, DisneyStore.com, DisneyPlus.com, Hulu.com, Stream.ESPN.com and airline tickets bought with the card. They can't be taken as cash, and don't expire while the account is open.
+  sources:
+    - https://asset.chase.com/content/dam/card/rulesregulations/en/RPC0044_0474_0553.pdf
+    - https://creditcards.chase.com/rewards-credit-cards/disney/inspire
+
+- id: gap-encore
+  name: Gap Encore points
+  value_cents: 0.2
+  note: 500 points make a $1 reward, spendable at Gap Inc.'s brands. Points expire if the member doesn't earn or use any within 12 months.
+  sources:
+    - https://www.gap.com/customer-service/encore-program?cid=1099008
+    - https://www.gap.com/customer-service/encore-program-credit-card-faq?cid=1099006
+
+- id: tjx-rewards
+  name: TJX Rewards points
+  value_cents: 1.0
+  note: Every 1,000 points become a $10 Rewards Certificate, spendable at T.J. Maxx, Marshalls, HomeGoods, Sierra and Homesense. Certificates expire two years after issue and can't buy TJX gift cards; points don't expire while the program runs.
+  sources:
+    - https://apply.syf.com/cs/groups/public/documents/et_tcdoc/e045275.html

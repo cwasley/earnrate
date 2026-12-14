@@ -1729,3 +1729,70 @@
   aliases: [fanduel sports, bally sports]
   category: streaming
   note: "On U.S. Bank's Altitude streaming list. For sports betting, FanDuel's own charges aren't streaming."
+
+# Stores the cards added 2026-12-13 name, as their issuers name them.
+- id: amazon-business
+  name: Amazon Business
+  domains: [business.amazon.com]
+  category: online_retail
+  note: Amazon's store for business accounts. The U.S. Bank Amazon business cards pay their Amazon rate here.
+- id: aws
+  name: Amazon Web Services
+  aliases: [aws]
+  domains: [aws.amazon.com]
+  category: software
+  note: Amazon's cloud services. The U.S. Bank Amazon business cards pay their Amazon rate here.
+- id: walmart-gas
+  name: Walmart Fuel Station
+  aliases: [walmart gas, walmart fuel, walmart gas station]
+  category: gas.superstore
+  note: Walmart-branded gas stations. Murphy USA stations in Walmart parking lots are a separate company.
+- id: homesense
+  name: Homesense
+  aliases: [home sense]
+  domains: [us.homesense.com]
+  category: other
+  ambiguity:
+    may_code_as: [department_store]
+    note: "Homesense is T.J. Maxx's off-price home furnishings store. It may not count as a department store, so check your statement before counting on a department store bonus there."
+- id: walt-disney-world
+  name: Walt Disney World Resort
+  aliases:
+    [
+      walt disney world,
+      disney world,
+      wdw,
+      magic kingdom,
+      epcot,
+      "disney's hollywood studios",
+      "disney's animal kingdom",
+    ]
+  domains: [disneyworld.disney.go.com]
+  category: entertainment.amusement_parks
+- id: disneyland-resort
+  name: Disneyland Resort
+  aliases: [disneyland, disney california adventure]
+  domains: [disneyland.disney.go.com]
+  category: entertainment.amusement_parks
+- id: disney-store
+  name: Disney Store
+  aliases: [shopdisney, shop disney, disney store app]
+  domains: [disneystore.com]
+  category: toy_store
+- id: aulani
+  name: Aulani, A Disney Resort & Spa
+  aliases: [aulani, aulani disney resort]
+  category: travel.hotels
+- id: adventures-by-disney
+  name: Adventures by Disney
+  domains: [adventuresbydisney.com]
+  category: travel
+- id: gap-factory
+  name: Gap Factory
+  aliases: [gap outlet]
+  domains: [gapfactory.com]
+  category: clothing
+- id: banana-republic-factory
+  name: Banana Republic Factory
+  aliases: [banana republic outlet]
+  category: clothing
