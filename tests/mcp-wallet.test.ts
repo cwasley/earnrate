@@ -764,6 +764,20 @@ describe('wallet setup', () => {
     expect(text(gas)).toMatch(/2% picks: gas stations and EV charging\./)
   })
 
+  test('update_card names enrolled when a credit is passed as activated', async () => {
+    const client = await connect(
+      await walletCopy('cards:\n  - id: chase-sapphire-reserve\n'),
+    )
+    const result = await client.callTool({
+      name: 'update_card',
+      arguments: { cardId: 'chase-sapphire-reserve', activated: ['doordash'] },
+    })
+    expect(result.isError).toBe(true)
+    expect(text(result)).toContain(
+      "'doordash' is a credit on chase-sapphire-reserve, not a rule: mark it with enrolled.",
+    )
+  })
+
   test("update_card's picks say a saved BofA tier's rate, and the card's own without one", async () => {
     const picked = async (memberships: string) => {
       const client = await connect(
