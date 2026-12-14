@@ -108,6 +108,8 @@ describe('the trip page', () => {
       plain: "You're abroad",
       bestTitle: 'Your best card here',
       packTitle: 'Also in your pocket',
+      line: null,
+      through: null,
     })
     expect(t.modeLineOn).toBe('Every answer in the app counts foreign fees.')
   })

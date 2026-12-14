@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import { loadCatalog } from '../../src/data/load.ts'
 import { recommend, ABROAD } from '../../src/engine/recommend.ts'
-import { tripPlan, type TripPlan } from '../../src/engine/trip.ts'
+import { tripPlan, tripReminder, type TripPlan } from '../../src/engine/trip.ts'
 import { categoryResolution } from '../../src/merchants/resolve.ts'
 import { WalletSchema, type Wallet } from '../../src/schema/wallet.ts'
 
@@ -508,6 +508,35 @@ describe('#59 the trip page', () => {
       })
       expect(coverage(capital, 'car_rental')?.where).toBe('in the Bahamas')
       expect(capital.title).toBe('Bahamas · Mar 12 – Mar 22, 2027')
+    },
+  )
+
+  goldenTest(
+    "#59q the morning before: abroad, the cards to pack and the backup; in the U.S., the card to rent with and the one for dining; only the person's cards",
+    () => {
+      expect(tripReminder(plan(wallet(SAMPLE), 'JP', JAPAN_DATES))).toEqual({
+        title: 'Japan tomorrow',
+        body: 'Pack SoFi Unlimited 2% and Amex Gold. Chase Sapphire Preferred is your backup.',
+        line: 'Japan tomorrow: pack SoFi Unlimited 2% and Amex Gold. Chase Sapphire Preferred is your backup.',
+      })
+      expect(
+        tripReminder(
+          plan(wallet(SAMPLE), 'GB', JAPAN_DATES, { name: 'U.K.', the: true }),
+        )?.title,
+      ).toBe('The U.K. tomorrow')
+      expect(tripReminder(plan(wallet(SAMPLE), 'US', JAPAN_DATES))).toEqual({
+        title: 'Your trip tomorrow',
+        body: 'Rent the car with Chase Sapphire Preferred for its primary coverage. Amex Gold for dining.',
+        line: 'Your trip tomorrow: rent the car with Chase Sapphire Preferred for its primary coverage. Amex Gold for dining.',
+      })
+      expect(
+        tripReminder(plan(wallet(['sofi-unlimited-2']), 'JP', JAPAN_DATES))
+          ?.body,
+      ).toBe('Pack SoFi Unlimited 2%.')
+      const freedom = tripReminder(
+        plan(wallet(['chase-freedom-flex']), 'US', JAPAN_DATES),
+      )
+      expect(freedom?.body).toMatch(/^Rent the car with Chase Freedom Flex/)
     },
   )
 })

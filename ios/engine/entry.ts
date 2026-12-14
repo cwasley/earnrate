@@ -102,6 +102,7 @@ import { feeLegend as legendOf, morePerks } from '../../src/format/fee-bar.ts'
 import {
   TRIP_KINDS,
   tripPlan,
+  tripReminder,
   type TripBooking,
   type TripCard,
   type TripCoverage,
@@ -507,6 +508,15 @@ import {
   cardColor,
 } from '../../src/format/card-art.ts'
 import { cardText } from '../../src/format/card-text.ts'
+import {
+  COMMON_TRIPS,
+  COUNTRIES,
+  countryOf as tripCountry,
+  flagOf,
+  placeWords as tripPlaceWords,
+  US_TRIP,
+  type Country,
+} from '../../src/engine/countries.ts'
 import {
   recordedText,
   subscriptionCredit,
@@ -3232,6 +3242,9 @@ function paceOf(
 }
 
 export type WalletHome = {
+  // Above the rest of the to-do: a trip saved on this phone, from two weeks
+  // before it leaves; it opens the trip page.
+  trip: TripTodo | null
   todoTitle: string
   todoShown: number // rows shown before "N more"
   todoMore: string | null
@@ -3440,6 +3453,7 @@ export function walletHome(request: {
   wallet?: unknown
   today?: string
   spending?: unknown
+  trip?: unknown // the trip saved on this phone (`TripInput`)
 }): WalletHome {
   const c = loaded()
   const today = request.today ?? localToday()
@@ -3470,6 +3484,7 @@ export function walletHome(request: {
     },
     settings: 'Settings',
     problems,
+    trip: tripTodo(request.trip, today),
     reminderOffer: null,
     changes:
       wallet && wallet.cards.length > 0
@@ -6732,7 +6747,14 @@ function travelRow(
 
 // International travel: the person's best card abroad, which of theirs
 // charge a foreign fee, and every card with none.
-export function travel(request: { wallet?: unknown; today?: string }): Travel {
+export function travel(request: {
+  wallet?: unknown
+  today?: string
+  // The trip saved on this phone, if any (`TripInput`).
+  trip?: unknown
+  // The country the phone is in, while abroad mode has one from location.
+  here?: unknown
+}): Travel {
   const c = loaded()
   const today = request.today ?? localToday()
   const wallet = usableWallet(request.wallet)
@@ -6773,7 +6795,14 @@ export function travel(request: { wallet?: unknown; today?: string }): Travel {
     moreLabel: more.length > 0 ? showMoreText(more.length) : null,
     howTitle: TRAVEL.howTitle,
     how: [...TRAVEL.how, TRAVEL.values, ...(mine?.assumptions ?? [])],
-    trip: tripScreen(c, wallet, held, today),
+    trip: tripScreen(
+      c,
+      wallet,
+      held,
+      today,
+      savedTrip(request.trip, today),
+      typeof request.here === 'string' ? tripCountry(request.here) : null,
+    ),
   }
 }
 
@@ -6860,10 +6889,61 @@ export type TripScreen = {
   abroadLabel: string
   usLabel: string
   // Over the page while the switch is on: the app puts the country's name
-  // for {country}, or shows `plain` when it has none.
-  there: { named: string; plain: string; bestTitle: string; packTitle: string }
+  // for {country}, or shows `plain` when it has none. `line` and `through`,
+  // when set, say it already: where the phone or the trip is, and the trip's
+  // last day while it's on.
+  there: {
+    named: string
+    plain: string
+    bestTitle: string
+    packTitle: string
+    line: string | null
+    through: string | null
+  }
+  // The trip saved on this phone, shown in its own way ('abroad' or 'us');
+  // with none, `addDates` opens the sheet.
+  saved: TripSavedView | null
+  addDates: string
+  edit: string
+  // Under the switch while a trip abroad is saved and the switch is off.
+  modeAuto: string | null
+  sheet: TripSheet
   abroad: TripState
   us: TripState
+}
+
+export type TripSavedView = {
+  way: 'abroad' | 'us'
+  country: string
+  flag: string
+  line: string // "Japan · Mar 12 to 22"
+  from: string
+  to: string
+  remind: boolean
+  now: boolean // today is one of its days
+}
+
+export type TripCountryView = { code: string; name: string; flag: string }
+
+export type TripSheet = {
+  title: string
+  done: string
+  cancel: string
+  where: string
+  more: string
+  moreTitle: string
+  when: string
+  leave: string
+  back: string
+  remind: string
+  remindLine: string
+  remindOff: string
+  openSettings: string
+  kept: string
+  remove: string
+  removeAsk: string
+  common: TripCountryView[] // the U.S. first
+  all: TripCountryView[] // every other place, by name
 }
 
 const TRIP = {
@@ -6876,6 +6956,33 @@ const TRIP = {
     bestTitle: 'Your best card here',
     packTitle: 'Also in your pocket',
   },
+  in: (place: string) => `You're in ${place}`,
+  through: (day: string) => `through ${day}`,
+  addDates: 'Add dates',
+  edit: 'Edit',
+  modeAuto: (where: string) => closed(`Comes on by itself ${where}`),
+  sheet: {
+    title: 'Trip dates',
+    done: 'Done',
+    cancel: 'Cancel',
+    where: 'Where',
+    more: 'More',
+    moreTitle: 'Where to?',
+    when: 'When',
+    leave: 'Leave',
+    back: 'Back',
+    remind: 'Remind me the day before',
+    remindLine: 'One line in the 9 am digest',
+    remindOff: 'Notifications for earnrate are off in the Settings app.',
+    openSettings: 'Open Settings',
+    kept: 'Kept on this phone.',
+    remove: 'Remove trip',
+    removeAsk: 'Remove this trip?',
+  },
+  todoTitle: (place: string) => `Your trip to ${place}`,
+  todoWhen: (days: number) =>
+    days === 1 ? 'Starts tomorrow' : `Starts in ${String(days)} days`,
+  todoThrough: (day: string) => `Through ${day}`,
   pairTitle: 'Best cards abroad',
   pairNote: 'Every card',
   packTitle: 'Also pack',
@@ -7066,25 +7173,264 @@ function tripScreen(
   wallet: Wallet | null,
   held: Set<string>,
   today: string,
+  trip: SavedTrip | null,
+  here: Country | null,
 ): TripScreen {
-  const plan = (country: string) =>
+  const plan = (
+    country: string,
+    place: Country | null = null,
+    dates: { from: string; to: string } | null = null,
+  ) =>
     tripPlan(c, {
       wallet,
       country,
       today,
-      dates: null,
-      place: null,
+      dates,
+      place: place === null ? null : { name: place.name, the: place.the },
       nameOf: (id) => narrowName(c, id),
     })
+  const away = trip !== null && trip.country.code !== US_TRIP.code
+  const dates = trip === null ? null : { from: trip.from, to: trip.to }
+  // Abroad: the phone's own country when location knows it, for rental
+  // coverage there; else the trip's, with its dates.
+  const abroadPlan =
+    here !== null && here.code !== US_TRIP.code
+      ? plan(
+          here.code,
+          here,
+          away && trip.country.code === here.code ? dates : null,
+        )
+      : away
+        ? plan(trip.country.code, trip.country, dates)
+        : plan(ABROAD)
+  const usPlan = trip !== null && !away ? plan('US', null, dates) : plan('US')
+  const now = trip !== null && trip.from <= today && today <= trip.to
+  const thereAt =
+    here !== null && here.code !== US_TRIP.code
+      ? here
+      : away && now
+        ? trip.country
+        : null
   return {
     title: TRIP.title,
     abroadLabel: TRIP.abroadLabel,
     usLabel: TRIP.usLabel,
-    there: TRIP.there,
-    abroad: tripState(plan(ABROAD), held, []),
-    us: tripState(plan('US'), held, [TRAVEL.values]),
+    there: {
+      ...TRIP.there,
+      line: thereAt === null ? null : TRIP.in(tripPlaceWords(thereAt)),
+      through: away && now ? TRIP.through(monthDay(trip.to)) : null,
+    },
+    saved:
+      trip === null
+        ? null
+        : {
+            way: away ? 'abroad' : 'us',
+            country: trip.country.code,
+            flag: flagOf(trip.country.code),
+            line: `${trip.country.name} · ${tripWhen(trip.from, trip.to, today)}`,
+            from: trip.from,
+            to: trip.to,
+            remind: trip.remind,
+            now,
+          },
+    addDates: TRIP.addDates,
+    edit: TRIP.edit,
+    modeAuto: away ? TRIP.modeAuto(`in ${tripPlaceWords(trip.country)}`) : null,
+    sheet: tripSheet(),
+    abroad: tripState(abroadPlan, held, []),
+    us: tripState(usPlan, held, [TRAVEL.values]),
   }
 }
+
+// ---------------------------------------------------------------------------
+// The trip saved on this phone (Swift's `TripStore`): a place, its leave and
+// back days and whether to remind the morning before. Never in the wallet.
+
+export type TripInput = {
+  country: string
+  from: string // YYYY-MM-DD, the day it leaves
+  to: string // YYYY-MM-DD, the day it's back
+  remind: boolean
+}
+
+type SavedTrip = {
+  country: Country
+  from: string
+  to: string
+  remind: boolean
+}
+
+const DAY = /^\d{4}-\d{2}-\d{2}$/
+
+// The saved trip, while it's still ahead or under way. One that's over (the
+// day after its back day), names no place earnrate knows, or ends before it
+// starts reads as none: the sheet never saves such dates, and the page
+// never throws over them.
+export function savedTrip(raw: unknown, today: string): SavedTrip | null {
+  if (typeof raw !== 'object' || raw === null) return null
+  const t = raw as Partial<TripInput>
+  if (
+    typeof t.country !== 'string' ||
+    typeof t.from !== 'string' ||
+    typeof t.to !== 'string' ||
+    !DAY.test(t.from) ||
+    !DAY.test(t.to) ||
+    t.to < t.from ||
+    t.to < today
+  )
+    return null
+  const country = tripCountry(t.country)
+  if (country === null) return null
+  return { country, from: t.from, to: t.to, remind: t.remind === true }
+}
+
+const MONTHS = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+]
+
+// "Mar 22".
+const monthDay = (date: string) =>
+  `${MONTHS[Number(date.slice(5, 7)) - 1] ?? ''} ${String(Number(date.slice(8, 10)))}`
+
+// "Mar 12 to 22", "Mar 28 to Apr 3", "Dec 28 to Jan 3, 2028": a year only
+// where it isn't today's, said once at the end when both share it.
+export function tripWhen(from: string, to: string, today: string): string {
+  const year = today.slice(0, 4)
+  const fromYear = from.slice(0, 4)
+  const toYear = to.slice(0, 4)
+  const tail = (y: string) => (y === year ? '' : `, ${y}`)
+  if (from === to) return `${monthDay(from)}${tail(toYear)}`
+  const start = `${monthDay(from)}${fromYear === toYear ? '' : tail(fromYear)}`
+  const end =
+    from.slice(0, 7) === to.slice(0, 7)
+      ? String(Number(to.slice(8, 10)))
+      : monthDay(to)
+  return `${start} to ${end}${tail(toYear)}`
+}
+
+const countryView = (c: Country): TripCountryView => ({
+  code: c.code,
+  name: c.name,
+  flag: flagOf(c.code),
+})
+
+function tripSheet(): TripSheet {
+  return {
+    ...TRIP.sheet,
+    common: [
+      US_TRIP,
+      ...COMMON_TRIPS.flatMap((code) => tripCountry(code) ?? []),
+    ].map(countryView),
+    all: COUNTRIES.map(countryView),
+  }
+}
+
+// My wallet's To do row for a saved trip, from two weeks before it leaves
+// through its back day; a tap opens the trip page.
+export type TripTodo = {
+  flag: string
+  title: string // "Your trip to Japan"
+  detail: string // "Mar 12 to 22"
+  when: string // "Starts in 12 days", "Through Mar 22"
+}
+
+export const TRIP_TODO_DAYS = 14
+
+function tripTodo(raw: unknown, today: string): TripTodo | null {
+  const trip = savedTrip(raw, today)
+  if (trip === null || addDays(trip.from, -TRIP_TODO_DAYS) > today) return null
+  return {
+    flag: flagOf(trip.country.code),
+    title: TRIP.todoTitle(tripPlaceWords(trip.country)),
+    detail: tripWhen(trip.from, trip.to, today),
+    when:
+      trip.from > today
+        ? TRIP.todoWhen(daysBetween(today, trip.from))
+        : TRIP.todoThrough(monthDay(trip.to)),
+  }
+}
+
+// The one reminder, the morning before the trip leaves: what the trip
+// page says to pack or rent with, from the saved cards. Its id ends with
+// the leave day, as every reminder's must (the app forgets arrived ids by
+// it); new dates or a new place are a new reminder.
+function tripMorning(
+  c: Catalog,
+  wallet: Wallet,
+  raw: unknown,
+  today: string,
+): (ReminderMorning & { line: string }) | null {
+  const trip = savedTrip(raw, today)
+  if (trip === null || !trip.remind) return null
+  const on = addDays(trip.from, -1)
+  if (on < today) return null
+  const words = tripReminder(
+    tripPlan(c, {
+      wallet,
+      country: trip.country.code,
+      dates: { from: trip.from, to: trip.to },
+      place: { name: trip.country.name, the: trip.country.the },
+      today,
+      nameOf: (id) => narrowName(c, id),
+    }),
+  )
+  if (words === null) return null
+  const id = `trip-${trip.country.code}-${trip.from}`
+  return {
+    id,
+    on,
+    items: [id],
+    title: words.title,
+    card: null,
+    body: words.body,
+    cardId: null,
+    focus: null,
+    opens: 'trip',
+    line: words.line,
+  }
+}
+
+// The trip's line joins the morning's other reminders as one notification:
+// its title, its line, then the others in a line of their own; a tap opens
+// the to-do, where the trip has its row too.
+function withTrip(
+  mornings: ReminderMorning[],
+  trip: (ReminderMorning & { line: string }) | null,
+): ReminderMorning[] {
+  if (trip === null) return mornings
+  const { line: _, ...alone } = trip
+  const same = mornings.find((m) => m.on === trip.on)
+  if (same === undefined)
+    return [...mornings, alone].sort((a, b) => a.on.localeCompare(b.on))
+  const also = `${same.title.charAt(0).toLowerCase()}${same.title.slice(1)}${same.card === null ? '' : ` (${same.card})`}`
+  return mornings.map((m) =>
+    m === same
+      ? {
+          ...m,
+          items: [...m.items, trip.id],
+          title: trip.title,
+          card: null,
+          body: `${trip.body}\n${TRIP_ALSO(also)}`,
+          cardId: null,
+          focus: null,
+          opens: 'todo' as const,
+        }
+      : m,
+  )
+}
+
+const TRIP_ALSO = (what: string) => `Also: ${what}.`
 
 export type ProtectionCard = {
   card: CardRow
@@ -10666,6 +11012,11 @@ export function reminders(request: {
   today?: string
   spending?: unknown
   sent?: unknown // ids of reminders that already arrived
+  // The trip saved on this phone (`TripInput`): its one reminder joins the
+  // mornings when it asks for one.
+  trip?: unknown
+  // False when only the trip's reminder is on, not the deadlines'.
+  deadlines?: boolean
 }): {
   reminders: Reminder[]
   mornings: ReminderMorning[]
@@ -10686,6 +11037,10 @@ export function reminders(request: {
           .map(stableReminderId)
       : [],
   )
+  const trip = tripMorning(c, wallet, request.trip, today)
+  const tripDue = trip !== null && !sent.has(trip.id) ? trip : null
+  if (request.deadlines === false)
+    return { reminders: [], mornings: withTrip([], tripDue) }
   const { shortName } = names()
   const labels = new Map<string, string>()
   const oneBalance = new Map<string, CreditState>()
@@ -10796,7 +11151,7 @@ export function reminders(request: {
     .slice(0, REMINDERS_KEPT)
   return {
     reminders: list,
-    mornings: reminderMornings(list, labels, oneBalance),
+    mornings: withTrip(reminderMornings(list, labels, oneBalance), tripDue),
   }
 }
 
@@ -10811,7 +11166,7 @@ export type ReminderMorning = {
   body: string
   cardId: string | null
   focus: TodoRow['focus']
-  opens: TodoRow['opens'] | 'todo'
+  opens: TodoRow['opens'] | 'todo' | 'trip'
 }
 
 // Past about this many characters a notification's title is cut on the
