@@ -2387,6 +2387,35 @@ describe('reminders for picks at the bank and activations that count late', () =
     ).toEqual([])
   })
 
+  test('an activation reminder an earlier build sent stays sent when a place\'s name has "and" in it', () => {
+    const renamed = structuredClone(catalog)
+    for (const k of renamed.categories)
+      if (k.id === 'dining') k.name = 'Bars and nightclubs'
+    for (const m of renamed.merchants.seed)
+      if (m.id === 'american-red-cross') m.name = 'Red Cross'
+    useCatalog(renamed)
+    try {
+      expect(
+        walletHome({ wallet: flex, today: '2026-12-12' })
+          .todo.filter((t) => t.focus === 'activations')
+          .map((t) => t.title),
+      ).toEqual([
+        'Activate bonus: grocery stores, Red Cross, bars and nightclubs',
+      ])
+      expect(
+        reminders({
+          wallet: flex,
+          today: '2026-12-12',
+          sent: [
+            'activate-chase-freedom-flex-Activate bonus: grocery stores, Red Cross and 1 more-2026-12-14',
+          ],
+        }).mornings.map((m) => m.on),
+      ).toEqual(['2026-12-15', '2027-03-11'])
+    } finally {
+      useCatalog(catalog)
+    }
+  })
+
   test('a morning with one thing to tell reads as that thing, never "1 things due"', () => {
     const wallet = {
       version: 1,
