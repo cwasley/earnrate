@@ -1029,6 +1029,25 @@ describe('the iPhone app bridge', () => {
     expect(JSON.stringify(summit)).not.toMatch(/'[a-z0-9-]+'/)
   })
 
+  test('activating a credit as if it were a rule names the credit and card, never their ids', () => {
+    const wallet = {
+      version: 1,
+      memberships: [],
+      valuations: {},
+      cards: [{ id: 'chase-sapphire-reserve' }],
+    }
+    const refused = editCard({
+      wallet,
+      id: 'chase-sapphire-reserve',
+      edit: { activate: { rule: 'stubhub', on: true } },
+      today,
+    })
+    expect(refused.ok).toBe(false)
+    const error = refused.ok ? '' : refused.error
+    expect(error).toMatch(/^The .*StubHub.* credit on .*Sapphire Reserve/)
+    expect(error).not.toMatch(/'[a-z0-9-]+'|chase-sapphire-reserve/)
+  })
+
   test('a month with no day saves nothing', () => {
     const wallet = walletWith(['amex-gold'])
     expect(

@@ -2037,6 +2037,22 @@ export const enrollCreditRow = (named: string, s: CreditSetup = ENROLLED) =>
       }
     : { text: `${verbOn(s.verb)} ${named}`, button: capitalize(s.verb) }
 
+// Card settings' reminder for credits marked used that pay only once set up,
+// a sentence per way they're set up: "Remember to activate StubHub and
+// Peloton with Chase. Activate DashPass for DoorDash and DoorDash groceries."
+export const setUpReminder = (
+  groups: { setup: CreditSetup; names: string[] }[],
+  issuer: string,
+) =>
+  groups
+    .map(({ setup, names }, i) => {
+      const { text } = enrollCreditRow(listed(names), setup)
+      const step =
+        setup.with === null ? `${text} with ${issuer}${eachYear(setup)}` : text
+      return i === 0 ? `Remember to ${lowerFirst(step)}.` : `${step}.`
+    })
+    .join(' ')
+
 // A listed credit that needs setting up with the issuer first (choosing the
 // airline an airline fee credit pays on): enrolling there is a choice, not a
 // button, so the to-do says what the credit pays on. One that comes with a
