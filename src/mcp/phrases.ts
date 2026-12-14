@@ -30,16 +30,25 @@ export const PROTECTIONS_ON_FILE_NOTE =
 // zero, from the same functions the text answers use, so a client shows
 // "Costs 1%" rather than printing -1 itself.
 
-const withReturnText = <T extends { effectiveReturnPct: number }>(r: T) => ({
+const withReturnText = <
+  T extends { effectiveReturnPct: number; brandOnly?: { figure: string } },
+>(
+  r: T,
+) => ({
   ...r,
-  returnText: returnFigure(r.effectiveReturnPct),
+  returnText: r.brandOnly
+    ? capitalize(r.brandOnly.figure)
+    : returnFigure(r.effectiveReturnPct),
 })
 
 export const recommendationPhrases = <R extends Recommendation>(rec: R) => ({
   ...rec,
   decision: rec.decision && {
     ...rec.decision,
-    returnText: capitalize(backWords(rec.decision.effectiveReturnPct)),
+    returnText: capitalize(
+      rec.ranked.find((r) => r.cardId === rec.decision?.cardId)?.brandOnly
+        ?.figure ?? backWords(rec.decision.effectiveReturnPct),
+    ),
   },
   ranked: rec.ranked.map(withReturnText),
 })

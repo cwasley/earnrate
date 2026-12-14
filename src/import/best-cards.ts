@@ -26,7 +26,7 @@ import {
 } from '../engine/simulate.ts'
 import { categoryUnranked, roundCents } from '../engine/text.ts'
 import type { MerchantResolution } from '../engine/types.ts'
-import { cardValuation } from '../engine/valuation.ts'
+import { cardValuation, countsAt } from '../engine/valuation.ts'
 import type { Card } from '../schema/card.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import type { Wallet } from '../schema/wallet.ts'
@@ -156,7 +156,10 @@ function replay(
       if (!raw || !usableAt(card, p.merchant)) continue
       const held = withCurrentPicks(card, raw, p.date)
       const rate = evaluateCard(card, held, ctx).best.rate
-      const earned = Math.round(p.amount * rate * (cents[i] ?? 0)) / 100
+      const here = countsAt(catalog, card.currency, ctx.merchantIds)
+      const earned = here
+        ? Math.round(p.amount * rate * (cents[i] ?? 0)) / 100
+        : 0
       if (!best || earned > best.earned + EPSILON) best = { i, card, earned }
     }
     if (best === null) continue

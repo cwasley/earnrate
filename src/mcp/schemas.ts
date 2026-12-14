@@ -143,6 +143,9 @@ const RankedCardSchema = z.object({
   siteOption: TravelSiteBookingSchema.extend({
     effectiveReturnPct: z.number(),
   }).optional(),
+  // Rewards spendable only at one brand, on a purchase elsewhere: they count
+  // nothing toward the ranking. Say `figure` in place of the 0% return.
+  brandOnly: z.object({ where: z.string(), figure: z.string() }).optional(),
 })
 
 const IfPayingSchema = z.array(

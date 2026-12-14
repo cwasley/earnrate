@@ -1777,3 +1777,42 @@ brand_prices:
     - rule: delta.checked-bag
       url: https://www.delta.com/us/en/baggage/overview
       quote: '$45 USD For your first standard checked bag under 50 lbs.'
+
+# Rewards that can be spent only at one brand's stores. They count only on a
+# purchase there (`at`, merchant ids): anywhere else a card earning them is
+# ranked as earning nothing, and the answer says what it earns and where it
+# can be spent. Each card earning the currency quotes where they can be used.
+brand_only:
+  - currency: rei-rewards
+    at: [rei]
+    evidence:
+      - card: capital-one-rei-co-op-mastercard
+        url: https://www.capitalone.com/credit-cards/rei/
+        quote: 'REI Co-op Mastercard Rewards are not available via cash or check.'
+      - card: capital-one-rei-co-op-mastercard
+        url: https://www.capitalone.com/credit-cards/rei/
+        quote: 'You can shop at REI with your Total REI Rewards.'
+  - currency: kohls-rewards
+    at: [kohls]
+    evidence:
+      - card: capital-one-kohls-rewards-visa
+        url: https://www.capitalone.com/credit-cards/kohls/
+        quote: 'Your rewards balance will be converted and issued in $5 Kohl’s Cash increments'
+      - card: capital-one-kohls-card
+        url: https://www.capitalone.com/credit-cards/kohls/
+        quote: 'Your rewards balance will be converted and issued in $5 Kohl’s Cash increments'
+  - currency: nordy-club
+    at: [nordstrom, nordstrom-rack]
+    evidence:
+      - card: td-bank-nordstrom-visa
+        url: https://www.nordstrom.com/browse/nordy-club/terms-conditions
+        quote: 'redeemed to make a purchase in store and online at Nordstrom, Nordstrom Local, Nordstrom Rack, and Last Chance'
+      - card: td-bank-nordstrom-visa
+        url: https://www.nordstrom.com/browse/nordy-club/terms-conditions
+        quote: 'Points and Notes have no cash value, cannot be exchanged for cash or credit'
+      - card: td-bank-nordstrom-credit-card
+        url: https://www.nordstrom.com/browse/nordy-club/terms-conditions
+        quote: 'redeemed to make a purchase in store and online at Nordstrom, Nordstrom Local, Nordstrom Rack, and Last Chance'
+      - card: td-bank-nordstrom-credit-card
+        url: https://www.nordstrom.com/browse/nordy-club/terms-conditions
+        quote: 'Points and Notes have no cash value, cannot be exchanged for cash or credit'

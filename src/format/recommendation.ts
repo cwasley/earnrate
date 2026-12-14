@@ -74,7 +74,7 @@ function cardLines(
   const under = ' '.repeat(String(rankWidth).length + 4)
   cards.forEach((c) => {
     const earned =
-      (c.earned === null ? '' : rowDollars(c.earned)) +
+      (c.earned === null || c.brandOnly ? '' : rowDollars(c.earned)) +
       (c.milestoneBonus === null
         ? ''
         : ` + ${money(c.milestoneBonus.dollars)} spend bonus`) +
@@ -178,7 +178,9 @@ export function formatRecommendation(
       covered ??
       (rec.taxNet
         ? lowerFirst(rec.taxNet.headline)
-        : `${backWords(top.effectiveReturnPct)}${pct(top.effectiveReturnPct) === '0%' ? '' : earned}${milestone}${credit}`)
+        : top.brandOnly
+          ? top.brandOnly.figure
+          : `${backWords(top.effectiveReturnPct)}${pct(top.effectiveReturnPct) === '0%' ? '' : earned}${milestone}${credit}`)
     lines.push(
       `${style('bold', `Use ${label(top)}${why}: ${figure}.`)} ${confidenceText(confidence, rec.merchant, catalog)}`,
     )

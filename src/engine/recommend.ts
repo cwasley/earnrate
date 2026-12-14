@@ -79,6 +79,9 @@ import {
   creditOwnRateText,
   creditThenText,
   currencyName,
+  brandOnlyFigure,
+  brandOnlyText,
+  brandOnlyWhere,
   earnText,
   foreignFeesText,
   ENROLLED,
@@ -131,7 +134,11 @@ import type {
   RankedCard,
   Recommendation,
 } from './types.ts'
-import { cardValuation, unpooledNotes, type Valuation } from './valuation.ts'
+import {
+  purchaseValuation,
+  unpooledNotes,
+  type PurchaseValuation,
+} from './valuation.ts'
 import { isTaxPayment, taxFeeLines, taxPaidAtHome } from './tax-payments.ts'
 import {
   assumedBooking,
@@ -198,7 +205,7 @@ const NEAR_CAP_SHARE = 0.2
 type Entry = {
   card: Card
   held: WalletCard
-  valuation: Valuation
+  valuation: PurchaseValuation
   // The held cards it combines its points through.
   poolsWith: WalletCard[]
   evaluation: CardEvaluation
@@ -476,7 +483,13 @@ function rankEntries(
       })
       continue
     }
-    const valuation = cardValuation(catalog, wallet, card, options.poolWith)
+    const valuation = purchaseValuation(
+      catalog,
+      wallet,
+      card,
+      ctx.merchantIds,
+      options.poolWith,
+    )
     const direct = evaluateCard(card, held, ctx)
     // The card's own travel site bookings, where one of its rules pays.
     const named = card.rules.flatMap((r) => r.match.merchants ?? [])
@@ -814,9 +827,11 @@ function reasoningFor(
     currency,
   )
   const valued =
-    currency === 'cash'
-      ? ''
-      : `, ${pct(best.rate * valuation.centsPerUnit)} back at ${num(valuation.centsPerUnit)}¢ a point`
+    valuation.onlyAt !== null
+      ? `, spendable only at ${brandOnlyWhere(catalog, valuation.onlyAt)}`
+      : currency === 'cash'
+        ? ''
+        : `, ${pct(best.rate * valuation.centsPerUnit)} back at ${num(valuation.centsPerUnit)}¢ a point`
   if (best.rule) {
     const rule = best.rule
     const needed = rule.requires?.membership
@@ -984,6 +999,8 @@ function warningsFor(
   const { card, valuation, evaluation } = entry
   const { best, nominal } = evaluation
   const warnings: string[] = []
+  if (valuation.onlyAt !== null)
+    warnings.push(brandOnlyText(brandOnlyWhere(catalog, valuation.onlyAt)))
   if (isForeign(purchase) && card.foreign_transaction_fee === null)
     warnings.push(
       `Its foreign transaction fee isn't on file, so earnrate assumes the usual ${pct(entry.fee)} and it ${netsWords(entry.rateReturnPct)}. Check the bank's terms before using it abroad.`,
@@ -1147,6 +1164,17 @@ function toRanked(
       creditSaid,
     ),
     warnings: warningsFor(catalog, entry, purchase, today),
+    ...(valuation.onlyAt === null
+      ? {}
+      : {
+          brandOnly: {
+            where: brandOnlyWhere(catalog, valuation.onlyAt),
+            figure: brandOnlyFigure(
+              earnText(catalog, evaluation.best.rate, valuation.currency),
+              brandOnlyWhere(catalog, valuation.onlyAt),
+            ),
+          },
+        }),
     ...(entry.through
       ? {
           through: siteBooking(entry.through),

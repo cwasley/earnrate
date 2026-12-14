@@ -206,13 +206,15 @@ export function WalletAnswer({
           {rec.bonus ? ` ${FOR_WELCOME_BONUS}` : ''}
           {rec.taxNet
             ? `: ${lowerFirst(rec.taxNet.headline)}.`
-            : cost === null
-              ? `: ${verdictDetail(
-                  decided.effectiveReturnPct,
-                  top?.earned ?? null,
-                  top?.credit ?? null,
-                )}.`
-              : `. ${cost}.`}
+            : top?.brandOnly
+              ? `: ${top.brandOnly.figure}.`
+              : cost === null
+                ? `: ${verdictDetail(
+                    decided.effectiveReturnPct,
+                    top?.earned ?? null,
+                    top?.credit ?? null,
+                  )}.`
+                : `. ${cost}.`}
         </p>
       ) : (
         <p class="verdict">{NONE_OF_YOURS}</p>

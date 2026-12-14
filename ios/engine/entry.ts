@@ -1913,6 +1913,7 @@ export function answer(request: {
                   : top.charged === 0 && top.credit?.dollars
                     ? `${creditPlus(top.credit, top.credit.dollars)} covers all of it`
                     : (rec.taxNet?.headline ??
+                      top.brandOnly?.figure ??
                       answerDetail(
                         decided.effectiveReturnPct,
                         top.earned,

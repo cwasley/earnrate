@@ -13,6 +13,7 @@ import { Network } from '../schema/common.ts'
 import type { WalletCard } from '../schema/wallet.ts'
 import {
   findCategory,
+  findMerchant,
   namesUsState,
   onlineCategory,
 } from '../merchants/resolve.ts'
@@ -728,6 +729,24 @@ export function earnText(
     : `${num(rate)}x ${currencyName(catalog, currency)}`
 }
 
+// Where brand-only rewards can be spent, by the brand's stores' names:
+// "REI", "Nordstrom or Nordstrom Rack".
+export const brandOnlyWhere = (catalog: Catalog, at: readonly string[]) =>
+  listed(
+    at.map((id) => findMerchant(catalog, id)?.name ?? id),
+    'or',
+  )
+
+// A pick's figure, and a card's reason, away from the brand its rewards are
+// spent at: "1.5x REI Co-op Mastercard rewards, spendable only at REI".
+export const brandOnlyFigure = (earn: string, where: string) =>
+  `${earn}, spendable only at ${where}`
+
+// Said with a card ranked away from its brand, whose rewards count nothing
+// toward the ranking there.
+export const brandOnlyText = (where: string) =>
+  `Its rewards can be spent only at ${where}, so earnrate counts them only on purchases there.`
+
 // A point rate at a point value, in cents: "3% back".
 export const backText = (rate: number, cents: number) =>
   `${pct(rate * cents)} back`
@@ -1003,8 +1022,11 @@ export function pointValuesText(
   saved: readonly string[] = [],
 ): string | null {
   const values = new Map<string, number>()
+  // Brand-only rewards away from their brand count at 0¢, which their
+  // card's own line explains.
   for (const e of shown)
-    if (e.currency !== 'cash') values.set(e.currency, e.centsPerUnit)
+    if (e.currency !== 'cash' && e.centsPerUnit > 0)
+      values.set(e.currency, e.centsPerUnit)
   if (values.size === 0) return null
   const own = [...values].filter(([id]) => saved.includes(id))
   const rest = [...values].filter(([id]) => !saved.includes(id))

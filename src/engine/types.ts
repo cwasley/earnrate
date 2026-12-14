@@ -119,6 +119,11 @@ export type RankedCard = {
   // For a named hotel, airline or rental company: what booking it through
   // the card's own travel site earns instead, when that's more.
   siteOption?: TravelSiteBooking & { effectiveReturnPct: number }
+  // Rewards spendable only at one brand, on a purchase elsewhere: they
+  // count nothing toward the ranking. `figure` takes the place of the
+  // pick's "0% back": "1.5x REI Co-op Mastercard rewards, spendable only at
+  // REI".
+  brandOnly?: { where: string; figure: string }
 }
 
 export type TravelSiteBooking = {

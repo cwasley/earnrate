@@ -165,7 +165,10 @@ function bestSource<F extends { source: RowSource; top: Ranked | undefined }>(
   found: F[],
 ): F | undefined {
   const facts = (t: Ranked): Earning => {
-    const range = currencyValuation(catalog, { valuations }, t.currency).range
+    // Brand-only rewards away from their brand have no upside here.
+    const range = t.brandOnly
+      ? [0, 0]
+      : currencyValuation(catalog, { valuations }, t.currency).range
     return {
       returnPct: t.effectiveReturnPct,
       upside: t.rate * (range?.[1] ?? t.centsPerUnit),

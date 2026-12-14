@@ -59,7 +59,7 @@ import {
   type Voice,
 } from './text.ts'
 import type { MerchantResolution, TravelSiteBooking } from './types.ts'
-import { cardValuation } from './valuation.ts'
+import { cardValuation, countsAt } from './valuation.ts'
 import { yearlyPointsAmount } from './yearly-points.ts'
 import {
   byAcceptance,
@@ -332,9 +332,11 @@ export function simulateWallet(
   const cards = wallet.cards.map((held) => {
     const card = catalog.cards.find((c) => c.id === held.id)
     if (!card) throw new Error(`${held.id} isn't in the card catalog`)
+    const valuation = cardValuation(catalog, wallet, card)
     return {
       card,
-      cents: cardValuation(catalog, wallet, card).centsPerUnit,
+      cents: valuation.centsPerUnit,
+      currency: valuation.currency,
       byAmount: card.rules.some((r) => r.min_amount !== undefined),
     }
   })
@@ -355,6 +357,13 @@ export function simulateWallet(
   )
   const contexts = frames.map((f) => f.context)
   const sites = frames.map((f) => f.sites)
+  // Each card's cents on each line: brand-only rewards count only on a
+  // line at their brand.
+  const lineCents = contexts.map((ctx) =>
+    cards.map(({ currency, cents }) =>
+      countsAt(catalog, currency, ctx.merchantIds) ? cents : 0,
+    ),
+  )
   const dates = monthDates(start)
   for (const date of dates) {
     lines.forEach((line, i) => {
@@ -376,8 +385,9 @@ export function simulateWallet(
           nominal: Earning
           byAmount: boolean
         } | null = null
-        for (const { card, cents, byAmount } of cards) {
+        for (const [j, { card, byAmount }] of cards.entries()) {
           if (!usableAt(card, line.merchant)) continue
+          const cents = lineCents[i]?.[j] ?? 0
           const raw = state.cards.find((h) => h.id === card.id)
           if (!raw) continue
           const held = withCurrentPicks(card, raw, date)

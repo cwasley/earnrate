@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { CardNetwork, IsoDate, KebabId } from './common.ts'
+import { CardNetwork, CurrencyId, IsoDate, KebabId } from './common.ts'
 
 // Card facts the card files' strict schema has no field for. Kept out of the
 // catalog file the iPhone app downloads, whose schemas refuse a field they
@@ -235,6 +235,24 @@ export const BrandPricesSchema = z.strictObject({
     .min(1),
 })
 
+// Rewards that can be spent only at one brand's stores (Nordstrom Notes,
+// REI rewards): `at` names the brand's merchants. They count only on a
+// purchase there; anywhere else the card is ranked as earning nothing.
+// Every card earning the currency quotes where its rewards can be used.
+export const BrandOnlySchema = z.strictObject({
+  currency: CurrencyId,
+  at: z.array(KebabId).min(1), // merchant ids
+  evidence: z
+    .array(
+      z.strictObject({
+        card: KebabId,
+        url: z.url(),
+        quote: z.string().min(1),
+      }),
+    )
+    .min(1),
+})
+
 export const PerksFileSchema = z.strictObject({
   checkout: z.array(CheckoutCreditSchema).default([]),
   perks: z.array(StorePerkSchema).default([]),
@@ -248,6 +266,7 @@ export const PerksFileSchema = z.strictObject({
   card_perks: z.array(CardPerksSchema).optional(),
   brands: z.array(BrandSchema).optional(),
   brand_prices: BrandPricesSchema.optional(),
+  brand_only: z.array(BrandOnlySchema).optional(),
 })
 
 export type CheckoutCredit = z.output<typeof CheckoutCreditSchema>
@@ -261,6 +280,7 @@ export type CardPerks = z.output<typeof CardPerksSchema>
 export type Brand = z.output<typeof BrandSchema>
 export type BrandPrices = z.output<typeof BrandPricesSchema>
 export type BrandPrice = BrandPrices['prices'][number]
+export type BrandOnly = z.output<typeof BrandOnlySchema>
 export type Perks = z.output<typeof PerksFileSchema>
 
 export const perkLabel = (perk: CardPerk): string =>

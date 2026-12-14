@@ -1,0 +1,261 @@
+import { beforeAll, describe, expect, test } from 'vitest'
+import { loadCatalog } from '../../src/data/load.ts'
+import { cheatSheet } from '../../src/engine/cheat-sheet.ts'
+import { ALL_PERSONAL_CARDS, exploreCards } from '../../src/engine/explore.ts'
+import { feeCheckBasis, feeCheckView } from '../../src/engine/fee-check.ts'
+import { keepOrReplace } from '../../src/engine/keep-or-replace.ts'
+import { recommend } from '../../src/engine/recommend.ts'
+import {
+  resolveSpendLines,
+  simulateAdditions,
+  simulateSingles,
+  simulateWallet,
+  typicalSpendLines,
+} from '../../src/engine/simulate.ts'
+import { brandOnlyText } from '../../src/engine/text.ts'
+import { walletScore } from '../../src/engine/wallet-score.ts'
+import { formatRecommendation } from '../../src/format/recommendation.ts'
+import { resolvePlace } from '../../src/merchants/resolve.ts'
+import type { Catalog } from '../../src/schema/catalog.ts'
+import { WalletSchema, type Wallet } from '../../src/schema/wallet.ts'
+import { plain, SCORE_TODAY, typical } from './score-wallets.ts'
+
+const goldenTest = test
+const DATE = '2026-12-14'
+const REI = 'capital-one-rei-co-op-mastercard'
+const KOHLS_VISA = 'capital-one-kohls-rewards-visa'
+const KOHLS_STORE = 'capital-one-kohls-card'
+const NORDSTROM_VISA = 'td-bank-nordstrom-visa'
+const BRAND_ONLY = [REI, KOHLS_VISA, KOHLS_STORE, NORDSTROM_VISA]
+// 1% cash back on everything outside its bonus categories.
+const ONE_PERCENT = 'amex-blue-cash-everyday'
+
+let catalog: Catalog
+beforeAll(async () => {
+  catalog = await loadCatalog()
+})
+
+const wallet = (ids: string[]): Wallet =>
+  WalletSchema.parse({ cards: ids.map((id) => ({ id })) })
+
+const ask = (w: Wallet, merchant: string, amount: number | null = null) => {
+  const purchase = {
+    merchant,
+    amount,
+    channel: null,
+    date: DATE,
+    country: 'US',
+  }
+  const rec = recommend(
+    catalog,
+    w,
+    purchase,
+    resolvePlace(catalog, merchant, null),
+    { today: DATE },
+  )
+  return { rec, text: formatRecommendation(rec, purchase, catalog) }
+}
+
+const everyCard = (merchant: string) =>
+  exploreCards(
+    catalog,
+    { merchant, category: null, amount: null, channel: null, date: DATE },
+    {
+      filters: ALL_PERSONAL_CARDS,
+      memberships: ['rei-co-op'],
+      valuations: {},
+    },
+  )
+
+describe('rewards spendable only at one brand count only on purchases there', () => {
+  goldenTest(
+    'every-card answers at another store never rank a brand-only card',
+    () => {
+      for (const store of ['Nike', 'Target', 'Groceries']) {
+        const e = everyCard(store)
+        const ids = [...e.ranked, ...e.membersOnly].map((r) => r.cardId)
+        for (const id of BRAND_ONLY) expect(ids).not.toContain(id)
+      }
+    },
+  )
+
+  goldenTest(
+    "every-card answers at the brand's own stores rank it as before",
+    () => {
+      const rei = everyCard('REI').ranked.find((r) => r.cardId === REI)
+      expect(rei?.effectiveReturnPct).toBeCloseTo(5)
+      const rack = everyCard('Nordstrom Rack').ranked.find(
+        (r) => r.cardId === NORDSTROM_VISA,
+      )
+      expect(rack?.effectiveReturnPct).toBeCloseTo(5)
+    },
+  )
+
+  goldenTest(
+    'holding only the REI card, at Nike: it says what it earns and that its rewards are spendable only at REI',
+    () => {
+      const { rec, text } = ask(wallet([REI]), 'Nike', 50)
+      const [top] = rec.ranked
+      expect(top?.cardId).toBe(REI)
+      expect(top?.rate).toBe(1.5)
+      expect(top?.effectiveReturnPct).toBe(0)
+      expect(top?.brandOnly).toEqual({
+        where: 'REI',
+        figure: '1.5x REI Co-op Mastercard rewards, spendable only at REI',
+      })
+      expect(top?.warnings).toContain(brandOnlyText('REI'))
+      expect(text).toContain(
+        'Use REI Co-op Mastercard: 1.5x REI Co-op Mastercard rewards, spendable only at REI.',
+      )
+      expect(text).not.toMatch(/0¢|nothing back/)
+    },
+  )
+
+  goldenTest('the REI card and a 1% cash card, at Nike: the cash card', () => {
+    const { rec } = ask(wallet([REI, ONE_PERCENT]), 'Nike', 50)
+    expect(rec.decision?.cardId).toBe(ONE_PERCENT)
+    expect(rec.ranked.map((r) => r.cardId)).toEqual([ONE_PERCENT, REI])
+  })
+
+  goldenTest('the REI card and a 1% cash card, at REI: the REI card', () => {
+    const { rec } = ask(wallet([REI, ONE_PERCENT]), 'REI', 50)
+    expect(rec.decision?.cardId).toBe(REI)
+    expect(rec.ranked[0]?.effectiveReturnPct).toBeCloseTo(5)
+    expect(rec.ranked[0]?.brandOnly).toBeUndefined()
+    expect(rec.ranked[0]?.warnings).not.toContain(brandOnlyText('REI'))
+  })
+
+  goldenTest(
+    "the Nordstrom Visa counts at Nordstrom Rack, part of Nordstrom's store family",
+    () => {
+      const { rec } = ask(
+        wallet([NORDSTROM_VISA, ONE_PERCENT]),
+        'Nordstrom Rack',
+      )
+      expect(rec.decision?.cardId).toBe(NORDSTROM_VISA)
+      const { rec: away } = ask(
+        wallet([NORDSTROM_VISA, ONE_PERCENT]),
+        'Restaurants',
+      )
+      expect(away.decision?.cardId).toBe(ONE_PERCENT)
+      expect(
+        away.ranked.find((r) => r.cardId === NORDSTROM_VISA)?.brandOnly,
+      ).toEqual({
+        where: 'Nordstrom or Nordstrom Rack',
+        figure:
+          '2x Nordy Club points, spendable only at Nordstrom or Nordstrom Rack',
+      })
+    },
+  )
+
+  goldenTest(
+    'the cheat sheet picks a brand-only card at home only when it is the only card, and says why; abroad it costs nothing, where the cash card pays a fee',
+    () => {
+      const mixed = cheatSheet(catalog, wallet([REI, ONE_PERCENT]), DATE)
+      for (const row of mixed.rows.filter((r) => r.cardId !== null))
+        expect(row.cardId).toBe(row.label === 'Abroad' ? REI : ONE_PERCENT)
+      const alone = cheatSheet(catalog, wallet([REI]), DATE)
+      const everything = alone.rows.find((r) => r.label === 'Everything else')
+      expect(everything?.cardId).toBe(REI)
+      expect(everything?.effectiveReturnPct).toBe(0)
+      expect(everything?.note).toBe(brandOnlyText('REI'))
+      expect(alone.assumptions.join(' ')).not.toMatch(/0¢/)
+    },
+  )
+
+  goldenTest(
+    'the typical month and Best setups: nothing from a brand-only card, except on spending at its brand',
+    () => {
+      const typicalLines = typicalSpendLines(catalog)
+      const year = simulateWallet(catalog, wallet([REI]), typicalLines, DATE)
+      expect(year.rewards).toBe(0)
+      const atRei = simulateWallet(
+        catalog,
+        wallet([REI]),
+        resolveSpendLines(catalog, [
+          { merchant: 'REI', category: null, monthly: 100 },
+          { merchant: null, category: 'dining', monthly: 100 },
+        ]),
+        DATE,
+      )
+      expect(atRei.rewards).toBe(60)
+      const singles = simulateSingles(
+        catalog,
+        BRAND_ONLY.flatMap((id) => catalog.cards.filter((c) => c.id === id)),
+        typicalLines,
+        {
+          filters: ALL_PERSONAL_CARDS,
+          memberships: [],
+          valuations: {},
+          start: DATE,
+        },
+      )
+      for (const s of singles) expect(s.rewards).toBe(0)
+    },
+  )
+
+  goldenTest('Next card never suggests a brand-only card', () => {
+    const r = simulateAdditions(
+      catalog,
+      wallet([ONE_PERCENT]),
+      typicalSpendLines(catalog),
+      {
+        filters: ALL_PERSONAL_CARDS,
+        memberships: [],
+        valuations: {},
+        start: DATE,
+      },
+    )
+    for (const a of [...r.additions, ...r.membersOnly])
+      if (BRAND_ONLY.includes(a.cardId)) expect(a.extraRewards).toBe(0)
+  })
+
+  goldenTest(
+    'the score counts nothing from the REI card on a typical month',
+    () => {
+      const s = walletScore(
+        catalog,
+        plain([REI], ['rei-co-op']),
+        SCORE_TODAY,
+        typical(catalog),
+      )
+      expect(s?.net).toBe(0)
+    },
+  )
+
+  goldenTest(
+    'the fee section\'s "Compared with" your cards counts the REI card as adding nothing, as a Kohl\'s store card does',
+    () => {
+      const figures = (ids: string[]) => {
+        const card = catalog.cards.find((c) => c.id === 'amex-gold')
+        if (!card) throw new Error('amex-gold')
+        const basis = feeCheckBasis(catalog, card, DATE, {
+          wallet: wallet(ids),
+        })
+        if (!basis) throw new Error('no fee section')
+        const v = feeCheckView(basis, { against: 'cards' })
+        return { headline: v.headline, result: v.result, covered: v.covered }
+      }
+      expect(figures([REI])).toEqual(figures([KOHLS_STORE]))
+    },
+  )
+
+  goldenTest(
+    "keep-or-replace counts the REI card beside a fee card as adding nothing, as a Kohl's store card does",
+    () => {
+      const weigh = (other: string) => {
+        const k = keepOrReplace(
+          catalog,
+          wallet(['amex-gold', other]),
+          'amex-gold',
+          DATE,
+        )
+        return {
+          added: k?.added,
+          replacements: k?.replacements.map((r) => [r.cardId, r.net]),
+        }
+      }
+      expect(weigh(REI)).toEqual(weigh(KOHLS_STORE))
+    },
+  )
+})
