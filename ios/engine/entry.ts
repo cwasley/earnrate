@@ -523,6 +523,7 @@ import {
 import type { Card, PaymentMethod, Rule } from '../../src/schema/card.ts'
 import { currentPicks } from '../../src/engine/link-codes.ts'
 import type { Catalog } from '../../src/schema/catalog.ts'
+import { z } from 'zod'
 import { IsoDate } from '../../src/schema/common.ts'
 import {
   WalletSchema,
@@ -963,7 +964,7 @@ export function home(request: { ios?: number } = {}): Home {
       title: 'earnrate',
       lead: 'Know which card to use at every store, and why.',
       privacy:
-        "Your cards stay on this phone. You don't need an account, and earnrate never asks for a card number.",
+        "Your cards stay on this phone, with a copy in your own iCloud if it's on. You don't need an account, and earnrate never asks for a card number.",
       add: 'Add my cards',
       skip: 'Check a store',
       art: ['chase-sapphire-preferred', 'amex-gold']
@@ -4615,6 +4616,8 @@ export type WalletSettings = {
     short: string
     footer: string
   }
+  // On unless turned off: the wallet's copy in the person's own iCloud.
+  icloud: { label: string; short: string; footer: string }
   points: {
     title: string
     transfer: Toggle | null
@@ -4688,6 +4691,7 @@ export function walletSettings(request: {
     reminders: REMINDER_SETTING,
     cardChanges: CARD_CHANGES_SETTING,
     announcements: ANNOUNCEMENTS_SETTING,
+    icloud: ICLOUD_SETTING,
     points:
       ids.length === 0
         ? null
@@ -5945,7 +5949,7 @@ export function about(request: {
     },
     app: `Version ${request.appVersion}`,
     privacy:
-      'Your cards and searches stay on this phone. The app downloads card data from earnrate.dev and sends nothing else, except what Add to Apple Wallet needs when you tap it.',
+      "Your searches stay on this phone. Your cards do too, with a copy in your own iCloud if it's on. The app downloads card data from earnrate.dev and sends earnrate nothing else, except what Add to Apple Wallet needs when you tap it.",
     links: [
       {
         id: 'wrong-rate',
@@ -6207,7 +6211,7 @@ const MY_SPENDING = {
   infoTitle: 'About these amounts',
   info: [
     "Next card, Best setups, Compare, whether a fee is worth it and your cards' yearly figure use these amounts.",
-    'What you set in My spending is saved only on your phone.',
+    "What you set in My spending is saved on your phone, and in your own iCloud if it's on.",
   ],
 } as const
 
@@ -7294,7 +7298,8 @@ const BILLS = {
   title: 'Bills',
   link: 'Which card for each bill',
   lead: 'Tap the bills you pay.',
-  privacy: 'Nothing you pick leaves this phone.',
+  privacy:
+    "What you pick stays on this phone, and in your own iCloud if it's on.",
   pickTitle: 'Your bills',
   picked: (n: number) => `${String(n)} picked`,
   single: 'One card for all of them',
@@ -10574,6 +10579,13 @@ const REMINDER_SETTING = {
   openSettings: 'Open Settings',
 }
 
+const ICLOUD_SETTING = {
+  label: 'Keep a copy in iCloud',
+  short: 'Brings your cards back if you delete the app',
+  footer:
+    "Your cards and their settings, My spending and your bills, kept in your own iCloud, where earnrate can't see them. The copy is the last one saved from any of your iPhones. Turning this off deletes the copy.",
+}
+
 const REMINDER_OFFER = {
   text: 'Get a reminder before deadlines like these.',
   yes: 'Remind me',
@@ -10700,19 +10712,10 @@ export function reminders(request: {
     stableReminderId(
       `${item.kind}-${item.cardId}-${item.ref ?? item.row.title}-${due}`,
     )
-  // An activation reminded the morning it opens is the same reminder as the
-  // one before its deadline: it takes that id, so once either arrives the
-  // other isn't booked, and the app keeps the arrived id until the deadline.
-  const openingId = (item: ChecklistRowItem, opens: string) => {
-    const open = rows(opens).find(
-      (i) =>
-        i.kind === 'activate' &&
-        i.cardId === item.cardId &&
-        i.due !== null &&
-        idOf(i, '') === idOf(item, ''),
-    )
-    return open?.due ? idOf(item, open.due) : idOf(item, opens)
-  }
+  // An activation that opens later has two reminders, each its own id: the
+  // morning it opens, and three days before its deadline while it's still
+  // not activated. Don't change how ids are made: phones keep the ids that
+  // arrived under earlier versions, and a changed one would arrive again.
   // Worked out on the morning it opens, before 9, its row already counts to
   // the deadline, so the day before's row keeps that morning's reminder.
   const yesterday = addDays(today, -1)
@@ -10744,10 +10747,7 @@ export function reminders(request: {
       const lead = reminderLead(item)
       const due = reminderDue(item)
       if (lead === null || due === null || due < today) continue
-      const id =
-        lead === 0 && activationNotOpen(item, day)
-          ? openingId(item, due)
-          : idOf(item, due)
+      const id = idOf(item, due)
       if (found.has(id) || sent.has(id)) continue
       labels.set(id, reminderLabel(c, item))
       const card = c.cards.find((k) => k.id === item.cardId)
@@ -11245,6 +11245,402 @@ export function applyMove(request: {
   return { ok: true, wallet: walletOf(next), notes: [] }
 }
 
+// ---------------------------------------------------------------------------
+// The wallet's copy in the person's own iCloud key-value store: written after
+// every save, offered back after a reinstall. It holds the wallet, My
+// spending, Bills' picks and "Compared with", never the Apple Pay purchase
+// log, permissions, switches, searches or scores. Nothing in it reaches
+// earnrate: iCloud keeps it for the person's Apple ID.
+
+// Raise it when an older app would misread a newer copy: no app writes over
+// a copy it can't read, and none offers one back.
+export const WALLET_COPY_FORMAT = 1
+// iCloud's key-value store holds 1 MB in all and 1 MB a key. A copy past
+// this isn't written, and the phone keeps its wallet as it is.
+export const WALLET_COPY_MAX_BYTES = 900_000
+
+const AGAINST = ['cards', 'baseline'] as const
+type Against = (typeof AGAINST)[number]
+type BillPick = { key: string; monthly: number | null }
+
+type WalletCopyFile = {
+  format: number
+  saved: string
+  wallet: Wallet | null
+  spending: Record<string, number>
+  bills: BillPick[]
+  against: Against | null
+}
+
+const CopyFileSchema = z.object({
+  format: z.number().int().positive(),
+  saved: IsoDate,
+  wallet: z.unknown(),
+  spending: z.record(z.string(), z.number().nonnegative()).default({}),
+  bills: z
+    .array(
+      z.object({
+        key: z.string().min(1),
+        monthly: z.number().nonnegative().nullable(),
+      }),
+    )
+    .default([]),
+  against: z.enum(AGAINST).nullable().default(null),
+})
+
+// null: there is no copy. Not ok: one this app can't read (a newer app's,
+// or damaged), which it leaves as it is.
+function readCopy(
+  text: unknown,
+): { ok: true; copy: WalletCopyFile } | { ok: false } | null {
+  if (typeof text !== 'string' || text === '') return null
+  let raw: unknown
+  try {
+    raw = JSON.parse(text)
+  } catch {
+    return { ok: false }
+  }
+  const file = CopyFileSchema.safeParse(raw)
+  if (!file.success || file.data.format > WALLET_COPY_FORMAT)
+    return { ok: false }
+  const { wallet, ...rest } = file.data
+  if (wallet === null || wallet === undefined)
+    return { ok: true, copy: { ...rest, wallet: null } }
+  const parsed = WalletSchema.safeParse(wallet)
+  if (!parsed.success) return { ok: false }
+  return { ok: true, copy: { ...rest, wallet: walletOf(parsed.data) } }
+}
+
+const spendingAmounts = (raw: unknown): Record<string, number> =>
+  raw !== null && typeof raw === 'object' && !Array.isArray(raw)
+    ? Object.fromEntries(
+        Object.entries(raw).filter(
+          (e): e is [string, number] =>
+            typeof e[1] === 'number' && Number.isFinite(e[1]) && e[1] >= 0,
+        ),
+      )
+    : {}
+
+const billPicks = (raw: unknown): BillPick[] =>
+  Array.isArray(raw)
+    ? raw.flatMap((b: unknown) => {
+        if (b === null || typeof b !== 'object') return []
+        const { key, monthly } = b as { key?: unknown; monthly?: unknown }
+        if (typeof key !== 'string' || key === '') return []
+        return [
+          {
+            key,
+            monthly:
+              typeof monthly === 'number' &&
+              Number.isFinite(monthly) &&
+              monthly >= 0
+                ? monthly
+                : null,
+          },
+        ]
+      })
+    : []
+
+const againstOf = (raw: unknown): Against | null =>
+  AGAINST.find((a) => a === raw) ?? null
+
+// Bytes once written as UTF-8, which is what the store counts.
+function utf8Bytes(text: string): number {
+  let bytes = 0
+  for (const ch of text) {
+    const code = ch.codePointAt(0) ?? 0
+    bytes += code < 0x80 ? 1 : code < 0x800 ? 2 : code < 0x10000 ? 3 : 4
+  }
+  return bytes
+}
+
+// Key order isn't kept between the phone and the engine (Swift dictionaries
+// have none), so objects are compared with their keys sorted.
+const sortedKeys = (_: string, value: unknown): unknown =>
+  value !== null && typeof value === 'object' && !Array.isArray(value)
+    ? Object.fromEntries(
+        Object.entries(value).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
+      )
+    : value
+
+const copyContent = (c: Omit<WalletCopyFile, 'saved'>) =>
+  JSON.stringify(
+    [c.format, c.wallet, c.spending, c.bills, c.against],
+    sortedKeys,
+  )
+
+// FNV-1a twice with different starting points: JavaScriptCore has no
+// `crypto`, and the key only has to tell this phone's own contents apart.
+function contentKey(c: Omit<WalletCopyFile, 'saved'>): string {
+  const text = copyContent(c)
+  let a = 0x811c9dc5
+  let b = 0x01000193
+  for (let i = 0; i < text.length; i++) {
+    const code = text.charCodeAt(i)
+    a = Math.imul(a ^ code, 0x01000193)
+    b = Math.imul(b ^ code, 0x811c9dc5)
+  }
+  const hex = (n: number) => (n >>> 0).toString(16).padStart(8, '0')
+  return `${hex(a)}${hex(b)}`
+}
+
+// The copy to write, or null to leave iCloud's as it is: when it can't be
+// read here (a newer app wrote it), when nothing in it would change, or when
+// it wouldn't fit. At launch (`launch`) it's written only when this phone's
+// own contents changed since it last wrote (`last`, the `key` it stored
+// then), so a phone that's only opened never writes over another's saves.
+// `same`: iCloud's copy already holds this phone's contents.
+export function walletCopy(request: {
+  wallet?: unknown
+  spending?: unknown
+  bills?: unknown
+  against?: unknown
+  current?: unknown
+  launch?: boolean
+  last?: unknown
+  today?: string
+}): { write: string | null; bytes: number; key: string | null; same: boolean } {
+  let wallet: Wallet | null
+  try {
+    wallet = walletOf(request.wallet)
+  } catch {
+    return { write: null, bytes: 0, key: null, same: false }
+  }
+  const file: WalletCopyFile = {
+    format: WALLET_COPY_FORMAT,
+    saved: request.today ?? localToday(),
+    wallet,
+    spending: spendingAmounts(request.spending),
+    bills: billPicks(request.bills),
+    against: againstOf(request.against),
+  }
+  const key = contentKey(file)
+  const now = readCopy(request.current)
+  if (now !== null && !now.ok)
+    return { write: null, bytes: 0, key, same: false }
+  const same = now !== null && copyContent(now.copy) === copyContent(file)
+  const unchanged =
+    request.launch === true &&
+    now !== null &&
+    typeof request.last === 'string' &&
+    request.last === key
+  if (same || unchanged) return { write: null, bytes: 0, key, same }
+  const text = JSON.stringify(file)
+  const bytes = utf8Bytes(text)
+  return bytes > WALLET_COPY_MAX_BYTES
+    ? { write: null, bytes, key, same }
+    : { write: text, bytes, key, same }
+}
+
+export type RestoreOffer =
+  // No copy, or one this app can't read yet: ask again later.
+  | { kind: 'none' }
+  // A copy with nothing in it, or the phone's own.
+  | { kind: 'settle' }
+  | {
+      kind: 'offer'
+      title: string
+      message: string
+      cards: CardRow[]
+      // Cards the copy has that this app's card data doesn't have yet.
+      unknown: string | null
+      // Under the cards: what else comes back. None when the copy has no
+      // cards: the message says what it holds.
+      also: string | null
+      // A phone with no cards: Restore or Start fresh.
+      restore: string | null
+      // A phone with cards: add the copy's others (none when it has them
+      // all), or replace them. A copy with no cards: Restore, which adds
+      // what's in it and keeps what the phone has.
+      add: string | null
+      replace: string | null
+      confirmReplace: { title: string; message: string; replace: string } | null
+      fresh: string
+      confirmFresh: { title: string; message: string; fresh: string } | null
+      cancel: string
+      held: string
+    }
+
+const RESTORE_TITLE = 'Welcome back'
+const RESTORE_ALSO =
+  'Their settings, My spending and your bills come back with them.'
+const FRESH_ASK = {
+  title: 'Start fresh?',
+  message: 'Your wallet in iCloud will be replaced once you change anything.',
+  fresh: 'Start fresh',
+}
+const KEEP_ASK = {
+  title: "Keep this phone's cards?",
+  message: 'Your wallet in iCloud will be replaced once you change anything.',
+  fresh: 'Keep',
+}
+
+// A copy with no cards, in one line: "Your saved settings, My spending and
+// your bills are in your iCloud."
+function copyHolds(copy: WalletCopyFile): string {
+  const parts = [
+    ...(copy.wallet !== null || copy.against !== null
+      ? ['your saved settings']
+      : []),
+    ...(Object.keys(copy.spending).length > 0 ? ['My spending'] : []),
+    ...(copy.bills.length > 0 ? ['your bills'] : []),
+  ]
+  const line = listed(parts)
+  const verb = parts.length === 1 && parts[0] === 'My spending' ? 'is' : 'are'
+  return `${line.charAt(0).toUpperCase()}${line.slice(1)} ${verb} in your iCloud.`
+}
+
+const copyCards = (copy: WalletCopyFile) =>
+  (copy.wallet?.cards ?? []).filter((h) => names().cards.has(h.id))
+
+// After a reinstall, what the copy in iCloud brings back.
+export function restoreOffer(request: {
+  wallet?: unknown
+  spending?: unknown
+  bills?: unknown
+  against?: unknown
+  copy?: unknown
+}): RestoreOffer {
+  const read = readCopy(request.copy)
+  if (read === null || !read.ok) return { kind: 'none' }
+  const { copy } = read
+  const all = copy.wallet?.cards ?? []
+  const known = copyCards(copy)
+  const wallet = walletOf(request.wallet)
+  const phone = {
+    format: copy.format,
+    wallet,
+    spending: spendingAmounts(request.spending),
+    bills: billPicks(request.bills),
+    against: againstOf(request.against),
+  }
+  const empty =
+    copy.wallet === null &&
+    Object.keys(copy.spending).length === 0 &&
+    copy.bills.length === 0 &&
+    copy.against === null
+  if (empty || copyContent(copy) === copyContent(phone))
+    return { kind: 'settle' }
+  const held = heldIds(wallet)
+  if (all.length === 0)
+    return {
+      kind: 'offer',
+      title: RESTORE_TITLE,
+      message: copyHolds(copy),
+      cards: [],
+      unknown: null,
+      also: null,
+      restore: null,
+      add: 'Restore',
+      replace: null,
+      confirmReplace: null,
+      fresh: held.size === 0 ? 'Start fresh' : "Keep this phone's cards",
+      confirmFresh: held.size === 0 ? FRESH_ASK : KEEP_ASK,
+      cancel: 'Cancel',
+      held: 'On this phone',
+    }
+  const fresh = all.filter((h) => !held.has(h.id))
+  const unknown = all.length - known.length
+  const from = `Your wallet from ${shortDate(copy.saved)} is saved in your iCloud.`
+  const base = {
+    kind: 'offer' as const,
+    title: RESTORE_TITLE,
+    cards: [
+      ...known.filter((h) => !held.has(h.id)),
+      ...known.filter((h) => held.has(h.id)),
+    ].map((h) => cardRow(h.id, held)),
+    unknown:
+      unknown === 0
+        ? null
+        : `${cardCount(unknown)} ${unknown === 1 ? "isn't" : "aren't"} in the app's card data yet. ${unknown === 1 ? 'It shows' : 'They show'} once the app has newer card data.`,
+    also: RESTORE_ALSO,
+    cancel: 'Cancel',
+    held: 'On this phone',
+  }
+  if (held.size === 0)
+    return {
+      ...base,
+      message: from,
+      restore: 'Restore my wallet',
+      add: null,
+      replace: null,
+      confirmReplace: null,
+      fresh: 'Start fresh',
+      confirmFresh: FRESH_ASK,
+    }
+  return {
+    ...base,
+    message: `${from} This phone has ${cardCount(held.size)} now.`,
+    restore: null,
+    add: fresh.length === 0 ? null : `Add ${cardCount(fresh.length)}`,
+    replace: 'Replace my wallet',
+    confirmReplace: {
+      title: 'Replace your wallet?',
+      message: `${held.size === 1 ? 'The card on this phone and its settings' : `The ${String(held.size)} cards on this phone and their settings`} will be replaced by the ${cardCount(all.length)} from iCloud.`,
+      replace: 'Replace',
+    },
+    fresh: "Keep this phone's cards",
+    confirmFresh: KEEP_ASK,
+  }
+}
+
+export type Restored =
+  | {
+      ok: true
+      wallet: Wallet | null
+      spending: Record<string, number>
+      bills: BillPick[]
+      against: Against | null
+    }
+  | { ok: false; error: string }
+
+// "Restore my wallet" and "Replace my wallet" put the copy back as it was
+// saved; "Add N cards" adds the cards this phone doesn't have, with their
+// settings, and keeps what the phone already has wherever both have some.
+export function applyRestore(request: {
+  wallet?: unknown
+  spending?: unknown
+  bills?: unknown
+  against?: unknown
+  copy?: unknown
+  mode: 'restore' | 'add' | 'replace'
+  today?: string
+}): Restored {
+  const read = readCopy(request.copy)
+  if (read === null || !read.ok)
+    return {
+      ok: false,
+      error:
+        "This copy of your wallet can't be read by this version of earnrate.",
+    }
+  const { copy } = read
+  const wallet = walletOf(request.wallet)
+  if (request.mode !== 'add' || wallet === null)
+    return {
+      ok: true,
+      wallet: copy.wallet,
+      spending: copy.spending,
+      bills: copy.bills,
+      against: copy.against,
+    }
+  const c = loaded()
+  const held = heldIds(wallet)
+  const moved = copy.wallet ?? EMPTY
+  const merged = addMoved(c, wallet, moved, request.today ?? localToday())
+  const spending = spendingAmounts(request.spending)
+  const bills = billPicks(request.bills)
+  return {
+    ok: true,
+    wallet: walletOf({
+      ...merged,
+      cards: [...wallet.cards, ...moved.cards.filter((h) => !held.has(h.id))],
+    }),
+    spending: { ...copy.spending, ...spending },
+    bills: bills.length > 0 ? bills : copy.bills,
+    against: againstOf(request.against) ?? copy.against,
+  }
+}
+
 export type SentSheet =
   | {
       ok: true
@@ -11453,6 +11849,9 @@ const engine = {
   openLink: call(openLink),
   moveOffer: call(moveOffer),
   applyMove: call(applyMove),
+  walletCopy: call(walletCopy),
+  restoreOffer: call(restoreOffer),
+  applyRestore: call(applyRestore),
   sentSheet: call(sentSheet),
   addCards: call(addCards),
   scoreScratch: call(scoreScratch),

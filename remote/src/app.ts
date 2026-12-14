@@ -224,9 +224,15 @@ export function makeWorker<E extends Env>(
   vaultFor: VaultFor<E>,
   today = easternToday,
 ) {
-  const auth = makeAuth<E>(vaultFor, (env, kind) => {
-    count(env, 'wallet-created', kind)
-  })
+  const auth = makeAuth<E>(
+    vaultFor,
+    (env, kind) => {
+      count(env, 'wallet-created', kind)
+    },
+    (env, path, e) => {
+      count(env, `error:${path}${failureDetail(e)}`, 'signed-out')
+    },
+  )
   const handler = createMcpHandler(
     (ctx) =>
       createEarnrateServer({

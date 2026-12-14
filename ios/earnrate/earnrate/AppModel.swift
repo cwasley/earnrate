@@ -3,6 +3,7 @@ import CoreLocation
 import CryptoKit
 import Foundation
 import Observation
+import UIKit
 import UserNotifications
 import WidgetKit
 
@@ -14,7 +15,8 @@ enum AppTab: Hashable {
 }
 
 // The app's engine and the wallet saved on this phone. The wallet never
-// leaves the phone, and there are no analytics: the app asks earnrate.dev
+// reaches earnrate (its only copy elsewhere is in the person's own iCloud,
+// WalletCopy.swift), and there are no analytics: the app asks earnrate.dev
 // for newer card data (CardData.swift), and only when Add to Apple Wallet
 // is tapped sends the pass server what the pass needs (PassRequest.swift). One
 // model a process, so Siri, Spotlight and notifications reach the same one
@@ -246,7 +248,14 @@ enum AppTab: Hashable {
     // card data.
     func start() async {
         guard case .loading = phase else { return }
+        WalletCopy.noteInstall(existing: UserDefaults.standard.string(forKey: Self.firstOpenedKey) != nil || wallet.load() != nil)
         noteOpened()
+        WalletCopy.start()
+        if WalletCopy.allowed {
+            NotificationCenter.default.addObserver(forName: NSUbiquitousKeyValueStore.didChangeExternallyNotification, object: nil, queue: .main) { _ in
+                Task { @MainActor in await AppModel.shared.lookForCopy() }
+            }
+        }
         do {
             let clock = ContinuousClock()
             let began = clock.now
@@ -268,6 +277,8 @@ enum AppTab: Hashable {
             if let home { StoreNudges.shared.useText(home.nudges) }
             try await refreshWallet()
             walletLoaded = true
+            // An update, or a write that failed, still gets its copy.
+            walletCopyChanged(atLaunch: true)
             routable = true
             // Someone who opened the app from a link sees what it opened,
             // not the welcome.
@@ -297,7 +308,9 @@ enum AppTab: Hashable {
                 Task { await setAnnouncements(true) }
             }
             #endif
-            if welcome { showingWelcome = true }
+            // After a reinstall, Welcome back shows in place of the welcome.
+            let offered = arriving ? false : await lookForCopy()
+            if welcome && !offered { showingWelcome = true }
         } catch {
             phase = .failed(error.localizedDescription)
             return
@@ -456,8 +469,37 @@ enum AppTab: Hashable {
             tab = .wallet
             walletPath = [.score]
             Task { await debugScoreRace() }
+        case "welcome-back":
+            // Welcome back, offering the wallet on the phone as iCloud's copy:
+            // to an empty phone, with `welcome-back:add` to one holding its
+            // first two cards, or with `welcome-back:same` to one holding all
+            // of them but not the copy's My spending (`:keep` with Keep's
+            // question up), or `:spending` a copy with only My spending.
+            // Nothing is read from or written to iCloud.
+            tab = .wallet
+            Task { await debugWelcomeBack(screenshotDetail) }
         default: tab = .wallet
         }
+    }
+
+    private func debugWelcomeBack(_ detail: String?) async {
+        var fields = copyFields()
+        if detail == "same" || detail == "keep" || detail == "spending" { fields["spending"] = ["Groceries": 650] }
+        if detail == "spending" { fields["wallet"] = NSNull() }
+        guard let data = try? await raw("walletCopy", fields, wallet: detail != "spending"),
+              let text = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["write"] as? String
+        else { return }
+        var phone = "null"
+        if detail == "add", let saved = wallet.load(),
+           var object = try? JSONSerialization.jsonObject(with: saved) as? [String: Any],
+           let cards = object["cards"] as? [Any] {
+            object["cards"] = Array(cards.prefix(2))
+            object.removeValue(forKey: "past_cards")
+            if let json = try? JSONSerialization.data(withJSONObject: object) { phone = String(decoding: json, as: UTF8.self) }
+        } else if detail == "same" || detail == "keep", let saved = wallet.load() {
+            phone = String(decoding: saved, as: UTF8.self)
+        }
+        incoming = .restore(text, phone: phone)
     }
 
     // Once the wallet's score is saved, a credit answer changes and its
@@ -1239,6 +1281,7 @@ enum AppTab: Hashable {
         guard picks != billPicks else { return }
         billPicks = picks
         Self.save(picks, Self.billPicksKey)
+        walletCopyChanged()
     }
 
     func cachedBills(_ scope: Scope?) -> BillsScreen? {
@@ -1272,6 +1315,7 @@ enum AppTab: Hashable {
         guard next != spending else { return }
         spending = next
         Self.save(next, Self.spendingKey)
+        walletCopyChanged()
         revision += 1
         forgetAnswers()
         scoreStale = !scoreShown(scoreKey())
@@ -1283,6 +1327,24 @@ enum AppTab: Hashable {
     // The screen for amounts not yet saved, as the person taps them.
     func mySpending(_ amounts: [String: Double]) async throws -> MySpending {
         try await request("mySpending", ["spending": amounts])
+    }
+
+    // "Compared with" on every card's fee section: `cards` or `baseline`,
+    // kept in this app's own storage once tapped. Until then (nil) each
+    // card opens as the engine decides, which differs for held cards.
+    private(set) var feeAgainst: String? = AppModel.loadFeeAgainst()
+    private static let feeAgainstKey = "feeComparedWith"
+    private static let feeAgainstChoices: Set<String> = ["cards", "baseline"]
+
+    func setFeeAgainst(_ next: String) {
+        guard Self.feeAgainstChoices.contains(next), next != feeAgainst else { return }
+        feeAgainst = next
+        UserDefaults.standard.set(next, forKey: Self.feeAgainstKey)
+        walletCopyChanged()
+    }
+
+    private static func loadFeeAgainst() -> String? {
+        UserDefaults.standard.string(forKey: feeAgainstKey).flatMap { feeAgainstChoices.contains($0) ? $0 : nil }
     }
 
     private static func loadSpending() -> [String: Double] {
@@ -1576,6 +1638,189 @@ enum AppTab: Hashable {
         }
         updateElsewhere()
         warmUp()
+    }
+
+    // MARK: The wallet's copy in iCloud
+
+    private(set) var walletCopyOn = WalletCopy.on
+    @ObservationIgnored private var copying: Task<Void, Never>?
+    @ObservationIgnored private var copyAgain = false
+    @ObservationIgnored private var copySaved = false
+
+    // After a save: the copy is written once the engine says what it is,
+    // the newest state each time, one write at a time. At launch the engine
+    // writes only what changed here since this phone last wrote.
+    func walletCopyChanged(atLaunch: Bool = false) {
+        guard WalletCopy.active, WalletCopy.settled else { return }
+        copyAgain = true
+        if !atLaunch { copySaved = true }
+        guard copying == nil else { return }
+        copying = Task {
+            while copyAgain {
+                copyAgain = false
+                let launch = !copySaved
+                copySaved = false
+                await writeCopy(launch: launch)
+            }
+            copying = nil
+        }
+    }
+
+    private func copyFields() -> [String: Any] {
+        var fields: [String: Any] = [
+            "bills": billPicks.map { ["key": $0.key, "monthly": $0.monthly.map { $0 as Any } ?? NSNull()] },
+        ]
+        if let feeAgainst { fields["against"] = feeAgainst }
+        return fields
+    }
+
+    private func writeCopy(launch: Bool) async {
+        var fields = copyFields()
+        fields["launch"] = launch
+        if let current = WalletCopy.read() { fields["current"] = current }
+        if let last = WalletCopy.wrote { fields["last"] = last }
+        guard let data = try? await raw("walletCopy", fields, wallet: true),
+              let result = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let key = result["key"] as? String
+        else { return }
+        if let text = result["write"] as? String {
+            WalletCopy.write(text)
+            WalletCopy.wrote = key
+        } else if result["same"] as? Bool == true {
+            WalletCopy.wrote = key
+        }
+    }
+
+    // After a reinstall: Welcome back, once the copy is here and no other
+    // sheet is up (it takes the welcome's place). At launch, when iCloud
+    // delivers it, and back in the app.
+    @discardableResult
+    func lookForCopy() async -> Bool {
+        guard WalletCopy.active, !WalletCopy.settled, isReady, walletLoaded else { return false }
+        if case .restore = incoming { return false }
+        guard let copy = WalletCopy.read() else {
+            settleWithoutCopy()
+            return false
+        }
+        guard let offer: RestoreOffer = try? await restoreOffer(copy, phone: nil) else { return false }
+        switch offer.kind {
+        case "settle":
+            WalletCopy.settled = true
+            walletCopyChanged()
+            return false
+        case "offer":
+            guard !addingCards, !showingSettings, incoming == nil, webPage == nil,
+                  showingWelcome || !Self.presenting
+            else { return false }
+            if showingWelcome {
+                showingWelcome = false
+                try? await Task.sleep(for: .milliseconds(600))
+                guard !addingCards, incoming == nil, webPage == nil else { return false }
+            }
+            incoming = .restore(copy)
+            return true
+        default:
+            return false
+        }
+    }
+
+    // Any sheet, alert or share sheet up, whichever screen put it there.
+    private static var presenting: Bool {
+        UIApplication.shared.connectedScenes.contains { scene in
+            (scene as? UIWindowScene)?.windows.contains { $0.rootViewController?.presentedViewController != nil } == true
+        }
+    }
+
+    // A copy that hasn't come a day after the app was first opened isn't
+    // coming: from then on this phone's saves are the copy.
+    private func settleWithoutCopy() {
+        guard let first = UserDefaults.standard.string(forKey: Self.firstOpenedKey),
+              first < Day.text(.now.addingTimeInterval(-86_400))
+        else { return }
+        WalletCopy.settled = true
+        walletCopyChanged()
+    }
+
+    // What Welcome back offers; `phone` stands in for the wallet on debug
+    // screens.
+    func restoreOffer(_ copy: String, phone: String?) async throws -> RestoreOffer {
+        guard let phone else {
+            var fields = copyFields()
+            fields["copy"] = copy
+            return try await request("restoreOffer", fields, wallet: true)
+        }
+        let wallet = try JSONSerialization.jsonObject(with: Data(phone.utf8), options: .fragmentsAllowed)
+        return try await request("restoreOffer", ["copy": copy, "wallet": wallet])
+    }
+
+    // Restore my wallet, Add N cards or Replace my wallet: the copy's wallet,
+    // My spending, Bills and "Compared with", saved as the engine says.
+    func restoreCopy(_ copy: String, mode: String) async -> String? {
+        var fields = copyFields()
+        fields["copy"] = copy
+        fields["mode"] = mode
+        do {
+            let data = try await raw("applyRestore", fields, wallet: true)
+            guard let result = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+                return "The engine's answer didn't make sense."
+            }
+            guard result["ok"] as? Bool == true else {
+                return result["error"] as? String ?? "That didn't work."
+            }
+            if let amounts = result["spending"] as? [String: Double], amounts != spending {
+                spending = amounts
+                Self.save(amounts, Self.spendingKey)
+            }
+            if let bills = result["bills"],
+               let json = try? JSONSerialization.data(withJSONObject: bills),
+               let picks = try? JSONDecoder().decode([BillPick].self, from: json) {
+                setBillPicks(picks)
+            }
+            if let against = result["against"] as? String { setFeeAgainst(against) }
+            if let next = result["wallet"], !(next is NSNull) {
+                try wallet.save(JSONSerialization.data(withJSONObject: next, options: [.sortedKeys]))
+            } else {
+                try wallet.clear()
+            }
+            // Only now: until then the copy is never written over, so an
+            // answer that fails or is cut short is asked again.
+            WalletCopy.settled = true
+            UserDefaults.standard.set(true, forKey: Self.welcomedKey)
+            walletCopyChanged()
+            try await refreshWallet()
+            if mode == "replace" && scoreStale {
+                ScoreHistory.shared.walletReplaced()
+                show(nil, for: nil)
+            }
+            return nil
+        } catch {
+            return error.localizedDescription
+        }
+    }
+
+    // Start fresh, or keep this phone's cards: the copy is left as it is
+    // until something here changes, since this phone's contents count as
+    // written. Settled only once that's stored, so a launch can't write
+    // over the copy first. An empty phone that hasn't been welcomed gets
+    // the welcome next.
+    func keepWithoutCopy() async {
+        guard let data = try? await raw("walletCopy", copyFields(), wallet: true),
+              let key = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["key"] as? String
+        else { return }
+        WalletCopy.wrote = key
+        WalletCopy.settled = true
+        guard !hasCards, !UserDefaults.standard.bool(forKey: Self.welcomedKey) else { return }
+        try? await Task.sleep(for: .milliseconds(600))
+        if incoming == nil && !addingCards { showingWelcome = true }
+    }
+
+    // The switch in Wallet settings. Off deletes the copy from iCloud.
+    func setWalletCopy(_ on: Bool) async {
+        WalletCopy.setOn(on)
+        walletCopyOn = on
+        guard on else { return }
+        WalletCopy.start()
+        if WalletCopy.settled { walletCopyChanged() } else { await lookForCopy() }
     }
 
     // MARK: Recent searches
@@ -2200,9 +2445,12 @@ struct WalletFile {
         try? Data(contentsOf: url)
     }
 
+    // Each save and clear is mirrored to the copy in iCloud afterwards,
+    // never waited for (`AppModel.walletCopyChanged`).
     func save(_ data: Data) throws {
         try FileManager.default.createDirectory(at: URL.applicationSupportDirectory, withIntermediateDirectories: true)
         try data.write(to: url, options: [.atomic, .completeFileProtection])
+        AppModel.shared.walletCopyChanged()
     }
 
     func clear() throws {
@@ -2211,5 +2459,6 @@ struct WalletFile {
         } catch CocoaError.fileNoSuchFile {
             // Already gone.
         }
+        AppModel.shared.walletCopyChanged()
     }
 }

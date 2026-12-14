@@ -658,12 +658,40 @@ struct WebPage: Identifiable, Equatable {
 enum IncomingLink: Identifiable, Equatable {
     case sheet(String)
     case move(String)
+    // The wallet's copy in iCloud, offered back after a reinstall. `phone`
+    // stands in for the phone's wallet on debug screens only.
+    case restore(String, phone: String? = nil)
 
     var id: String {
         switch self {
         case .sheet(let fragment): "sheet#\(fragment)"
         case .move(let fragment): "move#\(fragment)"
+        case .restore: "restore"
         }
+    }
+}
+
+// What the wallet's copy in iCloud brings back (the engine's restoreOffer).
+struct RestoreOffer: Decodable {
+    let kind: String // "none", "settle" or "offer"
+    let title: String?
+    let message: String?
+    let cards: [CardRow]?
+    let unknown: String?
+    let also: String?
+    let restore: String?
+    let add: String?
+    let replace: String?
+    let confirmReplace: ReplaceAsk?
+    let fresh: String?
+    let confirmFresh: FreshAsk?
+    let cancel: String?
+    let held: String?
+
+    struct FreshAsk: Decodable {
+        let title: String
+        let message: String
+        let fresh: String
     }
 }
 
@@ -1081,8 +1109,15 @@ struct WalletSettings: Decodable {
     let reminders: ReminderSetting
     let cardChanges: CardChangesSetting
     let announcements: AnnouncementsSetting
+    let icloud: ICloudSetting
     let points: Points?
     let spending: SpendingRow
+
+    struct ICloudSetting: Decodable {
+        let label: String
+        let short: String
+        let footer: String
+    }
 
     struct SpendingRow: Decodable {
         let title: String
@@ -1733,7 +1768,7 @@ struct BillsScreen: Decodable {
     let amounts: [Choice]
 }
 
-// A bill tapped on Bills and its amount, kept on this phone only.
+// A bill tapped on Bills and its amount, kept on this phone and in its iCloud copy.
 struct BillPick: Codable, Hashable {
     let key: String
     var monthly: Double?
