@@ -280,14 +280,21 @@ struct TripDatesSheet: View {
     }
 }
 
-// Every place behind More, by name; a tap picks it and goes back.
+// Every place behind More, by name, with a search field over them; a tap
+// picks one and goes back.
 private struct TripCountryList: View {
     let sheet: Trip.Sheet
     @Binding var picked: String?
     let close: () -> Void
+    @State private var query = ""
+
+    private var shown: [Trip.Country] {
+        let q = query.trimmingCharacters(in: .whitespaces)
+        return q.isEmpty ? sheet.all : sheet.all.filter { $0.name.localizedStandardContains(q) }
+    }
 
     var body: some View {
-        List(sheet.all) { c in
+        List(shown) { c in
             Button {
                 picked = c.code
                 close()
@@ -308,8 +315,14 @@ private struct TripCountryList: View {
             .buttonStyle(.plain)
             .accessibilityAddTraits(picked == c.code ? [.isSelected] : [])
         }
+        .overlay {
+            if shown.isEmpty { ContentUnavailableView.search(text: query) }
+        }
         .navigationTitle(sheet.moreTitle)
         .navigationBarTitleDisplayMode(.inline)
+        .searchHintColor(sheet.find)
+        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: sheet.find)
+        .autocorrectionDisabled()
     }
 }
 

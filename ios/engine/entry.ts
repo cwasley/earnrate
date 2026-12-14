@@ -6932,6 +6932,7 @@ export type TripSheet = {
   where: string
   more: string
   moreTitle: string
+  find: string // the search field's hint over every place
   when: string
   leave: string
   back: string
@@ -6968,6 +6969,7 @@ const TRIP = {
     where: 'Where',
     more: 'More',
     moreTitle: 'Where to?',
+    find: 'Find a country',
     when: 'When',
     leave: 'Leave',
     back: 'Back',

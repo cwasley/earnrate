@@ -1601,6 +1601,7 @@ struct Trip: Decodable {
         let `where`: String
         let more: String
         let moreTitle: String
+        let find: String
         let when: String
         let leave: String
         let back: String
