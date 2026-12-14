@@ -1787,34 +1787,38 @@
       ]
     },
     "https://www.nordstrom.com/browse/nordy-club": {
-      "checked": "2026-12-07",
+      "checked": "2026-12-14",
       "lines": [
         "17b073a6a0208338",
         "55c4bd448c2303dd",
         "5d62514e8e7b87fa",
-        "cdbc8fe65042cb5e"
+        "cdbc8fe65042cb5e",
+        "d22c1f641ba51c64"
       ]
     },
     "https://www.nordstrom.com/browse/nordy-club/faq": {
-      "checked": "2026-12-07",
+      "checked": "2026-12-14",
       "lines": [
-        "a1ff4527e1b2d393"
+        "a1ff4527e1b2d393",
+        "d22c1f641ba51c64"
       ]
     },
     "https://www.nordstrom.com/browse/nordy-club/terms-conditions": {
-      "checked": "2026-12-07",
+      "checked": "2026-12-14",
       "lines": [
         "217e58b59e4c6717",
+        "57b1e6189161bc3f",
         "6ca0c491bfc1a753",
         "ee44b052dacfebb3"
       ]
     },
     "https://www.nordstrom.com/becomecardmember": {
-      "checked": "2026-12-07",
+      "checked": "2026-12-14",
       "lines": [
         "03a23796e6824ffd",
-        "28364b8d9a8bc550",
+        "57b1e6189161bc3f",
         "c1ce20057db5e752",
+        "d22c1f641ba51c64",
         "d84912ff159713fd"
       ]
     },
