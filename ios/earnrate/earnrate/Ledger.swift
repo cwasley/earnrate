@@ -6,6 +6,7 @@ struct PocketCard: View {
     let title: String
     let subtitle: String
     let rows: [WalletHome.Sheet.Row]
+    var notes: [String] = []
     let open: (String) -> Void
     var travel: (() -> Void)? = nil
     // In a list, a row clips its shadow to a square band under the corners.
@@ -43,6 +44,18 @@ struct PocketCard: View {
                     PocketRow(row: row, opens: false)
                 }
             }
+            if !notes.isEmpty {
+                VStack(alignment: .leading, spacing: 4) {
+                    ForEach(notes, id: \.self) { note in
+                        Text(note)
+                            .font(.footnote)
+                            .foregroundStyle(Color.inkSecondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .padding(.top, 8)
+                .padding(.bottom, 6)
+            }
         }
         .padding(.horizontal, 18)
         .padding(.top, 18)
@@ -54,7 +67,7 @@ struct PocketCard: View {
 
 extension PocketCard {
     init(sheet: WalletHome.Sheet, open: @escaping (String) -> Void, travel: @escaping () -> Void) {
-        self.init(title: sheet.title, subtitle: sheet.subtitle, rows: sheet.rows, open: open, travel: travel, lifted: false)
+        self.init(title: sheet.title, subtitle: sheet.subtitle, rows: sheet.rows, notes: sheet.brandOnly ?? [], open: open, travel: travel, lifted: false)
     }
 
     // A purchase opens its answer; Abroad opens International travel.
