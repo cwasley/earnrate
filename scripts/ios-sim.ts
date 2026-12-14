@@ -5,6 +5,7 @@ import {
   mkdirSync,
   readdirSync,
   readFileSync,
+  renameSync,
   rmSync,
   statSync,
   utimesSync,
@@ -16,6 +17,7 @@ import { homedir, tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
+import { inflateSync } from 'node:zlib'
 import { loadCatalog, loadWallet } from '../src/data/load.ts'
 import { localToday } from '../src/engine/periods.ts'
 import {
@@ -39,6 +41,7 @@ const APP = path.join(
   DERIVED,
   'Build/Products/Debug-iphonesimulator/earnrate.app',
 )
+const WIDGETS = 'PlugIns/earnrateWidgets.appex'
 // Written after each successful build: xcodebuild leaves files it didn't
 // need to rebuild with their old times.
 const STAMP = path.join(DERIVED, 'built-at')
@@ -49,12 +52,15 @@ const REVIEW = path.join(homedir(), 'Desktop/earnrate_review/ios')
 
 const run = promisify(execFile)
 
-// Short names for the phones the smoke run uses; any simulator name or
-// UDID works too.
-const PHONES: Record<string, string> = {
+// Short names for the phones; any simulator name or UDID works too. The
+// smoke run uses DEFAULT_PHONES unless `--phones` names others: the Duo is
+// opt-in.
+export const PHONES: Record<string, string> = {
   '17e': 'iPhone 17e',
   '18pm': 'iPhone 18 Pro Max',
+  duo: 'iPhone Duo',
 }
+export const DEFAULT_PHONES = ['17e', '18pm']
 
 const SIZES: Record<string, string> = {
   xs: 'extra-small',
@@ -259,6 +265,23 @@ function newest(dir: string, skip: (p: string) => boolean): number {
   return latest
 }
 
+export function buildInput(file: string): boolean {
+  return !(
+    file.includes('xcuserdata') ||
+    file.endsWith('.DS_Store') ||
+    file.endsWith('.md')
+  )
+}
+
+// Without Metadata.appintents the system knows none of the bundle's intents:
+// the Card for Here control does nothing and the Lock Screen widget stays a
+// placeholder.
+export function missingIntents(app: string): string[] {
+  return [app, path.join(app, WIDGETS)]
+    .filter((bundle) => !existsSync(path.join(bundle, 'Metadata.appintents')))
+    .map((bundle) => path.basename(bundle))
+}
+
 // The app is rebuilt when anything under ios/ or the engine's sources is
 // newer than it; `force` rebuilds anyway.
 export function stale(): boolean {
@@ -266,8 +289,7 @@ export function stale(): boolean {
   const built = statSync(STAMP).mtimeMs
   const skip = (p: string) =>
     p.startsWith(DERIVED) ||
-    p.includes('xcuserdata') ||
-    p.endsWith('.DS_Store') ||
+    !buildInput(p) ||
     p.startsWith(path.join(ROOT, 'ios', 'earnrate', 'earnrate', 'Engine'))
   return [
     path.join(ROOT, 'ios'),
@@ -276,11 +298,8 @@ export function stale(): boolean {
   ].some((dir) => newest(dir, skip) > built)
 }
 
-// Signed as plain xcodebuild signs for the simulator (ad hoc, with the
-// entitlements); never CODE_SIGNING_ALLOWED=NO, or WidgetKit stops the
-// unsigned widget extension (ios/CLAUDE.md).
 export function build(force = false): void {
-  if (!force && !stale()) {
+  if (!force && !stale() && missingIntents(APP).length === 0) {
     console.log(`Build is current: ${APP}`)
     return
   }
@@ -289,6 +308,32 @@ export function build(force = false): void {
     stdio: ['ignore', 'ignore', 'inherit'],
   })
   const began = new Date()
+  const log = xcodebuild()
+  const missing = missingIntents(APP)
+  if (missing.length > 0) {
+    console.log(
+      `No App Intents metadata in ${missing.join(' or ')}: rebuilding clean…`,
+    )
+    rmSync(path.join(DERIVED, 'Build'), { recursive: true, force: true })
+    xcodebuild()
+    const still = missingIntents(APP)
+    if (still.length > 0)
+      throw new Error(
+        `A clean Debug build still has no App Intents metadata (Metadata.appintents) in ${still.join(' or ')}, so the Card for Here control and the Lock Screen widget won't work (log: ${log})`,
+      )
+  }
+  writeFileSync(STAMP, `${began.toISOString()}\n`)
+  utimesSync(STAMP, began, began)
+  console.log(`Built ${APP}`)
+}
+
+// Signed as plain xcodebuild signs for the simulator (ad hoc, with the
+// entitlements); never CODE_SIGNING_ALLOWED=NO, or WidgetKit stops the
+// unsigned widget extension (ios/CLAUDE.md). ENABLE_DEBUG_DYLIB=NO: with it,
+// the tiny __preview.dylib links last and overwrites the linker's dependency
+// file, so a build with nothing to compile finds no AppIntents.framework and
+// leaves out Metadata.appintents.
+function xcodebuild(): string {
   const log = path.join(DERIVED, 'build.log')
   mkdirSync(DERIVED, { recursive: true })
   try {
@@ -305,6 +350,7 @@ export function build(force = false): void {
         'generic/platform=iOS Simulator',
         '-derivedDataPath',
         DERIVED,
+        'ENABLE_DEBUG_DYLIB=NO',
         'build',
       ],
       { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, timeout: 20 * 60_000 },
@@ -319,9 +365,7 @@ export function build(force = false): void {
       { cause: e },
     )
   }
-  writeFileSync(STAMP, `${began.toISOString()}\n`)
-  utimesSync(STAMP, began, began)
-  console.log(`Built ${APP}`)
+  return log
 }
 
 export async function install(udid: string): Promise<void> {
@@ -591,13 +635,106 @@ function alive(pid: number | null): boolean {
   }
 }
 
-export async function shot(udid: string, file: string): Promise<void> {
-  mkdirSync(path.dirname(file), { recursive: true })
-  await simctl(['io', udid, 'screenshot', file], 30_000)
-}
-
 const pause = (seconds: number) =>
   new Promise((resolve) => setTimeout(resolve, seconds * 1000))
+
+export type Display = { id: string; label: string; pixels: number }
+
+// The displays simctl lists when it refuses a screenshot without
+// `--display`, as on the iPhone Duo: `--display=3  LCD-1 (primary-1) 2007x2853`.
+export function displayChoices(message: string): Display[] {
+  if (!message.includes('Cannot choose between')) return []
+  return [...message.matchAll(/--display=(\S+)\s+(.*?)\s+(\d+)x(\d+)\s*$/gm)]
+    .map((m) => ({
+      id: m[1] ?? '',
+      label: m[2] ?? '',
+      pixels: Number(m[3]) * Number(m[4]),
+    }))
+    .filter((d) => d.id !== '')
+}
+
+// True when an 8-bit RGB or RGBA PNG is all black, as simctl draws a
+// display that's off. Every PNG row filter leaves the color bytes of an
+// all-black image at zero and turns anything else nonzero somewhere, so
+// the filtered bytes are checked without undoing the filters.
+export function blackPng(png: Buffer): boolean {
+  const width = png.readUInt32BE(16)
+  const depth = png[24]
+  const channels = png[25] === 6 ? 4 : png[25] === 2 ? 3 : null
+  if (depth !== 8 || channels === null) return false
+  const parts: Buffer[] = []
+  for (let at = 8; at + 8 <= png.length;) {
+    const length = png.readUInt32BE(at)
+    const kind = png.toString('ascii', at + 4, at + 8)
+    if (kind === 'IDAT') parts.push(png.subarray(at + 8, at + 8 + length))
+    if (kind === 'IEND') break
+    at += 12 + length
+  }
+  const raw = inflateSync(Buffer.concat(parts))
+  const row = 1 + width * channels
+  for (let start = 0; start < raw.length; start += row)
+    for (let i = start + 1; i < start + row; i += channels)
+      if (raw[i] !== 0 || raw[i + 1] !== 0 || raw[i + 2] !== 0) return false
+  return true
+}
+
+// On a foldable the largest display is the inner one, lit when the phone
+// is open or half open.
+export type Lit = { display: Display; all: Display[] }
+export type Shot = (Lit & { side: 'inner' | 'outer' }) | null
+
+function lit(display: Display, all: Display[]): Shot {
+  const inner = all.every((d) => d.pixels <= display.pixels)
+  return { display, all, side: inner ? 'inner' : 'outer' }
+}
+
+// simctl gives no posture and refuses a plain screenshot when a phone has
+// more than one display, so each is captured and the one not black kept.
+export async function shot(
+  udid: string,
+  file: string,
+  on?: Lit,
+): Promise<Shot> {
+  mkdirSync(path.dirname(file), { recursive: true })
+  if (on) {
+    await simctl(
+      ['io', udid, 'screenshot', `--display=${on.display.id}`, file],
+      30_000,
+    )
+    return lit(on.display, on.all)
+  }
+  let choices: Display[]
+  try {
+    await simctl(['io', udid, 'screenshot', file], 30_000)
+    return null
+  } catch (e) {
+    choices = displayChoices((e as Error).message)
+    if (choices.length === 0) throw e
+  }
+  const each = (d: Display) => `${file}.display-${d.id}.png`
+  try {
+    // A display can take a moment to light after a fold or a boot.
+    for (let tries = 0; tries < 6; tries++) {
+      if (tries > 0) await pause(1)
+      for (const d of choices)
+        await simctl(
+          ['io', udid, 'screenshot', `--display=${d.id}`, each(d)],
+          30_000,
+        )
+      const on = choices.filter((d) => !blackPng(readFileSync(each(d))))
+      const [only] = on
+      if (only && on.length === 1) {
+        renameSync(each(only), file)
+        return lit(only, choices)
+      }
+    }
+  } finally {
+    for (const d of choices) rmSync(each(d), { force: true })
+  }
+  throw new Error(
+    `Not one lit display on ${udid} to screenshot: ${choices.map((d) => `${d.id} ${d.label}`).join(', ')}.`,
+  )
+}
 
 // --- announcements ------------------------------------------------------------
 
@@ -835,6 +972,7 @@ async function smokePhone(
   screens: Screen[],
   out: string,
   results: Result[],
+  on: Lit | undefined,
 ): Promise<void> {
   const wallets = new Map<string, Wallet | null>()
   for (const s of screens) {
@@ -860,7 +998,7 @@ async function smokePhone(
         if (!ok) note = 'the app was gone before the screenshot'
       }
       const file = path.join(out, phone, size, `${s.name}.png`)
-      if (ok) await shot(udid, file).catch(() => undefined)
+      if (ok) await shot(udid, file, on).catch(() => undefined)
       results.push({ phone, udid, size, screen: s.name, ok, note, at })
       console.log(
         `${ok ? 'ok  ' : 'FAIL'} ${phone} ${size} ${s.name}${note ? `: ${note}` : ''}`,
@@ -877,6 +1015,7 @@ export async function smoke(options: {
   out: string
   build: boolean
   keepBooted: boolean
+  posture: Posture
 }): Promise<boolean> {
   const started = Date.now()
   process.on('SIGINT', () => {
@@ -890,13 +1029,31 @@ export async function smoke(options: {
     `Smoke run: ${String(options.screens.length)} screens × ${options.sizes.join(', ')} on ${options.phones.join(', ')}`,
   )
   console.log(`Screenshots and the backup go to ${options.out}`)
+  const wasBooted = new Map<string, boolean>()
+  const screens = new Map<string, Lit | undefined>()
+  const wrong = await Promise.all(
+    devices.map(async (d) => {
+      wasBooted.set(d.udid, await boot(d.udid))
+      const probe = path.join(options.out, `.posture-${d.udid}.png`)
+      const found = await shot(d.udid, probe).catch(() => null)
+      rmSync(probe, { force: true })
+      screens.set(d.udid, found ?? undefined)
+      return found && found.side !== POSTURE_SIDE[options.posture]
+        ? `${d.name} is ${found.side === 'inner' ? 'open' : 'closed'}, and --posture is ${options.posture}`
+        : null
+    }),
+  )
+  if (wrong.some((w) => w !== null))
+    throw new Error(
+      `${wrong.filter((w) => w !== null).join('; ')}. simctl can't fold a phone: set its posture in Simulator or with the iOS Simulator tools, or pass the other --posture, then run again. It's left booted.`,
+    )
   const before = reports()
   const results: Result[] = []
-  const wasBooted = new Map<string, boolean>()
   await Promise.all(
     devices.map(async (d, i) => {
-      const phone = options.phones[i] ?? d.name
-      wasBooted.set(d.udid, await boot(d.udid))
+      const on = screens.get(d.udid)
+      const given = options.phones[i] ?? d.name
+      const phone = on ? `${given}-${options.posture}` : given
       await backup(d.udid, path.join(options.out, 'backup', phone))
       try {
         await reset(d.udid)
@@ -910,6 +1067,7 @@ export async function smoke(options: {
           options.screens,
           options.out,
           results,
+          on,
         )
       } finally {
         await restore(d.udid, path.join(options.out, 'backup', phone))
@@ -945,6 +1103,14 @@ export async function smoke(options: {
   console.log(lines.join('\n'))
   console.log(`Screenshots: ${options.out}`)
   return failed.length === 0 && mine.length === 0
+}
+
+export type Posture = 'open' | 'closed'
+
+// Half open lights the inner display too, so `open` covers it.
+const POSTURE_SIDE: Record<Posture, 'inner' | 'outer'> = {
+  open: 'inner',
+  closed: 'outer',
 }
 
 // --- command line -------------------------------------------------------------
@@ -993,7 +1159,14 @@ const VALUED = new Set([
   'file',
   'id',
   'label',
+  'posture',
 ])
+
+// A smoke-run screen by its name (`answer-whole-foods`) or its
+// `-EarnrateOpen` value (`answer:Whole Foods`).
+export function knownScreen(given: string): Screen | undefined {
+  return SCREENS.find((s) => s.name === given || s.open === given)
+}
 
 function stamp(): string {
   const d = new Date()
@@ -1001,9 +1174,10 @@ function stamp(): string {
   return `${String(d.getFullYear())}-${two(d.getMonth() + 1)}-${two(d.getDate())}-${two(d.getHours())}${two(d.getMinutes())}`
 }
 
-const HELP = `Usage: node scripts/ios-sim.ts <command> …   (<phone>: 17e, 18pm, a simulator name or UDID)
+const HELP = `Usage: node scripts/ios-sim.ts <command> …   (<phone>: 17e, 18pm, duo, a simulator name or UDID)
 
-  build [--force]                 yarn ios:engine + Debug build into ios/earnrate/DerivedData (skipped when current)
+  build [--force]                 yarn ios:engine + Debug build into ios/earnrate/DerivedData (skipped when current);
+                                  a build missing App Intents metadata is rebuilt clean
   boot <phone>                    boot and wait until it's ready
   install <phone>                 install the build
   reset <phone>                   fresh install (empty containers), location allowed, a fixed spot
@@ -1011,8 +1185,9 @@ const HELP = `Usage: node scripts/ios-sim.ts <command> …   (<phone>: 17e, 18pm
   restore <phone> <dir>           put them back
   look <phone> [--appearance light|dark] [--size default|xxxl|ax1…ax5]
   open <phone> [<screen>] [--wallet empty|one|nine|smoke|<file.json>]
-                                  relaunch on a debug screen (-EarnrateOpen); no screen opens the app as it is
-  shot <phone> <file.png>         screenshot
+                                  relaunch on a debug screen: a name from \`screens\` or any -EarnrateOpen value;
+                                  no screen opens the app as it is
+  shot <phone> <file.png>         screenshot of the lit display (the Duo's inner one open, its outer one closed)
   shutdown <phone>
   screens                         list the smoke run's screens
   shoot <phone> <screen…> --out <dir> [--size …] [--appearance …] [--wallet …] [--wait 4]
@@ -1022,12 +1197,20 @@ const HELP = `Usage: node scripts/ios-sim.ts <command> …   (<phone>: 17e, 18pm
                                   or a draft file), checked as the build checks it (--any-card: a card the phone's data
                                   hasn't got yet), shown and tapped; screenshots <label>-start, -arrived and -tap
   smoke [--out <dir>] [--phones 17e,18pm] [--sizes default,xxxl,ax5] [--screens a,b] [--no-build] [--keep-booted]
+        [--posture open|closed]
                                   launch every screen at each size on each phone; exits 1 on a launch that
-                                  dies or a new earnrate crash report from these phones`
+                                  dies or a new earnrate crash report from these phones. The Duo runs only when
+                                  named (--phones duo or 17e,duo); --posture (default open) is the posture it
+                                  must already be in, which simctl can't set
+  <command> --help                this list`
 
 async function main(): Promise<number> {
   const [command = 'help', ...args] = process.argv.slice(2)
   const f = flags(args)
+  if (f.has('help')) {
+    console.log(HELP)
+    return 0
+  }
   const phone = async () => {
     const given = f.rest[0]
     if (!given)
@@ -1070,10 +1253,13 @@ async function main(): Promise<number> {
       const udid = await phone()
       await boot(udid)
       const given = f.get('wallet')
+      const screen = f.rest[1]
+      const known = screen === undefined ? undefined : knownScreen(screen)
+      const named = given
       const opened = await open(
         udid,
-        f.rest[1] ?? null,
-        given ? await wallet(given) : undefined,
+        known ? known.open : (screen ?? null),
+        named ? await wallet(named) : undefined,
       )
       if (opened.error) throw new Error(opened.error)
       return 0
@@ -1081,7 +1267,8 @@ async function main(): Promise<number> {
     case 'shot': {
       const file = f.rest[1]
       if (!file) throw new Error('shot needs a file name.')
-      await shot(await phone(), path.resolve(file))
+      const taken = await shot(await phone(), path.resolve(file))
+      if (taken) console.log(`${taken.side} display (${taken.display.label})`)
       return 0
     }
     case 'shutdown':
@@ -1109,9 +1296,7 @@ async function main(): Promise<number> {
         })
         const w = await wallet(f.get('wallet') ?? 'smoke')
         for (const screen of f.rest.slice(1)) {
-          const known = SCREENS.find(
-            (s) => s.name === screen || s.open === screen,
-          )
+          const known = knownScreen(screen)
           const opened = await open(
             udid,
             known ? known.open : screen,
@@ -1157,8 +1342,12 @@ async function main(): Promise<number> {
       const screens = pick
         ? SCREENS.filter((s) => pick.includes(s.name))
         : SCREENS
+      const posture = f.get('posture') ?? 'open'
+      if (posture !== 'open' && posture !== 'closed')
+        throw new Error(`--posture is open or closed, not "${posture}".`)
       const ok = await smoke({
-        phones: (f.get('phones') ?? '17e,18pm').split(','),
+        phones: f.get('phones')?.split(',') ?? DEFAULT_PHONES,
+        posture,
         sizes: (f.get('sizes') ?? 'default,xxxl,ax5')
           .split(',')
           .map((s) => SIZES[s] ?? s),
