@@ -297,8 +297,23 @@ private struct TripCountryList: View {
     @State private var query = ""
 
     private var shown: [Trip.Country] {
-        let q = query.trimmingCharacters(in: .whitespaces)
-        return q.isEmpty ? sheet.all : sheet.all.filter { $0.name.localizedStandardContains(q) }
+        let q = Self.plain(query)
+        return q.isEmpty ? sheet.all : sheet.all.filter { c in
+            Self.names(c).contains { Self.plain($0).localizedStandardContains(q) }
+        }
+    }
+
+    // Found by its listed name ("U.K."), its full English name ("United
+    // Kingdom") or one of these, dots or none.
+    private static let alsoCalled = ["GB": ["England", "Scotland", "Wales", "Britain", "Northern Ireland"]]
+    private static let english = Locale(identifier: "en_US")
+
+    private static func names(_ c: Trip.Country) -> [String] {
+        [c.name] + [english.localizedString(forRegionCode: c.code)].compactMap { $0 } + (alsoCalled[c.code] ?? [])
+    }
+
+    private static func plain(_ text: String) -> String {
+        text.replacingOccurrences(of: ".", with: "").trimmingCharacters(in: .whitespaces)
     }
 
     var body: some View {
