@@ -780,6 +780,14 @@ export const rankedFigure = (
   figure: (n: number) => string = returnFigure,
 ) => (brandOnly && !costsBelowZero(n) ? brandOnly.short : figure(n))
 
+// A card's figure after a sentence about it: " (2%)", or, for rewards
+// spendable only at another brand (`where`), where they can be spent, as
+// their 0% here would mislead.
+export const figureAside = (n: number, where: string | null) =>
+  where !== null && !costsBelowZero(n)
+    ? `, with rewards spendable only at ${where}`
+    : ` (${returnWords(n)})`
+
 // A point rate at a point value, in cents: "3% back".
 export const backText = (rate: number, cents: number) =>
   `${pct(rate * cents)} back`
