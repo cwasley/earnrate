@@ -1777,3 +1777,47 @@ brand_prices:
     - rule: delta.checked-bag
       url: https://www.delta.com/us/en/baggage/overview
       quote: '$45 USD For your first standard checked bag under 50 lbs.'
+
+# The travel credits the trip page names, by the kinds of booking each pays
+# on (category ids; `travel` for anything the credit's own match covers on
+# its travel site or in the travel category). Where it's booked comes from
+# the credit's match in the card file, and each kind is named in the card's
+# own quotes for the credit (integrity check), so these add no new fact.
+# A credit that pays only at one brand (Hilton, JSX) or only on some of a
+# site's hotels (Amex's Fine Hotels + Resorts) isn't here.
+# TODO: Uber Cash (amex-gold, amex-platinum) pays only on U.S. rides, but no
+# quote on file says so; tag it `us_only` once one does.
+# TODO: Delta Stays (the Delta Gold, Platinum and Reserve cards) and the
+# United cards' rideshare credits: their quotes don't name hotels, or where
+# the rides are.
+trip_credits:
+  - card: chase-sapphire-preferred
+    credit: chase-travel-hotels
+    books: [travel.hotels]
+  - card: chase-sapphire-reserve
+    credit: travel
+    books: [travel]
+  - card: capital-one-venture-x
+    credit: capital-one-travel
+    books: [travel]
+  - card: capital-one-venture-x-business
+    credit: capital-one-business-travel
+    books: [travel]
+  - card: citi-strata-premier
+    credit: annual-hotel-benefit
+    books: [travel.hotels]
+  - card: citi-strata-elite
+    credit: hotel
+    books: [travel.hotels]
+  - card: bilt-obsidian
+    credit: hotel-credit
+    books: [travel.hotels]
+  - card: bilt-palladium
+    credit: hotel-credit
+    books: [travel.hotels]
+  - card: amex-hilton-honors-aspire
+    credit: flight-credit
+    books: [travel.flights]
+  - card: wells-fargo-autograph-journey
+    credit: airline-credit
+    books: [travel.flights]

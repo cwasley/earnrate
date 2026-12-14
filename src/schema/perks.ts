@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { CardNetwork, IsoDate, KebabId } from './common.ts'
+import { CardNetwork, CategoryId, IsoDate, KebabId } from './common.ts'
 
 // Card facts the card files' strict schema has no field for. Kept out of the
 // catalog file the iPhone app downloads, whose schemas refuse a field they
@@ -235,6 +235,19 @@ export const BrandPricesSchema = z.strictObject({
     .min(1),
 })
 
+// A travel credit the trip page names, by the kinds of booking it pays on:
+// category ids, `travel` for anything the credit's own `match` covers. Where
+// it's booked (a travel site, or direct) comes from that `match`. `us_only`
+// when it pays only in the U.S. Each kind, and the U.S., is named in one of
+// the card's quotes for the credit, and the credit's `match` covers each
+// kind (integrity check), so a tag adds no fact of its own.
+export const TripCreditSchema = z.strictObject({
+  card: KebabId,
+  credit: KebabId,
+  books: z.array(CategoryId).min(1),
+  us_only: z.literal(true).optional(),
+})
+
 export const PerksFileSchema = z.strictObject({
   checkout: z.array(CheckoutCreditSchema).default([]),
   perks: z.array(StorePerkSchema).default([]),
@@ -248,6 +261,7 @@ export const PerksFileSchema = z.strictObject({
   card_perks: z.array(CardPerksSchema).optional(),
   brands: z.array(BrandSchema).optional(),
   brand_prices: BrandPricesSchema.optional(),
+  trip_credits: z.array(TripCreditSchema).optional(),
 })
 
 export type CheckoutCredit = z.output<typeof CheckoutCreditSchema>
@@ -261,6 +275,7 @@ export type CardPerks = z.output<typeof CardPerksSchema>
 export type Brand = z.output<typeof BrandSchema>
 export type BrandPrices = z.output<typeof BrandPricesSchema>
 export type BrandPrice = BrandPrices['prices'][number]
+export type TripCredit = z.output<typeof TripCreditSchema>
 export type Perks = z.output<typeof PerksFileSchema>
 
 export const perkLabel = (perk: CardPerk): string =>
