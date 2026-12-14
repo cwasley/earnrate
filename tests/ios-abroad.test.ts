@@ -32,3 +32,19 @@ test('a trip turned off by hand stays off for the rest of it', async () => {
   expect(follow).toContain('tripDeclined != trip.key')
   expect(follow).toContain('!located')
 })
+
+test('a trip edited while under way stays the same trip for abroad mode', async () => {
+  const follow = body(await read('Abroad.swift'), 'func followTrip(')
+  const same = follow.indexOf('was.country == trip.country, was.now(')
+  expect(same).toBeGreaterThan(-1)
+  expect(follow.indexOf('byTrip = trip.key')).toBeGreaterThan(same)
+  expect(follow).toContain('tripDeclined = trip.key')
+  expect(
+    follow.indexOf('if let key = byTrip, trip?.key != key'),
+  ).toBeGreaterThan(same)
+  const save = body(
+    await read('TripDates.swift'),
+    'func save(_ next: SavedTrip?)',
+  )
+  expect(save).toContain('followTrip(was: was)')
+})

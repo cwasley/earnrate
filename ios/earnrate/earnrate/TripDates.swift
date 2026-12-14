@@ -37,13 +37,14 @@ struct SavedTrip: Codable, Equatable {
     var field: Any { trip?.fields ?? NSNull() }
 
     func save(_ next: SavedTrip?) {
+        let was = trip
         trip = next
         if let next {
             UserDefaults.standard.set(try? JSONEncoder().encode(next), forKey: Self.key)
         } else {
             UserDefaults.standard.removeObject(forKey: Self.key)
         }
-        AbroadMode.shared.followTrip()
+        AbroadMode.shared.followTrip(was: was)
     }
 
     // The day after its back day a trip is over, and forgotten.
