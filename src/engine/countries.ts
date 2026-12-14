@@ -29,6 +29,24 @@ export const COUNTRIES: Country[] = LIST.split('|')
   })
   .sort((a, b) => a.name.localeCompare(b.name, 'en'))
 
+// Shorter names, "*" as above, for a line with little room (the iPhone's
+// trip reminder title), used only where the full name doesn't fit.
+const SHORT = `AE *U.A.E.|BA Bosnia|BQ Caribbean Netherlands|CD DR Congo|CF Central African Rep.|CG Republic of the Congo|DO Dominican Republic|PM St. Pierre|TC *Turks and Caicos|VC St. Vincent|VG *BVI`
+
+const SHORT_NAMES = new Map(
+  SHORT.split('|').map((entry) => {
+    const rest = entry.slice(3)
+    const the = rest.startsWith('*')
+    return [entry.slice(0, 2), { name: the ? rest.slice(1) : rest, the }]
+  }),
+)
+
+// The place's shorter name, or the place itself when it has none.
+export function shortPlace(c: Country): Country {
+  const short = SHORT_NAMES.get(c.code)
+  return short === undefined ? c : { ...c, ...short }
+}
+
 // A trip's place by its code: the U.S., a listed country, or null.
 export function countryOf(code: string): Country | null {
   const upper = code.toUpperCase()

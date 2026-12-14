@@ -516,6 +516,7 @@ import {
   countryOf as tripCountry,
   flagOf,
   placeWords as tripPlaceWords,
+  shortPlace,
   US_TRIP,
   type Country,
 } from '../../src/engine/countries.ts'
@@ -7403,16 +7404,23 @@ function tripMorning(
   if (trip === null || !trip.remind) return null
   const on = addDays(trip.from, -1)
   if (on < today) return null
-  const words = tripReminder(
-    tripPlan(c, {
-      wallet,
-      country: trip.country.code,
-      dates: { from: trip.from, to: trip.to },
-      place: { name: trip.country.name, the: trip.country.the },
-      today,
-      nameOf: (id) => narrowName(c, id),
-    }),
-  )
+  const plan = tripPlan(c, {
+    wallet,
+    country: trip.country.code,
+    dates: { from: trip.from, to: trip.to },
+    place: { name: trip.country.name, the: trip.country.the },
+    today,
+    nameOf: (id) => narrowName(c, id),
+  })
+  const full = tripReminder(plan)
+  // A place too long for the title goes by its shorter name there.
+  const words =
+    full !== null && full.title.length > REMINDER_TITLE_ROOM
+      ? tripReminder({
+          ...plan,
+          where: `in ${tripPlaceWords(shortPlace(trip.country))}`,
+        })
+      : full
   if (words === null) return null
   const id = `trip-${trip.country.code}-${trip.from}`
   return {
