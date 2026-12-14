@@ -8,10 +8,13 @@ import SwiftUI
 // find: on in another country, off back in the U.S. "I'm in the U.S."
 // turns it off for the rest of that country's trip. Turned on by hand with
 // no country found, it lasts 24 hours whatever lookups in the U.S. find, so
-// a forgotten switch never keeps ranking for abroad at home. The country
-// never leaves the phone:
-// answers get only abroad or not, and store nudges the country too, for
-// rental counters' coverage.
+// a forgotten switch never keeps ranking for abroad at home. A trip abroad
+// saved on the trip page turns it on for the trip's days, in the trip's
+// country, when no lookup has placed the phone in the last day (location
+// off or unused), and off after the back day; turned off by hand during
+// that trip, it stays off for the rest of it. The country never leaves the
+// phone: answers get only abroad or not, and store nudges the country too,
+// for rental counters' coverage.
 @Observable final class AbroadMode {
     static let shared = AbroadMode()
 
@@ -21,11 +24,19 @@ import SwiftUI
     // A hand-set "on" with no country found ends 24 hours after it was set.
     private(set) var until: Date?
     @ObservationIgnored private var declined: String?
+    // The saved trip (`SavedTrip.key`) that turned it on, one turned off by
+    // hand during its days, and when a lookup last found the phone.
+    private(set) var byTrip: String?
+    @ObservationIgnored private var tripDeclined: String?
+    @ObservationIgnored private var seenAt: Date?
 
     private static let onKey = "abroadOn"
     private static let countryKey = "abroadCountry"
     private static let declinedKey = "abroadDeclined"
     private static let untilKey = "abroadUntil"
+    private static let byTripKey = "abroadByTrip"
+    private static let tripDeclinedKey = "abroadTripDeclined"
+    private static let seenKey = "abroadSeenAt"
 
     var on: Bool { stored && (until.map { Date.now < $0 } ?? true) }
 
@@ -35,12 +46,21 @@ import SwiftUI
         country = defaults.string(forKey: Self.countryKey)
         declined = defaults.string(forKey: Self.declinedKey)
         until = defaults.object(forKey: Self.untilKey) as? Date
+        byTrip = defaults.string(forKey: Self.byTripKey)
+        tripDeclined = defaults.string(forKey: Self.tripDeclinedKey)
+        seenAt = defaults.object(forKey: Self.seenKey) as? Date
         if stored && !on {
             stored = false
             until = nil
+            if byTrip != nil { country = nil }
+            byTrip = nil
             save()
         }
     }
+
+    // The country a lookup found, for rental coverage where the phone is;
+    // nil while on only for a trip's days or by hand.
+    var found: String? { on && byTrip == nil && until == nil ? country : nil }
 
     // "the United Kingdom": English names some countries with "the".
     private static let withThe: Set<String> = ["AE", "AX", "BQ", "BS", "CC", "CF", "CK", "DO", "FK", "FO", "GB", "GM", "HM", "IC", "KM", "KY", "MH", "MP", "MV", "NL", "PH", "PN", "PS", "SB", "TC", "TF", "UM", "VA", "VG", "VI"]
@@ -73,9 +93,13 @@ import SwiftUI
     func saw(region code: String) -> Bool {
         let was = on
         let wasIn = country
+        seenAt = .now
         if code == "US" {
             // Set by hand, it holds for its 24 hours wherever the phone is.
-            if on, until != nil { return false }
+            if on, until != nil, byTrip == nil {
+                save()
+                return false
+            }
             stored = false
             country = nil
             declined = nil
@@ -84,6 +108,8 @@ import SwiftUI
             country = code
             if declined != code { stored = true }
         }
+        // Location knows where the phone is: it takes over from the trip.
+        byTrip = nil
         until = nil
         save()
         // Another country abroad: rental coverage there can differ.
@@ -96,11 +122,62 @@ import SwiftUI
     // the U.S.".
     func set(_ next: Bool) {
         guard next != on else { return }
+        let trip = Self.tripNow()
         stored = next
         declined = next ? nil : country
-        until = next && country == nil ? Date.now.addingTimeInterval(Self.handSet) : nil
+        if next, byTrip == nil, let trip, country == nil || country == trip.country {
+            // On by hand during a trip: for the trip's days, in its country.
+            country = trip.country
+            until = Self.after(trip)
+            byTrip = trip.key
+            tripDeclined = nil
+        } else {
+            until = next && country == nil ? Date.now.addingTimeInterval(Self.handSet) : nil
+            if !next, let key = byTrip ?? trip?.key { tripDeclined = key }
+            byTrip = nil
+        }
         save()
         AppModel.shared.updateNudges()
+    }
+
+    // The saved trip abroad whose days include today, if any.
+    private static func tripNow(_ now: Date = .now) -> SavedTrip? {
+        guard let trip = TripStore.shared.trip, trip.abroad, trip.now(Day.text(now)) else { return nil }
+        return trip
+    }
+
+    // The start of the day after the trip's back day.
+    private static func after(_ trip: SavedTrip) -> Date? {
+        Day.date(trip.to).flatMap { Calendar.current.date(byAdding: .day, value: 1, to: Calendar.current.startOfDay(for: $0)) }
+    }
+
+    // At launch, in the foreground and when the trip is saved: on for a
+    // trip abroad's days when no lookup has found the phone in the last
+    // day, off once that trip is over, removed or moved. Never on for a
+    // trip turned off by hand during it.
+    func followTrip(now: Date = .now) {
+        let trip = Self.tripNow(now)
+        var changed = false
+        if let key = byTrip, trip?.key != key {
+            if stored, until != nil {
+                stored = false
+                country = nil
+                until = nil
+                changed = true
+            }
+            byTrip = nil
+        }
+        let located = seenAt.map { now.timeIntervalSince($0) < Self.handSet } ?? false
+        if let trip, byTrip == nil, !on, !located, tripDeclined != trip.key {
+            stored = true
+            country = trip.country
+            until = Self.after(trip)
+            byTrip = trip.key
+            declined = nil
+            changed = true
+        }
+        save()
+        if changed { AppModel.shared.updateNudges() }
     }
 
     // Back in the foreground: a hand-set "on" past its 24 hours is over.
@@ -108,6 +185,10 @@ import SwiftUI
         guard stored, !on else { return }
         stored = false
         until = nil
+        if byTrip != nil {
+            country = nil
+            byTrip = nil
+        }
         save()
         AppModel.shared.updateNudges()
     }
@@ -146,6 +227,9 @@ import SwiftUI
         defaults.set(country, forKey: Self.countryKey)
         defaults.set(declined, forKey: Self.declinedKey)
         defaults.set(until, forKey: Self.untilKey)
+        defaults.set(byTrip, forKey: Self.byTripKey)
+        defaults.set(tripDeclined, forKey: Self.tripDeclinedKey)
+        defaults.set(seenAt, forKey: Self.seenKey)
     }
 }
 

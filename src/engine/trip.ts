@@ -34,10 +34,10 @@ import {
   capitalize,
   categoryPhrase,
   categorySingular,
+  CREDIT_THIS_PERIOD,
   creditTerms,
   dateRange,
   listed,
-  listedFew,
   money,
   NETWORK_SHORT,
   pct,
@@ -136,6 +136,7 @@ export type TripCoverage = {
   where: string | null // "in Japan"; null for a phone
   // The person's card to use, with its coverage on file.
   cardId: string | null
+  cardName: string | null
   coverage: 'primary' | 'secondary' | null
   terms: string | null // "up to $60,000"
   // Every card: how many have it there.
@@ -149,6 +150,7 @@ export type TripPlan = {
   abroad: boolean
   country: string
   place: string // "Japan", "abroad", "the U.S."
+  where: string // "in Japan", "in the Netherlands", "abroad"
   dates: { from: string; to: string; text: string; now: boolean } | null
   title: string
   // Abroad: the person's best card there; every card: the best no-fee card
@@ -203,6 +205,14 @@ export const TRIP_TEXT = {
     `${names} also ${one ? 'earns' : 'earn'} ${rate} on ${what}.`,
   creditWhy: (card: string, credit: string, back: boolean) =>
     `${card} is named for its ${credit}, which isn't used up.${back ? ' Once it is, the usual order comes back.' : ''}`,
+  tomorrow: (place: string) => `${capitalize(place)} tomorrow`,
+  tripTomorrow: 'Your trip tomorrow',
+  pack: (names: string[]) => `Pack ${listed(names)}.`,
+  backupIs: (card: string) => `${card} is your backup.`,
+  rentFor: (card: string, coverage: string) =>
+    `Rent the car with ${card} for its ${coverage} coverage.`,
+  rentWith: (card: string) => `Rent the car with ${card}.`,
+  useFor: (card: string, what: string) => `${card} for ${what}.`,
 } as const
 
 // The kinds of purchase a trip is made of, from the cheat sheet's: abroad,
@@ -402,11 +412,17 @@ function creditRow(
         ? {}
         : { min_amount: state.credit.min_amount },
     ).trim() || null
-  const where = site === null ? name : `${name}, ${TRIP_TEXT.through(site)}`
+  // A credit that renews within a trip's weeks says for when its figure is.
+  const period = state.credit.period
+  const at = site === null ? name : `${name}, ${TRIP_TEXT.through(site)}`
+  const where =
+    period === 'month' || period === 'quarter'
+      ? `${at}, ${CREDIT_THIS_PERIOD[period]}`
+      : at
   return {
     cardId,
     creditId: tag.credit,
-    name: TRIP_TEXT.creditName(what),
+    name: state.called ?? TRIP_TEXT.creditName(what),
     books: tag.books,
     amount: state.periodAmount,
     left: state.left,
@@ -485,8 +501,11 @@ function alsoLine(
   const [first] = others
   if (first === undefined) return null
   const names = others.map((r) => name(r.cardId))
+  // Three or more: the first and a count, never a lone "and 1 more".
   return TRIP_TEXT.also(
-    names.length <= 2 ? listed(names) : listedFew(names),
+    names.length <= 2
+      ? listed(names)
+      : `${name(first.cardId)} and ${String(names.length - 1)} more`,
     names.length === 1,
     pct(first.effectiveReturnPct),
     categoryPhrase(catalog, category),
@@ -690,6 +709,7 @@ function heldCoverage(
       label,
       where: at,
       cardId: first?.cardId ?? null,
+      cardName: first ? name(first.cardId) : null,
       coverage: first?.coverage ?? null,
       terms: termsOf(note),
       count: null,
@@ -726,6 +746,7 @@ function everyCoverage(
       label: TRIP_TEXT.rental,
       where,
       cardId: null,
+      cardName: null,
       coverage: primary ? 'primary' : null,
       terms: null,
       count: carCount,
@@ -739,6 +760,7 @@ function everyCoverage(
       label: TRIP_TEXT.phone,
       where: null,
       cardId: null,
+      cardName: null,
       coverage: null,
       terms: null,
       count: phoneCount,
@@ -986,6 +1008,7 @@ export function tripPlan(catalog: Catalog, request: TripRequest): TripPlan {
     abroad,
     country,
     place,
+    where,
     dates: datesOut,
     title,
     best,
@@ -1004,5 +1027,52 @@ export function tripPlan(catalog: Catalog, request: TripRequest): TripPlan {
     credits,
     whileThere,
     assumptions,
+  }
+}
+
+export type TripReminder = {
+  title: string // "Japan tomorrow"
+  body: string // "Pack SoFi Unlimited 2% and Amex Gold. …"
+  line: string // the two as one line: "Japan tomorrow: pack …"
+}
+
+// The morning before a trip: abroad, the cards to pack and the backup; in
+// the U.S., the card to rent a car with and the first kind of purchase
+// worth another card there. Only the plan's own cards, so with a wallet,
+// only the person's.
+export function tripReminder(plan: TripPlan): TripReminder | null {
+  const title = !plan.abroad
+    ? TRIP_TEXT.tripTomorrow
+    : TRIP_TEXT.tomorrow(
+        plan.where.startsWith('in ') ? plan.where.slice(3) : TRIP_TEXT.abroad,
+      )
+  const parts: string[] = []
+  if (plan.abroad) {
+    if (plan.best === null) return null
+    parts.push(
+      TRIP_TEXT.pack([
+        plan.best.name,
+        ...plan.alsoPack.filter((r) => !r.backup).map((r) => r.card.name),
+      ]),
+    )
+    if (plan.backup) parts.push(TRIP_TEXT.backupIs(plan.backup.name))
+  } else {
+    const car = plan.coverage.find((c) => c.kind === 'car_rental')
+    const rental = plan.book.find((b) => b.category === RENTAL)?.pick
+    if (car?.cardName && car.coverage)
+      parts.push(TRIP_TEXT.rentFor(car.cardName, car.coverage))
+    else if (rental) parts.push(TRIP_TEXT.rentWith(rental.name))
+    // Dining is what a trip buys most of the kinds worth a card of their own.
+    const first =
+      plan.whileThere.find((w) => w.category === 'dining') ?? plan.whileThere[0]
+    if (first)
+      parts.push(TRIP_TEXT.useFor(first.card.name, first.label.toLowerCase()))
+  }
+  if (parts.length === 0) return null
+  const body = parts.join(' ')
+  return {
+    title,
+    body,
+    line: `${title}: ${body.charAt(0).toLowerCase()}${body.slice(1)}`,
   }
 }

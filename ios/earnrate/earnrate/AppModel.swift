@@ -44,6 +44,7 @@ enum AppTab: Hashable {
         case purchases // the Apple Pay purchases logged
         case changes // What changed on the saved cards
         case todo // several reminders at once: My wallet's to-do
+        case trip // the trip reminder: the trip page
     }
 
     private(set) var phase: Phase = .loading
@@ -273,6 +274,11 @@ enum AppTab: Hashable {
             // engine is ready mustn't start a second (`refreshElsewhereIfNewDay`).
             elsewhereDay = Day.text(.now)
             phase = .ready(engine)
+            #if DEBUG
+            if let spec = UserDefaults.standard.string(forKey: "EarnrateTrip") { TripStore.shared.pretend(spec) }
+            #endif
+            TripStore.shared.dropIfOver()
+            AbroadMode.shared.followTrip()
             home = try await request("home", Self.homeFields)
             if let home { StoreNudges.shared.useText(home.nudges) }
             try await refreshWallet()
@@ -1261,11 +1267,25 @@ enum AppTab: Hashable {
     // The trip page and the protection screens: every card is ranked, so
     // they're worked out on the second engine.
     func cachedTravel() -> Travel? {
-        done["travel"].flatMap { try? JSONDecoder().decode(Travel.self, from: $0) }
+        done[travelKey].flatMap { try? JSONDecoder().decode(Travel.self, from: $0) }
     }
 
     func travel() async throws -> Travel {
-        try JSONDecoder().decode(Travel.self, from: try await slow("travel", "travel", [:]))
+        let fields: [String: Any] = ["trip": TripStore.shared.field, "here": orNull(AbroadMode.shared.found)]
+        return try JSONDecoder().decode(Travel.self, from: try await slow(travelKey, "travel", fields))
+    }
+
+    // The saved trip and where location found the phone change the page.
+    private var travelKey: String {
+        let trip = TripStore.shared.trip
+        return ["travel", trip.map { "\($0.country) \($0.from) \($0.to) \($0.remind)" } ?? "", AbroadMode.shared.found ?? "", Day.text(.now)].joined(separator: "|")
+    }
+
+    // The trip sheet's Done or Remove: saved on this phone, then My wallet's
+    // To do, the trip page and the reminders are worked out again.
+    func setTrip(_ trip: SavedTrip?) {
+        TripStore.shared.save(trip)
+        Task { try? await refreshWallet() }
     }
 
     func protection(_ id: String) async throws -> ProtectionScreen {
@@ -1626,7 +1646,7 @@ enum AppTab: Hashable {
         }
         walletCards = listed.cards
         walletProblems = listed.problems
-        walletHome = try await request("walletHome", [:], wallet: true)
+        walletHome = try await request("walletHome", ["trip": TripStore.shared.field], wallet: true)
         CardChanges.remember(wallet: wallet.load())
         revision += 1
         forgetAnswers()
@@ -1961,6 +1981,9 @@ enum AppTab: Hashable {
             tab = .wallet
             setWalletPath([])
             todoRequests += 1
+        case .trip:
+            tab = .wallet
+            setWalletPath([.travel])
         case .watched(let id):
             guard let place = StoreNudges.shared.places.first(where: { $0.id == id }) else { return }
             let picked = place.kind != nil && PlaceKinds.shared.kind(name: place.name, mapID: nil, at: place.location) == place.kind
@@ -2240,6 +2263,8 @@ enum AppTab: Hashable {
     func refreshElsewhereIfNewDay() {
         guard isReady, elsewhereDay != Day.text(.now) else { return }
         elsewhereDay = Day.text(.now)
+        TripStore.shared.dropIfOver()
+        AbroadMode.shared.followTrip()
         Task {
             do {
                 try await refreshWallet()
@@ -2356,9 +2381,17 @@ enum AppTab: Hashable {
     }
 
     private func scheduleReminders() async {
-        guard remindersOn else { return }
+        // The trip's own reminder is asked for in its sheet, apart from
+        // the deadlines' switch.
+        let trip = TripStore.shared.trip?.remind == true
+        guard remindersOn || trip else {
+            // A trip reminder set before its switch or the trip went.
+            await ReminderSchedule.clear()
+            return
+        }
         let sent = await ReminderSchedule.arrived()
-        guard let data = try? await raw("reminders", ["sent": sent], wallet: true, worker: true),
+        let fields: [String: Any] = ["sent": sent, "trip": TripStore.shared.field, "deadlines": remindersOn]
+        guard let data = try? await raw("reminders", fields, wallet: true, worker: true),
               let list = try? JSONDecoder().decode(Reminders.self, from: data),
               !Task.isCancelled
         else { return }

@@ -255,8 +255,11 @@ private struct WalletList: View {
                 }
             }
 
-            if !home.todo.isEmpty || !home.notes.isEmpty {
+            if !home.todo.isEmpty || !home.notes.isEmpty || home.trip != nil {
                 Section {
+                    if let trip = home.trip {
+                        TripTodoRow(trip: trip)
+                    }
                     ForEach(allTodo ? home.todo : Array(home.todo.prefix(home.todoShown))) { item in
                         TodoRow(item: item, open: open)
                             .id(item.id)
@@ -331,6 +334,11 @@ private struct WalletList: View {
         case "sheet":
             try? await Task.sleep(for: .milliseconds(400))
             proxy.scrollTo(Self.sheetId, anchor: .top)
+        case "todo":
+            for pause in [1200, 800] {
+                try? await Task.sleep(for: .milliseconds(pause))
+                proxy.scrollTo(Self.todoId, anchor: UnitPoint(x: 0.5, y: 0.25))
+            }
         case "worth":
             try? await Task.sleep(for: .milliseconds(1500))
             proxy.scrollTo(Self.worthId, anchor: .bottom)

@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import { loadCatalog } from '../../src/data/load.ts'
 import { recommend, ABROAD } from '../../src/engine/recommend.ts'
-import { tripPlan, type TripPlan } from '../../src/engine/trip.ts'
+import { tripPlan, tripReminder, type TripPlan } from '../../src/engine/trip.ts'
 import { categoryResolution } from '../../src/merchants/resolve.ts'
 import { WalletSchema, type Wallet } from '../../src/schema/wallet.ts'
 
@@ -126,9 +126,22 @@ describe('#59 the trip page', () => {
       expect(rental?.where).toBe('in the U.S.')
       expect(rental?.cardId).toBe('chase-sapphire-preferred')
       expect(rental?.coverage).toBe('primary')
-      expect(p.credits.map((c) => c.cardId)).toEqual([
-        'chase-sapphire-preferred',
+      // Uber Cash pays only in the U.S., so a U.S. trip lists it, by the
+      // issuer's name for it and with what's left this month.
+      expect(
+        p.credits.map((c) => [c.cardId, c.name, c.figure, c.detail]),
+      ).toEqual([
+        [
+          'chase-sapphire-preferred',
+          'Hotel credit',
+          '$100',
+          'Chase Sapphire Preferred, through Chase Travel',
+        ],
+        ['amex-gold', 'Uber Cash', '$10', 'Amex Gold, this month'],
       ])
+      expect(plan(wallet(SAMPLE), 'JP').credits.map((c) => c.creditId)).toEqual(
+        ['chase-travel-hotels'],
+      )
       const there = Object.fromEntries(
         p.whileThere.map((r) => [r.label, [r.card.cardId, r.card.rate]]),
       )
@@ -204,7 +217,7 @@ describe('#59 the trip page', () => {
       expect(hotels?.pick?.cardId).toBe('chase-freedom-flex')
       expect(hotels?.credit).toBeNull()
       expect(hotels?.tie).toBe('engine')
-      expect(used.credits).toEqual([])
+      expect(used.credits.map((c) => c.creditId)).toEqual(['uber-cash'])
 
       const merchant = categoryResolution(catalog, 'travel.hotels', null)
       const answer = recommend(
@@ -495,6 +508,66 @@ describe('#59 the trip page', () => {
       })
       expect(coverage(capital, 'car_rental')?.where).toBe('in the Bahamas')
       expect(capital.title).toBe('Bahamas · Mar 12 – Mar 22, 2027')
+    },
+  )
+
+  goldenTest(
+    "#59q the morning before: abroad, the cards to pack and the backup; in the U.S., the card to rent with and the one for dining; only the person's cards",
+    () => {
+      expect(tripReminder(plan(wallet(SAMPLE), 'JP', JAPAN_DATES))).toEqual({
+        title: 'Japan tomorrow',
+        body: 'Pack SoFi Unlimited 2% and Amex Gold. Chase Sapphire Preferred is your backup.',
+        line: 'Japan tomorrow: pack SoFi Unlimited 2% and Amex Gold. Chase Sapphire Preferred is your backup.',
+      })
+      expect(
+        tripReminder(
+          plan(wallet(SAMPLE), 'GB', JAPAN_DATES, { name: 'U.K.', the: true }),
+        )?.title,
+      ).toBe('The U.K. tomorrow')
+      expect(tripReminder(plan(wallet(SAMPLE), 'US', JAPAN_DATES))).toEqual({
+        title: 'Your trip tomorrow',
+        body: 'Rent the car with Chase Sapphire Preferred for its primary coverage. Amex Gold for dining.',
+        line: 'Your trip tomorrow: rent the car with Chase Sapphire Preferred for its primary coverage. Amex Gold for dining.',
+      })
+      expect(
+        tripReminder(plan(wallet(['sofi-unlimited-2']), 'JP', JAPAN_DATES))
+          ?.body,
+      ).toBe('Pack SoFi Unlimited 2%.')
+      const freedom = tripReminder(
+        plan(wallet(['chase-freedom-flex']), 'US', JAPAN_DATES),
+      )
+      expect(freedom?.body).toMatch(/^Rent the car with Chase Freedom Flex/)
+    },
+  )
+
+  goldenTest(
+    '#59r three or more other cards tie: the first is named and the rest counted, never "and 1 more"',
+    () => {
+      const short: Record<string, string> = {
+        'chase-freedom-flex': 'Flex',
+        'chase-freedom-unlimited': 'Unlimited',
+        'amex-gold': 'Gold',
+        'chase-sapphire-preferred': 'Sapphire',
+      }
+      const p = tripPlan(catalog, {
+        wallet: wallet([
+          'chase-sapphire-preferred',
+          'chase-freedom-flex',
+          'chase-freedom-unlimited',
+          'amex-gold',
+        ]),
+        country: 'US',
+        dates: null,
+        place: null,
+        today: TODAY,
+        nameOf: (id) => short[id] ?? id,
+      })
+      expect(booking(p, 'travel.hotels')?.also).toBe(
+        'Flex and 2 more also earn 5% on hotels.',
+      )
+      expect(booking(p, 'travel.flights')?.also).toBe(
+        'Unlimited and Sapphire also earn 5% on flights.',
+      )
     },
   )
 })

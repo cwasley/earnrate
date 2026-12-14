@@ -1782,11 +1782,10 @@ brand_prices:
 # on (category ids; `travel` for anything the credit's own match covers on
 # its travel site or in the travel category). Where it's booked comes from
 # the credit's match in the card file, and each kind is named in the card's
-# own quotes for the credit (integrity check), so these add no new fact.
+# own quotes for the credit, by the category's words or a store of that
+# kind the credit matches (integrity check), so these add no new fact.
 # A credit that pays only at one brand (Hilton, JSX) or only on some of a
 # site's hotels (Amex's Fine Hotels + Resorts) isn't here.
-# TODO: Uber Cash (amex-gold, amex-platinum) pays only on U.S. rides, but no
-# quote on file says so; tag it `us_only` once one does.
 # TODO: Delta Stays (the Delta Gold, Platinum and Reserve cards) and the
 # United cards' rideshare credits: their quotes don't name hotels, or where
 # the rides are.
@@ -1821,3 +1820,12 @@ trip_credits:
   - card: wells-fargo-autograph-journey
     credit: airline-credit
     books: [travel.flights]
+  # Uber rides and Uber Eats or Postmates orders, in the U.S. only.
+  - card: amex-gold
+    credit: uber-cash
+    books: [transit.rideshare, dining]
+    us_only: true
+  - card: amex-platinum
+    credit: uber-cash
+    books: [transit.rideshare, dining]
+    us_only: true

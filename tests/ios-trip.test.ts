@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, test } from 'vitest'
 import { loadCatalog } from '../src/data/load.ts'
-import { nextCard, travel, useCatalog } from '../ios/engine/entry.ts'
+import { nextCard, travel, tripNote, useCatalog } from '../ios/engine/entry.ts'
+import type { TripBooking } from '../src/engine/trip.ts'
 
 const today = '2026-12-13'
 const SAMPLE = {
@@ -108,6 +109,8 @@ describe('the trip page', () => {
       plain: "You're abroad",
       bestTitle: 'Your best card here',
       packTitle: 'Also in your pocket',
+      line: null,
+      through: null,
     })
     expect(t.modeLineOn).toBe('Every answer in the app counts foreign fees.')
   })
@@ -128,7 +131,17 @@ describe('the trip page', () => {
     ])
     expect(u.coverage[0]?.title).toBe('Rental car')
     expect(u.coverage[0]?.tag).toBe('Primary')
-    expect(u.credits.map((c) => c.creditId)).toEqual(['chase-travel-hotels'])
+    expect(
+      u.credits.map((c) => [c.creditId, c.figure, c.name, c.detail]),
+    ).toEqual([
+      [
+        'chase-travel-hotels',
+        '$100',
+        'Hotel credit',
+        'Sapphire Preferred, through Chase Travel',
+      ],
+      ['uber-cash', '$10', 'Uber Cash', 'Amex Gold, this month'],
+    ])
     expect(
       u.whileThere.map((w) => [w.label, w.card.id, w.rate, w.query]),
     ).toContainEqual(['Dining', 'amex-gold', '4%', 'Dining'])
@@ -221,5 +234,30 @@ describe('the trip page', () => {
       value: 'Fidelity Rewards Visa',
       rate: '2%',
     })
+  })
+
+  test('the line under the tiles is the first credit-moved booking that has one', () => {
+    const moved = (category: string, also: string | null): TripBooking => ({
+      category,
+      label: category,
+      pick: null,
+      credit: null,
+      tie: 'credit',
+      also,
+      why: `Named for ${category}.`,
+    })
+    expect(
+      tripNote([
+        moved('travel.flights', null),
+        moved('travel.hotels', 'Venture X also earns 10% on hotels.'),
+      ]),
+    ).toEqual([
+      {
+        key: 'travel.hotels',
+        text: 'Venture X also earns 10% on hotels.',
+        why: 'Named for travel.flights. Named for travel.hotels.',
+      },
+    ])
+    expect(tripNote([moved('travel.flights', null)])).toEqual([])
   })
 })
