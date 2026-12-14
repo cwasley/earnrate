@@ -207,9 +207,11 @@ export function cardFields(
     for (const id of input.activated) {
       if (!needing.includes(id)) {
         problems.push(
-          needing.length > 0
-            ? `'${id}' isn't a ${card.id} rule that needs activating. Those are: ${idList(needing)}.`
-            : `${card.id} has no rules that need activating.`,
+          card.credits.some((c) => c.id === id)
+            ? `'${id}' is a credit on ${card.id}, not a rule: mark it with enrolled.`
+            : needing.length > 0
+              ? `'${id}' isn't a ${card.id} rule that needs activating. Those are: ${idList(needing)}.`
+              : `${card.id} has no rules that need activating.`,
         )
       }
       // The to-do reminds from the day activation opens, and a mark saved

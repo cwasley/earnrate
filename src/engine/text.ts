@@ -13,6 +13,7 @@ import { Network } from '../schema/common.ts'
 import type { WalletCard } from '../schema/wallet.ts'
 import {
   findCategory,
+  findMerchant,
   namesUsState,
   onlineCategory,
 } from '../merchants/resolve.ts'
@@ -370,10 +371,11 @@ export const bookedAsKindsText = (
 }
 
 // A simulated spending line where a card took some of it through its own
-// travel site: "Hotels: counts Capital One Venture X's rate only for hotels
-// booked through Capital One Travel."
+// travel site: "Hotels: counts the Capital One Venture X rate only for
+// hotels booked through Capital One Travel." No possessive, as in
+// `directBookingText` beside it: some short names can't take one cleanly.
 export const siteLineText = (line: string, card: string, reminder: string) =>
-  `${line}: counts ${possessive(card)} rate ${reminder.charAt(0).toLowerCase()}${reminder.slice(1)}`
+  `${line}: counts the ${card} rate ${reminder.charAt(0).toLowerCase()}${reminder.slice(1)}`
 const SITE_LINE = /^([^:]+): counts .+ rate /
 
 // Notes from several simulations, with the travel-site lines after the
@@ -727,6 +729,57 @@ export function earnText(
     : `${num(rate)}x ${currencyName(catalog, currency)}`
 }
 
+// Where brand-only rewards can be spent, by the brand's stores' names:
+// "REI", "Nordstrom or Nordstrom Rack".
+export const brandOnlyWhere = (catalog: Catalog, at: readonly string[]) =>
+  listed(
+    at.map((id) => findMerchant(catalog, id)?.name ?? id),
+    'or',
+  )
+
+// A pick's figure, and a card's reason, away from the brand its rewards are
+// spent at: "1.5x REI Co-op Mastercard rewards, spendable only at REI".
+export const brandOnlyFigure = (earn: string, where: string) =>
+  `${earn}, spendable only at ${where}`
+
+// A row's figure for such a card, where a row has room for its rate only:
+// what it's worth at the brand, "1% · Gap only" for 5x at 0.2¢ a point, so
+// a points multiplier never reads as a percent back.
+export const brandOnlyShort = (rate: number, cents: number, brand: string) =>
+  `${pct(rate * cents)} · ${brand} only`
+
+// The brand in a row's figure: its `name` in data/perks.yaml, else its
+// stores' names.
+export function brandOnlyBrand(
+  catalog: Catalog,
+  currency: string,
+): string | null {
+  const b = catalog.perks?.brand_only?.find((x) => x.currency === currency)
+  return b ? (b.name ?? brandOnlyWhere(catalog, b.at)) : null
+}
+
+// Said once below the cheat sheet's rows, for rewards a row's card earns
+// that can be spent only at another brand: "REI Co-op Mastercard rewards can
+// be spent only at REI."
+export const brandOnlyText = (rewards: string, where: string) =>
+  `${capitalize(rewards)} can be spent only at ${where}.`
+
+// A pick's headline for such a card: its figure, unless a foreign fee makes
+// the card cost money here, which the headline then says instead.
+export const brandOnlyHeadline = (
+  n: number,
+  brandOnly?: { figure: string } | null,
+) => (brandOnly && !costsBelowZero(n) ? brandOnly.figure : null)
+
+// A ranked card's row figure: "2%", "Costs 1%" (or the surface's own
+// `figure`), or, for rewards spendable only at another brand, its short
+// figure in place of "0%".
+export const rankedFigure = (
+  n: number,
+  brandOnly?: { short: string } | null,
+  figure: (n: number) => string = returnFigure,
+) => (brandOnly && !costsBelowZero(n) ? brandOnly.short : figure(n))
+
 // A point rate at a point value, in cents: "3% back".
 export const backText = (rate: number, cents: number) =>
   `${pct(rate * cents)} back`
@@ -1002,8 +1055,11 @@ export function pointValuesText(
   saved: readonly string[] = [],
 ): string | null {
   const values = new Map<string, number>()
+  // Brand-only rewards away from their brand count at 0¢, which their
+  // card's own line explains.
   for (const e of shown)
-    if (e.currency !== 'cash') values.set(e.currency, e.centsPerUnit)
+    if (e.currency !== 'cash' && e.centsPerUnit > 0)
+      values.set(e.currency, e.centsPerUnit)
   if (values.size === 0) return null
   const own = [...values].filter(([id]) => saved.includes(id))
   const rest = [...values].filter(([id]) => !saved.includes(id))
@@ -1229,11 +1285,15 @@ export const optionList = (names: string[]) =>
   names.join(names.some((n) => n.includes(',')) ? '; ' : ', ')
 
 // Like `listed`, in the given order: when a part has its own "and", the
-// last joiner takes a comma so the parts stay apart.
+// last joiner takes a comma so the parts stay apart. Not for an "and"
+// inside a name ("Renowned Hotels and Resorts stays"), which can't be read
+// as the joiner.
+const ownAnd = (part: string, joiner: string) =>
+  new RegExp(` ${joiner} (?![A-Z])`).test(part)
 export const inOrder = (parts: string[], joiner = 'and') =>
   parts.length <= 1
     ? (parts[0] ?? '')
-    : `${parts.slice(0, -1).join(', ')}${parts.some((p) => p.includes(` ${joiner} `)) ? ',' : ''} ${joiner} ${parts.at(-1) ?? ''}`
+    : `${parts.slice(0, -1).join(', ')}${parts.some((p) => ownAnd(p, joiner)) ? ',' : ''} ${joiner} ${parts.at(-1) ?? ''}`
 
 const NUMBERS: Record<string, string> = {
   one: '1',
@@ -1488,6 +1548,19 @@ const DONE: Record<CreditVerb, string> = {
   enroll: 'enrolled',
   activate: 'activated',
   'opt in': 'opted in to',
+}
+
+// The wallet's mark for a credit set up, in the issuer's word: "then mark it
+// activated". One mark whatever the word (`enrolled` in a wallet file).
+// "in your wallet" is left off "opted in", which would read "in in".
+export const markSetUp = (
+  s: CreditSetup = ENROLLED,
+  many = false,
+  inWallet = false,
+) => {
+  const done = s.verb === 'opt in' ? 'opted in' : DONE[s.verb]
+  const where = inWallet && s.verb !== 'opt in' ? ' in your wallet' : ''
+  return `then mark ${many ? 'them' : 'it'} ${done}${where}`
 }
 
 // "Enroll in", "Activate", "Opt in to": the verb before what's set up.
@@ -1924,7 +1997,7 @@ export function creditAnswerText(
   const credit = `${creditCalled(c)} (${creditBack(c, true)})`
   const has = c.called ? credit : withArticle(credit)
   if (!c.enrolled)
-    return `Has ${has} here: ${setUpStep(c.setup, issuer)}, then mark it enrolled in your wallet. It isn't counted until then.`
+    return `Has ${has} here: ${setUpStep(c.setup, issuer)}, ${markSetUp(c.setup, false, true)}. It isn't counted until then.`
   if (c.left === null)
     return `Has ${has} here; give the card's anniversary to track it.`
   if (c.left <= 0)
@@ -1976,11 +2049,15 @@ export function creditShort(c: CreditWords, dollars: number | null): string {
 }
 
 // For the to-do list: "Use your $75 lululemon credit on Amex Platinum by Dec
-// 31, 2026: $35 left."
-export const useCreditText = (card: string, c: CreditWords, left: number) =>
-  c.called
-    ? `Use your ${money(c.periodAmount)} of ${c.called} from ${card}${c.until === null ? '' : ` by ${shortDate(c.until)}`}: ${money(left)} left.`
-    : `Use your ${money(c.periodAmount)} ${creditCalled(c)} on ${card}${c.until === null ? '' : ` by ${shortDate(c.until)}`}: ${money(left)} left.`
+// 31, 2026: $35 left.", without what's left while none of it is used.
+export const useCreditText = (card: string, c: CreditWords, left: number) => {
+  const by = c.until === null ? '' : ` by ${shortDate(c.until)}`
+  const rest =
+    money(left) === money(c.periodAmount) ? '' : `: ${money(left)} left`
+  return c.called
+    ? `Use your ${money(c.periodAmount)} of ${c.called} from ${card}${by}${rest}.`
+    : `Use your ${money(c.periodAmount)} ${creditCalled(c)} on ${card}${by}${rest}.`
+}
 
 // A balance several held cards add to, told as one: "$45 Uber Cash left to
 // use by Dec 31, 2026: $35 from Amex Platinum and $10 from Amex Gold."
@@ -2001,7 +2078,7 @@ export const enrollCreditText = (
 ) => {
   const credits =
     names.length === 1 ? `${names[0] ?? ''} credit` : `${listed(names)} credits`
-  const mark = `then mark ${names.length === 1 ? 'it' : 'them'} enrolled.`
+  const mark = `${markSetUp(s, names.length > 1)}.`
   if (s.with !== null)
     return `${capitalize(s.verb)} ${s.with} with ${card} for its ${credits}, ${mark}`
   return `${verbOn(s.verb)} ${possessive(card)} ${credits} with ${issuer}${eachYear(s)}, ${mark}`
@@ -2016,6 +2093,22 @@ export const enrollCreditRow = (named: string, s: CreditSetup = ENROLLED) =>
         button: capitalize(s.verb),
       }
     : { text: `${verbOn(s.verb)} ${named}`, button: capitalize(s.verb) }
+
+// Card settings' reminder for credits marked used that pay only once set up,
+// a sentence per way they're set up: "Remember to activate StubHub and
+// Peloton with Chase. Activate DashPass for DoorDash and DoorDash groceries."
+export const setUpReminder = (
+  groups: { setup: CreditSetup; names: string[] }[],
+  issuer: string,
+) =>
+  groups
+    .map(({ setup, names }, i) => {
+      const { text } = enrollCreditRow(listed(names), setup)
+      const step =
+        setup.with === null ? `${text} with ${issuer}${eachYear(setup)}` : text
+      return i === 0 ? `Remember to ${lowerFirst(step)}.` : `${step}.`
+    })
+    .join(' ')
 
 // A listed credit that needs setting up with the issuer first (choosing the
 // airline an airline fee credit pays on): enrolling there is a choice, not a
@@ -2413,13 +2506,15 @@ export function renewalText(
     net: number
     against: string | null
     typical: boolean
+    direct?: string | null
   },
 ): string {
   const when = `${name} renews around ${shortDate(r.due)} (${renewalFeeWords(r)})`
+  const direct = r.direct ? ` ${r.direct}` : ''
   // The free night is what puts it ahead: give the math and name it.
   const tipped = r.freeNights > 0 && r.net >= 0 && r.net < r.freeNights
   if (r.net >= r.fee && !tipped)
-    return `${when}: it's paying for itself, about ${wholeDollars(r.net)} a year ahead after the fee.`
+    return `${when}: it's paying for itself, about ${wholeDollars(r.net)} a year ahead after the fee.${direct}`
   const basis = r.typical ? 'At typical spending' : 'On your spending'
   const over =
     r.against === null
@@ -2437,8 +2532,8 @@ export function renewalText(
         : ''
   const result =
     r.net >= 0
-      ? `about ${wholeDollars(r.net)} a year ahead after the fee${tipped ? ', but only with the free night at its full value' : ''}.`
-      : `about ${wholeDollars(-r.net)} a year short of the fee.${uncounted} Check with ${issuer} before the fee posts.`
+      ? `about ${wholeDollars(r.net)} a year ahead after the fee${tipped ? ', but only with the free night at its full value' : ''}.${direct}`
+      : `about ${wholeDollars(-r.net)} a year short of the fee.${direct}${uncounted} Check with ${issuer} before the fee posts.`
   return `${when}. ${basis}, ${earns}${credits}: ${result}`
 }
 

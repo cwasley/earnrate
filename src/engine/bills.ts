@@ -51,7 +51,7 @@ import type {
   RankedCard,
   Recommendation,
 } from './types.ts'
-import { cardValuation } from './valuation.ts'
+import { cardValuation, countsAt } from './valuation.ts'
 
 // Kinds of purchase people pay as a monthly bill, by category id. Which
 // stores fall under each, and every rate, come from data.
@@ -327,7 +327,9 @@ function replay(
       const base = contexts[i]
       if (!card || !base) return
       const ctx = { ...base, date }
-      const cents = setup.cents(card)
+      const cents = countsAt(catalog, card.currency, ctx.merchantIds)
+        ? setup.cents(card)
+        : 0
       let left = p.monthly
       if (setup.credits) {
         const raw = state.cards.find((h) => h.id === card.id)

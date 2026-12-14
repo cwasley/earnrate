@@ -3,6 +3,217 @@
 # changed a term after earnrate had recorded the old value correctly; see
 # src/schema/changes.ts for the fields.
 
+- version: '2026.12.14.5'
+  date: 2026-12-14
+  changes:
+    - cause: addition
+      cards:
+        [
+          chase-sapphire-preferred,
+          chase-sapphire-reserve,
+          capital-one-venture-x,
+          capital-one-venture-x-business,
+          citi-strata-premier,
+          citi-strata-elite,
+          bilt-obsidian,
+          bilt-palladium,
+          amex-hilton-honors-aspire,
+          wells-fargo-autograph-journey,
+        ]
+      field: credits
+      summary: "Ten travel credits now say which kind of booking each pays on, for the iPhone app's coming trip page: hotels for Sapphire Preferred, Strata Premier, Strata Elite, Bilt Obsidian and Bilt Palladium, any travel for Sapphire Reserve and both Venture X cards, and flights for Hilton Aspire and Autograph Journey. Each comes from the bank's own words already on file for that credit. No amount, rate or answer changes."
+    - cause: quote
+      cards: [amex-gold, amex-platinum]
+      field: evidence
+      summary: Uber Cash on Amex Gold and Amex Platinum now has a quote from each card's terms that it can be used only in the United States, which the card files' notes already said. No amount or answer changes.
+      source: https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/gold-card/25330-10-0#offer-terms
+    - cause: addition
+      cards: [amex-gold, amex-platinum]
+      field: credits
+      summary: Uber Cash on Amex Gold and Amex Platinum now says it pays on rides and food orders in the U.S. only, for the iPhone app's coming trip page, which lists it for a trip in the U.S. and not abroad. No amount, rate or answer changes.
+
+- version: '2026.12.14.4'
+  date: 2026-12-14
+  changes:
+    - cause: addition
+      currencies: [rei-rewards, kohls-rewards, nordy-club]
+      summary: "These rewards can be spent only at REI, Kohl's, or Nordstrom and Nordstrom Rack, so they now count only on purchases there. Elsewhere the REI Co-op Mastercard, Kohl's Rewards Visa and Nordstrom Visa don't rank in answers from every card, Next card, Best setups or the score, and a wallet holding one sees what it earns and where it can be spent. No rate, credit or offer changed."
+    - cause: addition
+      currencies: [gap-encore, tjx-rewards]
+      summary: "Gap Encore points can be spent only at Gap Inc.'s brands, and TJX Rewards points only at T.J. Maxx, Marshalls, HomeGoods, Sierra and Homesense, so they now count only on purchases there. Elsewhere the Gap Encore Mastercard and TJX Rewards Platinum Mastercard don't rank in answers from every card, Next card, Best setups or the score. No rate, credit or offer changed."
+    - cause: quote
+      cards: [capital-one-kohls-rewards-visa, capital-one-kohls-card]
+      field: source_urls
+      summary: Kohl's Rewards terms are now a source of both Kohl's cards, for where Kohl's Cash can be spent ("All issued Kohl’s Cash coupons can be redeemed at a Kohl’s store or online only during their stated redemption window."). No rate, credit or offer changed.
+      source: https://www.kohls.com/feature/rewards-terms.jsp
+    - cause: addition
+      merchants: [rei]
+      field: domains
+      summary: 'rei.com finds REI, which answers took for an unknown store, so the REI Co-op Mastercard earns its REI rate there. No rates, credits or offers changed.'
+
+- version: '2026.12.14.3'
+  date: 2026-12-14
+  changes:
+    - cause: addition
+      cards:
+        [
+          amex-delta-skymiles-gold-business,
+          amex-delta-skymiles-platinum-business,
+          amex-delta-skymiles-reserve-business,
+        ]
+      summary: 'The three Delta SkyMiles business cards from American Express are new: Gold Business, Platinum Business and Reserve Business. Answers for Delta, hotels, transit, shipping and other business spending can now name them, and the weekly source check reads their pages.'
+
+- version: '2026.12.14.2'
+  date: 2026-12-14
+  changes:
+    - cause: addition
+      cards:
+        [
+          usaa-eagle-adapt,
+          usaa-eagle-ascend,
+          usaa-eagle-ascend-secured,
+          usaa-cashback-rewards-plus,
+          usaa-preferred-cash-rewards,
+          usaa-eagle-navigator,
+          credit-one-platinum-x5,
+          credit-one-omni-rewards-amex,
+          credit-one-premier-amex,
+          credit-one-wander-amex,
+          credit-one-platinum-rewards-visa,
+          credit-one-platinum-rewards-no-fee,
+          credit-one-platinum-rebuilding,
+          credit-one-amex-rebuilding,
+          credit-one-secured,
+        ]
+      summary: "Fifteen cards are new, each from its bank's own pages: USAA's six reward cards for its members, including Eagle Adapt, Eagle Ascend, Cashback Rewards Plus and Eagle Navigator, and nine Credit One Bank cards, including Platinum X5, Omni Rewards and Wander. Answers for every store and category can now name them, and the weekly source check reads their pages."
+    - cause: addition
+      issuers: [usaa, credit-one]
+      summary: USAA and Credit One Bank are new banks, so a search for either finds their cards.
+    - cause: addition
+      memberships: [usaa]
+      summary: USAA membership is new. USAA's cards need it.
+    - cause: addition
+      categories: [military_base]
+      summary: Stores on U.S. military bases, such as exchanges and commissaries, are a kind of place of their own, since USAA's Cashback Rewards Plus card pays 5% there.
+    - cause: addition
+      merchants:
+        [
+          army-air-force-exchange,
+          navy-exchange,
+          marine-corps-exchange,
+          coast-guard-exchange,
+          commissary,
+          credit-one-travel,
+          credit-one-travel-hotels,
+          credit-one-travel-car-rentals,
+        ]
+      summary: The military exchanges and commissaries are known by name, and so is Credit One's travel partner, where the Wander card pays 10 points on hotels and car rentals. A commissary still counts as a grocery store for every other card.
+    - cause: addition
+      currencies: [usaa-rewards]
+      summary: USAA Rewards points, which the Eagle Navigator card earns, count at 1 cent toward travel and 0.7 cents as cash back, from USAA's terms.
+
+- version: '2026.12.14.1'
+  date: 2026-12-14
+  changes:
+    - cause: addition
+      cards:
+        [
+          chase-disney-visa,
+          chase-disney-premier-visa,
+          chase-disney-inspire-visa,
+          chase-world-of-hyatt,
+          chase-world-of-hyatt-business,
+          usbank-amazon-prime-business,
+          usbank-amazon-business,
+          onepay-cashrewards-mastercard,
+          amazon-store-card,
+          mylowes-rewards-credit-card,
+          tjx-rewards-platinum-mastercard,
+          tjx-rewards-credit-card,
+          barclays-gap-encore-mastercard,
+          barclays-gap-encore-credit-card,
+        ]
+      summary: "Fourteen cards are new, each from its bank's own pages: Chase's three Disney Visa cards and two World of Hyatt cards; U.S. Bank's two Amazon business cards, which moved there from Amex in May 2026; Synchrony's OnePay CashRewards Mastercard for Walmart, Amazon Store Card, MyLowe's Rewards card and two TJX Rewards cards; and Barclays' two Gap Encore cards. Answers for every store and category can now name them, and the weekly source check reads their pages."
+    - cause: addition
+      merchants:
+        [
+          amazon-business,
+          aws,
+          walmart-gas,
+          homesense,
+          walt-disney-world,
+          disneyland-resort,
+          disney-store,
+          aulani,
+          adventures-by-disney,
+          gap-factory,
+          banana-republic-factory,
+        ]
+      summary: Stores the new cards name are now known by name, such as Walt Disney World, Disneyland, the Disney Store, Amazon Web Services, Walmart's own gas stations, Homesense and Gap and Banana Republic's factory stores. Hyatt hotels were already known.
+    - cause: addition
+      currencies:
+        [world-of-hyatt, disney-rewards-dollars, gap-encore, tjx-rewards]
+      summary: Four rewards currencies are new. World of Hyatt points count at 1 cent each, a cautious figure below the 1.65 cents The Points Guy puts on them; Disney Rewards Dollars and TJX Rewards points at their face value toward those stores; Gap Encore points at 500 to the dollar.
+    - cause: addition
+      memberships: [walmart-plus]
+      summary: Walmart+ is a membership people can say they have, since the OnePay CashRewards Mastercard pays 5% at Walmart with it and 3% without.
+
+- version: '2026.12.14'
+  date: 2026-12-14
+  changes:
+    - cause: issuer
+      card: td-bank-nordstrom-credit-card
+      field: welcome_offer
+      was: { dollars: 60, spend: 0, months: 1, valid_to: '2026-12-13' }
+      now: { dollars: 40, spend: 0, months: 1 }
+      source: https://www.nordstrom.com/becomecardmember
+      detected: 2026-12-14
+    - cause: issuer
+      card: td-bank-nordstrom-credit-card
+      field: welcome_offer.valid_to
+      was: 2026-12-13
+      now: null
+      source: https://www.nordstrom.com/becomecardmember
+      detected: 2026-12-14
+    - cause: issuer
+      card: td-bank-nordstrom-visa
+      field: welcome_offer
+      was: { dollars: 60, spend: 0, months: 1, valid_to: '2026-12-13' }
+      now: { dollars: 40, spend: 0, months: 1 }
+      source: https://www.nordstrom.com/becomecardmember
+      detected: 2026-12-14
+    - cause: issuer
+      card: td-bank-nordstrom-visa
+      field: welcome_offer.valid_to
+      was: 2026-12-13
+      now: null
+      source: https://www.nordstrom.com/becomecardmember
+      detected: 2026-12-14
+    - cause: wording
+      cards: [td-bank-nordstrom-credit-card, td-bank-nordstrom-visa]
+      field: welcome_offer.note
+      summary: The offer notes describe the $40 Nordstrom Note, with no end date, since the offer terms give none.
+    - cause: quote
+      cards: [td-bank-nordstrom-credit-card, td-bank-nordstrom-visa]
+      field: evidence
+      summary: 'The offer is quoted as "Get $40 Off Your Next Purchase. Apply Today!", as the card page now says. The quote of the old offer''s dates is gone, since the new offer gives none.'
+    - cause: review
+      cards: [td-bank-nordstrom-credit-card, td-bank-nordstrom-visa]
+      field: offer_checked
+      summary: The welcome offer was re-read on Nordstrom's card page on Dec 14, 2026.
+
+- version: '2026.12.13.2'
+  date: 2026-12-13
+  changes:
+    - cause: addition
+      merchants: [uber-eats, whole-foods]
+      field: aliases
+      summary: '"Uber Eat" finds Uber Eats, where answers had taken it for an Uber ride, and "Wholefoods" written as one word finds Whole Foods Market, which answers took for an unknown store. No rates, credits or offers changed.'
+    - cause: addition
+      merchants: [aadvantage-cars]
+      field: aliases
+      summary: '"AAdvantage car rentals" finds AAdvantage Cars, as "AAdvantage car rental" already did; answers had taken it for an unknown store. No rates, credits or offers changed.'
+
 - version: '2026.12.13.1'
   date: 2026-12-13
   changes:

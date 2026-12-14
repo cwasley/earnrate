@@ -25,7 +25,7 @@ const H = 1350
 export function cheatSheetImage(
   sheet: CheatSheet,
   cardName: (cardId: string) => string,
-  rate: (n: number) => string,
+  rate: (n: number, brandOnly?: { short: string }) => string,
   dark: boolean,
 ): Blob | null {
   const picture = newPicture(W, H, dark)
@@ -47,7 +47,9 @@ export function cheatSheetImage(
     ctx.fillText(fit(ctx, row.label, 280), PAD, mid)
     // A cost ("Costs 1.5%") is wider than a rate: the name gives way.
     const rateText =
-      row.effectiveReturnPct === null ? null : rate(row.effectiveReturnPct)
+      row.effectiveReturnPct === null
+        ? null
+        : rate(row.effectiveReturnPct, row.brandOnly)
     ctx.font = `700 40px ${FONT}`
     const nameRoom = Math.min(
       470,

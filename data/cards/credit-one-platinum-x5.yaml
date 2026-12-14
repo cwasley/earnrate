@@ -1,0 +1,60 @@
+id: credit-one-platinum-x5
+name: Credit One Bank Platinum X5 Visa Signature
+short_name: Credit One Platinum X5
+color: '#1c2f5c'
+issuer: credit-one
+network: visa
+currency: cash
+last_verified: 2026-12-13
+verified_by: claude
+# Credit One's pages draw their text with scripts. The terms page needs the
+# card's product code in its address.
+source_urls:
+  - https://www.creditonebank.com/credit-cards/platinum-x5-visa
+  - https://www.creditonebank.com/terms/8o?pc=WS44
+base_rate: 1
+annual_fee: 95
+foreign_transaction_fee: 0
+caps:
+  # One $5,000 a calendar year across all four categories combined.
+  - id: five-percent
+    amount: 5000
+    period: calendar_year
+    then_rate: 1
+rules:
+  - id: everyday-categories
+    match: { categories: [gas, grocery.supermarket, phone, tv_internet] }
+    exclude: { categories: [gas.superstore], payment: [paypal] }
+    rate: 5
+    cap: five-percent
+    note: 5% on the first $5,000 a calendar year across gas, grocery, mobile phone service and internet, cable and satellite TV combined, then 1%. Warehouse clubs, discount supercenters (Walmart, Target), drugstores, bakeries and candy stores, oil, propane and home heating, and purchases through PayPal earn 1%.
+todo:
+  - "Pay TV and streaming services may count as cable and satellite TV, but earnrate's streaming category also covers digital goods, so streaming is left out of the rule."
+evidence:
+  - rule: base_rate
+    url: https://www.creditonebank.com/terms/8o?pc=WS44
+    quote: '1% cash back rewards on all other purchases, including, the non-eligible purchases listed above.'
+  - rule: base_rate
+    url: https://www.creditonebank.com/credit-cards/platinum-x5-visa
+    quote: 'Unlimited 1% Cash Back Rewards on All Other Purchases'
+  - rule: everyday-categories
+    url: https://www.creditonebank.com/terms/8o?pc=WS44
+    quote: '5% cash back rewards for the first $5,000 in Net Eligible Purchases per calendar year on:'
+  - rule: everyday-categories
+    url: https://www.creditonebank.com/terms/8o?pc=WS44
+    quote: 'gasoline, grocery, mobile phone service, internet, cable and satellite TV subscription services, and then 1% thereafter.'
+  - rule: everyday-categories
+    url: https://www.creditonebank.com/credit-cards/platinum-x5-visa
+    quote: '5% Cash Back Rewards on the First $5,000 of Eligible Purchases Each Year, Then 1% Thereafter'
+  - rule: everyday-categories
+    url: https://www.creditonebank.com/terms/8o?pc=WS44
+    quote: 'any purchase at a warehouse club (including but not limited to Sam’s Club, Costco, and BJ’s).'
+  - rule: everyday-categories
+    url: https://www.creditonebank.com/terms/8o?pc=WS44
+    quote: 'purchases made with PayPal or at a discount supercenter (including but not limited to Walmart® and Target®).'
+  - rule: annual_fee
+    url: https://www.creditonebank.com/credit-cards/platinum-x5-visa
+    quote: 'has an annual fee of $95.'
+  - rule: foreign_transaction_fee
+    url: https://www.creditonebank.com/credit-cards/platinum-x5-visa
+    quote: 'does not have a foreign transaction fee.'

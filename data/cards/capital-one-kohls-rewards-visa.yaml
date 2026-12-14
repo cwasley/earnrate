@@ -11,6 +11,8 @@ source_urls:
   # The card page's rate and fee disclosures, shared by both Kohl's cards; the
   # number is the page's offer id and changes when Capital One changes it.
   - https://disclosures.capitalone.com/disclosure.41856.en-US.html
+  # Kohl's Rewards terms: where Kohl's Cash can be spent.
+  - https://www.kohls.com/feature/rewards-terms.jsp
 # Units are cents of Kohl's rewards per dollar, so 3 is 3%.
 base_rate: 1
 annual_fee: 0

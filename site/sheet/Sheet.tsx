@@ -5,7 +5,7 @@ import { localToday } from '../../src/engine/periods.ts'
 import { nearDate } from '../../src/engine/text.ts'
 import { CardArt } from '../app/CardArt.tsx'
 import { SheetSaveImage, WalletPass } from '../app/CheatSheetParts.tsx'
-import { returnText, sheetNote, shortName } from '../app/format.ts'
+import { rowReturnText, sheetNote, shortName } from '../app/format.ts'
 import { Logo } from '../app/Logo.tsx'
 import { track } from '../app/track.ts'
 import {
@@ -100,11 +100,18 @@ function Sent({ link }: { link: SheetLink }) {
               >
                 {row.effectiveReturnPct === null
                   ? ''
-                  : returnText(row.effectiveReturnPct)}
+                  : rowReturnText(row.effectiveReturnPct, row.brandOnly)}
               </span>
             </li>
           ))}
         </ol>
+        {sheet.brandOnly.length > 0 ? (
+          <div class="muted sheet-notes">
+            {sheet.brandOnly.map((note) => (
+              <p key={note}>{note}</p>
+            ))}
+          </div>
+        ) : null}
         <WalletPass wallet={link.wallet} />
       </section>
       <div class="sent-after">

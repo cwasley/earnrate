@@ -617,6 +617,22 @@ describe('the iPhone app bridge', () => {
     ).toBeNull()
   })
 
+  test("My wallet's cheat sheet with only the REI card: its rows say what it earns and where, and one line below says so", () => {
+    const w = walletHome({
+      wallet: walletWith(['capital-one-rei-co-op-mastercard']),
+      today,
+    })
+    const rows = w.sheet?.rows.filter((r) => r.cardId !== null) ?? []
+    expect(rows.length).toBeGreaterThan(0)
+    for (const r of rows) {
+      expect(r.rate).toBe('1.5% · REI only')
+      expect(r.note ?? '').not.toMatch(/spent only/)
+    }
+    expect(w.sheet?.brandOnly).toEqual([
+      'REI Co-op Mastercard rewards can be spent only at REI.',
+    ])
+  })
+
   test('My wallet has the to-do, the cheat sheet and each card', () => {
     const wallet = walletWith([
       'amex-gold',
@@ -1027,6 +1043,25 @@ describe('the iPhone app bridge', () => {
     })
     expect(summit.ok ? '' : summit.error).toMatch(/^The spend bonus resets/)
     expect(JSON.stringify(summit)).not.toMatch(/'[a-z0-9-]+'/)
+  })
+
+  test('activating a credit as if it were a rule names the credit and card, never their ids', () => {
+    const wallet = {
+      version: 1,
+      memberships: [],
+      valuations: {},
+      cards: [{ id: 'chase-sapphire-reserve' }],
+    }
+    const refused = editCard({
+      wallet,
+      id: 'chase-sapphire-reserve',
+      edit: { activate: { rule: 'stubhub', on: true } },
+      today,
+    })
+    expect(refused.ok).toBe(false)
+    const error = refused.ok ? '' : refused.error
+    expect(error).toMatch(/^The .*StubHub.* credit on .*Sapphire Reserve/)
+    expect(error).not.toMatch(/'[a-z0-9-]+'|chase-sapphire-reserve/)
   })
 
   test('a month with no day saves nothing', () => {
@@ -1592,9 +1627,20 @@ describe('phase 2: widgets, Siri, Spotlight and reminders', () => {
       expect(opened.scope).toBe('every')
       expect(opened.pick?.name, row.label).toBe(row.name)
     }
-    expect(sheet?.rows.find((r) => r.label === 'Gas')?.name).toBe(
-      'Costco Anywhere Visa by Citi',
-    )
+    // Without Credit One's cards, whose 5% on gas would take the row from
+    // the Costco card the membership counts for.
+    useCatalog({
+      ...catalog,
+      cards: catalog.cards.filter((c) => c.issuer !== 'credit-one'),
+    })
+    try {
+      const [gas] = widgets({ wallet, today }).sheets
+      expect(gas?.rows.find((r) => r.label === 'Gas')?.name).toBe(
+        'Costco Anywhere Visa by Citi',
+      )
+    } finally {
+      useCatalog(catalog)
+    }
   })
 
   test('with no cards saved, the widget asks for them instead of a sheet', () => {
@@ -2829,7 +2875,7 @@ describe('reminders day by day, as the phone keeps them', () => {
         '2026-12-28',
         'Use Uber Cash',
         'Amex Gold',
-        'Use your $10 of Uber Cash from Amex Gold by Dec 31, 2026: $10 left.',
+        'Use your $10 of Uber Cash from Amex Gold by Dec 31, 2026.',
       ],
     ])
   })

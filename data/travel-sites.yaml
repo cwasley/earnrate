@@ -261,6 +261,32 @@
       url: https://www.thankyou.com/terms
       quote: '6 ThankYou Points for each $1 spent on air travel booked through Citi Travel'
 
+# Credit One's travel partner: the Wander card's 10 points are on hotels and
+# car rentals booked there.
+- merchant: credit-one-travel
+  site: Credit One's travel partner
+  books: [travel.hotels, travel.car_rental]
+  evidence:
+    - card: credit-one-wander-amex
+      url: https://www.creditonebank.com/terms/7as?pc=WXD8
+      quote: '10 points on eligible hotel (as defined below) and car rental purchases using the designated travel provider'
+- merchant: credit-one-travel-hotels
+  site: Credit One's travel partner
+  what: hotels
+  books: [travel.hotels]
+  evidence:
+    - card: credit-one-wander-amex
+      url: https://www.creditonebank.com/terms/7as?pc=WXD8
+      quote: '10 points on eligible hotel (as defined below) and car rental purchases using the designated travel provider'
+- merchant: credit-one-travel-car-rentals
+  site: Credit One's travel partner
+  what: car rentals
+  books: [travel.car_rental]
+  evidence:
+    - card: credit-one-wander-amex
+      url: https://www.creditonebank.com/terms/7as?pc=WXD8
+      quote: '10 points on eligible hotel (as defined below) and car rental purchases using the designated travel provider'
+
 - merchant: bilt-travel
   site: Bilt Travel
   books: [travel.flights, travel.hotels, travel.car_rental]

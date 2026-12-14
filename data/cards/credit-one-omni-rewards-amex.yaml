@@ -1,0 +1,39 @@
+id: credit-one-omni-rewards-amex
+name: Credit One Bank Omni Rewards American Express Card
+short_name: Credit One Omni Rewards
+color: '#1c2f5c'
+issuer: credit-one
+network: amex
+currency: cash
+last_verified: 2026-12-13
+verified_by: claude
+# Credit One's pages draw their text with scripts. The terms page needs the
+# card's product code in its address.
+source_urls:
+  - https://www.creditonebank.com/credit-cards/omni-american-express
+  - https://www.creditonebank.com/terms/7cn?pc=WO14
+base_rate: 2
+annual_fee: 0
+foreign_transaction_fee: 0
+welcome_offer:
+  dollars: 200
+  spend: 1000
+  months: 6
+  note: The terms count six billing cycles from account opening.
+rules: []
+evidence:
+  - rule: base_rate
+    url: https://www.creditonebank.com/credit-cards/omni-american-express
+    quote: 'Earn unlimited 2% cash back rewards on all purchases'
+  - rule: welcome_offer
+    url: https://www.creditonebank.com/credit-cards/omni-american-express
+    quote: '$200 Bonus Cash Back Rewards when you spend $1,000 in the first 6 months from account opening'
+  - rule: welcome_offer
+    url: https://www.creditonebank.com/terms/7cn?pc=WO14
+    quote: 'within the first six billing cycles from your account open date'
+  - rule: annual_fee
+    url: https://www.creditonebank.com/credit-cards/omni-american-express
+    quote: 'Card does not have have an annual fee.'
+  - rule: foreign_transaction_fee
+    url: https://www.creditonebank.com/credit-cards/omni-american-express
+    quote: 'does not have a foreign transaction fee.'

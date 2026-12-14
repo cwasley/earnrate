@@ -11,6 +11,7 @@ import {
   sendable,
   sheetPart,
 } from '../site/sheet/link.ts'
+import { rowReturnText } from '../site/app/return-text.ts'
 import { shortCode } from '../site/rate/link.ts'
 import { EXAMPLE_WALLET, ROOT } from './helpers.ts'
 
@@ -148,6 +149,31 @@ describe('a sent cheat sheet', () => {
     expect(ranOut(catalog, fromQ3, TODAY)).toBe(true)
     expect(ranOut(catalog, open(COUPLE), TODAY)).toBe(false)
     expect(ranOut(catalog, open(COUPLE), '2027-01-02')).toBe(true)
+  })
+
+  test('a sent REI-only sheet reads what the card earns and where, never 0%, and says once where its rewards go', () => {
+    const link = open({
+      ...COUPLE,
+      valuations: {},
+      memberships: [],
+      cards: [holding('capital-one-rei-co-op-mastercard')],
+    })
+    const sheet = cheatSheet(catalog, link.wallet, TODAY)
+    const figures = sheet.rows.map((r) =>
+      r.effectiveReturnPct === null
+        ? ''
+        : rowReturnText(r.effectiveReturnPct, r.brandOnly),
+    )
+    expect(figures).toContain('1.5% · REI only')
+    expect(figures).not.toContain('0%')
+    expect(sheet.brandOnly).toEqual([
+      'REI Co-op Mastercard rewards can be spent only at REI.',
+    ])
+    const page = readFileSync(path.join(ROOT, 'site/sheet/Sheet.tsx'), 'utf8')
+    expect(page).toContain(
+      'rowReturnText(row.effectiveReturnPct, row.brandOnly)',
+    )
+    expect(page).toContain('sheet.brandOnly.map')
   })
 
   test('is offered only for cards earnrate knows, and not past the most a link holds', () => {

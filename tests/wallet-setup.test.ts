@@ -195,6 +195,7 @@ describe('searchCards', () => {
       'amex-gold',
       'amex-business-gold',
       'amex-delta-skymiles-gold',
+      'amex-delta-skymiles-gold-business',
     ])
   })
 
@@ -206,7 +207,7 @@ describe('searchCards', () => {
       ]),
     )
     expect(counts).toEqual({
-      Delta: 4,
+      Delta: 7,
       United: 6,
       Hilton: 4,
       Marriott: 5,
@@ -254,7 +255,7 @@ describe('searchCards', () => {
       'chase-freedom-flex',
       'chase-prime-visa',
       'chase-aeroplan',
-      'chase-freedom-rise',
+      'chase-disney-visa',
     ])
     expect(ids('amex').slice(0, 6)).toEqual([
       'amex-gold',

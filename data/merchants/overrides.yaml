@@ -54,7 +54,8 @@
   category: travel
 - id: aadvantage-cars
   name: AAdvantage Cars
-  aliases: [american airlines cars, aadvantage car rental]
+  aliases:
+    [american airlines cars, aadvantage car rental, aadvantage car rentals]
   domains: [aadvantagecars.com]
   category: travel
 - id: amex-travel
@@ -157,7 +158,7 @@
 - id: whole-foods
   name: Whole Foods Market
   # WHOLEFDS is how it appears on card statements.
-  aliases: [whole foods, wholefds]
+  aliases: [whole foods, wholefoods, wholefds]
   domains: [wholefoodsmarket.com]
   category: grocery.supermarket
   likely_mcc: 5411
@@ -1729,3 +1730,135 @@
   aliases: [fanduel sports, bally sports]
   category: streaming
   note: "On U.S. Bank's Altitude streaming list. For sports betting, FanDuel's own charges aren't streaming."
+
+# Stores the cards added 2026-12-13 name, as their issuers name them.
+- id: amazon-business
+  name: Amazon Business
+  domains: [business.amazon.com]
+  category: online_retail
+  note: Amazon's store for business accounts. The U.S. Bank Amazon business cards pay their Amazon rate here.
+- id: aws
+  name: Amazon Web Services
+  aliases: [aws]
+  domains: [aws.amazon.com]
+  category: software
+  note: Amazon's cloud services. The U.S. Bank Amazon business cards pay their Amazon rate here.
+- id: walmart-gas
+  name: Walmart Fuel Station
+  aliases: [walmart gas, walmart fuel, walmart gas station]
+  category: gas.superstore
+  note: Walmart-branded gas stations. Murphy USA stations in Walmart parking lots are a separate company.
+- id: homesense
+  name: Homesense
+  aliases: [home sense]
+  domains: [us.homesense.com]
+  category: other
+  ambiguity:
+    may_code_as: [department_store]
+    note: "Homesense is T.J. Maxx's off-price home furnishings store. It may not count as a department store, so check your statement before counting on a department store bonus there."
+- id: walt-disney-world
+  name: Walt Disney World Resort
+  aliases:
+    [
+      walt disney world,
+      disney world,
+      wdw,
+      magic kingdom,
+      epcot,
+      "disney's hollywood studios",
+      "disney's animal kingdom",
+    ]
+  domains: [disneyworld.disney.go.com]
+  category: entertainment.amusement_parks
+- id: disneyland-resort
+  name: Disneyland Resort
+  aliases: [disneyland, disney california adventure]
+  domains: [disneyland.disney.go.com]
+  category: entertainment.amusement_parks
+- id: disney-store
+  name: Disney Store
+  aliases: [shopdisney, shop disney, disney store app]
+  domains: [disneystore.com]
+  category: toy_store
+- id: aulani
+  name: Aulani, A Disney Resort & Spa
+  aliases: [aulani, aulani disney resort]
+  category: travel.hotels
+- id: adventures-by-disney
+  name: Adventures by Disney
+  domains: [adventuresbydisney.com]
+  category: travel
+- id: gap-factory
+  name: Gap Factory
+  aliases: [gap outlet]
+  domains: [gapfactory.com]
+  category: clothing
+- id: banana-republic-factory
+  name: Banana Republic Factory
+  aliases: [banana republic outlet]
+  category: clothing
+# Stores on U.S. military bases (militaryonesource.mil's commissaries and
+# exchanges page names each one and its site).
+- id: army-air-force-exchange
+  name: Army and Air Force Exchange
+  aliases: [aafes, army and air force exchange, px, bx, shopmyexchange]
+  domains: [shopmyexchange.com]
+  category: military_base
+  ambiguity:
+    may_code_as: [department_store]
+    note: Other cards may see an exchange purchase as a department or discount store; USAA counts it as a military base purchase.
+- id: navy-exchange
+  name: Navy Exchange
+  aliases: [nex]
+  domains: [mynavyexchange.com]
+  category: military_base
+  ambiguity:
+    may_code_as: [department_store]
+    note: Other cards may see an exchange purchase as a department or discount store; USAA counts it as a military base purchase.
+- id: marine-corps-exchange
+  name: Marine Corps Exchange
+  aliases: [mcx]
+  domains: [mymcx.com]
+  category: military_base
+  ambiguity:
+    may_code_as: [department_store]
+    note: Other cards may see an exchange purchase as a department or discount store; USAA counts it as a military base purchase.
+- id: coast-guard-exchange
+  name: Coast Guard Exchange
+  aliases: [cgx]
+  domains: [shopcgx.com]
+  category: military_base
+  ambiguity:
+    may_code_as: [department_store]
+    note: Other cards may see an exchange purchase as a department or discount store; USAA counts it as a military base purchase.
+- id: commissary
+  name: Commissary
+  aliases: [deca, defense commissary agency, military commissary]
+  domains: [commissaries.com]
+  # A grocery store to every other card; USAA counts it as a military base
+  # purchase, so its rule names it.
+  category: grocery.supermarket
+# Credit One's travel partner: a booking site opened from the link in Credit
+# One's app or online account. The Wander card earns 10 points on hotels and
+# car rentals booked there. Credit One doesn't name the site, which it says
+# may change, so it has no domain.
+- id: credit-one-travel
+  kind: portal
+  name: Credit One's travel partner
+  aliases: [credit one travel]
+  category: travel
+  booked_via: [credit-one-travel-hotels, credit-one-travel-car-rentals]
+- {
+    id: credit-one-travel-hotels,
+    kind: booking,
+    name: Hotel through Credit One's travel partner,
+    aliases: [credit one travel hotel],
+    category: travel,
+  }
+- {
+    id: credit-one-travel-car-rentals,
+    kind: booking,
+    name: Car rental through Credit One's travel partner,
+    aliases: [credit one travel car rental],
+    category: travel,
+  }

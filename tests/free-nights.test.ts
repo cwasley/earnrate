@@ -45,7 +45,7 @@ const asks = (cards: object[]) =>
   )
 
 describe('a free night in the data', () => {
-  test('every catalog night but Aspire has a cap a quote states', () => {
+  test("every catalog night but Aspire's and World of Hyatt's has a points cap a quote states", () => {
     const withNights = catalog.cards.filter((c) => c.free_nights.length > 0)
     expect(withNights.map((c) => c.id).sort()).toEqual([
       ASPIRE,
@@ -55,12 +55,13 @@ describe('a free night in the data', () => {
       IHG,
       'chase-ihg-one-rewards-premier-select',
       'chase-marriott-bonvoy-boundless',
+      'chase-world-of-hyatt',
     ])
     expect(
       withNights
         .filter((c) => c.free_nights.some((n) => n.points === undefined))
         .map((c) => c.id),
-    ).toEqual([ASPIRE])
+    ).toEqual([ASPIRE, 'chase-world-of-hyatt']) // Hyatt caps by hotel category
   })
 
   test('a night without a quote stating its cap is a problem', () => {

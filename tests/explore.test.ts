@@ -581,7 +581,14 @@ describe('categories the issuer applies by spending', () => {
 
 describe('ways of paying that change the answer', () => {
   test('are listed while payment is unknown, the same ones the assumptions name', () => {
-    const r = exploreCards(catalog, query({ merchant: 'Nike' }), casual)
+    // The Gap Encore Mastercard's 3% at clothing stores ties both at Nike.
+    const noGap = {
+      ...catalog,
+      cards: catalog.cards.filter(
+        (c) => c.id !== 'barclays-gap-encore-mastercard',
+      ),
+    }
+    const r = exploreCards(noGap, query({ merchant: 'Nike' }), casual)
     expect(r.ifPaying.map((p) => [p.cardId, p.payment])).toEqual(
       expect.arrayContaining([
         ['apple-card', 'apple-pay'],
@@ -591,7 +598,7 @@ describe('ways of paying that change the answer', () => {
     for (const p of r.ifPaying)
       expect(r.assumptions.join(' ')).toContain(p.cardName)
     const paid = exploreCards(
-      catalog,
+      noGap,
       query({ merchant: 'Nike', payment: 'apple-pay' }),
       casual,
     )
@@ -601,20 +608,23 @@ describe('ways of paying that change the answer', () => {
 
 describe('what someone types in one box', () => {
   test('an amount before or after the store, and accents, are understood', () => {
-    expect(splitPurchaseText('$50 at Starbucks')).toEqual({
+    expect(splitPurchaseText(catalog, '$50 at Starbucks')).toEqual({
       merchant: 'Starbucks',
       amount: 50,
     })
-    expect(splitPurchaseText('whole foods 80')).toEqual({
+    expect(splitPurchaseText(catalog, 'whole foods 80')).toEqual({
       merchant: 'whole foods',
       amount: 80,
     })
-    expect(splitPurchaseText('$1,200.50 on delta.com')).toEqual({
+    expect(splitPurchaseText(catalog, '$1,200.50 on delta.com')).toEqual({
       merchant: 'delta.com',
       amount: 1200.5,
     })
-    expect(splitPurchaseText('76')).toEqual({ merchant: '76', amount: null })
-    expect(splitPurchaseText('at costco')).toEqual({
+    expect(splitPurchaseText(catalog, '76')).toEqual({
+      merchant: '76',
+      amount: null,
+    })
+    expect(splitPurchaseText(catalog, 'at costco')).toEqual({
       merchant: 'costco',
       amount: null,
     })

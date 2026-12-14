@@ -1,5 +1,11 @@
 import { z } from 'zod'
-import { CardNetwork, CategoryId, IsoDate, KebabId } from './common.ts'
+import {
+  CardNetwork,
+  CategoryId,
+  CurrencyId,
+  IsoDate,
+  KebabId,
+} from './common.ts'
 
 // Card facts the card files' strict schema has no field for. Kept out of the
 // catalog file the iPhone app downloads, whose schemas refuse a field they
@@ -248,6 +254,27 @@ export const TripCreditSchema = z.strictObject({
   us_only: z.literal(true).optional(),
 })
 
+// Rewards that can be spent only at one brand's stores (Nordstrom Notes,
+// REI rewards): `at` names the brand's merchants. They count only on a
+// purchase there; anywhere else the card is ranked as earning nothing.
+// Every card earning the currency quotes where its rewards can be used.
+export const BrandOnlySchema = z.strictObject({
+  currency: CurrencyId,
+  at: z.array(KebabId).min(1), // merchant ids
+  // The brand's name where a row has room for its rate only ("Nordstrom"),
+  // when its stores' names are too long for that.
+  name: z.string().min(1).optional(),
+  evidence: z
+    .array(
+      z.strictObject({
+        card: KebabId,
+        url: z.url(),
+        quote: z.string().min(1),
+      }),
+    )
+    .min(1),
+})
+
 export const PerksFileSchema = z.strictObject({
   checkout: z.array(CheckoutCreditSchema).default([]),
   perks: z.array(StorePerkSchema).default([]),
@@ -262,6 +289,7 @@ export const PerksFileSchema = z.strictObject({
   brands: z.array(BrandSchema).optional(),
   brand_prices: BrandPricesSchema.optional(),
   trip_credits: z.array(TripCreditSchema).optional(),
+  brand_only: z.array(BrandOnlySchema).optional(),
 })
 
 export type CheckoutCredit = z.output<typeof CheckoutCreditSchema>
@@ -276,6 +304,7 @@ export type Brand = z.output<typeof BrandSchema>
 export type BrandPrices = z.output<typeof BrandPricesSchema>
 export type BrandPrice = BrandPrices['prices'][number]
 export type TripCredit = z.output<typeof TripCreditSchema>
+export type BrandOnly = z.output<typeof BrandOnlySchema>
 export type Perks = z.output<typeof PerksFileSchema>
 
 export const perkLabel = (perk: CardPerk): string =>

@@ -41,7 +41,7 @@ import {
   money,
   NETWORK_SHORT,
   pct,
-  returnFigure,
+  rankedFigure,
   returnWords,
   shortCardName,
   shortDate,
@@ -293,7 +293,7 @@ function tripCard(
     annualFee: card.annual_fee ?? null,
     foreignFee: card.foreign_transaction_fee,
     effectiveReturnPct: r.effectiveReturnPct,
-    rate: returnFigure(r.effectiveReturnPct),
+    rate: rankedFigure(r.effectiveReturnPct, r.brandOnly),
     matchedRule: r.matchedRule,
     reason: shortReason(catalog, card, r, today),
     confidence: ranking.confidence,
@@ -482,12 +482,14 @@ function bookingPick(
   }
 }
 
+// Rewards spendable only at one brand never tie: they earn nothing here.
 const tiedWith = (ranked: RankedCard[]) => {
   const [top] = ranked
-  return top === undefined
+  return top === undefined || top.brandOnly
     ? []
     : ranked.filter(
         (r) =>
+          !r.brandOnly &&
           Math.abs(r.effectiveReturnPct - top.effectiveReturnPct) <= EPSILON,
       )
 }
