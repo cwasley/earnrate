@@ -7,25 +7,42 @@ import { creditSetup } from '../../src/engine/checkout.ts'
 import {
   enrollCreditRow,
   listed,
+  setUpReminder,
   type CreditSetup,
 } from '../../src/engine/text.ts'
 import { issuerName } from '../../src/format/card-text.ts'
 import type { Catalog } from '../../src/schema/catalog.ts'
 
-// "Remember to enroll in Grubhub and Resy with American Express.": the
-// credits marked used that pay only once enrolled. Marked used and enrolled
-// are one mark, so it reminds rather than tells. Null when there are none.
+// "Remember to activate DashPass for DoorDash and DoorDash groceries.": the
+// credits marked used that pay only once set up, in the issuer's word. Marked
+// used and set up are one mark, so it reminds rather than tells. Null when
+// there are none.
 export function enrollLine(
   catalog: Catalog,
   cardId: string,
   choices: CreditChoice[],
 ): string | null {
-  const names = choices
-    .filter((c) => c.enroll && c.answer === 'used')
-    .map((c) => c.name)
   const card = catalog.cards.find((c) => c.id === cardId)
-  if (names.length === 0 || !card) return null
-  return `Remember to enroll in ${listed(names)} with ${issuerName(catalog, card.issuer)}.`
+  if (!card) return null
+  const groups = bySetup(
+    catalog,
+    cardId,
+    choices.filter((c) => c.enroll && c.answer === 'used'),
+  )
+  if (groups.length === 0) return null
+  return setUpReminder(groups, issuerName(catalog, card.issuer))
+}
+
+const bySetup = (catalog: Catalog, cardId: string, choices: CreditChoice[]) => {
+  const groups = new Map<string, { setup: CreditSetup; names: string[] }>()
+  for (const c of choices) {
+    const setup = creditSetup(catalog, cardId, c.id)
+    const key = `${setup.verb} ${setup.with ?? ''}`
+    const group = groups.get(key) ?? { setup, names: [] }
+    group.names.push(c.name)
+    groups.set(key, group)
+  }
+  return [...groups.values()]
 }
 
 // Settings opened from To do's Enroll or Activate, in To do's words:
@@ -40,18 +57,19 @@ export function enrollAsk(
 ): string | null {
   const card = catalog.cards.find((c) => c.id === cardId)
   if (!card) return null
-  const groups = new Map<string, { setup: CreditSetup; names: string[] }>()
-  for (const c of choices) {
-    if (!ids.includes(c.id) || !c.enroll || c.answer !== null) continue
-    if (card.credits.find((x) => x.id === c.id)?.listed) continue
-    const setup = creditSetup(catalog, cardId, c.id)
-    const key = `${setup.verb} ${setup.with ?? ''}`
-    const group = groups.get(key) ?? { setup, names: [] }
-    group.names.push(c.name)
-    groups.set(key, group)
-  }
-  if (groups.size === 0) return null
-  const steps = [...groups.values()].map(({ setup, names }) => {
+  const groups = bySetup(
+    catalog,
+    cardId,
+    choices.filter(
+      (c) =>
+        ids.includes(c.id) &&
+        c.enroll &&
+        c.answer === null &&
+        card.credits.find((x) => x.id === c.id)?.listed === undefined,
+    ),
+  )
+  if (groups.length === 0) return null
+  const steps = groups.map(({ setup, names }) => {
     const named = `${listed(names)} ${names.length === 1 ? 'credit' : 'credits'}`
     const step = enrollCreditRow(named, setup).text
     return setup.with === null

@@ -4562,6 +4562,10 @@ function namedRefusal(
       `'${x.credit.id}' credit`,
       `${capitalize(x.name)} credit`,
     ]),
+    ...creditStates(c, card, h, today).map((x): [string, string] => [
+      `'${x.credit.id}' is a credit on ${card.id}, not a rule: mark it with enrolled.`,
+      `The ${x.name} credit on ${card.name} isn't activated here: mark it used under Credits you use.`,
+    ]),
     ...card.milestones.map((m): [string, string] => [
       `'${m.id}' spend bonus`,
       'spend bonus',
