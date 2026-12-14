@@ -1012,7 +1012,7 @@ export function suggest(request: { query: string; limit?: number }): {
   suggestions: Suggestion[]
 } {
   const c = loaded()
-  const typed = splitPurchaseText(request.query)
+  const typed = splitPurchaseText(c, request.query)
   const asked = fold(typed.amount === null ? request.query : typed.merchant)
   if (asked === '') return { suggestions: [] }
   const amount = typed.amount === null ? null : money(typed.amount)
@@ -1746,7 +1746,7 @@ export function answer(request: {
   const typed =
     request.whole === true
       ? { merchant: request.query.trim(), amount: null }
-      : splitPurchaseText(request.query)
+      : splitPurchaseText(c, request.query)
   const chosen = request.amount
   const asked =
     typeof chosen === 'number' && Number.isFinite(chosen)
@@ -2215,7 +2215,7 @@ function recordInto(request: {
   const asked =
     request.whole === true
       ? { merchant: request.query.trim(), amount: null }
-      : splitPurchaseText(request.query)
+      : splitPurchaseText(c, request.query)
   const kinds = placeKinds(c)
   const kindCategory =
     request.kind === undefined || request.kind === null
@@ -8233,7 +8233,7 @@ export function brief(request: {
 }): Brief {
   const c = loaded()
   const a = answer({ ...request, all: false })
-  const m = resolvePlace(c, splitPurchaseText(request.query).merchant, null)
+  const m = resolvePlace(c, splitPurchaseText(c, request.query).merchant, null)
   const assumed = assumedBooking(c, m)
   const place =
     m.source === 'category'
