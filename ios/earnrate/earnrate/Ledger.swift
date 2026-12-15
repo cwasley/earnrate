@@ -11,6 +11,8 @@ struct PocketCard: View {
     var travel: (() -> Void)? = nil
     // In a list, a row clips its shadow to a square band under the corners.
     var lifted = true
+    // "Show all" under the first rows, and "Show fewer" once they're all out.
+    var more: (label: String, all: Bool, toggle: () -> Void)? = nil
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
@@ -44,6 +46,17 @@ struct PocketCard: View {
                     PocketRow(row: row, opens: false)
                 }
             }
+            if let more {
+                Button(action: more.toggle) {
+                    Label(more.label, systemImage: more.all ? "chevron.up" : "chevron.down")
+                        .labelStyle(.titleAndIcon)
+                        .font(.footnote.weight(.semibold))
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.vertical, 8)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.borderless)
+            }
             if !notes.isEmpty {
                 VStack(alignment: .leading, spacing: 4) {
                     ForEach(notes, id: \.self) { note in
@@ -66,8 +79,20 @@ struct PocketCard: View {
 }
 
 extension PocketCard {
-    init(sheet: WalletHome.Sheet, open: @escaping (String) -> Void, travel: @escaping () -> Void) {
-        self.init(title: sheet.title, subtitle: sheet.subtitle, rows: sheet.rows, notes: sheet.brandOnly ?? [], open: open, travel: travel, lifted: false)
+    // My wallet's sheet: its first rows, with "Show all" for the rest. A
+    // note about a store's own points waits with the rows it's about.
+    init(sheet: WalletHome.Sheet, all: Bool, open: @escaping (String) -> Void, travel: @escaping () -> Void, toggle: @escaping () -> Void) {
+        let hides = sheet.rows.count > sheet.shown
+        self.init(
+            title: sheet.title,
+            subtitle: sheet.subtitle,
+            rows: hides && !all ? Array(sheet.rows.prefix(sheet.shown)) : sheet.rows,
+            notes: hides && !all ? [] : sheet.brandOnly ?? [],
+            open: open,
+            travel: travel,
+            lifted: false,
+            more: hides ? (all ? sheet.fewer : sheet.more, all, toggle) : nil
+        )
     }
 
     // A purchase opens its answer; Abroad opens International travel.

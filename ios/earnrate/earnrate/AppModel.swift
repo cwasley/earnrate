@@ -61,6 +61,9 @@ enum AppTab: Hashable {
     private(set) var hereRequests = 0
     // Goes up each time a reminder asks for the to-do, so My wallet shows it.
     private(set) var todoRequests = 0
+    // Goes up each time the cheat sheet widget opens the app, so My wallet
+    // shows the whole sheet.
+    private(set) var sheetRequests = 0
     private(set) var recents: [String] = []
     // The card data the engine runs on, and whether it was downloaded.
     private(set) var dataVersion = ""
@@ -299,9 +302,9 @@ enum AppTab: Hashable {
             #if DEBUG
             if let screen = UserDefaults.standard.string(forKey: "EarnrateOpen") {
                 openForScreenshot(screen)
-                // The trip page and its row with no cards are shot without the
-                // welcome over them.
-                if screen.hasPrefix("travel") || screen == "next:situations" { welcome = false }
+                // The trip page and the Plans with no cards are shot without
+                // the welcome over them.
+                if screen.hasPrefix("travel") || screen == "next:plans" || screen == "wallet:plans" { welcome = false }
             }
             if let id = UserDefaults.standard.string(forKey: "EarnrateOfferWatchTest") {
                 Task { await debugOfferWatch(id, engine) }
@@ -355,7 +358,7 @@ enum AppTab: Hashable {
         let parts = screen.split(separator: ":", maxSplits: 1).map(String.init)
         screenshotDetail = parts.count == 2 ? parts[1] : nil
         switch parts.first {
-        case "next": tab = .next // `next:situations` is scrolled to Times to switch cards
+        case "next": tab = .next // `next:plans` opens A card for a plan
         case "setups":
             // `setups:members` and `setups:pairs` are scrolled to those groups.
             tab = .next
@@ -368,14 +371,15 @@ enum AppTab: Hashable {
             // phone were in Japan, for this launch only; `#book` and the
             // like scroll to a section.
             if parts.count == 2, parts[1].hasPrefix("there") { AbroadMode.shared.pretend(country: "JP") }
-            tab = .next
-            nextPath = [.travel]
+            tab = .wallet
+            walletPath = [.travel]
+        // A trip, phone, rental car and bills open from My wallet's Plans.
         case "protection" where parts.count == 2:
-            tab = .next
-            nextPath = [.protection(parts[1])]
+            tab = .wallet
+            walletPath = [.protection(parts[1])]
         case "bills":
-            tab = .next
-            nextPath = [.bills(parts.count == 2 ? parts[1] : nil)]
+            tab = .wallet
+            walletPath = [.bills(parts.count == 2 ? parts[1] : nil)]
         case "cards": tab = .cards
         case "store": tab = .store
         case "here":
@@ -1935,6 +1939,7 @@ enum AppTab: Hashable {
             if hasCards {
                 tab = .wallet
                 setWalletPath([])
+                sheetRequests += 1
             } else {
                 tab = .store
                 storePath = []

@@ -909,6 +909,10 @@ struct WalletHome: Decodable {
         let brandOnly: [String]?
         let share: Share
         let pass: Pass
+        // The first `shown` rows, with "Show all" for the rest.
+        let shown: Int
+        let more: String
+        let fewer: String
     }
 
     struct Held: Decodable, Identifiable {
@@ -940,14 +944,13 @@ struct WalletHome: Decodable {
     let deckShown: Int
     let deckMore: String?
     let deckFewer: String
-    let bills: String
     let past: Past
     let settings: String
     let problems: [String]
     let reminderOffer: ReminderOffer?
     let changes: ChangesRow?
-    // The trip saved on this phone, from two weeks before it leaves.
-    let trip: TripTodo?
+    // A tile for each plan's page, right under the cards.
+    let plans: Plans
     // The earnrate score's link, before the slow score arrives; nil with no cards.
     let score: ScoreLink?
 
@@ -960,11 +963,18 @@ struct WalletHome: Decodable {
         let count: String
     }
 
-    struct TripTodo: Decodable, Hashable {
-        let flag: String
-        let title: String // "Your trip to Japan"
-        let detail: String? // "Mar 12 to 22", before it leaves
-        let when: String // "Starts in 12 days", "Through Mar 22"
+    struct Plans: Decodable {
+        let title: String
+        let tiles: [Tile]
+
+        struct Tile: Decodable, Identifiable, Hashable {
+            let id: String // "trip", "phone", "rental", "bills"
+            let title: String
+            // A saved trip ("Japan · in 10 days"), else the person's own card for it.
+            let value: String?
+            // A saved trip's flag, in the icon's place.
+            let flag: String?
+        }
     }
 
     struct ReminderOffer: Decodable, Hashable {
@@ -984,7 +994,7 @@ struct WalletHome: Decodable {
 
     static let empty = WalletHome(
         todoTitle: "", todoShown: 3, todoMore: nil, todoFewer: "", todo: [], notes: [], sheet: nil, cardsTitle: "",
-        cards: [], cardPage: "", addCards: "", deckShown: 6, deckMore: nil, deckFewer: "", bills: "", past: Past(title: "", count: "", shown: false), settings: "", problems: [], reminderOffer: nil, changes: nil, trip: nil, score: nil
+        cards: [], cardPage: "", addCards: "", deckShown: 6, deckMore: nil, deckFewer: "", past: Past(title: "", count: "", shown: false), settings: "", problems: [], reminderOffer: nil, changes: nil, plans: Plans(title: "", tiles: []), score: nil
     )
 }
 
@@ -1511,8 +1521,8 @@ struct NextCard: Decodable {
     let bigPurchase: Link
     let chips: Chips
     let about: String
-    let situationsTitle: String
-    let situations: [Situation]
+    // One row that opens to a trip, phone protection and rental car coverage.
+    let plans: Plans
     let moreTitle: String
 
     struct NoMatch: Decodable {
@@ -1525,8 +1535,14 @@ struct NextCard: Decodable {
         let noFee: String
     }
 
+    struct Plans: Decodable {
+        let title: String
+        let text: String
+        let rows: [Situation]
+    }
+
     struct Situation: Decodable, Identifiable {
-        let id: String // "bigPurchase", "abroad", "phone", "rental"
+        let id: String // "abroad", "phone", "rental"
         let title: String
         let value: String?
         let art: CardArt?

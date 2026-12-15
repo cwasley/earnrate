@@ -1,6 +1,12 @@
 import { beforeAll, describe, expect, test } from 'vitest'
 import { loadCatalog } from '../src/data/load.ts'
-import { nextCard, travel, tripNote, useCatalog } from '../ios/engine/entry.ts'
+import {
+  nextCard,
+  travel,
+  tripNote,
+  useCatalog,
+  walletHome,
+} from '../ios/engine/entry.ts'
 import { tripPlan, type TripBooking } from '../src/engine/trip.ts'
 import type { Catalog } from '../src/schema/catalog.ts'
 import { WalletSchema } from '../src/schema/wallet.ts'
@@ -225,16 +231,18 @@ describe('the trip page', () => {
     ])
   })
 
-  test('the Next card row is "A trip", naming the best card abroad', () => {
-    const row = (wallet?: unknown) =>
-      nextCard({ wallet, today }).situations.find((s) => s.id === 'abroad')
-    expect(row(SAMPLE)).toMatchObject({
+  test("the trip tile names the best card abroad, and Next card's row the best of every card", () => {
+    const tile = walletHome({ wallet: SAMPLE, today }).plans.tiles.find(
+      (t) => t.id === 'trip',
+    )
+    expect(tile).toMatchObject({
       title: 'A trip',
-      lead: 'Abroad:',
       value: 'SoFi Unlimited 2%',
-      rate: '2%',
+      flag: null,
     })
-    expect(row()).toMatchObject({
+    expect(
+      nextCard({ today }).plans.rows.find((s) => s.id === 'abroad'),
+    ).toMatchObject({
       lead: 'Abroad:',
       value: 'Fidelity Rewards Visa',
       rate: '2%',

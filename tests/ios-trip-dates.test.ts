@@ -203,36 +203,35 @@ describe('the trip page with a trip saved', () => {
   })
 })
 
-describe("My wallet's To do row for a trip", () => {
-  const row = (today: string, trip: unknown = JAPAN) =>
-    walletHome({ wallet: SAMPLE, today, trip }).trip
-
-  test('from two weeks before it leaves through its back day', () => {
-    expect(row('2027-02-25')).toBeNull()
-    expect(row('2027-02-26')).toEqual({
-      flag: '🇯🇵',
-      title: 'Your trip to Japan',
-      detail: 'Mar 12 to 22',
-      when: 'Starts in 14 days',
-    })
-    expect(row('2027-03-11')?.when).toBe('Starts tomorrow')
-    expect(row('2027-03-11')?.detail).toBe('Mar 12 to 22')
-    expect(row('2027-03-12')).toMatchObject({
-      detail: null,
-      when: 'Through Mar 22',
-    })
-    expect(row('2027-03-22')?.when).toBe('Through Mar 22')
-    expect(row('2027-03-23')).toBeNull()
-    expect(row('2027-03-01', { ...JAPAN, country: 'NL' })?.title).toBe(
-      'Your trip to the Netherlands',
+describe("My wallet's trip tile", () => {
+  const tile = (today: string, trip: unknown = JAPAN) =>
+    walletHome({ wallet: SAMPLE, today, trip }).plans.tiles.find(
+      (t) => t.id === 'trip',
     )
-    expect(row('2027-03-01', US_TRIP)?.title).toBe('Your trip to the U.S.')
+
+  test('shows a saved trip from the day it is saved through its back day', () => {
+    expect(tile('2026-12-01')).toEqual({
+      id: 'trip',
+      title: 'A trip',
+      value: 'Japan ·\u00a0in\u00a0101\u00a0days',
+      flag: '🇯🇵',
+    })
+    expect(tile('2027-03-11')?.value).toBe('Japan ·\u00a0tomorrow')
+    expect(tile('2027-03-12')?.value).toBe(
+      'Japan ·\u00a0through\u00a0Mar\u00a022',
+    )
+    expect(tile('2027-03-22')?.value).toBe(
+      'Japan ·\u00a0through\u00a0Mar\u00a022',
+    )
+    expect(tile('2027-03-23')?.flag).toBeNull()
+    expect(tile('2027-03-23')?.value).not.toMatch(/Japan/)
+    expect(tile('2027-03-01', US_TRIP)?.value).toMatch(/^U\.S\. ·/)
   })
 
   test('with no cards saved it still shows', () => {
-    expect(walletHome({ today: BEFORE, trip: JAPAN }).trip?.title).toBe(
-      'Your trip to Japan',
-    )
+    const none = walletHome({ today: BEFORE, trip: JAPAN }).plans.tiles
+    expect(none.find((t) => t.id === 'trip')?.value).toMatch(/^Japan ·/)
+    expect(none.find((t) => t.id === 'phone')?.value).toBeNull()
   })
 })
 
