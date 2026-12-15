@@ -69,6 +69,7 @@ const WHOLE_NAMES: Record<string, string> = {
   'b&h': 'bh-photo',
   budget: 'budget',
   national: 'national-car-rental',
+  youtube: 'youtube-premium',
 }
 
 // Gas stations run by stores code differently from regular gas stations, and

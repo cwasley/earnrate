@@ -30,6 +30,7 @@ const known: Case[] = [
   ['AMC Theatres', 'movie_theaters'],
   ['YouTube', 'streaming', 'youtube-premium'],
   ['YouTube Premium', 'streaming', 'youtube-premium'],
+  ['YouTube Music', 'streaming', 'youtube-music'],
   ['YouTube TV', 'streaming', 'youtube-tv'],
   ['Apple Music', 'streaming'],
   ['California DMV', 'government', 'california-dmv'],
@@ -59,12 +60,17 @@ describe('store names earnrate knows', () => {
   })
 
   // Names that start like a known store but are something else.
-  test.each(['Nomad', 'NoMad Hotel', 'TikTok', 'B&H Dairy'])(
-    '%s stays unknown',
-    (input) => {
-      expect(resolve(input).source).toBe('none')
-    },
-  )
+  test.each([
+    'Nomad',
+    'NoMad Hotel',
+    'TikTok',
+    'B&H Dairy',
+    'YouTube Ads',
+    'YouTube Movies',
+    'YouTube Kids',
+  ])('%s stays unknown', (input) => {
+    expect(resolve(input).source).toBe('none')
+  })
 })
 
 describe('known gaps', () => {

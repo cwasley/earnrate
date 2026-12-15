@@ -2385,12 +2385,7 @@
 - { id: sling-tv, name: Sling TV, aliases: [sling], category: streaming }
 - { id: starz, name: STARZ, category: streaming }
 - { id: tidal, name: TIDAL, category: streaming }
-- {
-    id: youtube-premium,
-    name: YouTube Premium,
-    aliases: [youtube],
-    category: streaming,
-  }
+- { id: youtube-premium, name: YouTube Premium, category: streaming }
 
 # Merchants named in card promos
 - {
