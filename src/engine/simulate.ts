@@ -583,7 +583,7 @@ export function simulateWallet(
           through: chosen.site?.booking ?? null,
         })
       }
-      if (left > 0)
+      if (left > EPSILON)
         onAllocation?.({ kind: 'unallocated', lineIndex, date, amount: left })
     })
   }

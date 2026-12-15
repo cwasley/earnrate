@@ -100,6 +100,27 @@ describe('monthly simulation allocations', () => {
   )
 
   goldenTest(
+    'fully allocates dining that exactly fills the quarterly cap',
+    () => {
+      const wallet = WalletSchema.parse({
+        cards: [
+          {
+            id: flex,
+            activated: ['q4-2026-dining'],
+            cap_usage: {
+              'five-percent-quarterly': { period: '2026-Q4', spent: 1399.9 },
+            },
+          },
+        ],
+      })
+      const events = trace(wallet, [line('dining', 100.1)])
+      expect(
+        events.filter((e) => e.date === '2026-10-15').map((e) => e.kind),
+      ).toEqual(['allocated'])
+    },
+  )
+
+  goldenTest(
     'uses held activation and shared cap usage in order, booking even the base-rate remainder',
     () => {
       const wallet = WalletSchema.parse({
