@@ -691,4 +691,44 @@ describe('#59 the trip page', () => {
       expect(run('US')).toEqual(['uber-cash', 'uber-cash'])
     },
   )
+
+  goldenTest(
+    "#59p a trip after the quarter turns is ranked on its first day: Freedom Flex's Q4 dining bonus doesn't hide Amex Gold's dining",
+    () => {
+      const w = wallet([
+        'amex-gold',
+        'chase-sapphire-preferred',
+        {
+          id: 'chase-freedom-flex',
+          activated: ['q4-2026-grocery', 'q4-2026-dining'],
+        },
+        'citi-double-cash',
+      ])
+      const at = (dates: { from: string; to: string } | null) => {
+        const p = tripPlan(catalog, {
+          wallet: w,
+          country: 'JP',
+          dates,
+          place: null,
+          today: '2026-12-14',
+        })
+        return {
+          best: p.best?.cardId,
+          gold: p.alsoPack
+            .find((r) => r.card.cardId === 'amex-gold')
+            ?.kinds.map((k) => k.text),
+        }
+      }
+      expect(at({ from: '2027-01-22', to: '2027-01-31' })).toEqual({
+        best: 'chase-freedom-flex',
+        gold: ['Dining 4%', 'Flights & travel 3%'],
+      })
+      const december = {
+        best: 'chase-freedom-flex',
+        gold: ['Flights & travel 3%'],
+      }
+      expect(at({ from: '2026-12-20', to: '2026-12-28' })).toEqual(december)
+      expect(at(null)).toEqual(december)
+    },
+  )
 })

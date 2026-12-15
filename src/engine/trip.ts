@@ -292,7 +292,7 @@ function tripCard(
   name: Namer,
   r: RankedCard,
   ranking: Ranking,
-  today: string,
+  date: string,
 ): TripCard {
   const card = cardOf(catalog, r.cardId)
   return {
@@ -304,7 +304,7 @@ function tripCard(
     effectiveReturnPct: r.effectiveReturnPct,
     rate: rankedFigure(r.effectiveReturnPct, r.brandOnly),
     matchedRule: r.matchedRule,
-    reason: shortReason(catalog, card, r, today),
+    reason: shortReason(catalog, card, r, date),
     confidence: ranking.confidence,
     assumptions: ranking.assumptions,
   }
@@ -801,7 +801,6 @@ function everyAbroad(
   name: Namer,
   country: string,
   date: string,
-  today: string,
 ): TripCard[] {
   const ranking = everyRanking(catalog, 'other', country, date, {
     ...ALL_PERSONAL_CARDS,
@@ -809,13 +808,20 @@ function everyAbroad(
     noForeignFee: true,
   })
   const cards = ranking.ranked.map((r) =>
-    tripCard(catalog, name, r, ranking, today),
+    tripCard(catalog, name, r, ranking, date),
   )
   const [first, ...rest] = cards
   if (first === undefined) return []
   const second = otherNetwork(first, rest)
   return second ? [first, second] : [first]
 }
+
+// The day a trip's purchases are ranked on: its first day when it's ahead,
+// so a quarter's bonus is the one in effect then (bookings are made today).
+export const tripDay = (
+  dates: { from: string; to: string } | null,
+  today: string,
+): string => (dates !== null && dates.from > today ? dates.from : today)
 
 export function tripPlan(catalog: Catalog, request: TripRequest): TripPlan {
   const { today } = request
@@ -832,9 +838,7 @@ export function tripPlan(catalog: Catalog, request: TripRequest): TripPlan {
   const dates = request.dates ?? null
   if (dates !== null && dates.to < dates.from)
     throw new Error(`the trip ends ${dates.to}, before it starts ${dates.from}`)
-  // The trip's purchases are ranked on its first day when it's ahead, so a
-  // quarter's bonus is the one in effect then; bookings are made today.
-  const date = dates !== null && dates.from > today ? dates.from : today
+  const date = tripDay(dates, today)
   const datesOut =
     dates === null
       ? null
@@ -862,7 +866,7 @@ export function tripPlan(catalog: Catalog, request: TripRequest): TripPlan {
   const whileThere: TripPlan['whileThere'] = []
 
   if (wallet === null && abroad) {
-    const pair = everyAbroad(catalog, name, country, date, today)
+    const pair = everyAbroad(catalog, name, country, date)
     best = pair[0] ?? null
     second = pair[1] ?? null
     if (second) bestLine = TRIP_TEXT.bestLine
@@ -875,7 +879,7 @@ export function tripPlan(catalog: Catalog, request: TripRequest): TripPlan {
     // when it's the Abroad tab's best (Collin's call, 2026-12-14), so this
     // ignores `noneSpendable`, which bookings and while-there keep.
     if (top) {
-      best = tripCard(catalog, name, top, ranking, today)
+      best = tripCard(catalog, name, top, ranking, date)
       if (
         ranking.ranked.every(
           (r) => cardOf(catalog, r.cardId).foreign_transaction_fee !== 0,
@@ -885,7 +889,7 @@ export function tripPlan(catalog: Catalog, request: TripRequest): TripPlan {
           top.foreignFee ?? 0,
           top.effectiveReturnPct,
         )
-        noFeeCards = everyAbroad(catalog, name, country, date, today)
+        noFeeCards = everyAbroad(catalog, name, country, date)
       }
       const kinds = TRIP_KINDS.map((k) => ({
         ...k,
@@ -909,7 +913,7 @@ export function tripPlan(catalog: Catalog, request: TripRequest): TripPlan {
             name,
             rest.find((r) => r.cardId === first.cardId) ?? first,
             ranking,
-            today,
+            date,
           ),
           kinds: [],
           backup: false,
@@ -925,7 +929,7 @@ export function tripPlan(catalog: Catalog, request: TripRequest): TripPlan {
       }
       alsoPack.push(...packed.values())
       const restCards = rest.map((r) =>
-        tripCard(catalog, name, r, ranking, today),
+        tripCard(catalog, name, r, ranking, date),
       )
       backup = otherNetwork(best, restCards)
       if (backup) {
@@ -970,13 +974,13 @@ export function tripPlan(catalog: Catalog, request: TripRequest): TripPlan {
           whileThere.push({
             category: k.category,
             label: k.label,
-            card: tripCard(catalog, name, first, ranking, today),
+            card: tripCard(catalog, name, first, ranking, date),
           })
       }
       whileThere.push({
         category: 'other',
         label: EVERYDAY?.label ?? categoryPhrase(catalog, 'other'),
-        card: tripCard(catalog, name, base, everyday, today),
+        card: tripCard(catalog, name, base, everyday, date),
       })
     }
   }
