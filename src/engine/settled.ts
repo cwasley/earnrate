@@ -1,11 +1,13 @@
 import { byAmount, resolveMerchantById } from '../merchants/resolve.ts'
-import { type Card, PaymentMethod } from '../schema/card.ts'
+import { PaymentMethod } from '../schema/card.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import type { Wallet, WalletCard } from '../schema/wallet.ts'
 import { cardChecked } from './checked.ts'
 import { EPSILON } from './compare.ts'
 import {
+  activationGroup,
   capUsed,
+  isActivated,
   evaluateCard,
   purchaseContext,
   singleMcc,
@@ -13,7 +15,7 @@ import {
   type CapState,
 } from './evaluate.ts'
 import { openedOn } from './intro.ts'
-import { daysBetween, periodKey } from './periods.ts'
+import { addDays, daysBetween, inEffect, periodKey } from './periods.ts'
 import type {
   RecommendationEntry as Entry,
   recommend,
@@ -297,6 +299,153 @@ function purchaseVariants(
   return [places, amounts, payments, channels]
 }
 
+function changeCard(
+  id: string,
+  update: (held: WalletCard) => WalletCard,
+): Variant['apply'] {
+  return (s) => ({
+    ...s,
+    wallet: {
+      ...s.wallet,
+      cards: s.wallet.cards.map((held) =>
+        held.id === id ? update(held) : held,
+      ),
+    },
+  })
+}
+
+function walletVariants(
+  entries: Entry[],
+  { wallet, purchase }: Scenario,
+  result: Recommendation,
+): Variant[][] {
+  const axes: Variant[][] = []
+  const { date, country } = purchase
+  for (const { cardId, creditId, left } of result.ifEnrolled)
+    axes.push([
+      {
+        apply: changeCard(cardId, (held) => ({
+          ...held,
+          enrolled: [...(held.enrolled ?? []), creditId],
+        })),
+        condition: () => ({
+          kind: 'enrollment',
+          cardId,
+          evidence: { creditId, left },
+        }),
+      },
+    ])
+
+  const currencies = new Set<string>()
+  for (const { card, held, valuation, fee } of entries) {
+    const { id } = card
+    if (fee > 0 && card.foreign_transaction_fee === null)
+      axes.push([
+        {
+          apply: (s) => ({
+            ...s,
+            catalog: {
+              ...s.catalog,
+              cards: s.catalog.cards.map((c) =>
+                c.id === id ? { ...c, foreign_transaction_fee: 0 } : c,
+              ),
+            },
+          }),
+          condition: () => ({
+            kind: 'foreign-fee',
+            cardId: id,
+            evidence: { country, assumedFee: fee },
+          }),
+        },
+      ])
+
+    const groups = new Set<string>()
+    for (const rule of card.rules) {
+      if (
+        !rule.requires?.activation ||
+        !inEffect(rule, date) ||
+        groups.has(rule.id) ||
+        isActivated(card, held, rule.id)
+      )
+        continue
+      const group = activationGroup(card, rule.id)
+      for (const member of group) groups.add(member)
+      axes.push([
+        {
+          apply: changeCard(id, (c) => ({
+            ...c,
+            activated: [...c.activated, rule.id],
+          })),
+          condition: (alt) => {
+            const matched =
+              card.rules.find(
+                (r) => r.id === alt.matchedRule && group.includes(r.id),
+              ) ?? rule
+            return {
+              kind: 'activation',
+              cardId: id,
+              evidence: {
+                ruleId: matched.id,
+                activateBy: matched.activate_by ?? null,
+              },
+            }
+          },
+        },
+      ])
+    }
+
+    if (openedOn(held) === null && card.intro_rates.length) {
+      const windows = new Set(card.intro_rates.map((intro) => intro.days))
+      axes.push(
+        [...windows].map((days) => ({
+          apply: changeCard(id, (c) => ({
+            ...c,
+            opened: addDays(date, 1 - days),
+          })),
+          condition: (alt) => ({
+            kind: 'intro',
+            cardId: id,
+            evidence: { days, returnPct: alt.effectiveReturnPct },
+          }),
+        })),
+      )
+    }
+
+    const { currency, range, centsPerUnit } = valuation
+    const saved = wallet.valuations[currency]
+    if (
+      range &&
+      (saved === undefined || (typeof saved !== 'number' && saved.range)) &&
+      !currencies.has(currency) &&
+      entries.some((e) => e.valuation.currency !== currency)
+    ) {
+      currencies.add(currency)
+      axes.push(
+        range
+          .filter((value) => value !== centsPerUnit)
+          .map((value) => ({
+            apply: (s) => ({
+              ...s,
+              wallet: {
+                ...s.wallet,
+                valuations: { ...s.wallet.valuations, [currency]: value },
+              },
+            }),
+            condition: (alt, before) =>
+              alt.cardId === before.cardId
+                ? null
+                : {
+                    kind: 'valuation',
+                    cardId: alt.cardId,
+                    evidence: { currency, centsPerUnit: value },
+                  },
+          })),
+      )
+    }
+  }
+  return axes
+}
+
 function choiceConditions(
   entry: Entry,
   pick: Entry,
@@ -441,26 +590,6 @@ export function assessSettlement(
       ...wallet,
       cards: wallet.cards.map((c) => (c.id === held.id ? held : c)),
     })
-  const withFee = (card: Card) =>
-    rerank(merchant, purchase, wallet, {
-      ...catalog,
-      cards: catalog.cards.map((c) => (c.id === card.id ? card : c)),
-    })
-
-  for (const { cardId, creditId, left } of result.ifEnrolled) {
-    const held = wallet.cards.find((c) => c.id === cardId)
-    if (!held) continue
-    const leads =
-      withCard({ ...held, enrolled: [...(held.enrolled ?? []), creditId] })
-        ?.cardId === cardId
-    if (leads)
-      conditions.push({
-        kind: 'enrollment',
-        cardId,
-        evidence: { creditId, left },
-      })
-  }
-
   if (merchant.bookedThrough?.brand) {
     const brand = [
       ...catalog.merchants.overrides,
@@ -479,7 +608,10 @@ export function assessSettlement(
     if (via) alternatives.push({ merchant: via, assumed: false })
   }
   const base = { catalog, wallet, merchant, purchase }
-  const dimensions = purchaseVariants(base, alternatives, entries)
+  const dimensions = [
+    ...purchaseVariants(base, alternatives, entries),
+    ...walletVariants(entries, base, result),
+  ]
   const selected = result.ranked.find((row) => row.cardId === cardId)
   if (!selected) return { ...result, settled: false, conditions }
   conditions.push(
@@ -489,7 +621,7 @@ export function assessSettlement(
   )
 
   for (const entry of entries) {
-    const { card, held, evaluation, valuation, ifNew, fee, through } = entry
+    const { card, held, through } = entry
     const id = card.id
     if (entry === pick && through)
       conditions.push({
@@ -501,15 +633,6 @@ export function assessSettlement(
           effectiveReturnPct: entry.rateReturnPct,
         },
       })
-    if (fee > 0 && card.foreign_transaction_fee === null) {
-      const alt = withFee({ ...card, foreign_transaction_fee: 0 })
-      if (alt?.cardId === id)
-        conditions.push({
-          kind: 'foreign-fee',
-          cardId: id,
-          evidence: { country: purchase.country, assumedFee: fee },
-        })
-    }
     const gap = rotationGap(card, date)
     if (gap) {
       for (const c of card.caps) {
@@ -523,24 +646,6 @@ export function assessSettlement(
           })
       }
     }
-    for (const r of evaluation.needsActivation) {
-      const alt = withCard({ ...held, activated: [...held.activated, r.id] })
-      if (alt?.cardId === id && changes(pick, alt))
-        conditions.push({
-          kind: 'activation',
-          cardId: id,
-          evidence: { ruleId: r.id, activateBy: r.activate_by ?? null },
-        })
-    }
-    if (ifNew) {
-      const alt = withCard({ ...held, opened: date })
-      if (alt?.cardId === id && changes(pick, alt))
-        conditions.push({
-          kind: 'intro',
-          cardId: id,
-          evidence: { days: ifNew.days, returnPct: ifNew.returnPct },
-        })
-    }
     if (card.choices.length)
       conditions.push(
         ...choiceConditions(
@@ -553,24 +658,6 @@ export function assessSettlement(
           withCard,
         ),
       )
-
-    if (
-      valuation.range &&
-      entries.some((e) => e.valuation.currency !== valuation.currency)
-    ) {
-      const { currency, range } = valuation
-      const centsPerUnit = entry === pick ? range[0] : range[1]
-      const alt = rerank(merchant, purchase, {
-        ...wallet,
-        valuations: { ...wallet.valuations, [currency]: centsPerUnit },
-      })
-      if (alt && alt.cardId !== cardId && (entry === pick || alt.cardId === id))
-        conditions.push({
-          kind: 'valuation',
-          cardId: alt.cardId,
-          evidence: { currency, centsPerUnit },
-        })
-    }
   }
   return { ...result, settled: conditions.length === 0, conditions }
 }

@@ -436,7 +436,10 @@ test('a missing amount can move a lower-ranked card past the other owner', () =>
     'undecided',
   )
   expectConditional(compare(unknown, saved, [savor]), 'amount')
-  expect(compare(unknown, [savor, platinum.id], [active]).outcome).toBe('local')
+  const cards = [savor, platinum.id]
+  expectConditional(compare(unknown, cards, [active]), 'valuation')
+  const fixed = { ...temporary(cards), valuations: { MR: 1 } }
+  expect(compare(unknown, fixed, [active]).outcome).toBe('local')
   expect(
     compare(bill('Dining', { amount: 4999 }), saved, [quicksilver]).outcome,
   ).toBe('other')
@@ -745,4 +748,37 @@ test('a known card payment leaves the Best Buy channel open', () => {
   expect(
     compare(bill('bestbuy.com', { payment: 'card' }), saved, [active]).outcome,
   ).toBe('local')
+})
+
+test('Discover overtakes Wander only with activation and a first-year match together', () => {
+  const wander = 'credit-one-wander-amex'
+  const discover = 'discover-it-cash-back'
+  const at = (activated: string[], opened?: string) =>
+    compare(
+      bill(),
+      WalletSchema.parse({
+        cards: [
+          { id: wander },
+          {
+            id: discover,
+            activated,
+            opened,
+            cap_usage: {
+              'five-percent-quarterly': { period: '2026-Q4', spent: 0 },
+            },
+          },
+        ],
+      }),
+      [wander],
+    )
+  const activation = ['q4-2026-restaurants']
+  expect(at(activation, '2026-11-01').rows[0].pick?.effectiveReturnPct).toBe(10)
+  expect(at(activation, '2024-11-01').outcome).toBe('either')
+  const result = at([])
+  expectConditional(result, 'activation')
+  expectConditional(result, 'intro')
+  expect(result.conditions.find((c) => c.kind === 'intro')).toMatchObject({
+    cardId: discover,
+    evidence: { returnPct: 10 },
+  })
 })

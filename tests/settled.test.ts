@@ -22,8 +22,10 @@ function check(
   options: Partial<Purchase> = {},
   travelSites = false,
   credits = false,
+  valuations: Record<string, number> = {},
 ) {
   const wallet = WalletSchema.parse({
+    valuations,
     cards: cards.map((card) =>
       typeof card === 'string' ? { id: card } : card,
     ),
@@ -215,7 +217,12 @@ test('an omitted amount can change the category or cross a minimum', () => {
   expect(check('Dining', [platinum], unknown)).toMatchObject([
     { kind: 'amount', evidence: { amount: 5000 } },
   ])
-  expect(check('Dining', [savor, platinum], unknown)).toEqual([])
+  expect(
+    check('Dining', [savor, platinum], unknown).map((c) => c.kind),
+  ).toEqual(expect.arrayContaining(['amount', 'valuation']))
+  expect(
+    check('Dining', [savor, platinum], unknown, false, false, { MR: 1 }),
+  ).toEqual([])
   expect(check('phone', [active], unknown)).toEqual([])
 })
 
@@ -248,8 +255,15 @@ test('a missing decision is never settled', () => {
 })
 
 test('an unconfirmed enrollment matters only when its credit can put the card ahead', () => {
-  const at = (amount: number) =>
-    check('Lululemon', [active, 'amex-platinum'], { amount }, false, true)
+  const at = (amount: number, valuations?: Record<string, number>) =>
+    check(
+      'Lululemon',
+      [active, 'amex-platinum'],
+      { amount },
+      false,
+      true,
+      valuations,
+    )
   expect(at(80)).toMatchObject([
     {
       kind: 'enrollment',
@@ -257,7 +271,10 @@ test('an unconfirmed enrollment matters only when its credit can put the card ah
       evidence: { creditId: 'lululemon' },
     },
   ])
-  expect(at(10000)).toEqual([])
+  expect(at(10000).map((c) => c.kind)).toEqual(
+    expect.arrayContaining(['enrollment', 'valuation']),
+  )
+  expect(at(10000, { MR: 1 })).toEqual([])
 })
 
 test('a ready credit still leads when a payment method leaves the recommendation unchanged', () => {
@@ -290,4 +307,22 @@ test('alternate coding changes the return of the welcome bonus pick below Savor'
       evidence: { category: 'dining', effectiveReturnPct: 2 },
     },
   ])
+})
+
+test('a wallet above the scenario limit stays undecided deterministically', () => {
+  const cards = [
+    flex,
+    preferred,
+    'discover-it-cash-back',
+    'discover-it-miles',
+    'discover-it-chrome',
+    customized,
+    platinum,
+    'wells-fargo-autograph',
+    'onepay-cashrewards-mastercard',
+    active,
+  ]
+  const conditions = check('Dining', cards)
+  expect(conditions).toContainEqual(expect.objectContaining({ kind: 'limit' }))
+  expect(check('Dining', cards)).toEqual(conditions)
 })
