@@ -11,7 +11,7 @@ import {
   type Wallet,
   type WalletCard,
 } from '../schema/wallet.ts'
-import { addMonths } from './bonus.ts'
+import { addMonths, bonusTerms } from './bonus.ts'
 import { capByKey } from './evaluate.ts'
 import { choicePeriod, isAnniversary, periodKey } from './periods.ts'
 import { periodAmount, tracksUse } from './credits.ts'
@@ -492,7 +492,10 @@ export function cardFields(
     }
   }
   if (fields.bonus) {
-    const { spent, spend, by, met } = fields.bonus
+    const { spent, met } = fields.bonus
+    const { spend, by } = validOpening
+      ? bonusTerms(card, fields.bonus)
+      : fields.bonus
     if (by !== undefined && (!isDate(by) || by < fields.bonus.opened))
       problems.push(`"${by}" isn't a deadline on or after the opening date.`)
     if (

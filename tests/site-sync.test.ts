@@ -233,6 +233,26 @@ describe('combining two wallets', () => {
   })
 
   test.each([
+    { opened: '2026-09-01', spent: 500, met: '2026-10' },
+    { opened: '2026-01-01', spent: 8000, met: '2026-10' },
+  ])(
+    'Undo rejects completion outside published Amex Gold terms %o',
+    (bonus) => {
+      const held = WalletCardSchema.parse({ id: 'amex-gold', bonus })
+      expect(() => run(null, [restoreOp(catalog, held, TODAY)])).toThrow(
+        /terms conflict/,
+      )
+    },
+  )
+
+  test('Undo keeps omitted terms on a completed Amex Gold bonus', () => {
+    const bonus = { opened: '2026-09-01', spent: 8000, met: '2026-10' }
+    const held = WalletCardSchema.parse({ id: 'amex-gold', bonus })
+    const restored = run(null, [restoreOp(catalog, held, TODAY)])
+    expect(restored.cards[0]?.bonus).toStrictEqual(bonus)
+  })
+
+  test.each([
     [{ opened: '2026-10-25' }, /opening date is in the future/],
     [{ by: '2026-08-31' }, /deadline on or after/],
     [{ met: '2026-11' }, /in the future/],
