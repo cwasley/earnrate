@@ -2681,6 +2681,12 @@ p.callout .link,
   vertical-align: 2px;
 }
 
+.panel > .chips > a.chip {
+  display: inline-flex;
+  align-items: center;
+  font: inherit;
+}
+
 a.chip {
   color: inherit;
   text-decoration: none;
