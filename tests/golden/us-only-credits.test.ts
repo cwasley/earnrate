@@ -33,13 +33,18 @@ const ask = (
   merchant: string,
   country: string,
   amount: number | null = null,
-  on: Catalog = catalog,
 ) => {
   const purchase = { merchant, amount, channel: null, date: DATE, country }
-  const rec = recommend(on, w, purchase, resolvePlace(on, merchant, null), {
-    today: DATE,
-  })
-  return { rec, text: formatRecommendation(rec, purchase, on) }
+  const rec = recommend(
+    catalog,
+    w,
+    purchase,
+    resolvePlace(catalog, merchant, null),
+    {
+      today: DATE,
+    },
+  )
+  return { rec, text: formatRecommendation(rec, purchase, catalog) }
 }
 
 const everyCard = (merchant: string, country: string) =>
@@ -123,38 +128,22 @@ describe('a credit its issuer limits to the U.S. covers nothing abroad', () => {
   })
 
   goldenTest(
-    'a U.S.-only credit that needs enrolling gets no "enroll" line abroad',
+    'Gold\'s Dunkin\' credit, which needs enrolling, gets no "enroll" line and counts nothing abroad',
     () => {
-      const perks = catalog.perks
-      if (!perks) throw new Error('no perks')
-      const limited: Catalog = {
-        ...catalog,
-        perks: {
-          ...perks,
-          us_only_credits: [
-            ...(perks.us_only_credits ?? []),
-            {
-              card: GOLD,
-              credit: 'dunkin',
-              evidence: [{ url: 'https://example.com', quote: 'in the U.S.' }],
-            },
-          ],
-        },
-      }
-      const home = ask(wallet([GOLD]), "Dunkin'", 'US', null, limited)
+      const home = ask(wallet([GOLD]), "Dunkin'", 'US')
       expect(home.text).toMatch(/enroll with American Express/)
-      const away = ask(wallet([GOLD]), "Dunkin'", 'GB', null, limited)
+      const away = ask(wallet([GOLD]), "Dunkin'", 'GB')
       expect(away.text).not.toMatch(/Dunkin' credit/)
       expect(away.text).not.toMatch(/enroll/)
 
       const enrolled = wallet([{ id: GOLD, enrolled: ['dunkin'] }])
       const [held] = enrolled.cards
-      const card = limited.cards.find((c) => c.id === GOLD)
+      const card = catalog.cards.find((c) => c.id === GOLD)
       if (!held || !card) throw new Error('no Gold')
-      const dunkin = resolvePlace(limited, "Dunkin'", null)
-      expect(creditAt(limited, card, held, dunkin, DATE, 'US')).not.toBeNull()
-      expect(creditAt(limited, card, held, dunkin, DATE, 'GB')).toBeNull()
-      const paid = ask(enrolled, "Dunkin'", 'GB', 10, limited)
+      const dunkin = resolvePlace(catalog, "Dunkin'", null)
+      expect(creditAt(catalog, card, held, dunkin, DATE, 'US')).not.toBeNull()
+      expect(creditAt(catalog, card, held, dunkin, DATE, 'GB')).toBeNull()
+      const paid = ask(enrolled, "Dunkin'", 'GB', 10)
       expect(paid.rec.ranked[0]?.credit).toBeNull()
     },
   )
