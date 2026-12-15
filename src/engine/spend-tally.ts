@@ -138,19 +138,23 @@ export function purchaseTally(
       tally.spentCents -= used
   }
 
+  if (tally.spentCents === 0)
+    return { ...tally, earnedCents: 0, bestCents: 0, skip: 'credit' }
+
+  const afterCheckout = netCheckout || tally.spentCents < spentCents
   const { ranked, decision, bonus } = recommend(
     catalog,
     before,
     {
       merchant: merchant.input,
-      amount: spentCents / 100,
+      amount: tally.spentCents / 100,
       channel: merchant.channel,
       date,
       country,
       payment,
     },
     merchant,
-    { credits: !netCheckout },
+    { credits: !afterCheckout, today: date },
   )
   const own = ranked.find((r) => r.cardId === cardId)
   if (own?.earned == null) return tally
@@ -159,7 +163,7 @@ export function purchaseTally(
   if (back > 0 && !own.credit?.checkout) tally.credits[cardId] ??= cents(back)
   tally.earnedCents = cents(own.earned)
   tally.bestCents = tally.earnedCents
-  if (netCheckout || back > 0 || (best?.credit?.dollars ?? 0) > 0)
+  if (afterCheckout || back > 0 || (best?.credit?.dollars ?? 0) > 0)
     tally.skip = 'credit'
   else if (progress || bonus || own.milestoneBonus || best?.milestoneBonus)
     tally.skip = 'bonus'
