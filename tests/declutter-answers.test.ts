@@ -224,3 +224,11 @@ test('compact Costco warnings count excluded cards or group wallet names', () =>
   const { compact } = answerWording(catalog, at('Costco', held))
   expect(compact.join(' ')).toMatch(/Can't use: .*Gold and .*Platinum/)
 })
+
+test('compact tax rankings show the net once and keep the processor fee', () => {
+  const result = explore('taxes')
+  const { compact } = answerWording(catalog, result)
+  expect(compact).toContain(result.taxNet?.headline)
+  expect(compact).toContain(result.taxNet?.note)
+  expect(compact).not.toContain(result.categoryNote)
+})

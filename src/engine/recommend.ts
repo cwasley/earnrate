@@ -2729,7 +2729,7 @@ export function answerWording(
             : leftOutLines(answer.excluded)),
           ...answer.protections.map((p) => p.lead ?? p.text),
           ...(rec?.ifEnrolled.map((e) => e.text) ?? []),
-          answer.categoryNote,
+          answer.taxNet?.note ?? answer.categoryNote,
           ...conditions,
           ...answer.warnings,
           ...(answer.notes ?? []).slice(bonus ? 1 : 0),
