@@ -152,7 +152,14 @@ function advance({ live, high }: History, { today, prior = [], next }: Step) {
   const updated = live.slice()
   for (const purchase of prior) {
     const index = updated.findIndex((c) => isDeepStrictEqual(c, purchase))
-    if (index < 0) return 'underflow'
+    if (
+      index < 0 ||
+      (purchase.subscription &&
+        monthIndex(purchase.day) <= high - 24 &&
+        endOf(purchase.subscription.period) < high - 24 &&
+        !referenced(live, high, purchase))
+    )
+      return 'underflow'
     updated.splice(index, 1)
   }
   const current = monthIndex(today)
@@ -244,19 +251,19 @@ function generate(seed: number) {
   }
 
   function probe() {
-    const { live, high } = history
-    const active = (c: Purchase) =>
-      c.subscription &&
-      (endOf(c.subscription.period) >= high - 24 || referenced(live, high, c))
+    const { live } = history
     const stale = removed.filter(
-      (c) =>
-        active(c) && !live.some((current) => isDeepStrictEqual(c, current)),
+      (c) => !live.some((current) => isDeepStrictEqual(c, current)),
     )
-    const claims = live.filter(active)
+    const claims = live.filter((c) => c.subscription)
     if (stale.length) {
       const prior = pick(...stale)
       add({ today, prior: [prior] })
       add({ today, prior: [prior], next: { ...prior, day: today } })
+      const next = { ...prior, day: today, credits: {} }
+      delete next.subscription
+      add({ today, prior: [prior], next })
+      add({ today, prior: [prior], next })
     }
     if (claims.length) {
       const claim = pick(...claims)
@@ -338,6 +345,57 @@ function generate(seed: number) {
       ? buy(day, prior)
       : { ...prior, day, kind: pick('other', 'streaming') }
     add({ today, prior: [prior], next })
+  }
+  if (!roll(4)) {
+    const original = buy(today)
+    const first = {
+      ...original,
+      subscription: {
+        creditId: 'monthly',
+        period: monthOf(today),
+        limitCents: 2500,
+      },
+      skip: 'credit' as const,
+      bestCardId: null,
+      earnedCents: 0,
+      bestCents: 0,
+      credits: { [original.cardId]: Math.min(original.spentCents, 2500) },
+    }
+    add({ today, next: first })
+    month += 2
+    today = date(month)
+    const moved = {
+      ...first,
+      day: today,
+      subscription: { ...first.subscription, period: monthOf(today) },
+    }
+    add({ today, prior: [first], next: moved })
+    const ordinary: Purchase = {
+      ...moved,
+      spentCents: 1 + roll(moved.spentCents),
+      sequence: sequence++,
+      credits: {},
+    }
+    delete ordinary.subscription
+    add({ today, next: ordinary })
+    const less = { ...ordinary, spentCents: ordinary.spentCents - 1 }
+    if (less.spentCents > 0) {
+      add({ today, prior: [ordinary], next: less })
+      add({ today, prior: [ordinary] })
+    }
+    month += 23
+    today = date(month)
+    const retry = {
+      today,
+      prior: [first],
+      next: { ...ordinary, sequence: first.sequence },
+    }
+    add(retry)
+    add({ today })
+    add(retry)
+    add(retry)
+    add({ today, prior: [moved], next: retry.next })
+    add({ today, prior: [moved] })
   }
   for (let i = 0; i < 3; i++) capture(today)
   const claims = history.live.filter((c) => c.subscription)

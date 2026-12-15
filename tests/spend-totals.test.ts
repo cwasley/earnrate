@@ -244,6 +244,55 @@ describe('subscription order and retention', () => {
   }
   const afterPruning = '2027-01-01'
 
+  test('a retired January prior cannot repeatedly turn a live March claim into ordinary spend', () => {
+    const prior = {
+      ...january,
+      day: '2024-01-01',
+      subscription: { ...january.subscription, period: '2024-01' },
+    }
+    const march = {
+      ...prior,
+      day: '2024-03-01',
+      subscription: { ...prior.subscription, period: '2024-03' },
+    }
+    const ordinary = item({
+      day: march.day,
+      kind: march.kind,
+      cardId: march.cardId,
+      spentCents: march.spentCents,
+      capturedAtMs: march.capturedAtMs,
+    })
+    const saved = fold(empty, [prior], [], prior.day)
+    const corrected = fold(saved, [march], [prior], march.day)
+    const today = '2026-02-01'
+    const retained = fold(corrected, [], [], today)
+    for (const totals of [corrected, retained, fold(retained, [], [], today)]) {
+      expect(
+        foldTotals(totals, { today, prior: [prior], replacement: [ordinary] }),
+      ).toEqual({ ok: false, problem: 'underflow' })
+      expect(fold(totals, [ordinary], [march], today)).toEqual(
+        fold(empty, [ordinary], [], today),
+      )
+    }
+  })
+
+  test('a stale ordinary Undo cannot spend down a retained subscription', () => {
+    const claim = entertainment('streaming', 2000, 1)
+    const prior = item({ cardId: platinum, kind: claim.kind, spentCents: 1500 })
+    const corrected = { ...prior, spentCents: 1000 }
+    const saved = fold(fold(empty, [claim, prior]), [corrected], [prior])
+    expect(foldTotals(saved, { today, prior: [prior] })).toEqual({
+      ok: false,
+      problem: 'underflow',
+    })
+    expect(fold(saved, [], [corrected])).toEqual(fold(empty, [claim]))
+    const monthly = saved.monthly.map((row) => ({ ...row, spentCents: 1500 }))
+    expect(foldTotals({ ...saved, monthly }, { today })).toEqual({
+      ok: false,
+      problem: 'corrupt',
+    })
+  })
+
   test('a February claim keeps January usage even when it arrives after pruning', () => {
     const subscription = {
       creditId: 'monthly',
@@ -403,7 +452,7 @@ describe('subscription order and retention', () => {
     const pruned = fold(saved, [], [], today)
     expect(
       foldTotals(pruned, { today, prior: [february], replacement: [moved] }),
-    ).toEqual({ ok: false, problem: 'invalid' })
+    ).toEqual({ ok: false, problem: 'underflow' })
     expect(credits(fold(saved, [moved], [february], today))).toEqual({
       streaming: 1500,
     })
@@ -411,7 +460,10 @@ describe('subscription order and retention', () => {
       ...moved,
       subscription: { ...moved.subscription, period: '2026' },
     }
-    expect(fold(pruned, [rebooked], [february], today)).toEqual(
+    expect(
+      foldTotals(pruned, { today, prior: [february], replacement: [rebooked] }),
+    ).toEqual({ ok: false, problem: 'underflow' })
+    expect(fold(saved, [rebooked], [february], today)).toEqual(
       fold(empty, [rebooked], [], today),
     )
   })
