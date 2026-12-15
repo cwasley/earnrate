@@ -1945,7 +1945,7 @@ export function answer(request: {
               beatsEveryday: beatsEveryday(c, wallet, rec.ranked, top, today),
             }
           : null,
-      verdict: none ? NONE_OF_YOURS : null,
+      verdict: none ? (rec.noneSpendable ?? NONE_OF_YOURS) : null,
       taxFee:
         decided && isTaxPayment(rec.merchant.category)
           ? rec.categoryNote
@@ -8809,6 +8809,7 @@ export function nearby(request: {
           art: artOf(pick.cardId),
         }
       else if (why !== '') note = `${NONE_OF_YOURS} ${why}`
+      else if (rec.noneSpendable) note = rec.noneSpendable
     }
     rows.push({
       id: String(rows.length),
@@ -9157,7 +9158,7 @@ function arrivalRate(
   place: MerchantResolution,
 ): string {
   const n = r.effectiveReturnPct
-  if (r.brandOnly && n >= -EPSILON) return r.brandOnly.figure
+  if (r.brandOnly && n >= -EPSILON) return r.brandOnly.short
   const back =
     n >= -EPSILON ? `${pct(Math.max(n, 0))} back` : returnFigure(n, true)
   const card = cardOf(r.cardId)

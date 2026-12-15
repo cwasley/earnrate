@@ -737,10 +737,24 @@ export const brandOnlyWhere = (catalog: Catalog, at: readonly string[]) =>
     'or',
   )
 
-// A pick's figure, and a card's reason, away from the brand its rewards are
-// spent at: "1.5x REI Co-op Mastercard rewards, spendable only at REI".
-export const brandOnlyFigure = (earn: string, where: string) =>
-  `${earn}, spendable only at ${where}`
+// Where such rewards can be spent, short enough for a sentence: the brand's
+// `name` in data/perks.yaml with "brands" when it has several stores ("Gap
+// brands"), else its stores' names ("REI"). Only the cheat sheet's footer
+// lists every store.
+export function brandOnlyPlace(
+  catalog: Catalog,
+  currency: string,
+): string | null {
+  const b = catalog.perks?.brand_only?.find((x) => x.currency === currency)
+  if (!b) return null
+  if (b.name === undefined) return brandOnlyWhere(catalog, b.at)
+  return b.at.length > 1 ? `${b.name} brands` : b.name
+}
+
+// When every card in the answer earns rewards spendable only at another
+// brand: in the pick's place, with no pick.
+export const NONE_SPENDABLE =
+  'None of your cards earns rewards you can spend here.'
 
 // A row's figure for such a card, where a row has room for its rate only:
 // what it's worth at the brand, "1% · Gap only" for 5x at 0.2¢ a point, so
@@ -764,12 +778,13 @@ export function brandOnlyBrand(
 export const brandOnlyText = (rewards: string, where: string) =>
   `${capitalize(rewards)} can be spent only at ${where}.`
 
-// A pick's headline for such a card: its figure, unless a foreign fee makes
-// the card cost money here, which the headline then says instead.
+// A pick's headline for such a card: its short figure ("2% · TJX only"),
+// unless a foreign fee makes the card cost money here, which the headline
+// then says instead.
 export const brandOnlyHeadline = (
   n: number,
-  brandOnly?: { figure: string } | null,
-) => (brandOnly && !costsBelowZero(n) ? brandOnly.figure : null)
+  brandOnly?: { short: string } | null,
+) => (brandOnly && !costsBelowZero(n) ? brandOnly.short : null)
 
 // A ranked card's row figure: "2%", "Costs 1%" (or the surface's own
 // `figure`), or, for rewards spendable only at another brand, its short
@@ -781,8 +796,8 @@ export const rankedFigure = (
 ) => (brandOnly && !costsBelowZero(n) ? brandOnly.short : figure(n))
 
 // A card's figure after a sentence about it: " (2%)", or, for rewards
-// spendable only at another brand (`where`), where they can be spent, as
-// their 0% here would mislead.
+// spendable only at another brand (`where`, from `brandOnlyPlace`), where
+// they can be spent, as their 0% here would mislead.
 export const figureAside = (n: number, where: string | null) =>
   where !== null && !costsBelowZero(n)
     ? `, with rewards spendable only at ${where}`

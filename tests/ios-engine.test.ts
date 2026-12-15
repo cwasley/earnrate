@@ -617,12 +617,18 @@ describe('the iPhone app bridge', () => {
     ).toBeNull()
   })
 
-  test("My wallet's cheat sheet with only the REI card: its rows say what it earns and where, and one line below says so", () => {
+  test("My wallet's cheat sheet with the REI card beside a card that charges a foreign fee: its Abroad row says what it earns and where, and one line below says so", () => {
     const w = walletHome({
-      wallet: walletWith(['capital-one-rei-co-op-mastercard']),
+      wallet: walletWith([
+        'capital-one-rei-co-op-mastercard',
+        'amex-blue-cash-everyday',
+      ]),
       today,
     })
-    const rows = w.sheet?.rows.filter((r) => r.cardId !== null) ?? []
+    const rows =
+      w.sheet?.rows.filter(
+        (r) => r.cardId === 'capital-one-rei-co-op-mastercard',
+      ) ?? []
     expect(rows.length).toBeGreaterThan(0)
     for (const r of rows) {
       expect(r.rate).toBe('1.5% · REI only')
