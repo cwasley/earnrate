@@ -8,7 +8,10 @@ import {
   whoPays,
   type WhoPaysBill,
 } from '../../src/engine/who-pays.ts'
-import { resolvePlace } from '../../src/merchants/resolve.ts'
+import {
+  resolvePlace,
+  withCallerCategory,
+} from '../../src/merchants/resolve.ts'
 import { WalletSchema, type Wallet } from '../../src/schema/wallet.ts'
 
 const catalog = await loadCatalog()
@@ -433,4 +436,45 @@ test('an unknown opening date matters only when the intro rate can change who pa
   expect(compare(bill(), dated('2026-11-01'), [active]).outcome).toBe('local')
   expect(compare(bill(), dated('2024-11-01'), [active]).outcome).toBe('other')
   expect(compare(bill(), [miles], ['amex-platinum']).outcome).toBe('local')
+})
+
+test('a stale merchant resolution stops both rankings before checking acceptance', () => {
+  const costco = bill('Costco')
+  for (const merchant of [
+    bill().merchant,
+    bill('Costco.com').merchant,
+    { ...costco.merchant, category: 'dining' },
+    { ...costco.merchant, accepts: null },
+  ]) {
+    const result = whoPays(
+      catalog,
+      { ...costco, merchant },
+      [savor],
+      [active],
+      today,
+    )
+    expect(result.rows.map((r) => r.status)).toEqual([
+      'invalid-bill',
+      'invalid-bill',
+    ])
+    expect(result).toMatchObject({ outcome: 'undecided', delta: null })
+  }
+})
+
+test('normalized names, place suffixes and caller categories still rank', () => {
+  const normalized = {
+    ...bill('  COSTCO. '),
+    merchant: bill('Costco').merchant,
+  }
+  expect(compare(normalized, [savor], [active]).rows[0].pick).toBeNull()
+  expect(compare(bill('at Chipotle abroad'), [savor], [active]).outcome).toBe(
+    'local',
+  )
+  for (const name of ['cafe', 'Unlisted cafe xyz']) {
+    const request = bill(name)
+    request.merchant = withCallerCategory(request.merchant, 'dining', catalog)
+    expect(compare(request, [savor], [active]).outcome).toBe('local')
+    request.merchant.confidence = 'low'
+    expect(compare(request, [savor], [active]).outcome).toBe('undecided')
+  }
 })

@@ -1,6 +1,11 @@
 import { z } from 'zod'
 import { walletProblems } from '../data/integrity.ts'
-import { findMerchant, resolveMerchantById } from '../merchants/resolve.ts'
+import {
+  normalizeMerchantName,
+  resolveMerchantById,
+  resolvePlace,
+  withCallerCategory,
+} from '../merchants/resolve.ts'
 import { PaymentMethod } from '../schema/card.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import { IsoDate } from '../schema/common.ts'
@@ -103,14 +108,34 @@ function validBill(
   { purchase, merchant, travelSites }: WhoPaysBill,
   today: string,
 ) {
+  if (
+    !IsoDate.safeParse(today).success ||
+    !charge.safeParse(purchase).success ||
+    typeof travelSites !== 'boolean' ||
+    !catalog.categories.some((c) => c.id === merchant.category) ||
+    (purchase.channel !== null && purchase.channel !== merchant.channel)
+  )
+    return false
+
+  const expected = withCallerCategory(
+    resolvePlace(catalog, purchase.merchant, purchase.channel),
+    merchant.source === 'caller' || merchant.source === 'category'
+      ? merchant.category
+      : null,
+    catalog,
+  )
   return (
-    IsoDate.safeParse(today).success &&
-    charge.safeParse(purchase).success &&
-    typeof travelSites === 'boolean' &&
-    catalog.categories.some((c) => c.id === merchant.category) &&
-    (purchase.channel === null || purchase.channel === merchant.channel) &&
-    (merchant.merchantId === null ||
-      findMerchant(catalog, merchant.merchantId) !== undefined)
+    normalizeMerchantName(expected.input) ===
+      normalizeMerchantName(merchant.input) &&
+    expected.merchantId === merchant.merchantId &&
+    expected.category === merchant.category &&
+    expected.source === merchant.source &&
+    expected.channel === merchant.channel &&
+    expected.place?.abroad === merchant.place?.abroad &&
+    expected.likelyMcc === merchant.likelyMcc &&
+    expected.accepts?.join() === merchant.accepts?.join() &&
+    (expected.confidence === merchant.confidence ||
+      merchant.confidence === 'low')
   )
 }
 
