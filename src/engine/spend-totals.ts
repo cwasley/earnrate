@@ -408,6 +408,7 @@ export function foldTotals(stored: unknown, change: Change): Result {
     totals.retentionMonth && totals.retentionMonth > current
       ? totals.retentionMonth
       : current
+  totals.retentionMonth = retentionMonth
   const firstMonth = addMonthsTo(retentionMonth, -23)
   const firstDaily = addMonthsTo(retentionMonth, -12)
   totals.monthly.sort(byKey(monthKey))
@@ -427,7 +428,6 @@ export function foldTotals(stored: unknown, change: Change): Result {
     if (!Number.isSafeInteger(totals.generation + 1))
       return { ok: false, problem: 'overflow' }
     delete totals.prunedSubscriptions
-    delete totals.retentionMonth
     return {
       ok: true,
       totals: {
@@ -454,7 +454,7 @@ export function foldTotals(stored: unknown, change: Change): Result {
       .map((r) => [dayKey(r), r]),
   )
   const positions = claimOrder([...months.values()])
-  const expiredPriors = new Map<string, number>()
+  const outsideWindow = new Map<string, number>()
   for (const [batch, sign] of [
     [prior, -1],
     [replacement, 1],
@@ -467,13 +467,14 @@ export function foldTotals(stored: unknown, change: Change): Result {
         return { ok: false, problem: 'stale' }
       const { day, cardId, kind } = c
       const month = monthOf(day)
-      if (month > (sign < 0 ? retentionMonth : current))
-        return { ok: false, problem: 'invalid' }
-      if (month < firstMonth) {
-        // An expired correction cannot refund or consume the same allowance twice.
+      if (month > retentionMonth) return { ok: false, problem: 'invalid' }
+      if (month > current || month < firstMonth) {
+        // A matching prior permits exactly one edit after rollback. An expired
+        // edit cannot refund or consume the same allowance twice.
         const capture = captureKey(day, c.capturedAtMs)
-        const count = expiredPriors.get(capture) ?? 0
-        if (sign < 0 || count > 0) expiredPriors.set(capture, count - sign)
+        const count = outsideWindow.get(capture) ?? 0
+        if (sign < 0 || count > 0) outsideWindow.set(capture, count - sign)
+        else if (month > current) return { ok: false, problem: 'invalid' }
         else if (
           c.subscription &&
           lastMonth(c.subscription) >= firstMonth &&
@@ -481,7 +482,7 @@ export function foldTotals(stored: unknown, change: Change): Result {
             null
         )
           return { ok: false, problem: 'invalid' }
-        continue
+        if (month < firstMonth) continue
       }
       const base = { cardId, count: 0, earnedCents: 0, unavailable: 0 }
       const key = monthKey({ month, cardId, kind })
@@ -528,9 +529,6 @@ export function foldTotals(stored: unknown, change: Change): Result {
   )
   if (retained.length) totals.prunedSubscriptions = retained
   else delete totals.prunedSubscriptions
-  if (totals.monthly.length || totals.prunedSubscriptions)
-    totals.retentionMonth = retentionMonth
-  else delete totals.retentionMonth
   if (!allocateClaims(totals.monthly, expired, 'add'))
     return { ok: false, problem: 'invalid' }
   if (!aggregate.safeParse(totals).success || !consistent(totals, firstDaily))

@@ -23,6 +23,10 @@ const empty: SpendTotals = {
   monthly: [],
   daily: [],
 }
+const emptyAt = (retentionMonth: string): SpendTotals => ({
+  ...empty,
+  retentionMonth,
+})
 const item = (
   overrides: Partial<SpendContribution> = {},
 ): SpendContribution => ({
@@ -78,7 +82,7 @@ describe('calendar retention', () => {
       '2026-12',
     ])
     expect(jan.daily.map((row) => row.day)).toEqual(['2026-12-13'])
-    expect(fold(jan, [], entries, '2027-01-01')).toEqual(empty)
+    expect(fold(jan, [], entries, '2027-01-01')).toEqual(emptyAt('2027-01'))
   })
 
   test('a month rollback allows Clear and corrections without recreating pruned days', () => {
@@ -89,7 +93,9 @@ describe('calendar retention', () => {
     const pruned = fold(saved, [], [], january)
     expect(pruned.daily).toEqual([])
     const clear = { today: december, clearAtMs: capturedAtMs }
-    expect(foldTotals(pruned, clear)).toEqual(foldTotals(empty, clear))
+    expect(foldTotals(pruned, clear)).toEqual(
+      foldTotals(emptyAt('2027-01'), clear),
+    )
     expect(fold(pruned, [], [], december)).toEqual(pruned)
     const corrected = fold(pruned, [{ ...old, kind: 'other' }], [old], december)
     expect(corrected.monthly[0]?.kind).toBe('other')
@@ -102,6 +108,39 @@ describe('calendar retention', () => {
     })
   })
 
+  test('a rollback permits a January correction and Undo but no new future purchase', () => {
+    const january = item({ day: '2027-01-01' })
+    const december = '2026-12-31'
+    const saved = fold(empty, [january], [], january.day)
+    const edited = { ...january, kind: 'other' }
+    const corrected = fold(saved, [edited], [january], december)
+    expect(corrected).toEqual(fold(empty, [edited], [], january.day))
+    expect(fold(corrected, [], [edited], december).monthly).toEqual([])
+    const fresh = { ...edited, capturedAtMs: capturedAtMs + 1 }
+    for (const [prior, replacement] of [
+      [[], [fresh]],
+      [[january], [fresh]],
+      [[january], [edited, edited]],
+      [[january], [{ ...edited, day: '2027-01-02' }]],
+    ] as const) {
+      expect(
+        foldTotals(saved, { today: december, prior, replacement }),
+      ).toEqual({
+        ok: false,
+        problem: 'invalid',
+      })
+    }
+  })
+
+  test('expiring the last January row keeps the pruning boundary through rollback', () => {
+    const old = item({ day: '2025-01-31' })
+    const pruned = fold(fold(empty, [old]), [], [], '2027-01-01')
+    expect(pruned.monthly).toEqual([])
+    expect(fold(pruned, [old], [], today)).toEqual(pruned)
+    expect(fold(pruned, [], [old], today)).toEqual(pruned)
+    expect(pruned.retentionMonth).toBe('2027-01')
+  })
+
   test('keeps leap day for its whole final calendar month', () => {
     const leap = item({ day: '2024-02-29' })
     const feb = fold(empty, [leap], [], '2025-02-28')
@@ -109,7 +148,7 @@ describe('calendar retention', () => {
     const mar = fold(feb, [], [], '2025-03-01')
     expect(mar.daily).toEqual([])
     expect(mar.monthly).toEqual(feb.monthly)
-    expect(fold(mar, [], [], '2026-02-01')).toEqual(empty)
+    expect(fold(mar, [], [], '2026-02-01')).toEqual(emptyAt('2026-02'))
   })
 
   test('corrects surviving monthly values without recreating expired days', () => {
@@ -119,7 +158,7 @@ describe('calendar retention', () => {
     expect(fold(saved, [next], [prior])).toEqual(fold(empty, [next]))
     const gone = item({ day: '2024-12-31' })
     expect(fold(empty, [next], [gone])).toEqual(fold(empty, [next]))
-    expect(fold(saved, [gone], [prior])).toEqual(empty)
+    expect(fold(saved, [gone], [prior])).toEqual(emptyAt('2026-12'))
   })
 })
 
@@ -264,7 +303,7 @@ describe('reversible contributions', () => {
         unavailable: 1,
       },
     ])
-    expect(fold(saved, [], entries)).toEqual(empty)
+    expect(fold(saved, [], entries)).toEqual(emptyAt('2026-12'))
     expect(fold(saved, [], entries.slice(1))).toEqual(fold(empty, [item()]))
   })
 
@@ -422,7 +461,7 @@ describe('reversible contributions', () => {
     expect(later.monthly[0]?.credits).toEqual({ [gold]: 2000 })
     expect(later).toEqual(fold(saved, [february], [], date))
     expect(fold(later, [], [february], date)).toEqual(pruned)
-    expect(fold(pruned, [], [], '2027-12-01')).toEqual(empty)
+    expect(fold(pruned, [], [], '2027-12-01')).toEqual(emptyAt('2027-12'))
     const clear = { today: date, clearAtMs: capturedAtMs }
     expect(foldTotals(pruned, clear)).toEqual(foldTotals(empty, clear))
     for (const [period, endMonth, expires] of [
@@ -444,7 +483,7 @@ describe('reversible contributions', () => {
           fold(next, [{ ...february, subscription }], [], date).monthly[0]
             ?.credits,
         ).toEqual({ [gold]: 2000 })
-      expect(fold(next, [], [], expires)).toEqual(empty)
+      expect(fold(next, [], [], expires)).toEqual(emptyAt(expires.slice(0, 7)))
     }
   })
 
@@ -496,7 +535,10 @@ describe('recovery', () => {
   test('preserves incomplete migration and unknown coverage without reconstructing history', () => {
     const partial = { ...empty, migrationComplete: false, coverageStart: null }
     const saved = fold(partial, [item()])
-    expect(fold(saved, [], [item()])).toEqual(partial)
+    expect(fold(saved, [], [item()])).toEqual({
+      ...partial,
+      retentionMonth: '2026-12',
+    })
     expect(foldTotals(saved, { today, clearAtMs: capturedAtMs })).toMatchObject(
       {
         ok: true,
@@ -589,7 +631,7 @@ describe('recovery', () => {
     if (!result.ok) throw new Error(result.problem)
     const cleared = result.totals
     expect(cleared).toEqual({
-      ...empty,
+      ...emptyAt('2026-12'),
       coverageStart: null,
       generation: 1,
       clearedAtMs: clearAtMs,
