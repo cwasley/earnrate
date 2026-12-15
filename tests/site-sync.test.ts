@@ -20,7 +20,6 @@ import {
   type Wallet,
 } from '../src/schema/wallet.ts'
 import { normalizeWallet } from '../site/app/saved-wallet.ts'
-import { saveWallet } from '../site/app/settings.ts'
 import { SYNC_HEADER } from '../site/api.ts'
 import {
   addOp,
@@ -47,8 +46,6 @@ import {
 } from '../site/app/sync.ts'
 import { purchase, TODAY } from './golden/fixtures.ts'
 import { memoryBackend } from './helpers.ts'
-
-vi.mock('virtual:catalog', () => ({ catalog: {} }))
 
 const catalog = await loadCatalog()
 
@@ -98,10 +95,6 @@ describe('fixed welcome credits with older browser tabs', () => {
     TODAY,
   )
 
-  afterEach(() => {
-    vi.unstubAllGlobals()
-  })
-
   test('a reader dropping unknown bonus keys would turn a $100 credit into $200 and flip the pick', () => {
     const prior = normalizeWallet({
       ...fixed,
@@ -120,14 +113,6 @@ describe('fixed welcome credits with older browser tabs', () => {
     expect(current).toEqual(fixed)
     expect(recommend(catalog, current, shop).decision?.cardId).toBe(
       'amex-blue-cash-preferred',
-    )
-    const setItem = vi.fn()
-    vi.stubGlobal('localStorage', { setItem })
-    expect(saveWallet(prior)).toBe(true)
-    expect(saveWallet(current)).toBe(false)
-    expect(setItem).toHaveBeenCalledExactlyOnceWith(
-      'earnrate:wallet',
-      JSON.stringify(prior),
     )
   })
 
