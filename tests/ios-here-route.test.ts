@@ -76,3 +76,18 @@ test('removing a card from its page or its settings returns to My wallet', async
     /tab = \.wallet\s+walletPath = \[\]/,
   )
 })
+
+test('the wallet consumes each widget or reminder scroll once and honors cancellation', async () => {
+  const model = await readFile(path.join(SWIFT, 'AppModel.swift'), 'utf8')
+  const wallet = await readFile(path.join(SWIFT, 'WalletTab.swift'), 'utf8')
+  expect(model).toContain('walletScroll = .sheet')
+  expect(model).toContain('walletScroll = .todo')
+  expect(model).toMatch(
+    /guard route == routes else \{ return nil \}\s+defer \{ walletScroll = nil \}\s+return walletScroll/,
+  )
+  expect(wallet).toContain('.task(id: model.routes) { [route = model.routes]')
+  expect(wallet).toContain('model.takeWalletScroll(for: route)')
+  expect(wallet).toMatch(
+    /guard !Task.isCancelled, route == model.routes else \{ return \}[^]*?withAnimation \{ proxy.scrollTo\(target,/,
+  )
+})

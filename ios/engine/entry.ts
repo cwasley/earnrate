@@ -3263,9 +3263,9 @@ function paceOf(
 }
 
 export type WalletHome = {
-  // Above the rest of the to-do: a trip saved on this phone, from two weeks
-  // before it leaves; it opens the trip page.
-  trip: TripTodo | null
+  // Right under the card stack, with cards or none: a tile for each plan's
+  // page. A trip saved on this phone shows on its tile, never in the to-do.
+  plans: { title: string; tiles: PlanTile[] }
   todoTitle: string
   todoShown: number // rows shown before "N more"
   todoMore: string | null
@@ -3275,6 +3275,11 @@ export type WalletHome = {
   sheet: {
     title: string
     subtitle: string
+    // Rows shown before "Show all"; a tap on the cheat sheet widget opens
+    // them all.
+    shown: number
+    more: string
+    fewer: string
     rows: {
       label: string
       query: string | null // the search a row opens; null for Abroad
@@ -3299,6 +3304,7 @@ export type WalletHome = {
     // Once below the rows: "REI Co-op Mastercard rewards can be spent only
     // at REI."
     brandOnly: string[]
+    previewBrandOnly: string[]
     // The sheet as a picture to share: what the site's image says, and
     // nothing else about the person (no notes, amounts or stores asked).
     share: {
@@ -3338,7 +3344,6 @@ export type WalletHome = {
   deckShown: number
   deckMore: string | null
   deckFewer: string
-  bills: string // the Bills screen's row, as /bills from the site's My wallet
   // Hidden while there are no cards and no past cards: Bonus rules links
   // to the list for someone who wants to add those first.
   past: { title: string; count: string; shown: boolean }
@@ -3399,9 +3404,12 @@ const notOpenYet = activationNotOpen
 // soonest first.
 const TODO_SHOWN = 2
 
-// My wallet's deck stacks this many cards before "N more cards": ten
-// stacked pushed the cheat sheet and the to-do off the screen.
-const DECK_SHOWN = 6
+// My wallet's cheat sheet shows this many rows before "Show all", so the
+// Plans, the score and the sheet start on the first screen.
+const SHEET_SHOWN = 3
+
+// Keep Plans above the tab bar on the 17e at default text size.
+const DECK_SHOWN = 4
 
 const cardCount = (n: number) => `${String(n)} card${n === 1 ? '' : 's'}`
 
@@ -3500,7 +3508,6 @@ export function walletHome(request: {
     deckFewer: 'Fewer cards',
     cardPage: ANSWER_LABELS.cardPage,
     addCards: 'Add cards',
-    bills: BILLS.link,
     past: {
       title: "Cards you've had",
       count: past.length === 0 ? 'None' : cardCount(past.length),
@@ -3508,7 +3515,12 @@ export function walletHome(request: {
     },
     settings: 'Settings',
     problems,
-    trip: tripTodo(request.trip, today),
+    plans: planTiles(
+      c,
+      wallet && problems.length === 0 ? wallet : null,
+      request.trip,
+      today,
+    ),
     reminderOffer: null,
     changes:
       wallet && wallet.cards.length > 0
@@ -3585,7 +3597,9 @@ export function walletHome(request: {
       button: i.row.url === undefined ? null : i.row.button,
       url: i.row.url ?? null,
     }))
-  const sheet = cheatSheet(c, wallet, today)
+  const sheet = cheatSheet(c, wallet, today, EVERYDAY_PURCHASES, {
+    previewRows: SHEET_SHOWN,
+  })
   return {
     ...base,
     reminderOffer: items.some((i) => reminderLead(i) !== null)
@@ -3601,6 +3615,9 @@ export function walletHome(request: {
     sheet: {
       title: 'Cheat sheet',
       subtitle: sheetPictureSubtitle(sheet.quarter),
+      shown: SHEET_SHOWN,
+      more: 'Show all',
+      fewer: 'Show fewer',
       share: {
         label: 'Share',
         accessibility: 'Share as an image',
@@ -3618,6 +3635,7 @@ export function walletHome(request: {
       },
       rows: sheetRows(c, sheet),
       brandOnly: sheet.brandOnly,
+      previewBrandOnly: sheet.previewBrandOnly ?? [],
     },
     cards: wallet.cards
       .filter((h) => names().cards.has(h.id))
@@ -6162,8 +6180,10 @@ export type NextCard = {
   chips: { kinds: { id: CardFilters['kind']; label: string }[]; noFee: string }
   // One chip for what the figures are; a tap shows `lead`, `basis`, `how`.
   about: string
-  situationsTitle: string
-  situations: SituationRow[]
+  // In place of build 71's Times to switch cards, whose pages moved to
+  // My wallet's Plans: one row that opens to what a new card would add for
+  // a trip, a phone and a rental car, from every card.
+  plans: { title: string; text: string; rows: SituationRow[] }
   moreTitle: string
 }
 
@@ -6492,16 +6512,20 @@ export function nextCard(request: {
     about: spending.typical
       ? TWO_YEAR_CHIP
       : `2-year value · your ${wholeDollars(monthly)}/mo`,
-    situationsTitle: SITUATIONS.title,
-    situations: situationRows(c, saved, today),
+    plans: {
+      title: SITUATIONS.title,
+      text: SITUATIONS.text,
+      rows: situationRows(c, today),
+    },
     moreTitle: MORE_OFFERS,
   }
 }
 
 // ---------------------------------------------------------------------------
-// Next card's quick filters and its Situations: purchases where the card to
-// use isn't the everyday one, each opening its own screen. International
-// travel is also where the abroad banner and the cheat sheet's Abroad row go.
+// Next card's quick filters, and its row for a plan: what a new card would
+// add for a trip, a phone or a rental car, each opening its own screen,
+// which My wallet's Plans open too. International travel is also where the
+// abroad banner and the cheat sheet's Abroad row go.
 
 const KIND_CHIPS: Record<CardFilters['kind'], string> = {
   any: 'All',
@@ -6513,7 +6537,8 @@ const TWO_YEAR_CHIP = '2-year value · typical spending'
 const MORE_OFFERS = 'More offers'
 
 const SITUATIONS = {
-  title: 'Times to switch cards',
+  title: 'A card for a plan',
+  text: 'Trips, phones and rental cars',
   abroad: 'A trip',
   abroadLead: 'Abroad:',
   phone: 'Phone protection',
@@ -6522,14 +6547,13 @@ const SITUATIONS = {
   cards: (n: number) => `${String(n)} cards`,
 } as const
 
-export type SituationId =
-  'bigPurchase' | 'abroad' | 'bills' | 'phone' | 'rental'
+export type SituationId = 'abroad' | 'phone' | 'rental'
 
 export type SituationRow = {
   id: SituationId
   title: string
-  // The person's own answer at a glance ("Venture X · 2%"), or how many
-  // cards have it with none saved. A trip: the best card abroad's name.
+  // From every card: the best no-fee card abroad's name, or how many cards
+  // have the protection.
   value: string | null
   art: CardArt | null
   // A trip: "Abroad:" before the card (the app shows the country's flag
@@ -6545,64 +6569,24 @@ const PROTECTION_CATEGORY: Record<ProtectionSituation, string> = {
   rental: 'travel.car_rental',
 }
 
-function situationRows(
-  c: Catalog,
-  wallet: Wallet | null,
-  today: string,
-): SituationRow[] {
-  const hasCards = (wallet?.cards.length ?? 0) > 0
-  // With no cards, the trip page's own best: no annual fee either.
-  const abroad =
-    hasCards && wallet
-      ? heldAbroad(c, wallet, today)[0]
-      : exploreAbroad(c, today, 'other', true).ranked[0]
-  const protection = (id: ProtectionSituation): SituationRow => {
-    const title = SITUATIONS[id]
-    if (!hasCards || !wallet) {
-      const every = everyProtection(c, id, today).covered
-      return {
-        id,
-        title,
-        value: SITUATIONS.cards(every.length),
-        art: null,
-        lead: null,
-        rate: null,
-      }
-    }
-    const [best] = heldProtection(c, wallet, id, today).covered
-    return {
-      id,
-      title,
-      value: best
-        ? [narrowName(c, best.cardId), best.coverage]
-            .filter((x) => x !== null)
-            .join(' · ')
-        : SITUATIONS.noneYours,
-      art: best ? artOf(best.cardId) : null,
-      lead: null,
-      rate: null,
-    }
-  }
-  const plain = (id: SituationId, title: string): SituationRow => ({
+function situationRows(c: Catalog, today: string): SituationRow[] {
+  // The trip page's own best with no cards: no annual fee either.
+  const abroad = exploreAbroad(c, today, 'other', true).ranked[0]
+  const protection = (id: ProtectionSituation): SituationRow => ({
     id,
-    title,
-    value: null,
+    title: SITUATIONS[id],
+    value: SITUATIONS.cards(everyProtection(c, id, today).covered.length),
     art: null,
     lead: null,
     rate: null,
   })
   return [
-    plain('bigPurchase', BIG_PURCHASE.title),
     {
       id: 'abroad',
       title: SITUATIONS.abroad,
       // A cost is never the row's figure: it's said after the name, in the
       // row's quiet text, as build 68 did.
-      value: abroad
-        ? costsBelowZero(abroad.effectiveReturnPct)
-          ? `${narrowName(c, abroad.cardId)} · ${returnWords(abroad.effectiveReturnPct)}`
-          : narrowName(c, abroad.cardId)
-        : null,
+      value: abroad ? abroadName(c, abroad) : null,
       art: abroad ? artOf(abroad.cardId) : null,
       lead: abroad ? SITUATIONS.abroadLead : null,
       rate:
@@ -6610,10 +6594,100 @@ function situationRows(
           ? rowFigure(abroad.effectiveReturnPct, abroad.brandOnly)
           : null,
     },
-    plain('bills', BILLS.title),
     protection('phone'),
     protection('rental'),
   ]
+}
+
+// The best card abroad by name, with what it costs where its fee outweighs
+// what it earns ("Double Cash · costs 1%").
+function abroadName(
+  c: Catalog,
+  abroad: { cardId: string; effectiveReturnPct: number },
+): string {
+  return costsBelowZero(abroad.effectiveReturnPct)
+    ? `${narrowName(c, abroad.cardId)} · ${returnWords(abroad.effectiveReturnPct)}`
+    : narrowName(c, abroad.cardId)
+}
+
+// ---------------------------------------------------------------------------
+// My wallet's Plans: a tile for each page that answers which of the
+// person's cards to use for a plan. The trip's tile shows a trip saved on
+// this phone, which has no To do row.
+
+export type PlanTile = {
+  id: 'trip' | 'phone' | 'rental' | 'bills'
+  title: string
+  // A saved trip ("Japan · in 10 days"), else the person's own card for it
+  // ("None of yours" for a protection none of them has). Null with no
+  // cards: the pages answer from every card.
+  value: string | null
+  // A saved trip's flag, in the tile's icon's place.
+  flag: string | null
+}
+
+const PLANS = {
+  title: 'Plans',
+  trip: 'A trip',
+  phone: 'Phone',
+  rental: 'Rental car',
+  bills: 'Bills',
+  soon: (days: number) => (days === 1 ? 'tomorrow' : `in ${String(days)} days`),
+} as const
+
+// "Japan · in 10 days" before it leaves, "Japan · through Mar 22" during
+// it: the place's short name, and the when kept on one line.
+function tripTileValue(trip: SavedTrip, today: string): string {
+  const when =
+    trip.from > today
+      ? PLANS.soon(daysBetween(today, trip.from))
+      : TRIP.through(monthDay(trip.to))
+  return `${shortPlace(trip.country).name} ·\u00a0${when.replace(/ /g, '\u00a0')}`
+}
+
+function planTiles(
+  c: Catalog,
+  wallet: Wallet | null,
+  rawTrip: unknown,
+  today: string,
+): WalletHome['plans'] {
+  const trip = savedTrip(rawTrip, today)
+  const own = wallet !== null && wallet.cards.length > 0
+  const protection = (id: ProtectionSituation): string | null => {
+    if (!own) return null
+    const [best] = heldProtection(c, wallet, id, today).covered
+    return best ? narrowName(c, best.cardId) : SITUATIONS.noneYours
+  }
+  const tripValue = (): string | null => {
+    if (trip !== null) return tripTileValue(trip, today)
+    if (!own) return null
+    const [abroad] = heldAbroad(c, wallet, today)
+    return abroad ? abroadName(c, abroad) : null
+  }
+  return {
+    title: PLANS.title,
+    tiles: [
+      {
+        id: 'trip',
+        title: PLANS.trip,
+        value: tripValue(),
+        flag: trip === null ? null : flagOf(trip.country.code),
+      },
+      {
+        id: 'phone',
+        title: PLANS.phone,
+        value: protection('phone'),
+        flag: null,
+      },
+      {
+        id: 'rental',
+        title: PLANS.rental,
+        value: protection('rental'),
+        flag: null,
+      },
+      { id: 'bills', title: PLANS.bills, value: null, flag: null },
+    ],
+  }
 }
 
 // Everything else outside the U.S., after each card's foreign transaction
@@ -6694,6 +6768,8 @@ export type Travel = {
   bestTitle: string
   best: TravelRow | null // the person's best card abroad
   allCharge: string | null // every saved card charges a fee
+  // In place of the best card, when every saved card is a store card.
+  noneAbroad: string | null
   yoursTitle: string
   yours: TravelRow[] // the rest of the saved cards, best first
   picksTitle: string
@@ -6713,6 +6789,8 @@ const TRAVEL = {
   modeLineOn: 'Every answer in the app counts foreign fees.',
   bestTitle: 'Your best card abroad',
   allCharge: 'All of your cards charge a foreign fee',
+  noneAbroad:
+    'None of your cards works abroad. Each one works only at its own stores.',
   yoursTitle: 'Your other cards abroad',
   picksTitle: 'Every card with no foreign fee',
   noFee: 'No foreign fee',
@@ -6815,6 +6893,16 @@ export function travel(request: {
     best: best ?? null,
     allCharge:
       rows.length > 0 && rows.every((r) => r.charges) ? TRAVEL.allCharge : null,
+    noneAbroad:
+      wallet &&
+      rows.length === 0 &&
+      wallet.cards.length > 0 &&
+      wallet.cards.every((h) => {
+        const card = c.cards.find((x) => x.id === h.id)
+        return card !== undefined && (card.only_at || card.network === 'store')
+      })
+        ? TRAVEL.noneAbroad
+        : null,
     yoursTitle: TRAVEL.yoursTitle,
     yours,
     picksTitle: TRAVEL.picksTitle,
@@ -7009,10 +7097,6 @@ const TRIP = {
     remove: 'Remove trip',
     removeAsk: 'Remove this trip?',
   },
-  todoTitle: (place: string) => `Your trip to ${place}`,
-  todoWhen: (days: number) =>
-    days === 1 ? 'Starts tomorrow' : `Starts in ${String(days)} days`,
-  todoThrough: (day: string) => `Through ${day}`,
   pairTitle: 'Best cards abroad',
   pairNote: 'Every card',
   packTitle: 'Also pack',
@@ -7303,10 +7387,21 @@ type SavedTrip = {
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/
 
+// A YYYY-MM-DD that is a day on the calendar: "2027-02-31" and
+// "2027-13-01" aren't.
+function realDay(text: string): boolean {
+  if (!DAY.test(text)) return false
+  const date = new Date(`${text}T00:00:00Z`)
+  return (
+    !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === text
+  )
+}
+
 // The saved trip, while it's still ahead or under way. One that's over (the
-// day after its back day), names no place earnrate knows, or ends before it
-// starts reads as none: the sheet never saves such dates, and the page
-// never throws over them.
+// day after its back day), names no place earnrate knows, has a day that
+// isn't on the calendar or ends before it starts reads as none: the sheet
+// never saves such dates, and the page never throws over them. The phone
+// keeps the trip, so its sheet opens on the place to set new dates.
 export function savedTrip(raw: unknown, today: string): SavedTrip | null {
   if (typeof raw !== 'object' || raw === null) return null
   const t = raw as Partial<TripInput>
@@ -7314,8 +7409,8 @@ export function savedTrip(raw: unknown, today: string): SavedTrip | null {
     typeof t.country !== 'string' ||
     typeof t.from !== 'string' ||
     typeof t.to !== 'string' ||
-    !DAY.test(t.from) ||
-    !DAY.test(t.to) ||
+    !realDay(t.from) ||
+    !realDay(t.to) ||
     t.to < t.from ||
     t.to < today
   )
@@ -7377,32 +7472,6 @@ function tripSheet(): TripSheet {
   }
 }
 
-// My wallet's To do row for a saved trip, from two weeks before it leaves
-// through its back day; a tap opens the trip page.
-export type TripTodo = {
-  flag: string
-  title: string // "Your trip to Japan"
-  // "Mar 12 to 22" before it leaves; during it `when` says the back day.
-  detail: string | null
-  when: string // "Starts in 12 days", "Through Mar 22"
-}
-
-export const TRIP_TODO_DAYS = 14
-
-function tripTodo(raw: unknown, today: string): TripTodo | null {
-  const trip = savedTrip(raw, today)
-  if (trip === null || addDays(trip.from, -TRIP_TODO_DAYS) > today) return null
-  return {
-    flag: flagOf(trip.country.code),
-    title: TRIP.todoTitle(tripPlaceWords(trip.country)),
-    detail: trip.from > today ? tripWhen(trip.from, trip.to, today) : null,
-    when:
-      trip.from > today
-        ? TRIP.todoWhen(daysBetween(today, trip.from))
-        : TRIP.todoThrough(monthDay(trip.to)),
-  }
-}
-
 // The one reminder, the morning before the trip leaves: what the trip
 // page says to pack or rent with, from the saved cards. Its id ends with
 // the leave day, as every reminder's must (the app forgets arrived ids by
@@ -7450,9 +7519,6 @@ function tripMorning(
   }
 }
 
-// The trip's line joins the morning's other reminders as one notification:
-// its title, its line, then the others in a line of their own; a tap opens
-// the to-do, where the trip has its row too.
 function withTrip(
   mornings: ReminderMorning[],
   trip: (ReminderMorning & { line: string }) | null,
@@ -7473,7 +7539,7 @@ function withTrip(
           body: `${trip.body}\n${TRIP_ALSO(also)}`,
           cardId: null,
           focus: null,
-          opens: 'todo' as const,
+          opens: 'trip' as const,
         }
       : m,
   )
@@ -7691,7 +7757,6 @@ export function protection(request: {
 
 const BILLS = {
   title: 'Bills',
-  link: 'Which card for each bill',
   lead: 'Tap the bills you pay.',
   privacy:
     "What you pick stays on this phone, and in your own iCloud if it's on.",

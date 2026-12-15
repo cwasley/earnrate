@@ -19,7 +19,11 @@ struct SavedTrip: Codable, Equatable {
 
     var fields: [String: Any] { ["country": country, "from": from, "to": to, "remind": remind] }
 
-    func now(_ today: String = Day.text(.now)) -> Bool { from <= today && today <= to }
+    func now(_ today: String = Day.text(.now)) -> Bool {
+        from <= today && today <= to
+            && Day.date(from).map(Day.text) == from
+            && Day.date(to).map(Day.text) == to
+    }
 }
 
 @Observable final class TripStore {
@@ -222,7 +226,15 @@ struct TripDatesSheet: View {
 
                 if saved != nil {
                     Section {
+                        // Asked from the button itself, so the question sits
+                        // by it and leaves the dates above in view.
                         Button(sheet.remove, role: .destructive) { removing = true }
+                            .confirmationDialog(sheet.removeAsk, isPresented: $removing, titleVisibility: .visible) {
+                                Button(sheet.remove, role: .destructive) {
+                                    model.setTrip(nil)
+                                    dismiss()
+                                }
+                            }
                     }
                 }
             }
@@ -239,12 +251,6 @@ struct TripDatesSheet: View {
                     Button(sheet.done) { done() }
                         .fontWeight(.semibold)
                         .disabled(country == nil)
-                }
-            }
-            .confirmationDialog(sheet.removeAsk, isPresented: $removing, titleVisibility: .visible) {
-                Button(sheet.remove, role: .destructive) {
-                    model.setTrip(nil)
-                    dismiss()
                 }
             }
         }
@@ -372,11 +378,22 @@ private struct TripCountryList: View {
         text.replacingOccurrences(of: ".", with: "").trimmingCharacters(in: .whitespaces)
     }
 
+    // Typed fast, the list can still draw a row for older text where the
+    // new text's row goes ("ja" drew Azerbaijan where "japan" puts Japan), so
+    // a tap counts for the place the current text shows: the tapped one if
+    // it's still listed, or the one place left. Any other tap waits for the
+    // list to catch up.
+    private func pick(_ tapped: Trip.Country) {
+        let now = shown
+        guard let place = now.contains(tapped) ? tapped : now.count == 1 ? now.first : nil else { return }
+        picked = place.code
+        close()
+    }
+
     var body: some View {
         List(shown) { c in
             Button {
-                picked = c.code
-                close()
+                pick(c)
             } label: {
                 HStack(spacing: 10) {
                     Text(c.flag).accessibilityHidden(true)
@@ -402,42 +419,5 @@ private struct TripCountryList: View {
         .searchHintColor(sheet.find)
         .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: sheet.find)
         .autocorrectionDisabled()
-    }
-}
-
-// My wallet's To do row for a trip: a tap opens the trip page.
-struct TripTodoRow: View {
-    @Environment(\.dynamicTypeSize) private var size
-    let trip: WalletHome.TripTodo
-
-    var body: some View {
-        RowLink(value: Route.travel) {
-            // At accessibility sizes the flag outgrows a fixed column, so it
-            // goes above the words, as other To do rows' art does.
-            let layout = size.isAccessibilitySize
-                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
-                : AnyLayout(HStackLayout(alignment: .top, spacing: 12))
-            layout {
-                Text(trip.flag)
-                    .font(.title3)
-                    .frame(width: size.isAccessibilitySize ? nil : 32)
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(trip.title)
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(Color.primary)
-                    Group {
-                        if let detail = trip.detail {
-                            Text("\(Text(detail).foregroundStyle(Color.inkSecondary)) · \(Text(trip.when).foregroundStyle(Color.caution))")
-                        } else {
-                            Text(trip.when).foregroundStyle(Color.caution)
-                        }
-                    }
-                    .font(.footnote)
-                }
-                .fixedSize(horizontal: false, vertical: true)
-            }
-            .accessibilityElement(children: .combine)
-        }
     }
 }

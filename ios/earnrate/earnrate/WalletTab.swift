@@ -64,6 +64,9 @@ private struct EmptyWallet: View {
                 .frame(maxWidth: .infinity)
             }
             .listRowBackground(Color.clear)
+            if !model.walletHome.plans.tiles.isEmpty {
+                PlanSection(plans: model.walletHome.plans) { model.walletPath.append($0) }
+            }
             if model.walletHome.past.shown {
                 Section {
                     RowLink(value: Route.pastCards) {
@@ -85,6 +88,7 @@ private struct WalletList: View {
     @State private var refusal: String?
     @State private var removed = 0
     @State private var allTodo = false
+    @State private var allSheet = false
     @State private var front: String?
     @State private var explainingNudges = false
     @State private var picking: WalletHome.Todo?
@@ -117,18 +121,25 @@ private struct WalletList: View {
                     // seconds. Only a stale score, and only with My wallet
                     // itself on top: see ScoreView.
                     worth = try? await model.walletWorth()
-                    if asks && model.scoreStale { try? await model.walletScore() }
+                    if asks && model.scoreStale { _ = try? await model.walletScore() }
                 }
-                .task(id: model.todoRequests) {
-                    guard model.todoRequests > 0, !home.todo.isEmpty else { return }
-                    try? await Task.sleep(for: .milliseconds(400))
-                    allTodo = true
-                    // A heading scrolled to the very top sits under the bar.
-                    // Again once the rows above have their heights: on a
-                    // cold launch they grow after the first scroll.
-                    for pause in [0, 800] {
+                .task(id: model.routes) { [route = model.routes] in
+                    guard !Task.isCancelled, let scroll = model.takeWalletScroll(for: route) else { return }
+                    let target = scroll == .sheet ? Self.sheetId : Self.todoId
+                    let anchor = scroll == .sheet ? UnitPoint.top : UnitPoint(x: 0.5, y: 0.25)
+                    switch scroll {
+                    case .sheet:
+                        guard home.sheet != nil else { return }
+                        allSheet = true
+                    case .todo:
+                        guard !home.todo.isEmpty else { return }
+                    }
+                    // On a cold launch the rows above grow after the first scroll.
+                    for pause in [400, 800] {
                         try? await Task.sleep(for: .milliseconds(pause))
-                        withAnimation { proxy.scrollTo(Self.todoId, anchor: UnitPoint(x: 0.5, y: 0.25)) }
+                        guard !Task.isCancelled, route == model.routes else { return }
+                        if scroll == .todo, pause == 400 { allTodo = true }
+                        withAnimation { proxy.scrollTo(target, anchor: anchor) }
                     }
                 }
         }
@@ -214,6 +225,10 @@ private struct WalletList: View {
                 }
             }
 
+            if !home.plans.tiles.isEmpty {
+                PlanSection(plans: home.plans) { model.walletPath.append($0) }
+            }
+
             if let text = model.home?.applePay, ApplePayLog.shared.attention > 0 {
                 let count = ApplePayLog.shared.attention
                 Section {
@@ -243,7 +258,9 @@ private struct WalletList: View {
 
             if let sheet = home.sheet {
                 Section {
-                    PocketCard(sheet: sheet, open: { model.walletPath.append(.answer($0)) }, travel: { model.walletPath.append(.travel) })
+                    PocketCard(sheet: sheet, all: allSheet, open: { model.walletPath.append(.answer($0)) }, travel: { model.walletPath.append(.travel) }) {
+                        withAnimation(reduceMotion ? nil : .default) { allSheet.toggle() }
+                    }
                         .listRowBackground(Color.clear)
                         .listRowInsets(EdgeInsets(top: 8, leading: 0, bottom: 8, trailing: 0))
                         .listRowSeparator(.hidden)
@@ -255,11 +272,8 @@ private struct WalletList: View {
                 }
             }
 
-            if !home.todo.isEmpty || !home.notes.isEmpty || home.trip != nil {
+            if !home.todo.isEmpty || !home.notes.isEmpty {
                 Section {
-                    if let trip = home.trip {
-                        TripTodoRow(trip: trip)
-                    }
                     ForEach(allTodo ? home.todo : Array(home.todo.prefix(home.todoShown))) { item in
                         TodoRow(item: item, open: open)
                             .id(item.id)
@@ -293,9 +307,6 @@ private struct WalletList: View {
 
             Section {
                 Button(home.addCards, systemImage: "plus.circle") { model.addingCards = true }
-                RowLink(value: Route.bills(nil)) {
-                    Text(home.bills)
-                }
                 if let text = model.home?.applePay, !ApplePayLog.shared.entries.isEmpty {
                     RowLink(value: Route.purchases) { Text(text.list.title) }
                 }
@@ -334,6 +345,14 @@ private struct WalletList: View {
         case "sheet":
             try? await Task.sleep(for: .milliseconds(400))
             proxy.scrollTo(Self.sheetId, anchor: .top)
+        case "sheet-all":
+            try? await Task.sleep(for: .milliseconds(400))
+            allSheet = true
+            try? await Task.sleep(for: .milliseconds(400))
+            proxy.scrollTo(Self.sheetId, anchor: .top)
+        case "plans":
+            try? await Task.sleep(for: .milliseconds(600))
+            proxy.scrollTo(PlanSection.id, anchor: .top)
         case "todo":
             for pause in [1200, 800] {
                 try? await Task.sleep(for: .milliseconds(pause))
@@ -400,6 +419,101 @@ private struct WalletList: View {
         if refusal == nil { removed += 1 }
         removal = nil
         removing = nil
+    }
+}
+
+// My wallet's Plans: a tile for each page that answers a plan (a trip,
+// a phone, a rental car, bills). Four across at the default text sizes,
+// two at the larger ones, one at the accessibility sizes.
+private struct PlanSection: View {
+    let plans: WalletHome.Plans
+    let open: (Route) -> Void
+    @Environment(\.dynamicTypeSize) private var size
+
+    private var across: Int {
+        size.isAccessibilitySize ? 1 : size > .large ? 2 : 4
+    }
+
+    private var rows: [[WalletHome.Plans.Tile]] {
+        stride(from: 0, to: plans.tiles.count, by: across).map {
+            Array(plans.tiles[$0..<min($0 + across, plans.tiles.count)])
+        }
+    }
+
+    var body: some View {
+        Section {
+            Grid(horizontalSpacing: 8, verticalSpacing: 8) {
+                ForEach(rows, id: \.self) { row in
+                    GridRow {
+                        ForEach(row) { tile in
+                            PlanTile(tile: tile) { open(Self.route(tile)) }
+                        }
+                    }
+                }
+            }
+            .id(Self.id)
+            .listRowBackground(Color.clear)
+            .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
+            .listRowSeparator(.hidden)
+        } header: {
+            SectionTitle(plans.title)
+        }
+    }
+
+    static let id = "plans"
+
+    static func route(_ tile: WalletHome.Plans.Tile) -> Route {
+        switch tile.id {
+        case "phone": .protection("phone")
+        case "rental": .protection("rental")
+        case "bills": .bills(nil)
+        default: .travel
+        }
+    }
+}
+
+private struct PlanTile: View {
+    let tile: WalletHome.Plans.Tile
+    let open: () -> Void
+
+    private var symbol: String {
+        switch tile.id {
+        case "phone": "iphone"
+        case "rental": "car"
+        case "bills": "calendar"
+        default: "globe"
+        }
+    }
+
+    var body: some View {
+        Button(action: open) {
+            VStack(alignment: .leading, spacing: 6) {
+                Group {
+                    if let flag = tile.flag {
+                        Text(flag)
+                    } else {
+                        Image(systemName: symbol)
+                            .foregroundStyle(.tint)
+                    }
+                }
+                .font(.title3)
+                .accessibilityHidden(true)
+                Text(tile.title)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Color.primary)
+                if let value = tile.value {
+                    Text(value)
+                        .font(.caption)
+                        .foregroundStyle(Color.inkSecondary)
+                }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .padding(12)
+            .background(Color.surface, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        }
+        .buttonStyle(.plain)
     }
 }
 

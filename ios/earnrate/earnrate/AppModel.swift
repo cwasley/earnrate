@@ -59,8 +59,15 @@ enum AppTab: Hashable {
     // Goes up each time Card for here is asked for from outside the app,
     // so a Card for here already open looks again.
     private(set) var hereRequests = 0
-    // Goes up each time a reminder asks for the to-do, so My wallet shows it.
-    private(set) var todoRequests = 0
+    enum WalletScroll { case sheet, todo }
+    @ObservationIgnored private var walletScroll: WalletScroll?
+
+    func takeWalletScroll(for route: Int) -> WalletScroll? {
+        guard route == routes else { return nil }
+        defer { walletScroll = nil }
+        return walletScroll
+    }
+
     private(set) var recents: [String] = []
     // The card data the engine runs on, and whether it was downloaded.
     private(set) var dataVersion = ""
@@ -176,7 +183,7 @@ enum AppTab: Hashable {
     @ObservationIgnored private var routable = false
     // Counts taps from outside the app, so a link still being looked up
     // never lands after a newer tap.
-    @ObservationIgnored private var routes = 0
+    private(set) var routes = 0
     @ObservationIgnored private var elsewhere: Task<Void, Never>?
     @ObservationIgnored private var elsewhereDay = ""
     @ObservationIgnored private var nudging: Task<Void, Never>?
@@ -299,9 +306,9 @@ enum AppTab: Hashable {
             #if DEBUG
             if let screen = UserDefaults.standard.string(forKey: "EarnrateOpen") {
                 openForScreenshot(screen)
-                // The trip page and its row with no cards are shot without the
-                // welcome over them.
-                if screen.hasPrefix("travel") || screen == "next:situations" { welcome = false }
+                // The trip page and the Plans with no cards are shot without
+                // the welcome over them.
+                if screen.hasPrefix("travel") || screen == "next:plans" || screen == "wallet:plans" { welcome = false }
             }
             if let id = UserDefaults.standard.string(forKey: "EarnrateOfferWatchTest") {
                 Task { await debugOfferWatch(id, engine) }
@@ -355,7 +362,7 @@ enum AppTab: Hashable {
         let parts = screen.split(separator: ":", maxSplits: 1).map(String.init)
         screenshotDetail = parts.count == 2 ? parts[1] : nil
         switch parts.first {
-        case "next": tab = .next // `next:situations` is scrolled to Times to switch cards
+        case "next": tab = .next // `next:plans` opens A card for a plan
         case "setups":
             // `setups:members` and `setups:pairs` are scrolled to those groups.
             tab = .next
@@ -368,14 +375,15 @@ enum AppTab: Hashable {
             // phone were in Japan, for this launch only; `#book` and the
             // like scroll to a section.
             if parts.count == 2, parts[1].hasPrefix("there") { AbroadMode.shared.pretend(country: "JP") }
-            tab = .next
-            nextPath = [.travel]
+            tab = .wallet
+            walletPath = [.travel]
+        // A trip, phone, rental car and bills open from My wallet's Plans.
         case "protection" where parts.count == 2:
-            tab = .next
-            nextPath = [.protection(parts[1])]
+            tab = .wallet
+            walletPath = [.protection(parts[1])]
         case "bills":
-            tab = .next
-            nextPath = [.bills(parts.count == 2 ? parts[1] : nil)]
+            tab = .wallet
+            walletPath = [.bills(parts.count == 2 ? parts[1] : nil)]
         case "cards": tab = .cards
         case "store": tab = .store
         case "here":
@@ -1917,6 +1925,7 @@ enum AppTab: Hashable {
     // takes the place of the usual first tab; the latest tap wins.
     func go(_ destination: Destination) {
         routes += 1
+        walletScroll = nil
         guard routable else {
             pending = destination
             return
@@ -1935,6 +1944,7 @@ enum AppTab: Hashable {
             if hasCards {
                 tab = .wallet
                 setWalletPath([])
+                walletScroll = .sheet
             } else {
                 tab = .store
                 storePath = []
@@ -1980,7 +1990,7 @@ enum AppTab: Hashable {
         case .todo:
             tab = .wallet
             setWalletPath([])
-            todoRequests += 1
+            walletScroll = .todo
         case .trip:
             tab = .wallet
             setWalletPath([.travel])

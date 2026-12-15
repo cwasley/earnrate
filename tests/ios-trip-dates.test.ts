@@ -88,6 +88,25 @@ describe('the trip page with a trip saved', () => {
     expect(t.abroad.coverage[0]?.title).toBe('Rental car abroad')
   })
 
+  test('a day not on the calendar reads as no dates, and nothing throws', () => {
+    for (const bad of [
+      { ...JAPAN, from: '2027-02-31' },
+      { ...JAPAN, to: '2027-13-01' },
+      { ...JAPAN, from: '2027-00-10' },
+    ]) {
+      const t = page(bad)
+      expect(t.saved).toBeNull()
+      expect(t.addDates).toBe('Add dates')
+      expect(
+        walletHome({ wallet: SAMPLE, today: BEFORE, trip: bad }).plans.tiles[0]
+          ?.flag,
+      ).toBeNull()
+      expect(() =>
+        reminders({ wallet: SAMPLE, today: BEFORE, trip: bad }),
+      ).not.toThrow()
+    }
+  })
+
   test('Japan with dates: the trip line, "Comes on by itself in Japan." and rental coverage in Japan', () => {
     const t = page(JAPAN)
     expect(t.saved).toEqual({
@@ -203,36 +222,35 @@ describe('the trip page with a trip saved', () => {
   })
 })
 
-describe("My wallet's To do row for a trip", () => {
-  const row = (today: string, trip: unknown = JAPAN) =>
-    walletHome({ wallet: SAMPLE, today, trip }).trip
-
-  test('from two weeks before it leaves through its back day', () => {
-    expect(row('2027-02-25')).toBeNull()
-    expect(row('2027-02-26')).toEqual({
-      flag: '🇯🇵',
-      title: 'Your trip to Japan',
-      detail: 'Mar 12 to 22',
-      when: 'Starts in 14 days',
-    })
-    expect(row('2027-03-11')?.when).toBe('Starts tomorrow')
-    expect(row('2027-03-11')?.detail).toBe('Mar 12 to 22')
-    expect(row('2027-03-12')).toMatchObject({
-      detail: null,
-      when: 'Through Mar 22',
-    })
-    expect(row('2027-03-22')?.when).toBe('Through Mar 22')
-    expect(row('2027-03-23')).toBeNull()
-    expect(row('2027-03-01', { ...JAPAN, country: 'NL' })?.title).toBe(
-      'Your trip to the Netherlands',
+describe("My wallet's trip tile", () => {
+  const tile = (today: string, trip: unknown = JAPAN) =>
+    walletHome({ wallet: SAMPLE, today, trip }).plans.tiles.find(
+      (t) => t.id === 'trip',
     )
-    expect(row('2027-03-01', US_TRIP)?.title).toBe('Your trip to the U.S.')
+
+  test('shows a saved trip from the day it is saved through its back day', () => {
+    expect(tile('2026-12-01')).toEqual({
+      id: 'trip',
+      title: 'A trip',
+      value: 'Japan ·\u00a0in\u00a0101\u00a0days',
+      flag: '🇯🇵',
+    })
+    expect(tile('2027-03-11')?.value).toBe('Japan ·\u00a0tomorrow')
+    expect(tile('2027-03-12')?.value).toBe(
+      'Japan ·\u00a0through\u00a0Mar\u00a022',
+    )
+    expect(tile('2027-03-22')?.value).toBe(
+      'Japan ·\u00a0through\u00a0Mar\u00a022',
+    )
+    expect(tile('2027-03-23')?.flag).toBeNull()
+    expect(tile('2027-03-23')?.value).not.toMatch(/Japan/)
+    expect(tile('2027-03-01', US_TRIP)?.value).toMatch(/^U\.S\. ·/)
   })
 
   test('with no cards saved it still shows', () => {
-    expect(walletHome({ today: BEFORE, trip: JAPAN }).trip?.title).toBe(
-      'Your trip to Japan',
-    )
+    const none = walletHome({ today: BEFORE, trip: JAPAN }).plans.tiles
+    expect(none.find((t) => t.id === 'trip')?.value).toMatch(/^Japan ·/)
+    expect(none.find((t) => t.id === 'phone')?.value).toBeNull()
   })
 })
 
@@ -354,7 +372,7 @@ describe('the one reminder', () => {
     ).toEqual([])
   })
 
-  test("on a morning with other reminders it's one notification: the trip first, the rest in a line of their own", () => {
+  test('a combined reminder opens the trip and lists other deadlines below it', () => {
     // Freedom Flex's Q1 activation is reminded the same morning, Mar 11.
     const all = reminders({
       wallet: SAMPLE,
@@ -377,7 +395,7 @@ describe('the one reminder', () => {
         body: 'Pack SoFi Unlimited 2% and Amex Gold. Sapphire Preferred is your backup.\nAlso: activate your bonus (Chase Freedom Flex).',
         cardId: null,
         focus: null,
-        opens: 'todo',
+        opens: 'trip',
       },
     ])
   })

@@ -1,6 +1,12 @@
 import { beforeAll, describe, expect, test } from 'vitest'
 import { loadCatalog } from '../src/data/load.ts'
-import { nextCard, travel, tripNote, useCatalog } from '../ios/engine/entry.ts'
+import {
+  nextCard,
+  travel,
+  tripNote,
+  useCatalog,
+  walletHome,
+} from '../ios/engine/entry.ts'
 import { tripPlan, type TripBooking } from '../src/engine/trip.ts'
 import type { Catalog } from '../src/schema/catalog.ts'
 import { WalletSchema } from '../src/schema/wallet.ts'
@@ -225,16 +231,18 @@ describe('the trip page', () => {
     ])
   })
 
-  test('the Next card row is "A trip", naming the best card abroad', () => {
-    const row = (wallet?: unknown) =>
-      nextCard({ wallet, today }).situations.find((s) => s.id === 'abroad')
-    expect(row(SAMPLE)).toMatchObject({
+  test("the trip tile names the best card abroad, and Next card's row the best of every card", () => {
+    const tile = walletHome({ wallet: SAMPLE, today }).plans.tiles.find(
+      (t) => t.id === 'trip',
+    )
+    expect(tile).toMatchObject({
       title: 'A trip',
-      lead: 'Abroad:',
       value: 'SoFi Unlimited 2%',
-      rate: '2%',
+      flag: null,
     })
-    expect(row()).toMatchObject({
+    expect(
+      nextCard({ today }).plans.rows.find((s) => s.id === 'abroad'),
+    ).toMatchObject({
       lead: 'Abroad:',
       value: 'Fidelity Rewards Visa',
       rate: '2%',
@@ -334,5 +342,36 @@ describe('the trip page', () => {
       },
     ])
     expect(tripNote([moved('travel.flights', null)])).toEqual([])
+  })
+})
+
+describe('abroad with only store cards', () => {
+  const STORE = {
+    cards: [
+      { id: 'barclays-gap-encore-credit-card' },
+      { id: 'capital-one-kohls-card' },
+      { id: 'td-bank-nordstrom-credit-card' },
+      { id: 'tjx-rewards-credit-card' },
+    ],
+  }
+
+  test('the page says none of them works abroad, in place of a best card', () => {
+    const t = travel({ wallet: STORE, today })
+    expect(t.best).toBeNull()
+    expect(t.yours).toEqual([])
+    expect(t.noneAbroad).toBe(
+      'None of your cards works abroad. Each one works only at its own stores.',
+    )
+  })
+
+  test('a wallet with any card that works abroad gets no such line', () => {
+    expect(travel({ wallet: SAMPLE, today }).noneAbroad).toBeNull()
+    expect(
+      travel({
+        wallet: { cards: [...STORE.cards, { id: 'sofi-unlimited-2' }] },
+        today,
+      }).noneAbroad,
+    ).toBeNull()
+    expect(travel({ today }).noneAbroad).toBeNull()
   })
 })

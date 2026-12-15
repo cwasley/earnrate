@@ -55,3 +55,9 @@ test("the saved trip's store forgets an ended trip without reaching abroad mode 
   for (const reach of ['save(', 'dropIfOver(', 'AbroadMode', '.shared'])
     expect(made).not.toContain(reach)
 })
+
+test('a trip can turn on abroad mode only if both dates round-trip as calendar days', async () => {
+  const now = body(await read('TripDates.swift'), 'func now(')
+  expect(now).toContain('Day.date(from).map(Day.text) == from')
+  expect(now).toContain('Day.date(to).map(Day.text) == to')
+})

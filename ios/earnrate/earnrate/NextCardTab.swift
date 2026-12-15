@@ -34,6 +34,7 @@ private struct NextCardList: View {
     @State private var focused: String?
     @State private var carouselWidth: CGFloat = 400
     @State private var comparing = false
+    @State private var plansOpen = false
 
     private struct Key: Equatable {
         let filters: NextFilters
@@ -58,11 +59,13 @@ private struct NextCardList: View {
                     list(next)
                         .onAppear {
                             #if DEBUG
-                            // `-EarnrateOpen next:situations`: scrolled to Times to switch cards.
-                            guard model.screenshotDetail == "situations" else { return }
+                            // `-EarnrateOpen next:plans`: A card for a plan, opened.
+                            guard model.screenshotDetail == "plans" else { return }
                             Task {
                                 try? await Task.sleep(for: .seconds(1))
-                                reader.scrollTo("situations", anchor: .top)
+                                plansOpen = true
+                                try? await Task.sleep(for: .milliseconds(400))
+                                reader.scrollTo("plans", anchor: .top)
                             }
                             #endif
                         }
@@ -147,22 +150,25 @@ private struct NextCardList: View {
             Section {
                 bestSetupsLink(next)
                 compareLink(next)
-            }
-            .surfaceRows()
-
-            Section {
-                ForEach(next.situations) { row in
-                    if let route = Self.route(row.id) {
-                        RowLink(value: route) {
-                            SituationRow(row: row)
+                RowLink(value: Route.bigPurchase) {
+                    LinkRow(title: next.bigPurchase.title, text: next.bigPurchase.text, symbol: "cart.badge.plus")
+                }
+                // The cards for a trip, a phone and a rental car, from every
+                // card: My wallet's Plans answers from the person's own.
+                DisclosureGroup(isExpanded: $plansOpen) {
+                    ForEach(next.plans.rows) { row in
+                        if let route = Self.route(row.id) {
+                            RowLink(value: route) {
+                                SituationRow(row: row)
+                            }
                         }
                     }
+                } label: {
+                    LinkRow(title: next.plans.title, text: next.plans.text, symbol: "suitcase")
                 }
-            } header: {
-                SectionTitle(next.situationsTitle)
+                .id("plans")
             }
             .surfaceRows()
-            .id("situations")
 
             Section {
                 if let empty = next.empty {
@@ -210,9 +216,7 @@ private struct NextCardList: View {
     // Each situation's screen; one this app doesn't have yet shows no row.
     private static func route(_ id: String) -> Route? {
         switch id {
-        case "bigPurchase": .bigPurchase
         case "abroad": .travel
-        case "bills": .bills(nil)
         case "phone", "rental": .protection(id)
         default: nil
         }
@@ -614,16 +618,14 @@ private struct NextChips: View {
     }
 }
 
-// A situation: its icon and name, and the person's own answer at a glance.
+// A plan: its icon and name, and the best of every card at a glance.
 private struct SituationRow: View {
     let row: NextCard.Situation
     @Environment(\.dynamicTypeSize) private var size
 
     private var symbol: String {
         switch row.id {
-        case "bigPurchase": "cart.badge.plus"
         case "abroad": "globe"
-        case "bills": "calendar"
         case "phone": "iphone"
         case "rental": "car"
         default: "circle"

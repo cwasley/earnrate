@@ -370,7 +370,7 @@ test('every answer kept under a wallet key was worked out from that exact wallet
 test('the score screen and the wallet tile refresh the score for the wallet as it is, only while on top', async () => {
   const view = await swift('ScoreView.swift')
   expect(view).toMatch(
-    /\.task\(id: asks \? model\.revision : nil\) \{\s*(\/\/.*\s*)*try\? await Task\.sleep\(for: \.milliseconds\(50\)\)\s*if asks && model\.scoreStale \{ try\? await model\.walletScore\(\) \}/,
+    /\.task\(id: asks \? model\.revision : nil\) \{\s*(\/\/.*\s*)*try\? await Task\.sleep\(for: \.milliseconds\(50\)\)\s*if asks && model\.scoreStale \{ _ = try\? await model\.walletScore\(\) \}/,
   )
   expect(block(view, 'private var inSight: Bool')).toContain(
     'model.tab == .wallet && model.walletPath.last == .score && !sheetOver',
@@ -380,7 +380,7 @@ test('the score screen and the wallet tile refresh the score for the wallet as i
   )
   const wallet = await swift('WalletTab.swift')
   expect(wallet).toMatch(
-    /\.task\(id: \[model\.revision, asks \? 1 : 0\]\) \{[^}]*model\.walletWorth\(\)\s*if asks && model\.scoreStale \{ try\? await model\.walletScore\(\) \}/,
+    /\.task\(id: \[model\.revision, asks \? 1 : 0\]\) \{[^}]*model\.walletWorth\(\)\s*if asks && model\.scoreStale \{ _ = try\? await model\.walletScore\(\) \}/,
   )
   expect(wallet).toContain(
     'private var asks: Bool { onTop && model.savingCredits == 0 }',
@@ -528,7 +528,7 @@ test("Low Power Mode holds the warm-up's Next card and Best setups and the score
   expect(resume).toContain('if powerSkipped { warmUp(after: .zero) }')
   const view = await swift('ScoreView.swift')
   expect(view).toMatch(
-    /if asks && model\.scoreStale \{ try\? await model\.walletScore\(\) \}\s*if asks \{ model\.scoreScreenOpened\(\) \}/,
+    /if asks && model\.scoreStale \{ _ = try\? await model\.walletScore\(\) \}\s*if asks \{ model\.scoreScreenOpened\(\) \}/,
   )
   for (const screen of ['NextCardTab.swift', 'BestSetupsView.swift'])
     expect(await swift(screen)).not.toContain('holdsForPower')

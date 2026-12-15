@@ -82,8 +82,8 @@ export function formatWalletSummary(summary: WalletSummary): string {
       : ''
     const lines = [
       `- ${c.cardName} (${c.cardId})${label}: ${NETWORK_NAMES[c.network] ?? c.network}, ${c.currencyName} at ${String(c.centsPerUnit)}¢. ${c.checked !== undefined && c.checkedBy !== undefined && c.checkedBy !== 'review' ? checkedLine({ day: c.checked, by: c.checkedBy, reviewed: c.lastVerified }, c.issuerName) : `Reviewed ${shortDate(c.checked ?? c.lastVerified)}`}${c.dataIsStale ? ` (old; check with ${c.issuerName})` : ''}.`,
-      `  Earns: ${c.rates.join('; ')}.`,
     ]
+    if (c.rates.length > 0) lines.push(`  Earns: ${c.rates.join('; ')}.`)
     if (c.onlyAt) lines.push(`  Works only at ${c.onlyAt.join(', ')}.`)
     if (c.chosen) {
       const picks = Object.entries(c.chosen.pickNames)
