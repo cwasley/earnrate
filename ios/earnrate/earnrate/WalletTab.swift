@@ -123,24 +123,23 @@ private struct WalletList: View {
                     worth = try? await model.walletWorth()
                     if asks && model.scoreStale { _ = try? await model.walletScore() }
                 }
-                .task(id: model.sheetRequests) {
-                    guard model.sheetRequests > 0, home.sheet != nil else { return }
-                    allSheet = true
+                .task(id: model.routes) { [route = model.routes] in
+                    guard !Task.isCancelled, let scroll = model.takeWalletScroll(for: route) else { return }
+                    let target = scroll == .sheet ? Self.sheetId : Self.todoId
+                    let anchor = scroll == .sheet ? UnitPoint.top : UnitPoint(x: 0.5, y: 0.25)
+                    switch scroll {
+                    case .sheet:
+                        guard home.sheet != nil else { return }
+                        allSheet = true
+                    case .todo:
+                        guard !home.todo.isEmpty else { return }
+                    }
+                    // On a cold launch the rows above grow after the first scroll.
                     for pause in [400, 800] {
                         try? await Task.sleep(for: .milliseconds(pause))
-                        withAnimation { proxy.scrollTo(Self.sheetId, anchor: .top) }
-                    }
-                }
-                .task(id: model.todoRequests) {
-                    guard model.todoRequests > 0, !home.todo.isEmpty else { return }
-                    try? await Task.sleep(for: .milliseconds(400))
-                    allTodo = true
-                    // A heading scrolled to the very top sits under the bar.
-                    // Again once the rows above have their heights: on a
-                    // cold launch they grow after the first scroll.
-                    for pause in [0, 800] {
-                        try? await Task.sleep(for: .milliseconds(pause))
-                        withAnimation { proxy.scrollTo(Self.todoId, anchor: UnitPoint(x: 0.5, y: 0.25)) }
+                        guard !Task.isCancelled, route == model.routes else { return }
+                        if scroll == .todo, pause == 400 { allTodo = true }
+                        withAnimation { proxy.scrollTo(target, anchor: anchor) }
                     }
                 }
         }

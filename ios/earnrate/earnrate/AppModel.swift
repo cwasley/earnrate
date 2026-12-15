@@ -59,11 +59,15 @@ enum AppTab: Hashable {
     // Goes up each time Card for here is asked for from outside the app,
     // so a Card for here already open looks again.
     private(set) var hereRequests = 0
-    // Goes up each time a reminder asks for the to-do, so My wallet shows it.
-    private(set) var todoRequests = 0
-    // Goes up each time the cheat sheet widget opens the app, so My wallet
-    // shows the whole sheet.
-    private(set) var sheetRequests = 0
+    enum WalletScroll { case sheet, todo }
+    @ObservationIgnored private var walletScroll: WalletScroll?
+
+    func takeWalletScroll(for route: Int) -> WalletScroll? {
+        guard route == routes else { return nil }
+        defer { walletScroll = nil }
+        return walletScroll
+    }
+
     private(set) var recents: [String] = []
     // The card data the engine runs on, and whether it was downloaded.
     private(set) var dataVersion = ""
@@ -179,7 +183,7 @@ enum AppTab: Hashable {
     @ObservationIgnored private var routable = false
     // Counts taps from outside the app, so a link still being looked up
     // never lands after a newer tap.
-    @ObservationIgnored private var routes = 0
+    private(set) var routes = 0
     @ObservationIgnored private var elsewhere: Task<Void, Never>?
     @ObservationIgnored private var elsewhereDay = ""
     @ObservationIgnored private var nudging: Task<Void, Never>?
@@ -1921,6 +1925,7 @@ enum AppTab: Hashable {
     // takes the place of the usual first tab; the latest tap wins.
     func go(_ destination: Destination) {
         routes += 1
+        walletScroll = nil
         guard routable else {
             pending = destination
             return
@@ -1939,7 +1944,7 @@ enum AppTab: Hashable {
             if hasCards {
                 tab = .wallet
                 setWalletPath([])
-                sheetRequests += 1
+                walletScroll = .sheet
             } else {
                 tab = .store
                 storePath = []
@@ -1985,7 +1990,7 @@ enum AppTab: Hashable {
         case .todo:
             tab = .wallet
             setWalletPath([])
-            todoRequests += 1
+            walletScroll = .todo
         case .trip:
             tab = .wallet
             setWalletPath([.travel])
