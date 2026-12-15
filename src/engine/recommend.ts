@@ -1159,9 +1159,6 @@ function bonusCost(winner: Entry, entry: Entry, rate = entry.rateReturnPct) {
       )
 }
 
-const costAllowsBonus = (status: BonusStatus, cost: number | null) =>
-  status.value === null || cost === null || status.value > cost
-
 function toRanked(
   catalog: Catalog,
   wallet: Wallet,
@@ -2001,12 +1998,14 @@ export function recommend(
     wallet,
     entries.filter((e) => !feeHeld(e)),
     purchase.date,
+    (e) => (winner ? bonusCost(winner, e) : null),
   )
   const passedAbroad = bonusPick(
     catalog,
     wallet,
     entries.filter(feeHeld),
     purchase.date,
+    (e) => (winner ? bonusCost(winner, e, e.rateReturnPct + e.fee) : null),
   )
   const gap =
     open && winner
@@ -2029,16 +2028,9 @@ export function recommend(
     !leader && open?.behind && !isBest && !ties
       ? creditAmong(entries.slice(0, entries.indexOf(open.entry)))
       : undefined
-  const costHere =
-    open && winner && !ties ? bonusCost(winner, open.entry) : null
+  const costHere = open && !ties ? open.cost : null
   const bonus =
-    open &&
-    !leader &&
-    !creditEntry &&
-    (ties ||
-      (open.behind && (isBest || costAllowsBonus(open.status, costHere))))
-      ? open
-      : null
+    open && !leader && !creditEntry && (ties || open.behind) ? open : null
   // The held card's sentence only where, without its fee, the same rule would
   // have picked it.
   const heldWouldTake = (() => {
@@ -2047,14 +2039,6 @@ export function recommend(
     if (winner.effectiveReturnPct - gross <= EPSILON) return true
     return (
       passedAbroad.behind &&
-      costAllowsBonus(
-        passedAbroad.status,
-        bonusCost(
-          winner,
-          passedAbroad.entry,
-          passedAbroad.entry.rateReturnPct + passedAbroad.entry.fee,
-        ),
-      ) &&
       !creditAmong(
         entries.filter(
           (e) =>
@@ -2583,16 +2567,20 @@ function bonusPick(
   wallet: Wallet,
   entries: Entry[],
   date: string,
-): { entry: Entry; status: BonusStatus; behind: boolean } | null {
+  costOf: (entry: Entry) => number | null,
+) {
   let pick: {
     entry: Entry
     status: BonusStatus
     behind: boolean
     pace: number
+    cost: number | null
   } | null = null
   for (const entry of entries) {
     const status = bonusStatus(catalog, wallet, entry.held, date)
     if (status?.state !== 'open' || date < status.opened) continue
+    const cost = costOf(entry)
+    if (status.value !== null && cost !== null && status.value <= cost) continue
     const behind = behindPace(status, date)
     const pace = (status.remaining ?? 0) / Math.max(1, status.daysLeft ?? 1)
     if (
@@ -2600,7 +2588,7 @@ function bonusPick(
       (behind && !pick.behind) ||
       (behind === pick.behind && pace > pick.pace)
     )
-      pick = { entry, status, behind, pace }
+      pick = { entry, status, behind, pace, cost }
   }
   return pick
 }

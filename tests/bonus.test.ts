@@ -146,6 +146,30 @@ describe('recommendations', () => {
     },
   )
 
+  test('an unaffordable Double Cash bonus cannot hide a less urgent Savor bonus', () => {
+    const terms = { opened: '2026-11-01', by: '2027-02-01' }
+    const w = WalletSchema.parse({
+      cards: [
+        { id: 'amex-blue-cash-preferred' },
+        {
+          id: 'citi-double-cash',
+          bonus: { ...terms, spend: 500, dollars: 10 },
+        },
+        {
+          id: 'capital-one-savor',
+          bonus: { ...terms, spend: 400, dollars: 200 },
+        },
+      ],
+    })
+    const rec = recommend(
+      catalog,
+      w,
+      purchase('Whole Foods', { amount: 500, date: '2026-12-15' }),
+    )
+    expect(rec.decision?.cardId).toBe('capital-one-savor')
+    expect(rec.bonus).toMatchObject({ value: 200, costHere: 15 })
+  })
+
   test('a behind-pace bonus of unknown value still wins and shows the cost', () => {
     const w = WalletSchema.parse({
       cards: [
