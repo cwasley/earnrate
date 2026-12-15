@@ -31,6 +31,7 @@ import {
   foldedAssumptions,
   rowReminder,
   verdictReminder,
+  walletNotes,
 } from './answer-page.ts'
 import { CardArt } from './CardArt.tsx'
 import {
@@ -163,6 +164,7 @@ export function WalletAnswer({
   const brandHeadline = decided
     ? brandOnlyHeadline(decided.effectiveReturnPct, top?.brandOnly)
     : null
+  const { callouts, notes, why } = walletNotes(catalog, rec)
   const lead = rec.creditLead
   // With an amount, what Uber Cash pays goes right under the pick.
   const balanceLine = rec.balance && !lead ? rec.balance.text : null
@@ -255,7 +257,12 @@ export function WalletAnswer({
       ))}
       {rec.warnings.length === 0 ? kinds : null}
       <PayingHints answer={rec} onPick={onPayment} />
-      {rec.notes
+      {callouts.map((line) => (
+        <p class="callout" key={line}>
+          {line}
+        </p>
+      ))}
+      {notes
         .filter((n) => n !== balanceLine)
         .map((n) => (
           <p class="muted" key={n}>
@@ -338,6 +345,9 @@ export function WalletAnswer({
               ))}
               <details>
                 <summary>Why</summary>
+                {r.cardId === decided?.cardId
+                  ? why.map((line) => <p key={line}>{line}</p>)
+                  : null}
                 {r.reasoning
                   .filter((line) => line !== r.reminder)
                   .map((line) => (

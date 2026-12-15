@@ -1,8 +1,15 @@
 import { BILL_CATEGORIES } from '../../src/engine/bills.ts'
-import { noteOnly } from '../../src/engine/recommend.ts'
+import { answerWording, noteOnly } from '../../src/engine/recommend.ts'
 import { ruleParts } from '../../src/engine/rule-text.ts'
 import { shortReason } from '../../src/engine/short-reason.ts'
-import { askedScope, listed, placeAssumption } from '../../src/engine/text.ts'
+import {
+  askedScope,
+  listed,
+  money,
+  placeAssumption,
+  shortDate,
+  wholeDollars,
+} from '../../src/engine/text.ts'
 import type {
   MerchantResolution,
   RankedCard,
@@ -90,4 +97,46 @@ export function answerReason(
     row.reasoning.some((line) => line.includes(list))
     ? null
     : reason
+}
+
+export function walletNotes(catalog: Catalog, rec: Recommendation) {
+  const callouts: string[] = []
+  const why: string[] = []
+  const notes = [...rec.notes]
+  const bonus = rec.bonus
+  if (bonus && bonus.cardId === rec.decision?.cardId) {
+    const remaining = money(bonus.remaining)
+    const date = shortDate(bonus.deadline)
+    const wording = answerWording(catalog, rec)
+    const goal = wording.compact.find((line) =>
+      line.startsWith(
+        `Spend ${remaining} more by ${date} for the welcome bonus`,
+      ),
+    )
+    // Recommendation.notes has no tags. Keep the original if either wording changes.
+    const previous = notes.find(
+      (line) =>
+        (line.startsWith("You're behind pace on ") ||
+          line.includes(
+            "earns as much here as any of your cards, so it's the pick:",
+          )) &&
+        line.includes(`${remaining} more to spend by ${date}`),
+    )
+    if (goal && previous) {
+      callouts.push(goal)
+      notes.splice(notes.indexOf(previous), 1)
+      if (previous.startsWith("You're behind pace on ")) {
+        const pace =
+          bonus.daysLeft >= 7
+            ? `About ${wholeDollars(bonus.remaining / (bonus.daysLeft / 7))} a week will get you there.`
+            : ''
+        const detail =
+          bonus.costHere && wording.details.bonus ? wording.details.bonus : pace
+        why.push(
+          detail ? `You're behind pace. ${detail}` : "You're behind pace.",
+        )
+      }
+    }
+  }
+  return { callouts, notes, why }
 }

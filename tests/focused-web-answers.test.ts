@@ -5,7 +5,7 @@ import { recommend } from '../src/engine/recommend.ts'
 import { shortReason } from '../src/engine/short-reason.ts'
 import { resolvePlace } from '../src/merchants/resolve.ts'
 import { WalletSchema } from '../src/schema/wallet.ts'
-import { answerReason } from '../site/app/answer-page.ts'
+import { answerReason, walletNotes } from '../site/app/answer-page.ts'
 
 const catalog = await loadCatalog()
 const date = '2026-12-15'
@@ -69,4 +69,65 @@ test('a short list and category choice remain visible', () => {
       shortReason(catalog, card, row, date),
     )
   }
+})
+
+const bonus = { opened: '2026-10-15', spent: 50, spend: 500, by: '2027-01-15' }
+const savor = { id: 'capital-one-savor', bonus }
+const citi = { id: 'citi-double-cash' }
+
+test('a bonus below first place compares with the regular pick and keeps unrelated notes', () => {
+  const rec = owned('Home Depot', [citi, savor])
+  expect(rec.ranked[0]?.cardId).toBe(citi.id)
+  expect(rec.decision?.cardId).toBe(savor.id)
+  const extra = 'Another welcome bonus is on pace.'
+  const notes = walletNotes(catalog, { ...rec, notes: [extra, ...rec.notes] })
+  expect(notes.callouts).toEqual([
+    'Spend $450 more by Jan 15, 2027 for the welcome bonus, worth about $200. Regular pick: Citi Double Cash at 2% vs. 1% here.',
+  ])
+  expect(notes.why).toEqual([
+    "You're behind pace. About $102 a week will get you there.",
+  ])
+  expect(notes.notes).toEqual([extra])
+})
+
+test.each([
+  [savor, '$0.50', true],
+  [{ id: 'venmo-credit-card', bonus }, '$0.50', false],
+] as const)(
+  'a purchase with %o compares dollars and keeps the rate detail',
+  (held, cost, known) => {
+    const rec = owned('Home Depot', [citi, held], 50)
+    const { callouts, why } = walletNotes(catalog, rec)
+    expect(callouts[0]).toContain(
+      `With Citi Double Cash you’d earn ${cost} more here.`,
+    )
+    expect(callouts[0]?.includes('worth about')).toBe(known)
+    expect(why.join(' ')).toContain('Citi Double Cash at 2% vs. 1% here')
+  },
+)
+
+test('a tie does not imply falling behind and a regular pick is not compared with itself', () => {
+  const tie = owned('Chipotle', [{ id: 'chase-sapphire-preferred' }, savor])
+  const tied = walletNotes(catalog, tie)
+  expect(tied.callouts[0]).toContain(
+    'Chase Sapphire Preferred earns the same here.',
+  )
+  expect(tied.why.join(' ')).not.toContain('behind pace')
+  const same = walletNotes(catalog, owned('Chipotle', [citi, savor]))
+  expect(same.callouts[0]).toContain('This is also the regular pick.')
+  expect(same.why.join(' ')).toContain("You're behind pace.")
+})
+
+test('a credit that takes priority keeps the full credit and bonus explanation', () => {
+  const rec = owned(
+    'Lululemon',
+    [{ id: 'amex-platinum', enrolled: ['lululemon'] }, savor],
+    50,
+  )
+  expect(rec.notes.join(' ')).toContain('welcome bonus can catch up')
+  expect(walletNotes(catalog, rec)).toEqual({
+    callouts: [],
+    why: [],
+    notes: rec.notes,
+  })
 })
