@@ -75,14 +75,15 @@ function compare(
       native?.ranked.find((r) => r.cardId === native.decision?.cardId) ?? null,
     )
   }
-  expect(result.conditions).toEqual(
-    result.rows.flatMap(({ owner, recommendation }) =>
-      (recommendation?.conditions ?? []).map((condition) => ({
-        owner,
-        ...condition,
-      })),
-    ),
+  const conditions = result.rows.flatMap(({ owner, recommendation }) =>
+    (recommendation?.conditions ?? []).map((condition) => ({
+      owner,
+      ...condition,
+    })),
   )
+  expect(result.conditions.slice(0, conditions.length)).toEqual(conditions)
+  for (const extra of result.conditions.slice(conditions.length))
+    expect(extra.kind).toBe('valuation')
   expect({ request, local, other }).toEqual(before)
   return result
 }
@@ -328,7 +329,14 @@ test('payment conditions survive until the same checkout method is supplied', ()
 })
 
 test('direct and site bookings retain their requirements without comparing different bookings', () => {
-  expect(compare(bill('hotels'), [preferred], [active]).outcome).toBe('either')
+  expectConditional(compare(bill('hotels'), [preferred], [active]), 'valuation')
+  expect(
+    compare(
+      bill('hotels'),
+      { ...temporary([preferred]), valuations: { UR: 1 } },
+      [active],
+    ).outcome,
+  ).toBe('either')
   const sites = compare(bill('hotels', {}, true), [preferred], [active])
   expect(sites.rows[0].pick?.through?.site).toBe('Chase Travel')
   expect(sites).toMatchObject({ outcome: 'undecided', delta: null })
@@ -416,7 +424,12 @@ test('only relevant unconfirmed choices matter, even below the current pick', ()
     ],
   })
   expect(compare(bill(), confirmed, [active]).outcome).toBe('other')
-  expect(compare(bill(), ['citi-strata'], [active]).outcome).toBe('either')
+  expectConditional(compare(bill(), ['citi-strata'], [active]), 'valuation')
+  expect(
+    compare(bill(), { ...temporary(['citi-strata']), valuations: { TYP: 1 } }, [
+      active,
+    ]).outcome,
+  ).toBe('either')
 })
 
 test('a missing amount can move a lower-ranked card past the other owner', () => {
@@ -424,7 +437,7 @@ test('a missing amount can move a lower-ranked card past the other owner', () =>
     id: 'amex-business-platinum',
     cap_usage: { 'key-business-categories': { period: '2026', spent: 0 } },
   }
-  const saved = WalletSchema.parse({ cards: [platinum] })
+  const saved = WalletSchema.parse({ cards: [platinum], valuations: { MR: 1 } })
   const quicksilver = 'capital-one-quicksilver'
   const unknown = bill('Dining', { amount: null })
   expect(compare(unknown, saved, [quicksilver])).toMatchObject({
@@ -906,4 +919,22 @@ test('Cash+ electronics stays relevant only above the phone category threshold',
       intro: false,
     },
   })
+})
+
+test('point values can reverse the payer without changing either pick', () => {
+  const request = bill('Ulta Beauty', { payment: 'card', amount: null })
+  const blue = 'bilt-blue'
+  const spark = 'capital-one-spark-cash-plus'
+  const local = (BILT: number) => ({
+    ...temporary([blue]),
+    valuations: { BILT },
+  })
+  expect(compare(request, local(1), [spark]).outcome).toBe('other')
+  expect(compare(request, local(2.2), [spark]).outcome).toBe('local')
+  expectConditional(compare(request, [blue], [spark]), 'valuation')
+  expectConditional(compare(request, [spark], [blue]), 'valuation')
+  expect(
+    compare(request, [blue], [blue]).conditions.map((c) => c.owner),
+  ).toEqual(['local', 'other'])
+  expect(compare(bill(), [blue], [savor]).outcome).toBe('other')
 })

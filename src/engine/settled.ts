@@ -24,6 +24,7 @@ import type {
   RecommendOptions,
 } from './recommend.ts'
 import { rotationGap } from './rotation.ts'
+import { currencyValuation } from './valuation.ts'
 import { isTaxPayment } from './tax-payments.ts'
 import { billerFeeText, roundCents } from './text.ts'
 import type {
@@ -399,6 +400,42 @@ function changeCard(
   })
 }
 
+function openValue(wallet: Wallet, currency: string) {
+  const saved = wallet.valuations[currency]
+  return (
+    saved === undefined ||
+    (typeof saved !== 'number' && saved.range !== undefined)
+  )
+}
+
+// Even a settled card can gain or lose against the other wallet. Its net
+// return and rounded earnings are monotone in the value of its points.
+export function comparisonValues(
+  catalog: Catalog,
+  wallet: Wallet,
+  pick: RankedCard,
+) {
+  const { currency, cardId } = pick
+  if (!openValue(wallet, currency)) return []
+  const { range } = currencyValuation(catalog, wallet, currency)
+  return (range ?? [])
+    .filter((value) => value !== pick.centsPerUnit)
+    .map((centsPerUnit) => {
+      const effectiveReturnPct =
+        pick.rate * centsPerUnit - (pick.foreignFee ?? 0)
+      const earned =
+        pick.charged === null
+          ? null
+          : Math.round(pick.charged * effectiveReturnPct) / 100
+      const condition: SettlementCondition = {
+        kind: 'valuation',
+        cardId,
+        evidence: { currency, centsPerUnit },
+      }
+      return { pick: { ...pick, effectiveReturnPct, earned }, condition }
+    })
+}
+
 function walletVariants(
   entries: Entry[],
   { wallet, purchase }: Scenario,
@@ -497,10 +534,9 @@ function walletVariants(
     }
 
     const { currency, range, centsPerUnit } = valuation
-    const saved = wallet.valuations[currency]
     if (
       range &&
-      (saved === undefined || (typeof saved !== 'number' && saved.range)) &&
+      openValue(wallet, currency) &&
       !currencies.has(currency) &&
       wallet.cards.length > 1
     ) {

@@ -13,7 +13,11 @@ import { WalletSchema, type Wallet } from '../schema/wallet.ts'
 import { EPSILON } from './compare.ts'
 import { openedOn } from './intro.ts'
 import { recommend } from './recommend.ts'
-import type { AssessedRecommendation, SettlementCondition } from './settled.ts'
+import {
+  comparisonValues,
+  type AssessedRecommendation,
+  type SettlementCondition,
+} from './settled.ts'
 import type {
   Confidence,
   MerchantResolution,
@@ -221,10 +225,35 @@ export function whoPays(
       ...condition,
     })),
   )
-  const verdict =
-    a.pick && b.pick && a.recommendation?.settled && b.recommendation?.settled
-      ? comparePicks(a.pick, b.pick, bill.purchase.amount)
-      : undecided
+  let verdict: Verdict = undecided
+  if (
+    mine &&
+    theirs &&
+    a.pick &&
+    b.pick &&
+    a.recommendation?.settled &&
+    b.recommendation?.settled
+  ) {
+    const { amount } = bill.purchase
+    const base = comparePicks(a.pick, b.pick, amount)
+    const left = comparisonValues(catalog, mine, a.pick)
+    const right = comparisonValues(catalog, theirs, b.pick)
+    for (const x of left)
+      if (
+        [b.pick, ...right.map((y) => y.pick)].some(
+          (p) => comparePicks(x.pick, p, amount).outcome !== base.outcome,
+        )
+      )
+        conditions.push({ owner: 'local', ...x.condition })
+    for (const y of right)
+      if (
+        [a.pick, ...left.map((x) => x.pick)].some(
+          (p) => comparePicks(p, y.pick, amount).outcome !== base.outcome,
+        )
+      )
+        conditions.push({ owner: 'other', ...y.condition })
+    if (!conditions.length) verdict = base
+  }
   const confidence = !levels.some(Boolean)
     ? null
     : resolutionConfidence === 'low' || levels.includes('low')
