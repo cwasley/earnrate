@@ -238,6 +238,9 @@ describe('the iPhone app logs an Apple Pay purchase', () => {
       today,
     }
     expect(logPurchase({ ...ride, abroad: true }).status).toBe('nothing')
+    expect(logPurchase({ ...ride, merchant: 'Uber abroad' }).status).toBe(
+      'nothing',
+    )
     expect(logPurchase(ride)).toMatchObject({
       status: 'recorded',
       undo: { credits: [{ id: 'uber-cash', amount: 10 }] },

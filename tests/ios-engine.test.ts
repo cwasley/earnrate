@@ -3101,6 +3101,10 @@ describe('the answer options and the wallet extras', () => {
       ok: true,
       recorded: false,
     })
+    expect(recordPurchase({ ...ride, query: 'Uber abroad' })).toMatchObject({
+      ok: true,
+      recorded: false,
+    })
     expect(recordPurchase(ride)).toMatchObject({ ok: true, recorded: true })
   })
 
