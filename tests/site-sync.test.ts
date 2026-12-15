@@ -232,27 +232,40 @@ describe('combining two wallets', () => {
     expect(later.capSpent).toBeUndefined()
   })
 
-  test('Undo and sync refuse a restored bonus with a different opening date', async () => {
-    const held = WalletCardSchema.parse({
-      id: 'amex-gold',
-      opened: '2026-10-01',
-      bonus: { opened: '2026-09-01', points: 5000, dollars: 50 },
-    })
-    const op = restoreOp(catalog, held, TODAY)
-    const mismatch = /opening date .* and its welcome bonus's .* differ/
-    expect(() => run(null, [op])).toThrow(mismatch)
+  test.each([
+    [{ opened: '2026-10-25' }, /opening date is in the future/],
+    [{ by: '2026-08-31' }, /deadline on or after/],
+    [{ met: '2026-11' }, /in the future/],
+    [{ met: '2026-08' }, /terms conflict/],
+    [{ by: '2026-09-30', met: '2026-10' }, /terms conflict/],
+    [{ spend: 500, spent: 499, met: '2026-10' }, /terms conflict/],
+    [
+      { opened: '2026-10-01' },
+      /opening date .* and its welcome bonus's .* differ/,
+    ],
+  ] as const)(
+    'Undo and sync refuse inconsistent bonus dates %o',
+    async (dates, mismatch) => {
+      const held = WalletCardSchema.parse({
+        id: 'amex-gold',
+        opened: '2026-09-01',
+        bonus: { opened: '2026-09-01', points: 5000, dollars: 50, ...dates },
+      })
+      const op = restoreOp(catalog, held, TODAY)
+      expect(() => run(null, [op])).toThrow(mismatch)
 
-    const store = new JsonWalletStore(
-      catalog,
-      memoryBackend(),
-      'your saved wallet',
-    )
-    const api = walletApi({ catalog, store, today: () => TODAY })
-    const reply = await api.change(op)
-    expect(reply.status).toBe(422)
-    expect(reply.body.error).toMatch(mismatch)
-    expect(await store.load()).toBeNull()
-  })
+      const store = new JsonWalletStore(
+        catalog,
+        memoryBackend(),
+        'your saved wallet',
+      )
+      const api = walletApi({ catalog, store, today: () => TODAY })
+      const reply = await api.change(op)
+      expect(reply.status).toBe(422)
+      expect(reply.body.error).toMatch(mismatch)
+      expect(await store.load()).toBeNull()
+    },
+  )
 
   test.each([
     ['published zero-spend reward', 'chase-prime-visa', { dollars: 200 }],

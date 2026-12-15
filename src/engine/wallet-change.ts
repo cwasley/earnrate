@@ -417,11 +417,9 @@ export function cardFields(
     }
     fields.credit_usage = usage
   }
-  if (savedBonus) fields.bonus = savedBonus
-  else if (input.bonus === null) fields.bonus = null
-  else if (input.bonus !== undefined) {
-    const b = input.bonus
-    const validOpening = isDate(b.opened)
+  const b = savedBonus ?? input.bonus
+  const validOpening = !!b && isDate(b.opened)
+  if (b) {
     if (!validOpening)
       problems.push(`"${b.opened}" isn't a date. Use YYYY-MM-DD.`)
     else if (b.opened > today)
@@ -432,6 +430,10 @@ export function cardFields(
       const problem = monthProblem(b.met, today)
       if (problem) problems.push(problem)
     }
+  }
+  if (savedBonus) fields.bonus = savedBonus
+  else if (b === null) fields.bonus = null
+  else if (b !== undefined) {
     // The terms are saved with the bonus, so a later change to the published
     // offer, or a wallet exported and imported again, keeps the user's own.
     const offer = card.welcome_offer
@@ -467,19 +469,7 @@ export function cardFields(
       (override && spend !== undefined && !positive(spend))
     )
       problems.push('The spending needed must be more than $0.')
-    if (by !== undefined && (!isDate(by) || by < b.opened))
-      problems.push(`"${by}" isn't a deadline on or after the opening date.`)
     const met = b.met ?? held?.bonus?.met
-    if (
-      met !== undefined &&
-      ((held?.bonus?.met !== undefined && met !== held.bonus.met) ||
-        (validOpening && met < b.opened.slice(0, 7)) ||
-        (by !== undefined && isDate(by) && met > by.slice(0, 7)) ||
-        (spend !== undefined && spent < spend))
-    )
-      problems.push(
-        'These terms conflict with the month the bonus spending was reached.',
-      )
     fields.bonus = {
       opened: b.opened,
       spent,
@@ -489,6 +479,21 @@ export function cardFields(
       ...(dollars === undefined ? {} : { dollars }),
       ...(met === undefined ? {} : { met }),
     }
+  }
+  if (fields.bonus) {
+    const { spent, spend, by, met } = fields.bonus
+    if (by !== undefined && (!isDate(by) || by < fields.bonus.opened))
+      problems.push(`"${by}" isn't a deadline on or after the opening date.`)
+    if (
+      met !== undefined &&
+      ((held?.bonus?.met !== undefined && met !== held.bonus.met) ||
+        (validOpening && met < fields.bonus.opened.slice(0, 7)) ||
+        (by !== undefined && isDate(by) && met > by.slice(0, 7)) ||
+        (spend !== undefined && spent < spend))
+    )
+      problems.push(
+        'These terms conflict with the month the bonus spending was reached.',
+      )
   }
   if (input.bonusReceived === null) fields.bonus_received = null
   else if (input.bonusReceived !== undefined) {
