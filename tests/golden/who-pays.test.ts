@@ -392,3 +392,28 @@ test('only relevant unconfirmed choices matter, even below the current pick', ()
   expect(compare(bill(), confirmed, [active]).outcome).toBe('other')
   expect(compare(bill(), ['citi-strata'], [active]).outcome).toBe('either')
 })
+
+test('a missing amount can move a lower-ranked card past the other owner', () => {
+  const platinum = {
+    id: 'amex-business-platinum',
+    cap_usage: { 'key-business-categories': { period: '2026', spent: 0 } },
+  }
+  const saved = WalletSchema.parse({ cards: [platinum] })
+  const quicksilver = 'capital-one-quicksilver'
+  const unknown = bill('Dining', { amount: null })
+  expect(compare(unknown, saved, [quicksilver])).toMatchObject({
+    outcome: 'undecided',
+    delta: null,
+    confidence: 'medium',
+  })
+  expect(compare(unknown, [active], [platinum.id, quicksilver]).outcome).toBe(
+    'undecided',
+  )
+  expect(compare(unknown, saved, [savor]).outcome).toBe('other')
+  expect(
+    compare(bill('Dining', { amount: 4999 }), saved, [quicksilver]).outcome,
+  ).toBe('other')
+  expect(
+    compare(bill('Dining', { amount: 5000 }), saved, [quicksilver]).outcome,
+  ).toBe('local')
+})

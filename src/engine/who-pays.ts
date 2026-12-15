@@ -6,7 +6,12 @@ import type { Catalog } from '../schema/catalog.ts'
 import { IsoDate } from '../schema/common.ts'
 import { WalletSchema, type Wallet } from '../schema/wallet.ts'
 import { EPSILON } from './compare.ts'
-import { evaluateCard, purchaseContext, unpickedUpgrade } from './evaluate.ts'
+import {
+  amountUpgrade,
+  evaluateCard,
+  purchaseContext,
+  unpickedUpgrade,
+} from './evaluate.ts'
 import { openedOn } from './intro.ts'
 import { isForeign, placedPurchase, recommend } from './recommend.ts'
 import { isTaxPayment } from './tax-payments.ts'
@@ -145,6 +150,7 @@ function uncertain(
   purchase: Purchase,
   wallet: Wallet,
   row: WhoPaysRow,
+  opponent: RankedCard,
 ): boolean {
   const { recommendation: rec, pick } = row
   if (
@@ -161,7 +167,8 @@ function uncertain(
     const card = catalog.cards.find((c) => c.id === ranked.cardId)
     const held = wallet.cards.find((c) => c.id === ranked.cardId)
     if (!card || !held) return true
-    if (ranked !== pick && !card.choices.length) continue
+    if (ranked !== pick && !card.choices.length && placed.amount !== null)
+      continue
 
     const merchant = ranked.through
       ? resolveMerchantById(catalog, ranked.through.merchantId, placed.channel)
@@ -174,6 +181,20 @@ function uncertain(
       merchant.category,
       placed,
     )
+    const net = (rate: number) =>
+      rate * ranked.centsPerUnit - (ranked.foreignFee ?? 0)
+    const larger = amountUpgrade(card, held, ctx, ranked.rate)
+    if (
+      larger &&
+      net(larger.rate) > pick.effectiveReturnPct + EPSILON &&
+      comparePicks(
+        { ...ranked, effectiveReturnPct: net(larger.rate) },
+        opponent,
+        null,
+      ).outcome !== comparePicks(pick, opponent, null).outcome
+    )
+      return true
+
     // unpickedUpgrade skips choices with defaults. Keep only explicit picks.
     const withoutDefaults = card.choices.some((c) => c.default)
       ? {
@@ -195,11 +216,7 @@ function uncertain(
         return true
     }
     const upgrade = unpickedUpgrade(withoutDefaults, held, ctx, best.rate)
-    if (
-      upgrade &&
-      upgrade.rate * ranked.centsPerUnit - (ranked.foreignFee ?? 0) >
-        pick.effectiveReturnPct + EPSILON
-    )
+    if (upgrade && net(upgrade.rate) > pick.effectiveReturnPct + EPSILON)
       return true
   }
   return false
@@ -253,8 +270,8 @@ export function whoPays(
     !isTaxPayment(bill.merchant.category) &&
     a.pick.through?.merchantId === b.pick.through?.merchantId &&
     a.pick.through?.prepaid === b.pick.through?.prepaid &&
-    !uncertain(catalog, bill.purchase, mine, a) &&
-    !uncertain(catalog, bill.purchase, theirs, b)
+    !uncertain(catalog, bill.purchase, mine, a, b.pick) &&
+    !uncertain(catalog, bill.purchase, theirs, b, a.pick)
       ? comparePicks(a.pick, b.pick, bill.purchase.amount)
       : undecided
   const confidence = !levels.some(Boolean)
