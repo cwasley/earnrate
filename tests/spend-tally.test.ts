@@ -127,6 +127,35 @@ describe('the charge and the cards that funded it', () => {
     })
   })
 
+  test('Disney+ abroad excludes the US reimbursement and compares net rewards', () => {
+    const before = wallet({ id: blue, enrolled: ['disney-streaming'] }, gold)
+    const input = purchase(before, blue, 'Disney+ abroad', 20)
+    expect(purchaseTally(catalog, input)).toMatchObject({
+      earnedCents: -34,
+      bestCardId: gold,
+      skip: null,
+      credits: {},
+    })
+  })
+
+  test.each([false, true])(
+    'Uber abroad excludes US checkout cash (stale %s)',
+    (stale) => {
+      const before = wallet({
+        id: gold,
+        credit_usage: {
+          'uber-cash': { period: stale ? '2026-12' : '2026-11', used: 2 },
+        },
+      })
+      const input = purchase(before, gold, 'Uber abroad', 20)
+      expect(purchaseTally(catalog, input)).toMatchObject({
+        spentCents: 2000,
+        skip: null,
+        credits: {},
+      })
+    },
+  )
+
   test('a subscription reimbursement counts without a usage booking', () => {
     const input = purchase(
       wallet(platinum, double),

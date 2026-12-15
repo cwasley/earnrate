@@ -4,8 +4,8 @@ import type { Catalog } from '../schema/catalog.ts'
 import { IsoDate } from '../schema/common.ts'
 import type { Wallet } from '../schema/wallet.ts'
 import { EPSILON, HALF_CENT } from './compare.ts'
-import { creditAt, creditDollars, tracksUse } from './credits.ts'
-import { recommend } from './recommend.ts'
+import { creditAt, creditDollars, creditPaysIn, tracksUse } from './credits.ts'
+import { placedPurchase, recommend } from './recommend.ts'
 import { creditBookings, type BookedPurchase } from './record.ts'
 import type { MerchantResolution } from './types.ts'
 
@@ -68,7 +68,11 @@ function purchaseKind(
 
 function appliedCredits(catalog: Catalog, input: Booking) {
   const { booked, before, merchant, cardId, date, amount, country } = input
-  if (!booked.stale.some((s) => s.kind === 'credit')) return booked.credits
+  const eligible = booked.credits.filter(({ cardId, creditId }) =>
+    creditPaysIn(catalog, cardId, { id: creditId }, country),
+  )
+  if (!booked.stale.some((s) => s.kind === 'credit'))
+    return { credits: eligible, staleCheckout: false }
 
   // bookPurchase applies credits before dropping stale counters. A net
   // amount can reproduce a statement credit but cannot price checkout.
@@ -85,9 +89,9 @@ function appliedCredits(catalog: Catalog, input: Booking) {
     merchant,
     country,
   )
-  return input.amountKind === 'net' && all.some((credit) => credit.checkout)
-    ? booked.credits
-    : all
+  const staleCheckout =
+    input.amountKind === 'net' && all.some((credit) => credit.checkout)
+  return { credits: staleCheckout ? eligible : all, staleCheckout }
 }
 
 export function purchaseTally(
@@ -120,7 +124,8 @@ export function purchaseTally(
     credits: {},
   }
   if (input.event === 'history') return tally
-  const { before, booked, date, country, payment } = input
+  const placed = placedPurchase(input, merchant)
+  const { before, booked, date, country, payment } = placed
   const held = before.cards.find((c) => c.id === cardId)
   if (!held) return null
 
@@ -129,7 +134,7 @@ export function purchaseTally(
     const back = creditDollars(paying, amount) ?? 0
     if (back > 0) tally.credits[cardId] = cents(back)
   }
-  const credits = appliedCredits(catalog, input)
+  const { credits, staleCheckout } = appliedCredits(catalog, placed)
   for (const credit of credits) {
     const used = cents(credit.after - credit.before)
     tally.credits[credit.cardId] = (tally.credits[credit.cardId] ?? 0) + used
@@ -155,10 +160,7 @@ export function purchaseTally(
   if (own?.earned == null) return tally
   tally.earnedCents = cents(own.earned)
   tally.bestCents = tally.earnedCents
-  if (
-    Object.keys(tally.credits).length > 0 ||
-    booked.stale.some((s) => s.kind === 'credit')
-  )
+  if (Object.keys(tally.credits).length > 0 || staleCheckout)
     tally.skip = 'credit'
   else if (booked.bonus !== null || own.milestoneBonus !== null)
     tally.skip = 'bonus'
