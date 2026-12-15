@@ -28,7 +28,7 @@ const purchase = (
   bestCents: null,
   bestCardId: null,
   skip: 'unknown',
-  credits: {},
+  credits: spentCents === 0 ? { [cardId]: 1000 } : {},
 })
 function history(
   replacement: Purchase[],
@@ -182,7 +182,43 @@ test('combines products before averaging disjoint active months across New Year'
   })
 })
 
+test('a fully covered ride counts as an observed month in the average', () => {
+  const totals = history([
+    purchase('transit.rideshare', 0, '2026-10'),
+    purchase('transit.rideshare', 8000),
+  ])
+  expect(loggedSpending(catalog, totals, today).suggestions).toMatchObject([
+    {
+      key: 'transit',
+      rawCents: 4000,
+      amount: 40,
+      missingMonths: ['2026-09'],
+      months: [
+        { month: '2026-10', count: 1, spentCents: 0 },
+        { month: november, count: 1, spentCents: 8000 },
+      ],
+    },
+  ])
+})
+
+test.each(['amex-gold', 'amex-platinum'])(
+  'counts both November rides when the fully covered ride uses %s',
+  (cardId) => {
+    const totals = history([
+      purchase('transit.rideshare', 0, november, cardId),
+      purchase('transit.rideshare', 8000),
+    ])
+    expect(loggedSpending(catalog, totals, today).suggestions).toMatchObject([
+      {
+        amount: 80,
+        months: [{ month: november, count: 2, spentCents: 8000 }],
+      },
+    ])
+  },
+)
+
 test.each([
+  [99, 0, undefined],
   [99, 500, 10],
   [100, 1250, 25],
   [299, 1250, 25],

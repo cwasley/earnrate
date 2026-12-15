@@ -78,7 +78,7 @@ export function loggedSpending(
   const activity = new Map<string, Map<string, Activity>>()
   for (const bucket of monthly) {
     const { month, kind, spentCents, count } = bucket
-    if (!eligibleMonths.includes(month) || !spentCents) continue
+    if (!eligibleMonths.includes(month)) continue
     const key = matchRow(catalog, keys, kind)
     if (!key) continue
     const byMonth = activity.get(key) ?? new Map<string, Activity>()
