@@ -431,7 +431,7 @@ function walletVariants(
       range &&
       (saved === undefined || (typeof saved !== 'number' && saved.range)) &&
       !currencies.has(currency) &&
-      entries.some((e) => e.valuation.currency !== currency)
+      wallet.cards.length > 1
     ) {
       currencies.add(currency)
       axes.push(

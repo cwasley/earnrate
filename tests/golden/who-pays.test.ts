@@ -836,3 +836,22 @@ test('Costco online can admit a Mastercard excluded at the register', () => {
   expect(compare(bill('costco.com'), cards, [active]).outcome).toBe('either')
   expectConditional(compare(bill('Costco'), cards, [active]), 'channel')
 })
+
+test('pooled points can reverse the payer when foreign fees differ', () => {
+  const cards = [preferred, 'chase-freedom-unlimited']
+  const at = (UR?: number) =>
+    compare(
+      bill('drugstore', { country: 'CA' }),
+      { ...temporary(cards), valuations: UR === undefined ? {} : { UR } },
+      ['capital-one-quicksilver'],
+    )
+  expect(at(1).outcome).toBe('other')
+  expect(at(2.05).outcome).toBe('local')
+  expectConditional(at(), 'valuation')
+  expect(at().conditions).toContainEqual({
+    owner: 'local',
+    kind: 'valuation',
+    cardId: cards[1],
+    evidence: { currency: 'UR', centsPerUnit: 2.05 },
+  })
+})
