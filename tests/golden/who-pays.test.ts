@@ -938,3 +938,16 @@ test('point values can reverse the payer without changing either pick', () => {
   ).toEqual(['local', 'other'])
   expect(compare(bill(), [blue], [savor]).outcome).toBe('other')
 })
+
+test('a card first accepted online can overtake the register pick at its intro rate', () => {
+  const onepay = 'onepay-cashrewards-mastercard'
+  const request = bill('Costco')
+  expectConditional(compare(request, [active, onepay], [active]), 'intro')
+  expect(
+    compare(bill('Costco in store'), [active, onepay], [active]).outcome,
+  ).toBe('either')
+  const saved = WalletSchema.parse({
+    cards: [{ id: active }, { id: onepay, opened: today }],
+  })
+  expect(compare(bill('costco.com'), saved, [active]).outcome).toBe('local')
+})

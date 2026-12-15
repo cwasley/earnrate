@@ -151,7 +151,10 @@ test('a missing quarter matters only for a usable card with room on its rotating
       future,
     ),
   ).toEqual([])
-  expect(check('Costco', [active, flex], future)).toEqual([])
+  expect(check('Costco in store', [active, flex], future)).toEqual([])
+  expect(check('Costco', [active, flex], future)).toMatchObject([
+    { kind: 'rotation', cardId: flex },
+  ])
 })
 
 test('missing room on the pick can change its return, missing room below it cannot improve a card', () => {
