@@ -77,14 +77,15 @@ function compare(
       native?.ranked.find((r) => r.cardId === native.decision?.cardId) ?? null,
     )
   }
-  expect(result.conditions).toEqual(
-    result.rows.flatMap(({ owner, recommendation }) =>
-      (recommendation?.conditions ?? []).map((condition) => ({
-        owner,
-        ...condition,
-      })),
-    ),
+  const conditions = result.rows.flatMap(({ owner, recommendation }) =>
+    (recommendation?.conditions ?? []).map((condition) => ({
+      owner,
+      ...condition,
+    })),
   )
+  expect(result.conditions.slice(0, conditions.length)).toEqual(conditions)
+  for (const extra of result.conditions.slice(conditions.length))
+    expect(extra.kind).toBe('valuation')
   expect({ request, local, other }).toEqual(before)
   return result
 }
@@ -330,7 +331,14 @@ test('payment conditions survive until the same checkout method is supplied', ()
 })
 
 test('direct and site bookings retain their requirements without comparing different bookings', () => {
-  expect(compare(bill('hotels'), [preferred], [active]).outcome).toBe('either')
+  expectConditional(compare(bill('hotels'), [preferred], [active]), 'valuation')
+  expect(
+    compare(
+      bill('hotels'),
+      { ...temporary([preferred]), valuations: { UR: 1 } },
+      [active],
+    ).outcome,
+  ).toBe('either')
   const sites = compare(bill('hotels', {}, true), [preferred], [active])
   expect(sites.rows[0].pick?.through?.site).toBe('Chase Travel')
   expect(sites).toMatchObject({ outcome: 'undecided', delta: null })
@@ -418,7 +426,12 @@ test('only relevant unconfirmed choices matter, even below the current pick', ()
     ],
   })
   expect(compare(bill(), confirmed, [active]).outcome).toBe('other')
-  expect(compare(bill(), ['citi-strata'], [active]).outcome).toBe('either')
+  expectConditional(compare(bill(), ['citi-strata'], [active]), 'valuation')
+  expect(
+    compare(bill(), { ...temporary(['citi-strata']), valuations: { TYP: 1 } }, [
+      active,
+    ]).outcome,
+  ).toBe('either')
 })
 
 test('a missing amount can move a lower-ranked card past the other owner', () => {
@@ -426,7 +439,7 @@ test('a missing amount can move a lower-ranked card past the other owner', () =>
     id: 'amex-business-platinum',
     cap_usage: { 'key-business-categories': { period: '2026', spent: 0 } },
   }
-  const saved = WalletSchema.parse({ cards: [platinum] })
+  const saved = WalletSchema.parse({ cards: [platinum], valuations: { MR: 1 } })
   const quicksilver = 'capital-one-quicksilver'
   const unknown = bill('Dining', { amount: null })
   expect(compare(unknown, saved, [quicksilver])).toMatchObject({
@@ -932,3 +945,293 @@ test('Cash+ electronics stays relevant only above the phone category threshold',
     },
   })
 })
+
+test('point values can reverse the payer without changing either pick', () => {
+  const request = bill('Ulta Beauty', { payment: 'card', amount: null })
+  const blue = 'bilt-blue'
+  const spark = 'capital-one-spark-cash-plus'
+  const local = (BILT: number) => ({
+    ...temporary([blue]),
+    valuations: { BILT },
+  })
+  expect(compare(request, local(1), [spark]).outcome).toBe('other')
+  expect(compare(request, local(2.2), [spark]).outcome).toBe('local')
+  expectConditional(compare(request, [blue], [spark]), 'valuation')
+  expectConditional(compare(request, [spark], [blue]), 'valuation')
+  expect(
+    compare(request, [blue], [blue]).conditions.map((c) => c.owner),
+  ).toEqual(['local', 'other'])
+  expect(compare(bill(), [blue], [savor]).outcome).toBe('other')
+})
+
+test('a card first accepted online can overtake the register pick at its intro rate', () => {
+  const onepay = 'onepay-cashrewards-mastercard'
+  const request = bill('Costco')
+  expectConditional(compare(request, [active, onepay], [active]), 'intro')
+  expect(
+    compare(bill('Costco in store'), [active, onepay], [active]).outcome,
+  ).toBe('either')
+  const saved = WalletSchema.parse({
+    cards: [{ id: active }, { id: onepay, opened: today }],
+  })
+  expect(compare(bill('costco.com'), saved, [active]).outcome).toBe('local')
+})
+
+test('a phone purchase abroad keeps its foreign fees when the amount means electronics', () => {
+  const request = bill('phone abroad', { amount: 500 })
+  const result = whoPays(catalog, request, [active], [savor], today)
+  expect(result).toEqual(
+    compare(
+      bill('phone abroad', { amount: 500, country: 'ZZ' }),
+      [active],
+      [savor],
+    ),
+  )
+  expect(result).toMatchObject({ outcome: 'other', delta: 10 })
+})
+
+test('stale in-store wording cannot rule out Costco online', () => {
+  const request = {
+    ...bill('Costco'),
+    merchant: bill('Costco in store').merchant,
+  }
+  const result = whoPays(
+    catalog,
+    request,
+    ['chase-freedom-unlimited', double],
+    [active],
+    today,
+  )
+  expect(result.rows.map((row) => row.status)).toEqual([
+    'invalid-bill',
+    'invalid-bill',
+  ])
+})
+
+test('Costco Gas does not admit online-only networks at the pump', () => {
+  expect(
+    compare(bill('Costco Gas'), ['chase-freedom-unlimited', double], [active])
+      .outcome,
+  ).toBe('other')
+})
+
+test('direct Airbnb excludes Amex Travel while a bare portal keeps its possible bookings', () => {
+  const platinum = 'amex-platinum'
+  const saved = { ...temporary([platinum]), valuations: { MR: 1 } }
+  expect(compare(bill('Airbnb'), saved, [active]).outcome).toBe('other')
+  expect(
+    compare(bill('Airbnb'), [platinum], [active]).conditions.map((c) => c.kind),
+  ).toEqual(['valuation'])
+  expectConditional(
+    compare(bill('Airbnb', {}, true), saved, [active]),
+    'booking',
+  )
+  expectConditional(compare(bill('Amex Travel'), saved, [active]), 'booking')
+})
+
+test('a portal can lose a direct flight rate even if no card earns more through the site', () => {
+  const rise = ['chase-freedom-rise']
+  const hyatt = {
+    ...temporary(['chase-world-of-hyatt']),
+    valuations: { 'world-of-hyatt': 1 },
+  }
+  expect(compare(bill('flights'), hyatt, rise).outcome).toBe('local')
+  expectConditional(compare(bill('flights', {}, true), hyatt, rise), 'booking')
+  expect(
+    compare(bill('flights through Citi Travel'), hyatt, rise).outcome,
+  ).toBe('other')
+})
+
+test.each([
+  'Walmart Gas',
+  'Sam’s Club Gas',
+  'BJ’s Gas',
+  'Kroger fuel center',
+  'gas',
+])('%s does not imply an online PayPal checkout', (name) => {
+  const paypal = ['paypal-cashback-mastercard']
+  expect(compare(bill(name, { amount: 100 }), paypal, [active])).toMatchObject({
+    outcome: 'other',
+    delta: 0.5,
+    conditions: [],
+  })
+})
+
+test('explicit pump checkout rules out PayPal at every gas and convenience chain', () => {
+  const stores = [
+    ...catalog.merchants.overrides,
+    ...catalog.merchants.seed,
+  ].filter(
+    (m) =>
+      m.category === 'gas' &&
+      m.ambiguity?.may_code_as.includes('convenience_store'),
+  )
+  expect(stores.length).toBeGreaterThan(0)
+  for (const { name } of stores) {
+    const request = bill(`${name} at the pump`, { amount: 100, payment: null })
+    expect(
+      compare(request, ['paypal-cashback-mastercard'], [active]),
+      name,
+    ).toMatchObject({
+      outcome: 'other',
+      delta: 0.5,
+      conditions: [],
+    })
+  }
+})
+
+test('pump wording preserves supplied checkout details and app purchases', () => {
+  const at = (merchant: string, options: Partial<Purchase> = {}) =>
+    compare(
+      bill(merchant, { amount: 100, ...options }),
+      ['paypal-cashback-mastercard'],
+      [active],
+    )
+  const pump = 'Wawa at the pump'
+  expect(at(pump, { payment: 'paypal' })).toMatchObject({
+    outcome: 'local',
+    delta: 1,
+  })
+  expect(at(pump, { payment: 'card' })).toMatchObject({
+    outcome: 'other',
+    delta: 0.5,
+  })
+  expectConditional(at(pump, { channel: 'online' }), 'payment')
+  for (const name of [
+    'Wawa',
+    'Wawa pumpkin coffee',
+    'Wawa in Short Pump',
+    'Wawa, Short Pump',
+    'Wawa Short Pump',
+    'Wawa at Pump Road',
+    'Wawa not at the pump',
+    'Wawa at the pump/online',
+    'Wawa at the pump / app',
+    'Wawa online at the pump',
+    'Wawa in the app at the pump',
+    'Wawa at the pump in app',
+  ])
+    expectConditional(at(name), 'payment')
+})
+
+test('an explicit app checkout keeps online methods available', () => {
+  const paypal = ['paypal-cashback-mastercard']
+  expectConditional(
+    compare(bill('Walmart Gas', { channel: 'online' }), paypal, [active]),
+    'payment',
+  )
+  expect(
+    compare(bill('Walmart Gas', { payment: 'paypal' }), paypal, [active])
+      .outcome,
+  ).toBe('local')
+})
+
+test('an empty valuation keeps the catalog range, while a saved value settles it', () => {
+  const request = bill('Ulta Beauty', { payment: 'card', amount: null })
+  const at = (BILT: Wallet['valuations'][string]) =>
+    compare(request, { ...temporary(['bilt-blue']), valuations: { BILT } }, [
+      'capital-one-spark-cash-plus',
+    ])
+  expectConditional(at({}), 'valuation')
+  expectConditional(at({ value: 1, range: [1, 2.2] }), 'valuation')
+  expect(at({ range: [1, 1.6] }).outcome).toBe('other')
+  expect(at({ value: 1 }).outcome).toBe('other')
+  expect(at({ value: 2.2 }).outcome).toBe('local')
+})
+
+test('PayPal selects the online view and its accepted networks unless the store is explicit', () => {
+  const paypal = ['paypal-cashback-mastercard']
+  const cash = ['chase-freedom-unlimited', double]
+  const paid = (name: string, local: string[]) =>
+    whoPays(
+      catalog,
+      bill(name, { amount: 100, payment: 'paypal' }),
+      local,
+      [active],
+      today,
+    )
+  expect(paid('Petco', paypal)).toMatchObject({ outcome: 'local', delta: 1 })
+  expect(paid('Costco', cash).outcome).toBe('either')
+  expect(paid('Costco in store', cash).outcome).toBe('other')
+  expect(paid('Costco Gas', cash).outcome).toBe('other')
+  expect(paid('Petco', paypal)).toEqual(
+    compare(
+      bill('Petco', { amount: 100, channel: 'online', payment: 'paypal' }),
+      paypal,
+      [active],
+    ),
+  )
+})
+
+test('an in-store fuel purchase cannot trigger the online PayPal exclusion', () => {
+  const local = WalletSchema.parse({
+    cards: [
+      {
+        id: 'credit-one-platinum-x5',
+        cap_usage: { 'five-percent': { period: '2026', spent: 2575 } },
+      },
+    ],
+  })
+  const request = bill('gas', {
+    amount: 1460.02,
+    channel: 'in_store',
+    date: '2026-05-24',
+  })
+  expect(
+    compare(request, local, ['chase-ihg-one-rewards-premier-select']).outcome,
+  ).toBe('local')
+})
+
+test.each(['Kroger', 'Verizon'])(
+  '%s cannot require PayPal for an explicitly in-store purchase',
+  (name) => {
+    const local = WalletSchema.parse({
+      cards: [
+        {
+          id: 'credit-one-platinum-x5',
+          cap_usage: { 'five-percent': { period: '2026', spent: 0 } },
+        },
+      ],
+    })
+    for (const request of [
+      bill(name, { amount: 100, channel: 'in_store' }),
+      bill(`${name} in store`, { amount: 100 }),
+    ])
+      expect(compare(request, local, [active])).toMatchObject({
+        outcome: 'local',
+        delta: 3,
+        conditions: [],
+      })
+    expectConditional(compare(bill(name), local, [active]), 'payment')
+  },
+)
+
+test.each(['Wawa', 'Sheetz', 'Circle K'])(
+  '%s may be a convenience store with app checkout',
+  (name) => {
+    const local = WalletSchema.parse({
+      cards: [
+        {
+          id: customized,
+          opened: '2024-12-01',
+          cap_usage: {
+            'three-and-two-percent-combined': { period: '2026-Q4', spent: 0 },
+          },
+          chosen: {
+            period: '2026-Q4',
+            picks: { 'three-percent': ['online-shopping'] },
+          },
+        },
+      ],
+    })
+    const at = (merchant: string) =>
+      compare(bill(merchant, { amount: 100, payment: 'card' }), local, [active])
+    expectConditional(at(name), 'channel')
+    expect(at(`${name} at the pump`)).toMatchObject({
+      outcome: 'other',
+      delta: 1,
+    })
+    expect(at(`${name} in store`)).toMatchObject({ outcome: 'other', delta: 1 })
+    expect(at(`${name} in app`)).toMatchObject({ outcome: 'local', delta: 1 })
+  },
+)

@@ -2,9 +2,13 @@
 
 Every change to card rules, merchants, categories or currencies under `data/`. Bump `data/VERSION` (`YYYY.MM.DD`, plus `.N` for a second release on the same day) and add a section here in the same commit, with the same release's entries in `data/changes.yaml` (the structured record, each change tagged by cause). Each row cites the issuer page the new value came from.
 
-## 2026.12.15.2
+## 2026.12.15.3
 
 The **Gap Encore Mastercard** (`barclays-gap-encore-mastercard`) annual fee and foreign transaction fee are on file: no annual fee, and 3% abroad. Barclays' pricing supplement for the Gap co-brand card states both, in its Fees table: "Annual Fee $0" and "Foreign Transaction 3% of each transaction in U.S. dollars." ([pricing supplement](https://cards.barclaycardus.com/banking/cardmember-agreement/gap-cobrand/general-account-pricing-information/), terms as of the quarter that ended 09/30/2026, read 2026-12-15). Barclays' Cardmember Agreements page lists it as "GAP Cobrand", apart from "GAP Private Label", the store card, whose table gives no foreign transaction fee ("Not Applicable"). The table doesn't split World and World Elite Mastercard accounts. The page is now one of the card's sources. Answers abroad for someone who has the card now take the fee off what it earns, and card search says "no annual fee".
+
+## 2026.12.15.2
+
+The **MyLowe's Rewards Credit Card** (`mylowes-rewards-credit-card`) quote from [Lowe's credit center](https://www.lowes.com/l/Credit) was the alt text of a card picture, which the source check doesn't read. It's now quoted from the page's offer details: "5% offer applies to eligible US Lowe’s store and Lowes.com purchase or order after all other applicable discounts" (read in a browser on 2026-12-15). Same 5% off; no answer changes.
 
 ## 2026.12.15.1
 

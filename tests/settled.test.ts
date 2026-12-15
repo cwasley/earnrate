@@ -68,6 +68,22 @@ test('an alternate coding matters only when the card or its return changes', () 
   expect(check('Dodger Stadium', [active])).toEqual([])
 })
 
+test.each([
+  'Wawa at the pump',
+  'Wawa pump',
+  'CircleK at pump 3',
+  'Quick Trip at the fuel pump #12',
+  'Holiday Gas pump #4',
+  'Sheetz PAY-AT-THE-PUMP',
+  'Circle K pump #4',
+  'QuikTrip at gas pumps',
+])(
+  '%s leaves ordinary recommendations intact and removes hypothetical PayPal',
+  (name) => {
+    expect(check(name, ['paypal-cashback-mastercard', active])).toEqual([])
+  },
+)
+
 test('payment exclusions and upgrades use the whole ranking', () => {
   const x5 = {
     id: 'credit-one-platinum-x5',
@@ -183,7 +199,10 @@ test('a missing quarter matters only for a usable card with room on its rotating
       future,
     ),
   ).toEqual([])
-  expect(check('Costco', [active, flex], future)).toEqual([])
+  expect(check('Costco in store', [active, flex], future)).toEqual([])
+  expect(check('Costco', [active, flex], future)).toMatchObject([
+    { kind: 'rotation', cardId: flex },
+  ])
 })
 
 test('missing room on the pick can change its return, missing room below it cannot improve a card', () => {

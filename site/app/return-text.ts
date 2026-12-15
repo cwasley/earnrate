@@ -1,3 +1,7 @@
+import {
+  EVERYDAY_PURCHASES,
+  type CheatSheetRow,
+} from '../../src/engine/cheat-sheet.ts'
 import { dollarsAndCents, pct, rankedFigure } from '../../src/engine/text.ts'
 
 const costs = (n: number) => Math.round(n * 100) < 0
@@ -40,10 +44,20 @@ export const rowWarning = (w: string, n: number) =>
 // A cheat sheet row's note, left off when the row's figure is a cost: the
 // engine's note says the same with a minus ("so it nets −1%"), and the
 // Abroad label links to cards with no foreign fee.
-export const sheetNote = (row: {
-  note: string | null
-  effectiveReturnPct: number | null
-}) =>
-  row.effectiveReturnPct !== null && costs(row.effectiveReturnPct)
-    ? null
-    : row.note
+export function sheetNote(
+  row: CheatSheetRow | Pick<CheatSheetRow, 'note' | 'effectiveReturnPct'>,
+): string | null {
+  if (row.effectiveReturnPct === null) return row.note
+  if (costs(row.effectiveReturnPct)) return null
+  if (
+    'cardId' in row &&
+    row.cardId !== null &&
+    !row.via &&
+    EVERYDAY_PURCHASES.some(
+      (item) => 'travel' in item && item.label === row.label,
+    ) &&
+    !row.note?.includes('Booked direct.')
+  )
+    return row.note ? `Booked direct. ${row.note}` : 'Booked direct.'
+  return row.note
+}

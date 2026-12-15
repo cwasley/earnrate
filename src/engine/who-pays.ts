@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { walletProblems } from '../data/integrity.ts'
 import {
   byAmount,
+  findMerchant,
   normalizeMerchantName,
   resolvePlace,
   withCallerCategory,
@@ -12,8 +13,12 @@ import { IsoDate } from '../schema/common.ts'
 import { WalletSchema, type Wallet } from '../schema/wallet.ts'
 import { EPSILON } from './compare.ts'
 import { openedOn } from './intro.ts'
-import { recommend } from './recommend.ts'
-import type { AssessedRecommendation, SettlementCondition } from './settled.ts'
+import { placedPurchase, recommend } from './recommend.ts'
+import {
+  comparisonValues,
+  type AssessedRecommendation,
+  type SettlementCondition,
+} from './settled.ts'
 import type {
   Confidence,
   MerchantResolution,
@@ -129,6 +134,8 @@ function validBill(
     expected.category === merchant.category &&
     expected.source === merchant.source &&
     expected.channel === merchant.channel &&
+    (expected.channelWords === undefined) ===
+      (merchant.channelWords === undefined) &&
     expected.place?.abroad === merchant.place?.abroad &&
     expected.likelyMcc === merchant.likelyMcc &&
     expected.accepts?.join() === merchant.accepts?.join() &&
@@ -143,6 +150,26 @@ function validBill(
     (expected.confidence === merchant.confidence ||
       merchant.confidence === 'low')
   )
+}
+
+function checkout(catalog: Catalog, bill: WhoPaysBill): WhoPaysBill {
+  const { merchant } = bill
+  const purchase = placedPurchase(bill.purchase, merchant)
+  if (
+    purchase.payment === 'paypal' &&
+    purchase.channel === null &&
+    merchant.channel === 'in_store' &&
+    merchant.merchantId &&
+    findMerchant(catalog, merchant.merchantId)?.online
+  ) {
+    const online = resolvePlace(catalog, purchase.merchant, 'online')
+    return {
+      ...bill,
+      purchase: { ...purchase, channel: 'online' },
+      merchant: { ...online, confidence: merchant.confidence },
+    }
+  }
+  return { ...bill, purchase }
 }
 
 function rank(
@@ -211,8 +238,9 @@ export function whoPays(
   const theirs = Array.isArray(otherIds)
     ? comparisonWallet(catalog, otherIds)
     : null
-  const a = rank(catalog, bill, today, 'local', mine, valid)
-  const b = rank(catalog, bill, today, 'other', theirs, valid)
+  const chargeAt = valid ? checkout(catalog, bill) : bill
+  const a = rank(catalog, chargeAt, today, 'local', mine, valid)
+  const b = rank(catalog, chargeAt, today, 'other', theirs, valid)
   const resolutionConfidence = bill.merchant.confidence
   const levels = [a, b].map((row) => row.recommendation?.decision?.confidence)
   const conditions = [a, b].flatMap(({ owner, recommendation }) =>
@@ -221,10 +249,35 @@ export function whoPays(
       ...condition,
     })),
   )
-  const verdict =
-    a.pick && b.pick && a.recommendation?.settled && b.recommendation?.settled
-      ? comparePicks(a.pick, b.pick, bill.purchase.amount)
-      : undecided
+  let verdict: Verdict = undecided
+  if (
+    mine &&
+    theirs &&
+    a.pick &&
+    b.pick &&
+    a.recommendation?.settled &&
+    b.recommendation?.settled
+  ) {
+    const { amount } = bill.purchase
+    const base = comparePicks(a.pick, b.pick, amount)
+    const left = comparisonValues(catalog, mine, a.pick)
+    const right = comparisonValues(catalog, theirs, b.pick)
+    for (const x of left)
+      if (
+        [b.pick, ...right.map((y) => y.pick)].some(
+          (p) => comparePicks(x.pick, p, amount).outcome !== base.outcome,
+        )
+      )
+        conditions.push({ owner: 'local', ...x.condition })
+    for (const y of right)
+      if (
+        [a.pick, ...left.map((x) => x.pick)].some(
+          (p) => comparePicks(p, y.pick, amount).outcome !== base.outcome,
+        )
+      )
+        conditions.push({ owner: 'other', ...y.condition })
+    if (!conditions.length) verdict = base
+  }
   const confidence = !levels.some(Boolean)
     ? null
     : resolutionConfidence === 'low' || levels.includes('low')
