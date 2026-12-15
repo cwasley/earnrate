@@ -152,7 +152,7 @@ export function bonusPace(
       ? 'on pace'
       : null
   const per =
-    daysLeft >= DAYS_A_MONTH
+    daysLeft > 31
       ? `${wholeDollars(remaining / (daysLeft / DAYS_A_MONTH))} a month`
       : daysLeft >= 7
         ? `${wholeDollars(remaining / (daysLeft / 7))} a week`
