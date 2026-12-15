@@ -495,7 +495,12 @@ export function foldTotals(stored: unknown, change: Change): Result {
     const problem = sign < 0 ? 'underflow' : 'overflow'
     if (!batch.every((c) => contribution.safeParse(c).success))
       return { ok: false, problem: 'invalid' }
+    const seen = new Set<string>()
     for (const c of batch) {
+      const id = intake(c.capturedAtMs, c.sequence)
+      if (seen.has(id))
+        return { ok: false, problem: sign < 0 ? 'underflow' : 'invalid' }
+      seen.add(id)
       if (c.generation !== totals.generation || c.capturedAtMs <= boundary)
         return { ok: false, problem: 'stale' }
       const { day, cardId, kind } = c
@@ -507,11 +512,7 @@ export function foldTotals(stored: unknown, change: Change): Result {
         if (sign > 0 && !count) return { ok: false, problem: 'invalid' }
         future.set(position, count - sign)
       }
-      if (
-        sign < 0 &&
-        !c.subscription &&
-        intakes.has(intake(c.capturedAtMs, c.sequence))
-      )
+      if (sign < 0 && !c.subscription && intakes.has(id))
         return { ok: false, problem: 'underflow' }
       if (month < firstMonth && !c.subscription) {
         if (sign > 0) continue

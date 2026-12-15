@@ -22,7 +22,7 @@ const monthOf = (day: string) => day.slice(0, 7)
 const monthIndex = (day: string) =>
   (Number(day.slice(0, 4)) - 2024) * 12 + Number(day.slice(5, 7)) - 1
 
-type Step = { today: string; prior?: Purchase[]; next?: Purchase }
+type Step = { today: string; prior?: Purchase[]; replacement?: Purchase[] }
 type History = { live: Purchase[]; high: number }
 
 function endOf(period: string) {
@@ -166,38 +166,49 @@ function replay(live: Purchase[], high: number): SpendTotals {
   return result
 }
 
+function sameIntake(a: Purchase, b: Purchase) {
+  return a.capturedAtMs === b.capturedAtMs && a.sequence === b.sequence
+}
+
 function samePurchase(a: Purchase, b: Purchase) {
-  return (
-    a === b ||
-    (a.capturedAtMs === b.capturedAtMs &&
-      a.sequence === b.sequence &&
-      isDeepStrictEqual(a, b))
+  return a === b || (sameIntake(a, b) && isDeepStrictEqual(a, b))
+}
+
+function repeatsIntake(batch: Purchase[]) {
+  return batch.some(
+    (c, i) => batch.findIndex((other) => sameIntake(c, other)) !== i,
   )
 }
 
-function advance({ live, high }: History, { today, prior = [], next }: Step) {
+function advance(
+  { live, high }: History,
+  { today, prior = [], replacement = [] }: Step,
+) {
+  if (repeatsIntake(prior)) return 'underflow'
   const updated = live.slice()
   for (const purchase of prior) {
     const index = updated.findIndex((c) => samePurchase(c, purchase))
     if (
       index < 0 ||
-      (monthIndex(purchase.day) <= high - 24 && (purchase.subscription || next))
+      (monthIndex(purchase.day) <= high - 24 &&
+        (purchase.subscription || replacement.length))
     )
       return 'underflow'
     updated.splice(index, 1)
   }
   const current = monthIndex(today)
   const latest = Math.max(high, current)
-  if (next) {
+  if (repeatsIntake(replacement)) return 'invalid'
+  for (const next of replacement) {
     if (
       updated.some(
         (c) =>
           c.subscription &&
           monthIndex(c.day) > high - 24 &&
-          c.capturedAtMs === next.capturedAtMs &&
-          c.sequence === next.sequence,
+          sameIntake(c, next),
       ) ||
-      (monthIndex(next.day) > current && next.day !== prior[0]?.day) ||
+      (monthIndex(next.day) > current &&
+        !prior.some((c) => sameIntake(c, next) && c.day === next.day)) ||
       (next.subscription &&
         monthIndex(next.day) > latest - 24 &&
         endOf(next.subscription.period) < high - 24 &&
@@ -214,11 +225,7 @@ function compare(steps: Step[]) {
   let stored = empty
   for (const step of steps) {
     const result = advance(history, step)
-    const actual = foldTotals(stored, {
-      today: step.today,
-      prior: step.prior ?? [],
-      replacement: step.next ? [step.next] : [],
-    })
+    const actual = foldTotals(stored, step)
     if (typeof result === 'string') {
       if (actual.ok || actual.problem !== result)
         return { actual, expected: { ok: false, problem: result } }
@@ -242,8 +249,12 @@ function run(steps: Step[]) {
 
 function shrink(steps: Step[]) {
   for (let i = steps.length - 1; i >= 0; i--) {
-    const next = steps[i]?.next
-    if (next && steps.slice(i + 1).some((step) => step.prior?.includes(next)))
+    const added = steps[i]?.replacement
+    if (
+      added?.some((c) =>
+        steps.slice(i + 1).some((step) => step.prior?.includes(c)),
+      )
+    )
       continue
     const shorter = steps.toSpliced(i, 1)
     if (run(shorter)) steps = shorter
@@ -290,18 +301,18 @@ function generate(seed: number) {
     if (stale.length) {
       const prior = pick(...stale)
       add({ today, prior: [prior] })
-      add({ today, prior: [prior], next: { ...prior, day: today } })
+      add({ today, prior: [prior], replacement: [{ ...prior, day: today }] })
       const next = { ...prior, day: today, credits: {} }
       delete next.subscription
-      add({ today, prior: [prior], next })
-      add({ today, prior: [prior], next })
+      add({ today, prior: [prior], replacement: [next] })
+      add({ today, prior: [prior], replacement: [next] })
     }
     if (claims.length) {
       const claim = pick(...claims)
       if (monthIndex(claim.day) > history.high - 24) {
         const retry = { ...claim, day: today, credits: {} }
         delete retry.subscription
-        add({ today, next: retry })
+        add({ today, replacement: [retry] })
       }
       const missing = { ...claim, sequence: claim.sequence + 1000 }
       add({ today, prior: [missing] })
@@ -350,7 +361,7 @@ function generate(seed: number) {
     return c
   }
   function capture(day: string) {
-    add({ today, next: buy(day) })
+    add({ today, replacement: [buy(day)] })
   }
   function change() {
     if (!history.live.length || roll(5) < 2) {
@@ -373,14 +384,14 @@ function generate(seed: number) {
       add({
         today,
         prior: [prior],
-        next: { ...prior, spentCents: prior.spentCents + 1 },
+        replacement: [{ ...prior, spentCents: prior.spentCents + 1 }],
       })
       return
     }
     const next = roll(3)
       ? buy(day, prior)
       : { ...prior, day, kind: pick('other', 'streaming') }
-    add({ today, prior: [prior], next })
+    add({ today, prior: [prior], replacement: [next] })
   }
   if (!roll(4)) {
     const original = buy(today)
@@ -397,7 +408,7 @@ function generate(seed: number) {
       bestCents: 0,
       credits: { [original.cardId]: Math.min(original.spentCents, 2500) },
     }
-    add({ today, next: first })
+    add({ today, replacement: [first] })
     month += 2
     today = date(month)
     const moved = {
@@ -405,7 +416,7 @@ function generate(seed: number) {
       day: today,
       subscription: { ...first.subscription, period: monthOf(today) },
     }
-    add({ today, prior: [first], next: moved })
+    add({ today, prior: [first], replacement: [moved] })
     const ordinary: Purchase = {
       ...moved,
       spentCents: 1 + roll(moved.spentCents),
@@ -413,28 +424,25 @@ function generate(seed: number) {
       credits: {},
     }
     delete ordinary.subscription
-    add({ today, next: ordinary })
+    add({ today, replacement: [ordinary] })
     const less = { ...ordinary, spentCents: ordinary.spentCents - 1 }
     if (less.spentCents > 0) {
-      add({ today, prior: [ordinary], next: less })
+      add({ today, prior: [ordinary], replacement: [less] })
       add({ today, prior: [ordinary] })
     }
     month += 23
     today = date(month)
-    const retry = {
-      today,
-      prior: [first],
-      next: { ...ordinary, sequence: first.sequence },
-    }
+    const corrected = { ...ordinary, sequence: first.sequence }
+    const retry = { today, prior: [first], replacement: [corrected] }
     add(retry)
     add({ today })
     add(retry)
     add(retry)
-    add({ today, prior: [moved], next: retry.next })
+    add({ today, prior: [moved], replacement: [corrected] })
     add({ today, prior: [moved] })
-    add({ today, prior: [retry.next], next: moved })
-    add({ today, next: { ...ordinary, sequence: sequence++ } })
-    add({ today, prior: [retry.next] })
+    add({ today, prior: [corrected], replacement: [moved] })
+    add({ today, replacement: [{ ...ordinary, sequence: sequence++ }] })
+    add({ today, prior: [corrected] })
   }
   for (let i = 0; i < 3; i++) capture(today)
   const claims = history.live.filter((c) => c.subscription)
@@ -442,7 +450,7 @@ function generate(seed: number) {
     const claim = pick(...claims)
     add({ today, prior: [{ ...claim, capturedAtMs: instant + 1 }] })
     add({ today, prior: [{ ...claim, sequence: steps.length }] })
-    add({ today, prior: [claim, claim], next: claim })
+    add({ today, prior: [claim, claim], replacement: [claim] })
   }
   change()
   probe()
@@ -466,7 +474,7 @@ function generate(seed: number) {
   for (const c of history.live) {
     if (!c.subscription) continue
     if (pruned.includes(c)) {
-      add({ today, prior: [c, c], next: c })
+      add({ today, prior: [c, c], replacement: [c] })
     } else if (
       endOf(c.subscription.period) < month - 24 &&
       !pruned.some((other) => sameAllowance(c, other))
@@ -513,30 +521,56 @@ function generate(seed: number) {
     const moved = { ...original, day }
     const earnedCents = pick(-3, 0, 7, 20)
     const corrected = { ...moved, earnedCents, bestCents: earnedCents }
-    add({ today, next: claim })
-    add({ today, next: other })
-    add({ today, next: original })
-    add({ today, prior: [original], next: moved })
-    add({ today, prior: [moved], next: corrected })
+    add({ today, replacement: [claim] })
+    add({ today, replacement: [other] })
+    add({ today, replacement: [original] })
+    add({ today, prior: [original], replacement: [moved] })
+    add({ today, prior: [moved], replacement: [corrected] })
     if (!roll(2))
       add({
         today,
-        next: {
-          ...other,
-          day,
-          sequence: sequence++,
-          skip: 'unknown',
-          earnedCents: null,
-          bestCents: null,
-        },
+        replacement: [
+          {
+            ...other,
+            day,
+            sequence: sequence++,
+            skip: 'unknown',
+            earnedCents: null,
+            bestCents: null,
+          },
+        ],
       })
     add({ today, prior: [moved] })
-    add({ today, prior: [moved], next: corrected })
+    add({ today, prior: [moved], replacement: [corrected] })
     month += pick(13, 14, 23, 24)
     today = date(month)
     const next = { ...original, day: today }
-    add({ today, prior: [original], next })
-    add({ today, prior: [corrected], next })
+    add({ today, prior: [original], replacement: [next] })
+    add({ today, prior: [corrected], replacement: [next] })
+  }
+  if (!roll(2)) {
+    const purchases = Array.from({ length: 2 + roll(3) }, () =>
+      buy(date(month - pick(0, 1, 12, 13, 23))),
+    )
+    const original = pick(...purchases)
+    if (!original.subscription) {
+      purchases.push({
+        ...original,
+        capturedAtMs: instant,
+        sequence: sequence++,
+      })
+    }
+    add({ today, replacement: purchases })
+    add({ today, prior: [original, { ...original }] })
+    const duplicate = roll(2) ? { ...original } : buy(today, original)
+    const malformed = roll(2)
+      ? [duplicate, ...purchases]
+      : [...purchases, duplicate]
+    add({ today, prior: malformed })
+    add({ today, prior: purchases, replacement: malformed })
+    const edited = purchases.toReversed().map((c) => buy(pick(c.day, today), c))
+    add({ today, prior: purchases, replacement: edited })
+    add({ today, prior: edited })
   }
   return steps
 }

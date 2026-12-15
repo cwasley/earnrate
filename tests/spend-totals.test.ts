@@ -64,7 +64,7 @@ describe('calendar retention', () => {
       '2025-11-30',
       '2025-12-01',
       '2026-12-13',
-    ].map((day) => item({ day }))
+    ].map((day, sequence) => item({ day, sequence }))
     const dec = fold(empty, entries)
     expect(dec.monthly.map((row) => row.month)).toEqual([
       '2025-01',
@@ -101,7 +101,12 @@ describe('calendar retention', () => {
     const corrected = fold(pruned, [{ ...old, kind: 'other' }], [old], december)
     expect(corrected.monthly[0]?.kind).toBe('other')
     expect(corrected.daily).toEqual([])
-    const recent = fold(pruned, [item({ day: january })], [], january)
+    const recent = fold(
+      pruned,
+      [item({ day: january, sequence: 1 })],
+      [],
+      january,
+    )
     expect(fold(recent, [], [], december)).toEqual(recent)
     expect(foldTotals({ ...recent, daily: [] }, clear)).toEqual({
       ok: false,
@@ -312,6 +317,37 @@ describe('subscription order and retention', () => {
       problem: 'underflow',
     })
     expect(fold(saved, [], [other])).toEqual(fold(empty, [disney]))
+  })
+
+  test('a subscription cannot be corrected into the same ordinary purchase twice', () => {
+    const ordinary = item({
+      capturedAtMs: disney.capturedAtMs,
+      spentCents: 1000,
+    })
+    const saved = fold(empty, [disney])
+    expect(
+      foldTotals(saved, {
+        today,
+        prior: [disney],
+        replacement: [ordinary, { ...ordinary }],
+      }),
+    ).toEqual({ ok: false, problem: 'invalid' })
+    expect(fold(saved, [ordinary], [disney])).toEqual(fold(empty, [ordinary]))
+  })
+
+  test('mixed Undo batches distinguish sequences even when the card and day change', () => {
+    const ordinary = item({ capturedAtMs: disney.capturedAtMs, day: today })
+    const other = { ...ordinary, sequence: 1 }
+    const saved = fold(empty, [disney, other])
+    for (const prior of [
+      [disney, ordinary],
+      [ordinary, disney],
+    ])
+      expect(foldTotals(saved, { today, prior })).toEqual({
+        ok: false,
+        problem: 'underflow',
+      })
+    expect(fold(saved, [], [other, disney])).toEqual(emptyAt('2026-12'))
   })
 
   test('an ordinary retry cannot duplicate a subscription in storage or either batch order', () => {
@@ -738,11 +774,24 @@ describe('subscription order and retention', () => {
 })
 
 describe('reversible contributions', () => {
+  test('repeating a $10 Undo cannot erase the next $10 purchase in the same millisecond', () => {
+    const first = item({ spentCents: 1000 })
+    const second = { ...first, sequence: 1 }
+    const saved = fold(empty, [first, second])
+    expect(foldTotals(saved, { today, prior: [first, { ...first }] })).toEqual({
+      ok: false,
+      problem: 'underflow',
+    })
+    expect(fold(saved, [], [first])).toEqual(fold(empty, [second]))
+    expect(fold(saved, [], [first, second])).toEqual(emptyAt('2026-12'))
+  })
+
   test('preserves signed earnings, known zero and unavailable counts separately', () => {
     const entries = [
       item(),
-      item({ earnedCents: -34, bestCents: -12 }),
+      item({ sequence: 1, earnedCents: -34, bestCents: -12 }),
       item({
+        sequence: 2,
         spentCents: 0,
         earnedCents: 0,
         bestCents: 0,
@@ -751,6 +800,7 @@ describe('reversible contributions', () => {
         credits: { [gold]: 501, [platinum]: 49 },
       }),
       item({
+        sequence: 3,
         earnedCents: null,
         bestCents: null,
         bestCardId: null,
@@ -788,6 +838,7 @@ describe('reversible contributions', () => {
 
   test('replaces days, products, kinds and credit owners together', () => {
     const first = item({
+      sequence: 1,
       skip: 'credit',
       bestCents: 12,
       bestCardId: null,
@@ -813,16 +864,17 @@ describe('reversible contributions', () => {
       bestCardId: null,
       bestCents: 12,
     })
-    const other = item({ kind: 'other' })
-    const saved = fold(empty, [pending, other, pending])
+    const other = item({ kind: 'other', sequence: 1 })
+    const second = { ...pending, sequence: 2 }
+    const saved = fold(empty, [pending, other, second])
     expect(saved.monthly.find((r) => r.kind === 'unknown')?.count).toBe(2)
     expect(saved.monthly.find((r) => r.kind === 'other')?.count).toBe(1)
     const guess = {
-      ...pending,
+      ...second,
       kind: 'row:online-store',
       skip: 'guess' as const,
     }
-    expect(fold(saved, [item(), guess], [pending, pending])).toEqual(
+    expect(fold(saved, [item(), guess], [pending, second])).toEqual(
       fold(empty, [other, item(), guess]),
     )
   })
@@ -830,7 +882,7 @@ describe('reversible contributions', () => {
   test('raw eviction and removing the last card need no change to the aggregate', () => {
     const saved = fold(
       empty,
-      Array.from({ length: 201 }, () => item()),
+      Array.from({ length: 201 }, (_, sequence) => item({ sequence })),
     )
     expect(fold(saved)).toEqual(saved)
     expect(saved.monthly[0]).toMatchObject({ count: 201, spentCents: 248034 })
@@ -1074,6 +1126,7 @@ describe('recovery', () => {
     const original = fold(empty, [item()])
     for (const prior of [
       [item(), item()],
+      [item(), item({ sequence: 1 })],
       [item({ spentCents: 1 })],
       [item({ earnedCents: 13 })],
       [item({ day: '2026-12-12' })],
@@ -1134,7 +1187,10 @@ describe('recovery', () => {
     expect(
       foldTotals(empty, {
         today,
-        replacement: [item({ spentCents: Number.MAX_SAFE_INTEGER }), item()],
+        replacement: [
+          item({ spentCents: Number.MAX_SAFE_INTEGER }),
+          item({ sequence: 1 }),
+        ],
       }).ok,
     ).toBe(false)
   })
