@@ -733,6 +733,12 @@ export function assessSettlement(
       conditions.push({ kind: 'amount', cardId, evidence: cap })
   }
 
+  if (
+    !options.travelSites &&
+    (!merchant.merchantId ||
+      findMerchant(catalog, merchant.merchantId)?.kind !== 'portal')
+  )
+    alternatives = []
   if (merchant.bookedThrough?.brand) {
     const brand = [
       ...catalog.merchants.overrides,

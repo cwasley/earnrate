@@ -989,3 +989,17 @@ test('Costco Gas does not admit online-only networks at the pump', () => {
       .outcome,
   ).toBe('other')
 })
+
+test('direct Airbnb excludes Amex Travel while a bare portal keeps its possible bookings', () => {
+  const platinum = 'amex-platinum'
+  const saved = { ...temporary([platinum]), valuations: { MR: 1 } }
+  expect(compare(bill('Airbnb'), saved, [active]).outcome).toBe('other')
+  expect(
+    compare(bill('Airbnb'), [platinum], [active]).conditions.map((c) => c.kind),
+  ).toEqual(['valuation'])
+  expectConditional(
+    compare(bill('Airbnb', {}, true), saved, [active]),
+    'booking',
+  )
+  expectConditional(compare(bill('Amex Travel'), saved, [active]), 'booking')
+})
