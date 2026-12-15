@@ -137,7 +137,7 @@ export function purchaseTally(
       tally.spentCents -= used
   }
 
-  const { ranked } = recommend(
+  const { ranked, noneSpendable } = recommend(
     catalog,
     before,
     {
@@ -162,7 +162,7 @@ export function purchaseTally(
     tally.skip = 'credit'
   else if (booked.bonus !== null || own.milestoneBonus !== null)
     tally.skip = 'bonus'
-  else if (kind === 'unknown') tally.skip = 'unknown'
+  else if (kind === 'unknown' || noneSpendable) tally.skip = 'unknown'
   else if (input.quality === 'guess' || merchant.source === 'llm')
     tally.skip = 'guess'
   else {

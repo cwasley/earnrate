@@ -306,6 +306,19 @@ describe('ordinary earnings at booking', () => {
 })
 
 describe('classification and eligibility', () => {
+  test('no card is best when every reward is spendable only at another brand', () => {
+    const gap = 'barclays-gap-encore-mastercard'
+    const before = wallet(gap, 'tjx-rewards-platinum-mastercard')
+    expect(
+      purchaseTally(catalog, purchase(before, gap, 'Chipotle', 100)),
+    ).toMatchObject({
+      earnedCents: 0,
+      bestCents: 0,
+      bestCardId: null,
+      skip: 'unknown',
+    })
+  })
+
   test('only crossing a tracked milestone skips the ordinary reward comparison', () => {
     const id = 'chase-ihg-one-rewards'
     const before = wallet(
