@@ -26,7 +26,7 @@ import {
   paidMemberships,
   type MembershipCost,
 } from './memberships.ts'
-import { choicePeriod, periodKey } from './periods.ts'
+import { choicePeriod, periodKey, type Period } from './periods.ts'
 import { applyBooking, capBooking, nominalBooking } from './record.ts'
 import { liveMilestones, milestoneStarts, milestoneWhat } from './milestones.ts'
 import { heldRotationGap } from './rotation.ts'
@@ -247,6 +247,56 @@ function monthDates(start: string): string[] {
   })
 }
 
+const PERIOD_MONTHS: Record<Exclude<Period, 'half_year'>, number> = {
+  month: 1,
+  quarter: 3,
+  calendar_year: 12,
+  cardmember_year: 12,
+}
+
+type CapSeed = { cardId: string; key: string; period: string; spent: number }
+
+// A year simulated from mid-period holds part of one cap period at each end.
+// Each part gets its share of the cap, the rest counted as already spent at
+// the same pace, so every cap counts once a year whatever the start date.
+// Returns, by month, the cap usage to set where a period starts; usage the
+// wallet already has for that period stays.
+function partialCapPeriods(
+  cards: Card[],
+  wallet: Wallet,
+  dates: string[],
+): Map<number, CapSeed[]> {
+  const seeds = new Map<number, CapSeed[]>()
+  for (const card of cards) {
+    const anniversary =
+      wallet.cards.find((h) => h.id === card.id)?.anniversary ?? null
+    const caps = [
+      ...card.caps.map((cap) => ({ key: cap.id, cap })),
+      ...card.rules.flatMap((r) =>
+        typeof r.cap === 'object' ? [{ key: r.id, cap: r.cap }] : [],
+      ),
+    ]
+    for (const { key, cap } of caps) {
+      const periods = dates.map((d) => periodKey(cap.period, d, anniversary))
+      periods.forEach((period, i) => {
+        if (period === null || periods[i - 1] === period) return
+        const share =
+          periods.filter((p) => p === period).length / PERIOD_MONTHS[cap.period]
+        if (share >= 1) return
+        const list = seeds.get(i) ?? []
+        list.push({
+          cardId: card.id,
+          key,
+          period,
+          spent: cap.amount * (1 - share),
+        })
+        seeds.set(i, list)
+      })
+    }
+  }
+  return seeds
+}
+
 // Picks carry over from period to period, so a quarter's picks hold all year.
 export function withCurrentPicks(
   card: Card,
@@ -365,7 +415,28 @@ export function simulateWallet(
     ),
   )
   const dates = monthDates(start)
-  for (const date of dates) {
+  const partial = partialCapPeriods(
+    cards.map((c) => c.card),
+    wallet,
+    dates,
+  )
+  for (const [month, date] of dates.entries()) {
+    for (const seed of partial.get(month) ?? []) {
+      state = {
+        ...state,
+        cards: state.cards.map((h) =>
+          h.id === seed.cardId && h.cap_usage[seed.key]?.period !== seed.period
+            ? {
+                ...h,
+                cap_usage: {
+                  ...h.cap_usage,
+                  [seed.key]: { period: seed.period, spent: seed.spent },
+                },
+              }
+            : h,
+        ),
+      }
+    }
     lines.forEach((line, i) => {
       const result = results[i]
       const base = contexts[i]

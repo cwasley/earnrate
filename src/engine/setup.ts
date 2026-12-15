@@ -16,6 +16,7 @@ import { rotationGap, rotationGapText } from './rotation.ts'
 import { currencyValuation } from './valuation.ts'
 import { creditName, introWhat, pickName, ruleParts } from './rule-text.ts'
 import { nightStates } from './credits.ts'
+import { namedByIssuerPhrase, typedIssuerPhrases } from './card-search.ts'
 import {
   cardPerks,
   checkoutOf,
@@ -459,7 +460,8 @@ export function cardInfo(
 // issuer (as a prefix, or with a typo or two in a long word). With no full
 // match, the cards matching the most words come back instead. After an
 // exact name, the common cards come first (`QUICK_CARDS`), then the
-// shortest ids.
+// shortest ids. An issuer's name typed in full keeps its cards, then those
+// with the name in their own (`namedByIssuerPhrase`).
 export function searchCards(
   catalog: Catalog,
   query: string,
@@ -504,7 +506,8 @@ export function searchCards(
         named: false,
       }
   }
-  const tokens = searchWords(query)
+  // "U.S." is one word, as "us" is.
+  const tokens = searchWords(query.replace(/\b([a-z])\.([a-z])\b\.?/gi, '$1$2'))
   const scored = catalog.cards.map((card) => {
     const matches = matcher(catalog, card)
     return { card, score: tokens.filter((t) => matches(t)).length }
@@ -517,10 +520,27 @@ export function searchCards(
     common(a.card) - common(b.card) ||
     searchWords(a.card.id).length - searchWords(b.card.id).length ||
     a.card.id.localeCompare(b.card.id)
-  const full = scored.filter((s) => s.score === tokens.length)
+  const issuerTyped = typedIssuerPhrases(catalog, query)
+  const byPhrase = (card: Card) =>
+    namedByIssuerPhrase(
+      card,
+      [card.id, card.name, ...(card.short_name ? [card.short_name] : [])],
+      issuerTyped,
+    )
+  const allWords = scored.filter((s) => s.score === tokens.length)
+  const ofIssuer = allWords.filter((s) => byPhrase(s.card) === 'issuer')
+  const full =
+    ofIssuer.length === 0
+      ? allWords.sort(byShortestId)
+      : [
+          ...ofIssuer.sort(byShortestId),
+          ...allWords
+            .filter((s) => byPhrase(s.card) === 'name')
+            .sort(byShortestId),
+        ]
   const best = Math.max(0, ...scored.map((s) => s.score))
   if (lead !== undefined) {
-    const rest = full.filter((s) => s.card !== lead).sort(byShortestId)
+    const rest = full.filter((s) => s.card !== lead)
     return {
       cards: [lead, ...rest.map((s) => s.card)].map((c) =>
         cardInfo(catalog, c, wallet, today),
@@ -531,7 +551,7 @@ export function searchCards(
   }
   const exact = full.length > 0
   const chosen = exact
-    ? full.sort(byShortestId)
+    ? full
     : best === 0
       ? []
       : scored

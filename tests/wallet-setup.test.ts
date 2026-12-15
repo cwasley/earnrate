@@ -282,6 +282,58 @@ describe('searchCards', () => {
     expect(ids('capital one venture')[0]).toBe('capital-one-venture')
   })
 
+  test("an issuer's name typed in full finds its cards, then those with the name in their own", () => {
+    const issuers = (query: string) => [
+      ...new Set(
+        ids(query).map((id) => catalog.cards.find((c) => c.id === id)?.issuer),
+      ),
+    ]
+    expect(issuers('credit one')).toEqual(['credit-one'])
+    expect(issuers('Credit One')).toEqual(['credit-one'])
+    expect(ids('Credit One Wander')).toEqual(['credit-one-wander-amex'])
+    expect(issuers('capital one')).toEqual(['capital-one'])
+    expect(issuers('chase')).toEqual(['chase'])
+    expect(ids('chase')).toHaveLength(
+      catalog.cards.filter((c) => c.issuer === 'chase').length,
+    )
+    expect(ids('amex gold')).toEqual([
+      'amex-gold',
+      'amex-business-gold',
+      'amex-delta-skymiles-gold',
+      'amex-delta-skymiles-gold-business',
+    ])
+    expect(ids('credit one amex')).toEqual([
+      'credit-one-amex-rebuilding',
+      'credit-one-premier-amex',
+      'credit-one-wander-amex',
+      'credit-one-omni-rewards-amex',
+    ])
+    const amex = ids('amex')
+    const firstOther = amex.findIndex(
+      (id) => catalog.cards.find((c) => c.id === id)?.issuer !== 'amex',
+    )
+    expect(firstOther).toBeGreaterThan(0)
+    expect(amex.slice(firstOther)).toContain('credit-one-wander-amex')
+    expect(
+      amex
+        .slice(firstOther)
+        .every(
+          (id) => catalog.cards.find((c) => c.id === id)?.issuer !== 'amex',
+        ),
+    ).toBe(true)
+    const usBank = catalog.cards
+      .filter((c) => c.issuer === 'usbank')
+      .map((c) => c.id)
+      .sort()
+    expect(ids('us bank').sort()).toEqual(usBank)
+    expect(ids('u.s. bank').sort()).toEqual(usBank)
+    expect(ids('U.S. Bank Altitude Go')[0]).toBe('usbank-altitude-go')
+    const one = issuers('one')
+    expect(one).toEqual(
+      expect.arrayContaining(['capital-one', 'credit-one', 'chase']),
+    )
+  })
+
   test('a typo still finds the card, marked as a close match', () => {
     const result = searchCards(catalog, 'saphire prefered', null, TODAY)
     expect(result.cards[0]?.id).toBe('chase-sapphire-preferred')
