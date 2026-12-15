@@ -473,6 +473,22 @@ describe('a wallet whose cards earn nothing spendable here gets no pick', () => 
   )
 
   goldenTest(
+    'Gap and TJX on a utility bill keep the card-fee warning without a pick',
+    () => {
+      const { bills } = billsAudit(
+        catalog,
+        gapTjx(),
+        [{ merchant: 'pge', category: null, monthly: 100 }],
+        { date: DATE },
+      )
+      expect(bills[0]?.cardId).toBeNull()
+      expect(bills[0]?.warnings).toContain(
+        'Utility companies may charge a fee to pay by card, and it can be more than the card earns.',
+      )
+    },
+  )
+
+  goldenTest(
     'adding Gap and TJX leaves the Freedom Unlimited Netflix bill and everyday comparison unchanged',
     () => {
       const freedom = 'chase-freedom-unlimited'

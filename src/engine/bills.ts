@@ -803,6 +803,7 @@ export function billsAudit(
           ...blank,
           confidence: null,
           assumptions: rec.assumptions,
+          warnings: rec.warnings,
           notes: [rec.noneSpendable],
           brandOnlyRows: rec.ranked.flatMap((c) =>
             c.brandOnly
