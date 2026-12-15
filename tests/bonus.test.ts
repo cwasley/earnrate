@@ -146,6 +146,24 @@ describe('recommendations', () => {
     },
   )
 
+  test('a behind-pace bonus of unknown value still wins and shows the cost', () => {
+    const w = WalletSchema.parse({
+      cards: [
+        { id: 'citi-double-cash' },
+        {
+          id: 'barclays-gap-encore-mastercard',
+          bonus: { opened: '2026-10-01', spend: 500, by: '2027-01-01' },
+        },
+      ],
+    })
+    const rec = recommend(catalog, w, purchase('Home Depot', { amount: 100 }))
+    expect(rec.decision?.cardId).toBe('barclays-gap-encore-mastercard')
+    expect(rec.bonus).toMatchObject({ value: null, costHere: 2 })
+    expect(rec.notes[0]).toContain(
+      'Using it here earns $2 less than Citi Double Cash',
+    )
+  })
+
   test('a bonus behind pace wins over a better earner, and says what it costs', () => {
     const rec = recommend(
       catalog,

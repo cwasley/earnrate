@@ -1159,8 +1159,8 @@ function bonusCost(winner: Entry, entry: Entry, rate = entry.rateReturnPct) {
       )
 }
 
-const outweighsCost = (status: BonusStatus, cost: number | null) =>
-  status.value !== null && (cost === null || status.value > cost)
+const costAllowsBonus = (status: BonusStatus, cost: number | null) =>
+  status.value === null || cost === null || status.value > cost
 
 function toRanked(
   catalog: Catalog,
@@ -2035,7 +2035,8 @@ export function recommend(
     open &&
     !leader &&
     !creditEntry &&
-    (ties || (open.behind && (isBest || outweighsCost(open.status, costHere))))
+    (ties ||
+      (open.behind && (isBest || costAllowsBonus(open.status, costHere))))
       ? open
       : null
   // The held card's sentence only where, without its fee, the same rule would
@@ -2046,7 +2047,7 @@ export function recommend(
     if (winner.effectiveReturnPct - gross <= EPSILON) return true
     return (
       passedAbroad.behind &&
-      outweighsCost(
+      costAllowsBonus(
         passedAbroad.status,
         bonusCost(
           winner,
