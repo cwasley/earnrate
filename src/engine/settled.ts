@@ -1,6 +1,7 @@
 import {
   byAmount,
   findMerchant,
+  normalizeMerchantName,
   resolveMerchantById,
 } from '../merchants/resolve.ts'
 import { PaymentMethod } from '../schema/card.ts'
@@ -276,6 +277,16 @@ function amountVariants(
   }))
 }
 
+function explicitPump(purchase: Purchase, merchant: MerchantResolution) {
+  // The resolver can split "at the pump" off as a place, just like "in Short Pump".
+  const words = normalizeMerchantName(purchase.merchant)
+  return (
+    !/\b(?:app|online)\b/.test(words) &&
+    (/\b(?:at (?:the )?|gas |fuel )pumps?\b|\bpump ?\d+\b/.test(words) ||
+      /\bpumps?$/.test(normalizeMerchantName(merchant.input)))
+  )
+}
+
 function purchaseVariants(
   base: Scenario,
   alternatives: Alternative[],
@@ -316,7 +327,9 @@ function purchaseVariants(
     findMerchant(catalog, merchant.merchantId)?.online !== undefined
   const atPump =
     (merchant.category === 'gas' || merchant.category.startsWith('gas.')) &&
-    (merchant.channel === 'in_store' || !merchant.ambiguity) &&
+    (merchant.channel === 'in_store' ||
+      !merchant.ambiguity ||
+      explicitPump(purchase, merchant)) &&
     merchant.channel !== 'online' &&
     purchase.payment !== 'paypal' &&
     !assumedStore
