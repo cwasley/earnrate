@@ -418,6 +418,16 @@ export function resolveMerchant(
   input: string,
   channel: Channel | null,
 ): MerchantResolution {
+  const original = input.replace(/^\s*google\s*\*/i, 'Google ')
+  if (original !== input) {
+    const named = resolveQuery(
+      catalog,
+      normalizeMerchantName(original),
+      input,
+      channel,
+    )
+    if (named.merchantId !== null) return named
+  }
   return resolveQuery(catalog, normalizeMerchantName(input), input, channel)
 }
 

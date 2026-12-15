@@ -16,6 +16,8 @@ const known: Case[] = [
   ["McDonald's", 'dining.fast_food'],
   ['Taco Bell', 'dining.fast_food'],
   ['DD *DOORDASH', 'dining', 'doordash'],
+  ['GOOGLE *ADS 123', 'online_advertising', 'google-ads'],
+  ['GOOGLE *Fiber', 'tv_internet', 'google-fiber'],
   ['GOOGLE *YouTube', 'streaming', 'youtube-premium'],
   ['TST* Texas Roadhouse', 'dining', 'texas-roadhouse'],
   ['AplPay SQ *Apple Store', 'electronics', 'apple-store'],
