@@ -2570,6 +2570,37 @@ export function rowWording(
   }
 }
 
+function bonusWording(
+  b: NonNullable<Recommendation['bonus']>,
+  pick: RankedCard,
+  regular: RankedCard,
+) {
+  const value = b.value === null ? '' : `, worth about ${wholeDollars(b.value)}`
+  const goal = `Spend ${money(b.remaining)} more by ${shortDate(b.deadline)} for the welcome bonus${value}.`
+  const name = regular.checkoutLabel ?? shortCardName(regular.cardName)
+  const rates = `${name} at ${returnWords(regular.effectiveReturnPct)} vs. ${returnWords(pick.effectiveReturnPct)} here`
+  const same = pick.cardId === regular.cardId
+  const tied =
+    Math.abs(pick.effectiveReturnPct - regular.effectiveReturnPct) <= EPSILON
+  const alternative = same
+    ? 'This is also the regular pick.'
+    : tied
+      ? `${name} earns the same here.`
+      : b.costHere !== null && b.costHere > 0
+        ? `With ${name} you’d earn ${money(b.costHere)} more here.`
+        : `Regular pick: ${rates}.`
+  const pace =
+    b.daysLeft >= 7
+      ? `About ${wholeDollars(b.remaining / (b.daysLeft / 7))} a week to reach the bonus.`
+      : ''
+  return {
+    lead: `${goal} ${alternative}`,
+    detail: [pace, same || tied ? alternative : `Without the bonus, ${rates}.`]
+      .filter(Boolean)
+      .join(' '),
+  }
+}
+
 export function answerWording(
   catalog: Catalog,
   answer: Recommendation | Exploration,
@@ -2581,15 +2612,30 @@ export function answerWording(
     : ranked[0]
   const row = winner && rowWording(catalog, merchant, winner)
   const conditions = row?.conditions ?? []
+  const bonus =
+    rec?.bonus && winner && ranked[0]
+      ? bonusWording(rec.bonus, winner, ranked[0])
+      : null
   return {
     conditions,
-    compact: [...conditions, ...answer.warnings],
+    compact: [
+      ...new Set(
+        [
+          rec?.creditLead?.text ?? rec?.balance?.text,
+          bonus?.lead,
+          ...conditions,
+          ...answer.warnings,
+          ...(answer.notes ?? []).slice(bonus ? 1 : 0),
+        ].filter((line): line is string => !!line),
+      ),
+    ],
     details: {
       title: 'How this is worked out',
       open: false,
       rule: row?.rule ?? [],
       evidence: row?.evidence ?? null,
       assumptions: shopperAssumptions(answer.assumptions),
+      bonus: bonus?.detail ?? null,
       threshold: rec?.sensitivity ?? null,
       confidence: rec
         ? rec.decision &&
