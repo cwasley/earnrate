@@ -51,10 +51,8 @@ export function walletApi(deps: WalletApiDeps) {
     version: '',
   }
   const ctx = makeContext(server)
-  const tools = walletHandlers(server, ctx, makeInputs(deps.catalog))
   const handlers: Record<WalletChangeName, Handler<z.ZodType>> = {
-    ...tools,
-    add_card: { ...tools.add_card, input: SyncedAdd },
+    ...walletHandlers(server, ctx, makeInputs(deps.catalog)),
     import_wallet: importHandler(deps.catalog, deps.store, ctx),
   }
 
@@ -80,7 +78,8 @@ export function walletApi(deps: WalletApiDeps) {
       }
     const { tool, input } = request.data
     const handler = handlers[tool]
-    const args = handler.input.safeParse(input ?? {})
+    const schema = tool === 'add_card' ? SyncedAdd : handler.input
+    const args = schema.safeParse(input ?? {})
     if (!args.success)
       return {
         status: 400,
