@@ -127,6 +127,34 @@ describe('the charge and the cards that funded it', () => {
     })
   })
 
+  test('a subscription reimbursement counts without a usage booking', () => {
+    const input = purchase(
+      wallet(platinum, double),
+      platinum,
+      'Walmart+',
+      12.95,
+    )
+    expect(input.booked.credits).toEqual([])
+    expect(purchaseTally(catalog, input)).toMatchObject({
+      spentCents: 1295,
+      earnedCents: 13,
+      bestCents: 13,
+      bestCardId: null,
+      skip: 'credit',
+      credits: { [platinum]: 1295 },
+    })
+  })
+
+  test('a skipped subscription credit leaves the comparison available', () => {
+    const before = wallet(
+      { id: platinum, skipped_credits: ['walmart-plus'] },
+      double,
+    )
+    expect(
+      purchaseTally(catalog, purchase(before, platinum, 'Walmart+', 12.95)),
+    ).toMatchObject({ skip: null, bestCardId: double, credits: {} })
+  })
+
   test('a stale statement credit is still known on a net charge', () => {
     const before = wallet({
       id: platinum,

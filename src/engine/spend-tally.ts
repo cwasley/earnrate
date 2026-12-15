@@ -4,6 +4,7 @@ import type { Catalog } from '../schema/catalog.ts'
 import { IsoDate } from '../schema/common.ts'
 import type { Wallet } from '../schema/wallet.ts'
 import { EPSILON, HALF_CENT } from './compare.ts'
+import { creditAt, creditDollars, tracksUse } from './credits.ts'
 import { recommend } from './recommend.ts'
 import { creditBookings, type BookedPurchase } from './record.ts'
 import type { MerchantResolution } from './types.ts'
@@ -96,12 +97,13 @@ export function purchaseTally(
   if (input.event !== 'personal' && input.event !== 'history') return null
   const { cardId, day, merchant, amount } = input
   const spentCents = cents(amount)
+  const card = catalog.cards.find((c) => c.id === cardId)
   if (
     !Number.isSafeInteger(spentCents) ||
     spentCents <= 0 ||
     merchant.input.trim() === '' ||
     !IsoDate.safeParse(day).success ||
-    !catalog.cards.some((card) => card.id === cardId)
+    !card
   )
     return null
 
@@ -119,8 +121,14 @@ export function purchaseTally(
   }
   if (input.event === 'history') return tally
   const { before, booked, date, country, payment } = input
-  if (!before.cards.some((held) => held.id === cardId)) return null
+  const held = before.cards.find((c) => c.id === cardId)
+  if (!held) return null
 
+  const paying = creditAt(catalog, card, held, merchant, date, country)
+  if (paying && !tracksUse(paying.credit)) {
+    const back = creditDollars(paying, amount) ?? 0
+    if (back > 0) tally.credits[cardId] = cents(back)
+  }
   const credits = appliedCredits(catalog, input)
   for (const credit of credits) {
     const used = cents(credit.after - credit.before)
@@ -147,7 +155,10 @@ export function purchaseTally(
   if (own?.earned == null) return tally
   tally.earnedCents = cents(own.earned)
   tally.bestCents = tally.earnedCents
-  if (credits.length > 0 || booked.stale.some((s) => s.kind === 'credit'))
+  if (
+    Object.keys(tally.credits).length > 0 ||
+    booked.stale.some((s) => s.kind === 'credit')
+  )
     tally.skip = 'credit'
   else if (booked.bonus !== null) tally.skip = 'bonus'
   else if (kind === 'unknown') tally.skip = 'unknown'
