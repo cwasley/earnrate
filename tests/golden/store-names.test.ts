@@ -47,6 +47,7 @@ const known: Case[] = [
   ['Apple Store', 'electronics', 'apple-store'],
   ['apple.com/shop', 'electronics', 'apple-store'],
   ['Apple Music', 'streaming'],
+  ['Department of Motor Vehicles', 'government'],
   ['California DMV', 'government', 'california-dmv'],
   ['CA DMV', 'government', 'california-dmv'],
   ['Cloudflare', 'software', 'cloudflare'],
@@ -73,12 +74,15 @@ describe('store names earnrate knows', () => {
     if (id) expect(r.merchantId).toBe(id)
   })
 
-  test.each(['dbrand', 'Nomad Goods'])('%s may post as electronics', (input) => {
-    expect(resolve(input)).toMatchObject({
-      channel: 'online',
-      ambiguity: { mayCodeAs: ['electronics'] },
-    })
-  })
+  test.each(['dbrand', 'Nomad Goods'])(
+    '%s may post as electronics',
+    (input) => {
+      expect(resolve(input)).toMatchObject({
+        channel: 'online',
+        ambiguity: { mayCodeAs: ['electronics'] },
+      })
+    },
+  )
 
   test.each(['Steam', 'Nintendo eShop', 'Battle.net', 'Blizzard'])(
     '%s stays in other',
@@ -91,6 +95,10 @@ describe('store names earnrate knows', () => {
     'PayPal',
     'PAYPAL *Unknown Merchant',
     'Tesla',
+    'ZZ DMV',
+    'DMV Driving School',
+    'New York DMV Cafe',
+    'Acme Department of Motor Vehicles',
     'Nomad',
     'NoMad Hotel',
     'TikTok',
@@ -100,5 +108,66 @@ describe('store names earnrate knows', () => {
     'YouTube Kids',
   ])('%s stays unknown', (input) => {
     expect(resolve(input).source).toBe('none')
+  })
+})
+
+describe('state motor vehicle offices', () => {
+  test.each([
+    ['AL', 'Alabama'],
+    ['AK', 'Alaska'],
+    ['AZ', 'Arizona'],
+    ['AR', 'Arkansas'],
+    ['CA', 'California'],
+    ['CO', 'Colorado'],
+    ['CT', 'Connecticut'],
+    ['DE', 'Delaware'],
+    ['FL', 'Florida'],
+    ['GA', 'Georgia'],
+    ['HI', 'Hawaii'],
+    ['ID', 'Idaho'],
+    ['IL', 'Illinois'],
+    ['IN', 'Indiana'],
+    ['IA', 'Iowa'],
+    ['KS', 'Kansas'],
+    ['KY', 'Kentucky'],
+    ['LA', 'Louisiana'],
+    ['ME', 'Maine'],
+    ['MD', 'Maryland'],
+    ['MA', 'Massachusetts'],
+    ['MI', 'Michigan'],
+    ['MN', 'Minnesota'],
+    ['MS', 'Mississippi'],
+    ['MO', 'Missouri'],
+    ['MT', 'Montana'],
+    ['NE', 'Nebraska'],
+    ['NV', 'Nevada'],
+    ['NH', 'New Hampshire'],
+    ['NJ', 'New Jersey'],
+    ['NM', 'New Mexico'],
+    ['NY', 'New York'],
+    ['NC', 'North Carolina'],
+    ['ND', 'North Dakota'],
+    ['OH', 'Ohio'],
+    ['OK', 'Oklahoma'],
+    ['OR', 'Oregon'],
+    ['PA', 'Pennsylvania'],
+    ['RI', 'Rhode Island'],
+    ['SC', 'South Carolina'],
+    ['SD', 'South Dakota'],
+    ['TN', 'Tennessee'],
+    ['TX', 'Texas'],
+    ['UT', 'Utah'],
+    ['VT', 'Vermont'],
+    ['VA', 'Virginia'],
+    ['WA', 'Washington'],
+    ['WV', 'West Virginia'],
+    ['WI', 'Wisconsin'],
+    ['WY', 'Wyoming'],
+  ])('%s and %s', (code, name) => {
+    for (const state of [code, name]) {
+      for (const office of ['DMV', 'Department of Motor Vehicles']) {
+        expect(resolve(`${state} ${office}`).category).toBe('government')
+      }
+    }
   })
 })
