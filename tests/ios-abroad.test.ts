@@ -24,6 +24,13 @@ test('abroad mode set by hand holds through a lookup in the U.S.; on for a trip,
   expect(saw.indexOf('byTrip = nil')).toBeGreaterThan(held)
 })
 
+test('a background Apple Pay tap follows the saved trip before capturing abroad mode', async () => {
+  const receive = body(await read('ApplePayLog.swift'), 'func receive(')
+  expect(receive).toMatch(
+    /AbroadMode\.shared\.followTrip\(\)\s+let tap = Tap\([\s\S]*?abroad: AbroadMode\.shared\.on/,
+  )
+})
+
 test('a trip turned off by hand stays off for the rest of it', async () => {
   const source = await read('Abroad.swift')
   const set = body(source, 'func set(_ next: Bool)')

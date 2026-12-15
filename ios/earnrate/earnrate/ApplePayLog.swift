@@ -197,6 +197,7 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
     // Queues the tap, and records it now if the phone is unlocked. The
     // answer is for anyone who builds their own shortcut around it.
     func receive(merchant: String?, amount: Double?, card: String?) async -> String {
+        AbroadMode.shared.followTrip()
         let tap = Tap(
             id: UUID(),
             date: .now,
