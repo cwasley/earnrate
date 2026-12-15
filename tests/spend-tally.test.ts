@@ -212,6 +212,25 @@ describe('the charge and the cards that funded it', () => {
     })
   })
 
+  test('Disney+ and Hulu share one subscription allowance for the booking month', () => {
+    const before = wallet({ id: platinum, enrolled: ['digital-entertainment'] })
+    const disney = purchase(before, platinum, 'Disney+', 20)
+    const hulu = purchase(disney.booked.wallet, platinum, 'Hulu', 20)
+    for (const input of [disney, hulu]) {
+      expect(
+        purchaseTally(catalog, { ...input, day: '2026-10-31' }),
+      ).toMatchObject({
+        skip: 'credit',
+        credits: { [platinum]: 2000 },
+        subscription: {
+          creditId: 'digital-entertainment',
+          period: '2026-11',
+          limitCents: 2500,
+        },
+      })
+    }
+  })
+
   test('a skipped subscription credit leaves the comparison available', () => {
     const before = wallet(
       { id: platinum, skipped_credits: ['walmart-plus'] },

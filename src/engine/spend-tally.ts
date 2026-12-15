@@ -4,6 +4,7 @@ import type { Catalog } from '../schema/catalog.ts'
 import { IsoDate } from '../schema/common.ts'
 import type { Wallet } from '../schema/wallet.ts'
 import { HALF_CENT } from './compare.ts'
+import { periodKey } from './periods.ts'
 import { placedPurchase, recommend } from './recommend.ts'
 import { bookPurchase, creditBookings, type BookedPurchase } from './record.ts'
 import type { MerchantResolution } from './types.ts'
@@ -49,6 +50,8 @@ export type PurchaseTally = {
   bestCardId: string | null
   skip: 'credit' | 'bonus' | 'guess' | 'unknown' | null
   credits: Record<string, number>
+  // Subscription claims share one allowance in foldTotals. Wallet usage omits them.
+  subscription?: { creditId: string; period: string; limitCents: number }
 }
 
 const cents = (dollars: number) => Math.round(dollars * 100)
@@ -124,7 +127,8 @@ export function purchaseTally(
   }
   if (input.event === 'history') return tally
   const { before, date, country, payment } = placedPurchase(input, merchant)
-  if (!before.cards.some((c) => c.id === cardId)) return null
+  const held = before.cards.find((c) => c.id === cardId)
+  if (!held) return null
 
   const { credits, progress, netCheckout } = appliedBenefits(
     catalog,
@@ -160,7 +164,19 @@ export function purchaseTally(
   if (own?.earned == null) return tally
   const best = ranked.find((r) => r.cardId === decision?.cardId)
   const back = own.credit?.dollars ?? 0
-  if (back > 0 && !own.credit?.checkout) tally.credits[cardId] ??= cents(back)
+  const credit = own.credit
+  if (credit && back > 0 && !credit.checkout) {
+    tally.credits[cardId] ??= cents(back)
+    if (card.credits.some((c) => c.id === credit.id && c.subscription)) {
+      const period = periodKey(credit.period, date, held.anniversary ?? null)
+      if (period)
+        tally.subscription = {
+          creditId: credit.id,
+          period,
+          limitCents: cents(credit.periodAmount),
+        }
+    }
+  }
   tally.earnedCents = cents(own.earned)
   tally.bestCents = tally.earnedCents
   if (afterCheckout || back > 0 || (best?.credit?.dollars ?? 0) > 0)
