@@ -362,6 +362,20 @@ describe('Easy eligibility and fixed replay', () => {
     ).toMatchObject([{ lineIndex: 0 }, { lineIndex: 3 }])
   })
 
+  test.each([
+    ['category:dining', 'category:dining'],
+    ['category:dining', 'category:gas', 'merchant:amazon'],
+  ])(
+    'rejects invalid funded exception keys for a default allocation: %j',
+    (...keys) => {
+      const p = easyProjection(catalog, wallet(visa), {
+        start,
+        lines: [category('dining'), category('gas'), named('Amazon')],
+      })
+      expect(easyAllocations(p, visa, 'default', keys)).toBeNull()
+    },
+  )
+
   test('replays both keys without broadening a merchant to its category or falling back on an unknown key', () => {
     const p = easyProjection(catalog, wallet(flex, visa), { start, lines: [] })
     const exception = {

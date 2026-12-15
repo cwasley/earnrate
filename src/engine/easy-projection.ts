@@ -113,6 +113,8 @@ export function easyAllocations(
   const candidate = candidates.find((c) => c.card.id === cardId)
   if (!candidate || (role === 'default' && !candidate.canDefault)) return null
   if (
+    exceptionKeys.length > 2 ||
+    new Set(exceptionKeys).size !== exceptionKeys.length ||
     exceptionKeys.some(
       (key) => !projection.exceptions.some((g) => g.key === key),
     )
