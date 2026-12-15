@@ -307,91 +307,6 @@ describe('subscription order and retention', () => {
     ).toEqual(fold(empty, [january, reduced, february], [], afterPruning))
   })
 
-  test('migrates v1 usage without guessing the excess above a saturated limit', () => {
-    const saved = fold(empty, [january, february], [], afterPruning)
-    const legacyExpiredThrough = '2025-01'
-    const legacy = {
-      ...saved,
-      version: 1,
-      prunedSubscriptions: [
-        { ...january.subscription, cardId: platinum, consumedCents: 1000 },
-      ],
-    }
-    expect(foldTotals(legacy, { today: afterPruning })).toEqual({
-      ok: true,
-      totals: { ...saved, legacyExpiredThrough },
-    })
-    expect(
-      foldTotals(legacy, { today: afterPruning, prior: [january] }),
-    ).toEqual({
-      ok: true,
-      totals: {
-        ...fold(empty, [february], [], afterPruning),
-        legacyExpiredThrough,
-      },
-    })
-    const saturated = {
-      ...legacy,
-      monthly: [],
-      prunedSubscriptions: [
-        { ...january.subscription, cardId: platinum, consumedCents: 2500 },
-      ],
-    }
-    const migrated = foldTotals(saturated, {
-      today: afterPruning,
-      replacement: [february],
-    })
-    if (!migrated.ok) throw new Error(migrated.problem)
-    expect(migrated.totals.version).toBe(2)
-    expect(migrated.totals.monthly[0]?.credits).toEqual({})
-    expect(
-      foldTotals(migrated.totals, { today: afterPruning, prior: [january] }),
-    ).toEqual({ ok: false, problem: 'underflow' })
-    expect(
-      foldTotals(
-        {
-          ...legacy,
-          prunedSubscriptions: [
-            { ...january.subscription, cardId: platinum, consumedCents: 2501 },
-          ],
-        },
-        { today: afterPruning },
-      ),
-    ).toEqual({ ok: false, problem: 'corrupt' })
-  })
-
-  test('v1 cannot verify an existing or late February claim against discarded January usage', () => {
-    const claim = {
-      ...february,
-      subscription: { ...february.subscription, period: '2025-01' },
-    }
-    const legacy = { ...emptyAt('2027-01'), version: 1 }
-    const migrated = foldTotals(legacy, { today: afterPruning })
-    if (!migrated.ok) throw new Error(migrated.problem)
-    const arrival = { today: afterPruning, replacement: [claim] }
-    for (const stored of [legacy, migrated.totals])
-      expect(foldTotals(stored, arrival)).toEqual({
-        ok: false,
-        problem: 'invalid',
-      })
-    const unverifiable = {
-      ...fold(empty, [claim], [], afterPruning),
-      version: 1,
-    }
-    expect(foldTotals(unverifiable, { today: afterPruning })).toEqual({
-      ok: false,
-      problem: 'corrupt',
-    })
-    expect(fold(migrated.totals, [], [], '2027-02-01')).toEqual(
-      emptyAt('2027-02'),
-    )
-    expect(
-      foldTotals(legacy, { today: afterPruning, clearAtMs: capturedAtMs }),
-    ).toEqual(
-      foldTotals(empty, { today: afterPruning, clearAtMs: capturedAtMs }),
-    )
-  })
-
   test('refuses to reopen a fully discarded allowance with a new purchase date', () => {
     const saved = fold(empty, [january, february])
     const today = '2028-07-01'
@@ -820,9 +735,15 @@ describe('recovery', () => {
         ok: false,
         problem: 'corrupt',
       })
-    expect(
-      foldTotals({ ...saved, version: 3 }, { today, clearAtMs: capturedAtMs }),
-    ).toEqual({ ok: false, problem: 'unsupported-version' })
+  })
+
+  test.each([1, 3])('refuses stored v%i totals even on Clear', (version) => {
+    const stored = { ...fold(empty, [item()]), version }
+    for (const change of [{ today }, { today, clearAtMs: capturedAtMs }])
+      expect(foldTotals(stored, change)).toEqual({
+        ok: false,
+        problem: 'unsupported-version',
+      })
   })
 
   test('rejects invalid dates, fractional cents and unsafe sums', () => {
