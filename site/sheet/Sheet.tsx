@@ -3,6 +3,7 @@ import { catalog } from 'virtual:catalog'
 import { sheetWording } from '../../src/engine/cheat-sheet.ts'
 import { localToday } from '../../src/engine/periods.ts'
 import { nearDate } from '../../src/engine/text.ts'
+import { sheetNotes } from '../app/answer-page.ts'
 import { CardArt } from '../app/CardArt.tsx'
 import {
   SheetConditions,
@@ -67,6 +68,7 @@ function Sent({ link }: { link: SheetLink }) {
     [link, today],
   )
   const { sheet } = view
+  const conditions = sheetNotes(catalog, view.rows)
   const old = ranOut(catalog, link, today)
   const add = link.wallet.cards.map((c) => `add=${c.id}`).join('&')
   return (
@@ -76,10 +78,7 @@ function Sent({ link }: { link: SheetLink }) {
           <div>
             <span class="sheet-brand">earnrate</span>
             <h1 id="sheet-title">Card cheat sheet</h1>
-            <p>
-              {sheet.quarter} · Sender’s cards · Rates only · excludes statement
-              credits
-            </p>
+            <p>{sheet.quarter} · Sender’s cards · No statement credits</p>
           </div>
           <div class="sheet-tools">
             <SheetSaveImage sheet={sheet} />
@@ -88,7 +87,7 @@ function Sent({ link }: { link: SheetLink }) {
         </div>
         {old ? <p class="sheet-old">{RAN_OUT}</p> : null}
         <ol class="sheet-rows">
-          {view.rows.map((row) => (
+          {view.rows.map((row, index) => (
             <li key={row.label}>
               <span class="sheet-label">{row.label}</span>
               <span class="sheet-card">
@@ -109,7 +108,7 @@ function Sent({ link }: { link: SheetLink }) {
                   ? ''
                   : rowReturnText(row.effectiveReturnPct, row.brandOnly)}
               </span>
-              <SheetConditions row={row} />
+              <SheetConditions text={conditions[index]} />
             </li>
           ))}
         </ol>

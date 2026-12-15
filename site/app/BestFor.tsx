@@ -72,6 +72,7 @@ import {
 import { Protections } from './Protections.tsx'
 import {
   answerPage,
+  rowConditions,
   answeredAbroad,
   underHeading,
   type AnswerPage,
@@ -161,7 +162,11 @@ function CardRow({
   notes?: string[]
 }) {
   const upgrade = membershipUpgrade(entry.withMembership)
-  const { conditions } = rowWording(catalog, answer.merchant, entry)
+  const conditions = rowConditions(
+    entry,
+    rowWording(catalog, answer.merchant, entry).conditions,
+    answer.assumptions,
+  )
   return (
     <li class="result" data-held={held ? '' : undefined}>
       <div class="result-top">
@@ -552,9 +557,6 @@ export function BestFor({
   const notes = answer
     ? [
         ...(asked.problem === null ? [] : [asked.problem]),
-        ...(!hasCards && result && !result.filtered && !noteOnly(result)
-          ? ['Every personal card.']
-          : []),
         ...underHeading(catalog, answer),
       ]
     : []
@@ -562,7 +564,7 @@ export function BestFor({
   const headingText = answer
     ? noteOnly(answer)
       ? capitalize(title(answer.merchant))
-      : `${yours ? 'Best of your cards' : 'Best cards'} for ${title(answer.merchant)}`
+      : `${yours ? 'Best of your cards' : !hasCards && result && !result.filtered ? 'Best of all personal cards' : 'Best cards'} for ${title(answer.merchant)}`
     : ''
   const kinds = answer ? (
     <PlaceKinds

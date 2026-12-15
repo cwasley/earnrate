@@ -1,6 +1,6 @@
 import { sheetWording } from '../src/engine/cheat-sheet.ts'
 import { readFileSync } from 'node:fs'
-import { expect, test } from 'vitest'
+import { assert, expect, test } from 'vitest'
 
 import { loadCatalog } from '../src/data/load.ts'
 import { recommend } from '../src/engine/recommend.ts'
@@ -12,6 +12,7 @@ import {
   billExplanation,
   walletRows,
   sheetConditions,
+  sheetNotes,
 } from '../site/app/answer-page.ts'
 
 const source = (name: string) => readFileSync(`site/${name}.tsx`, 'utf8')
@@ -128,6 +129,71 @@ test('a sheet rate keeps its cap and booking route without a warning note', asyn
   }
   for (const page of ['app/MyWallet', 'sheet/Sheet']) {
     expect(source(page)).toContain('view.rows')
-    expect(source(page)).toContain('<SheetConditions row={row} />')
+    expect(source(page)).toContain(
+      '<SheetConditions text={conditions[index]} />',
+    )
   }
+})
+
+test('sheet rows show booking and limits once, with full terms in the rule', async () => {
+  const catalog = await loadCatalog()
+  const { rows } = sheetWording(
+    catalog,
+    WalletSchema.parse({
+      cards: [{ id: 'amex-gold' }, { id: 'citi-double-cash' }],
+    }),
+    '2026-12-15',
+  )
+  const hotels = rows.find((row) => row.label === 'Hotels')
+  assert(hotels)
+  expect(sheetConditions(hotels)).toBe(hotels.note)
+  const groceries = rows.find((row) => row.label === 'Groceries')
+  assert(groceries)
+  expect(sheetConditions(groceries)).toMatch(/calendar year/)
+  expect(sheetConditions(groceries)).not.toContain('Superstores')
+  expect(groceries.rule.join(' ')).toContain('Superstores')
+})
+
+test('a wallet pick keeps activation, cap and deadline without repeating bank rules', async () => {
+  const catalog = await loadCatalog()
+  const merchant = 'Whole Foods'
+  const rec = recommend(
+    catalog,
+    WalletSchema.parse({
+      cards: [
+        { id: 'chase-freedom-flex', activated: ['q4-2026-dining'] },
+        { id: 'amex-gold' },
+      ],
+    }),
+    {
+      merchant,
+      amount: null,
+      channel: null,
+      date: '2026-12-15',
+      country: 'US',
+    },
+    resolvePlace(catalog, merchant, null),
+  )
+  const { view, notes } = walletRows(catalog, rec)
+  expect(view.conditions.join(' ')).toMatch(/Activated.*1,500.*Dec 31/)
+  expect([...notes, ...view.conditions].join(' ')).not.toContain(
+    'warehouse clubs',
+  )
+  expect(view.details.rule.join(' ')).toContain('warehouse clubs')
+})
+
+test('one activation covers both rows sharing a rotating cap', async () => {
+  const catalog = await loadCatalog()
+  const { rows } = sheetWording(
+    catalog,
+    WalletSchema.parse({
+      cards: [{ id: 'chase-freedom-flex', activated: ['q4-2026-dining'] }],
+    }),
+    '2026-12-15',
+  )
+  const notes = sheetNotes(catalog, rows.slice(0, 2))
+  expect(notes[0]).toBe('')
+  expect(notes[1]).toMatch(/Groceries.*Dining.*1,500.*Dec 31/)
+  expect(notes.join(' ')).not.toContain('Requires activation')
+  expect(sheetNotes(catalog, rows.slice(0, 1))[0]).toContain('1,500')
 })

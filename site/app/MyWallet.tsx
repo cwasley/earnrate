@@ -72,6 +72,7 @@ import { SPENDING_KEY, type Row } from './spending-rows.ts'
 import { onWalletSaved } from './wallet-events.ts'
 import { savedRows } from '../rate/source.ts'
 import type { ScoreRank } from '../../src/engine/wallet-score.ts'
+import { sheetNotes } from './answer-page.ts'
 import { sheetMembershipNotes } from './sheet-notes.ts'
 import {
   cardCount,
@@ -173,6 +174,8 @@ function WalletOverview({ wallet }: { wallet: Wallet }) {
     [sheet, wallet],
   )
   const send = useSheetSend(wallet)
+  const rows = expanded ? view.rows : view.rows.slice(0, SHEET_SHOWN)
+  const conditions = sheetNotes(catalog, rows)
   useEffect(() => {
     track('cheat-sheet')
   }, [])
@@ -186,14 +189,14 @@ function WalletOverview({ wallet }: { wallet: Wallet }) {
       >
         {send.button ? (
           <div class="sheet-sent">
-            <SheetNotice />
+            <SheetNotice compact />
           </div>
         ) : null}
         <div class="sheet-head">
           <div>
             <span class="sheet-brand">earnrate</span>
             <h3 id="sheet-title">Cheat sheet</h3>
-            <p>{view.subtitle}</p>
+            <p>{sheet.quarter} · Your cards · No statement credits</p>
           </div>
           <div class="sheet-tools">
             {send.button}
@@ -204,39 +207,35 @@ function WalletOverview({ wallet }: { wallet: Wallet }) {
         {send.status}
         {view.bonus && <p class="sheet-sent">{view.bonus}</p>}
         <ol class="sheet-rows">
-          {(expanded ? view.rows : view.rows.slice(0, SHEET_SHOWN)).map(
-            (row) => {
-              const held = wallet.cards.find((c) => c.id === row.cardId)
-              return (
-                <li key={row.label}>
-                  <span class="sheet-label">
-                    {row.label === ABROAD_ROW ? (
-                      <a href="/abroad">{row.label}</a>
-                    ) : (
-                      row.label
-                    )}
+          {rows.map((row, index) => {
+            const held = wallet.cards.find((c) => c.id === row.cardId)
+            return (
+              <li key={row.label}>
+                <span class="sheet-label">
+                  {row.label === ABROAD_ROW ? (
+                    <a href="/abroad">{row.label}</a>
+                  ) : (
+                    row.label
+                  )}
+                </span>
+                <span class="sheet-card">
+                  {held ? <CardArt id={held.id} width={30} /> : null}
+                  <span class="sheet-card-name">
+                    {held ? shortName(held.id) : 'None of your cards'}
                   </span>
-                  <span class="sheet-card">
-                    {held ? <CardArt id={held.id} width={30} /> : null}
-                    <span class="sheet-card-name">
-                      {held ? shortName(held.id) : 'None of your cards'}
-                    </span>
-                  </span>
-                  <span
-                    class="sheet-rate"
-                    data-cost={
-                      (row.effectiveReturnPct ?? 0) < 0 ? '' : undefined
-                    }
-                  >
-                    {row.effectiveReturnPct === null
-                      ? ''
-                      : rowReturnText(row.effectiveReturnPct, row.brandOnly)}
-                  </span>
-                  <SheetConditions row={row} />
-                </li>
-              )
-            },
-          )}
+                </span>
+                <span
+                  class="sheet-rate"
+                  data-cost={(row.effectiveReturnPct ?? 0) < 0 ? '' : undefined}
+                >
+                  {row.effectiveReturnPct === null
+                    ? ''
+                    : rowReturnText(row.effectiveReturnPct, row.brandOnly)}
+                </span>
+                <SheetConditions text={conditions[index]} />
+              </li>
+            )
+          })}
         </ol>
         {view.rows.length > SHEET_SHOWN && (
           <button

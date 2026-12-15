@@ -35,6 +35,7 @@ import type { PaymentMethod } from '../../src/schema/card.ts'
 import type { Wallet } from '../../src/schema/wallet.ts'
 import {
   foldedAssumptions,
+  rowConditions,
   walletRows,
   verdictReminder,
 } from './answer-page.ts'
@@ -269,15 +270,18 @@ export function WalletAnswer({
       {top?.credit && !lead && !top.credit.dollars && (
         <p class="upgrade">{creditShort(top.credit, top.credit.dollars)}</p>
       )}
-      {view.conditions
-        .filter((line) => line !== top?.reminder)
-        .map((line) => (
-          <p class="small" key={line}>
-            {top?.warnings.includes(line)
-              ? rowWarning(line, top.effectiveReturnPct)
-              : line}
-          </p>
-        ))}
+      {view.conditions.some((line) => line !== top?.reminder) && (
+        <p class="small">
+          {view.conditions
+            .filter((line) => line !== top?.reminder)
+            .map((line) =>
+              top?.warnings.includes(line)
+                ? rowWarning(line, top.effectiveReturnPct)
+                : line,
+            )
+            .join(' ')}
+        </p>
+      )}
       {rec.perks.map((p) => (
         <p class="muted" key={p.perkId}>
           {p.text}
@@ -314,7 +318,7 @@ export function WalletAnswer({
           return (
             <li class="result" key={r.cardId}>
               <div class="result-top">
-                <span class="rank">{rank}</span>
+                <span class="rank">{rank + (top ? 1 : 0)}</span>
                 <CardArt id={r.cardId} />
                 <div class="result-name">
                   <strong>{shortName(r.cardId)}</strong>
@@ -337,7 +341,11 @@ export function WalletAnswer({
                   </span>
                 )}
               </div>
-              {rowWording(catalog, rec.merchant, r).conditions.map((line) => (
+              {rowConditions(
+                r,
+                rowWording(catalog, rec.merchant, r).conditions,
+                rec.assumptions,
+              ).map((line) => (
                 <p class="small" key={line}>
                   {r.warnings.includes(line)
                     ? rowWarning(line, r.effectiveReturnPct)

@@ -4,7 +4,6 @@ import type { CheatSheet, sheetWording } from '../../src/engine/cheat-sheet.ts'
 import { localToday } from '../../src/engine/periods.ts'
 import type { Wallet } from '../../src/schema/wallet.ts'
 import { encodeSheet, sendable } from '../sheet/link.ts'
-import { sheetConditions } from './answer-page.ts'
 import { rowReturnText, shortName } from './format.ts'
 import { passForm, PASS_NOTE, PASS_URL } from './pass-request.ts'
 import { passDiffers, PASS_VALUES_NOTE } from './pass-values.ts'
@@ -80,15 +79,26 @@ export function SheetSaveImage({ sheet }: { sheet: CheatSheet }) {
   )
 }
 
-export function SheetNotice() {
-  return (
+export function SheetNotice({ compact = false }: { compact?: boolean }) {
+  const notice = (
     <p class="small">
       {
         'Anyone with the link can see the cards, picks, activations and any memberships or point values included. No card numbers or spending.'
       }{' '}
-      Your browser works out the sheet locally. Opening the link sends none of
-      those details to the server.
+      {!compact &&
+        'Calculated in your browser. No sheet details go to our server.'}
     </p>
+  )
+  return compact ? (
+    <details class="small">
+      <summary>
+        Anyone with the link can see this sheet. Calculated locally. No data
+        sent to us.
+      </summary>
+      {notice}
+    </details>
+  ) : (
+    notice
   )
 }
 
@@ -198,12 +208,7 @@ export function SheetDetails({
   )
 }
 
-export function SheetConditions({
-  row,
-}: {
-  row: ReturnType<typeof sheetWording>['rows'][number]
-}) {
-  const text = sheetConditions(row)
+export function SheetConditions({ text }: { text: string | undefined }) {
   return text ? (
     <span class="row-note" style={{ gridColumn: '1 / -1' }}>
       {text}
