@@ -79,6 +79,18 @@ export function SheetSaveImage({ sheet }: { sheet: CheatSheet }) {
   )
 }
 
+export function SheetNotice() {
+  return (
+    <p class="small">
+      {
+        'Anyone with the link can see the cards, picks, activations and any memberships or point values included. No card numbers or spending.'
+      }{' '}
+      Your browser works out the sheet locally. Opening the link sends none of
+      those details to the server.
+    </p>
+  )
+}
+
 // Sends a link that opens this sheet on another phone (/sheet), through the
 // share sheet where there is one, or copied. The link is made from the
 // wallet only when pressed, and holds what site/sheet/link.ts says.

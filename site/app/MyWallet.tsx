@@ -54,7 +54,12 @@ import { MonthPick } from './MonthPick.tsx'
 import { track } from './track.ts'
 import { highestTier, oneTierEach } from './tiers.ts'
 import { tierGroups } from '../../src/engine/memberships.ts'
-import { SheetSaveImage, useSheetSend, WalletPass } from './CheatSheetParts.tsx'
+import {
+  SheetNotice,
+  SheetSaveImage,
+  useSheetSend,
+  WalletPass,
+} from './CheatSheetParts.tsx'
 import { savedSpending } from './saved-spending.ts'
 import { ScoreBadge } from './ScoreBadge.tsx'
 import { badgeWaits, jobKey, scoreJob, scoreSpending } from './score-job.ts'
@@ -177,6 +182,7 @@ function WalletOverview({ wallet }: { wallet: Wallet }) {
         id="cheat-sheet"
         aria-labelledby="sheet-title"
       >
+        {send.button ? <SheetNotice /> : null}
         <div class="sheet-head">
           <div>
             <span class="sheet-brand">earnrate</span>

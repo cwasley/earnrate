@@ -4,7 +4,11 @@ import { cheatSheet } from '../../src/engine/cheat-sheet.ts'
 import { localToday } from '../../src/engine/periods.ts'
 import { nearDate } from '../../src/engine/text.ts'
 import { CardArt } from '../app/CardArt.tsx'
-import { SheetSaveImage, WalletPass } from '../app/CheatSheetParts.tsx'
+import {
+  SheetNotice,
+  SheetSaveImage,
+  WalletPass,
+} from '../app/CheatSheetParts.tsx'
 import { rowReturnText, sheetNote, shortName } from '../app/format.ts'
 import { Logo } from '../app/Logo.tsx'
 import { track } from '../app/track.ts'
@@ -122,14 +126,14 @@ function Sent({ link }: { link: SheetLink }) {
         <p class="small muted">
           Sent {nearDate(link.made, today)}. Nothing here is saved.
         </p>
+        <SheetNotice />
+        <p class="small muted">
+          Opening it doesn't read or change anything saved here.
+        </p>
         <details class="small sheet-holds">
-          <summary>What the link holds</summary>
+          <summary>Where the details are</summary>
           <p class="muted">
-            Their cards by product, their category picks and activations, and
-            any memberships or point values that change the sheet: no card
-            numbers or spending. It's all in the address after the #, which
-            browsers don't send to a server, and the sheet is worked out in your
-            browser. Opening it doesn't read or change anything saved here.{' '}
+            They're in the address after the #.{' '}
             <a href="/privacy#sheet-links">More on sheet links</a>.
           </p>
         </details>
