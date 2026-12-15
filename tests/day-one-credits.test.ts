@@ -127,13 +127,14 @@ test('paid trial and final payout are shown until expiration', () => {
 
 test('a welcome offer counts through its last day and a saved bonus still counts afterward', () => {
   const id = 'amex-hilton-honors'
-  const card = catalog.cards.find((c) => c.id === id)!
+  const card = catalog.cards.find((c) => c.id === id)
+  if (!card?.welcome_offer) throw new Error('Expected a welcome offer')
   const dated = {
     ...catalog,
     cards: [
       {
         ...card,
-        welcome_offer: { ...card.welcome_offer!, valid_to: '2027-01-13' },
+        welcome_offer: { ...card.welcome_offer, valid_to: '2027-01-13' },
       },
     ],
   }
