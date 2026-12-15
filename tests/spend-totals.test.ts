@@ -309,6 +309,7 @@ describe('subscription order and retention', () => {
 
   test('migrates v1 usage without guessing the excess above a saturated limit', () => {
     const saved = fold(empty, [january, february], [], afterPruning)
+    const legacyExpiredThrough = '2025-01'
     const legacy = {
       ...saved,
       version: 1,
@@ -318,11 +319,17 @@ describe('subscription order and retention', () => {
     }
     expect(foldTotals(legacy, { today: afterPruning })).toEqual({
       ok: true,
-      totals: saved,
+      totals: { ...saved, legacyExpiredThrough },
     })
     expect(
       foldTotals(legacy, { today: afterPruning, prior: [january] }),
-    ).toEqual({ ok: true, totals: fold(empty, [february], [], afterPruning) })
+    ).toEqual({
+      ok: true,
+      totals: {
+        ...fold(empty, [february], [], afterPruning),
+        legacyExpiredThrough,
+      },
+    })
     const saturated = {
       ...legacy,
       monthly: [],
@@ -351,6 +358,38 @@ describe('subscription order and retention', () => {
         { today: afterPruning },
       ),
     ).toEqual({ ok: false, problem: 'corrupt' })
+  })
+
+  test('v1 cannot verify an existing or late February claim against discarded January usage', () => {
+    const claim = {
+      ...february,
+      subscription: { ...february.subscription, period: '2025-01' },
+    }
+    const legacy = { ...emptyAt('2027-01'), version: 1 }
+    const migrated = foldTotals(legacy, { today: afterPruning })
+    if (!migrated.ok) throw new Error(migrated.problem)
+    const arrival = { today: afterPruning, replacement: [claim] }
+    for (const stored of [legacy, migrated.totals])
+      expect(foldTotals(stored, arrival)).toEqual({
+        ok: false,
+        problem: 'invalid',
+      })
+    const unverifiable = {
+      ...fold(empty, [claim], [], afterPruning),
+      version: 1,
+    }
+    expect(foldTotals(unverifiable, { today: afterPruning })).toEqual({
+      ok: false,
+      problem: 'corrupt',
+    })
+    expect(fold(migrated.totals, [], [], '2027-02-01')).toEqual(
+      emptyAt('2027-02'),
+    )
+    expect(
+      foldTotals(legacy, { today: afterPruning, clearAtMs: capturedAtMs }),
+    ).toEqual(
+      foldTotals(empty, { today: afterPruning, clearAtMs: capturedAtMs }),
+    )
   })
 
   test('refuses to reopen a fully discarded allowance with a new purchase date', () => {

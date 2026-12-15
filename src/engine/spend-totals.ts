@@ -100,10 +100,11 @@ const aggregate = z.strictObject({
   monthly: z.array(monthly),
   daily: z.array(daily),
   retentionMonth: YearMonth.optional(),
+  legacyExpiredThrough: YearMonth.optional(),
   prunedSubscriptions: z.array(prunedSubscription).optional(),
 })
 
-const legacy = aggregate.extend({
+const legacy = aggregate.omit({ legacyExpiredThrough: true }).extend({
   version: z.literal(1),
   prunedSubscriptions: z
     .array(
@@ -122,6 +123,8 @@ function migrate(totals: z.infer<typeof storedTotals>): SpendTotals {
   if (totals.version === 2) return totals
   const { prunedSubscriptions, ...rest } = totals
   const result: SpendTotals = { ...rest, version: 2 }
+  if (totals.retentionMonth)
+    result.legacyExpiredThrough = addMonthsTo(totals.retentionMonth, -24)
   if (prunedSubscriptions)
     result.prunedSubscriptions = prunedSubscriptions.map(
       ({ consumedCents, ...sub }) => ({
@@ -465,6 +468,7 @@ export function foldTotals(stored: unknown, change: Change): Result {
     if (!Number.isSafeInteger(totals.generation + 1))
       return { ok: false, problem: 'overflow' }
     delete totals.prunedSubscriptions
+    delete totals.legacyExpiredThrough
     return {
       ok: true,
       totals: {
@@ -485,6 +489,15 @@ export function foldTotals(stored: unknown, change: Change): Result {
       .filter((r) => r.month >= firstMonth)
       .map((r) => [monthKey(r), r]),
   )
+  // V1 discarded usage one month earlier, even for periods with live claims.
+  // A missing balance in that gap cannot establish a full allowance.
+  const { legacyExpiredThrough } = totals
+  if (legacyExpiredThrough)
+    for (const row of months.values())
+      if (
+        row.subscriptions.some((sub) => lastMonth(sub) <= legacyExpiredThrough)
+      )
+        return { ok: false, problem: 'corrupt' }
   const days = new Map(
     totals.daily
       .filter((r) => monthOf(r.day) >= firstDaily)
@@ -494,6 +507,8 @@ export function foldTotals(stored: unknown, change: Change): Result {
   // can only carry it forward while a retained claim still links to it.
   const previousClaims = referencedPeriods(totals.monthly)
   const firstPeriod = addMonthsTo(retentionMonth, -24)
+  if (legacyExpiredThrough && legacyExpiredThrough < firstPeriod)
+    delete totals.legacyExpiredThrough
   const future = new Map<string, number>()
   for (const [batch, sign] of [
     [prior, -1],
@@ -537,9 +552,11 @@ export function foldTotals(stored: unknown, change: Change): Result {
       if (
         sign > 0 &&
         c.subscription &&
-        previousPeriod &&
-        lastMonth(c.subscription) < previousPeriod &&
-        !previousClaims.has(creditKey(cardId, c.subscription))
+        ((legacyExpiredThrough &&
+          lastMonth(c.subscription) <= legacyExpiredThrough) ||
+          (previousPeriod &&
+            lastMonth(c.subscription) < previousPeriod &&
+            !previousClaims.has(creditKey(cardId, c.subscription))))
       )
         return { ok: false, problem: 'invalid' }
       const base = { cardId, count: 0, earnedCents: 0, unavailable: 0 }
