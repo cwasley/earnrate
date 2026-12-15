@@ -96,9 +96,8 @@ describe("the home page's first paint", () => {
   })
 
   test('wallet outlines show Plans and the saved sheet starts collapsed', () => {
-    const [saved, empty] = html
-      .split('data-frame="wallet">')[1]!
-      .split('data-frame="wallet-empty">')
+    const walletFrames = html.split('data-frame="wallet">')[1] ?? ''
+    const [saved, empty] = walletFrames.split('data-frame="wallet-empty">')
     expect(saved).toMatch(
       /wallet-overview">\s*<section class="panel wallet-plans"/,
     )
