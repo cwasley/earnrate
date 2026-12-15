@@ -220,6 +220,9 @@ function lastMonth({ period, endMonth }: z.infer<typeof subscription>) {
   return period
 }
 
+const claimPosition = (day: string, order: number, sequence: number) =>
+  [day, order, sequence].join('/')
+
 const byDay = byKey<Claim>((c) => c.day)
 function compareClaims(a: Claim, b: Claim) {
   return byDay(a, b) || a.order - b.order || a.sequence - b.sequence
@@ -269,7 +272,7 @@ function allocateClaims(
   claims.sort((a, b) => compareClaims(a.claim, b.claim))
   const seen = new Set<string>()
   for (const { row, claim } of claims) {
-    const position = [claim.day, claim.order, claim.sequence].join('/')
+    const position = claimPosition(claim.day, claim.order, claim.sequence)
     if (
       seen.has(position) ||
       monthOf(claim.day) !== row.month ||
@@ -454,7 +457,14 @@ export function foldTotals(stored: unknown, change: Change): Result {
   // A fully retired period has no evidence of earlier use. A date edit
   // can only carry it forward while a retained claim still links to it.
   const previousClaims = referencedPeriods(totals.monthly)
-  const firstPeriod = addMonthsTo(retentionMonth, -24)
+  function retired(cardId: string, sub: z.infer<typeof subscription>) {
+    return (
+      previousPeriod !== undefined &&
+      lastMonth(sub) < previousPeriod &&
+      !previousClaims.has(creditKey(cardId, sub))
+    )
+  }
+  const deducted = new Set<string>()
   const future = new Map<string, number>()
   for (const [batch, sign] of [
     [prior, -1],
@@ -469,21 +479,20 @@ export function foldTotals(stored: unknown, change: Change): Result {
       const { day, cardId, kind } = c
       const month = monthOf(day)
       if (month > retentionMonth) return { ok: false, problem: 'invalid' }
+      const position = claimPosition(day, c.capturedAtMs, c.sequence)
       if (month > current) {
-        const capture = [day, c.capturedAtMs, c.sequence].join('/')
-        const count = future.get(capture) ?? 0
+        const count = future.get(position) ?? 0
         if (sign > 0 && !count) return { ok: false, problem: 'invalid' }
-        future.set(capture, count - sign)
+        future.set(position, count - sign)
       }
       if (month < firstMonth) {
         const sub = c.subscription
         if (!sub) continue
-        if (
-          sign < 0 &&
-          lastMonth(sub) < firstPeriod &&
-          !expired.has(creditKey(cardId, sub))
-        )
-          continue
+        if (sign < 0) {
+          if (deducted.has(position)) return { ok: false, problem: 'underflow' }
+          deducted.add(position)
+          if (retired(cardId, sub)) continue
+        }
         if (
           adjustClaims(
             expired,
@@ -495,13 +504,7 @@ export function foldTotals(stored: unknown, change: Change): Result {
           return { ok: false, problem }
         continue
       }
-      if (
-        sign > 0 &&
-        c.subscription &&
-        previousPeriod &&
-        lastMonth(c.subscription) < previousPeriod &&
-        !previousClaims.has(creditKey(cardId, c.subscription))
-      )
+      if (sign > 0 && c.subscription && retired(cardId, c.subscription))
         return { ok: false, problem: 'invalid' }
       const base = { cardId, count: 0, earnedCents: 0, unavailable: 0 }
       const key = monthKey({ month, cardId, kind })
@@ -543,6 +546,7 @@ export function foldTotals(stored: unknown, change: Change): Result {
   for (const row of totals.monthly) row.subscriptions.sort(compareClaims)
   // A captured day can fall in the month after booking. Keep room for
   // late arrivals across that boundary and for any surviving dated edits.
+  const firstPeriod = addMonthsTo(retentionMonth, -24)
   const referenced = referencedPeriods(totals.monthly)
   for (const [key, entry] of expired)
     if (lastMonth(entry) < firstPeriod && !referenced.has(key))

@@ -22,19 +22,24 @@ const monthOf = (day: string) => day.slice(0, 7)
 const monthIndex = (day: string) =>
   (Number(day.slice(0, 4)) - 2024) * 12 + Number(day.slice(5, 7)) - 1
 
-type Step = { today: string; id?: number; capture?: boolean; next?: Purchase }
+type Step = { today: string; prior?: Purchase[]; next?: Purchase }
+type History = { live: Purchase[]; high: number }
 
 function endOf(period: string) {
   return monthIndex(period.length === 4 ? period + '-12' : period)
 }
 
+function sameAllowance(a: Purchase, b: Purchase) {
+  return (
+    a.cardId === b.cardId &&
+    a.subscription?.creditId === b.subscription?.creditId &&
+    a.subscription?.period === b.subscription?.period
+  )
+}
+
 function referenced(live: Purchase[], high: number, purchase: Purchase) {
   return live.some(
-    (c) =>
-      monthIndex(c.day) > high - 24 &&
-      c.cardId === purchase.cardId &&
-      c.subscription?.creditId === purchase.subscription?.creditId &&
-      c.subscription?.period === purchase.subscription?.period,
+    (c) => monthIndex(c.day) > high - 24 && sameAllowance(c, purchase),
   )
 }
 
@@ -146,37 +151,46 @@ function replay(live: Purchase[], high: number): SpendTotals {
   return result
 }
 
+function advance({ live, high }: History, { today, prior = [], next }: Step) {
+  const updated = live.slice()
+  for (const purchase of prior) {
+    const index = updated.findIndex((c) => isDeepStrictEqual(c, purchase))
+    if (index < 0) return 'underflow'
+    updated.splice(index, 1)
+  }
+  const current = monthIndex(today)
+  const latest = Math.max(high, current)
+  if (next) {
+    if (
+      (monthIndex(next.day) > current && next.day !== prior[0]?.day) ||
+      (next.subscription &&
+        monthIndex(next.day) > latest - 24 &&
+        endOf(next.subscription.period) < high - 24 &&
+        !referenced(live, high, next))
+    )
+      return 'invalid'
+    updated.push(next)
+  }
+  return { live: updated, high: latest }
+}
+
 function compare(steps: Step[]) {
-  const live = new Map<number, Purchase>()
+  let history: History = { live: [], high: -Infinity }
   let stored = empty
-  let high = -Infinity
-  for (const { today, id, capture, next } of steps) {
-    const prior = id === undefined ? undefined : live.get(id)
-    if (id !== undefined && !capture && !prior) continue
-    const current = monthIndex(today)
-    const refused =
-      next &&
-      ((monthIndex(next.day) > current && next.day !== prior?.day) ||
-        (next.subscription &&
-          monthIndex(next.day) > Math.max(high, current) - 24 &&
-          endOf(next.subscription.period) < high - 24 &&
-          !referenced([...live.values()], high, next)))
+  for (const step of steps) {
+    const result = advance(history, step)
     const actual = foldTotals(stored, {
-      today,
-      prior: prior ? [prior] : [],
-      replacement: next ? [next] : [],
+      today: step.today,
+      prior: step.prior ?? [],
+      replacement: step.next ? [step.next] : [],
     })
-    if (refused) {
-      if (actual.ok || actual.problem !== 'invalid')
-        return { actual, expected: { ok: false, problem: 'invalid' } }
+    if (typeof result === 'string') {
+      if (actual.ok || actual.problem !== result)
+        return { actual, expected: { ok: false, problem: result } }
       continue
     }
-    high = Math.max(high, current)
-    if (id !== undefined) {
-      if (next) live.set(id, next)
-      else live.delete(id)
-    }
-    const expected = replay([...live.values()], high)
+    history = result
+    const expected = replay(history.live, history.high)
     if (!actual.ok || !isDeepStrictEqual(actual.totals, expected))
       return { actual, expected: { ok: true, totals: expected } }
     stored = actual.totals
@@ -193,6 +207,9 @@ function run(steps: Step[]) {
 
 function shrink(steps: Step[]) {
   for (let i = steps.length - 1; i >= 0; i--) {
+    const next = steps[i]?.next
+    if (next && steps.slice(i + 1).some((step) => step.prior?.includes(next)))
+      continue
     const shorter = steps.toSpliced(i, 1)
     if (run(shorter)) steps = shorter
   }
@@ -213,11 +230,17 @@ function generate(seed: number) {
     return chosen
   }
   const steps: Step[] = []
-  const live = new Map<number, Purchase>()
+  let history: History = { live: [], high: -Infinity }
   let month = roll(12)
   let today = date(month)
   let instant = 100
   let sequence = 0
+
+  function add(step: Step) {
+    steps.push(step)
+    const result = advance(history, step)
+    if (typeof result !== 'string') history = result
+  }
 
   function buy(day: string, original?: Purchase) {
     if (!original && roll(3) === 0) {
@@ -261,20 +284,16 @@ function generate(seed: number) {
     return c
   }
   function capture(day: string) {
-    const id = steps.length
-    const next = buy(day)
-    steps.push({ today, id, capture: true, next })
-    live.set(id, next)
+    add({ today, next: buy(day) })
   }
   function change() {
-    if (!live.size || roll(5) < 2) {
+    if (!history.live.length || roll(5) < 2) {
       capture(date(month - pick(0, 0, 1, 12, 23, 24), pick(1, 1, 12, 28)))
       return
     }
-    const [id, prior] = pick(...live.entries())
+    const prior = pick(...history.live)
     if (!roll(4)) {
-      steps.push({ today, id })
-      live.delete(id)
+      add({ today, prior: [prior] })
       return
     }
     const day = pick(
@@ -287,11 +306,16 @@ function generate(seed: number) {
     const next = roll(3)
       ? buy(day, prior)
       : { ...prior, day, kind: pick('other', 'streaming') }
-    steps.push({ today, id, next })
-    if (next.day === prior.day || monthOf(next.day) <= monthOf(today))
-      live.set(id, next)
+    add({ today, prior: [prior], next })
   }
   for (let i = 0; i < 3; i++) capture(today)
+  const claims = history.live.filter((c) => c.subscription)
+  if (claims.length) {
+    const claim = pick(...claims)
+    add({ today, prior: [{ ...claim, capturedAtMs: instant + 1 }] })
+    add({ today, prior: [{ ...claim, sequence: steps.length }] })
+    add({ today, prior: [claim, claim], next: claim })
+  }
   change()
   month++
   today = date(month)
@@ -303,14 +327,27 @@ function generate(seed: number) {
   change()
   month++
   today = date(month)
-  steps.push({ today })
+  add({ today })
   for (let i = 0; i < 4; i++) change()
+  const pruned = history.live.filter((c) => monthIndex(c.day) <= month - 24)
+  for (const c of history.live) {
+    if (!c.subscription) continue
+    if (pruned.includes(c)) {
+      add({ today, prior: [c, c], next: c })
+    } else if (
+      endOf(c.subscription.period) < month - 24 &&
+      !pruned.some((other) => sameAllowance(c, other))
+    ) {
+      const missing = { ...c, day: date(month - 25), capturedAtMs: instant + 1 }
+      add({ today, prior: [missing] })
+    }
+  }
   today = pick(date(month, 0), date(month - 1))
-  steps.push({ today })
+  add({ today })
   change()
   month += 14 + roll(14)
   today = date(month)
-  steps.push({ today })
+  add({ today })
   change()
   change()
   return steps

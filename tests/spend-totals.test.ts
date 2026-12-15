@@ -271,6 +271,28 @@ describe('subscription order and retention', () => {
     expect(fold(moved, [], [], '2027-02-01')).toEqual(moved)
   })
 
+  test('cannot deduct a pruned claim twice while a later edit still references its period', () => {
+    const subscription = {
+      creditId: 'monthly',
+      period: '2025-01',
+      limitCents: 2500,
+    }
+    const first = { ...january, subscription }
+    const march = { ...february, day: '2025-03-01', sequence: 1, subscription }
+    const today = '2027-02-01'
+    const saved = fold(fold(empty, [first, march]), [], [], today)
+    expect(credits(saved)).toEqual({ streaming: 1500 })
+    expect(
+      foldTotals(saved, { today, prior: [first, first], replacement: [first] }),
+    ).toEqual({ ok: false, problem: 'underflow' })
+    const undone = fold(saved, [], [first], today)
+    expect(credits(undone)).toEqual({ streaming: 2000 })
+    expect(foldTotals(undone, { today, prior: [first] })).toEqual({
+      ok: false,
+      problem: 'underflow',
+    })
+  })
+
   test('moving a pruned January purchase into February consumes its allowance once', () => {
     const subscription = {
       creditId: 'monthly',
