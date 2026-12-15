@@ -1,0 +1,370 @@
+import { expect, test } from 'vitest'
+import { loadCatalog } from '../../src/data/load.ts'
+import { EPSILON } from '../../src/engine/compare.ts'
+import { recommend } from '../../src/engine/recommend.ts'
+import type { Purchase } from '../../src/engine/types.ts'
+import {
+  comparisonWallet,
+  whoPays,
+  type WhoPaysBill,
+} from '../../src/engine/who-pays.ts'
+import { resolvePlace } from '../../src/merchants/resolve.ts'
+import { WalletSchema, type Wallet } from '../../src/schema/wallet.ts'
+
+const catalog = await loadCatalog()
+const today = '2026-12-08'
+const savor = 'capital-one-savor'
+const active = 'wells-fargo-active-cash'
+const double = 'citi-double-cash'
+const preferred = 'chase-sapphire-preferred'
+const blue = 'amex-blue-cash-preferred'
+const flex = 'chase-freedom-flex'
+const customized = 'bank-of-america-customized-cash-rewards'
+
+const temporary = (ids: string[]) =>
+  WalletSchema.parse({ cards: ids.map((id) => ({ id })) })
+
+function bill(
+  merchant = 'Dining',
+  options: Partial<Purchase> = {},
+  travelSites = false,
+): WhoPaysBill {
+  const purchase = {
+    merchant,
+    date: today,
+    country: 'US',
+    channel: null,
+    amount: 80,
+    ...options,
+  }
+  return {
+    purchase,
+    merchant: resolvePlace(catalog, merchant, purchase.channel),
+    travelSites,
+  }
+}
+
+function compare(
+  request: WhoPaysBill,
+  local: Wallet | string[],
+  other: string[],
+  ordinary = Array.isArray(local) ? temporary(local) : local,
+) {
+  const before = structuredClone({ request, local, other })
+  const result = whoPays(catalog, request, local, other, today)
+  const wallets = { local: ordinary, other: temporary(other) }
+  expect(result.rows.map((r) => r.owner)).toEqual(['local', 'other'])
+  for (const row of result.rows) {
+    const wallet = wallets[row.owner]
+    const native = wallet.cards.length
+      ? recommend(catalog, wallet, request.purchase, request.merchant, {
+          credits: false,
+          today,
+          travelSites: request.travelSites,
+        })
+      : null
+    expect(row.recommendation).toEqual(native)
+    expect(row.pick).toEqual(
+      native?.ranked.find((r) => r.cardId === native.decision?.cardId) ?? null,
+    )
+  }
+  expect({ request, local, other }).toEqual(before)
+  return result
+}
+
+test('the same dinner switches owners, including when the amount is cleared', () => {
+  const a = [savor, 'capital-one-quicksilver']
+  const b = [active]
+  const result = compare(bill(), a, b)
+  expect(result).toMatchObject({
+    outcome: 'local',
+    delta: 0.8,
+    confidence: 'high',
+  })
+  expect(result.rows.map((r) => r.pick?.earned)).toEqual([2.4, 1.6])
+  expect(compare(bill(), b, a)).toMatchObject({ outcome: 'other', delta: 0.8 })
+  expect(compare(bill('Dining', { amount: null }), a, b)).toMatchObject({
+    outcome: 'local',
+    delta: null,
+  })
+})
+
+test('a local projection keeps rate settings and resolves opening dates before dropping progress', () => {
+  const settings = {
+    memberships: ['amazon-prime'],
+    valuations: { UR: { value: 1.5 } },
+    cards: [
+      {
+        id: customized,
+        anniversary: '02-01',
+        chosen: { period: '2026-Q4', picks: { 'three-percent': ['dining'] } },
+      },
+      {
+        id: flex,
+        activated: ['q4-2026-dining'],
+        cap_usage: {
+          'five-percent-quarterly': { period: '2026-Q4', spent: 1480 },
+        },
+      },
+      { id: 'chase-ihg-one-rewards' },
+    ],
+  }
+  const [first, second, third] = settings.cards
+  const saved = WalletSchema.parse({
+    ...settings,
+    cards: [
+      { ...first, bonus: { opened: '2026-11-01', spent: 900 } },
+      {
+        ...second,
+        opened: '2025-04-01',
+        bonus: { opened: '2026-11-02', spent: 450 },
+      },
+      {
+        ...third,
+        milestone_usage: { 'spend-15k': { period: '2026', spent: 14950 } },
+      },
+    ],
+  })
+  const ordinary = WalletSchema.parse({
+    ...settings,
+    cards: [
+      { ...first, opened: '2026-11-01' },
+      { ...second, opened: '2025-04-01' },
+      third,
+    ],
+  })
+  const projection = comparisonWallet(catalog, saved)
+  expect(projection).toEqual(ordinary)
+  expect(projection?.cards[1]?.cap_usage).not.toBe(saved.cards[1]?.cap_usage)
+  expect(projection?.valuations.UR).not.toBe(saved.valuations.UR)
+  expect(comparisonWallet(catalog, [customized, flex])).toEqual(
+    temporary([customized, flex]),
+  )
+  const result = compare(bill(), saved, [customized, flex], ordinary)
+  expect(result.rows.map((row) => row.pick?.effectiveReturnPct)).toEqual([6, 3])
+  expect(result.rows[0].recommendation?.bonus).toBeNull()
+  expect(
+    result.rows[0].recommendation?.ranked.every((r) => !r.milestoneBonus),
+  ).toBe(true)
+})
+
+test('the same product has separate cap histories, with no unconditional win on unknown room', () => {
+  const saved = WalletSchema.parse({
+    cards: [
+      {
+        id: blue,
+        cap_usage: { 'us-supermarkets': { period: '2026', spent: 6000 } },
+      },
+    ],
+  })
+  const result = compare(bill('Kroger'), saved, [blue])
+  expect(result.rows.map((r) => r.pick?.earned)).toEqual([0.8, 4.8])
+  expect(result).toMatchObject({ outcome: 'undecided', delta: null })
+  expect(compare(bill('Kroger'), saved, [active])).toMatchObject({
+    outcome: 'other',
+    delta: 0.8,
+  })
+})
+
+test('a temporary owner gets neither manual activation nor a category pick', () => {
+  for (const id of [flex, customized]) {
+    const result = compare(bill(), [active], [id])
+    expect(result.rows[1].pick?.effectiveReturnPct).toBe(id === flex ? 3 : 1)
+    expect(result).toMatchObject({
+      outcome: 'undecided',
+      delta: null,
+      confidence: 'medium',
+    })
+  }
+})
+
+test('a membership and pooled point values never cross owners', () => {
+  const prime = 'chase-prime-visa'
+  const member = { ...temporary([prime]), memberships: ['amazon-prime'] }
+  const amazon = compare(bill('Amazon'), member, [prime])
+  expect(amazon.rows.map((r) => r.pick?.effectiveReturnPct)).toEqual([5, 3])
+  expect(amazon.outcome).toBe('local')
+  const freedom = 'chase-freedom-unlimited'
+  const pooled = { ...temporary([preferred, freedom]), valuations: { UR: 1.5 } }
+  const phone = compare(bill('Verizon'), pooled, [freedom])
+  expect(phone.rows.map((r) => r.pick?.currency)).toEqual(['UR', 'cash'])
+  expect(phone.rows.map((r) => r.pick?.earned)).toEqual([1.8, 1.2])
+})
+
+test('a checkout balance cannot reduce either charge', () => {
+  const amex = WalletSchema.parse({
+    cards: [{ id: 'amex-platinum', enrolled: ['uber-cash'] }],
+  })
+  const result = compare(
+    bill('Uber'),
+    amex,
+    [active],
+    temporary(['amex-platinum']),
+  )
+  expect(result.rows.map((r) => r.pick?.charged)).toEqual([80, 80])
+  expect(result.rows[0].recommendation?.balance).toBeNull()
+})
+
+test('empty and invalid sides never enter the ranking or cause a fallback', () => {
+  for (const [a, b] of [
+    [[], []],
+    [[active], []],
+    [[], [active]],
+  ] as const) {
+    expect(compare(bill(), [...a], [...b])).toMatchObject({
+      outcome: 'undecided',
+      delta: null,
+    })
+  }
+  const invalid = { ...temporary([active]), version: 999 }
+  for (const local of [
+    invalid,
+    [active, active],
+    [active, 'unknown-product'],
+    { ...temporary([active]), memberships: ['unknown'] },
+  ]) {
+    const result = whoPays(catalog, bill(), local, [savor], today)
+    expect(result.rows[0]).toMatchObject({
+      status: 'invalid',
+      recommendation: null,
+    })
+    expect(result.rows[1].pick?.cardId).toBe(savor)
+    expect(result).toMatchObject({ outcome: 'undecided', delta: null })
+  }
+  const result = whoPays(catalog, bill(), [active], [savor, 'missing'], today)
+  expect(result.rows[1]).toMatchObject({
+    status: 'invalid',
+    recommendation: null,
+  })
+  expect(result.outcome).toBe('undecided')
+})
+
+test('invalid charges and dates stop both rankings', () => {
+  for (const options of [
+    { amount: 0 },
+    { amount: -1 },
+    { amount: NaN },
+    { country: 'USA' },
+    { date: '2026-02-30' },
+  ]) {
+    const result = whoPays(
+      catalog,
+      bill('Dining', options),
+      [active],
+      [savor],
+      today,
+    )
+    expect(result.rows.map((r) => r.recommendation)).toEqual([null, null])
+    expect(result).toMatchObject({ outcome: 'undecided', delta: null })
+  }
+})
+
+test('no pick for rent, blocked networks, or store cards elsewhere', () => {
+  const rent = compare(bill('rent'), [savor], [active])
+  expect(rent.rows[0].recommendation?.categoryNote).toBeTruthy()
+  expect(rent).toMatchObject({ confidence: null, resolutionConfidence: 'high' })
+  const costco = compare(bill('Costco'), [savor], [active])
+  expect(costco.rows[0].recommendation?.excluded[0]?.cardId).toBe(savor)
+  expect(costco.rows[1].pick?.cardId).toBe(active)
+  const online = compare(
+    bill('Costco', { channel: 'online' }),
+    [savor],
+    [active],
+  )
+  expect(online.rows[0].pick?.cardId).toBe(savor)
+  expect(online.outcome).toBe('other')
+  const store = compare(bill(), ['amazon-store-card'], [active])
+  expect(store.rows[0].recommendation?.excluded).toEqual([])
+  for (const result of [rent, costco, store]) {
+    expect(result.rows[0].pick).toBeNull()
+    expect(result).toMatchObject({ outcome: 'undecided', delta: null })
+  }
+})
+
+test('a ranked brand-only card without a decision cannot win or lose', () => {
+  const rei = 'capital-one-rei-co-op-mastercard'
+  const result = compare(bill(), [rei], [active])
+  expect(result.rows[0].recommendation?.ranked[0]?.brandOnly).toBeDefined()
+  expect(result.rows[0].pick).toBeNull()
+  expect(result).toMatchObject({ outcome: 'undecided', delta: null })
+  expect(compare(bill('REI'), [rei], [active]).rows[0].pick?.cardId).toBe(rei)
+})
+
+test('payment conditions survive until the same checkout method is supplied', () => {
+  const paypal = 'paypal-cashback-mastercard'
+  const pending = compare(bill('etsy.com'), [paypal], [active])
+  expect(pending.rows[0].recommendation?.ifPaying[0]?.payment).toBe('paypal')
+  expect(pending).toMatchObject({ outcome: 'undecided', delta: null })
+  const online = bill('etsy.com', { channel: 'online', payment: 'paypal' })
+  expect(compare(online, [paypal], [active])).toMatchObject({
+    outcome: 'local',
+    delta: 0.8,
+  })
+})
+
+test('direct and site bookings retain their requirements without comparing different bookings', () => {
+  expect(compare(bill('hotels'), [preferred], [active]).outcome).toBe('either')
+  const sites = compare(bill('hotels', {}, true), [preferred], [active])
+  expect(sites.rows[0].pick?.through?.site).toBe('Chase Travel')
+  expect(sites).toMatchObject({ outcome: 'undecided', delta: null })
+  const hilton = compare(bill('Hilton', {}, true), [preferred], [active])
+  expect(hilton.rows[0].pick?.siteOption?.site).toBe('Chase Travel')
+  expect(hilton.rows[0].pick?.through).toBeUndefined()
+})
+
+test('tax fees and unresolved merchants prevent a definitive verdict', () => {
+  const tax = compare(bill('taxes'), [active], [savor])
+  expect(tax.rows[0].recommendation?.taxNet?.headline).toBeTruthy()
+  const unknown = compare(bill('Unlisted cafe xyz'), [savor], [active])
+  expect(unknown.confidence).toBe('low')
+  for (const result of [tax, unknown]) {
+    expect(result).toMatchObject({ outcome: 'undecided', delta: null })
+  }
+})
+
+test('foreign fees count in the difference even when one return is a cost', () => {
+  const result = compare(bill('Chipotle', { country: 'FR' }), [active], [savor])
+  expect(result.rows.map((r) => r.pick?.earned)).toEqual([-0.8, 2.4])
+  expect(result).toMatchObject({
+    outcome: 'other',
+    delta: 3.2,
+    confidence: 'medium',
+  })
+})
+
+test('phone protection settles only the tie inside a wallet', () => {
+  const result = compare(bill('Verizon'), [double, active], [double])
+  expect(result.rows[0].pick?.cardId).toBe(active)
+  expect(result.rows[0].recommendation?.notes.join(' ')).toContain(
+    'cell phone protection',
+  )
+  expect(result).toMatchObject({ outcome: 'either', delta: null })
+})
+
+test('either equal rates within tolerance or equal cents settle a tie', () => {
+  const near = { ...temporary([active]), valuations: { cash: 1 + EPSILON / 4 } }
+  const tiny = compare(bill('Dining', { amount: null }), near, [active])
+  expect(tiny.rows[0].pick?.effectiveReturnPct).toBeGreaterThan(2)
+  expect(tiny).toMatchObject({ outcome: 'either', delta: null })
+  const nearBelow = {
+    ...temporary([active]),
+    valuations: { cash: 1 - EPSILON / 4 },
+  }
+  const boundary = compare(bill('Dining', { amount: 0.25 }), nearBelow, [
+    active,
+  ])
+  expect(boundary.rows.map((r) => r.pick?.earned)).toEqual([0, 0.01])
+  expect(boundary).toMatchObject({ outcome: 'either', delta: null })
+  expect(
+    compare(bill('Dining', { amount: 0.4 }), [savor], [active]),
+  ).toMatchObject({
+    outcome: 'either',
+    delta: null,
+  })
+  expect(
+    compare(bill('Dining', { amount: 0.2 }), [savor], [active]),
+  ).toMatchObject({
+    outcome: 'local',
+    delta: 0.01,
+  })
+})
