@@ -957,6 +957,23 @@ describe('wallet setup', () => {
     )
   })
 
+  test('record_purchase counts Whole Foods toward the Blue Cash Preferred cap only in the U.S.', async () => {
+    const cardId = 'amex-blue-cash-preferred'
+    const file = await walletCopy(`cards:\n  - id: ${cardId}\n`)
+    const client = await connect(file)
+    const record = (country: string) =>
+      client.callTool({
+        name: 'record_purchase',
+        arguments: { cardId, merchant: 'Whole Foods', amount: 80, country },
+      })
+    expect((await record('GB')).structuredContent).toMatchObject({
+      recorded: false,
+    })
+    expect((await record('US')).structuredContent).toMatchObject({
+      booking: { before: 0, after: 80 },
+    })
+  })
+
   test('record_purchase accepts country and defaults to U.S. credit eligibility', async () => {
     const file = await walletCopy('cards:\n  - id: amex-gold\n')
     const client = await connect(file)
