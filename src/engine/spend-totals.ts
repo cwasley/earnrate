@@ -88,10 +88,11 @@ const monthly = z.strictObject({
 
 const prunedSubscription = subscription.extend({
   cardId: KebabId,
-  consumedCents: positive,
+  claimedCents: positive,
+  legacySaturated: z.literal(true).optional(),
 })
 const aggregate = z.strictObject({
-  version: z.literal(1),
+  version: z.literal(2),
   generation: nonnegative,
   coverageStart: IsoDate.nullable(),
   migrationComplete: z.boolean(),
@@ -101,6 +102,38 @@ const aggregate = z.strictObject({
   retentionMonth: YearMonth.optional(),
   prunedSubscriptions: z.array(prunedSubscription).optional(),
 })
+
+const legacy = aggregate.extend({
+  version: z.literal(1),
+  prunedSubscriptions: z
+    .array(
+      subscription
+        .extend({
+          cardId: KebabId,
+          consumedCents: positive,
+        })
+        .refine((c) => c.consumedCents <= c.limitCents),
+    )
+    .optional(),
+})
+const storedTotals = z.discriminatedUnion('version', [aggregate, legacy])
+
+function migrate(totals: z.infer<typeof storedTotals>): SpendTotals {
+  if (totals.version === 2) return totals
+  const { prunedSubscriptions, ...rest } = totals
+  const result: SpendTotals = { ...rest, version: 2 }
+  if (prunedSubscriptions)
+    result.prunedSubscriptions = prunedSubscriptions.map(
+      ({ consumedCents, ...sub }) => ({
+        ...sub,
+        claimedCents: consumedCents,
+        ...(consumedCents === sub.limitCents && {
+          legacySaturated: true as const,
+        }),
+      }),
+    )
+  return result
+}
 
 export type SpendTotals = z.infer<typeof aggregate>
 type Month = SpendTotals['monthly'][number]
@@ -215,7 +248,7 @@ function compareClaims(a: Claim, b: Claim) {
   return byDay(a, b) || a.order - b.order || a.sequence - b.sequence
 }
 
-function consume(
+function adjustClaims(
   usage: Usage,
   cardId: string,
   sub: z.infer<typeof subscription>,
@@ -228,15 +261,21 @@ function consume(
     creditId,
     period,
     limitCents,
-    endMonth,
-    consumedCents: 0,
+    ...(endMonth && { endMonth }),
+    claimedCents: 0,
   }
   if (entry.limitCents !== limitCents || entry.endMonth !== endMonth)
     return null
-  const credited = Math.min(cents, limitCents - entry.consumedCents)
-  entry.consumedCents += credited
-  usage.set(key, entry)
-  return credited
+  // Only the payout is capped. Undo needs the entire sum of claims,
+  // including those that got no payout after the limit was reached.
+  if (cents < 0 && entry.legacySaturated) return null
+  const remaining = Math.max(0, limitCents - entry.claimedCents)
+  entry.claimedCents += cents
+  if (entry.claimedCents < 0 || !Number.isSafeInteger(entry.claimedCents))
+    return null
+  if (entry.claimedCents) usage.set(key, entry)
+  else usage.delete(key)
+  return Math.min(cents, remaining)
 }
 
 // Check and remove the old allocation before applying changes. Only expired
@@ -262,7 +301,7 @@ function allocateClaims(
     )
       return false
     seen.add(position)
-    const credited = consume(usage, row.cardId, claim, claim.claimedCents)
+    const credited = adjustClaims(usage, row.cardId, claim, claim.claimedCents)
     if (credited === null) return false
     if (mode === 'remove') {
       if (claim.creditedCents !== credited) return false
@@ -280,14 +319,19 @@ function unpackClaims(totals: SpendTotals, firstMonth: string) {
   const expired: Usage = new Map()
   for (const entry of totals.prunedSubscriptions ?? []) {
     const key = creditKey(entry.cardId, entry)
-    if (expired.has(key) || entry.consumedCents > entry.limitCents) return null
-    expired.set(key, entry)
+    if (
+      expired.has(key) ||
+      (entry.legacySaturated && entry.claimedCents < entry.limitCents)
+    )
+      return null
+    expired.set(key, { ...entry })
   }
   if (!allocateClaims(totals.monthly, expired, 'remove')) return null
   for (const row of totals.monthly) {
     if (row.month >= firstMonth) continue
     for (const claim of row.subscriptions)
-      consume(expired, row.cardId, claim, claim.claimedCents)
+      if (adjustClaims(expired, row.cardId, claim, claim.claimedCents) === null)
+        return null
   }
   return expired
 }
@@ -365,13 +409,14 @@ export function foldTotals(stored: unknown, change: Change): Result {
     typeof stored === 'object' &&
     'version' in stored &&
     typeof stored.version === 'number' &&
-    stored.version !== 1
+    stored.version !== 1 &&
+    stored.version !== 2
   )
     return { ok: false, problem: 'unsupported-version' }
 
-  const decoded = aggregate.safeParse(stored)
+  const decoded = storedTotals.safeParse(stored)
   if (!decoded.success) return { ok: false, problem: 'corrupt' }
-  const totals = decoded.data
+  const totals = migrate(decoded.data)
   // A local calendar rollback cannot restore rows that already expired.
   const retentionMonth =
     totals.retentionMonth && totals.retentionMonth > current
@@ -422,7 +467,8 @@ export function foldTotals(stored: unknown, change: Change): Result {
       .filter((r) => monthOf(r.day) >= firstDaily)
       .map((r) => [dayKey(r), r]),
   )
-  const outsideWindow = new Map<string, number>()
+  const firstPeriod = addMonthsTo(retentionMonth, -24)
+  const future = new Map<string, number>()
   for (const [batch, sign] of [
     [prior, -1],
     [replacement, 1],
@@ -436,20 +482,31 @@ export function foldTotals(stored: unknown, change: Change): Result {
       const { day, cardId, kind } = c
       const month = monthOf(day)
       if (month > retentionMonth) return { ok: false, problem: 'invalid' }
-      if (month > current || month < firstMonth) {
-        // A matching prior permits exactly one edit after rollback. An expired
-        // edit cannot refund or consume the same allowance twice.
+      if (month > current) {
         const capture = [day, c.capturedAtMs, c.sequence].join('/')
-        const count = outsideWindow.get(capture) ?? 0
-        if (sign < 0 || count > 0) outsideWindow.set(capture, count - sign)
-        else if (month > current) return { ok: false, problem: 'invalid' }
-        else if (
-          c.subscription &&
-          consume(expired, cardId, c.subscription, c.credits[cardId] ?? 0) ===
-            null
+        const count = future.get(capture) ?? 0
+        if (sign > 0 && !count) return { ok: false, problem: 'invalid' }
+        future.set(capture, count - sign)
+      }
+      if (month < firstMonth) {
+        const sub = c.subscription
+        if (!sub) continue
+        if (
+          sign < 0 &&
+          lastMonth(sub) < firstPeriod &&
+          !expired.has(creditKey(cardId, sub))
         )
-          return { ok: false, problem: 'invalid' }
-        if (month < firstMonth) continue
+          continue
+        if (
+          adjustClaims(
+            expired,
+            cardId,
+            sub,
+            sign * (c.credits[cardId] ?? 0),
+          ) === null
+        )
+          return { ok: false, problem }
+        continue
       }
       const base = { cardId, count: 0, earnedCents: 0, unavailable: 0 }
       const key = monthKey({ month, cardId, kind })
@@ -491,7 +548,6 @@ export function foldTotals(stored: unknown, change: Change): Result {
   for (const row of totals.monthly) row.subscriptions.sort(compareClaims)
   // A captured day can fall in the month after booking. Keep room for
   // late arrivals across that boundary and for any surviving dated edits.
-  const firstPeriod = addMonthsTo(retentionMonth, -24)
   const referenced = new Set<string>()
   for (const row of totals.monthly)
     for (const sub of row.subscriptions)

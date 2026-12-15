@@ -15,7 +15,7 @@ const capturedAtMs = Date.parse('2026-12-14T01:00:00Z')
 const gold = 'amex-gold'
 const platinum = 'amex-platinum'
 const empty: SpendTotals = {
-  version: 1,
+  version: 2,
   coverageStart: '2024-02-12',
   migrationComplete: true,
   generation: 0,
@@ -269,6 +269,88 @@ describe('subscription order and retention', () => {
     )
     expect(credits(moved)).toEqual({ streaming: 500 })
     expect(fold(moved, [], [], '2027-02-01')).toEqual(moved)
+  })
+
+  test('moving a pruned January purchase into February consumes its allowance once', () => {
+    const subscription = {
+      creditId: 'monthly',
+      period: '2025-02',
+      limitCents: 2500,
+    }
+    const prior = { ...february, day: january.day, subscription }
+    const corrected = { ...february, subscription }
+    const saved = fold(empty, [prior], [], afterPruning)
+    expect(fold(saved, [corrected], [prior], afterPruning)).toEqual(
+      fold(empty, [corrected], [], afterPruning),
+    )
+  })
+
+  test('Undo of a pruned claim releases only the room left by other pruned claims', () => {
+    const second = {
+      ...january,
+      sequence: 1,
+      spentCents: 2000,
+      credits: { [platinum]: 2000 },
+    }
+    const saved = fold(empty, [january, second, february])
+    const undone = fold(saved, [], [second], afterPruning)
+    expect(credits(undone)).toEqual({ streaming: 1500 })
+    expect(undone).toEqual(fold(empty, [january, february], [], afterPruning))
+    const reduced = { ...second, credits: { [platinum]: 500 } }
+    expect(
+      fold(
+        fold(saved, [], [], afterPruning),
+        [reduced],
+        [second],
+        afterPruning,
+      ),
+    ).toEqual(fold(empty, [january, reduced, february], [], afterPruning))
+  })
+
+  test('migrates v1 usage without guessing the excess above a saturated limit', () => {
+    const saved = fold(empty, [january, february], [], afterPruning)
+    const legacy = {
+      ...saved,
+      version: 1,
+      prunedSubscriptions: [
+        { ...january.subscription, cardId: platinum, consumedCents: 1000 },
+      ],
+    }
+    expect(foldTotals(legacy, { today: afterPruning })).toEqual({
+      ok: true,
+      totals: saved,
+    })
+    expect(
+      foldTotals(legacy, { today: afterPruning, prior: [january] }),
+    ).toEqual({ ok: true, totals: fold(empty, [february], [], afterPruning) })
+    const saturated = {
+      ...legacy,
+      monthly: [],
+      prunedSubscriptions: [
+        { ...january.subscription, cardId: platinum, consumedCents: 2500 },
+      ],
+    }
+    const migrated = foldTotals(saturated, {
+      today: afterPruning,
+      replacement: [february],
+    })
+    if (!migrated.ok) throw new Error(migrated.problem)
+    expect(migrated.totals.version).toBe(2)
+    expect(migrated.totals.monthly[0]?.credits).toEqual({})
+    expect(
+      foldTotals(migrated.totals, { today: afterPruning, prior: [january] }),
+    ).toEqual({ ok: false, problem: 'underflow' })
+    expect(
+      foldTotals(
+        {
+          ...legacy,
+          prunedSubscriptions: [
+            { ...january.subscription, cardId: platinum, consumedCents: 2501 },
+          ],
+        },
+        { today: afterPruning },
+      ),
+    ).toEqual({ ok: false, problem: 'corrupt' })
   })
 
   test('an already expired January claim still consumes the shared annual allowance', () => {
@@ -650,7 +732,7 @@ describe('recovery', () => {
         problem: 'corrupt',
       })
     expect(
-      foldTotals({ ...saved, version: 2 }, { today, clearAtMs: capturedAtMs }),
+      foldTotals({ ...saved, version: 3 }, { today, clearAtMs: capturedAtMs }),
     ).toEqual({ ok: false, problem: 'unsupported-version' })
   })
 

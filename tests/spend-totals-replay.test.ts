@@ -7,7 +7,7 @@ import {
 } from '../src/engine/spend-totals.ts'
 
 const empty: SpendTotals = {
-  version: 1,
+  version: 2,
   generation: 0,
   coverageStart: null,
   migrationComplete: true,
@@ -71,10 +71,9 @@ function replay(live: Purchase[], high: number): SpendTotals {
         const usage = expired.get(key) ?? {
           ...sub,
           cardId,
-          consumedCents: 0,
-          endMonth: undefined,
+          claimedCents: 0,
         }
-        usage.consumedCents += credits[cardId]
+        usage.claimedCents += claimedCents
         expired.set(key, usage)
       }
     }
