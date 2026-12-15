@@ -64,6 +64,26 @@ const run = (wallet: Wallet | null, ops: LocalOp[]): Wallet => {
 }
 
 describe('the operation each control produces', () => {
+  test('synced reward-only edits keep spending progress', async () => {
+    const store = new JsonWalletStore(
+      catalog,
+      memoryBackend(),
+      'your saved wallet',
+    )
+    const api = walletApi({ catalog, store, today: () => TODAY })
+    const id = 'amex-gold'
+    const opened = '2026-09-01'
+    const bonus = { opened, spent: 125, spend: 1750, by: '2027-01-15' }
+    expect((await api.change(addOp(id))).status).toBe(200)
+    expect((await api.change(updateOp({ id, bonus }))).status).toBe(200)
+    const edit = updateOp({ id, bonus: { opened, points: 32100 } })
+    expect((await api.change(edit)).status).toBe(200)
+    expect((await store.load())?.cards[0]?.bonus).toStrictEqual({
+      ...bonus,
+      points: 32100,
+    })
+  })
+
   test('controls produce the hosted API change format', () => {
     expect(addOp('amex-gold')).toEqual({
       tool: 'add_card',
