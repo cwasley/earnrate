@@ -1693,7 +1693,11 @@ export function MyWallet({
               onRemove={(cardId) => void removeFromGrid(cardId)}
             />
             {messageLine}
-            {count === 0 ? null : (
+            {count === 0 ? (
+              <button type="button" onClick={doneBuilding}>
+                Back
+              </button>
+            ) : (
               <div class="quick-done">
                 <span>{cardCount(count)} in your wallet</span>
                 <button type="button" class="primary" onClick={doneBuilding}>
