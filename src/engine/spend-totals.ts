@@ -6,6 +6,7 @@ import {
   PeriodKey,
   YearMonth,
 } from '../schema/common.ts'
+import { periodEnd } from './periods.ts'
 import { addMonthsTo } from './repeat-bonus.ts'
 import type { PurchaseTally } from './spend-tally.ts'
 
@@ -18,6 +19,7 @@ const subscription = z.strictObject({
   creditId: KebabId,
   period: z.string().refine((value) => PeriodKey.safeParse(value).success),
   limitCents: positive,
+  endMonth: YearMonth.optional(),
 })
 
 export type SpendContribution = PurchaseTally & {
@@ -79,6 +81,10 @@ const monthly = z.strictObject({
   ),
 })
 
+const prunedSubscription = subscription.extend({
+  cardId: KebabId,
+  availableCents: nonnegative,
+})
 const aggregate = z.strictObject({
   version: z.literal(1),
   generation: nonnegative,
@@ -87,6 +93,7 @@ const aggregate = z.strictObject({
   clearedAtMs: nonnegative.nullable(),
   monthly: z.array(monthly),
   daily: z.array(daily),
+  prunedSubscriptions: z.array(prunedSubscription).optional(),
 })
 
 export type SpendTotals = z.infer<typeof aggregate>
@@ -186,12 +193,33 @@ const byKey =
 
 type Allowance = { limit: number; available: number; left: number }
 
+function lastMonth({ period, endMonth }: z.infer<typeof subscription>) {
+  if (endMonth) return endMonth
+  if (period.length === 4) return period + '-12'
+  if (period.includes('Q') || period.includes('H'))
+    return (
+      periodEnd(
+        period.includes('Q') ? 'quarter' : 'half_year',
+        period,
+        null,
+      )?.slice(0, 7) ?? period
+    )
+  return period
+}
+
 // A delayed booking can share a credit period with a different local month.
 // Remove its allocation before corrections, but never refund a pruned month.
-function unpackClaims(months: Month[], firstMonth: string) {
+function unpackClaims(totals: SpendTotals, firstMonth: string) {
   const allowances = new Map<string, Allowance>()
-  const pruned = new Map<string, number>()
-  for (const row of months) {
+  const pruned = new Map<string, z.infer<typeof prunedSubscription>>()
+  for (const entry of totals.prunedSubscriptions ?? []) {
+    const key = creditKey(entry.cardId, entry)
+    const { limitCents: limit, availableCents: available } = entry
+    if (pruned.has(key) || available >= limit) return null
+    pruned.set(key, entry)
+    allowances.set(key, { limit, available, left: available })
+  }
+  for (const row of totals.monthly) {
     const seen = new Set<string>()
     for (const claim of row.subscriptions) {
       const key = creditKey(row.cardId, claim)
@@ -211,16 +239,29 @@ function unpackClaims(months: Month[], firstMonth: string) {
         return null
       seen.add(key)
       budget.left -= creditedCents
-      if (row.month < firstMonth) pruned.set(key, budget.left)
+      if (row.month < firstMonth && creditedCents)
+        pruned.set(key, {
+          cardId: row.cardId,
+          creditId: claim.creditId,
+          period: claim.period,
+          limitCents,
+          endMonth: claim.endMonth,
+          availableCents: budget.left,
+        })
       allowances.set(key, budget)
       adjust(row.credits, row.cardId, -creditedCents)
       if ((row.credits[row.cardId] ?? 0) < 0) return null
     }
   }
   for (const [key, budget] of allowances) {
-    budget.available = pruned.get(key) ?? budget.available
+    budget.available = pruned.get(key)?.availableCents ?? budget.available
     budget.left = budget.available
   }
+  const retained = [...pruned.values()]
+    .filter((entry) => lastMonth(entry) >= firstMonth)
+    .sort(byKey((entry) => creditKey(entry.cardId, entry)))
+  if (retained.length) totals.prunedSubscriptions = retained
+  else delete totals.prunedSubscriptions
   return allowances
 }
 
@@ -321,7 +362,7 @@ export function foldTotals(stored: unknown, change: Change): Result {
   if (!decoded.success) return { ok: false, problem: 'corrupt' }
   const totals = decoded.data
   totals.monthly.sort(byKey(monthKey))
-  const allowances = unpackClaims(totals.monthly, firstMonth)
+  const allowances = unpackClaims(totals, firstMonth)
   if (!allowances || !consistent(totals, firstDaily))
     return { ok: false, problem: 'corrupt' }
 
@@ -336,6 +377,7 @@ export function foldTotals(stored: unknown, change: Change): Result {
     if (clearAtMs <= boundary) return { ok: false, problem: 'stale' }
     if (!Number.isSafeInteger(totals.generation + 1))
       return { ok: false, problem: 'overflow' }
+    delete totals.prunedSubscriptions
     return {
       ok: true,
       totals: {

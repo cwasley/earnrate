@@ -246,6 +246,49 @@ describe('reversible contributions', () => {
     )
   })
 
+  test('retains used allowance between folds until the whole period expires or is cleared', () => {
+    const january = item({
+      day: '2025-01-01',
+      skip: 'credit',
+      bestCents: 12,
+      bestCardId: null,
+      credits: { [gold]: 10000 },
+      subscription: { creditId: 'annual', period: '2025', limitCents: 12000 },
+    })
+    const february = { ...january, day: '2025-02-01' }
+    const date = '2027-01-01'
+    const saved = fold(empty, [january])
+    const pruned = fold(saved, [], [], date)
+    const later = fold(pruned, [february], [], date)
+    expect(later.monthly[0]?.credits).toEqual({ [gold]: 2000 })
+    expect(later).toEqual(fold(saved, [february], [], date))
+    expect(fold(later, [], [february], date)).toEqual(pruned)
+    expect(fold(pruned, [], [], '2027-12-01')).toEqual(empty)
+    const clear = { today: date, clearAtMs: capturedAtMs }
+    expect(foldTotals(pruned, clear)).toEqual(foldTotals(empty, clear))
+    for (const [period, endMonth, expires] of [
+      ['2025-01', undefined, '2027-01-01'],
+      ['2025-Q1', undefined, '2027-03-01'],
+      ['2025-H1', undefined, '2027-06-01'],
+      ['2024', '2025-04', '2027-04-01'],
+    ] as const) {
+      const subscription = {
+        creditId: 'shared',
+        period,
+        limitCents: 12000,
+        ...(endMonth && { endMonth }),
+      }
+      const initial = fold(empty, [{ ...january, subscription }])
+      const next = fold(initial, [], [], date)
+      if (expires !== date)
+        expect(
+          fold(next, [{ ...february, subscription }], [], date).monthly[0]
+            ?.credits,
+        ).toEqual({ [gold]: 2000 })
+      expect(fold(next, [], [], expires)).toEqual(empty)
+    }
+  })
+
   test('pruning a month or moving a claim cannot refund a yearly credit', () => {
     const yearly = item({
       day: '2025-01-01',

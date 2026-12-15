@@ -51,7 +51,12 @@ export type PurchaseTally = {
   skip: 'credit' | 'bonus' | 'guess' | 'unknown' | null
   credits: Record<string, number>
   // Subscription claims share one allowance in foldTotals. Wallet usage omits them.
-  subscription?: { creditId: string; period: string; limitCents: number }
+  subscription?: {
+    creditId: string
+    period: string
+    limitCents: number
+    endMonth?: string
+  }
 }
 
 const cents = (dollars: number) => Math.round(dollars * 100)
@@ -174,6 +179,9 @@ export function purchaseTally(
           creditId: credit.id,
           period,
           limitCents: cents(credit.periodAmount),
+          ...(credit.period === 'cardmember_year' && credit.until
+            ? { endMonth: credit.until.slice(0, 7) }
+            : {}),
         }
     }
   }
