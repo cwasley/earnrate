@@ -101,6 +101,7 @@ import { feeLegend as legendOf, morePerks } from '../../src/format/fee-bar.ts'
 import {
   TRIP_KINDS,
   tripPlan,
+  tripDay,
   tripReminder,
   type TripBooking,
   type TripCard,
@@ -6617,12 +6618,14 @@ function situationRows(
 }
 
 // Everything else outside the U.S., after each card's foreign transaction
-// fee: the cheat sheet's Abroad row, for the saved cards.
+// fee: the cheat sheet's Abroad row, for the saved cards. `date` is a
+// trip's first day when it's ahead.
 function abroadAt(
   c: Catalog,
   wallet: Wallet,
-  today: string,
+  date: string,
   category = 'other',
+  today = date,
 ) {
   const merchant = categoryResolution(c, category, null)
   return recommend(
@@ -6632,11 +6635,11 @@ function abroadAt(
       merchant: merchant.input,
       amount: null,
       channel: null,
-      date: today,
+      date,
       country: ABROAD,
     },
     merchant,
-    { credits: false },
+    { credits: false, today },
   )
 }
 
@@ -6787,23 +6790,30 @@ export function travel(request: {
   const today = request.today ?? localToday()
   const wallet = usableWallet(request.wallet)
   const held = heldIds(wallet)
-  const mine = wallet && held.size > 0 ? abroadAt(c, wallet, today) : null
+  const trip = savedTrip(request.trip, today)
+  const here =
+    typeof request.here === 'string' ? tripCountry(request.here) : null
+  // Ranked as the trip's plan abroad is, so a quarter's bonus is the one in
+  // effect on the trip's first day.
+  const day = tripDay(abroadDates(trip, here), today)
+  const mine =
+    wallet && held.size > 0 ? abroadAt(c, wallet, day, 'other', today) : null
   const myKinds =
     mine && wallet
       ? TRIP_KINDS.map((k) => ({
           label: k.label,
-          ranked: abroadAt(c, wallet, today, k.category).ranked,
+          ranked: abroadAt(c, wallet, day, k.category, today).ranked,
         }))
       : []
   const everyKinds = TRIP_KINDS.map((k) => ({
     label: k.label,
-    ranked: exploreAbroad(c, today, k.category).ranked,
+    ranked: exploreAbroad(c, day, k.category).ranked,
   }))
   const ranked = mine?.ranked ?? []
-  const rows = ranked.map((r) => travelRow(r, held, myKinds, today))
+  const rows = ranked.map((r) => travelRow(r, held, myKinds, day))
   const [best, ...yours] = rows
-  const picks = noFeeAbroad(c, today).map((r) =>
-    travelRow(r, held, everyKinds, today),
+  const picks = noFeeAbroad(c, day).map((r) =>
+    travelRow(r, held, everyKinds, day),
   )
   const more = picks.slice(TRAVEL_PICKS, TRAVEL_MORE)
   return {
@@ -6823,14 +6833,7 @@ export function travel(request: {
     moreLabel: more.length > 0 ? showMoreText(more.length) : null,
     howTitle: TRAVEL.howTitle,
     how: [...TRAVEL.how, TRAVEL.values, ...(mine?.assumptions ?? [])],
-    trip: tripScreen(
-      c,
-      wallet,
-      held,
-      today,
-      savedTrip(request.trip, today),
-      typeof request.here === 'string' ? tripCountry(request.here) : null,
-    ),
+    trip: tripScreen(c, wallet, held, today, trip, here),
   }
 }
 
@@ -7206,6 +7209,22 @@ function tripState(p: TripPlan, held: Set<string>, how: string[]): TripState {
   }
 }
 
+// The dates the trip page's abroad way is planned with: a saved trip
+// abroad's, unless location places the phone in another country.
+function abroadDates(
+  trip: SavedTrip | null,
+  here: Country | null,
+): { from: string; to: string } | null {
+  if (trip === null || trip.country.code === US_TRIP.code) return null
+  if (
+    here !== null &&
+    here.code !== US_TRIP.code &&
+    here.code !== trip.country.code
+  )
+    return null
+  return { from: trip.from, to: trip.to }
+}
+
 function tripScreen(
   c: Catalog,
   wallet: Wallet | null,
@@ -7233,11 +7252,7 @@ function tripScreen(
   // coverage there; else the trip's, with its dates.
   const abroadPlan =
     here !== null && here.code !== US_TRIP.code
-      ? plan(
-          here.code,
-          here,
-          away && trip.country.code === here.code ? dates : null,
-        )
+      ? plan(here.code, here, abroadDates(trip, here))
       : away
         ? plan(trip.country.code, trip.country, dates)
         : plan(ABROAD)
