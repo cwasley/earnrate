@@ -834,8 +834,8 @@ enum AppTab: Hashable {
 
     // "I used it": the purchase goes through the engine's record rules into
     // the saved wallet. The wallet as it was comes back for Undo.
-    func record(_ cardId: String, query: String, kind: String?, amount: Double, whole: Bool = false) async throws -> Recorded {
-        var fields: [String: Any] = ["cardId": cardId, "query": query, "amount": amount, "whole": whole]
+    func record(_ cardId: String, query: String, kind: String?, amount: Double, abroad: Bool, whole: Bool = false) async throws -> Recorded {
+        var fields: [String: Any] = ["cardId": cardId, "query": query, "amount": amount, "abroad": abroad, "whole": whole]
         if let kind { fields["kind"] = kind }
         let before = wallet.load()
         let data = try await raw("recordPurchase", fields, wallet: true)
@@ -859,8 +859,8 @@ enum AppTab: Hashable {
     // wallet is saved only when the engine recorded something: all of it,
     // or, for a store whose kind it asks, what counts whatever the store.
     // `picked` is the kind the person said a place by this name is.
-    func logPurchase(_ cardId: String, merchant: String, amount: Double, kind: String?, picked: String? = nil) async throws -> LoggedPurchase {
-        var fields: [String: Any] = ["cardId": cardId, "merchant": merchant, "amount": amount]
+    func logPurchase(_ cardId: String, merchant: String, amount: Double, abroad: Bool, kind: String?, picked: String? = nil) async throws -> LoggedPurchase {
+        var fields: [String: Any] = ["cardId": cardId, "merchant": merchant, "amount": amount, "abroad": abroad]
         if let kind { fields["kind"] = kind }
         if let picked { fields["picked"] = picked }
         let data = try await raw("logPurchase", fields, wallet: true)
