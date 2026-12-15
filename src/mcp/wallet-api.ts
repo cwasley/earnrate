@@ -31,13 +31,8 @@ export type WalletApiDeps = {
 
 export type ApiAnswer = { status: number; body: Record<string, unknown> }
 
-// Defaulting omitted spending to zero would erase progress on reward edits.
-const SavedBonus = WalletCardSchema.shape.bonus.unwrap()
-const RestoreCard = CardChange.extend({ bonus: SavedBonus })
-const SyncedCardChange = CardChange.extend({
-  bonus: SavedBonus.extend({
-    spent: SavedBonus.shape.spent.unwrap().optional(),
-  }).nullish(),
+const RestoreCard = CardChange.extend({
+  bonus: WalletCardSchema.shape.bonus.unwrap(),
 })
 
 const ChangeRequest = z.object({
@@ -93,11 +88,7 @@ export function walletApi(deps: WalletApiDeps) {
       }
     const { tool, input } = request.data
     const handler = handlers[tool]
-    const schema =
-      tool === 'add_card' || tool === 'update_card'
-        ? SyncedCardChange
-        : handler.input
-    const args = schema.safeParse(input ?? {})
+    const args = handler.input.safeParse(input ?? {})
     if (!args.success)
       return {
         status: 400,

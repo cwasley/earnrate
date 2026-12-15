@@ -199,7 +199,9 @@ const cardFields = {
       .number()
       .nonnegative()
       .optional()
-      .describe('Dollars already spent toward the bonus. Default 0.'),
+      .describe(
+        'Dollars already spent toward the bonus. Defaults to saved progress or 0.',
+      ),
     spend: z
       .number()
       .positive()
@@ -210,6 +212,18 @@ const cardFields = {
     by: IsoDate.optional().describe(
       'The deadline, YYYY-MM-DD, for an offer that differs from the published one (the published one is used otherwise).',
     ),
+    points: z
+      .number()
+      .positive()
+      .optional()
+      .describe("The user's welcome reward in the card's points or miles."),
+    dollars: z
+      .number()
+      .positive()
+      .optional()
+      .describe(
+        'The welcome reward in dollars, including a statement credit. Mutually exclusive with points.',
+      ),
     met: MonthInput.optional().describe(
       'The month the spending was reached, YYYY-MM, as the user gives it; recorded purchases set it.',
     ),
