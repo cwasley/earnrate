@@ -249,6 +249,38 @@ describe('the trip page', () => {
     })
   })
 
+  test("the best card abroad shows its rates on a dated trip's first day, today's without one or from another country", () => {
+    const wallet = {
+      cards: [
+        { id: 'amex-gold' },
+        { id: 'chase-sapphire-preferred' },
+        {
+          id: 'chase-freedom-flex',
+          activated: ['q4-2026-grocery', 'q4-2026-dining'],
+        },
+        { id: 'citi-double-cash' },
+      ],
+    }
+    const japan = (from: string, to: string) => ({
+      country: 'JP',
+      from,
+      to,
+      remind: false,
+    })
+    const best = (trip: unknown, here?: string) => {
+      const t = travel({ wallet, today: '2026-12-14', trip, here })
+      return [t.best?.card.id, t.best?.kinds]
+    }
+    const q4 = ['chase-freedom-flex', ['Groceries 5%', 'Dining 7%']]
+    expect(best(japan('2027-01-22', '2027-01-31'))).toEqual([
+      'chase-freedom-flex',
+      ['Dining 3%'],
+    ])
+    expect(best(japan('2026-12-20', '2026-12-28'))).toEqual(q4)
+    expect(best(null)).toEqual(q4)
+    expect(best(japan('2027-01-22', '2027-01-31'), 'FR')).toEqual(q4)
+  })
+
   test('cards whose rewards spend only at their brand: empty tiles with the no-pick line, no rental row, nothing while there', () => {
     const t = travel({
       wallet: {
