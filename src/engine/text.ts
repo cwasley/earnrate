@@ -16,6 +16,7 @@ import {
   findMerchant,
   namesUsState,
   onlineCategory,
+  stateOfficeTitle,
 } from '../merchants/resolve.ts'
 import { HALF_CENT } from './compare.ts'
 import { singleMcc } from './evaluate.ts'
@@ -562,6 +563,8 @@ export const categoryTitle = (
   catalog: Catalog,
   merchant: MerchantResolution,
 ) => {
+  const office = stateOfficeTitle(merchant)
+  if (office) return office
   const asked = askedWords(catalog, merchant)
   return asked === null
     ? capitalize(categoryPhrase(catalog, merchant.category))
@@ -573,6 +576,8 @@ export const categoryTitleMid = (
   catalog: Catalog,
   merchant: MerchantResolution,
 ) => {
+  const office = stateOfficeTitle(merchant)
+  if (office) return office
   const asked = askedWords(catalog, merchant)
   return asked === null
     ? categoryPhrase(catalog, merchant.category)
