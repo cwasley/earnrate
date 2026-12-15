@@ -1124,6 +1124,25 @@ function warningsFor(
   return warnings
 }
 
+const earnedHere = (entry: Entry, rate = entry.rateReturnPct) =>
+  entry.charged === null ? null : Math.round(entry.charged * rate) / 100
+
+// A spend bonus isn't lost here, only moved to a later purchase.
+function bonusCost(winner: Entry, entry: Entry, rate = entry.rateReturnPct) {
+  const best = earnedHere(winner)
+  const earned = earnedHere(entry, rate)
+  return best === null || earned === null
+    ? null
+    : roundCents(
+        best +
+          (winner.creditDollars ?? 0) -
+          (earned + (entry.creditDollars ?? 0)),
+      )
+}
+
+const outweighsCost = (status: BonusStatus, cost: number | null) =>
+  status.value !== null && (cost === null || status.value > cost)
+
 function toRanked(
   catalog: Catalog,
   wallet: Wallet,
@@ -1146,10 +1165,7 @@ function toRanked(
     centsPerUnit: valuation.centsPerUnit,
     effectiveReturnPct: entry.rateReturnPct,
     foreignFee: entry.fee > 0 ? entry.fee : null,
-    earned:
-      entry.charged === null
-        ? null
-        : Math.round(entry.charged * entry.rateReturnPct) / 100,
+    earned: earnedHere(entry),
     charged: entry.charged,
     milestoneBonus:
       entry.milestones.length === 0
@@ -1953,9 +1969,6 @@ export function recommend(
     entries.filter(feeHeld),
     purchase.date,
   )
-  // Behind pace, the bonus card takes the pick; on pace, only where it earns
-  // as much as the best card (it costs nothing there). Within a point, it's
-  // mentioned; otherwise the bonus isn't this purchase's business.
   const gap =
     open && winner
       ? winner.effectiveReturnPct - open.entry.effectiveReturnPct
@@ -1977,8 +1990,15 @@ export function recommend(
     !leader && open?.behind && !isBest && !ties
       ? creditAmong(entries.slice(0, entries.indexOf(open.entry)))
       : undefined
+  const costHere =
+    open && winner && !ties ? bonusCost(winner, open.entry) : null
   const bonus =
-    open && !leader && !creditEntry && (open.behind || ties) ? open : null
+    open &&
+    !leader &&
+    !creditEntry &&
+    (ties || (open.behind && (isBest || outweighsCost(open.status, costHere))))
+      ? open
+      : null
   // The held card's sentence only where, without its fee, the same rule would
   // have picked it.
   const heldWouldTake = (() => {
@@ -1987,6 +2007,14 @@ export function recommend(
     if (winner.effectiveReturnPct - gross <= EPSILON) return true
     return (
       passedAbroad.behind &&
+      outweighsCost(
+        passedAbroad.status,
+        bonusCost(
+          winner,
+          passedAbroad.entry,
+          passedAbroad.entry.rateReturnPct + passedAbroad.entry.fee,
+        ),
+      ) &&
       !creditAmong(
         entries.filter(
           (e) =>
@@ -2030,6 +2058,7 @@ export function recommend(
     )
   else if (
     open &&
+    !open.behind &&
     !leader &&
     !bonus &&
     !creditEntry &&
@@ -2172,15 +2201,6 @@ export function recommend(
     const remaining = status.remaining ?? 0
     const deadline = status.deadline ?? purchase.date
     const daysLeft = status.daysLeft ?? 0
-    const costHere =
-      ties || top.earned === null || rateFirst.earned === null
-        ? null
-        : // A spend bonus isn't lost here, only moved to a later purchase.
-          roundCents(
-            rateFirst.earned +
-              (rateFirst.credit?.dollars ?? 0) -
-              (top.earned + (top.credit?.dollars ?? 0)),
-          )
     bonusResult = {
       cardId: top.cardId,
       checkoutLabel: top.checkoutLabel,

@@ -122,6 +122,30 @@ describe('bonusStatus', () => {
 })
 
 describe('recommendations', () => {
+  test.each([10, 15])(
+    'a $%s Savor bonus does not outweigh the rewards lost at Whole Foods',
+    (dollars) => {
+      const w = WalletSchema.parse({
+        cards: [
+          {
+            id: 'capital-one-savor',
+            bonus: { opened: '2026-10-01', spend: 500, spent: 0, dollars },
+          },
+          { id: 'amex-blue-cash-preferred' },
+        ],
+      })
+      const rec = recommend(
+        catalog,
+        w,
+        purchase('Whole Foods', { amount: 500 }),
+      )
+      expect(rec.ranked.map((card) => card.earned)).toEqual([30, 15])
+      expect(rec.decision?.cardId).toBe('amex-blue-cash-preferred')
+      expect(rec.bonus).toBeNull()
+      expect(rec.notes.join(' ')).not.toMatch(/outweighs/)
+    },
+  )
+
   test('a bonus behind pace wins over a better earner, and says what it costs', () => {
     const rec = recommend(
       catalog,
