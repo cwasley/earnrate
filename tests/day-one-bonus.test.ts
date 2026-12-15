@@ -265,24 +265,18 @@ test('a proposed fixed statement credit cannot create a projection', () => {
 
 test('changing both opening dates previews the new terms without resetting progress', () => {
   const opened = '2026-12-01'
-  const bonus = {
-    opened,
-    by: '2027-02-01',
-    spend: 200,
-    spent: 20,
-    dollars: 100,
-  }
-  const saved = WalletSchema.parse({ cards: [{ id, opened, bonus }] })
+  const offer = { by: '2027-02-01', spend: 200, dollars: 100 }
+  const saved = WalletSchema.parse({
+    cards: [{ id, opened, bonus: { ...offer, opened, spent: 20 } }],
+  })
   const before = structuredClone(saved)
-  const draft = { ...bonus, opened: '2026-12-02' }
+  const draft = { ...offer, opened: '2026-12-02' }
   const plan = { ...base, wallet: saved, today: '2026-12-15', terms: draft }
-  expect(bonusPlan(plan)).toMatchObject({
+  expect(bonusPlan({ ...plan, terms: { ...draft, spent: 20 } })).toMatchObject({
     status: { state: 'open', opened: draft.opened, remaining: 180, value: 100 },
     forecast: { all: { reaches: true } },
   })
-  expect(
-    bonusPlan({ ...plan, terms: { ...draft, spent: undefined } }).status.spent,
-  ).toBe(20)
+  expect(bonusPlan(plan).status.spent).toBe(20)
   expect(saved).toEqual(before)
 })
 
