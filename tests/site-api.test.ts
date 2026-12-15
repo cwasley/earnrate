@@ -225,6 +225,21 @@ describe('earnrate.dev wallet sync', () => {
     expect(((await refused.json()) as { error: string }).error).toBeTruthy()
   })
 
+  test('the hosted wallet keeps a restored bonus through the vault', async () => {
+    const b = browser()
+    await b.syncOn()
+    const bonus = { opened: '2026-09-01', spent: 0, spend: 0, dollars: 150 }
+    const restored = await b.change('restore_card', {
+      cardId: 'chase-prime-visa',
+      bonus,
+    })
+    expect(restored.status).toBe(200)
+    const saved = (await (await b.wallet()).json()) as {
+      wallet: { cards: { bonus?: unknown }[] }
+    }
+    expect(saved.wallet.cards[0]?.bonus).toStrictEqual(bonus)
+  })
+
   test("what a free night is worth syncs like the card's other settings", async () => {
     const b = browser()
     await b.syncOn()
