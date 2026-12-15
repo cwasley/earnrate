@@ -1003,3 +1003,16 @@ test('direct Airbnb excludes Amex Travel while a bare portal keeps its possible 
   )
   expectConditional(compare(bill('Amex Travel'), saved, [active]), 'booking')
 })
+
+test('a portal can lose a direct flight rate even if no card earns more through the site', () => {
+  const rise = ['chase-freedom-rise']
+  const hyatt = {
+    ...temporary(['chase-world-of-hyatt']),
+    valuations: { 'world-of-hyatt': 1 },
+  }
+  expect(compare(bill('flights'), hyatt, rise).outcome).toBe('local')
+  expectConditional(compare(bill('flights', {}, true), hyatt, rise), 'booking')
+  expect(
+    compare(bill('flights through Citi Travel'), hyatt, rise).outcome,
+  ).toBe('other')
+})

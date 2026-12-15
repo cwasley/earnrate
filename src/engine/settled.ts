@@ -30,6 +30,7 @@ import {
 } from './recommend.ts'
 import { rotationGap } from './rotation.ts'
 import { cardValuation, currencyValuation } from './valuation.ts'
+import { siteBookings } from './travel-sites.ts'
 import { isTaxPayment } from './tax-payments.ts'
 import { billerFeeText, roundCents } from './text.ts'
 import type {
@@ -752,11 +753,24 @@ export function assessSettlement(
       resolveMerchantById(catalog, brand.id, purchase.channel)
     if (direct) alternatives.push({ merchant: direct, assumed: false })
   }
-  for (const entry of entries) {
-    const site = entry.siteOption?.booking.merchant
-    if (!site) continue
-    const via = resolveMerchantById(catalog, site.id, purchase.channel)
-    if (via) alternatives.push({ merchant: via, assumed: false })
+  if (
+    options.travelSites &&
+    !pick.through &&
+    purchase.country === 'US' &&
+    !merchant.bookedThrough &&
+    (merchant.source === 'category' ||
+      (merchant.merchantId &&
+        merchant.category !== 'travel' &&
+        !findMerchant(catalog, merchant.merchantId)?.kind))
+  ) {
+    for (const { merchant: site } of siteBookings(catalog, merchant.category)) {
+      const via = resolveMerchantById(catalog, site.id, purchase.channel)
+      if (via)
+        alternatives.push({
+          merchant: { ...via, bookedVia: [] },
+          assumed: false,
+        })
+    }
   }
   const base = { catalog, wallet, merchant, purchase }
   const { purchases, candidates } = purchaseVariants(
