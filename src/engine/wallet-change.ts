@@ -5,6 +5,8 @@ import { IsoDate } from '../schema/common.ts'
 import {
   WALLET_VERSION,
   WalletSchema,
+  WelcomeDollarsInput,
+  WelcomePointsInput,
   type PastCard,
   type Wallet,
   type WalletCard,
@@ -460,10 +462,19 @@ export function cardFields(
     if (b.points !== undefined && card.currency === 'cash')
       problems.push('Give the welcome reward for a cash back card in dollars.')
     if (
-      (points !== undefined && !positive(points)) ||
-      (dollars !== undefined && !positive(dollars))
+      b.points !== undefined &&
+      !WelcomePointsInput.safeParse(b.points).success
     )
-      problems.push('The welcome reward must be more than zero.')
+      problems.push(
+        'Give a whole number of points or miles from 1 to 999,999,999.',
+      )
+    if (
+      b.dollars !== undefined &&
+      !WelcomeDollarsInput.safeParse(b.dollars).success
+    )
+      problems.push(
+        'Give a welcome reward from $0.01 to $9,999,999.99 in whole cents.',
+      )
     if (
       (b.spend !== undefined && !positive(b.spend)) ||
       (override && spend !== undefined && !positive(spend))

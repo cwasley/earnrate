@@ -1,11 +1,13 @@
 import { describe, expect, test } from 'vitest'
 import { loadCatalog } from '../src/data/load.ts'
+import { decodeMove, encodeMove } from '../src/engine/move-link.ts'
 import { bookPurchase } from '../src/engine/record.ts'
 import {
   addToWallet,
   updateInWallet,
   type WalletChange,
 } from '../src/engine/wallet-change.ts'
+import { CardChange } from '../src/mcp/inputs.ts'
 import type { Card } from '../src/schema/card.ts'
 import { WalletSchema } from '../src/schema/wallet.ts'
 
@@ -67,6 +69,39 @@ describe('personal welcome offers', () => {
       spend: 4000,
       months: 3,
       points: 50000,
+    })
+  })
+
+  test.each([
+    { points: 30000.5 },
+    { points: 0.4 },
+    { points: 1_000_000_000 },
+    { dollars: 0.004 },
+    { dollars: 315.555 },
+    { dollars: 10_000_000 },
+  ])(
+    'engine and MCP reject rewards a move link cannot preserve %o',
+    (reward) => {
+      const bonus = { opened, ...reward }
+      expect
+        .soft(updateInWallet(source, wallet, { id, bonus }, today).ok)
+        .toBe(false)
+      expect(CardChange.safeParse({ cardId: id, bonus }).success).toBe(false)
+    },
+  )
+
+  test.each([
+    { points: 999_999_999 },
+    { dollars: 0.01 },
+    { dollars: 9_999_999.99 },
+  ])('a move link preserves accepted reward %o', (reward) => {
+    const bonus = { opened, ...reward }
+    const input = CardChange.parse({ cardId: id, bonus })
+    const edited = saved(updateInWallet(source, wallet, { id, bonus }, today))
+    const moved = decodeMove(source, encodeMove(source, edited, today))
+    expect(moved).toMatchObject({
+      ok: true,
+      link: { wallet: { cards: [{ bonus: input.bonus }] } },
     })
   })
 

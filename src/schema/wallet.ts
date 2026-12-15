@@ -36,6 +36,15 @@ const CreditUsage = z.strictObject({
   used: z.number().nonnegative(), // dollars of credit
 })
 
+// Move links allow nine digits for points or seven for dollars plus cents.
+// Older wallets may already contain rewards outside those limits.
+export const WelcomePointsInput = z.number().int().positive().max(999_999_999)
+export const WelcomeDollarsInput = z
+  .number()
+  .min(0.01)
+  .max(9_999_999.99)
+  .refine((n) => Number(n.toFixed(2)) === n, 'Give whole cents.')
+
 export const WalletCardSchema = z.strictObject({
   id: KebabId,
   // The day the card was saved to this wallet: the to-do list's notes about

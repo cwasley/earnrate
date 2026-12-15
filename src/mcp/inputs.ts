@@ -8,7 +8,12 @@ import { PaymentMethod } from '../schema/card.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import { IsoDate, YearMonth } from '../schema/common.ts'
 import { COUNTRY_CODE } from '../schema/common.ts'
-import type { Wallet, WalletCard } from '../schema/wallet.ts'
+import {
+  WelcomeDollarsInput,
+  WelcomePointsInput,
+  type Wallet,
+  type WalletCard,
+} from '../schema/wallet.ts'
 
 // "compare_welcome_offers doesn't take `only`. It takes: cards, compare, …"
 export const unknownParamsText = (
@@ -212,18 +217,12 @@ const cardFields = {
     by: IsoDate.optional().describe(
       'The deadline, YYYY-MM-DD, for an offer that differs from the published one (the published one is used otherwise).',
     ),
-    points: z
-      .number()
-      .positive()
-      .optional()
-      .describe("The user's welcome reward in the card's points or miles."),
-    dollars: z
-      .number()
-      .positive()
-      .optional()
-      .describe(
-        'The welcome reward in dollars, including a statement credit. Mutually exclusive with points.',
-      ),
+    points: WelcomePointsInput.optional().describe(
+      "The user's welcome reward in whole points or miles.",
+    ),
+    dollars: WelcomeDollarsInput.optional().describe(
+      'The welcome reward in dollars, including a statement credit, to the nearest cent. Mutually exclusive with points.',
+    ),
     met: MonthInput.optional().describe(
       'The month the spending was reached, YYYY-MM, as the user gives it; recorded purchases set it.',
     ),
