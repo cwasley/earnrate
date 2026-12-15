@@ -2249,25 +2249,6 @@ export function recommend(
           bonusResult !== null,
         )
       : null
-  // The note leads the answer; the pick is as sure as the category's read,
-  // as resolve_merchant says it.
-  let confidence: Confidence = merchant.confidence
-  // A store that may code another way is settled for a card whose issuer
-  // names it as its usual category.
-  if (
-    confidence === 'medium' &&
-    merchant.ambiguity !== null &&
-    namesAsItsCategory(chosen?.evaluation.best.rule, merchant, chosen?.card)
-  )
-    confidence = 'high'
-  if (confidence === 'high' && chosen && top) {
-    const unverified = chosen.evaluation.best.rule?.unverified !== undefined
-    const stale =
-      daysBetween(cardChecked(chosen.card, catalog).day, purchase.date) >
-      STALE_AFTER_DAYS
-    if (unverified || stale) confidence = 'medium'
-  }
-
   const leadCredit = leader?.credit
   const then = entries.find((e) => !leads.includes(e))
   let creditLead: Recommendation['creditLead'] = null
@@ -2424,7 +2405,13 @@ export function recommend(
             cardId: top.cardId,
             checkoutLabel: top.checkoutLabel,
             effectiveReturnPct: top.effectiveReturnPct,
-            confidence,
+            confidence: ruleConfidence(
+              catalog,
+              merchant,
+              purchase.date,
+              chosen.card,
+              chosen.evaluation.best.rule,
+            ),
           }
         : null,
     merchant,
@@ -2550,6 +2537,34 @@ function bonusPick(
       pick = { entry, status, behind, pace }
   }
   return pick
+}
+
+export function ruleConfidence(
+  catalog: Catalog,
+  merchant: MerchantResolution,
+  date: string,
+  card: Card,
+  rule: Rule | null | undefined,
+): Confidence {
+  // The note leads the answer; the pick is as sure as the category's read,
+  // as resolve_merchant says it.
+  let confidence: Confidence = merchant.confidence
+  // A store that may code another way is settled for a card whose issuer
+  // names it as its usual category.
+  if (
+    confidence === 'medium' &&
+    merchant.ambiguity !== null &&
+    namesAsItsCategory(rule, merchant, card)
+  )
+    confidence = 'high'
+  if (confidence === 'high') {
+    const unverified = rule?.unverified !== undefined
+    const stale =
+      daysBetween(cardChecked(card, catalog).day, date) > STALE_AFTER_DAYS
+    if (unverified || stale) confidence = 'medium'
+  }
+
+  return confidence
 }
 
 export function rowWording(

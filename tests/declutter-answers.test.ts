@@ -1,3 +1,4 @@
+import { sheetWording, cheatSheet } from '../src/engine/cheat-sheet.ts'
 import { expect, test } from 'vitest'
 import { loadCatalog } from '../src/data/load.ts'
 import { WalletSchema } from '../src/schema/wallet.ts'
@@ -99,4 +100,33 @@ test('credit and checkout balance keep their own leads', () => {
     expect(answerWording(catalog, r).compact).toContain(r.creditLead?.text)
     if (store === 'Uber') expect(r.balance?.name).toBe('Uber Cash')
   }
+})
+
+test('sheet wording retains the original export, travel route and row evidence', () => {
+  const held = WalletSchema.parse({
+    cards: [
+      { id: 'chase-sapphire-preferred' },
+      { id: 'citi-double-cash' },
+      {
+        id: 'capital-one-savor',
+        bonus: {
+          opened: '2026-10-15',
+          spent: 50,
+          spend: 500,
+          by: '2027-01-15',
+        },
+      },
+    ],
+  })
+  const view = sheetWording(catalog, held, date)
+  expect(view.sheet).toEqual(cheatSheet(catalog, held, date))
+  expect(view.subtitle).toMatch(
+    /Q4 2026.*Your cards.*excludes statement credits/,
+  )
+  expect(view.bonus).toMatch(/welcome bonus/)
+  const hotel = view.rows.find((r) => r.label === 'Hotels')
+  expect(hotel?.conditions.join(' ')).toMatch(/prepaid.*Chase Travel/i)
+  expect(hotel?.evidence?.quote).toBeTruthy()
+  expect(hotel?.confidence).toContain('sure')
+  expect(view.assumptions.join(' ')).toContain('¢')
 })
