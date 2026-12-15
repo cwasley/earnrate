@@ -213,6 +213,9 @@ nonisolated struct NudgeWatchRows: Decodable {
     // the app in the background is received, and for automatic nudges the
     // significant-change service, so a move that launched it is too.
     func launch() {
+        #if DEBUG
+        ShoppingProbe.shared.launch()
+        #endif
         registerCategory()
         accessWatcher = AccessWatcher { [weak self] in
             Task { await self?.refreshAccess() }
@@ -411,9 +414,6 @@ nonisolated struct NudgeWatchRows: Decodable {
     // A significant change: the phone has moved several hundred meters or
     // more. A look, if it's far enough from the last one.
     private func moved(to location: CLLocation) async {
-        #if DEBUG
-        print("store nudges: moved to \(location.coordinate.latitude),\(location.coordinate.longitude) ±\(Int(location.horizontalAccuracy)) m, \(Int(Date.now.timeIntervalSince(location.timestamp))) s old")
-        #endif
         await look(near: location, fresh: Self.usable(location))
     }
 
@@ -432,10 +432,11 @@ nonisolated struct NudgeWatchRows: Decodable {
     // store: a look here now, then one arrival at the watched places within
     // reach of the stop, through the same quiet rules as a circle's.
     func stopped(at location: CLLocation, arrived: Date) async {
-        #if DEBUG
-        print("store nudges: stopped at \(location.coordinate.latitude),\(location.coordinate.longitude) ±\(Int(location.horizontalAccuracy)) m since \(arrived)")
-        #endif
         guard on, mode == .auto, Date.now.timeIntervalSince(arrived) < Self.late else { return }
+        #if DEBUG
+        let probe = ShoppingProbe.shared.current
+        let callback = Date.now
+        #endif
         for _ in 0..<50 where looking {
             try? await Task.sleep(for: .milliseconds(200))
         }
@@ -443,6 +444,13 @@ nonisolated struct NudgeWatchRows: Decodable {
         let reach = (AppModel.shared.home?.nudges.auto.visit).map { CLLocationDistance($0) } ?? Self.visitNear
         let near = places.filter { $0.location.distance(from: location) <= reach }
         guard !near.isEmpty else { return }
+        #if DEBUG
+        if let probe {
+            guard near.contains(where: { !$0.muted }) else { return }
+            await ShoppingProbe.shared.update(probe, arrival: arrived, callback: callback)
+            return
+        }
+        #endif
         await self.arrived(at: near, near: location)
     }
 
@@ -585,9 +593,6 @@ nonisolated struct NudgeWatchRows: Decodable {
             ))
             nudges[id] = row.nudges
         }
-        #if DEBUG
-        print("store nudges: watching nearby \(kept.map(\.name))")
-        #endif
         places = picked + kept + quiet
         state.places = places
         state.autoNudges = nudges
@@ -638,11 +643,7 @@ nonisolated struct NudgeWatchRows: Decodable {
             for try await event in await monitor.events {
                 await arrived(event)
             }
-        } catch {
-            #if DEBUG
-            print("store nudges: \(error.localizedDescription)")
-            #endif
-        }
+        } catch { return }
     }
 
     // The file, if it couldn't be read at launch.
@@ -681,12 +682,16 @@ nonisolated struct NudgeWatchRows: Decodable {
     // arrival can satisfy several: they're gathered for a moment and make one
     // notification, and the log's stop rule keeps a later one there quiet.
     private func arrived(_ event: CLMonitor.Event) async {
-        #if DEBUG
-        print("store nudges: \(event.identifier) \(event.state.rawValue) at \(event.date)")
-        #endif
         guard event.state == .satisfied, Date.now.timeIntervalSince(event.date) < Self.late,
               let place = places.first(where: { $0.id == event.identifier })
         else { return }
+        #if DEBUG
+        if let probe = ShoppingProbe.shared.current {
+            guard !place.muted else { return }
+            await ShoppingProbe.shared.update(probe, arrival: event.date, callback: .now)
+            return
+        }
+        #endif
         enter(place)
     }
 
@@ -760,9 +765,6 @@ nonisolated struct NudgeWatchRows: Decodable {
               let stop = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let show = stop["show"] as? Bool
         else { return }
-        #if DEBUG
-        print("store nudges: \(batch.map(\.name)) \(show ? "shown for \(stop["id"] ?? "")" : "quiet: \(stop["quiet"] ?? "")")")
-        #endif
         let newLog = stop["log"].flatMap { try? JSONSerialization.data(withJSONObject: $0) }
         let keepLog = {
             guard let newLog else { return }
@@ -939,12 +941,6 @@ private final class MoveWatcher: NSObject, CLLocationManagerDelegate {
             arrivalDate: visit.arrivalDate
         )
         Task { @MainActor in self.stopped(stop) }
-    }
-
-    nonisolated func locationManager(_ manager: CLLocationManager, didFailWithError error: any Error) {
-        #if DEBUG
-        print("store nudges: moves \(error.localizedDescription)")
-        #endif
     }
 }
 
