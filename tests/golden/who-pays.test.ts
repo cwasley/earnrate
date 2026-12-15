@@ -982,3 +982,10 @@ test('stale in-store wording cannot rule out Costco online', () => {
     'invalid-bill',
   ])
 })
+
+test('Costco Gas does not admit online-only networks at the pump', () => {
+  expect(
+    compare(bill('Costco Gas'), ['chase-freedom-unlimited', double], [active])
+      .outcome,
+  ).toBe('other')
+})

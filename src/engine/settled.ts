@@ -1,4 +1,8 @@
-import { byAmount, resolveMerchantById } from '../merchants/resolve.ts'
+import {
+  byAmount,
+  findMerchant,
+  resolveMerchantById,
+} from '../merchants/resolve.ts'
 import { PaymentMethod } from '../schema/card.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import type { Wallet, WalletCard } from '../schema/wallet.ts'
@@ -306,7 +310,9 @@ function purchaseVariants(
 
   const channels: Variant[] = []
   const assumedStore =
-    merchant.channel === 'in_store' && merchant.merchantId !== null
+    merchant.channel === 'in_store' &&
+    merchant.merchantId !== null &&
+    findMerchant(catalog, merchant.merchantId)?.online !== undefined
   if (
     !purchase.channel &&
     (assumedStore || (!merchant.channel && purchase.payment !== 'paypal'))
