@@ -40,7 +40,7 @@ export type CapBooking = {
 export function capBooking(
   catalog: Catalog,
   wallet: Wallet,
-  purchase: RecordedPurchase,
+  purchase: RecordedPurchase & { country?: string },
   merchant: MerchantResolution = resolveMerchant(
     catalog,
     purchase.merchant,
@@ -60,7 +60,7 @@ export function capBooking(
     purchaseContext(catalog, wallet, merchant, merchant.category, {
       amount: purchase.amount,
       date: purchase.date,
-      country: 'US',
+      country: purchase.country ?? 'US',
     })
   return nominalBooking(
     card,
@@ -416,7 +416,11 @@ export function bookPurchase(
   const off = allCredits
     .filter((c) => c.checkout)
     .reduce((sum, c) => sum + c.after - c.before, 0)
-  const charged = { ...purchase, amount: roundCents(purchase.amount - off) }
+  const charged = {
+    ...purchase,
+    country,
+    amount: roundCents(purchase.amount - off),
+  }
   const anyCap =
     charged.amount > 0 ? capBooking(catalog, wallet, charged, merchant) : null
   const bonus =
