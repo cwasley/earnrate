@@ -127,6 +127,26 @@ describe('personal welcome offers', () => {
     expect(updated.cards[0]?.bonus).toStrictEqual({ ...personal, spent: 0 })
   })
 
+  test.each([{ dollars: 250 }, { spent: 500 }])(
+    'reuses unpublished terms for a same-opening edit %o',
+    (edit) => {
+      const none = withOffer()
+      const added = saved(
+        addToWallet(none, null, { id, bonus: personal }, today),
+      )
+      const updated = saved(
+        updateInWallet(none, added, { id, bonus: { opened, ...edit } }, today),
+      )
+      expect(updated.cards[0]?.bonus).toStrictEqual(
+        'dollars' in edit
+          ? { ...terms, spent: personal.spent, ...edit }
+          : { ...personal, ...edit },
+      )
+      const bonus = { opened: '2026-10-01', ...edit }
+      expect(updateInWallet(none, added, { id, bonus }, today).ok).toBe(false)
+    },
+  )
+
   test.each([
     { dollars: 100, points: 10000 },
     ...[0, -1, NaN, Infinity].flatMap((value) => [
