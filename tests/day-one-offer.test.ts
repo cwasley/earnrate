@@ -112,10 +112,21 @@ describe('personal welcome offers', () => {
     expect(legacy.cards[0]?.bonus?.spend).toBe(0)
   })
 
-  test('a personal offer without published terms needs a reward, target and deadline', () => {
+  test('CLI and MCP can track unpublished spending without a known reward', () => {
+    const none = withOffer()
+    const added = saved(addToWallet(none, null, { id, bonus: terms }, today))
+    expect(added.cards[0]?.bonus).toStrictEqual({ ...terms, spent: 0 })
+    const updated = saved(
+      updateInWallet(none, added, { id, bonus: { opened, spent: 500 } }, today),
+    )
+    expect(updated.cards[0]?.bonus).toStrictEqual({ ...terms, spent: 500 })
+  })
+
+  test('an unpublished offer needs a target and deadline with or without a reward', () => {
     const none = withOffer()
     for (const bonus of [
-      terms,
+      { opened, spend: 500 },
+      { opened, by: terms.by },
       { opened, spend: 500, points: 6000 },
       { opened, by: terms.by, dollars: 80 },
     ])

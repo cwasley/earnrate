@@ -454,9 +454,9 @@ export function cardFields(
         : undefined
     const reward = override ? b : (savedReward ?? offer)
     const { points, dollars } = reward ?? {}
-    if (!offer && (spend === undefined || by === undefined || !reward))
+    if (!offer && (spend === undefined || by === undefined))
       problems.push(
-        'Without a published welcome offer, give the reward, spending needed and deadline.',
+        'Without a published welcome offer, give the spending needed and deadline.',
       )
     if (points !== undefined && dollars !== undefined)
       problems.push('Give the welcome reward in points or dollars, not both.')
