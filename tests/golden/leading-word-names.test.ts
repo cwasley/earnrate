@@ -110,6 +110,10 @@ describe('a store whose name starts with "at", "on", "for" or "in"', () => {
     ['At Costco.', 'costco', null],
     ['costco!', 'costco', null],
     ['Costco?', 'costco', null],
+    ['at t', 'att', null],
+    ['att', 'att', null],
+    ['at Target', 'target', null],
+    ['at T Mobile', 't-mobile', null],
     ['at and t', 'att', null],
     ['AT&T 80', 'att', 80],
   ] as const)(

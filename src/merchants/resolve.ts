@@ -19,6 +19,7 @@ export function normalizeMerchantName(input: string): string {
     .trim()
     .replace(/\.+$/, '')
     .trimEnd()
+    .replace(/^at t$/, 'att')
 }
 
 // Built once per list of merchants, since a statement resolves hundreds of
