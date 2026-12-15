@@ -63,7 +63,7 @@ import { CardArt } from './CardArt.tsx'
 import { track } from './track.ts'
 import { SearchInput } from './SearchInput.tsx'
 import { Suggestions } from './Suggestions.tsx'
-import { searchNames, suggestionsFor } from './suggest.ts'
+import { searchNames, storeSearchPills } from './suggest.ts'
 import { debouncer } from './debounce.ts'
 import { PlaceKinds, tapKindNotice } from './PlaceKinds.tsx'
 import { kindCategory } from './place-kinds.ts'
@@ -92,7 +92,7 @@ const QUICK = EVERYDAY_PURCHASES.map((item) => ({
 const EVERY_AT = 3
 const EVERY_CHIP = (
   <a class="chip" role="listitem" href="/best/">
-    Every store and category
+    Everywhere
   </a>
 )
 
@@ -590,7 +590,7 @@ export function BestFor({
     if (show) setShownCount((n) => n + 1)
   }
   const suggested = useMemo(
-    () => (text === query ? [] : suggestionsFor(text, SUGGESTIONS)),
+    () => storeSearchPills(catalog, text, query, SUGGESTIONS, NAMES),
     [text, query],
   )
 
@@ -661,8 +661,14 @@ export function BestFor({
               />
               <button type="submit">Go</button>
             </form>
-            {suggested.length > 0 ? (
+            {suggested && suggested.length > 0 ? (
               <Suggestions names={suggested} onPick={(name) => ask(name)} />
+            ) : suggested ? (
+              text !== query ? (
+                <p class="muted" role="status">
+                  No store or category matches “{text.trim()}”.
+                </p>
+              ) : null
             ) : (
               <div class="chips" role="list">
                 {QUICK.map((q, i) => (

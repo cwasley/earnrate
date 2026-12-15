@@ -2805,3 +2805,15 @@ export function activationLine(
   const until = by === undefined ? '' : ` by ${shortDate(by)}`
   return `Activate it with ${issuer}${from === '' && until === '' ? ' first' : `${from}${from !== '' && until !== '' ? ' and' : ''}${until}`}`
 }
+
+export function compactRate(
+  row: Pick<RankedCard, 'effectiveReturnPct' | 'brandOnly'>,
+  conditions: readonly string[],
+  fits: (text: string) => boolean,
+): string | null {
+  const text = [
+    rankedFigure(row.effectiveReturnPct, row.brandOnly),
+    ...conditions,
+  ].join(' · ')
+  return fits(text) ? text : null
+}

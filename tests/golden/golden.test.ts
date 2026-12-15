@@ -1716,6 +1716,10 @@ describe('#30 how a purchase is paid', () => {
   goldenTest(
     '#30d Apple Card: 3% at Apple however it is paid, 3% at Nike and Walgreens only with Apple Pay',
     () => {
+      expect(rateAt(APPLE, 'APPLE.COM/BILL', { payment: 'card' }).rate).toBe(3)
+      expect(
+        rateAt(APPLE, 'Apple App Store', { payment: 'apple-pay' }).rate,
+      ).toBe(3)
       expect(rateAt(APPLE, 'Apple Store').rate).toBe(3)
       expect(rateAt(APPLE, 'Apple Store', { payment: 'card' }).rate).toBe(3)
       expect(rateAt(APPLE, 'Nike', { payment: 'apple-pay' }).rate).toBe(3)
