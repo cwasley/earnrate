@@ -75,6 +75,22 @@ describe('the charge and the cards that funded it', () => {
     })
   })
 
+  test('the restaurant cap applies to the charge after Uber Cash', () => {
+    const before = wallet({
+      id: gold,
+      cap_usage: { restaurants: { period: '2026', spent: 49990 } },
+    })
+    const input = purchase(before, gold, 'Uber Eats', 20)
+    expect(input.booked.cap).toMatchObject({ before: 49990, after: 50000 })
+    expect(purchaseTally(catalog, input)).toMatchObject({
+      spentCents: 1000,
+      earnedCents: 40,
+      bestCents: 40,
+      skip: 'credit',
+      credits: { [gold]: 1000 },
+    })
+  })
+
   test('only the unused amounts come off, once, on a third card', () => {
     const before = wallet(blue, platinum, {
       id: gold,
@@ -194,6 +210,25 @@ describe('the charge and the cards that funded it', () => {
       skip: 'credit',
       credits: { [platinum]: 1295 },
     })
+  })
+
+  test('Disney+ and Hulu share one subscription allowance for the booking month', () => {
+    const before = wallet({ id: platinum, enrolled: ['digital-entertainment'] })
+    const disney = purchase(before, platinum, 'Disney+', 20)
+    const hulu = purchase(disney.booked.wallet, platinum, 'Hulu', 20)
+    for (const input of [disney, hulu]) {
+      expect(
+        purchaseTally(catalog, { ...input, day: '2026-10-31' }),
+      ).toMatchObject({
+        skip: 'credit',
+        credits: { [platinum]: 2000 },
+        subscription: {
+          creditId: 'digital-entertainment',
+          period: '2026-11',
+          limitCents: 2500,
+        },
+      })
+    }
   })
 
   test('a skipped subscription credit leaves the comparison available', () => {

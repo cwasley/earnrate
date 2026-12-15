@@ -1,0 +1,659 @@
+import { describe, expect, test } from 'vitest'
+import { loadCatalog } from '../src/data/load.ts'
+import { bookPurchase } from '../src/engine/record.ts'
+import { purchaseTally } from '../src/engine/spend-tally.ts'
+import {
+  foldTotals,
+  type SpendContribution,
+  type SpendTotals,
+} from '../src/engine/spend-totals.ts'
+import { resolvePlace } from '../src/merchants/resolve.ts'
+import { WalletSchema } from '../src/schema/wallet.ts'
+
+const today = '2026-12-14'
+const capturedAtMs = Date.parse('2026-12-14T01:00:00Z')
+const gold = 'amex-gold'
+const platinum = 'amex-platinum'
+const empty: SpendTotals = {
+  version: 1,
+  coverageStart: '2024-02-12',
+  migrationComplete: true,
+  generation: 0,
+  clearedAtMs: null,
+  monthly: [],
+  daily: [],
+}
+const emptyAt = (retentionMonth: string): SpendTotals => ({
+  ...empty,
+  retentionMonth,
+})
+const item = (
+  overrides: Partial<SpendContribution> = {},
+): SpendContribution => ({
+  generation: 0,
+  capturedAtMs,
+  day: '2026-12-13',
+  cardId: gold,
+  kind: 'dining',
+  spentCents: 1234,
+  earnedCents: 12,
+  bestCents: 25,
+  bestCardId: 'citi-double-cash',
+  skip: null,
+  credits: {},
+  ...overrides,
+})
+
+function fold(
+  totals = empty,
+  replacement: SpendContribution[] = [],
+  prior: SpendContribution[] = [],
+  date = today,
+) {
+  const result = foldTotals(totals, { today: date, prior, replacement })
+  if (!result.ok) throw new Error(result.problem)
+  return result.totals
+}
+
+describe('calendar retention', () => {
+  test('uses the captured local day and prunes each window independently', () => {
+    const entries = [
+      '2024-12-31',
+      '2025-01-01',
+      '2025-11-30',
+      '2025-12-01',
+      '2026-12-13',
+    ].map((day) => item({ day }))
+    const dec = fold(empty, entries)
+    expect(dec.monthly.map((row) => row.month)).toEqual([
+      '2025-01',
+      '2025-11',
+      '2025-12',
+      '2026-12',
+    ])
+    expect(dec.daily.map((row) => row.day)).toEqual([
+      '2025-12-01',
+      '2026-12-13',
+    ])
+    const jan = fold(dec, [], [], '2027-01-01')
+    expect(jan.monthly.map((row) => row.month)).toEqual([
+      '2025-11',
+      '2025-12',
+      '2026-12',
+    ])
+    expect(jan.daily.map((row) => row.day)).toEqual(['2026-12-13'])
+    expect(fold(jan, [], entries, '2027-01-01')).toEqual(emptyAt('2027-01'))
+  })
+
+  test('a month rollback allows Clear and corrections without recreating pruned days', () => {
+    const old = item({ day: '2025-12-31' })
+    const december = '2026-12-31'
+    const january = '2027-01-01'
+    const saved = fold(empty, [old], [], december)
+    const pruned = fold(saved, [], [], january)
+    expect(pruned.daily).toEqual([])
+    const clear = { today: december, clearAtMs: capturedAtMs }
+    expect(foldTotals(pruned, clear)).toEqual(
+      foldTotals(emptyAt('2027-01'), clear),
+    )
+    expect(fold(pruned, [], [], december)).toEqual(pruned)
+    const corrected = fold(pruned, [{ ...old, kind: 'other' }], [old], december)
+    expect(corrected.monthly[0]?.kind).toBe('other')
+    expect(corrected.daily).toEqual([])
+    const recent = fold(pruned, [item({ day: january })], [], january)
+    expect(fold(recent, [], [], december)).toEqual(recent)
+    expect(foldTotals({ ...recent, daily: [] }, clear)).toEqual({
+      ok: false,
+      problem: 'corrupt',
+    })
+  })
+
+  test('a rollback permits a January correction and Undo but no new future purchase', () => {
+    const january = item({ day: '2027-01-01' })
+    const december = '2026-12-31'
+    const saved = fold(empty, [january], [], january.day)
+    const edited = { ...january, kind: 'other' }
+    const corrected = fold(saved, [edited], [january], december)
+    expect(corrected).toEqual(fold(empty, [edited], [], january.day))
+    expect(fold(corrected, [], [edited], december).monthly).toEqual([])
+    const fresh = { ...edited, capturedAtMs: capturedAtMs + 1 }
+    for (const [prior, replacement] of [
+      [[], [fresh]],
+      [[january], [fresh]],
+      [[january], [edited, edited]],
+      [[january], [{ ...edited, day: '2027-01-02' }]],
+    ] as const) {
+      expect(
+        foldTotals(saved, { today: december, prior, replacement }),
+      ).toEqual({
+        ok: false,
+        problem: 'invalid',
+      })
+    }
+  })
+
+  test('expiring the last January row keeps the pruning boundary through rollback', () => {
+    const old = item({ day: '2025-01-31' })
+    const pruned = fold(fold(empty, [old]), [], [], '2027-01-01')
+    expect(pruned.monthly).toEqual([])
+    expect(fold(pruned, [old], [], today)).toEqual(pruned)
+    expect(fold(pruned, [], [old], today)).toEqual(pruned)
+    expect(pruned.retentionMonth).toBe('2027-01')
+  })
+
+  test('keeps leap day for its whole final calendar month', () => {
+    const leap = item({ day: '2024-02-29' })
+    const feb = fold(empty, [leap], [], '2025-02-28')
+    expect(feb.daily[0]?.day).toBe(leap.day)
+    const mar = fold(feb, [], [], '2025-03-01')
+    expect(mar.daily).toEqual([])
+    expect(mar.monthly).toEqual(feb.monthly)
+    expect(fold(mar, [], [], '2026-02-01')).toEqual(emptyAt('2026-02'))
+  })
+
+  test('corrects surviving monthly values without recreating expired days', () => {
+    const prior = item({ day: '2025-11-30' })
+    const next = item({ day: '2025-10-02', kind: 'other' })
+    const saved = fold(empty, [prior], [], '2026-11-30')
+    expect(fold(saved, [next], [prior])).toEqual(fold(empty, [next]))
+    const gone = item({ day: '2024-12-31' })
+    expect(fold(empty, [next], [gone])).toEqual(fold(empty, [next]))
+    expect(fold(saved, [gone], [prior])).toEqual(emptyAt('2026-12'))
+  })
+})
+
+describe('subscription order and retention', () => {
+  const entertainment = (kind: string, cents: number, offset: number) =>
+    item({
+      cardId: platinum,
+      kind,
+      capturedAtMs: capturedAtMs + offset,
+      spentCents: cents,
+      skip: 'credit',
+      bestCents: 12,
+      bestCardId: null,
+      credits: { [platinum]: cents },
+      subscription: {
+        creditId: 'digital-entertainment',
+        period: '2026-12',
+        limitCents: 2500,
+      },
+    })
+  const credits = (totals: SpendTotals) =>
+    Object.fromEntries(totals.monthly.map((r) => [r.kind, r.credits[platinum]]))
+  const disney = entertainment('streaming', 1000, 1)
+  const times = entertainment('other', 1500, 2)
+  const hulu = entertainment('streaming', 1000, 3)
+
+  test('keeps Disney+, The New York Times and Hulu in interleaved purchase order', () => {
+    const saved = fold(empty, [disney, times, hulu])
+    expect(credits(saved)).toEqual({ streaming: 1000, other: 1500 })
+    expect(credits(fold(saved, [], [times]))).toEqual({ streaming: 2000 })
+    expect(fold(saved, [], [disney])).toEqual(fold(empty, [times, hulu]))
+  })
+
+  test('keeps intake order for claims captured in the same millisecond', () => {
+    const tied = [disney, times, hulu].map((c) => ({ ...c, capturedAtMs }))
+    const saved = fold(empty, tied)
+    expect(credits(saved)).toEqual({ streaming: 1000, other: 1500 })
+    expect(fold(fold(empty, tied.slice(0, 1)), tied.slice(1))).toEqual(saved)
+    expect(fold(saved, tied.slice(1, 2), tied.slice(1, 2))).toEqual(saved)
+  })
+
+  test('replacing the first same-day claim preserves its priority', () => {
+    const first = entertainment('streaming', 2000, 1)
+    const second = entertainment('other', 2000, 2)
+    const saved = fold(empty, [first, second])
+    expect(credits(saved)).toEqual({ streaming: 2000, other: 500 })
+    expect(fold(saved, [first], [first])).toEqual(saved)
+    const corrected = { ...first, kind: 'dining' }
+    expect(fold(saved, [corrected], [first])).toEqual(
+      fold(empty, [corrected, second]),
+    )
+  })
+
+  const january = {
+    ...disney,
+    day: '2025-01-31',
+    subscription: { creditId: 'annual', period: '2025', limitCents: 2500 },
+  }
+  const february = {
+    ...january,
+    day: '2025-02-01',
+    spentCents: 2000,
+    credits: { [platinum]: 2000 },
+  }
+  const afterPruning = '2027-01-01'
+
+  test('an already expired January claim still consumes the shared annual allowance', () => {
+    const purchases = [january, february]
+    const late = fold(empty, purchases, [], afterPruning)
+    expect(late.monthly.map((r) => [r.month, r.credits[platinum]])).toEqual([
+      ['2025-02', 1500],
+    ])
+    expect(late).toEqual(fold(fold(empty, purchases), [], [], afterPruning))
+    expect(fold(late, [january], [january], afterPruning)).toEqual(late)
+  })
+
+  test('all batch partitions give identical totals even with out-of-order delivery', () => {
+    const entries = [january, february, disney, times, hulu]
+    const expected = fold(fold(empty, entries), [], [], afterPruning)
+    for (const order of [
+      entries,
+      entries.toReversed(),
+      [times, february, hulu, january, disney],
+    ]) {
+      for (let cuts = 0; cuts < 2 ** (order.length - 1); cuts++) {
+        let totals = empty
+        let start = 0
+        for (let end = 1; end <= order.length; end++) {
+          if (end === order.length || cuts & (1 << (end - 1))) {
+            totals = fold(totals, order.slice(start, end), [], afterPruning)
+            start = end
+          }
+        }
+        expect(totals).toEqual(expected)
+      }
+    }
+  })
+})
+
+describe('reversible contributions', () => {
+  test('preserves signed earnings, known zero and unavailable counts separately', () => {
+    const entries = [
+      item(),
+      item({ earnedCents: -34, bestCents: -12 }),
+      item({
+        spentCents: 0,
+        earnedCents: 0,
+        bestCents: 0,
+        bestCardId: null,
+        skip: 'credit',
+        credits: { [gold]: 501, [platinum]: 49 },
+      }),
+      item({
+        earnedCents: null,
+        bestCents: null,
+        bestCardId: null,
+        skip: 'unknown',
+      }),
+    ]
+    const saved = fold(empty, entries)
+    expect(saved.monthly).toEqual([
+      {
+        month: '2026-12',
+        cardId: gold,
+        kind: 'dining',
+        count: 4,
+        spentCents: 3702,
+        earnedCents: -22,
+        bestCents: 13,
+        unavailable: 1,
+        skipped: { credit: 1, unknown: 1 },
+        credits: { [gold]: 501, [platinum]: 49 },
+        subscriptions: [],
+      },
+    ])
+    expect(saved.daily).toEqual([
+      {
+        day: '2026-12-13',
+        cardId: gold,
+        count: 4,
+        earnedCents: -22,
+        unavailable: 1,
+      },
+    ])
+    expect(fold(saved, [], entries)).toEqual(emptyAt('2026-12'))
+    expect(fold(saved, [], entries.slice(1))).toEqual(fold(empty, [item()]))
+  })
+
+  test('replaces days, products, kinds and credit owners together', () => {
+    const first = item({
+      skip: 'credit',
+      bestCents: 12,
+      bestCardId: null,
+      credits: { [platinum]: 800 },
+    })
+    const next = {
+      ...first,
+      day: '2026-11-30',
+      cardId: platinum,
+      kind: 'transit.rideshare',
+      credits: { [gold]: 375 },
+    }
+    const saved = fold(empty, [first, item()])
+    const original = structuredClone(saved)
+    expect(fold(saved, [next], [first])).toEqual(fold(empty, [item(), next]))
+    expect(saved).toEqual(original)
+  })
+
+  test('keeps provisional spending out of classified rows until a batch resolves', () => {
+    const pending = item({
+      kind: 'unknown',
+      skip: 'unknown',
+      bestCardId: null,
+      bestCents: 12,
+    })
+    const other = item({ kind: 'other' })
+    const saved = fold(empty, [pending, other, pending])
+    expect(saved.monthly.find((r) => r.kind === 'unknown')?.count).toBe(2)
+    expect(saved.monthly.find((r) => r.kind === 'other')?.count).toBe(1)
+    const guess = {
+      ...pending,
+      kind: 'row:online-store',
+      skip: 'guess' as const,
+    }
+    expect(fold(saved, [item(), guess], [pending, pending])).toEqual(
+      fold(empty, [other, item(), guess]),
+    )
+  })
+
+  test('raw eviction and removing the last card need no change to the aggregate', () => {
+    const saved = fold(
+      empty,
+      Array.from({ length: 201 }, () => item()),
+    )
+    expect(fold(saved)).toEqual(saved)
+    expect(saved.monthly[0]).toMatchObject({ count: 201, spentCents: 248034 })
+    expect(saved.daily[0]?.count).toBe(201)
+  })
+
+  test('caps Disney+ and Hulu together, releases room on Undo and resets next period', async () => {
+    const catalog = await loadCatalog()
+    const wallet = WalletSchema.parse({
+      cards: [{ id: platinum, enrolled: ['digital-entertainment'] }],
+    })
+    const buy = (store: string, date: string, day = date) => {
+      const merchant = resolvePlace(catalog, store, null)
+      const purchase = {
+        cardId: platinum,
+        amount: 20,
+        date,
+        channel: null,
+        merchant: store,
+      }
+      const tally = purchaseTally(catalog, {
+        ...purchase,
+        event: 'personal',
+        before: wallet,
+        merchant,
+        quality: 'known',
+        day,
+        amountKind: 'gross',
+        country: 'US',
+        payment: null,
+        booked: bookPurchase(catalog, wallet, purchase, merchant),
+      })
+      if (!tally) throw new Error('Missing tally')
+      return item(tally)
+    }
+    const disney = buy('Disney+', '2026-11-18')
+    const hulu = buy('Hulu', '2026-11-19')
+    const dec = buy('Hulu', '2026-12-01')
+    const saved = fold(fold(empty, [disney]), [hulu, dec])
+    expect(saved.monthly.map((r) => r.credits[platinum])).toEqual([2500, 2000])
+    expect(fold(saved, [], [disney])).toEqual(fold(empty, [hulu, dec]))
+    const delayed = buy('Disney+', '2026-11-01', '2026-10-31')
+    expect(
+      fold(empty, [hulu, delayed]).monthly.map((r) => r.credits[platinum]),
+    ).toEqual([2000, 500])
+    expect(JSON.stringify(saved)).not.toMatch(
+      /disney|hulu|capturedAt|bestCardId/i,
+    )
+  })
+
+  test('shares credit in purchase order across kinds, including late arrivals and Undo', () => {
+    const early = item({
+      cardId: platinum,
+      kind: 'streaming',
+      day: '2026-12-01',
+      skip: 'credit',
+      bestCents: 12,
+      bestCardId: null,
+      credits: { [platinum]: 2000 },
+      subscription: {
+        creditId: 'digital-entertainment',
+        period: '2026-12',
+        limitCents: 2500,
+      },
+    })
+    const middle = { ...early, day: '2026-12-10', kind: 'other' }
+    const late = { ...early, day: '2026-12-12' }
+    const saved = fold(fold(empty, [early]), [middle, late])
+    const credits = (totals: SpendTotals) =>
+      totals.monthly.map((row) => [row.kind, row.credits[platinum]])
+    expect(credits(saved)).toEqual([
+      ['other', 500],
+      ['streaming', 2000],
+    ])
+    expect(fold(fold(empty, [late, middle]), [early])).toEqual(saved)
+    const undone = fold(saved, [], [early])
+    expect(credits(undone)).toEqual([
+      ['other', 2000],
+      ['streaming', 500],
+    ])
+    expect(fold(undone, [early])).toEqual(saved)
+    const sameDay = {
+      ...middle,
+      day: early.day,
+      capturedAtMs: capturedAtMs + 1,
+    }
+    const together = fold(empty, [sameDay, early])
+    expect(credits(together)).toEqual(credits(saved))
+    expect(together).toEqual(fold(fold(empty, [early]), [sameDay]))
+    expect(fold(together, [], [early])).toEqual(fold(empty, [sameDay]))
+  })
+
+  test('retains used allowance between folds until the whole period expires or is cleared', () => {
+    const january = item({
+      day: '2025-01-01',
+      skip: 'credit',
+      bestCents: 12,
+      bestCardId: null,
+      credits: { [gold]: 10000 },
+      subscription: { creditId: 'annual', period: '2025', limitCents: 12000 },
+    })
+    const february = { ...january, day: '2025-02-01' }
+    const date = '2027-01-01'
+    const saved = fold(empty, [january])
+    const pruned = fold(saved, [], [], date)
+    const later = fold(pruned, [february], [], date)
+    expect(later.monthly[0]?.credits).toEqual({ [gold]: 2000 })
+    expect(later).toEqual(fold(saved, [february], [], date))
+    expect(fold(later, [], [february], date)).toEqual(pruned)
+    expect(fold(pruned, [], [], '2027-12-01')).toEqual(emptyAt('2027-12'))
+    const clear = { today: date, clearAtMs: capturedAtMs }
+    expect(foldTotals(pruned, clear)).toEqual(foldTotals(empty, clear))
+    for (const [period, endMonth, expires] of [
+      ['2025-01', undefined, '2027-01-01'],
+      ['2025-Q1', undefined, '2027-03-01'],
+      ['2025-H1', undefined, '2027-06-01'],
+      ['2024', '2025-04', '2027-04-01'],
+    ] as const) {
+      const subscription = {
+        creditId: 'shared',
+        period,
+        limitCents: 12000,
+        ...(endMonth && { endMonth }),
+      }
+      const initial = fold(empty, [{ ...january, subscription }])
+      const next = fold(initial, [], [], date)
+      if (expires !== date)
+        expect(
+          fold(next, [{ ...february, subscription }], [], date).monthly[0]
+            ?.credits,
+        ).toEqual({ [gold]: 2000 })
+      expect(fold(next, [], [], expires)).toEqual(emptyAt(expires.slice(0, 7)))
+    }
+  })
+
+  test('pruning a month or moving a claim cannot refund a yearly credit', () => {
+    const yearly = item({
+      day: '2025-01-01',
+      skip: 'credit',
+      bestCents: 12,
+      bestCardId: null,
+      credits: { [gold]: 1000 },
+      subscription: { creditId: 'annual', period: '2025', limitCents: 1200 },
+    })
+    const february = { ...yearly, day: '2025-02-01' }
+    const moved = { ...february, kind: 'other' }
+    const saved = fold(empty, [yearly, february])
+    const pruned = fold(saved, [], [], '2027-01-01')
+    expect(pruned.monthly[0]?.credits).toEqual({ [gold]: 200 })
+    const corrected = fold(pruned, [moved], [february], '2027-01-01')
+    expect(corrected.monthly[0]?.credits).toEqual({ [gold]: 200 })
+    expect(fold(corrected, [], [], '2027-01-01')).toEqual(corrected)
+  })
+})
+
+describe('recovery', () => {
+  test('rejects claims needing more purchases than remain after Undo or in storage', () => {
+    const claim = item({
+      skip: 'credit',
+      bestCents: 12,
+      bestCardId: null,
+      credits: { [gold]: 10000 },
+      subscription: { creditId: 'annual', period: '2026', limitCents: 12000 },
+    })
+    const saved = fold(empty, [claim, claim])
+    const wrong = { ...claim, credits: { [gold]: 2000 } }
+    expect(
+      foldTotals(saved, { today, prior: [wrong], replacement: [claim] }),
+    ).toEqual({ ok: false, problem: 'underflow' })
+    const corrupt = {
+      ...saved,
+      monthly: saved.monthly.map((row) => ({ ...row, skipped: { credit: 1 } })),
+    }
+    expect(foldTotals(corrupt, { today })).toEqual({
+      ok: false,
+      problem: 'corrupt',
+    })
+    expect(fold(saved, [], [claim])).toEqual(fold(empty, [claim]))
+  })
+
+  test('preserves incomplete migration and unknown coverage without reconstructing history', () => {
+    const partial = { ...empty, migrationComplete: false, coverageStart: null }
+    const saved = fold(partial, [item()])
+    expect(fold(saved, [], [item()])).toEqual({
+      ...partial,
+      retentionMonth: '2026-12',
+    })
+    expect(foldTotals(saved, { today, clearAtMs: capturedAtMs })).toMatchObject(
+      {
+        ok: true,
+        totals: { migrationComplete: false, coverageStart: null },
+      },
+    )
+  })
+
+  test('rejects private entry fields and months beyond the local calendar window', () => {
+    for (const rejected of [
+      { ...item(), merchantId: 'private' },
+      { ...item(), alias: 'Private label' },
+      { ...item(), entryId: 'private' },
+      { ...item(), partner: true },
+      item({ day: '2027-01-01' }),
+    ])
+      expect(foldTotals(empty, { today, replacement: [rejected] })).toEqual({
+        ok: false,
+        problem: 'invalid',
+      })
+  })
+
+  test('rejects an impossible subtraction before any additions or partial changes', () => {
+    const original = fold(empty, [item()])
+    for (const prior of [
+      [item(), item()],
+      [item({ spentCents: 1 })],
+      [item({ earnedCents: 13 })],
+      [item({ day: '2026-12-12' })],
+      [item({ skip: 'bonus', bestCents: 12, bestCardId: null })],
+      [item({ credits: { [gold]: 1 } })],
+    ]) {
+      expect(
+        foldTotals(original, { today, prior, replacement: [item()] }),
+      ).toEqual({ ok: false, problem: 'underflow' })
+      expect(original).toEqual(fold(empty, [item()]))
+    }
+  })
+
+  test('never resets unreadable, inconsistent or unsupported storage', () => {
+    const saved = fold(empty, [item()])
+    for (const data of [
+      null,
+      {},
+      { ...saved, daily: [] },
+      { ...saved, monthly: [] },
+      { ...saved, monthly: [...saved.monthly, ...saved.monthly] },
+      ...[
+        { count: -1 },
+        { unavailable: 2 },
+        { spentCents: 0.1 },
+        { merchantId: 'private' },
+        { bestCents: 5 },
+        { skipped: { bonus: 2 } },
+        { credits: { [gold]: -1 } },
+      ].map((fields) => ({
+        ...saved,
+        monthly: [{ ...saved.monthly[0], ...fields }],
+      })),
+    ])
+      expect(foldTotals(data, { today })).toEqual({
+        ok: false,
+        problem: 'corrupt',
+      })
+    expect(
+      foldTotals({ ...saved, version: 2 }, { today, clearAtMs: capturedAtMs }),
+    ).toEqual({ ok: false, problem: 'unsupported-version' })
+  })
+
+  test('rejects invalid dates, fractional cents and unsafe sums', () => {
+    for (const bad of [
+      item({ day: '2025-02-29' }),
+      item({ spentCents: 0.1 }),
+      item({ bestCents: 1 }),
+    ])
+      expect(foldTotals(empty, { today, replacement: [bad] }).ok).toBe(false)
+    expect(foldTotals(empty, { today: 'local' }).ok).toBe(false)
+    expect(
+      foldTotals(empty, {
+        today,
+        replacement: [item({ spentCents: Number.MAX_SAFE_INTEGER }), item()],
+      }).ok,
+    ).toBe(false)
+  })
+
+  test('clear retires coverage, delayed taps, old Undo and stale replacements even on the same day', () => {
+    const old = item({ day: today })
+    const clearAtMs = capturedAtMs + 100
+    const result = foldTotals(fold(empty, [old]), { today, clearAtMs })
+    if (!result.ok) throw new Error(result.problem)
+    const cleared = result.totals
+    expect(cleared).toEqual({
+      ...emptyAt('2026-12'),
+      coverageStart: null,
+      generation: 1,
+      clearedAtMs: clearAtMs,
+    })
+    const fresh = { ...old, generation: 1, capturedAtMs: clearAtMs + 1 }
+    const saved = fold(cleared, [fresh])
+    expect(saved.coverageStart).toBe(today)
+    for (const change of [
+      { replacement: [old] },
+      { prior: [old] },
+      { prior: [old], replacement: [fresh] },
+      { replacement: [{ ...fresh, capturedAtMs }] },
+      { replacement: [{ ...fresh, capturedAtMs: clearAtMs }] },
+      { clearAtMs },
+    ])
+      expect(foldTotals(saved, { today, ...change })).toEqual({
+        ok: false,
+        problem: 'stale',
+      })
+    expect(fold(saved, [], [fresh])).toEqual({
+      ...cleared,
+      coverageStart: today,
+    })
+  })
+})
