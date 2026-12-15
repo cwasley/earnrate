@@ -65,6 +65,7 @@ function compare(
     const native = wallet.cards.length
       ? recommend(catalog, wallet, request.purchase, request.merchant, {
           credits: false,
+          checkSettled: true,
           today,
           travelSites: request.travelSites,
         })
@@ -74,14 +75,25 @@ function compare(
       native?.ranked.find((r) => r.cardId === native.decision?.cardId) ?? null,
     )
   }
+  expect(result.conditions).toEqual(
+    result.rows.flatMap(({ owner, recommendation }) =>
+      (recommendation?.conditions ?? []).map((condition) => ({
+        owner,
+        ...condition,
+      })),
+    ),
+  )
   expect({ request, local, other }).toEqual(before)
   return result
 }
 
-function expectConditional(result: WhoPaysResult, condition: RegExp) {
+function expectConditional(
+  result: WhoPaysResult,
+  kind: WhoPaysResult['conditions'][number]['kind'],
+) {
   expect(result).toMatchObject({ outcome: 'undecided', delta: null })
   expect(result.confidence).not.toBe('high')
-  expect(result.condition).toMatch(condition)
+  expect(result.conditions.map((c) => c.kind)).toContain(kind)
 }
 
 test('the same dinner switches owners, including when the amount is cleared', () => {
@@ -93,7 +105,7 @@ test('the same dinner switches owners, including when the amount is cleared', ()
     delta: 0.8,
     confidence: 'high',
   })
-  expect(result.condition).toBeNull()
+  expect(result.conditions).toEqual([])
   expect(result.rows.map((r) => r.pick?.earned)).toEqual([2.4, 1.6])
   expect(compare(bill(), b, a)).toMatchObject({ outcome: 'other', delta: 0.8 })
   expect(compare(bill('Dining', { amount: null }), a, b)).toMatchObject({
@@ -175,7 +187,8 @@ test('the same product has separate cap histories, with no unconditional win on 
   expect(result).toMatchObject({ outcome: 'undecided', delta: null })
   const exhausted = compare(bill('Kroger'), saved, [active])
   expect(exhausted.rows.map((r) => r.pick?.earned)).toEqual([0.8, 1.6])
-  expectConditional(exhausted, /used up/i)
+  expect(exhausted).toMatchObject({ outcome: 'other', delta: 0.8 })
+  expect(exhausted.rows[0].pick?.warnings.join(' ')).toMatch(/used up/i)
 })
 
 test('a temporary owner gets neither manual activation nor a category pick', () => {
@@ -322,7 +335,7 @@ test('direct and site bookings retain their requirements without comparing diffe
   const hilton = compare(bill('Hilton', {}, true), [preferred], [active])
   expect(hilton.rows[0].pick?.siteOption?.site).toBe('Chase Travel')
   expect(hilton.rows[0].pick?.through).toBeUndefined()
-  expectConditional(hilton, /Chase Travel/)
+  expectConditional(hilton, 'booking')
 })
 
 test('tax fees and unresolved merchants prevent a definitive verdict', () => {
@@ -335,15 +348,14 @@ test('tax fees and unresolved merchants prevent a definitive verdict', () => {
   }
 })
 
-test('foreign fees count in earnings even when a warning prevents a verdict', () => {
+test('known foreign fees and harmless alternate coding still allow a verdict', () => {
   const result = compare(bill('Chipotle', { country: 'FR' }), [active], [savor])
   expect(result.rows.map((r) => r.pick?.earned)).toEqual([-0.8, 2.4])
   expect(result.confidence).toBe('medium')
-  expectConditional(result, /fast food/i)
-  expectConditional(
+  expect(result).toMatchObject({ outcome: 'other', delta: 3.2 })
+  expect(
     compare(bill('Dining', { country: 'FR' }), [savor], [active]),
-    /foreign transaction fee/i,
-  )
+  ).toMatchObject({ outcome: 'local', delta: 3.2 })
 })
 
 test('phone protection settles only the tie inside a wallet', () => {
@@ -390,7 +402,7 @@ test('only relevant unconfirmed choices matter, even below the current pick', ()
     compare(bill(), cards, [active]),
     compare(bill(), ['bilt-obsidian'], [active]),
   ]) {
-    expectConditional(result, /categor/i)
+    expectConditional(result, 'choice')
   }
   const confirmed = WalletSchema.parse({
     cards: [
@@ -423,7 +435,7 @@ test('a missing amount can move a lower-ranked card past the other owner', () =>
   expect(compare(unknown, [active], [platinum.id, quicksilver]).outcome).toBe(
     'undecided',
   )
-  expectConditional(compare(unknown, saved, [savor]), /\$5,000/)
+  expectConditional(compare(unknown, saved, [savor]), 'amount')
   expect(compare(unknown, [savor, platinum.id], [active]).outcome).toBe('local')
   expect(
     compare(bill('Dining', { amount: 4999 }), saved, [quicksilver]).outcome,
@@ -447,7 +459,7 @@ test('an unknown opening date blocks a pick even when the payer would stay the s
     WalletSchema.parse({ cards: [{ id: miles, opened }] })
   expect(compare(bill(), dated('2026-11-01'), [active]).outcome).toBe('local')
   expect(compare(bill(), dated('2024-11-01'), [active]).outcome).toBe('other')
-  expectConditional(compare(bill(), [miles], ['amex-platinum']), /open/i)
+  expectConditional(compare(bill(), [miles], ['amex-platinum']), 'intro')
   expect(compare(bill(), [savor, miles], [active]).outcome).toBe('local')
 })
 
@@ -470,7 +482,7 @@ test('a stale merchant resolution stops both rankings before checking acceptance
       'invalid-bill',
       'invalid-bill',
     ])
-    expectConditional(result, /merchant/i)
+    expect(result.outcome).toBe('undecided')
   }
 })
 
@@ -482,14 +494,14 @@ test('normalized names, place suffixes and caller categories still rank', () => 
   expect(compare(normalized, [savor], [active]).rows[0].pick).toBeNull()
   const abroad = compare(bill('at Chipotle abroad'), [savor], [active])
   expect(abroad.rows.map((r) => r.pick?.earned)).toEqual([2.4, -0.8])
-  expectConditional(abroad, /fast food/i)
+  expect(abroad).toMatchObject({ outcome: 'local', delta: 3.2 })
   for (const name of ['cafe', 'Unlisted cafe xyz']) {
     const request = bill(name)
     request.merchant = withCallerCategory(request.merchant, 'dining', catalog)
     const result = compare(request, [savor], [active])
     expect(result.rows.map((r) => r.pick?.earned)).toEqual([2.4, 1.6])
     if (name === 'cafe') expect(result.outcome).toBe('local')
-    else expectConditional(result, /doesn't know/i)
+    else expectConditional(result, 'confidence')
     request.merchant.confidence = 'low'
     expect(compare(request, [savor], [active]).outcome).toBe('undecided')
   }
@@ -506,13 +518,13 @@ test('a missing amount can cross the known remaining cap and reverse the payer',
   })
   const at = (amount: number | null) =>
     compare(bill('Kroger', { amount }), saved, [active])
-  expectConditional(at(null), /\$80/)
+  expectConditional(at(null), 'amount')
   const within = at(80)
   const across = at(500)
   expect(within.rows.map((r) => r.pick?.earned)).toEqual([4.8, 1.6])
   expect(across.rows.map((r) => r.pick?.earned)).toEqual([9, 10])
-  expectConditional(within, /only \$80/i)
-  expectConditional(across, /crosses/i)
+  expect(within).toMatchObject({ outcome: 'local', delta: 3.2 })
+  expect(across).toMatchObject({ outcome: 'other', delta: 1 })
 })
 
 test('an unpicked category can overtake the pick only at the intro rate', () => {
@@ -521,7 +533,7 @@ test('an unpicked category can overtake the pick only at the intro rate', () => 
     compare(bill(), cards, [savor]),
     compare(bill(), [savor], cards),
   ]) {
-    expectConditional(result, /categor.*open|open.*categor/i)
+    expectConditional(result, 'choice')
   }
   const dated = (opened: string) =>
     WalletSchema.parse({
@@ -547,14 +559,14 @@ test.each(['2026-12-08', '2026-12-20'])(
     const request = bill('Dining', { date })
     const result = compare(request, [active], [savor, flex])
     expect(result.rows[1].pick?.cardId).toBe(savor)
-    expectConditional(result, /activat.*Freedom Flex|Freedom Flex.*activat/i)
+    expectConditional(result, 'activation')
   },
 )
 
 test('the amount can change phone service to an electronics purchase', () => {
   const at = (amount: number | null) =>
     compare(bill('phone', { amount }), [autograph], [active])
-  expectConditional(at(null), /amount/i)
+  expectConditional(at(null), 'amount')
   expect(at(80).outcome).toBe('local')
   expect(at(500).outcome).toBe('other')
   expect(
@@ -573,7 +585,7 @@ test('normalized merchant spellings must still agree at the charge amount', () =
       merchant: bill(input).merchant,
     }
     const result = whoPays(catalog, request, [autograph], [active], today)
-    expectConditional(result, /merchant/i)
+    expect(result.outcome).toBe('undecided')
     expect(result.rows.map((r) => r.status)).toEqual([
       'invalid-bill',
       'invalid-bill',
@@ -583,8 +595,10 @@ test('normalized merchant spellings must still agree at the charge amount', () =
 
 test('Dodger Stadium may code as dining and reverse who pays', () => {
   const result = compare(bill('Dodger Stadium'), [preferred], [active])
-  expectConditional(result, /restaurant/i)
-  expect(result.condition).toBe(result.rows[0].recommendation?.warnings[0])
+  expectConditional(result, 'coding')
+  expect(result.conditions).toMatchObject([
+    { owner: 'local', cardId: preferred, evidence: { category: 'dining' } },
+  ])
 })
 
 test('Verizon excludes PayPal from the X5 bonus even with known cap room', () => {
@@ -598,7 +612,7 @@ test('Verizon excludes PayPal from the X5 bonus even with known cap room', () =>
   })
   const at = (payment: PaymentMethod | null) =>
     compare(bill('Verizon', { channel: 'online', payment }), saved, [active])
-  expectConditional(at(null), /PayPal/)
+  expectConditional(at(null), 'payment')
   expect(at('card').outcome).toBe('local')
   expect(at('paypal').outcome).toBe('other')
 })
@@ -610,10 +624,14 @@ test('an assumed foreign fee on a Gap Encore challenger can change the pick', ()
     ['capital-one-venture-x'],
   )
   expect(result.rows[0].pick?.cardId).toBe('capital-one-quicksilver')
-  expectConditional(result, /foreign transaction fee/i)
-  expect(result.condition).toContain(
-    result.rows[0].recommendation?.ranked[1]?.warnings[0],
-  )
+  expectConditional(result, 'foreign-fee')
+  expect(result.conditions).toMatchObject([
+    {
+      owner: 'local',
+      cardId: 'barclays-gap-encore-mastercard',
+      evidence: { country: 'CA' },
+    },
+  ])
 })
 
 test('Amex Travel needs a known booking and matching booking metadata', () => {
@@ -632,13 +650,13 @@ test('Amex Travel needs a known booking and matching booking metadata', () => {
       [active],
       today,
     )
-    expectConditional(result, /merchant|booking/i)
+    expect(result.outcome).toBe('undecided')
     expect(result.rows.map((r) => r.status)).toEqual([
       'invalid-bill',
       'invalid-bill',
     ])
   }
-  expectConditional(compare(request, ['amex-platinum'], [active]), /booking/i)
+  expectConditional(compare(request, ['amex-platinum'], [active]), 'booking')
 })
 
 test('a missing Freedom Flex quarter leaves the Kroger comparison open', () => {
@@ -647,8 +665,10 @@ test('a missing Freedom Flex quarter leaves the Kroger comparison open', () => {
     [active],
     [flex],
   )
-  expectConditional(result, /rotating categories/i)
-  expect(result.condition).toBe(result.rows[1].recommendation?.warnings[0])
+  expectConditional(result, 'rotation')
+  expect(result.conditions).toMatchObject([
+    { owner: 'other', cardId: flex, evidence: { period: '2027-Q2' } },
+  ])
 })
 
 test('a lower-confidence pick keeps the engine warning that explains it', () => {
@@ -657,7 +677,7 @@ test('a lower-confidence pick keeps the engine warning that explains it', () => 
     [savor],
     [active],
   )
-  expectConditional(result, /last verified/i)
+  expectConditional(result, 'confidence')
 })
 
 test('a point value that could change the other pick keeps its condition', () => {
@@ -666,6 +686,21 @@ test('a point value that could change the other pick keeps its condition', () =>
     [savor],
     ['amex-business-platinum', 'capital-one-quicksilver'],
   )
-  expectConditional(result, /worth more/i)
-  expect(result.condition).toBe(result.rows[1].recommendation?.sensitivity)
+  expectConditional(result, 'valuation')
+  expect(result.conditions).toMatchObject([
+    {
+      owner: 'other',
+      cardId: 'amex-business-platinum',
+      evidence: { currency: 'MR' },
+    },
+  ])
+})
+
+test('both sides keep their own evidence even for identical products', () => {
+  const result = compare(bill('Kroger'), [blue], [blue])
+  expectConditional(result, 'cap')
+  expect(result.conditions).toMatchObject([
+    { owner: 'local', kind: 'cap', cardId: blue },
+    { owner: 'other', kind: 'cap', cardId: blue },
+  ])
 })
