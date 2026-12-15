@@ -1,7 +1,3 @@
-// Store names as they show on receipts and statements, read through
-// resolveMerchant. `test.fails` cases are known gaps: when one is fixed,
-// vitest reports it, and it moves to the passing list.
-
 import { describe, expect, test } from 'vitest'
 import { loadCatalog } from '../../src/data/load.ts'
 import { resolveMerchant } from '../../src/merchants/resolve.ts'
@@ -19,6 +15,14 @@ const known: Case[] = [
   ['Tesla Supercharging', 'ev_charging', 'tesla-supercharger'],
   ["McDonald's", 'dining.fast_food'],
   ['Taco Bell', 'dining.fast_food'],
+  ['DD *DOORDASH', 'dining', 'doordash'],
+  ['GOOGLE *ADS 123', 'online_advertising', 'google-ads'],
+  ['GOOGLE *Fiber', 'tv_internet', 'google-fiber'],
+  ['GOOGLE *YouTube', 'streaming', 'youtube-premium'],
+  ['TST* Texas Roadhouse', 'dining', 'texas-roadhouse'],
+  ['AplPay SQ *Apple Store', 'electronics', 'apple-store'],
+  ['PAYPAL *APPLE.COM/BILL', 'other', 'apple-services'],
+  ['SP *dbrand', 'online_retail', 'dbrand'],
   ['DoorDash', 'dining', 'doordash'],
   ['Peacock', 'streaming'],
   ['Visible', 'phone'],
@@ -32,23 +36,36 @@ const known: Case[] = [
   ['YouTube Premium', 'streaming', 'youtube-premium'],
   ['YouTube Music', 'streaming', 'youtube-music'],
   ['YouTube TV', 'streaming', 'youtube-tv'],
+  ['APPLE.COM/BILL', 'other', 'apple-services'],
+  ['apple.com/bill 866-712-7753 CA', 'other', 'apple-services'],
+  ['Apple App Store', 'other', 'apple-services'],
+  ['App Store', 'other', 'apple-services'],
+  ['iCloud', 'other', 'apple-services'],
+  ['iCloud+', 'other', 'apple-services'],
+  ['Apple iCloud', 'other', 'apple-services'],
+  ['iTunes.com/bill', 'other', 'apple-services'],
+  ['Apple One', 'other', 'apple-services'],
+  ['apple.com', 'electronics', 'apple-store'],
+  ['Apple Store', 'electronics', 'apple-store'],
+  ['apple.com/shop', 'electronics', 'apple-store'],
   ['Apple Music', 'streaming'],
+  ['Department of Motor Vehicles', 'government'],
   ['California DMV', 'government', 'california-dmv'],
   ['CA DMV', 'government', 'california-dmv'],
   ['Cloudflare', 'software', 'cloudflare'],
   ['Namecheap', 'software', 'namecheap'],
   ['Replicate', 'software', 'replicate'],
-  ['dbrand', 'electronics', 'dbrand'],
-  ['Nomad Goods', 'electronics', 'nomad-goods'],
-  ['nomadgoods.com', 'electronics', 'nomad-goods'],
+  ['dbrand', 'online_retail', 'dbrand'],
+  ['Nomad Goods', 'online_retail', 'nomad-goods'],
+  ['nomadgoods.com', 'online_retail', 'nomad-goods'],
   ['B&H Photo', 'electronics', 'bh-photo'],
   ['B&H', 'electronics', 'bh-photo'],
   ['bhphotovideo.com', 'electronics', 'bh-photo'],
   ['Dansko', 'clothing', 'dansko'],
   ['Bonobos', 'clothing', 'bonobos'],
   ['TikTok Shop', 'online_retail', 'tiktok-shop'],
-  ['Joe & The Juice', 'dining.fast_food', 'joe-and-the-juice'],
-  ['Joe and the Juice', 'dining.fast_food', 'joe-and-the-juice'],
+  ['Joe & The Juice', 'dining', 'joe-and-the-juice'],
+  ['Joe and the Juice', 'dining', 'joe-and-the-juice'],
   ['Eventbrite', 'entertainment', 'eventbrite'],
 ]
 
@@ -59,8 +76,31 @@ describe('store names earnrate knows', () => {
     if (id) expect(r.merchantId).toBe(id)
   })
 
-  // Names that start like a known store but are something else.
+  test.each(['dbrand', 'Nomad Goods'])(
+    '%s may post as electronics',
+    (input) => {
+      expect(resolve(input)).toMatchObject({
+        channel: 'online',
+        ambiguity: { mayCodeAs: ['electronics'] },
+      })
+    },
+  )
+
+  test.each(['Steam', 'Nintendo eShop', 'Battle.net', 'Blizzard'])(
+    '%s stays in other',
+    (input) => {
+      expect(resolve(input).category).toBe('other')
+    },
+  )
+
   test.each([
+    'PayPal',
+    'PAYPAL *Unknown Merchant',
+    'Tesla',
+    'ZZ DMV',
+    'DMV Driving School',
+    'New York DMV Cafe',
+    'Acme Department of Motor Vehicles',
     'Nomad',
     'NoMad Hotel',
     'TikTok',
@@ -73,39 +113,63 @@ describe('store names earnrate knows', () => {
   })
 })
 
-describe('known gaps', () => {
-  // Card-processor prefixes ("DD *", "GOOGLE *", "PAYPAL *") aren't stripped
-  // before the lookup.
-  test.fails.each([
-    ['DD *DOORDASH', 'dining', 'doordash'],
-    ['GOOGLE *YouTube', 'streaming', 'youtube-premium'],
-  ] as Case[])('%s -> %s', (input, category, id) => {
-    const r = resolve(input)
-    expect(r.category).toBe(category)
-    if (id) expect(r.merchantId).toBe(id)
-  })
-
-  // The "apple" alias pulls Apple's digital billing (apps, iCloud,
-  // subscriptions) to the Apple Store and electronics. Which category it
-  // should be is still to decide.
-  test.fails.each(['APPLE.COM/BILL', 'Apple App Store'])(
-    '%s is not the Apple Store',
-    (input) => {
-      expect(resolve(input).merchantId).not.toBe('apple-store')
-    },
-  )
-
-  // Not in the data yet: digital game stores (category still to decide),
-  // PayPal, iCloud, the App Store and bare "Tesla".
-  test.fails.each([
-    'Steam',
-    'Nintendo eShop',
-    'Battle.net',
-    'PayPal',
-    'iCloud+',
-    'App Store',
-    'Tesla',
-  ])('%s is a known store', (input) => {
-    expect(resolve(input).source).not.toBe('none')
+describe('state motor vehicle offices', () => {
+  test.each([
+    ['AL', 'Alabama'],
+    ['AK', 'Alaska'],
+    ['AZ', 'Arizona'],
+    ['AR', 'Arkansas'],
+    ['CA', 'California'],
+    ['CO', 'Colorado'],
+    ['CT', 'Connecticut'],
+    ['DE', 'Delaware'],
+    ['FL', 'Florida'],
+    ['GA', 'Georgia'],
+    ['HI', 'Hawaii'],
+    ['ID', 'Idaho'],
+    ['IL', 'Illinois'],
+    ['IN', 'Indiana'],
+    ['IA', 'Iowa'],
+    ['KS', 'Kansas'],
+    ['KY', 'Kentucky'],
+    ['LA', 'Louisiana'],
+    ['ME', 'Maine'],
+    ['MD', 'Maryland'],
+    ['MA', 'Massachusetts'],
+    ['MI', 'Michigan'],
+    ['MN', 'Minnesota'],
+    ['MS', 'Mississippi'],
+    ['MO', 'Missouri'],
+    ['MT', 'Montana'],
+    ['NE', 'Nebraska'],
+    ['NV', 'Nevada'],
+    ['NH', 'New Hampshire'],
+    ['NJ', 'New Jersey'],
+    ['NM', 'New Mexico'],
+    ['NY', 'New York'],
+    ['NC', 'North Carolina'],
+    ['ND', 'North Dakota'],
+    ['OH', 'Ohio'],
+    ['OK', 'Oklahoma'],
+    ['OR', 'Oregon'],
+    ['PA', 'Pennsylvania'],
+    ['RI', 'Rhode Island'],
+    ['SC', 'South Carolina'],
+    ['SD', 'South Dakota'],
+    ['TN', 'Tennessee'],
+    ['TX', 'Texas'],
+    ['UT', 'Utah'],
+    ['VT', 'Vermont'],
+    ['VA', 'Virginia'],
+    ['WA', 'Washington'],
+    ['WV', 'West Virginia'],
+    ['WI', 'Wisconsin'],
+    ['WY', 'Wyoming'],
+  ])('%s and %s', (code, name) => {
+    for (const state of [code, name]) {
+      for (const office of ['DMV', 'Department of Motor Vehicles']) {
+        expect(resolve(`${state} ${office}`).category).toBe('government')
+      }
+    }
   })
 })

@@ -256,6 +256,8 @@ describe('a statement line names its store', () => {
     ['TST* CHIPOTLE 1234', 'Chipotle'],
     ['AMAZON.COM*AB12CD34', 'Amazon'],
     ['UBER *EATS', 'Uber Eats'],
+    ['GOOGLE*Fiber', 'Google Fiber'],
+    ['GOOGLE*ADS 123', 'Google Ads'],
   ])('%j is %j', async (description, name) => {
     expect(await store(description)).toBe(name)
   })

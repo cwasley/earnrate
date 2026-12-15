@@ -1,6 +1,7 @@
 import type { Channel, MerchantResolution } from '../engine/types.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import { Network } from '../schema/common.ts'
+import { stripProcessorPrefixes } from './descriptor.ts'
 import type { Merchant } from '../schema/merchant.ts'
 
 // "Café" finds "cafe" and "Häagen-Dazs" "haagen dazs": accents are dropped.
@@ -10,11 +11,12 @@ const unaccented = (s: string) =>
 const withoutFinalPeriods = (name: string) => name.replace(/\.+$/, '').trimEnd()
 
 export function normalizeMerchantName(input: string): string {
-  const name = unaccented(input)
+  const name = unaccented(stripProcessorPrefixes(input))
     .toLowerCase()
     .trim()
     .replace(/^https?:\/\//, '')
     .replace(/^www\./, '')
+    .replace(/^apple\.com\/bill\b/, 'apple.com bill')
     .replace(/\/.*$/, '')
     .replace(/['’]/g, '')
     .replace(/[^a-z0-9.&+]+/g, ' ')
@@ -416,6 +418,16 @@ export function resolveMerchant(
   input: string,
   channel: Channel | null,
 ): MerchantResolution {
+  const original = input.replace(/^\s*google\s*\*/i, 'Google ')
+  if (original !== input) {
+    const named = resolveQuery(
+      catalog,
+      normalizeMerchantName(original),
+      input,
+      channel,
+    )
+    if (named.merchantId !== null) return named
+  }
   return resolveQuery(catalog, normalizeMerchantName(input), input, channel)
 }
 
@@ -459,6 +471,12 @@ function resolveQuery(
   if (whole) return fromMerchant(catalog, whole, 'seed', input, channel, false)
   const found = match?.merchant
 
+  if (
+    !found &&
+    motorVehicleOffice(query) &&
+    catalog.categories.some((c) => c.id === 'government')
+  )
+    return { ...categoryResolution(catalog, 'government', channel), input }
   if (!found) return unknownPlace(input, channel)
 
   const source = override ? 'override' : 'seed'
@@ -712,12 +730,34 @@ const TRAILING = /\s+(?:near me|nearby|around here|close by)$/i
 const ABROAD_AT_END =
   /^(.+?)\s+(abroad|overseas|internationally|outside (?:of )?the u\.?s\.?)$/i
 const PLACE_AT_END = /^(.+?)\s+((?:in|at)\s+\S.*)$/i
+const STATE_NAME =
+  /^(?:alabama|alaska|arizona|arkansas|california|colorado|connecticut|delaware|florida|georgia|hawaii|idaho|illinois|indiana|iowa|kansas|kentucky|louisiana|maine|maryland|massachusetts|michigan|minnesota|mississippi|missouri|montana|nebraska|nevada|new hampshire|new jersey|new mexico|new york|north carolina|north dakota|ohio|oklahoma|oregon|pennsylvania|rhode island|south carolina|south dakota|tennessee|texas|utah|vermont|virginia|washington|west virginia|wisconsin|wyoming)$/i
+const STATE_CODE =
+  /^(?:al|ak|az|ar|ca|co|ct|de|fl|ga|hi|id|il|in|ia|ks|ky|la|me|md|ma|mi|mn|ms|mo|mt|ne|nv|nh|nj|nm|ny|nc|nd|oh|ok|or|pa|ri|sc|sd|tn|tx|ut|vt|va|wa|wv|wi|wy)$/i
+
+function motorVehicleOffice(query: string): boolean {
+  if (query === 'department of motor vehicles') return true
+  const state = /^(.+?) (?:dmv|department of motor vehicles)$/.exec(query)?.[1]
+  return (
+    state !== undefined && (STATE_NAME.test(state) || STATE_CODE.test(state))
+  )
+}
+
 // One of the 50 states or D.C., named alone, or the U.S. itself: still a
 // U.S. purchase. Georgia is left out because it's also a country.
-const US_STATE =
-  /^(?:in|at)\s+(?:(?:the\s+)?u\.?s\.?(?:a\.?)?|(?:the\s+)?united states(?: of america)?|america|washington state|alabama|alaska|arizona|arkansas|california|colorado|connecticut|delaware|florida|hawaii|idaho|illinois|indiana|iowa|kansas|kentucky|louisiana|maine|maryland|massachusetts|michigan|minnesota|mississippi|missouri|montana|nebraska|nevada|new hampshire|new jersey|new mexico|new york|north carolina|north dakota|ohio|oklahoma|oregon|pennsylvania|rhode island|south carolina|south dakota|tennessee|texas|utah|vermont|virginia|washington|west virginia|wisconsin|wyoming|d\.?c\.?|district of columbia|washington,? d\.?c\.?)$/i
-export const namesUsState = (words: string): boolean =>
-  US_STATE.test(words.trim().replace(/\s+/g, ' '))
+const OTHER_US_PLACE =
+  /^(?:(?:the\s+)?u\.?s\.?(?:a\.?)?|(?:the\s+)?united states(?: of america)?|america|washington state|d\.?c\.?|district of columbia|washington,? d\.?c\.?)$/i
+export const namesUsState = (words: string): boolean => {
+  const place = /^(?:in|at) (.+)$/.exec(
+    words.trim().toLowerCase().replace(/\s+/g, ' '),
+  )?.[1]
+  return (
+    place !== undefined &&
+    place !== 'georgia' &&
+    (STATE_NAME.test(place) || OTHER_US_PLACE.test(place))
+  )
+}
+
 // How it's bought, not where, ending the text: what's bought before them
 // resolves as it would alone, paid the way they name.
 const CHANNEL_AT_END =

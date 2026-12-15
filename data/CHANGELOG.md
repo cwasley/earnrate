@@ -2,6 +2,12 @@
 
 Every change to card rules, merchants, categories or currencies under `data/`. Bump `data/VERSION` (`YYYY.MM.DD`, plus `.N` for a second release on the same day) and add a section here in the same commit, with the same release's entries in `data/changes.yaml` (the structured record, each change tagged by cause). Each row cites the issuer page the new value came from.
 
+## 2026.12.15.1
+
+- Apple Services (`apple-services`) covers APPLE.COM/BILL, the App Store, iCloud, iTunes and Apple One under `other`. Apple Store and apple.com remain electronics. [Apple Card](https://www.apple.com/apple-card/) earns 3% at both.
+- Joe & The Juice counts as a restaurant (`dining`) instead of fast food.
+- dbrand and Nomad Goods count as online retail. Both can also post as electronics.
+
 ## 2026.12.15
 
 Twelve stores earnrate took for unknown stores are now known by name, and two names find stores it already knows. Answers had ranked cards for each as "other", so a card's bonus there never showed.

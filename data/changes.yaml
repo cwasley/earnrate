@@ -3,6 +3,31 @@
 # changed a term after earnrate had recorded the old value correctly; see
 # src/schema/changes.ts for the fields.
 
+- version: '2026.12.15.1'
+  date: 2026-12-15
+  changes:
+    - cause: addition
+      merchants: [apple-services]
+      summary: Apple billing, App Store and iCloud charges now find Apple Services, separate from Apple Store electronics purchases.
+    - cause: correction
+      cards: [apple-card]
+      field: rules.apple.match.merchants
+      was: [apple-store, apple-tv, apple-music]
+      now: [apple-store, apple-services, apple-tv, apple-music]
+      summary: Apple Card keeps earning 3% on Apple Services purchases.
+    - cause: correction
+      merchants: [joe-and-the-juice]
+      field: category
+      was: dining.fast_food
+      now: dining
+      summary: Joe & The Juice counts as a restaurant instead of fast food.
+    - cause: correction
+      merchants: [dbrand, nomad-goods]
+      field: category
+      was: electronics
+      now: online_retail
+      summary: dbrand and Nomad Goods count as online retail, with a note that they may post as electronics.
+
 - version: '2026.12.15'
   date: 2026-12-15
   changes:
