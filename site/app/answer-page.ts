@@ -1,11 +1,14 @@
 import { BILL_CATEGORIES } from '../../src/engine/bills.ts'
 import { noteOnly } from '../../src/engine/recommend.ts'
-import { askedScope, placeAssumption } from '../../src/engine/text.ts'
+import { ruleParts } from '../../src/engine/rule-text.ts'
+import { shortReason } from '../../src/engine/short-reason.ts'
+import { askedScope, listed, placeAssumption } from '../../src/engine/text.ts'
 import type {
   MerchantResolution,
   RankedCard,
   Recommendation,
 } from '../../src/engine/types.ts'
+import type { Card } from '../../src/schema/card.ts'
 import type { Catalog } from '../../src/schema/catalog.ts'
 
 // The cheat sheet's last row, spending outside the U.S.
@@ -70,3 +73,21 @@ export const rowReminder = (
   row.cardId === rec.decision?.cardId && verdictReminder(rec) !== null
     ? null
     : (row.reminder ?? null)
+
+export function answerReason(
+  catalog: Catalog,
+  card: Card,
+  row: RankedCard,
+  today: string,
+): string | null {
+  const reason = shortReason(catalog, card, row, today)
+  const rule = card.rules.find((r) => r.id === row.matchedRule)
+  if (!rule || row.through || !rule.match.categories) return reason
+  const parts = ruleParts(catalog, rule, card)
+  const list = listed(parts)
+  return parts.length >= 4 &&
+    reason.endsWith(list) &&
+    row.reasoning.some((line) => line.includes(list))
+    ? null
+    : reason
+}

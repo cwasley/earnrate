@@ -2,7 +2,6 @@ import { Fragment, type ComponentChildren } from 'preact'
 import { useState } from 'preact/hooks'
 import { catalog } from 'virtual:catalog'
 import { localToday } from '../../src/engine/periods.ts'
-import { shortReason } from '../../src/engine/short-reason.ts'
 import { ABROAD, noteOnly, recommend } from '../../src/engine/recommend.ts'
 import {
   brandOnlyHeadline,
@@ -28,6 +27,7 @@ import {
 import type { PaymentMethod } from '../../src/schema/card.ts'
 import type { Wallet } from '../../src/schema/wallet.ts'
 import {
+  answerReason,
   foldedAssumptions,
   rowReminder,
   verdictReminder,
@@ -277,6 +277,13 @@ export function WalletAnswer({
               </li>
             )
           const { row: r, rank } = item
+          const card = catalog.cards.find((c) => c.id === r.cardId)
+          const reason =
+            r.cardId === rec.bonus?.cardId
+              ? 'The pick, for its welcome bonus'
+              : card
+                ? answerReason(catalog, card, r, localToday())
+                : null
           return (
             <li class="result" key={r.cardId}>
               <div class="result-top">
@@ -284,20 +291,7 @@ export function WalletAnswer({
                 <CardArt id={r.cardId} />
                 <div class="result-name">
                   <strong>{shortName(r.cardId)}</strong>
-                  {r.cardId === rec.bonus?.cardId ? (
-                    <span class="muted">The pick, for its welcome bonus</span>
-                  ) : (
-                    <span class="muted">
-                      {(() => {
-                        const card = catalog.cards.find(
-                          (c) => c.id === r.cardId,
-                        )
-                        return card
-                          ? shortReason(catalog, card, r, localToday())
-                          : null
-                      })()}
-                    </span>
-                  )}
+                  {reason ? <span class="muted">{reason}</span> : null}
                 </div>
                 {r.leadsOnCredit && r.credit?.left != null ? (
                   <span class="rate">
@@ -330,9 +324,9 @@ export function WalletAnswer({
               ) : null}
               {(() => {
                 // A rotating or promotional rate says when it ends.
-                const ends = catalog.cards
-                  .find((c) => c.id === r.cardId)
-                  ?.rules.find((rule) => rule.id === r.matchedRule)?.valid_to
+                const ends = card?.rules.find(
+                  (rule) => rule.id === r.matchedRule,
+                )?.valid_to
                 return ends === undefined ? null : (
                   <p class="muted">This rate runs through {shortDate(ends)}</p>
                 )
