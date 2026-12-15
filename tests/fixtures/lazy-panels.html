@@ -1,0 +1,49 @@
+<div data-slot="accordion">
+  <h3>
+    <button
+      type="button"
+      data-slot="accordion-trigger"
+      aria-expanded="false"
+      aria-controls="_R_1_"
+    >
+      <span data-slot="accordion-title">First benefit</span>
+    </button>
+  </h3>
+  <h3>
+    <button
+      type="button"
+      data-slot="accordion-trigger"
+      aria-expanded="false"
+      aria-controls="_R_2_"
+    >
+      <span data-slot="accordion-title">Second benefit</span>
+    </button>
+  </h3>
+</div>
+<div role="tablist">
+  <button
+    type="button"
+    role="tab"
+    aria-selected="false"
+    aria-controls="details"
+  >
+    Details
+  </button>
+</div>
+<button type="button" aria-controls="other" aria-expanded="false">
+  Other action
+</button>
+<script>
+  const unused = 'Expired promotion'
+  document.addEventListener('click', (event) => {
+    const button = event.target.closest('button')
+    const tab = button.role === 'tab'
+    button.setAttribute(tab ? 'aria-selected' : 'aria-expanded', 'true')
+    document.querySelector('section')?.remove()
+    const panel = document.createElement('section')
+    panel.id = button.getAttribute('aria-controls')
+    panel.role = tab ? 'tabpanel' : 'region'
+    panel.textContent = button.innerText + ' content'
+    button.after(panel)
+  })
+</script>
