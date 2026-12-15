@@ -68,8 +68,8 @@ type Props = {
   'aria-pressed'?: boolean
   checked?: boolean
 }
-const component = '../../site/rate/FeeCheck.tsx'
-const { FeeCheck } = (await import(component)) as {
+// @ts-expect-error The Node test project has no JSX settings, but Vitest needs the literal path for related tests.
+const { FeeCheck } = (await import('../../site/rate/FeeCheck.tsx')) as {
   FeeCheck: (props: { basis: FeeCheckBasis }) => Child
 }
 
