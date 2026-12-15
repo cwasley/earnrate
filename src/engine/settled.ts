@@ -278,21 +278,17 @@ function amountVariants(
 }
 
 function explicitPump({ catalog, purchase, merchant }: Scenario) {
-  if (!merchant.merchantId) return false
+  const store =
+    merchant.merchantId && findMerchant(catalog, merchant.merchantId)
+  if (!store) return false
   // A slash can introduce an app order. Merchant normalization drops URL paths.
   const words = normalizeMerchantName(purchase.merchant.replaceAll('/', ' '))
-  const name =
-    /^(.+?) (?:(?:pay(?:ing)? )?at (?:the )?)?(?:(?:gas|fuel) )?pumps?(?: ?\d+)?$/.exec(
-      words,
-    )?.[1]
-  if (!name) return false
-  const store = findMerchant(catalog, merchant.merchantId)
-  return (
-    store &&
-    [store.name, ...store.aliases].some(
-      (key) => normalizeMerchantName(key) === name,
-    )
-  )
+  const pump =
+    /^(?:(?:pay(?:ing)? )?at (?:the )?)?(?:(?:gas|fuel) )?pumps?(?: ?\d+)?$/
+  return [store.name, ...store.aliases].some((name) => {
+    const prefix = normalizeMerchantName(name) + ' '
+    return words.startsWith(prefix) && pump.test(words.slice(prefix.length))
+  })
 }
 
 function purchaseVariants(
