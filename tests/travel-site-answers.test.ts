@@ -845,7 +845,7 @@ describe('a bare travel site whose bookings earn differently assumes a hotel boo
       ' ',
     )
     expect(notes).toMatch(
-      /For prepaid car rentals, prepaid cruises or anything else booked through Amex Travel, U\.S\. Bank Altitude Connect earns its regular 4% travel rate if the site accepts the card and bills the purchase as travel\./,
+      /For prepaid car rentals, prepaid cruises or anything else through Amex Travel, U\.S\. Bank Altitude Connect's general travel rate is worth 4% here if the site accepts the card and bills the purchase as travel\./,
     )
     expect(notes).not.toMatch(/flights through Amex Travel/)
   })
@@ -1009,7 +1009,7 @@ describe("a bare travel site's lines give every kind of booking there its card a
   }
   const LINE = /^If you book (.+) through (.+), (.+) earns ([\d.]+)%\.$/
   const REGULAR =
-    /^For (.+) booked through (.+), (.+) earns its regular ([\d.]+)% travel rate if the site accepts the card and bills the purchase as travel\.$/
+    /^For (.+) through (.+), (.+?)'s? general travel rate is worth ([\d.]+)% here if the site accepts the card and bills the purchase as travel\.$/
   const sites = catalog.merchants.overrides.filter((m) => m.kind === 'portal')
 
   test.each(wallets)('with %s', (_, held) => {
@@ -1077,14 +1077,14 @@ describe("a bare travel site's lines give every kind of booking there its card a
       [
         'If you book flights or vacation rentals through Capital One Travel, Capital One Venture X Rewards earns 5%.',
         'If you book activities through Capital One Travel, Capital One VentureOne Rewards earns 5%.',
-        'For anything else booked through Capital One Travel, Credit One Bank Wander American Express earns its regular 5% travel rate if the site accepts the card and bills the purchase as travel.',
+        "For anything else through Capital One Travel, Credit One Bank Wander American Express' general travel rate is worth 5% here if the site accepts the card and bills the purchase as travel.",
       ],
     ],
     [
       'Citi Travel',
       [
         'If you book flights through Citi Travel, Citi Strata Elite earns 6%.',
-        'For anything else booked through Citi Travel, Credit One Bank Wander American Express earns its regular 5% travel rate if the site accepts the card and bills the purchase as travel.',
+        "For anything else through Citi Travel, Credit One Bank Wander American Express' general travel rate is worth 5% here if the site accepts the card and bills the purchase as travel.",
       ],
     ],
   ])('%s, every card, names flights at their own rate', (site, expected) => {

@@ -6813,7 +6813,7 @@ describe('#54 a brand or kind booked through a travel site, and a bare travel si
       const r = answer(nine, 'Capital One Travel')
       expect(r.assumptions).toContain('Assumes a hotel booking.')
       expect(r.notes).toContain(
-        'For flights, activities or anything else booked through Capital One Travel, Sapphire Preferred earns its regular 2% travel rate if the site accepts the card and bills the purchase as travel.',
+        "For flights, activities or anything else through Capital One Travel, Sapphire Preferred's general travel rate is worth 2% here if the site accepts the card and bills the purchase as travel.",
       )
       expect(r.notes.join(' ')).not.toMatch(/hotels through Capital One Travel/)
     },

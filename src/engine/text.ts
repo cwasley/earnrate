@@ -377,7 +377,7 @@ export const bookedAsKindsText = (
   const kinds = listed(whats, 'or')
   const site = bookings[0]?.site ?? ''
   return regularTravel
-    ? `For ${kinds} booked through ${site}, ${card} earns its regular ${pct(returnPct)} travel rate if the site accepts the card and bills the purchase as travel.`
+    ? `For ${kinds} through ${site}, ${possessive(card)} general travel rate is worth ${pct(returnPct)} here if the site accepts the card and bills the purchase as travel.`
     : `If you book ${kinds} through ${site}, ${card} earns ${pct(returnPct)}.`
 }
 
