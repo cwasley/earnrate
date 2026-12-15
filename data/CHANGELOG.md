@@ -2,6 +2,10 @@
 
 Every change to card rules, merchants, categories or currencies under `data/`. Bump `data/VERSION` (`YYYY.MM.DD`, plus `.N` for a second release on the same day) and add a section here in the same commit, with the same release's entries in `data/changes.yaml` (the structured record, each change tagged by cause). Each row cites the issuer page the new value came from.
 
+## 2026.12.14.6
+
+Amex Gold (`amex-gold`) and Amex Platinum (`amex-platinum`): Uber Cash (`uber-cash`) no longer counts on a purchase outside the U.S. It's listed in a new `us_only_credits` section of `data/perks.yaml`, quoted from each card's terms page ([Gold](https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/gold-card/25330-10-0#offer-terms), [Platinum](https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/platinum-card/25330-10-0#offer-terms)): "The Amex Benefit may only be used in the United States." Answers for Uber or Uber Eats abroad had said "Your Uber Cash covers up to $10 this month" and counted its dollars toward the pick; abroad they now rank the cards on what they earn, with no Uber Cash line, and every-card answers abroad no longer list it. At home nothing changes. No amount, period or rate changed.
+
 ## 2026.12.14.5
 
 Amex Gold (`amex-gold`) and Amex Platinum (`amex-platinum`): each card's Uber Cash credit (`uber-cash`) gains a quote that it pays only in the U.S., from each card's terms page ([Gold](https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/gold-card/25330-10-0#offer-terms), section "$120 Uber Cash"; [Platinum](https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/platinum-card/25330-10-0#offer-terms), section "$200 Uber Cash"): "The Amex Benefit may only be used in the United States." The card files' notes already said so. No amount, period, rate or answer changes.
