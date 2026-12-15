@@ -537,7 +537,15 @@ function BillRow({
             ))}
           </p>
         ) : (
-          <p class="small bills-none">{bill.notes[0]}</p>
+          <p class="small bills-none">
+            {bill.notes[0]}
+            {bill.brandOnlyRows?.map((row) => (
+              <span key={row}>
+                <br />
+                {row}
+              </span>
+            ))}
+          </p>
         )
       ) : (
         <div class="bills-card">
@@ -574,7 +582,7 @@ function BillRow({
               {why.map((w) => (
                 <li key={w}>{w}</li>
               ))}
-              {bill.cardId === null ? null : (
+              {bill.confidence === null || bill.cardId === null ? null : (
                 <li>{confidenceText(bill.confidence, bill.merchant)}</li>
               )}
             </ul>

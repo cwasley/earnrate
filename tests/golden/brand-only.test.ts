@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, test } from 'vitest'
 import { loadCatalog } from '../../src/data/load.ts'
+import { billsAudit } from '../../src/engine/bills.ts'
 import { cheatSheet } from '../../src/engine/cheat-sheet.ts'
 import { ALL_PERSONAL_CARDS, exploreCards } from '../../src/engine/explore.ts'
 import { feeCheckBasis, feeCheckView } from '../../src/engine/fee-check.ts'
@@ -21,7 +22,11 @@ import { resolvePlace } from '../../src/merchants/resolve.ts'
 import type { Catalog } from '../../src/schema/catalog.ts'
 import { WalletSchema, type Wallet } from '../../src/schema/wallet.ts'
 import { plain, SCORE_TODAY, typical } from './score-wallets.ts'
-import { answer as iosAnswer, useCatalog } from '../../ios/engine/entry.ts'
+import {
+  answer as iosAnswer,
+  bills,
+  useCatalog,
+} from '../../ios/engine/entry.ts'
 
 const goldenTest = test
 const DATE = '2026-12-14'
@@ -433,6 +438,54 @@ describe('rewards spendable only at one brand count only on purchases there', ()
 
 describe('a wallet whose cards earn nothing spendable here gets no pick', () => {
   const gapTjx = () => wallet([GAP_MASTERCARD, TJX_MASTERCARD])
+
+  const netflix = [{ merchant: 'netflix', category: null, monthly: 20 }]
+  goldenTest(
+    'Gap and TJX on a Netflix bill show their brand figures without a pick or an everyday card',
+    () => {
+      const audit = billsAudit(catalog, gapTjx(), netflix, { date: DATE })
+      expect(audit.everyday).toBeNull()
+      expect(audit.bills[0]).toMatchObject({
+        cardId: null,
+        returnPct: null,
+        yearly: null,
+        confidence: null,
+        notes: [NONE_SPENDABLE],
+        brandOnlyRows: [
+          'Gap Encore Mastercard · 1% · Gap only',
+          'TJX Rewards Platinum Mastercard · 1% · TJX only',
+        ],
+      })
+      const screen = bills({
+        wallet: gapTjx(),
+        picked: [{ key: 'netflix', monthly: 20 }],
+        today: DATE,
+      })
+      expect(screen.total).toBeNull()
+      expect(screen.rows[0]?.card).toBeNull()
+      expect(screen.rows[0]?.none).toBe(
+        [NONE_SPENDABLE, ...(audit.bills[0]?.brandOnlyRows ?? [])].join('\n'),
+      )
+      expect(screen.rows[0]?.why.join(' ')).not.toMatch(/sure answer/)
+    },
+  )
+
+  goldenTest(
+    'adding Gap and TJX leaves the Freedom Unlimited Netflix bill and everyday comparison unchanged',
+    () => {
+      const freedom = 'chase-freedom-unlimited'
+      const audit = (ids: string[]) =>
+        billsAudit(catalog, wallet(ids), netflix, { date: DATE })
+      const mixed = audit([GAP_MASTERCARD, TJX_MASTERCARD, freedom])
+      expect(mixed.everyday?.cardId).toBe(freedom)
+      expect(mixed.bills[0]).toMatchObject({
+        cardId: freedom,
+        yearly: 3.6,
+        confidence: 'high',
+      })
+      expect(mixed).toEqual(audit([freedom]))
+    },
+  )
 
   for (const place of ['Restaurants', 'Groceries'])
     goldenTest(

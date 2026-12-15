@@ -7149,7 +7149,7 @@ function billRow(
     ...bill.notes.slice(bill.cardId === null && payers.length === 0 ? 1 : 0),
     ...bill.warnings,
     ...bill.assumptions,
-    ...(bill.cardId === null
+    ...(bill.cardId === null || bill.confidence === null
       ? []
       : [confidenceText(bill.confidence, bill.merchant)]),
   ]
@@ -7183,7 +7183,7 @@ function billRow(
     versus,
     none:
       bill.cardId === null && payers.length === 0
-        ? (bill.notes[0] ?? null)
+        ? [bill.notes[0], ...(bill.brandOnlyRows ?? [])].join('\n') || null
         : null,
     payers: payers.map((id) => billCard(c, id, held)),
     protections: protectionRows(bill.protections),

@@ -139,8 +139,9 @@ export type BillAssignment = {
   merchant: MerchantResolution
   monthly: number | null // dollars, given or typical; null when neither
   typical: boolean // `monthly` is earnrate's typical amount
-  cardId: string | null // null when no card can pay it, or for rent
+  cardId: string | null // null when there's no pick
   cardName: string | null // the checkout label when the wallet has one
+  brandOnlyRows?: string[]
   matchedRule: string | null
   // A year on this card, per dollar billed: blended across a cap, and with
   // a held card's credit, when the amount is known.
@@ -149,7 +150,7 @@ export type BillAssignment = {
   credit: number | null // dollars of `yearly` from a credit on the card
   everyday: number | null // dollars a year on the everyday card
   gain: number | null // yearly less everyday
-  confidence: Confidence
+  confidence: Confidence | null
   reasoning: string[]
   assumptions: string[]
   warnings: string[]
@@ -602,17 +603,25 @@ export function billsAudit(
     return found
   }
   const candidates = new Map<number, Candidate[]>()
+  const unassigned = new Map<number, Recommendation>()
   const candidatesFor = (r: Resolved): Candidate[] => {
     const known = candidates.get(r.index)
     if (known) return known
-    const found = own
+    const rec = own
       ? recommend(
           catalog,
           baseWallet,
           purchaseOf(r.merchant, r.monthly),
           r.merchant,
           { credits: false },
-        ).ranked.map((c) => ({ cardId: c.cardId, picks: {} }))
+        )
+      : null
+    if (rec && !rec.decision) {
+      unassigned.set(r.index, rec)
+      return []
+    }
+    const found = rec
+      ? rec.ranked.map((c) => ({ cardId: c.cardId, picks: {} }))
       : explore(r).ranked.map((e) => ({ cardId: e.cardId, picks: e.picks }))
     candidates.set(r.index, found.slice(0, CANDIDATES))
     return found.slice(0, CANDIDATES)
@@ -677,7 +686,7 @@ export function billsAudit(
   let everyday: BillsAudit['everyday'] = null
   let everydaySetup: Setup | null = null
   if (own) {
-    const top = recommend(
+    const rec = recommend(
       catalog,
       baseWallet,
       purchaseOf(otherResolution, null),
@@ -685,7 +694,8 @@ export function billsAudit(
       {
         credits: false,
       },
-    ).ranked[0]
+    )
+    const top = rec.decision && rec.ranked[0]
     if (top) {
       everyday = {
         cardId: top.cardId,
@@ -787,15 +797,21 @@ export function billsAudit(
     const pick = chosen.get(r.index)
     const card = catalog.cards.find((c) => c.id === pick?.cardId)
     if (!pick || !card) {
-      const rec = own
-        ? recommend(
-            catalog,
-            baseWallet,
-            purchaseOf(r.merchant, r.monthly),
-            r.merchant,
-            { credits: false },
-          )
-        : null
+      const rec = unassigned.get(r.index)
+      if (rec?.noneSpendable)
+        return {
+          ...blank,
+          confidence: null,
+          assumptions: rec.assumptions,
+          notes: [rec.noneSpendable],
+          brandOnlyRows: rec.ranked.flatMap((c) =>
+            c.brandOnly
+              ? [
+                  `${c.checkoutLabel ?? shortCardName(c.cardName)} · ${c.brandOnly.short}`,
+                ]
+              : [],
+          ),
+        }
       return {
         ...blank,
         assumptions: rec?.assumptions ?? [],
