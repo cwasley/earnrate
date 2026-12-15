@@ -1,3 +1,5 @@
+import type { Exploration, ExploreEntry } from './explore.ts'
+import { supportingQuote } from './quotes.ts'
 import {
   byAmount,
   findMerchant,
@@ -11,6 +13,7 @@ import type { Wallet, WalletCard } from '../schema/wallet.ts'
 import { behindPace, bonusStatus, type BonusStatus } from './bonus.ts'
 import { cardChecked } from './checked.ts'
 import {
+  capByKey,
   activationGroup,
   amountUpgrade,
   categoryMatches,
@@ -54,6 +57,12 @@ import {
   type Earning,
 } from './compare.ts'
 import {
+  cantUseLines,
+  leftOutLines,
+  rankedFigure,
+  PAYMENT_PHRASES,
+  confidenceText,
+  shopperAssumptions,
   amountUnknownText,
   balanceAmountText,
   balanceLeadDetail,
@@ -63,6 +72,7 @@ import {
   billerFeeText,
   bookedAsText,
   bookedDirectText,
+  CAP_PERIODS,
   CAP_ADJECTIVES,
   capSentence,
   categoryNote,
@@ -149,6 +159,7 @@ import {
   bookedThroughAssumptions,
   creditOnlyAtSite,
   otherBookingLines,
+  linesCountSites,
   isTravelSite,
   namedByRule,
   noteAtBooking,
@@ -2242,25 +2253,6 @@ export function recommend(
           bonusResult !== null,
         )
       : null
-  // The note leads the answer; the pick is as sure as the category's read,
-  // as resolve_merchant says it.
-  let confidence: Confidence = merchant.confidence
-  // A store that may code another way is settled for a card whose issuer
-  // names it as its usual category.
-  if (
-    confidence === 'medium' &&
-    merchant.ambiguity !== null &&
-    namesAsItsCategory(chosen?.evaluation.best.rule, merchant, chosen?.card)
-  )
-    confidence = 'high'
-  if (confidence === 'high' && chosen && top) {
-    const unverified = chosen.evaluation.best.rule?.unverified !== undefined
-    const stale =
-      daysBetween(cardChecked(chosen.card, catalog).day, purchase.date) >
-      STALE_AFTER_DAYS
-    if (unverified || stale) confidence = 'medium'
-  }
-
   const leadCredit = leader?.credit
   const then = entries.find((e) => !leads.includes(e))
   let creditLead: Recommendation['creditLead'] = null
@@ -2417,7 +2409,13 @@ export function recommend(
             cardId: top.cardId,
             checkoutLabel: top.checkoutLabel,
             effectiveReturnPct: top.effectiveReturnPct,
-            confidence,
+            confidence: ruleConfidence(
+              catalog,
+              merchant,
+              purchase.date,
+              chosen.card,
+              chosen.evaluation.best.rule,
+            ),
           }
         : null,
     merchant,
@@ -2543,4 +2541,214 @@ function bonusPick(
       pick = { entry, status, behind, pace }
   }
   return pick
+}
+
+export function ruleConfidence(
+  catalog: Catalog,
+  merchant: MerchantResolution,
+  date: string,
+  card: Card,
+  rule: Rule | null | undefined,
+): Confidence {
+  // The note leads the answer; the pick is as sure as the category's read,
+  // as resolve_merchant says it.
+  let confidence: Confidence = merchant.confidence
+  // A store that may code another way is settled for a card whose issuer
+  // names it as its usual category.
+  if (
+    confidence === 'medium' &&
+    merchant.ambiguity !== null &&
+    namesAsItsCategory(rule, merchant, card)
+  )
+    confidence = 'high'
+  if (confidence === 'high') {
+    const unverified = rule?.unverified !== undefined
+    const stale =
+      daysBetween(cardChecked(card, catalog).day, date) > STALE_AFTER_DAYS
+    if (unverified || stale) confidence = 'medium'
+  }
+
+  return confidence
+}
+
+export function rowWording(
+  catalog: Catalog,
+  merchant: MerchantResolution,
+  row: RankedCard | ExploreEntry,
+) {
+  const card = catalog.cards.find((c) => c.id === row.cardId)
+  const quote =
+    'evidence' in row
+      ? row.evidence
+      : card &&
+        supportingQuote(catalog, card, row.matchedRule ?? 'base_rate', {
+          merchantId: row.through?.merchantId ?? merchant.merchantId,
+          category: merchant.category,
+        })
+  const rule = card?.rules.find((r) => r.id === row.matchedRule)
+  const cap =
+    card && typeof rule?.cap === 'string' ? capByKey(card, rule.cap) : rule?.cap
+  const needs = rule?.requires
+  const member = needs?.membership ?? card?.requires_membership
+  const setup =
+    'conditions' in row
+      ? row.conditions
+      : [
+          needs?.activation ? 'Requires activation.' : null,
+          needs?.payment && `Pay ${PAYMENT_PHRASES[needs.payment]}.`,
+          member && `Requires ${membershipName(catalog, member)}.`,
+          cap &&
+            typeof cap !== 'string' &&
+            `Up to ${money(cap.amount)} of spending ${CAP_PERIODS[cap.period]}.`,
+          rule?.match.choice && row.reasoning[0],
+        ]
+  const site = row.through
+    ? travelSiteOf(catalog, row.through.merchantId)
+    : merchant.merchantId && travelSiteOf(catalog, merchant.merchantId)
+  const conditions = [
+    ...setup,
+    row.reminder,
+    !row.through &&
+      !merchant.bookedThrough &&
+      !isTravelSite(catalog, merchant.merchantId) &&
+      linesCountSites(catalog, merchant.category) &&
+      (merchant.source === 'category' || row.siteOption) &&
+      'Booked direct.',
+    rule?.channel &&
+      rule.channel !== 'any' &&
+      `Only${channelWhere(rule.channel)}.`,
+    rule?.min_amount && `Spend at least ${money(rule.min_amount)}.`,
+    rule?.valid_to && `Through ${shortDate(rule.valid_to)}.`,
+    rule?.note &&
+      !rule.match.choice &&
+      noteAtBooking(catalog, rule.note, site || null, !!row.reminder),
+    row.brandOnly && `Rewards spendable only at ${row.brandOnly.place}.`,
+    ...row.warnings,
+    ...(row.credit || card?.intro_rates.length || row.milestoneBonus
+      ? row.reasoning.slice(1)
+      : []),
+  ]
+  return {
+    rule: row.reasoning,
+    evidence: quote ? { quote: quote.quote, url: quote.url } : null,
+    conditions: [...new Set(conditions.filter((s): s is string => !!s))],
+  }
+}
+
+function bonusWording(
+  b: NonNullable<Recommendation['bonus']>,
+  pick: RankedCard,
+  regular: RankedCard,
+) {
+  const value = b.value === null ? '' : `, worth about ${wholeDollars(b.value)}`
+  const goal = `Spend ${money(b.remaining)} more by ${shortDate(b.deadline)} for the welcome bonus${value}.`
+  const name = regular.checkoutLabel ?? shortCardName(regular.cardName)
+  const rates = `${name} at ${rankedFigure(regular.effectiveReturnPct, regular.brandOnly)} vs. ${rankedFigure(pick.effectiveReturnPct, pick.brandOnly)} here`
+  const same = pick.cardId === regular.cardId
+  const tied =
+    Math.abs(pick.effectiveReturnPct - regular.effectiveReturnPct) <= EPSILON
+  const alternative = same
+    ? 'This is also the regular pick.'
+    : tied
+      ? `${name} earns the same here.`
+      : b.costHere !== null && b.costHere > 0
+        ? `With ${name} you’d earn ${money(b.costHere)} more here.`
+        : `Regular pick: ${rates}.`
+  const pace =
+    b.daysLeft >= 7
+      ? `About ${wholeDollars(b.remaining / (b.daysLeft / 7))} a week to reach the bonus.`
+      : ''
+  return {
+    lead: `${goal} ${alternative}`,
+    detail: [pace, same || tied ? alternative : `Without the bonus, ${rates}.`]
+      .filter(Boolean)
+      .join(' '),
+  }
+}
+
+export function answerWording(
+  catalog: Catalog,
+  answer: Recommendation | Exploration,
+) {
+  const { merchant, ranked } = answer
+  const rec = 'decision' in answer ? answer : null
+  const excludedNames =
+    rec &&
+    new Map(
+      rec.excluded.map((e) => [
+        e.cardId,
+        e.checkoutLabel ?? shortCardName(e.cardName),
+      ]),
+    )
+  const winner = rec
+    ? ranked.find((row) => row.cardId === rec.decision?.cardId)
+    : ranked[0]
+  const row = winner && rowWording(catalog, merchant, winner)
+  const conditions = row?.conditions ?? []
+  const bonus =
+    rec?.bonus && winner && ranked[0]
+      ? bonusWording(rec.bonus, winner, ranked[0])
+      : null
+  const alternative =
+    bonus && ranked[0] && ranked[0] !== winner ? ranked[0] : null
+  const fallback = alternative && rowWording(catalog, merchant, alternative)
+  const figure =
+    answer.taxNet?.headline ??
+    (winner && !rec?.creditLead && !rec?.balance
+      ? rankedFigure(winner.effectiveReturnPct, winner.brandOnly)
+      : null)
+  return {
+    scope:
+      'decision' in answer
+        ? 'Your cards'
+        : answer.filtered
+          ? 'Filtered cards'
+          : 'Every card',
+    figure,
+    conditions,
+    compact: [
+      ...new Set(
+        [
+          rec?.creditLead?.text ?? rec?.balance?.text,
+          bonus?.lead,
+          alternative &&
+            fallback?.conditions.length &&
+            `${alternative.checkoutLabel ?? shortCardName(alternative.cardName)}: ${fallback.conditions.join(' ')}`,
+          answer.taxNet?.headline,
+          rec?.noneSpendable,
+          merchant.source === 'llm' &&
+            `Guess: ${categoryPhrase(catalog, merchant.category)}. Check your statement to confirm.`,
+          ...bookedThroughAssumptions(catalog, merchant),
+          ...answer.assumptions.filter(
+            (line) =>
+              line.startsWith('Assumes an online') ||
+              line.startsWith('Assumes an in-store'),
+          ),
+          ...(excludedNames
+            ? cantUseLines(answer.excluded, (id) => excludedNames.get(id) ?? id)
+            : leftOutLines(answer.excluded)),
+          ...answer.protections.map((p) => p.lead ?? p.text),
+          ...(rec?.ifEnrolled.map((e) => e.text) ?? []),
+          answer.taxNet?.note ?? answer.categoryNote,
+          ...conditions,
+          ...answer.warnings,
+          ...(answer.notes ?? []).slice(bonus ? 1 : 0),
+        ].filter((line): line is string => !!line),
+      ),
+    ],
+    details: {
+      title: 'How this is worked out',
+      open: false,
+      rule: row?.rule ?? [],
+      evidence: row?.evidence ?? null,
+      assumptions: shopperAssumptions(answer.assumptions),
+      bonus: bonus?.detail ?? null,
+      protections: answer.protections.map((p) => p.text),
+      threshold: rec?.sensitivity ?? null,
+      confidence: rec
+        ? rec.decision &&
+          confidenceText(rec.decision.confidence, merchant, catalog)
+        : `Merchant match: ${merchant.confidence} confidence.`,
+    },
+  }
 }
