@@ -11,7 +11,8 @@ struct AnswerScreen: View {
     // Where that place is, so it can be watched for store nudges.
     private let at: Spot?
 
-    @State private var answer: Answer?
+    @State private var displayed: (answer: Answer, key: Key)?
+    private var answer: Answer? { displayed?.answer }
     @State private var failure: String?
     @State private var attempt = 0
     @State private var scope: Scope?
@@ -40,7 +41,16 @@ struct AnswerScreen: View {
     }
     // The amount chip's, for this answer only; nil until it's used.
     @State private var amount: Double?
-    @State private var recording: RecordTarget?
+    private struct Recording: Identifiable {
+        let target: RecordTarget
+        let ask: RecordAsk
+        let store: String
+        let kind: String?
+        let abroad: Bool
+        var id: String { target.id }
+    }
+
+    @State private var recording: Recording?
     // "I used it" on a pick that beats the everyday card, still recorded.
     @State private var recordedOverEveryday = false
 
@@ -62,8 +72,10 @@ struct AnswerScreen: View {
     }
 
     var body: some View {
+        let key = Key(scope: scope, kind: kind, kindFrom: kindFrom, all: all, payment: payment, abroad: abroad, amount: amount, revision: model.revision, attempt: attempt)
         Group {
-            if let answer {
+            if let displayed {
+                let answer = displayed.answer
                 AnswerList(
                     answer: answer,
                     scope: scopeBinding(answer),
@@ -72,7 +84,11 @@ struct AnswerScreen: View {
                     payment: $payment,
                     abroad: abroadBinding,
                     amount: $amount,
-                    used: { recording = $0 },
+                    used: { target in
+                        guard let ask = answer.record else { return }
+                        recording = Recording(target: target, ask: ask, store: answer.title,
+                                              kind: displayed.key.kind, abroad: displayed.key.abroad)
+                    },
                     confirm: { pick(kind) },
                     // A guess from the name never makes a nudge.
                     watch: at.flatMap { spot in model.hasCards && kindFrom != "guess" ? (spot, query) : nil }
@@ -97,11 +113,14 @@ struct AnswerScreen: View {
         // so a title too long for it is shown inline.
         .navigationBarTitleDisplayMode(size.isAccessibilitySize || !largeTitleFits ? .inline : .large)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
-        .task(id: Key(scope: scope, kind: kind, kindFrom: kindFrom, all: all, payment: payment, abroad: abroad, amount: amount, revision: model.revision, attempt: attempt)) {
+        .task(id: key) {
             do {
-                answer = try await model.answer(query, scope: scope, kind: kind, kindFrom: kindFrom, all: all, payment: payment, abroad: abroad, whole: whole, amount: amount)
+                let result = try await model.answer(query, scope: key.scope, kind: key.kind, kindFrom: key.kindFrom, all: key.all, payment: key.payment, abroad: key.abroad, whole: whole, amount: key.amount)
+                guard !Task.isCancelled else { return }
+                displayed = (result, key)
                 failure = nil
             } catch {
+                guard !Task.isCancelled else { return }
                 failure = error.localizedDescription
             }
         }
@@ -114,11 +133,10 @@ struct AnswerScreen: View {
             guard recordedOverEveryday else { return }
             recordedOverEveryday = false
             Task { await model.answerPaidOff() }
-        }) { target in
-            if let ask = answer?.record {
-                RecordSheet(target: target, ask: ask, store: answer?.title ?? query, query: query, kind: kind, whole: whole) { kept in
-                    recordedOverEveryday = kept && target.beatsEveryday
-                }
+        }) { booking in
+            RecordSheet(target: booking.target, ask: booking.ask, store: booking.store, query: query,
+                        kind: booking.kind, abroad: booking.abroad, whole: whole) { kept in
+                recordedOverEveryday = kept && booking.target.beatsEveryday
             }
         }
         // Leaving an answer whose pick beat the everyday card.
