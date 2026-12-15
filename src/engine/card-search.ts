@@ -3,6 +3,7 @@
 // card stays when every typed word is somewhere in its names or its
 // issuer's, and, once an issuer's name is typed in full, it's one that name
 // names (`cardMatchesTyped`). Node-free.
+import { NETWORK_NAMES } from './text.ts'
 import type { Card } from '../schema/card.ts'
 import type { Catalog } from '../schema/catalog.ts'
 
@@ -19,6 +20,12 @@ export function cardNames(card: Card, shortName: (id: string) => string) {
   return { name, spoken, abbreviated }
 }
 
+export function networkNames(card: Card): string[] {
+  return card.network === 'store'
+    ? []
+    : [card.network, NETWORK_NAMES[card.network] ?? card.network]
+}
+
 // A card's words, lowercased and once each: its names and its issuer's
 // ("amex", "bofa").
 export function cardSearchWords(
@@ -31,6 +38,7 @@ export function cardSearchWords(
   return searchWords([
     ...spoken,
     ...abbreviated,
+    ...networkNames(card),
     issuer?.name ?? card.issuer,
     ...(issuer?.search ?? []),
   ])
@@ -88,7 +96,10 @@ export function namedByIssuerPhrase(
 ): 'issuer' | 'name' | null {
   if (asked.length === 0) return 'issuer'
   if (asked.some((a) => a.issuer === card.issuer)) return 'issuer'
-  return asked.some((a) => names.some((n) => phraseText(n).includes(a.phrase)))
+  const searchable = [...names, ...networkNames(card)]
+  return asked.some((a) =>
+    searchable.some((n) => phraseText(n).includes(a.phrase)),
+  )
     ? 'name'
     : null
 }

@@ -16,7 +16,11 @@ import { rotationGap, rotationGapText } from './rotation.ts'
 import { currencyValuation } from './valuation.ts'
 import { creditName, introWhat, pickName, ruleParts } from './rule-text.ts'
 import { nightStates } from './credits.ts'
-import { namedByIssuerPhrase, typedIssuerPhrases } from './card-search.ts'
+import {
+  namedByIssuerPhrase,
+  networkNames,
+  typedIssuerPhrases,
+} from './card-search.ts'
 import {
   cardPerks,
   checkoutOf,
@@ -182,8 +186,10 @@ function matcher(catalog: Catalog, card: Card) {
       catalog.issuers.find((i) => i.id === card.issuer)?.search ?? []
     ).flatMap(searchWords),
   ]
+  const network = networkNames(card).flatMap(searchWords)
   const compact = haystack.join('')
   return (token: string) =>
+    network.includes(token) ||
     haystack.some((w) => w.startsWith(token)) ||
     (token.length >= 4 && compact.includes(token)) ||
     (token.length >= 5 &&
