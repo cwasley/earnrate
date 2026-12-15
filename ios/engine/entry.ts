@@ -7515,9 +7515,6 @@ function tripMorning(
   }
 }
 
-// The trip's line joins the morning's other reminders as one notification:
-// its title, its line, then the others in a line of their own; a tap opens
-// My wallet, where the trip has its tile over the to-do.
 function withTrip(
   mornings: ReminderMorning[],
   trip: (ReminderMorning & { line: string }) | null,
@@ -7538,7 +7535,7 @@ function withTrip(
           body: `${trip.body}\n${TRIP_ALSO(also)}`,
           cardId: null,
           focus: null,
-          opens: 'todo' as const,
+          opens: 'trip' as const,
         }
       : m,
   )

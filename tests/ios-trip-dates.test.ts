@@ -372,7 +372,7 @@ describe('the one reminder', () => {
     ).toEqual([])
   })
 
-  test("on a morning with other reminders it's one notification: the trip first, the rest in a line of their own", () => {
+  test('a combined reminder opens the trip and lists other deadlines below it', () => {
     // Freedom Flex's Q1 activation is reminded the same morning, Mar 11.
     const all = reminders({
       wallet: SAMPLE,
@@ -395,7 +395,7 @@ describe('the one reminder', () => {
         body: 'Pack SoFi Unlimited 2% and Amex Gold. Sapphire Preferred is your backup.\nAlso: activate your bonus (Chase Freedom Flex).',
         cardId: null,
         focus: null,
-        opens: 'todo',
+        opens: 'trip',
       },
     ])
   })
