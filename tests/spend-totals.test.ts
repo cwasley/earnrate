@@ -635,6 +635,36 @@ describe('reversible contributions', () => {
 })
 
 describe('recovery', () => {
+  test('rejects orphaned daily claims across categories on decode and after subtraction', () => {
+    const claim = item({
+      skip: 'credit',
+      bestCardId: null,
+      bestCents: 12,
+      credits: { [gold]: 1000 },
+      subscription: { creditId: 'annual', period: '2026', limitCents: 2500 },
+    })
+    const other = { ...claim, kind: 'other', sequence: 1 }
+    const purchase = item({ day: '2026-12-12' })
+    const saved = fold(empty, [claim, other, purchase])
+    const wrong = { ...purchase, day: claim.day }
+    expect(
+      foldTotals(saved, { today, prior: [wrong], replacement: [wrong] }),
+    ).toEqual({ ok: false, problem: 'underflow' })
+    const corrupt = {
+      ...saved,
+      daily: saved.daily.map((row) =>
+        row.day === claim.day
+          ? { ...row, count: 1, earnedCents: 12 }
+          : { ...row, count: 2, earnedCents: 24 },
+      ),
+    }
+    for (const date of [today, '2028-01-01'])
+      expect(foldTotals(corrupt, { today: date })).toEqual({
+        ok: false,
+        problem: 'corrupt',
+      })
+  })
+
   test('rejects claims needing more purchases than remain after Undo or in storage', () => {
     const claim = item({
       skip: 'credit',

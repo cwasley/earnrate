@@ -192,10 +192,12 @@ function consistent(totals: SpendTotals, firstDaily: string) {
     net.unavailable += sign * row.unavailable
     balance.set(key, net)
   }
+  const available = new Map<string, number>()
   const seen = new Set<string>()
   for (const r of totals.daily) {
     if (!validRewards(r) || seen.has(dayKey(r))) return false
     seen.add(dayKey(r))
+    available.set(dayKey(r), r.count - r.unavailable)
     account(monthOf(r.day), r, -1)
   }
   for (const r of totals.monthly) {
@@ -213,6 +215,14 @@ function consistent(totals: SpendTotals, firstDaily: string) {
       (skips === r.count && r.bestCents !== r.earnedCents)
     )
       return false
+    if (r.month >= firstDaily) {
+      for (const { day } of r.subscriptions) {
+        const key = dayKey({ day, cardId: r.cardId })
+        const count = available.get(key)
+        if (!count) return false
+        available.set(key, count - 1)
+      }
+    }
     seen.add(monthKey(r))
     account(r.month, r, 1)
   }
@@ -422,13 +432,16 @@ export function foldTotals(stored: unknown, change: Change): Result {
     totals.retentionMonth && totals.retentionMonth > current
       ? totals.retentionMonth
       : current
-  totals.retentionMonth = retentionMonth
   const firstMonth = addMonthsTo(retentionMonth, -23)
   const firstDaily = addMonthsTo(retentionMonth, -12)
   totals.monthly.sort(byKey(monthKey))
   const expired = unpackClaims(totals, firstMonth)
-  if (!expired || !consistent(totals, firstDaily))
+  const storedDaily = totals.retentionMonth
+    ? addMonthsTo(totals.retentionMonth, -12)
+    : firstDaily
+  if (!expired || !consistent(totals, storedDaily))
     return { ok: false, problem: 'corrupt' }
+  totals.retentionMonth = retentionMonth
 
   const boundary = totals.clearedAtMs ?? -1
   if (clearAtMs !== undefined) {
