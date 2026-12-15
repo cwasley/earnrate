@@ -446,6 +446,7 @@ nonisolated struct NudgeWatchRows: Decodable {
         guard !near.isEmpty else { return }
         #if DEBUG
         if let probe {
+            guard near.contains(where: { !$0.muted }) else { return }
             await ShoppingProbe.shared.update(probe, arrival: arrived, callback: callback)
             return
         }
@@ -686,6 +687,7 @@ nonisolated struct NudgeWatchRows: Decodable {
         else { return }
         #if DEBUG
         if let probe = ShoppingProbe.shared.current {
+            guard !place.muted else { return }
             await ShoppingProbe.shared.update(probe, arrival: event.date, callback: .now)
             return
         }
