@@ -152,42 +152,57 @@ function uncertain(
     !pick ||
     pick.brandOnly ||
     rec.ifPaying.length ||
-    rec.pickFirst ||
     rec.activateFirst
   )
     return true
 
-  const card = catalog.cards.find((c) => c.id === pick.cardId)
-  const held = wallet.cards.find((c) => c.id === pick.cardId)
-  if (!card || !held) return true
   const placed = placedPurchase(purchase, rec.merchant)
-  if (isForeign(placed) && card.foreign_transaction_fee === null) return true
+  for (const ranked of rec.ranked) {
+    const card = catalog.cards.find((c) => c.id === ranked.cardId)
+    const held = wallet.cards.find((c) => c.id === ranked.cardId)
+    if (!card || !held) return true
+    if (ranked !== pick && !card.choices.length) continue
 
-  // The recommendation's activation and choice callouts cover other cards only.
-  if (
-    card.choices.some(
-      (choice) => choice.default && !held.chosen?.picks[choice.id],
+    const merchant = ranked.through
+      ? resolveMerchantById(catalog, ranked.through.merchantId, placed.channel)
+      : rec.merchant
+    if (!merchant) return true
+    const ctx = purchaseContext(
+      catalog,
+      wallet,
+      merchant,
+      merchant.category,
+      placed,
     )
-  )
-    return true
-  const merchant = pick.through
-    ? resolveMerchantById(catalog, pick.through.merchantId, placed.channel)
-    : rec.merchant
-  if (!merchant) return true
-  const ctx = purchaseContext(
-    catalog,
-    wallet,
-    merchant,
-    merchant.category,
-    placed,
-  )
-  const { best, needsActivation } = evaluateCard(card, held, ctx)
-  const cap = best.cap
-  return (
-    (pick.capped && (!cap || held.cap_usage[cap.key]?.period !== cap.period)) ||
-    needsActivation.length > 0 ||
-    unpickedUpgrade(card, held, ctx, best.rate) !== null
-  )
+    // unpickedUpgrade skips choices with defaults. Keep only explicit picks.
+    const withoutDefaults = card.choices.some((c) => c.default)
+      ? {
+          ...card,
+          choices: card.choices.map((c) => ({ ...c, default: undefined })),
+        }
+      : card
+    const { best, needsActivation } = evaluateCard(withoutDefaults, held, ctx)
+    if (ranked === pick) {
+      if (isForeign(placed) && card.foreign_transaction_fee === null)
+        return true
+      const cap = best.cap
+      if (
+        (pick.capped &&
+          (!cap || held.cap_usage[cap.key]?.period !== cap.period)) ||
+        needsActivation.length > 0 ||
+        best.rate < pick.rate - EPSILON
+      )
+        return true
+    }
+    const upgrade = unpickedUpgrade(withoutDefaults, held, ctx, best.rate)
+    if (
+      upgrade &&
+      upgrade.rate * ranked.centsPerUnit - (ranked.foreignFee ?? 0) >
+        pick.effectiveReturnPct + EPSILON
+    )
+      return true
+  }
+  return false
 }
 
 const undecided = { outcome: 'undecided', delta: null } as const

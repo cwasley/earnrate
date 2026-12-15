@@ -368,3 +368,27 @@ test('either equal rates within tolerance or equal cents settle a tie', () => {
     delta: 0.01,
   })
 })
+
+test('only relevant unconfirmed choices matter, even below the current pick', () => {
+  const cards = [customized, 'capital-one-quicksilver']
+  for (const result of [
+    compare(bill(), [active], cards),
+    compare(bill(), cards, [active]),
+    compare(bill(), ['bilt-obsidian'], [active]),
+  ]) {
+    expect(result).toMatchObject({ outcome: 'undecided', delta: null })
+  }
+  const confirmed = WalletSchema.parse({
+    cards: [
+      {
+        id: customized,
+        chosen: {
+          period: '2026-Q4',
+          picks: { 'three-percent': ['gas-ev-charging'] },
+        },
+      },
+    ],
+  })
+  expect(compare(bill(), confirmed, [active]).outcome).toBe('other')
+  expect(compare(bill(), ['citi-strata'], [active]).outcome).toBe('either')
+})
