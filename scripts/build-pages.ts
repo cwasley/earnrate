@@ -576,6 +576,7 @@ function siteCredit(e: ExploreEntry) {
         shortName(e.cardId),
         e.through.merchantId,
         today,
+        'US',
       )
     : null
 }

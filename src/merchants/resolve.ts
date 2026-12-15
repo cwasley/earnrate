@@ -7,8 +7,10 @@ import type { Merchant } from '../schema/merchant.ts'
 const unaccented = (s: string) =>
   s.normalize('NFD').replace(/[\u0300-\u036f]/g, '')
 
+const withoutFinalPeriods = (name: string) => name.replace(/\.+$/, '').trimEnd()
+
 export function normalizeMerchantName(input: string): string {
-  return unaccented(input)
+  const name = unaccented(input)
     .toLowerCase()
     .trim()
     .replace(/^https?:\/\//, '')
@@ -17,6 +19,7 @@ export function normalizeMerchantName(input: string): string {
     .replace(/['’]/g, '')
     .replace(/[^a-z0-9.&+]+/g, ' ')
     .trim()
+  return withoutFinalPeriods(name).replace(/^at t$/, 'att')
 }
 
 // Built once per list of merchants, since a statement resolves hundreds of
@@ -51,7 +54,7 @@ function lookup(index: Map<string, Merchant>, query: string): Found | null {
   // in a space, so these are the only keys it can start with.
   for (let end = query.lastIndexOf(' '); end > 0;) {
     const key = query.slice(0, end)
-    const merchant = index.get(key)
+    const merchant = index.get(withoutFinalPeriods(key))
     if (merchant) return { key, merchant }
     end = query.lastIndexOf(' ', end - 1)
   }
@@ -382,7 +385,7 @@ function siteBooking(
   if (best) return best.found
   if (through !== undefined) return { through }
   const named = lookup(overrides, bare) ?? lookup(seeds, bare)
-  const agency = named && agencyNamed(named.key)
+  const agency = named && agencyNamed(withoutFinalPeriods(named.key))
   return agency && bare.length > named.key.length
     ? atAgency(agency, bare.slice(named.key.length + 1))
     : undefined
@@ -789,7 +792,9 @@ function resolveWords(
   }
   const asGiven = attempt(text)
   if (asGiven.source !== 'none') return asGiven
-  const bare = text.trim().replace(TRAILING, '').replace(LEADING, '')
+  const bare = withoutLeadingWord(catalog, text, LEADING_WORD)
+    .replace(TRAILING, '')
+    .replace(LEADING, '')
   if (bare === '' || bare === text.trim()) return asGiven
   // "The National" is a restaurant, not National Car Rental: a name that
   // counts only when typed whole doesn't count once a word was dropped.

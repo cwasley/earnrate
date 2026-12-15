@@ -304,11 +304,12 @@ export function subscriptionCredit(
   cardId: string,
   merchant: MerchantResolution,
   date: string,
+  country = 'US',
 ): { paying: CreditState | null; mark: boolean } {
   const held = wallet.cards.find((c) => c.id === cardId)
   const card = catalog.cards.find((c) => c.id === cardId)
   const paying =
-    held && card ? creditAt(catalog, card, held, merchant, date, 'US') : null
+    held && card ? creditAt(catalog, card, held, merchant, date, country) : null
   return {
     paying,
     mark:

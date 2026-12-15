@@ -313,7 +313,13 @@ describe('searchCards', () => {
       (id) => catalog.cards.find((c) => c.id === id)?.issuer !== 'amex',
     )
     expect(firstOther).toBeGreaterThan(0)
-    expect(amex.slice(firstOther)).toContain('credit-one-wander-amex')
+    expect(amex.slice(firstOther)).toEqual(
+      expect.arrayContaining(
+        catalog.cards
+          .filter((c) => c.network === 'amex' && c.issuer !== 'amex')
+          .map((c) => c.id),
+      ),
+    )
     expect(
       amex
         .slice(firstOther)

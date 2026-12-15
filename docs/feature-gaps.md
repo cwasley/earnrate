@@ -6,6 +6,10 @@ When a card's `todo:` says the schema or engine can't model something, add it he
 
 ## Candidates
 
+### Credits that cover U.S. territories
+
+Six credits still count abroad. Five Amex business credits cover the U.S. and U.S. territories and need a territories option. Amex Platinum's Equinox credit has no U.S. restriction for Equinox+.
+
 ### A credit's period set by when it was activated
 
 Chase's co-brand cards give $10 off one non-restaurant DoorDash order a month if DashPass was first activated from September 1, 2026, and a quarter if before. A wallet has no field for when a perk was activated, so these promos aren't recorded (DashPass itself is, in `data/perks.yaml`).

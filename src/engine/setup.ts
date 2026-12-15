@@ -16,7 +16,11 @@ import { rotationGap, rotationGapText } from './rotation.ts'
 import { currencyValuation } from './valuation.ts'
 import { creditName, introWhat, pickName, ruleParts } from './rule-text.ts'
 import { nightStates } from './credits.ts'
-import { namedByIssuerPhrase, typedIssuerPhrases } from './card-search.ts'
+import {
+  issuerMatcher,
+  networkNames,
+  typedIssuerPhrases,
+} from './card-search.ts'
 import {
   cardPerks,
   checkoutOf,
@@ -173,7 +177,25 @@ function editDistance(a: string, b: string): number {
   return row[b.length] ?? 0
 }
 
+const matchers = new WeakMap<
+  Catalog,
+  WeakMap<Card, ReturnType<typeof buildMatcher>>
+>()
+
 function matcher(catalog: Catalog, card: Card) {
+  let index = matchers.get(catalog)
+  if (!index) {
+    index = new WeakMap()
+    matchers.set(catalog, index)
+  }
+  const cached = index.get(card)
+  if (cached) return cached
+  const built = buildMatcher(catalog, card)
+  index.set(card, built)
+  return built
+}
+
+function buildMatcher(catalog: Catalog, card: Card) {
   const haystack = [
     ...searchWords(card.id),
     ...searchWords(card.name),
@@ -182,14 +204,22 @@ function matcher(catalog: Catalog, card: Card) {
       catalog.issuers.find((i) => i.id === card.issuer)?.search ?? []
     ).flatMap(searchWords),
   ]
+  const network = networkNames(card).flatMap(searchWords)
   const compact = haystack.join('')
-  return (token: string) =>
+  const matches = (token: string) =>
+    network.includes(token) ||
     haystack.some((w) => w.startsWith(token)) ||
     (token.length >= 4 && compact.includes(token)) ||
     (token.length >= 5 &&
       haystack.some(
         (w) => editDistance(w, token) <= (token.length >= 8 ? 2 : 1),
       ))
+  const byPhrase = issuerMatcher(card, [
+    card.id,
+    card.name,
+    ...(card.short_name ? [card.short_name] : []),
+  ])
+  return { matches, byPhrase }
 }
 
 export function needsAnniversary(card: Card): boolean {
@@ -461,7 +491,7 @@ export function cardInfo(
 // match, the cards matching the most words come back instead. After an
 // exact name, the common cards come first (`QUICK_CARDS`), then the
 // shortest ids. An issuer's name typed in full keeps its cards, then those
-// with the name in their own (`namedByIssuerPhrase`).
+// with the name in their own (`issuerMatcher`).
 export function searchCards(
   catalog: Catalog,
   query: string,
@@ -509,7 +539,7 @@ export function searchCards(
   // "U.S." is one word, as "us" is.
   const tokens = searchWords(query.replace(/\b([a-z])\.([a-z])\b\.?/gi, '$1$2'))
   const scored = catalog.cards.map((card) => {
-    const matches = matcher(catalog, card)
+    const { matches } = matcher(catalog, card)
     return { card, score: tokens.filter((t) => matches(t)).length }
   })
   const common = (c: Card) => {
@@ -521,12 +551,7 @@ export function searchCards(
     searchWords(a.card.id).length - searchWords(b.card.id).length ||
     a.card.id.localeCompare(b.card.id)
   const issuerTyped = typedIssuerPhrases(catalog, query)
-  const byPhrase = (card: Card) =>
-    namedByIssuerPhrase(
-      card,
-      [card.id, card.name, ...(card.short_name ? [card.short_name] : [])],
-      issuerTyped,
-    )
+  const byPhrase = (card: Card) => matcher(catalog, card).byPhrase(issuerTyped)
   const allWords = scored.filter((s) => s.score === tokens.length)
   const ofIssuer = allWords.filter((s) => byPhrase(s.card) === 'issuer')
   const full =

@@ -957,6 +957,24 @@ describe('wallet setup', () => {
     )
   })
 
+  test('record_purchase accepts country and defaults to U.S. credit eligibility', async () => {
+    const file = await walletCopy('cards:\n  - id: amex-gold\n')
+    const client = await connect(file)
+    const ride = { cardId: 'amex-gold', merchant: 'Uber', amount: 10 }
+    const abroad = await client.callTool({
+      name: 'record_purchase',
+      arguments: { ...ride, country: 'fr' },
+    })
+    expect(abroad.structuredContent).toMatchObject({ credits: [] })
+    const home = await client.callTool({
+      name: 'record_purchase',
+      arguments: ride,
+    })
+    expect(home.structuredContent).toMatchObject({
+      credits: [{ creditId: 'uber-cash', before: 0, after: 10 }],
+    })
+  })
+
   test('recording a purchase at a subscription that needs no enrolling marks its credit used', async () => {
     const file = await walletCopy('cards:\n  - id: amex-platinum # mine\n')
     const client = await connect(file)
