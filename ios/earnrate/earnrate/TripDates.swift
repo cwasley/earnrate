@@ -372,11 +372,22 @@ private struct TripCountryList: View {
         text.replacingOccurrences(of: ".", with: "").trimmingCharacters(in: .whitespaces)
     }
 
+    // Typed fast, the list can still draw a row for older text where the
+    // new text's row goes ("ja" drew Azerbaijan where "japan" puts Japan), so
+    // a tap counts for the place the current text shows: the tapped one if
+    // it's still listed, or the one place left. Any other tap waits for the
+    // list to catch up.
+    private func pick(_ tapped: Trip.Country) {
+        let now = shown
+        guard let place = now.contains(tapped) ? tapped : now.count == 1 ? now.first : nil else { return }
+        picked = place.code
+        close()
+    }
+
     var body: some View {
         List(shown) { c in
             Button {
-                picked = c.code
-                close()
+                pick(c)
             } label: {
                 HStack(spacing: 10) {
                     Text(c.flag).accessibilityHidden(true)
