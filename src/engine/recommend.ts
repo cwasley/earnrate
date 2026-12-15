@@ -1,3 +1,5 @@
+import type { Exploration, ExploreEntry } from './explore.ts'
+import { supportingQuote } from './quotes.ts'
 import {
   byAmount,
   findMerchant,
@@ -54,6 +56,8 @@ import {
   type Earning,
 } from './compare.ts'
 import {
+  confidenceText,
+  shopperAssumptions,
   amountUnknownText,
   balanceAmountText,
   balanceLeadDetail,
@@ -2543,4 +2547,54 @@ function bonusPick(
       pick = { entry, status, behind, pace }
   }
   return pick
+}
+
+export function rowWording(
+  catalog: Catalog,
+  merchant: MerchantResolution,
+  row: RankedCard | ExploreEntry,
+) {
+  const card = catalog.cards.find((c) => c.id === row.cardId)
+  const quote =
+    'evidence' in row
+      ? row.evidence
+      : card &&
+        supportingQuote(catalog, card, row.matchedRule ?? 'base_rate', {
+          merchantId: row.through?.merchantId ?? merchant.merchantId,
+          category: merchant.category,
+        })
+  return {
+    rule: row.reasoning,
+    evidence: quote ? { quote: quote.quote, url: quote.url } : null,
+    conditions: row.warnings,
+  }
+}
+
+export function answerWording(
+  catalog: Catalog,
+  answer: Recommendation | Exploration,
+) {
+  const { merchant, ranked } = answer
+  const rec = 'decision' in answer ? answer : null
+  const winner = rec
+    ? ranked.find((row) => row.cardId === rec.decision?.cardId)
+    : ranked[0]
+  const row = winner && rowWording(catalog, merchant, winner)
+  const conditions = row?.conditions ?? []
+  return {
+    conditions,
+    compact: [...conditions, ...answer.warnings],
+    details: {
+      title: 'How this is worked out',
+      open: false,
+      rule: row?.rule ?? [],
+      evidence: row?.evidence ?? null,
+      assumptions: shopperAssumptions(answer.assumptions),
+      threshold: rec?.sensitivity ?? null,
+      confidence: rec
+        ? rec.decision &&
+          confidenceText(rec.decision.confidence, merchant, catalog)
+        : `Merchant match: ${merchant.confidence} confidence.`,
+    },
+  }
 }
