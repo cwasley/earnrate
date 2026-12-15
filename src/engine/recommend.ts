@@ -1767,8 +1767,14 @@ export function recommend(
         `${as}, ${displayName(alt)} ${earnsWords(alt.rateReturnPct)}${twin ? `, and so does ${displayName(twin)}` : ''}.`,
       )
     }
+    // A brand-only card worth nothing here isn't a pick to call the same.
+    const picked =
+      winner &&
+      !(
+        winner.valuation.onlyAt !== null && winner.effectiveReturnPct <= EPSILON
+      )
     warnings.push(
-      winner && ifCounts.length === 0
+      picked && ifCounts.length === 0
         ? `${merchant.resolvedName} may count ${alternatives.join(' or ')} instead, and the pick is the same either way.`
         : `${merchant.resolvedName} may count ${alternatives.join(' or ')} instead: ${merchant.ambiguity.note}`,
       ...ifCounts,
