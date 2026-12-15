@@ -152,6 +152,24 @@ describe('calendar retention', () => {
     expect(fold(mar, [], [], '2026-02-01')).toEqual(emptyAt('2026-02'))
   })
 
+  test('a fold crossing the daily cutoff still verifies the original purchase day', () => {
+    const original = item({ day: '2026-12-07', spentCents: 1000 })
+    const moved = { ...original, day: '2026-12-09' }
+    const saved = fold(fold(empty, [original]), [moved], [original])
+    const next = { ...moved, spentCents: 3000, day: '2027-12-31' }
+    for (const today of ['2027-12-31', '2028-01-01', '2028-12-01']) {
+      expect(
+        foldTotals(saved, { today, prior: [original], replacement: [next] }),
+      ).toEqual({
+        ok: false,
+        problem: 'underflow',
+      })
+      expect(fold(saved, [next], [moved], today)).toEqual(
+        fold(empty, [next], [], today),
+      )
+    }
+  })
+
   test('corrects surviving monthly values without recreating expired days', () => {
     const prior = item({ day: '2025-11-30' })
     const next = item({ day: '2025-10-02', kind: 'other' })

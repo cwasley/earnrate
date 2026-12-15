@@ -476,6 +476,59 @@ function generate(seed: number) {
   change()
   change()
   probe()
+  if (seed % 4 === 0) {
+    today = date(++month, 14)
+    const day = date(month, 10)
+    const base = buy(day)
+    const claim: Purchase = {
+      ...base,
+      skip: 'credit',
+      bestCardId: null,
+      earnedCents: 10,
+      bestCents: 10,
+      credits: { [base.cardId]: 100 },
+      subscription: {
+        creditId: 'monthly',
+        period: monthOf(day),
+        limitCents: 2500,
+      },
+    }
+    const other = {
+      ...claim,
+      day: date(month, 9),
+      sequence: sequence++,
+      credits: {},
+    }
+    delete other.subscription
+    const original = { ...other, sequence: sequence++, day: date(month, 7) }
+    const moved = { ...original, day }
+    const earnedCents = pick(-3, 0, 7, 20)
+    const corrected = { ...moved, earnedCents, bestCents: earnedCents }
+    add({ today, next: claim })
+    add({ today, next: other })
+    add({ today, next: original })
+    add({ today, prior: [original], next: moved })
+    add({ today, prior: [moved], next: corrected })
+    if (!roll(2))
+      add({
+        today,
+        next: {
+          ...other,
+          day,
+          sequence: sequence++,
+          skip: 'unknown',
+          earnedCents: null,
+          bestCents: null,
+        },
+      })
+    add({ today, prior: [moved] })
+    add({ today, prior: [moved], next: corrected })
+    month += pick(13, 14, 23, 24)
+    today = date(month)
+    const next = { ...original, day: today }
+    add({ today, prior: [original], next })
+    add({ today, prior: [corrected], next })
+  }
   return steps
 }
 

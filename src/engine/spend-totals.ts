@@ -476,11 +476,7 @@ export function foldTotals(stored: unknown, change: Change): Result {
   // Verify deductions before pruning. Once a row is gone, period usage
   // cannot establish which individual purchases contributed to it.
   const months = new Map(totals.monthly.map((r) => [monthKey(r), r]))
-  const days = new Map(
-    totals.daily
-      .filter((r) => monthOf(r.day) >= firstDaily)
-      .map((r) => [dayKey(r), r]),
-  )
+  const days = new Map(totals.daily.map((r) => [dayKey(r), r]))
   // A fully retired period has no evidence of earlier use. A date edit
   // can only carry it forward while a retained claim still links to it.
   const previousClaims = referencedPeriods(totals.monthly)
@@ -544,31 +540,24 @@ export function foldTotals(stored: unknown, change: Change): Result {
       if (!applyMonth(row, c, sign)) return { ok: false, problem }
       if (row.count) months.set(key, row)
       else months.delete(key)
-      if (month < firstDaily) continue
+      if (month < storedDaily) continue
       const d = dayKey(c)
       const dailyRow = days.get(d) ?? { ...base, day }
       if (!applyRewards(dailyRow, c, sign)) return { ok: false, problem }
       if (dailyRow.count) days.set(d, dailyRow)
       else days.delete(d)
     }
-    if (batch.length && sign < 0) {
-      const reduced = {
-        ...totals,
-        monthly: [...months.values()],
-        daily: [...days.values()],
-      }
+    if (batch.length) {
+      totals.monthly = [...months.values()]
+      totals.daily = [...days.values()]
       if (
-        !aggregate.safeParse(reduced).success ||
-        !consistent(reduced, firstDaily)
+        (sign < 0 && !aggregate.safeParse(totals).success) ||
+        !consistent(totals, storedDaily)
       )
         return { ok: false, problem }
     }
   }
-  const allMonths = [...months.values()]
-  totals.monthly = allMonths.filter((r) => r.month >= firstMonth)
-  totals.daily = [...days.values()].sort(byKey(dayKey))
-  if (!consistent(totals, firstDaily)) return { ok: false, problem: 'overflow' }
-  const remaining = allocateClaims(allMonths, expired, { firstMonth })
+  const remaining = allocateClaims(totals.monthly, expired, { firstMonth })
   if (
     !remaining ||
     replacement.some(
@@ -577,7 +566,12 @@ export function foldTotals(stored: unknown, change: Change): Result {
     )
   )
     return { ok: false, problem: 'invalid' }
-  totals.monthly.sort(byKey(monthKey))
+  totals.monthly = totals.monthly
+    .filter((r) => r.month >= firstMonth)
+    .sort(byKey(monthKey))
+  totals.daily = totals.daily
+    .filter((r) => monthOf(r.day) >= firstDaily)
+    .sort(byKey(dayKey))
   for (const row of totals.monthly) row.subscriptions.sort(compareClaims)
   // A captured day can fall in the month after booking. Keep room for
   // late arrivals across that boundary and for any surviving dated edits.
