@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import { loadCatalog } from '../src/data/load.ts'
+import { checklist } from '../src/engine/checklist.ts'
 import { bonusStatus } from '../src/engine/bonus.ts'
 import { recommend } from '../src/engine/recommend.ts'
 import { decodeMove, encodeMove } from '../src/engine/move-link.ts'
@@ -42,6 +43,23 @@ describe('personal welcome offers', () => {
   const wallet = saved(
     addToWallet(source, null, { id, bonus: personal }, today),
   )
+
+  test('the to-do and pick agree on a weekly pace with 31 days left', () => {
+    const both = saved(
+      addToWallet(source, wallet, { id: 'citi-double-cash' }, today),
+    )
+    const pace = 'about $367 a week'
+    const todo = (date: string) =>
+      checklist(source, both, date).find((i) => i.kind === 'bonus')?.text
+    expect(todo(today)).toContain(pace)
+    expect(todo('2027-01-09')).not.toMatch(/a week|a month/)
+    const pick = recommend(
+      source,
+      both,
+      purchase('Target', { amount: 500, date: today }),
+    )
+    expect(pick.notes.join(' ')).toContain(pace)
+  })
 
   test('points and a statement credit replace each other without changing public terms or progress', () => {
     expect(wallet.cards[0]?.bonus).toStrictEqual(personal)

@@ -509,8 +509,11 @@ describe('answers', () => {
       await local('cards:\n  - id: chase-freedom-flex\n'),
       'list_wallet',
     )
+    expect(out.match(/then tell earnrate you use the credit\./g)).toHaveLength(
+      2,
+    )
     expect(out).toContain(
-      'Credit: $10 back each quarter on one non-restaurant DoorDash order, such as groceries or retail, through Dec 31, 2029: activate DashPass first, then mark it activated.',
+      'Credit: $10 back each quarter on one non-restaurant DoorDash order, such as groceries or retail, through Dec 31, 2029: activate DashPass with the card, then tell earnrate you use the credit.',
     )
   })
 

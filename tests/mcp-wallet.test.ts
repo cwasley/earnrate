@@ -465,14 +465,26 @@ describe('wallet setup', () => {
     const api = walletApi({ catalog, store: sync, today: () => TODAY })
     const cardId = 'amex-gold'
     const opened = '2026-09-01'
-    const terms = { opened, spend: 1750, by: '2027-01-15', spent: 125 }
-    for (const [tool, bonus] of [
-      ['add_card', { ...terms, points: 32100 }],
-      ['update_card', { opened, dollars: 315 }],
+    const terms = { opened, spend: 1750, by: '2027-01-15', spent: 205 }
+    for (const [tool, bonus, reward] of [
+      ['add_card', { ...terms, points: 32100 }, '32,100 points'],
+      ['update_card', { opened, dollars: 315 }, '$315'],
+      ['update_card', { opened, dollars: 4 }, '$4'],
+      ['update_card', { opened, dollars: 4.5 }, '$4.50'],
     ] as const) {
       const input = { cardId, bonus }
       const reply = await client.callTool({ name: tool, arguments: input })
       expect(reply.isError, text(reply)).toBeFalsy()
+      const listing = await client.callTool({
+        name: 'list_wallet',
+        arguments: {},
+      })
+      expect(text(reply)).toContain(
+        '$205 spent so far toward $1,750 by Jan 15, 2027.',
+      )
+      expect(text(listing)).toContain('$205 of $1,750 spent, due Jan 15, 2027.')
+      for (const message of [reply, listing])
+        expect(text(message)).toContain(`Saved reward: ${reward}.`)
       expect((await api.change({ tool, input })).status).toBe(200)
       expect((await mcp.load())?.cards[0]?.bonus).toStrictEqual({
         ...terms,
@@ -480,12 +492,63 @@ describe('wallet setup', () => {
       })
       expect(await sync.load()).toEqual(await mcp.load())
     }
+    const progress = await client.callTool({
+      name: 'update_card',
+      arguments: { cardId, bonus: { opened, spent: 300 } },
+    })
+    expect(text(progress)).toContain('Saved reward: $4.50.')
     const input = { cardId, bonus: { opened, points: 5000, dollars: 50 } }
     const tool = 'update_card'
     const refused = await client.callTool({ name: tool, arguments: input })
     expect(refused.isError).toBe(true)
     expect(text(refused)).toContain('not both')
     expect((await api.change({ tool, input })).body.error).toBe(text(refused))
+  })
+
+  test('a missing reward stays unknown and clearing the bonus removes the reward', async () => {
+    const client = await connect(await missingWallet())
+    const cardId = 'apple-card'
+    const opened = '2026-09-01'
+    const added = await client.callTool({
+      name: 'add_card',
+      arguments: { cardId, bonus: { opened, spend: 500, by: '2027-01-15' } },
+    })
+    const list = async () =>
+      text(await client.callTool({ name: 'list_wallet', arguments: {} }))
+    expect(text(added)).toContain('Reward amount not saved.')
+    expect(await list()).toContain(
+      '$0 of $500 spent, due Jan 15, 2027. Reward amount not saved.',
+    )
+    await client.callTool({
+      name: 'update_card',
+      arguments: { cardId, bonus: { opened, dollars: 0.01 } },
+    })
+    expect(await list()).toContain('Saved reward: $0.01.')
+    const cleared = await client.callTool({
+      name: 'update_card',
+      arguments: { cardId, bonus: null },
+    })
+    expect(text(cleared)).toContain('welcome bonus no longer tracked')
+    expect(await list()).not.toMatch(/Welcome bonus:|Saved reward:/)
+  })
+
+  test('a saved reward uses miles and a legacy wallet never claims the current offer as saved', async () => {
+    const client = await connect(
+      await walletCopy(
+        'cards:\n  - id: amex-gold\n    bonus: {opened: 2026-09-01}\n',
+      ),
+    )
+    const added = await client.callTool({
+      name: 'add_card',
+      arguments: {
+        cardId: 'capital-one-venture',
+        bonus: { opened: '2026-09-01', points: 12345 },
+      },
+    })
+    expect(text(added)).toContain('Saved reward: 12,345 miles.')
+    const listed = await client.callTool({ name: 'list_wallet', arguments: {} })
+    expect(text(listed)).toContain('Reward amount not saved.')
+    expect(text(listed)).toContain('Saved reward: 12,345 miles.')
   })
 
   test('a JSON-backed saved wallet works through the same tools', async () => {
@@ -654,7 +717,8 @@ describe('wallet setup', () => {
     })
     expect(await backend.read()).toBeNull()
     const after = await client.callTool({ name: 'list_wallet', arguments: {} })
-    expect(text(after)).toMatch(/saved wallet has no cards yet/)
+    expect(text(after)).toContain('Your saved wallet has no cards yet.')
+    expect(text(after)).not.toMatch(/the user|search_cards|add_card/i)
     const stale = await client.callTool({
       name: 'delete_wallet',
       arguments: { confirm: true, cards: 1 },
@@ -731,9 +795,10 @@ describe('wallet setup', () => {
 
     const before = await client.callTool({ name: 'list_wallet', arguments: {} })
     expect(before.isError).toBeFalsy()
-    expect(text(before)).toMatch(
-      /no saved wallet yet.*search_cards.*add_card/is,
-    )
+    expect(text(before)).toContain(`There's no saved wallet yet (${file}).`)
+    expect(text(before)).toContain('every card, or just the cards you name')
+    expect(text(before)).toContain('ask to save your cards')
+    expect(text(before)).not.toMatch(/the user|search_cards|add_card/i)
     expect(before.structuredContent).toEqual({
       memberships: [],
       membershipNames: [],
@@ -1330,6 +1395,9 @@ describe('wallet setup', () => {
     expect(text(best)).toMatch(/With your Amazon Prime/)
     const listed = await client.callTool({ name: 'list_wallet', arguments: {} })
     expect(text(listed)).toMatch(/has no cards yet/)
+    expect(text(listed)).not.toMatch(
+      /no saved wallet yet|the user|search_cards|add_card/i,
+    )
     expect(text(listed)).toMatch(
       /Memberships: Amazon Prime\.\n[^]*\nids: memberships amazon-prime$/,
     )
