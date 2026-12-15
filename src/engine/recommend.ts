@@ -57,6 +57,8 @@ import {
   type Earning,
 } from './compare.ts'
 import {
+  cantUseLines,
+  leftOutLines,
   rankedFigure,
   PAYMENT_PHRASES,
   confidenceText,
@@ -2670,6 +2672,14 @@ export function answerWording(
 ) {
   const { merchant, ranked } = answer
   const rec = 'decision' in answer ? answer : null
+  const excludedNames =
+    rec &&
+    new Map(
+      rec.excluded.map((e) => [
+        e.cardId,
+        e.checkoutLabel ?? shortCardName(e.cardName),
+      ]),
+    )
   const winner = rec
     ? ranked.find((row) => row.cardId === rec.decision?.cardId)
     : ranked[0]
@@ -2714,10 +2724,9 @@ export function answerWording(
               line.startsWith('Assumes an online') ||
               line.startsWith('Assumes an in-store'),
           ),
-          ...answer.excluded.map(
-            (e) =>
-              `${e.checkoutLabel ?? shortCardName(e.cardName)}: ${e.reason}`,
-          ),
+          ...(excludedNames
+            ? cantUseLines(answer.excluded, (id) => excludedNames.get(id) ?? id)
+            : leftOutLines(answer.excluded)),
           ...answer.protections.map((p) => p.lead ?? p.text),
           ...(rec?.ifEnrolled.map((e) => e.text) ?? []),
           answer.categoryNote,

@@ -211,3 +211,16 @@ test('only unrestricted rankings say every card', () => {
     expect(answerWording(catalog, result).scope).toBe('Filtered cards')
   }
 })
+
+test('compact Costco warnings count excluded cards or group wallet names', () => {
+  const result = explore('Costco')
+  const view = answerWording(catalog, result)
+  expect(view.compact.filter((line) => line.includes('Visa'))).toEqual([
+    expect.stringContaining(
+      `${String(result.excluded.length)} cards left out.`,
+    ),
+  ])
+  const held = wallet('amex-gold', 'amex-platinum', 'chase-sapphire-preferred')
+  const { compact } = answerWording(catalog, at('Costco', held))
+  expect(compact.join(' ')).toMatch(/Can't use: .*Gold and .*Platinum/)
+})
