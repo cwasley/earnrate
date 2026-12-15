@@ -24,6 +24,8 @@ import {
 } from '../../src/engine/setup.ts'
 import {
   capitalize,
+  costsBelowZero,
+  returnWords,
   currencyLabel,
   listed,
   possessive,
@@ -124,11 +126,41 @@ function noteText(note: SetupNote, name: string, cardId: string): string {
   }
 }
 
-function CheatSheet({ wallet }: { wallet: Wallet }) {
+function Plans({ detail }: { detail?: string | null }) {
+  return (
+    <section class="panel wallet-plans" aria-labelledby="plans-title">
+      <h3 id="plans-title">Plans</h3>
+      <a href="/abroad">
+        <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="10" />
+          <ellipse cx="12" cy="12" rx="4" ry="10" />
+          <path d="M3 8h18M2 12h20M3 16h18" />
+        </svg>
+        <span>Trip planner{detail && <small>{detail}</small>}</span>
+      </a>
+      <a href="/bills" data-count="wallet-bills">
+        <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="4" y="2" width="16" height="20" rx="2" />
+          <path d="M7 6h10v3H7zM7 13h2m2 0h2m2 0h2M7 17h2m2 0h2m2 0h2" />
+        </svg>
+        <span>Bills</span>
+      </a>
+    </section>
+  )
+}
+
+const SHEET_SHOWN = 3
+
+function WalletOverview({ wallet }: { wallet: Wallet }) {
   const sheet = useMemo(
     () => cheatSheet(catalog, wallet, localToday()),
     [wallet],
   )
+  const [expanded, setExpanded] = useState(false)
+  const abroad = sheet.rows.find((row) => row.label === ABROAD_ROW)
+  const rate = abroad?.effectiveReturnPct
+  const cost =
+    rate != null && costsBelowZero(rate) ? ` · ${returnWords(rate)}` : ''
   const memberNotes = useMemo(
     () => [...sheet.brandOnly, ...sheetMembershipNotes(catalog, wallet)],
     [sheet, wallet],
@@ -138,62 +170,83 @@ function CheatSheet({ wallet }: { wallet: Wallet }) {
     track('cheat-sheet')
   }, [])
   return (
-    <section class="panel sheet" id="cheat-sheet" aria-labelledby="sheet-title">
-      <div class="sheet-head">
-        <div>
-          <span class="sheet-brand">earnrate</span>
-          <h3 id="sheet-title">Cheat sheet</h3>
-          <p>{sheet.quarter} · the card to use for each purchase</p>
+    <div class="panels wallet-overview">
+      <Plans detail={abroad?.cardId ? shortName(abroad.cardId) + cost : null} />
+      <section
+        class="panel sheet"
+        id="cheat-sheet"
+        aria-labelledby="sheet-title"
+      >
+        <div class="sheet-head">
+          <div>
+            <span class="sheet-brand">earnrate</span>
+            <h3 id="sheet-title">Cheat sheet</h3>
+            <p>{sheet.quarter} · the card to use for each purchase</p>
+          </div>
+          <div class="sheet-tools">
+            {send.button}
+            <SheetSaveImage sheet={sheet} />
+            <Logo class="sheet-logo" chip="var(--accent)" />
+          </div>
         </div>
-        <div class="sheet-tools">
-          {send.button}
-          <SheetSaveImage sheet={sheet} />
-          <Logo class="sheet-logo" chip="var(--accent)" />
-        </div>
-      </div>
-      {send.status}
-      <ol class="sheet-rows">
-        {sheet.rows.map((row) => {
-          const held = wallet.cards.find((c) => c.id === row.cardId)
-          return (
-            <li key={row.label}>
-              <span class="sheet-label">
-                {row.label === ABROAD_ROW ? (
-                  <a href="/abroad">{row.label}</a>
-                ) : (
-                  row.label
-                )}
-              </span>
-              <span class="sheet-card">
-                {held ? <CardArt id={held.id} width={30} /> : null}
-                <span class="sheet-card-name">
-                  {held ? shortName(held.id) : 'None of your cards'}
-                  {sheetNote(row) ? (
-                    <span class="row-note">{sheetNote(row)}</span>
-                  ) : null}
-                </span>
-              </span>
-              <span
-                class="sheet-rate"
-                data-cost={(row.effectiveReturnPct ?? 0) < 0 ? '' : undefined}
-              >
-                {row.effectiveReturnPct === null
-                  ? ''
-                  : rowReturnText(row.effectiveReturnPct, row.brandOnly)}
-              </span>
-            </li>
-          )
-        })}
-      </ol>
-      {memberNotes.length > 0 ? (
-        <div class="muted sheet-notes">
-          {memberNotes.map((note) => (
-            <p key={note}>{note}</p>
-          ))}
-        </div>
-      ) : null}
-      <WalletPass wallet={wallet} />
-    </section>
+        {send.status}
+        <ol class="sheet-rows">
+          {(expanded ? sheet.rows : sheet.rows.slice(0, SHEET_SHOWN)).map(
+            (row) => {
+              const held = wallet.cards.find((c) => c.id === row.cardId)
+              return (
+                <li key={row.label}>
+                  <span class="sheet-label">
+                    {row.label === ABROAD_ROW ? (
+                      <a href="/abroad">{row.label}</a>
+                    ) : (
+                      row.label
+                    )}
+                  </span>
+                  <span class="sheet-card">
+                    {held ? <CardArt id={held.id} width={30} /> : null}
+                    <span class="sheet-card-name">
+                      {held ? shortName(held.id) : 'None of your cards'}
+                      {sheetNote(row) ? (
+                        <span class="row-note">{sheetNote(row)}</span>
+                      ) : null}
+                    </span>
+                  </span>
+                  <span
+                    class="sheet-rate"
+                    data-cost={
+                      (row.effectiveReturnPct ?? 0) < 0 ? '' : undefined
+                    }
+                  >
+                    {row.effectiveReturnPct === null
+                      ? ''
+                      : rowReturnText(row.effectiveReturnPct, row.brandOnly)}
+                  </span>
+                </li>
+              )
+            },
+          )}
+        </ol>
+        {sheet.rows.length > SHEET_SHOWN && (
+          <button
+            type="button"
+            class="more"
+            aria-expanded={expanded}
+            onClick={() => setExpanded(!expanded)}
+          >
+            {expanded ? 'Show less' : 'Show all'}
+          </button>
+        )}
+        {memberNotes.length > 0 ? (
+          <div class="muted sheet-notes">
+            {memberNotes.map((note) => (
+              <p key={note}>{note}</p>
+            ))}
+          </div>
+        ) : null}
+        <WalletPass wallet={wallet} />
+      </section>
+    </div>
   )
 }
 
@@ -1598,40 +1651,62 @@ export function MyWallet({
       <div class="panels">
         {syncTop}
         {askAdd}
-        <section class="panel first" aria-labelledby="quick-title">
-          <h3 id="quick-title">
-            {first ? 'Which cards do you have?' : 'Add a card'}
-          </h3>
-          {first ? (
-            <p>
-              {synced
-                ? "Tap the ones you have, and earnrate tells you which to use anywhere. They're saved in your Claude or ChatGPT wallet too, by name, never by card number."
-                : 'Tap the ones you have, and earnrate tells you which to use anywhere. Your wallet is saved only in this browser: no account, and never a card number.'}
-            </p>
-          ) : null}
-          {wallet?.cards.some((c) => !gridAdded.includes(c.id)) ? (
-            <p class="muted small">
-              Cards already in your wallet are marked In your wallet. Change or
-              remove them under Your cards.
-            </p>
-          ) : null}
-          <CardPicker
-            wallet={wallet}
-            added={gridAdded}
-            locked={locked}
-            onAdd={addFromGrid}
-            onRemove={(cardId) => void removeFromGrid(cardId)}
-          />
-          {messageLine}
-          {count === 0 ? null : (
-            <div class="quick-done">
-              <span>{cardCount(count)} in your wallet</span>
-              <button type="button" class="primary" onClick={doneBuilding}>
-                Done
+        {count === 0 && !building && !afterDone ? (
+          <>
+            <section class="panel" aria-labelledby="quick-title">
+              <h3 id="quick-title">No cards yet</h3>
+              <p>
+                Answers cover every card earnrate knows until you add yours.
+              </p>
+              <div class="row-buttons">
+                <button type="button" class="primary" onClick={openGrid}>
+                  Add my cards
+                </button>
+              </div>
+              {messageLine}
+            </section>
+            <Plans />
+          </>
+        ) : (
+          <section class="panel first" aria-labelledby="quick-title">
+            <h3 id="quick-title">
+              {first ? 'Which cards do you have?' : 'Add a card'}
+            </h3>
+            {first ? (
+              <p>
+                {synced
+                  ? "Tap the ones you have, and earnrate tells you which to use anywhere. They're saved in your Claude or ChatGPT wallet too, by name, never by card number."
+                  : 'Tap the ones you have, and earnrate tells you which to use anywhere. Your wallet is saved only in this browser: no account, and never a card number.'}
+              </p>
+            ) : null}
+            {wallet?.cards.some((c) => !gridAdded.includes(c.id)) ? (
+              <p class="muted small">
+                Cards already in your wallet are marked In your wallet. Change
+                or remove them under Your cards.
+              </p>
+            ) : null}
+            <CardPicker
+              wallet={wallet}
+              added={gridAdded}
+              locked={locked}
+              onAdd={addFromGrid}
+              onRemove={(cardId) => void removeFromGrid(cardId)}
+            />
+            {messageLine}
+            {count === 0 ? (
+              <button type="button" onClick={doneBuilding}>
+                Back
               </button>
-            </div>
-          )}
-        </section>
+            ) : (
+              <div class="quick-done">
+                <span>{cardCount(count)} in your wallet</span>
+                <button type="button" class="primary" onClick={doneBuilding}>
+                  Done
+                </button>
+              </div>
+            )}
+          </section>
+        )}
         {count === 0 ? (
           <ImportLink synced={synced} locked={locked} onImport={importFile} />
         ) : null}
@@ -1710,14 +1785,11 @@ export function MyWallet({
     })
   }
 
-  // A returning visitor's order: the cheat sheet, what to do, their cards,
-  // then everything else folded. Wide screens keep the cheat sheet beside
-  // the rest (data-area places it).
   return (
     <div class="panels wallet-grid">
       {syncTop}
       {askAdd}
-      <CheatSheet wallet={wallet} />
+      <WalletOverview wallet={wallet} />
       <PhoneHint wallet={wallet} place="top" />
       <div class="wallet-main">
         <ThisQuarter wallet={wallet} onOpenCard={openCardSettings} />
@@ -1759,9 +1831,6 @@ export function MyWallet({
                 </a>
               </span>
             )}
-            <a href="/bills" data-count="wallet-bills">
-              Which card for each bill
-            </a>
             <a href="#spending">Would another card help?</a>
             <a href="/statement" data-count="statement-check">
               Check a statement
