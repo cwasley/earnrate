@@ -222,7 +222,15 @@ struct TripDatesSheet: View {
 
                 if saved != nil {
                     Section {
+                        // Asked from the button itself, so the question sits
+                        // by it and leaves the dates above in view.
                         Button(sheet.remove, role: .destructive) { removing = true }
+                            .confirmationDialog(sheet.removeAsk, isPresented: $removing, titleVisibility: .visible) {
+                                Button(sheet.remove, role: .destructive) {
+                                    model.setTrip(nil)
+                                    dismiss()
+                                }
+                            }
                     }
                 }
             }
@@ -239,12 +247,6 @@ struct TripDatesSheet: View {
                     Button(sheet.done) { done() }
                         .fontWeight(.semibold)
                         .disabled(country == nil)
-                }
-            }
-            .confirmationDialog(sheet.removeAsk, isPresented: $removing, titleVisibility: .visible) {
-                Button(sheet.remove, role: .destructive) {
-                    model.setTrip(nil)
-                    dismiss()
                 }
             }
         }

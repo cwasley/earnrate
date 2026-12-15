@@ -1570,6 +1570,7 @@ struct Travel: Decodable {
     let bestTitle: String
     let best: Row?
     let allCharge: String?
+    let noneAbroad: String?
     let yoursTitle: String
     let yours: [Row]
     let picksTitle: String

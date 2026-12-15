@@ -6765,6 +6765,8 @@ export type Travel = {
   bestTitle: string
   best: TravelRow | null // the person's best card abroad
   allCharge: string | null // every saved card charges a fee
+  // In place of the best card, when every saved card is a store card.
+  noneAbroad: string | null
   yoursTitle: string
   yours: TravelRow[] // the rest of the saved cards, best first
   picksTitle: string
@@ -6784,6 +6786,8 @@ const TRAVEL = {
   modeLineOn: 'Every answer in the app counts foreign fees.',
   bestTitle: 'Your best card abroad',
   allCharge: 'All of your cards charge a foreign fee',
+  noneAbroad:
+    'None of your cards works abroad. Each one works only at its own stores.',
   yoursTitle: 'Your other cards abroad',
   picksTitle: 'Every card with no foreign fee',
   noFee: 'No foreign fee',
@@ -6886,6 +6890,16 @@ export function travel(request: {
     best: best ?? null,
     allCharge:
       rows.length > 0 && rows.every((r) => r.charges) ? TRAVEL.allCharge : null,
+    noneAbroad:
+      wallet &&
+      rows.length === 0 &&
+      wallet.cards.length > 0 &&
+      wallet.cards.every((h) => {
+        const card = c.cards.find((x) => x.id === h.id)
+        return card !== undefined && (card.only_at || card.network === 'store')
+      })
+        ? TRAVEL.noneAbroad
+        : null,
     yoursTitle: TRAVEL.yoursTitle,
     yours,
     picksTitle: TRAVEL.picksTitle,
@@ -7370,10 +7384,21 @@ type SavedTrip = {
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/
 
+// A YYYY-MM-DD that is a day on the calendar: "2027-02-31" and
+// "2027-13-01" aren't.
+function realDay(text: string): boolean {
+  if (!DAY.test(text)) return false
+  const date = new Date(`${text}T00:00:00Z`)
+  return (
+    !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === text
+  )
+}
+
 // The saved trip, while it's still ahead or under way. One that's over (the
-// day after its back day), names no place earnrate knows, or ends before it
-// starts reads as none: the sheet never saves such dates, and the page
-// never throws over them.
+// day after its back day), names no place earnrate knows, has a day that
+// isn't on the calendar or ends before it starts reads as none: the sheet
+// never saves such dates, and the page never throws over them. The phone
+// keeps the trip, so its sheet opens on the place to set new dates.
 export function savedTrip(raw: unknown, today: string): SavedTrip | null {
   if (typeof raw !== 'object' || raw === null) return null
   const t = raw as Partial<TripInput>
@@ -7381,8 +7406,8 @@ export function savedTrip(raw: unknown, today: string): SavedTrip | null {
     typeof t.country !== 'string' ||
     typeof t.from !== 'string' ||
     typeof t.to !== 'string' ||
-    !DAY.test(t.from) ||
-    !DAY.test(t.to) ||
+    !realDay(t.from) ||
+    !realDay(t.to) ||
     t.to < t.from ||
     t.to < today
   )

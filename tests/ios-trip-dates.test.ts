@@ -88,6 +88,25 @@ describe('the trip page with a trip saved', () => {
     expect(t.abroad.coverage[0]?.title).toBe('Rental car abroad')
   })
 
+  test('a day not on the calendar reads as no dates, and nothing throws', () => {
+    for (const bad of [
+      { ...JAPAN, from: '2027-02-31' },
+      { ...JAPAN, to: '2027-13-01' },
+      { ...JAPAN, from: '2027-00-10' },
+    ]) {
+      const t = page(bad)
+      expect(t.saved).toBeNull()
+      expect(t.addDates).toBe('Add dates')
+      expect(
+        walletHome({ wallet: SAMPLE, today: BEFORE, trip: bad }).plans.tiles[0]
+          ?.flag,
+      ).toBeNull()
+      expect(() =>
+        reminders({ wallet: SAMPLE, today: BEFORE, trip: bad }),
+      ).not.toThrow()
+    }
+  })
+
   test('Japan with dates: the trip line, "Comes on by itself in Japan." and rental coverage in Japan', () => {
     const t = page(JAPAN)
     expect(t.saved).toEqual({

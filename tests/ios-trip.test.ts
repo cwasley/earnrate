@@ -344,3 +344,34 @@ describe('the trip page', () => {
     expect(tripNote([moved('travel.flights', null)])).toEqual([])
   })
 })
+
+describe('abroad with only store cards', () => {
+  const STORE = {
+    cards: [
+      { id: 'barclays-gap-encore-credit-card' },
+      { id: 'capital-one-kohls-card' },
+      { id: 'td-bank-nordstrom-credit-card' },
+      { id: 'tjx-rewards-credit-card' },
+    ],
+  }
+
+  test('the page says none of them works abroad, in place of a best card', () => {
+    const t = travel({ wallet: STORE, today })
+    expect(t.best).toBeNull()
+    expect(t.yours).toEqual([])
+    expect(t.noneAbroad).toBe(
+      'None of your cards works abroad. Each one works only at its own stores.',
+    )
+  })
+
+  test('a wallet with any card that works abroad gets no such line', () => {
+    expect(travel({ wallet: SAMPLE, today }).noneAbroad).toBeNull()
+    expect(
+      travel({
+        wallet: { cards: [...STORE.cards, { id: 'sofi-unlimited-2' }] },
+        today,
+      }).noneAbroad,
+    ).toBeNull()
+    expect(travel({ today }).noneAbroad).toBeNull()
+  })
+})

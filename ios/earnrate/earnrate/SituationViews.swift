@@ -164,6 +164,14 @@ struct TravelView: View {
                         SectionTitle(there ? trip.there.bestTitle : t.bestTitle)
                     }
                     .surfaceRows()
+                } else if let none = t.noneAbroad {
+                    Section {
+                        Text(none)
+                            .foregroundStyle(Color.inkSecondary)
+                    } header: {
+                        SectionTitle(there ? trip.there.bestTitle : t.bestTitle)
+                    }
+                    .surfaceRows()
                 } else if let pair = state.pair {
                     TripPairSection(pair: pair, open: push)
                 }
