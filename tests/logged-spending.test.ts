@@ -39,6 +39,7 @@ function history(
     generation: 0,
     clearedAtMs: null,
     coverageStart,
+    retentionMonth: today.slice(0, 7),
     migrationComplete: true,
     monthly: [],
     daily: [],
