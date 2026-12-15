@@ -27,6 +27,7 @@ const pumpOrders = [
   'Wawa at the pump',
   'Sheetz PAY-AT-THE-PUMP',
   'Circle K pump #4',
+  'Quick Trip at the fuel pump #12',
   'QuikTrip at gas pumps',
 ]
 const places = [
@@ -45,6 +46,10 @@ const places = [
     'Circle K',
     ...pumpOrders,
     'Wawa at the pump in app',
+    'Wawa, Short Pump',
+    'Sheetz at Pump Road',
+    'Wawa not at the pump',
+    'Wawa at the pump / app',
     'Sheetz in store',
     'Sam’s Club Gas',
     'BJ’s Gas',

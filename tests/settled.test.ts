@@ -69,6 +69,8 @@ test('an alternate coding matters only when the card or its return changes', () 
 test.each([
   'Wawa at the pump',
   'Wawa pump',
+  'CircleK at pump 3',
+  'Quick Trip at the fuel pump #12',
   'Sheetz PAY-AT-THE-PUMP',
   'Circle K pump #4',
   'QuikTrip at gas pumps',
