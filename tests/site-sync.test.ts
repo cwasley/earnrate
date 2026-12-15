@@ -122,6 +122,26 @@ describe('fixed welcome credits with older browser tabs', () => {
     expect(applyLocally(catalog, null, restore, TODAY).ok).toBe(false)
   })
 
+  test('a hosted wallet that already contains a fixed credit refuses changes before writing', async () => {
+    const store = new JsonWalletStore(
+      catalog,
+      memoryBackend(),
+      'your saved wallet',
+    )
+    const api = walletApi({ catalog, store, today: () => TODAY })
+    await store.replace(fixed)
+    for (const op of [
+      addOp('amex-gold'),
+      removeOp(id),
+      importOp(walletYaml(walletWith('amex-gold'))),
+    ]) {
+      const reply = await api.change(op)
+      expect(reply.status).toBe(422)
+      expect(reply.body.error).toMatch(/fixed statement credit/i)
+      expect(await store.load()).toEqual(fixed)
+    }
+  })
+
   test('sync refuses fixed credits on every input and never sends one to a cached tab', async () => {
     const store = new JsonWalletStore(
       catalog,

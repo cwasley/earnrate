@@ -105,6 +105,9 @@ export function walletApi(deps: WalletApiDeps) {
           error: `Invalid input for ${tool}: ${z.prettifyError(args.error)}`,
         },
       }
+    const before = await deps.store.load()
+    if (before && hasFixedWelcomeCredit(before))
+      return { status: 422, tool, body: { error: FIXED_WELCOME_UNSUPPORTED } }
     const result = await handler.run(args.data)
     const text = result.content.map((c) => c.text).join('\n')
     if (result.isError) return { status: 422, tool, body: { error: text } }
