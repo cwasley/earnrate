@@ -54,7 +54,7 @@ export function sheetNote(
     row.cardId !== null &&
     !row.via &&
     EVERYDAY_PURCHASES.some(
-      (item) => 'travel' in item && item.travel && item.label === row.label,
+      (item) => 'travel' in item && item.label === row.label,
     ) &&
     !row.note?.includes('Booked direct.')
   )
