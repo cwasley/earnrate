@@ -645,6 +645,7 @@ describe('the iPhone app bridge', () => {
       wallet: walletWith(['td-bank-nordstrom-visa']),
       today,
     })
+    expect(sheet?.fewer).toBe('Show less')
     expect(sheet?.rows.slice(0, sheet.shown).map((r) => r.cardId)).toEqual([
       null,
       null,
@@ -6470,9 +6471,9 @@ describe('Next card situations', () => {
     const plans = walletHome({ wallet: casual(), today }).plans
     expect(plans.title).toBe('Plans')
     expect(plans.tiles.map((t) => [t.id, t.title])).toEqual([
-      ['trip', 'A trip'],
-      ['phone', 'Phone'],
-      ['rental', 'Rental car'],
+      ['trip', 'Trip planner'],
+      ['phone', 'Phone protection'],
+      ['rental', 'Rental car coverage'],
       ['bills', 'Bills'],
     ])
     expect(plans.tiles.find((t) => t.id === 'trip')?.value).toBe(
@@ -6483,7 +6484,9 @@ describe('Next card situations', () => {
     )
     expect(plans.tiles.every((t) => t.flag === null)).toBe(true)
     const none = walletHome({ today }).plans
-    expect(none.tiles.map((t) => t.id)).toEqual(plans.tiles.map((t) => t.id))
+    expect(none.tiles.map(({ id, title }) => [id, title])).toEqual(
+      plans.tiles.map(({ id, title }) => [id, title]),
+    )
     expect(none.tiles.every((t) => t.value === null)).toBe(true)
   })
 

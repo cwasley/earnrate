@@ -65,7 +65,7 @@ private struct EmptyWallet: View {
             }
             .listRowBackground(Color.clear)
             if !model.walletHome.plans.tiles.isEmpty {
-                PlanSection(plans: model.walletHome.plans) { model.walletPath.append($0) }
+                PlanSection(plans: model.walletHome.plans)
             }
             if model.walletHome.past.shown {
                 Section {
@@ -226,7 +226,7 @@ private struct WalletList: View {
             }
 
             if !home.plans.tiles.isEmpty {
-                PlanSection(plans: home.plans) { model.walletPath.append($0) }
+                PlanSection(plans: home.plans)
             }
 
             if let text = model.home?.applePay, ApplePayLog.shared.attention > 0 {
@@ -422,42 +422,22 @@ private struct WalletList: View {
     }
 }
 
-// My wallet's Plans: a tile for each page that answers a plan (a trip,
-// a phone, a rental car, bills). Four across at the default text sizes,
-// two at the larger ones, one at the accessibility sizes.
 private struct PlanSection: View {
     let plans: WalletHome.Plans
-    let open: (Route) -> Void
-    @Environment(\.dynamicTypeSize) private var size
-
-    private var across: Int {
-        size.isAccessibilitySize ? 1 : size > .large ? 2 : 4
-    }
-
-    private var rows: [[WalletHome.Plans.Tile]] {
-        stride(from: 0, to: plans.tiles.count, by: across).map {
-            Array(plans.tiles[$0..<min($0 + across, plans.tiles.count)])
-        }
-    }
 
     var body: some View {
         Section {
-            Grid(horizontalSpacing: 8, verticalSpacing: 8) {
-                ForEach(rows, id: \.self) { row in
-                    GridRow {
-                        ForEach(row) { tile in
-                            PlanTile(tile: tile) { open(Self.route(tile)) }
-                        }
-                    }
+            ForEach(plans.tiles) { tile in
+                RowLink(value: Self.route(tile)) {
+                    PlanRow(tile: tile)
                 }
+                .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
             }
-            .id(Self.id)
-            .listRowBackground(Color.clear)
-            .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
-            .listRowSeparator(.hidden)
         } header: {
             SectionTitle(plans.title)
         }
+        .surfaceRows()
+        .id(Self.id)
     }
 
     static let id = "plans"
@@ -472,9 +452,9 @@ private struct PlanSection: View {
     }
 }
 
-private struct PlanTile: View {
+private struct PlanRow: View {
     let tile: WalletHome.Plans.Tile
-    let open: () -> Void
+    @Environment(\.dynamicTypeSize) private var size
 
     private var symbol: String {
         switch tile.id {
@@ -486,8 +466,8 @@ private struct PlanTile: View {
     }
 
     var body: some View {
-        Button(action: open) {
-            VStack(alignment: .leading, spacing: 6) {
+        HStack(spacing: 10) {
+            if !size.isAccessibilitySize {
                 Group {
                     if let flag = tile.flag {
                         Text(flag)
@@ -496,24 +476,36 @@ private struct PlanTile: View {
                             .foregroundStyle(.tint)
                     }
                 }
-                .font(.title3)
+                .frame(width: 24)
                 .accessibilityHidden(true)
-                Text(tile.title)
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(Color.primary)
-                if let value = tile.value {
-                    Text(value)
-                        .font(.caption)
-                        .foregroundStyle(Color.inkSecondary)
+            }
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 0) {
+                    title
+                    Spacer(minLength: 8)
+                    detail
+                }
+                VStack(alignment: .leading, spacing: 3) {
+                    title
+                    detail
                 }
             }
             .fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .padding(12)
-            .background(Color.surface, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-            .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
         }
-        .buttonStyle(.plain)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+    }
+
+    private var title: some View {
+        Text(tile.title).font(.subheadline.weight(.semibold))
+    }
+
+    @ViewBuilder private var detail: some View {
+        if let value = tile.value {
+            Text(value)
+                .font(.footnote)
+                .foregroundStyle(Color.inkSecondary)
+        }
     }
 }
 

@@ -647,54 +647,39 @@ private struct SituationRow: View {
         }
     }
 
-    // A trip: "Abroad:" before the card, the country's flag in its place
-    // while abroad.
     private var lead: String? {
         guard let lead = row.lead else { return nil }
         return AbroadMode.shared.on ? (AbroadMode.shared.flag ?? lead) : lead
     }
 
     private var lines: some View {
-        HStack(alignment: .center, spacing: 8) {
-            VStack(alignment: .leading, spacing: 3) {
-                Text(row.title)
-                    .font(.body.weight(.semibold))
-                if let value = row.value {
-                    if size.isAccessibilitySize {
-                        Text([lead, value].compactMap { $0 }.joined(separator: " "))
-                            .font(.subheadline)
-                            .foregroundStyle(Color.inkSecondary)
+        VStack(alignment: .leading, spacing: 3) {
+            Text(row.title)
+                .font(.body.weight(.semibold))
+                .foregroundStyle(Color.primary)
+            if let value = row.value {
+                HStack(alignment: .top, spacing: 6) {
+                    if let art = row.art, !size.isAccessibilitySize {
+                        CardArtView(art: art, width: 24)
+                            .accessibilityHidden(true)
+                    }
+                    Text(value)
+                }
+                if let lead {
+                    HStack(spacing: 5) {
+                        Text(lead)
                         if let rate = row.rate {
                             Text(rate)
-                                .font(.subheadline.weight(.semibold))
+                                .fontWeight(.semibold)
                                 .foregroundStyle(.tint)
-                        }
-                    } else {
-                        HStack(spacing: 6) {
-                            if let lead {
-                                Text(lead)
-                                    .font(.subheadline)
-                                    .foregroundStyle(Color.inkSecondary)
-                            }
-                            if let art = row.art {
-                                CardArtView(art: art, width: 22)
-                            }
-                            Text(value)
-                                .font(.subheadline)
-                                .foregroundStyle(Color.inkSecondary)
-                                .fixedSize(horizontal: false, vertical: true)
                         }
                     }
                 }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            if let rate = row.rate, !size.isAccessibilitySize {
-                Text(rate)
-                    .font(.body.weight(.semibold))
-                    .foregroundStyle(.tint)
-                    .fixedSize()
-            }
         }
+        .font(.subheadline)
+        .foregroundStyle(Color.inkSecondary)
+        .fixedSize(horizontal: false, vertical: true)
         .accessibilityElement(children: .combine)
     }
 }

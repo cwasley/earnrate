@@ -3628,7 +3628,7 @@ export function walletHome(request: {
       subtitle: sheetPictureSubtitle(sheet.quarter),
       shown: SHEET_SHOWN,
       more: 'Show all',
-      fewer: 'Show fewer',
+      fewer: 'Show less',
       share: {
         label: 'Share',
         accessibility: 'Share as an image',
@@ -6550,7 +6550,7 @@ const MORE_OFFERS = 'More offers'
 const SITUATIONS = {
   title: 'A card for a plan',
   text: 'Trips, phones and rental cars',
-  abroad: 'A trip',
+  abroad: 'Trip planner',
   abroadLead: 'Abroad:',
   phone: 'Phone protection',
   rental: 'Rental car coverage',
@@ -6639,9 +6639,9 @@ export type PlanTile = {
 
 const PLANS = {
   title: 'Plans',
-  trip: 'A trip',
-  phone: 'Phone',
-  rental: 'Rental car',
+  trip: SITUATIONS.abroad,
+  phone: SITUATIONS.phone,
+  rental: SITUATIONS.rental,
   bills: 'Bills',
   soon: (days: number) => (days === 1 ? 'tomorrow' : `in ${String(days)} days`),
 } as const
@@ -6802,8 +6802,7 @@ const TRAVEL = {
   modeLineOn: 'Every answer in the app counts foreign fees.',
   bestTitle: 'Your best card abroad',
   allCharge: 'All of your cards charge a foreign fee',
-  noneAbroad:
-    'None of your cards works abroad. Each one works only at its own stores.',
+  noneAbroad: 'None of your cards work abroad.',
   yoursTitle: 'Your other cards abroad',
   picksTitle: 'Every card with no foreign fee',
   noFee: 'No foreign fee',
@@ -7086,7 +7085,7 @@ export type TripSheet = {
 }
 
 const TRIP = {
-  title: 'A trip',
+  title: SITUATIONS.abroad,
   abroadLabel: 'Abroad',
   usLabel: 'In the U.S.',
   there: {

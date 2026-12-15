@@ -228,10 +228,19 @@ describe("My wallet's trip tile", () => {
       (t) => t.id === 'trip',
     )
 
+  test('a saved trip appears once in Plans and leaves To do unchanged', () => {
+    const input = { wallet: SAMPLE, today: BEFORE }
+    const saved = walletHome({ ...input, trip: JAPAN })
+    expect(saved.plans.tiles.filter((t) => t.id === 'trip')).toHaveLength(1)
+    expect(saved.todo).toEqual(walletHome(input).todo)
+    expect(travel({ ...input, trip: JAPAN }).title).toBe('Trip planner')
+    expect(travel({ today: BEFORE }).title).toBe('Trip planner')
+  })
+
   test('shows a saved trip from the day it is saved through its back day', () => {
     expect(tile('2026-12-01')).toEqual({
       id: 'trip',
-      title: 'A trip',
+      title: 'Trip planner',
       value: 'Japan ·\u00a0in\u00a0101\u00a0days',
       flag: '🇯🇵',
     })
@@ -249,6 +258,7 @@ describe("My wallet's trip tile", () => {
 
   test('with no cards saved it still shows', () => {
     const none = walletHome({ today: BEFORE, trip: JAPAN }).plans.tiles
+    expect(none[0]).toMatchObject({ id: 'trip', title: 'Trip planner' })
     expect(none.find((t) => t.id === 'trip')?.value).toMatch(/^Japan ·/)
     expect(none.find((t) => t.id === 'phone')?.value).toBeNull()
   })
