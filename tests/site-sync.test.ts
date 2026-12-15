@@ -77,7 +77,9 @@ describe('the operation each control produces', () => {
     expect((await api.change(addOp(id))).status).toBe(200)
     expect((await api.change(updateOp({ id, bonus }))).status).toBe(200)
     const edit = updateOp({ id, bonus: { opened, points: 32100 } })
-    expect((await api.change(edit)).status).toBe(200)
+    const reply = await api.change(edit)
+    expect(reply.status).toBe(200)
+    expect(reply.body.message).toContain('$125 spent so far')
     expect((await store.load())?.cards[0]?.bonus).toStrictEqual({
       ...bonus,
       points: 32100,
