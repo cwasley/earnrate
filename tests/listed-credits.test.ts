@@ -95,7 +95,7 @@ describe('a listed credit', () => {
     }
     const [held] = enrolled.cards
     if (!held) throw new Error('no card')
-    expect(creditAt(catalog, platinum(), held, delta, TODAY)).toBeNull()
+    expect(creditAt(catalog, platinum(), held, delta, TODAY, 'US')).toBeNull()
     for (const merchant of ['Delta', 'Amex Travel'] as const) {
       const answer = recommend(catalog, enrolled, {
         merchant,

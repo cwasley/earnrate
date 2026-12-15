@@ -708,6 +708,9 @@ const PRICE_A_YEAR = /\$\d+(?:\.\d{2})?\s*(?:\/\s*|a |per )year\b/i
 const FREE_FOR_MONTHS =
   /\bcomplimentary\b.*\bfor (?:\d+|[a-z]+(?: \(\d+\))?) months\b/i
 
+// A U.S.-only credit's quote names the country.
+const US_ONLY = /\bU\.S\.?|\bUnited States\b/
+
 // data/perks.yaml: every card, credit and store it names exists, a
 // checkout credit is matched (never listed), and each quote is 3-20 words
 // from one of its card's source_urls, so the source check reads it.
@@ -908,6 +911,22 @@ function perksProblems(
       if (card && card.currency !== b.currency)
         problems.push(`${where}: ${e.card} doesn't earn ${b.currency}`)
     }
+  }
+  const usOnly = new Set<string>()
+  for (const u of perks.us_only_credits ?? []) {
+    const where = `perks us_only_credits ${u.card} ${u.credit}`
+    if (usOnly.has(`${u.card} ${u.credit}`))
+      problems.push(`${where}: listed twice`)
+    usOnly.add(`${u.card} ${u.credit}`)
+    evidence(where, u.card, u.evidence)
+    const card = catalog.cards.find((x) => x.id === u.card)
+    const credit = card?.credits.find((x) => x.id === u.credit)
+    if (card && !credit)
+      problems.push(`${where}: ${u.card} has no credit '${u.credit}'`)
+    else if (credit && credit.match === undefined)
+      problems.push(`${where}: a listed credit covers no purchase`)
+    if (!u.evidence.some((e) => US_ONLY.test(e.quote)))
+      problems.push(`${where}: no quote names the U.S.`)
   }
   problems.push(...feeBaselineProblems(catalog))
   problems.push(...cardPerksProblems(catalog, merchantIds))

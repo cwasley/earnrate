@@ -3,6 +3,15 @@
 # changed a term after earnrate had recorded the old value correctly; see
 # src/schema/changes.ts for the fields.
 
+- version: '2026.12.14.6'
+  date: 2026-12-14
+  changes:
+    - cause: correction
+      cards: [amex-gold, amex-platinum]
+      field: credits.uber-cash
+      summary: "Uber Cash on Amex Gold and Amex Platinum no longer counts on purchases outside the U.S., where Amex says it can't be used. Answers for Uber or Uber Eats abroad had said Uber Cash covered the purchase. No amount or rate changed."
+      source: https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/gold-card/25330-10-0#offer-terms
+
 - version: '2026.12.14.5'
   date: 2026-12-14
   changes:

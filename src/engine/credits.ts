@@ -27,15 +27,31 @@ export type CreditState = CreditWords & {
   used: number // dollars of credit received this period
 }
 
+// A credit its issuer limits to the U.S. (`us_only_credits` in
+// data/perks.yaml) pays only on a purchase made there.
+export const creditPaysIn = (
+  catalog: Catalog,
+  cardId: string,
+  credit: Pick<Credit, 'id'>,
+  country: string,
+): boolean =>
+  country === 'US' ||
+  !(catalog.perks?.us_only_credits ?? []).some(
+    (u) => u.card === cardId && u.credit === credit.id,
+  )
+
 // Only a store itself has a credit: a search for a kind of purchase
 // ("clothing") never does, and a listed credit covers no purchase at all.
 // A credit naming a merchant also covers its brands (Hilton's covers Hampton).
 export function creditCovers(
   catalog: Catalog,
+  card: Pick<Card, 'id'>,
   credit: Credit,
   merchant: Pick<MerchantResolution, 'merchantId' | 'category' | 'source'>,
+  country: string,
 ): boolean {
   if (merchant.source === 'category' || merchant.source === 'none') return false
+  if (!creditPaysIn(catalog, card.id, credit, country)) return false
   const { match } = credit
   if (match === undefined) return false
   const named = match.merchants
@@ -148,9 +164,14 @@ export function creditAt(
   held: WalletCard,
   merchant: Pick<MerchantResolution, 'merchantId' | 'category' | 'source'>,
   date: string,
+  country: string,
 ): CreditState | null {
   const here = liveCredits(card, date)
-    .filter((c) => !isSkipped(c, held) && creditCovers(catalog, c, merchant))
+    .filter(
+      (c) =>
+        !isSkipped(c, held) &&
+        creditCovers(catalog, card, c, merchant, country),
+    )
     .map((c) => creditState(catalog, card, c, held, date))
     .sort(
       (a, b) =>
@@ -172,12 +193,13 @@ export function walletCreditsAt(
   wallet: Wallet,
   merchant: MerchantResolution,
   date: string,
+  country = 'US',
 ): HeldCreditAt[] {
   const found: HeldCreditAt[] = []
   for (const held of wallet.cards) {
     const card = catalog.cards.find((c) => c.id === held.id)
     if (!card || !usableAt(card, merchant)) continue
-    const state = creditAt(catalog, card, held, merchant, date)
+    const state = creditAt(catalog, card, held, merchant, date, country)
     if (
       state === null ||
       !counts(state) ||

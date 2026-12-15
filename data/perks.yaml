@@ -2023,3 +2023,17 @@ brand_only:
       - card: tjx-rewards-credit-card
         url: https://apply.syf.com/cs/groups/public/documents/et_tcdoc/e045275.html
         quote: 'Rewards Certificates have no cash value and may not be redeemed for cash or its equivalent'
+
+# Credits their issuer limits to purchases in the U.S.: abroad they cover
+# nothing, so answers neither count nor offer them there.
+us_only_credits:
+  - card: amex-gold
+    credit: uber-cash
+    evidence:
+      - url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/gold-card/25330-10-0#offer-terms
+        quote: 'The Amex Benefit may only be used in the United States.'
+  - card: amex-platinum
+    credit: uber-cash
+    evidence:
+      - url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/platinum-card/25330-10-0#offer-terms
+        quote: 'The Amex Benefit may only be used in the United States.'

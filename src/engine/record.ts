@@ -264,7 +264,7 @@ export function creditBooking(
   const held = wallet.cards.find((c) => c.id === purchase.cardId)
   const card = catalog.cards.find((c) => c.id === purchase.cardId)
   if (!held || !card) return null
-  const state = creditAt(catalog, card, held, merchant, purchase.date)
+  const state = creditAt(catalog, card, held, merchant, purchase.date, 'US')
   const back = state ? creditDollars(state, purchase.amount) : null
   if (
     !state ||
@@ -318,7 +318,7 @@ export function creditBookings(
   const held = wallet.cards.find((c) => c.id === purchase.cardId)
   const card = catalog.cards.find((c) => c.id === purchase.cardId)
   if (!held || !card) return []
-  const own = creditAt(catalog, card, held, merchant, purchase.date)
+  const own = creditAt(catalog, card, held, merchant, purchase.date, 'US')
   if (own && counts(own) && !own.anyCard) {
     if (!tracksUse(own.credit)) return []
     const back = creditDollars(own, purchase.amount) ?? 0
@@ -328,7 +328,7 @@ export function creditBookings(
   const sources = wallet.cards.flatMap((h) => {
     const c = catalog.cards.find((x) => x.id === h.id)
     if (!c || c.network !== card.network || !usableAt(c, merchant)) return []
-    const state = creditAt(catalog, c, h, merchant, purchase.date)
+    const state = creditAt(catalog, c, h, merchant, purchase.date, 'US')
     return state?.anyCard && counts(state) && tracksUse(state.credit)
       ? [{ card: c, held: h, state }]
       : []
