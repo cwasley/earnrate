@@ -3304,6 +3304,7 @@ export type WalletHome = {
     // Once below the rows: "REI Co-op Mastercard rewards can be spent only
     // at REI."
     brandOnly: string[]
+    previewBrandOnly: string[]
     // The sheet as a picture to share: what the site's image says, and
     // nothing else about the person (no notes, amounts or stores asked).
     share: {
@@ -3596,7 +3597,9 @@ export function walletHome(request: {
       button: i.row.url === undefined ? null : i.row.button,
       url: i.row.url ?? null,
     }))
-  const sheet = cheatSheet(c, wallet, today)
+  const sheet = cheatSheet(c, wallet, today, EVERYDAY_PURCHASES, {
+    previewRows: SHEET_SHOWN,
+  })
   return {
     ...base,
     reminderOffer: items.some((i) => reminderLead(i) !== null)
@@ -3632,6 +3635,7 @@ export function walletHome(request: {
       },
       rows: sheetRows(c, sheet),
       brandOnly: sheet.brandOnly,
+      previewBrandOnly: sheet.previewBrandOnly ?? [],
     },
     cards: wallet.cards
       .filter((h) => names().cards.has(h.id))

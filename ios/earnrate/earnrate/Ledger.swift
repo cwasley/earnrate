@@ -87,7 +87,7 @@ extension PocketCard {
             title: sheet.title,
             subtitle: sheet.subtitle,
             rows: hides && !all ? Array(sheet.rows.prefix(sheet.shown)) : sheet.rows,
-            notes: hides && !all ? [] : sheet.brandOnly ?? [],
+            notes: (hides && !all ? sheet.previewBrandOnly : sheet.brandOnly) ?? [],
             open: open,
             travel: travel,
             lifted: false,

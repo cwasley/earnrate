@@ -634,8 +634,24 @@ describe('the iPhone app bridge', () => {
       expect(r.rate).toBe('1.5% · REI only')
       expect(r.note ?? '').not.toMatch(/spent only/)
     }
+    expect(w.sheet?.previewBrandOnly).toEqual([])
     expect(w.sheet?.brandOnly).toEqual([
       'REI Co-op Mastercard rewards can be spent only at REI.',
+    ])
+  })
+
+  test('The collapsed cheat sheet explains brand-only rewards once for the visible rows', () => {
+    const { sheet } = walletHome({
+      wallet: walletWith(['td-bank-nordstrom-visa']),
+      today,
+    })
+    expect(sheet?.rows.slice(0, sheet.shown).map((r) => r.cardId)).toEqual([
+      null,
+      null,
+      null,
+    ])
+    expect(sheet?.previewBrandOnly).toEqual([
+      'Nordy Club points can be spent only at Nordstrom or Nordstrom Rack.',
     ])
   })
 

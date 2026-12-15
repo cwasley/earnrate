@@ -907,6 +907,7 @@ struct WalletHome: Decodable {
         // "TJX Rewards points are spent only at TJX stores.": once under the
         // rows, never in the shared picture (the site's leaves them out too).
         let brandOnly: [String]?
+        let previewBrandOnly: [String]?
         let share: Share
         let pass: Pass
         // The first `shown` rows, with "Show all" for the rest.
