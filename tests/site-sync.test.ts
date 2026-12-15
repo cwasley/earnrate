@@ -184,7 +184,7 @@ describe('combining two wallets', () => {
       pointValueOp('MR', 1.2),
     ])
     const ops = combineOps(catalog, claude, browser, TODAY)
-    expect(ops.map((o) => o.tool)).toEqual(['add_card', 'set_memberships'])
+    expect(ops.map((o) => o.tool)).toEqual(['restore_card', 'set_memberships'])
     const combined = run(claude, ops)
     expect(combined.cards.map((c) => c.id)).toEqual([
       'amex-gold',
@@ -226,13 +226,22 @@ describe('combining two wallets', () => {
     expect(later.capSpent).toBeUndefined()
   })
 
-  test('Undo and synced Combine restore a published zero-spend reward', async () => {
-    const id = 'chase-prime-visa'
-    const bonus = { opened: '2026-09-01', dollars: 200 }
-    const [held] = WalletSchema.parse({ cards: [{ id, bonus }] }).cards
+  test.each([
+    ['published zero-spend reward', 'chase-prime-visa', { dollars: 200 }],
+    [
+      'previous zero-spend reward',
+      'chase-prime-visa',
+      { spend: 0, dollars: 150 },
+    ],
+    ['both units', 'amex-gold', { points: 5000, dollars: 50 }],
+    ['points on a cash card', 'usbank-cash-plus', { points: 5000 }],
+  ] as const)('Undo and synced Combine restore %s', async (_, id, reward) => {
+    const bonus = { opened: '2026-09-01', spent: 0, ...reward }
+    const saved = WalletSchema.parse({ cards: [{ id, bonus }] })
+    const [held] = saved.cards
     if (!held) throw new Error('no card')
     const restored = run(null, [restoreOp(catalog, held, TODAY)])
-    expect(restored.cards[0]?.bonus).toMatchObject({ ...bonus, spend: 0 })
+    expect(restored.cards[0]?.bonus).toStrictEqual(bonus)
 
     const store = new JsonWalletStore(
       catalog,
@@ -240,10 +249,25 @@ describe('combining two wallets', () => {
       'your saved wallet',
     )
     const api = walletApi({ catalog, store, today: () => TODAY })
-    for (const op of combineOps(catalog, walletWith(), restored, TODAY))
+    for (const op of combineOps(catalog, walletWith(), saved, TODAY))
       expect((await api.change(op)).status).toBe(200)
     expect((await store.load())?.cards[0]?.bonus).toStrictEqual(
       restored.cards[0]?.bonus,
+    )
+  })
+
+  test('sync refuses a new personal reward with both units', async () => {
+    const store = new JsonWalletStore(
+      catalog,
+      memoryBackend(),
+      'your saved wallet',
+    )
+    const api = walletApi({ catalog, store, today: () => TODAY })
+    const id = 'amex-gold'
+    const bonus = { opened: '2026-09-01', points: 5000, dollars: 50 }
+    expect((await api.change(addOp(id))).status).toBe(200)
+    expect((await api.change(updateOp({ id, bonus }))).body.error).toContain(
+      'not both',
     )
   })
 

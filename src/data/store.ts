@@ -15,7 +15,12 @@ import {
 } from '../engine/wallet-change.ts'
 import { withoutCardNumbers } from '../schema/card-number.ts'
 import type { Catalog } from '../schema/catalog.ts'
-import { WALLET_VERSION, WalletSchema, type Wallet } from '../schema/wallet.ts'
+import {
+  WALLET_VERSION,
+  WalletSchema,
+  type Wallet,
+  type WalletCard,
+} from '../schema/wallet.ts'
 
 export type SetupResult =
   | {
@@ -59,6 +64,11 @@ export interface WalletStore {
 // A saved wallet the user can also replace or delete outright: the hosted
 // server's, where there's no file to edit or remove by hand.
 export interface AccountStore extends WalletStore {
+  addCard(
+    input: CardInput,
+    today: string,
+    savedBonus?: WalletCard['bonus'],
+  ): Promise<SetupResult>
   replace(wallet: Wallet): Promise<SetupResult>
   erase(): Promise<void>
   disconnect(): Promise<void> // signs this app out; the wallet stays
@@ -131,8 +141,14 @@ export class JsonWalletStore implements AccountStore {
         : apply(wallet)
   }
 
-  addCard(input: CardInput, today: string): Promise<SetupResult> {
-    return this.change((w) => addToWallet(this.catalog, w, input, today))
+  addCard(
+    input: CardInput,
+    today: string,
+    savedBonus?: WalletCard['bonus'],
+  ): Promise<SetupResult> {
+    return this.change((w) =>
+      addToWallet(this.catalog, w, input, today, savedBonus),
+    )
   }
 
   updateCard(input: CardInput, today: string): Promise<SetupResult> {

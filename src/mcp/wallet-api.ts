@@ -3,7 +3,7 @@ import type { AccountStore } from '../data/store.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import { WalletCardSchema } from '../schema/wallet.ts'
 import { makeContext } from './context.ts'
-import { CardChange, makeInputs } from './inputs.ts'
+import { CardChange, cardInput, makeInputs } from './inputs.ts'
 import type { ServerDeps } from './server.ts'
 import { importHandler } from './tools/account.ts'
 import { walletHandlers, walletListing, type Handler } from './tools/wallet.ts'
@@ -12,6 +12,7 @@ import { walletHandlers, walletListing, type Handler } from './tools/wallet.ts'
 // import_wallet replaces it all, with the tool's own confirmation.
 export const WALLET_CHANGES = [
   'add_card',
+  'restore_card',
   'update_card',
   'remove_card',
   'set_card_history',
@@ -32,6 +33,7 @@ export type ApiAnswer = { status: number; body: Record<string, unknown> }
 
 // Defaulting omitted spending to zero would erase progress on reward edits.
 const SavedBonus = WalletCardSchema.shape.bonus.unwrap()
+const RestoreCard = CardChange.extend({ bonus: SavedBonus })
 const SyncedCardChange = CardChange.extend({
   bonus: SavedBonus.extend({
     spent: SavedBonus.shape.spent.unwrap().optional(),
@@ -54,8 +56,18 @@ export function walletApi(deps: WalletApiDeps) {
     version: '',
   }
   const ctx = makeContext(server)
+  const restore: Handler<typeof RestoreCard> = {
+    input: RestoreCard,
+    run: async ({ bonus, ...args }) =>
+      ctx.changed(
+        await deps.store.addCard(cardInput(args), deps.today(), bonus),
+        `Restored ${ctx.cardName(args.cardId)} (${args.cardId}).`,
+        { cardId: args.cardId },
+      ),
+  }
   const handlers: Record<WalletChangeName, Handler<z.ZodType>> = {
     ...walletHandlers(server, ctx, makeInputs(deps.catalog)),
+    restore_card: restore,
     import_wallet: importHandler(deps.catalog, deps.store, ctx),
   }
 

@@ -4,6 +4,7 @@ import type { Catalog } from '../schema/catalog.ts'
 import { IsoDate } from '../schema/common.ts'
 import {
   WALLET_VERSION,
+  WalletSchema,
   type PastCard,
   type Wallet,
   type WalletCard,
@@ -103,15 +104,7 @@ const NO_BONUS = 'none'
 const receivedOf = (month: string): string | false =>
   month === NO_BONUS ? false : month
 
-type BonusFields = {
-  opened: string
-  spent: number
-  spend?: number
-  by?: string
-  points?: number
-  dollars?: number
-  met?: string
-}
+type BonusFields = NonNullable<WalletCard['bonus']>
 
 export type CardFields = {
   added?: string
@@ -574,6 +567,7 @@ export function addToWallet(
   wallet: Wallet | null,
   input: CardInput,
   today: string,
+  savedBonus?: WalletCard['bonus'],
 ): WalletChange {
   const card = findCatalogCard(catalog, input.id, today)
   if (typeof card === 'string') return failed(card)
@@ -583,6 +577,7 @@ export function addToWallet(
   const given = cardFields(card, null, input, today)
   if (typeof given === 'string') return failed(given)
   const fields: CardFields = { added: today, ...given }
+  if (savedBonus) fields.bonus = savedBonus
   const held = withFields(newHolding(card.id), fields)
   const next: Wallet = wallet
     ? { ...wallet, cards: [...wallet.cards, held] }
@@ -592,6 +587,8 @@ export function addToWallet(
         memberships: [],
         cards: [held],
       }
+  if (savedBonus && !WalletSchema.safeParse(next).success)
+    return failed('The saved card is invalid.')
   return {
     ok: true,
     wallet: next,

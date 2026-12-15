@@ -38,6 +38,12 @@ export type CardChangeInput = Omit<CardInput, 'id'> & { cardId: string }
 // The changes this page makes, applied here or by the hosted server.
 export type LocalOp =
   | { tool: 'add_card'; input: CardChangeInput }
+  | {
+      tool: 'restore_card'
+      input: Omit<CardChangeInput, 'bonus'> & {
+        bonus: NonNullable<WalletCard['bonus']>
+      }
+    }
   | { tool: 'update_card'; input: CardChangeInput }
   | { tool: 'remove_card'; input: { cardId: string; keepHistory?: boolean } }
   | { tool: 'set_card_history'; input: { pastCards: PastCardOpInput[] } }
@@ -175,6 +181,10 @@ export function applyLocally(
   switch (op.tool) {
     case 'add_card':
       return addToWallet(catalog, wallet, cardInputOf(op.input), today)
+    case 'restore_card': {
+      const { bonus, ...input } = op.input
+      return addToWallet(catalog, wallet, cardInputOf(input), today, bonus)
+    }
     case 'update_card':
       return wallet
         ? updateInWallet(catalog, wallet, cardInputOf(op.input), today)
@@ -214,8 +224,8 @@ export function applyLocally(
   }
 }
 
-// A card as add_card would set it up again today: its settings, and what's
-// tracked for the current period (an earlier period's totals don't carry).
+// Only current-period totals carry over. A saved bonus travels separately
+// so add_card never treats it as a new reward.
 export function heldToInput(
   catalog: Catalog,
   held: WalletCard,
@@ -229,28 +239,6 @@ export function heldToInput(
   if (held.activated.length > 0) input.activated = held.activated
   if (held.enrolled && held.enrolled.length > 0) input.enrolled = held.enrolled
   const card = catalog.cards.find((c) => c.id === held.id)
-  if (held.bonus) {
-    const { opened, spent, spend, by, points, dollars, met } = held.bonus
-    const offer = card?.welcome_offer
-    // Only published offers can have a zero target. Sending their reward
-    // explicitly would turn it into a personal override.
-    const publishedZero = offer?.spend === 0 && (spend ?? 0) === 0
-    input.bonus = {
-      opened,
-      spent,
-      ...(by === undefined ? {} : { by }),
-      ...(met === undefined ? {} : { met }),
-    }
-    if (!publishedZero && spend !== undefined) input.bonus.spend = spend
-    if (
-      !publishedZero ||
-      points !== offer.points ||
-      dollars !== offer.dollars
-    ) {
-      if (points !== undefined) input.bonus.points = points
-      if (dollars !== undefined) input.bonus.dollars = dollars
-    }
-  }
   if (held.bonus_received !== undefined)
     input.bonusReceived =
       held.bonus_received === false ? 'none' : held.bonus_received
@@ -300,15 +288,16 @@ export function heldToInput(
   return input
 }
 
-// Undo for a removed card: add_card with everything it held this period.
-export const restoreOp = (
+export function restoreOp(
   catalog: Catalog,
   held: WalletCard,
   today: string,
-): LocalOp => ({
-  tool: 'add_card',
-  input: cardChangeOf(heldToInput(catalog, held, today)),
-})
+): LocalOp {
+  const input = cardChangeOf(heldToInput(catalog, held, today))
+  return held.bonus
+    ? { tool: 'restore_card', input: { ...input, bonus: held.bonus } }
+    : { tool: 'add_card', input }
+}
 
 // "Combine them": every card from both, the Claude wallet's settings where a
 // card is in both, the memberships of both, and point values from both (the
@@ -571,6 +560,7 @@ export function changeLanded(
   switch (op.tool) {
     case 'import_wallet':
       return false
+    case 'restore_card':
     case 'add_card':
       return holds(after, op.input.cardId) && !holds(before, op.input.cardId)
     case 'remove_card':
