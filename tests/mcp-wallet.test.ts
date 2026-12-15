@@ -983,6 +983,11 @@ describe('wallet setup', () => {
       arguments: { ...ride, country: 'fr' },
     })
     expect(abroad.structuredContent).toMatchObject({ credits: [] })
+    const inferred = await client.callTool({
+      name: 'record_purchase',
+      arguments: { ...ride, merchant: 'Uber abroad' },
+    })
+    expect(inferred.structuredContent).toMatchObject({ credits: [] })
     const home = await client.callTool({
       name: 'record_purchase',
       arguments: ride,

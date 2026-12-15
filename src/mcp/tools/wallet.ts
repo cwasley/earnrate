@@ -21,6 +21,7 @@ import {
   wholeDollars,
   words,
 } from '../../engine/text.ts'
+import { placedPurchase } from '../../engine/recommend.ts'
 import { tracksUse } from '../../engine/credits.ts'
 import {
   effectiveMemberships,
@@ -330,7 +331,10 @@ export function walletHandlers(
         return fail(
           `earnrate doesn't recognize "${merchant}", so it can't tell which caps this purchase counts toward. Nothing was recorded. Call record_purchase again with category if you can tell what kind of business it is (a restaurant, a grocery store, a gas station), or ask the user. If nobody knows, category "other" records it toward a welcome bonus without touching any cap.`,
         )
-      const where = (country ?? 'US').toUpperCase()
+      const { country: where } = placedPurchase(
+        { country: (country ?? 'US').toUpperCase() },
+        resolved.merchant,
+      )
       const result = await store.record(purchase, resolved.merchant, where)
       if (!result.ok) return fail(`Couldn't record it: ${result.error}`)
       const { cap: booking, bonus, milestones, credit, credits } = result

@@ -295,6 +295,7 @@ import {
   ABROAD,
   noCardText,
   noteOnly,
+  placedPurchase,
   recommend,
 } from '../../src/engine/recommend.ts'
 import {
@@ -2259,7 +2260,10 @@ function recordInto(request: {
     channel: null,
     date: today,
   }
-  const country = countryOf(request.abroad)
+  const { country } = placedPurchase(
+    { country: countryOf(request.abroad) },
+    merchant,
+  )
   const booked = bookPurchase(c, wallet, purchase, merchant, country)
   const { paying, mark } = subscriptionCredit(
     c,
