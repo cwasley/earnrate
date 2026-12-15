@@ -233,15 +233,15 @@ function resolveBill(random: Random, bill: WhoPaysBill) {
   const pump =
     at.category.split('.')[0] === 'gas' &&
     !store?.online &&
-    !at.channelWords &&
-    p.channel === null &&
     at.channel !== 'online' &&
     p.payment !== 'paypal'
   const payment =
     p.payment ??
     pick(
       random,
-      pump
+      pump ||
+        p.channel === 'in_store' ||
+        (at.channelWords && at.channel === 'in_store')
         ? PaymentMethod.options.filter((m) => m !== 'paypal')
         : PaymentMethod.options,
     )

@@ -1080,3 +1080,22 @@ test('PayPal selects the online view and its accepted networks unless the store 
     ),
   )
 })
+
+test('an in-store fuel purchase cannot trigger the online PayPal exclusion', () => {
+  const local = WalletSchema.parse({
+    cards: [
+      {
+        id: 'credit-one-platinum-x5',
+        cap_usage: { 'five-percent': { period: '2026', spent: 2575 } },
+      },
+    ],
+  })
+  const request = bill('gas', {
+    amount: 1460.02,
+    channel: 'in_store',
+    date: '2026-05-24',
+  })
+  expect(
+    compare(request, local, ['chase-ihg-one-rewards-premier-select']).outcome,
+  ).toBe('local')
+})
