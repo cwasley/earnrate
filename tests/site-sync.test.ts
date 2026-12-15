@@ -11,12 +11,16 @@ import {
 } from '../src/engine/wallet-change.ts'
 import { loadCatalog } from '../src/data/load.ts'
 import { JsonWalletStore } from '../src/data/store.ts'
+import { recommend } from '../src/engine/recommend.ts'
+import { parseWalletYaml, walletYaml } from '../src/format/wallet-yaml.ts'
 import { walletApi } from '../src/mcp/wallet-api.ts'
 import {
   WalletCardSchema,
   WalletSchema,
   type Wallet,
 } from '../src/schema/wallet.ts'
+import { normalizeWallet } from '../site/app/saved-wallet.ts'
+import { saveWallet } from '../site/app/settings.ts'
 import { SYNC_HEADER } from '../site/api.ts'
 import {
   addOp,
@@ -41,8 +45,10 @@ import {
   walletDifferences,
   type LocalOp,
 } from '../site/app/sync.ts'
-import { TODAY } from './golden/fixtures.ts'
+import { purchase, TODAY } from './golden/fixtures.ts'
 import { memoryBackend } from './helpers.ts'
+
+vi.mock('virtual:catalog', () => ({ catalog: {} }))
 
 const catalog = await loadCatalog()
 
@@ -66,6 +72,101 @@ const run = (wallet: Wallet | null, ops: LocalOp[]): Wallet => {
   if (!w) throw new Error('no wallet')
   return w
 }
+
+describe('fixed welcome credits with older browser tabs', () => {
+  const id = 'chase-freedom-unlimited'
+  const terms = {
+    opened: '2026-09-30',
+    spent: 50,
+    by: '2027-01-15',
+    spend: 1750,
+    dollars: 100,
+  }
+  const fixed = WalletSchema.parse({
+    valuations: { UR: 2 },
+    cards: [
+      { id, bonus: { ...terms, statement_credit: true } },
+      { id: 'chase-sapphire-preferred' },
+      { id: 'amex-blue-cash-preferred' },
+    ],
+  })
+  const yaml = walletYaml(fixed)
+  const update = updateOp({ id, bonus: { ...terms, statementCredit: true } })
+  const restore = restoreOp(
+    catalog,
+    WalletCardSchema.parse(fixed.cards[0]),
+    TODAY,
+  )
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  test('a reader dropping unknown bonus keys would turn a $100 credit into $200 and flip the pick', () => {
+    const prior = normalizeWallet({
+      ...fixed,
+      cards: fixed.cards.map((card) =>
+        card.bonus ? { ...card, bonus: terms } : card,
+      ),
+    })
+    const current = normalizeWallet(fixed)
+    if (!prior || !current) throw new Error('missing wallet')
+    const shop = purchase('Whole Foods', { date: '2026-12-15', amount: 5000 })
+    expect(recommend(catalog, prior, shop).bonus).toMatchObject({
+      cardId: id,
+      value: 200,
+      costHere: 150,
+    })
+    expect(current).toEqual(fixed)
+    expect(recommend(catalog, current, shop).decision?.cardId).toBe(
+      'amex-blue-cash-preferred',
+    )
+    const setItem = vi.fn()
+    vi.stubGlobal('localStorage', { setItem })
+    expect(saveWallet(prior)).toBe(true)
+    expect(saveWallet(current)).toBe(false)
+    expect(setItem).toHaveBeenCalledExactlyOnceWith(
+      'earnrate:wallet',
+      JSON.stringify(prior),
+    )
+  })
+
+  test('local changes and YAML imports refuse fixed rewards before saving', () => {
+    expect(parseWalletYaml(yaml, catalog)).toMatch(/fixed statement credit/i)
+    expect(applyLocally(catalog, walletWith(id), update, TODAY).ok).toBe(false)
+    expect(applyLocally(catalog, null, restore, TODAY).ok).toBe(false)
+  })
+
+  test('sync refuses fixed credits on every input and never sends one to a cached tab', async () => {
+    const store = new JsonWalletStore(
+      catalog,
+      memoryBackend(),
+      'your saved wallet',
+    )
+    const api = walletApi({ catalog, store, today: () => TODAY })
+    for (const op of [
+      restore,
+      importOp(yaml),
+      { tool: 'add_card', input: update.input },
+    ]) {
+      expect((await api.change(op)).status).toBeGreaterThanOrEqual(400)
+      expect(await store.load()).toBeNull()
+    }
+    expect((await api.change(addOp(id))).status).toBe(200)
+    const before = await store.load()
+    expect((await api.change(update)).status).toBe(400)
+    expect(await store.load()).toEqual(before)
+    await store.replace(fixed)
+    const read = await api.read()
+    expect(read.status).toBe(422)
+    expect(read.body).not.toHaveProperty('wallet')
+    expect(
+      await syncRequest(null, () =>
+        Promise.resolve(Response.json({ wallet: fixed })),
+      ),
+    ).toMatchObject({ kind: 'refused' })
+  })
+})
 
 describe('the operation each control produces', () => {
   test('synced reward-only edits keep spending progress', async () => {

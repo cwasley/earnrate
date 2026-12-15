@@ -6,6 +6,8 @@ import {
   CARD_NUMBER_REDEMPTION,
 } from '../schema/card-number.ts'
 import {
+  FIXED_WELCOME_UNSUPPORTED,
+  hasFixedWelcomeCredit,
   WALLET_VERSION,
   WalletCardSchema,
   WalletSchema,
@@ -90,6 +92,7 @@ export function parseWalletYaml(
         .find((m) => m === CARD_NUMBER_LABEL || m === CARD_NUMBER_REDEMPTION) ??
       "That isn't an earnrate wallet."
     )
+  if (hasFixedWelcomeCredit(result.data)) return FIXED_WELCOME_UNSUPPORTED
   const problems = walletProblems(result.data, catalog)
   return problems.length > 0 ? problems.join(' ') : result.data
 }

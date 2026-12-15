@@ -9,7 +9,7 @@ import {
   updateInWallet,
   type WalletChange,
 } from '../src/engine/wallet-change.ts'
-import { CardChange, cardInput } from '../src/mcp/inputs.ts'
+import { CardChange } from '../src/mcp/inputs.ts'
 import type { Card } from '../src/schema/card.ts'
 import { WalletSchema } from '../src/schema/wallet.ts'
 import { purchase } from './golden/fixtures.ts'
@@ -119,8 +119,14 @@ describe('personal welcome offers', () => {
       ],
     })
     const edit = (w: typeof base, fields: object) => {
-      const change = CardChange.parse({ cardId, bonus: { opened, ...fields } })
-      return saved(updateInWallet(catalog, w, cardInput(change), today))
+      return saved(
+        updateInWallet(
+          catalog,
+          w,
+          { id: cardId, bonus: { opened, ...fields } },
+          today,
+        ),
+      )
     }
     const fixed = edit(base, { ...terms, dollars: 100, statementCredit: true })
     const updated = edit(fixed, { spent: 50 })

@@ -145,3 +145,11 @@ export const WalletSchema = z.strictObject({
 export type WalletCard = z.output<typeof WalletCardSchema>
 export type PastCard = z.output<typeof PastCardSchema>
 export type Wallet = z.output<typeof WalletSchema>
+
+// Older tabs remove unknown bonus fields from both local storage and sync,
+// then pool fixed dollars as points. Keep these wallets out of both paths.
+export const hasFixedWelcomeCredit = (wallet: Wallet) =>
+  wallet.cards.some((held) => held.bonus?.statement_credit)
+
+export const FIXED_WELCOME_UNSUPPORTED =
+  'Saving or syncing a welcome bonus as a fixed statement credit isn’t supported yet.'

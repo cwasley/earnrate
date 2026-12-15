@@ -24,7 +24,13 @@ import {
   type WalletChange,
 } from '../../src/engine/wallet-change.ts'
 import type { Catalog } from '../../src/schema/catalog.ts'
-import type { PastCard, Wallet, WalletCard } from '../../src/schema/wallet.ts'
+import {
+  FIXED_WELCOME_UNSUPPORTED,
+  hasFixedWelcomeCredit,
+  type PastCard,
+  type Wallet,
+  type WalletCard,
+} from '../../src/schema/wallet.ts'
 import {
   countsForRepeat,
   type MonthAsk,
@@ -178,6 +184,13 @@ export function applyLocally(
   op: LocalOp,
   today: string,
 ): WalletChange {
+  if (
+    (wallet && hasFixedWelcomeCredit(wallet)) ||
+    (op.tool === 'restore_card' && op.input.bonus.statement_credit) ||
+    ((op.tool === 'add_card' || op.tool === 'update_card') &&
+      op.input.bonus?.statementCredit)
+  )
+    return failed(FIXED_WELCOME_UNSUPPORTED)
   switch (op.tool) {
     case 'add_card':
       return addToWallet(catalog, wallet, cardInputOf(op.input), today)
@@ -616,6 +629,8 @@ async function request(op: WalletOp | null, send: Fetch): Promise<SyncResult> {
   } | null
   if (response.status === 200) {
     const wallet = normalizeWallet(body?.wallet)
+    if (wallet && hasFixedWelcomeCredit(wallet))
+      return { kind: 'refused', error: FIXED_WELCOME_UNSUPPORTED }
     return wallet ? { kind: 'ok', wallet } : { kind: 'offline' }
   }
   if (

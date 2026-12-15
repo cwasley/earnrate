@@ -409,36 +409,51 @@ describe('wallet setup', () => {
     await expect(readFile(file, 'utf8')).rejects.toThrow()
   })
 
-  test('the file wallet keeps a fixed statement credit through a progress edit', async () => {
-    const file = await missingWallet()
-    const client = await connect(file)
+  test('MCP refuses new fixed credits and preserves one already in a wallet file', async () => {
     const cardId = 'chase-freedom-unlimited'
     const opened = '2026-09-01'
-    for (const [name, bonus] of [
-      [
-        'add_card',
-        {
-          opened,
-          spend: 500,
-          by: '2027-01-15',
-          dollars: 100,
-          statementCredit: true,
-        },
-      ],
-      ['update_card', { opened, spent: 25 }],
-    ] as const) {
-      const reply = await client.callTool({
-        name,
-        arguments: { cardId, bonus },
-      })
-      expect(reply.isError, text(reply)).toBeFalsy()
-      expect(await readFile(file, 'utf8')).toContain('statement_credit: true')
+    const bonus = {
+      opened,
+      spent: 0,
+      spend: 500,
+      by: '2027-01-15',
+      dollars: 100,
     }
-    const refused = await client.callTool({
-      name: 'update_card',
-      arguments: { cardId, bonus: { opened, statementCredit: true } },
+    const yaml = `cards:
+  - id: ${cardId}
+    bonus:
+      opened: "${opened}"
+      spent: 0
+      spend: 500
+      by: "2027-01-15"
+      dollars: 100
+      statement_credit: true
+`
+    const store = new JsonWalletStore(
+      catalog,
+      memoryBackend(),
+      'your saved wallet',
+    )
+    const hosted = await serve({ savedWallets: 'account', store })
+    const add = await hosted.callTool({
+      name: 'add_card',
+      arguments: { cardId, bonus: { ...bonus, statementCredit: true } },
     })
-    expect(refused.isError).toBe(true)
+    expect(add.isError).toBe(true)
+    const imported = await hosted.callTool({
+      name: 'import_wallet',
+      arguments: { yaml, replace: true },
+    })
+    expect(imported.isError).toBe(true)
+    expect(await store.load()).toBeNull()
+    const file = await walletCopy(yaml)
+    const client = await connect(file)
+    const edited = await client.callTool({
+      name: 'update_card',
+      arguments: { cardId, bonus: { opened, spent: 25 } },
+    })
+    expect(edited.isError, text(edited)).toBeFalsy()
+    expect(await readFile(file, 'utf8')).toContain('statement_credit: true')
   })
 
   test('MCP and sync accept the same personal rewards and keep progress on edits', async () => {

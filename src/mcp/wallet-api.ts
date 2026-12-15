@@ -1,7 +1,11 @@
 import { z } from 'zod'
 import type { AccountStore } from '../data/store.ts'
 import type { Catalog } from '../schema/catalog.ts'
-import { WalletCardSchema } from '../schema/wallet.ts'
+import {
+  FIXED_WELCOME_UNSUPPORTED,
+  hasFixedWelcomeCredit,
+  WalletCardSchema,
+} from '../schema/wallet.ts'
 import { makeContext } from './context.ts'
 import { CardChange, cardInput, makeInputs } from './inputs.ts'
 import type { ServerDeps } from './server.ts'
@@ -32,7 +36,9 @@ export type WalletApiDeps = {
 export type ApiAnswer = { status: number; body: Record<string, unknown> }
 
 const RestoreCard = CardChange.extend({
-  bonus: WalletCardSchema.shape.bonus.unwrap(),
+  bonus: WalletCardSchema.shape.bonus
+    .unwrap()
+    .refine((bonus) => !bonus.statement_credit, FIXED_WELCOME_UNSUPPORTED),
 })
 
 const ChangeRequest = z.object({
@@ -70,6 +76,8 @@ export function walletApi(deps: WalletApiDeps) {
     const found = await walletListing(server, ctx)
     if (typeof found === 'string')
       return { status: 422, body: { error: found } }
+    if (hasFixedWelcomeCredit(found.wallet))
+      return { status: 422, body: { error: FIXED_WELCOME_UNSUPPORTED } }
     return {
       status: 200,
       body: { wallet: found.wallet, summary: found.summary },
