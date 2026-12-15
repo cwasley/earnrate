@@ -100,7 +100,7 @@ export async function readLazyPanels(page: Page): Promise<string> {
   const triggers = page.locator(
     'button[type="button"][aria-controls]:is([data-slot="accordion-trigger"][aria-expanded="false"], [role="tab"][aria-selected="false"])',
   )
-  const panels: string[] = []
+  const pending = []
   // Opening a panel can remove the previous one and reorder the closed triggers.
   for (const button of (await triggers.elementHandles()).slice(0, 20)) {
     try {
@@ -108,6 +108,14 @@ export async function readLazyPanels(page: Page): Promise<string> {
       if (!id || !/^[\w:-]+$/.test(id) || !(await button.isVisible())) continue
       const panel = page.locator(`[id="${id}"]`)
       if (await panel.filter({ hasText: /\S/ }).count()) continue
+      pending.push({ button, id })
+    } catch {
+      // A trigger can detach while the page is loading.
+    }
+  }
+  const panels: string[] = []
+  for (const { button, id } of pending) {
+    try {
       await button.click({ timeout: 1000 })
       const body = page.locator(
         `[id="${id}"]:is([role="region"], [role="tabpanel"]):visible`,
