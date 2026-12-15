@@ -1,6 +1,17 @@
 import { readFileSync } from 'node:fs'
 import { expect, test } from 'vitest'
 
+import { loadCatalog } from '../src/data/load.ts'
+import { recommend } from '../src/engine/recommend.ts'
+import { resolvePlace } from '../src/merchants/resolve.ts'
+import { WalletSchema } from '../src/schema/wallet.ts'
+import {
+  underHeading,
+  foldedAssumptions,
+  billExplanation,
+  walletRows,
+} from '../site/app/answer-page.ts'
+
 const source = (name: string) => readFileSync(`site/${name}.tsx`, 'utf8')
 
 test('both ends show the audience before sharing, copying or folding link syntax', () => {
@@ -21,4 +32,77 @@ test('both sheets keep the scope, rate exclusions and row evidence separate from
     expect(source(page)).toContain('SheetSaveImage sheet={sheet}')
     expect(source(page)).not.toContain('the card to use for each purchase')
   }
+})
+
+test('an online condition stays by the heading while ordinary scope moves once', async () => {
+  const catalog = await loadCatalog()
+  const merchant = 'gas'
+  const rec = recommend(
+    catalog,
+    WalletSchema.parse({ cards: [{ id: 'citi-double-cash' }] }),
+    {
+      merchant,
+      amount: null,
+      channel: null,
+      date: '2026-12-15',
+      country: 'US',
+    },
+    resolvePlace(catalog, merchant, null),
+  )
+  rec.assumptions.push('Assumes an online purchase.')
+  expect(underHeading(catalog, rec)).toEqual(['Assumes an online purchase.'])
+  expect(foldedAssumptions(catalog, rec).join(' ')).toMatch(/Ranks /)
+  expect(foldedAssumptions(catalog, rec)).not.toContain(
+    'Assumes an online purchase.',
+  )
+})
+
+test('confidence alone opens Why and a guess is visible', () => {
+  expect(billExplanation([], 'This is a sure answer.', false)).toEqual({
+    visible: [],
+    why: ['This is a sure answer.'],
+  })
+  expect(billExplanation([], 'This is a guess.', true).visible).toContain(
+    'This is a guess.',
+  )
+})
+
+test('the decision keeps its evidence when a bonus picks a lower regular rate', async () => {
+  const catalog = await loadCatalog()
+  const merchant = 'Home Depot'
+  const rec = recommend(
+    catalog,
+    WalletSchema.parse({
+      cards: [
+        { id: 'citi-double-cash' },
+        {
+          id: 'capital-one-savor',
+          bonus: {
+            opened: '2026-10-15',
+            spent: 50,
+            spend: 500,
+            by: '2027-01-15',
+          },
+        },
+      ],
+    }),
+    {
+      merchant,
+      amount: null,
+      channel: null,
+      date: '2026-12-15',
+      country: 'US',
+    },
+    resolvePlace(catalog, merchant, null),
+  )
+  const { top, alternatives, view } = walletRows(catalog, {
+    ...rec,
+    assumptions: [],
+  })
+  expect(top?.cardId).toBe('capital-one-savor')
+  expect(alternatives.map((r) => r.cardId)).toEqual(['citi-double-cash'])
+  expect(view.details.rule).toEqual(top?.reasoning)
+  expect(view.details.confidence).toBeTruthy()
+  expect(view.details.evidence?.url).toMatch(/^https:/)
+  expect(view.compact.join(' ')).toMatch(/450.*Jan 15.*Double Cash/)
 })

@@ -1,7 +1,6 @@
 import { Fragment, type ComponentChildren } from 'preact'
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { catalog } from 'virtual:catalog'
-import { cardChecked, checkedLine } from '../../src/engine/checked.ts'
 import {
   exploreCards,
   membersOnlyLines,
@@ -11,16 +10,13 @@ import {
   type ExploreEntry,
 } from '../../src/engine/explore.ts'
 import { localToday } from '../../src/engine/periods.ts'
-import { siteCreditLines } from '../../src/engine/travel-sites.ts'
-import { shortReason } from '../../src/engine/short-reason.ts'
 import { walletProblems } from '../../src/data/integrity.ts'
 import type { MerchantResolution } from '../../src/engine/types.ts'
 import type { Wallet } from '../../src/schema/wallet.ts'
 import {
   askWallet,
-  Assumes,
+  Explanation,
   CardLink,
-  SiteOnly,
   WalletAnswer,
 } from './WalletAnswer.tsx'
 import {
@@ -28,7 +24,12 @@ import {
   withCallerCategory,
 } from '../../src/merchants/resolve.ts'
 import { askedPurchase } from './typed-amount.ts'
-import { ABROAD, noteOnly } from '../../src/engine/recommend.ts'
+import {
+  ABROAD,
+  noteOnly,
+  rowWording,
+  answerWording,
+} from '../../src/engine/recommend.ts'
 import {
   capitalize,
   CATEGORY_CARDS_LEAD,
@@ -38,18 +39,14 @@ import {
   CREDIT_PERIODS,
   dollarsAndCents,
   setUpFirst,
-  shortCardName,
   hostname,
   leftOutLines,
   money,
-  shortDate,
 } from '../../src/engine/text.ts'
 import {
-  cards,
   feeLabel,
   issuerName,
   membershipUpgrade,
-  requirementLines,
   returnCostMark,
   returnText,
   rowWarning,
@@ -76,7 +73,6 @@ import { Protections } from './Protections.tsx'
 import {
   answerPage,
   answeredAbroad,
-  foldedAssumptions,
   underHeading,
   type AnswerPage,
 } from './answer-page.ts'
@@ -151,32 +147,21 @@ function title(m: MerchantResolution): string {
 // analytics reports the element path behind its speed figures.
 function CardRow({
   entry,
-  country,
+  answer,
   rank,
   held,
   notes = [],
 }: {
   entry: ExploreEntry
-  country: string
+  answer: Exploration
   rank: number
   held: boolean
   // The travel-site lines that go with the top card: booked direct, or
   // through a site instead.
   notes?: string[]
 }) {
-  const card = cards.get(entry.cardId)
   const upgrade = membershipUpgrade(entry.withMembership)
-  const siteCredit =
-    card && entry.through
-      ? siteCreditLines(
-          catalog,
-          card,
-          shortCardName(card.name),
-          entry.through.merchantId,
-          localToday(),
-          country,
-        )
-      : null
+  const { conditions } = rowWording(catalog, answer.merchant, entry)
   return (
     <li class="result" data-held={held ? '' : undefined}>
       <div class="result-top">
@@ -188,7 +173,6 @@ function CardRow({
             {held ? <span data-yours="">Yours</span> : null}
           </strong>
           <span class="muted">
-            {issuerName(entry.issuer)} ·{' '}
             {feeLabel(entry.cardId, {
               membership: entry.needsMembership !== null,
             })}
@@ -201,65 +185,30 @@ function CardRow({
           )}
         </span>
       </div>
-      {card ? (
-        <p class="muted small">
-          {shortReason(catalog, card, entry, localToday())}
-        </p>
-      ) : null}
-      {(() => {
-        // A rotating or promotional rate says when it ends, as the static
-        // pages do.
-        const ends = card?.rules.find(
-          (r) => r.id === entry.matchedRule,
-        )?.valid_to
-        const lines = requirementLines(
-          entry.cardId,
-          entry.requirements,
-          ends === undefined ? null : shortDate(ends),
-        )
-        return lines.length > 0 ? (
-          <ul class="needs">
-            {lines.map((l) => (
-              <li key={l}>{l}</li>
-            ))}
-          </ul>
-        ) : null
-      })()}
-      {entry.reminder ? <SiteOnly text={entry.reminder} /> : null}
+      {conditions.length > 0 && (
+        <ul class="needs">
+          {conditions.map((line) => (
+            <li key={line}>
+              {entry.warnings.includes(line)
+                ? rowWarning(line, entry.effectiveReturnPct)
+                : line}
+            </li>
+          ))}
+        </ul>
+      )}
       {notes.map((n) => (
         <p class="muted small" key={n}>
           {n}
         </p>
       ))}
       {upgrade ? <p class="muted small">{upgrade}</p> : null}
-      {entry.warnings.map((w) => (
-        <p class="warn" key={w}>
-          {rowWarning(w, entry.effectiveReturnPct)}
-        </p>
-      ))}
-      <details>
-        <summary>Why</summary>
-        {entry.reasoning
-          .filter((r) => r !== entry.reminder)
-          .map((r) => (
-            <p key={r}>{r}</p>
-          ))}
-        {siteCredit ? <p>{siteCredit.note}</p> : null}
-        {entry.evidence ? (
-          <blockquote>
-            “{entry.evidence.quote}”{' '}
-            <a href={entry.evidence.url} rel="noopener" target="_blank">
-              {hostname(entry.evidence.url)}
-            </a>
-          </blockquote>
-        ) : null}
-        {card ? (
-          <p class="muted">
-            {checkedLine(cardChecked(card, catalog), issuerName(card.issuer))}.
-            Wrong rate? <a href="/support">Tell us</a>.
-          </p>
-        ) : null}
-      </details>
+      <Explanation
+        answer={answer}
+        row={entry}
+        details={
+          rank === 1 ? answerWording(catalog, answer).details : undefined
+        }
+      />
     </li>
   )
 }
@@ -415,7 +364,7 @@ function NextSteps({
               onAdd()
             }}
           >
-            Add my cards
+            Add yours
           </button>{' '}
           to rank just yours. They stay in this browser.
         </p>
@@ -603,6 +552,9 @@ export function BestFor({
   const notes = answer
     ? [
         ...(asked.problem === null ? [] : [asked.problem]),
+        ...(!hasCards && result && !result.filtered && !noteOnly(result)
+          ? ['Every personal card.']
+          : []),
         ...underHeading(catalog, answer),
       ]
     : []
@@ -785,7 +737,7 @@ export function BestFor({
                   {shown.map((e, i) => (
                     <CardRow
                       entry={e}
-                      country={abroad ? ABROAD : 'US'}
+                      answer={result}
                       rank={i + 1}
                       held={heldIds.has(e.cardId)}
                       notes={i === 0 ? (result.notes ?? []) : []}
@@ -817,7 +769,12 @@ export function BestFor({
                   </p>
                 ))}
                 <Protections notes={result.protections} />
-                <Assumes lines={foldedAssumptions(catalog, result)} />
+                {!shown.length && (
+                  <Explanation
+                    answer={result}
+                    details={answerWording(catalog, result).details}
+                  />
+                )}
               </>
             ) : null}
             {noteOnly(answer) ? null : (

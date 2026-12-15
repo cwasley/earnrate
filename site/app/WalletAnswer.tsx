@@ -2,11 +2,18 @@ import { Fragment, type ComponentChildren } from 'preact'
 import { useState } from 'preact/hooks'
 import { catalog } from 'virtual:catalog'
 import { localToday } from '../../src/engine/periods.ts'
-import { shortReason } from '../../src/engine/short-reason.ts'
-import { ABROAD, noteOnly, recommend } from '../../src/engine/recommend.ts'
+import type { Exploration, ExploreEntry } from '../../src/engine/explore.ts'
+import { cardChecked, checkedLine } from '../../src/engine/checked.ts'
+import {
+  ABROAD,
+  noteOnly,
+  recommend,
+  type answerWording,
+  rowWording,
+} from '../../src/engine/recommend.ts'
 import {
   brandOnlyHeadline,
-  cantUseLines,
+  hostname,
   CREDIT_LEFT,
   creditLeadLine,
   creditPlus,
@@ -16,7 +23,6 @@ import {
   money,
   NONE_OF_YOURS,
   shopperAssumptions,
-  shortDate,
   USE_CARD,
   verdictDetail,
 } from '../../src/engine/text.ts'
@@ -29,11 +35,13 @@ import type { PaymentMethod } from '../../src/schema/card.ts'
 import type { Wallet } from '../../src/schema/wallet.ts'
 import {
   foldedAssumptions,
-  rowReminder,
+  walletRows,
   verdictReminder,
 } from './answer-page.ts'
 import { CardArt } from './CardArt.tsx'
 import {
+  cards,
+  issuerName,
   costVerdict,
   returnCostMark,
   rowReturnText,
@@ -54,16 +62,11 @@ const SHOWN = 3
 // The ranking with the rows it hides folded into "N more" where they'd be,
 // so a row's rank never skips a number without saying why.
 type Item = { row: RankedCard; rank: number } | { more: number; rank: number }
-function rankedItems(rec: Recommendation, all: boolean): Item[] {
+function rankedItems(rows: RankedCard[], all: boolean): Item[] {
   const items: Item[] = []
-  rec.ranked.forEach((row, i) => {
+  rows.forEach((row, i) => {
     const rank = i + 1
-    if (
-      all ||
-      rank <= SHOWN ||
-      row.cardId === rec.bonus?.cardId ||
-      creditHere(row.credit)
-    ) {
+    if (all || rank <= SHOWN || creditHere(row.credit)) {
       items.push({ row, rank })
       return
     }
@@ -107,19 +110,52 @@ export function askWallet(
   )
 }
 
-// What an answer assumed, one tap away. The merchant code is for Claude
-// and the command line; it says nothing to a shopper.
-export function Assumes({ lines: all }: { lines: string[] }) {
-  const lines = shopperAssumptions(all)
-  if (lines.length === 0) return null
+export function Explanation({
+  answer,
+  row,
+  details,
+}: {
+  answer: Recommendation | Exploration
+  row?: RankedCard | ExploreEntry | undefined
+  details?: ReturnType<typeof answerWording>['details'] | undefined
+}) {
+  const why = details ?? (row && rowWording(catalog, answer.merchant, row))
+  const card = row && cards.get(row.cardId)
+  const evidence = why?.evidence
+  const lines = [
+    ...new Set(
+      [
+        ...(why?.rule ?? []).filter((line) => line !== row?.reminder),
+        details?.bonus,
+        details?.threshold,
+        ...(details
+          ? shopperAssumptions(foldedAssumptions(catalog, answer))
+          : []),
+        details?.confidence,
+      ].filter((line) => !!line),
+    ),
+  ]
+  if (!lines.length && !evidence && !card) return null
   return (
     <details class="how assumes">
-      <summary>What this assumes</summary>
-      <ul class="assumptions">
-        {lines.map((a) => (
-          <li key={a}>{a}</li>
-        ))}
-      </ul>
+      <summary>{details?.title ?? 'Why'}</summary>
+      {lines.map((line) => (
+        <p key={line}>{line}</p>
+      ))}
+      {evidence && (
+        <blockquote>
+          “{evidence.quote}”{' '}
+          <a href={evidence.url} rel="noopener" target="_blank">
+            {hostname(evidence.url)}
+          </a>
+        </blockquote>
+      )}
+      {card && (
+        <p class="muted">
+          {checkedLine(cardChecked(card, catalog), issuerName(card.issuer))}.
+          Wrong rate? <a href="/support">Tell us</a>.
+        </p>
+      )}
     </details>
   )
 }
@@ -151,7 +187,7 @@ export function WalletAnswer({
   kinds: ComponentChildren
 }) {
   const decided = rec.decision
-  const top = rec.ranked.find((r) => r.cardId === decided?.cardId)
+  const { top, alternatives, notes, view } = walletRows(catalog, rec)
   const held = wallet.cards.find((c) => c.id === decided?.cardId)
   const cost = decided
     ? costVerdict(
@@ -164,15 +200,13 @@ export function WalletAnswer({
     ? brandOnlyHeadline(decided.effectiveReturnPct, top?.brandOnly)
     : null
   const lead = rec.creditLead
-  // With an amount, what Uber Cash pays goes right under the pick.
-  const balanceLine = rec.balance && !lead ? rec.balance.text : null
   // Opened for this answer only: the next search folds again.
   const [allFor, setAllFor] = useState<Recommendation | null>(null)
   if (noteOnly(rec))
     return (
       <div class="answer">
         <p class="callout">{rec.categoryNote}</p>
-        <Assumes lines={rec.assumptions} />
+        <Explanation answer={rec} details={view.details} />
       </div>
     )
   return (
@@ -227,24 +261,29 @@ export function WalletAnswer({
         const reminder = verdictReminder(rec)
         return reminder === null ? null : <SiteOnly text={reminder} />
       })()}
-      {rec.categoryNote ? <p class="callout">{rec.categoryNote}</p> : null}
-      {balanceLine ? <p class="muted">{balanceLine}</p> : null}
+      {notes.map((line) => (
+        <p class="callout" key={line}>
+          {line}
+        </p>
+      ))}
+      {top?.credit && !lead && !top.credit.dollars && (
+        <p class="upgrade">{creditShort(top.credit, top.credit.dollars)}</p>
+      )}
+      {view.conditions
+        .filter((line) => line !== top?.reminder)
+        .map((line) => (
+          <p class="small" key={line}>
+            {top?.warnings.includes(line)
+              ? rowWarning(line, top.effectiveReturnPct)
+              : line}
+          </p>
+        ))}
       {rec.perks.map((p) => (
         <p class="muted" key={p.perkId}>
           {p.text}
         </p>
       ))}
-      {rec.ifEnrolled.map((e) => (
-        <p class="muted" key={e.cardId}>
-          {e.text}
-        </p>
-      ))}
       <Protections notes={rec.protections} />
-      {cantUseLines(rec.excluded, shortName).map((line) => (
-        <p class="callout" key={line}>
-          {line}
-        </p>
-      ))}
       {/* The engine warns about a store it doesn't know first, and what kind
           of place it is gets asked right under that. */}
       {rec.warnings.map((w, i) => (
@@ -255,15 +294,10 @@ export function WalletAnswer({
       ))}
       {rec.warnings.length === 0 ? kinds : null}
       <PayingHints answer={rec} onPick={onPayment} />
-      {rec.notes
-        .filter((n) => n !== balanceLine)
-        .map((n) => (
-          <p class="muted" key={n}>
-            {n}
-          </p>
-        ))}
+      <Explanation answer={rec} row={top} details={view.details} />
+      {alternatives.length > 0 && top && <h4>Other cards</h4>}
       <ol class="result-list">
-        {rankedItems(rec, allFor === rec).map((item) => {
+        {rankedItems(alternatives, allFor === rec).map((item) => {
           if ('more' in item)
             return (
               <li key={`more-${String(item.rank)}`}>
@@ -284,20 +318,6 @@ export function WalletAnswer({
                 <CardArt id={r.cardId} />
                 <div class="result-name">
                   <strong>{shortName(r.cardId)}</strong>
-                  {r.cardId === rec.bonus?.cardId ? (
-                    <span class="muted">The pick, for its welcome bonus</span>
-                  ) : (
-                    <span class="muted">
-                      {(() => {
-                        const card = catalog.cards.find(
-                          (c) => c.id === r.cardId,
-                        )
-                        return card
-                          ? shortReason(catalog, card, r, localToday())
-                          : null
-                      })()}
-                    </span>
-                  )}
                 </div>
                 {r.leadsOnCredit && r.credit?.left != null ? (
                   <span class="rate">
@@ -317,10 +337,13 @@ export function WalletAnswer({
                   </span>
                 )}
               </div>
-              {(() => {
-                const reminder = rowReminder(rec, r)
-                return reminder === null ? null : <SiteOnly text={reminder} />
-              })()}
+              {rowWording(catalog, rec.merchant, r).conditions.map((line) => (
+                <p class="small" key={line}>
+                  {r.warnings.includes(line)
+                    ? rowWarning(line, r.effectiveReturnPct)
+                    : line}
+                </p>
+              ))}
               {r.credit ? (
                 <p class="upgrade">
                   {r.leadsOnCredit
@@ -328,41 +351,11 @@ export function WalletAnswer({
                     : creditShort(r.credit, r.credit.dollars)}
                 </p>
               ) : null}
-              {(() => {
-                // A rotating or promotional rate says when it ends.
-                const ends = catalog.cards
-                  .find((c) => c.id === r.cardId)
-                  ?.rules.find((rule) => rule.id === r.matchedRule)?.valid_to
-                return ends === undefined ? null : (
-                  <p class="muted">This rate runs through {shortDate(ends)}</p>
-                )
-              })()}
-              {r.warnings.map((w) => (
-                <p class="warn" key={w}>
-                  {rowWarning(w, r.effectiveReturnPct)}
-                </p>
-              ))}
-              <details>
-                <summary>Why</summary>
-                {r.reasoning
-                  .filter((line) => line !== r.reminder)
-                  .map((line) => (
-                    <p key={line}>{line}</p>
-                  ))}
-                <p class="muted">
-                  Wrong rate? <a href="/support">Tell us</a>.
-                </p>
-              </details>
+              <Explanation answer={rec} row={r} />
             </li>
           )
         })}
       </ol>
-      <Assumes
-        lines={[
-          ...(rec.sensitivity ? [rec.sensitivity] : []),
-          ...foldedAssumptions(catalog, rec),
-        ]}
-      />
     </div>
   )
 }

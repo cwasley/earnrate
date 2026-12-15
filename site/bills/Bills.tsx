@@ -19,6 +19,7 @@ import {
   confidenceText,
 } from '../../src/engine/text.ts'
 import { WalletSchema, type Wallet } from '../../src/schema/wallet.ts'
+import { billExplanation } from '../app/answer-page.ts'
 import { CardArt } from '../app/CardArt.tsx'
 import { shortName } from '../app/format.ts'
 import { Protections } from '../app/Protections.tsx'
@@ -487,16 +488,19 @@ function BillRow({
     bill.typical && bill.monthly !== null
       ? `Typical, ${money(bill.monthly)}`
       : 'Amount?'
-  // A bill no card is ranked for (rent) names the cards its note names, in
-  // one line, with the note behind Why.
   const payers =
     bill.cardId === null ? categoryCards(catalog, bill.merchant.category) : []
-  const why = [
-    ...against,
-    ...bill.reasoning,
-    ...bill.notes.slice(bill.cardId === null && payers.length === 0 ? 1 : 0),
+  const { visible, why } = billExplanation(
+    [...against, ...bill.reasoning, ...bill.assumptions],
+    bill.confidence && bill.cardId
+      ? confidenceText(bill.confidence, bill.merchant, catalog)
+      : null,
+    bill.confidence === 'low',
+  )
+  const notices = [
+    ...visible,
     ...bill.warnings,
-    ...bill.assumptions,
+    ...bill.notes.slice(bill.cardId === null && payers.length === 0 ? 1 : 0),
   ]
   return (
     <li class="bills-row">
@@ -571,6 +575,11 @@ function BillRow({
           </div>
         </div>
       )}
+      {notices.map((line) => (
+        <p class="small" key={line}>
+          {line}
+        </p>
+      ))}
       <Protections notes={bill.protections} />
       <div class="bills-row-foot">
         {why.length === 0 ? (
@@ -582,9 +591,6 @@ function BillRow({
               {why.map((w) => (
                 <li key={w}>{w}</li>
               ))}
-              {bill.confidence === null || bill.cardId === null ? null : (
-                <li>{confidenceText(bill.confidence, bill.merchant)}</li>
-              )}
             </ul>
           </details>
         )}

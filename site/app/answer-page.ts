@@ -1,6 +1,11 @@
 import { BILL_CATEGORIES } from '../../src/engine/bills.ts'
-import { noteOnly } from '../../src/engine/recommend.ts'
-import { askedScope, placeAssumption } from '../../src/engine/text.ts'
+import { answerWording, noteOnly } from '../../src/engine/recommend.ts'
+import { bookedThroughAssumptions } from '../../src/engine/travel-sites.ts'
+import {
+  askedScope,
+  placeAssumption,
+  categoryPhrase,
+} from '../../src/engine/text.ts'
 import type {
   MerchantResolution,
   RankedCard,
@@ -46,15 +51,27 @@ export function underHeading(catalog: Catalog, answer: Answer): string[] {
   if (noteOnly(answer)) return []
   const place = placeAssumption(answer.merchant, false)
   return [
-    askedScope(catalog, answer.merchant),
+    catalog.categories.find((c) => c.id === answer.merchant.category)?.excludes
+      ?.length
+      ? askedScope(catalog, answer.merchant)
+      : null,
+    answer.merchant.source === 'llm'
+      ? `Guess: ${categoryPhrase(catalog, answer.merchant.category)}. Check your statement to confirm.`
+      : null,
+    ...bookedThroughAssumptions(catalog, answer.merchant),
+    ...answer.assumptions.filter((line) =>
+      /^Assumes an (online|in-store)/.test(line),
+    ),
     place !== null && answer.assumptions.includes(place) ? place : null,
   ].filter((line) => line !== null)
 }
 
-// "What this assumes", less what the heading already says.
 export function foldedAssumptions(catalog: Catalog, answer: Answer): string[] {
   const said = underHeading(catalog, answer)
-  return answer.assumptions.filter((a) => !said.includes(a))
+  const scope = askedScope(catalog, answer.merchant)
+  return [
+    ...new Set([...answer.assumptions, ...(scope ? [scope] : [])]),
+  ].filter((a) => !said.includes(a))
 }
 
 // The pick's travel-site reminder ("Only for prepaid flights booked through
@@ -70,3 +87,34 @@ export const rowReminder = (
   row.cardId === rec.decision?.cardId && verdictReminder(rec) !== null
     ? null
     : (row.reminder ?? null)
+
+export function billExplanation(
+  lines: string[],
+  confidence: string | null,
+  guess: boolean,
+) {
+  return {
+    visible: confidence && guess ? [confidence] : [],
+    why: confidence && !guess ? [...lines, confidence] : lines,
+  }
+}
+
+export function walletRows(catalog: Catalog, rec: Recommendation) {
+  const top = rec.ranked.find((row) => row.cardId === rec.decision?.cardId)
+  const view = answerWording(catalog, rec)
+  const shown = new Set([
+    rec.creditLead?.text,
+    rec.noneSpendable,
+    rec.taxNet?.headline,
+    ...rec.warnings,
+    ...rec.protections.map((p) => p.lead ?? p.text),
+    ...underHeading(catalog, rec),
+    ...view.conditions,
+  ])
+  return {
+    top,
+    view,
+    notes: view.compact.filter((line) => !shown.has(line)),
+    alternatives: rec.ranked.filter((row) => row !== top),
+  }
+}
