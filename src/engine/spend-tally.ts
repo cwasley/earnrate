@@ -1,3 +1,4 @@
+import { byAmount } from '../merchants/resolve.ts'
 import type { PaymentMethod } from '../schema/card.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import { IsoDate } from '../schema/common.ts'
@@ -54,13 +55,14 @@ const cents = (dollars: number) => Math.round(dollars * 100)
 
 function purchaseKind(
   catalog: Catalog,
-  { quality, merchant }: PersonalPurchase,
+  { quality, merchant, amount }: PersonalPurchase,
 ) {
   if (quality === 'unknown' || merchant.source === 'none') return 'unknown'
   if (merchant.merchantId === 'amazon') return 'row:online-store'
-  return (
-    catalog.categories.find((c) => c.id === merchant.category)?.id ?? 'unknown'
-  )
+  const { category } = byAmount(catalog, merchant, amount)
+  return catalog.categories.some((c) => c.id === category)
+    ? category
+    : 'unknown'
 }
 
 function appliedCredits(catalog: Catalog, input: Booking) {

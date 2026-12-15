@@ -315,6 +315,17 @@ describe('classification and eligibility', () => {
     })
   })
 
+  test('a large phone purchase follows the ranked category unless specified as a bill', () => {
+    const device = purchase(wallet(double), double, 'phone', 1200)
+    const bill = purchase(wallet(double), double, 'phone bill', 1200)
+    expect(purchaseTally(catalog, device)?.kind).toBe('electronics')
+    expect(purchaseTally(catalog, bill)?.kind).toBe('phone')
+    expect(
+      purchaseTally(catalog, { ...device, event: 'history', amountKind: 'net' })
+        ?.kind,
+    ).toBe('electronics')
+  })
+
   test('only the dedicated store maps to the separate retail row', () => {
     const at = (store: string) =>
       purchaseTally(catalog, purchase(wallet(blue), blue, store, 20))
