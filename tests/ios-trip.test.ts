@@ -1,7 +1,9 @@
 import { beforeAll, describe, expect, test } from 'vitest'
 import { loadCatalog } from '../src/data/load.ts'
 import { nextCard, travel, tripNote, useCatalog } from '../ios/engine/entry.ts'
-import type { TripBooking } from '../src/engine/trip.ts'
+import { tripPlan, type TripBooking } from '../src/engine/trip.ts'
+import type { Catalog } from '../src/schema/catalog.ts'
+import { WalletSchema } from '../src/schema/wallet.ts'
 
 const today = '2026-12-13'
 const SAMPLE = {
@@ -13,8 +15,11 @@ const SAMPLE = {
   ],
 }
 
+let catalog: Catalog
+
 beforeAll(async () => {
-  useCatalog(await loadCatalog())
+  catalog = await loadCatalog()
+  useCatalog(catalog)
 })
 
 const names = (rows: { card: { id: string } | null }[]) =>
@@ -259,7 +264,51 @@ describe('the trip page', () => {
       expect(state.whileThere).toEqual([])
     }
     expect(t.trip.us.rental?.card).toBeNull()
+    expect(t.trip.us.noBackup).toBeNull()
   })
+
+  test.each([
+    {
+      cards: [
+        'barclays-gap-encore-mastercard',
+        'tjx-rewards-platinum-mastercard',
+      ],
+      best: 'tjx-rewards-platinum-mastercard',
+      rate: '1% · TJX only',
+    },
+    {
+      cards: ['citi-double-cash', 'capital-one-rei-co-op-mastercard'],
+      best: 'capital-one-rei-co-op-mastercard',
+      rate: '1.5% · REI only',
+    },
+  ])(
+    "abroad, the trip packs the Abroad tab's brand-only card: $best",
+    ({ cards, best, rate }) => {
+      const trip = {
+        country: 'JP',
+        from: '2026-12-20',
+        to: '2026-12-28',
+        remind: true,
+      }
+      const t = travel({
+        wallet: { cards: cards.map((id) => ({ id })) },
+        today,
+        trip,
+      })
+      expect([t.best?.card.id, t.best?.rate]).toEqual([best, rate])
+      expect(t.trip.abroad.noBackup).toBe(
+        'All of your cards are on Mastercard.',
+      )
+      const p = tripPlan(catalog, {
+        wallet: WalletSchema.parse({ cards: cards.map((id) => ({ id })) }),
+        country: 'JP',
+        today,
+        dates: { from: trip.from, to: trip.to },
+        place: null,
+      })
+      expect([p.best?.cardId, p.best?.rate]).toEqual([best, rate])
+    },
+  )
 
   test('the line under the tiles is the first credit-moved booking that has one', () => {
     const moved = (category: string, also: string | null): TripBooking => ({
