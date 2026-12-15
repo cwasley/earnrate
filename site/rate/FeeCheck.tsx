@@ -1,7 +1,5 @@
 import { useId, useMemo, useState } from 'preact/hooks'
 import {
-  FEE_CHECK_COUNTED,
-  FEE_CHECK_FEWER,
   FEE_CHECK_NOT_COUNTED,
   feeCheckView,
   type FeeCheckAgainst,
@@ -10,19 +8,11 @@ import {
   type FeeCheckView,
 } from '../../src/engine/fee-check.ts'
 import { wholeDollars } from '../../src/engine/text.ts'
-import {
-  feeBar,
-  feeLegend,
-  morePerks,
-  type FeeBarRow,
-} from '../../src/format/fee-bar.ts'
+import { feeBar, feeLegend, type FeeBarRow } from '../../src/format/fee-bar.ts'
 import { Check } from '../app/QuickCards.tsx'
 
-// "Is the fee worth it?" for one card, as the card pages draw it (their
-// CSS, pages.css), with the taps live: what it's compared with, the level
-// or brand tap, and the credits counted. Taps are a what-if: nothing is
-// saved. `fixed` (a report someone shared) leaves out the switch and the
-// credits, which speak to the person whose cards they are.
+// These choices never write to the wallet. Shared reports keep the
+// baseline comparison and the sender's credit marks.
 export function FeeCheck({
   basis,
   fixed = false,
@@ -43,6 +33,11 @@ export function FeeCheck({
     [basis, level, against, picked],
   )
   const chosen = v.credits?.tiles.filter((t) => t.picked).map((t) => t.id)
+  const spending =
+    v.tap?.kind === 'spending'
+      ? undefined
+      : v.counted.find((line) => line.startsWith('The spending is '))
+  const assumed = !basis.held && (chosen?.length ?? 0) > 0
   return (
     <>
       {v.against === null || fixed ? null : (
@@ -70,7 +65,19 @@ export function FeeCheck({
         </>
       )}
       <div class="fee-check">
+        {assumed ? (
+          <p class="fee-note">Assumes you use the selected credits.</p>
+        ) : null}
+        {basis.credits.map((c) =>
+          c.membership === null ? null : (
+            <p key={c.id} class="fee-note">
+              {c.name} requires paid {c.membership} after the trial.
+              {chosen?.includes(c.id) ? '' : ' This credit is excluded.'}
+            </p>
+          ),
+        )}
         <Top v={v} />
+        {spending ? <p class="fee-note">{spending}</p> : null}
         {v.tap === null ? null : (
           <div class="fee-tap">
             <div class="fee-ask" aria-hidden="true">
@@ -96,20 +103,6 @@ export function FeeCheck({
             </div>
           </div>
         )}
-        <details class="fee-more">
-          <summary>{v.rows.title}</summary>
-          <dl class="fee-rows">
-            {v.rows.items.map((r) => (
-              <div key={r.label} data-zero={r.zero ? '' : undefined}>
-                <dt>
-                  {r.label}
-                  {r.detail === '' ? null : <span>{r.detail}</span>}
-                </dt>
-                <dd>{r.value}</dd>
-              </div>
-            ))}
-          </dl>
-        </details>
         {v.credits === null || fixed ? null : (
           <details class="fee-more">
             <summary>
@@ -144,55 +137,27 @@ export function FeeCheck({
             </ul>
           </details>
         )}
-        <Perks v={v} />
+        <Calculation v={v} spending={spending} />
       </div>
-      <details class="fine">
-        <summary>{FEE_CHECK_COUNTED}</summary>
-        {v.counted.map((t) => (
-          <p key={t}>{t}</p>
-        ))}
-      </details>
     </>
   )
 }
 
-// What the section says before anything is opened.
 function Top({ v }: { v: FeeCheckView }) {
   const { earns, fee } = feeBar(v)
   const legend = feeLegend(v)
+  const parts = legend.filter((l) => l.kind !== 'potential')
+  const single = parts.length === 1 ? parts[0] : undefined
+  const spoken = [
+    earns,
+    ...legend.map((l) => ({ label: l.label, value: wholeDollars(l.value) })),
+    fee,
+  ]
+    .map((row) => `${row.label} ${row.value}`)
+    .join(', ')
   return (
     <>
-      <p class="fee-headline">{v.headline}</p>
-      <div class="fee-bars">
-        <div>
-          <BarHead row={earns} />
-          <div class="fee-bar" aria-hidden="true">
-            {earns.segments.map((s) => (
-              <span
-                key={s.kind}
-                data-part={s.kind}
-                style={{ width: `${String(s.width)}%` }}
-              />
-            ))}
-          </div>
-        </div>
-        <div>
-          <BarHead row={fee} />
-          <div class="fee-bar" aria-hidden="true">
-            <span data-part="fee" style={{ width: `${String(fee.width)}%` }} />
-          </div>
-        </div>
-      </div>
-      {legend.length > 0 && (
-        <ul class="fee-legend">
-          {legend.map((l) => (
-            <li key={l.kind}>
-              <i data-part={l.kind} />
-              {l.label} <strong>{wholeDollars(l.value)}</strong>
-            </li>
-          ))}
-        </ul>
-      )}
+      {v.zero === null ? null : <p class="fee-headline">{v.zero.line}</p>}
       {v.zero === null ? (
         <p class="fee-result" data-kind={v.kind}>
           <strong>{v.result}</strong> {v.resultNote}
@@ -202,10 +167,49 @@ function Top({ v }: { v: FeeCheckView }) {
           {v.zero.note}
         </p>
       )}
+      <div role="img" aria-label={spoken}>
+        <div class="fee-bars" aria-hidden="true">
+          <div>
+            <BarHead row={single ? { ...earns, label: single.label } : earns} />
+            <div class="fee-bar">
+              {earns.segments.map((s) => (
+                <span
+                  key={s.kind}
+                  data-part={s.kind}
+                  style={{ width: `${String(s.width)}%` }}
+                />
+              ))}
+            </div>
+          </div>
+          <div>
+            <BarHead row={fee} />
+            <div class="fee-bar">
+              <span
+                data-part="fee"
+                style={{ width: `${String(fee.width)}%` }}
+              />
+            </div>
+          </div>
+        </div>
+        {parts.length > 1 && (
+          <ul class="fee-legend" aria-hidden="true">
+            {parts.map((l) => (
+              <li key={l.kind}>
+                <i data-part={l.kind} />
+                {l.label} <strong>{wholeDollars(l.value)}</strong>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
       {v.ifMarkedLine === null ? null : (
-        <p class="fee-note">{v.ifMarkedLine}</p>
+        <ul class="fee-legend">
+          <li>
+            <i data-part="potential" aria-hidden="true" />
+            <p>{v.ifMarkedLine}</p>
+          </li>
+        </ul>
       )}
-      {v.breakEven === null ? null : <p class="fee-note">{v.breakEven}</p>}
     </>
   )
 }
@@ -218,34 +222,52 @@ function BarHead({ row }: { row: FeeBarRow }) {
   )
 }
 
+function Calculation({
+  v,
+  spending,
+}: {
+  v: FeeCheckView
+  spending: string | undefined
+}) {
+  return (
+    <details class="fee-more">
+      <summary>How this is worked out</summary>
+      {v.breakEven === null ? null : <p class="fee-note">{v.breakEven}</p>}
+      <p class="fee-label">{v.rows.title}</p>
+      <dl class="fee-rows">
+        {v.rows.items.map((r) => (
+          <div key={r.label} data-zero={r.zero ? '' : undefined}>
+            <dt>
+              {r.label}
+              {r.detail === '' ? null : <span>{r.detail}</span>}
+            </dt>
+            <dd>{r.value}</dd>
+          </div>
+        ))}
+      </dl>
+      {v.counted
+        .filter((line) => line !== spending)
+        .map((line) => (
+          <p class="fee-note" key={line}>
+            {line}
+          </p>
+        ))}
+      <Perks v={v} />
+    </details>
+  )
+}
+
 function Perks({ v }: { v: FeeCheckView }) {
   const n = v.notCounted
   if (n === null || n.shown.length + n.more.length === 0) return null
   return (
     <div class="fee-perks">
       <p class="fee-perks-title">{FEE_CHECK_NOT_COUNTED}</p>
-      {n.shown.length === 0 ? null : (
-        <ul>
-          {n.shown.map((p) => (
-            <li key={p}>{p}</li>
-          ))}
-        </ul>
-      )}
-      {n.more.length === 0 ? null : (
-        <>
-          <ul class="fee-perks-rest">
-            {n.more.map((p) => (
-              <li key={p}>{p}</li>
-            ))}
-          </ul>
-          <details class="fee-more">
-            <summary>
-              <span>{morePerks(n.shown.length, n.more.length)}</span>
-              <span>{FEE_CHECK_FEWER}</span>
-            </summary>
-          </details>
-        </>
-      )}
+      <ul>
+        {[...n.shown, ...n.more].map((p) => (
+          <li key={p}>{p}</li>
+        ))}
+      </ul>
     </div>
   )
 }
