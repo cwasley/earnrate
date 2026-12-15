@@ -158,7 +158,12 @@ describe('calendar retention', () => {
     const saved = fold(empty, [prior], [], '2026-11-30')
     expect(fold(saved, [next], [prior])).toEqual(fold(empty, [next]))
     const gone = item({ day: '2024-12-31' })
-    expect(fold(empty, [next], [gone])).toEqual(fold(empty, [next]))
+    expect(
+      foldTotals(empty, { today, prior: [gone], replacement: [next] }),
+    ).toEqual({ ok: false, problem: 'underflow' })
+    expect(fold(fold(empty, [gone], [], '2026-11-30'), [next], [gone])).toEqual(
+      fold(empty, [next]),
+    )
     expect(fold(saved, [gone], [prior])).toEqual(emptyAt('2026-12'))
   })
 })
@@ -276,6 +281,21 @@ describe('subscription order and retention', () => {
     }
   })
 
+  test('an ordinary prior with a live subscription intake cannot deduct unrelated spending', () => {
+    const ordinary = item({
+      cardId: platinum,
+      kind: disney.kind,
+      capturedAtMs: disney.capturedAtMs,
+    })
+    const other = { ...ordinary, sequence: 1 }
+    const saved = fold(fold(empty, [ordinary, other]), [disney], [ordinary])
+    expect(foldTotals(saved, { today, prior: [ordinary] })).toEqual({
+      ok: false,
+      problem: 'underflow',
+    })
+    expect(fold(saved, [], [other])).toEqual(fold(empty, [disney]))
+  })
+
   test('a stale ordinary Undo cannot spend down a retained subscription', () => {
     const claim = entertainment('streaming', 2000, 1)
     const prior = item({ cardId: platinum, kind: claim.kind, spentCents: 1500 })
@@ -336,9 +356,7 @@ describe('subscription order and retention', () => {
     expect(
       foldTotals(saved, { today, prior: [first, first], replacement: [first] }),
     ).toEqual({ ok: false, problem: 'underflow' })
-    const undone = fold(saved, [], [first], today)
-    expect(credits(undone)).toEqual({ streaming: 2000 })
-    expect(foldTotals(undone, { today, prior: [first] })).toEqual({
+    expect(foldTotals(saved, { today, prior: [first] })).toEqual({
       ok: false,
       problem: 'underflow',
     })
@@ -350,7 +368,13 @@ describe('subscription order and retention', () => {
     const saved = fold(empty, [january, second, later])
     const pruned = fold(saved, [], [], afterPruning)
     expect(credits(pruned)).toEqual({ streaming: 500 })
-    const undone = fold(pruned, [], [january], afterPruning)
+    expect(
+      foldTotals(pruned, { today: afterPruning, prior: [january] }),
+    ).toEqual({
+      ok: false,
+      problem: 'underflow',
+    })
+    const undone = fold(saved, [], [january], afterPruning)
     const reopened = fold(undone, [], [], afterPruning)
     expect(credits(reopened)).toEqual({ streaming: 1500 })
     expect(
@@ -359,7 +383,13 @@ describe('subscription order and retention', () => {
       ok: false,
       problem: 'underflow',
     })
-    expect(credits(fold(reopened, [], [second], afterPruning))).toEqual({
+    expect(
+      foldTotals(reopened, { today: afterPruning, prior: [second] }),
+    ).toEqual({
+      ok: false,
+      problem: 'underflow',
+    })
+    expect(credits(fold(saved, [], [january, second], afterPruning))).toEqual({
       streaming: 2000,
     })
   })
@@ -382,13 +412,39 @@ describe('subscription order and retention', () => {
             replacement: [current],
           }),
         ).toEqual({ ok: false, problem: 'underflow' })
-      expect(fold(totals, [], [current], afterPruning)).toEqual(
-        emptyAt('2027-01'),
-      )
     }
+    expect(fold(saved, [], [current], afterPruning)).toEqual(emptyAt('2027-01'))
+    expect(
+      foldTotals(pruned, { today: afterPruning, prior: [current] }),
+    ).toEqual({
+      ok: false,
+      problem: 'underflow',
+    })
   })
 
-  test('refuses anonymous or duplicated pruned claims on decode', () => {
+  test('retains only capped allowance usage when all purchases expire', () => {
+    const prior = {
+      ...january,
+      day: '2024-01-17',
+      subscription: { ...january.subscription, period: '2024' },
+      credits: { [platinum]: 1000, [gold]: 200 },
+    }
+    const saved = fold(empty, [prior], [], prior.day)
+    const pruned = fold(saved, [], [], '2026-11-01')
+    const usage = { ...prior.subscription, cardId: platinum, usedCents: 1000 }
+    expect(pruned).toStrictEqual({
+      ...emptyAt('2026-11'),
+      prunedSubscriptions: [usage],
+    })
+    const more = { ...prior, sequence: 1, credits: { [platinum]: 2000 } }
+    expect(fold(pruned, [more], [], '2026-11-01')).toStrictEqual({
+      ...emptyAt('2026-11'),
+      prunedSubscriptions: [{ ...usage, usedCents: 2500 }],
+    })
+    expect(fold(pruned, [], [], '2027-01-01')).toStrictEqual(emptyAt('2027-01'))
+  })
+
+  test('refuses purchase details, over-limit or duplicate pruned usage on decode', () => {
     const saved = fold(empty, [january, february], [], afterPruning)
     const claims = saved.prunedSubscriptions ?? []
     const anonymous = {
@@ -398,6 +454,7 @@ describe('subscription order and retention', () => {
     }
     for (const prunedSubscriptions of [
       [anonymous],
+      claims.map((c) => ({ ...c, usedCents: c.limitCents + 1 })),
       [...claims, ...claims],
       claims.map((c) => ({ ...c, order: february.capturedAtMs })),
     ])
@@ -409,7 +466,7 @@ describe('subscription order and retention', () => {
       })
   })
 
-  test('moving a pruned January purchase into February consumes its allowance once', () => {
+  test('moving a January purchase into February is verified only before pruning', () => {
     const subscription = {
       creditId: 'monthly',
       period: '2025-02',
@@ -417,13 +474,24 @@ describe('subscription order and retention', () => {
     }
     const prior = { ...february, day: january.day, subscription }
     const corrected = { ...february, subscription }
-    const saved = fold(empty, [prior], [], afterPruning)
+    const saved = fold(empty, [prior])
+    const pruned = fold(saved, [], [], afterPruning)
+    expect(
+      foldTotals(pruned, {
+        today: afterPruning,
+        prior: [prior],
+        replacement: [corrected],
+      }),
+    ).toEqual({
+      ok: false,
+      problem: 'underflow',
+    })
     expect(fold(saved, [corrected], [prior], afterPruning)).toEqual(
       fold(empty, [corrected], [], afterPruning),
     )
   })
 
-  test('Undo of a pruned claim releases only the room left by other pruned claims', () => {
+  test('Undo at pruning releases only the room left by other pruned claims', () => {
     const second = {
       ...january,
       sequence: 1,
@@ -435,14 +503,16 @@ describe('subscription order and retention', () => {
     expect(credits(undone)).toEqual({ streaming: 1500 })
     expect(undone).toEqual(fold(empty, [january, february], [], afterPruning))
     const reduced = { ...second, credits: { [platinum]: 500 } }
+    expect(fold(saved, [reduced], [second], afterPruning)).toEqual(
+      fold(empty, [january, reduced, february], [], afterPruning),
+    )
     expect(
-      fold(
-        fold(saved, [], [], afterPruning),
-        [reduced],
-        [second],
-        afterPruning,
-      ),
-    ).toEqual(fold(empty, [january, reduced, february], [], afterPruning))
+      foldTotals(fold(saved, [], [], afterPruning), {
+        today: afterPruning,
+        prior: [second],
+        replacement: [reduced],
+      }),
+    ).toEqual({ ok: false, problem: 'underflow' })
   })
 
   test('refuses to reopen a fully discarded allowance with a new purchase date', () => {
@@ -475,7 +545,14 @@ describe('subscription order and retention', () => {
       ['2025-02', 1500],
     ])
     expect(late).toEqual(fold(fold(empty, purchases), [], [], afterPruning))
-    expect(fold(late, [january], [january], afterPruning)).toEqual(late)
+    expect(fold(late, [], [], afterPruning)).toEqual(late)
+    expect(
+      foldTotals(late, {
+        today: afterPruning,
+        prior: [january],
+        replacement: [january],
+      }),
+    ).toEqual({ ok: false, problem: 'underflow' })
   })
 
   test('all batch partitions give identical totals even with out-of-order delivery', () => {
@@ -759,7 +836,7 @@ describe('recovery', () => {
       subscription: { creditId: 'annual', period: '2026', limitCents: 2500 },
     })
     const other = { ...claim, kind: 'other', sequence: 1 }
-    const purchase = item({ day: '2026-12-12' })
+    const purchase = item({ day: '2026-12-12', sequence: 2 })
     const saved = fold(empty, [claim, other, purchase])
     const wrong = { ...purchase, day: claim.day }
     expect(

@@ -99,7 +99,19 @@ function replay(live: Purchase[], high: number): SpendTotals {
         (endOf(sub.period) >= high - 24 || referenced(live, high, c))
       ) {
         result.prunedSubscriptions ??= []
-        result.prunedSubscriptions.push({ ...claim, cardId, kind })
+        const prior = result.prunedSubscriptions.find(
+          (usage) =>
+            usage.cardId === cardId &&
+            usage.creditId === sub.creditId &&
+            usage.period === sub.period,
+        )
+        if (prior) prior.usedCents += credits[cardId]
+        else
+          result.prunedSubscriptions.push({
+            ...sub,
+            cardId,
+            usedCents: credits[cardId],
+          })
       }
     }
     if (age >= 24) continue
@@ -136,6 +148,12 @@ function replay(live: Purchase[], high: number): SpendTotals {
         creditedCents: credits[cardId] ?? 0,
       })
   }
+  result.prunedSubscriptions?.sort(
+    (a, b) =>
+      a.cardId.localeCompare(b.cardId) ||
+      a.creditId.localeCompare(b.creditId) ||
+      a.period.localeCompare(b.period),
+  )
   result.daily.sort(
     (a, b) => a.day.localeCompare(b.day) || a.cardId.localeCompare(b.cardId),
   )
@@ -154,10 +172,7 @@ function advance({ live, high }: History, { today, prior = [], next }: Step) {
     const index = updated.findIndex((c) => isDeepStrictEqual(c, purchase))
     if (
       index < 0 ||
-      (purchase.subscription &&
-        monthIndex(purchase.day) <= high - 24 &&
-        endOf(purchase.subscription.period) < high - 24 &&
-        !referenced(live, high, purchase))
+      (monthIndex(purchase.day) <= high - 24 && (purchase.subscription || next))
     )
       return 'underflow'
     updated.splice(index, 1)
@@ -396,6 +411,9 @@ function generate(seed: number) {
     add(retry)
     add({ today, prior: [moved], next: retry.next })
     add({ today, prior: [moved] })
+    add({ today, prior: [retry.next], next: moved })
+    add({ today, next: { ...ordinary, sequence: sequence++ } })
+    add({ today, prior: [retry.next] })
   }
   for (let i = 0; i < 3; i++) capture(today)
   const claims = history.live.filter((c) => c.subscription)
