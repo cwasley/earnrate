@@ -166,10 +166,19 @@ function replay(live: Purchase[], high: number): SpendTotals {
   return result
 }
 
+function samePurchase(a: Purchase, b: Purchase) {
+  return (
+    a === b ||
+    (a.capturedAtMs === b.capturedAtMs &&
+      a.sequence === b.sequence &&
+      isDeepStrictEqual(a, b))
+  )
+}
+
 function advance({ live, high }: History, { today, prior = [], next }: Step) {
   const updated = live.slice()
   for (const purchase of prior) {
-    const index = updated.findIndex((c) => isDeepStrictEqual(c, purchase))
+    const index = updated.findIndex((c) => samePurchase(c, purchase))
     if (
       index < 0 ||
       (monthIndex(purchase.day) <= high - 24 && (purchase.subscription || next))
@@ -275,7 +284,7 @@ function generate(seed: number) {
   function probe() {
     const { live } = history
     const stale = removed.filter(
-      (c) => !live.some((current) => isDeepStrictEqual(c, current)),
+      (c) => !live.some((current) => samePurchase(c, current)),
     )
     const claims = live.filter((c) => c.subscription)
     if (stale.length) {
@@ -533,11 +542,14 @@ function generate(seed: number) {
 }
 
 const count = Number(process.env.EARNRATE_REPLAY_COUNT ?? 2000)
-test(
-  `spending totals match full replay for ${String(count)} seeded sequences`,
-  () => {
-    expect(Number.isSafeInteger(count) && count > 0).toBe(true)
-    for (let i = 1; i <= count; i++) {
+if (!Number.isSafeInteger(count) || count <= 0)
+  throw new Error('EARNRATE_REPLAY_COUNT must be a positive integer')
+
+const batch = 250
+for (let first = 1; first <= count; first += batch) {
+  const last = Math.min(first + batch - 1, count)
+  test(`spending totals match full replay for sequences ${String(first)}–${String(last)}`, () => {
+    for (let i = first; i <= last; i++) {
       const seed = Math.imul(i, 0x9e3779b1) >>> 0
       const steps = generate(seed)
       if (!run(steps)) continue
@@ -548,6 +560,5 @@ test(
         `seed ${String(seed)}\n${JSON.stringify(minimal)}`,
       ).toStrictEqual(failure?.expected)
     }
-  },
-  Math.max(10000, count * 5),
-)
+  })
+}
