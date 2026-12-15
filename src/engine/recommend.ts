@@ -1954,6 +1954,7 @@ export function recommend(
         other,
         card: displayName(lead),
         cardId: lead.card.id,
+        rule: lead.evaluation.best.rule,
         pct: lead.rateReturnPct,
       })
     if (best && beats) {

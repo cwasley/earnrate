@@ -845,15 +845,18 @@ describe('a bare travel site whose bookings earn differently assumes a hotel boo
       ' ',
     )
     expect(notes).toMatch(
-      /If you book prepaid car rentals, prepaid cruises or anything else through Amex Travel, U\.S\. Bank Altitude Connect earns 4%\./,
+      /For prepaid car rentals, prepaid cruises or anything else booked through Amex Travel, U\.S\. Bank Altitude Connect earns its regular 4% travel rate if the site accepts the card and bills the purchase as travel\./,
     )
     expect(notes).not.toMatch(/flights through Amex Travel/)
   })
 
-  test('Capital One Travel names the card for anything else booked there', () => {
-    const notes = everyCard('Capital One Travel').notes ?? []
+  test('a base rate for other bookings is not a general travel rate', () => {
+    const notes = everyCard('Capital One Travel', {
+      ...catalog,
+      cards: catalog.cards.filter((c) => c.id === 'capital-one-venture-x'),
+    }).notes
     expect(notes).toContain(
-      'If you book anything else through Capital One Travel, Credit One Bank Wander American Express earns 5%.',
+      'If you book activities or anything else through Capital One Travel, Capital One Venture X Rewards earns 2%.',
     )
   })
 
@@ -1005,6 +1008,8 @@ describe("a bare travel site's lines give every kind of booking there its card a
     }
   }
   const LINE = /^If you book (.+) through (.+), (.+) earns ([\d.]+)%\.$/
+  const REGULAR =
+    /^For (.+) booked through (.+), (.+) earns its regular ([\d.]+)% travel rate if the site accepts the card and bills the purchase as travel\.$/
   const sites = catalog.merchants.overrides.filter((m) => m.kind === 'portal')
 
   test.each(wallets)('with %s', (_, held) => {
@@ -1018,7 +1023,7 @@ describe("a bare travel site's lines give every kind of booking there its card a
       const [top] = headline.picks
       if (!top) continue
       const lines = headline.notes.flatMap((n) => {
-        const m = LINE.exec(n)
+        const m = LINE.exec(n) ?? REGULAR.exec(n)
         return m
           ? [
               {
@@ -1072,18 +1077,20 @@ describe("a bare travel site's lines give every kind of booking there its card a
       [
         'If you book flights or vacation rentals through Capital One Travel, Capital One Venture X Rewards earns 5%.',
         'If you book activities through Capital One Travel, Capital One VentureOne Rewards earns 5%.',
-        'If you book anything else through Capital One Travel, Credit One Bank Wander American Express earns 5%.',
+        'For anything else booked through Capital One Travel, Credit One Bank Wander American Express earns its regular 5% travel rate if the site accepts the card and bills the purchase as travel.',
       ],
     ],
     [
       'Citi Travel',
       [
         'If you book flights through Citi Travel, Citi Strata Elite earns 6%.',
-        'If you book anything else through Citi Travel, Credit One Bank Wander American Express earns 5%.',
+        'For anything else booked through Citi Travel, Credit One Bank Wander American Express earns its regular 5% travel rate if the site accepts the card and bills the purchase as travel.',
       ],
     ],
   ])('%s, every card, names flights at their own rate', (site, expected) => {
     const notes = everyCard(site).notes ?? []
-    expect(notes.filter((n) => n.startsWith('If you book '))).toEqual(expected)
+    expect(
+      notes.filter((n) => n.startsWith('If you book ') || REGULAR.test(n)),
+    ).toEqual(expected)
   })
 })

@@ -7,7 +7,7 @@ import {
   normalizeMerchantName,
   resolveMerchantById,
 } from '../merchants/resolve.ts'
-import type { Card, Credit } from '../schema/card.ts'
+import type { Card, Credit, Rule } from '../schema/card.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import type { Merchant } from '../schema/merchant.ts'
 import type { TravelSite } from '../schema/travel-sites.ts'
@@ -298,11 +298,24 @@ export type OtherBooking = {
 // One line per card and rate over the other bookings where a card earns
 // more than the pick, in the site's order.
 export function otherBookingLines(
-  found: { other: OtherBooking; card: string; cardId: string; pct: number }[],
+  found: {
+    other: OtherBooking
+    card: string
+    cardId: string
+    rule: Rule | null | undefined
+    pct: number
+  }[],
 ): string[] {
+  const regularTravel = (rule: Rule | null | undefined) =>
+    rule?.match.categories?.includes('travel') === true &&
+    !rule.match.merchants?.length
+  const fallback = found.find(
+    (f) => f.other.site.what === ANYTHING_ELSE && regularTravel(f.rule),
+  )
   const groups = new Map<string, typeof found>()
   for (const f of found) {
-    const key = `${f.cardId} ${f.pct.toFixed(4)}`
+    const regular = fallback?.cardId === f.cardId && regularTravel(f.rule)
+    const key = `${f.cardId} ${f.pct.toFixed(4)}${regular ? ' travel' : ''}`
     groups.set(key, [...(groups.get(key) ?? []), f])
   }
   return [...groups.values()].flatMap((g) => {
@@ -313,6 +326,7 @@ export function otherBookingLines(
             g.map((f) => f.other.site),
             first.card,
             first.pct,
+            fallback !== undefined && g.includes(fallback),
           ),
         ]
       : []

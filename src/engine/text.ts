@@ -369,11 +369,16 @@ export const bookedAsKindsText = (
   bookings: Pick<TravelSite, 'site' | 'what' | 'prepaid'>[],
   card: string,
   returnPct: number,
+  regularTravel: boolean,
 ): string => {
   const whats = bookings.map(
     (b) => `${b.prepaid === true ? 'prepaid ' : ''}${b.what ?? 'it'}`,
   )
-  return `If you book ${listed(whats, 'or')} through ${bookings[0]?.site ?? ''}, ${card} earns ${pct(returnPct)}.`
+  const kinds = listed(whats, 'or')
+  const site = bookings[0]?.site ?? ''
+  return regularTravel
+    ? `For ${kinds} booked through ${site}, ${card} earns its regular ${pct(returnPct)} travel rate if the site accepts the card and bills the purchase as travel.`
+    : `If you book ${kinds} through ${site}, ${card} earns ${pct(returnPct)}.`
 }
 
 // A simulated spending line where a card took some of it through its own

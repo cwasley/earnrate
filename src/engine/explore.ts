@@ -695,7 +695,7 @@ export function exploreCards(
       ? {
           notes: [
             ...travelSiteNotes(catalog, merchant, open, bookedAs),
-            ...otherBookingNotes(open[0], others),
+            ...otherBookingNotes(catalog, open[0], others),
           ],
         }
       : {}),
@@ -729,6 +729,7 @@ function tieLeader(open: ExploreEntry[], others: OtherRanking[]): number {
 // earns more than the pick, or the best card earns another rate than the
 // headline's, so the lines never leave a kind to be read at the wrong rate.
 function otherBookingNotes(
+  catalog: Catalog,
   top: ExploreEntry | undefined,
   others: OtherRanking[],
 ): string[] {
@@ -751,6 +752,9 @@ function otherBookingNotes(
           other,
           card: shortCardName(lead.cardName),
           cardId: lead.cardId,
+          rule: catalog.cards
+            .find((c) => c.id === lead.cardId)
+            ?.rules.find((r) => r.id === lead.matchedRule),
           pct: lead.effectiveReturnPct,
         },
       ]
