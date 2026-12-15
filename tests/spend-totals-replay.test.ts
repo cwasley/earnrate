@@ -181,6 +181,13 @@ function advance({ live, high }: History, { today, prior = [], next }: Step) {
   const latest = Math.max(high, current)
   if (next) {
     if (
+      updated.some(
+        (c) =>
+          c.subscription &&
+          monthIndex(c.day) > high - 24 &&
+          c.capturedAtMs === next.capturedAtMs &&
+          c.sequence === next.sequence,
+      ) ||
       (monthIndex(next.day) > current && next.day !== prior[0]?.day) ||
       (next.subscription &&
         monthIndex(next.day) > latest - 24 &&
@@ -282,6 +289,11 @@ function generate(seed: number) {
     }
     if (claims.length) {
       const claim = pick(...claims)
+      if (monthIndex(claim.day) > history.high - 24) {
+        const retry = { ...claim, day: today, credits: {} }
+        delete retry.subscription
+        add({ today, next: retry })
+      }
       const missing = { ...claim, sequence: claim.sequence + 1000 }
       add({ today, prior: [missing] })
     }

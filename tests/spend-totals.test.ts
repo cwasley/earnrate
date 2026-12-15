@@ -296,6 +296,35 @@ describe('subscription order and retention', () => {
     expect(fold(saved, [], [other])).toEqual(fold(empty, [disney]))
   })
 
+  test('an ordinary retry cannot duplicate a subscription in storage or either batch order', () => {
+    const ordinary = item({
+      cardId: platinum,
+      kind: disney.kind,
+      spentCents: disney.spentCents,
+      capturedAtMs: disney.capturedAtMs,
+    })
+    const saved = fold(empty, [ordinary])
+    const corrected = fold(saved, [disney], [ordinary])
+    for (const today of ['2026-12-14', '2028-12-01']) {
+      expect(foldTotals(corrected, { today, replacement: [ordinary] })).toEqual(
+        {
+          ok: false,
+          problem: 'invalid',
+        },
+      )
+    }
+    for (const replacement of [
+      [ordinary, disney],
+      [disney, ordinary],
+    ])
+      expect(foldTotals(empty, { today, replacement })).toEqual({
+        ok: false,
+        problem: 'invalid',
+      })
+    expect(fold(corrected, [ordinary], [disney])).toEqual(saved)
+    expect(fold(corrected, [], [disney])).toEqual(emptyAt('2026-12'))
+  })
+
   test('a stale ordinary Undo cannot spend down a retained subscription', () => {
     const claim = entertainment('streaming', 2000, 1)
     const prior = item({ cardId: platinum, kind: claim.kind, spentCents: 1500 })

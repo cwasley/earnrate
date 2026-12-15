@@ -559,7 +559,14 @@ export function foldTotals(stored: unknown, change: Change): Result {
     }
   }
   const allMonths = [...months.values()]
-  if (!allocateClaims(allMonths, expired, { firstMonth }))
+  const remaining = allocateClaims(allMonths, expired, { firstMonth })
+  if (
+    !remaining ||
+    replacement.some(
+      (c) =>
+        !c.subscription && remaining.has(intake(c.capturedAtMs, c.sequence)),
+    )
+  )
     return { ok: false, problem: 'invalid' }
   totals.monthly = allMonths
     .filter((r) => r.month >= firstMonth)
