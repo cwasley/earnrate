@@ -314,12 +314,18 @@ function purchaseVariants(
     merchant.channel === 'in_store' &&
     merchant.merchantId !== null &&
     findMerchant(catalog, merchant.merchantId)?.online !== undefined
+  const atPump =
+    (merchant.category === 'gas' || merchant.category.startsWith('gas.')) &&
+    merchant.channel !== 'online' &&
+    purchase.payment !== 'paypal' &&
+    !assumedStore
   if (
     !purchase.channel &&
     (assumedStore || (!merchant.channel && purchase.payment !== 'paypal'))
   )
     for (const channel of ['online', 'in_store'] as const) {
-      if (merchant.channel === channel) continue
+      if (merchant.channel === channel || (atPump && channel === 'online'))
+        continue
       channels.push({
         apply: (s) => {
           if (
@@ -365,6 +371,7 @@ function purchaseVariants(
   const payments: Variant[] = []
   if (!purchase.payment)
     for (const payment of PaymentMethod.options) {
+      if (atPump && payment === 'paypal') continue
       // Unnamed methods match the original rules. PayPal also implies online.
       if (
         payment !== 'paypal' &&

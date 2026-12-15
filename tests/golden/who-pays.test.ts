@@ -1016,3 +1016,30 @@ test('a portal can lose a direct flight rate even if no card earns more through 
     compare(bill('flights through Citi Travel'), hyatt, rise).outcome,
   ).toBe('other')
 })
+
+test.each([
+  'Walmart Gas',
+  'Sam’s Club Gas',
+  'BJ’s Gas',
+  'Kroger fuel center',
+  'gas',
+])('%s does not imply an online PayPal checkout', (name) => {
+  const paypal = ['paypal-cashback-mastercard']
+  expect(compare(bill(name, { amount: 100 }), paypal, [active])).toMatchObject({
+    outcome: 'other',
+    delta: 0.5,
+    conditions: [],
+  })
+})
+
+test('an explicit app checkout keeps online methods available', () => {
+  const paypal = ['paypal-cashback-mastercard']
+  expectConditional(
+    compare(bill('Walmart Gas', { channel: 'online' }), paypal, [active]),
+    'payment',
+  )
+  expect(
+    compare(bill('Walmart Gas', { payment: 'paypal' }), paypal, [active])
+      .outcome,
+  ).toBe('local')
+})

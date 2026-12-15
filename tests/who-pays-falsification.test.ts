@@ -34,6 +34,8 @@ const places = [
   [
     'Costco Gas',
     'Walmart Gas',
+    'Sam’s Club Gas',
+    'BJ’s Gas',
     'Costco',
     'Costco in store',
     'Petco',
@@ -215,10 +217,25 @@ function resolveBill(random: Random, bill: WhoPaysBill) {
     p.country === 'ZZ' || (p.country === 'US' && at.place?.abroad)
       ? pick(random, ['FR', 'CA', 'MX'])
       : p.country
-  const payment = p.payment ?? pick(random, PaymentMethod.options)
   const store = at.merchantId ? findMerchant(catalog, at.merchantId) : null
-  const fixed =
-    at.channel === 'in_store' && store && store.online && !at.channelWords
+  const pump =
+    at.category.split('.')[0] === 'gas' &&
+    !store?.online &&
+    !at.channelWords &&
+    p.channel === null &&
+    at.channel !== 'online' &&
+    p.payment !== 'paypal'
+  const payment =
+    p.payment ??
+    pick(
+      random,
+      pump
+        ? PaymentMethod.options.filter((m) => m !== 'paypal')
+        : PaymentMethod.options,
+    )
+  const fixed = pump
+    ? 'in_store'
+    : at.channel === 'in_store' && store && store.online && !at.channelWords
       ? null
       : at.channel
   const channel =
