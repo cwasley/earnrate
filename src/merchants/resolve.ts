@@ -66,8 +66,10 @@ function lookup(index: Map<string, Merchant>, query: string): Found | null {
 // an alias also matches the start of a longer name, in installed iPhone
 // apps too.
 const WHOLE_NAMES: Record<string, string> = {
+  'b&h': 'bh-photo',
   budget: 'budget',
   national: 'national-car-rental',
+  youtube: 'youtube-premium',
 }
 
 // Gas stations run by stores code differently from regular gas stations, and

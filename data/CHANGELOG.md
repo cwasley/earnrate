@@ -2,6 +2,20 @@
 
 Every change to card rules, merchants, categories or currencies under `data/`. Bump `data/VERSION` (`YYYY.MM.DD`, plus `.N` for a second release on the same day) and add a section here in the same commit, with the same release's entries in `data/changes.yaml` (the structured record, each change tagged by cause). Each row cites the issuer page the new value came from.
 
+## 2026.12.15
+
+Twelve stores earnrate took for unknown stores are now known by name, and two names find stores it already knows. Answers had ranked cards for each as "other", so a card's bonus there never showed.
+
+- Software and cloud services (`software`), like Amazon Web Services: Cloudflare (`cloudflare`), Namecheap (`namecheap`) and Replicate (`replicate`).
+- Electronics: B&H Photo (`bh-photo`, also "B&H"), and dbrand (`dbrand`) and Nomad Goods (`nomad-goods`), which sell phone cases and accessories online and say they may not count as an electronics store. Bare "Nomad" isn't a name for Nomad Goods, since it also starts other names, such as the NoMad hotels.
+- Clothing: Bonobos (`bonobos`) and Dansko (`dansko`).
+- Online shopping: TikTok Shop (`tiktok-shop`). Bare "TikTok" isn't a name for it, since TikTok also sells ads.
+- Fast food: Joe & The Juice (`joe-and-the-juice`), as Starbucks is.
+- Entertainment: Eventbrite (`eventbrite`), as Ticketmaster is.
+- Government services: the California DMV (`california-dmv`, also "CA DMV"). Bare "DMV" already found the category.
+
+"Tesla Supercharging" finds Tesla Supercharger (`tesla-supercharger`), and "YouTube" alone finds YouTube Premium (`youtube-premium`); YouTube TV and YouTube Music Premium keep their own names. No rate, credit or offer changed.
+
 ## 2026.12.14.7
 
 Eighteen more Amex credits no longer count on a purchase outside the U.S., each listed in `data/perks.yaml`'s `us_only_credits` with a quote from the card's own terms page, read in Chrome:
