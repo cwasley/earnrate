@@ -573,7 +573,15 @@ export function changeLanded(
   switch (op.tool) {
     case 'import_wallet':
       return false
-    case 'restore_card':
+    case 'restore_card': {
+      const expected = applyLocally(catalog, before, op, today)
+      if (!expected.ok) return false
+      const restored = expected.wallet.cards.find(
+        (c) => c.id === op.input.cardId,
+      )
+      const actual = after.cards.find((c) => c.id === op.input.cardId)
+      return restored !== undefined && !differs(restored, actual)
+    }
     case 'add_card':
       return holds(after, op.input.cardId) && !holds(before, op.input.cardId)
     case 'remove_card':

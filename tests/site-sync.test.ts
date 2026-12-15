@@ -825,6 +825,48 @@ describe('a change whose answer was lost', () => {
   const landed = (after: Wallet, op: Parameters<typeof changeLanded>[3]) =>
     changeLanded(catalog, before, after, op, TODAY)
 
+  test('only a matching restore counts when another writer added the same card', () => {
+    const id = 'capital-one-savor'
+    const bonus = {
+      opened: '2026-10-01',
+      spent: 0,
+      spend: 500,
+      by: '2027-01-01',
+      dollars: 10,
+    }
+    const held = WalletCardSchema.parse({
+      id,
+      added: '2026-10-02',
+      checkout_label: 'Savor',
+      bonus,
+    })
+    const op = restoreOp(catalog, held, TODAY)
+    const restored = run(before, [op])
+    expect(landed(restored, op)).toBe(true)
+    expect(
+      landed(
+        run(restored, [membershipsOp(['costco']), addOp('apple-card')]),
+        op,
+      ),
+    ).toBe(true)
+    expect(landed(run(before, [addOp(id)]), op)).toBe(false)
+    for (const change of [
+      { bonus: undefined },
+      { bonus: { ...bonus, dollars: 200 } },
+      { bonus: { ...bonus, spent: 1 } },
+      { bonus: { ...bonus, by: '2027-02-01' } },
+      { bonus: { ...bonus, spend: 600 } },
+      { added: TODAY },
+      { checkout_label: 'Other' },
+    ]) {
+      const competing = WalletCardSchema.parse({ ...held, ...change })
+      expect(
+        landed({ ...before, cards: [...before.cards, competing] }, op),
+      ).toBe(false)
+    }
+    expect(changeLanded(catalog, restored, restored, op, TODAY)).toBe(false)
+  })
+
   test('an added card is there, or not', () => {
     const both = walletWith('amex-gold', 'citi-double-cash')
     expect(landed(both, addOp('citi-double-cash'))).toBe(true)
