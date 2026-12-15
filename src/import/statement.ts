@@ -54,6 +54,7 @@ export function descriptorNames(description: string): string[] {
   const cleaned = cleanDescriptor(description)
   const head = cleaned.split('*')[0]?.trim() ?? ''
   const bases = [cleaned, head].filter((b) => b !== '')
+  if (/^\s*google\s*\*/i.test(description)) bases.unshift(description)
   const variants = bases.flatMap((base) => {
     const joined = base.replace(SPLIT_POSSESSIVE, '$1S')
     const cut = joined.replace(STORE_NUMBER_ON, '')
