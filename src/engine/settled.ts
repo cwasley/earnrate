@@ -277,13 +277,21 @@ function amountVariants(
   }))
 }
 
-function explicitPump(purchase: Purchase, merchant: MerchantResolution) {
-  // The resolver can split "at the pump" off as a place, just like "in Short Pump".
-  const words = normalizeMerchantName(purchase.merchant)
+function explicitPump({ catalog, purchase, merchant }: Scenario) {
+  if (!merchant.merchantId) return false
+  // A slash can introduce an app order. Merchant normalization drops URL paths.
+  const words = normalizeMerchantName(purchase.merchant.replaceAll('/', ' '))
+  const name =
+    /^(.+?) (?:(?:pay(?:ing)? )?at (?:the )?)?(?:(?:gas|fuel) )?pumps?(?: ?\d+)?$/.exec(
+      words,
+    )?.[1]
+  if (!name) return false
+  const store = findMerchant(catalog, merchant.merchantId)
   return (
-    !/\b(?:app|online)\b/.test(words) &&
-    (/\b(?:at (?:the )?|gas |fuel )pumps?\b|\bpump ?\d+\b/.test(words) ||
-      /\bpumps?$/.test(normalizeMerchantName(merchant.input)))
+    store &&
+    [store.name, ...store.aliases].some(
+      (key) => normalizeMerchantName(key) === name,
+    )
   )
 }
 
@@ -329,7 +337,7 @@ function purchaseVariants(
     (merchant.category === 'gas' || merchant.category.startsWith('gas.')) &&
     (merchant.channel === 'in_store' ||
       !merchant.ambiguity ||
-      explicitPump(purchase, merchant)) &&
+      explicitPump(base)) &&
     merchant.channel !== 'online' &&
     purchase.payment !== 'paypal' &&
     !assumedStore
