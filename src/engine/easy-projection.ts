@@ -10,6 +10,7 @@ import {
   paidMemberships,
 } from './memberships.ts'
 import { rotationGap } from './rotation.ts'
+import { needsAnniversary } from './setup.ts'
 import {
   simulateWallet,
   withCurrentPicks,
@@ -74,6 +75,10 @@ export function easyProjection(
       const holding: WalletCard = original
         ? { ...withCurrentPicks(card, original, start), cap_usage: {} }
         : { id: card.id, activated: [], cap_usage: {} }
+      // Without a period key, the simulator never books cardmember-year spend.
+      const assumedAnniversary =
+        holding.anniversary === undefined && needsAnniversary(card)
+      if (assumedAnniversary) holding.anniversary = start.slice(5)
       const rotationGaps = [
         ...new Set(
           dates
@@ -85,7 +90,7 @@ export function easyProjection(
         !card.only_at &&
         card.network !== 'store' &&
         countsAt(catalog, card.currency, [])
-      return [{ card, holding, rotationGaps, canDefault }]
+      return [{ card, holding, assumedAnniversary, rotationGaps, canDefault }]
     })
     .sort((a, b) => a.card.id.localeCompare(b.card.id))
   const wallet: Wallet = {

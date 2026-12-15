@@ -211,6 +211,31 @@ describe('Easy projection', () => {
     expect(lines[1]?.direct).toBeUndefined()
   })
 
+  test('counts one cardmember-year cap even without a saved anniversary', () => {
+    const id = 'pnc-cash-rewards-visa'
+    const options = {
+      start: '2027-01-01',
+      lines: [category('gas', 800)],
+      ids: [id],
+    }
+    const dated = WalletSchema.parse({ cards: [{ id, anniversary: '01-01' }] })
+    const expected = easyAllocations(
+      easyProjection(catalog, dated, options),
+      id,
+      'default',
+    )
+    expect(expected?.at(-1)).toMatchObject({
+      best: { rule: null },
+      booking: { period: '2027' },
+    })
+    for (const owner of [wallet(id), wallet()]) {
+      const p = easyProjection(catalog, owner, options)
+      expect(p.candidates[0]?.assumedAnniversary).toBe(true)
+      expect(easyAllocations(p, id, 'default')).toEqual(expected)
+      expect(owner.cards[0]?.anniversary).toBeUndefined()
+    }
+  })
+
   test('uses only actual activations, resets cap usage and flags missing quarters', async () => {
     const partial = await loadCatalog()
     const card = partial.cards.find((c) => c.id === flex)
