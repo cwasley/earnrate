@@ -654,7 +654,8 @@ describe('wallet setup', () => {
     })
     expect(await backend.read()).toBeNull()
     const after = await client.callTool({ name: 'list_wallet', arguments: {} })
-    expect(text(after)).toMatch(/saved wallet has no cards yet/)
+    expect(text(after)).toContain('Your saved wallet has no cards yet.')
+    expect(text(after)).not.toMatch(/the user|search_cards|add_card/i)
     const stale = await client.callTool({
       name: 'delete_wallet',
       arguments: { confirm: true, cards: 1 },
@@ -731,9 +732,10 @@ describe('wallet setup', () => {
 
     const before = await client.callTool({ name: 'list_wallet', arguments: {} })
     expect(before.isError).toBeFalsy()
-    expect(text(before)).toMatch(
-      /no saved wallet yet.*search_cards.*add_card/is,
-    )
+    expect(text(before)).toContain(`There's no saved wallet yet (${file}).`)
+    expect(text(before)).toContain('every card, or just the cards you name')
+    expect(text(before)).toContain('ask to save your cards')
+    expect(text(before)).not.toMatch(/the user|search_cards|add_card/i)
     expect(before.structuredContent).toEqual({
       memberships: [],
       membershipNames: [],
@@ -1330,6 +1332,9 @@ describe('wallet setup', () => {
     expect(text(best)).toMatch(/With your Amazon Prime/)
     const listed = await client.callTool({ name: 'list_wallet', arguments: {} })
     expect(text(listed)).toMatch(/has no cards yet/)
+    expect(text(listed)).not.toMatch(
+      /no saved wallet yet|the user|search_cards|add_card/i,
+    )
     expect(text(listed)).toMatch(
       /Memberships: Amazon Prime\.\n[^]*\nids: memberships amazon-prime$/,
     )
