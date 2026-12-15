@@ -268,6 +268,7 @@ function checksum(value: unknown) {
 
 function valid(p: EasyProjection) {
   const { catalog, wallet } = p
+  const currencies = new Set(catalog.currencies.map((c) => c.id))
   return (
     p.scope === 'catalog' &&
     !wallet.cards.length &&
@@ -278,9 +279,11 @@ function valid(p: EasyProjection) {
       catalog.memberships.some((m) => m.id === id),
     ) &&
     new Set(catalog.cards.map((c) => c.id)).size === catalog.cards.length &&
+    currencies.size === catalog.currencies.length &&
     p.candidates.every(
       ({ card }) =>
-        catalog.currencies.some((c) => c.id === card.currency) &&
+        currencies.has(card.currency) &&
+        (!card.pools_into || currencies.has(card.pools_into.currency)) &&
         (card.annual_fee === undefined ||
           (Number.isFinite(card.annual_fee) && card.annual_fee >= 0)),
     )

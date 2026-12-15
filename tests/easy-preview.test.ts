@@ -118,11 +118,13 @@ function compare(source: Catalog, input = options, wallet = owner) {
   const full = easyMode(source, wallet, input).preview
   if (!expected || full?.status !== 'complete')
     throw new Error('Expected a winner')
-  expect(easyPreview(p, context)).toMatchObject({
-    status: 'complete',
-    mapping: expected.mapping,
-    earned: expect.closeTo(expected.earned, 9),
+  const scored = easyPreview(p, {
+    ...context,
+    savedMemberships: wallet.memberships,
   })
+  if (scored.status !== 'complete') throw new Error('Expected a complete score')
+  expect(scored.mapping).toEqual(expected.mapping)
+  expect(scored.earned).toBeCloseTo(expected.earned, 9)
   expect(full.plan.mapping).toEqual(expected.mapping)
   expect(full.plan.earned).toBeCloseTo(expected.earned, 9)
   expect(full.fees).toBe(expected.fees)
@@ -418,6 +420,24 @@ describe('catalog scope', () => {
     expect({ source, input, wallet }).toEqual(before)
   })
 
+  test('rejects duplicate currency IDs before scoring any batch', () => {
+    const source = fixture(flat('a', 2), flat('b', 1))
+    const cash = source.currencies.find((c) => c.id === 'cash')
+    if (!cash) throw new Error('Expected cash')
+    const duplicate = { ...cash, value_cents: 5 }
+    for (const currencies of [
+      [duplicate, ...source.currencies],
+      [...source.currencies, duplicate],
+    ]) {
+      const broken = { ...source, currencies }
+      const invalid = { status: 'unavailable', reason: 'invalid-data' }
+      expect(easyMode(broken, owner, options).preview).toMatchObject(invalid)
+      expect(
+        easyMode(broken, owner, options, { from: 0, to: 1 }).preview,
+      ).toMatchObject(invalid)
+    }
+  })
+
   test('does not widen restrictions, invent spending or treat a broken wallet as empty', () => {
     const source = fixture(flat('one', 2), {
       ...product('amazon-store-card'),
@@ -456,6 +476,12 @@ describe('catalog scope', () => {
     for (const broken of [
       fixture(flat('a', 2), flat('a', 3)),
       fixture(flat('a', 1, { currency: 'missing' })),
+      fixture(
+        flat('a', 1, {
+          pools_into: { currency: 'missing', when_wallet_has: ['b'] },
+        }),
+        flat('b', 2),
+      ),
     ]) {
       expect(easyMode(broken, owner, options).preview).toMatchObject({
         status: 'unavailable',
