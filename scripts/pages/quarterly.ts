@@ -288,15 +288,16 @@ function activateButton(
   rules: Rule[],
   page: string,
 ): string {
-  const opens = rules.some(
-    (r) => r.activate_from !== undefined && r.activate_from > ctx.today,
+  const open = rules.filter(
+    (r) =>
+      r.requires?.activation === true &&
+      (r.activate_from === undefined || r.activate_from <= ctx.today) &&
+      (r.activate_by === undefined || r.activate_by >= ctx.today),
   )
-  const by = rules
-    .map((r) => r.activate_by)
-    .filter((d) => d !== undefined && d >= ctx.today)
-    .sort()[0]
+  if (open.length === 0) return ''
+  const by = open.flatMap((r) => r.activate_by ?? []).sort()[0]
   const label =
-    by !== undefined && !opens
+    by !== undefined
       ? `Activate by ${shortDate(by)}`
       : `Activate with ${issuer}`
   return `<a class="button" href="${esc(page)}" rel="nofollow noopener">${esc(label)}</a>`

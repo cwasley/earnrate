@@ -1578,11 +1578,15 @@ describe('the built static pages', () => {
     )
     for (const rule of flex?.rules ?? []) {
       if (rule.requires?.activation !== true) continue
-      if (rule.activate_from !== undefined && rule.activate_from > today)
+      if (rule.activate_by !== undefined && rule.activate_by < today)
         expect(html, rule.id).toContain(
-          `Activate it with Chase starting ${shortDate(rule.activate_from)}`,
+          `Only if you activated the bonus with Chase by ${shortDate(rule.activate_by)}`,
         )
-      if (rule.activate_by !== undefined && rule.activate_by >= today)
+      else if (rule.activate_from && rule.activate_by)
+        expect(html, rule.id).toContain(
+          `Requires activation with Chase between ${shortDate(rule.activate_from)} and ${shortDate(rule.activate_by)}`,
+        )
+      else if (rule.activate_by)
         expect(html, rule.id).toContain(`by ${shortDate(rule.activate_by)}`)
     }
   })
@@ -1887,6 +1891,26 @@ describe('quarterly pages', () => {
             expect(html).toContain(esc(quoteText(e.quote)))
         }
       }
+    }
+  })
+
+  test('the activation button appears only during the window, including the deadline', () => {
+    for (const date of ['2026-12-14', '2026-12-15']) {
+      const dated = quarterlyPages(
+        pageContext(catalog, { today: date, dataVersion: 'test' }),
+        { category: () => null, merchant: () => null },
+        () => date,
+      )
+      const q4 = dated.find((p) => p.path === '/quarterly/2026-q4')?.html
+      const q1 = dated.find((p) => p.path === '/quarterly/2027-q1')?.html
+      expect(q4).not.toContain('>Activate with Chase</a>')
+      expect(q1).not.toContain('>Activate with Chase</a>')
+      expect(q4?.includes('>Activate by Dec 14, 2026</a>')).toBe(
+        date === '2026-12-14',
+      )
+      expect(q1?.includes('>Activate by Mar 14, 2027</a>')).toBe(
+        date === '2026-12-15',
+      )
     }
   })
 

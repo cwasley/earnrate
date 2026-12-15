@@ -39,7 +39,7 @@ export function pageContext(
     // format the pages give every other date.
     dayWords: shortDate,
     thisQuarter: quarterYear(options.today),
-    ...cardText(catalog),
+    ...cardText(catalog, () => options.today),
     ...pageKit(catalog, { dataVersion: options.dataVersion, todayWords }),
     ...ruleKit(catalog, options.today),
     ...checkKit(catalog),
