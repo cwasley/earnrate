@@ -291,12 +291,12 @@ test('every three-step comparison and spending path keeps the golden wallet amou
         ...(v.against?.options.map((o) => ({ against: o.id })) ?? []),
         ...(v.tap?.options.map((o) => ({ level: o.id })) ?? []),
       ]
-      options.forEach((option, index) =>
+      options.forEach((option, index) => {
         walk({ ...expected, ...option }, section.choose(index), [
           ...path,
           'against' in option ? option.against : option.level,
-        ]),
-      )
+        ])
+      })
     }
     walk({}, {}, [])
   }

@@ -11,6 +11,47 @@ import { wholeDollars } from '../../src/engine/text.ts'
 import { feeBar, feeLegend, type FeeBarRow } from '../../src/format/fee-bar.ts'
 import { Check } from '../app/QuickCards.tsx'
 
+function activeSpending(
+  basis: FeeCheckBasis,
+  requested: FeeCheckLevelId | undefined,
+  fixed: boolean,
+) {
+  const level =
+    basis.levels.find((l) => l.id === requested) ??
+    basis.levels.find((l) => l.id === basis.tap.level)
+  if (!level) throw new Error('Missing fee level')
+  const base = basis.counted.baseline.find((line) =>
+    line.startsWith('The spending is '),
+  )
+  const source = base?.includes('a typical month')
+    ? 'Typical'
+    : fixed
+      ? 'Reported'
+      : 'Your'
+  const amount = /\$[\d,]*\d/
+  const monthly = (basis.tap.kind === 'spending' ? level.short : base)?.match(
+    amount,
+  )?.[0]
+  const multiplier =
+    level.id === 'less' ? 'Half' : level.id === 'more' ? 'Twice' : null
+  const label = multiplier ? `${multiplier} ${source.toLowerCase()}` : source
+  return {
+    level: level.id,
+    note: monthly ? `${label} spending · ${monthly}/month` : null,
+    counted: (lines: string[]) =>
+      lines.flatMap((line) => {
+        if (multiplier && line.startsWith('Less and More ')) return []
+        if (!monthly || !line.startsWith('The spending is ')) return line
+        if (multiplier)
+          return `${label} spending is about ${monthly} a month, the same every month.`
+        const description = line.replace(amount, monthly)
+        return fixed
+          ? description.replace('The spending is yours,', 'The spending is')
+          : description
+      }),
+  }
+}
+
 // These choices never write to the wallet. Shared reports keep the
 // baseline comparison and the sender's credit marks.
 export function FeeCheck({
@@ -28,26 +69,18 @@ export function FeeCheck({
     fixed ? 'baseline' : opensOn,
   )
   const [picked, setPicked] = useState<string[] | undefined>(undefined)
-  const view = useMemo(
-    () => feeCheckView(basis, { level, against, picked }),
-    [basis, level, against, picked],
-  )
-  const v = fixed ? sharedView(view) : view
+  const { v, note } = useMemo(() => {
+    const spending = activeSpending(basis, level, fixed)
+    const view = feeCheckView(basis, { level: spending.level, against, picked })
+    return {
+      v: {
+        ...(fixed ? sharedView(view) : view),
+        counted: spending.counted(view.counted),
+      },
+      note: view.tap?.kind === 'spending' ? null : spending.note,
+    }
+  }, [basis, level, against, picked, fixed])
   const chosen = v.credits?.tiles.filter((t) => t.picked).map((t) => t.id)
-  const spending =
-    v.tap?.kind === 'spending'
-      ? undefined
-      : v.counted.find((line) => line.startsWith('The spending is '))
-  const activeSpending =
-    spending && basis.tap.kind === 'spending'
-      ? basis.levels.find((l) => l.id === level)?.short
-      : undefined
-  const monthly = (activeSpending ?? spending)?.match(/\$[\d,]*\d/)?.[0]
-  const source = spending?.includes('a typical month')
-    ? 'Typical'
-    : fixed
-      ? 'Reported'
-      : 'Your'
   const memberships = basis.credits.flatMap(({ id, name, membership }) =>
     membership === null
       ? []
@@ -93,11 +126,7 @@ export function FeeCheck({
           </div>
         ))}
         <Top v={v} />
-        {monthly ? (
-          <p class="fee-note">
-            {source} spending · {monthly}/month
-          </p>
-        ) : null}
+        {note ? <p class="fee-note">{note}</p> : null}
         {v.tap === null ? null : (
           <div class="fee-tap">
             <div class="fee-ask" aria-hidden="true">
@@ -176,9 +205,6 @@ export function FeeCheck({
 function sharedView(v: FeeCheckView): FeeCheckView {
   return {
     ...v,
-    counted: v.counted.map((line) =>
-      line.replace('The spending is yours,', 'The spending is'),
-    ),
     tap:
       v.tap?.kind === 'spending'
         ? {
