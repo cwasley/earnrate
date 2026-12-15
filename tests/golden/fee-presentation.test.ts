@@ -164,6 +164,12 @@ function checkRender(
     ...bar.earns.segments.map((s) => `${s.kind} ${String(s.width)}%`),
     `fee ${String(bar.fee.width)}%`,
   ])
+  expect(blocks.get('fee-headline'), where).toEqual([v.headline])
+  const order = ['fee-headline', 'fee-bars', 'fee-result']
+  expect(
+    [...blocks.keys()].filter((key) => order.includes(key)),
+    where,
+  ).toEqual(order)
   expect(blocks.get('fee-result'), where).toEqual([
     v.zero?.note ?? `${v.result} ${v.resultNote}`,
   ])

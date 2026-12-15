@@ -202,16 +202,7 @@ function Top({ v }: { v: FeeCheckView }) {
     .join(', ')
   return (
     <>
-      {v.zero === null ? null : <p class="fee-headline">{v.zero.line}</p>}
-      {v.zero === null ? (
-        <p class="fee-result" data-kind={v.kind}>
-          <strong>{v.result}</strong> {v.resultNote}
-        </p>
-      ) : (
-        <p class="fee-result" data-kind="zero">
-          {v.zero.note}
-        </p>
-      )}
+      <p class="fee-headline">{v.headline}</p>
       <div role="img" aria-label={spoken}>
         <div class="fee-bars" aria-hidden="true">
           <div>
@@ -247,6 +238,15 @@ function Top({ v }: { v: FeeCheckView }) {
           </ul>
         )}
       </div>
+      {v.zero === null ? (
+        <p class="fee-result" data-kind={v.kind}>
+          <strong>{v.result}</strong> {v.resultNote}
+        </p>
+      ) : (
+        <p class="fee-result" data-kind="zero">
+          {v.zero.note}
+        </p>
+      )}
       {v.ifMarkedLine === null ? null : (
         <ul class="fee-legend">
           <li>
