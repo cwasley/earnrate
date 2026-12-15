@@ -4,10 +4,9 @@ import { expect, it } from 'vitest'
 import { readLazyPanels } from '../src/sources/fetch.ts'
 
 it('reads each newly rendered panel before the next one replaces it', async () => {
-  // Only the build job installs Playwright's Chromium. Test runners ship Chrome.
-  const browser = await chromium.launch(
-    process.env.GITHUB_ACTIONS === 'true' ? { channel: 'chrome' } : {},
-  )
+  const browser = await chromium
+    .launch()
+    .catch(() => chromium.launch({ channel: 'chrome' }))
   try {
     const page = await browser.newPage()
     await page.setContent(
