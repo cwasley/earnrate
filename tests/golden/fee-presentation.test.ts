@@ -7,6 +7,7 @@ import {
 } from '../../ios/engine/entry.ts'
 import { additionText, additionTo } from '../../src/engine/card-vs-card.ts'
 import {
+  FEE_CHECK_LINE_MAX,
   feeCheckBasis,
   feeCheckView,
   hasFeeCheck,
@@ -79,15 +80,18 @@ function render(basis: FeeCheckBasis, selection: Selection, fixed = false) {
   const checked: boolean[] = []
   const pressed: boolean[] = []
   const blocks = new Map<string, string[]>()
-  function visit(node: Child): string {
-    if (Array.isArray(node)) return node.map(visit).join('')
+  const notes: string[] = []
+  function visit(node: Child, folded = false): string {
+    if (Array.isArray(node))
+      return node.map((child) => visit(child, folded)).join('')
     if (node == null || typeof node === 'boolean') return ''
     if (typeof node !== 'object') return String(node)
     const { type, props } = node
-    if (typeof type === 'function') return visit(type(props))
+    if (typeof type === 'function') return visit(type(props), folded)
     if (props.checked !== undefined) checked.push(props.checked)
     if (props['aria-pressed'] !== undefined) pressed.push(props['aria-pressed'])
-    const text = visit(props.children)
+    const text = visit(props.children, folded || type === 'details')
+    if (!folded && props.class === 'fee-note') notes.push(text)
     const key = props.class ?? type
     const list = blocks.get(key) ?? []
     list.push(text)
@@ -97,7 +101,7 @@ function render(basis: FeeCheckBasis, selection: Selection, fixed = false) {
     return text
   }
   const text = visit(FeeCheck({ basis, fixed })).replaceAll('‑', '-')
-  return { bars, checked, pressed, blocks, text }
+  return { bars, checked, pressed, blocks, text, notes }
 }
 
 test.each(['chase-southwest-priority', 'amex-gold'])(
@@ -118,6 +122,8 @@ test.each(['chase-southwest-priority', 'amex-gold'])(
     const shared = render(basis, {}, true)
     expect(shared.text).not.toMatch(/yours|how much do you spend/i)
     expect(shared.text).toContain('$500 a month')
+    if (basis.tap.kind === 'brand')
+      expect(shared.notes).toContain('Reported spending · $500/month')
     expect(render(basis, {}).text).toContain('The spending is yours')
   },
 )
@@ -128,7 +134,31 @@ function checkRender(
   v: FeeCheckView,
   where: string,
 ) {
-  const { bars, checked, pressed, blocks, text } = render(basis, selection)
+  const { bars, checked, pressed, blocks, text, notes } = render(
+    basis,
+    selection,
+  )
+  expect(
+    notes.filter((line) => line.length > FEE_CHECK_LINE_MAX),
+    where,
+  ).toEqual([])
+  if (
+    v.tap?.kind !== 'spending' &&
+    v.counted.some((line) => line.startsWith('The spending is a typical'))
+  )
+    expect(notes, where).toContain('Typical spending · $1,990/month')
+  for (const credit of basis.credits) {
+    if (!credit.membership) continue
+    const included = v.credits?.tiles.some(
+      (t) => t.id === credit.id && t.picked,
+    )
+    expect(notes, where).toContain(
+      `${credit.membership} costs extra after the trial.`,
+    )
+    expect(notes, where).toContain(
+      `${credit.name} credit ${included ? 'included' : 'excluded'}.`,
+    )
+  }
   const bar = feeBar(v)
   expect(bars, where).toEqual([
     ...bar.earns.segments.map((s) => `${s.kind} ${String(s.width)}%`),

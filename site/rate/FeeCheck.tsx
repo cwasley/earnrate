@@ -38,6 +38,17 @@ export function FeeCheck({
     v.tap?.kind === 'spending'
       ? undefined
       : v.counted.find((line) => line.startsWith('The spending is '))
+  const monthly = spending?.match(/\$[\d,]*\d/)?.[0]
+  const source = spending?.includes('a typical month')
+    ? 'Typical'
+    : fixed
+      ? 'Reported'
+      : 'Your'
+  const memberships = basis.credits.flatMap(({ id, name, membership }) =>
+    membership === null
+      ? []
+      : [{ id, name, membership, included: chosen?.includes(id) }],
+  )
   const assumed = !basis.held && (chosen?.length ?? 0) > 0
   return (
     <>
@@ -69,16 +80,20 @@ export function FeeCheck({
         {assumed ? (
           <p class="fee-note">Assumes you use the selected credits.</p>
         ) : null}
-        {basis.credits.map((c) =>
-          c.membership === null ? null : (
-            <p key={c.id} class="fee-note">
-              {c.name} requires paid {c.membership} after the trial.
-              {chosen?.includes(c.id) ? '' : ' This credit is excluded.'}
+        {memberships.map((c) => (
+          <div key={c.id}>
+            <p class="fee-note">
+              {c.name} credit {c.included ? 'included' : 'excluded'}.
             </p>
-          ),
-        )}
+            <p class="fee-note">{c.membership} costs extra after the trial.</p>
+          </div>
+        ))}
         <Top v={v} />
-        {spending ? <p class="fee-note">{spending}</p> : null}
+        {monthly ? (
+          <p class="fee-note">
+            {source} spending · {monthly}/month
+          </p>
+        ) : null}
         {v.tap === null ? null : (
           <div class="fee-tap">
             <div class="fee-ask" aria-hidden="true">
@@ -138,7 +153,17 @@ export function FeeCheck({
             </ul>
           </details>
         )}
-        <Calculation v={v} spending={spending} />
+        <Calculation
+          v={v}
+          memberships={
+            basis.held
+              ? memberships.map(
+                  (c) =>
+                    `${c.name} requires paid ${c.membership} after the trial.${c.included ? '' : ' This credit is excluded.'}`,
+                )
+              : []
+          }
+        />
       </div>
     </>
   )
@@ -244,10 +269,10 @@ function BarHead({ row }: { row: FeeBarRow }) {
 
 function Calculation({
   v,
-  spending,
+  memberships,
 }: {
   v: FeeCheckView
-  spending: string | undefined
+  memberships: string[]
 }) {
   return (
     <details class="fee-more">
@@ -265,13 +290,11 @@ function Calculation({
           </div>
         ))}
       </dl>
-      {v.counted
-        .filter((line) => line !== spending)
-        .map((line) => (
-          <p class="fee-note" key={line}>
-            {line}
-          </p>
-        ))}
+      {[...v.counted, ...memberships].map((line) => (
+        <p class="fee-note" key={line}>
+          {line}
+        </p>
+      ))}
       <Perks v={v} />
     </details>
   )
