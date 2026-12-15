@@ -228,22 +228,32 @@ export function heldToInput(
   if (held.opened) input.opened = held.opened
   if (held.activated.length > 0) input.activated = held.activated
   if (held.enrolled && held.enrolled.length > 0) input.enrolled = held.enrolled
+  const card = catalog.cards.find((c) => c.id === held.id)
   if (held.bonus) {
     const { opened, spent, spend, by, points, dollars, met } = held.bonus
+    const offer = card?.welcome_offer
+    // Only published offers can have a zero target. Sending their reward
+    // explicitly would turn it into a personal override.
+    const publishedZero = offer?.spend === 0 && (spend ?? 0) === 0
     input.bonus = {
       opened,
       spent,
-      ...(spend === undefined ? {} : { spend }),
       ...(by === undefined ? {} : { by }),
-      ...(points === undefined ? {} : { points }),
-      ...(dollars === undefined ? {} : { dollars }),
       ...(met === undefined ? {} : { met }),
+    }
+    if (!publishedZero && spend !== undefined) input.bonus.spend = spend
+    if (
+      !publishedZero ||
+      points !== offer.points ||
+      dollars !== offer.dollars
+    ) {
+      if (points !== undefined) input.bonus.points = points
+      if (dollars !== undefined) input.bonus.dollars = dollars
     }
   }
   if (held.bonus_received !== undefined)
     input.bonusReceived =
       held.bonus_received === false ? 'none' : held.bonus_received
-  const card = catalog.cards.find((c) => c.id === held.id)
   if (!card) return input
   const anniversary = held.anniversary ?? null
   const now = (period: Parameters<typeof periodKey>[0]) =>

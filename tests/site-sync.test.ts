@@ -12,7 +12,7 @@ import {
 import { loadCatalog } from '../src/data/load.ts'
 import { JsonWalletStore } from '../src/data/store.ts'
 import { walletApi } from '../src/mcp/wallet-api.ts'
-import type { Wallet } from '../src/schema/wallet.ts'
+import { WalletSchema, type Wallet } from '../src/schema/wallet.ts'
 import { SYNC_HEADER } from '../site/api.ts'
 import {
   addOp,
@@ -224,6 +224,27 @@ describe('combining two wallets', () => {
     const later = heldToInput(catalog, held, nextQuarter)
     expect(later.picks).toBeUndefined()
     expect(later.capSpent).toBeUndefined()
+  })
+
+  test('Undo and synced Combine restore a published zero-spend reward', async () => {
+    const id = 'chase-prime-visa'
+    const bonus = { opened: '2026-09-01', dollars: 200 }
+    const [held] = WalletSchema.parse({ cards: [{ id, bonus }] }).cards
+    if (!held) throw new Error('no card')
+    const restored = run(null, [restoreOp(catalog, held, TODAY)])
+    expect(restored.cards[0]?.bonus).toMatchObject({ ...bonus, spend: 0 })
+
+    const store = new JsonWalletStore(
+      catalog,
+      memoryBackend(),
+      'your saved wallet',
+    )
+    const api = walletApi({ catalog, store, today: () => TODAY })
+    for (const op of combineOps(catalog, walletWith(), restored, TODAY))
+      expect((await api.change(op)).status).toBe(200)
+    expect((await store.load())?.cards[0]?.bonus).toStrictEqual(
+      restored.cards[0]?.bonus,
+    )
   })
 
   test.each([
