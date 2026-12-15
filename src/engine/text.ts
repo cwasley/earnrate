@@ -20,7 +20,12 @@ import {
 import { HALF_CENT } from './compare.ts'
 import { singleMcc } from './evaluate.ts'
 import { currentPeriodEnd, daysBetween, periodKey } from './periods.ts'
-import type { Channel, Confidence, MerchantResolution } from './types.ts'
+import type {
+  Channel,
+  Confidence,
+  MerchantResolution,
+  RankedCard,
+} from './types.ts'
 
 // The site's and the iPhone app's card settings name this date, which
 // people pick there: no answer asks for it in a typed format.
@@ -1991,6 +1996,24 @@ export function allChargeAbroadText(fee: number, net: number): string {
   return pct(net) === '0%'
     ? `${lead} about breaks even, and no other card here does better.`
     : `${lead} nets the most: ${pct(net)} of what you spend.`
+}
+
+export function brandOnlyAbroadText(
+  catalog: Catalog,
+  pick: RankedCard | undefined,
+  ranked: readonly RankedCard[],
+): string | null {
+  if (!pick?.brandOnly || pick.foreignFee !== null) return null
+  const other = ranked.find((r) => !r.brandOnly)
+  if (!other?.foreignFee || !costsBelowZero(other.effectiveReturnPct))
+    return null
+  // An assumed fee affects ranking but isn't a fee the bank has confirmed.
+  const fee = catalog.cards.find(
+    (c) => c.id === other.cardId,
+  )?.foreign_transaction_fee
+  if (!fee) return null
+  const name = other.checkoutLabel ?? shortCardName(other.cardName)
+  return `Avoids ${possessive(name)} ${pct(fee)} fee abroad.`
 }
 
 // After a behind-pace bonus pick that earns less than the best card: "It

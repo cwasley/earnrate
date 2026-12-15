@@ -361,6 +361,7 @@ import {
   dollarsAndCents,
   earnsWords,
   rankedFigure,
+  brandOnlyAbroadText,
   brandOnlyHeadline,
   returnWords,
   roundCents,
@@ -3432,7 +3433,7 @@ function sheetRows(
         row.effectiveReturnPct === null
           ? ''
           : rowFigure(row.effectiveReturnPct, row.brandOnly),
-      note: item ? row.note : null,
+      note: item || row.brandOnly ? row.note : null,
       condition: item ? rowCondition(c, item, row) : null,
       fee: fee === null || fee === 0 ? null : travelFee(fee).fee,
       travel: item === undefined,
@@ -6687,6 +6688,7 @@ function travelRow(
   held: Set<string>,
   kinds: { label: string; ranked: RankedCard[] }[],
   today: string,
+  comparison: string | null = null,
 ): TravelRow {
   const card = cardOf(r.cardId)
   const fee = travelFee(card.foreign_transaction_fee)
@@ -6702,7 +6704,7 @@ function travelRow(
         ? [`${label} ${pct(k.effectiveReturnPct)}`]
         : []
     }),
-    why: `${closed(capitalize(shortReason(r, today)))} ${foreignFeeText(card.foreign_transaction_fee ?? null)}.`,
+    why: `${closed(capitalize(shortReason(r, today)))} ${comparison ?? closed(foreignFeeText(card.foreign_transaction_fee ?? null))}`,
     conditions: [
       ...(r.conditions ?? []),
       ...r.warnings.filter(
@@ -6732,7 +6734,15 @@ export function travel(request: { wallet?: unknown; today?: string }): Travel {
     ranked: exploreAbroad(c, today, k.category).ranked,
   }))
   const ranked = mine?.ranked ?? []
-  const rows = ranked.map((r) => travelRow(r, held, myKinds, today))
+  const rows = ranked.map((r, i) =>
+    travelRow(
+      r,
+      held,
+      myKinds,
+      today,
+      i === 0 ? brandOnlyAbroadText(c, r, ranked) : null,
+    ),
+  )
   const [best, ...yours] = rows
   const picks = noFeeAbroad(c, today).map((r) =>
     travelRow(r, held, everyKinds, today),

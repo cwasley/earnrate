@@ -25,7 +25,9 @@ import { plain, SCORE_TODAY, typical } from './score-wallets.ts'
 import {
   answer as iosAnswer,
   bills,
+  travel,
   useCatalog,
+  walletHome,
 } from '../../ios/engine/entry.ts'
 
 const goldenTest = test
@@ -583,6 +585,48 @@ describe('a wallet whose cards earn nothing spendable here gets no pick', () => 
 })
 
 describe('a brand-only card names its brand short in a headline, reason and callout', () => {
+  goldenTest(
+    'TJX abroad explains the foreign fee it avoids on Freedom Unlimited beside the pick',
+    () => {
+      const w = wallet([TJX_MASTERCARD, 'chase-freedom-unlimited'])
+      const line = "Avoids Chase Freedom Unlimited's 3% fee abroad."
+      const sheet = cheatSheet(catalog, w, DATE)
+      expect(sheet.rows.find((r) => r.label === 'Abroad')).toMatchObject({
+        cardId: TJX_MASTERCARD,
+        brandOnly: { short: '1% · TJX only' },
+        note: line,
+      })
+      expect(formatCheatSheet(sheet, catalog)).toMatch(
+        /1% · TJX only\n +! Avoids Chase Freedom Unlimited's 3% fee abroad\./,
+      )
+      const { rec, text } = ask(w, 'Nike', null, 'FR')
+      expect(rec.decision?.cardId).toBe(TJX_MASTERCARD)
+      expect(rec.ranked[1]?.effectiveReturnPct).toBe(-1.5)
+      expect(text).toContain(line)
+      expect(text).not.toContain('already subtracted')
+      const request = { wallet: w, today: DATE }
+      expect(walletHome(request).sheet?.rows.at(-1)?.note).toBe(line)
+      expect(travel(request).best?.why).toContain(line)
+    },
+  )
+
+  goldenTest(
+    'the Abroad comparison uses the checkout label and the actual fee of the best unrestricted alternative',
+    () => {
+      const w = WalletSchema.parse({
+        cards: [
+          { id: TJX_MASTERCARD },
+          { id: ONE_PERCENT, checkout_label: 'Blue' },
+          { id: GAP_MASTERCARD },
+        ],
+      })
+      const row = cheatSheet(catalog, w, DATE).rows.find(
+        (r) => r.label === 'Abroad',
+      )
+      expect(row?.note).toBe("Avoids Blue's 2.7% fee abroad.")
+    },
+  )
+
   goldenTest(
     "TJX Rewards beside a fee-charging cash card at a restaurant abroad: the pick's headline is 2% · TJX only, not every store",
     () => {

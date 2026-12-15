@@ -79,6 +79,7 @@ import {
   creditOwnRateText,
   creditThenText,
   currencyName,
+  brandOnlyAbroadText,
   brandOnlyBrand,
   brandOnlyPlace,
   NONE_SPENDABLE,
@@ -2160,6 +2161,10 @@ export function recommend(
         )
   if (tie) notes.push(tie)
   const top = ranked.find((r) => r.cardId === chosen?.card.id)
+  if (chargingAt >= 0 && charging.length === 1 && !heldWouldTake) {
+    const comparison = brandOnlyAbroadText(catalog, top, ranked)
+    if (comparison) notes[chargingAt] = comparison
+  }
   const rateFirst = winner && ranked.find((r) => r.cardId === winner.card.id)
   let bonusResult: Recommendation['bonus'] = null
   if (bonus && top && rateFirst) {
