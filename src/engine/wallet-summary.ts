@@ -48,6 +48,7 @@ import {
   subscriptionCreditStatus,
   setUpFirst,
   markSetUp,
+  listedSetupText,
   type CreditSetup,
   ENROLLED,
   currencyLabel,
@@ -864,7 +865,9 @@ function creditSummaries(
     const status = s.skipped
       ? CREDIT_SKIPPED
       : !s.enrolled
-        ? `${setUpFirst(s.setup)}, ${markSetUp(s.setup)}`
+        ? s.credit.listed && s.setup?.with
+          ? listedSetupText(s.setup)
+          : `${setUpFirst(s.setup)}, ${markSetUp(s.setup)}`
         : !tracksUse(s.credit)
           ? subscriptionCreditStatus(s.period, s.confirmed)
           : s.left === null
