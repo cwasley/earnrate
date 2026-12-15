@@ -8,7 +8,7 @@ import {
   creditStates,
   creditTiles,
 } from './credits.ts'
-import { addDays } from './periods.ts'
+import { addDays, inEffect } from './periods.ts'
 import { creditWhere } from './rule-text.ts'
 import {
   capitalize,
@@ -103,7 +103,13 @@ export function dayOne(
     pendingIds,
     progress: {
       done: tiles.length - pendingIds.length + Number(saved),
-      total: tiles.length + Number(saved || card.welcome_offer !== undefined),
+      total:
+        tiles.length +
+        Number(
+          saved ||
+            (card.welcome_offer !== undefined &&
+              inEffect(card.welcome_offer, today)),
+        ),
     },
   }
 }

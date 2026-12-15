@@ -125,6 +125,33 @@ test('paid trial and final payout are shown until expiration', () => {
   expect(dayOne(catalog, null, id, '2028-01-01').tiles).toEqual([])
 })
 
+test('a welcome offer counts through its last day and a saved bonus still counts afterward', () => {
+  const id = 'amex-hilton-honors'
+  const card = catalog.cards.find((c) => c.id === id)!
+  const dated = {
+    ...catalog,
+    cards: [
+      {
+        ...card,
+        welcome_offer: { ...card.welcome_offer!, valid_to: '2027-01-13' },
+      },
+    ],
+  }
+  expect(dayOne(dated, null, id, '2027-01-13').progress).toEqual({
+    done: 0,
+    total: 1,
+  })
+  expect(dayOne(dated, null, id, '2027-01-14').progress).toEqual({
+    done: 0,
+    total: 0,
+  })
+  const held = wallet(id, { bonus: { opened: '2027-01-13' } })
+  expect(dayOne(dated, held, id, '2027-01-14').progress).toEqual({
+    done: 1,
+    total: 1,
+  })
+})
+
 test('nights contribute neither tasks nor dollars and no tasks means zero progress', () => {
   expect(
     dayOne(catalog, null, 'amex-marriott-bonvoy-business', today),
