@@ -609,6 +609,22 @@ describe('accepted assignments', () => {
     })
   })
 
+  test('rejects an accepted default when no spending is counted', () => {
+    for (const lines of [[], [category('gas', 0)]]) {
+      expect(
+        easyMode(catalog, owner, {
+          start,
+          basis,
+          lines,
+          accepted: { defaultId: visa },
+        }),
+      ).toMatchObject({
+        unavailable: 'no-counted-spend',
+        accepted: { status: 'invalid', reason: 'unfunded-default' },
+      })
+    }
+  })
+
   test('replays a losing choice through dormant, partial and restored spending without rewriting its keys', () => {
     const original = structuredClone(accepted)
     for (const amount of [100, 0, 50]) {

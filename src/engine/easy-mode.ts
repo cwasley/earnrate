@@ -194,7 +194,7 @@ function replay(
   const funded = p.exceptions
     .map((g) => g.key)
     .filter((key) => exception?.keys.includes(key))
-  if (funded.length && !fundedDefault(p, funded))
+  if (!fundedDefault(p, funded))
     return { status: 'invalid', reason: 'unfunded-default' }
   const ordinary = easyAllocations(p, defaultId, 'default', funded)
   const extra =
