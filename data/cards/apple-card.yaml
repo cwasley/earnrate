@@ -16,7 +16,7 @@ annual_fee: 0
 foreign_transaction_fee: 0
 rules:
   - id: apple
-    match: { merchants: [apple-store, apple-tv, apple-music] }
+    match: { merchants: [apple-store, apple-services, apple-tv, apple-music] }
     rate: 3
     note: Everything bought from Apple, paid with the card any way, in Apple Stores, on apple.com, in the App Store and for Apple services like Apple Music and Apple TV.
   - id: apple-pay-merchants

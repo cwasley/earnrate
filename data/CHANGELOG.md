@@ -4,7 +4,7 @@ Every change to card rules, merchants, categories or currencies under `data/`. B
 
 ## 2026.12.15.1
 
-- Apple Services (`apple-services`) covers APPLE.COM/BILL, the App Store, iCloud, iTunes and Apple One under `other`. Apple Store and apple.com remain electronics.
+- Apple Services (`apple-services`) covers APPLE.COM/BILL, the App Store, iCloud, iTunes and Apple One under `other`. Apple Store and apple.com remain electronics. [Apple Card](https://www.apple.com/apple-card/) earns 3% at both.
 - Joe & The Juice counts as a restaurant (`dining`) instead of fast food.
 - dbrand and Nomad Goods count as online retail. Both can also post as electronics.
 
