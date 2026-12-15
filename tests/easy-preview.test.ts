@@ -64,11 +64,19 @@ function exhaustive(p: projection.EasyProjection) {
     if (a.annual_fee === undefined) continue
     for (const { card: b } of [...p.candidates, { card: null }]) {
       if (b && (a.id === b.id || b.annual_fee === undefined)) continue
+      const pair = projection.easyProjection(
+        p.catalog,
+        WalletSchema.parse({
+          ...p.wallet,
+          cards: b ? [{ id: a.id }, { id: b.id }] : [{ id: a.id }],
+        }),
+        { start: p.start, lines: p.lines.map(({ line }) => line) },
+      )
       for (const keys of sets) {
         if (!!b !== !!keys.length) continue
-        const ordinary = projection.easyAllocations(p, a.id, 'default', keys)
+        const ordinary = projection.easyAllocations(pair, a.id, 'default', keys)
         const special = b
-          ? projection.easyAllocations(p, b.id, 'exception', keys)
+          ? projection.easyAllocations(pair, b.id, 'exception', keys)
           : []
         if (!ordinary?.length || !special) continue
         const mapping: EasyMapping = { defaultId: a.id }
@@ -104,12 +112,17 @@ function exhaustive(p: projection.EasyProjection) {
     })[0]
 }
 
-function compare(source: Catalog, input = options) {
-  const p = projection.easyProjection(source, owner, input)
+function compare(source: Catalog, input = options, wallet = owner) {
+  const p = projection.easyProjection(source, wallet, input)
   const expected = exhaustive(p)
-  const full = easyMode(source, owner, input).preview
+  const full = easyMode(source, wallet, input).preview
   if (!expected || full?.status !== 'complete')
     throw new Error('Expected a winner')
+  expect(easyPreview(p, context)).toMatchObject({
+    status: 'complete',
+    mapping: expected.mapping,
+    earned: expect.closeTo(expected.earned, 9),
+  })
   expect(full.plan.mapping).toEqual(expected.mapping)
   expect(full.plan.earned).toBeCloseTo(expected.earned, 9)
   expect(full.fees).toBe(expected.fees)
@@ -120,7 +133,7 @@ function compare(source: Catalog, input = options) {
     let batch: EasyBatch = { from: 0, to: size }
     for (;;) {
       const before = structuredClone(batch)
-      const result = easyMode(source, owner, input, batch).preview
+      const result = easyMode(source, wallet, input, batch).preview
       expect(batch).toEqual(before)
       if (result?.status !== 'partial') {
         expect(result).toEqual(full)
@@ -141,6 +154,67 @@ function compare(source: Catalog, input = options) {
 }
 
 describe('catalog fixed assignments', () => {
+  test('pools only through the chosen partner and replays its valuation in every batch layout', () => {
+    const freedom = product('chase-freedom-unlimited')
+    const sapphire = product('chase-sapphire-preferred')
+    const wallet = WalletSchema.parse({ valuations: { UR: 1.5 } })
+    const input = {
+      ...options,
+      lines: [category('travel.hotels', 500), category('other', 1000)],
+    }
+    const result = compare(fixture(freedom, sapphire), input, wallet)
+    expect(result.plan.mapping).toEqual({
+      defaultId: freedom.id,
+      exception: { cardId: sapphire.id, keys: ['category:travel.hotels'] },
+    })
+    expect(result.plan.earned).toBeCloseTo(450)
+    expect(result.fees).toBe(95)
+    expect(result.annualEstimate).toBeCloseTo(355)
+    expect(
+      result.plan.assumptions.find((a) => a.cardId === freedom.id)?.valuation,
+    ).toMatchObject({
+      currency: 'UR',
+      centsPerUnit: 1.5,
+      pooledFrom: 'cash',
+    })
+    const alone = easyMode(fixture(freedom, sapphire), wallet, {
+      ...input,
+      ids: [freedom.id],
+    }).preview
+    expect(alone).toMatchObject({ status: 'complete', annualEstimate: 270 })
+  })
+
+  test('keeps a pooling specialist and partner below the independent leaders in separate batches', () => {
+    const source = fixture(
+      flat('a', 2),
+      flat('b', 2),
+      flat('c', 2),
+      flat('d', 1, {
+        rules: [bonus(['dining'], 1.9)],
+        pools_into: { currency: 'UR', when_wallet_has: ['z'] },
+      }),
+      flat('z', 1.9),
+    )
+    const wallet = WalletSchema.parse({ valuations: { UR: 1.5 } })
+    expect(compare(source, options, wallet).plan.mapping).toEqual({
+      defaultId: 'z',
+      exception: { cardId: 'd', keys: [dining] },
+    })
+  })
+
+  test('does not rank a pooled pair at a higher standalone value', () => {
+    const source = fixture(
+      flat('a', 2, { pools_into: { currency: 'UR', when_wallet_has: ['b'] } }),
+      flat('b', 1, { rules: [bonus(['dining'], 4)] }),
+      flat('c', 1.9),
+    )
+    const wallet = WalletSchema.parse({ valuations: { UR: 0.5 } })
+    expect(compare(source, options, wallet).plan.mapping).toEqual({
+      defaultId: 'c',
+      exception: { cardId: 'b', keys: [dining] },
+    })
+  })
+
   test('finds a combined specialist outside the top eight singles and top two on either line', () => {
     const general = flat('general', 3)
     const specialist = flat('specialist', 0, {
@@ -399,6 +473,35 @@ describe('continuations', () => {
     if (prior.status !== 'partial') throw new Error('Expected another batch')
     return prior
   }
+
+  test('scores both currencies in the pooling card’s batch without replaying prior products', () => {
+    const freedom = product('chase-freedom-unlimited')
+    const sapphire = product('chase-sapphire-preferred')
+    const source = fixture(freedom, sapphire, flat('d', 2))
+    const wallet = WalletSchema.parse({ valuations: { UR: 1.5 } })
+    const p = projection.easyProjection(source, wallet, options)
+    const calls = vi.spyOn(projection, 'easyAllocations')
+    try {
+      const prior = easyPreview(p, context, { from: 0, to: 1 })
+      if (prior.status !== 'partial') throw new Error('Expected another batch')
+      expect(calls.mock.calls.map(([, id]) => id)).toEqual(
+        Array(5).fill(freedom.id),
+      )
+      calls.mockClear()
+      const next = easyPreview(p, context, { from: 1, to: 2, prior })
+      if (next.status !== 'partial') throw new Error('Expected another batch')
+      expect(calls.mock.calls.map(([, id]) => id)).toEqual(
+        Array(3).fill(sapphire.id),
+      )
+      calls.mockClear()
+      expect(
+        easyPreview(p, context, { from: 2, to: 3, prior: next }).status,
+      ).toBe('complete')
+      expect(calls.mock.calls.map(([, id]) => id)).toEqual(['d', 'd', 'd'])
+    } finally {
+      calls.mockRestore()
+    }
+  })
 
   test('keeps bounded evidence even when many products earn exactly the same', () => {
     const cards = Array.from({ length: 24 }, (_, i) =>

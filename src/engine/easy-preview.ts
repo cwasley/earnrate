@@ -4,6 +4,7 @@ import { WalletSchema } from '../schema/wallet.ts'
 import { EPSILON, takenFewerPlaces } from './compare.ts'
 import { supportsException, type EasyMapping } from './easy-groups.ts'
 import { easyAllocations, type EasyProjection } from './easy-projection.ts'
+import { countsAt } from './valuation.ts'
 
 export type PreviewContext = {
   basis: 'typical' | 'edited'
@@ -15,7 +16,7 @@ export type PreviewContext = {
 }
 
 type Value = { earned: number; fees: number; narrow: number }
-type Side = Value & { id: string }
+type Side = Value & { id: string; pooled?: true }
 type Score = Value & { mapping: EasyMapping }
 type Group = { keys: string[]; defaults: Side[]; exceptions: Side[] }
 
@@ -28,7 +29,7 @@ type PartialPreview = {
 }
 
 // Half-open offsets into the sorted eligible products. Only a contiguous
-// prefix can be resumed, so each ID contributes at most once per side.
+// prefix can be resumed, so each ID is evaluated in just one batch.
 export type EasyBatch = { from: number; to: number; prior?: PartialPreview }
 
 const net = (v: Value) => v.earned - v.fees
@@ -67,11 +68,91 @@ function compareTies(a: Score, b: Score) {
   )
 }
 
+type Pools = Map<string, string[]>
+
+function catalogPools(candidates: EasyProjection['candidates']) {
+  const ids = new Set(
+    candidates
+      .filter(({ card }) => card.annual_fee !== undefined)
+      .map(({ card }) => card.id),
+  )
+  const pools: Pools = new Map()
+  for (const { card } of candidates) {
+    if (!card.pools_into || !ids.has(card.id)) continue
+    const partners = card.pools_into.when_wallet_has.filter(
+      (id) => ids.has(id) && id !== card.id,
+    )
+    if (partners.length) pools.set(card.id, partners)
+  }
+  return pools
+}
+
+// A side is simulated on its own. Freeze the currency the partner unlocks
+// without adding that partner to the cards that can take the spending.
+export function pooledProjection(
+  p: EasyProjection,
+  ids: ReadonlySet<string>,
+): EasyProjection {
+  if (!ids.size) return p
+  const cards = p.catalog.cards.map((card) =>
+    ids.has(card.id) && card.pools_into
+      ? { ...card, currency: card.pools_into.currency, pools_into: undefined }
+      : card,
+  )
+  const catalog = { ...p.catalog, cards }
+  const candidates = p.candidates.map((c) => {
+    if (!ids.has(c.card.id)) return c
+    const card = cards.find((card) => card.id === c.card.id) ?? c.card
+    const canDefault =
+      !card.only_at &&
+      card.network !== 'store' &&
+      countsAt(catalog, card.currency, [])
+    return { ...c, card, canDefault }
+  })
+  return { ...p, catalog, candidates }
+}
+
+function leaders(sides: Side[]) {
+  // The other side can exclude only one ID. Two per exact value suffice,
+  // but keep near ties because EPSILON applies to the combined value.
+  sides.sort(
+    (a, b) =>
+      net(b) - net(a) ||
+      a.fees - b.fees ||
+      a.narrow - b.narrow ||
+      a.id.localeCompare(b.id),
+  )
+  const second = sides[1]
+  if (!second) return sides
+  return sides.filter((s, i) => {
+    const earlier = sides[i - 2]
+    return (
+      net(second) - net(s) <= EPSILON && (!earlier || net(earlier) !== net(s))
+    )
+  })
+}
+
 function scoreGroups(
   p: EasyProjection,
   candidates: EasyProjection['candidates'],
+  pools: Pools = new Map(),
   prior?: Group[],
 ) {
+  const dependent = new Set([...pools.keys(), ...[...pools.values()].flat()])
+  const variants = candidates.map((candidate) => ({
+    ...candidate,
+    projection: p,
+  }))
+  const poolIds = new Set(
+    candidates.map(({ card }) => card.id).filter((id) => pools.has(id)),
+  )
+  if (poolIds.size) {
+    const projection = pooledProjection(p, poolIds)
+    for (const candidate of projection.candidates) {
+      if (poolIds.has(candidate.card.id))
+        variants.push({ ...candidate, projection })
+    }
+  }
   // Complementary partitions can put exactly the same lines on a card in
   // either role. Eligibility is role-specific, the earnings are not.
   const cache = new Map<string, number | null>()
@@ -88,47 +169,38 @@ function scoreGroups(
       .map((l) => l.index)
       .join()
     const sides = [...previous]
-    for (const { card, canDefault } of candidates) {
+    for (const { card, canDefault, projection } of variants) {
+      if (projection !== p && !keys.length) continue
       const fees = p.scope === 'held' ? 0 : card.annual_fee
       if (fees === undefined) continue
       if (
         role === 'default'
           ? !canDefault
-          : !supportsException(p.catalog, card, keys)
+          : !supportsException(projection.catalog, card, keys)
       )
         continue
-      const key = card.id + ':' + indexes
+      const key = card.id + ':' + card.currency + ':' + indexes
       let earned = cache.get(key)
       if (earned === undefined) {
-        const events = easyAllocations(p, card.id, role, keys)
+        const events = easyAllocations(projection, card.id, role, keys)
         earned = events ? allocationTotal(events) : null
         cache.set(key, earned)
       }
       if (earned !== null)
         sides.push({
           id: card.id,
+          ...(projection !== p && { pooled: true as const }),
           earned,
           fees,
           narrow: Number(takenFewerPlaces(card.network)),
         })
     }
-    // The other side can exclude only one ID. Two per exact value suffice,
-    // but keep near ties because EPSILON applies to the combined value.
-    sides.sort(
-      (a, b) =>
-        net(b) - net(a) ||
-        a.fees - b.fees ||
-        a.narrow - b.narrow ||
-        a.id.localeCompare(b.id),
-    )
-    const second = sides[1]
-    if (!second) return sides
-    return sides.filter((s, i) => {
-      const earlier = sides[i - 2]
-      return (
-        net(second) - net(s) <= EPSILON && (!earlier || net(earlier) !== net(s))
-      )
-    })
+    if (!keys.length || !dependent.size) return leaders(sides)
+    // Only independent cards are interchangeable across every partner.
+    return [
+      ...sides.filter((s) => dependent.has(s.id)),
+      ...leaders(sides.filter((s) => !dependent.has(s.id))),
+    ]
   }
 
   return partitions(p).map((keys, i) => ({
@@ -140,7 +212,9 @@ function scoreGroups(
   }))
 }
 
-function winner(groups: Group[]) {
+function winner(groups: Group[], pools: Pools = new Map()) {
+  const matches = (side: Side, partner: Side) =>
+    !!side.pooled === !!pools.get(side.id)?.includes(partner.id)
   const plans: Score[] = []
   for (const { keys, defaults, exceptions } of groups) {
     for (const general of defaults) {
@@ -153,7 +227,12 @@ function winner(groups: Group[]) {
           narrow: general.narrow,
         })
       for (const special of exceptions) {
-        if (special.id === defaultId) continue
+        if (
+          special.id === defaultId ||
+          !matches(general, special) ||
+          !matches(special, general)
+        )
+          continue
         plans.push({
           mapping: { defaultId, exception: { cardId: special.id, keys } },
           earned: general.earned + special.earned,
@@ -268,12 +347,18 @@ export function easyPreview(
     checksum([input, status, next, groups])
   if (prior && prior.checksum !== stamp(prior))
     return unavailable('invalid-batch')
-  const groups = scoreGroups(p, candidates.slice(from, to), prior?.groups)
+  const pools = catalogPools(candidates)
+  const groups = scoreGroups(
+    p,
+    candidates.slice(from, to),
+    pools,
+    prior?.groups,
+  )
   if (to < total) {
     const prefix = { status: 'partial' as const, next: to, total, groups }
     return { ...prefix, checksum: stamp(prefix) }
   }
-  const best = winner(groups)
+  const best = winner(groups, pools)
   if (!best)
     return unavailable(
       unknownFees.length === total ? 'unknown-fees' : 'no-feasible-plan',

@@ -5,6 +5,7 @@ import {
   bestHeldMapping,
   easyPreview,
   fundedDefault,
+  pooledProjection,
   type EasyBatch,
   type PreviewContext,
 } from './easy-preview.ts'
@@ -131,7 +132,22 @@ function catalogPreview(
     batch,
   )
   if (result.status !== 'complete') return result
-  const selected = replay(catalog, owner, p, result.mapping)
+  const { defaultId, exception } = result.mapping
+  const cards = p.candidates.filter(
+    ({ card }) => card.id === defaultId || card.id === exception?.cardId,
+  )
+  const wallet = { ...owner, cards: cards.map((c) => c.holding) }
+  const pooled = new Set(
+    cards
+      .filter(({ card }) => cardValuation(catalog, wallet, card).pooledFrom)
+      .map(({ card }) => card.id),
+  )
+  const selected = replay(
+    catalog,
+    wallet,
+    pooledProjection(p, pooled),
+    result.mapping,
+  )
   const { fees, annualEstimate, total, unknownFees } = result
   if (selected.status !== 'valid')
     return {
