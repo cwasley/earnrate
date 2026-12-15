@@ -30,6 +30,7 @@
     Details
   </button>
 </div>
+<div id="details" role="tabpanel" hidden></div>
 <button type="button" aria-controls="other" aria-expanded="false">
   Other action
 </button>
@@ -40,10 +41,13 @@
     const tab = button.role === 'tab'
     button.setAttribute(tab ? 'aria-selected' : 'aria-expanded', 'true')
     document.querySelector('section')?.remove()
-    const panel = document.createElement('section')
+    const panel = tab
+      ? document.getElementById('details')
+      : document.createElement('section')
+    panel.hidden = false
     panel.id = button.getAttribute('aria-controls')
     panel.role = tab ? 'tabpanel' : 'region'
     panel.textContent = button.innerText + ' content'
-    button.after(panel)
+    if (!tab) button.after(panel)
   })
 </script>

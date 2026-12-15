@@ -107,7 +107,7 @@ export async function readLazyPanels(page: Page): Promise<string> {
       const id = await button.getAttribute('aria-controls')
       if (!id || !/^[\w:-]+$/.test(id) || !(await button.isVisible())) continue
       const panel = page.locator(`[id="${id}"]`)
-      if (await panel.count()) continue
+      if (await panel.filter({ hasText: /\S/ }).count()) continue
       await button.click({ timeout: 1000 })
       const body = page.locator(
         `[id="${id}"]:is([role="region"], [role="tabpanel"])`,
