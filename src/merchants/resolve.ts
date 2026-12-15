@@ -1,6 +1,7 @@
 import type { Channel, MerchantResolution } from '../engine/types.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import { Network } from '../schema/common.ts'
+import { stripProcessorPrefixes } from './descriptor.ts'
 import type { Merchant } from '../schema/merchant.ts'
 
 // "Café" finds "cafe" and "Häagen-Dazs" "haagen dazs": accents are dropped.
@@ -10,7 +11,7 @@ const unaccented = (s: string) =>
 const withoutFinalPeriods = (name: string) => name.replace(/\.+$/, '').trimEnd()
 
 export function normalizeMerchantName(input: string): string {
-  const name = unaccented(input)
+  const name = unaccented(stripProcessorPrefixes(input))
     .toLowerCase()
     .trim()
     .replace(/^https?:\/\//, '')

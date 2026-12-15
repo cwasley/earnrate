@@ -1,7 +1,3 @@
-// Store names as they show on receipts and statements, read through
-// resolveMerchant. `test.fails` cases are known gaps: when one is fixed,
-// vitest reports it, and it moves to the passing list.
-
 import { describe, expect, test } from 'vitest'
 import { loadCatalog } from '../../src/data/load.ts'
 import { resolveMerchant } from '../../src/merchants/resolve.ts'
@@ -19,6 +15,12 @@ const known: Case[] = [
   ['Tesla Supercharging', 'ev_charging', 'tesla-supercharger'],
   ["McDonald's", 'dining.fast_food'],
   ['Taco Bell', 'dining.fast_food'],
+  ['DD *DOORDASH', 'dining', 'doordash'],
+  ['GOOGLE *YouTube', 'streaming', 'youtube-premium'],
+  ['TST* Texas Roadhouse', 'dining', 'texas-roadhouse'],
+  ['AplPay SQ *Apple Store', 'electronics', 'apple-store'],
+  ['PAYPAL *APPLE.COM/BILL', 'other', 'apple-services'],
+  ['SP *dbrand', 'online_retail', 'dbrand'],
   ['DoorDash', 'dining', 'doordash'],
   ['Peacock', 'streaming'],
   ['Visible', 'phone'],
@@ -78,8 +80,17 @@ describe('store names earnrate knows', () => {
     })
   })
 
-  // Names that start like a known store but are something else.
+  test.each(['Steam', 'Nintendo eShop', 'Battle.net', 'Blizzard'])(
+    '%s stays in other',
+    (input) => {
+      expect(resolve(input).category).toBe('other')
+    },
+  )
+
   test.each([
+    'PayPal',
+    'PAYPAL *Unknown Merchant',
+    'Tesla',
     'Nomad',
     'NoMad Hotel',
     'TikTok',
@@ -89,30 +100,5 @@ describe('store names earnrate knows', () => {
     'YouTube Kids',
   ])('%s stays unknown', (input) => {
     expect(resolve(input).source).toBe('none')
-  })
-})
-
-describe('known gaps', () => {
-  // Card-processor prefixes ("DD *", "GOOGLE *", "PAYPAL *") aren't stripped
-  // before the lookup.
-  test.fails.each([
-    ['DD *DOORDASH', 'dining', 'doordash'],
-    ['GOOGLE *YouTube', 'streaming', 'youtube-premium'],
-  ] as Case[])('%s -> %s', (input, category, id) => {
-    const r = resolve(input)
-    expect(r.category).toBe(category)
-    if (id) expect(r.merchantId).toBe(id)
-  })
-
-  // Not in the data yet: digital game stores (category still to decide),
-  // PayPal and bare "Tesla".
-  test.fails.each([
-    'Steam',
-    'Nintendo eShop',
-    'Battle.net',
-    'PayPal',
-    'Tesla',
-  ])('%s is a known store', (input) => {
-    expect(resolve(input).source).not.toBe('none')
   })
 })

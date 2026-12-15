@@ -1,3 +1,4 @@
+import { stripProcessorPrefixes } from '../merchants/descriptor.ts'
 import { isAmexCsv, parseAmexCsv } from './amex.ts'
 import { isChaseCsv, parseChaseCsv } from './chase.ts'
 import { parseCsv } from './csv.ts'
@@ -30,11 +31,7 @@ export function parseStatement(text: string): {
 // "AplPay TACO BELL 728LOS ANGELES CA", "TST* SLIPPERY", "BT*WAYMO", and
 // Chase's trailing phone number and state ("DD *DOORDASH X 855-431-0459 CA").
 export function cleanDescriptor(description: string): string {
-  return description
-    .replace(/&amp;/g, '&')
-    .replace(/^(AplPay|AmzOne|GglPay|GOOGLE \*)\s*/i, '')
-    .replace(/^(SQ|TST|BT|EB|SP|PP|PAYPAL|DD|IC|SMK)\s?\*\s?/i, '')
-    .replace(/^SP\s+(?=\S)/, '')
+  return stripProcessorPrefixes(description.replace(/&amp;/g, '&'))
     .replace(/\s+\d{3}-\d{3}-\d{4}(\s+[A-Z]{2})?$/, '')
     .trim()
 }
