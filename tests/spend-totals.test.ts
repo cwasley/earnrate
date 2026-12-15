@@ -123,6 +123,102 @@ describe('calendar retention', () => {
   })
 })
 
+describe('subscription order and retention', () => {
+  const entertainment = (kind: string, cents: number, offset: number) =>
+    item({
+      cardId: platinum,
+      kind,
+      capturedAtMs: capturedAtMs + offset,
+      spentCents: cents,
+      skip: 'credit',
+      bestCents: 12,
+      bestCardId: null,
+      credits: { [platinum]: cents },
+      subscription: {
+        creditId: 'digital-entertainment',
+        period: '2026-12',
+        limitCents: 2500,
+      },
+    })
+  const credits = (totals: SpendTotals) =>
+    Object.fromEntries(totals.monthly.map((r) => [r.kind, r.credits[platinum]]))
+  const disney = entertainment('streaming', 1000, 1)
+  const times = entertainment('other', 1500, 2)
+  const hulu = entertainment('streaming', 1000, 3)
+
+  test('keeps Disney+, The New York Times and Hulu in interleaved purchase order', () => {
+    const saved = fold(empty, [disney, times, hulu])
+    expect(credits(saved)).toEqual({ streaming: 1000, other: 1500 })
+    expect(credits(fold(saved, [], [times]))).toEqual({ streaming: 2000 })
+    expect(fold(saved, [], [disney])).toEqual(fold(empty, [times, hulu]))
+  })
+
+  test('keeps intake order for claims captured in the same millisecond', () => {
+    const tied = [disney, times, hulu].map((c) => ({ ...c, capturedAtMs }))
+    const saved = fold(empty, tied)
+    expect(credits(saved)).toEqual({ streaming: 1000, other: 1500 })
+    expect(fold(fold(empty, tied.slice(0, 1)), tied.slice(1))).toEqual(saved)
+    expect(fold(saved, tied.slice(1, 2), tied.slice(1, 2))).toEqual(saved)
+  })
+
+  test('replacing the first same-day claim preserves its priority', () => {
+    const first = entertainment('streaming', 2000, 1)
+    const second = entertainment('other', 2000, 2)
+    const saved = fold(empty, [first, second])
+    expect(credits(saved)).toEqual({ streaming: 2000, other: 500 })
+    expect(fold(saved, [first], [first])).toEqual(saved)
+    const corrected = { ...first, kind: 'dining' }
+    expect(fold(saved, [corrected], [first])).toEqual(
+      fold(empty, [corrected, second]),
+    )
+  })
+
+  const january = {
+    ...disney,
+    day: '2025-01-31',
+    subscription: { creditId: 'annual', period: '2025', limitCents: 2500 },
+  }
+  const february = {
+    ...january,
+    day: '2025-02-01',
+    spentCents: 2000,
+    credits: { [platinum]: 2000 },
+  }
+  const afterPruning = '2027-01-01'
+
+  test('an already expired January claim still consumes the shared annual allowance', () => {
+    const purchases = [january, february]
+    const late = fold(empty, purchases, [], afterPruning)
+    expect(late.monthly.map((r) => [r.month, r.credits[platinum]])).toEqual([
+      ['2025-02', 1500],
+    ])
+    expect(late).toEqual(fold(fold(empty, purchases), [], [], afterPruning))
+    expect(fold(late, [january], [january], afterPruning)).toEqual(late)
+  })
+
+  test('all batch partitions give identical totals even with out-of-order delivery', () => {
+    const entries = [january, february, disney, times, hulu]
+    const expected = fold(fold(empty, entries), [], [], afterPruning)
+    for (const order of [
+      entries,
+      entries.toReversed(),
+      [times, february, hulu, january, disney],
+    ]) {
+      for (let cuts = 0; cuts < 2 ** (order.length - 1); cuts++) {
+        let totals = empty
+        let start = 0
+        for (let end = 1; end <= order.length; end++) {
+          if (end === order.length || cuts & (1 << (end - 1))) {
+            totals = fold(totals, order.slice(start, end), [], afterPruning)
+            start = end
+          }
+        }
+        expect(totals).toEqual(expected)
+      }
+    }
+  })
+})
+
 describe('reversible contributions', () => {
   test('preserves signed earnings, known zero and unavailable counts separately', () => {
     const entries = [
