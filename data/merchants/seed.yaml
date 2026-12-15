@@ -1377,7 +1377,7 @@
 - {
     id: bh-photo,
     name: B&H Photo,
-    aliases: [b&h, b&h photo video, b and h photo, bh photo],
+    aliases: [b&h photo video, b and h photo, bh photo],
     domains: [bhphotovideo.com],
     category: electronics,
   }
