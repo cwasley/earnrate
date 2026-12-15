@@ -107,6 +107,8 @@ describe('a store whose name starts with "at", "on", "for" or "in"', () => {
     ['On The Border 40', 'on-the-border', 40],
     ['on the border $25', 'on-the-border', 25],
     ['On Cue', 'oncue', null],
+    ['Roche Bros. Boston', 'roche-bros', null],
+    ['Tiffany & Co. Boston', 'tiffany', null],
     ['At Costco.', 'costco', null],
     ['costco!', 'costco', null],
     ['Costco?', 'costco', null],
