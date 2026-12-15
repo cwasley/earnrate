@@ -3628,7 +3628,7 @@ export function walletHome(request: {
       subtitle: sheetPictureSubtitle(sheet.quarter),
       shown: SHEET_SHOWN,
       more: 'Show all',
-      fewer: 'Show fewer',
+      fewer: 'Show less',
       share: {
         label: 'Share',
         accessibility: 'Share as an image',

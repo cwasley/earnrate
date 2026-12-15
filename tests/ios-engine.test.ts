@@ -645,6 +645,7 @@ describe('the iPhone app bridge', () => {
       wallet: walletWith(['td-bank-nordstrom-visa']),
       today,
     })
+    expect(sheet?.fewer).toBe('Show less')
     expect(sheet?.rows.slice(0, sheet.shown).map((r) => r.cardId)).toEqual([
       null,
       null,

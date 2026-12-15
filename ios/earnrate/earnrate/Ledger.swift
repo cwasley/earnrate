@@ -11,7 +11,6 @@ struct PocketCard: View {
     var travel: (() -> Void)? = nil
     // In a list, a row clips its shadow to a square band under the corners.
     var lifted = true
-    // "Show all" under the first rows, and "Show fewer" once they're all out.
     var more: (label: String, all: Bool, toggle: () -> Void)? = nil
     @Environment(\.colorScheme) private var scheme
 
