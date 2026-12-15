@@ -180,6 +180,18 @@ function consistent(totals: SpendTotals, firstDaily: string) {
       (skips === r.count && r.bestCents !== r.earnedCents)
     )
       return false
+    const claimedSpend = r.subscriptions.reduce(
+      (sum, c) => sum + c.spentCents,
+      0,
+    )
+    if (
+      claimedSpend > r.spentCents ||
+      (r.subscriptions.length === r.count &&
+        (claimedSpend !== r.spentCents ||
+          r.subscriptions.reduce((sum, c) => sum + c.earnedCents, 0) !==
+            r.earnedCents))
+    )
+      return false
     if (r.month >= firstDaily) {
       for (const { day } of r.subscriptions) {
         const key = dayKey({ day, cardId: r.cardId })
@@ -473,7 +485,6 @@ export function foldTotals(stored: unknown, change: Change): Result {
       !previousClaims.has(creditKey(cardId, sub))
     )
   }
-  const retiredPriors = new Set<string>()
   const future = new Map<string, number>()
   for (const [batch, sign] of [
     [prior, -1],
@@ -499,11 +510,6 @@ export function foldTotals(stored: unknown, change: Change): Result {
         if (!sub) continue
         const claim = claimFor(c, sub)
         const id = intake(claim)
-        if (sign < 0 && retired(cardId, sub)) {
-          if (retiredPriors.has(id)) return { ok: false, problem }
-          retiredPriors.add(id)
-          continue
-        }
         const existing = expired.get(id)
         if (sign < 0) {
           if (
