@@ -4,7 +4,7 @@ Every change to card rules, merchants, categories or currencies under `data/`. B
 
 ## 2026.12.15
 
-Twelve stores earnrate took for unknown stores are now known by name, and three names find stores it already knows. Answers had ranked cards for each as "other", so a card's bonus there never showed.
+Twelve stores earnrate took for unknown stores are now known by name, and two names find stores it already knows. Answers had ranked cards for each as "other", so a card's bonus there never showed.
 
 - Software and cloud services (`software`), like Amazon Web Services: Cloudflare (`cloudflare`), Namecheap (`namecheap`) and Replicate (`replicate`).
 - Electronics: B&H Photo (`bh-photo`, also "B&H"), and dbrand (`dbrand`) and Nomad Goods (`nomad-goods`), which sell phone cases and accessories online and say they may not count as an electronics store. Bare "Nomad" isn't a name for Nomad Goods, since it also starts other names, such as the NoMad hotels.
