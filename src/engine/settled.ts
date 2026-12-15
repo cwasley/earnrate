@@ -1,4 +1,9 @@
-import { byAmount, resolveMerchantById } from '../merchants/resolve.ts'
+import {
+  byAmount,
+  findMerchant,
+  normalizeMerchantName,
+  resolveMerchantById,
+} from '../merchants/resolve.ts'
 import { PaymentMethod } from '../schema/card.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import type { Wallet, WalletCard } from '../schema/wallet.ts'
@@ -18,12 +23,15 @@ import {
 import { openedOn } from './intro.ts'
 import { milestoneProgress } from './milestones.ts'
 import { addDays, daysBetween, inEffect, periodKey } from './periods.ts'
-import type {
-  RecommendationEntry as Entry,
-  recommend,
-  RecommendOptions,
+import {
+  foreignFeeFor,
+  type RecommendationEntry as Entry,
+  type recommend,
+  type RecommendOptions,
 } from './recommend.ts'
 import { rotationGap } from './rotation.ts'
+import { cardValuation, currencyValuation } from './valuation.ts'
+import { siteBookings } from './travel-sites.ts'
 import { isTaxPayment } from './tax-payments.ts'
 import { billerFeeText, roundCents } from './text.ts'
 import type {
@@ -269,12 +277,26 @@ function amountVariants(
   }))
 }
 
+function explicitPump({ catalog, purchase, merchant }: Scenario) {
+  const store =
+    merchant.merchantId && findMerchant(catalog, merchant.merchantId)
+  if (!store) return false
+  // A slash can introduce an app order. Merchant normalization drops URL paths.
+  const words = normalizeMerchantName(purchase.merchant.replaceAll('/', ' '))
+  const pump =
+    /^(?:(?:pay(?:ing)? )?at (?:the )?)?(?:(?:gas|fuel) )?pumps?(?: ?\d+)?$/
+  return [store.name, ...store.aliases].some((name) => {
+    const prefix = normalizeMerchantName(name) + ' '
+    return words.startsWith(prefix) && pump.test(words.slice(prefix.length))
+  })
+}
+
 function purchaseVariants(
   base: Scenario,
   alternatives: Alternative[],
   entries: Entry[],
   options: RecommendOptions,
-): Variant[][] {
+) {
   const { catalog, merchant, purchase } = base
   const places: Variant[] = alternatives.map(({ merchant: at, assumed }) => ({
     apply: (s) => ({ ...s, merchant: at }),
@@ -302,50 +324,26 @@ function purchaseVariants(
       }),
     })
 
-  const payments: Variant[] = []
-  if (!purchase.payment)
-    for (const payment of PaymentMethod.options) {
-      // Unnamed methods match the original rules. PayPal also implies online.
-      if (
-        payment !== 'paypal' &&
-        !entries.some(({ card }) =>
-          card.rules.some(
-            (r) =>
-              r.requires?.payment === payment ||
-              r.exclude?.payment?.includes(payment),
-          ),
-        )
-      )
-        continue
-      payments.push({
-        apply: (s) => ({ ...s, purchase: { ...s.purchase, payment } }),
-        condition: (alt, before) => {
-          const rule = entries
-            .find((e) => e.card.id === before.cardId)
-            ?.card.rules.find((r) => r.id === before.matchedRule)
-          const excluded = rule?.exclude?.payment?.includes(payment)
-          return {
-            kind: 'payment',
-            cardId: alt.cardId,
-            evidence: {
-              payment,
-              affectedCardId: excluded ? before.cardId : alt.cardId,
-              ruleId: excluded ? before.matchedRule : alt.matchedRule,
-              effectiveReturnPct: alt.effectiveReturnPct,
-            },
-          }
-        },
-      })
-    }
   const channels: Variant[] = []
   const assumedStore =
-    merchant.channel === 'in_store' && merchant.merchantId !== null
+    merchant.channel === 'in_store' &&
+    merchant.merchantId !== null &&
+    findMerchant(catalog, merchant.merchantId)?.online !== undefined
+  const atPump =
+    (merchant.category === 'gas' || merchant.category.startsWith('gas.')) &&
+    (merchant.channel === 'in_store' ||
+      !merchant.ambiguity ||
+      explicitPump(base)) &&
+    merchant.channel !== 'online' &&
+    purchase.payment !== 'paypal' &&
+    !assumedStore
   if (
     !purchase.channel &&
     (assumedStore || (!merchant.channel && purchase.payment !== 'paypal'))
   )
     for (const channel of ['online', 'in_store'] as const) {
-      if (merchant.channel === channel) continue
+      if (merchant.channel === channel || (atPump && channel === 'online'))
+        continue
       channels.push({
         apply: (s) => {
           if (
@@ -381,7 +379,51 @@ function purchaseVariants(
       })
     }
   const amounts = amountVariants(base, places, channels, entries, options)
-  return [places, amounts, payments, channels]
+  const locations = purchaseScenarios(base, [places, channels])
+  const candidates = base.wallet.cards.flatMap((held) => {
+    const card = catalog.cards.find((c) => c.id === held.id)
+    return card && locations.some((at) => usableAt(card, at.merchant))
+      ? [{ card, held }]
+      : []
+  })
+  const payments: Variant[] = []
+  if (!purchase.payment)
+    for (const payment of PaymentMethod.options) {
+      if ((atPump || purchase.channel === 'in_store') && payment === 'paypal')
+        continue
+      // Unnamed methods match the original rules. PayPal also implies online.
+      if (
+        payment !== 'paypal' &&
+        !candidates.some(({ card }) =>
+          card.rules.some(
+            (r) =>
+              r.requires?.payment === payment ||
+              r.exclude?.payment?.includes(payment),
+          ),
+        )
+      )
+        continue
+      payments.push({
+        apply: (s) => ({ ...s, purchase: { ...s.purchase, payment } }),
+        condition: (alt, before) => {
+          const rule = candidates
+            .find((e) => e.card.id === before.cardId)
+            ?.card.rules.find((r) => r.id === before.matchedRule)
+          const excluded = rule?.exclude?.payment?.includes(payment)
+          return {
+            kind: 'payment',
+            cardId: alt.cardId,
+            evidence: {
+              payment,
+              affectedCardId: excluded ? before.cardId : alt.cardId,
+              ruleId: excluded ? before.matchedRule : alt.matchedRule,
+              effectiveReturnPct: alt.effectiveReturnPct,
+            },
+          }
+        },
+      })
+    }
+  return { candidates, purchases: [places, amounts, payments, channels] }
 }
 
 function changeCard(
@@ -399,9 +441,47 @@ function changeCard(
   })
 }
 
+function openValue(wallet: Wallet, currency: string) {
+  const saved = wallet.valuations[currency]
+  return (
+    saved === undefined ||
+    (typeof saved !== 'number' &&
+      (saved.range !== undefined ||
+        (saved.value === undefined && saved.redemption === undefined)))
+  )
+}
+
+// Even a settled card can gain or lose against the other wallet. Its net
+// return and rounded earnings are monotone in the value of its points.
+export function comparisonValues(
+  catalog: Catalog,
+  wallet: Wallet,
+  pick: RankedCard,
+) {
+  const { currency, cardId } = pick
+  if (!openValue(wallet, currency)) return []
+  const { range } = currencyValuation(catalog, wallet, currency)
+  return (range ?? [])
+    .filter((value) => value !== pick.centsPerUnit)
+    .map((centsPerUnit) => {
+      const effectiveReturnPct =
+        pick.rate * centsPerUnit - (pick.foreignFee ?? 0)
+      const earned =
+        pick.charged === null
+          ? null
+          : Math.round(pick.charged * effectiveReturnPct) / 100
+      const condition: SettlementCondition = {
+        kind: 'valuation',
+        cardId,
+        evidence: { currency, centsPerUnit },
+      }
+      return { pick: { ...pick, effectiveReturnPct, earned }, condition }
+    })
+}
+
 function walletVariants(
-  entries: Entry[],
-  { wallet, purchase }: Scenario,
+  candidates: Pick<Entry, 'card' | 'held'>[],
+  { catalog, wallet, purchase }: Scenario,
   result: Recommendation,
 ): Variant[][] {
   const axes: Variant[][] = []
@@ -422,7 +502,9 @@ function walletVariants(
     ])
 
   const currencies = new Set<string>()
-  for (const { card, held, valuation, fee } of entries) {
+  for (const { card, held } of candidates) {
+    const fee = foreignFeeFor(card, purchase)
+    const valuation = cardValuation(catalog, wallet, card)
     const { id } = card
     if (fee > 0 && card.foreign_transaction_fee === null)
       axes.push([
@@ -497,10 +579,9 @@ function walletVariants(
     }
 
     const { currency, range, centsPerUnit } = valuation
-    const saved = wallet.valuations[currency]
     if (
       range &&
-      (saved === undefined || (typeof saved !== 'number' && saved.range)) &&
+      openValue(wallet, currency) &&
       !currencies.has(currency) &&
       wallet.cards.length > 1
     ) {
@@ -681,6 +762,12 @@ export function assessSettlement(
       conditions.push({ kind: 'amount', cardId, evidence: cap })
   }
 
+  if (
+    !options.travelSites &&
+    (!merchant.merchantId ||
+      findMerchant(catalog, merchant.merchantId)?.kind !== 'portal')
+  )
+    alternatives = []
   if (merchant.bookedThrough?.brand) {
     const brand = [
       ...catalog.merchants.overrides,
@@ -694,20 +781,37 @@ export function assessSettlement(
       resolveMerchantById(catalog, brand.id, purchase.channel)
     if (direct) alternatives.push({ merchant: direct, assumed: false })
   }
-  for (const entry of entries) {
-    const site = entry.siteOption?.booking.merchant
-    if (!site) continue
-    const via = resolveMerchantById(catalog, site.id, purchase.channel)
-    if (via) alternatives.push({ merchant: via, assumed: false })
+  if (
+    options.travelSites &&
+    !pick.through &&
+    purchase.country === 'US' &&
+    !merchant.bookedThrough &&
+    (merchant.source === 'category' ||
+      (merchant.merchantId &&
+        merchant.category !== 'travel' &&
+        !findMerchant(catalog, merchant.merchantId)?.kind))
+  ) {
+    for (const { merchant: site } of siteBookings(catalog, merchant.category)) {
+      const via = resolveMerchantById(catalog, site.id, purchase.channel)
+      if (via)
+        alternatives.push({
+          merchant: { ...via, bookedVia: [] },
+          assumed: false,
+        })
+    }
   }
   const base = { catalog, wallet, merchant, purchase }
-  const purchases = purchaseVariants(base, alternatives, entries, options)
-  const dimensions = [...purchases, ...walletVariants(entries, base, result)]
+  const { purchases, candidates } = purchaseVariants(
+    base,
+    alternatives,
+    entries,
+    options,
+  )
+  const dimensions = [...purchases, ...walletVariants(candidates, base, result)]
   if (scenarioCount(dimensions) <= MAX_SCENARIOS) {
     const scenarios = purchaseScenarios(base, purchases)
-    for (const held of wallet.cards) {
-      const card = catalog.cards.find((c) => c.id === held.id)
-      if (card?.choices.length)
+    for (const { card, held } of candidates) {
+      if (card.choices.length)
         dimensions.push(...choiceVariants({ card, held }, date, scenarios))
     }
   }
@@ -723,17 +827,16 @@ export function assessSettlement(
     }),
   )
 
-  for (const entry of entries) {
-    const { card, held, through } = entry
+  for (const { card, held } of candidates) {
     const id = card.id
-    if (entry === pick && through)
+    if (card === pick.card && pick.through)
       conditions.push({
         kind: 'booking',
         cardId: id,
         evidence: {
-          merchantId: through.merchant.id,
+          merchantId: pick.through.merchant.id,
           assumed: false,
-          effectiveReturnPct: entry.rateReturnPct,
+          effectiveReturnPct: pick.rateReturnPct,
         },
       })
     const gap = rotationGap(card, date)

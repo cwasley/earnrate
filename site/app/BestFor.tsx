@@ -12,7 +12,6 @@ import {
 } from '../../src/engine/explore.ts'
 import { localToday } from '../../src/engine/periods.ts'
 import { siteCreditLines } from '../../src/engine/travel-sites.ts'
-import { shortReason } from '../../src/engine/short-reason.ts'
 import { walletProblems } from '../../src/data/integrity.ts'
 import type { MerchantResolution } from '../../src/engine/types.ts'
 import type { Wallet } from '../../src/schema/wallet.ts'
@@ -76,6 +75,7 @@ import { Protections } from './Protections.tsx'
 import {
   answerPage,
   answeredAbroad,
+  answerReason,
   foldedAssumptions,
   underHeading,
   type AnswerPage,
@@ -165,6 +165,7 @@ function CardRow({
   notes?: string[]
 }) {
   const card = cards.get(entry.cardId)
+  const reason = card ? answerReason(catalog, card, entry, localToday()) : null
   const upgrade = membershipUpgrade(entry.withMembership)
   const siteCredit =
     card && entry.through
@@ -201,11 +202,7 @@ function CardRow({
           )}
         </span>
       </div>
-      {card ? (
-        <p class="muted small">
-          {shortReason(catalog, card, entry, localToday())}
-        </p>
-      ) : null}
+      {reason ? <p class="muted small">{reason}</p> : null}
       {(() => {
         // A rotating or promotional rate says when it ends, as the static
         // pages do.

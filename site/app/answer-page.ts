@@ -1,11 +1,22 @@
 import { BILL_CATEGORIES } from '../../src/engine/bills.ts'
-import { noteOnly } from '../../src/engine/recommend.ts'
-import { askedScope, placeAssumption } from '../../src/engine/text.ts'
+import { answerWording, noteOnly } from '../../src/engine/recommend.ts'
+import { ruleParts } from '../../src/engine/rule-text.ts'
+import { shortReason } from '../../src/engine/short-reason.ts'
+import {
+  askedScope,
+  listed,
+  money,
+  placeAssumption,
+  shortCardName,
+  shortDate,
+  wholeDollars,
+} from '../../src/engine/text.ts'
 import type {
   MerchantResolution,
   RankedCard,
   Recommendation,
 } from '../../src/engine/types.ts'
+import type { Card } from '../../src/schema/card.ts'
 import type { Catalog } from '../../src/schema/catalog.ts'
 
 // The cheat sheet's last row, spending outside the U.S.
@@ -70,3 +81,76 @@ export const rowReminder = (
   row.cardId === rec.decision?.cardId && verdictReminder(rec) !== null
     ? null
     : (row.reminder ?? null)
+
+export function answerReason(
+  catalog: Catalog,
+  card: Card,
+  row: RankedCard,
+  today: string,
+): string | null {
+  const reason = shortReason(catalog, card, row, today)
+  const rule = card.rules.find((r) => r.id === row.matchedRule)
+  if (!rule || row.through || !rule.match.categories) return reason
+  const parts = ruleParts(catalog, rule, card)
+  const list = listed(parts)
+  return parts.length >= 4 &&
+    reason.endsWith(list) &&
+    row.reasoning.some((line) => line.includes(list))
+    ? null
+    : reason
+}
+
+export function walletNotes(catalog: Catalog, rec: Recommendation) {
+  const callouts: string[] = []
+  const why: string[] = []
+  const moved = new Set<string>()
+  const bonus = rec.bonus
+  if (bonus && bonus.cardId === rec.decision?.cardId) {
+    const remaining = money(bonus.remaining)
+    const date = shortDate(bonus.deadline)
+    const wording = answerWording(catalog, rec)
+    const goal = wording.compact.find((line) =>
+      line.startsWith(
+        `Spend ${remaining} more by ${date} for the welcome bonus`,
+      ),
+    )
+    // Recommendation.notes has no tags. Keep the original if either wording changes.
+    const previous = rec.notes.find(
+      (line) =>
+        (line.startsWith("You're behind pace on ") ||
+          line.includes(
+            "earns as much here as any of your cards, so it's the pick:",
+          )) &&
+        line.includes(`${remaining} more to spend by ${date}`),
+    )
+    if (goal && previous) {
+      callouts.push(goal)
+      moved.add(previous)
+      if (previous.startsWith("You're behind pace on ")) {
+        const pace =
+          bonus.daysLeft >= 7
+            ? `About ${wholeDollars(bonus.remaining / (bonus.daysLeft / 7))} a week will get you there.`
+            : ''
+        const detail =
+          bonus.costHere && wording.details.bonus ? wording.details.bonus : pace
+        why.push(
+          detail ? `You're behind pace. ${detail}` : "You're behind pace.",
+        )
+      }
+    }
+  }
+  if (rec.merchant.category === 'travel.hotels') {
+    const pick = rec.ranked.find((row) => row.cardId === rec.decision?.cardId)
+    if (pick?.through) {
+      const name = pick.checkoutLabel ?? shortCardName(pick.cardName)
+      for (const line of rec.notes) {
+        if (line.startsWith('Booked direct or at the hotel: '))
+          callouts.push(line)
+        else if (line.includes(` here. ${name} wins the tie `)) why.push(line)
+        else continue
+        moved.add(line)
+      }
+    }
+  }
+  return { callouts, notes: rec.notes.filter((line) => !moved.has(line)), why }
+}

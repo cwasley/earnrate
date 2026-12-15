@@ -67,6 +67,42 @@ test('a quarter not yet activated gives its dates in words', () => {
   )
 })
 
+test('current earnings distinguish a closed activation window from the next quarter', () => {
+  const flex = (date: string, activated: string[] = []) =>
+    formatWalletSummary(
+      walletSummary(
+        catalog,
+        WalletSchema.parse({
+          cards: [{ id: 'chase-freedom-flex', activated }],
+        }),
+        date,
+      ),
+    )
+  const lastDay = flex('2026-12-14')
+  expect(lastDay).toMatch(/7% cash back at restaurants .*once activated/)
+  expect(lastDay).toContain('activate by Dec 14, 2026')
+  const missed = flex('2026-12-15')
+  expect(missed).toMatch(
+    /7% cash back at restaurants \([^)]*only if you activated by Dec 14, 2026\)/,
+  )
+  expect(missed).toMatch(
+    /5% cash back at grocery stores and American Red Cross \([^)]*only if you activated by Dec 14, 2026\)/,
+  )
+  expect(missed).toContain(
+    'Not activated yet: grocery stores and select streaming services (Jan 1, 2027',
+  )
+  expect(missed).not.toContain('once activated')
+  const active = flex('2026-12-15', ['q4-2026-grocery'])
+  expect(active).toContain('Activated: Q4 2026')
+  expect(active).not.toContain('only if you activated')
+  const january = flex('2027-01-01')
+  expect(january).toContain('select streaming services')
+  expect(january).toContain('once activated')
+  expect(january).not.toMatch(
+    /7% cash back at restaurants|American Red Cross|Dec 14, 2026/,
+  )
+})
+
 test('a lower tier a held membership replaces is left out', () => {
   const wallet = WalletSchema.parse({
     memberships: ['amazon-prime'],

@@ -2146,6 +2146,11 @@ export const setUpReminder = (
     })
     .join(' ')
 
+const REPORT_CREDIT_USE = 'then tell earnrate you use the credit'
+
+export const listedSetupText = (s: CreditSetup) =>
+  `${setUpStep(s)}, ${REPORT_CREDIT_USE}`
+
 // A listed credit that needs setting up with the issuer first (choosing the
 // airline an airline fee credit pays on): enrolling there is a choice, not a
 // button, so the to-do says what the credit pays on. One that comes with a
@@ -2172,7 +2177,7 @@ export const setUpCreditText = (
       : `${capitalize(s.verb)} ${s.with} with ${card} for its ${what} ${terms}`
   return fee
     ? `${step}. Once you say you use it, it counts against the annual fee.`
-    : `${step}, then say you use it.`
+    : `${step}, ${REPORT_CREDIT_USE}.`
 }
 
 // Credits that need no enrolling and free nights, before the cardholder

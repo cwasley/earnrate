@@ -2,6 +2,10 @@
 
 Every change to card rules, merchants, categories or currencies under `data/`. Bump `data/VERSION` (`YYYY.MM.DD`, plus `.N` for a second release on the same day) and add a section here in the same commit, with the same release's entries in `data/changes.yaml` (the structured record, each change tagged by cause). Each row cites the issuer page the new value came from.
 
+## 2026.12.15.2
+
+The **MyLowe's Rewards Credit Card** (`mylowes-rewards-credit-card`) quote from [Lowe's credit center](https://www.lowes.com/l/Credit) was the alt text of a card picture, which the source check doesn't read. It's now quoted from the page's offer details: "5% offer applies to eligible US Lowe’s store and Lowes.com purchase or order after all other applicable discounts" (read in a browser on 2026-12-15). Same 5% off; no answer changes.
+
 ## 2026.12.15.1
 
 - Apple Services (`apple-services`) covers APPLE.COM/BILL, the App Store, iCloud, iTunes and Apple One under `other`. Apple Store and apple.com remain electronics. [Apple Card](https://www.apple.com/apple-card/) earns 3% at both.

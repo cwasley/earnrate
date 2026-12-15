@@ -43,7 +43,7 @@ evidence:
     quote: '(v) fees or taxes; (vi) previous sales; (vii) gift cards; or (viii) Weber, Kichler or Miele products.'
   - rule: lowes
     url: https://www.lowes.com/l/Credit
-    quote: 'Get 5% off every day or Special Financing.'
+    quote: '5% offer applies to eligible US Lowe’s store and Lowes.com purchase or order after all other applicable discounts'
   - rule: lowes
     url: https://www.lowes.com/l/Credit/consumer-credit-center
     quote: 'Excludes Lowe’s Business Credit Accounts, Lowe’s Visa® Accounts and all Lowe’s Canada Credit Accounts.'
