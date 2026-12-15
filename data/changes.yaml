@@ -6,17 +6,6 @@
 - version: '2026.12.15.2'
   date: 2026-12-15
   changes:
-    - cause: issuer
-      card: chase-freedom-flex
-      field: credits.doordash-non-restaurant
-      was: { amount: 10, period: quarter, enroll: true, valid_to: 2029-12-31 }
-      now: { amount: 10, period: quarter, enroll: true }
-      source: https://creditcards.chase.com/cash-back-credit-cards/freedom/flex
-      detected: 2026-12-14
-    - cause: quote
-      card: chase-freedom-flex
-      field: evidence
-      summary: 'The DoorDash promo is quoted as "Earn Up to $10 Off Quarterly on DoorDash Non-Restaurant Orders" and "as long as you remain enrolled in a DashPass membership", as Chase''s offer details now say. The quote with "through Dec 31, 2029" is gone, since the page no longer gives the promo that date.'
     - cause: quote
       card: mylowes-rewards-credit-card
       field: evidence

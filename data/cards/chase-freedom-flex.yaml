@@ -142,6 +142,7 @@ credits:
     amount: 10
     period: quarter
     enroll: true
+    valid_to: 2029-12-31
     note: 'A $10 promo once DashPass is activated with the card, taken off at checkout when you pay with this card. It does not roll over.'
 # Issuer text backing each rule; `yarn check-sources` checks it weekly.
 evidence:
@@ -151,11 +152,7 @@ evidence:
     in_popup: true
   - rule: doordash-non-restaurant
     url: https://creditcards.chase.com/cash-back-credit-cards/freedom/flex
-    quote: 'Earn Up to $10 Off Quarterly on DoorDash Non-Restaurant Orders'
-    in_popup: true
-  - rule: doordash-non-restaurant
-    url: https://creditcards.chase.com/cash-back-credit-cards/freedom/flex
-    quote: 'as long as you remain enrolled in a DashPass membership'
+    quote: 'up to $10 off quarterly on non-restaurant DoorDash orders through Dec 31, 2029'
     in_popup: true
   - rule: base_rate
     url: https://creditcards.chase.com/cash-back-credit-cards/freedom/flex
