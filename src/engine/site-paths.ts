@@ -30,6 +30,7 @@ export type AppRoute =
   | { kind: 'compare'; a: string; b: string }
   | { kind: 'sheet'; fragment: string }
   | { kind: 'move'; fragment: string }
+  | { kind: 'who-pays'; fragment: string }
   | { kind: 'none' }
 
 const LINK = /^https:\/\/([^/?#]+)(\/[^?#]*)?(?:\?[^#]*)?(?:#(.*))?$/i
@@ -71,6 +72,9 @@ function placeQuery(catalog: Catalog, slug: string): string | null {
 // Where an earnrate.dev link goes in the app; `none` for one it doesn't
 // open (the system then leaves it to Safari).
 export function appRoute(catalog: Catalog, url: string): AppRoute {
+  const whoPays = /^https:\/\/earnrate\.dev\/who-pays#(p=[^#?\s]+)$/.exec(url)
+  if (whoPays?.[1]) return { kind: 'who-pays', fragment: whoPays[1] }
+
   const m = LINK.exec(url.trim())
   if (!m) return { kind: 'none' }
   const host = (m[1] ?? '').toLowerCase()

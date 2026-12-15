@@ -735,3 +735,37 @@ describe("the app's engine", () => {
     expect(applied.wallet).toEqual(replaceWithMoved(FULL, TODAY))
   })
 })
+
+test('only the exact Who pays URL passes its raw fragment to the decoder', () => {
+  const url = 'https://earnrate.dev/who-pays#p=1/r9sd'
+  expect(appRoute(catalog, url)).toEqual({
+    kind: 'who-pays',
+    fragment: 'p=1/r9sd',
+  })
+  for (const invalid of [
+    ' ' + url,
+    url + ' ',
+    url.replace('https:', 'http:'),
+    ...[
+      'www.earnrate.dev',
+      'EARNRATE.DEV',
+      'earnrate.dev.example',
+      'earnrate.dev:443',
+      'user@earnrate.dev',
+    ].map((host) => url.replace('earnrate.dev', host)),
+    ...[
+      '//who-pays',
+      '/who-pays/',
+      '/who-pays/more',
+      '/who-pays?x=1',
+      '/who%2Dpays',
+    ].map((path) => url.replace('/who-pays', path)),
+    ...['', '#p=', '#s=1/r9sd', '#m=1/r9sd', '#p=1/r9sd#x'].map((hash) =>
+      url.replace('#p=1/r9sd', hash),
+    ),
+  ])
+    expect(appRoute(catalog, invalid), invalid).toEqual({ kind: 'none' })
+  expect(
+    appRoute(catalog, ' https://WWW.earnrate.dev/move///?x=1#m=1/x '),
+  ).toEqual({ kind: 'move', fragment: 'm=1/x' })
+})
