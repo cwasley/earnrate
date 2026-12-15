@@ -1056,3 +1056,27 @@ test('an empty valuation keeps the catalog range, while a saved value settles it
   expect(at({ value: 1 }).outcome).toBe('other')
   expect(at({ value: 2.2 }).outcome).toBe('local')
 })
+
+test('PayPal selects the online view and its accepted networks unless the store is explicit', () => {
+  const paypal = ['paypal-cashback-mastercard']
+  const cash = ['chase-freedom-unlimited', double]
+  const paid = (name: string, local: string[]) =>
+    whoPays(
+      catalog,
+      bill(name, { amount: 100, payment: 'paypal' }),
+      local,
+      [active],
+      today,
+    )
+  expect(paid('Petco', paypal)).toMatchObject({ outcome: 'local', delta: 1 })
+  expect(paid('Costco', cash).outcome).toBe('either')
+  expect(paid('Costco in store', cash).outcome).toBe('other')
+  expect(paid('Costco Gas', cash).outcome).toBe('other')
+  expect(paid('Petco', paypal)).toEqual(
+    compare(
+      bill('Petco', { amount: 100, channel: 'online', payment: 'paypal' }),
+      paypal,
+      [active],
+    ),
+  )
+})

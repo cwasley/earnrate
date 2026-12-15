@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { walletProblems } from '../data/integrity.ts'
 import {
   byAmount,
+  findMerchant,
   normalizeMerchantName,
   resolvePlace,
   withCallerCategory,
@@ -151,6 +152,26 @@ function validBill(
   )
 }
 
+function checkout(catalog: Catalog, bill: WhoPaysBill): WhoPaysBill {
+  const { merchant } = bill
+  const purchase = placedPurchase(bill.purchase, merchant)
+  if (
+    purchase.payment === 'paypal' &&
+    purchase.channel === null &&
+    merchant.channel === 'in_store' &&
+    merchant.merchantId &&
+    findMerchant(catalog, merchant.merchantId)?.online
+  ) {
+    const online = resolvePlace(catalog, purchase.merchant, 'online')
+    return {
+      ...bill,
+      purchase: { ...purchase, channel: 'online' },
+      merchant: { ...online, confidence: merchant.confidence },
+    }
+  }
+  return { ...bill, purchase }
+}
+
 function rank(
   catalog: Catalog,
   bill: WhoPaysBill,
@@ -169,7 +190,7 @@ function rank(
   const recommendation = recommend(
     catalog,
     wallet,
-    placedPurchase(bill.purchase, bill.merchant),
+    bill.purchase,
     bill.merchant,
     {
       credits: false,
@@ -217,8 +238,9 @@ export function whoPays(
   const theirs = Array.isArray(otherIds)
     ? comparisonWallet(catalog, otherIds)
     : null
-  const a = rank(catalog, bill, today, 'local', mine, valid)
-  const b = rank(catalog, bill, today, 'other', theirs, valid)
+  const chargeAt = valid ? checkout(catalog, bill) : bill
+  const a = rank(catalog, chargeAt, today, 'local', mine, valid)
+  const b = rank(catalog, chargeAt, today, 'other', theirs, valid)
   const resolutionConfidence = bill.merchant.confidence
   const levels = [a, b].map((row) => row.recommendation?.decision?.confidence)
   const conditions = [a, b].flatMap(({ owner, recommendation }) =>
