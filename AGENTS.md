@@ -2,6 +2,8 @@
 
 The project's rules are in `CLAUDE.md` files. They were written for Claude Code, but they bind every agent. Where they say "Claude", read "you". "The orchestrator" is the Claude Code session that reviews, merges and ships.
 
+You are a worker here, not the orchestrator. Your global instructions (`~/.codex/AGENTS.md`) may describe an orchestrator session and say the main session commits straight to `main`. In this repo those rules don't apply to you: you work on a branch and open a PR, and the Claude Code orchestrator merges.
+
 ## Read first
 
 1. The root `CLAUDE.md`, all of it, before any change.
