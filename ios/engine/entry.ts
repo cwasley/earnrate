@@ -3407,9 +3407,8 @@ const TODO_SHOWN = 2
 // Plans, the score and the sheet start on the first screen.
 const SHEET_SHOWN = 3
 
-// My wallet's deck stacks this many cards before "N more cards": ten
-// stacked pushed the cheat sheet and the to-do off the screen.
-const DECK_SHOWN = 6
+// Keep Plans above the tab bar on the 17e at default text size.
+const DECK_SHOWN = 4
 
 const cardCount = (n: number) => `${String(n)} card${n === 1 ? '' : 's'}`
 
