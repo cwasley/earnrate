@@ -159,3 +159,14 @@ test('only a reversal promotes the transfer scenario, and losses read as costs',
   expect(yearTwoCost(-10, 'Gold')).toBe('Gold costs $10 more in year two.')
   expect(yearTwoCost(-0.2, 'Gold')).toBeNull()
 })
+
+test('compact answers keep the scope, refusal and booking terms or omit the rate', () => {
+  const cards = wallet('amex-gold', 'chase-sapphire-preferred')
+  const costco = answerWording(catalog, at('Costco', cards))
+  expect(costco.compact.join(' ')).toMatch(/Visa|American Express/)
+  const flights = answerWording(catalog, at('flights', wallet('amex-gold')))
+  expect(flights.compact.join(' ')).toMatch(/direct/i)
+  const tax = answerWording(catalog, at('taxes', cards))
+  expect(tax.figure).toMatch(/IRS/)
+  expect(tax.scope).toBe('Your cards')
+})

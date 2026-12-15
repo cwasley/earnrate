@@ -57,6 +57,7 @@ import {
   type Earning,
 } from './compare.ts'
 import {
+  rankedFigure,
   PAYMENT_PHRASES,
   confidenceText,
   shopperAssumptions,
@@ -156,6 +157,7 @@ import {
   bookedThroughAssumptions,
   creditOnlyAtSite,
   otherBookingLines,
+  linesCountSites,
   isTravelSite,
   namedByRule,
   noteAtBooking,
@@ -2604,6 +2606,12 @@ export function rowWording(
   const conditions = [
     ...setup,
     row.reminder,
+    !row.through &&
+      !merchant.bookedThrough &&
+      !isTravelSite(catalog, merchant.merchantId) &&
+      linesCountSites(catalog, merchant.category) &&
+      (merchant.source === 'category' || row.siteOption) &&
+      'Booked direct.',
     rule?.channel &&
       rule.channel !== 'any' &&
       `Only${channelWhere(rule.channel)}.`,
@@ -2671,13 +2679,26 @@ export function answerWording(
     rec?.bonus && winner && ranked[0]
       ? bonusWording(rec.bonus, winner, ranked[0])
       : null
+  const alternative =
+    bonus && ranked[0] && ranked[0] !== winner ? ranked[0] : null
+  const fallback = alternative && rowWording(catalog, merchant, alternative)
+  const figure =
+    answer.taxNet?.headline ??
+    (winner && !rec?.creditLead && !rec?.balance
+      ? rankedFigure(winner.effectiveReturnPct, winner.brandOnly)
+      : null)
   return {
+    scope: rec ? 'Your cards' : 'Every card',
+    figure,
     conditions,
     compact: [
       ...new Set(
         [
           rec?.creditLead?.text ?? rec?.balance?.text,
           bonus?.lead,
+          alternative &&
+            fallback?.conditions.length &&
+            `${alternative.checkoutLabel ?? shortCardName(alternative.cardName)}: ${fallback.conditions.join(' ')}`,
           answer.taxNet?.headline,
           rec?.noneSpendable,
           merchant.source === 'llm' &&
@@ -2692,7 +2713,7 @@ export function answerWording(
             (e) =>
               `${e.checkoutLabel ?? shortCardName(e.cardName)}: ${e.reason}`,
           ),
-          ...answer.protections.map((p) => p.text),
+          ...answer.protections.map((p) => p.lead ?? p.text),
           ...(rec?.ifEnrolled.map((e) => e.text) ?? []),
           answer.categoryNote,
           ...conditions,
@@ -2708,6 +2729,7 @@ export function answerWording(
       evidence: row?.evidence ?? null,
       assumptions: shopperAssumptions(answer.assumptions),
       bonus: bonus?.detail ?? null,
+      protections: answer.protections.map((p) => p.text),
       threshold: rec?.sensitivity ?? null,
       confidence: rec
         ? rec.decision &&
