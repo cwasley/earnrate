@@ -1863,7 +1863,7 @@ describe('quarterly pages', () => {
           expect(html).toContain(
             esc(earnText(catalog, rule.rate, qc.card.currency)),
           )
-          if (rule.activate_by)
+          if (rule.activate_by && rule.activate_by >= today)
             expect(html).toContain(`by ${shortDate(rule.activate_by)}`)
           if (rule.note) expect(html).toContain(esc(rule.note))
           for (const e of qc.card.evidence.filter((e) => e.rule === rule.id))
