@@ -51,7 +51,10 @@ export const searchWords = (words: string[]) => [
 // Every word typed, found anywhere in the row's words joined by spaces;
 // nothing typed matches everything.
 export function matchesTyped(words: string[], typed: string): boolean {
-  const text = words.join(' ')
+  return matchesText(words.join(' '), typed)
+}
+
+function matchesText(text: string, typed: string): boolean {
   return typed
     .trim()
     .toLowerCase()
@@ -69,67 +72,63 @@ export const phraseText = (text: string) =>
     .replace(/[^a-z0-9]+/g, ' ')
     .trim()} `
 
-// The issuers' names and search phrases ("credit one", "us bank") typed in
-// full. Once one is, the cards it names are only that issuer's and those
-// with the phrase in their own name ("Credit One Wander American Express"
-// for "amex"): word by word, "credit one" is in every "Credit Card" from
-// Capital One.
+export type IssuerPhrase = { issuer: string; phrase: string }
+
+const phrases = new WeakMap<Catalog, IssuerPhrase[]>()
+
+function issuerPhrases(catalog: Catalog) {
+  let cached = phrases.get(catalog)
+  if (!cached) {
+    cached = catalog.issuers.flatMap((issuer) =>
+      [issuer.name, ...issuer.search]
+        .map(phraseText)
+        .filter((p) => p.trim() !== '')
+        .map((phrase) => ({ issuer: issuer.id, phrase })),
+    )
+    phrases.set(catalog, cached)
+  }
+  return cached
+}
+
 export function typedIssuerPhrases(catalog: Catalog, typed: string) {
   const text = phraseText(typed)
-  return catalog.issuers.flatMap((issuer) =>
-    [issuer.name, ...issuer.search]
-      .map(phraseText)
-      .filter((p) => p.trim() !== '' && text.includes(p))
-      .map((phrase) => ({ issuer: issuer.id, phrase })),
-  )
+  return issuerPhrases(catalog).filter((p) => text.includes(p.phrase))
 }
 
-export type IssuerPhrase = ReturnType<typeof typedIssuerPhrases>[number]
-
-// Whether a card is one an issuer phrase typed names: 'issuer' for that
-// issuer's cards, 'name' for a card with the phrase in its own names, null
-// for neither. With no phrase typed, every card is 'issuer'.
-export function namedByIssuerPhrase(
-  card: Card,
-  names: string[],
-  asked: IssuerPhrase[],
-): 'issuer' | 'name' | null {
-  if (asked.length === 0) return 'issuer'
-  if (asked.some((a) => a.issuer === card.issuer)) return 'issuer'
-  const searchable = [...names, ...networkNames(card)]
-  return asked.some((a) =>
-    searchable.some((n) => phraseText(n).includes(a.phrase)),
-  )
-    ? 'name'
-    : null
+export function issuerMatcher(card: Card, names: string[]) {
+  const searchable = [...names, ...networkNames(card)].map(phraseText)
+  return (asked: IssuerPhrase[]): 'issuer' | 'name' | null => {
+    if (!asked.length || asked.some((a) => a.issuer === card.issuer))
+      return 'issuer'
+    return asked.some((a) => searchable.some((n) => n.includes(a.phrase)))
+      ? 'name'
+      : null
+  }
 }
 
-// Every issuer phrase that names a card (`namedByIssuerPhrase`), as whole
-// words: the site's list pages narrow by these in the browser.
 export function cardIssuerPhrases(
   catalog: Catalog,
   card: Card,
   shortName: (id: string) => string,
 ): string[] {
   const { spoken, abbreviated } = cardNames(card, shortName)
-  const names = [card.id, ...spoken, ...abbreviated]
+  const match = issuerMatcher(card, [card.id, ...spoken, ...abbreviated])
   return [
     ...new Set(
-      catalog.issuers.flatMap((issuer) =>
-        [issuer.name, ...issuer.search]
-          .map(phraseText)
-          .filter(
-            (p) =>
-              p.trim() !== '' &&
-              namedByIssuerPhrase(card, names, [
-                { issuer: issuer.id, phrase: p },
-              ]) !== null,
-          )
-          .map((p) => p.trim()),
-      ),
+      issuerPhrases(catalog)
+        .filter((p) => match([p]) !== null)
+        .map((p) => p.phrase.trim()),
     ),
   ]
 }
+
+type SearchRow = {
+  shortName: (id: string) => string
+  text: string
+  own: string[]
+}
+
+const rows = new WeakMap<Catalog, WeakMap<Card, SearchRow>>()
 
 // `matchesTyped` for a card, and only cards an issuer phrase typed names.
 export function cardMatchesTyped(
@@ -138,12 +137,24 @@ export function cardMatchesTyped(
   shortName: (id: string) => string,
   typed: string,
 ): boolean {
-  if (!matchesTyped(cardSearchWords(catalog, card, shortName), typed))
-    return false
+  let index = rows.get(catalog)
+  if (!index) {
+    index = new WeakMap()
+    rows.set(catalog, index)
+  }
+  let row = index.get(card)
+  if (row?.shortName !== shortName) {
+    row = {
+      shortName,
+      text: cardSearchWords(catalog, card, shortName).join(' '),
+      own: cardIssuerPhrases(catalog, card, shortName),
+    }
+    index.set(card, row)
+  }
+  const { text, own } = row
+  if (!matchesText(text, typed)) return false
   const asked = typedIssuerPhrases(catalog, typed)
-  if (asked.length === 0) return true
-  const own = cardIssuerPhrases(catalog, card, shortName)
-  return asked.some((a) => own.includes(a.phrase.trim()))
+  return asked.length === 0 || asked.some((a) => own.includes(a.phrase.trim()))
 }
 
 // How closely one of a card's names fits what was typed, for putting the
