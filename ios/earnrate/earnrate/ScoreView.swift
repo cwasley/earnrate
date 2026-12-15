@@ -250,7 +250,7 @@ struct ScoreView: View {
             .task(id: asks ? model.revision : nil) {
                 // A beat for Back on the credits step to start its saves.
                 try? await Task.sleep(for: .milliseconds(50))
-                if asks && model.scoreStale { try? await model.walletScore() }
+                if asks && model.scoreStale { _ = try? await model.walletScore() }
                 if asks { model.scoreScreenOpened() }
             }
             .onChange(of: score?.cardPending == true, initial: true) { _, now in

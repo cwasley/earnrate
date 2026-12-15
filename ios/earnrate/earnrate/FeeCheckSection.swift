@@ -42,8 +42,7 @@ struct FeeCheckSummary: View {
                         .foregroundStyle(Color.inkSecondary)
                         .fixedSize(horizontal: false, vertical: true)
                 } else {
-                    (Text(view.result).font(.figure(.title3)).foregroundStyle(Self.color(view.kind))
-                        + Text(" ") + Text(view.resultNote).foregroundStyle(Color.inkSecondary))
+                    Text("\(Text(view.result).font(.figure(.title3)).foregroundStyle(Self.color(view.kind))) \(Text(view.resultNote).foregroundStyle(Color.inkSecondary))")
                         .font(.body)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -124,8 +123,7 @@ struct FeeCheckBars: View {
     }
 
     private func head(_ row: FeeCheckScreen.FeeLegend) -> some View {
-        (Text(row.label).foregroundStyle(Color.inkSecondary)
-            + Text(" ") + Text(row.value).bold().foregroundStyle(.primary))
+        Text("\(Text(row.label).foregroundStyle(Color.inkSecondary)) \(Text(row.value).bold().foregroundStyle(.primary))")
             .font(.subheadline)
             .frame(maxWidth: .infinity, alignment: .leading)
             .fixedSize(horizontal: false, vertical: true)
@@ -180,7 +178,7 @@ struct FeeCheckLegend: View {
     private func entry(_ item: FeeCheckScreen.Legend) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 6) {
             swatch(item.kind)
-            Text(item.label) + Text(" ") + Text(item.value).bold().foregroundStyle(.primary)
+            Text("\(item.label) \(Text(item.value).bold().foregroundStyle(.primary))")
         }
     }
     @ViewBuilder private func swatch(_ kind: String) -> some View {

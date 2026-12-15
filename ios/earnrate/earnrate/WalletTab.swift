@@ -121,7 +121,7 @@ private struct WalletList: View {
                     // seconds. Only a stale score, and only with My wallet
                     // itself on top: see ScoreView.
                     worth = try? await model.walletWorth()
-                    if asks && model.scoreStale { try? await model.walletScore() }
+                    if asks && model.scoreStale { _ = try? await model.walletScore() }
                 }
                 .task(id: model.sheetRequests) {
                     guard model.sheetRequests > 0, home.sheet != nil else { return }
