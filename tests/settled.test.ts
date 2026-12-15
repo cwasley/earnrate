@@ -1,0 +1,272 @@
+import { expect, test } from 'vitest'
+import { loadCatalog } from '../src/data/load.ts'
+import { recommend } from '../src/engine/recommend.ts'
+import type { Purchase } from '../src/engine/types.ts'
+import { resolvePlace } from '../src/merchants/resolve.ts'
+import { WalletSchema, type WalletCard } from '../src/schema/wallet.ts'
+
+const catalog = await loadCatalog()
+const today = '2026-12-08'
+const active = 'wells-fargo-active-cash'
+const savor = 'capital-one-savor'
+const preferred = 'chase-sapphire-preferred'
+const quicksilver = 'capital-one-quicksilver'
+const flex = 'chase-freedom-flex'
+const blue = 'amex-blue-cash-preferred'
+const customized = 'bank-of-america-customized-cash-rewards'
+const platinum = 'amex-business-platinum'
+
+function check(
+  merchant: string,
+  cards: (string | (Pick<WalletCard, 'id'> & Partial<WalletCard>))[],
+  options: Partial<Purchase> = {},
+  travelSites = false,
+  credits = false,
+) {
+  const wallet = WalletSchema.parse({
+    cards: cards.map((card) =>
+      typeof card === 'string' ? { id: card } : card,
+    ),
+  })
+  const purchase = {
+    merchant,
+    date: today,
+    amount: 80,
+    channel: null,
+    country: 'US',
+    ...options,
+  }
+  const at = resolvePlace(catalog, merchant, purchase.channel)
+  const before = structuredClone({ wallet, purchase, at })
+  const settings = { credits, today, travelSites }
+  const native = recommend(catalog, wallet, purchase, at, settings)
+  const { settled, conditions, ...result } = recommend(
+    catalog,
+    wallet,
+    purchase,
+    at,
+    { ...settings, checkSettled: true },
+  )
+  expect(native).not.toHaveProperty('settled')
+  expect(native).not.toHaveProperty('conditions')
+  expect(result).toEqual(native)
+  expect({ wallet, purchase, at }).toEqual(before)
+  expect(settled).toBe(Boolean(result.decision) && conditions.length === 0)
+  return conditions
+}
+
+test('an alternate coding matters only when the card or its return changes', () => {
+  expect(
+    check('Dodger Stadium', [preferred, active]).find(
+      (c) => c.kind === 'coding',
+    ),
+  ).toMatchObject({ cardId: preferred, evidence: { category: 'dining' } })
+  expect(check('Dodger Stadium', [active])).toEqual([])
+})
+
+test('payment exclusions and upgrades use the whole ranking', () => {
+  const x5 = {
+    id: 'credit-one-platinum-x5',
+    cap_usage: { 'five-percent': { period: '2026', spent: 0 } },
+  }
+  const paypal = 'paypal-cashback-mastercard'
+  expect(check('Verizon', [x5, active], { channel: 'online' })).toMatchObject([
+    {
+      kind: 'payment',
+      cardId: active,
+      evidence: { payment: 'paypal', affectedCardId: x5.id },
+    },
+  ])
+  expect(check('etsy.com', [paypal, active])).toMatchObject([
+    { kind: 'payment', cardId: paypal, evidence: { payment: 'paypal' } },
+  ])
+  expect(check('Kroger', [paypal, x5])).toMatchObject([
+    { kind: 'payment', cardId: paypal },
+  ])
+  expect(
+    check('Kroger', [
+      paypal,
+      {
+        id: blue,
+        cap_usage: { 'us-supermarkets': { period: '2026', spent: 0 } },
+      },
+    ]),
+  ).toEqual([])
+  expect(check('Verizon', [x5, active], { payment: 'card' })).toEqual([])
+})
+
+test('a payment can supply the channel even without a payment-specific rule', () => {
+  const everyday = 'amex-blue-cash-everyday'
+  expect(check('Best Buy', [active, everyday])).toMatchObject([
+    { kind: 'payment', cardId: everyday, evidence: { payment: 'paypal' } },
+  ])
+  expect(
+    check('Best Buy', [active, everyday], { channel: 'in_store' }),
+  ).toEqual([])
+})
+
+test('a missing fee matters only if the card can compete without the assumed fee', () => {
+  const gap = 'barclays-gap-encore-mastercard'
+  const abroad = { country: 'CA' }
+  expect(check('Gap', [quicksilver, gap], abroad)).toMatchObject([
+    { kind: 'foreign-fee', cardId: gap, evidence: { country: 'CA' } },
+  ])
+  expect(check('Dining', [savor, gap], abroad)).toEqual([])
+  expect(check('Dining', [active], abroad)).toEqual([])
+})
+
+test('a bare site checks other booking kinds even if the assumed hotel rate leads', () => {
+  expect(
+    check('Amex Travel', ['amex-platinum'], {}, true).find(
+      (c) => c.kind === 'booking',
+    ),
+  ).toMatchObject({ cardId: 'amex-platinum', evidence: { assumed: true } })
+  expect(check('Amex Travel', [active], {}, true)).toEqual([])
+  expect(check('hotels', [preferred], {}, true)).toMatchObject([
+    { kind: 'booking', cardId: preferred },
+  ])
+  expect(check('hotels', [active], {}, true)).toEqual([])
+})
+
+test('a missing quarter matters only for a usable card with room on its rotating cap', () => {
+  const future = { date: '2027-04-10' }
+  expect(check('Kroger', [active, flex], future)).toMatchObject([
+    { kind: 'rotation', cardId: flex, evidence: { period: '2027-Q2' } },
+  ])
+  expect(
+    check(
+      'Kroger',
+      [
+        active,
+        {
+          id: flex,
+          cap_usage: {
+            'five-percent-quarterly': { period: '2027-Q2', spent: 1500 },
+          },
+        },
+      ],
+      future,
+    ),
+  ).toEqual([])
+  expect(check('Costco', [active, flex], future)).toEqual([])
+})
+
+test('missing room on the pick can change its return, missing room below it cannot improve a card', () => {
+  expect(check('Kroger', [blue, active])).toMatchObject([
+    {
+      kind: 'cap',
+      cardId: blue,
+      evidence: { key: 'us-supermarkets', period: '2026' },
+    },
+  ])
+  const known = {
+    id: blue,
+    cap_usage: { 'us-supermarkets': { period: '2026', spent: 0 } },
+  }
+  expect(check('Kroger', [known, 'amex-blue-cash-everyday'])).toEqual([])
+})
+
+test('a relevant activation can still be unknown after the deadline', () => {
+  expect(
+    check('Dining', [savor, flex], { date: '2026-12-20' }).find(
+      (c) => c.kind === 'activation',
+    ),
+  ).toMatchObject({ cardId: flex, evidence: { ruleId: 'q4-2026-dining' } })
+  expect(
+    check('Kroger', [
+      flex,
+      {
+        id: blue,
+        cap_usage: { 'us-supermarkets': { period: '2026', spent: 0 } },
+      },
+    ]),
+  ).toEqual([])
+})
+
+test('a default choice and a possible introductory choice are both conditional', () => {
+  expect(check('Dining', ['bilt-obsidian'])).toMatchObject([
+    { kind: 'choice', cardId: 'bilt-obsidian' },
+  ])
+  expect(
+    check('Dining', [savor, customized]).find((c) => c.kind === 'choice'),
+  ).toMatchObject({
+    cardId: customized,
+    evidence: { option: 'dining', intro: true },
+  })
+  expect(
+    check('Dining', [savor, { id: customized, opened: '2024-01-01' }]),
+  ).toEqual([])
+})
+
+test('an undated intro matters only if it can win', () => {
+  const miles = 'discover-it-miles'
+  expect(check('Dining', [active, miles])).toMatchObject([
+    { kind: 'intro', cardId: miles },
+  ])
+  expect(check('Dining', [savor, miles])).toEqual([])
+})
+
+test('an omitted amount can change the category or cross a minimum', () => {
+  const unknown = { amount: null }
+  expect(check('phone', ['wells-fargo-autograph'], unknown)).toMatchObject([
+    { kind: 'amount', evidence: { category: 'electronics' } },
+  ])
+  expect(check('Dining', [platinum], unknown)).toMatchObject([
+    { kind: 'amount', evidence: { amount: 5000 } },
+  ])
+  expect(check('Dining', [savor, platinum], unknown)).toEqual([])
+  expect(check('phone', [active], unknown)).toEqual([])
+})
+
+test('a point value matters when it moves another card ahead', () => {
+  expect(check('Dining', [platinum, quicksilver])).toMatchObject([
+    { kind: 'valuation', cardId: platinum, evidence: { currency: 'MR' } },
+  ])
+  expect(check('Dining', [platinum, savor])).toEqual([])
+})
+
+test('low confidence and stale evidence block a pick but a harmless ambiguity does not', () => {
+  expect(check('Unlisted cafe xyz', [savor])).toMatchObject([
+    { kind: 'confidence', evidence: { confidence: 'low' } },
+  ])
+  expect(check('Dining', [savor], { date: '2030-04-10' })).toMatchObject([
+    { kind: 'confidence', evidence: { confidence: 'medium' } },
+  ])
+  expect(check('Chipotle', [savor])).toEqual([])
+})
+
+test('unresolved processor fees block a comparison even with one card, known foreign charges do not', () => {
+  expect(check('taxes', [active])).toMatchObject([
+    { kind: 'processor', cardId: active },
+  ])
+  expect(check('Dining', [active], { country: 'FR' })).toEqual([])
+})
+
+test('a missing decision is never settled', () => {
+  for (const place of ['rent', 'Costco']) check(place, [savor])
+})
+
+test('an unconfirmed enrollment matters only when its credit can put the card ahead', () => {
+  const at = (amount: number) =>
+    check('Lululemon', [active, 'amex-platinum'], { amount }, false, true)
+  expect(at(80)).toMatchObject([
+    {
+      kind: 'enrollment',
+      cardId: 'amex-platinum',
+      evidence: { creditId: 'lululemon' },
+    },
+  ])
+  expect(at(10000)).toEqual([])
+})
+
+test('a ready credit still leads when a payment method leaves the recommendation unchanged', () => {
+  expect(
+    check(
+      'Lululemon',
+      [active, { id: 'amex-platinum', enrolled: ['lululemon'] }],
+      { amount: null },
+      false,
+      true,
+    ),
+  ).toEqual([])
+})
