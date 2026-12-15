@@ -275,6 +275,15 @@ export const BrandOnlySchema = z.strictObject({
     .min(1),
 })
 
+// A card's credit (its `credits` id) its issuer limits to purchases in the
+// U.S.: abroad it covers nothing, so it's never counted, led on or offered.
+// Each quote says so in the issuer's words.
+export const UsOnlyCreditSchema = z.strictObject({
+  card: KebabId,
+  credit: KebabId,
+  evidence: z.array(Evidence).min(1),
+})
+
 export const PerksFileSchema = z.strictObject({
   checkout: z.array(CheckoutCreditSchema).default([]),
   perks: z.array(StorePerkSchema).default([]),
@@ -290,6 +299,7 @@ export const PerksFileSchema = z.strictObject({
   brand_prices: BrandPricesSchema.optional(),
   trip_credits: z.array(TripCreditSchema).optional(),
   brand_only: z.array(BrandOnlySchema).optional(),
+  us_only_credits: z.array(UsOnlyCreditSchema).optional(),
 })
 
 export type CheckoutCredit = z.output<typeof CheckoutCreditSchema>
@@ -305,6 +315,7 @@ export type BrandPrices = z.output<typeof BrandPricesSchema>
 export type BrandPrice = BrandPrices['prices'][number]
 export type TripCredit = z.output<typeof TripCreditSchema>
 export type BrandOnly = z.output<typeof BrandOnlySchema>
+export type UsOnlyCredit = z.output<typeof UsOnlyCreditSchema>
 export type Perks = z.output<typeof PerksFileSchema>
 
 export const perkLabel = (perk: CardPerk): string =>

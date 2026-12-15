@@ -2075,3 +2075,107 @@ brand_only:
       - card: tjx-rewards-credit-card
         url: https://apply.syf.com/cs/groups/public/documents/et_tcdoc/e045275.html
         quote: 'Rewards Certificates have no cash value and may not be redeemed for cash or its equivalent'
+
+# Credits their issuer limits to purchases in the U.S.: abroad they cover
+# nothing, so answers neither count nor offer them there.
+us_only_credits:
+  - card: amex-gold
+    credit: uber-cash
+    evidence:
+      - url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/gold-card/25330-10-0#offer-terms
+        quote: 'The Amex Benefit may only be used in the United States.'
+  - card: amex-platinum
+    credit: uber-cash
+    evidence:
+      - url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/platinum-card/25330-10-0#offer-terms
+        quote: 'The Amex Benefit may only be used in the United States.'
+  - card: amex-gold
+    credit: dunkin
+    evidence:
+      - url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/gold-card/25330-10-0#offer-terms
+        quote: "Valid at Dunkin' locations in the U.S. that accept American Express® Cards."
+  - card: amex-gold
+    credit: dining
+    evidence:
+      - url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/gold-card/25330-10-0#offer-terms
+        quote: 'In-person transactions and online orders only valid if made from participating partner locations in the U.S.'
+  - card: amex-gold
+    credit: resy
+    evidence:
+      - url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/gold-card/25330-10-0#offer-terms
+        quote: 'Qualifying restaurants and other food and beverage establishments must be located in the U.S.'
+  - card: amex-platinum
+    credit: lululemon
+    evidence:
+      - url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/platinum-card/25330-10-0#offer-terms
+        quote: 'lululemon stores in the U.S., online at U.S. website lululemon.com'
+  - card: amex-platinum
+    credit: oura
+    evidence:
+      - url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/platinum-card/25330-10-0#offer-terms
+        quote: 'Oura Ring purchases made online at U.S. website ouraring.com'
+  - card: amex-platinum
+    credit: resy
+    evidence:
+      - url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/platinum-card/25330-10-0#offer-terms
+        quote: 'Qualifying restaurants and other food and beverage establishments must be located in the U.S.'
+  - card: amex-blue-cash-everyday
+    credit: disney-streaming
+    evidence:
+      - url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/blue-cash-everyday-credit-card/25330-10-0
+        quote: 'subscription purchases made at U.S. websites DisneyPlus.com, Hulu.com or Stream.ESPN.com'
+  - card: amex-blue-cash-preferred
+    credit: disney-streaming
+    evidence:
+      - url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/blue-cash-preferred-credit-card/25330-10-0#offer-terms
+        quote: 'subscription purchases made at U.S. websites DisneyPlus.com, Hulu.com or Stream.ESPN.com'
+  - card: amex-delta-skymiles-gold
+    credit: rideshare
+    evidence:
+      - url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/delta-skymiles-gold-american-express-card/25330-10-0#offer-terms
+        quote: 'eligible purchases in the U.S. with the following rideshare services: Uber, Lyft, Curb, and Alto'
+  - card: amex-delta-skymiles-gold-business
+    credit: rideshare
+    evidence:
+      - url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/delta-skymiles-gold/73754-9-0#offer-terms
+        quote: 'eligible purchases in the U.S. with the following rideshare services: Uber, Lyft, Curb, and Alto'
+  - card: amex-delta-skymiles-platinum
+    credit: rideshare
+    evidence:
+      - url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/delta-skymiles-platinum-american-express-card/25330-10-0#offer-terms
+        quote: 'eligible purchases in the U.S. with the following rideshare services: Uber, Lyft, Curb, and Alto'
+  - card: amex-delta-skymiles-platinum
+    credit: resy
+    evidence:
+      - url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/delta-skymiles-platinum-american-express-card/25330-10-0#offer-terms
+        quote: 'Qualifying restaurants and other food and beverage establishments must be located in the U.S.'
+  - card: amex-delta-skymiles-platinum-business
+    credit: rideshare
+    evidence:
+      - url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/delta-skymiles-platinum/73773-9-0#offer-terms
+        quote: 'eligible purchases in the U.S. with the following rideshare services: Uber, Lyft, Curb, and Alto'
+  - card: amex-delta-skymiles-platinum-business
+    credit: resy
+    evidence:
+      - url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/delta-skymiles-platinum/73773-9-0#offer-terms
+        quote: 'Qualifying restaurants and other food and beverage establishments must be located in the U.S.'
+  - card: amex-delta-skymiles-reserve
+    credit: rideshare
+    evidence:
+      - url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/delta-skymiles-reserve-american-express-card/25330-10-0#offer-terms
+        quote: 'eligible purchases in the U.S. with the following rideshare services: Uber, Lyft, Curb, and Alto'
+  - card: amex-delta-skymiles-reserve
+    credit: resy
+    evidence:
+      - url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/delta-skymiles-reserve-american-express-card/25330-10-0#offer-terms
+        quote: 'Qualifying restaurants and other food and beverage establishments must be located in the U.S.'
+  - card: amex-delta-skymiles-reserve-business
+    credit: rideshare
+    evidence:
+      - url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/delta-skymiles-reserve/73819-9-0#offer-terms
+        quote: 'eligible purchases in the U.S. with the following rideshare services: Uber, Lyft, Curb, and Alto'
+  - card: amex-delta-skymiles-reserve-business
+    credit: resy
+    evidence:
+      - url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/delta-skymiles-reserve/73819-9-0#offer-terms
+        quote: 'Qualifying restaurants and other food and beverage establishments must be located in the U.S.'

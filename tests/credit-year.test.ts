@@ -134,13 +134,17 @@ describe('a monthly credit that pays more in one month', () => {
 
   test("pays December's amount in December and its own amount otherwise", () => {
     const card = withCredits([uber])
-    expect(creditAt(catalog, card, holding, ride, '2026-12-05')).toMatchObject({
+    expect(
+      creditAt(catalog, card, holding, ride, '2026-12-05', 'US'),
+    ).toMatchObject({
       amount: 15,
       periodAmount: 35,
       left: 35,
       until: '2026-12-31',
     })
-    expect(creditAt(catalog, card, holding, ride, '2026-11-05')).toMatchObject({
+    expect(
+      creditAt(catalog, card, holding, ride, '2026-11-05', 'US'),
+    ).toMatchObject({
       amount: 15,
       periodAmount: 15,
       left: 15,
@@ -232,10 +236,12 @@ describe('a credit that ends on a date', () => {
       category: 'transit.rideshare',
       source: 'seed' as const,
     }
-    expect(creditAt(catalog, card, holding, lyftRide, '2027-09-30')).not.toBe(
+    expect(
+      creditAt(catalog, card, holding, lyftRide, '2027-09-30', 'US'),
+    ).not.toBe(null)
+    expect(creditAt(catalog, card, holding, lyftRide, '2027-10-01', 'US')).toBe(
       null,
     )
-    expect(creditAt(catalog, card, holding, lyftRide, '2027-10-01')).toBe(null)
   })
 
   test("says when it ends wherever the card's credits are listed", () => {

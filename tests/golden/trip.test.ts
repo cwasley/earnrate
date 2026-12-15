@@ -644,4 +644,51 @@ describe('#59 the trip page', () => {
       expect(tripReminder(p)?.body).toBe('Pack REI Co-op Mastercard.')
     },
   )
+
+  goldenTest(
+    "#59u Amex Gold and Platinum in Japan: no U.S.-only credit (Uber Cash, Resy, dining, Dunkin') is listed, booked with or packed for; a U.S. trip lists Uber Cash",
+    () => {
+      const w = wallet(['sofi-unlimited-2', 'amex-gold', 'amex-platinum'])
+      const said = (p: TripPlan) => JSON.stringify(p)
+      const usOnly = /Uber Cash|Resy|Dunkin|[Dd]ining credit/
+
+      const japan = plan(w, 'JP', JAPAN_DATES)
+      expect(japan.credits).toEqual([])
+      expect(japan.book.map((b) => b.credit)).toEqual([null, null, null])
+      expect(said(japan)).not.toMatch(usOnly)
+      expect(said(plan(w, ABROAD))).not.toMatch(usOnly)
+
+      const home = plan(w, 'US')
+      expect(home.credits.map((c) => [c.cardId, c.creditId])).toEqual(
+        expect.arrayContaining([
+          ['amex-gold', 'uber-cash'],
+          ['amex-platinum', 'uber-cash'],
+        ]),
+      )
+
+      // Without the trip tag's own us_only, the issuer's limit on file
+      // (us_only_credits) still keeps Uber Cash off a trip abroad.
+      const perks = catalog.perks
+      if (perks === undefined) throw new Error('no perks file')
+      const untagged = {
+        ...catalog,
+        perks: {
+          ...perks,
+          trip_credits: (perks.trip_credits ?? []).map(
+            ({ us_only: _, ...t }) => t,
+          ),
+        },
+      }
+      const run = (country: string) =>
+        tripPlan(untagged, {
+          wallet: w,
+          country,
+          dates: null,
+          place: null,
+          today: TODAY,
+        }).credits.map((c) => c.creditId)
+      expect(run('JP')).toEqual([])
+      expect(run('US')).toEqual(['uber-cash', 'uber-cash'])
+    },
+  )
 })

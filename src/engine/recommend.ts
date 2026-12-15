@@ -380,6 +380,7 @@ function balancesAt(
   wallet: Wallet,
   merchant: MerchantResolution,
   date: string,
+  country: string,
 ): Balance[] {
   const found = new Map<
     string,
@@ -391,7 +392,7 @@ function balancesAt(
   for (const held of wallet.cards) {
     const card = catalog.cards.find((c) => c.id === held.id)
     if (!card || !usableAt(card, merchant)) continue
-    const state = creditAt(catalog, card, held, merchant, date)
+    const state = creditAt(catalog, card, held, merchant, date, country)
     if (!state?.anyCard || !state.enrolled) continue
     const key = `${state.anyCard} ${state.called ?? state.credit.id}`
     const group = found.get(key) ?? { network: state.anyCard, parts: [] }
@@ -480,7 +481,13 @@ function rankEntries(
   const balances =
     options.credits === false
       ? []
-      : balancesAt(catalog, wallet, { ...merchant, category }, purchase.date)
+      : balancesAt(
+          catalog,
+          wallet,
+          { ...merchant, category },
+          purchase.date,
+          purchase.country,
+        )
   const covers = coverRanks(
     catalog,
     protectionCategory(catalog, { ...merchant, category }),
@@ -549,6 +556,7 @@ function rankEntries(
             held,
             { ...merchant, category },
             purchase.date,
+            purchase.country,
           )
     // A credit of its own that counts here and isn't the balance stays the
     // card's; otherwise a card on the balance's network spends the balance.
@@ -2111,6 +2119,7 @@ export function recommend(
         displayName(chosen),
         chosen.through.merchant.id,
         purchase.date,
+        purchase.country,
       )
     : null
   if (siteCredit) notes.push(siteCredit.note)

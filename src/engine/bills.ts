@@ -333,7 +333,8 @@ function replay(
       let left = p.monthly
       if (setup.credits) {
         const raw = state.cards.find((h) => h.id === card.id)
-        const s = raw && creditAt(catalog, card, raw, p.bill.merchant, date)
+        const s =
+          raw && creditAt(catalog, card, raw, p.bill.merchant, date, 'US')
         if (
           s &&
           s.enrolled &&
@@ -901,7 +902,8 @@ export function billsAudit(
         )
     }
     if (own) {
-      const waiting = held && creditAt(catalog, card, held, r.merchant, start)
+      const waiting =
+        held && creditAt(catalog, card, held, r.merchant, start, 'US')
       if (waiting && !waiting.enrolled && waiting.anyCard === null)
         notes.push(
           `${possessive(name)} ${creditCalled(waiting)} pays up to ${money(waiting.periodAmount)} ${CREDIT_PERIODS[waiting.period]} of this once you ${setUpFirst(waiting.setup).replace(/ first$/, '')}. It isn't counted until it's marked in My wallet.`,

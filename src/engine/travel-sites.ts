@@ -248,10 +248,13 @@ export function siteCredits(
   card: Card,
   merchantId: string,
   date: string,
+  country = 'US',
 ): Credit[] {
   const at = resolveMerchantById(catalog, merchantId, null)
   if (!at) return []
-  return liveCredits(card, date).filter((c) => creditCovers(catalog, c, at))
+  return liveCredits(card, date).filter((c) =>
+    creditCovers(catalog, card, c, at, country),
+  )
 }
 
 // "Capital One Venture X also gives $300 back each cardmember year at
@@ -263,8 +266,9 @@ export function siteCreditLines(
   name: string,
   merchantId: string,
   date: string,
+  country = 'US',
 ): { note: string; assumption: string } | null {
-  const [credit] = siteCredits(catalog, card, merchantId, date)
+  const [credit] = siteCredits(catalog, card, merchantId, date, country)
   if (!credit) return null
   const where = creditWhere(catalog, credit)
   return {

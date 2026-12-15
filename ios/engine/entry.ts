@@ -1556,16 +1556,18 @@ function siteCreditOf(
   c: Catalog,
   r: Pick<RankedCard, 'cardId' | 'cardName' | 'through'>,
   today: string,
+  country: string,
 ): { label: string; lines: string[] } | null {
   if (!r.through) return null
   const card = cardOf(r.cardId)
-  const [credit] = siteCredits(c, card, r.through.merchantId, today)
+  const [credit] = siteCredits(c, card, r.through.merchantId, today, country)
   const said = siteCreditLines(
     c,
     card,
     names().shortName(r.cardId),
     r.through.merchantId,
     today,
+    country,
   )
   if (!credit || !said) return null
   return {
@@ -1580,6 +1582,7 @@ function siteCreditSaid(
   c: Catalog,
   r: Pick<RankedCard, 'cardId' | 'cardName' | 'through'> | undefined,
   today: string,
+  country: string,
 ): Set<string> {
   if (!r?.through) return new Set()
   const card = cardOf(r.cardId)
@@ -1587,7 +1590,7 @@ function siteCreditSaid(
     [r.cardName, shortCardName(card.name), names().shortName(r.cardId)].flatMap(
       (name) => {
         const said = r.through
-          ? siteCreditLines(c, card, name, r.through.merchantId, today)
+          ? siteCreditLines(c, card, name, r.through.merchantId, today, country)
           : null
         return said ? [said.note, said.assumption] : []
       },
@@ -1636,6 +1639,7 @@ function everyRow(
   rank: number,
   held: Set<string>,
   today: string,
+  country: string,
 ): AnswerRow {
   const { requirementLines, issuerName, feeLabel } = names()
   return {
@@ -1652,7 +1656,7 @@ function everyRow(
         e.requirements,
         rateEnds(e.cardId, e.matchedRule),
       ),
-      ...(siteCreditOf(loaded(), e, today)?.lines.slice(0, 1) ?? []),
+      ...(siteCreditOf(loaded(), e, today, country)?.lines.slice(0, 1) ?? []),
       `${issuerName(e.issuer)} · ${feeLabel(e.cardId, { membership: e.needsMembership !== null })}`,
     ],
     warnings: e.warnings,
@@ -1665,6 +1669,7 @@ function yourRow(
   rank: number,
   held: Set<string>,
   today: string,
+  country: string,
   enrollable: Set<string>,
 ): AnswerRow {
   const ends = endsLine(r.cardId, r.matchedRule)
@@ -1692,7 +1697,7 @@ function yourRow(
           ]
         : []),
       ...(ends === null ? [] : [ends]),
-      ...(siteCreditOf(loaded(), r, today)?.lines.slice(0, 1) ?? []),
+      ...(siteCreditOf(loaded(), r, today, country)?.lines.slice(0, 1) ?? []),
     ],
     warnings: r.warnings,
     why: r.reasoning.filter((line) => line !== r.reminder),
@@ -1898,12 +1903,12 @@ export function answer(request: {
     })
     const decided = rec.decision
     const top = rec.ranked.find((r) => r.cardId === decided?.cardId)
-    const creditSaid = siteCreditSaid(c, top, today)
+    const creditSaid = siteCreditSaid(c, top, today, purchase.country)
     const siteLines = rec.notes.filter(isSiteLine)
     const only = noteOnly(rec)
     const enrollable = new Set(rec.ifEnrolled.map((e) => e.cardId))
     const rows = rec.ranked.map((r, i) =>
-      yourRow(r, i + 1, held, today, enrollable),
+      yourRow(r, i + 1, held, today, purchase.country, enrollable),
     )
     const lead = rec.creditLead
     // With an amount, what Uber Cash pays and what the card is charged.
@@ -1957,7 +1962,7 @@ export function answer(request: {
               ends: endsLine(top.cardId, top.matchedRule),
               site: top.reminder ?? null,
               siteLines,
-              siteCredit: siteCreditOf(c, top, today),
+              siteCredit: siteCreditOf(c, top, today, purchase.country),
               because,
               warnings: top.warnings,
               art: artOf(decided.cardId),
@@ -2059,7 +2064,7 @@ export function answer(request: {
   const leftOut = leftOutLines(r.excluded)
   const shown = request.all === true ? r : topOf(r, TOP)
   const first = r.ranked[0]
-  const creditSaid = siteCreditSaid(c, first, today)
+  const creditSaid = siteCreditSaid(c, first, today, purchase.country)
   const notes = r.notes ?? []
   const more = r.ranked.length - shown.ranked.length
   return {
@@ -2087,7 +2092,7 @@ export function answer(request: {
             ends: endsLine(first.cardId, first.matchedRule),
             site: first.reminder ?? null,
             siteLines: notes.filter(isSiteLine),
-            siteCredit: siteCreditOf(c, first, today),
+            siteCredit: siteCreditOf(c, first, today, purchase.country),
             because: null,
             warnings: first.warnings,
             art: artOf(first.cardId),
@@ -2140,7 +2145,9 @@ export function answer(request: {
           ? 'Next, by rate'
           : 'Next best'
         : null,
-    rows: shown.ranked.slice(1).map((e, i) => everyRow(e, i + 2, held, today)),
+    rows: shown.ranked
+      .slice(1)
+      .map((e, i) => everyRow(e, i + 2, held, today, purchase.country)),
     more,
     moreLabel: more > 0 ? `Show all ${String(r.ranked.length)} cards` : null,
     footer: [
@@ -10032,7 +10039,7 @@ function arrivalAt(
   const rates = rental ?? byRates
   const held =
     country === 'US'
-      ? walletCreditsAt(c, wallet, resolved, today)[0]
+      ? walletCreditsAt(c, wallet, resolved, today, country)[0]
       : undefined
   const { left, until, key } = held?.state ?? {}
   if (
@@ -10510,7 +10517,7 @@ export function nudgeTargets(request: {
     // A credit takes a place to watch only in the month it runs out.
     const ending =
       home && merchantFamily(c, m.id).some((id) => creditNamed.has(id))
-        ? walletCreditsAt(c, wallet, resolved, today).filter(
+        ? walletCreditsAt(c, wallet, resolved, today, country).filter(
             (h) =>
               h.state.credit.match?.merchants !== undefined &&
               h.state.until !== null &&

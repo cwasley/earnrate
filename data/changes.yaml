@@ -3,7 +3,7 @@
 # changed a term after earnrate had recorded the old value correctly; see
 # src/schema/changes.ts for the fields.
 
-- version: '2026.12.14.6'
+- version: '2026.12.14.8'
   date: 2026-12-14
   changes:
     - cause: addition
@@ -26,6 +26,70 @@
       cards: [amex-gold, amex-platinum]
       field: credits
       summary: Uber Cash on Amex Gold and Amex Platinum now says it pays on rides and food orders in the U.S. only, for the iPhone app's coming trip page, which lists it for a trip in the U.S. and not abroad. No amount, rate or answer changes.
+
+- version: '2026.12.14.7'
+  date: 2026-12-14
+  changes:
+    - cause: correction
+      cards: [amex-gold]
+      field: credits.dunkin
+      summary: "Amex Gold's Dunkin' credit no longer counts on purchases outside the U.S., where Amex says it doesn't apply. Answers abroad had counted it or offered to enroll in it. No amount or rate changed."
+      source: https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/gold-card/25330-10-0#offer-terms
+    - cause: correction
+      cards: [amex-gold]
+      field: credits.dining
+      summary: "Amex Gold's dining credit no longer counts on purchases outside the U.S., where Amex says it doesn't apply. Answers abroad had counted it or offered to enroll in it. No amount or rate changed."
+      source: https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/gold-card/25330-10-0#offer-terms
+    - cause: correction
+      cards:
+        [
+          amex-gold,
+          amex-platinum,
+          amex-delta-skymiles-platinum,
+          amex-delta-skymiles-platinum-business,
+          amex-delta-skymiles-reserve,
+          amex-delta-skymiles-reserve-business,
+        ]
+      field: credits.resy
+      summary: "The Resy credit no longer counts on purchases outside the U.S., where Amex says it doesn't apply. Answers abroad had counted it or offered to enroll in it. No amount or rate changed."
+      source: https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/gold-card/25330-10-0#offer-terms
+    - cause: correction
+      cards: [amex-platinum]
+      field: credits.lululemon
+      summary: "Amex Platinum's lululemon credit no longer counts on purchases outside the U.S., where Amex says it doesn't apply. Answers abroad had counted it or offered to enroll in it. No amount or rate changed."
+      source: https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/platinum-card/25330-10-0#offer-terms
+    - cause: correction
+      cards: [amex-platinum]
+      field: credits.oura
+      summary: "Amex Platinum's Oura credit no longer counts on purchases outside the U.S., where Amex says it doesn't apply. Answers abroad had counted it or offered to enroll in it. No amount or rate changed."
+      source: https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/platinum-card/25330-10-0#offer-terms
+    - cause: correction
+      cards: [amex-blue-cash-everyday, amex-blue-cash-preferred]
+      field: credits.disney-streaming
+      summary: "The Blue Cash cards' Disney streaming credit no longer counts on purchases outside the U.S., where Amex says it doesn't apply. Answers abroad had counted it or offered to enroll in it. No amount or rate changed."
+      source: https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/blue-cash-everyday-credit-card/25330-10-0
+    - cause: correction
+      cards:
+        [
+          amex-delta-skymiles-gold,
+          amex-delta-skymiles-gold-business,
+          amex-delta-skymiles-platinum,
+          amex-delta-skymiles-platinum-business,
+          amex-delta-skymiles-reserve,
+          amex-delta-skymiles-reserve-business,
+        ]
+      field: credits.rideshare
+      summary: "The Delta SkyMiles cards' rideshare credit no longer counts on purchases outside the U.S., where Amex says it doesn't apply. Answers abroad had counted it or offered to enroll in it. No amount or rate changed."
+      source: https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/delta-skymiles-gold-american-express-card/25330-10-0#offer-terms
+
+- version: '2026.12.14.6'
+  date: 2026-12-14
+  changes:
+    - cause: correction
+      cards: [amex-gold, amex-platinum]
+      field: credits.uber-cash
+      summary: "Uber Cash on Amex Gold and Amex Platinum no longer counts on purchases outside the U.S., where Amex says it can't be used. Answers for Uber or Uber Eats abroad had said Uber Cash covered the purchase. No amount or rate changed."
+      source: https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/gold-card/25330-10-0#offer-terms
 
 - version: '2026.12.14.5'
   date: 2026-12-14
