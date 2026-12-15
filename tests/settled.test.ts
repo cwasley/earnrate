@@ -11,6 +11,7 @@ const active = 'wells-fargo-active-cash'
 const savor = 'capital-one-savor'
 const preferred = 'chase-sapphire-preferred'
 const quicksilver = 'capital-one-quicksilver'
+const gap = 'barclays-gap-encore-mastercard'
 const flex = 'chase-freedom-flex'
 const blue = 'amex-blue-cash-preferred'
 const customized = 'bank-of-america-customized-cash-rewards'
@@ -23,6 +24,7 @@ function check(
   travelSites = false,
   credits = false,
   valuations: Record<string, number> = {},
+  source = catalog,
 ) {
   const wallet = WalletSchema.parse({
     valuations,
@@ -38,12 +40,12 @@ function check(
     country: 'US',
     ...options,
   }
-  const at = resolvePlace(catalog, merchant, purchase.channel)
+  const at = resolvePlace(source, merchant, purchase.channel)
   const before = structuredClone({ wallet, purchase, at })
   const settings = { credits, today, travelSites }
-  const native = recommend(catalog, wallet, purchase, at, settings)
+  const native = recommend(source, wallet, purchase, at, settings)
   const { settled, conditions, ...result } = recommend(
-    catalog,
+    source,
     wallet,
     purchase,
     at,
@@ -109,14 +111,43 @@ test('a payment can supply the channel even without a payment-specific rule', ()
 })
 
 test('a missing fee matters only if the card can compete without the assumed fee', () => {
-  // The Gap store card's foreign fee isn't on file.
-  const gap = 'barclays-gap-encore-credit-card'
-  const abroad = { country: 'CA' }
-  expect(check('Gap', [quicksilver, gap], abroad)).toMatchObject([
+  const fixture = structuredClone(catalog)
+  const card = fixture.cards.find((c) => c.id === gap)
+  if (!card) throw new Error('Missing Gap Encore Mastercard')
+  card.foreign_transaction_fee = null
+  const abroad = (merchant: string, cards: string[]) =>
+    check(merchant, cards, { country: 'CA' }, false, false, {}, fixture)
+  expect(abroad('Gap', [quicksilver, gap])).toMatchObject([
     { kind: 'foreign-fee', cardId: gap, evidence: { country: 'CA' } },
   ])
-  expect(check('Dining', [savor, gap], abroad)).toEqual([])
-  expect(check('Dining', [active], abroad)).toEqual([])
+  expect(abroad('Dining', [savor, gap])).toEqual([])
+  expect(abroad('Dining', [active])).toEqual([])
+})
+
+test('the Gap Encore Mastercard nets 1% after its known fee in Canada', () => {
+  const purchase = {
+    merchant: 'Gap',
+    amount: 80,
+    channel: null,
+    country: 'CA',
+    date: today,
+  }
+  const result = recommend(
+    catalog,
+    WalletSchema.parse({ cards: [{ id: gap }, { id: quicksilver }] }),
+    purchase,
+    resolvePlace(catalog, purchase.merchant, purchase.channel),
+    { credits: false, today, checkSettled: true },
+  )
+  expect(result).toMatchObject({
+    settled: true,
+    conditions: [],
+    decision: { cardId: quicksilver },
+    ranked: [
+      { cardId: quicksilver, earned: 1.2 },
+      { cardId: gap, foreignFee: 3, effectiveReturnPct: 1, earned: 0.8 },
+    ],
+  })
 })
 
 test('a bare site checks other booking kinds even if the assumed hotel rate leads', () => {
