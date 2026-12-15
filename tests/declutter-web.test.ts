@@ -1,3 +1,4 @@
+import { sheetWording } from '../src/engine/cheat-sheet.ts'
 import { readFileSync } from 'node:fs'
 import { expect, test } from 'vitest'
 
@@ -10,6 +11,7 @@ import {
   foldedAssumptions,
   billExplanation,
   walletRows,
+  sheetConditions,
 } from '../site/app/answer-page.ts'
 
 const source = (name: string) => readFileSync(`site/${name}.tsx`, 'utf8')
@@ -105,4 +107,27 @@ test('the decision keeps its evidence when a bonus picks a lower regular rate', 
   expect(view.details.confidence).toBeTruthy()
   expect(view.details.evidence?.url).toMatch(/^https:/)
   expect(view.compact.join(' ')).toMatch(/450.*Jan 15.*Double Cash/)
+})
+
+test('a sheet rate keeps its cap and booking route without a warning note', async () => {
+  const catalog = await loadCatalog()
+  const { rows } = sheetWording(
+    catalog,
+    WalletSchema.parse({
+      cards: [{ id: 'amex-gold' }, { id: 'citi-double-cash' }],
+    }),
+    '2026-12-15',
+  )
+  for (const [label, text] of [
+    ['Groceries', /calendar year/],
+    ['Flights & travel', /Booked direct/],
+  ] as const) {
+    const row = rows.find((r) => r.label === label)
+    expect(row?.note).toBeNull()
+    expect(row && sheetConditions(row)).toMatch(text)
+  }
+  for (const page of ['app/MyWallet', 'sheet/Sheet']) {
+    expect(source(page)).toContain('view.rows')
+    expect(source(page)).toContain('<SheetConditions row={row} />')
+  }
 })

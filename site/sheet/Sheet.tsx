@@ -5,12 +5,13 @@ import { localToday } from '../../src/engine/periods.ts'
 import { nearDate } from '../../src/engine/text.ts'
 import { CardArt } from '../app/CardArt.tsx'
 import {
+  SheetConditions,
   SheetDetails,
   SheetNotice,
   SheetSaveImage,
   WalletPass,
 } from '../app/CheatSheetParts.tsx'
-import { rowReturnText, sheetNote, shortName } from '../app/format.ts'
+import { rowReturnText, shortName } from '../app/format.ts'
 import { Logo } from '../app/Logo.tsx'
 import { track } from '../app/track.ts'
 import {
@@ -87,7 +88,7 @@ function Sent({ link }: { link: SheetLink }) {
         </div>
         {old ? <p class="sheet-old">{RAN_OUT}</p> : null}
         <ol class="sheet-rows">
-          {sheet.rows.map((row) => (
+          {view.rows.map((row) => (
             <li key={row.label}>
               <span class="sheet-label">{row.label}</span>
               <span class="sheet-card">
@@ -98,9 +99,6 @@ function Sent({ link }: { link: SheetLink }) {
                   {row.cardId === null
                     ? 'None of these cards'
                     : shortName(row.cardId)}
-                  {sheetNote(row) ? (
-                    <span class="row-note">{sheetNote(row)}</span>
-                  ) : null}
                 </span>
               </span>
               <span
@@ -111,6 +109,7 @@ function Sent({ link }: { link: SheetLink }) {
                   ? ''
                   : rowReturnText(row.effectiveReturnPct, row.brandOnly)}
               </span>
+              <SheetConditions row={row} />
             </li>
           ))}
         </ol>

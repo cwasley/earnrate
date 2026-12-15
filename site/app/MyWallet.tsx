@@ -55,6 +55,7 @@ import { track } from './track.ts'
 import { highestTier, oneTierEach } from './tiers.ts'
 import { tierGroups } from '../../src/engine/memberships.ts'
 import {
+  SheetConditions,
   SheetDetails,
   SheetNotice,
   SheetSaveImage,
@@ -80,7 +81,6 @@ import {
   issuers,
   membershipName,
   rowReturnText,
-  sheetNote,
   shortName,
 } from './format.ts'
 import { load, save } from './settings.ts'
@@ -164,7 +164,7 @@ function WalletOverview({ wallet }: { wallet: Wallet }) {
   )
   const { sheet } = view
   const [expanded, setExpanded] = useState(false)
-  const abroad = sheet.rows.find((row) => row.label === ABROAD_ROW)
+  const abroad = view.rows.find((row) => row.label === ABROAD_ROW)
   const rate = abroad?.effectiveReturnPct
   const cost =
     rate != null && costsBelowZero(rate) ? ` · ${returnWords(rate)}` : ''
@@ -204,7 +204,7 @@ function WalletOverview({ wallet }: { wallet: Wallet }) {
         {send.status}
         {view.bonus && <p class="sheet-sent">{view.bonus}</p>}
         <ol class="sheet-rows">
-          {(expanded ? sheet.rows : sheet.rows.slice(0, SHEET_SHOWN)).map(
+          {(expanded ? view.rows : view.rows.slice(0, SHEET_SHOWN)).map(
             (row) => {
               const held = wallet.cards.find((c) => c.id === row.cardId)
               return (
@@ -220,9 +220,6 @@ function WalletOverview({ wallet }: { wallet: Wallet }) {
                     {held ? <CardArt id={held.id} width={30} /> : null}
                     <span class="sheet-card-name">
                       {held ? shortName(held.id) : 'None of your cards'}
-                      {sheetNote(row) ? (
-                        <span class="row-note">{sheetNote(row)}</span>
-                      ) : null}
                     </span>
                   </span>
                   <span
@@ -235,12 +232,13 @@ function WalletOverview({ wallet }: { wallet: Wallet }) {
                       ? ''
                       : rowReturnText(row.effectiveReturnPct, row.brandOnly)}
                   </span>
+                  <SheetConditions row={row} />
                 </li>
               )
             },
           )}
         </ol>
-        {sheet.rows.length > SHEET_SHOWN && (
+        {view.rows.length > SHEET_SHOWN && (
           <button
             type="button"
             class="more"

@@ -4,6 +4,7 @@ import type { CheatSheet, sheetWording } from '../../src/engine/cheat-sheet.ts'
 import { localToday } from '../../src/engine/periods.ts'
 import type { Wallet } from '../../src/schema/wallet.ts'
 import { encodeSheet, sendable } from '../sheet/link.ts'
+import { sheetConditions } from './answer-page.ts'
 import { rowReturnText, shortName } from './format.ts'
 import { passForm, PASS_NOTE, PASS_URL } from './pass-request.ts'
 import { passDiffers, PASS_VALUES_NOTE } from './pass-values.ts'
@@ -195,4 +196,17 @@ export function SheetDetails({
       )}
     </details>
   )
+}
+
+export function SheetConditions({
+  row,
+}: {
+  row: ReturnType<typeof sheetWording>['rows'][number]
+}) {
+  const text = sheetConditions(row)
+  return text ? (
+    <span class="row-note" style={{ gridColumn: '1 / -1' }}>
+      {text}
+    </span>
+  ) : null
 }

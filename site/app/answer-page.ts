@@ -11,6 +11,7 @@ import type {
   RankedCard,
   Recommendation,
 } from '../../src/engine/types.ts'
+import { rowWarning } from './return-text.ts'
 import type { Catalog } from '../../src/schema/catalog.ts'
 
 // The cheat sheet's last row, spending outside the U.S.
@@ -117,4 +118,15 @@ export function walletRows(catalog: Catalog, rec: Recommendation) {
     notes: view.compact.filter((line) => !shown.has(line)),
     alternatives: rec.ranked.filter((row) => row !== top),
   }
+}
+
+export function sheetConditions(row: {
+  conditions: string[]
+  effectiveReturnPct: number | null
+  note: string | null
+}) {
+  return row.conditions
+    .filter((line) => line === row.note || !row.note?.includes(line))
+    .map((line) => rowWarning(line, row.effectiveReturnPct ?? 0))
+    .join(' ')
 }
