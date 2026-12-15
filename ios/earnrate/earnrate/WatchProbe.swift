@@ -70,12 +70,14 @@ extension WatchProbe {
         NSLog("watchProbe phone notifications denied")
         return
       }
+      let categories = await center.notificationCategories()
+      center.setNotificationCategories(categories.union([category]))
       let content = UNMutableNotificationContent()
       content.title = "earnrate test"
       content.body = "Synthetic routing test. Neither action records a purchase."
       content.categoryIdentifier = category.identifier
       content.sound = .default
-      let trigger = UNTimeIntervalNotificationTrigger(timeInterval: 10, repeats: false)
+      let trigger = UNTimeIntervalNotificationTrigger(timeInterval: 30, repeats: false)
       try await center.add(UNNotificationRequest(identifier: "watchProbe", content: content, trigger: trigger))
       NSLog("watchProbe phone notification scheduled at=\(ProbePacket.now)")
     } catch {

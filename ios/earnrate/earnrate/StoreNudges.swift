@@ -832,10 +832,14 @@ nonisolated struct NudgeWatchRows: Decodable {
     }
 
     private func registerCategory() {
-        guard let mute = state.mute else { return }
+        let probing = ProcessInfo.processInfo.arguments.contains("-probeNotification")
+        guard let mute = state.mute else {
+          if probing { UNUserNotificationCenter.current().setNotificationCategories([WatchProbe.category]) }
+          return
+        }
         let action = UNNotificationAction(identifier: Self.muteAction, title: mute, options: [])
         let category = UNNotificationCategory(identifier: Self.category, actions: [action], intentIdentifiers: [])
-        UNUserNotificationCenter.current().setNotificationCategories([category, WatchProbe.category])
+        UNUserNotificationCenter.current().setNotificationCategories(probing ? [category, WatchProbe.category] : [category])
     }
 
     #if DEBUG
