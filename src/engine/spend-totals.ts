@@ -154,11 +154,15 @@ function consistent(totals: SpendTotals, firstDaily: string) {
   }
   for (const r of totals.monthly) {
     const skips = Object.values(r.skipped).reduce((a, b) => a + b, 0)
+    const minimumClaims = r.subscriptions.reduce(
+      (sum, c) => sum + Math.ceil(c.claimedCents / c.limitCents),
+      0,
+    )
     if (
       !validRewards(r) ||
       seen.has(monthKey(r)) ||
       skips > r.count ||
-      r.subscriptions.length > (r.skipped.credit ?? 0) ||
+      minimumClaims > (r.skipped.credit ?? 0) ||
       (r.spentCents === 0 &&
         !Object.keys(r.credits).length &&
         !r.subscriptions.length) ||

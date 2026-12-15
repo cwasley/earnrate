@@ -267,6 +267,30 @@ describe('reversible contributions', () => {
 })
 
 describe('recovery', () => {
+  test('rejects claims needing more purchases than remain after Undo or in storage', () => {
+    const claim = item({
+      skip: 'credit',
+      bestCents: 12,
+      bestCardId: null,
+      credits: { [gold]: 10000 },
+      subscription: { creditId: 'annual', period: '2026', limitCents: 12000 },
+    })
+    const saved = fold(empty, [claim, claim])
+    const wrong = { ...claim, credits: { [gold]: 2000 } }
+    expect(
+      foldTotals(saved, { today, prior: [wrong], replacement: [claim] }),
+    ).toEqual({ ok: false, problem: 'underflow' })
+    const corrupt = {
+      ...saved,
+      monthly: saved.monthly.map((row) => ({ ...row, skipped: { credit: 1 } })),
+    }
+    expect(foldTotals(corrupt, { today })).toEqual({
+      ok: false,
+      problem: 'corrupt',
+    })
+    expect(fold(saved, [], [claim])).toEqual(fold(empty, [claim]))
+  })
+
   test('preserves incomplete migration and unknown coverage without reconstructing history', () => {
     const partial = { ...empty, migrationComplete: false, coverageStart: null }
     const saved = fold(partial, [item()])
