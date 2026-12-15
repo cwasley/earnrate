@@ -308,7 +308,7 @@ export function subscriptionCredit(
   const held = wallet.cards.find((c) => c.id === cardId)
   const card = catalog.cards.find((c) => c.id === cardId)
   const paying =
-    held && card ? creditAt(catalog, card, held, merchant, date) : null
+    held && card ? creditAt(catalog, card, held, merchant, date, 'US') : null
   return {
     paying,
     mark:

@@ -588,6 +588,7 @@ export function exploreCards(
           shortCardName(card.name),
           top.through.merchantId,
           query.date,
+          purchase.country,
         )
       : null
     const evidenceRule = top.matchedRule ?? 'base_rate'
@@ -656,7 +657,7 @@ export function exploreCards(
     merchant,
     categoryNote: taxFee?.note ?? categoryNote(catalog, merchant.category),
     taxNet: taxFee?.net ?? null,
-    credits: creditPicks(catalog, merchant, open, query.date),
+    credits: creditPicks(catalog, merchant, open, query.date, purchase.country),
     perks: storePerks(catalog, merchant, open, query.date),
     protections: catalogProtections(
       catalog,
@@ -677,7 +678,7 @@ export function exploreCards(
         ifPaid,
         ifLarger,
       ),
-      ...siteCreditAssumptions(catalog, open, query.date),
+      ...siteCreditAssumptions(catalog, open, query.date, purchase.country),
       ...(taxFee ? [taxFee.assumption] : []),
     ],
     warnings: exploreWarnings(catalog, merchant),
@@ -760,6 +761,7 @@ function siteCreditAssumptions(
   catalog: Catalog,
   open: ExploreEntry[],
   date: string,
+  country: string,
 ): string[] {
   const top = open[0]
   const card = catalog.cards.find((c) => c.id === top?.cardId)
@@ -770,6 +772,7 @@ function siteCreditAssumptions(
     shortCardName(card.name),
     top.through.merchantId,
     date,
+    country,
   )
   return lines ? [lines.assumption] : []
 }
@@ -920,6 +923,7 @@ function creditPicks(
   merchant: MerchantResolution,
   ranked: ExploreEntry[],
   date: string,
+  country: string,
 ): CreditPick[] {
   const picks = ranked.flatMap((entry) => {
     const card = catalog.cards.find((c) => c.id === entry.cardId)
@@ -929,7 +933,8 @@ function creditPicks(
         .filter(
           (c) =>
             c.match?.merchants !== undefined &&
-            creditCovers(catalog, c, merchant),
+            card !== undefined &&
+            creditCovers(catalog, card, c, merchant, country),
         )
         .map((credit): CreditPick => {
           const earn = earnText(catalog, entry.rate, entry.currency)

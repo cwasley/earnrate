@@ -15,7 +15,12 @@ import type { TripCredit } from '../schema/perks.ts'
 import type { Wallet, WalletCard } from '../schema/wallet.ts'
 import { EVERYDAY_PURCHASES } from './cheat-sheet.ts'
 import { EPSILON, takenFewerPlaces } from './compare.ts'
-import { creditCovers, creditStates, type CreditState } from './credits.ts'
+import {
+  creditCovers,
+  creditPaysIn,
+  creditStates,
+  type CreditState,
+} from './credits.ts'
 import { categoryMatches } from './evaluate.ts'
 import {
   ALL_PERSONAL_CARDS,
@@ -367,15 +372,20 @@ function otherNetwork<T extends { network: Network }>(
 
 const networkName = (network: string) => NETWORK_SHORT[network] ?? network
 
-// The credits a held card's trip tags name, with their state today.
+// The credits a held card's trip tags name, with their state today, that
+// pay in the trip's country: a U.S.-only one is never named abroad.
 function taggedCredits(
   catalog: Catalog,
   card: Card,
   held: WalletCard,
   today: string,
+  country: string,
 ): { tag: TripCredit; state: CreditState }[] {
   const tags = (catalog.perks?.trip_credits ?? []).filter(
-    (t) => t.card === card.id,
+    (t) =>
+      t.card === card.id &&
+      !(country !== 'US' && t.us_only === true) &&
+      creditPaysIn(catalog, card.id, { id: t.credit }, country),
   )
   if (tags.length === 0) return []
   const states = creditStates(catalog, card, held, today)
@@ -449,6 +459,7 @@ function bookingCredit(
   r: RankedCard,
   category: string,
   today: string,
+  country: string,
   settles = false,
 ): { tag: TripCredit; state: CreditState } | null {
   const card = cardOf(catalog, r.cardId)
@@ -458,14 +469,14 @@ function bookingCredit(
     r.through === undefined
       ? null
       : resolveMerchantById(catalog, r.through.merchantId, null)
-  const found = taggedCredits(catalog, card, held, today).find(
+  const found = taggedCredits(catalog, card, held, today, country).find(
     ({ tag, state }) =>
       unused(state) &&
       !(settles && state.credit.min_amount !== undefined) &&
       (tag.books.includes('travel') ||
         tag.books.some((k) => categoryMatches(k, category))) &&
       (at !== null
-        ? creditCovers(catalog, state.credit, at)
+        ? creditCovers(catalog, card, state.credit, at, country)
         : (state.credit.match?.categories ?? []).some((c) =>
             categoryMatches(c, category),
           )),
@@ -537,6 +548,7 @@ function heldBooking(
   name: Namer,
   category: string,
   today: string,
+  country: string,
 ): { booking: TripBooking; ranking: Ranking } {
   const ranking = heldRanking(
     catalog,
@@ -549,7 +561,7 @@ function heldBooking(
   )
   const tied = tiedWith(ranking.ranked)
   const credited = tied.flatMap((r) => {
-    const c = bookingCredit(catalog, wallet, r, category, today, true)
+    const c = bookingCredit(catalog, wallet, r, category, today, country, true)
     return c ? [{ r, c }] : []
   })
   const [withCredit, nextCredited] = credited
@@ -571,7 +583,8 @@ function heldBooking(
       ranking,
     }
   const held =
-    withCredit?.c ?? bookingCredit(catalog, wallet, named, category, today)
+    withCredit?.c ??
+    bookingCredit(catalog, wallet, named, category, today, country)
   const credit = held
     ? creditRow(catalog, name, named.cardId, held.tag, held.state)
     : null
@@ -990,7 +1003,7 @@ export function tripPlan(catalog: Catalog, request: TripRequest): TripPlan {
     coverage = everyCoverage(catalog, country, where)
   } else {
     const made = TRIP_BOOKINGS.map((k) =>
-      heldBooking(catalog, wallet, name, k, today),
+      heldBooking(catalog, wallet, name, k, today, country),
     )
     book = made.map((m) => m.booking)
     const rental = made.find((m) => m.booking.category === RENTAL)
@@ -1011,8 +1024,14 @@ export function tripPlan(catalog: Catalog, request: TripRequest): TripPlan {
     for (const held of wallet.cards) {
       const card = catalog.cards.find((c) => c.id === held.id)
       if (!card) continue
-      for (const { tag, state } of taggedCredits(catalog, card, held, today))
-        if (unused(state) && !(abroad && tag.us_only === true))
+      for (const { tag, state } of taggedCredits(
+        catalog,
+        card,
+        held,
+        today,
+        country,
+      ))
+        if (unused(state))
           credits.push(creditRow(catalog, name, card.id, tag, state))
     }
     credits.sort(
