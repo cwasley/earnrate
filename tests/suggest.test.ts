@@ -51,6 +51,11 @@ describe('search suggestions', () => {
     expect(storeSearchPills('Costco', 'Costco', names, known)).toBeNull()
   })
 
+  test('Everywhere links to the store and category directory', () => {
+    const source = readFileSync('site/app/BestFor.tsx', 'utf8')
+    expect(source).toMatch(/href="\/best\/">\s*Everywhere\s*<\/a>/)
+  })
+
   test('no search box uses a native datalist', () => {
     for (const file of readdirSync('site/app').filter((f) =>
       f.endsWith('.tsx'),

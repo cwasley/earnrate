@@ -92,7 +92,7 @@ const QUICK = EVERYDAY_PURCHASES.map((item) => ({
 const EVERY_AT = 3
 const EVERY_CHIP = (
   <a class="chip" role="listitem" href="/best/">
-    Every store and category
+    Everywhere
   </a>
 )
 
