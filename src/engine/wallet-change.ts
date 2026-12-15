@@ -458,9 +458,9 @@ export function cardFields(
       problems.push(
         'Without a published welcome offer, give the spending needed and deadline.',
       )
-    if (points !== undefined && dollars !== undefined)
+    if (b.points !== undefined && b.dollars !== undefined)
       problems.push('Give the welcome reward in points or dollars, not both.')
-    if (points !== undefined && card.currency === 'cash')
+    if (b.points !== undefined && card.currency === 'cash')
       problems.push('Give the welcome reward for a cash back card in dollars.')
     if (
       (points !== undefined && !positive(points)) ||

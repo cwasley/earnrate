@@ -80,6 +80,23 @@ describe('personal welcome offers', () => {
     ).toBe(false)
   })
 
+  test.each([id, 'amex-blue-cash-preferred'])(
+    'progress edits preserve both saved reward fields in an older %s wallet',
+    (cardId) => {
+      const bonus = { ...personal, dollars: 200 }
+      const legacy = WalletSchema.parse({ cards: [{ id: cardId, bonus }] })
+      const edited = saved(
+        updateInWallet(
+          source,
+          legacy,
+          { id: cardId, bonus: { opened, spent: 500 } },
+          today,
+        ),
+      )
+      expect(edited.cards[0]?.bonus).toStrictEqual({ ...bonus, spent: 500 })
+    },
+  )
+
   test('one explicit reward replaces both fields in an older wallet', () => {
     const legacy = WalletSchema.parse({
       cards: [{ id, bonus: { ...personal, dollars: 200 } }],
