@@ -342,6 +342,118 @@ describe('subscription order and retention', () => {
     })
   })
 
+  test('a stale Undo cannot change earnings reserved for a day’s only known claim', () => {
+    const day = '2026-12-10'
+    const claim = { ...disney, day, earnedCents: 10, bestCents: 10 }
+    const other = item({
+      day: '2026-12-09',
+      cardId: platinum,
+      kind: claim.kind,
+      spentCents: 1000,
+      earnedCents: 10,
+      bestCents: 10,
+    })
+    const prior = {
+      ...other,
+      sequence: 1,
+      day,
+      spentCents: 700,
+      earnedCents: 7,
+      bestCents: 7,
+    }
+    const corrected = {
+      ...prior,
+      spentCents: 500,
+      earnedCents: 5,
+      bestCents: 5,
+    }
+    const unavailable = item({
+      day,
+      sequence: 2,
+      cardId: platinum,
+      kind: claim.kind,
+      earnedCents: null,
+      bestCents: null,
+      bestCardId: null,
+      skip: 'unknown',
+    })
+    for (const rest of [[other], [other, unavailable]]) {
+      const original = fold(empty, [...rest, claim, prior])
+      const saved = fold(original, [corrected], [prior])
+      for (const replacement of [[], [prior]])
+        expect(
+          foldTotals(saved, { today, prior: [prior], replacement }),
+        ).toEqual({
+          ok: false,
+          problem: 'underflow',
+        })
+      const undone = fold(saved, [], [corrected])
+      expect(undone).toEqual(fold(empty, [...rest, claim]))
+      const daily = undone.daily.map((r) => ({
+        ...r,
+        earnedCents: r.day === day ? 8 : 12,
+      }))
+      expect(foldTotals({ ...undone, daily }, { today })).toEqual({
+        ok: false,
+        problem: 'corrupt',
+      })
+    }
+  })
+
+  test('unavailable purchases cannot absorb a monthly claim’s missing earnings', () => {
+    const unavailable = item({
+      sequence: 1,
+      cardId: platinum,
+      kind: disney.kind,
+      earnedCents: null,
+      bestCents: null,
+      bestCardId: null,
+      skip: 'unknown',
+    })
+    const today = '2028-01-01'
+    const saved = fold(empty, [disney, unavailable], [], today)
+    const monthly = saved.monthly.map((r) => ({
+      ...r,
+      earnedCents: 8,
+      bestCents: 8,
+    }))
+    expect(foldTotals({ ...saved, monthly }, { today })).toEqual({
+      ok: false,
+      problem: 'corrupt',
+    })
+    const original = item({ cardId: platinum, kind: disney.kind })
+    const stale = { ...original, earnedCents: 16, bestCents: 29 }
+    const current = fold(saved, [original], [], today)
+    expect(
+      foldTotals(current, { today, prior: [stale], replacement: [stale] }),
+    ).toEqual({
+      ok: false,
+      problem: 'underflow',
+    })
+  })
+
+  test('a stale Undo cannot spend another product’s share of a subscription credit', () => {
+    const claim = { ...disney, credits: { ...disney.credits, [gold]: 50 } }
+    const ordinary = item({ cardId: platinum, kind: claim.kind })
+    const stale = { ...ordinary, credits: { [gold]: 50 } }
+    const saved = fold(empty, [claim, ordinary])
+    expect(
+      foldTotals(saved, { today, prior: [stale], replacement: [stale] }),
+    ).toEqual({
+      ok: false,
+      problem: 'underflow',
+    })
+    const monthly = saved.monthly.map((r) => ({
+      ...r,
+      credits: disney.credits,
+    }))
+    expect(foldTotals({ ...saved, monthly }, { today })).toEqual({
+      ok: false,
+      problem: 'corrupt',
+    })
+    expect(fold(saved, [], [claim])).toEqual(fold(empty, [ordinary]))
+  })
+
   test('a February claim keeps January usage even when it arrives after pruning', () => {
     const subscription = {
       creditId: 'monthly',

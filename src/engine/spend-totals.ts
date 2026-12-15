@@ -139,12 +139,15 @@ function adjust(values: Record<string, number>, key: string, delta: number) {
   else values[key] = total
 }
 
-function validRewards(r: Day | Month) {
+type Rewards = Pick<Day, 'count' | 'unavailable' | 'earnedCents'>
+
+function validRewards(r: Rewards) {
   return (
     r.unavailable <= r.count && (r.unavailable < r.count || r.earnedCents === 0)
   )
 }
 
+// All subscription credits must be stripped before ordinary balances can be checked.
 function consistent(totals: SpendTotals, firstDaily: string) {
   if ((totals.generation === 0) !== (totals.clearedAtMs === null)) return false
   const balance = new Map<
@@ -160,12 +163,12 @@ function consistent(totals: SpendTotals, firstDaily: string) {
     net.unavailable += sign * row.unavailable
     balance.set(key, net)
   }
-  const available = new Map<string, number>()
+  const ordinary = new Map<string, Rewards>()
   const seen = new Set<string>()
   for (const r of totals.daily) {
     if (!validRewards(r) || seen.has(dayKey(r))) return false
     seen.add(dayKey(r))
-    available.set(dayKey(r), r.count - r.unavailable)
+    ordinary.set(dayKey(r), { ...r })
     account(monthOf(r.day), r, -1)
   }
   for (const r of totals.monthly) {
@@ -175,34 +178,33 @@ function consistent(totals: SpendTotals, firstDaily: string) {
       seen.has(monthKey(r)) ||
       skips > r.count ||
       r.subscriptions.length > (r.skipped.credit ?? 0) ||
-      (r.spentCents === 0 &&
-        !Object.keys(r.credits).length &&
-        !r.subscriptions.length) ||
       (r.skipped.unknown ?? 0) < r.unavailable ||
       r.bestCents < r.earnedCents ||
       (skips === r.count && r.bestCents !== r.earnedCents)
     )
       return false
-    const claimedSpend = r.subscriptions.reduce(
-      (sum, c) => sum + c.spentCents,
-      0,
-    )
+    // Signed earnings can belong to any known purchase. Once only
+    // subscriptions and unavailable purchases remain, they must match exactly.
+    const residual = { ...r }
+    for (const claim of r.subscriptions) {
+      residual.count--
+      residual.spentCents -= claim.spentCents
+      residual.earnedCents -= claim.earnedCents
+      if (r.month < firstDaily) continue
+      const day = ordinary.get(dayKey({ day: claim.day, cardId: r.cardId }))
+      if (!day) return false
+      day.count--
+      day.earnedCents -= claim.earnedCents
+      if (!validRewards(day)) return false
+    }
+    const credits = Object.values(residual.credits).reduce((a, b) => a + b, 0)
     if (
-      claimedSpend > r.spentCents ||
-      (r.subscriptions.length === r.count &&
-        (claimedSpend !== r.spentCents ||
-          r.subscriptions.reduce((sum, c) => sum + c.earnedCents, 0) !==
-            r.earnedCents))
+      !validRewards(residual) ||
+      residual.spentCents < 0 ||
+      residual.spentCents + credits < residual.count ||
+      (residual.count === 0 && residual.spentCents + credits !== 0)
     )
       return false
-    if (r.month >= firstDaily) {
-      for (const { day } of r.subscriptions) {
-        const key = dayKey({ day, cardId: r.cardId })
-        const count = available.get(key)
-        if (!count) return false
-        available.set(key, count - 1)
-      }
-    }
     seen.add(monthKey(r))
     account(r.month, r, 1)
   }
@@ -290,6 +292,12 @@ function allocateClaims(
     if (monthOf(claim.day) !== row.month) return null
     const credited = allocate(row.cardId, claim)
     if (credited === null) return null
+    if (claim.otherCredits) {
+      for (const [id, amount] of Object.entries(claim.otherCredits)) {
+        adjust(row.credits, id, mode === 'remove' ? -amount : amount)
+        if ((row.credits[id] ?? 0) < 0) return null
+      }
+    }
     if (mode === 'remove') {
       if (claim.creditedCents !== credited) return null
       adjust(row.credits, row.cardId, -credited)
@@ -375,13 +383,8 @@ function applyMonth(row: Month, c: SpendContribution, sign: number) {
   row.spentCents += sign * c.spentCents
   row.bestCents += sign * (c.bestCents ?? 0)
   if (c.skip) adjust(row.skipped, c.skip, sign)
-  for (const [id, amount] of Object.entries(c.credits)) {
-    const sub = c.subscription
-    if (id !== c.cardId || !sub) {
-      adjust(row.credits, id, sign * amount)
-      continue
-    }
-    const claim = claimFor(c, sub)
+  if (c.subscription) {
+    const claim = claimFor(c, c.subscription)
     if (sign > 0) {
       row.subscriptions.push({ ...claim, creditedCents: 0 })
     } else {
@@ -389,6 +392,9 @@ function applyMonth(row: Month, c: SpendContribution, sign: number) {
       if (index < 0) return false
       row.subscriptions.splice(index, 1)
     }
+  } else {
+    for (const [id, amount] of Object.entries(c.credits))
+      adjust(row.credits, id, sign * amount)
   }
   return (
     Number.isSafeInteger(row.bestCents) &&
@@ -559,6 +565,9 @@ export function foldTotals(stored: unknown, change: Change): Result {
     }
   }
   const allMonths = [...months.values()]
+  totals.monthly = allMonths.filter((r) => r.month >= firstMonth)
+  totals.daily = [...days.values()].sort(byKey(dayKey))
+  if (!consistent(totals, firstDaily)) return { ok: false, problem: 'overflow' }
   const remaining = allocateClaims(allMonths, expired, { firstMonth })
   if (
     !remaining ||
@@ -568,10 +577,7 @@ export function foldTotals(stored: unknown, change: Change): Result {
     )
   )
     return { ok: false, problem: 'invalid' }
-  totals.monthly = allMonths
-    .filter((r) => r.month >= firstMonth)
-    .sort(byKey(monthKey))
-  totals.daily = [...days.values()].sort(byKey(dayKey))
+  totals.monthly.sort(byKey(monthKey))
   for (const row of totals.monthly) row.subscriptions.sort(compareClaims)
   // A captured day can fall in the month after booking. Keep room for
   // late arrivals across that boundary and for any surviving dated edits.
@@ -583,7 +589,7 @@ export function foldTotals(stored: unknown, change: Change): Result {
   const retained = [...expired.values()].sort(byKey(usageKey))
   if (retained.length) totals.prunedSubscriptions = retained
   else delete totals.prunedSubscriptions
-  if (!aggregate.safeParse(totals).success || !consistent(totals, firstDaily))
+  if (!aggregate.safeParse(totals).success)
     return { ok: false, problem: 'overflow' }
   if (
     totals.clearedAtMs !== null &&
