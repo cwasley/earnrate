@@ -709,6 +709,8 @@ const FREE_FOR_MONTHS =
   /\bcomplimentary\b.*\bfor (?:\d+|[a-z]+(?: \(\d+\))?) months\b/i
 
 // A U.S.-only credit's quote names the country.
+const INCLUDES_TERRITORIES =
+  /\b(?:including|(?:U\.?S\.?|United States)\s+and)\s+(?:the\s+)?(?:(?:U\.?S\.?|United States|its)\s+)?territor(?:y|ies)\b/i
 const US_ONLY = /\bU\.S\.?|\bUnited States\b/
 
 // data/perks.yaml: every card, credit and store it names exists, a
@@ -925,6 +927,8 @@ function perksProblems(
       problems.push(`${where}: ${u.card} has no credit '${u.credit}'`)
     else if (credit && credit.match === undefined)
       problems.push(`${where}: a listed credit covers no purchase`)
+    if (u.evidence.some((e) => INCLUDES_TERRITORIES.test(e.quote)))
+      problems.push(`${where}: a quote includes territories`)
     if (!u.evidence.some((e) => US_ONLY.test(e.quote)))
       problems.push(`${where}: no quote names the U.S.`)
   }

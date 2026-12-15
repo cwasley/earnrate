@@ -1540,13 +1540,14 @@ function siteCreditOf(
 ): { label: string; lines: string[] } | null {
   if (!r.through) return null
   const card = cardOf(r.cardId)
-  const [credit] = siteCredits(c, card, r.through.merchantId, today)
+  const [credit] = siteCredits(c, card, r.through.merchantId, today, 'US')
   const said = siteCreditLines(
     c,
     card,
     names().shortName(r.cardId),
     r.through.merchantId,
     today,
+    'US',
   )
   if (!credit || !said) return null
   return {
@@ -1568,7 +1569,7 @@ function siteCreditSaid(
     [r.cardName, shortCardName(card.name), names().shortName(r.cardId)].flatMap(
       (name) => {
         const said = r.through
-          ? siteCreditLines(c, card, name, r.through.merchantId, today)
+          ? siteCreditLines(c, card, name, r.through.merchantId, today, 'US')
           : null
         return said ? [said.note, said.assumption] : []
       },
@@ -9316,7 +9317,7 @@ function arrivalAt(
   const rates = rental ?? byRates
   const held =
     country === 'US'
-      ? walletCreditsAt(c, wallet, resolved, today)[0]
+      ? walletCreditsAt(c, wallet, resolved, today, 'US')[0]
       : undefined
   const { left, until, key } = held?.state ?? {}
   if (
@@ -9794,7 +9795,7 @@ export function nudgeTargets(request: {
     // A credit takes a place to watch only in the month it runs out.
     const ending =
       home && merchantFamily(c, m.id).some((id) => creditNamed.has(id))
-        ? walletCreditsAt(c, wallet, resolved, today).filter(
+        ? walletCreditsAt(c, wallet, resolved, today, 'US').filter(
             (h) =>
               h.state.credit.match?.merchants !== undefined &&
               h.state.until !== null &&

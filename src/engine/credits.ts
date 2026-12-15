@@ -193,7 +193,7 @@ export function walletCreditsAt(
   wallet: Wallet,
   merchant: MerchantResolution,
   date: string,
-  country = 'US',
+  country: string,
 ): HeldCreditAt[] {
   const found: HeldCreditAt[] = []
   for (const held of wallet.cards) {

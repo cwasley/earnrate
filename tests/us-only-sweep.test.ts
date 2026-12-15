@@ -5,8 +5,6 @@ const catalog = await loadCatalog()
 
 const SAYS_US = /\bU\.S\.|\bUnited States\b/
 
-// Their terms also take U.S. territories (and Equinox+ anywhere), which a
-// U.S.-only entry would wrongly refuse there.
 const NOT_US_ONLY = new Set([
   'amex-business-gold chatgpt-business',
   'amex-business-platinum chatgpt-business',

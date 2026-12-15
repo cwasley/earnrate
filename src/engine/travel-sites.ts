@@ -248,7 +248,7 @@ export function siteCredits(
   card: Card,
   merchantId: string,
   date: string,
-  country = 'US',
+  country: string,
 ): Credit[] {
   const at = resolveMerchantById(catalog, merchantId, null)
   if (!at) return []
@@ -266,7 +266,7 @@ export function siteCreditLines(
   name: string,
   merchantId: string,
   date: string,
-  country = 'US',
+  country: string,
 ): { note: string; assumption: string } | null {
   const [credit] = siteCredits(catalog, card, merchantId, date, country)
   if (!credit) return null

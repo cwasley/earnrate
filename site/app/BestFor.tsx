@@ -151,11 +151,13 @@ function title(m: MerchantResolution): string {
 // analytics reports the element path behind its speed figures.
 function CardRow({
   entry,
+  country,
   rank,
   held,
   notes = [],
 }: {
   entry: ExploreEntry
+  country: string
   rank: number
   held: boolean
   // The travel-site lines that go with the top card: booked direct, or
@@ -172,6 +174,7 @@ function CardRow({
           shortCardName(card.name),
           entry.through.merchantId,
           localToday(),
+          country,
         )
       : null
   return (
@@ -776,6 +779,7 @@ export function BestFor({
                   {shown.map((e, i) => (
                     <CardRow
                       entry={e}
+                      country={abroad ? ABROAD : 'US'}
                       rank={i + 1}
                       held={heldIds.has(e.cardId)}
                       notes={i === 0 ? (result.notes ?? []) : []}
