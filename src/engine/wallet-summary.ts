@@ -289,11 +289,16 @@ export function headlineRates(
     )
     if (replaced) continue
     const pending = r.requires?.activation && !isActivated(card, held, r.id)
+    const activation = !pending
+      ? ''
+      : r.activate_by !== undefined && r.activate_by < today
+        ? `only if you activated by ${shortDate(r.activate_by)}`
+        : 'once activated'
     const payment = r.requires?.payment
     const key = [
       String(r.rate),
       capLimit(card, shown, r),
-      pending ? 'once activated' : '',
+      activation,
       payment === undefined ? '' : ` ${PAYMENT_PHRASES[payment]}`,
       r.requires?.membership ?? '',
     ].join('|')
@@ -571,7 +576,11 @@ function activatedNow(
 ): string[] {
   const seen = new Set<string>()
   const out: string[] = []
-  for (const id of activationRules(card, today)) {
+  // The activation window can close before the bonus stops earning.
+  const current = card.rules
+    .filter((r) => r.requires?.activation && inEffect(r, today))
+    .map((r) => r.id)
+  for (const id of [...current, ...activationRules(card, today)]) {
     if (seen.has(id) || !isActivated(card, held, id)) continue
     for (const g of activationGroup(card, id)) seen.add(g)
     out.push(activationName(catalog, card, id))
