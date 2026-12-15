@@ -1099,3 +1099,27 @@ test('an in-store fuel purchase cannot trigger the online PayPal exclusion', () 
     compare(request, local, ['chase-ihg-one-rewards-premier-select']).outcome,
   ).toBe('local')
 })
+
+test.each(['Kroger', 'Verizon'])(
+  '%s cannot require PayPal for an explicitly in-store purchase',
+  (name) => {
+    const local = WalletSchema.parse({
+      cards: [
+        {
+          id: 'credit-one-platinum-x5',
+          cap_usage: { 'five-percent': { period: '2026', spent: 0 } },
+        },
+      ],
+    })
+    for (const request of [
+      bill(name, { amount: 100, channel: 'in_store' }),
+      bill(`${name} in store`, { amount: 100 }),
+    ])
+      expect(compare(request, local, [active])).toMatchObject({
+        outcome: 'local',
+        delta: 3,
+        conditions: [],
+      })
+    expectConditional(compare(bill(name), local, [active]), 'payment')
+  },
+)
