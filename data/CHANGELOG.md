@@ -5,6 +5,7 @@ Every change to card rules, merchants, categories or currencies under `data/`. B
 ## 2026.12.15.1
 
 - Apple Services (`apple-services`) covers APPLE.COM/BILL, the App Store, iCloud, iTunes and Apple One under `other`. Apple Store and apple.com remain electronics.
+- Joe & The Juice counts as a restaurant (`dining`) instead of fast food.
 
 ## 2026.12.15
 

@@ -9,6 +9,12 @@
     - cause: addition
       merchants: [apple-services]
       summary: Apple billing, App Store and iCloud charges now find Apple Services, separate from Apple Store electronics purchases.
+    - cause: correction
+      merchants: [joe-and-the-juice]
+      field: category
+      was: dining.fast_food
+      now: dining
+      summary: Joe & The Juice counts as a restaurant instead of fast food.
 
 - version: '2026.12.15'
   date: 2026-12-15

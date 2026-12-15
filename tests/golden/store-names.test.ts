@@ -59,8 +59,8 @@ const known: Case[] = [
   ['Dansko', 'clothing', 'dansko'],
   ['Bonobos', 'clothing', 'bonobos'],
   ['TikTok Shop', 'online_retail', 'tiktok-shop'],
-  ['Joe & The Juice', 'dining.fast_food', 'joe-and-the-juice'],
-  ['Joe and the Juice', 'dining.fast_food', 'joe-and-the-juice'],
+  ['Joe & The Juice', 'dining', 'joe-and-the-juice'],
+  ['Joe and the Juice', 'dining', 'joe-and-the-juice'],
   ['Eventbrite', 'entertainment', 'eventbrite'],
 ]
 

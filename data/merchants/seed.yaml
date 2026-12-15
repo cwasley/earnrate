@@ -324,7 +324,7 @@
     name: Joe & The Juice,
     aliases: [joe and the juice],
     domains: [joejuice.com],
-    category: dining.fast_food,
+    category: dining,
   }
 - {
     id: in-n-out,
