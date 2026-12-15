@@ -925,6 +925,8 @@ function perksProblems(
       problems.push(`${where}: ${u.card} has no credit '${u.credit}'`)
     else if (credit && credit.match === undefined)
       problems.push(`${where}: a listed credit covers no purchase`)
+    if (u.evidence.some((e) => /territor/i.test(e.quote)))
+      problems.push(`${where}: a quote mentions territories`)
     if (!u.evidence.some((e) => US_ONLY.test(e.quote)))
       problems.push(`${where}: no quote names the U.S.`)
   }
