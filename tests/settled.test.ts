@@ -71,6 +71,7 @@ test.each([
   'Wawa pump',
   'CircleK at pump 3',
   'Quick Trip at the fuel pump #12',
+  'Holiday Gas pump #4',
   'Sheetz PAY-AT-THE-PUMP',
   'Circle K pump #4',
   'QuikTrip at gas pumps',

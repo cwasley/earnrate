@@ -28,6 +28,7 @@ const pumpOrders = [
   'Sheetz PAY-AT-THE-PUMP',
   'Circle K pump #4',
   'Quick Trip at the fuel pump #12',
+  'Holiday Gas pump #4',
   'QuikTrip at gas pumps',
 ]
 const places = [
