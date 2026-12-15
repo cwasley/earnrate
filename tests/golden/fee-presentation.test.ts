@@ -51,10 +51,20 @@ useCatalog(catalog)
 
 type Selection = NonNullable<Parameters<typeof feeCheckView>[1]>
 let states: unknown[]
+let hook = 0
 vi.mock('preact/hooks', () => ({
   useId: () => 'fee',
   useMemo: (get: () => unknown) => get(),
-  useState: (initial: unknown) => [states.shift() ?? initial],
+  useState: (initial: unknown) => {
+    const values = states
+    const index = hook++
+    return [
+      values[index] ?? initial,
+      (value: unknown) => {
+        values[index] = value
+      },
+    ]
+  },
 }))
 vi.mock('../../site/app/QuickCards.tsx', () => ({ Check: () => null }))
 
@@ -67,6 +77,7 @@ type Props = {
   style?: { width: string }
   'aria-label'?: string
   'aria-pressed'?: boolean
+  onChange?: () => void
   checked?: boolean
 }
 // @ts-expect-error The Node test project has no JSX settings, but Vitest needs the literal path for related tests.
@@ -75,7 +86,15 @@ const { FeeCheck } = (await import('../../site/rate/FeeCheck.tsx')) as {
 }
 
 function render(basis: FeeCheckBasis, selection: Selection, fixed = false) {
-  states = [selection.level, selection.against, selection.picked]
+  const values: unknown[] = [
+    selection.level,
+    selection.against,
+    selection.picked,
+  ]
+  states = values
+  hook = 0
+  const changes: (() => void)[] = []
+  const labels: string[] = []
   const bars: string[] = []
   const checked: boolean[] = []
   const pressed: boolean[] = []
@@ -88,6 +107,8 @@ function render(basis: FeeCheckBasis, selection: Selection, fixed = false) {
     if (typeof node !== 'object') return String(node)
     const { type, props } = node
     if (typeof type === 'function') return visit(type(props), folded)
+    if (props.onChange) changes.push(props.onChange)
+    if (props['aria-label']) labels.push(props['aria-label'])
     if (props.checked !== undefined) checked.push(props.checked)
     if (props['aria-pressed'] !== undefined) pressed.push(props['aria-pressed'])
     const text = visit(props.children, folded || type === 'details')
@@ -101,7 +122,16 @@ function render(basis: FeeCheckBasis, selection: Selection, fixed = false) {
     return text
   }
   const text = visit(FeeCheck({ basis, fixed })).replaceAll('‑', '-')
-  return { bars, checked, pressed, blocks, text, notes }
+  function choose(index: number): Selection {
+    const change = changes[index]
+    if (!change) throw new Error('Missing radio')
+    const previous = values.slice()
+    change()
+    const [level, against, picked] = values
+    values.splice(0, values.length, ...previous)
+    return { level, against, picked } as Selection
+  }
+  return { bars, checked, pressed, blocks, text, notes, labels, choose }
 }
 
 test.each(['chase-southwest-priority', 'amex-gold'])(
@@ -133,26 +163,30 @@ function checkRender(
   selection: Selection,
   v: FeeCheckView,
   where: string,
+  actual = selection,
 ) {
-  const { bars, checked, pressed, blocks, text, notes } = render(
-    basis,
-    selection,
-  )
+  const section = render(basis, actual)
+  const { bars, checked, pressed, blocks, text, notes } = section
   expect(
     notes.filter((line) => line.length > FEE_CHECK_LINE_MAX),
     where,
   ).toEqual([])
-  if (
-    v.tap?.kind !== 'spending' &&
-    v.counted.some((line) => line.startsWith('The spending is a typical'))
-  ) {
+  const scaled = selection.level === 'more' || selection.level === 'less'
+  if (v.counted.some((line) => line.startsWith('The spending is a typical'))) {
     const monthly =
       selection.level === 'more'
         ? '$3,980'
         : selection.level === 'less'
           ? '$995'
           : '$1,990'
-    expect(notes, where).toContain(`Typical spending · ${monthly}/month`)
+    const source =
+      selection.level === 'more'
+        ? 'Twice typical'
+        : selection.level === 'less'
+          ? 'Half typical'
+          : 'Typical'
+    if (v.tap?.kind !== 'spending')
+      expect(notes, where).toContain(`${source} spending · ${monthly}/month`)
   }
   for (const credit of basis.credits) {
     if (!credit.membership) continue
@@ -202,7 +236,9 @@ function checkRender(
     v.tap?.short,
     v.credits?.summary,
     ...v.rows.items.flatMap((r) => [r.label, r.detail]),
-    ...v.counted,
+    ...v.counted.filter(
+      (line) => !scaled || !/^(The spending is |Less and More )/.test(line),
+    ),
     ...(v.credits?.tiles.flatMap((t) => [t.name, t.worth, t.needs]) ?? []),
     ...(v.notCounted?.shown ?? []),
     ...(v.notCounted?.more ?? []),
@@ -215,7 +251,56 @@ function checkRender(
     ),
     where,
   ).toEqual([])
+  return section
 }
+
+test('every three-step comparison and spending path keeps the golden wallet amounts in sync', () => {
+  for (const { id } of wallet.cards) {
+    const card = catalog.cards.find((c) => c.id === id)
+    if (!card) throw new Error(id)
+    const basis = feeCheckBasis(catalog, card, date, { wallet })
+    if (!basis) continue
+    const walk = (expected: Selection, actual: Selection, path: string[]) => {
+      const where = [id, ...path].join(' → ')
+      const v = feeCheckView(basis, expected)
+      const section = checkRender(basis, expected, v, where, actual)
+      const monthly =
+        expected.level === 'less'
+          ? '$995'
+          : expected.level === 'more'
+            ? '$3,980'
+            : '$1,990'
+      const amounts = [section.text, ...section.labels].flatMap((line) =>
+        Array.from(
+          line.matchAll(
+            /\$[\d,]*\d(?= a month| per month|\/month|, the same every month| monthly)/gi,
+          ),
+          (m) => m[0],
+        ),
+      )
+      expect(amounts.length, where).toBeGreaterThanOrEqual(2)
+      expect(new Set(amounts), where).toEqual(new Set([monthly]))
+      const disclosure = section.blocks.get('fee-more')?.at(-1)
+      expect(disclosure, where).toContain(monthly)
+      if (expected.level === 'less' || expected.level === 'more')
+        expect(disclosure, where).toMatch(
+          expected.level === 'less' ? /half typical/i : /twice typical/i,
+        )
+      if (path.length === 3) return
+      const options = [
+        ...(v.against?.options.map((o) => ({ against: o.id })) ?? []),
+        ...(v.tap?.options.map((o) => ({ level: o.id })) ?? []),
+      ]
+      options.forEach((option, index) =>
+        walk({ ...expected, ...option }, section.choose(index), [
+          ...path,
+          'against' in option ? option.against : option.level,
+        ]),
+      )
+    }
+    walk({}, {}, [])
+  }
+})
 
 // Each group is written in full on first use per product. A path refers to
 // that selection's identical group. Credit taps only list groups that differ
