@@ -6802,8 +6802,7 @@ const TRAVEL = {
   modeLineOn: 'Every answer in the app counts foreign fees.',
   bestTitle: 'Your best card abroad',
   allCharge: 'All of your cards charge a foreign fee',
-  noneAbroad:
-    'None of your cards works abroad. Each one works only at its own stores.',
+  noneAbroad: 'None of your cards work abroad.',
   yoursTitle: 'Your other cards abroad',
   picksTitle: 'Every card with no foreign fee',
   noFee: 'No foreign fee',
