@@ -681,6 +681,7 @@ type WalletCreditsAtFn = (
   wallet: Wallet,
   merchant: unknown,
   date: string,
+  country: string,
 ) => { cardId: string; state: { left: number | null; until: string | null } }[]
 const bonusWidget = (entry as Record<string, unknown>).bonusWidget as
   BonusWidgetFn | undefined
@@ -725,7 +726,7 @@ describe.runIf(walletCreditsAt !== undefined)(
       })
       const resy = resolveMerchant(catalog, 'Resy', null)
       const at = (date: string) =>
-        walletCreditsAt?.(catalog, wallet, resy, date).map((c) => [
+        walletCreditsAt?.(catalog, wallet, resy, date, 'US').map((c) => [
           c.cardId,
           c.state.left,
           c.state.until,
