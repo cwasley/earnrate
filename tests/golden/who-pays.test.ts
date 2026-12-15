@@ -964,3 +964,21 @@ test('a phone purchase abroad keeps its foreign fees when the amount means elect
   )
   expect(result).toMatchObject({ outcome: 'other', delta: 10 })
 })
+
+test('stale in-store wording cannot rule out Costco online', () => {
+  const request = {
+    ...bill('Costco'),
+    merchant: bill('Costco in store').merchant,
+  }
+  const result = whoPays(
+    catalog,
+    request,
+    ['chase-freedom-unlimited', double],
+    [active],
+    today,
+  )
+  expect(result.rows.map((row) => row.status)).toEqual([
+    'invalid-bill',
+    'invalid-bill',
+  ])
+})

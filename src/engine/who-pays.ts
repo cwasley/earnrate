@@ -133,6 +133,8 @@ function validBill(
     expected.category === merchant.category &&
     expected.source === merchant.source &&
     expected.channel === merchant.channel &&
+    (expected.channelWords === undefined) ===
+      (merchant.channelWords === undefined) &&
     expected.place?.abroad === merchant.place?.abroad &&
     expected.likelyMcc === merchant.likelyMcc &&
     expected.accepts?.join() === merchant.accepts?.join() &&
