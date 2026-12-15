@@ -77,8 +77,9 @@ export class VaultWalletStore implements AccountStore {
   record(
     purchase: RecordedPurchase,
     merchant: MerchantResolution,
+    country?: string,
   ): Promise<RecordResult> {
-    return this.vault.record(this.walletKey, purchase, merchant)
+    return this.vault.record(this.walletKey, purchase, merchant, country)
   }
 
   async erase(): Promise<void> {

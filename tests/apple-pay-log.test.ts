@@ -229,6 +229,21 @@ describe('the iPhone app logs an Apple Pay purchase', () => {
     expect(logged.storeKey).toBe('whole-foods')
   })
 
+  test('an Uber ride logged abroad leaves Uber Cash alone', () => {
+    const ride = {
+      wallet: ids(['amex-gold']),
+      cardId: 'amex-gold',
+      merchant: 'Uber',
+      amount: 10,
+      today,
+    }
+    expect(logPurchase({ ...ride, abroad: true }).status).toBe('nothing')
+    expect(logPurchase(ride)).toMatchObject({
+      status: 'recorded',
+      undo: { credits: [{ id: 'uber-cash', amount: 10 }] },
+    })
+  })
+
   test('no note when the purchase counted toward the welcome bonus on the card used', () => {
     const asked = {
       cardId: 'citi-double-cash',

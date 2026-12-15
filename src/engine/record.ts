@@ -314,11 +314,12 @@ export function creditBookings(
     purchase.merchant,
     purchase.channel,
   ),
+  country = 'US',
 ): CreditBooking[] {
   const held = wallet.cards.find((c) => c.id === purchase.cardId)
   const card = catalog.cards.find((c) => c.id === purchase.cardId)
   if (!held || !card) return []
-  const own = creditAt(catalog, card, held, merchant, purchase.date, 'US')
+  const own = creditAt(catalog, card, held, merchant, purchase.date, country)
   if (own && counts(own) && !own.anyCard) {
     if (!tracksUse(own.credit)) return []
     const back = creditDollars(own, purchase.amount) ?? 0
@@ -328,7 +329,7 @@ export function creditBookings(
   const sources = wallet.cards.flatMap((h) => {
     const c = catalog.cards.find((x) => x.id === h.id)
     if (!c || c.network !== card.network || !usableAt(c, merchant)) return []
-    const state = creditAt(catalog, c, h, merchant, purchase.date, 'US')
+    const state = creditAt(catalog, c, h, merchant, purchase.date, country)
     return state?.anyCard && counts(state) && tracksUse(state.credit)
       ? [{ card: c, held: h, state }]
       : []
@@ -401,8 +402,15 @@ export function bookPurchase(
   wallet: Wallet,
   purchase: RecordedPurchase,
   merchant?: MerchantResolution,
+  country = 'US',
 ): BookedPurchase {
-  const allCredits = creditBookings(catalog, wallet, purchase, merchant)
+  const allCredits = creditBookings(
+    catalog,
+    wallet,
+    purchase,
+    merchant,
+    country,
+  )
   // A credit taken off at checkout was never charged to the card, so caps
   // and spending totals count only the rest.
   const off = allCredits

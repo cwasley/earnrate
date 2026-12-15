@@ -4609,6 +4609,25 @@ describe('#45 Uber Cash, DashPass and DoorDash promos', () => {
     },
   )
 
+  test('recording Uber abroad leaves the full Uber Cash balance for a U.S. ride', () => {
+    const gold = wallet([{ id: 'amex-gold' }])
+    const ride = {
+      cardId: 'amex-gold',
+      merchant: 'Uber',
+      amount: 10,
+      date: DECEMBER,
+      channel: null,
+    }
+    const abroad = bookPurchase(catalog, gold, ride, undefined, 'FR')
+    expect(abroad.credits).toEqual([])
+    const next = recommend(catalog, abroad.wallet, at('Uber'))
+    expect(entry(next, ride.cardId).credit?.left).toBe(10)
+    const home = bookPurchase(catalog, abroad.wallet, ride)
+    expect(home.credits).toMatchObject([
+      { creditId: 'uber-cash', before: 0, after: 10 },
+    ])
+  })
+
   goldenTest(
     '#45m recording an Uber ride on any Amex spends the Uber Cash, the most left first',
     () => {

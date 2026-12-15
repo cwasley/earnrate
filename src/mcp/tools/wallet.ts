@@ -53,6 +53,7 @@ import {
   CardId,
   cardInput,
   ChannelInput,
+  CountryInput,
   DateInput,
   Merchant,
   PastCardsInput,
@@ -286,12 +287,23 @@ export function walletHandlers(
     merchant: Merchant,
     amount: z.number().positive().describe('Amount spent in US dollars.'),
     channel: ChannelInput,
+    country: CountryInput.describe(
+      "Where the purchase was made, as a two-letter country code (FR, GB, JP), for a purchase abroad or in another currency: abroad, a credit that pays only in the U.S. isn't used up. Default US.",
+    ),
     date: DateInput,
     category: inputs.RecordCategoryInput,
   })
   const recordPurchase: Handler<typeof RecordInput> = {
     input: RecordInput,
-    run: async ({ cardId, merchant, amount, channel, date, category }) => {
+    run: async ({
+      cardId,
+      merchant,
+      amount,
+      channel,
+      date,
+      category,
+      country,
+    }) => {
       const w = await ctx.wallet()
       if (typeof w === 'string') return fail(w)
       if (!w.cards.some((c) => c.id === cardId))
@@ -318,7 +330,8 @@ export function walletHandlers(
         return fail(
           `earnrate doesn't recognize "${merchant}", so it can't tell which caps this purchase counts toward. Nothing was recorded. Call record_purchase again with category if you can tell what kind of business it is (a restaurant, a grocery store, a gas station), or ask the user. If nobody knows, category "other" records it toward a welcome bonus without touching any cap.`,
         )
-      const result = await store.record(purchase, resolved.merchant)
+      const where = (country ?? 'US').toUpperCase()
+      const result = await store.record(purchase, resolved.merchant, where)
       if (!result.ok) return fail(`Couldn't record it: ${result.error}`)
       const { cap: booking, bonus, milestones, credit, credits } = result
       const shortName =
@@ -330,6 +343,7 @@ export function walletHandlers(
         cardId,
         resolved.merchant,
         purchase.date,
+        where,
       )
       let marked = false
       if (paying && mark) {
