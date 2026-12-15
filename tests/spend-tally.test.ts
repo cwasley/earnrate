@@ -306,6 +306,26 @@ describe('ordinary earnings at booking', () => {
 })
 
 describe('classification and eligibility', () => {
+  test('only crossing a tracked milestone skips the ordinary reward comparison', () => {
+    const id = 'chase-ihg-one-rewards'
+    const before = wallet(
+      {
+        id,
+        milestone_usage: { 'spend-15k': { period: '2026', spent: 14950 } },
+      },
+      double,
+    )
+    const tally = (amount: number) =>
+      purchaseTally(catalog, purchase(before, id, 'Chipotle', amount))
+    expect(tally(20)).toMatchObject({ skip: null, bestCardId: double })
+    expect(tally(100)).toMatchObject({
+      earnedCents: 150,
+      bestCents: 150,
+      bestCardId: null,
+      skip: 'bonus',
+    })
+  })
+
   test('a welcome bonus or guess skips the comparison but keeps earnings', () => {
     const before = wallet(
       { id: double, bonus: { opened: '2026-11-01', spent: 100 } },

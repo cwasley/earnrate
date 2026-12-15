@@ -160,7 +160,8 @@ export function purchaseTally(
     booked.stale.some((s) => s.kind === 'credit')
   )
     tally.skip = 'credit'
-  else if (booked.bonus !== null) tally.skip = 'bonus'
+  else if (booked.bonus !== null || own.milestoneBonus !== null)
+    tally.skip = 'bonus'
   else if (kind === 'unknown') tally.skip = 'unknown'
   else if (input.quality === 'guess' || merchant.source === 'llm')
     tally.skip = 'guess'
