@@ -19,7 +19,11 @@ struct SavedTrip: Codable, Equatable {
 
     var fields: [String: Any] { ["country": country, "from": from, "to": to, "remind": remind] }
 
-    func now(_ today: String = Day.text(.now)) -> Bool { from <= today && today <= to }
+    func now(_ today: String = Day.text(.now)) -> Bool {
+        from <= today && today <= to
+            && Day.date(from).map(Day.text) == from
+            && Day.date(to).map(Day.text) == to
+    }
 }
 
 @Observable final class TripStore {
