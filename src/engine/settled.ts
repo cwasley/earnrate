@@ -23,6 +23,7 @@ import { rotationGap } from './rotation.ts'
 import { isTaxPayment } from './tax-payments.ts'
 import { billerFeeText } from './text.ts'
 import type {
+  Channel,
   Confidence,
   MerchantResolution,
   Purchase,
@@ -35,6 +36,9 @@ export type Alternative = { merchant: MerchantResolution; assumed: boolean }
 type Condition<K, E> = { kind: K; cardId: string; evidence: E }
 
 export type SettlementCondition =
+  | Condition<'unavailable', { merchantId: string | null; category: string }>
+  | Condition<'limit', { limit: number }>
+  | Condition<'channel', { channel: Channel; effectiveReturnPct: number }>
   | Condition<'coding', { category: string; effectiveReturnPct: number }>
   | Condition<
       'payment',
@@ -96,6 +100,201 @@ function changes(pick: Entry, alt: RankedCard) {
     alt.cardId !== pick.card.id ||
     Math.abs(alt.effectiveReturnPct - pick.rateReturnPct) > EPSILON
   )
+}
+
+type Scenario = Pick<Context, 'catalog' | 'wallet' | 'purchase'> & {
+  merchant: MerchantResolution
+}
+
+type Variant = {
+  apply: (scenario: Scenario) => Scenario
+  condition: (
+    alt: RankedCard,
+    before: RankedCard,
+    scenario: Scenario,
+  ) => SettlementCondition | null
+}
+
+const MAX_SCENARIOS = 1024
+
+function jointConditions(
+  base: Scenario,
+  pick: RankedCard,
+  dimensions: Variant[][],
+  rerank: (scenario: Scenario) => RankedCard | undefined,
+): SettlementCondition[] {
+  const axes = dimensions.filter((variants) => variants.length)
+  const count = axes.reduce((n, variants) => n * (1 + variants.length), 1)
+  if (count > MAX_SCENARIOS)
+    return [
+      {
+        kind: 'limit',
+        cardId: pick.cardId,
+        evidence: { limit: MAX_SCENARIOS },
+      },
+    ]
+
+  const conditions = new Map<string, SettlementCondition>()
+  type Outcome = { scenario: Scenario; selected: RankedCard | undefined }
+  function visit(scenario: Scenario, index: number): Outcome[] {
+    const variants = axes[index]
+    if (!variants)
+      return [
+        { scenario, selected: scenario === base ? pick : rerank(scenario) },
+      ]
+
+    // Each branch visits the remaining facts in the same order. Comparing
+    // corresponding leaves isolates this fact even when it needs another.
+    const unchanged = visit(scenario, index + 1)
+    const results = [...unchanged]
+    for (const variant of variants) {
+      const changed = visit(variant.apply(scenario), index + 1)
+      results.push(...changed)
+      for (const [i, { selected, scenario: at }] of changed.entries()) {
+        const before = unchanged[i]?.selected
+        if (!before) continue
+        if (!selected) {
+          const { merchantId, category } = at.merchant
+          const missing: SettlementCondition = {
+            kind: 'unavailable',
+            cardId: before.cardId,
+            evidence: { merchantId, category },
+          }
+          conditions.set(JSON.stringify(missing), missing)
+          continue
+        }
+        if (
+          before.cardId === selected.cardId &&
+          Math.abs(before.effectiveReturnPct - selected.effectiveReturnPct) <=
+            EPSILON
+        )
+          continue
+        const condition = variant.condition(selected, before, at)
+        if (condition) conditions.set(JSON.stringify(condition), condition)
+      }
+    }
+    return results
+  }
+  visit(base, 0)
+  return [...conditions.values()]
+}
+
+function purchaseVariants(
+  { catalog, merchant, purchase }: Scenario,
+  alternatives: Alternative[],
+  entries: Entry[],
+): Variant[][] {
+  const places: Variant[] = alternatives.map(({ merchant: at, assumed }) => ({
+    apply: (s) => ({ ...s, merchant: at }),
+    condition: ({ cardId, effectiveReturnPct }) => ({
+      kind: 'booking',
+      cardId,
+      evidence: { merchantId: at.merchantId, assumed, effectiveReturnPct },
+    }),
+  }))
+  for (const category of merchant.ambiguity?.mayCodeAs ?? [])
+    places.push({
+      apply: (s) => ({
+        ...s,
+        merchant: {
+          ...merchant,
+          category,
+          likelyMcc: singleMcc(catalog, category),
+          ambiguity: null,
+        },
+      }),
+      condition: ({ cardId, effectiveReturnPct }) => ({
+        kind: 'coding',
+        cardId,
+        evidence: { category, effectiveReturnPct },
+      }),
+    })
+
+  const amounts: Variant[] = []
+  if (purchase.amount === null) {
+    const larger = byAmount(catalog, merchant, Number.MAX_SAFE_INTEGER)
+    if (larger.category !== merchant.category)
+      amounts.push({
+        apply: (s) => ({
+          ...s,
+          merchant: byAmount(catalog, s.merchant, Number.MAX_SAFE_INTEGER),
+        }),
+        condition: ({ cardId }) => ({
+          kind: 'amount',
+          cardId,
+          evidence: { category: larger.category },
+        }),
+      })
+    const minimums = new Set(
+      entries.flatMap(({ card }) =>
+        card.rules.flatMap((r) => r.min_amount ?? []),
+      ),
+    )
+    for (const amount of minimums)
+      amounts.push({
+        apply: (s) => ({ ...s, purchase: { ...s.purchase, amount } }),
+        condition: ({ cardId }) => ({
+          kind: 'amount',
+          cardId,
+          evidence: { amount },
+        }),
+      })
+  }
+
+  const payments: Variant[] = []
+  if (!purchase.payment)
+    for (const payment of PaymentMethod.options) {
+      // Unnamed methods match the original rules. PayPal also implies online.
+      if (
+        payment !== 'paypal' &&
+        !entries.some(({ card }) =>
+          card.rules.some(
+            (r) =>
+              r.requires?.payment === payment ||
+              r.exclude?.payment?.includes(payment),
+          ),
+        )
+      )
+        continue
+      payments.push({
+        apply: (s) => ({ ...s, purchase: { ...s.purchase, payment } }),
+        condition: (alt, before) => {
+          const rule = entries
+            .find((e) => e.card.id === before.cardId)
+            ?.card.rules.find((r) => r.id === before.matchedRule)
+          const excluded = rule?.exclude?.payment?.includes(payment)
+          return {
+            kind: 'payment',
+            cardId: alt.cardId,
+            evidence: {
+              payment,
+              affectedCardId: excluded ? before.cardId : alt.cardId,
+              ruleId: excluded ? before.matchedRule : alt.matchedRule,
+              effectiveReturnPct: alt.effectiveReturnPct,
+            },
+          }
+        },
+      })
+    }
+  const channels: Variant[] = []
+  if (!purchase.channel && !merchant.channel && purchase.payment !== 'paypal')
+    for (const channel of ['online', 'in_store'] as const)
+      channels.push({
+        apply: (s) =>
+          s.merchant.channel || s.purchase.payment === 'paypal'
+            ? s
+            : {
+                ...s,
+                merchant: { ...s.merchant, channel },
+                purchase: { ...s.purchase, channel },
+              },
+        condition: ({ cardId, effectiveReturnPct }) => ({
+          kind: 'channel',
+          cardId,
+          evidence: { channel, effectiveReturnPct },
+        }),
+      })
+  return [places, amounts, payments, channels]
 }
 
 function choiceConditions(
@@ -279,78 +478,15 @@ export function assessSettlement(
     const via = resolveMerchantById(catalog, site.id, purchase.channel)
     if (via) alternatives.push({ merchant: via, assumed: false })
   }
-  for (const { merchant: at, assumed } of alternatives) {
-    const alt = rerank(at)
-    if (alt && changes(pick, alt))
-      conditions.push({
-        kind: 'booking',
-        cardId: alt.cardId,
-        evidence: {
-          merchantId: at.merchantId,
-          assumed,
-          effectiveReturnPct: alt.effectiveReturnPct,
-        },
-      })
-  }
-  for (const category of merchant.ambiguity?.mayCodeAs ?? []) {
-    const alt = rerank({
-      ...merchant,
-      category,
-      likelyMcc: singleMcc(catalog, category),
-      ambiguity: null,
-    })
-    if (alt && changes(pick, alt))
-      conditions.push({
-        kind: 'coding',
-        cardId: alt.cardId,
-        evidence: { category, effectiveReturnPct: alt.effectiveReturnPct },
-      })
-  }
-  if (!purchase.payment) {
-    // A method can imply a channel even when no rule names that method.
-    for (const payment of PaymentMethod.options) {
-      const alt = rerank(merchant, { ...purchase, payment })
-      if (!alt || !changes(pick, alt)) continue
-      const excluded = rule && rule.exclude?.payment?.includes(payment)
-      conditions.push({
-        kind: 'payment',
-        cardId: alt.cardId,
-        evidence: {
-          payment,
-          affectedCardId: excluded ? cardId : alt.cardId,
-          ruleId: excluded ? rule.id : alt.matchedRule,
-          effectiveReturnPct: alt.effectiveReturnPct,
-        },
-      })
-    }
-  }
-  if (amount === null) {
-    const larger = byAmount(catalog, merchant, Number.MAX_SAFE_INTEGER)
-    if (larger.category !== merchant.category) {
-      const alt = rerank(larger)
-      if (alt && changes(pick, alt))
-        conditions.push({
-          kind: 'amount',
-          cardId: alt.cardId,
-          evidence: { category: larger.category },
-        })
-    }
-    const amounts = new Set(
-      entries.flatMap((e) => (e.ifLarger ? [e.ifLarger.amount] : [])),
-    )
-    for (const amount of amounts) {
-      const alt = rerank(byAmount(catalog, merchant, amount), {
-        ...purchase,
-        amount,
-      })
-      if (alt && changes(pick, alt))
-        conditions.push({
-          kind: 'amount',
-          cardId: alt.cardId,
-          evidence: { amount },
-        })
-    }
-  }
+  const base = { catalog, wallet, merchant, purchase }
+  const dimensions = purchaseVariants(base, alternatives, entries)
+  const selected = result.ranked.find((row) => row.cardId === cardId)
+  if (!selected) return { ...result, settled: false, conditions }
+  conditions.push(
+    ...jointConditions(base, selected, dimensions, (s) =>
+      rerank(s.merchant, s.purchase, s.wallet, s.catalog),
+    ),
+  )
 
   for (const entry of entries) {
     const { card, held, evaluation, valuation, ifNew, fee, through } = entry

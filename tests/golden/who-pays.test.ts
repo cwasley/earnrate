@@ -727,3 +727,22 @@ test.each([
     }
   },
 )
+
+test('a known card payment leaves the Best Buy channel open', () => {
+  const saved = WalletSchema.parse({
+    cards: [
+      {
+        id: 'amex-blue-cash-everyday',
+        cap_usage: { 'us-online-retail': { period: '2026', spent: 0 } },
+      },
+    ],
+  })
+  const at = (channel: Purchase['channel']) =>
+    compare(bill('Best Buy', { channel, payment: 'card' }), saved, [active])
+  expect(at('in_store').outcome).toBe('other')
+  expect(at('online').outcome).toBe('local')
+  expectConditional(at(null), 'channel')
+  expect(
+    compare(bill('bestbuy.com', { payment: 'card' }), saved, [active]).outcome,
+  ).toBe('local')
+})

@@ -98,6 +98,7 @@ test('payment exclusions and upgrades use the whole ranking', () => {
 test('a payment can supply the channel even without a payment-specific rule', () => {
   const everyday = 'amex-blue-cash-everyday'
   expect(check('Best Buy', [active, everyday])).toMatchObject([
+    { kind: 'channel', cardId: everyday, evidence: { channel: 'online' } },
     { kind: 'payment', cardId: everyday, evidence: { payment: 'paypal' } },
   ])
   expect(
