@@ -265,7 +265,13 @@ test('a proposed fixed statement credit cannot create a projection', () => {
 
 test('changing both opening dates previews the new terms without resetting progress', () => {
   const opened = '2026-12-01'
-  const bonus = { opened, by: '2027-02-01', spend: 200, spent: 20, dollars: 100 }
+  const bonus = {
+    opened,
+    by: '2027-02-01',
+    spend: 200,
+    spent: 20,
+    dollars: 100,
+  }
   const saved = WalletSchema.parse({ cards: [{ id, opened, bonus }] })
   const before = structuredClone(saved)
   const draft = { ...bonus, opened: '2026-12-02' }
@@ -278,4 +284,26 @@ test('changing both opening dates previews the new terms without resetting progr
     bonusPlan({ ...plan, terms: { ...draft, spent: undefined } }).status.spent,
   ).toBe(20)
   expect(saved).toEqual(before)
+})
+
+test('cash pooled into points discloses its valuation while fixed credits stay at face value', () => {
+  const id = 'chase-freedom-unlimited'
+  const bonus = { opened: today, by: terms.by, spend: 200, dollars: 100 }
+  const plan = (fixed: boolean) =>
+    bonusPlan({
+      ...base,
+      id,
+      wallet: WalletSchema.parse({
+        valuations: { UR: 2 },
+        cards: [
+          { id, bonus: fixed ? { ...bonus, statement_credit: true } : bonus },
+          { id: 'chase-sapphire-preferred' },
+        ],
+      }),
+    })
+  expect(plan(false)).toMatchObject({
+    status: { value: 200 },
+    valuation: { currency: 'UR', centsPerUnit: 2, pooledFrom: 'cash' },
+  })
+  expect(plan(true)).toMatchObject({ status: { value: 100 }, valuation: null })
 })

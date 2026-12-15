@@ -190,6 +190,7 @@ export function bonusPlan(input: PlanInput) {
   const preview = held
     ? wallet
     : { ...wallet, cards: [...wallet.cards, holding] }
+  const valuation = cardValuation(catalog, preview, card)
   const calculated = bonusStatus(catalog, preview, holding, today)
   const status =
     calculated === null
@@ -217,8 +218,11 @@ export function bonusPlan(input: PlanInput) {
     repeatRule: offer ? repeatRuleSentence(catalog, card) : null,
     published: offer ? { offer, checked: offerChecked(card, catalog) } : null,
     valuation:
-      reward?.points !== undefined
-        ? cardValuation(catalog, preview, card)
+      reward?.points !== undefined ||
+      (reward?.dollars !== undefined &&
+        !bonus?.statement_credit &&
+        valuation.pooledFrom === 'cash')
+        ? valuation
         : null,
     dueToday: status.state === 'open' && status.daysLeft === 0,
     forecast: status.state === 'open' ? forecastFor(input, card, status) : null,
