@@ -180,13 +180,20 @@ export class FileWalletStore implements WalletStore {
   record(
     purchase: RecordedPurchase,
     merchant: MerchantResolution,
+    country?: string,
   ): Promise<RecordResult> {
     return withWalletLock(this.where, async () => {
       const wallet = await this.load()
       if (!wallet) return failed("There's no saved wallet to record it in.")
       if (!wallet.cards.some((c) => c.id === purchase.cardId))
         return failed(`${purchase.cardId} isn't in the wallet.`)
-      const booked = bookPurchase(this.catalog, wallet, purchase, merchant)
+      const booked = bookPurchase(
+        this.catalog,
+        wallet,
+        purchase,
+        merchant,
+        country,
+      )
       try {
         if (
           booked.cap ||

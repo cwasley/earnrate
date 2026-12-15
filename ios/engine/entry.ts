@@ -2176,6 +2176,7 @@ export function recordPurchase(request: {
   query: string // the store as asked, so it resolves as its answer did
   kind?: string | null
   amount: number
+  abroad?: boolean
   today?: string
   whole?: boolean // as the answer's
 }): Recorded {
@@ -2215,6 +2216,7 @@ function recordInto(request: {
   query: string
   kind?: string | null
   amount: number
+  abroad?: boolean
   today?: string
   whole?: boolean
 }): RecordedInto {
@@ -2256,13 +2258,15 @@ function recordInto(request: {
     channel: null,
     date: today,
   }
-  const booked = bookPurchase(c, wallet, purchase, merchant)
+  const country = countryOf(request.abroad)
+  const booked = bookPurchase(c, wallet, purchase, merchant, country)
   const { paying, mark } = subscriptionCredit(
     c,
     wallet,
     request.cardId,
     merchant,
     today,
+    country,
   )
   let next = booked.wallet
   let marked: string | null = null
@@ -2566,6 +2570,7 @@ export function logPurchase(request: {
   // The kind of place the person said a place by this name is, from Card
   // for here's picks or the list's; the engine checks it's still a kind.
   picked?: string | null
+  abroad?: boolean
   today?: string
 }): LoggedPurchase {
   const c = loaded()
@@ -2594,6 +2599,7 @@ export function logPurchase(request: {
     wallet: request.wallet,
     cardId: request.cardId,
     query: store,
+    abroad: request.abroad === true,
     kind: given ?? found?.kind ?? null,
     amount: request.amount,
     today: request.today ?? localToday(),
@@ -2614,6 +2620,7 @@ export function logPurchase(request: {
       wallet: request.wallet,
       cardId: request.cardId,
       query: store,
+      abroad: request.abroad === true,
       kind: EVERYTHING_ELSE,
       amount: request.amount,
       today: request.today ?? localToday(),
@@ -2657,6 +2664,7 @@ export function logPurchase(request: {
             done.merchant,
             done.amount,
             done.today,
+            countryOf(request.abroad),
           ),
   }
   if (!done.recorded || done.wallet === null)
@@ -2679,6 +2687,7 @@ function betterCard(
   merchant: MerchantResolution,
   amount: number,
   today: string,
+  country: string,
 ): string | null {
   const rec = recommend(
     c,
@@ -2688,7 +2697,7 @@ function betterCard(
       amount,
       channel: null,
       date: today,
-      country: 'US',
+      country,
       payment: 'apple-pay',
     },
     merchant,

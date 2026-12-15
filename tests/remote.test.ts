@@ -1377,6 +1377,29 @@ describe('anonymous saved wallets', () => {
     expect(text(cleared)).toMatch(/opening date cleared/)
   })
 
+  test('record_purchase abroad leaves the hosted wallet its Uber Cash', async () => {
+    const d = deployment()
+    const { token } = await startWallet(d)
+    const client = await connect(d, token)
+    await client.callTool({
+      name: 'add_card',
+      arguments: { cardId: 'amex-gold' },
+    })
+    const ride = { cardId: 'amex-gold', merchant: 'Uber', amount: 10 }
+    const abroad = await client.callTool({
+      name: 'record_purchase',
+      arguments: { ...ride, country: 'FR' },
+    })
+    expect(abroad.structuredContent).toMatchObject({ credits: [] })
+    const home = await client.callTool({
+      name: 'record_purchase',
+      arguments: ride,
+    })
+    expect(home.structuredContent).toMatchObject({
+      credits: [{ creditId: 'uber-cash', before: 0, after: 10 }],
+    })
+  })
+
   test('the recovery code reconnects the wallet from another app', async () => {
     const d = deployment()
     const first = await startWallet(d)
