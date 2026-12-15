@@ -427,6 +427,15 @@ export function foldTotals(stored: unknown, change: Change): Result {
   const decoded = aggregate.safeParse(stored)
   if (!decoded.success) return { ok: false, problem: 'corrupt' }
   const totals = decoded.data
+  if (
+    totals.retentionMonth === undefined &&
+    (totals.coverageStart !== null ||
+      totals.clearedAtMs !== null ||
+      totals.monthly.length ||
+      totals.daily.length ||
+      totals.prunedSubscriptions?.length)
+  )
+    return { ok: false, problem: 'corrupt' }
   const previousPeriod =
     totals.retentionMonth && addMonthsTo(totals.retentionMonth, -24)
   // A local calendar rollback cannot restore rows that already expired.

@@ -16,7 +16,7 @@ const gold = 'amex-gold'
 const platinum = 'amex-platinum'
 const empty: SpendTotals = {
   version: 2,
-  coverageStart: '2024-02-12',
+  coverageStart: null,
   migrationComplete: true,
   generation: 0,
   clearedAtMs: null,
@@ -1038,6 +1038,53 @@ describe('reversible contributions', () => {
 })
 
 describe('recovery', () => {
+  test('a missing retention month cannot hide a wrong December day at the daily cutoff', () => {
+    const purchase = item({ day: today, spentCents: 1000 })
+    const saved = fold(empty, [purchase])
+    delete saved.retentionMonth
+    const date = '2028-01-01'
+    const wrong = { ...purchase, day: '2026-12-01' }
+    for (const change of [{ today: date, prior: [wrong] }, { today: date }])
+      expect(foldTotals(saved, change)).toEqual({
+        ok: false,
+        problem: 'corrupt',
+      })
+  })
+
+  test('only initial totals can omit the retention month', () => {
+    for (const migrationComplete of [false, true]) {
+      const initial = { ...empty, migrationComplete }
+      expect(fold(initial)).toEqual({ ...initial, retentionMonth: '2026-12' })
+    }
+    const covered = { ...emptyAt('2026-12'), coverageStart: '2024-02-12' }
+    expect(fold(covered)).toEqual(covered)
+    const { monthly, daily } = fold(empty, [item()])
+    for (const state of [
+      { coverageStart: covered.coverageStart },
+      { generation: 1, clearedAtMs: capturedAtMs },
+      { monthly },
+      { daily },
+      {
+        prunedSubscriptions: [
+          {
+            cardId: platinum,
+            creditId: 'annual',
+            period: '2026',
+            limitCents: 2500,
+            usedCents: 1000,
+          },
+        ],
+      },
+    ]) {
+      const today = '2028-01-01'
+      for (const change of [{ today }, { today, clearAtMs: capturedAtMs + 1 }])
+        expect(foldTotals({ ...empty, ...state }, change)).toEqual({
+          ok: false,
+          problem: 'corrupt',
+        })
+    }
+  })
+
   test('rejects orphaned daily claims across categories on decode and after subtraction', () => {
     const claim = item({
       skip: 'credit',
