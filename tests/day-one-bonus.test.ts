@@ -301,3 +301,19 @@ test('cash pooled into points discloses its valuation while fixed credits stay a
   })
   expect(plan(true)).toMatchObject({ status: { value: 100 }, valuation: null })
 })
+
+test('half a cent rounds up for display without reaching the next cent', () => {
+  const opened = '2026-06-01'
+  const forecast = bonusPlan({
+    ...base,
+    today: opened,
+    terms: { ...terms, opened, by: '2026-06-16', spend: 32.04 },
+    spending: {
+      typical: false,
+      lines: resolveSpendLines(catalog, [
+        { merchant: null, category: 'dining', monthly: 64.07 },
+      ]),
+    },
+  }).forecast
+  expect(forecast?.all).toMatchObject({ projected: 32.04, reaches: false })
+})

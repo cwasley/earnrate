@@ -9,7 +9,6 @@ import { addDays, daysBetween } from './periods.ts'
 import type { Spending } from './renewal.ts'
 import { bonusEligibility, repeatRuleSentence } from './repeat-bonus.ts'
 import { countedLines, typicalSpendLines } from './simulate.ts'
-import { roundCents } from './text.ts'
 import { cardValuation } from './valuation.ts'
 import { cardFields, type CardInput } from './wallet-change.ts'
 import { reachesMinimum } from './welcome-offers.ts'
@@ -98,7 +97,8 @@ function forecastFor(
   const target = status.spend
   function scenario(amount: number) {
     const cents = Math.round(amount * 100)
-    const projected = (cents * units) / days / 100
+    const projectedCents = (cents * units) / days
+    const projected = projectedCents / 100
     const reaches = Number.isInteger(monthsLeft)
       ? reachesMinimum(
           { spend: remaining / 100, months: monthsLeft },
@@ -108,7 +108,7 @@ function forecastFor(
       : cents * units >= remaining * days
     return {
       monthly: cents / 100,
-      projected: roundCents(projected),
+      projected: Math.round(projectedCents) / 100,
       percent: Math.min(100, (100 * (status.spent + projected)) / target),
       reaches,
       finish: reaches ? finishDate(today, remaining, cents) : null,
