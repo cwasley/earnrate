@@ -2,7 +2,7 @@ import { isDeepStrictEqual } from 'node:util'
 import { expect, test } from 'vitest'
 import {
   foldTotals,
-  type SpendContribution,
+  type SpendContribution as Purchase,
   type SpendTotals,
 } from '../src/engine/spend-totals.ts'
 
@@ -22,8 +22,21 @@ const monthOf = (day: string) => day.slice(0, 7)
 const monthIndex = (day: string) =>
   (Number(day.slice(0, 4)) - 2024) * 12 + Number(day.slice(5, 7)) - 1
 
-type Purchase = SpendContribution
 type Step = { today: string; id?: number; capture?: boolean; next?: Purchase }
+
+function endOf(period: string) {
+  return monthIndex(period.length === 4 ? period + '-12' : period)
+}
+
+function referenced(live: Purchase[], high: number, purchase: Purchase) {
+  return live.some(
+    (c) =>
+      monthIndex(c.day) > high - 24 &&
+      c.cardId === purchase.cardId &&
+      c.subscription?.creditId === purchase.subscription?.creditId &&
+      c.subscription?.period === purchase.subscription?.period,
+  )
+}
 
 function replay(live: Purchase[], high: number): SpendTotals {
   const result: SpendTotals = {
@@ -66,8 +79,10 @@ function replay(live: Purchase[], high: number): SpendTotals {
       const room = remaining.get(key) ?? sub.limitCents
       credits[cardId] = Math.min(room, claimedCents)
       remaining.set(key, room - credits[cardId])
-      const end = sub.period.length === 4 ? sub.period + '-12' : sub.period
-      if (age >= 24 && monthIndex(end) >= high - 24) {
+      if (
+        age >= 24 &&
+        (endOf(sub.period) >= high - 24 || referenced(live, high, c))
+      ) {
         const usage = expired.get(key) ?? {
           ...sub,
           cardId,
@@ -131,7 +146,7 @@ function replay(live: Purchase[], high: number): SpendTotals {
   return result
 }
 
-function run(steps: Step[]) {
+function compare(steps: Step[]) {
   const live = new Map<number, Purchase>()
   let stored = empty
   let high = -Infinity
@@ -140,14 +155,20 @@ function run(steps: Step[]) {
     if (id !== undefined && !capture && !prior) continue
     const current = monthIndex(today)
     const refused =
-      next && monthIndex(next.day) > current && next.day !== prior?.day
+      next &&
+      ((monthIndex(next.day) > current && next.day !== prior?.day) ||
+        (next.subscription &&
+          monthIndex(next.day) > Math.max(high, current) - 24 &&
+          endOf(next.subscription.period) < high - 24 &&
+          !referenced([...live.values()], high, next)))
     const actual = foldTotals(stored, {
       today,
       prior: prior ? [prior] : [],
       replacement: next ? [next] : [],
     })
     if (refused) {
-      if (actual.ok) return { actual, expected: 'refusal' }
+      if (actual.ok || actual.problem !== 'invalid')
+        return { actual, expected: { ok: false, problem: 'invalid' } }
       continue
     }
     high = Math.max(high, current)
@@ -157,8 +178,16 @@ function run(steps: Step[]) {
     }
     const expected = replay([...live.values()], high)
     if (!actual.ok || !isDeepStrictEqual(actual.totals, expected))
-      return { actual, expected }
+      return { actual, expected: { ok: true, totals: expected } }
     stored = actual.totals
+  }
+}
+
+function run(steps: Step[]) {
+  try {
+    return compare(steps)
+  } catch (error) {
+    return { actual: error, expected: 'no exception' }
   }
 }
 
@@ -238,10 +267,10 @@ function generate(seed: number) {
     live.set(id, next)
   }
   function change() {
-    if (!live.size || roll(5) < 2)
-      return capture(
-        date(month - pick(0, 0, 1, 12, 23, 24), pick(1, 1, 12, 28)),
-      )
+    if (!live.size || roll(5) < 2) {
+      capture(date(month - pick(0, 0, 1, 12, 23, 24), pick(1, 1, 12, 28)))
+      return
+    }
     const [id, prior] = pick(...live.entries())
     if (!roll(4)) {
       steps.push({ today, id })
@@ -257,7 +286,7 @@ function generate(seed: number) {
     )
     const next = roll(3)
       ? buy(day, prior)
-      : { ...prior, kind: pick('other', 'streaming') }
+      : { ...prior, day, kind: pick('other', 'streaming') }
     steps.push({ today, id, next })
     if (next.day === prior.day || monthOf(next.day) <= monthOf(today))
       live.set(id, next)
@@ -268,7 +297,7 @@ function generate(seed: number) {
   today = date(month)
   capture(today)
   change()
-  month += 22
+  month += pick(22, 22, 22, 11, 12, 23, 24)
   today = date(month)
   change()
   change()
@@ -279,8 +308,9 @@ function generate(seed: number) {
   today = pick(date(month, 0), date(month - 1))
   steps.push({ today })
   change()
-  month += 1 + roll(14)
+  month += 14 + roll(14)
   today = date(month)
+  steps.push({ today })
   change()
   change()
   return steps
@@ -288,8 +318,9 @@ function generate(seed: number) {
 
 const count = Number(process.env.EARNRATE_REPLAY_COUNT ?? 2000)
 test(
-  `spending totals match full replay for ${count} seeded sequences`,
+  `spending totals match full replay for ${String(count)} seeded sequences`,
   () => {
+    expect(Number.isSafeInteger(count) && count > 0).toBe(true)
     for (let i = 1; i <= count; i++) {
       const seed = Math.imul(i, 0x9e3779b1) >>> 0
       const steps = generate(seed)
@@ -298,8 +329,8 @@ test(
       const failure = run(minimal)
       expect(
         failure?.actual,
-        `seed ${seed}\n${JSON.stringify(minimal)}`,
-      ).toStrictEqual({ ok: true, totals: failure?.expected })
+        `seed ${String(seed)}\n${JSON.stringify(minimal)}`,
+      ).toStrictEqual(failure?.expected)
     }
   },
   Math.max(10000, count * 5),

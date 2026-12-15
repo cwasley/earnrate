@@ -353,6 +353,26 @@ describe('subscription order and retention', () => {
     ).toEqual({ ok: false, problem: 'corrupt' })
   })
 
+  test('refuses to reopen a fully discarded allowance with a new purchase date', () => {
+    const saved = fold(empty, [january, february])
+    const today = '2028-07-01'
+    const moved = { ...february, day: '2026-08-01' }
+    const pruned = fold(saved, [], [], today)
+    expect(
+      foldTotals(pruned, { today, prior: [february], replacement: [moved] }),
+    ).toEqual({ ok: false, problem: 'invalid' })
+    expect(credits(fold(saved, [moved], [february], today))).toEqual({
+      streaming: 1500,
+    })
+    const rebooked = {
+      ...moved,
+      subscription: { ...moved.subscription, period: '2026' },
+    }
+    expect(fold(pruned, [rebooked], [february], today)).toEqual(
+      fold(empty, [rebooked], [], today),
+    )
+  })
+
   test('an already expired January claim still consumes the shared annual allowance', () => {
     const purchases = [january, february]
     const late = fold(empty, purchases, [], afterPruning)

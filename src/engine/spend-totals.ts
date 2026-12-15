@@ -325,6 +325,14 @@ function allocateClaims(
   return true
 }
 
+function referencedPeriods(months: Month[]) {
+  const referenced = new Set<string>()
+  for (const row of months)
+    for (const sub of row.subscriptions)
+      referenced.add(creditKey(row.cardId, sub))
+  return referenced
+}
+
 function unpackClaims(totals: SpendTotals, firstMonth: string) {
   const expired: Usage = new Map()
   for (const entry of totals.prunedSubscriptions ?? []) {
@@ -427,6 +435,8 @@ export function foldTotals(stored: unknown, change: Change): Result {
   const decoded = storedTotals.safeParse(stored)
   if (!decoded.success) return { ok: false, problem: 'corrupt' }
   const totals = migrate(decoded.data)
+  const previousPeriod =
+    totals.retentionMonth && addMonthsTo(totals.retentionMonth, -24)
   // A local calendar rollback cannot restore rows that already expired.
   const retentionMonth =
     totals.retentionMonth && totals.retentionMonth > current
@@ -480,6 +490,9 @@ export function foldTotals(stored: unknown, change: Change): Result {
       .filter((r) => monthOf(r.day) >= firstDaily)
       .map((r) => [dayKey(r), r]),
   )
+  // A fully retired period has no evidence of earlier use. A date edit
+  // can only carry it forward while a retained claim still links to it.
+  const previousClaims = referencedPeriods(totals.monthly)
   const firstPeriod = addMonthsTo(retentionMonth, -24)
   const future = new Map<string, number>()
   for (const [batch, sign] of [
@@ -521,6 +534,14 @@ export function foldTotals(stored: unknown, change: Change): Result {
           return { ok: false, problem }
         continue
       }
+      if (
+        sign > 0 &&
+        c.subscription &&
+        previousPeriod &&
+        lastMonth(c.subscription) < previousPeriod &&
+        !previousClaims.has(creditKey(cardId, c.subscription))
+      )
+        return { ok: false, problem: 'invalid' }
       const base = { cardId, count: 0, earnedCents: 0, unavailable: 0 }
       const key = monthKey({ month, cardId, kind })
       const row = months.get(key) ?? {
@@ -561,10 +582,7 @@ export function foldTotals(stored: unknown, change: Change): Result {
   for (const row of totals.monthly) row.subscriptions.sort(compareClaims)
   // A captured day can fall in the month after booking. Keep room for
   // late arrivals across that boundary and for any surviving dated edits.
-  const referenced = new Set<string>()
-  for (const row of totals.monthly)
-    for (const sub of row.subscriptions)
-      referenced.add(creditKey(row.cardId, sub))
+  const referenced = referencedPeriods(totals.monthly)
   for (const [key, entry] of expired)
     if (lastMonth(entry) < firstPeriod && !referenced.has(key))
       expired.delete(key)
