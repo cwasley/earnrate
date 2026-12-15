@@ -2570,13 +2570,13 @@
       ]
     },
     "https://www.gap.com/customer-service/encore-program?cid=1099008": {
-      "checked": "2026-12-14",
+      "checked": "2026-12-15",
       "lines": [
         "2c77ef851e4c7288",
-        "a56dff4fad527b8a",
         "acc02ad68ae48362",
         "aef192dd685fa567",
         "b5d318b592cd1d0b",
+        "caddd5914ea5ab77",
         "d8cad45e01ac8b81",
         "dc7bbce685d42c3a",
         "e5423a3d5d947450",
@@ -2585,7 +2585,7 @@
       ]
     },
     "https://www.gap.com/customer-service/encore-program-credit-card-faq?cid=1099006": {
-      "checked": "2026-12-14",
+      "checked": "2026-12-15",
       "lines": [
         "05752506d1fdce1b",
         "240edac3736e7495",
@@ -2596,8 +2596,8 @@
         "94b04b9826bee5a6",
         "9c4ba71e91884e0f",
         "a529fc63a1c5bb82",
-        "a56dff4fad527b8a",
         "c03a832e162ebfc7",
+        "caddd5914ea5ab77",
         "d0bc95473d4e8459",
         "d8cad45e01ac8b81",
         "e3b4a61ab21f1c5e"
@@ -3175,6 +3175,15 @@
         "aa33b464ae841679",
         "f1e53528aba8b6a2",
         "fbda5ba221ced42f"
+      ]
+    },
+    "https://cards.barclaycardus.com/banking/cardmember-agreement/gap-cobrand/general-account-pricing-information/": {
+      "checked": "2026-12-15",
+      "lines": [
+        "178db1c2e1019edd",
+        "6b710a40357061b7",
+        "749128751b4a132b",
+        "c83be071e8db28c0"
       ]
     }
   }

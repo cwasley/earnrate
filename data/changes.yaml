@@ -3,6 +3,28 @@
 # changed a term after earnrate had recorded the old value correctly; see
 # src/schema/changes.ts for the fields.
 
+- version: '2026.12.15.3'
+  date: 2026-12-15
+  changes:
+    - cause: addition
+      card: barclays-gap-encore-mastercard
+      field: annual_fee
+      was: null
+      now: 0
+      summary: No annual fee, from the Fees table of Barclays' pricing supplement for the Gap co-brand card ("Annual Fee $0").
+      source: https://cards.barclaycardus.com/banking/cardmember-agreement/gap-cobrand/general-account-pricing-information/
+    - cause: addition
+      card: barclays-gap-encore-mastercard
+      field: foreign_transaction_fee
+      was: null
+      now: 3
+      summary: A 3% foreign transaction fee, from the Fees table of Barclays' pricing supplement for the Gap co-brand card.
+      source: https://cards.barclaycardus.com/banking/cardmember-agreement/gap-cobrand/general-account-pricing-information/
+    - cause: quote
+      card: barclays-gap-encore-mastercard
+      field: evidence
+      summary: Barclays' pricing supplement for the Gap co-brand card is a source, so the weekly check watches its fee rows.
+
 - version: '2026.12.15.2'
   date: 2026-12-15
   changes:

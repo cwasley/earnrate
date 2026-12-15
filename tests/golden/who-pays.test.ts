@@ -20,6 +20,7 @@ const catalog = await loadCatalog()
 const today = '2026-12-08'
 const savor = 'capital-one-savor'
 const active = 'wells-fargo-active-cash'
+const gap = 'barclays-gap-encore-mastercard'
 const double = 'citi-double-cash'
 const autograph = 'wells-fargo-autograph'
 const preferred = 'chase-sapphire-preferred'
@@ -55,15 +56,16 @@ function compare(
   local: Wallet | string[],
   other: string[],
   ordinary = Array.isArray(local) ? temporary(local) : local,
+  source = catalog,
 ) {
   const before = structuredClone({ request, local, other })
-  const result = whoPays(catalog, request, local, other, today)
+  const result = whoPays(source, request, local, other, today)
   const wallets = { local: ordinary, other: temporary(other) }
   expect(result.rows.map((r) => r.owner)).toEqual(['local', 'other'])
   for (const row of result.rows) {
     const wallet = wallets[row.owner]
     const native = wallet.cards.length
-      ? recommend(catalog, wallet, request.purchase, request.merchant, {
+      ? recommend(source, wallet, request.purchase, request.merchant, {
           credits: false,
           checkSettled: true,
           today,
@@ -634,20 +636,43 @@ test('Verizon excludes PayPal from the X5 bonus even with known cap room', () =>
 })
 
 test('an assumed foreign fee on a Gap Encore challenger can change the pick', () => {
+  const fixture = structuredClone(catalog)
+  const card = fixture.cards.find((c) => c.id === gap)
+  if (!card) throw new Error('Missing Gap Encore Mastercard')
+  card.foreign_transaction_fee = null
   const result = compare(
     bill('Gap', { country: 'CA' }),
-    ['capital-one-quicksilver', 'barclays-gap-encore-mastercard'],
+    ['capital-one-quicksilver', gap],
     ['capital-one-venture-x'],
+    undefined,
+    fixture,
   )
   expect(result.rows[0].pick?.cardId).toBe('capital-one-quicksilver')
   expectConditional(result, 'foreign-fee')
   expect(result.conditions).toMatchObject([
     {
       owner: 'local',
-      cardId: 'barclays-gap-encore-mastercard',
+      cardId: gap,
       evidence: { country: 'CA' },
     },
   ])
+})
+
+test('the known Gap Encore Mastercard fee leaves Venture X ahead in Canada', () => {
+  const result = compare(
+    bill('Gap', { country: 'CA' }),
+    ['capital-one-quicksilver', gap],
+    ['capital-one-venture-x'],
+  )
+  expect(result).toMatchObject({
+    outcome: 'other',
+    delta: 0.4,
+    conditions: [],
+    rows: [
+      { pick: { cardId: 'capital-one-quicksilver', earned: 1.2 } },
+      { pick: { cardId: 'capital-one-venture-x', earned: 1.6 } },
+    ],
+  })
 })
 
 test('Amex Travel needs a known booking and matching booking metadata', () => {
