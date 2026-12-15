@@ -320,6 +320,13 @@
   }
 - { id: starbucks, name: Starbucks, category: dining.fast_food }
 - {
+    id: joe-and-the-juice,
+    name: Joe & The Juice,
+    aliases: [joe and the juice],
+    domains: [joejuice.com],
+    category: dining.fast_food,
+  }
+- {
     id: in-n-out,
     name: In-N-Out Burger,
     aliases: [in n out, in-n-out],
@@ -711,7 +718,7 @@
 - {
     id: tesla-supercharger,
     name: Tesla Supercharger,
-    aliases: [supercharger],
+    aliases: [supercharger, tesla supercharging],
     category: ev_charging,
   }
 - { id: electrify-america, name: Electrify America, category: ev_charging }
@@ -1179,6 +1186,12 @@
     category: entertainment,
   }
 - {
+    id: eventbrite,
+    name: Eventbrite,
+    domains: [eventbrite.com],
+    category: entertainment,
+  }
+- {
     id: live-nation,
     name: Live Nation,
     domains: [livenation.com],
@@ -1361,6 +1374,27 @@
     domains: [apple.com],
     category: electronics,
   }
+- {
+    id: bh-photo,
+    name: B&H Photo,
+    aliases: [b&h, b&h photo video, b and h photo, bh photo],
+    domains: [bhphotovideo.com],
+    category: electronics,
+  }
+- id: dbrand
+  name: dbrand
+  domains: [dbrand.com]
+  category: electronics
+  ambiguity:
+    may_code_as: [online_retail]
+    note: dbrand sells phone and laptop skins and cases online. It may not count as an electronics store, so check your statement before counting on an electronics bonus there.
+- id: nomad-goods
+  name: Nomad Goods
+  domains: [nomadgoods.com]
+  category: electronics
+  ambiguity:
+    may_code_as: [online_retail]
+    note: Nomad Goods sells phone cases and chargers online. It may not count as an electronics store, so check your statement before counting on an electronics bonus there.
 - { id: rei, name: REI, domains: [rei.com], category: sporting_goods }
 - {
     id: dicks-sporting-goods,
@@ -1383,6 +1417,12 @@
     category: convenience_store,
   }
 - { id: etsy, name: Etsy, domains: [etsy.com], category: online_retail }
+- {
+    id: tiktok-shop,
+    name: TikTok Shop,
+    domains: [shop.tiktok.com],
+    category: online_retail,
+  }
 - { id: ebay, name: eBay, domains: [ebay.com], category: other }
 - {
     id: jcpenney,
@@ -1420,6 +1460,8 @@
     domains: [saksoff5th.com],
     category: department_store,
   }
+- { id: bonobos, name: Bonobos, domains: [bonobos.com], category: clothing }
+- { id: dansko, name: Dansko, domains: [dansko.com], category: clothing }
 - {
     id: lululemon,
     name: Lululemon,
@@ -2343,7 +2385,12 @@
 - { id: sling-tv, name: Sling TV, aliases: [sling], category: streaming }
 - { id: starz, name: STARZ, category: streaming }
 - { id: tidal, name: TIDAL, category: streaming }
-- { id: youtube-premium, name: YouTube Premium, category: streaming }
+- {
+    id: youtube-premium,
+    name: YouTube Premium,
+    aliases: [youtube],
+    category: streaming,
+  }
 
 # Merchants named in card promos
 - {
@@ -2408,6 +2455,20 @@
     domains: [dhl.com],
     category: shipping,
   }
+
+# Software and cloud services
+- id: cloudflare
+  name: Cloudflare
+  domains: [cloudflare.com]
+  category: software
+- id: namecheap
+  name: Namecheap
+  domains: [namecheap.com]
+  category: software
+- id: replicate
+  name: Replicate
+  domains: [replicate.com]
+  category: software
 
 # Grocery
 - id: lunds-and-byerlys
@@ -3062,6 +3123,11 @@
   category: transit.rideshare
 
 # Bills
+- id: california-dmv
+  name: California DMV
+  aliases: [ca dmv, dmv california, california department of motor vehicles]
+  domains: [dmv.ca.gov]
+  category: government
 - id: nicor-gas
   name: Nicor Gas
   aliases: [nicor]

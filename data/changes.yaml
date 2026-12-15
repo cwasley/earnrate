@@ -3,6 +3,31 @@
 # changed a term after earnrate had recorded the old value correctly; see
 # src/schema/changes.ts for the fields.
 
+- version: '2026.12.15'
+  date: 2026-12-15
+  changes:
+    - cause: addition
+      merchants:
+        [
+          cloudflare,
+          namecheap,
+          replicate,
+          bh-photo,
+          dbrand,
+          nomad-goods,
+          bonobos,
+          dansko,
+          tiktok-shop,
+          joe-and-the-juice,
+          eventbrite,
+          california-dmv,
+        ]
+      summary: Twelve stores answers took for unknown stores are known by name, among them Cloudflare, B&H Photo, Bonobos, TikTok Shop, Joe & The Juice, Eventbrite and the California DMV, so a card's bonus in their category now shows there. No rates, credits or offers changed.
+    - cause: addition
+      merchants: [tesla-supercharger, youtube-premium]
+      field: aliases
+      summary: '"Tesla Supercharging" finds Tesla Supercharger and "YouTube" alone finds YouTube Premium, which answers took for unknown stores. No rates, credits or offers changed.'
+
 - version: '2026.12.14.7'
   date: 2026-12-14
   changes:
