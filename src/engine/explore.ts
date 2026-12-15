@@ -8,6 +8,7 @@ import type { Cap, Card, Credit, PaymentMethod } from '../schema/card.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import type { Wallet, WalletCard } from '../schema/wallet.ts'
 import { creditCovers, creditPerYear, liveCredits } from './credits.ts'
+import { notBackdatedNote } from './dated-actions.ts'
 import { creditKind, perkOpen, perksAt } from './checkout.ts'
 import {
   catalogProtections,
@@ -43,7 +44,9 @@ import {
 import { membershipsUsed } from './setup.ts'
 import { optionName } from './rule-text.ts'
 import {
+  activationLine,
   amountUnknownText,
+  capitalize,
   billerFeeText,
   bookedAsText,
   bookedDirectText,
@@ -381,6 +384,20 @@ function requirementsFor(
   }
 }
 
+export function activationCondition(
+  catalog: Catalog,
+  card: Card,
+  id: string,
+  date: string,
+): string {
+  const issuer =
+    catalog.issuers.find((i) => i.id === card.issuer)?.name ?? card.issuer
+  const rule = card.rules.find((r) => r.id === id)
+  const line = activationLine(issuer, rule ?? {}, date)
+  const note = rule && notBackdatedNote(catalog, card, rule.rate)
+  return note ? `${line}. ${capitalize(note)}` : line
+}
+
 function conditionsText(
   catalog: Catalog,
   card: Card,
@@ -403,7 +420,7 @@ function conditionsText(
   }
   if (r.activation !== null)
     conditions.push(
-      `Activate its bonus with ${catalog.issuers.find((i) => i.id === card.issuer)?.name ?? card.issuer} first (free).`,
+      `${activationCondition(catalog, card, r.activation, today)}.`,
     )
   if (r.membership !== null)
     conditions.push(withYourText(catalog, r.membership))

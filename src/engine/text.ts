@@ -2156,6 +2156,11 @@ export const setUpReminder = (
     })
     .join(' ')
 
+const REPORT_CREDIT_USE = 'then tell earnrate you use the credit'
+
+export const listedSetupText = (s: CreditSetup) =>
+  `${setUpStep(s)}, ${REPORT_CREDIT_USE}`
+
 // A listed credit that needs setting up with the issuer first (choosing the
 // airline an airline fee credit pays on): enrolling there is a choice, not a
 // button, so the to-do says what the credit pays on. One that comes with a
@@ -2182,7 +2187,7 @@ export const setUpCreditText = (
       : `${capitalize(s.verb)} ${s.with} with ${card} for its ${what} ${terms}`
   return fee
     ? `${step}. Once you say you use it, it counts against the annual fee.`
-    : `${step}, then say you use it.`
+    : `${step}, ${REPORT_CREDIT_USE}.`
 }
 
 // Credits that need no enrolling and free nights, before the cardholder
@@ -2794,18 +2799,19 @@ export function activationOpensText(
   return `${possessive(card)}${quarter === null ? '' : ` ${quarter}`} bonus ${where} opens for activation ${shortDate(opens)}${window.by === null ? '' : `; activate it by ${shortDate(window.by)}`}${starts}.`
 }
 
-// The same for one rate's line: "Activate it with Chase starting Dec 15, 2026".
+// The purchase can be in the future, so keep the opening date even
+// when it falls before the purchase.
 export function activationLine(
   issuer: string,
   rule: Activation,
-  today: string,
+  date: string,
 ): string {
-  const { opens, deadlines } = activationDates([rule], today)
-  const [open] = opens
-  const [by] = deadlines.filter((d) => d >= today)
-  const from = open === undefined ? '' : ` starting ${shortDate(open)}`
-  const until = by === undefined ? '' : ` by ${shortDate(by)}`
-  return `Activate it with ${issuer}${from === '' && until === '' ? ' first' : `${from}${from !== '' && until !== '' ? ' and' : ''}${until}`}`
+  const { activate_from: from, activate_by: by } = rule
+  if (by !== undefined && by < date)
+    return `Only if you activated the bonus with ${issuer} by ${shortDate(by)}`
+  if (from === undefined && by === undefined)
+    return `Activate its bonus with ${issuer} first (free)`
+  return `Requires activation with ${issuer}${activateWhen(from ?? null, by ?? null)}`
 }
 
 export function compactRate(

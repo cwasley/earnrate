@@ -70,14 +70,14 @@ export function makeContext(deps: ServerDeps) {
       ? "It uses the wallet file on this computer, not the hosted earnrate connector's wallet."
       : "It uses the user's hosted earnrate wallet, not a wallet file on their computer."
   const startHint =
-    'Answers cover every card, or the cards the user names. If the user wants their cards remembered, find each with search_cards and save it with add_card.'
+    'Answers cover every card, or just the cards you name. You can ask to save your cards for next time.'
   const noCards =
     deps.savedWallets === 'file'
       ? `The wallet at ${deps.store.where} has no cards yet. ${startHint}`
-      : `The user's saved wallet has no cards yet. ${startHint}`
+      : `Your saved wallet has no cards yet. ${startHint}`
   const noWallet =
     deps.savedWallets === 'file'
-      ? `There's no saved wallet yet (${deps.store.where}). Answers don't need one: they cover every card, or the cards the user names. If the user wants their cards remembered, find each with search_cards and save it with add_card.`
+      ? `There's no saved wallet yet (${deps.store.where}). ${startHint}`
       : noCards
 
   // Read on every call, so edits to the wallet apply without a restart.

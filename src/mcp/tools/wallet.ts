@@ -8,6 +8,7 @@ import {
 } from '../../engine/setup.ts'
 import {
   ANNIVERSARY,
+  capitalize,
   choiceName,
   creditCalled,
   currencyLabel,
@@ -45,6 +46,7 @@ import {
   formatWalletSummary,
   pointValuesLine,
   recordedText,
+  savedReward,
   subscriptionCredit,
   subscriptionText,
 } from '../../format/wallet.ts'
@@ -88,6 +90,16 @@ function startedText(started: string, now: number): string {
           ? `${String(Math.floor(minutes / 60))} hour${minutes < 120 ? '' : 's'} ago`
           : `on ${shortDate(started.slice(0, 10))}`
   return `It was started ${ago}.`
+}
+
+function trackedBonus(
+  bonus: NonNullable<WalletCard['bonus']>,
+  currency: string,
+) {
+  const target =
+    bonus.spend === undefined ? '' : ` toward ${money(bonus.spend)}`
+  const deadline = bonus.by === undefined ? '' : ` by ${shortDate(bonus.by)}`
+  return `welcome bonus tracked from ${shortDate(bonus.opened)}, ${money(bonus.spent)} spent so far${target}${deadline}. ${savedReward(bonus, currency)}`
 }
 
 // What update_card changed, so the reply confirms the values it saved, in
@@ -208,7 +220,7 @@ function changes(
   if (args.bonus !== undefined)
     out.push(
       bonus
-        ? `welcome bonus tracked from ${shortDate(bonus.opened)}, ${money(bonus.spent)} spent so far`
+        ? trackedBonus(bonus, card ? currencyLabel(catalog, card.currency) : '')
         : 'welcome bonus no longer tracked',
     )
   return out
@@ -273,7 +285,7 @@ export function walletHandlers(
         content: [
           {
             type: 'text',
-            text: `${when}${start === null ? '' : `${start}\n`}${summary.cards.length === 0 ? '' : formatChecklist(summary.checklist)}${formatWalletSummary(summary)}`,
+            text: `${when}${start === null ? '' : `${start}\n`}${summary.cards.length === 0 ? '' : formatChecklist(summary.checklist)}${formatWalletSummary(summary, found.wallet)}`,
           },
         ],
         structuredContent: summary,
@@ -414,6 +426,13 @@ export function walletHandlers(
             ? ', the first card in your saved wallet'
             : `, starting a new wallet at ${store.where}`
       const card = catalog.cards.find((c) => c.id === args.cardId)
+      const bonus = result.ok
+        ? result.wallet.cards.find((c) => c.id === args.cardId)?.bonus
+        : undefined
+      const tracked =
+        bonus && card
+          ? ` ${capitalize(trackedBonus(bonus, currencyLabel(catalog, card.currency)))}.`
+          : ''
       const needs = card?.requires_membership
       const more =
         result.ok &&
@@ -429,7 +448,7 @@ export function walletHandlers(
           : []
       return ctx.changed(
         result,
-        `Added ${ctx.cardName(args.cardId)} (${args.cardId})${started}.`,
+        `Added ${ctx.cardName(args.cardId)} (${args.cardId})${started}.${tracked}`,
         { cardId: args.cardId, more },
       )
     },
