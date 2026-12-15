@@ -878,3 +878,32 @@ test('Delta can still bill a ticket booked through Chase Travel', () => {
     'booking',
   )
 })
+
+test('irrelevant Cash+ and Custom Cash picks leave Chewy below the scenario limit', () => {
+  const cards = ['usbank-cash-plus', 'citi-custom-cash', active]
+  for (const payment of ['card', null] as const) {
+    const result = compare(bill('Chewy', { payment }), cards, [
+      'capital-one-quicksilver',
+    ])
+    expect(result.conditions).toEqual([])
+    expect(result.outcome).toBe('local')
+  }
+})
+
+test('Cash+ electronics stays relevant only above the phone category threshold', () => {
+  const cards = ['usbank-cash-plus', 'citi-custom-cash', active]
+  const result = compare(bill('phone', { amount: null }), cards, [
+    'capital-one-quicksilver',
+  ])
+  expectConditional(result, 'amount')
+  expect(result.conditions).toContainEqual({
+    owner: 'local',
+    kind: 'choice',
+    cardId: 'usbank-cash-plus',
+    evidence: {
+      choiceId: 'five-percent',
+      option: 'electronics-stores',
+      intro: false,
+    },
+  })
+})

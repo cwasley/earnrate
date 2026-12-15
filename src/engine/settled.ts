@@ -8,8 +8,11 @@ import { counts, creditAt } from './credits.ts'
 import {
   activationGroup,
   capUsed,
+  evaluateCard,
   isActivated,
+  purchaseContext,
   singleMcc,
+  usableAt,
   type CapState,
 } from './evaluate.ts'
 import { openedOn } from './intro.ts'
@@ -110,6 +113,9 @@ type Variant = {
 
 const MAX_SCENARIOS = 1024
 
+const scenarioCount = (axes: Variant[][]) =>
+  axes.reduce((n, variants) => n * (1 + variants.length), 1)
+
 function jointConditions(
   base: Scenario,
   pick: RankedCard,
@@ -117,8 +123,7 @@ function jointConditions(
   rerank: (scenario: Scenario) => RankedCard | undefined,
 ): SettlementCondition[] {
   const axes = dimensions.filter((variants) => variants.length)
-  const count = axes.reduce((n, variants) => n * (1 + variants.length), 1)
-  if (count > MAX_SCENARIOS)
+  if (scenarioCount(axes) > MAX_SCENARIOS)
     return [
       {
         kind: 'limit',
@@ -526,24 +531,61 @@ function walletVariants(
   return axes
 }
 
-function choiceVariants({ card, held }: Entry, date: string): Variant[][] {
+function choiceVariants(
+  { card, held }: Pick<Entry, 'card' | 'held'>,
+  date: string,
+  scenarios: Scenario[],
+): Variant[][] {
   const axes: Variant[][] = []
+  const contexts = scenarios
+    .filter(({ merchant }) => usableAt(card, merchant))
+    .map(({ catalog, wallet, merchant, purchase }) =>
+      purchaseContext(catalog, wallet, merchant, merchant.category, purchase),
+    )
   for (const choice of card.choices) {
     const choiceId = choice.id
     const period =
       choice.period === 'until_changed'
         ? (held.chosen?.period ?? '')
         : periodKey(choice.period, date, null)
-    const confirmed =
-      held.chosen?.period === period ? (held.chosen.picks[choiceId] ?? []) : []
+    const saved =
+      held.chosen?.period === period ? held.chosen.picks[choiceId] : undefined
+    const confirmed = saved ?? []
     if (confirmed.length >= choice.pick) continue
 
-    // Coverage is a union: for one purchase any matching option suffices,
-    // even on cards where several options may be picked.
-    const options = Object.keys(choice.options).filter(
-      (option) =>
-        !confirmed.includes(option) && !choice.default?.includes(option),
+    // Coverage is a union. Ask the evaluator which options cover each
+    // purchase together, without letting a different choice mask this one.
+    const all = Object.keys(choice.options)
+    const rules = card.rules.filter(
+      (r) => r.match.choice === undefined || r.match.choice === choiceId,
     )
+    const choiceCard = { ...card, rules }
+    const probe = {
+      ...held,
+      chosen: { period: period ?? '', picks: { [choiceId]: all } },
+      activated: [
+        ...held.activated,
+        ...rules
+          .filter((r) => r.match.choice === choiceId && r.requires?.activation)
+          .map((r) => r.id),
+      ],
+    }
+    const probes = [probe]
+    if (openedOn(held) === null)
+      for (const { days } of card.intro_rates)
+        probes.push({ ...probe, opened: addDays(date, 1 - days) })
+    const coverage = contexts.flatMap((ctx) =>
+      probes.map((c) => evaluateCard(choiceCard, c, ctx).best.picks ?? []),
+    )
+    const signature = (picks: string[]) =>
+      coverage.map((matches) => picks.some((p) => matches.includes(p))).join()
+    const seen = new Set([signature(saved ?? choice.default ?? [])])
+    const options = all.filter((option) => {
+      const key = signature([...confirmed, option])
+      if (seen.has(key)) return false
+      seen.add(key)
+      return true
+    })
     axes.push(
       options.map((option) => ({
         apply: changeCard(card.id, (c) => ({
@@ -659,11 +701,16 @@ export function assessSettlement(
     if (via) alternatives.push({ merchant: via, assumed: false })
   }
   const base = { catalog, wallet, merchant, purchase }
-  const dimensions = [
-    ...purchaseVariants(base, alternatives, entries, options),
-    ...walletVariants(entries, base, result),
-    ...entries.flatMap((entry) => choiceVariants(entry, date)),
-  ]
+  const purchases = purchaseVariants(base, alternatives, entries, options)
+  const dimensions = [...purchases, ...walletVariants(entries, base, result)]
+  if (scenarioCount(dimensions) <= MAX_SCENARIOS) {
+    const scenarios = purchaseScenarios(base, purchases)
+    for (const held of wallet.cards) {
+      const card = catalog.cards.find((c) => c.id === held.id)
+      if (card?.choices.length)
+        dimensions.push(...choiceVariants({ card, held }, date, scenarios))
+    }
+  }
   const selected = result.ranked.find((row) => row.cardId === cardId)
   if (!selected) return { ...result, settled: false, conditions }
   conditions.push(
