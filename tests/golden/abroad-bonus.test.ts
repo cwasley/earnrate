@@ -150,7 +150,7 @@ describe('#56 abroad, a card that charges a foreign transaction fee takes the pi
       expect(rec.decision?.cardId).toBe('chase-freedom-unlimited')
       expect(rec.bonus?.cardId).toBe('chase-freedom-unlimited')
       expect(text).toContain(
-        'Here it costs 1.5% and Citi Double Cash costs 1%, a gap the bonus outweighs.',
+        'Here it costs 1.5% and Citi Double Cash costs 1%.',
       )
       expect(text).not.toMatch(/still needs|−/)
     },

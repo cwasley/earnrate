@@ -10,7 +10,16 @@ import {
   type PastCardInput,
 } from '../src/engine/wallet-change.ts'
 import { loadCatalog } from '../src/data/load.ts'
-import type { Wallet } from '../src/schema/wallet.ts'
+import { JsonWalletStore } from '../src/data/store.ts'
+import { recommend } from '../src/engine/recommend.ts'
+import { parseWalletYaml, walletYaml } from '../src/format/wallet-yaml.ts'
+import { walletApi } from '../src/mcp/wallet-api.ts'
+import {
+  WalletCardSchema,
+  WalletSchema,
+  type Wallet,
+} from '../src/schema/wallet.ts'
+import { normalizeWallet } from '../site/app/saved-wallet.ts'
 import { SYNC_HEADER } from '../site/api.ts'
 import {
   addOp,
@@ -35,7 +44,8 @@ import {
   walletDifferences,
   type LocalOp,
 } from '../site/app/sync.ts'
-import { TODAY } from './golden/fixtures.ts'
+import { purchase, TODAY } from './golden/fixtures.ts'
+import { memoryBackend } from './helpers.ts'
 
 const catalog = await loadCatalog()
 
@@ -60,7 +70,234 @@ const run = (wallet: Wallet | null, ops: LocalOp[]): Wallet => {
   return w
 }
 
+describe('fixed welcome credits with older browser tabs', () => {
+  const id = 'chase-freedom-unlimited'
+  const terms = {
+    opened: '2026-09-30',
+    spent: 50,
+    by: '2027-01-15',
+    spend: 1750,
+    dollars: 100,
+  }
+  const fixed = WalletSchema.parse({
+    valuations: { UR: 2 },
+    cards: [
+      { id, bonus: { ...terms, statement_credit: true } },
+      { id: 'chase-sapphire-preferred' },
+      { id: 'amex-blue-cash-preferred' },
+    ],
+  })
+  const yaml = walletYaml(fixed)
+  const update = updateOp({ id, bonus: { ...terms, statementCredit: true } })
+  const restore = restoreOp(
+    catalog,
+    WalletCardSchema.parse(fixed.cards[0]),
+    TODAY,
+  )
+
+  test('a reader dropping unknown bonus keys would turn a $100 credit into $200 and flip the pick', () => {
+    const prior = normalizeWallet({
+      ...fixed,
+      cards: fixed.cards.map((card) =>
+        card.bonus ? { ...card, bonus: terms } : card,
+      ),
+    })
+    const current = normalizeWallet(fixed)
+    if (!prior || !current) throw new Error('missing wallet')
+    const shop = purchase('Whole Foods', { date: '2026-12-15', amount: 5000 })
+    expect(recommend(catalog, prior, shop).bonus).toMatchObject({
+      cardId: id,
+      value: 200,
+      costHere: 150,
+    })
+    expect(current).toEqual(fixed)
+    expect(recommend(catalog, current, shop).decision?.cardId).toBe(
+      'amex-blue-cash-preferred',
+    )
+  })
+
+  test('local changes and YAML imports refuse fixed rewards before saving', () => {
+    expect(parseWalletYaml(yaml, catalog)).toMatch(/fixed statement credit/i)
+    expect(applyLocally(catalog, walletWith(id), update, TODAY).ok).toBe(false)
+    expect(applyLocally(catalog, null, restore, TODAY).ok).toBe(false)
+  })
+
+  test('a hosted wallet that already contains a fixed credit refuses changes before writing', async () => {
+    const store = new JsonWalletStore(
+      catalog,
+      memoryBackend(),
+      'your saved wallet',
+    )
+    const api = walletApi({ catalog, store, today: () => TODAY })
+    await store.replace(fixed)
+    for (const op of [
+      addOp('amex-gold'),
+      removeOp(id),
+      importOp(walletYaml(walletWith('amex-gold'))),
+    ]) {
+      const reply = await api.change(op)
+      expect(reply.status).toBe(422)
+      expect(reply.body.error).toMatch(/fixed statement credit/i)
+      expect(await store.load()).toEqual(fixed)
+    }
+  })
+
+  test('sync refuses fixed credits on every input and never sends one to a cached tab', async () => {
+    const store = new JsonWalletStore(
+      catalog,
+      memoryBackend(),
+      'your saved wallet',
+    )
+    const api = walletApi({ catalog, store, today: () => TODAY })
+    for (const op of [
+      restore,
+      importOp(yaml),
+      { tool: 'add_card', input: update.input },
+    ]) {
+      expect((await api.change(op)).status).toBeGreaterThanOrEqual(400)
+      expect(await store.load()).toBeNull()
+    }
+    expect((await api.change(addOp(id))).status).toBe(200)
+    const before = await store.load()
+    expect((await api.change(update)).status).toBe(400)
+    expect(await store.load()).toEqual(before)
+    await store.replace(fixed)
+    const read = await api.read()
+    expect(read.status).toBe(422)
+    expect(read.body).not.toHaveProperty('wallet')
+    expect(
+      await syncRequest(null, () =>
+        Promise.resolve(Response.json({ wallet: fixed })),
+      ),
+    ).toMatchObject({ kind: 'refused' })
+  })
+})
+
 describe('the operation each control produces', () => {
+  test('a cached bonus add without an added date still cannot reprice a saved reward', async () => {
+    const store = new JsonWalletStore(
+      catalog,
+      memoryBackend(),
+      'your saved wallet',
+    )
+    const api = walletApi({ catalog, store, today: () => TODAY })
+    const input = {
+      cardId: 'capital-one-savor',
+      bonus: { opened: '2026-10-01', spent: 0, spend: 500, by: '2027-01-01' },
+    }
+    const op = { tool: 'add_card', input } as const
+    const repriced = run(walletWith('amex-blue-cash-preferred'), [op])
+    expect(repriced.cards[1]?.bonus?.dollars).toBe(200)
+    const shop = purchase('Whole Foods', { date: '2026-12-15', amount: 500 })
+    expect(recommend(catalog, repriced, shop).decision?.cardId).toBe(
+      input.cardId,
+    )
+    const conflict = await api.change(op)
+    expect(conflict.status).toBe(409)
+    expect(
+      await syncRequest(op, () =>
+        Promise.resolve(
+          Response.json(conflict.body, { status: conflict.status }),
+        ),
+      ),
+    ).toEqual({ kind: 'refused', error: conflict.body.error })
+    const gift = {
+      cardId: 'chase-prime-visa',
+      added: TODAY,
+      bonus: { opened: '2026-09-01', spent: 0, spend: 0 },
+    }
+    expect((await api.change({ tool: 'add_card', input: gift })).status).toBe(
+      409,
+    )
+    expect(await store.load()).toBeNull()
+    const current = await syncRequest(op, async (_, init) => {
+      const reply = await api.change(JSON.parse(init.body as string))
+      return Response.json(reply.body, { status: reply.status })
+    })
+    expect(current.kind).toBe('ok')
+    expect((await store.load())?.cards[0]?.bonus?.dollars).toBe(200)
+  })
+
+  test('synced Remove requires exact bonus terms even for clients advertising restore support', async () => {
+    const id = 'amex-gold'
+    const terms = {
+      opened: '2026-09-01',
+      spent: 125,
+      spend: 1750,
+      by: '2027-01-15',
+    }
+    const bonus = { ...terms, points: 5000 }
+    const backend = memoryBackend()
+    const store = new JsonWalletStore(catalog, backend, 'your saved wallet')
+    const api = walletApi({ catalog, store, today: () => TODAY })
+    const write = vi.spyOn(backend, 'write')
+    const tab = WalletCardSchema.parse({ id, bonus })
+    const remove = removeOp(tab, true)
+
+    for (const actual of [
+      undefined,
+      { ...terms, dollars: 5000 },
+      { ...bonus, spent: 126 },
+      { ...bonus, spend: 1751 },
+      { ...bonus, opened: '2026-09-02' },
+      { ...bonus, by: '2027-01-16' },
+      { ...bonus, met: '2026-10' },
+    ]) {
+      const current = WalletSchema.parse({ cards: [{ id, bonus: actual }] })
+      await store.replace(current)
+      write.mockClear()
+      const refused = await api.change({ ...remove, supportsRestoreCard: true })
+      expect(refused.status, JSON.stringify(actual)).toBe(422)
+      expect(refused.body.error).toMatch(/refresh/i)
+      expect(write).not.toHaveBeenCalled()
+    }
+
+    await store.replace(WalletSchema.parse({ cards: [tab] }))
+    write.mockClear()
+    for (const op of [
+      removeOp(id),
+      { tool: 'remove_card', input: { cardId: id } },
+    ]) {
+      const refused = await api.change({ ...op, supportsRestoreCard: true })
+      expect(refused.status).toBe(422)
+      expect(refused.body.error).toMatch(/refresh/i)
+      expect(write).not.toHaveBeenCalled()
+    }
+    expect((await api.change(remove)).status).toBe(200)
+    expect((await store.load())?.cards).toEqual([])
+    expect((await api.change(addOp(id))).status).toBe(200)
+    const flagOnly = await api.change({
+      tool: 'remove_card',
+      supportsRestoreCard: true,
+      input: { cardId: id },
+    })
+    expect(flagOnly.status).toBe(422)
+    expect(flagOnly.body.error).toMatch(/refresh/i)
+    expect((await api.change(removeOp(id))).status).toBe(200)
+  })
+
+  test('synced reward-only edits keep spending progress', async () => {
+    const store = new JsonWalletStore(
+      catalog,
+      memoryBackend(),
+      'your saved wallet',
+    )
+    const api = walletApi({ catalog, store, today: () => TODAY })
+    const id = 'amex-gold'
+    const opened = '2026-09-01'
+    const bonus = { opened, spent: 125, spend: 1750, by: '2027-01-15' }
+    expect((await api.change(addOp(id))).status).toBe(200)
+    expect((await api.change(updateOp({ id, bonus }))).status).toBe(200)
+    const edit = updateOp({ id, bonus: { opened, points: 32100 } })
+    const reply = await api.change(edit)
+    expect(reply.status).toBe(200)
+    expect(reply.body.message).toContain('$125 spent so far')
+    expect((await store.load())?.cards[0]?.bonus).toStrictEqual({
+      ...bonus,
+      points: 32100,
+    })
+  })
+
   test('controls produce the hosted API change format', () => {
     expect(addOp('amex-gold')).toEqual({
       tool: 'add_card',
@@ -84,7 +321,7 @@ describe('the operation each control produces', () => {
     })
     expect(removeOp('amex-gold')).toEqual({
       tool: 'remove_card',
-      input: { cardId: 'amex-gold' },
+      input: { cardId: 'amex-gold', expectedBonus: null },
     })
     expect(membershipsOp(['costco'])).toEqual({
       tool: 'set_memberships',
@@ -161,7 +398,7 @@ describe('combining two wallets', () => {
       pointValueOp('MR', 1.2),
     ])
     const ops = combineOps(catalog, claude, browser, TODAY)
-    expect(ops.map((o) => o.tool)).toEqual(['add_card', 'set_memberships'])
+    expect(ops.map((o) => o.tool)).toEqual(['restore_card', 'set_memberships'])
     const combined = run(claude, ops)
     expect(combined.cards.map((c) => c.id)).toEqual([
       'amex-gold',
@@ -202,6 +439,138 @@ describe('combining two wallets', () => {
     expect(later.picks).toBeUndefined()
     expect(later.capSpent).toBeUndefined()
   })
+
+  test.each([
+    { opened: '2026-09-01', spent: 500, met: '2026-10' },
+    { opened: '2026-01-01', spent: 8000, met: '2026-10' },
+  ])(
+    'Undo rejects completion outside published Amex Gold terms %o',
+    (bonus) => {
+      const held = WalletCardSchema.parse({ id: 'amex-gold', bonus })
+      expect(() => run(null, [restoreOp(catalog, held, TODAY)])).toThrow(
+        /terms conflict/,
+      )
+    },
+  )
+
+  test('Undo keeps omitted terms on a completed Amex Gold bonus', () => {
+    const bonus = { opened: '2026-09-01', spent: 8000, met: '2026-10' }
+    const held = WalletCardSchema.parse({ id: 'amex-gold', bonus })
+    const restored = run(null, [restoreOp(catalog, held, TODAY)])
+    expect(restored.cards[0]?.bonus).toStrictEqual(bonus)
+  })
+
+  test.each([
+    [{ opened: '2026-10-25' }, /opening date is in the future/],
+    [{ by: '2026-08-31' }, /deadline on or after/],
+    [{ met: '2026-11' }, /in the future/],
+    [{ met: '2026-08' }, /terms conflict/],
+    [{ by: '2026-09-30', met: '2026-10' }, /terms conflict/],
+    [{ spend: 500, spent: 499, met: '2026-10' }, /terms conflict/],
+    [
+      { opened: '2026-10-01' },
+      /opening date .* and its welcome bonus's .* differ/,
+    ],
+  ] as const)(
+    'Undo and sync refuse inconsistent bonus dates %o',
+    async (dates, mismatch) => {
+      const held = WalletCardSchema.parse({
+        id: 'amex-gold',
+        opened: '2026-09-01',
+        bonus: { opened: '2026-09-01', points: 5000, dollars: 50, ...dates },
+      })
+      const op = restoreOp(catalog, held, TODAY)
+      expect(() => run(null, [op])).toThrow(mismatch)
+
+      const store = new JsonWalletStore(
+        catalog,
+        memoryBackend(),
+        'your saved wallet',
+      )
+      const api = walletApi({ catalog, store, today: () => TODAY })
+      const reply = await api.change(op)
+      expect(reply.status).toBe(422)
+      expect(reply.body.error).toMatch(mismatch)
+      expect(await store.load()).toBeNull()
+    },
+  )
+
+  test.each([
+    ['published zero-spend reward', 'chase-prime-visa', { dollars: 200 }],
+    [
+      'previous zero-spend reward',
+      'chase-prime-visa',
+      { spend: 0, dollars: 150 },
+    ],
+    ['both units', 'amex-gold', { points: 5000, dollars: 50 }],
+    ['points on a cash card', 'usbank-cash-plus', { points: 5000 }],
+  ] as const)('Undo and synced Combine restore %s', async (_, id, reward) => {
+    const bonus = { opened: '2026-09-01', spent: 0, ...reward }
+    const saved = WalletSchema.parse({ cards: [{ id, bonus }] })
+    const [held] = saved.cards
+    if (!held) throw new Error('no card')
+    const restored = run(null, [restoreOp(catalog, held, TODAY)])
+    expect(restored.cards[0]?.bonus).toStrictEqual(bonus)
+
+    const store = new JsonWalletStore(
+      catalog,
+      memoryBackend(),
+      'your saved wallet',
+    )
+    const api = walletApi({ catalog, store, today: () => TODAY })
+    for (const op of combineOps(catalog, walletWith(), saved, TODAY))
+      expect((await api.change(op)).status).toBe(200)
+    expect((await store.load())?.cards[0]?.bonus).toStrictEqual(
+      restored.cards[0]?.bonus,
+    )
+  })
+
+  test('sync refuses a new personal reward with both units', async () => {
+    const store = new JsonWalletStore(
+      catalog,
+      memoryBackend(),
+      'your saved wallet',
+    )
+    const api = walletApi({ catalog, store, today: () => TODAY })
+    const id = 'amex-gold'
+    const bonus = { opened: '2026-09-01', points: 5000, dollars: 50 }
+    expect((await api.change(addOp(id))).status).toBe(200)
+    expect((await api.change(updateOp({ id, bonus }))).body.error).toContain(
+      'not both',
+    )
+  })
+
+  test.each([
+    { id: 'apple-card', reward: { dollars: 125 } },
+    { id: 'amex-gold', reward: { points: 32100 } },
+  ])(
+    'Undo and synced Combine keep the personal reward for $id',
+    async ({ id, reward }) => {
+      const bonus = {
+        opened: '2026-09-01',
+        spent: 125,
+        spend: 1750,
+        by: '2027-01-15',
+        ...reward,
+      }
+      const before = run(walletWith(id), [updateOp({ id, bonus })])
+      const gone = run(before, [removeOp(id)])
+      const held = before.cards[0]
+      if (!held) throw new Error('no card')
+      const undo = restoreOp(catalog, held, TODAY)
+      expect(run(gone, [undo]).cards[0]?.bonus).toStrictEqual(bonus)
+
+      const store = new JsonWalletStore(
+        catalog,
+        memoryBackend(),
+        'your saved wallet',
+      )
+      const api = walletApi({ catalog, store, today: () => TODAY })
+      for (const op of combineOps(catalog, gone, before, TODAY))
+        expect((await api.change(op)).status).toBe(200)
+      expect((await store.load())?.cards[0]?.bonus).toStrictEqual(bonus)
+    },
+  )
 
   test('Undo after Remove card puts back everything the card held', () => {
     const before = run(walletWith('amex-gold', 'usbank-cash-plus'), [
@@ -557,6 +926,48 @@ describe('a change whose answer was lost', () => {
   const before = walletWith('amex-gold')
   const landed = (after: Wallet, op: Parameters<typeof changeLanded>[3]) =>
     changeLanded(catalog, before, after, op, TODAY)
+
+  test('only a matching restore counts when another writer added the same card', () => {
+    const id = 'capital-one-savor'
+    const bonus = {
+      opened: '2026-10-01',
+      spent: 0,
+      spend: 500,
+      by: '2027-01-01',
+      dollars: 10,
+    }
+    const held = WalletCardSchema.parse({
+      id,
+      added: '2026-10-02',
+      checkout_label: 'Savor',
+      bonus,
+    })
+    const op = restoreOp(catalog, held, TODAY)
+    const restored = run(before, [op])
+    expect(landed(restored, op)).toBe(true)
+    expect(
+      landed(
+        run(restored, [membershipsOp(['costco']), addOp('apple-card')]),
+        op,
+      ),
+    ).toBe(true)
+    expect(landed(run(before, [addOp(id)]), op)).toBe(false)
+    for (const change of [
+      { bonus: undefined },
+      { bonus: { ...bonus, dollars: 200 } },
+      { bonus: { ...bonus, spent: 1 } },
+      { bonus: { ...bonus, by: '2027-02-01' } },
+      { bonus: { ...bonus, spend: 600 } },
+      { added: TODAY },
+      { checkout_label: 'Other' },
+    ]) {
+      const competing = WalletCardSchema.parse({ ...held, ...change })
+      expect(
+        landed({ ...before, cards: [...before.cards, competing] }, op),
+      ).toBe(false)
+    }
+    expect(changeLanded(catalog, restored, restored, op, TODAY)).toBe(false)
+  })
 
   test('an added card is there, or not', () => {
     const both = walletWith('amex-gold', 'citi-double-cash')

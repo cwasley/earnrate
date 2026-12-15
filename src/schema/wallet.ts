@@ -36,6 +36,15 @@ const CreditUsage = z.strictObject({
   used: z.number().nonnegative(), // dollars of credit
 })
 
+// Move links allow nine digits for points or seven for dollars plus cents.
+// Older wallets may already contain rewards outside those limits.
+export const WelcomePointsInput = z.number().int().positive().max(999_999_999)
+export const WelcomeDollarsInput = z
+  .number()
+  .min(0.01)
+  .max(9_999_999.99)
+  .refine((n) => Number(n.toFixed(2)) === n, 'Give whole cents.')
+
 export const WalletCardSchema = z.strictObject({
   id: KebabId,
   // The day the card was saved to this wallet: the to-do list's notes about
@@ -90,10 +99,17 @@ export const WalletCardSchema = z.strictObject({
       by: IsoDate.optional(),
       points: z.number().positive().optional(),
       dollars: z.number().positive().optional(),
+      statement_credit: z.literal(true).optional(),
       // The month a recorded purchase reached the spend. The bonus posts
       // then or later.
       met: YearMonth.optional(),
     })
+    .refine(
+      (b) =>
+        !b.statement_credit ||
+        (b.dollars !== undefined && b.points === undefined),
+      'A fixed statement credit needs a dollar reward.',
+    )
     .optional(),
   // The month the welcome bonus posted, or false when the card never paid
   // one. Issuers count repeat-bonus waits from it.
@@ -129,3 +145,11 @@ export const WalletSchema = z.strictObject({
 export type WalletCard = z.output<typeof WalletCardSchema>
 export type PastCard = z.output<typeof PastCardSchema>
 export type Wallet = z.output<typeof WalletSchema>
+
+// Older tabs remove unknown bonus fields from both local storage and sync,
+// then pool fixed dollars as points. Keep these wallets out of both paths.
+export const hasFixedWelcomeCredit = (wallet: Wallet) =>
+  wallet.cards.some((held) => held.bonus?.statement_credit)
+
+export const FIXED_WELCOME_UNSUPPORTED =
+  'Saving or syncing a welcome bonus as a fixed statement credit isn’t supported yet.'

@@ -48,6 +48,7 @@ import {
   subscriptionCredit,
   subscriptionText,
 } from '../../format/wallet.ts'
+import type { WalletCard } from '../../schema/wallet.ts'
 import { fail, type Context } from '../context.ts'
 import {
   CardChange,
@@ -96,6 +97,7 @@ function startedText(started: string, now: number): string {
 function changes(
   catalog: Catalog,
   args: z.infer<typeof CardChange>,
+  bonus: WalletCard['bonus'],
   enrolledBefore: readonly string[],
   has: readonly string[],
   today: string,
@@ -203,10 +205,11 @@ function changes(
   else if (args.bonusReceived === 'none') out.push('never paid a welcome bonus')
   else if (args.bonusReceived !== undefined)
     out.push(`welcome bonus posted in ${shortMonth(args.bonusReceived)}`)
-  if (args.bonus === null) out.push('welcome bonus no longer tracked')
-  else if (args.bonus !== undefined)
+  if (args.bonus !== undefined)
     out.push(
-      `welcome bonus tracked from ${shortDate(args.bonus.opened)}, ${money(args.bonus.spent ?? 0)} spent so far`,
+      bonus
+        ? `welcome bonus tracked from ${shortDate(bonus.opened)}, ${money(bonus.spent)} spent so far`
+        : 'welcome bonus no longer tracked',
     )
   return out
 }
@@ -436,9 +439,13 @@ export function walletHandlers(
     input: CardChange,
     run: async (args) => {
       const before = await ctx.wallet()
+      const result = await store.updateCard(cardInput(args), deps.today())
       const what = changes(
         catalog,
         args,
+        result.ok
+          ? result.wallet.cards.find((c) => c.id === args.cardId)?.bonus
+          : undefined,
         typeof before === 'string'
           ? []
           : (before.cards.find((c) => c.id === args.cardId)?.enrolled ?? []),
@@ -460,7 +467,7 @@ export function walletHandlers(
           ? " It has no annual fee and none of its caps reset on the account anniversary, so earnrate doesn't use it."
           : ''
       return ctx.changed(
-        await store.updateCard(cardInput(args), deps.today()),
+        result,
         `Updated ${ctx.cardName(args.cardId)} (${args.cardId})${what.length > 0 ? `: ${what.join('; ')}` : ''}.${unused}`,
         { cardId: args.cardId },
       )
@@ -476,18 +483,22 @@ export function walletHandlers(
         "Whether the card stays in the user's card history, so offer answers can say when the bank lets them earn its welcome bonus again: the user's choice, for a card they closed. true keeps it, closed this month, with its opening date and bonus months; false or omitted removes it entirely.",
       ),
   })
-  const removeCard: Handler<typeof RemoveInput> = {
+  const removeCard = {
     input: RemoveInput,
-    run: async ({ cardId, keepHistory }) =>
+    run: async (
+      { cardId, keepHistory }: z.infer<typeof RemoveInput>,
+      expectedBonus?: WalletCard['bonus'] | null,
+    ) =>
       ctx.changed(
         await store.removeCard(
           cardId,
           keepHistory === true ? { today: deps.today() } : null,
+          expectedBonus,
         ),
         `Removed ${ctx.cardName(cardId)} (${cardId})${keepHistory === true ? ', and kept it in your card history' : ''}.`,
         { notes: false },
       ),
-  }
+  } satisfies Handler<typeof RemoveInput>
 
   // What a list that replaces the saved one dropped from it.
   const replacedText = (

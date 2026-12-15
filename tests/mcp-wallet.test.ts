@@ -12,6 +12,8 @@ import {
   SAVED_WALLET_TOOLS,
   type WalletSaving,
 } from '../src/mcp/server.ts'
+import { walletApi } from '../src/mcp/wallet-api.ts'
+import { TODAY } from './golden/fixtures.ts'
 import { memoryBackend, text } from './helpers.ts'
 import {
   catalog,
@@ -405,6 +407,85 @@ describe('wallet setup', () => {
     })
     expect(bad.isError).toBe(true)
     await expect(readFile(file, 'utf8')).rejects.toThrow()
+  })
+
+  test('MCP refuses new fixed credits and preserves one already in a wallet file', async () => {
+    const cardId = 'chase-freedom-unlimited'
+    const opened = '2026-09-01'
+    const bonus = {
+      opened,
+      spent: 0,
+      spend: 500,
+      by: '2027-01-15',
+      dollars: 100,
+    }
+    const yaml = `cards:
+  - id: ${cardId}
+    bonus:
+      opened: "${opened}"
+      spent: 0
+      spend: 500
+      by: "2027-01-15"
+      dollars: 100
+      statement_credit: true
+`
+    const store = new JsonWalletStore(
+      catalog,
+      memoryBackend(),
+      'your saved wallet',
+    )
+    const hosted = await serve({ savedWallets: 'account', store })
+    const add = await hosted.callTool({
+      name: 'add_card',
+      arguments: { cardId, bonus: { ...bonus, statementCredit: true } },
+    })
+    expect(add.isError).toBe(true)
+    const imported = await hosted.callTool({
+      name: 'import_wallet',
+      arguments: { yaml, replace: true },
+    })
+    expect(imported.isError).toBe(true)
+    expect(await store.load()).toBeNull()
+    const file = await walletCopy(yaml)
+    const client = await connect(file)
+    const edited = await client.callTool({
+      name: 'update_card',
+      arguments: { cardId, bonus: { opened, spent: 25 } },
+    })
+    expect(edited.isError, text(edited)).toBeFalsy()
+    expect(await readFile(file, 'utf8')).toContain('statement_credit: true')
+  })
+
+  test('MCP and sync accept the same personal rewards and keep progress on edits', async () => {
+    const store = () =>
+      new JsonWalletStore(catalog, memoryBackend(), 'your saved wallet')
+    const mcp = store()
+    const sync = store()
+    const client = await connect(mcp)
+    const api = walletApi({ catalog, store: sync, today: () => TODAY })
+    const cardId = 'amex-gold'
+    const opened = '2026-09-01'
+    const terms = { opened, spend: 1750, by: '2027-01-15', spent: 125 }
+    for (const [tool, bonus] of [
+      ['add_card', { ...terms, points: 32100 }],
+      ['update_card', { opened, dollars: 315 }],
+    ] as const) {
+      const input = { cardId, bonus }
+      const reply = await client.callTool({ name: tool, arguments: input })
+      expect(reply.isError, text(reply)).toBeFalsy()
+      expect((await api.change({ tool, input })).status).toBe(200)
+      expect((await mcp.load())?.cards[0]?.bonus).toStrictEqual({
+        ...terms,
+        ...bonus,
+      })
+      expect(await sync.load()).toEqual(await mcp.load())
+    }
+    const input = { cardId, bonus: { opened, points: 5000, dollars: 50 } }
+    const tool = 'update_card'
+    const refused = await client.callTool({ name: tool, arguments: input })
+    expect(refused.isError).toBe(true)
+    expect(text(refused)).toContain('not both')
+    expect((await api.change({ tool, input })).body.error).toBe(text(refused))
   })
 
   test('a JSON-backed saved wallet works through the same tools', async () => {

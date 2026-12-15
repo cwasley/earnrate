@@ -15,7 +15,18 @@ import {
 } from '../engine/wallet-change.ts'
 import { withoutCardNumbers } from '../schema/card-number.ts'
 import type { Catalog } from '../schema/catalog.ts'
-import { WALLET_VERSION, WalletSchema, type Wallet } from '../schema/wallet.ts'
+import {
+  WALLET_VERSION,
+  WalletCardSchema,
+  WalletSchema,
+  type Wallet,
+  type WalletCard,
+} from '../schema/wallet.ts'
+
+export const REFRESH_FOR_BONUS =
+  'Refresh this page and try again to keep your welcome bonus terms.'
+
+const bonusKeys = WalletCardSchema.shape.bonus.unwrap().keyof().options
 
 export type SetupResult =
   | {
@@ -59,6 +70,18 @@ export interface WalletStore {
 // A saved wallet the user can also replace or delete outright: the hosted
 // server's, where there's no file to edit or remove by hand.
 export interface AccountStore extends WalletStore {
+  addCard(
+    input: CardInput,
+    today: string,
+    savedBonus?: WalletCard['bonus'],
+  ): Promise<SetupResult>
+  // Synced removals must match the browser's bonus (null for none).
+  // A direct MCP removal has no browser snapshot.
+  removeCard(
+    cardId: string,
+    keep?: { today: string } | null,
+    expectedBonus?: WalletCard['bonus'] | null,
+  ): Promise<SetupResult>
   replace(wallet: Wallet): Promise<SetupResult>
   erase(): Promise<void>
   disconnect(): Promise<void> // signs this app out; the wallet stays
@@ -131,8 +154,14 @@ export class JsonWalletStore implements AccountStore {
         : apply(wallet)
   }
 
-  addCard(input: CardInput, today: string): Promise<SetupResult> {
-    return this.change((w) => addToWallet(this.catalog, w, input, today))
+  addCard(
+    input: CardInput,
+    today: string,
+    savedBonus?: WalletCard['bonus'],
+  ): Promise<SetupResult> {
+    return this.change((w) =>
+      addToWallet(this.catalog, w, input, today, savedBonus),
+    )
   }
 
   updateCard(input: CardInput, today: string): Promise<SetupResult> {
@@ -144,9 +173,19 @@ export class JsonWalletStore implements AccountStore {
   removeCard(
     cardId: string,
     keep: { today: string } | null = null,
+    expectedBonus?: WalletCard['bonus'] | null,
   ): Promise<SetupResult> {
     return this.change(
-      this.needsWallet((w) => removeFromWallet(w, cardId, keep)),
+      this.needsWallet((w) => {
+        const held = w.cards.find((card) => card.id === cardId)
+        if (
+          held &&
+          expectedBonus !== undefined &&
+          bonusKeys.some((key) => held.bonus?.[key] !== expectedBonus?.[key])
+        )
+          return failed(REFRESH_FOR_BONUS)
+        return removeFromWallet(w, cardId, keep)
+      }),
     )
   }
 

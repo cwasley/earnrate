@@ -2016,18 +2016,10 @@ export function brandOnlyAbroadText(
   return `Avoids ${possessive(name)} ${pct(fee)} fee abroad.`
 }
 
-// After a behind-pace bonus pick that earns less than the best card: "It
-// earns 3% here against 4% on Amex Gold, which the bonus outweighs." Abroad,
-// where both cards may cost, "Here it costs 1.5% and Citi Double Cash costs
-// 1%, a gap the bonus outweighs."
-export const bonusOutweighsText = (
-  here: number,
-  best: number,
-  bestCard: string,
-) =>
+export const bonusRatesText = (here: number, best: number, bestCard: string) =>
   costsBelowZero(here) || costsBelowZero(best)
-    ? `Here it ${earnsWords(here)} and ${bestCard} ${earnsWords(best)}, a gap the bonus outweighs.`
-    : `It earns ${pct(here)} here against ${pct(best)} on ${bestCard}, which the bonus outweighs.`
+    ? `Here it ${earnsWords(here)} and ${bestCard} ${earnsWords(best)}.`
+    : `It earns ${pct(here)} here against ${pct(best)} on ${bestCard}.`
 
 // A line for an answer that uses the card's credit, or says why it doesn't.
 export function creditAnswerText(

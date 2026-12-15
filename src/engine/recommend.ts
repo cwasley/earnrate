@@ -120,7 +120,7 @@ import {
   perkTradeText,
   paidText,
   paymentUnknownText,
-  bonusOutweighsText,
+  bonusRatesText,
   costsBelowZero,
   earnsWords,
   returnWords,
@@ -1143,6 +1143,32 @@ function warningsFor(
   return warnings
 }
 
+const earnedHere = (entry: Entry, rate = entry.rateReturnPct) =>
+  entry.charged === null ? null : Math.round(entry.charged * rate) / 100
+
+// A spend milestone can move to a later purchase. Only ordinary earnings
+// and credits are lost by putting this purchase on another card.
+function ordinaryDollars(card: Entry | RankedCard, rate?: number) {
+  const earned = 'earned' in card ? card.earned : earnedHere(card, rate)
+  const credit =
+    'creditDollars' in card ? card.creditDollars : card.credit?.dollars
+  return earned === null ? null : roundCents(earned + (credit ?? 0))
+}
+
+function bestOrdinary<T extends Entry | RankedCard>(cards: T[]) {
+  let best = cards[0]
+  let most = -Infinity
+  for (const card of cards) {
+    const earned = ordinaryDollars(card)
+    if (earned === null) break
+    if (earned > most) {
+      best = card
+      most = earned
+    }
+  }
+  return best
+}
+
 function toRanked(
   catalog: Catalog,
   wallet: Wallet,
@@ -1165,10 +1191,7 @@ function toRanked(
     centsPerUnit: valuation.centsPerUnit,
     effectiveReturnPct: entry.rateReturnPct,
     foreignFee: entry.fee > 0 ? entry.fee : null,
-    earned:
-      entry.charged === null
-        ? null
-        : Math.round(entry.charged * entry.rateReturnPct) / 100,
+    earned: earnedHere(entry),
     charged: entry.charged,
     milestoneBonus:
       entry.milestones.length === 0
@@ -1980,28 +2003,35 @@ export function recommend(
   const feeFreeBest = first !== undefined && first.fee <= 0
   const feeHeld = (e: Entry) =>
     feeFreeBest && e.fee > 0 && e !== first && e !== winner
+  const regular = bestOrdinary(entries)
+  const bestDollars = regular ? ordinaryDollars(regular) : null
+  const bonusCost = (entry: Entry, rate?: number) => {
+    const earned = ordinaryDollars(entry, rate)
+    return bestDollars === null || earned === null
+      ? null
+      : roundCents(bestDollars - earned)
+  }
   const open = bonusPick(
     catalog,
     wallet,
     entries.filter((e) => !feeHeld(e)),
     purchase.date,
+    bonusCost,
   )
   const passedAbroad = bonusPick(
     catalog,
     wallet,
     entries.filter(feeHeld),
     purchase.date,
+    (e) => bonusCost(e, e.rateReturnPct + e.fee),
   )
-  // Behind pace, the bonus card takes the pick; on pace, only where it earns
-  // as much as the best card (it costs nothing there). Within a point, it's
-  // mentioned; otherwise the bonus isn't this purchase's business.
   const gap =
     open && winner
       ? winner.effectiveReturnPct - open.entry.effectiveReturnPct
       : Infinity
   // Already the best card, it's the pick anyway: a tie needs no note.
   const isBest = open !== null && open.entry === first
-  const ties = !isBest && gap <= EPSILON
+  const ties = !isBest && gap <= EPSILON && (open?.cost ?? 0) === 0
   // Unused credit ends with its period; the bonus's spending can move to
   // other purchases. Any card ranked above the bonus card counts: a spend
   // bonus can put another card first.
@@ -2016,8 +2046,9 @@ export function recommend(
     !leader && open?.behind && !isBest && !ties
       ? creditAmong(entries.slice(0, entries.indexOf(open.entry)))
       : undefined
+  const costHere = open && !ties ? open.cost : null
   const bonus =
-    open && !leader && !creditEntry && (open.behind || ties) ? open : null
+    open && !leader && !creditEntry && (ties || open.behind) ? open : null
   // The held card's sentence only where, without its fee, the same rule would
   // have picked it.
   const heldWouldTake = (() => {
@@ -2069,6 +2100,7 @@ export function recommend(
     )
   else if (
     open &&
+    !open.behind &&
     !leader &&
     !bonus &&
     !creditEntry &&
@@ -2204,22 +2236,12 @@ export function recommend(
     const comparison = brandOnlyAbroadText(catalog, top, ranked)
     if (comparison) notes[chargingAt] = comparison
   }
-  const rateFirst = winner && ranked.find((r) => r.cardId === winner.card.id)
   let bonusResult: Recommendation['bonus'] = null
-  if (bonus && top && rateFirst) {
+  if (bonus && top && regular) {
     const { status } = bonus
     const remaining = status.remaining ?? 0
     const deadline = status.deadline ?? purchase.date
     const daysLeft = status.daysLeft ?? 0
-    const costHere =
-      ties || top.earned === null || rateFirst.earned === null
-        ? null
-        : // A spend bonus isn't lost here, only moved to a later purchase.
-          roundCents(
-            rateFirst.earned +
-              (rateFirst.credit?.dollars ?? 0) -
-              (top.earned + (top.credit?.dollars ?? 0)),
-          )
     bonusResult = {
       cardId: top.cardId,
       checkoutLabel: top.checkoutLabel,
@@ -2234,16 +2256,16 @@ export function recommend(
         ? ` (about ${wholeDollars(remaining / (daysLeft / 7))} a week)`
         : ''
     const worth =
-      status.value === null ? '' : `, worth about ${wholeDollars(status.value)}`
+      status.value === null ? '' : `, worth about ${money(status.value)}`
     notes.unshift(
       ties
         ? `${displayName(bonus.entry)} earns as much here as any of your cards, so it's the pick: it helps its welcome bonus, ${money(remaining)} more to spend by ${shortDate(deadline)}${worth}.`
         : `You're behind pace on ${possessive(displayName(bonus.entry))} welcome bonus: ${money(remaining)} more to spend by ${shortDate(deadline)}${pace}${worth}.${
-            isBest
+            costHere === 0 || (isBest && costHere === null)
               ? ''
               : costHere === null
-                ? ` ${bonusOutweighsText(top.effectiveReturnPct, rateFirst.effectiveReturnPct, displayName(entries[0] ?? bonus.entry))}`
-                : ` Using it here earns ${money(costHere)} less than ${displayName(entries[0] ?? bonus.entry)}, which the bonus outweighs.`
+                ? ` ${bonusRatesText(top.effectiveReturnPct, regular.rateReturnPct, displayName(regular))}`
+                : ` Using it here earns ${money(costHere)} less than ${displayName(regular)}${status.value === null ? '' : ', which the bonus outweighs'}.`
           }`,
     )
   }
@@ -2562,16 +2584,20 @@ function bonusPick(
   wallet: Wallet,
   entries: Entry[],
   date: string,
-): { entry: Entry; status: BonusStatus; behind: boolean } | null {
+  costOf: (entry: Entry) => number | null,
+) {
   let pick: {
     entry: Entry
     status: BonusStatus
     behind: boolean
     pace: number
+    cost: number | null
   } | null = null
   for (const entry of entries) {
     const status = bonusStatus(catalog, wallet, entry.held, date)
     if (status?.state !== 'open' || date < status.opened) continue
+    const cost = costOf(entry)
+    if (status.value !== null && cost !== null && status.value <= cost) continue
     const behind = behindPace(status, date)
     const pace = (status.remaining ?? 0) / Math.max(1, status.daysLeft ?? 1)
     if (
@@ -2579,7 +2605,7 @@ function bonusPick(
       (behind && !pick.behind) ||
       (behind === pick.behind && pace > pick.pace)
     )
-      pick = { entry, status, behind, pace }
+      pick = { entry, status, behind, pace, cost }
   }
   return pick
 }
@@ -2680,28 +2706,41 @@ function bonusWording(
   b: NonNullable<Recommendation['bonus']>,
   pick: RankedCard,
   regular: RankedCard,
+  first: RankedCard,
 ) {
-  const value = b.value === null ? '' : `, worth about ${wholeDollars(b.value)}`
+  const value = b.value === null ? '' : `, worth about ${money(b.value)}`
   const goal = `Spend ${money(b.remaining)} more by ${shortDate(b.deadline)} for the welcome bonus${value}.`
   const name = regular.checkoutLabel ?? shortCardName(regular.cardName)
   const rates = `${name} at ${rankedFigure(regular.effectiveReturnPct, regular.brandOnly)} vs. ${rankedFigure(pick.effectiveReturnPct, pick.brandOnly)} here`
   const same = pick.cardId === regular.cardId
   const tied =
     Math.abs(pick.effectiveReturnPct - regular.effectiveReturnPct) <= EPSILON
-  const alternative = same
-    ? 'This is also the regular pick.'
-    : tied
-      ? `${name} earns the same here.`
-      : b.costHere !== null && b.costHere > 0
-        ? `With ${name} you’d earn ${money(b.costHere)} more here.`
-        : `Regular pick: ${rates}.`
+  const milestone =
+    first.milestoneBonus && first !== regular
+      ? first === pick
+        ? 'This purchase also reaches this card’s spending bonus.'
+        : `Without the welcome bonus, ${first.checkoutLabel ?? shortCardName(first.cardName)} leads because this purchase reaches its spending bonus.`
+      : null
+  const alternative =
+    b.costHere !== null && b.costHere > 0
+      ? `With ${name} you’d earn ${money(b.costHere)} more here.`
+      : (milestone ??
+        (same
+          ? 'This is also the regular pick.'
+          : tied
+            ? `${name} earns the same here.`
+            : `Regular pick: ${rates}.`))
   const pace =
     b.daysLeft >= 7
       ? `About ${wholeDollars(b.remaining / (b.daysLeft / 7))} a week to reach the bonus.`
       : ''
   return {
     lead: `${goal} ${alternative}`,
-    detail: [pace, same || tied ? alternative : `Without the bonus, ${rates}.`]
+    detail: [
+      pace,
+      milestone ??
+        (same || tied ? alternative : `Without the bonus, ${rates}.`),
+    ]
       .filter(Boolean)
       .join(' '),
   }
@@ -2726,12 +2765,12 @@ export function answerWording(
     : ranked[0]
   const row = winner && rowWording(catalog, merchant, winner)
   const conditions = row?.conditions ?? []
+  const regular = rec?.bonus && bestOrdinary(ranked)
   const bonus =
-    rec?.bonus && winner && ranked[0]
-      ? bonusWording(rec.bonus, winner, ranked[0])
+    rec?.bonus && winner && regular
+      ? bonusWording(rec.bonus, winner, regular, ranked[0] ?? regular)
       : null
-  const alternative =
-    bonus && ranked[0] && ranked[0] !== winner ? ranked[0] : null
+  const alternative = bonus && regular && regular !== winner ? regular : null
   const fallback = alternative && rowWording(catalog, merchant, alternative)
   const figure =
     answer.taxNet?.headline ??

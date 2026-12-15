@@ -129,6 +129,7 @@ function fieldLines(field: keyof CardFields, f: CardFields, indent: string) {
         b.dollars === undefined
           ? ''
           : `${indent}  dollars: ${String(b.dollars)}\n`,
+        b.statement_credit ? `${indent}  statement_credit: true\n` : '',
         b.met === undefined ? '' : `${indent}  met: ${scalar(b.met)}\n`,
       ].join('')
     }

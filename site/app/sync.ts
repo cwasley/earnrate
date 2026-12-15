@@ -24,7 +24,13 @@ import {
   type WalletChange,
 } from '../../src/engine/wallet-change.ts'
 import type { Catalog } from '../../src/schema/catalog.ts'
-import type { PastCard, Wallet, WalletCard } from '../../src/schema/wallet.ts'
+import {
+  FIXED_WELCOME_UNSUPPORTED,
+  hasFixedWelcomeCredit,
+  type PastCard,
+  type Wallet,
+  type WalletCard,
+} from '../../src/schema/wallet.ts'
 import {
   countsForRepeat,
   type MonthAsk,
@@ -38,8 +44,21 @@ export type CardChangeInput = Omit<CardInput, 'id'> & { cardId: string }
 // The changes this page makes, applied here or by the hosted server.
 export type LocalOp =
   | { tool: 'add_card'; input: CardChangeInput }
+  | {
+      tool: 'restore_card'
+      input: Omit<CardChangeInput, 'bonus'> & {
+        bonus: NonNullable<WalletCard['bonus']>
+      }
+    }
   | { tool: 'update_card'; input: CardChangeInput }
-  | { tool: 'remove_card'; input: { cardId: string; keepHistory?: boolean } }
+  | {
+      tool: 'remove_card'
+      input: {
+        cardId: string
+        keepHistory?: boolean
+        expectedBonus: NonNullable<WalletCard['bonus']> | null
+      }
+    }
   | { tool: 'set_card_history'; input: { pastCards: PastCardOpInput[] } }
   | {
       tool: 'set_memberships'
@@ -78,9 +97,18 @@ export const updateOp = (input: CardInput): LocalOp => ({
   tool: 'update_card',
   input: cardChangeOf(input),
 })
-export const removeOp = (cardId: string, keepHistory = false): LocalOp => ({
+// Undo must restore the same snapshot Remove checked. The quick pickers
+// and Undo after a plain add expect a card with no bonus.
+export const removeOp = (
+  card: string | WalletCard,
+  keepHistory = false,
+): LocalOp => ({
   tool: 'remove_card',
-  input: keepHistory ? { cardId, keepHistory } : { cardId },
+  input: {
+    cardId: typeof card === 'string' ? card : card.id,
+    expectedBonus: typeof card === 'string' ? null : (card.bonus ?? null),
+    ...(keepHistory ? { keepHistory } : {}),
+  },
 })
 
 // set_card_history's input for one card: months YYYY-MM, 'none' for a card
@@ -131,7 +159,7 @@ export function removalOps(
 ): { remove: LocalOp; keep: LocalOp | null } {
   const held = wallet.cards.find((c) => c.id === cardId)
   return {
-    remove: removeOp(cardId),
+    remove: removeOp(held ?? cardId),
     keep:
       held && countsForRepeat(catalog, cardId)
         ? historyOp(
@@ -172,9 +200,20 @@ export function applyLocally(
   op: LocalOp,
   today: string,
 ): WalletChange {
+  if (
+    (wallet && hasFixedWelcomeCredit(wallet)) ||
+    (op.tool === 'restore_card' && op.input.bonus.statement_credit) ||
+    ((op.tool === 'add_card' || op.tool === 'update_card') &&
+      op.input.bonus?.statementCredit)
+  )
+    return failed(FIXED_WELCOME_UNSUPPORTED)
   switch (op.tool) {
     case 'add_card':
       return addToWallet(catalog, wallet, cardInputOf(op.input), today)
+    case 'restore_card': {
+      const { bonus, ...input } = op.input
+      return addToWallet(catalog, wallet, cardInputOf(input), today, bonus)
+    }
     case 'update_card':
       return wallet
         ? updateInWallet(catalog, wallet, cardInputOf(op.input), today)
@@ -214,8 +253,8 @@ export function applyLocally(
   }
 }
 
-// A card as add_card would set it up again today: its settings, and what's
-// tracked for the current period (an earlier period's totals don't carry).
+// Only current-period totals carry over. A saved bonus travels separately
+// so add_card never treats it as a new reward.
 export function heldToInput(
   catalog: Catalog,
   held: WalletCard,
@@ -228,20 +267,10 @@ export function heldToInput(
   if (held.opened) input.opened = held.opened
   if (held.activated.length > 0) input.activated = held.activated
   if (held.enrolled && held.enrolled.length > 0) input.enrolled = held.enrolled
-  if (held.bonus) {
-    const { opened, spent, spend, by, met } = held.bonus
-    input.bonus = {
-      opened,
-      spent,
-      ...(spend === undefined ? {} : { spend }),
-      ...(by === undefined ? {} : { by }),
-      ...(met === undefined ? {} : { met }),
-    }
-  }
+  const card = catalog.cards.find((c) => c.id === held.id)
   if (held.bonus_received !== undefined)
     input.bonusReceived =
       held.bonus_received === false ? 'none' : held.bonus_received
-  const card = catalog.cards.find((c) => c.id === held.id)
   if (!card) return input
   const anniversary = held.anniversary ?? null
   const now = (period: Parameters<typeof periodKey>[0]) =>
@@ -288,15 +317,16 @@ export function heldToInput(
   return input
 }
 
-// Undo for a removed card: add_card with everything it held this period.
-export const restoreOp = (
+export function restoreOp(
   catalog: Catalog,
   held: WalletCard,
   today: string,
-): LocalOp => ({
-  tool: 'add_card',
-  input: cardChangeOf(heldToInput(catalog, held, today)),
-})
+): LocalOp {
+  const input = cardChangeOf(heldToInput(catalog, held, today))
+  return held.bonus
+    ? { tool: 'restore_card', input: { ...input, bonus: held.bonus } }
+    : { tool: 'add_card', input }
+}
 
 // "Combine them": every card from both, the Claude wallet's settings where a
 // card is in both, the memberships of both, and point values from both (the
@@ -559,6 +589,15 @@ export function changeLanded(
   switch (op.tool) {
     case 'import_wallet':
       return false
+    case 'restore_card': {
+      const expected = applyLocally(catalog, before, op, today)
+      if (!expected.ok) return false
+      const restored = expected.wallet.cards.find(
+        (c) => c.id === op.input.cardId,
+      )
+      const actual = after.cards.find((c) => c.id === op.input.cardId)
+      return restored !== undefined && !differs(restored, actual)
+    }
     case 'add_card':
       return holds(after, op.input.cardId) && !holds(before, op.input.cardId)
     case 'remove_card':
@@ -593,6 +632,10 @@ export function syncRequest(
 async function request(op: WalletOp | null, send: Fetch): Promise<SyncResult> {
   let response: Response
   try {
+    const change =
+      op?.tool === 'add_card' && op.input.bonus
+        ? { ...op, supportsRestoreCard: true }
+        : op
     response = await send('/api/wallet', {
       method: op ? 'POST' : 'GET',
       headers: {
@@ -601,7 +644,7 @@ async function request(op: WalletOp | null, send: Fetch): Promise<SyncResult> {
       },
       credentials: 'same-origin',
       cache: 'no-store',
-      ...(op ? { body: JSON.stringify(op) } : {}),
+      ...(change ? { body: JSON.stringify(change) } : {}),
     })
   } catch {
     return { kind: 'offline' }
@@ -614,10 +657,14 @@ async function request(op: WalletOp | null, send: Fetch): Promise<SyncResult> {
   } | null
   if (response.status === 200) {
     const wallet = normalizeWallet(body?.wallet)
+    if (wallet && hasFixedWelcomeCredit(wallet))
+      return { kind: 'refused', error: FIXED_WELCOME_UNSUPPORTED }
     return wallet ? { kind: 'ok', wallet } : { kind: 'offline' }
   }
   if (
-    (response.status === 422 || response.status === 400) &&
+    (response.status === 422 ||
+      response.status === 400 ||
+      response.status === 409) &&
     typeof body?.error === 'string'
   )
     return { kind: 'refused', error: body.error }

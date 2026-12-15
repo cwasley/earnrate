@@ -45,6 +45,17 @@ export function bonusDollars(
   return card.currency === 'cash' ? dollars * centsPerUnit : dollars
 }
 
+export function bonusTerms(
+  card: Card,
+  bonus: NonNullable<WalletCard['bonus']>,
+) {
+  const offer = card.welcome_offer
+  return {
+    spend: bonus.spend ?? offer?.spend,
+    by: bonus.by ?? (offer ? addMonths(bonus.opened, offer.months) : undefined),
+  }
+}
+
 export function bonusStatus(
   catalog: Catalog,
   wallet: Wallet,
@@ -57,16 +68,17 @@ export function bonusStatus(
   if (!card) return null
   const offer = card.welcome_offer
 
-  const spend = bonus.spend ?? offer?.spend ?? null
-  const deadline =
-    bonus.by ?? (offer ? addMonths(bonus.opened, offer.months) : null)
+  const { spend = null, by: deadline = null } = bonusTerms(card, bonus)
 
   const valuation = cardValuation(catalog, wallet, card)
   const points =
     bonus.points ?? (bonus.dollars === undefined ? offer?.points : undefined)
   const dollars =
     bonus.dollars ?? (bonus.points === undefined ? offer?.dollars : undefined)
-  const value = bonusDollars(card, valuation.centsPerUnit, points, dollars)
+  const value =
+    bonus.statement_credit && bonus.dollars !== undefined
+      ? bonus.dollars
+      : bonusDollars(card, valuation.centsPerUnit, points, dollars)
 
   const base = {
     cardId: held.id,

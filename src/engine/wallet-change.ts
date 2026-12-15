@@ -1,13 +1,17 @@
 import type { Card } from '../schema/card.ts'
 import { CARD_NUMBER_LABEL, labelHasCardNumber } from '../schema/card-number.ts'
 import type { Catalog } from '../schema/catalog.ts'
+import { IsoDate } from '../schema/common.ts'
 import {
   WALLET_VERSION,
+  WalletSchema,
+  WelcomeDollarsInput,
+  WelcomePointsInput,
   type PastCard,
   type Wallet,
   type WalletCard,
 } from '../schema/wallet.ts'
-import { addMonths } from './bonus.ts'
+import { addMonths, bonusTerms } from './bonus.ts'
 import { capByKey } from './evaluate.ts'
 import { choicePeriod, isAnniversary, periodKey } from './periods.ts'
 import { periodAmount, tracksUse } from './credits.ts'
@@ -60,13 +64,15 @@ export type CardInput = {
   // Free night id → dollars a year it's worth to the cardholder, counted
   // instead of its point cap; null clears one. Others are kept.
   nightValues?: Record<string, number | null>
-  // A welcome bonus in progress; null stops tracking it. Spend and deadline
-  // default to the card's published offer.
+  // A supplied reward replaces both saved units. Null stops tracking.
   bonus?: {
     opened: string // YYYY-MM-DD the account opened
     spent?: number // dollars toward it so far
     spend?: number // dollars needed, when the offer differs
     by?: string // YYYY-MM-DD deadline, when the offer differs
+    points?: number
+    dollars?: number
+    statementCredit?: boolean
     met?: string // YYYY-MM the spend was reached
   } | null
   // YYYY-MM the welcome bonus posted, or 'none' when the card never paid
@@ -101,15 +107,7 @@ const NO_BONUS = 'none'
 const receivedOf = (month: string): string | false =>
   month === NO_BONUS ? false : month
 
-type BonusFields = {
-  opened: string
-  spent: number
-  spend?: number
-  by?: string
-  points?: number
-  dollars?: number
-  met?: string
-}
+type BonusFields = NonNullable<WalletCard['bonus']>
 
 export type CardFields = {
   added?: string
@@ -152,9 +150,8 @@ export function findCatalogCard(
     : `No card '${id}' in earnrate. Search the catalog to find its id.`
 }
 
-const isDate = (d: string) =>
-  /^\d{4}-\d{2}-\d{2}$/.test(d) &&
-  new Date(`${d}T00:00:00Z`).toISOString().startsWith(d)
+const isDate = (d: string) => IsoDate.safeParse(d).success
+const positive = (n: number) => Number.isFinite(n) && n > 0
 
 function pickKey(card: Card, today: string): string | null {
   const period = choicePeriod(card)
@@ -166,6 +163,7 @@ export function cardFields(
   held: WalletCard | null,
   input: CardInput,
   today: string,
+  savedBonus?: WalletCard['bonus'],
 ): CardFields | string {
   const problems: string[] = []
   const fields: CardFields = {}
@@ -422,52 +420,101 @@ export function cardFields(
     }
     fields.credit_usage = usage
   }
-  if (input.bonus === null) fields.bonus = null
-  else if (input.bonus !== undefined) {
-    const b = input.bonus
-    if (!isDate(b.opened))
+  const b = savedBonus ?? input.bonus
+  const validOpening = !!b && isDate(b.opened)
+  if (b) {
+    if (!validOpening)
       problems.push(`"${b.opened}" isn't a date. Use YYYY-MM-DD.`)
     else if (b.opened > today)
       problems.push("The account's opening date is in the future.")
-    if (b.spent !== undefined && !(b.spent >= 0))
+    if (b.spent !== undefined && (!Number.isFinite(b.spent) || b.spent < 0))
       problems.push('Spending toward the bonus must be $0 or more.')
-    if (b.spend !== undefined && !(b.spend > 0))
-      problems.push('The spending needed must be more than $0.')
     if (b.met !== undefined) {
       const problem = monthProblem(b.met, today)
       if (problem) problems.push(problem)
     }
-    if (b.by !== undefined && (!isDate(b.by) || b.by < b.opened))
-      problems.push(`"${b.by}" isn't a deadline after the opening date.`)
-    if (!card.welcome_offer && (b.spend === undefined || b.by === undefined))
-      problems.push(
-        `earnrate has no published welcome offer for ${card.id}, so give the spending needed and the deadline.`,
-      )
+  }
+  if (savedBonus) fields.bonus = savedBonus
+  else if (b === null) fields.bonus = null
+  else if (b !== undefined) {
     // The terms are saved with the bonus, so a later change to the published
     // offer, or a wallet exported and imported again, keeps the user's own.
     const offer = card.welcome_offer
     const before = held?.bonus?.opened === b.opened ? held.bonus : undefined
+    const spent = b.spent ?? held?.bonus?.spent ?? 0
     const spend = b.spend ?? before?.spend ?? offer?.spend
     const by =
       b.by ??
       before?.by ??
-      (offer && isDate(b.opened)
-        ? addMonths(b.opened, offer.months)
-        : undefined)
-    const points =
-      before?.points ?? (before?.dollars ? undefined : offer?.points)
-    const dollars =
-      before?.dollars ?? (points !== undefined ? undefined : offer?.dollars)
-    const met = b.met ?? before?.met
+      (offer && validOpening ? addMonths(b.opened, offer.months) : undefined)
+    const override = b.points !== undefined || b.dollars !== undefined
+    const savedReward =
+      before?.points !== undefined || before?.dollars !== undefined
+        ? before
+        : undefined
+    const statementCredit = override
+      ? input.bonus?.statementCredit
+      : savedReward?.statement_credit
+    if (input.bonus?.statementCredit && b.dollars === undefined)
+      problems.push('A fixed statement credit needs a dollar reward.')
+    const reward = override ? b : (savedReward ?? offer)
+    const { points, dollars } = reward ?? {}
+    if (!offer && (spend === undefined || by === undefined))
+      problems.push(
+        'Without a published welcome offer, give the spending needed and deadline.',
+      )
+    if (b.points !== undefined && b.dollars !== undefined)
+      problems.push('Give the welcome reward in points or dollars, not both.')
+    if (b.points !== undefined && card.currency === 'cash')
+      problems.push('Give the welcome reward for a cash back card in dollars.')
+    if (
+      b.points !== undefined &&
+      !WelcomePointsInput.safeParse(b.points).success
+    )
+      problems.push(
+        'Give a whole number of points or miles from 1 to 999,999,999.',
+      )
+    if (
+      b.dollars !== undefined &&
+      !WelcomeDollarsInput.safeParse(b.dollars).success
+    )
+      problems.push(
+        'Give a welcome reward from $0.01 to $9,999,999.99 in whole cents.',
+      )
+    if (
+      (b.spend !== undefined && !positive(b.spend)) ||
+      (override && spend !== undefined && !positive(spend))
+    )
+      problems.push('The spending needed must be more than $0.')
+    const met = b.met ?? held?.bonus?.met
     fields.bonus = {
       opened: b.opened,
-      spent: b.spent ?? held?.bonus?.spent ?? 0,
+      spent,
       ...(spend === undefined ? {} : { spend }),
       ...(by === undefined ? {} : { by }),
       ...(points === undefined ? {} : { points }),
       ...(dollars === undefined ? {} : { dollars }),
+      ...(statementCredit ? { statement_credit: true } : {}),
       ...(met === undefined ? {} : { met }),
     }
+  }
+  if (fields.bonus) {
+    const { spent, met } = fields.bonus
+    const { spend, by } = validOpening
+      ? bonusTerms(card, fields.bonus)
+      : fields.bonus
+    if (by !== undefined && (!isDate(by) || by < fields.bonus.opened))
+      problems.push(`"${by}" isn't a deadline on or after the opening date.`)
+    if (
+      met !== undefined &&
+      ((held?.bonus?.met !== undefined && met !== held.bonus.met) ||
+        (validOpening && met < fields.bonus.opened.slice(0, 7)) ||
+        (by !== undefined && isDate(by) && met > by.slice(0, 7)) ||
+        (spend !== undefined && spent < spend))
+    )
+      problems.push(
+        'These terms conflict with the month the bonus spending was reached.',
+      )
   }
   if (input.bonusReceived === null) fields.bonus_received = null
   else if (input.bonusReceived !== undefined) {
@@ -548,13 +595,14 @@ export function addToWallet(
   wallet: Wallet | null,
   input: CardInput,
   today: string,
+  savedBonus?: WalletCard['bonus'],
 ): WalletChange {
   const card = findCatalogCard(catalog, input.id, today)
   if (typeof card === 'string') return failed(card)
   if (wallet?.cards.some((c) => c.id === card.id)) {
     return failed(`${card.id} is already in the wallet. Update it instead.`)
   }
-  const given = cardFields(card, null, input, today)
+  const given = cardFields(card, null, input, today, savedBonus)
   if (typeof given === 'string') return failed(given)
   const fields: CardFields = { added: today, ...given }
   const held = withFields(newHolding(card.id), fields)
@@ -566,6 +614,8 @@ export function addToWallet(
         memberships: [],
         cards: [held],
       }
+  if (savedBonus && !WalletSchema.safeParse(next).success)
+    return failed('The saved card is invalid.')
   return {
     ok: true,
     wallet: next,
