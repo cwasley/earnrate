@@ -1,0 +1,165 @@
+import type { PaymentMethod } from '../schema/card.ts'
+import type { Catalog } from '../schema/catalog.ts'
+import { IsoDate } from '../schema/common.ts'
+import type { Wallet } from '../schema/wallet.ts'
+import { EPSILON, HALF_CENT } from './compare.ts'
+import { recommend } from './recommend.ts'
+import { creditBookings, type BookedPurchase } from './record.ts'
+import type { MerchantResolution } from './types.ts'
+
+type PersonalPurchase = {
+  cardId: string
+  merchant: MerchantResolution
+  amount: number
+  day: string
+  quality: 'known' | 'guess' | 'unknown'
+}
+
+type Booking = PersonalPurchase & {
+  event: 'personal'
+  before: Wallet
+  booked: BookedPurchase
+  amountKind: 'gross' | 'net'
+  date: string
+  country: string
+  payment: PaymentMethod | null
+}
+
+export type TallyInput =
+  | Booking
+  | (PersonalPurchase & { event: 'history'; amountKind: 'net' })
+  | {
+      event:
+        | 'failed'
+        | 'unassigned'
+        | 'undone'
+        | 'hypothetical'
+        | 'partner'
+        | 'unconfirmed-watch'
+    }
+
+export type PurchaseTally = {
+  cardId: string
+  day: string
+  kind: string
+  spentCents: number
+  earnedCents: number | null
+  bestCents: number | null
+  bestCardId: string | null
+  skip: 'credit' | 'bonus' | 'guess' | 'unknown' | null
+  credits: Record<string, number>
+}
+
+const cents = (dollars: number) => Math.round(dollars * 100)
+
+function purchaseKind(
+  catalog: Catalog,
+  { quality, merchant }: PersonalPurchase,
+) {
+  if (quality === 'unknown' || merchant.source === 'none') return 'unknown'
+  if (merchant.merchantId === 'amazon') return 'row:online-store'
+  return (
+    catalog.categories.find((c) => c.id === merchant.category)?.id ?? 'unknown'
+  )
+}
+
+function appliedCredits(catalog: Catalog, input: Booking) {
+  const { booked, before, merchant, cardId, date, amount, country } = input
+  // bookPurchase deducts checkout balances before dropping stale counters.
+  // Only the original gross input can reproduce that allocation.
+  if (
+    input.amountKind === 'gross' &&
+    booked.stale.some((s) => s.kind === 'credit')
+  )
+    return creditBookings(
+      catalog,
+      before,
+      {
+        cardId,
+        merchant: merchant.input,
+        amount,
+        date,
+        channel: merchant.channel,
+      },
+      merchant,
+      country,
+    )
+  return booked.credits
+}
+
+export function purchaseTally(
+  catalog: Catalog,
+  input: TallyInput,
+): PurchaseTally | null {
+  if (input.event !== 'personal' && input.event !== 'history') return null
+  const { cardId, day, merchant, amount } = input
+  const spentCents = cents(amount)
+  if (
+    !Number.isSafeInteger(spentCents) ||
+    spentCents <= 0 ||
+    merchant.input.trim() === '' ||
+    !IsoDate.safeParse(day).success ||
+    !catalog.cards.some((card) => card.id === cardId)
+  )
+    return null
+
+  const kind = purchaseKind(catalog, input)
+  const tally: PurchaseTally = {
+    cardId,
+    day,
+    kind,
+    spentCents,
+    earnedCents: null,
+    bestCents: null,
+    bestCardId: null,
+    skip: 'unknown',
+    credits: {},
+  }
+  if (input.event === 'history') return tally
+  const { before, booked, date, country, payment } = input
+  if (!before.cards.some((held) => held.id === cardId)) return null
+
+  const credits = appliedCredits(catalog, input)
+  for (const credit of credits) {
+    const used = cents(credit.after - credit.before)
+    tally.credits[credit.cardId] = (tally.credits[credit.cardId] ?? 0) + used
+    if (input.amountKind === 'gross' && credit.checkout)
+      tally.spentCents -= used
+  }
+
+  const { ranked } = recommend(
+    catalog,
+    before,
+    {
+      merchant: merchant.input,
+      amount: tally.spentCents / 100,
+      channel: merchant.channel,
+      date,
+      country,
+      payment,
+    },
+    merchant,
+    { credits: false, today: date },
+  )
+  const own = ranked.find((r) => r.cardId === cardId)
+  if (own?.earned == null) return tally
+  tally.earnedCents = cents(own.earned)
+  tally.bestCents = tally.earnedCents
+  if (credits.length > 0 || booked.stale.some((s) => s.kind === 'credit'))
+    tally.skip = 'credit'
+  else if (booked.bonus !== null) tally.skip = 'bonus'
+  else if (kind === 'unknown') tally.skip = 'unknown'
+  else if (input.quality === 'guess' || merchant.source === 'llm')
+    tally.skip = 'guess'
+  else {
+    const best = ranked.reduce((top, row) =>
+      row.effectiveReturnPct > top.effectiveReturnPct + EPSILON ? row : top,
+    )
+    if (best.earned === null) return tally
+    tally.skip = null
+    tally.bestCardId = best.cardId
+    if (best.earned - own.earned >= HALF_CENT)
+      tally.bestCents = cents(best.earned)
+  }
+  return tally
+}
