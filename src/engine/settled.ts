@@ -426,7 +426,9 @@ function openValue(wallet: Wallet, currency: string) {
   const saved = wallet.valuations[currency]
   return (
     saved === undefined ||
-    (typeof saved !== 'number' && saved.range !== undefined)
+    (typeof saved !== 'number' &&
+      (saved.range !== undefined ||
+        (saved.value === undefined && saved.redemption === undefined)))
   )
 }
 

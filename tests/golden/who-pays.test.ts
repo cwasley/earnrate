@@ -1043,3 +1043,16 @@ test('an explicit app checkout keeps online methods available', () => {
       .outcome,
   ).toBe('local')
 })
+
+test('an empty valuation keeps the catalog range, while a saved value settles it', () => {
+  const request = bill('Ulta Beauty', { payment: 'card', amount: null })
+  const at = (BILT: Wallet['valuations'][string]) =>
+    compare(request, { ...temporary(['bilt-blue']), valuations: { BILT } }, [
+      'capital-one-spark-cash-plus',
+    ])
+  expectConditional(at({}), 'valuation')
+  expectConditional(at({ value: 1, range: [1, 2.2] }), 'valuation')
+  expect(at({ range: [1, 1.6] }).outcome).toBe('other')
+  expect(at({ value: 1 }).outcome).toBe('other')
+  expect(at({ value: 2.2 }).outcome).toBe('local')
+})

@@ -147,16 +147,28 @@ function drawWallet(
     }
     const result = complete(random, date, base, card)
     for (const currency of [card.currency, card.pools_into?.currency]) {
+      if (!currency) continue
+      const saved = valuations[currency]
       if (
-        !currency ||
-        valuations[currency] !== undefined ||
-        (!known && random() < 0.5)
+        typeof saved === 'number' ||
+        (saved?.value !== undefined && !saved.range) ||
+        (!known && (saved || random() < 0.5))
       )
         continue
-      const range = catalog.currencies.find((c) => c.id === currency)?.range
+      const range =
+        saved?.range ?? catalog.currencies.find((c) => c.id === currency)?.range
       if (range) {
         const [lo, hi] = range
-        valuations[currency] = pick(random, [lo, hi, lo + (hi - lo) * random()])
+        const value = pick(random, [lo, hi, lo + (hi - lo) * random()])
+        valuations[currency] = known
+          ? value
+          : pick<Wallet['valuations'][string]>(random, [
+              value,
+              { value },
+              {},
+              { range },
+              { value, range },
+            ])
       }
     }
     if (known) {
