@@ -859,8 +859,8 @@ enum AppTab: Hashable {
     // wallet is saved only when the engine recorded something: all of it,
     // or, for a store whose kind it asks, what counts whatever the store.
     // `picked` is the kind the person said a place by this name is.
-    func logPurchase(_ cardId: String, merchant: String, amount: Double, kind: String?, picked: String? = nil) async throws -> LoggedPurchase {
-        var fields: [String: Any] = ["cardId": cardId, "merchant": merchant, "amount": amount, "abroad": AbroadMode.shared.on]
+    func logPurchase(_ cardId: String, merchant: String, amount: Double, abroad: Bool, kind: String?, picked: String? = nil) async throws -> LoggedPurchase {
+        var fields: [String: Any] = ["cardId": cardId, "merchant": merchant, "amount": amount, "abroad": abroad]
         if let kind { fields["kind"] = kind }
         if let picked { fields["picked"] = picked }
         let data = try await raw("logPurchase", fields, wallet: true)

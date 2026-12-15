@@ -94,7 +94,14 @@ test('both Swift buttons keep the displayed request through refresh and sheet pr
   expect(model).toMatch(
     /func record\(.*\n.*"abroad": abroad[\s\S]*?raw\("recordPurchase", fields/,
   )
-  expect(model).toMatch(
-    /func logPurchase\(.*\n.*"abroad": AbroadMode.shared.on[\s\S]*?raw\("logPurchase", fields/,
+})
+
+test('Apple Pay retries use the abroad mode saved when the tap arrived', async () => {
+  const log = await swift('ApplePayLog')
+  expect(log).toMatch(/let tap = Tap\([\s\S]*?abroad: AbroadMode.shared.on/)
+  expect(log).toMatch(/var entry = PurchaseEntry\([\s\S]*?abroad: tap\.abroad/)
+  expect(log).toMatch(/shared\.logPurchase\(.*abroad: entry\.abroad \?\? false/)
+  expect(await swift('AppModel')).toMatch(
+    /func logPurchase\(.*abroad: Bool.*\n.*"abroad": abroad[\s\S]*?raw\("logPurchase", fields/,
   )
 })
