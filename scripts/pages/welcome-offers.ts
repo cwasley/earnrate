@@ -60,7 +60,7 @@ const publicTerms = (ctx: PageContext, o: RankedOffer) =>
 
 function eligibility(ctx: PageContext, o: RankedOffer) {
   const card = ctx.cards.get(o.cardId)
-  const repeat = card && repeatRuleParts(ctx.catalog, card).sentence
+  const repeat = card && repeatRuleParts(ctx.catalog, card).label
   return [
     o.varies
       ? 'Offers vary by person, and this is the most the bank shows.'
@@ -310,7 +310,7 @@ export function welcomeOffersHub(
   // The two leaders as tiles: the most in the first year, and the most with
   // no fee the first year.
   const leaderTile = (o: RankedOffer, name: string, ahead: boolean) =>
-    `<div${ahead ? ' class="ahead"' : ''}><span class="tile-name">${esc(name)}</span><span class="tile-num">${yearFigureHtml(o.firstYearValue)}</span><span class="muted">after the first year’s fee</span><a href="/cards/${esc(o.cardId)}">${esc(ctx.shortName(o.cardId))}</a><span class="muted">${esc(publicTerms(ctx, o))}. ${eligibility(ctx, o)}</span></div>`
+    `<div${ahead ? ' class="ahead"' : ''}><span class="tile-name">${esc(name)}</span><span class="tile-num">${yearFigureHtml(o.firstYearValue)}</span><span class="muted">after the first year’s fee</span><a href="/cards/${esc(o.cardId)}">${esc(ctx.shortName(o.cardId))}</a><span class="muted">${esc(publicTerms(ctx, o))}</span></div>`
   const tiles =
     top === undefined
       ? ''
@@ -330,6 +330,7 @@ export function welcomeOffersHub(
   const body = `
       <h1>Best credit card welcome offers</h1>
       ${tiles}
+      ${[...new Set([top, noFee])].map((o) => (o ? `<p class="muted"><strong>${esc(name(o))}</strong> · ${eligibility(ctx, o)}</p>` : '')).join('')}
       <p>Ranked on what each bonus is worth, less the first year's fee. ${esc(OFFERS_MAY_DIFFER)} ${esc(APPLYING_AFFECTS_CREDIT)}</p>
       <details class="fine"><summary>How this is worked out</summary>${ctx.updatedHtml(
         lastmod,

@@ -285,7 +285,9 @@ describe('the built static pages', () => {
       /Assumes activation and unused caps[^]*<details class="fine"><summary>How these are ranked<\/summary>[^]*class="quotes"/,
     )
     const abroad = readFileSync(path.join(out, 'abroad.html'), 'utf8')
-    expect(abroad.split('<ol')[0]).toContain('Acceptance varies by network')
+    expect(abroad.split('<ol class="cards"')[0]).toContain(
+      'Acceptance varies by network',
+    )
     const offers = readFileSync(path.join(out, 'welcome-offers.html'), 'utf8')
     expect(offers).toMatch(/most the bank shows[^]*<summary>Offer checks/)
   })
@@ -1072,12 +1074,18 @@ describe('the built static pages', () => {
       )
       expect(html, card.id).not.toMatch(/\b(good|great|best) (deal|offer)\b/i)
       expect(html, card.id).not.toContain('vary by person')
-      if (html.includes('<h2>Public welcome offer</h2>'))
-        expect(html, card.id).toMatch(
-          new RegExp(
-            `<h2>Public welcome offer</h2><p>[^<]*per the bank's page as of [^<]*\\. ${OFFERS_MAY_DIFFER}</p>`,
-          ),
+      if (html.includes('<h2>Public welcome offer</h2>')) {
+        const lead = html
+          .split('<h2>Public welcome offer</h2>')[1]
+          ?.split('</p>')[0]
+        expect(lead, card.id).toContain(OFFERS_MAY_DIFFER)
+        expect(lead, card.id).not.toContain("per the bank's page as of")
+        const end = card.welcome_offer?.valid_to
+        if (end) expect(lead, card.id).toContain(`through ${shortDate(end)}`)
+        expect(html, card.id).toContain(
+          "<summary>Offer checks</summary><p>per the bank's page as of ",
         )
+      }
       const history = offerHistoryText(catalog, card, today)
       if (history === null) {
         expect(html, card.id).not.toContain('Offer history')
@@ -1508,8 +1516,8 @@ describe('the built static pages', () => {
       const toggle = html.includes('name="rank-value"')
       expect(tiles.length, file).toBe(toggle ? 2 : 1)
       if (toggle) switched++
-      expect(html, file).toContain(
-        'How this is worked out</summary><p>At typical U.S. spending, ',
+      expect(html, file).toMatch(
+        /How this is worked out<\/summary><p>(Updated|Checked) [^<]+<\/p><p>At typical U\.S\. spending, /,
       )
     }
     expect(switched).toBeGreaterThan(0)
