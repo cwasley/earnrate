@@ -109,7 +109,8 @@ test('a payment can supply the channel even without a payment-specific rule', ()
 })
 
 test('a missing fee matters only if the card can compete without the assumed fee', () => {
-  const gap = 'barclays-gap-encore-mastercard'
+  // The Gap store card's foreign fee isn't on file.
+  const gap = 'barclays-gap-encore-credit-card'
   const abroad = { country: 'CA' }
   expect(check('Gap', [quicksilver, gap], abroad)).toMatchObject([
     { kind: 'foreign-fee', cardId: gap, evidence: { country: 'CA' } },

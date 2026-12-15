@@ -621,9 +621,10 @@ test('Verizon excludes PayPal from the X5 bonus even with known cap room', () =>
 })
 
 test('an assumed foreign fee on a Gap Encore challenger can change the pick', () => {
+  // The Gap store card's foreign fee isn't on file.
   const result = compare(
     bill('Gap', { country: 'CA' }),
-    ['capital-one-quicksilver', 'barclays-gap-encore-mastercard'],
+    ['capital-one-quicksilver', 'barclays-gap-encore-credit-card'],
     ['capital-one-venture-x'],
   )
   expect(result.rows[0].pick?.cardId).toBe('capital-one-quicksilver')
@@ -631,7 +632,7 @@ test('an assumed foreign fee on a Gap Encore challenger can change the pick', ()
   expect(result.conditions).toMatchObject([
     {
       owner: 'local',
-      cardId: 'barclays-gap-encore-mastercard',
+      cardId: 'barclays-gap-encore-credit-card',
       evidence: { country: 'CA' },
     },
   ])

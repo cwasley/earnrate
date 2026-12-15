@@ -3,6 +3,7 @@ import { abroadPage, ABROAD_PATH } from '../scripts/pages/abroad.ts'
 import { pageContext } from '../scripts/pages/context.ts'
 import { TITLE_MAX, DESCRIPTION_MAX } from '../scripts/pages/site.ts'
 import { loadCatalog } from '../src/data/load.ts'
+import { brandOnlyAt } from '../src/engine/valuation.ts'
 
 const TODAY = '2026-12-03'
 const catalog = await loadCatalog()
@@ -52,7 +53,10 @@ describe('/abroad', () => {
         !c.business &&
         c.applications_closed === undefined &&
         c.foreign_transaction_fee !== 0 &&
-        c.foreign_transaction_fee !== null,
+        c.foreign_transaction_fee !== null &&
+        // Rewards spendable only at one brand never rank abroad: the page
+        // lists those cards as not counted.
+        brandOnlyAt(catalog, c.currency) === null,
     )
     expect(charging.length).toBeGreaterThan(5)
     for (const c of charging) expect(table).toContain(`/cards/${c.id}"`)
