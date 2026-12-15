@@ -3,6 +3,15 @@
 # changed a term after earnrate had recorded the old value correctly; see
 # src/schema/changes.ts for the fields.
 
+- version: '2026.12.15.2'
+  date: 2026-12-15
+  changes:
+    - cause: quote
+      card: mylowes-rewards-credit-card
+      field: evidence
+      summary: Lowe's credit center is quoted from its offer details text, not the alt text of its card picture, which the source check can't read. Same 5% off; no answer changes.
+      source: https://www.lowes.com/l/Credit
+
 - version: '2026.12.15.1'
   date: 2026-12-15
   changes:
