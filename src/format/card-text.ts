@@ -1,4 +1,4 @@
-import type { Requirements } from '../engine/explore.ts'
+import { activationCondition, type Requirements } from '../engine/explore.ts'
 import type { Card } from '../schema/card.ts'
 import type { Catalog } from '../schema/catalog.ts'
 
@@ -6,6 +6,7 @@ import type { Catalog } from '../schema/catalog.ts'
 // pages show them. Node-free: the site bundles it.
 
 import { membershipName, membershipText } from '../engine/memberships.ts'
+import { localToday } from '../engine/periods.ts'
 import { pickName } from '../engine/rule-text.ts'
 import {
   capSentence,
@@ -21,7 +22,7 @@ import {
 export const issuerName = (catalog: Catalog, id: string) =>
   catalog.issuers.find((i) => i.id === id)?.name ?? id
 
-export function cardText(catalog: Catalog) {
+export function cardText(catalog: Catalog, today: () => string = localToday) {
   const cards = new Map<string, Card>(catalog.cards.map((c) => [c.id, c]))
 
   const shortName = (id: string) => shortCardName(cards.get(id)?.name ?? id)
@@ -67,10 +68,8 @@ export function cardText(catalog: Catalog) {
             )
           : `Pick ${picks(r.pick.options, r.pick.choice)} as a bonus category (${PICK_PERIODS[r.pick.period]})`,
       )
-    if (r.activation !== null)
-      lines.push(
-        `Activate the bonus with ${issuerName(catalog, card?.issuer ?? '')} (free)`,
-      )
+    if (r.activation !== null && card)
+      lines.push(activationCondition(catalog, card, r.activation, today()))
     if (r.membership !== null)
       lines.push(`With ${membershipName(catalog, r.membership)}`)
     if (until !== null) lines.push(`This rate runs through ${until}`)
