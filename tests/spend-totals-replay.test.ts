@@ -230,6 +230,7 @@ function generate(seed: number) {
     return chosen
   }
   const steps: Step[] = []
+  const removed: Purchase[] = []
   let history: History = { live: [], high: -Infinity }
   let month = roll(12)
   let today = date(month)
@@ -239,7 +240,29 @@ function generate(seed: number) {
   function add(step: Step) {
     steps.push(step)
     const result = advance(history, step)
-    if (typeof result !== 'string') history = result
+    if (typeof result === 'string') return
+    history = result
+    for (const prior of step.prior ?? [])
+      if (prior.subscription) removed.push(prior)
+  }
+
+  function probe() {
+    const { live, high } = history
+    const active = (c: Purchase) =>
+      c.subscription &&
+      (endOf(c.subscription.period) >= high - 24 || referenced(live, high, c))
+    const stale = removed.filter(active)
+    const claims = live.filter(active)
+    if (stale.length) {
+      const prior = pick(...stale)
+      add({ today, prior: [prior] })
+      add({ today, prior: [prior], next: { ...prior, day: today } })
+    }
+    if (claims.length) {
+      const claim = pick(...claims)
+      const missing = { ...claim, sequence: claim.sequence + 1000 }
+      add({ today, prior: [missing] })
+    }
   }
 
   function buy(day: string, original?: Purchase) {
@@ -303,6 +326,14 @@ function generate(seed: number) {
       date(month - 24),
       date(monthIndex(prior.day) + pick(-1, 1)),
     )
+    if (prior.subscription && !roll(6)) {
+      add({
+        today,
+        prior: [prior],
+        next: { ...prior, spentCents: prior.spentCents + 1 },
+      })
+      return
+    }
     const next = roll(3)
       ? buy(day, prior)
       : { ...prior, day, kind: pick('other', 'streaming') }
@@ -317,6 +348,7 @@ function generate(seed: number) {
     add({ today, prior: [claim, claim], next: claim })
   }
   change()
+  probe()
   month++
   today = date(month)
   capture(today)
@@ -328,7 +360,11 @@ function generate(seed: number) {
   month++
   today = date(month)
   add({ today })
-  for (let i = 0; i < 4; i++) change()
+  probe()
+  for (let i = 0; i < 4; i++) {
+    change()
+    if (!roll(2)) probe()
+  }
   const pruned = history.live.filter((c) => monthIndex(c.day) <= month - 24)
   for (const c of history.live) {
     if (!c.subscription) continue
@@ -344,12 +380,14 @@ function generate(seed: number) {
   }
   today = pick(date(month, 0), date(month - 1))
   add({ today })
+  probe()
   change()
   month += 14 + roll(14)
   today = date(month)
   add({ today })
   change()
   change()
+  probe()
   return steps
 }
 

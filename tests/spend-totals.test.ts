@@ -293,6 +293,26 @@ describe('subscription order and retention', () => {
     })
   })
 
+  test('a second Undo across folds cannot refund a different pruned claim', () => {
+    const second = { ...january, sequence: 1 }
+    const later = { ...february, sequence: 2 }
+    const saved = fold(empty, [january, second, later])
+    const pruned = fold(saved, [], [], afterPruning)
+    expect(credits(pruned)).toEqual({ streaming: 500 })
+    const undone = fold(pruned, [], [january], afterPruning)
+    const reopened = fold(undone, [], [], afterPruning)
+    expect(credits(reopened)).toEqual({ streaming: 1500 })
+    expect(
+      foldTotals(reopened, { today: afterPruning, prior: [january] }),
+    ).toEqual({
+      ok: false,
+      problem: 'underflow',
+    })
+    expect(credits(fold(reopened, [], [second], afterPruning))).toEqual({
+      streaming: 2000,
+    })
+  })
+
   test('moving a pruned January purchase into February consumes its allowance once', () => {
     const subscription = {
       creditId: 'monthly',
