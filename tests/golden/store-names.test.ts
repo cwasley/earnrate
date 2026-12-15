@@ -50,9 +50,9 @@ const known: Case[] = [
   ['Cloudflare', 'software', 'cloudflare'],
   ['Namecheap', 'software', 'namecheap'],
   ['Replicate', 'software', 'replicate'],
-  ['dbrand', 'electronics', 'dbrand'],
-  ['Nomad Goods', 'electronics', 'nomad-goods'],
-  ['nomadgoods.com', 'electronics', 'nomad-goods'],
+  ['dbrand', 'online_retail', 'dbrand'],
+  ['Nomad Goods', 'online_retail', 'nomad-goods'],
+  ['nomadgoods.com', 'online_retail', 'nomad-goods'],
   ['B&H Photo', 'electronics', 'bh-photo'],
   ['B&H', 'electronics', 'bh-photo'],
   ['bhphotovideo.com', 'electronics', 'bh-photo'],
@@ -69,6 +69,13 @@ describe('store names earnrate knows', () => {
     const r = resolve(input)
     expect(r.category).toBe(category)
     if (id) expect(r.merchantId).toBe(id)
+  })
+
+  test.each(['dbrand', 'Nomad Goods'])('%s may post as electronics', (input) => {
+    expect(resolve(input)).toMatchObject({
+      channel: 'online',
+      ambiguity: { mayCodeAs: ['electronics'] },
+    })
   })
 
   // Names that start like a known store but are something else.

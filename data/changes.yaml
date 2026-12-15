@@ -15,6 +15,12 @@
       was: dining.fast_food
       now: dining
       summary: Joe & The Juice counts as a restaurant instead of fast food.
+    - cause: correction
+      merchants: [dbrand, nomad-goods]
+      field: category
+      was: electronics
+      now: online_retail
+      summary: dbrand and Nomad Goods count as online retail, with a note that they may post as electronics.
 
 - version: '2026.12.15'
   date: 2026-12-15

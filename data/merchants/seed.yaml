@@ -1384,17 +1384,17 @@
 - id: dbrand
   name: dbrand
   domains: [dbrand.com]
-  category: electronics
+  category: online_retail
   ambiguity:
-    may_code_as: [online_retail]
-    note: dbrand sells phone and laptop skins and cases online. It may not count as an electronics store, so check your statement before counting on an electronics bonus there.
+    may_code_as: [electronics]
+    note: dbrand sells phone and laptop skins and cases online. Your bank may classify it as an electronics store. Check your statement before counting on an online retail bonus.
 - id: nomad-goods
   name: Nomad Goods
   domains: [nomadgoods.com]
-  category: electronics
+  category: online_retail
   ambiguity:
-    may_code_as: [online_retail]
-    note: Nomad Goods sells phone cases and chargers online. It may not count as an electronics store, so check your statement before counting on an electronics bonus there.
+    may_code_as: [electronics]
+    note: Nomad Goods sells phone cases and chargers online. Your bank may classify it as an electronics store. Check your statement before counting on an online retail bonus.
 - { id: rei, name: REI, domains: [rei.com], category: sporting_goods }
 - {
     id: dicks-sporting-goods,
