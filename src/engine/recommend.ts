@@ -13,6 +13,7 @@ import type { Wallet, WalletCard } from '../schema/wallet.ts'
 import { behindPace, bonusStatus, type BonusStatus } from './bonus.ts'
 import { cardChecked } from './checked.ts'
 import {
+  capByKey,
   activationGroup,
   amountUpgrade,
   categoryMatches,
@@ -56,6 +57,7 @@ import {
   type Earning,
 } from './compare.ts'
 import {
+  PAYMENT_PHRASES,
   confidenceText,
   shopperAssumptions,
   amountUnknownText,
@@ -67,6 +69,7 @@ import {
   billerFeeText,
   bookedAsText,
   bookedDirectText,
+  CAP_PERIODS,
   CAP_ADJECTIVES,
   capSentence,
   categoryNote,
@@ -2563,10 +2566,47 @@ export function rowWording(
           merchantId: row.through?.merchantId ?? merchant.merchantId,
           category: merchant.category,
         })
+  const rule = card?.rules.find((r) => r.id === row.matchedRule)
+  const cap =
+    card && typeof rule?.cap === 'string' ? capByKey(card, rule.cap) : rule?.cap
+  const needs = rule?.requires
+  const member = needs?.membership ?? card?.requires_membership
+  const setup =
+    'conditions' in row
+      ? row.conditions
+      : [
+          needs?.activation ? 'Requires activation.' : null,
+          needs?.payment && `Pay ${PAYMENT_PHRASES[needs.payment]}.`,
+          member && `Requires ${membershipName(catalog, member)}.`,
+          cap &&
+            typeof cap !== 'string' &&
+            `Up to ${money(cap.amount)} of spending ${CAP_PERIODS[cap.period]}.`,
+          rule?.match.choice && row.reasoning[0],
+        ]
+  const site = row.through
+    ? travelSiteOf(catalog, row.through.merchantId)
+    : merchant.merchantId && travelSiteOf(catalog, merchant.merchantId)
+  const conditions = [
+    ...setup,
+    row.reminder,
+    rule?.channel &&
+      rule.channel !== 'any' &&
+      `Only${channelWhere(rule.channel)}.`,
+    rule?.min_amount && `Spend at least ${money(rule.min_amount)}.`,
+    rule?.valid_to && `Through ${shortDate(rule.valid_to)}.`,
+    rule?.note &&
+      !rule.match.choice &&
+      noteAtBooking(catalog, rule.note, site || null, !!row.reminder),
+    row.brandOnly && `Rewards spendable only at ${row.brandOnly.place}.`,
+    ...row.warnings,
+    ...(row.credit || card?.intro_rates.length || row.milestoneBonus
+      ? row.reasoning.slice(1)
+      : []),
+  ]
   return {
     rule: row.reasoning,
     evidence: quote ? { quote: quote.quote, url: quote.url } : null,
-    conditions: row.warnings,
+    conditions: [...new Set(conditions.filter((s): s is string => !!s))],
   }
 }
 
@@ -2623,6 +2663,23 @@ export function answerWording(
         [
           rec?.creditLead?.text ?? rec?.balance?.text,
           bonus?.lead,
+          answer.taxNet?.headline,
+          rec?.noneSpendable,
+          merchant.source === 'llm' &&
+            `Guess: ${categoryPhrase(catalog, merchant.category)}. Check your statement to confirm.`,
+          ...bookedThroughAssumptions(catalog, merchant),
+          ...answer.assumptions.filter(
+            (line) =>
+              line.startsWith('Assumes an online') ||
+              line.startsWith('Assumes an in-store'),
+          ),
+          ...answer.excluded.map(
+            (e) =>
+              `${e.checkoutLabel ?? shortCardName(e.cardName)}: ${e.reason}`,
+          ),
+          ...answer.protections.map((p) => p.text),
+          ...(rec?.ifEnrolled.map((e) => e.text) ?? []),
+          answer.categoryNote,
           ...conditions,
           ...answer.warnings,
           ...(answer.notes ?? []).slice(bonus ? 1 : 0),

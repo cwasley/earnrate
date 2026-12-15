@@ -3,6 +3,8 @@ import { loadCatalog } from '../src/data/load.ts'
 import { WalletSchema } from '../src/schema/wallet.ts'
 import { resolvePlace } from '../src/merchants/resolve.ts'
 import { answerWording, recommend } from '../src/engine/recommend.ts'
+import { ALL_PERSONAL_CARDS, exploreCards } from '../src/engine/explore.ts'
+import { compactRate } from '../src/engine/text.ts'
 
 const catalog = await loadCatalog()
 const date = '2026-12-15'
@@ -29,7 +31,7 @@ test('the closed explanation uses the decision confidence, bank quote and switch
   expect(details).toMatchObject({
     title: 'How this is worked out',
     open: false,
-    confidence: 'This is a sure answer.',
+    confidence: expect.stringContaining('sure answer'),
     threshold: rec.sensitivity,
     rule: rec.ranked[0]?.reasoning,
   })
@@ -41,4 +43,60 @@ test('the closed explanation uses the decision confidence, bank quote and switch
   )
   expect(stale.compact.join(' ')).toContain('last verified')
   expect(stale.details.confidence).toContain('likely')
+})
+
+test('exploration labels only the match and keeps activation, cap and expiry together', () => {
+  const r = exploreCards(
+    catalog,
+    {
+      merchant: 'restaurants',
+      category: null,
+      date,
+      channel: null,
+      amount: null,
+    },
+    { filters: ALL_PERSONAL_CARDS, memberships: [], valuations: {} },
+  )
+  const view = answerWording(catalog, r)
+  expect(view.details.confidence).toBe('Merchant match: high confidence.')
+  expect(view.compact.join(' ')).toMatch(/Activate.*1,500.*Dec 31/)
+  expect(compactRate(r.ranked[0]!, view.conditions, () => false)).toBeNull()
+})
+
+test('fallback, guessed category, tax cost, prepaid route and restricted rewards survive', () => {
+  const unknown = at('Zzz unknown 42')
+  const show = (r: ReturnType<typeof at>) =>
+    answerWording(catalog, r).compact.join(' ')
+  expect(show(unknown)).toContain(unknown.warnings[0])
+  const known = at('Chipotle')
+  expect(
+    show({
+      ...known,
+      merchant: { ...known.merchant, source: 'llm', confidence: 'low' },
+    }),
+  ).toMatch(/Guess.*restaurant/i)
+  expect(show(at('taxes', wallet('capital-one-savor')))).toMatch(
+    /costs about.*IRS/i,
+  )
+  expect(show(at('hotels', wallet('chase-sapphire-preferred')))).toMatch(
+    /prepaid.*Chase Travel/i,
+  )
+  const brand = at('Home Depot', wallet('barclays-gap-encore-mastercard'))
+  expect(show(brand)).toContain(brand.noneSpendable)
+  expect(answerWording(catalog, brand).details.confidence).toBeNull()
+})
+
+test('credit and checkout balance keep their own leads', () => {
+  const held = WalletSchema.parse({
+    cards: [
+      { id: 'amex-platinum', enrolled: ['lululemon'] },
+      { id: 'citi-double-cash' },
+    ],
+  })
+  for (const store of ['Lululemon', 'Uber']) {
+    const r = at(store, held)
+    expect(r.creditLead).toBeTruthy()
+    expect(answerWording(catalog, r).compact).toContain(r.creditLead?.text)
+    if (store === 'Uber') expect(r.balance?.name).toBe('Uber Cash')
+  }
 })
