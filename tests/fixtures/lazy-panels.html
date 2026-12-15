@@ -1,0 +1,60 @@
+<div data-slot="accordion">
+  <h3>
+    <button
+      type="button"
+      data-slot="accordion-trigger"
+      aria-expanded="false"
+      aria-controls="_R_1_"
+    >
+      <span data-slot="accordion-title">First benefit</span>
+    </button>
+  </h3>
+  <h3>
+    <button
+      type="button"
+      data-slot="accordion-trigger"
+      aria-expanded="false"
+      aria-controls="_R_2_"
+    >
+      <span data-slot="accordion-title">Second benefit</span>
+    </button>
+  </h3>
+</div>
+<div role="tablist">
+  <button
+    type="button"
+    role="tab"
+    aria-selected="false"
+    aria-controls="details"
+  >
+    Details
+  </button>
+</div>
+<div id="details" role="tabpanel" hidden></div>
+<button type="button" aria-controls="other" aria-expanded="false">
+  Other action
+</button>
+<script>
+  const unused = 'Expired promotion'
+  document.addEventListener('click', (event) => {
+    const button = event.target.closest('button')
+    const tab = button.role === 'tab'
+    button.setAttribute(tab ? 'aria-selected' : 'aria-expanded', 'true')
+    document.querySelector('section')?.remove()
+    const panel = tab
+      ? document.getElementById('details')
+      : document.createElement('section')
+    panel.hidden = false
+    panel.id = button.getAttribute('aria-controls')
+    panel.role = tab ? 'tabpanel' : 'region'
+    const content = button.innerText + ' content'
+    if (panel.id === '_R_1_') {
+      panel.style.height = '40px'
+      panel.innerHTML = ' <span hidden>Placeholder</span>'
+      setTimeout(() => {
+        panel.textContent = content
+      }, 150)
+    } else panel.textContent = content
+    if (!tab) button.after(panel)
+  })
+</script>
