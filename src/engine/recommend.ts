@@ -80,7 +80,7 @@ import {
   creditThenText,
   currencyName,
   brandOnlyBrand,
-  brandOnlyFigure,
+  brandOnlyPlace,
   NONE_SPENDABLE,
   brandOnlyShort,
   figureAside,
@@ -442,11 +442,13 @@ function balancesAt(
   })
 }
 
-// Where an entry's rewards can be spent when only at one brand, else null.
+// Where an entry's rewards can be spent when only at one brand, said short
+// ("Gap brands"), else null.
 const onlyAtWhere = (catalog: Catalog, entry: Entry) =>
   entry.valuation.onlyAt === null
     ? null
-    : brandOnlyWhere(catalog, entry.valuation.onlyAt)
+    : (brandOnlyPlace(catalog, entry.valuation.currency) ??
+      brandOnlyWhere(catalog, entry.valuation.onlyAt))
 
 function rankEntries(
   catalog: Catalog,
@@ -851,7 +853,7 @@ function reasoningFor(
   )
   const valued =
     valuation.onlyAt !== null
-      ? `, spendable only at ${brandOnlyWhere(catalog, valuation.onlyAt)}`
+      ? `, spendable only at ${brandOnlyPlace(catalog, currency) ?? brandOnlyWhere(catalog, valuation.onlyAt)}`
       : currency === 'cash'
         ? ''
         : `, ${pct(best.rate * valuation.centsPerUnit)} back at ${num(valuation.centsPerUnit)}¢ a point`
@@ -1190,10 +1192,9 @@ function toRanked(
       : {
           brandOnly: {
             where: brandOnlyWhere(catalog, valuation.onlyAt),
-            figure: brandOnlyFigure(
-              earnText(catalog, evaluation.best.rate, valuation.currency),
+            place:
+              brandOnlyPlace(catalog, valuation.currency) ??
               brandOnlyWhere(catalog, valuation.onlyAt),
-            ),
             short: brandOnlyShort(
               evaluation.best.rate,
               valuation.brandCents ?? 0,

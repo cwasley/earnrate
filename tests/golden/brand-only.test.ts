@@ -15,7 +15,7 @@ import {
 import { walletScore } from '../../src/engine/wallet-score.ts'
 import { formatCheatSheet } from '../../src/format/cheat-sheet.ts'
 import { formatRecommendation } from '../../src/format/recommendation.ts'
-import { NONE_SPENDABLE } from '../../src/engine/text.ts'
+import { brandOnlyHeadline, NONE_SPENDABLE } from '../../src/engine/text.ts'
 import { recommendationPhrases, sheetPhrases } from '../../src/mcp/phrases.ts'
 import { resolvePlace } from '../../src/merchants/resolve.ts'
 import type { Catalog } from '../../src/schema/catalog.ts'
@@ -146,7 +146,7 @@ describe('rewards spendable only at one brand count only on purchases there', ()
       expect(top?.effectiveReturnPct).toBe(0)
       expect(top?.brandOnly).toEqual({
         where: 'REI',
-        figure: '1.5x REI Co-op Mastercard rewards, spendable only at REI',
+        place: 'REI',
         short: '1.5% · REI only',
       })
       expect(top?.warnings).toEqual([])
@@ -217,9 +217,9 @@ describe('rewards spendable only at one brand count only on purchases there', ()
         [REI]:
           'Ordering online instead? REI Co-op Mastercard works there, with rewards spendable only at REI.',
         [TJX_MASTERCARD]:
-          'Ordering online instead? TJX Rewards Platinum Mastercard works there, with rewards spendable only at T.J. Maxx, Marshalls, HomeGoods, Sierra or Homesense.',
+          'Ordering online instead? TJX Rewards Platinum Mastercard works there, with rewards spendable only at TJX brands.',
         [GAP_MASTERCARD]:
-          'Ordering online instead? Gap Encore Mastercard works there, with rewards spendable only at Gap, Gap Factory, Old Navy, Banana Republic, Banana Republic Factory or Athleta.',
+          'Ordering online instead? Gap Encore Mastercard works there, with rewards spendable only at Gap brands.',
       }
       for (const [id, line] of Object.entries(lines)) {
         const { rec, text } = ask(wallet([id]), 'Costco')
@@ -287,8 +287,7 @@ describe('rewards spendable only at one brand count only on purchases there', ()
         away.ranked.find((r) => r.cardId === NORDSTROM_VISA)?.brandOnly,
       ).toEqual({
         where: 'Nordstrom or Nordstrom Rack',
-        figure:
-          '2x Nordy Club points, spendable only at Nordstrom or Nordstrom Rack',
+        place: 'Nordstrom brands',
         short: '2% · Nordstrom only',
       })
     },
@@ -526,6 +525,54 @@ describe('a wallet whose cards earn nothing spendable here gets no pick', () => 
       const text = formatCheatSheet(sheet, catalog)
       expect(text).toMatch(/Dining +none of your cards\n/)
       expect(text).not.toMatch(/Gap Encore Mastercard|TJX Rewards Platinum/)
+    },
+  )
+})
+
+describe('a brand-only card names its brand short in a headline, reason and callout', () => {
+  goldenTest(
+    "TJX Rewards beside a fee-charging cash card at a restaurant abroad: the pick's headline is 2% · TJX only, not every store",
+    () => {
+      const { rec, text } = ask(
+        wallet([TJX_MASTERCARD, ONE_PERCENT]),
+        'Restaurants',
+        null,
+        'FR',
+      )
+      expect(rec.decision?.cardId).toBe(TJX_MASTERCARD)
+      expect(text).toMatch(
+        /^Use TJX Rewards Platinum Mastercard: 2% · TJX only\. /m,
+      )
+      expect(text).not.toMatch(/T\.J\. Maxx/)
+      expect(recommendationPhrases(rec).decision?.returnText).toBe(
+        '2% · TJX only',
+      )
+      const pick = iosAnswer({
+        query: 'Restaurants',
+        wallet: { cards: [{ id: TJX_MASTERCARD }, { id: ONE_PERCENT }] },
+        abroad: true,
+        today: DATE,
+      }).pick
+      expect(pick?.detail).toBe('2% · TJX only')
+    },
+  )
+
+  goldenTest(
+    "the Gap card's headline is 1% · Gap only and its reason keeps its points but names Gap brands, not six stores",
+    () => {
+      const { rec } = ask(wallet([GAP_MASTERCARD, ONE_PERCENT]), 'Restaurants')
+      const gap = rec.ranked.find((r) => r.cardId === GAP_MASTERCARD)
+      expect(brandOnlyHeadline(0, gap?.brandOnly)).toBe('1% · Gap only')
+      expect(gap?.reasoning[0]).toBe(
+        '5x Gap Encore points, its everyday rate (no bonus here), spendable only at Gap brands.',
+      )
+      const tjx = ask(
+        wallet([TJX_MASTERCARD, ONE_PERCENT]),
+        'Restaurants',
+      ).rec.ranked.find((r) => r.cardId === TJX_MASTERCARD)
+      expect(tjx?.reasoning[0]).toMatch(
+        /^2x TJX Rewards points on restaurants and caterers, spendable only at TJX brands\./,
+      )
     },
   )
 })

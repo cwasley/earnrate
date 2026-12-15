@@ -9158,7 +9158,7 @@ function arrivalRate(
   place: MerchantResolution,
 ): string {
   const n = r.effectiveReturnPct
-  if (r.brandOnly && n >= -EPSILON) return r.brandOnly.figure
+  if (r.brandOnly && n >= -EPSILON) return r.brandOnly.short
   const back =
     n >= -EPSILON ? `${pct(Math.max(n, 0))} back` : returnFigure(n, true)
   const card = cardOf(r.cardId)

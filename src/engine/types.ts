@@ -120,10 +120,11 @@ export type RankedCard = {
   // the card's own travel site earns instead, when that's more.
   siteOption?: TravelSiteBooking & { effectiveReturnPct: number }
   // Rewards spendable only at one brand, on a purchase elsewhere: they
-  // count nothing toward the ranking. `figure` takes the place of the
-  // pick's "0% back": "1.5x REI Co-op Mastercard rewards, spendable only at
-  // REI"; `short` takes the place of a row's "0%", what they're worth at the brand: "1.5% · REI only".
-  brandOnly?: { where: string; figure: string; short: string }
+  // count nothing toward the ranking. `short` takes the place of the pick's
+  // and a row's "0%", what they're worth at the brand: "1.5% · REI only".
+  // `place` names the brand in a sentence ("Gap brands"); `where` lists
+  // every store, for the cheat sheet's footer only.
+  brandOnly?: { where: string; place: string; short: string }
 }
 
 export type TravelSiteBooking = {

@@ -144,9 +144,9 @@ const RankedCardSchema = z.object({
     effectiveReturnPct: z.number(),
   }).optional(),
   // Rewards spendable only at one brand, on a purchase elsewhere: they count
-  // nothing toward the ranking. Say `figure` in place of the 0% return.
+  // nothing toward the ranking. Say `short` in place of the 0% return.
   brandOnly: z
-    .object({ where: z.string(), figure: z.string(), short: z.string() })
+    .object({ where: z.string(), place: z.string(), short: z.string() })
     .optional(),
 })
 
