@@ -1,0 +1,345 @@
+import { readFileSync } from 'node:fs'
+import { expect, test, vi } from 'vitest'
+import {
+  cardFeeCheck,
+  feeCheckView as phoneView,
+  useCatalog,
+} from '../../ios/engine/entry.ts'
+import { additionText, additionTo } from '../../src/engine/card-vs-card.ts'
+import {
+  feeCheckBasis,
+  feeCheckView,
+  hasFeeCheck,
+  type FeeCheckBasis,
+  type FeeCheckView,
+} from '../../src/engine/fee-check.ts'
+import { yearTexts } from '../../src/engine/next-card-text.ts'
+import { renewalFee } from '../../src/engine/renewal.ts'
+import {
+  resolveSpendLines,
+  typicalSpendLines,
+  type SpendLine,
+} from '../../src/engine/simulate.ts'
+import { feeText, wholeDollars } from '../../src/engine/text.ts'
+import { feeBar, feeLegend } from '../../src/format/fee-bar.ts'
+import type { Catalog } from '../../src/schema/catalog.ts'
+import {
+  WalletCardSchema,
+  WalletSchema,
+  type Wallet,
+} from '../../src/schema/wallet.ts'
+
+type Scenario = {
+  cards: unknown[]
+  lines?: SpendLine[]
+  date?: string
+  invalid?: boolean
+  membership?: boolean
+  memberships?: string[]
+}
+const file = new URL('./fee-presentation.json', import.meta.url)
+const fixture = JSON.parse(readFileSync(file, 'utf8')) as {
+  catalog: Catalog
+  wallet: Wallet
+  date: string
+  cases: Record<string, Record<string, Scenario>>
+  results: Record<string, unknown>
+}
+const { catalog, wallet, date } = fixture
+useCatalog(catalog)
+
+type Selection = NonNullable<Parameters<typeof feeCheckView>[1]>
+let states: unknown[]
+vi.mock('preact/hooks', () => ({
+  useId: () => 'fee',
+  useMemo: (get: () => unknown) => get(),
+  useState: (initial: unknown) => [states.shift() ?? initial],
+}))
+vi.mock('../../site/app/QuickCards.tsx', () => ({ Check: () => null }))
+
+type Node = { type: string | ((props: Props) => Child); props: Props }
+type Child = Node | Child[] | string | number | boolean | null | undefined
+type Props = {
+  children?: Child
+  class?: string
+  'data-part'?: string
+  style?: { width: string }
+  'aria-label'?: string
+  'aria-pressed'?: boolean
+  checked?: boolean
+}
+const component = '../../site/rate/FeeCheck.tsx'
+const { FeeCheck } = (await import(component)) as {
+  FeeCheck: (props: { basis: FeeCheckBasis }) => Child
+}
+
+function checkRender(
+  basis: FeeCheckBasis,
+  selection: Selection,
+  v: FeeCheckView,
+  where: string,
+) {
+  states = [selection.level, selection.against, selection.picked]
+  const bars: string[] = []
+  const checked: boolean[] = []
+  const pressed: boolean[] = []
+  const blocks = new Map<string, string[]>()
+  function visit(node: Child): string {
+    if (Array.isArray(node)) return node.map(visit).join('')
+    if (node == null || typeof node === 'boolean') return ''
+    if (typeof node !== 'object') return String(node)
+    const { type, props } = node
+    if (typeof type === 'function') return visit(type(props))
+    if (props.checked !== undefined) checked.push(props.checked)
+    if (props['aria-pressed'] !== undefined) pressed.push(props['aria-pressed'])
+    const text = visit(props.children)
+    const key = props.class ?? type
+    const list = blocks.get(key) ?? []
+    list.push(text)
+    blocks.set(key, list)
+    if (props.style?.width)
+      bars.push(`${props['data-part'] ?? ''} ${props.style.width}`)
+    return text
+  }
+  const text = visit(FeeCheck({ basis })).replaceAll('‑', '-')
+  const bar = feeBar(v)
+  expect(bars, where).toEqual([
+    ...bar.earns.segments.map((s) => `${s.kind} ${String(s.width)}%`),
+    `fee ${String(bar.fee.width)}%`,
+  ])
+  expect(blocks.get('fee-result'), where).toEqual([
+    v.zero?.note ?? `${v.result} ${v.resultNote}`,
+  ])
+  expect(blocks.get('dd') ?? [], where).toEqual(
+    v.rows.items.map((r) => r.value),
+  )
+  expect(checked, where).toEqual([
+    ...(v.against?.options.map((o) => o.id === v.against?.selected) ?? []),
+    ...(v.tap?.options.map((o) => o.id === v.tap?.selected) ?? []),
+  ])
+  expect(pressed, where).toEqual(v.credits?.tiles.map((t) => t.picked) ?? [])
+  expect(blocks.get('credit-value') ?? [], where).toEqual(
+    v.credits?.tiles.flatMap((t) => (t.worth ? [t.worth] : [])) ?? [],
+  )
+  const required = [
+    ...(v.against?.options.map((o) => o.name) ?? []),
+    ...(v.tap?.options.map((o) => o.name) ?? []),
+    bar.earns.value,
+    bar.fee.value,
+    v.zero?.line,
+    v.ifMarkedLine,
+    v.breakEven,
+    v.tap?.short,
+    v.credits?.summary,
+    ...v.rows.items.flatMap((r) => [r.label, r.detail]),
+    ...v.counted,
+    ...(v.credits?.tiles.flatMap((t) => [t.name, t.worth, t.needs]) ?? []),
+    ...(v.notCounted?.shown ?? []),
+    ...(v.notCounted?.more ?? []),
+    ...feeLegend(v).map((l) => wholeDollars(l.value)),
+    ...v.parts.filter((p) => p.value > 0).map((p) => p.label),
+  ]
+  expect(
+    required.filter(
+      (line) => line && !text.includes(line.replaceAll('‑', '-')),
+    ),
+    where,
+  ).toEqual([])
+}
+
+// Each group is written in full on first use per product. A path refers to
+// that selection's identical group. Credit taps only list groups that differ
+// from the default at the same level and comparator.
+function groups(v: FeeCheckView, raw: object, spoken: string) {
+  const {
+    against,
+    tap,
+    rows,
+    counted,
+    said,
+    notCounted,
+    credits,
+    parts,
+    potential,
+    covered,
+    fee,
+    ifMarked,
+    ifMarkedLine,
+    ...result
+  } = v
+  const { earns, fee: cost } = feeBar(v)
+  return {
+    calculation: { raw, against, tap, rows },
+    notes: { counted, said, notCounted },
+    credits,
+    chart: {
+      covered,
+      fee,
+      parts: parts.map((p) => [p.kind, p.label, p.value]),
+      potential,
+      earns: [earns.label, earns.value],
+      segments: earns.segments.map((s) => [s.kind, s.width]),
+      cost: [cost.label, cost.value, cost.width],
+      spoken,
+    },
+    scenario: { ifMarked, ifMarkedLine },
+    result,
+  }
+}
+
+function capture(id: string, cases: Map<string, FeeCheckBasis | null>) {
+  const output: Record<string, unknown> = {}
+  const seen = new Map<string, string>()
+  for (const [name, basis] of cases) {
+    if (!basis) {
+      output[name] = null
+      continue
+    }
+    const { levels, counted, ...info } = basis
+    const views: Record<string, unknown> = {}
+    output[name] = { info, views }
+    const opened = feeCheckView(basis)
+    const picked =
+      opened.credits?.tiles.filter((t) => t.picked).map((t) => t.id) ?? []
+    const picks = new Map<string, string[] | undefined>([
+      ['default', undefined],
+    ])
+    for (const { id } of basis.credits) {
+      picks.set(
+        id,
+        picked.includes(id) ? picked.filter((p) => p !== id) : [...picked, id],
+      )
+    }
+    if (basis.credits.length > 1) {
+      picks.set('none', [])
+      picks.set(
+        'all',
+        basis.credits.map((t) => t.id),
+      )
+    }
+    for (const lv of levels) {
+      for (const against of ['baseline', 'cards'] as const) {
+        if (!lv[against]) continue
+        const defaults = new Map<string, string>()
+        for (const [choice, picked] of picks) {
+          const key = [against, lv.id, choice].join('/')
+          const selection = { against, level: lv.id, picked }
+          const v = feeCheckView(basis, selection)
+          const where = [id, name, key].join('/')
+          if (
+            choice === 'default' &&
+            lv.id === basis.tap.level &&
+            against === (basis.cards?.opens ? 'cards' : 'baseline')
+          )
+            expect(v, where).toEqual(opened)
+          checkRender(basis, selection, v, where)
+          const { spoken } = phoneView({ basis, ...selection })
+          const raw = { ...lv[against], perks: lv.perks }
+          const record: Record<string, unknown> = {}
+          for (const [group, fields] of Object.entries(
+            groups(v, raw, spoken),
+          )) {
+            const signature = group + JSON.stringify(fields)
+            if (defaults.get(group) === signature) continue
+            if (choice === 'default') defaults.set(group, signature)
+            const ref = seen.get(signature)
+            record[group] = ref ?? fields
+            if (!ref && fields !== null) seen.set(signature, name + '/' + key)
+          }
+          views[key] = record
+        }
+      }
+    }
+  }
+  return output
+}
+
+test('the fixed catalog includes every original fee product and both no-fee cases', () => {
+  expect(
+    catalog.cards.filter((card) => hasFeeCheck(catalog, card)),
+  ).toHaveLength(67)
+  expect(
+    catalog.cards
+      .filter((card) => hasFeeCheck(catalog, card) || fixture.cases[card.id])
+      .map((card) => card.id),
+  ).toEqual(Object.keys(fixture.results))
+})
+
+for (const card of catalog.cards) {
+  const { id } = card
+  const extra = fixture.cases[id] ?? {}
+  if (!hasFeeCheck(catalog, card) && !Object.keys(extra).length) continue
+  test(id, () => {
+    const held = WalletCardSchema.parse({ id })
+    const others = wallet.cards.filter((x) => x.id !== id)
+    const cases = new Map<string, FeeCheckBasis | null>()
+    if (hasFeeCheck(catalog, card)) {
+      cases.set('no wallet', feeCheckBasis(catalog, card, date))
+      cases.set(
+        'alone',
+        feeCheckBasis(catalog, card, date, {
+          wallet: { ...wallet, cards: [held] },
+        }),
+      )
+      cases.set(
+        'unheld',
+        feeCheckBasis(catalog, card, date, {
+          wallet: { ...wallet, cards: others },
+        }),
+      )
+      cases.set(
+        'held',
+        feeCheckBasis(catalog, card, date, {
+          wallet:
+            others.length === wallet.cards.length
+              ? { ...wallet, cards: [...others, held] }
+              : wallet,
+        }),
+      )
+    }
+    for (const [name, s] of Object.entries(extra)) {
+      const today = s.date ?? date
+      const saved = WalletSchema.parse({
+        cards: s.cards,
+        memberships: s.memberships ?? [],
+      })
+      const product = s.membership
+        ? { ...card, requires_membership: 'costco' }
+        : card
+      cases.set(
+        name,
+        s.invalid
+          ? cardFeeCheck({ id, today, wallet: saved }).basis
+          : feeCheckBasis(catalog, product, today, {
+              wallet: saved,
+              spending: s.lines
+                ? { lines: resolveSpendLines(catalog, s.lines), typical: false }
+                : null,
+            }),
+      )
+    }
+    const addition = additionTo(
+      catalog,
+      WalletSchema.parse({ cards: [{ id: 'citi-double-cash' }] }),
+      card,
+      typicalSpendLines(catalog),
+      date,
+    )
+    const renewal = renewalFee(card, { ...held, opened: '2025-12-12' }, date)
+    const annual = {
+      renewal,
+      fee: feeText({
+        annualFee: card.annual_fee ?? null,
+        firstYearFee: card.first_year_fee ?? null,
+      }),
+      addition,
+      words: addition
+        ? additionText(addition, 'your Double Cash', card.name)
+        : null,
+      years: addition?.plan
+        ? yearTexts(addition.plan.yearOne, addition.plan.yearTwo)
+        : null,
+    }
+    expect({ annual, ...capture(id, cases) }).toEqual(fixture.results[id])
+  })
+}
