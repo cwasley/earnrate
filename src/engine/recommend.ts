@@ -1,3 +1,8 @@
+import {
+  assessSettlement,
+  type AssessedRecommendation,
+  type Alternative,
+} from './settled.ts'
 import type { Exploration, ExploreEntry } from './explore.ts'
 import { supportingQuote } from './quotes.ts'
 import {
@@ -331,7 +336,10 @@ function compareEntries(a: Entry, b: Entry): number {
   return byEarning(earning(a), earning(b)) || a.card.id.localeCompare(b.card.id)
 }
 
+export type { Entry as RecommendationEntry }
+
 export type RecommendOptions = {
+  checkSettled?: boolean
   // Simulations and the cheat sheet rank by rates alone.
   credits?: boolean
   // The day asked, for a purchase dated ahead: whether its bonus is open for
@@ -1648,6 +1656,20 @@ export function recommend(
   catalog: Catalog,
   wallet: Wallet,
   asked: Purchase,
+  given: MerchantResolution | undefined,
+  options: RecommendOptions & { checkSettled: true },
+): AssessedRecommendation
+export function recommend(
+  catalog: Catalog,
+  wallet: Wallet,
+  asked: Purchase,
+  given?: MerchantResolution,
+  options?: RecommendOptions,
+): Recommendation
+export function recommend(
+  catalog: Catalog,
+  wallet: Wallet,
+  asked: Purchase,
   given: MerchantResolution = resolveMerchant(
     catalog,
     asked.merchant,
@@ -1668,6 +1690,7 @@ export function recommend(
   )
   if (categoryUnranked(catalog, merchant.category))
     return {
+      ...(options.checkSettled && { settled: false, conditions: [] }),
       decision: null,
       merchant,
       categoryNote: categoryNote(catalog, merchant.category),
@@ -1694,6 +1717,9 @@ export function recommend(
     merchant.category,
     options,
   )
+  const scenarios: Alternative[] | undefined = options.checkSettled
+    ? []
+    : undefined
   const winner = entries[0]
   const leads = creditLeads(entries, purchase, options)
   const leader = leads[0]
@@ -1858,6 +1884,7 @@ export function recommend(
       via.category,
       options,
     ).entries[0]
+    scenarios?.push({ merchant: via, assumed: false })
     if (alt && alt.effectiveReturnPct > winner.effectiveReturnPct + EPSILON) {
       notes.push(
         bookedAsText(
@@ -1890,6 +1917,7 @@ export function recommend(
       options,
     ).entries
     const best = there[0]
+    scenarios?.push({ merchant: other.merchant, assumed: true })
     const picked = there.find((e) => e.card.id === winner.card.id)
     const beats =
       best !== undefined &&
@@ -2402,7 +2430,7 @@ export function recommend(
     },
   )
 
-  return {
+  const result: Recommendation = {
     decision:
       chosen && top
         ? {
@@ -2461,6 +2489,19 @@ export function recommend(
     ...(activateFirst ? { activateFirst } : {}),
     ...(pickFirst ? { pickFirst } : {}),
   }
+  return scenarios
+    ? assessSettlement(result, {
+        catalog,
+        wallet,
+        purchase,
+        options,
+        entries,
+        given,
+        alternatives: scenarios,
+        recommend,
+        staleAfterDays: STALE_AFTER_DAYS,
+      })
+    : result
 }
 
 // A perk at this store (DashPass) that a held card gives only when it pays,
