@@ -170,3 +170,23 @@ test('compact answers keep the scope, refusal and booking terms or omit the rate
   expect(tax.figure).toMatch(/IRS/)
   expect(tax.scope).toBe('Your cards')
 })
+
+test('welcome bonus comparisons show the value at the brand', () => {
+  const held = WalletSchema.parse({
+    cards: [
+      { id: 'citi-double-cash' },
+      {
+        id: 'barclays-gap-encore-mastercard',
+        bonus: {
+          opened: '2026-10-15',
+          spent: 50,
+          spend: 500,
+          by: '2027-01-15',
+        },
+      },
+    ],
+  })
+  const view = answerWording(catalog, at('Home Depot', held))
+  expect(view.compact.join(' ')).toContain('2% vs. 1% · Gap only')
+  expect(view.details.bonus).toContain('2% vs. 1% · Gap only')
+})

@@ -2641,7 +2641,7 @@ function bonusWording(
   const value = b.value === null ? '' : `, worth about ${wholeDollars(b.value)}`
   const goal = `Spend ${money(b.remaining)} more by ${shortDate(b.deadline)} for the welcome bonus${value}.`
   const name = regular.checkoutLabel ?? shortCardName(regular.cardName)
-  const rates = `${name} at ${returnWords(regular.effectiveReturnPct)} vs. ${returnWords(pick.effectiveReturnPct)} here`
+  const rates = `${name} at ${rankedFigure(regular.effectiveReturnPct, regular.brandOnly)} vs. ${rankedFigure(pick.effectiveReturnPct, pick.brandOnly)} here`
   const same = pick.cardId === regular.cardId
   const tied =
     Math.abs(pick.effectiveReturnPct - regular.effectiveReturnPct) <= EPSILON
