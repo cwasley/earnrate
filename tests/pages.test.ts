@@ -184,7 +184,7 @@ describe('the built static pages', () => {
         .slice(1)
         .map((row) => [
           row.slice(0, row.indexOf('"')),
-          /· ((?:checked|offer seen on [^<]*? page) [A-Z][a-z]{2} \d+, \d{4})<\/span>/.exec(
+          /Offer checks<\/summary><p>((?:checked|offer seen on [^<]*? page) [A-Z][a-z]{2} \d+, \d{4})<\/p>/.exec(
             row,
           )?.[1],
         ]),
@@ -255,7 +255,7 @@ describe('the built static pages', () => {
     )
     const checked = page(outChecked, card.id)
     expect(checked).toContain(
-      `<details class="updated checked-on"><summary>Chase · Personal card · Checked on Chase's pages ${day}</summary><p>Automatic check: every quoted term is still on Chase's pages. Full review: ${shortDate(card.last_verified)}.</p></details>`,
+      `<details class="updated checked-on"><summary>Verification</summary><p>Checked on Chase's pages ${day}</p><p>Automatic check: every quoted term is still on Chase's pages. Full review: ${shortDate(card.last_verified)}.</p></details>`,
     )
     const stale = page(outChecked, STALE)
     expect(stale).not.toContain('checked-on')
@@ -277,6 +277,17 @@ describe('the built static pages', () => {
       expect(line).toMatch(
         / no public welcome offer on its bank's page\.<\/li>$/,
       )
+  })
+
+  test('ranking assumptions stay visible above closed evidence and travel limits precede the list', () => {
+    const best = readFileSync(path.join(out, 'best/costco.html'), 'utf8')
+    expect(best).toMatch(
+      /Assumes activation and unused caps[^]*<details class="fine"><summary>How these are ranked<\/summary>[^]*class="quotes"/,
+    )
+    const abroad = readFileSync(path.join(out, 'abroad.html'), 'utf8')
+    expect(abroad.split('<ol')[0]).toContain('Acceptance varies by network')
+    const offers = readFileSync(path.join(out, 'welcome-offers.html'), 'utf8')
+    expect(offers).toMatch(/most the bank shows[^]*<summary>Offer checks/)
   })
 
   test('pages about many cards say when they were checked and when they last changed', () => {

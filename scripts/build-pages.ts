@@ -90,7 +90,11 @@ import type { Card, Rule } from '../src/schema/card.ts'
 import { pairMemberRates } from '../src/engine/wallet-summary.ts'
 import type { Catalog } from '../src/schema/catalog.ts'
 import type { Merchant } from '../src/schema/merchant.ts'
-import { OFFERS_MAY_DIFFER, offerTerms } from '../src/engine/offers.ts'
+import {
+  APPLYING_AFFECTS_CREDIT,
+  OFFERS_MAY_DIFFER,
+  offerTerms,
+} from '../src/engine/offers.ts'
 import { repeatRuleText } from '../src/engine/repeat-bonus.ts'
 import { milestoneStarts, milestoneWhat } from '../src/engine/milestones.ts'
 import {
@@ -191,7 +195,7 @@ import {
   type CompareRow,
   type Comparison,
 } from './compare.ts'
-import { transferText } from '../src/engine/card-vs-card.ts'
+import { transferText, transferReversal } from '../src/engine/card-vs-card.ts'
 import {
   countsTravelSites,
   type Simulation,
@@ -214,7 +218,6 @@ const today = process.env.EARNRATE_PAGES_TODAY ?? localToday()
 const ctx = pageContext(catalog, { today, dataVersion })
 const { thisQuarter, dayWords, art, layout } = ctx
 const { ruleWhat, ruleWhatRaw, ruleConditions, evidenceFor, quoteHtml } = ctx
-const { exclusionLine } = ctx
 const { merchantName, readsOn } = ctx
 const {
   cards,
@@ -610,7 +613,7 @@ function sources(shown: ExploreEntry[]): string {
     .join('')
   return items === ''
     ? ''
-    : `<details class="fine section-fine"><summary>From the banks' terms</summary><ul class="quotes">${items}</ul></details>`
+    : `<h3>From the banks' terms</h3><ul class="quotes">${items}</ul>`
 }
 
 // A category page lists every store that usually counts as it, so it can
@@ -1017,13 +1020,13 @@ function renderPage(page: Page, all: Page[], r: Exploration): string {
   const body = only
     ? `
       <h1>${esc(heading)}</h1>
-      ${ctx.updatedHtml(updated, shownIds)}
       ${answer(page, r, shown)}
+      ${finePrint([ctx.updatedHtml(updated, shownIds)], 'Check dates')}
       ${related(page, all)}`
     : `
       <h1>${esc(heading)}</h1>
-      ${ctx.updatedHtml(updated, shownIds)}
       ${answer(page, r, shown)}
+      <p class="muted">Assumes activation and unused caps. Annual fees aren't subtracted.</p>
       ${pageActions([
         {
           when: ['none'],
@@ -1049,8 +1052,7 @@ function renderPage(page: Page, all: Page[], r: Exploration): string {
       ${hidden.length > 0 ? `<p class="muted">Not ranked: ${hidden.map((e) => esc(shortName(e.cardId))).join(', ')}, whose rate here isn't confirmed against the bank's terms yet.</p>` : ''}
       ${gotchas(r, page.merchant)}
       ${page.merchant ? howItCodes(ctx, page.merchant, categoryPageFor, r.categoryNote === null && r.merchant.source !== 'none' && shown.length > 0) : ''}
-      ${sources(shown)}
-      <p class="muted"><a href="/best/#how-ranked">How these are ranked</a></p>
+      ${finePrint([ctx.updatedHtml(updated, shownIds), `<p>Open personal cards are ranked with their best category picks and default point values. <a href="/best/#how-ranked">Full ranking method</a></p>`, sources(shown)], 'How these are ranked')}
       ${related(page, all)}
       ${definitions ? `<p>What counts as ${esc(definitions)} for each bank: <a href="/categories/${definitions}">their definitions, side by side</a>.</p>` : ''}`
   const jsonLd = {
@@ -1165,7 +1167,7 @@ function renderIndex(all: Page[]): string {
         .join('')}</div></details>
       ${filterScript()}
       <h2 id="how-ranked">How these are ranked</h2>
-      <p>Every open personal card, each set up at its best, with travel booked through its own travel site where that earns more. Annual fees aren't subtracted.</p>
+      <p>Assumes activation and unused caps. Travel is booked through each card’s own site where that earns more. Annual fees aren't subtracted.</p>
       <details class="fine"><summary>Fine print</summary><p>Each page ranks every personal card earnrate tracks that's open to new applicants, each set up at its best for that purchase: the right bonus-category pick, any activation done, and no spending cap used up yet. For a kind of travel (flights, hotels, car rentals, cruises), each card's rate through its own travel site counts where it earns more than booking direct, and the card's line says which site; a named airline, hotel or rental company is ranked booked direct. Where a business card earns more than all of them, the page names it on a line of its own. Points are counted at what each program's points are worth as cash or travel credit (1¢ for most); transferring them to airlines or hotels can be worth more. Annual fees aren't subtracted; to weigh them against your own spending, see <a href="/#spending">Best setups</a>.</p></details>`
   return layout({
     title: fitTitle(['Best credit card for every store and category']),
@@ -1213,8 +1215,7 @@ function ruleRow(
   rule: Card['rules'][number] & { ids?: string[] },
   omit: RuleOmit,
 ) {
-  const excluded = exclusionLine(rule)
-  const lines = ruleConditions(card, rule, omit).filter((l) => l !== excluded)
+  const lines = ruleConditions(card, rule, omit)
   const short = shortNote(rule.note)
   // A long list of stores of one kind is titled by the kind ("Select
   // streaming services"), with every store named in the fine print.
@@ -1224,7 +1225,6 @@ function ruleRow(
     [
       title === every ? '' : `<p class="muted">${esc(every)}.</p>`,
       rule.note && !short ? `<p class="muted">${esc(rule.note)}</p>` : '',
-      excluded ? `<p class="muted">${esc(excluded)}.</p>` : '',
       ...(rule.ids ?? [rule.id]).map((id) => evidenceFor(card, id)),
     ],
   )}</div></li>`
@@ -1505,27 +1505,25 @@ function foreignFeeSection(card: Card): string {
   return `<h2>Paying abroad</h2><dl class="facts"><div><dt>Foreign transaction fee</dt><dd>${esc(feeValue)}</dd></div>${homeOnly.join('')}</dl>${finePrint([`<p>${esc(foreignFeeText(fee))}. ${esc(using)}</p>`, evidenceFor(card, 'foreign_transaction_fee')])}<p><a href="${ABROAD_PATH}">${esc(ABROAD_NAME)}, ranked</a></p>`
 }
 
-// A card page's line under its name: issuer and kind, then when it was last
-// checked; after a source check, how it was checked and its full review are
-// behind a tap.
 function checkedHead(card: Card, lead: string): string {
-  const line = `${lead} · ${ctx.checkedLine(card)}`
-  return ctx.cardChecked(card).by === 'review'
-    ? `<p class="updated">${esc(line)}</p>`
-    : `<details class="updated checked-on"><summary>${esc(line)}</summary><p>${esc(ctx.checkedDetail(card))}</p></details>`
+  const check = `<p>${esc(ctx.checkedLine(card))}</p>`
+  const detail =
+    ctx.cardChecked(card).by === 'review'
+      ? finePrint([check], 'Verification')
+      : `<details class="updated checked-on"><summary>Verification</summary>${check}<p>${esc(ctx.checkedDetail(card))}</p></details>`
+  return `<p class="updated">${esc(lead)}</p>${detail}`
 }
 
 function offerText(card: Card): string {
   const o = card.welcome_offer
-  const history = offerHistorySection(ctx, card)
+  const history = finePrint([offerHistorySection(ctx, card)], 'Past offers')
   if (!o || !inEffect(o, today)) return history
-  const offer = `${esc(offerTerms(o, currencyName(catalog, card.currency)))}${o.valid_to ? `, through ${esc(shortDate(o.valid_to))}` : ''}, ${esc(ctx.offerSeen(card))}.`
-  // Who can get it is fine print: the offer line says what it is.
+  const offer = `${esc(offerTerms(o, currencyName(catalog, card.currency)))}${o.valid_to ? `, through ${esc(shortDate(o.valid_to))}` : ''}.`
   const tip = notifyTip(
     "Safari's Notify Me (in the page menu) can tell you when this offer changes.",
   )
   const again = `<p><b>Can you get it again?</b> ${esc(repeatRuleText(catalog, card))} <a href="/bonus-rules">Every card's rule</a></p>${o.repeat ? finePrint([evidenceFor(card, 'repeat')], "The bank's words") : ''}<p><a href="${WELCOME_OFFERS}">Every card's welcome offer, ranked</a></p>`
-  return `<h2>Public welcome offer</h2><p>${offer} ${esc(OFFERS_MAY_DIFFER)}</p>${tip}${again}${o.note ? finePrint([`<p>${esc(o.note)}</p>`], 'Who can get it') : ''}${history}`
+  return `<h2>Public welcome offer</h2><p>${offer} ${esc(OFFERS_MAY_DIFFER)} ${esc(APPLYING_AFFECTS_CREDIT)}</p>${tip}${again}${o.note ? `<p>${esc(o.note)}</p>` : ''}${finePrint([`<p>${esc(ctx.offerSeen(card))}.</p>`], 'Offer checks')}${history}`
 }
 
 function placements(
@@ -1946,10 +1944,10 @@ function rankSection(
         }</p>`
       : `${placementGroups(where, all)}${flatText !== '' ? `<p>${flatText}</p>` : ''}`
   if (!gains || cents === undefined)
-    return `<h2>Where it ranks</h2>${intro}${atDefault}`
+    return `<h2>Where it ranks</h2><p class="muted">Assumes activation and unused caps. Annual fees aren't subtracted.</p>${intro}${atDefault}`
   const option = (value: string, label: string, checked: boolean) =>
     `<label><input type="radio" name="rank-value" value="${value}"${checked ? ' checked' : ''} />${esc(label)}</label>`
-  return `<h2>Where it ranks</h2>${intro}<div class="ranks"><div class="seg" role="radiogroup" aria-label="Count points at">${option('default', `Points at ${num(defaultCents)}¢`, true)}${option('transfer', `If you transfer (${num(cents)}¢)`, false)}</div><div class="rank-view" data-view="default">${atDefault}</div><div class="rank-view" data-view="transfer"><p class="muted">${esc(program)} at ${num(cents)}¢ each, what transferring them to airlines and hotels can be worth, with other Amex and Chase points counted the same way.</p>${placementGroups(moved, all)}</div></div>`
+  return `<h2>Where it ranks</h2><p class="muted">Assumes activation and unused caps. Annual fees aren't subtracted.</p>${intro}<div class="ranks"><div class="seg" role="radiogroup" aria-label="Count points at">${option('default', `Points at ${num(defaultCents)}¢`, true)}${option('transfer', `If you transfer (${num(cents)}¢)`, false)}</div><div class="rank-view" data-view="default">${atDefault}</div><div class="rank-view" data-view="transfer"><p class="muted">${esc(program)} at ${num(cents)}¢ each, what transferring them to airlines and hotels can be worth, with other Amex and Chase points counted the same way.</p>${placementGroups(moved, all)}</div></div>`
 }
 
 // What a visitor does next from a card page, by what their browser has
@@ -2177,11 +2175,11 @@ function renderCard(
       ${yearlyPointsSection(card)}
       ${foreignFeeSection(card)}
       ${offerText(card)}
-      ${recentChangesSection(ctx, releases, card.id)}
+      ${finePrint([recentChangesSection(ctx, releases, card.id)], 'Recent changes')}
       ${comparedWith(card, comparisons)}
-      <h2>Sources</h2>
+      <details class="fine"><summary>Sources and ranking method</summary>
       <ul>${card.source_urls.map((u) => `<li><a href="${esc(u)}" rel="nofollow noopener">${esc(hostname(u) + new URL(u).pathname)}</a></li>`).join('')}</ul>
-      <p class="muted">Rankings compare ${card.business ? 'business' : 'personal'} cards, each set up at its best for the purchase, with points at earnrate's default value.</p>`
+      <p class="muted">Rankings compare ${card.business ? 'business' : 'personal'} cards, each set up at its best for the purchase, with points at earnrate's default value.</p></details>`
   const jsonLd = {
     '@context': 'https://schema.org',
     '@type': 'CreditCard',
@@ -2324,7 +2322,9 @@ function compareAnswer(c: Comparison): string {
       ? `At typical U.S. spending${at}, the ${n(x)} and the ${n(y)} come out even.`
       : `At typical U.S. spending${at}, the <strong>${n(win)}</strong> nets ${wholeDollars(Math.abs(g))} a year more.`
   }
-  const lead = sentence([x.sim.net, y.sim.net], '')
+  const reversal = transferReversal(c, shortName)
+  const lead =
+    sentence([x.sim.net, y.sim.net], '') + (reversal ? ' ' + esc(reversal) : '')
   const tiles = (nets: [number, number]) => {
     const g = Math.round(nets[0]) - Math.round(nets[1])
     const costs = nets.some((v) => Math.round(v) < 0)
@@ -2486,7 +2486,7 @@ function compareBasis(c: Comparison): string {
       .filter((l) => countsTravelSites(catalog, l))
       .map((l) => l.label),
   )
-  return `<details class="fine section-fine"><summary>How this is worked out</summary><p>${compareVerdict(c)}${transferText(
+  return `<details class="fine section-fine"><summary>How this is worked out</summary><p>${esc(compareDates(c))}</p><p>${compareVerdict(c)}${transferText(
     catalog,
     c,
     {
@@ -2530,6 +2530,7 @@ function rateCell(cell: CompareCell, win: boolean): string {
         null,
       )
     : []
+  if (win && cap.length) lines.push('Capped')
   if (unverifiedEntry(e)) lines.push('Not yet confirmed')
   return `<td${win ? ' class="win"' : ''}><span class="rate">${pct(e.effectiveReturnPct)}</span>${win ? '<span class="visually-hidden"> (earns more)</span>' : ''}${lines.length > 0 ? `<span class="cell-note">${lines.map(esc).join('. ')}</span>` : ''}${cap.length > 0 ? `<details class="fine cell-fine"><summary>Cap</summary><span class="cell-note">${cap.map(esc).join('. ')}</span></details>` : ''}</td>`
 }
@@ -2678,9 +2679,9 @@ function compareOffers(c: Comparison): string {
     const name = `<strong>${esc(shortName(card.id))}:</strong>`
     if (!o || !inEffect(o, today))
       return `<li>${name} no public welcome offer on its bank's page.</li>`
-    return `<li>${name} ${esc(offerTerms(o, currencyName(catalog, card.currency)))}${o.valid_to ? `, through ${esc(shortDate(o.valid_to))}` : ''}, ${esc(ctx.offerSeen(card))}.</li>`
+    return `<li>${name} ${esc(offerTerms(o, currencyName(catalog, card.currency)))}${o.valid_to ? `, through ${esc(shortDate(o.valid_to))}` : ''}. ${esc(repeatRuleText(catalog, card))}${o.note ? ' ' + esc(o.note) : ''}${finePrint([`<p>${esc(ctx.offerSeen(card))}.</p>`], 'Offer checks')}</li>`
   })
-  return `<h2>Public welcome offers</h2><ul>${items.join('')}</ul><p class="muted">${esc(OFFERS_MAY_DIFFER)}</p>`
+  return `<h2>Public welcome offers</h2><ul>${items.join('')}</ul><p class="muted">${esc(OFFERS_MAY_DIFFER)} ${esc(APPLYING_AFFECTS_CREDIT)}</p>`
 }
 
 function compareQuotes(c: Comparison): string {
@@ -2763,7 +2764,7 @@ function renderCompare(c: Comparison): string {
   const body = `
       <div class="vs-head">${art(c.a.id, 96)}<span class="vs">vs</span>${art(c.b.id, 96)}</div>
       <h1>${esc(na)} vs ${esc(nb)}</h1>
-      <p class="updated">${esc(compareDates(c))} · ${esc(c.a.issuer === c.b.issuer ? issuerName(c.a.issuer) : `${issuerName(c.a.issuer)} and ${issuerName(c.b.issuer)}`)} · ${c.a.business ? 'Business cards' : 'Personal cards'}</p>
+      <p class="updated">${esc(c.a.issuer === c.b.issuer ? issuerName(c.a.issuer) : `${issuerName(c.a.issuer)} and ${issuerName(c.b.issuer)}`)} · ${c.a.business ? 'Business cards' : 'Personal cards'}</p>
       ${compareAnswer(c)}
       ${pageActions([
         {

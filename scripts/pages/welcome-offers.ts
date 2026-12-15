@@ -3,6 +3,7 @@
 // for what a planned amount of spending unlocks and which card to open
 // first. The life-event pages (life-events.ts) share the picker, the
 // ordering notes and the offer rows.
+import { membershipName } from '../../src/engine/memberships.ts'
 import { repeatRuleParts } from '../../src/engine/repeat-bonus.ts'
 import {
   APPLYING_AFFECTS_CREDIT,
@@ -55,12 +56,25 @@ const termsOf = (ctx: PageContext, o: RankedOffer) =>
   offerShortTerms(o, currencyName(ctx.catalog, o.currency))
 
 const publicTerms = (ctx: PageContext, o: RankedOffer) =>
-  `Public offer of ${termsOf(ctx, o).replace(/^Up to/, 'up to')}`
+  `Public offer of ${termsOf(ctx, o).replace(/^Up to/, 'up to')}${o.validTo ? ', through ' + shortDate(o.validTo) : ''}`
 
-// One ranked offer: its first-year value on the right, its terms and fees
-// under the name, and who can get it again one tap away.
-// "checked Nov 4, 2026" (the review), or after a source check saw the offer
-// "offer seen on Chase's page Dec 4, 2026".
+function eligibility(ctx: PageContext, o: RankedOffer) {
+  const card = ctx.cards.get(o.cardId)
+  const repeat = card && repeatRuleParts(ctx.catalog, card).sentence
+  return [
+    o.varies
+      ? 'Offers vary by person, and this is the most the bank shows.'
+      : '',
+    o.membership
+      ? `Requires ${esc(membershipName(ctx.catalog, o.membership))}.`
+      : '',
+    o.note ? esc(o.note) : '',
+    `<a href="/bonus-rules">${esc(BONUS_RULES_COLUMN)}</a> ${esc(repeat ?? 'Not stated')}`,
+  ]
+    .filter(Boolean)
+    .join(' ')
+}
+
 const rowDate = (ctx: PageContext, o: RankedOffer) => {
   const card = ctx.cards.get(o.cardId)
   return o.checked !== undefined &&
@@ -76,27 +90,13 @@ const rowDate = (ctx: PageContext, o: RankedOffer) => {
 }
 
 export function offerRow(ctx: PageContext, o: RankedOffer, rank: number) {
-  const card = ctx.cards.get(o.cardId)
-  const repeat = card
-    ? (repeatRuleParts(ctx.catalog, card).label ?? 'Not stated')
-    : 'Not stated'
-  const details = [
-    o.varies
-      ? 'Offers vary by person, and this is the most the bank shows.'
-      : null,
-    o.offerHigh?.text ?? null,
-    o.note,
-  ].filter((d) => d !== null)
+  const details = [rowDate(ctx, o), ...(o.offerHigh ? [o.offerHigh.text] : [])]
   const lines = [
     esc(worthText(o)),
     esc(ctx.feeLabel(o.cardId)),
-    `<a href="/bonus-rules">${esc(BONUS_RULES_COLUMN)}</a> ${esc(repeat)}`,
+    eligibility(ctx, o),
   ]
-  return `<li data-anchor="${esc(o.cardId)}"><span class="rank">${String(rank)}</span>${ctx.art(o.cardId)}<div><span class="row-head"><a class="row-link" href="/cards/${esc(o.cardId)}">${esc(ctx.shortName(o.cardId))}</a> <span class="rate">${yearFigureHtml(o.firstYearValue)}</span></span><span class="muted row-note">${esc(publicTerms(ctx, o))} · ${esc(rowDate(ctx, o))}</span><ul>${lines.map((l) => `<li>${l}</li>`).join('')}</ul>${
-    details.length === 0
-      ? ''
-      : `<details class="fine"><summary>About this offer</summary>${details.map((d) => `<p>${esc(d)}</p>`).join('')}</details>`
-  }</div></li>`
+  return `<li data-anchor="${esc(o.cardId)}"><span class="rank">${String(rank)}</span>${ctx.art(o.cardId)}<div><span class="row-head"><a class="row-link" href="/cards/${esc(o.cardId)}">${esc(ctx.shortName(o.cardId))}</a> <span class="rate">${yearFigureHtml(o.firstYearValue)}</span></span><span class="muted row-note">${esc(publicTerms(ctx, o))}</span><ul>${lines.map((l) => `<li>${l}</li>`).join('')}</ul>${finePrint(details.map((d) => `<p>${esc(d)}</p>`).join(''), 'Offer checks')}</div></li>`
 }
 
 function offerList(ctx: PageContext, offers: RankedOffer[]): string {
@@ -144,7 +144,7 @@ function pickRow(
 ): string {
   const after = cost?.(o, kind)
   const value = after?.net ?? o.firstYearValue
-  return `<li data-kind="${kind}" data-card="${esc(o.cardId)}" data-unlocks="${unlockedAt(o).join(' ')}" hidden><div><span class="row-head"><a class="row-link" href="/cards/${esc(o.cardId)}">${esc(ctx.shortName(o.cardId))}</a> <span class="rate">${yearFigureHtml(value)}</span></span><span class="muted row-note">${esc(publicTerms(ctx, o))}. ${esc(worthAfterFee(o))}.${after ? ` ${esc(after.text)}` : ''}</span></div></li>`
+  return `<li data-kind="${kind}" data-card="${esc(o.cardId)}" data-unlocks="${unlockedAt(o).join(' ')}" hidden><div><span class="row-head"><a class="row-link" href="/cards/${esc(o.cardId)}">${esc(ctx.shortName(o.cardId))}</a> <span class="rate">${yearFigureHtml(value)}</span></span><span class="muted row-note">${esc(publicTerms(ctx, o))}. ${esc(worthAfterFee(o))}.${after ? ` ${esc(after.text)}` : ''} ${eligibility(ctx, o)}</span></div></li>`
 }
 
 const byValue = (kind: OfferKind, offers: RankedOffer[], cost?: OfferCost) =>
@@ -302,15 +302,15 @@ export function welcomeOffersHub(
   const answer =
     top === undefined
       ? ''
-      : `<p class="answer">The <strong>${esc(name(top))}</strong> has the public offer worth the most in its first year: ${esc(offerTerms(top, currencyName(ctx.catalog, top.currency)).replace(/^Up to/, 'up to'))}, ${esc(wholeDollars(top.bonusValue))} at earnrate's default point values${(top.firstYearFee ?? 0) > 0 ? ` and ${esc(wholeDollars(top.firstYearValue))} after its ${esc(wholeDollars(top.firstYearFee ?? 0))} first-year fee` : ''}.${
+      : `<p class="answer">The <strong>${esc(name(top))}</strong> has the public offer worth the most in its first year: ${esc(offerTerms(top, currencyName(ctx.catalog, top.currency)).replace(/^Up to/, 'up to'))}, ${esc(wholeDollars(top.bonusValue))} at earnrate's default point values${(top.firstYearFee ?? 0) > 0 ? ` and ${yearFigureHtml(top.firstYearValue)} after its ${esc(wholeDollars(top.firstYearFee ?? 0))} first-year fee` : ''}.${
           noFee !== undefined && noFee !== top
-            ? ` With no fee the first year, the <strong>${esc(name(noFee))}</strong> leads at ${esc(wholeDollars(noFee.firstYearValue))}.`
+            ? ` With no fee the first year, the <strong>${esc(name(noFee))}</strong> leads at ${yearFigureHtml(noFee.firstYearValue)}.`
             : ''
         }</p>`
   // The two leaders as tiles: the most in the first year, and the most with
   // no fee the first year.
   const leaderTile = (o: RankedOffer, name: string, ahead: boolean) =>
-    `<div${ahead ? ' class="ahead"' : ''}><span class="tile-name">${esc(name)}</span><span class="tile-num">${esc(wholeDollars(o.firstYearValue))}</span><span class="muted">ahead the first year</span><a href="/cards/${esc(o.cardId)}">${esc(ctx.shortName(o.cardId))}</a><span class="muted">${esc(termsOf(ctx, o))}</span></div>`
+    `<div${ahead ? ' class="ahead"' : ''}><span class="tile-name">${esc(name)}</span><span class="tile-num">${yearFigureHtml(o.firstYearValue)}</span><span class="muted">after the first year’s fee</span><a href="/cards/${esc(o.cardId)}">${esc(ctx.shortName(o.cardId))}</a><span class="muted">${esc(publicTerms(ctx, o))}. ${eligibility(ctx, o)}</span></div>`
   const tiles =
     top === undefined
       ? ''
@@ -329,14 +329,13 @@ export function welcomeOffersHub(
   ])
   const body = `
       <h1>Best credit card welcome offers</h1>
-      ${ctx.updatedHtml(
+      ${tiles}
+      <p>Ranked on what each bonus is worth, less the first year's fee. ${esc(OFFERS_MAY_DIFFER)} ${esc(APPLYING_AFFECTS_CREDIT)}</p>
+      <details class="fine"><summary>How this is worked out</summary>${ctx.updatedHtml(
         lastmod,
         [...personal, ...business].map((o) => o.cardId),
         'offers',
-      )}
-      ${tiles}
-      <p>Ranked on what each bonus is worth, less the first year's fee. ${esc(OFFERS_MAY_DIFFER)} ${esc(APPLYING_AFFECTS_CREDIT)}</p>
-      <details class="fine"><summary>How this is worked out</summary>${answer}<p>Each offer is ranked on what its bonus is worth at earnrate's default point values, less the first year's annual fee.</p><p>Statement credits and what a card earns after the bonus aren't counted here; each card's page has them. Each row gives the point value it uses, and Amex and Chase points also at what transferring them to airlines and hotels can be worth.</p></details>
+      )}${answer}<p>Each offer is ranked on what its bonus is worth at earnrate's default point values, less the first year's annual fee.</p><p>Statement credits and what a card earns after the bonus aren't counted here; each card's page has them. Each row gives the point value it uses, and Amex and Chase points also at what transferring them to airlines and hotels can be worth.</p></details>
       ${offerPicker(ctx, offers, {
         heading: 'What a big purchase unlocks',
         lead: 'Tap about how much you plan to put on a new card, and over how many months.',

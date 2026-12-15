@@ -230,11 +230,10 @@ export function abroadPage(ctx: PageContext, lastmod: string): GeneratedPage {
   ])
   const body = `
       <h1>${esc(ABROAD_NAME)}</h1>
-      <p class="updated">Updated ${esc(ctx.dayWords(lastmod))}</p>
-      <p>Personal cards with no foreign transaction fee, ranked by what each earns abroad outside its bonus categories.</p>
+      <p>Personal cards with no foreign transaction fee, ranked on everyday spending after foreign fees. U.S.-only bonuses don’t apply. Acceptance varies by network. A second card on the same network may be refused too.</p>
       ${tiles}
       ${ranking}
-      <details class="fine"><summary>How this is worked out</summary><p>From each bank's terms, on a purchase outside the U.S. that isn't in a bonus category. Points are counted at earnrate's default values. Each row names the card's network; earnrate has no data on where each network is taken abroad.</p>${storeOnly.length === 0 ? '' : `<p>Not counted: ${esc(listed(storeOnly.map((c) => shortName(c.id))))}, which work only at their own store.</p>`}</details>
+      <details class="fine"><summary>How this is worked out</summary><p class="updated">Updated ${esc(ctx.dayWords(lastmod))}</p><p>From each bank's terms, on a purchase outside the U.S. that isn't in a bonus category. Points are counted at earnrate's default values. Each row names the card's network; earnrate has no data on where each network is taken abroad.</p>${storeOnly.length === 0 ? '' : `<p>Not counted: ${esc(listed(storeOnly.map((c) => shortName(c.id))))}, which work only at their own store.</p>`}</details>
       ${members}
       ${businessLine}
       <h2>Top three by kind of purchase</h2>
@@ -252,7 +251,8 @@ export function abroadPage(ctx: PageContext, lastmod: string): GeneratedPage {
       <ul>${away.map(({ card: c, rules }) => ruleLine(c, rules)).join('')}</ul>`
       }
       <h2>Cards that charge a foreign transaction fee</h2>
-      <details class="all-cats"><summary>All ${String(charging.length)}, with what each nets abroad</summary>${feeTable}<details class="fine"><summary>Fine print</summary><p>Abroad, earnrate takes the fee off what the card earns.${unknown.length > 0 ? ` Where the bank's pages don't state a fee, earnrate counts the usual 3% until they do.` : ''}</p></details></details>
+      <details class="all-cats"><summary>All ${String(charging.length)}, with what each nets abroad</summary>${feeTable}</details>
+      <p>Abroad, earnrate takes the fee off what the card earns.${unknown.length > 0 ? ` Where the bank's pages don't state a fee, earnrate counts the usual 3% until they do.` : ''}</p>
       <p>One store? Tick “${esc(ABROAD_LABEL)}” in the <a href="/#best">card comparison</a>.</p>`
   return {
     file: 'abroad.html',
