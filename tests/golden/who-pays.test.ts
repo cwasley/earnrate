@@ -810,3 +810,29 @@ test('an unconfirmed online shopping choice can win at Best Buy through PayPal',
     evidence: { option: 'online-shopping', intro: false },
   })
 })
+
+test('Petco defaults to the store but its website can reverse who pays', () => {
+  const saved = WalletSchema.parse({
+    cards: [
+      {
+        id: 'amex-blue-cash-everyday',
+        cap_usage: { 'us-online-retail': { period: '2026', spent: 0 } },
+      },
+    ],
+  })
+  const at = (channel: Purchase['channel']) =>
+    compare(bill('Petco', { channel }), saved, [active])
+  expect(at('in_store').outcome).toBe('other')
+  expect(at('online').outcome).toBe('local')
+  expect(compare(bill('petco.com'), saved, [active]).outcome).toBe('local')
+  expectConditional(at(null), 'channel')
+})
+
+test('Costco online can admit a Mastercard excluded at the register', () => {
+  const cards = { ...temporary([preferred, double]), valuations: { UR: 1 } }
+  expect(compare(bill('Costco in store'), cards, [active]).outcome).toBe(
+    'other',
+  )
+  expect(compare(bill('costco.com'), cards, [active]).outcome).toBe('either')
+  expectConditional(compare(bill('Costco'), cards, [active]), 'channel')
+})

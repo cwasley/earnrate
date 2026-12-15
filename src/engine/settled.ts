@@ -268,23 +268,48 @@ function purchaseVariants(
       })
     }
   const channels: Variant[] = []
-  if (!purchase.channel && !merchant.channel && purchase.payment !== 'paypal')
-    for (const channel of ['online', 'in_store'] as const)
+  const assumedStore =
+    merchant.channel === 'in_store' && merchant.merchantId !== null
+  if (
+    !purchase.channel &&
+    (assumedStore || (!merchant.channel && purchase.payment !== 'paypal'))
+  )
+    for (const channel of ['online', 'in_store'] as const) {
+      if (merchant.channel === channel) continue
       channels.push({
-        apply: (s) =>
-          s.merchant.channel || s.purchase.payment === 'paypal'
-            ? s
-            : {
-                ...s,
-                merchant: { ...s.merchant, channel },
-                purchase: { ...s.purchase, channel },
-              },
+        apply: (s) => {
+          if (
+            s.merchant.channel === 'online' ||
+            (s.purchase.payment === 'paypal' && !assumedStore)
+          )
+            return s
+          const at = s.merchant.merchantId
+            ? resolveMerchantById(catalog, s.merchant.merchantId, channel)
+            : null
+          // Alternate coding overrides the channel's category, not its networks.
+          const coded =
+            merchant.ambiguity &&
+            s.merchant.ambiguity === null &&
+            merchant.merchantId === s.merchant.merchantId
+          return {
+            ...s,
+            merchant: {
+              ...s.merchant,
+              channel,
+              ...(at && { accepts: at.accepts }),
+              ...(at &&
+                !coded && { category: at.category, likelyMcc: at.likelyMcc }),
+            },
+            purchase: { ...s.purchase, channel },
+          }
+        },
         condition: ({ cardId, effectiveReturnPct }) => ({
           kind: 'channel',
           cardId,
           evidence: { channel, effectiveReturnPct },
         }),
       })
+    }
   return [places, amounts, payments, channels]
 }
 
