@@ -3,8 +3,7 @@ import type { PaymentMethod } from '../schema/card.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import { IsoDate } from '../schema/common.ts'
 import type { Wallet } from '../schema/wallet.ts'
-import { EPSILON, HALF_CENT } from './compare.ts'
-import { creditAt, creditDollars, tracksUse } from './credits.ts'
+import { HALF_CENT } from './compare.ts'
 import { placedPurchase, recommend } from './recommend.ts'
 import { bookPurchase, creditBookings, type BookedPurchase } from './record.ts'
 import type { MerchantResolution } from './types.ts'
@@ -80,16 +79,18 @@ function appliedBenefits(catalog: Catalog, input: Booking, country: string) {
     country === input.country
       ? input.booked
       : bookPurchase(catalog, before, purchase, merchant, country)
-  const { credits, bonus } = booked
-  if (!booked.stale.some((s) => s.kind === 'credit'))
-    return { credits, bonus, staleCheckout: false }
-
   // bookPurchase applies credits before dropping stale counters. A net
   // amount can reproduce a statement credit but cannot price checkout.
-  const all = creditBookings(catalog, before, purchase, merchant, country)
-  const staleCheckout =
+  const all = booked.stale.some((s) => s.kind === 'credit')
+    ? creditBookings(catalog, before, purchase, merchant, country)
+    : booked.credits
+  const netCheckout =
     input.amountKind === 'net' && all.some((credit) => credit.checkout)
-  return { credits: staleCheckout ? credits : all, bonus, staleCheckout }
+  return {
+    credits: netCheckout ? booked.credits : all,
+    progress: booked.bonus,
+    netCheckout,
+  }
 }
 
 export function purchaseTally(
@@ -123,15 +124,9 @@ export function purchaseTally(
   }
   if (input.event === 'history') return tally
   const { before, date, country, payment } = placedPurchase(input, merchant)
-  const held = before.cards.find((c) => c.id === cardId)
-  if (!held) return null
+  if (!before.cards.some((c) => c.id === cardId)) return null
 
-  const paying = creditAt(catalog, card, held, merchant, date, country)
-  if (paying && !tracksUse(paying.credit)) {
-    const back = creditDollars(paying, amount) ?? 0
-    if (back > 0) tally.credits[cardId] = cents(back)
-  }
-  const { credits, bonus, staleCheckout } = appliedBenefits(
+  const { credits, progress, netCheckout } = appliedBenefits(
     catalog,
     input,
     country,
@@ -143,35 +138,35 @@ export function purchaseTally(
       tally.spentCents -= used
   }
 
-  const { ranked, noneSpendable } = recommend(
+  const { ranked, decision, bonus } = recommend(
     catalog,
     before,
     {
       merchant: merchant.input,
-      amount: tally.spentCents / 100,
+      amount: spentCents / 100,
       channel: merchant.channel,
       date,
       country,
       payment,
     },
     merchant,
-    { credits: false, today: date },
+    { credits: !netCheckout },
   )
   const own = ranked.find((r) => r.cardId === cardId)
   if (own?.earned == null) return tally
+  const best = ranked.find((r) => r.cardId === decision?.cardId)
+  const back = own.credit?.dollars ?? 0
+  if (back > 0 && !own.credit?.checkout) tally.credits[cardId] ??= cents(back)
   tally.earnedCents = cents(own.earned)
   tally.bestCents = tally.earnedCents
-  if (Object.keys(tally.credits).length > 0 || staleCheckout)
+  if (netCheckout || back > 0 || (best?.credit?.dollars ?? 0) > 0)
     tally.skip = 'credit'
-  else if (bonus !== null || own.milestoneBonus !== null) tally.skip = 'bonus'
-  else if (kind === 'unknown' || noneSpendable) tally.skip = 'unknown'
+  else if (progress || bonus || own.milestoneBonus || best?.milestoneBonus)
+    tally.skip = 'bonus'
+  else if (kind === 'unknown' || best?.earned == null) tally.skip = 'unknown'
   else if (input.quality === 'guess' || merchant.source === 'llm')
     tally.skip = 'guess'
   else {
-    const best = ranked.reduce((top, row) =>
-      row.effectiveReturnPct > top.effectiveReturnPct + EPSILON ? row : top,
-    )
-    if (best.earned === null) return tally
     tally.skip = null
     tally.bestCardId = best.cardId
     if (best.earned - own.earned >= HALF_CENT)

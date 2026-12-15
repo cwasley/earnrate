@@ -370,6 +370,33 @@ describe('classification and eligibility', () => {
     })
   })
 
+  test('a behind-pace TJX welcome bonus leaves no best card for Gap at Chipotle', () => {
+    const gap = 'barclays-gap-encore-mastercard'
+    const before = wallet(gap, {
+      id: 'tjx-rewards-platinum-mastercard',
+      bonus: { opened: '2026-11-01', by: '2026-12-01', spend: 500, spent: 0 },
+    })
+    expect(
+      purchaseTally(catalog, purchase(before, gap, 'Chipotle', 100)),
+    ).toMatchObject({
+      earnedCents: 0,
+      bestCents: 0,
+      bestCardId: null,
+      skip: 'bonus',
+    })
+  })
+
+  test('a subscription credit on another card skips comparison without counting as received', () => {
+    const input = purchase(wallet(platinum, double), double, 'Walmart+', 12.95)
+    expect(purchaseTally(catalog, input)).toMatchObject({
+      earnedCents: 26,
+      bestCents: 26,
+      bestCardId: null,
+      skip: 'credit',
+      credits: {},
+    })
+  })
+
   test('only crossing a tracked milestone skips the ordinary reward comparison', () => {
     const id = 'chase-ihg-one-rewards'
     const before = wallet(
@@ -388,6 +415,9 @@ describe('classification and eligibility', () => {
       bestCardId: null,
       skip: 'bonus',
     })
+    expect(
+      purchaseTally(catalog, purchase(before, double, 'Chipotle', 100)),
+    ).toMatchObject({ bestCardId: null, skip: 'bonus' })
   })
 
   test('a welcome bonus or guess skips the comparison but keeps earnings', () => {
