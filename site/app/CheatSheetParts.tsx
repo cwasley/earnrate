@@ -92,8 +92,8 @@ export function SheetNotice({ compact = false }: { compact?: boolean }) {
   return compact ? (
     <details class="small">
       <summary>
-        Anyone with the link can see this sheet. Calculated locally. No data
-        sent to us.
+        Anyone with the link can see this sheet. Calculated locally. No sheet
+        details sent to us.
       </summary>
       {notice}
     </details>
