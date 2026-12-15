@@ -1,6 +1,6 @@
 // A wallet moved from earnrate.dev to the iPhone app, written into the
 // address after the #, which browsers never send to a server:
-// `m=1/<date>/<cards>/<memberships>/<point values>/<cards you've had>`.
+// `m=<version>/<date>/<cards>/<memberships>/<point values>/<cards you've had>`.
 // Cards, pick options, credits, activations, memberships and currencies go
 // by /rate's short codes (link-codes.ts). After a card's code:
 //   .p<option>  a category pick       .a<rule>  an activation
@@ -9,7 +9,7 @@
 //   .n<night>~<dollars>               what a free night is worth to them
 //   .o<yyyymmdd>  opened              .r<mmdd>  renewal (anniversary)
 //   .b<opened>~<spent>~<spend>~<by>~<points>~<dollars>~<met>  welcome bonus
-//      A c before the dollars marks a fixed statement credit.
+//      Only v2 allows c before the dollars for a fixed statement credit.
 //   .g<yyyymm>  the month a bonus posted (.g0: it never paid one)
 // Dollars there write the decimal point as _. A card you've had is its code
 // with .o, .c (closed), .g and .m (bonus spend reached), all months. The date is the day the link was made, so
@@ -32,7 +32,7 @@ import {
 } from './link-codes.ts'
 import { num } from './text.ts'
 
-export const MOVE_VERSION = '1'
+export const MOVE_VERSION = '2'
 // earnrate.dev's address for a move link. www, not the bare domain: Safari
 // opens a link in the app only when it leads to another domain than the
 // page it's on, and the button is on earnrate.dev itself.
@@ -172,13 +172,15 @@ export function encodeMove(
         ...(p.bonus_met ? [`m${compactMonth(p.bonus_met)}`] : []),
       ].join('.'),
     )
+  const cards = wallet.cards
+    .filter((h) => knownCard(h.id))
+    .slice(0, MOVE_MAX_CARDS)
+  const version = cards.some((h) => h.bonus?.statement_credit)
+    ? MOVE_VERSION
+    : '1'
   const sections = [
     made,
-    wallet.cards
-      .filter((h) => knownCard(h.id))
-      .slice(0, MOVE_MAX_CARDS)
-      .map((h) => cardToken(catalog, h, made))
-      .join(','),
+    cards.map((h) => cardToken(catalog, h, made)).join(','),
     wallet.memberships
       .filter((m) => catalog.memberships.some((x) => x.id === m))
       .map((m) => shortCode('membership', m))
@@ -195,7 +197,7 @@ export function encodeMove(
     past.join(','),
   ]
   while (sections.at(-1) === '') sections.pop()
-  return `m=${[MOVE_VERSION, ...sections].join('/')}`
+  return `m=${[version, ...sections].join('/')}`
 }
 
 export const moveUrl = (catalog: Catalog, wallet: Wallet, made: string) =>
@@ -236,8 +238,12 @@ function readMove(catalog: Catalog, text: string): MoveLink {
     valuePart = '',
     pastPart = '',
   ] = parts
-  if (version !== MOVE_VERSION) {
-    if (version !== undefined && /^\d+$/.test(version) && Number(version) > 1)
+  if (version !== '1' && version !== MOVE_VERSION) {
+    if (
+      version !== undefined &&
+      /^\d+$/.test(version) &&
+      Number(version) > Number(MOVE_VERSION)
+    )
       throw new Refused(MOVE_NEWER)
     throw new Refused(MOVE_DAMAGED)
   }
@@ -260,7 +266,7 @@ function readMove(catalog: Catalog, text: string): MoveLink {
     const id = lookup(tables.card, cardCode)
     const card =
       id === null ? undefined : catalog.cards.find((c) => c.id === id)
-    const held = readCard(segments, card, made)
+    const held = readCard(segments, card, made, version)
     if (!card || held === null) {
       unknown += 1
       return []
@@ -332,6 +338,7 @@ function readCard(
   segments: string[],
   card: Catalog['cards'][number] | undefined,
   made: string,
+  version: string,
 ): Omit<WalletCard, 'id'> | null {
   const picks: Record<string, string[]> = {}
   const activated: string[] = []
@@ -430,13 +437,16 @@ function readCard(
         ] = f
         if (points !== '' && !/^[1-9]\d{0,8}$/.test(points))
           throw new Refused(MOVE_DAMAGED)
+        const fixed = dollars.startsWith('c')
+        if (fixed && (version === '1' || points !== ''))
+          throw new Refused(MOVE_DAMAGED)
         bonus = {
           opened: dayOf(on),
           spent: spent === '' ? 0 : dollarsOf(spent),
           ...(spend === '' ? {} : { spend: dollarsOf(spend) }),
           ...(by === '' ? {} : { by: dayOf(by) }),
           ...(points === '' ? {} : { points: Number(points) }),
-          ...(dollars.startsWith('c')
+          ...(fixed
             ? { dollars: dollarsOf(dollars.slice(1)), statement_credit: true }
             : dollars === ''
               ? {}

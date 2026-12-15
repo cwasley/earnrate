@@ -135,6 +135,29 @@ describe('a move link', () => {
     expect(walletProblems(link.wallet, catalog)).toEqual([])
   })
 
+  test('only fixed statement credits require a newer reader', () => {
+    const id = 'chase-freedom-unlimited'
+    const code = shortCode('card', id)
+    const bonus = { opened: '2026-10-01', spent: 0, dollars: 100 }
+    const card = { id, activated: [], cap_usage: {}, bonus }
+    const ordinary = { cards: [card], memberships: [], valuations: {} }
+    const fixed = {
+      ...card,
+      bonus: { ...bonus, statement_credit: true as const },
+    }
+    const v1 = `m=1/${TODAY}/${code}.b20261001~~~~~100`
+    const v2 = `m=2/${TODAY}/${code}.b20261001~~~~~c100`
+    expect(encodeMove(catalog, ordinary, TODAY)).toBe(v1)
+    expect(decoded(v1).wallet.cards).toEqual([card])
+    expect(encodeMove(catalog, { ...ordinary, cards: [fixed] }, TODAY)).toBe(v2)
+    expect(decoded(v2).wallet.cards).toEqual([fixed])
+    expect(decoded(v1.replace('m=1/', 'm=2/')).wallet.cards).toEqual([card])
+    expect(refused(v2.replace('m=2/', 'm=1/'))).toMatch(/damaged/)
+    for (const invalid of ['c', 'cc100', 'c0', 'c-1', 'c1_234', '100c', 'C100'])
+      expect(refused(v2.replace('c100', invalid))).toMatch(/damaged/)
+    expect(refused(v2.replace('~c100', '123~c100'))).toMatch(/damaged/)
+  })
+
   test('stays short: a six-card wallet fits in a few hundred characters', () => {
     const url = moveUrl(catalog, FULL, TODAY)
     expect(url.startsWith(`${MOVE_ORIGIN}/move#m=1/${TODAY}/`)).toBe(true)
@@ -197,7 +220,7 @@ describe('a move link', () => {
     const good = encodeMove(catalog, FULL, TODAY)
     const gold = shortCode('card', 'amex-gold')
     expect(refused(`#${good}`)).toBeNull()
-    expect(refused(`#m=2/${TODAY}/${gold}`)).toMatch(/newer version/)
+    expect(refused(`#m=3/${TODAY}/${gold}`)).toMatch(/newer version/)
     for (const bad of [
       '',
       '#s=1/2026-11-12/abcd',
