@@ -951,3 +951,16 @@ test('a card first accepted online can overtake the register pick at its intro r
   })
   expect(compare(bill('costco.com'), saved, [active]).outcome).toBe('local')
 })
+
+test('a phone purchase abroad keeps its foreign fees when the amount means electronics', () => {
+  const request = bill('phone abroad', { amount: 500 })
+  const result = whoPays(catalog, request, [active], [savor], today)
+  expect(result).toEqual(
+    compare(
+      bill('phone abroad', { amount: 500, country: 'ZZ' }),
+      [active],
+      [savor],
+    ),
+  )
+  expect(result).toMatchObject({ outcome: 'other', delta: 10 })
+})

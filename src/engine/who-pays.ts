@@ -12,7 +12,7 @@ import { IsoDate } from '../schema/common.ts'
 import { WalletSchema, type Wallet } from '../schema/wallet.ts'
 import { EPSILON } from './compare.ts'
 import { openedOn } from './intro.ts'
-import { recommend } from './recommend.ts'
+import { placedPurchase, recommend } from './recommend.ts'
 import {
   comparisonValues,
   type AssessedRecommendation,
@@ -167,7 +167,7 @@ function rank(
   const recommendation = recommend(
     catalog,
     wallet,
-    bill.purchase,
+    placedPurchase(bill.purchase, bill.merchant),
     bill.merchant,
     {
       credits: false,
