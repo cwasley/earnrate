@@ -1,9 +1,18 @@
 import { describe, expect, test } from 'vitest'
 import { SYNC_HEADER } from '../site/api.ts'
-import { cardChangeOf } from '../site/app/sync.ts'
+import { recommend } from '../src/engine/recommend.ts'
+import { WalletSchema, type Wallet } from '../src/schema/wallet.ts'
+import {
+  cardChangeOf,
+  combineOps,
+  removeOp,
+  restoreOp,
+  syncRequest,
+} from '../site/app/sync.ts'
 import preview from '../site/preview-worker.ts'
 import worker, { type SiteEnv } from '../site/worker.ts'
-import { deployment, ORIGIN } from './remote-helpers.ts'
+import { purchase, TODAY } from './golden/fixtures.ts'
+import { catalog, deployment, ORIGIN } from './remote-helpers.ts'
 
 const SITE = 'https://earnrate.dev'
 const TOKENS = '__Secure-earnrate-wallet'
@@ -223,6 +232,73 @@ describe('earnrate.dev wallet sync', () => {
     })
     expect(refused.status).toBe(422)
     expect(((await refused.json()) as { error: string }).error).toBeTruthy()
+  })
+
+  test('cached Undo and Combine cannot substitute a published reward through the proxy', async () => {
+    const b = browser()
+    await b.syncOn()
+    const cardId = 'capital-one-savor'
+    const other = 'amex-blue-cash-preferred'
+    const terms = {
+      opened: '2026-10-01',
+      spent: 0,
+      spend: 500,
+      by: '2027-01-01',
+    }
+    const bonus = { ...terms, dollars: 10 }
+    const shop = purchase('Whole Foods', { date: '2026-12-15', amount: 500 })
+    const read = async () =>
+      ((await (await b.wallet()).json()) as { wallet: Wallet }).wallet
+    const pick = (wallet: Wallet) =>
+      recommend(catalog, wallet, shop).decision?.cardId
+
+    await b.change('add_card', { cardId, bonus })
+    await b.change('add_card', { cardId: other })
+    const before = await read()
+    const held = before.cards[0]
+    if (!held) throw new Error('missing Savor')
+    expect(held).toMatchObject({ id: cardId, added: TODAY, bonus })
+    expect(pick(before)).toBe(other)
+    const refused = await b.change('remove_card', { cardId })
+    expect(refused.status).toBe(422)
+    expect(((await refused.json()) as { error: string }).error).toMatch(
+      /refresh/i,
+    )
+    expect(await read()).toEqual(before)
+
+    const remove = () => syncRequest(removeOp(cardId), b.fetch)
+    expect((await remove()).kind).toBe('ok')
+    const gone = await read()
+    expect(gone.cards.map((card) => card.id)).toEqual([other])
+    const legacy = { cardId, added: TODAY, bonus: terms }
+    const undo = await b.change('add_card', legacy)
+    expect(undo.status).toBe(409)
+    expect(((await undo.json()) as { error: string }).error).toMatch(/refresh/i)
+    expect(await read()).toEqual(gone)
+    expect(
+      (await syncRequest(restoreOp(catalog, held, TODAY), b.fetch)).kind,
+    ).toBe('ok')
+    const restored = await read()
+    expect(restored.cards).toContainEqual(held)
+    expect(pick(restored)).toBe(other)
+
+    expect((await remove()).kind).toBe('ok')
+    const local = WalletSchema.parse({ cards: [{ id: 'amex-gold' }, held] })
+    expect((await b.change('add_card', { cardId: 'amex-gold' })).status).toBe(
+      200,
+    )
+    const partial = await read()
+    expect(partial.cards.map((card) => card.id)).toEqual([other, 'amex-gold'])
+    const combine = await b.change('add_card', legacy)
+    expect(combine.status).toBe(409)
+    expect(await read()).toEqual(partial)
+    const retry = combineOps(catalog, partial, local, TODAY)
+    expect(retry.map((op) => op.tool)).toEqual(['restore_card'])
+    for (const op of retry)
+      expect((await syncRequest(op, b.fetch)).kind).toBe('ok')
+    const combined = await read()
+    expect(combined.cards).toContainEqual(held)
+    expect(pick(combined)).toBe(other)
   })
 
   test('the hosted wallet keeps a restored bonus through the vault', async () => {

@@ -616,6 +616,10 @@ export function syncRequest(
 async function request(op: WalletOp | null, send: Fetch): Promise<SyncResult> {
   let response: Response
   try {
+    const change =
+      op?.tool === 'remove_card' || (op?.tool === 'add_card' && op.input.bonus)
+        ? { ...op, supportsRestoreCard: true }
+        : op
     response = await send('/api/wallet', {
       method: op ? 'POST' : 'GET',
       headers: {
@@ -624,7 +628,7 @@ async function request(op: WalletOp | null, send: Fetch): Promise<SyncResult> {
       },
       credentials: 'same-origin',
       cache: 'no-store',
-      ...(op ? { body: JSON.stringify(op) } : {}),
+      ...(change ? { body: JSON.stringify(change) } : {}),
     })
   } catch {
     return { kind: 'offline' }
@@ -642,7 +646,9 @@ async function request(op: WalletOp | null, send: Fetch): Promise<SyncResult> {
     return wallet ? { kind: 'ok', wallet } : { kind: 'offline' }
   }
   if (
-    (response.status === 422 || response.status === 400) &&
+    (response.status === 422 ||
+      response.status === 400 ||
+      response.status === 409) &&
     typeof body?.error === 'string'
   )
     return { kind: 'refused', error: body.error }

@@ -174,6 +174,50 @@ describe('fixed welcome credits with older browser tabs', () => {
 })
 
 describe('the operation each control produces', () => {
+  test('a cached bonus add without an added date still cannot reprice a saved reward', async () => {
+    const store = new JsonWalletStore(
+      catalog,
+      memoryBackend(),
+      'your saved wallet',
+    )
+    const api = walletApi({ catalog, store, today: () => TODAY })
+    const input = {
+      cardId: 'capital-one-savor',
+      bonus: { opened: '2026-10-01', spent: 0, spend: 500, by: '2027-01-01' },
+    }
+    const op = { tool: 'add_card', input } as const
+    const repriced = run(walletWith('amex-blue-cash-preferred'), [op])
+    expect(repriced.cards[1]?.bonus?.dollars).toBe(200)
+    const shop = purchase('Whole Foods', { date: '2026-12-15', amount: 500 })
+    expect(recommend(catalog, repriced, shop).decision?.cardId).toBe(
+      input.cardId,
+    )
+    const conflict = await api.change(op)
+    expect(conflict.status).toBe(409)
+    expect(
+      await syncRequest(op, () =>
+        Promise.resolve(
+          Response.json(conflict.body, { status: conflict.status }),
+        ),
+      ),
+    ).toEqual({ kind: 'refused', error: conflict.body.error })
+    const gift = {
+      cardId: 'chase-prime-visa',
+      added: TODAY,
+      bonus: { opened: '2026-09-01', spent: 0, spend: 0 },
+    }
+    expect((await api.change({ tool: 'add_card', input: gift })).status).toBe(
+      409,
+    )
+    expect(await store.load()).toBeNull()
+    const current = await syncRequest(op, async (_, init) => {
+      const reply = await api.change(JSON.parse(init.body as string))
+      return Response.json(reply.body, { status: reply.status })
+    })
+    expect(current.kind).toBe('ok')
+    expect((await store.load())?.cards[0]?.bonus?.dollars).toBe(200)
+  })
+
   test('synced reward-only edits keep spending progress', async () => {
     const store = new JsonWalletStore(
       catalog,

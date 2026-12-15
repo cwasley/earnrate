@@ -41,7 +41,11 @@ const RestoreCard = CardChange.extend({
     .refine((bonus) => !bonus.statement_credit, FIXED_WELCOME_UNSUPPORTED),
 })
 
+const REFRESH_FOR_BONUS =
+  'Refresh this page and try again to keep your welcome bonus terms.'
+
 const ChangeRequest = z.object({
+  supportsRestoreCard: z.boolean().optional(),
   tool: z.enum(WALLET_CHANGES),
   input: z.record(z.string(), z.unknown()).optional(),
 })
@@ -94,7 +98,19 @@ export function walletApi(deps: WalletApiDeps) {
           error: `Send one change as {"tool": ..., "input": {...}}, where tool is one of ${WALLET_CHANGES.join(', ')}.`,
         },
       }
-    const { tool, input } = request.data
+    const { tool, input, supportsRestoreCard } = request.data
+    // Cached Undo and Combine send progress but omit the saved reward. A
+    // 400 or 422 makes old Combine overwrite its local copy even on refusal.
+    const bonus = input?.bonus
+    if (
+      !supportsRestoreCard &&
+      tool === 'add_card' &&
+      bonus &&
+      typeof bonus === 'object' &&
+      ('spent' in bonus || input.added !== undefined) &&
+      !('points' in bonus || 'dollars' in bonus)
+    )
+      return { status: 409, tool, body: { error: REFRESH_FOR_BONUS } }
     const handler = handlers[tool]
     const args = handler.input.safeParse(input ?? {})
     if (!args.success)
@@ -108,6 +124,12 @@ export function walletApi(deps: WalletApiDeps) {
     const before = await deps.store.load()
     if (before && hasFixedWelcomeCredit(before))
       return { status: 422, tool, body: { error: FIXED_WELCOME_UNSUPPORTED } }
+    if (
+      !supportsRestoreCard &&
+      tool === 'remove_card' &&
+      before?.cards.some((card) => card.id === input?.cardId && card.bonus)
+    )
+      return { status: 422, tool, body: { error: REFRESH_FOR_BONUS } }
     const result = await handler.run(args.data)
     const text = result.content.map((c) => c.text).join('\n')
     if (result.isError) return { status: 422, tool, body: { error: text } }

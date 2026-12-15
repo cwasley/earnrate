@@ -2502,6 +2502,44 @@ describe('earnrate.dev sync', () => {
     expect(body.summary?.checklist).toBeDefined()
   })
 
+  test('a cached site cannot remove a bonus added by MCP, but other cards stay editable', async () => {
+    const d = deployment()
+    const { site, claude } = await siteAndClaude(d)
+    const token = site.access_token
+    const cardId = 'capital-one-savor'
+    const bonus = {
+      opened: '2026-10-01',
+      spent: 0,
+      spend: 500,
+      by: '2027-01-01',
+      dollars: 10,
+    }
+    for (const args of [
+      { cardId, bonus },
+      { cardId: 'amex-blue-cash-preferred' },
+    ]) {
+      const added = await claude.callTool({ name: 'add_card', arguments: args })
+      expect(added.isError).toBeFalsy()
+    }
+    const before = (await getWallet(d, token)).body.wallet
+    expect(before?.cards[0]).toMatchObject({ id: cardId, bonus })
+    const remove = await changeWallet(d, token, 'remove_card', { cardId })
+    expect(remove.status).toBe(422)
+    expect(remove.body.error).toMatch(/refresh/i)
+    expect((await getWallet(d, token)).body.wallet).toEqual(before)
+    const other = await changeWallet(d, token, 'remove_card', {
+      cardId: 'amex-blue-cash-preferred',
+    })
+    expect(other.body.wallet?.cards).toEqual([before?.cards[0]])
+    const edited = await changeWallet(d, token, 'update_card', {
+      cardId,
+      bonus: { opened: bonus.opened, spent: 25 },
+    })
+    expect(edited.body.wallet?.cards[0]).toMatchObject({
+      bonus: { ...bonus, spent: 25 },
+    })
+  })
+
   test('each change goes through the MCP tool, with its words and refusals', async () => {
     const d = deployment()
     const { site, claude } = await siteAndClaude(d)
