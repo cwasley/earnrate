@@ -13,6 +13,7 @@ import {
   resolvePlace,
   withCallerCategory,
 } from '../../src/merchants/resolve.ts'
+import type { PaymentMethod } from '../../src/schema/card.ts'
 import { WalletSchema, type Wallet } from '../../src/schema/wallet.ts'
 
 const catalog = await loadCatalog()
@@ -172,10 +173,9 @@ test('the same product has separate cap histories, with no unconditional win on 
   const result = compare(bill('Kroger'), saved, [blue])
   expect(result.rows.map((r) => r.pick?.earned)).toEqual([0.8, 4.8])
   expect(result).toMatchObject({ outcome: 'undecided', delta: null })
-  expect(compare(bill('Kroger'), saved, [active])).toMatchObject({
-    outcome: 'other',
-    delta: 0.8,
-  })
+  const exhausted = compare(bill('Kroger'), saved, [active])
+  expect(exhausted.rows.map((r) => r.pick?.earned)).toEqual([0.8, 1.6])
+  expectConditional(exhausted, /used up/i)
 })
 
 test('a temporary owner gets neither manual activation nor a category pick', () => {
@@ -322,6 +322,7 @@ test('direct and site bookings retain their requirements without comparing diffe
   const hilton = compare(bill('Hilton', {}, true), [preferred], [active])
   expect(hilton.rows[0].pick?.siteOption?.site).toBe('Chase Travel')
   expect(hilton.rows[0].pick?.through).toBeUndefined()
+  expectConditional(hilton, /Chase Travel/)
 })
 
 test('tax fees and unresolved merchants prevent a definitive verdict', () => {
@@ -334,14 +335,15 @@ test('tax fees and unresolved merchants prevent a definitive verdict', () => {
   }
 })
 
-test('foreign fees count in the difference even when one return is a cost', () => {
+test('foreign fees count in earnings even when a warning prevents a verdict', () => {
   const result = compare(bill('Chipotle', { country: 'FR' }), [active], [savor])
   expect(result.rows.map((r) => r.pick?.earned)).toEqual([-0.8, 2.4])
-  expect(result).toMatchObject({
-    outcome: 'other',
-    delta: 3.2,
-    confidence: 'medium',
-  })
+  expect(result.confidence).toBe('medium')
+  expectConditional(result, /fast food/i)
+  expectConditional(
+    compare(bill('Dining', { country: 'FR' }), [savor], [active]),
+    /foreign transaction fee/i,
+  )
 })
 
 test('phone protection settles only the tie inside a wallet', () => {
@@ -478,13 +480,16 @@ test('normalized names, place suffixes and caller categories still rank', () => 
     merchant: bill('Costco').merchant,
   }
   expect(compare(normalized, [savor], [active]).rows[0].pick).toBeNull()
-  expect(compare(bill('at Chipotle abroad'), [savor], [active]).outcome).toBe(
-    'local',
-  )
+  const abroad = compare(bill('at Chipotle abroad'), [savor], [active])
+  expect(abroad.rows.map((r) => r.pick?.earned)).toEqual([2.4, -0.8])
+  expectConditional(abroad, /fast food/i)
   for (const name of ['cafe', 'Unlisted cafe xyz']) {
     const request = bill(name)
     request.merchant = withCallerCategory(request.merchant, 'dining', catalog)
-    expect(compare(request, [savor], [active]).outcome).toBe('local')
+    const result = compare(request, [savor], [active])
+    expect(result.rows.map((r) => r.pick?.earned)).toEqual([2.4, 1.6])
+    if (name === 'cafe') expect(result.outcome).toBe('local')
+    else expectConditional(result, /doesn't know/i)
     request.merchant.confidence = 'low'
     expect(compare(request, [savor], [active]).outcome).toBe('undecided')
   }
@@ -502,8 +507,12 @@ test('a missing amount can cross the known remaining cap and reverse the payer',
   const at = (amount: number | null) =>
     compare(bill('Kroger', { amount }), saved, [active])
   expectConditional(at(null), /\$80/)
-  expect(at(80).outcome).toBe('local')
-  expect(at(500).outcome).toBe('other')
+  const within = at(80)
+  const across = at(500)
+  expect(within.rows.map((r) => r.pick?.earned)).toEqual([4.8, 1.6])
+  expect(across.rows.map((r) => r.pick?.earned)).toEqual([9, 10])
+  expectConditional(within, /only \$80/i)
+  expectConditional(across, /crosses/i)
 })
 
 test('an unpicked category can overtake the pick only at the intro rate', () => {
@@ -538,7 +547,7 @@ test.each(['2026-12-08', '2026-12-20'])(
     const request = bill('Dining', { date })
     const result = compare(request, [active], [savor, flex])
     expect(result.rows[1].pick?.cardId).toBe(savor)
-    expectConditional(result, /Freedom Flex.*activat/i)
+    expectConditional(result, /activat.*Freedom Flex|Freedom Flex.*activat/i)
   },
 )
 
@@ -570,4 +579,93 @@ test('normalized merchant spellings must still agree at the charge amount', () =
       'invalid-bill',
     ])
   }
+})
+
+test('Dodger Stadium may code as dining and reverse who pays', () => {
+  const result = compare(bill('Dodger Stadium'), [preferred], [active])
+  expectConditional(result, /restaurant/i)
+  expect(result.condition).toBe(result.rows[0].recommendation?.warnings[0])
+})
+
+test('Verizon excludes PayPal from the X5 bonus even with known cap room', () => {
+  const saved = WalletSchema.parse({
+    cards: [
+      {
+        id: 'credit-one-platinum-x5',
+        cap_usage: { 'five-percent': { period: '2026', spent: 0 } },
+      },
+    ],
+  })
+  const at = (payment: PaymentMethod | null) =>
+    compare(bill('Verizon', { channel: 'online', payment }), saved, [active])
+  expectConditional(at(null), /PayPal/)
+  expect(at('card').outcome).toBe('local')
+  expect(at('paypal').outcome).toBe('other')
+})
+
+test('an assumed foreign fee on a Gap Encore challenger can change the pick', () => {
+  const result = compare(
+    bill('Gap', { country: 'CA' }),
+    ['capital-one-quicksilver', 'barclays-gap-encore-mastercard'],
+    ['capital-one-venture-x'],
+  )
+  expect(result.rows[0].pick?.cardId).toBe('capital-one-quicksilver')
+  expectConditional(result, /foreign transaction fee/i)
+  expect(result.condition).toContain(
+    result.rows[0].recommendation?.ranked[1]?.warnings[0],
+  )
+})
+
+test('Amex Travel needs a known booking and matching booking metadata', () => {
+  const request = bill('Amex Travel', {}, true)
+  for (const merchant of [
+    { ...request.merchant, bookedVia: [] },
+    {
+      ...request.merchant,
+      bookedThrough: { brand: null, site: 'Amex Travel' },
+    },
+  ]) {
+    const result = whoPays(
+      catalog,
+      { ...request, merchant },
+      ['amex-platinum'],
+      [active],
+      today,
+    )
+    expectConditional(result, /merchant|booking/i)
+    expect(result.rows.map((r) => r.status)).toEqual([
+      'invalid-bill',
+      'invalid-bill',
+    ])
+  }
+  expectConditional(compare(request, ['amex-platinum'], [active]), /booking/i)
+})
+
+test('a missing Freedom Flex quarter leaves the Kroger comparison open', () => {
+  const result = compare(
+    bill('Kroger', { date: '2027-04-10' }),
+    [active],
+    [flex],
+  )
+  expectConditional(result, /rotating categories/i)
+  expect(result.condition).toBe(result.rows[1].recommendation?.warnings[0])
+})
+
+test('a lower-confidence pick keeps the engine warning that explains it', () => {
+  const result = compare(
+    bill('Dining', { date: '2030-04-10' }),
+    [savor],
+    [active],
+  )
+  expectConditional(result, /last verified/i)
+})
+
+test('a point value that could change the other pick keeps its condition', () => {
+  const result = compare(
+    bill(),
+    [savor],
+    ['amex-business-platinum', 'capital-one-quicksilver'],
+  )
+  expectConditional(result, /worth more/i)
+  expect(result.condition).toBe(result.rows[1].recommendation?.sensitivity)
 })

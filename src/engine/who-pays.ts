@@ -3,7 +3,6 @@ import { walletProblems } from '../data/integrity.ts'
 import {
   byAmount,
   normalizeMerchantName,
-  resolveMerchantById,
   resolvePlace,
   withCallerCategory,
 } from '../merchants/resolve.ts'
@@ -12,16 +11,17 @@ import type { Catalog } from '../schema/catalog.ts'
 import { IsoDate } from '../schema/common.ts'
 import { WalletSchema, type Wallet } from '../schema/wallet.ts'
 import { EPSILON } from './compare.ts'
-import {
-  amountUpgrade,
-  evaluateCard,
-  purchaseContext,
-  unpickedUpgrade,
-} from './evaluate.ts'
+import { evaluateCard, purchaseContext, unpickedUpgrade } from './evaluate.ts'
 import { openedOn } from './intro.ts'
-import { isForeign, placedPurchase, recommend } from './recommend.ts'
+import { placedPurchase, recommend } from './recommend.ts'
 import { isTaxPayment } from './tax-payments.ts'
-import { money, PAYMENT_PHRASES, shortCardName } from './text.ts'
+import {
+  money,
+  PAYMENT_PHRASES,
+  shortCardName,
+  siteInsteadText,
+} from './text.ts'
+import { bookedThroughAssumptions } from './travel-sites.ts'
 import type {
   Confidence,
   MerchantResolution,
@@ -141,6 +141,14 @@ function validBill(
     expected.place?.abroad === merchant.place?.abroad &&
     expected.likelyMcc === merchant.likelyMcc &&
     expected.accepts?.join() === merchant.accepts?.join() &&
+    Array.isArray(merchant.bookedVia) &&
+    expected.bookedVia.length === merchant.bookedVia.length &&
+    expected.bookedVia.every((id, i) => id === merchant.bookedVia[i]) &&
+    expected.bookedThrough?.site === merchant.bookedThrough?.site &&
+    expected.bookedThrough?.brand === merchant.bookedThrough?.brand &&
+    expected.bookedThrough?.assumed === merchant.bookedThrough?.assumed &&
+    expected.ambiguity?.mayCodeAs.join() ===
+      merchant.ambiguity?.mayCodeAs.join() &&
     (expected.confidence === merchant.confidence ||
       merchant.confidence === 'low')
   )
@@ -177,31 +185,47 @@ function rank(
   return { owner, status: 'ranked', recommendation, pick }
 }
 
-function billCondition(
-  catalog: Catalog,
-  { merchant, purchase }: WhoPaysBill,
-  a: WhoPaysRow,
-  b: WhoPaysRow,
-): string | null {
-  if (a.status === 'invalid-bill')
-    return 'Check that the merchant, category, amount and date match the bill.'
-  if (merchant.confidence === 'low' || merchant.source === 'none')
+function recommendationCondition(catalog: Catalog, rec: Recommendation) {
+  // Conditional rates for amount, payment and opening date share this wording.
+  // Only the payment upgrade also has a structured field on Recommendation.
+  const condition =
+    rec.warnings[0] ??
+    rec.activateFirst?.text ??
+    rec.pickFirst?.text ??
+    rec.ifEnrolled[0]?.text ??
+    rec.assumptions.find((line) => line.includes("it's ranked at.")) ??
+    rec.taxNet?.note ??
+    bookedThroughAssumptions(catalog, rec.merchant)[0] ??
+    rec.sensitivity
+  if (condition) return condition
+  const [payment] = rec.ifPaying
+  if (payment)
+    return `Depends on whether you pay ${PAYMENT_PHRASES[payment.payment]}.`
+  if (rec.bookedAs?.length)
+    return (
+      rec.notes.find((line) => line.startsWith('If you book')) ??
+      'Check the booking site.'
+    )
+
+  for (const ranked of rec.ranked) {
+    const name = ranked.checkoutLabel ?? shortCardName(ranked.cardName)
+    if (ranked.warnings[0]) return `${name}: ${ranked.warnings[0]}`
+    if (ranked.through) return ranked.reminder ?? 'Check the booking site.'
+    const site = ranked.siteOption
+    if (
+      site &&
+      rec.decision &&
+      site.effectiveReturnPct > rec.decision.effectiveReturnPct + EPSILON
+    )
+      return siteInsteadText(
+        site.site,
+        site.prepaid,
+        name,
+        site.effectiveReturnPct,
+      )
+  }
+  if (rec.decision?.confidence !== 'high')
     return 'Check the merchant and category.'
-  if (
-    purchase.amount === null &&
-    byAmount(catalog, merchant, Number.MAX_SAFE_INTEGER).category !==
-      merchant.category
-  )
-    return 'The amount determines which purchase category applies.'
-  if (isTaxPayment(merchant.category))
-    return 'Depends on the payment processor fee.'
-  if (
-    a.pick &&
-    b.pick &&
-    (a.pick.through?.merchantId !== b.pick.through?.merchantId ||
-      a.pick.through?.prepaid !== b.pick.through?.prepaid)
-  )
-    return 'Choose the same booking for both cards.'
   return null
 }
 
@@ -212,97 +236,69 @@ function pickCondition(
   row: WhoPaysRow,
 ): string | null {
   const { recommendation: rec, pick } = row
+  if (row.status === 'invalid-bill')
+    return 'Check that the merchant, category, amount and date match the bill.'
   if (!wallet || !rec || !pick || pick.brandOnly)
-    return 'Both people need a card that works here.'
-  const [payment] = rec.ifPaying
-  if (payment)
-    return `Depends on whether you pay ${PAYMENT_PHRASES[payment.payment]}.`
-  if (rec.pickFirst) return rec.pickFirst.text
+    return (
+      rec?.warnings[0] ??
+      rec?.noneSpendable ??
+      'Both people need a card that works here.'
+    )
 
-  const placed = placedPurchase(purchase, rec.merchant)
+  const condition = recommendationCondition(catalog, rec)
+  if (condition) return condition
+  if (isTaxPayment(rec.merchant.category))
+    return 'Depends on the payment processor fee.'
+  if (
+    purchase.amount === null &&
+    byAmount(catalog, rec.merchant, Number.MAX_SAFE_INTEGER).category !==
+      rec.merchant.category
+  )
+    return 'The amount determines which purchase category applies.'
+
   for (const ranked of rec.ranked) {
+    const name = ranked.checkoutLabel ?? shortCardName(ranked.cardName)
     const card = catalog.cards.find((c) => c.id === ranked.cardId)
     const held = wallet.cards.find((c) => c.id === ranked.cardId)
     if (!card || !held) return 'Check the cards in both wallets.'
-    const name =
-      ranked.checkoutLabel ?? card.short_name ?? shortCardName(card.name)
-    const activation = `Depends on whether the ${name} bonus was activated.`
-    if (rec.activateFirst?.cardId === card.id) return activation
-    if (
-      ranked === pick &&
-      isForeign(placed) &&
-      card.foreign_transaction_fee === null
-    )
-      return `Check the foreign transaction fee on ${name}.`
+    const rule = card.rules.find((r) => r.id === ranked.matchedRule)
+    const excluded = rule?.exclude?.payment?.[0]
+    if (!purchase.payment && excluded)
+      return (
+        rule.note || `Depends on whether you pay ${PAYMENT_PHRASES[excluded]}.`
+      )
 
-    const unknownIntro = card.intro_rates.length > 0 && openedOn(held) === null
-    const threshold =
-      placed.amount === null &&
-      card.rules.some((r) => r.min_amount !== undefined)
-    if (
-      !unknownIntro &&
-      !threshold &&
-      !card.choices.length &&
-      !(ranked === pick && ranked.capped) &&
-      !ranked.warnings.length
-    )
-      continue
-
-    const merchant = ranked.through
-      ? resolveMerchantById(catalog, ranked.through.merchantId, placed.channel)
-      : rec.merchant
-    if (!merchant) return 'Check the booking site.'
+    // recommend assumes unused caps and default choices without a warning.
+    if (!(ranked === pick && ranked.capped) && !card.choices.length) continue
     const ctx = purchaseContext(
       catalog,
       wallet,
-      merchant,
-      merchant.category,
-      placed,
+      rec.merchant,
+      rec.merchant.category,
+      placedPurchase(purchase, rec.merchant),
     )
-    const beatsPick = (rate: number) =>
-      rate * ranked.centsPerUnit - (ranked.foreignFee ?? 0) >
-      pick.effectiveReturnPct + EPSILON
-
-    // unpickedUpgrade skips choices with defaults. Keep only explicit picks.
-    const withoutDefaults = card.choices.some((c) => c.default)
-      ? {
-          ...card,
-          choices: card.choices.map((c) => ({ ...c, default: undefined })),
-        }
-      : card
-    const possible = unknownIntro ? { ...held, opened: placed.date } : held
-    const { best, needsActivation } = evaluateCard(
-      withoutDefaults,
-      possible,
-      ctx,
-    )
+    const explicit = {
+      ...card,
+      choices: card.choices.map((c) => ({ ...c, default: undefined })),
+    }
+    const { best } = evaluateCard(explicit, held, ctx)
     const category = `Depends on the category selected for ${name}.`
     if (ranked === pick) {
       if (best.rate < pick.rate - EPSILON) return category
       const { cap } = best
       if (cap && held.cap_usage[cap.key]?.period !== cap.period)
         return `Check how much of the ${name} bonus cap is left.`
-      if (cap && placed.amount === null && cap.remaining > 0)
+      if (cap && purchase.amount === null && cap.remaining > 0)
         return `Depends on whether the bill is over ${money(cap.remaining)}, the amount left under the ${name} cap.`
     }
-    if (unknownIntro && beatsPick(best.rate))
-      return `Depends on when ${name} was opened.`
-    const larger = threshold && amountUpgrade(card, possible, ctx, ranked.rate)
-    if (larger && beatsPick(larger.rate))
-      return `The rate on ${name} depends on whether the bill is ${money(larger.amount)} or more.`
-    if (needsActivation.length) {
-      const activated = evaluateCard(
-        card,
-        {
-          ...possible,
-          activated: [...held.activated, ...needsActivation.map((r) => r.id)],
-        },
-        ctx,
-      )
-      if (beatsPick(activated.best.rate)) return activation
-    }
-    const upgrade = unpickedUpgrade(withoutDefaults, possible, ctx, best.rate)
-    if (upgrade && beatsPick(upgrade.rate))
+    const unknownIntro = card.intro_rates.length > 0 && openedOn(held) === null
+    const possible = unknownIntro ? { ...held, opened: purchase.date } : held
+    const upgrade = unpickedUpgrade(explicit, possible, ctx, best.rate)
+    if (
+      upgrade &&
+      upgrade.rate * ranked.centsPerUnit - (ranked.foreignFee ?? 0) >
+        pick.effectiveReturnPct + EPSILON
+    )
       return unknownIntro
         ? `Depends on the category selected for ${name} and when it was opened.`
         : category
@@ -349,11 +345,10 @@ export function whoPays(
   const resolutionConfidence = bill.merchant.confidence
   const levels = [a, b].map((row) => row.recommendation?.decision?.confidence)
   const condition =
-    billCondition(catalog, bill, a, b) ??
     pickCondition(catalog, bill.purchase, mine, a) ??
     pickCondition(catalog, bill.purchase, theirs, b)
   const verdict =
-    a.pick && b.pick && !condition
+    a.pick && b.pick && condition === null
       ? comparePicks(a.pick, b.pick, bill.purchase.amount)
       : undecided
   const confidence = !levels.some(Boolean)
