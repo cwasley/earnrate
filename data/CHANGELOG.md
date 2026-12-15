@@ -2,6 +2,12 @@
 
 Every change to card rules, merchants, categories or currencies under `data/`. Bump `data/VERSION` (`YYYY.MM.DD`, plus `.N` for a second release on the same day) and add a section here in the same commit, with the same release's entries in `data/changes.yaml` (the structured record, each change tagged by cause). Each row cites the issuer page the new value came from.
 
+## 2026.12.15.2
+
+Chase no longer gives the **Freedom Flex** (`chase-freedom-flex`) DoorDash promo an end date. Its offer details, which open on click, now head it "Earn Up to $10 Off Quarterly on DoorDash Non-Restaurant Orders" and say it lasts "as long as you remain enrolled in a DashPass membership" ([card page](https://creditcards.chase.com/cash-back-credit-cards/freedom/flex), read in a browser on 2026-12-15 with the details open). The old line, "up to $10 off quarterly on non-restaurant DoorDash orders through Dec 31, 2029", is gone, and Dec 31, 2029 now appears only as the last day to activate DashPass for the 6 free months. So the credit (`doordash-non-restaurant`) no longer ends on Dec 31, 2029, as Freedom Unlimited's and Freedom Rise's already didn't. Still $10 a quarter on one non-restaurant order, once DashPass is activated with the card.
+
+The **MyLowe's Rewards Credit Card** (`mylowes-rewards-credit-card`) quote from [Lowe's credit center](https://www.lowes.com/l/Credit) was the alt text of a card picture, which the source check doesn't read. It's now quoted from the page's offer details: "5% offer applies to eligible US Lowe’s store and Lowes.com purchase or order after all other applicable discounts" (read in a browser on 2026-12-15). Same 5% off; no answer changes.
+
 ## 2026.12.15.1
 
 - Apple Services (`apple-services`) covers APPLE.COM/BILL, the App Store, iCloud, iTunes and Apple One under `other`. Apple Store and apple.com remain electronics. [Apple Card](https://www.apple.com/apple-card/) earns 3% at both.

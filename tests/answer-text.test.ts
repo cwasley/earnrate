@@ -506,11 +506,11 @@ describe('answers', () => {
 
   test("a credit's line says its period once and closes its aside before the date", async () => {
     const out = await call(
-      await local('cards:\n  - id: chase-freedom-flex\n'),
+      await local('cards:\n  - id: chase-sapphire-reserve\n'),
       'list_wallet',
     )
     expect(out).toContain(
-      'Credit: $10 back each quarter on one non-restaurant DoorDash order, such as groceries or retail, through Dec 31, 2029: activate DashPass first, then mark it activated.',
+      'Credit: $10 back each month on a non-restaurant DoorDash order, such as groceries or everyday essentials, through Dec 31, 2029: activate DashPass first, then mark it activated.',
     )
   })
 
