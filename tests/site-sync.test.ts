@@ -12,7 +12,11 @@ import {
 import { loadCatalog } from '../src/data/load.ts'
 import { JsonWalletStore } from '../src/data/store.ts'
 import { walletApi } from '../src/mcp/wallet-api.ts'
-import { WalletSchema, type Wallet } from '../src/schema/wallet.ts'
+import {
+  WalletCardSchema,
+  WalletSchema,
+  type Wallet,
+} from '../src/schema/wallet.ts'
 import { SYNC_HEADER } from '../site/api.ts'
 import {
   addOp,
@@ -226,6 +230,28 @@ describe('combining two wallets', () => {
     const later = heldToInput(catalog, held, nextQuarter)
     expect(later.picks).toBeUndefined()
     expect(later.capSpent).toBeUndefined()
+  })
+
+  test('Undo and sync refuse a restored bonus with a different opening date', async () => {
+    const held = WalletCardSchema.parse({
+      id: 'amex-gold',
+      opened: '2026-10-01',
+      bonus: { opened: '2026-09-01', points: 5000, dollars: 50 },
+    })
+    const op = restoreOp(catalog, held, TODAY)
+    const mismatch = /opening date .* and its welcome bonus's .* differ/
+    expect(() => run(null, [op])).toThrow(mismatch)
+
+    const store = new JsonWalletStore(
+      catalog,
+      memoryBackend(),
+      'your saved wallet',
+    )
+    const api = walletApi({ catalog, store, today: () => TODAY })
+    const reply = await api.change(op)
+    expect(reply.status).toBe(422)
+    expect(reply.body.error).toMatch(mismatch)
+    expect(await store.load()).toBeNull()
   })
 
   test.each([

@@ -160,6 +160,7 @@ export function cardFields(
   held: WalletCard | null,
   input: CardInput,
   today: string,
+  savedBonus?: WalletCard['bonus'],
 ): CardFields | string {
   const problems: string[] = []
   const fields: CardFields = {}
@@ -416,7 +417,8 @@ export function cardFields(
     }
     fields.credit_usage = usage
   }
-  if (input.bonus === null) fields.bonus = null
+  if (savedBonus) fields.bonus = savedBonus
+  else if (input.bonus === null) fields.bonus = null
   else if (input.bonus !== undefined) {
     const b = input.bonus
     const validOpening = isDate(b.opened)
@@ -574,10 +576,9 @@ export function addToWallet(
   if (wallet?.cards.some((c) => c.id === card.id)) {
     return failed(`${card.id} is already in the wallet. Update it instead.`)
   }
-  const given = cardFields(card, null, input, today)
+  const given = cardFields(card, null, input, today, savedBonus)
   if (typeof given === 'string') return failed(given)
   const fields: CardFields = { added: today, ...given }
-  if (savedBonus) fields.bonus = savedBonus
   const held = withFields(newHolding(card.id), fields)
   const next: Wallet = wallet
     ? { ...wallet, cards: [...wallet.cards, held] }
