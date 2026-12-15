@@ -343,3 +343,30 @@ test('dining coding at Bellagio favors Discover only with both activation and th
     evidence: { category: 'dining', effectiveReturnPct: 10 },
   })
 })
+
+test('a phone must cost enough to count as electronics before blending the Cash+ cap', () => {
+  const at = (spent: number) =>
+    check(
+      'phone',
+      [
+        active,
+        {
+          id: 'usbank-cash-plus',
+          chosen: {
+            period: '2026-Q4',
+            picks: { 'five-percent': ['electronics-stores', 'gyms-fitness'] },
+          },
+          cap_usage: { 'five-percent-combined': { period: '2026-Q4', spent } },
+        },
+      ],
+      { amount: null },
+    )
+  expect(at(1999)).toEqual([])
+  expect(at(1800)).toMatchObject([
+    {
+      kind: 'amount',
+      cardId: 'usbank-cash-plus',
+      evidence: { amount: 400, category: 'electronics' },
+    },
+  ])
+})

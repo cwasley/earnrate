@@ -59,7 +59,7 @@ export type SettlementCondition =
     >
   | Condition<'rotation', { period: string; key: string }>
   | Condition<'cap', CapState>
-  | Condition<'amount', { amount: number } | { category: string } | CapState>
+  | Condition<'amount', { amount: number; category?: string } | CapState>
   | Condition<'activation', { ruleId: string; activateBy: string | null }>
   | Condition<'choice', { choiceId: string; option: string; intro: boolean }>
   | Condition<'intro', { days: number; returnPct: number }>
@@ -170,6 +170,22 @@ function jointConditions(
   return [...conditions.values()]
 }
 
+// The resolver owns the cutoff. A category change is monotone in the
+// amount, so find the first qualifying cent without duplicating its rule.
+function categoryMinimum(catalog: Catalog, merchant: MerchantResolution) {
+  const changes = (cents: number) =>
+    byAmount(catalog, merchant, cents / 100).category !== merchant.category
+  let low = 0
+  let high = Number.MAX_SAFE_INTEGER
+  if (!changes(high)) return null
+  while (high - low > 1) {
+    const mid = low + Math.floor((high - low) / 2)
+    if (changes(mid)) high = mid
+    else low = mid
+  }
+  return high / 100
+}
+
 function purchaseVariants(
   { catalog, merchant, purchase }: Scenario,
   alternatives: Alternative[],
@@ -203,31 +219,27 @@ function purchaseVariants(
 
   const amounts: Variant[] = []
   if (purchase.amount === null) {
-    const larger = byAmount(catalog, merchant, Number.MAX_SAFE_INTEGER)
-    if (larger.category !== merchant.category)
-      amounts.push({
-        apply: (s) => ({
-          ...s,
-          merchant: byAmount(catalog, s.merchant, Number.MAX_SAFE_INTEGER),
-        }),
-        condition: ({ cardId }) => ({
-          kind: 'amount',
-          cardId,
-          evidence: { category: larger.category },
-        }),
-      })
+    const transition = categoryMinimum(catalog, merchant)
     const minimums = new Set(
       entries.flatMap(({ card }) =>
         card.rules.flatMap((r) => r.min_amount ?? []),
       ),
     )
+    if (transition !== null) minimums.add(transition)
     for (const amount of minimums)
       amounts.push({
-        apply: (s) => ({ ...s, purchase: { ...s.purchase, amount } }),
-        condition: ({ cardId }) => ({
+        apply: (s) => ({
+          ...s,
+          merchant: byAmount(catalog, s.merchant, amount),
+          purchase: { ...s.purchase, amount },
+        }),
+        condition: ({ cardId }, _, s) => ({
           kind: 'amount',
           cardId,
-          evidence: { amount },
+          evidence:
+            amount === transition
+              ? { amount, category: s.merchant.category }
+              : { amount },
         }),
       })
   }
