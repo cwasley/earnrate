@@ -184,7 +184,11 @@ function WalletOverview({ wallet }: { wallet: Wallet }) {
         id="cheat-sheet"
         aria-labelledby="sheet-title"
       >
-        {send.button ? <SheetNotice /> : null}
+        {send.button ? (
+          <div class="sheet-sent">
+            <SheetNotice />
+          </div>
+        ) : null}
         <div class="sheet-head">
           <div>
             <span class="sheet-brand">earnrate</span>
@@ -198,7 +202,7 @@ function WalletOverview({ wallet }: { wallet: Wallet }) {
           </div>
         </div>
         {send.status}
-        {view.bonus && <p class="small">{view.bonus}</p>}
+        {view.bonus && <p class="sheet-sent">{view.bonus}</p>}
         <ol class="sheet-rows">
           {(expanded ? sheet.rows : sheet.rows.slice(0, SHEET_SHOWN)).map(
             (row) => {

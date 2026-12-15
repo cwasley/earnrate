@@ -169,7 +169,7 @@ export function SheetDetails({
   view: ReturnType<typeof sheetWording>
 }) {
   return (
-    <details class="how">
+    <details class="how sheet-notes">
       <summary>How this is worked out</summary>
       {view.assumptions.map((line) => (
         <p key={line}>{line}</p>
