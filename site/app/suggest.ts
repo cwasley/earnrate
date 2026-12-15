@@ -49,3 +49,15 @@ function wordStarts(name: string, typed: string): boolean {
   }
   return false
 }
+
+export function storeSearchPills(
+  text: string,
+  query: string,
+  names: readonly string[],
+  known: ReadonlySet<string>,
+): string[] | null {
+  const typed = text.trim().toLowerCase()
+  if (!typed) return null
+  const matches = text === query ? [] : suggestionsFor(text, names)
+  return matches.length === 0 && known.has(typed) ? null : matches
+}

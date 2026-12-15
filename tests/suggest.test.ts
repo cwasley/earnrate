@@ -1,7 +1,11 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, test } from 'vitest'
 import { loadCatalog } from '../src/data/load.ts'
-import { searchNames, suggestionsFor } from '../site/app/suggest.ts'
+import {
+  searchNames,
+  storeSearchPills,
+  suggestionsFor,
+} from '../site/app/suggest.ts'
 
 const names = searchNames(await loadCatalog())
 
@@ -37,6 +41,14 @@ describe('search suggestions', () => {
   test('names that differ only in case show once', () => {
     const got = suggestionsFor('car', names, 50).map((n) => n.toLowerCase())
     expect(new Set(got).size).toBe(got.length)
+  })
+
+  test('unmatched store searches have no pills and clearing restores the defaults', () => {
+    const known = new Set(names.map((name) => name.toLowerCase()))
+    expect(storeSearchPills('tiktok', '', names, known)).toEqual([])
+    expect(storeSearchPills('tiktok', 'tiktok', names, known)).toEqual([])
+    expect(storeSearchPills('', 'tiktok', names, known)).toBeNull()
+    expect(storeSearchPills('Costco', 'Costco', names, known)).toBeNull()
   })
 
   test('no search box uses a native datalist', () => {
