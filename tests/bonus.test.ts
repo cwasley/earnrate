@@ -5,7 +5,7 @@ import { describe, expect, test } from 'vitest'
 import { loadCatalog } from '../src/data/load.ts'
 import { writeProgress } from '../src/data/wallet-edit.ts'
 import { addMonths, bonusStatus } from '../src/engine/bonus.ts'
-import { recommend } from '../src/engine/recommend.ts'
+import { answerWording, recommend } from '../src/engine/recommend.ts'
 import { CardSchema } from '../src/schema/card.ts'
 import type { Catalog } from '../src/schema/catalog.ts'
 import { WalletSchema, type Wallet } from '../src/schema/wallet.ts'
@@ -255,6 +255,47 @@ describe('recommendations', () => {
     expect(rec.decision?.cardId).toBe('test-offer')
     expect(rec.bonus?.costHere).toBe(
       Math.round(((first?.earned ?? 0) - (top?.earned ?? 0)) * 100) / 100,
+    )
+  })
+
+  test('a milestone cannot lower the cost of choosing Savor over Blue Cash Preferred', () => {
+    const atWholeFoods = (dollars: number) =>
+      recommend(
+        catalog,
+        WalletSchema.parse({
+          cards: [
+            { id: 'amex-blue-cash-preferred' },
+            {
+              id: 'capital-one-savor',
+              bonus: { opened: '2026-11-01', spend: 500, dollars },
+            },
+            {
+              id: 'chase-ihg-one-rewards-premier',
+              milestone_usage: {
+                'spend-15k': { period: '2026', spent: 14990 },
+              },
+            },
+          ],
+        }),
+        purchase('Whole Foods', { amount: 500, date: '2026-12-15' }),
+      )
+    const rec = atWholeFoods(10)
+    expect(rec.ranked.map((r) => r.earned)).toEqual([12.5, 30, 15])
+    expect(rec.ranked[0]?.milestoneBonus?.dollars).toBe(75)
+    expect(rec.decision?.cardId).toBe('chase-ihg-one-rewards-premier')
+    expect(rec.bonus).toBeNull()
+    expect(atWholeFoods(15).bonus).toBeNull()
+
+    const affordable = atWholeFoods(15.01)
+    expect(affordable.bonus).toMatchObject({
+      cardId: 'capital-one-savor',
+      costHere: 15,
+    })
+    expect(affordable.notes[0]).toContain(
+      '$15 less than Amex Blue Cash Preferred',
+    )
+    expect(answerWording(catalog, affordable).compact.join(' ')).toMatch(
+      /Blue Cash Preferred.*\$15 more here/,
     )
   })
 

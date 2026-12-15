@@ -1146,17 +1146,27 @@ function warningsFor(
 const earnedHere = (entry: Entry, rate = entry.rateReturnPct) =>
   entry.charged === null ? null : Math.round(entry.charged * rate) / 100
 
-// A spend bonus isn't lost here, only moved to a later purchase.
-function bonusCost(winner: Entry, entry: Entry, rate = entry.rateReturnPct) {
-  const best = earnedHere(winner)
-  const earned = earnedHere(entry, rate)
-  return best === null || earned === null
-    ? null
-    : roundCents(
-        best +
-          (winner.creditDollars ?? 0) -
-          (earned + (entry.creditDollars ?? 0)),
-      )
+// A spend milestone can move to a later purchase. Only ordinary earnings
+// and credits are lost by putting this purchase on another card.
+function ordinaryDollars(card: Entry | RankedCard, rate?: number) {
+  const earned = 'earned' in card ? card.earned : earnedHere(card, rate)
+  const credit =
+    'creditDollars' in card ? card.creditDollars : card.credit?.dollars
+  return earned === null ? null : roundCents(earned + (credit ?? 0))
+}
+
+function bestOrdinary<T extends Entry | RankedCard>(cards: T[]) {
+  let best = cards[0]
+  let most = -Infinity
+  for (const card of cards) {
+    const earned = ordinaryDollars(card)
+    if (earned === null) break
+    if (earned > most) {
+      best = card
+      most = earned
+    }
+  }
+  return best
 }
 
 function toRanked(
@@ -1993,19 +2003,27 @@ export function recommend(
   const feeFreeBest = first !== undefined && first.fee <= 0
   const feeHeld = (e: Entry) =>
     feeFreeBest && e.fee > 0 && e !== first && e !== winner
+  const regular = bestOrdinary(entries)
+  const bestDollars = regular ? ordinaryDollars(regular) : null
+  const bonusCost = (entry: Entry, rate?: number) => {
+    const earned = ordinaryDollars(entry, rate)
+    return bestDollars === null || earned === null
+      ? null
+      : roundCents(bestDollars - earned)
+  }
   const open = bonusPick(
     catalog,
     wallet,
     entries.filter((e) => !feeHeld(e)),
     purchase.date,
-    (e) => (winner ? bonusCost(winner, e) : null),
+    bonusCost,
   )
   const passedAbroad = bonusPick(
     catalog,
     wallet,
     entries.filter(feeHeld),
     purchase.date,
-    (e) => (winner ? bonusCost(winner, e, e.rateReturnPct + e.fee) : null),
+    (e) => bonusCost(e, e.rateReturnPct + e.fee),
   )
   const gap =
     open && winner
@@ -2013,7 +2031,7 @@ export function recommend(
       : Infinity
   // Already the best card, it's the pick anyway: a tie needs no note.
   const isBest = open !== null && open.entry === first
-  const ties = !isBest && gap <= EPSILON
+  const ties = !isBest && gap <= EPSILON && (open?.cost ?? 0) === 0
   // Unused credit ends with its period; the bonus's spending can move to
   // other purchases. Any card ranked above the bonus card counts: a spend
   // bonus can put another card first.
@@ -2218,9 +2236,8 @@ export function recommend(
     const comparison = brandOnlyAbroadText(catalog, top, ranked)
     if (comparison) notes[chargingAt] = comparison
   }
-  const rateFirst = winner && ranked.find((r) => r.cardId === winner.card.id)
   let bonusResult: Recommendation['bonus'] = null
-  if (bonus && top && rateFirst) {
+  if (bonus && top && regular) {
     const { status } = bonus
     const remaining = status.remaining ?? 0
     const deadline = status.deadline ?? purchase.date
@@ -2244,11 +2261,11 @@ export function recommend(
       ties
         ? `${displayName(bonus.entry)} earns as much here as any of your cards, so it's the pick: it helps its welcome bonus, ${money(remaining)} more to spend by ${shortDate(deadline)}${worth}.`
         : `You're behind pace on ${possessive(displayName(bonus.entry))} welcome bonus: ${money(remaining)} more to spend by ${shortDate(deadline)}${pace}${worth}.${
-            isBest
+            costHere === 0 || (isBest && costHere === null)
               ? ''
               : costHere === null
-                ? ` ${bonusOutweighsText(top.effectiveReturnPct, rateFirst.effectiveReturnPct, displayName(entries[0] ?? bonus.entry))}`
-                : ` Using it here earns ${money(costHere)} less than ${displayName(entries[0] ?? bonus.entry)}, which the bonus outweighs.`
+                ? ` ${bonusOutweighsText(top.effectiveReturnPct, regular.rateReturnPct, displayName(regular))}`
+                : ` Using it here earns ${money(costHere)} less than ${displayName(regular)}, which the bonus outweighs.`
           }`,
     )
   }
@@ -2735,12 +2752,12 @@ export function answerWording(
     : ranked[0]
   const row = winner && rowWording(catalog, merchant, winner)
   const conditions = row?.conditions ?? []
+  const regular = rec?.bonus && bestOrdinary(ranked)
   const bonus =
-    rec?.bonus && winner && ranked[0]
-      ? bonusWording(rec.bonus, winner, ranked[0])
+    rec?.bonus && winner && regular
+      ? bonusWording(rec.bonus, winner, regular)
       : null
-  const alternative =
-    bonus && ranked[0] && ranked[0] !== winner ? ranked[0] : null
+  const alternative = bonus && regular && regular !== winner ? regular : null
   const fallback = alternative && rowWording(catalog, merchant, alternative)
   const figure =
     answer.taxNet?.headline ??
