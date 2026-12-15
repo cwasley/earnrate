@@ -21,6 +21,7 @@ function category(label: string, monthly = 100) {
   return { label, monthly, merchant: categoryResolution(catalog, label, null) }
 }
 
+const context = { basis, savedMemberships: owner.memberships }
 const options = { start, basis, lines: [category('dining'), category('other')] }
 
 function product(id: string) {
@@ -271,7 +272,7 @@ describe('catalog scope', () => {
       flat('narrow', 5, { network: 'amex' }),
     )
     const resolved = projection.easyProjection(source, owner, options)
-    expect(easyPreview(resolved, { basis, ids: ['wide'] })).toMatchObject({
+    expect(easyPreview(resolved, { ...context, ids: ['wide'] })).toMatchObject({
       status: 'complete',
       total: 1,
       mapping: { defaultId: 'wide' },
@@ -394,7 +395,7 @@ describe('continuations', () => {
   const source = fixture(flat('c', 2), flat('a', 1), flat('b', 3))
   const p = projection.easyProjection(source, owner, options)
   function first() {
-    const prior = easyPreview(p, options, { from: 0, to: 1 })
+    const prior = easyPreview(p, context, { from: 0, to: 1 })
     if (prior.status !== 'partial') throw new Error('Expected another batch')
     return prior
   }
@@ -425,7 +426,7 @@ describe('continuations', () => {
       const prior = first()
       expect(calls.mock.calls.map(([, id]) => id)).toEqual(['a', 'a', 'a'])
       calls.mockClear()
-      const next = easyPreview(p, options, { from: 1, to: 2, prior })
+      const next = easyPreview(p, context, { from: 1, to: 2, prior })
       if (next.status !== 'partial') throw new Error('Expected another batch')
       expect(calls.mock.calls.map(([, id]) => id)).toEqual(['b', 'b', 'b'])
       calls.mockClear()
@@ -465,13 +466,13 @@ describe('continuations', () => {
         },
       },
     ]) {
-      expect(easyPreview(p, options, batch)).toMatchObject({
+      expect(easyPreview(p, context, batch)).toMatchObject({
         status: 'unavailable',
         reason: 'invalid-batch',
       })
     }
-    expect(easyPreview(p, options, { from: 1, to: 3, prior })).toEqual(
-      easyPreview(p, options),
+    expect(easyPreview(p, context, { from: 1, to: 3, prior })).toEqual(
+      easyPreview(p, context),
     )
     expect(prior).toEqual(before)
   })
@@ -490,6 +491,21 @@ describe('continuations', () => {
     const prior = easyMode(source, owner, input, { from: 0, to: 1 }).preview
     if (prior?.status !== 'partial') throw new Error('Expected another batch')
     const changed = { ...owner, memberships: ['costco'] }
+    const updated = projection.easyProjection(source, changed, input)
+    const batch = { from: 1, to: 3, prior }
+    expect(
+      easyPreview(
+        updated,
+        { basis, savedMemberships: changed.memberships },
+        batch,
+      ),
+    ).toMatchObject({ status: 'unavailable', reason: 'invalid-batch' })
+    const incomplete = { ...context }
+    Reflect.deleteProperty(incomplete, 'savedMemberships')
+    expect(easyPreview(updated, incomplete, { from: 0, to: 1 })).toMatchObject({
+      status: 'unavailable',
+      reason: 'invalid-data',
+    })
     expect(
       easyMode(source, changed, input, { from: 1, to: 3, prior }).preview,
     ).toMatchObject({ status: 'unavailable', reason: 'invalid-batch' })

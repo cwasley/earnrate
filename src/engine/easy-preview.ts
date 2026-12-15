@@ -210,7 +210,7 @@ function valid(p: EasyProjection) {
 
 export function easyPreview(
   p: EasyProjection,
-  context: PreviewContext & { savedMemberships?: readonly string[] },
+  context: PreviewContext & { savedMemberships: readonly string[] },
   batch?: EasyBatch,
 ) {
   const { ids } = context
@@ -231,7 +231,8 @@ export function easyPreview(
       | 'unknown-fees'
       | 'no-feasible-plan',
   ) => ({ status: 'unavailable' as const, reason, total, unknownFees })
-  if (!valid(p)) return unavailable('invalid-data')
+  if (!Array.isArray(context.savedMemberships) || !valid(p))
+    return unavailable('invalid-data')
   if (ids?.length === 0) return unavailable('empty-restriction')
   if (!total) return unavailable('missing-products')
   if (!p.lines.length) return unavailable('no-counted-spend')
@@ -250,7 +251,7 @@ export function easyPreview(
       ? checksum([
           p.catalog,
           p.wallet,
-          context.savedMemberships ?? p.wallet.memberships,
+          context.savedMemberships,
           p.start,
           p.lines,
           p.skipped,
