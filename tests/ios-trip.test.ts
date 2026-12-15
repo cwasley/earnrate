@@ -34,7 +34,7 @@ const names = (rows: { card: { id: string } | null }[]) =>
 describe('the trip page', () => {
   test('abroad with cards: also pack, book with, coverage and credits, in that order', () => {
     const t = travel({ wallet: SAMPLE, today })
-    expect(t.title).toBe('A trip')
+    expect(t.title).toBe('Trip planner')
     expect([t.trip.abroadLabel, t.trip.usLabel]).toEqual([
       'Abroad',
       'In the U.S.',
@@ -236,13 +236,14 @@ describe('the trip page', () => {
       (t) => t.id === 'trip',
     )
     expect(tile).toMatchObject({
-      title: 'A trip',
+      title: 'Trip planner',
       value: 'SoFi Unlimited 2%',
       flag: null,
     })
     expect(
       nextCard({ today }).plans.rows.find((s) => s.id === 'abroad'),
     ).toMatchObject({
+      title: 'Trip planner',
       lead: 'Abroad:',
       value: 'Fidelity Rewards Visa',
       rate: '2%',

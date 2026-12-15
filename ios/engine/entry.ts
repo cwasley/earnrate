@@ -6550,7 +6550,7 @@ const MORE_OFFERS = 'More offers'
 const SITUATIONS = {
   title: 'A card for a plan',
   text: 'Trips, phones and rental cars',
-  abroad: 'A trip',
+  abroad: 'Trip planner',
   abroadLead: 'Abroad:',
   phone: 'Phone protection',
   rental: 'Rental car coverage',
@@ -6639,7 +6639,7 @@ export type PlanTile = {
 
 const PLANS = {
   title: 'Plans',
-  trip: 'A trip',
+  trip: SITUATIONS.abroad,
   phone: SITUATIONS.phone,
   rental: SITUATIONS.rental,
   bills: 'Bills',
@@ -7086,7 +7086,7 @@ export type TripSheet = {
 }
 
 const TRIP = {
-  title: 'A trip',
+  title: SITUATIONS.abroad,
   abroadLabel: 'Abroad',
   usLabel: 'In the U.S.',
   there: {
