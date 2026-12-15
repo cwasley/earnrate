@@ -51,7 +51,14 @@ export type LocalOp =
       }
     }
   | { tool: 'update_card'; input: CardChangeInput }
-  | { tool: 'remove_card'; input: { cardId: string; keepHistory?: boolean } }
+  | {
+      tool: 'remove_card'
+      input: {
+        cardId: string
+        keepHistory?: boolean
+        expectedBonus: NonNullable<WalletCard['bonus']> | null
+      }
+    }
   | { tool: 'set_card_history'; input: { pastCards: PastCardOpInput[] } }
   | {
       tool: 'set_memberships'
@@ -90,9 +97,18 @@ export const updateOp = (input: CardInput): LocalOp => ({
   tool: 'update_card',
   input: cardChangeOf(input),
 })
-export const removeOp = (cardId: string, keepHistory = false): LocalOp => ({
+// Undo must restore the same snapshot Remove checked. The quick pickers
+// and Undo after a plain add expect a card with no bonus.
+export const removeOp = (
+  card: string | WalletCard,
+  keepHistory = false,
+): LocalOp => ({
   tool: 'remove_card',
-  input: keepHistory ? { cardId, keepHistory } : { cardId },
+  input: {
+    cardId: typeof card === 'string' ? card : card.id,
+    expectedBonus: typeof card === 'string' ? null : (card.bonus ?? null),
+    ...(keepHistory ? { keepHistory } : {}),
+  },
 })
 
 // set_card_history's input for one card: months YYYY-MM, 'none' for a card
@@ -143,7 +159,7 @@ export function removalOps(
 ): { remove: LocalOp; keep: LocalOp | null } {
   const held = wallet.cards.find((c) => c.id === cardId)
   return {
-    remove: removeOp(cardId),
+    remove: removeOp(held ?? cardId),
     keep:
       held && countsForRepeat(catalog, cardId)
         ? historyOp(
@@ -617,7 +633,7 @@ async function request(op: WalletOp | null, send: Fetch): Promise<SyncResult> {
   let response: Response
   try {
     const change =
-      op?.tool === 'remove_card' || (op?.tool === 'add_card' && op.input.bonus)
+      op?.tool === 'add_card' && op.input.bonus
         ? { ...op, supportsRestoreCard: true }
         : op
     response = await send('/api/wallet', {

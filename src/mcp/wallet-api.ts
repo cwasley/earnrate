@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import type { AccountStore } from '../data/store.ts'
+import { REFRESH_FOR_BONUS, type AccountStore } from '../data/store.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import {
   FIXED_WELCOME_UNSUPPORTED,
@@ -41,9 +41,6 @@ const RestoreCard = CardChange.extend({
     .refine((bonus) => !bonus.statement_credit, FIXED_WELCOME_UNSUPPORTED),
 })
 
-const REFRESH_FOR_BONUS =
-  'Refresh this page and try again to keep your welcome bonus terms.'
-
 const ChangeRequest = z.object({
   supportsRestoreCard: z.boolean().optional(),
   tool: z.enum(WALLET_CHANGES),
@@ -70,8 +67,19 @@ export function walletApi(deps: WalletApiDeps) {
         { cardId: args.cardId },
       ),
   }
+  const tools = walletHandlers(server, ctx, makeInputs(deps.catalog))
+  const RemoveCard = tools.remove_card.input.extend({
+    // A cached tab without a snapshot can only remove a plain card.
+    expectedBonus: WalletCardSchema.shape.bonus.nullable().default(null),
+  })
+  const remove: Handler<typeof RemoveCard> = {
+    input: RemoveCard,
+    run: ({ expectedBonus, ...args }) =>
+      tools.remove_card.run(args, expectedBonus),
+  }
   const handlers: Record<WalletChangeName, Handler<z.ZodType>> = {
-    ...walletHandlers(server, ctx, makeInputs(deps.catalog)),
+    ...tools,
+    remove_card: remove,
     restore_card: restore,
     import_wallet: importHandler(deps.catalog, deps.store, ctx),
   }
@@ -111,6 +119,14 @@ export function walletApi(deps: WalletApiDeps) {
       !('points' in bonus || 'dollars' in bonus)
     )
       return { status: 409, tool, body: { error: REFRESH_FOR_BONUS } }
+    // A tab that can restore a bonus but omits its snapshot could bring
+    // back terms another writer cleared, even if the card is plain now.
+    if (
+      tool === 'remove_card' &&
+      supportsRestoreCard &&
+      input?.expectedBonus === undefined
+    )
+      return { status: 422, tool, body: { error: REFRESH_FOR_BONUS } }
     const handler = handlers[tool]
     const args = handler.input.safeParse(input ?? {})
     if (!args.success)
@@ -124,12 +140,6 @@ export function walletApi(deps: WalletApiDeps) {
     const before = await deps.store.load()
     if (before && hasFixedWelcomeCredit(before))
       return { status: 422, tool, body: { error: FIXED_WELCOME_UNSUPPORTED } }
-    if (
-      !supportsRestoreCard &&
-      tool === 'remove_card' &&
-      before?.cards.some((card) => card.id === input?.cardId && card.bonus)
-    )
-      return { status: 422, tool, body: { error: REFRESH_FOR_BONUS } }
     const result = await handler.run(args.data)
     const text = result.content.map((c) => c.text).join('\n')
     if (result.isError) return { status: 422, tool, body: { error: text } }

@@ -17,10 +17,16 @@ import { withoutCardNumbers } from '../schema/card-number.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import {
   WALLET_VERSION,
+  WalletCardSchema,
   WalletSchema,
   type Wallet,
   type WalletCard,
 } from '../schema/wallet.ts'
+
+export const REFRESH_FOR_BONUS =
+  'Refresh this page and try again to keep your welcome bonus terms.'
+
+const bonusKeys = WalletCardSchema.shape.bonus.unwrap().keyof().options
 
 export type SetupResult =
   | {
@@ -68,6 +74,13 @@ export interface AccountStore extends WalletStore {
     input: CardInput,
     today: string,
     savedBonus?: WalletCard['bonus'],
+  ): Promise<SetupResult>
+  // Synced removals must match the browser's bonus (null for none).
+  // A direct MCP removal has no browser snapshot.
+  removeCard(
+    cardId: string,
+    keep?: { today: string } | null,
+    expectedBonus?: WalletCard['bonus'] | null,
   ): Promise<SetupResult>
   replace(wallet: Wallet): Promise<SetupResult>
   erase(): Promise<void>
@@ -160,9 +173,19 @@ export class JsonWalletStore implements AccountStore {
   removeCard(
     cardId: string,
     keep: { today: string } | null = null,
+    expectedBonus?: WalletCard['bonus'] | null,
   ): Promise<SetupResult> {
     return this.change(
-      this.needsWallet((w) => removeFromWallet(w, cardId, keep)),
+      this.needsWallet((w) => {
+        const held = w.cards.find((card) => card.id === cardId)
+        if (
+          held &&
+          expectedBonus !== undefined &&
+          bonusKeys.some((key) => held.bonus?.[key] !== expectedBonus?.[key])
+        )
+          return failed(REFRESH_FOR_BONUS)
+        return removeFromWallet(w, cardId, keep)
+      }),
     )
   }
 

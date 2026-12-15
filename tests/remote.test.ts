@@ -2502,6 +2502,56 @@ describe('earnrate.dev sync', () => {
     expect(body.summary?.checklist).toBeDefined()
   })
 
+  test.each(['cached', 'current'])(
+    'a %s Remove cannot erase an MCP edit between the API read and the vault write',
+    async (client) => {
+      let edit: (() => Promise<void>) | undefined
+      const d = hookedDeployment(async (_, call) => {
+        if (call === 'removeCard' && edit) await edit()
+      })
+      const { site, claude } = await siteAndClaude(d)
+      const cardId = 'capital-one-savor'
+      const bonus = {
+        opened: '2026-10-01',
+        spent: 0,
+        spend: 500,
+        by: '2027-01-01',
+        dollars: 10,
+      }
+      const expectedBonus =
+        client === 'cached' ? null : { ...bonus, dollars: 200 }
+      await changeWallet(d, site.access_token, 'add_card', {
+        cardId,
+        ...(expectedBonus ? { bonus: expectedBonus } : {}),
+      })
+      edit = async () => {
+        const updated = await claude.callTool({
+          name: 'update_card',
+          arguments: { cardId, bonus },
+        })
+        expect(updated.isError).toBeFalsy()
+      }
+      const remove = await changeWallet(d, site.access_token, 'remove_card', {
+        cardId,
+        ...(expectedBonus ? { expectedBonus } : {}),
+      })
+      expect(remove.status).toBe(422)
+      expect(remove.body.error).toMatch(/refresh/i)
+      expect(
+        (await getWallet(d, site.access_token)).body.wallet?.cards[0],
+      ).toMatchObject({ id: cardId, bonus })
+      edit = undefined
+      const direct = await claude.callTool({
+        name: 'remove_card',
+        arguments: { cardId },
+      })
+      expect(direct.isError).toBeFalsy()
+      expect(
+        (await getWallet(d, site.access_token)).body.wallet?.cards,
+      ).toEqual([])
+    },
+  )
+
   test('a cached site cannot remove a bonus added by MCP, but other cards stay editable', async () => {
     const d = deployment()
     const { site, claude } = await siteAndClaude(d)

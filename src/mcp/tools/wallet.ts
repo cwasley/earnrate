@@ -483,18 +483,22 @@ export function walletHandlers(
         "Whether the card stays in the user's card history, so offer answers can say when the bank lets them earn its welcome bonus again: the user's choice, for a card they closed. true keeps it, closed this month, with its opening date and bonus months; false or omitted removes it entirely.",
       ),
   })
-  const removeCard: Handler<typeof RemoveInput> = {
+  const removeCard = {
     input: RemoveInput,
-    run: async ({ cardId, keepHistory }) =>
+    run: async (
+      { cardId, keepHistory }: z.infer<typeof RemoveInput>,
+      expectedBonus?: WalletCard['bonus'] | null,
+    ) =>
       ctx.changed(
         await store.removeCard(
           cardId,
           keepHistory === true ? { today: deps.today() } : null,
+          expectedBonus,
         ),
         `Removed ${ctx.cardName(cardId)} (${cardId})${keepHistory === true ? ', and kept it in your card history' : ''}.`,
         { notes: false },
       ),
-  }
+  } satisfies Handler<typeof RemoveInput>
 
   // What a list that replaces the saved one dropped from it.
   const replacedText = (

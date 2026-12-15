@@ -218,6 +218,64 @@ describe('the operation each control produces', () => {
     expect((await store.load())?.cards[0]?.bonus?.dollars).toBe(200)
   })
 
+  test('synced Remove requires exact bonus terms even for clients advertising restore support', async () => {
+    const id = 'amex-gold'
+    const terms = {
+      opened: '2026-09-01',
+      spent: 125,
+      spend: 1750,
+      by: '2027-01-15',
+    }
+    const bonus = { ...terms, points: 5000 }
+    const backend = memoryBackend()
+    const store = new JsonWalletStore(catalog, backend, 'your saved wallet')
+    const api = walletApi({ catalog, store, today: () => TODAY })
+    const write = vi.spyOn(backend, 'write')
+    const tab = WalletCardSchema.parse({ id, bonus })
+    const remove = removeOp(tab, true)
+
+    for (const actual of [
+      undefined,
+      { ...terms, dollars: 5000 },
+      { ...bonus, spent: 126 },
+      { ...bonus, spend: 1751 },
+      { ...bonus, opened: '2026-09-02' },
+      { ...bonus, by: '2027-01-16' },
+      { ...bonus, met: '2026-10' },
+    ]) {
+      const current = WalletSchema.parse({ cards: [{ id, bonus: actual }] })
+      await store.replace(current)
+      write.mockClear()
+      const refused = await api.change({ ...remove, supportsRestoreCard: true })
+      expect(refused.status, JSON.stringify(actual)).toBe(422)
+      expect(refused.body.error).toMatch(/refresh/i)
+      expect(write).not.toHaveBeenCalled()
+    }
+
+    await store.replace(WalletSchema.parse({ cards: [tab] }))
+    write.mockClear()
+    for (const op of [
+      removeOp(id),
+      { tool: 'remove_card', input: { cardId: id } },
+    ]) {
+      const refused = await api.change({ ...op, supportsRestoreCard: true })
+      expect(refused.status).toBe(422)
+      expect(refused.body.error).toMatch(/refresh/i)
+      expect(write).not.toHaveBeenCalled()
+    }
+    expect((await api.change(remove)).status).toBe(200)
+    expect((await store.load())?.cards).toEqual([])
+    expect((await api.change(addOp(id))).status).toBe(200)
+    const flagOnly = await api.change({
+      tool: 'remove_card',
+      supportsRestoreCard: true,
+      input: { cardId: id },
+    })
+    expect(flagOnly.status).toBe(422)
+    expect(flagOnly.body.error).toMatch(/refresh/i)
+    expect((await api.change(removeOp(id))).status).toBe(200)
+  })
+
   test('synced reward-only edits keep spending progress', async () => {
     const store = new JsonWalletStore(
       catalog,
@@ -263,7 +321,7 @@ describe('the operation each control produces', () => {
     })
     expect(removeOp('amex-gold')).toEqual({
       tool: 'remove_card',
-      input: { cardId: 'amex-gold' },
+      input: { cardId: 'amex-gold', expectedBonus: null },
     })
     expect(membershipsOp(['costco'])).toEqual({
       tool: 'set_memberships',
