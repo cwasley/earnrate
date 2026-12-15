@@ -379,9 +379,9 @@
     },
     "barclays-gap-encore-mastercard": {
       "full": {
-        "passed": "2026-12-14",
-        "hash": "8ed0070691cdf815",
-        "by": "automatic"
+        "passed": "2026-12-15",
+        "hash": "d7a07e0c51802d5e",
+        "by": "hand"
       }
     },
     "barclays-jetblue-plus": {
