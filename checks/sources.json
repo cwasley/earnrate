@@ -173,14 +173,14 @@
     },
     "amex-gold": {
       "offers": {
-        "passed": "2026-12-14",
+        "passed": "2026-12-15",
         "hash": "13280b545bc437b6",
-        "by": "automatic"
+        "by": "hand"
       },
       "full": {
-        "passed": "2026-12-14",
-        "hash": "a4a373f97b7d0a56",
-        "by": "automatic"
+        "passed": "2026-12-15",
+        "hash": "54f51fb6f3a7d867",
+        "by": "hand"
       }
     },
     "amex-hilton-honors": {
@@ -269,14 +269,14 @@
     },
     "amex-platinum": {
       "offers": {
-        "passed": "2026-12-14",
+        "passed": "2026-12-15",
         "hash": "5e1218ba0d6b29fd",
-        "by": "automatic"
+        "by": "hand"
       },
       "full": {
-        "passed": "2026-12-14",
-        "hash": "6c1825fac954f8af",
-        "by": "automatic"
+        "passed": "2026-12-15",
+        "hash": "e068d43411bd7d18",
+        "by": "hand"
       }
     },
     "apple-card": {
