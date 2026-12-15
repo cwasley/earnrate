@@ -127,6 +127,24 @@ describe('the charge and the cards that funded it', () => {
     })
   })
 
+  test('a stale statement credit is still known on a net charge', () => {
+    const before = wallet({
+      id: platinum,
+      enrolled: ['lululemon'],
+      credit_usage: { lululemon: { period: '2027-Q1', used: 2 } },
+    })
+    const input = purchase(before, platinum, 'lululemon', 80)
+    expect(input.booked.stale).toMatchObject([{ kind: 'credit' }])
+    expect(
+      purchaseTally(catalog, { ...input, amountKind: 'net' }),
+    ).toMatchObject({
+      spentCents: 8000,
+      earnedCents: 80,
+      skip: 'credit',
+      credits: { [platinum]: 7500 },
+    })
+  })
+
   test('a net tap never recreates a stale checkout balance', () => {
     const before = wallet({
       id: gold,

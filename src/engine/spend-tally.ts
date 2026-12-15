@@ -65,26 +65,26 @@ function purchaseKind(
 
 function appliedCredits(catalog: Catalog, input: Booking) {
   const { booked, before, merchant, cardId, date, amount, country } = input
-  // bookPurchase deducts checkout balances before dropping stale counters.
-  // Only the original gross input can reproduce that allocation.
-  if (
-    input.amountKind === 'gross' &&
-    booked.stale.some((s) => s.kind === 'credit')
+  if (!booked.stale.some((s) => s.kind === 'credit')) return booked.credits
+
+  // bookPurchase applies credits before dropping stale counters. A net
+  // amount can reproduce a statement credit but cannot price checkout.
+  const all = creditBookings(
+    catalog,
+    before,
+    {
+      cardId,
+      merchant: merchant.input,
+      amount,
+      date,
+      channel: merchant.channel,
+    },
+    merchant,
+    country,
   )
-    return creditBookings(
-      catalog,
-      before,
-      {
-        cardId,
-        merchant: merchant.input,
-        amount,
-        date,
-        channel: merchant.channel,
-      },
-      merchant,
-      country,
-    )
-  return booked.credits
+  return input.amountKind === 'net' && all.some((credit) => credit.checkout)
+    ? booked.credits
+    : all
 }
 
 export function purchaseTally(
