@@ -225,6 +225,7 @@ export type CreditPick = {
 }
 
 export type Exploration = {
+  filtered: boolean
   merchant: MerchantResolution
   categoryNote: string | null
   // A tax payment's headline for a pick and its note without the figure,
@@ -487,6 +488,7 @@ export function exploreCards(
   if (categoryUnranked(catalog, merchant.category))
     return {
       merchant,
+      filtered: narrowsCards(options.filters),
       categoryNote: categoryNote(catalog, merchant.category),
       taxNet: null,
       credits: [],
@@ -655,6 +657,7 @@ export function exploreCards(
 
   return {
     merchant,
+    filtered: narrowsCards(options.filters),
     categoryNote: taxFee?.note ?? categoryNote(catalog, merchant.category),
     taxNet: taxFee?.net ?? null,
     credits: creditPicks(catalog, merchant, open, query.date, purchase.country),

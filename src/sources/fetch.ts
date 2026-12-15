@@ -1,4 +1,9 @@
-import { chromium, type Browser, type BrowserContext } from 'playwright'
+import {
+  chromium,
+  type Browser,
+  type BrowserContext,
+  type Page,
+} from 'playwright'
 import { extractText } from 'unpdf'
 import type { PageLoad, PageSnapshot } from './check.ts'
 import { errorPage, splitPage } from './text.ts'
@@ -91,6 +96,48 @@ async function loadPdf(
   }
 }
 
+export async function readLazyPanels(page: Page): Promise<string> {
+  const triggers = page.locator(
+    'button[type="button"][aria-controls]:is([data-slot="accordion-trigger"][aria-expanded="false"], [role="tab"][aria-selected="false"])',
+  )
+  const pending = []
+  // Opening a panel can remove the previous one and reorder the closed triggers.
+  for (const button of (await triggers.elementHandles()).slice(0, 20)) {
+    try {
+      const id = await button.getAttribute('aria-controls')
+      if (!id || !/^[\w:-]+$/.test(id) || !(await button.isVisible())) continue
+      const panel = page.locator(`[id="${id}"]`)
+      if (await panel.filter({ hasText: /\S/ }).count()) continue
+      pending.push({ button, id })
+    } catch {
+      // A trigger can detach while the page is loading.
+    }
+  }
+  const panels: string[] = []
+  for (const { button, id } of pending) {
+    try {
+      await button.click({ timeout: 1000 })
+      const body = page.locator(
+        `[id="${id}"]:is([role="region"], [role="tabpanel"]):visible`,
+      )
+      const deadline = Date.now() + 1000
+      for (;;) {
+        const timeout = deadline - Date.now()
+        if (timeout <= 0) break
+        const text = await body.innerText({ timeout })
+        if (text.trim()) {
+          panels.push(text)
+          break
+        }
+        await page.waitForTimeout(50)
+      }
+    } catch {
+      // Detached or unresponsive controls leave their quotes unconfirmed.
+    }
+  }
+  return panels.join('\n')
+}
+
 async function load(
   browser: Browser,
   userAgent: string,
@@ -176,6 +223,11 @@ async function load(
     const error = shown()
     if (error !== null)
       return { ok: false, reason: `the issuer's error page ("${error}")` }
+    // Closed panels can't confirm an offer that must be visible on arrival.
+    if (!plain) {
+      const panels = await readLazyPanels(page)
+      if (panels) text.fullText += '\n' + panels
+    }
     return { ok: true, load: text }
   } catch (e) {
     const reason = firstLine(e)

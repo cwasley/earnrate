@@ -3,7 +3,7 @@ import { loadCatalog } from '../src/data/load.ts'
 import { resolveMerchant, resolvePlace } from '../src/merchants/resolve.ts'
 import { cheatSheet } from '../src/engine/cheat-sheet.ts'
 import { compareOffers } from '../src/engine/offers.ts'
-import { recommend } from '../src/engine/recommend.ts'
+import { answerWording, recommend } from '../src/engine/recommend.ts'
 import { formatRecommendation } from '../src/format/recommendation.ts'
 import { walletYaml } from '../src/format/wallet-yaml.ts'
 import { WalletSchema } from '../src/schema/wallet.ts'
@@ -235,4 +235,33 @@ test('a bonus card that is already the best card says so plainly', () => {
   expect(notes).not.toMatch(/less than/)
   const sheet = cheatSheet(catalog, plain, '2026-11-01')
   expect(sheet.notes[0]).toMatch(/streaming \(Netflix\)/)
+})
+
+test('the compact bonus names the regular winner and folds pace without promising a gain', () => {
+  const home = (amount: number | null, date = '2026-11-01') =>
+    recommend(catalog, wallet, {
+      merchant: 'Home Depot',
+      amount,
+      channel: null,
+      date,
+      country: 'US',
+    })
+  const rec = home(50)
+  const view = answerWording(catalog, rec)
+  expect(view.details.rule).toEqual(rec.ranked[2]?.reasoning)
+  expect(view.compact.join(' ')).toMatch(
+    /\$450.*Jan 15.*\$200.*Citi Double Cash.*\$0.50/,
+  )
+  expect(view.compact.join(' ')).not.toMatch(/week|outweighs/)
+  expect(view.details.bonus).toMatch(/week/)
+  expect(view.details.bonus).not.toContain('outweighs')
+  expect(answerWording(catalog, home(null)).compact.join(' ')).toMatch(
+    /Citi Double Cash.*2%.*1%/,
+  )
+  expect(
+    answerWording(catalog, home(null, '2027-01-16')).details.bonus,
+  ).toBeNull()
+  const tie = answerWording(catalog, at('Chipotle')).compact.join(' ')
+  expect(tie).toContain('same')
+  expect(tie).not.toMatch(/less|give up|outweighs/)
 })
