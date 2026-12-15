@@ -1,3 +1,9 @@
+import {
+  comparisonKit,
+  transferReversal,
+  yearTwoCost,
+  verdictText,
+} from '../src/engine/card-vs-card.ts'
 import { sheetWording, cheatSheet } from '../src/engine/cheat-sheet.ts'
 import { expect, test } from 'vitest'
 import { loadCatalog } from '../src/data/load.ts'
@@ -32,10 +38,10 @@ test('the closed explanation uses the decision confidence, bank quote and switch
   expect(details).toMatchObject({
     title: 'How this is worked out',
     open: false,
-    confidence: expect.stringContaining('sure answer'),
     threshold: rec.sensitivity,
     rule: rec.ranked[0]?.reasoning,
   })
+  expect(details.confidence).toContain('sure answer')
   expect(details.evidence?.url).toMatch(/^https:/)
   expect(compact.join(' ')).not.toContain('a point')
   const stale = answerWording(
@@ -61,7 +67,9 @@ test('exploration labels only the match and keeps activation, cap and expiry tog
   const view = answerWording(catalog, r)
   expect(view.details.confidence).toBe('Merchant match: high confidence.')
   expect(view.compact.join(' ')).toMatch(/Activate.*1,500.*Dec 31/)
-  expect(compactRate(r.ranked[0]!, view.conditions, () => false)).toBeNull()
+  const first = r.ranked[0]
+  if (!first) throw new Error('missing winner')
+  expect(compactRate(first, view.conditions, () => false)).toBeNull()
 })
 
 test('fallback, guessed category, tax cost, prepaid route and restricted rewards survive', () => {
@@ -129,4 +137,25 @@ test('sheet wording retains the original export, travel route and row evidence',
   expect(hotel?.evidence?.quote).toBeTruthy()
   expect(hotel?.confidence).toContain('sure')
   expect(view.assumptions.join(' ')).toContain('¢')
+})
+
+test('only a reversal promotes the transfer scenario, and losses read as costs', () => {
+  const gold = catalog.cards.find((c) => c.id === 'amex-gold')
+  const savor = catalog.cards.find((c) => c.id === 'capital-one-savor')
+  if (!gold || !savor) throw new Error('missing comparison')
+  const c = comparisonKit(catalog, date)(gold, savor)
+  const name = (id: string) => (id === gold.id ? 'Gold' : 'Savor')
+  expect(transferReversal(c, name)).toBe('Transfers can put Gold ahead.')
+  expect(transferReversal({ ...c, transfer: null }, name)).toBeNull()
+  const year = {
+    ...c.year,
+    a: { ...c.year.a, net: -10 },
+    b: { ...c.year.b, net: -20 },
+  }
+  expect(transferReversal({ ...c, year }, name)).toBeNull()
+  expect(verdictText({ ...c, year }, name, false)).toContain(
+    'costs about $10 less',
+  )
+  expect(yearTwoCost(-10, 'Gold')).toBe('Gold costs $10 more in year two.')
+  expect(yearTwoCost(-0.2, 'Gold')).toBeNull()
 })

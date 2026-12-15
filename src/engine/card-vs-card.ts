@@ -749,3 +749,21 @@ export function additionText(
       : []
   return [lead, ...bonus]
 }
+
+export function transferReversal(
+  c: CardComparison,
+  name: (id: string) => string,
+): string | null {
+  if (!c.transfer) return null
+  const before = Math.round(c.year.a.net) - Math.round(c.year.b.net)
+  const after = Math.round(c.transfer.a.net) - Math.round(c.transfer.b.net)
+  if (before * after >= 0) return null
+  return `Transfers can put ${name(after > 0 ? c.a.id : c.b.id)} ahead.`
+}
+
+export function yearTwoCost(yearTwo: number, name: string): string | null {
+  const cost = Math.round(-yearTwo)
+  return cost > 0
+    ? `${name} costs ${wholeDollars(cost)} more in year two.`
+    : null
+}

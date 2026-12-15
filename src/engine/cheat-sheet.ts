@@ -333,10 +333,9 @@ export function sheetWording(
       ],
       rule: why?.rule ?? [],
       evidence: why?.evidence ?? null,
-      confidence:
-        confidence && rec
-          ? confidenceText(confidence, rec.merchant, catalog)
-          : null,
+      confidence: confidence
+        ? confidenceText(confidence, rec.merchant, catalog)
+        : null,
     }
   })
   return {
