@@ -2,6 +2,19 @@
 
 Every change to card rules, merchants, categories or currencies under `data/`. Bump `data/VERSION` (`YYYY.MM.DD`, plus `.N` for a second release on the same day) and add a section here in the same commit, with the same release's entries in `data/changes.yaml` (the structured record, each change tagged by cause). Each row cites the issuer page the new value came from.
 
+## 2026.12.14.7
+
+Eighteen more Amex credits no longer count on a purchase outside the U.S., each listed in `data/perks.yaml`'s `us_only_credits` with a quote from the card's own terms page, read in Chrome:
+
+- Amex Gold (`amex-gold`): Dunkin' (`dunkin`, "Valid at Dunkin' locations in the U.S. that accept American Express® Cards."), the dining credit (`dining`, "In-person transactions and online orders only valid if made from participating partner locations in the U.S.") and Resy (`resy`). [Terms](https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/gold-card/25330-10-0#offer-terms).
+- Amex Platinum (`amex-platinum`): lululemon (`lululemon`, "lululemon stores in the U.S., online at U.S. website lululemon.com"), Oura (`oura`, "Oura Ring purchases made online at U.S. website ouraring.com") and Resy (`resy`). [Terms](https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/platinum-card/25330-10-0#offer-terms).
+- Blue Cash Everyday (`amex-blue-cash-everyday`) and Blue Cash Preferred (`amex-blue-cash-preferred`): the Disney streaming credit (`disney-streaming`, "subscription purchases made at U.S. websites DisneyPlus.com, Hulu.com or Stream.ESPN.com"), from each card's terms page.
+- The Delta SkyMiles Gold, Platinum and Reserve cards and their Business versions: the rideshare credit (`rideshare`, "eligible purchases in the U.S. with the following rideshare services: Uber, Lyft, Curb, and Alto"), and on Platinum, Reserve and their Business versions the Resy credit (`resy`), from each card's terms page.
+
+Each Resy credit is quoted as "Qualifying restaurants and other food and beverage establishments must be located in the U.S." Answers abroad had counted these credits or offered to enroll in them. At home nothing changes. No amount, period or rate changed.
+
+Not listed: Business Gold and Business Platinum's ChatGPT Business credit and Business Platinum's wireless, Indeed and Dell credits, which their terms also allow in U.S. territories, and Platinum's Equinox credit, whose Equinox+ subscription the terms don't limit to the U.S.
+
 ## 2026.12.14.6
 
 Amex Gold (`amex-gold`) and Amex Platinum (`amex-platinum`): Uber Cash (`uber-cash`) no longer counts on a purchase outside the U.S. It's listed in a new `us_only_credits` section of `data/perks.yaml`, quoted from each card's terms page ([Gold](https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/gold-card/25330-10-0#offer-terms), [Platinum](https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/platinum-card/25330-10-0#offer-terms)): "The Amex Benefit may only be used in the United States." Answers for Uber or Uber Eats abroad had said "Your Uber Cash covers up to $10 this month" and counted its dollars toward the pick; abroad they now rank the cards on what they earn, with no Uber Cash line, and every-card answers abroad no longer list it. At home nothing changes. No amount, period or rate changed.
