@@ -70,15 +70,10 @@ type Props = {
 }
 // @ts-expect-error The Node test project has no JSX settings, but Vitest needs the literal path for related tests.
 const { FeeCheck } = (await import('../../site/rate/FeeCheck.tsx')) as {
-  FeeCheck: (props: { basis: FeeCheckBasis }) => Child
+  FeeCheck: (props: { basis: FeeCheckBasis; fixed?: boolean }) => Child
 }
 
-function checkRender(
-  basis: FeeCheckBasis,
-  selection: Selection,
-  v: FeeCheckView,
-  where: string,
-) {
+function render(basis: FeeCheckBasis, selection: Selection, fixed = false) {
   states = [selection.level, selection.against, selection.picked]
   const bars: string[] = []
   const checked: boolean[] = []
@@ -101,7 +96,39 @@ function checkRender(
       bars.push(`${props['data-part'] ?? ''} ${props.style.width}`)
     return text
   }
-  const text = visit(FeeCheck({ basis })).replaceAll('‑', '-')
+  const text = visit(FeeCheck({ basis, fixed })).replaceAll('‑', '-')
+  return { bars, checked, pressed, blocks, text }
+}
+
+test.each(['chase-southwest-priority', 'amex-gold'])(
+  'shared %s reports describe the sender’s spending neutrally',
+  (id) => {
+    const card = catalog.cards.find((c) => c.id === id)
+    if (!card) throw new Error(id)
+    const basis = feeCheckBasis(catalog, card, date, {
+      wallet: WalletSchema.parse({ cards: [{ id }] }),
+      spending: {
+        typical: false,
+        lines: resolveSpendLines(catalog, [
+          { category: 'dining', merchant: null, monthly: 500 },
+        ]),
+      },
+    })
+    if (!basis) throw new Error(id)
+    const shared = render(basis, {}, true)
+    expect(shared.text).not.toMatch(/yours|how much do you spend/i)
+    expect(shared.text).toContain('$500 a month')
+    expect(render(basis, {}).text).toContain('The spending is yours')
+  },
+)
+
+function checkRender(
+  basis: FeeCheckBasis,
+  selection: Selection,
+  v: FeeCheckView,
+  where: string,
+) {
+  const { bars, checked, pressed, blocks, text } = render(basis, selection)
   const bar = feeBar(v)
   expect(bars, where).toEqual([
     ...bar.earns.segments.map((s) => `${s.kind} ${String(s.width)}%`),

@@ -28,10 +28,11 @@ export function FeeCheck({
     fixed ? 'baseline' : opensOn,
   )
   const [picked, setPicked] = useState<string[] | undefined>(undefined)
-  const v = useMemo(
+  const view = useMemo(
     () => feeCheckView(basis, { level, against, picked }),
     [basis, level, against, picked],
   )
+  const v = fixed ? sharedView(view) : view
   const chosen = v.credits?.tiles.filter((t) => t.picked).map((t) => t.id)
   const spending =
     v.tap?.kind === 'spending'
@@ -141,6 +142,25 @@ export function FeeCheck({
       </div>
     </>
   )
+}
+
+function sharedView(v: FeeCheckView): FeeCheckView {
+  return {
+    ...v,
+    counted: v.counted.map((line) =>
+      line.replace('The spending is yours,', 'The spending is'),
+    ),
+    tap:
+      v.tap?.kind === 'spending'
+        ? {
+            ...v.tap,
+            ask: 'Monthly spending',
+            options: v.tap.options.map((o) =>
+              o.name === 'Yours' ? { ...o, name: 'Reported' } : o,
+            ),
+          }
+        : v.tap,
+  }
 }
 
 function Top({ v }: { v: FeeCheckView }) {
