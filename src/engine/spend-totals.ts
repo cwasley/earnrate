@@ -67,6 +67,15 @@ const rewards = {
   unavailable: nonnegative,
 }
 const daily = z.strictObject({ ...rewards, day: IsoDate })
+const claimDetails = subscription.extend({
+  day: IsoDate,
+  order: nonnegative,
+  sequence: nonnegative,
+  spentCents: nonnegative,
+  earnedCents: z.int(),
+  claimedCents: positive,
+  otherCredits: owners.optional(),
+})
 const monthly = z.strictObject({
   ...rewards,
   month: YearMonth,
@@ -75,21 +84,10 @@ const monthly = z.strictObject({
   bestCents: z.int(),
   skipped: z.partialRecord(skip, positive),
   credits: owners,
-  subscriptions: z.array(
-    subscription.extend({
-      day: IsoDate,
-      order: nonnegative,
-      sequence: nonnegative,
-      claimedCents: positive,
-      creditedCents: nonnegative,
-    }),
-  ),
+  subscriptions: z.array(claimDetails.extend({ creditedCents: nonnegative })),
 })
 
-const prunedSubscription = subscription.extend({
-  cardId: KebabId,
-  claimedCents: positive,
-})
+const prunedSubscription = claimDetails.extend({ cardId: KebabId, kind })
 const aggregate = z.strictObject({
   version: z.literal(2),
   generation: nonnegative,
@@ -204,7 +202,9 @@ const byKey =
     key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0
 
 type Pruned = z.infer<typeof prunedSubscription>
-type Usage = Map<string, Pruned>
+type Expired = Map<string, Pruned>
+type Details = z.infer<typeof claimDetails>
+type Usage = Pick<Details, 'limitCents' | 'endMonth' | 'claimedCents'>
 
 function lastMonth({ period, endMonth }: z.infer<typeof subscription>) {
   if (endMonth) return endMonth
@@ -223,64 +223,50 @@ function lastMonth({ period, endMonth }: z.infer<typeof subscription>) {
 const claimPosition = (day: string, order: number, sequence: number) =>
   [day, order, sequence].join('/')
 
-const byDay = byKey<Claim>((c) => c.day)
-function compareClaims(a: Claim, b: Claim) {
+const intake = (c: Details) => [c.order, c.sequence].join('/')
+
+const byDay = byKey<Details>((c) => c.day)
+function compareClaims(a: Details, b: Details) {
   return byDay(a, b) || a.order - b.order || a.sequence - b.sequence
 }
 
-function adjustClaims(
-  usage: Usage,
-  cardId: string,
-  sub: z.infer<typeof subscription>,
-  cents: number,
-) {
-  const { creditId, period, limitCents, endMonth } = sub
-  const key = creditKey(cardId, sub)
-  const entry = usage.get(key) ?? {
-    cardId,
-    creditId,
-    period,
-    limitCents,
-    ...(endMonth && { endMonth }),
-    claimedCents: 0,
-  }
-  if (entry.limitCents !== limitCents || entry.endMonth !== endMonth)
-    return null
-  // Only the payout is capped. Undo needs the entire sum of claims,
-  // including those that got no payout after the limit was reached.
-  const remaining = Math.max(0, limitCents - entry.claimedCents)
-  entry.claimedCents += cents
-  if (entry.claimedCents < 0 || !Number.isSafeInteger(entry.claimedCents))
-    return null
-  if (entry.claimedCents) usage.set(key, entry)
-  else usage.delete(key)
-  return Math.min(cents, remaining)
-}
-
-// Check and remove the old allocation before applying changes. Only expired
-// usage survives into the next allocation, even when no live claim remains.
 function allocateClaims(
   months: Month[],
-  expired: Usage,
+  expired: Expired,
   mode: 'remove' | 'add',
 ) {
-  const usage: Usage = new Map()
-  for (const [key, entry] of expired) usage.set(key, { ...entry })
+  const usage = new Map<string, Usage>()
+  const seen = new Set<string>()
+  function allocate(cardId: string, claim: Details) {
+    const id = intake(claim)
+    const key = creditKey(cardId, claim)
+    const { limitCents, endMonth, claimedCents } = claim
+    const previous = usage.get(key)
+    const used = previous?.claimedCents ?? 0
+    if (
+      seen.has(id) ||
+      claimedCents > limitCents ||
+      Object.hasOwn(claim.otherCredits ?? {}, cardId) ||
+      (previous &&
+        (previous.limitCents !== limitCents ||
+          previous.endMonth !== endMonth)) ||
+      !Number.isSafeInteger(used + claimedCents)
+    )
+      return null
+    seen.add(id)
+    usage.set(key, { limitCents, endMonth, claimedCents: used + claimedCents })
+    return Math.min(claimedCents, Math.max(0, limitCents - used))
+  }
+
+  for (const claim of expired.values())
+    if (allocate(claim.cardId, claim) === null) return false
   const claims = months.flatMap((row) =>
     row.subscriptions.map((claim) => ({ row, claim })),
   )
   claims.sort((a, b) => compareClaims(a.claim, b.claim))
-  const seen = new Set<string>()
   for (const { row, claim } of claims) {
-    const position = claimPosition(claim.day, claim.order, claim.sequence)
-    if (
-      seen.has(position) ||
-      monthOf(claim.day) !== row.month ||
-      claim.claimedCents > claim.limitCents
-    )
-      return false
-    seen.add(position)
-    const credited = adjustClaims(usage, row.cardId, claim, claim.claimedCents)
+    if (monthOf(claim.day) !== row.month) return false
+    const credited = allocate(row.cardId, claim)
     if (credited === null) return false
     if (mode === 'remove') {
       if (claim.creditedCents !== credited) return false
@@ -303,20 +289,60 @@ function referencedPeriods(months: Month[]) {
 }
 
 function unpackClaims(totals: SpendTotals, firstMonth: string) {
-  const expired: Usage = new Map()
+  const expired: Expired = new Map()
   for (const entry of totals.prunedSubscriptions ?? []) {
-    const key = creditKey(entry.cardId, entry)
-    if (expired.has(key)) return null
-    expired.set(key, { ...entry })
+    const id = intake(entry)
+    if (expired.has(id) || monthOf(entry.day) >= firstMonth) return null
+    expired.set(id, entry)
   }
   if (!allocateClaims(totals.monthly, expired, 'remove')) return null
   for (const row of totals.monthly) {
     if (row.month >= firstMonth) continue
-    for (const claim of row.subscriptions)
-      if (adjustClaims(expired, row.cardId, claim, claim.claimedCents) === null)
-        return null
+    for (const { creditedCents: _, ...claim } of row.subscriptions)
+      expired.set(intake(claim), {
+        ...claim,
+        cardId: row.cardId,
+        kind: row.kind,
+      })
   }
   return expired
+}
+
+function claimFor(
+  c: SpendContribution,
+  sub: NonNullable<SpendContribution['subscription']>,
+): Details {
+  const { [c.cardId]: claimedCents, ...otherCredits } = c.credits
+  return {
+    ...sub,
+    day: c.day,
+    order: c.capturedAtMs,
+    sequence: c.sequence,
+    spentCents: c.spentCents,
+    earnedCents: c.earnedCents ?? 0,
+    claimedCents: claimedCents ?? 0,
+    ...(Object.keys(otherCredits).length && { otherCredits }),
+  }
+}
+
+function sameClaim(a: Details, b: Details) {
+  return (
+    a.order === b.order &&
+    a.sequence === b.sequence &&
+    a.day === b.day &&
+    a.creditId === b.creditId &&
+    a.period === b.period &&
+    a.limitCents === b.limitCents &&
+    a.endMonth === b.endMonth &&
+    a.claimedCents === b.claimedCents &&
+    a.spentCents === b.spentCents &&
+    a.earnedCents === b.earnedCents &&
+    Object.keys(a.otherCredits ?? {}).length ===
+      Object.keys(b.otherCredits ?? {}).length &&
+    Object.entries(a.otherCredits ?? {}).every(
+      ([id, cents]) => b.otherCredits?.[id] === cents,
+    )
+  )
 }
 
 function applyRewards(row: Day | Month, c: SpendContribution, sign: number) {
@@ -342,28 +368,11 @@ function applyMonth(row: Month, c: SpendContribution, sign: number) {
       adjust(row.credits, id, sign * amount)
       continue
     }
-    const order = c.capturedAtMs
+    const claim = claimFor(c, sub)
     if (sign > 0) {
-      row.subscriptions.push({
-        ...sub,
-        day: c.day,
-        order,
-        sequence: c.sequence,
-        claimedCents: amount,
-        creditedCents: 0,
-      })
+      row.subscriptions.push({ ...claim, creditedCents: 0 })
     } else {
-      const index = row.subscriptions.findIndex(
-        (s) =>
-          s.day === c.day &&
-          s.order === order &&
-          s.sequence === c.sequence &&
-          s.creditId === sub.creditId &&
-          s.period === sub.period &&
-          s.limitCents === sub.limitCents &&
-          s.endMonth === sub.endMonth &&
-          s.claimedCents === amount,
-      )
+      const index = row.subscriptions.findIndex((s) => sameClaim(s, claim))
       if (index < 0) return false
       row.subscriptions.splice(index, 1)
     }
@@ -464,7 +473,7 @@ export function foldTotals(stored: unknown, change: Change): Result {
       !previousClaims.has(creditKey(cardId, sub))
     )
   }
-  const deducted = new Set<string>()
+  const retiredPriors = new Set<string>()
   const future = new Map<string, number>()
   for (const [batch, sign] of [
     [prior, -1],
@@ -488,20 +497,27 @@ export function foldTotals(stored: unknown, change: Change): Result {
       if (month < firstMonth) {
         const sub = c.subscription
         if (!sub) continue
-        if (sign < 0) {
-          if (deducted.has(position)) return { ok: false, problem: 'underflow' }
-          deducted.add(position)
-          if (retired(cardId, sub)) continue
+        const claim = claimFor(c, sub)
+        const id = intake(claim)
+        if (sign < 0 && retired(cardId, sub)) {
+          if (retiredPriors.has(id)) return { ok: false, problem }
+          retiredPriors.add(id)
+          continue
         }
-        if (
-          adjustClaims(
-            expired,
-            cardId,
-            sub,
-            sign * (c.credits[cardId] ?? 0),
-          ) === null
-        )
-          return { ok: false, problem }
+        const existing = expired.get(id)
+        if (sign < 0) {
+          if (
+            !existing ||
+            existing.cardId !== cardId ||
+            existing.kind !== kind ||
+            !sameClaim(existing, claim)
+          )
+            return { ok: false, problem }
+          expired.delete(id)
+        } else {
+          if (existing) return { ok: false, problem: 'invalid' }
+          expired.set(id, { ...claim, cardId, kind })
+        }
         continue
       }
       if (sign > 0 && c.subscription && retired(cardId, c.subscription))
@@ -549,11 +565,12 @@ export function foldTotals(stored: unknown, change: Change): Result {
   const firstPeriod = addMonthsTo(retentionMonth, -24)
   const referenced = referencedPeriods(totals.monthly)
   for (const [key, entry] of expired)
-    if (lastMonth(entry) < firstPeriod && !referenced.has(key))
+    if (
+      lastMonth(entry) < firstPeriod &&
+      !referenced.has(creditKey(entry.cardId, entry))
+    )
       expired.delete(key)
-  const retained = [...expired.values()].sort(
-    byKey((entry) => creditKey(entry.cardId, entry)),
-  )
+  const retained = [...expired.values()].sort(compareClaims)
   if (retained.length) totals.prunedSubscriptions = retained
   else delete totals.prunedSubscriptions
   if (!allocateClaims(totals.monthly, expired, 'add'))

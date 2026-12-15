@@ -232,11 +232,13 @@ describe('subscription order and retention', () => {
   const january = {
     ...disney,
     day: '2025-01-31',
+    capturedAtMs: capturedAtMs - 2,
     subscription: { creditId: 'annual', period: '2025', limitCents: 2500 },
   }
   const february = {
     ...january,
     day: '2025-02-01',
+    capturedAtMs: capturedAtMs - 1,
     spentCents: 2000,
     credits: { [platinum]: 2000 },
   }
@@ -248,7 +250,7 @@ describe('subscription order and retention', () => {
       period: '2025-01',
       limitCents: 2500,
     }
-    const first = { ...february, day: january.day, subscription }
+    const first = { ...february, day: january.day, sequence: 1, subscription }
     const second = { ...february, subscription }
     const saved = fold(empty, [first])
     const pruned = fold(fold(saved, [second]), [], [], afterPruning)
@@ -311,6 +313,51 @@ describe('subscription order and retention', () => {
     expect(credits(fold(reopened, [], [second], afterPruning))).toEqual({
       streaming: 2000,
     })
+  })
+
+  test('rejects stale corrections even when the intake and claimed amount match', () => {
+    const prior = { ...january, credits: { [platinum]: 1000, [gold]: 200 } }
+    const current = { ...prior, spentCents: 1200 }
+    const saved = fold(fold(empty, [prior]), [current], [prior])
+    const pruned = fold(saved, [], [], afterPruning)
+    for (const totals of [saved, pruned]) {
+      for (const stale of [
+        prior,
+        { ...current, credits: { [platinum]: 1000, [gold]: 100 } },
+        { ...current, earnedCents: 20, bestCents: 20 },
+      ])
+        expect(
+          foldTotals(totals, {
+            today: afterPruning,
+            prior: [stale],
+            replacement: [current],
+          }),
+        ).toEqual({ ok: false, problem: 'underflow' })
+      expect(fold(totals, [], [current], afterPruning)).toEqual(
+        emptyAt('2027-01'),
+      )
+    }
+  })
+
+  test('refuses anonymous or duplicated pruned claims on decode', () => {
+    const saved = fold(empty, [january, february], [], afterPruning)
+    const claims = saved.prunedSubscriptions ?? []
+    const anonymous = {
+      ...january.subscription,
+      cardId: platinum,
+      claimedCents: 1000,
+    }
+    for (const prunedSubscriptions of [
+      [anonymous],
+      [...claims, ...claims],
+      claims.map((c) => ({ ...c, order: february.capturedAtMs })),
+    ])
+      expect(
+        foldTotals({ ...saved, prunedSubscriptions }, { today: afterPruning }),
+      ).toEqual({
+        ok: false,
+        problem: 'corrupt',
+      })
   })
 
   test('moving a pruned January purchase into February consumes its allowance once', () => {
@@ -529,7 +576,7 @@ describe('reversible contributions', () => {
         booked: bookPurchase(catalog, wallet, purchase, merchant),
       })
       if (!tally) throw new Error('Missing tally')
-      return item(tally)
+      return item({ ...tally, capturedAtMs: Date.parse(day) })
     }
     const disney = buy('Disney+', '2026-11-18')
     const hulu = buy('Hulu', '2026-11-19')
@@ -561,8 +608,8 @@ describe('reversible contributions', () => {
         limitCents: 2500,
       },
     })
-    const middle = { ...early, day: '2026-12-10', kind: 'other' }
-    const late = { ...early, day: '2026-12-12' }
+    const middle = { ...early, day: '2026-12-10', kind: 'other', sequence: 1 }
+    const late = { ...early, day: '2026-12-12', sequence: 2 }
     const saved = fold(fold(empty, [early]), [middle, late])
     const credits = (totals: SpendTotals) =>
       totals.monthly.map((row) => [row.kind, row.credits[platinum]])
@@ -597,7 +644,7 @@ describe('reversible contributions', () => {
       credits: { [gold]: 10000 },
       subscription: { creditId: 'annual', period: '2025', limitCents: 12000 },
     })
-    const february = { ...january, day: '2025-02-01' }
+    const february = { ...january, day: '2025-02-01', sequence: 1 }
     const date = '2027-01-01'
     const saved = fold(empty, [january])
     const pruned = fold(saved, [], [], date)
@@ -639,7 +686,7 @@ describe('reversible contributions', () => {
       credits: { [gold]: 1000 },
       subscription: { creditId: 'annual', period: '2025', limitCents: 1200 },
     })
-    const february = { ...yearly, day: '2025-02-01' }
+    const february = { ...yearly, day: '2025-02-01', sequence: 1 }
     const moved = { ...february, kind: 'other' }
     const saved = fold(empty, [yearly, february])
     const pruned = fold(saved, [], [], '2027-01-01')

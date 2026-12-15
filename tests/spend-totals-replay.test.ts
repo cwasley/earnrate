@@ -51,10 +51,6 @@ function replay(live: Purchase[], high: number): SpendTotals {
     retentionMonth: monthOf(date(high)),
   }
   const remaining = new Map<string, number>()
-  const expired = new Map<
-    string,
-    NonNullable<SpendTotals['prunedSubscriptions']>[number]
-  >()
   const ordered = live.toSorted(
     (a, b) =>
       a.day.localeCompare(b.day) ||
@@ -79,7 +75,21 @@ function replay(live: Purchase[], high: number): SpendTotals {
 
     const credits = { ...c.credits }
     const claimedCents = credits[cardId] ?? 0
-    if (sub) {
+    const claim = sub && {
+      ...sub,
+      day,
+      order: c.capturedAtMs,
+      sequence: c.sequence,
+      spentCents: c.spentCents,
+      earnedCents: earned,
+      claimedCents,
+      ...(Object.keys(credits).length > 1 && {
+        otherCredits: Object.fromEntries(
+          Object.entries(credits).filter(([id]) => id !== cardId),
+        ),
+      }),
+    }
+    if (sub && claim) {
       const key = [cardId, sub.creditId, sub.period].join('/')
       const room = remaining.get(key) ?? sub.limitCents
       credits[cardId] = Math.min(room, claimedCents)
@@ -88,13 +98,8 @@ function replay(live: Purchase[], high: number): SpendTotals {
         age >= 24 &&
         (endOf(sub.period) >= high - 24 || referenced(live, high, c))
       ) {
-        const usage = expired.get(key) ?? {
-          ...sub,
-          cardId,
-          claimedCents: 0,
-        }
-        usage.claimedCents += claimedCents
-        expired.set(key, usage)
+        result.prunedSubscriptions ??= []
+        result.prunedSubscriptions.push({ ...claim, cardId, kind })
       }
     }
     if (age >= 24) continue
@@ -125,13 +130,9 @@ function replay(live: Purchase[], high: number): SpendTotals {
     if (c.skip) m.skipped[c.skip] = (m.skipped[c.skip] ?? 0) + 1
     for (const [owner, amount] of Object.entries(credits))
       if (amount) m.credits[owner] = (m.credits[owner] ?? 0) + amount
-    if (sub)
+    if (claim)
       m.subscriptions.push({
-        ...sub,
-        day,
-        order: c.capturedAtMs,
-        sequence: c.sequence,
-        claimedCents,
+        ...claim,
         creditedCents: credits[cardId] ?? 0,
       })
   }
@@ -144,10 +145,6 @@ function replay(live: Purchase[], high: number): SpendTotals {
       a.cardId.localeCompare(b.cardId) ||
       a.kind.localeCompare(b.kind),
   )
-  if (expired.size)
-    result.prunedSubscriptions = [...expired.entries()]
-      .sort(([a], [b]) => a.localeCompare(b))
-      .map(([, usage]) => usage)
   return result
 }
 
@@ -251,7 +248,10 @@ function generate(seed: number) {
     const active = (c: Purchase) =>
       c.subscription &&
       (endOf(c.subscription.period) >= high - 24 || referenced(live, high, c))
-    const stale = removed.filter(active)
+    const stale = removed.filter(
+      (c) =>
+        active(c) && !live.some((current) => isDeepStrictEqual(c, current)),
+    )
     const claims = live.filter(active)
     if (stale.length) {
       const prior = pick(...stale)
