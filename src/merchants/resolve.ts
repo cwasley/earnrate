@@ -15,6 +15,7 @@ export function normalizeMerchantName(input: string): string {
     .trim()
     .replace(/^https?:\/\//, '')
     .replace(/^www\./, '')
+    .replace(/^apple\.com\/bill\b/, 'apple.com bill')
     .replace(/\/.*$/, '')
     .replace(/['’]/g, '')
     .replace(/[^a-z0-9.&+]+/g, ' ')

@@ -32,6 +32,18 @@ const known: Case[] = [
   ['YouTube Premium', 'streaming', 'youtube-premium'],
   ['YouTube Music', 'streaming', 'youtube-music'],
   ['YouTube TV', 'streaming', 'youtube-tv'],
+  ['APPLE.COM/BILL', 'other', 'apple-services'],
+  ['apple.com/bill 866-712-7753 CA', 'other', 'apple-services'],
+  ['Apple App Store', 'other', 'apple-services'],
+  ['App Store', 'other', 'apple-services'],
+  ['iCloud', 'other', 'apple-services'],
+  ['iCloud+', 'other', 'apple-services'],
+  ['Apple iCloud', 'other', 'apple-services'],
+  ['iTunes.com/bill', 'other', 'apple-services'],
+  ['Apple One', 'other', 'apple-services'],
+  ['apple.com', 'electronics', 'apple-store'],
+  ['Apple Store', 'electronics', 'apple-store'],
+  ['apple.com/shop', 'electronics', 'apple-store'],
   ['Apple Music', 'streaming'],
   ['California DMV', 'government', 'california-dmv'],
   ['CA DMV', 'government', 'california-dmv'],
@@ -85,25 +97,13 @@ describe('known gaps', () => {
     if (id) expect(r.merchantId).toBe(id)
   })
 
-  // The "apple" alias pulls Apple's digital billing (apps, iCloud,
-  // subscriptions) to the Apple Store and electronics. Which category it
-  // should be is still to decide.
-  test.fails.each(['APPLE.COM/BILL', 'Apple App Store'])(
-    '%s is not the Apple Store',
-    (input) => {
-      expect(resolve(input).merchantId).not.toBe('apple-store')
-    },
-  )
-
   // Not in the data yet: digital game stores (category still to decide),
-  // PayPal, iCloud, the App Store and bare "Tesla".
+  // PayPal and bare "Tesla".
   test.fails.each([
     'Steam',
     'Nintendo eShop',
     'Battle.net',
     'PayPal',
-    'iCloud+',
-    'App Store',
     'Tesla',
   ])('%s is a known store', (input) => {
     expect(resolve(input).source).not.toBe('none')

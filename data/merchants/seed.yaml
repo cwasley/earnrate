@@ -3498,6 +3498,22 @@
   category: other
   preposition: on
   note: A Peloton membership or app subscription, not equipment.
+- id: apple-services
+  name: Apple Services
+  aliases:
+    [
+      apple.com bill,
+      apple app store,
+      app store,
+      icloud,
+      icloud+,
+      apple icloud,
+      apple icloud+,
+      itunes,
+      itunes.com,
+      apple one,
+    ]
+  category: other
 - id: chatgpt
   name: ChatGPT
   aliases: [openai, chatgpt business, chatgpt plus, chatgpt pro]

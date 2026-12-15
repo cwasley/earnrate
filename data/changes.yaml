@@ -3,6 +3,13 @@
 # changed a term after earnrate had recorded the old value correctly; see
 # src/schema/changes.ts for the fields.
 
+- version: '2026.12.15.1'
+  date: 2026-12-15
+  changes:
+    - cause: addition
+      merchants: [apple-services]
+      summary: Apple billing, App Store and iCloud charges now find Apple Services, separate from Apple Store electronics purchases.
+
 - version: '2026.12.15'
   date: 2026-12-15
   changes:
