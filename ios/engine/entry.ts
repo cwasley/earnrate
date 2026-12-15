@@ -6640,8 +6640,8 @@ export type PlanTile = {
 const PLANS = {
   title: 'Plans',
   trip: 'A trip',
-  phone: 'Phone',
-  rental: 'Rental car',
+  phone: SITUATIONS.phone,
+  rental: SITUATIONS.rental,
   bills: 'Bills',
   soon: (days: number) => (days === 1 ? 'tomorrow' : `in ${String(days)} days`),
 } as const

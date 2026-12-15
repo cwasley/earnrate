@@ -6471,8 +6471,8 @@ describe('Next card situations', () => {
     expect(plans.title).toBe('Plans')
     expect(plans.tiles.map((t) => [t.id, t.title])).toEqual([
       ['trip', 'A trip'],
-      ['phone', 'Phone'],
-      ['rental', 'Rental car'],
+      ['phone', 'Phone protection'],
+      ['rental', 'Rental car coverage'],
       ['bills', 'Bills'],
     ])
     expect(plans.tiles.find((t) => t.id === 'trip')?.value).toBe(
