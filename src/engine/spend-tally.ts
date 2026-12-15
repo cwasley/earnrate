@@ -4,9 +4,9 @@ import type { Catalog } from '../schema/catalog.ts'
 import { IsoDate } from '../schema/common.ts'
 import type { Wallet } from '../schema/wallet.ts'
 import { EPSILON, HALF_CENT } from './compare.ts'
-import { creditAt, creditDollars, creditPaysIn, tracksUse } from './credits.ts'
+import { creditAt, creditDollars, tracksUse } from './credits.ts'
 import { placedPurchase, recommend } from './recommend.ts'
-import { creditBookings, type BookedPurchase } from './record.ts'
+import { bookPurchase, creditBookings, type BookedPurchase } from './record.ts'
 import type { MerchantResolution } from './types.ts'
 
 type PersonalPurchase = {
@@ -66,32 +66,30 @@ function purchaseKind(
     : 'unknown'
 }
 
-function appliedCredits(catalog: Catalog, input: Booking) {
-  const { booked, before, merchant, cardId, date, amount, country } = input
-  const eligible = booked.credits.filter(({ cardId, creditId }) =>
-    creditPaysIn(catalog, cardId, { id: creditId }, country),
-  )
+function appliedBenefits(catalog: Catalog, input: Booking, country: string) {
+  const { before, merchant, cardId, date, amount } = input
+  const purchase = {
+    cardId,
+    merchant: merchant.input,
+    amount,
+    date,
+    channel: merchant.channel,
+  }
+  // A checkout credit in the wrong country can also erase welcome bonus progress.
+  const booked =
+    country === input.country
+      ? input.booked
+      : bookPurchase(catalog, before, purchase, merchant, country)
+  const { credits, bonus } = booked
   if (!booked.stale.some((s) => s.kind === 'credit'))
-    return { credits: eligible, staleCheckout: false }
+    return { credits, bonus, staleCheckout: false }
 
   // bookPurchase applies credits before dropping stale counters. A net
   // amount can reproduce a statement credit but cannot price checkout.
-  const all = creditBookings(
-    catalog,
-    before,
-    {
-      cardId,
-      merchant: merchant.input,
-      amount,
-      date,
-      channel: merchant.channel,
-    },
-    merchant,
-    country,
-  )
+  const all = creditBookings(catalog, before, purchase, merchant, country)
   const staleCheckout =
     input.amountKind === 'net' && all.some((credit) => credit.checkout)
-  return { credits: staleCheckout ? eligible : all, staleCheckout }
+  return { credits: staleCheckout ? credits : all, bonus, staleCheckout }
 }
 
 export function purchaseTally(
@@ -124,8 +122,7 @@ export function purchaseTally(
     credits: {},
   }
   if (input.event === 'history') return tally
-  const placed = placedPurchase(input, merchant)
-  const { before, booked, date, country, payment } = placed
+  const { before, date, country, payment } = placedPurchase(input, merchant)
   const held = before.cards.find((c) => c.id === cardId)
   if (!held) return null
 
@@ -134,7 +131,11 @@ export function purchaseTally(
     const back = creditDollars(paying, amount) ?? 0
     if (back > 0) tally.credits[cardId] = cents(back)
   }
-  const { credits, staleCheckout } = appliedCredits(catalog, placed)
+  const { credits, bonus, staleCheckout } = appliedBenefits(
+    catalog,
+    input,
+    country,
+  )
   for (const credit of credits) {
     const used = cents(credit.after - credit.before)
     tally.credits[credit.cardId] = (tally.credits[credit.cardId] ?? 0) + used
@@ -162,8 +163,7 @@ export function purchaseTally(
   tally.bestCents = tally.earnedCents
   if (Object.keys(tally.credits).length > 0 || staleCheckout)
     tally.skip = 'credit'
-  else if (booked.bonus !== null || own.milestoneBonus !== null)
-    tally.skip = 'bonus'
+  else if (bonus !== null || own.milestoneBonus !== null) tally.skip = 'bonus'
   else if (kind === 'unknown' || noneSpendable) tally.skip = 'unknown'
   else if (input.quality === 'guess' || merchant.source === 'llm')
     tally.skip = 'guess'

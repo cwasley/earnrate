@@ -156,6 +156,28 @@ describe('the charge and the cards that funded it', () => {
     },
   )
 
+  test.each([0, 2000])(
+    'Uber abroad skips the comparison like GB with $%i toward the Gold welcome bonus',
+    (spent) => {
+      const before = wallet(
+        { id: gold, bonus: { opened: '2026-11-01', spent } },
+        'capital-one-venture-x',
+      )
+      const abroad = purchase(before, gold, 'Uber abroad', 8)
+      const gb = purchase(before, gold, 'Uber', 8, 'GB')
+      const tally = purchaseTally(catalog, abroad)
+      expect(tally).toEqual(purchaseTally(catalog, gb))
+      expect(tally).toMatchObject({
+        spentCents: 800,
+        earnedCents: 8,
+        bestCents: 8,
+        bestCardId: null,
+        skip: 'bonus',
+        credits: {},
+      })
+    },
+  )
+
   test('a subscription reimbursement counts without a usage booking', () => {
     const input = purchase(
       wallet(platinum, double),
