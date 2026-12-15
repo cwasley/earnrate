@@ -23,6 +23,12 @@ import type { Wallet, WalletCard } from '../src/schema/wallet.ts'
 const catalog = await loadCatalog()
 const cards = new Map(catalog.cards.map((c) => [c.id, c]))
 const merchants = [...catalog.merchants.overrides, ...catalog.merchants.seed]
+const pumpOrders = [
+  'Wawa at the pump',
+  'Sheetz PAY-AT-THE-PUMP',
+  'Circle K pump #4',
+  'QuikTrip at gas pumps',
+]
 const places = [
   merchants.map((m) => m.name),
   merchants.filter((m) => m.ambiguity).map((m) => m.name),
@@ -37,6 +43,9 @@ const places = [
     'Wawa',
     'Sheetz',
     'Circle K',
+    ...pumpOrders,
+    'Wawa at the pump in app',
+    'Sheetz in store',
     'Sam’s Club Gas',
     'BJ’s Gas',
     'Costco',
@@ -235,7 +244,8 @@ function resolveBill(random: Random, bill: WhoPaysBill) {
   const store = at.merchantId ? findMerchant(catalog, at.merchantId) : null
   const pump =
     at.category.split('.')[0] === 'gas' &&
-    !store?.ambiguity?.may_code_as.includes('convenience_store') &&
+    (pumpOrders.includes(p.merchant) ||
+      !store?.ambiguity?.may_code_as.includes('convenience_store')) &&
     !store?.online &&
     at.channel !== 'online' &&
     p.payment !== 'paypal'

@@ -1032,6 +1032,57 @@ test.each([
   })
 })
 
+test('explicit pump checkout rules out PayPal at every gas and convenience chain', () => {
+  const stores = [
+    ...catalog.merchants.overrides,
+    ...catalog.merchants.seed,
+  ].filter(
+    (m) =>
+      m.category === 'gas' &&
+      m.ambiguity?.may_code_as.includes('convenience_store'),
+  )
+  expect(stores.length).toBeGreaterThan(0)
+  for (const { name } of stores) {
+    const request = bill(`${name} at the pump`, { amount: 100, payment: null })
+    expect(
+      compare(request, ['paypal-cashback-mastercard'], [active]),
+      name,
+    ).toMatchObject({
+      outcome: 'other',
+      delta: 0.5,
+      conditions: [],
+    })
+  }
+})
+
+test('pump wording preserves supplied checkout details and app purchases', () => {
+  const at = (merchant: string, options: Partial<Purchase> = {}) =>
+    compare(
+      bill(merchant, { amount: 100, ...options }),
+      ['paypal-cashback-mastercard'],
+      [active],
+    )
+  const pump = 'Wawa at the pump'
+  expect(at(pump, { payment: 'paypal' })).toMatchObject({
+    outcome: 'local',
+    delta: 1,
+  })
+  expect(at(pump, { payment: 'card' })).toMatchObject({
+    outcome: 'other',
+    delta: 0.5,
+  })
+  expectConditional(at(pump, { channel: 'online' }), 'payment')
+  for (const name of [
+    'Wawa',
+    'Wawa pumpkin coffee',
+    'Wawa in Short Pump',
+    'Wawa online at the pump',
+    'Wawa in the app at the pump',
+    'Wawa at the pump in app',
+  ])
+    expectConditional(at(name), 'payment')
+})
+
 test('an explicit app checkout keeps online methods available', () => {
   const paypal = ['paypal-cashback-mastercard']
   expectConditional(
@@ -1145,6 +1196,10 @@ test.each(['Wawa', 'Sheetz', 'Circle K'])(
     const at = (merchant: string) =>
       compare(bill(merchant, { amount: 100, payment: 'card' }), local, [active])
     expectConditional(at(name), 'channel')
+    expect(at(`${name} at the pump`)).toMatchObject({
+      outcome: 'other',
+      delta: 1,
+    })
     expect(at(`${name} in store`)).toMatchObject({ outcome: 'other', delta: 1 })
     expect(at(`${name} in app`)).toMatchObject({ outcome: 'local', delta: 1 })
   },

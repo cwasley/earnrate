@@ -66,6 +66,19 @@ test('an alternate coding matters only when the card or its return changes', () 
   expect(check('Dodger Stadium', [active])).toEqual([])
 })
 
+test.each([
+  'Wawa at the pump',
+  'Wawa pump',
+  'Sheetz PAY-AT-THE-PUMP',
+  'Circle K pump #4',
+  'QuikTrip at gas pumps',
+])(
+  '%s leaves ordinary recommendations intact and removes hypothetical PayPal',
+  (name) => {
+    expect(check(name, ['paypal-cashback-mastercard', active])).toEqual([])
+  },
+)
+
 test('payment exclusions and upgrades use the whole ranking', () => {
   const x5 = {
     id: 'credit-one-platinum-x5',
