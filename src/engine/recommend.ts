@@ -1790,7 +1790,6 @@ export function recommend(
         options,
       ).entries
       const alt = alts[0]
-      scenarios?.push({ kind: 'coding', category, alt })
       if (!alt || !winner) continue
       const as = `If it counts ${categoryAs(catalog, category)}`
       if (alt.card.id !== winner.card.id) {
@@ -1885,7 +1884,7 @@ export function recommend(
       via.category,
       options,
     ).entries[0]
-    scenarios?.push({ kind: 'booking', merchantId: id, alt, assumed: false })
+    scenarios?.push({ merchant: via, assumed: false })
     if (alt && alt.effectiveReturnPct > winner.effectiveReturnPct + EPSILON) {
       notes.push(
         bookedAsText(
@@ -1918,12 +1917,7 @@ export function recommend(
       options,
     ).entries
     const best = there[0]
-    scenarios?.push({
-      kind: 'booking',
-      merchantId: other.merchant.merchantId,
-      alt: best,
-      assumed: true,
-    })
+    scenarios?.push({ merchant: other.merchant, assumed: true })
     const picked = there.find((e) => e.card.id === winner.card.id)
     const beats =
       best !== undefined &&

@@ -270,3 +270,23 @@ test('a ready credit still leads when a payment method leaves the recommendation
     ),
   ).toEqual([])
 })
+
+test('alternate coding changes the return of the welcome bonus pick below Savor', () => {
+  const premium = 'bank-of-america-premium-rewards'
+  const bonus = {
+    opened: '2026-10-01',
+    spent: 0,
+    by: '2026-12-09',
+    spend: 2000,
+    dollars: 200,
+  }
+  expect(
+    check('Dodger Stadium', [savor, { id: premium, bonus }]),
+  ).toMatchObject([
+    {
+      kind: 'coding',
+      cardId: premium,
+      evidence: { category: 'dining', effectiveReturnPct: 2 },
+    },
+  ])
+})

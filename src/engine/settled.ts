@@ -8,6 +8,7 @@ import {
   capUsed,
   evaluateCard,
   purchaseContext,
+  singleMcc,
   unpickedUpgrade,
   type CapState,
 } from './evaluate.ts'
@@ -29,10 +30,7 @@ import type {
   RankedCard,
 } from './types.ts'
 
-export type Alternative = { alt: Entry | undefined } & (
-  | { kind: 'coding'; category: string }
-  | { kind: 'booking'; merchantId: string | null; assumed: boolean }
-)
+export type Alternative = { merchant: MerchantResolution; assumed: boolean }
 
 type Condition<K, E> = { kind: K; cardId: string; evidence: E }
 
@@ -227,35 +225,6 @@ export function assessSettlement(
       conditions.push({ kind: 'amount', cardId, evidence: cap })
   }
 
-  for (const other of alternatives) {
-    const { alt } = other
-    const top = entries[0]
-    if (
-      !alt ||
-      !top ||
-      (top.card.id === alt.card.id &&
-        Math.abs(top.effectiveReturnPct - alt.effectiveReturnPct) <= EPSILON)
-    )
-      continue
-    const effectiveReturnPct = alt.rateReturnPct
-    if (other.kind === 'coding')
-      conditions.push({
-        kind: 'coding',
-        cardId: alt.card.id,
-        evidence: { category: other.category, effectiveReturnPct },
-      })
-    else
-      conditions.push({
-        kind: 'booking',
-        cardId: alt.card.id,
-        evidence: {
-          merchantId: other.merchantId,
-          assumed: other.assumed,
-          effectiveReturnPct,
-        },
-      })
-  }
-
   const rerank = (
     at = merchant,
     charge = purchase,
@@ -302,16 +271,39 @@ export function assessSettlement(
     )
     const direct =
       brand && resolveMerchantById(catalog, brand.id, purchase.channel)
-    const alt = direct && rerank(direct)
+    if (direct) alternatives.push({ merchant: direct, assumed: false })
+  }
+  for (const entry of entries) {
+    const site = entry.siteOption?.booking.merchant
+    if (!site) continue
+    const via = resolveMerchantById(catalog, site.id, purchase.channel)
+    if (via) alternatives.push({ merchant: via, assumed: false })
+  }
+  for (const { merchant: at, assumed } of alternatives) {
+    const alt = rerank(at)
     if (alt && changes(pick, alt))
       conditions.push({
         kind: 'booking',
         cardId: alt.cardId,
         evidence: {
-          merchantId: brand.id,
-          assumed: false,
+          merchantId: at.merchantId,
+          assumed,
           effectiveReturnPct: alt.effectiveReturnPct,
         },
+      })
+  }
+  for (const category of merchant.ambiguity?.mayCodeAs ?? []) {
+    const alt = rerank({
+      ...merchant,
+      category,
+      likelyMcc: singleMcc(catalog, category),
+      ambiguity: null,
+    })
+    if (alt && changes(pick, alt))
+      conditions.push({
+        kind: 'coding',
+        cardId: alt.cardId,
+        evidence: { category, effectiveReturnPct: alt.effectiveReturnPct },
       })
   }
   if (!purchase.payment) {
@@ -361,16 +353,7 @@ export function assessSettlement(
   }
 
   for (const entry of entries) {
-    const {
-      card,
-      held,
-      evaluation,
-      valuation,
-      ifNew,
-      fee,
-      through,
-      siteOption,
-    } = entry
+    const { card, held, evaluation, valuation, ifNew, fee, through } = entry
     const id = card.id
     if (entry === pick && through)
       conditions.push({
@@ -382,17 +365,6 @@ export function assessSettlement(
           effectiveReturnPct: entry.rateReturnPct,
         },
       })
-    if (siteOption && siteOption.returnPct > pick.effectiveReturnPct + EPSILON)
-      conditions.push({
-        kind: 'booking',
-        cardId: id,
-        evidence: {
-          merchantId: siteOption.booking.merchant.id,
-          assumed: false,
-          effectiveReturnPct: siteOption.returnPct,
-        },
-      })
-
     if (fee > 0 && card.foreign_transaction_fee === null) {
       const alt = withFee({ ...card, foreign_transaction_fee: 0 })
       if (alt?.cardId === id)
