@@ -46,11 +46,11 @@ describe('search suggestions', () => {
 
   test('unmatched store searches have no pills and clearing restores the defaults', () => {
     const known = new Set(names.map((name) => name.toLowerCase()))
-    expect(storeSearchPills(catalog, 'tiktok', '', names, known)).toEqual([])
-    expect(storeSearchPills(catalog, 'tiktok', 'tiktok', names, known)).toEqual(
+    expect(storeSearchPills(catalog, 'zorblax', '', names, known)).toEqual([])
+    expect(storeSearchPills(catalog, 'zorblax', 'zorblax', names, known)).toEqual(
       [],
     )
-    expect(storeSearchPills(catalog, '', 'tiktok', names, known)).toBeNull()
+    expect(storeSearchPills(catalog, '', 'zorblax', names, known)).toBeNull()
     expect(
       storeSearchPills(catalog, 'Costco', 'Costco', names, known),
     ).toBeNull()
