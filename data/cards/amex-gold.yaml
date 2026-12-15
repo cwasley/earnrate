@@ -197,6 +197,9 @@ evidence:
   - rule: uber-cash
     url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/gold-card/25330-10-0#offer-terms
     quote: 'the latest version of the Uber, Uber Eats and/or Postmates apps'
+  - rule: uber-cash
+    url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/gold-card/25330-10-0#offer-terms
+    quote: 'The Amex Benefit may only be used in the United States.'
   - rule: dining
     url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/gold-card/25330-10-0#offer-terms
     quote: 'eligible for up to a $10 statement credit per month'
