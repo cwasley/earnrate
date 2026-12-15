@@ -167,7 +167,13 @@ function uncertain(
     const card = catalog.cards.find((c) => c.id === ranked.cardId)
     const held = wallet.cards.find((c) => c.id === ranked.cardId)
     if (!card || !held) return true
-    if (ranked !== pick && !card.choices.length && placed.amount !== null)
+    const unknownIntro = card.intro_rates.length > 0 && openedOn(held) === null
+    if (
+      ranked !== pick &&
+      !card.choices.length &&
+      placed.amount !== null &&
+      !unknownIntro
+    )
       continue
 
     const merchant = ranked.through
@@ -184,17 +190,25 @@ function uncertain(
     const net = (rate: number) =>
       rate * ranked.centsPerUnit - (ranked.foreignFee ?? 0)
     const larger = amountUpgrade(card, held, ctx, ranked.rate)
-    if (
-      larger &&
-      net(larger.rate) > pick.effectiveReturnPct + EPSILON &&
-      comparePicks(
-        { ...ranked, effectiveReturnPct: net(larger.rate) },
-        opponent,
-        null,
-      ).outcome !== comparePicks(pick, opponent, null).outcome
+    const fresh = unknownIntro
+      ? evaluateCard(card, { ...held, opened: placed.date }, ctx).best
+      : null
+    const effectiveReturnPct = net(
+      Math.max(larger?.rate ?? ranked.rate, fresh?.rate ?? ranked.rate),
     )
-      return true
+    if (effectiveReturnPct > pick.effectiveReturnPct + EPSILON) {
+      const { amount } = placed
+      const earned =
+        amount === null ? null : Math.round(amount * effectiveReturnPct) / 100
+      const possible = { ...ranked, effectiveReturnPct, earned }
+      if (
+        comparePicks(possible, opponent, amount).outcome !==
+        comparePicks(pick, opponent, amount).outcome
+      )
+        return true
+    }
 
+    if (ranked !== pick && !card.choices.length) continue
     // unpickedUpgrade skips choices with defaults. Keep only explicit picks.
     const withoutDefaults = card.choices.some((c) => c.default)
       ? {

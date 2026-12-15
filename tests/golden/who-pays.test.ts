@@ -417,3 +417,20 @@ test('a missing amount can move a lower-ranked card past the other owner', () =>
     compare(bill('Dining', { amount: 5000 }), saved, [quicksilver]).outcome,
   ).toBe('local')
 })
+
+test('an unknown opening date matters only when the intro rate can change who pays', () => {
+  const miles = 'discover-it-miles'
+  const result = compare(bill(), [active], [miles])
+  expect(result.rows[1].pick?.effectiveReturnPct).toBe(1.5)
+  expect(result).toMatchObject({
+    outcome: 'undecided',
+    delta: null,
+    confidence: 'medium',
+  })
+  expect(compare(bill(), [miles, active], [double]).outcome).toBe('undecided')
+  const dated = (opened: string) =>
+    WalletSchema.parse({ cards: [{ id: miles, opened }] })
+  expect(compare(bill(), dated('2026-11-01'), [active]).outcome).toBe('local')
+  expect(compare(bill(), dated('2024-11-01'), [active]).outcome).toBe('other')
+  expect(compare(bill(), [miles], ['amex-platinum']).outcome).toBe('local')
+})
