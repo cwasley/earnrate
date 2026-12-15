@@ -140,6 +140,9 @@ struct TripDatesSheet: View {
     @State private var denied = false
     @State private var removing = false
     @State private var all = false
+    // Each picked day closes its calendar: SwiftUI can't close a compact
+    // picker's calendar, so a new identity draws the picker afresh.
+    @State private var picked = [0, 0]
 
     init(sheet: Trip.Sheet, saved: SavedTrip?, start: String?) {
         self.sheet = sheet
@@ -184,8 +187,8 @@ struct TripDatesSheet: View {
                 }
 
                 Section {
-                    dateRow(sheet.leave, $leave, from: earliest)
-                    dateRow(sheet.back, $back, from: leave)
+                    dateRow(sheet.leave, $leave, from: earliest, row: 0)
+                    dateRow(sheet.back, $back, from: leave, row: 1)
                 } header: {
                     Text(sheet.when)
                 }
@@ -258,7 +261,7 @@ struct TripDatesSheet: View {
     // lays out, beside the other date's "Dec 15, 2026". The real picker sits
     // under the drawn one, which lets its taps through, and opens the
     // calendar.
-    private func dateRow(_ label: String, _ date: Binding<Date>, from: Date) -> some View {
+    private func dateRow(_ label: String, _ date: Binding<Date>, from: Date, row: Int) -> some View {
         let layout = size.isAccessibilitySize
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
             : AnyLayout(HStackLayout(spacing: 8))
@@ -267,9 +270,14 @@ struct TripDatesSheet: View {
             Text(label).accessibilityHidden(true)
             if !size.isAccessibilitySize { Spacer(minLength: 8) }
             ZStack {
-                DatePicker(label, selection: date, in: from..., displayedComponents: .date)
+                DatePicker(label, selection: Binding(get: { date.wrappedValue }, set: { day in
+                    let changed = !Calendar.current.isDate(day, inSameDayAs: date.wrappedValue)
+                    date.wrappedValue = day
+                    if changed { picked[row] += 1 }
+                }), in: from..., displayedComponents: .date)
                     .labelsHidden()
                     .fixedSize()
+                    .id(picked[row])
                     // Faint enough not to show past the drawn capsule's
                     // edges; UIKit ignores taps at 0.01 and below.
                     .opacity(0.02)

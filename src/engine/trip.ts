@@ -858,8 +858,10 @@ export function tripPlan(catalog: Catalog, request: TripRequest): TripPlan {
   if (wallet !== null && abroad) {
     const ranking = heldRanking(catalog, wallet, 'other', country, date, today)
     const [top, ...rest] = ranking.ranked
-    // Nothing to pack for: no card earns rewards spendable there.
-    if (top && ranking.noneSpendable === null) {
+    // Abroad a card whose rewards spend only at its brand is still packed
+    // when it's the Abroad tab's best (Collin's call, 2026-12-14), so this
+    // ignores `noneSpendable`, which bookings and while-there keep.
+    if (top) {
       best = tripCard(catalog, name, top, ranking, today)
       if (
         ranking.ranked.every(

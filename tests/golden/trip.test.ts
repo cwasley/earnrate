@@ -36,6 +36,24 @@ const booking = (p: TripPlan, category: string) =>
 const coverage = (p: TripPlan, kind: 'car_rental' | 'cell_phone') =>
   p.coverage.find((c) => c.kind === kind)
 
+// The Abroad tab's best card: everything else abroad, net of foreign fees.
+const abroadPick = (w: Wallet) => {
+  const merchant = categoryResolution(catalog, 'other', null)
+  return recommend(
+    catalog,
+    w,
+    {
+      merchant: merchant.input,
+      amount: null,
+      channel: null,
+      date: TODAY,
+      country: ABROAD,
+    },
+    merchant,
+    { credits: false },
+  ).ranked[0]?.cardId
+}
+
 describe('#59 the trip page', () => {
   goldenTest(
     '#59a the sample wallet in Japan with dates: SoFi abroad, Amex Gold for dining, Sapphire Preferred as the Visa backup, the hotel credit named',
@@ -572,7 +590,7 @@ describe('#59 the trip page', () => {
   )
 
   goldenTest(
-    '#59h a wallet of cards whose rewards spend only at their brand gets no pick to book, pack or use, and no reminder',
+    "#59s a wallet of cards whose rewards spend only at their brand gets no pick to book or use at home, and abroad packs the Abroad tab's card",
     () => {
       const gapTjx = wallet([
         'barclays-gap-encore-mastercard',
@@ -586,12 +604,22 @@ describe('#59 the trip page', () => {
             'None of your cards earns rewards you can spend here.',
           )
         }
-        expect(p.best).toBeNull()
         expect(p.alsoPack).toEqual([])
         expect(p.backup).toBeNull()
         expect(p.whileThere).toEqual([])
-        expect(tripReminder(p)).toBeNull()
       }
+      const home = plan(gapTjx, 'US', JAPAN_DATES)
+      expect(home.best).toBeNull()
+      expect(tripReminder(home)).toBeNull()
+
+      const japan = plan(gapTjx, 'JP', JAPAN_DATES)
+      expect(japan.best?.cardId).toBe(abroadPick(gapTjx))
+      expect(japan.best?.cardId).toBe('tjx-rewards-platinum-mastercard')
+      expect(japan.best?.rate).toBe('1% · TJX only')
+      expect(japan.noBackup).toBe('All of your cards are on Mastercard.')
+      expect(tripReminder(japan)?.body).toBe(
+        'Pack TJX Rewards Platinum Mastercard.',
+      )
 
       const withFlex = plan(
         wallet(['barclays-gap-encore-mastercard', 'chase-freedom-flex']),
@@ -601,6 +629,19 @@ describe('#59 the trip page', () => {
       const hotels = booking(withFlex, 'travel.hotels')
       expect(hotels?.pick?.rate).toBe('5%')
       expect(hotels?.noneSpendable).toBeNull()
+    },
+  )
+
+  goldenTest(
+    '#59t abroad a brand-only card with no foreign fee is packed over a card whose fee costs money there',
+    () => {
+      const w = wallet(['citi-double-cash', 'capital-one-rei-co-op-mastercard'])
+      const p = plan(w, 'JP', JAPAN_DATES)
+      expect(p.best?.cardId).toBe(abroadPick(w))
+      expect(p.best?.cardId).toBe('capital-one-rei-co-op-mastercard')
+      expect(p.best?.rate).toBe('1.5% · REI only')
+      expect(booking(p, 'travel.hotels')?.pick?.cardId).toBe('citi-double-cash')
+      expect(tripReminder(p)?.body).toBe('Pack REI Co-op Mastercard.')
     },
   )
 })
