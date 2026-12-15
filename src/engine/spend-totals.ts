@@ -95,6 +95,7 @@ const aggregate = z.strictObject({
   clearedAtMs: nonnegative.nullable(),
   monthly: z.array(monthly),
   daily: z.array(daily),
+  retentionMonth: YearMonth.optional(),
   prunedSubscriptions: z.array(prunedSubscription).optional(),
 })
 
@@ -369,8 +370,6 @@ export function foldTotals(stored: unknown, change: Change): Result {
   )
     return { ok: false, problem: 'invalid' }
   const current = monthOf(today)
-  const firstMonth = addMonthsTo(current, -23)
-  const firstDaily = addMonthsTo(current, -12)
   if (
     stored &&
     typeof stored === 'object' &&
@@ -383,6 +382,13 @@ export function foldTotals(stored: unknown, change: Change): Result {
   const decoded = aggregate.safeParse(stored)
   if (!decoded.success) return { ok: false, problem: 'corrupt' }
   const totals = decoded.data
+  // A local calendar rollback cannot restore rows that already expired.
+  const retentionMonth =
+    totals.retentionMonth && totals.retentionMonth > current
+      ? totals.retentionMonth
+      : current
+  const firstMonth = addMonthsTo(retentionMonth, -23)
+  const firstDaily = addMonthsTo(retentionMonth, -12)
   totals.monthly.sort(byKey(monthKey))
   const allowances = unpackClaims(totals, firstMonth)
   if (!allowances || !consistent(totals, firstDaily))
@@ -400,6 +406,7 @@ export function foldTotals(stored: unknown, change: Change): Result {
     if (!Number.isSafeInteger(totals.generation + 1))
       return { ok: false, problem: 'overflow' }
     delete totals.prunedSubscriptions
+    delete totals.retentionMonth
     return {
       ok: true,
       totals: {
@@ -413,7 +420,7 @@ export function foldTotals(stored: unknown, change: Change): Result {
     }
   }
 
-  if (totals.monthly.some((row) => row.month > current))
+  if (totals.monthly.some((row) => row.month > retentionMonth))
     return { ok: false, problem: 'invalid' }
   const months = new Map(
     totals.monthly
@@ -439,7 +446,8 @@ export function foldTotals(stored: unknown, change: Change): Result {
         return { ok: false, problem: 'stale' }
       const { day, cardId, kind } = c
       const month = monthOf(day)
-      if (month > current) return { ok: false, problem: 'invalid' }
+      if (month > (sign < 0 ? retentionMonth : current))
+        return { ok: false, problem: 'invalid' }
       if (month < firstMonth) continue
       const base = { cardId, count: 0, earnedCents: 0, unavailable: 0 }
       const key = monthKey({ month, cardId, kind })
@@ -478,6 +486,9 @@ export function foldTotals(stored: unknown, change: Change): Result {
   }
   totals.monthly = [...months.values()].sort(byKey(monthKey))
   totals.daily = [...days.values()].sort(byKey(dayKey))
+  if (totals.monthly.length || totals.prunedSubscriptions)
+    totals.retentionMonth = retentionMonth
+  else delete totals.retentionMonth
   if (!allocateClaims(totals.monthly, allowances))
     return { ok: false, problem: 'invalid' }
   if (!aggregate.safeParse(totals).success || !consistent(totals, firstDaily))

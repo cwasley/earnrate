@@ -81,6 +81,27 @@ describe('calendar retention', () => {
     expect(fold(jan, [], entries, '2027-01-01')).toEqual(empty)
   })
 
+  test('a month rollback allows Clear and corrections without recreating pruned days', () => {
+    const old = item({ day: '2025-12-31' })
+    const december = '2026-12-31'
+    const january = '2027-01-01'
+    const saved = fold(empty, [old], [], december)
+    const pruned = fold(saved, [], [], january)
+    expect(pruned.daily).toEqual([])
+    const clear = { today: december, clearAtMs: capturedAtMs }
+    expect(foldTotals(pruned, clear)).toEqual(foldTotals(empty, clear))
+    expect(fold(pruned, [], [], december)).toEqual(pruned)
+    const corrected = fold(pruned, [{ ...old, kind: 'other' }], [old], december)
+    expect(corrected.monthly[0]?.kind).toBe('other')
+    expect(corrected.daily).toEqual([])
+    const recent = fold(pruned, [item({ day: january })], [], january)
+    expect(fold(recent, [], [], december)).toEqual(recent)
+    expect(foldTotals({ ...recent, daily: [] }, clear)).toEqual({
+      ok: false,
+      problem: 'corrupt',
+    })
+  })
+
   test('keeps leap day for its whole final calendar month', () => {
     const leap = item({ day: '2024-02-29' })
     const feb = fold(empty, [leap], [], '2025-02-28')
