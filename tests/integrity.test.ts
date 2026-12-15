@@ -559,7 +559,11 @@ test("an opt-in credit's verb and yearly wait are backed by its card's quotes", 
   ])
 })
 
-test('a U.S.-only credit cannot have a quote that includes territories', async () => {
+test.each([
+  'Valid in the U.S. and U.S. Territories',
+  'Valid in the United States, including U.S. territories',
+  'Valid in the United States and its territories',
+])('a U.S.-only credit rejects %s', async (quote) => {
   const catalog = await loadCatalog()
   const credit = catalog.perks?.us_only_credits?.find(
     (u) => u.card === 'amex-gold' && u.credit === 'uber-cash',
@@ -567,11 +571,28 @@ test('a U.S.-only credit cannot have a quote that includes territories', async (
   if (!credit?.evidence[0]) throw new Error('Missing Amex Gold Uber Cash')
   credit.evidence.push({
     ...credit.evidence[0],
-    quote: 'Valid in the U.S. and U.S. Territories',
+    quote,
   })
   expect(catalogProblems(catalog)).toContain(
-    'perks us_only_credits amex-gold uber-cash: a quote mentions territories',
+    'perks us_only_credits amex-gold uber-cash: a quote includes territories',
   )
+})
+
+test.each([
+  'Valid in the U.S., excluding U.S. territories',
+  'Valid in the United States except U.S. territories',
+  'Not valid in U.S. territories',
+])('a U.S.-only credit accepts %s', async (quote) => {
+  const catalog = await loadCatalog()
+  const credit = catalog.perks?.us_only_credits?.find(
+    (u) => u.card === 'amex-gold' && u.credit === 'uber-cash',
+  )
+  if (!credit?.evidence[0]) throw new Error('Missing Amex Gold Uber Cash')
+  credit.evidence.push({
+    ...credit.evidence[0],
+    quote,
+  })
+  expect(catalogProblems(catalog)).toEqual([])
 })
 
 test('a membership paid for after its trial is marked for every credit whose quotes say so, and only those', async () => {
