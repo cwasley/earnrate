@@ -316,6 +316,7 @@ function purchaseVariants(
     findMerchant(catalog, merchant.merchantId)?.online !== undefined
   const atPump =
     (merchant.category === 'gas' || merchant.category.startsWith('gas.')) &&
+    (merchant.channel === 'in_store' || !merchant.ambiguity) &&
     merchant.channel !== 'online' &&
     purchase.payment !== 'paypal' &&
     !assumedStore

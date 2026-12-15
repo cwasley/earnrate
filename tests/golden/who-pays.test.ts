@@ -1123,3 +1123,29 @@ test.each(['Kroger', 'Verizon'])(
     expectConditional(compare(bill(name), local, [active]), 'payment')
   },
 )
+
+test.each(['Wawa', 'Sheetz', 'Circle K'])(
+  '%s may be a convenience store with app checkout',
+  (name) => {
+    const local = WalletSchema.parse({
+      cards: [
+        {
+          id: customized,
+          opened: '2024-12-01',
+          cap_usage: {
+            'three-and-two-percent-combined': { period: '2026-Q4', spent: 0 },
+          },
+          chosen: {
+            period: '2026-Q4',
+            picks: { 'three-percent': ['online-shopping'] },
+          },
+        },
+      ],
+    })
+    const at = (merchant: string) =>
+      compare(bill(merchant, { amount: 100, payment: 'card' }), local, [active])
+    expectConditional(at(name), 'channel')
+    expect(at(`${name} in store`)).toMatchObject({ outcome: 'other', delta: 1 })
+    expect(at(`${name} in app`)).toMatchObject({ outcome: 'local', delta: 1 })
+  },
+)

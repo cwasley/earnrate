@@ -34,6 +34,9 @@ const places = [
   [
     'Costco Gas',
     'Walmart Gas',
+    'Wawa',
+    'Sheetz',
+    'Circle K',
     'Sam’s Club Gas',
     'BJ’s Gas',
     'Costco',
@@ -232,6 +235,7 @@ function resolveBill(random: Random, bill: WhoPaysBill) {
   const store = at.merchantId ? findMerchant(catalog, at.merchantId) : null
   const pump =
     at.category.split('.')[0] === 'gas' &&
+    !store?.ambiguity?.may_code_as.includes('convenience_store') &&
     !store?.online &&
     at.channel !== 'online' &&
     p.payment !== 'paypal'
