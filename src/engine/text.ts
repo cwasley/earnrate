@@ -16,6 +16,7 @@ import {
   findMerchant,
   namesUsState,
   onlineCategory,
+  stateOfficeTitle,
 } from '../merchants/resolve.ts'
 import { HALF_CENT } from './compare.ts'
 import { singleMcc } from './evaluate.ts'
@@ -368,11 +369,16 @@ export const bookedAsKindsText = (
   bookings: Pick<TravelSite, 'site' | 'what' | 'prepaid'>[],
   card: string,
   returnPct: number,
+  regularTravel: boolean,
 ): string => {
   const whats = bookings.map(
     (b) => `${b.prepaid === true ? 'prepaid ' : ''}${b.what ?? 'it'}`,
   )
-  return `If you book ${listed(whats, 'or')} through ${bookings[0]?.site ?? ''}, ${card} earns ${pct(returnPct)}.`
+  const kinds = listed(whats, 'or')
+  const site = bookings[0]?.site ?? ''
+  return regularTravel
+    ? `For ${kinds} through ${site}, ${possessive(card)} general travel rate is worth ${pct(returnPct)} here if the site accepts the card and bills the purchase as travel.`
+    : `If you book ${kinds} through ${site}, ${card} earns ${pct(returnPct)}.`
 }
 
 // A simulated spending line where a card took some of it through its own
@@ -562,6 +568,8 @@ export const categoryTitle = (
   catalog: Catalog,
   merchant: MerchantResolution,
 ) => {
+  const office = stateOfficeTitle(merchant)
+  if (office) return office
   const asked = askedWords(catalog, merchant)
   return asked === null
     ? capitalize(categoryPhrase(catalog, merchant.category))
@@ -573,6 +581,8 @@ export const categoryTitleMid = (
   catalog: Catalog,
   merchant: MerchantResolution,
 ) => {
+  const office = stateOfficeTitle(merchant)
+  if (office) return office
   const asked = askedWords(catalog, merchant)
   return asked === null
     ? categoryPhrase(catalog, merchant.category)

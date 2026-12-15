@@ -735,12 +735,27 @@ const STATE_NAME =
 const STATE_CODE =
   /^(?:al|ak|az|ar|ca|co|ct|de|fl|ga|hi|id|il|in|ia|ks|ky|la|me|md|ma|mi|mn|ms|mo|mt|ne|nv|nh|nj|nm|ny|nc|nd|oh|ok|or|pa|ri|sc|sd|tn|tx|ut|vt|va|wa|wv|wi|wy)$/i
 
-function motorVehicleOffice(query: string): boolean {
-  if (query === 'department of motor vehicles') return true
+function motorVehicleState(query: string): string | null {
   const state = /^(.+?) (?:dmv|department of motor vehicles)$/.exec(query)?.[1]
-  return (
-    state !== undefined && (STATE_NAME.test(state) || STATE_CODE.test(state))
-  )
+  return state !== undefined &&
+    (STATE_NAME.test(state) || STATE_CODE.test(state))
+    ? state
+    : null
+}
+
+const motorVehicleOffice = (query: string) =>
+  query === 'department of motor vehicles' || motorVehicleState(query) !== null
+
+export function stateOfficeTitle(merchant: MerchantResolution): string | null {
+  if (merchant.source !== 'category' || merchant.category !== 'government')
+    return null
+  const query = normalizeMerchantName(merchant.input)
+  const state = motorVehicleState(query)
+  if (state === null) return null
+  const name = STATE_CODE.test(state)
+    ? state.toUpperCase()
+    : state.replace(/\b[a-z]/g, (letter) => letter.toUpperCase())
+  return `${name} ${query.endsWith(' dmv') ? 'DMV' : 'Department of Motor Vehicles'}`
 }
 
 // One of the 50 states or D.C., named alone, or the U.S. itself: still a
