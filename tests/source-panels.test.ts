@@ -3,7 +3,7 @@ import { chromium } from 'playwright'
 import { expect, it } from 'vitest'
 import { readLazyPanels } from '../src/sources/fetch.ts'
 
-it('reads each newly rendered panel before the next one replaces it', async () => {
+it('waits for rendered text in each panel before the next one replaces it', async () => {
   const browser = await chromium
     .launch()
     .catch(() => chromium.launch({ channel: 'chrome' }))

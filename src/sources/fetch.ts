@@ -110,10 +110,19 @@ export async function readLazyPanels(page: Page): Promise<string> {
       if (await panel.filter({ hasText: /\S/ }).count()) continue
       await button.click({ timeout: 1000 })
       const body = page.locator(
-        `[id="${id}"]:is([role="region"], [role="tabpanel"])`,
+        `[id="${id}"]:is([role="region"], [role="tabpanel"]):visible`,
       )
-      await body.waitFor({ state: 'visible', timeout: 1000 })
-      panels.push(await body.innerText({ timeout: 1000 }))
+      const deadline = Date.now() + 1000
+      for (;;) {
+        const timeout = deadline - Date.now()
+        if (timeout <= 0) break
+        const text = await body.innerText({ timeout })
+        if (text.trim()) {
+          panels.push(text)
+          break
+        }
+        await page.waitForTimeout(50)
+      }
     } catch {
       // Detached or unresponsive controls leave their quotes unconfirmed.
     }

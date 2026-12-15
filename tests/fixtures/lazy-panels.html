@@ -47,7 +47,14 @@
     panel.hidden = false
     panel.id = button.getAttribute('aria-controls')
     panel.role = tab ? 'tabpanel' : 'region'
-    panel.textContent = button.innerText + ' content'
+    const content = button.innerText + ' content'
+    if (panel.id === '_R_1_') {
+      panel.style.height = '40px'
+      panel.innerHTML = ' <span hidden>Placeholder</span>'
+      setTimeout(() => {
+        panel.textContent = content
+      }, 150)
+    } else panel.textContent = content
     if (!tab) button.after(panel)
   })
 </script>
