@@ -835,7 +835,7 @@ nonisolated struct NudgeWatchRows: Decodable {
         guard let mute = state.mute else { return }
         let action = UNNotificationAction(identifier: Self.muteAction, title: mute, options: [])
         let category = UNNotificationCategory(identifier: Self.category, actions: [action], intentIdentifiers: [])
-        UNUserNotificationCenter.current().setNotificationCategories([category])
+        UNUserNotificationCenter.current().setNotificationCategories([category, WatchProbe.category])
     }
 
     #if DEBUG

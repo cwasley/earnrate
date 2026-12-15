@@ -1,16 +1,28 @@
 import SwiftUI
+import UserNotifications
 import WatchConnectivity
 import WidgetKit
 
 @MainActor
 @Observable
-final class ProbeReceiver: NSObject, WCSessionDelegate {
+final class ProbeReceiver: NSObject, WCSessionDelegate, UNUserNotificationCenterDelegate {
   var line = "Waiting for phone"
   var status = "Activating"
   var stats = ""
 
   override init() {
     super.init()
+    UNUserNotificationCenter.current().delegate = self
+    let args = ProcessInfo.processInfo.arguments
+    let enabled = args.contains("-probeNudgesOn") && !args.contains("-probeNudgesOff")
+    do {
+      try Data((enabled ? "on" : "off").utf8).write(to: ProbePacket.file("nudges.txt"), options: .atomic)
+      NSLog("watchProbe nudges=\(enabled)")
+      WidgetCenter.shared.invalidateRelevance(ofKind: "Probe")
+      WidgetCenter.shared.reloadAllTimelines()
+    } catch {
+      NSLog("watchProbe nudges failed %@", String(describing: error))
+    }
     do {
       let packet = try ProbePacket.cached()
       line = try ProbeTable.decode(packet.data).line
@@ -24,6 +36,11 @@ final class ProbeReceiver: NSObject, WCSessionDelegate {
     }
     WCSession.default.delegate = self
     WCSession.default.activate()
+  }
+
+  nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
+    guard response.notification.request.content.categoryIdentifier == "watchProbe" else { return }
+    NSLog("watchProbe watch action=%@", response.actionIdentifier)
   }
 
   nonisolated func session(_ session: WCSession, activationDidCompleteWith state: WCSessionActivationState, error: Error?) {

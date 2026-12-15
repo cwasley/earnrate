@@ -119,6 +119,9 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         UNUserNotificationCenter.current().delegate = self
         StoreNudges.shared.launch()
+        if ProcessInfo.processInfo.arguments.contains("-probeNotification") {
+          Task { await WatchProbe.scheduleNotification() }
+        }
         return true
     }
 
@@ -136,6 +139,11 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
     // thread when the method returns, and UIKit's handler for a tap that
     // opens the app must be called on the main thread, or the app crashes.
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse, withCompletionHandler completionHandler: @escaping () -> Void) {
+        if response.notification.request.content.categoryIdentifier == "watchProbe" {
+          NSLog("watchProbe phone action=%@", response.actionIdentifier)
+          DispatchQueue.main.async { completionHandler() }
+          return
+        }
         let info = response.notification.request.content.userInfo
         let place = info["nudge"] as? String
         let mute = response.actionIdentifier == StoreNudges.muteAction

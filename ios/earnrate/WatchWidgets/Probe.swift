@@ -16,7 +16,12 @@ struct ProbeProvider: TimelineProvider {
     completion(readProbe())
   }
 
+  func relevance() async -> WidgetRelevance<Void> {
+    await PlaceProbe.read("relevance")
+  }
+
   func getTimeline(in context: Context, completion: @escaping (Timeline<ProbeEntry>) -> Void) {
+    Task { @MainActor in _ = PlaceProbe.read("places") }
     let entry = readProbe()
     if let revision = entry.revision {
       let proof = "timeline r\(revision) at=\(ProbePacket.now) \(entry.message)"

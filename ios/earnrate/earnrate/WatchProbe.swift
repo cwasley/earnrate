@@ -1,3 +1,4 @@
+import UserNotifications
 import WatchConnectivity
 
 @MainActor
@@ -51,5 +52,34 @@ final class WatchProbe: NSObject, WCSessionDelegate {
 
   nonisolated func sessionDidDeactivate(_ session: WCSession) {
     session.activate()
+  }
+}
+
+extension WatchProbe {
+  static var category: UNNotificationCategory {
+    UNNotificationCategory(identifier: "watchProbe", actions: [
+      UNNotificationAction(identifier: "probeForeground", title: "I used it (foreground)", options: [.foreground]),
+      UNNotificationAction(identifier: "probeBackground", title: "I used it (background)", options: [])
+    ], intentIdentifiers: [])
+  }
+
+  static func scheduleNotification() async {
+    let center = UNUserNotificationCenter.current()
+    do {
+      guard try await center.requestAuthorization(options: [.alert, .sound]) else {
+        NSLog("watchProbe phone notifications denied")
+        return
+      }
+      let content = UNMutableNotificationContent()
+      content.title = "earnrate test"
+      content.body = "Synthetic routing test. Neither action records a purchase."
+      content.categoryIdentifier = category.identifier
+      content.sound = .default
+      let trigger = UNTimeIntervalNotificationTrigger(timeInterval: 10, repeats: false)
+      try await center.add(UNNotificationRequest(identifier: "watchProbe", content: content, trigger: trigger))
+      NSLog("watchProbe phone notification scheduled at=\(ProbePacket.now)")
+    } catch {
+      NSLog("watchProbe phone notification failed %@", String(describing: error))
+    }
   }
 }
