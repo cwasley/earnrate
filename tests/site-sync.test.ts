@@ -10,6 +10,8 @@ import {
   type PastCardInput,
 } from '../src/engine/wallet-change.ts'
 import { loadCatalog } from '../src/data/load.ts'
+import { JsonWalletStore } from '../src/data/store.ts'
+import { walletApi } from '../src/mcp/wallet-api.ts'
 import type { Wallet } from '../src/schema/wallet.ts'
 import { SYNC_HEADER } from '../site/api.ts'
 import {
@@ -36,6 +38,7 @@ import {
   type LocalOp,
 } from '../site/app/sync.ts'
 import { TODAY } from './golden/fixtures.ts'
+import { memoryBackend } from './helpers.ts'
 
 const catalog = await loadCatalog()
 
@@ -202,6 +205,38 @@ describe('combining two wallets', () => {
     expect(later.picks).toBeUndefined()
     expect(later.capSpent).toBeUndefined()
   })
+
+  test.each([
+    { id: 'apple-card', reward: { dollars: 125 } },
+    { id: 'amex-gold', reward: { points: 32100 } },
+  ])(
+    'Undo and synced Combine keep the personal reward for $id',
+    async ({ id, reward }) => {
+      const bonus = {
+        opened: '2026-09-01',
+        spent: 125,
+        spend: 1750,
+        by: '2027-01-15',
+        ...reward,
+      }
+      const before = run(walletWith(id), [updateOp({ id, bonus })])
+      const gone = run(before, [removeOp(id)])
+      const held = before.cards[0]
+      if (!held) throw new Error('no card')
+      const undo = restoreOp(catalog, held, TODAY)
+      expect(run(gone, [undo]).cards[0]?.bonus).toStrictEqual(bonus)
+
+      const store = new JsonWalletStore(
+        catalog,
+        memoryBackend(),
+        'your saved wallet',
+      )
+      const api = walletApi({ catalog, store, today: () => TODAY })
+      for (const op of combineOps(catalog, gone, before, TODAY))
+        expect((await api.change(op)).status).toBe(200)
+      expect((await store.load())?.cards[0]?.bonus).toStrictEqual(bonus)
+    },
+  )
 
   test('Undo after Remove card puts back everything the card held', () => {
     const before = run(walletWith('amex-gold', 'usbank-cash-plus'), [

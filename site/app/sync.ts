@@ -229,12 +229,14 @@ export function heldToInput(
   if (held.activated.length > 0) input.activated = held.activated
   if (held.enrolled && held.enrolled.length > 0) input.enrolled = held.enrolled
   if (held.bonus) {
-    const { opened, spent, spend, by, met } = held.bonus
+    const { opened, spent, spend, by, points, dollars, met } = held.bonus
     input.bonus = {
       opened,
       spent,
       ...(spend === undefined ? {} : { spend }),
       ...(by === undefined ? {} : { by }),
+      ...(points === undefined ? {} : { points }),
+      ...(dollars === undefined ? {} : { dollars }),
       ...(met === undefined ? {} : { met }),
     }
   }

@@ -1,8 +1,9 @@
 import { z } from 'zod'
 import type { AccountStore } from '../data/store.ts'
 import type { Catalog } from '../schema/catalog.ts'
+import { WalletCardSchema } from '../schema/wallet.ts'
 import { makeContext } from './context.ts'
-import { makeInputs } from './inputs.ts'
+import { CardChange, makeInputs } from './inputs.ts'
 import type { ServerDeps } from './server.ts'
 import { importHandler } from './tools/account.ts'
 import { walletHandlers, walletListing, type Handler } from './tools/wallet.ts'
@@ -29,6 +30,11 @@ export type WalletApiDeps = {
 
 export type ApiAnswer = { status: number; body: Record<string, unknown> }
 
+// Undo and Combine send the saved bonus, including its reward, on add_card.
+const SyncedAdd = CardChange.extend({
+  bonus: WalletCardSchema.shape.bonus.nullable(),
+})
+
 const ChangeRequest = z.object({
   tool: z.enum(WALLET_CHANGES),
   input: z.record(z.string(), z.unknown()).optional(),
@@ -45,8 +51,10 @@ export function walletApi(deps: WalletApiDeps) {
     version: '',
   }
   const ctx = makeContext(server)
+  const tools = walletHandlers(server, ctx, makeInputs(deps.catalog))
   const handlers: Record<WalletChangeName, Handler<z.ZodType>> = {
-    ...walletHandlers(server, ctx, makeInputs(deps.catalog)),
+    ...tools,
+    add_card: { ...tools.add_card, input: SyncedAdd },
     import_wallet: importHandler(deps.catalog, deps.store, ctx),
   }
 
