@@ -99,10 +99,17 @@ export const WalletCardSchema = z.strictObject({
       by: IsoDate.optional(),
       points: z.number().positive().optional(),
       dollars: z.number().positive().optional(),
+      statement_credit: z.literal(true).optional(),
       // The month a recorded purchase reached the spend. The bonus posts
       // then or later.
       met: YearMonth.optional(),
     })
+    .refine(
+      (b) =>
+        !b.statement_credit ||
+        (b.dollars !== undefined && b.points === undefined),
+      'A fixed statement credit needs a dollar reward.',
+    )
     .optional(),
   // The month the welcome bonus posted, or false when the card never paid
   // one. Issuers count repeat-bonus waits from it.

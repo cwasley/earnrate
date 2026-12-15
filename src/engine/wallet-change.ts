@@ -72,6 +72,7 @@ export type CardInput = {
     by?: string // YYYY-MM-DD deadline, when the offer differs
     points?: number
     dollars?: number
+    statementCredit?: boolean
     met?: string // YYYY-MM the spend was reached
   } | null
   // YYYY-MM the welcome bonus posted, or 'none' when the card never paid
@@ -451,6 +452,11 @@ export function cardFields(
       before?.points !== undefined || before?.dollars !== undefined
         ? before
         : undefined
+    const statementCredit = override
+      ? input.bonus?.statementCredit
+      : savedReward?.statement_credit
+    if (input.bonus?.statementCredit && b.dollars === undefined)
+      problems.push('A fixed statement credit needs a dollar reward.')
     const reward = override ? b : (savedReward ?? offer)
     const { points, dollars } = reward ?? {}
     if (!offer && (spend === undefined || by === undefined))
@@ -488,6 +494,7 @@ export function cardFields(
       ...(by === undefined ? {} : { by }),
       ...(points === undefined ? {} : { points }),
       ...(dollars === undefined ? {} : { dollars }),
+      ...(statementCredit ? { statement_credit: true } : {}),
       ...(met === undefined ? {} : { met }),
     }
   }

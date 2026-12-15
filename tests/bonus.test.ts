@@ -109,6 +109,23 @@ describe('bonusStatus', () => {
     expect(status(w, 'sofi-unlimited-2')?.state).toBe('incomplete')
   })
 
+  test('a fixed Freedom Unlimited credit never pools through Sapphire Preferred', () => {
+    const id = 'chase-freedom-unlimited'
+    const w = WalletSchema.parse({
+      valuations: { UR: 2 },
+      cards: [{ id }, { id: 'chase-sapphire-preferred' }],
+    })
+    const held = w.cards[0]
+    if (!held) throw new Error('missing card')
+    held.bonus = {
+      opened: '2026-10-01',
+      spent: 0,
+      dollars: 100,
+      statement_credit: true,
+    }
+    expect(status(w, id)?.value).toBe(100)
+  })
+
   test("a cash back card's bonus pools when its rewards do", () => {
     const w = WalletSchema.parse({
       valuations: { UR: 2 },

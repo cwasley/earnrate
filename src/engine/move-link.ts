@@ -9,6 +9,7 @@
 //   .n<night>~<dollars>               what a free night is worth to them
 //   .o<yyyymmdd>  opened              .r<mmdd>  renewal (anniversary)
 //   .b<opened>~<spent>~<spend>~<by>~<points>~<dollars>~<met>  welcome bonus
+//      A c before the dollars marks a fixed statement credit.
 //   .g<yyyymm>  the month a bonus posted (.g0: it never paid one)
 // Dollars there write the decimal point as _. A card you've had is its code
 // with .o, .c (closed), .g and .m (bonus spend reached), all months. The date is the day the link was made, so
@@ -124,7 +125,9 @@ function cardToken(catalog: Catalog, held: WalletCard, made: string): string {
       b.spend === undefined ? '' : money(b.spend),
       b.by === undefined ? '' : compactDay(b.by),
       b.points === undefined ? '' : String(Math.round(b.points)),
-      b.dollars === undefined ? '' : money(b.dollars),
+      b.dollars === undefined
+        ? ''
+        : `${b.statement_credit ? 'c' : ''}${money(b.dollars)}`,
       b.met === undefined ? '' : compactMonth(b.met),
     ]
     while (fields.at(-1) === '') fields.pop()
@@ -433,7 +436,11 @@ function readCard(
           ...(spend === '' ? {} : { spend: dollarsOf(spend) }),
           ...(by === '' ? {} : { by: dayOf(by) }),
           ...(points === '' ? {} : { points: Number(points) }),
-          ...(dollars === '' ? {} : { dollars: dollarsOf(dollars) }),
+          ...(dollars.startsWith('c')
+            ? { dollars: dollarsOf(dollars.slice(1)), statement_credit: true }
+            : dollars === ''
+              ? {}
+              : { dollars: dollarsOf(dollars) }),
           ...(met === '' ? {} : { met: monthOf(met) }),
         }
         if (bonus.dollars === 0) throw new Refused(MOVE_DAMAGED)

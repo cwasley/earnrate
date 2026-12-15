@@ -221,8 +221,14 @@ const cardFields = {
       "The user's welcome reward in whole points or miles.",
     ),
     dollars: WelcomeDollarsInput.optional().describe(
-      'The welcome reward in dollars, including a statement credit, to the nearest cent. Mutually exclusive with points.',
+      'The welcome reward in dollars to the nearest cent. Cash back can pool into points. Mutually exclusive with points.',
     ),
+    statementCredit: z
+      .boolean()
+      .optional()
+      .describe(
+        'True when dollars is a fixed statement credit that cannot pool into points. Requires dollars.',
+      ),
     met: MonthInput.optional().describe(
       'The month the spending was reached, YYYY-MM, as the user gives it; recorded purchases set it.',
     ),

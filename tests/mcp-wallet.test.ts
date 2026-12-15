@@ -409,6 +409,38 @@ describe('wallet setup', () => {
     await expect(readFile(file, 'utf8')).rejects.toThrow()
   })
 
+  test('the file wallet keeps a fixed statement credit through a progress edit', async () => {
+    const file = await missingWallet()
+    const client = await connect(file)
+    const cardId = 'chase-freedom-unlimited'
+    const opened = '2026-09-01'
+    for (const [name, bonus] of [
+      [
+        'add_card',
+        {
+          opened,
+          spend: 500,
+          by: '2027-01-15',
+          dollars: 100,
+          statementCredit: true,
+        },
+      ],
+      ['update_card', { opened, spent: 25 }],
+    ] as const) {
+      const reply = await client.callTool({
+        name,
+        arguments: { cardId, bonus },
+      })
+      expect(reply.isError, text(reply)).toBeFalsy()
+      expect(await readFile(file, 'utf8')).toContain('statement_credit: true')
+    }
+    const refused = await client.callTool({
+      name: 'update_card',
+      arguments: { cardId, bonus: { opened, statementCredit: true } },
+    })
+    expect(refused.isError).toBe(true)
+  })
+
   test('MCP and sync accept the same personal rewards and keep progress on edits', async () => {
     const store = () =>
       new JsonWalletStore(catalog, memoryBackend(), 'your saved wallet')

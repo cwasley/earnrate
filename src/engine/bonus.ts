@@ -75,7 +75,10 @@ export function bonusStatus(
     bonus.points ?? (bonus.dollars === undefined ? offer?.points : undefined)
   const dollars =
     bonus.dollars ?? (bonus.points === undefined ? offer?.dollars : undefined)
-  const value = bonusDollars(card, valuation.centsPerUnit, points, dollars)
+  const value =
+    bonus.statement_credit && bonus.dollars !== undefined
+      ? bonus.dollars
+      : bonusDollars(card, valuation.centsPerUnit, points, dollars)
 
   const base = {
     cardId: held.id,

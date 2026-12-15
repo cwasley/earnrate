@@ -1,5 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import { loadCatalog } from '../src/data/load.ts'
+import { bonusStatus } from '../src/engine/bonus.ts'
+import { recommend } from '../src/engine/recommend.ts'
 import { decodeMove, encodeMove } from '../src/engine/move-link.ts'
 import { bookPurchase } from '../src/engine/record.ts'
 import {
@@ -7,9 +9,10 @@ import {
   updateInWallet,
   type WalletChange,
 } from '../src/engine/wallet-change.ts'
-import { CardChange } from '../src/mcp/inputs.ts'
+import { CardChange, cardInput } from '../src/mcp/inputs.ts'
 import type { Card } from '../src/schema/card.ts'
 import { WalletSchema } from '../src/schema/wallet.ts'
+import { purchase } from './golden/fixtures.ts'
 
 const catalog = await loadCatalog()
 const id = 'amex-gold'
@@ -102,6 +105,49 @@ describe('personal welcome offers', () => {
     expect(moved).toMatchObject({
       ok: true,
       link: { wallet: { cards: [{ bonus: input.bonus }] } },
+    })
+  })
+
+  test('Freedom Unlimited pools $100 cash but a $100 statement credit stays fixed at 2 cents per UR point', () => {
+    const cardId = 'chase-freedom-unlimited'
+    const base = WalletSchema.parse({
+      valuations: { UR: 2 },
+      cards: [
+        { id: cardId },
+        { id: 'chase-sapphire-preferred' },
+        { id: 'amex-blue-cash-preferred' },
+      ],
+    })
+    const edit = (w: typeof base, fields: object) => {
+      const change = CardChange.parse({ cardId, bonus: { opened, ...fields } })
+      return saved(updateInWallet(catalog, w, cardInput(change), today))
+    }
+    const fixed = edit(base, { ...terms, dollars: 100, statementCredit: true })
+    const updated = edit(fixed, { spent: 50 })
+    const moved = decodeMove(catalog, encodeMove(catalog, updated, today))
+    if (!moved.ok) throw new Error('move failed')
+    expect(moved.link.wallet.cards[0]?.bonus).toStrictEqual({
+      ...terms,
+      dollars: 100,
+      statement_credit: true,
+      spent: 50,
+    })
+    const held = moved.link.wallet.cards[0]
+    if (!held) throw new Error('missing Freedom Unlimited')
+    expect(bonusStatus(catalog, moved.link.wallet, held, today)?.value).toBe(
+      100,
+    )
+    const shop = purchase('Whole Foods', { amount: 5000, date: today })
+    expect(recommend(catalog, updated, shop).decision?.cardId).toBe(
+      'amex-blue-cash-preferred',
+    )
+
+    const cash = edit(updated, { dollars: 100 })
+    expect(cash.cards[0]?.bonus).not.toHaveProperty('statement_credit')
+    expect(recommend(catalog, cash, shop).bonus).toMatchObject({
+      cardId,
+      value: 200,
+      costHere: 150,
     })
   })
 
