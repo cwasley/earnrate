@@ -131,3 +131,41 @@ test('a credit that takes priority keeps the full credit and bonus explanation',
     notes: rec.notes,
   })
 })
+
+test('hotels keep all prepaid terms and move only the winning tie explanation under Why', () => {
+  const rec = owned('hotels', [
+    { id: 'chase-freedom-flex' },
+    { id: 'amex-gold' },
+    citi,
+  ])
+  expect(rec.ranked.map((row) => row.reminder)).toEqual([
+    'Only for prepaid hotels booked through Amex Travel.',
+    'Only for prepaid hotels booked through Chase Travel.',
+    'Only for hotels booked through Citi Travel.',
+  ])
+  const credit = 'A credit here needs enrollment.'
+  const { callouts, why, notes } = walletNotes(catalog, {
+    ...rec,
+    notes: [credit, ...rec.notes],
+  })
+  expect(callouts).toEqual([
+    'Booked direct or at the hotel: Citi Double Cash, 2%.',
+  ])
+  expect(why).toEqual([
+    'Chase Freedom Flex and Citi Double Cash also earn 5% here. Amex Gold wins the tie because its points can be worth more.',
+  ])
+  expect(notes).toEqual([credit])
+})
+
+test('direct hotel picks and other kinds of travel keep their original notes', () => {
+  for (const rec of [
+    owned('hotels', [{ id: 'wells-fargo-autograph' }]),
+    owned('flights', [{ id: 'chase-freedom-flex' }, citi]),
+  ]) {
+    expect(walletNotes(catalog, rec)).toEqual({
+      callouts: [],
+      notes: rec.notes,
+      why: [],
+    })
+  }
+})

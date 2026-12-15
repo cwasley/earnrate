@@ -7,6 +7,7 @@ import {
   listed,
   money,
   placeAssumption,
+  shortCardName,
   shortDate,
   wholeDollars,
 } from '../../src/engine/text.ts'
@@ -102,7 +103,7 @@ export function answerReason(
 export function walletNotes(catalog: Catalog, rec: Recommendation) {
   const callouts: string[] = []
   const why: string[] = []
-  const notes = [...rec.notes]
+  const moved = new Set<string>()
   const bonus = rec.bonus
   if (bonus && bonus.cardId === rec.decision?.cardId) {
     const remaining = money(bonus.remaining)
@@ -114,7 +115,7 @@ export function walletNotes(catalog: Catalog, rec: Recommendation) {
       ),
     )
     // Recommendation.notes has no tags. Keep the original if either wording changes.
-    const previous = notes.find(
+    const previous = rec.notes.find(
       (line) =>
         (line.startsWith("You're behind pace on ") ||
           line.includes(
@@ -124,7 +125,7 @@ export function walletNotes(catalog: Catalog, rec: Recommendation) {
     )
     if (goal && previous) {
       callouts.push(goal)
-      notes.splice(notes.indexOf(previous), 1)
+      moved.add(previous)
       if (previous.startsWith("You're behind pace on ")) {
         const pace =
           bonus.daysLeft >= 7
@@ -138,5 +139,18 @@ export function walletNotes(catalog: Catalog, rec: Recommendation) {
       }
     }
   }
-  return { callouts, notes, why }
+  if (rec.merchant.category === 'travel.hotels') {
+    const pick = rec.ranked.find((row) => row.cardId === rec.decision?.cardId)
+    if (pick?.through) {
+      const name = pick.checkoutLabel ?? shortCardName(pick.cardName)
+      for (const line of rec.notes) {
+        if (line.startsWith('Booked direct or at the hotel: '))
+          callouts.push(line)
+        else if (line.includes(` here. ${name} wins the tie `)) why.push(line)
+        else continue
+        moved.add(line)
+      }
+    }
+  }
+  return { callouts, notes: rec.notes.filter((line) => !moved.has(line)), why }
 }
