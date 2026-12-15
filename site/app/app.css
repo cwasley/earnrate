@@ -3428,10 +3428,6 @@ main:not([data-saved]) .app-frame .result.hero .result-top {
   content: '\00a0';
 }
 
-.app-frame [data-frame='wallet-empty'] .quick-cards {
-  margin-top: 28px;
-}
-
 /* The common cards' tiles, each the height of a two-line name, the rows'
    usual height (a wide grid's first row has one-line names). */
 .quick-card.frame-tile {

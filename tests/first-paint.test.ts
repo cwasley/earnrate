@@ -95,6 +95,20 @@ describe("the home page's first paint", () => {
     expect(names).toEqual(TABS.map((t) => [t.id, t.name]))
   })
 
+  test('wallet outlines show Plans and the saved sheet starts collapsed', () => {
+    const [saved, empty] = html
+      .split('data-frame="wallet">')[1]!
+      .split('data-frame="wallet-empty">')
+    expect(saved).toMatch(
+      /wallet-overview">\s*<section class="panel wallet-plans"/,
+    )
+    expect(saved?.match(/class="sheet-label/g)).toHaveLength(3)
+    expect(saved).toContain('Show all')
+    expect(empty).toContain('Add my cards')
+    expect(empty).toContain('panel wallet-plans')
+    expect(empty).not.toContain('quick-cards')
+  })
+
   test('the headline shows with saved cards too', () => {
     const css = read('site/app/app.css')
     expect(css).not.toMatch(/header\.hero > (h1|\.lede)/)
