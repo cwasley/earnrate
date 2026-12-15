@@ -153,7 +153,7 @@ function personalBonus(
   const fields = cardFields(
     card,
     held ?? null,
-    { id: card.id, bonus: terms },
+    { id: card.id, opened: terms.opened, bonus: terms },
     today,
   )
   return typeof fields === 'string' ? undefined : (fields.bonus ?? undefined)
@@ -184,6 +184,7 @@ export function bonusPlan(input: PlanInput) {
     activated: [],
     cap_usage: {},
     ...held,
+    opened: bonus?.opened ?? held?.opened,
     bonus,
   }
   const preview = held
