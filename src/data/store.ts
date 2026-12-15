@@ -52,6 +52,7 @@ export interface WalletStore {
   record(
     purchase: RecordedPurchase,
     merchant: MerchantResolution,
+    country?: string,
   ): Promise<RecordResult>
 }
 
@@ -194,13 +195,20 @@ export class JsonWalletStore implements AccountStore {
   record(
     purchase: RecordedPurchase,
     merchant: MerchantResolution,
+    country?: string,
   ): Promise<RecordResult> {
     return this.serialized(async () => {
       const wallet = await this.load()
       if (!wallet) return failed("There's no saved wallet to record it in.")
       if (!wallet.cards.some((c) => c.id === purchase.cardId))
         return failed(`${purchase.cardId} isn't in the wallet.`)
-      const booked = bookPurchase(this.catalog, wallet, purchase, merchant)
+      const booked = bookPurchase(
+        this.catalog,
+        wallet,
+        purchase,
+        merchant,
+        country,
+      )
       if (
         booked.cap ||
         booked.bonus ||

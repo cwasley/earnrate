@@ -101,6 +101,7 @@ import { feeLegend as legendOf, morePerks } from '../../src/format/fee-bar.ts'
 import {
   TRIP_KINDS,
   tripPlan,
+  tripDay,
   tripReminder,
   type TripBooking,
   type TripCard,
@@ -371,6 +372,7 @@ import {
   dollarsAndCents,
   earnsWords,
   rankedFigure,
+  brandOnlyAbroadText,
   brandOnlyHeadline,
   returnWords,
   roundCents,
@@ -2201,6 +2203,7 @@ export function recordPurchase(request: {
   query: string // the store as asked, so it resolves as its answer did
   kind?: string | null
   amount: number
+  abroad?: boolean
   today?: string
   whole?: boolean // as the answer's
 }): Recorded {
@@ -2240,6 +2243,7 @@ function recordInto(request: {
   query: string
   kind?: string | null
   amount: number
+  abroad?: boolean
   today?: string
   whole?: boolean
 }): RecordedInto {
@@ -2281,13 +2285,15 @@ function recordInto(request: {
     channel: null,
     date: today,
   }
-  const booked = bookPurchase(c, wallet, purchase, merchant)
+  const country = countryOf(request.abroad)
+  const booked = bookPurchase(c, wallet, purchase, merchant, country)
   const { paying, mark } = subscriptionCredit(
     c,
     wallet,
     request.cardId,
     merchant,
     today,
+    country,
   )
   let next = booked.wallet
   let marked: string | null = null
@@ -2591,6 +2597,7 @@ export function logPurchase(request: {
   // The kind of place the person said a place by this name is, from Card
   // for here's picks or the list's; the engine checks it's still a kind.
   picked?: string | null
+  abroad?: boolean
   today?: string
 }): LoggedPurchase {
   const c = loaded()
@@ -2619,6 +2626,7 @@ export function logPurchase(request: {
     wallet: request.wallet,
     cardId: request.cardId,
     query: store,
+    abroad: request.abroad === true,
     kind: given ?? found?.kind ?? null,
     amount: request.amount,
     today: request.today ?? localToday(),
@@ -2639,6 +2647,7 @@ export function logPurchase(request: {
       wallet: request.wallet,
       cardId: request.cardId,
       query: store,
+      abroad: request.abroad === true,
       kind: EVERYTHING_ELSE,
       amount: request.amount,
       today: request.today ?? localToday(),
@@ -2682,6 +2691,7 @@ export function logPurchase(request: {
             done.merchant,
             done.amount,
             done.today,
+            countryOf(request.abroad),
           ),
   }
   if (!done.recorded || done.wallet === null)
@@ -2704,6 +2714,7 @@ function betterCard(
   merchant: MerchantResolution,
   amount: number,
   today: string,
+  country: string,
 ): string | null {
   const rec = recommend(
     c,
@@ -2713,7 +2724,7 @@ function betterCard(
       amount,
       channel: null,
       date: today,
-      country: 'US',
+      country,
       payment: 'apple-pay',
     },
     merchant,
@@ -3469,7 +3480,7 @@ function sheetRows(
         row.effectiveReturnPct === null
           ? ''
           : rowFigure(row.effectiveReturnPct, row.brandOnly),
-      note: item ? row.note : null,
+      note: item || row.brandOnly ? row.note : null,
       condition: item ? rowCondition(c, item, row) : null,
       fee: fee === null || fee === 0 ? null : travelFee(fee).fee,
       travel: item === undefined,
@@ -6691,12 +6702,14 @@ function planTiles(
 }
 
 // Everything else outside the U.S., after each card's foreign transaction
-// fee: the cheat sheet's Abroad row, for the saved cards.
+// fee: the cheat sheet's Abroad row, for the saved cards. `date` is a
+// trip's first day when it's ahead.
 function abroadAt(
   c: Catalog,
   wallet: Wallet,
-  today: string,
+  date: string,
   category = 'other',
+  today = date,
 ) {
   const merchant = categoryResolution(c, category, null)
   return recommend(
@@ -6706,11 +6719,11 @@ function abroadAt(
       merchant: merchant.input,
       amount: null,
       channel: null,
-      date: today,
+      date,
       country: ABROAD,
     },
     merchant,
-    { credits: false },
+    { credits: false, today },
   )
 }
 
@@ -6826,6 +6839,7 @@ function travelRow(
   held: Set<string>,
   kinds: { label: string; ranked: RankedCard[] }[],
   today: string,
+  comparison: string | null = null,
 ): TravelRow {
   const card = cardOf(r.cardId)
   const fee = travelFee(card.foreign_transaction_fee)
@@ -6841,7 +6855,7 @@ function travelRow(
         ? [`${label} ${pct(k.effectiveReturnPct)}`]
         : []
     }),
-    why: `${closed(capitalize(shortReason(r, today)))} ${foreignFeeText(card.foreign_transaction_fee ?? null)}.`,
+    why: `${closed(capitalize(shortReason(r, today)))} ${comparison ?? closed(foreignFeeText(card.foreign_transaction_fee ?? null))}`,
     conditions: [
       ...(r.conditions ?? []),
       ...r.warnings.filter(
@@ -6865,23 +6879,38 @@ export function travel(request: {
   const today = request.today ?? localToday()
   const wallet = usableWallet(request.wallet)
   const held = heldIds(wallet)
-  const mine = wallet && held.size > 0 ? abroadAt(c, wallet, today) : null
+  const trip = savedTrip(request.trip, today)
+  const here =
+    typeof request.here === 'string' ? tripCountry(request.here) : null
+  // Ranked as the trip's plan abroad is, so a quarter's bonus is the one in
+  // effect on the trip's first day.
+  const day = tripDay(abroadDates(trip, here), today)
+  const mine =
+    wallet && held.size > 0 ? abroadAt(c, wallet, day, 'other', today) : null
   const myKinds =
     mine && wallet
       ? TRIP_KINDS.map((k) => ({
           label: k.label,
-          ranked: abroadAt(c, wallet, today, k.category).ranked,
+          ranked: abroadAt(c, wallet, day, k.category, today).ranked,
         }))
       : []
   const everyKinds = TRIP_KINDS.map((k) => ({
     label: k.label,
-    ranked: exploreAbroad(c, today, k.category).ranked,
+    ranked: exploreAbroad(c, day, k.category).ranked,
   }))
   const ranked = mine?.ranked ?? []
-  const rows = ranked.map((r) => travelRow(r, held, myKinds, today))
+  const rows = ranked.map((r, i) =>
+    travelRow(
+      r,
+      held,
+      myKinds,
+      day,
+      i === 0 ? brandOnlyAbroadText(c, r, ranked) : null,
+    ),
+  )
   const [best, ...yours] = rows
-  const picks = noFeeAbroad(c, today).map((r) =>
-    travelRow(r, held, everyKinds, today),
+  const picks = noFeeAbroad(c, day).map((r) =>
+    travelRow(r, held, everyKinds, day),
   )
   const more = picks.slice(TRAVEL_PICKS, TRAVEL_MORE)
   return {
@@ -6911,14 +6940,7 @@ export function travel(request: {
     moreLabel: more.length > 0 ? showMoreText(more.length) : null,
     howTitle: TRAVEL.howTitle,
     how: [...TRAVEL.how, TRAVEL.values, ...(mine?.assumptions ?? [])],
-    trip: tripScreen(
-      c,
-      wallet,
-      held,
-      today,
-      savedTrip(request.trip, today),
-      typeof request.here === 'string' ? tripCountry(request.here) : null,
-    ),
+    trip: tripScreen(c, wallet, held, today, trip, here),
   }
 }
 
@@ -7290,6 +7312,22 @@ function tripState(p: TripPlan, held: Set<string>, how: string[]): TripState {
   }
 }
 
+// The dates the trip page's abroad way is planned with: a saved trip
+// abroad's, unless location places the phone in another country.
+function abroadDates(
+  trip: SavedTrip | null,
+  here: Country | null,
+): { from: string; to: string } | null {
+  if (trip === null || trip.country.code === US_TRIP.code) return null
+  if (
+    here !== null &&
+    here.code !== US_TRIP.code &&
+    here.code !== trip.country.code
+  )
+    return null
+  return { from: trip.from, to: trip.to }
+}
+
 function tripScreen(
   c: Catalog,
   wallet: Wallet | null,
@@ -7317,11 +7355,7 @@ function tripScreen(
   // coverage there; else the trip's, with its dates.
   const abroadPlan =
     here !== null && here.code !== US_TRIP.code
-      ? plan(
-          here.code,
-          here,
-          away && trip.country.code === here.code ? dates : null,
-        )
+      ? plan(here.code, here, abroadDates(trip, here))
       : away
         ? plan(trip.country.code, trip.country, dates)
         : plan(ABROAD)
@@ -7937,7 +7971,7 @@ function billRow(
     ...bill.notes.slice(bill.cardId === null && payers.length === 0 ? 1 : 0),
     ...bill.warnings,
     ...bill.assumptions,
-    ...(bill.cardId === null
+    ...(bill.cardId === null || bill.confidence === null
       ? []
       : [confidenceText(bill.confidence, bill.merchant)]),
   ]
@@ -7971,7 +8005,7 @@ function billRow(
     versus,
     none:
       bill.cardId === null && payers.length === 0
-        ? (bill.notes[0] ?? null)
+        ? [bill.notes[0], ...(bill.brandOnlyRows ?? [])].join('\n') || null
         : null,
     payers: payers.map((id) => billCard(c, id, held)),
     protections: protectionRows(bill.protections),

@@ -3153,6 +3153,21 @@ describe('the answer options and the wallet extras', () => {
     ).toBeNull()
   })
 
+  test('"I used it" leaves Uber Cash alone abroad', () => {
+    const ride = {
+      wallet: walletWith(['amex-gold']),
+      cardId: 'amex-gold',
+      query: 'Uber',
+      amount: 10,
+      today,
+    }
+    expect(recordPurchase({ ...ride, abroad: true })).toMatchObject({
+      ok: true,
+      recorded: false,
+    })
+    expect(recordPurchase(ride)).toMatchObject({ ok: true, recorded: true })
+  })
+
   test('"I used it" records through the record rules, in their words', () => {
     const wallet = walletWith(['amex-gold', 'citi-double-cash'])
     const used = recordPurchase({

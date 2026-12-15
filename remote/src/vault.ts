@@ -321,8 +321,9 @@ export class WalletVault {
     walletKey: string,
     purchase: RecordedPurchase,
     merchant: MerchantResolution,
+    country?: string,
   ): Promise<RecordResult> {
-    return this.change(walletKey, (s) => s.record(purchase, merchant))
+    return this.change(walletKey, (s) => s.record(purchase, merchant, country))
   }
 
   // The wallet as it is when its recovery code starts to change, read in the

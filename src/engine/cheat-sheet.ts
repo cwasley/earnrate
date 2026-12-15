@@ -33,6 +33,7 @@ import { checklist } from './checklist.ts'
 import { membershipNotes, setupNotes } from './setup.ts'
 import {
   allChargeAbroadText,
+  brandOnlyAbroadText,
   brandOnlyText,
   capitalize,
   CREDITS_LEFT_OUT,
@@ -555,7 +556,9 @@ function abroadRow(
       note:
         allCharge && top?.foreignFee
           ? allChargeAbroadText(top.foreignFee, top.effectiveReturnPct)
-          : (top?.warnings[0] ?? null),
+          : (brandOnlyAbroadText(catalog, top, rec.ranked) ??
+            top?.warnings[0] ??
+            null),
       ...(top?.brandOnly ? { brandOnly: { short: top.brandOnly.short } } : {}),
     },
     top: top === undefined ? [] : [top],

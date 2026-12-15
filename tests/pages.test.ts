@@ -820,7 +820,24 @@ describe('the built static pages', () => {
     expect(shown('Credit One Wander')).toEqual(['credit-one-wander-amex'])
     expect(issuers('us bank')).toEqual(['usbank'])
     expect(issuers('U.S. Bank')).toEqual(['usbank'])
-    expect(shown('american express')).toContain('credit-one-wander-amex')
+    for (const query of [
+      'amex',
+      'american express',
+      'visa',
+      'mastercard',
+      'discover',
+    ]) {
+      const network = query === 'american express' ? 'amex' : query
+      const cards = catalog.cards.filter((card) => card.network === network)
+      const results = shown(query)
+      expect(results).toEqual(
+        expect.arrayContaining(cards.map((card) => card.id)),
+      )
+      const own = cards.filter((card) => card.issuer === network)
+      expect(results.slice(0, own.length).sort()).toEqual(
+        own.map((card) => card.id).sort(),
+      )
+    }
     expect(issuers('one')).toEqual(
       expect.arrayContaining(['capital-one', 'credit-one']),
     )
