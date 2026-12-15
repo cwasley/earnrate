@@ -4,6 +4,7 @@ import WidgetKit
 struct ProbeEntry: TimelineEntry {
   let date = Date()
   let message: String
+  var revision: Int64?
 }
 
 struct ProbeProvider: TimelineProvider {
@@ -16,12 +17,28 @@ struct ProbeProvider: TimelineProvider {
   }
 
   func getTimeline(in context: Context, completion: @escaping (Timeline<ProbeEntry>) -> Void) {
-    completion(Timeline(entries: [readProbe()], policy: .never))
+    let entry = readProbe()
+    if let revision = entry.revision {
+      let proof = "timeline r\(revision) at=\(ProbePacket.now) \(entry.message)"
+      NSLog("watchProbe %@", proof)
+      do {
+        try Data(proof.utf8).write(to: ProbePacket.file("timeline.txt"), options: .atomic)
+      } catch {
+        NSLog("watchProbe proof failed %@", String(describing: error))
+      }
+    }
+    completion(Timeline(entries: [entry], policy: .never))
   }
 
   private func readProbe() -> ProbeEntry {
-    let defaults = UserDefaults(suiteName: "group.dev.earnrate.app.watch")
-    return ProbeEntry(message: defaults?.string(forKey: "probe") ?? "Open earnrate")
+    do {
+      let packet = try ProbePacket.cached()
+      let row = try ProbeTable.decode(packet.data)
+      return ProbeEntry(message: row.line, revision: packet.revision)
+    } catch {
+      NSLog("watchProbe widget read %@", String(describing: error))
+      return ProbeEntry(message: "Open earnrate")
+    }
   }
 }
 
@@ -29,8 +46,13 @@ struct ProbeProvider: TimelineProvider {
 struct ProbeWidget: Widget {
   var body: some WidgetConfiguration {
     StaticConfiguration(kind: "Probe", provider: ProbeProvider()) { entry in
-      Text(entry.message)
-        .containerBackground(.clear, for: .widget)
+      VStack(alignment: .leading) {
+        Text(entry.message).lineLimit(2).minimumScaleFactor(0.7)
+        if let revision = entry.revision {
+          Text("r" + String(revision)).font(.caption2)
+        }
+      }
+      .containerBackground(.clear, for: .widget)
     }
     .configurationDisplayName("earnrate")
     .supportedFamilies([.accessoryRectangular])

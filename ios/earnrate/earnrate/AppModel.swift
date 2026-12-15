@@ -2374,6 +2374,9 @@ enum AppTab: Hashable {
     private func writeWidgets() async {
         guard let data = try? await raw("widgets", [:], wallet: true, worker: true) else { return }
         guard !Task.isCancelled, (try? SharedSheet.write(data)) != nil else { return }
+        if ProcessInfo.processInfo.arguments.contains("-watchProbe") {
+          WatchProbe.shared.offer(data)
+        }
         if let bonuses = try? await raw("bonusWidget", [:], wallet: true, worker: true), !Task.isCancelled {
             try? SharedBonuses.write(bonuses)
         }
