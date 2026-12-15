@@ -1,6 +1,14 @@
 import type { Catalog } from '../schema/catalog.ts'
 import type { Wallet } from '../schema/wallet.ts'
-import { EPSILON, takenFewerPlaces } from './compare.ts'
+import {
+  allocationTotal,
+  bestHeldMapping,
+  easyPreview,
+  fundedDefault,
+  pooledProjection,
+  type EasyBatch,
+  type PreviewContext,
+} from './easy-preview.ts'
 import { supportsException, type EasyMapping } from './easy-groups.ts'
 import {
   easyAllocations,
@@ -10,119 +18,7 @@ import {
 import { openedOn } from './intro.ts'
 import { cardValuation } from './valuation.ts'
 
-type Options = Parameters<typeof easyProjection>[2] & {
-  basis: 'typical' | 'edited'
-  accepted?: EasyMapping
-}
-
-type Side = { id: string; earned: number; narrow: number }
-type Score = { mapping: EasyMapping; earned: number; narrow: number }
-
-function total(events: NonNullable<ReturnType<typeof easyAllocations>>) {
-  return events.reduce((sum, event) => sum + event.earned, 0)
-}
-
-function fundedDefault(p: EasyProjection, keys: readonly string[]) {
-  return p.lines.some((l) => !l.key || !keys.includes(l.key))
-}
-
-function partitions(p: EasyProjection) {
-  const keys = p.exceptions.map((g) => g.key).sort()
-  const sets: string[][] = [[]]
-  for (const [i, key] of keys.entries()) {
-    sets.push([key])
-    for (const next of keys.slice(i + 1)) sets.push([key, next])
-  }
-  return sets.filter((set) => fundedDefault(p, set))
-}
-
-function compareTies(a: Score, b: Score) {
-  const x = a.mapping.exception
-  const y = b.mapping.exception
-  return (
-    Number(!!x) - Number(!!y) ||
-    (x?.keys.length ?? 0) - (y?.keys.length ?? 0) ||
-    a.narrow - b.narrow ||
-    a.mapping.defaultId.localeCompare(b.mapping.defaultId) ||
-    (x?.cardId ?? '').localeCompare(y?.cardId ?? '') ||
-    (x?.keys.join() ?? '').localeCompare(y?.keys.join() ?? '')
-  )
-}
-
-function bestMapping(p: EasyProjection) {
-  // Complementary partitions can put exactly the same lines on a card in
-  // either role. Eligibility is role-specific, the earnings are not.
-  const cache = new Map<string, number | null>()
-  function scores(role: 'default' | 'exception', keys: string[]) {
-    const indexes = p.lines
-      .filter(
-        ({ key }) =>
-          (key !== null && keys.includes(key)) === (role === 'exception'),
-      )
-      .map((l) => l.index)
-      .join()
-    const sides: Side[] = []
-    for (const { card, canDefault } of p.candidates) {
-      if (
-        role === 'default'
-          ? !canDefault
-          : !supportsException(p.catalog, card, keys)
-      )
-        continue
-      const key = card.id + ':' + indexes
-      let earned = cache.get(key)
-      if (earned === undefined) {
-        const events = easyAllocations(p, card.id, role, keys)
-        earned = events ? total(events) : null
-        cache.set(key, earned)
-      }
-      if (earned !== null)
-        sides.push({
-          id: card.id,
-          earned,
-          narrow: Number(takenFewerPlaces(card.network)),
-        })
-    }
-    // The other side can exclude only one ID. Keep ties around the
-    // runner-up too, since EPSILON applies to the combined value.
-    sides.sort((a, b) => b.earned - a.earned)
-    const second = sides[1]
-    return second
-      ? sides.filter((s) => second.earned - s.earned <= EPSILON)
-      : sides
-  }
-
-  const plans: Score[] = []
-  for (const keys of partitions(p)) {
-    const defaults = scores('default', keys)
-    if (!defaults.length) continue
-    const exceptions = keys.length ? scores('exception', keys) : []
-    for (const general of defaults) {
-      const defaultId = general.id
-      if (!keys.length)
-        plans.push({
-          mapping: { defaultId },
-          earned: general.earned,
-          narrow: general.narrow,
-        })
-      for (const special of exceptions) {
-        if (special.id === defaultId) continue
-        plans.push({
-          mapping: { defaultId, exception: { cardId: special.id, keys } },
-          earned: general.earned + special.earned,
-          narrow: general.narrow + special.narrow,
-        })
-      }
-    }
-  }
-  const peak = plans.reduce(
-    (max, plan) => Math.max(max, plan.earned),
-    -Infinity,
-  )
-  return plans
-    .filter((plan) => peak - plan.earned <= EPSILON)
-    .sort(compareTies)[0]?.mapping
-}
+type Options = Parameters<typeof easyProjection>[2] & PreviewContext
 
 function assumptions(
   source: Catalog,
@@ -179,8 +75,7 @@ function replay(
 ): Replay {
   const { defaultId, exception } = mapping
   const general = p.candidates.find((c) => c.card.id === defaultId)
-  if (p.scope !== 'held' || !general)
-    return { status: 'invalid', reason: 'missing-card' }
+  if (!general) return { status: 'invalid', reason: 'missing-card' }
   if (!general.canDefault)
     return { status: 'invalid', reason: 'invalid-default' }
   if (exception) {
@@ -210,7 +105,7 @@ function replay(
     plan: {
       mapping,
       allocations,
-      earned: total(ordinary) + total(extra),
+      earned: allocationTotal(ordinary) + allocationTotal(extra),
       assumptions: assumptions(source, owner, p, mapping),
     },
   }
@@ -224,17 +119,67 @@ function unavailableReason(p: EasyProjection, ids: Options['ids']) {
   return null
 }
 
-export function easyMode(catalog: Catalog, owner: Wallet, options: Options) {
-  const p = easyProjection(
-    catalog,
-    owner,
-    owner.cards.length ? options : { ...options, ids: [] },
+function catalogPreview(
+  catalog: Catalog,
+  owner: Wallet,
+  p: EasyProjection,
+  options: Options,
+  batch?: EasyBatch,
+) {
+  const result = easyPreview(
+    p,
+    { ...options, savedMemberships: owner.memberships },
+    batch,
   )
+  if (result.status !== 'complete') return result
+  const { defaultId, exception } = result.mapping
+  const cards = p.candidates.filter(
+    ({ card }) => card.id === defaultId || card.id === exception?.cardId,
+  )
+  const wallet = { ...owner, cards: cards.map((c) => c.holding) }
+  const pooled = new Set(
+    cards
+      .filter(({ card }) => cardValuation(catalog, wallet, card).pooledFrom)
+      .map(({ card }) => card.id),
+  )
+  const selected = replay(
+    catalog,
+    wallet,
+    pooledProjection(p, pooled),
+    result.mapping,
+  )
+  const { fees, annualEstimate, total, unknownFees } = result
+  if (selected.status !== 'valid')
+    return {
+      status: 'unavailable',
+      reason: 'no-feasible-plan',
+      total,
+      unknownFees,
+    } as const
+  return {
+    status: 'complete' as const,
+    plan: selected.plan,
+    fees,
+    annualEstimate,
+    total,
+    unknownFees,
+  }
+}
+
+export function easyMode(
+  catalog: Catalog,
+  owner: Wallet,
+  options: Options,
+  batch?: EasyBatch,
+) {
+  const p = easyProjection(catalog, owner, options)
   const unavailable = unavailableReason(p, options.ids)
-  const accepted = options.accepted
-    ? replay(catalog, owner, p, options.accepted)
-    : null
-  const mapping = unavailable ? null : bestMapping(p)
+  const accepted = !options.accepted
+    ? null
+    : p.scope === 'held'
+      ? replay(catalog, owner, p, options.accepted)
+      : ({ status: 'invalid', reason: 'missing-card' } as const)
+  const mapping = unavailable ? null : bestHeldMapping(p)
   const winner = mapping ? replay(catalog, owner, p, mapping) : null
   const best = winner?.status === 'valid' ? winner.plan : null
   return {
@@ -247,5 +192,9 @@ export function easyMode(catalog: Catalog, owner: Wallet, options: Options) {
     best,
     accepted,
     unavailable: best ? null : (unavailable ?? 'no-feasible-plan'),
+    preview:
+      p.scope === 'catalog'
+        ? catalogPreview(catalog, owner, p, options, batch)
+        : null,
   }
 }
