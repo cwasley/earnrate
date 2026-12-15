@@ -25,12 +25,15 @@ const subscription = z.strictObject({
 export type SpendContribution = PurchaseTally & {
   generation: number
   capturedAtMs: number
+  // Intake order within the millisecond, fixed across all corrections.
+  sequence: number
 }
 
 const contribution = z
   .strictObject({
     generation: nonnegative,
     capturedAtMs: nonnegative,
+    sequence: nonnegative,
     day: IsoDate,
     cardId: KebabId,
     kind,
@@ -207,38 +210,9 @@ function lastMonth({ period, endMonth }: z.infer<typeof subscription>) {
   return period
 }
 
-const captureKey = (day: string, order: number) => [day, order].join('/')
 const byDay = byKey<Claim>((c) => c.day)
 function compareClaims(a: Claim, b: Claim) {
   return byDay(a, b) || a.order - b.order || a.sequence - b.sequence
-}
-
-// The intake instant stays with the purchase through edits. Break ties in
-// intake order and reuse the vacated positions for same-instant corrections.
-function claimOrder(months: Month[]) {
-  const next = new Map<string, number>()
-  const removed = new Map<string, number[]>()
-  for (const row of months)
-    for (const { day, order, sequence } of row.subscriptions) {
-      const key = captureKey(day, order)
-      next.set(key, Math.max(next.get(key) ?? 0, sequence + 1))
-    }
-  return {
-    release({ day, order, sequence }: Claim) {
-      const key = captureKey(day, order)
-      const slots = removed.get(key) ?? []
-      slots.push(sequence)
-      removed.set(key, slots)
-    },
-    take(day: string, order: number) {
-      const key = captureKey(day, order)
-      const slot = removed.get(key)?.shift()
-      if (slot !== undefined) return slot
-      const sequence = next.get(key) ?? 0
-      next.set(key, sequence + 1)
-      return sequence
-    },
-  }
 }
 
 function consume(
@@ -330,12 +304,7 @@ function applyRewards(row: Day | Month, c: SpendContribution, sign: number) {
   )
 }
 
-function applyMonth(
-  row: Month,
-  c: SpendContribution,
-  sign: number,
-  positions: ReturnType<typeof claimOrder>,
-) {
+function applyMonth(row: Month, c: SpendContribution, sign: number) {
   if (!applyRewards(row, c, sign)) return false
   row.spentCents += sign * c.spentCents
   row.bestCents += sign * (c.bestCents ?? 0)
@@ -352,15 +321,16 @@ function applyMonth(
         ...sub,
         day: c.day,
         order,
-        sequence: positions.take(c.day, order),
+        sequence: c.sequence,
         claimedCents: amount,
         creditedCents: 0,
       })
     } else {
-      const index = row.subscriptions.findLastIndex(
+      const index = row.subscriptions.findIndex(
         (s) =>
           s.day === c.day &&
           s.order === order &&
+          s.sequence === c.sequence &&
           s.creditId === sub.creditId &&
           s.period === sub.period &&
           s.limitCents === sub.limitCents &&
@@ -368,8 +338,7 @@ function applyMonth(
           s.claimedCents === amount,
       )
       if (index < 0) return false
-      const [removed] = row.subscriptions.splice(index, 1)
-      if (removed) positions.release(removed)
+      row.subscriptions.splice(index, 1)
     }
   }
   return (
@@ -453,7 +422,6 @@ export function foldTotals(stored: unknown, change: Change): Result {
       .filter((r) => monthOf(r.day) >= firstDaily)
       .map((r) => [dayKey(r), r]),
   )
-  const positions = claimOrder([...months.values()])
   const outsideWindow = new Map<string, number>()
   for (const [batch, sign] of [
     [prior, -1],
@@ -471,7 +439,7 @@ export function foldTotals(stored: unknown, change: Change): Result {
       if (month > current || month < firstMonth) {
         // A matching prior permits exactly one edit after rollback. An expired
         // edit cannot refund or consume the same allowance twice.
-        const capture = captureKey(day, c.capturedAtMs)
+        const capture = [day, c.capturedAtMs, c.sequence].join('/')
         const count = outsideWindow.get(capture) ?? 0
         if (sign < 0 || count > 0) outsideWindow.set(capture, count - sign)
         else if (month > current) return { ok: false, problem: 'invalid' }
@@ -496,7 +464,7 @@ export function foldTotals(stored: unknown, change: Change): Result {
         credits: {},
         subscriptions: [],
       }
-      if (!applyMonth(row, c, sign, positions)) return { ok: false, problem }
+      if (!applyMonth(row, c, sign)) return { ok: false, problem }
       if (row.count) months.set(key, row)
       else months.delete(key)
       if (month < firstDaily) continue

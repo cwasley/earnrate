@@ -32,6 +32,7 @@ const item = (
 ): SpendContribution => ({
   generation: 0,
   capturedAtMs,
+  sequence: 0,
   day: '2026-12-13',
   cardId: gold,
   kind: 'dining',
@@ -193,11 +194,27 @@ describe('subscription order and retention', () => {
   })
 
   test('keeps intake order for claims captured in the same millisecond', () => {
-    const tied = [disney, times, hulu].map((c) => ({ ...c, capturedAtMs }))
+    const tied = [disney, times, hulu].map((c, sequence) => ({
+      ...c,
+      capturedAtMs,
+      sequence,
+    }))
     const saved = fold(empty, tied)
     expect(credits(saved)).toEqual({ streaming: 1000, other: 1500 })
     expect(fold(fold(empty, tied.slice(0, 1)), tied.slice(1))).toEqual(saved)
     expect(fold(saved, tied.slice(1, 2), tied.slice(1, 2))).toEqual(saved)
+  })
+
+  test('Undo distinguishes same-millisecond purchases capped to identical claims', () => {
+    const first = { ...entertainment('streaming', 2500, 0), spentCents: 2600 }
+    const middle = { ...entertainment('other', 2000, 0), sequence: 1 }
+    const last = { ...first, spentCents: 3000, sequence: 2 }
+    const saved = fold(empty, [first, middle, last])
+    const undone = fold(saved, [], [first])
+    expect(credits(undone)).toEqual({ other: 2000, streaming: 500 })
+    expect(undone).toEqual(fold(empty, [middle, last]))
+    const moved = { ...last, day: '2026-12-12' }
+    expect(fold(fold(saved, [moved], [last]), [last], [moved])).toEqual(saved)
   })
 
   test('replacing the first same-day claim preserves its priority', () => {
@@ -516,7 +533,8 @@ describe('recovery', () => {
       credits: { [gold]: 10000 },
       subscription: { creditId: 'annual', period: '2026', limitCents: 12000 },
     })
-    const saved = fold(empty, [claim, claim])
+    const second = { ...claim, sequence: 1 }
+    const saved = fold(empty, [claim, second])
     const wrong = { ...claim, credits: { [gold]: 2000 } }
     expect(
       foldTotals(saved, { today, prior: [wrong], replacement: [claim] }),
@@ -529,7 +547,7 @@ describe('recovery', () => {
       ok: false,
       problem: 'corrupt',
     })
-    expect(fold(saved, [], [claim])).toEqual(fold(empty, [claim]))
+    expect(fold(saved, [], [claim])).toEqual(fold(empty, [second]))
   })
 
   test('preserves incomplete migration and unknown coverage without reconstructing history', () => {

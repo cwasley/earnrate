@@ -22,7 +22,7 @@ const monthOf = (day: string) => day.slice(0, 7)
 const monthIndex = (day: string) =>
   (Number(day.slice(0, 4)) - 2024) * 12 + Number(day.slice(5, 7)) - 1
 
-type Purchase = SpendContribution & { sequence: number }
+type Purchase = SpendContribution
 type Step = { today: string; id?: number; capture?: boolean; next?: Purchase }
 
 function replay(live: Purchase[], high: number): SpendTotals {
@@ -142,11 +142,10 @@ function run(steps: Step[]) {
     const current = monthIndex(today)
     const refused =
       next && monthIndex(next.day) > current && next.day !== prior?.day
-    const input = ({ sequence: _, ...c }: Purchase) => c
     const actual = foldTotals(stored, {
       today,
-      prior: prior ? [input(prior)] : [],
-      replacement: next ? [input(next)] : [],
+      prior: prior ? [prior] : [],
+      replacement: next ? [next] : [],
     })
     if (refused) {
       if (actual.ok) return { actual, expected: 'refusal' }
