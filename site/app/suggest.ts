@@ -1,5 +1,7 @@
 import type { Catalog } from '../../src/schema/catalog.ts'
 
+import { askedPurchase } from './typed-amount.ts'
+
 // Every store and category name the search boxes know, A to Z.
 export function searchNames(catalog: Catalog): string[] {
   return [
@@ -51,6 +53,7 @@ function wordStarts(name: string, typed: string): boolean {
 }
 
 export function storeSearchPills(
+  catalog: Catalog,
   text: string,
   query: string,
   names: readonly string[],
@@ -59,5 +62,8 @@ export function storeSearchPills(
   const typed = text.trim().toLowerCase()
   if (!typed) return null
   const matches = text === query ? [] : suggestionsFor(text, names)
-  return matches.length === 0 && known.has(typed) ? null : matches
+  if (matches.length > 0) return matches
+  return known.has(askedPurchase(catalog, text).merchant.toLowerCase())
+    ? null
+    : []
 }

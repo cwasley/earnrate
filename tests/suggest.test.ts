@@ -7,7 +7,8 @@ import {
   suggestionsFor,
 } from '../site/app/suggest.ts'
 
-const names = searchNames(await loadCatalog())
+const catalog = await loadCatalog()
+const names = searchNames(catalog)
 
 describe('search suggestions', () => {
   test('names starting with the text come before names with a word that does', () => {
@@ -45,11 +46,23 @@ describe('search suggestions', () => {
 
   test('unmatched store searches have no pills and clearing restores the defaults', () => {
     const known = new Set(names.map((name) => name.toLowerCase()))
-    expect(storeSearchPills('tiktok', '', names, known)).toEqual([])
-    expect(storeSearchPills('tiktok', 'tiktok', names, known)).toEqual([])
-    expect(storeSearchPills('', 'tiktok', names, known)).toBeNull()
-    expect(storeSearchPills('Costco', 'Costco', names, known)).toBeNull()
+    expect(storeSearchPills(catalog, 'tiktok', '', names, known)).toEqual([])
+    expect(storeSearchPills(catalog, 'tiktok', 'tiktok', names, known)).toEqual(
+      [],
+    )
+    expect(storeSearchPills(catalog, '', 'tiktok', names, known)).toBeNull()
+    expect(
+      storeSearchPills(catalog, 'Costco', 'Costco', names, known),
+    ).toBeNull()
   })
+
+  test.each(['Costco 80', '$50 at Costco'])(
+    '%s is a recognized purchase',
+    (text) => {
+      const known = new Set(names.map((name) => name.toLowerCase()))
+      expect(storeSearchPills(catalog, text, '', names, known)).toBeNull()
+    },
+  )
 
   test('Everywhere links to the store and category directory', () => {
     const source = readFileSync('site/app/BestFor.tsx', 'utf8')

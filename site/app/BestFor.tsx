@@ -590,7 +590,7 @@ export function BestFor({
     if (show) setShownCount((n) => n + 1)
   }
   const suggested = useMemo(
-    () => storeSearchPills(text, query, SUGGESTIONS, NAMES),
+    () => storeSearchPills(catalog, text, query, SUGGESTIONS, NAMES),
     [text, query],
   )
 
