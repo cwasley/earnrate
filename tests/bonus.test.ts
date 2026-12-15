@@ -201,8 +201,79 @@ describe('recommendations', () => {
     expect(rec.decision?.cardId).toBe('barclays-gap-encore-mastercard')
     expect(rec.bonus).toMatchObject({ value: null, costHere: 2 })
     expect(rec.notes[0]).toContain(
-      'Using it here earns $2 less than Citi Double Cash',
+      'Using it here earns $2 less than Citi Double Cash.',
     )
+    expect(rec.notes[0]).not.toContain('outweighs')
+  })
+
+  test.each([null, 1])(
+    'a ten-cent bonus with a purchase amount of %s keeps its cents and compares only known costs',
+    (amount) => {
+      const w = WalletSchema.parse({
+        cards: [
+          { id: 'amex-blue-cash-preferred' },
+          {
+            id: 'capital-one-savor',
+            bonus: {
+              opened: '2026-10-01',
+              spend: 500,
+              by: '2027-01-01',
+              dollars: 0.1,
+            },
+          },
+        ],
+      })
+      const rec = recommend(
+        catalog,
+        w,
+        purchase('Whole Foods', { amount, date: '2026-12-15' }),
+      )
+      expect(rec.decision?.cardId).toBe('capital-one-savor')
+      expect(rec.bonus?.costHere).toBe(amount === null ? null : 0.03)
+      expect(rec.notes[0]).toContain('worth about $0.10')
+      expect(answerWording(catalog, rec).compact[0]).toContain(
+        'worth about $0.10',
+      )
+      if (amount === null) {
+        expect(rec.notes[0]).toContain(
+          '3% here against 6% on Amex Blue Cash Preferred.',
+        )
+        expect(rec.notes[0]).not.toContain('outweighs')
+      }
+    },
+  )
+
+  test('the highest ordinary earner is not the regular pick when a milestone wins', () => {
+    const id = 'amex-blue-cash-preferred'
+    const ihg = {
+      id: 'chase-ihg-one-rewards-premier',
+      milestone_usage: { 'spend-15k': { period: '2026', spent: 14990 } },
+    }
+    const bonus = {
+      opened: '2026-10-01',
+      by: '2027-01-01',
+      spend: 500,
+      dollars: 100,
+    }
+    const shop = purchase('Whole Foods', { amount: 500, date: '2026-12-15' })
+    const without = recommend(
+      catalog,
+      WalletSchema.parse({ cards: [{ id }, ihg] }),
+      shop,
+    )
+    expect(without.decision?.cardId).toBe(ihg.id)
+    const rec = recommend(
+      catalog,
+      WalletSchema.parse({ cards: [{ id, bonus }, ihg] }),
+      shop,
+    )
+    expect(rec.decision?.cardId).toBe(id)
+    expect(rec.bonus?.costHere).toBe(0)
+    const view = answerWording(catalog, rec)
+    for (const line of [view.compact[0], view.details.bonus]) {
+      expect(line).not.toContain('also the regular pick')
+      expect(line).toMatch(/Without the welcome bonus, IHG.*spending bonus/)
+    }
   })
 
   test('a bonus behind pace wins over a better earner, and says what it costs', () => {
@@ -310,6 +381,9 @@ describe('recommendations', () => {
     })
     expect(affordable.notes[0]).toContain(
       '$15 less than Amex Blue Cash Preferred',
+    )
+    expect(answerWording(catalog, affordable).details.bonus).toMatch(
+      /Without the welcome bonus, IHG.*spending bonus/,
     )
     expect(answerWording(catalog, affordable).compact.join(' ')).toMatch(
       /Blue Cash Preferred.*\$15 more here/,

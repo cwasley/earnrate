@@ -120,7 +120,7 @@ import {
   perkTradeText,
   paidText,
   paymentUnknownText,
-  bonusOutweighsText,
+  bonusRatesText,
   costsBelowZero,
   earnsWords,
   returnWords,
@@ -2256,7 +2256,7 @@ export function recommend(
         ? ` (about ${wholeDollars(remaining / (daysLeft / 7))} a week)`
         : ''
     const worth =
-      status.value === null ? '' : `, worth about ${wholeDollars(status.value)}`
+      status.value === null ? '' : `, worth about ${money(status.value)}`
     notes.unshift(
       ties
         ? `${displayName(bonus.entry)} earns as much here as any of your cards, so it's the pick: it helps its welcome bonus, ${money(remaining)} more to spend by ${shortDate(deadline)}${worth}.`
@@ -2264,8 +2264,8 @@ export function recommend(
             costHere === 0 || (isBest && costHere === null)
               ? ''
               : costHere === null
-                ? ` ${bonusOutweighsText(top.effectiveReturnPct, regular.rateReturnPct, displayName(regular))}`
-                : ` Using it here earns ${money(costHere)} less than ${displayName(regular)}, which the bonus outweighs.`
+                ? ` ${bonusRatesText(top.effectiveReturnPct, regular.rateReturnPct, displayName(regular))}`
+                : ` Using it here earns ${money(costHere)} less than ${displayName(regular)}${status.value === null ? '' : ', which the bonus outweighs'}.`
           }`,
     )
   }
@@ -2706,28 +2706,41 @@ function bonusWording(
   b: NonNullable<Recommendation['bonus']>,
   pick: RankedCard,
   regular: RankedCard,
+  first: RankedCard,
 ) {
-  const value = b.value === null ? '' : `, worth about ${wholeDollars(b.value)}`
+  const value = b.value === null ? '' : `, worth about ${money(b.value)}`
   const goal = `Spend ${money(b.remaining)} more by ${shortDate(b.deadline)} for the welcome bonus${value}.`
   const name = regular.checkoutLabel ?? shortCardName(regular.cardName)
   const rates = `${name} at ${rankedFigure(regular.effectiveReturnPct, regular.brandOnly)} vs. ${rankedFigure(pick.effectiveReturnPct, pick.brandOnly)} here`
   const same = pick.cardId === regular.cardId
   const tied =
     Math.abs(pick.effectiveReturnPct - regular.effectiveReturnPct) <= EPSILON
-  const alternative = same
-    ? 'This is also the regular pick.'
-    : tied
-      ? `${name} earns the same here.`
-      : b.costHere !== null && b.costHere > 0
-        ? `With ${name} you’d earn ${money(b.costHere)} more here.`
-        : `Regular pick: ${rates}.`
+  const milestone =
+    first.milestoneBonus && first !== regular
+      ? first === pick
+        ? 'This purchase also reaches this card’s spending bonus.'
+        : `Without the welcome bonus, ${first.checkoutLabel ?? shortCardName(first.cardName)} leads because this purchase reaches its spending bonus.`
+      : null
+  const alternative =
+    b.costHere !== null && b.costHere > 0
+      ? `With ${name} you’d earn ${money(b.costHere)} more here.`
+      : (milestone ??
+        (same
+          ? 'This is also the regular pick.'
+          : tied
+            ? `${name} earns the same here.`
+            : `Regular pick: ${rates}.`))
   const pace =
     b.daysLeft >= 7
       ? `About ${wholeDollars(b.remaining / (b.daysLeft / 7))} a week to reach the bonus.`
       : ''
   return {
     lead: `${goal} ${alternative}`,
-    detail: [pace, same || tied ? alternative : `Without the bonus, ${rates}.`]
+    detail: [
+      pace,
+      milestone ??
+        (same || tied ? alternative : `Without the bonus, ${rates}.`),
+    ]
       .filter(Boolean)
       .join(' '),
   }
@@ -2755,7 +2768,7 @@ export function answerWording(
   const regular = rec?.bonus && bestOrdinary(ranked)
   const bonus =
     rec?.bonus && winner && regular
-      ? bonusWording(rec.bonus, winner, regular)
+      ? bonusWording(rec.bonus, winner, regular, ranked[0] ?? regular)
       : null
   const alternative = bonus && regular && regular !== winner ? regular : null
   const fallback = alternative && rowWording(catalog, merchant, alternative)
