@@ -4,6 +4,7 @@ import type { Catalog } from '../schema/catalog.ts'
 import type { Wallet, WalletCard } from '../schema/wallet.ts'
 import { cardChecked } from './checked.ts'
 import { EPSILON } from './compare.ts'
+import { counts, creditAt } from './credits.ts'
 import {
   activationGroup,
   capUsed,
@@ -12,6 +13,7 @@ import {
   type CapState,
 } from './evaluate.ts'
 import { openedOn } from './intro.ts'
+import { milestoneProgress } from './milestones.ts'
 import { addDays, daysBetween, inEffect, periodKey } from './periods.ts'
 import type {
   RecommendationEntry as Entry,
@@ -20,7 +22,7 @@ import type {
 } from './recommend.ts'
 import { rotationGap } from './rotation.ts'
 import { isTaxPayment } from './tax-payments.ts'
-import { billerFeeText } from './text.ts'
+import { billerFeeText, roundCents } from './text.ts'
 import type {
   Channel,
   Confidence,
@@ -186,11 +188,89 @@ function categoryMinimum(catalog: Catalog, merchant: MerchantResolution) {
   return high / 100
 }
 
+function purchaseScenarios(base: Scenario, axes: Variant[][]) {
+  return axes.reduce(
+    (scenarios, variants) =>
+      scenarios.flatMap((s) => [s, ...variants.map((v) => v.apply(s))]),
+    [base],
+  )
+}
+
+function amountVariants(
+  base: Scenario,
+  places: Variant[],
+  channels: Variant[],
+  entries: Entry[],
+  options: RecommendOptions,
+): Variant[] {
+  const { catalog, wallet, merchant, purchase } = base
+  if (purchase.amount !== null) return []
+  const { date, country } = purchase
+  const transition = categoryMinimum(catalog, merchant)
+  const minimums = new Set<number>()
+  const locations = purchaseScenarios(base, [places, channels])
+  for (const held of wallet.cards) {
+    const card = catalog.cards.find((c) => c.id === held.id)
+    if (!card) continue
+    for (const rule of card.rules)
+      if (rule.min_amount !== undefined && inEffect(rule, date))
+        minimums.add(rule.min_amount)
+
+    for (const { milestone, period, spent, tracked } of milestoneProgress(
+      card,
+      held,
+      date,
+    )) {
+      if (
+        !tracked ||
+        period === null ||
+        !milestone.points ||
+        spent >= milestone.spend
+      )
+        continue
+      const gap = roundCents(milestone.spend - spent)
+      const credit = entries.find((e) => e.card.id === card.id)?.credit
+      minimums.add(gap)
+      if (credit?.checkout && counts(credit) && credit.left)
+        minimums.add(roundCents(gap + credit.left))
+    }
+
+    if (
+      options.credits === false ||
+      !card.credits.some((c) => c.min_amount !== undefined)
+    )
+      continue
+    for (const at of locations) {
+      const state = creditAt(catalog, card, held, at.merchant, date, country)
+      if (state && counts(state) && state.credit.min_amount !== undefined)
+        minimums.add(state.credit.min_amount)
+    }
+  }
+  if (transition !== null) minimums.add(transition)
+  return [...minimums].map((amount) => ({
+    apply: (s) => ({
+      ...s,
+      merchant: byAmount(catalog, s.merchant, amount),
+      purchase: { ...s.purchase, amount },
+    }),
+    condition: ({ cardId }, _, s) => ({
+      kind: 'amount',
+      cardId,
+      evidence:
+        amount === transition
+          ? { amount, category: s.merchant.category }
+          : { amount },
+    }),
+  }))
+}
+
 function purchaseVariants(
-  { catalog, merchant, purchase }: Scenario,
+  base: Scenario,
   alternatives: Alternative[],
   entries: Entry[],
+  options: RecommendOptions,
 ): Variant[][] {
+  const { catalog, merchant, purchase } = base
   const places: Variant[] = alternatives.map(({ merchant: at, assumed }) => ({
     apply: (s) => ({ ...s, merchant: at }),
     condition: ({ cardId, effectiveReturnPct }) => ({
@@ -216,33 +296,6 @@ function purchaseVariants(
         evidence: { category, effectiveReturnPct },
       }),
     })
-
-  const amounts: Variant[] = []
-  if (purchase.amount === null) {
-    const transition = categoryMinimum(catalog, merchant)
-    const minimums = new Set(
-      entries.flatMap(({ card }) =>
-        card.rules.flatMap((r) => r.min_amount ?? []),
-      ),
-    )
-    if (transition !== null) minimums.add(transition)
-    for (const amount of minimums)
-      amounts.push({
-        apply: (s) => ({
-          ...s,
-          merchant: byAmount(catalog, s.merchant, amount),
-          purchase: { ...s.purchase, amount },
-        }),
-        condition: ({ cardId }, _, s) => ({
-          kind: 'amount',
-          cardId,
-          evidence:
-            amount === transition
-              ? { amount, category: s.merchant.category }
-              : { amount },
-        }),
-      })
-  }
 
   const payments: Variant[] = []
   if (!purchase.payment)
@@ -322,6 +375,7 @@ function purchaseVariants(
         }),
       })
     }
+  const amounts = amountVariants(base, places, channels, entries, options)
   return [places, amounts, payments, channels]
 }
 
@@ -606,7 +660,7 @@ export function assessSettlement(
   }
   const base = { catalog, wallet, merchant, purchase }
   const dimensions = [
-    ...purchaseVariants(base, alternatives, entries),
+    ...purchaseVariants(base, alternatives, entries, options),
     ...walletVariants(entries, base, result),
     ...entries.flatMap((entry) => choiceVariants(entry, date)),
   ]

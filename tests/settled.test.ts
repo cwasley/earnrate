@@ -370,3 +370,30 @@ test('a phone must cost enough to count as electronics before blending the Cash+
     },
   ])
 })
+
+test('a tracked IHG milestone can overtake Savor at the remaining spend', () => {
+  const id = 'chase-ihg-one-rewards'
+  const held = {
+    id,
+    milestone_usage: { 'spend-15k': { period: '2026', spent: 14950 } },
+  }
+  expect(check('Dining', [savor, id], { amount: null })).toEqual([])
+  expect(check('Dining', [savor, held], { amount: null })).toContainEqual({
+    kind: 'amount',
+    cardId: id,
+    evidence: { amount: 50 },
+  })
+})
+
+test('an airline credit can change the pick at its minimum purchase', () => {
+  const id = 'wells-fargo-autograph-journey'
+  const cards = ['amex-gold', { id, anniversary: '01-01' }]
+  const at = (credits: boolean) =>
+    check('Delta', cards, { amount: null }, false, credits, { MR: 1.5, WFR: 1 })
+  expect(at(false)).toEqual([])
+  expect(at(true)).toContainEqual({
+    kind: 'amount',
+    cardId: id,
+    evidence: { amount: 50 },
+  })
+})
