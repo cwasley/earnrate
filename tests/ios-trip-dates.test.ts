@@ -1,7 +1,9 @@
 import { beforeAll, describe, expect, test } from 'vitest'
 import { loadCatalog } from '../src/data/load.ts'
+import { COUNTRIES } from '../src/engine/countries.ts'
 import { addDays } from '../src/engine/periods.ts'
 import {
+  REMINDER_TITLE_ROOM,
   reminders,
   travel,
   tripWhen,
@@ -257,6 +259,41 @@ describe('the one reminder', () => {
         focus: null,
         opens: 'trip',
       },
+    ])
+  })
+
+  test('every place fits the title: a long name goes by its shorter one, the rest stay as they are', () => {
+    const titles = new Map(
+      COUNTRIES.map((c) => {
+        const [m] = reminders({
+          wallet: SAMPLE,
+          today: BEFORE,
+          trip: { ...JAPAN, country: c.code },
+          deadlines: false,
+        }).mornings
+        return [c.code, m?.title]
+      }),
+    )
+    for (const [code, title] of titles) {
+      expect(title, code).toMatch(/ tomorrow$/)
+      expect(
+        String(title).length,
+        `${code}: ${String(title)}`,
+      ).toBeLessThanOrEqual(REMINDER_TITLE_ROOM)
+    }
+    expect(
+      ['AE', 'DO', 'TC', 'VC', 'CD', 'NL', 'BS', 'JP'].map((code) =>
+        titles.get(code),
+      ),
+    ).toEqual([
+      'The U.A.E. tomorrow',
+      'Dominican Republic tomorrow',
+      'The Turks and Caicos tomorrow',
+      'St. Vincent tomorrow',
+      'DR Congo tomorrow',
+      'The Netherlands tomorrow',
+      'The Bahamas tomorrow',
+      'Japan tomorrow',
     ])
   })
 

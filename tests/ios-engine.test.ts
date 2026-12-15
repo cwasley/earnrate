@@ -617,12 +617,18 @@ describe('the iPhone app bridge', () => {
     ).toBeNull()
   })
 
-  test("My wallet's cheat sheet with only the REI card: its rows say what it earns and where, and one line below says so", () => {
+  test("My wallet's cheat sheet with the REI card beside a card that charges a foreign fee: its Abroad row says what it earns and where, and one line below says so", () => {
     const w = walletHome({
-      wallet: walletWith(['capital-one-rei-co-op-mastercard']),
+      wallet: walletWith([
+        'capital-one-rei-co-op-mastercard',
+        'amex-blue-cash-everyday',
+      ]),
       today,
     })
-    const rows = w.sheet?.rows.filter((r) => r.cardId !== null) ?? []
+    const rows =
+      w.sheet?.rows.filter(
+        (r) => r.cardId === 'capital-one-rei-co-op-mastercard',
+      ) ?? []
     expect(rows.length).toBeGreaterThan(0)
     for (const r of rows) {
       expect(r.rate).toBe('1.5% · REI only')
@@ -1397,6 +1403,30 @@ describe('Next card and Cards in the app', () => {
     for (const card of all.groups.flatMap((g) => g.cards))
       expect(card.shortName).toBe(named.get(card.id))
     expect(cardIndex({ query: 'zzzz' }).groups).toEqual([])
+  })
+
+  test("an issuer's name typed in full lists only its cards and those named with it, on every card list", () => {
+    const issuerOf = (id: string) =>
+      catalog.cards.find((c) => c.id === id)?.issuer
+    for (const query of ['credit one', 'Credit One Wander']) {
+      const lists = [
+        cards({ query, today }).groups.flatMap((g) => g.cards),
+        cardIndex({ query, today }).groups.flatMap((g) => g.cards),
+        comparePicker({ query }).groups.flatMap((g) => g.cards),
+      ]
+      for (const list of lists) {
+        expect(list.length, query).toBeGreaterThan(0)
+        expect(
+          list.map((c) => issuerOf(c.id)),
+          query,
+        ).toEqual(list.map(() => 'credit-one'))
+      }
+    }
+    const rules = bonusRulesScreen({ query: 'capital one', today })
+      .groups.flatMap((g) => g.rows)
+      .map((r) => issuerOf(r.card.id))
+    expect(rules.length).toBeGreaterThan(0)
+    expect(new Set(rules)).toEqual(new Set(['capital-one']))
   })
 
   test('the card list puts business cards apart, by name, closest first', () => {

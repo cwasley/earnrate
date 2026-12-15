@@ -64,10 +64,9 @@ import {
 } from '../../src/engine/bonus-rules.ts'
 import {
   CARDS_INDEX,
+  cardMatchesTyped,
   cardNames,
-  cardSearchWords,
   cardsIndexLead,
-  matchesTyped,
   typedCloseness,
 } from '../../src/engine/card-search.ts'
 import { cardDetails } from '../../src/engine/card-details.ts'
@@ -516,6 +515,7 @@ import {
   countryOf as tripCountry,
   flagOf,
   placeWords as tripPlaceWords,
+  shortPlace,
   US_TRIP,
   type Country,
 } from '../../src/engine/countries.ts'
@@ -1964,7 +1964,7 @@ export function answer(request: {
               beatsEveryday: beatsEveryday(c, wallet, rec.ranked, top, today),
             }
           : null,
-      verdict: none ? NONE_OF_YOURS : null,
+      verdict: none ? (rec.noneSpendable ?? NONE_OF_YOURS) : null,
       taxFee:
         decided && isTaxPayment(rec.merchant.category)
           ? rec.categoryNote
@@ -5336,8 +5336,7 @@ export function comparePicker(request: {
     list
       .filter((card) => {
         if (shown.has(card.id)) return false
-        if (!matchesTyped(cardSearchWords(c, card, shortName), query))
-          return false
+        if (!cardMatchesTyped(c, card, shortName, query)) return false
         shown.add(card.id)
         return true
       })
@@ -7155,6 +7154,14 @@ function tripState(p: TripPlan, held: Set<string>, how: string[]): TripState {
     tiles,
     rental: rental ? tripBook(rental, held) : null,
     notes: [
+      ...books
+        .filter((b) => b.category !== 'travel.car_rental')
+        .flatMap((b) =>
+          b.noneSpendable === null
+            ? []
+            : [{ key: 'none', text: b.noneSpendable, why: null }],
+        )
+        .slice(0, 1),
       ...tripNote(books.filter((b) => b.category !== 'travel.car_rental')),
       ...tripNote(books.filter((b) => b.category === 'travel.car_rental')),
     ],
@@ -7403,16 +7410,23 @@ function tripMorning(
   if (trip === null || !trip.remind) return null
   const on = addDays(trip.from, -1)
   if (on < today) return null
-  const words = tripReminder(
-    tripPlan(c, {
-      wallet,
-      country: trip.country.code,
-      dates: { from: trip.from, to: trip.to },
-      place: { name: trip.country.name, the: trip.country.the },
-      today,
-      nameOf: (id) => narrowName(c, id),
-    }),
-  )
+  const plan = tripPlan(c, {
+    wallet,
+    country: trip.country.code,
+    dates: { from: trip.from, to: trip.to },
+    place: { name: trip.country.name, the: trip.country.the },
+    today,
+    nameOf: (id) => narrowName(c, id),
+  })
+  const full = tripReminder(plan)
+  // A place too long for the title goes by its shorter name there.
+  const words =
+    full !== null && full.title.length > REMINDER_TITLE_ROOM
+      ? tripReminder({
+          ...plan,
+          where: `in ${tripPlaceWords(shortPlace(trip.country))}`,
+        })
+      : full
   if (words === null) return null
   const id = `trip-${trip.country.code}-${trip.from}`
   return {
@@ -8608,7 +8622,7 @@ export function cardIndex(request: {
   type Ranked = { row: CardRow; closeness: number }
   const byIssuer = new Map<string, Ranked[]>()
   for (const card of c.cards) {
-    if (!matchesTyped(cardSearchWords(c, card, shortName), query)) continue
+    if (!cardMatchesTyped(c, card, shortName, query)) continue
     const row = cardRow(card.id, held)
     const { spoken, abbreviated } = cardNames(card, shortName)
     const closeness =
@@ -8701,9 +8715,7 @@ export function bonusRulesScreen(request: {
     none: CARDS_INDEX.none,
     groups: rules.groups.flatMap(({ issuer, rules: list }) => {
       const rows = list
-        .filter((r) =>
-          matchesTyped(cardSearchWords(c, r.card, shortName), query),
-        )
+        .filter((r) => cardMatchesTyped(c, r.card, shortName, query))
         .map((r) => {
           const yours = wallet
             ? bonusEligibility(c, wallet, r.card.id, today)
@@ -9513,6 +9525,7 @@ export function nearby(request: {
           art: artOf(pick.cardId),
         }
       else if (why !== '') note = `${NONE_OF_YOURS} ${why}`
+      else if (rec.noneSpendable) note = rec.noneSpendable
     }
     rows.push({
       id: String(rows.length),
@@ -9861,7 +9874,7 @@ function arrivalRate(
   place: MerchantResolution,
 ): string {
   const n = r.effectiveReturnPct
-  if (r.brandOnly && n >= -EPSILON) return r.brandOnly.figure
+  if (r.brandOnly && n >= -EPSILON) return r.brandOnly.short
   const back =
     n >= -EPSILON ? `${pct(Math.max(n, 0))} back` : returnFigure(n, true)
   const card = cardOf(r.cardId)

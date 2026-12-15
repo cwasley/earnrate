@@ -186,7 +186,7 @@ export function formatRecommendation(
     )
     if (rec.bonus && rec.notes[0]) lines.push(rec.notes[0])
   } else {
-    lines.push(style('bold', noCard))
+    lines.push(style('bold', rec.noneSpendable ?? noCard))
   }
   const firstLines = [rec.activateFirst, rec.pickFirst].flatMap((l) =>
     l ? [l.text] : [],

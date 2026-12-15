@@ -572,28 +572,35 @@ describe('#59 the trip page', () => {
   )
 
   goldenTest(
-    '#59h rewards spendable only at Gap read "1% · Gap only" on the trip page, never "0%", and never tie',
+    '#59h a wallet of cards whose rewards spend only at their brand gets no pick to book, pack or use, and no reminder',
     () => {
-      const p = plan(
-        wallet([
-          'barclays-gap-encore-mastercard',
-          'tjx-rewards-platinum-mastercard',
-        ]),
-        'US',
-      )
-      const hotels = booking(p, 'travel.hotels')
-      expect(hotels?.pick?.cardId).toBe('barclays-gap-encore-mastercard')
-      expect(hotels?.pick?.rate).toBe('1% · Gap only')
-      expect(hotels?.tie).toBeNull()
-      expect(hotels?.also).toBeNull()
-      expect(p.whileThere.map((w) => w.card.rate)).not.toContain('0%')
+      const gapTjx = wallet([
+        'barclays-gap-encore-mastercard',
+        'tjx-rewards-platinum-mastercard',
+      ])
+      for (const country of ['US', 'JP']) {
+        const p = plan(gapTjx, country, JAPAN_DATES)
+        for (const b of p.book) {
+          expect(b.pick).toBeNull()
+          expect(b.noneSpendable).toBe(
+            'None of your cards earns rewards you can spend here.',
+          )
+        }
+        expect(p.best).toBeNull()
+        expect(p.alsoPack).toEqual([])
+        expect(p.backup).toBeNull()
+        expect(p.whileThere).toEqual([])
+        expect(tripReminder(p)).toBeNull()
+      }
 
       const withFlex = plan(
         wallet(['barclays-gap-encore-mastercard', 'chase-freedom-flex']),
         'JP',
       )
       expect(withFlex.best?.cardId).toBe('chase-freedom-flex')
-      expect(booking(withFlex, 'travel.hotels')?.pick?.rate).toBe('5%')
+      const hotels = booking(withFlex, 'travel.hotels')
+      expect(hotels?.pick?.rate).toBe('5%')
+      expect(hotels?.noneSpendable).toBeNull()
     },
   )
 })

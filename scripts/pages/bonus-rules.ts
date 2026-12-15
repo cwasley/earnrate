@@ -14,7 +14,12 @@ import {
   type BonusRule,
 } from '../../src/engine/bonus-rules.ts'
 import type { GeneratedPage, PageContext } from './context.ts'
-import { cardSearchText, filterBox, filterScript } from './filter.ts'
+import {
+  cardIssuerAttr,
+  cardSearchText,
+  filterBox,
+  filterScript,
+} from './filter.ts'
 import { esc, fitDescription, fitTitle, SITE } from './site.ts'
 
 export function bonusRulesPage(
@@ -29,7 +34,7 @@ export function bonusRulesPage(
 
   // The rule in a few words; the issuer's sentence and quote open from it.
   const row = ({ card, label, detail, quote }: BonusRule) =>
-    `<tr data-anchor="${esc(card.id)}" data-q="${cardSearchText(ctx.catalog, card, ctx.shortName)}">
+    `<tr data-anchor="${esc(card.id)}" data-q="${cardSearchText(ctx.catalog, card, ctx.shortName)}"${cardIssuerAttr(ctx.catalog, card, ctx.shortName)}>
       <th scope="row"><a href="/cards/${esc(card.id)}">${esc(ctx.shortName(card.id))}</a></th>
       <td>${
         detail === '' && quote === null

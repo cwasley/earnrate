@@ -80,8 +80,10 @@ import {
   creditThenText,
   currencyName,
   brandOnlyBrand,
-  brandOnlyFigure,
+  brandOnlyPlace,
+  NONE_SPENDABLE,
   brandOnlyShort,
+  figureAside,
   brandOnlyWhere,
   earnText,
   foreignFeesText,
@@ -299,7 +301,21 @@ const earning = (e: Entry): Earning => ({
   ...(e.cover === null ? {} : { cover: e.cover }),
 })
 
+// What rewards spendable only at another brand are worth there, as a
+// percent: 0 for any other card.
+const brandPct = (e: Entry) =>
+  e.valuation.onlyAt === null
+    ? 0
+    : e.evaluation.best.rate * (e.valuation.brandCents ?? 0)
+
+// Cards that earn the same here go by `byEarning`, except that rewards
+// spendable only at another brand go by what they're worth there first, so
+// "2% · TJX only" comes before "1% · Gap only".
 function compareEntries(a: Entry, b: Entry): number {
+  if (Math.abs(a.effectiveReturnPct - b.effectiveReturnPct) <= EPSILON) {
+    const byBrand = brandPct(b) - brandPct(a)
+    if (Math.abs(byBrand) > EPSILON) return byBrand
+  }
   return byEarning(earning(a), earning(b)) || a.card.id.localeCompare(b.card.id)
 }
 
@@ -425,6 +441,14 @@ function balancesAt(
     ]
   })
 }
+
+// Where an entry's rewards can be spent when only at one brand, said short
+// ("Gap brands"), else null.
+const onlyAtWhere = (catalog: Catalog, entry: Entry) =>
+  entry.valuation.onlyAt === null
+    ? null
+    : (brandOnlyPlace(catalog, entry.valuation.currency) ??
+      brandOnlyWhere(catalog, entry.valuation.onlyAt))
 
 function rankEntries(
   catalog: Catalog,
@@ -829,7 +853,7 @@ function reasoningFor(
   )
   const valued =
     valuation.onlyAt !== null
-      ? `, spendable only at ${brandOnlyWhere(catalog, valuation.onlyAt)}`
+      ? `, spendable only at ${brandOnlyPlace(catalog, currency) ?? brandOnlyWhere(catalog, valuation.onlyAt)}`
       : currency === 'cash'
         ? ''
         : `, ${pct(best.rate * valuation.centsPerUnit)} back at ${num(valuation.centsPerUnit)}¢ a point`
@@ -1168,10 +1192,9 @@ function toRanked(
       : {
           brandOnly: {
             where: brandOnlyWhere(catalog, valuation.onlyAt),
-            figure: brandOnlyFigure(
-              earnText(catalog, evaluation.best.rate, valuation.currency),
+            place:
+              brandOnlyPlace(catalog, valuation.currency) ??
               brandOnlyWhere(catalog, valuation.onlyAt),
-            ),
             short: brandOnlyShort(
               evaluation.best.rate,
               valuation.brandCents ?? 0,
@@ -1725,7 +1748,7 @@ export function recommend(
       const as = `If it counts ${categoryAs(catalog, category)}`
       if (alt.card.id !== winner.card.id) {
         ifCounts.push(
-          `${as}, ${displayName(alt)} wins (${returnWords(alt.rateReturnPct)}).`,
+          `${as}, ${displayName(alt)} wins${figureAside(alt.rateReturnPct, onlyAtWhere(catalog, alt))}.`,
         )
         continue
       }
@@ -1744,8 +1767,14 @@ export function recommend(
         `${as}, ${displayName(alt)} ${earnsWords(alt.rateReturnPct)}${twin ? `, and so does ${displayName(twin)}` : ''}.`,
       )
     }
+    // A brand-only card worth nothing here isn't a pick to call the same.
+    const picked =
+      winner &&
+      !(
+        winner.valuation.onlyAt !== null && winner.effectiveReturnPct <= EPSILON
+      )
     warnings.push(
-      winner && ifCounts.length === 0
+      picked && ifCounts.length === 0
         ? `${merchant.resolvedName} may count ${alternatives.join(' or ')} instead, and the pick is the same either way.`
         : `${merchant.resolvedName} may count ${alternatives.join(' or ')} instead: ${merchant.ambiguity.note}`,
       ...ifCounts,
@@ -1778,7 +1807,7 @@ export function recommend(
       : undefined
     if (alt)
       warnings.push(
-        `Ordering online instead? ${displayName(alt)} works there (${returnWords(alt.rateReturnPct)}).`,
+        `Ordering online instead? ${displayName(alt)} works there${figureAside(alt.rateReturnPct, onlyAtWhere(catalog, alt))}.`,
       )
   }
   // Filled in once the pick is known, which a welcome bonus or a credit can
@@ -2003,7 +2032,19 @@ export function recommend(
     notes.push(
       `${displayName(open.entry)} earns ${pct(open.entry.rateReturnPct)} here, ${percentagePoints(gap)} less than ${pct(best)}, and would help its welcome bonus (${toGo}). There's time to reach it with your usual spending, so this uses the higher rate.`,
     )
-  const chosen = leader ?? bonus?.entry ?? creditEntry ?? winner
+  // Every card earns rewards spendable only at another brand: none is the
+  // pick, however the ranking orders them.
+  const noneSpendable =
+    !leader &&
+    !bonus &&
+    !creditEntry &&
+    entries.length > 0 &&
+    entries.every(
+      (e) => e.valuation.onlyAt !== null && e.effectiveReturnPct <= EPSILON,
+    )
+  const chosen = noneSpendable
+    ? undefined
+    : (leader ?? bonus?.entry ?? creditEntry ?? winner)
   if (
     chosen &&
     merchant.accepts === null &&
@@ -2369,6 +2410,7 @@ export function recommend(
     categoryNote: taxFee?.net.note ?? note,
     taxNet: taxFee?.net ?? null,
     ranked,
+    ...(noneSpendable ? { noneSpendable: NONE_SPENDABLE } : {}),
     excluded,
     assumptions: [
       ...assumptionsFor(
