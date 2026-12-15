@@ -580,8 +580,10 @@ export function assessSettlement(
     ].find(
       (m) => m.name === merchant.bookedThrough?.brand && m.kind === undefined,
     )
+    // An airline can bill the ticket itself even when a site sold it.
     const direct =
-      brand && resolveMerchantById(catalog, brand.id, purchase.channel)
+      brand?.category === 'travel.flights' &&
+      resolveMerchantById(catalog, brand.id, purchase.channel)
     if (direct) alternatives.push({ merchant: direct, assumed: false })
   }
   for (const entry of entries) {

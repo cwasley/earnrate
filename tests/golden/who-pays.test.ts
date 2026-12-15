@@ -855,3 +855,26 @@ test('pooled points can reverse the payer when foreign fees differ', () => {
     evidence: { currency: 'UR', centsPerUnit: 2.05 },
   })
 })
+
+test('Hilton through Chase Travel fixes the booking just like a hotel through the site', () => {
+  for (const name of ['hotel', 'Hilton']) {
+    const result = compare(
+      bill(`${name} through Chase Travel`, {}, true),
+      [preferred],
+      [active],
+    )
+    expect(result.outcome).toBe('local')
+    expect(result.rows[0].pick?.effectiveReturnPct).toBe(5)
+  }
+})
+
+test('Delta can still bill a ticket booked through Chase Travel', () => {
+  expectConditional(
+    compare(
+      bill('Delta through Chase Travel', {}, true),
+      [preferred],
+      [active],
+    ),
+    'booking',
+  )
+})
