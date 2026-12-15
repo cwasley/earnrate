@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { Fragment, type ComponentChildren } from 'preact'
 import { catalog } from 'virtual:catalog'
 import { walletProblems } from '../../src/data/integrity.ts'
-import { cheatSheet } from '../../src/engine/cheat-sheet.ts'
+import { sheetWording } from '../../src/engine/cheat-sheet.ts'
 import {
   bonusLine,
   cents,
@@ -55,6 +55,7 @@ import { track } from './track.ts'
 import { highestTier, oneTierEach } from './tiers.ts'
 import { tierGroups } from '../../src/engine/memberships.ts'
 import {
+  SheetDetails,
   SheetNotice,
   SheetSaveImage,
   useSheetSend,
@@ -157,10 +158,11 @@ function Plans({ detail }: { detail?: string | null }) {
 const SHEET_SHOWN = 3
 
 function WalletOverview({ wallet }: { wallet: Wallet }) {
-  const sheet = useMemo(
-    () => cheatSheet(catalog, wallet, localToday()),
+  const view = useMemo(
+    () => sheetWording(catalog, wallet, localToday()),
     [wallet],
   )
+  const { sheet } = view
   const [expanded, setExpanded] = useState(false)
   const abroad = sheet.rows.find((row) => row.label === ABROAD_ROW)
   const rate = abroad?.effectiveReturnPct
@@ -187,7 +189,7 @@ function WalletOverview({ wallet }: { wallet: Wallet }) {
           <div>
             <span class="sheet-brand">earnrate</span>
             <h3 id="sheet-title">Cheat sheet</h3>
-            <p>{sheet.quarter} · the card to use for each purchase</p>
+            <p>{view.subtitle}</p>
           </div>
           <div class="sheet-tools">
             {send.button}
@@ -196,6 +198,7 @@ function WalletOverview({ wallet }: { wallet: Wallet }) {
           </div>
         </div>
         {send.status}
+        {view.bonus && <p class="small">{view.bonus}</p>}
         <ol class="sheet-rows">
           {(expanded ? sheet.rows : sheet.rows.slice(0, SHEET_SHOWN)).map(
             (row) => {
@@ -250,6 +253,7 @@ function WalletOverview({ wallet }: { wallet: Wallet }) {
             ))}
           </div>
         ) : null}
+        <SheetDetails view={view} />
         <WalletPass wallet={wallet} />
       </section>
     </div>

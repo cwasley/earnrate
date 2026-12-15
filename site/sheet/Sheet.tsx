@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from 'preact/hooks'
 import { catalog } from 'virtual:catalog'
-import { cheatSheet } from '../../src/engine/cheat-sheet.ts'
+import { sheetWording } from '../../src/engine/cheat-sheet.ts'
 import { localToday } from '../../src/engine/periods.ts'
 import { nearDate } from '../../src/engine/text.ts'
 import { CardArt } from '../app/CardArt.tsx'
 import {
+  SheetDetails,
   SheetNotice,
   SheetSaveImage,
   WalletPass,
@@ -60,10 +61,11 @@ export function Sheet() {
 
 function Sent({ link }: { link: SheetLink }) {
   const today = localToday()
-  const sheet = useMemo(
-    () => cheatSheet(catalog, link.wallet, today),
+  const view = useMemo(
+    () => sheetWording(catalog, link.wallet, today),
     [link, today],
   )
+  const { sheet } = view
   const old = ranOut(catalog, link, today)
   const add = link.wallet.cards.map((c) => `add=${c.id}`).join('&')
   return (
@@ -73,7 +75,10 @@ function Sent({ link }: { link: SheetLink }) {
           <div>
             <span class="sheet-brand">earnrate</span>
             <h1 id="sheet-title">Card cheat sheet</h1>
-            <p>{sheet.quarter} · the card to use for each purchase</p>
+            <p>
+              {sheet.quarter} · Sender’s cards · Rates only · excludes statement
+              credits
+            </p>
           </div>
           <div class="sheet-tools">
             <SheetSaveImage sheet={sheet} />
@@ -116,6 +121,7 @@ function Sent({ link }: { link: SheetLink }) {
             ))}
           </div>
         ) : null}
+        <SheetDetails view={view} />
         <WalletPass wallet={link.wallet} />
       </section>
       <div class="sent-after">

@@ -14,3 +14,11 @@ test('both ends show the audience before sharing, copying or folding link syntax
     /<SheetNotice[^]*<details class="small sheet-holds"/,
   )
 })
+
+test('both sheets keep the scope, rate exclusions and row evidence separate from the image', () => {
+  for (const page of ['app/MyWallet', 'sheet/Sheet']) {
+    expect(source(page)).toContain('<SheetDetails')
+    expect(source(page)).toContain('SheetSaveImage sheet={sheet}')
+    expect(source(page)).not.toContain('the card to use for each purchase')
+  }
+})

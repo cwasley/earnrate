@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'preact/hooks'
 import { catalog } from 'virtual:catalog'
-import type { CheatSheet } from '../../src/engine/cheat-sheet.ts'
+import type { CheatSheet, sheetWording } from '../../src/engine/cheat-sheet.ts'
 import { localToday } from '../../src/engine/periods.ts'
 import type { Wallet } from '../../src/schema/wallet.ts'
 import { encodeSheet, sendable } from '../sheet/link.ts'
@@ -161,4 +161,38 @@ export function useSheetSend(wallet: Wallet) {
       </div>
     ) : null
   return { button, status }
+}
+
+export function SheetDetails({
+  view,
+}: {
+  view: ReturnType<typeof sheetWording>
+}) {
+  return (
+    <details class="how">
+      <summary>How this is worked out</summary>
+      {view.assumptions.map((line) => (
+        <p key={line}>{line}</p>
+      ))}
+      {view.rows.map(
+        (row) =>
+          row.cardId && (
+            <div key={row.label}>
+              <strong>
+                {row.label} · {shortName(row.cardId)}
+              </strong>
+              {row.rule.map((line) => (
+                <p key={line}>{line}</p>
+              ))}
+              {row.confidence && <p>{row.confidence}</p>}
+              {row.evidence && (
+                <a href={row.evidence.url}>
+                  Bank terms for {shortName(row.cardId)}
+                </a>
+              )}
+            </div>
+          ),
+      )}
+    </details>
+  )
 }
