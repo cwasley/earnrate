@@ -38,7 +38,11 @@ export function FeeCheck({
     v.tap?.kind === 'spending'
       ? undefined
       : v.counted.find((line) => line.startsWith('The spending is '))
-  const monthly = spending?.match(/\$[\d,]*\d/)?.[0]
+  const activeSpending =
+    spending && basis.tap.kind === 'spending'
+      ? basis.levels.find((l) => l.id === level)?.short
+      : undefined
+  const monthly = (activeSpending ?? spending)?.match(/\$[\d,]*\d/)?.[0]
   const source = spending?.includes('a typical month')
     ? 'Typical'
     : fixed

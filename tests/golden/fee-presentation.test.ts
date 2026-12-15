@@ -145,8 +145,15 @@ function checkRender(
   if (
     v.tap?.kind !== 'spending' &&
     v.counted.some((line) => line.startsWith('The spending is a typical'))
-  )
-    expect(notes, where).toContain('Typical spending · $1,990/month')
+  ) {
+    const monthly =
+      selection.level === 'more'
+        ? '$3,980'
+        : selection.level === 'less'
+          ? '$995'
+          : '$1,990'
+    expect(notes, where).toContain(`Typical spending · ${monthly}/month`)
+  }
   for (const credit of basis.credits) {
     if (!credit.membership) continue
     const included = v.credits?.tiles.some(
