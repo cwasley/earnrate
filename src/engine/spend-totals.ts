@@ -74,6 +74,8 @@ const monthly = z.strictObject({
   credits: owners,
   subscriptions: z.array(
     subscription.extend({
+      day: IsoDate,
+      order: nonnegative,
       claimedCents: positive,
       creditedCents: nonnegative,
       availableCents: nonnegative,
@@ -207,6 +209,13 @@ function lastMonth({ period, endMonth }: z.infer<typeof subscription>) {
   return period
 }
 
+function orderedClaims(months: Month[]) {
+  const byDay = byKey<Claim>((c) => c.day)
+  return months
+    .flatMap((row) => row.subscriptions.map((claim) => ({ row, claim })))
+    .sort((a, b) => byDay(a.claim, b.claim) || a.claim.order - b.claim.order)
+}
+
 // A delayed booking can share a credit period with a different local month.
 // Remove its allocation before corrections, but never refund a pruned month.
 function unpackClaims(totals: SpendTotals, firstMonth: string) {
@@ -219,39 +228,39 @@ function unpackClaims(totals: SpendTotals, firstMonth: string) {
     pruned.set(key, entry)
     allowances.set(key, { limit, available, left: available })
   }
-  for (const row of totals.monthly) {
-    const seen = new Set<string>()
-    for (const claim of row.subscriptions) {
-      const key = creditKey(row.cardId, claim)
-      const { availableCents, limitCents, creditedCents } = claim
-      const budget = allowances.get(key) ?? {
-        limit: limitCents,
-        available: availableCents,
-        left: availableCents,
-      }
-      if (
-        seen.has(key) ||
-        availableCents > limitCents ||
-        budget.limit !== limitCents ||
-        budget.available !== availableCents ||
-        creditedCents !== Math.min(budget.left, claim.claimedCents)
-      )
-        return null
-      seen.add(key)
-      budget.left -= creditedCents
-      if (row.month < firstMonth && creditedCents)
-        pruned.set(key, {
-          cardId: row.cardId,
-          creditId: claim.creditId,
-          period: claim.period,
-          limitCents,
-          endMonth: claim.endMonth,
-          availableCents: budget.left,
-        })
-      allowances.set(key, budget)
-      adjust(row.credits, row.cardId, -creditedCents)
-      if ((row.credits[row.cardId] ?? 0) < 0) return null
+  const counts = new Map<string, number>()
+  for (const { row, claim } of orderedClaims(totals.monthly)) {
+    const key = creditKey(row.cardId, claim)
+    const day = key + '/' + claim.day
+    const { availableCents, limitCents, creditedCents } = claim
+    const budget = allowances.get(key) ?? {
+      limit: limitCents,
+      available: availableCents,
+      left: availableCents,
     }
+    if (
+      monthOf(claim.day) !== row.month ||
+      claim.order !== (counts.get(day) ?? 0) ||
+      availableCents > limitCents ||
+      budget.limit !== limitCents ||
+      budget.available !== availableCents ||
+      creditedCents !== Math.min(budget.left, claim.claimedCents)
+    )
+      return null
+    counts.set(day, claim.order + 1)
+    budget.left -= creditedCents
+    if (row.month < firstMonth && creditedCents)
+      pruned.set(key, {
+        cardId: row.cardId,
+        creditId: claim.creditId,
+        period: claim.period,
+        limitCents,
+        endMonth: claim.endMonth,
+        availableCents: budget.left,
+      })
+    allowances.set(key, budget)
+    adjust(row.credits, row.cardId, -creditedCents)
+    if ((row.credits[row.cardId] ?? 0) < 0) return null
   }
   for (const [key, budget] of allowances) {
     budget.available = pruned.get(key)?.availableCents ?? budget.available
@@ -266,24 +275,27 @@ function unpackClaims(totals: SpendTotals, firstMonth: string) {
 }
 
 function allocateClaims(months: Month[], allowances: Map<string, Allowance>) {
-  for (const row of months) {
-    row.subscriptions.sort(byKey((c) => creditKey(row.cardId, c)))
-    for (const claim of row.subscriptions) {
-      const key = creditKey(row.cardId, claim)
-      const limit = claim.limitCents
-      const budget = allowances.get(key) ?? {
-        limit,
-        available: limit,
-        left: limit,
-      }
-      if (budget.limit !== limit) return false
-      claim.availableCents = budget.available
-      claim.creditedCents = Math.min(budget.left, claim.claimedCents)
-      budget.left -= claim.creditedCents
-      allowances.set(key, budget)
-      adjust(row.credits, row.cardId, claim.creditedCents)
+  const counts = new Map<string, number>()
+  for (const { row, claim } of orderedClaims(months)) {
+    const key = creditKey(row.cardId, claim)
+    const day = key + '/' + claim.day
+    claim.order = counts.get(day) ?? 0
+    counts.set(day, claim.order + 1)
+    const limit = claim.limitCents
+    const budget = allowances.get(key) ?? {
+      limit,
+      available: limit,
+      left: limit,
     }
+    if (budget.limit !== limit) return false
+    claim.availableCents = budget.available
+    claim.creditedCents = Math.min(budget.left, claim.claimedCents)
+    budget.left -= claim.creditedCents
+    allowances.set(key, budget)
+    adjust(row.credits, row.cardId, claim.creditedCents)
   }
+  for (const row of months)
+    row.subscriptions.sort(byKey((c) => c.day + '/' + creditKey(row.cardId, c)))
   return true
 }
 
@@ -299,7 +311,12 @@ function applyRewards(row: Day | Month, c: SpendContribution, sign: number) {
   )
 }
 
-function applyMonth(row: Month, c: SpendContribution, sign: number) {
+function applyMonth(
+  row: Month,
+  c: SpendContribution,
+  sign: number,
+  order: number,
+) {
   if (!applyRewards(row, c, sign)) return false
   row.spentCents += sign * c.spentCents
   row.bestCents += sign * (c.bestCents ?? 0)
@@ -311,11 +328,16 @@ function applyMonth(row: Month, c: SpendContribution, sign: number) {
       continue
     }
     let claim = row.subscriptions.find(
-      (s) => s.creditId === sub.creditId && s.period === sub.period,
+      (s) =>
+        s.day === c.day &&
+        s.creditId === sub.creditId &&
+        s.period === sub.period,
     )
     if (!claim) {
       claim = {
         ...sub,
+        day: c.day,
+        order,
         claimedCents: 0,
         creditedCents: 0,
         availableCents: sub.limitCents,
@@ -403,14 +425,16 @@ export function foldTotals(stored: unknown, change: Change): Result {
       .filter((r) => monthOf(r.day) >= firstDaily)
       .map((r) => [dayKey(r), r]),
   )
+  // Keep only relative order for same-day claims, never capture timestamps.
+  let order = totals.monthly.reduce((n, row) => n + row.subscriptions.length, 0)
   for (const [batch, sign] of [
     [prior, -1],
     [replacement, 1],
   ] as const) {
     const problem = sign < 0 ? 'underflow' : 'overflow'
-    for (const c of batch) {
-      if (!contribution.safeParse(c).success)
-        return { ok: false, problem: 'invalid' }
+    if (!batch.every((c) => contribution.safeParse(c).success))
+      return { ok: false, problem: 'invalid' }
+    for (const c of batch.toSorted((a, b) => a.capturedAtMs - b.capturedAtMs)) {
       if (c.generation !== totals.generation || c.capturedAtMs <= boundary)
         return { ok: false, problem: 'stale' }
       const { day, cardId, kind } = c
@@ -429,7 +453,7 @@ export function foldTotals(stored: unknown, change: Change): Result {
         credits: {},
         subscriptions: [],
       }
-      if (!applyMonth(row, c, sign)) return { ok: false, problem }
+      if (!applyMonth(row, c, sign, order++)) return { ok: false, problem }
       if (row.count) months.set(key, row)
       else months.delete(key)
       if (month < firstDaily) continue

@@ -246,6 +246,48 @@ describe('reversible contributions', () => {
     )
   })
 
+  test('shares credit in purchase order across kinds, including late arrivals and Undo', () => {
+    const early = item({
+      cardId: platinum,
+      kind: 'streaming',
+      day: '2026-12-01',
+      skip: 'credit',
+      bestCents: 12,
+      bestCardId: null,
+      credits: { [platinum]: 2000 },
+      subscription: {
+        creditId: 'digital-entertainment',
+        period: '2026-12',
+        limitCents: 2500,
+      },
+    })
+    const middle = { ...early, day: '2026-12-10', kind: 'other' }
+    const late = { ...early, day: '2026-12-12' }
+    const saved = fold(fold(empty, [early]), [middle, late])
+    const credits = (totals: SpendTotals) =>
+      totals.monthly.map((row) => [row.kind, row.credits[platinum]])
+    expect(credits(saved)).toEqual([
+      ['other', 500],
+      ['streaming', 2000],
+    ])
+    expect(fold(fold(empty, [late, middle]), [early])).toEqual(saved)
+    const undone = fold(saved, [], [early])
+    expect(credits(undone)).toEqual([
+      ['other', 2000],
+      ['streaming', 500],
+    ])
+    expect(fold(undone, [early])).toEqual(saved)
+    const sameDay = {
+      ...middle,
+      day: early.day,
+      capturedAtMs: capturedAtMs + 1,
+    }
+    const together = fold(empty, [sameDay, early])
+    expect(credits(together)).toEqual(credits(saved))
+    expect(together).toEqual(fold(fold(empty, [early]), [sameDay]))
+    expect(fold(together, [], [early])).toEqual(fold(empty, [sameDay]))
+  })
+
   test('retains used allowance between folds until the whole period expires or is cleared', () => {
     const january = item({
       day: '2025-01-01',
