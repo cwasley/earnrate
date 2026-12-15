@@ -242,6 +242,35 @@ describe('subscription order and retention', () => {
   }
   const afterPruning = '2027-01-01'
 
+  test('a February claim keeps January usage even when it arrives after pruning', () => {
+    const subscription = {
+      creditId: 'monthly',
+      period: '2025-01',
+      limitCents: 2500,
+    }
+    const first = { ...february, day: january.day, subscription }
+    const second = { ...february, subscription }
+    const saved = fold(empty, [first])
+    const pruned = fold(fold(saved, [second]), [], [], afterPruning)
+    expect(credits(pruned)).toEqual({ streaming: 500 })
+    const late = fold(
+      fold(saved, [], [], afterPruning),
+      [second],
+      [],
+      afterPruning,
+    )
+    expect(late).toEqual(pruned)
+    const march = { ...second, day: '2025-03-01' }
+    const moved = fold(
+      fold(late, [march], [second], afterPruning),
+      [],
+      [],
+      '2027-02-01',
+    )
+    expect(credits(moved)).toEqual({ streaming: 500 })
+    expect(fold(moved, [], [], '2027-02-01')).toEqual(moved)
+  })
+
   test('an already expired January claim still consumes the shared annual allowance', () => {
     const purchases = [january, february]
     const late = fold(empty, purchases, [], afterPruning)
@@ -478,14 +507,14 @@ describe('reversible contributions', () => {
     expect(later.monthly[0]?.credits).toEqual({ [gold]: 2000 })
     expect(later).toEqual(fold(saved, [february], [], date))
     expect(fold(later, [], [february], date)).toEqual(pruned)
-    expect(fold(pruned, [], [], '2027-12-01')).toEqual(emptyAt('2027-12'))
+    expect(fold(pruned, [], [], '2028-01-01')).toEqual(emptyAt('2028-01'))
     const clear = { today: date, clearAtMs: capturedAtMs }
     expect(foldTotals(pruned, clear)).toEqual(foldTotals(empty, clear))
     for (const [period, endMonth, expires] of [
-      ['2025-01', undefined, '2027-01-01'],
-      ['2025-Q1', undefined, '2027-03-01'],
-      ['2025-H1', undefined, '2027-06-01'],
-      ['2024', '2025-04', '2027-04-01'],
+      ['2025-01', undefined, '2027-02-01'],
+      ['2025-Q1', undefined, '2027-04-01'],
+      ['2025-H1', undefined, '2027-07-01'],
+      ['2024', '2025-04', '2027-05-01'],
     ] as const) {
       const subscription = {
         creditId: 'shared',
@@ -495,11 +524,10 @@ describe('reversible contributions', () => {
       }
       const initial = fold(empty, [{ ...january, subscription }])
       const next = fold(initial, [], [], date)
-      if (expires !== date)
-        expect(
-          fold(next, [{ ...february, subscription }], [], date).monthly[0]
-            ?.credits,
-        ).toEqual({ [gold]: 2000 })
+      expect(
+        fold(next, [{ ...february, subscription }], [], date).monthly[0]
+          ?.credits,
+      ).toEqual({ [gold]: 2000 })
       expect(fold(next, [], [], expires)).toEqual(emptyAt(expires.slice(0, 7)))
     }
   })

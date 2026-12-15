@@ -445,7 +445,6 @@ export function foldTotals(stored: unknown, change: Change): Result {
         else if (month > current) return { ok: false, problem: 'invalid' }
         else if (
           c.subscription &&
-          lastMonth(c.subscription) >= firstMonth &&
           consume(expired, cardId, c.subscription, c.credits[cardId] ?? 0) ===
             null
         )
@@ -490,8 +489,16 @@ export function foldTotals(stored: unknown, change: Change): Result {
   totals.monthly = [...months.values()].sort(byKey(monthKey))
   totals.daily = [...days.values()].sort(byKey(dayKey))
   for (const row of totals.monthly) row.subscriptions.sort(compareClaims)
+  // A captured day can fall in the month after booking. Keep room for
+  // late arrivals across that boundary and for any surviving dated edits.
+  const firstPeriod = addMonthsTo(retentionMonth, -24)
+  const referenced = new Set<string>()
+  for (const row of totals.monthly)
+    for (const sub of row.subscriptions)
+      referenced.add(creditKey(row.cardId, sub))
   for (const [key, entry] of expired)
-    if (lastMonth(entry) < firstMonth) expired.delete(key)
+    if (lastMonth(entry) < firstPeriod && !referenced.has(key))
+      expired.delete(key)
   const retained = [...expired.values()].sort(
     byKey((entry) => creditKey(entry.cardId, entry)),
   )
