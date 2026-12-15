@@ -704,3 +704,26 @@ test('both sides keep their own evidence even for identical products', () => {
     { owner: 'other', kind: 'cap', cardId: blue },
   ])
 })
+
+test.each([
+  ['phone', 500, autograph, false],
+  ['Amex Travel', 80, active, true],
+] as const)(
+  'low confidence survives a rewrite of %s',
+  (place, amount, card, travelSites) => {
+    const request = bill(place, { amount }, travelSites)
+    request.merchant.confidence = 'low'
+    const result = compare(request, [card], [active])
+    expectConditional(result, 'confidence')
+    expect(result.confidence).toBe('low')
+    for (const row of result.rows) {
+      expect(row.recommendation?.settled).toBe(false)
+      expect(row.recommendation?.conditions).toContainEqual(
+        expect.objectContaining({
+          kind: 'confidence',
+          evidence: expect.objectContaining({ confidence: 'low' }),
+        }),
+      )
+    }
+  },
+)

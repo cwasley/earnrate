@@ -2502,6 +2502,7 @@ export function recommend(
         purchase,
         options,
         entries,
+        given,
         alternatives: scenarios,
         recommend,
         staleAfterDays: STALE_AFTER_DAYS,

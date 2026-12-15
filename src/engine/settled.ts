@@ -86,6 +86,7 @@ type Context = {
   purchase: Purchase
   options: RecommendOptions
   entries: Entry[]
+  given: MerchantResolution
   alternatives: Alternative[]
   recommend: typeof recommend
   staleAfterDays: number
@@ -176,6 +177,7 @@ export function assessSettlement(
     purchase,
     options,
     entries,
+    given,
     alternatives,
     recommend,
     staleAfterDays,
@@ -189,8 +191,9 @@ export function assessSettlement(
   const { date, amount } = purchase
   const checked = cardChecked(pick.card, catalog).day
   const { rule, cap, afterCap, rate } = pick.evaluation.best
+  const confidence = given.confidence === 'low' ? 'low' : decision.confidence
   if (
-    decision.confidence === 'low' ||
+    confidence === 'low' ||
     merchant.source === 'caller' ||
     merchant.inference ||
     rule?.unverified !== undefined ||
@@ -200,8 +203,8 @@ export function assessSettlement(
       kind: 'confidence',
       cardId,
       evidence: {
-        confidence: decision.confidence,
-        source: merchant.source,
+        confidence,
+        source: given.source,
         checked,
         ruleId: rule?.id ?? null,
       },
