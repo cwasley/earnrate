@@ -326,3 +326,20 @@ test('a wallet above the scenario limit stays undecided deterministically', () =
   expect(conditions).toContainEqual(expect.objectContaining({ kind: 'limit' }))
   expect(check('Dining', cards)).toEqual(conditions)
 })
+
+test('dining coding at Bellagio favors Discover only with both activation and the intro match', () => {
+  const discover = 'discover-it-cash-back'
+  const conditions = check('Bellagio', [
+    savor,
+    'credit-one-wander-amex',
+    {
+      id: discover,
+      cap_usage: { 'five-percent-quarterly': { period: '2026-Q4', spent: 0 } },
+    },
+  ])
+  expect(conditions).toContainEqual({
+    kind: 'coding',
+    cardId: discover,
+    evidence: { category: 'dining', effectiveReturnPct: 10 },
+  })
+})

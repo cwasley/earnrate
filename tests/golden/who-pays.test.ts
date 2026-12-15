@@ -721,12 +721,9 @@ test.each([
     expect(result.confidence).toBe('low')
     for (const row of result.rows) {
       expect(row.recommendation?.settled).toBe(false)
-      expect(row.recommendation?.conditions).toContainEqual(
-        expect.objectContaining({
-          kind: 'confidence',
-          evidence: expect.objectContaining({ confidence: 'low' }),
-        }),
-      )
+      expect(
+        row.recommendation?.conditions.find((c) => c.kind === 'confidence'),
+      ).toMatchObject({ evidence: { confidence: 'low' } })
     }
   },
 )
@@ -780,5 +777,36 @@ test('Discover overtakes Wander only with activation and a first-year match toge
   expect(result.conditions.find((c) => c.kind === 'intro')).toMatchObject({
     cardId: discover,
     evidence: { returnPct: 10 },
+  })
+})
+
+test('an unconfirmed online shopping choice can win at Best Buy through PayPal', () => {
+  const at = (payment: PaymentMethod | null, option?: string) =>
+    compare(
+      bill('Best Buy', { payment }),
+      WalletSchema.parse({
+        cards: [
+          {
+            id: customized,
+            opened: '2024-12-01',
+            cap_usage: {
+              'three-and-two-percent-combined': { period: '2026-Q4', spent: 0 },
+            },
+            chosen: option
+              ? { period: '2026-Q4', picks: { 'three-percent': [option] } }
+              : undefined,
+          },
+        ],
+      }),
+      [active],
+    )
+  expect(at('paypal', 'online-shopping').outcome).toBe('local')
+  expect(at(null, 'dining').outcome).toBe('other')
+  const result = at(null)
+  expectConditional(result, 'payment')
+  expectConditional(result, 'choice')
+  expect(result.conditions.find((c) => c.kind === 'choice')).toMatchObject({
+    cardId: customized,
+    evidence: { option: 'online-shopping', intro: false },
   })
 })

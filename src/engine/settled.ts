@@ -8,10 +8,7 @@ import {
   activationGroup,
   capUsed,
   isActivated,
-  evaluateCard,
-  purchaseContext,
   singleMcc,
-  unpickedUpgrade,
   type CapState,
 } from './evaluate.ts'
 import { openedOn } from './intro.ts'
@@ -94,14 +91,6 @@ type Context = {
   alternatives: Alternative[]
   recommend: typeof recommend
   staleAfterDays: number
-}
-
-// Even a one-card wallet can switch payer when its pick earns another rate.
-function changes(pick: Entry, alt: RankedCard) {
-  return (
-    alt.cardId !== pick.card.id ||
-    Math.abs(alt.effectiveReturnPct - pick.rateReturnPct) > EPSILON
-  )
 }
 
 type Scenario = Pick<Context, 'catalog' | 'wallet' | 'purchase'> & {
@@ -446,73 +435,59 @@ function walletVariants(
   return axes
 }
 
-function choiceConditions(
-  entry: Entry,
-  pick: Entry,
-  catalog: Catalog,
-  wallet: Wallet,
-  merchant: MerchantResolution,
-  purchase: Purchase,
-  withCard: (held: WalletCard) => RankedCard | undefined,
-) {
-  const { card, held, evaluation } = entry
-  const { id } = card
-  const { date } = purchase
-  const conditions: SettlementCondition[] = []
-  const explicit = {
-    ...card,
-    choices: card.choices.map((c) => ({ ...c, default: undefined })),
-  }
-  const ctx = purchaseContext(
-    catalog,
-    wallet,
-    merchant,
-    merchant.category,
-    purchase,
-  )
-  const { best } = evaluateCard(explicit, held, ctx)
-  const defaultChoice = evaluation.best.rule?.match.choice
-  if (
-    entry === pick &&
-    defaultChoice &&
-    best.rate < evaluation.best.rate - EPSILON
-  ) {
-    const option = evaluation.best.picks?.[0]
-    if (option)
-      conditions.push({
-        kind: 'choice',
-        cardId: id,
-        evidence: { choiceId: defaultChoice, option, intro: false },
-      })
-  }
-  const intro = card.intro_rates.length > 0 && openedOn(held) === null
-  const possible = intro ? { ...held, opened: date } : held
-  const upgrade = unpickedUpgrade(explicit, possible, ctx, evaluation.best.rate)
-  if (upgrade) {
-    const { choice, option } = upgrade
+function choiceVariants({ card, held }: Entry, date: string): Variant[][] {
+  const axes: Variant[][] = []
+  for (const choice of card.choices) {
+    const choiceId = choice.id
     const period =
       choice.period === 'until_changed'
         ? (held.chosen?.period ?? '')
         : periodKey(choice.period, date, null)
-    const alt = withCard({
-      ...possible,
-      chosen: {
-        period: period ?? '',
-        picks: {
-          ...(held.chosen?.period === period ? held.chosen.picks : {}),
-          [choice.id]: [option],
-        },
-      },
-    })
-    if (alt?.cardId === id && changes(pick, alt))
-      conditions.push({
-        kind: 'choice',
-        cardId: id,
-        evidence: { choiceId: choice.id, option, intro },
-      })
-  }
+    const confirmed =
+      held.chosen?.period === period ? (held.chosen.picks[choiceId] ?? []) : []
+    if (confirmed.length >= choice.pick) continue
 
-  return conditions
+    // Coverage is a union: for one purchase any matching option suffices,
+    // even on cards where several options may be picked.
+    const options = Object.keys(choice.options).filter(
+      (option) =>
+        !confirmed.includes(option) && !choice.default?.includes(option),
+    )
+    axes.push(
+      options.map((option) => ({
+        apply: changeCard(card.id, (c) => ({
+          ...c,
+          chosen: {
+            period: period ?? '',
+            picks: {
+              ...(c.chosen?.period === period ? c.chosen.picks : {}),
+              [choiceId]: [...confirmed, option],
+            },
+          },
+        })),
+        condition: (alt, before, s) => {
+          const losesDefault =
+            before.cardId === card.id &&
+            card.rules.some(
+              (r) => r.id === before.matchedRule && r.match.choice === choiceId,
+            )
+          const intro =
+            openedOn(held) === null &&
+            s.wallet.cards.some((c) => c.id === card.id && c.opened)
+          return {
+            kind: 'choice',
+            cardId: card.id,
+            evidence: {
+              choiceId,
+              option: losesDefault ? (choice.default?.[0] ?? option) : option,
+              intro,
+            },
+          }
+        },
+      })),
+    )
+  }
+  return axes
 }
 
 export function assessSettlement(
@@ -573,23 +548,6 @@ export function assessSettlement(
       conditions.push({ kind: 'amount', cardId, evidence: cap })
   }
 
-  const rerank = (
-    at = merchant,
-    charge = purchase,
-    held = wallet,
-    data = catalog,
-  ) => {
-    const other = recommend(data, held, charge, at, {
-      ...options,
-      checkSettled: false,
-    })
-    return other.ranked.find((row) => row.cardId === other.decision?.cardId)
-  }
-  const withCard = (held: WalletCard) =>
-    rerank(merchant, purchase, {
-      ...wallet,
-      cards: wallet.cards.map((c) => (c.id === held.id ? held : c)),
-    })
   if (merchant.bookedThrough?.brand) {
     const brand = [
       ...catalog.merchants.overrides,
@@ -611,13 +569,18 @@ export function assessSettlement(
   const dimensions = [
     ...purchaseVariants(base, alternatives, entries),
     ...walletVariants(entries, base, result),
+    ...entries.flatMap((entry) => choiceVariants(entry, date)),
   ]
   const selected = result.ranked.find((row) => row.cardId === cardId)
   if (!selected) return { ...result, settled: false, conditions }
   conditions.push(
-    ...jointConditions(base, selected, dimensions, (s) =>
-      rerank(s.merchant, s.purchase, s.wallet, s.catalog),
-    ),
+    ...jointConditions(base, selected, dimensions, (s) => {
+      const other = recommend(s.catalog, s.wallet, s.purchase, s.merchant, {
+        ...options,
+        checkSettled: false,
+      })
+      return other.ranked.find((row) => row.cardId === other.decision?.cardId)
+    }),
   )
 
   for (const entry of entries) {
@@ -646,18 +609,6 @@ export function assessSettlement(
           })
       }
     }
-    if (card.choices.length)
-      conditions.push(
-        ...choiceConditions(
-          entry,
-          pick,
-          catalog,
-          wallet,
-          merchant,
-          purchase,
-          withCard,
-        ),
-      )
   }
   return { ...result, settled: conditions.length === 0, conditions }
 }
