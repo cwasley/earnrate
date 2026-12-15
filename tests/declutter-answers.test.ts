@@ -190,3 +190,24 @@ test('welcome bonus comparisons show the value at the brand', () => {
   expect(view.compact.join(' ')).toContain('2% vs. 1% · Gap only')
   expect(view.details.bonus).toContain('2% vs. 1% · Gap only')
 })
+
+const explore = (merchant: string, filters = ALL_PERSONAL_CARDS) =>
+  exploreCards(
+    catalog,
+    { merchant, category: null, date, channel: null, amount: null },
+    { filters, memberships: [], valuations: {} },
+  )
+
+test('only unrestricted rankings say every card', () => {
+  expect(answerWording(catalog, explore('restaurants')).scope).toBe(
+    'Every card',
+  )
+  for (const filter of [
+    { business: true },
+    { noAnnualFee: true },
+    { issuer: 'Chase' },
+  ]) {
+    const result = explore('restaurants', { ...ALL_PERSONAL_CARDS, ...filter })
+    expect(answerWording(catalog, result).scope).toBe('Filtered cards')
+  }
+})

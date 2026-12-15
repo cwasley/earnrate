@@ -2688,7 +2688,12 @@ export function answerWording(
       ? rankedFigure(winner.effectiveReturnPct, winner.brandOnly)
       : null)
   return {
-    scope: rec ? 'Your cards' : 'Every card',
+    scope:
+      'decision' in answer
+        ? 'Your cards'
+        : answer.filtered
+          ? 'Filtered cards'
+          : 'Every card',
     figure,
     conditions,
     compact: [
