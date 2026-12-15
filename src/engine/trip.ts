@@ -128,6 +128,9 @@ export type TripBooking = {
   tie: 'credit' | 'engine' | null
   also: string | null // "Chase Freedom Flex also earns 5% on hotels."
   why: string | null
+  // Every saved card earns rewards spendable only at another brand: no
+  // pick, and the answer's words in its place.
+  noneSpendable: string | null
 }
 
 export type TripCoverage = {
@@ -243,6 +246,7 @@ type Ranking = {
   ranked: RankedCard[]
   assumptions: string[]
   confidence: Confidence
+  noneSpendable: string | null
 }
 
 // Country names said with "the": "the United Kingdom", "the Czech Republic".
@@ -324,6 +328,7 @@ function heldRanking(
     ranked: rec.ranked,
     assumptions: rec.assumptions,
     confidence: rec.decision?.confidence ?? merchant.confidence,
+    noneSpendable: rec.noneSpendable ?? null,
   }
 }
 
@@ -345,6 +350,7 @@ function everyRanking(
     ranked: e.ranked,
     assumptions: e.assumptions,
     confidence: e.merchant.confidence,
+    noneSpendable: null,
   }
 }
 
@@ -550,7 +556,7 @@ function heldBooking(
   const [top] = ranking.ranked
   const named = withCredit?.r ?? top
   const label = bookingLabel(catalog, category)
-  if (named === undefined)
+  if (named === undefined || ranking.noneSpendable !== null)
     return {
       booking: {
         category,
@@ -560,6 +566,7 @@ function heldBooking(
         tie: null,
         also: null,
         why: null,
+        noneSpendable: ranking.noneSpendable,
       },
       ranking,
     }
@@ -596,6 +603,7 @@ function heldBooking(
                 nextCredited.r.cardId === top?.cardId,
             )
           : null,
+      noneSpendable: null,
     },
     ranking,
   }
@@ -622,6 +630,7 @@ function everyBooking(
     tie: others.length === 0 ? null : 'engine',
     also: alsoLine(catalog, name, others, category),
     why: null,
+    noneSpendable: null,
   }
 }
 
@@ -849,7 +858,8 @@ export function tripPlan(catalog: Catalog, request: TripRequest): TripPlan {
   if (wallet !== null && abroad) {
     const ranking = heldRanking(catalog, wallet, 'other', country, date, today)
     const [top, ...rest] = ranking.ranked
-    if (top) {
+    // Nothing to pack for: no card earns rewards spendable there.
+    if (top && ranking.noneSpendable === null) {
       best = tripCard(catalog, name, top, ranking, today)
       if (
         ranking.ranked.every(
@@ -934,7 +944,7 @@ export function tripPlan(catalog: Catalog, request: TripRequest): TripPlan {
         : heldRanking(catalog, wallet, category, 'US', date, today)
     const everyday = rank('other')
     const [base] = everyday.ranked
-    if (base) {
+    if (base && everyday.noneSpendable === null) {
       for (const k of TRIP_KINDS.filter((x) => x.booked === undefined)) {
         const ranking = rank(k.category)
         const [first] = ranking.ranked
@@ -988,7 +998,12 @@ export function tripPlan(catalog: Catalog, request: TripRequest): TripPlan {
       name,
       country,
       where,
-      rental?.ranking ?? { ranked: [], assumptions: [], confidence: 'high' },
+      rental?.ranking ?? {
+        ranked: [],
+        assumptions: [],
+        confidence: 'high',
+        noneSpendable: null,
+      },
       rental?.booking.pick?.cardId ?? null,
     )
     for (const held of wallet.cards) {

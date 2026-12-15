@@ -236,6 +236,31 @@ describe('the trip page', () => {
     })
   })
 
+  test('cards whose rewards spend only at their brand: empty tiles with the no-pick line, no rental row, nothing while there', () => {
+    const t = travel({
+      wallet: {
+        cards: [
+          { id: 'barclays-gap-encore-mastercard' },
+          { id: 'tjx-rewards-platinum-mastercard' },
+        ],
+      },
+      today,
+    })
+    for (const state of [t.trip.us, t.trip.abroad]) {
+      expect(state.tiles.map((b) => b.card)).toEqual([null, null])
+      expect(state.notes).toEqual([
+        {
+          key: 'none',
+          text: 'None of your cards earns rewards you can spend here.',
+          why: null,
+        },
+      ])
+      expect(state.pack).toEqual([])
+      expect(state.whileThere).toEqual([])
+    }
+    expect(t.trip.us.rental?.card).toBeNull()
+  })
+
   test('the line under the tiles is the first credit-moved booking that has one', () => {
     const moved = (category: string, also: string | null): TripBooking => ({
       category,
@@ -245,6 +270,7 @@ describe('the trip page', () => {
       tie: 'credit',
       also,
       why: `Named for ${category}.`,
+      noneSpendable: null,
     })
     expect(
       tripNote([

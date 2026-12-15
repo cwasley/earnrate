@@ -7154,6 +7154,14 @@ function tripState(p: TripPlan, held: Set<string>, how: string[]): TripState {
     tiles,
     rental: rental ? tripBook(rental, held) : null,
     notes: [
+      ...books
+        .filter((b) => b.category !== 'travel.car_rental')
+        .flatMap((b) =>
+          b.noneSpendable === null
+            ? []
+            : [{ key: 'none', text: b.noneSpendable, why: null }],
+        )
+        .slice(0, 1),
       ...tripNote(books.filter((b) => b.category !== 'travel.car_rental')),
       ...tripNote(books.filter((b) => b.category === 'travel.car_rental')),
     ],
