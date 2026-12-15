@@ -17,6 +17,8 @@ export function normalizeMerchantName(input: string): string {
     .replace(/['’]/g, '')
     .replace(/[^a-z0-9.&+]+/g, ' ')
     .trim()
+    .replace(/\.+$/, '')
+    .trimEnd()
 }
 
 // Built once per list of merchants, since a statement resolves hundreds of
@@ -789,7 +791,9 @@ function resolveWords(
   }
   const asGiven = attempt(text)
   if (asGiven.source !== 'none') return asGiven
-  const bare = text.trim().replace(TRAILING, '').replace(LEADING, '')
+  const bare = withoutLeadingWord(catalog, text, LEADING_WORD)
+    .replace(TRAILING, '')
+    .replace(LEADING, '')
   if (bare === '' || bare === text.trim()) return asGiven
   // "The National" is a restaurant, not National Car Rental: a name that
   // counts only when typed whole doesn't count once a word was dropped.
