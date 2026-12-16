@@ -11,14 +11,13 @@ import { PaymentMethod } from '../schema/card.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import { IsoDate } from '../schema/common.ts'
 import { WalletSchema, type Wallet } from '../schema/wallet.ts'
-import { EPSILON } from './compare.ts'
 import { openedOn } from './intro.ts'
-import { placedPurchase, recommend } from './recommend.ts'
+import { placedPurchase } from './recommend.ts'
+import type { AssessedRecommendation } from './settled.ts'
 import {
-  comparisonValues,
-  type AssessedRecommendation,
-  type SettlementCondition,
-} from './settled.ts'
+  comparisonConditions,
+  ordinaryRecommendation,
+} from './who-pays-conditions.ts'
 import type {
   Confidence,
   MerchantResolution,
@@ -42,22 +41,12 @@ export type WhoPaysRow = {
   pick: RankedCard | null
 }
 
-type Verdict = {
-  outcome: Owner | 'either' | 'undecided'
-  delta: number | null
-}
-
-export type WhoPaysResult = Verdict & {
+export type WhoPaysResult = ReturnType<typeof comparisonConditions> & {
   rows: [WhoPaysRow, WhoPaysRow]
-  confidence: Confidence | null
   resolutionConfidence: Confidence
-  conditions: (SettlementCondition & { owner: Owner })[]
 }
 
-export function comparisonWallet(
-  catalog: Catalog,
-  heldOrIds: Local,
-): Wallet | null {
+function validatedWallet(catalog: Catalog, heldOrIds: Local): Wallet | null {
   const parsed = WalletSchema.safeParse(
     Array.isArray(heldOrIds)
       ? { cards: heldOrIds.map((id: unknown) => ({ id })) }
@@ -73,6 +62,11 @@ export function comparisonWallet(
   )
     return null
 
+  return wallet
+}
+
+function project(wallet: Wallet | null): Wallet | null {
+  if (!wallet) return null
   return {
     memberships: wallet.memberships,
     valuations: wallet.valuations,
@@ -91,6 +85,13 @@ export function comparisonWallet(
       }
     }),
   }
+}
+
+export function comparisonWallet(
+  catalog: Catalog,
+  heldOrIds: Local,
+): Wallet | null {
+  return project(validatedWallet(catalog, heldOrIds))
 }
 
 const charge = z.object({
@@ -187,43 +188,10 @@ function rank(
       recommendation: null,
       pick: null,
     }
-  const recommendation = recommend(
-    catalog,
-    wallet,
-    bill.purchase,
-    bill.merchant,
-    {
-      credits: false,
-      checkSettled: true,
-      travelSites: bill.travelSites,
-      today,
-    },
-  )
+  const recommendation = ordinaryRecommendation(catalog, bill, wallet, today)
   const id = recommendation.decision?.cardId
   const pick = recommendation.ranked.find((r) => r.cardId === id) ?? null
   return { owner, status: 'ranked', recommendation, pick }
-}
-
-const undecided = { outcome: 'undecided', delta: null } as const
-
-function comparePicks(
-  a: RankedCard,
-  b: RankedCard,
-  amount: number | null,
-): Verdict {
-  const rate = a.effectiveReturnPct - b.effectiveReturnPct
-  if (!Number.isFinite(rate)) return undecided
-  if (Math.abs(rate) <= EPSILON) return { outcome: 'either', delta: null }
-  if (amount === null)
-    return { outcome: rate > 0 ? 'local' : 'other', delta: null }
-  if (a.earned === null || b.earned === null) return undecided
-  const cents = Math.round(a.earned * 100) - Math.round(b.earned * 100)
-  if (!Number.isSafeInteger(cents)) return undecided
-  if (!cents) return { outcome: 'either', delta: null }
-  return {
-    outcome: cents > 0 ? 'local' : 'other',
-    delta: Math.abs(cents) / 100,
-  }
 }
 
 export function whoPays(
@@ -234,63 +202,28 @@ export function whoPays(
   today: string,
 ): WhoPaysResult {
   const valid = validBill(catalog, bill, today)
-  const mine = comparisonWallet(catalog, local)
+  const saved = validatedWallet(catalog, local)
+  const mine = project(saved)
   const theirs = Array.isArray(otherIds)
     ? comparisonWallet(catalog, otherIds)
     : null
   const chargeAt = valid ? checkout(catalog, bill) : bill
   const a = rank(catalog, chargeAt, today, 'local', mine, valid)
   const b = rank(catalog, chargeAt, today, 'other', theirs, valid)
-  const resolutionConfidence = bill.merchant.confidence
-  const levels = [a, b].map((row) => row.recommendation?.decision?.confidence)
-  const conditions = [a, b].flatMap(({ owner, recommendation }) =>
-    (recommendation?.conditions ?? []).map((condition) => ({
-      owner,
-      ...condition,
-    })),
-  )
-  let verdict: Verdict = undecided
-  if (
-    mine &&
-    theirs &&
-    a.pick &&
-    b.pick &&
-    a.recommendation?.settled &&
-    b.recommendation?.settled
-  ) {
-    const { amount } = bill.purchase
-    const base = comparePicks(a.pick, b.pick, amount)
-    const left = comparisonValues(catalog, mine, a.pick)
-    const right = comparisonValues(catalog, theirs, b.pick)
-    for (const x of left)
-      if (
-        [b.pick, ...right.map((y) => y.pick)].some(
-          (p) => comparePicks(x.pick, p, amount).outcome !== base.outcome,
-        )
-      )
-        conditions.push({ owner: 'local', ...x.condition })
-    for (const y of right)
-      if (
-        [a.pick, ...left.map((x) => x.pick)].some(
-          (p) => comparePicks(p, y.pick, amount).outcome !== base.outcome,
-        )
-      )
-        conditions.push({ owner: 'other', ...y.condition })
-    if (!conditions.length) verdict = base
-  }
-  const confidence = !levels.some(Boolean)
-    ? null
-    : resolutionConfidence === 'low' || levels.includes('low')
-      ? 'low'
-      : (a.pick && b.pick && verdict.outcome === 'undecided') ||
-          levels.includes('medium')
-        ? 'medium'
-        : 'high'
+  const rows: [WhoPaysRow, WhoPaysRow] = [a, b]
   return {
-    rows: [a, b],
-    resolutionConfidence,
-    confidence,
-    conditions,
-    ...verdict,
+    rows,
+    resolutionConfidence: bill.merchant.confidence,
+    ...comparisonConditions(
+      catalog,
+      chargeAt,
+      {
+        local: mine,
+        other: theirs,
+        saved: Array.isArray(local) ? null : saved,
+        today,
+      },
+      rows,
+    ),
   }
 }
