@@ -29,7 +29,7 @@ rules:
   - id: travel-and-dining
     match: { categories: [travel, transit, dining] }
     rate: 6
-    note: "Chase's whole travel category, including rideshare, trains, buses, tolls and parking. Dining includes takeout and eligible delivery services. Bakeries, caterers, meal kit delivery and gift card sellers don't count as dining."
+    note: 'Chase''s whole travel category, including rideshare, trains, buses, tolls and parking. Dining includes takeout and eligible delivery services. Bakeries, caterers, meal kit delivery and gift card sellers don''t count as dining. Chase excludes "on-board cruise line goods and services" from its travel category.'
 milestones:
   - id: spend-15k
     spend: 15000
@@ -142,6 +142,9 @@ evidence:
   - rule: ihg-hotels
     url: https://creditcards.chase.com/travel-credit-cards/ihg-rewards-club/premier-select
     quote: 'You will only receive the accelerated earn of 12 points for each $1 spent from this credit card program.'
+  - rule: travel-and-dining
+    url: https://www.chase.com/personal/credit-cards/rewards-category-faq
+    quote: 'on-board cruise line goods and services'
   - rule: travel-and-dining
     url: https://creditcards.chase.com/travel-credit-cards/ihg-rewards-club/premier-select
     quote: 'Earn 6X points on dining and all other travel, including rideshare.'
