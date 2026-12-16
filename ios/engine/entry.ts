@@ -9169,7 +9169,10 @@ export function widgets(request: { wallet?: unknown; today?: string }): {
   const c = loaded()
   const today = request.today ?? localToday()
   const raw = walletOf(request.wallet)
-  if (raw === null || raw.cards.length === 0)
+  if (
+    raw === null ||
+    !raw.cards.some((held) => c.cards.some((card) => card.id === held.id))
+  )
     return {
       sheets: [],
       empty: {
@@ -9265,6 +9268,9 @@ export type Brief = {
 // A credit's lead as Siri says it: the rule, the card and the rate, without
 // each card's share of a pooled balance or the credit's fine print (Uber
 // Cash's terms), which the snippet and the answer still show.
+const withoutShares = (lead: string) =>
+  lead.replace(/ \([^()]* from [^()]*\)/g, '')
+
 function toSay(c: Catalog, lead: string): string {
   const fine = new Set(
     (c.perks?.checkout ?? []).flatMap(
@@ -9275,8 +9281,7 @@ function toSay(c: Catalog, lead: string): string {
           ?.note?.split(/(?<=[.!?])\s+/) ?? [],
     ),
   )
-  return lead
-    .replace(/ \([^()]* from [^()]*\)/g, '')
+  return withoutShares(lead)
     .split(/(?<=[.!?])\s+/)
     .filter((sentence) => !fine.has(sentence))
     .join(' ')
@@ -9298,9 +9303,13 @@ export function brief(request: {
       ? `for ${categoryTitleMid(c, m)}`
       : `at ${assumed === null ? a.title : m.resolvedName}`
   const pick = a.pick
+  const advisory =
+    pick === null
+      ? [a.verdict, ...a.callouts].filter(Boolean).join(' ') ||
+        'No card recommendation for this purchase.'
+      : null
   const spoken = (): string => {
-    if (pick === null)
-      return [a.verdict ?? NONE_OF_YOURS, ...a.callouts.slice(0, 1)].join(' ')
+    if (pick === null) return advisory ?? ''
     if (m.source === 'none' && (pick.bonusLead || a.lead)) {
       const use = a.lead
         ? toSay(c, a.lead)
@@ -9365,7 +9374,8 @@ export function brief(request: {
     detail: pick?.detail ?? null,
     reason:
       [
-        pick?.bonusLead ?? (a.lead ? toSay(c, a.lead) : null),
+        pick?.bonusLead ?? (a.lead ? withoutShares(a.lead) : null),
+        ...(pick?.siteLines ?? []),
         ...(pick?.conditions ?? []),
         ...(pick?.warnings ?? []),
         pick?.ends,
@@ -9379,8 +9389,8 @@ export function brief(request: {
         ? null
         : a.acceptsWhy.join(' '),
     note:
-      pick === null && a.verdict
-        ? [a.verdict, ...a.acceptsWhy].join(' ')
+      advisory !== null
+        ? advisory
         : m.source === 'none'
           ? unknownStoreTapText(m.input)
           : a.scope === 'every'

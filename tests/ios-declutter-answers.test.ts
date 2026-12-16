@@ -167,3 +167,44 @@ for (day, quarter) in [("2026-12-31", "Q4 2026"), ("2027-01-01", "Q1 2027")] {
   },
   90000,
 )
+
+test('configured widgets for a wallet containing only retired IDs show every-card details without a rate', () => {
+  const old = widgets({ today, wallet: { cards: [{ id: 'retired-card' }] } })
+  expect(old).toEqual(widgets({ today }))
+})
+
+test('Siri keeps the checkout restriction and direct booking alternative on screen', () => {
+  const credit = brief({
+    today,
+    query: 'Uber Eats',
+    wallet: { cards: [{ id: 'amex-gold' }] },
+  })
+  expect(credit.reason).toContain(
+    'Only on U.S. rides and orders paid with an Amex card',
+  )
+  expect(credit.spoken).toContain('Pay with Amex Gold for 4% on anything over.')
+  const trip = brief({
+    today,
+    query: 'hotels',
+    wallet: {
+      cards: [
+        { id: 'capital-one-venture-x' },
+        { id: 'chase-sapphire-preferred' },
+      ],
+    },
+  })
+  expect(trip.reason).toContain(
+    'Booked direct or at the hotel: Chase Sapphire Preferred, 2%.',
+  )
+  expect(trip.spoken).toContain('At the hotel, Chase Sapphire Preferred, 2%.')
+})
+
+test('unranked rent shows and speaks its fee advisory for either scope', () => {
+  for (const held of [null, wallet]) {
+    const result = brief({ query: 'rent', today, wallet: held })
+    expect(result.scope).toBe(held ? 'Your cards' : 'Every card')
+    expect(result.note).toContain('usually costs a fee')
+    expect(result.spoken).toContain(result.note)
+    expect(result.spoken).not.toContain('None of your cards')
+  }
+})
