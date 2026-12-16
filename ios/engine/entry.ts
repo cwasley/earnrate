@@ -314,6 +314,7 @@ import {
 import { VALUATION_PROFILES } from '../../src/engine/profiles.ts'
 import {
   ABROAD,
+  answerWording,
   noCardText,
   noteOnly,
   placedPurchase,
@@ -1331,6 +1332,7 @@ export type Answer = {
     narrowName: string // where name can't fit on the drawn card
     detail: string
     reason: string
+    compact: ReturnType<typeof compactPick>
     ends: string | null // "This rate runs through Dec 31", for a rotating or promotional rate
     // The pick's travel site, as `AnswerRow.site`.
     site: string | null
@@ -1760,6 +1762,87 @@ const ANSWER_LABELS = {
 // Must stay a piece of EVERY_CARD_NOTE: the app finds it there to tint it.
 const EVERY_CARD_ADD = 'Add yours in My wallet'
 
+function compactPick(
+  c: Catalog,
+  result: Parameters<typeof answerWording>[1],
+  winner: RankedCard | undefined,
+  country: string,
+) {
+  const { merchant } = result
+  if (
+    !winner ||
+    (winner.currency !== 'cash' && !('bonus' in result && result.bonus)) ||
+    country !== 'US' ||
+    merchant.category.split('.')[0] === 'travel' ||
+    merchant.bookedVia.length ||
+    merchant.bookedThrough ||
+    merchant.source === 'none' ||
+    merchant.source === 'llm' ||
+    winner.milestoneBonus ||
+    winner.credit ||
+    winner.reminder ||
+    winner.brandOnly ||
+    result.taxNet ||
+    result.categoryNote ||
+    result.perks.length ||
+    result.protections.length ||
+    billFor(c, merchant) ||
+    ('decision' in result &&
+      (result.creditLead || result.balance || result.ifEnrolled.length))
+  )
+    return null
+
+  const wording = answerWording(c, result)
+  const conditions = visibleConditions(c, merchant, winner, wording)
+  if (conditions.length > 1 || conditions.some((line) => line.length > 120))
+    return null
+  const { title, rule, evidence, confidence, bonus } = wording.details
+  return {
+    explanation: { title, rule, evidence, confidence, bonus },
+    conditions,
+    bonusLead: wording.welcomeBonus
+      ? [wording.welcomeBonus.lead, wording.welcomeBonus.alternativeConditions]
+          .filter(Boolean)
+          .join(' ')
+      : null,
+  }
+}
+
+function visibleConditions(
+  c: Catalog,
+  merchant: MerchantResolution,
+  winner: RankedCard,
+  wording: ReturnType<typeof answerWording>,
+) {
+  const rule = c.cards
+    .find((card) => card.id === winner.cardId)
+    ?.rules.find((rule) => rule.id === winner.matchedRule)
+  const storeNamed =
+    merchant.merchantId !== null &&
+    rule?.named?.earning?.includes(merchant.merchantId)
+  const shown = new Set(winner.warnings)
+  if (rule?.valid_to) shown.add(`Through ${shortDate(rule.valid_to)}.`)
+  const note = rule?.note
+  if (
+    storeNamed &&
+    rule?.named?.not_earning?.length &&
+    rule.exclude?.categories?.length &&
+    note &&
+    wording.details.rule.some((line) => line.includes(note))
+  )
+    shown.add(note)
+  return [
+    ...new Set([
+      ...wording.conditions,
+      ...wording.details.assumptions.filter(
+        (line) =>
+          line.startsWith('Assumes an online') ||
+          line.startsWith('Assumes an in-store'),
+      ),
+    ]),
+  ].filter((line) => !shown.has(line))
+}
+
 // One store or category, from the saved cards or from every card. With no
 // cards saved, it's every card; that's a whole answer, never a prompt.
 export function answer(request: {
@@ -1968,6 +2051,7 @@ export function answer(request: {
                         top.earned,
                         top.credit ?? null,
                       )),
+              compact: compactPick(c, rec, top, purchase.country),
               reason:
                 lead && top.credit
                   ? creditLeadLine(top.credit)
@@ -2101,6 +2185,7 @@ export function answer(request: {
             detail:
               r.taxNet?.headline ??
               answerDetail(first.effectiveReturnPct, first.earned, null),
+            compact: compactPick(c, r, first, purchase.country),
             reason: shortReason(first, today),
             ends: endsLine(first.cardId, first.matchedRule),
             site: first.reminder ?? null,

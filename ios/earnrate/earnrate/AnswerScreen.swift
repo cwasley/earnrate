@@ -229,6 +229,9 @@ private struct AnswerList: View {
     var body: some View {
         List {
             Section {
+                if let explanation = answer.pick?.compact?.explanation {
+                    AnswerExplanation(explanation: explanation, assumptions: answer.assumes)
+                }
                 if answer.canChooseScope {
                     Picker("Which cards", selection: $scope) {
                         Text(answer.labels.yours).tag(Scope.yours)
@@ -428,7 +431,7 @@ private struct AnswerList: View {
                 .surfaceRows()
             }
 
-            if !answer.assumes.isEmpty {
+            if answer.pick?.compact?.explanation == nil && !answer.assumes.isEmpty {
                 Section {
                     AssumesDisclosure(title: answer.assumesTitle, lines: answer.assumes)
                 }
@@ -609,6 +612,24 @@ private struct MemberRowView: View {
 }
 
 
+private struct AnswerExplanation: View {
+    let explanation: Answer.Explanation
+    let assumptions: [String]
+
+    var body: some View {
+        DisclosureGroup(explanation.title) {
+            let lines = explanation.rule + assumptions + [explanation.bonus, explanation.confidence].compactMap { $0 }
+            ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
+                Text(line).font(.footnote)
+            }
+            if let evidence = explanation.evidence {
+                Link(evidence.quote, destination: evidence.url)
+                    .font(.footnote)
+            }
+        }
+    }
+}
+
 // The words under the pick: what to use, the rate big, and why.
 private struct PickText: View {
     let pick: Answer.Pick
@@ -624,7 +645,7 @@ private struct PickText: View {
 
     var body: some View {
         VStack(spacing: 4) {
-            Text(pick.label)
+            Text(pick.compact?.bonusLead == nil ? pick.label : "For the welcome bonus")
                 .font(.footnote.weight(.bold))
                 .textCase(.uppercase)
                 .tracking(1.2)
@@ -635,13 +656,18 @@ private struct PickText: View {
             WholeWords(pick.detail)
                 .font(.figure(.largeTitle))
                 .foregroundStyle(pick.detail.isCost ? Color.caution : Color.primary)
-            Text(pick.reason)
-                .font(.subheadline)
-                .foregroundStyle(Color.inkSecondary)
+            if pick.compact == nil {
+                Text(pick.reason)
+                    .font(.subheadline)
+                    .foregroundStyle(Color.inkSecondary)
+            }
             if let site = pick.site {
                 Text(site)
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(Color.primary)
+            }
+            ForEach(pick.compact?.conditions ?? [], id: \.self) { condition in
+                Text(condition).font(.subheadline).foregroundStyle(Color.primary)
             }
             ForEach(pick.siteLines, id: \.self) { line in
                 Text(line)
@@ -653,7 +679,7 @@ private struct PickText: View {
                     .font(.footnote)
                     .foregroundStyle(Color.inkSecondary)
             }
-            if let because = pick.because {
+            if let because = pick.compact?.bonusLead ?? pick.because {
                 Text(because)
                     .font(.footnote)
                     .foregroundStyle(Color.primary)

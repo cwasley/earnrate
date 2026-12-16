@@ -2773,6 +2773,10 @@ export function answerWording(
       : null
   const alternative = bonus && regular && regular !== winner ? regular : null
   const fallback = alternative && rowWording(catalog, merchant, alternative)
+  const bonusAlternative =
+    alternative && fallback?.conditions.length
+      ? `${alternative.checkoutLabel ?? shortCardName(alternative.cardName)}: ${fallback.conditions.join(' ')}`
+      : null
   const figure =
     answer.taxNet?.headline ??
     (winner && !rec?.creditLead && !rec?.balance
@@ -2787,14 +2791,15 @@ export function answerWording(
           : 'Every card',
     figure,
     conditions,
+    welcomeBonus: bonus
+      ? { lead: bonus.lead, alternativeConditions: bonusAlternative }
+      : null,
     compact: [
       ...new Set(
         [
           rec?.creditLead?.text ?? rec?.balance?.text,
           bonus?.lead,
-          alternative &&
-            fallback?.conditions.length &&
-            `${alternative.checkoutLabel ?? shortCardName(alternative.cardName)}: ${fallback.conditions.join(' ')}`,
+          bonusAlternative,
           answer.taxNet?.headline,
           rec?.noneSpendable,
           merchant.source === 'llm' &&

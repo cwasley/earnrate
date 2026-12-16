@@ -431,6 +431,17 @@ struct ProtectionRow: Decodable, Identifiable, Hashable {
 }
 
 struct Answer: Decodable {
+    struct Explanation: Decodable {
+        struct Evidence: Decodable {
+            let quote: String
+            let url: URL
+        }
+        let title: String
+        let rule: [String]
+        let evidence: Evidence?
+        let confidence: String?
+        let bonus: String?
+    }
     struct Pick: Decodable {
         let cardId: String
         let label: String
@@ -448,6 +459,12 @@ struct Answer: Decodable {
         let because: String?
         let warnings: [String]
         let art: CardArt
+        struct Compact: Decodable {
+            let explanation: Explanation
+            let conditions: [String]
+            let bonusLead: String?
+        }
+        let compact: Compact?
         let beatsEveryday: Bool
     }
 
