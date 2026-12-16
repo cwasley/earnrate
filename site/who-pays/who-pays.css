@@ -249,14 +249,6 @@ summary b {
   gap: 0.35rem;
   margin: 0.75rem 0;
 }
-.category select {
-  font: inherit;
-  min-height: 44px;
-  width: 100%;
-  color: var(--ink);
-  background-color: var(--panel);
-  border-radius: 0.6rem;
-}
 
 @media (max-width: 24rem) {
   header {

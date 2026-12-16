@@ -1,5 +1,5 @@
 import { render } from 'preact'
-import { useMemo, useState } from 'preact/hooks'
+import { useMemo, useRef, useState } from 'preact/hooks'
 import { catalog } from 'virtual:catalog'
 import { localToday } from '../../src/engine/periods.ts'
 import {
@@ -23,6 +23,7 @@ function Reader({ link }: { link: Link }) {
   const [query, setQuery] = useState('')
   const [draft, setDraft] = useState('')
   const [category, setCategory] = useState<string | null>(null)
+  const categoryPicker = useRef<HTMLDetailsElement>(null)
   const [amount, setAmount] = useState('')
   const [badAmount, setBadAmount] = useState(false)
   const problem = badAmount
@@ -42,6 +43,14 @@ function Reader({ link }: { link: Link }) {
     setCategory(null)
     setDraft(text)
     setQuery(text)
+  }
+  function chooseCategory(id: string | null) {
+    setCategory(id)
+    const picker = categoryPicker.current
+    if (picker) {
+      picker.open = false
+      picker.querySelector('summary')?.focus()
+    }
   }
   const broken = link && !link.ok && !friend.length
   return (
@@ -139,20 +148,33 @@ function Reader({ link }: { link: Link }) {
       <h2>Your cards for this bill</h2>
       <Picker side="you" ids={mine} change={setMine} />
       {result && (result.needsCategory || category) && (
-        <label class="category">
-          What kind of purchase is this?
-          <select
-            value={category ?? ''}
-            onChange={(e) => setCategory(e.currentTarget.value || null)}
-          >
-            <option value="">Choose a category</option>
-            {catalog.categories.map((kind) => (
-              <option key={kind.id} value={kind.id}>
-                {kind.name}
-              </option>
-            ))}
-          </select>
-        </label>
+        <div class="category">
+          <span id="category-question">What kind of purchase is this?</span>
+          <details class="picker" ref={categoryPicker}>
+            <summary aria-labelledby="category-question category-choice">
+              <span id="category-choice">
+                {catalog.categories.find((kind) => kind.id === category)
+                  ?.name ?? 'Choose a category'}
+              </span>
+            </summary>
+            <div class="products">
+              {category && (
+                <button onClick={() => chooseCategory(null)}>
+                  Clear category
+                </button>
+              )}
+              {catalog.categories.map((kind) => (
+                <button
+                  key={kind.id}
+                  aria-pressed={category === kind.id}
+                  onClick={() => chooseCategory(kind.id)}
+                >
+                  {kind.name}
+                </button>
+              ))}
+            </div>
+          </details>
+        </div>
       )}
       <p class="sr-only" role="status" aria-atomic="true">
         {result &&
