@@ -18,6 +18,10 @@ nonisolated struct WidgetSnapshot: Codable {
         // The site without its issuer ("Travel"), for a line where the card's
         // name and the whole site don't fit. Optional like `via`.
         let viaShort: String?
+        var conditions: [String]? = nil
+        var context: String? = nil
+        var detailsLabel: String { "\(label) details" }
+        var mayShowRate: Bool { conditions?.isEmpty == true && via == nil }
         let art: CardArt?
         var id: String { label }
     }
@@ -54,6 +58,17 @@ nonisolated struct WidgetSnapshot: Codable {
     struct Empty: Codable, Hashable {
         let text: String
         let short: String
+        var queries: [String: String]? = nil
+
+        func details(for label: String?, at date: Date) -> Row? {
+            guard let label, let query = queries?[label] else { return nil }
+            let calendar = Calendar(identifier: .gregorian)
+            let month = calendar.component(.month, from: date)
+            let year = calendar.component(.year, from: date)
+            return Row(label: label, query: query, name: "", rate: "", line: "", short: nil,
+                       shortLine: nil, via: nil, viaShort: nil,
+                       context: "Q\((month - 1) / 3 + 1) \(year) · Every card", art: nil)
+        }
     }
 
     let sheets: [Sheet]

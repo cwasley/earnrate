@@ -120,6 +120,7 @@ import {
   type TripPlan,
 } from '../../src/engine/trip.ts'
 import {
+  sheetWording,
   catalogCheatSheet,
   cheatSheet,
   EVERYDAY_PURCHASES,
@@ -9061,6 +9062,8 @@ export type WidgetRow = {
   // "Sapphire Preferred" for Chase Sapphire Preferred.
   short: string
   shortLine: string
+  context: string
+  conditions: string[]
   // The travel site the rate needs, for "5% · Chase Travel"; null when none.
   via: string | null
   // The site without its issuer's name ("Travel"), for where the card's
@@ -9144,7 +9147,11 @@ function siteBeside(shown: string, site: string | null): string | null {
 }
 
 // What the widgets say with no cards saved, in full and for the Lock Screen.
-export type WidgetEmpty = { text: string; short: string }
+export type WidgetEmpty = {
+  text: string
+  short: string
+  queries?: Record<string, string>
+}
 const WIDGET_EMPTY: WidgetEmpty = {
   text: 'Add your cards in earnrate to see your cheat sheet here.',
   short: 'Add your cards in earnrate',
@@ -9165,7 +9172,12 @@ export function widgets(request: { wallet?: unknown; today?: string }): {
   if (raw === null || raw.cards.length === 0)
     return {
       sheets: [],
-      empty: WIDGET_EMPTY,
+      empty: {
+        ...WIDGET_EMPTY,
+        queries: Object.fromEntries(
+          EVERYDAY_PURCHASES.map((item) => [item.label, rowQuery(item)]),
+        ),
+      },
       purchases: catalogCheatSheet(c, today, {
         filters: ALL_PERSONAL_CARDS,
         memberships: [],
@@ -9175,15 +9187,16 @@ export function widgets(request: { wallet?: unknown; today?: string }): {
   const wallet = walletProblems(raw, c).length === 0 ? raw : null
   const { shortName } = names()
   const sheetFor = (from: string): WidgetSheet => {
-    const sheet = wallet
-      ? cheatSheet(c, wallet, from)
-      : catalogCheatSheet(c, from, {
-          filters: ALL_PERSONAL_CARDS,
-          memberships: effectiveMemberships(c, raw.memberships, [
-            ...heldIds(raw),
-          ]),
-          valuations: raw.valuations,
-        })
+    const wording = wallet && sheetWording(c, wallet, from)
+    const sheet =
+      wording?.sheet ??
+      catalogCheatSheet(c, from, {
+        filters: ALL_PERSONAL_CARDS,
+        memberships: effectiveMemberships(c, raw.memberships, [
+          ...heldIds(raw),
+        ]),
+        valuations: raw.valuations,
+      })
     return {
       from,
       until: currentPeriodEnd('quarter', from, null) ?? from,
@@ -9209,6 +9222,10 @@ export function widgets(request: { wallet?: unknown; today?: string }): {
           rate,
           line: `${row.label} · ${withRate(name, said)}`,
           short,
+          context: `${sheet.quarter} · ${wallet ? ANSWER_LABELS.yours : ANSWER_LABELS.every}`,
+          conditions:
+            wording?.rows[i]?.conditions ??
+            [row.note].filter((line): line is string => !!line),
           shortLine: `${row.label} · ${withRate(short, said)}`,
           via: row.via ?? null,
           viaShort:

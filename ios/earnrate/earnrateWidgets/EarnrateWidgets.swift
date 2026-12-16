@@ -124,9 +124,19 @@ struct PurchaseProvider: AppIntentTimelineProvider {
     func timeline(for configuration: PurchaseChoice, in context: Context) async -> Timeline<PurchaseEntry> {
         let (entries, policy) = SheetTimeline.entries()
         let label = configuration.purchase?.id
-        return Timeline(entries: entries.map { entry in
-            PurchaseEntry(date: entry.date, row: entry.sheet?.row(for: label), empty: entry.empty)
-        }, policy: policy)
+        let purchases = entries.map { entry in
+            let row = entry.sheet?.row(for: label) ?? entry.empty?.details(for: label, at: entry.date)
+            return PurchaseEntry(date: entry.date, row: row, empty: entry.empty)
+        }
+        if let first = purchases.first, first.empty != nil, first.row != nil {
+            let calendar = Calendar(identifier: .gregorian)
+            let month = calendar.component(.month, from: first.date)
+            if let start = calendar.dateInterval(of: .month, for: first.date)?.start,
+               let next = calendar.date(byAdding: .month, value: 3 - (month - 1) % 3, to: start) {
+                return Timeline(entries: purchases, policy: .after(next))
+            }
+        }
+        return Timeline(entries: purchases, policy: policy)
     }
 }
 

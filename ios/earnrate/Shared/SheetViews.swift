@@ -38,15 +38,18 @@ struct CheatSheetView: View {
 
     // The quarter and the first few purchases; a tap opens the cheat sheet.
     private func small(_ sheet: WidgetSnapshot.Sheet) -> some View {
-        VStack(alignment: .leading, spacing: 5) {
+        let rows = earning(sheet)
+        let featured = rows.first.flatMap { $0.mayShowRate ? nil : $0 }
+        let visible = featured.map { [$0] } ?? Array(rows.filter(\.mayShowRate).prefix(shown >= .xLarge ? 2 : 3))
+        return VStack(alignment: .leading, spacing: 5) {
             SheetHeading(sheet: sheet, compact: true)
-            ForEach(earning(sheet).prefix(shown.isAccessibilitySize ? 1 : shown >= .xLarge ? 2 : 3)) { row in
+            ForEach(visible) { row in
                 SheetRow(row: row, compact: true)
             }
             Spacer(minLength: 0)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .widgetURL(AppLink.sheet.url)
+        .widgetURL(featured?.query.map { AppLink.answer($0).url } ?? AppLink.sheet.url)
     }
 
     // The pocket card: six purchases in two columns, each opening its answer.
@@ -83,28 +86,13 @@ private struct SheetHeading: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            if compact {
-                // The wordmark gives way whole to the quarter where both
-                // don't fit. Fixed alternatives only (see WordFitName).
-                ViewThatFits(in: .horizontal) {
-                    HStack(alignment: .firstTextBaseline, spacing: 6) {
-                        quarter.fixedSize()
-                        Spacer(minLength: 4)
-                        wordmark.fixedSize()
-                    }
-                    quarter.fixedSize()
-                }
-            } else {
-                full
+            ViewThatFits(in: .horizontal) {
+                heading(quarter: "\(sheet.quarter) · \(sheet.scope)", mark: !compact)
+                Text("\(sheet.quarter) · \(sheet.scope)")
+                    .font(.caption2.weight(.semibold))
             }
             TearLine()
         }
-    }
-
-    private var quarter: some View {
-        Text(sheet.quarter)
-            .font(.caption2.weight(.bold))
-            .foregroundStyle(Color("AccentColor"))
     }
 
     private var wordmark: some View {
@@ -112,19 +100,6 @@ private struct SheetHeading: View {
             .font(.system(.caption2, design: .rounded, weight: .bold))
             .foregroundStyle(Color("AccentColor"))
             .accessibilityHidden(true)
-    }
-
-    // Gives way whole, never cut inside a word: the scope, then the
-    // wordmark, then the quarter.
-    private var full: some View {
-        ViewThatFits(in: .horizontal) {
-            heading(quarter: "\(sheet.quarter) · \(sheet.scope)", mark: true)
-            heading(quarter: sheet.quarter, mark: true)
-            heading(quarter: sheet.quarter, mark: false)
-            Text(sheet.title)
-                .font(.subheadline.bold())
-                .lineLimit(1)
-        }
     }
 
     private func heading(quarter: String, mark: Bool) -> some View {
@@ -150,11 +125,46 @@ extension String {
 
 // "Groceries ···· 4%" with the card under it, as on the pocket card. A row
 // no card earns on (Costco without a Visa) has no figure, so no dots.
+private struct ConditionalWidgetRow: View {
+    let row: WidgetSnapshot.Row
+
+    var body: some View {
+        if let conditions = row.conditions, !conditions.isEmpty {
+            ViewThatFits {
+                VStack(alignment: .leading) {
+                    Text("\(row.label) · \(row.rate)").font(.caption.bold())
+                    Text(row.short ?? row.name)
+                    Text(conditions.joined(separator: " "))
+                }
+                .font(.caption2)
+                .fixedSize()
+                details
+            }
+            .accessibilityElement(children: .combine)
+        } else {
+            details
+        }
+    }
+
+    private var details: some View {
+        Text(row.detailsLabel)
+            .font(.caption.weight(.semibold))
+    }
+}
+
 private struct SheetRow: View {
     let row: WidgetSnapshot.Row
     let compact: Bool
 
     var body: some View {
+        if row.mayShowRate {
+            ordinary
+        } else {
+            ConditionalWidgetRow(row: row)
+        }
+    }
+
+    private var ordinary: some View {
         VStack(alignment: .leading, spacing: 1) {
             if row.rate.isEmpty {
                 label
@@ -313,28 +323,6 @@ private struct WaitingView: View {
     }
 }
 
-// The inline widget's line, longest first: with the travel site, without
-// it, the short name, then the short line a word at a time ("Dining ·
-// Gold 4%…"), and last the purchase alone, so iOS never cuts inside a word.
-enum InlineLines {
-    static func of(_ row: WidgetSnapshot.Row) -> [String] {
-        let short = row.shortLine ?? row.line
-        let via = row.via.map { " · \($0)" } ?? ""
-        let site = (row.viaShort ?? row.via).map { " · \($0)" } ?? ""
-        var lines = [row.line + via, short + via, short + site, row.line, short]
-        let words = short.split(separator: " ").map(String.init)
-        let floor = row.label.split(separator: " ").count + 1
-        if words.count > floor + 1 {
-            for n in stride(from: words.count - 1, to: floor, by: -1) {
-                lines.append(words.prefix(n).joined(separator: " ") + "…")
-            }
-        }
-        lines.append(row.label)
-        var seen = Set<String>()
-        return lines.filter { seen.insert($0).inserted }
-    }
-}
-
 // One purchase on the Lock Screen: "Groceries 4%" over the card, or in one
 // line beside the clock.
 struct PurchaseView: View {
@@ -347,39 +335,26 @@ struct PurchaseView: View {
             if let row {
                 switch family {
                 case .accessoryInline:
-                    // Fixed children only (see WordFitName).
-                    let lines = InlineLines.of(row)
-                    let slot = { (i: Int) in lines[min(i, lines.count - 1)] }
+                    let prefix = row.context.map { "\($0) · " } ?? ""
                     ViewThatFits(in: .horizontal) {
-                        Text(slot(0)).fixedSize(horizontal: true, vertical: false)
-                        Text(slot(1)).fixedSize(horizontal: true, vertical: false)
-                        Text(slot(2)).fixedSize(horizontal: true, vertical: false)
-                        Text(slot(3)).fixedSize(horizontal: true, vertical: false)
-                        Text(slot(4)).fixedSize(horizontal: true, vertical: false)
-                        Text(slot(5)).fixedSize(horizontal: true, vertical: false)
-                        Text(slot(6)).fixedSize(horizontal: true, vertical: false)
-                        Text(slot(7)).fixedSize(horizontal: true, vertical: false)
-                        Text(lines[lines.count - 1])
+                        Text(prefix + (row.mayShowRate ? row.line : row.detailsLabel)).fixedSize()
+                        Text(prefix + row.detailsLabel)
                     }
                 default:
                     VStack(alignment: .leading, spacing: 0) {
-                        HStack(alignment: .firstTextBaseline) {
-                            Text(row.label)
-                                .font(.headline)
-                                .widgetAccentable()
-                                .lineLimit(1)
-                            Spacer(minLength: 4)
-                            Text(row.rate)
-                                .font(.figure(.headline))
-                                .widgetAccentable()
-                                .fixedSize()
+                        if let context = row.context { Text(context).font(.caption2) }
+                        if row.mayShowRate {
+                            HStack(alignment: .firstTextBaseline) {
+                                Text(row.label).font(.headline).widgetAccentable().lineLimit(1)
+                                Spacer(minLength: 4)
+                                Text(row.rate).font(.figure(.headline)).widgetAccentable().fixedSize()
+                            }
+                            CardName(row: row).font(.body)
+                        } else {
+                            ConditionalWidgetRow(row: row)
                         }
-                        CardName(row: row)
-                            .font(.body)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    // As on the Home Screen: past the largest standard size
-                    // the purchase and rate were cut to a letter ("G… 6…").
                     .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                     .accessibilityElement(children: .combine)
                 }
