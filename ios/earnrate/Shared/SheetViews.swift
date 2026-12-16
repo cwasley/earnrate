@@ -84,10 +84,22 @@ private struct SheetHeading: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            ViewThatFits(in: .horizontal) {
-                heading(quarter: "\(sheet.quarter) · \(sheet.scope)", mark: !compact)
-                Text("\(sheet.quarter) · \(sheet.scope)")
-                    .font(.caption2.weight(.semibold))
+            if compact {
+                ViewThatFits(in: .horizontal) {
+                    Text("\(sheet.quarter) · \(sheet.scope)").fixedSize()
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(sheet.quarter)
+                        Text(sheet.scope)
+                    }
+                }
+                .font(.caption2.weight(.semibold))
+                .fixedSize(horizontal: false, vertical: true)
+            } else {
+                ViewThatFits(in: .horizontal) {
+                    heading(quarter: "\(sheet.quarter) · \(sheet.scope)", mark: true)
+                    Text("\(sheet.quarter) · \(sheet.scope)")
+                        .font(.caption2.weight(.semibold))
+                }
             }
             TearLine()
         }
