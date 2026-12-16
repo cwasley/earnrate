@@ -32,7 +32,7 @@ import {
   type PlaceKind,
 } from '../../site/app/place-kinds.ts'
 import { decodeSheet, RAN_OUT, ranOut } from '../../site/sheet/link.ts'
-import { passDiffers, PASS_VALUES_NOTE } from '../../site/app/pass-values.ts'
+import { passDiffers } from '../../site/app/pass-values.ts'
 import {
   ABROAD_LABEL,
   ABROAD_WORDS,
@@ -3499,7 +3499,7 @@ export type WalletHome = {
       label: string
       note: string
       failed: string
-      // Under the button, only when the wallet's point values change a row:
+      // Only when the wallet's point values change a row:
       // the pass counts points at earnrate's usual values.
       values: string | null
     }
@@ -3809,7 +3809,9 @@ export function walletHome(request: {
         label: 'Add to Apple Wallet',
         note: PASS_NOTE_IN_APP,
         failed: PASS_FAILED,
-        values: passDiffers(c, wallet, today) ? PASS_VALUES_NOTE : null,
+        values: passDiffers(c, wallet, today)
+          ? "The pass uses earnrate's default point values, so results may differ."
+          : null,
       },
       rows: sheetRows(c, sheet),
       brandOnly: sheet.brandOnly,
