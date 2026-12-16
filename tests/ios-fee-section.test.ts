@@ -96,14 +96,24 @@ describe("the card page's fee section", () => {
     expect(seen.size).toBe(6)
   })
 
-  test('the screen is the engine\'s view, with only the legend, what it earns, the fee, VoiceOver\'s words, "and N more", "Show fewer" and the tiles added', () => {
+  test("the screen is the engine's view, with presentation fields added", () => {
     const basis = sure(
       cardFeeCheck({ id: RESERVE, wallet: example, today }).basis,
     )
     for (const level of ['rarely', 'few', 'often'] as const) {
       const v = feeCheckView({ basis, level })
-      const { legend, earns, feeLegend, spoken, more, fewer, marks, ...rest } =
-        v
+      const {
+        display,
+        legend,
+        earns,
+        feeLegend,
+        spoken,
+        more,
+        fewer,
+        marks,
+        ...rest
+      } = v
+      expect(display.basis).toContain('typical month')
       expect(rest).toEqual(engineView(basis, { level }))
       expect(legend.map((x) => dollars(x.value))).toEqual([
         ...v.parts.map((p) => p.value),
@@ -166,6 +176,13 @@ describe('credits', () => {
     const basis = sure(s.basis)
     const off = feeCheckView({ basis })
     const on = feeCheckView({ basis, picked: ['instacart'] })
+    expect(off.display.warnings).toEqual([
+      'Instacart credit excluded. Instacart+ costs extra after the trial.',
+    ])
+    expect(on.display.warnings).toEqual([
+      'Assumes you use the selected credits.',
+      'Instacart credit included. Instacart+ costs extra after the trial.',
+    ])
     expect(on.covered - off.covered).toBe(120)
     expect(on.marks?.tiles[0]).toMatchObject({
       answer: 'used',
@@ -285,6 +302,7 @@ describe('a held card', () => {
   test('a held card with credits not yet marked says what they would make it, without the ask, and a card not held does not', () => {
     const held = sure(cardFeeCheck({ id: GOLD, wallet: example, today }).view)
     expect(held.result).toBe('$116 short')
+    expect(held.display.scenario).toBe('$308 ahead if you use $424 in credits.')
     expect(held.ifMarkedLine).toBe(
       'Counting its $424 in credits, it would be $308 ahead.',
     )

@@ -2086,6 +2086,13 @@ struct FeeCheckScreen: Decodable, Equatable {
         let summary: String
     }
 
+    struct Display: Decodable, Equatable {
+        let scenario: String?
+        let basis: String?
+        let warnings: [String]
+    }
+
+    let display: Display
     let headline: String
     let result: String
     let resultNote: String
