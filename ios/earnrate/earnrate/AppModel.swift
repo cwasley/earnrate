@@ -14,6 +14,44 @@ enum AppTab: Hashable {
     case cards
 }
 
+@Observable final class BillSelections {
+    var committed: [BillPick]
+    private var pending: [BillPick]?
+    var picks: [BillPick] { pending ?? committed }
+
+    init(_ picks: [BillPick]) {
+        committed = picks
+    }
+
+    func set(_ next: [BillPick], writer: PurchaseCommit, save: @escaping ([BillPick]) -> Void) {
+        guard next != picks else { return }
+        let queued = pending != nil
+        pending = next
+        guard !queued else { return }
+        let before = committed
+        writer.editSettings { [weak self] in
+            guard let self, let pending else { return }
+            self.pending = nil
+            // A restore can replace unrelated picks while the binding is waiting.
+            var merged = pending
+            if committed != before {
+                let removed = Set(before.map(\.key)).subtracting(pending.map(\.key))
+                merged = committed.filter { !removed.contains($0.key) }
+                for pick in pending where !before.contains(pick) {
+                    if let index = merged.firstIndex(where: { $0.key == pick.key }) {
+                        merged[index] = pick
+                    } else {
+                        merged.append(pick)
+                    }
+                }
+            }
+            guard committed != merged else { return }
+            committed = merged
+            save(merged)
+        }
+    }
+}
+
 // The app's engine and the wallet saved on this phone. The wallet never
 // reaches earnrate (its only copy elsewhere is in the person's own iCloud,
 // WalletCopy.swift), and there are no analytics: the app asks earnrate.dev
@@ -1352,15 +1390,13 @@ enum AppTab: Hashable {
     // Bills: the bills tapped and their amounts are kept in this app's own
     // storage and only ever go to the engine on this phone. Every card is
     // ranked for each bill, so it's worked out on the second engine.
-    private(set) var billPicks: [BillPick] = AppModel.loadBillPicks()
+    private let billSelections = BillSelections(AppModel.loadBillPicks())
+    var billPicks: [BillPick] { billSelections.picks }
 
     func setBillPicks(_ picks: [BillPick]) {
-        purchases.editSettings { [weak self] in
-            guard let self else { return }
-            guard picks != billPicks else { return }
-            billPicks = picks
-            Self.save(picks, Self.billPicksKey)
-            walletCopyChanged()
+        billSelections.set(picks, writer: purchases) { [weak self] committed in
+            Self.save(committed, Self.billPicksKey)
+            self?.walletCopyChanged()
         }
     }
 
@@ -1764,7 +1800,7 @@ enum AppTab: Hashable {
 
     private func copyFields() -> [String: Any] {
         var fields: [String: Any] = [
-            "bills": billPicks.map { ["key": $0.key, "monthly": $0.monthly.map { $0 as Any } ?? NSNull()] },
+            "bills": billSelections.committed.map { ["key": $0.key, "monthly": $0.monthly.map { $0 as Any } ?? NSNull()] },
         ]
         if let feeAgainst { fields["against"] = feeAgainst }
         return fields
@@ -1852,7 +1888,7 @@ enum AppTab: Hashable {
     }
 
     private var copySettings: PurchaseCommit.Settings {
-        .init(spending: spending, bills: billPicks, against: feeAgainst)
+        .init(spending: spending, bills: billSelections.committed, against: feeAgainst)
     }
 
     private func restoreCopy(_ settings: PurchaseCommit.Settings) throws {
@@ -1868,7 +1904,7 @@ enum AppTab: Hashable {
         defaults.set(true, forKey: Self.welcomedKey)
         guard defaults.synchronize() else { throw SpendFailure.failed }
         spending = settings.spending
-        billPicks = settings.bills
+        billSelections.committed = settings.bills
         feeAgainst = settings.against
         walletCopyChanged()
     }

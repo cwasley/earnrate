@@ -370,8 +370,49 @@ enum SpendStoreChecks {
         let extra = try gate.waiting()
         precondition(last == other && extra.count == 1 && extra[0].id != concurrent.tap.id)
         try await travel(root, engine: engine)
+        try await deferredBills(root, engine: engine)
         try await settingsAndInstall(root, engine: engine)
         try await notificationClaims(root, engine: engine)
+    }
+
+    private static func deferredBills(_ root: URL, engine: Engine) async throws {
+        let first = BillPick(key: "first", monthly: nil)
+        let second = BillPick(key: "second", monthly: nil)
+        let other = BillPick(key: "other", monthly: 25)
+        let restored = BillPick(key: "restored", monthly: 30)
+        let phone = try Fixture(root, engine)
+        let bills = BillSelections([other])
+        let writer = PurchaseCommit(files: phone.store.files, unlocked: { phone.unlocked },
+            settings: { .init(spending: [:], bills: bills.committed, against: nil) },
+            apply: { bills.committed = $0.bills }, publish: { _, _ in })
+        var saves: [[BillPick]] = []
+        func select(_ pick: BillPick) {
+            bills.set(bills.picks + [pick], writer: writer) { saves.append($0) }
+        }
+        try await writer.access { _ in
+            select(first)
+            await Task.yield()
+            select(second)
+            precondition(bills.picks == [other, first, second] && bills.committed == [other] && saves.isEmpty)
+        }
+        try await writer.access { _ in
+            precondition(saves.last == [other, first, second] && bills.picks == bills.committed)
+        }
+        writer.interrupt = { if $0 == .settings && !$1 { throw SpendFailure.failed } }
+        try await rejects(.failed) {
+            _ = try await writer.change(engine: engine, today: today) { draft in
+                draft.restore = .init(before: .init(spending: [:], bills: bills.committed, against: nil),
+                                      after: .init(spending: [:], bills: [restored, first, second], against: nil))
+            }
+        }
+        writer.interrupt = nil
+        bills.set(bills.picks.filter { $0.key != first.key }, writer: writer) { saves.append($0) }
+        let changed = BillPick(key: second.key, monthly: 45)
+        bills.set(bills.picks.map { $0.key == second.key ? changed : $0 }, writer: writer) { saves.append($0) }
+        precondition(bills.committed == [other, first, second] && bills.picks == [other, changed])
+        try await writer.access { _ in
+            precondition(saves.last == [restored, changed] && bills.picks == bills.committed)
+        }
     }
 
     private static func settingsAndInstall(_ root: URL, engine: Engine) async throws {
