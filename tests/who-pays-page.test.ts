@@ -309,3 +309,24 @@ test('preview fails closed when a private asset has a missing or weakened policy
     )
   }
 })
+
+test('preview leaves a directly served HTML reader free of injected markup', async () => {
+  const response = await preview.fetch(
+    new Request('https://reader.invalid/who-pays.html'),
+    { ASSETS: { fetch: () => Promise.resolve(new Response(html)) } },
+  )
+  expect(await response.text()).toBe(html)
+  expect(response.headers.get('content-security-policy')).toBe(
+    policy + "; frame-ancestors 'none'",
+  )
+  expect(response.headers.get('cache-control')).toContain('no-transform')
+})
+
+test('the privacy page explains who can read a copy without distributing the reader', () => {
+  const privacy = readFileSync(path.join(ROOT, 'site/privacy.html'), 'utf8')
+  const section = privacy.split('<h3 id="who-pays">')[1]?.split('<h3')[0]
+  expect(section).toContain('software that handles the full URL')
+  expect(section).toContain('cannot be revoked')
+  expect(section).toContain('Forget removes')
+  expect(privacy).not.toMatch(/href=["'][^"']*\/who-pays/)
+})

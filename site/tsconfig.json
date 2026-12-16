@@ -13,6 +13,7 @@
     "bills",
     "check-selectors.ts",
     "check-statement.ts",
+    "check-who-pays.ts",
     "rate",
     "sheet",
     "statement",
