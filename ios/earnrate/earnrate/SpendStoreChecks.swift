@@ -191,6 +191,8 @@ enum SpendStoreChecks {
         try await rejects(.failed) { _ = try await store.prepare(today: today) }
 
         try await recoveryChecks(root, engine: engine)
+        try await tapChecks(root, engine: engine)
+        try await attributionChecks(root, engine: engine)
     }
 
     private final class Fixture {
@@ -631,6 +633,218 @@ enum SpendStoreChecks {
                 precondition(saved.noteClaims?.isEmpty == true)
             }
         }
+    }
+
+    private static func tapChecks(_ root: URL, engine: Engine) async throws {
+        let phone = try Fixture(root, engine)
+        let writer = phone.launch()
+        let cards = Data(#"{"cards":[{"id":"apple-card"},{"id":"amex-gold"},{"id":"chase-sapphire-preferred","bonus":{"opened":"2026-11-01","spent":200}}]}"#.utf8)
+        try writer.wallet.save(cards)
+        var day = "2026-11-30"
+        var alerts: [UUID] = []
+        let log = ApplePayLog(writer: writer, clock: { Day.date(day)! }) { id, _ in
+            alerts.append(id)
+            return true
+        }
+        func saved() throws -> ApplePayLog.Saved { try phone.store.read().saved }
+        func newest() throws -> PurchaseEntry {
+            guard let row = try saved().entries.first else { throw SpendFailure.failed }
+            return row
+        }
+        func enqueue(_ merchant: String, _ card: String, capture: String = today, amount: Double? = 20) throws -> ApplePayLog.Tap {
+            let tap = ApplePayLog.Tap(id: UUID(), date: Day.date(capture)!, merchant: merchant, amount: amount,
+                                       abroad: false, card: card, capturedDay: capture)
+            _ = try writer.enqueue(tap)
+            return tap
+        }
+        func bonus() throws -> Int? {
+            let data = try writer.wallet.read()!
+            let wallet = try JSONSerialization.jsonObject(with: data) as? [String: Any]
+            let rows = wallet?["cards"] as? [[String: Any]]
+            return (rows?.last?["bonus"] as? [String: Any])?["spent"] as? Int
+        }
+
+        try FileManager.default.createDirectory(at: writer.files.url(.waiting), withIntermediateDirectories: false)
+        let refusal = await log.receive(merchant: "Target", amount: 10, card: "Apple Card")
+        precondition(refusal == "Couldn't save this purchase.")
+        try FileManager.default.removeItem(at: writer.files.url(.waiting))
+
+        let first = try enqueue("Target", "Apple Card")
+        await log.process()
+        let deferred = try writer.waiting()
+        let untouched = try writer.wallet.read()
+        precondition(deferred.first?.capturedDay == today && deferred.first?.generation == 0 && untouched == cards)
+        day = today
+        writer.interrupt = { if $0 == .acknowledge && !$1 { throw SpendFailure.failed } }
+        await log.process()
+        writer.interrupt = nil
+        await log.process()
+        _ = try writer.enqueue(first)
+        await log.process()
+        let initial = try saved()
+        let counted = try newest()
+        precondition(counted.id == first.id && counted.state == .nothing && counted.spending?.capturedDay == today)
+        precondition(initial.entries.count == 1 && counted.spending?.contribution?["spentCents"] == .integer(2000))
+        try await log.undo(counted)
+        try await rejects(.conflict) { try await log.undo(counted) }
+        let undone = try newest()
+        precondition(undone.state == .undone && undone.reversedWallet == false && undone.spending?.contribution == nil)
+        try await log.count(undone, on: "apple-card")
+        try await rejects(.conflict) { try await log.undo(counted) }
+        let replayed = try saved()
+        precondition(replayed.spending == initial.spending)
+        try await log.undo(newest())
+
+        _ = try enqueue("Zyxwv Qrst", "Fixture")
+        _ = try enqueue("Zyxwv Qrst", "Sapphire Preferred")
+        _ = try enqueue("Zyxwv Qrst", "Apple Card")
+        await log.process()
+        let questions = try saved().entries.prefix(3)
+        precondition(questions.map(\.state) == [.needsKind, .needsKind, .needsCard])
+        precondition(questions.first?.undo == nil && questions[1].undo != nil)
+        precondition(questions.first?.spending?.contribution?["kind"] == .string("unknown"))
+        precondition(questions[2].spending?.contribution == nil)
+        do {
+            try await log.assign(questions[2], to: "missing-card")
+            preconditionFailure("Assigned to a removed card")
+        } catch ApplePayLog.Refusal.engine {}
+        try await log.assign(questions[2], to: "amex-gold")
+        try await rejects(.conflict) { try await log.assign(questions[2], to: "apple-card") }
+        let assigned = try saved()
+        let before = try writer.wallet.read()
+        writer.interrupt = { if $0 == .journal && !$1 { throw SpendFailure.failed } }
+        try await rejects(.failed) { try await log.pickKind(questions[0], "grocery.supermarket") }
+        writer.interrupt = nil
+        let intact = try saved()
+        let same = try writer.wallet.read()
+        precondition(intact.entries == assigned.entries && before == same)
+        try await log.pickKind(questions[0], "grocery.supermarket")
+        let corrected = try saved().entries.prefix(3)
+        let progress = try bonus()
+        precondition(progress == 220 && corrected.map(\.id) == questions.map(\.id))
+        precondition(corrected.map(\.sequence) == questions.map(\.sequence) && Set(corrected.compactMap(\.sequence)).count == 3)
+        precondition(corrected.allSatisfy { $0.spending?.contribution?["kind"] == .string("grocery.supermarket") })
+        precondition(alerts.count == 2)
+        try await rejects(.conflict) { try await log.undo(questions[1]) }
+        for row in corrected { try await log.undo(row) }
+        let emptied = try saved()
+        let reversed = try bonus()
+        precondition(reversed == 200 && emptied.spending?.totals["monthly"] == .array([]))
+
+        _ = try enqueue("Zyxwv Third", "Sapphire Preferred")
+        await log.process()
+        try await log.undo(newest())
+        let provisional = try bonus()
+        precondition(provisional == 200)
+        _ = try enqueue("Joe’s Bar & Grill", "Gold Card")
+        _ = try enqueue("", "Gold Card")
+        _ = try enqueue("Target", "Gold Card", amount: nil)
+        _ = try enqueue("Target", "Other fixture")
+        await log.process()
+        try await log.notMine(newest())
+        let inactive = try saved().entries.prefix(4)
+        precondition(inactive.map(\.state) == [.notMine, .failed, .failed, .recorded])
+        precondition(inactive.prefix(3).allSatisfy { $0.spending?.contribution == nil })
+        precondition(inactive.last?.kindFrom == "guess")
+        try await log.count(inactive[0], on: "apple-card")
+        try await log.count(newest(), on: "amex-gold")
+
+        day = "2027-01-01"
+        let delayed = try enqueue("Whole Foods", "Gold Card", capture: "2026-12-31")
+        await log.process()
+        let year = try newest()
+        precondition(year.id == delayed.id && year.valuedDay == day && year.spending?.capturedDay == "2026-12-31")
+        precondition(year.undo?.contains("2027") == true)
+        day = "2029-01-01"
+        await log.process()
+        let expired = try newest()
+        precondition(expired.spending?.contribution == nil)
+        try await log.undo(expired)
+    }
+
+    private static func attributionChecks(_ root: URL, engine: Engine) async throws {
+        enum Edit: CaseIterable { case unrelated, removed, bonus, restore, cleared }
+        for edit in Edit.allCases {
+            let phone = try Fixture(root, engine)
+            let writer = phone.launch()
+            try writer.wallet.save(Data(#"{"cards":[{"id":"chase-sapphire-preferred","bonus":{"opened":"2026-11-01","spent":200}}]}"#.utf8))
+            let log = ApplePayLog(writer: writer, clock: { Day.date(today)! }) { _, _ in true }
+            _ = await log.receive(merchant: "Zyxwv Qrst", amount: 20, card: "Sapphire Preferred")
+            let snapshot = try phone.store.read()
+            let original = snapshot.saved.entries[0]
+            precondition(original.undo != nil && original.state == .needsKind)
+            let booked = try writer.wallet.read()!
+            func update(_ wallet: Data?) async throws {
+                try await writer.access { _ = try await writer.saveEdit(wallet, over: $0, engine: engine) }
+            }
+            switch edit {
+            case .removed:
+                try await update(nil)
+                try await update(booked)
+            case .bonus:
+                let changed = String(decoding: booked, as: UTF8.self).replacingOccurrences(of: "2026-11-01", with: "2026-11-02")
+                try await update(Data(changed.utf8))
+                try await update(booked)
+            case .restore:
+                try await phone.restore(writer, equal: true)
+            case .cleared:
+                var reset = snapshot.saved
+                reset.spending?.totals["generation"] = .integer(1)
+                reset.spending?.totals["clearedAtMs"] = .integer(Int(original.date.timeIntervalSince1970 * 1000))
+                reset.spending?.totals["monthly"] = .array([])
+                reset.spending?.totals["daily"] = .array([])
+                reset.entries[0].spending?.contribution = nil
+                _ = try await phone.store.save(reset, over: snapshot, today: today)
+            case .unrelated:
+                var wallet = try JSONSerialization.jsonObject(with: booked) as! [String: Any]
+                var cards = wallet["cards"] as! [[String: Any]]
+                cards.append(["id": "apple-card"])
+                wallet["cards"] = cards
+                try await update(JSONSerialization.data(withJSONObject: wallet))
+            }
+            let current = try phone.store.read().saved.entries[0]
+            if edit == .unrelated || edit == .cleared {
+                if edit == .cleared {
+                    try await rejects(.conflict) { try await log.pickKind(current, "dining") }
+                }
+                try await log.undo(current)
+                let wallet = try JSONSerialization.jsonObject(with: writer.wallet.read()!) as! [String: Any]
+                let cards = wallet["cards"] as! [[String: Any]]
+                precondition((cards.first?["bonus"] as? [String: Any])?["spent"] as? Int == 200)
+                precondition(cards.count == (edit == .unrelated ? 2 : 1))
+                let after = try phone.store.read().saved
+                precondition(after.spending?.totals["monthly"] == .array([]))
+                if edit == .cleared {
+                    try await rejects(.conflict) { try await log.count(after.entries[0], on: "chase-sapphire-preferred") }
+                }
+            } else {
+                try await rejects(.conflict) { try await log.undo(original) }
+                try await rejects(.conflict) { try await log.undo(current) }
+                try await rejects(.conflict) { try await log.pickKind(current, "dining") }
+                let unchanged = try writer.wallet.read()
+                precondition(unchanged == booked)
+            }
+        }
+
+        let phone = try Fixture(root, engine)
+        let writer = phone.launch()
+        try writer.wallet.save(Data(#"{"cards":[{"id":"amex-blue-cash-everyday"},{"id":"amex-gold"},{"id":"amex-platinum"}]}"#.utf8))
+        let log = ApplePayLog(writer: writer, clock: { Day.date(today)! }) { _, _ in true }
+        _ = await log.receive(merchant: "Uber", amount: 50, card: "Blue Cash Everyday")
+        _ = await log.receive(merchant: "Walmart+", amount: 12.95, card: "Platinum Card")
+        let entries = try phone.store.read().saved.entries
+        precondition(entries[0].undo?.contains("walmart") == true && entries[1].undo?.contains("uber-cash") == true)
+        try await log.undo(entries[1])
+        try await log.undo(entries[0])
+        let wallet = try JSONSerialization.jsonObject(with: writer.wallet.read()!) as! [String: Any]
+        let cards = wallet["cards"] as! [[String: Any]]
+        for owner in cards.dropFirst() {
+            let usage = owner["credit_usage"] as? [String: [String: Any]]
+            precondition(usage?["uber-cash"]?["used"] as? Int == 0)
+        }
+        precondition((cards.last?["enrolled"] as? [String])?.isEmpty == true)
+        let final = try phone.store.read().saved
+        precondition(final.spending?.totals["monthly"] == .array([]))
     }
 
     private static func travel(_ root: URL, engine: Engine) async throws {
