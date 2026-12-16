@@ -299,6 +299,8 @@ import Foundation
         }
     }
 
+    enum IntakeCollision: Error { case mismatched }
+
     func change(engine: Engine, today: String, intake: Tap? = nil,
                 _ edit: (Draft) async throws -> Void) async throws -> Saved? {
         try await access { before in
@@ -311,10 +313,10 @@ import Foundation
                 guard let queued = try waiting().first(where: { $0.id == intake.id }) else { return nil }
                 guard queued == intake else { throw SpendFailure.conflict }
                 if draft.saved.entries.contains(where: { $0.id == intake.id && $0.spending?.source == .manual }) {
-                    throw SpendFailure.conflict
+                    throw IntakeCollision.mismatched
                 }
                 if let row = draft.saved.entries.first(where: { $0.id == intake.id || $0.spending?.pairedID == intake.id }),
-                   let receipt = row.tapReceipt, receipt != (try intake.receipt()) { throw SpendFailure.conflict }
+                   let receipt = row.tapReceipt, receipt != (try intake.receipt()) { throw IntakeCollision.mismatched }
                 if draft.saved.contains(intake.id) || retired(intake, in: draft.saved) {
                     try acknowledge(ids)
                     return nil

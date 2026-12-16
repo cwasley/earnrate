@@ -194,6 +194,7 @@ enum SpendStoreChecks {
         try await tapChecks(root, engine: engine)
         try await pairingChecks(root, engine: engine)
         try await capacityCheck(root, engine: engine)
+        try await pairedValuation(root, engine: engine)
         try await attributionChecks(root, engine: engine)
         try await staleActions(root, engine: engine)
         try await bonusCrossing(root, engine: engine)
@@ -639,6 +640,31 @@ enum SpendStoreChecks {
         }
     }
 
+    private static func pairedValuation(_ root: URL, engine: Engine) async throws {
+        for (card, name, merchant, amount, key, manualValue, tapValue) in [
+            ("apple-card", "Apple Card", "Target", 100.0, "earnedCents", 100, 200),
+            ("amex-gold", "Gold Card", "Uber", 20.0, "spentCents", 1000, 2000)
+        ] {
+            for tapFirst in [false, true] {
+                let phone = try Fixture(root, engine)
+                let writer = phone.launch()
+                try writer.wallet.save(JSONSerialization.data(withJSONObject: ["cards": [["id": card]]]))
+                let date = Day.date(today)!
+                let log = ApplePayLog(writer: writer, clock: { date }) { _, _ in true }
+                if tapFirst { _ = await log.receive(merchant: merchant, amount: amount, card: name) }
+                let manual = try await log.manual(id: UUID(), date: date, merchant: merchant, amount: amount, card: card)
+                precondition(manual.spending?.contribution?[key] == .integer(tapFirst ? tapValue : manualValue))
+                if !tapFirst { _ = await log.receive(merchant: merchant, amount: amount, card: name) }
+                let rows = try phone.store.read().saved.entries
+                precondition(rows.count == 1 && rows[0].spending?.pairedID != nil)
+                precondition(rows[0].spending?.contribution?[key] == .integer(tapValue))
+                try await log.undo(manual)
+                let totals = try phone.store.read().saved.spending?.totals
+                precondition(totals?["monthly"] == .array([]))
+            }
+        }
+    }
+
     private static func capacityCheck(_ root: URL, engine: Engine) async throws {
         let phone = try Fixture(root, engine)
         let writer = phone.launch()
@@ -670,7 +696,7 @@ enum SpendStoreChecks {
     private static func pairingChecks(_ root: URL, engine: Engine) async throws {
         let card = "chase-sapphire-preferred"
         let date = Day.date(today)!
-        for mode in ["manual first", "tap first", "assigned", "outside", "multiple", "separate", "conflict", "correct"] {
+        for mode in ["manual first", "tap first", "assigned", "outside", "multiple", "separate", "conflict", "correct", "count", "guessed", "stale"] {
             let phone = try Fixture(root, engine)
             let writer = phone.launch()
             let wallet = Data(#"{"cards":[{"id":"chase-sapphire-preferred","bonus":{"opened":"2026-11-01","spent":200}},{"id":"apple-card"}]}"#.utf8)
@@ -678,8 +704,8 @@ enum SpendStoreChecks {
             var notices = 0
             let log = ApplePayLog(writer: writer, clock: { date }) { _, _ in notices += 1; return true }
             let earlier = date.addingTimeInterval(mode == "outside" ? -7201 : -7200)
-            let tap = ApplePayLog.Tap(id: UUID(), date: date, merchant: mode == "correct" ? "Zyxwv Qrst" : "Target",
-                                      amount: 20, abroad: false, card: mode == "assigned" ? "Fixture" : "Sapphire Preferred",
+            let tap = ApplePayLog.Tap(id: UUID(), date: date, merchant: mode == "correct" ? "Zyxwv Qrst" : mode == "guessed" ? "Joe’s Bar & Grill" : "Target",
+                                      amount: 20, abroad: false, card: ["assigned", "count"].contains(mode) ? "Fixture" : "Sapphire Preferred",
                                       capturedDay: today)
             let manualID = UUID()
             func manual(_ id: UUID) async throws -> PurchaseEntry {
@@ -695,7 +721,7 @@ enum SpendStoreChecks {
             let tapFirst = ["tap first", "correct", "assigned"].contains(mode)
             var receipt: PurchaseEntry?
             if !tapFirst { receipt = try await manual(manualID) }
-            if ["multiple", "separate"].contains(mode) { _ = try await manual(UUID()) }
+            if ["multiple", "separate", "guessed", "stale"].contains(mode) { _ = try await manual(UUID()) }
             let baselineNotices = notices
             _ = try writer.enqueue(tap)
             if mode == "manual first" {
@@ -715,22 +741,43 @@ enum SpendStoreChecks {
                 precondition(count == 2 && spent == 240)
                 continue
             }
-            if ["multiple", "separate", "conflict"].contains(mode) {
+            if mode == "count" {
+                let row = try saved().entries.first { $0.id == tap.id }!
+                try await log.notMine(row)
+                let ignored = try saved().entries.first { $0.id == tap.id }!
+                try await log.count(ignored, on: card)
+            }
+            if ["multiple", "separate", "conflict", "guessed", "stale"].contains(mode) {
                 let rows = try saved().entries
                 let pending = rows.first { $0.id == tap.id }!
                 let spent = try progress()
                 precondition(pending.state == .needsMatch && pending.undo == nil && pending.spending?.contribution == nil)
                 precondition(pending.matchIDs?.count == rows.count - 1 && spent == 200 + (rows.count - 1) * 20)
-                if mode == "separate" {
+                if mode == "stale" {
+                    try await writer.access { before in
+                        _ = try await writer.saveEdit(Data(#"{"cards":[{"id":"apple-card"}]}"#.utf8), over: before, engine: engine)
+                    }
+                    try await writer.access { before in _ = try await writer.saveEdit(wallet, over: before, engine: engine) }
+                    await log.process()
+                    let retired = log.entries.first { $0.id == tap.id }!
+                    precondition(retired.state == .undone && retired.invalidated == true && !retired.needsTap)
+                    try await rejects(.conflict) { try await log.resolve(pending, sameAs: nil) }
+                    continue
+                }
+                if mode == "separate" || mode == "guessed" {
                     try await log.resolve(pending, sameAs: nil)
                     let count = try saved().entries.count
                     let spent = try progress()
                     precondition(count == 3 && spent == 260)
+                    if mode == "guessed" {
+                        let guessed = try saved().entries.first { $0.id == tap.id }!
+                        precondition(guessed.kindFrom == "guess" && guessed.kinds != nil)
+                    }
                     continue
                 }
                 try await log.resolve(pending, sameAs: rows.first { $0.id == manualID }!)
             }
-            if mode != "assigned" && mode != "correct" { precondition(notices == baselineNotices) }
+            if !["assigned", "correct", "count"].contains(mode) { precondition(notices == baselineNotices) }
             _ = try writer.enqueue(tap)
             await log.process()
             _ = try await manual(manualID)
@@ -757,9 +804,16 @@ enum SpendStoreChecks {
                                             abroad: tap.abroad, card: tap.card, capturedDay: today)
             collision.generation = 0
             _ = try writer.enqueue(collision)
-            try await rejects(.conflict) {
+            do {
                 _ = try await writer.change(engine: engine, today: today, intake: collision) { _ in preconditionFailure() }
-            }
+                preconditionFailure("Expected mismatched input")
+            } catch PurchaseCommit.IntakeCollision.mismatched { }
+            let unrelated = ApplePayLog.Tap(id: UUID(), date: date, merchant: "Target", amount: 13, abroad: false, card: "Apple Card")
+            _ = try writer.enqueue(unrelated)
+            await log.process()
+            let left = try writer.waiting()
+            let processed = try saved()
+            precondition(left == [collision] && processed.contains(unrelated.id))
             try await log.undo(receipt ?? joined)
             try await rejects(.conflict) { try await log.undo(joined) }
             let undone = try saved()
