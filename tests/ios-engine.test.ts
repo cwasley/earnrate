@@ -3283,7 +3283,9 @@ describe('the answer options and the wallet extras', () => {
     const costco = sheet?.rows.find((r) => r.label === 'Costco')
     expect(costco).toMatchObject({ name: 'None of your cards', rate: '' })
     expect(sheet?.pass.label).toBe('Add to Apple Wallet')
-    expect(sheet?.pass.note).toMatch(/no amounts/)
+    expect(sheet?.pass.note).toBe(
+      "Pass expires at quarter's end. To make it, earnrate's server receives your cards, picks, activations, checkout names, memberships and today's date. It receives no amounts and keeps nothing.",
+    )
   })
 
   test("the share picture's rows keep their conditions, never the wallet's own reminders", () => {
@@ -3317,7 +3319,7 @@ describe('the answer options and the wallet extras', () => {
       walletHome({ wallet: { version: 1, valuations, cards }, today }).sheet
         ?.pass.values
     expect(at({ MR: 1.7 })).toBe(
-      "The pass counts points at earnrate's usual values, not this sheet's, so some rows may differ.",
+      "The pass uses earnrate's default point values, so results may differ.",
     )
     expect(at({})).toBeNull()
     expect(at({ MR: 1 })).toBeNull()

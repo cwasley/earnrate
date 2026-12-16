@@ -32,7 +32,7 @@ import {
   type PlaceKind,
 } from '../../site/app/place-kinds.ts'
 import { decodeSheet, RAN_OUT, ranOut } from '../../site/sheet/link.ts'
-import { passDiffers, PASS_VALUES_NOTE } from '../../site/app/pass-values.ts'
+import { passDiffers } from '../../site/app/pass-values.ts'
 import {
   ABROAD_LABEL,
   ABROAD_WORDS,
@@ -2930,7 +2930,8 @@ export function undoLogged(request: { wallet?: unknown; undo: PurchaseUndo }): {
   const wallet = walletOf(request.wallet)
   return {
     ok: true,
-    wallet: wallet === null ? null : undoPurchase(wallet, request.undo),
+    wallet:
+      wallet === null ? null : undoPurchase(loaded(), wallet, request.undo),
   }
 }
 
@@ -3498,7 +3499,7 @@ export type WalletHome = {
       label: string
       note: string
       failed: string
-      // Under the button, only when the wallet's point values change a row:
+      // Only when the wallet's point values change a row:
       // the pass counts points at earnrate's usual values.
       values: string | null
     }
@@ -3808,7 +3809,9 @@ export function walletHome(request: {
         label: 'Add to Apple Wallet',
         note: PASS_NOTE_IN_APP,
         failed: PASS_FAILED,
-        values: passDiffers(c, wallet, today) ? PASS_VALUES_NOTE : null,
+        values: passDiffers(c, wallet, today)
+          ? "The pass uses earnrate's default point values, so results may differ."
+          : null,
       },
       rows: sheetRows(c, sheet),
       brandOnly: sheet.brandOnly,
@@ -6969,7 +6972,7 @@ export type TravelRow = {
   fee: string // "No fee", "3% fee"
   charges: boolean
   kinds: string[] // "Dining 4%": where it earns more than on everything else abroad
-  why: string // the rule it earns by and its fee, one tap away
+  why: string // the rule it earns by, one tap away; the fee shows beside the figure
   conditions: string[]
 }
 
@@ -7054,7 +7057,7 @@ function travelRow(
         ? [`${label} ${pct(k.effectiveReturnPct)}`]
         : []
     }),
-    why: `${closed(capitalize(shortReason(r, today)))} ${comparison ?? closed(foreignFeeText(card.foreign_transaction_fee ?? null))}`,
+    why: `${closed(capitalize(shortReason(r, today)))}${comparison ? ` ${comparison}` : ''}`,
     conditions: [
       ...(r.conditions ?? []),
       ...r.warnings.filter(
