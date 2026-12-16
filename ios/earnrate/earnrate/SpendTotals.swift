@@ -55,8 +55,8 @@ struct SpendStore {
     typealias Saved = ApplePayLog.Saved
 
     struct Snapshot {
-        fileprivate let bytes: Data?
-        fileprivate let marker: Data?
+        let bytes: Data?
+        let marker: Data?
         let saved: Saved
     }
 
@@ -166,7 +166,7 @@ struct SpendStore {
         return Day.text(first)
     }
 
-    private func checked(_ input: Saved, today: String) async throws -> Saved {
+    func checked(_ input: Saved, today: String) async throws -> Saved {
         guard let section = input.spending, case .integer(let generation) = section.totals["generation"],
               input.entries.count <= ApplePayLog.kept else { throw SpendFailure.corrupt }
         let retained = try firstRetainedDay(section)
@@ -199,7 +199,7 @@ struct SpendStore {
         return saved
     }
 
-    private func read() throws -> Snapshot {
+    func read() throws -> Snapshot {
         guard unlocked() else { throw SpendFailure.locked }
         let marker = try files.read(.format)
         if let marker, marker != Data("1".utf8) {
@@ -263,6 +263,7 @@ struct SpendStore {
 struct SpendFiles {
     enum File: String {
         case log = "apple-pay-log.json"
+        case journal = "purchase-journal.json"
         case waiting = "apple-pay-waiting.json"
         case format = "apple-pay-log-format"
 

@@ -147,13 +147,15 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
 @Observable final class ApplePayLog {
     static let shared = ApplePayLog()
 
-    struct Tap: Codable {
+    struct Tap: Codable, Equatable {
         let id: UUID
         let date: Date
         let merchant: String
         let amount: Double?
         let abroad: Bool?
         let card: String
+        var capturedDay: String?
+        var generation: Int?
     }
 
     struct Saved: Codable {
@@ -166,6 +168,12 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
         var askedStores: [String]? // stores already asked about by notification
         var storeKinds: [String: String]? // store → the kind picked in the list
         var spending: SpendSection?
+        var commitID: UUID?
+        var restoreID: UUID?
+
+        func contains(_ id: UUID) -> Bool {
+            entries.contains { $0.id == id || $0.spending?.pairedID == id }
+        }
 
         mutating func insert(_ entry: PurchaseEntry, now: Date) {
             entries.insert(entry, at: 0)
@@ -185,9 +193,7 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
     var attention: Int { entries.filter(\.needsTap).count }
     var lastLogged: PurchaseEntry? { entries.first }
 
-    @ObservationIgnored private var saved = Saved()
-    @ObservationIgnored private var loaded = false
-    @ObservationIgnored private var processing: Task<Void, Never>?
+    private var writer: PurchaseCommit { AppModel.shared.purchases }
 
     private static let notesKey = "applePayBetterNotes"
     static let kept = 200
@@ -196,7 +202,7 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
 
     private init() {
         betterNotes = UserDefaults.standard.object(forKey: Self.notesKey) as? Bool ?? true
-        waiting = Self.readTaps().count
+        waiting = (try? writer.waiting().count) ?? 0
         NotificationCenter.default.addObserver(forName: UIApplication.protectedDataDidBecomeAvailableNotification, object: nil, queue: .main) { _ in
             Task { @MainActor in await ApplePayLog.shared.process() }
         }
@@ -207,84 +213,88 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
     // Queues the tap, and records it now if the phone is unlocked. The
     // answer is for anyone who builds their own shortcut around it.
     func receive(merchant: String?, amount: Double?, card: String?) async -> String {
+        let now = Date.now
         AbroadMode.shared.followTrip()
         let tap = Tap(
             id: UUID(),
-            date: .now,
+            date: now,
             merchant: (merchant ?? "").trimmingCharacters(in: .whitespacesAndNewlines),
             amount: amount,
             abroad: AbroadMode.shared.on,
-            card: Self.cleanName(card ?? "")
+            card: Self.cleanName(card ?? ""),
+            capturedDay: Day.text(now)
         )
-        var taps = Self.readTaps()
-        taps.append(tap)
-        Self.writeTaps(taps)
-        waiting = taps.count
+        do {
+            waiting = try writer.enqueue(tap)
+        } catch {
+            return "Couldn't save this purchase."
+        }
         guard UIApplication.shared.isProtectedDataAvailable else { return "Saved. earnrate counts it once your iPhone is unlocked." }
         await process()
         return entries.first { $0.id == tap.id }?.message ?? ""
     }
 
-    // Records every queued tap. Needs the phone unlocked.
-    func process() async {
-        if let processing { return await processing.value }
-        // Cleared by the task itself: a caller resumed after it finished
-        // must not find it and skip taps queued since.
-        let task = Task {
-            await drain()
-            processing = nil
-        }
-        processing = task
-        await task.value
+    func publish(_ saved: Saved) {
+        entries = saved.entries
+        names = saved.names
+        if let count = try? writer.waiting().count { waiting = count }
     }
 
-    private func drain() async {
+    func process() async {
         guard UIApplication.shared.isProtectedDataAvailable else { return }
-        load()
-        let taps = Self.readTaps()
-        guard !taps.isEmpty else { return }
-        for tap in taps where !saved.entries.contains(where: { $0.id == tap.id }) {
+        do {
+            let engine = try await AppModel.shared.purchaseEngine()
+            let taps = try await writer.access { _ in
+                let store = SpendStore(files: writer.files, engine: engine, unlocked: writer.unlocked)
+                publish(try store.read().saved)
+                return try writer.waiting()
+            }
+            for tap in taps {
+                try await drain(tap, engine: engine)
+            }
+            waiting = try writer.waiting().count
+        } catch {
+            return
+        }
+    }
+
+    private func drain(_ tap: Tap, engine: Engine) async throws {
+        var note: (String, String)?
+        let committed = try await writer.change(engine: engine, today: Day.text(.now), intake: tap) { draft in
             var entry = PurchaseEntry(
                 id: tap.id, date: tap.date, merchant: tap.merchant, store: tap.merchant,
                 amount: tap.amount ?? 0, abroad: tap.abroad, walletCard: tap.card, state: .failed, message: ""
             )
             if tap.merchant.isEmpty || !(tap.amount.map { $0 > 0 && $0.isFinite } ?? false) {
                 entry.message = tap.merchant.isEmpty ? "Wallet didn't say the store." : "Wallet didn't say the amount."
-                insert(entry)
-                continue
+            } else {
+                entry = try await place(entry, draft: draft, note: &note)
             }
-            entry = await place(entry)
-            insert(entry)
-            await notify(after: entry)
+            draft.saved.insert(entry, now: .now)
         }
-        // A tap can arrive while these are recorded; it stays queued.
-        let done = Set(taps.map(\.id))
-        let left = Self.readTaps().filter { !done.contains($0.id) }
-        Self.writeTaps(left)
-        waiting = left.count
-        save()
-        if !left.isEmpty { await drain() }
+        guard let entry = committed?.entries.first(where: { $0.id == tap.id }) else { return }
+        if let (better, key) = note {
+            await noteBetter(better, store: entry.store, key: key, entry: entry.id)
+        }
+        await notify(after: entry)
     }
 
-    // Which card it was, then the record.
-    private func place(_ entry: PurchaseEntry) async -> PurchaseEntry {
+    private func place(_ entry: PurchaseEntry, draft: PurchaseCommit.Draft, note: inout (String, String)?) async throws -> PurchaseEntry {
         var entry = entry
-        if let known = saved.names[entry.walletCard] {
+        if let known = draft.saved.names[entry.walletCard] {
             if known.isEmpty {
                 entry.state = .notMine
                 entry.message = ""
                 return entry
             }
-            let recorded = await record(entry, on: known, note: true)
+            let recorded = try await record(entry, on: known, draft: draft) { note = ($0, $1) }
             if recorded.state != .failed { return recorded }
-            // The card has left My wallet since.
-            saved.names[entry.walletCard] = nil
+            draft.saved.names[entry.walletCard] = nil
         }
-        guard let match = try? await AppModel.shared.matchCard(entry.walletCard) else {
-            entry.message = "Couldn't read My wallet."
-            return entry
+        let match = try await AppModel.shared.matchCard(entry.walletCard)
+        if let id = match.cardId {
+            return try await record(entry, on: id, draft: draft) { note = ($0, $1) }
         }
-        if let id = match.cardId { return await record(entry, on: id, note: true) }
         entry.state = .needsCard
         entry.ask = match.ask
         entry.candidates = match.candidates
@@ -292,123 +302,110 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
         return entry
     }
 
-    // `note`: the better-card note may go out as a notification, for a
-    // purchase that just came from the automation. On the list it shows
-    // under the purchase either way.
-    // With no kind picked in the list, a place by this name the person
-    // picked a kind for in Card for here counts as that kind.
-    private func record(_ entry: PurchaseEntry, on cardId: String, kind: String? = nil, note: Bool = false) async -> PurchaseEntry {
+    private func record(_ entry: PurchaseEntry, on cardId: String, kind: String? = nil, draft: PurchaseCommit.Draft,
+                        note: (String, String) -> Void = { _, _ in }) async throws -> PurchaseEntry {
         var entry = entry
         entry.cardId = cardId
         entry.kind = kind
         let picked = kind == nil
-            ? saved.storeKinds?[Self.storeKey(entry.merchant)] ?? PlaceKinds.shared.kind(named: entry.merchant)
+            ? draft.saved.storeKinds?[Self.storeKey(entry.merchant)] ?? PlaceKinds.shared.kind(named: entry.merchant)
             : nil
-        do {
-            let result = try await AppModel.shared.logPurchase(cardId, merchant: entry.merchant, amount: entry.amount, abroad: entry.abroad ?? false, kind: kind, picked: picked)
-            entry.message = result.message
-            entry.store = result.store
-            entry.undo = result.undo
-            entry.kinds = result.kinds
-            entry.better = result.better
-            entry.kind = result.kind ?? kind
-            entry.kindFrom = result.kindFrom
-            entry.counted = result.counted
-            switch result.status {
-            case "recorded": entry.state = .recorded
-            case "nothing": entry.state = .nothing
-            case "store": entry.state = .needsKind
-            default: entry.state = .failed
-            }
-            if note, let better = result.better, let key = result.storeKey {
-                await noteBetter(better, store: result.store, key: key, entry: entry.id)
-            }
-        } catch {
-            entry.state = .failed
-            entry.message = error.localizedDescription
+        let result = try await AppModel.shared.logPurchase(cardId, merchant: entry.merchant, amount: entry.amount, abroad: entry.abroad ?? false, kind: kind, picked: picked, draft: draft)
+        entry.message = result.message
+        entry.store = result.store
+        entry.undo = result.undo
+        entry.kinds = result.kinds
+        entry.better = result.better
+        entry.kind = result.kind ?? kind
+        entry.kindFrom = result.kindFrom
+        entry.counted = result.counted
+        switch result.status {
+        case "recorded": entry.state = .recorded
+        case "nothing": entry.state = .nothing
+        case "store": entry.state = .needsKind
+        default: entry.state = .failed
         }
+        if let better = result.better, let key = result.storeKey { note(better, key) }
         return entry
     }
 
     // MARK: From the list
 
-    // The card a Wallet name is, remembered, and every purchase waiting on
-    // that name recorded on it.
-    func assign(_ entry: PurchaseEntry, to cardId: String) async {
-        load()
-        saved.names[entry.walletCard] = cardId
-        names = saved.names
-        for waiting in saved.entries where waiting.state == .needsCard && waiting.walletCard == entry.walletCard {
-            replace(await record(waiting, on: cardId))
+    private func change(_ entry: PurchaseEntry? = nil, _ edit: (PurchaseCommit.Draft) async throws -> Void) async throws {
+        let engine = try await AppModel.shared.purchaseEngine()
+        _ = try await writer.change(engine: engine, today: Day.text(.now)) { draft in
+            if let entry, !draft.saved.entries.contains(entry) { throw SpendFailure.conflict }
+            try await edit(draft)
         }
-        save()
+    }
+
+    func assign(_ entry: PurchaseEntry, to cardId: String) async {
+        try? await change(entry) { draft in
+            draft.saved.names[entry.walletCard] = cardId
+            for waiting in draft.saved.entries where waiting.state == .needsCard && waiting.walletCard == entry.walletCard {
+                try draft.replace(await record(waiting, on: cardId, draft: draft))
+            }
+        }
     }
 
     func notMine(_ entry: PurchaseEntry) {
-        load()
-        saved.names[entry.walletCard] = ""
-        names = saved.names
-        for i in saved.entries.indices where saved.entries[i].state == .needsCard && saved.entries[i].walletCard == entry.walletCard {
-            saved.entries[i].state = .notMine
-        }
-        save()
-    }
-
-    // A guessed purchase, or the part of one that counted while its kind
-    // was asked: it's taken back out first, then counted whole as the kind
-    // picked.
-    func pickKind(_ entry: PurchaseEntry, _ key: String) async {
-        guard let cardId = entry.cardId else { return }
-        load()
-        if entry.state == .recorded || entry.state == .needsKind, let undo = entry.undo {
-            do {
-                try await AppModel.shared.undoLogged(undo)
-            } catch {
-                return
+        Task {
+            try? await change(entry) { draft in
+                draft.saved.names[entry.walletCard] = ""
+                for i in draft.saved.entries.indices where draft.saved.entries[i].state == .needsCard && draft.saved.entries[i].walletCard == entry.walletCard {
+                    draft.saved.entries[i].state = .notMine
+                }
             }
         }
-        replace(await record(entry, on: cardId, kind: key))
-        // Remembered for the store, and every other purchase there still
-        // waiting counts as it too.
-        let store = Self.storeKey(entry.merchant)
-        saved.storeKinds = (saved.storeKinds ?? [:]).merging([store: key]) { $1 }
-        for waiting in saved.entries where waiting.id != entry.id && waiting.state == .needsKind && Self.storeKey(waiting.merchant) == store {
-            guard let card = waiting.cardId else { continue }
-            if let undo = waiting.undo { try? await AppModel.shared.undoLogged(undo) }
-            replace(await record(waiting, on: card))
-        }
-        save()
     }
 
-    // One purchase on a card picked for it alone, after Undo or for a card
-    // marked as not one of the saved cards.
+    func pickKind(_ entry: PurchaseEntry, _ key: String) async {
+        guard let cardId = entry.cardId else { return }
+        try? await change(entry) { draft in
+            if entry.state == .recorded || entry.state == .needsKind, let undo = entry.undo {
+                try await AppModel.shared.undoLogged(undo, draft: draft)
+            }
+            try draft.replace(await record(entry, on: cardId, kind: key, draft: draft))
+            let store = Self.storeKey(entry.merchant)
+            draft.saved.storeKinds = (draft.saved.storeKinds ?? [:]).merging([store: key]) { $1 }
+            for waiting in draft.saved.entries where waiting.id != entry.id && waiting.state == .needsKind && Self.storeKey(waiting.merchant) == store {
+                guard let card = waiting.cardId else { continue }
+                if let undo = waiting.undo { try await AppModel.shared.undoLogged(undo, draft: draft) }
+                try draft.replace(await record(waiting, on: card, draft: draft))
+            }
+        }
+    }
+
     func count(_ entry: PurchaseEntry, on cardId: String) async {
-        load()
-        replace(await record(entry, on: cardId, kind: entry.kindFrom == nil ? entry.kind : nil))
-        save()
+        try? await change(entry) { draft in
+            try draft.replace(await record(entry, on: cardId, kind: entry.kindFrom == nil ? entry.kind : nil, draft: draft))
+        }
     }
 
     func undo(_ entry: PurchaseEntry) async -> String? {
-        load()
         do {
-            if entry.state == .recorded, let undo = entry.undo { try await AppModel.shared.undoLogged(undo) }
+            try await change(entry) { draft in
+                if entry.state == .recorded, let undo = entry.undo {
+                    try await AppModel.shared.undoLogged(undo, draft: draft)
+                }
+                var next = entry
+                next.state = .undone
+                next.undo = nil
+                try draft.replace(next)
+            }
+            return nil
         } catch {
             return error.localizedDescription
         }
-        var next = entry
-        next.state = .undone
-        next.undo = nil
-        replace(next)
-        save()
-        return nil
     }
 
     func forget(_ name: String) {
-        load()
-        saved.names[name] = nil
-        saved.asked.removeAll { $0 == name }
-        names = saved.names
-        save()
+        Task {
+            try? await change { draft in
+                draft.saved.names[name] = nil
+                draft.saved.asked.removeAll { $0 == name }
+            }
+        }
     }
 
     // MARK: Notifications
@@ -420,29 +417,34 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
     }
 
     private func notify(after entry: PurchaseEntry) async {
-        switch entry.state {
-        case .needsCard:
-            guard !saved.asked.contains(entry.walletCard), let ask = entry.ask else { return }
-            saved.asked.append(entry.walletCard)
-            await post(title: ask, body: "\(Self.money(entry.amount)) at \(entry.store). Tap to pick it once and earnrate remembers.", id: entry.id, quiet: false)
-        case .needsKind:
-            // Only a store that can't be guessed waits here, and it's asked
-            // about once; later purchases there wait in the list quietly.
-            let store = Self.storeKey(entry.merchant)
-            guard !(saved.askedStores ?? []).contains(store) else { return }
-            saved.askedStores = (saved.askedStores ?? []) + [store]
-            await post(title: entry.message, body: "\(Self.money(entry.amount)) at \(entry.store). Tap to pick, so it counts toward the right limits.", id: entry.id, quiet: false)
-        default:
-            break
+        guard entry.needsTap else { return }
+        try? await change(entry) { draft in
+            switch entry.state {
+            case .needsCard:
+                guard !draft.saved.asked.contains(entry.walletCard), let ask = entry.ask else { return }
+                draft.saved.asked.append(entry.walletCard)
+                await post(title: ask, body: "\(Self.money(entry.amount)) at \(entry.store). Tap to pick it once and earnrate remembers.", id: entry.id, quiet: false)
+            case .needsKind:
+                let store = Self.storeKey(entry.merchant)
+                guard !(draft.saved.askedStores ?? []).contains(store) else { return }
+                draft.saved.askedStores = (draft.saved.askedStores ?? []) + [store]
+                await post(title: entry.message, body: "\(Self.money(entry.amount)) at \(entry.store). Tap to pick, so it counts toward the right limits.", id: entry.id, quiet: false)
+            default:
+                break
+            }
         }
     }
 
     private func noteBetter(_ text: String, store: String, key: String, entry: UUID) async {
-        guard betterNotes else { return }
-        if let last = saved.noted[key], Date.now.timeIntervalSince(last) < Self.noteEvery { return }
-        guard await canNotify() else { return }
-        guard await post(title: store, body: text, id: entry, quiet: true) else { return }
-        saved.noted[key] = .now
+        guard betterNotes, await canNotify() else { return }
+        try? await change { draft in
+            var saved = draft.saved
+            guard saved.contains(entry) else { return }
+            if let last = saved.noted[key], Date.now.timeIntervalSince(last) < Self.noteEvery { return }
+            guard await post(title: store, body: text, id: entry, quiet: true) else { return }
+            saved.noted[key] = .now
+            draft.saved = saved
+        }
     }
 
     // A banner with no sound; the better-card note doesn't light the screen.
@@ -486,55 +488,4 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
         amount.formatted(.currency(code: "USD"))
     }
 
-    private func insert(_ entry: PurchaseEntry) {
-        saved.insert(entry, now: .now)
-        entries = saved.entries
-    }
-
-    private func replace(_ entry: PurchaseEntry) {
-        guard let i = saved.entries.firstIndex(where: { $0.id == entry.id }) else { return }
-        saved.entries[i] = entry
-        entries = saved.entries
-    }
-
-    func load() {
-        guard !loaded, UIApplication.shared.isProtectedDataAvailable else { return }
-        if let data = try? Data(contentsOf: Self.logURL), let read = try? JSONDecoder().decode(Saved.self, from: data) {
-            saved = read
-        }
-        loaded = true
-        entries = saved.entries
-        names = saved.names
-    }
-
-    private func save() {
-        entries = saved.entries
-        names = saved.names
-        guard let data = try? JSONEncoder().encode(saved) else { return }
-        try? FileManager.default.createDirectory(at: URL.applicationSupportDirectory, withIntermediateDirectories: true)
-        try? data.write(to: Self.logURL, options: [.atomic, .completeFileProtection])
-    }
-
-    private static var logURL: URL {
-        URL.applicationSupportDirectory.appending(path: "apple-pay-log.json")
-    }
-
-    private static var tapsURL: URL {
-        URL.applicationSupportDirectory.appending(path: "apple-pay-waiting.json")
-    }
-
-    private static func readTaps() -> [Tap] {
-        guard let data = try? Data(contentsOf: tapsURL) else { return [] }
-        return (try? JSONDecoder().decode([Tap].self, from: data)) ?? []
-    }
-
-    private static func writeTaps(_ taps: [Tap]) {
-        if taps.isEmpty {
-            try? FileManager.default.removeItem(at: tapsURL)
-            return
-        }
-        guard let data = try? JSONEncoder().encode(taps) else { return }
-        try? FileManager.default.createDirectory(at: URL.applicationSupportDirectory, withIntermediateDirectories: true)
-        try? data.write(to: tapsURL, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
-    }
 }
