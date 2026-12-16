@@ -167,7 +167,7 @@
 - id: travel.cruise
   name: Cruises
   preposition: on
-  aliases: [cruise]
+  aliases: [cruise, cruise line, cruise lines, cruise ship]
   mccs: [4411]
 - id: travel.campgrounds
   name: Campgrounds and RV parks

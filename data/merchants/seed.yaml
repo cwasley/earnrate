@@ -2114,7 +2114,7 @@
 - {
     id: royal-caribbean,
     name: Royal Caribbean,
-    aliases: [royal caribbean international],
+    aliases: [royal caribbean international, rccl, royal caribbean cruise],
     domains: [royalcaribbean.com],
     category: travel.cruise,
   }
@@ -2136,6 +2136,7 @@
     id: disney-cruise-line,
     name: Disney Cruise Line,
     aliases: [disney cruise],
+    domains: [disneycruise.disney.go.com],
     category: travel.cruise,
   }
 - {
@@ -2325,6 +2326,71 @@
 - id: virgin-voyages
   name: Virgin Voyages
   domains: [virginvoyages.com]
+  category: travel.cruise
+- id: costa-cruises
+  name: Costa Cruises
+  domains: [costacruises.com]
+  category: travel.cruise
+- id: po-cruises
+  name: P&O Cruises
+  domains: [pocruises.com]
+  category: travel.cruise
+- id: explora-journeys
+  name: Explora Journeys
+  domains: [explorajourneys.com]
+  category: travel.cruise
+- id: regent-seven-seas
+  name: Regent Seven Seas Cruises
+  aliases: [regent seven seas]
+  domains: [rssc.com]
+  category: travel.cruise
+- id: silversea
+  name: Silversea
+  domains: [silversea.com]
+  category: travel.cruise
+- id: seabourn
+  name: Seabourn
+  domains: [seabourn.com]
+  category: travel.cruise
+- id: windstar
+  name: Windstar Cruises
+  aliases: [windstar]
+  domains: [windstarcruises.com]
+  category: travel.cruise
+- id: azamara
+  name: Azamara
+  aliases: [azamara cruises]
+  domains: [azamara.com]
+  category: travel.cruise
+- id: amawaterways
+  name: AmaWaterways
+  domains: [amawaterways.com]
+  category: travel.cruise
+- id: uniworld
+  name: Uniworld
+  aliases: [uniworld boutique river cruises]
+  domains: [uniworld.com]
+  category: travel.cruise
+- id: margaritaville-at-sea
+  name: Margaritaville at Sea
+  domains: [margaritavilleatsea.com]
+  category: travel.cruise
+- id: american-cruise-lines
+  name: American Cruise Lines
+  domains: [americancruiselines.com]
+  category: travel.cruise
+- id: hurtigruten
+  name: Hurtigruten
+  domains: [hurtigruten.com]
+  category: travel.cruise
+- id: lindblad
+  name: Lindblad Expeditions
+  aliases: [lindblad]
+  domains: [expeditions.com]
+  category: travel.cruise
+- id: ponant
+  name: Ponant
+  domains: [ponant.com]
   category: travel.cruise
 - id: trip-com
   name: Trip.com

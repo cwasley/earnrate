@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import { loadCatalog } from '../../src/data/load.ts'
-import { resolveMerchant } from '../../src/merchants/resolve.ts'
+import { findCategory, resolveMerchant } from '../../src/merchants/resolve.ts'
 
 const catalog = await loadCatalog()
 const resolve = (name: string) => resolveMerchant(catalog, name, null)
@@ -171,5 +171,67 @@ describe('state motor vehicle offices', () => {
         expect(resolve(`${state} ${office}`).category).toBe('government')
       }
     }
+  })
+})
+
+describe('cruise merchants', () => {
+  test.each([
+    ['Costa Cruises', 'costacruises.com', 'costa-cruises'],
+    ['P&O Cruises', 'pocruises.com', 'po-cruises'],
+    ['Explora Journeys', 'explorajourneys.com', 'explora-journeys'],
+    ['Regent Seven Seas Cruises', 'rssc.com', 'regent-seven-seas'],
+    ['Silversea', 'silversea.com', 'silversea'],
+    ['Seabourn', 'seabourn.com', 'seabourn'],
+    ['Windstar Cruises', 'windstarcruises.com', 'windstar'],
+    ['Azamara', 'azamara.com', 'azamara'],
+    ['AmaWaterways', 'amawaterways.com', 'amawaterways'],
+    ['Uniworld', 'uniworld.com', 'uniworld'],
+    [
+      'Margaritaville at Sea',
+      'margaritavilleatsea.com',
+      'margaritaville-at-sea',
+    ],
+    [
+      'American Cruise Lines',
+      'americancruiselines.com',
+      'american-cruise-lines',
+    ],
+    ['Hurtigruten', 'hurtigruten.com', 'hurtigruten'],
+    ['Lindblad Expeditions', 'expeditions.com', 'lindblad'],
+    ['Ponant', 'ponant.com', 'ponant'],
+    ['Disney Cruise Line', 'disneycruise.disney.go.com', 'disney-cruise-line'],
+    ['MSC Cruises', 'msccruisesusa.com', 'msc-cruises'],
+  ])('%s resolves by name and domain', (name, domain, merchantId) => {
+    for (const input of [name, domain]) {
+      expect(resolve(input)).toMatchObject({
+        category: 'travel.cruise',
+        merchantId,
+      })
+    }
+  })
+
+  test.each(['cruise line', 'cruise lines', 'cruise ship'])(
+    '%s resolves as a cruise category',
+    (input) => {
+      expect(findCategory(catalog, input)).toBe('travel.cruise')
+    },
+  )
+
+  test.each(['RCCL', 'royal caribbean cruise'])(
+    '%s resolves as Royal Caribbean',
+    (input) => {
+      expect(resolve(input)).toMatchObject({
+        category: 'travel.cruise',
+        merchantId: 'royal-caribbean',
+      })
+    },
+  )
+
+  test.each([
+    'MSC',
+    'MSC Industrial Supply',
+    'MSC Mediterranean Shipping Company',
+  ])('%s is not classified as MSC Cruises', (input) => {
+    expect(resolve(input).category).not.toBe('travel.cruise')
   })
 })
