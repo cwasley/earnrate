@@ -1,0 +1,341 @@
+import { execFileSync, spawnSync } from 'node:child_process'
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+import { createContext, runInContext } from 'node:vm'
+import { build } from 'esbuild'
+import { beforeAll, expect, test } from 'vitest'
+import { answer, useCatalog, whoPaysForPurchase } from '../ios/engine/entry.ts'
+import type { PhoneWhoPaysRequest } from '../ios/engine/who-pays.ts'
+import { loadCatalog } from '../src/data/load.ts'
+import { WalletSchema } from '../src/schema/wallet.ts'
+
+const ROOT = path.join(import.meta.dirname, '..')
+const today = '2026-12-08'
+const active = 'wells-fargo-active-cash'
+const savor = 'capital-one-savor'
+const preferred = 'chase-sapphire-preferred'
+const venture = 'capital-one-venture-x'
+const blue = 'amex-blue-cash-preferred'
+const request = {
+  query: 'Dining 80',
+  today,
+  localCards: [active],
+  otherCards: [savor],
+}
+const catalog = await loadCatalog()
+const stored = JSON.stringify({ version: '2026.12.08', catalog })
+
+function compare(options: Partial<PhoneWhoPaysRequest> = {}) {
+  return whoPaysForPurchase({ ...request, ...options })
+}
+
+beforeAll(() => useCatalog(catalog))
+
+test('both owners are independent even when they hold the same product', () => {
+  expect(compare({ otherCards: [active], role: 'saved' })).toMatchObject({
+    local: 'ranked',
+    other: 'ranked',
+    every: null,
+    error: null,
+    view: {
+      headline: 'Either of you',
+      difference: null,
+      rows: [
+        { owner: 'You', product: 'Wells Fargo Active Cash', figure: '$1.60' },
+        {
+          owner: 'Partner',
+          product: 'Wells Fargo Active Cash',
+          figure: '$1.60',
+        },
+      ],
+    },
+  })
+})
+
+test('the same typed bill uses an explicit amount, including zero to clear it', () => {
+  expect(compare().view?.difference).toBe('$0.80 more in rewards')
+  expect(compare({ amount: 20.234 }).view?.rows.map((r) => r.figure)).toEqual([
+    '$0.40',
+    '$0.61',
+  ])
+  const rate = compare({ amount: 0 }).view
+  expect(rate?.headline).toBe('Friend pays')
+  expect(rate?.difference).toBeNull()
+  expect(rate?.rows.map((r) => r.figure)).toEqual(['2%', '3%'])
+})
+
+test('empty and invalid sides keep an ordinary Every card result separate', () => {
+  const fallback = answer({ query: request.query, today, scope: 'every' })
+  expect(compare({ localCards: [] })).toMatchObject({
+    local: 'empty',
+    other: 'ranked',
+    repairWallet: false,
+    view: {
+      headline: 'No comparison yet',
+      difference: null,
+      rows: [{ owner: 'Friend' }],
+    },
+    every: fallback,
+  })
+  expect(compare({ otherCards: [] })).toMatchObject({
+    local: 'ranked',
+    other: 'empty',
+    view: { rows: [{ owner: 'You' }], difference: null },
+    every: null,
+  })
+  expect(compare({ localCards: [], otherCards: [] })).toMatchObject({
+    local: 'empty',
+    other: 'empty',
+    view: null,
+    every: fallback,
+  })
+  const badWallet = WalletSchema.parse({ cards: [{ id: 'unknown' }] })
+  expect(compare({ localCards: null, wallet: badWallet })).toMatchObject({
+    local: 'invalid',
+    other: 'ranked',
+    repairWallet: true,
+    every: fallback,
+  })
+  expect(
+    compare({ localCards: [active, active], otherCards: ['unknown'] }),
+  ).toMatchObject({
+    local: 'invalid',
+    other: 'invalid',
+    repairWallet: false,
+    view: null,
+    every: fallback,
+  })
+  expect(compare({ query: ' ' })).toMatchObject({
+    local: 'invalid-bill',
+    other: 'invalid-bill',
+    error: 'invalid-bill',
+    view: null,
+    every: null,
+  })
+})
+
+test('conditional caps and a personal exception keep the verdict qualified', () => {
+  expect(
+    compare({ query: 'Groceries 80', localCards: [blue], otherCards: [active] })
+      .view,
+  ).toMatchObject({
+    headline: 'Check the cap',
+    difference: null,
+  })
+  const wallet = WalletSchema.parse({
+    cards: [
+      {
+        id: active,
+        checkout_label: 'PRIVATE',
+        bonus: { opened: '2026-10-01', spent: 423 },
+      },
+    ],
+  })
+  const personal = compare({ localCards: null, wallet }).view
+  expect(personal?.yourCards).toBe('Your cards')
+  expect(personal?.difference).toBeNull()
+  expect(JSON.stringify(personal)).not.toMatch(/PRIVATE|423|\$77/)
+})
+
+test('typed, guessed and Maps inputs share the personal answer preparation', () => {
+  for (const input of [
+    { query: 'Dining 80' },
+    { query: 'Unlisted Cafe 80', kind: 'dining', kindFrom: 'guess' as const },
+    {
+      query: 'Unlisted Cafe 80',
+      kind: 'dining',
+      kindFrom: 'apple' as const,
+      whole: true,
+    },
+    { query: 'Hotels 80', whole: true, kind: 'travel.hotels', amount: 80 },
+    { query: 'Dining 80', abroad: true },
+  ]) {
+    const personal = answer({ ...input, today, scope: 'every' })
+    expect(compare({ ...input, localCards: [], otherCards: [] }).every).toEqual(
+      personal,
+    )
+  }
+  const guessed = compare({
+    query: 'Pier 39',
+    whole: true,
+    kind: 'dining',
+    kindFrom: 'guess',
+  })
+  expect(guessed.needsCategory).toBe(false)
+  expect(guessed.view?.disclosure.confidence).toMatch(/^Low confidence/)
+  expect(guessed.view?.rows.map((r) => r.figure)).toEqual(['2%', '3%'])
+  expect(
+    compare({ query: 'Unknown Location 239', whole: true }).needsCategory,
+  ).toBe(true)
+})
+
+test.each(['online', 'in_store'] as const)(
+  'a category correction preserves the explicit %s channel',
+  (channel) => {
+    const corrected = compare({
+      query: 'Online retail 80',
+      kind: 'dining',
+      kindFrom: 'picked',
+      channel,
+    })
+    expect(corrected.error).toBeNull()
+    expect(corrected.view?.headline).toBe('Friend pays')
+    expect(corrected.view?.difference).toBe('$0.80 more in rewards')
+  },
+)
+
+test('country, foreign fees, channel, payment, day and booking context survive comparison', () => {
+  const abroad = compare({
+    query: 'Chipotle 80',
+    country: 'FR',
+    channel: 'in_store',
+  }).view
+  expect(abroad?.rows[0]?.figure).toBe('Costs $0.80')
+  expect(abroad?.difference).toBe('$3.20 more after fees')
+  expect(abroad?.disclosure.lines).toContain('Purchase on Dec 8, 2026.')
+  const payment = compare({
+    query: 'Etsy.com',
+    payment: 'paypal',
+    channel: 'online',
+    localCards: ['paypal-cashback-mastercard'],
+  }).view
+  expect(payment?.spoken).toContain('PayPal')
+  const stores = { localCards: [preferred], otherCards: [venture] }
+  expect(compare({ ...stores, query: 'Hotels 200' }).view?.spoken).toMatch(
+    /Chase Travel.*Capital One Travel/,
+  )
+  for (const input of [
+    { query: 'Hotels', whole: true },
+    { query: 'Unlisted Inn xyz', kind: 'travel.hotels' },
+  ]) {
+    const direct = compare({ ...stores, ...input }).view
+    expect(direct?.rows).toHaveLength(2)
+    expect(direct?.spoken).not.toMatch(/Chase Travel|Capital One Travel/)
+  }
+})
+
+const fixtures: PhoneWhoPaysRequest[] = [
+  request,
+  { ...request, otherCards: [active], role: 'saved', amount: 0 },
+  { ...request, localCards: [] },
+  { ...request, localCards: [], otherCards: [] },
+  { ...request, localCards: [active, active], otherCards: ['unknown'] },
+  {
+    ...request,
+    query: 'Groceries 80',
+    localCards: [blue],
+    otherCards: [active],
+  },
+  { ...request, today: 'invalid' },
+]
+
+async function bundle() {
+  const built = await build({
+    entryPoints: [path.join(ROOT, 'ios/engine/entry.ts')],
+    bundle: true,
+    format: 'iife',
+    platform: 'neutral',
+    target: 'es2022',
+    write: false,
+  })
+  return built.outputFiles[0]?.text ?? ''
+}
+
+test('the packaged engine registry serves the comparison and quick purchases', async () => {
+  const context = createContext({})
+  runInContext(await bundle(), context)
+  const engine = runInContext('earnrate', context) as {
+    load: (json: string) => number
+    whoPays: (json: string) => string
+    whoPaysQuick: (json: string) => string
+  }
+  expect(engine.load(stored)).toBeGreaterThan(0)
+  expect(JSON.parse(engine.whoPaysQuick('{}'))).toEqual([
+    'Dining',
+    'Groceries',
+    'Gas',
+  ])
+  for (const fixture of fixtures)
+    expect(JSON.parse(engine.whoPays(JSON.stringify(fixture)))).toEqual(
+      whoPaysForPurchase(fixture),
+    )
+})
+
+const swiftAvailable =
+  process.platform === 'darwin' &&
+  spawnSync('xcrun', ['--find', 'swiftc']).status === 0
+
+test.skipIf(!swiftAvailable)(
+  'JavaScriptCore responses decode through the production Swift models',
+  async () => {
+    const temp = await mkdtemp(path.join(tmpdir(), 'earnrate-who-pays-'))
+    const main = path.join(temp, 'main.swift')
+    const native = path.join(ROOT, 'ios/earnrate/earnrate')
+    const shared = path.join(native, '../Shared')
+    const executable = path.join(temp, 'who-pays')
+    try {
+      await writeFile(
+        main,
+        `
+import Foundation
+import JavaScriptCore
+
+func orNull(_ value: Any?) -> Any { value ?? NSNull() }
+
+let context = JSContext()!
+context.evaluateScript(try String(contentsOfFile: CommandLine.arguments[1], encoding: .utf8))
+let engine = context.objectForKeyedSubscript("earnrate")!
+let stored = try String(contentsOfFile: CommandLine.arguments[2], encoding: .utf8)
+precondition(engine.invokeMethod("load", withArguments: [stored]).toInt32() > 0)
+let data = try Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[3]))
+let fixtures = try JSONSerialization.jsonObject(with: data) as! [[String: Any]]
+for fixture in fixtures {
+    let request = try JSONSerialization.data(withJSONObject: fixture)
+    let result = engine.invokeMethod("whoPays", withArguments: [String(decoding: request, as: UTF8.self)])!
+    precondition(context.exception == nil)
+    let decoded = try JSONDecoder().decode(WhoPaysComparison.self, from: Data(result.toString().utf8))
+    precondition(decoded.view.map { Set($0.rows.map(\\.id)).count == $0.rows.count } ?? true)
+    precondition(decoded.every?.record == nil)
+    print([decoded.local.rawValue, decoded.other.rawValue, decoded.view?.headline ?? "",
+           decoded.view?.difference ?? "", decoded.every?.scope.rawValue ?? "", decoded.error?.rawValue ?? ""]
+        .joined(separator: "|"))
+}
+`,
+      )
+      const script = path.join(temp, 'engine.js')
+      const data = path.join(temp, 'catalog.json')
+      const input = path.join(temp, 'fixtures.json')
+      await Promise.all([
+        writeFile(script, await bundle()),
+        writeFile(data, stored),
+        writeFile(input, JSON.stringify(fixtures)),
+      ])
+      execFileSync('xcrun', [
+        'swiftc',
+        '-o',
+        executable,
+        path.join(native, 'WhoPaysModels.swift'),
+        path.join(native, 'Models.swift'),
+        path.join(shared, 'CardDrawing.swift'),
+        main,
+      ])
+      expect(
+        execFileSync(executable, [script, data, input], { encoding: 'utf8' })
+          .trim()
+          .split('\n'),
+      ).toEqual([
+        'ranked|ranked|Friend pays|$0.80 more in rewards||',
+        'ranked|ranked|Either of you|||',
+        'empty|ranked|No comparison yet||every|',
+        'empty|empty|||every|',
+        'invalid|invalid|||every|',
+        'ranked|ranked|Check the cap|||',
+        'invalid-bill|invalid-bill||||invalid-bill',
+      ])
+    } finally {
+      await rm(temp, { recursive: true, force: true })
+    }
+  },
+  60_000,
+)
