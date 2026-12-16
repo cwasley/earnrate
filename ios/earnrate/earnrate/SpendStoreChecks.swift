@@ -196,7 +196,7 @@ enum SpendStoreChecks {
         try await capacityCheck(root, engine: engine)
         try await pairedValuation(root, engine: engine)
         try await overlappingReviews(root, engine: engine)
-        try await retryGuessedKind(root, engine: engine)
+        try await retryManualCategories(root, engine: engine)
         try await attributionChecks(root, engine: engine)
         try await staleActions(root, engine: engine)
         try await bonusCrossing(root, engine: engine)
@@ -678,38 +678,60 @@ enum SpendStoreChecks {
         }
     }
 
-    private static func retryGuessedKind(_ root: URL, engine: Engine) async throws {
+    private static func retryManualCategories(_ root: URL, engine: Engine) async throws {
         enum Arrival: CaseIterable { case manualOnly, manualFirst, tapFirst }
         let date = Day.date(today)!
-        let merchant = "Joe’s Bar & Grill"
-        for order in Arrival.allCases {
-            let phone = try Fixture(root, engine)
-            let writer = phone.launch()
-            try writer.wallet.save(Data(#"{"cards":[{"id":"apple-card"},{"id":"chase-freedom-unlimited"}]}"#.utf8))
-            let log = ApplePayLog(writer: writer, clock: { date }) { _, _ in true }
-            func tap() async { _ = await log.receive(merchant: merchant, amount: 12, card: "Apple Card") }
-            func onlyRow() throws -> PurchaseEntry {
-                let rows = try phone.store.read().saved.entries
-                precondition(rows.count == 1)
-                return rows[0]
-            }
-            if order == .tapFirst { await tap() }
-            let manual = try await log.manual(id: UUID(), date: date, merchant: merchant, amount: 12,
-                                               card: "apple-card", kind: "dining", kindFrom: "guess")
-            if order == .manualFirst { await tap() }
-            let first = try onlyRow()
-            precondition(first.tap == (order != .manualOnly))
-            if first.tap { precondition(first.kinds != nil && first.kindSaid) }
-            try await log.undo(manual)
-            try await log.count(onlyRow(), on: "apple-card")
-            let restored = try onlyRow()
-            precondition(restored.id == manual.id && restored.active && restored.spending?.pairedID == first.spending?.pairedID)
-            precondition(restored.kindFrom == "guess" && restored.kind == "dining" && restored.spending?.contribution?["skip"] == .string("guess"))
-            if restored.tap {
-                guard let other = restored.kinds?.other else { throw SpendFailure.corrupt }
-                try await log.pickKind(restored, other.key)
-                let corrected = try onlyRow()
-                precondition(corrected.kind == other.key && corrected.kindFrom != "guess")
+        let merchant = "Zyxwv Qrst"
+        let card = "apple-card"
+        for source: String? in ["apple", "picked", nil, "guess"] {
+            for order in Arrival.allCases {
+                for remembered in [false, true] {
+                    let phone = try Fixture(root, engine)
+                    let writer = phone.launch()
+                    try writer.wallet.save(Data(#"{"cards":[{"id":"apple-card"},{"id":"chase-freedom-unlimited"}]}"#.utf8))
+                    _ = try await phone.store.prepare(today: today)
+                    if remembered {
+                        _ = try await writer.change(engine: engine, today: today) { draft in
+                            draft.saved.storeKinds = [ApplePayLog.storeKey(merchant): "grocery.supermarket"]
+                        }
+                    }
+                    let log = ApplePayLog(writer: writer, clock: { date }) { _, _ in true }
+                    func tap() async { _ = await log.receive(merchant: merchant, amount: 12, card: "Apple Card") }
+                    func row() throws -> PurchaseEntry {
+                        let rows = try phone.store.read().saved.entries
+                        precondition(rows.count == 1)
+                        return rows[0]
+                    }
+                    func verify(_ entry: PurchaseEntry) {
+                        precondition(entry.active && entry.cardId == card && entry.kind == "dining" && entry.kindFrom == source)
+                        precondition(entry.kindSaid && entry.kinds != nil && entry.tap == (order != .manualOnly))
+                        let tally = entry.spending?.contribution
+                        precondition(tally?["kind"] == .string("dining") && tally?["spentCents"] == .integer(1200))
+                        precondition(tally?["skip"] == (source == "guess" ? .string("guess") : .null))
+                    }
+                    if order == .tapFirst {
+                        await tap()
+                        let original = try row()
+                        precondition(remembered ? original.kindFrom == "picked" && original.kind == "grocery.supermarket" : original.state == .needsKind)
+                    }
+                    let manual = try await log.manual(id: UUID(), date: date, merchant: merchant, amount: 12,
+                                                      card: card, kind: "dining", kindFrom: source)
+                    if order == .manualFirst { await tap() }
+                    let first = try row()
+                    verify(first)
+                    try await log.undo(manual)
+                    try await log.count(row(), on: card)
+                    let restored = try row()
+                    verify(restored)
+                    precondition(restored.id == manual.id && restored.spending?.pairedID == first.spending?.pairedID)
+                    guard let other = restored.kinds?.other else { throw SpendFailure.corrupt }
+                    try await log.pickKind(restored, other.key)
+                    let corrected = try row()
+                    precondition(corrected.kind == other.key && corrected.kindFrom == "picked")
+                    try await log.undo(corrected)
+                    let totals = try phone.store.read().saved.spending?.totals
+                    precondition(totals?["monthly"] == .array([]))
+                }
             }
         }
     }

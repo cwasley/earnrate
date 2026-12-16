@@ -2287,6 +2287,7 @@ export type Recorded =
   | {
       ok: true
       tally?: PurchaseTally | null
+      kinds?: LoggedKinds
       store?: string
       undo?: PurchaseUndo | null
       recorded: boolean
@@ -2322,6 +2323,7 @@ export function recordPurchase(request: {
           request.payment ?? null,
           request.amountKind ?? 'gross',
         ),
+        ...(done.kindApplied ? { kinds: loggedKinds(loaded()) } : {}),
         store:
           done.merchant.source === 'caller'
             ? done.merchant.input

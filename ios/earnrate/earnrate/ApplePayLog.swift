@@ -153,10 +153,9 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
     var active: Bool { state == .recorded || state == .needsKind || state == .nothing }
     var canUndo: Bool { active && (undo != nil || spending?.contribution != nil) }
     var tap: Bool { spending?.source != .manual || spending?.pairedID != nil }
-    var retryKind: String? { tap && kindFrom != nil ? nil : kind }
+    var retryKind: String? { spending?.source == .manual || kindFrom == nil ? kind : nil }
 
-    // Counted as a kind the app guessed or remembered, which a tap can change.
-    var kindSaid: Bool { kindFrom != nil }
+    var kindSaid: Bool { kindFrom != nil || (spending?.source == .manual && kinds != nil) }
     var needsTap: Bool { state == .needsCard || state == .needsKind || state == .needsMatch }
 }
 
@@ -443,15 +442,16 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
         entry.revision = UUID()
         entry.reversedWallet = nil
         entry.pairedRevisions = nil
-        let picked = kind == nil
-            ? draft.saved.storeKinds?[Self.storeKey(entry.merchant)] ?? PlaceKinds.shared.kind(named: entry.merchant)
-            : nil
         let result: LoggedPurchase
-        if !entry.tap {
+        let manualBooking = evidence.source == .manual && (evidence.pairedID == nil || kind != nil)
+        if manualBooking {
             let manual = try await bookManual(entry, card: cardId, kind: kind, day: evidence.capturedDay, draft: draft)
             result = manual.result
             entry.tapValuation = manual.tapValuation
         } else {
+            let picked = kind == nil
+                ? draft.saved.storeKinds?[Self.storeKey(entry.merchant)] ?? PlaceKinds.shared.kind(named: entry.merchant)
+                : nil
             result = try await AppModel.shared.logPurchase(cardId, merchant: entry.merchant, amount: entry.amount, abroad: entry.abroad ?? false, kind: kind, picked: picked, capturedDay: evidence.capturedDay, draft: draft)
         }
         entry.message = result.message
@@ -459,7 +459,7 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
         entry.undo = result.undo
         entry.kinds = result.kinds
         entry.better = result.better
-        entry.kind = result.kind ?? kind
+        entry.kind = result.kind
         entry.kindFrom = result.kindFrom
         entry.counted = result.counted
         switch result.status {
@@ -523,12 +523,12 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
         guard let card = manual.cardId, let tapEvidence = tap.spending else { throw SpendFailure.conflict }
         let useInput = PurchaseMatch.knownStore(input) != nil &&
             (PurchaseMatch.knownStore(first) == nil || PurchaseMatch.conflicts(first, input) && input.id == manual.id)
-            || input.id == manual.id && input.kind != nil && (first.state == .needsKind || first.kindFrom == "guess")
+            || input.id == manual.id && input.kind != nil && PurchaseMatch.knownStore(first) == nil
         var joined = first
         if !useInput, first.id == manual.id, var valued = first.tapValuation, let original = first.spending?.contribution {
             for key in ["sequence", "generation", "capturedAtMs"] { valued[key] = original[key] }
             joined.spending?.contribution = valued
-            if joined.kindFrom == "guess" { joined.kinds = tap.kinds }
+            if joined.kindFrom == "guess" && joined.kinds == nil { joined.kinds = tap.kinds }
         } else if useInput || first.id == manual.id {
             let bookedWallet = draft.wallet
             try await reverse(first, draft: draft)
@@ -537,8 +537,7 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
             corrected.spending?.pairedID = tap.id
             corrected.undo = nil
             corrected.spending?.contribution = nil
-            let kind = corrected.kindFrom == "guess" ? nil : corrected.kind
-            joined = try await record(corrected, on: card, kind: kind, draft: draft)
+            joined = try await record(corrected, on: card, kind: corrected.retryKind, draft: draft)
             guard joined.active else { throw Refusal.engine(joined.message) }
             if bookedWallet == draft.wallet { joined.undo = first.undo }
         }
@@ -627,30 +626,38 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
     }
 
     private func bookManual(_ row: PurchaseEntry, card: String, kind: String?, day: String,
-                            draft: PurchaseCommit.Draft) async throws -> (result: LoggedPurchase, tapValuation: SpendFields) {
+                            draft: PurchaseCommit.Draft) async throws -> (result: LoggedPurchase, tapValuation: SpendFields?) {
         var fields: [String: Any] = ["cardId": card, "query": row.merchant, "amount": row.amount,
                                      "abroad": row.abroad ?? false, "today": draft.today, "capturedDay": day,
                                      "whole": true]
         fields["kind"] = kind
         fields["kindFrom"] = row.kindFrom
         if let wallet = draft.wallet { fields["wallet"] = try JSONSerialization.jsonObject(with: wallet) }
-        let bytes = try await AppModel.shared.raw("recordPurchase", fields, wallet: false)
+        let paired = row.spending?.pairedID != nil
+        var tapFields = fields
+        tapFields["payment"] = "apple-pay"
+        tapFields["amountKind"] = "net"
+        let bytes = try await AppModel.shared.raw("recordPurchase", paired ? tapFields : fields, wallet: false)
         guard var result = try JSONSerialization.jsonObject(with: bytes) as? [String: Any] else { throw SpendFailure.corrupt }
         guard result["ok"] as? Bool == true else { throw Refusal.engine(result["error"] as? String ?? "Couldn't save this purchase.") }
         // Price both payment contexts against the same pre-booking benefits. A later tap can
         // confirm payment after credits, caps, or even the calendar period have changed.
-        fields["payment"] = "apple-pay"
-        fields["amountKind"] = "net"
-        let tapBytes = try await AppModel.shared.raw("recordPurchase", fields, wallet: false)
-        struct Valuation: Decodable { let tally: SpendFields }
-        let tapValuation = try JSONDecoder().decode(Valuation.self, from: tapBytes).tally
+        var tapValuation: SpendFields?
+        if !paired {
+            let tapBytes = try await AppModel.shared.raw("recordPurchase", tapFields, wallet: false)
+            struct Valuation: Decodable { let tally: SpendFields }
+            tapValuation = try JSONDecoder().decode(Valuation.self, from: tapBytes).tally
+        }
         let changed = result["recorded"] as? Bool == true
         if changed {
             guard let wallet = result["wallet"] as? [String: Any] else { throw SpendFailure.corrupt }
             draft.wallet = try JSONSerialization.data(withJSONObject: wallet, options: [.sortedKeys])
         }
         result["status"] = changed ? "recorded" : "nothing"
-        result["kindFrom"] = row.kindFrom
+        if result["kinds"] != nil {
+            result["kind"] = kind
+            result["kindFrom"] = row.kindFrom
+        }
         return (try JSONDecoder().decode(LoggedPurchase.self, from: JSONSerialization.data(withJSONObject: result)), tapValuation)
     }
 
@@ -729,7 +736,9 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
             for row in batch { try await reverse(row, draft: draft) }
             for row in batch.reversed() {
                 guard let card = row.cardId else { throw SpendFailure.conflict }
-                try await replace(row, on: card, kind: key, draft: draft)
+                var selected = row
+                if selected.spending?.source == .manual { selected.kindFrom = "picked" }
+                try await replace(selected, on: card, kind: key, draft: draft)
             }
             draft.saved.storeKinds = (draft.saved.storeKinds ?? [:]).merging([store: key]) { $1 }
         }
