@@ -110,17 +110,18 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
         case needsCard // which saved card Wallet's name is
         case needsKind // what kind of place an unknown store is
         case notMine // a card that isn't one of the saved cards
+        case needsMatch
         case undone
         case failed
     }
 
-    let id: UUID
-    let date: Date
-    let merchant: String // as Wallet said it
+    var id: UUID
+    var date: Date
+    var merchant: String // as Wallet said it
     var store: String // as earnrate names it
     let amount: Double
     let abroad: Bool?
-    let walletCard: String // the card's name in Apple Wallet, never a number
+    var walletCard: String // the card's name in Apple Wallet, never a number
     var cardId: String?
     var kind: String?
     var state: State
@@ -139,6 +140,10 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
     var revision: UUID?
     var invalidated: Bool?
     var reversedWallet: Bool?
+    var matchIDs: [UUID]?
+    var tapReceipt: Data?
+    var manualReceipt: Data?
+    var pairedRevisions: [UUID]?
 
     var complete: Bool {
         let cents = (amount * 100).rounded()
@@ -150,7 +155,7 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
 
     // Counted as a kind the app guessed or remembered, which a tap can change.
     var kindSaid: Bool { kindFrom != nil }
-    var needsTap: Bool { state == .needsCard || state == .needsKind }
+    var needsTap: Bool { state == .needsCard || state == .needsKind || state == .needsMatch }
 }
 
 // Apple Pay purchases that Shortcuts' Transaction automation hands the app
@@ -171,6 +176,12 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
         let card: String
         var capturedDay: String?
         var generation: Int?
+
+        func receipt() throws -> Data {
+            var original = self
+            original.generation = nil
+            return try PurchaseMatch.receipt(original)
+        }
     }
 
     struct Saved: Codable {
@@ -210,16 +221,28 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
             entries.contains { $0.id == id || $0.spending?.pairedID == id }
         }
 
-        mutating func insert(_ entry: PurchaseEntry, now: Date) {
+        mutating func insert(_ entry: PurchaseEntry, now: Date) throws {
             entries.insert(entry, at: 0)
             entries.sort { $0.date > $1.date }
             let oldest = now.addingTimeInterval(-ApplePayLog.keptFor)
-            entries = Array(entries.filter { $0.date > oldest || $0.needsTap }.prefix(ApplePayLog.kept))
+            let generation = generation
+            let candidates = Set(entries.filter { eligible($0) }.flatMap { $0.matchIDs ?? [] })
+            func protected(_ row: PurchaseEntry) -> Bool {
+                guard row.invalidated != true, row.spending?.generation == generation else { return false }
+                return row.needsTap || candidates.contains(row.id)
+            }
+            entries.removeAll { $0.date <= oldest && !protected($0) }
+            if entries.count > ApplePayLog.kept {
+                guard let index = entries.lastIndex(where: { !protected($0) }),
+                      entries.contains(where: { $0.id != entry.id && !protected($0) }) else { throw Refusal.capacity }
+                entries.remove(at: index)
+            }
         }
     }
 
     private(set) var entries: [PurchaseEntry] = []
     private(set) var names: [String: String] = [:]
+    private(set) var atCapacity = false
     private(set) var waiting = 0 // taps queued while the phone was locked
     var betterNotes: Bool {
         didSet { UserDefaults.standard.set(betterNotes, forKey: Self.notesKey) }
@@ -243,6 +266,7 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
     #endif
 
     private static let notesKey = "applePayBetterNotes"
+    static let capacityMessage = "Review a purchase to make room for the next one"
     static let kept = 200
     private static let keptFor: TimeInterval = 180 * 24 * 60 * 60
     private static let noteEvery: TimeInterval = 7 * 24 * 60 * 60
@@ -279,7 +303,8 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
         }
         guard writer.unlocked() else { return "Saved. earnrate counts it once your iPhone is unlocked." }
         await process()
-        return entries.first { $0.id == tap.id }?.message ?? ""
+        if atCapacity { return Self.capacityMessage }
+        return entries.first { $0.id == tap.id || $0.spending?.pairedID == tap.id }?.message ?? ""
     }
 
     func publish(_ saved: Saved) {
@@ -299,11 +324,14 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
                 publish(saved)
                 return try writer.pending(generation: saved.generation)
             }
+            atCapacity = false
             for tap in taps {
                 try await drain(tap, engine: engine, now: clock())
                 if try writer.waiting().first?.id == tap.id { break }
             }
             waiting = try writer.waiting().count
+        } catch Refusal.capacity {
+            atCapacity = true
         } catch {
             return
         }
@@ -333,10 +361,14 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
                 prepare: (PurchaseCommit.Draft) async throws -> (PurchaseEntry, (String, String)?)) async throws {
         var alert: Alert?
         let committed = try await writer.change(engine: engine, today: Day.text(now), intake: tap) { draft in
-            let (entry, note) = try await prepare(draft)
-            draft.insert(entry, now: now)
+            let before = draft.wallet
+            let prepared = try await prepare(draft)
+            var entry = prepared.0
+            entry.tapReceipt = try tap.receipt()
+            if try await match(entry, before: before, draft: draft, now: now) { return }
+            try draft.insert(entry, now: now)
             if draft.saved.contains(entry.id) {
-                alert = claim(entry, note: note, now: now, saved: &draft.saved)
+                alert = claim(entry, note: prepared.1, now: now, saved: &draft.saved)
             }
         }
         guard committed != nil, let alert else { return }
@@ -387,10 +419,16 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
         entry.cardId = cardId
         entry.revision = UUID()
         entry.reversedWallet = nil
+        entry.pairedRevisions = nil
         let picked = kind == nil
             ? draft.saved.storeKinds?[Self.storeKey(entry.merchant)] ?? PlaceKinds.shared.kind(named: entry.merchant)
             : nil
-        let result = try await AppModel.shared.logPurchase(cardId, merchant: entry.merchant, amount: entry.amount, abroad: entry.abroad ?? false, kind: kind, picked: picked, capturedDay: evidence.capturedDay, draft: draft)
+        let result: LoggedPurchase
+        if evidence.source == .manual && evidence.pairedID == nil {
+            result = try await bookManual(entry, card: cardId, kind: kind, day: evidence.capturedDay, draft: draft)
+        } else {
+            result = try await AppModel.shared.logPurchase(cardId, merchant: entry.merchant, amount: entry.amount, abroad: entry.abroad ?? false, kind: kind, picked: picked, capturedDay: evidence.capturedDay, draft: draft)
+        }
         entry.message = result.message
         entry.store = result.store
         entry.undo = result.undo
@@ -427,6 +465,153 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
         return entry
     }
 
+    // The caller holds the writer. A probe may have produced a second wallet in memory;
+    // only a standalone booking may publish it.
+    private func match(_ input: PurchaseEntry, before: Data?, draft: PurchaseCommit.Draft, now: Date) async throws -> Bool {
+        guard input.active else { return false }
+        let choices = PurchaseMatch.candidates(for: input, in: draft.saved)
+        guard !choices.isEmpty else { return false }
+        draft.wallet = before
+        let reserved = draft.saved.entries.contains { $0.matchIDs?.contains(choices[0].id) == true && draft.saved.eligible($0) }
+        if choices.count == 1, !reserved, !PurchaseMatch.conflicts(choices[0], input) {
+            try await pair(input, with: choices[0], draft: draft)
+        } else {
+            var pending = input
+            pending.state = .needsMatch
+            pending.matchIDs = choices.map(\.id)
+            pending.undo = nil
+            pending.spending?.contribution = nil
+            pending.counted = nil
+            pending.better = nil
+            pending.message = ""
+            if draft.saved.contains(input.id) { try draft.replace(pending) }
+            else { try draft.insert(pending, now: now) }
+        }
+        return true
+    }
+
+    private func pair(_ input: PurchaseEntry, with first: PurchaseEntry, draft: PurchaseCommit.Draft) async throws {
+        let manual = input.spending?.source == .manual ? input : first
+        let tap = input.spending?.source == .tap ? input : first
+        guard let card = manual.cardId, let tapEvidence = tap.spending else { throw SpendFailure.conflict }
+        let useInput = PurchaseMatch.knownStore(input) != nil &&
+            (PurchaseMatch.knownStore(first) == nil || PurchaseMatch.conflicts(first, input) && input.id == manual.id)
+            || input.id == manual.id && input.kind != nil && (first.state == .needsKind || first.kindFrom == "guess")
+        var joined = first
+        if useInput {
+            try await reverse(first, draft: draft)
+            var corrected = input
+            corrected.spending?.capturedDay = tapEvidence.capturedDay
+            corrected.spending?.pairedID = tap.id
+            corrected.undo = nil
+            corrected.spending?.contribution = nil
+            joined = try await record(corrected, on: card, kind: input.kind, draft: draft)
+            guard joined.active else { throw Refusal.engine(joined.message) }
+        }
+        joined.id = manual.id
+        joined.date = tap.date
+        joined.walletCard = tap.walletCard
+        joined.revision = UUID()
+        joined.pairedRevisions = [first.revision, input.revision].compactMap { $0 }
+        joined.manualReceipt = manual.manualReceipt
+        joined.tapReceipt = tap.tapReceipt
+        joined.matchIDs = nil
+        joined.spending?.source = .manual
+        joined.spending?.capturedDay = tapEvidence.capturedDay
+        joined.spending?.approximate = tapEvidence.approximate
+        joined.spending?.pairedID = tap.id
+        joined.spending?.contribution?["day"] = .string(tapEvidence.capturedDay)
+        joined.spending?.contribution?["capturedAtMs"] = .integer(Int(tap.date.timeIntervalSince1970 * 1000))
+        if draft.saved.contains(tap.id) { draft.removeForPair(tap) }
+        if draft.saved.contains(manual.id) { try draft.replace(joined) }
+        else { draft.saved.entries.append(joined) }
+        draft.saved.entries.sort { $0.date > $1.date }
+    }
+
+    func resolve(_ pending: PurchaseEntry, sameAs candidate: PurchaseEntry?) async throws {
+        try await change(pending) { draft in
+            guard pending.state == .needsMatch, draft.saved.eligible(pending), let card = pending.cardId else {
+                throw SpendFailure.conflict
+            }
+            if let candidate {
+                guard pending.matchIDs?.contains(candidate.id) == true,
+                      PurchaseMatch.candidates(for: pending, in: draft.saved).contains(candidate) else {
+                    throw SpendFailure.conflict
+                }
+                try await pair(pending, with: candidate, draft: draft)
+            } else {
+                var row = pending
+                row.matchIDs = nil
+                try await replace(row, on: card, kind: row.kind, draft: draft)
+            }
+        }
+        await process()
+    }
+
+    func manual(id: UUID, date: Date, merchant: String, amount: Double, card: String, kind: String? = nil,
+                kindFrom: String? = nil, abroad: Bool = false) async throws -> PurchaseEntry {
+        let receipt = try PurchaseMatch.receipt(PurchaseMatch.Manual(id: id, date: date, merchant: merchant, amount: amount,
+                                                                  card: card, kind: kind, kindFrom: kindFrom, abroad: abroad))
+        let engine = try await AppModel.shared.purchaseEngine()
+        let today = Day.text(clock())
+        try await writer.access { _ in
+            let store = SpendStore(files: writer.files, engine: engine, unlocked: writer.unlocked)
+            _ = try await store.prepare(today: today)
+        }
+        let saved: Saved?
+        do {
+            saved = try await writer.change(engine: engine, today: today) { draft in
+                if draft.saved.contains(id) {
+                    guard let existing = draft.saved.entries.first(where: { $0.id == id }),
+                          existing.spending?.source == .manual, existing.manualReceipt == receipt else { throw SpendFailure.conflict }
+                    return
+                }
+                guard let generation = draft.saved.generation else { throw SpendFailure.conflict }
+                if case .integer(let boundary) = draft.saved.spending?.totals["clearedAtMs"],
+                   date.timeIntervalSince1970 * 1000 <= Double(boundary) { throw SpendFailure.conflict }
+                let row = PurchaseEntry(id: id, date: date, merchant: merchant, store: merchant, amount: amount,
+                                        abroad: abroad, walletCard: "", cardId: card, kind: kind, state: .nothing,
+                                        message: "", kindFrom: kindFrom,
+                                        spending: SpendEvidence(source: .manual, capturedDay: Day.text(date),
+                                                                generation: generation, approximate: false),
+                                        sequence: try draft.saved.nextSequence(), manualReceipt: receipt)
+                let before = draft.wallet
+                let result = try await record(row, on: card, kind: kind, draft: draft)
+                guard result.active else { throw Refusal.engine(result.message) }
+                if try await !match(result, before: before, draft: draft, now: clock()) {
+                    try draft.insert(result, now: clock())
+                }
+                guard draft.saved.contains(id) else { throw Refusal.capacity }
+            }
+        } catch Refusal.capacity {
+            atCapacity = true
+            throw Refusal.capacity
+        }
+        guard let entry = saved?.entries.first(where: { $0.id == id }) else { throw SpendFailure.conflict }
+        return entry
+    }
+
+    private func bookManual(_ row: PurchaseEntry, card: String, kind: String?, day: String,
+                            draft: PurchaseCommit.Draft) async throws -> LoggedPurchase {
+        var fields: [String: Any] = ["cardId": card, "query": row.merchant, "amount": row.amount,
+                                     "abroad": row.abroad ?? false, "today": draft.today, "capturedDay": day,
+                                     "whole": true]
+        fields["kind"] = kind
+        fields["kindFrom"] = row.kindFrom
+        if let wallet = draft.wallet { fields["wallet"] = try JSONSerialization.jsonObject(with: wallet) }
+        let bytes = try await AppModel.shared.raw("recordPurchase", fields, wallet: false)
+        guard var result = try JSONSerialization.jsonObject(with: bytes) as? [String: Any] else { throw SpendFailure.corrupt }
+        guard result["ok"] as? Bool == true else { throw Refusal.engine(result["error"] as? String ?? "Couldn't save this purchase.") }
+        let changed = result["recorded"] as? Bool == true
+        if changed {
+            guard let wallet = result["wallet"] as? [String: Any] else { throw SpendFailure.corrupt }
+            draft.wallet = try JSONSerialization.data(withJSONObject: wallet, options: [.sortedKeys])
+        }
+        result["status"] = changed ? "recorded" : "nothing"
+        result["kindFrom"] = row.kindFrom
+        return try JSONDecoder().decode(LoggedPurchase.self, from: JSONSerialization.data(withJSONObject: result))
+    }
+
     // MARK: From the list
 
     private func change(_ entry: PurchaseEntry? = nil, _ edit: (PurchaseCommit.Draft) async throws -> Void) async throws {
@@ -447,7 +632,7 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
         }
     }
 
-    enum Refusal: Error { case engine(String) }
+    enum Refusal: Error { case engine(String), capacity }
 
     private func replace(_ entry: PurchaseEntry, on card: String, kind: String? = nil,
                          draft: PurchaseCommit.Draft) async throws {
@@ -465,7 +650,12 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
                 $0.state == .needsCard && $0.walletCard == entry.walletCard && draft.saved.eligible($0)
             }
             for row in waiting.reversed() {
-                try await replace(row, on: cardId, draft: draft)
+                let before = draft.wallet
+                let next = try await record(row, on: cardId, draft: draft)
+                guard next.active else { throw Refusal.engine(next.message) }
+                if try await !match(next, before: before, draft: draft, now: clock()) {
+                    try draft.replace(next)
+                }
             }
             draft.saved.names[entry.walletCard] = cardId
         }
@@ -511,9 +701,11 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
         }
     }
 
-    func undo(_ entry: PurchaseEntry) async throws {
-        try await change(entry) { draft in
-            guard entry.canUndo else { throw SpendFailure.conflict }
+    func undo(_ receipt: PurchaseEntry) async throws {
+        try await change { draft in
+            guard let entry = draft.saved.entries.first(where: { $0.id == receipt.id || $0.spending?.pairedID == receipt.id }),
+                  entry.canUndo, entry == receipt || receipt.revision.map({ entry.pairedRevisions?.contains($0) == true }) == true
+            else { throw SpendFailure.conflict }
             try await reverse(entry, draft: draft)
             var next = entry
             next.state = .undone

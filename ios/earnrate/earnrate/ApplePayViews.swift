@@ -157,6 +157,7 @@ struct PurchaseLogView: View {
     @Environment(AppModel.self) private var model
     @State private var refusal: String?
     @State private var busy = false
+    @State private var selected: [UUID: UUID] = [:]
     @State private var named: [String: String] = [:]
 
     var body: some View {
@@ -184,6 +185,58 @@ struct PurchaseLogView: View {
         let failed = log.entries.filter { $0.state == .failed }
         let rest = log.entries.filter { !$0.needsTap && $0.state != .failed }
         List {
+            if log.atCapacity {
+                Section {
+                    Text(ApplePayLog.capacityMessage)
+                } header: {
+                    Text("Needs attention")
+                }
+                .surfaceRows()
+            }
+            #if DEBUG
+            ForEach(log.entries.filter { $0.state == .needsMatch }) { pending in
+                let choices = log.entries.filter { row in
+                    pending.matchIDs?.contains(row.id) == true && row.active && row.invalidated != true &&
+                    row.spending?.pairedID == nil && row.spending?.generation == pending.spending?.generation &&
+                    row.cardId == pending.cardId
+                }
+                let selection = choices.first { $0.id == selected[pending.id] }
+                Section {
+                    PurchaseRow(entry: pending, text: text, cardName: cardName) { EmptyView() }
+                } header: {
+                    Text(pending.tap ? "Review this tap" : "Needs attention")
+                }
+                .surfaceRows()
+                Section {
+                    ForEach(choices) { row in
+                        Button {
+                            selected[pending.id] = row.id
+                        } label: {
+                            HStack {
+                                Image(systemName: row.id == selection?.id ? "checkmark.circle.fill" : "circle")
+                                VStack(alignment: .leading) {
+                                    Text(row.store).fontWeight(.semibold)
+                                    Text("\(ApplePayLog.money(row.amount)) · \(row.date, format: .dateTime.hour().minute())")
+                                        .font(.subheadline)
+                                }
+                            }
+                        }
+                        .accessibilityAddTraits(row.id == selection?.id ? .isSelected : [])
+                    }
+                    Button("Same purchase") {
+                        guard let selection else { return }
+                        Task { await run { try await log.resolve(pending, sameAs: selection) } }
+                    }
+                    .disabled(selection == nil)
+                    Button("No, count it separately") {
+                        Task { await run { try await log.resolve(pending, sameAs: nil) } }
+                    }
+                } header: {
+                    Text("Did you already record this?")
+                }
+                .surfaceRows()
+            }
+            #endif
             if !cards.isEmpty {
                 Section {
                     ForEach(cards) { entry in
@@ -353,6 +406,7 @@ struct PurchaseLogView: View {
         defer { busy = false }
         do {
             try await work()
+            if ApplePayLog.shared.atCapacity { await ApplePayLog.shared.process() }
         } catch ApplePayLog.Refusal.engine(let reason) {
             refusal = reason
         } catch SpendFailure.conflict where undo {
@@ -421,7 +475,8 @@ private struct PurchaseRow<Actions: View>: View {
 
     private var detail: String? {
         switch entry.state {
-        case .recorded, .nothing: entry.message
+        case .recorded, .nothing: entry.spending?.pairedID == nil ? entry.message : "Recorded by you and matched to Apple Pay."
+        case .needsMatch: entry.tap ? "Waiting to count this Apple Pay tap." : nil
         case .undone: entry.reversedWallet == false ? text.notCounted : text.undone
         case .notMine: text.notCounted
         case .failed: entry.message.isEmpty ? text.notCounted : "\(text.notCounted). \(entry.message)"
