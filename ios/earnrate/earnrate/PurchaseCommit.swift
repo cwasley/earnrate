@@ -125,7 +125,14 @@ import Foundation
             return
         }
         deferredSettings.append(edit)
-        Task { try? await access { _ in } }
+        retrySettings()
+    }
+
+    func retrySettings() {
+        Task {
+            guard !deferredSettings.isEmpty else { return }
+            try? await access { _ in }
+        }
     }
 
     func validate(_ before: Data?) throws {

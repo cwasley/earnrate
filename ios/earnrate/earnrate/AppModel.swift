@@ -53,7 +53,10 @@ struct BillRequest: Equatable {
         guard next != picks else { return }
         let queued = pending != nil
         pending = next
-        guard !queued else { return }
+        if queued {
+            writer.retrySettings()
+            return
+        }
         let before = committed
         writer.editSettings { [weak self] in
             guard let self, let pending else { return }

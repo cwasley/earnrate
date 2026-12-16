@@ -436,24 +436,42 @@ enum SpendStoreChecks {
             select(second)
             precondition(bills.picks == [other, first, second] && bills.committed == [other] && saves.isEmpty)
         }
-        try await writer.access { _ in
-            precondition(saves.last == [other, first, second] && bills.picks == bills.committed)
+        func waitUntil(_ ready: () -> Bool) async throws {
+            for _ in 0..<200 {
+                if ready() { return }
+                try await Task.sleep(for: .milliseconds(5))
+            }
+            preconditionFailure("Deferred bill edit did not drain")
         }
-        writer.interrupt = { if $0 == .settings && !$1 { throw SpendFailure.failed } }
+        try await waitUntil { saves.last == [other, first, second] }
+        precondition(bills.picks == bills.committed)
+        var attempts = 0
+        writer.interrupt = { step, after in
+            if step == .settings && !after {
+                attempts += 1
+                throw SpendFailure.failed
+            }
+        }
         try await rejects(.failed) {
             _ = try await writer.change(engine: engine, today: today) { draft in
                 draft.restore = .init(before: .init(spending: [:], bills: bills.committed, against: nil),
                                       after: .init(spending: [:], bills: [restored, first, second], against: nil))
             }
         }
-        writer.interrupt = nil
+        let third = BillPick(key: "third", monthly: nil)
+        let fourth = BillPick(key: "fourth", monthly: nil)
+        select(third)
+        try await waitUntil { attempts == 2 }
+        select(fourth)
+        try await waitUntil { attempts == 3 }
         bills.set(bills.picks.filter { $0.key != first.key }, writer: writer) { saves.append($0) }
+        try await waitUntil { attempts == 4 }
+        writer.interrupt = nil
         let changed = BillPick(key: second.key, monthly: 45)
         bills.set(bills.picks.map { $0.key == second.key ? changed : $0 }, writer: writer) { saves.append($0) }
-        precondition(bills.committed == [other, first, second] && bills.picks == [other, changed])
-        try await writer.access { _ in
-            precondition(saves.last == [restored, changed] && bills.picks == bills.committed)
-        }
+        precondition(bills.committed == [other, first, second] && bills.picks == [other, changed, third, fourth])
+        try await waitUntil { saves.last == [restored, changed, third, fourth] }
+        precondition(saves.count == 2 && bills.picks == bills.committed)
     }
 
     private static func settingsAndInstall(_ root: URL, engine: Engine) async throws {
