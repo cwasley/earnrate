@@ -6038,6 +6038,11 @@ export type FeeCheckLegend = {
 }
 
 export type FeeCheckScreen = FeeCheckView & {
+  display: {
+    scenario: string | null
+    basis: string | null
+    warnings: string[]
+  }
   legend: FeeCheckLegend[]
   // Over the two bars: "Earns", "$459", then "Fee", "$229".
   earns: { label: string; value: string }
@@ -6061,7 +6066,30 @@ export type FeeCheckSection = {
 
 const WOULD_USE = { used: 'Would use', not: "Wouldn't use" }
 
-function feeCheckScreen(v: FeeCheckView, held: boolean): FeeCheckScreen {
+function feeCheckScreen(
+  v: FeeCheckView,
+  basis: FeeCheckBasis,
+  level = basis.tap.level,
+): FeeCheckScreen {
+  const held = basis.held
+  const spending = basis.levels.find((l) => l.id === level)
+  const base = v.counted.find((line) => line.startsWith('The spending is '))
+  const picked = v.credits?.tiles.filter((tile) => tile.picked) ?? []
+  const warnings = basis.credits.flatMap((credit) => {
+    if (!credit.membership) return []
+    const included = picked.some((tile) => tile.id === credit.id)
+    return [
+      `${credit.name} credit ${included ? 'included' : 'excluded'}. ${credit.membership} costs extra after the trial.`,
+    ]
+  })
+  if (!held && picked.length)
+    warnings.unshift('Assumes you use the selected credits.')
+  const scenario =
+    v.ifMarkedLine?.replace(
+      /^Counting its (other )?(.+ in credits), it would be (.+)\.$/,
+      (_line, other: string | undefined, amount: string, result: string) =>
+        `${capitalize(result)} if you use ${other ? 'the other ' : ''}${amount}.`,
+    ) ?? null
   const legend: FeeCheckLegend[] = legendOf(v).map((l) => ({
     ...l,
     value: wholeDollars(l.value),
@@ -6071,6 +6099,16 @@ function feeCheckScreen(v: FeeCheckView, held: boolean): FeeCheckScreen {
   const more = v.notCounted?.more.length ?? 0
   return {
     ...v,
+    display: {
+      scenario,
+      basis:
+        v.tap?.kind === 'spending'
+          ? null
+          : basis.tap.kind === 'spending' && spending
+            ? `${spending.lead} · ${spending.short}`
+            : (base?.replace(', the same every month.', '.') ?? null),
+      warnings,
+    },
     legend,
     earns,
     feeLegend,
@@ -6125,9 +6163,7 @@ export function cardFeeCheck(request: {
     title: FEE_CHECK_TITLE,
     basis,
     view:
-      basis === null
-        ? null
-        : feeCheckScreen(engineFeeCheckView(basis), basis.held),
+      basis === null ? null : feeCheckScreen(engineFeeCheckView(basis), basis),
     countedTitle: FEE_CHECK_COUNTED,
     notCountedTitle: FEE_CHECK_NOT_COUNTED,
   }
@@ -6148,7 +6184,8 @@ export function feeCheckView(request: {
       picked: request.picked,
       against: request.against,
     }),
-    request.basis.held,
+    request.basis,
+    request.level,
   )
 }
 

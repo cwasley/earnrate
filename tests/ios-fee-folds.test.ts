@@ -46,9 +46,27 @@ describe("the fee section's folds all start closed", () => {
     }
   })
 
-  test("the page's own folds in the section take no binding, so they start closed", () => {
+  test('Details starts closed and contains the arithmetic, break-even and excluded perks', () => {
+    const detailsAt = feePart.indexOf(
+      'DisclosureGroup(isExpanded: $detailsOpen)',
+    )
+    expect(detailsAt).toBeGreaterThan(feePart.indexOf('CreditUseDisclosure('))
+    expect(page).toContain('@State private var detailsOpen = false')
+    expect(page).not.toContain('detailsOpen = true')
+    const details = feePart.slice(detailsAt)
+    for (const item of [
+      'view.breakEven',
+      'FeeCheckRows(',
+      'FeeCheckNotCounted(',
+      'section.countedTitle',
+    ]) {
+      expect(details).toContain(item)
+    }
     const folds = [...feePart.matchAll(/DisclosureGroup\(([^)]*)\)/g)]
     expect(folds.length).toBeGreaterThan(0)
-    for (const [, args] of folds) expect(args).not.toMatch(/isExpanded/)
+    expect(folds.map(([, args]) => args)).toEqual([
+      'isExpanded: $detailsOpen',
+      'section.countedTitle',
+    ])
   })
 })
