@@ -606,14 +606,17 @@ export function withCallerCategory(
   const input = merchant.input.trim()
   if (!catalog?.categories.some((c) => c.id === category))
     return { ...merchant, resolvedName: input, category }
+  const inferredOnline =
+    merchant.channelWords === undefined &&
+    onlineCategory(catalog, merchant.category)
   return {
     ...categoryResolution(
       catalog,
       category,
-      explicitChannel ??
-        (onlineCategory(catalog, merchant.category) ? null : merchant.channel),
+      explicitChannel ?? (inferredOnline ? null : merchant.channel),
     ),
     input,
+    ...(merchant.channelWords && { channelWords: merchant.channelWords }),
     ...(merchant.place && { place: merchant.place }),
   }
 }
