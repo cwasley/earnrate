@@ -1405,11 +1405,18 @@ enum AppTab: Hashable {
     }
 
     func bills(_ scope: Scope?) async throws -> BillsScreen {
-        var fields: [String: Any] = [
-            "picked": billPicks.map { ["key": $0.key, "monthly": $0.monthly.map { $0 as Any } ?? NSNull()] },
-        ]
+        // BillsView writes the engine's filtered picks back to the binding.
+        // A result for an earlier selection would undo a tap made during the wait.
+        var fields: [String: Any] = [:]
         if let scope { fields["scope"] = scope.rawValue }
-        return try JSONDecoder().decode(BillsScreen.self, from: try await slow(billsKey(scope), "bills", fields))
+        var picks: [BillPick]
+        var data: Data
+        repeat {
+            picks = billPicks
+            fields["picked"] = picks.map { ["key": $0.key, "monthly": $0.monthly.map { $0 as Any } ?? NSNull()] }
+            data = try await slow(billsKey(scope), "bills", fields)
+        } while picks != billPicks
+        return try JSONDecoder().decode(BillsScreen.self, from: data)
     }
 
     private func billsKey(_ scope: Scope?) -> String {
