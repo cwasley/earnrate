@@ -1006,6 +1006,14 @@ struct BillRequest: Equatable {
         guard let result = try JSONSerialization.jsonObject(with: data) as? [String: Any],
               let next = result["wallet"], !(next is NSNull)
         else { throw SpendFailure.conflict }
+        if let delta = object as? [String: Any], delta["bonus"] is [String: Any] {
+            guard let card = delta["cardId"] as? String, let wallet = next as? [String: Any],
+                  let cards = wallet["cards"] as? [[String: Any]],
+                  let bonus = cards.first(where: { $0["id"] as? String == card })?["bonus"] as? [String: Any]
+            else { throw SpendFailure.conflict }
+            if bonus["met"] != nil, let target = bonus["spend"] as? Double,
+               let spent = bonus["spent"] as? Double, spent < target { throw SpendFailure.conflict }
+        }
         draft.wallet = try JSONSerialization.data(withJSONObject: next, options: [.sortedKeys])
     }
 

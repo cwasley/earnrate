@@ -168,13 +168,15 @@ import Foundation
         let snapshot = try store.read()
         var saved = snapshot.saved
         var changed = false
-        if saved.entries.contains(where: { $0.undo != nil }) {
+        if saved.entries.contains(where: { $0.cardId != nil }) {
             let old = try cards(before)
             let new = try cards(next)
             for i in saved.entries.indices {
                 let entry = saved.entries[i]
-                guard let undo = entry.undo, entry.invalidated != true else { continue }
-                if !preserved(undo, from: old, to: new) {
+                guard let id = entry.cardId, entry.invalidated != true else { continue }
+                let sameProduct = old[id] != nil && new[id] != nil && (old[id]?["bonus"] as? NSDictionary) == (new[id]?["bonus"] as? NSDictionary)
+                let sameDelta = entry.undo.map { preserved($0, from: old, to: new) } ?? true
+                if !sameProduct || !sameDelta {
                     saved.entries[i].invalidated = true
                     changed = true
                 }
@@ -206,12 +208,11 @@ import Foundation
 
     private func preserved(_ undo: String, from old: Cards, to new: Cards) -> Bool {
         guard let delta = try? JSONSerialization.jsonObject(with: Data(undo.utf8)) as? NSDictionary,
-              let id = delta["cardId"] as? String, let before = old[id], let after = new[id] else { return false }
+              let id = delta["cardId"] as? String, let after = new[id] else { return false }
         func same(_ owner: String, _ field: String, _ key: String) -> Bool {
             guard let from = old[owner]?[field] as? NSDictionary, let to = new[owner]?[field] as? NSDictionary else { return false }
             return (from[key] as? NSDictionary) == (to[key] as? NSDictionary)
         }
-        if delta["bonus"] is NSDictionary, (before["bonus"] as? NSDictionary) != (after["bonus"] as? NSDictionary) { return false }
         if let mark = delta["enrolled"] as? String, (after["enrolled"] as? [String])?.contains(mark) != true { return false }
         if let cap = delta["cap"] as? NSDictionary, let key = cap["key"] as? String, !same(id, "cap_usage", key) { return false }
         for item in delta["milestones"] as? [NSDictionary] ?? [] {
@@ -322,7 +323,7 @@ import Foundation
         draft.saved.commitID = id
         if restore != nil {
             draft.saved.restoreID = id
-            for i in draft.saved.entries.indices where draft.saved.entries[i].undo != nil {
+            for i in draft.saved.entries.indices where draft.saved.entries[i].cardId != nil {
                 draft.saved.entries[i].invalidated = true
             }
         }

@@ -201,6 +201,11 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
             return value
         }
 
+        func eligible(_ entry: PurchaseEntry) -> Bool {
+            guard let generation else { return false }
+            return entry.invalidated != true && entry.spending?.generation == generation
+        }
+
         func contains(_ id: UUID) -> Bool {
             entries.contains { $0.id == id || $0.spending?.pairedID == id }
         }
@@ -378,8 +383,7 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
     private func record(_ entry: PurchaseEntry, on cardId: String, kind: String? = nil, draft: PurchaseCommit.Draft,
                         note: (String, String) -> Void = { _, _ in }) async throws -> PurchaseEntry {
         var entry = entry
-        guard var evidence = entry.spending, evidence.generation == draft.saved.generation,
-              entry.complete, entry.invalidated != true else { throw SpendFailure.conflict }
+        guard var evidence = entry.spending, draft.saved.eligible(entry), entry.complete else { throw SpendFailure.conflict }
         entry.cardId = cardId
         entry.revision = UUID()
         entry.reversedWallet = nil
@@ -434,8 +438,9 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
     }
 
     private func reverse(_ entry: PurchaseEntry, draft: PurchaseCommit.Draft) async throws {
-        guard entry.active, entry.invalidated != true else { throw SpendFailure.conflict }
+        guard entry.active else { throw SpendFailure.conflict }
         if let undo = entry.undo {
+            guard entry.invalidated != true else { throw SpendFailure.conflict }
             try await AppModel.shared.undoLogged(undo, draft: draft)
         } else if entry.state == .recorded || entry.counted != nil {
             throw SpendFailure.conflict
@@ -453,11 +458,11 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
 
     func assign(_ entry: PurchaseEntry, to cardId: String) async throws {
         try await change(entry) { draft in
-            guard entry.state == .needsCard, entry.spending?.generation == draft.saved.generation else {
+            guard entry.state == .needsCard, draft.saved.eligible(entry) else {
                 throw SpendFailure.conflict
             }
             let waiting = draft.saved.entries.filter {
-                $0.state == .needsCard && $0.walletCard == entry.walletCard && $0.spending?.generation == draft.saved.generation
+                $0.state == .needsCard && $0.walletCard == entry.walletCard && draft.saved.eligible($0)
             }
             for row in waiting.reversed() {
                 try await replace(row, on: cardId, draft: draft)
@@ -468,10 +473,13 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
 
     func notMine(_ entry: PurchaseEntry) async throws {
         try await change(entry) { draft in
-            guard entry.state == .needsCard else { throw SpendFailure.conflict }
+            guard entry.state == .needsCard, draft.saved.eligible(entry) else { throw SpendFailure.conflict }
             draft.saved.names[entry.walletCard] = ""
-            for i in draft.saved.entries.indices where draft.saved.entries[i].state == .needsCard && draft.saved.entries[i].walletCard == entry.walletCard {
-                draft.saved.entries[i].state = .notMine
+            for i in draft.saved.entries.indices {
+                let row = draft.saved.entries[i]
+                if row.state == .needsCard, row.walletCard == entry.walletCard, draft.saved.eligible(row) {
+                    draft.saved.entries[i].state = .notMine
+                }
             }
         }
     }
@@ -479,10 +487,10 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
     func pickKind(_ entry: PurchaseEntry, _ key: String) async throws {
         try await change(entry) { draft in
             guard let kinds = entry.kinds, (kinds.quick + kinds.more + [kinds.other]).contains(where: { $0.key == key }),
-                  entry.active, entry.spending?.generation == draft.saved.generation else { throw SpendFailure.conflict }
+                  entry.active, draft.saved.eligible(entry) else { throw SpendFailure.conflict }
             let store = Self.storeKey(entry.merchant)
             let batch = draft.saved.entries.filter {
-                $0.id == entry.id || ($0.state == .needsKind && $0.spending?.generation == draft.saved.generation &&
+                $0.id == entry.id || ($0.state == .needsKind && draft.saved.eligible($0) &&
                     Self.storeKey($0.merchant) == store)
             }
             // Release every provisional claim before spending the available counters in intake order.
