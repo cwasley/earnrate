@@ -165,6 +165,7 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
         var asked: [String] = [] // names already asked about by notification
         var noted: [String: Date] = [:] // store → its last better-card note
         // Optional, so a log saved without them still reads.
+        var noteClaims: [String: Date]?
         var askedStores: [String]? // stores already asked about by notification
         var storeKinds: [String: String]? // store → the kind picked in the list
         var spending: SpendSection?
@@ -193,7 +194,16 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
     var attention: Int { entries.filter(\.needsTap).count }
     var lastLogged: PurchaseEntry? { entries.first }
 
-    private var writer: PurchaseCommit { AppModel.shared.purchases }
+    private let writer: PurchaseCommit
+    #if DEBUG
+    @ObservationIgnored private var send: ((UUID, Bool) -> Bool)?
+
+    init(writer: PurchaseCommit, send: @escaping (UUID, Bool) -> Bool) {
+        self.writer = writer
+        self.send = send
+        betterNotes = true
+    }
+    #endif
 
     private static let notesKey = "applePayBetterNotes"
     static let kept = 200
@@ -201,6 +211,7 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
     private static let noteEvery: TimeInterval = 7 * 24 * 60 * 60
 
     private init() {
+        writer = AppModel.shared.purchases
         betterNotes = UserDefaults.standard.object(forKey: Self.notesKey) as? Bool ?? true
         waiting = (try? writer.waiting().count) ?? 0
         NotificationCenter.default.addObserver(forName: UIApplication.protectedDataDidBecomeAvailableNotification, object: nil, queue: .main) { _ in
@@ -259,8 +270,8 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
     }
 
     private func drain(_ tap: Tap, engine: Engine) async throws {
-        var note: (String, String)?
-        let committed = try await writer.change(engine: engine, today: Day.text(.now), intake: tap) { draft in
+        try await commit(tap, engine: engine, now: .now) { draft in
+            var note: (String, String)?
             var entry = PurchaseEntry(
                 id: tap.id, date: tap.date, merchant: tap.merchant, store: tap.merchant,
                 amount: tap.amount ?? 0, abroad: tap.abroad, walletCard: tap.card, state: .failed, message: ""
@@ -270,13 +281,31 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
             } else {
                 entry = try await place(entry, draft: draft, note: &note)
             }
-            draft.saved.insert(entry, now: .now)
+            return (entry, note)
         }
-        guard let entry = committed?.entries.first(where: { $0.id == tap.id }) else { return }
-        if let (better, key) = note {
-            await noteBetter(better, store: entry.store, key: key, entry: entry.id)
+    }
+
+    func commit(_ tap: Tap, engine: Engine, now: Date,
+                prepare: (PurchaseCommit.Draft) async throws -> (PurchaseEntry, (String, String)?)) async throws {
+        var alert: Alert?
+        let committed = try await writer.change(engine: engine, today: Day.text(now), intake: tap) { draft in
+            let (entry, note) = try await prepare(draft)
+            draft.saved.insert(entry, now: now)
+            if draft.saved.contains(entry.id) {
+                alert = claim(entry, note: note, now: now, saved: &draft.saved)
+            }
         }
-        await notify(after: entry)
+        guard var saved = committed, let alert else { return }
+        guard let key = alert.key else {
+            await post(title: alert.title, body: alert.body, id: tap.id, quiet: false)
+            return
+        }
+        await noteBetter(alert, key: key, entry: tap.id, saved: &saved)
+        _ = try await writer.change(engine: engine, today: Day.text(now)) { draft in
+            guard draft.saved.noteClaims?[key] == now else { throw SpendFailure.conflict }
+            draft.saved.noteClaims?[key] = nil
+            draft.saved.noted[key] = saved.noted[key]
+        }
     }
 
     private func place(_ entry: PurchaseEntry, draft: PurchaseCommit.Draft, note: inout (String, String)?) async throws -> PurchaseEntry {
@@ -416,35 +445,38 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
         return status == .authorized || status == .provisional
     }
 
-    private func notify(after entry: PurchaseEntry) async {
-        guard entry.needsTap else { return }
-        try? await change(entry) { draft in
-            switch entry.state {
-            case .needsCard:
-                guard !draft.saved.asked.contains(entry.walletCard), let ask = entry.ask else { return }
-                draft.saved.asked.append(entry.walletCard)
-                await post(title: ask, body: "\(Self.money(entry.amount)) at \(entry.store). Tap to pick it once and earnrate remembers.", id: entry.id, quiet: false)
-            case .needsKind:
-                let store = Self.storeKey(entry.merchant)
-                guard !(draft.saved.askedStores ?? []).contains(store) else { return }
-                draft.saved.askedStores = (draft.saved.askedStores ?? []) + [store]
-                await post(title: entry.message, body: "\(Self.money(entry.amount)) at \(entry.store). Tap to pick, so it counts toward the right limits.", id: entry.id, quiet: false)
-            default:
-                break
+    private struct Alert {
+        let title: String
+        let body: String
+        var key: String?
+    }
+
+    private func claim(_ entry: PurchaseEntry, note: (String, String)?, now: Date, saved: inout Saved) -> Alert? {
+        switch entry.state {
+        case .needsCard:
+            guard !saved.asked.contains(entry.walletCard), let ask = entry.ask else { return nil }
+            saved.asked.append(entry.walletCard)
+            return Alert(title: ask, body: "\(Self.money(entry.amount)) at \(entry.store). Tap to pick it once and earnrate remembers.")
+        case .needsKind:
+            let store = Self.storeKey(entry.merchant)
+            guard !(saved.askedStores ?? []).contains(store) else { return nil }
+            saved.askedStores = (saved.askedStores ?? []) + [store]
+            return Alert(title: entry.message, body: "\(Self.money(entry.amount)) at \(entry.store). Tap to pick, so it counts toward the right limits.")
+        default:
+            guard betterNotes, let (text, key) = note else { return nil }
+            // An interrupted delivery may have already posted. Reserve its cooldown
+            // until a confirmed result can either record or release the claim.
+            for last in [saved.noted[key], saved.noteClaims?[key]].compactMap({ $0 }) {
+                if now.timeIntervalSince(last) < Self.noteEvery { return nil }
             }
+            saved.noteClaims = (saved.noteClaims ?? [:]).merging([key: now]) { $1 }
+            return Alert(title: entry.store, body: text, key: key)
         }
     }
 
-    private func noteBetter(_ text: String, store: String, key: String, entry: UUID) async {
-        guard betterNotes, await canNotify() else { return }
-        try? await change { draft in
-            var saved = draft.saved
-            guard saved.contains(entry) else { return }
-            if let last = saved.noted[key], Date.now.timeIntervalSince(last) < Self.noteEvery { return }
-            guard await post(title: store, body: text, id: entry, quiet: true) else { return }
-            saved.noted[key] = .now
-            draft.saved = saved
-        }
+    private func noteBetter(_ alert: Alert, key: String, entry: UUID, saved: inout Saved) async {
+        guard await post(title: alert.title, body: alert.body, id: entry, quiet: true) else { return }
+        saved.noted[key] = .now
     }
 
     // A banner with no sound; the better-card note doesn't light the screen.
@@ -452,6 +484,9 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
     // no trace in when the store was last noted.
     @discardableResult
     private func post(title: String, body: String, id: UUID, quiet: Bool) async -> Bool {
+        #if DEBUG
+        if let send { return send(id, quiet) }
+        #endif
         guard await canNotify() else { return false }
         let content = UNMutableNotificationContent()
         content.title = title
@@ -464,8 +499,12 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
         // only within the day's limit.
         guard await Notices.ask(quiet ? .note : .question) == .now else { return false }
         let request = UNNotificationRequest(identifier: "applePay.\(id.uuidString)", content: content, trigger: nil)
-        try? await UNUserNotificationCenter.current().add(request)
-        return true
+        do {
+            try await UNUserNotificationCenter.current().add(request)
+            return true
+        } catch {
+            return false
+        }
     }
 
     // MARK: Storage

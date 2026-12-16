@@ -370,6 +370,95 @@ enum SpendStoreChecks {
         let extra = try gate.waiting()
         precondition(last == other && extra.count == 1 && extra[0].id != concurrent.tap.id)
         try await travel(root, engine: engine)
+        try await settingsAndInstall(root, engine: engine)
+        try await notificationClaims(root, engine: engine)
+    }
+
+    private static func settingsAndInstall(_ root: URL, engine: Engine) async throws {
+        for equal in [true, false] {
+            let phone = try Fixture(root, engine)
+            let writer = phone.launch()
+            writer.interrupt = { if $0 == .settings && !$1 { throw SpendFailure.failed } }
+            try await rejects(.failed) { try await phone.restore(writer, equal: equal) }
+            writer.interrupt = nil
+            let newest = PurchaseCommit.Settings(spending: ["dining": 150], bills: [BillPick(key: "fixture", monthly: 10)], against: "baseline")
+            writer.editSettings {
+                precondition(phone.settings == phone.restored)
+                phone.settings = newest
+            }
+            precondition(phone.settings != newest)
+            try await writer.access { current in
+                precondition(phone.settings == newest && current == (equal ? phone.before : phone.after))
+                writer.editSettings { phone.settings = phone.restored }
+                await Task.yield()
+                precondition(phone.settings == newest)
+            }
+            try await writer.access { _ in precondition(phone.settings == phone.restored) }
+            try await phone.launch().access { _ in precondition(phone.settings == phone.restored) }
+        }
+
+        let fresh = try Fixture(root, engine)
+        let writer = fresh.launch()
+        try writer.wallet.clear()
+        fresh.unlocked = false
+        var opened = false
+        var settled: Bool?
+        try await rejects(.locked) {
+            try await writer.classifyInstall(opened: opened) { settled = $0 }
+        }
+        if writer.installClassified { opened = true }
+        precondition(!opened && settled == nil)
+        fresh.unlocked = true
+        let again = fresh.launch()
+        try await again.classifyInstall(opened: opened) { settled = $0 }
+        precondition(again.installClassified && settled == false)
+        try await writer.classifyInstall(opened: opened) { settled = $0 }
+        precondition(writer.installClassified && settled == false)
+        let existing = try Fixture(root, engine)
+        try await existing.launch().classifyInstall(opened: false) { settled = $0 }
+        precondition(settled == true)
+    }
+
+    private static func notificationClaims(_ root: URL, engine: Engine) async throws {
+        for state in [PurchaseEntry.State.needsCard, .needsKind, .recorded] {
+            let phone = try Fixture(root, engine)
+            let writer = phone.launch()
+            var attempts = 0
+            let log = ApplePayLog(writer: writer) { id, quiet in
+                let current = try! phone.store.read().saved
+                precondition(current.contains(id) && !FileManager.default.fileExists(atPath: writer.files.url(.journal).path))
+                switch state {
+                case .needsCard: precondition(current.asked.contains("Fixture") && !quiet)
+                case .needsKind: precondition(current.askedStores == ["target"] && !quiet)
+                default: precondition(current.noteClaims?["target"] != nil && quiet)
+                }
+                attempts += 1
+                return !quiet || attempts > 1
+            }
+            func receive(_ id: UUID) async throws {
+                let tap = ApplePayLog.Tap(id: id, date: phone.tap.date, merchant: "Target", amount: 12.34, abroad: false, card: "Fixture")
+                _ = try writer.enqueue(tap)
+                try await log.commit(tap, engine: engine, now: tap.date) { _ in
+                    let row = PurchaseEntry(id: id, date: tap.date, merchant: tap.merchant, store: tap.merchant,
+                                            amount: 12.34, abroad: false, walletCard: tap.card, state: state, message: "", ask: "Pick")
+                    return (row, state == .recorded ? ("Better", "target") : nil)
+                }
+            }
+            writer.interrupt = { if $0 == .log && !$1 { throw SpendFailure.failed } }
+            try await rejects(.failed) { try await receive(phone.tap.id) }
+            precondition(attempts == 0)
+            writer.interrupt = nil
+            try await receive(phone.tap.id)
+            try await receive(phone.tap.id)
+            precondition(attempts == 1)
+            if state == .recorded {
+                let saved = try phone.store.read().saved
+                precondition(saved.noted.isEmpty && saved.noteClaims?.isEmpty == true)
+            }
+            try await receive(UUID())
+            try await receive(UUID())
+            precondition(attempts == (state == .recorded ? 2 : 1))
+        }
     }
 
     private static func travel(_ root: URL, engine: Engine) async throws {

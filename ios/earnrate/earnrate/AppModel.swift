@@ -291,9 +291,8 @@ enum AppTab: Hashable {
     func start() async {
         guard case .loading = phase else { return }
         do {
-            try await purchases.access { before in
-                WalletCopy.noteInstall(existing: UserDefaults.standard.string(forKey: Self.firstOpenedKey) != nil || before != nil)
-            }
+            let opened = UserDefaults.standard.string(forKey: Self.firstOpenedKey) != nil
+            try await purchases.classifyInstall(opened: opened, note: WalletCopy.noteInstall)
         } catch {
             retryAfterUnlock = true
             if UIApplication.shared.isProtectedDataAvailable { phase = .failed("Couldn't read My wallet.") }
@@ -811,6 +810,7 @@ enum AppTab: Hashable {
     // The days the app is opened on, kept only on this phone, for when it
     // may ask for a rating.
     func noteOpened() {
+        guard purchases.installClassified else { return }
         let defaults = UserDefaults.standard
         let today = Day.text(.now)
         if defaults.string(forKey: Self.firstOpenedKey) == nil { defaults.set(today, forKey: Self.firstOpenedKey) }
@@ -1355,10 +1355,13 @@ enum AppTab: Hashable {
     private(set) var billPicks: [BillPick] = AppModel.loadBillPicks()
 
     func setBillPicks(_ picks: [BillPick]) {
-        guard picks != billPicks else { return }
-        billPicks = picks
-        Self.save(picks, Self.billPicksKey)
-        walletCopyChanged()
+        purchases.editSettings { [weak self] in
+            guard let self else { return }
+            guard picks != billPicks else { return }
+            billPicks = picks
+            Self.save(picks, Self.billPicksKey)
+            walletCopyChanged()
+        }
     }
 
     func cachedBills(_ scope: Scope?) -> BillsScreen? {
@@ -1389,16 +1392,19 @@ enum AppTab: Hashable {
     private static let spendingKey = "mySpending"
 
     func setSpending(_ next: [String: Double]) {
-        guard next != spending else { return }
-        spending = next
-        Self.save(next, Self.spendingKey)
-        walletCopyChanged()
-        revision += 1
-        forgetAnswers()
-        scoreStale = !scoreShown(scoreKey())
-        scoreFailed = false
-        updateElsewhere()
-        warmUp()
+        purchases.editSettings { [weak self] in
+            guard let self else { return }
+            guard next != spending else { return }
+            spending = next
+            Self.save(next, Self.spendingKey)
+            walletCopyChanged()
+            revision += 1
+            forgetAnswers()
+            scoreStale = !scoreShown(scoreKey())
+            scoreFailed = false
+            updateElsewhere()
+            warmUp()
+        }
     }
 
     // The screen for amounts not yet saved, as the person taps them.
@@ -1414,10 +1420,13 @@ enum AppTab: Hashable {
     private static let feeAgainstChoices: Set<String> = ["cards", "baseline"]
 
     func setFeeAgainst(_ next: String) {
-        guard Self.feeAgainstChoices.contains(next), next != feeAgainst else { return }
-        feeAgainst = next
-        UserDefaults.standard.set(next, forKey: Self.feeAgainstKey)
-        walletCopyChanged()
+        purchases.editSettings { [weak self] in
+            guard let self else { return }
+            guard Self.feeAgainstChoices.contains(next), next != feeAgainst else { return }
+            feeAgainst = next
+            UserDefaults.standard.set(next, forKey: Self.feeAgainstKey)
+            walletCopyChanged()
+        }
     }
 
     private static func loadFeeAgainst() -> String? {

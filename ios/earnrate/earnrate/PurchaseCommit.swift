@@ -73,6 +73,8 @@ import Foundation
     private let publish: (Saved, Bool) async -> Void
     private var busy = false
     private var pending: [CheckedContinuation<Void, Never>] = []
+    private var deferredSettings: [() -> Void] = []
+    private(set) var installClassified = false
 
     init(files: SpendFiles, unlocked: @escaping () -> Bool, settings: @escaping () -> Settings,
          apply: @escaping (Settings) throws -> Void, publish: @escaping (Saved, Bool) async -> Void) {
@@ -99,7 +101,29 @@ import Foundation
             await publish(saved, changed)
         }
         guard unlocked() else { throw SpendFailure.locked }
-        return try await body(wallet.read())
+        let current = try wallet.read()
+        let edits = deferredSettings
+        deferredSettings.removeAll()
+        for edit in edits { edit() }
+        return try await body(current)
+    }
+
+    func classifyInstall(opened: Bool, note: (Bool) -> Void) async throws {
+        try await access { before in
+            note(opened || before != nil)
+            installClassified = true
+        }
+    }
+
+    // Settings bindings need immediate readback when idle. A restore still in
+    // flight must finish before any of those same defaults can be overwritten.
+    func editSettings(_ edit: @escaping () -> Void) {
+        if !busy, unlocked(), deferredSettings.isEmpty, (try? files.read(.journal) == nil) == true {
+            edit()
+            return
+        }
+        deferredSettings.append(edit)
+        Task { try? await access { _ in } }
     }
 
     func validate(_ before: Data?) throws {
