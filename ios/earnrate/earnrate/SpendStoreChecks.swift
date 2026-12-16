@@ -2,7 +2,7 @@
 import Foundation
 
 enum SpendStoreChecks {
-    private static let today = "2026-12-01"
+    nonisolated private static let today = "2026-12-01"
 
     private static func entry(_ day: String = "2026-10-01", state: PurchaseEntry.State = .nothing) -> PurchaseEntry {
         PurchaseEntry(
@@ -189,6 +189,481 @@ enum SpendStoreChecks {
         try manager.removeItem(at: log)
         try manager.createDirectory(at: log, withIntermediateDirectories: false)
         try await rejects(.failed) { _ = try await store.prepare(today: today) }
+
+        try await recoveryChecks(root, engine: engine)
+    }
+
+    private final class Fixture {
+        let store: SpendStore
+        var unlocked = true
+        var settings = PurchaseCommit.Settings(spending: [:], bills: [], against: nil)
+        let restored = PurchaseCommit.Settings(spending: ["dining": 100], bills: [], against: "cards")
+        let before = Data(#"{"count":0}"#.utf8)
+        let after = Data(#"{"count":1}"#.utf8)
+        var mirrors = 0
+        var alerts = 0
+        let tap = ApplePayLog.Tap(
+            id: UUID(), date: Day.date(today)!, merchant: "Target", amount: 12.34,
+            abroad: false, card: "Fixture", capturedDay: today, generation: 0
+        )
+
+        init(_ root: URL, _ engine: Engine) throws {
+            let files = SpendFiles(directory: root.appending(path: UUID().uuidString))
+            store = SpendStore(files: files, engine: engine, unlocked: { true })
+            try WalletFile(directory: files.directory).save(before)
+        }
+
+        func launch() -> PurchaseCommit {
+            PurchaseCommit(files: store.files, unlocked: { self.unlocked }, settings: { self.settings },
+                apply: { self.settings = $0 },
+                publish: { saved, changed in
+                    precondition(!FileManager.default.fileExists(atPath: self.store.files.url(.journal).path))
+                    precondition(saved.commitID != nil)
+                    if changed { self.mirrors += 1 }
+                })
+        }
+
+        func book(_ writer: PurchaseCommit, walletChanges: Bool, day: String = today, evidence: SpendEvidence? = nil) async throws {
+            let committed = try await writer.change(engine: store.engine, today: day, intake: tap) { draft in
+                precondition(draft.wallet == before)
+                if walletChanges { draft.wallet = after }
+                let row = PurchaseEntry(
+                    id: tap.id, date: tap.date, merchant: tap.merchant, store: tap.merchant, amount: 12.34,
+                    abroad: false, walletCard: tap.card, cardId: "apple-card", state: .recorded, message: "", spending: evidence
+                )
+                draft.saved.insert(row, now: tap.date)
+            }
+            if committed != nil { alerts += 1 }
+        }
+
+        func restore(_ writer: PurchaseCommit, equal: Bool) async throws {
+            _ = try await writer.change(engine: store.engine, today: today) { draft in
+                draft.restore = .init(before: settings, after: restored)
+                if !equal { draft.wallet = after }
+            }
+        }
+    }
+
+    private static func recoveryChecks(_ root: URL, engine: Engine) async throws {
+        for equal in [false, true] {
+            for step in PurchaseCommit.Step.allCases where !equal || step != .wallet {
+                for after in [false, true] {
+                    if step != .settings {
+                        let phone = try Fixture(root, engine)
+                        let writer = phone.launch()
+                        _ = try writer.enqueue(phone.tap)
+                        _ = try writer.enqueue(phone.tap)
+                        let queued = try writer.waiting()
+                        precondition(queued.count == 1)
+                        writer.interrupt = { if $0 == step && $1 == after { throw SpendFailure.failed } }
+                        try await rejects(.failed) { try await phone.book(writer, walletChanges: !equal) }
+                        precondition(phone.mirrors == 0 && phone.alerts == 0)
+                        if try writer.files.read(.journal) != nil { try checkAttributes(writer.files, .journal) }
+                        let again = phone.launch()
+                        try await again.access { _ in }
+                        let recovered = try phone.store.read().saved
+                        let waiting = try again.waiting()
+                        precondition(recovered.contains(phone.tap.id) != waiting.contains { $0.id == phone.tap.id })
+                        try await phone.book(again, walletChanges: !equal)
+                        _ = try again.enqueue(phone.tap)
+                        try await phone.book(again, walletChanges: !equal)
+                        let final = try phone.store.read().saved
+                        let remaining = try again.waiting()
+                        let wallet = try again.wallet.read()
+                        precondition(final.entries.count == 1 && remaining.isEmpty && phone.alerts <= 1)
+                        precondition(wallet == (equal ? phone.before : phone.after))
+                        precondition(phone.alerts == (recovered.contains(phone.tap.id) ? 0 : 1))
+                        try checkAttributes(again.files, .log)
+                        try checkAttributes(again.files, .waiting)
+                    }
+                    if step != .acknowledge {
+                        let phone = try Fixture(root, engine)
+                        let writer = phone.launch()
+                        writer.interrupt = { if $0 == step && $1 == after { throw SpendFailure.failed } }
+                        try await rejects(.failed) { try await phone.restore(writer, equal: equal) }
+                        precondition(phone.mirrors == 0)
+                        let again = phone.launch()
+                        try await again.access { _ in }
+                        let log = try phone.store.read().saved
+                        let wallet = try again.wallet.read()
+                        let committed = step == .cleanup || step == .settings || (step == .log && (after || !equal)) || (step == .wallet && after)
+                        precondition((log.restoreID != nil) == committed && log.commitID == log.restoreID)
+                        precondition((phone.settings == phone.restored) == committed)
+                        precondition(wallet == (committed && !equal ? phone.after : phone.before))
+                    }
+                }
+            }
+        }
+
+        let phone = try Fixture(root, engine)
+        let writer = phone.launch()
+        _ = try writer.enqueue(phone.tap)
+        writer.interrupt = { if $0 == .wallet && $1 { throw SpendFailure.failed } }
+        try await rejects(.failed) { try await phone.book(writer, walletChanges: true) }
+        let again = phone.launch()
+        let journal = try again.files.read(.journal)!
+        try again.files.replace(.journal, with: Data(journal.dropLast()))
+        try await rejects(.corrupt) { try await again.access { _ in preconditionFailure() } }
+        try again.files.replace(.journal, with: journal)
+        try checkAttributes(again.files, .journal)
+        phone.unlocked = false
+        try await rejects(.locked) { try await again.access { _ in preconditionFailure() } }
+        phone.unlocked = true
+        let other = Data(#"{"count":2}"#.utf8)
+        try again.wallet.save(other)
+        try await rejects(.conflict) { try await again.access { _ in preconditionFailure() } }
+        let kept = try again.wallet.read()
+        precondition(kept == other && phone.mirrors == 0)
+        try again.wallet.save(phone.after)
+        try again.files.replace(.log, with: JSONEncoder().encode(ApplePayLog.Saved()))
+        try await rejects(.conflict) { try await again.access { _ in preconditionFailure() } }
+        try FileManager.default.removeItem(at: again.files.url(.log))
+        try await again.access { before in
+            precondition(phone.mirrors == 1 && before == phone.after)
+            try again.saveWallet(other, over: before)
+        }
+        try await again.access { current in precondition(current == other) }
+
+        let stale = try Fixture(root, engine)
+        let first = stale.launch()
+        try await rejects(.conflict) {
+            _ = try await first.change(engine: engine, today: today) { draft in
+                draft.wallet = stale.after
+                await Task.yield()
+                try first.wallet.save(other)
+            }
+        }
+        let untouched = try first.wallet.read()
+        precondition(untouched == other && stale.mirrors == 0)
+        try await rejects(.conflict) {
+            _ = try await first.change(engine: engine, today: today) { draft in
+                draft.restore = .init(before: stale.settings, after: stale.restored)
+                stale.settings = stale.restored
+            }
+        }
+
+        let concurrent = try Fixture(root, engine)
+        let gate = concurrent.launch()
+        _ = try gate.enqueue(concurrent.tap)
+        try await gate.access { before in try gate.saveWallet(other, over: before) }
+        var second: Task<Void, Error>?
+        _ = try await gate.change(engine: engine, today: today, intake: concurrent.tap) { draft in
+            precondition(draft.wallet == other)
+            draft.wallet = concurrent.after
+            let tap = concurrent.tap
+            let next = ApplePayLog.Tap(id: UUID(), date: tap.date, merchant: tap.merchant,
+                                        amount: tap.amount, abroad: nil, card: tap.card, capturedDay: "2027-01-01")
+            second = Task {
+                _ = try gate.enqueue(next)
+                try await gate.access { before in
+                    precondition(before == concurrent.after)
+                    try gate.saveWallet(other, over: before)
+                }
+            }
+            await Task.yield()
+            let row = PurchaseEntry(id: tap.id, date: tap.date, merchant: tap.merchant, store: tap.merchant,
+                                    amount: 12.34, abroad: false, walletCard: tap.card, state: .recorded, message: "")
+            draft.saved.insert(row, now: tap.date)
+        }
+        try await second?.value
+        let last = try gate.wallet.read()
+        let extra = try gate.waiting()
+        precondition(last == other && extra.count == 1 && extra[0].id != concurrent.tap.id)
+        try await travel(root, engine: engine)
+        await staleBills()
+        try await deferredBills(root, engine: engine)
+        try await settingsAndInstall(root, engine: engine)
+        try await notificationClaims(root, engine: engine)
+        try await interruptedNotes(root, engine: engine)
+    }
+
+    private static func staleBills() async {
+        let first = BillPick(key: "first", monthly: nil)
+        let second = BillPick(key: "second", monthly: 45)
+        let every = BillRequest(picks: [first], scope: .every, revision: 1, attempt: 0)
+        let yours = BillRequest(picks: [first, second], scope: .yours, revision: 1, attempt: 0)
+        for fails in [false, true] {
+            var current = every
+            var calls = 0
+            var installed: [[BillPick]] = []
+            func apply(_ result: Result<[BillPick], Error>) {
+                installed.append((try? result.get()) ?? [])
+            }
+            await every.load(current: { current }, calculate: {
+                calls += 1
+                current = yours
+                await yours.load(current: { current }, calculate: { yours.picks }, apply: apply)
+                if fails { throw SpendFailure.failed }
+                return every.picks
+            }, apply: apply)
+            precondition(calls == 1 && installed == [yours.picks])
+
+            await yours.load(current: { current }, calculate: {
+                current = BillRequest(picks: yours.picks, scope: .yours, revision: 2, attempt: 0)
+                if fails { throw SpendFailure.failed }
+                return yours.picks
+            }, apply: apply)
+            let canceled = Task {
+                await current.load(current: { current }, calculate: {
+                    withUnsafeCurrentTask { $0?.cancel() }
+                    await Task.yield()
+                    if fails { throw SpendFailure.failed }
+                    return current.picks
+                }, apply: apply)
+            }
+            await canceled.value
+            precondition(installed == [yours.picks])
+        }
+    }
+
+    private static func deferredBills(_ root: URL, engine: Engine) async throws {
+        let first = BillPick(key: "first", monthly: nil)
+        let second = BillPick(key: "second", monthly: nil)
+        let other = BillPick(key: "other", monthly: 25)
+        let restored = BillPick(key: "restored", monthly: 30)
+        let phone = try Fixture(root, engine)
+        let bills = BillSelections([other])
+        let writer = PurchaseCommit(files: phone.store.files, unlocked: { phone.unlocked },
+            settings: { .init(spending: [:], bills: bills.committed, against: nil) },
+            apply: { bills.committed = $0.bills }, publish: { _, _ in })
+        var saves: [[BillPick]] = []
+        func select(_ pick: BillPick) {
+            bills.set(bills.picks + [pick], writer: writer) { saves.append($0) }
+        }
+        try await writer.access { _ in
+            select(first)
+            await Task.yield()
+            select(second)
+            precondition(bills.picks == [other, first, second] && bills.committed == [other] && saves.isEmpty)
+        }
+        func waitUntil(_ ready: () -> Bool) async throws {
+            for _ in 0..<200 {
+                if ready() { return }
+                try await Task.sleep(for: .milliseconds(5))
+            }
+            preconditionFailure("Deferred bill edit did not drain")
+        }
+        try await waitUntil { saves.last == [other, first, second] }
+        precondition(bills.picks == bills.committed)
+        var attempts = 0
+        writer.interrupt = { step, after in
+            if step == .settings && !after {
+                attempts += 1
+                throw SpendFailure.failed
+            }
+        }
+        try await rejects(.failed) {
+            _ = try await writer.change(engine: engine, today: today) { draft in
+                draft.restore = .init(before: .init(spending: [:], bills: bills.committed, against: nil),
+                                      after: .init(spending: [:], bills: [restored, first, second], against: nil))
+            }
+        }
+        let third = BillPick(key: "third", monthly: nil)
+        let fourth = BillPick(key: "fourth", monthly: nil)
+        select(third)
+        try await waitUntil { attempts == 2 }
+        select(fourth)
+        try await waitUntil { attempts == 3 }
+        bills.set(bills.picks.filter { $0.key != first.key }, writer: writer) { saves.append($0) }
+        try await waitUntil { attempts == 4 }
+        writer.interrupt = nil
+        let changed = BillPick(key: second.key, monthly: 45)
+        bills.set(bills.picks.map { $0.key == second.key ? changed : $0 }, writer: writer) { saves.append($0) }
+        precondition(bills.committed == [other, first, second] && bills.picks == [other, changed, third, fourth])
+        try await waitUntil { saves.last == [restored, changed, third, fourth] }
+        precondition(saves.count == 2 && bills.picks == bills.committed)
+    }
+
+    private static func settingsAndInstall(_ root: URL, engine: Engine) async throws {
+        for equal in [true, false] {
+            let phone = try Fixture(root, engine)
+            let writer = phone.launch()
+            writer.interrupt = { if $0 == .settings && !$1 { throw SpendFailure.failed } }
+            try await rejects(.failed) { try await phone.restore(writer, equal: equal) }
+            writer.interrupt = nil
+            let newest = PurchaseCommit.Settings(spending: ["dining": 150], bills: [BillPick(key: "fixture", monthly: 10)], against: "baseline")
+            writer.editSettings {
+                precondition(phone.settings == phone.restored)
+                phone.settings = newest
+            }
+            precondition(phone.settings != newest)
+            try await writer.access { current in
+                precondition(phone.settings == newest && current == (equal ? phone.before : phone.after))
+                writer.editSettings { phone.settings = phone.restored }
+                await Task.yield()
+                precondition(phone.settings == newest)
+            }
+            try await writer.access { _ in precondition(phone.settings == phone.restored) }
+            try await phone.launch().access { _ in precondition(phone.settings == phone.restored) }
+        }
+
+        let fresh = try Fixture(root, engine)
+        let writer = fresh.launch()
+        try writer.wallet.clear()
+        fresh.unlocked = false
+        var opened = false
+        var settled: Bool?
+        try await rejects(.locked) {
+            try await writer.classifyInstall(opened: opened) { settled = $0 }
+        }
+        if writer.installClassified { opened = true }
+        precondition(!opened && settled == nil)
+        fresh.unlocked = true
+        let again = fresh.launch()
+        try await again.classifyInstall(opened: opened) { settled = $0 }
+        precondition(again.installClassified && settled == false)
+        try await writer.classifyInstall(opened: opened) { settled = $0 }
+        precondition(writer.installClassified && settled == false)
+        let existing = try Fixture(root, engine)
+        try await existing.launch().classifyInstall(opened: false) { settled = $0 }
+        precondition(settled == true)
+    }
+
+    private static func notificationClaims(_ root: URL, engine: Engine) async throws {
+        for state in [PurchaseEntry.State.needsCard, .needsKind, .recorded] {
+            let phone = try Fixture(root, engine)
+            let writer = phone.launch()
+            var attempts = 0
+            let log = ApplePayLog(writer: writer) { id, quiet in
+                let current = try! phone.store.read().saved
+                precondition(current.contains(id) && !FileManager.default.fileExists(atPath: writer.files.url(.journal).path))
+                switch state {
+                case .needsCard: precondition(current.asked.contains("Fixture") && !quiet)
+                case .needsKind: precondition(current.askedStores == ["target"] && !quiet)
+                default: precondition(current.noteClaims?["target"] != nil && quiet)
+                }
+                attempts += 1
+                return !quiet || attempts > 1
+            }
+            func receive(_ id: UUID) async throws {
+                let tap = ApplePayLog.Tap(id: id, date: phone.tap.date, merchant: "Target", amount: 12.34, abroad: false, card: "Fixture")
+                _ = try writer.enqueue(tap)
+                try await log.commit(tap, engine: engine, now: tap.date) { _ in
+                    let row = PurchaseEntry(id: id, date: tap.date, merchant: tap.merchant, store: tap.merchant,
+                                            amount: 12.34, abroad: false, walletCard: tap.card, state: state, message: "", ask: "Pick")
+                    return (row, state == .recorded ? ("Better", "target") : nil)
+                }
+            }
+            writer.interrupt = { if $0 == .log && !$1 { throw SpendFailure.failed } }
+            try await rejects(.failed) { try await receive(phone.tap.id) }
+            precondition(attempts == 0)
+            writer.interrupt = nil
+            try await receive(phone.tap.id)
+            try await receive(phone.tap.id)
+            precondition(attempts == 1)
+            if state == .recorded {
+                let saved = try phone.store.read().saved
+                precondition(saved.noted.isEmpty && saved.noteClaims?.isEmpty == true)
+            }
+            try await receive(UUID())
+            try await receive(UUID())
+            precondition(attempts == (state == .recorded ? 2 : 1))
+        }
+    }
+
+    private static func interruptedNotes(_ root: URL, engine: Engine) async throws {
+        enum Outcome: CaseIterable {
+            case locked, beforeLog, afterLog, replaced, posted
+            case restartBeforeJournal, restartAfterJournal, restartBeforeLog, restartAfterLog, restartPosted
+        }
+        for outcome in Outcome.allCases {
+            let phone = try Fixture(root, engine)
+            var writer = phone.launch()
+            var sent: [UUID] = []
+            var log = ApplePayLog(writer: writer) { id, quiet in
+                precondition(quiet)
+                sent.append(id)
+                guard sent.count == 1 else { return true }
+                switch outcome {
+                case .locked, .replaced, .posted, .restartPosted:
+                    phone.unlocked = false
+                default:
+                    let stop: PurchaseCommit.Step = [.restartBeforeJournal, .restartAfterJournal].contains(outcome) ? .journal : .log
+                    let written = [.afterLog, .restartAfterLog, .restartAfterJournal].contains(outcome)
+                    writer.interrupt = { step, after in
+                        if step == stop && after == written { throw SpendFailure.failed }
+                    }
+                }
+                return outcome == .posted || outcome == .restartPosted
+            }
+            func receive(_ id: UUID) async throws {
+                let tap = ApplePayLog.Tap(id: id, date: phone.tap.date, merchant: "Target", amount: 12.34, abroad: false, card: "Fixture")
+                _ = try writer.enqueue(tap)
+                try await log.commit(tap, engine: engine, now: tap.date) { _ in
+                    let row = PurchaseEntry(id: id, date: tap.date, merchant: tap.merchant, store: tap.merchant,
+                                            amount: 12.34, abroad: false, walletCard: tap.card, state: .recorded, message: "")
+                    return (row, ("Better", "target"))
+                }
+            }
+            let failure: SpendFailure = [.locked, .replaced, .posted, .restartPosted].contains(outcome) ? .locked : .failed
+            try await rejects(failure) { try await receive(phone.tap.id) }
+            phone.unlocked = true
+            writer.interrupt = nil
+            switch outcome {
+            case .restartBeforeJournal, .restartAfterJournal, .restartBeforeLog, .restartAfterLog, .restartPosted:
+                writer = phone.launch()
+                log = ApplePayLog(writer: writer) { id, quiet in
+                    precondition(quiet)
+                    sent.append(id)
+                    return true
+                }
+                try await receive(phone.tap.id)
+                precondition(sent == [phone.tap.id])
+            default: break
+            }
+            let newer = phone.tap.date.addingTimeInterval(1)
+            if outcome == .replaced {
+                _ = try await phone.launch().change(engine: engine, today: today) { draft in
+                    draft.saved.noteClaims?["target"] = newer
+                }
+            }
+            let next = UUID()
+            try await receive(next)
+            try await receive(phone.tap.id)
+            try await receive(UUID())
+            let saved = try phone.store.read().saved
+            precondition(saved.entries.count == 3 && saved.contains(next))
+            if [.posted, .replaced, .restartBeforeJournal, .restartPosted].contains(outcome) {
+                precondition(sent == [phone.tap.id] && saved.noted.isEmpty)
+                precondition(saved.noteClaims?["target"] == (outcome == .replaced ? newer : phone.tap.date))
+            } else {
+                precondition(sent == [phone.tap.id, next] && saved.noted["target"] != nil)
+                precondition(saved.noteClaims?.isEmpty == true)
+            }
+        }
+    }
+
+    private static func travel(_ root: URL, engine: Engine) async throws {
+        let source = try Fixture(root, engine)
+        try source.store.files.replace(.log, with: JSONEncoder().encode(ApplePayLog.Saved(entries: [entry(today)])))
+        let migrated = try await source.store.prepare(today: today)
+        let evidence = migrated.saved.entries[0].spending!
+        for clear in [false, true] {
+            let phone = try Fixture(root, engine)
+            let initial = try await phone.store.prepare(today: "2026-11-30")
+            let writer = phone.launch()
+            _ = try writer.enqueue(phone.tap)
+            try await phone.book(writer, walletChanges: true, day: "2026-11-30", evidence: evidence)
+            let waiting = try writer.waiting()
+            let before = try writer.wallet.read()
+            precondition(waiting.first?.capturedDay == today && before == phone.before && phone.alerts == 0)
+            if clear {
+                var reset = initial.saved
+                reset.spending?.totals["generation"] = .integer(1)
+                reset.spending?.totals["clearedAtMs"] = .integer(Int(phone.tap.date.timeIntervalSince1970 * 1000))
+                _ = try await phone.store.save(reset, over: initial, today: today)
+            }
+            let again = phone.launch()
+            try await phone.book(again, walletChanges: true, evidence: evidence)
+            try await phone.book(again, walletChanges: true, evidence: evidence)
+            let saved = try await phone.store.prepare(today: today).saved
+            let wallet = try again.wallet.read()
+            let count = try again.waiting().count
+            precondition(wallet == (clear ? phone.before : phone.after) && count == 0)
+            precondition(phone.alerts == (clear ? 0 : 1))
+            precondition(saved.entries.first?.spending?.capturedDay == (clear ? nil : today))
+            precondition(saved.spending?.totals["monthly"] == (clear ? .array([]) : migrated.saved.spending?.totals["monthly"]))
+        }
     }
 }
 #endif
