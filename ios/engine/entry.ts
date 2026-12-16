@@ -314,6 +314,7 @@ import {
 import { VALUATION_PROFILES } from '../../src/engine/profiles.ts'
 import {
   ABROAD,
+  answerWording,
   noCardText,
   noteOnly,
   placedPurchase,
@@ -1331,6 +1332,9 @@ export type Answer = {
     narrowName: string // where name can't fit on the drawn card
     detail: string
     reason: string
+    explanation: ReturnType<typeof answerWording>['details']
+    conditions: string[]
+    bonusLead: string | null
     ends: string | null // "This rate runs through Dec 31", for a rotating or promotional rate
     // The pick's travel site, as `AnswerRow.site`.
     site: string | null
@@ -1760,6 +1764,57 @@ const ANSWER_LABELS = {
 // Must stay a piece of EVERY_CARD_NOTE: the app finds it there to tint it.
 const EVERY_CARD_ADD = 'Add yours in My wallet'
 
+function visibleConditions(
+  c: Catalog,
+  merchant: MerchantResolution,
+  winner: RankedCard | ExploreEntry,
+  wording: ReturnType<typeof answerWording>,
+  creditLead = false,
+) {
+  const rule = c.cards
+    .find((card) => card.id === winner.cardId)
+    ?.rules.find((rule) => rule.id === winner.matchedRule)
+  const storeNamed =
+    merchant.merchantId !== null &&
+    rule?.named?.earning?.includes(merchant.merchantId)
+  const shown = new Set([winner.reminder, ...winner.warnings])
+  if (creditLead) {
+    for (const line of winner.reasoning.slice(1)) shown.add(line)
+    // A named checkout balance has its own eligibility and fallback. Its card's
+    // category examples describe other merchants and belong with the full rule.
+    if (
+      winner.credit?.checkout &&
+      merchant.merchantId &&
+      rule?.match.categories?.length &&
+      rule.note
+    )
+      shown.add(rule.note)
+  }
+  if (rule?.valid_to) shown.add(`Through ${shortDate(rule.valid_to)}.`)
+  if (storeNamed && rule?.note) {
+    const category = c.categories.find(
+      (category) => category.id === merchant.category,
+    )
+    if (
+      category &&
+      !/[.!?]/.test(rule.note.slice(0, -1)) &&
+      rule.note.endsWith(` are not ${category.name.toLowerCase()}.`)
+    )
+      shown.add(rule.note)
+  }
+  return [
+    ...new Set([
+      ...wording.conditions,
+      ...bookedThroughAssumptions(c, merchant),
+      ...wording.details.assumptions.filter(
+        (line) =>
+          line.startsWith('Assumes an online') ||
+          line.startsWith('Assumes an in-store'),
+      ),
+    ]),
+  ].filter((line) => !shown.has(line))
+}
+
 // One store or category, from the saved cards or from every card. With no
 // cards saved, it's every card; that's a whole answer, never a prompt.
 export function answer(request: {
@@ -1914,6 +1969,7 @@ export function answer(request: {
       travelSites,
       savedValues: Object.keys(wallet.valuations),
     })
+    const wording = answerWording(c, rec)
     const decided = rec.decision
     const top = rec.ranked.find((r) => r.cardId === decided?.cardId)
     const creditSaid = siteCreditSaid(c, top, today, purchase.country)
@@ -1968,6 +2024,22 @@ export function answer(request: {
                         top.earned,
                         top.credit ?? null,
                       )),
+              explanation: wording.details,
+              conditions: visibleConditions(
+                c,
+                rec.merchant,
+                top,
+                wording,
+                !!lead || !!balance,
+              ),
+              bonusLead: wording.welcomeBonus
+                ? [
+                    wording.welcomeBonus.lead,
+                    wording.welcomeBonus.alternativeConditions,
+                  ]
+                    .filter(Boolean)
+                    .join(' ')
+                : null,
               reason:
                 lead && top.credit
                   ? creditLeadLine(top.credit)
@@ -2073,6 +2145,7 @@ export function answer(request: {
     },
     resolved,
   )
+  const wording = answerWording(c, r)
   const only = noteOnly(r)
   const leftOut = leftOutLines(r.excluded)
   const shown = request.all === true ? r : topOf(r, TOP)
@@ -2101,6 +2174,9 @@ export function answer(request: {
             detail:
               r.taxNet?.headline ??
               answerDetail(first.effectiveReturnPct, first.earned, null),
+            explanation: wording.details,
+            conditions: visibleConditions(c, r.merchant, first, wording),
+            bonusLead: null,
             reason: shortReason(first, today),
             ends: endsLine(first.cardId, first.matchedRule),
             site: first.reminder ?? null,
