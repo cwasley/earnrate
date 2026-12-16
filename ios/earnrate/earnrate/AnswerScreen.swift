@@ -213,14 +213,6 @@ private struct AnswerList: View {
         [answer.pick?.art, answer.rows.first?.card.art].compactMap { $0 }
     }
 
-    private var pickLimits: [String] {
-        answer.pick == nil ? [] : answer.accepts + [answer.taxFee].compactMap { $0 }
-    }
-
-    private var otherCallouts: [String] {
-        answer.callouts.filter { !pickLimits.contains($0) }
-    }
-
     private func canRecord(_ id: String) -> Bool {
         answer.record?.cards.contains(id) == true
     }
@@ -237,8 +229,8 @@ private struct AnswerList: View {
     var body: some View {
         List {
             Section {
-                if let pick = answer.pick {
-                    AnswerExplanation(pick: pick, assumptions: answer.assumes)
+                if let explanation = answer.pick?.compact?.explanation {
+                    AnswerExplanation(explanation: explanation, assumptions: answer.assumes)
                 }
                 if answer.canChooseScope {
                     Picker("Which cards", selection: $scope) {
@@ -273,7 +265,7 @@ private struct AnswerList: View {
                         if !size.isAccessibilitySize {
                             AnswerHero(pick: pick, behind: Array(answer.rows.prefix(3)))
                         }
-                        PickText(pick: pick, limits: pickLimits)
+                        PickText(pick: pick)
                         if let ask = answer.record, canRecord(pick.cardId) {
                             UsedButton(label: ask.label, name: pick.name) {
                                 used(RecordTarget(cardId: pick.cardId, name: pick.name, art: pick.art, beatsEveryday: pick.beatsEveryday))
@@ -361,9 +353,9 @@ private struct AnswerList: View {
                 .surfaceRows()
             }
 
-            if !otherCallouts.isEmpty {
+            if !answer.callouts.isEmpty {
                 Section {
-                    ForEach(otherCallouts, id: \.self) { line in
+                    ForEach(answer.callouts, id: \.self) { line in
                         Label {
                             Text(line)
                         } icon: {
@@ -439,7 +431,7 @@ private struct AnswerList: View {
                 .surfaceRows()
             }
 
-            if answer.pick == nil && !answer.assumes.isEmpty {
+            if answer.pick?.compact?.explanation == nil && !answer.assumes.isEmpty {
                 Section {
                     AssumesDisclosure(title: answer.assumesTitle, lines: answer.assumes)
                 }
@@ -621,16 +613,16 @@ private struct MemberRowView: View {
 
 
 private struct AnswerExplanation: View {
-    let pick: Answer.Pick
+    let explanation: Answer.Explanation
     let assumptions: [String]
 
     var body: some View {
-        DisclosureGroup(pick.explanation.title) {
-            let lines = pick.explanation.rule + assumptions + [pick.explanation.bonus, pick.explanation.confidence].compactMap { $0 }
+        DisclosureGroup(explanation.title) {
+            let lines = explanation.rule + assumptions + [explanation.bonus, explanation.confidence].compactMap { $0 }
             ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
                 Text(line).font(.footnote)
             }
-            if let evidence = pick.explanation.evidence {
+            if let evidence = explanation.evidence {
                 Link(evidence.quote, destination: evidence.url)
                     .font(.footnote)
             }
@@ -641,7 +633,6 @@ private struct AnswerExplanation: View {
 // The words under the pick: what to use, the rate big, and why.
 private struct PickText: View {
     let pick: Answer.Pick
-    let limits: [String]
 
     // Under a headline that says what the card costs, the shared line's
     // "so it nets −1%" only repeats it; the fee's size stays.
@@ -654,7 +645,7 @@ private struct PickText: View {
 
     var body: some View {
         VStack(spacing: 4) {
-            Text(pick.bonusLead == nil ? pick.label : "For the welcome bonus")
+            Text(pick.compact?.bonusLead == nil ? pick.label : "For the welcome bonus")
                 .font(.footnote.weight(.bold))
                 .textCase(.uppercase)
                 .tracking(1.2)
@@ -665,12 +656,17 @@ private struct PickText: View {
             WholeWords(pick.detail)
                 .font(.figure(.largeTitle))
                 .foregroundStyle(pick.detail.isCost ? Color.caution : Color.primary)
+            if pick.compact == nil {
+                Text(pick.reason)
+                    .font(.subheadline)
+                    .foregroundStyle(Color.inkSecondary)
+            }
             if let site = pick.site {
                 Text(site)
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(Color.primary)
             }
-            ForEach(pick.conditions, id: \.self) { condition in
+            ForEach(pick.compact?.conditions ?? [], id: \.self) { condition in
                 Text(condition).font(.subheadline).foregroundStyle(Color.primary)
             }
             ForEach(pick.siteLines, id: \.self) { line in
@@ -683,7 +679,7 @@ private struct PickText: View {
                     .font(.footnote)
                     .foregroundStyle(Color.inkSecondary)
             }
-            if let because = pick.bonusLead ?? pick.because {
+            if let because = pick.compact?.bonusLead ?? pick.because {
                 Text(because)
                     .font(.footnote)
                     .foregroundStyle(Color.primary)
@@ -693,7 +689,7 @@ private struct PickText: View {
                     .background(Color.accentColor.opacity(0.1), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                     .padding(.top, 6)
             }
-            ForEach(limits + warnings, id: \.self) { warning in
+            ForEach(warnings, id: \.self) { warning in
                 Label(warning, systemImage: "exclamationmark.triangle.fill")
                     .font(.footnote)
                     .foregroundStyle(Color.caution)

@@ -120,7 +120,6 @@ import {
   type TripPlan,
 } from '../../src/engine/trip.ts'
 import {
-  sheetWording,
   catalogCheatSheet,
   cheatSheet,
   EVERYDAY_PURCHASES,
@@ -390,7 +389,6 @@ import {
   returnWords,
   roundCents,
   categoryAs,
-  categoryNote,
   categoryPhrase,
   categoryScope,
   categorySingular,
@@ -1334,9 +1332,7 @@ export type Answer = {
     narrowName: string // where name can't fit on the drawn card
     detail: string
     reason: string
-    explanation: ReturnType<typeof answerWording>['details']
-    conditions: string[]
-    bonusLead: string | null
+    compact: ReturnType<typeof compactPick>
     ends: string | null // "This rate runs through Dec 31", for a rotating or promotional rate
     // The pick's travel site, as `AnswerRow.site`.
     site: string | null
@@ -1766,12 +1762,56 @@ const ANSWER_LABELS = {
 // Must stay a piece of EVERY_CARD_NOTE: the app finds it there to tint it.
 const EVERY_CARD_ADD = 'Add yours in My wallet'
 
+function compactPick(
+  c: Catalog,
+  result: Parameters<typeof answerWording>[1],
+  winner: RankedCard | undefined,
+  country: string,
+) {
+  const { merchant } = result
+  if (
+    !winner ||
+    country !== 'US' ||
+    merchant.category.split('.')[0] === 'travel' ||
+    merchant.bookedVia.length ||
+    merchant.bookedThrough ||
+    merchant.source === 'none' ||
+    merchant.source === 'llm' ||
+    winner.milestoneBonus ||
+    winner.credit ||
+    winner.reminder ||
+    winner.brandOnly ||
+    result.taxNet ||
+    result.categoryNote ||
+    result.perks.length ||
+    result.protections.length ||
+    billFor(c, merchant) ||
+    ('decision' in result &&
+      (result.creditLead || result.balance || result.ifEnrolled.length))
+  )
+    return null
+
+  const wording = answerWording(c, result)
+  const conditions = visibleConditions(c, merchant, winner, wording)
+  if (conditions.length > 1 || conditions.some((line) => line.length > 120))
+    return null
+  const { title, rule, evidence, confidence, bonus } = wording.details
+  return {
+    explanation: { title, rule, evidence, confidence, bonus },
+    conditions,
+    bonusLead: wording.welcomeBonus
+      ? [wording.welcomeBonus.lead, wording.welcomeBonus.alternativeConditions]
+          .filter(Boolean)
+          .join(' ')
+      : null,
+  }
+}
+
 function visibleConditions(
   c: Catalog,
   merchant: MerchantResolution,
-  winner: RankedCard | ExploreEntry,
+  winner: RankedCard,
   wording: ReturnType<typeof answerWording>,
-  creditLead = false,
 ) {
   const rule = c.cards
     .find((card) => card.id === winner.cardId)
@@ -1779,19 +1819,7 @@ function visibleConditions(
   const storeNamed =
     merchant.merchantId !== null &&
     rule?.named?.earning?.includes(merchant.merchantId)
-  const shown = new Set([winner.reminder, ...winner.warnings])
-  if (creditLead) {
-    for (const line of winner.reasoning.slice(1)) shown.add(line)
-    // A named checkout balance has its own eligibility and fallback. Its card's
-    // category examples describe other merchants and belong with the full rule.
-    if (
-      winner.credit?.checkout &&
-      merchant.merchantId &&
-      rule?.match.categories?.length &&
-      rule.note
-    )
-      shown.add(rule.note)
-  }
+  const shown = new Set(winner.warnings)
   if (rule?.valid_to) shown.add(`Through ${shortDate(rule.valid_to)}.`)
   if (storeNamed && rule?.note) {
     const category = c.categories.find(
@@ -1807,7 +1835,6 @@ function visibleConditions(
   return [
     ...new Set([
       ...wording.conditions,
-      ...bookedThroughAssumptions(c, merchant),
       ...wording.details.assumptions.filter(
         (line) =>
           line.startsWith('Assumes an online') ||
@@ -1971,7 +1998,6 @@ export function answer(request: {
       travelSites,
       savedValues: Object.keys(wallet.valuations),
     })
-    const wording = answerWording(c, rec)
     const decided = rec.decision
     const top = rec.ranked.find((r) => r.cardId === decided?.cardId)
     const creditSaid = siteCreditSaid(c, top, today, purchase.country)
@@ -2026,22 +2052,7 @@ export function answer(request: {
                         top.earned,
                         top.credit ?? null,
                       )),
-              explanation: wording.details,
-              conditions: visibleConditions(
-                c,
-                rec.merchant,
-                top,
-                wording,
-                !!lead || !!balance,
-              ),
-              bonusLead: wording.welcomeBonus
-                ? [
-                    wording.welcomeBonus.lead,
-                    wording.welcomeBonus.alternativeConditions,
-                  ]
-                    .filter(Boolean)
-                    .join(' ')
-                : null,
+              compact: compactPick(c, rec, top, purchase.country),
               reason:
                 lead && top.credit
                   ? creditLeadLine(top.credit)
@@ -2147,7 +2158,6 @@ export function answer(request: {
     },
     resolved,
   )
-  const wording = answerWording(c, r)
   const only = noteOnly(r)
   const leftOut = leftOutLines(r.excluded)
   const shown = request.all === true ? r : topOf(r, TOP)
@@ -2176,9 +2186,7 @@ export function answer(request: {
             detail:
               r.taxNet?.headline ??
               answerDetail(first.effectiveReturnPct, first.earned, null),
-            explanation: wording.details,
-            conditions: visibleConditions(c, r.merchant, first, wording),
-            bonusLead: null,
+            compact: compactPick(c, r, first, purchase.country),
             reason: shortReason(first, today),
             ends: endsLine(first.cardId, first.matchedRule),
             site: first.reminder ?? null,
@@ -8109,7 +8117,6 @@ export type BillRowScreen = {
   payers: CardRow[] // a bill no card is ranked for (rent): the cards its note names
   protections: ProtectionRow[]
   whyTitle: string
-  alerts: string[]
   why: string[]
   toGet: {
     card: CardRow
@@ -8158,22 +8165,11 @@ function billRow(
         ]
   const payers =
     bill.cardId === null ? categoryCards(c, bill.merchant.category) : []
-  const fee = categoryNote(c, bill.merchant.category)
-  const alerts = [
-    ...new Set([
-      ...bill.warnings,
-      ...(bill.confidence === 'low'
-        ? [confidenceText(bill.confidence, bill.merchant)]
-        : []),
-      ...(fee && bill.notes.includes(fee) && /\bfees?\b/i.test(fee)
-        ? [fee]
-        : []),
-    ]),
-  ]
   const why = [
     ...against,
     ...bill.reasoning,
     ...bill.notes.slice(bill.cardId === null && payers.length === 0 ? 1 : 0),
+    ...bill.warnings,
     ...bill.assumptions,
     ...(bill.cardId === null || bill.confidence === null
       ? []
@@ -8213,9 +8209,8 @@ function billRow(
         : null,
     payers: payers.map((id) => billCard(c, id, held)),
     protections: protectionRows(bill.protections),
-    alerts,
     whyTitle: bill.cardId === null ? BILLS.whyNone : BILLS.why,
-    why: why.filter((line) => !alerts.includes(line)),
+    why,
     toGet,
   }
 }
@@ -9062,8 +9057,6 @@ export type WidgetRow = {
   // "Sapphire Preferred" for Chase Sapphire Preferred.
   short: string
   shortLine: string
-  context: string
-  conditions: string[]
   // The travel site the rate needs, for "5% · Chase Travel"; null when none.
   via: string | null
   // The site without its issuer's name ("Travel"), for where the card's
@@ -9147,11 +9140,7 @@ function siteBeside(shown: string, site: string | null): string | null {
 }
 
 // What the widgets say with no cards saved, in full and for the Lock Screen.
-export type WidgetEmpty = {
-  text: string
-  short: string
-  queries?: Record<string, string>
-}
+export type WidgetEmpty = { text: string; short: string }
 const WIDGET_EMPTY: WidgetEmpty = {
   text: 'Add your cards in earnrate to see your cheat sheet here.',
   short: 'Add your cards in earnrate',
@@ -9169,18 +9158,10 @@ export function widgets(request: { wallet?: unknown; today?: string }): {
   const c = loaded()
   const today = request.today ?? localToday()
   const raw = walletOf(request.wallet)
-  if (
-    raw === null ||
-    !raw.cards.some((held) => c.cards.some((card) => card.id === held.id))
-  )
+  if (raw === null || raw.cards.length === 0)
     return {
       sheets: [],
-      empty: {
-        ...WIDGET_EMPTY,
-        queries: Object.fromEntries(
-          EVERYDAY_PURCHASES.map((item) => [item.label, rowQuery(item)]),
-        ),
-      },
+      empty: WIDGET_EMPTY,
       purchases: catalogCheatSheet(c, today, {
         filters: ALL_PERSONAL_CARDS,
         memberships: [],
@@ -9190,16 +9171,15 @@ export function widgets(request: { wallet?: unknown; today?: string }): {
   const wallet = walletProblems(raw, c).length === 0 ? raw : null
   const { shortName } = names()
   const sheetFor = (from: string): WidgetSheet => {
-    const wording = wallet && sheetWording(c, wallet, from)
-    const sheet =
-      wording?.sheet ??
-      catalogCheatSheet(c, from, {
-        filters: ALL_PERSONAL_CARDS,
-        memberships: effectiveMemberships(c, raw.memberships, [
-          ...heldIds(raw),
-        ]),
-        valuations: raw.valuations,
-      })
+    const sheet = wallet
+      ? cheatSheet(c, wallet, from)
+      : catalogCheatSheet(c, from, {
+          filters: ALL_PERSONAL_CARDS,
+          memberships: effectiveMemberships(c, raw.memberships, [
+            ...heldIds(raw),
+          ]),
+          valuations: raw.valuations,
+        })
     return {
       from,
       until: currentPeriodEnd('quarter', from, null) ?? from,
@@ -9225,10 +9205,6 @@ export function widgets(request: { wallet?: unknown; today?: string }): {
           rate,
           line: `${row.label} · ${withRate(name, said)}`,
           short,
-          context: `${sheet.quarter} · ${wallet ? ANSWER_LABELS.yours : ANSWER_LABELS.every}`,
-          conditions:
-            wording?.rows[i]?.conditions ??
-            [row.note].filter((line): line is string => !!line),
           shortLine: `${row.label} · ${withRate(short, said)}`,
           via: row.via ?? null,
           viaShort:
@@ -9249,7 +9225,6 @@ export function widgets(request: { wallet?: unknown; today?: string }): {
 }
 
 export type Brief = {
-  scope: string
   query: string // what was asked, to open its answer in the app
   title: string // the store or kind of place
   subtitle: string | null
@@ -9268,9 +9243,6 @@ export type Brief = {
 // A credit's lead as Siri says it: the rule, the card and the rate, without
 // each card's share of a pooled balance or the credit's fine print (Uber
 // Cash's terms), which the snippet and the answer still show.
-const withoutShares = (lead: string) =>
-  lead.replace(/ \([^()]* from [^()]*\)/g, '')
-
 function toSay(c: Catalog, lead: string): string {
   const fine = new Set(
     (c.perks?.checkout ?? []).flatMap(
@@ -9281,7 +9253,8 @@ function toSay(c: Catalog, lead: string): string {
           ?.note?.split(/(?<=[.!?])\s+/) ?? [],
     ),
   )
-  return withoutShares(lead)
+  return lead
+    .replace(/ \([^()]* from [^()]*\)/g, '')
     .split(/(?<=[.!?])\s+/)
     .filter((sentence) => !fine.has(sentence))
     .join(' ')
@@ -9302,23 +9275,15 @@ export function brief(request: {
     m.source === 'category'
       ? `for ${categoryTitleMid(c, m)}`
       : `at ${assumed === null ? a.title : m.resolvedName}`
+  const assumes =
+    assumed === null ? [] : bookedThroughAssumptions(c, assumed.booking)
   const pick = a.pick
-  const advisory =
-    pick === null
-      ? [a.verdict, ...a.callouts].filter(Boolean).join(' ') ||
-        'No card recommendation for this purchase.'
-      : null
   const spoken = (): string => {
-    if (pick === null) return advisory ?? ''
-    if (m.source === 'none' && (pick.bonusLead || a.lead)) {
-      const use = a.lead
-        ? toSay(c, a.lead)
-        : `Use ${pick.name} for the welcome bonus. Its everyday rate is ${pick.detail}.`
-      return `earnrate doesn't know “${m.input}” yet, so these are everyday rates. ${use}`
-    }
+    if (pick === null)
+      return [a.verdict ?? NONE_OF_YOURS, ...a.callouts.slice(0, 1)].join(' ')
     if (m.source === 'none')
       return `earnrate doesn't know “${m.input}” yet, so these are everyday rates. ${pick.name} earns the most on those, ${pick.detail}.`
-    if (a.lead !== null) return toSay(c, a.lead)
+    if (a.lead !== null) return [toSay(c, a.lead), ...a.accepts].join(' ')
     // A rate through a travel site is said with the site, then the card
     // for booking direct: "At the hotel, Chase Sapphire Preferred, 2%."
     const direct = pick.site
@@ -9334,13 +9299,14 @@ export function brief(request: {
       pick.site
         ? `It earns ${pick.detail}, ${pick.site.charAt(0).toLowerCase()}${pick.site.slice(1)}`
         : a.taxFee === null
-          ? `It earns ${pick.detail}.`
-          : `It ${lowerFirst(pick.detail)}.`,
-      ...pick.conditions,
+          ? `It earns ${pick.detail}, ${pick.reason}.`
+          : `It ${lowerFirst(pick.detail)}, earning ${pick.reason}.`,
+      ...assumes,
       ...direct,
       ...(pick.ends === null ? [] : [`${pick.ends}.`]),
       ...(a.taxFee === null ? [] : [a.taxFee]),
       ...a.perks,
+      ...a.accepts,
     ].join(' ')
     if (a.scope === 'every')
       return `The best card ${place} is ${pick.name}. ${earns}`
@@ -9348,40 +9314,17 @@ export function brief(request: {
       ? `Use ${pick.name} ${place}. ${earns}`
       : `Use ${pick.name} ${place} ${FOR_WELCOME_BONUS}. ${earns}`
   }
-  const speech = spoken()
-  const extra = [
-    pick?.bonusLead,
-    ...(pick?.conditions ?? []),
-    ...(pick?.warnings ?? []),
-    ...a.accepts,
-    ...(m.source === 'none' && a.scope === 'every'
-      ? ['From every personal card.']
-      : []),
-    ...(m.source === 'none' || a.lead !== null
-      ? [pick?.ends, pick?.site, a.taxFee]
-      : []),
-  ]
   return {
     query: request.query.trim(),
-    scope: a.scope === 'every' ? ANSWER_LABELS.every : ANSWER_LABELS.yours,
     title: a.title,
     subtitle:
       a.taxFee === null
         ? a.subtitle
         : [a.amount, a.taxFee].filter((x) => x !== null).join(' · '),
-    label: pick?.bonusLead ? 'For the welcome bonus' : (pick?.label ?? null),
+    label: pick?.label ?? null,
     name: pick?.name ?? null,
     detail: pick?.detail ?? null,
-    reason:
-      [
-        pick?.bonusLead ?? (a.lead ? withoutShares(a.lead) : null),
-        ...(pick?.siteLines ?? []),
-        ...(pick?.conditions ?? []),
-        ...(pick?.warnings ?? []),
-        pick?.ends,
-      ]
-        .filter(Boolean)
-        .join(' ') || null,
+    reason: pick?.reason ?? null,
     site: pick?.site ?? null,
     art: pick?.art ?? null,
     accepts:
@@ -9389,19 +9332,14 @@ export function brief(request: {
         ? null
         : a.acceptsWhy.join(' '),
     note:
-      advisory !== null
-        ? advisory
-        : m.source === 'none'
-          ? unknownStoreTapText(m.input)
-          : a.scope === 'every'
-            ? 'From every personal card.'
-            : null,
-    spoken: [
-      speech,
-      ...extra.filter(
-        (line): line is string => !!line && !speech.includes(line),
-      ),
-    ].join(' '),
+      m.source === 'none'
+        ? unknownStoreTapText(m.input)
+        : a.scope === 'every'
+          ? a.canChooseScope
+            ? EVERY_CARD_TOO
+            : EVERY_CARD_NOTE
+          : null,
+    spoken: spoken(),
   }
 }
 

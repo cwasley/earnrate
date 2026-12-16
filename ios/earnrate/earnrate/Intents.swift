@@ -220,10 +220,11 @@ struct BriefSnippet: View {
                 WholeWords(brief.title)
                     .font(.headline)
                 Spacer(minLength: 8)
-                Text(brief.scope)
+                Text("earnrate")
                     .font(.system(.footnote, design: .rounded, weight: .bold))
                     .foregroundStyle(Color("AccentColor"))
                     .fixedSize()
+                    .accessibilityHidden(true)
             }
             if let subtitle = brief.subtitle {
                 Text(subtitle)
@@ -240,14 +241,14 @@ struct BriefSnippet: View {
                         .foregroundStyle(Color("AccentColor"))
                 }
                 pick(name)
-                if let site = brief.site {
-                    Text(site)
-                        .font(.subheadline.weight(.semibold))
-                }
                 if let reason = brief.reason {
                     Text(reason)
                         .font(.subheadline)
                         .foregroundStyle(Color.inkSecondary)
+                }
+                if let site = brief.site {
+                    Text(site)
+                        .font(.subheadline.weight(.semibold))
                 }
             }
             if let accepts = brief.accepts {
@@ -255,8 +256,6 @@ struct BriefSnippet: View {
                     .font(.footnote)
                     .foregroundStyle(Color.inkSecondary)
             }
-            Link("Answer details", destination: AppLink.answer(brief.query).url)
-                .font(.caption)
             if let note = brief.note {
                 Text(note)
                     .font(.caption)
@@ -369,7 +368,6 @@ enum Spotlight {
 
 #Preview("Siri answer") {
     BriefSnippet(brief: Brief(
-        scope: "Your cards",
         query: "Whole Foods",
         title: "Whole Foods Market",
         subtitle: nil,

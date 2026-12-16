@@ -459,9 +459,12 @@ struct Answer: Decodable {
         let because: String?
         let warnings: [String]
         let art: CardArt
-        let explanation: Explanation
-        let conditions: [String]
-        let bonusLead: String?
+        struct Compact: Decodable {
+            let explanation: Explanation
+            let conditions: [String]
+            let bonusLead: String?
+        }
+        let compact: Compact?
         let beatsEveryday: Bool
     }
 
@@ -553,8 +556,6 @@ struct Answer: Decodable {
     let scopeNote: String?
     let scopeAdd: String? // the part of the note a tap opens adding cards from
     let pick: Pick?
-    let accepts: [String]
-    let taxFee: String?
     let verdict: String?
     let protections: [ProtectionRow]
     // "Pay this every month?" on a bill, opening Bills with it picked.
@@ -1832,7 +1833,6 @@ struct BillsScreen: Decodable {
         let none: String?
         let payers: [CardRow]
         let protections: [ProtectionRow]
-        let alerts: [String]
         let whyTitle: String
         let why: [String]
         let toGet: ToGet?
@@ -2144,7 +2144,6 @@ struct About: Decodable {
 // Decoded off the main actor, in App Intents and the scheduler.
 
 nonisolated struct Brief: Decodable {
-    let scope: String
     let query: String
     let title: String
     let subtitle: String?
