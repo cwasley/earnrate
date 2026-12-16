@@ -1821,17 +1821,15 @@ function visibleConditions(
     rule?.named?.earning?.includes(merchant.merchantId)
   const shown = new Set(winner.warnings)
   if (rule?.valid_to) shown.add(`Through ${shortDate(rule.valid_to)}.`)
-  if (storeNamed && rule?.note) {
-    const category = c.categories.find(
-      (category) => category.id === merchant.category,
-    )
-    if (
-      category &&
-      !/[.!?]/.test(rule.note.slice(0, -1)) &&
-      rule.note.endsWith(` are not ${category.name.toLowerCase()}.`)
-    )
-      shown.add(rule.note)
-  }
+  const note = rule?.note
+  if (
+    storeNamed &&
+    rule?.named?.not_earning?.length &&
+    rule.exclude?.categories?.length &&
+    note &&
+    wording.details.rule.some((line) => line.includes(note))
+  )
+    shown.add(note)
   return [
     ...new Set([
       ...wording.conditions,
