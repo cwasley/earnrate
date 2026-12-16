@@ -178,7 +178,12 @@ function openReader() {
   )
 }
 openReader()
-addEventListener('hashchange', openReader)
+addEventListener('popstate', openReader)
+addEventListener('hashchange', (event) => {
+  // Traversal can fire both events. A popstate that consumed this link,
+  // or a later navigation, has already replaced the event's destination.
+  if (event.newURL === location.href) openReader()
+})
 addEventListener('pagehide', () => render(null, root))
 addEventListener('pageshow', (e) => {
   if (e.persisted) openReader()

@@ -208,7 +208,8 @@ test('strips valid, malformed and empty fragments before drawing shell content',
     addEventListener() {}
   }
   const root = new MountNode()
-  const listeners = new Map<string, () => void>()
+  type Listener = (event: { newURL: string }) => void
+  const listeners = new Map<string, Listener>()
   runInNewContext(code, {
     URL,
     setTimeout,
@@ -220,15 +221,24 @@ test('strips valid, malformed and empty fragments before drawing shell content',
       createElementNS: () => new MountNode(),
       createTextNode: (text: string) => new MountNode(text),
     },
-    addEventListener: (name: string, fn: () => void) => listeners.set(name, fn),
+    addEventListener: (name: string, fn: Listener) => listeners.set(name, fn),
   })
   expect(root.content).toContain('This link didn’t work')
   location.hash = '#p=1/' + shortCode('card', 'amex-gold')
-  listeners.get('hashchange')?.()
+  listeners.get('hashchange')?.({ newURL: location.href })
   expect(root.content).toContain('American Express Gold')
   expect(root.content).not.toContain('This link didn’t work')
+  const arrival = {
+    newURL: location.href + '#p=1/' + shortCode('card', 'amex-gold'),
+  }
+  location.href = arrival.newURL
+  listeners.get('popstate')?.(arrival)
+  listeners.get('hashchange')?.(arrival)
+  expect(root.content).toContain('American Express Gold')
+  listeners.get('popstate')?.({ newURL: location.href })
+  expect(root.content).not.toContain('American Express Gold')
   location.hash = '#'
-  listeners.get('hashchange')?.()
+  listeners.get('hashchange')?.({ newURL: location.href })
   expect(root.content).toContain('Pick your friend’s cards')
   expect(root.content).not.toContain('American Express Gold')
 })
