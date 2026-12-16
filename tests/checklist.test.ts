@@ -5,6 +5,7 @@ import {
   checklistCalendar,
   checklistRows,
 } from '../src/engine/checklist.ts'
+import { listedFew } from '../src/engine/text.ts'
 import { WalletSchema } from '../src/schema/wallet.ts'
 
 const catalog = { ...(await loadCatalog()), changes: [] }
@@ -286,7 +287,8 @@ describe('rows for the site', () => {
 
   test('an activation names its categories and its deadline', () => {
     expect(row('activate', 'chase-freedom-flex')).toMatchObject({
-      title: 'Activate bonus: grocery stores, restaurants and 1 more',
+      title:
+        'Activate bonus: grocery stores, restaurants and American Red Cross',
       when: 'by Dec 14',
       button: 'Activate',
     })
@@ -321,4 +323,16 @@ test("an assumed pick says a saved BofA tier's rate, and the card's own without 
     "Bank of America Customized Cash Rewards Credit Card's 3% pick is assumed to be gas stations and EV charging; set it if you picked something else.",
   )
   expect(own?.row.title).toBe('Check 3% pick')
+})
+
+test('a short list names one left over rather than "and 1 more"', () => {
+  expect(listedFew(['grocery stores', 'restaurants', 'gas stations'])).toBe(
+    'grocery stores, restaurants and gas stations',
+  )
+  expect(listedFew(['grocery stores', 'select streaming services'], 20)).toBe(
+    'grocery stores and select streaming services',
+  )
+  expect(
+    listedFew(['grocery stores', 'restaurants', 'gas stations', 'Lyft']),
+  ).toBe('grocery stores, restaurants and 2 more')
 })

@@ -228,3 +228,11 @@ test('past a cap, a pooled card earns the pooled currency', () => {
   for (const cap of flex?.caps ?? [])
     expect(cap.afterCap).toBe('1x Chase Ultimate Rewards')
 })
+
+test('a card without earning rates has no Earns line in the wallet summary', () => {
+  const id = 'caltech-efcu-platinum-mastercard'
+  const wallet = WalletSchema.parse({ cards: [{ id }] })
+  const text = formatWalletSummary(walletSummary(catalog, wallet, '2027-03-01'))
+  expect(text).toContain(id)
+  expect(text).not.toContain('Earns:')
+})

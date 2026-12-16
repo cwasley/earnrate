@@ -48,6 +48,7 @@ import {
   loadWallet,
 } from '../src/data/load.ts'
 import { LIFE_EVENTS } from '../src/engine/life-events.ts'
+import { addDays } from '../src/engine/periods.ts'
 import type { Catalog } from '../src/schema/catalog.ts'
 import { EXAMPLE_WALLET } from './helpers.ts'
 import {
@@ -84,7 +85,7 @@ collect(catalog)
 // Fields the app acts on and never shows; and fields that hold either an
 // id to act on or a line of text, checked only when they're text.
 const KEY_FIELD =
-  /^(id|ids|key|storeKey|kind|choice|cards|renewals|activations|picked|slug|route|field|rule)$|Id$|Ids$/
+  /^(id|ids|code|key|storeKey|kind|choice|cards|renewals|activations|picked|slug|route|field|rule)$|Id$|Ids$/
 const ID_OR_TEXT = /^(credit|card|best|a|b|category|merchant|event)$/
 
 // Text the app fills in itself (Abroad.swift), and lines waiting on a fix
@@ -94,6 +95,11 @@ export const ALLOWED: Allowed[] = [
     where: /^home( iOS \d+)?\.abroad\./,
     match: /\{(country|time)\}/,
     why: "abroad mode's {country} and {time}, filled in by the app",
+  },
+  {
+    where: /^travel(, .+)?\.trip\.there\.named$/,
+    match: /\{country\}/,
+    why: "the trip page's {country} while abroad, filled in by the app",
   },
 ]
 
@@ -228,6 +234,12 @@ const OWN_SPENDING = { Groceries: 0, Dining: 400 }
 
 export function screens(wallet: Wallets[string]): [string, unknown][] {
   const today = TODAY
+  const TRIP = {
+    country: 'NL',
+    from: addDays(today, 1),
+    to: addDays(today, 8),
+    remind: true,
+  }
   const held = wallet?.cards.map((c) => c.id) ?? []
   const shown: [string, unknown][] = [
     ['wallet', walletHome({ wallet, today })],
@@ -293,6 +305,27 @@ export function screens(wallet: Wallets[string]): [string, unknown][] {
       bestSetups({ wallet, today, spending: OWN_SPENDING }),
     ],
     ['travel', travel({ wallet, today })],
+    // A trip saved on the phone, there now with the phone elsewhere, and
+    // one in the U.S. leaving tomorrow.
+    [
+      'travel, there on a trip',
+      travel({
+        wallet,
+        today,
+        trip: { ...TRIP, from: today },
+        here: 'GB',
+      }),
+    ],
+    [
+      'travel, a U.S. trip',
+      travel({ wallet, today, trip: { ...TRIP, country: 'US' } }),
+    ],
+    ['wallet, a trip', walletHome({ wallet, today, trip: TRIP })],
+    ['reminders, a trip', reminders({ wallet, today, trip: TRIP })],
+    [
+      'reminders, a U.S. trip',
+      reminders({ wallet, today, trip: { ...TRIP, country: 'US' } }),
+    ],
     ['phone protection', protection({ id: 'phone', wallet, today })],
     ['rental protection', protection({ id: 'rental', wallet, today })],
     ['bills', bills({ wallet, today })],

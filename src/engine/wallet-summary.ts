@@ -317,9 +317,12 @@ export function headlineRates(
       ),
     }
   })
+  // A card that earns nothing on the rest (a store card away from its
+  // stores) says nothing about it: never "0x on everything else".
   const own: RateLine[] = [
     ...rated,
-    ...(shown.some(
+    ...(card.base_rate <= 0 ||
+    shown.some(
       (r) =>
         r.match.any &&
         r.geography !== 'foreign_only' &&

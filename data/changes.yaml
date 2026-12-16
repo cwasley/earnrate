@@ -3,6 +3,30 @@
 # changed a term after earnrate had recorded the old value correctly; see
 # src/schema/changes.ts for the fields.
 
+- version: '2026.12.15.4'
+  date: 2026-12-15
+  changes:
+    - cause: addition
+      cards:
+        [
+          chase-sapphire-preferred,
+          chase-sapphire-reserve,
+          capital-one-venture-x,
+          capital-one-venture-x-business,
+          citi-strata-premier,
+          citi-strata-elite,
+          bilt-obsidian,
+          bilt-palladium,
+          amex-hilton-honors-aspire,
+          wells-fargo-autograph-journey,
+        ]
+      field: credits
+      summary: "Ten travel credits now say which kind of booking each pays on, for the iPhone app's trip page: hotels for Sapphire Preferred, Strata Premier, Strata Elite, Bilt Obsidian and Bilt Palladium, any travel for Sapphire Reserve and both Venture X cards, and flights for Hilton Aspire and Autograph Journey. Each comes from the bank's own words already on file for that credit. No amount, rate or answer changes."
+    - cause: addition
+      cards: [amex-gold, amex-platinum]
+      field: credits
+      summary: Uber Cash on Amex Gold and Amex Platinum now says it pays on rides and food orders in the U.S. only, for the iPhone app's trip page, which lists it for a trip in the U.S. and not abroad. No amount, rate or answer changes.
+
 - version: '2026.12.15.3'
   date: 2026-12-15
   changes:

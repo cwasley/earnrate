@@ -117,6 +117,7 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
     let merchant: String // as Wallet said it
     var store: String // as earnrate names it
     let amount: Double
+    let abroad: Bool?
     let walletCard: String // the card's name in Apple Wallet, never a number
     var cardId: String?
     var kind: String?
@@ -149,6 +150,7 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
         let date: Date
         let merchant: String
         let amount: Double?
+        let abroad: Bool?
         let card: String
     }
 
@@ -195,11 +197,13 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
     // Queues the tap, and records it now if the phone is unlocked. The
     // answer is for anyone who builds their own shortcut around it.
     func receive(merchant: String?, amount: Double?, card: String?) async -> String {
+        AbroadMode.shared.followTrip()
         let tap = Tap(
             id: UUID(),
             date: .now,
             merchant: (merchant ?? "").trimmingCharacters(in: .whitespacesAndNewlines),
             amount: amount,
+            abroad: AbroadMode.shared.on,
             card: Self.cleanName(card ?? "")
         )
         var taps = Self.readTaps()
@@ -232,7 +236,7 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
         for tap in taps where !saved.entries.contains(where: { $0.id == tap.id }) {
             var entry = PurchaseEntry(
                 id: tap.id, date: tap.date, merchant: tap.merchant, store: tap.merchant,
-                amount: tap.amount ?? 0, walletCard: tap.card, state: .failed, message: ""
+                amount: tap.amount ?? 0, abroad: tap.abroad, walletCard: tap.card, state: .failed, message: ""
             )
             if tap.merchant.isEmpty || !(tap.amount.map { $0 > 0 && $0.isFinite } ?? false) {
                 entry.message = tap.merchant.isEmpty ? "Wallet didn't say the store." : "Wallet didn't say the amount."
@@ -291,7 +295,7 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
             ? saved.storeKinds?[Self.storeKey(entry.merchant)] ?? PlaceKinds.shared.kind(named: entry.merchant)
             : nil
         do {
-            let result = try await AppModel.shared.logPurchase(cardId, merchant: entry.merchant, amount: entry.amount, kind: kind, picked: picked)
+            let result = try await AppModel.shared.logPurchase(cardId, merchant: entry.merchant, amount: entry.amount, abroad: entry.abroad ?? false, kind: kind, picked: picked)
             entry.message = result.message
             entry.store = result.store
             entry.undo = result.undo

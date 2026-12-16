@@ -1,3 +1,4 @@
+import Combine
 import CoreSpotlight
 import StoreKit
 import SwiftUI
@@ -84,6 +85,8 @@ struct RootView: View {
             CardLight.shared.setActive(scenePhase == .active)
             if scenePhase == .active {
                 AbroadMode.shared.expire()
+                TripStore.shared.dropIfOver()
+                AbroadMode.shared.followTrip()
                 model.noteOpened()
                 model.refreshElsewhereIfNewDay()
                 model.powerChanged()
@@ -95,6 +98,18 @@ struct RootView: View {
             } else if scenePhase == .background {
                 OfferWatch.scheduleRefresh()
             }
+        }
+        // Midnight with the app open: a trip starting or ending moves abroad
+        // mode, My wallet and the reminders on as a new day in the
+        // foreground does. The calendar's day change follows the app's own
+        // time zone; the significant time change also comes when the zone
+        // changes. A day already refreshed is never refreshed twice.
+        .onReceive(
+            NotificationCenter.default.publisher(for: .NSCalendarDayChanged)
+                .merge(with: NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification))
+                .receive(on: DispatchQueue.main)
+        ) { _ in
+            model.refreshElsewhereIfNewDay()
         }
         // Apple's own prompt, which iOS shows or not, at most 3 times a year.
         .onChange(of: model.ratingRequests) { requestReview() }

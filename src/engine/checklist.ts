@@ -127,9 +127,7 @@ function creditsNamed(names: string[], nights = 0): string {
   const credits =
     names.length === 0
       ? []
-      : [
-          `${few} ${names.length === 1 || few.endsWith(' and 1 more') ? 'credit' : 'credits'}`,
-        ]
+      : [`${few} ${names.length === 1 ? 'credit' : 'credits'}`]
   return listed([...credits, ...(nights === 0 ? [] : [FREE_NIGHT_NAME])])
 }
 
