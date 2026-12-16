@@ -29,6 +29,7 @@ describe('ids and classes say nothing about the visitor', () => {
       ...sources('site/rate', /\.tsx$/),
       ...sources('site/sheet', /\.tsx$/),
       ...sources('site/bills', /\.tsx$/),
+      ...sources('site/who-pays', /\.tsx$/),
     ])
       for (const m of text.matchAll(
         /<([a-z][a-z0-9]*)\b[^<]*?\sid=\{(`[^`]*`|[^}]*)\}/g,
@@ -47,11 +48,19 @@ describe('ids and classes say nothing about the visitor', () => {
       ...sources('site/rate', /\.tsx$/),
       ...sources('site/sheet', /\.tsx$/),
       ...sources('site/bills', /\.tsx$/),
+      ...sources('site/who-pays', /\.tsx$/),
     ])
       for (const m of text.matchAll(/\sclass(?:Name)?=\{(`[^`]*`|[^}]*)\}/g))
         if (/\.id\b|cardId|held|\$\{(?![a-z.]*\s*\?)/i.test(m[1] ?? ''))
           bad.push(`${file}: class={${m[1] ?? ''}}`)
     expect(bad).toEqual([])
+  })
+
+  test('the private reader uses only literal ids and classes', () => {
+    for (const { text } of sources('site/who-pays', /\.tsx$/))
+      expect(text).not.toMatch(
+        /<[a-z][\w-]*\b[^<>]*?\s(?:class(?:Name)?|id)=\{|\bclassList\b|\.(?:className|id)\s*=(?!=)/,
+      )
   })
 
   test('a score or its rank never goes in an id or class, only in data-rank', () => {
