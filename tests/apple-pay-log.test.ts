@@ -128,7 +128,7 @@ describe('taking a recorded purchase back out', () => {
     const booked = bookPurchase(catalog, wallet, first)
     const undo = purchaseUndo('amex-gold', booked, null)
     const later = bookPurchase(catalog, booked.wallet, { ...first, amount: 20 })
-    const back = undoPurchase(later.wallet, undo)
+    const back = undoPurchase(catalog, later.wallet, undo)
     expect(back.cards[0]?.cap_usage).toEqual({
       'us-supermarkets': { period: '2026', spent: 20 },
     })
@@ -150,7 +150,7 @@ describe('taking a recorded purchase back out', () => {
         cap_usage: { 'us-supermarkets': { period: '2027', spent: 50 } },
       },
     ])
-    expect(undoPurchase(next, undo)).toEqual(next)
+    expect(undoPurchase(catalog, next, undo)).toEqual(next)
   })
 
   test('a welcome bonus the purchase reached is open again', () => {
@@ -172,6 +172,7 @@ describe('taking a recorded purchase back out', () => {
       met: '2026-11',
     })
     const back = undoPurchase(
+      catalog,
       booked.wallet,
       purchaseUndo('chase-sapphire-preferred', booked, null),
     )
@@ -454,6 +455,76 @@ describe('the iPhone app logs an Apple Pay purchase', () => {
       tally: { kind: 'unknown', spentCents: 2000 },
     })
   })
+
+  test('editing an earlier provisional purchase reconciles a later bonus crossing', () => {
+    const cardId = 'chase-sapphire-preferred'
+    const asked = { cardId, merchant: 'Zyxwv Qrst', today, amount: 60 }
+    const bonus = { opened: '2026-11-01', spent: 4900 }
+    const first = logPurchase({
+      ...asked,
+      wallet: walletOf([{ id: cardId, bonus }]),
+    })
+    expect(first.status).toBe('store')
+    const later = logPurchase({
+      ...asked,
+      wallet: first.wallet,
+      merchant: 'Whole Foods',
+      amount: 50,
+    })
+    expect(later.wallet?.cards[0]?.bonus?.met).toBe('2026-11')
+    let wallet = later.wallet
+    let undo = first.undo
+    for (const kind of ['dining', 'other']) {
+      if (!undo) throw new Error('no undo')
+      wallet = undoLogged({ wallet, undo }).wallet
+      expect(wallet?.cards[0]?.bonus).toEqual({ ...bonus, spent: 4950 })
+      const edited = logPurchase({ ...asked, wallet, kind })
+      wallet = edited.wallet
+      undo = edited.undo
+      expect(wallet?.cards[0]?.bonus).toEqual({
+        ...bonus,
+        spent: 5010,
+        met: '2026-11',
+      })
+    }
+  })
+
+  test.each([
+    [4900, 4960, '2026-11', '2026-11'],
+    [4900, 4961, '2026-11', '2026-11'],
+    [5100, 5101, '2026-10', undefined],
+    [4900, 4960, undefined, undefined],
+    [undefined, 5000, '2026-11', undefined],
+    [undefined, 5000, '2026-10', '2026-10'],
+  ] as const)(
+    'goal %s, spent %s, month %s becomes %s after Undo',
+    (spend, spent, met, expected) => {
+      const id =
+        spend === undefined ? 'no-longer-listed' : 'chase-sapphire-preferred'
+      const bonus = {
+        opened: '2026-10-01',
+        by: '2027-01-01',
+        dollars: 500,
+        spend,
+        spent,
+        met,
+      }
+      const wallet = walletOf([{ id, bonus }])
+      const undo = {
+        cardId: id,
+        cap: null,
+        bonus: { amount: 60, met: '2026-11' },
+        milestones: [],
+        credits: [],
+        enrolled: null,
+      }
+      expect(undoLogged({ wallet, undo }).wallet?.cards[0]?.bonus).toEqual({
+        ...bonus,
+        spent: spent - 60,
+        met: expected,
+      })
+    },
+  )
 
   test('a card no longer saved is not counted', () => {
     const logged = logPurchase({
