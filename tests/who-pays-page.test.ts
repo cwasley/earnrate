@@ -176,25 +176,61 @@ test('strips valid, malformed and empty fragments before drawing shell content',
       location.href = new URL(path, location).href
     },
   }
-  const headings: string[] = []
-  const root = {
-    set textContent(heading: string) {
+  class MountNode {
+    childNodes: MountNode[] = []
+    parentNode: MountNode | null = null
+    text: string
+    constructor(text = '') {
+      this.text = text
+    }
+    replaceChildren() {
+      this.childNodes = []
+    }
+    removeChild(node: MountNode) {
+      this.childNodes = this.childNodes.filter((child) => child !== node)
+      node.parentNode = null
+    }
+    insertBefore(node: MountNode, before: MountNode | null) {
       expect(location.href).toBe('https://reader.invalid/who-pays')
-      headings.push(heading)
-    },
+      node.parentNode?.removeChild(node)
+      const index = before ? this.childNodes.indexOf(before) : -1
+      this.childNodes.splice(
+        index < 0 ? this.childNodes.length : index,
+        0,
+        node,
+      )
+      node.parentNode = this
+    }
+    get content(): string {
+      return this.text + this.childNodes.map((node) => node.content).join('')
+    }
+    setAttribute() {}
+    addEventListener() {}
   }
+  const root = new MountNode()
   const listeners = new Map<string, () => void>()
   runInNewContext(code, {
+    URL,
+    setTimeout,
+    clearTimeout,
     location,
     history,
-    document: { getElementById: () => root },
+    document: {
+      querySelector: () => root,
+      createElementNS: () => new MountNode(),
+      createTextNode: (text: string) => new MountNode(text),
+    },
     addEventListener: (name: string, fn: () => void) => listeners.set(name, fn),
   })
-  for (const fragment of ['#p=1/' + shortCode('card', 'amex-gold'), '#']) {
-    location.hash = fragment
-    listeners.get('hashchange')?.()
-  }
-  expect(headings).toEqual(['Who pays?', 'Shared cards', 'Who pays?'])
+  expect(root.content).toContain('This link didn’t work')
+  location.hash = '#p=1/' + shortCode('card', 'amex-gold')
+  listeners.get('hashchange')?.()
+  expect(root.content).toContain('American Express Gold')
+  expect(root.content).not.toContain('This link didn’t work')
+  location.hash = '#'
+  listeners.get('hashchange')?.()
+  expect(root.content).toContain('Pick your friend’s cards')
+  expect(root.content).not.toContain('American Express Gold')
 })
 
 test('preview serves the same bytes and protects the clean, HTML and redirect responses', async () => {
