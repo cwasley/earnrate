@@ -119,7 +119,10 @@ export function Compare({ result, today }: { result: Answer; today: string }) {
     <>
       {view && (
         <section class="panel result" aria-label="Comparison">
-          <h2>{view.headline}</h2>
+          {(view.rows.length === 0 ||
+            (result.local !== 'empty' && result.other !== 'empty')) && (
+            <h2>{view.headline}</h2>
+          )}
           {view.difference && (
             <strong class="difference">{view.difference}</strong>
           )}

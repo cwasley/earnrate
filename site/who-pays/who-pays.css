@@ -196,7 +196,7 @@ summary b {
   outline-offset: -3px;
 }
 .result h2 {
-  font-size: 1.6rem;
+  font-size: clamp(1.1rem, 6vw, 1.6rem);
   letter-spacing: -0.035em;
   margin-bottom: 0.2rem;
 }
