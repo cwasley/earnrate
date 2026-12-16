@@ -38,18 +38,16 @@ struct CheatSheetView: View {
 
     // The quarter and the first few purchases; a tap opens the cheat sheet.
     private func small(_ sheet: WidgetSnapshot.Sheet) -> some View {
-        let rows = earning(sheet)
-        let featured = rows.first.flatMap { $0.mayShowRate ? nil : $0 }
-        let visible = featured.map { [$0] } ?? Array(rows.filter(\.mayShowRate).prefix(shown >= .xLarge ? 2 : 3))
+        let capacity = shown.isAccessibilitySize ? 1 : shown >= .xLarge ? 2 : 3
         return VStack(alignment: .leading, spacing: 5) {
             SheetHeading(sheet: sheet, compact: true)
-            ForEach(visible) { row in
+            ForEach(earning(sheet).prefix(capacity)) { row in
                 SheetRow(row: row, compact: true)
             }
             Spacer(minLength: 0)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .widgetURL(featured?.query.map { AppLink.answer($0).url } ?? AppLink.sheet.url)
+        .widgetURL(AppLink.sheet.url)
     }
 
     // The pocket card: six purchases in two columns, each opening its answer.
@@ -157,7 +155,7 @@ private struct SheetRow: View {
     let compact: Bool
 
     var body: some View {
-        if row.mayShowRate {
+        if compact || row.mayShowRate {
             ordinary
         } else {
             ConditionalWidgetRow(row: row)
@@ -166,7 +164,7 @@ private struct SheetRow: View {
 
     private var ordinary: some View {
         VStack(alignment: .leading, spacing: 1) {
-            if row.rate.isEmpty {
+            if !row.mayShowRate || row.rate.isEmpty {
                 label
             } else {
                 LedgerLine {

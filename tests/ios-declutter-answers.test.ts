@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process'
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { promisify } from 'node:util'
@@ -207,4 +207,25 @@ test('unranked rent shows and speaks its fee advisory for either scope', () => {
     expect(result.spoken).toContain(result.note)
     expect(result.spoken).not.toContain('None of your cards')
   }
+})
+
+test('the small widget keeps its first purchases, card names and sheet link when rates need conditions', async () => {
+  const views = await readFile(
+    path.join(ROOT, 'ios/earnrate/Shared/SheetViews.swift'),
+    'utf8',
+  )
+  const small = views.slice(
+    views.indexOf('private func small('),
+    views.indexOf('private func medium('),
+  )
+  expect(small).toContain('shown >= .xLarge ? 2 : 3')
+  expect(small).toContain('ForEach(earning(sheet).prefix(capacity))')
+  expect(small).toContain('.widgetURL(AppLink.sheet.url)')
+  expect(views).toContain('if compact || row.mayShowRate {')
+  expect(views).toMatch(
+    /if !row.mayShowRate \|\| row.rate.isEmpty \{\s*label\s*\} else \{\s*LedgerLine/,
+  )
+  expect(views).toContain(
+    '.accessibilityLabel(row.via.map { "\\(row.name), through \\($0)" } ?? row.name)',
+  )
 })
