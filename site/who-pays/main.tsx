@@ -166,7 +166,7 @@ function Reader({ link }: { link: Link }) {
 
 // Each incoming link starts a new tab-local session, including after a
 // history restore. Unmounting releases the previous bill and both lists.
-const root = document.querySelector('main')!
+const root = document.querySelector('main') ?? document.body
 root.replaceChildren()
 function openReader() {
   const fragment = location.hash.slice(1)
