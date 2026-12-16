@@ -3,6 +3,11 @@
 // the Swift side never depends on the engine's internal types. Every rule,
 // number and sentence the app shows comes from here; Swift only lays it out.
 // Node-free, like everything the site bundles.
+import { backfillSpending, foldSpending } from './spending-log.ts'
+import {
+  purchaseTally,
+  type PurchaseTally,
+} from '../../src/engine/spend-tally.ts'
 import {
   openedChange,
   spentChange,
@@ -2191,6 +2196,9 @@ export function answer(request: {
 export type Recorded =
   | {
       ok: true
+      tally?: PurchaseTally | null
+      store?: string
+      undo?: PurchaseUndo | null
       recorded: boolean
       wallet: Wallet | null
       message: string
@@ -2203,15 +2211,34 @@ export function recordPurchase(request: {
   cardId: string
   query: string // the store as asked, so it resolves as its answer did
   kind?: string | null
+  kindFrom?: KindFrom | null
   amount: number
   abroad?: boolean
   today?: string
+  capturedDay?: string
+  amountKind?: 'gross' | 'net'
+  payment?: PaymentMethod | null
   whole?: boolean // as the answer's
 }): Recorded {
   const done = recordInto(request)
   return done.ok
     ? {
         ok: true,
+        tally: bookingTally(
+          done,
+          request.cardId,
+          request.capturedDay,
+          request.kindFrom === 'guess' && done.kindApplied ? 'guess' : 'known',
+          request.payment ?? null,
+          request.amountKind ?? 'gross',
+        ),
+        store:
+          done.merchant.source === 'caller'
+            ? done.merchant.input
+            : titleOf(loaded(), done.merchant),
+        undo: done.recorded
+          ? purchaseUndo(request.cardId, done.booked, done.marked)
+          : null,
         recorded: done.recorded,
         wallet: done.wallet,
         message: done.message,
@@ -2228,13 +2255,39 @@ type RecordedInto =
       message: string
       short: string | null
       before: Wallet
+      kindApplied: boolean
       merchant: MerchantResolution
       amount: number
+      country: string
       today: string
       booked: BookedPurchase
       marked: string | null // a subscription credit marked as used
     }
   | { ok: false; error: string; unknownStore?: boolean }
+
+function bookingTally(
+  done: Extract<RecordedInto, { ok: true }>,
+  cardId: string,
+  day: string | undefined,
+  quality: 'known' | 'guess' | 'unknown',
+  payment: PaymentMethod | null,
+  amountKind: 'gross' | 'net',
+) {
+  return purchaseTally(loaded(), {
+    event: 'personal',
+    before: done.before,
+    booked: done.booked,
+    merchant: done.merchant,
+    amount: done.amount,
+    date: done.today,
+    day: day ?? done.today,
+    country: done.country,
+    cardId,
+    quality,
+    payment,
+    amountKind,
+  })
+}
 
 // `kind` may also be `other`: a store earnrate doesn't know that the person
 // says is none of the kinds offered.
@@ -2268,11 +2321,8 @@ function recordInto(request: {
         ? EVERYTHING_ELSE
         : ([...kinds.quick, ...kinds.more].find((k) => k.key === request.kind)
             ?.category ?? null)
-  const merchant = withCallerCategory(
-    resolvePlace(c, asked.merchant, null),
-    kindCategory,
-    c,
-  )
+  const byName = resolvePlace(c, asked.merchant, null)
+  const merchant = withCallerCategory(byName, kindCategory, c)
   if (merchant.source === 'none')
     return {
       ok: false,
@@ -2337,6 +2387,8 @@ function recordInto(request: {
     wallet: changed ? next : wallet,
     message: text,
     short: recorded ? short : null,
+    kindApplied: merchant !== byName,
+    country,
     before: wallet,
     merchant,
     amount,
@@ -2523,6 +2575,7 @@ export function matchCard(request: {
 }
 
 export type LoggedPurchase = {
+  tally?: PurchaseTally | null
   // recorded: saved in the wallet; nothing: nothing to track on this card
   // here; store: earnrate doesn't know the store and asks its kind, having
   // counted what any purchase counts toward (`counted`); failed: not
@@ -2602,6 +2655,7 @@ export function logPurchase(request: {
   // for here's picks or the list's; the engine checks it's still a kind.
   picked?: string | null
   abroad?: boolean
+  capturedDay?: string
   today?: string
 }): LoggedPurchase {
   const c = loaded()
@@ -2657,9 +2711,19 @@ export function logPurchase(request: {
       today: request.today ?? localToday(),
       whole: true,
     })
-    if (!now.ok || !now.recorded || now.wallet === null) return asking
+    if (!now.ok) return asking
+    const tally = bookingTally(
+      now,
+      request.cardId,
+      request.capturedDay,
+      'unknown',
+      'apple-pay',
+      'net',
+    )
+    if (!now.recorded || now.wallet === null) return { ...asking, tally }
     return {
       ...asking,
+      tally,
       wallet: now.wallet,
       undo: purchaseUndo(request.cardId, now.booked, now.marked),
       counted: now.message,
@@ -2675,6 +2739,14 @@ export function logPurchase(request: {
   const guess = found?.from === 'guess'
   const base = {
     ...quiet,
+    tally: bookingTally(
+      done,
+      request.cardId,
+      request.capturedDay,
+      guess ? 'guess' : 'known',
+      'apple-pay',
+      'net',
+    ),
     message: from === null ? done.message : `${from} ${done.message}`,
     store:
       done.merchant.source === 'caller' ? store : titleOf(c, done.merchant),
@@ -12317,6 +12389,16 @@ const engine = {
   answer: call(answer),
   recordPurchase: call(recordPurchase),
   logPurchase: call(logPurchase),
+  foldSpending: call(foldSpending),
+  backfillSpending: call((request: Parameters<typeof backfillSpending>[1]) => {
+    const c = loaded()
+    const kinds = placeKinds(c)
+    const categories = new Map(
+      [...kinds.quick, ...kinds.more].map((k) => [k.key, k.category]),
+    )
+    categories.set(EVERYTHING_ELSE, EVERYTHING_ELSE)
+    return backfillSpending(c, request, (key) => categories.get(key) ?? null)
+  }),
   undoLogged: call(undoLogged),
   matchCard: call(matchCard),
   walletPass: call(walletPass),
