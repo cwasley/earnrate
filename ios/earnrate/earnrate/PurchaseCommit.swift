@@ -36,6 +36,7 @@ import Foundation
                 return
             }
             guard saved.spending == section else { throw SpendFailure.conflict }
+            saved.refreshMatches()
             let previous = Dictionary(uniqueKeysWithValues: original.entries.map { ($0.id, $0) })
             var prior = merged.compactMap { previous[$0]?.spending?.contribution }
             var replacement = evicted
@@ -325,6 +326,7 @@ import Foundation
                 // Keep the original input until the engine can accept that month.
                 if let day = intake.capturedDay, day.prefix(7) > today.prefix(7) { return nil }
             }
+            draft.saved.refreshMatches()
             try await edit(draft)
             try await save(draft, over: before, snapshot: snapshot, store: store, today: today, ids: ids)
             return draft.saved

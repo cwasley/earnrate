@@ -222,9 +222,16 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
             entries.contains { $0.id == id || $0.spending?.pairedID == id }
         }
 
+        mutating func refreshMatches() {
+            for index in entries.indices where entries[index].state == .needsMatch {
+                entries[index].matchIDs = PurchaseMatch.candidates(for: entries[index], in: self).map(\.id)
+            }
+        }
+
         mutating func insert(_ entry: PurchaseEntry, now: Date) throws {
             entries.insert(entry, at: 0)
             entries.sort { $0.date > $1.date }
+            refreshMatches()
             let oldest = now.addingTimeInterval(-ApplePayLog.keptFor)
             let generation = generation
             let candidates = Set(entries.filter { eligible($0) }.flatMap { $0.matchIDs ?? [] })
@@ -308,7 +315,9 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
         return entries.first { $0.id == tap.id || $0.spending?.pairedID == tap.id }?.message ?? ""
     }
 
-    func publish(_ saved: Saved) {
+    func publish(_ input: Saved) {
+        var saved = input
+        saved.refreshMatches()
         generation = saved.generation
         entries = saved.entries.map { row in
             guard row.state == .needsMatch, !saved.eligible(row) else { return row }
@@ -484,6 +493,7 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
     // only a standalone booking may publish it.
     private func match(_ input: PurchaseEntry, before: Data?, draft: PurchaseCommit.Draft, now: Date) async throws -> Bool {
         guard input.active else { return false }
+        draft.saved.refreshMatches()
         let choices = PurchaseMatch.candidates(for: input, in: draft.saved)
         guard !choices.isEmpty else { return false }
         draft.wallet = before
@@ -729,7 +739,8 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
             guard [.nothing, .undone, .notMine, .failed].contains(entry.state),
                   entry.undo == nil, entry.state != .nothing || entry.cardId != cardId else { throw SpendFailure.conflict }
             let before = draft.wallet
-            let next = try await record(entry, on: cardId, kind: entry.kindFrom == nil ? entry.kind : nil, draft: draft)
+            let kind = entry.spending?.source == .manual || entry.kindFrom == nil ? entry.kind : nil
+            let next = try await record(entry, on: cardId, kind: kind, draft: draft)
             guard next.active else { throw Refusal.engine(next.message) }
             if try await !match(next, before: before, draft: draft, now: clock()) {
                 try draft.replace(next)

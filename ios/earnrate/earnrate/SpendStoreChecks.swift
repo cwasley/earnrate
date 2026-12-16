@@ -195,6 +195,7 @@ enum SpendStoreChecks {
         try await pairingChecks(root, engine: engine)
         try await capacityCheck(root, engine: engine)
         try await pairedValuation(root, engine: engine)
+        try await overlappingReviews(root, engine: engine)
         try await attributionChecks(root, engine: engine)
         try await staleActions(root, engine: engine)
         try await bonusCrossing(root, engine: engine)
@@ -637,6 +638,49 @@ enum SpendStoreChecks {
                 precondition(sent == [phone.tap.id, next] && saved.noted["target"] != nil)
                 precondition(saved.noteClaims?.isEmpty == true)
             }
+        }
+    }
+
+    private static func overlappingReviews(_ root: URL, engine: Engine) async throws {
+        for overlap in [false, true] {
+            let phone = try Fixture(root, engine)
+            let writer = phone.launch()
+            let card = "chase-sapphire-preferred"
+            let wallet = Data(#"{"cards":[{"id":"chase-sapphire-preferred","bonus":{"opened":"2026-11-01","spent":200}}]}"#.utf8)
+            try writer.wallet.save(wallet)
+            let date = Day.date(today)!
+            let log = ApplePayLog(writer: writer, clock: { date }) { _, _ in true }
+            func manual(_ store: String, minutes: Int) async throws -> PurchaseEntry {
+                try await log.manual(id: UUID(), date: date.addingTimeInterval(Double(minutes * 60)),
+                                     merchant: store, amount: 20, card: card)
+            }
+            func pending(_ store: String) throws -> PurchaseEntry {
+                guard let row = try phone.store.read().saved.entries.first(where: { $0.state == .needsMatch && $0.store == store })
+                else { throw SpendFailure.failed }
+                return row
+            }
+            let starbucks = try await manual("Starbucks", minutes: -105)
+            _ = await log.receive(merchant: "Target", amount: 20, card: "Sapphire Preferred")
+            let original = try pending("Target")
+            if overlap { _ = await log.receive(merchant: "Starbucks", amount: 20, card: "Sapphire Preferred") }
+            let target = try await manual("Target", minutes: -10)
+            try await rejects(.conflict) { try await log.resolve(original, sameAs: nil) }
+            let updated = try pending("Target")
+            precondition(Set(updated.matchIDs ?? []) == [starbucks.id, target.id])
+            if overlap { try await log.resolve(pending("Starbucks"), sameAs: starbucks) }
+            let remaining = try pending("Target")
+            precondition(remaining.matchIDs?.contains(target.id) == true)
+            try await log.resolve(remaining, sameAs: target)
+            let saved = try phone.store.read().saved
+            precondition(saved.entries.count == 2 && saved.entries.allSatisfy { $0.active && $0.spending?.contribution != nil })
+            precondition(saved.entries.filter { $0.spending?.pairedID != nil }.count == (overlap ? 2 : 1))
+            let guessed = try await log.manual(id: UUID(), date: date, merchant: "Joe’s Bar & Grill", amount: 12,
+                                               card: card, kind: "dining", kindFrom: "guess")
+            try await log.undo(guessed)
+            let afterUndo = try phone.store.read().saved.entries.first { $0.id == guessed.id }!
+            try await log.count(afterUndo, on: card)
+            let restored = try phone.store.read().saved.entries.first { $0.id == guessed.id }!
+            precondition(restored.active && restored.kindFrom == "guess" && restored.kind == "dining")
         }
     }
 
