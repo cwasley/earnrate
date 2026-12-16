@@ -1,7 +1,9 @@
 // Taking one recorded purchase back out of a wallet later, after other
 // purchases and changes have been saved, so a snapshot of the wallet from
 // before it can't be put back. Node-free (the iPhone app's engine).
+import type { Catalog } from '../schema/catalog.ts'
 import type { Wallet, WalletCard } from '../schema/wallet.ts'
+import { bonusTerms } from './bonus.ts'
 import type { BookedPurchase } from './record.ts'
 import { roundCents } from './text.ts'
 
@@ -58,7 +60,11 @@ const less = (spent: number, amount: number) =>
 // The wallet with the purchase taken back out. A counter whose period has
 // since rolled over is left alone: the purchase is no longer in it. A card
 // removed since is skipped.
-export function undoPurchase(wallet: Wallet, undo: PurchaseUndo): Wallet {
+export function undoPurchase(
+  catalog: Catalog,
+  wallet: Wallet,
+  undo: PurchaseUndo,
+): Wallet {
   const credits = (held: WalletCard): WalletCard => {
     let next = held
     for (const c of undo.credits) {
@@ -90,12 +96,18 @@ export function undoPurchase(wallet: Wallet, undo: PurchaseUndo): Wallet {
       }
     if (undo.bonus && next.bonus) {
       const { met, ...rest } = next.bonus
-      const unmet = undo.bonus.met !== null && met === undo.bonus.met
+      const card = catalog.cards.find((c) => c.id === held.id)
+      const goal = card ? bonusTerms(card, next.bonus).spend : next.bonus.spend
+      const spent = less(next.bonus.spent, undo.bonus.amount)
+      const unmet =
+        goal === undefined
+          ? undo.bonus.met !== null && met === undo.bonus.met
+          : spent < goal
       next = {
         ...next,
         bonus: {
           ...rest,
-          spent: less(next.bonus.spent, undo.bonus.amount),
+          spent,
           ...(met === undefined || unmet ? {} : { met }),
         },
       }
