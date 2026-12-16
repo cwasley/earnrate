@@ -3,6 +3,11 @@
 // the Swift side never depends on the engine's internal types. Every rule,
 // number and sentence the app shows comes from here; Swift only lays it out.
 // Node-free, like everything the site bundles.
+import {
+  reviewSpending,
+  type ReviewRequest,
+  type ApplyRequest,
+} from './spending-review.ts'
 import { backfillSpending, foldSpending } from './spending-log.ts'
 import {
   purchaseTally,
@@ -6383,7 +6388,33 @@ function mySpendingRow(raw: unknown): WalletSettings['spending'] {
   }
 }
 
-export function mySpending(request: { spending?: unknown }): MySpending {
+function spendingReview(request: ReviewRequest) {
+  const c = loaded()
+  const amounts = monthlyAmounts(request.spending)
+  const labels = resolveSpendLines(
+    c,
+    amounts.map((a) => spendLineFor(c, a.what, 1)),
+  )
+  return reviewSpending(
+    c,
+    request,
+    amounts.map((r, i) => ({ ...r, label: labels[i]?.label ?? r.what })),
+    MONTHLY_MAX,
+    !!walletOf(request.wallet)?.cards.length,
+  )
+}
+
+export const preview = (request: ReviewRequest) =>
+  spendingReview(request).preview
+export const applyLogged = (request: ApplyRequest) =>
+  spendingReview(request).apply(request)
+export const spendingBasis = (request: ReviewRequest & { keys?: string[] }) =>
+  spendingReview(request).basis(request.keys)
+
+export function mySpending(request: {
+  spending?: unknown
+  review?: ReviewRequest
+}): MySpending & { preview?: ReturnType<typeof preview> } {
   const c = loaded()
   const amounts = monthlyAmounts(request.spending)
   const labels = resolveSpendLines(
@@ -6393,6 +6424,9 @@ export function mySpending(request: { spending?: unknown }): MySpending {
   const total = amounts.reduce((s, a) => s + a.monthly, 0)
   const typical = spendingOf(request.spending).typical
   return {
+    ...(request.review
+      ? { preview: preview({ ...request.review, spending: request.spending }) }
+      : {}),
     title: MY_SPENDING.title,
     total: wholeDollars(total),
     per: MY_SPENDING.per,
@@ -12415,6 +12449,9 @@ const engine = {
   editCard: call(editCard),
   walletSettings: call(walletSettings),
   mySpending: call(mySpending),
+  preview: call(preview),
+  applyLogged: call(applyLogged),
+  spendingBasis: call(spendingBasis),
   editSettings: call(editSettings),
   pastCards: call(pastCards),
   editPastCards: call(editPastCards),
