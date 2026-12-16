@@ -92,9 +92,15 @@
         "only": { "Groceries": 1800 },
         "date": "2026-07-16"
       },
-      "second year": {
+      "first year": {
         "cards": [
           { "id": "amex-blue-cash-preferred", "opened": "2026-03-01" },
+          { "id": "citi-double-cash" }
+        ]
+      },
+      "second year": {
+        "cards": [
+          { "id": "amex-blue-cash-preferred", "opened": "2025-03-01" },
           { "id": "citi-double-cash" }
         ]
       },
@@ -168,9 +174,15 @@
           { "id": "citi-double-cash" }
         ]
       },
-      "second year": {
+      "eight days before first renewal": {
         "cards": [
           { "id": "credit-one-amex-rebuilding", "opened": "2025-12-20" },
+          { "id": "citi-double-cash" }
+        ]
+      },
+      "second year": {
+        "cards": [
+          { "id": "credit-one-amex-rebuilding", "opened": "2024-12-20" },
           { "id": "citi-double-cash" }
         ]
       }
@@ -2209,6 +2221,26 @@
             "legend.2": "perks · Checked bags · $540",
             "earns": "Earns · $675",
             "spoken": "Earns $675, Points every year $75, Extra earning $60, Checked bags $540, Fee $229"
+          },
+          "picked/none": {},
+          "picked/all": {
+            "result": "$256 ahead",
+            "parts": [
+              "credits · Credits · 120",
+              "points · Points every year · 75",
+              "earning · Extra earning · 20",
+              "perks · Checked bags · 270"
+            ],
+            "covered": 485,
+            "credits": "Credits you use · $120/yr",
+            "legend": [
+              "credits · Credits · $120",
+              "points · Points every year · $75",
+              "earning · Extra earning · $20",
+              "perks · Checked bags · $270"
+            ],
+            "earns": "Earns · $485",
+            "spoken": "Earns $485, Credits $120, Points every year $75, Extra earning $20, Checked bags $270, Fee $229"
           }
         },
         "opensChangedFrom": "no wallet",
@@ -2319,6 +2351,28 @@
             "legend.2": "perks · Checked bags · $540",
             "earns": "Earns · $645",
             "spoken": "Earns $645, Points every year $75, Adds to your cards $30, Checked bags $540, Fee $229"
+          },
+          "picked/none": {},
+          "picked/all": {
+            "result": "$246 ahead",
+            "parts": [
+              "credits · Credits · 120",
+              "points · Points every year · 75",
+              "earning · Adds to your cards · 10",
+              "perks · Checked bags · 270"
+            ],
+            "covered": 475,
+            "credits": "Credits you'd use · $120/yr",
+            "legend": [
+              "credits · Credits · $120",
+              "points · Points every year · $75",
+              "earning · Adds to your cards · $10",
+              "perks · Checked bags · $270"
+            ],
+            "earns": "Earns · $475",
+            "spoken": "Earns $475, Credits $120, Points every year $75, Adds to your cards $10, Checked bags $270, Fee $229",
+            "marks.summary": "$120/yr",
+            "marks.tiles.0": "instacart · Instacart · $120/yr · used · Would use · Needs paid Instacart+"
           }
         },
         "opensChangedFrom": "no wallet",
@@ -4902,6 +4956,22 @@
             "legend.0": "earning · Extra earning · $320",
             "earns": "Earns · $320",
             "spoken": "Earns $320, Extra earning $320, Credits not yet marked $120, Fee $95"
+          },
+          "picked/none": {},
+          "picked/all": {
+            "result": "$305 ahead",
+            "parts": [
+              "credits · Credits · 120",
+              "earning · Extra earning · 280"
+            ],
+            "covered": 400,
+            "potential": null,
+            "ifMarkedLine": null,
+            "credits": "Credits you use · $120/yr",
+            "legend.0": "credits · Credits · $120",
+            "legend.1": "earning · Extra earning · $280",
+            "earns": "Earns · $400",
+            "spoken": "Earns $400, Credits $120, Extra earning $280, Fee $95"
           }
         },
         "opensChangedFrom": "no wallet",
@@ -5014,7 +5084,21 @@
             "legend.1": "earning · Adds to your cards · $121",
             "earns": "Earns · $241",
             "spoken": "Earns $241, Credits $120, Adds to your cards $121, Fee $95"
-          }
+          },
+          "picked/none": {
+            "headline": "Just covers its $95 fee",
+            "result": "About even",
+            "kind": "even",
+            "parts": ["earning · Adds to your cards · 116"],
+            "covered": 116,
+            "credits": "Credits you'd use · None counted",
+            "legend": ["earning · Adds to your cards · $116"],
+            "earns": "Earns · $116",
+            "spoken": "Earns $116, Adds to your cards $116, Fee $95",
+            "marks.summary": "None counted",
+            "marks.tiles.0": "disney-streaming · Disney+ · $120/yr · null · Wouldn't use · null"
+          },
+          "picked/all": {}
         },
         "opensChangedFrom": "no wallet",
         "opens": {
@@ -5291,6 +5375,140 @@
           "legend.1": "potential · Credits not yet marked · $120",
           "earns": "Earns · $240",
           "spoken": "Earns $240, Extra earning $240, Credits not yet marked $120, Fee $95",
+          "marks": null
+        }
+      },
+      "first year": {
+        "held": true,
+        "taps": {
+          "baseline/less": {
+            "result": "$45 ahead",
+            "parts.0": "earning · Extra earning · 140",
+            "covered": 140,
+            "tap.selected": "less",
+            "tap.hint": "About $995 a month on everything",
+            "tap.short": "$995 a month",
+            "rows.items.0": "Supermarkets · 6% vs. 2%, on $3,000 a year · +$120 · not zero",
+            "rows.items.1": "Streaming services · 6% vs. 2%, on $240 a year · +$10 · not zero",
+            "rows.items.2": "Gas stations · 3% vs. 2%, on $900 a year · +$9 · not zero",
+            "rows.items.3": "Transit · 3% vs. 2%, on $150 a year · +$1 · not zero",
+            "ifMarkedLine": "Counting its $120 in credits, it would be $165 ahead.",
+            "legend.0": "earning · Extra earning · $140",
+            "earns": "Earns · $140",
+            "spoken": "Earns $140, Extra earning $140, Credits not yet marked $120, Fee $95"
+          },
+          "cards/less": {
+            "result": "$45 ahead",
+            "resultNote": "next to your other cards",
+            "parts.0": "earning · Adds to your cards · 140",
+            "covered": 140,
+            "against.selected": "cards",
+            "tap.selected": "less",
+            "tap.hint": "About $995 a month on everything",
+            "tap.short": "$995 a month",
+            "rows.title": "Where it adds to your cards",
+            "rows.items": [
+              "Supermarkets · 6% vs. 2% on Citi Double Cash · +$120 · not zero",
+              "Streaming services · 6% vs. 2% on Citi Double Cash · +$10 · not zero",
+              "Gas stations · 3% vs. 2% on Citi Double Cash · +$9 · not zero",
+              "Transit · 3% vs. 2% on Citi Double Cash · +$1 · not zero"
+            ],
+            "ifMarkedLine": "Counting its $120 in credits, it would be $165 ahead.",
+            "counted.0": "What it adds is what your cards earn a year with it, less what your other cards would earn on the same spending without it, each purchase on the card that earns the most.",
+            "legend.0": "earning · Adds to your cards · $140",
+            "earns": "Earns · $140",
+            "spoken": "Earns $140, Adds to your cards $140, Credits not yet marked $120, Fee $95"
+          },
+          "baseline/typical": {},
+          "cards/typical": {
+            "resultNote": "next to your other cards",
+            "parts.0": "earning · Adds to your cards · 280",
+            "against.selected": "cards",
+            "rows.title": "Where it adds to your cards",
+            "rows.items": [
+              "Supermarkets · 6% vs. 2% on Citi Double Cash · +$240 · not zero",
+              "Streaming services · 6% vs. 2% on Citi Double Cash · +$19 · not zero",
+              "Gas stations · 3% vs. 2% on Citi Double Cash · +$18 · not zero",
+              "Transit · 3% vs. 2% on Citi Double Cash · +$3 · not zero"
+            ],
+            "counted.0": "What it adds is what your cards earn a year with it, less what your other cards would earn on the same spending without it, each purchase on the card that earns the most.",
+            "legend.0": "earning · Adds to your cards · $280",
+            "spoken": "Earns $280, Adds to your cards $280, Credits not yet marked $120, Fee $95"
+          },
+          "baseline/more": {
+            "result": "$225 ahead",
+            "parts.0": "earning · Extra earning · 320",
+            "covered": 320,
+            "tap.selected": "more",
+            "tap.hint": "About $3,980 a month on everything",
+            "tap.short": "$3,980 a month",
+            "rows.items.1": "Streaming services · 6% vs. 2%, on $960 a year · +$38 · not zero",
+            "rows.items.2": "Gas stations · 3% vs. 2%, on $3,600 a year · +$36 · not zero",
+            "rows.items.3": "Transit · 3% vs. 2%, on $600 a year · +$6 · not zero",
+            "ifMarkedLine": "Counting its $120 in credits, it would be $345 ahead.",
+            "legend.0": "earning · Extra earning · $320",
+            "earns": "Earns · $320",
+            "spoken": "Earns $320, Extra earning $320, Credits not yet marked $120, Fee $95"
+          },
+          "cards/more": {
+            "result": "$225 ahead",
+            "resultNote": "next to your other cards",
+            "parts.0": "earning · Adds to your cards · 320",
+            "covered": 320,
+            "against.selected": "cards",
+            "tap.selected": "more",
+            "tap.hint": "About $3,980 a month on everything",
+            "tap.short": "$3,980 a month",
+            "rows.title": "Where it adds to your cards",
+            "rows.items": [
+              "Supermarkets · 6% vs. 2% on Citi Double Cash, on $6,000 a year · +$240 · not zero",
+              "Streaming services · 6% vs. 2% on Citi Double Cash · +$38 · not zero",
+              "Gas stations · 3% vs. 2% on Citi Double Cash · +$36 · not zero",
+              "Transit · 3% vs. 2% on Citi Double Cash · +$6 · not zero"
+            ],
+            "ifMarkedLine": "Counting its $120 in credits, it would be $345 ahead.",
+            "counted.0": "What it adds is what your cards earn a year with it, less what your other cards would earn on the same spending without it, each purchase on the card that earns the most.",
+            "legend.0": "earning · Adds to your cards · $320",
+            "earns": "Earns · $320",
+            "spoken": "Earns $320, Adds to your cards $320, Credits not yet marked $120, Fee $95"
+          },
+          "picked/disney-streaming": {
+            "result": "$305 ahead",
+            "parts": [
+              "credits · Credits · 120",
+              "earning · Extra earning · 280"
+            ],
+            "covered": 400,
+            "potential": null,
+            "ifMarkedLine": null,
+            "credits": "Credits you use · $120/yr",
+            "legend.0": "credits · Credits · $120",
+            "legend.1": "earning · Extra earning · $280",
+            "earns": "Earns · $400",
+            "spoken": "Earns $400, Credits $120, Extra earning $280, Fee $95"
+          }
+        },
+        "opensChangedFrom": "no wallet",
+        "opens": {
+          "result": "$185 ahead",
+          "parts": ["earning · Extra earning · 280"],
+          "covered": 280,
+          "potential": { "label": "Credits not yet marked", "value": 120 },
+          "against": {
+            "label": "Compared with",
+            "options": [
+              "cards · Your other cards",
+              "baseline · A no-fee 2% card"
+            ],
+            "selected": "baseline"
+          },
+          "ifMarkedLine": "Counting its $120 in credits, it would be $305 ahead.",
+          "credits": "Credits you use · None marked",
+          "counted.4": "Credits at face value, only the ones you've marked used.",
+          "legend.0": "earning · Extra earning · $280",
+          "legend.1": "potential · Credits not yet marked · $120",
+          "earns": "Earns · $280",
+          "spoken": "Earns $280, Extra earning $280, Credits not yet marked $120, Fee $95",
           "marks": null
         }
       },
@@ -5948,6 +6166,24 @@
             "legend.0": "earning · Extra earning · $92",
             "earns": "Earns · $92",
             "spoken": "Earns $92, Extra earning $92, Credits not yet marked $120, Fee $95"
+          },
+          "picked/none": {},
+          "picked/all": {
+            "headline": "Covers its $95 fee",
+            "result": "$71 ahead",
+            "kind": "worth",
+            "parts": [
+              "credits · Credits · 120",
+              "earning · Extra earning · 46"
+            ],
+            "covered": 166,
+            "potential": null,
+            "ifMarkedLine": null,
+            "credits": "Credits you use · $120/yr",
+            "legend.0": "credits · Credits · $120",
+            "legend.1": "earning · Extra earning · $46",
+            "earns": "Earns · $166",
+            "spoken": "Earns $166, Credits $120, Extra earning $46, Fee $95"
           }
         },
         "opensChangedFrom": "no wallet",
@@ -6089,7 +6325,21 @@
             "legend.1": "earning · Adds to your cards · $49",
             "earns": "Earns · $169",
             "spoken": "Earns $169, Credits $120, Adds to your cards $49, Fee $95"
-          }
+          },
+          "picked/none": {
+            "headline": "Covers $25 of its $95 fee",
+            "result": "$70 short",
+            "kind": "not",
+            "parts": ["earning · Adds to your cards · 25"],
+            "covered": 25,
+            "credits": "Credits you'd use · None counted",
+            "legend": ["earning · Adds to your cards · $25"],
+            "earns": "Earns · $25",
+            "spoken": "Earns $25, Adds to your cards $25, Fee $95",
+            "marks.summary": "None counted",
+            "marks.tiles.0": "doordash-non-restaurant · DoorDash groceries · $120/yr · null · Wouldn't use · null"
+          },
+          "picked/all": {}
         },
         "opensChangedFrom": "no wallet",
         "opens": {
@@ -7643,6 +7893,97 @@
               "TV and internet service · Citi Double Cash already earns 2% · $0 · zero"
             ],
             "counted.0": "What it adds is what your cards earn a year with it, less what your other cards would earn on the same spending without it, each purchase on the card that earns the most."
+          }
+        },
+        "opensChangedFrom": "no wallet",
+        "opens": {
+          "against": {
+            "label": "Compared with",
+            "options": [
+              "cards · Your other cards",
+              "baseline · A no-fee 2% card"
+            ],
+            "selected": "baseline"
+          }
+        }
+      },
+      "eight days before first renewal": {
+        "held": true,
+        "taps": {
+          "baseline/less": {},
+          "cards/less": {
+            "headline": "Your cards already cover it",
+            "resultNote": "next to your other cards",
+            "zero": {
+              "line": "Your cards already cover it",
+              "note": "Its $99 fee adds nothing for you"
+            },
+            "parts.0": "earning · Adds to your cards · 0",
+            "against.selected": "cards",
+            "rows.title": "Where your cards earn as much",
+            "rows.items": [
+              "Supermarkets · Citi Double Cash already earns 2% · $0 · zero",
+              "Gas stations · Citi Double Cash already earns 2% · $0 · zero",
+              "Cell phone service · Citi Double Cash already earns 2% · $0 · zero",
+              "TV and internet service · Citi Double Cash already earns 2% · $0 · zero"
+            ],
+            "counted": [
+              "What it adds is what your cards earn a year with it, less what your other cards would earn on the same spending without it, each purchase on the card that earns the most.",
+              "Cash back at face value.",
+              "The spending is a typical month of about $1,990, the same every month.",
+              "The regular $99 annual fee; no welcome bonus or first-year rates.",
+              "The year counted starts at its renewal, Dec 20, 2026."
+            ]
+          },
+          "baseline/typical": {},
+          "cards/typical": {
+            "headline": "Your cards already cover it",
+            "resultNote": "next to your other cards",
+            "zero": {
+              "line": "Your cards already cover it",
+              "note": "Its $99 fee adds nothing for you"
+            },
+            "parts.0": "earning · Adds to your cards · 0",
+            "against.selected": "cards",
+            "rows.title": "Where your cards earn as much",
+            "rows.items": [
+              "Supermarkets · Citi Double Cash already earns 2% · $0 · zero",
+              "Gas stations · Citi Double Cash already earns 2% · $0 · zero",
+              "Cell phone service · Citi Double Cash already earns 2% · $0 · zero",
+              "TV and internet service · Citi Double Cash already earns 2% · $0 · zero"
+            ],
+            "counted": [
+              "What it adds is what your cards earn a year with it, less what your other cards would earn on the same spending without it, each purchase on the card that earns the most.",
+              "Cash back at face value.",
+              "The spending is a typical month of about $1,990, the same every month.",
+              "The regular $99 annual fee; no welcome bonus or first-year rates.",
+              "The year counted starts at its renewal, Dec 20, 2026."
+            ]
+          },
+          "baseline/more": {},
+          "cards/more": {
+            "headline": "Your cards already cover it",
+            "resultNote": "next to your other cards",
+            "zero": {
+              "line": "Your cards already cover it",
+              "note": "Its $99 fee adds nothing for you"
+            },
+            "parts.0": "earning · Adds to your cards · 0",
+            "against.selected": "cards",
+            "rows.title": "Where your cards earn as much",
+            "rows.items": [
+              "Supermarkets · Citi Double Cash already earns 2% · $0 · zero",
+              "Gas stations · Citi Double Cash already earns 2% · $0 · zero",
+              "Cell phone service · Citi Double Cash already earns 2% · $0 · zero",
+              "TV and internet service · Citi Double Cash already earns 2% · $0 · zero"
+            ],
+            "counted": [
+              "What it adds is what your cards earn a year with it, less what your other cards would earn on the same spending without it, each purchase on the card that earns the most.",
+              "Cash back at face value.",
+              "The spending is a typical month of about $1,990, the same every month.",
+              "The regular $99 annual fee; no welcome bonus or first-year rates.",
+              "The year counted starts at its renewal, Dec 20, 2026."
+            ]
           }
         },
         "opensChangedFrom": "no wallet",

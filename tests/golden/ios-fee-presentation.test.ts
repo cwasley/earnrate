@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url'
 import { expect, test } from 'vitest'
 import {
   cardFeeCheck,
+  cardPage,
   feeCheckView,
   useCatalog,
   type FeeCheckScreen,
@@ -187,7 +188,10 @@ function run(id: string, s: Scenario, name: string) {
           ? picked.filter((p) => p !== x.id)
           : [...picked, x.id],
       ])
-  if (basis.credits.length > 1)
+  if (
+    basis.credits.length > 1 ||
+    (NONE_OR_ALL.has(name) && basis.credits.length === 1)
+  )
     picks.push(['none', []], ['all', basis.credits.map((x) => x.id)])
   for (const [name, list] of picks)
     taps[`picked/${name}`] = changed(opens, tapped(level, against, list))
@@ -253,6 +257,32 @@ if (process.env.EARNRATE_WRITE_IOS_FEE_GOLDEN === '1')
     )
   })
 else {
+  test('card page shows introductory and regular fees and held credit use', () => {
+    useCatalog({
+      ...catalog,
+      cards: catalog.cards.map((card) => ({ ...card, evidence: [] })),
+    })
+    try {
+      const cards =
+        fixture.cases['amex-gold']?.['shared Uber Cash, partial use']?.cards
+      const page = (id: string) =>
+        cardPage({
+          id,
+          wallet: { version: 1, cards },
+          today: date,
+          feeWorth: false,
+        })
+      expect(page('credit-one-amex-rebuilding').fee).toBe(
+        '$99 a year ($75 the first year)',
+      )
+      expect(page('amex-blue-cash-preferred').fee).toBe(
+        '$95 a year (waived the first year)',
+      )
+      expect(page('amex-gold').creditUse?.summary).toBe('1 of 4 · $120/yr')
+    } finally {
+      useCatalog(catalog)
+    }
+  })
   test('the fixture lists results for every product and nothing else', () => {
     expect(Object.keys(fixture.results)).toEqual(fixture.products)
     for (const id of Object.keys(fixture.cases))
