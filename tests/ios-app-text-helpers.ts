@@ -35,6 +35,9 @@ import {
   restoreOffer,
   walletCopy,
   mySpending,
+  applyLogged,
+  preview,
+  spendingBasis,
   walletWorth,
   walletScore,
   editCard,
@@ -232,6 +235,45 @@ function creditsUsed(
 // Each screen the app draws from the wallet, with what it shows per card.
 const OWN_SPENDING = { Groceries: 0, Dining: 400 }
 
+export const novemberHistory = {
+  today: '2026-12-14',
+  copyOn: true,
+  totals: {
+    version: 2,
+    generation: 0,
+    coverageStart: '2026-10-12',
+    migrationComplete: true,
+    clearedAtMs: null,
+    retentionMonth: '2026-12',
+    daily: [
+      {
+        day: '2026-11-15',
+        cardId: 'amex-gold',
+        count: 38,
+        earnedCents: 0,
+        unavailable: 38,
+      },
+    ],
+    monthly: [
+      ['grocery.supermarket', 20, 65000],
+      ['dining', 13, 32500],
+      ['gas', 5, 12500],
+    ].map(([kind, count, spentCents]) => ({
+      month: '2026-11',
+      cardId: 'amex-gold',
+      kind,
+      count,
+      spentCents,
+      earnedCents: 0,
+      bestCents: 0,
+      unavailable: count,
+      skipped: { unknown: count },
+      credits: {},
+      subscriptions: [],
+    })),
+  },
+}
+
 export function screens(wallet: Wallets[string]): [string, unknown][] {
   const today = TODAY
   const TRIP = {
@@ -241,6 +283,14 @@ export function screens(wallet: Wallets[string]): [string, unknown][] {
     remind: true,
   }
   const held = wallet?.cards.map((c) => c.id) ?? []
+  const request = { ...novemberHistory, wallet, spending: { Groceries: 0 } }
+  const review = preview(request)
+  const applied = applyLogged({
+    ...request,
+    revision: review.revision,
+    selected: review.all.map((r) => r.key),
+    policy: 'replace',
+  })
   const shown: [string, unknown][] = [
     ['wallet', walletHome({ wallet, today })],
     ['worth', walletWorth({ wallet, today })],
@@ -292,6 +342,24 @@ export function screens(wallet: Wallets[string]): [string, unknown][] {
       }),
     ],
     ['my spending', mySpending({})],
+    [
+      'logged spending review',
+      [
+        review.privacy,
+        preview({ ...request, copyOn: false }).privacy,
+        review.copy,
+        review.all,
+        applied.choices.map((c) => c.label),
+      ],
+    ],
+    [
+      'logged spending details',
+      spendingBasis({
+        ...request,
+        spending: applied.overrides,
+        evidence: applied.evidence,
+      }),
+    ],
     ['my spending, changed', mySpending({ spending: OWN_SPENDING })],
     [
       'worth, own spending',
