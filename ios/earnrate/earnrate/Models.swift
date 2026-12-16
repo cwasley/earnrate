@@ -1832,6 +1832,7 @@ struct BillsScreen: Decodable {
         let none: String?
         let payers: [CardRow]
         let protections: [ProtectionRow]
+        let alerts: [String]
         let whyTitle: String
         let why: [String]
         let toGet: ToGet?

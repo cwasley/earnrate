@@ -389,6 +389,7 @@ import {
   returnWords,
   roundCents,
   categoryAs,
+  categoryNote,
   categoryPhrase,
   categoryScope,
   categorySingular,
@@ -8107,6 +8108,7 @@ export type BillRowScreen = {
   payers: CardRow[] // a bill no card is ranked for (rent): the cards its note names
   protections: ProtectionRow[]
   whyTitle: string
+  alerts: string[]
   why: string[]
   toGet: {
     card: CardRow
@@ -8155,11 +8157,22 @@ function billRow(
         ]
   const payers =
     bill.cardId === null ? categoryCards(c, bill.merchant.category) : []
+  const fee = categoryNote(c, bill.merchant.category)
+  const alerts = [
+    ...new Set([
+      ...bill.warnings,
+      ...(bill.confidence === 'low'
+        ? [confidenceText(bill.confidence, bill.merchant)]
+        : []),
+      ...(fee && bill.notes.includes(fee) && /\bfees?\b/i.test(fee)
+        ? [fee]
+        : []),
+    ]),
+  ]
   const why = [
     ...against,
     ...bill.reasoning,
     ...bill.notes.slice(bill.cardId === null && payers.length === 0 ? 1 : 0),
-    ...bill.warnings,
     ...bill.assumptions,
     ...(bill.cardId === null || bill.confidence === null
       ? []
@@ -8199,8 +8212,9 @@ function billRow(
         : null,
     payers: payers.map((id) => billCard(c, id, held)),
     protections: protectionRows(bill.protections),
+    alerts,
     whyTitle: bill.cardId === null ? BILLS.whyNone : BILLS.why,
-    why,
+    why: why.filter((line) => !alerts.includes(line)),
     toGet,
   }
 }
