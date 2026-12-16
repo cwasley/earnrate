@@ -1,5 +1,4 @@
 import {
-  categoryResolution,
   resolvePlace,
   splitPurchaseText,
   withCallerCategory,
@@ -45,19 +44,10 @@ export function whoPaysBill(
   const byName = resolvePlace(catalog, typed.merchant, channel)
   const category =
     catalog.categories.find((c) => c.id === request.category)?.id ?? null
-  const asKind = withCallerCategory(byName, category, catalog)
-  // Overriding an online-only category drops its inferred channel. If the
-  // channel was explicit, the corrected category must also resolve with it
-  // when whoPays validates the bill from the purchase text.
-  const resolved =
-    asKind.source === 'category' &&
-    channel !== null &&
-    asKind.channel !== channel
-      ? categoryResolution(catalog, asKind.category, channel)
-      : asKind
+  const resolved = withCallerCategory(byName, category, catalog, channel)
   return {
     purchase: {
-      merchant: resolved === asKind ? typed.merchant : resolved.input,
+      merchant: typed.merchant,
       amount: amount !== null && amount > 0 ? amount : null,
       date: today,
       channel,
@@ -65,7 +55,7 @@ export function whoPaysBill(
       country: request.country ?? (request.abroad ? ABROAD : 'US'),
     },
     merchant:
-      request.kindFrom === 'guess' && asKind !== byName
+      request.kindFrom === 'guess' && resolved !== byName
         ? { ...resolved, confidence: 'low' }
         : resolved,
     travelSites: !request.whole && request.category == null,

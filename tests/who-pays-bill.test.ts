@@ -19,6 +19,7 @@ useCatalog(catalog)
 const today = '2026-12-08'
 const savor = 'capital-one-savor'
 const active = 'wells-fargo-active-cash'
+const everyday = 'amex-blue-cash-everyday'
 const preferred = 'chase-sapphire-preferred'
 
 function bill(query: string, options: Omit<WhoPaysBillRequest, 'query'> = {}) {
@@ -125,6 +126,118 @@ test.each(['online', 'in_store'] as const)(
     expect(whole.purchase.merchant).toBe('Pier 39')
   },
 )
+
+test('the ordinary personal answer keeps typed abroad after a category correction', () => {
+  const wallet = WalletSchema.parse({ cards: [{ id: active }] })
+  for (const [query, abroad, detail] of [
+    ['Online retail abroad 80', false, /Costs .*0\.80/],
+    ['Online retail 80', true, /Costs .*0\.80/],
+    ['Online retail 80', false, /1\.60/],
+  ] as const) {
+    const result = answer({ query, kind: 'dining', wallet, today, abroad })
+    expect(result.scopeChip?.category).toBe('dining')
+    expect(result.pick?.cardId).toBe(active)
+    expect(result.pick?.detail).toMatch(detail)
+  }
+})
+
+test.each([
+  ['Online retail abroad 80', 'US', null, -0.8],
+  ['Online retail abroad 80', 'US', 'in_store', -0.8],
+  ['Online retail abroad 80', 'US', 'online', -0.8],
+  ['Online retail 80', 'FR', 'in_store', -0.8],
+  ['Online retail 80', 'US', null, 1.6],
+] as const)(
+  '%s corrected to dining in %s with channel %s keeps matching owner and Every card fees',
+  (query, country, channel, earned) => {
+    const input = bill(query, { category: 'dining', country, channel })
+    expect(input.purchase.merchant).toBe(query.replace(/ 80$/, ''))
+    expect(input.merchant).toMatchObject({ category: 'dining', channel })
+    const owners = whoPays(catalog, input, [active], [savor], today)
+    expect(owners.rows.map((r) => r.pick?.earned)).toEqual([earned, 2.4])
+    const { every } = whoPaysAnswer(catalog, input, {})
+    expect(every?.ranked.find((r) => r.cardId === active)?.earned).toBe(earned)
+  },
+)
+
+test.each([
+  ['Online retail in app 80', 'online', 'in app', 'Up to $2.40', everyday],
+  ['Online retail in store 80', 'in_store', 'in store', '$0.80', active],
+  ['Online retail 80', null, undefined, '$0.80', active],
+] as const)(
+  '%s keeps the explicit channel when corrected to electronics',
+  (query, channel, channelWords, figure, picked) => {
+    const wallet = WalletSchema.parse({
+      cards: [{ id: active }, { id: everyday }],
+    })
+    const personal = answer({ query, kind: 'electronics', wallet, today })
+    expect(personal.scopeChip?.category).toBe('electronics')
+    expect(personal.pick?.cardId).toBe(picked)
+
+    const input = bill(query, { category: 'electronics' })
+    expect(input.merchant.channel).toBe(channel)
+    expect(input.merchant.channelWords).toBe(channelWords)
+    const { view, every } = whoPaysAnswer(catalog, input, { other: [everyday] })
+    expect(view?.rows[0]?.figure).toBe(figure)
+    expect(every?.ranked.find((r) => r.cardId === everyday)?.earned).toBe(
+      channel === 'online' ? 2.4 : 0.8,
+    )
+  },
+)
+
+test('corrected channel wording coexists with typed abroad and yields to an explicit channel', () => {
+  const query = 'Online retail abroad in app 80'
+  const typed = bill(query, { category: 'dining' })
+  const explicit = bill(query, { category: 'dining', channel: 'in_store' })
+  for (const [input, channel] of [
+    [typed, 'online'],
+    [explicit, 'in_store'],
+  ] as const) {
+    expect(input.merchant).toMatchObject({
+      channel,
+      channelWords: 'in app',
+      place: { abroad: true },
+    })
+    const result = whoPays(catalog, input, [active], [savor], today)
+    expect(result.rows.map((r) => r.pick?.earned)).toEqual([-0.8, 2.4])
+  }
+
+  for (const merchant of [
+    { ...typed.merchant, channel: 'in_store' as const },
+    { ...typed.merchant, channelWords: 'in store' },
+  ]) {
+    const result = whoPays(
+      catalog,
+      { ...typed, merchant },
+      [active],
+      [savor],
+      today,
+    )
+    expect(result.rows.map((r) => r.status)).toEqual([
+      'invalid-bill',
+      'invalid-bill',
+    ])
+  }
+})
+
+test('a corrected bill with mismatched typed abroad context is invalid', () => {
+  const input = bill('Online retail abroad 80', {
+    category: 'dining',
+    channel: 'in_store',
+  })
+  const stale = {
+    ...input,
+    merchant: bill('Online retail 80', {
+      category: 'dining',
+      channel: 'in_store',
+    }).merchant,
+  }
+  const result = whoPays(catalog, stale, [active], [savor], today)
+  expect(result.rows.map((r) => r.status)).toEqual([
+    'invalid-bill',
+    'invalid-bill',
+  ])
+})
 
 test('Maps and kinds chosen for a place stay direct, different site bookings have no winner', () => {
   const context = { local: [preferred], other: ['capital-one-venture-x'] }
