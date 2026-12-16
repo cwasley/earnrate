@@ -1,0 +1,182 @@
+import { beforeAll, expect, test } from 'vitest'
+import { loadCatalog } from '../src/data/load.ts'
+import { useCatalog } from '../ios/engine/entry.ts'
+
+beforeAll(async () => useCatalog(await loadCatalog()))
+
+function call(name: string, input: unknown) {
+  const engine = (
+    globalThis as unknown as {
+      earnrate: Record<string, (json: string) => string>
+    }
+  ).earnrate
+  const method = engine[name]
+  if (!method) throw new Error(`Missing engine method: ${name}`)
+  return JSON.parse(method(JSON.stringify(input))) as unknown
+}
+
+const today = '2026-12-01'
+const wallet = {
+  version: 1,
+  cards: [{ id: 'apple-card' }, { id: 'chase-freedom-unlimited' }],
+  memberships: [],
+  valuations: {},
+}
+const request = {
+  wallet,
+  cardId: 'apple-card',
+  amount: 100.004,
+  today,
+  capturedDay: '2026-11-30',
+}
+test('manual and tap receipts keep their payment context and local capture day', () => {
+  expect(call('recordPurchase', { ...request, query: 'Target' })).toMatchObject(
+    {
+      ok: true,
+      recorded: false,
+      undo: null,
+      tally: { day: '2026-11-30', spentCents: 10000, earnedCents: 100 },
+    },
+  )
+  expect(call('logPurchase', { ...request, merchant: 'Target' })).toMatchObject(
+    {
+      status: 'nothing',
+      undo: null,
+      tally: { day: '2026-11-30', earnedCents: 200 },
+    },
+  )
+  expect(
+    call('recordPurchase', {
+      ...request,
+      query: 'Zyxwv Qrst',
+      kind: 'grocery.supermarket',
+    }),
+  ).toMatchObject({ tally: { kind: 'grocery.supermarket' } })
+})
+
+test('manual guesses only suppress comparisons when the supplied kind was used', () => {
+  const guessed = { ...request, whole: true, kind: 'dining', kindFrom: 'guess' }
+  expect(
+    call('recordPurchase', { ...guessed, query: 'Joe’s Bar & Grill' }),
+  ).toMatchObject({ tally: { skip: 'guess' } })
+  expect(call('recordPurchase', { ...guessed, query: 'Target' })).toMatchObject(
+    { tally: { skip: null } },
+  )
+})
+
+const totals = {
+  version: 2,
+  generation: 0,
+  coverageStart: null,
+  migrationComplete: false,
+  clearedAtMs: null,
+  monthly: [],
+  daily: [],
+}
+test('historical contributions round trip separately from totals and reverse by value', () => {
+  const entry = {
+    id: 'entry1',
+    state: 'nothing',
+    merchant: 'Target',
+    cardId: 'apple-card',
+    amount: 10,
+    day: today,
+    capturedAtMs: 123,
+    sequence: 2,
+    kind: 'dining',
+  }
+  const entries = [
+    entry,
+    ...['undone', 'failed', 'notMine', 'needsCard'].map((state) => ({
+      ...entry,
+      state,
+    })),
+    { ...entry, day: '2026-01-01' },
+    { ...entry, amount: 0 },
+    { ...entry, cardId: 'missing-card' },
+  ]
+  const result = call('backfillSpending', { today, totals, entries }) as {
+    totals: unknown
+    contributions: { id: string; contribution: unknown }[]
+  }
+  expect(result.contributions).toHaveLength(1)
+  expect(result.contributions[0]).toMatchObject({
+    id: 'entry1',
+    contribution: {
+      kind: 'dining',
+      earnedCents: null,
+      capturedAtMs: 123,
+      sequence: 2,
+      generation: 0,
+    },
+  })
+  expect(JSON.stringify(result.totals)).not.toMatch(/entry1|Target/)
+  const prior = result.contributions.map((e) => e.contribution)
+  expect(
+    call('foldSpending', {
+      today,
+      totals: result.totals,
+      prior,
+      replacement: prior,
+    }),
+  ).toMatchObject({ ok: true, totals: result.totals })
+  expect(
+    call('foldSpending', { today, totals: result.totals, prior }),
+  ).toMatchObject({ ok: true, totals: { monthly: [], daily: [] } })
+  expect(call('foldSpending', { today, totals, prior })).toMatchObject({
+    ok: false,
+    problem: 'underflow',
+  })
+})
+
+test('checkout uses the charged tap amount and the manual gross or explicit net amount', () => {
+  const ride = {
+    ...request,
+    cardId: 'amex-gold',
+    wallet: { ...wallet, cards: [{ id: 'amex-gold' }] },
+    amount: 20,
+  }
+  expect(call('logPurchase', { ...ride, merchant: 'Uber' })).toMatchObject({
+    tally: { spentCents: 2000 },
+  })
+  expect(call('recordPurchase', { ...ride, query: 'Uber' })).toMatchObject({
+    tally: { spentCents: 1000 },
+  })
+  expect(
+    call('recordPurchase', { ...ride, query: 'Uber', amountKind: 'net' }),
+  ).toMatchObject({ tally: { spentCents: 2000 } })
+  expect(
+    call('logPurchase', { ...ride, merchant: 'Uber abroad' }),
+  ).toMatchObject({ tally: { spentCents: 2000, credits: {} } })
+  expect(
+    call('logPurchase', {
+      ...ride,
+      merchant: 'lululemon',
+      cardId: 'amex-platinum',
+      wallet: {
+        ...wallet,
+        cards: [{ id: 'amex-platinum', enrolled: ['lululemon'] }],
+      },
+    }),
+  ).toMatchObject({
+    tally: { spentCents: 2000, credits: { 'amex-platinum': 2000 } },
+  })
+})
+test('failed recording has no receipt', () => {
+  for (const invalid of [
+    { merchant: '' },
+    { amount: 0 },
+    { cardId: 'unknown' },
+  ]) {
+    const result = call('logPurchase', {
+      ...request,
+      merchant: 'Target',
+      ...invalid,
+    })
+    expect(result).toMatchObject({ status: 'failed', undo: null })
+    expect(result).not.toHaveProperty('tally')
+  }
+  expect(
+    call('recordPurchase', { ...request, query: 'Zyxwv Qrst' }),
+  ).not.toHaveProperty('tally')
+})

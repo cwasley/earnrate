@@ -197,6 +197,8 @@ describe('the iPhone app logs an Apple Pay purchase', () => {
       wallet: used.wallet,
       better: null,
     })
+    expect(used.undo).toEqual(logged.undo)
+    expect(used.tally).toEqual(logged.tally)
     expect(logged.undo).toEqual({
       cardId: 'amex-gold',
       cap: { key: 'us-supermarkets', period: '2026', amount: 80 },
@@ -350,6 +352,7 @@ describe('the iPhone app logs an Apple Pay purchase', () => {
       store: 'Joe’s Bar & Grill',
       kind: here?.kind,
       kindFrom: 'guess',
+      tally: { skip: 'guess' },
       better: null,
     })
     expect(logged.message).toMatch(
@@ -417,6 +420,7 @@ describe('the iPhone app logs an Apple Pay purchase', () => {
     const waiting = logPurchase(asked)
     expect(waiting).toMatchObject({
       status: 'store',
+      tally: { kind: 'unknown', spentCents: 2000 },
       message: 'What kind of place is “Zyxwv Qrst”?',
       better: null,
     })
@@ -447,6 +451,7 @@ describe('the iPhone app logs an Apple Pay purchase', () => {
       wallet: null,
       undo: null,
       counted: null,
+      tally: { kind: 'unknown', spentCents: 2000 },
     })
   })
 
