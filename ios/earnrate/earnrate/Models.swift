@@ -904,8 +904,16 @@ struct WalletHome: Decodable {
         let title: String
         let subtitle: String
         let rows: [Row]
+        // "TJX Rewards points are spent only at TJX stores.": once under the
+        // rows, never in the shared picture (the site's leaves them out too).
+        let brandOnly: [String]?
+        let previewBrandOnly: [String]?
         let share: Share
         let pass: Pass
+        // The first `shown` rows, with "Show all" for the rest.
+        let shown: Int
+        let more: String
+        let fewer: String
     }
 
     struct Held: Decodable, Identifiable {
@@ -937,12 +945,13 @@ struct WalletHome: Decodable {
     let deckShown: Int
     let deckMore: String?
     let deckFewer: String
-    let bills: String
     let past: Past
     let settings: String
     let problems: [String]
     let reminderOffer: ReminderOffer?
     let changes: ChangesRow?
+    // A tile for each plan's page, right under the cards.
+    let plans: Plans
     // The earnrate score's link, before the slow score arrives; nil with no cards.
     let score: ScoreLink?
 
@@ -953,6 +962,20 @@ struct WalletHome: Decodable {
     struct ChangesRow: Decodable {
         let title: String
         let count: String
+    }
+
+    struct Plans: Decodable {
+        let title: String
+        let tiles: [Tile]
+
+        struct Tile: Decodable, Identifiable, Hashable {
+            let id: String // "trip", "phone", "rental", "bills"
+            let title: String
+            // A saved trip ("Japan · in 10 days"), else the person's own card for it.
+            let value: String?
+            // A saved trip's flag, in the icon's place.
+            let flag: String?
+        }
     }
 
     struct ReminderOffer: Decodable, Hashable {
@@ -972,7 +995,7 @@ struct WalletHome: Decodable {
 
     static let empty = WalletHome(
         todoTitle: "", todoShown: 3, todoMore: nil, todoFewer: "", todo: [], notes: [], sheet: nil, cardsTitle: "",
-        cards: [], cardPage: "", addCards: "", deckShown: 6, deckMore: nil, deckFewer: "", bills: "", past: Past(title: "", count: "", shown: false), settings: "", problems: [], reminderOffer: nil, changes: nil, score: nil
+        cards: [], cardPage: "", addCards: "", deckShown: 6, deckMore: nil, deckFewer: "", past: Past(title: "", count: "", shown: false), settings: "", problems: [], reminderOffer: nil, changes: nil, plans: Plans(title: "", tiles: []), score: nil
     )
 }
 
@@ -1499,8 +1522,8 @@ struct NextCard: Decodable {
     let bigPurchase: Link
     let chips: Chips
     let about: String
-    let situationsTitle: String
-    let situations: [Situation]
+    // One row that opens to a trip, phone protection and rental car coverage.
+    let plans: Plans
     let moreTitle: String
 
     struct NoMatch: Decodable {
@@ -1513,11 +1536,19 @@ struct NextCard: Decodable {
         let noFee: String
     }
 
+    struct Plans: Decodable {
+        let title: String
+        let text: String
+        let rows: [Situation]
+    }
+
     struct Situation: Decodable, Identifiable {
-        let id: String // "bigPurchase", "abroad", "phone", "rental"
+        let id: String // "abroad", "phone", "rental"
         let title: String
         let value: String?
         let art: CardArt?
+        let lead: String? // "Abroad:", before the card on A trip
+        let rate: String? // what the card nets, at the row's end
     }
 }
 
@@ -1540,6 +1571,7 @@ struct Travel: Decodable {
     let bestTitle: String
     let best: Row?
     let allCharge: String?
+    let noneAbroad: String?
     let yoursTitle: String
     let yours: [Row]
     let picksTitle: String
@@ -1547,6 +1579,169 @@ struct Travel: Decodable {
     let more: [Row]
     let moreLabel: String?
     let howTitle: String
+    let how: [String]
+    let trip: Trip
+}
+
+// The trip page Abroad grows into: a trip abroad and one in the U.S., each
+// with its sections in the order the engine gives.
+struct Trip: Decodable {
+    struct There: Decodable {
+        let named: String // "You're in {country}"
+        let plain: String
+        let bestTitle: String
+        let packTitle: String
+        // Said already: "You're in Japan", and "through Mar 22".
+        let line: String?
+        let through: String?
+    }
+
+    // The trip saved on this phone, as its line on the page.
+    struct Saved: Decodable, Equatable {
+        let way: String // "abroad" or "us"
+        let country: String
+        let flag: String
+        let line: String // "Japan · Mar 12 to 22"
+        let from: String
+        let to: String
+        let remind: Bool
+        let now: Bool
+    }
+
+    struct Country: Decodable, Hashable, Identifiable {
+        let code: String
+        let name: String
+        let flag: String
+        var id: String { code }
+    }
+
+    struct Sheet: Decodable {
+        let title: String
+        let done: String
+        let cancel: String
+        let `where`: String
+        let more: String
+        let moreTitle: String
+        let find: String
+        let when: String
+        let leave: String
+        let back: String
+        let remind: String
+        let remindLine: String
+        let remindOff: String
+        let openSettings: String
+        let kept: String
+        let remove: String
+        let removeAsk: String
+        let common: [Country]
+        let all: [Country]
+    }
+
+    let title: String
+    let abroadLabel: String
+    let usLabel: String
+    let there: There
+    let saved: Saved?
+    let addDates: String
+    let edit: String
+    let modeAuto: String?
+    let sheet: Sheet
+    let abroad: TripState
+    let us: TripState
+}
+
+struct TripState: Decodable {
+    struct Pair: Decodable {
+        struct Card: Decodable, Identifiable {
+            let card: CardRow
+            let rate: String
+            let network: String
+            var id: String { card.id }
+        }
+
+        let title: String
+        let note: String
+        let cards: [Card]
+        let line: String?
+    }
+
+    struct Pack: Decodable, Identifiable {
+        let card: CardRow
+        let rate: String
+        let kind: String?
+        let backup: String?
+        let network: String?
+        var id: String { card.id }
+    }
+
+    struct Book: Decodable, Identifiable {
+        let key: String
+        let label: String
+        let card: CardRow?
+        let rate: String?
+        let via: String?
+        let credit: String?
+        let creditTerms: String?
+        var id: String { key }
+    }
+
+    struct Note: Decodable, Identifiable {
+        let key: String
+        let text: String
+        let why: String?
+        var id: String { key }
+    }
+
+    struct Fee: Decodable {
+        let title: String
+        let text: String
+        let picks: [Book]
+    }
+
+    struct Cover: Decodable, Identifiable {
+        let id: String // "rental" or "phone", the protection screen it opens
+        let title: String
+        let tag: String?
+        let line: String
+    }
+
+    struct Credit: Decodable, Identifiable {
+        let cardId: String
+        let creditId: String
+        let figure: String
+        let name: String
+        let detail: String
+        var id: String { "\(cardId)|\(creditId)" }
+    }
+
+    struct There: Decodable, Identifiable {
+        let label: String
+        let card: CardRow
+        let rate: String
+        let query: String
+        var id: String { label }
+    }
+
+    let pair: Pair?
+    let packTitle: String
+    let pack: [Pack]
+    let noBackup: String?
+    let bookTitle: String
+    let bookNote: String?
+    let tiles: [Book]
+    let rental: Book?
+    let notes: [Note]
+    let whyLabel: String
+    let fee: Fee?
+    let coverageTitle: String
+    let coverage: [Cover]
+    let creditsTitle: String
+    let credits: [Credit]
+    let whileThereTitle: String
+    let whileThere: [There]
+    let addCards: String?
+    let order: [String]
+    let thereOrder: [String]
     let how: [String]
 }
 
@@ -1989,6 +2184,7 @@ nonisolated struct Reminders: Decodable {
         case settings
         case keep
         case todo
+        case trip
     }
 
     let reminders: [Item]

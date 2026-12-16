@@ -64,6 +64,9 @@ private struct EmptyWallet: View {
                 .frame(maxWidth: .infinity)
             }
             .listRowBackground(Color.clear)
+            if !model.walletHome.plans.tiles.isEmpty {
+                PlanSection(plans: model.walletHome.plans)
+            }
             if model.walletHome.past.shown {
                 Section {
                     RowLink(value: Route.pastCards) {
@@ -85,6 +88,7 @@ private struct WalletList: View {
     @State private var refusal: String?
     @State private var removed = 0
     @State private var allTodo = false
+    @State private var allSheet = false
     @State private var front: String?
     @State private var explainingNudges = false
     @State private var picking: WalletHome.Todo?
@@ -117,18 +121,25 @@ private struct WalletList: View {
                     // seconds. Only a stale score, and only with My wallet
                     // itself on top: see ScoreView.
                     worth = try? await model.walletWorth()
-                    if asks && model.scoreStale { try? await model.walletScore() }
+                    if asks && model.scoreStale { _ = try? await model.walletScore() }
                 }
-                .task(id: model.todoRequests) {
-                    guard model.todoRequests > 0, !home.todo.isEmpty else { return }
-                    try? await Task.sleep(for: .milliseconds(400))
-                    allTodo = true
-                    // A heading scrolled to the very top sits under the bar.
-                    // Again once the rows above have their heights: on a
-                    // cold launch they grow after the first scroll.
-                    for pause in [0, 800] {
+                .task(id: model.routes) { [route = model.routes] in
+                    guard !Task.isCancelled, let scroll = model.takeWalletScroll(for: route) else { return }
+                    let target = scroll == .sheet ? Self.sheetId : Self.todoId
+                    let anchor = scroll == .sheet ? UnitPoint.top : UnitPoint(x: 0.5, y: 0.25)
+                    switch scroll {
+                    case .sheet:
+                        guard home.sheet != nil else { return }
+                        allSheet = true
+                    case .todo:
+                        guard !home.todo.isEmpty else { return }
+                    }
+                    // On a cold launch the rows above grow after the first scroll.
+                    for pause in [400, 800] {
                         try? await Task.sleep(for: .milliseconds(pause))
-                        withAnimation { proxy.scrollTo(Self.todoId, anchor: UnitPoint(x: 0.5, y: 0.25)) }
+                        guard !Task.isCancelled, route == model.routes else { return }
+                        if scroll == .todo, pause == 400 { allTodo = true }
+                        withAnimation { proxy.scrollTo(target, anchor: anchor) }
                     }
                 }
         }
@@ -214,6 +225,10 @@ private struct WalletList: View {
                 }
             }
 
+            if !home.plans.tiles.isEmpty {
+                PlanSection(plans: home.plans)
+            }
+
             if let text = model.home?.applePay, ApplePayLog.shared.attention > 0 {
                 let count = ApplePayLog.shared.attention
                 Section {
@@ -243,7 +258,9 @@ private struct WalletList: View {
 
             if let sheet = home.sheet {
                 Section {
-                    PocketCard(sheet: sheet, open: { model.walletPath.append(.answer($0)) }, travel: { model.walletPath.append(.travel) })
+                    PocketCard(sheet: sheet, all: allSheet, open: { model.walletPath.append(.answer($0)) }, travel: { model.walletPath.append(.travel) }) {
+                        withAnimation(reduceMotion ? nil : .default) { allSheet.toggle() }
+                    }
                         .listRowBackground(Color.clear)
                         .listRowInsets(EdgeInsets(top: 8, leading: 0, bottom: 8, trailing: 0))
                         .listRowSeparator(.hidden)
@@ -290,9 +307,6 @@ private struct WalletList: View {
 
             Section {
                 Button(home.addCards, systemImage: "plus.circle") { model.addingCards = true }
-                RowLink(value: Route.bills(nil)) {
-                    Text(home.bills)
-                }
                 if let text = model.home?.applePay, !ApplePayLog.shared.entries.isEmpty {
                     RowLink(value: Route.purchases) { Text(text.list.title) }
                 }
@@ -331,6 +345,19 @@ private struct WalletList: View {
         case "sheet":
             try? await Task.sleep(for: .milliseconds(400))
             proxy.scrollTo(Self.sheetId, anchor: .top)
+        case "sheet-all":
+            try? await Task.sleep(for: .milliseconds(400))
+            allSheet = true
+            try? await Task.sleep(for: .milliseconds(400))
+            proxy.scrollTo(Self.sheetId, anchor: .top)
+        case "plans":
+            try? await Task.sleep(for: .milliseconds(600))
+            proxy.scrollTo(PlanSection.id, anchor: .top)
+        case "todo":
+            for pause in [1200, 800] {
+                try? await Task.sleep(for: .milliseconds(pause))
+                proxy.scrollTo(Self.todoId, anchor: UnitPoint(x: 0.5, y: 0.25))
+            }
         case "worth":
             try? await Task.sleep(for: .milliseconds(1500))
             proxy.scrollTo(Self.worthId, anchor: .bottom)
@@ -392,6 +419,93 @@ private struct WalletList: View {
         if refusal == nil { removed += 1 }
         removal = nil
         removing = nil
+    }
+}
+
+private struct PlanSection: View {
+    let plans: WalletHome.Plans
+
+    var body: some View {
+        Section {
+            ForEach(plans.tiles) { tile in
+                RowLink(value: Self.route(tile)) {
+                    PlanRow(tile: tile)
+                }
+                .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
+            }
+        } header: {
+            SectionTitle(plans.title)
+        }
+        .surfaceRows()
+        .id(Self.id)
+    }
+
+    static let id = "plans"
+
+    static func route(_ tile: WalletHome.Plans.Tile) -> Route {
+        switch tile.id {
+        case "phone": .protection("phone")
+        case "rental": .protection("rental")
+        case "bills": .bills(nil)
+        default: .travel
+        }
+    }
+}
+
+private struct PlanRow: View {
+    let tile: WalletHome.Plans.Tile
+    @Environment(\.dynamicTypeSize) private var size
+
+    private var symbol: String {
+        switch tile.id {
+        case "phone": "iphone"
+        case "rental": "car"
+        case "bills": "calendar"
+        default: "globe"
+        }
+    }
+
+    var body: some View {
+        HStack(spacing: 10) {
+            if !size.isAccessibilitySize {
+                Group {
+                    if let flag = tile.flag {
+                        Text(flag)
+                    } else {
+                        Image(systemName: symbol)
+                            .foregroundStyle(.tint)
+                    }
+                }
+                .frame(width: 24)
+                .accessibilityHidden(true)
+            }
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 0) {
+                    title
+                    Spacer(minLength: 8)
+                    detail
+                }
+                VStack(alignment: .leading, spacing: 3) {
+                    title
+                    detail
+                }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+    }
+
+    private var title: some View {
+        Text(tile.title).font(.subheadline.weight(.semibold))
+    }
+
+    @ViewBuilder private var detail: some View {
+        if let value = tile.value {
+            Text(value)
+                .font(.footnote)
+                .foregroundStyle(Color.inkSecondary)
+        }
     }
 }
 

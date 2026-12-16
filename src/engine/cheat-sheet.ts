@@ -287,18 +287,24 @@ function rowPick(rec: Recommendation): RankedCard | undefined {
     : first
 }
 
+type WalletSheetOptions = {
+  values?: readonly string[]
+  memberships?: readonly string[]
+  previewRows?: number
+}
+
 // The best card in the wallet for each everyday kind of purchase on `date`,
 // with caps, picks and activations as the wallet has them. Memberships the
-// caller states itself (`stated`) aren't repeated; point values it names are
+// caller states itself aren't repeated; point values it names are
 // marked as the person's saved ones.
 export function cheatSheet(
   catalog: Catalog,
   wallet: Wallet,
   date: string,
   items: CheatSheetItem[] = EVERYDAY_PURCHASES,
-  stated: { values?: readonly string[]; memberships?: readonly string[] } = {},
-): CheatSheet {
-  return walletSheet(catalog, wallet, date, items, stated).sheet
+  options: WalletSheetOptions = {},
+) {
+  return walletSheet(catalog, wallet, date, items, options).sheet
 }
 
 export function sheetWording(
@@ -356,7 +362,7 @@ function walletSheet(
   wallet: Wallet,
   date: string,
   items: CheatSheetItem[],
-  stated: { values?: readonly string[]; memberships?: readonly string[] },
+  options: WalletSheetOptions,
 ) {
   const answers = new Map<CheatSheetRow, Recommendation>()
   const held = effectiveMemberships(
@@ -517,19 +523,24 @@ function walletSheet(
   )
   if (paying !== null) notes.push(paying)
   const [year, q] = (periodKey('quarter', date, null) ?? '').split('-')
-  const sheet: CheatSheet = {
+  const brandOnly = (entries: typeof ranked) =>
+    brandOnlyLines(
+      catalog,
+      entries.flatMap((r) =>
+        r.cards.filter((c) => r.listed === undefined || c.cardId === r.listed),
+      ),
+    )
+  const sheet: CheatSheet & { previewBrandOnly?: string[] } = {
     scope: 'wallet',
     quarter: `${q ?? ''} ${year ?? ''}`,
     date,
     rows,
     notes,
     membersOnly: [],
-    brandOnly: brandOnlyLines(
-      catalog,
-      ranked.flatMap((r) =>
-        r.cards.filter((c) => r.listed === undefined || c.cardId === r.listed),
-      ),
-    ),
+    brandOnly: brandOnly(ranked),
+    ...(options.previewRows === undefined
+      ? {}
+      : { previewBrandOnly: brandOnly(ranked.slice(0, options.previewRows)) }),
     assumptions: sheetAssumptions(
       catalog,
       [...ranked.flatMap((r) => r.cards.slice(0, 1)), ...abroad.top],
@@ -539,7 +550,7 @@ function walletSheet(
         rows.flatMap((r) => (r.membership === null ? [] : [r.membership])),
       ),
       true,
-      stated,
+      options,
       held,
     ),
   }

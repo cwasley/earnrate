@@ -37,7 +37,7 @@ test("each fee bar's amount follows its label and wraps under it in full, and th
     section.indexOf('struct FeeCheckBar<'),
   )
   expect(bars).toMatch(
-    /\(Text\(row\.label\)[^\n]*\n\s*\+ Text\(" "\) \+ Text\(row\.value\)\.bold\(\)[^\n]*\)\n\s*\.font\(\.subheadline\)\n\s*\.frame\(maxWidth: \.infinity, alignment: \.leading\)\n\s*\.fixedSize\(horizontal: false, vertical: true\)/,
+    /Text\("\\\(Text\(row\.label\)[^\n]*\) \\\(Text\(row\.value\)\.bold\(\)[^\n]*\)"\)\n\s*\.font\(\.subheadline\)\n\s*\.frame\(maxWidth: \.infinity, alignment: \.leading\)\n\s*\.fixedSize\(horizontal: false, vertical: true\)/,
   )
   const legend = section.slice(
     section.indexOf('struct FeeCheckLegend'),

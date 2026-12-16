@@ -44,6 +44,7 @@ enum AppTab: Hashable {
         case purchases // the Apple Pay purchases logged
         case changes // What changed on the saved cards
         case todo // several reminders at once: My wallet's to-do
+        case trip // the trip reminder: the trip page
     }
 
     private(set) var phase: Phase = .loading
@@ -58,8 +59,15 @@ enum AppTab: Hashable {
     // Goes up each time Card for here is asked for from outside the app,
     // so a Card for here already open looks again.
     private(set) var hereRequests = 0
-    // Goes up each time a reminder asks for the to-do, so My wallet shows it.
-    private(set) var todoRequests = 0
+    enum WalletScroll { case sheet, todo }
+    @ObservationIgnored private var walletScroll: WalletScroll?
+
+    func takeWalletScroll(for route: Int) -> WalletScroll? {
+        guard route == routes else { return nil }
+        defer { walletScroll = nil }
+        return walletScroll
+    }
+
     private(set) var recents: [String] = []
     // The card data the engine runs on, and whether it was downloaded.
     private(set) var dataVersion = ""
@@ -175,7 +183,7 @@ enum AppTab: Hashable {
     @ObservationIgnored private var routable = false
     // Counts taps from outside the app, so a link still being looked up
     // never lands after a newer tap.
-    @ObservationIgnored private var routes = 0
+    private(set) var routes = 0
     @ObservationIgnored private var elsewhere: Task<Void, Never>?
     @ObservationIgnored private var elsewhereDay = ""
     @ObservationIgnored private var nudging: Task<Void, Never>?
@@ -273,6 +281,11 @@ enum AppTab: Hashable {
             // engine is ready mustn't start a second (`refreshElsewhereIfNewDay`).
             elsewhereDay = Day.text(.now)
             phase = .ready(engine)
+            #if DEBUG
+            if let spec = UserDefaults.standard.string(forKey: "EarnrateTrip") { TripStore.shared.pretend(spec) }
+            #endif
+            TripStore.shared.dropIfOver()
+            AbroadMode.shared.followTrip()
             home = try await request("home", Self.homeFields)
             if let home { StoreNudges.shared.useText(home.nudges) }
             try await refreshWallet()
@@ -289,8 +302,14 @@ enum AppTab: Hashable {
             } else if hasCards {
                 tab = .wallet
             }
+            var welcome = !arriving && !UserDefaults.standard.bool(forKey: Self.welcomedKey) && !hasCards
             #if DEBUG
-            if let screen = UserDefaults.standard.string(forKey: "EarnrateOpen") { openForScreenshot(screen) }
+            if let screen = UserDefaults.standard.string(forKey: "EarnrateOpen") {
+                openForScreenshot(screen)
+                // The trip page and the Plans with no cards are shot without
+                // the welcome over them.
+                if screen.hasPrefix("travel") || screen == "next:plans" || screen == "wallet:plans" { welcome = false }
+            }
             if let id = UserDefaults.standard.string(forKey: "EarnrateOfferWatchTest") {
                 Task { await debugOfferWatch(id, engine) }
             }
@@ -304,9 +323,7 @@ enum AppTab: Hashable {
             #endif
             // After a reinstall, Welcome back shows in place of the welcome.
             let offered = arriving ? false : await lookForCopy()
-            if !arriving && !offered && !UserDefaults.standard.bool(forKey: Self.welcomedKey) && !hasCards {
-                showingWelcome = true
-            }
+            if welcome && !offered { showingWelcome = true }
         } catch {
             phase = .failed(error.localizedDescription)
             return
@@ -322,7 +339,7 @@ enum AppTab: Hashable {
     }
 
     #if DEBUG
-    // `-EarnrateOpen next`, `big` (Big purchase), `travel` (Abroad), `protection:phone` or `protection:rental`, `store`, `here` (Card for here), `purchases` (Apple Pay purchases), `answer:Whole Foods`, `card:amex-gold`,
+    // `-EarnrateOpen next`, `big` (Big purchase), `travel` (the trip page; `travel:us`, `travel:there`), `protection:phone` or `protection:rental`, `store`, `here` (Card for here), `purchases` (Apple Pay purchases), `answer:Whole Foods`, `card:amex-gold`,
     // `compare:amex-gold,chase-sapphire-preferred` (from the first card's page),
     // `wallet:sheet` (scrolled to the cheat sheet), `wallet:deck` (each
     // card brought forward in turn), `wallet:worth` (the year's figure's
@@ -345,7 +362,7 @@ enum AppTab: Hashable {
         let parts = screen.split(separator: ":", maxSplits: 1).map(String.init)
         screenshotDetail = parts.count == 2 ? parts[1] : nil
         switch parts.first {
-        case "next": tab = .next
+        case "next": tab = .next // `next:plans` opens A card for a plan
         case "setups":
             // `setups:members` and `setups:pairs` are scrolled to those groups.
             tab = .next
@@ -354,14 +371,19 @@ enum AppTab: Hashable {
             tab = .next
             nextPath = [.bigPurchase]
         case "travel":
-            tab = .next
-            nextPath = [.travel]
+            // `travel:us` opens on a U.S. trip; `travel:there` as if the
+            // phone were in Japan, for this launch only; `#book` and the
+            // like scroll to a section.
+            if parts.count == 2, parts[1].hasPrefix("there") { AbroadMode.shared.pretend(country: "JP") }
+            tab = .wallet
+            walletPath = [.travel]
+        // A trip, phone, rental car and bills open from My wallet's Plans.
         case "protection" where parts.count == 2:
-            tab = .next
-            nextPath = [.protection(parts[1])]
+            tab = .wallet
+            walletPath = [.protection(parts[1])]
         case "bills":
-            tab = .next
-            nextPath = [.bills(parts.count == 2 ? parts[1] : nil)]
+            tab = .wallet
+            walletPath = [.bills(parts.count == 2 ? parts[1] : nil)]
         case "cards": tab = .cards
         case "store": tab = .store
         case "here":
@@ -812,8 +834,8 @@ enum AppTab: Hashable {
 
     // "I used it": the purchase goes through the engine's record rules into
     // the saved wallet. The wallet as it was comes back for Undo.
-    func record(_ cardId: String, query: String, kind: String?, amount: Double, whole: Bool = false) async throws -> Recorded {
-        var fields: [String: Any] = ["cardId": cardId, "query": query, "amount": amount, "whole": whole]
+    func record(_ cardId: String, query: String, kind: String?, amount: Double, abroad: Bool, whole: Bool = false) async throws -> Recorded {
+        var fields: [String: Any] = ["cardId": cardId, "query": query, "amount": amount, "abroad": abroad, "whole": whole]
         if let kind { fields["kind"] = kind }
         let before = wallet.load()
         let data = try await raw("recordPurchase", fields, wallet: true)
@@ -837,8 +859,8 @@ enum AppTab: Hashable {
     // wallet is saved only when the engine recorded something: all of it,
     // or, for a store whose kind it asks, what counts whatever the store.
     // `picked` is the kind the person said a place by this name is.
-    func logPurchase(_ cardId: String, merchant: String, amount: Double, kind: String?, picked: String? = nil) async throws -> LoggedPurchase {
-        var fields: [String: Any] = ["cardId": cardId, "merchant": merchant, "amount": amount]
+    func logPurchase(_ cardId: String, merchant: String, amount: Double, abroad: Bool, kind: String?, picked: String? = nil) async throws -> LoggedPurchase {
+        var fields: [String: Any] = ["cardId": cardId, "merchant": merchant, "amount": amount, "abroad": abroad]
         if let kind { fields["kind"] = kind }
         if let picked { fields["picked"] = picked }
         let data = try await raw("logPurchase", fields, wallet: true)
@@ -1250,14 +1272,28 @@ enum AppTab: Hashable {
         try JSONDecoder().decode(BigPurchase.self, from: try await slow(pick.key, "bigPurchase", pick.fields))
     }
 
-    // International travel and the protection screens: every card is
-    // ranked, so they're worked out on the second engine.
+    // The trip page and the protection screens: every card is ranked, so
+    // they're worked out on the second engine.
     func cachedTravel() -> Travel? {
-        done["travel"].flatMap { try? JSONDecoder().decode(Travel.self, from: $0) }
+        done[travelKey].flatMap { try? JSONDecoder().decode(Travel.self, from: $0) }
     }
 
     func travel() async throws -> Travel {
-        try JSONDecoder().decode(Travel.self, from: try await slow("travel", "travel", [:]))
+        let fields: [String: Any] = ["trip": TripStore.shared.field, "here": orNull(AbroadMode.shared.found)]
+        return try JSONDecoder().decode(Travel.self, from: try await slow(travelKey, "travel", fields))
+    }
+
+    // The saved trip and where location found the phone change the page.
+    private var travelKey: String {
+        let trip = TripStore.shared.trip
+        return ["travel", trip.map { "\($0.country) \($0.from) \($0.to) \($0.remind)" } ?? "", AbroadMode.shared.found ?? "", Day.text(.now)].joined(separator: "|")
+    }
+
+    // The trip sheet's Done or Remove: saved on this phone, then My wallet's
+    // To do, the trip page and the reminders are worked out again.
+    func setTrip(_ trip: SavedTrip?) {
+        TripStore.shared.save(trip)
+        Task { try? await refreshWallet() }
     }
 
     func protection(_ id: String) async throws -> ProtectionScreen {
@@ -1618,7 +1654,7 @@ enum AppTab: Hashable {
         }
         walletCards = listed.cards
         walletProblems = listed.problems
-        walletHome = try await request("walletHome", [:], wallet: true)
+        walletHome = try await request("walletHome", ["trip": TripStore.shared.field], wallet: true)
         CardChanges.remember(wallet: wallet.load())
         revision += 1
         forgetAnswers()
@@ -1889,6 +1925,7 @@ enum AppTab: Hashable {
     // takes the place of the usual first tab; the latest tap wins.
     func go(_ destination: Destination) {
         routes += 1
+        walletScroll = nil
         guard routable else {
             pending = destination
             return
@@ -1907,6 +1944,7 @@ enum AppTab: Hashable {
             if hasCards {
                 tab = .wallet
                 setWalletPath([])
+                walletScroll = .sheet
             } else {
                 tab = .store
                 storePath = []
@@ -1952,7 +1990,10 @@ enum AppTab: Hashable {
         case .todo:
             tab = .wallet
             setWalletPath([])
-            todoRequests += 1
+            walletScroll = .todo
+        case .trip:
+            tab = .wallet
+            setWalletPath([.travel])
         case .watched(let id):
             guard let place = StoreNudges.shared.places.first(where: { $0.id == id }) else { return }
             let picked = place.kind != nil && PlaceKinds.shared.kind(name: place.name, mapID: nil, at: place.location) == place.kind
@@ -2232,6 +2273,8 @@ enum AppTab: Hashable {
     func refreshElsewhereIfNewDay() {
         guard isReady, elsewhereDay != Day.text(.now) else { return }
         elsewhereDay = Day.text(.now)
+        TripStore.shared.dropIfOver()
+        AbroadMode.shared.followTrip()
         Task {
             do {
                 try await refreshWallet()
@@ -2348,9 +2391,17 @@ enum AppTab: Hashable {
     }
 
     private func scheduleReminders() async {
-        guard remindersOn else { return }
+        // The trip's own reminder is asked for in its sheet, apart from
+        // the deadlines' switch.
+        let trip = TripStore.shared.trip?.remind == true
+        guard remindersOn || trip else {
+            // A trip reminder set before its switch or the trip went.
+            await ReminderSchedule.clear()
+            return
+        }
         let sent = await ReminderSchedule.arrived()
-        guard let data = try? await raw("reminders", ["sent": sent], wallet: true, worker: true),
+        let fields: [String: Any] = ["sent": sent, "trip": TripStore.shared.field, "deadlines": remindersOn]
+        guard let data = try? await raw("reminders", fields, wallet: true, worker: true),
               let list = try? JSONDecoder().decode(Reminders.self, from: data),
               !Task.isCancelled
         else { return }

@@ -634,8 +634,25 @@ describe('the iPhone app bridge', () => {
       expect(r.rate).toBe('1.5% · REI only')
       expect(r.note ?? '').not.toMatch(/spent only/)
     }
+    expect(w.sheet?.previewBrandOnly).toEqual([])
     expect(w.sheet?.brandOnly).toEqual([
       'REI Co-op Mastercard rewards can be spent only at REI.',
+    ])
+  })
+
+  test('The collapsed cheat sheet explains brand-only rewards once for the visible rows', () => {
+    const { sheet } = walletHome({
+      wallet: walletWith(['td-bank-nordstrom-visa']),
+      today,
+    })
+    expect(sheet?.fewer).toBe('Show less')
+    expect(sheet?.rows.slice(0, sheet.shown).map((r) => r.cardId)).toEqual([
+      null,
+      null,
+      null,
+    ])
+    expect(sheet?.previewBrandOnly).toEqual([
+      'Nordy Club points can be spent only at Nordstrom or Nordstrom Rack.',
     ])
   })
 
@@ -2071,7 +2088,9 @@ describe('phase 2: widgets, Siri, Spotlight and reminders', () => {
     })
     expect(
       walletHome({ wallet, today }).todo.map((row) => row.title),
-    ).toContain('Activate bonus: grocery stores, restaurants and 1 more')
+    ).toContain(
+      'Activate bonus: grocery stores, restaurants and American Red Cross',
+    )
   })
 
   test('a credit reminder named for several stores is titled without them', () => {
@@ -2194,7 +2213,7 @@ describe('phase 2: widgets, Siri, Spotlight and reminders', () => {
     ).toBe(true)
   })
 
-  test('the deck stacks six cards, the rest behind "N more cards"', () => {
+  test('the deck stacks four cards, the rest behind "N more cards"', () => {
     const ten = walletWith([
       'chase-freedom-unlimited',
       'amex-blue-cash-everyday',
@@ -2208,7 +2227,7 @@ describe('phase 2: widgets, Siri, Spotlight and reminders', () => {
       'citi-costco-anywhere-visa',
     ])
     const home = walletHome({ wallet: ten, today })
-    expect([home.deckShown, home.deckMore]).toEqual([6, '4 more cards'])
+    expect([home.deckShown, home.deckMore]).toEqual([4, '6 more cards'])
     expect(walletHome({ wallet: held, today }).deckMore).toBeNull()
   })
 
@@ -2240,13 +2259,22 @@ describe('phase 2: widgets, Siri, Spotlight and reminders', () => {
         .todo.filter((t) => t.focus === 'activations')
         .map((t) => [t.title, t.when])
     expect(rows('2026-11-19')).toEqual([
-      ['Activate bonus: grocery stores, restaurants and 1 more', 'by Dec 14'],
+      [
+        'Activate bonus: grocery stores, restaurants and American Red Cross',
+        'by Dec 14',
+      ],
     ])
     expect(rows('2026-12-14')).toEqual([
-      ['Activate bonus: grocery stores, restaurants and 1 more', 'by Dec 14'],
+      [
+        'Activate bonus: grocery stores, restaurants and American Red Cross',
+        'by Dec 14',
+      ],
     ])
     expect(rows('2026-12-15')).toEqual([
-      ['Activate Q1 2027 bonus: grocery stores and 1 more', 'by Mar 14, 2027'],
+      [
+        'Activate Q1 2027 bonus: grocery stores and select streaming services',
+        'by Mar 14, 2027',
+      ],
     ])
     const opens = reminders({ wallet, today: '2026-11-19' }).reminders.find(
       (r) => r.title === 'Activate your Q1 2027 bonus',
@@ -2441,6 +2469,44 @@ describe('reminders for picks at the bank and activations that count late', () =
         ],
       }).mornings,
     ).toEqual([])
+    expect(
+      reminders({
+        wallet: flex,
+        today: '2027-03-11',
+        sent: [
+          'activate-chase-freedom-flex-grocery stores and 1 more-2027-03-14',
+        ],
+      }).mornings,
+    ).toEqual([])
+  })
+
+  test('an activation reminder an earlier build sent stays sent when a place\'s name has "and" in it', () => {
+    const renamed = structuredClone(catalog)
+    for (const k of renamed.categories)
+      if (k.id === 'dining') k.name = 'Bars and nightclubs'
+    for (const m of renamed.merchants.seed)
+      if (m.id === 'american-red-cross') m.name = 'Red Cross'
+    useCatalog(renamed)
+    try {
+      expect(
+        walletHome({ wallet: flex, today: '2026-12-12' })
+          .todo.filter((t) => t.focus === 'activations')
+          .map((t) => t.title),
+      ).toEqual([
+        'Activate bonus: grocery stores, Red Cross, bars and nightclubs',
+      ])
+      expect(
+        reminders({
+          wallet: flex,
+          today: '2026-12-12',
+          sent: [
+            'activate-chase-freedom-flex-Activate bonus: grocery stores, Red Cross and 1 more-2026-12-14',
+          ],
+        }).mornings.map((m) => m.on),
+      ).toEqual(['2026-12-15', '2027-03-11'])
+    } finally {
+      useCatalog(catalog)
+    }
   })
 
   test('a morning with one thing to tell reads as that thing, never "1 things due"', () => {
@@ -3033,12 +3099,12 @@ describe('the answer options and the wallet extras', () => {
     expect(JSON.stringify(every)).not.toContain(ABROAD)
   })
 
-  test('a card whose foreign fee outweighs what it earns says what it costs, with no minus', () => {
+  test("a card whose foreign fee outweighs what it earns says what it costs, with no minus, and never as the row's figure", () => {
     const wallet = walletWith(['citi-double-cash', 'amex-blue-cash-everyday'])
-    const situation = nextCard({ wallet, today }).situations.find(
-      (s) => s.id === 'abroad',
+    const tile = walletHome({ wallet, today }).plans.tiles.find(
+      (t) => t.id === 'trip',
     )
-    expect(situation?.value).toBe('Double Cash · costs 1% abroad')
+    expect(tile?.value).toBe('Double Cash · costs 1%')
     const t = travel({ wallet, today })
     expect(t.best?.rate).toBe('Costs 1%')
     const away = answer({ query: 'Lunch $40', wallet, today, abroad: true })
@@ -3060,7 +3126,6 @@ describe('the answer options and the wallet extras', () => {
     }).rows
     expect(here?.card?.rate).toBe('costs 1%')
     const figures = [
-      situation?.value,
       t.best?.rate,
       ...t.yours.map((r) => r.rate),
       away.pick?.detail,
@@ -5367,7 +5432,7 @@ describe('abroad', () => {
       tomorrow: 'Until {time} tomorrow',
     })
     expect(home().abroad.back).toBe("I'm in the U.S.")
-    expect(home().abroad.open).toBe('Abroad')
+    expect(home().abroad.open).toBe('Opens the trip page')
   })
 })
 
@@ -6392,21 +6457,41 @@ describe('Next card situations', () => {
     expect(n.about).toMatch(/2-year value/)
   })
 
-  test('situations open big purchases, travel abroad and protections', () => {
-    const rows = nextCard({ wallet: casual(), today }).situations
-    expect(rows.map((r) => r.id)).toEqual([
-      'bigPurchase',
-      'abroad',
-      'bills',
-      'phone',
-      'rental',
+  test("Next card's row for a plan opens a trip and the protections, from every card", () => {
+    const plans = nextCard({ wallet: casual(), today }).plans
+    expect([plans.title, plans.text]).toEqual([
+      'A card for a plan',
+      'Trips, phones and rental cars',
     ])
-    expect(rows.find((r) => r.id === 'abroad')?.value).toBe(
-      'Double Cash · costs 1% abroad',
+    expect(plans.rows.map((r) => r.id)).toEqual(['abroad', 'phone', 'rental'])
+    expect(plans.rows.find((r) => r.id === 'phone')?.value).toMatch(
+      /^\d+ cards$/,
     )
-    expect(rows.find((r) => r.id === 'phone')?.value).toBe('None of yours')
-    const every = nextCard({ today }).situations
-    expect(every.find((r) => r.id === 'phone')?.value).toMatch(/^\d+ cards$/)
+    expect(nextCard({ today }).plans).toEqual(plans)
+    expect(nextCard({ today }).bigPurchase.title).toBe('Big purchase')
+  })
+
+  test("My wallet's Plans: a trip, phone, rental car and bills, each with the person's own card", () => {
+    const plans = walletHome({ wallet: casual(), today }).plans
+    expect(plans.title).toBe('Plans')
+    expect(plans.tiles.map((t) => [t.id, t.title])).toEqual([
+      ['trip', 'Trip planner'],
+      ['phone', 'Phone protection'],
+      ['rental', 'Rental car coverage'],
+      ['bills', 'Bills'],
+    ])
+    expect(plans.tiles.find((t) => t.id === 'trip')?.value).toBe(
+      'Double Cash · costs 1%',
+    )
+    expect(plans.tiles.find((t) => t.id === 'phone')?.value).toBe(
+      'None of yours',
+    )
+    expect(plans.tiles.every((t) => t.flag === null)).toBe(true)
+    const none = walletHome({ today }).plans
+    expect(none.tiles.map(({ id, title }) => [id, title])).toEqual(
+      plans.tiles.map(({ id, title }) => [id, title]),
+    )
+    expect(none.tiles.every((t) => t.value === null)).toBe(true)
   })
 
   test('international travel: the best card abroad, the fees, every no-fee card', () => {
@@ -6645,7 +6730,9 @@ describe('bills', () => {
       answer({ query: 'Verizon', wallet: casual(), today }).bill?.key,
     ).toBe('verizon')
     expect(answer({ query: 'Costco', today }).bill).toBeNull()
-    expect(walletHome({ today }).bills).toBe('Which card for each bill')
+    expect(
+      walletHome({ today }).plans.tiles.find((t) => t.id === 'bills')?.title,
+    ).toBe('Bills')
   })
 })
 

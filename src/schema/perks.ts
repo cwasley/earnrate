@@ -1,5 +1,11 @@
 import { z } from 'zod'
-import { CardNetwork, CurrencyId, IsoDate, KebabId } from './common.ts'
+import {
+  CardNetwork,
+  CategoryId,
+  CurrencyId,
+  IsoDate,
+  KebabId,
+} from './common.ts'
 
 // Card facts the card files' strict schema has no field for. Kept out of the
 // catalog file the iPhone app downloads, whose schemas refuse a field they
@@ -235,6 +241,19 @@ export const BrandPricesSchema = z.strictObject({
     .min(1),
 })
 
+// A travel credit the trip page names, by the kinds of booking it pays on:
+// category ids, `travel` for anything the credit's own `match` covers. Where
+// it's booked (a travel site, or direct) comes from that `match`. `us_only`
+// when it pays only in the U.S. Each kind, and the U.S., is named in one of
+// the card's quotes for the credit, and the credit's `match` covers each
+// kind (integrity check), so a tag adds no fact of its own.
+export const TripCreditSchema = z.strictObject({
+  card: KebabId,
+  credit: KebabId,
+  books: z.array(CategoryId).min(1),
+  us_only: z.literal(true).optional(),
+})
+
 // Rewards that can be spent only at one brand's stores (Nordstrom Notes,
 // REI rewards): `at` names the brand's merchants. They count only on a
 // purchase there; anywhere else the card is ranked as earning nothing.
@@ -278,6 +297,7 @@ export const PerksFileSchema = z.strictObject({
   card_perks: z.array(CardPerksSchema).optional(),
   brands: z.array(BrandSchema).optional(),
   brand_prices: BrandPricesSchema.optional(),
+  trip_credits: z.array(TripCreditSchema).optional(),
   brand_only: z.array(BrandOnlySchema).optional(),
   us_only_credits: z.array(UsOnlyCreditSchema).optional(),
 })
@@ -293,6 +313,7 @@ export type CardPerks = z.output<typeof CardPerksSchema>
 export type Brand = z.output<typeof BrandSchema>
 export type BrandPrices = z.output<typeof BrandPricesSchema>
 export type BrandPrice = BrandPrices['prices'][number]
+export type TripCredit = z.output<typeof TripCreditSchema>
 export type BrandOnly = z.output<typeof BrandOnlySchema>
 export type UsOnlyCredit = z.output<typeof UsOnlyCreditSchema>
 export type Perks = z.output<typeof PerksFileSchema>

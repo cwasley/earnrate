@@ -83,15 +83,43 @@ export type Screen = {
   wallet?: WalletName
   // Seconds to wait before the screenshot, for a screen that animates.
   wait?: number
+  // More launch arguments, such as a trip saved for this launch.
+  args?: string[]
 }
 
-type WalletName = 'empty' | 'one' | 'nine' | 'smoke'
+// A trip saved for one launch (`-EarnrateTrip`), its days counted from
+// today so it never goes stale: one ahead, and one under way.
+function tripArgs(country: string, from: number, to: number): string[] {
+  const day = (n: number) =>
+    new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10)
+  return ['-EarnrateTrip', `${country}:${day(from)}:${day(to)}:remind`]
+}
+
+// A trip saved before this launch whose back day was yesterday, as
+// `TripStore` stores it (`savedTrip`, a launch argument as plist data), so
+// the launch forgets it the way a phone does the day after a trip.
+function endedTripArgs(): string[] {
+  const day = (n: number) => {
+    const d = new Date(Date.now() + n * 86_400_000)
+    return `${String(d.getFullYear())}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+  }
+  const trip = { country: 'JP', from: day(-10), to: day(-1), remind: true }
+  return [
+    '-savedTrip',
+    `<${Buffer.from(JSON.stringify(trip)).toString('hex')}>`,
+  ]
+}
+
+type WalletName = 'empty' | 'one' | 'nine' | 'smoke' | 'trip'
 
 // Every screen `-EarnrateOpen` reaches (AppModel.openForScreenshot), with
 // the welcome a fresh install shows.
 export const SCREENS: Screen[] = [
   { name: 'welcome', open: null, wallet: 'empty' },
   { name: 'wallet-sheet', open: 'wallet:sheet' },
+  { name: 'wallet-sheet-all', open: 'wallet:sheet-all' },
+  { name: 'wallet-plans', open: 'wallet:plans' },
+  { name: 'wallet-plans-empty', open: 'wallet:plans', wallet: 'empty' },
   { name: 'wallet-deck', open: 'wallet:deck', wait: 10 },
   { name: 'wallet-news-offer', open: 'wallet:news-offer', wait: 6 },
   { name: 'settings', open: 'settings' },
@@ -136,11 +164,67 @@ export const SCREENS: Screen[] = [
   { name: 'answer-whole-foods', open: 'answer:Whole Foods' },
   { name: 'brief-whole-foods', open: 'brief:Whole Foods' },
   { name: 'next', open: 'next' },
+  { name: 'next-plans', open: 'next:plans' },
   { name: 'setups', open: 'setups', wait: 12 },
   { name: 'setups-members', open: 'setups:members', wait: 12 },
   { name: 'setups-pairs', open: 'setups:pairs', wait: 12 },
   { name: 'big', open: 'big' },
   { name: 'travel', open: 'travel' },
+  { name: 'trip-abroad', open: 'travel', wallet: 'trip', wait: 8 },
+  { name: 'trip-us', open: 'travel:us', wallet: 'trip', wait: 8 },
+  { name: 'trip-there', open: 'travel:there', wallet: 'trip', wait: 8 },
+  { name: 'trip-none', open: 'travel', wallet: 'empty', wait: 12 },
+  { name: 'trip-none-us', open: 'travel:us', wallet: 'empty', wait: 12 },
+  { name: 'trip-dates', open: 'travel:dates', wallet: 'trip', wait: 8 },
+  {
+    name: 'trip-dates-filled',
+    open: 'travel:dates',
+    wallet: 'trip',
+    wait: 8,
+    args: tripArgs('JP', 10, 20),
+  },
+  {
+    name: 'trip-saved',
+    open: 'travel',
+    wallet: 'trip',
+    wait: 8,
+    args: tripArgs('JP', 10, 20),
+  },
+  {
+    name: 'trip-saved-us',
+    open: 'travel',
+    wallet: 'trip',
+    wait: 8,
+    args: tripArgs('US', 10, 20),
+  },
+  {
+    name: 'trip-there-dates',
+    open: 'travel',
+    wallet: 'trip',
+    wait: 8,
+    args: tripArgs('JP', -2, 5),
+  },
+  {
+    name: 'wallet-trip-tile',
+    open: 'wallet:plans',
+    wallet: 'trip',
+    wait: 8,
+    args: tripArgs('JP', 10, 20),
+  },
+  {
+    name: 'wallet-trip-tile-now',
+    open: 'wallet:plans',
+    wallet: 'trip',
+    wait: 8,
+    args: tripArgs('JP', -2, 5),
+  },
+  {
+    name: 'trip-ended',
+    open: 'travel',
+    wallet: 'trip',
+    wait: 8,
+    args: endedTripArgs(),
+  },
   { name: 'protection-phone', open: 'protection:phone' },
   { name: 'protection-rental', open: 'protection:rental' },
   { name: 'bills', open: 'bills' },
@@ -540,12 +624,21 @@ function daysAgo(n: number): string {
 }
 
 // `nine` is wallet.example.yaml; `smoke` adds cards whose screens differ (a
-// tracked welcome bonus, a hotel card's free night, a $695-fee card). Any
-// other name is a wallet JSON file.
+// tracked welcome bonus, a hotel card's free night, a $695-fee card); `trip`
+// is the trip page mockups' four cards. Any other name is a wallet JSON file.
 export async function wallet(name: string): Promise<Wallet | null> {
   if (name === 'empty') return null
   if (name === 'one')
     return WalletSchema.parse({ cards: [{ id: 'amex-gold' }] })
+  if (name === 'trip')
+    return WalletSchema.parse({
+      cards: [
+        { id: 'sofi-unlimited-2' },
+        { id: 'amex-gold' },
+        { id: 'chase-sapphire-preferred' },
+        { id: 'chase-freedom-flex' },
+      ],
+    })
   if (name !== 'nine' && name !== 'smoke')
     return WalletSchema.parse(JSON.parse(readFileSync(name, 'utf8')))
   const nine = await loadWallet(path.join(ROOT, 'wallet.example.yaml'))
@@ -989,6 +1082,7 @@ async function smokePhone(
         udid,
         s.open,
         wallets.get(s.wallet ?? 'smoke') ?? null,
+        s.args ?? [],
       )
       let ok = opened.error === null
       let note = opened.error ?? ''
@@ -1184,7 +1278,7 @@ const HELP = `Usage: node scripts/ios-sim.ts <command> …   (<phone>: 17e, 18pm
   backup <phone> <dir>            copy the app's data and app-group containers, appearance, text size, location access
   restore <phone> <dir>           put them back
   look <phone> [--appearance light|dark] [--size default|xxxl|ax1…ax5]
-  open <phone> [<screen>] [--wallet empty|one|nine|smoke|<file.json>]
+  open <phone> [<screen>] [--wallet empty|one|nine|smoke|trip|<file.json>]
                                   relaunch on a debug screen: a name from \`screens\` or any -EarnrateOpen value;
                                   no screen opens the app as it is
   shot <phone> <file.png>         screenshot of the lit display (the Duo's inner one open, its outer one closed)
@@ -1301,6 +1395,7 @@ async function main(): Promise<number> {
             udid,
             known ? known.open : screen,
             known?.wallet ? await wallet(known.wallet) : w,
+            known?.args ?? [],
           )
           if (opened.error) throw new Error(opened.error)
           await pause(Number(f.get('wait') ?? known?.wait ?? 4))

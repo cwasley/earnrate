@@ -933,8 +933,115 @@ function perksProblems(
       problems.push(`${where}: no quote names the U.S.`)
   }
   problems.push(...feeBaselineProblems(catalog))
+  problems.push(...tripCreditsProblems(catalog))
   problems.push(...cardPerksProblems(catalog, merchantIds))
   if (EVERY_FEE_CARD_HAS_PERKS) problems.push(...missingCardPerks(catalog))
+  return problems
+}
+
+// A category's words as a quote may say them: its name and aliases, each
+// without a plural "s" ("hotel" for Hotels, "airline" for airlines).
+function categoryWords(catalog: Catalog, id: string): string[] {
+  const category = catalog.categories.find((c) => c.id === id)
+  if (!category) return []
+  return [category.name, ...category.aliases].map((w) =>
+    w.toLowerCase().replace(/s$/, ''),
+  )
+}
+
+const SAYS_US = /\bU\.S\.|\bUnited States\b/
+
+// A quote names a word only as a whole word, plural or not: "Avis" isn't
+// in "Avison", nor "travel" in "TravelBank".
+const namesWord = (quote: string, word: string) =>
+  new RegExp(
+    `(?<![\\p{L}\\p{N}])${word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:s|es)?(?![\\p{L}\\p{N}])`,
+    'u',
+  ).test(quote)
+
+// data/perks.yaml's trip_credits: each a matched credit on file, listed once,
+// whose quotes name every kind of booking it's tagged with (and the U.S.
+// when it pays only there), and whose own `match` covers each kind: a
+// category it is or is part of, a travel site booking that books it, or a
+// store in it. `travel` stands for whatever a travel site's credit books.
+function tripCreditsProblems(catalog: Catalog): string[] {
+  const tags = catalog.perks?.trip_credits ?? []
+  const problems: string[] = []
+  const categories = new Set(catalog.categories.map((c) => c.id))
+  const seen = new Set<string>()
+  for (const t of tags) {
+    const where = `perks trip_credits ${t.card} ${t.credit}`
+    if (seen.has(`${t.card} ${t.credit}`))
+      problems.push(`${where}: listed twice`)
+    seen.add(`${t.card} ${t.credit}`)
+    const card = catalog.cards.find((c) => c.id === t.card)
+    if (!card) {
+      problems.push(`${where}: card '${t.card}' is not in the catalog`)
+      continue
+    }
+    const credit = card.credits.find((c) => c.id === t.credit)
+    if (!credit) {
+      problems.push(`${where}: ${t.card} has no credit '${t.credit}'`)
+      continue
+    }
+    const { match } = credit
+    if (match === undefined) {
+      problems.push(
+        `${where}: a listed credit pays on no booking earnrate can match`,
+      )
+      continue
+    }
+    const quotes = card.evidence
+      .filter((e) => e.rule === t.credit)
+      .map((e) => e.quote.toLowerCase())
+    const merchants = (match.merchants ?? []).map((id) => ({
+      id,
+      merchant: findMerchant(catalog, id),
+      site: (catalog.travelSites ?? []).find((s) => s.merchant === id),
+    }))
+    for (const kind of t.books) {
+      if (!categories.has(kind)) {
+        problems.push(`${where}: '${kind}' is not a category`)
+        continue
+      }
+      // A store of that kind the credit matches, named, names the kind too:
+      // "the Uber, Uber Eats and/or Postmates apps" names rides and dining.
+      const words = [
+        ...categoryWords(catalog, kind),
+        ...merchants.flatMap((m) =>
+          m.merchant !== undefined &&
+          m.merchant.kind === undefined &&
+          categoryMatches(kind, m.merchant.category)
+            ? [m.merchant.name.toLowerCase()]
+            : [],
+        ),
+      ]
+      if (!quotes.some((q) => words.some((w) => namesWord(q, w))))
+        problems.push(`${where}: no quote for the credit names ${kind}`)
+      const covered =
+        (match.categories ?? []).some((c) => categoryMatches(c, kind)) ||
+        (kind === 'travel'
+          ? merchants.length > 0 &&
+            merchants.every(
+              (m) =>
+                m.merchant?.kind === 'portal' || m.merchant?.kind === 'booking',
+            )
+          : merchants.some(
+              (m) =>
+                m.site?.books.includes(kind) === true ||
+                (m.merchant !== undefined &&
+                  m.merchant.kind === undefined &&
+                  categoryMatches(kind, m.merchant.category)),
+            ))
+      if (!covered)
+        problems.push(`${where}: the credit's match doesn't cover ${kind}`)
+    }
+    if (
+      t.us_only === true &&
+      !card.evidence.some((e) => e.rule === t.credit && SAYS_US.test(e.quote))
+    )
+      problems.push(`${where}: no quote for the credit names the U.S.`)
+  }
   return problems
 }
 

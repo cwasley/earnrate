@@ -1304,7 +1304,8 @@ export const listed = (parts: string[], joiner = 'and') => {
 }
 
 // Like `listed`, for a short line: all of them when they fit in a few words,
-// else the first one or two and a count: "Lululemon, Resy and 4 more".
+// else the first one or two and a count: "Lululemon, Resy and 4 more". One
+// left over is named, never "and 1 more".
 export const listedFew = (parts: string[], room = 36) => {
   if (parts.length <= 1 || listed(parts).length <= room) return listed(parts)
   const first = [
@@ -1312,6 +1313,7 @@ export const listedFew = (parts: string[], room = 36) => {
     ...parts.filter((p) => p.includes(' and ')),
   ].slice(0, 2)
   if (first.join(', ').length > room - 8) first.splice(1)
+  if (parts.length - first.length <= 1) return listed(parts)
   return `${first.join(', ')} and ${String(parts.length - first.length)} more`
 }
 

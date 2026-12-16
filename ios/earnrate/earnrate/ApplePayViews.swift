@@ -31,12 +31,12 @@ struct ApplePaySetupView: View {
                     if let shortcut = text.shortcut, let link = URL(string: shortcut.link) {
                         Button(shortcut.add, systemImage: "plus.square.on.square") { openURL(link) }
                             .fontWeight(.semibold)
-                        numbered(shortcut.steps, picture: ShortcutsPicture.added)
+                        numbered(shortcut.steps, picture: { ShortcutsPicture.added($0) })
                         Text(shortcut.twice)
                             .font(.subheadline)
                             .foregroundStyle(Color.inkSecondary)
                         DisclosureGroup(shortcut.byHand) {
-                            numbered(text.steps, picture: ShortcutsPicture.byHand)
+                            numbered(text.steps, picture: { ShortcutsPicture.byHand($0) })
                             openShortcuts
                         }
                     } else {

@@ -1,13 +1,15 @@
 import SwiftUI
 
-// Next card's Situations, each its own screen: International travel (also
-// where the abroad banner and the cheat sheet's Abroad row go) and the two
+// Next card's Situations, each its own screen: the trip page (also where
+// the abroad banner and the cheat sheet's Abroad row go) and the two
 // protections. Rows and figures; the rule, assumptions and conditions are
 // a tap away.
 
-// International travel: the person's best card abroad after foreign fees,
-// the switch that ranks answers for paying abroad, which of theirs charge
-// one, and every card that doesn't.
+// The trip page: build 68's Abroad page (the person's best card abroad
+// after foreign fees and the switch that ranks answers for paying abroad)
+// grown into a plan, abroad or in the U.S. With the switch on it's the
+// "you're there" page, booking last. Build 68's lists of the person's other
+// cards and every no-fee card follow the plan abroad.
 struct TravelView: View {
     @Environment(AppModel.self) private var model
     @State private var screen: Travel?
@@ -15,10 +17,17 @@ struct TravelView: View {
     @State private var attempt = 0
     @State private var open: Set<String> = []
     @State private var all = false
+    @State private var way: TripWay = .abroad
+    @State private var yoursOpen = false
+    @State private var picksOpen = false
+    @State private var editing = false
+    @State private var wayFromTrip = false
 
     private struct Key: Equatable {
         let revision: Int
         let attempt: Int
+        // Where location found the phone changes rental coverage there.
+        let found: String?
     }
 
     var body: some View {
@@ -37,71 +46,177 @@ struct TravelView: View {
         }
         .navigationTitle(screen?.title ?? "")
         .navigationBarTitleDisplayMode(.inline)
-        .task(id: Key(revision: model.revision, attempt: attempt)) {
+        .task(id: Key(revision: model.revision, attempt: attempt, found: AbroadMode.shared.found)) {
             if let ready = model.cachedTravel() {
-                screen = ready
+                show(ready)
                 return
             }
             do {
-                screen = try await model.travel()
+                show(try await model.travel())
                 failure = nil
             } catch {
                 failure = error.localizedDescription
             }
         }
+        .onAppear {
+            #if DEBUG
+            if model.screenshotDetail?.hasPrefix("us") == true { way = .us }
+            if model.screenshotDetail?.hasPrefix("dates") == true { editing = true }
+            #endif
+        }
+        .closedFromOutside($editing)
+        .sheet(isPresented: $editing) {
+            if let sheet = screen?.trip.sheet {
+                TripDatesSheet(sheet: sheet, saved: TripStore.shared.trip, start: way == .us ? "US" : nil)
+            }
+        }
         .sensoryFeedback(.selection, trigger: open)
+        .sensoryFeedback(.selection, trigger: way)
         .sensoryFeedback(.selection, trigger: AbroadMode.shared.on)
+    }
+
+    // A saved trip opens the page on its own way, once per trip saved.
+    private func show(_ t: Travel) {
+        screen = t
+        if let saved = t.trip.saved, !wayFromTrip {
+            wayFromTrip = true
+            way = saved.way == "us" ? .us : .abroad
+        } else if t.trip.saved == nil {
+            wayFromTrip = false
+        }
     }
 
     private var abroad: Binding<Bool> {
         Binding(get: { AbroadMode.shared.on }, set: { AbroadMode.shared.set($0) })
     }
 
+    private var there: Bool { AbroadMode.shared.on }
+
     private func list(_ t: Travel) -> some View {
-        List {
-            if t.best == nil { mode(t) }
-
-            if let best = t.best {
-                Section {
-                    BestAbroad(row: best, expanded: open.contains(best.id)) { toggle(best.id) }
-                    if let allCharge = t.allCharge {
-                        Warning(text: allCharge)
-                    }
-                } header: {
-                    SectionTitle(t.bestTitle)
-                }
-                .surfaceRows()
-
-                mode(t)
-
-                if !t.yours.isEmpty {
-                    Section {
-                        ForEach(t.yours) { row in
-                            TravelRowView(row: row, expanded: open.contains(row.id)) { toggle(row.id) }
+        let trip = t.trip
+        let away = there || way == .abroad
+        let state = away ? trip.abroad : trip.us
+        return ScrollViewReader { reader in
+            page(t, trip: trip, away: away, state: state)
+                .onAppear {
+                    #if DEBUG
+                    // `travel:us#credits`: scrolled to that section.
+                    if let detail = model.screenshotDetail, let at = detail.split(separator: "#").dropFirst().first {
+                        Task {
+                            try? await Task.sleep(for: .seconds(1))
+                            reader.scrollTo("trip-\(at)", anchor: .top)
                         }
-                    } header: {
-                        SectionTitle(t.yoursTitle)
+                    }
+                    #endif
+                }
+        }
+    }
+
+    private func page(_ t: Travel, trip: Trip, away: Bool, state: TripState) -> some View {
+        List {
+            if there {
+                Section {
+                    // A saved trip's dates open from here: the dates row
+                    // isn't shown while the switch is on.
+                    if trip.saved != nil {
+                        Button { editing = true } label: {
+                            ThereRow(trip: trip)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityHint(trip.sheet.title)
+                    } else {
+                        ThereRow(trip: trip)
+                    }
+                }
+                .listRowBackground(Color("AccentColor").opacity(0.14))
+            } else {
+                Section {
+                    Picker(trip.title, selection: $way.animation(.snappy)) {
+                        Text(trip.abroadLabel).tag(TripWay.abroad)
+                        Text(trip.usLabel).tag(TripWay.us)
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                }
+                .listRowBackground(Color.clear)
+                .listRowInsets(EdgeInsets(top: 4, leading: 20, bottom: 4, trailing: 20))
+
+                // The trip's dates: in the way of its place, or "Add dates".
+                let shown = trip.saved.flatMap { ($0.way == "us") == (way == .us) ? $0 : nil }
+                if shown != nil || trip.saved == nil {
+                    Section {
+                        TripDatesRow(trip: trip, saved: shown) { editing = true }
                     }
                     .surfaceRows()
                 }
             }
 
-            Section {
-                ForEach(all ? t.picks + t.more : t.picks) { row in
-                    TravelRowView(row: row, marksHeld: true, expanded: open.contains("every|\(row.id)")) { toggle("every|\(row.id)") }
+            if away {
+                if let best = t.best {
+                    Section {
+                        BestAbroad(row: best, expanded: open.contains(best.id)) { toggle(best.id) }
+                        if let allCharge = t.allCharge {
+                            Warning(text: allCharge)
+                        }
+                    } header: {
+                        SectionTitle(there ? trip.there.bestTitle : t.bestTitle)
+                    }
+                    .surfaceRows()
+                } else if let none = t.noneAbroad {
+                    Section {
+                        Text(none)
+                            .foregroundStyle(Color.inkSecondary)
+                    } header: {
+                        SectionTitle(there ? trip.there.bestTitle : t.bestTitle)
+                    }
+                    .surfaceRows()
+                } else if let pair = state.pair {
+                    TripPairSection(pair: pair, open: push)
                 }
-                if let more = t.moreLabel, !all {
-                    Button(more) { withAnimation { all = true } }
-                        .font(.subheadline)
-                }
-            } header: {
-                SectionTitle(t.picksTitle)
+                mode(t)
             }
-            .surfaceRows()
+
+            TripSections(state: state, order: away && there ? state.thereOrder : state.order, packTitle: there ? trip.there.packTitle : state.packTitle, open: push)
+
+            if away {
+                if !t.yours.isEmpty {
+                    Section {
+                        DisclosureGroup(isExpanded: $yoursOpen) {
+                            ForEach(t.yours) { row in
+                                TravelRowView(row: row, expanded: open.contains(row.id)) { toggle(row.id) }
+                            }
+                        } label: {
+                            Text(t.yoursTitle)
+                                .font(.body.weight(.semibold))
+                        }
+                        .disclosureGroupStyle(RowDisclosureStyle())
+                    }
+                    .surfaceRows()
+                }
+
+                Section {
+                    DisclosureGroup(isExpanded: $picksOpen) {
+                        ForEach(all ? t.picks + t.more : t.picks) { row in
+                            TravelRowView(row: row, marksHeld: true, expanded: open.contains("every|\(row.id)")) { toggle("every|\(row.id)") }
+                        }
+                        if let more = t.moreLabel, !all {
+                            Button(more) { withAnimation { all = true } }
+                                .font(.subheadline)
+                        }
+                    } label: {
+                        Text(t.picksTitle)
+                            .font(.body.weight(.semibold))
+                    }
+                    .disclosureGroupStyle(RowDisclosureStyle())
+                }
+                .surfaceRows()
+            }
 
             Section {
                 DisclosureGroup(t.howTitle) {
-                    ForEach(t.how, id: \.self) {
+                    ForEach(away ? t.how + state.how : state.how, id: \.self) {
                         Text($0)
                             .font(.footnote)
                             .foregroundStyle(Color.inkSecondary)
@@ -114,7 +229,9 @@ struct TravelView: View {
         .cardBackdrop((t.best ?? t.picks.first).map { [$0.card.art] } ?? [])
     }
 
-    // Under the best card; first only when there's none to show.
+    private func push(_ route: Route) { model.push(route) }
+
+    // Under the best card abroad.
     private func mode(_ t: Travel) -> some View {
         Section {
             Toggle(isOn: abroad) {
@@ -130,13 +247,9 @@ struct TravelView: View {
                 }
             }
         } footer: {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(AbroadMode.shared.on ? t.modeLineOn : t.modeLine)
-                if AbroadMode.shared.on, let text = model.home?.abroad.until, let until = AbroadMode.shared.untilLine(text) {
-                    Text(until)
-                }
-            }
-            .foregroundStyle(Color.inkSecondary)
+            // While it's on, the band over the page says until when.
+            Text(AbroadMode.shared.on ? t.modeLineOn : t.trip.modeAuto ?? t.modeLine)
+                .foregroundStyle(Color.inkSecondary)
         }
         .surfaceRows()
     }
@@ -145,6 +258,47 @@ struct TravelView: View {
         withAnimation(.snappy) {
             if open.contains(id) { open.remove(id) } else { open.insert(id) }
         }
+    }
+}
+
+enum TripWay: Hashable {
+    case abroad
+    case us
+}
+
+// Over the page while the switch is on: the flag and the country, or that
+// it's abroad, and when a hand-set "on" ends.
+private struct ThereRow: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var size
+    let trip: Trip
+    private var mode: AbroadMode { .shared }
+
+    var body: some View {
+        let line = trip.there.line ?? mode.countryName.map { trip.there.named.replacingOccurrences(of: "{country}", with: $0) } ?? trip.there.plain
+        let layout = size.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 8))
+        layout {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                if let flag = mode.flag {
+                    Text(flag).accessibilityHidden(true)
+                } else {
+                    Image(systemName: "globe").accessibilityHidden(true)
+                }
+                Text(line)
+                    .font(.subheadline.weight(.semibold))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if !size.isAccessibilitySize { Spacer(minLength: 8) }
+            if let until = trip.there.through ?? model.home.flatMap({ mode.untilLine($0.abroad.until) }) {
+                Text(until)
+                    .font(.subheadline)
+                    .multilineTextAlignment(.trailing)
+            }
+        }
+        .foregroundStyle(.tint)
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -159,25 +313,32 @@ private struct BestAbroad: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Button(action: toggle) {
-                let layout = size.isAccessibilitySize
-                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
-                    : AnyLayout(HStackLayout(alignment: .center, spacing: 14))
-                layout {
-                    CardArtView(art: row.card.art, width: 76)
-                    VStack(alignment: .leading, spacing: 4) {
-                        WholeWords(row.card.shortName, narrow: row.card.narrowName)
-                            .font(.body.weight(.semibold))
-                        let figures = size.isAccessibilitySize
-                            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
-                            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 8))
-                        figures {
-                            Text(row.rate)
-                                .font(.figure(.title))
-                                .foregroundStyle(row.charges ? AnyShapeStyle(Color.caution) : AnyShapeStyle(.tint))
-                            TravelFee(row: row)
+                // The figure stays whole ("1% · TJX only"): beside the card
+                // while it fits on one line there, else under the card as at
+                // the accessibility sizes, wrapping only where it can't fit
+                // even then. The hidden copy only measures it.
+                ViewThatFits(in: .horizontal) {
+                    if !size.isAccessibilitySize {
+                        HStack(alignment: .center, spacing: 14) {
+                            art
+                            VStack(alignment: .leading, spacing: 4) {
+                                name.frame(idealWidth: 0, maxWidth: .infinity, alignment: .leading)
+                                ZStack(alignment: .leading) {
+                                    rate.fixedSize().hidden()
+                                    figures(wraps: false)
+                                        .frame(idealWidth: 0, maxWidth: .infinity, alignment: .leading)
+                                }
+                            }
                         }
                     }
-                    if !size.isAccessibilitySize { Spacer(minLength: 0) }
+                    VStack(alignment: .leading, spacing: 8) {
+                        art
+                        VStack(alignment: .leading, spacing: 4) {
+                            name
+                            figures(wraps: true)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .contentShape(Rectangle())
             }
@@ -188,6 +349,37 @@ private struct BestAbroad: View {
             if expanded { TravelDetails(row: row) }
         }
         .padding(.vertical, 4)
+    }
+
+    private var art: some View {
+        CardArtView(art: row.card.art, width: 76)
+    }
+
+    private var name: some View {
+        WholeWords(row.card.shortName, narrow: row.card.narrowName)
+            .font(.body.weight(.semibold))
+    }
+
+    // The fee beside the figure while both fit on one line, else under it.
+    private func figures(wraps: Bool) -> some View {
+        ViewThatFits(in: .horizontal) {
+            if !size.isAccessibilitySize {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    rate.fixedSize()
+                    TravelFee(row: row)
+                }
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                rate.fixedSize(horizontal: !wraps, vertical: true)
+                TravelFee(row: row)
+            }
+        }
+    }
+
+    private var rate: some View {
+        Text(row.rate)
+            .font(.figure(.title))
+            .foregroundStyle(row.charges ? AnyShapeStyle(Color.caution) : AnyShapeStyle(.tint))
     }
 }
 
@@ -545,7 +737,7 @@ private struct ProtectionRowView: View {
     }
 }
 
-private struct CoverageTag: View {
+struct CoverageTag: View {
     let text: String
     let strong: Bool
 

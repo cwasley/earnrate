@@ -38,7 +38,12 @@ test("only a screen's main choices keep an icon beside the row arrow", async () 
       if (!/RowLink(To)?\(/.test(line) || line.includes('struct ')) return
       if (lines.slice(i, i + 6).some((l) => ICON.test(l))) found.push(file)
     })
-  expect(found.sort()).toEqual(['NextCardTab.swift', 'StoreTab.swift'])
+  // Next card's Best setups and Big purchase, and At a store's search.
+  expect(found.sort()).toEqual([
+    'NextCardTab.swift',
+    'NextCardTab.swift',
+    'StoreTab.swift',
+  ])
 })
 
 test('the fold-out rows in answers and card pages have no icon at their left', async () => {
