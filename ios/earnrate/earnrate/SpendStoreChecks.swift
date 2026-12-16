@@ -196,6 +196,7 @@ enum SpendStoreChecks {
         try await capacityCheck(root, engine: engine)
         try await pairedValuation(root, engine: engine)
         try await overlappingReviews(root, engine: engine)
+        try await retryGuessedKind(root, engine: engine)
         try await attributionChecks(root, engine: engine)
         try await staleActions(root, engine: engine)
         try await bonusCrossing(root, engine: engine)
@@ -674,13 +675,42 @@ enum SpendStoreChecks {
             let saved = try phone.store.read().saved
             precondition(saved.entries.count == 2 && saved.entries.allSatisfy { $0.active && $0.spending?.contribution != nil })
             precondition(saved.entries.filter { $0.spending?.pairedID != nil }.count == (overlap ? 2 : 1))
-            let guessed = try await log.manual(id: UUID(), date: date, merchant: "Joe’s Bar & Grill", amount: 12,
-                                               card: card, kind: "dining", kindFrom: "guess")
-            try await log.undo(guessed)
-            let afterUndo = try phone.store.read().saved.entries.first { $0.id == guessed.id }!
-            try await log.count(afterUndo, on: card)
-            let restored = try phone.store.read().saved.entries.first { $0.id == guessed.id }!
-            precondition(restored.active && restored.kindFrom == "guess" && restored.kind == "dining")
+        }
+    }
+
+    private static func retryGuessedKind(_ root: URL, engine: Engine) async throws {
+        enum Arrival: CaseIterable { case manualOnly, manualFirst, tapFirst }
+        let date = Day.date(today)!
+        let merchant = "Joe’s Bar & Grill"
+        for order in Arrival.allCases {
+            let phone = try Fixture(root, engine)
+            let writer = phone.launch()
+            try writer.wallet.save(Data(#"{"cards":[{"id":"apple-card"},{"id":"chase-freedom-unlimited"}]}"#.utf8))
+            let log = ApplePayLog(writer: writer, clock: { date }) { _, _ in true }
+            func tap() async { _ = await log.receive(merchant: merchant, amount: 12, card: "Apple Card") }
+            func onlyRow() throws -> PurchaseEntry {
+                let rows = try phone.store.read().saved.entries
+                precondition(rows.count == 1)
+                return rows[0]
+            }
+            if order == .tapFirst { await tap() }
+            let manual = try await log.manual(id: UUID(), date: date, merchant: merchant, amount: 12,
+                                               card: "apple-card", kind: "dining", kindFrom: "guess")
+            if order == .manualFirst { await tap() }
+            let first = try onlyRow()
+            precondition(first.tap == (order != .manualOnly))
+            if first.tap { precondition(first.kinds != nil && first.kindSaid) }
+            try await log.undo(manual)
+            try await log.count(onlyRow(), on: "apple-card")
+            let restored = try onlyRow()
+            precondition(restored.id == manual.id && restored.active && restored.spending?.pairedID == first.spending?.pairedID)
+            precondition(restored.kindFrom == "guess" && restored.kind == "dining" && restored.spending?.contribution?["skip"] == .string("guess"))
+            if restored.tap {
+                guard let other = restored.kinds?.other else { throw SpendFailure.corrupt }
+                try await log.pickKind(restored, other.key)
+                let corrected = try onlyRow()
+                precondition(corrected.kind == other.key && corrected.kindFrom != "guess")
+            }
         }
     }
 

@@ -153,6 +153,7 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
     var active: Bool { state == .recorded || state == .needsKind || state == .nothing }
     var canUndo: Bool { active && (undo != nil || spending?.contribution != nil) }
     var tap: Bool { spending?.source != .manual || spending?.pairedID != nil }
+    var retryKind: String? { tap && kindFrom != nil ? nil : kind }
 
     // Counted as a kind the app guessed or remembered, which a tap can change.
     var kindSaid: Bool { kindFrom != nil }
@@ -446,7 +447,7 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
             ? draft.saved.storeKinds?[Self.storeKey(entry.merchant)] ?? PlaceKinds.shared.kind(named: entry.merchant)
             : nil
         let result: LoggedPurchase
-        if evidence.source == .manual && evidence.pairedID == nil {
+        if !entry.tap {
             let manual = try await bookManual(entry, card: cardId, kind: kind, day: evidence.capturedDay, draft: draft)
             result = manual.result
             entry.tapValuation = manual.tapValuation
@@ -527,6 +528,7 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
         if !useInput, first.id == manual.id, var valued = first.tapValuation, let original = first.spending?.contribution {
             for key in ["sequence", "generation", "capturedAtMs"] { valued[key] = original[key] }
             joined.spending?.contribution = valued
+            if joined.kindFrom == "guess" { joined.kinds = tap.kinds }
         } else if useInput || first.id == manual.id {
             let bookedWallet = draft.wallet
             try await reverse(first, draft: draft)
@@ -575,8 +577,7 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
             } else {
                 var row = pending
                 row.matchIDs = nil
-                let kind = row.spending?.source == .manual || row.kindFrom == nil ? row.kind : nil
-                try await replace(row, on: card, kind: kind, draft: draft)
+                try await replace(row, on: card, kind: row.retryKind, draft: draft)
             }
         }
         await process()
@@ -739,8 +740,7 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
             guard [.nothing, .undone, .notMine, .failed].contains(entry.state),
                   entry.undo == nil, entry.state != .nothing || entry.cardId != cardId else { throw SpendFailure.conflict }
             let before = draft.wallet
-            let kind = entry.spending?.source == .manual || entry.kindFrom == nil ? entry.kind : nil
-            let next = try await record(entry, on: cardId, kind: kind, draft: draft)
+            let next = try await record(entry, on: cardId, kind: entry.retryKind, draft: draft)
             guard next.active else { throw Refusal.engine(next.message) }
             if try await !match(next, before: before, draft: draft, now: clock()) {
                 try draft.replace(next)
