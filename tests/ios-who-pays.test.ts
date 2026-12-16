@@ -185,6 +185,25 @@ test.each(['online', 'in_store'] as const)(
   },
 )
 
+test.each([
+  {
+    query: 'Online retail abroad 80',
+    kind: 'dining',
+    channel: 'in_store' as const,
+  },
+  { query: 'Chipotle abroad 80', country: 'US' },
+])('the typed abroad qualifier survives $query', (input) => {
+  const compared = compare(input)
+  expect(compared.error).toBeNull()
+  expect(compared.view?.rows.map((row) => row.figure)).toEqual([
+    'Costs $0.80',
+    '$2.40',
+  ])
+  expect(compare({ ...input, localCards: [] }).every?.purchase.abroad).toBe(
+    true,
+  )
+})
+
 test('country, foreign fees, channel, payment, day and booking context survive comparison', () => {
   const abroad = compare({
     query: 'Chipotle 80',

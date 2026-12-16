@@ -1925,6 +1925,7 @@ function preparePhonePurchase(
     payment,
     abroad,
     travelSites,
+    countryAsAsked: placedPurchase({ country }, byName).country,
     purchase,
   }
 }
@@ -2336,23 +2337,27 @@ export function whoPaysForPurchase(request: PhoneWhoPaysRequest) {
     request,
     request.today ?? localToday(),
   )
-  if (prepared.purchase.amount === 0) {
-    prepared.purchase.amount = null
-    prepared.asked.amount = null
+  const amount = prepared.purchase.amount || null
+  // A category correction can remove the original place qualifier.
+  const country = prepared.countryAsAsked
+  const bill = {
+    purchase: { ...prepared.purchase, amount, country },
+    merchant: prepared.resolved,
+    travelSites: prepared.travelSites,
   }
-  const { purchase, resolved, travelSites } = prepared
-  const result = comparePhonePurchase(c, request, {
-    purchase,
-    merchant: resolved,
-    travelSites,
-  })
+  const result = comparePhonePurchase(c, request, bill)
   return {
     ...result,
     every: result.every
       ? preparedAnswer(
           c,
           { query: request.query, all: request.all === true },
-          prepared,
+          {
+            ...prepared,
+            asked: { ...prepared.asked, amount },
+            abroad: country !== 'US',
+            purchase: bill.purchase,
+          },
           result.every,
         )
       : null,
