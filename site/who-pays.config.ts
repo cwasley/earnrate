@@ -13,21 +13,44 @@ function readerPage(): Plugin {
     enforce: 'post',
     async generateBundle(_options, bundle) {
       const page = bundle['who-pays.html']
-      const entry = Object.values(bundle).find(
+      const outputs = Object.values(bundle)
+      const style = outputs.find(
+        (output) => output.type === 'asset' && output.fileName.endsWith('.css'),
+      )
+      const entry = outputs.find(
         (output) => output.type === 'chunk' && output.isEntry,
       )
       if (
         page?.type !== 'asset' ||
         entry?.type !== 'chunk' ||
-        Object.keys(bundle).length !== 2
+        outputs.length !== (style ? 3 : 2)
       )
-        throw new Error('The reader must build as one page and one entry')
+        throw new Error('Unexpected reader build outputs')
 
       const icon = await readFile(
         path.join(import.meta.dirname, 'public/favicon.svg'),
         'utf8',
       )
-      const source = String(page.source)
+      let source = String(page.source)
+      if (style?.type === 'asset') {
+        const link = `<link rel="stylesheet" crossorigin href="/${style.fileName}">`
+        const css =
+          typeof style.source === 'string'
+            ? style.source
+            : new TextDecoder().decode(style.source)
+        if (!source.includes(link) || !source.includes('</style>'))
+          throw new Error('Missing reader stylesheet or shell style')
+        // Escapes can disguise a loading function. A closing style tag would
+        // turn stylesheet text into markup when moved into the document.
+        if (
+          /\\|<\/style|<!--|@import|(?:url|src|image|image-set)\s*\(/i.test(css)
+        )
+          throw new Error('Unexpected content in reader stylesheet')
+        source = source
+          .replace(link, '')
+          .replace('</style>', () => `\n${css}</style>`)
+        Reflect.deleteProperty(bundle, style.fileName)
+      }
       const script = `<script type="module" crossorigin src="/${entry.fileName}"></script>`
       const iconLink = '<link rel="icon" href="/favicon.svg?v=2" />'
       const markup = source.replace(script, '').replace(iconLink, '')

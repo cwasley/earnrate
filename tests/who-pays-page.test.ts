@@ -17,6 +17,7 @@ import { shortCode } from '../src/engine/link-codes.ts'
 import { ROOT } from './helpers.ts'
 
 const out = mkdtempSync(path.join(tmpdir(), 'earnrate-reader-'))
+const cssFixture = mkdtempSync(path.join(tmpdir(), 'earnrate-reader-css-'))
 const read = (file: string) => readFileSync(path.join(out, file), 'utf8')
 const prior =
   readFileSync(path.join(ROOT, 'site/public/_headers'), 'utf8') +
@@ -55,6 +56,7 @@ beforeAll(() => {
 
 afterAll(() => {
   rmSync(out, { recursive: true, force: true })
+  rmSync(cssFixture, { recursive: true, force: true })
 })
 
 test('ships only the sealed page and regenerates just its headers', () => {
@@ -108,6 +110,63 @@ test.each([
       ],
     }),
   ).rejects.toThrow('Unexpected load or executable markup')
+})
+
+async function buildWithStylesheet(css: string) {
+  const file = path.join(cssFixture, 'reader.css')
+  writeFileSync(file, css)
+  const output = mkdtempSync(path.join(cssFixture, 'output-'))
+  writeFileSync(path.join(output, '_headers'), prior)
+  await viteBuild({
+    configFile: path.join(ROOT, 'site/who-pays.config.ts'),
+    build: { outDir: output, assetsInlineLimit: 0 },
+    logLevel: 'silent',
+    plugins: [
+      {
+        name: 'test-reader-css-import',
+        transform(source, id) {
+          if (id.endsWith('/who-pays/main.tsx'))
+            return `import ${JSON.stringify(file)}\n${source}`
+        },
+      },
+    ],
+  })
+  return output
+}
+
+test('folds an entry stylesheet into the shell style before hashing and writing headers', async () => {
+  const output = await buildWithStylesheet('main { max-width: 42rem }')
+  const page = readFileSync(path.join(output, 'who-pays.html'), 'utf8')
+  const styles = [...page.matchAll(/<style>([\s\S]*?)<\/style>/g)]
+  expect(styles).toHaveLength(1)
+  const css = styles[0]?.[1] ?? ''
+  expect(css).toContain('color-scheme')
+  expect(css).toContain('42rem')
+  const hash = createHash('sha256').update(css).digest('base64')
+  const directive = `style-src 'sha256-${hash}'`
+  expect(page).toContain(directive)
+  expect(readFileSync(path.join(output, '_headers'), 'utf8')).toContain(
+    directive,
+  )
+  expect(page).not.toContain('rel="stylesheet"')
+  expect(readdirSync(output).sort()).toEqual(['_headers', 'who-pays.html'])
+})
+
+test.each([
+  'main { background: url("https://example.invalid/a.png") }',
+  '@import "https://example.invalid/a.css";',
+  'main::after { content: "</style>" }',
+])('refuses a stylesheet with a load or closing tag', async (css) => {
+  await expect(buildWithStylesheet(css)).rejects.toThrow(
+    'Unexpected content in reader stylesheet',
+  )
+})
+
+test('rejects a stylesheet that emits another local resource', async () => {
+  writeFileSync(path.join(cssFixture, 'picture.png'), 'synthetic')
+  await expect(
+    buildWithStylesheet('main { background: url("./picture.png") }'),
+  ).rejects.toThrow('Unexpected reader build outputs')
 })
 
 test('strips valid, malformed and empty fragments before drawing shell content', () => {
