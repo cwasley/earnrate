@@ -131,6 +131,8 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
     var kindFrom: String? // "guess" or "picked", for a store earnrate doesn't know
     var counted: String? // counted already while the kind waits (needsKind)
 
+    var spending: SpendEvidence?
+
     // Counted as a kind the app guessed or remembered, which a tap can change.
     var kindSaid: Bool { kindFrom != nil }
     var needsTap: Bool { state == .needsCard || state == .needsKind }
@@ -145,7 +147,7 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
 @Observable final class ApplePayLog {
     static let shared = ApplePayLog()
 
-    private struct Tap: Codable {
+    struct Tap: Codable {
         let id: UUID
         let date: Date
         let merchant: String
@@ -154,7 +156,7 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
         let card: String
     }
 
-    private struct Saved: Codable {
+    struct Saved: Codable {
         var entries: [PurchaseEntry] = []
         // Apple Wallet's name → saved card id, or "" for a card that isn't one.
         var names: [String: String] = [:]
@@ -163,6 +165,14 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
         // Optional, so a log saved without them still reads.
         var askedStores: [String]? // stores already asked about by notification
         var storeKinds: [String: String]? // store → the kind picked in the list
+        var spending: SpendSection?
+
+        mutating func insert(_ entry: PurchaseEntry, now: Date) {
+            entries.insert(entry, at: 0)
+            entries.sort { $0.date > $1.date }
+            let oldest = now.addingTimeInterval(-ApplePayLog.keptFor)
+            entries = Array(entries.filter { $0.date > oldest || $0.needsTap }.prefix(ApplePayLog.kept))
+        }
     }
 
     private(set) var entries: [PurchaseEntry] = []
@@ -180,7 +190,7 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
     @ObservationIgnored private var processing: Task<Void, Never>?
 
     private static let notesKey = "applePayBetterNotes"
-    private static let kept = 200
+    static let kept = 200
     private static let keptFor: TimeInterval = 180 * 24 * 60 * 60
     private static let noteEvery: TimeInterval = 7 * 24 * 60 * 60
 
@@ -477,10 +487,7 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
     }
 
     private func insert(_ entry: PurchaseEntry) {
-        saved.entries.insert(entry, at: 0)
-        saved.entries.sort { $0.date > $1.date }
-        let oldest = Date.now.addingTimeInterval(-Self.keptFor)
-        saved.entries = Array(saved.entries.filter { $0.date > oldest || $0.needsTap }.prefix(Self.kept))
+        saved.insert(entry, now: .now)
         entries = saved.entries
     }
 
