@@ -2768,7 +2768,8 @@ export function undoLogged(request: { wallet?: unknown; undo: PurchaseUndo }): {
   const wallet = walletOf(request.wallet)
   return {
     ok: true,
-    wallet: wallet === null ? null : undoPurchase(wallet, request.undo),
+    wallet:
+      wallet === null ? null : undoPurchase(loaded(), wallet, request.undo),
   }
 }
 
