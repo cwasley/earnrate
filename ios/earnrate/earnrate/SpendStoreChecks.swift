@@ -370,10 +370,50 @@ enum SpendStoreChecks {
         let extra = try gate.waiting()
         precondition(last == other && extra.count == 1 && extra[0].id != concurrent.tap.id)
         try await travel(root, engine: engine)
+        await staleBills()
         try await deferredBills(root, engine: engine)
         try await settingsAndInstall(root, engine: engine)
         try await notificationClaims(root, engine: engine)
         try await interruptedNotes(root, engine: engine)
+    }
+
+    private static func staleBills() async {
+        let first = BillPick(key: "first", monthly: nil)
+        let second = BillPick(key: "second", monthly: 45)
+        let every = BillRequest(picks: [first], scope: .every, revision: 1, attempt: 0)
+        let yours = BillRequest(picks: [first, second], scope: .yours, revision: 1, attempt: 0)
+        for fails in [false, true] {
+            var current = every
+            var calls = 0
+            var installed: [[BillPick]] = []
+            func apply(_ result: Result<[BillPick], Error>) {
+                installed.append((try? result.get()) ?? [])
+            }
+            await every.load(current: { current }, calculate: {
+                calls += 1
+                current = yours
+                await yours.load(current: { current }, calculate: { yours.picks }, apply: apply)
+                if fails { throw SpendFailure.failed }
+                return every.picks
+            }, apply: apply)
+            precondition(calls == 1 && installed == [yours.picks])
+
+            await yours.load(current: { current }, calculate: {
+                current = BillRequest(picks: yours.picks, scope: .yours, revision: 2, attempt: 0)
+                if fails { throw SpendFailure.failed }
+                return yours.picks
+            }, apply: apply)
+            let canceled = Task {
+                await current.load(current: { current }, calculate: {
+                    withUnsafeCurrentTask { $0?.cancel() }
+                    await Task.yield()
+                    if fails { throw SpendFailure.failed }
+                    return current.picks
+                }, apply: apply)
+            }
+            await canceled.value
+            precondition(installed == [yours.picks])
+        }
     }
 
     private static func deferredBills(_ root: URL, engine: Engine) async throws {

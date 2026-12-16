@@ -14,6 +14,32 @@ enum AppTab: Hashable {
     case cards
 }
 
+struct BillRequest: Equatable {
+    let picks: [BillPick]
+    let scope: Scope?
+    let revision: Int
+    let attempt: Int
+
+    var key: String {
+        "bills|\(scope?.rawValue ?? "")|" + picks.map { "\($0.key)=\($0.monthly.map { String($0) } ?? "")" }.joined(separator: ",")
+    }
+
+    // An old answer can write filtered picks back to the binding before
+    // SwiftUI gets a chance to cancel its task.
+    func load<Value>(current: () -> Self, calculate: () async throws -> Value,
+                     apply: (Result<Value, Error>) -> Void) async {
+        guard !Task.isCancelled, self == current() else { return }
+        let result: Result<Value, Error>
+        do {
+            result = .success(try await calculate())
+        } catch {
+            result = .failure(error)
+        }
+        guard !Task.isCancelled, self == current() else { return }
+        apply(result)
+    }
+}
+
 @Observable final class BillSelections {
     var committed: [BillPick]
     private var pending: [BillPick]?
@@ -1400,27 +1426,17 @@ enum AppTab: Hashable {
         }
     }
 
-    func cachedBills(_ scope: Scope?) -> BillsScreen? {
-        done[billsKey(scope)].flatMap { try? JSONDecoder().decode(BillsScreen.self, from: $0) }
+    func cachedBills(_ request: BillRequest) -> BillsScreen? {
+        done[request.key].flatMap { try? JSONDecoder().decode(BillsScreen.self, from: $0) }
     }
 
-    func bills(_ scope: Scope?) async throws -> BillsScreen {
-        // BillsView writes the engine's filtered picks back to the binding.
-        // A result for an earlier selection would undo a tap made during the wait.
+    func bills(_ request: BillRequest) async throws -> BillsScreen {
         var fields: [String: Any] = [:]
-        if let scope { fields["scope"] = scope.rawValue }
-        var picks: [BillPick]
-        var data: Data
-        repeat {
-            picks = billPicks
-            fields["picked"] = picks.map { ["key": $0.key, "monthly": $0.monthly.map { $0 as Any } ?? NSNull()] }
-            data = try await slow(billsKey(scope), "bills", fields)
-        } while picks != billPicks
+        if let scope = request.scope { fields["scope"] = scope.rawValue }
+        fields["picked"] = request.picks.map { ["key": $0.key, "monthly": $0.monthly.map { $0 as Any } ?? NSNull()] }
+        let data = try await slow(request.key, "bills", fields)
+        try Task.checkCancellation()
         return try JSONDecoder().decode(BillsScreen.self, from: data)
-    }
-
-    private func billsKey(_ scope: Scope?) -> String {
-        "bills|\(scope?.rawValue ?? "")|" + billPicks.map { "\($0.key)=\($0.monthly.map { String($0) } ?? "")" }.joined(separator: ",")
     }
 
     private static func loadBillPicks() -> [BillPick] {
