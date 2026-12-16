@@ -138,12 +138,14 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
     var valuedDay: String?
     var revision: UUID?
     var invalidated: Bool?
+    var reversedWallet: Bool?
 
     var complete: Bool {
         let cents = (amount * 100).rounded()
         return !merchant.isEmpty && cents >= 1 && cents <= 9_007_199_254_740_991
     }
     var active: Bool { state == .recorded || state == .needsKind || state == .nothing }
+    var canUndo: Bool { active && (undo != nil || spending?.contribution != nil) }
     var tap: Bool { spending?.source != .manual || spending?.pairedID != nil }
 
     // Counted as a kind the app guessed or remembered, which a tap can change.
@@ -380,6 +382,7 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
               entry.complete, entry.invalidated != true else { throw SpendFailure.conflict }
         entry.cardId = cardId
         entry.revision = UUID()
+        entry.reversedWallet = nil
         let picked = kind == nil
             ? draft.saved.storeKinds?[Self.storeKey(entry.merchant)] ?? PlaceKinds.shared.kind(named: entry.merchant)
             : nil
@@ -424,78 +427,101 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
 
     private func change(_ entry: PurchaseEntry? = nil, _ edit: (PurchaseCommit.Draft) async throws -> Void) async throws {
         let engine = try await AppModel.shared.purchaseEngine()
-        _ = try await writer.change(engine: engine, today: Day.text(.now)) { draft in
+        _ = try await writer.change(engine: engine, today: Day.text(clock())) { draft in
             if let entry, !draft.saved.entries.contains(entry) { throw SpendFailure.conflict }
             try await edit(draft)
         }
     }
 
-    func assign(_ entry: PurchaseEntry, to cardId: String) async {
-        try? await change(entry) { draft in
+    private func reverse(_ entry: PurchaseEntry, draft: PurchaseCommit.Draft) async throws {
+        guard entry.active, entry.invalidated != true else { throw SpendFailure.conflict }
+        if let undo = entry.undo {
+            try await AppModel.shared.undoLogged(undo, draft: draft)
+        } else if entry.state == .recorded || entry.counted != nil {
+            throw SpendFailure.conflict
+        }
+    }
+
+    enum Refusal: Error { case engine(String) }
+
+    private func replace(_ entry: PurchaseEntry, on card: String, kind: String? = nil,
+                         draft: PurchaseCommit.Draft) async throws {
+        let next = try await record(entry, on: card, kind: kind, draft: draft)
+        guard next.active else { throw Refusal.engine(next.message) }
+        try draft.replace(next)
+    }
+
+    func assign(_ entry: PurchaseEntry, to cardId: String) async throws {
+        try await change(entry) { draft in
+            guard entry.state == .needsCard, entry.spending?.generation == draft.saved.generation else {
+                throw SpendFailure.conflict
+            }
+            let waiting = draft.saved.entries.filter {
+                $0.state == .needsCard && $0.walletCard == entry.walletCard && $0.spending?.generation == draft.saved.generation
+            }
+            for row in waiting.reversed() {
+                try await replace(row, on: cardId, draft: draft)
+            }
             draft.saved.names[entry.walletCard] = cardId
-            for waiting in draft.saved.entries where waiting.state == .needsCard && waiting.walletCard == entry.walletCard {
-                try draft.replace(await record(waiting, on: cardId, draft: draft))
+        }
+    }
+
+    func notMine(_ entry: PurchaseEntry) async throws {
+        try await change(entry) { draft in
+            guard entry.state == .needsCard else { throw SpendFailure.conflict }
+            draft.saved.names[entry.walletCard] = ""
+            for i in draft.saved.entries.indices where draft.saved.entries[i].state == .needsCard && draft.saved.entries[i].walletCard == entry.walletCard {
+                draft.saved.entries[i].state = .notMine
             }
         }
     }
 
-    func notMine(_ entry: PurchaseEntry) {
-        Task {
-            try? await change(entry) { draft in
-                draft.saved.names[entry.walletCard] = ""
-                for i in draft.saved.entries.indices where draft.saved.entries[i].state == .needsCard && draft.saved.entries[i].walletCard == entry.walletCard {
-                    draft.saved.entries[i].state = .notMine
-                }
-            }
-        }
-    }
-
-    func pickKind(_ entry: PurchaseEntry, _ key: String) async {
-        guard let cardId = entry.cardId else { return }
-        try? await change(entry) { draft in
-            if entry.state == .recorded || entry.state == .needsKind, let undo = entry.undo {
-                try await AppModel.shared.undoLogged(undo, draft: draft)
-            }
-            try draft.replace(await record(entry, on: cardId, kind: key, draft: draft))
+    func pickKind(_ entry: PurchaseEntry, _ key: String) async throws {
+        try await change(entry) { draft in
+            guard let kinds = entry.kinds, (kinds.quick + kinds.more + [kinds.other]).contains(where: { $0.key == key }),
+                  entry.active, entry.spending?.generation == draft.saved.generation else { throw SpendFailure.conflict }
             let store = Self.storeKey(entry.merchant)
+            let batch = draft.saved.entries.filter {
+                $0.id == entry.id || ($0.state == .needsKind && $0.spending?.generation == draft.saved.generation &&
+                    Self.storeKey($0.merchant) == store)
+            }
+            // Release every provisional claim before spending the available counters in intake order.
+            for row in batch { try await reverse(row, draft: draft) }
+            for row in batch.reversed() {
+                guard let card = row.cardId else { throw SpendFailure.conflict }
+                try await replace(row, on: card, kind: key, draft: draft)
+            }
             draft.saved.storeKinds = (draft.saved.storeKinds ?? [:]).merging([store: key]) { $1 }
-            for waiting in draft.saved.entries where waiting.id != entry.id && waiting.state == .needsKind && Self.storeKey(waiting.merchant) == store {
-                guard let card = waiting.cardId else { continue }
-                if let undo = waiting.undo { try await AppModel.shared.undoLogged(undo, draft: draft) }
-                try draft.replace(await record(waiting, on: card, draft: draft))
-            }
         }
     }
 
-    func count(_ entry: PurchaseEntry, on cardId: String) async {
-        try? await change(entry) { draft in
-            try draft.replace(await record(entry, on: cardId, kind: entry.kindFrom == nil ? entry.kind : nil, draft: draft))
+    func count(_ entry: PurchaseEntry, on cardId: String) async throws {
+        try await change(entry) { draft in
+            guard [.nothing, .undone, .notMine, .failed].contains(entry.state),
+                  entry.undo == nil, entry.state != .nothing || entry.cardId != cardId else { throw SpendFailure.conflict }
+            try await replace(entry, on: cardId, kind: entry.kindFrom == nil ? entry.kind : nil, draft: draft)
         }
     }
 
-    func undo(_ entry: PurchaseEntry) async -> String? {
-        do {
-            try await change(entry) { draft in
-                if entry.state == .recorded, let undo = entry.undo {
-                    try await AppModel.shared.undoLogged(undo, draft: draft)
-                }
-                var next = entry
-                next.state = .undone
-                next.undo = nil
-                try draft.replace(next)
-            }
-            return nil
-        } catch {
-            return error.localizedDescription
+    func undo(_ entry: PurchaseEntry) async throws {
+        try await change(entry) { draft in
+            guard entry.canUndo else { throw SpendFailure.conflict }
+            try await reverse(entry, draft: draft)
+            var next = entry
+            next.state = .undone
+            next.revision = UUID()
+            next.reversedWallet = entry.undo != nil
+            next.undo = nil
+            next.counted = nil
+            next.spending?.contribution = nil
+            try draft.replace(next)
         }
     }
 
-    func forget(_ name: String) {
-        Task {
-            try? await change { draft in
-                draft.saved.names[name] = nil
-                draft.saved.asked.removeAll { $0 == name }
-            }
+    func forget(_ name: String) async throws {
+        try await change { draft in
+            draft.saved.names[name] = nil
+            draft.saved.asked.removeAll { $0 == name }
         }
     }
 

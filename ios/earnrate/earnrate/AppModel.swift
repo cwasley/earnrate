@@ -390,6 +390,15 @@ struct BillRequest: Equatable {
             elsewhereDay = Day.text(.now)
             phase = .ready(engine)
             #if DEBUG
+            if UserDefaults.standard.bool(forKey: "EarnrateSpendChecks") {
+                do {
+                    try await SpendStoreChecks.run()
+                    print("SpendStoreChecks passed")
+                } catch {
+                    preconditionFailure("SpendStoreChecks failed: \(error)")
+                }
+                return
+            }
             if let spec = UserDefaults.standard.string(forKey: "EarnrateTrip") { TripStore.shared.pretend(spec) }
             #endif
             TripStore.shared.dropIfOver()
@@ -507,6 +516,10 @@ struct BillRequest: Equatable {
         case "purchases":
             tab = .wallet
             walletPath = [.purchases]
+            if let taps = ["logged": "Target|12.34|Double Cash", "kind": "Zyxwv Qrst|20|Double Cash",
+                           "failed": "Whole Foods||Gold Card"][screenshotDetail ?? ""] {
+                Task { await debugLogPurchases(taps) }
+            }
         case "score":
             tab = .wallet
             walletPath = [.score]
@@ -1758,7 +1771,8 @@ struct BillRequest: Equatable {
                     return result["error"] as? String ?? "That didn't work."
                 }
                 let after = try Self.resultWallet(result)
-                try purchases.saveWallet(after, over: before)
+                let published = try await purchases.saveEdit(after, over: before, engine: purchaseEngine())
+                if published { return nil }
                 lastRecord = nil
                 walletCopyChanged()
                 try await refreshWallet()
