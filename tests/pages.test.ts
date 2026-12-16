@@ -337,15 +337,25 @@ describe('the built static pages', () => {
     expect(over).toEqual([])
   })
 
-  test("every page but the statement check offers the iPhone app in Safari's banner", () => {
+  test("every page except the statement check and private reader offers the iPhone app in Safari's banner", () => {
     const head = (html: string) => html.slice(0, html.indexOf('</head>'))
     const missing = pages
-      .filter(({ file }) => !file.endsWith('statement.html'))
+      .filter(
+        ({ file }) =>
+          !file.endsWith('statement.html') &&
+          file !== path.join(ROOT, 'site/who-pays.html'),
+      )
       .filter(({ html }) => head(html).split(APP_BANNER).length !== 2)
       .map(({ file }) => file)
     expect(missing).toEqual([])
     const statement = pages.find(({ file }) => file.endsWith('statement.html'))
     expect(statement?.html).not.toContain('apple-itunes-app')
+    expect(
+      readFileSync(path.join(ROOT, 'site/who-pays.html'), 'utf8'),
+    ).not.toContain('apple-itunes-app')
+    expect(readFileSync(path.join(out, 'sitemap.xml'), 'utf8')).not.toContain(
+      '/who-pays',
+    )
     const site = (file: string) =>
       readFileSync(path.join(ROOT, 'site', file), 'utf8')
     for (const file of ['index.html', 'rate.html', 'sheet.html'])

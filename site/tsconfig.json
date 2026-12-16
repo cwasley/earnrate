@@ -13,11 +13,15 @@
     "bills",
     "check-selectors.ts",
     "check-statement.ts",
+    "check-who-pays.ts",
     "rate",
     "sheet",
     "statement",
     "statement-policy.ts",
     "statement.config.ts",
+    "who-pays",
+    "who-pays-policy.ts",
+    "who-pays.config.ts",
     "vite.config.ts"
   ]
 }

@@ -11,6 +11,11 @@ import { api, type ApiEnv } from './api.ts'
 import { AASA_PATH, MOVE_POLICY } from './app-links.ts'
 import { reports, type ReportsEnv } from './reports.ts'
 import { headerPolicy, STATEMENT_PATHS } from './statement-policy.ts'
+import {
+  readerHeaders,
+  readerPolicy,
+  WHO_PAYS_PATHS,
+} from './who-pays-policy.ts'
 
 type Assets = { fetch(request: Request): Promise<Response> }
 
@@ -36,6 +41,29 @@ export default {
         `${headers.get('cache-control') ?? 'no-store'}, no-transform`,
       )
       return new Response(response.body, { status: response.status, headers })
+    }
+    if (WHO_PAYS_PATHS.includes(pathname)) {
+      // HEAD, range and conditional requests can omit the bytes that name
+      // the policy. Read the full asset before returning its headers.
+      const assetRequest =
+        request.method === 'GET' || request.method === 'HEAD'
+          ? new Request(new URL(pathname, request.url), { redirect: 'manual' })
+          : request
+      const asset = await env.ASSETS.fetch(assetRequest)
+      const html = asset.status === 200 ? await asset.text() : null
+      const headers = new Headers(asset.headers)
+      for (const [name, value] of Object.entries(
+        readerHeaders(readerPolicy(html ?? '')),
+      ))
+        headers.set(name, value)
+      return new Response(
+        request.method === 'HEAD' ? null : (html ?? asset.body),
+        {
+          status: asset.status,
+          statusText: asset.statusText,
+          headers,
+        },
+      )
     }
     const response = await env.ASSETS.fetch(request)
     const headers = new Headers(response.headers)
