@@ -6969,7 +6969,7 @@ export type TravelRow = {
   fee: string // "No fee", "3% fee"
   charges: boolean
   kinds: string[] // "Dining 4%": where it earns more than on everything else abroad
-  why: string // the rule it earns by and its fee, one tap away
+  why: string // the rule it earns by, one tap away; the fee shows beside the figure
   conditions: string[]
 }
 
@@ -7054,7 +7054,7 @@ function travelRow(
         ? [`${label} ${pct(k.effectiveReturnPct)}`]
         : []
     }),
-    why: `${closed(capitalize(shortReason(r, today)))} ${comparison ?? closed(foreignFeeText(card.foreign_transaction_fee ?? null))}`,
+    why: `${closed(capitalize(shortReason(r, today)))}${comparison ? ` ${comparison}` : ''}`,
     conditions: [
       ...(r.conditions ?? []),
       ...r.warnings.filter(
