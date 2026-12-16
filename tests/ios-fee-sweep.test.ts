@@ -54,13 +54,14 @@ const words = (lines: string[]) =>
 
 function closedText(v: FeeCheckScreen): string[] {
   const parts = v.legend.filter((x) => x.kind !== 'potential')
+  const single = parts.length === 1 ? parts[0] : undefined
   return [
     v.zero?.line ?? v.result,
     ...(v.against === null ? [v.resultNote] : []),
     ...(v.zero ? [v.zero.note] : []),
     ...(v.display.basis ? [v.display.basis] : []),
     ...v.display.warnings,
-    `${parts.length === 1 ? parts[0]?.label : v.earns.label} ${v.earns.value}`,
+    `${single?.label ?? v.earns.label} ${v.earns.value}`,
     `${v.feeLegend.label} ${v.feeLegend.value}`,
     ...(parts.length > 1 ? parts.map((x) => `${x.label} ${x.value}`) : []),
     ...(v.display.scenario ? [v.display.scenario] : []),
