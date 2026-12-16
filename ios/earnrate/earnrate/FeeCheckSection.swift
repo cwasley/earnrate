@@ -44,7 +44,7 @@ struct FeeCheckSummary: View {
         let parts = view.legend.filter { $0.kind != "potential" }
         VStack(alignment: .leading, spacing: 12) {
             VStack(alignment: .leading, spacing: 12) {
-                FeeCheckBars(view: view)
+                FeeCheckBars(view: view, parts: parts)
                 if parts.count > 1 {
                     FeeCheckLegend(legend: parts)
                 }
@@ -68,13 +68,18 @@ struct FeeCheckSummary: View {
 // line is full.
 struct FeeCheckBars: View {
     let view: FeeCheckScreen
+    let parts: [FeeCheckScreen.Legend]
 
     var body: some View {
         let potential = view.potential?.value ?? 0
         let top = max(view.covered + potential, view.fee, 1)
         VStack(alignment: .leading, spacing: 12) {
             VStack(alignment: .leading, spacing: 6) {
-                head(view.earns)
+                if parts.count == 1, let single = parts.first {
+                    head(.init(label: single.label, value: view.earns.value))
+                } else {
+                    head(view.earns)
+                }
                 FeeCheckBar(top: top) { x in
                     HStack(spacing: 0) {
                         ForEach(view.parts, id: \.self) { part in

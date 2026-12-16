@@ -60,7 +60,7 @@ function closedText(v: FeeCheckScreen): string[] {
     ...(v.zero ? [v.zero.note] : []),
     ...(v.display.basis ? [v.display.basis] : []),
     ...v.display.warnings,
-    `${v.earns.label} ${v.earns.value}`,
+    `${parts.length === 1 ? parts[0]?.label : v.earns.label} ${v.earns.value}`,
     `${v.feeLegend.label} ${v.feeLegend.value}`,
     ...(parts.length > 1 ? parts.map((x) => `${x.label} ${x.value}`) : []),
     ...(v.display.scenario ? [v.display.scenario] : []),
