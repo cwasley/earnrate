@@ -562,24 +562,29 @@ enum SpendStoreChecks {
     }
 
     private static func interruptedNotes(_ root: URL, engine: Engine) async throws {
-        enum Outcome: CaseIterable { case locked, beforeLog, afterLog, replaced, posted }
+        enum Outcome: CaseIterable {
+            case locked, beforeLog, afterLog, replaced, posted
+            case restartBeforeJournal, restartAfterJournal, restartBeforeLog, restartAfterLog, restartPosted
+        }
         for outcome in Outcome.allCases {
             let phone = try Fixture(root, engine)
-            let writer = phone.launch()
+            var writer = phone.launch()
             var sent: [UUID] = []
-            let log = ApplePayLog(writer: writer) { id, quiet in
+            var log = ApplePayLog(writer: writer) { id, quiet in
                 precondition(quiet)
                 sent.append(id)
                 guard sent.count == 1 else { return true }
                 switch outcome {
-                case .beforeLog, .afterLog:
-                    writer.interrupt = { step, after in
-                        if step == .log && after == (outcome == .afterLog) { throw SpendFailure.failed }
-                    }
-                default:
+                case .locked, .replaced, .posted, .restartPosted:
                     phone.unlocked = false
+                default:
+                    let stop: PurchaseCommit.Step = [.restartBeforeJournal, .restartAfterJournal].contains(outcome) ? .journal : .log
+                    let written = [.afterLog, .restartAfterLog, .restartAfterJournal].contains(outcome)
+                    writer.interrupt = { step, after in
+                        if step == stop && after == written { throw SpendFailure.failed }
+                    }
                 }
-                return outcome == .posted
+                return outcome == .posted || outcome == .restartPosted
             }
             func receive(_ id: UUID) async throws {
                 let tap = ApplePayLog.Tap(id: id, date: phone.tap.date, merchant: "Target", amount: 12.34, abroad: false, card: "Fixture")
@@ -590,10 +595,22 @@ enum SpendStoreChecks {
                     return (row, ("Better", "target"))
                 }
             }
-            let failure: SpendFailure = outcome == .beforeLog || outcome == .afterLog ? .failed : .locked
+            let failure: SpendFailure = [.locked, .replaced, .posted, .restartPosted].contains(outcome) ? .locked : .failed
             try await rejects(failure) { try await receive(phone.tap.id) }
             phone.unlocked = true
             writer.interrupt = nil
+            switch outcome {
+            case .restartBeforeJournal, .restartAfterJournal, .restartBeforeLog, .restartAfterLog, .restartPosted:
+                writer = phone.launch()
+                log = ApplePayLog(writer: writer) { id, quiet in
+                    precondition(quiet)
+                    sent.append(id)
+                    return true
+                }
+                try await receive(phone.tap.id)
+                precondition(sent == [phone.tap.id])
+            default: break
+            }
             let newer = phone.tap.date.addingTimeInterval(1)
             if outcome == .replaced {
                 _ = try await phone.launch().change(engine: engine, today: today) { draft in
@@ -606,9 +623,9 @@ enum SpendStoreChecks {
             try await receive(UUID())
             let saved = try phone.store.read().saved
             precondition(saved.entries.count == 3 && saved.contains(next))
-            if outcome == .posted || outcome == .replaced {
+            if [.posted, .replaced, .restartBeforeJournal, .restartPosted].contains(outcome) {
                 precondition(sent == [phone.tap.id] && saved.noted.isEmpty)
-                precondition(saved.noteClaims?["target"] == (outcome == .posted ? phone.tap.date : newer))
+                precondition(saved.noteClaims?["target"] == (outcome == .replaced ? newer : phone.tap.date))
             } else {
                 precondition(sent == [phone.tap.id, next] && saved.noted["target"] != nil)
                 precondition(saved.noteClaims?.isEmpty == true)

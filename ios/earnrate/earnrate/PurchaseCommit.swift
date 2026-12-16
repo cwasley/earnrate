@@ -53,6 +53,11 @@ import Foundation
         }
     }
 
+    private struct FailedNote: Codable {
+        let key: String
+        let claim: Date
+    }
+
     private struct Journal: Codable {
         let version: Int
         let id: UUID
@@ -63,6 +68,7 @@ import Foundation
         let log: Data
         let intake: Set<UUID>
         let restore: Restore?
+        let failedNote: FailedNote?
     }
 
     let files: SpendFiles
@@ -178,8 +184,8 @@ import Foundation
         try write(.acknowledge) { try files.replace(.waiting, with: JSONEncoder().encode(left)) }
     }
 
-    // Only a confirmed drop is safe to release. Losing this in-memory retry
-    // on termination leaves the durable cooldown in force for ambiguous delivery.
+    // Until a confirmed drop reaches the journal, termination must leave
+    // the cooldown in force because delivery could have succeeded.
     func releaseFailedNote(key: String, claim: Date, engine: Engine) async throws {
         failedNotes.append((key, claim, engine))
         try await access { _ in }
@@ -193,7 +199,8 @@ import Foundation
                 let before = try wallet.read()
                 let draft = Draft(wallet: before, saved: snapshot.saved)
                 draft.saved.noteClaims?[note.key] = nil
-                try await save(draft, over: before, snapshot: snapshot, store: store, today: Day.text(.now), ids: [])
+                try await save(draft, over: before, snapshot: snapshot, store: store, today: Day.text(.now),
+                               ids: [], failedNote: FailedNote(key: note.key, claim: note.claim))
             }
             failedNotes.removeFirst()
             guard unlocked() else { throw SpendFailure.locked }
@@ -226,7 +233,7 @@ import Foundation
     }
 
     private func save(_ draft: Draft, over before: Data?, snapshot: SpendStore.Snapshot,
-                      store: SpendStore, today: String, ids: Set<UUID>) async throws {
+                      store: SpendStore, today: String, ids: Set<UUID>, failedNote: FailedNote? = nil) async throws {
         let restore = draft.restore
         let id = UUID()
         draft.saved.commitID = id
@@ -236,7 +243,7 @@ import Foundation
         encoder.outputFormatting = .sortedKeys
         let journal = Journal(version: 1, id: id, before: fingerprint(before), after: fingerprint(draft.wallet),
                               priorLog: fingerprint(snapshot.bytes), marker: snapshot.marker,
-                              log: try encoder.encode(draft.saved), intake: ids, restore: restore)
+                              log: try encoder.encode(draft.saved), intake: ids, restore: restore, failedNote: failedNote)
         let payload = try encoder.encode(journal)
         let bytes = Data(SHA256.hash(data: payload)) + payload
         try validate(before)
@@ -272,10 +279,16 @@ import Foundation
         let log = try files.read(.log)
         let committed = log == journal.log
         guard committed || fingerprint(log) == journal.priorLog else { throw SpendFailure.conflict }
-        // When the wallet bytes don't change only the log's operation ID is proof.
+        // A durable failed delivery can finish without reposting. Other
+        // equal-wallet writes still need the log's operation ID as proof.
         if current == journal.before && !committed {
-            try cleanup()
-            return nil
+            guard let note = journal.failedNote else {
+                try cleanup()
+                return nil
+            }
+            guard journal.restore == nil, journal.intake.isEmpty, let log,
+                  try JSONDecoder().decode(Saved.self, from: log).noteClaims?[note.key] == note.claim,
+                  saved.noteClaims?[note.key] == nil else { throw SpendFailure.conflict }
         }
         guard current == journal.after else { throw SpendFailure.conflict }
         try finish(journal, logCommitted: committed)
