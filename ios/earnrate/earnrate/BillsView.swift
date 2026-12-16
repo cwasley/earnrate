@@ -350,11 +350,6 @@ private struct BillRowView: View {
                     .font(.subheadline)
                     .foregroundStyle(Color.inkSecondary)
             }
-            ForEach(row.alerts, id: \.self) { alert in
-                Label(alert, systemImage: "exclamationmark.triangle")
-                    .font(.footnote)
-                    .foregroundStyle(Color.caution)
-            }
             ForEach(row.protections) { ProtectionDisclosure(row: $0) }
             if let toGet = row.toGet {
                 ToGetLine(toGet: toGet, label: screen.labels.toGet)
