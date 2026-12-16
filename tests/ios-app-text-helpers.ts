@@ -43,7 +43,9 @@ import {
   editCard,
   whatChanged,
   widgets,
+  whoPaysForPurchase,
 } from '../ios/engine/entry.ts'
+import { whoPaysQuick } from '../ios/engine/who-pays.ts'
 import {
   loadApplePoi,
   loadCatalog,
@@ -53,6 +55,7 @@ import {
 import { LIFE_EVENTS } from '../src/engine/life-events.ts'
 import { addDays } from '../src/engine/periods.ts'
 import type { Catalog } from '../src/schema/catalog.ts'
+import { WalletSchema } from '../src/schema/wallet.ts'
 import { EXAMPLE_WALLET } from './helpers.ts'
 import {
   scan,
@@ -454,6 +457,16 @@ export function screens(wallet: Wallets[string]): [string, unknown][] {
     'abroad answer',
     answer({ query: 'Restaurants', wallet, abroad: true, today }),
   ])
+  shown.push(['Who pays quick purchases', whoPaysQuick()])
+  for (const query of ['Dining 80', 'Groceries 80', 'Costco', 'Hotels 200']) {
+    const { view, every } = whoPaysForPurchase({
+      query,
+      today,
+      wallet: wallet === undefined ? null : WalletSchema.parse(wallet),
+      otherCards: ['wells-fargo-active-cash'],
+    })
+    shown.push([`Who pays ${query}`, { view, every }])
+  }
   for (const cat of catalog.categories)
     shown.push([`answer ${cat.id}`, answer({ query: cat.name, wallet, today })])
   for (const id of held) {
