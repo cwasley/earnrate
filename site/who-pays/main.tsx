@@ -52,6 +52,9 @@ function Reader({ link }: { link: Link }) {
       picker.querySelector('summary')?.focus()
     }
   }
+  const categoryName = catalog.categories.find(
+    (kind) => kind.id === category,
+  )?.name
   const broken = link && !link.ok && !friend.length
   return (
     <>
@@ -153,8 +156,7 @@ function Reader({ link }: { link: Link }) {
           <details class="picker" ref={categoryPicker}>
             <summary aria-labelledby="category-question category-choice">
               <span id="category-choice">
-                {catalog.categories.find((kind) => kind.id === category)
-                  ?.name ?? 'Choose a category'}
+                {categoryName ?? 'Choose a category'}
               </span>
             </summary>
             <div class="products">
@@ -177,6 +179,7 @@ function Reader({ link }: { link: Link }) {
         </div>
       )}
       <p class="sr-only" role="status" aria-atomic="true">
+        {result && categoryName && `${categoryName}. `}
         {result &&
           (result.view?.spoken ??
             `Every card results for ${query}${amount ? ', $' + amount : ''}.`)}
