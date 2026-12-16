@@ -6395,10 +6395,15 @@ function spendingReview(request: ReviewRequest) {
     c,
     amounts.map((a) => spendLineFor(c, a.what, 1)),
   )
+  const saved = ownAmounts(request.spending)
   return reviewSpending(
     c,
     request,
-    amounts.map((r, i) => ({ ...r, label: labels[i]?.label ?? r.what })),
+    amounts.map((r, i) => ({
+      ...r,
+      saved: saved.has(r.what),
+      label: labels[i]?.label ?? r.what,
+    })),
     MONTHLY_MAX,
     !!walletOf(request.wallet)?.cards.length,
   )

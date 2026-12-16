@@ -20,7 +20,13 @@ export type ReviewRequest = {
   editedKeys?: string[]
   evidence?: Record<string, Source>
 }
-type Row = { what: string; monthly: number; typical: number; label: string }
+type Row = {
+  what: string
+  monthly: number
+  typical: number
+  saved: boolean
+  label: string
+}
 export type ApplyRequest = ReviewRequest & {
   selected: string[]
   revision: string
@@ -100,8 +106,7 @@ export function reviewSpending(
           label: r.label,
           current: r.monthly,
           amount: s.amount,
-          conflict:
-            r.monthly !== r.typical || !!request.editedKeys?.includes(r.what),
+          conflict: r.saved || !!request.editedKeys?.includes(r.what),
           action: 'Use ' + money(s.amount),
         },
       ]
@@ -171,9 +176,7 @@ export function reviewSpending(
   function apply(input: ApplyRequest) {
     const evidence = validEvidence()
     const overrides: Record<string, number> = Object.fromEntries(
-      rows
-        .filter((r) => r.typical !== r.monthly)
-        .map((r) => [r.what, r.monthly]),
+      rows.filter((r) => r.saved).map((r) => [r.what, r.monthly]),
     )
     const selected = all.filter((r) => input.selected.includes(r.key))
     const conflicts = selected.filter((r) => r.conflict)
@@ -242,7 +245,6 @@ export function reviewSpending(
               (m.count === 1 ? ' purchase)' : ' purchases)'),
           ),
         )
-        const missing = [...s.coverageGaps, ...s.missingMonths]
         return (
           lead +
           ' Based on ' +
@@ -251,15 +253,42 @@ export function reviewSpending(
           (s.rawCents !== 100 * value
             ? ' Rounded from ' + money(s.rawCents / 100) + '.'
             : '') +
-          (missing.length
-            ? ' No qualifying history for ' +
-              listed(missing.map(shortMonth)) +
+          (s.coverageGaps.length
+            ? ' Tracking was incomplete for ' +
+              listed(s.coverageGaps.map(shortMonth)) +
+              '.'
+            : '') +
+          (s.missingMonths.length
+            ? ' No qualifying purchases for this row in ' +
+              listed(s.missingMonths.map(shortMonth)) +
               '.'
             : '') +
           ' One-off purchases can affect this amount.'
         )
       })
-    return { title: 'How this is worked out', expanded: false, lines }
+    let history: string | null = null
+    if (result.ok && !result.eligibleMonths.length) {
+      history = 'Suggestions need a full calendar month of tracking.'
+      if (result.coverageStart) {
+        const first = addMonthsTo(
+          result.coverageStart.slice(0, 7),
+          result.coverageStart.endsWith('-01') ? 0 : 1,
+        )
+        const available = addMonthsTo(first, 1)
+        if (available > request.today.slice(0, 7))
+          history +=
+            ' ' +
+            shortMonth(first) +
+            ' can first be used in ' +
+            shortMonth(available) +
+            '.'
+      }
+    }
+    if (result.ok && result.eligibleMonths.length && !all.length && hasCards) {
+      history =
+        'Your logged purchases suggest no changes to these monthly amounts.'
+    }
+    return { title: 'How this is worked out', expanded: false, lines, history }
   }
   return { preview, apply, basis }
 }

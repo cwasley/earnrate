@@ -329,3 +329,56 @@ test('expanded bulk review preserves edits and explains only effective rows', ()
     privacy: 'Your log and saved amounts stay on this iPhone.',
   })
 })
+
+test('restored typical overrides require review while absent amounts can be applied', () => {
+  for (const [spending, status] of [
+    [{ Groceries: 500 }, 'conflict'],
+    [{}, 'applied'],
+  ] as const) {
+    const request = { ...logged, spending }
+    expect(
+      applyLogged({
+        ...request,
+        revision: preview(request).revision,
+        selected: ['Groceries'],
+      }).status,
+    ).toBe(status)
+  }
+})
+
+test('the disclosure separates partial tracking from an empty tracked month', () => {
+  const request = {
+    ...logged,
+    totals: { ...logged.totals, coverageStart: '2026-09-12' },
+  }
+  const applied = applyLogged({
+    ...request,
+    revision: preview(request).revision,
+    selected: ['Gas'],
+  })
+  const gas = spendingBasis({
+    ...request,
+    spending: applied.overrides,
+    evidence: applied.evidence,
+    keys: ['Gas'],
+  }).lines.join(' ')
+  expect(gas).toContain('Tracking was incomplete for Sep 2026.')
+  expect(gas).toContain('No qualifying purchases for this row in Oct 2026.')
+})
+
+test('fresh and partial tracking explain when a complete month can be used', () => {
+  const totals = {
+    ...logged.totals,
+    coverageStart: null,
+    monthly: [],
+    daily: [],
+  }
+  expect(spendingBasis({ ...logged, totals })).toMatchObject({
+    expanded: false,
+    history: 'Suggestions need a full calendar month of tracking.',
+  })
+  const partial = { ...totals, coverageStart: '2026-12-12' }
+  expect(spendingBasis({ ...logged, totals: partial }).history).toContain(
+    'Jan 2027 can first be used in Feb 2027.',
+  )
+})
