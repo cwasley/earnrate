@@ -2,6 +2,12 @@
 
 Every change to card rules, merchants, categories or currencies under `data/`. Bump `data/VERSION` (`YYYY.MM.DD`, plus `.N` for a second release on the same day) and add a section here in the same commit, with the same release's entries in `data/changes.yaml` (the structured record, each change tagged by cause). Each row cites the issuer page the new value came from.
 
+## 2026.12.16
+
+- Cruise searches now recognize 15 more lines and the phrases “cruise line,” “cruise lines,” and “cruise ship.” Royal Caribbean also matches RCCL and “royal caribbean cruise.” Disney Cruise Line matches its booking website.
+- Sapphire Preferred, Ink Business Preferred, and IHG Premier, Premier Select and Business now explain that Chase excludes “on-board cruise line goods and services” from its travel category. [Chase Rewards Category FAQ](https://www.chase.com/personal/credit-cards/rewards-category-faq)
+- The Disney Inspire and Premier card records flag an open question about the Disney bonus on shipboard charges outside the U.S. [Disney Cruise Line rewards](https://disneyrewards.com/rewards-dollars/inspire-and-premier-earn/disney-cruise-line/), [Chase rewards agreement](https://asset.chase.com/content/dam/card/rulesregulations/en/RPC0044_0474_0553.pdf)
+
 ## 2026.12.15.4
 
 Ten travel credits are tagged in `data/perks.yaml` (`trip_credits`) with the kinds of booking each pays on, for the iPhone app's trip page (`src/engine/trip.ts`): hotels for Sapphire Preferred (`chase-sapphire-preferred`, `chase-travel-hotels`), Strata Premier (`citi-strata-premier`, `annual-hotel-benefit`), Strata Elite (`citi-strata-elite`, `hotel`), Bilt Obsidian and Bilt Palladium (`bilt-obsidian`, `bilt-palladium`, `hotel-credit`); any travel for Sapphire Reserve (`chase-sapphire-reserve`, `travel`), Venture X (`capital-one-venture-x`, `capital-one-travel`) and Venture X Business (`capital-one-venture-x-business`, `capital-one-business-travel`); flights for Hilton Honors Aspire (`amex-hilton-honors-aspire`, `flight-credit`) and Autograph Journey (`wells-fargo-autograph-journey`, `airline-credit`). Each kind is named in the quotes already on file for that credit, from the bank's own pages, and the credit's own match covers it (a new integrity check). No new quote, amount, rate or answer.
