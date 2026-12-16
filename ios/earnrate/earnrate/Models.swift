@@ -2144,6 +2144,7 @@ struct About: Decodable {
 // Decoded off the main actor, in App Intents and the scheduler.
 
 nonisolated struct Brief: Decodable {
+    let scope: String
     let query: String
     let title: String
     let subtitle: String?

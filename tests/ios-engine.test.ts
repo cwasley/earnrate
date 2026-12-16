@@ -1716,11 +1716,11 @@ describe('phase 2: widgets, Siri, Spotlight and reminders', () => {
       note: null,
     })
     expect(yours.spoken).toBe(
-      'Use Amex Gold at Whole Foods Market. It earns 4% back, 4x Amex Membership Rewards at supermarkets.',
+      'Use Amex Gold at Whole Foods Market. It earns 4% back. Up to $25,000 of spending a calendar year.',
     )
     const every = brief({ query: 'groceries', today })
     expect(every.spoken).toMatch(
-      /^The best card for groceries is .+\. It earns \d+% back, /,
+      /^The best card for groceries is Amex Blue Cash Preferred\. It earns 6% back\. Up to \$6,000/,
     )
     expect(every.note).toMatch(/every personal card/)
     const unknown = brief({ query: 'Joes Bait Shop', today })
@@ -1738,7 +1738,7 @@ describe('phase 2: widgets, Siri, Spotlight and reminders', () => {
     const wallet = walletWith(['chase-freedom-flex'])
     const brand = brief({ query: 'Hilton through Chase Travel', wallet, today })
     expect(brand.spoken).toMatch(
-      /^Use Chase Freedom Flex at Hilton through Chase Travel\. It earns 5% back, /,
+      /^Use Chase Freedom Flex at Hilton through Chase Travel\. It earns 5% back\. Booked through Chase Travel, not with Hilton/,
     )
     expect(brand.spoken).not.toContain('Assumes')
   })
@@ -1778,7 +1778,7 @@ describe('phase 2: widgets, Siri, Spotlight and reminders', () => {
     })
     expect(ahead.detail).toBe('Nets about $12.50 after the IRS fee')
     expect(ahead.spoken).toBe(
-      'Use Citi Double Cash for IRS. It nets about $12.50 after the IRS fee, earning 2% cash back on everything else. After the lowest IRS card fee, 1.75% ($87.50), Citi Double Cash comes out ahead.',
+      'Use Citi Double Cash for IRS. It nets about $12.50 after the IRS fee. After the lowest IRS card fee, 1.75% ($87.50), Citi Double Cash comes out ahead.',
     )
     const behind = brief({
       query: 'irs 5000',
@@ -1825,10 +1825,10 @@ describe('phase 2: widgets, Siri, Spotlight and reminders', () => {
       'Your Uber Cash covers up to $45 this month. Pay with Amex Gold for 1% on anything over.',
     )
     expect(said('Uber Eats')).toBe(
-      'Your Uber Cash covers up to $45 this month. Pay with Amex Gold for 4% on anything over.',
+      'Your Uber Cash covers up to $45 this month. Pay with Amex Gold for 4% on anything over. Up to $50,000 of spending a calendar year.',
     )
     expect(said('Uber Eats $60')).toBe(
-      'Use Amex Gold. $45 of your Uber Cash pays first, so Amex Gold is charged the other $15 and earns 4% on it.',
+      'Use Amex Gold. $45 of your Uber Cash pays first, so Amex Gold is charged the other $15 and earns 4% on it. Up to $50,000 of spending a calendar year.',
     )
     const shown = answer({ query: 'Uber', wallet, scope: 'yours', today })
     expect(shown.lead).toMatch(/not for a card added through Apple Pay/)
@@ -6810,12 +6810,12 @@ describe('travel answers count each card’s travel site', () => {
 
   test('Siri says the site and the card for the desk', () => {
     expect(brief({ query: 'hotels', wallet: trip(), today }).spoken).toBe(
-      'Use Capital One Venture X Rewards for hotels. It earns 10% back, only for hotels booked through Capital One Travel. At the hotel, Chase Sapphire Preferred, 2%.',
+      'Use Capital One Venture X Rewards for hotels. It earns 10% back, only for hotels booked through Capital One Travel. Purchases paid with the annual $300 Capital One Travel credit earn no miles, and hotel incidentals or upgrades paid outside Capital One Travel earn the base 2X. At the hotel, Chase Sapphire Preferred, 2%.',
     )
     expect(
       brief({ query: 'car rental', wallet: trip(), today }).spoken,
     ).toMatch(
-      /only for car rentals booked through Capital One Travel\. Booked direct, Chase Sapphire Preferred, 2%\.$/,
+      /only for car rentals booked through Capital One Travel\. Purchases paid with the annual \$300 Capital One Travel credit earn no miles.* Booked direct, Chase Sapphire Preferred, 2%\.$/,
     )
     expect(brief({ query: 'hotels', wallet: trip(), today }).site).toBe(
       'Only for hotels booked through Capital One Travel.',

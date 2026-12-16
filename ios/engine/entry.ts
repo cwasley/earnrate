@@ -9229,6 +9229,7 @@ export function widgets(request: { wallet?: unknown; today?: string }): {
 }
 
 export type Brief = {
+  scope: string
   query: string // what was asked, to open its answer in the app
   title: string // the store or kind of place
   subtitle: string | null
@@ -9279,15 +9280,19 @@ export function brief(request: {
     m.source === 'category'
       ? `for ${categoryTitleMid(c, m)}`
       : `at ${assumed === null ? a.title : m.resolvedName}`
-  const assumes =
-    assumed === null ? [] : bookedThroughAssumptions(c, assumed.booking)
   const pick = a.pick
   const spoken = (): string => {
     if (pick === null)
       return [a.verdict ?? NONE_OF_YOURS, ...a.callouts.slice(0, 1)].join(' ')
+    if (m.source === 'none' && (pick.bonusLead || a.lead)) {
+      const use = a.lead
+        ? toSay(c, a.lead)
+        : `Use ${pick.name} for the welcome bonus. Its everyday rate is ${pick.detail}.`
+      return `earnrate doesn't know “${m.input}” yet, so these are everyday rates. ${use}`
+    }
     if (m.source === 'none')
       return `earnrate doesn't know “${m.input}” yet, so these are everyday rates. ${pick.name} earns the most on those, ${pick.detail}.`
-    if (a.lead !== null) return [toSay(c, a.lead), ...a.accepts].join(' ')
+    if (a.lead !== null) return toSay(c, a.lead)
     // A rate through a travel site is said with the site, then the card
     // for booking direct: "At the hotel, Chase Sapphire Preferred, 2%."
     const direct = pick.site
@@ -9303,14 +9308,13 @@ export function brief(request: {
       pick.site
         ? `It earns ${pick.detail}, ${pick.site.charAt(0).toLowerCase()}${pick.site.slice(1)}`
         : a.taxFee === null
-          ? `It earns ${pick.detail}, ${pick.reason}.`
-          : `It ${lowerFirst(pick.detail)}, earning ${pick.reason}.`,
-      ...assumes,
+          ? `It earns ${pick.detail}.`
+          : `It ${lowerFirst(pick.detail)}.`,
+      ...pick.conditions,
       ...direct,
       ...(pick.ends === null ? [] : [`${pick.ends}.`]),
       ...(a.taxFee === null ? [] : [a.taxFee]),
       ...a.perks,
-      ...a.accepts,
     ].join(' ')
     if (a.scope === 'every')
       return `The best card ${place} is ${pick.name}. ${earns}`
@@ -9318,8 +9322,22 @@ export function brief(request: {
       ? `Use ${pick.name} ${place}. ${earns}`
       : `Use ${pick.name} ${place} ${FOR_WELCOME_BONUS}. ${earns}`
   }
+  const speech = spoken()
+  const extra = [
+    pick?.bonusLead,
+    ...(pick?.conditions ?? []),
+    ...(pick?.warnings ?? []),
+    ...a.accepts,
+    ...(m.source === 'none' && a.scope === 'every'
+      ? ['From every personal card.']
+      : []),
+    ...(m.source === 'none' || a.lead !== null
+      ? [pick?.ends, pick?.site, a.taxFee]
+      : []),
+  ]
   return {
     query: request.query.trim(),
+    scope: a.scope === 'every' ? ANSWER_LABELS.every : ANSWER_LABELS.yours,
     title: a.title,
     subtitle:
       a.taxFee === null
@@ -9328,7 +9346,15 @@ export function brief(request: {
     label: pick?.label ?? null,
     name: pick?.name ?? null,
     detail: pick?.detail ?? null,
-    reason: pick?.reason ?? null,
+    reason:
+      [
+        pick?.bonusLead ?? (a.lead ? toSay(c, a.lead) : null),
+        ...(pick?.conditions ?? []),
+        ...(pick?.warnings ?? []),
+        pick?.ends,
+      ]
+        .filter(Boolean)
+        .join(' ') || null,
     site: pick?.site ?? null,
     art: pick?.art ?? null,
     accepts:
@@ -9336,14 +9362,19 @@ export function brief(request: {
         ? null
         : a.acceptsWhy.join(' '),
     note:
-      m.source === 'none'
-        ? unknownStoreTapText(m.input)
-        : a.scope === 'every'
-          ? a.canChooseScope
-            ? EVERY_CARD_TOO
-            : EVERY_CARD_NOTE
-          : null,
-    spoken: spoken(),
+      pick === null && a.verdict
+        ? [a.verdict, ...a.acceptsWhy].join(' ')
+        : m.source === 'none'
+          ? unknownStoreTapText(m.input)
+          : a.scope === 'every'
+            ? 'From every personal card.'
+            : null,
+    spoken: [
+      speech,
+      ...extra.filter(
+        (line): line is string => !!line && !speech.includes(line),
+      ),
+    ].join(' '),
   }
 }
 
