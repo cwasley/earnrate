@@ -21,9 +21,10 @@ struct LoggedPurchase: Decodable {
     let counted: String?
     // The engine's record of what the purchase added, kept as it came for Undo.
     let undo: String?
+    let tally: SpendFields?
 
     enum CodingKeys: String, CodingKey {
-        case status, message, store, storeKey, better, kinds, kind, kindFrom, counted, undo
+        case status, message, store, storeKey, better, kinds, kind, kindFrom, counted, undo, tally
     }
 
     init(from decoder: Decoder) throws {
@@ -37,6 +38,7 @@ struct LoggedPurchase: Decodable {
         kind = try c.decodeIfPresent(String.self, forKey: .kind)
         kindFrom = try c.decodeIfPresent(String.self, forKey: .kindFrom)
         counted = try c.decodeIfPresent(String.self, forKey: .counted)
+        tally = try c.decodeIfPresent(SpendFields.self, forKey: .tally)
         undo = try c.decodeIfPresent(JSONText.self, forKey: .undo)?.text
     }
 }
@@ -132,6 +134,17 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
     var counted: String? // counted already while the kind waits (needsKind)
 
     var spending: SpendEvidence?
+    var sequence: Int?
+    var valuedDay: String?
+    var revision: UUID?
+    var invalidated: Bool?
+
+    var complete: Bool {
+        let cents = (amount * 100).rounded()
+        return !merchant.isEmpty && cents >= 1 && cents <= 9_007_199_254_740_991
+    }
+    var active: Bool { state == .recorded || state == .needsKind || state == .nothing }
+    var tap: Bool { spending?.source != .manual || spending?.pairedID != nil }
 
     // Counted as a kind the app guessed or remembered, which a tap can change.
     var kindSaid: Bool { kindFrom != nil }
@@ -171,6 +184,20 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
         var spending: SpendSection?
         var commitID: UUID?
         var restoreID: UUID?
+        var lastSequence: Int?
+
+        mutating func nextSequence() throws -> Int {
+            // Backfill uses the original row index as its tie breaker.
+            let last = lastSequence ?? ApplePayLog.kept
+            guard last >= 0, last < 9_007_199_254_740_991 else { throw SpendFailure.corrupt }
+            lastSequence = last + 1
+            return last + 1
+        }
+
+        var generation: Int? {
+            guard case .integer(let value) = spending?.totals["generation"] else { return nil }
+            return value
+        }
 
         func contains(_ id: UUID) -> Bool {
             entries.contains { $0.id == id || $0.spending?.pairedID == id }
@@ -192,14 +219,17 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
     }
 
     var attention: Int { entries.filter(\.needsTap).count }
-    var lastLogged: PurchaseEntry? { entries.first }
+    var lastLogged: PurchaseEntry? { entries.first(where: \.tap) }
 
     private let writer: PurchaseCommit
+    @ObservationIgnored private var generation: Int?
+    @ObservationIgnored private var clock = { Date.now }
     #if DEBUG
     @ObservationIgnored private var send: ((UUID, Bool) -> Bool)?
 
-    init(writer: PurchaseCommit, send: @escaping (UUID, Bool) -> Bool) {
+    init(writer: PurchaseCommit, clock: @escaping () -> Date = { .now }, send: @escaping (UUID, Bool) -> Bool) {
         self.writer = writer
+        self.clock = clock
         self.send = send
         betterNotes = true
     }
@@ -224,7 +254,7 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
     // Queues the tap, and records it now if the phone is unlocked. The
     // answer is for anyone who builds their own shortcut around it.
     func receive(merchant: String?, amount: Double?, card: String?) async -> String {
-        let now = Date.now
+        let now = clock()
         AbroadMode.shared.followTrip()
         let tap = Tap(
             id: UUID(),
@@ -233,35 +263,38 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
             amount: amount,
             abroad: AbroadMode.shared.on,
             card: Self.cleanName(card ?? ""),
-            capturedDay: Day.text(now)
+            capturedDay: Day.text(now), generation: generation
         )
         do {
             waiting = try writer.enqueue(tap)
         } catch {
             return "Couldn't save this purchase."
         }
-        guard UIApplication.shared.isProtectedDataAvailable else { return "Saved. earnrate counts it once your iPhone is unlocked." }
+        guard writer.unlocked() else { return "Saved. earnrate counts it once your iPhone is unlocked." }
         await process()
         return entries.first { $0.id == tap.id }?.message ?? ""
     }
 
     func publish(_ saved: Saved) {
+        generation = saved.generation
         entries = saved.entries
         names = saved.names
         if let count = try? writer.waiting().count { waiting = count }
     }
 
     func process() async {
-        guard UIApplication.shared.isProtectedDataAvailable else { return }
+        guard writer.unlocked() else { return }
         do {
             let engine = try await AppModel.shared.purchaseEngine()
             let taps = try await writer.access { _ in
                 let store = SpendStore(files: writer.files, engine: engine, unlocked: writer.unlocked)
-                publish(try store.read().saved)
-                return try writer.waiting()
+                let saved = try await store.prepare(today: Day.text(clock())).saved
+                publish(saved)
+                return try writer.pending(generation: saved.generation)
             }
             for tap in taps {
-                try await drain(tap, engine: engine)
+                try await drain(tap, engine: engine, now: clock())
+                if try writer.waiting().first?.id == tap.id { break }
             }
             waiting = try writer.waiting().count
         } catch {
@@ -269,14 +302,18 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
         }
     }
 
-    private func drain(_ tap: Tap, engine: Engine) async throws {
-        try await commit(tap, engine: engine, now: .now) { draft in
+    private func drain(_ tap: Tap, engine: Engine, now: Date) async throws {
+        try await commit(tap, engine: engine, now: now) { draft in
+            guard let generation = draft.saved.generation else { throw SpendFailure.corrupt }
             var note: (String, String)?
             var entry = PurchaseEntry(
                 id: tap.id, date: tap.date, merchant: tap.merchant, store: tap.merchant,
-                amount: tap.amount ?? 0, abroad: tap.abroad, walletCard: tap.card, state: .failed, message: ""
+                amount: tap.amount ?? 0, abroad: tap.abroad, walletCard: tap.card, state: .failed, message: "",
+                spending: SpendEvidence(source: .tap, capturedDay: tap.capturedDay ?? Day.text(tap.date),
+                                        generation: generation, approximate: tap.capturedDay == nil),
+                sequence: try draft.saved.nextSequence()
             )
-            if tap.merchant.isEmpty || !(tap.amount.map { $0 > 0 && $0.isFinite } ?? false) {
+            if !entry.complete {
                 entry.message = tap.merchant.isEmpty ? "Wallet didn't say the store." : "Wallet didn't say the amount."
             } else {
                 entry = try await place(entry, draft: draft, note: &note)
@@ -290,7 +327,7 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
         var alert: Alert?
         let committed = try await writer.change(engine: engine, today: Day.text(now), intake: tap) { draft in
             let (entry, note) = try await prepare(draft)
-            draft.saved.insert(entry, now: now)
+            draft.insert(entry, now: now)
             if draft.saved.contains(entry.id) {
                 alert = claim(entry, note: note, now: now, saved: &draft.saved)
             }
@@ -325,7 +362,7 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
             if recorded.state != .failed { return recorded }
             draft.saved.names[entry.walletCard] = nil
         }
-        let match = try await AppModel.shared.matchCard(entry.walletCard)
+        let match = try await AppModel.shared.matchCard(entry.walletCard, draft: draft)
         if let id = match.cardId {
             return try await record(entry, on: id, draft: draft) { note = ($0, $1) }
         }
@@ -339,12 +376,14 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
     private func record(_ entry: PurchaseEntry, on cardId: String, kind: String? = nil, draft: PurchaseCommit.Draft,
                         note: (String, String) -> Void = { _, _ in }) async throws -> PurchaseEntry {
         var entry = entry
+        guard var evidence = entry.spending, evidence.generation == draft.saved.generation,
+              entry.complete, entry.invalidated != true else { throw SpendFailure.conflict }
         entry.cardId = cardId
-        entry.kind = kind
+        entry.revision = UUID()
         let picked = kind == nil
             ? draft.saved.storeKinds?[Self.storeKey(entry.merchant)] ?? PlaceKinds.shared.kind(named: entry.merchant)
             : nil
-        let result = try await AppModel.shared.logPurchase(cardId, merchant: entry.merchant, amount: entry.amount, abroad: entry.abroad ?? false, kind: kind, picked: picked, draft: draft)
+        let result = try await AppModel.shared.logPurchase(cardId, merchant: entry.merchant, amount: entry.amount, abroad: entry.abroad ?? false, kind: kind, picked: picked, capturedDay: evidence.capturedDay, draft: draft)
         entry.message = result.message
         entry.store = result.store
         entry.undo = result.undo
@@ -359,7 +398,25 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
         case "store": entry.state = .needsKind
         default: entry.state = .failed
         }
-        if let better = result.better, let key = result.storeKey { note(better, key) }
+        if entry.active {
+            guard var contribution = result.tally, result.undo != nil || entry.state != .recorded else {
+                throw SpendFailure.corrupt
+            }
+            let sequence: Int
+            if let fixed = entry.sequence { sequence = fixed }
+            else if case .integer(let original) = evidence.contribution?["sequence"] { sequence = original }
+            else { sequence = try draft.saved.nextSequence() }
+            entry.sequence = sequence
+            let ms = entry.date.timeIntervalSince1970 * 1000
+            guard ms >= 0, ms <= 9_007_199_254_740_991 else { throw SpendFailure.corrupt }
+            contribution["capturedAtMs"] = .integer(Int(ms))
+            contribution["sequence"] = .integer(sequence)
+            contribution["generation"] = .integer(evidence.generation)
+            evidence.contribution = contribution
+            entry.spending = evidence
+            entry.valuedDay = draft.today
+            if let better = result.better, let key = result.storeKey { note(better, key) }
+        }
         return entry
     }
 

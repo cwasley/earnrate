@@ -20,8 +20,11 @@ import Foundation
         var wallet: Data?
         var saved: Saved
         var restore: Restore?
+        let today: String
+        private var evicted: [SpendFields] = []
 
-        init(wallet: Data?, saved: Saved) {
+        init(wallet: Data?, saved: Saved, today: String) {
+            self.today = today
             self.wallet = wallet
             self.saved = saved
         }
@@ -34,7 +37,7 @@ import Foundation
             guard saved.spending == section else { throw SpendFailure.conflict }
             let previous = Dictionary(uniqueKeysWithValues: original.entries.map { ($0.id, $0) })
             var prior: [SpendFields] = []
-            var replacement: [SpendFields] = []
+            var replacement = evicted
             // Eviction shortens the raw history without subtracting from totals.
             for entry in saved.entries {
                 let old = previous[entry.id]?.spending?.contribution
@@ -45,6 +48,12 @@ import Foundation
             }
             saved.spending = try await store.fold(section, today: today, prior: prior, replacement: replacement)
             saved = try await store.checked(saved, today: today)
+        }
+
+        func insert(_ entry: PurchaseEntry, now: Date) {
+            saved.insert(entry, now: now)
+            // An old queued tap can fall outside raw retention on its very first save.
+            if !saved.contains(entry.id), let value = entry.spending?.contribution { evicted.append(value) }
         }
 
         func replace(_ entry: PurchaseEntry) throws {
@@ -167,6 +176,16 @@ import Foundation
         return taps
     }
 
+    func pending(generation: Int?) throws -> [Tap] {
+        var taps = try waiting()
+        guard let generation else { throw SpendFailure.corrupt }
+        if taps.contains(where: { $0.generation == nil }) {
+            for i in taps.indices where taps[i].generation == nil { taps[i].generation = generation }
+            try files.replace(.waiting, with: JSONEncoder().encode(taps))
+        }
+        return taps
+    }
+
     func enqueue(_ tap: Tap) throws -> Int {
         var taps = try waiting()
         if !taps.contains(where: { $0.id == tap.id }) {
@@ -197,7 +216,7 @@ import Foundation
             let snapshot = try store.read()
             if snapshot.saved.noteClaims?[note.key] == note.claim {
                 let before = try wallet.read()
-                let draft = Draft(wallet: before, saved: snapshot.saved)
+                let draft = Draft(wallet: before, saved: snapshot.saved, today: Day.text(.now))
                 draft.saved.noteClaims?[note.key] = nil
                 try await save(draft, over: before, snapshot: snapshot, store: store, today: Day.text(.now),
                                ids: [], failedNote: FailedNote(key: note.key, claim: note.claim))
@@ -212,7 +231,7 @@ import Foundation
         try await access { before in
             let store = SpendStore(files: files, engine: engine, unlocked: unlocked)
             let snapshot = try store.read()
-            let draft = Draft(wallet: before, saved: snapshot.saved)
+            let draft = Draft(wallet: before, saved: snapshot.saved, today: today)
             var ids = Set<UUID>()
             if let intake {
                 ids.insert(intake.id)

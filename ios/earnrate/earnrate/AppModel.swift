@@ -971,8 +971,8 @@ struct BillRequest: Equatable {
         }
     }
 
-    func logPurchase(_ cardId: String, merchant: String, amount: Double, abroad: Bool, kind: String?, picked: String? = nil, draft: PurchaseCommit.Draft) async throws -> LoggedPurchase {
-        var fields: [String: Any] = ["cardId": cardId, "merchant": merchant, "amount": amount, "abroad": abroad]
+    func logPurchase(_ cardId: String, merchant: String, amount: Double, abroad: Bool, kind: String?, picked: String?, capturedDay: String, draft: PurchaseCommit.Draft) async throws -> LoggedPurchase {
+        var fields: [String: Any] = ["cardId": cardId, "merchant": merchant, "amount": amount, "abroad": abroad, "capturedDay": capturedDay, "today": draft.today]
         if let kind { fields["kind"] = kind }
         if let picked { fields["picked"] = picked }
         let sent = Sent(wallet: draft.wallet, spending: spending)
@@ -1002,8 +1002,10 @@ struct BillRequest: Equatable {
     }
 
     // Which saved card a card's name in Apple Wallet is, if only one fits.
-    func matchCard(_ name: String) async throws -> CardNameMatch {
-        try await request("matchCard", ["name": name], wallet: true)
+    func matchCard(_ name: String, draft: PurchaseCommit.Draft) async throws -> CardNameMatch {
+        let sent = Sent(wallet: draft.wallet, spending: spending)
+        let data = try await raw("matchCard", ["name": name], wallet: true, worker: false, sent: sent)
+        return try JSONDecoder().decode(CardNameMatch.self, from: data)
     }
 
     // Puts the wallet back as it was before a purchase was recorded.
