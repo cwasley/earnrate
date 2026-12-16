@@ -15,43 +15,13 @@ import {
   easyProjection,
   type EasyProjection,
 } from './easy-projection.ts'
-import { openedOn } from './intro.ts'
+import { easyComparison, easyEarnings } from './easy-comparison.ts'
 import { cardValuation } from './valuation.ts'
 
 type Options = Parameters<typeof easyProjection>[2] & PreviewContext
 
-function assumptions(
-  source: Catalog,
-  owner: Wallet,
-  p: EasyProjection,
-  mapping: EasyMapping,
-) {
-  return p.candidates
-    .filter(
-      ({ card }) =>
-        card.id === mapping.defaultId || card.id === mapping.exception?.cardId,
-    )
-    .map(({ card, holding, rotationGaps, assumedAnniversary }) => ({
-      cardId: card.id,
-      valuation: cardValuation(
-        source,
-        owner,
-        source.cards.find((c) => c.id === card.id) ?? card,
-      ),
-      activated: holding.activated,
-      chosen: holding.chosen,
-      opened: openedOn(holding),
-      anniversary: holding.anniversary ?? null,
-      assumedAnniversary,
-      rotationGaps,
-    }))
-}
-
-export type EasyPlan = {
+export type EasyPlan = ReturnType<typeof easyEarnings> & {
   mapping: EasyMapping
-  earned: number
-  allocations: NonNullable<ReturnType<typeof easyAllocations>>
-  assumptions: ReturnType<typeof assumptions>
 }
 
 type Replay =
@@ -104,9 +74,14 @@ function replay(
     status: 'valid',
     plan: {
       mapping,
-      allocations,
-      earned: allocationTotal(ordinary) + allocationTotal(extra),
-      assumptions: assumptions(source, owner, p, mapping),
+      ...easyEarnings(
+        source,
+        owner,
+        p,
+        allocations,
+        new Set(exception ? [defaultId, exception.cardId] : [defaultId]),
+        allocationTotal(ordinary) + allocationTotal(extra),
+      ),
     },
   }
 }
@@ -191,6 +166,16 @@ export function easyMode(
     memberships: p.wallet.memberships,
     best,
     accepted,
+    comparison: best
+      ? easyComparison(
+          catalog,
+          owner,
+          p,
+          options.lines,
+          best,
+          accepted?.status === 'valid' ? accepted.plan : null,
+        )
+      : null,
     unavailable: best ? null : (unavailable ?? 'no-feasible-plan'),
     preview:
       p.scope === 'catalog'
