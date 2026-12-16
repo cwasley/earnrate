@@ -334,7 +334,7 @@ private struct BestAbroad: View {
                     VStack(alignment: .leading, spacing: 8) {
                         art
                         VStack(alignment: .leading, spacing: 4) {
-                            name
+                            name.fixedSize(horizontal: false, vertical: true)
                             figures(wraps: true)
                         }
                     }
