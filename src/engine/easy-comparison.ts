@@ -39,7 +39,10 @@ export function easyEarnings(
       const rules = new Set(
         allocations
           .filter((a) => a.cardId === card.id)
-          .map((a) => a.best.rule?.id ?? 'base_rate'),
+          .flatMap(({ best }) => [
+            best.rule?.id ?? 'base_rate',
+            ...best.intro.map(({ intro }) => intro.id),
+          ]),
       )
       return {
         cardId: card.id,
@@ -143,7 +146,7 @@ function apportion(
   }
 }
 
-const whole = (earned: number) => Math.round(earned + EPSILON)
+const whole = (value: number) => Math.round(value + EPSILON)
 
 function compare(plan: Run, reference: Run) {
   const parity = reference.earned - plan.earned <= EPSILON
@@ -151,7 +154,7 @@ function compare(plan: Run, reference: Run) {
   const gap = whole(reference.earned) - dollars
   const percent = parity
     ? 100
-    : Math.min(99, Math.round((plan.earned / reference.earned) * 100))
+    : Math.min(99, whole((plan.earned / reference.earned) * 100))
   const totals = new Map(plan.lines.map((l) => [l.index, l.earned]))
   const groups = [...new Set(plan.lines.map((l) => l.key))].map((key) => {
     const lines = reference.lines

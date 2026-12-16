@@ -167,13 +167,39 @@ describe('Easy purchase comparisons', () => {
     expect({ owner, options }).toEqual(before)
   })
 
+  test('includes evidence for an active introductory match alongside the base rate', () => {
+    const card = product('discover-it-miles')
+    const owner = WalletSchema.parse({
+      cards: [{ id: card.id, opened: '2026-12-01' }],
+    })
+    const { best, comparison } = easyMode(catalog, owner, {
+      start: '2026-12-15',
+      basis,
+      lines: [category('other')],
+    })
+    for (const run of [best, comparison?.reference]) {
+      const evidence = run?.assumptions[0]?.evidence.map((e) => e.rule)
+      expect(evidence).toContain('base_rate')
+      expect(evidence).toContain('discover-match')
+    }
+    const expired = easyMode(catalog, owner, {
+      start: '2028-01-15',
+      basis,
+      lines: [category('other')],
+    })
+    expect(
+      expired.best?.assumptions[0]?.evidence.map((e) => e.rule),
+    ).not.toContain('discover-match')
+  })
+
   test.each([
-    [1.999, 99, null],
-    [2, 100, null],
-    [1.24, 62, 1],
+    [1.999, 10, 2, 99, null],
+    [2, 10, 2, 100, null],
+    [1.24, 10, 2, 62, 1],
+    [1.25, 66, 16, 63, 6],
   ] as const)(
     'uses raw rewards at %d, reserving 100 for parity and dropping a zero gap',
-    (rate, percent, gap) => {
+    (rate, monthly, dollars, percent, gap) => {
       const cards = [flat('held', rate), flat('other', 2), flat('outside', 20)]
       const { comparison } = easyMode(
         { ...catalog, cards },
@@ -181,13 +207,13 @@ describe('Easy purchase comparisons', () => {
         {
           start,
           basis,
-          lines: [category('other', 10)],
+          lines: [category('other', monthly)],
           ids: ['held', 'other'],
           accepted: { defaultId: 'held' },
         },
       )
       expect(comparison).toMatchObject({
-        reference: { dollars: 2 },
+        reference: { dollars },
         accepted: { percent, gap },
       })
     },
