@@ -3413,7 +3413,7 @@ describe('answers say why where the pick is', () => {
     expect(a.pick?.because).toMatch(/welcome bonus/)
     expect(a.callouts).not.toContain(a.pick?.because)
     expect(brief({ query: 'Walgreens', wallet, today })).toMatchObject({
-      label: 'Use, for its welcome bonus',
+      label: 'For the welcome bonus',
       spoken: expect.stringMatching(
         /^Use Chase Sapphire Preferred at Walgreens for its welcome bonus\. It earns /,
       ) as unknown,

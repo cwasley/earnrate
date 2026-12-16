@@ -9360,7 +9360,7 @@ export function brief(request: {
       a.taxFee === null
         ? a.subtitle
         : [a.amount, a.taxFee].filter((x) => x !== null).join(' · '),
-    label: pick?.label ?? null,
+    label: pick?.bonusLead ? 'For the welcome bonus' : (pick?.label ?? null),
     name: pick?.name ?? null,
     detail: pick?.detail ?? null,
     reason:
