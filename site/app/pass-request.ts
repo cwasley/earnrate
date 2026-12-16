@@ -7,8 +7,7 @@ import type { Wallet } from '../../src/schema/wallet.ts'
 
 export const PASS_URL = 'https://pass.earnrate.dev/'
 
-// Under the button, on the site and in the app. Both must say the same
-// about what's sent.
+// The site and app must disclose the same fields as passForm sends.
 export const PASS_NOTE =
   "For iPhone: this cheat sheet in Apple Wallet, good until the quarter ends. This sends your cards, their picks, activations and checkout names, your memberships and today's date (no amounts) to earnrate's server, which makes the pass and keeps nothing."
 export const PASS_NOTE_IN_APP =
