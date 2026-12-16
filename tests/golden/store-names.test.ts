@@ -234,4 +234,11 @@ describe('cruise merchants', () => {
   ])('%s is not classified as MSC Cruises', (input) => {
     expect(resolve(input).category).not.toBe('travel.cruise')
   })
+
+  test.each(['Windstar Lines', 'Lindblad Construction'])(
+    '%s is not classified as a cruise merchant',
+    (input) => {
+      expect(resolve(input).category).not.toBe('travel.cruise')
+    },
+  )
 })

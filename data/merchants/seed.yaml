@@ -2354,7 +2354,6 @@
   category: travel.cruise
 - id: windstar
   name: Windstar Cruises
-  aliases: [windstar]
   domains: [windstarcruises.com]
   category: travel.cruise
 - id: azamara
@@ -2385,7 +2384,6 @@
   category: travel.cruise
 - id: lindblad
   name: Lindblad Expeditions
-  aliases: [lindblad]
   domains: [expeditions.com]
   category: travel.cruise
 - id: ponant
