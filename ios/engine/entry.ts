@@ -3498,7 +3498,7 @@ export type WalletHome = {
       label: string
       note: string
       failed: string
-      // Under the button, only when the wallet's point values change a row:
+      // Only when the wallet's point values change a row:
       // the pass counts points at earnrate's usual values.
       values: string | null
     }
