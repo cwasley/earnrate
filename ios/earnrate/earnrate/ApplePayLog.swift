@@ -295,16 +295,21 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
                 alert = claim(entry, note: note, now: now, saved: &draft.saved)
             }
         }
-        guard var saved = committed, let alert else { return }
+        guard committed != nil, let alert else { return }
         guard let key = alert.key else {
             await post(title: alert.title, body: alert.body, id: tap.id, quiet: false)
             return
         }
-        await noteBetter(alert, key: key, entry: tap.id, saved: &saved)
+        var delivery = Saved()
+        await noteBetter(alert, key: key, entry: tap.id, saved: &delivery)
+        guard let posted = delivery.noted[key] else {
+            try await writer.releaseFailedNote(key: key, claim: now, engine: engine)
+            return
+        }
         _ = try await writer.change(engine: engine, today: Day.text(now)) { draft in
             guard draft.saved.noteClaims?[key] == now else { throw SpendFailure.conflict }
             draft.saved.noteClaims?[key] = nil
-            draft.saved.noted[key] = saved.noted[key]
+            draft.saved.noted[key] = posted
         }
     }
 

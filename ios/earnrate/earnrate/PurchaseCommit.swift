@@ -74,6 +74,7 @@ import Foundation
     private var busy = false
     private var pending: [CheckedContinuation<Void, Never>] = []
     private var deferredSettings: [() -> Void] = []
+    private var failedNotes: [(key: String, claim: Date, engine: Engine)] = []
     private(set) var installClassified = false
 
     init(files: SpendFiles, unlocked: @escaping () -> Bool, settings: @escaping () -> Settings,
@@ -101,6 +102,7 @@ import Foundation
             await publish(saved, changed)
         }
         guard unlocked() else { throw SpendFailure.locked }
+        try await releaseFailedNotes()
         let current = try wallet.read()
         let edits = deferredSettings
         deferredSettings.removeAll()
@@ -169,6 +171,28 @@ import Foundation
         try write(.acknowledge) { try files.replace(.waiting, with: JSONEncoder().encode(left)) }
     }
 
+    // Only a confirmed drop is safe to release. Losing this in-memory retry
+    // on termination leaves the durable cooldown in force for ambiguous delivery.
+    func releaseFailedNote(key: String, claim: Date, engine: Engine) async throws {
+        failedNotes.append((key, claim, engine))
+        try await access { _ in }
+    }
+
+    private func releaseFailedNotes() async throws {
+        while let note = failedNotes.first {
+            let store = SpendStore(files: files, engine: note.engine, unlocked: unlocked)
+            let snapshot = try store.read()
+            if snapshot.saved.noteClaims?[note.key] == note.claim {
+                let before = try wallet.read()
+                let draft = Draft(wallet: before, saved: snapshot.saved)
+                draft.saved.noteClaims?[note.key] = nil
+                try await save(draft, over: before, snapshot: snapshot, store: store, today: Day.text(.now), ids: [])
+            }
+            failedNotes.removeFirst()
+            guard unlocked() else { throw SpendFailure.locked }
+        }
+    }
+
     func change(engine: Engine, today: String, intake: Tap? = nil,
                 _ edit: (Draft) async throws -> Void) async throws -> Saved? {
         try await access { before in
@@ -189,27 +213,32 @@ import Foundation
                 if let day = intake.capturedDay, day.prefix(7) > today.prefix(7) { return nil }
             }
             try await edit(draft)
-            let restore = draft.restore
-            let id = UUID()
-            draft.saved.commitID = id
-            if restore != nil { draft.saved.restoreID = id }
-            try await draft.stage(over: snapshot.saved, store: store, today: today)
-            let encoder = JSONEncoder()
-            encoder.outputFormatting = .sortedKeys
-            let journal = Journal(version: 1, id: id, before: fingerprint(before), after: fingerprint(draft.wallet),
-                                  priorLog: fingerprint(snapshot.bytes), marker: snapshot.marker,
-                                  log: try encoder.encode(draft.saved), intake: ids, restore: restore)
-            let payload = try encoder.encode(journal)
-            let bytes = Data(SHA256.hash(data: payload)) + payload
-            try validate(before)
-            guard try files.read(.log) == snapshot.bytes, try files.read(.format) == snapshot.marker,
-                  restore == nil || restore?.before == settings() else { throw SpendFailure.conflict }
-            try write(.journal) { try files.replace(.journal, with: bytes) }
-            if before != draft.wallet { try writeWallet(draft.wallet, over: before) }
-            try finish(journal, logCommitted: false)
-            await publish(draft.saved, before != draft.wallet || restore != nil)
+            try await save(draft, over: before, snapshot: snapshot, store: store, today: today, ids: ids)
             return draft.saved
         }
+    }
+
+    private func save(_ draft: Draft, over before: Data?, snapshot: SpendStore.Snapshot,
+                      store: SpendStore, today: String, ids: Set<UUID>) async throws {
+        let restore = draft.restore
+        let id = UUID()
+        draft.saved.commitID = id
+        if restore != nil { draft.saved.restoreID = id }
+        try await draft.stage(over: snapshot.saved, store: store, today: today)
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        let journal = Journal(version: 1, id: id, before: fingerprint(before), after: fingerprint(draft.wallet),
+                              priorLog: fingerprint(snapshot.bytes), marker: snapshot.marker,
+                              log: try encoder.encode(draft.saved), intake: ids, restore: restore)
+        let payload = try encoder.encode(journal)
+        let bytes = Data(SHA256.hash(data: payload)) + payload
+        try validate(before)
+        guard try files.read(.log) == snapshot.bytes, try files.read(.format) == snapshot.marker,
+              restore == nil || restore?.before == settings() else { throw SpendFailure.conflict }
+        try write(.journal) { try files.replace(.journal, with: bytes) }
+        if before != draft.wallet { try writeWallet(draft.wallet, over: before) }
+        try finish(journal, logCommitted: false)
+        await publish(draft.saved, before != draft.wallet || restore != nil)
     }
 
     private func retired(_ tap: Tap, in saved: Saved) -> Bool {

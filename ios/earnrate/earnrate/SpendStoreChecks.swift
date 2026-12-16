@@ -373,6 +373,7 @@ enum SpendStoreChecks {
         try await deferredBills(root, engine: engine)
         try await settingsAndInstall(root, engine: engine)
         try await notificationClaims(root, engine: engine)
+        try await interruptedNotes(root, engine: engine)
     }
 
     private static func deferredBills(_ root: URL, engine: Engine) async throws {
@@ -499,6 +500,61 @@ enum SpendStoreChecks {
             try await receive(UUID())
             try await receive(UUID())
             precondition(attempts == (state == .recorded ? 2 : 1))
+        }
+    }
+
+    private static func interruptedNotes(_ root: URL, engine: Engine) async throws {
+        enum Outcome: CaseIterable { case locked, beforeLog, afterLog, replaced, posted }
+        for outcome in Outcome.allCases {
+            let phone = try Fixture(root, engine)
+            let writer = phone.launch()
+            var sent: [UUID] = []
+            let log = ApplePayLog(writer: writer) { id, quiet in
+                precondition(quiet)
+                sent.append(id)
+                guard sent.count == 1 else { return true }
+                switch outcome {
+                case .beforeLog, .afterLog:
+                    writer.interrupt = { step, after in
+                        if step == .log && after == (outcome == .afterLog) { throw SpendFailure.failed }
+                    }
+                default:
+                    phone.unlocked = false
+                }
+                return outcome == .posted
+            }
+            func receive(_ id: UUID) async throws {
+                let tap = ApplePayLog.Tap(id: id, date: phone.tap.date, merchant: "Target", amount: 12.34, abroad: false, card: "Fixture")
+                _ = try writer.enqueue(tap)
+                try await log.commit(tap, engine: engine, now: tap.date) { _ in
+                    let row = PurchaseEntry(id: id, date: tap.date, merchant: tap.merchant, store: tap.merchant,
+                                            amount: 12.34, abroad: false, walletCard: tap.card, state: .recorded, message: "")
+                    return (row, ("Better", "target"))
+                }
+            }
+            let failure: SpendFailure = outcome == .beforeLog || outcome == .afterLog ? .failed : .locked
+            try await rejects(failure) { try await receive(phone.tap.id) }
+            phone.unlocked = true
+            writer.interrupt = nil
+            let newer = phone.tap.date.addingTimeInterval(1)
+            if outcome == .replaced {
+                _ = try await phone.launch().change(engine: engine, today: today) { draft in
+                    draft.saved.noteClaims?["target"] = newer
+                }
+            }
+            let next = UUID()
+            try await receive(next)
+            try await receive(phone.tap.id)
+            try await receive(UUID())
+            let saved = try phone.store.read().saved
+            precondition(saved.entries.count == 3 && saved.contains(next))
+            if outcome == .posted || outcome == .replaced {
+                precondition(sent == [phone.tap.id] && saved.noted.isEmpty)
+                precondition(saved.noteClaims?["target"] == (outcome == .posted ? phone.tap.date : newer))
+            } else {
+                precondition(sent == [phone.tap.id, next] && saved.noted["target"] != nil)
+                precondition(saved.noteClaims?.isEmpty == true)
+            }
         }
     }
 
