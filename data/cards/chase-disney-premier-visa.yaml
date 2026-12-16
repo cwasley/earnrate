@@ -48,6 +48,7 @@ rules:
     rate: 2
     note: "Dining includes takeout and eligible delivery services. Delivery services count as grocery only if they code as a grocery store. Bakeries, caterers, meal kit delivery and gift card sellers don't count as dining."
 todo:
+  - "disney-locations: Disney Rewards advertises 2% on Disney Cruise Line purchases charged to the onboard account. Chase’s rewards agreement limits this rate to Disney locations in the U.S. and does not say how it treats onboard charges outside the U.S. Confirm whether the Disney rate applies there."
   - "Disney Rewards also lists Disney Springs and Downtown Disney District shops and restaurants, Disney Vacation Club, Disney's Hilton Head Island and Vero Beach resorts, D23, DisneyGiftCard.com and merchandise at Disney Live! and Disney on Ice as earning 2%; earnrate has no stores for them yet."
   - "A year of DashPass (activate by Dec 31, 2027) and, once DashPass is first activated between 09/01/2026 and 12/31/2027, $10 off one non-restaurant DoorDash order each calendar month, isn't modeled: it needs a data/perks.yaml DashPass entry and an end date the page doesn't give."
 # Issuer text backing each rule; `yarn check-sources` checks it weekly.
