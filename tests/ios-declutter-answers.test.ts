@@ -44,6 +44,39 @@ test('the compact bonus pick names the regular alternative', () => {
 })
 
 test.each([
+  ['Whole Foods', 'amex-gold', '4x Amex Membership Rewards at supermarkets'],
+  [
+    'Home Depot',
+    'chase-sapphire-preferred',
+    '1x Chase Ultimate Rewards on everything else',
+  ],
+])('%s keeps the ordinary points wording for %s', (query, id, reason) => {
+  const pick = answer({ query, today, wallet: { cards: [{ id }] } }).pick
+  expect(pick).toMatchObject({ cardId: id, reason, compact: null })
+})
+
+test('issuer notes folded for explicitly named earners contain only merchant exclusions', async () => {
+  const catalog = await loadCatalog()
+  const notes = catalog.cards.flatMap((card) =>
+    card.rules.flatMap((rule) =>
+      rule.note &&
+      rule.named?.earning?.length &&
+      rule.named.not_earning?.length &&
+      rule.exclude?.categories?.length
+        ? [rule.note]
+        : [],
+    ),
+  )
+  expect(new Set(notes)).toEqual(
+    new Set([
+      'Superstores, convenience stores, warehouse clubs and meal-kit delivery services are not supermarkets.',
+      'Not superstores or warehouse clubs.',
+      'Groceries at superstores, warehouse clubs and convenience stores, and meal-kit delivery services, earn the 3x base rate.',
+    ]),
+  )
+})
+
+test.each([
   'hotels',
   'Hilton through Chase Travel',
   'flights',

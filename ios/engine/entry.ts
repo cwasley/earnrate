@@ -1771,6 +1771,7 @@ function compactPick(
   const { merchant } = result
   if (
     !winner ||
+    (winner.currency !== 'cash' && !('bonus' in result && result.bonus)) ||
     country !== 'US' ||
     merchant.category.split('.')[0] === 'travel' ||
     merchant.bookedVia.length ||
