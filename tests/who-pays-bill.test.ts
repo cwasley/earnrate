@@ -126,6 +126,58 @@ test.each(['online', 'in_store'] as const)(
   },
 )
 
+test('the ordinary personal answer keeps typed abroad after a category correction', () => {
+  const wallet = WalletSchema.parse({ cards: [{ id: active }] })
+  for (const [query, abroad, detail] of [
+    ['Online retail abroad 80', false, /Costs .*0\.80/],
+    ['Online retail 80', true, /Costs .*0\.80/],
+    ['Online retail 80', false, /1\.60/],
+  ] as const) {
+    const result = answer({ query, kind: 'dining', wallet, today, abroad })
+    expect(result.scopeChip?.category).toBe('dining')
+    expect(result.pick?.cardId).toBe(active)
+    expect(result.pick?.detail).toMatch(detail)
+  }
+})
+
+test.each([
+  ['Online retail abroad 80', 'US', null, -0.8],
+  ['Online retail abroad 80', 'US', 'in_store', -0.8],
+  ['Online retail abroad 80', 'US', 'online', -0.8],
+  ['Online retail 80', 'FR', 'in_store', -0.8],
+  ['Online retail 80', 'US', null, 1.6],
+] as const)(
+  '%s corrected to dining in %s with channel %s keeps matching owner and Every card fees',
+  (query, country, channel, earned) => {
+    const input = bill(query, { category: 'dining', country, channel })
+    expect(input.purchase.merchant).toBe(query.replace(/ 80$/, ''))
+    expect(input.merchant).toMatchObject({ category: 'dining', channel })
+    const owners = whoPays(catalog, input, [active], [savor], today)
+    expect(owners.rows.map((r) => r.pick?.earned)).toEqual([earned, 2.4])
+    const { every } = whoPaysAnswer(catalog, input, {})
+    expect(every?.ranked.find((r) => r.cardId === active)?.earned).toBe(earned)
+  },
+)
+
+test('a corrected bill with mismatched typed abroad context is invalid', () => {
+  const input = bill('Online retail abroad 80', {
+    category: 'dining',
+    channel: 'in_store',
+  })
+  const stale = {
+    ...input,
+    merchant: bill('Online retail 80', {
+      category: 'dining',
+      channel: 'in_store',
+    }).merchant,
+  }
+  const result = whoPays(catalog, stale, [active], [savor], today)
+  expect(result.rows.map((r) => r.status)).toEqual([
+    'invalid-bill',
+    'invalid-bill',
+  ])
+})
+
 test('Maps and kinds chosen for a place stay direct, different site bookings have no winner', () => {
   const context = { local: [preferred], other: ['capital-one-venture-x'] }
   for (const direct of [

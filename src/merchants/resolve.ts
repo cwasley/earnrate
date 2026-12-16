@@ -596,6 +596,7 @@ export function withCallerCategory(
   merchant: MerchantResolution,
   category: string | null,
   catalog?: Catalog,
+  explicitChannel: Channel | null = null,
 ): MerchantResolution {
   if (category === null) return merchant
   if (merchant.source === 'none')
@@ -609,9 +610,11 @@ export function withCallerCategory(
     ...categoryResolution(
       catalog,
       category,
-      onlineCategory(catalog, merchant.category) ? null : merchant.channel,
+      explicitChannel ??
+        (onlineCategory(catalog, merchant.category) ? null : merchant.channel),
     ),
     input,
+    ...(merchant.place && { place: merchant.place }),
   }
 }
 

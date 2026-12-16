@@ -123,6 +123,7 @@ function validBill(
       ? merchant.category
       : null,
     catalog,
+    purchase.channel,
   )
   // Normalization drops punctuation that can change how byAmount reads the input.
   const amount = purchase.amount ?? Number.MAX_SAFE_INTEGER
