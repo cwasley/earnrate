@@ -20,8 +20,11 @@ import Foundation
         var wallet: Data?
         var saved: Saved
         var restore: Restore?
+        let today: String
+        private var evicted: [SpendFields] = []
 
-        init(wallet: Data?, saved: Saved) {
+        init(wallet: Data?, saved: Saved, today: String) {
+            self.today = today
             self.wallet = wallet
             self.saved = saved
         }
@@ -34,7 +37,7 @@ import Foundation
             guard saved.spending == section else { throw SpendFailure.conflict }
             let previous = Dictionary(uniqueKeysWithValues: original.entries.map { ($0.id, $0) })
             var prior: [SpendFields] = []
-            var replacement: [SpendFields] = []
+            var replacement = evicted
             // Eviction shortens the raw history without subtracting from totals.
             for entry in saved.entries {
                 let old = previous[entry.id]?.spending?.contribution
@@ -45,6 +48,12 @@ import Foundation
             }
             saved.spending = try await store.fold(section, today: today, prior: prior, replacement: replacement)
             saved = try await store.checked(saved, today: today)
+        }
+
+        func insert(_ entry: PurchaseEntry, now: Date) {
+            saved.insert(entry, now: now)
+            // An old queued tap can fall outside raw retention on its very first save.
+            if !saved.contains(entry.id), let value = entry.spending?.contribution { evicted.append(value) }
         }
 
         func replace(_ entry: PurchaseEntry) throws {
@@ -151,6 +160,71 @@ import Foundation
         try writeWallet(next, over: before)
     }
 
+    // A removed product can return with the same ID and even the same balance.
+    // Retire affected receipts in the same journal as the edit that breaks attribution.
+    @discardableResult
+    func saveEdit(_ next: Data?, over before: Data?, engine: Engine) async throws -> Bool {
+        let store = SpendStore(files: files, engine: engine, unlocked: unlocked)
+        let snapshot = try store.read()
+        var saved = snapshot.saved
+        var changed = false
+        if saved.entries.contains(where: { $0.cardId != nil }) {
+            let old = try cards(before)
+            let new = try cards(next)
+            for i in saved.entries.indices {
+                let entry = saved.entries[i]
+                guard let id = entry.cardId, entry.invalidated != true else { continue }
+                let sameProduct = old[id] != nil && new[id] != nil && (old[id]?["bonus"] as? NSDictionary) == (new[id]?["bonus"] as? NSDictionary)
+                let sameDelta = entry.undo.map { preserved($0, from: old, to: new) } ?? true
+                if !sameProduct || !sameDelta {
+                    saved.entries[i].invalidated = true
+                    changed = true
+                }
+            }
+        }
+        guard changed else {
+            try saveWallet(next, over: before)
+            return false
+        }
+        let today = Day.text(.now)
+        let draft = Draft(wallet: next, saved: saved, today: today)
+        try await save(draft, over: before, snapshot: snapshot, store: store, today: today, ids: [])
+        return true
+    }
+
+    private typealias Cards = [String: NSDictionary]
+
+    private func cards(_ bytes: Data?) throws -> Cards {
+        guard let bytes else { return [:] }
+        guard let wallet = try JSONSerialization.jsonObject(with: bytes) as? NSDictionary,
+              let rows = wallet["cards"] as? [NSDictionary] else { throw SpendFailure.corrupt }
+        var cards: Cards = [:]
+        for row in rows {
+            guard let id = row["id"] as? String, cards[id] == nil else { throw SpendFailure.corrupt }
+            cards[id] = row
+        }
+        return cards
+    }
+
+    private func preserved(_ undo: String, from old: Cards, to new: Cards) -> Bool {
+        guard let delta = try? JSONSerialization.jsonObject(with: Data(undo.utf8)) as? NSDictionary,
+              let id = delta["cardId"] as? String, let after = new[id] else { return false }
+        func same(_ owner: String, _ field: String, _ key: String) -> Bool {
+            guard let from = old[owner]?[field] as? NSDictionary, let to = new[owner]?[field] as? NSDictionary else { return false }
+            return (from[key] as? NSDictionary) == (to[key] as? NSDictionary)
+        }
+        if let mark = delta["enrolled"] as? String, (after["enrolled"] as? [String])?.contains(mark) != true { return false }
+        if let cap = delta["cap"] as? NSDictionary, let key = cap["key"] as? String, !same(id, "cap_usage", key) { return false }
+        for item in delta["milestones"] as? [NSDictionary] ?? [] {
+            guard let key = item["id"] as? String, same(id, "milestone_usage", key) else { return false }
+        }
+        for item in delta["credits"] as? [NSDictionary] ?? [] {
+            guard let owner = item["cardId"] as? String, let key = item["id"] as? String,
+                  same(owner, "credit_usage", key) else { return false }
+        }
+        return true
+    }
+
     private func writeWallet(_ next: Data?, over before: Data?) throws {
         try write(.wallet) {
             guard try wallet.read() == before else { throw SpendFailure.conflict }
@@ -164,6 +238,16 @@ import Foundation
     func waiting() throws -> [Tap] {
         guard let bytes = try files.read(.waiting) else { return [] }
         guard let taps = try? JSONDecoder().decode([Tap].self, from: bytes) else { throw SpendFailure.corrupt }
+        return taps
+    }
+
+    func pending(generation: Int?) throws -> [Tap] {
+        var taps = try waiting()
+        guard let generation else { throw SpendFailure.corrupt }
+        if taps.contains(where: { $0.generation == nil }) {
+            for i in taps.indices where taps[i].generation == nil { taps[i].generation = generation }
+            try files.replace(.waiting, with: JSONEncoder().encode(taps))
+        }
         return taps
     }
 
@@ -197,7 +281,7 @@ import Foundation
             let snapshot = try store.read()
             if snapshot.saved.noteClaims?[note.key] == note.claim {
                 let before = try wallet.read()
-                let draft = Draft(wallet: before, saved: snapshot.saved)
+                let draft = Draft(wallet: before, saved: snapshot.saved, today: Day.text(.now))
                 draft.saved.noteClaims?[note.key] = nil
                 try await save(draft, over: before, snapshot: snapshot, store: store, today: Day.text(.now),
                                ids: [], failedNote: FailedNote(key: note.key, claim: note.claim))
@@ -212,7 +296,7 @@ import Foundation
         try await access { before in
             let store = SpendStore(files: files, engine: engine, unlocked: unlocked)
             let snapshot = try store.read()
-            let draft = Draft(wallet: before, saved: snapshot.saved)
+            let draft = Draft(wallet: before, saved: snapshot.saved, today: today)
             var ids = Set<UUID>()
             if let intake {
                 ids.insert(intake.id)
@@ -237,7 +321,12 @@ import Foundation
         let restore = draft.restore
         let id = UUID()
         draft.saved.commitID = id
-        if restore != nil { draft.saved.restoreID = id }
+        if restore != nil {
+            draft.saved.restoreID = id
+            for i in draft.saved.entries.indices where draft.saved.entries[i].cardId != nil {
+                draft.saved.entries[i].invalidated = true
+            }
+        }
         try await draft.stage(over: snapshot.saved, store: store, today: today)
         let encoder = JSONEncoder()
         encoder.outputFormatting = .sortedKeys

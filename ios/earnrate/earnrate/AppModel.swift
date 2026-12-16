@@ -390,6 +390,15 @@ struct BillRequest: Equatable {
             elsewhereDay = Day.text(.now)
             phase = .ready(engine)
             #if DEBUG
+            if UserDefaults.standard.bool(forKey: "EarnrateSpendChecks") {
+                do {
+                    try await SpendStoreChecks.run()
+                    print("SpendStoreChecks passed")
+                } catch {
+                    preconditionFailure("SpendStoreChecks failed: \(error)")
+                }
+                return
+            }
             if let spec = UserDefaults.standard.string(forKey: "EarnrateTrip") { TripStore.shared.pretend(spec) }
             #endif
             TripStore.shared.dropIfOver()
@@ -507,6 +516,10 @@ struct BillRequest: Equatable {
         case "purchases":
             tab = .wallet
             walletPath = [.purchases]
+            if let taps = ["logged": "Target|12.34|Double Cash", "kind": "Zyxwv Qrst|20|Double Cash",
+                           "failed": "Whole Foods||Gold Card"][screenshotDetail ?? ""] {
+                Task { await debugLogPurchases(taps) }
+            }
         case "score":
             tab = .wallet
             walletPath = [.score]
@@ -971,8 +984,8 @@ struct BillRequest: Equatable {
         }
     }
 
-    func logPurchase(_ cardId: String, merchant: String, amount: Double, abroad: Bool, kind: String?, picked: String? = nil, draft: PurchaseCommit.Draft) async throws -> LoggedPurchase {
-        var fields: [String: Any] = ["cardId": cardId, "merchant": merchant, "amount": amount, "abroad": abroad]
+    func logPurchase(_ cardId: String, merchant: String, amount: Double, abroad: Bool, kind: String?, picked: String?, capturedDay: String, draft: PurchaseCommit.Draft) async throws -> LoggedPurchase {
+        var fields: [String: Any] = ["cardId": cardId, "merchant": merchant, "amount": amount, "abroad": abroad, "capturedDay": capturedDay, "today": draft.today]
         if let kind { fields["kind"] = kind }
         if let picked { fields["picked"] = picked }
         let sent = Sent(wallet: draft.wallet, spending: spending)
@@ -993,6 +1006,14 @@ struct BillRequest: Equatable {
         guard let result = try JSONSerialization.jsonObject(with: data) as? [String: Any],
               let next = result["wallet"], !(next is NSNull)
         else { throw SpendFailure.conflict }
+        if let delta = object as? [String: Any], delta["bonus"] is [String: Any] {
+            guard let card = delta["cardId"] as? String, let wallet = next as? [String: Any],
+                  let cards = wallet["cards"] as? [[String: Any]],
+                  let bonus = cards.first(where: { $0["id"] as? String == card })?["bonus"] as? [String: Any]
+            else { throw SpendFailure.conflict }
+            if bonus["met"] != nil, let target = bonus["spend"] as? Double,
+               let spent = bonus["spent"] as? Double, spent < target { throw SpendFailure.conflict }
+        }
         draft.wallet = try JSONSerialization.data(withJSONObject: next, options: [.sortedKeys])
     }
 
@@ -1002,8 +1023,10 @@ struct BillRequest: Equatable {
     }
 
     // Which saved card a card's name in Apple Wallet is, if only one fits.
-    func matchCard(_ name: String) async throws -> CardNameMatch {
-        try await request("matchCard", ["name": name], wallet: true)
+    func matchCard(_ name: String, draft: PurchaseCommit.Draft) async throws -> CardNameMatch {
+        let sent = Sent(wallet: draft.wallet, spending: spending)
+        let data = try await raw("matchCard", ["name": name], wallet: true, worker: false, sent: sent)
+        return try JSONDecoder().decode(CardNameMatch.self, from: data)
     }
 
     // Puts the wallet back as it was before a purchase was recorded.
@@ -1756,7 +1779,8 @@ struct BillRequest: Equatable {
                     return result["error"] as? String ?? "That didn't work."
                 }
                 let after = try Self.resultWallet(result)
-                try purchases.saveWallet(after, over: before)
+                let published = try await purchases.saveEdit(after, over: before, engine: purchaseEngine())
+                if published { return nil }
                 lastRecord = nil
                 walletCopyChanged()
                 try await refreshWallet()
