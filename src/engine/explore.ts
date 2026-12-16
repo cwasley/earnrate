@@ -8,6 +8,7 @@ import type { Cap, Card, Credit, PaymentMethod } from '../schema/card.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import type { Wallet, WalletCard } from '../schema/wallet.ts'
 import { creditCovers, creditPerYear, liveCredits } from './credits.ts'
+import { notBackdatedNote } from './dated-actions.ts'
 import { creditKind, perkOpen, perksAt } from './checkout.ts'
 import {
   catalogProtections,
@@ -43,7 +44,9 @@ import {
 import { membershipsUsed } from './setup.ts'
 import { optionName } from './rule-text.ts'
 import {
+  activationLine,
   amountUnknownText,
+  capitalize,
   billerFeeText,
   bookedAsText,
   bookedDirectText,
@@ -225,6 +228,7 @@ export type CreditPick = {
 }
 
 export type Exploration = {
+  filtered: boolean
   merchant: MerchantResolution
   categoryNote: string | null
   // A tax payment's headline for a pick and its note without the figure,
@@ -380,6 +384,20 @@ function requirementsFor(
   }
 }
 
+export function activationCondition(
+  catalog: Catalog,
+  card: Card,
+  id: string,
+  date: string,
+): string {
+  const issuer =
+    catalog.issuers.find((i) => i.id === card.issuer)?.name ?? card.issuer
+  const rule = card.rules.find((r) => r.id === id)
+  const line = activationLine(issuer, rule ?? {}, date)
+  const note = rule && notBackdatedNote(catalog, card, rule.rate)
+  return note ? `${line}. ${capitalize(note)}` : line
+}
+
 function conditionsText(
   catalog: Catalog,
   card: Card,
@@ -402,7 +420,7 @@ function conditionsText(
   }
   if (r.activation !== null)
     conditions.push(
-      `Activate its bonus with ${catalog.issuers.find((i) => i.id === card.issuer)?.name ?? card.issuer} first (free).`,
+      `${activationCondition(catalog, card, r.activation, today)}.`,
     )
   if (r.membership !== null)
     conditions.push(withYourText(catalog, r.membership))
@@ -487,6 +505,7 @@ export function exploreCards(
   if (categoryUnranked(catalog, merchant.category))
     return {
       merchant,
+      filtered: narrowsCards(options.filters),
       categoryNote: categoryNote(catalog, merchant.category),
       taxNet: null,
       credits: [],
@@ -655,6 +674,7 @@ export function exploreCards(
 
   return {
     merchant,
+    filtered: narrowsCards(options.filters),
     categoryNote: taxFee?.note ?? categoryNote(catalog, merchant.category),
     taxNet: taxFee?.net ?? null,
     credits: creditPicks(catalog, merchant, open, query.date, purchase.country),
@@ -692,7 +712,7 @@ export function exploreCards(
       ? {
           notes: [
             ...travelSiteNotes(catalog, merchant, open, bookedAs),
-            ...otherBookingNotes(open[0], others),
+            ...otherBookingNotes(catalog, open[0], others),
           ],
         }
       : {}),
@@ -726,6 +746,7 @@ function tieLeader(open: ExploreEntry[], others: OtherRanking[]): number {
 // earns more than the pick, or the best card earns another rate than the
 // headline's, so the lines never leave a kind to be read at the wrong rate.
 function otherBookingNotes(
+  catalog: Catalog,
   top: ExploreEntry | undefined,
   others: OtherRanking[],
 ): string[] {
@@ -748,6 +769,9 @@ function otherBookingNotes(
           other,
           card: shortCardName(lead.cardName),
           cardId: lead.cardId,
+          rule: catalog.cards
+            .find((c) => c.id === lead.cardId)
+            ?.rules.find((r) => r.id === lead.matchedRule),
           pct: lead.effectiveReturnPct,
         },
       ]

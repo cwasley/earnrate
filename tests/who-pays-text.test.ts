@@ -1,0 +1,403 @@
+import { expect, test } from 'vitest'
+import { loadCatalog } from '../src/data/load.ts'
+import { supportingQuote } from '../src/engine/quotes.ts'
+import type { Purchase } from '../src/engine/types.ts'
+import { whoPays } from '../src/engine/who-pays.ts'
+import { whoPaysView } from '../src/engine/who-pays-text.ts'
+import { resolvePlace } from '../src/merchants/resolve.ts'
+import { WalletSchema, type Wallet } from '../src/schema/wallet.ts'
+
+const catalog = await loadCatalog()
+const today = '2026-12-08'
+const savor = 'capital-one-savor'
+const active = 'wells-fargo-active-cash'
+const blue = 'amex-blue-cash-preferred'
+const preferred = 'chase-sapphire-preferred'
+
+function compare(
+  merchant: string,
+  local: Wallet | string[],
+  other: string[] = [active],
+  options: Partial<Purchase> = {},
+  role: 'guest' | 'saved' = 'guest',
+  travelSites = false,
+) {
+  const purchase = {
+    merchant,
+    date: today,
+    amount: 80,
+    country: 'US',
+    channel: null,
+    ...options,
+  }
+  const bill = {
+    purchase,
+    merchant: resolvePlace(catalog, merchant, purchase.channel),
+    travelSites,
+  }
+  const result = whoPays(catalog, bill, local, other, today)
+  const before = structuredClone({ bill, result })
+  const view = whoPaysView(catalog, bill, result, role)
+  expect({ bill, result }).toEqual(before)
+  expect(view.disclosure).toMatchObject({
+    title: 'How this is worked out',
+    expanded: false,
+  })
+  for (const row of view.rows) {
+    for (const part of [row.owner, row.product, row.rule, row.figure])
+      expect(row.spoken).toContain(part)
+  }
+  for (const part of [
+    view.headline,
+    view.difference,
+    ...view.rows.map((r) => r.spoken),
+    ...view.conditions,
+    ...view.protections,
+  ])
+    if (part) expect(view.spoken).toContain(part)
+  if (result.outcome === 'undecided') {
+    expect(view.headline).not.toMatch(/\bpay[s]?\b|Either of you/)
+    expect(view.difference).toBeNull()
+  }
+  expect(JSON.stringify(view)).not.toMatch(
+    /−|-(?:\$|\d+(?:\.\d+)?%)|base_rate|us-supermarkets|q4-2026-dining|PRIVATE|Invalid Date|undefined|NaN/,
+  )
+  for (const row of result.rows)
+    if (row.pick) expect(JSON.stringify(view)).not.toContain(row.pick.cardId)
+  return { bill, result, view }
+}
+
+test.each(['guest', 'saved'] as const)(
+  'the %s comparison gives both sides of dinner',
+  (role) => {
+    const owner = role === 'guest' ? 'Friend' : 'Partner'
+    const { view } = compare('Dining', [active], [savor], {}, role)
+    expect(view.headline).toBe(owner + ' pays')
+    expect(view.rows).toMatchObject([
+      {
+        owner: 'You',
+        product: 'Wells Fargo Active Cash',
+        rule: 'Base rate',
+        figure: '$1.60',
+      },
+      {
+        owner,
+        product: 'Capital One Savor',
+        rule: 'Restaurants and bakeries',
+        figure: '$2.40',
+      },
+    ])
+    expect(view.difference).toBe('$0.80 more in rewards')
+    expect(view.conditions).toEqual([])
+    const rates = compare(
+      'Dining',
+      [savor],
+      [active],
+      { amount: null },
+      role,
+    ).view
+    expect(rates.headline).toBe('You pay')
+    expect(rates.rows.map((r) => r.figure)).toEqual(['3%', '2%'])
+    expect(rates.difference).toBeNull()
+  },
+)
+
+test('identical products keep separate owners and rates beyond two decimals', () => {
+  const wallet = WalletSchema.parse({
+    cards: [{ id: active }],
+    valuations: { cash: 1.0005 },
+  })
+  const { view } = compare('Dining', wallet, [active], { amount: null })
+  expect(view.rows.map((r) => [r.owner, r.figure])).toEqual([
+    ['You', '2.001%'],
+    ['Friend', '2%'],
+  ])
+  expect(view.headline).toBe('You pay')
+  for (const tie of [
+    compare('Dining', [active]),
+    compare('Dining', [savor], [active], { amount: 0.01 }),
+  ]) {
+    expect(tie.view.headline).toBe('Either of you')
+    expect(tie.view.difference).toBeNull()
+  }
+})
+
+test('one side, empty lists, invalid cards and an invalid bill cannot produce a verdict', () => {
+  for (const local of [[], ['missing-product'], ['amazon-store-card']]) {
+    const { view } = compare('Dining', local)
+    expect(view.rows.map((r) => r.owner)).toEqual(['Friend'])
+    expect(view.spoken).not.toMatch(/refused|not accepted|doesn't take/i)
+  }
+  expect(compare('Dining', [], []).view.rows).toEqual([])
+  expect(
+    compare('Dining', [active], [savor], { date: 'bad' }).view.rows,
+  ).toEqual([])
+  const { view } = compare('Costco in store', [blue])
+  expect(view.spoken).toContain('Costco takes only Visa in-store.')
+  expect(view.disclosure.lines.join(' ')).toContain('Blue Cash Preferred')
+  const brand = compare('Dining', ['capital-one-rei-co-op-mastercard']).view
+  expect(brand.rows).toHaveLength(1)
+  expect(brand.spoken).toContain('REI only')
+})
+
+test('note-only and guessed answers keep the right kind of confidence', () => {
+  const { result, view } = compare('rent', [active])
+  expect(view.rows).toEqual([])
+  expect(view.conditions).toEqual([result.rows[0].recommendation?.categoryNote])
+  expect(view.disclosure.confidence).toBe(
+    'High confidence in the category match.',
+  )
+  const guess = compare('Unlisted cafe xyz', [savor]).view
+  expect(guess.spoken).toMatch(/kind of place|category/i)
+  expect(guess.disclosure.confidence).toBe(
+    'Low confidence in the recommendation.',
+  )
+  expect(guess.spoken).not.toMatch(/confidence/i)
+})
+
+test('cap reversal and a different card at the floor stay conditional', () => {
+  const { view } = compare('Kroger', [active], [blue])
+  expect(view.headline).toBe('Check the cap')
+  expect(view.rows[1]?.figure).toBe('Up to $4.80')
+  expect(view.spoken).toContain('$0.80')
+  expect(view.spoken).toContain('Friend')
+  expect(view.disclosure.lines.join(' ')).toContain('$6,000')
+  expect(view.disclosure.confidence).toMatch(/^Medium/)
+  const alt = compare('Kroger', [
+    blue,
+    'amex-blue-cash-everyday',
+    'capital-one-quicksilver',
+  ]).view
+  expect(alt.spoken).toMatch(/Quicksilver.*\$1\.20/)
+  expect(alt.spoken).toContain('Blue Cash Everyday')
+  const uncertain = compare('Kroger', [blue, 'amex-gold']).view
+  expect(uncertain.spoken).not.toMatch(/\$4\.80|\$0\.80|up to/i)
+  expect(uncertain.spoken).toMatch(/point value/i)
+  const after = compare('Kroger', [blue, 'citi-custom-cash']).view
+  expect(after.spoken).toMatch(/Custom Cash.*categor/i)
+  expect(after.spoken).not.toContain('$0.80')
+})
+
+test('unknown activation and choice show the ordinary rate and visible risk', () => {
+  const activation = compare('Dining', [active], ['chase-freedom-flex'], {
+    amount: null,
+  }).view
+  expect(activation.rows[1]?.figure).toBe('3%')
+  expect(activation.spoken).toMatch(/activat.*Dec 14, 2026/i)
+  const choice = compare('Dining', [
+    'bank-of-america-customized-cash-rewards',
+  ]).view
+  expect(choice.spoken).toMatch(/categor.*restaurant|dining/i)
+  expect(choice.spoken).toMatch(/first year/i)
+})
+
+test('personal exceptions offer Your cards without leaking spending, balances or custom names', () => {
+  const local = WalletSchema.parse({
+    cards: [
+      {
+        id: active,
+        checkout_label: 'PRIVATE',
+        bonus: { opened: '2026-10-01', spent: 423 },
+      },
+    ],
+  })
+  const { view } = compare('Dining', local, [savor])
+  expect(view.yourCards).toBe('Your cards')
+  expect(view.spoken).toContain('Your cards')
+  expect(JSON.stringify(view)).not.toMatch(/423|\$77|Oct 1/)
+  const credit = WalletSchema.parse({
+    valuations: { MR: 1 },
+    cards: [
+      {
+        id: 'amex-platinum',
+        enrolled: ['lululemon'],
+        credit_usage: { lululemon: { period: '2026-Q4', used: 52.49 } },
+      },
+    ],
+  })
+  const ready = compare('Lululemon', credit).view
+  expect(ready.spoken).toContain('Your cards')
+  expect(JSON.stringify(ready)).not.toMatch(/52\.49|22\.51/)
+  const partial = WalletSchema.parse({
+    cards: [
+      {
+        id: blue,
+        cap_usage: { 'us-supermarkets': { period: '2026', spent: 5960 } },
+      },
+    ],
+  })
+  expect(JSON.stringify(compare('Kroger', partial).view)).not.toMatch(
+    /5,960|\$40\b/,
+  )
+})
+
+test('protection stays separate and tax notes keep the processor terms without checkout labels', () => {
+  const wallet = WalletSchema.parse({
+    cards: [{ id: active, checkout_label: 'PRIVATE' }],
+  })
+  const phone = compare('Verizon', wallet, ['citi-double-cash']).view
+  expect(phone.headline).toBe('Either of you')
+  expect(phone.protections.join(' ')).toContain('cell phone protection')
+  const { view, result } = compare(
+    'taxes',
+    wallet,
+    ['capital-one-spark-cash-plus'],
+    { amount: 1000 },
+  )
+  expect(view.rows.map((r) => r.figure)).toEqual(
+    result.taxNet?.map((t) => t?.headline),
+  )
+  expect(view.spoken).toContain(result.taxNet?.[1]?.note)
+  expect(view.spoken).toContain('Wells Fargo Active Cash')
+})
+
+test('foreign costs, payment methods and booking restrictions survive speech', () => {
+  for (const amount of [80, null]) {
+    const { view } = compare('Chipotle', [active], [savor], {
+      amount,
+      country: 'FR',
+    })
+    expect(view.rows[0]?.figure).toBe(amount ? 'Costs $0.80' : 'Costs 1%')
+    expect(view.spoken).toContain('3% foreign transaction fee')
+    expect(view.difference).toBe(amount ? '$3.20 more after fees' : null)
+  }
+  const apple = WalletSchema.parse({
+    cards: [{ id: 'apple-card', checkout_label: 'PRIVATE' }],
+  })
+  expect(compare('Dining', apple).view.spoken).toContain('Apple Pay')
+  expect(
+    compare('Etsy.com', ['paypal-cashback-mastercard'], [active], {
+      payment: 'paypal',
+    }).view.spoken,
+  ).toContain('PayPal')
+  const sites = compare(
+    'hotels',
+    [preferred],
+    ['capital-one-venture-x'],
+    {},
+    'saved',
+    true,
+  ).view
+  expect(sites.spoken).toMatch(/prepaid hotels booked through Chase Travel/i)
+  expect(sites.spoken).toContain('Capital One Travel')
+  expect(
+    compare('Hilton', [preferred], [active], {}, 'guest', true).view.spoken,
+  ).toMatch(/direct.*Chase Travel/i)
+})
+
+test('disclosure uses the matched and base quotes, merchant context and original date', () => {
+  const { view, bill, result } = compare('Chipotle', [savor], [active], {
+    date: '2026-12-01',
+  })
+  const text = view.disclosure.lines.join(' ')
+  expect(text).toMatch(/Dec 1, 2026/)
+  expect(text).toContain('Chipotle')
+  expect(text).toMatch(/merchant/i)
+  for (const row of result.rows) {
+    const card = catalog.cards.find((c) => c.id === row.pick?.cardId)
+    if (!card) throw new Error('Expected the recommended card in the catalog')
+    const source = supportingQuote(
+      catalog,
+      card,
+      row.pick?.matchedRule ?? 'base_rate',
+      bill.merchant,
+    )
+    expect(source).toBeTruthy()
+    expect(text).toContain(source?.quote)
+    expect(view.spoken).not.toContain(source?.quote)
+  }
+  const noEvidence = {
+    ...catalog,
+    cards: catalog.cards.map((c) => ({ ...c, evidence: [] })),
+  }
+  const without = whoPaysView(noEvidence, bill, result, 'guest')
+  expect(without.disclosure.lines.join(' ')).not.toContain('“')
+  const points = compare('hotels', [preferred]).view
+  expect(points.disclosure.lines.join(' ')).toMatch(
+    /1¢.*Chase Ultimate Rewards/,
+  )
+})
+
+test('a checkout label that also appears in the fee wording cannot corrupt the terms', () => {
+  const label = WalletSchema.parse({
+    cards: [{ id: active, checkout_label: 'a' }],
+  })
+  const actual = compare('taxes', label).view
+  const expected = compare('taxes', [active]).view
+  expect(actual.spoken).toBe(expected.spoken)
+})
+
+test('a fee-avoiding pick abroad still names the only place its rewards can be used', () => {
+  const { view } = compare(
+    'Dining',
+    ['capital-one-rei-co-op-mastercard', active],
+    [savor],
+    { country: 'FR' },
+  )
+  expect(view.rows[0]?.figure).toBe('1.5% · REI only')
+  expect(view.spoken).toMatch(/spendable only at REI/i)
+})
+
+test('private labels cannot replace the other owner’s settings or the merchant assumption', () => {
+  const wallet = WalletSchema.parse({
+    cards: [{ id: active, checkout_label: 'a' }],
+  })
+  const { view } = compare('Chipotle', wallet, [])
+  expect(view.disclosure.lines.join(' ')).toContain('Chipotle')
+})
+
+test.each([
+  ['usbank-smartly', 'usbank-smartly-100'],
+  ['bank-of-america-unlimited-cash-rewards', 'bofa-rewards-premier'],
+])(
+  '%s keeps saved account tiers and qualifying balances out of the explanation',
+  (id, membership) => {
+    const wallet = WalletSchema.parse({
+      cards: [{ id }],
+      memberships: [membership],
+    })
+    const { view } = compare('Dining', wallet, [id])
+    expect(view.spoken).toMatch(/membership/i)
+    expect(JSON.stringify(view)).not.toMatch(
+      /tier|100,000|Premier|qualifying balance/i,
+    )
+  },
+)
+
+test('an introductory bonus and cap apply together without disclosing the account opening date', () => {
+  const wallet = WalletSchema.parse({
+    cards: [
+      {
+        id: 'discover-it-cash-back',
+        opened: '2026-11-01',
+        activated: ['q4-2026-restaurants'],
+        cap_usage: {
+          'five-percent-quarterly': { period: '2026-Q4', spent: 0 },
+        },
+      },
+    ],
+  })
+  const { view } = compare('Dining', wallet)
+  const text = view.disclosure.lines.join(' ')
+  expect(text).toMatch(/introductory rate.*10%/)
+  expect(text).not.toMatch(/Nov 1|Oct 31/)
+})
+
+test('rental protection includes limits even with a checkout label', () => {
+  const wallet = WalletSchema.parse({
+    cards: [{ id: preferred, checkout_label: 'PRIVATE' }],
+  })
+  expect(compare('Hertz', wallet).view.spoken).toContain('New York residents')
+})
+
+test('tax net estimates are conditional on unknown cap room', () => {
+  const { view, result } = compare(
+    'taxes',
+    ['amex-blue-business-cash'],
+    [active],
+    { amount: 1000 },
+  )
+  expect(view.rows[0]?.figure).toContain(result.taxNet?.[0]?.headline)
+  expect(view.rows[0]?.figure).toContain('cap room')
+  expect(view.conditions.join(' ')).toContain(result.taxNet?.[0]?.note)
+})

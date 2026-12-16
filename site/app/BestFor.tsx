@@ -12,7 +12,6 @@ import {
 } from '../../src/engine/explore.ts'
 import { localToday } from '../../src/engine/periods.ts'
 import { siteCreditLines } from '../../src/engine/travel-sites.ts'
-import { shortReason } from '../../src/engine/short-reason.ts'
 import { walletProblems } from '../../src/data/integrity.ts'
 import type { MerchantResolution } from '../../src/engine/types.ts'
 import type { Wallet } from '../../src/schema/wallet.ts'
@@ -63,7 +62,7 @@ import { CardArt } from './CardArt.tsx'
 import { track } from './track.ts'
 import { SearchInput } from './SearchInput.tsx'
 import { Suggestions } from './Suggestions.tsx'
-import { searchNames, suggestionsFor } from './suggest.ts'
+import { searchNames, storeSearchPills } from './suggest.ts'
 import { debouncer } from './debounce.ts'
 import { PlaceKinds, tapKindNotice } from './PlaceKinds.tsx'
 import { kindCategory } from './place-kinds.ts'
@@ -76,6 +75,7 @@ import { Protections } from './Protections.tsx'
 import {
   answerPage,
   answeredAbroad,
+  answerReason,
   foldedAssumptions,
   underHeading,
   type AnswerPage,
@@ -92,7 +92,7 @@ const QUICK = EVERYDAY_PURCHASES.map((item) => ({
 const EVERY_AT = 3
 const EVERY_CHIP = (
   <a class="chip" role="listitem" href="/best/">
-    Every store and category
+    Everywhere
   </a>
 )
 
@@ -165,6 +165,7 @@ function CardRow({
   notes?: string[]
 }) {
   const card = cards.get(entry.cardId)
+  const reason = card ? answerReason(catalog, card, entry, localToday()) : null
   const upgrade = membershipUpgrade(entry.withMembership)
   const siteCredit =
     card && entry.through
@@ -201,11 +202,7 @@ function CardRow({
           )}
         </span>
       </div>
-      {card ? (
-        <p class="muted small">
-          {shortReason(catalog, card, entry, localToday())}
-        </p>
-      ) : null}
+      {reason ? <p class="muted small">{reason}</p> : null}
       {(() => {
         // A rotating or promotional rate says when it ends, as the static
         // pages do.
@@ -590,7 +587,7 @@ export function BestFor({
     if (show) setShownCount((n) => n + 1)
   }
   const suggested = useMemo(
-    () => (text === query ? [] : suggestionsFor(text, SUGGESTIONS)),
+    () => storeSearchPills(catalog, text, query, SUGGESTIONS, NAMES),
     [text, query],
   )
 
@@ -661,8 +658,14 @@ export function BestFor({
               />
               <button type="submit">Go</button>
             </form>
-            {suggested.length > 0 ? (
+            {suggested && suggested.length > 0 ? (
               <Suggestions names={suggested} onPick={(name) => ask(name)} />
+            ) : suggested ? (
+              text !== query ? (
+                <p class="muted" role="status">
+                  No store or category matches “{text.trim()}”.
+                </p>
+              ) : null
             ) : (
               <div class="chips" role="list">
                 {QUICK.map((q, i) => (

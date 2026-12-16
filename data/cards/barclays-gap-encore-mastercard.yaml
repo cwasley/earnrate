@@ -9,13 +9,18 @@ verified_by: claude
 source_urls:
   - https://www.gap.com/customer-service/encore-program?cid=1099008
   - https://www.gap.com/customer-service/encore-program-credit-card-faq?cid=1099006
+  # Barclays' pricing supplement for the Gap co-brand card (its Cardmember
+  # Agreements page lists it as "GAP Cobrand", beside "GAP Private Label" for
+  # the store card). One table: it doesn't split World and World Elite.
+  - https://cards.barclaycardus.com/banking/cardmember-agreement/gap-cobrand/general-account-pricing-information/
 # Formerly the Gap Good Rewards Mastercard; Gap renamed its program Encore
 # and says nothing changes for Good Rewards cardholders. Also issued with
 # Old Navy, Banana Republic and Athleta branding. Gap-brand rates are the
 # card's own share: every Encore member earns 5 points per dollar there
 # however they pay.
 base_rate: 5
-foreign_transaction_fee: null
+annual_fee: 0
+foreign_transaction_fee: 3
 rules:
   - id: gap-brands
     match:
@@ -40,7 +45,6 @@ rules:
       not_earning: [amazon, target, walmart]
 rates_note: 'At Gap, Old Navy, Banana Republic and Athleta, these rates are what the card adds on top of the 5 points per dollar every Encore member earns paying any way: a cardmember earns 25 points per dollar there in all.'
 todo:
-  - "Annual fee and foreign transaction fee not on file: they're in Barclays' rates table, which couldn't be read from here on 2026-12-13 (gap.barclaysus.com and barclaycardus.com refused the read), and Gap's pages don't state either."
   - "Not modeled: World and World Elite Mastercard cardmembers earn 10 points per dollar everywhere else Mastercard is accepted instead of 5. Which version someone gets isn't something earnrate can know."
   - "Not modeled: the 20% discount on the first purchase with a new account (code expires 14 days after opening; the new card must be the only payment), since the welcome offer can't hold a percent discount."
   - "Gap's pages say the card works at Gap Factory and Banana Republic Factory and that cardmembers earn 25 points at any of Gap's brands, but the earning line names only Gap, Banana Republic, Old Navy and Athleta. The factory stores are counted with the brands here."
@@ -78,3 +82,9 @@ evidence:
   - rule: apparel.not_earning
     url: https://www.gap.com/customer-service/encore-program-credit-card-faq?cid=1099006
     quote: 'which excludes purchases at wholesale clubs, Amazon, Target®, and Walmart®.'
+  - rule: annual_fee
+    url: https://cards.barclaycardus.com/banking/cardmember-agreement/gap-cobrand/general-account-pricing-information/
+    quote: 'Annual Fee $0'
+  - rule: foreign_transaction_fee
+    url: https://cards.barclaycardus.com/banking/cardmember-agreement/gap-cobrand/general-account-pricing-information/
+    quote: 'Foreign Transaction 3% of each transaction in U.S. dollars.'

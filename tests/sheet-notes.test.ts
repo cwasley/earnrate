@@ -4,6 +4,7 @@ import { describe, expect, test } from 'vitest'
 import { loadCatalog } from '../src/data/load.ts'
 import { cheatSheet } from '../src/engine/cheat-sheet.ts'
 import { WalletSchema } from '../src/schema/wallet.ts'
+import { sheetNote } from '../site/app/return-text.ts'
 import { sheetMembershipNotes } from '../site/app/sheet-notes.ts'
 import { TODAY } from './golden/fixtures.ts'
 import { ROOT } from './helpers.ts'
@@ -85,5 +86,40 @@ describe("My wallet's cheat sheet membership line", () => {
     )
     const css = readFileSync(path.join(ROOT, 'site/app/app.css'), 'utf8')
     expect(css).toMatch(/^\.sheet-notes p \+ p \{\s*margin-top: [1-8]px;\s*\}/m)
+  })
+})
+
+describe('booking notes on the wallet and received sheets', () => {
+  const rows = cheatSheet(
+    catalog,
+    ofCards(['amex-gold', 'citi-double-cash']),
+    TODAY,
+  ).rows
+  const flight = rows.find((row) => row.label === 'Flights & travel')
+  test('only a travel pick without a portal says booked direct', () => {
+    expect(rows.filter((row) => sheetNote(row) === 'Booked direct.')).toEqual([
+      flight,
+    ])
+    const hotel = rows.find((row) => row.label === 'Hotels')
+    if (!hotel) throw new Error('Missing hotel row')
+    expect(sheetNote(hotel)).toBe(
+      'Only for prepaid hotels booked through Amex Travel.',
+    )
+  })
+  test('keeps existing warnings once, skips missing picks and preserves the cost exception', () => {
+    if (!flight) throw new Error('Missing flight row')
+    for (const note of [
+      'Cap nearly used.',
+      'Booked direct. Cap nearly used.',
+    ]) {
+      expect(sheetNote({ ...flight, note })).toBe(
+        'Booked direct. Cap nearly used.',
+      )
+    }
+    expect(sheetNote({ ...flight, cardId: null })).toBeNull()
+    expect(sheetNote({ ...flight, effectiveReturnPct: null })).toBeNull()
+    expect(
+      sheetNote({ ...flight, effectiveReturnPct: -1, note: 'Costs 1%.' }),
+    ).toBeNull()
   })
 })

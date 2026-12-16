@@ -198,6 +198,25 @@ describe("Rate my wallet's credit answers", () => {
     expect(offline.log.writes).toEqual([])
   })
 
+  test('a synced picker removal expects a plain card and keeps its copy on refusal', async () => {
+    const id = 'amex-gold'
+    const wallet = saved(id, [], [])
+    const { deps, log } = harness(wallet, true)
+    deps.send = (op) => {
+      log.sent.push(op)
+      return Promise.resolve({ kind: 'refused', error: 'Refresh' })
+    }
+    expect(await removeCard(deps, id)).toEqual({
+      ok: false,
+      error: 'Refresh',
+      wallet,
+    })
+    expect(log.sent).toEqual([
+      { tool: 'remove_card', input: { cardId: id, expectedBonus: null } },
+    ])
+    expect(log.writes).toEqual([])
+  })
+
   test("the saved wallet's answers save through the wallet-change rules, as My wallet's Settings sends them", async () => {
     const wallet = saved()
     const held = wallet.cards[0]

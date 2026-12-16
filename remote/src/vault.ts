@@ -262,10 +262,9 @@ export class WalletVault {
 
   addCard(
     walletKey: string,
-    input: CardInput,
-    today: string,
+    ...args: Parameters<JsonWalletStore['addCard']>
   ): Promise<SetupResult> {
-    return this.change(walletKey, (s) => s.addCard(input, today))
+    return this.change(walletKey, (s) => s.addCard(...args))
   }
 
   updateCard(
@@ -278,10 +277,9 @@ export class WalletVault {
 
   removeCard(
     walletKey: string,
-    cardId: string,
-    keep: { today: string } | null = null,
+    ...args: Parameters<JsonWalletStore['removeCard']>
   ): Promise<SetupResult> {
-    return this.change(walletKey, (s) => s.removeCard(cardId, keep))
+    return this.change(walletKey, (s) => s.removeCard(...args))
   }
 
   setPastCards(

@@ -318,7 +318,10 @@ describe('repeat-bonus review fixes', () => {
     )
     expect(remove).toEqual({
       tool: 'remove_card',
-      input: { cardId: 'capital-one-savor' },
+      input: {
+        cardId: 'capital-one-savor',
+        expectedBonus: wallet.cards[0]?.bonus,
+      },
     })
     expect(keep).toEqual({
       tool: 'set_card_history',

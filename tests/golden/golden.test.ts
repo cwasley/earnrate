@@ -1716,6 +1716,10 @@ describe('#30 how a purchase is paid', () => {
   goldenTest(
     '#30d Apple Card: 3% at Apple however it is paid, 3% at Nike and Walgreens only with Apple Pay',
     () => {
+      expect(rateAt(APPLE, 'APPLE.COM/BILL', { payment: 'card' }).rate).toBe(3)
+      expect(
+        rateAt(APPLE, 'Apple App Store', { payment: 'apple-pay' }).rate,
+      ).toBe(3)
       expect(rateAt(APPLE, 'Apple Store').rate).toBe(3)
       expect(rateAt(APPLE, 'Apple Store', { payment: 'card' }).rate).toBe(3)
       expect(rateAt(APPLE, 'Nike', { payment: 'apple-pay' }).rate).toBe(3)
@@ -6809,7 +6813,7 @@ describe('#54 a brand or kind booked through a travel site, and a bare travel si
       const r = answer(nine, 'Capital One Travel')
       expect(r.assumptions).toContain('Assumes a hotel booking.')
       expect(r.notes).toContain(
-        'If you book flights, activities or anything else through Capital One Travel, Sapphire Preferred earns 2%.',
+        "For flights, activities or anything else through Capital One Travel, Sapphire Preferred's general travel rate is worth 2% here if the site accepts the card and bills the purchase as travel.",
       )
       expect(r.notes.join(' ')).not.toMatch(/hotels through Capital One Travel/)
     },

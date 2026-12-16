@@ -11,6 +11,7 @@ import {
   walletCopy,
 } from '../ios/engine/entry.ts'
 import { TYPICAL_MONTHLY_SPEND } from '../src/engine/simulate.ts'
+import { addToWallet } from '../src/engine/wallet-change.ts'
 import type { Catalog } from '../src/schema/catalog.ts'
 import type { Wallet } from '../src/schema/wallet.ts'
 import { ROOT } from './helpers.ts'
@@ -668,6 +669,35 @@ describe('the offer after a reinstall', () => {
 })
 
 describe('restoring', () => {
+  test.each([{ points: 32100 }, { dollars: 325.75 }])(
+    'keeps the exact personal offer %j in a format 1 copy',
+    (reward) => {
+      const bonus = {
+        opened: '2026-10-15',
+        by: '2027-01-31',
+        spend: 2100,
+        spent: 2175.25,
+        met: '2026-11',
+        ...reward,
+      }
+      const added = addToWallet(
+        catalog,
+        null,
+        { id: 'amex-gold', bonus, bonusReceived: '2026-12' },
+        today,
+      )
+      if (!added.ok) throw new Error(added.error)
+      const copy = written({ wallet: added.wallet })
+      const file = JSON.parse(copy) as { format: number; wallet: Wallet }
+      expect(file.format).toBe(1)
+      expect(file.wallet.cards[0]?.bonus).toStrictEqual(bonus)
+      const restored = applyRestore({ copy, mode: 'restore', today })
+      if (!restored.ok) throw new Error(restored.error)
+      expect(restored.wallet?.cards[0]?.bonus).toStrictEqual(bonus)
+      expect(restored.wallet?.cards[0]?.bonus_received).toBe('2026-12')
+    },
+  )
+
   test('Restore brings back the wallet as it was saved, with My spending, Bills and "Compared with"', () => {
     const saved = dated(example)
     const copy = written({

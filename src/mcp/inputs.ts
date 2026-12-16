@@ -8,7 +8,12 @@ import { PaymentMethod } from '../schema/card.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import { IsoDate, YearMonth } from '../schema/common.ts'
 import { COUNTRY_CODE } from '../schema/common.ts'
-import type { Wallet, WalletCard } from '../schema/wallet.ts'
+import {
+  WelcomeDollarsInput,
+  WelcomePointsInput,
+  type Wallet,
+  type WalletCard,
+} from '../schema/wallet.ts'
 
 // "compare_welcome_offers doesn't take `only`. It takes: cards, compare, …"
 export const unknownParamsText = (
@@ -199,7 +204,9 @@ const cardFields = {
       .number()
       .nonnegative()
       .optional()
-      .describe('Dollars already spent toward the bonus. Default 0.'),
+      .describe(
+        'Dollars already spent toward the bonus. Defaults to saved progress or 0.',
+      ),
     spend: z
       .number()
       .positive()
@@ -209,6 +216,12 @@ const cardFields = {
       ),
     by: IsoDate.optional().describe(
       'The deadline, YYYY-MM-DD, for an offer that differs from the published one (the published one is used otherwise).',
+    ),
+    points: WelcomePointsInput.optional().describe(
+      "The user's welcome reward in whole points or miles.",
+    ),
+    dollars: WelcomeDollarsInput.optional().describe(
+      'Cash back in dollars to the nearest cent. It can pool into points. Fixed statement credits are unsupported. Mutually exclusive with points.',
     ),
     met: MonthInput.optional().describe(
       'The month the spending was reached, YYYY-MM, as the user gives it; recorded purchases set it.',

@@ -2,11 +2,39 @@
 
 Every change to card rules, merchants, categories or currencies under `data/`. Bump `data/VERSION` (`YYYY.MM.DD`, plus `.N` for a second release on the same day) and add a section here in the same commit, with the same release's entries in `data/changes.yaml` (the structured record, each change tagged by cause). Each row cites the issuer page the new value came from.
 
-## 2026.12.14.8
+## 2026.12.15.4
 
 Ten travel credits are tagged in `data/perks.yaml` (`trip_credits`) with the kinds of booking each pays on, for the iPhone app's trip page (`src/engine/trip.ts`): hotels for Sapphire Preferred (`chase-sapphire-preferred`, `chase-travel-hotels`), Strata Premier (`citi-strata-premier`, `annual-hotel-benefit`), Strata Elite (`citi-strata-elite`, `hotel`), Bilt Obsidian and Bilt Palladium (`bilt-obsidian`, `bilt-palladium`, `hotel-credit`); any travel for Sapphire Reserve (`chase-sapphire-reserve`, `travel`), Venture X (`capital-one-venture-x`, `capital-one-travel`) and Venture X Business (`capital-one-venture-x-business`, `capital-one-business-travel`); flights for Hilton Honors Aspire (`amex-hilton-honors-aspire`, `flight-credit`) and Autograph Journey (`wells-fargo-autograph-journey`, `airline-credit`). Each kind is named in the quotes already on file for that credit, from the bank's own pages, and the credit's own match covers it (a new integrity check). No new quote, amount, rate or answer.
 
 Amex Gold (`amex-gold`) and Amex Platinum (`amex-platinum`): each card's Uber Cash credit (`uber-cash`) is tagged in `data/perks.yaml` (`trip_credits`) for the iPhone app's trip page as paying on rides and dining in the U.S. only, so a U.S. trip lists the Uber Cash left this month and a trip abroad doesn't. The U.S.-only limit is the terms-page quote added in 2026.12.14.5 ("The Amex Benefit may only be used in the United States."), and the card pages say the same ("You can use your Uber Cash on orders and rides with Uber in the U.S." on Gold's, "to use on rides and orders in the U.S." on Platinum's). The kinds are named by the stores in the quotes already on file ("the Uber, Uber Eats and/or Postmates apps"), which the integrity check now accepts. No amount, period, rate or other answer changes.
+
+## 2026.12.15.3
+
+The **Gap Encore Mastercard** (`barclays-gap-encore-mastercard`) annual fee and foreign transaction fee are on file: no annual fee, and 3% abroad. Barclays' pricing supplement for the Gap co-brand card states both, in its Fees table: "Annual Fee $0" and "Foreign Transaction 3% of each transaction in U.S. dollars." ([pricing supplement](https://cards.barclaycardus.com/banking/cardmember-agreement/gap-cobrand/general-account-pricing-information/), terms as of the quarter that ended 09/30/2026, read 2026-12-15). Barclays' Cardmember Agreements page lists it as "GAP Cobrand", apart from "GAP Private Label", the store card, whose table gives no foreign transaction fee ("Not Applicable"). The table doesn't split World and World Elite Mastercard accounts. The page is now one of the card's sources. Answers abroad now use the verified 3% fee in place of the same assumed fee, and card search says "no annual fee".
+
+## 2026.12.15.2
+
+The **MyLowe's Rewards Credit Card** (`mylowes-rewards-credit-card`) quote from [Lowe's credit center](https://www.lowes.com/l/Credit) was the alt text of a card picture, which the source check doesn't read. It's now quoted from the page's offer details: "5% offer applies to eligible US Lowe’s store and Lowes.com purchase or order after all other applicable discounts" (read in a browser on 2026-12-15). Same 5% off; no answer changes.
+
+## 2026.12.15.1
+
+- Apple Services (`apple-services`) covers APPLE.COM/BILL, the App Store, iCloud, iTunes and Apple One under `other`. Apple Store and apple.com remain electronics. [Apple Card](https://www.apple.com/apple-card/) earns 3% at both.
+- Joe & The Juice counts as a restaurant (`dining`) instead of fast food.
+- dbrand and Nomad Goods count as online retail. Both can also post as electronics.
+
+## 2026.12.15
+
+Twelve stores earnrate took for unknown stores are now known by name, and two names find stores it already knows. Answers had ranked cards for each as "other", so a card's bonus there never showed.
+
+- Software and cloud services (`software`), like Amazon Web Services: Cloudflare (`cloudflare`), Namecheap (`namecheap`) and Replicate (`replicate`).
+- Electronics: B&H Photo (`bh-photo`, also "B&H"), and dbrand (`dbrand`) and Nomad Goods (`nomad-goods`), which sell phone cases and accessories online and say they may not count as an electronics store. Bare "Nomad" isn't a name for Nomad Goods, since it also starts other names, such as the NoMad hotels.
+- Clothing: Bonobos (`bonobos`) and Dansko (`dansko`).
+- Online shopping: TikTok Shop (`tiktok-shop`). Bare "TikTok" isn't a name for it, since TikTok also sells ads.
+- Fast food: Joe & The Juice (`joe-and-the-juice`), as Starbucks is.
+- Entertainment: Eventbrite (`eventbrite`), as Ticketmaster is.
+- Government services: the California DMV (`california-dmv`, also "CA DMV"). Bare "DMV" already found the category.
+
+"Tesla Supercharging" finds Tesla Supercharger (`tesla-supercharger`), and "YouTube" alone finds YouTube Premium (`youtube-premium`); YouTube TV and YouTube Music Premium keep their own names. No rate, credit or offer changed.
 
 ## 2026.12.14.7
 

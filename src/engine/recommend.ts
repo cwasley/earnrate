@@ -1,4 +1,11 @@
 import {
+  assessSettlement,
+  type AssessedRecommendation,
+  type Alternative,
+} from './settled.ts'
+import type { Exploration, ExploreEntry } from './explore.ts'
+import { supportingQuote } from './quotes.ts'
+import {
   byAmount,
   findMerchant,
   merchantFamily,
@@ -11,6 +18,7 @@ import type { Wallet, WalletCard } from '../schema/wallet.ts'
 import { behindPace, bonusStatus, type BonusStatus } from './bonus.ts'
 import { cardChecked } from './checked.ts'
 import {
+  capByKey,
   activationGroup,
   amountUpgrade,
   categoryMatches,
@@ -54,6 +62,12 @@ import {
   type Earning,
 } from './compare.ts'
 import {
+  cantUseLines,
+  leftOutLines,
+  rankedFigure,
+  PAYMENT_PHRASES,
+  confidenceText,
+  shopperAssumptions,
   amountUnknownText,
   balanceAmountText,
   balanceLeadDetail,
@@ -63,6 +77,7 @@ import {
   billerFeeText,
   bookedAsText,
   bookedDirectText,
+  CAP_PERIODS,
   CAP_ADJECTIVES,
   capSentence,
   categoryNote,
@@ -105,7 +120,7 @@ import {
   perkTradeText,
   paidText,
   paymentUnknownText,
-  bonusOutweighsText,
+  bonusRatesText,
   costsBelowZero,
   earnsWords,
   returnWords,
@@ -149,6 +164,7 @@ import {
   bookedThroughAssumptions,
   creditOnlyAtSite,
   otherBookingLines,
+  linesCountSites,
   isTravelSite,
   namedByRule,
   noteAtBooking,
@@ -320,7 +336,10 @@ function compareEntries(a: Entry, b: Entry): number {
   return byEarning(earning(a), earning(b)) || a.card.id.localeCompare(b.card.id)
 }
 
+export type { Entry as RecommendationEntry }
+
 export type RecommendOptions = {
+  checkSettled?: boolean
   // Simulations and the cheat sheet rank by rates alone.
   credits?: boolean
   // The day asked, for a purchase dated ahead: whether its bonus is open for
@@ -1124,6 +1143,32 @@ function warningsFor(
   return warnings
 }
 
+const earnedHere = (entry: Entry, rate = entry.rateReturnPct) =>
+  entry.charged === null ? null : Math.round(entry.charged * rate) / 100
+
+// A spend milestone can move to a later purchase. Only ordinary earnings
+// and credits are lost by putting this purchase on another card.
+function ordinaryDollars(card: Entry | RankedCard, rate?: number) {
+  const earned = 'earned' in card ? card.earned : earnedHere(card, rate)
+  const credit =
+    'creditDollars' in card ? card.creditDollars : card.credit?.dollars
+  return earned === null ? null : roundCents(earned + (credit ?? 0))
+}
+
+function bestOrdinary<T extends Entry | RankedCard>(cards: T[]) {
+  let best = cards[0]
+  let most = -Infinity
+  for (const card of cards) {
+    const earned = ordinaryDollars(card)
+    if (earned === null) break
+    if (earned > most) {
+      best = card
+      most = earned
+    }
+  }
+  return best
+}
+
 function toRanked(
   catalog: Catalog,
   wallet: Wallet,
@@ -1146,10 +1191,7 @@ function toRanked(
     centsPerUnit: valuation.centsPerUnit,
     effectiveReturnPct: entry.rateReturnPct,
     foreignFee: entry.fee > 0 ? entry.fee : null,
-    earned:
-      entry.charged === null
-        ? null
-        : Math.round(entry.charged * entry.rateReturnPct) / 100,
+    earned: earnedHere(entry),
     charged: entry.charged,
     milestoneBonus:
       entry.milestones.length === 0
@@ -1637,6 +1679,20 @@ export function recommend(
   catalog: Catalog,
   wallet: Wallet,
   asked: Purchase,
+  given: MerchantResolution | undefined,
+  options: RecommendOptions & { checkSettled: true },
+): AssessedRecommendation
+export function recommend(
+  catalog: Catalog,
+  wallet: Wallet,
+  asked: Purchase,
+  given?: MerchantResolution,
+  options?: RecommendOptions,
+): Recommendation
+export function recommend(
+  catalog: Catalog,
+  wallet: Wallet,
+  asked: Purchase,
   given: MerchantResolution = resolveMerchant(
     catalog,
     asked.merchant,
@@ -1657,6 +1713,7 @@ export function recommend(
   )
   if (categoryUnranked(catalog, merchant.category))
     return {
+      ...(options.checkSettled && { settled: false, conditions: [] }),
       decision: null,
       merchant,
       categoryNote: categoryNote(catalog, merchant.category),
@@ -1683,6 +1740,9 @@ export function recommend(
     merchant.category,
     options,
   )
+  const scenarios: Alternative[] | undefined = options.checkSettled
+    ? []
+    : undefined
   const winner = entries[0]
   const leads = creditLeads(entries, purchase, options)
   const leader = leads[0]
@@ -1847,6 +1907,7 @@ export function recommend(
       via.category,
       options,
     ).entries[0]
+    scenarios?.push({ merchant: via, assumed: false })
     if (alt && alt.effectiveReturnPct > winner.effectiveReturnPct + EPSILON) {
       notes.push(
         bookedAsText(
@@ -1879,6 +1940,7 @@ export function recommend(
       options,
     ).entries
     const best = there[0]
+    scenarios?.push({ merchant: other.merchant, assumed: true })
     const picked = there.find((e) => e.card.id === winner.card.id)
     const beats =
       best !== undefined &&
@@ -1892,6 +1954,7 @@ export function recommend(
         other,
         card: displayName(lead),
         cardId: lead.card.id,
+        rule: lead.evaluation.best.rule,
         pct: lead.rateReturnPct,
       })
     if (best && beats) {
@@ -1941,28 +2004,35 @@ export function recommend(
   const feeFreeBest = first !== undefined && first.fee <= 0
   const feeHeld = (e: Entry) =>
     feeFreeBest && e.fee > 0 && e !== first && e !== winner
+  const regular = bestOrdinary(entries)
+  const bestDollars = regular ? ordinaryDollars(regular) : null
+  const bonusCost = (entry: Entry, rate?: number) => {
+    const earned = ordinaryDollars(entry, rate)
+    return bestDollars === null || earned === null
+      ? null
+      : roundCents(bestDollars - earned)
+  }
   const open = bonusPick(
     catalog,
     wallet,
     entries.filter((e) => !feeHeld(e)),
     purchase.date,
+    bonusCost,
   )
   const passedAbroad = bonusPick(
     catalog,
     wallet,
     entries.filter(feeHeld),
     purchase.date,
+    (e) => bonusCost(e, e.rateReturnPct + e.fee),
   )
-  // Behind pace, the bonus card takes the pick; on pace, only where it earns
-  // as much as the best card (it costs nothing there). Within a point, it's
-  // mentioned; otherwise the bonus isn't this purchase's business.
   const gap =
     open && winner
       ? winner.effectiveReturnPct - open.entry.effectiveReturnPct
       : Infinity
   // Already the best card, it's the pick anyway: a tie needs no note.
   const isBest = open !== null && open.entry === first
-  const ties = !isBest && gap <= EPSILON
+  const ties = !isBest && gap <= EPSILON && (open?.cost ?? 0) === 0
   // Unused credit ends with its period; the bonus's spending can move to
   // other purchases. Any card ranked above the bonus card counts: a spend
   // bonus can put another card first.
@@ -1977,8 +2047,9 @@ export function recommend(
     !leader && open?.behind && !isBest && !ties
       ? creditAmong(entries.slice(0, entries.indexOf(open.entry)))
       : undefined
+  const costHere = open && !ties ? open.cost : null
   const bonus =
-    open && !leader && !creditEntry && (open.behind || ties) ? open : null
+    open && !leader && !creditEntry && (ties || open.behind) ? open : null
   // The held card's sentence only where, without its fee, the same rule would
   // have picked it.
   const heldWouldTake = (() => {
@@ -2030,6 +2101,7 @@ export function recommend(
     )
   else if (
     open &&
+    !open.behind &&
     !leader &&
     !bonus &&
     !creditEntry &&
@@ -2165,22 +2237,12 @@ export function recommend(
     const comparison = brandOnlyAbroadText(catalog, top, ranked)
     if (comparison) notes[chargingAt] = comparison
   }
-  const rateFirst = winner && ranked.find((r) => r.cardId === winner.card.id)
   let bonusResult: Recommendation['bonus'] = null
-  if (bonus && top && rateFirst) {
+  if (bonus && top && regular) {
     const { status } = bonus
     const remaining = status.remaining ?? 0
     const deadline = status.deadline ?? purchase.date
     const daysLeft = status.daysLeft ?? 0
-    const costHere =
-      ties || top.earned === null || rateFirst.earned === null
-        ? null
-        : // A spend bonus isn't lost here, only moved to a later purchase.
-          roundCents(
-            rateFirst.earned +
-              (rateFirst.credit?.dollars ?? 0) -
-              (top.earned + (top.credit?.dollars ?? 0)),
-          )
     bonusResult = {
       cardId: top.cardId,
       checkoutLabel: top.checkoutLabel,
@@ -2195,16 +2257,16 @@ export function recommend(
         ? ` (about ${wholeDollars(remaining / (daysLeft / 7))} a week)`
         : ''
     const worth =
-      status.value === null ? '' : `, worth about ${wholeDollars(status.value)}`
+      status.value === null ? '' : `, worth about ${money(status.value)}`
     notes.unshift(
       ties
         ? `${displayName(bonus.entry)} earns as much here as any of your cards, so it's the pick: it helps its welcome bonus, ${money(remaining)} more to spend by ${shortDate(deadline)}${worth}.`
         : `You're behind pace on ${possessive(displayName(bonus.entry))} welcome bonus: ${money(remaining)} more to spend by ${shortDate(deadline)}${pace}${worth}.${
-            isBest
+            costHere === 0 || (isBest && costHere === null)
               ? ''
               : costHere === null
-                ? ` ${bonusOutweighsText(top.effectiveReturnPct, rateFirst.effectiveReturnPct, displayName(entries[0] ?? bonus.entry))}`
-                : ` Using it here earns ${money(costHere)} less than ${displayName(entries[0] ?? bonus.entry)}, which the bonus outweighs.`
+                ? ` ${bonusRatesText(top.effectiveReturnPct, regular.rateReturnPct, displayName(regular))}`
+                : ` Using it here earns ${money(costHere)} less than ${displayName(regular)}${status.value === null ? '' : ', which the bonus outweighs'}.`
           }`,
     )
   }
@@ -2242,25 +2304,6 @@ export function recommend(
           bonusResult !== null,
         )
       : null
-  // The note leads the answer; the pick is as sure as the category's read,
-  // as resolve_merchant says it.
-  let confidence: Confidence = merchant.confidence
-  // A store that may code another way is settled for a card whose issuer
-  // names it as its usual category.
-  if (
-    confidence === 'medium' &&
-    merchant.ambiguity !== null &&
-    namesAsItsCategory(chosen?.evaluation.best.rule, merchant, chosen?.card)
-  )
-    confidence = 'high'
-  if (confidence === 'high' && chosen && top) {
-    const unverified = chosen.evaluation.best.rule?.unverified !== undefined
-    const stale =
-      daysBetween(cardChecked(chosen.card, catalog).day, purchase.date) >
-      STALE_AFTER_DAYS
-    if (unverified || stale) confidence = 'medium'
-  }
-
   const leadCredit = leader?.credit
   const then = entries.find((e) => !leads.includes(e))
   let creditLead: Recommendation['creditLead'] = null
@@ -2410,14 +2453,20 @@ export function recommend(
     },
   )
 
-  return {
+  const result: Recommendation = {
     decision:
       chosen && top
         ? {
             cardId: top.cardId,
             checkoutLabel: top.checkoutLabel,
             effectiveReturnPct: top.effectiveReturnPct,
-            confidence,
+            confidence: ruleConfidence(
+              catalog,
+              merchant,
+              purchase.date,
+              chosen.card,
+              chosen.evaluation.best.rule,
+            ),
           }
         : null,
     merchant,
@@ -2463,6 +2512,19 @@ export function recommend(
     ...(activateFirst ? { activateFirst } : {}),
     ...(pickFirst ? { pickFirst } : {}),
   }
+  return scenarios
+    ? assessSettlement(result, {
+        catalog,
+        wallet,
+        purchase,
+        options,
+        entries,
+        given,
+        alternatives: scenarios,
+        recommend,
+        staleAfterDays: STALE_AFTER_DAYS,
+      })
+    : result
 }
 
 // A perk at this store (DashPass) that a held card gives only when it pays,
@@ -2523,16 +2585,20 @@ function bonusPick(
   wallet: Wallet,
   entries: Entry[],
   date: string,
-): { entry: Entry; status: BonusStatus; behind: boolean } | null {
+  costOf: (entry: Entry) => number | null,
+) {
   let pick: {
     entry: Entry
     status: BonusStatus
     behind: boolean
     pace: number
+    cost: number | null
   } | null = null
   for (const entry of entries) {
     const status = bonusStatus(catalog, wallet, entry.held, date)
     if (status?.state !== 'open' || date < status.opened) continue
+    const cost = costOf(entry)
+    if (status.value !== null && cost !== null && status.value <= cost) continue
     const behind = behindPace(status, date)
     const pace = (status.remaining ?? 0) / Math.max(1, status.daysLeft ?? 1)
     if (
@@ -2540,7 +2606,230 @@ function bonusPick(
       (behind && !pick.behind) ||
       (behind === pick.behind && pace > pick.pace)
     )
-      pick = { entry, status, behind, pace }
+      pick = { entry, status, behind, pace, cost }
   }
   return pick
+}
+
+export function ruleConfidence(
+  catalog: Catalog,
+  merchant: MerchantResolution,
+  date: string,
+  card: Card,
+  rule: Rule | null | undefined,
+): Confidence {
+  // The note leads the answer; the pick is as sure as the category's read,
+  // as resolve_merchant says it.
+  let confidence: Confidence = merchant.confidence
+  // A store that may code another way is settled for a card whose issuer
+  // names it as its usual category.
+  if (
+    confidence === 'medium' &&
+    merchant.ambiguity !== null &&
+    namesAsItsCategory(rule, merchant, card)
+  )
+    confidence = 'high'
+  if (confidence === 'high') {
+    const unverified = rule?.unverified !== undefined
+    const stale =
+      daysBetween(cardChecked(card, catalog).day, date) > STALE_AFTER_DAYS
+    if (unverified || stale) confidence = 'medium'
+  }
+
+  return confidence
+}
+
+export function rowWording(
+  catalog: Catalog,
+  merchant: MerchantResolution,
+  row: RankedCard | ExploreEntry,
+) {
+  const card = catalog.cards.find((c) => c.id === row.cardId)
+  const quote =
+    'evidence' in row
+      ? row.evidence
+      : card &&
+        supportingQuote(catalog, card, row.matchedRule ?? 'base_rate', {
+          merchantId: row.through?.merchantId ?? merchant.merchantId,
+          category: merchant.category,
+        })
+  const rule = card?.rules.find((r) => r.id === row.matchedRule)
+  const cap =
+    card && typeof rule?.cap === 'string' ? capByKey(card, rule.cap) : rule?.cap
+  const needs = rule?.requires
+  const member = needs?.membership ?? card?.requires_membership
+  const setup =
+    'conditions' in row
+      ? row.conditions
+      : [
+          needs?.activation ? 'Requires activation.' : null,
+          needs?.payment && `Pay ${PAYMENT_PHRASES[needs.payment]}.`,
+          member && `Requires ${membershipName(catalog, member)}.`,
+          cap &&
+            typeof cap !== 'string' &&
+            `Up to ${money(cap.amount)} of spending ${CAP_PERIODS[cap.period]}.`,
+          rule?.match.choice && row.reasoning[0],
+        ]
+  const site = row.through
+    ? travelSiteOf(catalog, row.through.merchantId)
+    : merchant.merchantId && travelSiteOf(catalog, merchant.merchantId)
+  const conditions = [
+    ...setup,
+    row.reminder,
+    !row.through &&
+      !merchant.bookedThrough &&
+      !isTravelSite(catalog, merchant.merchantId) &&
+      linesCountSites(catalog, merchant.category) &&
+      (merchant.source === 'category' || row.siteOption) &&
+      'Booked direct.',
+    rule?.channel &&
+      rule.channel !== 'any' &&
+      `Only${channelWhere(rule.channel)}.`,
+    rule?.min_amount && `Spend at least ${money(rule.min_amount)}.`,
+    rule?.valid_to && `Through ${shortDate(rule.valid_to)}.`,
+    rule?.note &&
+      !rule.match.choice &&
+      noteAtBooking(catalog, rule.note, site || null, !!row.reminder),
+    row.brandOnly && `Rewards spendable only at ${row.brandOnly.place}.`,
+    ...row.warnings,
+    ...(row.credit || card?.intro_rates.length || row.milestoneBonus
+      ? row.reasoning.slice(1)
+      : []),
+  ]
+  return {
+    rule: row.reasoning,
+    evidence: quote ? { quote: quote.quote, url: quote.url } : null,
+    conditions: [...new Set(conditions.filter((s): s is string => !!s))],
+  }
+}
+
+function bonusWording(
+  b: NonNullable<Recommendation['bonus']>,
+  pick: RankedCard,
+  regular: RankedCard,
+  first: RankedCard,
+) {
+  const value = b.value === null ? '' : `, worth about ${money(b.value)}`
+  const goal = `Spend ${money(b.remaining)} more by ${shortDate(b.deadline)} for the welcome bonus${value}.`
+  const name = regular.checkoutLabel ?? shortCardName(regular.cardName)
+  const rates = `${name} at ${rankedFigure(regular.effectiveReturnPct, regular.brandOnly)} vs. ${rankedFigure(pick.effectiveReturnPct, pick.brandOnly)} here`
+  const same = pick.cardId === regular.cardId
+  const tied =
+    Math.abs(pick.effectiveReturnPct - regular.effectiveReturnPct) <= EPSILON
+  const milestone =
+    first.milestoneBonus && first !== regular
+      ? first === pick
+        ? 'This purchase also reaches this card’s spending bonus.'
+        : `Without the welcome bonus, ${first.checkoutLabel ?? shortCardName(first.cardName)} leads because this purchase reaches its spending bonus.`
+      : null
+  const alternative =
+    b.costHere !== null && b.costHere > 0
+      ? `With ${name} you’d earn ${money(b.costHere)} more here.`
+      : (milestone ??
+        (same
+          ? 'This is also the regular pick.'
+          : tied
+            ? `${name} earns the same here.`
+            : `Regular pick: ${rates}.`))
+  const pace =
+    b.daysLeft >= 7
+      ? `About ${wholeDollars(b.remaining / (b.daysLeft / 7))} a week to reach the bonus.`
+      : ''
+  return {
+    lead: `${goal} ${alternative}`,
+    detail: [
+      pace,
+      milestone ??
+        (same || tied ? alternative : `Without the bonus, ${rates}.`),
+    ]
+      .filter(Boolean)
+      .join(' '),
+  }
+}
+
+export function answerWording(
+  catalog: Catalog,
+  answer: Recommendation | Exploration,
+) {
+  const { merchant, ranked } = answer
+  const rec = 'decision' in answer ? answer : null
+  const excludedNames =
+    rec &&
+    new Map(
+      rec.excluded.map((e) => [
+        e.cardId,
+        e.checkoutLabel ?? shortCardName(e.cardName),
+      ]),
+    )
+  const winner = rec
+    ? ranked.find((row) => row.cardId === rec.decision?.cardId)
+    : ranked[0]
+  const row = winner && rowWording(catalog, merchant, winner)
+  const conditions = row?.conditions ?? []
+  const regular = rec?.bonus && bestOrdinary(ranked)
+  const bonus =
+    rec?.bonus && winner && regular
+      ? bonusWording(rec.bonus, winner, regular, ranked[0] ?? regular)
+      : null
+  const alternative = bonus && regular && regular !== winner ? regular : null
+  const fallback = alternative && rowWording(catalog, merchant, alternative)
+  const figure =
+    answer.taxNet?.headline ??
+    (winner && !rec?.creditLead && !rec?.balance
+      ? rankedFigure(winner.effectiveReturnPct, winner.brandOnly)
+      : null)
+  return {
+    scope:
+      'decision' in answer
+        ? 'Your cards'
+        : answer.filtered
+          ? 'Filtered cards'
+          : 'Every card',
+    figure,
+    conditions,
+    compact: [
+      ...new Set(
+        [
+          rec?.creditLead?.text ?? rec?.balance?.text,
+          bonus?.lead,
+          alternative &&
+            fallback?.conditions.length &&
+            `${alternative.checkoutLabel ?? shortCardName(alternative.cardName)}: ${fallback.conditions.join(' ')}`,
+          answer.taxNet?.headline,
+          rec?.noneSpendable,
+          merchant.source === 'llm' &&
+            `Guess: ${categoryPhrase(catalog, merchant.category)}. Check your statement to confirm.`,
+          ...bookedThroughAssumptions(catalog, merchant),
+          ...answer.assumptions.filter(
+            (line) =>
+              line.startsWith('Assumes an online') ||
+              line.startsWith('Assumes an in-store'),
+          ),
+          ...(excludedNames
+            ? cantUseLines(answer.excluded, (id) => excludedNames.get(id) ?? id)
+            : leftOutLines(answer.excluded)),
+          ...answer.protections.map((p) => p.lead ?? p.text),
+          ...(rec?.ifEnrolled.map((e) => e.text) ?? []),
+          answer.taxNet?.note ?? answer.categoryNote,
+          ...conditions,
+          ...answer.warnings,
+          ...(answer.notes ?? []).slice(bonus ? 1 : 0),
+        ].filter((line): line is string => !!line),
+      ),
+    ],
+    details: {
+      title: 'How this is worked out',
+      open: false,
+      rule: row?.rule ?? [],
+      evidence: row?.evidence ?? null,
+      assumptions: shopperAssumptions(answer.assumptions),
+      bonus: bonus?.detail ?? null,
+      protections: answer.protections.map((p) => p.text),
+      threshold: rec?.sensitivity ?? null,
+      confidence: rec
+        ? rec.decision &&
+          confidenceText(rec.decision.confidence, merchant, catalog)
+        : `Merchant match: ${merchant.confidence} confidence.`,
+    },
+  }
 }
