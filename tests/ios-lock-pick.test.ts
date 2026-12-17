@@ -46,33 +46,33 @@ test('golden: Amex Gold and Citi Double Cash at four stops', () => {
 })
 
 test("a credit's pick carries its terms, or is withheld when they won't fit", () => {
-  const executive = (extra: object = {}) => ({
+  const reserve = (extra: object = {}) => ({
     cards: [
-      { id: 'citi-aadvantage-executive', ...extra },
+      { id: 'amex-delta-skymiles-reserve', enrolled: ['rideshare'], ...extra },
       { id: 'citi-double-cash' },
     ],
   })
-  expect(shown('Avis', executive())).toEqual([
-    'Citi / AAdvantage Executive World Legend Mastercard',
-    'Avis and Budget Car Rental credit: up to $120 this year',
-    'Prepaid car rentals booked directly on avis.com or budget.com.',
+  expect(shown('Lyft', reserve())).toEqual([
+    'Delta SkyMiles Reserve American Express',
+    'Uber, Lyft, Curb and Alto credit: up to $10 this month',
+    'U.S. rides with Uber, Lyft, Curb or Alto.',
   ])
   expect(
     shown(
-      'Avis',
-      executive({
-        credit_usage: { 'avis-budget': { period: '2026', used: 100 } },
+      'Lyft',
+      reserve({
+        credit_usage: { rideshare: { period: '2026-12', used: 4 } },
       }),
     )?.[1],
-  ).toBe('Avis and Budget Car Rental credit: $20 left this year')
-  expect(at('Avis', executive()).pick?.keys).toEqual({
+  ).toBe('Uber, Lyft, Curb and Alto credit: $6 left this month')
+  expect(at('Lyft', reserve()).pick?.keys).toEqual({
     day: TODAY,
-    merchantId: 'avis',
-    cardId: 'citi-aadvantage-executive',
+    merchantId: 'lyft',
+    cardId: 'amex-delta-skymiles-reserve',
     ruleId: null,
-    creditId: 'avis-budget',
+    creditId: 'rideshare',
     capId: null,
-    period: '2026',
+    period: '2026-12',
     until: '2026-12-31',
   })
   expect(
@@ -300,6 +300,22 @@ test('a rate that needs a membership the card must be tied to is withheld', () =
     memberships: ['walmart-plus'],
   }
   expect(at('Walmart', onePay)).toEqual({ pick: null, withheld: 'condition' })
+})
+
+test("a store's own terms and a rental counter's cover keep the pick off the Lock Screen", () => {
+  expect(
+    at("Lowe's", {
+      cards: [
+        { id: 'mylowes-rewards-credit-card' },
+        { id: 'citi-double-cash' },
+      ],
+    }),
+  ).toEqual({ pick: null, withheld: 'condition' })
+  expect(
+    at('Avis', {
+      cards: [{ id: 'citi-aadvantage-executive' }, { id: 'citi-double-cash' }],
+    }),
+  ).toEqual({ pick: null, withheld: 'condition' })
 })
 
 test("an intro rate's last day is the pick's limit and expiry", () => {

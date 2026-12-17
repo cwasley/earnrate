@@ -1,0 +1,162 @@
+// What keeps a pick off the Watch and the Lock Screen: anything the phone's
+// answer says about the purchase beyond the card's rate, its cap, when the
+// rate ends and a credit's own terms. Read from the answer's structure, so
+// new rules and credits are covered without a list of cards. Node-free.
+import { membershipName } from '../../src/engine/memberships.ts'
+import {
+  protectionCategory,
+  protectionFor,
+} from '../../src/engine/protections.ts'
+import {
+  capitalize,
+  channelWhere,
+  money,
+  notEverywhereText,
+  PAYMENT_PHRASES,
+} from '../../src/engine/text.ts'
+import {
+  bookedThroughAssumptions,
+  isTravelSite,
+  linesCountSites,
+} from '../../src/engine/travel-sites.ts'
+import type { RankedCard, Recommendation } from '../../src/engine/types.ts'
+import type { Catalog } from '../../src/schema/catalog.ts'
+
+// A line longer than this won't fit beside the card on the Lock Screen or
+// in a Watch row.
+export const PICK_LINE_MAX = 80
+
+// The first line the answer says about what keeps the pick off, when one
+// fits; with none, the row opens on iPhone with no reason.
+export type Blocked = { reason: string | null }
+
+// The parts of the pick the surface shows itself, so the answer's line
+// about them isn't a condition there.
+export type Shown = {
+  taxNet?: boolean // the net after the IRS fee, as the figure
+  bonus?: boolean // "for the welcome bonus" beside the pick
+  foreignFee?: boolean // the figure is net of a foreign transaction fee
+}
+
+export function shortLine(text: string | null | undefined): string | null {
+  if (!text) return null
+  if (text.length <= PICK_LINE_MAX) return text
+  const [first] = text.split(/(?<=[a-z0-9)]\.)\s+(?=[A-Z])/)
+  return first && first.length <= PICK_LINE_MAX ? first : null
+}
+
+// A credit's terms, when its pick can carry them.
+export function creditTerms(
+  catalog: Catalog,
+  cardId: string,
+  creditId: string,
+): { terms: string | null; fits: boolean } {
+  const terms =
+    catalog.cards
+      .find((c) => c.id === cardId)
+      ?.credits.find((c) => c.id === creditId)?.note ?? null
+  return { terms, fits: terms === null || terms.length <= PICK_LINE_MAX }
+}
+
+// `counter`: paid in person, at a named store or a kind of place.
+export function pickBlocked(input: {
+  catalog: Catalog
+  rec: Recommendation
+  winner: RankedCard
+  counter: boolean
+  shown?: Shown
+}): Blocked | null {
+  const { catalog, rec, winner, counter } = input
+  const shown = input.shown ?? {}
+  const { merchant } = rec
+  const card = catalog.cards.find((c) => c.id === winner.cardId)
+  const rule = card?.rules.find((r) => r.id === winner.matchedRule)
+  if (!card || (winner.matchedRule !== null && !rule)) return { reason: null }
+  const why: (string | null)[] = []
+  const block = (...lines: (string | null | undefined | false)[]) => {
+    const said = lines.filter((l): l is string => typeof l === 'string' && !!l)
+    why.push(...(said.length > 0 ? said : [null]))
+  }
+  // A credit's terms are said whole or not at all: their first sentence
+  // can leave out the part that matters.
+  const blockTerms = (terms: string | null | undefined) => {
+    block(terms && terms.length <= PICK_LINE_MAX ? terms : null)
+  }
+
+  if (rec.taxNet && !shown.taxNet) block(rec.taxNet.note)
+  if (rec.categoryNote && !rec.taxNet) block(rec.categoryNote)
+  if (rec.balance) block(rec.balance.text)
+  if (rec.protections.length > 0)
+    block(...rec.protections.map((p) => p.lead ?? p.text))
+  // At a rental counter or a phone store, cover on file can decide the
+  // pick, and a credit's booking terms can't be checked at the counter.
+  if (counter && protectionFor(protectionCategory(catalog, merchant)) !== null)
+    blockTerms(
+      rec.creditLead &&
+        creditTerms(catalog, rec.creditLead.cardId, rec.creditLead.creditId)
+          .terms,
+    )
+  if (rec.perks.length > 0) block(...rec.perks.map((p) => p.text))
+  if (rec.ifEnrolled.length > 0) block(...rec.ifEnrolled.map((e) => e.text))
+  if (rec.activateFirst) block(rec.activateFirst.text)
+  if (rec.pickFirst) block(rec.pickFirst.text)
+  if (rec.ifPaying.length > 0)
+    block(
+      ...rec.ifPaying.map(
+        (p) =>
+          `${capitalize(PAYMENT_PHRASES[p.payment])}, ${p.cardName} earns ${p.earn} here.`,
+      ),
+    )
+  if (merchant.bookedVia.length > 0 || merchant.bookedThrough)
+    block(...bookedThroughAssumptions(catalog, merchant))
+  if (rec.bonus && !shown.bonus) block(rec.notes[0])
+  // Said of a card on a network fewer places take: the counter decides.
+  const acceptance = notEverywhereText('\u0000', null).split('\u0000')[0] ?? ''
+  const warned = rec.warnings.filter(
+    (w) =>
+      !w.startsWith(acceptance) &&
+      !(
+        merchant.ambiguity !== null &&
+        w.endsWith(', and the pick is the same either way.')
+      ),
+  )
+  if (warned.length > 0) block(...warned)
+
+  if (winner.through || winner.reminder) block(winner.reminder)
+  else if (isTravelSite(catalog, merchant.merchantId)) block()
+  else if (
+    !merchant.bookedThrough &&
+    linesCountSites(catalog, merchant.category) &&
+    (merchant.source === 'category' || winner.siteOption)
+  )
+    block('Booked direct.')
+  const needs = rule?.requires
+  if (needs?.membership)
+    block(`Requires ${membershipName(catalog, needs.membership)}.`)
+  if (needs?.payment) block(`Pay ${PAYMENT_PHRASES[needs.payment]}.`)
+  const channel = rule?.channel
+  if (
+    channel !== undefined &&
+    channel !== 'any' &&
+    !(counter && channel === 'in_store')
+  )
+    block(`Only${channelWhere(channel)}.`)
+  if (rule?.min_amount !== undefined)
+    block(`Spend at least ${money(rule.min_amount)}.`)
+  // A rule for named stores qualifies the purchases there; a category's
+  // note says which places count, which the match already settled.
+  if (rule?.note && rule.match.merchants !== undefined) block()
+  const flagged = winner.warnings.filter((w) => !allowedWarning(w))
+  if (flagged.length > 0) block(...flagged)
+
+  if (why.length === 0) return null
+  return { reason: why.map(shortLine).find((l) => l !== null) ?? null }
+
+  function allowedWarning(w: string): boolean {
+    return (
+      (winner.capped && /^Only \$[\d,.]+ left of the /.test(w)) ||
+      (shown.foreignFee === true && w.startsWith('Charges a ')) ||
+      w.startsWith('Activate its next bonus here')
+    )
+  }
+}

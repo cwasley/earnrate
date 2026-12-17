@@ -18,6 +18,7 @@ import {
 import type { Recommendation } from '../../src/engine/types.ts'
 import type { Catalog } from '../../src/schema/catalog.ts'
 import type { Wallet } from '../../src/schema/wallet.ts'
+import { PICK_LINE_MAX, pickBlocked } from './pick-terms.ts'
 
 // What the arrival decided, by ids: the card it would name, and the credit
 // it would lead with. Never a card's name.
@@ -66,8 +67,7 @@ export type LockWithheld =
 export type LockPickResult =
   { pick: LockPick; withheld: null } | { pick: null; withheld: LockWithheld }
 
-// A line longer than this won't fit beside the card on the Lock Screen.
-export const LOCK_LINE_MAX = 80
+export const LOCK_LINE_MAX = PICK_LINE_MAX
 
 const withheld = (why: LockWithheld): LockPickResult => ({
   pick: null,
@@ -99,21 +99,13 @@ export function lockPickFor(input: {
   if (!decision || rec.noneSpendable !== undefined) return withheld('no-pick')
   if (decision.confidence !== 'high') return withheld('unsure')
   if (rec.bonus) return withheld('bonus')
-  if (
-    rec.taxNet ||
-    rec.categoryNote ||
-    rec.balance ||
-    rec.protections.length > 0 ||
-    rec.perks.length > 0 ||
-    rec.ifEnrolled.length > 0 ||
-    rec.warnings.length > 0
-  )
-    return withheld('condition')
   const winner = rec.ranked.find((r) => r.cardId === decision.cardId)
   const card = catalog.cards.find((c) => c.id === decision.cardId)
   const held = wallet.cards.find((h) => h.id === decision.cardId)
   if (!winner || !card || !held || winner.cardId !== candidate.cardId)
     return withheld('disagrees')
+  if (pickBlocked({ catalog, rec, winner, counter: true }))
+    return withheld('condition')
   if (
     winner.brandOnly ||
     winner.through ||
@@ -132,14 +124,6 @@ export function lockPickFor(input: {
     return withheld('name')
   const rule = card.rules.find((r) => r.id === winner.matchedRule)
   if (winner.matchedRule !== null && !rule) return withheld('disagrees')
-  if (
-    rule?.min_amount !== undefined ||
-    rule?.requires?.membership !== undefined ||
-    (rule?.channel !== undefined &&
-      rule.channel !== 'any' &&
-      rule.channel !== 'in_store')
-  )
-    return withheld('condition')
 
   const base = {
     day,
@@ -216,12 +200,6 @@ export function lockPickFor(input: {
     return withheld('disagrees')
   const cap = best.cap
   if (cap && (cap.period === null || cap.remaining <= 0)) return withheld('cap')
-  if (
-    winner.warnings.some(
-      (w) => !(cap && w.startsWith(`Only ${money(cap.remaining)} left`)),
-    )
-  )
-    return withheld('condition')
   const [introEnd] = best.intro.map((w) => w.until).sort()
   if (cap && introEnd) return withheld('condition')
   const [until = null] = [rule?.valid_to, introEnd]
