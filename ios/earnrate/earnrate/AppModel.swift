@@ -286,6 +286,8 @@ struct BillRequest: Equatable {
     private let wallet = WalletFile()
     // A kept Who pays? partner: this iPhone only, never in the wallet.
     let partner = PartnerStore(unlocked: { UIApplication.shared.isProtectedDataAvailable })
+    // Easy mode's saved rules: this iPhone only, never in the wallet.
+    let easy = EasyModeStore(unlocked: { UIApplication.shared.isProtectedDataAvailable })
     @ObservationIgnored lazy var purchases = PurchaseCommit(
         files: SpendFiles(directory: .applicationSupportDirectory),
         unlocked: { UIApplication.shared.isProtectedDataAvailable },
@@ -298,7 +300,8 @@ struct BillRequest: Equatable {
                 walletCopyChanged()
                 if isReady { try? await refreshWallet() }
             }
-        }
+        },
+        replaced: { [unowned self] in try easy.reset(notice: nil) }
     )
 
     func purchaseEngine() async throws -> Engine {
@@ -399,6 +402,7 @@ struct BillRequest: Equatable {
                 Task { @MainActor in
                     let model = AppModel.shared
                     if model.partner.state == .locked, model.isReady { await model.loadPartner() }
+                    if model.easy.state == .locked, model.isReady { model.loadEasy() }
                     guard model.retryAfterUnlock, UIApplication.shared.isProtectedDataAvailable else { return }
                     model.retryAfterUnlock = false
                     model.phase = .loading
@@ -461,6 +465,15 @@ struct BillRequest: Equatable {
                 }
                 return
             }
+            if UserDefaults.standard.bool(forKey: "EarnrateEasyChecks") {
+                do {
+                    try await EasyModeStoreChecks.run(engine)
+                    print("EasyModeStoreChecks passed")
+                } catch {
+                    preconditionFailure("EasyModeStoreChecks failed: \(error)")
+                }
+                return
+            }
             if UserDefaults.standard.bool(forKey: "EarnrateSpendChecks") {
                 do {
                     try await SpendStoreChecks.run()
@@ -489,6 +502,7 @@ struct BillRequest: Equatable {
             }
             #endif
             await loadPartner()
+            loadEasy()
             // An update, or a write that failed, still gets its copy.
             walletCopyChanged(atLaunch: true)
             routable = true
@@ -505,9 +519,9 @@ struct BillRequest: Equatable {
             #if DEBUG
             if let screen = UserDefaults.standard.string(forKey: "EarnrateOpen") {
                 openForScreenshot(screen)
-                // The trip page and the Plans with no cards are shot without
-                // the welcome over them.
-                if screen.hasPrefix("travel") || screen.hasPrefix("answer:") || screen == "next:plans" || screen == "wallet:plans" {
+                // The trip page, Easy mode and the Plans with no cards are
+                // shot without the welcome over them.
+                if screen.hasPrefix("travel") || screen.hasPrefix("answer:") || screen.hasPrefix("easy") || screen == "next:plans" || screen == "wallet:plans" {
                     welcome = false
                 }
             }
@@ -587,6 +601,32 @@ struct BillRequest: Equatable {
         incoming = .whoPays(guest)
     }
 
+    // `easy` (the preview: across every card with `--wallet empty`),
+    // `easy:details` (How this is worked out), `easy:spending` (My spending
+    // over it, then Back after 4 seconds), `easy:add` (Add my cards from
+    // the preview) or `easy:on` (the rules turned on first).
+    private func openEasy(_ detail: String?) {
+        walletPath = [.easyMode]
+        switch detail {
+        case "spending":
+            walletPath = [.easyMode, .mySpending]
+            Task {
+                try? await Task.sleep(for: .seconds(4))
+                walletPath = [.easyMode]
+            }
+        case "details", "add", "on":
+            Task {
+                guard let result = try? await easyModeScreen(), let plan = result.text.plan else { return }
+                switch detail {
+                case "details": walletPath = [.easyMode, .easyDetails(plan.details)]
+                case "add": addingCards = true
+                default: try? turnOnEasy(plan.mapping, from: result.stamp)
+                }
+            }
+        default: break
+        }
+    }
+
     private func openForScreenshot(_ screen: String) {
         let parts = screen.split(separator: ":", maxSplits: 1).map(String.init)
         screenshotDetail = parts.count == 2 ? parts[1] : nil
@@ -635,6 +675,9 @@ struct BillRequest: Equatable {
                            "failed": "Whole Foods||Gold Card"][screenshotDetail ?? ""] {
                 Task { await debugLogPurchases(taps) }
             }
+        case "easy":
+            tab = .wallet
+            openEasy(screenshotDetail)
         case "score":
             tab = .wallet
             walletPath = [.score]
@@ -1711,6 +1754,66 @@ struct BillRequest: Equatable {
         try await request("whoPaysPartner", ["ids": snapshot.ids, "saved": snapshot.saved, "today": Day.text(.now)])
     }
 
+    // MARK: Easy mode
+
+    var easyStamp: EasyStamp {
+        EasyStamp(wallet: revision, spending: spendingRevision, data: dataVersion, day: Day.text(.now), choice: easy.revision)
+    }
+
+    func loadEasy() {
+        easy.load(hasCards: hasCards)
+        if easy.choice != nil { Task { await checkEasy() } }
+    }
+
+    // The preview, or the saved rules checked against today's wallet, on the
+    // second engine. With no saved cards it searches a batch of cards at a
+    // time, checking for cancellation between batches; an answer worked out
+    // from a wallet, spending, card data, day or choice that has since
+    // changed is thrown away.
+    func easyModeScreen(accepted: EasyMapping? = nil, progress: ((Int, Int) -> Void)? = nil) async throws -> EasyResult {
+        let stamp = easyStamp
+        let sent = sending()
+        var fields: [String: Any] = ["today": stamp.day, "walletRevision": stamp.wallet, "selectionGeneration": stamp.choice]
+        if let accepted { fields["accepted"] = accepted.fields }
+        while true {
+            try Task.checkCancellation()
+            let data = try await raw("easyModeScreen", fields, wallet: true, worker: true, sent: sent)
+            guard easyStamp == stamp, sent.wallet == wallet.load() else { throw EasyFailure.changed }
+            let object = try JSONSerialization.jsonObject(with: data) as? [String: Any]
+            if object?["kind"] as? String == "partial", let prior = object?["prior"] {
+                fields["prior"] = prior
+                progress?(object?["done"] as? Int ?? 0, object?["total"] as? Int ?? 0)
+                continue
+            }
+            return EasyResult(text: try JSONDecoder().decode(EasyModeText.self, from: data), stamp: stamp)
+        }
+    }
+
+    // Saves rules only from an answer for the wallet as it is now.
+    func turnOnEasy(_ mapping: EasyMapping, from stamp: EasyStamp) throws {
+        guard stamp == easyStamp else { throw EasyFailure.changed }
+        if easy.state == .locked { throw EasyFailure.locked }
+        try easy.turnOn(mapping, today: stamp.day)
+    }
+
+    func turnOffEasy() throws {
+        try easy.turnOff()
+    }
+
+    // After every wallet change: saved rules that no longer fit the wallet
+    // are turned off with a word on why. An answer that fails keeps them.
+    func checkEasy() async {
+        guard let choice = easy.choice else { return }
+        guard hasCards else {
+            try? easy.reset(notice: nil)
+            return
+        }
+        guard let result = try? await easyModeScreen(accepted: choice.mapping),
+              case .unavailable(let why) = result.text, why.savedChoice, easy.choice == choice
+        else { return }
+        try? easy.reset(notice: why.message)
+    }
+
     // Both on an ordinary answer: the same purchase, as asked there, for
     // this phone's cards and the kept partner's. Nothing is recorded.
     func whoPaysAnswer(_ query: String, partner: [String], kind: String?, kindFrom: String?, payment: String?,
@@ -2285,7 +2388,7 @@ struct BillRequest: Equatable {
         await change("editPastCards", ["edit": edit])
     }
 
-    private func change(_ name: String, _ fields: [String: Any]) async -> String? {
+    private func change(_ name: String, _ fields: [String: Any], replaces: Bool = false) async -> String? {
         do {
             return try await purchases.access { before in
                 let sent = Sent(wallet: before, spending: spending)
@@ -2297,7 +2400,7 @@ struct BillRequest: Equatable {
                     return result["error"] as? String ?? "That didn't work."
                 }
                 let after = try Self.resultWallet(result)
-                let published = try await purchases.saveEdit(after, over: before, engine: purchaseEngine())
+                let published = try await purchases.saveEdit(after, over: before, engine: purchaseEngine(), replaces: replaces)
                 if published { return nil }
                 walletCopyChanged()
                 try await refreshWallet()
@@ -2361,6 +2464,7 @@ struct BillRequest: Equatable {
         }
         updateElsewhere()
         warmUp()
+        if easy.choice != nil { Task { await checkEasy() } }
     }
 
     // MARK: The wallet's copy in iCloud
@@ -2525,6 +2629,7 @@ struct BillRequest: Equatable {
                 let after = PurchaseCommit.Settings(spending: amounts, bills: picks, against: result["against"] as? String ?? before.against)
                 draft.restore = .init(before: before, after: after)
                 draft.wallet = try Self.resultWallet(result)
+                draft.replaces = mode != "add"
             }
             if mode == "replace" && scoreStale {
                 ScoreHistory.shared.walletReplaced()
@@ -2819,7 +2924,7 @@ struct BillRequest: Equatable {
     // change succeeds, and only while the new wallet's score is still on its
     // way, the old wallet's score is let go: one that has landed is the new one.
     func applyMove(_ fragment: String, replace: Bool) async -> String? {
-        let refused = await change("applyMove", ["fragment": fragment, "mode": replace ? "replace" : "add"])
+        let refused = await change("applyMove", ["fragment": fragment, "mode": replace ? "replace" : "add"], replaces: replace)
         if replace && refused == nil && scoreStale {
             ScoreHistory.shared.walletReplaced()
             show(nil, for: nil)

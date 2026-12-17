@@ -196,6 +196,12 @@ export const SCREENS: Screen[] = [
   },
   { name: 'who-pays-link', open: 'who-pays:link', wait: 6 },
   { name: 'who-pays-bad-link', open: 'who-pays:bad-link', wait: 6 },
+  { name: 'easy', open: 'easy', wait: 8 },
+  { name: 'easy-details', open: 'easy:details', wait: 8 },
+  { name: 'easy-spending', open: 'easy:spending', wait: 10 },
+  { name: 'easy-on', open: 'easy:on', wait: 10 },
+  { name: 'easy-no-cards', open: 'easy', wallet: 'empty', wait: 20 },
+  { name: 'easy-add', open: 'easy:add', wallet: 'empty', wait: 24 },
   { name: 'welcome-back', open: 'welcome-back', wait: 6 },
   { name: 'welcome-back-add', open: 'welcome-back:add', wait: 6 },
   { name: 'welcome-back-same', open: 'welcome-back:same', wait: 6 },
@@ -747,20 +753,22 @@ const dataPaths = new Map<string, string>()
 async function putWallet(
   udid: string,
   w: Wallet | null,
-  resetPartner: boolean,
+  resetKept: boolean,
 ): Promise<void> {
   const data = dataPaths.get(udid) ?? (await container(udid, 'data'))
   if (!data) throw new Error('earnrate is not installed on this simulator.')
   dataPaths.set(udid, data)
-  writeWallet(path.join(data, 'Library/Application Support'), w, resetPartner)
+  writeWallet(path.join(data, 'Library/Application Support'), w, resetKept)
 }
 
 export function writeWallet(
   support: string,
   w: Wallet | null,
-  resetPartner: boolean,
+  resetKept: boolean,
 ): void {
-  if (resetPartner) rmSync(path.join(support, 'partner.json'), { force: true })
+  if (resetKept)
+    for (const kept of ['partner.json', 'easy-mode.json'])
+      rmSync(path.join(support, kept), { force: true })
   const file = path.join(support, 'wallet.json')
   if (w === null) {
     rmSync(file, { force: true })
@@ -782,9 +790,9 @@ export async function open(
   screen: string | null,
   w?: Wallet | null,
   args: string[] = [],
-  resetPartner = false,
+  resetKept = false,
 ): Promise<Opened> {
-  if (w !== undefined) await putWallet(udid, w, resetPartner)
+  if (w !== undefined) await putWallet(udid, w, resetKept)
   try {
     const out = await simctl(
       [

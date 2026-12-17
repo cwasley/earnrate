@@ -13,6 +13,7 @@ import {
   cardIndex,
   cardPage,
   cards,
+  easyModeScreen,
   cardSettings,
   compareCards,
   comparePicker,
@@ -277,6 +278,14 @@ export const novemberHistory = {
   },
 }
 
+// Easy mode with no saved cards answers a batch of the card data at a time.
+function easyAll(request: Parameters<typeof easyModeScreen>[0]) {
+  let result = easyModeScreen(request)
+  while (result.kind === 'partial')
+    result = easyModeScreen({ ...request, prior: result.prior })
+  return result
+}
+
 export function screens(wallet: Wallets[string]): [string, unknown][] {
   const today = TODAY
   const TRIP = {
@@ -457,6 +466,28 @@ export function screens(wallet: Wallets[string]): [string, unknown][] {
     'abroad answer',
     answer({ query: 'Restaurants', wallet, abroad: true, today }),
   ])
+  for (const [where, spending] of [
+    ['easy mode', undefined],
+    ['easy mode, own spending', OWN_SPENDING],
+  ] as const) {
+    const easy = easyAll({ wallet, today, spending })
+    shown.push([where, easy])
+    if (easy.kind === 'held') {
+      shown.push([
+        `${where}, saved rules`,
+        easyModeScreen({ wallet, today, spending, accepted: easy.mapping }),
+      ])
+      shown.push([
+        `${where}, saved rules gone`,
+        easyModeScreen({
+          wallet,
+          today,
+          spending,
+          accepted: { defaultId: 'a-card-no-longer-offered' },
+        }),
+      ])
+    }
+  }
   shown.push(['Who pays quick purchases', whoPaysQuick()])
   for (const query of ['Dining 80', 'Groceries 80', 'Costco', 'Hotels 200']) {
     const { view, every } = whoPaysForPurchase({
