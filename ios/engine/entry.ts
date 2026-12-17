@@ -1889,7 +1889,7 @@ export function answer(request: {
         )
       : guess
         ? [
-            guessLow(c, m.category),
+            GUESS_LOW,
             ...warnings.filter(
               (w) =>
                 w !== callerCategoryWarning(m.input, categoryAs(c, m.category)),
@@ -9429,8 +9429,7 @@ const pickedText = (c: Catalog, key: string) =>
   `You said this is ${kindNoun(c, key)}`
 const guessText = (c: Catalog, key: string) =>
   `Guessed from the name: ${kindNoun(c, key)}`
-const guessLow = (c: Catalog, category: string) =>
-  `Guess: ${categoryPhrase(c, category)}. Check your statement to confirm.`
+const GUESS_LOW = 'Check your statement to confirm.'
 const GUESS_RIGHT = 'That’s right'
 
 // The category Apple's kind of place is, if the card data still has it.

@@ -2832,4 +2832,4 @@ export function compactRate(
 }
 
 // What a cheat sheet's rates leave out, under its title on every surface.
-export const SHEET_SCOPE = 'Rates only · excludes statement credits'
+export const SHEET_SCOPE = 'Rates only, no statement credits'
