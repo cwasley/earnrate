@@ -168,6 +168,7 @@ struct WhoPaysView: View {
                 linkFailure = error.localizedDescription
             }
         }
+        .closedFromOutside($keeping)
         .sheet(isPresented: $keeping) {
             if let text {
                 PartnerKeepView(text: text, cards: guest.cards) { guest.role = .saved }
