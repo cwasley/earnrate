@@ -436,3 +436,23 @@
   aliases:
     [cruise onboard purchases, cruise onboard spending, onboard cruise charges]
   note: *chase_cruise_note
+# TODO: which card companies count a shore excursion as travel, a cruise
+# purchase or a tourist attraction. Booked with the cruise line it's the
+# line's charge; booked in port it's the tour company's, coded however
+# that company's card machine is set up. Chase's United and Aeroplan cards
+# leave excursions out of travel (their quotes). Until a card's own terms
+# say, an excursion earns each card's everyday rate.
+- id: cruise_excursion
+  page: travel.cruise
+  name: Shore excursions
+  preposition: on
+  aliases:
+    [
+      shore excursion,
+      shore excursions,
+      excursion,
+      excursions,
+      cruise excursion,
+      cruise excursions,
+    ]
+  note: Some card companies leave excursions out of travel, so only each card's everyday rate is counted.
