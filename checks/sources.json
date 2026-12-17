@@ -175,11 +175,11 @@
       "offers": {
         "passed": "2026-12-17",
         "hash": "13280b545bc437b6",
-        "by": "automatic"
+        "by": "hand"
       },
       "full": {
-        "passed": "2026-12-15",
-        "hash": "dac2c6d370d86f6c",
+        "passed": "2026-12-17",
+        "hash": "f553bafb03158c80",
         "by": "hand"
       }
     },
@@ -497,12 +497,12 @@
       "offers": {
         "passed": "2026-12-17",
         "hash": "3f558d93977df84e",
-        "by": "automatic"
+        "by": "hand"
       },
       "full": {
-        "passed": "2026-12-14",
-        "hash": "44b6c4a056c76787",
-        "by": "automatic"
+        "passed": "2026-12-17",
+        "hash": "0ce5d8e07d73b225",
+        "by": "hand"
       }
     },
     "capital-one-spark-cash": {
@@ -962,12 +962,12 @@
       "offers": {
         "passed": "2026-12-17",
         "hash": "53486e7e003051bf",
-        "by": "automatic"
+        "by": "hand"
       },
       "full": {
-        "passed": "2026-12-14",
-        "hash": "74a1e687a77f7055",
-        "by": "automatic"
+        "passed": "2026-12-17",
+        "hash": "971de817c3000a6f",
+        "by": "hand"
       }
     },
     "citi-aadvantage-globe": {
