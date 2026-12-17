@@ -1180,7 +1180,77 @@ struct WalletSettings: Decodable {
     }
 }
 
+struct SpendingPreview: Decodable {
+    struct Suggestion: Decodable, Identifiable {
+        let key: String
+        let label: String
+        let current: Double
+        let amount: Double
+        let conflict: Bool
+        let action: String
+        var id: String { key }
+    }
+
+    struct Copy: Decodable {
+        let manage: String
+        let clear: String
+        let clearDetail: String
+        let reset: String
+        let resetDetail: String
+    }
+
+    let privacy: String
+    let before: Double
+    let after: Double
+    let all: [Suggestion]
+    let first: [Suggestion]
+    let bulk: Bool
+    let revision: String
+    let problem: String?
+    let copy: Copy
+}
+
+struct SpendingSource: Codable, Equatable {
+    struct Month: Codable, Equatable {
+        let month: String
+        let count: Int
+        let spentCents: Int
+    }
+
+    let amount: Double
+    let months: [Month]
+    let asOf: String
+    let revision: String
+}
+
+struct SpendingApplication: Decodable {
+    enum Status: String, Decodable { case review, conflict, canceled, applied, unchanged }
+    enum Policy: String, Codable { case keep, replace, cancel }
+
+    struct Choice: Decodable {
+        let policy: Policy
+        let label: String
+        let total: Double
+    }
+
+    let status: Status
+    let preview: SpendingPreview
+    let overrides: [String: Double]
+    let evidence: [String: SpendingSource]
+    let conflicts: [SpendingPreview.Suggestion]
+    let choices: [Choice]
+}
+
+struct SpendingBasis: Decodable {
+    let title: String
+    let expanded: Bool
+    let lines: [String]
+    let history: String?
+}
+
 struct MySpending: Decodable {
+    let preview: SpendingPreview?
+
     struct Row: Decodable, Identifiable {
         struct Choice: Decodable, Identifiable {
             let value: Double

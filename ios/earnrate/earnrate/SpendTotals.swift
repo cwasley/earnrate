@@ -31,9 +31,41 @@ enum SpendValue: Codable, Hashable {
     }
 }
 
+struct SpendingReview: Encodable {
+    let today: String
+    let spending: [String: Double]
+    var totals: SpendFields?
+    var evidence: [String: SpendingSource]
+    var editedKeys: Set<String> = []
+    var copyOn = true
+    var selected: [String]?
+    var revision: String?
+    var expanded: Bool?
+    var policy: SpendingApplication.Policy?
+    var keys: [String]?
+
+    func call<T: Decodable>(_ name: String, engine: Engine, wallet: Data? = nil) async throws -> T {
+        let payload = try JSONEncoder().encode(self)
+        guard var fields = try JSONSerialization.jsonObject(with: payload) as? [String: Any]
+        else { throw SpendFailure.corrupt }
+        if let wallet { fields["wallet"] = try JSONSerialization.jsonObject(with: wallet) }
+        if name == "mySpending" { fields = ["spending": spending, "review": fields] }
+        let json = try JSONSerialization.data(withJSONObject: fields)
+        let data = try await engine.call(name, String(decoding: json, as: UTF8.self))
+        return try JSONDecoder().decode(T.self, from: data)
+    }
+}
+
 struct SpendSection: Codable, Equatable {
     let version: Int
     var totals: SpendFields
+    var sources: [String: SpendingSource]?
+    var sourceRestoreID: UUID?
+
+    mutating func attribute(_ rows: [String: SpendingSource], restoreID: UUID?) {
+        sources = rows.isEmpty ? nil : rows
+        sourceRestoreID = rows.isEmpty ? nil : restoreID
+    }
 }
 
 struct SpendEvidence: Codable, Hashable {
@@ -79,6 +111,7 @@ struct SpendStore {
         var entries: [History]?
         var prior: [SpendFields]?
         var replacement: [SpendFields]?
+        var clearAtMs: Int?
     }
 
     private struct Response: Decodable {
@@ -155,7 +188,9 @@ struct SpendStore {
         guard section.version == 1, section.totals["migrationComplete"] == .bool(true) else { throw SpendFailure.corrupt }
         let request = Request(today: today, totals: section.totals, prior: prior, replacement: replacement)
         guard let totals = try await call("foldSpending", request).totals else { throw SpendFailure.corrupt }
-        return SpendSection(version: section.version, totals: totals)
+        var next = section
+        next.totals = totals
+        return next
     }
 
     private func firstRetainedDay(_ section: SpendSection) throws -> String {
@@ -187,7 +222,18 @@ struct SpendStore {
         // Raw eviction can leave more totals than attached evidence. Every live
         // attachment must still be removable before the next pruning pass.
         if !attached.isEmpty { _ = try await fold(section, today: today, prior: attached) }
-        let current = try await fold(section, today: today)
+        var current = try await fold(section, today: today)
+        if let sources = current.sources {
+            var verified: [String: SpendingSource] = [:]
+            if current.sourceRestoreID == input.restoreID {
+                let review = SpendingReview(today: today, spending: sources.mapValues(\.amount),
+                                            totals: current.totals, evidence: sources,
+                                            selected: [], revision: "", policy: .cancel)
+                let result: SpendingApplication? = try? await review.call("applyLogged", engine: engine)
+                verified = result?.evidence ?? [:]
+            }
+            current.attribute(verified, restoreID: input.restoreID)
+        }
         let cutoff = try firstRetainedDay(current)
         var saved = input
         saved.spending = current
@@ -217,7 +263,7 @@ struct SpendStore {
             guard let totals = section["totals"] as? [String: Any], let aggregate = totals["version"] as? Int
             else { throw SpendFailure.corrupt }
             if aggregate > 2 { throw SpendFailure.future }
-            guard version == 1, aggregate == 2, Set(section.keys) == ["version", "totals"]
+            guard version == 1, aggregate == 2, Set(section.keys).isSubset(of: ["version", "totals", "sources", "sourceRestoreID"])
             else { throw SpendFailure.corrupt }
         } else if marker != nil { throw SpendFailure.corrupt }
         guard let saved = try? JSONDecoder().decode(Saved.self, from: data),
@@ -238,19 +284,63 @@ struct SpendStore {
     }
 
     func save(_ next: Saved, over snapshot: Snapshot, today: String) async throws -> Snapshot {
-        let saved = try await checked(next, today: today)
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = .sortedKeys
-        let bytes = try encoder.encode(saved)
+        try replace(try await checked(next, today: today), over: snapshot)
+    }
+
+    private func validate(_ snapshot: Snapshot) throws {
         guard unlocked() else { throw SpendFailure.locked }
         guard try files.read(.format) == snapshot.marker, try files.read(.log) == snapshot.bytes
         else { throw SpendFailure.conflict }
+    }
+
+    private func replace(_ saved: Saved, over snapshot: Snapshot) throws -> Snapshot {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        let bytes = try encoder.encode(saved)
+        try validate(snapshot)
         if bytes != snapshot.bytes { try files.replace(.log, with: bytes) }
         // Only a committed section establishes the marker. If interrupted here,
         // the next prepare validates that section and repairs the marker without replay.
         let marker = Data("1".utf8)
         if snapshot.marker == nil { try files.replace(.format, with: marker) }
         return Snapshot(bytes: bytes, marker: marker, saved: saved)
+    }
+
+    func clear(over snapshot: Snapshot, today: String, at boundary: Int) async throws -> Snapshot {
+        var saved = snapshot.saved
+        guard let section = saved.spending else { throw SpendFailure.corrupt }
+        let request = Request(today: today, totals: section.totals, clearAtMs: boundary)
+        guard let totals = try await call("foldSpending", request).totals else { throw SpendFailure.corrupt }
+        saved.spending = SpendSection(version: section.version, totals: totals)
+        for i in saved.entries.indices {
+            saved.entries[i].spending?.contribution = nil
+            saved.entries[i].tapValuation = nil
+        }
+        saved.refreshMatches()
+        return try await save(saved, over: snapshot, today: today)
+    }
+
+    // Retire replaced sources before writing amounts. Once amounts are durable,
+    // interruption can lose a source but cannot revive an earlier attribution.
+    func saveSources(_ sources: [String: SpendingSource], over original: Snapshot,
+                     saveAmounts: (Set<String>) throws -> Void) throws {
+        var snapshot = original
+        let previous = snapshot.saved.spending?.sources ?? [:]
+        let kept = previous.filter { sources[$0.key] == $0.value }
+        func write(_ rows: [String: SpendingSource]) throws {
+            var saved = snapshot.saved
+            guard saved.spending != nil else { throw SpendFailure.conflict }
+            saved.spending?.attribute(rows, restoreID: saved.restoreID)
+            snapshot = try replace(saved, over: snapshot)
+        }
+        if kept != previous {
+            try write(kept)
+        } else {
+            try validate(snapshot)
+        }
+        try saveAmounts(Set(kept.keys))
+        // Amounts are durable. A failed attribution write leaves only verified rows.
+        if kept != sources { try? write(sources) }
     }
 
     func waiting() throws -> [ApplePayLog.Tap] {
