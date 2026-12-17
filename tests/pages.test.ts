@@ -255,7 +255,7 @@ describe('the built static pages', () => {
     )
     const checked = page(outChecked, card.id)
     expect(checked).toContain(
-      `<details class="updated checked-on"><summary>Chase · Personal card · Checked on Chase's pages ${day}</summary><p>Automatic check: every quoted term is still on Chase's pages. Full review: ${shortDate(card.last_verified)}.</p></details>`,
+      `<details class="updated checked-on"><summary>Chase · Personal card · Checked ${day}</summary><p>Automatic check: every quoted term is still on Chase's pages. Full review: ${shortDate(card.last_verified)}.</p></details>`,
     )
     const stale = page(outChecked, STALE)
     expect(stale).not.toContain('checked-on')
@@ -289,10 +289,9 @@ describe('the built static pages', () => {
     expect(updated).toBeDefined()
     expect(checked).toMatch(
       new RegExp(
-        `<p class="updated">Checked [A-Z][a-z]{2} \\d+, \\d{4} · Last changed ${updated ?? ''}</p>`,
+        `<details class="updated checked-on checked-older"><summary>Checked [A-Z][a-z]{2} \\d+(, \\d{4})? – [A-Z][a-z]{2} \\d+, \\d{4} · Last changed ${updated ?? ''}</summary>`,
       ),
     )
-    expect(checked).toContain('<details class="fine checked-older"><summary>')
   })
 
   test('every page that links pages.css opts in to page fades inline first', async () => {

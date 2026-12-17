@@ -1511,13 +1511,13 @@ function foreignFeeSection(card: Card): string {
 }
 
 // A card page's line under its name: issuer and kind, then when it was last
-// checked; after a source check, how it was checked and its full review are
-// behind a tap.
+// checked; after a source check, how and where it was checked and its full
+// review are behind a tap.
 function checkedHead(card: Card, lead: string): string {
-  const line = `${lead} · ${ctx.checkedLine(card)}`
-  return ctx.cardChecked(card).by === 'review'
-    ? `<p class="updated">${esc(line)}</p>`
-    : `<details class="updated checked-on"><summary>${esc(line)}</summary><p>${esc(ctx.checkedDetail(card))}</p></details>`
+  const checked = ctx.cardChecked(card)
+  return checked.by === 'review'
+    ? `<p class="updated">${esc(`${lead} · ${ctx.checkedLine(card)}`)}</p>`
+    : `<details class="updated checked-on"><summary>${esc(`${lead} · Checked ${shortDate(checked.day)}`)}</summary><p>${esc(ctx.checkedDetail(card))}</p></details>`
 }
 
 function offerText(card: Card): string {
