@@ -238,6 +238,14 @@ test('unsafe stops are withheld', () => {
     expect(at('Target', wallet)).toEqual({ pick: null, withheld: 'wallet' })
 })
 
+test('a rate that needs a membership the card must be tied to is withheld', () => {
+  const onePay = {
+    cards: [{ id: 'onepay-cashrewards-mastercard' }, { id: 'citi-double-cash' }],
+    memberships: ['walmart-plus'],
+  }
+  expect(at('Walmart', onePay)).toEqual({ pick: null, withheld: 'condition' })
+})
+
 test('two saved cards with the same name are never told apart by name', () => {
   const twin = {
     ...catalog,

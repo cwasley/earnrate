@@ -129,6 +129,7 @@ export function lockPickFor(input: {
   if (winner.matchedRule !== null && !rule) return withheld('disagrees')
   if (
     rule?.min_amount !== undefined ||
+    rule?.requires?.membership !== undefined ||
     (rule?.channel !== undefined &&
       rule.channel !== 'any' &&
       rule.channel !== 'in_store')
