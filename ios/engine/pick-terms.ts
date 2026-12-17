@@ -2,6 +2,7 @@
 // answer says about the purchase beyond the card's rate, its cap, when the
 // rate ends and a credit's own terms. Read from the answer's structure, so
 // new rules and credits are covered without a list of cards. Node-free.
+import { EPSILON } from '../../src/engine/compare.ts'
 import { membershipName } from '../../src/engine/memberships.ts'
 import {
   protectionCategory,
@@ -10,6 +11,7 @@ import {
 import {
   capitalize,
   channelWhere,
+  FOR_WELCOME_BONUS,
   money,
   notEverywhereText,
   PAYMENT_PHRASES,
@@ -34,7 +36,7 @@ export type Blocked = { reason: string | null }
 // about them isn't a condition there.
 export type Shown = {
   taxNet?: boolean // the net after the IRS fee, as the figure
-  bonus?: boolean // "for the welcome bonus" beside the pick
+  bonus?: boolean // "for the welcome bonus" beside a pick that earns the most
   foreignFee?: boolean // the figure is net of a foreign transaction fee
 }
 
@@ -109,7 +111,13 @@ export function pickBlocked(input: {
     )
   if (merchant.bookedVia.length > 0 || merchant.bookedThrough)
     block(...bookedThroughAssumptions(catalog, merchant))
-  if (rec.bonus && !shown.bonus) block(rec.notes[0])
+  // A bonus that takes the pick from a card earning more trades rewards
+  // for the bonus, which only the phone's answer weighs.
+  const earnsMost = rec.ranked.every(
+    (r) => r.effectiveReturnPct <= winner.effectiveReturnPct + EPSILON,
+  )
+  if (rec.bonus?.cardId === winner.cardId && !(shown.bonus && earnsMost))
+    block(rec.notes[0], `${capitalize(FOR_WELCOME_BONUS)}.`)
   // Said of a card on a network fewer places take: the counter decides.
   const acceptance = notEverywhereText('\u0000', null).split('\u0000')[0] ?? ''
   const warned = rec.warnings.filter(

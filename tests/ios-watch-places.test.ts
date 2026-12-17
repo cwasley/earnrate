@@ -245,6 +245,41 @@ test("a store's own rule with terms of its own opens on iPhone, as at Lowe's", (
   expect(w.compact.here).toMatchObject({ cardId: null, open: 'phone' })
 })
 
+test('a welcome bonus that picks a card earning less opens on iPhone with why', () => {
+  const wallet = {
+    cards: [
+      { id: 'chase-sapphire-preferred', bonus: { opened: '2026-09-08' } },
+      { id: 'amex-blue-cash-preferred' },
+    ],
+  }
+  const w = watch({
+    wallet,
+    today: TODAY,
+    now: NOW,
+    store: at('Whole Foods Market'),
+  })
+  expect(
+    answer({ query: 'Whole Foods Market', wallet, today: TODAY, whole: true })
+      .pick?.cardId,
+  ).toBe('chase-sapphire-preferred')
+  expect(w.compact.here).toMatchObject({
+    cardId: null,
+    open: 'phone',
+    reason: 'For its welcome bonus.',
+  })
+  const kind = w.compact.kinds.find((r) => r.id === 'kind:grocery.supermarket')
+  expect(kind).toMatchObject({ cardId: null, open: 'phone' })
+  const row = (id: string) => w.compact.everyday.find((r) => r.id === id)
+  expect(row('category:grocery.supermarket')).toMatchObject({
+    cardId: 'amex-blue-cash-preferred',
+    rate: '6% cash back',
+  })
+  expect(row('category:grocery.supermarket')?.conditions).not.toContain(
+    'For its welcome bonus.',
+  )
+  expect(row('category:other')?.conditions).toContain('For its welcome bonus.')
+})
+
 test('a rental counter never ranks with a credit for bookings made online', () => {
   const w = watch({
     wallet: {

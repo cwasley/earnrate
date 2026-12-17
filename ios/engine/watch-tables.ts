@@ -137,6 +137,9 @@ export function watchTables(
     const channel = merchant.channel
     const conditions = [
       ...new Set([
+        ...(winner && recommendation.bonus?.cardId === winner.cardId
+          ? [`${capitalize(FOR_WELCOME_BONUS)}.`]
+          : []),
         ...(row.note ? [row.note] : []),
         ...(winner && channel && rule?.channel !== channel && !row.via
           ? [`Assumes an${channelWhere(channel)} purchase.`]
