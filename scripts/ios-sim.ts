@@ -112,6 +112,12 @@ function endedTripArgs(): string[] {
 
 type WalletName = 'empty' | 'one' | 'nine' | 'smoke' | 'trip'
 
+// Partner's cards kept for one launch (`-EarnratePartner`).
+const PARTNER = [
+  '-EarnratePartner',
+  'capital-one-savor,capital-one-quicksilver',
+]
+
 // Every screen `-EarnrateOpen` reaches (AppModel.openForScreenshot), with
 // the welcome a fresh install shows.
 export const SCREENS: Screen[] = [
@@ -136,6 +142,25 @@ export const SCREENS: Screen[] = [
   { name: 'my-spending-logged', open: 'my-spending:logged', wait: 10 },
   { name: 'who-pays-share', open: 'who-pays:share', wait: 6 },
   { name: 'who-pays-code', open: 'who-pays:code', wait: 6 },
+  {
+    name: 'who-pays-partner-kept',
+    open: 'who-pays:share',
+    wait: 6,
+    args: PARTNER,
+  },
+  {
+    name: 'who-pays-partner-details',
+    open: 'who-pays:details',
+    wait: 6,
+    args: PARTNER,
+  },
+  { name: 'who-pays-keep', open: 'who-pays:keep:Dining:80', wait: 8 },
+  {
+    name: 'who-pays-replace',
+    open: 'who-pays:keep:Dining:80',
+    wait: 8,
+    args: ['-EarnratePartner', 'chase-sapphire-preferred,amex-gold'],
+  },
   { name: 'who-pays', open: 'who-pays:friend', wait: 6 },
   { name: 'who-pays-dining', open: 'who-pays:friend:Dining:80', wait: 8 },
   { name: 'who-pays-same', open: 'who-pays:same:Groceries:120', wait: 8 },

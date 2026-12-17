@@ -479,6 +479,13 @@ struct BillRequest: Equatable {
             if let home { StoreNudges.shared.useText(home.nudges) }
             try await refreshWallet()
             walletLoaded = true
+            #if DEBUG
+            // `-EarnratePartner capital-one-savor,capital-one-quicksilver`:
+            // that list kept as Partner's cards, for screenshots.
+            if let spec = UserDefaults.standard.string(forKey: "EarnratePartner") {
+                _ = await keepPartner(spec.split(separator: ",").map(String.init))
+            }
+            #endif
             await loadPartner()
             // An update, or a write that failed, still gets its copy.
             walletCopyChanged(atLaunch: true)
@@ -548,8 +555,9 @@ struct BillRequest: Equatable {
     var screenshotBrief: Brief?
     var screenshotSpending = false
 
-    // `who-pays:<share|code|friend|same|empty|invalid|partner|link|bad-link>[:<purchase>[:<amount>]]`.
-    // `share` is the sheet as Plans opens it (`code` with the code shown);
+    // `who-pays:<share|code|details|keep|friend|same|empty|invalid|partner|link|bad-link>[:<purchase>[:<amount>]]`.
+    // `share` is the sheet as Plans opens it (`code` with the code shown,
+    // `details` with Partner's cards open); `keep` opens Keep's review;
     // `empty` is the sheet with nobody's cards yet; `link` previews a link's
     // two cards and `bad-link` one that can't be read.
     private func openWhoPays(_ detail: String?) {
@@ -559,6 +567,8 @@ struct BillRequest: Equatable {
         switch parts.first ?? "" {
         case "share": guest = WhoPaysGuest(cards: [], share: true)
         case "code": guest = WhoPaysGuest(cards: [], share: true, showCode: true)
+        case "details": guest = WhoPaysGuest(cards: [], share: true, details: true)
+        case "keep": guest = WhoPaysGuest(cards: ["capital-one-savor", "capital-one-quicksilver"], review: true)
         case "same": guest = WhoPaysGuest(cards: held)
         case "empty": guest = WhoPaysGuest(cards: [])
         case "invalid": guest = WhoPaysGuest(cards: ["not-a-card"])
@@ -1686,6 +1696,35 @@ struct BillRequest: Equatable {
 
     func checkPartner(_ snapshot: PartnerSnapshot) async throws -> PartnerCheck {
         try await request("whoPaysPartner", ["ids": snapshot.ids, "saved": snapshot.saved, "today": Day.text(.now)])
+    }
+
+    // The cards a Keep or Replace would keep, as rows to review.
+    func partnerRows(_ ids: [String]) async throws -> [CardRow] {
+        let check: PartnerCheck = try await request("whoPaysPartner", ["ids": ids, "saved": Day.text(.now)])
+        return check.cards ?? []
+    }
+
+    // Keeps a friend's list as Partner's cards, after the person confirmed
+    // it; false when it couldn't be saved, with the last list still kept.
+    func keepPartner(_ ids: [String]) async -> Bool {
+        do {
+            try await partner.keep(ids, today: Day.text(.now), validate: checkPartner)
+        } catch {
+            return false
+        }
+        forgetAnswers()
+        return true
+    }
+
+    // Deletes the kept list; answers go back to the person's own cards.
+    func forgetPartner() -> Bool {
+        do {
+            try partner.forget()
+        } catch {
+            return false
+        }
+        forgetAnswers()
+        return true
     }
 
     // Plans' Who pays?: sharing this phone's cards first.

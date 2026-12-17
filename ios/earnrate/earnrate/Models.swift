@@ -701,8 +701,11 @@ struct WhoPaysGuest: Equatable {
     var fragment: String? = nil
     // Opened from Plans: starts on sharing this phone's cards.
     var share = false
-    // A Debug fixture: the code already shown.
+    // Debug fixtures: the code already shown, Keep's review open, or
+    // Partner's cards open.
     var showCode = false
+    var review = false
+    var details = false
 }
 
 struct WhoPaysLinkPreview: Decodable {

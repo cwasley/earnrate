@@ -2378,6 +2378,26 @@ export function whoPaysScreen() {
       scan: 'Scan with the Camera app',
       code: 'Code for the Camera app. It opens these card names in Who pays?',
     },
+    partner: {
+      keep: 'Keep as partner',
+      keepNote:
+        'Future store answers use both sets of cards on this iPhone. Nothing is sent back.',
+      replaceTitle: "Replace Partner's cards?",
+      now: 'Now',
+      next: 'New',
+      replace: 'Replace',
+      cancel: 'Cancel',
+      saved: "Saved on this iPhone. Updates aren't automatic.",
+      forget: 'Forget',
+      forgetAsk: "Forget Partner's cards?",
+      forgetNote: 'Answers go back to your cards.',
+      failed: "Couldn't save Partner's cards",
+      locked: "Unlock this iPhone to use Partner's cards.",
+      unread: "Couldn't open Partner's cards",
+      outdated:
+        "Partner's cards need an update. Update earnrate, scan a new code or forget them.",
+    },
+    both: 'Both',
   }
 }
 

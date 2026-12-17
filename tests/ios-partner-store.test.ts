@@ -1,7 +1,11 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { beforeAll, expect, test } from 'vitest'
-import { useCatalog, whoPaysPartner } from '../ios/engine/entry.ts'
+import {
+  useCatalog,
+  whoPaysPartner,
+  whoPaysScreen,
+} from '../ios/engine/entry.ts'
 import { loadCatalog } from '../src/data/load.ts'
 
 const APP = path.join(import.meta.dirname, '..', 'ios/earnrate/earnrate')
@@ -39,4 +43,29 @@ test('only the partner store reads or writes the partner file', () => {
   expect(naming).toEqual(['PartnerStore.swift', 'PartnerStoreChecks.swift'])
   for (const f of ['WalletCopy.swift', 'CardData.swift', 'Ledger.swift'])
     expect(swift(f)).not.toMatch(/partner/i)
+})
+
+test('keeping and forgetting a partner never touch My wallet or its iCloud copy', () => {
+  const model = swift('AppModel.swift')
+  for (const name of ['keepPartner', 'forgetPartner']) {
+    const start = model.indexOf(`func ${name}(`)
+    const body = model.slice(start, model.indexOf('\n    }\n', start))
+    expect(body).not.toMatch(/wallet\.(save|clear)|walletCopy|spending/)
+  }
+  expect(swift('WalletCopy.swift')).not.toMatch(/PartnerStore|partner\./)
+})
+
+test('Friend for a guest, Partner once kept, and Forget to clear', () => {
+  const text = whoPaysScreen()
+  expect(text.sides).toMatchObject({
+    guest: "Friend's cards",
+    saved: "Partner's cards",
+  })
+  expect(text.partner).toMatchObject({
+    keep: 'Keep as partner',
+    keepNote:
+      'Future store answers use both sets of cards on this iPhone. Nothing is sent back.',
+    saved: "Saved on this iPhone. Updates aren't automatic.",
+    forget: 'Forget',
+  })
 })

@@ -26,13 +26,16 @@ struct WhoPaysShareSections: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var size
     let text: WhoPaysScreenText
+    let showPartner: () -> Void
     let pickTheirs: () -> Void
     @State private var chosen: [String]?
     @State private var link: WhoPaysShareLink?
     @State private var showingCode: Bool
 
-    init(text: WhoPaysScreenText, showCode: Bool = false, pickTheirs: @escaping () -> Void) {
+    init(text: WhoPaysScreenText, showCode: Bool = false, showPartner: @escaping () -> Void,
+         pickTheirs: @escaping () -> Void) {
         self.text = text
+        self.showPartner = showPartner
         self.pickTheirs = pickTheirs
         _showingCode = State(initialValue: showCode)
     }
@@ -141,6 +144,19 @@ struct WhoPaysShareSections: View {
                     RowChevron()
                 }
                 .contentShape(Rectangle())
+            }
+            if model.partner.state != .missing {
+                Button(action: showPartner) {
+                    HStack {
+                        Text(text.sides.saved).foregroundStyle(Color.primary)
+                        Spacer(minLength: 8)
+                        if let cards = model.partner.cards {
+                            Text(cards.count, format: .number).foregroundStyle(Color.inkSecondary)
+                        }
+                        RowChevron()
+                    }
+                    .contentShape(Rectangle())
+                }
             }
         }
         .surfaceRows()
