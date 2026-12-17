@@ -504,7 +504,9 @@ test('abroad, kinds are priced for paying abroad and Here and the U.S. rows stay
       'chase-sapphire-preferred',
     ]),
   )
-  onTestFinished(() => useCatalog(catalog))
+  onTestFinished(() => {
+    useCatalog(catalog)
+  })
   const w = watch({
     wallet,
     today: TODAY,

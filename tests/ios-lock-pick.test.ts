@@ -95,7 +95,9 @@ test("a credit's pick carries its terms, or is withheld when they won't fit", ()
 
 test('a cap names the spending left only from usage recorded for this period', () => {
   useCatalog(withoutRuleNotes(catalog, ['amex-blue-cash-preferred']))
-  onTestFinished(() => useCatalog(catalog))
+  onTestFinished(() => {
+    useCatalog(catalog)
+  })
   const bcp = (usage?: Record<string, { period: string; spent: number }>) => ({
     cards: [
       {
@@ -137,7 +139,9 @@ test('a cap names the spending left only from usage recorded for this period', (
 
 test('a rate the issuer gives the top category says so beside its cap', () => {
   useCatalog(withoutRuleNotes(catalog, ['citi-custom-cash']))
-  onTestFinished(() => useCatalog(catalog))
+  onTestFinished(() => {
+    useCatalog(catalog)
+  })
   const wallet = {
     cards: [
       {
