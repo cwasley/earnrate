@@ -13,12 +13,18 @@ beforeEach(async () => {
   catalog = await loadCatalog()
 })
 
+const seedAt = (i: number): Merchant => {
+  const m = catalog.merchants.seed[i]
+  if (!m) throw new Error(`no seed merchant ${String(i)}`)
+  return m
+}
+
 const linear = (c: Catalog, id: string) =>
   c.merchants.overrides.find((m) => m.id === id) ??
   c.merchants.seed.find((m) => m.id === id)
 
 const merchant = (id: string, name: string): Merchant => ({
-  ...structuredClone(catalog.merchants.seed[0]!),
+  ...structuredClone(seedAt(0)),
   id,
   name,
   aliases: [],
@@ -46,7 +52,7 @@ describe('findMerchant', () => {
   })
 
   it('takes an override added after the seed entry was found', () => {
-    const id = catalog.merchants.seed[0]!.id
+    const id = seedAt(0).id
     expect(findMerchant(catalog, id)).toBe(catalog.merchants.seed[0])
     catalog.merchants.overrides.unshift(merchant(id, 'Overridden'))
     expect(findMerchant(catalog, id)?.name).toBe('Overridden')
@@ -55,7 +61,7 @@ describe('findMerchant', () => {
 
   it('follows entries that moved or were replaced', () => {
     const seed = catalog.merchants.seed
-    const [first, second] = [seed[0]!, seed[1]!]
+    const [first, second] = [seedAt(0), seedAt(1)]
     expect(findMerchant(catalog, second.id)).toBe(second)
     seed.reverse()
     expect(findMerchant(catalog, first.id)).toBe(first)
@@ -66,14 +72,14 @@ describe('findMerchant', () => {
   })
 
   it("doesn't keep a removed merchant", () => {
-    const gone = catalog.merchants.seed[5]!
+    const gone = seedAt(5)
     expect(findMerchant(catalog, gone.id)).toBe(gone)
     catalog.merchants.seed.splice(5, 1)
     expect(findMerchant(catalog, gone.id)).toBe(linear(catalog, gone.id))
   })
 
   it("names a brand's parent from a list given a new array", () => {
-    const parent = catalog.merchants.seed[0]!.id
+    const parent = seedAt(0).id
     catalog.merchants.seed = [
       ...catalog.merchants.seed,
       { ...merchant('test-brand', 'Brand'), brand_of: parent },

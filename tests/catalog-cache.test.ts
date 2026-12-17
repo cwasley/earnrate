@@ -9,7 +9,8 @@ test("the run's shared catalog equals a fresh parse of data/", async () => {
 
 test('each load is its own copy', async () => {
   const first = await loadCatalog()
-  const card = first.cards[0]!
+  const card = first.cards[0]
+  if (!card) throw new Error('no cards')
   const name = card.name
   card.name = 'Changed'
   first.merchants.seed.length = 0
