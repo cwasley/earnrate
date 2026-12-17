@@ -49,4 +49,14 @@ describe("rules that leave out what the issuer's terms exclude", () => {
     })
   })
 
+  goldenTest(
+    'Marriott Bonvoy Bevy earns no restaurant bonus at a nightclub',
+    () => {
+      expect(earns('amex-marriott-bonvoy-bevy', 'nightclub').rule).toBeNull()
+      expect(earns('amex-marriott-bonvoy-bevy', 'restaurant')).toMatchObject({
+        rate: 4,
+        rule: 'restaurants',
+      })
+    },
+  )
 })
