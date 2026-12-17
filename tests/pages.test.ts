@@ -1408,6 +1408,13 @@ describe('the built static pages', () => {
     expect(html).not.toContain('gas ev charging')
   })
 
+  test('the streaming answer includes the quarterly pick', () => {
+    const html = readFileSync(path.join(out, 'best', 'streaming.html'), 'utf8')
+    expect(/<p class="answer">(.*?)<\/p>/.exec(html)?.[1]).toContain(
+      'Pick TV, internet &amp; streaming as a bonus category (each quarter)',
+    )
+  })
+
   test("a category page's answer names its top card first, and no-fee cards that tie are counted", () => {
     for (const file of readdirSync(path.join(out, 'best'))) {
       const html = readFileSync(path.join(out, 'best', file), 'utf8')

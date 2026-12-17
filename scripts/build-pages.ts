@@ -518,7 +518,7 @@ function ownCardLine(
 
 // The top card or how many tie, then what the list below doesn't say: how
 // the store codes, its own cards, and the best card with no fee or with a
-// membership. The top card's conditions are the list's first row.
+// membership.
 function answer(page: Page, r: Exploration, shown: ExploreEntry[]): string {
   if (r.categoryNote !== null) {
     const cards = categoryCards(catalog, r.merchant.category).map(
@@ -543,6 +543,13 @@ function answer(page: Page, r: Exploration, shown: ExploreEntry[]): string {
     parts.push(
       `<strong>${esc(shortName(top.cardId))}</strong> earns the most ${where}${credit ? ' by rate' : ''}: ${pct(top.effectiveReturnPct)}${esc(viaSite(top))}.`,
     )
+  if (page.merchant === null && tied.length === 1)
+    for (const line of requirementLines(
+      top.cardId,
+      top.requirements,
+      untilShort(top),
+    ))
+      parts.push(`${esc(line)}.`)
   if (codes !== '') parts.push(codes)
   if (own) parts.push(own.html)
   const noFee = shown.find(
