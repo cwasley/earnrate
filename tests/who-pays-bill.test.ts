@@ -2,6 +2,7 @@ import { assert, expect, test } from 'vitest'
 import { answer, useCatalog } from '../ios/engine/entry.ts'
 import { loadCatalog } from '../src/data/load.ts'
 import { ALL_PERSONAL_CARDS, exploreCards } from '../src/engine/explore.ts'
+import { recommend } from '../src/engine/recommend.ts'
 import {
   WHO_PAYS_QUICK,
   whoPaysAnswer,
@@ -324,6 +325,57 @@ test('abroad, Maps, kind and payment options agree with the phone without a wall
     ])
   }
 })
+
+test('Costco through PayPal ranks the online purchase in every answer', () => {
+  const paypal = 'paypal-cashback-mastercard'
+  const wallet = WalletSchema.parse({ cards: [{ id: paypal }] })
+  const input = bill('Costco 80', { payment: 'paypal' })
+  const personal = recommend(catalog, wallet, input.purchase)
+  expect(personal.merchant.channel).toBe('online')
+  expect(personal.ranked[0]).toMatchObject({ cardId: paypal, earned: 2.4 })
+  expect(
+    answer({ query: 'Costco 80', payment: 'paypal', wallet, today }).pick,
+  ).toMatchObject({ cardId: paypal, detail: expect.stringContaining('$2.40') })
+
+  const owners = whoPays(catalog, input, wallet, [active], today)
+  expect(owners.rows.map((r) => r.pick?.earned)).toEqual([2.4, 1.6])
+  expect(owners.outcome).toBe('local')
+
+  const fallback = whoPaysAnswer(catalog, input, {}).every
+  expect(fallback?.merchant.channel).toBe('online')
+  expect(fallback?.ranked[0]).toMatchObject({ cardId: paypal, earned: 2.4 })
+})
+
+test.each([
+  ['Costco', 'in_store', 'paypal', 'in_store', null],
+  ['Costco in store', null, 'paypal', 'in_store', null],
+  ['Costco in app', null, 'paypal', 'online', 2.4],
+  ['Costco Gas', null, 'paypal', 'in_store', null],
+  ['Costco', null, 'apple-pay', 'in_store', null],
+  ['Costco abroad', null, 'paypal', 'online', 0],
+] as const)(
+  '%s with channel %s and payment %s retains the expected checkout context',
+  (query, channel, payment, expectedChannel, earned) => {
+    const paypal = 'paypal-cashback-mastercard'
+    const wallet = WalletSchema.parse({ cards: [{ id: paypal }] })
+    const input = bill(query, { amount: 80, channel, payment })
+    const personal = recommend(catalog, wallet, input.purchase, input.merchant)
+    const owners = whoPays(catalog, input, wallet, [active], today)
+    const every = whoPaysEvery(catalog, input, { local: wallet })
+    expect(personal.merchant.channel).toBe(expectedChannel)
+    expect(owners.rows[0].recommendation?.merchant.channel).toBe(
+      expectedChannel,
+    )
+    expect(every.merchant.channel).toBe(expectedChannel)
+    expect(personal.ranked[0]?.earned ?? null).toBe(earned)
+    expect(owners.rows[0].recommendation?.ranked[0]?.earned ?? null).toBe(
+      earned,
+    )
+    expect(every.ranked.find((r) => r.cardId === paypal)?.earned ?? null).toBe(
+      earned,
+    )
+  },
+)
 
 test('Every card uses only local memberships and stays separate from Friend', () => {
   const input = bill('Dining')

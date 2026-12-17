@@ -3,6 +3,7 @@ import {
   type AssessedRecommendation,
   type Alternative,
 } from './settled.ts'
+import { checkoutChannel } from './checkout-channel.ts'
 import type { Exploration, ExploreEntry } from './explore.ts'
 import { supportingQuote } from './quotes.ts'
 import {
@@ -11,6 +12,7 @@ import {
   merchantFamily,
   resolveMerchant,
   resolveMerchantById,
+  resolvePlace,
 } from '../merchants/resolve.ts'
 import type { Card, Choice, Rule } from '../schema/card.ts'
 import type { Catalog } from '../schema/catalog.ts'
@@ -1693,22 +1695,23 @@ export function recommend(
   catalog: Catalog,
   wallet: Wallet,
   asked: Purchase,
-  given: MerchantResolution = resolveMerchant(
-    catalog,
-    asked.merchant,
-    asked.channel,
-  ),
+  given: MerchantResolution = (asked.payment === 'paypal'
+    ? resolvePlace
+    : resolveMerchant)(catalog, asked.merchant, asked.channel),
   options: RecommendOptions = {},
 ): Recommendation {
+  const checkout = checkoutChannel(catalog, asked, given)
   const assumedKind =
-    options.travelSites === true ? assumedBooking(catalog, given) : null
+    options.travelSites === true
+      ? assumedBooking(catalog, checkout.merchant)
+      : null
   const merchant = byAmount(
     catalog,
-    assumedKind?.booking ?? given,
+    assumedKind?.booking ?? checkout.merchant,
     asked.amount,
   )
   const purchase = taxPaidAtHome(
-    placedPurchase(asked, merchant),
+    placedPurchase({ ...asked, channel: checkout.channel }, merchant),
     merchant.category,
   )
   if (categoryUnranked(catalog, merchant.category))

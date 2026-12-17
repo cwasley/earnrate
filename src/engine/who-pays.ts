@@ -2,7 +2,6 @@ import { z } from 'zod'
 import { walletProblems } from '../data/integrity.ts'
 import {
   byAmount,
-  findMerchant,
   normalizeMerchantName,
   resolvePlace,
   withCallerCategory,
@@ -11,6 +10,7 @@ import { PaymentMethod } from '../schema/card.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import { IsoDate } from '../schema/common.ts'
 import { WalletSchema, type Wallet } from '../schema/wallet.ts'
+import { checkoutChannel } from './checkout-channel.ts'
 import { openedOn } from './intro.ts'
 import { placedPurchase } from './recommend.ts'
 import type { AssessedRecommendation } from './settled.ts'
@@ -153,26 +153,6 @@ function validBill(
   )
 }
 
-function checkout(catalog: Catalog, bill: WhoPaysBill): WhoPaysBill {
-  const { merchant } = bill
-  const purchase = placedPurchase(bill.purchase, merchant)
-  if (
-    purchase.payment === 'paypal' &&
-    purchase.channel === null &&
-    merchant.channel === 'in_store' &&
-    merchant.merchantId &&
-    findMerchant(catalog, merchant.merchantId)?.online
-  ) {
-    const online = resolvePlace(catalog, purchase.merchant, 'online')
-    return {
-      ...bill,
-      purchase: { ...purchase, channel: 'online' },
-      merchant: { ...online, confidence: merchant.confidence },
-    }
-  }
-  return { ...bill, purchase }
-}
-
 function rank(
   catalog: Catalog,
   bill: WhoPaysBill,
@@ -207,7 +187,19 @@ export function whoPays(
   const theirs = Array.isArray(otherIds)
     ? comparisonWallet(catalog, otherIds)
     : null
-  const chargeAt = valid ? checkout(catalog, bill) : bill
+  const checkout = valid
+    ? checkoutChannel(catalog, bill.purchase, bill.merchant)
+    : null
+  const chargeAt = checkout
+    ? {
+        ...bill,
+        merchant: checkout.merchant,
+        purchase: placedPurchase(
+          { ...bill.purchase, channel: checkout.channel },
+          checkout.merchant,
+        ),
+      }
+    : bill
   const a = rank(catalog, chargeAt, today, 'local', mine, valid)
   const b = rank(catalog, chargeAt, today, 'other', theirs, valid)
   const rows: [WhoPaysRow, WhoPaysRow] = [a, b]

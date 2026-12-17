@@ -7,6 +7,7 @@ import {
 import type { Cap, Card, Credit, PaymentMethod } from '../schema/card.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import type { Wallet, WalletCard } from '../schema/wallet.ts'
+import { checkoutChannel } from './checkout-channel.ts'
 import { creditCovers, creditPerYear, liveCredits } from './credits.ts'
 import { notBackdatedNote } from './dated-actions.ts'
 import { creditKind, perkOpen, perksAt } from './checkout.ts'
@@ -489,13 +490,20 @@ export function exploreCards(
     (query.merchant !== null
       ? resolvePlace(catalog, query.merchant, query.channel)
       : categoryResolution(catalog, query.category ?? 'other', query.channel))
-  const assumed = options.travelSites ? assumedBooking(catalog, given) : null
-  const merchant = byAmount(catalog, assumed?.booking ?? given, query.amount)
+  const checkout = checkoutChannel(catalog, query, given)
+  const assumed = options.travelSites
+    ? assumedBooking(catalog, checkout.merchant)
+    : null
+  const merchant = byAmount(
+    catalog,
+    assumed?.booking ?? checkout.merchant,
+    query.amount,
+  )
   const purchase: Purchase = taxPaidAtHome(
     {
       merchant: merchant.input,
       amount: query.amount,
-      channel: query.channel,
+      channel: checkout.channel,
       date: query.date,
       ...placedPurchase({ country: query.country ?? 'US' }, merchant),
       payment: query.payment ?? null,
@@ -560,7 +568,11 @@ export function exploreCards(
     // A rate through the card's own travel site is that booking's.
     const at =
       (top.through &&
-        resolveMerchantById(catalog, top.through.merchantId, query.channel)) ||
+        resolveMerchantById(
+          catalog,
+          top.through.merchantId,
+          purchase.channel,
+        )) ||
       merchant
     const requirements = requirementsFor(
       catalog,
