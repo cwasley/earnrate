@@ -63,14 +63,13 @@ export function offerDays(
   offer: OfferKey,
 ): number | undefined {
   const entry = catalog.perks?.offer_days?.find((d) => d.card === cardId)
+  if (!entry || !sameOffer(entry.offer, offer)) return undefined
   const quotes = catalog.cards
     .find((c) => c.id === cardId)
     ?.evidence.filter((e) => e.rule === 'welcome_offer')
-  return entry &&
-    sameOffer(entry.offer, offer) &&
-    entry.evidence.every((e) =>
-      quotes?.some((q) => q.url === e.url && q.quote === e.quote),
-    )
+  return entry.evidence.every((e) =>
+    quotes?.some((q) => q.url === e.url && q.quote === e.quote),
+  )
     ? entry.days
     : undefined
 }
