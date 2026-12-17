@@ -130,9 +130,7 @@ test('sheet wording retains the original export, travel route and row evidence',
   })
   const view = sheetWording(catalog, held, date)
   expect(view.sheet).toEqual(cheatSheet(catalog, held, date))
-  expect(view.subtitle).toMatch(
-    /Q4 2026.*Your cards.*excludes statement credits/,
-  )
+  expect(view.subtitle).toMatch(/Q4 2026.*Your cards.*no statement credits/)
   expect(view.bonus).toMatch(/welcome bonus/)
   const hotel = view.rows.find((r) => r.label === 'Hotels')
   expect(hotel?.conditions.join(' ')).toMatch(/prepaid.*Chase Travel/i)

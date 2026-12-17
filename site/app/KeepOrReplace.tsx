@@ -121,7 +121,7 @@ export function KeepOrReplace({
         </p>
       ))}
       <details class="filters keep-assumes">
-        <summary>What this assumes</summary>
+        <summary>How this is worked out</summary>
         {details.map((line) => (
           <p class="muted small" key={line}>
             {line}

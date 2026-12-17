@@ -1320,7 +1320,7 @@ function protectionList(
   return [lead, ...lines]
 }
 
-const ASSUMES_TITLE = 'What this assumes'
+const ASSUMES_TITLE = 'How this is worked out'
 const MEMBERS_TITLE = 'With a membership'
 
 const AMOUNT_ASK = {
@@ -4171,7 +4171,7 @@ export function walletWorth(request: {
     return {
       value: net,
       label: 'Your cards, a year after fees',
-      title: 'What this assumes',
+      title: 'How this is worked out',
       assumes: [
         basis,
         fees > 0
@@ -4199,7 +4199,7 @@ export function walletWorth(request: {
       label: answered
         ? 'A year if you use the rest of your credits'
         : "A year if you use your cards' credits",
-      title: 'What this assumes',
+      title: 'How this is worked out',
       assumes: [
         basis,
         `${rewards}, less ${wholeDollars(fees)} in fees.`,
@@ -4214,7 +4214,7 @@ export function walletWorth(request: {
   return {
     value: wholeDollars(earned),
     label: `A year in rewards, before ${wholeDollars(fees)} in fees`,
-    title: 'What this assumes',
+    title: 'How this is worked out',
     assumes: [
       basis,
       breakdown,
@@ -8280,7 +8280,7 @@ const BILLS = {
   whyNone: 'Why',
   toGet: 'Card to get',
   remove: 'Remove',
-  assumes: 'What this assumes',
+  assumes: 'How this is worked out',
   answer: 'Pay this every month?',
 } as const
 
@@ -9893,8 +9893,7 @@ const pickedText = (c: Catalog, key: string) =>
   `You said this is ${kindNoun(c, key)}`
 const guessText = (c: Catalog, key: string) =>
   `Guessed from the name: ${kindNoun(c, key)}`
-const GUESS_LOW =
-  'A guess from the name, so low confidence. Your statement shows how it really counts.'
+const GUESS_LOW = 'Check your statement to confirm.'
 const GUESS_RIGHT = 'That’s right'
 
 // The category Apple's kind of place is, if the card data still has it.
