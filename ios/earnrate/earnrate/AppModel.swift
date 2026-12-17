@@ -2729,8 +2729,9 @@ struct BillRequest: Equatable {
 
     // MARK: earnrate.dev links
 
-    // A store's or card's page opens its screen; a sent sheet or moved
-    // cards open a sheet that adds nothing until it's tapped. Any other
+    // A store's, card's or protection guide's page opens its screen; a sent
+    // sheet or moved cards open a sheet that adds nothing until it's
+    // tapped. Any other
     // page opens in the app's web view, never UIApplication.open: iOS
     // sends an app's own universal links to Safari.
     private func openWeb(_ url: URL, route tap: Int, card: String? = nil) async {
@@ -2751,6 +2752,10 @@ struct BillRequest: Equatable {
             storePath = [.answer(query)]
         case "card":
             if let id = route.id { go(.card(id)) }
+        case "protection":
+            guard let id = route.id else { return }
+            tab = .wallet
+            setWalletPath([.protection(id)])
         case "cards":
             tab = .cards
             cardsPath = []
