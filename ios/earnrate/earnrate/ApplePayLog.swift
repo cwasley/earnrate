@@ -136,6 +136,7 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
     var abroad: Bool?
     var merchantId: String?
     var channel: String?
+    var payment: String?
     var walletCard: String // the card's name in Apple Wallet, never a number
     var cardId: String?
     var kind: String?
@@ -495,11 +496,9 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
         entry.message = result.message
         entry.store = result.store
         entry.merchantId = result.merchantId
-        if manualBooking {
-            entry.merchant = result.store
-            entry.abroad = result.abroad ?? entry.abroad
-            entry.channel = result.channel
-        }
+        entry.channel = result.channel
+        entry.abroad = result.abroad ?? entry.abroad
+        if manualBooking { entry.merchant = result.store }
         entry.short = result.short
         entry.routineNoCounter = result.routineNoCounter
         entry.categoryEvidence = result.categoryEvidence
@@ -546,7 +545,7 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
         guard !choices.isEmpty else { return false }
         draft.wallet = before
         let reserved = draft.saved.entries.contains { $0.matchIDs?.contains(choices[0].id) == true && draft.saved.eligible($0) }
-        if choices.count == 1, !reserved, PurchaseMatch.sameStore(choices[0], input) {
+        if choices.count == 1, !reserved, PurchaseMatch.canAutoPair(choices[0], input) {
             try await pair(input, with: choices[0], draft: draft)
         } else {
             var pending = input
@@ -642,12 +641,14 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
     }
 
     func manual(id: UUID, date: Date, merchant: String, amount: Double, card: String, kind: String? = nil,
-                kindFrom: String? = nil, abroad: Bool = false, query: String? = nil, whole: Bool = true) async throws -> PurchaseEntry {
+                kindFrom: String? = nil, abroad: Bool = false, query: String? = nil, whole: Bool = true,
+                payment: String? = nil) async throws -> PurchaseEntry {
         let cents = (amount * 100).rounded()
         guard cents >= 1, cents <= 9_007_199_254_740_991 else { throw Refusal.engine("Enter the amount you paid.") }
         let amount = cents / 100
         let receipt = try PurchaseMatch.receipt(PurchaseMatch.Manual(id: id, date: date, merchant: merchant, amount: amount,
-                                                                  card: card, kind: kind, kindFrom: kindFrom, abroad: abroad))
+                                                                  card: card, kind: kind, kindFrom: kindFrom, abroad: abroad,
+                                                                  payment: payment))
         let engine = try await AppModel.shared.purchaseEngine()
         let today = Day.text(clock())
         try await writer.access { _ in
@@ -666,7 +667,7 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
                 if case .integer(let boundary) = draft.saved.spending?.totals["clearedAtMs"],
                    (date.timeIntervalSince1970 * 1000).rounded(.down) <= Double(boundary) { throw SpendFailure.conflict }
                 let row = PurchaseEntry(id: id, date: date, merchant: merchant, store: merchant, amount: amount,
-                                        abroad: abroad, walletCard: "", cardId: card, kind: kind, state: .nothing,
+                                        abroad: abroad, payment: payment, walletCard: "", cardId: card, kind: kind, state: .nothing,
                                         message: "", kindFrom: kindFrom,
                                         spending: SpendEvidence(source: .manual, capturedDay: Day.text(date),
                                                                 generation: generation, approximate: false),
@@ -702,6 +703,7 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
             fields["amountKind"] = "net"
         } else {
             // Freeze what a later matching tap would earn against the same available benefits.
+            fields["payment"] = row.payment
             fields["includeTapValuation"] = true
         }
         let bytes = try await AppModel.shared.raw("recordPurchase", fields, wallet: false)

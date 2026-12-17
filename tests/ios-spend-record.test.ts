@@ -54,6 +54,51 @@ test('manual and tap receipts keep their payment context and local capture day',
   ).toMatchObject({ tally: { kind: 'grocery.supermarket' } })
 })
 
+test.each([
+  ['Target', 'apple-pay', null, 40],
+  ['Target', 'paypal', null, 20],
+  ['Target in store', 'paypal', 'in_store', 20],
+] as const)(
+  'recording %s with %s preserves payment on replay',
+  (query, payment, channel, earnedCents) => {
+    const input = { ...request, amount: 20, payment }
+    const first = call('recordPurchase', { ...input, query })
+    expect(first).toMatchObject({
+      merchantId: 'target',
+      channel,
+      abroad: false,
+      tally: { spentCents: 2000, earnedCents },
+    })
+    expect(
+      call('recordPurchase', {
+        ...input,
+        query: 'Target',
+        whole: true,
+        merchantId: 'target',
+        channel,
+        abroad: false,
+      }),
+    ).toEqual(first)
+  },
+)
+
+test.each([
+  ['Target', null, false],
+  ['Target in store', 'in_store', false],
+  ['Target in app', 'online', false],
+  ['Target abroad', null, true],
+] as const)(
+  'tap at %s carries the resolved checkout into matching',
+  (merchant, channel, abroad) => {
+    expect(call('logPurchase', { ...request, merchant })).toMatchObject({
+      merchantId: 'target',
+      store: 'Target',
+      channel,
+      abroad,
+    })
+  },
+)
+
 test('manual guesses only suppress comparisons when the supplied kind was used', () => {
   const guessed = { ...request, whole: true, kind: 'dining', kindFrom: 'guess' }
   expect(

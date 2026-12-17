@@ -371,6 +371,7 @@ import {
   setupNotes,
 } from '../../src/engine/setup.ts'
 import { QUICK_CARDS } from '../../src/engine/quick-cards.ts'
+import { checkoutChannel } from '../../src/engine/checkout-channel.ts'
 import { isTaxPayment } from '../../src/engine/tax-payments.ts'
 import {
   BEST_CARD,
@@ -2497,6 +2498,7 @@ function bookingTally(
     before: done.before,
     booked: done.booked,
     merchant: done.merchant,
+    channel: done.merchant.channel,
     amount: done.amount,
     date: done.today,
     day: day ?? done.today,
@@ -2519,6 +2521,7 @@ function recordInto(request: {
   abroad?: boolean
   merchantId?: string
   channel?: MerchantResolution['channel']
+  payment?: PaymentMethod | null
   today?: string
   whole?: boolean
 }): RecordedInto {
@@ -2552,7 +2555,12 @@ function recordInto(request: {
       ? resolveMerchantById(c, request.merchantId, channel)
       : literal
   if (!byName) return { ok: false, error: "Couldn't save this purchase." }
-  const merchant = withCallerCategory(byName, kindCategory, c)
+  const asKind = withCallerCategory(byName, kindCategory, c)
+  const { merchant } = checkoutChannel(
+    c,
+    { channel, payment: request.payment ?? null },
+    asKind,
+  )
   if (merchant.source === 'none')
     return {
       ok: false,
@@ -2618,7 +2626,7 @@ function recordInto(request: {
     wallet: changed ? next : wallet,
     message: text,
     short: recorded ? short : null,
-    kindApplied: merchant !== byName,
+    kindApplied: asKind !== byName,
     routineNoCounter:
       !changed &&
       booked.stale.length === 0 &&
@@ -2811,6 +2819,8 @@ export function matchCard(request: {
 }
 
 export type LoggedPurchase = {
+  channel?: MerchantResolution['channel']
+  abroad?: boolean
   merchantId?: string | null
   tally?: PurchaseTally | null
   routineNoCounter?: boolean
@@ -2995,6 +3005,8 @@ export function logPurchase(request: {
     store:
       done.merchant.source === 'caller' ? store : titleOf(c, done.merchant),
     merchantId: done.merchant.merchantId,
+    channel: done.merchant.channel,
+    abroad: done.country !== 'US',
     storeKey: done.merchant.merchantId ?? fold(store),
     kinds: found === null ? null : loggedKinds(c),
     kind: given ?? found?.kind ?? null,

@@ -169,6 +169,7 @@ struct RecordSheet: View {
     let kind: String?
     let kindFrom: String?
     let abroad: Bool
+    let payment: String?
     var whole = false
     // Whether a purchase stays recorded (Undo takes it back out).
     var kept: (Bool) -> Void = { _ in }
@@ -341,7 +342,7 @@ struct RecordSheet: View {
         purchaseDate = date
         do {
             let result = try await model.record(target.cardId, id: purchaseID, date: date, query: query, store: store,
-                                                kind: kind, kindFrom: kindFrom, amount: amount, abroad: abroad, whole: whole)
+                                                kind: kind, kindFrom: kindFrom, amount: amount, abroad: abroad, whole: whole, payment: payment)
             receipt = result
             failure = nil
             kept(result.state != .needsMatch)

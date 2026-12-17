@@ -956,10 +956,10 @@ struct BillRequest: Equatable {
     }
 
     func record(_ cardId: String, id: UUID, date: Date, query: String, store: String, kind: String?,
-                kindFrom: String?, amount: Double, abroad: Bool, whole: Bool) async throws -> PurchaseEntry {
+                kindFrom: String?, amount: Double, abroad: Bool, whole: Bool, payment: String?) async throws -> PurchaseEntry {
         try await ApplePayLog.shared.manual(id: id, date: date, merchant: store, amount: amount,
                                             card: cardId, kind: kind, kindFrom: kindFrom, abroad: abroad,
-                                            query: query, whole: whole)
+                                            query: query, whole: whole, payment: payment)
     }
 
     func logPurchase(_ cardId: String, merchant: String, amount: Double, abroad: Bool, kind: String?, picked: String?, capturedDay: String, draft: PurchaseCommit.Draft) async throws -> LoggedPurchase {
