@@ -841,6 +841,9 @@ export function onlineAssumption(
     : `Assumes an online purchase, ${sellsOnline(merchant.resolvedName)}.`
 }
 
+export const LOCAL_CURRENCY =
+  "If a card machine offers to charge you in dollars, choose the local currency. Paying in dollars adds the shop's exchange rate and fees."
+
 // After a place an answer didn't use. The CLI says its --country option
 // instead (`withCountryOption` in src/cli/args.ts).
 export const SAY_ABROAD =

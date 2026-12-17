@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'vitest'
+import { LOCAL_CURRENCY } from '../../src/engine/text.ts'
 import { loadCatalog } from '../../src/data/load.ts'
 import { recommend, ABROAD } from '../../src/engine/recommend.ts'
 import { tripPlan, tripReminder, type TripPlan } from '../../src/engine/trip.ts'
@@ -55,6 +56,19 @@ const abroadPick = (w: Wallet) => {
 }
 
 describe('#59 the trip page', () => {
+  test.each([
+    ['chase-sapphire-reserve', 'Chase Travel'],
+    ['amex-platinum', 'Amex Travel'],
+    ['usbank-altitude-connect', null],
+  ] as const)('books cruises with %s', (cardId, via) => {
+    const trip = plan(wallet([cardId]), 'JP')
+    expect(trip.localCurrency).toBe(LOCAL_CURRENCY)
+    expect(booking(trip, 'travel.cruise')).toMatchObject({
+      label: 'Cruises',
+      pick: { cardId, via },
+    })
+  })
+
   goldenTest(
     '#59a the sample wallet in Japan with dates: SoFi abroad, Amex Gold for dining, Sapphire Preferred as the Visa backup, the hotel credit named',
     () => {
@@ -133,6 +147,8 @@ describe('#59 the trip page', () => {
     () => {
       const p = plan(wallet(SAMPLE), 'US')
       expect(p.abroad).toBe(false)
+      expect(p.localCurrency).toBeNull()
+      expect(booking(p, 'travel.cruise')?.pick).toBeTruthy()
       expect(p.dates).toBeNull()
       expect(p.best).toBeNull()
       expect(p.alsoPack).toEqual([])
@@ -190,11 +206,14 @@ describe('#59 the trip page', () => {
       expect(booking(p, 'travel.hotels')?.pick?.cardId).toBe('usbank-smartly')
       expect(booking(p, 'travel.hotels')?.pick?.rate).toBe('6%')
       expect(booking(p, 'travel.flights')?.pick?.annualFee).toBe(0)
-      expect(p.feeBook?.text).toBe('Flights 8% · Hotels 12% · Car rentals 12%')
+      expect(p.feeBook?.text).toBe(
+        'Flights 8% · Hotels 12% · Car rentals 12% · Cruises 8%',
+      )
       expect(p.feeBook?.picks.map((b) => b.pick?.cardId)).toEqual([
         'chase-sapphire-reserve',
         'citi-strata-elite',
         'citi-strata-elite',
+        'chase-sapphire-reserve',
       ])
       expect(coverage(p, 'car_rental')?.count).toBe(9)
       expect(coverage(p, 'car_rental')?.text).toBe(
@@ -534,8 +553,8 @@ describe('#59 the trip page', () => {
     () => {
       expect(tripReminder(plan(wallet(SAMPLE), 'JP', JAPAN_DATES))).toEqual({
         title: 'Japan tomorrow',
-        body: 'Pack SoFi Unlimited 2% and Amex Gold. Chase Sapphire Preferred is your backup.',
-        line: 'Japan tomorrow: pack SoFi Unlimited 2% and Amex Gold. Chase Sapphire Preferred is your backup.',
+        body: `Pack SoFi Unlimited 2% and Amex Gold. Chase Sapphire Preferred is your backup. ${LOCAL_CURRENCY}`,
+        line: `Japan tomorrow: pack SoFi Unlimited 2% and Amex Gold. Chase Sapphire Preferred is your backup. ${LOCAL_CURRENCY}`,
       })
       expect(
         tripReminder(
@@ -550,7 +569,7 @@ describe('#59 the trip page', () => {
       expect(
         tripReminder(plan(wallet(['sofi-unlimited-2']), 'JP', JAPAN_DATES))
           ?.body,
-      ).toBe('Pack SoFi Unlimited 2%.')
+      ).toBe(`Pack SoFi Unlimited 2%. ${LOCAL_CURRENCY}`)
       const freedom = tripReminder(
         plan(wallet(['chase-freedom-flex']), 'US', JAPAN_DATES),
       )
@@ -618,7 +637,7 @@ describe('#59 the trip page', () => {
       expect(japan.best?.rate).toBe('1% · TJX only')
       expect(japan.noBackup).toBe('All of your cards are on Mastercard.')
       expect(tripReminder(japan)?.body).toBe(
-        'Pack TJX Rewards Platinum Mastercard.',
+        `Pack TJX Rewards Platinum Mastercard. ${LOCAL_CURRENCY}`,
       )
 
       const withFlex = plan(
@@ -641,7 +660,9 @@ describe('#59 the trip page', () => {
       expect(p.best?.cardId).toBe('capital-one-rei-co-op-mastercard')
       expect(p.best?.rate).toBe('1.5% · REI only')
       expect(booking(p, 'travel.hotels')?.pick?.cardId).toBe('citi-double-cash')
-      expect(tripReminder(p)?.body).toBe('Pack REI Co-op Mastercard.')
+      expect(tripReminder(p)?.body).toBe(
+        `Pack REI Co-op Mastercard. ${LOCAL_CURRENCY}`,
+      )
     },
   )
 
@@ -654,7 +675,7 @@ describe('#59 the trip page', () => {
 
       const japan = plan(w, 'JP', JAPAN_DATES)
       expect(japan.credits).toEqual([])
-      expect(japan.book.map((b) => b.credit)).toEqual([null, null, null])
+      expect(japan.book.every((b) => b.credit === null)).toBe(true)
       expect(said(japan)).not.toMatch(usOnly)
       expect(said(plan(w, ABROAD))).not.toMatch(usOnly)
 
