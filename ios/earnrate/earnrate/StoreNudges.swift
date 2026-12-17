@@ -162,6 +162,7 @@ nonisolated struct NudgeWatchRows: Decodable {
     @ObservationIgnored private var deciding: Task<Void, Never>?
     // Circles entered together, decided as one stop after a moment.
     @ObservationIgnored private var entered: [WatchedPlace] = []
+    @ObservationIgnored private var enteredOn: Date?
     // A place added while the phone is at it starts as arrived, so adding
     // it doesn't nudge then and there.
     @ObservationIgnored private var assumed: [String: CLMonitor.Event.State] = [:]
@@ -214,8 +215,14 @@ nonisolated struct NudgeWatchRows: Decodable {
     // significant-change service, so a move that launched it is too.
     func launch() {
         #if DEBUG
-        ShoppingProbe.shared.launch()
+        if UserDefaults.standard.bool(forKey: "EarnrateShoppingChecks") {
+            Task {
+                await ShoppingChecks.run()
+                print("ShoppingChecks passed")
+            }
+        }
         #endif
+        ShoppingSession.shared.launch()
         registerCategory()
         accessWatcher = AccessWatcher { [weak self] in
             Task { await self?.refreshAccess() }
@@ -433,10 +440,6 @@ nonisolated struct NudgeWatchRows: Decodable {
     // reach of the stop, through the same quiet rules as a circle's.
     func stopped(at location: CLLocation, arrived: Date) async {
         guard on, mode == .auto, Date.now.timeIntervalSince(arrived) < Self.late else { return }
-        #if DEBUG
-        let probe = ShoppingProbe.shared.current
-        let callback = Date.now
-        #endif
         for _ in 0..<50 where looking {
             try? await Task.sleep(for: .milliseconds(200))
         }
@@ -444,14 +447,7 @@ nonisolated struct NudgeWatchRows: Decodable {
         let reach = (AppModel.shared.home?.nudges.auto.visit).map { CLLocationDistance($0) } ?? Self.visitNear
         let near = places.filter { $0.location.distance(from: location) <= reach }
         guard !near.isEmpty else { return }
-        #if DEBUG
-        if let probe {
-            guard near.contains(where: { !$0.muted }) else { return }
-            await ShoppingProbe.shared.update(probe, arrival: arrived, callback: callback)
-            return
-        }
-        #endif
-        await self.arrived(at: near, near: location)
+        await self.arrived(at: near, near: location, on: arrived)
     }
 
     // The stores near the phone to watch: one Apple Maps search for the
@@ -685,27 +681,23 @@ nonisolated struct NudgeWatchRows: Decodable {
         guard event.state == .satisfied, Date.now.timeIntervalSince(event.date) < Self.late,
               let place = places.first(where: { $0.id == event.identifier })
         else { return }
-        #if DEBUG
-        if let probe = ShoppingProbe.shared.current {
-            guard !place.muted else { return }
-            await ShoppingProbe.shared.update(probe, arrival: event.date, callback: .now)
-            return
-        }
-        #endif
-        enter(place)
+        enter(place, on: event.date)
     }
 
-    private func enter(_ place: WatchedPlace) {
+    private func enter(_ place: WatchedPlace, on date: Date) {
         let first = entered.isEmpty
         if !entered.contains(where: { $0.id == place.id }) { entered.append(place) }
+        enteredOn = min(enteredOn ?? date, date)
         guard first else { return }
         Task {
             let task = UIApplication.shared.beginBackgroundTask(withName: "store nudges entered")
             defer { UIApplication.shared.endBackgroundTask(task) }
             try? await Task.sleep(for: .seconds(Self.gather))
             let batch = entered
+            let date = enteredOn ?? .now
             entered = []
-            await arrived(at: batch, near: Self.lastKnown())
+            enteredOn = nil
+            await arrived(at: batch, near: Self.lastKnown(), on: date)
         }
     }
 
@@ -723,14 +715,26 @@ nonisolated struct NudgeWatchRows: Decodable {
     // engine picks the main store among the places (`nudgeStop`), and the
     // notification names the others with a different card; a tap opens the
     // main store's answer, and Mute here mutes it.
-    private func arrived(at batch: [WatchedPlace], near here: CLLocation?, after delay: TimeInterval? = nil, again: Bool = false) async {
+    private func arrived(at batch: [WatchedPlace], near here: CLLocation?, on date: Date = .now, after delay: TimeInterval? = nil, again: Bool = false) async {
         let before = deciding
         let decision = Task {
             await before?.value
-            await decide(batch, near: here, after: delay, again: again)
+            if ShoppingSession.shared.running {
+                await live(batch, on: date)
+            } else {
+                await decide(batch, near: here, after: delay, again: again)
+            }
         }
         deciding = decision
         await decision.value
+    }
+
+    // During a trip a store shows on its Live Activity, never as a banner.
+    private func live(_ batch: [WatchedPlace], on date: Date) async {
+        let session = ShoppingSession.shared
+        let current = batch.filter { place in places.contains { $0.id == place.id && !$0.muted } }
+        guard let pending = session.arriving(at: current.map(\.id), on: date) else { return }
+        await session.show(pending)
     }
 
     private func decide(_ batch: [WatchedPlace], near here: CLLocation?, after delay: TimeInterval?, again: Bool) async {

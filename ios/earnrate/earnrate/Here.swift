@@ -168,7 +168,7 @@ struct HereScreen: View {
             Button("Test", systemImage: "stopwatch") { showProbe = true }
         }
         .closedFromOutside($showProbe)
-        .sheet(isPresented: $showProbe) { ProbeControls() }
+        .sheet(isPresented: $showProbe) { ShoppingControls() }
         #endif
         .task(id: attempt) { await find() }
         // A kind picked on a place's answer shows when coming back.
@@ -304,156 +304,48 @@ private struct HereRow: View {
 }
 
 #if DEBUG
-import ActivityKit
+// Debug only, for walking the trip on a phone; the real controls replace it.
+private struct ShoppingControls: View {
+    @Environment(\.dismiss) private var dismiss
+    private let session = ShoppingSession.shared
+    @State private var status = ""
 
-@Observable final class ShoppingProbe {
-  static let shared = ShoppingProbe()
-  typealias Trip = Activity<ShoppingAttributes>
-
-  private var trip: Trip?
-  private(set) var status = ""
-  private(set) var times: [String] = []
-  private var sequence = 0
-  private var latestArrival: Date?
-
-  func launch() {
-    for orphan in Trip.activities where orphan.id != trip?.id {
-      finish(orphan)
-    }
-    Task {
-      for await _ in NotificationCenter.default.notifications(named: UIApplication.didBecomeActiveNotification) {
-        reconcile()
-      }
-    }
-    Task {
-      for await _ in ActivityAuthorizationInfo().activityEnablementUpdates {
-        reconcile()
-      }
-    }
-  }
-
-  var current: Trip? {
-    reconcile()
-    return trip
-  }
-
-  var running: Bool { trip != nil }
-
-  func reconcile() {
-    guard let trip else { return }
-    guard ActivityAuthorizationInfo().areActivitiesEnabled,
-          trip.attributes.deadline > .now,
-          trip.activityState == .active || trip.activityState == .stale,
-          Trip.activities.contains(where: { $0.id == trip.id })
-    else {
-      end()
-      return
-    }
-    if trip.activityState == .stale { status = "Stale" }
-  }
-
-  func start() {
-    guard current == nil, UIApplication.shared.applicationState == .active else { return }
-    guard ActivityAuthorizationInfo().areActivitiesEnabled else {
-      status = "Live Activities are off."
-      return
-    }
-    let attributes = ShoppingAttributes(started: .now)
-    do {
-      let activity = try Trip.request(
-        attributes: attributes,
-        content: ActivityContent(state: .waiting, staleDate: attributes.deadline),
-        pushType: nil
-      )
-      trip = activity
-      times = []
-      sequence = 0
-      latestArrival = nil
-      status = "Waiting"
-      Task {
-        for await state in activity.activityStateUpdates {
-          guard trip?.id == activity.id else { break }
-          reconcile()
-          if state == .dismissed || state == .ended { break }
+    var body: some View {
+        NavigationStack {
+            List {
+                if !status.isEmpty { Text(status) }
+                if let trip = session.trip {
+                    Text(ShoppingCopy.until(trip.deadline))
+                    Button(ShoppingCopy.end) { session.end() }
+                    Button("Mark checkout") { session.checkout() }
+                    Button("Simulate arrival") { simulate() }
+                } else {
+                    Button(ShoppingCopy.start) { start() }
+                }
+                ForEach(session.times.indices, id: \.self) { index in
+                    Text(session.times[index])
+                }
+            }
+            .navigationTitle("Live Activity")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { Button("Done") { dismiss() } }
+            .onAppear { session.reconcile() }
         }
-      }
-    } catch {
-      status = "Couldn’t start the test."
     }
-  }
 
-  func update(_ activity: Trip, arrival: Date, callback: Date, simulateStale: Bool = false) async {
-    guard current?.id == activity.id else { return }
-    let attributes = activity.attributes
-    record("Callback", at: callback, since: attributes.started)
-    let expires = attributes.expiration(for: arrival)
-    guard arrival >= attributes.started, arrival <= callback, expires > .now else { return }
-    if let latestArrival, arrival <= latestArrival { return }
-    latestArrival = arrival
-    sequence += 1
-    let marker = sequence
-    await activity.update(ActivityContent(
-      state: .arrived(marker),
-      staleDate: simulateStale ? .now : expires
-    ))
-    guard current?.id == activity.id else { return }
-    record("Update", at: .now, since: attributes.started)
-    if marker == sequence { status = simulateStale || activity.activityState == .stale ? "Stale" : "Update \(marker)" }
-  }
-
-  func checkout() {
-    if let trip = current { record("Checkout", at: .now, since: trip.attributes.started) }
-  }
-
-  private func record(_ label: String, at date: Date, since start: Date) {
-    times.append("\(label) +\(Int(date.timeIntervalSince(start))) s")
-  }
-
-  func end() {
-    guard let trip else { return }
-    self.trip = nil
-    status = "Ended"
-    finish(trip)
-  }
-
-  private func finish(_ activity: Trip) {
-    Task {
-      await activity.end(ActivityContent(state: .ended, staleDate: nil), dismissalPolicy: .immediate)
-    }
-  }
-}
-
-private struct ProbeControls: View {
-  @Environment(\.dismiss) private var dismiss
-  private let probe = ShoppingProbe.shared
-
-  var body: some View {
-    NavigationStack {
-      List {
-        if !probe.status.isEmpty { Text(probe.status) }
-        if probe.running {
-          Button("End test") { probe.end() }
-          Button("Mark checkout") { probe.checkout() }
-          Button("Simulate arrival") { simulate(stale: false) }
-          Button("Simulate stale") { simulate(stale: true) }
-        } else {
-          Button("Start 1 hour test") { probe.start() }
+    private func start() {
+        switch session.start(foreground: UIApplication.shared.applicationState == .active) {
+        case .started, .running: status = ShoppingCopy.waiting
+        case .activitiesOff: status = ShoppingCopy.needsActivities
+        case .background, .failed: status = ShoppingCopy.notStarted
         }
-        ForEach(probe.times.indices, id: \.self) { index in
-          Text(probe.times[index])
-        }
-      }
-      .navigationTitle("Live Activity")
-      .navigationBarTitleDisplayMode(.inline)
-      .toolbar { Button("Done") { dismiss() } }
-      .onAppear { probe.reconcile() }
     }
-  }
 
-  private func simulate(stale: Bool) {
-    guard let trip = probe.current else { return }
-    let now = Date.now
-    Task { await probe.update(trip, arrival: now, callback: now, simulateStale: stale) }
-  }
+    private func simulate() {
+        Task {
+            guard let pending = session.arriving(at: [UUID().uuidString], on: .now) else { return }
+            status = await session.show(pending) ? "Updated" : "Not shown"
+        }
+    }
 }
 #endif
