@@ -83,6 +83,7 @@ export async function runCheatSheet(argv: string[], io: Io): Promise<number> {
   if (loaded === 'none' || values['every-card']) {
     const saved = await savedSettings(io, catalog)
     const sheet = catalogCheatSheet(catalog, date, {
+      today: io.today,
       filters: ALL_PERSONAL_CARDS,
       memberships: values.member ?? saved.memberships,
       valuations:
@@ -104,6 +105,7 @@ export async function runCheatSheet(argv: string[], io: Io): Promise<number> {
       ? withValuationProfile(loaded, values.valuation)
       : loaded
   const sheet = cheatSheet(catalog, wallet, date, undefined, {
+    today: io.today,
     values: savedValueIds(
       loaded.valuations,
       values.valuation !== undefined && isValuationProfile(values.valuation)

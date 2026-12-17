@@ -266,6 +266,25 @@ describe('tools', () => {
     )
   })
 
+  test('a future cheat_sheet checks activation on the day asked', async () => {
+    const client = await connect(await walletCopy(), null, '2026-12-10')
+    const sheet = async (
+      scope: { everyCard: true } | { cards: { cardId: string }[] },
+    ) =>
+      text(
+        await client.callTool({
+          name: 'cheat_sheet',
+          arguments: { date: '2026-12-20', ...scope },
+        }),
+      )
+    expect(await sheet({ everyCard: true })).toMatch(
+      /Dining +Chase Freedom Flex +7%/,
+    )
+    expect(
+      await sheet({ cards: [{ cardId: 'chase-freedom-flex' }] }),
+    ).toContain('by Dec 14, 2026 to earn 7%')
+  })
+
   test("a parameter a tool doesn't take is refused by name, with the ones it takes", async () => {
     const client = await connect(await walletCopy())
     const only = await client.callTool({

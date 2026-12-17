@@ -748,6 +748,16 @@ describe('comparing every card', () => {
   })
 })
 
+test('a future cheat sheet checks activation on the day asked', async () => {
+  const args = ['cheatsheet', '--date', '2026-12-20']
+  const sheet = (scope: string[]) =>
+    cli([...args, ...scope], EXAMPLE_WALLET, '2026-12-10')
+  const every = await sheet(['--every-card'])
+  expect(every.stdout).toMatch(/Dining +Chase Freedom Flex +7%/)
+  const held = await sheet(['--cards', 'chase-freedom-flex'])
+  expect(held.stdout).toContain('by Dec 14, 2026 to earn 7%')
+})
+
 test('cheatsheet prints the best card per category', async () => {
   const { code, stdout } = await cli(['cheatsheet'])
   expect(code).toBe(0)
