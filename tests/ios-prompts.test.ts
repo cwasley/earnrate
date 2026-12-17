@@ -144,3 +144,18 @@ test('an automatic look checks the trip before each Maps search', async () => {
     search.indexOf('await run('),
   )
 })
+
+test('a banner is checked again after the notice limit answers', async () => {
+  const source = await readFile(
+    path.join(ROOT, 'ios/earnrate/earnrate/StoreNudges.swift'),
+    'utf8',
+  )
+  const decide = body(source, 'private func decide(')
+  const ask = decide.indexOf('await Notices.ask(.nudge) == .now, still()')
+  expect(ask).toBeGreaterThan(-1)
+  expect(decide.lastIndexOf('keepLog()')).toBeGreaterThan(ask)
+  expect(decide.indexOf('await post(')).toBeGreaterThan(ask)
+  expect(decide).toMatch(
+    /let still = \{ self\.places\.contains \{ \$0\.id == id && !\$0\.muted \} && self\.epoch == begun && self\.on && self\.delivery == \.notification \}/,
+  )
+})
