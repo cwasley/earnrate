@@ -1757,7 +1757,8 @@ struct BillRequest: Equatable {
     // MARK: Easy mode
 
     var easyStamp: EasyStamp {
-        EasyStamp(wallet: revision, spending: spendingRevision, data: dataVersion, day: Day.text(.now), choice: easy.revision)
+        EasyStamp(wallet: revision, walletFile: wallet.load(), spending: spendingRevision, data: dataVersion,
+                  day: Day.text(.now), choice: easy.revision)
     }
 
     func loadEasy() {
@@ -1772,13 +1773,13 @@ struct BillRequest: Equatable {
     // changed is thrown away.
     func easyModeScreen(accepted: EasyMapping? = nil, progress: ((Int, Int) -> Void)? = nil) async throws -> EasyResult {
         let stamp = easyStamp
-        let sent = sending()
+        let sent = Sent(wallet: stamp.walletFile, spending: spending)
         var fields: [String: Any] = ["today": stamp.day, "walletRevision": stamp.wallet, "selectionGeneration": stamp.choice]
         if let accepted { fields["accepted"] = accepted.fields }
         while true {
             try Task.checkCancellation()
             let data = try await raw("easyModeScreen", fields, wallet: true, worker: true, sent: sent)
-            guard easyStamp == stamp, sent.wallet == wallet.load() else { throw EasyFailure.changed }
+            guard easyStamp == stamp else { throw EasyFailure.changed }
             let object = try JSONSerialization.jsonObject(with: data) as? [String: Any]
             if object?["kind"] as? String == "partial", let prior = object?["prior"] {
                 fields["prior"] = prior
@@ -1789,7 +1790,7 @@ struct BillRequest: Equatable {
         }
     }
 
-    // Saves rules only from an answer for the wallet as it is now.
+    // Saves rules only from an answer for the wallet file as it is now.
     func turnOnEasy(_ mapping: EasyMapping, from stamp: EasyStamp) throws {
         guard stamp == easyStamp else { throw EasyFailure.changed }
         if easy.state == .locked { throw EasyFailure.locked }

@@ -121,9 +121,12 @@ nonisolated enum EasyModeText: Decodable, Hashable {
 }
 
 // What an answer was worked out from. A result whose stamp no longer
-// matches is thrown away, and a Turn on from it is refused.
+// matches is thrown away, and a Turn on from it is refused. The wallet's
+// bytes count, not only its revision: a save lands before the revision
+// moves.
 nonisolated struct EasyStamp: Equatable {
     let wallet: Int
+    let walletFile: Data?
     let spending: Int
     let data: String
     let day: String
