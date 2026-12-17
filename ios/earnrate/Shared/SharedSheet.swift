@@ -122,6 +122,9 @@ nonisolated struct WidgetSnapshot: Codable {
             let text: String
             let short: String
             var label: String? = nil
+
+            // The inline widget's line when it fits: the purchase beside the prompt.
+            var inline: String? { label.map { "\($0) · \(short)" } }
         }
 
         // Only for a field this build can't read, which has no words of its own.

@@ -453,7 +453,12 @@ private struct EasyPurchaseView: View {
             }
         case .prompt(let prompt):
             if family == .accessoryInline {
-                Text(prompt.short)
+                ViewThatFits(in: .horizontal) {
+                    if let inline = prompt.inline {
+                        Text(inline).fixedSize(horizontal: true, vertical: false)
+                    }
+                    Text(prompt.short)
+                }
             } else {
                 VStack(alignment: .leading, spacing: 0) {
                     Text(prompt.label ?? "earnrate")

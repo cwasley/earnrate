@@ -277,7 +277,8 @@ enum EasyModeStoreChecks {
         }
         for (label, day) in [("Abroad", today), (nil, today), ("Groceries", "2099-01-01"), ("Not a row", today)] {
             guard case .prompt(let prompt) = sheet.easyPick(for: label, on: day), !prompt.text.isEmpty,
-                  prompt.label == (label == "Not a row" ? nil : label)
+                  prompt.label == (label == "Not a row" ? nil : label),
+                  prompt.inline == prompt.label.map({ "\($0) · Open earnrate" })
             else { preconditionFailure("\(label ?? "no label") on \(day) showed a card or another purchase") }
         }
         var newer = easy as? [String: Any] ?? [:]
