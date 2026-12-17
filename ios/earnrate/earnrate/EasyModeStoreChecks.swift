@@ -282,7 +282,9 @@ enum EasyModeStoreChecks {
         }
         var newer = easy as? [String: Any] ?? [:]
         newer["version"] = 2
-        for field in [newer, 5, ["rows": "x"]] as [Any] {
+        var undated = easy as? [String: Any] ?? [:]
+        undated["until"] = "unknown"
+        for field in [newer, undated, 5, ["rows": "x"]] as [Any] {
             guard let kept = try withEasy(field), kept.rows.count == rows.count,
                   case .prompt = kept.easyPick(for: "Groceries", on: today)
             else { preconditionFailure("an unreadable Easy field showed a card or lost the sheet: \(field)") }

@@ -78,8 +78,9 @@ nonisolated struct WidgetSnapshot: Codable {
     }
 
     // Easy mode beside one sheet (the engine's `easyWidget`). Read
-    // leniently: a field this build can't read, or of a newer version, shows
-    // the prompt and never costs the sheet.
+    // leniently: a field this build can't read, of a newer version or with
+    // an `until` the timeline can't date, shows the prompt and never costs
+    // the sheet.
     struct Easy: Codable, Hashable {
         static let version = 1
 
@@ -103,7 +104,8 @@ nonisolated struct WidgetSnapshot: Codable {
         case unreadable
 
         init(from decoder: Decoder) throws {
-            if let easy = try? Easy(from: decoder), easy.version == Easy.version {
+            if let easy = try? Easy(from: decoder), easy.version == Easy.version,
+               Day.date(easy.until).map(Day.text) == easy.until {
                 self = .shown(easy)
             } else {
                 self = .unreadable
