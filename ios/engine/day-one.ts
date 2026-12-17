@@ -955,7 +955,12 @@ export function dayOneOfferSave(
           ? {}
           : { spent }),
         ...(points ? { points: reward } : { dollars: reward }),
-        ...(draft.unit === 'credit' ? { statementCredit: true } : {}),
+        // A cash card's editor has no credit choice, so a saved fixed
+        // credit stays one: cash back pools at the wallet's point value.
+        ...(draft.unit === 'credit' ||
+        (draft.unit === 'cash' && was?.statement_credit === true)
+          ? { statementCredit: true }
+          : {}),
       },
     },
     today,

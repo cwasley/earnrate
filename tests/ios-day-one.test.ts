@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import { loadCatalog } from '../src/data/load.ts'
+import { bonusStatus } from '../src/engine/bonus.ts'
 import { dayOne } from '../src/engine/day-one.ts'
 import { bookPurchase } from '../src/engine/record.ts'
 import { resolveSpendLines } from '../src/engine/simulate.ts'
@@ -524,6 +525,39 @@ describe('the welcome bonus', () => {
     })
     const back = kept(save(credit, draft()))
     expect(back.cards[0]?.bonus).toEqual({ ...mine, spent: 0 })
+  })
+
+  test("a cash card's fixed statement credit keeps its worth through a progress edit", () => {
+    const fu = 'chase-freedom-unlimited'
+    const bonus = {
+      opened: today,
+      spend: 500,
+      by: '2027-03-15',
+      dollars: 100,
+      statement_credit: true,
+    }
+    const w = WalletSchema.parse({
+      cards: [
+        { id: fu, added: today, opened: today, bonus },
+        { id: 'chase-sapphire-preferred', added: today },
+      ],
+      valuations: { UR: 2 },
+    })
+    const o = dayOneOffer(catalog, w, { id: fu, today, spending }, cardOf)
+    const opened = o.editor?.draft
+    if (!opened) throw new Error('no editor')
+    const change = dayOneOfferSave(catalog, w, {
+      id: fu,
+      today,
+      draft: { ...opened, spent: 200 },
+      savedBonus: o.editor?.savedBonus ?? null,
+    })
+    if (!change.ok) throw new Error(change.error)
+    const after = change.wallet.cards.find((c) => c.id === fu)?.bonus
+    expect(after).toMatchObject({ dollars: 100, statement_credit: true })
+    const now = change.wallet.cards.find((c) => c.id === fu)
+    if (!now) throw new Error('no card')
+    expect(bonusStatus(catalog, change.wallet, now, today)?.value).toBe(100)
   })
 
   test('a purchase recorded while the editor was open sends it back to reload', () => {
