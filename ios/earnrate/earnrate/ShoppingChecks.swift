@@ -388,16 +388,24 @@ enum ShoppingChecks {
         }
         let serial = Serial()
         let circles = Circles()
+        let (read, reading) = AsyncStream<Void>.makeStream()
+        let (queued, queuing) = AsyncStream<Void>.makeStream()
         let first = Task {
             await serial.run {
                 let wanted = circles.watching
-                try? await Task.sleep(for: .milliseconds(50))
+                reading.yield()
+                for await _ in queued { break }
                 circles.applied.append(wanted)
             }
         }
-        await Task.yield()
+        for await _ in read { break }
         circles.watching = false
-        let second = Task { await serial.run { circles.applied.append(circles.watching) } }
+        // Both on the main actor: the first resumes only once this has
+        // queued the second.
+        let second = Task {
+            queuing.yield()
+            await serial.run { circles.applied.append(circles.watching) }
+        }
         await first.value
         await second.value
         check(circles.applied == [true, false], "an older circle change was applied after a newer one")
