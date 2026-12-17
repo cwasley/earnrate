@@ -2,7 +2,12 @@ import { beforeAll, describe, expect, test } from 'vitest'
 import { loadCatalog } from '../../src/data/load.ts'
 import { bonusStatus } from '../../src/engine/bonus.ts'
 import { offerLine } from '../../src/engine/held-text.ts'
-import { compareOffers } from '../../src/engine/offers.ts'
+import {
+  compareOffers,
+  offerShortTerms,
+  offerTerms,
+  withOfferDays,
+} from '../../src/engine/offers.ts'
 import { addToWallet } from '../../src/engine/wallet-change.ts'
 import type { Catalog } from '../../src/schema/catalog.ts'
 import type { Wallet } from '../../src/schema/wallet.ts'
@@ -119,6 +124,29 @@ describe('welcome offers with a window in days', () => {
         saved: '2026-10-01',
         status: '2026-10-01',
       })
+    },
+  )
+
+  goldenTest(
+    'an offer with no minimum spend keeps its purchase deadline',
+    () => {
+      const terms = (id: string) => {
+        const o = catalog.cards.find((c) => c.id === id)?.welcome_offer
+        if (!o) throw new Error(id)
+        const days = withOfferDays(catalog, id, o)
+        return [offerShortTerms(days, 'cash'), offerTerms(days, 'cash')]
+      }
+      expect(terms('capital-one-rei-co-op-mastercard')).toEqual([
+        '$100 after one purchase within 60 days',
+        '$100 after one purchase within 60 days',
+      ])
+      expect(terms('verizon-visa-card')).toEqual([
+        '$150 after one purchase within 90 days',
+        '$150 after one purchase within 90 days',
+      ])
+      expect(
+        offerShortTerms({ dollars: 40, spend: 0, months: 1 }, 'cash'),
+      ).toBe('$40 with no minimum spend')
     },
   )
 })
