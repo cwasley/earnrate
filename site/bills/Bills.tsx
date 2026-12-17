@@ -251,7 +251,7 @@ function ScopePicker({
       </div>
       <p class="muted small bills-scope-note">
         {scope === 'own'
-          ? 'Saved in My wallet, with their picks.'
+          ? "My wallet's cards and their picks."
           : scope === 'every'
             ? 'Every personal card earnrate knows.'
             : 'For this answer only; not saved.'}

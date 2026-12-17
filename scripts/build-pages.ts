@@ -168,7 +168,7 @@ import {
   fitDescription,
   fitSentences,
   fitTitle,
-  notifyTip,
+  appTip,
   SITE,
   slugify,
   yearFigureHtml,
@@ -1553,9 +1553,7 @@ function offerText(card: Card): string {
   if (!o || !inEffect(o, today)) return history
   const offer = `${esc(offerTerms(o, currencyName(catalog, card.currency)))}${o.valid_to ? `, through ${esc(shortDate(o.valid_to))}` : ''}, ${esc(ctx.offerSeen(card))}.`
   // Who can get it is fine print: the offer line says what it is.
-  const tip = notifyTip(
-    "Safari's Notify Me (in the page menu) can tell you when this offer changes.",
-  )
+  const tip = appTip('can tell you when this offer goes up.')
   const again = `<p><b>Can you get it again?</b> ${esc(repeatRuleText(catalog, card))} <a href="/bonus-rules">Every card's rule</a></p>${o.repeat ? finePrint([evidenceFor(card, 'repeat')], "The bank's words") : ''}<p><a href="${WELCOME_OFFERS}">Every card's welcome offer, ranked</a></p>`
   return `<h2>Public welcome offer</h2><p>${offer} ${esc(OFFERS_MAY_DIFFER)}</p>${tip}${again}${o.note ? finePrint([`<p>${esc(o.note)}</p>`], 'Who can get it') : ''}${history}`
 }

@@ -68,13 +68,14 @@ import {
   periodKey,
 } from '../src/engine/periods.ts'
 import { allCreditsYear, periodAmount } from '../src/engine/credits.ts'
-import { recentChangesSection } from '../scripts/pages/changes.ts'
+import { issuerRows, recentChangesSection } from '../scripts/pages/changes.ts'
 import { cardChangesUrl } from '../src/engine/changes.ts'
 import { ChangesFileSchema } from '../src/schema/changes.ts'
 import {
   DESCRIPTION_MAX,
   esc,
   NOTIFY_SCRIPT,
+  APP_TIP_SCRIPT,
   PHONE_CTA,
   safariOnApple,
   TITLE_MAX,
@@ -1479,7 +1480,7 @@ describe('the built static pages', () => {
     const end = catalog.cards
       .find((c) => c.id === top?.cardId)
       ?.rules.find((rule) => rule.id === top?.matchedRule)?.valid_to
-    if (end === undefined) return
+    if (end === undefined || title.includes('cards tie')) return
     if (title.includes('%')) expect(title).toContain(`in ${quarterYear(today)}`)
     expect(description).toContain(`through ${longDate(end)}`)
   })
@@ -1610,7 +1611,7 @@ describe('the built static pages', () => {
       if (rule.requires?.activation !== true) continue
       if (rule.activate_by !== undefined && rule.activate_by < today)
         expect(html, rule.id).toContain(
-          `Only if you activated the bonus with Chase by ${shortDate(rule.activate_by)}`,
+          `Activation closed ${shortDate(rule.activate_by)}. Only if you activated`,
         )
       else if (rule.activate_from && rule.activate_by)
         expect(html, rule.id).toContain(
@@ -1744,7 +1745,7 @@ describe('the built static pages', () => {
     }
   })
 
-  test("Safari's Notify Me line is hidden on the pages worth watching: the quarter hub while a card's next quarter is missing, a card's offer and /changes", () => {
+  test("Safari's Notify Me line is on the quarter hub while a card's next quarter is missing, and the app's line on a card's offer and /changes", () => {
     const read = (...p: string[]) => readFileSync(path.join(out, ...p), 'utf8')
     const tip = (html: string) =>
       /<p class="muted" data-notify-tip hidden>([^<]*)<\/p><script>/.exec(
@@ -1777,17 +1778,24 @@ describe('the built static pages', () => {
         expect(hub).toContain(
           `">${esc(ctx.shortName(qc.card.id))}</a>: not posted yet.`,
         )
-    expect(tip(read('cards', 'amex-gold.html'))).toBe(
-      "Safari's Notify Me (in the page menu) can tell you when this offer changes.",
-    )
+    const app = (html: string) =>
+      new RegExp(
+        `<p class="muted" data-app-tip hidden>The <a href="${APP_STORE_URL}">iPhone app</a> ([^<]*)</p><script>`,
+      ).exec(html)?.[1]
+    const gold = read('cards', 'amex-gold.html')
+    expect(tip(gold)).toBeUndefined()
+    expect(app(gold)).toBe('can tell you when this offer goes up.')
     const offerless = catalog.cards.find(
       (c) => !c.welcome_offer || !inEffect(c.welcome_offer, today),
     )
     if (offerless)
-      expect(tip(read('cards', `${offerless.id}.html`))).toBeUndefined()
-    expect(tip(read('changes.html'))).toBe(
-      "Safari's Notify Me (in the page menu) can tell you when something new is added here.",
+      expect(app(read('cards', `${offerless.id}.html`))).toBeUndefined()
+    const changes = read('changes.html')
+    expect(tip(changes)).toBeUndefined()
+    expect(app(changes)).toBe(
+      'can tell you when a bank changes a rate, fee or credit on your cards.',
     )
+    expect(changes.match(/RSS feed/g)).toHaveLength(1)
   })
 
   test("every built page's header offers the iPhone app on a phone and AI apps wider, and the home page has only the tabs", () => {
@@ -1924,7 +1932,7 @@ describe('quarterly pages', () => {
     }
   })
 
-  test('the activation button appears only during the window, including the deadline', () => {
+  test('activation buttons and merchant rankings include the deadline day', () => {
     for (const date of ['2026-12-14', '2026-12-15']) {
       const dated = quarterlyPages(
         pageContext(catalog, { today: date, dataVersion: 'test' }),
@@ -1933,6 +1941,13 @@ describe('quarterly pages', () => {
       )
       const q4 = dated.find((p) => p.path === '/quarterly/2026-q4')?.html
       const q1 = dated.find((p) => p.path === '/quarterly/2027-q1')?.html
+      const redCross = q4
+        ?.split('On American Red Cross</h3>')[1]
+        ?.split('</ol>')[0]
+      expect(redCross).toBeDefined()
+      expect(redCross?.includes('/cards/chase-freedom-flex')).toBe(
+        date === '2026-12-14',
+      )
       expect(q4).not.toContain('>Activate with Chase</a>')
       expect(q1).not.toContain('>Activate with Chase</a>')
       expect(q4?.includes('>Activate by Dec 14, 2026</a>')).toBe(
@@ -2395,6 +2410,70 @@ test("a card page's recent changes list earnrate's recent corrections, where the
   expect(html).toContain('5% at Audible.com with Prime.')
   expect(html).not.toContain('An older fix.')
   expect(recentChangesSection(ctx, releases, 'amex-gold')).toBe('')
+})
+
+test('/changes gives cards with the same changes on a day one row naming them all', () => {
+  const offer = (card: string, field: string, was: unknown, now: unknown) => ({
+    version: '2026.12.14',
+    date: '2026-12-14',
+    change: {
+      cause: 'issuer' as const,
+      cards: [card],
+      field,
+      was,
+      now,
+      source: 'https://www.nordstrom.com/becomecardmember',
+    },
+  })
+  const both = (card: string) => [
+    offer(
+      card,
+      'welcome_offer',
+      { dollars: 60, spend: 0, months: 1 },
+      { dollars: 40, spend: 0, months: 1 },
+    ),
+    offer(card, 'welcome_offer.valid_to', '2026-12-13', null),
+  ]
+  const store = 'td-bank-nordstrom-credit-card'
+  const visa = 'td-bank-nordstrom-visa'
+  const rows = issuerRows(ctx, [...both(store), ...both(visa)])
+  expect(rows).toHaveLength(1)
+  expect(rows[0]?.cards).toEqual([store, visa])
+  expect(rows[0]?.whats).toHaveLength(2)
+  const reversed = issuerRows(ctx, [...both(store), ...both(visa).reverse()])
+  expect(reversed).toEqual(rows)
+  const firstReversed = issuerRows(ctx, [
+    ...both(store).reverse(),
+    ...both(visa),
+  ])
+  expect(firstReversed[0]?.whats).toEqual(rows[0]?.whats.toReversed())
+  const apart = issuerRows(ctx, [...both(store), ...both(visa).slice(0, 1)])
+  expect(apart.map((r) => r.cards)).toEqual([[store], [visa]])
+})
+
+test("the app's line shows only on an iPhone, reading nothing but the user agent", () => {
+  expect(APP_TIP_SCRIPT).not.toMatch(
+    /fetch|sendBeacon|XMLHttpRequest|Storage|cookie/,
+  )
+  const ua = {
+    'iPhone Safari':
+      'Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1 Mobile/15E148 Safari/604.1',
+    'iPhone Chrome':
+      'Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/142.0.7444.77 Mobile/15E148 Safari/604.1',
+    'Mac Safari':
+      'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1 Safari/605.1.15',
+    'Android Chrome':
+      'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Mobile Safari/537.36',
+  }
+  for (const [name, userAgent] of Object.entries(ua)) {
+    const tip = {
+      hidden: true,
+      hasAttribute: (a: string) => a === 'data-app-tip',
+    }
+    const document = { currentScript: { previousElementSibling: tip } }
+    runInNewContext(APP_TIP_SCRIPT, { document, navigator: { userAgent } })
+    expect(tip.hidden, name).toBe(!name.startsWith('iPhone'))
+  }
 })
 
 describe("Safari's Notify Me line", () => {

@@ -45,6 +45,7 @@ import {
 import { membershipsUsed } from './setup.ts'
 import { optionName } from './rule-text.ts'
 import {
+  activationClosed,
   activationLine,
   amountUnknownText,
   capitalize,
@@ -179,6 +180,9 @@ export type ExploreEntry = RankedCard & {
   // The membership the card itself needs, unless the person has it or the
   // purchase implies it (shopping at Costco).
   needsMembership: string | null
+  // Its rate needs an activation whose deadline has passed: ranked after
+  // every card anyone can still use.
+  activationClosed: boolean
 }
 
 // What earning the ranked rate takes.
@@ -277,6 +281,7 @@ export type ExploreQuery = {
 }
 
 export type ExploreOptions = {
+  today?: string
   filters: CardFilters
   memberships: string[] // the ones the person has; none assumed otherwise
   valuations: Wallet['valuations']
@@ -385,6 +390,11 @@ function requirementsFor(
   }
 }
 
+function closedActivation(card: Card, r: Requirements, date: string): boolean {
+  const rule = card.rules.find((x) => x.id === r.activation)
+  return rule !== undefined && activationClosed(rule, date)
+}
+
 export function activationCondition(
   catalog: Catalog,
   card: Card,
@@ -403,6 +413,7 @@ function conditionsText(
   catalog: Catalog,
   card: Card,
   r: Requirements,
+  purchaseDate: string,
   today: string,
 ): string[] {
   const conditions: string[] = []
@@ -413,7 +424,7 @@ function conditionsText(
       card,
       r.pick.choice,
       r.membership === null ? [] : [r.membership],
-      today,
+      purchaseDate,
     )
     conditions.push(
       `${pickCondition({ pick: card.choices.find((c) => c.id === r.pick?.choice)?.pick ?? 1, ...r.pick }, r.pick.options.map((o) => optionName(catalog, card, r.pick?.choice ?? '', o)).join(' or '), rate)}.`,
@@ -467,7 +478,9 @@ function membershipUpgrades(
   return upgrades.sort((a, b) => b.effectiveReturnPct - a.effectiveReturnPct)
 }
 
-function compareExplored(a: ExploreEntry, b: ExploreEntry): number {
+export function compareExplored(a: ExploreEntry, b: ExploreEntry): number {
+  if (a.activationClosed !== b.activationClosed)
+    return a.activationClosed ? 1 : -1
   const byReturn = b.effectiveReturnPct - a.effectiveReturnPct
   if (Math.abs(byReturn) > EPSILON) return byReturn
   const byFee = (a.annualFee ?? Infinity) - (b.annualFee ?? Infinity)
@@ -485,6 +498,7 @@ export function exploreCards(
   options: ExploreOptions,
   resolved?: MerchantResolution,
 ): Exploration {
+  const today = options.today ?? query.date
   const given =
     resolved ??
     (query.merchant !== null
@@ -638,12 +652,13 @@ export function exploreCards(
       conditions: [
         ...(top.reminder === undefined ? [] : [top.reminder]),
         ...(siteCredit ? [siteCredit.note] : []),
-        ...conditionsText(catalog, card, requirements, query.date),
+        ...conditionsText(catalog, card, requirements, query.date, today),
         ...(payment === undefined ? [] : [`Paid ${PAYMENT_PHRASES[payment]}.`]),
         ...membershipNeeded(catalog, card, members),
       ],
       evidence: evidence ? { quote: evidence.quote, url: evidence.url } : null,
       needsMembership: missingMembership(card, members),
+      activationClosed: closedActivation(card, requirements, today),
       withMembership: membershipUpgrades(
         catalog,
         card,
@@ -747,6 +762,7 @@ function tieLeader(open: ExploreEntry[], others: OtherRanking[]): number {
     const tied = open[at]
     if (
       tied &&
+      !tied.activationClosed &&
       Math.abs(tied.effectiveReturnPct - top.effectiveReturnPct) <= EPSILON
     )
       return at

@@ -224,11 +224,12 @@ export function registerAnswerTools(
         held !== null && valuation
           ? withValuationProfile(held, valuation)
           : held
+      const today = deps.today()
       const purchase = {
         merchant,
         amount: amount ?? null,
         channel: channel ?? null,
-        date: date ?? deps.today(),
+        date: date ?? today,
         country: (country ?? 'US').toUpperCase(),
         payment: payment ?? null,
       }
@@ -259,6 +260,7 @@ export function registerAnswerTools(
           },
           {
             ...settings({ memberships, valuation }, await ctx.saved()),
+            today,
             travelSites: true,
           },
           resolved.merchant,
@@ -292,7 +294,7 @@ export function registerAnswerTools(
       const given = { memberships, valuation }
       const stated = await ctx.savedStated(cards, given)
       const rec = recommend(catalog, wallet, purchase, resolved.merchant, {
-        today: deps.today(),
+        today,
         savedValues: stated.values,
         travelSites: true,
       })

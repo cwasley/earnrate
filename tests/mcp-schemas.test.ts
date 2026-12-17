@@ -2,10 +2,30 @@ import { readFile } from 'node:fs/promises'
 import { afterEach, describe, expect, test } from 'vitest'
 import { parseWalletYaml } from '../src/format/wallet-yaml.ts'
 import { JsonWalletStore } from '../src/data/store.ts'
+import { ALL_PERSONAL_CARDS, exploreCards } from '../src/engine/explore.ts'
+import { ExplorationSchema } from '../src/mcp/schemas.ts'
 import { EXAMPLE_WALLET, memoryBackend, text } from './helpers.ts'
 import { catalog, closeClients, serve } from './mcp-helpers.ts'
 
 afterEach(closeClients)
+
+test('exploration accepts older rankings without activationClosed', () => {
+  const result = exploreCards(
+    catalog,
+    {
+      merchant: 'Whole Foods',
+      category: null,
+      amount: null,
+      channel: null,
+      date: '2026-12-16',
+    },
+    { filters: ALL_PERSONAL_CARDS, memberships: [], valuations: {} },
+  )
+  const current = ExplorationSchema.parse(result)
+  expect(current.ranked[0]?.activationClosed).toBe(false)
+  for (const entry of current.ranked) delete entry.activationClosed
+  expect(ExplorationSchema.safeParse(current).success).toBe(true)
+})
 
 describe('wallet setup', () => {
   test("every tool's answer matches its declared output schema", async () => {

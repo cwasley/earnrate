@@ -196,6 +196,17 @@ export const NOTIFY_SCRIPT = `(() => {
 export const notifyTip = (text: string) =>
   `<p class="muted" data-notify-tip hidden>${esc(text)}</p><script>${NOTIFY_SCRIPT}</script>`
 
+// Shows the line just before it on an iPhone; reads only the user agent.
+export const APP_TIP_SCRIPT = `(() => {
+  const tip = document.currentScript?.previousElementSibling
+  if (tip && tip.hasAttribute('data-app-tip') && /iPhone|iPod/.test(navigator.userAgent)) tip.hidden = false
+})()`
+
+// "The iPhone app can tell you …", linked to the App Store, shown only on
+// an iPhone. `rest` must say only what the app really notifies about.
+export const appTip = (rest: string) =>
+  `<p class="muted" data-app-tip hidden>The <a href="${APP_STORE_URL}">iPhone app</a> ${esc(rest)}</p><script>${APP_TIP_SCRIPT}</script>`
+
 export type Crumb = { name: string; path: string }
 
 export type PageSpec = {
