@@ -18,6 +18,8 @@ struct WhoPaysComparison: Decodable {
             let product: String
             let rule: String
             let figure: String
+            // What holds for this side's card, drawn under its row.
+            let notes: [String]
             let spoken: String
             let art: CardArt?
 
