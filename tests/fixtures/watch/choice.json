@@ -14,7 +14,8 @@
         "Up to $25,000 of spending a calendar year.",
         "Superstores, convenience stores, warehouse clubs and meal-kit delivery services are not supermarkets."
       ],
-      "open": null
+      "open": null,
+      "reason": null
     },
     {
       "id": "category:dining",
@@ -26,7 +27,8 @@
         "Up to $50,000 of spending a calendar year.",
         "Worldwide, fast food included. Not at restaurants inside hotels, casinos or event venues, at events or for event tickets, or at bars, nightclubs, breweries, bakeries, cafeterias, caterers, theater clubs or meeting venues. Third-party delivery counts only in the U.S."
       ],
-      "open": null
+      "open": null,
+      "reason": null
     },
     {
       "id": "category:gas",
@@ -35,7 +37,8 @@
       "name": "Amex Gold",
       "rate": "1x Amex Membership Rewards",
       "conditions": [],
-      "open": null
+      "open": null,
+      "reason": null
     },
     {
       "id": "merchant:amazon",
@@ -44,7 +47,8 @@
       "name": "Amex Gold",
       "rate": "1x Amex Membership Rewards",
       "conditions": ["Assumes an online purchase."],
-      "open": null
+      "open": null,
+      "reason": null
     },
     {
       "id": "merchant:costco",
@@ -53,31 +57,28 @@
       "name": null,
       "rate": null,
       "conditions": [],
-      "open": null
+      "open": null,
+      "reason": "Visa only in-store."
     },
     {
       "id": "category:travel.flights",
       "label": "Flights & travel",
-      "cardId": "amex-gold",
-      "name": "Amex Gold",
-      "rate": "3x Amex Membership Rewards",
-      "conditions": [
-        "Booked direct.",
-        "Scheduled flights charged directly with the airline or through Amex Travel. Charter and private jet flights are excluded."
-      ],
-      "open": null
+      "cardId": null,
+      "name": null,
+      "rate": null,
+      "conditions": [],
+      "open": "phone",
+      "reason": "Booked direct."
     },
     {
       "id": "category:travel.hotels",
       "label": "Hotels",
-      "cardId": "amex-gold",
-      "name": "Amex Gold",
-      "rate": "5x Amex Membership Rewards",
-      "conditions": [
-        "Only for prepaid hotels booked through Amex Travel.",
-        "Prepaid hotels only."
-      ],
-      "open": null
+      "cardId": null,
+      "name": null,
+      "rate": null,
+      "conditions": [],
+      "open": "phone",
+      "reason": "Only for prepaid hotels booked through Amex Travel."
     },
     {
       "id": "merchant:netflix",
@@ -86,7 +87,8 @@
       "name": "Amex Gold",
       "rate": "1x Amex Membership Rewards",
       "conditions": ["Assumes an online purchase."],
-      "open": null
+      "open": null,
+      "reason": null
     },
     {
       "id": "category:drugstore",
@@ -95,7 +97,8 @@
       "name": "Amex Gold",
       "rate": "1x Amex Membership Rewards",
       "conditions": [],
-      "open": null
+      "open": null,
+      "reason": null
     },
     {
       "id": "category:other",
@@ -104,7 +107,8 @@
       "name": "Amex Gold",
       "rate": "1x Amex Membership Rewards",
       "conditions": [],
-      "open": null
+      "open": null,
+      "reason": null
     },
     {
       "id": "abroad",
@@ -113,7 +117,8 @@
       "name": "Amex Gold",
       "rate": "1x Amex Membership Rewards",
       "conditions": [],
-      "open": null
+      "open": null,
+      "reason": null
     }
   ],
   "kinds": [
@@ -128,7 +133,8 @@
         "Up to $25,000 of spending a calendar year.",
         "Superstores, convenience stores, warehouse clubs and meal-kit delivery services are not supermarkets."
       ],
-      "open": null
+      "open": null,
+      "reason": null
     },
     {
       "id": "kind:dining",
@@ -140,7 +146,8 @@
         "Up to $50,000 of spending a calendar year.",
         "Worldwide, fast food included. Not at restaurants inside hotels, casinos or event venues, at events or for event tickets, or at bars, nightclubs, breweries, bakeries, cafeterias, caterers, theater clubs or meeting venues. Third-party delivery counts only in the U.S."
       ],
-      "open": null
+      "open": null,
+      "reason": null
     },
     {
       "id": "kind:dining.fast_food",
@@ -152,7 +159,8 @@
         "Up to $50,000 of spending a calendar year.",
         "Worldwide, fast food included. Not at restaurants inside hotels, casinos or event venues, at events or for event tickets, or at bars, nightclubs, breweries, bakeries, cafeterias, caterers, theater clubs or meeting venues. Third-party delivery counts only in the U.S."
       ],
-      "open": null
+      "open": null,
+      "reason": null
     },
     {
       "id": "kind:dining.fast_food|Coffee shop",
@@ -164,7 +172,8 @@
         "Up to $50,000 of spending a calendar year.",
         "Worldwide, fast food included. Not at restaurants inside hotels, casinos or event venues, at events or for event tickets, or at bars, nightclubs, breweries, bakeries, cafeterias, caterers, theater clubs or meeting venues. Third-party delivery counts only in the U.S."
       ],
-      "open": null
+      "open": null,
+      "reason": null
     },
     {
       "id": "kind:dining.bars",
@@ -173,7 +182,8 @@
       "name": "Amex Gold",
       "rate": "1x Amex Membership Rewards",
       "conditions": [],
-      "open": null
+      "open": null,
+      "reason": null
     },
     {
       "id": "kind:gas",
@@ -182,7 +192,8 @@
       "name": "Amex Gold",
       "rate": "1x Amex Membership Rewards",
       "conditions": [],
-      "open": null
+      "open": null,
+      "reason": null
     },
     {
       "id": "kind:drugstore",
@@ -191,7 +202,8 @@
       "name": "Amex Gold",
       "rate": "1x Amex Membership Rewards",
       "conditions": [],
-      "open": null
+      "open": null,
+      "reason": null
     }
   ],
   "here": {
@@ -202,6 +214,7 @@
     "rate": null,
     "conditions": [],
     "open": "choice",
+    "reason": null,
     "expires": 1796580240000
   },
   "bonuses": []

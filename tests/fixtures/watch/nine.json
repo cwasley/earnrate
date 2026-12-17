@@ -14,19 +14,18 @@
         "Up to $6,000 of spending a calendar year.",
         "Superstores, convenience stores, warehouse clubs and meal-kit delivery services are not supermarkets."
       ],
-      "open": null
+      "open": null,
+      "reason": null
     },
     {
       "id": "category:dining",
       "label": "Dining",
-      "cardId": "amex-gold",
-      "name": "Amex Gold",
-      "rate": "4x Amex Membership Rewards",
-      "conditions": [
-        "Up to $50,000 of spending a calendar year.",
-        "Worldwide, fast food included. Not at restaurants inside hotels, casinos or event venues, at events or for event tickets, or at bars, nightclubs, breweries, bakeries, cafeterias, caterers, theater clubs or meeting venues. Third-party delivery counts only in the U.S."
-      ],
-      "open": null
+      "cardId": null,
+      "name": null,
+      "rate": null,
+      "conditions": [],
+      "open": "phone",
+      "reason": "Activate Freedom Flex's bonus by Dec 14 to earn 7% here."
     },
     {
       "id": "category:gas",
@@ -35,20 +34,18 @@
       "name": "Chase Sapphire Preferred",
       "rate": "3x Chase Ultimate Rewards",
       "conditions": [],
-      "open": null
+      "open": null,
+      "reason": null
     },
     {
       "id": "merchant:amazon",
       "label": "Amazon",
-      "cardId": "chase-prime-visa",
-      "name": "Prime Visa",
-      "rate": "5% cash back",
-      "conditions": [
-        "Assumes an online purchase.",
-        "Requires Amazon Prime.",
-        "Includes Amazon Fresh orders and third-party sellers on Amazon.com. Not on Amazon Pay purchases at other sites, Amazon's international sites, or Amazon.com purchases made with Equal Pay financing."
-      ],
-      "open": null
+      "cardId": null,
+      "name": null,
+      "rate": null,
+      "conditions": [],
+      "open": "phone",
+      "reason": "Requires Amazon Prime."
     },
     {
       "id": "merchant:costco",
@@ -57,38 +54,38 @@
       "name": "Chase Sapphire Preferred",
       "rate": "1x Chase Ultimate Rewards",
       "conditions": ["Visa only in-store.", "Assumes an in-store purchase."],
-      "open": null
+      "open": null,
+      "reason": null
     },
     {
       "id": "category:travel.flights",
       "label": "Flights & travel",
-      "cardId": "chase-freedom-flex",
-      "name": "Chase Freedom Flex",
-      "rate": "5x Chase Ultimate Rewards",
-      "conditions": ["Only for prepaid flights booked through Chase Travel."],
-      "open": null
+      "cardId": null,
+      "name": null,
+      "rate": null,
+      "conditions": [],
+      "open": "phone",
+      "reason": "Only for prepaid flights booked through Chase Travel."
     },
     {
       "id": "category:travel.hotels",
       "label": "Hotels",
-      "cardId": "chase-freedom-flex",
-      "name": "Chase Freedom Flex",
-      "rate": "5x Chase Ultimate Rewards",
-      "conditions": ["Only for prepaid hotels booked through Chase Travel."],
-      "open": null
+      "cardId": null,
+      "name": null,
+      "rate": null,
+      "conditions": [],
+      "open": "phone",
+      "reason": "Only for prepaid hotels booked through Chase Travel."
     },
     {
       "id": "merchant:netflix",
       "label": "Streaming (Netflix)",
-      "cardId": "amex-blue-cash-preferred",
-      "name": "Amex Blue Cash Preferred",
-      "rate": "6% cash back",
-      "conditions": [
-        "Assumes an online purchase.",
-        "U.S. purchases only.",
-        "Only the services on Amex's Select U.S. Streaming list, like Netflix, Hulu, Disney+, Spotify and Audible. Subscriptions bundled with or billed by another company (cable, phone, a car maker) may not count."
-      ],
-      "open": null
+      "cardId": null,
+      "name": null,
+      "rate": null,
+      "conditions": [],
+      "open": "phone",
+      "reason": null
     },
     {
       "id": "category:drugstore",
@@ -97,7 +94,8 @@
       "name": "Chase Freedom Flex",
       "rate": "3x Chase Ultimate Rewards",
       "conditions": [],
-      "open": null
+      "open": null,
+      "reason": null
     },
     {
       "id": "category:other",
@@ -106,7 +104,8 @@
       "name": "Citi Double Cash",
       "rate": "2% cash back",
       "conditions": [],
-      "open": null
+      "open": null,
+      "reason": null
     },
     {
       "id": "abroad",
@@ -115,7 +114,8 @@
       "name": "SoFi Unlimited 2%",
       "rate": "2x SoFi Member Rewards",
       "conditions": [],
-      "open": null
+      "open": null,
+      "reason": null
     }
   ],
   "kinds": [
@@ -130,55 +130,48 @@
         "Up to $6,000 of spending a calendar year.",
         "Superstores, convenience stores, warehouse clubs and meal-kit delivery services are not supermarkets."
       ],
-      "open": null
+      "open": null,
+      "reason": null
     },
     {
       "id": "kind:dining",
       "label": "Restaurant",
-      "cardId": "amex-gold",
-      "name": "Amex Gold",
-      "rate": "4x Amex Membership Rewards",
-      "conditions": [
-        "Up to $50,000 of spending a calendar year.",
-        "Worldwide, fast food included. Not at restaurants inside hotels, casinos or event venues, at events or for event tickets, or at bars, nightclubs, breweries, bakeries, cafeterias, caterers, theater clubs or meeting venues. Third-party delivery counts only in the U.S."
-      ],
-      "open": null
+      "cardId": null,
+      "name": null,
+      "rate": null,
+      "conditions": [],
+      "open": "phone",
+      "reason": "Activate Freedom Flex's bonus by Dec 14 to earn 7% here."
     },
     {
       "id": "kind:dining.fast_food",
       "label": "Fast food",
-      "cardId": "amex-gold",
-      "name": "Amex Gold",
-      "rate": "4x Amex Membership Rewards",
-      "conditions": [
-        "Up to $50,000 of spending a calendar year.",
-        "Worldwide, fast food included. Not at restaurants inside hotels, casinos or event venues, at events or for event tickets, or at bars, nightclubs, breweries, bakeries, cafeterias, caterers, theater clubs or meeting venues. Third-party delivery counts only in the U.S."
-      ],
-      "open": null
+      "cardId": null,
+      "name": null,
+      "rate": null,
+      "conditions": [],
+      "open": "phone",
+      "reason": "Activate Freedom Flex's bonus by Dec 14 to earn 7% here."
     },
     {
       "id": "kind:dining.fast_food|Coffee shop",
       "label": "Coffee shop",
-      "cardId": "amex-gold",
-      "name": "Amex Gold",
-      "rate": "4x Amex Membership Rewards",
-      "conditions": [
-        "Up to $50,000 of spending a calendar year.",
-        "Worldwide, fast food included. Not at restaurants inside hotels, casinos or event venues, at events or for event tickets, or at bars, nightclubs, breweries, bakeries, cafeterias, caterers, theater clubs or meeting venues. Third-party delivery counts only in the U.S."
-      ],
-      "open": null
+      "cardId": null,
+      "name": null,
+      "rate": null,
+      "conditions": [],
+      "open": "phone",
+      "reason": "Activate Freedom Flex's bonus by Dec 14 to earn 7% here."
     },
     {
       "id": "kind:dining.bars",
       "label": "Bar",
-      "cardId": "chase-freedom-flex",
-      "name": "Chase Freedom Flex",
-      "rate": "3x Chase Ultimate Rewards",
-      "conditions": [
-        "Activate this bonus with Chase (it's free) by Dec 14, 2026 to earn 7x Chase Ultimate Rewards here through Dec 31, 2026.",
-        "Includes takeout and eligible delivery services. Bakeries, caterers, meal kit delivery and gift card sellers don't count as dining."
-      ],
-      "open": null
+      "cardId": null,
+      "name": null,
+      "rate": null,
+      "conditions": [],
+      "open": "phone",
+      "reason": null
     },
     {
       "id": "kind:gas",
@@ -187,7 +180,8 @@
       "name": "Chase Sapphire Preferred",
       "rate": "3x Chase Ultimate Rewards",
       "conditions": [],
-      "open": null
+      "open": null,
+      "reason": null
     },
     {
       "id": "kind:drugstore",
@@ -196,7 +190,8 @@
       "name": "Chase Freedom Flex",
       "rate": "3x Chase Ultimate Rewards",
       "conditions": [],
-      "open": null
+      "open": null,
+      "reason": null
     }
   ],
   "here": {
@@ -211,6 +206,7 @@
       "Superstores, convenience stores, warehouse clubs and meal-kit delivery services are not supermarkets."
     ],
     "open": null,
+    "reason": null,
     "expires": 1796580240000
   },
   "bonuses": []

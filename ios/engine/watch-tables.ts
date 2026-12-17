@@ -13,6 +13,7 @@ import {
   capitalize,
   channelWhere,
   confidenceText,
+  creditLeadLine,
   creditLeftFigure,
   CREDITS_LEFT_OUT,
   earnText,
@@ -25,6 +26,7 @@ import type {
   RankedCard,
   Recommendation,
 } from '../../src/engine/types.ts'
+import { supportingQuote } from '../../src/engine/quotes.ts'
 import { cardText } from '../../src/format/card-text.ts'
 import type { Catalog } from '../../src/schema/catalog.ts'
 import { IsoDate } from '../../src/schema/common.ts'
@@ -32,11 +34,16 @@ import { WalletSchema, type Wallet } from '../../src/schema/wallet.ts'
 import type { PlaceKind } from '../../site/app/place-kinds.ts'
 import type { Card } from '../../src/schema/card.ts'
 import { bonusWidgetDays, type BonusWidgetRow } from './bonus-widget.ts'
+import { creditTerms, pickBlocked, shortLine } from './pick-terms.ts'
 import type { PhonePurchaseRequest } from './who-pays.ts'
 
 export type WatchEverydayRow = {
   id: string
   label: string
+  // With no pick: 'phone' when the phone's answer has a condition the Watch
+  // can't carry, and `reason` says it (or why no card works) when it fits.
+  open: 'phone' | null
+  reason: string | null
   pick: {
     cardId: string
     name: string
@@ -117,6 +124,16 @@ export function watchTables(
     )
       return []
 
+    const blocked =
+      winner && recommendation.decision
+        ? pickBlocked({
+            catalog,
+            rec: recommendation,
+            winner,
+            counter: false,
+            shown: { bonus: true, foreignFee: country === ABROAD },
+          })
+        : null
     const channel = merchant.channel
     const conditions = [
       ...new Set([
@@ -131,21 +148,29 @@ export function watchTables(
         ...(why?.conditions ?? []),
       ]),
     ]
+    const noPick = recommendation.noneSpendable ?? null
     return [
       {
         id,
         label: row.label,
-        pick: winner
-          ? {
-              cardId: winner.cardId,
-              name: names.shortName(winner.cardId),
-              rate:
-                winner.brandOnly || (country === ABROAD && winner.foreignFee)
-                  ? rankedFigure(winner.effectiveReturnPct, winner.brandOnly)
-                  : earnText(catalog, winner.rate, winner.currency),
-              conditions,
-            }
-          : null,
+        open: blocked ? 'phone' : null,
+        reason: blocked
+          ? (blocked.reason ?? shortLine(row.note))
+          : winner
+            ? null
+            : shortLine(noPick ?? conditions[0]),
+        pick:
+          winner && !blocked
+            ? {
+                cardId: winner.cardId,
+                name: names.shortName(winner.cardId),
+                rate:
+                  winner.brandOnly || (country === ABROAD && winner.foreignFee)
+                    ? rankedFigure(winner.effectiveReturnPct, winner.brandOnly)
+                    : earnText(catalog, winner.rate, winner.currency),
+                conditions,
+              }
+            : null,
         detail: {
           country,
           merchantId: merchant.merchantId,
@@ -164,7 +189,7 @@ export function watchTables(
             : null,
           conditions,
           assumptions: [CREDITS_LEFT_OUT, ...recommendation.assumptions],
-          noPick: recommendation.noneSpendable ?? null,
+          noPick,
         },
       },
     ]
@@ -211,6 +236,7 @@ export type WatchPlaceRow = {
   // In the pick's place when the match or what the pick needs isn't sure:
   // kinds of place to choose from, or the phone's whole answer.
   open: 'choice' | 'phone' | null
+  reason: string | null
   detail: WatchEverydayRow['detail'] & {
     credit: { id: string; left: number; until: string } | null
   }
@@ -306,6 +332,7 @@ function hereRow(
     label: WATCH_HERE_UNSURE,
     pick: null,
     open,
+    reason: null,
     detail: { ...emptyDetail(rec, 'US'), merchantId: merchant.merchantId },
     expires,
   })
@@ -388,11 +415,15 @@ function placeRow(
 ): WatchPlaceRow {
   const { merchant, decision } = rec
   const detail = emptyDetail(rec, country)
-  const open = (to: 'choice' | 'phone'): WatchPlaceRow => ({
+  const open = (
+    to: 'choice' | 'phone',
+    reason: string | null = null,
+  ): WatchPlaceRow => ({
     id,
     label,
     pick: null,
     open: to,
+    reason,
     detail,
   })
   if (
@@ -405,17 +436,15 @@ function placeRow(
     return open('phone')
   if (decision === null) {
     const why = [...new Set(rec.excluded.map((e) => e.reason))]
+    const noPick =
+      rec.noneSpendable ?? (rec.excluded.length > 0 ? NONE_OF_YOURS : null)
     return {
       id,
       label,
       pick: null,
       open: null,
-      detail: {
-        ...detail,
-        conditions: why,
-        noPick:
-          rec.noneSpendable ?? (rec.excluded.length > 0 ? NONE_OF_YOURS : null),
-      },
+      reason: shortLine(why[0] ?? noPick),
+      detail: { ...detail, conditions: why, noPick },
     }
   }
   const winner = rec.ranked.find((r) => r.cardId === decision.cardId)
@@ -428,24 +457,49 @@ function placeRow(
     (winner.matchedRule !== null && !rule) ||
     !why?.evidence ||
     why.rule.length === 0 ||
-    rec.protections.length > 0 ||
     (country === ABROAD && card.foreign_transaction_fee === null)
   )
     return open('phone')
+  const blocked = pickBlocked({
+    catalog,
+    rec,
+    winner,
+    counter: true,
+    shown: { taxNet: true, bonus: true, foreignFee: country === ABROAD },
+  })
+  if (blocked) return open('phone', blocked.reason)
   const lead = rec.creditLead?.cardId === winner.cardId ? rec.creditLead : null
   const credit =
     lead && winner.credit?.id === lead.creditId && winner.credit.until !== null
       ? { id: lead.creditId, left: lead.left, until: winner.credit.until }
       : null
   if (lead && !credit) return open('phone')
+  const terms = lead && creditTerms(catalog, card.id, lead.creditId)
+  if (terms && !terms.fits)
+    return open(
+      'phone',
+      winner.credit ? shortLine(creditLeadLine(winner.credit)) : null,
+    )
+  const creditQuote =
+    lead &&
+    supportingQuote(catalog, card, lead.creditId, {
+      merchantId: merchant.merchantId,
+      category: merchant.category,
+    })
+  if (lead && !creditQuote) return open('phone')
+  const creditLines =
+    lead && winner.credit
+      ? [creditLeadLine(winner.credit), ...(terms?.terms ? [terms.terms] : [])]
+      : null
   const conditions = [
     ...new Set([
       ...(rec.bonus ? [`${capitalize(FOR_WELCOME_BONUS)}.`] : []),
+      ...(terms?.terms ? [terms.terms] : []),
       ...(lead?.after ? [lead.after] : []),
       ...(rec.categoryNote ? [rec.categoryNote] : []),
       ...winner.warnings,
       ...placeConditions(rule, winner, merchant.channel),
-      ...why.conditions,
+      ...why.conditions.filter((l) => !lead || !winner.reasoning.includes(l)),
     ]),
   ]
   return {
@@ -465,12 +519,15 @@ function placeRow(
       conditions,
     },
     open: null,
+    reason: null,
     detail: {
       ...detail,
       site: winner.through?.site ?? null,
       ruleId: winner.matchedRule,
-      rule: why.rule,
-      evidence: why.evidence,
+      rule: creditLines ?? why.rule,
+      evidence: creditQuote
+        ? { quote: creditQuote.quote, url: creditQuote.url }
+        : why.evidence,
       confidence: confidenceText(
         ruleConfidence(catalog, merchant, day, card, rule),
         merchant,
@@ -506,6 +563,7 @@ export type WatchCompactRow = {
   rate: string | null
   conditions: string[]
   open: 'choice' | 'phone' | null
+  reason: string | null
 }
 
 // What the Watch keeps: each row's card and rate with what it takes to use
@@ -530,7 +588,8 @@ const compactRow = (
   name: row.pick?.name ?? null,
   rate: row.pick?.rate ?? null,
   conditions: row.pick?.conditions ?? [],
-  open: 'open' in row ? row.open : null,
+  open: row.open,
+  reason: row.reason,
 })
 
 export function watchCompact(

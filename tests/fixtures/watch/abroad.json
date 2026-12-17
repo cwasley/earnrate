@@ -10,68 +10,60 @@
       "name": "SoFi Unlimited 2%",
       "rate": "2x SoFi Member Rewards",
       "conditions": [],
-      "open": null
+      "open": null,
+      "reason": null
     }
   ],
   "kinds": [
     {
       "id": "kind:grocery.supermarket",
       "label": "Supermarket",
-      "cardId": "capital-one-savor",
-      "name": "Capital One Savor Rewards",
-      "rate": "3% cash back",
-      "conditions": [
-        "Supermarkets, meat lockers, freezers, dairy product stores and specialty markets. Groceries bought at gas stations, convenience stores, warehouse clubs, discount stores and superstores like Walmart and Target, or at grocery stores tied to them, earn 1%."
-      ],
-      "open": null
+      "cardId": null,
+      "name": null,
+      "rate": null,
+      "conditions": [],
+      "open": "phone",
+      "reason": "Activate Freedom Flex's bonus by Dec 14 to earn 5% here."
     },
     {
       "id": "kind:dining",
       "label": "Restaurant",
-      "cardId": "amex-gold",
-      "name": "Amex Gold",
-      "rate": "4x Amex Membership Rewards",
-      "conditions": [
-        "Up to $50,000 of spending a calendar year.",
-        "Worldwide, fast food included. Not at restaurants inside hotels, casinos or event venues, at events or for event tickets, or at bars, nightclubs, breweries, bakeries, cafeterias, caterers, theater clubs or meeting venues. Third-party delivery counts only in the U.S."
-      ],
-      "open": null
+      "cardId": null,
+      "name": null,
+      "rate": null,
+      "conditions": [],
+      "open": "phone",
+      "reason": "Activate Freedom Flex's bonus by Dec 14 to earn 7% here."
     },
     {
       "id": "kind:dining.fast_food",
       "label": "Fast food",
-      "cardId": "amex-gold",
-      "name": "Amex Gold",
-      "rate": "4x Amex Membership Rewards",
-      "conditions": [
-        "Up to $50,000 of spending a calendar year.",
-        "Worldwide, fast food included. Not at restaurants inside hotels, casinos or event venues, at events or for event tickets, or at bars, nightclubs, breweries, bakeries, cafeterias, caterers, theater clubs or meeting venues. Third-party delivery counts only in the U.S."
-      ],
-      "open": null
+      "cardId": null,
+      "name": null,
+      "rate": null,
+      "conditions": [],
+      "open": "phone",
+      "reason": "Activate Freedom Flex's bonus by Dec 14 to earn 7% here."
     },
     {
       "id": "kind:dining.fast_food|Coffee shop",
       "label": "Coffee shop",
-      "cardId": "amex-gold",
-      "name": "Amex Gold",
-      "rate": "4x Amex Membership Rewards",
-      "conditions": [
-        "Up to $50,000 of spending a calendar year.",
-        "Worldwide, fast food included. Not at restaurants inside hotels, casinos or event venues, at events or for event tickets, or at bars, nightclubs, breweries, bakeries, cafeterias, caterers, theater clubs or meeting venues. Third-party delivery counts only in the U.S."
-      ],
-      "open": null
+      "cardId": null,
+      "name": null,
+      "rate": null,
+      "conditions": [],
+      "open": "phone",
+      "reason": "Activate Freedom Flex's bonus by Dec 14 to earn 7% here."
     },
     {
       "id": "kind:dining.bars",
       "label": "Bar",
-      "cardId": "chase-freedom-flex",
-      "name": "Chase Freedom Flex",
-      "rate": "3x Chase Ultimate Rewards",
-      "conditions": [
-        "Activate this bonus with Chase (it's free) by Dec 14, 2026 to earn 7x Chase Ultimate Rewards here through Dec 31, 2026.",
-        "Includes takeout and eligible delivery services. Bakeries, caterers, meal kit delivery and gift card sellers don't count as dining."
-      ],
-      "open": null
+      "cardId": null,
+      "name": null,
+      "rate": null,
+      "conditions": [],
+      "open": "phone",
+      "reason": null
     },
     {
       "id": "kind:gas",
@@ -80,7 +72,8 @@
       "name": "Chase Sapphire Preferred",
       "rate": "3x Chase Ultimate Rewards",
       "conditions": [],
-      "open": null
+      "open": null,
+      "reason": null
     },
     {
       "id": "kind:drugstore",
@@ -89,7 +82,8 @@
       "name": "Chase Freedom Flex",
       "rate": "3x Chase Ultimate Rewards",
       "conditions": [],
-      "open": null
+      "open": null,
+      "reason": null
     }
   ],
   "here": null,
