@@ -523,3 +523,16 @@ test('a cap that changes the card or figure stays noted when the payer holds', (
     'Assumes room under Amex Blue Cash Preferred’s $6,000 calendar-year cap. Once it’s used up, Capital One Savor earns $2.40.',
   ])
 })
+
+test('when paying online could change who pays, the answer asks which it is', () => {
+  const { result, view } = compare('Costco', [active], ['citi-double-cash'])
+  expect(result).toMatchObject({ outcome: 'undecided', delta: null })
+  expect(view.conditions).toContain(
+    'Check whether the purchase is online or in store.',
+  )
+  const instore = compare('Costco in store', [active], ['citi-double-cash'])
+  expect(instore.result.outcome).toBe('local')
+  expect(instore.view.conditions).not.toContain(
+    'Check whether the purchase is online or in store.',
+  )
+})

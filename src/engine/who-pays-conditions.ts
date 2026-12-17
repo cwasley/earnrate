@@ -339,8 +339,11 @@ export function comparisonConditions(
     conditions.some((c) => !passes.has(c.kind))
   // Where the channel was only assumed, one side's cards being refused
   // decides it only if the other channel gives the same payer, personal
-  // bonuses included.
-  const holdsElsewhere = (only: WhoPaysRow, out: WhoPaysRow) => {
+  // bonuses included. Otherwise: the card that side could use there, if any.
+  const holdsElsewhere = (
+    only: WhoPaysRow,
+    out: WhoPaysRow,
+  ): true | RankedCard | null => {
     const { elsewhere } = sides
     if (!elsewhere) return true
     const there = (owner: Owner): WhoPaysRow | undefined => {
@@ -362,19 +365,17 @@ export function comparisonConditions(
     }
     const mine = there(only.owner)
     const theirs = there(out.owner)
-    if (!mine?.pick || !theirs) return false
-    if (!theirs.pick) return refused(theirs)
+    if (!mine?.pick || !theirs) return null
+    if (!theirs.pick) return refused(theirs) || null
     const [x, y] = only.owner === 'local' ? [mine, theirs] : [theirs, mine]
     if (
       !x.pick ||
       !y.pick ||
       personalException(catalog, elsewhere, sides, x, y)?.mayChangePayer
     )
-      return false
-    return (
-      comparePicks(x.pick, y.pick, elsewhere.purchase.amount).outcome ===
-      only.owner
-    )
+      return theirs.pick
+    const { outcome } = comparePicks(x.pick, y.pick, elsewhere.purchase.amount)
+    return outcome === only.owner || theirs.pick
   }
   let verdict: Verdict = undecided
   if (local && other && a.pick && b.pick && ready(a) && ready(b)) {
@@ -442,8 +443,17 @@ export function comparisonConditions(
   } else if (local && other && !open()) {
     const [only, ...more] = rows.filter(ready)
     const out = rows.find(refused)
-    if (only && out && !more.length && holdsElsewhere(only, out))
-      verdict = { outcome: only.owner, delta: null }
+    const online = only && out && !more.length && holdsElsewhere(only, out)
+    if (online === true) verdict = { outcome: only.owner, delta: null }
+    else if (online && out) {
+      const { cardId, effectiveReturnPct } = online
+      conditions.push({
+        owner: out.owner,
+        kind: 'channel',
+        cardId,
+        evidence: { channel: 'online', effectiveReturnPct },
+      })
+    }
   }
   const levels = rows.map((row) => row.recommendation?.decision?.confidence)
   const confidence = !levels.some(Boolean)
