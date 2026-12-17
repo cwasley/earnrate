@@ -823,6 +823,7 @@ describe('prompts', () => {
     )
     expect(plain).not.toMatch(/amount/)
     expect(plain).toMatch(/paying abroad .* pass `country`/)
+    expect(plain).toContain('Pass `country` for purchases in port')
 
     const priced = promptText(
       await client.getPrompt({
