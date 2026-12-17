@@ -11,6 +11,7 @@ import type { EasyBatch } from '../../src/engine/easy-preview.ts'
 import type { Spending } from '../../src/engine/renewal.ts'
 import {
   CAP_PERIODS,
+  dateRange,
   dollarsAndCents,
   introPeriod,
   listed,
@@ -170,7 +171,8 @@ type Lines = ReturnType<typeof easyMode>['lines']
 // Each rate a card earned at, on which purchases and up to which cap:
 // "Groceries: 6%, up to $6,000 a calendar year". The card for everything
 // else says its base rate as "Everything else". A first-year rate says when
-// it ends, and the rate it raised says "after that".
+// it ends, and the rate it raised says "after that". A dated or activated
+// rule keeps its dates and activation, so rules merge only when those match.
 function rates(
   catalog: Catalog,
   plan: EasyPlan,
@@ -187,6 +189,8 @@ function rates(
       rule: string
       until: string | null
       days: number
+      dates: string | null
+      activated: boolean
       cap: string | null
       labels: { text: string; name: boolean }[]
     }
@@ -196,13 +200,26 @@ function rates(
     const { rule, nominalRate: rate } = a.best
     const booking = rule && a.booking?.ruleId === rule.id ? a.booking : null
     const intro = a.best.intro[0] ?? null
-    const id = `${rule ? 'bonus' : 'base'}|${String(rate)}|${booking?.capKey ?? ''}|${intro?.until ?? ''}`
+    const from = rule?.valid_from
+    const to = rule?.valid_to
+    const dates =
+      from && to
+        ? dateRange(from, to)
+        : to
+          ? `through ${shortDate(to)}`
+          : from
+            ? `from ${shortDate(from)}`
+            : null
+    const activated = rule?.requires?.activation === true
+    const id = `${rule ? 'bonus' : 'base'}|${String(rate)}|${booking?.capKey ?? ''}|${intro?.until ?? ''}|${dates ?? ''}|${String(activated)}`
     const group = groups.get(id) ?? {
       rate,
       base: rule === null,
       rule: rule?.id ?? '',
       until: intro?.until ?? null,
       days: intro?.intro.days ?? 0,
+      dates,
+      activated,
       cap: booking
         ? `up to ${wholeDollars(booking.capAmount)} ${CAP_PERIODS[booking.periodKind]}`
         : null,
@@ -223,7 +240,7 @@ function rates(
   )
   return [...groups.values()]
     .sort((a, b) => b.rate - a.rate)
-    .map(({ rate, base, rule, until, days, cap, labels }) => {
+    .map(({ rate, base, rule, until, days, dates, activated, cap, labels }) => {
       const what =
         base && everythingElse
           ? 'Everything else'
@@ -238,7 +255,12 @@ function rates(
         : raised.has(rule)
           ? ' after that'
           : ''
-      return `${what}: ${earns}${when}${cap ? `, ${cap}` : ''}`
+      const terms = [
+        ...(dates ? [dates] : []),
+        ...(activated ? ['once activated'] : []),
+        ...(cap ? [cap] : []),
+      ]
+      return `${what}: ${earns}${when}${terms.map((t) => `, ${t}`).join('')}`
     })
 }
 

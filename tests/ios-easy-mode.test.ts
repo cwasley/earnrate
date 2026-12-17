@@ -589,6 +589,35 @@ describe('the bridge the app calls', () => {
     expect(lines.some((l) => l.startsWith('Cashback Match'))).toBe(true)
   })
 
+  test('keeps a quarterly rate’s dates and activation on its own line', () => {
+    const result = bridge({
+      wallet: {
+        version: 1,
+        cards: [
+          {
+            id: 'chase-freedom-flex',
+            activated: [
+              'q4-2026-grocery',
+              'q4-2026-dining',
+              'q1-2027-grocery',
+              'q1-2027-streaming',
+            ],
+          },
+          { id: 'citi-double-cash' },
+        ],
+      },
+      today: day,
+      accepted: { defaultId: 'chase-freedom-flex' },
+    })
+    if (result.kind !== 'held') throw new Error(result.kind)
+    const lines = result.details.rules[0]?.lines ?? []
+    expect(lines.slice(0, 2)).toEqual([
+      'Groceries: 5%, Oct 1 – Dec 31, 2026, once activated, up to $1,500 a quarter',
+      'Groceries and Netflix: 5%, Jan 1 – Mar 31, 2027, once activated, up to $1,500 a quarter',
+    ])
+    expect(lines).toContain('Everything else: 1%')
+  })
+
   test('keeps one saved card’s preview read-only', () => {
     const one = bridge({
       wallet: { version: 1, cards: [{ id: 'citi-double-cash' }] },
