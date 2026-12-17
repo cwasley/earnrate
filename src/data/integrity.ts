@@ -713,7 +713,12 @@ const FREE_FOR_MONTHS =
 const INCLUDES_TERRITORIES =
   /\b(?:including|(?:U\.?S\.?|United States)\s+and)\s+(?:the\s+)?(?:(?:U\.?S\.?|United States|its)\s+)?territor(?:y|ies)\b/i
 const US_ONLY = /\bU\.S\.?|\bUnited States\b/
-const ONLINE_ONLY = /\bonline\b|\bbooked\b.*\b[\w-]+\.com\b/i
+// A quote makes buying online the condition ("booked directly on avis.com")
+// and names no other way to buy ("booked online or by phone").
+const ONLINE_ONLY =
+  /\b(?:booked|purchased|bought|made|paid)\s+(?:directly\s+)?(?:online|(?:on|at|through|via)\s+[\w-]+\.com)\b/i
+const OTHER_CHANNEL =
+  /\b(?:phone|call|in[- ](?:person|store)|at the counter|by mail)\b|\bonline or\b|\bor online\b/i
 
 // data/perks.yaml: every card, credit and store it names exists, a
 // checkout credit is matched (never listed), and each quote is 3-20 words
@@ -947,7 +952,11 @@ function perksProblems(
       problems.push(`${where}: ${o.card} has no credit '${o.credit}'`)
     else if (credit && credit.match === undefined)
       problems.push(`${where}: a listed credit covers no purchase`)
-    if (!o.evidence.some((e) => ONLINE_ONLY.test(e.quote)))
+    if (
+      !o.evidence.some(
+        (e) => ONLINE_ONLY.test(e.quote) && !OTHER_CHANNEL.test(e.quote),
+      )
+    )
       problems.push(`${where}: no quote says it's bought online`)
   }
   const offerDays = new Set<string>()

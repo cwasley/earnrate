@@ -610,6 +610,27 @@ test('an online-only credit needs a quote that says it is bought online', async 
   )
 })
 
+test.each([
+  'Prepaid car rentals are eligible when booked online or by phone',
+  'Eligible rentals booked online or at the counter',
+  'Earn statement credits on rentals booked in person or online',
+  'Rentals are also available online',
+])(
+  'an online-only credit refuses a quote that leaves another way to book: %s',
+  async (quote) => {
+    const catalog = await loadCatalog()
+    const credit = catalog.perks?.online_only_credits?.find(
+      (o) =>
+        o.card === 'citi-aadvantage-executive' && o.credit === 'avis-budget',
+    )
+    if (!credit?.evidence[0]) throw new Error('Missing the Avis credit')
+    credit.evidence = [{ ...credit.evidence[0], quote }]
+    expect(catalogProblems(catalog)).toContain(
+      "perks online_only_credits citi-aadvantage-executive avis-budget: no quote says it's bought online",
+    )
+  },
+)
+
 test('a membership paid for after its trial is marked for every credit whose quotes say so, and only those', async () => {
   const real = await loadCatalog()
   const marked = (real.perks?.activate ?? [])
