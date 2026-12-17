@@ -723,3 +723,13 @@ test('Costco with no channel asks online or in store when an intro rate could wi
     )
   }
 })
+
+test('a cap whose fallback is unknown keeps the payer at medium confidence', () => {
+  const custom = 'citi-custom-cash'
+  const wallet = WalletSchema.parse({ cards: [{ id: blue }, { id: custom }] })
+  expect(compare('Kroger', wallet, [active])).toMatchObject({
+    outcome: 'local',
+    confidence: 'medium',
+    capBounds: [{ lower: null, mayChangePayer: null }],
+  })
+})

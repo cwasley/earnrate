@@ -467,7 +467,7 @@ export function comparisonConditions(
     : bill.merchant.confidence === 'low' || levels.includes('low')
       ? 'low'
       : conditions.some((c) => c.kind !== 'cap') ||
-          capBounds.some((r) => r.mayChangePayer) ||
+          capBounds.some((r) => r.mayChangePayer !== false) ||
           personal?.mayChangePayer ||
           (a.pick && b.pick && verdict.outcome === 'undecided') ||
           levels.includes('medium')
