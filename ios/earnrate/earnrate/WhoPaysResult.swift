@@ -56,6 +56,12 @@ struct WhoPaysResult: View {
                         .foregroundStyle(pick.detail.isCost ? Color.caution : Color.primary)
                 }
                 .accessibilityElement(children: .combine)
+                if let site = pick.site {
+                    Text(site).font(.subheadline.weight(.semibold))
+                }
+                ForEach((pick.compact?.conditions ?? []) + pick.siteLines, id: \.self) { line in
+                    Text(line).font(.footnote)
+                }
                 ForEach(pick.warnings, id: \.self) { warning in
                     Label(warning, systemImage: "exclamationmark.triangle.fill")
                         .font(.footnote)

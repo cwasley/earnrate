@@ -24,3 +24,14 @@ test('Who pays leaves typed amounts intact until the chip overrides or clears th
   expect(request).toContain('if let amount { fields["amount"] = amount }')
   expect(swift('WhoPaysView')).toContain('amount: $amount')
 })
+test('Every card shows booking and payment terms alongside warnings', () => {
+  const result = swift('WhoPaysResult')
+  for (const field of [
+    'pick.site',
+    'pick.compact?.conditions',
+    'pick.siteLines',
+    'pick.warnings',
+  ]) {
+    expect(result).toContain(field)
+  }
+})
