@@ -46,6 +46,8 @@ struct PartnerCheck: Decodable, Equatable {
 
 struct PartnerFile {
     static let protection: FileProtectionType = .complete
+    // The same class as resource values name it: its raw value differs.
+    static let held: URLFileProtection = .complete
 
     var directory: URL = .applicationSupportDirectory
     #if DEBUG
@@ -115,7 +117,7 @@ struct PartnerFile {
         #endif
         let current = try target.resourceValues(forKeys: keys)
         #if !targetEnvironment(simulator)
-        if current.fileProtection?.rawValue != Self.protection.rawValue {
+        if current.fileProtection != Self.held {
             try FileManager.default.setAttributes([.protectionKey: Self.protection], ofItemAtPath: path.path)
         }
         #endif
@@ -128,7 +130,7 @@ struct PartnerFile {
         let verified = try target.resourceValues(forKeys: keys)
         guard verified.isExcludedFromBackup == true else { throw PartnerFailure.failed }
         #if !targetEnvironment(simulator)
-        guard verified.fileProtection?.rawValue == Self.protection.rawValue else { throw PartnerFailure.failed }
+        guard verified.fileProtection == Self.held else { throw PartnerFailure.failed }
         #endif
     }
 }
