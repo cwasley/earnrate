@@ -67,6 +67,7 @@ enum ShoppingChecks {
         preferences()
         blockers()
         gates()
+        await callbacks()
     }
 
     // 10:00 on a fixed day, in the phone's own time zone.
@@ -284,6 +285,32 @@ enum ShoppingChecks {
         check(StoreNudges.monitors(on: true, delivery: .lockScreen, trip: true), "Lock Screen didn't watch during a trip")
         check(!StoreNudges.monitors(on: false, delivery: .lockScreen, trip: true), "a trip watched with alerts off")
         check(!StoreNudges.monitors(on: true, delivery: nil, trip: true), "an unknown choice watched")
+    }
+
+    // A location callback that comes before ActivityKit says the trip is
+    // over finds it over, ends it and isn't taken.
+    private static func callbacks() async {
+        let clock = Clock(morning())
+        let fake = FakeActivities()
+        let session = ShoppingSession(activities: fake, now: { clock.now })
+        var changes = 0
+        session.changed = { changes += 1 }
+        let accepts = { StoreNudges.accepts(on: true, delivery: .lockScreen, session: session) }
+
+        check(!accepts(), "a callback between trips was taken")
+        check(StoreNudges.accepts(on: true, delivery: .notification, session: session), "Notification needed a trip")
+        _ = session.start(foreground: true)
+        check(accepts(), "a callback during the trip wasn't taken")
+
+        clock.advance(3600)
+        check(session.running, "the trip ended without a callback")
+        check(!accepts(), "a callback after the hour was taken")
+        await session.settled()
+        check(!session.running && fake.ended == ["trip-1"] && changes == 2, "a callback after the hour didn't end the trip")
+
+        _ = session.start(foreground: true)
+        fake.states["trip-2"] = .dismissed
+        check(!accepts() && !session.running, "a callback after a dismissal was taken")
     }
 
     private static func relaunch() async {

@@ -83,8 +83,11 @@ test('between Lock Screen trips nothing watches, looks or searches for stores', 
   expect(source).toMatch(
     /let wanted = monitoring \? places\.filter \{ !\$0\.muted \} : \[\]/,
   )
-  expect(body(source, 'func look(near')).toMatch(/guard monitoring,/)
-  expect(body(source, 'func stopped(at')).toMatch(/guard monitoring,/)
+  expect(body(source, 'func look(near')).toMatch(/guard accepting\(\),/)
+  expect(body(source, 'func stopped(at')).toMatch(/guard accepting\(\),/)
+  expect(body(source, 'private func arrived(_ event')).toMatch(
+    /\.satisfied, accepting\(\),/,
+  )
   const decide = body(source, 'private func decide(')
   const recheck = decide.indexOf(
     'epoch == begun, on, delivery == .notification',

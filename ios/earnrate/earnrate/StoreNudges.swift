@@ -161,6 +161,17 @@ nonisolated struct NudgeWatchRows: Decodable {
         }
     }
 
+    // A location callback can come before ActivityKit reports the trip's
+    // end, so the trip is checked against its clock and Live Activity
+    // first; one found over ends there and stops the watching.
+    static func accepts(on: Bool, delivery: StoreDelivery?, session: ShoppingSession) -> Bool {
+        monitors(on: on, delivery: delivery, trip: delivery == .lockScreen && session.reconcile())
+    }
+
+    private func accepting() -> Bool {
+        Self.accepts(on: on, delivery: delivery, session: ShoppingSession.shared)
+    }
+
     @ObservationIgnored private var state: NudgeState
     @ObservationIgnored private let preference = NudgePreference(defaults: .standard)
     // False while the file exists but can't be read yet (before the phone's
@@ -558,7 +569,7 @@ nonisolated struct NudgeWatchRows: Decodable {
     // store: a look here now, then one arrival at the watched places within
     // reach of the stop, through the same quiet rules as a circle's.
     func stopped(at location: CLLocation, arrived: Date) async {
-        guard monitoring, mode == .auto, Date.now.timeIntervalSince(arrived) < Self.late else { return }
+        guard accepting(), mode == .auto, Date.now.timeIntervalSince(arrived) < Self.late else { return }
         for _ in 0..<50 where looking {
             try? await Task.sleep(for: .milliseconds(200))
         }
@@ -585,11 +596,11 @@ nonisolated struct NudgeWatchRows: Decodable {
     // that would nudge, and as many as fit beside the picked stores replace
     // the last look's.
     func look(near location: CLLocation, now: Bool = false, stop: Bool = false, fresh: Bool = true) async {
-        guard monitoring, lookingAllowed || now, mode == .auto, stateRead, !looking,
+        guard accepting(), lookingAllowed || now, mode == .auto, stateRead, !looking,
               let first = targets, !first.empty, let firstJSON = state.targets
         else { return }
         let begun = epoch
-        let current = { self.epoch == begun && self.monitoring && self.mode == .auto }
+        let current = { self.epoch == begun && self.accepting() && self.mode == .auto }
         var targets = first
         var json = firstJSON
         let text = AppModel.shared.home?.nudges
@@ -820,7 +831,7 @@ nonisolated struct NudgeWatchRows: Decodable {
             await serially { ShoppingSession.shared.left(place.id, on: event.date) }
             return
         }
-        guard event.state == .satisfied, monitoring, Date.now.timeIntervalSince(event.date) < Self.late else { return }
+        guard event.state == .satisfied, accepting(), Date.now.timeIntervalSince(event.date) < Self.late else { return }
         enter(place, on: event.date)
     }
 
