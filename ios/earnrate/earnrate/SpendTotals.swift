@@ -229,11 +229,14 @@ struct SpendStore {
                 let review = SpendingReview(today: today, spending: sources.mapValues(\.amount),
                                             totals: current.totals, evidence: sources,
                                             selected: [], revision: "", policy: .cancel)
-                // Only the engine's answer retires a source. When it can't
-                // answer, the sources stay; every reader checks them again.
+                // A source the engine can't be asked about is retired; one it
+                // couldn't answer for this time stays, and every reader checks
+                // it again.
                 do {
                     let result: SpendingApplication = try await review.call("applyLogged", engine: engine)
                     verified = result.evidence
+                } catch is EncodingError {
+                    verified = [:]
                 } catch {
                     verified = sources
                 }

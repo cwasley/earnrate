@@ -39,27 +39,3 @@ struct FigureDetails: View {
         }
     }
 }
-
-// The same fold for screens outside the editor, worked out from the saved
-// amounts and redone when they or their sources change. Shows nothing until
-// it has an answer, and nothing when the engine can't give one.
-struct SavedSpendingDetails: View {
-    @Environment(AppModel.self) private var model
-    var keys: [String]? = nil
-    var lead: [String] = []
-    @State private var basis: SpendingBasis?
-
-    var body: some View {
-        Group {
-            if let basis { SpendingDetails(basis: basis, lead: lead) }
-        }
-        .task(id: "\(model.spendingRevision)|\(model.spendingEvidenceRevision)|\(keys ?? [])") {
-            do {
-                basis = try await model.currentSpendingBasis(keys: keys)
-            } catch is CancellationError {
-            } catch {
-                basis = nil
-            }
-        }
-    }
-}
