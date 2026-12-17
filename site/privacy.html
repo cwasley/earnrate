@@ -379,9 +379,10 @@
         </p>
         <p>
           On an iPhone with partner saving available, Keep as partner saves a
-          copy of the selected products on that phone for future comparisons.
-          Forget removes that phone's copy. Anyone who has the original link can
-          still open it.
+          copy of the selected products, and a name if you give one, on that
+          phone for future comparisons. A name typed for a friend is used only
+          on that comparison. Names never go in a link or code. Forget removes
+          that phone's copy. Anyone who has the original link can still open it.
         </p>
         <h3 id="move-links">Moving your cards to the iPhone app</h3>
         <p>
@@ -646,20 +647,16 @@
         </p>
         <p id="icloud">
           From version 1.5.3, the app also keeps a copy of your wallet, what you
-          set in My spending, the bills you pick on Bills and what a card's fee
-          is compared with, in your own iCloud (iCloud's key-value storage for
-          the app, under your Apple ID), so they can come back if you delete the
-          app and install it again, or on a new iPhone signed in to the same
-          Apple ID. The wallet in it includes the running totals the app has
-          recorded toward caps, credits and bonuses, but not the stores they
-          came from. The app asks before it restores them. The copy goes from
-          your phone to Apple, never to earnrate, and I can't read it. Your
-          searches, purchase log, score history, notices and other settings
-          aren't in it, and deleting the app still deletes them. Keep a copy in
-          iCloud, in the wallet's settings, is on until you turn it off, which
-          deletes the copy. Deleting the app leaves the copy in iCloud, so turn
-          the switch off first to delete it too. With no iCloud account, or
-          iCloud off for earnrate, there's no copy.
+          set in My spending, the bills and amounts you pick on Bills and what a
+          card's fee is compared with. The wallet includes progress toward caps,
+          credits and bonuses without the stores behind it. The copy goes to
+          your own iCloud, and the app asks before restoring it after a
+          reinstall or on a new iPhone. It leaves out your Purchases list,
+          logged totals, a kept partner, searches, score history, notices and
+          other settings. Keep a copy in iCloud is on by default in the wallet's
+          settings. Turning it off deletes the copy, which otherwise survives
+          deleting the app. With no iCloud account or iCloud off for earnrate,
+          there's no copy. Earnrate never receives it.
         </p>
         <p>
           There's no account and no analytics. It's
@@ -688,10 +685,11 @@
         </p>
         <p>
           With the app installed, earnrate.dev links to a store, a card, a sent
-          cheat sheet or <a href="#move-links">your moved cards</a> open in the
-          app. For that, Apple's servers read a file on earnrate.dev that names
-          the app and those pages; no request of yours is involved. A link that
-          names cards adds them only when you tap.
+          cheat sheet or <a href="#move-links">your moved cards</a> can open in
+          the app. On version 1.7 and later, so can
+          <a href="#who-pays">Who pays? links</a>. Apple's servers get the list
+          of pages that can open in the app from earnrate.dev. A link adds cards
+          to your wallet only when you tap to add them.
         </p>
         <p>
           Add to Apple Wallet under the app's cheat sheet works like the site's
@@ -736,15 +734,15 @@
           these off in the app's settings.
         </p>
         <p id="bills-abroad">
-          The app saves the bills and amounts you pick on Bills, the renewal
-          months you add to a card and the monthly amounts you save in My
-          spending. It works out annual fee reminders and yearly figures on the
-          phone. These saved settings can come back with your
-          <a href="#icloud">iCloud copy</a>. The welcome bonus widget shows a
-          bonus you're working on (the card's name, how much you've spent of
-          what it takes, the days left and your pace, or once you've spent
-          enough, the month you did) from storage the app shares only with its
-          own widgets, readable while the phone is locked so a Lock Screen
+          Your Bills choices, including amounts, and the monthly amounts you
+          save in My spending can come back with your
+          <a href="#icloud">iCloud copy</a>. They're never sent to earnrate. The
+          app works out yearly figures and uses your cards' renewal months to
+          set annual fee reminders, all on your phone. The welcome bonus widget
+          shows a bonus you're working on (the card's name, how much you've
+          spent of what it takes, the days left and your pace, or once you've
+          spent enough, the month you did) from storage the app shares only with
+          its own widgets, readable while the phone is locked so a Lock Screen
           widget can show it. The Card for here control in Control Center and on
           the Action button only opens the app. Abroad mode (see Card for here
           below) can also be turned on by hand; then it lasts 24 hours. To keep
@@ -799,31 +797,42 @@
         </p>
         <p>
           From version 1.7, Purchases also includes payments you record with “I
-          used it.” The list holds up to 200 purchases in all. When a purchase
-          comes in, the app removes entries 180 days old or older, except those
-          still waiting for your answer and possible matches needed for that
-          answer. It keeps the newest entries that fit around those waiting
-          ones. If there’s no room without losing a waiting purchase, the app
-          can’t add the new purchase. The age filter runs only when a purchase
-          is added.
+          used it.” When adding an entry, the app drops entries 180 days old or
+          older and keeps up to 200. Purchases that need your answer and entries
+          they might match are kept first. If there's no room, the new purchase
+          may be left out.
         </p>
         <p>
-          Your iPhone keeps monthly totals by card and kind of purchase for up
-          to 24 calendar months, and daily totals by card for up to 13 calendar
-          months. Both include the current month. They hold amounts and
-          estimated rewards, without store names. Clear logged totals removes
-          these totals and the history behind spending suggestions. It keeps
-          your Purchases list, wallet progress and saved monthly amounts.
+          Monthly totals by card and kind of purchase cover up to 24 calendar
+          months, and daily totals by card up to 13, both including this month.
+          They hold amounts and estimated rewards, without store names. My
+          spending can suggest amounts from your log and saves them only if you
+          choose to use them.
         </p>
         <p>
-          Your purchase entries, payments waiting to be counted and the
-          temporary record used to finish an interrupted save stay on this
-          iPhone. So do the logged totals, purchase dates and counts, and the
-          details behind a monthly amount suggested from your log. The app
-          excludes these records from device backups and from its private
-          <a href="#icloud">iCloud copy</a>. That copy can include monthly
-          amounts you save and progress toward caps, credits and bonuses.
-          Deleting the app deletes the local log and totals.
+          The purchase log, payments waiting to be counted, logged totals and
+          the details behind spending suggestions stay on this iPhone, out of
+          device backups and the <a href="#icloud">iCloud copy</a>. They're
+          never sent to earnrate. Clear logged totals removes the totals, each
+          purchase's part in them, Apple Pay reward estimates kept for matching
+          and the history behind suggestions. Your Purchases list, wallet
+          progress and saved monthly amounts stay. Deleting the app deletes the
+          log and its totals.
+        </p>
+        <h3 id="iphone-who-pays">Who pays? in Plans</h3>
+        <p>
+          Who pays? compares cards on your iPhone. In the sheet, the purchase,
+          amount, a friend's name and any cards you pick are only for that
+          comparison. Tap Compare to use the cards from a
+          <a href="#who-pays">link or QR code</a>.
+        </p>
+        <p>
+          Keep as partner saves the card products, the date and an optional name
+          you confirm, in a protected file excluded from backups. Replace swaps
+          the saved list and name. Both compares your cards with that list in
+          your answers. The saved cards and name stay out of your wallet, iCloud
+          copy, widgets and network requests. Forget deletes the file, as does
+          deleting the app.
         </p>
         <p id="card-for-here">
           Card for here, on the At a store tab, lists the stores near you. Only
