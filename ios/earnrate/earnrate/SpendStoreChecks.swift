@@ -336,7 +336,13 @@ enum SpendStoreChecks {
         precondition(checked.spending?.sources?.keys.sorted() == ["Dining"])
 
         let retained = both.evidence.filter { !draft.editedKeys.contains($0.key) }
-        try store.saveSources(retained, over: saved) {}
+        try await rejects(.failed) {
+            try store.saveSources(retained, over: saved) { throw SpendFailure.failed }
+        }
+        let retiredSources = try store.read()
+        precondition(retiredSources.saved.spending?.sources == retained)
+        try store.saveSources(both.evidence, over: retiredSources) {}
+        try store.saveSources(retained, over: store.read()) {}
         let edited = try store.read()
         precondition(edited.saved.spending?.sources?.keys.sorted() == ["Groceries"] && amount == both.overrides)
         phone.settings = .init(spending: amount, bills: [], against: nil)
@@ -361,7 +367,9 @@ enum SpendStoreChecks {
         precondition(retired == nil && remaining == wallet && phone.settings.spending == amount)
         precondition(relaunched.saved.spending?.totals["monthly"] == .array([]))
         precondition(relaunched.saved.spending?.totals["coverageStart"] == .null)
-        try await rejects(.conflict) { try store.saveSources(both.evidence, over: beforeClear) {} }
+        try await rejects(.conflict) {
+            try store.saveSources(both.evidence, over: beforeClear) { preconditionFailure("Stale amount save") }
+        }
     }
 
     private static func recoveryChecks(_ root: URL, engine: Engine) async throws {

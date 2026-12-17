@@ -300,13 +300,17 @@ struct SpendStore {
         try replace(try await checked(next, today: today), over: snapshot)
     }
 
+    private func validate(_ snapshot: Snapshot) throws {
+        guard unlocked() else { throw SpendFailure.locked }
+        guard try files.read(.format) == snapshot.marker, try files.read(.log) == snapshot.bytes
+        else { throw SpendFailure.conflict }
+    }
+
     private func replace(_ saved: Saved, over snapshot: Snapshot) throws -> Snapshot {
         let encoder = JSONEncoder()
         encoder.outputFormatting = .sortedKeys
         let bytes = try encoder.encode(saved)
-        guard unlocked() else { throw SpendFailure.locked }
-        guard try files.read(.format) == snapshot.marker, try files.read(.log) == snapshot.bytes
-        else { throw SpendFailure.conflict }
+        try validate(snapshot)
         if bytes != snapshot.bytes { try files.replace(.log, with: bytes) }
         // Only a committed section establishes the marker. If interrupted here,
         // the next prepare validates that section and repairs the marker without replay.
@@ -339,7 +343,11 @@ struct SpendStore {
             saved.spending?.attribute(rows, restoreID: saved.restoreID)
             snapshot = try replace(saved, over: snapshot)
         }
-        if kept != previous { try write(kept) }
+        if kept != previous {
+            try write(kept)
+        } else {
+            try validate(snapshot)
+        }
         try saveAmounts()
         if kept != sources { try write(sources) }
     }
