@@ -1,7 +1,15 @@
 import { execFileSync, spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync } from 'node:fs'
+import { existsSync } from 'node:fs'
 import path from 'node:path'
-import { fileURLToPath } from 'node:url'
+import type { Step } from './run-parallel.ts'
+import {
+  bin,
+  CACHE,
+  prettierCacheArgs,
+  ROOT,
+  runSteps,
+  tscSteps,
+} from './static-checks.ts'
 
 // A quick check while iterating, for files changed since main (committed or
 // not): incremental typecheck, cached lint and format check on those files,
@@ -9,10 +17,6 @@ import { fileURLToPath } from 'node:url'
 // read data/ at run time rather than importing it. `yarn validate` stays
 // the gate before committing: the caches here can miss a lint rule that
 // depends on types in an unchanged file. --all-tests runs every test.
-const ROOT = fileURLToPath(new URL('..', import.meta.url))
-const CACHE = path.join(ROOT, '.check-fast')
-mkdirSync(CACHE, { recursive: true })
-
 const git = (...args: string[]) =>
   execFileSync('git', args, { cwd: ROOT, encoding: 'utf8' })
 const lines = (s: string) => s.split('\n').filter((l) => l !== '')
@@ -41,7 +45,6 @@ function step(name: string, bin: string, args: string[]) {
   )
   if (status !== 0) failed.push(name)
 }
-const bin = (name: string) => path.join(ROOT, 'node_modules', '.bin', name)
 
 const changed = changedFiles()
 if (changed.length === 0) {
@@ -50,35 +53,26 @@ if (changed.length === 0) {
 }
 console.log(`${String(changed.length)} changed: ${changed.join(', ')}`)
 
-for (const project of ['.', 'site', 'remote', 'monitor', 'pass'])
-  step(`tsc -p ${project}`, bin('tsc'), [
-    '-p',
-    project,
-    '--incremental',
-    '--tsBuildInfoFile',
-    path.join(CACHE, `${project === '.' ? 'root' : project}.tsbuildinfo`),
-  ])
-
+const statics: Step[] = tscSteps()
 const lintable = changed.filter((f) => /\.(ts|tsx|js|mjs)$/.test(f))
 if (lintable.length > 0)
-  step('eslint (changed files)', bin('eslint'), [
-    '--cache',
-    '--cache-location',
-    path.join(CACHE, 'eslint'),
-    '--no-warn-ignored',
-    ...lintable,
-  ])
-
-step('prettier (changed files)', bin('prettier'), [
-  '--check',
-  '--cache',
-  '--cache-strategy',
-  'content',
-  '--cache-location',
-  path.join(CACHE, 'prettier'),
-  '--ignore-unknown',
-  ...changed,
-])
+  statics.push({
+    name: 'eslint (changed files)',
+    bin: bin('eslint'),
+    args: [
+      '--cache',
+      '--cache-location',
+      path.join(CACHE, 'eslint'),
+      '--no-warn-ignored',
+      ...lintable,
+    ],
+  })
+statics.push({
+  name: 'prettier (changed files)',
+  bin: bin('prettier'),
+  args: ['--check', ...prettierCacheArgs, '--ignore-unknown', ...changed],
+})
+failed.push(...(await runSteps(statics)))
 
 const code = changed.filter((f) => /\.(ts|tsx)$/.test(f))
 const everyTest =
