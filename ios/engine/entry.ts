@@ -589,7 +589,12 @@ import {
 } from '../../src/engine/bills.ts'
 import { savedBills, type SavedBill } from '../../site/bills/saved.ts'
 import { ratingDue } from './rating.ts'
-import { watchTables } from './watch-tables.ts'
+import {
+  watchCompact,
+  watchPlaces,
+  watchTables,
+  type WatchStore,
+} from './watch-tables.ts'
 import { installURL } from './url.ts'
 
 installURL()
@@ -1945,6 +1950,20 @@ function preparePhonePurchase(
   }
 }
 
+// The ranking behind the answer's pick from the person's own cards; the
+// Watch and the Lock Screen check theirs against it.
+function personalRanking(
+  c: Catalog,
+  wallet: Wallet,
+  prepared: ReturnType<typeof preparePhonePurchase>,
+) {
+  return recommend(c, wallet, prepared.purchase, prepared.resolved, {
+    today: prepared.purchase.date,
+    travelSites: prepared.travelSites,
+    savedValues: Object.keys(wallet.valuations),
+  })
+}
+
 // One store or category, from the saved cards or from every card. With no
 // cards saved, it's every card; that's a whole answer, never a prompt.
 export function answer(request: AnswerRequest): Answer {
@@ -2059,11 +2078,7 @@ function preparedAnswer(
   const { shortName } = names()
 
   if (scope === 'yours' && wallet) {
-    const rec = recommend(c, wallet, purchase, resolved, {
-      today,
-      travelSites,
-      savedValues: Object.keys(wallet.valuations),
-    })
+    const rec = personalRanking(c, wallet, prepared)
     const decided = rec.decision
     const top = rec.ranked.find((r) => r.cardId === decided?.cardId)
     const creditSaid = siteCreditSaid(c, top, today, purchase.country)
@@ -12952,13 +12967,38 @@ const engine = {
 // Apple Watch
 
 // What the paired Watch shows from the person's own cards: never a catalog
-// answer, and nothing yet sends it.
-export function watch(request: { wallet?: unknown; today?: string }) {
-  return watchTables(
-    loaded(),
+// answer, and nothing yet sends it. The phone keeps the whole table; the
+// Watch gets `compact`.
+export function watch(request: {
+  wallet?: unknown
+  today?: string
+  now?: number // ms
+  abroad?: boolean
+  kinds?: string[]
+  store?: WatchStore | null
+}) {
+  const c = loaded()
+  const day = request.today ?? localToday()
+  const now = request.now ?? Date.now()
+  const abroad = request.abroad === true
+  const kinds = placeKinds(c)
+  const table = watchTables(c, request.wallet ?? null, day)
+  const places = watchPlaces(
+    c,
     request.wallet ?? null,
-    request.today ?? localToday(),
+    day,
+    { kinds: request.kinds, store: request.store, now, abroad },
+    {
+      kinds: [...kinds.quick, ...kinds.more],
+      personal: (wallet, asked) =>
+        personalRanking(c, wallet, preparePhonePurchase(c, asked, day)),
+    },
   )
+  return {
+    ...table,
+    ...places,
+    compact: watchCompact(table, places, abroad, now),
+  }
 }
 
 // ---------------------------------------------------------------------------

@@ -255,7 +255,7 @@ test('a member rate carries its online purchase assumption and membership requir
 test('the bridge hands the phone the same table as plain JSON, malformed wallets included', () => {
   const wallet = { cards: [{ id: 'amex-gold' }, { id: 'citi-double-cash' }] }
   const table = watch({ wallet, today: TODAY })
-  expect(table).toEqual(watchTables(catalog, wallet, TODAY))
+  expect(table).toMatchObject(watchTables(catalog, wallet, TODAY))
   expect(JSON.parse(JSON.stringify(table))).toEqual(table)
   expect(table.state).toBe('ready')
   expect(watch({ wallet: { cards: [{ id: 7 }] }, today: TODAY }).state).toBe(

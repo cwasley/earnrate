@@ -405,7 +405,19 @@ export function screens(wallet: Wallets[string]): [string, unknown][] {
     ['bonus rules', bonusRulesScreen({ wallet, today })],
     ['widgets', widgets({ wallet, today })],
     ['bonus widget', bonusWidget({ wallet, today })],
-    ['watch', watch({ wallet, today })],
+    [
+      'watch',
+      watch({
+        wallet,
+        today,
+        now: Date.parse(`${today}T18:00:00Z`),
+        store: {
+          query: 'Lululemon',
+          seen: Date.parse(`${today}T18:00:00Z`),
+        },
+      }),
+    ],
+    ['watch abroad', watch({ wallet, today, abroad: true })],
     ['reminders', reminders({ wallet, today })],
     [
       'wallet pass',

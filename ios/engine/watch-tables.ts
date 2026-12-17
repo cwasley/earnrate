@@ -1,4 +1,8 @@
 import { walletProblems } from '../../src/data/integrity.ts'
+import {
+  findMerchant,
+  normalizeMerchantName,
+} from '../../src/merchants/resolve.ts'
 import { walletSheetAnswers } from '../../src/engine/cheat-sheet.ts'
 import {
   ABROAD,
@@ -6,20 +10,31 @@ import {
   ruleConfidence,
 } from '../../src/engine/recommend.ts'
 import {
+  capitalize,
   channelWhere,
   confidenceText,
+  creditLeftFigure,
   CREDITS_LEFT_OUT,
   earnText,
+  FOR_WELCOME_BONUS,
+  NONE_OF_YOURS,
   rankedFigure,
 } from '../../src/engine/text.ts'
-import type { Channel } from '../../src/engine/types.ts'
+import type {
+  Channel,
+  RankedCard,
+  Recommendation,
+} from '../../src/engine/types.ts'
 import { cardText } from '../../src/format/card-text.ts'
 import type { Catalog } from '../../src/schema/catalog.ts'
 import { IsoDate } from '../../src/schema/common.ts'
-import { WalletSchema } from '../../src/schema/wallet.ts'
+import { WalletSchema, type Wallet } from '../../src/schema/wallet.ts'
+import type { PlaceKind } from '../../site/app/place-kinds.ts'
+import type { Card } from '../../src/schema/card.ts'
 import { bonusWidgetDays, type BonusWidgetRow } from './bonus-widget.ts'
+import type { PhonePurchaseRequest } from './who-pays.ts'
 
-type WatchEverydayRow = {
+export type WatchEverydayRow = {
   id: string
   label: string
   pick: {
@@ -44,11 +59,33 @@ type WatchEverydayRow = {
   }
 }
 
-type WatchTables = {
+export type WatchTables = {
   state: 'empty' | 'invalid' | 'no-pick' | 'ready'
   day: string
   everyday: WatchEverydayRow[]
   bonuses: Omit<BonusWidgetRow<null>, 'art'>[]
+}
+
+// The person's own wallet, checked as the phone checks it, without the
+// names they gave their cards: the Watch never answers from every card.
+function personalWallet(
+  catalog: Catalog,
+  rawWallet: unknown,
+  day: string,
+): { wallet: Wallet } | { state: 'empty' | 'invalid' } {
+  if (!IsoDate.safeParse(day).success) return { state: 'invalid' }
+  const parsed = WalletSchema.safeParse(rawWallet ?? {})
+  if (!parsed.success || walletProblems(parsed.data, catalog).length > 0)
+    return { state: 'invalid' }
+  if (parsed.data.cards.length === 0) return { state: 'empty' }
+  return {
+    wallet: {
+      ...parsed.data,
+      cards: parsed.data.cards.map(
+        ({ checkout_label: _label, ...held }) => held,
+      ),
+    },
+  }
 }
 
 export function watchTables(
@@ -56,19 +93,10 @@ export function watchTables(
   rawWallet: unknown,
   day: string,
 ): WatchTables {
-  if (!IsoDate.safeParse(day).success)
-    return { state: 'invalid', day, everyday: [], bonuses: [] }
-
-  const parsed = WalletSchema.safeParse(rawWallet ?? {})
-  if (!parsed.success || walletProblems(parsed.data, catalog).length > 0)
-    return { state: 'invalid', day, everyday: [], bonuses: [] }
-  if (parsed.data.cards.length === 0)
-    return { state: 'empty', day, everyday: [], bonuses: [] }
-
-  const wallet = {
-    ...parsed.data,
-    cards: parsed.data.cards.map(({ checkout_label: _label, ...held }) => held),
-  }
+  const own = personalWallet(catalog, rawWallet, day)
+  if ('state' in own)
+    return { state: own.state, day, everyday: [], bonuses: [] }
+  const { wallet } = own
   const names = cardText(catalog)
   const { answers } = walletSheetAnswers(catalog, wallet, day)
   const everyday = answers.flatMap((answer): WatchEverydayRow[] => {
@@ -154,5 +182,359 @@ export function watchTables(
     day,
     everyday,
     bonuses,
+  }
+}
+
+// Kinds of place the Watch answers for without a store: the phone's quick
+// kinds paid for at a counter. A rental counter's answer turns on its
+// coverage, which a glance can't carry, so it stays on the phone.
+export const WATCH_KINDS = [
+  'grocery.supermarket',
+  'dining',
+  'dining.fast_food',
+  'dining.fast_food|Coffee shop',
+  'dining.bars',
+  'gas',
+  'drugstore',
+]
+export const WATCH_KINDS_MAX = 8
+// Here names a store for this long after the phone saw the person there.
+export const WATCH_HERE_MS = 5 * 60 * 1000
+
+export type WatchPlaceRow = {
+  id: string
+  label: string
+  pick: WatchEverydayRow['pick']
+  // In the pick's place when the match or what the pick needs isn't sure:
+  // kinds of place to choose from, or the phone's whole answer.
+  open: 'choice' | 'phone' | null
+  detail: WatchEverydayRow['detail'] & {
+    credit: { id: string; left: number; until: string } | null
+  }
+}
+
+export type WatchHere = WatchPlaceRow & { expires: number }
+
+export type WatchStore = {
+  query: string // the place's name as the phone has it
+  kind?: string | null
+  kindFrom?: PhonePurchaseRequest['kindFrom']
+  merchantId?: string | null // the store the phone matched, when it knows
+  seen: number // when the phone saw the person there, in ms
+}
+
+export type WatchPlaces = { kinds: WatchPlaceRow[]; here: WatchHere | null }
+
+export type WatchPlaceDeps = {
+  kinds: readonly PlaceKind[]
+  // The ranking the phone's answer shows from the person's own cards.
+  personal: (wallet: Wallet, request: PhonePurchaseRequest) => Recommendation
+}
+
+export function watchPlaces(
+  catalog: Catalog,
+  rawWallet: unknown,
+  day: string,
+  request: {
+    kinds?: readonly string[] | undefined
+    store?: WatchStore | null | undefined
+    now: number
+    abroad?: boolean | undefined
+  },
+  deps: WatchPlaceDeps,
+): WatchPlaces {
+  const own = personalWallet(catalog, rawWallet, day)
+  if ('state' in own) return { kinds: [], here: null }
+  const { wallet } = own
+  const names = cardText(catalog)
+  const abroad = request.abroad === true
+  const country = abroad ? ABROAD : 'US'
+  const asked = [...new Set(request.kinds ?? WATCH_KINDS)].slice(
+    0,
+    WATCH_KINDS_MAX,
+  )
+  const kinds = asked.flatMap((key): WatchPlaceRow[] => {
+    const kind = deps.kinds.find((k) => k.key === key)
+    if (!kind) return []
+    const rec = deps.personal(wallet, {
+      query: kind.label,
+      kind: key,
+      kindFrom: 'picked',
+      abroad,
+      today: day,
+    })
+    return [
+      placeRow(catalog, names, `kind:${key}`, kind.label, rec, day, country),
+    ]
+  })
+  return {
+    kinds,
+    here: abroad ? null : hereRow(catalog, names, wallet, day, request, deps),
+  }
+}
+
+// One fresh store the phone placed the person at, answered as Card for here
+// answers it. A store matched only by the start of its name, or one the
+// phone matched to another store, opens a choice or the phone instead.
+function hereRow(
+  catalog: Catalog,
+  names: ReturnType<typeof cardText>,
+  wallet: Wallet,
+  day: string,
+  request: { store?: WatchStore | null | undefined; now: number },
+  deps: WatchPlaceDeps,
+): WatchHere | null {
+  const store = request.store
+  if (!store || store.seen > request.now) return null
+  const expires = store.seen + WATCH_HERE_MS
+  if (request.now >= expires) return null
+  const rec = deps.personal(wallet, {
+    query: store.query,
+    kind: store.kind ?? null,
+    kindFrom: store.kindFrom ?? null,
+    whole: true,
+    today: day,
+  })
+  const { merchant } = rec
+  const unsure = (open: 'choice' | 'phone'): WatchHere => ({
+    id: 'here',
+    label: store.query,
+    pick: null,
+    open,
+    detail: { ...emptyDetail(rec, 'US'), merchantId: merchant.merchantId },
+    expires,
+  })
+  const id = merchant.merchantId
+  if (
+    id === null ||
+    (merchant.source !== 'seed' && merchant.source !== 'override')
+  )
+    return unsure('choice')
+  if (store.merchantId !== undefined && store.merchantId !== null)
+    return store.merchantId === id ? row() : unsure('phone')
+  return namedExactly(catalog, store.query, id) ? row() : unsure('choice')
+
+  function row(): WatchHere {
+    return {
+      ...placeRow(
+        catalog,
+        names,
+        'here',
+        merchant.resolvedName,
+        rec,
+        day,
+        'US',
+      ),
+      expires,
+    }
+  }
+}
+
+function namedExactly(catalog: Catalog, query: string, id: string): boolean {
+  const found = findMerchant(catalog, id)
+  const asked = normalizeMerchantName(query)
+  return (
+    found !== undefined &&
+    [found.name, ...found.aliases].some(
+      (name) => normalizeMerchantName(name) === asked,
+    )
+  )
+}
+
+function emptyDetail(
+  rec: Recommendation,
+  country: string,
+): WatchPlaceRow['detail'] {
+  return {
+    country,
+    merchantId: rec.merchant.merchantId,
+    category: rec.merchant.category,
+    channel: rec.merchant.channel,
+    site: null,
+    ruleId: null,
+    rule: [],
+    evidence: null,
+    confidence: null,
+    conditions: [],
+    assumptions: rec.assumptions,
+    noPick: null,
+    credit: null,
+  }
+}
+
+// A store's or a kind's row from the phone's own ranking, the credit that
+// leads it included. Anything it can't say for sure opens the phone.
+function placeRow(
+  catalog: Catalog,
+  names: ReturnType<typeof cardText>,
+  id: string,
+  label: string,
+  rec: Recommendation,
+  day: string,
+  country: string,
+): WatchPlaceRow {
+  const { merchant, decision } = rec
+  const detail = emptyDetail(rec, country)
+  const open = (to: 'choice' | 'phone'): WatchPlaceRow => ({
+    id,
+    label,
+    pick: null,
+    open: to,
+    detail,
+  })
+  if (
+    merchant.source === 'none' ||
+    merchant.source === 'llm' ||
+    decision?.confidence === 'low'
+  )
+    return open('choice')
+  if (merchant.ambiguity !== null && decision?.confidence !== 'high')
+    return open('phone')
+  if (decision === null) {
+    const why = [...new Set(rec.excluded.map((e) => e.reason))]
+    return {
+      id,
+      label,
+      pick: null,
+      open: null,
+      detail: {
+        ...detail,
+        conditions: why,
+        noPick:
+          rec.noneSpendable ?? (rec.excluded.length > 0 ? NONE_OF_YOURS : null),
+      },
+    }
+  }
+  const winner = rec.ranked.find((r) => r.cardId === decision.cardId)
+  const card = names.cards.get(decision.cardId)
+  const rule = card?.rules.find((r) => r.id === winner?.matchedRule)
+  const why = winner && rowWording(catalog, merchant, winner)
+  if (
+    !winner ||
+    !card ||
+    (winner.matchedRule !== null && !rule) ||
+    !why?.evidence ||
+    why.rule.length === 0 ||
+    (country === ABROAD && card.foreign_transaction_fee === null)
+  )
+    return open('phone')
+  const lead = rec.creditLead?.cardId === winner.cardId ? rec.creditLead : null
+  const credit =
+    lead && winner.credit?.id === lead.creditId && winner.credit.until !== null
+      ? { id: lead.creditId, left: lead.left, until: winner.credit.until }
+      : null
+  if (lead && !credit) return open('phone')
+  const conditions = [
+    ...new Set([
+      ...(rec.bonus ? [`${capitalize(FOR_WELCOME_BONUS)}.`] : []),
+      ...(lead?.after ? [lead.after] : []),
+      ...winner.warnings,
+      ...placeConditions(rule, winner, merchant.channel),
+      ...why.conditions,
+    ]),
+  ]
+  return {
+    id,
+    label,
+    pick: {
+      cardId: winner.cardId,
+      name: names.shortName(winner.cardId),
+      rate:
+        credit && winner.credit
+          ? creditLeftFigure(credit.left, winner.credit.called)
+          : winner.brandOnly || (country === ABROAD && winner.foreignFee)
+            ? rankedFigure(winner.effectiveReturnPct, winner.brandOnly)
+            : earnText(catalog, winner.rate, winner.currency),
+      conditions,
+    },
+    open: null,
+    detail: {
+      ...detail,
+      site: winner.through?.site ?? null,
+      ruleId: winner.matchedRule,
+      rule: why.rule,
+      evidence: why.evidence,
+      confidence: confidenceText(
+        ruleConfidence(catalog, merchant, day, card, rule),
+        merchant,
+        catalog,
+      ),
+      conditions: [...conditions, ...rec.ifEnrolled.map((e) => e.text)],
+      credit,
+    },
+  }
+}
+
+function placeConditions(
+  rule: Card['rules'][number] | undefined,
+  winner: RankedCard,
+  channel: Channel | null,
+): string[] {
+  return [
+    ...(channel && rule?.channel !== channel && !winner.through
+      ? [`Assumes an${channelWhere(channel)} purchase.`]
+      : []),
+    ...(rule?.geography === 'us_only' ? ['U.S. purchases only.'] : []),
+    ...(rule?.geography === 'foreign_only'
+      ? ['Purchases outside the U.S. only.']
+      : []),
+  ]
+}
+
+export type WatchCompactRow = {
+  id: string
+  label: string
+  cardId: string | null
+  name: string | null
+  rate: string | null
+  conditions: string[]
+  open: 'choice' | 'phone' | null
+}
+
+// What the Watch keeps: each row's card and rate with what it takes to use
+// it, and at most one fresh store. The explanations stay on the phone.
+// Abroad, only the Abroad row: the others are priced for U.S. purchases.
+export type WatchCompact = {
+  day: string
+  state: WatchTables['state']
+  abroad: boolean
+  everyday: WatchCompactRow[]
+  kinds: WatchCompactRow[]
+  here: (WatchCompactRow & { expires: number }) | null
+  bonuses: WatchTables['bonuses']
+}
+
+const compactRow = (
+  row: WatchEverydayRow | WatchPlaceRow,
+): WatchCompactRow => ({
+  id: row.id,
+  label: row.label,
+  cardId: row.pick?.cardId ?? null,
+  name: row.pick?.name ?? null,
+  rate: row.pick?.rate ?? null,
+  conditions: row.pick?.conditions ?? [],
+  open: 'open' in row ? row.open : null,
+})
+
+export function watchCompact(
+  table: WatchTables,
+  places: WatchPlaces,
+  abroad: boolean,
+  now: number,
+): WatchCompact {
+  const here = places.here
+  return {
+    day: table.day,
+    state: table.state,
+    abroad,
+    everyday: table.everyday
+      .filter((row) => !abroad || row.detail.country !== 'US')
+      .map(compactRow),
+    kinds: places.kinds.map(compactRow),
+    here:
+      here && now < here.expires
+        ? { ...compactRow(here), expires: here.expires }
+        : null,
+    bonuses: table.bonuses,
   }
 }
