@@ -589,6 +589,18 @@ import {
 } from '../../src/engine/bills.ts'
 import { savedBills, type SavedBill } from '../../site/bills/saved.ts'
 import { ratingDue } from './rating.ts'
+import {
+  lockPickFor,
+  type LockCandidate,
+  type LockPickResult,
+} from './lock-pick.ts'
+import {
+  namedExactly,
+  watchCompact,
+  watchPlaces,
+  watchTables,
+  type WatchStore,
+} from './watch-tables.ts'
 import { installURL } from './url.ts'
 
 installURL()
@@ -1944,6 +1956,20 @@ function preparePhonePurchase(
   }
 }
 
+// The ranking behind the answer's pick from the person's own cards; the
+// Watch and the Lock Screen check theirs against it.
+function personalRanking(
+  c: Catalog,
+  wallet: Wallet,
+  prepared: ReturnType<typeof preparePhonePurchase>,
+) {
+  return recommend(c, wallet, prepared.purchase, prepared.resolved, {
+    today: prepared.purchase.date,
+    travelSites: prepared.travelSites,
+    savedValues: Object.keys(wallet.valuations),
+  })
+}
+
 // One store or category, from the saved cards or from every card. With no
 // cards saved, it's every card; that's a whole answer, never a prompt.
 export function answer(request: AnswerRequest): Answer {
@@ -2058,11 +2084,7 @@ function preparedAnswer(
   const { shortName } = names()
 
   if (scope === 'yours' && wallet) {
-    const rec = recommend(c, wallet, purchase, resolved, {
-      today,
-      travelSites,
-      savedValues: Object.keys(wallet.valuations),
-    })
+    const rec = personalRanking(c, wallet, prepared)
     const decided = rec.decision
     const top = rec.ranked.find((r) => r.cardId === decided?.cardId)
     const creditSaid = siteCreditSaid(c, top, today, purchase.country)
@@ -12915,6 +12937,8 @@ const engine = {
   bonusRules: call(bonusRulesScreen),
   widgets: call(widgets),
   bonusWidget: call(bonusWidget),
+  watch: call(watch),
+  lockPick: call(lockPick),
   brief: call(brief),
   places: () => JSON.stringify(places()),
   nearby: call(nearby),
@@ -12945,6 +12969,160 @@ const engine = {
 }
 
 ;(globalThis as { earnrate?: typeof engine }).earnrate = engine
+
+// ---------------------------------------------------------------------------
+// Apple Watch
+
+// What the paired Watch shows from the person's own cards: never a catalog
+// answer, and nothing yet sends it. The phone keeps the whole table; the
+// Watch gets `compact`.
+export function watch(request: {
+  wallet?: unknown
+  today?: string
+  now?: number // ms
+  abroad?: boolean
+  kinds?: string[]
+  store?: WatchStore | null
+}) {
+  const c = loaded()
+  const day = request.today ?? localToday()
+  const now = request.now ?? Date.now()
+  const abroad = request.abroad === true
+  const kinds = placeKinds(c)
+  const table = watchTables(c, request.wallet ?? null, day)
+  const places = watchPlaces(
+    c,
+    request.wallet ?? null,
+    day,
+    { kinds: request.kinds, store: request.store, now, abroad },
+    {
+      kinds: [...kinds.quick, ...kinds.more],
+      personal: (wallet, asked) =>
+        personalRanking(c, wallet, preparePhonePurchase(c, asked, day)),
+    },
+  )
+  return {
+    ...table,
+    ...places,
+    compact: watchCompact(table, places, abroad, now),
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Lock Screen pick
+
+// What an arrival at a store would name, by ids, from what the store nudge
+// works out: the saved card's credit there that's ready, else the best card
+// by rate.
+function arrivalCandidate(
+  c: Catalog,
+  wallet: Wallet,
+  merchant: string,
+  resolved: MerchantResolution,
+  today: string,
+): LockCandidate | null {
+  if (resolved.merchantId === null) return null
+  const held = walletCreditsAt(c, wallet, resolved, today, 'US')[0]
+  const { key, until, left } = held?.state ?? {}
+  if (held && key && until && left)
+    return {
+      merchantId: resolved.merchantId,
+      cardId: held.cardId,
+      credit: { creditId: held.state.credit.id, period: key },
+      pct: null,
+    }
+  const rec = recommend(
+    c,
+    wallet,
+    {
+      merchant,
+      amount: null,
+      channel: null,
+      date: today,
+      country: 'US',
+      payment: null,
+    },
+    resolved,
+    { today, credits: false },
+  )
+  const top = rec.decision
+  return top
+    ? {
+        merchantId: resolved.merchantId,
+        cardId: top.cardId,
+        credit: null,
+        pct: top.effectiveReturnPct,
+      }
+    : null
+}
+
+// The pick a running shopping trip shows on the Lock Screen at one named
+// U.S. store, checked against the person's own answer there; nothing yet
+// shows it.
+export function lockPick(request: {
+  query: string
+  merchantId?: string | null // the store the phone matched, when it knows
+  kind?: string | null
+  kindFrom?: PhonePurchaseRequest['kindFrom']
+  wallet?: unknown
+  today?: string
+  abroad?: boolean
+  creditSaid?: boolean
+}): LockPickResult {
+  const c = loaded()
+  const today = request.today ?? localToday()
+  const parsed =
+    request.wallet == null ? null : WalletSchema.safeParse(request.wallet)
+  const own = parsed?.success ? parsed.data : null
+  if (
+    own === null ||
+    own.cards.length === 0 ||
+    walletProblems(own, c).length > 0
+  )
+    return { pick: null, withheld: 'wallet' }
+  if (request.abroad === true) return { pick: null, withheld: 'abroad' }
+  const wallet = {
+    ...own,
+    cards: own.cards.map(({ checkout_label: _label, ...held }) => held),
+  }
+  const prepared = preparePhonePurchase(
+    c,
+    {
+      query: request.query,
+      kind: request.kind ?? null,
+      kindFrom: request.kindFrom ?? null,
+      whole: true,
+    },
+    today,
+  )
+  const id = prepared.resolved.merchantId
+  if (
+    id === null ||
+    (request.merchantId ?? id) !== id ||
+    (request.merchantId == null && !namedExactly(c, request.query, id))
+  )
+    return { pick: null, withheld: 'not-named' }
+  const candidate = arrivalCandidate(
+    c,
+    wallet,
+    request.query.trim(),
+    prepared.resolved,
+    today,
+  )
+  if (candidate === null) return { pick: null, withheld: 'no-pick' }
+  return lockPickFor({
+    catalog: c,
+    wallet,
+    day: today,
+    country: prepared.purchase.country,
+    candidate,
+    rec: personalRanking(c, wallet, prepared),
+    shortName: names().shortName,
+    ...(request.creditSaid === undefined
+      ? {}
+      : { creditSaid: request.creditSaid }),
+  })
+}
 
 // ---------------------------------------------------------------------------
 // Welcome-bonus widget

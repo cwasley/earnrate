@@ -1,0 +1,173 @@
+{
+  "day": "2026-12-06",
+  "state": "no-pick",
+  "abroad": false,
+  "everyday": [
+    {
+      "id": "category:grocery.supermarket",
+      "label": "Groceries",
+      "cardId": null,
+      "name": null,
+      "rate": null,
+      "conditions": [],
+      "open": null
+    },
+    {
+      "id": "category:dining",
+      "label": "Dining",
+      "cardId": null,
+      "name": null,
+      "rate": null,
+      "conditions": [],
+      "open": null
+    },
+    {
+      "id": "category:gas",
+      "label": "Gas",
+      "cardId": null,
+      "name": null,
+      "rate": null,
+      "conditions": [],
+      "open": null
+    },
+    {
+      "id": "merchant:amazon",
+      "label": "Amazon",
+      "cardId": null,
+      "name": null,
+      "rate": null,
+      "conditions": [],
+      "open": null
+    },
+    {
+      "id": "merchant:costco",
+      "label": "Costco",
+      "cardId": null,
+      "name": null,
+      "rate": null,
+      "conditions": [],
+      "open": null
+    },
+    {
+      "id": "category:travel.flights",
+      "label": "Flights & travel",
+      "cardId": null,
+      "name": null,
+      "rate": null,
+      "conditions": [],
+      "open": null
+    },
+    {
+      "id": "category:travel.hotels",
+      "label": "Hotels",
+      "cardId": null,
+      "name": null,
+      "rate": null,
+      "conditions": [],
+      "open": null
+    },
+    {
+      "id": "merchant:netflix",
+      "label": "Streaming (Netflix)",
+      "cardId": null,
+      "name": null,
+      "rate": null,
+      "conditions": [],
+      "open": null
+    },
+    {
+      "id": "category:drugstore",
+      "label": "Drugstores",
+      "cardId": null,
+      "name": null,
+      "rate": null,
+      "conditions": [],
+      "open": null
+    },
+    {
+      "id": "category:other",
+      "label": "Everything else",
+      "cardId": null,
+      "name": null,
+      "rate": null,
+      "conditions": [],
+      "open": null
+    },
+    {
+      "id": "abroad",
+      "label": "Abroad",
+      "cardId": null,
+      "name": null,
+      "rate": null,
+      "conditions": [],
+      "open": null
+    }
+  ],
+  "kinds": [
+    {
+      "id": "kind:grocery.supermarket",
+      "label": "Supermarket",
+      "cardId": null,
+      "name": null,
+      "rate": null,
+      "conditions": [],
+      "open": null
+    },
+    {
+      "id": "kind:dining",
+      "label": "Restaurant",
+      "cardId": null,
+      "name": null,
+      "rate": null,
+      "conditions": [],
+      "open": null
+    },
+    {
+      "id": "kind:dining.fast_food",
+      "label": "Fast food",
+      "cardId": null,
+      "name": null,
+      "rate": null,
+      "conditions": [],
+      "open": null
+    },
+    {
+      "id": "kind:dining.fast_food|Coffee shop",
+      "label": "Coffee shop",
+      "cardId": null,
+      "name": null,
+      "rate": null,
+      "conditions": [],
+      "open": null
+    },
+    {
+      "id": "kind:dining.bars",
+      "label": "Bar",
+      "cardId": null,
+      "name": null,
+      "rate": null,
+      "conditions": [],
+      "open": null
+    },
+    {
+      "id": "kind:gas",
+      "label": "Gas station",
+      "cardId": null,
+      "name": null,
+      "rate": null,
+      "conditions": [],
+      "open": null
+    },
+    {
+      "id": "kind:drugstore",
+      "label": "Drugstore",
+      "cardId": null,
+      "name": null,
+      "rate": null,
+      "conditions": [],
+      "open": null
+    }
+  ],
+  "here": null,
+  "bonuses": []
+}

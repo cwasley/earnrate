@@ -43,6 +43,8 @@ import {
   editCard,
   whatChanged,
   widgets,
+  watch,
+  lockPick,
   whoPaysForPurchase,
 } from '../ios/engine/entry.ts'
 import { whoPaysQuick } from '../ios/engine/who-pays.ts'
@@ -91,7 +93,7 @@ collect(catalog)
 // Fields the app acts on and never shows; and fields that hold either an
 // id to act on or a line of text, checked only when they're text.
 const KEY_FIELD =
-  /^(id|ids|code|key|storeKey|kind|choice|cards|renewals|activations|picked|slug|route|field|rule)$|Id$|Ids$/
+  /^(id|ids|code|key|storeKey|kind|choice|cards|renewals|activations|picked|slug|route|field|rule|channel)$|Id$|Ids$/
 const ID_OR_TEXT = /^(credit|card|best|a|b|category|merchant|event)$/
 
 // Text the app fills in itself (Abroad.swift), and lines waiting on a fix
@@ -404,6 +406,25 @@ export function screens(wallet: Wallets[string]): [string, unknown][] {
     ['bonus rules', bonusRulesScreen({ wallet, today })],
     ['widgets', widgets({ wallet, today })],
     ['bonus widget', bonusWidget({ wallet, today })],
+    [
+      'watch',
+      watch({
+        wallet,
+        today,
+        now: Date.parse(`${today}T18:00:00Z`),
+        store: {
+          query: 'Lululemon',
+          seen: Date.parse(`${today}T18:00:00Z`),
+        },
+      }),
+    ],
+    ['watch abroad', watch({ wallet, today, abroad: true })],
+    ...['Whole Foods Market', 'Dunkin', 'Lululemon', 'Shell'].map(
+      (query): [string, unknown] => [
+        `lock pick, ${query}`,
+        lockPick({ query, wallet, today }),
+      ],
+    ),
     ['reminders', reminders({ wallet, today })],
     [
       'wallet pass',

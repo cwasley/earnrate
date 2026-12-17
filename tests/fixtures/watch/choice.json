@@ -1,0 +1,208 @@
+{
+  "day": "2026-12-06",
+  "state": "ready",
+  "abroad": false,
+  "everyday": [
+    {
+      "id": "category:grocery.supermarket",
+      "label": "Groceries",
+      "cardId": "amex-gold",
+      "name": "Amex Gold",
+      "rate": "4x Amex Membership Rewards",
+      "conditions": [
+        "U.S. purchases only.",
+        "Up to $25,000 of spending a calendar year.",
+        "Superstores, convenience stores, warehouse clubs and meal-kit delivery services are not supermarkets."
+      ],
+      "open": null
+    },
+    {
+      "id": "category:dining",
+      "label": "Dining",
+      "cardId": "amex-gold",
+      "name": "Amex Gold",
+      "rate": "4x Amex Membership Rewards",
+      "conditions": [
+        "Up to $50,000 of spending a calendar year.",
+        "Worldwide, fast food included. Not at restaurants inside hotels, casinos or event venues, at events or for event tickets, or at bars, nightclubs, breweries, bakeries, cafeterias, caterers, theater clubs or meeting venues. Third-party delivery counts only in the U.S."
+      ],
+      "open": null
+    },
+    {
+      "id": "category:gas",
+      "label": "Gas",
+      "cardId": "amex-gold",
+      "name": "Amex Gold",
+      "rate": "1x Amex Membership Rewards",
+      "conditions": [],
+      "open": null
+    },
+    {
+      "id": "merchant:amazon",
+      "label": "Amazon",
+      "cardId": "amex-gold",
+      "name": "Amex Gold",
+      "rate": "1x Amex Membership Rewards",
+      "conditions": ["Assumes an online purchase."],
+      "open": null
+    },
+    {
+      "id": "merchant:costco",
+      "label": "Costco",
+      "cardId": null,
+      "name": null,
+      "rate": null,
+      "conditions": [],
+      "open": null
+    },
+    {
+      "id": "category:travel.flights",
+      "label": "Flights & travel",
+      "cardId": "amex-gold",
+      "name": "Amex Gold",
+      "rate": "3x Amex Membership Rewards",
+      "conditions": [
+        "Booked direct.",
+        "Scheduled flights charged directly with the airline or through Amex Travel. Charter and private jet flights are excluded."
+      ],
+      "open": null
+    },
+    {
+      "id": "category:travel.hotels",
+      "label": "Hotels",
+      "cardId": "amex-gold",
+      "name": "Amex Gold",
+      "rate": "5x Amex Membership Rewards",
+      "conditions": [
+        "Only for prepaid hotels booked through Amex Travel.",
+        "Prepaid hotels only."
+      ],
+      "open": null
+    },
+    {
+      "id": "merchant:netflix",
+      "label": "Streaming (Netflix)",
+      "cardId": "amex-gold",
+      "name": "Amex Gold",
+      "rate": "1x Amex Membership Rewards",
+      "conditions": ["Assumes an online purchase."],
+      "open": null
+    },
+    {
+      "id": "category:drugstore",
+      "label": "Drugstores",
+      "cardId": "amex-gold",
+      "name": "Amex Gold",
+      "rate": "1x Amex Membership Rewards",
+      "conditions": [],
+      "open": null
+    },
+    {
+      "id": "category:other",
+      "label": "Everything else",
+      "cardId": "amex-gold",
+      "name": "Amex Gold",
+      "rate": "1x Amex Membership Rewards",
+      "conditions": [],
+      "open": null
+    },
+    {
+      "id": "abroad",
+      "label": "Abroad",
+      "cardId": "amex-gold",
+      "name": "Amex Gold",
+      "rate": "1x Amex Membership Rewards",
+      "conditions": [],
+      "open": null
+    }
+  ],
+  "kinds": [
+    {
+      "id": "kind:grocery.supermarket",
+      "label": "Supermarket",
+      "cardId": "amex-gold",
+      "name": "Amex Gold",
+      "rate": "4x Amex Membership Rewards",
+      "conditions": [
+        "U.S. purchases only.",
+        "Up to $25,000 of spending a calendar year.",
+        "Superstores, convenience stores, warehouse clubs and meal-kit delivery services are not supermarkets."
+      ],
+      "open": null
+    },
+    {
+      "id": "kind:dining",
+      "label": "Restaurant",
+      "cardId": "amex-gold",
+      "name": "Amex Gold",
+      "rate": "4x Amex Membership Rewards",
+      "conditions": [
+        "Up to $50,000 of spending a calendar year.",
+        "Worldwide, fast food included. Not at restaurants inside hotels, casinos or event venues, at events or for event tickets, or at bars, nightclubs, breweries, bakeries, cafeterias, caterers, theater clubs or meeting venues. Third-party delivery counts only in the U.S."
+      ],
+      "open": null
+    },
+    {
+      "id": "kind:dining.fast_food",
+      "label": "Fast food",
+      "cardId": "amex-gold",
+      "name": "Amex Gold",
+      "rate": "4x Amex Membership Rewards",
+      "conditions": [
+        "Up to $50,000 of spending a calendar year.",
+        "Worldwide, fast food included. Not at restaurants inside hotels, casinos or event venues, at events or for event tickets, or at bars, nightclubs, breweries, bakeries, cafeterias, caterers, theater clubs or meeting venues. Third-party delivery counts only in the U.S."
+      ],
+      "open": null
+    },
+    {
+      "id": "kind:dining.fast_food|Coffee shop",
+      "label": "Coffee shop",
+      "cardId": "amex-gold",
+      "name": "Amex Gold",
+      "rate": "4x Amex Membership Rewards",
+      "conditions": [
+        "Up to $50,000 of spending a calendar year.",
+        "Worldwide, fast food included. Not at restaurants inside hotels, casinos or event venues, at events or for event tickets, or at bars, nightclubs, breweries, bakeries, cafeterias, caterers, theater clubs or meeting venues. Third-party delivery counts only in the U.S."
+      ],
+      "open": null
+    },
+    {
+      "id": "kind:dining.bars",
+      "label": "Bar",
+      "cardId": "amex-gold",
+      "name": "Amex Gold",
+      "rate": "1x Amex Membership Rewards",
+      "conditions": [],
+      "open": null
+    },
+    {
+      "id": "kind:gas",
+      "label": "Gas station",
+      "cardId": "amex-gold",
+      "name": "Amex Gold",
+      "rate": "1x Amex Membership Rewards",
+      "conditions": [],
+      "open": null
+    },
+    {
+      "id": "kind:drugstore",
+      "label": "Drugstore",
+      "cardId": "amex-gold",
+      "name": "Amex Gold",
+      "rate": "1x Amex Membership Rewards",
+      "conditions": [],
+      "open": null
+    }
+  ],
+  "here": {
+    "id": "here",
+    "label": "This place",
+    "cardId": null,
+    "name": null,
+    "rate": null,
+    "conditions": [],
+    "open": "choice",
+    "expires": 1796580240000
+  },
+  "bonuses": []
+}
