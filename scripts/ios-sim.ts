@@ -134,6 +134,8 @@ export const SCREENS: Screen[] = [
   { name: 'settings-icloud', open: 'settings:icloud', wait: 6 },
   { name: 'my-spending', open: 'my-spending', wait: 10 },
   { name: 'my-spending-logged', open: 'my-spending:logged', wait: 10 },
+  { name: 'who-pays-share', open: 'who-pays:share', wait: 6 },
+  { name: 'who-pays-code', open: 'who-pays:code', wait: 6 },
   { name: 'who-pays', open: 'who-pays:friend', wait: 6 },
   { name: 'who-pays-dining', open: 'who-pays:friend:Dining:80', wait: 8 },
   { name: 'who-pays-same', open: 'who-pays:same:Groceries:120', wait: 8 },

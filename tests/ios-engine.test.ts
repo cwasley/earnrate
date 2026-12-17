@@ -6471,10 +6471,11 @@ describe('Next card situations', () => {
     expect(nextCard({ today }).bigPurchase.title).toBe('Big purchase')
   })
 
-  test("My wallet's Plans: a trip, phone, rental car and bills, each with the person's own card", () => {
+  test("My wallet's Plans: Who pays? first, then a trip, phone, rental car and bills, each with the person's own card", () => {
     const plans = walletHome({ wallet: casual(), today }).plans
     expect(plans.title).toBe('Plans')
     expect(plans.tiles.map((t) => [t.id, t.title])).toEqual([
+      ['who-pays', 'Who pays?'],
       ['trip', 'Trip planner'],
       ['phone', 'Phone protection'],
       ['rental', 'Rental car coverage'],

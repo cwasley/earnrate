@@ -99,8 +99,11 @@ describe('the trip page with a trip saved', () => {
       expect(t.saved).toBeNull()
       expect(t.addDates).toBe('Add dates')
       expect(
-        walletHome({ wallet: SAMPLE, today: BEFORE, trip: bad }).plans.tiles[0]
-          ?.flag,
+        walletHome({
+          wallet: SAMPLE,
+          today: BEFORE,
+          trip: bad,
+        }).plans.tiles.find((t) => t.id === 'trip')?.flag,
       ).toBeNull()
       expect(() =>
         reminders({ wallet: SAMPLE, today: BEFORE, trip: bad }),
@@ -259,7 +262,7 @@ describe("My wallet's trip tile", () => {
 
   test('with no cards saved it still shows', () => {
     const none = walletHome({ today: BEFORE, trip: JAPAN }).plans.tiles
-    expect(none[0]).toMatchObject({ id: 'trip', title: 'Trip planner' })
+    expect(none[1]).toMatchObject({ id: 'trip', title: 'Trip planner' })
     expect(none.find((t) => t.id === 'trip')?.value).toMatch(/^Japan ·/)
     expect(none.find((t) => t.id === 'phone')?.value).toBeNull()
   })

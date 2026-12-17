@@ -25,6 +25,7 @@ struct WhoPaysScreenText: Decodable {
     let yourWallet: String
     let privacy: String
     let picker: Picker
+    let share: WhoPaysShareText
 }
 
 // Who pays?: one purchase, this phone's cards against another person's.
@@ -48,6 +49,7 @@ struct WhoPaysView: View {
     @State private var result: WhoPaysComparison?
     @State private var failure: String?
     @State private var attempt = 0
+    @State private var sharing: Bool
     @FocusState private var searching: Bool
 
     private struct Ask: Equatable {
@@ -67,6 +69,7 @@ struct WhoPaysView: View {
     init(guest: WhoPaysGuest) {
         start = guest
         _guest = State(initialValue: guest)
+        _sharing = State(initialValue: guest.share)
     }
 
     // A link not yet accepted: its preview stands in for the comparison.
@@ -77,6 +80,11 @@ struct WhoPaysView: View {
             List {
                 if let text, previewing {
                     linkPreview(text)
+                } else if let text, sharing, model.hasCards {
+                    WhoPaysShareSections(text: text, showCode: guest.showCode) {
+                        sharing = false
+                        picking = .theirs
+                    }
                 } else if let text {
                     Section {
                         searchField(text)

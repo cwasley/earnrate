@@ -699,6 +699,10 @@ struct WhoPaysGuest: Equatable {
     var amount: Double? = nil
     // A link's fragment, checked and shown before its cards are used.
     var fragment: String? = nil
+    // Opened from Plans: starts on sharing this phone's cards.
+    var share = false
+    // A Debug fixture: the code already shown.
+    var showCode = false
 }
 
 struct WhoPaysLinkPreview: Decodable {
@@ -1011,7 +1015,7 @@ struct WalletHome: Decodable {
         let tiles: [Tile]
 
         struct Tile: Decodable, Identifiable, Hashable {
-            let id: String // "trip", "phone", "rental", "bills"
+            let id: String // "who-pays", "trip", "phone", "rental", "bills"
             let title: String
             // A saved trip ("Japan · in 10 days"), else the person's own card for it.
             let value: String?

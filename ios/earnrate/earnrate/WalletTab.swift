@@ -428,13 +428,29 @@ private struct WalletList: View {
 }
 
 private struct PlanSection: View {
+    @Environment(AppModel.self) private var model
     let plans: WalletHome.Plans
 
     var body: some View {
         Section {
             ForEach(plans.tiles) { tile in
-                RowLink(value: Self.route(tile)) {
-                    PlanRow(tile: tile)
+                Group {
+                    if tile.id == "who-pays" {
+                        // A sheet, as a Who pays? link opens, not a page.
+                        Button { model.openWhoPays() } label: {
+                            HStack(spacing: 8) {
+                                PlanRow(tile: tile)
+                                Spacer(minLength: 0)
+                                RowChevron()
+                            }
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                    } else {
+                        RowLink(value: Self.route(tile)) {
+                            PlanRow(tile: tile)
+                        }
+                    }
                 }
                 .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
             }
@@ -463,6 +479,7 @@ private struct PlanRow: View {
 
     private var symbol: String {
         switch tile.id {
+        case "who-pays": "person.2"
         case "phone": "iphone"
         case "rental": "car"
         case "bills": "calendar"

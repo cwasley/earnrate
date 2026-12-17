@@ -1,4 +1,5 @@
 import { execFileSync, spawnSync } from 'node:child_process'
+import { readFileSync } from 'node:fs'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
@@ -11,7 +12,10 @@ import {
   useCatalog,
   whoPaysForPurchase,
   whoPaysLink,
+  whoPaysScreen,
+  whoPaysShare,
 } from '../ios/engine/entry.ts'
+import { appRoute } from '../src/engine/site-paths.ts'
 import { encodeWhoPays } from '../src/engine/who-pays-link.ts'
 import type { PhoneWhoPaysRequest } from '../ios/engine/who-pays.ts'
 import { loadCatalog } from '../src/data/load.ts'
@@ -127,7 +131,7 @@ test('conditional caps and a personal exception keep the verdict qualified', () 
     compare({ query: 'Groceries 80', localCards: [blue], otherCards: [active] })
       .view,
   ).toMatchObject({
-    headline: 'Check the cap',
+    headline: 'Depends on the cap',
     difference: null,
   })
   const wallet = WalletSchema.parse({
@@ -364,7 +368,7 @@ for fixture in fixtures {
         'empty|ranked|No comparison yet||every|',
         'empty|empty|||every|',
         'invalid|invalid|||every|',
-        'ranked|ranked|Check the cap|||',
+        'ranked|ranked|Depends on the cap|||',
         'invalid-bill|invalid-bill||||invalid-bill',
       ])
     } finally {
@@ -396,4 +400,49 @@ test('a shared link is previewed as product names before use, and a bad one offe
     expect(refused).toMatchObject({ ok: false, pick: 'Pick their cards here' })
     expect(JSON.stringify(refused)).not.toMatch(/zzzz|abcd|p=/)
   }
+})
+
+test('sharing makes one product-only URL that the app routes back to the same cards', () => {
+  const ids = [savor, active, preferred]
+  const shared = whoPaysShare({ ids })
+  expect(shared.problem).toBeNull()
+  expect(shared.url).toMatch(
+    /^https:\/\/earnrate\.dev\/who-pays#p=1\/[a-z0-9]{4}(\.[a-z0-9]{4}){2}$/,
+  )
+  const route = appRoute(catalog, shared.url ?? '')
+  expect(route.kind).toBe('who-pays')
+  const preview = whoPaysLink({
+    fragment: route.kind === 'who-pays' ? route.fragment : '',
+  })
+  expect(preview.ok && [...preview.ids].sort()).toEqual([...ids].sort())
+  expect(whoPaysShare({ ids: [preferred, active, savor] }).url).toBe(shared.url)
+  expect(new URL(shared.url ?? '').href).toBe(shared.url)
+})
+
+test('nothing ticked, an unknown card or too many cards make no link', () => {
+  expect(whoPaysShare({ ids: [] })).toEqual({ url: null, problem: null })
+  expect(whoPaysShare({ ids: ['not-a-card'] })).toEqual({
+    url: null,
+    problem: null,
+  })
+  const many = catalog.cards.slice(0, 41).map((c) => c.id)
+  expect(whoPaysShare({ ids: many })).toEqual({
+    url: null,
+    problem: 'Choose up to 40 cards.',
+  })
+  expect(whoPaysShare({ ids: many.slice(0, 40) }).url).not.toBeNull()
+})
+
+test('the audience warning sits with the two sending actions', () => {
+  const { share } = whoPaysScreen()
+  expect(share.warning).toBe(
+    'Anyone with the link or code can see these card names. No spending is shared. No account needed.',
+  )
+  expect([share.showCode, share.sendLink]).toEqual(['Show code', 'Send link'])
+  const swift = readFileSync(
+    path.join(ROOT, 'ios/earnrate/earnrate/WhoPaysShare.swift'),
+    'utf8',
+  )
+  expect(swift).toContain('QRCode.image(url.absoluteString)')
+  expect(swift).toContain('ShareLink(item: url')
 })

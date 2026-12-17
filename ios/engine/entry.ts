@@ -566,7 +566,7 @@ import {
   type PhonePurchaseRequest,
   type PhoneWhoPaysRequest,
 } from './who-pays.ts'
-import { decodeWhoPays } from '../../src/engine/who-pays-link.ts'
+import { decodeWhoPays, encodeWhoPays } from '../../src/engine/who-pays-link.ts'
 import { APP_STORE_URL } from '../../site/app-store.ts'
 import {
   cardProtections,
@@ -2367,6 +2367,30 @@ export function whoPaysScreen() {
       cancel: 'Cancel',
       clear: 'Clear',
     },
+    share: {
+      title: 'Share your cards',
+      note: 'Choose the cards your friend can compare.',
+      cards: 'Cards to share',
+      warning:
+        'Anyone with the link or code can see these card names. No spending is shared. No account needed.',
+      showCode: 'Show code',
+      sendLink: 'Send link',
+      scan: 'Scan with the Camera app',
+      code: 'Code for the Camera app. It opens these card names in Who pays?',
+    },
+  }
+}
+
+const WHO_PAYS_URL = 'https://earnrate.dev/who-pays#'
+
+// The link and code for the cards picked to share: one URL for both, made
+// of product codes only. Nothing about the person goes in it.
+export function whoPaysShare(request: { ids: readonly string[] }) {
+  const encoded = encodeWhoPays(loaded(), request.ids)
+  if (encoded.ok) return { url: WHO_PAYS_URL + encoded.fragment, problem: null }
+  return {
+    url: null,
+    problem: encoded.reason === 'too-many' ? 'Choose up to 40 cards.' : null,
   }
 }
 
@@ -7097,7 +7121,7 @@ function abroadName(
 // this phone, which has no To do row.
 
 export type PlanTile = {
-  id: 'trip' | 'phone' | 'rental' | 'bills'
+  id: 'who-pays' | 'trip' | 'phone' | 'rental' | 'bills'
   title: string
   // A saved trip ("Japan · in 10 days"), else the person's own card for it
   // ("None of yours" for a protection none of them has). Null with no
@@ -7109,6 +7133,7 @@ export type PlanTile = {
 
 const PLANS = {
   title: 'Plans',
+  whoPays: 'Who pays?',
   trip: SITUATIONS.abroad,
   phone: SITUATIONS.phone,
   rental: SITUATIONS.rental,
@@ -7148,6 +7173,7 @@ function planTiles(
   return {
     title: PLANS.title,
     tiles: [
+      { id: 'who-pays', title: PLANS.whoPays, value: null, flag: null },
       {
         id: 'trip',
         title: PLANS.trip,
@@ -12783,6 +12809,7 @@ const engine = {
   whoPaysQuick: call(whoPaysQuick),
   whoPaysScreen: call(whoPaysScreen),
   whoPaysLink: call(whoPaysLink),
+  whoPaysShare: call(whoPaysShare),
   recordPurchase: call(recordPurchase),
   logPurchase: call(logPurchase),
   foldSpending: call(foldSpending),
