@@ -32,7 +32,7 @@ export type LockPick = {
   cardId: string
   name: string
   line: string // "6% cash back", "Lululemon credit: $25 left this quarter"
-  limit: string | null // a cap, what follows a credit, or when the rate ends
+  limit: string | null // a cap, a credit's terms, or when the rate ends
   // What the pick was checked against: a later look that differs makes it
   // stale.
   keys: {
@@ -184,7 +184,7 @@ export function lockPickFor(input: {
           ? creditLeft(lead.left, credit.period)
           : `up to ${money(lead.left)} ${CREDIT_THIS_PERIOD[credit.period]}`
       }`,
-      limit: lead.after,
+      limit: terms.note ?? null,
       keys: {
         ...base,
         creditId: lead.creditId,

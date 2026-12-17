@@ -32,23 +32,7 @@ const withCatalog = <T>(next: Catalog, run: () => T): T => {
 }
 
 test('golden: Amex Gold and Citi Double Cash at four stops', () => {
-  expect(shown('Dunkin', GOLD)).toEqual([
-    'Amex Gold',
-    "Dunkin' credit: up to $7 this month",
-    'It earns 4% on the purchase too, as much as any of your cards here.',
-  ])
-  expect(
-    shown('Dunkin', {
-      cards: [
-        {
-          id: 'amex-gold',
-          enrolled: ['dunkin'],
-          credit_usage: { dunkin: { period: '2026-12', used: 3 } },
-        },
-        { id: 'citi-double-cash' },
-      ],
-    })?.[1],
-  ).toBe("Dunkin' credit: $4 left this month")
+  expect(at('Dunkin', GOLD)).toEqual({ pick: null, withheld: 'too-long' })
   expect(shown('Whole Foods Market', GOLD)).toEqual([
     'Amex Gold',
     '4x Amex Membership Rewards',
@@ -59,16 +43,46 @@ test('golden: Amex Gold and Citi Double Cash at four stops', () => {
     '2% cash back',
     null,
   ])
-  expect(at('Dunkin', GOLD).pick?.keys).toEqual({
+})
+
+test("a credit's pick carries its terms, or is withheld when they won't fit", () => {
+  const executive = (extra: object = {}) => ({
+    cards: [
+      { id: 'citi-aadvantage-executive', ...extra },
+      { id: 'citi-double-cash' },
+    ],
+  })
+  expect(shown('Avis', executive())).toEqual([
+    'Citi / AAdvantage Executive World Legend Mastercard',
+    'Avis and Budget Car Rental credit: up to $120 this year',
+    'Prepaid car rentals booked directly on avis.com or budget.com.',
+  ])
+  expect(
+    shown(
+      'Avis',
+      executive({
+        credit_usage: { 'avis-budget': { period: '2026', used: 100 } },
+      }),
+    )?.[1],
+  ).toBe('Avis and Budget Car Rental credit: $20 left this year')
+  expect(at('Avis', executive()).pick?.keys).toEqual({
     day: TODAY,
-    merchantId: 'dunkin',
-    cardId: 'amex-gold',
-    ruleId: 'restaurants',
-    creditId: 'dunkin',
+    merchantId: 'avis',
+    cardId: 'citi-aadvantage-executive',
+    ruleId: null,
+    creditId: 'avis-budget',
     capId: null,
-    period: '2026-12',
+    period: '2026',
     until: '2026-12-31',
   })
+  expect(
+    at('Lululemon', {
+      cards: [
+        { id: 'amex-platinum', enrolled: ['lululemon'] },
+        { id: 'citi-double-cash' },
+      ],
+    }),
+  ).toEqual({ pick: null, withheld: 'too-long' })
 })
 
 test('a cap names the spending left only from usage recorded for this period', () => {
@@ -143,20 +157,9 @@ test('a credit shows only when enrolled, unused and not already said', () => {
   const platinum = (extra: object) => ({
     cards: [{ id: 'citi-double-cash' }, { id: 'amex-platinum', ...extra }],
   })
-  expect(shown('Lululemon', platinum({ enrolled: ['lululemon'] }))).toEqual([
-    'Amex Platinum',
-    'Lululemon credit: up to $75 this quarter',
-    "Once it's used up, Citi Double Cash earns 2%.",
-  ])
-  expect(
-    shown(
-      'Lululemon',
-      platinum({
-        enrolled: ['lululemon'],
-        credit_usage: { lululemon: { period: '2026-Q4', used: 50 } },
-      }),
-    )?.[1],
-  ).toBe('Lululemon credit: $25 left this quarter')
+  expect(at('Lululemon', platinum({ enrolled: ['lululemon'] })).withheld).toBe(
+    'too-long',
+  )
   expect(
     shown(
       'Lululemon',
