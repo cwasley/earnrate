@@ -308,18 +308,26 @@ private struct HereRow: View {
 private struct ShoppingControls: View {
     @Environment(\.dismiss) private var dismiss
     private let session = ShoppingSession.shared
+    private let nudges = StoreNudges.shared
     @State private var status = ""
 
     var body: some View {
         NavigationStack {
             List {
+                Picker("Store alerts", selection: Binding(
+                    get: { nudges.delivery ?? .notification },
+                    set: { next in Task { await nudges.setDelivery(next) } }
+                )) {
+                    Text(ShoppingCopy.notification).tag(StoreDelivery.notification)
+                    Text(ShoppingCopy.lockScreen).tag(StoreDelivery.lockScreen)
+                }
                 if !status.isEmpty { Text(status) }
                 if let trip = session.trip {
                     Text(ShoppingCopy.until(trip.deadline))
-                    Button(ShoppingCopy.end) { session.end() }
+                    Button(ShoppingCopy.end) { nudges.endTrip() }
                     Button("Mark checkout") { session.checkout() }
                     Button("Simulate arrival") { simulate() }
-                } else {
+                } else if nudges.delivery == .lockScreen {
                     Button(ShoppingCopy.start) { start() }
                 }
                 ForEach(session.times.indices, id: \.self) { index in
@@ -334,10 +342,13 @@ private struct ShoppingControls: View {
     }
 
     private func start() {
-        switch session.start(foreground: UIApplication.shared.applicationState == .active) {
-        case .started, .running: status = ShoppingCopy.waiting
-        case .activitiesOff: status = ShoppingCopy.needsActivities
-        case .background, .failed: status = ShoppingCopy.notStarted
+        status = switch nudges.startTrip() {
+        case .started: ShoppingCopy.waiting
+        case .needsAlways: ShoppingCopy.needsAlways
+        case .needsActivities: ShoppingCopy.needsActivities
+        case .needsCards: ShoppingCopy.needsCards
+        case .needsStores: ShoppingCopy.needsStores
+        case .failed: ShoppingCopy.notStarted
         }
     }
 

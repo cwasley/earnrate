@@ -288,15 +288,84 @@ final class SystemShoppingActivities: ShoppingActivities {
     }
 }
 
-// The trip's words, until the settings that show them move them into the
-// engine's text.
+// Where store alerts go. Saved on this phone only, never in the wallet or
+// its iCloud copy.
+enum StoreDelivery: String {
+    case notification
+    case lockScreen = "lock"
+}
+
+// `storeNudgesOn` is what 1.2 to 1.7 read as leave to post a banner, so it's
+// true only for Notification; Lock Screen keeps its own switch, and the
+// switch an older app reads is written off first.
+struct NudgePreference {
+    static let onKey = "storeNudgesOn"
+    static let deliveryKey = "storeNudgesDelivery"
+    static let lockOnKey = "storeNudgesLockOn"
+
+    // Off in Release until the Lock Screen choice ships: a choice saved by a
+    // Debug build then reads as an older app reads it.
+    #if DEBUG
+    static let offered = true
+    #else
+    static let offered = false
+    #endif
+
+    let defaults: UserDefaults
+    var offered = NudgePreference.offered
+
+    // Nil for a choice saved by a later app that this one doesn't know.
+    var delivery: StoreDelivery? {
+        guard offered, let raw = defaults.string(forKey: Self.deliveryKey) else { return .notification }
+        return StoreDelivery(rawValue: raw)
+    }
+
+    var on: Bool {
+        switch delivery {
+        case .notification: defaults.bool(forKey: Self.onKey)
+        case .lockScreen: defaults.bool(forKey: Self.lockOnKey)
+        case nil: false
+        }
+    }
+
+    func save(on: Bool, delivery: StoreDelivery?) {
+        switch delivery {
+        case .notification:
+            defaults.set(false, forKey: Self.lockOnKey)
+            defaults.set(StoreDelivery.notification.rawValue, forKey: Self.deliveryKey)
+            defaults.set(on, forKey: Self.onKey)
+        case .lockScreen:
+            defaults.set(false, forKey: Self.onKey)
+            defaults.set(StoreDelivery.lockScreen.rawValue, forKey: Self.deliveryKey)
+            defaults.set(on, forKey: Self.lockOnKey)
+        case nil:
+            defaults.set(false, forKey: Self.onKey)
+            defaults.set(false, forKey: Self.lockOnKey)
+        }
+    }
+}
+
+// The Lock Screen choice's words, until the settings that show them move
+// them into the engine's text.
 enum ShoppingCopy {
+    static let notification = "Notification"
+    static let notificationDetail = "A banner as you walk in"
+    static let lockScreen = "Lock Screen"
+    static let lockScreenDetail = "On your Lock Screen while you shop"
+    static let between = "No store alerts between trips"
+    static let lockVisible = "Anyone who sees your Lock Screen sees the card."
     static let start = "Start shopping for 1 hour"
     static let end = "End shopping"
     static let waiting = "Watching for stores"
     static let notStarted = "Your trip didn’t start."
     static let tryAgain = "Try again"
+    static let needsAlways = "Allow location Always for earnrate in Settings."
     static let needsActivities = "Turn on Live Activities for earnrate in Settings."
+    static let needsCards = "Store alerts need your saved cards."
+    static let addCards = "Add my cards"
+    static let needsStores = "Pick a store to watch first."
+    static let addStores = "Add stores near me"
+    static let openSettings = "Open Settings"
 
     static func until(_ deadline: Date) -> String {
         "Shopping until \(deadline.formatted(date: .omitted, time: .shortened))"

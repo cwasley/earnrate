@@ -127,8 +127,12 @@ nonisolated struct NudgeWatchRows: Decodable {
         case picked
     }
 
+    // Watch stores, for the delivery chosen.
     private(set) var on: Bool
     private(set) var mode: Mode
+    // Nil when a later app saved a choice this one doesn't know: off.
+    private(set) var delivery: StoreDelivery?
+    private(set) var activitiesOff = false
     private(set) var places: [WatchedPlace]
     private(set) var access: Access = .unasked
     private(set) var notificationsDenied = false
@@ -144,6 +148,7 @@ nonisolated struct NudgeWatchRows: Decodable {
     var nearby: [WatchedPlace] { places.filter { !$0.picked } }
 
     @ObservationIgnored private var state: NudgeState
+    @ObservationIgnored private let preference = NudgePreference(defaults: .standard)
     // False while the file exists but can't be read yet (before the phone's
     // first unlock): nothing is saved over it until it's read.
     @ObservationIgnored private var stateRead: Bool
@@ -180,7 +185,6 @@ nonisolated struct NudgeWatchRows: Decodable {
     private static let gather: TimeInterval = 2
     static let category = "storeNudge"
     nonisolated static let muteAction = "mute"
-    private static let onKey = "storeNudgesOn"
     private static let modeKey = "storeNudgesMode"
     private static let offerKey = "storeNudgesOfferDismissed"
     private static let monitorName = "earnrateStores"
@@ -203,7 +207,8 @@ nonisolated struct NudgeWatchRows: Decodable {
         targets = NudgeTargets.read(state.targets)
         mutedNearby = state.mutedNearby ?? []
         looked = state.looked
-        on = UserDefaults.standard.bool(forKey: Self.onKey)
+        on = preference.on
+        delivery = preference.delivery
         mode = Mode(rawValue: UserDefaults.standard.string(forKey: Self.modeKey) ?? "") ?? .auto
         offerDismissed = UserDefaults.standard.bool(forKey: Self.offerKey)
         access = Self.access(CLLocationManager().authorizationStatus)
@@ -234,31 +239,97 @@ nonisolated struct NudgeWatchRows: Decodable {
 
     // The explainer's button: notifications, then location, one prompt at a
     // time. Location comes second because its Always prompt is the one iOS
-    // doesn't report the end of, so nothing may be asked after it. Nudges
-    // are on either way, automatic unless the person chose only their own
-    // stores; the setting says what's missing until it's given.
-    func turnOn(mode: Mode? = nil) async {
-        notificationsDenied = !(await ReminderSchedule.allow())
+    // doesn't report the end of, so nothing may be asked after it. Lock
+    // Screen asks for location only; Live Activities have no prompt, only a
+    // switch in Settings. Nudges are on either way, automatic unless the
+    // person chose only their own stores; the setting says what's missing
+    // until it's given.
+    func turnOn(mode: Mode? = nil, delivery chosen: StoreDelivery? = nil) async {
+        let delivery = chosen ?? self.delivery ?? .notification
+        if delivery == .notification {
+            notificationsDenied = !(await ReminderSchedule.allow())
+        }
         access = await locationAsk.always()
+        if delivery == .lockScreen {
+            activitiesOff = !ShoppingSession.shared.activities.enabled
+        }
         if let mode {
             self.mode = mode
             UserDefaults.standard.set(mode.rawValue, forKey: Self.modeKey)
         }
         on = true
-        UserDefaults.standard.set(true, forKey: Self.onKey)
+        self.delivery = delivery
+        preference.save(on: true, delivery: delivery)
         dismissOffer()
         start()
         AppModel.shared.updateNudges()
     }
 
     func turnOff() async {
+        ShoppingSession.shared.end()
         on = false
-        UserDefaults.standard.set(false, forKey: Self.onKey)
+        preference.save(on: false, delivery: delivery)
         stopMoves()
         dropNearby()
         session?.invalidate()
         session = nil
         await sync()
+    }
+
+    // Choosing Notification ends a trip first. Switching back asks for
+    // notifications only if never asked; a refusal shows the way to Settings.
+    // Lock Screen starts nothing: a trip waits for its own tap.
+    func setDelivery(_ next: StoreDelivery) async {
+        guard next != delivery else { return }
+        ShoppingSession.shared.end()
+        delivery = next
+        preference.save(on: on, delivery: next)
+        if next == .notification {
+            if on { notificationsDenied = !(await ReminderSchedule.allow()) }
+        } else {
+            activitiesOff = !ShoppingSession.shared.activities.enabled
+        }
+        if on { start() }
+    }
+
+    enum TripStart: Equatable {
+        case started
+        case needsAlways
+        case needsActivities
+        case needsCards
+        case needsStores
+        case failed
+    }
+
+    // What stands in the way of a trip, before asking the system for one.
+    static func blocker(on: Bool, delivery: StoreDelivery?, access: Access, hasCards: Bool, mode: Mode, watchable: Bool) -> TripStart? {
+        guard on, delivery == .lockScreen else { return .failed }
+        guard access == .always else { return .needsAlways }
+        guard hasCards else { return .needsCards }
+        if mode == .picked, !watchable { return .needsStores }
+        return nil
+    }
+
+    // A tap in the app, never an arrival, starts a trip.
+    func startTrip() -> TripStart {
+        let watchable = places.contains { $0.picked && !$0.muted }
+        if let blocker = Self.blocker(on: on, delivery: delivery, access: access, hasCards: AppModel.shared.hasCards, mode: mode, watchable: watchable) {
+            return blocker
+        }
+        switch ShoppingSession.shared.start(foreground: UIApplication.shared.applicationState == .active) {
+        case .started, .running:
+            activitiesOff = false
+            return .started
+        case .activitiesOff:
+            activitiesOff = true
+            return .needsActivities
+        case .background, .failed:
+            return .failed
+        }
+    }
+
+    func endTrip() {
+        ShoppingSession.shared.end()
     }
 
     func setMode(_ mode: Mode) {
@@ -288,6 +359,7 @@ nonisolated struct NudgeWatchRows: Decodable {
     func refreshAccess() async {
         access = Self.access(CLLocationManager().authorizationStatus)
         notificationsDenied = await ReminderSchedule.denied()
+        activitiesOff = !ShoppingSession.shared.activities.enabled
         if on { start() }
     }
 
@@ -719,10 +791,10 @@ nonisolated struct NudgeWatchRows: Decodable {
         let before = deciding
         let decision = Task {
             await before?.value
-            if ShoppingSession.shared.running {
-                await live(batch, on: date)
-            } else {
-                await decide(batch, near: here, after: delay, again: again)
+            switch delivery {
+            case .lockScreen: await live(batch, on: date)
+            case .notification: await decide(batch, near: here, after: delay, again: again)
+            case nil: return
             }
         }
         deciding = decision
