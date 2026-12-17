@@ -75,3 +75,12 @@ test('Friend for a guest, Partner once kept, and Forget to clear', () => {
     forget: 'Forget',
   })
 })
+
+test('a protected replacement cannot report failure after rename commits it', () => {
+  const replace = swift('PartnerStore.swift')
+    .split('func replace(')[1]
+    ?.split('} catch')[0]
+  expect(replace).toMatch(
+    /try handle\.close\(\)\s+try secure\(temporary\)[\s\S]*guard rename\(temporary\.path, url\.path\) == 0 else \{ throw PartnerFailure\.failed \}\s*$/,
+  )
+})

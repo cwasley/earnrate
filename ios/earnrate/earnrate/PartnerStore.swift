@@ -86,7 +86,6 @@ struct PartnerFile {
             try beforeReplace?()
             #endif
             guard rename(temporary.path, url.path) == 0 else { throw PartnerFailure.failed }
-            try secure(url)
         } catch {
             throw PartnerFailure.failed
         }

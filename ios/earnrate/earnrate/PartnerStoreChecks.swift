@@ -89,6 +89,7 @@ enum PartnerStoreChecks {
         precondition(restarted.cards == ids)
         let before = restarted.revision
 
+        let expected = try Data(contentsOf: file.url)
         file.beforeReplace = { throw Injected.failure }
         let failing = PartnerStore(file: file, unlocked: { true })
         await failing.load(validate: validate)
@@ -98,7 +99,6 @@ enum PartnerStoreChecks {
         } catch PartnerFailure.failed {}
         precondition(failing.cards == ids, "a failed save changed the list in memory")
         let left = try Data(contentsOf: file.url)
-        let expected = try JSONEncoder().encode(PartnerSnapshot(format: 1, ids: ids, saved: today))
         precondition(left == expected, "a failed save changed the file")
         precondition(!manager.fileExists(atPath: root.appending(path: ".partner.json.writing").path))
 
