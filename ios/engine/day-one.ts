@@ -708,10 +708,15 @@ export function dayOneOffer<L>(
     )
   const ownTerms = termsOf(draft)
   // A preview of a variable offer works out the plan at its published
-  // maximum: only a save ever takes a reward as the person's own.
+  // maximum: only a save ever takes a reward as the person's own. An editor
+  // draft is planned only on its own complete terms.
   const terms =
     ownTerms ??
-    (offer && draft.opened !== null && draft.spend !== null && draft.by !== null
+    (offer &&
+    request.draft == null &&
+    draft.opened !== null &&
+    draft.spend !== null &&
+    draft.by !== null
       ? {
           opened: draft.opened,
           spend: draft.spend,

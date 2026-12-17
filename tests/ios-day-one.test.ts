@@ -575,6 +575,21 @@ describe('the welcome bonus', () => {
     }
   })
 
+  test('a draft with its reward cleared shows no forecast, beside the public offer', () => {
+    for (const w of [wallet(gold, { opened: today }), tracked()]) {
+      const o = offerScreen(w, { draft: draft({ reward: null }) })
+      expect(o).toMatchObject({
+        published: { terms: 'After $8,000 in 6 months' },
+        status: null,
+        question: null,
+        scenarios: [],
+        plan: null,
+        bills: null,
+      })
+      expect(o.how.sections.map((x) => x.title)).not.toContain('Estimate')
+    }
+  })
+
   test('with no public offer the card page still takes complete personal terms', () => {
     const none = withOffer(undefined)
     const o = offerScreen(wallet(), { opened: today }, none)
