@@ -82,7 +82,9 @@ struct WhoPaysView: View {
     @State private var keeping: Bool
     @State private var showingPartner: Bool
     @State private var friendName: String
+    @State private var theirArts: [CardArt] = []
     @FocusState private var searching: Bool
+    @Environment(\.dynamicTypeSize) private var size
 
     private struct Ask: Equatable {
         let query: String
@@ -172,6 +174,10 @@ struct WhoPaysView: View {
         .task(id: Ask(query: query, amount: amount, attempt: attempt, guest: guest, partner: model.partner.name)) {
             await compare()
         }
+        .task(id: guest.role == .guest ? guest.cards : []) {
+            let ids = guest.role == .guest ? guest.cards : []
+            theirArts = ids.isEmpty ? [] : ((try? await model.partnerRows(ids))?.map(\.art) ?? [])
+        }
         .task(id: guest.fragment) {
             guard let fragment = guest.fragment, link == nil else { return }
             do {
@@ -235,7 +241,8 @@ struct WhoPaysView: View {
             } else {
                 Button { picking = .theirs } label: {
                     sideRow(guest.cards.isEmpty ? text.pickTheirs : otherName(text),
-                            value: guest.cards.isEmpty ? nil : String(guest.cards.count))
+                            value: guest.cards.isEmpty ? nil : String(guest.cards.count),
+                            arts: guest.cards.isEmpty ? [] : theirArts)
                 }
                 if !guest.cards.isEmpty {
                     PersonNameField(label: text.names.label, placeholder: text.names.guest, name: $friendName) {
@@ -256,21 +263,28 @@ struct WhoPaysView: View {
 
     private func partnerLink(_ text: WhoPaysScreenText) -> some View {
         Button { showingPartner = true } label: {
-            sideRow(text.sides.saved, value: model.partner.cards.map { String($0.count) })
+            sideRow(text.sides.saved, value: model.partner.cards.map { String($0.count) },
+                    arts: model.partner.check?.cards?.map(\.art) ?? [])
         }
     }
 
-    private func sideRow(_ label: String, value: String?) -> some View {
-        HStack {
-            ViewThatFits(in: .horizontal) {
-                HStack {
-                    Text(label).foregroundStyle(Color.primary).fixedSize()
-                    Spacer(minLength: 8)
-                    if let value { Text(value).foregroundStyle(Color.inkSecondary).fixedSize() }
-                }
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(label).foregroundStyle(Color.primary)
-                    if let value { Text(value).foregroundStyle(Color.inkSecondary) }
+    private func sideRow(_ label: String, value: String?, arts: [CardArt] = []) -> some View {
+        let layout = size.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
+            : AnyLayout(HStackLayout(spacing: 12))
+        return HStack {
+            layout {
+                if !arts.isEmpty { SideArt(arts: arts) }
+                ViewThatFits(in: .horizontal) {
+                    HStack {
+                        Text(label).foregroundStyle(Color.primary).fixedSize()
+                        Spacer(minLength: 8)
+                        if let value { Text(value).foregroundStyle(Color.inkSecondary).fixedSize() }
+                    }
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(label).foregroundStyle(Color.primary)
+                        if let value { Text(value).foregroundStyle(Color.inkSecondary) }
+                    }
                 }
             }
             Spacer(minLength: 0)
@@ -414,5 +428,23 @@ struct WhoPaysView: View {
         AmountChip(shown: amount.flatMap { $0 > 0 ? $0 : nil }.map { $0.formatted(.currency(code: "USD").precision(.fractionLength(0...2))) },
                    ask: text.amountAsk,
                    amount: $amount)
+    }
+}
+
+private struct SideArt: View {
+    let arts: [CardArt]
+    @ScaledMetric private var scale: CGFloat = 1
+
+    var body: some View {
+        let shown = Array(arts.prefix(3))
+        let step = 6 * min(scale, 2)
+        ZStack(alignment: .leading) {
+            ForEach(Array(shown.enumerated()).reversed(), id: \.offset) { i, art in
+                CardArtView(art: art, width: 36)
+                    .offset(x: CGFloat(i) * step)
+            }
+        }
+        .padding(.trailing, CGFloat(shown.count - 1) * step)
+        .accessibilityHidden(true)
     }
 }
