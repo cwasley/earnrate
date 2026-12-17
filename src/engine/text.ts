@@ -774,6 +774,11 @@ export function brandOnlyPlace(
 export const NONE_SPENDABLE =
   'None of your cards earns rewards you can spend here.'
 
+// When none of the cards can be used for everyday purchases somewhere (store
+// cards): in the pick's place.
+export const NONE_USABLE =
+  'None of your cards can be used for everyday purchases here.'
+
 // A row's figure for such a card, where a row has room for its rate only:
 // what it's worth at the brand, "1% · Gap only" for 5x at 0.2¢ a point, so
 // a points multiplier never reads as a percent back.

@@ -7,7 +7,7 @@ import {
   portByPort,
   searchPorts,
 } from '../src/engine/ports.ts'
-import { NONE_SPENDABLE } from '../src/engine/text.ts'
+import { NONE_SPENDABLE, NONE_USABLE } from '../src/engine/text.ts'
 import { tripPlan } from '../src/engine/trip.ts'
 import { WalletSchema, type Wallet } from '../src/schema/wallet.ts'
 
@@ -150,6 +150,14 @@ describe('port by port', () => {
     expect(juneau?.noCard).toBe(NONE_SPENDABLE)
     expect(cozumel?.card?.cardId).toBe('barclays-gap-encore-mastercard')
     expect(cozumel?.noCard).toBeNull()
+  })
+
+  test('where none of the cards can be used for everyday purchases, says so', () => {
+    const plan = run(wallet(['amazon-store-card']), ['juneau', 'cozumel'])
+    for (const stop of plan.stops) {
+      expect(stop.card).toBeNull()
+      expect(stop.noCard).toBe(NONE_USABLE)
+    }
   })
 
   test('a U.S. territory counts foreign fees and says why', () => {

@@ -37,6 +37,7 @@ import { ABROAD, recommend } from './recommend.ts'
 import { shortReason } from './short-reason.ts'
 import {
   allChargeAbroadText,
+  NONE_USABLE,
   capitalize,
   categoryPhrase,
   categorySingular,
@@ -873,7 +874,7 @@ export function placeCard(
   }
   const ranking = heldRanking(catalog, wallet, 'other', country, date, today)
   const [top] = ranking.ranked
-  if (!top) return { card: null, allCharge: null, noCard: null }
+  if (!top) return { card: null, allCharge: null, noCard: NONE_USABLE }
   if (!abroad && ranking.noneSpendable !== null)
     return { card: null, allCharge: null, noCard: ranking.noneSpendable }
   const charge =

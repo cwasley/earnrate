@@ -47,7 +47,7 @@ export type PortStop = {
   // "Mexican peso · pay in pesos", "Bahamian dollar · same as US$1"
   line: string
   card: TripCard | null
-  noCard: string | null // in place of a card: NONE_SPENDABLE
+  noCard: string | null // in place of a card: NONE_SPENDABLE, NONE_USABLE
   tip: string | null // at most one
 }
 
