@@ -2479,9 +2479,10 @@ export function recommend(
             cardId: top.cardId,
             checkoutLabel: top.checkoutLabel,
             effectiveReturnPct: top.effectiveReturnPct,
-            confidence: feeMayApply(
+            confidence: feeMayChangePick(
               purchase,
-              top,
+              entries,
+              chosen,
               ruleConfidence(
                 catalog,
                 merchant,
@@ -2635,18 +2636,28 @@ function bonusPick(
   return pick
 }
 
-// A pick ranked after a fee that only may apply (a U.S. territory) isn't
-// a sure answer.
-const feeMayApply = (
+// A fee that only may apply (none on file, or in a U.S. territory) makes
+// the pick unsure when it's the pick's or, left out, another card's
+// would earn more.
+function feeMayChangePick(
   purchase: Purchase,
-  top: RankedCard,
+  entries: readonly Entry[],
+  chosen: Entry,
   confidence: Confidence,
-): Confidence =>
-  confidence === 'high' &&
-  top.foreignFee !== null &&
-  isUsTerritory(purchase.country)
+): Confidence {
+  const unsure = (e: Entry) =>
+    e.fee > 0 &&
+    (e.card.foreign_transaction_fee === null || isUsTerritory(purchase.country))
+  return confidence === 'high' &&
+    entries.some(
+      (e) =>
+        unsure(e) &&
+        (e === chosen ||
+          e.effectiveReturnPct + e.fee > chosen.effectiveReturnPct + EPSILON),
+    )
     ? 'medium'
     : confidence
+}
 
 export function ruleConfidence(
   catalog: Catalog,

@@ -190,3 +190,50 @@ describe('#56 abroad, a card that charges a foreign transaction fee takes the pi
     },
   )
 })
+
+describe('a fee that only may apply', () => {
+  test('is not a sure answer when, without it, another card would be the pick', async () => {
+    const both = wallet(['citi-double-cash', 'chase-sapphire-preferred'])
+    const sanJuan = ask(both, 'shore excursion', 'PR').rec
+    expect(sanJuan.decision).toMatchObject({
+      cardId: 'chase-sapphire-preferred',
+      confidence: 'medium',
+    })
+    expect(ask(both, 'shore excursion', 'MX').rec.decision?.confidence).toBe(
+      'high',
+    )
+    const unknown = await loadCatalog()
+    const doubleCash = unknown.cards.find((c) => c.id === 'citi-double-cash')
+    if (doubleCash) doubleCash.foreign_transaction_fee = null
+    const purchase = {
+      merchant: 'shore excursion',
+      amount: null,
+      channel: null,
+      date: DATE,
+      country: 'MX',
+    }
+    const rec = recommend(
+      unknown,
+      both,
+      purchase,
+      resolvePlace(unknown, purchase.merchant, null),
+      { today: DATE },
+    )
+    expect(rec.decision).toMatchObject({
+      cardId: 'chase-sapphire-preferred',
+      confidence: 'medium',
+    })
+  })
+
+  test("stays a sure answer when no card's uncertain fee could change the pick", () => {
+    const { rec } = ask(
+      wallet(['chase-sapphire-preferred', 'chase-freedom-unlimited']),
+      'Restaurants',
+      'PR',
+    )
+    expect(rec.decision).toMatchObject({
+      cardId: 'chase-sapphire-preferred',
+      confidence: 'high',
+    })
+  })
+})
