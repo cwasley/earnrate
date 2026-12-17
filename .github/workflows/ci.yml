@@ -66,6 +66,16 @@ jobs:
       - run: yarn install --frozen-lockfile
       - run: yarn smoke:pack
       # The site build draws the pages' social preview images in Chromium.
+      # The browser download is cached per Playwright version and runner OS;
+      # --with-deps still installs the system libraries it needs every run.
+      - id: playwright
+        run: |
+          echo "version=$(node -p "require('./node_modules/playwright/package.json').version")" >> "$GITHUB_OUTPUT"
+          echo "image=$ImageOS" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ steps.playwright.outputs.image }}-${{ steps.playwright.outputs.version }}
       - run: yarn playwright install --with-deps chromium
       # Drawing the 202 score pictures takes about 95 seconds; reuse them until
       # the drawing changes. The build still fails if any picture is missing.
