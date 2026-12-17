@@ -475,6 +475,19 @@ test('a point value that would change who pays is named under its card', () => {
   expect(dinner.spoken).not.toMatch(/point value|Membership Rewards/)
 })
 
+test('a point value that changes the payer only on both sides is one note for both', () => {
+  const both = [preferred, 'chase-freedom-unlimited']
+  const { view } = compare('Ulta', [preferred, active], both)
+  expect(view.headline).toBe('You pay')
+  expect(view.rows.map((r) => r.notes)).toEqual([[], []])
+  const note = 'If you both value Chase Ultimate Rewards at 2.05¢, Friend pays.'
+  expect(view.conditions).toEqual([note])
+  expect(view.disclosure.lines.filter((l) => l.includes('2.05¢'))).toEqual([
+    note,
+  ])
+  expect(view.spoken.split(note)).toHaveLength(2)
+})
+
 test('cards a store refuses leave the other side paying, said once', () => {
   const visa = 'citi-costco-anywhere-visa'
   const { view } = compare(

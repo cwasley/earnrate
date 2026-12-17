@@ -26,10 +26,12 @@ type Verdict = {
   delta: number | null
 }
 type Figure = Pick<RankedCard, 'cardId' | 'effectiveReturnPct' | 'earned'>
-// `flips`: who'd pay at this other point value, for a valuation.
+// `flips`: who'd pay at this other point value, for a valuation; `shared`
+// when that holds only with the value on both sides.
 type OwnedCondition = SettlementCondition & {
   owner: Owner
   flips?: Exclude<Verdict['outcome'], 'undecided'>
+  shared?: true
 }
 // Unknown settings are ranked at ordinary rates, so knowing them can only
 // raise that side's figure, unless the pick earns a choice's default rate.
@@ -467,6 +469,7 @@ export function comparisonConditions(
           const owners: Owner[] = both ? ['local', 'other'] : [c.owner]
           const flips = flipsAt(owners, currency, centsPerUnit)
           if (flips) c.flips = flips
+          if (flips && both) c.shared = true
         }
         for (const c of found) if (c.flips) conditions.push(c)
       }
