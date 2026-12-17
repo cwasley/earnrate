@@ -439,8 +439,11 @@ export function resolveMerchant(
 
 const ONBOARD_CRUISE = 'other.cruise_onboard'
 const ONBOARD_WORD = /(?:^|[\s(])on(?:[-\s]+)?board(?=$|[\s),.!?])/i
-const CRUISE_BOOKING_WORDS =
-  /^(?:(?:cruise|cabin) )?(?:book(?:ings?)?|reserv(?:e|ations?)|sailings?)\b/
+const BARE_BOOKING = /^(?:booking|reservation|sailing)s?$/
+const CRUISE_BOOKING =
+  /\b(?:cruise|cabin|sailing|voyage)s? (?:was |were )?(?:bookings?|booked|reservations?|reserved|fares?|deposits?)\b/
+const BOOKING_A_CRUISE =
+  /(?:\b(?:book|booking|booked|reserve|reserving|reserved)|^(?:bookings?|reservations?|deposits?|fares?) (?:for|of)) (?:(?:a|an|the|my|our|your) )?(?:(?:next|future|upcoming) )?(?:cruise|cabin|sailing|voyage)s?(?: tickets?)?(?=$| (?:for|from|to|with|in|on|at|next|this)\b)/
 
 function onboardCruise(
   catalog: Catalog,
@@ -460,8 +463,17 @@ function onboardCruise(
   const first = find(before)
   const match = first ?? find(after)
   if (match?.merchant.category !== 'travel.cruise') return null
-  const detail = first ? before.slice(first.key.length).trim() : before
-  if (CRUISE_BOOKING_WORDS.test(detail) || CRUISE_BOOKING_WORDS.test(after))
+  const details = first
+    ? [before.slice(first.key.length).trim(), after]
+    : [before, after.slice(match.key.length).trim()]
+  if (
+    details.some(
+      (words) =>
+        BARE_BOOKING.test(words) ||
+        CRUISE_BOOKING.test(words) ||
+        BOOKING_A_CRUISE.test(words),
+    )
+  )
     return null
 
   const merchant = match.merchant

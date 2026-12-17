@@ -69,6 +69,19 @@ describe('output', () => {
   test.each([
     ['Hertz', 0, '2% back', 'Credit One Bank Wander'],
     ['Silversea reservation', 1, '2% back', 'U.S. Bank Altitude Connect'],
+    [
+      'Silversea onboard cruise fare',
+      1,
+      '2% back',
+      'U.S. Bank Altitude Connect',
+    ],
+    [
+      'Silversea next cruise deposit onboard',
+      1,
+      '2% back',
+      'U.S. Bank Altitude Connect',
+    ],
+    ['Silversea onboard booking a spa', 1, '1% back', 'Citi Double Cash'],
     ['Silversea onboard casino', 1, '1% back', 'Citi Double Cash'],
     ['Silversea spa onboard', 1, '1% back', 'Citi Double Cash'],
     [
