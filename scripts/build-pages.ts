@@ -112,7 +112,12 @@ import {
   cardIndexName,
   cardsIndexLead,
 } from '../src/engine/card-search.ts'
-import { changeDates, entryDates, latest } from './lastmod.ts'
+import {
+  abroadContentDate,
+  changeDates,
+  entryDates,
+  latest,
+} from './lastmod.ts'
 import { pageContext, type GeneratedPage } from './pages/context.ts'
 import { bonusRulesPage } from './pages/bonus-rules.ts'
 import { ABROAD_NAME, ABROAD_PATH, abroadPage } from './pages/abroad.ts'
@@ -2880,8 +2885,8 @@ function renderCompareIndex(pairs: ComparePair[]): string {
 // static pages their own source. A dated rule, credit or offer that
 // started or ended changes the pages on that day though no file did. Pages
 // show it as their "Updated" date too.
-const abroadSources = ['scripts/pages/abroad.ts', 'src/engine/text.ts']
-const changed = changeDates(ROOT, ['data', 'site', ...abroadSources], today)
+const abroadSource = 'scripts/pages/abroad.ts'
+const changed = changeDates(ROOT, ['data', 'site', abroadSource], today)
 function datedChange(card: Card): string {
   const dates = [
     ...card.rules,
@@ -3212,11 +3217,11 @@ await writeFile(
   }),
 )
 
-// The welcome-offer pages follow the card files whose offers or rankings
+// Ranking pages follow the card files whose offers or rankings
 // they show, and the store, category, currency, issuer and membership
 // entries those name.
 const offers = rankedOffers(catalog, today)
-const offersDate = (cardIds: string[], ids: string[]) =>
+const rankingDate = (cardIds: string[], ids: string[]) =>
   latest([
     ...cardIds.map((id) => changedOn(`data/cards/${id}.yaml`)),
     ...[
@@ -3244,7 +3249,7 @@ const generated: GeneratedPage[] = [
     ctx,
     offers,
     [...LIFE_EVENTS.map((e) => ({ path: eventPath(e), name: e.name }))],
-    offersDate(offerCardIds(offers), []),
+    rankingDate(offerCardIds(offers), []),
   ),
   ...LIFE_EVENTS.map((e) =>
     lifeEventPage(
@@ -3255,10 +3260,10 @@ const generated: GeneratedPage[] = [
       e.taxes
         ? (cardIds, ids) =>
             latest([
-              offersDate(cardIds, ids),
+              rankingDate(cardIds, ids),
               filesDate(['data/tax-payments.yaml']),
             ])
-        : offersDate,
+        : rankingDate,
       taxPayments,
     ),
   ),
@@ -3288,12 +3293,13 @@ const generated: GeneratedPage[] = [
   ...yearEndPages(ctx, filesDate),
   abroadPage(
     ctx,
-    filesDate([
-      ...abroadSources,
-      'data/perks.yaml',
-      'data/travel-sites.yaml',
-      'data/currencies.yaml',
-      ...catalog.cards.map((c) => `data/cards/${c.id}.yaml`),
+    latest([
+      changed(abroadSource),
+      abroadContentDate(ROOT, today),
+      rankingDate(
+        catalog.cards.map((c) => c.id),
+        catalog.perks?.brand_only?.flatMap((b) => b.at) ?? [],
+      ),
     ]),
   ),
 ]

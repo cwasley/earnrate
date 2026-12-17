@@ -41,14 +41,13 @@ export function changeDates(
   return (file) => dates.get(file) ?? today
 }
 
-// When each entry of a YAML file's top-level list (one store, category or
-// currency) last changed, from git blame, so a page follows only the entries
-// it shows and not every edit to the shared file. Comments and blank lines
-// don't count. Undefined for an id the file has no entry for.
+// Blame only the entries a page shows. YAML list items carry their own id.
+// For mappings and source files, capture the name at each block start.
 export function entryDates(
   root: string,
   file: string,
   today: string,
+  blockName?: RegExp,
 ): (id: string) => string | undefined {
   const dates = new Map<string, string>()
   let blame: string
@@ -66,7 +65,9 @@ export function entryDates(
   let committed = true
   let block: { lines: string[]; date: string } | null = null
   const close = () => {
-    const id = block && /\bid:\s*['"]?([\w.-]+)/.exec(block.lines.join('\n'))
+    const id =
+      block &&
+      (blockName ?? /\bid:\s*['"]?([\w.-]+)/).exec(block.lines.join('\n'))
     if (block && id?.[1])
       dates.set(id[1], latest([dates.get(id[1]) ?? '', block.date]))
   }
@@ -76,14 +77,19 @@ export function entryDates(
     else if (line.startsWith('committer-tz ')) zone = line.slice(13)
     else if (line.startsWith('\t')) {
       const text = line.slice(1)
-      if (text.trim() === '' || text.trimStart().startsWith('#')) continue
+      if (
+        text.trim() === '' ||
+        text.trimStart().startsWith('#') ||
+        text.trimStart().startsWith('//')
+      )
+        continue
       const sign = zone.startsWith('-') ? -1 : 1
       const offset =
         sign * (Number(zone.slice(1, 3)) * 3600 + Number(zone.slice(3, 5)) * 60)
       const day = !committed
         ? today
         : new Date((time + offset) * 1000).toISOString().slice(0, 10)
-      if (text.startsWith('- ')) {
+      if (blockName ? blockName.test(text) : text.startsWith('- ')) {
         close()
         block = { lines: [], date: '' }
       }
@@ -98,3 +104,17 @@ export function entryDates(
 
 export const latest = (dates: string[]) =>
   dates.reduce((a, b) => (b > a ? b : a), '')
+
+export function abroadContentDate(root: string, today: string): string {
+  const perk = entryDates(root, 'data/perks.yaml', today, /^(\w+):/)
+  const wording = entryDates(
+    root,
+    'src/engine/text.ts',
+    today,
+    /^(?:export )?(?:const|function|type) (\w+)/,
+  )
+  return latest([
+    perk('brand_only') ?? today,
+    wording('LOCAL_CURRENCY') ?? today,
+  ])
+}
