@@ -1021,6 +1021,24 @@ describe('cruises', () => {
     expect(ports.stdout.split(PORT_TEXT.territoryFees)).toHaveLength(2)
   })
 
+  test("earnrate ports shows each stop's reason, and its confidence when it isn't sure", async () => {
+    const { stdout } = await cli([
+      'ports',
+      'san-juan',
+      'cozumel',
+      '--cards',
+      'citi-double-cash,chase-sapphire-preferred',
+    ])
+    expect(stdout).toContain(
+      'San Juan, Puerto Rico\n  U.S. dollar\n  Bring Chase Sapphire Preferred: 1% (1x Chase Ultimate Rewards on everything else)\n  This is a likely answer, not a sure one.\n\n',
+    )
+    expect(stdout).toContain(
+      'Cozumel, Mexico\n  Mexican peso · pay in pesos\n  Bring Chase Sapphire Preferred: 1% (1x Chase Ultimate Rewards on everything else)\n  If a card machine',
+    )
+    const every = await cli(['ports', 'cozumel', '--every-card'])
+    expect(every.stdout).toMatch(/\n {2}Bring [^\n]+: 2%\n/)
+  })
+
   test('earnrate ports names the stops each fee summary is for', async () => {
     const { stdout } = await cli([
       'ports',

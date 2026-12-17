@@ -8,7 +8,7 @@ import {
   searchPorts,
   type PortByPort,
 } from '../engine/ports.ts'
-import { listed, pct } from '../engine/text.ts'
+import { confidenceText, listed, pct } from '../engine/text.ts'
 import { cardList, dateProblem, optionErrorText } from './args.ts'
 import {
   cardsToUse,
@@ -128,8 +128,15 @@ export function formatPorts(plan: PortByPort): string {
       stop.country === 'US' ? stop.name : `${stop.name}, ${stop.place}`,
     )
     lines.push(`  ${stop.line}`)
-    if (stop.card) lines.push(`  Bring ${stop.card.name}: ${stop.card.rate}`)
-    else if (stop.noCard) lines.push(`  ${stop.noCard}`)
+    if (stop.card) {
+      const { rate, reason } = stop.card
+      const why = reason.startsWith(rate) ? '' : ` (${reason})`
+      lines.push(`  Bring ${stop.card.name}: ${rate}${why}`)
+      if (stop.card.confidence !== 'high')
+        lines.push(
+          `  ${confidenceText(stop.card.confidence, { source: 'category', resolvedName: '' })}`,
+        )
+    } else if (stop.noCard) lines.push(`  ${stop.noCard}`)
     if (stop.tip) lines.push(`  ${stop.tip}`)
     lines.push('')
   }
