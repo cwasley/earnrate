@@ -99,15 +99,16 @@ struct PartnerKeepView: View {
                     Section { newRows }.surfaceRows()
                 }
                 Section {
-                    Text(words.keepNote)
-                        .font(.footnote)
-                        .foregroundStyle(Color.inkSecondary)
-                        .listRowBackground(Color.clear)
                     Button(replacing == nil ? words.keep : words.replace) { save() }
                         .buttonStyle(AccentButtonStyle())
                         .frame(maxWidth: .infinity)
                         .listRowBackground(Color.clear)
                         .disabled(saving || rows == nil)
+                } header: {
+                    Text(words.keepNote)
+                        .font(.footnote)
+                        .foregroundStyle(Color.inkSecondary)
+                        .textCase(nil)
                 }
             }
             .scrollContentBackground(.hidden)

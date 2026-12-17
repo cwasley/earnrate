@@ -19,8 +19,8 @@ struct WhoPaysShareLink: Decodable, Equatable {
 
 // Share your cards: the person's own products, all ticked to start, the
 // warning right above Show code and Send link, and picking the other
-// person's cards by hand below. The code is drawn only after Show code, and
-// any change to the ticks takes it away. The code and the link carry the
+// person's cards by hand below. The code is drawn only after Show code, at
+// the top, and opening the list to change the ticks takes it away. The code and the link carry the
 // same URL, product codes only. With nothing ticked only those two wait.
 struct WhoPaysShareSections: View {
     @Environment(AppModel.self) private var model
@@ -31,81 +31,97 @@ struct WhoPaysShareSections: View {
     @State private var chosen: [String]?
     @State private var link: WhoPaysShareLink?
     @State private var showingCode: Bool
+    @State private var expanded: Bool
 
-    init(text: WhoPaysScreenText, showCode: Bool = false, showPartner: @escaping () -> Void,
+    init(text: WhoPaysScreenText, cards: Int, showCode: Bool = false, showPartner: @escaping () -> Void,
          pickTheirs: @escaping () -> Void) {
         self.text = text
         self.showPartner = showPartner
         self.pickTheirs = pickTheirs
         _showingCode = State(initialValue: showCode)
+        _expanded = State(initialValue: cards <= 4)
     }
 
     private var cards: [CardRow] { model.walletCards }
     private var picked: [String] { chosen ?? cards.map(\.id) }
     private var url: URL? { link?.url.flatMap(URL.init(string:)) }
 
+    // A long wallet's list starts folded into one row, so the warning and
+    // the two actions stay in view; the code folds it too.
+    private var listed: Bool { expanded && !showingCode }
+
     var body: some View {
         let words = text.share
         Section {
-            ForEach(cards) { card in
-                Button { toggle(card.id) } label: {
-                    HStack(spacing: 12) {
-                        CardListRow(card: card)
+            if showingCode, let url, let code = QRCode.image(url.absoluteString) {
+                VStack(spacing: 10) {
+                    Image(uiImage: code)
+                        .interpolation(.none)
+                        .resizable()
+                        .scaledToFit()
+                        .frame(maxWidth: size.isAccessibilitySize ? .infinity : 220)
+                        .padding(14)
+                        .background(Color.white, in: RoundedRectangle(cornerRadius: 16))
+                        .accessibilityElement()
+                        .accessibilityLabel(words.code)
+                        .accessibilityAddTraits(.isImage)
+                    Text(words.scan)
+                        .font(.headline)
+                        .foregroundStyle(Color.primary)
+                }
+                .frame(maxWidth: .infinity)
+                .listRowBackground(Color.clear)
+            }
+        } header: {
+            if !showingCode {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(words.title)
+                        .font(.title2.bold())
+                        .foregroundStyle(Color.primary)
+                    Text(words.note)
+                        .font(.subheadline)
+                        .foregroundStyle(Color.inkSecondary)
+                }
+                .textCase(nil)
+                .padding(.bottom, 4)
+            }
+        }
+        Section {
+            if listed {
+                ForEach(cards) { card in
+                    Button { toggle(card.id) } label: {
+                        HStack(spacing: 12) {
+                            CardListRow(card: card)
+                            Spacer(minLength: 8)
+                            Image(systemName: "checkmark")
+                                .font(.body.weight(.semibold))
+                                .foregroundStyle(.tint)
+                                .opacity(picked.contains(card.id) ? 1 : 0)
+                                .accessibilityHidden(true)
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(picked.contains(card.id) ? .isSelected : [])
+                }
+            } else {
+                Button {
+                    showingCode = false
+                    expanded = true
+                } label: {
+                    HStack {
+                        Text(words.cards).foregroundStyle(Color.primary)
                         Spacer(minLength: 8)
-                        Image(systemName: "checkmark")
-                            .font(.body.weight(.semibold))
-                            .foregroundStyle(.tint)
-                            .opacity(picked.contains(card.id) ? 1 : 0)
-                            .accessibilityHidden(true)
+                        Text(picked.count, format: .number).foregroundStyle(Color.inkSecondary)
+                        RowChevron()
                     }
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(picked.contains(card.id) ? .isSelected : [])
             }
-        } header: {
-            VStack(alignment: .leading, spacing: 6) {
-                Text(words.title)
-                    .font(.title2.bold())
-                    .foregroundStyle(Color.primary)
-                Text(words.note)
-                    .font(.subheadline)
-                    .foregroundStyle(Color.inkSecondary)
-                if cards.count > 3 {
-                    HStack {
-                        Text(words.cards)
-                        Spacer(minLength: 8)
-                        Text(picked.count, format: .number)
-                    }
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(Color.inkSecondary)
-                    .padding(.top, 6)
-                    .accessibilityElement(children: .combine)
-                }
-            }
-            .textCase(nil)
-            .padding(.bottom, 4)
         }
         .surfaceRows()
         Section {
             VStack(spacing: 14) {
-                if showingCode, let url, let code = QRCode.image(url.absoluteString) {
-                    VStack(spacing: 10) {
-                        Image(uiImage: code)
-                            .interpolation(.none)
-                            .resizable()
-                            .scaledToFit()
-                            .frame(maxWidth: size.isAccessibilitySize ? .infinity : 220)
-                            .padding(14)
-                            .background(Color.white, in: RoundedRectangle(cornerRadius: 16))
-                            .accessibilityElement()
-                            .accessibilityLabel(words.code)
-                            .accessibilityAddTraits(.isImage)
-                        Text(words.scan)
-                            .font(.headline)
-                            .foregroundStyle(Color.primary)
-                    }
-                }
                 Text(link?.problem ?? words.warning)
                     .font(.footnote)
                     .foregroundStyle(Color.inkSecondary)

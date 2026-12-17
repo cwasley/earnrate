@@ -105,7 +105,8 @@ struct WhoPaysView: View {
                 if let text, previewing {
                     linkPreview(text)
                 } else if let text, sharing, model.hasCards {
-                    WhoPaysShareSections(text: text, showCode: guest.showCode, showPartner: { showingPartner = true }) {
+                    WhoPaysShareSections(text: text, cards: model.walletCards.count, showCode: guest.showCode,
+                                         showPartner: { showingPartner = true }) {
                         sharing = false
                         picking = .theirs
                     }

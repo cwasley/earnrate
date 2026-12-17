@@ -505,7 +505,9 @@ struct BillRequest: Equatable {
                 openForScreenshot(screen)
                 // The trip page and the Plans with no cards are shot without
                 // the welcome over them.
-                if screen.hasPrefix("travel") || screen == "next:plans" || screen == "wallet:plans" { welcome = false }
+                if screen.hasPrefix("travel") || screen.hasPrefix("answer:") || screen == "next:plans" || screen == "wallet:plans" {
+                    welcome = false
+                }
             }
             if let id = UserDefaults.standard.string(forKey: "EarnrateOfferWatchTest") {
                 Task { await debugOfferWatch(id, engine) }
