@@ -12855,6 +12855,7 @@ import {
   rules as easyRules,
   type EasyModeScreen,
 } from './easy-mode.ts'
+import { easyWidget as easyWidgetRows, type EasyWidget } from './easy-widget.ts'
 
 export type EasyRule = { purchase: string; card: string; art: CardArt }
 export type EasyLine = { label: string; value: string }
@@ -13313,6 +13314,29 @@ function easyMappingOf(raw: unknown): EasyMapping | null {
   return exception ? { defaultId, exception } : { defaultId }
 }
 
+// Easy mode's part of one widget sheet, for the rows `labels` names,
+// through `until`. Not yet written to the widgets' file: the app's debug
+// screens and the tests draw it from fixtures.
+export type EasyWidgetField = EasyWidget<CardArt>
+
+export function easyWidget(request: {
+  accepted?: unknown
+  labels?: unknown
+  until?: unknown
+}): EasyWidgetField | null {
+  const mapping = easyMappingOf(request.accepted)
+  const labels = z.array(z.string()).safeParse(request.labels)
+  const until = IsoDate.safeParse(request.until)
+  if (!mapping || !labels.success || !until.success) return null
+  const c = loaded()
+  const { shortName } = names()
+  return easyWidgetRows(c, mapping, labels.data, until.data, (id) => ({
+    name: shortName(id),
+    short: narrowName(c, id),
+    art: artOf(id),
+  }))
+}
+
 // Each call takes one JSON request and answers with JSON.
 const call =
   (f: (request: never) => unknown) =>
@@ -13413,6 +13437,7 @@ const engine = {
   walletScore: call(walletScore),
   easyModeScreen: call(easyModeScreen),
   easyWallet: call(easyWallet),
+  easyWidget: call(easyWidget),
 }
 
 ;(globalThis as { earnrate?: typeof engine }).earnrate = engine

@@ -15,6 +15,7 @@ import {
   cards,
   easyModeScreen,
   easyWallet,
+  easyWidget,
   cardSettings,
   compareCards,
   comparePicker,
@@ -54,6 +55,7 @@ import {
   loadPlaceWords,
   loadWallet,
 } from '../src/data/load.ts'
+import { EVERYDAY_PURCHASES } from '../src/engine/cheat-sheet.ts'
 import { LIFE_EVENTS } from '../src/engine/life-events.ts'
 import { addDays } from '../src/engine/periods.ts'
 import type { Catalog } from '../src/schema/catalog.ts'
@@ -478,6 +480,14 @@ export function screens(wallet: Wallets[string]): [string, unknown][] {
       shown.push([
         `${where}, wallet with rules on`,
         easyWallet({ wallet, accepted: easy.mapping }),
+      ])
+      shown.push([
+        `${where}, widget`,
+        easyWidget({
+          accepted: easy.mapping,
+          labels: EVERYDAY_PURCHASES.map((p) => p.label),
+          until: today,
+        }),
       ])
       shown.push([
         `${where}, saved rules`,

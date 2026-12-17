@@ -2780,7 +2780,12 @@ struct BillRequest: Equatable {
                 tab = .store
                 storePath = [.answer(query)]
             }
-        case .link(.sheet):
+        case .link(.easy) where hasCards && easy.choice != nil:
+            // The rules as they are now; with Easy mode off since the
+            // widget last drew, the tap lands on the sheet below.
+            tab = .wallet
+            setWalletPath([.easyMode])
+        case .link(.sheet), .link(.easy):
             if hasCards {
                 tab = .wallet
                 setWalletPath([])

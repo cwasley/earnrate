@@ -29,6 +29,9 @@ nonisolated struct WidgetSnapshot: Codable {
         let quarter: String
         let scope: String
         let rows: [Row]
+        // Easy mode's cards for this sheet's purchases. Absent, the widget
+        // shows the sheet as always.
+        var easy: EasyField? = nil
 
         // A Lock Screen widget keeps the label it was set to, so a renamed
         // row is found by its new label; when even that is gone (or nothing
@@ -42,6 +45,74 @@ nonisolated struct WidgetSnapshot: Codable {
             }
             return rows.first
         }
+
+        // What a purchase widget shows with Easy mode on, on `day`: the
+        // saved rules' card for the label it was set to (or the label it
+        // was renamed to), else the prompt to open the app. Never another
+        // row's card. Nil when Easy mode isn't on.
+        func easyPick(for label: String?, on day: String) -> EasyPick? {
+            guard let easy else { return nil }
+            guard case .shown(let shown) = easy else { return .prompt(EasyPick.fallback) }
+            let prompt = EasyPick.prompt(.init(text: shown.prompt, short: shown.promptShort))
+            guard day <= shown.until, var asked = label else { return prompt }
+            for _ in 0...WidgetSnapshot.renamedRows.count {
+                if let row = shown.rows.first(where: { $0.label == asked }) { return .card(row, mode: shown.mode) }
+                guard let next = WidgetSnapshot.renamedRows[asked] else { break }
+                asked = next
+            }
+            return prompt
+        }
+    }
+
+    // Easy mode beside one sheet (the engine's `easyWidget`). Read
+    // leniently: a field this build can't read, or of a newer version, shows
+    // the prompt and never costs the sheet.
+    struct Easy: Codable, Hashable {
+        static let version = 1
+
+        struct Row: Codable, Hashable {
+            let label: String
+            let name: String
+            let short: String
+            let art: CardArt?
+        }
+
+        let version: Int
+        let until: String
+        let mode: String
+        let prompt: String
+        let promptShort: String
+        let rows: [Row]
+    }
+
+    enum EasyField: Codable, Hashable {
+        case shown(Easy)
+        case unreadable
+
+        init(from decoder: Decoder) throws {
+            if let easy = try? Easy(from: decoder), easy.version == Easy.version {
+                self = .shown(easy)
+            } else {
+                self = .unreadable
+            }
+        }
+
+        func encode(to encoder: Encoder) throws {
+            if case .shown(let easy) = self { try easy.encode(to: encoder) }
+        }
+    }
+
+    enum EasyPick: Hashable {
+        struct Prompt: Hashable {
+            let text: String
+            let short: String
+        }
+
+        // Only for a field this build can't read, which has no words of its own.
+        static let fallback = Prompt(text: "Open earnrate", short: "Open earnrate")
+
+        case card(Easy.Row, mode: String)
+        case prompt(Prompt)
     }
 
     // Cheat sheet rows renamed since a widget could be set to them, old
@@ -97,11 +168,12 @@ nonisolated enum SharedSheet {
     }
 }
 
-// Links into the app from its widgets: a purchase's answer, or the cheat
-// sheet itself.
+// Links into the app from its widgets: a purchase's answer, the cheat
+// sheet itself, or Easy mode's saved rules. No link carries a card or rule.
 nonisolated enum AppLink: Equatable {
     case answer(String)
     case sheet
+    case easy
 
     private static let scheme = "earnrate"
 
@@ -114,6 +186,8 @@ nonisolated enum AppLink: Equatable {
             parts.queryItems = [URLQueryItem(name: "q", value: query)]
         case .sheet:
             parts.host = "sheet"
+        case .easy:
+            parts.host = "easy"
         }
         return parts.url ?? URL(string: "\(Self.scheme)://sheet")!
     }
@@ -126,6 +200,8 @@ nonisolated enum AppLink: Equatable {
             self = .answer(query)
         case "sheet":
             self = .sheet
+        case "easy":
+            self = .easy
         default:
             return nil
         }

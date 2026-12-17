@@ -26,6 +26,7 @@ enum EasyModeStoreChecks {
         try await store()
         try await replacements(engine)
         try await answers(engine)
+        try await widgetFixtures(engine)
     }
 
     @MainActor private static func store() async throws {
@@ -235,6 +236,58 @@ enum EasyModeStoreChecks {
         _ = try await call(engine, ["spending": ["Groceries": 800]])
         let catalogWarm = began.duration(to: clock.now)
         print("easy held cold \(heldCold) warm \(heldWarm); catalog \(batches) batches cold \(catalogCold) warm \(catalogWarm)")
+    }
+
+    // The widgets' file with and without Easy mode beside a sheet, as the
+    // widget extension reads it: old files, a newer version and a damaged
+    // field keep the sheet; only the label a widget was set to (or renamed
+    // to) shows a card.
+    private static func widgetFixtures(_ engine: Engine) async throws {
+        let wallet: [String: Any] = ["version": 1, "cards": [["id": "citi-double-cash"], ["id": "amex-blue-cash-preferred"]]]
+        let ask = { (name: String, fields: [String: Any]) async throws -> Any in
+            let request = String(decoding: try JSONSerialization.data(withJSONObject: fields), as: UTF8.self)
+            return try JSONSerialization.jsonObject(with: try await engine.call(name, request), options: .fragmentsAllowed)
+        }
+        guard var plain = try await ask("widgets", ["wallet": wallet, "today": today]) as? [String: Any],
+              var sheets = plain["sheets"] as? [[String: Any]], var first = sheets.first,
+              let rows = first["rows"] as? [[String: Any]], let until = first["until"] as? String
+        else { preconditionFailure("no widget sheet for two cards") }
+        precondition(first["easy"] == nil, "the widgets' file has Easy mode before its producer")
+        let decode = { (object: Any) throws -> WidgetSnapshot in
+            try JSONDecoder().decode(WidgetSnapshot.self, from: try JSONSerialization.data(withJSONObject: object))
+        }
+        let old = try decode(plain)
+        precondition(old.sheets.first?.easyPick(for: "Groceries", on: today) == nil, "an old file read as Easy mode")
+        precondition(old.sheets.first?.row(for: "Groceries")?.label == "Groceries")
+
+        let easy = try await ask("easyWidget", ["accepted": mapping.fields, "labels": rows.compactMap { $0["label"] }, "until": until])
+        let withEasy = { (field: Any) throws -> WidgetSnapshot.Sheet? in
+            first["easy"] = field
+            sheets[0] = first
+            plain["sheets"] = sheets
+            return try decode(plain).sheets.first
+        }
+        guard let sheet = try withEasy(easy) else { preconditionFailure("Easy mode cost the sheet") }
+        guard case .card(let groceries, let mode) = sheet.easyPick(for: "Groceries", on: today) else {
+            preconditionFailure("the exception's purchase showed no card")
+        }
+        precondition(groceries.name.contains("Blue Cash") && !mode.isEmpty)
+        guard case .card(let travel, _) = sheet.easyPick(for: "Travel", on: today), travel.label == "Flights & travel" else {
+            preconditionFailure("a renamed label wasn't followed")
+        }
+        for (label, day) in [("Abroad", today), (nil, today), ("Groceries", "2099-01-01"), ("Not a row", today)] {
+            guard case .prompt(let prompt) = sheet.easyPick(for: label, on: day), !prompt.text.isEmpty else {
+                preconditionFailure("\(label ?? "no label") on \(day) showed a card")
+            }
+        }
+        var newer = easy as? [String: Any] ?? [:]
+        newer["version"] = 2
+        for field in [newer, 5, ["rows": "x"]] as [Any] {
+            guard let kept = try withEasy(field), kept.rows.count == rows.count,
+                  case .prompt = kept.easyPick(for: "Groceries", on: today)
+            else { preconditionFailure("an unreadable Easy field showed a card or lost the sheet: \(field)") }
+        }
+        precondition(AppLink(AppLink.easy.url) == .easy && AppLink(URL(string: "earnrate://easy?card=amex-gold")!) == .easy)
     }
 }
 #endif
