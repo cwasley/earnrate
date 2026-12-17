@@ -37,6 +37,11 @@ enum SpendStoreChecks {
         let manager = FileManager.default
         let root = manager.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
         defer { try? manager.removeItem(at: root) }
+        let walletFile = WalletFile(directory: root)
+        try walletFile.save(Data("{".utf8))
+        try await rejects(.corrupt) { _ = try walletFile.read() }
+        try walletFile.clear()
+
         let engine = try Engine(catalog: Engine.resource("catalog", "json"))
         let files = SpendFiles(directory: root)
         let store = SpendStore(files: files, engine: engine, unlocked: { true })

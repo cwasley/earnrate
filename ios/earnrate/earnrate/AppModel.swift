@@ -3193,13 +3193,18 @@ struct WalletFile {
     func load() -> Data? { try? Data(contentsOf: url) }
 
     func read() throws -> Data? {
+        let data: Data
         do {
-            let data = try Data(contentsOf: url)
-            guard try JSONSerialization.jsonObject(with: data) is [String: Any] else { throw SpendFailure.corrupt }
-            return data
+            data = try Data(contentsOf: url)
         } catch CocoaError.fileReadNoSuchFile {
             return nil
+        } catch CocoaError.fileReadNoPermission {
+            throw SpendFailure.locked
+        } catch {
+            throw SpendFailure.failed
         }
+        guard (try? JSONSerialization.jsonObject(with: data)) is [String: Any] else { throw SpendFailure.corrupt }
+        return data
     }
 
     func save(_ data: Data) throws {
