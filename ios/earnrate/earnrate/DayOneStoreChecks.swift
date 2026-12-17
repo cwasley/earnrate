@@ -32,6 +32,9 @@ enum DayOneStoreChecks {
         precondition(moved.draft.opened == "2026-08-01" && moved.fillBy, "a new opening day kept the offer's old spend-by day")
         let own = DayOneOfferView.pick("2026-12-01", opened: false, draft: moved.draft, offerBy: "2026-10-01", fillBy: true)
         precondition(own.draft.by == "2026-12-01" && !own.fillBy, "a spend-by day picked by hand would be replaced")
+
+        precondition(AddCardsFlow.batch(["amex-gold"], held: ["citi-double-cash", "amex-gold", "chase-freedom-unlimited"], before: ["citi-double-cash"])
+            == ["amex-gold", "chase-freedom-unlimited"], "a card still saving at Done was left out of the batch")
     }
 
     @MainActor private static func store() async throws {

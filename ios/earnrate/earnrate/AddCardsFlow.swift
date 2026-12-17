@@ -91,12 +91,12 @@ struct AddCardsFlow: View {
             for _ in 0..<100 where model.savingCredits > 0 {
                 try? await Task.sleep(for: .milliseconds(50))
             }
-            let held = Set(model.walletCards.map(\.id))
+            let batch = Self.batch(added, held: model.walletCards.map(\.id), before: before)
             let invitation = invite && !model.addingCardsInPlace
-                ? await model.dayOneInvitation(added.filter { held.contains($0) && !before.contains($0) })
+                ? await model.dayOneInvitation(batch)
                 : nil
             guard model.sheetCloses == closes else { return }
-            await land(added, before, unanswered, credits: invitation == nil)
+            await land(batch, before, unanswered, credits: invitation == nil)
             dismiss()
             guard let invitation else { return }
             let routes = model.routes
@@ -135,8 +135,7 @@ struct AddCardsFlow: View {
                 try? await Task.sleep(for: .milliseconds(50))
             }
             guard model.tab == tab, model.sheetCloses == closes else { return }
-            let held = model.walletCards.map(\.id).filter { !before.contains($0) }
-            let now = added.filter(held.contains) + held.filter { !added.contains($0) }
+            let now = Self.batch(added, held: model.walletCards.map(\.id), before: before)
             guard !now.isEmpty else { return }
             await land(now, before, unanswered)
         }
@@ -157,6 +156,13 @@ struct AddCardsFlow: View {
         }
         model.tab = .wallet
         if let landing = landing(added, before, unanswered, credits: credits) { model.walletPath = landing }
+    }
+
+    // The cards this sheet added, once every save has ended: a card still
+    // saving at Done or a swipe isn't in `added` yet.
+    static func batch(_ added: [String], held: [String], before: Set<String>) -> [String] {
+        let new = held.filter { !before.contains($0) }
+        return added.filter(new.contains) + new.filter { !added.contains($0) }
     }
 
     private func creditsToAnswer(_ ids: [String]) async -> [String] {
