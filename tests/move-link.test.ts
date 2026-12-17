@@ -606,6 +606,7 @@ describe("the app's Universal Links file", () => {
       { '/': '/compare/?*' },
       { '/': '/sheet', '#': 's=*' },
       { '/': '/move' },
+      { '/': '/who-pays', '#': 'p=*' },
     ])
     for (const [p, fragment] of [
       ['/best/costco', ''],
@@ -614,6 +615,7 @@ describe("the app's Universal Links file", () => {
       ['/compare/amex-gold-vs-chase-sapphire-preferred', ''],
       ['/sheet', 's=1/2026-11-12/abcd'],
       ['/move', 'm=1/2026-11-22/abcd'],
+      ['/who-pays', 'p=1/ocsm.zh6r'],
     ] as const) {
       expect(opens(p, fragment), p).toBe(true)
       expect(at(p, fragment).kind, p).not.toBe('none')
@@ -639,6 +641,16 @@ describe("the app's Universal Links file", () => {
       expect(opens(p), p).toBe(false)
     expect(opens('/sheet')).toBe(false)
     expect(opens('/compare/amex-gold-vs-chase-sapphire-preferred')).toBe(true)
+  })
+
+  test('opens Who pays? only with its cards, and a bad list still reaches the app safely', () => {
+    expect(opens('/who-pays')).toBe(false)
+    expect(opens('/who-pays', 's=1/abcd')).toBe(false)
+    expect(opens('/who-pays/', 'p=1/abcd')).toBe(false)
+    expect(opens('/who-pays.html', 'p=1/abcd')).toBe(false)
+    for (const fragment of ['p=1/zzzz', 'p=2/abcd', 'p=1/abcd.abcd', 'p=x'])
+      expect(at('/who-pays', fragment)).toEqual({ kind: 'who-pays', fragment })
+    expect(at('/who-pays', '')).toEqual({ kind: 'none' })
   })
 
   test('is served as JSON, and /move with a policy that lets nothing leave', () => {
