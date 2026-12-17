@@ -1,0 +1,298 @@
+import { expect, test } from 'vitest'
+import { answer, lockPick, useCatalog } from '../ios/engine/entry.ts'
+import { LOCK_LINE_MAX } from '../ios/engine/lock-pick.ts'
+import { loadCatalog, loadWallet } from '../src/data/load.ts'
+import type { Catalog } from '../src/schema/catalog.ts'
+import { EXAMPLE_WALLET } from './helpers.ts'
+
+const catalog = await loadCatalog()
+useCatalog(catalog)
+const nine = await loadWallet(EXAMPLE_WALLET)
+const TODAY = '2026-12-06'
+const GOLD = {
+  cards: [
+    { id: 'amex-gold', enrolled: ['dunkin'] },
+    { id: 'citi-double-cash' },
+  ],
+}
+
+const at = (query: string, wallet: unknown, extra: object = {}) =>
+  lockPick({ query, wallet, today: TODAY, ...extra })
+const shown = (query: string, wallet: unknown, extra: object = {}) => {
+  const { pick } = at(query, wallet, extra)
+  return pick && [pick.name, pick.line, pick.limit]
+}
+const withCatalog = <T>(next: Catalog, run: () => T): T => {
+  useCatalog(next)
+  try {
+    return run()
+  } finally {
+    useCatalog(catalog)
+  }
+}
+
+test('golden: Amex Gold and Citi Double Cash at four stops', () => {
+  expect(shown('Dunkin', GOLD)).toEqual([
+    'Amex Gold',
+    "Dunkin' credit: up to $7 this month",
+    'It earns 4% on the purchase too, as much as any of your cards here.',
+  ])
+  expect(
+    shown('Dunkin', {
+      cards: [
+        {
+          id: 'amex-gold',
+          enrolled: ['dunkin'],
+          credit_usage: { dunkin: { period: '2026-12', used: 3 } },
+        },
+        { id: 'citi-double-cash' },
+      ],
+    })?.[1],
+  ).toBe("Dunkin' credit: $4 left this month")
+  expect(shown('Whole Foods Market', GOLD)).toEqual([
+    'Amex Gold',
+    '4x Amex Membership Rewards',
+    'Up to $25,000 of spending a calendar year.',
+  ])
+  expect(shown('Target', GOLD)).toEqual([
+    'Citi Double Cash',
+    '2% cash back',
+    null,
+  ])
+  expect(at('Dunkin', GOLD).pick?.keys).toEqual({
+    day: TODAY,
+    merchantId: 'dunkin',
+    cardId: 'amex-gold',
+    ruleId: 'restaurants',
+    creditId: 'dunkin',
+    capId: null,
+    period: '2026-12',
+    until: '2026-12-31',
+  })
+})
+
+test('a cap names the spending left only from usage recorded for this period', () => {
+  const bcp = (usage?: Record<string, { period: string; spent: number }>) => ({
+    cards: [
+      {
+        id: 'amex-blue-cash-preferred',
+        ...(usage ? { cap_usage: usage } : {}),
+      },
+      { id: 'citi-double-cash' },
+    ],
+  })
+  const general = [
+    'Amex Blue Cash Preferred',
+    '6% cash back',
+    'Up to $6,000 of spending a calendar year.',
+  ]
+  expect(shown('Whole Foods Market', bcp())).toEqual(general)
+  expect(
+    shown(
+      'Whole Foods Market',
+      bcp({ 'us-supermarkets': { period: '2025', spent: 5920 } }),
+    ),
+  ).toEqual(general)
+  const partial = at(
+    'Whole Foods Market',
+    bcp({ 'us-supermarkets': { period: '2026', spent: 5920 } }),
+  ).pick
+  expect(partial?.limit).toBe('$80 more spending earns this rate this year.')
+  expect(partial?.keys).toMatchObject({
+    capId: 'us-supermarkets',
+    period: '2026',
+    ruleId: 'us-supermarkets',
+  })
+  expect(
+    shown(
+      'Whole Foods Market',
+      bcp({ 'us-supermarkets': { period: '2026', spent: 6000 } }),
+    ),
+  ).toEqual(['Citi Double Cash', '2% cash back', null])
+})
+
+test('a shared cap counts what every rule on it spent', () => {
+  const wallet = {
+    cards: [
+      {
+        id: 'usbank-cash-plus',
+        chosen: {
+          period: '2026-Q4',
+          picks: {
+            'five-percent': ['department-stores', 'electronics-stores'],
+          },
+        },
+        cap_usage: {
+          'five-percent-combined': { period: '2026-Q4', spent: 1900 },
+        },
+      },
+      { id: 'citi-double-cash' },
+    ],
+  }
+  for (const store of ['Best Buy', "Macy's"]) {
+    const { pick } = at(store, wallet)
+    expect(pick?.cardId, store).toBe('usbank-cash-plus')
+    expect(pick?.limit, store).toBe(
+      '$100 more spending earns this rate this quarter.',
+    )
+    expect(pick?.keys.capId).toBe('five-percent-combined')
+  }
+})
+
+test('a credit shows only when enrolled, unused and not already said', () => {
+  const platinum = (extra: object) => ({
+    cards: [{ id: 'citi-double-cash' }, { id: 'amex-platinum', ...extra }],
+  })
+  expect(shown('Lululemon', platinum({ enrolled: ['lululemon'] }))).toEqual([
+    'Amex Platinum',
+    'Lululemon credit: up to $75 this quarter',
+    "Once it's used up, Citi Double Cash earns 2%.",
+  ])
+  expect(
+    shown(
+      'Lululemon',
+      platinum({
+        enrolled: ['lululemon'],
+        credit_usage: { lululemon: { period: '2026-Q4', used: 50 } },
+      }),
+    )?.[1],
+  ).toBe('Lululemon credit: $25 left this quarter')
+  expect(
+    shown(
+      'Lululemon',
+      platinum({
+        enrolled: ['lululemon'],
+        credit_usage: { lululemon: { period: '2026-Q4', used: 75 } },
+      }),
+    ),
+  ).toEqual(['Citi Double Cash', '2% cash back', null])
+  expect(
+    shown('Lululemon', platinum({ skipped_credits: ['lululemon'] })),
+  ).toEqual(['Citi Double Cash', '2% cash back', null])
+  expect(at('Lululemon', platinum({})).withheld).toBe('condition')
+  expect(
+    at('Lululemon', platinum({ enrolled: ['lululemon'] }), {
+      creditSaid: true,
+    }),
+  ).toEqual({ pick: null, withheld: 'credit' })
+})
+
+test('a credit with a minimum purchase never leads the pick', () => {
+  const minimum = {
+    ...catalog,
+    cards: catalog.cards.map((card) =>
+      card.id === 'amex-gold'
+        ? {
+            ...card,
+            credits: card.credits.map((c) =>
+              c.id === 'dunkin' ? { ...c, min_amount: 10 } : c,
+            ),
+          }
+        : card,
+    ),
+  }
+  const pick = withCatalog(minimum, () => at('Dunkin', GOLD).pick)
+  expect(pick).toMatchObject({
+    cardId: 'amex-gold',
+    line: '4x Amex Membership Rewards',
+    keys: { creditId: null },
+  })
+})
+
+test('unsafe stops are withheld', () => {
+  expect(at('Dunkin', GOLD, { abroad: true }).withheld).toBe('abroad')
+  expect(at('Lulu', GOLD).withheld).toBe('not-named')
+  expect(at('Target Optical', GOLD).withheld).toBe('not-named')
+  expect(at('restaurants', GOLD).withheld).toBe('not-named')
+  expect(at("Joe's Diner", GOLD).withheld).toBe('not-named')
+  expect(at('Target', GOLD, { merchantId: 'walmart' }).withheld).toBe(
+    'not-named',
+  )
+  expect(
+    at('Target Optical', GOLD, { merchantId: 'target' }).pick?.cardId,
+  ).toBe('citi-double-cash')
+  expect(at('Amazon', nine).withheld).toBe('not-named')
+  expect(at('Costco', GOLD).withheld).toBe('no-pick')
+  expect(at('Uber', nine).withheld).toBe('condition')
+  expect(at('Hertz', nine).withheld).toBe('condition')
+  expect(
+    at('Whole Foods Market', {
+      cards: [
+        {
+          id: 'chase-sapphire-preferred',
+          bonus: { opened: '2026-11-16', spent: 0 },
+        },
+        { id: 'amex-blue-cash-preferred' },
+      ],
+    }).withheld,
+  ).toBe('bonus')
+  expect(
+    at('Target', { cards: [{ id: 'capital-one-rei-co-op-mastercard' }] })
+      .withheld,
+  ).toBe('no-pick')
+  for (const wallet of [
+    null,
+    { cards: [] },
+    { cards: [{ id: 'unknown-card' }] },
+  ])
+    expect(at('Target', wallet)).toEqual({ pick: null, withheld: 'wallet' })
+})
+
+test('two saved cards with the same name are never told apart by name', () => {
+  const twin = {
+    ...catalog,
+    cards: catalog.cards.map((card) =>
+      card.id === 'citi-double-cash'
+        ? { ...card, name: 'American Express Gold Card' }
+        : card,
+    ),
+  }
+  expect(withCatalog(twin, () => at('Whole Foods Market', GOLD).withheld)).toBe(
+    'name',
+  )
+})
+
+test("every pick is the person's own answer, in short lines with no minus", () => {
+  const wallets = [
+    GOLD,
+    nine,
+    {
+      cards: [
+        { id: 'chase-freedom-flex', activated: ['q4-2026-dining'] },
+        { id: 'capital-one-savor' },
+        { id: 'wells-fargo-active-cash' },
+      ],
+    },
+  ]
+  const stores = [
+    'Whole Foods Market',
+    'Trader Joes',
+    'Starbucks',
+    'Chipotle',
+    'Shell',
+    'CVS',
+    'Walgreens',
+    'Target',
+    'Costco',
+    'Best Buy',
+    'Home Depot',
+    'Dunkin',
+    'Lululemon',
+  ]
+  let picks = 0
+  for (const wallet of wallets)
+    for (const store of stores) {
+      const { pick } = at(store, wallet)
+      if (!pick) continue
+      picks += 1
+      expect(pick.cardId, store).toBe(
+        answer({ query: store, wallet, today: TODAY, whole: true }).pick
+          ?.cardId,
+      )
+      for (const line of [pick.line, pick.limit ?? '']) {
+        expect(line.length).toBeLessThanOrEqual(LOCK_LINE_MAX)
+        expect(line).not.toMatch(/[-−]\$?\d/)
+      }
+    }
+  expect(picks).toBeGreaterThan(25)
+})

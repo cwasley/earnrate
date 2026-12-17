@@ -1,0 +1,241 @@
+// The Lock Screen's pick for one named U.S. store: the person's own
+// answer there, cut down to the store, card and one rule or limit, or
+// nothing when any of it can't be shown for sure. Node-free, like the rest
+// of the iPhone engine.
+import { EPSILON } from '../../src/engine/compare.ts'
+import { evaluateCard, purchaseContext } from '../../src/engine/evaluate.ts'
+import { periodKey } from '../../src/engine/periods.ts'
+import {
+  CAP_PERIODS,
+  creditCalled,
+  creditLeft,
+  CREDIT_THIS_PERIOD,
+  earnText,
+  money,
+  shortDate,
+} from '../../src/engine/text.ts'
+import type { Recommendation } from '../../src/engine/types.ts'
+import type { Catalog } from '../../src/schema/catalog.ts'
+import type { Wallet } from '../../src/schema/wallet.ts'
+
+// What the arrival decided, by ids: the card it would name, and the credit
+// it would lead with. Never a card's name.
+export type LockCandidate = {
+  merchantId: string
+  cardId: string
+  credit: { creditId: string; period: string } | null
+  pct: number | null // what the card earns there, for a pick by rate
+}
+
+export type LockPick = {
+  store: string
+  cardId: string
+  name: string
+  line: string // "6% cash back", "Lululemon credit: $25 left this quarter"
+  limit: string | null // a cap, what follows a credit, or when the rate ends
+  // What the pick was checked against: a later look that differs makes it
+  // stale.
+  keys: {
+    day: string
+    merchantId: string
+    cardId: string
+    ruleId: string | null
+    creditId: string | null
+    capId: string | null
+    period: string | null
+    until: string | null // the credit's period or the rate's last day
+  }
+}
+
+export type LockWithheld =
+  | 'wallet'
+  | 'abroad'
+  | 'not-named'
+  | 'unsure'
+  | 'no-pick'
+  | 'bonus'
+  | 'disagrees'
+  | 'unavailable'
+  | 'condition'
+  | 'credit'
+  | 'cap'
+  | 'name'
+  | 'too-long'
+
+export type LockPickResult =
+  { pick: LockPick; withheld: null } | { pick: null; withheld: LockWithheld }
+
+// A line longer than this won't fit beside the card on the Lock Screen.
+export const LOCK_LINE_MAX = 80
+
+const withheld = (why: LockWithheld): LockPickResult => ({
+  pick: null,
+  withheld: why,
+})
+
+export function lockPickFor(input: {
+  catalog: Catalog
+  wallet: Wallet
+  day: string
+  country: string
+  candidate: LockCandidate
+  rec: Recommendation // the person's own answer at the store
+  shortName: (cardId: string) => string
+  // The credit was already said there this period: the pick would have to
+  // name another card than the answer does.
+  creditSaid?: boolean
+}): LockPickResult {
+  const { catalog, wallet, day, country, candidate, rec } = input
+  const { merchant, decision } = rec
+  if (country !== 'US' || merchant.place?.abroad) return withheld('abroad')
+  if (
+    (merchant.source !== 'seed' && merchant.source !== 'override') ||
+    merchant.merchantId === null ||
+    merchant.channel === 'online'
+  )
+    return withheld('not-named')
+  if (merchant.merchantId !== candidate.merchantId) return withheld('disagrees')
+  if (!decision || rec.noneSpendable !== undefined) return withheld('no-pick')
+  if (decision.confidence !== 'high') return withheld('unsure')
+  if (rec.bonus) return withheld('bonus')
+  if (
+    rec.taxNet ||
+    rec.categoryNote ||
+    rec.balance ||
+    rec.protections.length > 0 ||
+    rec.perks.length > 0 ||
+    rec.ifEnrolled.length > 0 ||
+    rec.warnings.length > 0
+  )
+    return withheld('condition')
+  const winner = rec.ranked.find((r) => r.cardId === decision.cardId)
+  const card = catalog.cards.find((c) => c.id === decision.cardId)
+  const held = wallet.cards.find((h) => h.id === decision.cardId)
+  if (!winner || !card || !held || winner.cardId !== candidate.cardId)
+    return withheld('disagrees')
+  if (
+    winner.brandOnly ||
+    winner.through ||
+    winner.reminder ||
+    winner.milestoneBonus
+  )
+    return withheld('unavailable')
+  const name = input.shortName(card.id)
+  if (
+    wallet.cards.some((h) => h.id !== card.id && input.shortName(h.id) === name)
+  )
+    return withheld('name')
+  const rule = card.rules.find((r) => r.id === winner.matchedRule)
+  if (winner.matchedRule !== null && !rule) return withheld('disagrees')
+  if (
+    rule?.min_amount !== undefined ||
+    (rule?.channel !== undefined &&
+      rule.channel !== 'any' &&
+      rule.channel !== 'in_store')
+  )
+    return withheld('condition')
+
+  const base = {
+    day,
+    merchantId: merchant.merchantId,
+    cardId: card.id,
+    ruleId: winner.matchedRule,
+  }
+  const fits = (pick: LockPick): LockPickResult =>
+    pick.line.length > LOCK_LINE_MAX ||
+    (pick.limit?.length ?? 0) > LOCK_LINE_MAX
+      ? withheld('too-long')
+      : { pick, withheld: null }
+
+  const lead = rec.creditLead
+  if (lead) {
+    const credit = winner.credit
+    const terms = card.credits.find((c) => c.id === lead.creditId)
+    const period =
+      terms && periodKey(terms.period, day, held.anniversary ?? null)
+    if (
+      input.creditSaid === true ||
+      lead.cardId !== card.id ||
+      !credit ||
+      !terms ||
+      credit.id !== lead.creditId ||
+      !credit.enrolled ||
+      credit.assumedUsed ||
+      credit.from !== null ||
+      credit.until === null ||
+      !period ||
+      lead.left <= 0 ||
+      candidate.credit?.creditId !== lead.creditId ||
+      candidate.credit.period !== period
+    )
+      return withheld('credit')
+    const recorded = held.credit_usage?.[lead.creditId]?.period === period
+    return fits({
+      store: merchant.resolvedName,
+      cardId: card.id,
+      name,
+      line: `${creditCalled(credit)}: ${
+        recorded
+          ? creditLeft(lead.left, credit.period)
+          : `up to ${money(lead.left)} ${CREDIT_THIS_PERIOD[credit.period]}`
+      }`,
+      limit: lead.after,
+      keys: {
+        ...base,
+        creditId: lead.creditId,
+        capId: null,
+        period,
+        until: credit.until,
+      },
+    })
+  }
+  if (candidate.credit !== null) return withheld('credit')
+  if (
+    candidate.pct === null ||
+    Math.abs(candidate.pct - winner.effectiveReturnPct) > EPSILON
+  )
+    return withheld('disagrees')
+
+  const ctx = purchaseContext(catalog, wallet, merchant, merchant.category, {
+    amount: null,
+    date: day,
+    country,
+    payment: null,
+  })
+  const { best } = evaluateCard(card, held, ctx, day)
+  if (
+    (best.rule?.id ?? null) !== winner.matchedRule ||
+    Math.abs(best.rate - winner.rate) > EPSILON
+  )
+    return withheld('disagrees')
+  const cap = best.cap
+  if (cap && (cap.period === null || cap.remaining <= 0)) return withheld('cap')
+  if (
+    winner.warnings.some(
+      (w) => !(cap && w.startsWith(`Only ${money(cap.remaining)} left`)),
+    )
+  )
+    return withheld('condition')
+  const tracked = cap !== null && held.cap_usage[cap.key]?.period === cap.period
+  const limit = cap
+    ? tracked
+      ? `${money(cap.remaining)} more spending earns this rate ${CREDIT_THIS_PERIOD[cap.cap.period]}.`
+      : `Up to ${money(cap.cap.amount)} of spending ${CAP_PERIODS[cap.cap.period]}.`
+    : rule?.valid_to
+      ? `Through ${shortDate(rule.valid_to)}.`
+      : null
+  return fits({
+    store: merchant.resolvedName,
+    cardId: card.id,
+    name,
+    line: earnText(catalog, winner.rate, winner.currency),
+    limit,
+    keys: {
+      ...base,
+      creditId: null,
+      capId: cap?.key ?? null,
+      period: cap?.period ?? null,
+      until: rule?.valid_to ?? null,
+    },
+  })
+}

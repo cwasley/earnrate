@@ -330,7 +330,13 @@ function hereRow(
   }
 }
 
-function namedExactly(catalog: Catalog, query: string, id: string): boolean {
+// The place's name is the store's own name or one of its aliases, not
+// just the start of it ("Target Optical" isn't Target).
+export function namedExactly(
+  catalog: Catalog,
+  query: string,
+  id: string,
+): boolean {
   const found = findMerchant(catalog, id)
   const asked = normalizeMerchantName(query)
   return (

@@ -44,6 +44,7 @@ import {
   whatChanged,
   widgets,
   watch,
+  lockPick,
   whoPaysForPurchase,
 } from '../ios/engine/entry.ts'
 import { whoPaysQuick } from '../ios/engine/who-pays.ts'
@@ -418,6 +419,12 @@ export function screens(wallet: Wallets[string]): [string, unknown][] {
       }),
     ],
     ['watch abroad', watch({ wallet, today, abroad: true })],
+    ...['Whole Foods Market', 'Dunkin', 'Lululemon', 'Shell'].map(
+      (query): [string, unknown] => [
+        `lock pick, ${query}`,
+        lockPick({ query, wallet, today }),
+      ],
+    ),
     ['reminders', reminders({ wallet, today })],
     [
       'wallet pass',

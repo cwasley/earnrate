@@ -590,6 +590,12 @@ import {
 import { savedBills, type SavedBill } from '../../site/bills/saved.ts'
 import { ratingDue } from './rating.ts'
 import {
+  lockPickFor,
+  type LockCandidate,
+  type LockPickResult,
+} from './lock-pick.ts'
+import {
+  namedExactly,
   watchCompact,
   watchPlaces,
   watchTables,
@@ -12932,6 +12938,7 @@ const engine = {
   widgets: call(widgets),
   bonusWidget: call(bonusWidget),
   watch: call(watch),
+  lockPick: call(lockPick),
   brief: call(brief),
   places: () => JSON.stringify(places()),
   nearby: call(nearby),
@@ -12999,6 +13006,116 @@ export function watch(request: {
     ...places,
     compact: watchCompact(table, places, abroad, now),
   }
+}
+
+// ---------------------------------------------------------------------------
+// Lock Screen pick
+
+// What an arrival at a store would name, by ids, from what the store nudge
+// works out: the saved card's credit there that's ready, else the best card
+// by rate.
+function arrivalCandidate(
+  c: Catalog,
+  wallet: Wallet,
+  merchant: string,
+  resolved: MerchantResolution,
+  today: string,
+): LockCandidate | null {
+  if (resolved.merchantId === null) return null
+  const held = walletCreditsAt(c, wallet, resolved, today, 'US')[0]
+  const { key, until, left } = held?.state ?? {}
+  if (held && key && until && left)
+    return {
+      merchantId: resolved.merchantId,
+      cardId: held.cardId,
+      credit: { creditId: held.state.credit.id, period: key },
+      pct: null,
+    }
+  const rec = recommend(
+    c,
+    wallet,
+    {
+      merchant,
+      amount: null,
+      channel: null,
+      date: today,
+      country: 'US',
+      payment: null,
+    },
+    resolved,
+    { today, credits: false },
+  )
+  const top = rec.decision
+  return top
+    ? {
+        merchantId: resolved.merchantId,
+        cardId: top.cardId,
+        credit: null,
+        pct: top.effectiveReturnPct,
+      }
+    : null
+}
+
+// The pick a running shopping trip shows on the Lock Screen at one named
+// U.S. store, checked against the person's own answer there; nothing yet
+// shows it.
+export function lockPick(request: {
+  query: string
+  merchantId?: string | null // the store the phone matched, when it knows
+  kind?: string | null
+  kindFrom?: PhonePurchaseRequest['kindFrom']
+  wallet?: unknown
+  today?: string
+  abroad?: boolean
+  creditSaid?: boolean
+}): LockPickResult {
+  const c = loaded()
+  const today = request.today ?? localToday()
+  const wallet = walletOf(request.wallet)
+  if (
+    wallet === null ||
+    wallet.cards.length === 0 ||
+    walletProblems(wallet, c).length > 0
+  )
+    return { pick: null, withheld: 'wallet' }
+  if (request.abroad === true) return { pick: null, withheld: 'abroad' }
+  const prepared = preparePhonePurchase(
+    c,
+    {
+      query: request.query,
+      kind: request.kind ?? null,
+      kindFrom: request.kindFrom ?? null,
+      whole: true,
+    },
+    today,
+  )
+  const id = prepared.resolved.merchantId
+  if (
+    id === null ||
+    (request.merchantId ?? id) !== id ||
+    (request.merchantId == null && !namedExactly(c, request.query, id))
+  )
+    return { pick: null, withheld: 'not-named' }
+  const candidate = arrivalCandidate(
+    c,
+    wallet,
+    request.query.trim(),
+    prepared.resolved,
+    today,
+  )
+  if (candidate === null) return { pick: null, withheld: 'no-pick' }
+  return lockPickFor({
+    catalog: c,
+    wallet,
+    day: today,
+    country: prepared.purchase.country,
+    candidate,
+    rec: personalRanking(c, wallet, prepared),
+    shortName: names().shortName,
+    ...(request.creditSaid === undefined
+      ? {}
+      : { creditSaid: request.creditSaid }),
+  })
 }
 
 // ---------------------------------------------------------------------------
