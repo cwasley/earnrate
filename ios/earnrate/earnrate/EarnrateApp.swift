@@ -62,6 +62,7 @@ enum Route: Hashable {
     case fullSheet // every row of the cheat sheet while Easy mode is on
     case mySpending
     case dayOne(String, preview: Bool) // a card's credits to set up, or a preview that saves nothing
+    case dayOneOffer(String, preview: Bool) // Day one's welcome bonus
 }
 
 struct RootView: View {
@@ -208,6 +209,7 @@ extension View {
             case .fullSheet: FullSheetView()
             case .mySpending: MySpendingView()
             case .dayOne(let id, let preview): DayOneView(id: id, preview: preview).id("dayone|\(id)|\(preview)")
+            case .dayOneOffer(let id, let preview): DayOneBonusView(id: id, preview: preview).id("dayoneoffer|\(id)|\(preview)")
             }
         }
     }

@@ -63,3 +63,35 @@ describe('the Day one screens', () => {
     )
   })
 })
+
+describe('the welcome bonus screens', () => {
+  test('the bonus row, settings and the debug route all reach the same offer', () => {
+    expect(swift('DayOneView.swift')).toContain(
+      'RowLink(value: .dayOneOffer(id, preview: preview))',
+    )
+    expect(swift('CardSettingsView.swift')).toContain(
+      'RowLink(value: .dayOneOffer(id, preview: false))',
+    )
+    expect(swift('EarnrateApp.swift')).toContain(
+      'case .dayOneOffer(let id, let preview): DayOneBonusView(id: id, preview: preview)',
+    )
+  })
+
+  test('Confirm and Enter open one editor, which saves once and asks before moving the deadline', () => {
+    const bonus = swift('DayOneBonusView.swift')
+    expect(bonus.match(/Button \{ editing = editor \}/g)).toHaveLength(2)
+    const editor = swift('DayOneOfferView.swift')
+    expect(editor.match(/model\.dayOneOfferSave\(/g)).toHaveLength(1)
+    expect(editor).toContain('if refused.confirm')
+    expect(editor).toContain('save(moveDeadline: true)')
+    expect(editor).toContain('savedBonus: start.savedBonus')
+  })
+
+  test('working the editor out again never writes', () => {
+    const editor = swift('DayOneOfferView.swift')
+    const rework = editor.slice(editor.indexOf('private func rework()'))
+    expect(rework.slice(0, rework.indexOf('\n    }\n'))).not.toContain(
+      'dayOneOfferSave',
+    )
+  })
+})

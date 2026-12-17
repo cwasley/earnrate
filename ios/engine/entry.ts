@@ -11,6 +11,7 @@ import {
 import { backfillSpending, foldSpending } from './spending-log.ts'
 import {
   DAY_ONE,
+  DAY_ONE_OFFER,
   dayOneCreditEdit,
   dayOneOffer as dayOneOfferOf,
   dayOneOfferSave as offerSaveOf,
@@ -4814,6 +4815,8 @@ export type CardSettings = {
     spent: number
     // What's left by when, a month, and whether it's on pace.
     pace: { text: string; behind: boolean } | null
+    // Opens Day one's offer editor, the same one as Confirm my offer.
+    edit: string
   } | null
   milestone: {
     title: string
@@ -4945,6 +4948,7 @@ export function cardSettings(request: {
               'The bonus deadline counts from the day you opened the account. Nothing is tracked until you save that day.',
             spentLabel: 'Spent toward it so far',
             spent: h.bonus?.spent ?? 0,
+            edit: DAY_ONE_OFFER.editorTitle,
             pace: (() => {
               const status = bonusStatus(c, wallet, h, today)
               if (status?.state === 'met' && status.spend !== null)

@@ -223,7 +223,7 @@ struct CardSettingsView: View {
             }
 
             if let bonus = s.bonus {
-                BonusSection(bonus: bonus, hasIntro: s.intro != nil, save: save)
+                BonusSection(id: id, bonus: bonus, hasIntro: s.intro != nil, save: save)
                     .id(SettingsFocus.bonus)
                     .surfaceRows()
                     .gapOnPixel(headed: true)
@@ -786,6 +786,7 @@ private struct DaySheet: View {
 // one saved already, or the one the calendar asks for when it's turned on.
 // Canceled, the switch stays off.
 private struct BonusSection: View {
+    let id: String
     let bonus: CardSettings.Bonus
     let hasIntro: Bool
     let save: ([String: Any]) -> Void
@@ -821,6 +822,11 @@ private struct BonusSection: View {
                     Text(pace.text)
                         .font(.subheadline)
                         .foregroundStyle(pace.behind ? AnyShapeStyle(Color.caution) : AnyShapeStyle(Color.inkSecondary))
+                }
+            }
+            if let edit = bonus.edit {
+                RowLink(value: .dayOneOffer(id, preview: false)) {
+                    Text(edit)
                 }
             }
         } header: {

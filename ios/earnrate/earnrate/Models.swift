@@ -1149,6 +1149,8 @@ struct CardSettings: Decodable {
         let spentLabel: String
         let spent: Double
         let pace: Pace?
+        // Day one's offer editor.
+        let edit: String?
     }
 
     struct Milestone: Decodable {

@@ -99,7 +99,7 @@ struct DayOneView: View {
 
             if let bonus = screen.bonus {
                 Section {
-                    BonusRow {
+                    RowLink(value: .dayOneOffer(id, preview: preview)) {
                         HStack(spacing: 12) {
                             mark(bonus.done)
                             VStack(alignment: .leading, spacing: 2) {
@@ -265,9 +265,3 @@ struct DayOneView: View {
     }
 }
 
-// Day one's welcome bonus row.
-private struct BonusRow<Label: View>: View {
-    @ViewBuilder let label: Label
-
-    var body: some View { label }
-}

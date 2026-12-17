@@ -565,7 +565,8 @@ struct BillRequest: Equatable {
     // `settings` (the wallet's settings),
     // `my-spending` (My spending, from the settings),
     // `card-settings:amex-gold#credits` (a saved card's settings, at a part),
-    // `day-one:amex-gold` (Day one; `#preview`, `#credit=<id>`),
+    // `day-one:amex-gold` (Day one; `#preview`, `#credit=<id>`, `#offer`
+    // its welcome bonus, `#editor` with My offer open),
     // `keep:amex-platinum` (a fee reminder's card page), `outside:Costco` (a widget tap
     // over the open Settings sheet, 3 seconds in) or
     // `brief:Whole Foods` (Siri's snippet for it), for screenshots and
@@ -746,11 +747,14 @@ struct BillRequest: Equatable {
             walletPath = [parts[1].hasSuffix("#offer") ? .offer(id) : .card(id)]
         case "day-one" where parts.count == 2:
             // `day-one:amex-gold` from its card page; `#preview` a preview
-            // that saves nothing; `#credit=resy` with that credit open.
+            // that saves nothing; `#credit=resy` with that credit open;
+            // `#offer` the welcome bonus; `#editor` with My offer open.
             let parts = parts[1].split(separator: "#").map(String.init)
             let id = parts[0]
             tab = .wallet
-            walletPath = [.card(id), .dayOne(id, preview: parts.contains("preview"))]
+            let preview = parts.contains("preview")
+            walletPath = [.card(id), .dayOne(id, preview: preview)]
+            if parts.contains("offer") || parts.contains("editor") { walletPath.append(.dayOneOffer(id, preview: preview)) }
         case "card-settings" where parts.count == 2:
             let id = parts[1].split(separator: "#", maxSplits: 1).map(String.init)
             tab = .wallet
