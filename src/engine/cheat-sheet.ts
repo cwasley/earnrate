@@ -21,7 +21,7 @@ import {
   membershipUpgradeText,
   rowMembership,
 } from './memberships.ts'
-import { namedStore, onlyNetworksText } from './text.ts'
+import { namedStore, onlyNetworksText, SHEET_SCOPE } from './text.ts'
 import { usableAt } from './evaluate.ts'
 import { namedByRule, siteBookings, siteReminder } from './travel-sites.ts'
 import { bonusStatus } from './bonus.ts'
@@ -347,7 +347,7 @@ export function sheetWording(
   return {
     sheet,
     rows,
-    subtitle: `${sheet.quarter} · Your cards · Rates only · excludes statement credits`,
+    subtitle: `${sheet.quarter} · Your cards · ${SHEET_SCOPE}`,
     bonus: [...answers].some(
       ([row, r]) => r.bonus && r.bonus.cardId !== row.cardId,
     )
