@@ -263,7 +263,7 @@ private struct WalletList: View {
 
             if let sheet = home.sheet {
                 Section {
-                    PocketCard(sheet: sheet, all: allSheet, open: { model.walletPath.append(.answer($0)) }, travel: { model.walletPath.append(.travel) }) {
+                    PocketCard(sheet: sheet, all: allSheet, open: { model.walletPath.append(.answer($0, personal: true)) }, travel: { model.walletPath.append(.travel) }) {
                         withAnimation(reduceMotion ? nil : .default) { allSheet.toggle() }
                     }
                         .listRowBackground(Color.clear)

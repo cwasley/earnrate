@@ -91,3 +91,13 @@ test('the wallet consumes each widget or reminder scroll once and honors cancell
     /guard !Task.isCancelled, route == model.routes else \{ return \}[^]*?withAnimation \{ proxy.scrollTo\(target,/,
   )
 })
+
+test('My wallet cheat sheet opens Your cards while store searches still default to Both', async () => {
+  const wallet = await readFile(path.join(SWIFT, 'WalletTab.swift'), 'utf8')
+  const app = await readFile(path.join(SWIFT, 'EarnrateApp.swift'), 'utf8')
+  expect(wallet).toMatch(/PocketCard\(sheet:.*\.answer\(\$0, personal: true\)/)
+  expect(app).toContain('case answer(String, personal: Bool = false)')
+  expect(app).toContain(
+    'AnswerScreen(query: asked, personal: personal).id(route)',
+  )
+})

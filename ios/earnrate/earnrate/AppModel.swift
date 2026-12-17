@@ -1025,7 +1025,9 @@ struct BillRequest: Equatable {
               let moment: RatingMoment = try? await request("ratingMoment", fields), moment.ask,
               !showingWelcome, !addingCards, !showingSettings, incoming == nil, webPage == nil
         else { return }
-        if let query, [storePath, walletPath, nextPath, cardsPath].contains(where: { $0.contains(.answer(query)) }) { return }
+        if let query, [storePath, walletPath, nextPath, cardsPath].contains(where: {
+            $0.contains(.answer(query)) || $0.contains(.answer(query, personal: true))
+        }) { return }
         defaults.set(Day.text(.now), forKey: Self.ratingAskedKey)
         ratingRequests += 1
     }
