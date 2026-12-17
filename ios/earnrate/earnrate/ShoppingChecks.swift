@@ -70,6 +70,7 @@ enum ShoppingChecks {
         gates()
         await callbacks()
         gathering()
+        readings()
         departures()
         await serial()
         await searches()
@@ -386,6 +387,25 @@ enum ShoppingChecks {
         check(!gather.left("v", since: t.addingTimeInterval(180), epoch: 2), "an earlier circle exit dropped a new visit")
         check(!gather.left("w", since: t, epoch: 2), "a visit with no circle exit was dropped")
         check(!gather.left("v", since: t, epoch: 3), "an exit from before a change dropped a visit")
+    }
+
+    // Only a circle read inside and then outside was left.
+    private static func readings() {
+        var readings = CircleReadings()
+        readings.added("new", assuming: nil)
+        check(!readings.read("new", .unsatisfied), "a new circle's first outside reading counted as an exit")
+        check(!readings.read("new", .unknown), "an unknown reading counted as an exit")
+        check(!readings.read("new", .satisfied), "an entry counted as an exit")
+        check(readings.read("new", .unsatisfied), "leaving a circle read inside wasn't an exit")
+
+        readings.added("here", assuming: .satisfied)
+        check(readings.read("here", .unsatisfied), "leaving a circle assumed inside wasn't an exit")
+        check(readings.read("earlier", .unsatisfied), "leaving a circle from an earlier launch wasn't an exit")
+
+        readings.added("gone", assuming: nil)
+        readings.removed("gone")
+        readings.added("gone", assuming: .satisfied)
+        check(readings.read("gone", .unsatisfied), "a circle added again kept its old reading")
     }
 
     // A visit left while its Maps search ran isn't shown.
