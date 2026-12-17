@@ -24,6 +24,8 @@ enum DayOneStoreChecks {
         precondition(DayOneOfferView.plain(12.5, locale: comma) == "12,50" && DayOneOfferView.plain(75000, locale: comma) == "75000", "a reward shown in the wrong format")
         precondition(DollarField.number("12,50", locale: comma) == 12.5 && DollarField.number("2634.20", locale: point) == 2634.2, "a spending field misread its decimal separator")
         precondition(DollarField.editable(2634.2, locale: comma) == "2634,20" && DollarField.editable(0, locale: comma) == "", "a spending field typed in the wrong format")
+        precondition(DollarField.typed("3000", over: 1000, locale: point) == .some(3000) && DollarField.typed("", over: 1000, locale: point) == .some(nil), "a typed spending figure wasn't sent")
+        precondition(DollarField.typed("1,000.00", over: 1000, locale: point) == nil && DollarField.typed("12a", over: 1000, locale: point) == nil, "an unchanged or unreadable figure was sent")
         precondition(DollarField.editable(1e20, locale: point) == "100000000000000000000" && !DollarField.editable(.infinity, locale: point).isEmpty, "a saved amount past Int's range")
 
         let draft = OfferDraft(opened: "2026-07-01", unit: .points, reward: 60_000, spend: 6000, by: "2026-10-01", spent: 0)

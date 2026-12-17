@@ -63,9 +63,9 @@ struct DayOneOfferView: View {
                             .fixedSize()
                             .accessibilityLabel(unitLabel)
                     }
-                    DollarField(label: start.labels.spend, value: draft.spend) { draft.spend = $0 }
+                    DollarField(label: start.labels.spend, value: draft.spend, live: true) { draft.spend = $0 }
                     dayRow(start.labels.by, draft.by, .by)
-                    DollarField(label: start.labels.spent, value: draft.spent) { draft.spent = $0 ?? 0 }
+                    DollarField(label: start.labels.spent, value: draft.spent, live: true) { draft.spent = $0 ?? 0 }
                 } header: {
                     if let card = shown?.card {
                         Text(card.shortName).foregroundStyle(Color.inkSecondary)
