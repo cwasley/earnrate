@@ -4278,7 +4278,7 @@ const SCORE_WORDS = {
   credits: 'Credits',
   cards: 'Cards',
   raise: 'Raise your score',
-  how: "How it's worked out",
+  how: 'How this is worked out',
   quarter: 'This quarter',
   untitled: 'My earnrate rank',
   cardsSwitch: 'Show my cards',

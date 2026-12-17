@@ -71,9 +71,12 @@ test("a summary row's detail runs under its name and value, across the row", asy
 test('while a score is worked out the screen mints in place of the number, never a lone spinner, and has no sentence', async () => {
   const view = await swift('ScoreView.swift')
   expect(view).not.toContain('ProgressView')
+  expect(view.match(/score\.how/g)).toHaveLength(2)
+  expect(view).toMatch(
+    /if !model\.spending\.isEmpty && !model\.scoreStale \{\s*Section \{\s*FigureDetails\(title: score\.how\.title, lines: score\.how\.lines,\s*stale: model\.scoreStale, onlyYours: true\)/,
+  )
   for (const gone of [
     'score.sentence',
-    'score.how',
     'HowItsWorkedOut',
     'UpdatingLine',
     'Updating…',
@@ -317,9 +320,9 @@ test("a score and its from-scratch best are cached under their own keys, so one 
   expect(block(model, 'private func workOutScore(')).toContain(
     'slow("score-first|\\(key)", "walletScore"',
   )
-  const scratch = block(model, 'private func scoreScratch()')
+  const scratch = block(model, 'private func scoreScratch(')
   expect(scratch).toMatch(
-    /let sent = sending\(\)\s*let key = scratchKey\(sent\)/,
+    /let sent = given \?\? sending\(\)\s*let key = scratchKey\(sent\)/,
   )
   expect(scratch).toContain('slow("score-scratch|\\(key)", "scoreScratch"')
   expect(model).not.toMatch(/slow\("score(-scratch)?",/)
@@ -339,7 +342,8 @@ test('every answer kept under a wallet key was worked out from that exact wallet
     /let sent = sending\(\)\s*guard key == scoreKey\(sent\) else \{ throw CancellationError\(\) \}/,
   )
   expect(run).toContain('"walletScore", fields, sent: sent)')
-  expect(block(model, 'private func scoreScratch()')).toContain(
+  expect(run).toContain('try await scoreScratch(sent)')
+  expect(block(model, 'private func scoreScratch(')).toContain(
     '"scoreScratch", ["today": Day.text(.now)], sent: sent)',
   )
   for (const ask of ['func nextCard(all: Bool)', 'func bestSetups()']) {
@@ -405,7 +409,7 @@ test('one score job at a time, the newest wins: a newer ask supersedes the waiti
   expect(score).not.toContain('scoreJob?.key == key {')
   const run = block(model, 'private func workOutScore(')
   expect(run.indexOf('try Task.checkCancellation()')).toBeGreaterThan(
-    run.indexOf('scoreScratch()'),
+    run.indexOf('scoreScratch(sent)'),
   )
   expect(run.indexOf('try Task.checkCancellation()')).toBeLessThan(
     run.indexOf('"walletScore"'),

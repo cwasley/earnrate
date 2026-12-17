@@ -516,10 +516,9 @@ private struct WorthTile: View {
     let score: WalletScore?
     let open: (Route) -> Void
     @State private var assumes = false
+    @State private var spending: [String] = []
     @Environment(\.dynamicTypeSize) private var size
-    #if DEBUG
     @Environment(AppModel.self) private var model
-    #endif
 
     private var route: Route? {
         score?.rank == nil ? nil : .score
@@ -545,7 +544,7 @@ private struct WorthTile: View {
                     }
                     .buttonStyle(.borderless)
                     .accessibilityLabel(worth.title)
-                    .infoPopover(isPresented: $assumes, title: worth.title, lines: worth.assumes)
+                    .infoPopover(isPresented: $assumes, title: worth.title, lines: worth.assumes + spending)
                 }
                 Text(worth.label)
                     .font(.caption)
@@ -573,6 +572,9 @@ private struct WorthTile: View {
         .accessibilityAddTraits(route == nil ? [] : .isButton)
         .accessibilityAction { if let route { open(route) } }
         .accessibilityAction(named: worth.title) { assumes = true }
+        .task(id: "\(model.spendingRevision)|\(model.spendingEvidenceRevision)") {
+            spending = await model.savedSpendingLines()
+        }
         #if DEBUG
         .task {
             guard model.screenshotDetail == "worth" else { return }

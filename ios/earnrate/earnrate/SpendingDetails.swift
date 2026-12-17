@@ -13,6 +13,30 @@ struct SpendingDetails: View {
     }
 }
 
+// A figure's own explanation lines, then the saved amounts' lines, in one
+// closed fold. `stale` drops the amounts' lines when the figure was worked
+// out for other amounts than the ones saved now; `onlyYours` shows the fold
+// only when there are such lines, so typical spending adds nothing.
+struct FigureDetails: View {
+    @Environment(AppModel.self) private var model
+    let title: String
+    let lines: [String]
+    var stale = false
+    var onlyYours = false
+    @State private var spending: [String] = []
+
+    var body: some View {
+        Group {
+            if !(onlyYours && (stale || spending.isEmpty)) {
+                AssumesDisclosure(title: title, lines: lines + (stale ? [] : spending))
+            }
+        }
+        .task(id: "\(model.spendingRevision)|\(model.spendingEvidenceRevision)") {
+            spending = await model.savedSpendingLines()
+        }
+    }
+}
+
 // The same fold for screens outside the editor, worked out from the saved
 // amounts and redone when they or their sources change. Shows nothing until
 // it has an answer, and nothing when the engine can't give one.

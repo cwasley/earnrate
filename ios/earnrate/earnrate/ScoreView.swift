@@ -215,6 +215,14 @@ struct ScoreView: View {
                             .surfaceRows()
                             .id(Self.raiseId)
                         }
+                        if !model.spending.isEmpty && !model.scoreStale {
+                            Section {
+                                FigureDetails(title: score.how.title, lines: score.how.lines,
+                                              stale: model.scoreStale, onlyYours: true)
+                                    .dimmed(dimmed)
+                            }
+                            .surfaceRows()
+                        }
                     }
                     Section {
                         Text(score.notCredit)

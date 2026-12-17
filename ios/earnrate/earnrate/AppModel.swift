@@ -1286,13 +1286,16 @@ struct BillRequest: Equatable {
         scoreFailed = false
         do {
             var fields: [String: Any] = ["today": Day.text(.now)]
-            if let scratch = try await scoreScratch() {
+            // One snapshot of the wallet and spending for the scratch best
+            // and both parts, so no part counts amounts another didn't.
+            let sent = sending()
+            guard key == scoreKey(sent) else { throw CancellationError() }
+            if let scratch = try await scoreScratch(sent) {
                 fields["scratch"] = ["cardIds": scratch.cardIds, "net": scratch.net]
             }
             // Superseded while the from-scratch best was worked out.
             try Task.checkCancellation()
-            let sent = sending()
-            guard key == scoreKey(sent) else { throw CancellationError() }
+            guard key == scoreKey() else { throw CancellationError() }
             // Cached under the score's own key: between a wallet save and its
             // revision, `done` still holds the old wallet's answers. The
             // number comes first; the card to add's points take a second
@@ -1367,8 +1370,8 @@ struct BillRequest: Equatable {
     // The best one or two cards from every card for this spending: the
     // slow half of a score, the same all day for the same spending,
     // memberships, point values and card data.
-    private func scoreScratch() async throws -> ScoreFile.Scratch? {
-        let sent = sending()
+    private func scoreScratch(_ given: Sent? = nil) async throws -> ScoreFile.Scratch? {
+        let sent = given ?? sending()
         let key = scratchKey(sent)
         if scoreSaved.scratchKey == key, let scratch = scoreSaved.scratch { return scratch }
         let data = try await slow("score-scratch|\(key)", "scoreScratch", ["today": Day.text(.now)], sent: sent)
@@ -1667,6 +1670,13 @@ struct BillRequest: Equatable {
         } catch {
             return try await request("mySpending", ["spending": draft.amounts])
         }
+    }
+
+    // The saved amounts' own lines for a figure's explanation: none while
+    // every row is typical, which the figure already says.
+    func savedSpendingLines() async -> [String] {
+        guard !spending.isEmpty else { return [] }
+        return (try? await currentSpendingBasis())?.lines ?? []
     }
 
     // How the saved amounts are worked out, for screens outside the editor.
