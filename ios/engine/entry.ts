@@ -589,6 +589,7 @@ import {
 } from '../../src/engine/bills.ts'
 import { savedBills, type SavedBill } from '../../site/bills/saved.ts'
 import { ratingDue } from './rating.ts'
+import { watchTables } from './watch-tables.ts'
 import { installURL } from './url.ts'
 
 installURL()
@@ -12915,6 +12916,7 @@ const engine = {
   bonusRules: call(bonusRulesScreen),
   widgets: call(widgets),
   bonusWidget: call(bonusWidget),
+  watch: call(watch),
   brief: call(brief),
   places: () => JSON.stringify(places()),
   nearby: call(nearby),
@@ -12945,6 +12947,19 @@ const engine = {
 }
 
 ;(globalThis as { earnrate?: typeof engine }).earnrate = engine
+
+// ---------------------------------------------------------------------------
+// Apple Watch
+
+// What the paired Watch shows from the person's own cards: never a catalog
+// answer, and nothing yet sends it.
+export function watch(request: { wallet?: unknown; today?: string }) {
+  return watchTables(
+    loaded(),
+    request.wallet ?? null,
+    request.today ?? localToday(),
+  )
+}
 
 // ---------------------------------------------------------------------------
 // Welcome-bonus widget

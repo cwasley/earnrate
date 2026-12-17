@@ -5,6 +5,7 @@ import {
   cheatSheet,
   EVERYDAY_PURCHASES,
   quickPickText,
+  walletSheetAnswers,
   type CheatSheetRow,
 } from '../src/engine/cheat-sheet.ts'
 import { EPSILON } from '../src/engine/compare.ts'
@@ -285,5 +286,52 @@ describe('a cheat-sheet row and the answer its tap or search opens', () => {
 
   test('every known disagreement still happens', () => {
     expect([...KNOWN_KEYS].filter((key) => !found.has(key))).toEqual([])
+  })
+})
+
+test('wallet sheet answers retain the selected route for direct, site and abroad rows', () => {
+  const { wallet } = own('Amex Gold', ['amex-gold'])
+  const { sheet, answers } = walletSheetAnswers(catalog, wallet, TODAY)
+  expect(answers.map((a) => a.row)).toEqual(sheet.rows)
+  expect(answers.find((a) => a.row.label === 'Flights & travel')).toMatchObject(
+    {
+      country: 'US',
+      winner: { cardId: 'amex-gold', matchedRule: 'flights' },
+      recommendation: {
+        merchant: { category: 'travel.flights', merchantId: null },
+      },
+    },
+  )
+  expect(answers.find((a) => a.row.label === 'Hotels')).toMatchObject({
+    country: 'US',
+    winner: { cardId: 'amex-gold', matchedRule: 'prepaid-hotels-amex-travel' },
+    recommendation: {
+      merchant: {
+        merchantId: 'amex-travel-hotels',
+        category: 'travel',
+        channel: null,
+      },
+    },
+  })
+  expect(answers.find((a) => a.row.label === 'Abroad')).toMatchObject({
+    country: ABROAD,
+    winner: { cardId: 'amex-gold', matchedRule: null },
+    recommendation: { merchant: { category: 'other', merchantId: null } },
+  })
+})
+
+test('wallet sheet answers expose the sheet winner even when the recommendation picks another bonus card', () => {
+  const { wallet } = own('Bonus below ordinary rate', [
+    { id: 'amex-blue-cash-preferred', bonus: { opened: '2026-11-20' } },
+    'citi-double-cash',
+  ])
+  expect(
+    walletSheetAnswers(catalog, wallet, TODAY).answers.find(
+      (a) => a.row.label === 'Dining',
+    ),
+  ).toMatchObject({
+    row: { cardId: 'citi-double-cash' },
+    winner: { cardId: 'citi-double-cash' },
+    recommendation: { decision: { cardId: 'amex-blue-cash-preferred' } },
   })
 })
