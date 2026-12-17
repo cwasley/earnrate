@@ -200,9 +200,13 @@ export function whoPays(
         ),
       }
     : bill
-  const a = rank(catalog, chargeAt, today, 'local', mine, valid)
-  const b = rank(catalog, chargeAt, today, 'other', theirs, valid)
-  const rows: [WhoPaysRow, WhoPaysRow] = [a, b]
+  const rows: [WhoPaysRow, WhoPaysRow] = [
+    rank(catalog, chargeAt, today, 'local', mine, valid),
+    rank(catalog, chargeAt, today, 'other', theirs, valid),
+  ]
+  if (checkout?.assumption)
+    for (const { recommendation } of rows)
+      recommendation?.assumptions.push(checkout.assumption)
   return {
     rows,
     resolutionConfidence: bill.merchant.confidence,

@@ -336,13 +336,17 @@ test('Costco through PayPal ranks the online purchase in every answer', () => {
   const assumedOnline =
     'Assumes an online purchase, since PayPal checkout is online.'
   expect(personal.assumptions).toContain(assumedOnline)
-  expect(
-    answer({ query: 'Costco 80', payment: 'paypal', wallet, today }).pick,
-  ).toMatchObject({ cardId: paypal, detail: expect.stringContaining('$2.40') })
+  const phone = answer({ query: 'Costco 80', payment: 'paypal', wallet, today })
+  expect(phone.pick?.cardId).toBe(paypal)
+  expect(phone.pick?.detail).toContain('$2.40')
 
   const owners = whoPays(catalog, input, wallet, [active], today)
   expect(owners.rows.map((r) => r.pick?.earned)).toEqual([2.4, 1.6])
   expect(owners.outcome).toBe('local')
+  for (const row of owners.rows)
+    expect(
+      row.recommendation?.assumptions.filter((line) => line === assumedOnline),
+    ).toEqual([assumedOnline])
 
   const fallback = whoPaysAnswer(catalog, input, {}).every
   expect(fallback?.merchant.channel).toBe('online')
@@ -401,9 +405,9 @@ test.each([
     for (const result of [personal, owners.rows[0].recommendation, every]) {
       expect(result?.merchant).toMatchObject({
         channel: expectedChannel,
-        channelWords: expect.stringMatching(/^in (?:app|store)$/),
         place: { words: 'abroad', abroad: true },
       })
+      expect(result?.merchant.channelWords).toMatch(/^in (?:app|store)$/)
       expect(
         result?.ranked.find((r) => r.cardId === paypal)?.earned ?? null,
       ).toBe(earned)
