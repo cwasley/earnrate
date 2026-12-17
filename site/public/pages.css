@@ -1329,6 +1329,13 @@ details.fine[open] > summary::after {
 details.fine p {
   margin: 0 0 8px;
 }
+/* A section's one fine print: each row's title, then its notes and quotes. */
+.fine-row + .fine-row {
+  margin-top: 12px;
+}
+.fine-row > p:first-child {
+  margin-bottom: 2px;
+}
 ul.fine-rules {
   margin: 12px 0 0;
   padding: 0;
@@ -1936,11 +1943,13 @@ header > .lede {
 
 .app-nav {
   display: flex;
+  align-items: center;
+  gap: 16px;
   white-space: nowrap;
 }
 
-/* The home page's call to action (index.html), a line tighter so the
-   header keeps its height: the iPhone app on a phone, AI apps wider. */
+/* The iPhone app at every width; AI apps beside it, as a plain link, only
+   where there's room. */
 .header-cta {
   flex: none;
   padding: 8px 14px;
@@ -1958,17 +1967,22 @@ header > .lede {
   color: var(--surface);
 }
 
-.cta-wide {
+.nav-link {
   display: none;
+  color: var(--accent);
+  font-size: 14.5px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.nav-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 @media (min-width: 640px) {
-  .cta-phone {
-    display: none;
-  }
-
-  .cta-wide {
-    display: inline-block;
+  .nav-link {
+    display: inline;
   }
 }
 

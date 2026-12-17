@@ -3,6 +3,14 @@
 # changed a term after earnrate had recorded the old value correctly; see
 # src/schema/changes.ts for the fields.
 
+- version: '2026.12.16.2'
+  date: 2026-12-16
+  changes:
+    - cause: correction
+      categories: [travel]
+      summary: Trip plans skip the local-currency tip where the U.S. dollar is the local currency.
+      source: https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml
+
 - version: '2026.12.16.1'
   date: 2026-12-16
   changes:

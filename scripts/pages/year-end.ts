@@ -746,7 +746,7 @@ function creditsSection(v: View): string {
       ? "; December's monthly credits are further down."
       : '.'
   return `<h2 id="credits">Yearly, half-year and quarterly credits that end ${esc(shortDate(y.end))}</h2>
-      <p class="muted">${esc(`What's left of each ends ${longDate(y.end)}; the next period's starts ${shortDate(y.next)}.`)}</p>
+      <p class="muted">${esc(`Use what's left by ${shortDate(y.end)}. A new amount starts ${shortDate(y.next)}.`)}</p>
       ${finePrint(`<p>${esc(`Each of these is for the calendar year, July through December or the fourth quarter. Credits that run by cardmember year, from the account anniversary, aren't listed${monthly}`)}</p>`, 'What counts')}
       ${creditBlocks(v, 'credits', y.credits)}`
 }
@@ -818,7 +818,7 @@ function endingSection(v: View): string {
     )
   })
   return `<h2 id="ending">Rates and offers that end by ${esc(shortDate(y.end))}</h2>
-      <p class="muted">${esc(`Each has its own end date in the bank's terms, and what takes over on ${shortDate(y.next)} where the terms say.`)}</p>
+      <p class="muted">${esc(`Each ends on its own date, with what replaces it where the terms say.`)}</p>
       <div class="ye-cards" data-ye-list>${blocks.join('')}</div>`
 }
 

@@ -62,7 +62,7 @@ export function underHeading(catalog: Catalog, answer: Answer): string[] {
   ].filter((line) => line !== null)
 }
 
-// "What this assumes", less what the heading already says.
+// "How this is worked out", less what the heading already says.
 export function foldedAssumptions(catalog: Catalog, answer: Answer): string[] {
   const said = underHeading(catalog, answer)
   return answer.assumptions.filter((a) => !said.includes(a))

@@ -1289,7 +1289,7 @@ function protectionList(
   return [lead, ...lines]
 }
 
-const ASSUMES_TITLE = 'What this assumes'
+const ASSUMES_TITLE = 'How this is worked out'
 const MEMBERS_TITLE = 'With a membership'
 
 const AMOUNT_ASK = {
@@ -3777,7 +3777,7 @@ export function walletWorth(request: {
     return {
       value: net,
       label: 'Your cards, a year after fees',
-      title: 'What this assumes',
+      title: 'How this is worked out',
       assumes: [
         basis,
         fees > 0
@@ -3805,7 +3805,7 @@ export function walletWorth(request: {
       label: answered
         ? 'A year if you use the rest of your credits'
         : "A year if you use your cards' credits",
-      title: 'What this assumes',
+      title: 'How this is worked out',
       assumes: [
         basis,
         `${rewards}, less ${wholeDollars(fees)} in fees.`,
@@ -3820,7 +3820,7 @@ export function walletWorth(request: {
   return {
     value: wholeDollars(earned),
     label: `A year in rewards, before ${wholeDollars(fees)} in fees`,
-    title: 'What this assumes',
+    title: 'How this is worked out',
     assumes: [
       basis,
       breakdown,
@@ -7211,18 +7211,13 @@ function tripPack(
 
 const cardName = (cardId: string) => names().shortName(cardId)
 
-// At most one line under a group of bookings: only where a credit moved the
-// card named, that booking's "also" line, with the why behind "Why". A tie
-// the engine's order settled is said only inside that why.
+// At most one line under a group of bookings, for a credit deciding a tie.
 export function tripNote(books: TripBooking[]): TripState['notes'] {
-  const moved = books.filter((b) => b.tie === 'credit' && b.why !== null)
-  const first = moved.find((b) => b.also !== null)
-  if (first === undefined || first.also === null) return []
-  const why = [
-    ...new Set(moved.flatMap((b) => (b.why === null ? [] : [b.why]))),
-    ...books.flatMap((b) => (b === first || b.also === null ? [] : [b.also])),
-  ]
-  return [{ key: first.category, text: first.also, why: why.join(' ') }]
+  const note = books.find(
+    (b) => b.tie === 'credit' && b.why !== null && b.also !== null,
+  )
+  if (note === undefined || note.also === null) return []
+  return [{ key: note.category, text: note.also, why: note.why }]
 }
 
 function tripState(p: TripPlan, held: Set<string>, how: string[]): TripState {
@@ -7816,7 +7811,7 @@ const BILLS = {
   whyNone: 'Why',
   toGet: 'Card to get',
   remove: 'Remove',
-  assumes: 'What this assumes',
+  assumes: 'How this is worked out',
   answer: 'Pay this every month?',
 } as const
 
@@ -9429,8 +9424,7 @@ const pickedText = (c: Catalog, key: string) =>
   `You said this is ${kindNoun(c, key)}`
 const guessText = (c: Catalog, key: string) =>
   `Guessed from the name: ${kindNoun(c, key)}`
-const GUESS_LOW =
-  'A guess from the name, so low confidence. Your statement shows how it really counts.'
+const GUESS_LOW = 'Check your statement to confirm.'
 const GUESS_RIGHT = 'That’s right'
 
 // The category Apple's kind of place is, if the card data still has it.
@@ -12251,11 +12245,9 @@ export function catalogInfo(): { version: string; format: number } {
 }
 
 // A downloaded file never has data/perks.yaml's, data/protections.yaml's,
-// data/travel-sites.yaml's, data/tax-payments.yaml's or
-// data/bill-prices.yaml's facts (an app that
-// didn't know them would refuse it), so the bundle's, when named, always
-// win over a stored copy's own. With no bundle named, the catalog's own
-// stay, then the loaded data's.
+// data/travel-sites.yaml's, data/tax-payments.yaml's, data/bill-prices.yaml's
+// or data/country-currencies.yaml's facts. A named bundle wins over a
+// stored copy, which wins over the loaded data.
 function withBundleFacts(next: Catalog, bundle?: string): Catalog {
   const from =
     bundle === undefined ? null : (JSON.parse(bundle) as StoredCatalog).catalog
@@ -12267,6 +12259,10 @@ function withBundleFacts(next: Catalog, bundle?: string): Catalog {
   const taxPayments =
     from?.taxPayments ?? next.taxPayments ?? catalog?.taxPayments
   const billPrices = from?.billPrices ?? next.billPrices ?? catalog?.billPrices
+  const countryCurrencies =
+    from?.countryCurrencies ??
+    next.countryCurrencies ??
+    catalog?.countryCurrencies
   return {
     ...next,
     ...(perks === undefined ? {} : { perks }),
@@ -12274,6 +12270,7 @@ function withBundleFacts(next: Catalog, bundle?: string): Catalog {
     ...(travelSites === undefined ? {} : { travelSites }),
     ...(taxPayments === undefined ? {} : { taxPayments }),
     ...(billPrices === undefined ? {} : { billPrices }),
+    ...(countryCurrencies === undefined ? {} : { countryCurrencies }),
   }
 }
 

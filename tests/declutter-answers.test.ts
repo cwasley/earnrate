@@ -58,7 +58,7 @@ test('exploration labels only the match and keeps activation, cap and expiry tog
     {
       merchant: 'restaurants',
       category: null,
-      date,
+      date: '2026-12-14',
       channel: null,
       amount: null,
     },
@@ -67,7 +67,7 @@ test('exploration labels only the match and keeps activation, cap and expiry tog
   const view = answerWording(catalog, r)
   expect(view.details.confidence).toBe('Merchant match: high confidence.')
   expect(view.compact.join(' ')).toMatch(
-    /Only if you activated the bonus with Chase by Dec 14, 2026.*1,500.*Dec 31/,
+    /Requires activation with Chase by Dec 14, 2026.*1,500.*Dec 31/,
   )
   const first = r.ranked[0]
   if (!first) throw new Error('missing winner')
@@ -130,9 +130,7 @@ test('sheet wording retains the original export, travel route and row evidence',
   })
   const view = sheetWording(catalog, held, date)
   expect(view.sheet).toEqual(cheatSheet(catalog, held, date))
-  expect(view.subtitle).toMatch(
-    /Q4 2026.*Your cards.*excludes statement credits/,
-  )
+  expect(view.subtitle).toMatch(/Q4 2026.*Your cards.*no statement credits/)
   expect(view.bonus).toMatch(/welcome bonus/)
   const hotel = view.rows.find((r) => r.label === 'Hotels')
   expect(hotel?.conditions.join(' ')).toMatch(/prepaid.*Chase Travel/i)

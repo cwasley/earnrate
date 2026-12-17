@@ -4446,7 +4446,7 @@ describe('places earnrate doesn’t know by name', () => {
       lead: 'Guessed from the name: a supermarket.',
       confirm: 'That’s right',
     })
-    expect(guessed.callouts[0]).toMatch(/^A guess/)
+    expect(guessed.callouts[0]).toBe('Check your statement to confirm.')
     const same = answer({
       query: 'Cafe',
       kind: 'dining.fast_food|Coffee shop',
@@ -4588,9 +4588,7 @@ describe('places earnrate doesn’t know by name', () => {
         lead: 'Guessed from the name: a drugstore.',
         confirm: 'That’s right',
       })
-      expect(a.callouts[0]).toBe(
-        'A guess from the name, so low confidence. Your statement shows how it really counts.',
-      )
+      expect(a.callouts[0]).toBe('Check your statement to confirm.')
       expect(a.callouts.join(' ')).not.toContain("so it's treated")
       expect(a.kinds?.quick.some((k) => k.key === 'drugstore')).toBe(true)
     }
@@ -7049,7 +7047,7 @@ describe('the app says it in figures, with the sentences a tap away', () => {
       expect(m.membership).not.toMatch(/^If you have/)
       expect(m.rate).toMatch(/%$/)
     }
-    expect(a.assumesTitle).toBe('What this assumes')
+    expect(a.assumesTitle).toBe('How this is worked out')
     expect(a.footer).toEqual(expect.arrayContaining(a.assumes))
     expect(a.assumes.some((x) => x.startsWith('With a '))).toBe(false)
   })

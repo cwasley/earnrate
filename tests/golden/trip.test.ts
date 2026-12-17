@@ -57,6 +57,27 @@ const abroadPick = (w: Wallet) => {
 
 describe('#59 the trip page', () => {
   test.each([
+    ['EC', null],
+    ['SV', null],
+    ['PA', null],
+    ['PR', null],
+    ['JP', LOCAL_CURRENCY],
+    ['HT', LOCAL_CURRENCY],
+    [ABROAD, LOCAL_CURRENCY],
+    ['MX', LOCAL_CURRENCY],
+  ])(
+    'uses the destination currency for the trip tip and reminder in %s',
+    (country, tip) => {
+      const p = plan(wallet(['sofi-unlimited-2']), country)
+      expect(p.abroad).toBe(true)
+      expect(p.localCurrency).toBe(tip)
+      expect(tripReminder(p)?.body).toBe(
+        ['Pack SoFi Unlimited 2%.', tip].filter(Boolean).join(' '),
+      )
+    },
+  )
+
+  test.each([
     ['chase-sapphire-reserve', 'Chase Travel'],
     ['amex-platinum', 'Amex Travel'],
     ['usbank-altitude-connect', null],
@@ -105,6 +126,9 @@ describe('#59 the trip page', () => {
       expect(flights?.pick?.rate).toBe('5%')
       expect(flights?.pick?.via).toBe('Chase Travel')
       expect(flights?.credit).toBeNull()
+      expect(flights?.also).toBe(
+        'Chase Sapphire Preferred also earns 5% on flights.',
+      )
 
       const hotels = booking(p, 'travel.hotels')
       expect(hotels?.pick?.cardId).toBe('chase-sapphire-preferred')
@@ -116,6 +140,9 @@ describe('#59 the trip page', () => {
       )
       expect(hotels?.why).toBe(
         "Chase Sapphire Preferred is named for its $100 hotel credit, which isn't used up. Once it is, the usual order comes back.",
+      )
+      expect(booking(p, 'travel.cruise')?.also).toBe(
+        'Chase Sapphire Preferred also earns 5% on cruises.',
       )
       expect(booking(p, 'travel.car_rental')?.pick?.cardId).toBe(
         'chase-sapphire-preferred',

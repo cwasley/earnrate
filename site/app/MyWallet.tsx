@@ -52,6 +52,7 @@ import { Logo } from './Logo.tsx'
 import { MONTH_LABELS, MonthAskField, monthFieldsFor } from './MonthAsk.tsx'
 import { MonthPick } from './MonthPick.tsx'
 import { track } from './track.ts'
+import { sheetPictureSubtitle } from './sheet-picture-text.ts'
 import { highestTier, oneTierEach } from './tiers.ts'
 import { tierGroups } from '../../src/engine/memberships.ts'
 import { SheetSaveImage, useSheetSend, WalletPass } from './CheatSheetParts.tsx'
@@ -181,7 +182,7 @@ function WalletOverview({ wallet }: { wallet: Wallet }) {
           <div>
             <span class="sheet-brand">earnrate</span>
             <h3 id="sheet-title">Cheat sheet</h3>
-            <p>{sheet.quarter} · the card to use for each purchase</p>
+            <p>{sheetPictureSubtitle(sheet.quarter)}</p>
           </div>
           <div class="sheet-tools">
             {send.button}
@@ -949,8 +950,8 @@ function InstallHint() {
 // on a later visit once that's dismissed, so there's never more than one.
 // The button's link carries the wallet after its # (src/engine/move-link.ts),
 // which the browser never sends anywhere.
-// The app's hint goes right under the cheat sheet, so the sheet comes
-// first; the Home Screen hint stays under the cards.
+// The app's hint goes above the cheat sheet; the Home Screen hint stays
+// under the cards.
 function PhoneHint({
   wallet,
   place,
@@ -1789,8 +1790,8 @@ export function MyWallet({
     <div class="panels wallet-grid">
       {syncTop}
       {askAdd}
-      <WalletOverview wallet={wallet} />
       <PhoneHint wallet={wallet} place="top" />
+      <WalletOverview wallet={wallet} />
       <div class="wallet-main">
         <ThisQuarter wallet={wallet} onOpenCard={openCardSettings} />
         <section class="panel" aria-labelledby="your-cards-title">
@@ -1817,7 +1818,7 @@ export function MyWallet({
           <p class="wallet-links">
             {rank === null ? (
               <a href="/rate" data-count="wallet-rate">
-                Rate my wallet
+                See your earnrate score
               </a>
             ) : (
               <span class="wallet-rank-row">
@@ -1827,7 +1828,7 @@ export function MyWallet({
                   ) : (
                     <ScoreBadge rank={rank} size="small" />
                   )}
-                  <span>Rate my wallet</span>
+                  <span>See your earnrate score</span>
                 </a>
               </span>
             )}

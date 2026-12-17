@@ -77,21 +77,33 @@ describe('best cards for a purchase', () => {
     ['Joe & The Juice', 7, 'q4-2026-dining'],
     ['Whole Foods', 5, 'q4-2026-grocery'],
   ] as const)(
-    '%s keeps the conditional rate after activation closes',
+    '%s keeps the conditional rate after activation closes, ranked after the cards anyone can use',
     (merchant, rate, rule) => {
       const id = 'chase-freedom-flex'
       for (const date of ['2026-12-14', '2026-12-15', '2026-12-31']) {
         const result = exploreCards(catalog, query({ merchant, date }), casual)
-        const flex = result.ranked.find((e) => e.cardId === id)
+        const at = result.ranked.findIndex((e) => e.cardId === id)
+        const flex = result.ranked[at]
         if (!flex) throw new Error(id)
         expect(flex.effectiveReturnPct).toBe(rate)
         expect(flex.requirements.activation).toBe(rule)
-        const line =
-          date === '2026-12-14'
-            ? 'Requires activation with Chase by Dec 14, 2026'
-            : 'Only if you activated the bonus with Chase by Dec 14, 2026'
+        const closed = date !== '2026-12-14'
+        expect(flex.activationClosed).toBe(closed)
+        const after = result.ranked.slice(at + 1)
+        if (closed) expect(after.every((e) => e.activationClosed)).toBe(true)
+        else
+          expect(
+            after.every(
+              (e) => e.effectiveReturnPct <= rate || e.activationClosed,
+            ),
+          ).toBe(true)
+        const line = closed
+          ? 'Activation closed Dec 14, 2026. Only if you activated'
+          : 'Requires activation with Chase by Dec 14, 2026'
         expect(flex.conditions[0]).toBe(`${line}.`)
-        expect(formatExploration(result, catalog, false)).toContain(`${line}.`)
+        const text = formatExploration(result, catalog, false)
+        if (closed) expect(text).not.toContain('Freedom Flex')
+        else expect(text).toContain(`${line}.`)
         expect(
           cardText(catalog, () => date).requirementLines(
             id,
@@ -101,6 +113,13 @@ describe('best cards for a purchase', () => {
       }
     },
   )
+
+  test('a bonus with no activation deadline ranks where its rate puts it', () => {
+    const entries = top({ merchant: 'Lyft' })
+    const bilt = entries.find((e) => e.cardId === 'bilt-blue')
+    expect(bilt?.requirements.activation).not.toBeNull()
+    expect(bilt?.activationClosed).toBe(false)
+  })
 
   test('a future purchase names the whole activation window, even when asked before it opens', () => {
     const entries = top({ merchant: 'Whole Foods', date: '2027-01-01' })

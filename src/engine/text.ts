@@ -2804,6 +2804,12 @@ export function activationOpensText(
   return `${possessive(card)}${quarter === null ? '' : ` ${quarter}`} bonus ${where} opens for activation ${shortDate(opens)}${window.by === null ? '' : `; activate it by ${shortDate(window.by)}`}${starts}.`
 }
 
+// A bonus whose activation deadline is before `date`: only someone who
+// activated in time earns it.
+export function activationClosed(rule: Activation, date: string): boolean {
+  return rule.activate_by !== undefined && rule.activate_by < date
+}
+
 // The purchase can be in the future, so keep the opening date even
 // when it falls before the purchase.
 export function activationLine(
@@ -2812,8 +2818,8 @@ export function activationLine(
   date: string,
 ): string {
   const { activate_from: from, activate_by: by } = rule
-  if (by !== undefined && by < date)
-    return `Only if you activated the bonus with ${issuer} by ${shortDate(by)}`
+  if (by !== undefined && activationClosed(rule, date))
+    return `Activation closed ${shortDate(by)}. Only if you activated`
   if (from === undefined && by === undefined)
     return `Activate its bonus with ${issuer} first (free)`
   return `Requires activation with ${issuer}${activateWhen(from ?? null, by ?? null)}`
@@ -2830,3 +2836,6 @@ export function compactRate(
   ].join(' · ')
   return fits(text) ? text : null
 }
+
+// What a cheat sheet's rates leave out, under its title on every surface.
+export const SHEET_SCOPE = 'Rates only, no statement credits'

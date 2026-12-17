@@ -91,7 +91,7 @@ function conditionText(catalog: Catalog, c: SettlementCondition) {
   const name = product(catalog, c.cardId)
   switch (c.kind) {
     case 'cap':
-      return `Check how much of the ${money(c.evidence.cap.amount)} ${CAP_ADJECTIVES[c.evidence.cap.period]} cap is available on ${name}.`
+      return `Depends on how much of ${name}’s ${money(c.evidence.cap.amount)} ${CAP_ADJECTIVES[c.evidence.cap.period]} cap is left.`
     case 'amount':
       return 'cap' in c.evidence
         ? `Enter the amount to check whether ${name} reaches its cap.`
@@ -243,9 +243,9 @@ function headline(result: WhoPaysResult, other: string) {
     case 'either':
       return 'Either of you'
     case 'undecided':
-      if (result.capBounds.length) return 'Check the cap'
-      if (result.personal?.mayChangePayer) return 'Check Your cards'
-      if (result.taxNet?.some(Boolean)) return 'Compare the IRS fees'
+      if (result.capBounds.length) return 'Depends on the cap'
+      if (result.personal?.mayChangePayer) return 'Depends on your cards'
+      if (result.taxNet?.some(Boolean)) return 'Depends on IRS fees'
       if (result.rows.some((row) => !row.pick)) return 'No comparison yet'
       return 'No clear winner'
   }
