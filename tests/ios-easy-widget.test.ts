@@ -196,3 +196,21 @@ test('the Easy widget fits fixed lines and the smoke fixture draws the inline pr
     /PurchaseView\(row: sheet\?\.row\(for: labels\[2\]\), easy: sheet\?\.easyPick\(for: labels\[2\], on: day\), family: \.accessoryInline\)/,
   )
 })
+
+test('with Easy mode on, the cheat sheet widget opens the full sheet', () => {
+  const app = readFileSync(
+    new URL('../ios/earnrate/earnrate/AppModel.swift', import.meta.url),
+    'utf8',
+  )
+  const sheet = app.indexOf(
+    'case .link(.sheet) where hasCards && easy.choice != nil',
+  )
+  expect(sheet).toBeGreaterThan(-1)
+  expect(sheet).toBeLessThan(app.indexOf('case .link(.sheet), .link(.easy):'))
+  expect(
+    app.slice(sheet, app.indexOf('case .link(.sheet), .link(.easy):')),
+  ).toContain('setWalletPath([.fullSheet])')
+  expect(app).toContain(
+    'case .link(.easy) where hasCards && easy.choice != nil',
+  )
+})

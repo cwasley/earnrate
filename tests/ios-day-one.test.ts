@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'vitest'
+import { beforeAll, describe, expect, test } from 'vitest'
 import { loadCatalog } from '../src/data/load.ts'
 import { bonusStatus } from '../src/engine/bonus.ts'
 import { dayOne } from '../src/engine/day-one.ts'
@@ -16,6 +16,8 @@ import {
   type DayOneCreditEdit,
   type OfferDraft,
 } from '../ios/engine/day-one.ts'
+import * as bridge from '../ios/engine/entry.ts'
+import { useCatalog } from '../ios/engine/entry.ts'
 import { kinds, sweep } from './ios-app-text-helpers.ts'
 import { scan, type Finding } from './no-minus-helpers.ts'
 
@@ -595,6 +597,56 @@ describe('the welcome bonus', () => {
     }
   })
 
+  test("an offer the issuer gives in days ends on its exact day, not a month's", () => {
+    const go = 'usbank-altitude-go'
+    const opened = '2026-10-17'
+    const o = dayOneOffer(
+      catalog,
+      wallet(go, { opened }),
+      { id: go, today, spending },
+      cardOf,
+    )
+    expect(o).toMatchObject({
+      published: { terms: 'After $1,000 in 90 days' },
+      editor: { draft: { opened, spend: 1000, by: '2027-01-15' } },
+    })
+    const saved = dayOneOffer(
+      catalog,
+      wallet(go, { opened, bonus: { opened, points: 20000 } }),
+      { id: go, today, spending },
+      cardOf,
+    )
+    expect(saved.editor?.draft.by).toBe('2027-01-15')
+  })
+
+  test("an opening day picked on the offer screen replaces the wallet's, and dates the window", () => {
+    const go = 'usbank-altitude-go'
+    const view = (w: Wallet, extra: object) =>
+      dayOneOffer(catalog, w, { id: go, today, spending, ...extra }, cardOf)
+    const picked = view(wallet(go, { opened: '2026-12-01' }), {
+      opened: '2026-10-17',
+    })
+    expect(picked).toMatchObject({
+      opened: { value: 'Oct 17, 2026' },
+      editor: {
+        draft: { opened: '2026-10-17', by: '2027-01-15' },
+        offerBy: '2027-01-15',
+      },
+    })
+    const moved = view(wallet(go, { opened: '2026-12-01' }), {
+      draft: draft({
+        opened: '2026-11-01',
+        reward: 20000,
+        spend: 1000,
+        by: '2027-01-15',
+      }),
+    })
+    expect(moved.editor).toMatchObject({
+      draft: { by: '2027-01-15' },
+      offerBy: '2027-01-30',
+    })
+  })
+
   test('a dollar offer on a points card shows its conditions and asks for the reward', () => {
     const disney = 'chase-disney-premier-visa'
     const o = dayOneOffer(
@@ -1097,5 +1149,112 @@ describe('only terms the issuer or the person gave', () => {
     expect(yours(after)).toBe('You entered $600 to spend by Jun 15, 2027.')
     expect(after.scenarios).toHaveLength(2)
     expect(after.status).toBe('$600 left by Jun 15, 2027')
+  })
+})
+
+describe('the app bridge', () => {
+  beforeAll(() => {
+    useCatalog(catalog)
+  })
+  const raw = { version: 1, cards: [{ id: gold, added: today }] }
+
+  test('the screen comes with the card row, and a lost holding says so', () => {
+    const held = bridge.dayOneScreen({ wallet: raw, id: gold, today })
+    expect(held.state).toBe('held')
+    expect(held.card?.id).toBe(gold)
+    expect(held.card?.shortName).toBe('Amex Gold')
+    expect(
+      bridge.dayOneScreen({
+        wallet: { version: 1, cards: [] },
+        id: gold,
+        today,
+      }),
+    ).toMatchObject({ state: 'gone', message: DAY_ONE.gone })
+    expect(
+      bridge.dayOneScreen({ id: gold, today, preview: true }),
+    ).toMatchObject({ state: 'preview', add: DAY_ONE.add })
+    expect(bridge.dayOneScreen({ id: 'no-such-card', today })).toMatchObject({
+      state: 'unknown',
+      card: null,
+    })
+  })
+
+  test('a credit edit hands back the wallet, and a preview edit is refused', () => {
+    const used = bridge.dayOneCredit({
+      wallet: raw,
+      today,
+      edit: { id: gold, credit: 'resy', answer: 'use', was: null },
+    })
+    expect(used.ok).toBe(true)
+    if (!used.ok) return
+    expect(
+      bridge.dayOneScreen({ wallet: used.wallet, id: gold, today }).reviewed,
+    ).toEqual([expect.objectContaining({ id: 'resy' })])
+    expect(
+      bridge.dayOneCredit({
+        wallet: raw,
+        today,
+        edit: { id: gold, credit: 'resy', answer: 'use', preview: true },
+      }),
+    ).toEqual({ ok: false, error: DAY_ONE.previewEdit })
+  })
+
+  test('the offer plans on My spending, and a moved deadline asks first', () => {
+    const offer = bridge.dayOneOffer({
+      wallet: raw,
+      id: gold,
+      today,
+      opened: today,
+      spending: { Groceries: 900 },
+    })
+    expect(
+      offer.how.sections.find((x) => x.title === 'Spending')?.text,
+    ).toContain('Unchanged rows use typical amounts.')
+    const editor = offer.editor
+    if (!editor) throw new Error('no editor')
+    const draft = { ...editor.draft, reward: 60_000 }
+    const first = bridge.dayOneOfferSave({
+      wallet: raw,
+      id: gold,
+      today,
+      draft,
+      savedBonus: editor.savedBonus,
+    })
+    expect(first.ok).toBe(true)
+    if (!first.ok) return
+    const moved = bridge.dayOneOfferSave({
+      wallet: first.wallet,
+      id: gold,
+      today,
+      draft: { ...draft, by: '2027-07-01' },
+      savedBonus: first.wallet?.cards[0]?.bonus ?? null,
+    })
+    expect(moved).toMatchObject({ ok: false, confirm: true })
+  })
+
+  test('a picker add joins the morning digest the day after', () => {
+    const { mornings } = bridge.reminders({
+      wallet: raw,
+      today,
+      adds: [{ cardId: gold, added: today }, { cardId: 7 }],
+    })
+    expect(mornings).toContainEqual(
+      expect.objectContaining({
+        on: '2026-12-16',
+        items: [`enroll-${gold}-2026-12-16`],
+        opens: 'day-one',
+        cardId: gold,
+      }),
+    )
+    expect(
+      bridge
+        .reminders({
+          wallet: raw,
+          today,
+          adds: [{ cardId: gold, added: today }],
+          deadlines: false,
+        })
+        .mornings.some((m) => m.opens === 'day-one'),
+    ).toBe(false)
   })
 })

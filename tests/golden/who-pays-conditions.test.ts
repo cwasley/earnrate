@@ -60,14 +60,15 @@ test.each([
   },
 )
 
-test('either temporary owner can lose the supermarket comparison on cap room', () => {
+test('untracked cap room is assumed, and either owner is told the cap could change who pays', () => {
   for (const owner of ['local', 'other'] as const) {
     const result =
       owner === 'local'
         ? compare('Kroger', [blue], [active])
         : compare('Kroger', [active], [blue])
     expect(result).toMatchObject({
-      ...uncertain,
+      outcome: owner,
+      delta: 3.2,
       confidence: 'medium',
       capBounds: [
         {
@@ -169,14 +170,14 @@ test('a cardmember year uses the anniversary and never invents a missing period'
   })
 })
 
-test('missing settings stay at ordinary rates and never manufacture an upside', () => {
-  for (const [id, kind, rate] of [
-    [flex, 'activation', 3],
-    ['bank-of-america-customized-cash-rewards', 'choice', 1],
+test('missing settings stay at ordinary rates, hold back only a side that would lose, and never manufacture an upside', () => {
+  for (const [id, kind, rate, verdict] of [
+    [flex, 'activation', 3, { outcome: 'other', delta: 0.8 }],
+    ['bank-of-america-customized-cash-rewards', 'choice', 1, uncertain],
   ] as const) {
     const result = compare('Dining', [active], [id])
     expect(result).toMatchObject({
-      ...uncertain,
+      ...verdict,
       capBounds: [],
       confidence: 'medium',
     })
@@ -187,7 +188,11 @@ test('missing settings stay at ordinary rates and never manufacture an upside', 
   }
   expect(
     compare('Kroger', [blue, 'amex-gold'], [active]).capBounds[0],
-  ).toMatchObject({ upper: null, lower: null, mayChangePayer: null })
+  ).toMatchObject({
+    upper: { cardId: blue, earned: 4.8 },
+    lower: { cardId: 'amex-gold', earned: 0.8 },
+    mayChangePayer: true,
+  })
 })
 
 test('a ready credit on the same card can reverse the payer without exposing a balance', () => {
@@ -308,9 +313,26 @@ test('milestones and welcome offers can change the payer even on the ordinary lo
   expect(at(500)).toMatchObject({ outcome: 'other', personal: null })
 })
 
-test('blocked cards, outside-brand rewards and incompatible bookings stay incomparable', () => {
+test('a side whose cards the store refuses leaves the other paying', () => {
   const blocked = compare('Costco in store', [blue], [active])
   expect(blocked.rows[0].recommendation?.excluded[0]?.cardId).toBe(blue)
+  expect(blocked).toMatchObject({ outcome: 'other', delta: null })
+  const mine = compare('Costco in store', [active], [blue, savor])
+  expect(mine).toMatchObject({ outcome: 'local', delta: null })
+})
+
+test('a store taken to be in store gives a payer only if paying online would too', () => {
+  const visa = 'citi-costco-anywhere-visa'
+  expect(compare('Costco', [visa, 'amex-gold'], [savor, flex])).toMatchObject({
+    outcome: 'local',
+    delta: null,
+  })
+  expect(
+    compare('Costco', [visa], [savor], { channel: 'online' }),
+  ).toMatchObject({ outcome: 'local', delta: 0.8 })
+})
+
+test('outside-brand rewards and incompatible bookings stay incomparable', () => {
   const brand = compare(
     'Dining',
     ['capital-one-rei-co-op-mastercard'],
@@ -324,7 +346,7 @@ test('blocked cards, outside-brand rewards and incompatible bookings stay incomp
     true,
   )
   expect(sites.conditions.some((c) => c.kind === 'booking')).toBe(true)
-  for (const result of [blocked, brand, sites])
+  for (const result of [brand, sites])
     expect(result).toMatchObject({ ...uncertain, capBounds: [] })
   const rent = compare('rent', [active], [savor])
   expect(rent).toMatchObject({
@@ -387,7 +409,7 @@ test('a replacement card can introduce missing choices or activations only after
       discover,
     ],
   ] as const) {
-    expect(result).toMatchObject(uncertain)
+    expect(result).toMatchObject({ outcome: 'local' })
     expect(result.conditions.map((c) => c.kind)).toEqual(['cap'])
     expect(result.capBounds[0]?.lower).toBeNull()
     expect(result.capBounds[0]?.conditions).toContainEqual(
@@ -472,7 +494,7 @@ test('an off-brand card can have a personal offer without a shared pick', () => 
   expect(result.rows[0].recommendation?.bonus).toBeNull()
 })
 
-test('a credit can change the payer only at an open endpoint without changing either ordinary pick', () => {
+test('a credit can change the payer at the saved point value without changing either ordinary pick', () => {
   const at = (MR?: number) =>
     compare(
       'Lululemon',
@@ -488,15 +510,15 @@ test('a credit can change the payer only at an open endpoint without changing ei
       }),
       ['robinhood-gold-card'],
     )
-  expect(at(1)).toMatchObject({ outcome: 'other', personal: null })
-  for (const result of [at(2), at()]) {
-    expect(result).toMatchObject({
-      ...uncertain,
-      confidence: 'medium',
-      personal: { benefits: ['credit'], mayChangePayer: true },
-    })
-    expect(result.conditions).toEqual([])
-  }
+  for (const result of [at(1), at()])
+    expect(result).toMatchObject({ outcome: 'other', personal: null })
+  const two = at(2)
+  expect(two).toMatchObject({
+    ...uncertain,
+    confidence: 'medium',
+    personal: { benefits: ['credit'], mayChangePayer: true },
+  })
+  expect(two.conditions).toEqual([])
 })
 
 test('a minimum-purchase credit can matter when the amount is missing', () => {
@@ -537,7 +559,7 @@ test('an unpriced milestone can change the choice without assigning it a dollar 
   })
 })
 
-test('an open cap can make a personal benefit relevant even when the ordinary ceiling wins', () => {
+test('with cap room assumed, a welcome offer never holds back a payer who already wins', () => {
   const wallet = WalletSchema.parse({
     cards: [
       {
@@ -548,7 +570,207 @@ test('an open cap can make a personal benefit relevant even when the ordinary ce
     ],
   })
   expect(compare('Dining', wallet, ['credit-one-wander-amex'])).toMatchObject({
+    outcome: 'local',
+    personal: null,
+  })
+})
+
+test('Amex Gold at a restaurant pays at the default point value with cap room assumed', () => {
+  const result = compare('Chipotle', ['amex-gold'], [savor])
+  expect(result).toMatchObject({
+    outcome: 'local',
+    delta: 0.8,
+    capBounds: [
+      {
+        upper: { cardId: 'amex-gold', earned: 3.2 },
+        lower: { cardId: 'amex-gold', earned: 0.8 },
+        mayChangePayer: true,
+      },
+    ],
+  })
+  expect(result.conditions.map((c) => c.kind)).toEqual(['cap'])
+})
+
+test('tracked spending near the cap still depends on the amount', () => {
+  const wallet = WalletSchema.parse({
+    cards: [
+      {
+        id: 'amex-gold',
+        cap_usage: { restaurants: { period: '2026', spent: 49990 } },
+      },
+    ],
+  })
+  const open = compare('Chipotle', wallet, [savor], { amount: null })
+  expect(open).toMatchObject({ ...uncertain, capBounds: [] })
+  expect(open.conditions).toContainEqual(
+    expect.objectContaining({ owner: 'local', kind: 'amount' }),
+  )
+  expect(compare('Chipotle', wallet, [savor])).toMatchObject({
+    outcome: 'other',
+    delta: 1.3,
+  })
+})
+
+test('another point value is named only when it would change who pays', () => {
+  const ulta = (high: number) =>
+    compare(
+      'Ulta',
+      WalletSchema.parse({
+        valuations: { UR: { value: 1, range: [1, high] } },
+        cards: [{ id: 'chase-sapphire-preferred' }],
+      }),
+      [active],
+      { amount: 1000 },
+    )
+  const exact = ulta(2.004)
+  expect(exact).toMatchObject({ outcome: 'other', delta: 10 })
+  expect(exact.conditions).toContainEqual({
+    owner: 'local',
+    kind: 'valuation',
+    cardId: 'chase-sapphire-preferred',
+    evidence: { currency: 'UR', centsPerUnit: 2.004 },
+    flips: 'local',
+  })
+  expect(ulta(2.0045).conditions.some((c) => c.flips)).toBe(false)
+  const dinner = compare('Chipotle', ['amex-gold'], [savor])
+  expect(dinner.conditions.some((c) => c.kind === 'valuation')).toBe(false)
+  const saved = WalletSchema.parse({
+    valuations: { MR: 2 },
+    cards: [{ id: 'amex-gold' }],
+  })
+  const valued = compare('Kroger', saved, [blue])
+  expect(valued).toMatchObject({ outcome: 'local', delta: 1.6 })
+  expect(valued.conditions.some((c) => c.kind === 'valuation')).toBe(false)
+})
+
+test('an unsaved category choice holds back the side it could lower', () => {
+  const obsidian = 'bilt-obsidian'
+  const mine = compare('Chipotle', [obsidian], [active])
+  expect(mine).toMatchObject(uncertain)
+  expect(mine.conditions).toContainEqual(
+    expect.objectContaining({ kind: 'choice', cardId: obsidian }),
+  )
+  expect(compare('Chipotle', [active], [obsidian])).toMatchObject(uncertain)
+  const picked = WalletSchema.parse({
+    cards: [
+      {
+        id: obsidian,
+        chosen: { period: '2026', picks: { 'three-x-category': ['dining'] } },
+      },
+    ],
+  })
+  expect(compare('Chipotle', picked, [active])).toMatchObject({
+    outcome: 'local',
+    delta: 0.8,
+  })
+})
+
+test('a point value changes the payer only once the wallet is reranked at it', () => {
+  const quicksilver = 'capital-one-quicksilver'
+  const preferred = 'chase-sapphire-preferred'
+  const wallet = WalletSchema.parse({
+    valuations: { UR: { value: 2.05, range: [1, 2.05] } },
+    cards: [{ id: preferred }, { id: active }],
+  })
+  const result = compare('Ulta', wallet, [quicksilver])
+  expect(result).toMatchObject({ outcome: 'local', delta: 0.44 })
+  expect(result.conditions.some((c) => c.flips)).toBe(false)
+  const alone = compare(
+    'Ulta',
+    { ...wallet, cards: wallet.cards.slice(0, 1) },
+    [quicksilver],
+  )
+  expect(alone.conditions).toContainEqual(
+    expect.objectContaining({
+      kind: 'valuation',
+      evidence: { currency: 'UR', centsPerUnit: 1 },
+      flips: 'other',
+    }),
+  )
+})
+
+test('a store taken to be in store checks personal bonuses online before naming a payer', () => {
+  const visa = 'citi-costco-anywhere-visa'
+  const wallet = WalletSchema.parse({
+    cards: [{ id: flex, bonus: { opened: '2026-11-01', spent: 450 } }],
+  })
+  expect(
+    compare('Costco', wallet, [visa], { channel: 'online' }),
+  ).toMatchObject({ ...uncertain, personal: { mayChangePayer: true } })
+  expect(compare('Costco', wallet, [visa])).toMatchObject(uncertain)
+  expect(compare('Costco', [flex], [visa])).toMatchObject({
+    outcome: 'other',
+    delta: null,
+  })
+})
+
+test('a point value names no payer while a welcome bonus could still decide it', () => {
+  const preferred = 'chase-sapphire-preferred'
+  const plain = compare('Chipotle', [savor], [preferred])
+  expect(plain.conditions).toContainEqual(
+    expect.objectContaining({ kind: 'valuation', flips: 'other' }),
+  )
+  const wallet = WalletSchema.parse({
+    cards: [{ id: savor, bonus: { opened: '2026-11-01', spent: 450 } }],
+  })
+  const result = compare('Chipotle', wallet, [preferred])
+  expect(result).toMatchObject({
     ...uncertain,
-    personal: { benefits: ['welcome'], mayChangePayer: true },
+    personal: { mayChangePayer: true },
+  })
+  expect(result.conditions.some((c) => c.flips)).toBe(false)
+})
+
+test('a point value names no payer while an activation or a cap could change it there', () => {
+  const preferred = 'chase-sapphire-preferred'
+  const wallet = WalletSchema.parse({
+    valuations: { UR: 1.5 },
+    cards: [{ id: 'chase-sapphire-reserve' }, { id: flex }],
+  })
+  const alone = compare(
+    'Chipotle',
+    { ...wallet, cards: wallet.cards.slice(0, 1) },
+    [preferred],
+  )
+  expect(alone.conditions).toContainEqual(
+    expect.objectContaining({
+      owner: 'other',
+      evidence: { currency: 'UR', centsPerUnit: 2.05 },
+      flips: 'other',
+    }),
+  )
+  const cases: [string, Wallet | string[], string, string][] = [
+    ['Chipotle', wallet, preferred, 'local'],
+    ['Chipotle', ['amex-gold', flex], preferred, 'local'],
+    ['Kroger', ['amex-gold'], blue, 'other'],
+  ]
+  for (const [merchant, local, other, outcome] of cases) {
+    const result = compare(merchant, local, [other])
+    expect(result).toMatchObject({ outcome })
+    expect(result.conditions.some((c) => c.flips)).toBe(false)
+  }
+})
+
+test('Costco with no channel asks online or in store when an intro rate could win online', () => {
+  const onepay = 'onepay-cashrewards-mastercard'
+  for (const [local, other, owner] of [
+    [[active], [onepay], 'other'],
+    [[onepay], [active], 'local'],
+  ] as const) {
+    const result = compare('Costco', [...local], [...other])
+    expect(result).toMatchObject({ ...uncertain, confidence: 'medium' })
+    expect(result.conditions).toContainEqual(
+      expect.objectContaining({ owner, kind: 'channel', cardId: onepay }),
+    )
+  }
+})
+
+test('a cap whose fallback is unknown keeps the payer at medium confidence', () => {
+  const custom = 'citi-custom-cash'
+  const wallet = WalletSchema.parse({ cards: [{ id: blue }, { id: custom }] })
+  expect(compare('Kroger', wallet, [active])).toMatchObject({
+    outcome: 'local',
+    confidence: 'medium',
+    capBounds: [{ lower: null, mayChangePayer: null }],
   })
 })

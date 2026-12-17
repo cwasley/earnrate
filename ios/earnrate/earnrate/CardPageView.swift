@@ -261,6 +261,17 @@ struct CardPageView: View {
                         RowLink(value: Route.settings(id, nil)) {
                             Text("Settings")
                         }
+                        if let dayOne = page.dayOne {
+                            RowLink(value: Route.dayOne(id, preview: false)) {
+                                Text(dayOne)
+                            }
+                        }
+                    }
+                } else if let dayOne = page.dayOne {
+                    Section {
+                        RowLink(value: Route.dayOne(id, preview: true)) {
+                            Text(dayOne)
+                        }
                     }
                 }
 

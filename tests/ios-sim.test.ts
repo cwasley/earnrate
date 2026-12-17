@@ -185,3 +185,27 @@ test('empty-wallet screens open without the welcome over them', () => {
     .filter((o) => !exact.includes(o) && !prefixes.some((p) => o.startsWith(p)))
   expect(shown).toEqual([])
 })
+
+test('every Day one screen the smoke run opens is one the app routes', () => {
+  const app = readFileSync(
+    new URL('../ios/earnrate/earnrate/AppModel.swift', import.meta.url),
+    'utf8',
+  )
+  const dayOne = SCREENS.filter((s) => s.open?.startsWith('day-one'))
+  expect(dayOne.map((s) => s.name)).toEqual([
+    'day-one',
+    'day-one-credit',
+    'day-one-preview',
+    'day-one-offer',
+    'day-one-editor',
+    'day-one-invite',
+  ])
+  for (const s of dayOne) {
+    const [kind] = (s.open ?? '').split(':')
+    expect(app).toContain(`case "${String(kind)}" where parts.count == 2:`)
+    for (const part of (s.open ?? '').split('#').slice(1))
+      expect(
+        app.includes(`contains("${part}")`) || part.startsWith('credit='),
+      ).toBe(true)
+  }
+})

@@ -60,6 +60,12 @@ function compare(
     ...view.protections,
   ])
     if (part) expect(view.spoken).toContain(part)
+  for (const line of [
+    ...view.conditions,
+    ...view.protections,
+    ...view.rows.flatMap((r) => r.notes),
+  ])
+    expect(line).not.toContain(' — ')
   if (result.outcome === 'undecided') {
     expect(view.headline).not.toMatch(/\bpay[s]?\b|Either of you/)
     expect(view.difference).toBeNull()
@@ -160,10 +166,13 @@ test('note-only and guessed answers keep the right kind of confidence', () => {
   expect(guess.spoken).not.toMatch(/confidence/i)
 })
 
-test('cap reversal and a different card at the floor stay conditional', () => {
+test('cap room is assumed, and a cap or a different card at the floor that could reverse it is noted', () => {
   const { view } = compare('Kroger', [active], [blue])
-  expect(view.headline).toBe('Depends on the cap')
-  expect(view.rows[1]?.figure).toBe('Up to $4.80')
+  expect(view.headline).toBe('Friend pays')
+  expect(view.rows[1]?.figure).toBe('$4.80')
+  expect(view.rows[1]?.notes).toEqual([
+    'Assumes room under Amex Blue Cash Preferred’s $6,000 calendar-year cap. Once it’s used up, Amex Blue Cash Preferred earns $0.80. This could change who pays.',
+  ])
   expect(view.spoken).toContain('$0.80')
   expect(view.spoken).toContain('Friend')
   expect(view.disclosure.lines.join(' ')).toContain('$6,000')
@@ -175,9 +184,10 @@ test('cap reversal and a different card at the floor stay conditional', () => {
   ]).view
   expect(alt.spoken).toMatch(/Quicksilver.*\$1\.20/)
   expect(alt.spoken).toContain('Blue Cash Everyday')
-  const uncertain = compare('Kroger', [blue, 'amex-gold']).view
-  expect(uncertain.spoken).not.toMatch(/\$4\.80|\$0\.80|up to/i)
-  expect(uncertain.spoken).toMatch(/point value/i)
+  const points = compare('Kroger', [blue, 'amex-gold']).view
+  expect(points.headline).toBe('You pay')
+  expect(points.spoken).toMatch(/Amex Gold earns \$0\.80/)
+  expect(points.spoken).not.toMatch(/point value|up to/i)
   const after = compare('Kroger', [blue, 'citi-custom-cash']).view
   expect(after.spoken).toMatch(/Custom Cash.*categor/i)
   expect(after.spoken).not.toContain('$0.80')
@@ -395,7 +405,7 @@ test('rental protection includes limits even with a checkout label', () => {
   expect(compare('Hertz', wallet).view.spoken).toContain('New York residents')
 })
 
-test('tax net estimates are conditional on unknown cap room', () => {
+test('tax net estimates say they assume cap room', () => {
   const { view, result } = compare(
     'taxes',
     ['amex-blue-business-cash'],
@@ -404,7 +414,7 @@ test('tax net estimates are conditional on unknown cap room', () => {
   )
   expect(view.rows[0]?.figure).toContain(result.taxNet?.[0]?.headline)
   expect(view.rows[0]?.figure).toContain('cap room')
-  expect(view.conditions.join(' ')).toContain(result.taxNet?.[0]?.note)
+  expect(view.rows[0]?.notes.join(' ')).toContain(result.taxNet?.[0]?.note)
 })
 
 test('a typed name is trimmed, capped and given a typographic apostrophe', () => {
@@ -438,4 +448,112 @@ test('a named partner heads the answer, its rows and what VoiceOver reads', () =
   expect(JSON.stringify(view)).not.toContain('Partner')
   const plain = whoPaysView(catalog, bill, result, 'saved')
   expect(plain.headline).toBe('Partner pays')
+})
+
+test('Amex Gold at a restaurant shows its dollar figure, with the cap as a note', () => {
+  const { view } = compare('Chipotle', ['amex-gold'], [savor], {}, 'saved')
+  expect(view.headline).toBe('You pay')
+  expect(view.difference).toBe('$0.80 more in rewards')
+  expect(view.rows.map((r) => r.figure)).toEqual(['$3.20', '$2.40'])
+  expect(view.rows[0]?.notes).toEqual([
+    'Assumes room under Amex Gold’s $50,000 calendar-year cap. Once it’s used up, Amex Gold earns $0.80. This could change who pays.',
+  ])
+  expect(JSON.stringify(view)).not.toMatch(/Depends|Up to/)
+})
+
+test('a point value that would change who pays is named under its card', () => {
+  const wallet = WalletSchema.parse({
+    valuations: { UR: { value: 1, range: [1, 2.004] } },
+    cards: [{ id: preferred }],
+  })
+  const { view } = compare('Ulta', wallet, [active], { amount: 1000 }, 'saved')
+  expect(view.headline).toBe('Partner pays')
+  expect(view.rows[0]?.notes[0]).toBe(
+    'At 2.004¢ for Chase Ultimate Rewards, you pay.',
+  )
+  const dinner = compare('Chipotle', ['amex-gold'], [savor]).view
+  expect(dinner.spoken).not.toMatch(/point value|Membership Rewards/)
+})
+
+test('cards a store refuses leave the other side paying, said once', () => {
+  const visa = 'citi-costco-anywhere-visa'
+  const { view } = compare(
+    'Costco',
+    [visa, 'amex-gold'],
+    [savor, 'chase-freedom-flex'],
+    {},
+    'saved',
+  )
+  expect(view.headline).toBe('You pay')
+  expect(view.winner).toBe('You')
+  expect(view.conditions).toEqual([
+    'Costco takes only Visa in-store.',
+    'Partner has no card Costco takes.',
+  ])
+  expect(view.rows[0]?.notes).toEqual(['Requires Costco membership.'])
+  const mine = compare('Costco in store', [savor], [visa], {}, 'guest', false)
+  expect(mine.view.headline).toBe('Friend pays')
+  expect(mine.view.conditions).toContain('You have no card Costco takes.')
+})
+
+test('lines about one side read as plain sentences', () => {
+  expect(compare('Dining', [], [savor]).view.conditions).toEqual([
+    'Add your cards to compare.',
+  ])
+  expect(compare('Dining', [savor], []).view.conditions).toEqual([
+    'Add Friend’s cards to compare.',
+  ])
+  const flex = compare('Dining', ['amex-gold', 'chase-freedom-flex'], [savor])
+  expect(flex.view.rows[0]?.notes[0]).toBe(
+    'Check whether the Freedom Flex bonus was activated by Dec 14, 2026.',
+  )
+  const phone = compare('Verizon', [active], ['citi-double-cash']).view
+  expect(phone.protections[0]).toMatch(
+    /^Your Wells Fargo Active Cash comes with cell phone protection/,
+  )
+})
+
+test('a checkout that could change the payer heads the answer', () => {
+  const { view } = compare('etsy.com', ['paypal-cashback-mastercard'])
+  expect(view.headline).toBe('Depends on checkout')
+})
+
+test('a cap that changes the card or figure stays noted when the payer holds', () => {
+  const { result, view } = compare('Kroger', [blue, savor])
+  expect(result.capBounds[0]?.mayChangePayer).toBe(false)
+  expect(view.headline).toBe('You pay')
+  expect(view.rows[0]?.figure).toBe('$4.80')
+  expect(view.rows[0]?.notes).toEqual([
+    'Assumes room under Amex Blue Cash Preferred’s $6,000 calendar-year cap. Once it’s used up, Capital One Savor earns $2.40.',
+  ])
+})
+
+test('when paying online could change who pays, the answer asks which it is', () => {
+  const { result, view } = compare('Costco', [active], ['citi-double-cash'])
+  expect(result).toMatchObject({ outcome: 'undecided', delta: null })
+  expect(view.conditions).toContain(
+    'Check whether the purchase is online or in store.',
+  )
+  const instore = compare('Costco in store', [active], ['citi-double-cash'])
+  expect(instore.result.outcome).toBe('local')
+  expect(instore.view.conditions).not.toContain(
+    'Check whether the purchase is online or in store.',
+  )
+})
+
+test('a side with no cards says so before what could change a comparison', () => {
+  const paypal = 'paypal-cashback-mastercard'
+  const etsy = compare('Etsy', [paypal], []).view
+  expect(etsy.headline).toBe('No comparison yet')
+  expect(etsy.conditions).toContain('Add Friend’s cards to compare.')
+  const gold = WalletSchema.parse({
+    cards: [
+      {
+        id: 'amex-gold',
+        cap_usage: { restaurants: { period: '2026', spent: 49990 } },
+      },
+    ],
+  })
+  const dinner = compare('Chipotle', gold, [], { amount: null }).view
+  expect(dinner.headline).toBe('No comparison yet')
 })

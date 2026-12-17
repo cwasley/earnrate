@@ -207,8 +207,14 @@ test('picks the issuer applies itself read as expected, by month name', () => {
 
 test('search shows the published welcome offer with its fine print', () => {
   expect(search('td-bank-nordstrom-visa')).toMatch(
-    /welcome offer \(published\): \$40 with no spending required\. A \$40 Nordstrom Note for applying/,
+    /welcome offer \(published\): \$40 with no minimum spend\. A \$40 Nordstrom Note for applying/,
   )
+})
+
+test('a zero-minimum offer that needs a purchase says no minimum spend, not no spending', () => {
+  const text = search('capital-one-rei-co-op-mastercard')
+  expect(text).toMatch(/with no minimum spend/)
+  expect(text).not.toMatch(/spending required/)
 })
 
 test('rules matched only by store codes are named, not read out as codes', () => {

@@ -1,8 +1,9 @@
+import { readFileSync } from 'node:fs'
 import { beforeAll, describe, expect, test } from 'vitest'
 import { loadCatalog } from '../src/data/load.ts'
 import { addDays } from '../src/engine/periods.ts'
 import { WalletSchema, type Wallet } from '../src/schema/wallet.ts'
-import { reminders, useCatalog } from '../ios/engine/entry.ts'
+import { reminders, useCatalog, walletSettings } from '../ios/engine/entry.ts'
 import {
   SETUP_TITLE,
   setupReviews,
@@ -379,5 +380,49 @@ describe('day by day', () => {
         '2026-12-20',
       ),
     ).toEqual([])
+  })
+})
+
+describe('on the phone', () => {
+  const swift = (file: string) =>
+    readFileSync(
+      new URL(`../ios/earnrate/earnrate/${file}`, import.meta.url),
+      'utf8',
+    )
+
+  test('the reminder setting names credit setup and says when it comes', () => {
+    const { reminders: setting } = walletSettings({})
+    expect(setting.label).toBe('Deadlines and credit setup')
+    expect(setting.footer).toContain(
+      'After you add a card, it checks the next morning that its credits are set up',
+    )
+  })
+
+  test('scheduling passes the picker adds and the notice log, read in line', () => {
+    const app = swift('AppModel.swift')
+    expect(app).toContain('"adds": dayOne.fields]')
+    expect(app).toContain(
+      'if let log = await Notices.savedLog() { fields["log"] = log }',
+    )
+    expect(swift('Notices.swift')).toMatch(
+      /static func savedLog\(\) async -> Any\? \{\s*let saved = await serially/,
+    )
+  })
+
+  test('a setup tap opens Day one, or My wallet once the card is gone', () => {
+    expect(swift('Reminders.swift')).toContain(
+      'AppModel.shared.go(.dayOne(cardId))',
+    )
+    expect(swift('AppModel.swift')).toContain(
+      'setWalletPath(walletCards.contains { $0.id == id } ? [.dayOne(id, preview: false)] : [])',
+    )
+    expect(swift('Models.swift')).toContain('case dayOne = "day-one"')
+  })
+
+  test('an add is recorded before the wallet is worked out again', () => {
+    const app = swift('AppModel.swift')
+    const save = app.indexOf('saved?(after)')
+    expect(save).toBeGreaterThan(-1)
+    expect(save).toBeLessThan(app.indexOf('try await refreshWallet()', save))
   })
 })

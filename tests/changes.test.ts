@@ -286,7 +286,7 @@ describe('headlines', () => {
         d.change.field === 'welcome_offer',
     )
     expect(prime && changeHeadline(catalog, prime.change)).toBe(
-      "Prime Visa's welcome offer: $150 → $200 with no spending required",
+      "Prime Visa's welcome offer: $150 → $200 with no minimum spend",
     )
   })
 

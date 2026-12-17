@@ -910,8 +910,8 @@ describe("Easy mode's saved rules", () => {
       'draft.replaces = mode != "add"',
     )
     expect(block(app, 'func applyMove(')).toContain('replaces: replace)')
-    expect(app).toContain(
-      'replaced: { [unowned self] in try easy.reset(notice: nil) }',
+    expect(app).toMatch(
+      /replaced: \{ \[unowned self\] in\s*try easy\.reset\(notice: nil\)/,
     )
     const commit = await swift('PurchaseCommit.swift')
     const finish = block(commit, 'private func finish(')
