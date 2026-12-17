@@ -318,6 +318,26 @@ describe('one credit at a time', () => {
     expect(skipped.cards[0]?.skipped_credits).toEqual(['uber-cash'])
   })
 
+  test('undo on a skipped credit that has paid out counts it again', () => {
+    const paid = wallet(gold, {
+      skipped_credits: ['uber-cash'],
+      credit_usage: { 'uber-cash': { period: '2026-12', used: 10 } },
+    })
+    expect(
+      screen(paid).reviewed.find((c) => c.id === 'uber-cash'),
+    ).toMatchObject({ state: 'Skipped', undo: DAY_ONE.undo })
+    const undone = saved(
+      edit(paid, { credit: 'uber-cash', answer: 'clear', was: 'skipped' }),
+    )
+    expect(undone.cards[0]?.skipped_credits ?? []).toEqual([])
+    expect(undone.cards[0]?.credit_usage).toEqual(paid.cards[0]?.credit_usage)
+    expect(
+      dayOne(catalog, undone, gold, today).tiles.find(
+        (t) => t.id === 'uber-cash',
+      )?.answer,
+    ).toBe('used')
+  })
+
   test('the matching answer follows each edit on the screen', () => {
     let w = wallet()
     for (const credit of ['uber-cash', 'dining', 'resy', 'dunkin'])

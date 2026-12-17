@@ -388,11 +388,12 @@ export function dayOneCreditEdit(
     tile.answer === null ? 'clear' : tile.answer === 'skipped' ? 'skip' : 'use'
   if (now === edit.answer) return { ok: true, wallet, fields: {}, notes: [] }
   const change: MarksChange = { [edit.answer]: [edit.credit] }
-  const marks = settledMarks(
-    card,
-    held,
-    changedMarks(heldMarks(card, held), change),
-  )
+  const changed = changedMarks(heldMarks(card, held), change)
+  // Undoing a skip only drops it: recorded use may answer the credit again.
+  const marks =
+    edit.answer === 'clear' && now === 'skip'
+      ? changed
+      : settledMarks(card, held, changed)
   if (edit.answer === 'clear' && marks.skipped.includes(edit.credit))
     return failed(DAY_ONE.paidOut)
   const only = (stored: string[] | undefined, settled: string[]) => [
