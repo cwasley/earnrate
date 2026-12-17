@@ -112,6 +112,7 @@ import {
   ifEnrolledText,
   introRateText,
   activateWhen,
+  activationClosed,
   nearDate,
   introUnknownText,
   listed,
@@ -1118,7 +1119,10 @@ function warningsFor(
       withIntro(rule.rate, rule.id, windows),
       valuation.currency,
     )
-    if (rule.activate_by !== undefined && rule.activate_by < purchase.date) {
+    if (
+      rule.activate_by !== undefined &&
+      activationClosed(rule, purchase.date)
+    ) {
       warnings.push(
         `The bonus here (${rate}) needed activating by ${shortDate(rule.activate_by)}.`,
       )

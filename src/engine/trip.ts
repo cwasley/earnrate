@@ -1051,7 +1051,10 @@ export function tripPlan(catalog: Catalog, request: TripRequest): TripPlan {
   return {
     scope: wallet === null ? 'every card' : 'wallet',
     abroad,
-    localCurrency: abroad ? LOCAL_CURRENCY : null,
+    localCurrency:
+      abroad && catalog.countryCurrencies?.currencies[country] !== 'USD'
+        ? LOCAL_CURRENCY
+        : null,
     country,
     place,
     where,

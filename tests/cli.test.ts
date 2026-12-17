@@ -571,6 +571,20 @@ describe('comparing every card', () => {
     expect(stdout).toMatch(/\+ \d+ more \(--all lists them\)/)
   })
 
+  test.each(['best', 'default'])(
+    '%s ranks future bonuses still open for activation',
+    async (command) => {
+      const args = ['Whole Foods', '--date', '2027-03-20']
+      const { stdout } = await cli(
+        command === 'best' ? ['best', ...args] : args,
+        noWallet,
+      )
+      expect(stdout).toMatch(
+        /Freedom Flex.*5%.*\n +Requires activation with Chase between Dec 15, 2026 and Mar 14, 2027/,
+      )
+    },
+  )
+
   test('best with a merchant, an amount and a membership', async () => {
     const { stdout } = await cli(
       ['best', 'amazon', '120', '--member', 'amazon-prime', '--no-fee'],

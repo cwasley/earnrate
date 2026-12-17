@@ -4,6 +4,7 @@
 // the most on that quarter's categories.
 import {
   ALL_PERSONAL_CARDS,
+  compareExplored,
   exploreCards,
   type ExploreEntry,
 } from '../../src/engine/explore.ts'
@@ -191,6 +192,7 @@ export type BestLinks = {
 // merchants ranks each card by the least it earns at any of them.
 function topFor(ctx: PageContext, t: Target, date: string): ExploreEntry[] {
   const options = {
+    today: ctx.today,
     filters: ALL_PERSONAL_CARDS,
     memberships: [],
     valuations: {},
@@ -225,14 +227,16 @@ function topFor(ctx: PageContext, t: Target, date: string): ExploreEntry[] {
   for (const run of runs)
     for (const e of run.filter(ok)) {
       const prev = least.get(e.cardId)
-      if (!prev || e.effectiveReturnPct < prev.effectiveReturnPct)
-        least.set(e.cardId, e)
+      const lower =
+        prev && prev.effectiveReturnPct <= e.effectiveReturnPct ? prev : e
+      least.set(e.cardId, {
+        ...lower,
+        activationClosed: e.activationClosed || !!prev?.activationClosed,
+      })
     }
   for (const [id] of least)
     if (runs.some((run) => !run.some((e) => e.cardId === id))) least.delete(id)
-  return [...least.values()]
-    .sort((a, b) => b.effectiveReturnPct - a.effectiveReturnPct)
-    .slice(0, TOP)
+  return [...least.values()].sort(compareExplored).slice(0, TOP)
 }
 
 export function activationQuotes(card: Card, rules: Rule[]) {
