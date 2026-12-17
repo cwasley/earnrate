@@ -692,3 +692,20 @@ test('a store taken to be in store checks personal bonuses online before naming 
     delta: null,
   })
 })
+
+test('a point value names no payer while a welcome bonus could still decide it', () => {
+  const preferred = 'chase-sapphire-preferred'
+  const plain = compare('Chipotle', [savor], [preferred])
+  expect(plain.conditions).toContainEqual(
+    expect.objectContaining({ kind: 'valuation', flips: 'other' }),
+  )
+  const wallet = WalletSchema.parse({
+    cards: [{ id: savor, bonus: { opened: '2026-11-01', spent: 450 } }],
+  })
+  const result = compare('Chipotle', wallet, [preferred])
+  expect(result).toMatchObject({
+    ...uncertain,
+    personal: { mayChangePayer: true },
+  })
+  expect(result.conditions.some((c) => c.flips)).toBe(false)
+})

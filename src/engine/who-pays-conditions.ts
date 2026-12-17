@@ -381,6 +381,17 @@ export function comparisonConditions(
   if (local && other && a.pick && b.pick && ready(a) && ready(b)) {
     const [mine, theirs] = [a.pick, b.pick]
     const base = comparePicks(mine, theirs, amount)
+    const lowers = (c: OwnedCondition) => {
+      if (c.kind !== 'choice') return false
+      const pick = (c.owner === 'local' ? a : b).pick
+      if (pick?.cardId !== c.cardId) return false
+      const card = catalog.cards.find((x) => x.id === c.cardId)
+      const rule = card?.rules.find((r) => r.id === pick.matchedRule)
+      return rule?.match.choice === c.evidence.choiceId
+    }
+    const lifts = conditions.some(
+      (c) => UPSIDE.has(c.kind) && (c.owner !== base.outcome || lowers(c)),
+    )
     // A point value matters only if the wallet reranked at it changes who
     // pays, whichever of its cards then leads.
     const flipsAt = (owner: Owner, currency: string, centsPerUnit: number) => {
@@ -405,40 +416,33 @@ export function comparisonConditions(
       ).outcome
       return flips !== base.outcome && flips !== 'undecided' ? flips : null
     }
-    for (const c of conditions) {
-      if (c.kind !== 'valuation') continue
-      const { currency, centsPerUnit } = c.evidence
-      const flips = flipsAt(c.owner, currency, centsPerUnit)
-      if (flips) c.flips = flips
-    }
-    for (const [owner, wallet, pick] of [
-      ['local', local, mine],
-      ['other', other, theirs],
-    ] as const)
-      for (const { condition } of comparisonValues(catalog, wallet, pick)) {
-        const { currency, centsPerUnit } = condition.evidence
-        const known = conditions.some(
-          (c) =>
-            c.owner === owner &&
-            c.kind === 'valuation' &&
-            c.evidence.currency === currency &&
-            c.evidence.centsPerUnit === centsPerUnit,
-        )
-        const flips = !known && flipsAt(owner, currency, centsPerUnit)
-        if (flips) conditions.push({ owner, ...condition, flips })
+    // Another point value names a payer only where nothing else could still
+    // change it.
+    if (!open() && !lifts && base.outcome !== 'undecided') {
+      verdict = base
+      for (const c of conditions) {
+        if (c.kind !== 'valuation') continue
+        const { currency, centsPerUnit } = c.evidence
+        const flips = flipsAt(c.owner, currency, centsPerUnit)
+        if (flips) c.flips = flips
       }
-    const lowers = (c: OwnedCondition) => {
-      if (c.kind !== 'choice') return false
-      const pick = (c.owner === 'local' ? a : b).pick
-      if (pick?.cardId !== c.cardId) return false
-      const card = catalog.cards.find((x) => x.id === c.cardId)
-      const rule = card?.rules.find((r) => r.id === pick.matchedRule)
-      return rule?.match.choice === c.evidence.choiceId
+      for (const [owner, wallet, pick] of [
+        ['local', local, mine],
+        ['other', other, theirs],
+      ] as const)
+        for (const { condition } of comparisonValues(catalog, wallet, pick)) {
+          const { currency, centsPerUnit } = condition.evidence
+          const known = conditions.some(
+            (c) =>
+              c.owner === owner &&
+              c.kind === 'valuation' &&
+              c.evidence.currency === currency &&
+              c.evidence.centsPerUnit === centsPerUnit,
+          )
+          const flips = !known && flipsAt(owner, currency, centsPerUnit)
+          if (flips) conditions.push({ owner, ...condition, flips })
+        }
     }
-    const lifts = conditions.some(
-      (c) => UPSIDE.has(c.kind) && (c.owner !== base.outcome || lowers(c)),
-    )
-    if (!open() && !lifts) verdict = base
   } else if (local && other && !open()) {
     const [only, ...more] = rows.filter(ready)
     const out = rows.find(refused)
