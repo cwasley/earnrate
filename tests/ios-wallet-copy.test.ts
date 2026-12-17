@@ -906,19 +906,17 @@ describe("Easy mode's saved rules", () => {
 
   test('a replacing restore or move turns them off; adding cards checks them', async () => {
     const app = await swift('AppModel.swift')
-    const restore = block(app, 'func restoreCopy(_ copy')
-    const reset = restore.indexOf(
-      'if mode != "add" { try easy.reset(notice: nil) }',
+    expect(block(app, 'func restoreCopy(_ copy')).toContain(
+      'draft.replaces = mode != "add"',
     )
-    expect(reset).toBeGreaterThan(restore.indexOf('draft.wallet ='))
-    expect(reset).toBeLessThan(restore.indexOf('if mode == "replace"'))
-    expect(block(app, 'func applyMove(')).toContain(
-      'if replace { try self.easy.reset(notice: nil) }',
+    expect(block(app, 'func applyMove(')).toContain('replaces: replace)')
+    expect(app).toContain(
+      'replaced: { [unowned self] in try easy.reset(notice: nil) }',
     )
-    const at = app.indexOf('private func change(_ name')
-    const change = app.slice(at, app.indexOf('func resultWallet(', at))
-    expect(change.indexOf('try beforeSaving()')).toBeLessThan(
-      change.indexOf('purchases.saveEdit('),
+    const commit = await swift('PurchaseCommit.swift')
+    const finish = block(commit, 'private func finish(')
+    expect(finish.indexOf('try replaced()')).toBeLessThan(
+      finish.indexOf('try cleanup()'),
     )
     expect(block(app, 'private func refreshWallet(')).toContain(
       'await checkEasy()',

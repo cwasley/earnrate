@@ -24,6 +24,7 @@ enum EasyModeStoreChecks {
 
     static func run(_ engine: Engine) async throws {
         try await store()
+        try await replacements(engine)
         try await answers(engine)
     }
 
@@ -123,6 +124,58 @@ enum EasyModeStoreChecks {
         precondition(!manager.fileExists(atPath: file.url.path), "a reset before load kept the rules")
         unloaded.load()
         precondition(unloaded.state == .off)
+    }
+
+    // A replacing wallet write clears the rules only once it commits; one cut
+    // short recovers at the next launch to whichever side it reached.
+    @MainActor private static func replacements(_ engine: Engine) async throws {
+        let manager = FileManager.default
+        let root = manager.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+        defer { try? manager.removeItem(at: root) }
+        let old = Data(#"{"cards":[{"id":"citi-double-cash"},{"id":"amex-blue-cash-preferred"}]}"#.utf8)
+        let new = Data(#"{"cards":[{"id":"amex-gold"}]}"#.utf8)
+
+        func run(_ wallet: Data, replaces: Bool = true, cut: PurchaseCommit.Step? = nil) async throws -> (kept: Bool, wallet: Data?) {
+            let folder = root.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+            let file = EasyModeFile(directory: folder)
+            try WalletFile(directory: folder).save(old)
+            let rules = EasyModeStore(file: file, unlocked: { true })
+            try rules.turnOn(mapping, today: today)
+            func launch() -> PurchaseCommit {
+                PurchaseCommit(files: SpendFiles(directory: folder), unlocked: { true },
+                               settings: { .init(spending: [:], bills: [], against: nil) },
+                               apply: { _ in }, publish: { _, _ in },
+                               replaced: { try rules.reset(notice: nil) })
+            }
+            let writer = launch()
+            if let cut { writer.interrupt = { if $0 == cut && !$1 { throw Injected.failure } } }
+            do {
+                _ = try await writer.change(engine: engine, today: today) { draft in
+                    draft.wallet = wallet
+                    draft.replaces = replaces
+                }
+                precondition(cut == nil, "a cut-short replacement reported success")
+            } catch Injected.failure {}
+            if cut == .wallet { precondition(rules.choice != nil, "a failed replacement turned the rules off") }
+            let again = launch()
+            try await again.access { _ in }
+            let kept = manager.fileExists(atPath: file.url.path)
+            precondition(kept == (rules.choice != nil))
+            return (kept, try again.wallet.read())
+        }
+
+        var result = try await run(new, cut: .wallet)
+        precondition(result.kept && result.wallet == old, "a failed replacement lost the rules")
+        result = try await run(new, cut: .log)
+        precondition(!result.kept && result.wallet == new, "a replacement recovered after its write kept the rules")
+        result = try await run(new, cut: .cleanup)
+        precondition(!result.kept && result.wallet == new)
+        result = try await run(new)
+        precondition(!result.kept && result.wallet == new, "a replacement kept the rules")
+        result = try await run(old)
+        precondition(!result.kept, "a replacement with the same cards kept the rules")
+        result = try await run(new, replaces: false)
+        precondition(result.kept, "a change that isn't a replacement turned the rules off")
     }
 
     private static func call(_ engine: Engine, _ fields: [String: Any]) async throws -> (EasyModeText, Int) {

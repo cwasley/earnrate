@@ -293,6 +293,7 @@ struct BillRequest: Equatable {
         unlocked: { UIApplication.shared.isProtectedDataAvailable },
         settings: { [unowned self] in copySettings },
         apply: { [unowned self] settings in try restoreCopy(settings) },
+        replaced: { [unowned self] in try easy.reset(notice: nil) },
         publish: { [unowned self] saved, changed in
             ApplePayLog.shared.publish(saved)
             spendingEvidenceRevision += 1
@@ -2386,9 +2387,7 @@ struct BillRequest: Equatable {
         await change("editPastCards", ["edit": edit])
     }
 
-    // `beforeSaving` runs once the engine has answered, before the wallet is written.
-    private func change(_ name: String, _ fields: [String: Any],
-                        beforeSaving: () throws -> Void = {}) async -> String? {
+    private func change(_ name: String, _ fields: [String: Any], replaces: Bool = false) async -> String? {
         do {
             return try await purchases.access { before in
                 let sent = Sent(wallet: before, spending: spending)
@@ -2400,8 +2399,7 @@ struct BillRequest: Equatable {
                     return result["error"] as? String ?? "That didn't work."
                 }
                 let after = try Self.resultWallet(result)
-                try beforeSaving()
-                let published = try await purchases.saveEdit(after, over: before, engine: purchaseEngine())
+                let published = try await purchases.saveEdit(after, over: before, engine: purchaseEngine(), replaces: replaces)
                 if published { return nil }
                 walletCopyChanged()
                 try await refreshWallet()
@@ -2630,9 +2628,7 @@ struct BillRequest: Equatable {
                 let after = PurchaseCommit.Settings(spending: amounts, bills: picks, against: result["against"] as? String ?? before.against)
                 draft.restore = .init(before: before, after: after)
                 draft.wallet = try Self.resultWallet(result)
-                // Before the wallet is written: a replacement that lands
-                // never keeps the old rules, even if cut short here.
-                if mode != "add" { try easy.reset(notice: nil) }
+                draft.replaces = mode != "add"
             }
             if mode == "replace" && scoreStale {
                 ScoreHistory.shared.walletReplaced()
@@ -2927,9 +2923,7 @@ struct BillRequest: Equatable {
     // change succeeds, and only while the new wallet's score is still on its
     // way, the old wallet's score is let go: one that has landed is the new one.
     func applyMove(_ fragment: String, replace: Bool) async -> String? {
-        let refused = await change("applyMove", ["fragment": fragment, "mode": replace ? "replace" : "add"]) {
-            if replace { try self.easy.reset(notice: nil) }
-        }
+        let refused = await change("applyMove", ["fragment": fragment, "mode": replace ? "replace" : "add"], replaces: replace)
         if replace && refused == nil && scoreStale {
             ScoreHistory.shared.walletReplaced()
             show(nil, for: nil)
