@@ -847,10 +847,13 @@ enum SpendStoreChecks {
             _ = await log.receive(merchant: "Target", amount: 20, card: "Apple Card")
             _ = await log.receive(merchant: "Target", amount: 20, card: "Apple Card")
             let pending = try await log.manual(id: UUID(), date: date, merchant: "Target", amount: 20, card: "apple-card")
+            await log.process()
             precondition(pending.state == .needsMatch && pending.matchIDs?.count == 2)
             precondition(log.reviewedReceipt(pending) == nil)
             precondition(RecordSheet.displayReceipt(pending, in: log) == pending)
-            let first = log.entries.first!
+            guard let first = log.entries.first(where: { pending.matchIDs?.contains($0.id) == true }) else {
+                throw SpendFailure.conflict
+            }
             try await log.resolve(pending, sameAs: same ? first : nil)
             guard let resolved = log.reviewedReceipt(pending) else { throw SpendFailure.conflict }
             precondition(RecordSheet.displayReceipt(pending, in: log) == resolved)
@@ -873,6 +876,7 @@ enum SpendStoreChecks {
             precondition(displayed.state == .undone && !displayed.canUndo)
             try await rejects(.conflict) { try await log.undo(resolved) }
             try await log.count(displayed, on: "apple-card")
+            await log.process()
             precondition(RecordSheet.displayReceipt(pending, in: log) == nil)
         }
     }
