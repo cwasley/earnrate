@@ -442,6 +442,7 @@ struct BillRequest: Equatable {
             if UserDefaults.standard.bool(forKey: "EarnrateSpendChecks") {
                 do {
                     try await SpendStoreChecks.run()
+                    try await checkSpendingEditor()
                     print("SpendStoreChecks passed")
                 } catch {
                     preconditionFailure("SpendStoreChecks failed: \(error)")
@@ -1498,6 +1499,7 @@ struct BillRequest: Equatable {
     private(set) var spendingRevision = 0
     private(set) var spendingEvidenceRevision = 0
     @ObservationIgnored private var editorDraft: SpendingDraft?
+    @ObservationIgnored private var submittedSpending: [String: Double]?
 
     func spendingDraft() -> SpendingDraft {
         SpendingDraft(spending, base: spendingRevision)
@@ -1517,8 +1519,11 @@ struct BillRequest: Equatable {
         guard draft.pending else { return }
         let at = draft.revision
         purchases.editSettings { [weak self] in
-            guard let self, draft.revision == at, draft.base == spendingRevision,
-                  case .ready(let engine) = phase else { return }
+            guard let self, draft.revision == at else { return }
+            guard draft.base == spendingRevision, case .ready(let engine) = phase else {
+                draft.saveFailed = true
+                return
+            }
             do {
                 let store = spendStore(engine)
                 let snapshot = try store.read()
@@ -1638,17 +1643,47 @@ struct BillRequest: Equatable {
         }
     }
 
+    #if DEBUG
+    private func checkSpendingEditor() async throws {
+        _ = try await mySpending(spending)
+        try restoreCopy(.init(spending: ["Dining": 100], bills: [], against: nil))
+        setSpending(["Dining": 125])
+        precondition(Self.loadSpending() == ["Dining": 125] && editorDraft == nil)
+        _ = try await mySpending(["Dining": 150])
+        let pending = editorDraft!
+        try restoreCopy(.init(spending: ["Dining": 175], bills: [], against: nil))
+        setSpending(pending.amounts)
+        setSpending(pending.amounts)
+        precondition(pending.saveFailed && pending.pending && spending == ["Dining": 175])
+        _ = try await mySpending(spending)
+        try restoreCopy(.init(spending: spending, bills: [], against: nil))
+        _ = try await mySpending(["Dining": 200])
+        setSpending(["Dining": 200])
+        precondition(spending == ["Dining": 200])
+    }
+    #endif
+
+    private func currentEditorDraft() -> SpendingDraft {
+        if let draft = editorDraft, draft.pending || draft.base == spendingRevision { return draft }
+        let draft = spendingDraft()
+        editorDraft = draft
+        return draft
+    }
+
     func setSpending(_ next: [String: Double]) {
-        let draft = editorDraft ?? spendingDraft()
+        // Disappearing repeats the debounced submission, even after a restore conflict.
+        guard next != submittedSpending else { return }
+        submittedSpending = next
+        defer { editorDraft = nil }
+        if let draft = editorDraft, !draft.pending, draft.base != spendingRevision, next == draft.amounts { return }
+        let draft = currentEditorDraft()
         if next != draft.amounts { draft.edit(next, reset: next.isEmpty) }
         flushSpending(draft)
     }
 
     func mySpending(_ amounts: [String: Double]) async throws -> MySpending {
-        if editorDraft == nil || amounts == spending && editorDraft?.base != spendingRevision {
-            editorDraft = spendingDraft()
-        }
-        guard let draft = editorDraft else { throw SpendFailure.conflict }
+        submittedSpending = nil
+        let draft = currentEditorDraft()
         if amounts != draft.amounts { draft.edit(amounts, reset: amounts.isEmpty) }
         return try await reviewSpending(draft)
     }
