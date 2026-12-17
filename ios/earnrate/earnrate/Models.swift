@@ -53,6 +53,7 @@ struct Home: Decodable {
         let about: String
         let changes: String
         let spending: String
+        let readOnly: String
     }
 
     // A store Siri learns by name, with the shorter names people say for it.

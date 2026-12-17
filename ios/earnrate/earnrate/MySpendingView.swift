@@ -40,6 +40,9 @@ struct MySpendingView: View {
                     SpendingTotal(screen: s)
                 }
                 .surfaceRows()
+                if s.preview == nil {
+                    Label(model.home?.failed.readOnly ?? "", systemImage: "lock")
+                }
                 if let p = preview {
                     suggestions(p)
                 }
@@ -49,7 +52,7 @@ struct MySpendingView: View {
                     }
                     .surfaceRows()
                 }
-                if let draft, draft.saveFailed {
+                if s.preview != nil, let draft, draft.saveFailed {
                     Section {
                         Button(model.home?.failed.retry ?? "") { self.draft = model.retrySpending(draft) }
                     } header: {
@@ -72,7 +75,8 @@ struct MySpendingView: View {
                     .foregroundStyle(Color.inkSecondary)
                 }
                 .surfaceRows()
-                manage(s)
+                .disabled(s.preview == nil)
+                if s.preview != nil { manage(s) }
             } else if let failure {
                 Text(failure).foregroundStyle(Color.inkSecondary)
             }
@@ -187,7 +191,7 @@ struct MySpendingView: View {
     // Only rows that differ from the typical month are kept, so the rest
     // follow it when it changes.
     private func set(_ row: MySpending.Row, _ value: Double) {
-        guard let draft else { return }
+        guard screen?.preview != nil, let draft else { return }
         var next = draft.amounts
         next[row.key] = value == row.typical ? nil : value
         model.editSpending(draft, amounts: next)

@@ -41,3 +41,8 @@ test('annual worth only includes spending lines from its own revision', () => {
   expect(wallet).toContain('worthRevision == model.spendingRevision')
   expect(wallet).toContain('basisRevision == worthRevision')
 })
+test('an unavailable log leaves spending visible with edits and reset disabled', () => {
+  expect(editor).toContain('if s.preview == nil')
+  expect(editor).toContain('.disabled(s.preview == nil)')
+  expect(editor).toContain('if s.preview != nil { manage(s) }')
+})

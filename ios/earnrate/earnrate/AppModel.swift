@@ -1672,7 +1672,7 @@ struct BillRequest: Equatable {
     }
 
     // The editor without the log's suggestions, when the log can't be read
-    // (locked, damaged or from a newer app): the amounts stay editable.
+    // (locked, damaged or from a newer app): the amounts stay visible.
     func spendingScreen(_ draft: SpendingDraft) async throws -> MySpending {
         do {
             return try await reviewSpending(draft)
