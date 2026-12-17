@@ -24,6 +24,14 @@ enum DayOneStoreChecks {
         precondition(DayOneOfferView.plain(12.5, locale: comma) == "12,50" && DayOneOfferView.plain(75000, locale: comma) == "75000", "a reward shown in the wrong format")
         precondition(DollarField.number("12,50", locale: comma) == 12.5 && DollarField.number("2634.20", locale: point) == 2634.2, "a spending field misread its decimal separator")
         precondition(DollarField.editable(2634.2, locale: comma) == "2634,20" && DollarField.editable(0, locale: comma) == "", "a spending field typed in the wrong format")
+
+        let draft = OfferDraft(opened: "2026-07-01", unit: .points, reward: 60_000, spend: 6000, by: "2026-10-01", spent: 0)
+        let same = DayOneOfferView.pick("2026-07-01", opened: true, draft: draft, offerBy: "2026-10-01", fillBy: false)
+        precondition(same.draft == draft && !same.fillBy, "an unchanged opening day asked to move the spend-by day")
+        let moved = DayOneOfferView.pick("2026-08-01", opened: true, draft: draft, offerBy: "2026-10-01", fillBy: false)
+        precondition(moved.draft.opened == "2026-08-01" && moved.fillBy, "a new opening day kept the offer's old spend-by day")
+        let own = DayOneOfferView.pick("2026-12-01", opened: false, draft: moved.draft, offerBy: "2026-10-01", fillBy: true)
+        precondition(own.draft.by == "2026-12-01" && !own.fillBy, "a spend-by day picked by hand would be replaced")
     }
 
     @MainActor private static func store() async throws {

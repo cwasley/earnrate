@@ -139,12 +139,8 @@ struct DayOneOfferView: View {
                                day: Day.date(field == .opened ? draft.opened : draft.by) ?? .now,
                                latest: Self.latestDay(spendBy: field == .by)) { day in
                     picking = nil
-                    if field == .opened {
-                        fillBy = draft.by == nil || draft.by == (shown?.editor ?? start).offerBy
-                        draft.opened = Day.text(day)
-                    } else {
-                        draft.by = Day.text(day)
-                    }
+                    (draft, fillBy) = Self.pick(Day.text(day), opened: field == .opened, draft: draft,
+                                                offerBy: (shown?.editor ?? start).offerBy, fillBy: fillBy)
                 }
                 .presentationDetents([.large])
                 .presentationBackground(Color.canvas)
@@ -194,6 +190,20 @@ struct DayOneOfferView: View {
     }
 
     static func latestDay(spendBy: Bool) -> Date? { spendBy ? nil : .now }
+
+    // A day picked into the draft, and whether the next rework moves the
+    // spend-by day to the offer's: only a new opening day does, and only
+    // while the spend-by day still follows the offer; one picked by hand stays.
+    static func pick(_ day: String, opened: Bool, draft: OfferDraft, offerBy: String?, fillBy: Bool) -> (draft: OfferDraft, fillBy: Bool) {
+        var next = draft
+        guard opened else {
+            next.by = day
+            return (next, false)
+        }
+        guard day != draft.opened else { return (draft, fillBy) }
+        next.opened = day
+        return (next, draft.by == nil || draft.by == offerBy)
+    }
 
     // In the keyboard's locale: the decimal pad types "12,50" where the
     // decimal separator is a comma.
