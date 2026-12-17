@@ -26,7 +26,8 @@ export function costcoTravelLines(
     : 'Executive members also earn'
   return {
     executive,
-    reward: `${who} Costco's ${String(r.rate)}% reward after the trip, up to ${money(r.cap)} a year. Not on ${listed(r.not_on, 'or')}.`,
+    // `not_on` names the exclusions a cruise has, not all of Costco's.
+    reward: `${who} Costco's ${String(r.rate)}% reward on qualifying charges after the trip, up to ${money(r.cap)} a year. Not on ${listed([...r.not_on, 'some other charges'], 'or')}.`,
     shopCard: `If your booking comes with a Digital Costco Shop Card, it's emailed about ${String(terms.shop_card_days)} days after the trip starts.`,
   }
 }

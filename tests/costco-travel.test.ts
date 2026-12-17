@@ -8,7 +8,7 @@ test('a Costco Travel answer names the Executive reward and the Shop Card', () =
   expect(costcoTravelLines(catalog, 'costco-travel', [])).toEqual({
     executive: false,
     reward:
-      "Executive members also earn Costco's 2% reward after the trip, up to $1,250 a year. Not on taxes, port charges or gratuities.",
+      "Executive members also earn Costco's 2% reward on qualifying charges after the trip, up to $1,250 a year. Not on taxes, port charges, gratuities or some other charges.",
     shopCard:
       "If your booking comes with a Digital Costco Shop Card, it's emailed about 10 days after the trip starts.",
   })

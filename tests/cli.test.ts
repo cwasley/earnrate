@@ -994,7 +994,7 @@ describe('cruises', () => {
         wallet,
       )
       expect(stdout).toContain(
-        "Executive members also earn Costco's 2% reward after the trip, up to $1,250 a year. Not on taxes, port charges or gratuities.",
+        "Executive members also earn Costco's 2% reward on qualifying charges after the trip, up to $1,250 a year. Not on taxes, port charges, gratuities or some other charges.",
       )
       expect(stdout).toContain('Digital Costco Shop Card')
     }
