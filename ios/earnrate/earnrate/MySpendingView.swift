@@ -1,20 +1,64 @@
 import SwiftUI
 
 // What the person spends a month on each line of the typical month, set with
-// taps: an amount menu and a stepper on each row. The amounts go to the
-// model a moment after the last tap, and when the screen closes, so a run
-// of taps works the slow answers out once.
+// taps: an amount menu and a stepper on each row. Above the rows, what their
+// logged purchases suggest, applied only with a tap. The screen holds one
+// draft; the model saves it a moment after the last tap, and at once when
+// the screen closes.
 struct MySpendingView: View {
     @Environment(AppModel.self) private var model
-    @State private var draft: [String: Double]?
+    @State private var draft: SpendingDraft?
     @State private var screen: MySpending?
+    @State private var basis: SpendingBasis?
     @State private var failure: String?
+    @State private var expanded = false
+    @State private var conflict: Conflict?
+    @State private var confirmingClear = false
+
+    private struct Conflict: Identifiable {
+        let keys: [String]
+        let result: SpendingApplication
+        var id: [String] { keys }
+    }
+
+    private struct LoadKey: Equatable {
+        let draft: Int?
+        let saved: Int
+        let evidence: Int
+        let failed: Bool?
+    }
+
+    private var preview: SpendingPreview? {
+        guard let p = screen?.preview, p.problem == nil, !p.all.isEmpty else { return nil }
+        return p
+    }
 
     var body: some View {
         Form {
             if let s = screen {
                 Section {
                     SpendingTotal(screen: s)
+                }
+                .surfaceRows()
+                if let p = preview {
+                    suggestions(p)
+                }
+                if let basis {
+                    Section {
+                        SpendingDetails(basis: basis)
+                    }
+                    .surfaceRows()
+                }
+                if let draft, draft.saveFailed {
+                    Section {
+                        Button(model.home?.failed.retry ?? "") { self.draft = model.retrySpending(draft) }
+                    } header: {
+                        Label(model.home?.failed.spending ?? "", systemImage: "exclamationmark.triangle")
+                            .textCase(nil)
+                    }
+                    .surfaceRows()
+                }
+                Section {
                     ForEach(s.rows) { row in
                         SpendingRowView(row: row) { set(row, $0) }
                             .listRowBackground(Color.surface.overlay(Color.accentColor.opacity(row.changed ? 0.12 : 0)))
@@ -28,12 +72,7 @@ struct MySpendingView: View {
                     .foregroundStyle(Color.inkSecondary)
                 }
                 .surfaceRows()
-                if let reset = s.reset {
-                    Section {
-                        Button(reset) { draft = [:] }
-                    }
-                    .surfaceRows()
-                }
+                manage(s)
             } else if let failure {
                 Text(failure).foregroundStyle(Color.inkSecondary)
             }
@@ -41,29 +80,183 @@ struct MySpendingView: View {
         .canvasList()
         .navigationTitle(screen?.title ?? "")
         .navigationBarTitleDisplayMode(.inline)
-        .onAppear { if draft == nil { draft = model.spending } }
-        .task(id: draft) {
-            guard let draft else { return }
-            do {
-                screen = try await model.mySpending(draft)
-                failure = nil
-            } catch {
-                failure = error.localizedDescription
-            }
-            try? await Task.sleep(for: .seconds(1))
-            guard !Task.isCancelled else { return }
-            model.setSpending(draft)
+        .onAppear { draft = model.spendingEditorDraft(holding: draft) }
+        .task(id: LoadKey(draft: draft?.revision, saved: model.spendingRevision,
+                          evidence: model.spendingEvidenceRevision, failed: draft?.saveFailed)) {
+            await load()
         }
-        .onDisappear { if let draft { model.setSpending(draft) } }
-        .sensoryFeedback(.selection, trigger: draft)
+        .onDisappear { if let draft { model.leaveSpending(draft) } }
+        .sensoryFeedback(.selection, trigger: draft?.revision)
+        .confirmationDialog(conflict?.result.changes.joined(separator: "\n") ?? "",
+                            isPresented: Binding(get: { conflict != nil }, set: { if !$0 { conflict = nil } }),
+                            titleVisibility: .visible, presenting: conflict) { c in
+            ForEach(c.result.choices) { choice in
+                Button(choice.text, role: choice.policy == .cancel ? .cancel : nil) {
+                    Task { await apply(c.keys, policy: choice.policy) }
+                }
+            }
+        }
+    }
+
+    private func load() async {
+        let current = model.spendingEditorDraft(holding: draft)
+        if current !== draft { draft = current }
+        do {
+            screen = try await model.spendingScreen(current)
+            basis = try? await model.spendingBasis(current)
+            failure = nil
+        } catch is CancellationError {
+        } catch SpendFailure.conflict {
+            // A restore or another save landed under edits still waiting:
+            // the flush marks the draft failed, and Try again saves them.
+            if !current.pending { draft = model.spendingEditorDraft(holding: nil) }
+        } catch {
+            failure = model.home?.failed.spending
+        }
+    }
+
+    // Logged suggestions: how many, the month with all of them, the privacy
+    // line, then up to three bars with their action, largest change first.
+    private func suggestions(_ p: SpendingPreview) -> some View {
+        Section {
+            Text(p.privacy)
+                .font(.footnote)
+                .foregroundStyle(Color.inkSecondary)
+            let most = max(p.all.map(\.amount).max() ?? 1, 1)
+            ForEach(expanded ? p.all : p.first) { s in
+                SuggestionRow(suggestion: s, share: s.amount / most) {
+                    Task { await apply([s.key]) }
+                }
+            }
+            if !expanded, let more = p.showAll {
+                Button(more) { expanded = true }
+            }
+            if p.bulk {
+                Button(p.copy.useAll) { Task { await apply(p.all.map(\.key)) } }
+                    .buttonStyle(AccentButtonStyle())
+                    .frame(maxWidth: .infinity)
+                    .listRowSeparator(.hidden)
+            }
+        } header: {
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(p.heading).font(.headline)
+                    Spacer(minLength: 8)
+                    if let all = p.withAll { Text(all).font(.subheadline) }
+                }
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(p.heading).font(.headline)
+                    if let all = p.withAll { Text(all).font(.subheadline) }
+                }
+            }
+            .foregroundStyle(Color.primary)
+            .textCase(nil)
+            .accessibilityElement(children: .combine)
+        }
+        .surfaceRows()
+    }
+
+    // Back to typical and clearing the log stay apart; only clearing asks first.
+    private func manage(_ s: MySpending) -> some View {
+        Section {
+            if let reset = s.reset, let draft {
+                Button(reset) { model.resetSpending(draft) }
+            }
+            if let copy = s.preview?.copy {
+                Button(copy.clear, role: .destructive) { confirmingClear = true }
+                    .confirmationDialog(copy.clear, isPresented: $confirmingClear, titleVisibility: .visible) {
+                        Button(copy.clear, role: .destructive) {
+                            Task {
+                                do {
+                                    try await model.clearLoggedTotals()
+                                } catch {
+                                    failure = model.home?.failed.spending
+                                }
+                            }
+                        }
+                    } message: {
+                        Text(copy.clearDetail)
+                    }
+            }
+        } header: {
+            if let copy = s.preview?.copy { Text(copy.manage) }
+        }
+        .surfaceRows()
     }
 
     // Only rows that differ from the typical month are kept, so the rest
     // follow it when it changes.
     private func set(_ row: MySpending.Row, _ value: Double) {
-        var next = draft ?? [:]
+        guard let draft else { return }
+        var next = draft.amounts
         next[row.key] = value == row.typical ? nil : value
-        draft = next
+        model.editSpending(draft, amounts: next)
+    }
+
+    private func apply(_ keys: [String], policy: SpendingApplication.Policy? = nil) async {
+        guard let draft, let p = screen?.preview else { return }
+        do {
+            let result = try await model.applyLogged(draft, preview: p, selected: keys, expanded: expanded, policy: policy)
+            switch result.status {
+            case .review: expanded = true
+            case .conflict: conflict = Conflict(keys: keys, result: result)
+            case .applied:
+                await load()
+                if let s = screen { AccessibilityNotification.Announcement("\(s.total)\(s.per)").post() }
+            case .canceled, .unchanged: break
+            }
+        } catch is CancellationError {
+        } catch {
+            await load()
+        }
+    }
+}
+
+// A suggestion: the line, a bar for its size and the one tap that uses it.
+// At accessibility sizes the bar goes and the line sits above the button.
+private struct SuggestionRow: View {
+    let suggestion: SpendingPreview.Suggestion
+    let share: Double
+    let use: () -> Void
+    @Environment(\.dynamicTypeSize) private var size
+
+    var body: some View {
+        Group {
+            if size.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(suggestion.label)
+                    button
+                }
+            } else {
+                HStack(spacing: 12) {
+                    Text(suggestion.label)
+                    bar
+                    button
+                }
+            }
+        }
+        .padding(.vertical, 2)
+    }
+
+    private var bar: some View {
+        GeometryReader { g in
+            Capsule()
+                .fill(Color.accentColor)
+                .frame(width: max(8, g.size.width * min(share, 1)), height: 8)
+                .frame(maxHeight: .infinity, alignment: .center)
+        }
+        .frame(height: 8)
+        .accessibilityHidden(true)
+    }
+
+    private var button: some View {
+        Button(suggestion.action, action: use)
+            .font(.subheadline.weight(.semibold))
+            .buttonStyle(.borderless)
+            .padding(.horizontal, 12)
+            .frame(minHeight: 44)
+            .background(.fill.tertiary, in: Capsule())
+            .accessibilityLabel("\(suggestion.action), \(suggestion.label)")
     }
 }
 

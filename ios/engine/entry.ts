@@ -877,6 +877,7 @@ export type Failed = {
   settings: string
   about: string
   changes: string
+  spending: string
 }
 
 const FAILED: Failed = {
@@ -892,6 +893,7 @@ const FAILED: Failed = {
   settings: "Couldn't load your settings",
   about: "Couldn't load About earnrate",
   changes: "Couldn't load what changed",
+  spending: "Couldn't save My spending",
 }
 
 // Stores Siri learns by name for "Which card at <store> in earnrate": it

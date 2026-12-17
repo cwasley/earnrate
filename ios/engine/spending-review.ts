@@ -45,6 +45,7 @@ export const spendingCopy = {
   clear: 'Clear logged totals',
   clearDetail:
     'Your purchase list, wallet progress and saved monthly amounts stay. Your logged totals and their spending history are cleared.',
+  useAll: "Use what I've logged",
   reset: 'Back to typical',
   resetDetail:
     'Reset your monthly amounts to typical. Your purchases and logged totals stay.',
@@ -123,10 +124,15 @@ export function reviewSpending(
     request.copyOn === false
       ? 'Your log and saved amounts stay on this iPhone.'
       : 'Your log stays on this iPhone. Saved amounts go to iCloud if your copy is on.'
+  const after = all.reduce((sum, r) => sum + r.amount - r.current, before)
   const preview = {
     privacy,
     before,
-    after: all.reduce((sum, r) => sum + r.amount - r.current, before),
+    after,
+    heading: all.length === 1 ? '1 suggestion' : `${all.length} suggestions`,
+    withAll:
+      all.length >= 2 ? `${money(after)}/mo with all ${all.length}` : null,
+    showAll: all.length > 3 ? `Show all ${all.length}` : null,
     all,
     first: all.slice(0, 3),
     bulk: all.length >= 2,
@@ -194,8 +200,18 @@ export function reviewSpending(
         : []),
       { policy: 'replace', label: 'Replace', total: replace },
       { policy: 'cancel', label: 'Cancel', total: before },
-    ]
-    const response = { preview, overrides, evidence, conflicts, choices }
+    ].map((c) => ({ ...c, text: `${c.label} · ${money(c.total)}/mo` }))
+    const changes = conflicts.map(
+      (r) => `${r.label}: ${money(r.current)} to ${money(r.amount)}`,
+    )
+    const response = {
+      preview,
+      overrides,
+      evidence,
+      conflicts,
+      changes,
+      choices,
+    }
     if (input.policy === 'cancel') return { ...response, status: 'canceled' }
     if (
       input.revision !== revision ||
@@ -224,8 +240,12 @@ export function reviewSpending(
   function basis(keys?: string[]) {
     const evidence = validEvidence()
     const fallback = rows.every((r) => r.monthly === 0)
+    const plain = (r: Row) =>
+      fallback || (!evidence[r.what] && r.monthly === r.typical)
+    // Asked for every row, typical ones are counted in one closing line.
+    const typical = keys ? 0 : rows.filter(plain).length
     const lines = rows
-      .filter((r) => !keys || keys.includes(r.what))
+      .filter((r) => (keys ? keys.includes(r.what) : !plain(r)))
       .map((r) => {
         const s = evidence[r.what]
         const value = fallback ? r.typical : r.monthly
@@ -266,6 +286,10 @@ export function reviewSpending(
           ' One-off purchases can affect this amount.'
         )
       })
+    if (typical === rows.length)
+      lines.push(`All ${typical} amounts are typical.`)
+    else if (typical === 1) lines.push('The other amount is typical.')
+    else if (typical) lines.push(`The other ${typical} amounts are typical.`)
     let history: string | null = null
     if (result.ok && !result.eligibleMonths.length) {
       history = 'Suggestions need a full calendar month of tracking.'

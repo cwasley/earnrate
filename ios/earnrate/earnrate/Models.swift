@@ -52,6 +52,7 @@ struct Home: Decodable {
         let settings: String
         let about: String
         let changes: String
+        let spending: String
     }
 
     // A store Siri learns by name, with the shorter names people say for it.
@@ -1192,6 +1193,7 @@ struct SpendingPreview: Decodable {
     }
 
     struct Copy: Decodable {
+        let useAll: String
         let manage: String
         let clear: String
         let clearDetail: String
@@ -1202,6 +1204,9 @@ struct SpendingPreview: Decodable {
     let privacy: String
     let before: Double
     let after: Double
+    let heading: String
+    let withAll: String?
+    let showAll: String?
     let all: [Suggestion]
     let first: [Suggestion]
     let bulk: Bool
@@ -1227,10 +1232,12 @@ struct SpendingApplication: Decodable {
     enum Status: String, Decodable { case review, conflict, canceled, applied, unchanged }
     enum Policy: String, Codable { case keep, replace, cancel }
 
-    struct Choice: Decodable {
+    struct Choice: Decodable, Identifiable {
         let policy: Policy
         let label: String
         let total: Double
+        let text: String
+        var id: Policy { policy }
     }
 
     let status: Status
@@ -1238,6 +1245,7 @@ struct SpendingApplication: Decodable {
     let overrides: [String: Double]
     let evidence: [String: SpendingSource]
     let conflicts: [SpendingPreview.Suggestion]
+    let changes: [String]
     let choices: [Choice]
 }
 

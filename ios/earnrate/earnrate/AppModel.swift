@@ -1499,6 +1499,11 @@ struct BillRequest: Equatable {
     private(set) var spendingRevision = 0
     private(set) var spendingEvidenceRevision = 0
     @ObservationIgnored private var editorDraft: SpendingDraft?
+    #if DEBUG
+    @ObservationIgnored private var failSpendingCheck = false
+    #else
+    private let failSpendingCheck = false
+    #endif
     @ObservationIgnored private var submittedSpending: [String: Double]?
 
     func spendingDraft() -> SpendingDraft {
@@ -1550,7 +1555,7 @@ struct BillRequest: Equatable {
             let defaults = UserDefaults.standard
             let previous = defaults.data(forKey: Self.spendingKey)
             Self.save(amounts, Self.spendingKey)
-            guard Self.loadSpending() == amounts, defaults.synchronize() else {
+            guard Self.loadSpending() == amounts, defaults.synchronize(), !failSpendingCheck else {
                 defaults.set(previous, forKey: Self.spendingKey)
                 throw SpendFailure.failed
             }
@@ -1586,7 +1591,11 @@ struct BillRequest: Equatable {
             let snapshot = try store.read()
             let section = snapshot.saved.spending
             let sources = (section?.sources ?? [:]).filter { spending[$0.key] == $0.value.amount }
-            let review = SpendingReview(today: today, spending: draft.amounts, totals: section?.totals,
+            var totals = section?.totals
+            #if DEBUG
+            if screenshotDetail == "logged" { totals = Self.loggedFixture() }
+            #endif
+            let review = SpendingReview(today: today, spending: draft.amounts, totals: totals,
                                         evidence: sources, editedKeys: draft.editedKeys, copyOn: walletCopyOn)
             return try await body(review, wallet, store, snapshot, at)
         }
@@ -1599,6 +1608,47 @@ struct BillRequest: Equatable {
             return screen
         }
     }
+
+    // The editor without the log's suggestions, when the log can't be read
+    // (locked, damaged or from a newer app): the amounts stay editable.
+    func spendingScreen(_ draft: SpendingDraft) async throws -> MySpending {
+        do {
+            return try await reviewSpending(draft)
+        } catch SpendFailure.conflict {
+            throw SpendFailure.conflict
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch {
+            return try await request("mySpending", ["spending": draft.amounts])
+        }
+    }
+
+    // How the saved amounts are worked out, for screens outside the editor.
+    func currentSpendingBasis(keys: [String]? = nil) async throws -> SpendingBasis {
+        try await spendingBasis(spendingDraft(), keys: keys)
+    }
+
+    #if DEBUG
+    // `my-spending:logged`: last month's 38 purchases, as the tests' fixture.
+    private static func loggedFixture() -> SpendFields? {
+        let calendar = Calendar.current
+        let now = Date.now
+        guard let last = calendar.date(byAdding: .month, value: -1, to: now),
+              let before = calendar.date(byAdding: .month, value: -2, to: now) else { return nil }
+        let month = String(Day.text(last).prefix(7))
+        let rows = [("grocery.supermarket", 20, 65000), ("dining", 13, 32500), ("gas", 5, 12500)].map { row in
+            let (kind, count, cents) = row
+            return "{\"month\":\"\(month)\",\"cardId\":\"amex-gold\",\"kind\":\"\(kind)\",\"count\":\(count),"
+                + "\"spentCents\":\(cents),\"earnedCents\":0,\"bestCents\":0,\"unavailable\":\(count),"
+                + "\"skipped\":{\"unknown\":\(count)},\"credits\":{},\"subscriptions\":[]}"
+        }
+        let json = "{\"version\":2,\"generation\":0,\"coverageStart\":\"\(Day.text(before).prefix(7))-12\","
+            + "\"migrationComplete\":true,\"clearedAtMs\":null,\"retentionMonth\":\"\(Day.text(now).prefix(7))\","
+            + "\"daily\":[{\"day\":\"\(month)-15\",\"cardId\":\"amex-gold\",\"count\":38,\"earnedCents\":0,\"unavailable\":38}],"
+            + "\"monthly\":[\(rows.joined(separator: ","))]}"
+        return try? JSONDecoder().decode(SpendFields.self, from: Data(json.utf8))
+    }
+    #endif
 
     func applyLogged(_ draft: SpendingDraft, preview: SpendingPreview, selected: [String],
                      expanded: Bool, policy: SpendingApplication.Policy? = nil) async throws -> SpendingApplication {
@@ -1679,13 +1729,33 @@ struct BillRequest: Equatable {
         invalid.edit(["Dining": .nan])
         flushSpending(invalid)
         precondition(invalid.saveFailed && Self.loadSpending() == spending && spending == ["Dining": 250])
+        // Written, then refused by the read-back: the old amounts come back.
+        failSpendingCheck = true
+        let unverified = spendingDraft()
+        unverified.edit(["Dining": 275])
+        flushSpending(unverified)
+        failSpendingCheck = false
+        precondition(unverified.saveFailed && unverified.pending)
+        precondition(Self.loadSpending() == ["Dining": 250] && spending == ["Dining": 250])
+        let retried = spendingDraft()
+        retried.edit(unverified.amounts)
+        flushSpending(retried)
+        precondition(!retried.saveFailed && spending == ["Dining": 275])
+        let leaving2 = spendingEditorDraft(holding: nil)
+        editSpending(leaving2, amounts: ["Dining": 300])
+        leaveSpending(leaving2)
+        precondition(Self.loadSpending() == ["Dining": 300] && editorDraft == nil)
         var attempts = 0
         await refreshSpendingHome {
             attempts += 1
             if attempts == 1 { throw SpendFailure.failed }
             return try await currentWalletHome()
         }
-        precondition(attempts == 2)
+        precondition(attempts == 2 && !walletHomeStale)
+        await refreshSpendingHome { throw SpendFailure.failed }
+        precondition(walletHomeStale)
+        await refreshSpendingHome(currentWalletHome)
+        precondition(!walletHomeStale)
     }
     #endif
 
@@ -1704,6 +1774,41 @@ struct BillRequest: Equatable {
         if let draft = editorDraft, !draft.pending, draft.base != spendingRevision, next == draft.amounts { return }
         let draft = currentEditorDraft()
         if next != draft.amounts { draft.edit(next, reset: next.isEmpty) }
+        flushSpending(draft)
+    }
+
+    // The screen's draft: the one it holds while that is current or has
+    // edits waiting, otherwise a fresh one from the saved amounts (after a
+    // restore or another save, an untouched draft would only conflict).
+    func spendingEditorDraft(holding held: SpendingDraft?) -> SpendingDraft {
+        if let held, held.pending || held.base == spendingRevision {
+            editorDraft = held
+            return held
+        }
+        let draft = spendingDraft()
+        editorDraft = draft
+        return draft
+    }
+
+    // Edits waiting when the screen closes are saved now, not after the pause.
+    func leaveSpending(_ draft: SpendingDraft) {
+        draft.debounce?.cancel()
+        flushSpending(draft)
+        if editorDraft === draft { editorDraft = nil }
+    }
+
+    // After a failed save the screen's amounts are saved over what is there now.
+    func retrySpending(_ draft: SpendingDraft) -> SpendingDraft {
+        let next = spendingDraft()
+        if draft.amounts != next.amounts { next.edit(draft.amounts, reset: draft.amounts.isEmpty) }
+        editorDraft = next
+        flushSpending(next)
+        return next
+    }
+
+    // Undo every row to the typical month; sources go with them.
+    func resetSpending(_ draft: SpendingDraft) {
+        editSpending(draft, amounts: [:], reset: true)
         flushSpending(draft)
     }
 
@@ -2012,12 +2117,22 @@ struct BillRequest: Equatable {
         return try JSONSerialization.data(withJSONObject: next, options: [.sortedKeys])
     }
 
+    // Set when a spending save couldn't refresh My wallet twice running;
+    // the next time the app turns active tries again.
+    private(set) var walletHomeStale = false
+
     private func refreshSpendingHome(_ load: () async throws -> WalletHome?) async {
         do {
             if let home = try await load() { walletHome = home }
+            walletHomeStale = false
         } catch {
             guard !Task.isCancelled else { return }
-            if let home = try? await load() { walletHome = home }
+            do {
+                if let home = try await load() { walletHome = home }
+                walletHomeStale = false
+            } catch {
+                walletHomeStale = true
+            }
         }
     }
 
@@ -2681,6 +2796,9 @@ struct BillRequest: Equatable {
     // before the await so a second wake starts nothing; refreshWallet ends
     // in updateElsewhere, so don't call it again after a refresh that worked.
     func refreshElsewhereIfNewDay() {
+        if isReady, walletHomeStale {
+            Task { await refreshSpendingHome(currentWalletHome) }
+        }
         guard isReady, elsewhereDay != Day.text(.now) else { return }
         elsewhereDay = Day.text(.now)
         spendingEvidenceRevision += 1

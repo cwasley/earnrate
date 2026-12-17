@@ -229,8 +229,14 @@ struct SpendStore {
                 let review = SpendingReview(today: today, spending: sources.mapValues(\.amount),
                                             totals: current.totals, evidence: sources,
                                             selected: [], revision: "", policy: .cancel)
-                let result: SpendingApplication? = try? await review.call("applyLogged", engine: engine)
-                verified = result?.evidence ?? [:]
+                // Only the engine's answer retires a source. When it can't
+                // answer, the sources stay; every reader checks them again.
+                do {
+                    let result: SpendingApplication = try await review.call("applyLogged", engine: engine)
+                    verified = result.evidence
+                } catch {
+                    verified = sources
+                }
             }
             current.attribute(verified, restoreID: input.restoreID)
         }
