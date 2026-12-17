@@ -79,10 +79,14 @@ jobs:
       - run: yarn playwright install --with-deps chromium
       # Drawing the 202 score pictures takes about 95 seconds; reuse them until
       # the drawing changes. The build still fails if any picture is missing.
+      # make-score-images.ts keeps them in a folder named by its own key of
+      # the drawing's files and redraws when that folder is missing, so any
+      # older cache is safe to restore and the script decides.
       - uses: actions/cache@v6
         with:
           path: node_modules/.cache/earnrate-score-images
           key: score-images-${{ hashFiles('site/app/**', 'src/format/**', 'src/schema/**', 'scripts/make-score-images.ts', 'scripts/score-images.ts') }}
+          restore-keys: score-images-
       # The ~1,230 page preview images are cached by a hash of each image's
       # HTML (scripts/pages/og.ts), so any older cache is safe to start from;
       # a fresh key saves the result every run. The prefix holds the runner OS
@@ -96,6 +100,11 @@ jobs:
       - run: yarn site:build
         env:
           EARNRATE_OG_PRUNE: '1'
+      # Keep only the current drawing's folder, so older ones restored above
+      # aren't saved again.
+      - run: |
+          key=$(node -e "import('./scripts/score-images.ts').then(async (m) => console.log(await m.scoreImagesKey()))")
+          find node_modules/.cache/earnrate-score-images -mindepth 1 -maxdepth 1 ! -name "${key:?}" -exec rm -rf {} +
       - run: yarn remote:check
       - run: yarn monitor:check
       - run: yarn pass:check
