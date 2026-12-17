@@ -807,7 +807,8 @@ export function registerAnswerTools(
           ? null
           : await ctx.cardsFor(args.cards, args.memberships)
       if (typeof wallet === 'string') return fail(wallet)
-      const date = args.date ?? deps.today()
+      const today = deps.today()
+      const date = args.date ?? today
       const valued =
         wallet !== null && args.valuation
           ? withValuationProfile(wallet, args.valuation)
@@ -818,16 +819,16 @@ export function registerAnswerTools(
       const sheet =
         valued === null
           ? withNote(
-              catalogCheatSheet(catalog, date, settings(args, saved)),
+              catalogCheatSheet(catalog, date, {
+                ...settings(args, saved),
+                today,
+              }),
               scopeNote,
             )
-          : cheatSheet(
-              catalog,
-              valued,
-              date,
-              undefined,
-              await ctx.savedStated(args.cards, args),
-            )
+          : cheatSheet(catalog, valued, date, undefined, {
+              ...(await ctx.savedStated(args.cards, args)),
+              today,
+            })
       const first =
         valued === null
           ? args.everyCard === true

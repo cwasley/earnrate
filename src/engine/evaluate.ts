@@ -331,6 +331,7 @@ export function evaluateCard(
   card: Card,
   held: WalletCard,
   ctx: PurchaseContext,
+  activationDate = ctx.date,
 ): CardEvaluation {
   const { picked, staleChoice } = pickedCategories(card, held, ctx.date)
   const windows = introWindows(card, held, ctx.date)
@@ -401,8 +402,8 @@ export function evaluateCard(
         r.valid_from !== undefined &&
         r.valid_from > ctx.date &&
         r.activate_from !== undefined &&
-        r.activate_from <= ctx.date &&
-        (r.activate_by === undefined || r.activate_by >= ctx.date) &&
+        r.activate_from <= activationDate &&
+        (r.activate_by === undefined || r.activate_by >= activationDate) &&
         r.rate > best.rate &&
         applicability(card, r, { ...ctx, date: r.valid_from }, held, picked) ===
           'needs-activation',

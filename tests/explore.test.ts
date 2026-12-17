@@ -121,6 +121,42 @@ describe('best cards for a purchase', () => {
     expect(bilt?.activationClosed).toBe(false)
   })
 
+  test.each([
+    ['past purchase before the deadline', '2026-12-10', '2026-12-17', false],
+    ['past purchase after the deadline', '2026-12-16', '2026-12-17', true],
+    [
+      'future purchase while activation is open',
+      '2026-12-20',
+      '2026-12-10',
+      false,
+    ],
+    [
+      'future purchase after activation closes',
+      '2026-12-20',
+      '2026-12-17',
+      true,
+    ],
+    ['same-day purchase after the deadline', '2026-12-17', '2026-12-17', true],
+  ])('ranks activation for a %s', (_name, date, today, closed) => {
+    const entries = top(
+      { merchant: 'Joe & The Juice', date },
+      { ...casual, today },
+    )
+    const flex = entries.find((e) => e.cardId === 'chase-freedom-flex')
+    expect(flex).toMatchObject({
+      activationClosed: closed,
+      matchedRule: 'q4-2026-dining',
+      requirements: { activation: 'q4-2026-dining' },
+      effectiveReturnPct: 7,
+    })
+    expect(entries[0] === flex).toBe(!closed)
+    expect(flex?.conditions[0]).toBe(
+      closed
+        ? 'Activation closed Dec 14, 2026. Only if you activated.'
+        : 'Requires activation with Chase by Dec 14, 2026.',
+    )
+  })
+
   test('a future purchase names the whole activation window, even when asked before it opens', () => {
     const entries = top({ merchant: 'Whole Foods', date: '2027-01-01' })
     const flex = entries.find((e) => e.cardId === 'chase-freedom-flex')
