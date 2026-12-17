@@ -118,11 +118,11 @@ enum EasyModeStoreChecks {
 
         // A wallet replaced before the rules were read still clears them.
         try restarted.turnOn(mapping, today: today)
-        let unread = EasyModeStore(file: file, unlocked: { true })
-        try unread.reset(notice: nil)
+        let unloaded = EasyModeStore(file: file, unlocked: { true })
+        try unloaded.reset(notice: nil)
         precondition(!manager.fileExists(atPath: file.url.path), "a reset before load kept the rules")
-        unread.load()
-        precondition(unread.state == .off)
+        unloaded.load()
+        precondition(unloaded.state == .off)
     }
 
     private static func call(_ engine: Engine, _ fields: [String: Any]) async throws -> (EasyModeText, Int) {
