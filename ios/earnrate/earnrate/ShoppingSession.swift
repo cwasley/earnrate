@@ -187,15 +187,16 @@ final class SystemShoppingActivities: ShoppingActivities {
     }
 
     // An arrival at the watched places iOS reported together, each at the
-    // time it says the phone got there; one too old or out of order is let
-    // go first, so it can't make the others look old. Only one place can
-    // show: several at once clear the store shown until one stands out.
+    // time it says the phone got there; one already expired (ten minutes,
+    // the hour or midnight) or out of order is let go first, so it can't
+    // make the others look old or hide them. Only one place can show:
+    // several at once clear the store shown until one stands out.
     func arriving(_ entries: [(place: String, date: Date)]) -> Pending? {
         guard reconcile(), let trip else { return nil }
         let time = now()
         let current = entries.filter { entry in
             entry.date >= trip.started && entry.date <= time.addingTimeInterval(Self.skew)
-                && time.timeIntervalSince(entry.date) < ShoppingAttributes.pickLength
+                && trip.attributes.expiration(for: entry.date) > time
                 && latest.map { entry.date >= $0 } ?? true
         }
         guard let date = current.map(\.date).min() else { return nil }
@@ -209,7 +210,6 @@ final class SystemShoppingActivities: ShoppingActivities {
         }
         if stop?.place == place { return nil }
         let expires = trip.attributes.expiration(for: date)
-        guard expires > time else { return nil }
         latest = date
         if stop != nil { retire() }
         generation += 1

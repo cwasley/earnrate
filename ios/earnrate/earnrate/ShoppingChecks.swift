@@ -229,6 +229,15 @@ enum ShoppingChecks {
         let night = calendar.date(from: DateComponents(year: 2026, month: 12, day: 16, hour: 23, minute: 55))!
         let midnight = calendar.date(from: DateComponents(year: 2026, month: 12, day: 17))!
         check(ShoppingAttributes(started: night).expiration(for: night) == midnight, "a stop outlived the day")
+
+        // An entry from before midnight, reported with one after it, is let
+        // go before the stores are counted.
+        let lateClock = Clock(night.addingTimeInterval(-25 * 60))
+        let lateTrip = ShoppingSession(activities: FakeActivities(), now: { lateClock.now })
+        _ = lateTrip.start(foreground: true)
+        lateClock.now = midnight.addingTimeInterval(180)
+        let crossed = lateTrip.arriving([("before", midnight.addingTimeInterval(-120)), ("after", midnight.addingTimeInterval(120))])
+        check(crossed?.place == "after" && crossed?.expires == midnight.addingTimeInterval(720), "an entry expired at midnight hid one after it")
     }
 
     private static func dismissal() async {
