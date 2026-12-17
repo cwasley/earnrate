@@ -72,3 +72,12 @@ test('Send link and Show code share only the currently checked cards', () => {
   expect(share).toContain('.disabled(url == nil)')
   expect(share).toMatch(/if let url \{\s+ShareLink\(item: url/)
 })
+
+test('Who pays compares again when the resolved guest changes role or cards', () => {
+  const view = swift('WhoPaysView')
+  expect(view).toContain('draft.resolved(partner: model.partner.cards)')
+  expect(view).toMatch(/\.task\(id: Ask\([^)]*guest: guest/)
+  expect(view).toContain(
+    'model.whoPays(query: asked, amount: amount, guest: guest)',
+  )
+})

@@ -319,6 +319,14 @@ test.skipIf(!swiftAvailable)(
 import Foundation
 import JavaScriptCore
 
+var guest = WhoPaysGuest(cards: ["friend"])
+precondition(guest.resolved(partner: ["other"]) == guest)
+guest.role = .saved
+precondition(guest.resolved(partner: ["friend"]).role == .saved)
+precondition(guest.resolved(partner: ["replacement"]).cards == ["replacement"])
+let forgotten = guest.resolved(partner: nil)
+precondition(forgotten.role == .guest && forgotten.cards.isEmpty)
+
 func orNull(_ value: Any?) -> Any { value ?? NSNull() }
 
 let context = JSContext()!

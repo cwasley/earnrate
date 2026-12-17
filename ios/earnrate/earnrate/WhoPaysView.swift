@@ -58,7 +58,8 @@ struct WhoPaysView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     let start: WhoPaysGuest
-    @State private var guest: WhoPaysGuest
+    @State private var draft: WhoPaysGuest
+    private var guest: WhoPaysGuest { draft.resolved(partner: model.partner.cards) }
     @State private var link: WhoPaysLinkPreview?
     @State private var linkFailure: String?
     @State private var picking: Side?
@@ -78,9 +79,7 @@ struct WhoPaysView: View {
         let query: String
         let amount: Double?
         let attempt: Int
-        let theirs: [String]
-        let yours: [String]?
-        let previewing: Bool
+        let guest: WhoPaysGuest
     }
 
     private enum Side: String, Identifiable {
@@ -90,7 +89,7 @@ struct WhoPaysView: View {
 
     init(guest: WhoPaysGuest) {
         start = guest
-        _guest = State(initialValue: guest)
+        _draft = State(initialValue: guest)
         _sharing = State(initialValue: guest.share)
         _keeping = State(initialValue: guest.review)
         _showingPartner = State(initialValue: guest.details)
@@ -155,8 +154,7 @@ struct WhoPaysView: View {
             }
             if amount == nil { amount = guest.amount }
         }
-        .task(id: Ask(query: query, amount: amount, attempt: attempt, theirs: guest.cards,
-                      yours: guest.localCards, previewing: previewing)) {
+        .task(id: Ask(query: query, amount: amount, attempt: attempt, guest: guest)) {
             await compare()
         }
         .task(id: guest.fragment) {
@@ -171,7 +169,7 @@ struct WhoPaysView: View {
         .closedFromOutside($keeping)
         .sheet(isPresented: $keeping) {
             if let text {
-                PartnerKeepView(text: text, cards: guest.cards) { guest.role = .saved }
+                PartnerKeepView(text: text, cards: guest.cards) { draft.role = .saved }
             }
         }
         .closedFromOutside($picking)
@@ -181,9 +179,10 @@ struct WhoPaysView: View {
                               words: text.picker,
                               start: side == .theirs ? guest.cards : (guest.localCards ?? model.walletCards.map(\.id))) { ids in
                     if side == .theirs {
-                        guest.cards = ids
+                        draft.role = .guest
+                        draft.cards = ids
                     } else {
-                        guest.localCards = ids
+                        draft.localCards = ids
                     }
                 }
             }
@@ -216,7 +215,7 @@ struct WhoPaysView: View {
     // away.
     private func sides(_ text: WhoPaysScreenText) -> some View {
         Section {
-            if guest.role == .saved, guest.cards == model.partner.cards {
+            if guest.role == .saved {
                 partnerLink(text)
             } else {
                 Button { picking = .theirs } label: {
@@ -279,8 +278,8 @@ struct WhoPaysView: View {
             .surfaceRows()
             Section {
                 Button(link.use ?? "") {
-                    guest.cards = link.ids ?? []
-                    guest.fragment = nil
+                    draft.cards = link.ids ?? []
+                    draft.fragment = nil
                 }
                 .buttonStyle(AccentButtonStyle())
                 .frame(maxWidth: .infinity)
@@ -297,8 +296,8 @@ struct WhoPaysView: View {
                 }
                 if let pick = link.pick {
                     Button(pick) {
-                        guest.fragment = nil
-                        guest.cards = []
+                        draft.fragment = nil
+                        draft.cards = []
                         picking = .theirs
                     }
                 }
@@ -309,7 +308,7 @@ struct WhoPaysView: View {
                 Label(model.home?.failed.link ?? "", systemImage: "exclamationmark.triangle")
                 Text(linkFailure).font(.footnote).foregroundStyle(Color.inkSecondary)
                 Button(text.pickTheirs) {
-                    guest.fragment = nil
+                    draft.fragment = nil
                     picking = .theirs
                 }
             }

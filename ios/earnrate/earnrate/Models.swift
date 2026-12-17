@@ -706,6 +706,14 @@ struct WhoPaysGuest: Equatable {
     var showCode = false
     var review = false
     var details = false
+
+    func resolved(partner: [String]?) -> Self {
+        guard role == .saved else { return self }
+        var current = self
+        current.cards = partner ?? []
+        if partner == nil { current.role = .guest }
+        return current
+    }
 }
 
 struct WhoPaysLinkPreview: Decodable {
