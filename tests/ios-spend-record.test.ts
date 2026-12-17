@@ -54,6 +54,42 @@ test('manual and tap receipts keep their payment context and local capture day',
   ).toMatchObject({ tally: { kind: 'grocery.supermarket' } })
 })
 
+test('PayPal exclusions apply to both the recorded earnings and the card cap', () => {
+  const cardId = 'credit-one-platinum-x5'
+  const purchase = {
+    ...request,
+    wallet: { ...wallet, cards: [{ id: cardId }] },
+    cardId,
+    query: 'Whole Foods',
+    amount: 20,
+  }
+  expect(call('recordPurchase', purchase)).toMatchObject({
+    recorded: true,
+    tally: { earnedCents: 100 },
+  })
+  expect(
+    call('recordPurchase', { ...purchase, payment: 'paypal' }),
+  ).toMatchObject({
+    recorded: false,
+    undo: null,
+    tally: { earnedCents: 20 },
+  })
+})
+
+test('a matched tap can be recounted from the stored online channel', () => {
+  const cardId = 'amex-blue-cash-everyday'
+  const input = {
+    ...request,
+    wallet: { ...wallet, cards: [{ id: cardId }] },
+    cardId,
+    merchant: 'Target',
+    amount: 20,
+  }
+  expect(
+    call('logPurchase', { ...input, merchantId: 'target', channel: 'online' }),
+  ).toEqual(call('logPurchase', { ...input, merchant: 'Target in app' }))
+})
+
 test.each([
   ['Target', 'apple-pay', null, 40],
   ['Target', 'paypal', null, 20],

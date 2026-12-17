@@ -962,9 +962,11 @@ struct BillRequest: Equatable {
                                             query: query, whole: whole, payment: payment)
     }
 
-    func logPurchase(_ cardId: String, merchant: String, amount: Double, abroad: Bool, kind: String?, picked: String?, capturedDay: String, draft: PurchaseCommit.Draft) async throws -> LoggedPurchase {
+    func logPurchase(_ cardId: String, merchant: String, merchantId: String?, channel: String?, amount: Double, abroad: Bool, kind: String?, picked: String?, capturedDay: String, draft: PurchaseCommit.Draft) async throws -> LoggedPurchase {
         var fields: [String: Any] = ["cardId": cardId, "merchant": merchant, "amount": amount, "abroad": abroad, "capturedDay": capturedDay, "today": draft.today]
         if let kind { fields["kind"] = kind }
+        fields["merchantId"] = merchantId
+        fields["channel"] = channel
         if let picked { fields["picked"] = picked }
         let sent = Sent(wallet: draft.wallet, spending: spending)
         let data = try await raw("logPurchase", fields, wallet: true, worker: false, sent: sent)

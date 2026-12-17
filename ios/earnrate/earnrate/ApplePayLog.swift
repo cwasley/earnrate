@@ -491,7 +491,7 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
             let picked = kind == nil
                 ? draft.saved.storeKinds?[Self.storeKey(entry.merchant)] ?? PlaceKinds.shared.kind(named: entry.merchant)
                 : nil
-            result = try await AppModel.shared.logPurchase(cardId, merchant: entry.merchant, amount: entry.amount, abroad: entry.abroad ?? false, kind: kind, picked: picked, capturedDay: evidence.capturedDay, draft: draft)
+            result = try await AppModel.shared.logPurchase(cardId, merchant: entry.merchant, merchantId: entry.merchantId, channel: entry.channel, amount: entry.amount, abroad: entry.abroad ?? false, kind: kind, picked: picked, capturedDay: evidence.capturedDay, draft: draft)
         }
         entry.message = result.message
         entry.store = result.store

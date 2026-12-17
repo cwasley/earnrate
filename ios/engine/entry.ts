@@ -2571,7 +2571,8 @@ function recordInto(request: {
     cardId: request.cardId,
     merchant: asked.merchant,
     amount,
-    channel: null,
+    channel: merchant.channel,
+    payment: request.payment ?? null,
     date: today,
   }
   const { country } = placedPurchase(
@@ -2898,6 +2899,8 @@ export function logPurchase(request: {
   wallet?: unknown
   cardId: string
   merchant: string
+  merchantId?: string
+  channel?: MerchantResolution['channel']
   amount: number
   kind?: string | null // picked in the list
   // The kind of place the person said a place by this name is, from Card
@@ -2929,16 +2932,19 @@ export function logPurchase(request: {
   const given = request.kind ?? null
   const found =
     given === null ? loggedKind(c, store, request.picked ?? null) : null
-  const done = recordInto({
+  const booking = {
     wallet: request.wallet,
     cardId: request.cardId,
     query: store,
+    channel: request.channel ?? null,
+    ...(request.merchantId ? { merchantId: request.merchantId } : {}),
+    payment: 'apple-pay' as const,
     abroad: request.abroad === true,
-    kind: given ?? found?.kind ?? null,
     amount: request.amount,
     today: request.today ?? localToday(),
     whole: true,
-  })
+  }
+  const done = recordInto({ ...booking, kind: given ?? found?.kind ?? null })
   if (!done.ok) {
     if (done.unknownStore !== true)
       return { ...quiet, status: 'failed', message: done.error }
@@ -2950,16 +2956,7 @@ export function logPurchase(request: {
     }
     // Counted as none of the kinds, it reaches only what any purchase
     // reaches; the store's own rules wait for its kind.
-    const now = recordInto({
-      wallet: request.wallet,
-      cardId: request.cardId,
-      query: store,
-      abroad: request.abroad === true,
-      kind: EVERYTHING_ELSE,
-      amount: request.amount,
-      today: request.today ?? localToday(),
-      whole: true,
-    })
+    const now = recordInto({ ...booking, kind: EVERYTHING_ELSE })
     if (!now.ok) return asking
     const tally = bookingTally(
       now,
