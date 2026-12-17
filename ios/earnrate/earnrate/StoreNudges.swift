@@ -204,6 +204,7 @@ nonisolated struct NudgeWatchRows: Decodable {
     // A place added while the phone is at it starts as arrived, so adding
     // it doesn't nudge then and there.
     @ObservationIgnored private var assumed: [String: CLMonitor.Event.State] = [:]
+    @ObservationIgnored private var readings = CircleReadings()
 
     // A store's circle. Around 100 m is what region monitoring resolves
     // reliably; the store's own door is usually well inside it.
@@ -581,7 +582,9 @@ nonisolated struct NudgeWatchRows: Decodable {
         guard epoch == begun else { return }
         await look(near: location, now: true, stop: true)
         let reach = (AppModel.shared.home?.nudges.auto.visit).map { CLLocationDistance($0) } ?? Self.visitNear
-        let near = places.filter { $0.location.distance(from: location) <= reach }
+        let near = places.filter {
+            $0.location.distance(from: location) <= reach && !gather.left($0.id, since: arrived, epoch: begun)
+        }
         guard !near.isEmpty, !Self.left(departed, since: arrived) else { return }
         await self.arrived(at: near.map { ($0, arrived) }, near: location, epoch: begun)
     }
@@ -801,6 +804,9 @@ nonisolated struct NudgeWatchRows: Decodable {
         reread()
         let monitor = await CLMonitor(Self.monitorName)
         self.monitor = monitor
+        for id in await monitor.identifiers {
+            if await monitor.record(for: id)?.lastEvent.state == .unknown { readings.added(id, assuming: nil) }
+        }
         await sync()
         do {
             for try await event in await monitor.events {
@@ -833,11 +839,14 @@ nonisolated struct NudgeWatchRows: Decodable {
         let ids = Set(wanted.map(\.id))
         for id in await monitor.identifiers where !ids.contains(id) {
             await monitor.remove(id)
+            readings.removed(id)
         }
         let have = Set(await monitor.identifiers)
         for place in wanted where !have.contains(place.id) {
             let circle = CLMonitor.CircularGeographicCondition(center: place.coordinate, radius: Self.radius)
-            if let state = assumed.removeValue(forKey: place.id) {
+            let state = assumed.removeValue(forKey: place.id)
+            readings.added(place.id, assuming: state)
+            if let state {
                 await monitor.add(circle, identifier: place.id, assuming: state)
             } else {
                 await monitor.add(circle, identifier: place.id)
@@ -849,9 +858,10 @@ nonisolated struct NudgeWatchRows: Decodable {
     // arrival can satisfy several: they're gathered for a moment and make one
     // notification, and the log's stop rule keeps a later one there quiet.
     private func arrived(_ event: CLMonitor.Event) async {
+        let exited = readings.read(event.identifier, event.state)
         guard let place = places.first(where: { $0.id == event.identifier }) else { return }
         if event.state == .unsatisfied {
-            guard accepting() else { return }
+            guard exited, accepting() else { return }
             gather.leave(place.id, on: event.date, epoch: epoch)
             await serially { ShoppingSession.shared.left(place.id, on: event.date) }
             return
@@ -962,11 +972,15 @@ nonisolated struct NudgeWatchRows: Decodable {
         // Past the day's limit on notifications it's dropped (it's about
         // where the phone is now), and the nudge log stays as it was, so
         // the places aren't counted as nudged. Checked again as the limit
-        // counts it, which can wait behind other notices, and after.
+        // counts it, which can wait behind other notices, and posted in
+        // the same turn: both logs are saved only once it's posted.
         let still: @MainActor () -> Bool = { self.places.contains { $0.id == id && !$0.muted } && self.epoch == begun && self.on && self.delivery == .notification }
-        guard still(), await Notices.ask(.nudge, still: still) == .now, still() else { return }
-        keepLog()
-        await post(title: title, body: body, for: id, after: delay)
+        guard still() else { return }
+        _ = await Notices.ask(.nudge, still: still, submit: {
+            guard await self.post(title: title, body: body, for: id, after: delay) else { return false }
+            keepLog()
+            return true
+        })
     }
 
     // What a watched place's nudge says today, for the setting's list.
@@ -1002,7 +1016,7 @@ nonisolated struct NudgeWatchRows: Decodable {
     }
 
     // A plain banner: no sound, not Time Sensitive.
-    private func post(title: String, body: String, for place: String, after delay: TimeInterval?) async {
+    private func post(title: String, body: String, for place: String, after delay: TimeInterval?) async -> Bool {
         let content = UNMutableNotificationContent()
         content.title = title
         content.body = body
@@ -1013,7 +1027,7 @@ nonisolated struct NudgeWatchRows: Decodable {
         content.userInfo = ["nudge": place]
         let trigger = delay.map { UNTimeIntervalNotificationTrigger(timeInterval: $0, repeats: false) }
         let request = UNNotificationRequest(identifier: "nudge.\(place)", content: content, trigger: trigger)
-        try? await UNUserNotificationCenter.current().add(request)
+        return (try? await UNUserNotificationCenter.current().add(request)) != nil
     }
 
     private func registerCategory() {
@@ -1089,6 +1103,30 @@ final class Serial {
     }
 }
 
+// What each circle last read. Only leaving an inside reading (an event or
+// an assumed state) is an exit: a circle added without an assumed state
+// starts unknown, and its first outside reading is where the phone already
+// was. A circle watched since an earlier launch counts as inside.
+struct CircleReadings {
+    private var last: [String: CLMonitor.Event.State] = [:]
+
+    mutating func added(_ id: String, assuming state: CLMonitor.Event.State?) {
+        last[id] = state ?? .unknown
+    }
+
+    mutating func removed(_ id: String) {
+        last[id] = nil
+    }
+
+    // True when this reading is the phone leaving the circle.
+    mutating func read(_ id: String, _ state: CLMonitor.Event.State) -> Bool {
+        guard state != .unknown else { return false }
+        let before = last[id]
+        last[id] = state
+        return state == .unsatisfied && (before == nil || before == .satisfied)
+    }
+}
+
 // Circle entries gathered for a moment to decide as one stop, each kept
 // with the settings and trip (`epoch`) it was received in: a later epoch
 // starts a new gather, and the old one's wait finds nothing to take. An
@@ -1122,6 +1160,12 @@ struct ArrivalGather {
         use(epoch)
         exits[id] = max(exits[id] ?? date, date)
         entries.removeAll { $0.place.id == id && $0.date <= date }
+    }
+
+    // Whether this epoch saw the place's circle exited at or after `date`:
+    // a stop there that began then has been left.
+    func left(_ id: String, since date: Date, epoch: Int) -> Bool {
+        epoch == self.epoch && exits[id].map { $0 >= date } ?? false
     }
 
     // What this epoch gathered, each entry at its own time; nil once the

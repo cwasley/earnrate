@@ -70,9 +70,11 @@ enum ShoppingChecks {
         gates()
         await callbacks()
         gathering()
+        readings()
         departures()
         await serial()
         await searches()
+        await notices()
     }
 
     // 10:00 on a fixed day, in the phone's own time zone.
@@ -228,6 +230,15 @@ enum ShoppingChecks {
         let night = calendar.date(from: DateComponents(year: 2026, month: 12, day: 16, hour: 23, minute: 55))!
         let midnight = calendar.date(from: DateComponents(year: 2026, month: 12, day: 17))!
         check(ShoppingAttributes(started: night).expiration(for: night) == midnight, "a stop outlived the day")
+
+        // An entry from before midnight, reported with one after it, is let
+        // go before the stores are counted.
+        let lateClock = Clock(night.addingTimeInterval(-25 * 60))
+        let lateTrip = ShoppingSession(activities: FakeActivities(), now: { lateClock.now })
+        _ = lateTrip.start(foreground: true)
+        lateClock.now = midnight.addingTimeInterval(180)
+        let crossed = lateTrip.arriving([("before", midnight.addingTimeInterval(-120)), ("after", midnight.addingTimeInterval(120))])
+        check(crossed?.place == "after" && crossed?.expires == midnight.addingTimeInterval(720), "an entry expired at midnight hid one after it")
     }
 
     private static func dismissal() async {
@@ -368,6 +379,33 @@ enum ShoppingChecks {
         _ = gather.enter(place("h"), on: t, epoch: 2)
         gather.leave("h", on: t, epoch: 2)
         check(gather.take(epoch: 2) == nil, "an arrival already left was shown")
+
+        // A visit found after its store's circle was exited is let go.
+        gather.leave("v", on: t.addingTimeInterval(120), epoch: 2)
+        check(gather.left("v", since: t, epoch: 2), "a visit left by its circle during its search was shown")
+        check(gather.left("v", since: t.addingTimeInterval(120), epoch: 2), "a visit its circle left as it arrived was shown")
+        check(!gather.left("v", since: t.addingTimeInterval(180), epoch: 2), "an earlier circle exit dropped a new visit")
+        check(!gather.left("w", since: t, epoch: 2), "a visit with no circle exit was dropped")
+        check(!gather.left("v", since: t, epoch: 3), "an exit from before a change dropped a visit")
+    }
+
+    // Only a circle read inside and then outside was left.
+    private static func readings() {
+        var readings = CircleReadings()
+        readings.added("new", assuming: nil)
+        check(!readings.read("new", .unsatisfied), "a new circle's first outside reading counted as an exit")
+        check(!readings.read("new", .unknown), "an unknown reading counted as an exit")
+        check(!readings.read("new", .satisfied), "an entry counted as an exit")
+        check(readings.read("new", .unsatisfied), "leaving a circle read inside wasn't an exit")
+
+        readings.added("here", assuming: .satisfied)
+        check(readings.read("here", .unsatisfied), "leaving a circle assumed inside wasn't an exit")
+        check(readings.read("earlier", .unsatisfied), "leaving a circle from an earlier launch wasn't an exit")
+
+        readings.added("gone", assuming: nil)
+        readings.removed("gone")
+        readings.added("gone", assuming: .satisfied)
+        check(readings.read("gone", .unsatisfied), "a circle added again kept its old reading")
     }
 
     // A visit left while its Maps search ran isn't shown.
@@ -429,6 +467,36 @@ enum ShoppingChecks {
             return []
         }
         check(all?.isEmpty == true && started == [1, 2], "searches during a trip didn't all run")
+    }
+
+    // A notice the limit lets through goes only once it's posted, and a
+    // last look that finds it no longer wanted posts nothing. Not through
+    // the saved log: the app's own launch notices can write it meanwhile.
+    private static func notices() async {
+        var posts = 0
+        let refused = await Notices.settle(.now, still: { true }, submit: {
+            posts += 1
+            return false
+        })
+        check(refused == .drop && posts == 1, "a notice that didn't post was counted")
+
+        let gone = await Notices.settle(.now, still: { false }, submit: {
+            posts += 1
+            return true
+        })
+        check(gone == .drop && posts == 1, "a notice no longer wanted at its last look was posted")
+
+        let full = await Notices.settle(.drop, still: { true }, submit: {
+            posts += 1
+            return true
+        })
+        check(full == .drop && posts == 1, "a notice past the limit was posted")
+
+        let sent = await Notices.settle(.now, still: { true }, submit: {
+            posts += 1
+            return true
+        })
+        check(sent == .now && posts == 2, "a notice with room didn't post")
     }
 
     private static func relaunch() async {

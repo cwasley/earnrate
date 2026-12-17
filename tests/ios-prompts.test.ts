@@ -89,7 +89,7 @@ test('between Lock Screen trips nothing watches, looks or searches for stores', 
     /\.satisfied, accepting\(\),/,
   )
   expect(body(source, 'private func arrived(_ event')).toMatch(
-    /if event\.state == \.unsatisfied \{\n\s+guard accepting\(\) else \{ return \}/,
+    /if event\.state == \.unsatisfied \{\n\s+guard exited, accepting\(\) else \{ return \}/,
   )
   expect(body(source, 'private func left(')).toMatch(
     /async \{\n\s+guard accepting\(\) else \{ return \}/,
@@ -99,9 +99,9 @@ test('between Lock Screen trips nothing watches, looks or searches for stores', 
     'epoch == begun, on, delivery == .notification',
   )
   expect(recheck).toBeGreaterThan(decide.indexOf('AppModel.shared.raw('))
-  expect(decide.indexOf('Notices.ask(.nudge, still: still)')).toBeGreaterThan(
-    decide.lastIndexOf('epoch == begun'),
-  )
+  expect(
+    decide.indexOf('Notices.ask(.nudge, still: still, submit:'),
+  ).toBeGreaterThan(decide.lastIndexOf('epoch == begun'))
 })
 
 test('an arrival keeps the settings and trip it was received in', async () => {
@@ -160,18 +160,18 @@ test('an automatic look checks the trip before each Maps search', async () => {
   )
 })
 
-test('a banner is checked again after the notice limit answers', async () => {
+test('a banner is checked again and posted inside the notice limit', async () => {
   const source = await readFile(
     path.join(ROOT, 'ios/earnrate/earnrate/StoreNudges.swift'),
     'utf8',
   )
   const decide = body(source, 'private func decide(')
   const ask = decide.indexOf(
-    'await Notices.ask(.nudge, still: still) == .now, still()',
+    'await Notices.ask(.nudge, still: still, submit: {',
   )
   expect(ask).toBeGreaterThan(-1)
   expect(decide.lastIndexOf('keepLog()')).toBeGreaterThan(ask)
-  expect(decide.indexOf('await post(')).toBeGreaterThan(ask)
+  expect(decide.indexOf('await self.post(')).toBeGreaterThan(ask)
   expect(decide).toMatch(
     /let still: @MainActor \(\) -> Bool = \{ self\.places\.contains \{ \$0\.id == id && !\$0\.muted \} && self\.epoch == begun && self\.on && self\.delivery == \.notification \}/,
   )
@@ -195,4 +195,43 @@ test('a visit left during its Maps search is never shown', async () => {
   expect(
     stopped.slice(check, stopped.indexOf('await self.arrived(')),
   ).not.toMatch(/await/)
+
+  const exited = stopped.indexOf(
+    '!gather.left($0.id, since: arrived, epoch: begun)',
+  )
+  expect(exited).toBeGreaterThan(stopped.lastIndexOf('await look('))
+  expect(
+    stopped.slice(exited, stopped.indexOf('await self.arrived(')),
+  ).not.toMatch(/await/)
+})
+
+test("only leaving a circle read inside is an exit, never a new circle's first reading", async () => {
+  const source = await readFile(
+    path.join(ROOT, 'ios/earnrate/earnrate/StoreNudges.swift'),
+    'utf8',
+  )
+  const arrived = body(source, 'private func arrived(_ event: CLMonitor.Event)')
+  const read = arrived.indexOf(
+    'let exited = readings.read(event.identifier, event.state)',
+  )
+  expect(read).toBeGreaterThan(-1)
+  expect(read).toBeLessThan(arrived.indexOf('guard let place'))
+  const exit = arrived.indexOf('guard exited, accepting() else { return }')
+  expect(exit).toBeGreaterThan(
+    arrived.indexOf('if event.state == .unsatisfied'),
+  )
+  expect(exit).toBeLessThan(arrived.indexOf('gather.leave('))
+  expect(exit).toBeLessThan(arrived.indexOf('ShoppingSession.shared.left('))
+
+  const circles = body(source, 'private func applyCircles()')
+  expect(circles).toContain('readings.added(place.id, assuming: state)')
+  expect(circles.indexOf('readings.added(')).toBeLessThan(
+    circles.indexOf('await monitor.add('),
+  )
+  expect(circles).toContain('readings.removed(id)')
+
+  const readings = body(source, 'mutating func read(_ id: String')
+  expect(readings).toContain(
+    'return state == .unsatisfied && (before == nil || before == .satisfied)',
+  )
 })
