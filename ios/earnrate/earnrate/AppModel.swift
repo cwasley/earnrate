@@ -293,7 +293,6 @@ struct BillRequest: Equatable {
         unlocked: { UIApplication.shared.isProtectedDataAvailable },
         settings: { [unowned self] in copySettings },
         apply: { [unowned self] settings in try restoreCopy(settings) },
-        replaced: { [unowned self] in try easy.reset(notice: nil) },
         publish: { [unowned self] saved, changed in
             ApplePayLog.shared.publish(saved)
             spendingEvidenceRevision += 1
@@ -301,7 +300,8 @@ struct BillRequest: Equatable {
                 walletCopyChanged()
                 if isReady { try? await refreshWallet() }
             }
-        }
+        },
+        replaced: { [unowned self] in try easy.reset(notice: nil) }
     )
 
     func purchaseEngine() async throws -> Engine {
