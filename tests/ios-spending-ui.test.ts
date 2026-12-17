@@ -63,3 +63,12 @@ test('a failed suggestion points back to Use and only pending edits offer retry'
   expect(editor).toContain('draft.pending, draft.saveFailed')
   expect(editor).toContain('actionFailure = model.home?.failed.suggestion')
 })
+
+test('Send link and Show code share only the currently checked cards', () => {
+  const share = swift('WhoPaysShare')
+  expect(share).toContain('encoded?.ids == picked ? encoded?.link : nil')
+  expect(share).toContain('let next = try await model.whoPaysShare(ids)')
+  expect(share).toContain('encoded = (ids, next)')
+  expect(share).toContain('.disabled(url == nil)')
+  expect(share).toMatch(/if let url \{\s+ShareLink\(item: url/)
+})

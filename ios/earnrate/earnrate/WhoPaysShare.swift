@@ -29,7 +29,7 @@ struct WhoPaysShareSections: View {
     let showPartner: () -> Void
     let pickTheirs: () -> Void
     @State private var chosen: [String]?
-    @State private var link: WhoPaysShareLink?
+    @State private var encoded: (ids: [String], link: WhoPaysShareLink)?
     @State private var showingCode: Bool
     @State private var expanded: Bool
 
@@ -44,6 +44,7 @@ struct WhoPaysShareSections: View {
 
     private var cards: [CardRow] { model.walletCards }
     private var picked: [String] { chosen ?? cards.map(\.id) }
+    private var link: WhoPaysShareLink? { encoded?.ids == picked ? encoded?.link : nil }
     private var url: URL? { link?.url.flatMap(URL.init(string:)) }
 
     // A long wallet's list starts folded into one row, so the warning and
@@ -176,14 +177,15 @@ struct WhoPaysShareSections: View {
             }
         }
         .surfaceRows()
-        .task(id: picked) {
+        .task(id: picked) { [ids = picked] in
             do {
-                let next = try await model.whoPaysShare(picked)
+                let next = try await model.whoPaysShare(ids)
                 guard !Task.isCancelled else { return }
-                link = next
+                encoded = (ids, next)
             } catch is CancellationError {
             } catch {
-                link = WhoPaysShareLink(url: nil, problem: nil)
+                guard !Task.isCancelled else { return }
+                encoded = nil
             }
         }
     }
