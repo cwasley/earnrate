@@ -398,6 +398,17 @@ svg.rate-bar {
   padding: 0;
 }
 
+/* Each pick a thumb-sized row. */
+.app .rate-picks label.check {
+  align-items: center;
+  min-height: 44px;
+  padding: 0;
+}
+
+.app .rate-picks label.check input {
+  margin-top: 0;
+}
+
 .rate-save {
   margin: 24px 0 0;
 }
