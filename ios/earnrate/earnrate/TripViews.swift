@@ -276,10 +276,6 @@ private struct TripCardLine<Below: View>: View {
     }
 }
 
-// Book with: the flights and hotels tiles, the one line the engine gives
-// when a credit named a tile's card, with its "Why"; in the U.S. the car
-// rental row; with no cards, the
-// highest rates with an annual fee.
 private struct TripBookSections: View {
     let state: TripState
     let open: (Route) -> Void
@@ -289,7 +285,12 @@ private struct TripBookSections: View {
     var body: some View {
         Section {
             Pairs {
-                ForEach(state.tiles) { TripBookTile(book: $0, open: open) }
+                ForEach(state.tiles.prefix(2)) { TripBookTile(book: $0, open: open) }
+            }
+            .tilesRow()
+            ForEach(state.tiles.dropFirst(2)) { book in
+                TripBookTile(book: book, open: open)
+                    .tilesRow()
             }
             .tilesRow()
         } header: {
@@ -432,9 +433,10 @@ private struct TripBookTile: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 6) {
                 if !size.isAccessibilitySize {
-                    Image(systemName: book.key == "travel.hotels" ? "bed.double" : "airplane")
+                    Image(systemName: CategorySymbol.of(book.key))
                         .font(.caption)
                         .foregroundStyle(.tint)
+                        .accessibilityHidden(true)
                 }
                 Text(book.label)
                     .font(.footnote)

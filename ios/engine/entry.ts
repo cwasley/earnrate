@@ -7405,7 +7405,7 @@ export type TripState = {
   noBackup: string | null
   bookTitle: string
   bookNote: string | null // "No annual fee", with no cards saved
-  tiles: TripBookView[] // flights and hotels
+  tiles: TripBookView[]
   rental: TripBookView | null // in the U.S.
   // Under the tiles, and under the rental row: at most one line each, only
   // where a credit moved the card named (`tripNote`).
@@ -7625,17 +7625,14 @@ export function tripNote(books: TripBooking[]): TripState['notes'] {
 }
 
 function tripState(p: TripPlan, held: Set<string>, how: string[]): TripState {
-  const shown = p.abroad
-    ? ['travel.flights', 'travel.hotels']
-    : ['travel.flights', 'travel.hotels', 'travel.car_rental']
-  const books = p.book.filter((b) => shown.includes(b.category))
+  const shown = (b: TripBooking) =>
+    !p.abroad || b.category !== 'travel.car_rental'
+  const books = p.book.filter(shown)
   const tiles = books
     .filter((b) => b.category !== 'travel.car_rental')
     .map((b) => tripBook(b, held))
   const rental = books.find((b) => b.category === 'travel.car_rental')
-  const feePicks = (p.feeBook?.picks ?? []).filter((b) =>
-    shown.includes(b.category),
-  )
+  const feePicks = (p.feeBook?.picks ?? []).filter(shown)
   const every = p.scope === 'every card'
   const pairCards = [p.best, p.second].filter((x): x is TripCard => x !== null)
   const order: TripSectionId[] = p.abroad
