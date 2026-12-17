@@ -318,6 +318,26 @@ describe('one credit at a time', () => {
     expect(skipped.cards[0]?.skipped_credits).toEqual(['uber-cash'])
   })
 
+  test('undo on a skipped credit that has paid out counts it again', () => {
+    const paid = wallet(gold, {
+      skipped_credits: ['uber-cash'],
+      credit_usage: { 'uber-cash': { period: '2026-12', used: 10 } },
+    })
+    expect(
+      screen(paid).reviewed.find((c) => c.id === 'uber-cash'),
+    ).toMatchObject({ state: 'Skipped', undo: DAY_ONE.undo })
+    const undone = saved(
+      edit(paid, { credit: 'uber-cash', answer: 'clear', was: 'skipped' }),
+    )
+    expect(undone.cards[0]?.skipped_credits ?? []).toEqual([])
+    expect(undone.cards[0]?.credit_usage).toEqual(paid.cards[0]?.credit_usage)
+    expect(
+      dayOne(catalog, undone, gold, today).tiles.find(
+        (t) => t.id === 'uber-cash',
+      )?.answer,
+    ).toBe('used')
+  })
+
   test('the matching answer follows each edit on the screen', () => {
     let w = wallet()
     for (const credit of ['uber-cash', 'dining', 'resy', 'dunkin'])
@@ -603,10 +623,10 @@ describe('the welcome bonus', () => {
       expect(s.progress?.total ?? 0).toBe(
         dayOne(catalog, w, id, today).tiles.length,
       )
-      expect(s.bonus).toMatchObject({ line: /with no spending required$/ })
+      expect(s.bonus).toMatchObject({ line: /with no minimum spend$/ })
       const o = dayOneOffer(catalog, w, { id, today, spending }, cardOf)
       expect(o).toMatchObject({
-        published: { terms: 'No spending required' },
+        published: { terms: 'No minimum spend' },
         confirm: null,
         status: null,
         question: null,
@@ -615,7 +635,7 @@ describe('the welcome bonus', () => {
         editor: { draft: { reward: null, spend: null, by: null } },
       })
       expect(o.how.sections.find((x) => x.title === 'Offer')?.text).toMatch(
-        /with no spending required\. .*gift card/i,
+        /with no minimum spend\. .*gift card/i,
       )
     }
   })
@@ -718,6 +738,38 @@ describe('the welcome bonus', () => {
     })
     expect(o.how.sections.find((x) => x.title === 'Estimate')?.text).toMatch(
       /^At \$1,333\.33 a month, you'd reach \$7,999\.98 by Jun 15, 2027\./,
+    )
+  })
+
+  test('a miss by less than a cent still shows short of the goal', () => {
+    const steady = {
+      lines: resolveSpendLines(catalog, [
+        {
+          merchant: null,
+          category: 'other',
+          monthly: 1999.99,
+          label: 'Everything else',
+        },
+      ]),
+      typical: false,
+    }
+    const o = dayOneOffer(
+      catalog,
+      tracked(),
+      {
+        id: gold,
+        today,
+        spending: steady,
+        draft: draft({ spend: 1000, by: '2026-12-30', spent: 32.26 }),
+      },
+      cardOf,
+    )
+    expect(o.scenarios[0]).toMatchObject({
+      result: '$999.99 of $1,000',
+      reaches: false,
+    })
+    expect(o.how.sections.find((x) => x.title === 'Estimate')?.text).toMatch(
+      /^At \$1,999\.99 a month, you'd reach \$999\.99 by Dec 30\./,
     )
   })
 
@@ -897,5 +949,153 @@ describe('the welcome bonus', () => {
       }
     expect(kinds(ids)).toEqual([])
     expect(kinds(minus)).toEqual([])
+  })
+})
+
+describe('only terms the issuer or the person gave', () => {
+  const offerFor = (
+    id: string,
+    w: Wallet | null,
+    extra: { preview?: boolean; draft?: OfferDraft } = {},
+  ) =>
+    dayOneOffer(
+      catalog,
+      w,
+      { id, today, opened: today, spending, ...extra },
+      cardOf,
+    )
+  const section = (o: ReturnType<typeof offerFor>, title: string) =>
+    o.how.sections.find((x) => x.title === title)?.text
+
+  test("a fixed offer keeps the issuer's conditions", () => {
+    const id = 'barclays-jetblue-plus'
+    const note = catalog.cards.find((c) => c.id === id)?.welcome_offer?.note
+    if (!note) throw new Error('no note')
+    for (const preview of [false, true])
+      expect(
+        section(
+          offerFor(id, wallet(id, { opened: today }), { preview }),
+          'Offer',
+        ),
+      ).toContain(note)
+  })
+
+  test("an offer whose issuer note gives a window in days states only the issuer's window", () => {
+    const id = 'barclays-jetblue-plus'
+    const july = '2026-07-01'
+    const note = catalog.cards.find((c) => c.id === id)?.welcome_offer?.note
+    if (!note) throw new Error('no note')
+    for (const preview of [false, true]) {
+      const text = section(
+        dayOneOffer(
+          catalog,
+          wallet(id, { opened: july }),
+          { id, today: july, opened: july, spending, preview },
+          cardOf,
+        ),
+        'Offer',
+      )
+      expect(text).toContain(note)
+      expect(text).toContain('$1,000 in eligible purchases.')
+      expect(text).not.toMatch(/\d+ months?\b/)
+    }
+    for (const card of catalog.cards) {
+      const o = card.welcome_offer
+      if (
+        !o?.note ||
+        o.spend === 0 ||
+        !/\b(?:within|window is) \d+ days\b/i.test(o.note)
+      )
+        continue
+      const text = section(offerFor(card.id, null, { preview: true }), 'Offer')
+      expect([card.id, text]).not.toEqual([
+        card.id,
+        expect.stringMatching(/in eligible purchases in \d+ months?\./),
+      ])
+    }
+  })
+
+  test('a listed credit set up with someone other than the issuer never names the issuer', () => {
+    for (const id of [
+      'chase-ihg-one-rewards-premier',
+      'chase-ihg-one-rewards-premier-select',
+    ]) {
+      const tb = screen(wallet(id), id).pending.find(
+        (c) => c.id === 'united-travelbank',
+      )
+      expect(tb).toMatchObject({ action: 'Set up', setup: 'Set up first' })
+      expect(JSON.stringify(tb)).not.toMatch(/with Chase/)
+    }
+  })
+
+  test('an offer that needs a purchase never says no spending is required', () => {
+    for (const id of [
+      'capital-one-rei-co-op-mastercard',
+      'verizon-visa-card',
+    ]) {
+      const w = wallet(id, { opened: today })
+      const o = offerFor(id, w)
+      const note = catalog.cards.find((c) => c.id === id)?.welcome_offer?.note
+      if (!note) throw new Error('no note')
+      expect(JSON.stringify([screen(w, id).bonus, o])).not.toMatch(
+        /no spending required/i,
+      )
+      expect(section(o, 'Offer')).toContain(note)
+      expect(o.scenarios).toEqual([])
+    }
+  })
+
+  test('public terms are never shown as ones the person entered', () => {
+    const flex = 'chase-freedom-flex'
+    const titles = (o: ReturnType<typeof offerFor>) =>
+      o.how.sections.map((x) => x.title)
+    expect(
+      titles(offerFor(flex, wallet(flex), { preview: true })),
+    ).not.toContain('Your offer')
+    expect(
+      titles(offerFor(flex, wallet(flex, { opened: today }))),
+    ).not.toContain('Your offer')
+    expect(
+      titles(
+        offerFor(
+          flex,
+          wallet(flex, { opened: today, bonus: { opened: today, spent: 100 } }),
+        ),
+      ),
+    ).not.toContain('Your offer')
+    expect(section(offerFor(gold, tracked()), 'Your offer')).toMatch(
+      /^You entered 75,000 points/,
+    )
+    expect(
+      section(offerFor(gold, wallet(gold), { draft: draft() }), 'Your offer'),
+    ).toMatch(/^You entered 75,000 points/)
+  })
+
+  test('a saved spending target or deadline shows as theirs without the public reward, after the public offer ends too', () => {
+    const flex = 'chase-freedom-flex'
+    const ended = structuredClone(catalog)
+    const card = ended.cards.find((c) => c.id === flex)
+    if (!card?.welcome_offer) throw new Error('no offer')
+    card.welcome_offer.valid_to = '2026-12-01'
+    const own = (bonus: object, source = catalog) =>
+      dayOneOffer(
+        source,
+        wallet(flex, { opened: today, bonus: { opened: today, ...bonus } }),
+        { id: flex, today, spending },
+        cardOf,
+      )
+    const yours = (o: ReturnType<typeof own>) => section(o, 'Your offer')
+    expect(yours(own({ spend: 600, by: '2027-06-15' }))).toBe(
+      'You entered $600 to spend by Jun 15, 2027.',
+    )
+    expect(yours(own({ spend: 600 }))).toBe('You entered $600 to spend.')
+    expect(yours(own({ by: '2027-06-15' }))).toBe(
+      'You entered a spend-by day of Jun 15, 2027.',
+    )
+    const after = own({ spend: 600, by: '2027-06-15' }, ended)
+    expect(section(after, 'Offer')).toBe(DAY_ONE_OFFER.noPublished)
+    expect(yours(after)).toBe('You entered $600 to spend by Jun 15, 2027.')
+    expect(after.scenarios).toHaveLength(2)
+    expect(after.status).toBe('$600 left by Jun 15, 2027')
   })
 })

@@ -7,7 +7,6 @@ import {
 import { addMonths, bonusTerms } from '../../src/engine/bonus.ts'
 import { dayOne } from '../../src/engine/day-one.ts'
 import { bonusPlan } from '../../src/engine/day-one-bonus.ts'
-import { offerShortTerms } from '../../src/engine/offers.ts'
 import { inEffect } from '../../src/engine/periods.ts'
 import type { Spending } from '../../src/engine/renewal.ts'
 import {
@@ -140,7 +139,7 @@ function creditOf(
     setup === null
       ? 'Do you use it?'
       : listedSetup && setup.with === null
-        ? `Set up with ${issuer}`
+        ? 'Set up'
         : capitalize(setUpStep(setup, issuer))
   const state =
     tile.answer === null
@@ -333,10 +332,7 @@ export function dayOneScreen<L>(
       : untracked
         ? {
             title: DAY_ONE.bonus,
-            line: offerShortTerms(
-              untracked,
-              currencyName(catalog, card.currency),
-            ),
+            line: `${rewardText(catalog, card, untracked, untracked.varies === true)} ${NO_MINIMUM}`,
             done: false,
           }
         : null,
@@ -388,11 +384,12 @@ export function dayOneCreditEdit(
     tile.answer === null ? 'clear' : tile.answer === 'skipped' ? 'skip' : 'use'
   if (now === edit.answer) return { ok: true, wallet, fields: {}, notes: [] }
   const change: MarksChange = { [edit.answer]: [edit.credit] }
-  const marks = settledMarks(
-    card,
-    held,
-    changedMarks(heldMarks(card, held), change),
-  )
+  const changed = changedMarks(heldMarks(card, held), change)
+  // Undoing a skip only drops it: recorded use may answer the credit again.
+  const marks =
+    edit.answer === 'clear' && now === 'skip'
+      ? changed
+      : settledMarks(card, held, changed)
   if (edit.answer === 'clear' && marks.skipped.includes(edit.credit))
     return failed(DAY_ONE.paidOut)
   const only = (stored: string[] | undefined, settled: string[]) => [
@@ -536,8 +533,12 @@ export const DAY_ONE_OFFER = {
   keepMet:
     "You've already reached this bonus's spending, so its terms stay as they are.",
   pointsOnCash: 'This card earns cash back, so enter the reward in dollars.',
-  noSpending: 'No spending required',
+  noSpending: 'No minimum spend',
 }
+
+// A zero minimum can still need a purchase, which only the issuer's note
+// says, so never "no spending required".
+const NO_MINIMUM = 'with no minimum spend'
 
 const unitWord = (catalog: Catalog, card: Card) =>
   /miles$/i.test(currencyName(catalog, card.currency)) ? 'miles' : 'points'
@@ -592,6 +593,10 @@ const termsText = (
 // parts, so only the person can say what the spending earns.
 const oneReward = (card: Card, offer: NonNullable<Card['welcome_offer']>) =>
   !offer.varies && (offer.points !== undefined || card.currency === 'cash')
+
+// A window in days is the issuer's exact one; `months` only rounds it, so
+// stating both would give two deadlines.
+const DAY_WINDOW = /\b(?:within|first) \d+ days\b|\bwindow is \d+ days\b/i
 
 function draftOf(
   card: Card,
@@ -782,8 +787,15 @@ export function dayOneOffer<L>(
   const { status, forecast } = plan
   const spend = status.spend
   const deadline = status.deadline
-  const reached = (projected: number) =>
-    money(roundCents(status.spent + projected))
+  // A miss never rounds up to the goal.
+  const reached = (s: { projected: number; reaches: boolean }) => {
+    const total = roundCents(status.spent + s.projected)
+    return money(
+      !s.reaches && spend !== null && total >= spend
+        ? roundCents(spend - 0.01)
+        : total,
+    )
+  }
   // Whole months, unless rounding up would end past the spend-by day.
   const takes = (s: { monthly: number; finish: string | null }) => {
     const n = reachMonths(status.remaining ?? 0, s.monthly)
@@ -805,7 +817,7 @@ export function dayOneOffer<L>(
           result:
             s.reaches && s.monthly > 0
               ? takes(s).result
-              : `${reached(s.projected)} of ${money(spend)}`,
+              : `${reached(s)} of ${money(spend)}`,
           fraction: Math.min(1, s.percent / 100),
           reaches: s.reaches,
         }))
@@ -820,20 +832,26 @@ export function dayOneOffer<L>(
             ? `Due today · ${money(status.remaining)} left`
             : `${money(status.remaining)} left by ${nearDate(deadline, today)}`
           : null
-  const conditions =
-    offer?.note &&
-    (offer.spend === 0 || !(offer.varies || oneReward(card, offer)))
-      ? ` ${offer.note}`
-      : ''
+  const conditions = offer?.note ? ` ${offer.note}` : ''
   const offerSection = !offer
     ? DAY_ONE_OFFER.noPublished
     : offer.spend > 0
-      ? `${issuer} lists ${lowerFirst(rewardText(catalog, card, offer, offer.varies === true))} for ${money(offer.spend)} in eligible purchases in ${monthsWord(offer.months)}.${offer.varies ? ' Your offer may be lower, or you may have no offer.' : ''}${conditions}`
-      : `${issuer} lists ${offerShortTerms(offer, currencyName(catalog, card.currency))}.${conditions}`
+      ? `${issuer} lists ${lowerFirst(rewardText(catalog, card, offer, offer.varies === true))} for ${money(offer.spend)} in eligible purchases${offer.note && DAY_WINDOW.test(offer.note) ? '' : ` in ${monthsWord(offer.months)}`}.${offer.varies ? ' Your offer may be lower, or you may have no offer.' : ''}${conditions}`
+      : `${issuer} lists ${lowerFirst(rewardText(catalog, card, offer, offer.varies === true))} ${NO_MINIMUM}.${conditions}`
+  // Terms filled in from the public offer are never the person's own.
+  const entered =
+    request.draft != null ||
+    savedBonus?.points !== undefined ||
+    savedBonus?.dollars !== undefined
+  const savedBy = savedBonus?.by && nearDate(savedBonus.by, today)
   const ownSection =
-    ownTerms && draft.reward !== null
+    entered && ownTerms && draft.reward !== null
       ? `You entered ${lowerFirst(rewardText(catalog, card, ownTerms))} for ${money(ownTerms.spend)} by ${nearDate(ownTerms.by, today)}.`
-      : null
+      : savedBonus?.spend !== undefined
+        ? `You entered ${money(savedBonus.spend)} to spend${savedBy ? ` by ${savedBy}` : ''}.`
+        : savedBy
+          ? `You entered a spend-by day of ${savedBy}.`
+          : null
   const eligibility = preview
     ? (plan.eligibility?.text ?? plan.repeatRule)
     : plan.repeatRule
@@ -866,11 +884,11 @@ export function dayOneOffer<L>(
             text: `${
               forecast.all.reaches && forecast.all.monthly > 0 && spend !== null
                 ? `At ${money(forecast.all.monthly)} a month, ${status.spent > 0 ? `the ${money(status.remaining ?? 0)} left` : money(spend)} takes ${takes(forecast.all).text}.`
-                : `At ${money(forecast.all.monthly)} a month, you'd reach ${reached(forecast.all.projected)} by ${nearDate(deadline ?? today, today)}.`
+                : `At ${money(forecast.all.monthly)} a month, you'd reach ${reached(forecast.all)} by ${nearDate(deadline ?? today, today)}.`
             }${
               forecast.groceriesAndDining.reaches
                 ? ''
-                : ` Groceries and dining alone reach ${reached(forecast.groceriesAndDining.projected)} by ${nearDate(deadline ?? today, today)}.`
+                : ` Groceries and dining alone reach ${reached(forecast.groceriesAndDining)} by ${nearDate(deadline ?? today, today)}.`
             } Only ${issuer} can confirm what counts.`,
           },
           { title: 'Confidence', text: DAY_ONE_OFFER.confidence },

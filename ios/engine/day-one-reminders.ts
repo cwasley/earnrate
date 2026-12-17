@@ -105,6 +105,9 @@ export type SetupMorning = {
   opens: 'day-one' | 'todo'
 }
 
+// `Reminders.swift` books each morning under this prefix and its id.
+const BOOKED = 'reminder.'
+
 export type NoticeBookings = {
   day: string | null
   sent: number
@@ -122,8 +125,8 @@ export function withSetup<M extends MorningLike>(
   const log = options.log
   const used = (on: string) =>
     log
-      ? log.booked.filter((b) => b.day === on && b.id !== `day-${on}`).length +
-        (log.day === on ? log.sent : 0)
+      ? log.booked.filter((b) => b.day === on && b.id !== `${BOOKED}day-${on}`)
+          .length + (log.day === on ? log.sent : 0)
       : 0
   const taken = reviews
     .filter(

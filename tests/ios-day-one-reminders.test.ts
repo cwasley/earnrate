@@ -227,7 +227,7 @@ describe('the morning a review joins', () => {
       ...full,
       booked: [
         ...full.booked.slice(0, 3),
-        { id: `day-${review}`, day: review },
+        { id: `reminder.day-${review}`, day: review },
       ],
     }
     expect(
