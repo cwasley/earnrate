@@ -2,8 +2,9 @@ import SwiftUI
 
 // Easy mode's preview: the estimate, the two rules and Turn on, worked out
 // when the screen opens and again on return from My spending. With rules
-// saved it shows them with Turn off; with no saved cards, a preview across
-// every card and Add my cards. Back leaves the mode as it was.
+// saved it shows them with Turn off, which stays reachable when there's no
+// estimate; with no saved cards, a preview across every card and Add my
+// cards. Back leaves the mode as it was.
 struct EasyModeView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
@@ -39,6 +40,20 @@ struct EasyModeView: View {
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        }
+        .safeAreaInset(edge: .bottom) {
+            if result?.text.plan == nil, savedMapping != nil, result != nil || failure != nil {
+                VStack(spacing: 6) {
+                    Button("Turn off") { turnOff() }
+                        .destructiveText()
+                        .frame(minHeight: 44)
+                    if let actionFailure {
+                        Text(actionFailure).font(.footnote).foregroundStyle(Color.destructive)
+                    }
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.bottom, 8)
             }
         }
         .background(Color.canvas)
@@ -149,13 +164,7 @@ struct EasyModeView: View {
                 }
                 .surfaceRows()
             }
-            Section {
-                Button("Turn off") { turnOff() }
-                    .destructiveText()
-            } footer: {
-                if let actionFailure { Text(actionFailure).foregroundStyle(Color.destructive) }
-            }
-            .surfaceRows()
+            turnOffSection
         } else if let action = plan.action {
             Section {
                 Button(action) { save(plan.mapping, stamp) }
@@ -168,11 +177,23 @@ struct EasyModeView: View {
                     if let actionFailure { Text(actionFailure).foregroundStyle(Color.destructive) }
                 }
             }
+            if savedMapping != nil { turnOffSection }
         } else {
             Section {} footer: {
                 Text(plan.privacy).foregroundStyle(Color.inkSecondary)
             }
+            if savedMapping != nil { turnOffSection }
         }
+    }
+
+    private var turnOffSection: some View {
+        Section {
+            Button("Turn off") { turnOff() }
+                .destructiveText()
+        } footer: {
+            if let actionFailure { Text(actionFailure).foregroundStyle(Color.destructive) }
+        }
+        .surfaceRows()
     }
 
     private func unavailable(_ why: EasyUnavailable) -> some View {
