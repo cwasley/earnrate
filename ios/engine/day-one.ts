@@ -502,7 +502,7 @@ export const DAY_ONE_OFFER = {
 }
 
 const unitWord = (catalog: Catalog, card: Card) =>
-  /\bmiles$/.test(currencyName(catalog, card.currency)) ? 'miles' : 'points'
+  /miles$/i.test(currencyName(catalog, card.currency)) ? 'miles' : 'points'
 
 function unitsOf(catalog: Catalog, card: Card) {
   if (card.currency === 'cash')

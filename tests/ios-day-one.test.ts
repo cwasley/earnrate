@@ -514,6 +514,18 @@ describe('the welcome bonus', () => {
     })
   })
 
+  test('Delta SkyMiles offers are in miles', () => {
+    const delta = 'amex-delta-skymiles-gold'
+    const o = dayOneOffer(
+      catalog,
+      wallet(delta),
+      { id: delta, today, spending },
+      cardOf,
+    )
+    expect(o.published?.reward).toMatch(/ miles$/)
+    expect(o.editor?.units[0]).toEqual({ unit: 'points', label: 'Miles' })
+  })
+
   test('the saved offer row keeps the saved terms while the draft changes', () => {
     const o = offerScreen(tracked(), {
       draft: draft({ spend: 4000, by: '2027-04-15' }),
