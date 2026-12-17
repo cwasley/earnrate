@@ -99,9 +99,9 @@ test('between Lock Screen trips nothing watches, looks or searches for stores', 
     'epoch == begun, on, delivery == .notification',
   )
   expect(recheck).toBeGreaterThan(decide.indexOf('AppModel.shared.raw('))
-  expect(decide.indexOf('Notices.ask(.nudge, still: still)')).toBeGreaterThan(
-    decide.lastIndexOf('epoch == begun'),
-  )
+  expect(
+    decide.indexOf('Notices.ask(.nudge, still: still, submit:'),
+  ).toBeGreaterThan(decide.lastIndexOf('epoch == begun'))
 })
 
 test('an arrival keeps the settings and trip it was received in', async () => {
@@ -160,18 +160,18 @@ test('an automatic look checks the trip before each Maps search', async () => {
   )
 })
 
-test('a banner is checked again after the notice limit answers', async () => {
+test('a banner is checked again and posted inside the notice limit', async () => {
   const source = await readFile(
     path.join(ROOT, 'ios/earnrate/earnrate/StoreNudges.swift'),
     'utf8',
   )
   const decide = body(source, 'private func decide(')
   const ask = decide.indexOf(
-    'await Notices.ask(.nudge, still: still) == .now, still()',
+    'await Notices.ask(.nudge, still: still, submit: {',
   )
   expect(ask).toBeGreaterThan(-1)
   expect(decide.lastIndexOf('keepLog()')).toBeGreaterThan(ask)
-  expect(decide.indexOf('await post(')).toBeGreaterThan(ask)
+  expect(decide.indexOf('await self.post(')).toBeGreaterThan(ask)
   expect(decide).toMatch(
     /let still: @MainActor \(\) -> Bool = \{ self\.places\.contains \{ \$0\.id == id && !\$0\.muted \} && self\.epoch == begun && self\.on && self\.delivery == \.notification \}/,
   )

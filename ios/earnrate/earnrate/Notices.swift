@@ -33,36 +33,50 @@ enum Notices {
     // Whether to post now, at a later day's morning, or not at all. `id` is
     // the notification's identifier, so a waiting one posted again replaces
     // it. With no engine to ask, it goes now. `still` is checked in line,
-    // as the log is about to be saved: false drops it, uncounted.
-    static func ask(_ kind: Kind, id: String? = nil, engine: Engine? = nil, still: (@MainActor () -> Bool)? = nil) async -> Send {
+    // as the log is about to be saved: false drops it, uncounted. `submit`
+    // posts one that goes now right after that check, in line too: the log
+    // is saved only when it returns true.
+    static func ask(_ kind: Kind, id: String? = nil, engine: Engine? = nil, still: (@MainActor () -> Bool)? = nil, submit: (@MainActor () async -> Bool)? = nil) async -> Send {
         await serially {
             if let still, !still() { return .drop }
             var fields: [String: Any] = ["today": Day.text(.now), "kind": kind.rawValue]
             if let id { fields["id"] = id }
-            var gone = false
+            var settled: Send?
             var use: (@MainActor (Data) async -> Bool)?
-            if let still {
-                use = { _ in
-                    gone = !still()
-                    return !gone
+            if still != nil || submit != nil {
+                use = { data in
+                    let send = await settle(decision(data), still: still, submit: submit)
+                    settled = send
+                    return send != .drop
                 }
             }
             let data = await call("notice", fields, engine: engine, use: use)
-            if gone { return .drop }
-            guard let data, let result = try? JSONDecoder().decode(Decision.self, from: data)
-            else { return .now }
-            switch result.send {
-            case "drop":
-                return .drop
-            case "wait":
-                guard let on = result.on, let day = Day.date(on) else { return .drop }
-                var when = Calendar.current.dateComponents([.year, .month, .day], from: day)
-                when.hour = waitHour
-                return .wait(when)
-            default:
-                return .now
-            }
+            if let settled { return settled }
+            return await settle(decision(data), still: still, submit: submit)
         }
+    }
+
+    private static func decision(_ data: Data?) -> Send {
+        guard let data, let result = try? JSONDecoder().decode(Decision.self, from: data)
+        else { return .now }
+        switch result.send {
+        case "drop":
+            return .drop
+        case "wait":
+            guard let on = result.on, let day = Day.date(on) else { return .drop }
+            var when = Calendar.current.dateComponents([.year, .month, .day], from: day)
+            when.hour = waitHour
+            return .wait(when)
+        default:
+            return .now
+        }
+    }
+
+    // The last look and the post, with no wait between them.
+    static func settle(_ send: Send, still: (@MainActor () -> Bool)?, submit: (@MainActor () async -> Bool)?) async -> Send {
+        if let still, !still() { return .drop }
+        guard send == .now, let submit else { return send }
+        return await submit() ? .now : .drop
     }
 
     // The reminder mornings now set, each holding its place on its day.

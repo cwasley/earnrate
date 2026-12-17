@@ -73,6 +73,7 @@ enum ShoppingChecks {
         departures()
         await serial()
         await searches()
+        await notices()
     }
 
     // 10:00 on a fixed day, in the phone's own time zone.
@@ -437,6 +438,36 @@ enum ShoppingChecks {
             return []
         }
         check(all?.isEmpty == true && started == [1, 2], "searches during a trip didn't all run")
+    }
+
+    // A notice the limit lets through goes only once it's posted, and a
+    // last look that finds it no longer wanted posts nothing. Not through
+    // the saved log: the app's own launch notices can write it meanwhile.
+    private static func notices() async {
+        var posts = 0
+        let refused = await Notices.settle(.now, still: { true }, submit: {
+            posts += 1
+            return false
+        })
+        check(refused == .drop && posts == 1, "a notice that didn't post was counted")
+
+        let gone = await Notices.settle(.now, still: { false }, submit: {
+            posts += 1
+            return true
+        })
+        check(gone == .drop && posts == 1, "a notice no longer wanted at its last look was posted")
+
+        let full = await Notices.settle(.drop, still: { true }, submit: {
+            posts += 1
+            return true
+        })
+        check(full == .drop && posts == 1, "a notice past the limit was posted")
+
+        let sent = await Notices.settle(.now, still: { true }, submit: {
+            posts += 1
+            return true
+        })
+        check(sent == .now && posts == 2, "a notice with room didn't post")
     }
 
     private static func relaunch() async {

@@ -964,11 +964,15 @@ nonisolated struct NudgeWatchRows: Decodable {
         // Past the day's limit on notifications it's dropped (it's about
         // where the phone is now), and the nudge log stays as it was, so
         // the places aren't counted as nudged. Checked again as the limit
-        // counts it, which can wait behind other notices, and after.
+        // counts it, which can wait behind other notices, and posted in
+        // the same turn: both logs are saved only once it's posted.
         let still: @MainActor () -> Bool = { self.places.contains { $0.id == id && !$0.muted } && self.epoch == begun && self.on && self.delivery == .notification }
-        guard still(), await Notices.ask(.nudge, still: still) == .now, still() else { return }
-        keepLog()
-        await post(title: title, body: body, for: id, after: delay)
+        guard still() else { return }
+        _ = await Notices.ask(.nudge, still: still, submit: {
+            guard await self.post(title: title, body: body, for: id, after: delay) else { return false }
+            keepLog()
+            return true
+        })
     }
 
     // What a watched place's nudge says today, for the setting's list.
@@ -1004,7 +1008,7 @@ nonisolated struct NudgeWatchRows: Decodable {
     }
 
     // A plain banner: no sound, not Time Sensitive.
-    private func post(title: String, body: String, for place: String, after delay: TimeInterval?) async {
+    private func post(title: String, body: String, for place: String, after delay: TimeInterval?) async -> Bool {
         let content = UNMutableNotificationContent()
         content.title = title
         content.body = body
@@ -1015,7 +1019,7 @@ nonisolated struct NudgeWatchRows: Decodable {
         content.userInfo = ["nudge": place]
         let trigger = delay.map { UNTimeIntervalNotificationTrigger(timeInterval: $0, repeats: false) }
         let request = UNNotificationRequest(identifier: "nudge.\(place)", content: content, trigger: trigger)
-        try? await UNUserNotificationCenter.current().add(request)
+        return (try? await UNUserNotificationCenter.current().add(request)) != nil
     }
 
     private func registerCategory() {
