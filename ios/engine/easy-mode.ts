@@ -12,11 +12,13 @@ import type { Spending } from '../../src/engine/renewal.ts'
 import {
   CAP_PERIODS,
   dollarsAndCents,
+  introPeriod,
   listed,
   lowerFirst,
   num,
   pct,
   shortCardName,
+  shortDate,
   wholeDollars,
 } from '../../src/engine/text.ts'
 import type { Catalog } from '../../src/schema/catalog.ts'
@@ -167,7 +169,8 @@ type Lines = ReturnType<typeof easyMode>['lines']
 
 // Each rate a card earned at, on which purchases and up to which cap:
 // "Groceries: 6%, up to $6,000 a calendar year". The card for everything
-// else says its base rate as "Everything else".
+// else says its base rate as "Everything else". A first-year rate says when
+// it ends, and the rate it raised says "after that".
 function rates(
   catalog: Catalog,
   plan: EasyPlan,
@@ -181,6 +184,9 @@ function rates(
     {
       rate: number
       base: boolean
+      rule: string
+      until: string | null
+      days: number
       cap: string | null
       labels: { text: string; name: boolean }[]
     }
@@ -189,10 +195,14 @@ function rates(
     if (a.cardId !== cardId) continue
     const { rule, nominalRate: rate } = a.best
     const booking = rule && a.booking?.ruleId === rule.id ? a.booking : null
-    const id = `${rule ? 'bonus' : 'base'}|${String(rate)}|${booking?.capKey ?? ''}`
+    const intro = a.best.intro[0] ?? null
+    const id = `${rule ? 'bonus' : 'base'}|${String(rate)}|${booking?.capKey ?? ''}|${intro?.until ?? ''}`
     const group = groups.get(id) ?? {
       rate,
       base: rule === null,
+      rule: rule?.id ?? '',
+      until: intro?.until ?? null,
+      days: intro?.intro.days ?? 0,
       cap: booking
         ? `up to ${wholeDollars(booking.capAmount)} ${CAP_PERIODS[booking.periodKind]}`
         : null,
@@ -208,9 +218,12 @@ function rates(
       })
     groups.set(id, group)
   }
+  const raised = new Set(
+    [...groups.values()].filter((g) => g.until).map((g) => g.rule),
+  )
   return [...groups.values()]
     .sort((a, b) => b.rate - a.rate)
-    .map(({ rate, base, cap, labels }) => {
+    .map(({ rate, base, rule, until, days, cap, labels }) => {
       const what =
         base && everythingElse
           ? 'Everything else'
@@ -220,7 +233,12 @@ function rates(
               ),
             )
       const earns = card?.currency === 'cash' ? pct(rate) : `${num(rate)}x`
-      return `${what}: ${earns}${cap ? `, ${cap}` : ''}`
+      const when = until
+        ? ` in your ${introPeriod(days)}, through ${shortDate(until)}`
+        : raised.has(rule)
+          ? ' after that'
+          : ''
+      return `${what}: ${earns}${when}${cap ? `, ${cap}` : ''}`
     })
 }
 

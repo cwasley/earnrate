@@ -568,6 +568,27 @@ describe('the bridge the app calls', () => {
     expect(lines.some((l) => l.split(',').length > 2)).toBe(true)
   })
 
+  test('says when a first-year rate ends beside the rate it raises', () => {
+    const result = bridge({
+      wallet: {
+        version: 1,
+        cards: [
+          { id: 'discover-it-cash-back', opened: '2026-03-01' },
+          { id: 'citi-double-cash' },
+        ],
+      },
+      today: day,
+      accepted: { defaultId: 'discover-it-cash-back' },
+    })
+    if (result.kind !== 'held') throw new Error(result.kind)
+    const lines = result.details.rules[0]?.lines ?? []
+    expect(lines.slice(0, 2)).toEqual([
+      'Everything else: 2% in your first year, through Feb 28, 2027',
+      'Everything else: 1% after that',
+    ])
+    expect(lines.some((l) => l.startsWith('Cashback Match'))).toBe(true)
+  })
+
   test('keeps one saved card’s preview read-only', () => {
     const one = bridge({
       wallet: { version: 1, cards: [{ id: 'citi-double-cash' }] },

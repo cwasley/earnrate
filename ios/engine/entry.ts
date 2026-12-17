@@ -12975,7 +12975,11 @@ function easyRuleDetails(
     const bonus = parts.some((a) => a.best.rule !== null)
     const base = parts.some((a) => a.best.rule === null)
     const notes = new Set<string>()
-    for (const a of parts) if (a.best.rule?.note) notes.add(a.best.rule.note)
+    for (const a of parts) {
+      if (a.best.rule?.note) notes.add(a.best.rule.note)
+      for (const { intro } of a.best.intro)
+        if (intro.note) notes.add(intro.note)
+    }
     return {
       purchase: rules[i]?.purchase ?? '',
       card: rules[i]?.cardName ?? '',
