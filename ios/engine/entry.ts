@@ -411,7 +411,6 @@ import {
   creditPlus,
   creditShort,
   currencyLabel,
-  CAP_PERIODS,
   currencyName,
   distanceText,
   earnText,
@@ -12970,16 +12969,8 @@ function easyRuleDetails(
     const parts = plan.allocations.filter((a) => a.cardId === id)
     const bonus = parts.some((a) => a.best.rule !== null)
     const base = parts.some((a) => a.best.rule === null)
-    const caps = new Map<string, string>()
     const notes = new Set<string>()
-    for (const a of parts) {
-      if (a.booking)
-        caps.set(
-          a.booking.capKey,
-          `Up to ${wholeDollars(a.booking.capAmount)} of spending ${CAP_PERIODS[a.booking.periodKind]} at the bonus rate`,
-        )
-      if (a.best.rule?.note) notes.add(a.best.rule.note)
-    }
+    for (const a of parts) if (a.best.rule?.note) notes.add(a.best.rule.note)
     return {
       purchase: rules[i]?.purchase ?? '',
       card: rules[i]?.cardName ?? '',
@@ -12990,7 +12981,7 @@ function easyRuleDetails(
             ? 'Bonus rate'
             : 'Base rate',
       earned: `${rules[i]?.earned.display ?? ''} ${EASY.year}`,
-      lines: [...caps.values(), ...notes],
+      lines: [...(rules[i]?.rates ?? []), ...notes],
     }
   })
 }

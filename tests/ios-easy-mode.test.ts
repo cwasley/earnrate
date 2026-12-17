@@ -507,6 +507,28 @@ describe('the bridge the app calls', () => {
     expect(rules.reduce((sum, d) => sum + d, 0)).toBe(total)
   })
 
+  test('shows each rule’s rates and which purchase each cap covers', () => {
+    const result = bridge({
+      wallet: {
+        version: 1,
+        cards: [{ id: 'amex-blue-cash-preferred' }, { id: 'amex-gold' }],
+      },
+      today: day,
+    })
+    if (result.kind !== 'held') throw new Error(result.kind)
+    const [gold, blue] = result.details.rules
+    expect(gold?.lines.slice(0, 2)).toEqual([
+      'Dining: 4x, up to $50,000 a calendar year',
+      'Flights: 3x',
+    ])
+    expect(blue?.lines.slice(0, 4)).toEqual([
+      'Groceries: 6%, up to $6,000 a calendar year',
+      'Netflix: 6%',
+      'Gas and transit: 3%',
+      'Everything else: 1%',
+    ])
+  })
+
   test('refuses a batch carried over from another day', () => {
     const first = bridge({ today: day })
     if (first.kind !== 'partial') throw new Error(first.kind)

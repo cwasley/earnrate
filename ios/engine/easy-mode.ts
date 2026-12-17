@@ -10,8 +10,11 @@ import { easyMode, type EasyPlan } from '../../src/engine/easy-mode.ts'
 import type { EasyBatch } from '../../src/engine/easy-preview.ts'
 import type { Spending } from '../../src/engine/renewal.ts'
 import {
+  CAP_PERIODS,
   dollarsAndCents,
+  listedFew,
   lowerFirst,
+  num,
   pct,
   shortCardName,
   wholeDollars,
@@ -160,18 +163,80 @@ function apportion(values: number[], total: number) {
   return parts.map((p) => p.units)
 }
 
+type Lines = ReturnType<typeof easyMode>['lines']
+
+// Each rate a card earned at, on which purchases and up to which cap:
+// "Groceries: 6%, up to $6,000 a calendar year". The card for everything
+// else says its base rate as "Everything else".
+function rates(
+  catalog: Catalog,
+  plan: EasyPlan,
+  lines: Lines,
+  cardId: string,
+  everythingElse: boolean,
+) {
+  const card = catalog.cards.find((c) => c.id === cardId)
+  const groups = new Map<
+    string,
+    {
+      rate: number
+      base: boolean
+      cap: string | null
+      labels: { text: string; name: boolean }[]
+    }
+  >()
+  for (const a of plan.allocations) {
+    if (a.cardId !== cardId) continue
+    const { rule, nominalRate: rate } = a.best
+    const booking = rule && a.booking?.ruleId === rule.id ? a.booking : null
+    const id = `${rule ? 'bonus' : 'base'}|${String(rate)}|${booking?.capKey ?? ''}`
+    const group = groups.get(id) ?? {
+      rate,
+      base: rule === null,
+      cap: booking
+        ? `up to ${wholeDollars(booking.capAmount)} ${CAP_PERIODS[booking.periodKind]}`
+        : null,
+      labels: [],
+    }
+    const entry = lines.find((l) => l.index === a.lineIndex)
+    const known = entry?.key ? purchaseLabels.get(entry.key) : undefined
+    const text = known ?? entry?.line.label ?? 'Purchase unavailable'
+    if (!group.labels.some((l) => l.text === text))
+      group.labels.push({
+        text,
+        name: entry?.key?.startsWith('merchant:') ?? false,
+      })
+    groups.set(id, group)
+  }
+  return [...groups.values()]
+    .sort((a, b) => b.rate - a.rate)
+    .map(({ rate, base, cap, labels }) => {
+      const what =
+        base && everythingElse
+          ? 'Everything else'
+          : listedFew(
+              labels.map(({ text, name }, i) =>
+                i && !name && /^.[a-z]/.test(text) ? lowerFirst(text) : text,
+              ),
+            )
+      const earns = card?.currency === 'cash' ? pct(rate) : `${num(rate)}x`
+      return `${what}: ${earns}${cap ? `, ${cap}` : ''}`
+    })
+}
+
 function presentPlan(
   catalog: Catalog,
   plan: EasyPlan,
+  lines: Lines,
   units: number,
   precision: 1 | 100,
 ) {
   const { defaultId, exception } = plan.mapping
-  const earned = (exception ? [exception.cardId, defaultId] : [defaultId]).map(
-    (id) =>
-      plan.allocations
-        .filter((a) => a.cardId === id)
-        .reduce((sum, a) => sum + a.earned, 0),
+  const ids = exception ? [exception.cardId, defaultId] : [defaultId]
+  const earned = ids.map((id) =>
+    plan.allocations
+      .filter((a) => a.cardId === id)
+      .reduce((sum, a) => sum + a.earned, 0),
   )
   const shares = apportion(
     earned.map((e) => e * precision),
@@ -182,6 +247,13 @@ function presentPlan(
     rules: rules(catalog, plan.mapping).map((rule, i) => ({
       ...rule,
       earned: amount(shares[i] ?? 0, precision, earned[i] ?? 0),
+      rates: rates(
+        catalog,
+        plan,
+        lines,
+        ids[i] ?? defaultId,
+        i === ids.length - 1,
+      ),
     })),
     rewards: amount(units, precision, plan.earned),
   }
@@ -265,7 +337,7 @@ function held(
   const gap = referenceUnits - units
   return {
     kind: 'held' as const,
-    plan: presentPlan(catalog, active, units, precision),
+    plan: presentPlan(catalog, active, result.lines, units, precision),
     alternative:
       saved && best.earned > saved.earned + EPSILON ? best.mapping : null,
     comparison:
@@ -365,7 +437,13 @@ export function easyModeScreen(catalog: Catalog, request: Request) {
     precision === 100 ? cents(value) : Math.round(value + EPSILON)
   return {
     kind: 'catalog' as const,
-    plan: presentPlan(catalog, plan, units(plan.earned), precision),
+    plan: presentPlan(
+      catalog,
+      plan,
+      result.lines,
+      units(plan.earned),
+      precision,
+    ),
     annual: {
       kind:
         annualEstimate === null
