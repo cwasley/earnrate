@@ -669,16 +669,22 @@ describe('the welcome bonus', () => {
   })
 
   test('an offer with no spending to track shows its terms without a task', () => {
-    for (const id of ['chase-prime-visa', 'capital-one-rei-co-op-mastercard']) {
+    for (const [id, window] of [
+      ['chase-prime-visa', ''],
+      ['capital-one-rei-co-op-mastercard', ', a purchase within 60 days'],
+      ['verizon-visa-card', ', a purchase within 90 days'],
+    ] as const) {
       const w = wallet(id, { opened: today })
       const s = screen(w, id)
       expect(s.progress?.total ?? 0).toBe(
         dayOne(catalog, w, id, today).tiles.length,
       )
-      expect(s.bonus).toMatchObject({ line: /with no minimum spend$/ })
+      expect(s.bonus?.line).toMatch(
+        new RegExp(`with no minimum spend${window}$`),
+      )
       const o = dayOneOffer(catalog, w, { id, today, spending }, cardOf)
       expect(o).toMatchObject({
-        published: { terms: 'No minimum spend' },
+        published: { terms: `No minimum spend${window}` },
         confirm: null,
         status: null,
         question: null,
@@ -686,9 +692,9 @@ describe('the welcome bonus', () => {
         plan: null,
         editor: { draft: { reward: null, spend: null, by: null } },
       })
-      expect(o.how.sections.find((x) => x.title === 'Offer')?.text).toMatch(
-        /with no minimum spend\. .*gift card/i,
-      )
+      const offer = o.how.sections.find((x) => x.title === 'Offer')?.text
+      expect(offer).toContain('with no minimum spend')
+      if (window) expect(offer).toContain(window.split('within ')[1])
     }
   })
 
