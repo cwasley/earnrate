@@ -241,3 +241,20 @@ nonisolated struct OfferSaveRefusal: Error, Hashable {
     let error: String
     let confirm: Bool
 }
+
+// The one offer after an Add cards batch (the engine's `dayOneInvitation`).
+nonisolated struct DayOneInvitation: Decodable, Hashable, Identifiable {
+    struct Card: Decodable, Hashable {
+        let card: CardRow
+        let headline: String?
+        let line: String
+        let spoken: String
+    }
+
+    let title: String
+    let cards: [Card]
+    let setUp: String
+    let later: String
+
+    var id: String { cards.map(\.card.id).joined(separator: ",") }
+}

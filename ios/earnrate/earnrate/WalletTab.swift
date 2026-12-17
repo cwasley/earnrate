@@ -179,7 +179,7 @@ private struct WalletList: View {
             if let item = picking {
                 ForEach(item.cards, id: \.cardId) { card in
                     Button(card.name) {
-                        model.walletPath.append(settings(item, card.cardId))
+                        model.walletPath.append(item.opens == .dayOne ? .dayOne(card.cardId, preview: false) : settings(item, card.cardId))
                     }
                 }
             }
@@ -429,6 +429,8 @@ private struct WalletList: View {
     private func open(_ item: WalletHome.Todo) {
         if item.cards.count > 1 {
             picking = item
+        } else if item.opens == .dayOne {
+            model.walletPath.append(.dayOne(item.cardId, preview: false))
         } else if let url = item.url.flatMap(URL.init(string:)) {
             openURL(url)
         } else if item.opens == .keep {

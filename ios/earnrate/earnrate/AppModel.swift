@@ -288,6 +288,8 @@ struct BillRequest: Equatable {
     let partner = PartnerStore(unlocked: { UIApplication.shared.isProtectedDataAvailable })
     // Easy mode's saved rules: this iPhone only, never in the wallet.
     let easy = EasyModeStore(unlocked: { UIApplication.shared.isProtectedDataAvailable })
+    // Day one's record of picker adds: this iPhone only, never in the wallet.
+    let dayOne = DayOneStore(unlocked: { UIApplication.shared.isProtectedDataAvailable })
     @ObservationIgnored lazy var purchases = PurchaseCommit(
         files: SpendFiles(directory: .applicationSupportDirectory),
         unlocked: { UIApplication.shared.isProtectedDataAvailable },
@@ -301,7 +303,10 @@ struct BillRequest: Equatable {
                 if isReady { try? await refreshWallet() }
             }
         },
-        replaced: { [unowned self] in try easy.reset(notice: nil) }
+        replaced: { [unowned self] in
+            try easy.reset(notice: nil)
+            try dayOne.reset()
+        }
     )
 
     func purchaseEngine() async throws -> Engine {
@@ -403,6 +408,7 @@ struct BillRequest: Equatable {
                     let model = AppModel.shared
                     if model.partner.state == .locked, model.isReady { await model.loadPartner() }
                     if model.easy.state == .locked, model.isReady { model.loadEasy() }
+                    if model.dayOne.locked, model.isReady { model.dayOne.load() }
                     guard model.retryAfterUnlock, UIApplication.shared.isProtectedDataAvailable else { return }
                     model.retryAfterUnlock = false
                     model.phase = .loading
@@ -465,6 +471,15 @@ struct BillRequest: Equatable {
                 }
                 return
             }
+            if UserDefaults.standard.bool(forKey: "EarnrateDayOneChecks") {
+                do {
+                    try await DayOneStoreChecks.run(engine)
+                    print("DayOneStoreChecks passed")
+                } catch {
+                    preconditionFailure("DayOneStoreChecks failed: \(error)")
+                }
+                return
+            }
             if UserDefaults.standard.bool(forKey: "EarnrateEasyChecks") {
                 do {
                     try await EasyModeStoreChecks.run(engine)
@@ -503,6 +518,8 @@ struct BillRequest: Equatable {
             #endif
             await loadPartner()
             loadEasy()
+            dayOne.load()
+            reconcileDayOne()
             // An update, or a write that failed, still gets its copy.
             walletCopyChanged(atLaunch: true)
             routable = true
@@ -567,6 +584,7 @@ struct BillRequest: Equatable {
     // `card-settings:amex-gold#credits` (a saved card's settings, at a part),
     // `day-one:amex-gold` (Day one; `#preview`, `#credit=<id>`, `#offer`
     // its welcome bonus, `#editor` with My offer open),
+    // `day-one-invite:amex-gold,amex-platinum` (the offer after Add cards),
     // `keep:amex-platinum` (a fee reminder's card page), `outside:Costco` (a widget tap
     // over the open Settings sheet, 3 seconds in) or
     // `brief:Whole Foods` (Siri's snippet for it), for screenshots and
@@ -755,6 +773,15 @@ struct BillRequest: Equatable {
             let preview = parts.contains("preview")
             walletPath = [.card(id), .dayOne(id, preview: preview)]
             if parts.contains("offer") || parts.contains("editor") { walletPath.append(.dayOneOffer(id, preview: preview)) }
+        case "day-one-invite" where parts.count == 2:
+            // `day-one-invite:amex-gold[,amex-platinum]`: the offer after Add
+            // cards, over My wallet, for cards held.
+            tab = .wallet
+            let ids = parts[1].split(separator: ",").map(String.init)
+            Task {
+                try? await Task.sleep(for: .seconds(1))
+                dayOneInvite = await dayOneInvitation(ids)
+            }
         case "card-settings" where parts.count == 2:
             let id = parts[1].split(separator: "#", maxSplits: 1).map(String.init)
             tab = .wallet
@@ -1807,6 +1834,7 @@ struct BillRequest: Equatable {
     func loadEasy() {
         easy.load(hasCards: hasCards)
         if easy.choice != nil { Task { await checkEasy() } }
+        reconcileDayOne()
     }
 
     // The preview, or the saved rules checked against today's wallet, on the
@@ -2415,14 +2443,40 @@ struct BillRequest: Equatable {
 
     // Each goes through the engine's wallet rules, and returns the engine's
     // reason when it refuses.
+    // Only the regular Add cards picker passes `fromPicker`: its adds are
+    // the ones Day one's setup review is for.
     @discardableResult
-    func add(_ id: String) async -> String? {
-        await change("addCard", ["id": id])
+    func add(_ id: String, fromPicker: Bool = false) async -> String? {
+        let error = await change("addCard", ["id": id])
+        if error == nil, fromPicker, let added = heldAdded()[id] { dayOne.record(id, added: added) }
+        return error
     }
 
     @discardableResult
     func remove(_ id: String, keep: Bool = false) async -> String? {
-        await change("removeCard", ["id": id, "keep": keep])
+        let error = await change("removeCard", ["id": id, "keep": keep])
+        if error == nil { dayOne.forget(id) }
+        return error
+    }
+
+    // Each held card's `added` day, from the wallet file as saved.
+    private func heldAdded() -> [String: String] {
+        guard let data = wallet.load(),
+              let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let cards = object["cards"] as? [[String: Any]]
+        else { return [:] }
+        var held: [String: String] = [:]
+        for card in cards {
+            if let id = card["id"] as? String { held[id] = card["added"] as? String ?? "" }
+        }
+        return held
+    }
+
+    // Records for cards no longer held as they were added are dropped; an
+    // emptied wallet keeps none.
+    private func reconcileDayOne() {
+        guard !dayOne.locked, !dayOne.adds.isEmpty else { return }
+        if hasCards { dayOne.reconcile(held: heldAdded()) } else { try? dayOne.reset() }
     }
 
     @discardableResult
@@ -2470,6 +2524,14 @@ struct BillRequest: Equatable {
     }
 
     // MARK: Day one
+
+    // Offered once after an Add cards batch; nil once closed.
+    var dayOneInvite: DayOneInvitation?
+
+    func dayOneInvitation(_ ids: [String]) async -> DayOneInvitation? {
+        guard let data = try? await raw("dayOneInvitation", ["ids": ids, "today": Day.text(.now)], wallet: true) else { return nil }
+        return try? JSONDecoder().decode(DayOneInvitation.self, from: data)
+    }
 
     func dayOneScreen(_ id: String, preview: Bool) async throws -> DayOneScreen {
         try await request("dayOneScreen", ["id": id, "preview": preview, "icloud": walletCopyOn, "today": Day.text(.now)], wallet: true)
@@ -2526,7 +2588,7 @@ struct BillRequest: Equatable {
     private func currentWalletHome() async throws -> WalletHome? {
         let at = spendingRevision
         let sent = sending()
-        let data = try await raw("walletHome", ["trip": TripStore.shared.field], wallet: true, worker: false, sent: sent)
+        let data = try await raw("walletHome", ["trip": TripStore.shared.field, "adds": dayOne.fields], wallet: true, worker: false, sent: sent)
         guard at == spendingRevision, sent.wallet == wallet.load() else { return nil }
         return try JSONDecoder().decode(WalletHome.self, from: data)
     }
@@ -2940,6 +3002,7 @@ struct BillRequest: Equatable {
             showingWelcome = false
             showingSettings = false
             addingCards = false
+            dayOneInvite = nil
             incoming = nil
             webPage = nil
             sheetCloses += 1
@@ -3338,7 +3401,8 @@ struct BillRequest: Equatable {
             return
         }
         let sent = await ReminderSchedule.arrived()
-        let fields: [String: Any] = ["sent": sent, "trip": TripStore.shared.field, "deadlines": remindersOn]
+        var fields: [String: Any] = ["sent": sent, "trip": TripStore.shared.field, "deadlines": remindersOn, "adds": dayOne.fields]
+        if let log = await Notices.savedLog() { fields["log"] = log }
         guard let data = try? await raw("reminders", fields, wallet: true, worker: true),
               let list = try? JSONDecoder().decode(Reminders.self, from: data),
               !Task.isCancelled

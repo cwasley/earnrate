@@ -2345,6 +2345,7 @@ nonisolated struct Reminders: Decodable {
         case keep
         case todo
         case trip
+        case dayOne = "day-one"
     }
 
     let reminders: [Item]

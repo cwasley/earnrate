@@ -41,13 +41,15 @@ nonisolated struct EasyModeFile {
     static let protection: FileProtectionType = .complete
 
     var directory: URL = .applicationSupportDirectory
+    // Day one's add records use the same protected file under their own name.
+    var name = "easy-mode"
     #if DEBUG
     var beforeReplace: (() throws -> Void)?
     var beforeRemove: (() throws -> Void)?
     #endif
 
-    var url: URL { directory.appending(path: "easy-mode.json") }
-    var temporary: URL { directory.appending(path: ".easy-mode.json.writing") }
+    var url: URL { directory.appending(path: "\(name).json") }
+    var temporary: URL { directory.appending(path: ".\(name).json.writing") }
 
     func read() throws -> Data? {
         do {

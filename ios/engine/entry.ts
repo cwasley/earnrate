@@ -21,6 +21,7 @@ import {
   type DayOneScreen,
   type OfferDraft,
 } from './day-one.ts'
+import { enrollmentReview } from '../../src/engine/day-one.ts'
 import {
   setupReviews,
   withSetup,
@@ -3723,8 +3724,9 @@ export type TodoRow = {
   focus: 'picks' | 'activations' | 'credits' | 'bonus' | 'anniversary' | null
   // A welcome bonus's spending to finish it, and whether it's on pace.
   pace: { text: string; behind: boolean } | null
-  // What a tap opens when there's no `url`, as for a reminder.
-  opens: 'settings' | 'keep'
+  // What a tap opens when there's no `url`, as for a reminder; Day one for
+  // a picker-added card's setup while its review is ahead, `url` or not.
+  opens: 'settings' | 'keep' | 'day-one'
   // The same thing to do on several cards, as one row: the cards to pick
   // from on a tap. Empty for one card.
   cards: { cardId: string; name: string; art: CardArt }[]
@@ -3996,6 +3998,7 @@ export function walletHome(request: {
   today?: string
   spending?: unknown
   trip?: unknown // the trip saved on this phone (`TripInput`)
+  adds?: unknown // Day one's picker adds on this phone (`LocalAdd`)
 }): WalletHome {
   const c = loaded()
   const today = request.today ?? localToday()
@@ -4069,6 +4072,12 @@ export function walletHome(request: {
     shortName,
     spendingOf(request.spending),
   ).filter((i) => !notOpenYet(i, today))
+  const reviews = setupRowReviews(c, wallet, request.adds, today)
+  const review = (i: (typeof items)[number]) => {
+    const ids = i.row.setupIds
+    const r = reviews.get(i.cardId)
+    return ids && r?.ids.some((id) => ids.includes(id)) ? r : null
+  }
   const todo = groupTodo(
     items
       .filter((i) => i.row.note !== true)
@@ -4083,7 +4092,10 @@ export function walletHome(request: {
           i.row.amount === null
             ? i.row.card.replace(/ /g, '\u00a0')
             : `${i.row.card.replace(/ /g, '\u00a0')} ·\u00a0${i.row.amount.replace(/ /g, '\u00a0')}`,
-        when: i.row.when,
+        when: (() => {
+          const r = review(i)
+          return r ? `Review ${nearDate(r.date, today)}` : i.row.when
+        })(),
         button: i.row.button,
         url: i.row.url ?? null,
         // A pick row without a button is made at the issuer: Settings opened
@@ -4095,7 +4107,7 @@ export function walletHome(request: {
             i.kind === 'bonus' ? paceOf(c, wallet, i.cardId, today) : null
           return pace ? { text: pace.short, behind: pace.behind } : null
         })(),
-        opens: opensOf(i),
+        opens: review(i) ? 'day-one' : opensOf(i),
         cards: [],
         name: i.row.card,
       })),
@@ -11912,6 +11924,27 @@ export function reminders(request: {
   }
 }
 
+// Each picker-added card's next setup review within a month, for its
+// to-do rows: dated only while the review is ahead.
+function setupRowReviews(
+  c: Catalog,
+  wallet: Wallet,
+  adds: unknown,
+  today: string,
+): Map<string, { date: string; ids: string[] }> {
+  const found = new Map<string, { date: string; ids: string[] }>()
+  for (const add of localAddsOf(adds)) {
+    if (found.has(add.cardId)) continue
+    const r = enrollmentReview(c, wallet, add.cardId, {
+      pickerAdded: add.added,
+      today,
+      through: addDays(today, 31),
+    })
+    if (r) found.set(add.cardId, { date: r.date, ids: r.ids })
+  }
+  return found
+}
+
 function localAddsOf(raw: unknown): LocalAdd[] {
   if (!Array.isArray(raw)) return []
   return raw.flatMap((a: unknown) => {
@@ -13468,6 +13501,79 @@ export function dayOneScreen(request: {
   )
 }
 
+// The one offer after an Add cards batch: each card just added with credits
+// to review or a bonus to check, with its own figure (never a sum across
+// cards). Null when none of them has anything to set up.
+export type DayOneInvitation = {
+  title: string
+  cards: {
+    card: CardRow
+    headline: string | null
+    line: string
+    spoken: string
+  }[]
+  setUp: string
+  later: string
+}
+
+const INVITE = {
+  setUp: 'Set it up',
+  later: 'Later',
+}
+
+const reviewLine = (credits: number, bonus: boolean) => {
+  const what = [
+    ...(credits > 0
+      ? [`${String(credits)} credit${credits === 1 ? '' : 's'}`]
+      : []),
+    ...(bonus ? ['your welcome bonus'] : []),
+  ]
+  return `Review ${listed(what)}.`
+}
+
+export function dayOneInvitation(request: {
+  wallet?: unknown
+  ids?: unknown
+  today?: string
+}): DayOneInvitation | null {
+  const wallet = walletOf(request.wallet)
+  if (!wallet || !Array.isArray(request.ids)) return null
+  const today = request.today ?? localToday()
+  const ids = [
+    ...new Set(
+      request.ids.filter((id): id is string => typeof id === 'string'),
+    ),
+  ]
+  const cards = ids.flatMap((id) => {
+    const screen = dayOneScreen({ wallet, id, today })
+    if (screen.state !== 'held' || screen.card === null) return []
+    const progress = screen.progress
+    if (progress === null || progress.done >= progress.total) return []
+    const bonus = screen.pending.length < progress.total - progress.done
+    const line = reviewLine(screen.pending.length, bonus)
+    return [
+      {
+        card: screen.card,
+        headline: screen.headline,
+        line,
+        spoken: [screen.card.shortName, screen.headline, line]
+          .filter((t) => t !== null)
+          .join('. '),
+      },
+    ]
+  })
+  const [only] = cards
+  if (!only) return null
+  return {
+    title:
+      cards.length === 1
+        ? `${only.card.shortName} added`
+        : `${String(cards.length)} cards added`,
+    cards,
+    ...INVITE,
+  }
+}
+
 export function dayOneCredit(request: {
   wallet?: unknown
   edit: DayOneCreditEdit
@@ -13642,6 +13748,7 @@ const engine = {
   walletScore: call(walletScore),
   dayOneScreen: call(dayOneScreen),
   dayOneCredit: call(dayOneCredit),
+  dayOneInvitation: call(dayOneInvitation),
   dayOneOffer: call(dayOneOffer),
   dayOneOfferSave: call(dayOneOfferSave),
   easyModeScreen: call(easyModeScreen),

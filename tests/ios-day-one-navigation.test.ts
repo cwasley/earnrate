@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { beforeAll, describe, expect, test } from 'vitest'
 import { loadCatalog } from '../src/data/load.ts'
-import { cardPage, useCatalog } from '../ios/engine/entry.ts'
+import { cardPage, dayOneInvitation, useCatalog } from '../ios/engine/entry.ts'
 
 const catalog = await loadCatalog()
 beforeAll(() => {
@@ -93,5 +93,77 @@ describe('the welcome bonus screens', () => {
     expect(rework.slice(0, rework.indexOf('\n    }\n'))).not.toContain(
       'dayOneOfferSave',
     )
+  })
+})
+
+describe('the invitation after adding cards', () => {
+  const today = '2026-12-17'
+  const two = {
+    version: 1,
+    cards: [
+      { id: 'amex-gold', added: today },
+      { id: 'citi-double-cash', added: today },
+    ],
+  }
+
+  test('one card says what it holds and what to review', () => {
+    expect(
+      dayOneInvitation({ wallet: two, ids: ['amex-gold'], today }),
+    ).toMatchObject({
+      title: 'Amex Gold added',
+      setUp: 'Set it up',
+      later: 'Later',
+      cards: [
+        {
+          card: { id: 'amex-gold' },
+          headline: 'Up to $424 a year in credits',
+          line: 'Review 4 credits and your welcome bonus.',
+        },
+      ],
+    })
+  })
+
+  test('several cards each keep their own figure, never a sum', () => {
+    const invite = dayOneInvitation({
+      wallet: {
+        version: 1,
+        cards: [...two.cards, { id: 'amex-platinum', added: today }],
+      },
+      ids: ['amex-gold', 'amex-platinum'],
+      today,
+    })
+    expect(invite?.title).toBe('2 cards added')
+    expect(invite?.cards.map((c) => c.card.id)).toEqual([
+      'amex-gold',
+      'amex-platinum',
+    ])
+  })
+
+  test('nothing to set up, nothing held or nothing added offers nothing', () => {
+    const answered = {
+      version: 1,
+      cards: [
+        {
+          id: 'amex-gold',
+          added: today,
+          enrolled: ['uber-cash', 'dining', 'resy', 'dunkin'],
+          bonus: { opened: today, spent: 0 },
+        },
+      ],
+    }
+    expect(
+      dayOneInvitation({ wallet: answered, ids: ['amex-gold'], today }),
+    ).toBeNull()
+    expect(
+      dayOneInvitation({ wallet: two, ids: ['amex-platinum'], today }),
+    ).toBeNull()
+    expect(dayOneInvitation({ wallet: two, ids: [], today })).toBeNull()
+  })
+
+  test('only Done offers it, after the picker closes, and Day one replaces the credits step', () => {
+    const flow = swift('AddCardsFlow.swift')
+    expect(flow).toContain('done(invite: false)')
+    expect(flow).toContain('model.dayOneInvitation(')
+    expect(swift('EarnrateApp.swift')).toContain('DayOneInvitationSheet(')
   })
 })

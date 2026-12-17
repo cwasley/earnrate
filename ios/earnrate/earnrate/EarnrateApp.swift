@@ -130,6 +130,10 @@ struct RootView: View {
             AddCardsFlow()
                 .tint(Color("AccentColor"))
         }
+        .sheet(item: $model.dayOneInvite) { invitation in
+            DayOneInvitationSheet(invitation: invitation)
+                .tint(Color("AccentColor"))
+        }
         .sheet(item: $model.incoming) { link in
             IncomingLinkView(link: link)
                 .tint(Color("AccentColor"))
