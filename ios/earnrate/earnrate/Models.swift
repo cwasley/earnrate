@@ -1800,6 +1800,7 @@ struct TripState: Decodable {
     }
 
     let pair: Pair?
+    let localCurrency: String?
     let packTitle: String
     let pack: [Pack]
     let noBackup: String?
