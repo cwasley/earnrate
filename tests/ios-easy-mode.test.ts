@@ -529,6 +529,27 @@ describe('the bridge the app calls', () => {
     ])
   })
 
+  test('keeps one saved card’s preview read-only', () => {
+    const one = bridge({
+      wallet: { version: 1, cards: [{ id: 'citi-double-cash' }] },
+      today: day,
+    })
+    if (one.kind !== 'held') throw new Error(one.kind)
+    expect(one.rules).toHaveLength(1)
+    expect(one.action).toBeNull()
+    expect(one.privacy).toMatch(/^Preview only/)
+    const single = bridge({
+      wallet: {
+        version: 1,
+        cards: [{ id: 'citi-double-cash' }, { id: 'wells-fargo-active-cash' }],
+      },
+      today: day,
+    })
+    if (single.kind !== 'held') throw new Error(single.kind)
+    expect(single.rules).toHaveLength(1)
+    expect(single.action).toBe('Turn on Easy mode')
+  })
+
   test('refuses a batch carried over from another day', () => {
     const first = bridge({ today: day })
     if (first.kind !== 'partial') throw new Error(first.kind)

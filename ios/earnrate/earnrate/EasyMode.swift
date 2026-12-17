@@ -82,7 +82,8 @@ nonisolated struct EasyPlan: Decodable, Hashable {
     let details: EasyDetails
     let detailsTitle: String
     let spendingTitle: String
-    let action: String
+    // Nil for one saved card: its preview has no Turn on.
+    let action: String?
     let privacy: String
     var alternative: Alternative?
 }

@@ -12890,7 +12890,7 @@ type EasyShown = {
 export type EasyModeText =
   | (EasyShown & {
       kind: 'held'
-      action: string
+      action: string | null
       privacy: string
       alternative: { mapping: EasyMapping; text: string; action: string } | null
     })
@@ -12907,6 +12907,7 @@ const EASY = {
   addCards: 'Add my cards',
   preview:
     'Preview only. Nothing is added to your wallet or shown on your Lock Screen.',
+  oneCard: 'Preview only. Add another card to turn it on.',
   details: ASSUMES_TITLE,
   spending: 'My spending',
   share: 'of estimated purchase rewards',
@@ -13188,8 +13189,8 @@ export function easyModeScreen(request: {
       return {
         kind: 'held',
         ...easyShown(c, screen, spending),
-        action: EASY.turnOn,
-        privacy: EASY.privacy,
+        action: screen.readOnly ? null : EASY.turnOn,
+        privacy: screen.readOnly ? EASY.oneCard : EASY.privacy,
         alternative: screen.alternative
           ? {
               mapping: screen.alternative,

@@ -311,6 +311,7 @@ function held(
   catalog: Catalog,
   result: ReturnType<typeof easyMode>,
   best: EasyPlan,
+  cards: number,
 ) {
   const saved =
     result.accepted?.status === 'valid' ? result.accepted.plan : null
@@ -337,6 +338,7 @@ function held(
   const gap = referenceUnits - units
   return {
     kind: 'held' as const,
+    readOnly: cards < 2,
     plan: presentPlan(catalog, active, result.lines, units, precision),
     alternative:
       saved && best.earned > saved.earned + EPSILON ? best.mapping : null,
@@ -417,7 +419,7 @@ export function easyModeScreen(catalog: Catalog, request: Request) {
     return unavailable(result.accepted.reason)
   if (!catalogOnly)
     return result.best
-      ? held(catalog, result, result.best)
+      ? held(catalog, result, result.best, owner.cards.length)
       : unavailable(
           result.unavailable === 'no-counted-spend'
             ? 'no-counted-spend'

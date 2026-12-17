@@ -131,9 +131,9 @@ struct EasyModeView: View {
 
     @ViewBuilder
     private func actions(_ plan: EasyPlan, isOn: Bool, stamp: EasyStamp) -> some View {
-        if case .catalog = result?.text {
+        if case .catalog = result?.text, let action = plan.action {
             Section {
-                Button(plan.action) { model.addingCards = true }
+                Button(action) { model.addingCards = true }
                     .buttonStyle(AccentButtonStyle())
                     .frame(maxWidth: .infinity)
                     .listRowBackground(Color.clear)
@@ -156,9 +156,9 @@ struct EasyModeView: View {
                 if let actionFailure { Text(actionFailure).foregroundStyle(Color.destructive) }
             }
             .surfaceRows()
-        } else {
+        } else if let action = plan.action {
             Section {
-                Button(plan.action) { save(plan.mapping, stamp) }
+                Button(action) { save(plan.mapping, stamp) }
                     .buttonStyle(AccentButtonStyle())
                     .frame(maxWidth: .infinity)
                     .listRowBackground(Color.clear)
@@ -167,6 +167,10 @@ struct EasyModeView: View {
                     Text(plan.privacy).foregroundStyle(Color.inkSecondary)
                     if let actionFailure { Text(actionFailure).foregroundStyle(Color.destructive) }
                 }
+            }
+        } else {
+            Section {} footer: {
+                Text(plan.privacy).foregroundStyle(Color.inkSecondary)
             }
         }
     }

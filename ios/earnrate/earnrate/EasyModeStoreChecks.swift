@@ -149,6 +149,10 @@ enum EasyModeStoreChecks {
         guard case .held(let again) = saved else { preconditionFailure("saved rules didn't check out: \(saved)") }
         precondition(again.mapping == plan.mapping && again.alternative == nil)
 
+        let (one, _) = try await call(engine, ["wallet": ["version": 1, "cards": [["id": "citi-double-cash"]]]])
+        guard case .held(let single) = one, single.action == nil else { preconditionFailure("one card offered Turn on") }
+        precondition(plan.action != nil, "two cards offered no Turn on")
+
         let (gone, _) = try await call(engine, ["wallet": wallet, "accepted": ["defaultId": "not-a-card"]])
         guard case .unavailable(let why) = gone, why.savedChoice else { preconditionFailure("a removed card kept its rules") }
         let (broken, _) = try await call(engine, ["wallet": ["cards": 5]])
