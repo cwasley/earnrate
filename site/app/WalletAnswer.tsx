@@ -2,7 +2,6 @@ import { Fragment, type ComponentChildren } from 'preact'
 import { useState } from 'preact/hooks'
 import { catalog } from 'virtual:catalog'
 import { localToday } from '../../src/engine/periods.ts'
-import { shortReason } from '../../src/engine/short-reason.ts'
 import { ABROAD, noteOnly, recommend } from '../../src/engine/recommend.ts'
 import {
   brandOnlyHeadline,
@@ -28,9 +27,11 @@ import {
 import type { PaymentMethod } from '../../src/schema/card.ts'
 import type { Wallet } from '../../src/schema/wallet.ts'
 import {
+  answerReason,
   foldedAssumptions,
   rowReminder,
   verdictReminder,
+  walletNotes,
 } from './answer-page.ts'
 import { CardArt } from './CardArt.tsx'
 import {
@@ -114,7 +115,7 @@ export function Assumes({ lines: all }: { lines: string[] }) {
   if (lines.length === 0) return null
   return (
     <details class="how assumes">
-      <summary>What this assumes</summary>
+      <summary>How this is worked out</summary>
       <ul class="assumptions">
         {lines.map((a) => (
           <li key={a}>{a}</li>
@@ -163,6 +164,7 @@ export function WalletAnswer({
   const brandHeadline = decided
     ? brandOnlyHeadline(decided.effectiveReturnPct, top?.brandOnly)
     : null
+  const { callouts, notes, why } = walletNotes(catalog, rec)
   const lead = rec.creditLead
   // With an amount, what Uber Cash pays goes right under the pick.
   const balanceLine = rec.balance && !lead ? rec.balance.text : null
@@ -255,7 +257,12 @@ export function WalletAnswer({
       ))}
       {rec.warnings.length === 0 ? kinds : null}
       <PayingHints answer={rec} onPick={onPayment} />
-      {rec.notes
+      {callouts.map((line) => (
+        <p class="callout" key={line}>
+          {line}
+        </p>
+      ))}
+      {notes
         .filter((n) => n !== balanceLine)
         .map((n) => (
           <p class="muted" key={n}>
@@ -277,6 +284,13 @@ export function WalletAnswer({
               </li>
             )
           const { row: r, rank } = item
+          const card = catalog.cards.find((c) => c.id === r.cardId)
+          const reason =
+            r.cardId === rec.bonus?.cardId
+              ? 'The pick, for its welcome bonus'
+              : card
+                ? answerReason(catalog, card, r, localToday())
+                : null
           return (
             <li class="result" key={r.cardId}>
               <div class="result-top">
@@ -284,20 +298,7 @@ export function WalletAnswer({
                 <CardArt id={r.cardId} />
                 <div class="result-name">
                   <strong>{shortName(r.cardId)}</strong>
-                  {r.cardId === rec.bonus?.cardId ? (
-                    <span class="muted">The pick, for its welcome bonus</span>
-                  ) : (
-                    <span class="muted">
-                      {(() => {
-                        const card = catalog.cards.find(
-                          (c) => c.id === r.cardId,
-                        )
-                        return card
-                          ? shortReason(catalog, card, r, localToday())
-                          : null
-                      })()}
-                    </span>
-                  )}
+                  {reason ? <span class="muted">{reason}</span> : null}
                 </div>
                 {r.leadsOnCredit && r.credit?.left != null ? (
                   <span class="rate">
@@ -330,9 +331,9 @@ export function WalletAnswer({
               ) : null}
               {(() => {
                 // A rotating or promotional rate says when it ends.
-                const ends = catalog.cards
-                  .find((c) => c.id === r.cardId)
-                  ?.rules.find((rule) => rule.id === r.matchedRule)?.valid_to
+                const ends = card?.rules.find(
+                  (rule) => rule.id === r.matchedRule,
+                )?.valid_to
                 return ends === undefined ? null : (
                   <p class="muted">This rate runs through {shortDate(ends)}</p>
                 )
@@ -344,6 +345,9 @@ export function WalletAnswer({
               ))}
               <details>
                 <summary>Why</summary>
+                {r.cardId === decided?.cardId
+                  ? why.map((line) => <p key={line}>{line}</p>)
+                  : null}
                 {r.reasoning
                   .filter((line) => line !== r.reminder)
                   .map((line) => (

@@ -1,4 +1,5 @@
 import { beforeAll, describe, expect, test } from 'vitest'
+import { LOCAL_CURRENCY } from '../src/engine/text.ts'
 import { loadCatalog } from '../src/data/load.ts'
 import { COUNTRIES } from '../src/engine/countries.ts'
 import { addDays } from '../src/engine/periods.ts'
@@ -98,8 +99,11 @@ describe('the trip page with a trip saved', () => {
       expect(t.saved).toBeNull()
       expect(t.addDates).toBe('Add dates')
       expect(
-        walletHome({ wallet: SAMPLE, today: BEFORE, trip: bad }).plans.tiles[0]
-          ?.flag,
+        walletHome({
+          wallet: SAMPLE,
+          today: BEFORE,
+          trip: bad,
+        }).plans.tiles.find((t) => t.id === 'trip')?.flag,
       ).toBeNull()
       expect(() =>
         reminders({ wallet: SAMPLE, today: BEFORE, trip: bad }),
@@ -258,7 +262,7 @@ describe("My wallet's trip tile", () => {
 
   test('with no cards saved it still shows', () => {
     const none = walletHome({ today: BEFORE, trip: JAPAN }).plans.tiles
-    expect(none[0]).toMatchObject({ id: 'trip', title: 'Trip planner' })
+    expect(none[1]).toMatchObject({ id: 'trip', title: 'Trip planner' })
     expect(none.find((t) => t.id === 'trip')?.value).toMatch(/^Japan ·/)
     expect(none.find((t) => t.id === 'phone')?.value).toBeNull()
   })
@@ -268,6 +272,19 @@ const tripMornings = (mornings: ReminderMorning[]) =>
   mornings.filter((m) => m.items.some((i) => i.startsWith('trip-')))
 
 describe('the one reminder', () => {
+  test('Ecuador: the cards to pack and the backup without a currency tip', () => {
+    const [m] = reminders({
+      wallet: SAMPLE,
+      today: BEFORE,
+      trip: { ...JAPAN, country: 'EC' },
+      deadlines: false,
+    }).mornings
+    expect(m).toMatchObject({
+      title: 'Ecuador tomorrow',
+      body: 'Pack SoFi Unlimited 2% and Amex Gold. Sapphire Preferred is your backup.',
+    })
+  })
+
   test('Japan: the cards to pack and the backup, alone on its morning', () => {
     const r = reminders({
       wallet: SAMPLE,
@@ -282,12 +299,16 @@ describe('the one reminder', () => {
         items: ['trip-JP-2027-03-12'],
         title: 'Japan tomorrow',
         card: null,
-        body: 'Pack SoFi Unlimited 2% and Amex Gold. Sapphire Preferred is your backup.',
+        body: `Pack SoFi Unlimited 2% and Amex Gold. Sapphire Preferred is your backup. ${LOCAL_CURRENCY}`,
         cardId: null,
         focus: null,
         opens: 'trip',
       },
     ])
+    const { abroad, us } = page(JAPAN)
+    expect(abroad.localCurrency).toBe(LOCAL_CURRENCY)
+    expect(r.mornings[0]?.body).toContain(abroad.localCurrency)
+    expect(us.localCurrency).toBeNull()
   })
 
   test('every place fits the title: a long name goes by its shorter one, the rest stay as they are', () => {
@@ -345,7 +366,7 @@ describe('the one reminder', () => {
       trip: JAPAN,
       deadlines: false,
     }).mornings
-    expect(m?.body).toBe('Pack Double Cash.')
+    expect(m?.body).toBe(`Pack Double Cash. ${LOCAL_CURRENCY}`)
   })
 
   test('none with the reminder off, no cards, no dates that make sense, or the morning gone', () => {
@@ -402,7 +423,7 @@ describe('the one reminder', () => {
         items: [...(alone?.items ?? []), 'trip-JP-2027-03-12'],
         title: 'Japan tomorrow',
         card: null,
-        body: 'Pack SoFi Unlimited 2% and Amex Gold. Sapphire Preferred is your backup.\nAlso: activate your bonus (Chase Freedom Flex).',
+        body: `Pack SoFi Unlimited 2% and Amex Gold. Sapphire Preferred is your backup. ${LOCAL_CURRENCY}\nAlso: activate your bonus (Chase Freedom Flex).`,
         cardId: null,
         focus: null,
         opens: 'trip',

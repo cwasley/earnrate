@@ -148,6 +148,7 @@ private extension View {
 // With no cards saved: every card's best two abroad, side by side.
 struct TripPairSection: View {
     let pair: TripState.Pair
+    let localCurrency: String?
     let open: (Route) -> Void
     @Environment(\.dynamicTypeSize) private var size
 
@@ -179,10 +180,11 @@ struct TripPairSection: View {
         } header: {
             TitleWithNote(title: pair.title, note: pair.note)
         } footer: {
-            if let line = pair.line {
-                Text(line)
-                    .foregroundStyle(Color.inkSecondary)
+            VStack(alignment: .leading, spacing: 4) {
+                if let line = pair.line { Text(line) }
+                if let localCurrency { Text(localCurrency) }
             }
+            .foregroundStyle(Color.inkSecondary)
         }
         .surfaceRows()
     }
@@ -276,10 +278,6 @@ private struct TripCardLine<Below: View>: View {
     }
 }
 
-// Book with: the flights and hotels tiles, the one line the engine gives
-// when a credit named a tile's card, with its "Why"; in the U.S. the car
-// rental row; with no cards, the
-// highest rates with an annual fee.
 private struct TripBookSections: View {
     let state: TripState
     let open: (Route) -> Void
@@ -288,8 +286,11 @@ private struct TripBookSections: View {
 
     var body: some View {
         Section {
-            Pairs {
-                ForEach(state.tiles) { TripBookTile(book: $0, open: open) }
+            VStack(alignment: .leading, spacing: 10) {
+                Pairs {
+                    ForEach(state.tiles.prefix(2)) { TripBookTile(book: $0, open: open) }
+                }
+                ForEach(state.tiles.dropFirst(2)) { TripBookTile(book: $0, open: open) }
             }
             .tilesRow()
         } header: {
@@ -432,9 +433,10 @@ private struct TripBookTile: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 6) {
                 if !size.isAccessibilitySize {
-                    Image(systemName: book.key == "travel.hotels" ? "bed.double" : "airplane")
+                    Image(systemName: CategorySymbol.of(book.key))
                         .font(.caption)
                         .foregroundStyle(.tint)
+                        .accessibilityHidden(true)
                 }
                 Text(book.label)
                     .font(.footnote)

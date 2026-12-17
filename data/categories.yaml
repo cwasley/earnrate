@@ -167,8 +167,9 @@
 - id: travel.cruise
   name: Cruises
   preposition: on
-  aliases: [cruise]
+  aliases: [cruise, cruise line, cruise lines, cruise ship]
   mccs: [4411]
+  note: &chase_cruise_note Chase excludes onboard cruise goods and services from its travel rewards category.
 - id: travel.campgrounds
   name: Campgrounds and RV parks
   aliases: [campground, camping, campsite, RV park, trailer park]
@@ -429,3 +430,9 @@
   name: Everything else
   preposition: on
   aliases: [everything, everything else, other]
+- id: cruise_onboard
+  page: travel.cruise
+  name: Onboard cruise purchases
+  aliases:
+    [cruise onboard purchases, cruise onboard spending, onboard cruise charges]
+  note: *chase_cruise_note

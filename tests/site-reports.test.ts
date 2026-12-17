@@ -466,8 +466,8 @@ describe('short report links', () => {
       twitter: /name="twitter:title"\s+content="([^"]*)"/.exec(html)?.[1],
     })
     expect(titles(rate)).toEqual({
-      title: 'Rate my wallet: what your cards earn in a year · earnrate',
-      og: 'Rate my wallet · earnrate',
+      title: 'earnrate score: what your cards earn in a year · earnrate',
+      og: 'Your earnrate score · earnrate',
       twitter: undefined,
     })
     expect(SHARED_LINK_TITLE).toBe('What my cards make in a year')
@@ -570,7 +570,7 @@ describe('short report links', () => {
     const months = `${String(REPORT_RETENTION_MONTHS)} months after it was last opened or updated`
     expect(section.slice(0, 2600)).toContain(months)
     expect(section.slice(0, 2600)).toContain(
-      'Delete my link, under How this is worked out on Rate my wallet',
+      'Delete my link, under How this is worked out on the earnrate score page',
     )
     expect(privacy).not.toMatch(/choose the link that isn't saved/)
     expect(privacy).not.toMatch(/offers the link that isn't saved/)

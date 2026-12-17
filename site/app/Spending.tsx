@@ -992,12 +992,14 @@ export function Spending({
             </ul>
           </details>
           <p class="muted small">
-            Also: <a href="/abroad">Abroad</a> ·{' '}
-            <a href="/welcome-offers#big-expense">Big purchase</a> ·{' '}
+            Also: <a href="/welcome-offers#big-expense">Big purchase</a> ·{' '}
             <a href="/welcome-offers">Welcome bonuses</a>
           </p>
         </section>
       ) : null}
+      <p>
+        <a href="/abroad">Trip planner</a>
+      </p>
     </div>
   )
 }

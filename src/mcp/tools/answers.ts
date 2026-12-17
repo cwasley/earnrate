@@ -224,11 +224,12 @@ export function registerAnswerTools(
         held !== null && valuation
           ? withValuationProfile(held, valuation)
           : held
+      const today = deps.today()
       const purchase = {
         merchant,
         amount: amount ?? null,
         channel: channel ?? null,
-        date: date ?? deps.today(),
+        date: date ?? today,
         country: (country ?? 'US').toUpperCase(),
         payment: payment ?? null,
       }
@@ -259,6 +260,7 @@ export function registerAnswerTools(
           },
           {
             ...settings({ memberships, valuation }, await ctx.saved()),
+            today,
             travelSites: true,
           },
           resolved.merchant,
@@ -292,7 +294,7 @@ export function registerAnswerTools(
       const given = { memberships, valuation }
       const stated = await ctx.savedStated(cards, given)
       const rec = recommend(catalog, wallet, purchase, resolved.merchant, {
-        today: deps.today(),
+        today,
         savedValues: stated.values,
         travelSites: true,
       })
@@ -805,7 +807,8 @@ export function registerAnswerTools(
           ? null
           : await ctx.cardsFor(args.cards, args.memberships)
       if (typeof wallet === 'string') return fail(wallet)
-      const date = args.date ?? deps.today()
+      const today = deps.today()
+      const date = args.date ?? today
       const valued =
         wallet !== null && args.valuation
           ? withValuationProfile(wallet, args.valuation)
@@ -816,16 +819,16 @@ export function registerAnswerTools(
       const sheet =
         valued === null
           ? withNote(
-              catalogCheatSheet(catalog, date, settings(args, saved)),
+              catalogCheatSheet(catalog, date, {
+                ...settings(args, saved),
+                today,
+              }),
               scopeNote,
             )
-          : cheatSheet(
-              catalog,
-              valued,
-              date,
-              undefined,
-              await ctx.savedStated(args.cards, args),
-            )
+          : cheatSheet(catalog, valued, date, undefined, {
+              ...(await ctx.savedStated(args.cards, args)),
+              today,
+            })
       const first =
         valued === null
           ? args.everyCard === true

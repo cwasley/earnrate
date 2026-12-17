@@ -5,7 +5,7 @@ import { describe, expect, test } from 'vitest'
 import { loadCatalog } from '../src/data/load.ts'
 import { writeProgress } from '../src/data/wallet-edit.ts'
 import { addMonths, bonusStatus } from '../src/engine/bonus.ts'
-import { recommend } from '../src/engine/recommend.ts'
+import { answerWording, recommend } from '../src/engine/recommend.ts'
 import { CardSchema } from '../src/schema/card.ts'
 import type { Catalog } from '../src/schema/catalog.ts'
 import { WalletSchema, type Wallet } from '../src/schema/wallet.ts'
@@ -109,6 +109,23 @@ describe('bonusStatus', () => {
     expect(status(w, 'sofi-unlimited-2')?.state).toBe('incomplete')
   })
 
+  test('a fixed Freedom Unlimited credit never pools through Sapphire Preferred', () => {
+    const id = 'chase-freedom-unlimited'
+    const w = WalletSchema.parse({
+      valuations: { UR: 2 },
+      cards: [{ id }, { id: 'chase-sapphire-preferred' }],
+    })
+    const held = w.cards[0]
+    if (!held) throw new Error('missing card')
+    held.bonus = {
+      opened: '2026-10-01',
+      spent: 0,
+      dollars: 100,
+      statement_credit: true,
+    }
+    expect(status(w, id)?.value).toBe(100)
+  })
+
   test("a cash back card's bonus pools when its rewards do", () => {
     const w = WalletSchema.parse({
       valuations: { UR: 2 },
@@ -122,6 +139,143 @@ describe('bonusStatus', () => {
 })
 
 describe('recommendations', () => {
+  test.each([10, 15])(
+    'a $%s Savor bonus does not outweigh the rewards lost at Whole Foods',
+    (dollars) => {
+      const w = WalletSchema.parse({
+        cards: [
+          {
+            id: 'capital-one-savor',
+            bonus: { opened: '2026-10-01', spend: 500, spent: 0, dollars },
+          },
+          { id: 'amex-blue-cash-preferred' },
+        ],
+      })
+      const rec = recommend(
+        catalog,
+        w,
+        purchase('Whole Foods', { amount: 500 }),
+      )
+      expect(rec.ranked.map((card) => card.earned)).toEqual([30, 15])
+      expect(rec.decision?.cardId).toBe('amex-blue-cash-preferred')
+      expect(rec.bonus).toBeNull()
+      expect(rec.notes.join(' ')).not.toMatch(/outweighs/)
+    },
+  )
+
+  test('an unaffordable Double Cash bonus cannot hide a less urgent Savor bonus', () => {
+    const terms = { opened: '2026-11-01', by: '2027-02-01' }
+    const w = WalletSchema.parse({
+      cards: [
+        { id: 'amex-blue-cash-preferred' },
+        {
+          id: 'citi-double-cash',
+          bonus: { ...terms, spend: 500, dollars: 10 },
+        },
+        {
+          id: 'capital-one-savor',
+          bonus: { ...terms, spend: 400, dollars: 200 },
+        },
+      ],
+    })
+    const rec = recommend(
+      catalog,
+      w,
+      purchase('Whole Foods', { amount: 500, date: '2026-12-15' }),
+    )
+    expect(rec.decision?.cardId).toBe('capital-one-savor')
+    expect(rec.bonus).toMatchObject({ value: 200, costHere: 15 })
+  })
+
+  test('a behind-pace bonus of unknown value still wins and shows the cost', () => {
+    const w = WalletSchema.parse({
+      cards: [
+        { id: 'citi-double-cash' },
+        {
+          id: 'barclays-gap-encore-mastercard',
+          bonus: { opened: '2026-10-01', spend: 500, by: '2027-01-01' },
+        },
+      ],
+    })
+    const rec = recommend(catalog, w, purchase('Home Depot', { amount: 100 }))
+    expect(rec.decision?.cardId).toBe('barclays-gap-encore-mastercard')
+    expect(rec.bonus).toMatchObject({ value: null, costHere: 2 })
+    expect(rec.notes[0]).toContain(
+      'Using it here earns $2 less than Citi Double Cash.',
+    )
+    expect(rec.notes[0]).not.toContain('outweighs')
+  })
+
+  test.each([null, 1])(
+    'a ten-cent bonus with a purchase amount of %s keeps its cents and compares only known costs',
+    (amount) => {
+      const w = WalletSchema.parse({
+        cards: [
+          { id: 'amex-blue-cash-preferred' },
+          {
+            id: 'capital-one-savor',
+            bonus: {
+              opened: '2026-10-01',
+              spend: 500,
+              by: '2027-01-01',
+              dollars: 0.1,
+            },
+          },
+        ],
+      })
+      const rec = recommend(
+        catalog,
+        w,
+        purchase('Whole Foods', { amount, date: '2026-12-15' }),
+      )
+      expect(rec.decision?.cardId).toBe('capital-one-savor')
+      expect(rec.bonus?.costHere).toBe(amount === null ? null : 0.03)
+      expect(rec.notes[0]).toContain('worth about $0.10')
+      expect(answerWording(catalog, rec).compact[0]).toContain(
+        'worth about $0.10',
+      )
+      if (amount === null) {
+        expect(rec.notes[0]).toContain(
+          '3% here against 6% on Amex Blue Cash Preferred.',
+        )
+        expect(rec.notes[0]).not.toContain('outweighs')
+      }
+    },
+  )
+
+  test('the highest ordinary earner is not the regular pick when a milestone wins', () => {
+    const id = 'amex-blue-cash-preferred'
+    const ihg = {
+      id: 'chase-ihg-one-rewards-premier',
+      milestone_usage: { 'spend-15k': { period: '2026', spent: 14990 } },
+    }
+    const bonus = {
+      opened: '2026-10-01',
+      by: '2027-01-01',
+      spend: 500,
+      dollars: 100,
+    }
+    const shop = purchase('Whole Foods', { amount: 500, date: '2026-12-15' })
+    const without = recommend(
+      catalog,
+      WalletSchema.parse({ cards: [{ id }, ihg] }),
+      shop,
+    )
+    expect(without.decision?.cardId).toBe(ihg.id)
+    const rec = recommend(
+      catalog,
+      WalletSchema.parse({ cards: [{ id, bonus }, ihg] }),
+      shop,
+    )
+    expect(rec.decision?.cardId).toBe(id)
+    expect(rec.bonus?.costHere).toBe(0)
+    const view = answerWording(catalog, rec)
+    for (const line of [view.compact[0], view.details.bonus]) {
+      expect(line).not.toContain('also the regular pick')
+      expect(line).toMatch(/Without the welcome bonus, IHG.*spending bonus/)
+    }
+  })
+
   test('a bonus behind pace wins over a better earner, and says what it costs', () => {
     const rec = recommend(
       catalog,
@@ -189,6 +343,50 @@ describe('recommendations', () => {
     expect(rec.decision?.cardId).toBe('test-offer')
     expect(rec.bonus?.costHere).toBe(
       Math.round(((first?.earned ?? 0) - (top?.earned ?? 0)) * 100) / 100,
+    )
+  })
+
+  test('a milestone cannot lower the cost of choosing Savor over Blue Cash Preferred', () => {
+    const atWholeFoods = (dollars: number) =>
+      recommend(
+        catalog,
+        WalletSchema.parse({
+          cards: [
+            { id: 'amex-blue-cash-preferred' },
+            {
+              id: 'capital-one-savor',
+              bonus: { opened: '2026-11-01', spend: 500, dollars },
+            },
+            {
+              id: 'chase-ihg-one-rewards-premier',
+              milestone_usage: {
+                'spend-15k': { period: '2026', spent: 14990 },
+              },
+            },
+          ],
+        }),
+        purchase('Whole Foods', { amount: 500, date: '2026-12-15' }),
+      )
+    const rec = atWholeFoods(10)
+    expect(rec.ranked.map((r) => r.earned)).toEqual([12.5, 30, 15])
+    expect(rec.ranked[0]?.milestoneBonus?.dollars).toBe(75)
+    expect(rec.decision?.cardId).toBe('chase-ihg-one-rewards-premier')
+    expect(rec.bonus).toBeNull()
+    expect(atWholeFoods(15).bonus).toBeNull()
+
+    const affordable = atWholeFoods(15.01)
+    expect(affordable.bonus).toMatchObject({
+      cardId: 'capital-one-savor',
+      costHere: 15,
+    })
+    expect(affordable.notes[0]).toContain(
+      '$15 less than Amex Blue Cash Preferred',
+    )
+    expect(answerWording(catalog, affordable).details.bonus).toMatch(
+      /Without the welcome bonus, IHG.*spending bonus/,
+    )
+    expect(answerWording(catalog, affordable).compact.join(' ')).toMatch(
+      /Blue Cash Preferred.*\$15 more here/,
     )
   })
 

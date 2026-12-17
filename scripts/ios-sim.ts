@@ -112,6 +112,12 @@ function endedTripArgs(): string[] {
 
 type WalletName = 'empty' | 'one' | 'nine' | 'smoke' | 'trip'
 
+// Partner's cards kept for one launch (`-EarnratePartner`).
+const PARTNER = [
+  '-EarnratePartner',
+  'capital-one-savor,capital-one-quicksilver',
+]
+
 // Every screen `-EarnrateOpen` reaches (AppModel.openForScreenshot), with
 // the welcome a fresh install shows.
 export const SCREENS: Screen[] = [
@@ -133,6 +139,63 @@ export const SCREENS: Screen[] = [
   },
   { name: 'settings-icloud', open: 'settings:icloud', wait: 6 },
   { name: 'my-spending', open: 'my-spending', wait: 10 },
+  { name: 'my-spending-logged', open: 'my-spending:logged', wait: 10 },
+  { name: 'who-pays-share', open: 'who-pays:share', wait: 6 },
+  { name: 'who-pays-code', open: 'who-pays:code', wait: 6 },
+  {
+    name: 'who-pays-partner-kept',
+    open: 'who-pays:share',
+    wait: 6,
+    args: PARTNER,
+  },
+  {
+    name: 'who-pays-partner-details',
+    open: 'who-pays:details',
+    wait: 6,
+    args: PARTNER,
+  },
+  { name: 'who-pays-keep', open: 'who-pays:keep:Dining:80', wait: 8 },
+  {
+    name: 'who-pays-replace',
+    open: 'who-pays:keep:Dining:80',
+    wait: 8,
+    args: ['-EarnratePartner', 'chase-sapphire-preferred,amex-gold'],
+  },
+  { name: 'who-pays', open: 'who-pays:friend', wait: 6 },
+  { name: 'who-pays-dining', open: 'who-pays:friend:Dining:80', wait: 8 },
+  { name: 'who-pays-same', open: 'who-pays:same:Groceries:120', wait: 8 },
+  { name: 'who-pays-empty', open: 'who-pays:empty:Gas:40', wait: 8 },
+  { name: 'who-pays-invalid', open: 'who-pays:invalid:Dining', wait: 8 },
+  {
+    name: 'who-pays-partner',
+    open: 'who-pays:partner:Costco:200',
+    wait: 8,
+    args: PARTNER,
+  },
+  {
+    name: 'who-pays-partner-named',
+    open: 'who-pays:partner:Dining:80',
+    wait: 20,
+    args: [...PARTNER, '-EarnratePartnerName', 'Sam'],
+  },
+  {
+    name: 'who-pays-partner-details-named',
+    open: 'who-pays:details',
+    wait: 6,
+    args: [...PARTNER, '-EarnratePartnerName', 'Sam'],
+  },
+  {
+    name: 'who-pays-keep-named',
+    open: 'who-pays:keep:Dining:80:Alex',
+    wait: 8,
+  },
+  {
+    name: 'who-pays-friend-named',
+    open: 'who-pays:friend:Dining:80:Alex',
+    wait: 8,
+  },
+  { name: 'who-pays-link', open: 'who-pays:link', wait: 6 },
+  { name: 'who-pays-bad-link', open: 'who-pays:bad-link', wait: 6 },
   { name: 'welcome-back', open: 'welcome-back', wait: 6 },
   { name: 'welcome-back-add', open: 'welcome-back:add', wait: 6 },
   { name: 'welcome-back-same', open: 'welcome-back:same', wait: 6 },
@@ -160,6 +223,19 @@ export const SCREENS: Screen[] = [
   },
   { name: 'answer-hertz-300', open: 'answer:Hertz 300' },
   { name: 'answer-restaurants', open: 'answer:Restaurants' },
+  {
+    name: 'answer-both',
+    open: 'answer:Restaurants',
+    wait: 8,
+    args: PARTNER,
+  },
+  {
+    name: 'answer-both-no-cards',
+    open: 'answer:Gas',
+    wallet: 'empty',
+    wait: 8,
+    args: PARTNER,
+  },
   { name: 'answer-taxes-5000', open: 'answer:taxes 5000' },
   { name: 'answer-whole-foods', open: 'answer:Whole Foods' },
   { name: 'brief-whole-foods', open: 'brief:Whole Foods' },
@@ -668,11 +744,23 @@ export async function wallet(name: string): Promise<Wallet | null> {
 // the wallet before every launch.
 const dataPaths = new Map<string, string>()
 
-async function putWallet(udid: string, w: Wallet | null): Promise<void> {
+async function putWallet(
+  udid: string,
+  w: Wallet | null,
+  resetPartner: boolean,
+): Promise<void> {
   const data = dataPaths.get(udid) ?? (await container(udid, 'data'))
   if (!data) throw new Error('earnrate is not installed on this simulator.')
   dataPaths.set(udid, data)
-  const support = path.join(data, 'Library/Application Support')
+  writeWallet(path.join(data, 'Library/Application Support'), w, resetPartner)
+}
+
+export function writeWallet(
+  support: string,
+  w: Wallet | null,
+  resetPartner: boolean,
+): void {
+  if (resetPartner) rmSync(path.join(support, 'partner.json'), { force: true })
   const file = path.join(support, 'wallet.json')
   if (w === null) {
     rmSync(file, { force: true })
@@ -694,8 +782,9 @@ export async function open(
   screen: string | null,
   w?: Wallet | null,
   args: string[] = [],
+  resetPartner = false,
 ): Promise<Opened> {
-  if (w !== undefined) await putWallet(udid, w)
+  if (w !== undefined) await putWallet(udid, w, resetPartner)
   try {
     const out = await simctl(
       [
@@ -1083,6 +1172,7 @@ async function smokePhone(
         s.open,
         wallets.get(s.wallet ?? 'smoke') ?? null,
         s.args ?? [],
+        true,
       )
       let ok = opened.error === null
       let note = opened.error ?? ''
@@ -1396,6 +1486,7 @@ async function main(): Promise<number> {
             known ? known.open : screen,
             known?.wallet ? await wallet(known.wallet) : w,
             known?.args ?? [],
+            true,
           )
           if (opened.error) throw new Error(opened.error)
           await pause(Number(f.get('wait') ?? known?.wait ?? 4))

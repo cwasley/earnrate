@@ -27,6 +27,14 @@ describe('everyday words for a kind of purchase', () => {
     ['eating out', 'Eating out', 'eating out'],
     ['ev', 'EV', 'EV'],
     ['dmv', 'DMV', 'DMV'],
+    ['oregon DMV', 'Oregon DMV', 'Oregon DMV'],
+    ['or dmv', 'OR DMV', 'OR DMV'],
+    ['NEW YORK dmv', 'New York DMV', 'New York DMV'],
+    [
+      'north carolina department of motor vehicles',
+      'North Carolina Department of Motor Vehicles',
+      'North Carolina Department of Motor Vehicles',
+    ],
     ['rv park', 'RV park', 'RV park'],
   ])('"%s" titles its answer "%s"', (typed, title, mid) => {
     const m = place(typed)

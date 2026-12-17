@@ -43,6 +43,7 @@ import {
   creditTerms,
   dateRange,
   listed,
+  LOCAL_CURRENCY,
   money,
   NETWORK_SHORT,
   pct,
@@ -156,6 +157,7 @@ export type TripCoverage = {
 export type TripPlan = {
   scope: 'wallet' | 'every card'
   abroad: boolean
+  localCurrency: string | null
   country: string
   place: string // "Japan", "abroad", "the U.S."
   where: string // "in Japan", "in the Netherlands", "abroad"
@@ -242,6 +244,7 @@ export const TRIP_BOOKINGS = [
   'travel.flights',
   'travel.hotels',
   'travel.car_rental',
+  'travel.cruise',
 ] as const
 
 const RENTAL = 'travel.car_rental'
@@ -1048,6 +1051,10 @@ export function tripPlan(catalog: Catalog, request: TripRequest): TripPlan {
   return {
     scope: wallet === null ? 'every card' : 'wallet',
     abroad,
+    localCurrency:
+      abroad && catalog.countryCurrencies?.currencies[country] !== 'USD'
+        ? LOCAL_CURRENCY
+        : null,
     country,
     place,
     where,
@@ -1098,6 +1105,7 @@ export function tripReminder(plan: TripPlan): TripReminder | null {
       ]),
     )
     if (plan.backup) parts.push(TRIP_TEXT.backupIs(plan.backup.name))
+    if (plan.localCurrency) parts.push(plan.localCurrency)
   } else {
     const car = plan.coverage.find((c) => c.kind === 'car_rental')
     const rental = plan.book.find((b) => b.category === RENTAL)?.pick

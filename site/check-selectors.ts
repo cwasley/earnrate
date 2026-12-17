@@ -179,6 +179,8 @@ const STEPS: Step[] = [
     ready: '.results',
     act: async (page) => {
       await page.getByText('Every card', { exact: true }).click()
+      // The held cards can rank below the rows shown before "Show all".
+      await page.getByRole('button', { name: /^Show all \d+ cards$/ }).click()
       await page.waitForSelector('.results [data-yours]')
     },
   },
@@ -372,6 +374,11 @@ for (const [name, type] of [
   const plain = await (
     await browser.newContext({ viewport: { width: 390, height: 844 } })
   ).newPage()
+  await plain.goto(`${BASE}/#wallet`)
+  await plain.getByRole('button', { name: 'Add my cards' }).click()
+  await plain.getByRole('button', { name: 'Back', exact: true }).click()
+  await plain.getByRole('heading', { name: 'Plans' }).waitFor()
+
   const saved = await (await wallet(browser)).newPage()
   const dropdowns: string[] = []
   for (const step of STEPS) {

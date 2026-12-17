@@ -297,6 +297,7 @@ export const PerksFileSchema = z.strictObject({
   card_perks: z.array(CardPerksSchema).optional(),
   brands: z.array(BrandSchema).optional(),
   brand_prices: BrandPricesSchema.optional(),
+  local_currency: Evidence.optional(),
   trip_credits: z.array(TripCreditSchema).optional(),
   brand_only: z.array(BrandOnlySchema).optional(),
   us_only_credits: z.array(UsOnlyCreditSchema).optional(),

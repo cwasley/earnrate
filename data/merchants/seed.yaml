@@ -320,6 +320,13 @@
   }
 - { id: starbucks, name: Starbucks, category: dining.fast_food }
 - {
+    id: joe-and-the-juice,
+    name: Joe & The Juice,
+    aliases: [joe and the juice],
+    domains: [joejuice.com],
+    category: dining,
+  }
+- {
     id: in-n-out,
     name: In-N-Out Burger,
     aliases: [in n out, in-n-out],
@@ -711,7 +718,7 @@
 - {
     id: tesla-supercharger,
     name: Tesla Supercharger,
-    aliases: [supercharger],
+    aliases: [supercharger, tesla supercharging],
     category: ev_charging,
   }
 - { id: electrify-america, name: Electrify America, category: ev_charging }
@@ -1179,6 +1186,12 @@
     category: entertainment,
   }
 - {
+    id: eventbrite,
+    name: Eventbrite,
+    domains: [eventbrite.com],
+    category: entertainment,
+  }
+- {
     id: live-nation,
     name: Live Nation,
     domains: [livenation.com],
@@ -1361,6 +1374,27 @@
     domains: [apple.com],
     category: electronics,
   }
+- {
+    id: bh-photo,
+    name: B&H Photo,
+    aliases: [b&h photo video, b and h photo, bh photo],
+    domains: [bhphotovideo.com],
+    category: electronics,
+  }
+- id: dbrand
+  name: dbrand
+  domains: [dbrand.com]
+  category: online_retail
+  ambiguity:
+    may_code_as: [electronics]
+    note: dbrand sells phone and laptop skins and cases online. Your bank may classify it as an electronics store. Check your statement before counting on an online retail bonus.
+- id: nomad-goods
+  name: Nomad Goods
+  domains: [nomadgoods.com]
+  category: online_retail
+  ambiguity:
+    may_code_as: [electronics]
+    note: Nomad Goods sells phone cases and chargers online. Your bank may classify it as an electronics store. Check your statement before counting on an online retail bonus.
 - { id: rei, name: REI, domains: [rei.com], category: sporting_goods }
 - {
     id: dicks-sporting-goods,
@@ -1383,6 +1417,12 @@
     category: convenience_store,
   }
 - { id: etsy, name: Etsy, domains: [etsy.com], category: online_retail }
+- {
+    id: tiktok-shop,
+    name: TikTok Shop,
+    domains: [shop.tiktok.com],
+    category: online_retail,
+  }
 - { id: ebay, name: eBay, domains: [ebay.com], category: other }
 - {
     id: jcpenney,
@@ -1420,6 +1460,8 @@
     domains: [saksoff5th.com],
     category: department_store,
   }
+- { id: bonobos, name: Bonobos, domains: [bonobos.com], category: clothing }
+- { id: dansko, name: Dansko, domains: [dansko.com], category: clothing }
 - {
     id: lululemon,
     name: Lululemon,
@@ -2072,7 +2114,7 @@
 - {
     id: royal-caribbean,
     name: Royal Caribbean,
-    aliases: [royal caribbean international],
+    aliases: [royal caribbean international, rccl, royal caribbean cruise],
     domains: [royalcaribbean.com],
     category: travel.cruise,
   }
@@ -2094,6 +2136,7 @@
     id: disney-cruise-line,
     name: Disney Cruise Line,
     aliases: [disney cruise],
+    domains: [disneycruise.disney.go.com],
     category: travel.cruise,
   }
 - {
@@ -2284,6 +2327,69 @@
   name: Virgin Voyages
   domains: [virginvoyages.com]
   category: travel.cruise
+- id: costa-cruises
+  name: Costa Cruises
+  domains: [costacruises.com]
+  category: travel.cruise
+- id: po-cruises
+  name: P&O Cruises
+  domains: [pocruises.com]
+  category: travel.cruise
+- id: explora-journeys
+  name: Explora Journeys
+  domains: [explorajourneys.com]
+  category: travel.cruise
+- id: regent-seven-seas
+  name: Regent Seven Seas Cruises
+  aliases: [regent seven seas]
+  domains: [rssc.com]
+  category: travel.cruise
+- id: silversea
+  name: Silversea
+  domains: [silversea.com]
+  category: travel.cruise
+- id: seabourn
+  name: Seabourn
+  domains: [seabourn.com]
+  category: travel.cruise
+- id: windstar
+  name: Windstar Cruises
+  domains: [windstarcruises.com]
+  category: travel.cruise
+- id: azamara
+  name: Azamara
+  aliases: [azamara cruises]
+  domains: [azamara.com]
+  category: travel.cruise
+- id: amawaterways
+  name: AmaWaterways
+  domains: [amawaterways.com]
+  category: travel.cruise
+- id: uniworld
+  name: Uniworld
+  aliases: [uniworld boutique river cruises]
+  domains: [uniworld.com]
+  category: travel.cruise
+- id: margaritaville-at-sea
+  name: Margaritaville at Sea
+  domains: [margaritavilleatsea.com]
+  category: travel.cruise
+- id: american-cruise-lines
+  name: American Cruise Lines
+  domains: [americancruiselines.com]
+  category: travel.cruise
+- id: hurtigruten
+  name: Hurtigruten
+  domains: [hurtigruten.com]
+  category: travel.cruise
+- id: lindblad
+  name: Lindblad Expeditions
+  domains: [expeditions.com]
+  category: travel.cruise
+- id: ponant
+  name: Ponant
+  domains: [ponant.com]
+  category: travel.cruise
 - id: trip-com
   name: Trip.com
   aliases: [trip com, ctrip]
@@ -2408,6 +2514,20 @@
     domains: [dhl.com],
     category: shipping,
   }
+
+# Software and cloud services
+- id: cloudflare
+  name: Cloudflare
+  domains: [cloudflare.com]
+  category: software
+- id: namecheap
+  name: Namecheap
+  domains: [namecheap.com]
+  category: software
+- id: replicate
+  name: Replicate
+  domains: [replicate.com]
+  category: software
 
 # Grocery
 - id: lunds-and-byerlys
@@ -3062,6 +3182,11 @@
   category: transit.rideshare
 
 # Bills
+- id: california-dmv
+  name: California DMV
+  aliases: [ca dmv, dmv california, california department of motor vehicles]
+  domains: [dmv.ca.gov]
+  category: government
 - id: nicor-gas
   name: Nicor Gas
   aliases: [nicor]
@@ -3437,6 +3562,22 @@
   category: other
   preposition: on
   note: A Peloton membership or app subscription, not equipment.
+- id: apple-services
+  name: Apple Services
+  aliases:
+    [
+      apple.com bill,
+      apple app store,
+      app store,
+      icloud,
+      icloud+,
+      apple icloud,
+      apple icloud+,
+      itunes,
+      itunes.com,
+      apple one,
+    ]
+  category: other
 - id: chatgpt
   name: ChatGPT
   aliases: [openai, chatgpt business, chatgpt plus, chatgpt pro]

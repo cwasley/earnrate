@@ -27,7 +27,12 @@ import {
   type MembershipCost,
 } from './memberships.ts'
 import { choicePeriod, periodKey, type Period } from './periods.ts'
-import { applyBooking, capBooking, nominalBooking } from './record.ts'
+import {
+  applyBooking,
+  capBooking,
+  nominalBooking,
+  type CapBooking,
+} from './record.ts'
 import { liveMilestones, milestoneStarts, milestoneWhat } from './milestones.ts'
 import { heldRotationGap } from './rotation.ts'
 import {
@@ -35,6 +40,7 @@ import {
   linesCountSites,
   siteContexts,
   siteReminder,
+  type SiteBooking,
   type SiteContext,
 } from './travel-sites.ts'
 import {
@@ -128,6 +134,25 @@ export type LineSite = TravelSiteBooking & {
   what: string // what's booked there, mid-sentence: "hotels"
   reminder: string
 }
+
+// One event per split, then any unallocated balance for that line and month.
+// Earnings and site bookings reference shared catalog data. Treat them as read-only.
+export type SimulationAllocation = {
+  lineIndex: number // in the original input, before countedLines
+  date: string
+  amount: number
+} & (
+  | {
+      kind: 'allocated'
+      cardId: string
+      earned: number // unrounded purchase rewards in dollars
+      best: Earning
+      nominal: Earning
+      booking: CapBooking | null // can differ from nominal for minimum amounts
+      through: SiteBooking | null
+    }
+  | { kind: 'unallocated' }
+)
 
 export type Simulation = {
   cards: { cardId: string; picks: Picks }[]
@@ -377,6 +402,7 @@ export function simulateWallet(
   held: string[] = [],
   voice: Voice = 'you',
   parts = false,
+  onAllocation?: (event: SimulationAllocation) => void,
 ): Simulation {
   const lines = countedLines(catalog, given)
   const cards = wallet.cards.map((held) => {
@@ -437,7 +463,9 @@ export function simulateWallet(
         ),
       }
     }
+    let lineIndex = -1
     lines.forEach((line, i) => {
+      if (onAllocation) lineIndex = given.indexOf(line, lineIndex + 1)
       const result = results[i]
       const base = contexts[i]
       const lineSites = line.direct === true ? [] : (sites[i] ?? [])
@@ -448,7 +476,7 @@ export function simulateWallet(
       for (let guard = 0; left > EPSILON && guard < 20; guard++) {
         let pick: {
           card: Card
-          rate: number
+          best: Earning
           perDollar: number
           room: number
           site: SiteContext | null
@@ -476,7 +504,7 @@ export function simulateWallet(
           if (!pick || perDollar > pick.perDollar + EPSILON)
             pick = {
               card,
-              rate: best.rate,
+              best,
               perDollar,
               room,
               site,
@@ -488,14 +516,15 @@ export function simulateWallet(
         if (!pick) break
         const chosen = pick
         const amount = Math.min(left, chosen.room)
-        result.earned += amount * chosen.perDollar
+        const earned = amount * chosen.perDollar
+        result.earned += earned
         earnedBy.set(
           chosen.card.id,
-          (earnedBy.get(chosen.card.id) ?? 0) + amount * chosen.perDollar,
+          (earnedBy.get(chosen.card.id) ?? 0) + earned,
         )
         pointsBy.set(
           chosen.card.id,
-          (pointsBy.get(chosen.card.id) ?? 0) + amount * chosen.rate,
+          (pointsBy.get(chosen.card.id) ?? 0) + amount * chosen.best.rate,
         )
         result.byCard.set(
           chosen.card.id,
@@ -509,7 +538,7 @@ export function simulateWallet(
           earned: 0,
         }
         part.spend += amount
-        part.earned += amount * chosen.perDollar
+        part.earned += earned
         result.parts.set(partKey, part)
         if (chosen.site && !result.sites.has(chosen.card.id))
           result.sites.set(chosen.card.id, chosen.site)
@@ -541,7 +570,21 @@ export function simulateWallet(
           : nominalBooking(chosen.card, chosen.held, chosen.nominal, amount)
         if (booking) state = applyBooking(state, booking)
         left -= amount
+        onAllocation?.({
+          kind: 'allocated',
+          lineIndex,
+          date,
+          amount,
+          cardId: chosen.card.id,
+          earned,
+          best: chosen.best,
+          nominal: chosen.nominal,
+          booking,
+          through: chosen.site?.booking ?? null,
+        })
       }
+      if (left > EPSILON)
+        onAllocation?.({ kind: 'unallocated', lineIndex, date, amount: left })
     })
   }
 

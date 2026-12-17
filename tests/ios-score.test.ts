@@ -390,6 +390,7 @@ describe("the iPhone app's earnrate score", () => {
         answered(walletWith(['amex-gold', 'chase-sapphire-reserve'])),
       ]) {
         const s = ready(score(wallet))
+        expect(s.how.title).toBe('How this is worked out')
         const lines = s.how.lines
         expect(lines.length).toBeLessThanOrEqual(4)
         const first = lines[0]?.replace(/\u00a0/g, ' ')

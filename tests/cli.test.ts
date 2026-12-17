@@ -14,12 +14,12 @@ import type { Recommendation } from '../src/engine/types.ts'
 import { TODAY } from './golden/fixtures.ts'
 import { EXAMPLE_WALLET, ROOT } from './helpers.ts'
 
-async function cli(argv: string[], wallet = EXAMPLE_WALLET) {
+async function cli(argv: string[], wallet = EXAMPLE_WALLET, today = TODAY) {
   let stdout = ''
   let stderr = ''
   const code = await run(argv, {
     env: { EARNRATE_MISSED_MERCHANTS: 'off', [WALLET_ENV_VAR]: wallet },
-    today: TODAY,
+    today,
     stdout: (t) => (stdout += t),
     stderr: (t) => (stderr += t),
   })
@@ -65,6 +65,66 @@ describe('output', () => {
     expect(code).toBe(0)
     expect(stdout).toMatchSnapshot()
   })
+
+  test.each([
+    ['Hertz', 0, '2% back', 'Credit One Bank Wander'],
+    ['Silversea reservation', 1, '2% back', 'U.S. Bank Altitude Connect'],
+    [
+      'Silversea cruise ticket paid onboard',
+      1,
+      '2% back',
+      'U.S. Bank Altitude Connect',
+    ],
+    [
+      'Book a future cruise onboard Silversea',
+      1,
+      '2% back',
+      'U.S. Bank Altitude Connect',
+    ],
+    ['Spa ticket paid onboard Silversea', 1, '1% back', 'Citi Double Cash'],
+    [
+      'Silversea onboard cruise fare',
+      1,
+      '2% back',
+      'U.S. Bank Altitude Connect',
+    ],
+    [
+      'Silversea next cruise deposit onboard',
+      1,
+      '2% back',
+      'U.S. Bank Altitude Connect',
+    ],
+    ['Silversea onboard booking a spa', 1, '1% back', 'Citi Double Cash'],
+    ['Silversea onboard casino', 1, '1% back', 'Citi Double Cash'],
+    ['Silversea spa onboard', 1, '1% back', 'Citi Double Cash'],
+    [
+      'https://www.silversea.com/ onboard spa',
+      1,
+      '1% back',
+      'Citi Double Cash',
+    ],
+  ])(
+    '%s scopes the Chase caveat and rate',
+    async (purchase, count, rate, best) => {
+      const warning =
+        'Chase excludes onboard cruise goods and services from its travel rewards category.'
+      const ordinary = await cli([
+        purchase,
+        '100',
+        '--cards',
+        'chase-sapphire-preferred',
+      ])
+      expect(ordinary.code).toBe(0)
+      expect(ordinary.stdout).toContain(rate)
+      expect(ordinary.stdout).toContain('$100')
+      expect(ordinary.stdout.split(warning)).toHaveLength(count + 1)
+      const every = await cli(['best', purchase, '100'])
+      expect(every.code).toBe(0)
+      expect(every.stdout).toContain(`1. ${best}`)
+      expect(every.stdout).toMatch(/\$[1-9]\d*\.\d{2}/)
+      expect(every.stdout.split(warning)).toHaveLength(count + 1)
+    },
+  )
 
   test('--json prints the full recommendation', async () => {
     const { code, stdout } = await cli(['whole foods', '80', '--json'])
@@ -511,6 +571,37 @@ describe('comparing every card', () => {
     expect(stdout).toMatch(/\+ \d+ more \(--all lists them\)/)
   })
 
+  test.each(['best', 'default'])(
+    '%s ranks a past purchase as of its date',
+    async (command) => {
+      const args = ['Joe & The Juice', '--date', '2026-12-10']
+      const { code, stdout } = await cli(
+        command === 'best' ? ['best', ...args] : args,
+        noWallet,
+        '2026-12-17',
+      )
+      expect(code).toBe(0)
+      expect(stdout).toMatch(/^ 1\. .*Freedom Flex.* +7%/m)
+      expect(stdout).toContain(
+        'Requires activation with Chase by Dec 14, 2026.',
+      )
+    },
+  )
+
+  test.each(['best', 'default'])(
+    '%s ranks future bonuses still open for activation',
+    async (command) => {
+      const args = ['Whole Foods', '--date', '2027-03-20']
+      const { stdout } = await cli(
+        command === 'best' ? ['best', ...args] : args,
+        noWallet,
+      )
+      expect(stdout).toMatch(
+        /Freedom Flex.*5%.*\n +Requires activation with Chase between Dec 15, 2026 and Mar 14, 2027/,
+      )
+    },
+  )
+
   test('best with a merchant, an amount and a membership', async () => {
     const { stdout } = await cli(
       ['best', 'amazon', '120', '--member', 'amazon-prime', '--no-fee'],
@@ -655,6 +746,16 @@ describe('comparing every card', () => {
       (await cli(['cheatsheet', '--cards', 'amex-gold,'], noWallet)).code,
     ).toBe(0)
   })
+})
+
+test('a future cheat sheet checks activation on the day asked', async () => {
+  const args = ['cheatsheet', '--date', '2026-12-20']
+  const sheet = (scope: string[]) =>
+    cli([...args, ...scope], EXAMPLE_WALLET, '2026-12-10')
+  const every = await sheet(['--every-card'])
+  expect(every.stdout).toMatch(/Dining +Chase Freedom Flex +7%/)
+  const held = await sheet(['--cards', 'chase-freedom-flex'])
+  expect(held.stdout).toContain('by Dec 14, 2026 to earn 7%')
 })
 
 test('cheatsheet prints the best card per category', async () => {

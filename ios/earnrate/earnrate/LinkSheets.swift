@@ -11,6 +11,7 @@ struct IncomingLinkView: View {
         case .move(let fragment): MoveSheet(fragment: fragment)
         case .sheet(let fragment): SentSheetView(fragment: fragment)
         case .restore(let copy, let phone): RestoreSheet(copy: copy, phone: phone)
+        case .whoPays(let guest): WhoPaysView(guest: guest)
         }
     }
 }

@@ -7,7 +7,12 @@ import {
   offerChecked,
   offerSeenText,
 } from '../../src/engine/checked.ts'
-import { longDate, quarterYear, shortDate } from '../../src/engine/text.ts'
+import {
+  dateRange,
+  longDate,
+  quarterYear,
+  shortDate,
+} from '../../src/engine/text.ts'
 import { cardText, issuerName } from '../../src/format/card-text.ts'
 import type { Card } from '../../src/schema/card.ts'
 import type { Catalog } from '../../src/schema/catalog.ts'
@@ -39,7 +44,7 @@ export function pageContext(
     // format the pages give every other date.
     dayWords: shortDate,
     thisQuarter: quarterYear(options.today),
-    ...cardText(catalog),
+    ...cardText(catalog, () => options.today),
     ...pageKit(catalog, { dataVersion: options.dataVersion, todayWords }),
     ...ruleKit(catalog, options.today),
     ...checkKit(catalog),
@@ -71,8 +76,8 @@ export function checkKit(catalog: Catalog) {
       ),
     // A page about many cards: "Updated Nov 20, 2026" (its lastmod) with no
     // checks, else "Checked Dec 4, 2026 · Last changed Nov 20, 2026", where
-    // Checked is the latest check of its cards, and the cards checked
-    // earlier are named behind a tap under it.
+    // Checked is the latest check of its cards, or "Checked Dec 1 – Dec 4,
+    // 2026" with the cards checked earlier named behind a tap.
     // The latest check of these cards, for schema.org's lastReviewed; null
     // with no check later than their reviews.
     lastReviewed: (cardIds: readonly string[]): string | null => {
@@ -104,14 +109,13 @@ export function checkKit(catalog: Catalog) {
       const older = dates
         .filter((d) => d.day < day)
         .sort((a, b) => a.day.localeCompare(b.day))
+      const changed = `Last changed ${shortDate(lastmod)}`
+      if (older.length === 0)
+        return `<p class="updated">Checked ${esc(shortDate(day))} · ${esc(changed)}</p>`
       const named = older.map(
         (d) => `${shortName(d.card.id)} ${shortDate(d.day)}`,
       )
-      return `<p class="updated">Checked ${esc(shortDate(day))} · Last changed ${esc(shortDate(lastmod))}</p>${
-        older.length === 0
-          ? ''
-          : `<details class="fine checked-older"><summary>${String(older.length)} ${older.length === 1 ? 'card' : 'cards'} checked earlier</summary><p>${esc(named.join(', '))}.</p></details>`
-      }`
+      return `<details class="updated checked-on checked-older"><summary>Checked ${esc(dateRange(older[0]?.day ?? day, day))} · ${esc(changed)}</summary><p>${esc(named.join(', '))}.</p></details>`
     },
   }
 }

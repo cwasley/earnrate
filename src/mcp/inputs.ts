@@ -8,7 +8,12 @@ import { PaymentMethod } from '../schema/card.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import { IsoDate, YearMonth } from '../schema/common.ts'
 import { COUNTRY_CODE } from '../schema/common.ts'
-import type { Wallet, WalletCard } from '../schema/wallet.ts'
+import {
+  WelcomeDollarsInput,
+  WelcomePointsInput,
+  type Wallet,
+  type WalletCard,
+} from '../schema/wallet.ts'
 
 // "compare_welcome_offers doesn't take `only`. It takes: cards, compare, …"
 export const unknownParamsText = (
@@ -57,7 +62,7 @@ export const CountryInput = z
   .regex(COUNTRY_CODE, 'Use a two-letter country code, like US or FR.')
   .optional()
   .describe(
-    'Where the purchase is made, as a two-letter country code (FR, GB, JP), for a purchase abroad or in another currency: abroad, cards are ranked after their foreign transaction fees. Default US.',
+    'Where the purchase is made, as a two-letter country code (FR, GB, JP), for a purchase abroad or in another currency: abroad, cards are ranked after their foreign transaction fees. Default US. A cruise line’s onboard account is usually billed in U.S. dollars. For purchases in port, the country is the port’s. For onboard charges, it’s where the line processes the charge, when known. Even a dollar charge processed abroad can incur a foreign transaction fee.',
   )
 
 export const PaymentInput = PaymentMethod.optional().describe(
@@ -199,7 +204,9 @@ const cardFields = {
       .number()
       .nonnegative()
       .optional()
-      .describe('Dollars already spent toward the bonus. Default 0.'),
+      .describe(
+        'Dollars already spent toward the bonus. Defaults to saved progress or 0.',
+      ),
     spend: z
       .number()
       .positive()
@@ -209,6 +216,12 @@ const cardFields = {
       ),
     by: IsoDate.optional().describe(
       'The deadline, YYYY-MM-DD, for an offer that differs from the published one (the published one is used otherwise).',
+    ),
+    points: WelcomePointsInput.optional().describe(
+      "The user's welcome reward in whole points or miles.",
+    ),
+    dollars: WelcomeDollarsInput.optional().describe(
+      'Cash back in dollars to the nearest cent. It can pool into points. Fixed statement credits are unsupported. Mutually exclusive with points.',
     ),
     met: MonthInput.optional().describe(
       'The month the spending was reached, YYYY-MM, as the user gives it; recorded purchases set it.',
@@ -287,12 +300,13 @@ export function cardInput({
 
 // Inputs that list the catalog's categories, issuers and memberships.
 export function makeInputs(catalog: Catalog) {
-  // A parent with subcategories and no merchant codes of its own ("Grocery")
-  // isn't something a purchase codes as, so it's left out.
+  // Redirected categories and parents without their own merchant codes
+  // aren't spending choices.
   const categories = catalog.categories.filter(
     (c) =>
-      c.mccs.length > 0 ||
-      !catalog.categories.some((k) => k.id.startsWith(`${c.id}.`)),
+      c.page === undefined &&
+      (c.mccs.length > 0 ||
+        !catalog.categories.some((k) => k.id.startsWith(`${c.id}.`))),
   )
   const categoryIds = categories.map((c) => c.id) as [string, ...string[]]
   const categoryList = categories.map((c) => `${c.id} (${c.name})`).join(', ')

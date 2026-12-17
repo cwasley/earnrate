@@ -15,12 +15,13 @@ You are a worker here, not the orchestrator. Your global instructions (`~/.codex
 - Prettier enforces no semicolons, single quotes, 2-space indent and a trailing newline. Use yarn, never npm. American English everywhere.
 - Comments only for a constraint the code can't express (an invariant, a workaround's reason), 1 to 4 lines. No comments narrating what code does or its history, no ticket numbers in code, and no comments in tests explaining production code.
 - Web UI is mobile-first.
+- Wording changes: consistency fixes (one name for one thing everywhere), shortening and removing duplicates are fine. Never make text longer or read more generated (stock phrases, added explanation), even when an audit or plan proposes it. When unsure, keep the shorter wording.
 
 ## How you work
 
 - One job per branch and PR, against the base branch the brief names. A commit per item. Stage files by path, never `git add -A` or `git add .`.
 - On Collin's Mac, work in your own git worktree (`git worktree add ../earnrate-<task> -b <branch> origin/<base>`, then `sh scripts/worktree-setup.sh`), never in the main checkout. Another agent may be running checks or simulators there.
-- Run the brief's checks while working and `yarn validate` once at the end (`EARNRATE_TEST_WORKERS=4 yarn validate:queued` if other agents may be running). The PR body says what changed and what was and wasn't verified.
+- Follow the batching rule in CLAUDE.md under Shipping a change. Run focused checks while editing, group related fixes before pushing and run required local validation once per finished batch. Report checks and gaps in the PR.
 - iPhone work needs Xcode and the simulators, so it runs on the Mac, not in Codex cloud.
 
 ## Never

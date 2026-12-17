@@ -1,6 +1,7 @@
 import type { Channel, MerchantResolution } from '../engine/types.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import { Network } from '../schema/common.ts'
+import { stripProcessorPrefixes } from './descriptor.ts'
 import type { Merchant } from '../schema/merchant.ts'
 
 // "Café" finds "cafe" and "Häagen-Dazs" "haagen dazs": accents are dropped.
@@ -10,11 +11,12 @@ const unaccented = (s: string) =>
 const withoutFinalPeriods = (name: string) => name.replace(/\.+$/, '').trimEnd()
 
 export function normalizeMerchantName(input: string): string {
-  const name = unaccented(input)
+  const name = unaccented(stripProcessorPrefixes(input))
     .toLowerCase()
     .trim()
     .replace(/^https?:\/\//, '')
     .replace(/^www\./, '')
+    .replace(/^apple\.com\/bill\b/, 'apple.com bill')
     .replace(/\/.*$/, '')
     .replace(/['’]/g, '')
     .replace(/[^a-z0-9.&+]+/g, ' ')
@@ -66,8 +68,10 @@ function lookup(index: Map<string, Merchant>, query: string): Found | null {
 // an alias also matches the start of a longer name, in installed iPhone
 // apps too.
 const WHOLE_NAMES: Record<string, string> = {
+  'b&h': 'bh-photo',
   budget: 'budget',
   national: 'national-car-rental',
+  youtube: 'youtube-premium',
 }
 
 // Gas stations run by stores code differently from regular gas stations, and
@@ -414,7 +418,79 @@ export function resolveMerchant(
   input: string,
   channel: Channel | null,
 ): MerchantResolution {
+  const onboard = ONBOARD_WORD.exec(input)
+  if (onboard) {
+    const cruise = onboardCruise(catalog, input, onboard, channel)
+    if (cruise) return cruise
+  }
+
+  const original = input.replace(/^\s*google\s*\*/i, 'Google ')
+  if (original !== input) {
+    const named = resolveQuery(
+      catalog,
+      normalizeMerchantName(original),
+      input,
+      channel,
+    )
+    if (named.merchantId !== null) return named
+  }
   return resolveQuery(catalog, normalizeMerchantName(input), input, channel)
+}
+
+const ONBOARD_CRUISE = 'cruise_onboard'
+const ONBOARD_WORD = /(?:^|[\s(])on(?:[-\s]+)?board(?=$|[\s),.!?])/i
+const BARE_BOOKING = /^(?:booking|reservation|sailing)s?$/
+const CRUISE_BOOKING =
+  /\b(?:cruise|cabin|sailing|voyage)s? (?:was |were )?(?:bookings?|booked|reservations?|reserved|fares?|deposits?|tickets?|paid|purchased)\b/
+const BOOKING_A_CRUISE =
+  /(?:\b(?:book|booking|booked|reserve|reserving|reserved)|^(?:bookings?|reservations?|deposits?|fares?|tickets?) (?:for|of)) (?:(?:a|an|the|my|our|your) )?(?:(?:next|future|upcoming) )?(?:cruise|cabin|sailing|voyage)s?(?: tickets?)?(?=$| (?:for|from|to|with|in|on|at|next|this)\b)/
+
+function onboardCruise(
+  catalog: Catalog,
+  input: string,
+  onboard: RegExpExecArray,
+  channel: Channel | null,
+): MerchantResolution | null {
+  if (!catalog.categories.some((c) => c.id === ONBOARD_CRUISE)) return null
+  const overrides = buildIndex(catalog.merchants.overrides)
+  const seeds = buildIndex(catalog.merchants.seed)
+  const find = (words: string) =>
+    lookup(overrides, words) ?? lookup(seeds, words)
+  const before = normalizeMerchantName(input.slice(0, onboard.index))
+  const after = normalizeMerchantName(
+    input.slice(onboard.index + onboard[0].length),
+  ).replace(/^the /, '')
+  const first = find(before)
+  const match = first ?? find(after)
+  if (match?.merchant.category !== 'travel.cruise') return null
+  const merchant = match.merchant
+  const query = normalizeMerchantName(input)
+  const exact = overrides.get(query) ?? seeds.get(query)
+  if (exact && exact.id !== merchant.id) return null
+
+  const details = first
+    ? [before.slice(first.key.length).trim(), after]
+    : [before, after.slice(match.key.length).trim()]
+  if (
+    details.some(
+      (words) =>
+        BARE_BOOKING.test(words) ||
+        CRUISE_BOOKING.test(words) ||
+        BOOKING_A_CRUISE.test(words),
+    )
+  )
+    return first ? null : resolveQuery(catalog, after, input, channel)
+
+  const source = catalog.merchants.overrides.includes(merchant)
+    ? 'override'
+    : 'seed'
+  return {
+    ...fromMerchant(catalog, merchant, source, input, channel, false),
+    resolvedName: input.trim(),
+    category: ONBOARD_CRUISE,
+    likelyMcc: null,
+    bookedVia: [],
+  }
 }
 
 function resolveQuery(
@@ -457,6 +533,12 @@ function resolveQuery(
   if (whole) return fromMerchant(catalog, whole, 'seed', input, channel, false)
   const found = match?.merchant
 
+  if (
+    !found &&
+    motorVehicleOffice(query) &&
+    catalog.categories.some((c) => c.id === 'government')
+  )
+    return { ...categoryResolution(catalog, 'government', channel), input }
   if (!found) return unknownPlace(input, channel)
 
   const source = override ? 'override' : 'seed'
@@ -576,6 +658,7 @@ export function withCallerCategory(
   merchant: MerchantResolution,
   category: string | null,
   catalog?: Catalog,
+  explicitChannel: Channel | null = null,
 ): MerchantResolution {
   if (category === null) return merchant
   if (merchant.source === 'none')
@@ -585,13 +668,18 @@ export function withCallerCategory(
   const input = merchant.input.trim()
   if (!catalog?.categories.some((c) => c.id === category))
     return { ...merchant, resolvedName: input, category }
+  const inferredOnline =
+    merchant.channelWords === undefined &&
+    onlineCategory(catalog, merchant.category)
   return {
     ...categoryResolution(
       catalog,
       category,
-      onlineCategory(catalog, merchant.category) ? null : merchant.channel,
+      explicitChannel ?? (inferredOnline ? null : merchant.channel),
     ),
     input,
+    ...(merchant.channelWords && { channelWords: merchant.channelWords }),
+    ...(merchant.place && { place: merchant.place }),
   }
 }
 
@@ -710,12 +798,49 @@ const TRAILING = /\s+(?:near me|nearby|around here|close by)$/i
 const ABROAD_AT_END =
   /^(.+?)\s+(abroad|overseas|internationally|outside (?:of )?the u\.?s\.?)$/i
 const PLACE_AT_END = /^(.+?)\s+((?:in|at)\s+\S.*)$/i
+const STATE_NAME =
+  /^(?:alabama|alaska|arizona|arkansas|california|colorado|connecticut|delaware|florida|georgia|hawaii|idaho|illinois|indiana|iowa|kansas|kentucky|louisiana|maine|maryland|massachusetts|michigan|minnesota|mississippi|missouri|montana|nebraska|nevada|new hampshire|new jersey|new mexico|new york|north carolina|north dakota|ohio|oklahoma|oregon|pennsylvania|rhode island|south carolina|south dakota|tennessee|texas|utah|vermont|virginia|washington|west virginia|wisconsin|wyoming)$/i
+const STATE_CODE =
+  /^(?:al|ak|az|ar|ca|co|ct|de|fl|ga|hi|id|il|in|ia|ks|ky|la|me|md|ma|mi|mn|ms|mo|mt|ne|nv|nh|nj|nm|ny|nc|nd|oh|ok|or|pa|ri|sc|sd|tn|tx|ut|vt|va|wa|wv|wi|wy)$/i
+
+function motorVehicleState(query: string): string | null {
+  const state = /^(.+?) (?:dmv|department of motor vehicles)$/.exec(query)?.[1]
+  return state !== undefined &&
+    (STATE_NAME.test(state) || STATE_CODE.test(state))
+    ? state
+    : null
+}
+
+const motorVehicleOffice = (query: string) =>
+  query === 'department of motor vehicles' || motorVehicleState(query) !== null
+
+export function stateOfficeTitle(merchant: MerchantResolution): string | null {
+  if (merchant.source !== 'category' || merchant.category !== 'government')
+    return null
+  const query = normalizeMerchantName(merchant.input)
+  const state = motorVehicleState(query)
+  if (state === null) return null
+  const name = STATE_CODE.test(state)
+    ? state.toUpperCase()
+    : state.replace(/\b[a-z]/g, (letter) => letter.toUpperCase())
+  return `${name} ${query.endsWith(' dmv') ? 'DMV' : 'Department of Motor Vehicles'}`
+}
+
 // One of the 50 states or D.C., named alone, or the U.S. itself: still a
 // U.S. purchase. Georgia is left out because it's also a country.
-const US_STATE =
-  /^(?:in|at)\s+(?:(?:the\s+)?u\.?s\.?(?:a\.?)?|(?:the\s+)?united states(?: of america)?|america|washington state|alabama|alaska|arizona|arkansas|california|colorado|connecticut|delaware|florida|hawaii|idaho|illinois|indiana|iowa|kansas|kentucky|louisiana|maine|maryland|massachusetts|michigan|minnesota|mississippi|missouri|montana|nebraska|nevada|new hampshire|new jersey|new mexico|new york|north carolina|north dakota|ohio|oklahoma|oregon|pennsylvania|rhode island|south carolina|south dakota|tennessee|texas|utah|vermont|virginia|washington|west virginia|wisconsin|wyoming|d\.?c\.?|district of columbia|washington,? d\.?c\.?)$/i
-export const namesUsState = (words: string): boolean =>
-  US_STATE.test(words.trim().replace(/\s+/g, ' '))
+const OTHER_US_PLACE =
+  /^(?:(?:the\s+)?u\.?s\.?(?:a\.?)?|(?:the\s+)?united states(?: of america)?|america|washington state|d\.?c\.?|district of columbia|washington,? d\.?c\.?)$/i
+export const namesUsState = (words: string): boolean => {
+  const place = /^(?:in|at) (.+)$/.exec(
+    words.trim().toLowerCase().replace(/\s+/g, ' '),
+  )?.[1]
+  return (
+    place !== undefined &&
+    place !== 'georgia' &&
+    (STATE_NAME.test(place) || OTHER_US_PLACE.test(place))
+  )
+}
+
 // How it's bought, not where, ending the text: what's bought before them
 // resolves as it would alone, paid the way they name.
 const CHANNEL_AT_END =
@@ -732,6 +857,12 @@ export function resolvePlace(
   const asGiven = resolveWords(catalog, text, channel)
   const how = CHANNEL_AT_END.exec(text.trim())
   if (how) {
+    const name = normalizeMerchantName(text)
+    if (
+      buildIndex(catalog.merchants.overrides).has(name) ||
+      buildIndex(catalog.merchants.seed).has(name)
+    )
+      return asGiven
     const [, head = '', words = ''] = how
     const found = resolvePlace(
       catalog,
@@ -772,7 +903,16 @@ export function resolvePlace(
         asGiven.bookedThrough !== undefined))
   )
     return asGiven
-  return { ...found, place: { words, abroad: abroad !== null } }
+  const qualified = CHANNEL_AT_END.test(head)
+    ? resolvePlace(catalog, head, channel)
+    : null
+  const resolved =
+    qualified?.channelWords &&
+    !qualified.place &&
+    qualified.merchantId === found.merchantId
+      ? qualified
+      : found
+  return { ...resolved, place: { words, abroad: abroad !== null } }
 }
 
 // Names are tried as given first, so a store like The Home Depot keeps its
@@ -807,14 +947,16 @@ const AMOUNT_WORDS = /^\$\s?(\d{1,3}(?:,\d{3})+|\d+)(\.\d{1,2})?\s+/i
 const TRAILING_AMOUNT = /\s+\$?(\d{1,3}(?:,\d{3})+|\d+)(\.\d{1,2})?$/
 const LEADING_WORD = /^(at|on|for)\s+/i
 const WORD_AFTER_AMOUNT = /^(at|on|for|in)\s+/i
-const LAST_WORD_A_NUMBER = /\s\d+$/
+const LAST_WORD_A_NUMBER = /\s(\d+)$/
 
 // A store whose own name or alias ends in a whole number, typed whole:
 // "Phillips 66", "Motel 6". A dollar sign or cents always make it an amount.
 export function namedWithNumber(catalog: Catalog, text: string): boolean {
   const typed = text.trim()
-  if (!LAST_WORD_A_NUMBER.test(typed)) return false
+  const number = LAST_WORD_A_NUMBER.exec(typed)?.[1]
+  if (number === undefined) return false
   const key = normalizeMerchantName(typed)
+  if (!key.endsWith(` ${number}`)) return false
   return (
     buildIndex(catalog.merchants.overrides).has(key) ||
     buildIndex(catalog.merchants.seed).has(key)

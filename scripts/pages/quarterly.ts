@@ -4,6 +4,7 @@
 // the most on that quarter's categories.
 import {
   ALL_PERSONAL_CARDS,
+  compareExplored,
   exploreCards,
   type ExploreEntry,
 } from '../../src/engine/explore.ts'
@@ -191,6 +192,7 @@ export type BestLinks = {
 // merchants ranks each card by the least it earns at any of them.
 function topFor(ctx: PageContext, t: Target, date: string): ExploreEntry[] {
   const options = {
+    today: ctx.today,
     filters: ALL_PERSONAL_CARDS,
     memberships: [],
     valuations: {},
@@ -225,14 +227,16 @@ function topFor(ctx: PageContext, t: Target, date: string): ExploreEntry[] {
   for (const run of runs)
     for (const e of run.filter(ok)) {
       const prev = least.get(e.cardId)
-      if (!prev || e.effectiveReturnPct < prev.effectiveReturnPct)
-        least.set(e.cardId, e)
+      const lower =
+        prev && prev.effectiveReturnPct <= e.effectiveReturnPct ? prev : e
+      least.set(e.cardId, {
+        ...lower,
+        activationClosed: e.activationClosed || !!prev?.activationClosed,
+      })
     }
   for (const [id] of least)
     if (runs.some((run) => !run.some((e) => e.cardId === id))) least.delete(id)
-  return [...least.values()]
-    .sort((a, b) => b.effectiveReturnPct - a.effectiveReturnPct)
-    .slice(0, TOP)
+  return [...least.values()].sort(compareExplored).slice(0, TOP)
 }
 
 export function activationQuotes(card: Card, rules: Rule[]) {
@@ -288,15 +292,16 @@ function activateButton(
   rules: Rule[],
   page: string,
 ): string {
-  const opens = rules.some(
-    (r) => r.activate_from !== undefined && r.activate_from > ctx.today,
+  const open = rules.filter(
+    (r) =>
+      r.requires?.activation === true &&
+      (r.activate_from === undefined || r.activate_from <= ctx.today) &&
+      (r.activate_by === undefined || r.activate_by >= ctx.today),
   )
-  const by = rules
-    .map((r) => r.activate_by)
-    .filter((d) => d !== undefined && d >= ctx.today)
-    .sort()[0]
+  if (open.length === 0) return ''
+  const by = open.flatMap((r) => r.activate_by ?? []).sort()[0]
   const label =
-    by !== undefined && !opens
+    by !== undefined
       ? `Activate by ${shortDate(by)}`
       : `Activate with ${issuer}`
   return `<a class="button" href="${esc(page)}" rel="nofollow noopener">${esc(label)}</a>`

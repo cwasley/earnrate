@@ -3,7 +3,7 @@ import type { CardFilters } from '../../src/engine/explore.ts'
 import { ALL_PERSONAL_CARDS } from '../../src/engine/explore.ts'
 import { effectiveMemberships } from '../../src/engine/memberships.ts'
 import { VALUATION_PROFILES } from '../../src/engine/profiles.ts'
-import type { Wallet } from '../../src/schema/wallet.ts'
+import { hasFixedWelcomeCredit, type Wallet } from '../../src/schema/wallet.ts'
 import { loadWallet } from './saved-wallet.ts'
 import { walletSaved } from './wallet-events.ts'
 
@@ -95,6 +95,7 @@ export { loadWallet }
 
 // False when the browser wouldn't store it.
 export function saveWallet(wallet: Wallet | null): boolean {
+  if (wallet && hasFixedWelcomeCredit(wallet)) return false
   let stored = true
   try {
     if (wallet === null) localStorage.removeItem('earnrate:wallet')

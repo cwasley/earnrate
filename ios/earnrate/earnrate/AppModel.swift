@@ -14,6 +14,133 @@ enum AppTab: Hashable {
     case cards
 }
 
+@Observable final class SpendingDraft {
+    private(set) var amounts: [String: Double]
+    private(set) var editedKeys: Set<String> = []
+    private(set) var revision = 0
+    private(set) var base: Int
+    private(set) var pending = false
+    private(set) var pendingKeys: Set<String> = []
+    // The amounts as last saved: a row set back to its saved value is no
+    // longer pending, so a retry can't write it over a newer restore.
+    private var saved: [String: Double]
+    var saveFailed = false
+    @ObservationIgnored var debounce: Task<Void, Never>?
+
+    init(_ amounts: [String: Double], base: Int) {
+        self.amounts = amounts
+        self.base = base
+        saved = amounts
+    }
+
+    func edit(_ next: [String: Double], reset: Bool = false) {
+        let keys = Set(amounts.keys).union(next.keys)
+        let changed = keys.filter { amounts[$0] != next[$0] }
+        pendingKeys.formUnion(changed)
+        pendingKeys = pendingKeys.filter { next[$0] != saved[$0] }
+        editedKeys.formUnion(changed)
+        if reset { editedKeys.removeAll() }
+        amounts = next
+        pending = true
+        revision += 1
+        debounce?.cancel()
+    }
+
+    func check(_ at: Int, current: Int) throws {
+        try Task.checkCancellation()
+        guard revision == at, base == current else { throw SpendFailure.conflict }
+    }
+
+    func save(_ values: [String: Double], sources: [String: SpendingSource], store: SpendStore,
+              snapshot: SpendStore.Snapshot, persist: () throws -> Int) throws {
+        do {
+            try store.saveSources(sources, over: snapshot) { retained in
+                let current = try persist()
+                debounce?.cancel()
+                amounts = values
+                saved = values
+                base = current
+                pendingKeys.removeAll()
+                editedKeys.subtract(retained)
+                pending = false
+                revision += 1
+            }
+            editedKeys.subtract(sources.keys)
+            saveFailed = false
+        } catch {
+            saveFailed = true
+            throw error
+        }
+    }
+}
+
+struct BillRequest: Equatable {
+    let picks: [BillPick]
+    let scope: Scope?
+    let revision: Int
+    let attempt: Int
+
+    var key: String {
+        "bills|\(scope?.rawValue ?? "")|" + picks.map { "\($0.key)=\($0.monthly.map { String($0) } ?? "")" }.joined(separator: ",")
+    }
+
+    // An old answer can write filtered picks back to the binding before
+    // SwiftUI gets a chance to cancel its task.
+    func load<Value>(current: () -> Self, calculate: () async throws -> Value,
+                     apply: (Result<Value, Error>) -> Void) async {
+        guard !Task.isCancelled, self == current() else { return }
+        let result: Result<Value, Error>
+        do {
+            result = .success(try await calculate())
+        } catch {
+            result = .failure(error)
+        }
+        guard !Task.isCancelled, self == current() else { return }
+        apply(result)
+    }
+}
+
+@Observable final class BillSelections {
+    var committed: [BillPick]
+    private var pending: [BillPick]?
+    var picks: [BillPick] { pending ?? committed }
+
+    init(_ picks: [BillPick]) {
+        committed = picks
+    }
+
+    func set(_ next: [BillPick], writer: PurchaseCommit, save: @escaping ([BillPick]) -> Void) {
+        guard next != picks else { return }
+        let queued = pending != nil
+        pending = next
+        if queued {
+            writer.retrySettings()
+            return
+        }
+        let before = committed
+        writer.editSettings { [weak self] in
+            guard let self, let pending else { return }
+            self.pending = nil
+            // A restore can replace unrelated picks while the binding is waiting.
+            var merged = pending
+            if committed != before {
+                let removed = Set(before.map(\.key)).subtracting(pending.map(\.key))
+                merged = committed.filter { !removed.contains($0.key) }
+                for pick in pending where !before.contains(pick) {
+                    if let index = merged.firstIndex(where: { $0.key == pick.key }) {
+                        merged[index] = pick
+                    } else {
+                        merged.append(pick)
+                    }
+                }
+            }
+            guard committed != merged else { return }
+            committed = merged
+            save(merged)
+        }
+    }
+}
+
 // The app's engine and the wallet saved on this phone. The wallet never
 // reaches earnrate (its only copy elsewhere is in the person's own iCloud,
 // WalletCopy.swift), and there are no analytics: the app asks earnrate.dev
@@ -157,6 +284,28 @@ enum AppTab: Hashable {
     @ObservationIgnored private var sheetsClosedAt: ContinuousClock.Instant?
 
     private let wallet = WalletFile()
+    // A kept Who pays? partner: this iPhone only, never in the wallet.
+    let partner = PartnerStore(unlocked: { UIApplication.shared.isProtectedDataAvailable })
+    @ObservationIgnored lazy var purchases = PurchaseCommit(
+        files: SpendFiles(directory: .applicationSupportDirectory),
+        unlocked: { UIApplication.shared.isProtectedDataAvailable },
+        settings: { [unowned self] in copySettings },
+        apply: { [unowned self] settings in try restoreCopy(settings) },
+        publish: { [unowned self] saved, changed in
+            ApplePayLog.shared.publish(saved)
+            spendingEvidenceRevision += 1
+            if changed {
+                walletCopyChanged()
+                if isReady { try? await refreshWallet() }
+            }
+        }
+    )
+
+    func purchaseEngine() async throws -> Engine {
+        if case .ready(let engine) = phase { return engine }
+        return try await EngineLoader.open().0
+    }
+
     // The card data the engines were loaded from, for the second engine.
     @ObservationIgnored private var source: CardData.Source?
     // A second engine for the slow answers (Next card, Best setups, whether
@@ -227,6 +376,8 @@ enum AppTab: Hashable {
         return newsOfferPending && !newsOfferAnswered && remindersOn && notificationsAllowed && !announcementsOn
     }
 
+    @ObservationIgnored private var retryAfterUnlock = false
+
     private init() {
         recents = UserDefaults.standard.stringArray(forKey: Self.recentsKey) ?? []
         nudgeDismissed = UserDefaults.standard.bool(forKey: Self.nudgeKey)
@@ -243,6 +394,18 @@ enum AppTab: Hashable {
             UserDefaults.standard.set(kindChosen, forKey: Self.kindChosenKey)
         }
         watchPower()
+        for event in [UIApplication.protectedDataDidBecomeAvailableNotification, UIApplication.didBecomeActiveNotification] {
+            NotificationCenter.default.addObserver(forName: event, object: nil, queue: .main) { _ in
+                Task { @MainActor in
+                    let model = AppModel.shared
+                    if model.partner.state == .locked, model.isReady { await model.loadPartner() }
+                    guard model.retryAfterUnlock, UIApplication.shared.isProtectedDataAvailable else { return }
+                    model.retryAfterUnlock = false
+                    model.phase = .loading
+                    await model.start()
+                }
+            }
+        }
     }
 
     private static func save(_ value: some Encodable, _ key: String) {
@@ -256,7 +419,14 @@ enum AppTab: Hashable {
     // card data.
     func start() async {
         guard case .loading = phase else { return }
-        WalletCopy.noteInstall(existing: UserDefaults.standard.string(forKey: Self.firstOpenedKey) != nil || wallet.load() != nil)
+        do {
+            let opened = UserDefaults.standard.string(forKey: Self.firstOpenedKey) != nil
+            try await purchases.classifyInstall(opened: opened, note: WalletCopy.noteInstall)
+        } catch {
+            retryAfterUnlock = true
+            if UIApplication.shared.isProtectedDataAvailable { phase = .failed("Couldn't read My wallet.") }
+            return
+        }
         noteOpened()
         WalletCopy.start()
         if WalletCopy.allowed {
@@ -282,6 +452,25 @@ enum AppTab: Hashable {
             elsewhereDay = Day.text(.now)
             phase = .ready(engine)
             #if DEBUG
+            if UserDefaults.standard.bool(forKey: "EarnratePartnerChecks") {
+                do {
+                    try await PartnerStoreChecks.run(engine)
+                    print("PartnerStoreChecks passed")
+                } catch {
+                    preconditionFailure("PartnerStoreChecks failed: \(error)")
+                }
+                return
+            }
+            if UserDefaults.standard.bool(forKey: "EarnrateSpendChecks") {
+                do {
+                    try await SpendStoreChecks.run()
+                    try await checkSpendingEditor()
+                    print("SpendStoreChecks passed")
+                } catch {
+                    preconditionFailure("SpendStoreChecks failed: \(error)")
+                }
+                return
+            }
             if let spec = UserDefaults.standard.string(forKey: "EarnrateTrip") { TripStore.shared.pretend(spec) }
             #endif
             TripStore.shared.dropIfOver()
@@ -290,6 +479,16 @@ enum AppTab: Hashable {
             if let home { StoreNudges.shared.useText(home.nudges) }
             try await refreshWallet()
             walletLoaded = true
+            #if DEBUG
+            // `-EarnratePartner capital-one-savor,capital-one-quicksilver`:
+            // that list kept as Partner's cards, for screenshots.
+            // `-EarnratePartnerName Sam` names it.
+            if let spec = UserDefaults.standard.string(forKey: "EarnratePartner") {
+                _ = await keepPartner(spec.split(separator: ",").map(String.init),
+                                      name: UserDefaults.standard.string(forKey: "EarnratePartnerName"))
+            }
+            #endif
+            await loadPartner()
             // An update, or a write that failed, still gets its copy.
             walletCopyChanged(atLaunch: true)
             routable = true
@@ -308,7 +507,9 @@ enum AppTab: Hashable {
                 openForScreenshot(screen)
                 // The trip page and the Plans with no cards are shot without
                 // the welcome over them.
-                if screen.hasPrefix("travel") || screen == "next:plans" || screen == "wallet:plans" { welcome = false }
+                if screen.hasPrefix("travel") || screen.hasPrefix("answer:") || screen == "next:plans" || screen == "wallet:plans" {
+                    welcome = false
+                }
             }
             if let id = UserDefaults.standard.string(forKey: "EarnrateOfferWatchTest") {
                 Task { await debugOfferWatch(id, engine) }
@@ -358,6 +559,34 @@ enum AppTab: Hashable {
     var screenshotBrief: Brief?
     var screenshotSpending = false
 
+    // `who-pays:<share|code|details|keep|friend|same|empty|invalid|partner|link|bad-link>[:<purchase>[:<amount>[:<friend's name>]]]`.
+    // `share` is the sheet as Plans opens it (`code` with the code shown,
+    // `details` with Partner's cards open); `keep` opens Keep's review;
+    // `empty` is the sheet with nobody's cards yet; `link` previews a link's
+    // two cards and `bad-link` one that can't be read.
+    private func openWhoPays(_ detail: String?) {
+        let parts = (detail ?? "friend").split(separator: ":", omittingEmptySubsequences: false).map(String.init)
+        let held = walletCards.map(\.id)
+        var guest: WhoPaysGuest
+        switch parts.first ?? "" {
+        case "share": guest = WhoPaysGuest(cards: [], share: true)
+        case "code": guest = WhoPaysGuest(cards: [], share: true, showCode: true)
+        case "details": guest = WhoPaysGuest(cards: [], share: true, details: true)
+        case "keep": guest = WhoPaysGuest(cards: ["capital-one-savor", "capital-one-quicksilver"], review: true)
+        case "same": guest = WhoPaysGuest(cards: held)
+        case "empty": guest = WhoPaysGuest(cards: [])
+        case "invalid": guest = WhoPaysGuest(cards: ["not-a-card"])
+        case "link": guest = WhoPaysGuest(cards: [], fragment: "p=1/ocsm.zh6r")
+        case "bad-link": guest = WhoPaysGuest(cards: [], fragment: "p=1/zzzz")
+        case "partner": guest = WhoPaysGuest(cards: ["capital-one-savor", "capital-one-quicksilver"], role: .saved)
+        default: guest = WhoPaysGuest(cards: ["capital-one-savor", "capital-one-quicksilver"])
+        }
+        if parts.count > 1, !parts[1].isEmpty { guest.query = parts[1] }
+        if parts.count > 2 { guest.amount = Double(parts[2]) }
+        if parts.count > 3 { guest.name = PersonName.clean(parts[3]) }
+        incoming = .whoPays(guest)
+    }
+
     private func openForScreenshot(_ screen: String) {
         let parts = screen.split(separator: ":", maxSplits: 1).map(String.init)
         screenshotDetail = parts.count == 2 ? parts[1] : nil
@@ -392,6 +621,9 @@ enum AppTab: Hashable {
         case "settings":
             tab = .wallet
             showingSettings = true
+        case "who-pays":
+            tab = .wallet
+            openWhoPays(screenshotDetail)
         case "my-spending":
             tab = .wallet
             showingSettings = true
@@ -399,6 +631,10 @@ enum AppTab: Hashable {
         case "purchases":
             tab = .wallet
             walletPath = [.purchases]
+            if let taps = ["logged": "Target|12.34|Double Cash", "kind": "Zyxwv Qrst|20|Double Cash",
+                           "failed": "Whole Foods||Gold Card"][screenshotDetail ?? ""] {
+                Task { await debugLogPurchases(taps) }
+            }
         case "score":
             tab = .wallet
             walletPath = [.score]
@@ -536,8 +772,11 @@ enum AppTab: Hashable {
             try? await Task.sleep(for: .milliseconds(10))
         }
         print("score-race: first part shown \(cachedScore?.cardPending == true)")
-        try? wallet.save(before)
-        try? await refreshWallet()
+        try? await purchases.access { current in
+            try purchases.saveWallet(before, over: current)
+            walletCopyChanged()
+            try await refreshWallet()
+        }
         print("score-race: put back, stale \(scoreStale)")
         for _ in 0..<300 where scoreStale {
             try? await Task.sleep(for: .milliseconds(10))
@@ -585,6 +824,7 @@ enum AppTab: Hashable {
         dataDownloaded = true
         home = try? await request("home", Self.homeFields)
         try? await refreshWallet()
+        await loadPartner()
         await OfferWatch.check(fresh)
         await CardChanges.check(fresh, after: before, version: version.version)
         await Announcements.plan(engine: fresh)
@@ -766,6 +1006,7 @@ enum AppTab: Hashable {
     // The days the app is opened on, kept only on this phone, for when it
     // may ask for a rating.
     func noteOpened() {
+        guard purchases.installClassified else { return }
         let defaults = UserDefaults.standard
         let today = Day.text(.now)
         if defaults.string(forKey: Self.firstOpenedKey) == nil { defaults.set(today, forKey: Self.firstOpenedKey) }
@@ -787,7 +1028,9 @@ enum AppTab: Hashable {
               let moment: RatingMoment = try? await request("ratingMoment", fields), moment.ask,
               !showingWelcome, !addingCards, !showingSettings, incoming == nil, webPage == nil
         else { return }
-        if let query, [storePath, walletPath, nextPath, cardsPath].contains(where: { $0.contains(.answer(query)) }) { return }
+        if let query, [storePath, walletPath, nextPath, cardsPath].contains(where: {
+            $0.contains(.answer(query)) || $0.contains(.answer(query, personal: true))
+        }) { return }
         defaults.set(Day.text(.now), forKey: Self.ratingAskedKey)
         ratingRequests += 1
     }
@@ -832,57 +1075,46 @@ enum AppTab: Hashable {
         return try await request("answer", fields, wallet: true)
     }
 
-    // "I used it": the purchase goes through the engine's record rules into
-    // the saved wallet. The wallet as it was comes back for Undo.
-    func record(_ cardId: String, query: String, kind: String?, amount: Double, abroad: Bool, whole: Bool = false) async throws -> Recorded {
-        var fields: [String: Any] = ["cardId": cardId, "query": query, "amount": amount, "abroad": abroad, "whole": whole]
-        if let kind { fields["kind"] = kind }
-        let before = wallet.load()
-        let data = try await raw("recordPurchase", fields, wallet: true)
-        guard let result = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
-            throw Engine.Failure.script("The engine's answer didn't make sense.")
-        }
-        guard result["ok"] as? Bool == true else {
-            throw Engine.Failure.script(result["error"] as? String ?? "That didn't work.")
-        }
-        let message = result["message"] as? String ?? ""
-        let short = result["short"] as? String
-        guard result["recorded"] as? Bool == true, let next = result["wallet"], !(next is NSNull) else {
-            return Recorded(message: message, short: nil, changed: false, before: nil)
-        }
-        try wallet.save(JSONSerialization.data(withJSONObject: next, options: [.sortedKeys]))
-        try await refreshWallet()
-        return Recorded(message: message, short: short, changed: true, before: before)
+    func record(_ cardId: String, id: UUID, date: Date, query: String, store: String, kind: String?,
+                kindFrom: String?, amount: Double, abroad: Bool, whole: Bool, payment: String?) async throws -> PurchaseEntry {
+        try await ApplePayLog.shared.manual(id: id, date: date, merchant: store, amount: amount,
+                                            card: cardId, kind: kind, kindFrom: kindFrom, abroad: abroad,
+                                            query: query, whole: whole, payment: payment)
     }
 
-    // An Apple Pay purchase, through the same rules as "I used it". The
-    // wallet is saved only when the engine recorded something: all of it,
-    // or, for a store whose kind it asks, what counts whatever the store.
-    // `picked` is the kind the person said a place by this name is.
-    func logPurchase(_ cardId: String, merchant: String, amount: Double, abroad: Bool, kind: String?, picked: String? = nil) async throws -> LoggedPurchase {
-        var fields: [String: Any] = ["cardId": cardId, "merchant": merchant, "amount": amount, "abroad": abroad]
+    func logPurchase(_ cardId: String, merchant: String, merchantId: String?, channel: String?, amount: Double, abroad: Bool, kind: String?, picked: String?, capturedDay: String, draft: PurchaseCommit.Draft) async throws -> LoggedPurchase {
+        var fields: [String: Any] = ["cardId": cardId, "merchant": merchant, "amount": amount, "abroad": abroad, "capturedDay": capturedDay, "today": draft.today]
         if let kind { fields["kind"] = kind }
+        fields["merchantId"] = merchantId
+        fields["channel"] = channel
         if let picked { fields["picked"] = picked }
-        let data = try await raw("logPurchase", fields, wallet: true)
-        guard let result = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
-            throw Engine.Failure.script("The engine's answer didn't make sense.")
+        let sent = Sent(wallet: draft.wallet, spending: spending)
+        let data = try await raw("logPurchase", fields, wallet: true, worker: false, sent: sent)
+        let logged = try JSONDecoder().decode(LoggedPurchase.self, from: data)
+        if ["recorded", "store"].contains(logged.status),
+           let result = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+           let next = result["wallet"], !(next is NSNull) {
+            draft.wallet = try JSONSerialization.data(withJSONObject: next, options: [.sortedKeys])
         }
-        if ["recorded", "store"].contains(result["status"] as? String), let next = result["wallet"], !(next is NSNull) {
-            try wallet.save(JSONSerialization.data(withJSONObject: next, options: [.sortedKeys]))
-            try await refreshWallet()
-        }
-        return try JSONDecoder().decode(LoggedPurchase.self, from: data)
+        return logged
     }
 
-    // Takes a logged purchase back out of the wallet as it is now.
-    func undoLogged(_ undo: String) async throws {
-        guard let object = try? JSONSerialization.jsonObject(with: Data(undo.utf8)) else { return }
-        let data = try await raw("undoLogged", ["undo": object], wallet: true)
+    func undoLogged(_ undo: String, draft: PurchaseCommit.Draft) async throws {
+        let object = try JSONSerialization.jsonObject(with: Data(undo.utf8))
+        let sent = Sent(wallet: draft.wallet, spending: spending)
+        let data = try await raw("undoLogged", ["undo": object], wallet: true, worker: false, sent: sent)
         guard let result = try JSONSerialization.jsonObject(with: data) as? [String: Any],
               let next = result["wallet"], !(next is NSNull)
-        else { return }
-        try wallet.save(JSONSerialization.data(withJSONObject: next, options: [.sortedKeys]))
-        try await refreshWallet()
+        else { throw SpendFailure.conflict }
+        if let delta = object as? [String: Any], delta["bonus"] is [String: Any] {
+            guard let card = delta["cardId"] as? String, let wallet = next as? [String: Any],
+                  let cards = wallet["cards"] as? [[String: Any]],
+                  let bonus = cards.first(where: { $0["id"] as? String == card })?["bonus"] as? [String: Any]
+            else { throw SpendFailure.conflict }
+            if bonus["met"] != nil, let target = bonus["spend"] as? Double,
+               let spent = bonus["spent"] as? Double, spent < target { throw SpendFailure.conflict }
+        }
+        draft.wallet = try JSONSerialization.data(withJSONObject: next, options: [.sortedKeys])
     }
 
     // The short names of cards the catalog has, saved or not.
@@ -891,15 +1123,10 @@ enum AppTab: Hashable {
     }
 
     // Which saved card a card's name in Apple Wallet is, if only one fits.
-    func matchCard(_ name: String) async throws -> CardNameMatch {
-        try await request("matchCard", ["name": name], wallet: true)
-    }
-
-    // Puts the wallet back as it was before a purchase was recorded.
-    func undo(_ recorded: Recorded) async throws {
-        guard recorded.changed, let before = recorded.before else { return }
-        try wallet.save(before)
-        try await refreshWallet()
+    func matchCard(_ name: String, draft: PurchaseCommit.Draft) async throws -> CardNameMatch {
+        let sent = Sent(wallet: draft.wallet, spending: spending)
+        let data = try await raw("matchCard", ["name": name], wallet: true, worker: false, sent: sent)
+        return try JSONDecoder().decode(CardNameMatch.self, from: data)
     }
 
     // Two cards side by side: on the second engine, like whether a fee is
@@ -1026,7 +1253,7 @@ enum AppTab: Hashable {
 
     // My wallet's number tile; nil with no cards.
     func walletWorth() async throws -> WalletWorth? {
-        try JSONDecoder().decode(WalletWorth?.self, from: try await slow("worth", "walletWorth", [:]))
+        try JSONDecoder().decode(WalletWorth?.self, from: try await slow("worth|\(spendingRevision)", "walletWorth", [:]))
     }
 
     // MARK: The earnrate score
@@ -1107,13 +1334,16 @@ enum AppTab: Hashable {
         scoreFailed = false
         do {
             var fields: [String: Any] = ["today": Day.text(.now)]
-            if let scratch = try await scoreScratch() {
+            // One snapshot of the wallet and spending for the scratch best
+            // and both parts, so no part counts amounts another didn't.
+            let sent = sending()
+            guard key == scoreKey(sent) else { throw CancellationError() }
+            if let scratch = try await scoreScratch(sent) {
                 fields["scratch"] = ["cardIds": scratch.cardIds, "net": scratch.net]
             }
             // Superseded while the from-scratch best was worked out.
             try Task.checkCancellation()
-            let sent = sending()
-            guard key == scoreKey(sent) else { throw CancellationError() }
+            guard key == scoreKey() else { throw CancellationError() }
             // Cached under the score's own key: between a wallet save and its
             // revision, `done` still holds the old wallet's answers. The
             // number comes first; the card to add's points take a second
@@ -1188,8 +1418,8 @@ enum AppTab: Hashable {
     // The best one or two cards from every card for this spending: the
     // slow half of a score, the same all day for the same spending,
     // memberships, point values and card data.
-    private func scoreScratch() async throws -> ScoreFile.Scratch? {
-        let sent = sending()
+    private func scoreScratch(_ given: Sent? = nil) async throws -> ScoreFile.Scratch? {
+        let sent = given ?? sending()
         let key = scratchKey(sent)
         if scoreSaved.scratchKey == key, let scratch = scoreSaved.scratch { return scratch }
         let data = try await slow("score-scratch|\(key)", "scoreScratch", ["today": Day.text(.now)], sent: sent)
@@ -1303,29 +1533,27 @@ enum AppTab: Hashable {
     // Bills: the bills tapped and their amounts are kept in this app's own
     // storage and only ever go to the engine on this phone. Every card is
     // ranked for each bill, so it's worked out on the second engine.
-    private(set) var billPicks: [BillPick] = AppModel.loadBillPicks()
+    private let billSelections = BillSelections(AppModel.loadBillPicks())
+    var billPicks: [BillPick] { billSelections.picks }
 
     func setBillPicks(_ picks: [BillPick]) {
-        guard picks != billPicks else { return }
-        billPicks = picks
-        Self.save(picks, Self.billPicksKey)
-        walletCopyChanged()
+        billSelections.set(picks, writer: purchases) { [weak self] committed in
+            Self.save(committed, Self.billPicksKey)
+            self?.walletCopyChanged()
+        }
     }
 
-    func cachedBills(_ scope: Scope?) -> BillsScreen? {
-        done[billsKey(scope)].flatMap { try? JSONDecoder().decode(BillsScreen.self, from: $0) }
+    func cachedBills(_ request: BillRequest) -> BillsScreen? {
+        done[request.key].flatMap { try? JSONDecoder().decode(BillsScreen.self, from: $0) }
     }
 
-    func bills(_ scope: Scope?) async throws -> BillsScreen {
-        var fields: [String: Any] = [
-            "picked": billPicks.map { ["key": $0.key, "monthly": $0.monthly.map { $0 as Any } ?? NSNull()] },
-        ]
-        if let scope { fields["scope"] = scope.rawValue }
-        return try JSONDecoder().decode(BillsScreen.self, from: try await slow(billsKey(scope), "bills", fields))
-    }
-
-    private func billsKey(_ scope: Scope?) -> String {
-        "bills|\(scope?.rawValue ?? "")|" + billPicks.map { "\($0.key)=\($0.monthly.map { String($0) } ?? "")" }.joined(separator: ",")
+    func bills(_ request: BillRequest) async throws -> BillsScreen {
+        var fields: [String: Any] = [:]
+        if let scope = request.scope { fields["scope"] = scope.rawValue }
+        fields["picked"] = request.picks.map { ["key": $0.key, "monthly": $0.monthly.map { $0 as Any } ?? NSNull()] }
+        let data = try await slow(request.key, "bills", fields)
+        try Task.checkCancellation()
+        return try JSONDecoder().decode(BillsScreen.self, from: data)
     }
 
     private static func loadBillPicks() -> [BillPick] {
@@ -1339,22 +1567,452 @@ enum AppTab: Hashable {
     private(set) var spending: [String: Double] = AppModel.loadSpending()
     private static let spendingKey = "mySpending"
 
-    func setSpending(_ next: [String: Double]) {
-        guard next != spending else { return }
-        spending = next
-        Self.save(next, Self.spendingKey)
-        walletCopyChanged()
-        revision += 1
-        forgetAnswers()
-        scoreStale = !scoreShown(scoreKey())
-        scoreFailed = false
-        updateElsewhere()
-        warmUp()
+    private(set) var spendingRevision = 0
+    private(set) var spendingEvidenceRevision = 0
+    @ObservationIgnored private var editorDraft: SpendingDraft?
+    #if DEBUG
+    @ObservationIgnored private var failSpendingCheck = false
+    #else
+    private let failSpendingCheck = false
+    #endif
+    @ObservationIgnored private var submittedSpending: [String: Double]?
+
+    func spendingDraft() -> SpendingDraft {
+        SpendingDraft(spending, base: spendingRevision)
     }
 
-    // The screen for amounts not yet saved, as the person taps them.
+    func editSpending(_ draft: SpendingDraft, amounts: [String: Double], reset: Bool = false) {
+        draft.edit(amounts, reset: reset)
+        let at = draft.revision
+        draft.debounce = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(1))
+            guard !Task.isCancelled, draft.revision == at else { return }
+            self?.flushSpending(draft)
+        }
+    }
+
+    func flushSpending(_ draft: SpendingDraft) {
+        guard draft.pending else { return }
+        let at = draft.revision
+        purchases.editSettings { [weak self] in
+            guard let self, draft.revision == at else { return }
+            guard draft.base == spendingRevision, case .ready(let engine) = phase else {
+                draft.saveFailed = true
+                return
+            }
+            do {
+                let store = spendStore(engine)
+                let snapshot = try store.read()
+                let kept = (snapshot.saved.spending?.sources ?? [:]).filter {
+                    !draft.editedKeys.contains($0.key) && draft.amounts[$0.key] == $0.value.amount
+                }
+                try saveSpending(draft, amounts: draft.amounts, sources: kept, store: store, snapshot: snapshot)
+            } catch {
+                draft.saveFailed = true
+            }
+        }
+    }
+
+    private func saveSpending(_ draft: SpendingDraft, amounts: [String: Double],
+                              sources: [String: SpendingSource], store: SpendStore,
+                              snapshot: SpendStore.Snapshot) throws {
+        let changed = amounts != spending
+        let evidenceChanged = (snapshot.saved.spending?.sources ?? [:]) != sources
+        defer {
+            if evidenceChanged { spendingEvidenceRevision += 1 }
+        }
+        try draft.save(amounts, sources: sources, store: store, snapshot: snapshot) {
+            guard changed else { return spendingRevision }
+            let defaults = UserDefaults.standard
+            let previous = defaults.data(forKey: Self.spendingKey)
+            Self.save(amounts, Self.spendingKey)
+            guard Self.loadSpending() == amounts, defaults.synchronize(), !failSpendingCheck else {
+                defaults.set(previous, forKey: Self.spendingKey)
+                throw SpendFailure.failed
+            }
+            spending = amounts
+            spendingRevision += 1
+            walletCopyChanged()
+            revision += 1
+            forgetAnswers()
+            scoreStale = !scoreShown(scoreKey())
+            scoreFailed = false
+            updateElsewhere()
+            warmUp()
+            Task {
+                await refreshSpendingHome(currentWalletHome)
+            }
+            return spendingRevision
+        }
+    }
+
+    private func spendStore(_ engine: Engine) -> SpendStore {
+        SpendStore(files: purchases.files, engine: engine, unlocked: purchases.unlocked)
+    }
+
+    private func withSpendingReview<T>(_ draft: SpendingDraft,
+        _ body: (SpendingReview, Data?, SpendStore, SpendStore.Snapshot, Int) async throws -> T
+    ) async throws -> T {
+        let at = draft.revision
+        let engine = try await purchaseEngine()
+        return try await purchases.access { wallet in
+            try draft.check(at, current: spendingRevision)
+            let store = spendStore(engine)
+            let today = Day.text(.now)
+            let snapshot = try store.read()
+            let section = snapshot.saved.spending
+            let sources = (section?.sources ?? [:]).filter { spending[$0.key] == $0.value.amount }
+            var totals = section?.totals
+            #if DEBUG
+            if screenshotDetail == "logged" { totals = Self.loggedFixture() }
+            #endif
+            let review = SpendingReview(today: today, spending: draft.amounts, totals: totals,
+                                        evidence: sources, editedKeys: draft.editedKeys, copyOn: walletCopyOn)
+            return try await body(review, wallet, store, snapshot, at)
+        }
+    }
+
+    func reviewSpending(_ draft: SpendingDraft) async throws -> MySpending {
+        try await withSpendingReview(draft) { review, wallet, store, _, at in
+            let screen: MySpending = try await review.call("mySpending", engine: store.engine, wallet: wallet)
+            try draft.check(at, current: spendingRevision)
+            return screen
+        }
+    }
+
+    // MARK: Who pays?
+
+    @ObservationIgnored private var whoPaysText: (names: [String?], text: WhoPaysScreenText)?
+
+    // The sheet's words, with the kept partner's name and the sheet's
+    // friend's where they were given.
+    func whoPaysScreen(friend: String? = nil) async throws -> WhoPaysScreenText {
+        let names = [partner.name, friend]
+        if let whoPaysText, whoPaysText.names == names { return whoPaysText.text }
+        var fields: [String: Any] = [:]
+        if let name = partner.name { fields["partner"] = name }
+        if let friend { fields["friend"] = friend }
+        let text: WhoPaysScreenText = try await request("whoPaysScreen", fields)
+        whoPaysText = (names, text)
+        return text
+    }
+
+    // A Who pays? link's products, to show before they're used.
+    func whoPaysLink(_ fragment: String) async throws -> WhoPaysLinkPreview {
+        try await request("whoPaysLink", ["fragment": fragment])
+    }
+
+    // The kept partner, read again and checked against the card data in use.
+    func loadPartner() async {
+        await partner.load(validate: checkPartner)
+    }
+
+    func checkPartner(_ snapshot: PartnerSnapshot) async throws -> PartnerCheck {
+        try await request("whoPaysPartner", ["ids": snapshot.ids, "saved": snapshot.saved, "today": Day.text(.now)])
+    }
+
+    // Both on an ordinary answer: the same purchase, as asked there, for
+    // this phone's cards and the kept partner's. Nothing is recorded.
+    func whoPaysAnswer(_ query: String, partner: [String], kind: String?, kindFrom: String?, payment: String?,
+                       abroad: Bool, whole: Bool, amount: Double?) async throws -> WhoPaysComparison {
+        var fields: [String: Any] = [
+            "query": query, "otherCards": partner, "role": "saved", "today": Day.text(.now),
+            "abroad": abroad, "whole": whole,
+        ]
+        if let amount { fields["amount"] = amount }
+        if let kind { fields["kind"] = kind }
+        if let kindFrom { fields["kindFrom"] = kindFrom }
+        if let payment { fields["payment"] = payment }
+        if let name = self.partner.name { fields["name"] = name }
+        return try await request("whoPays", fields, wallet: true)
+    }
+
+    // The cards a Keep or Replace would keep, as rows to review.
+    func partnerRows(_ ids: [String]) async throws -> [CardRow] {
+        let check: PartnerCheck = try await request("whoPaysPartner", ["ids": ids, "saved": Day.text(.now)])
+        return check.cards ?? []
+    }
+
+    // Keeps a friend's list as Partner's cards, after the person confirmed
+    // it; false when it couldn't be saved, with the last list still kept.
+    func keepPartner(_ ids: [String], name: String? = nil) async -> Bool {
+        do {
+            try await partner.keep(ids, name: name, today: Day.text(.now), validate: checkPartner)
+        } catch {
+            return false
+        }
+        forgetAnswers()
+        return true
+    }
+
+    // Names the kept partner, or goes back to Partner; false when it
+    // couldn't be saved.
+    func renamePartner(_ name: String?) -> Bool {
+        do {
+            try partner.rename(name)
+        } catch {
+            return false
+        }
+        return true
+    }
+
+    // Deletes the kept list and its name; answers go back to the person's
+    // own cards.
+    func forgetPartner() -> Bool {
+        do {
+            try partner.forget()
+        } catch {
+            return false
+        }
+        forgetAnswers()
+        return true
+    }
+
+    // Plans' Who pays?: sharing this phone's cards first.
+    func openWhoPays() {
+        incoming = .whoPays(WhoPaysGuest(cards: [], share: true))
+    }
+
+    // The one URL the code and Send link both carry, for the cards ticked.
+    func whoPaysShare(_ ids: [String]) async throws -> WhoPaysShareLink {
+        try await request("whoPaysShare", ["ids": ids])
+    }
+
+    // One comparison from what the sheet shows now: the purchase, an amount
+    // or none, this phone's cards (or the sheet's own picks) and the other
+    // side's. Nothing here is saved or recorded.
+    func whoPays(query: String, amount: Double?, guest: WhoPaysGuest) async throws -> WhoPaysComparison {
+        var fields: [String: Any] = [
+            "query": query,
+            "otherCards": guest.cards,
+            "role": guest.role.rawValue,
+            "today": Day.text(.now),
+        ]
+        if let amount { fields["amount"] = amount }
+        if let local = guest.localCards { fields["localCards"] = local }
+        if let name = guest.role == .saved ? partner.name : guest.name { fields["name"] = name }
+        return try await request("whoPays", fields, wallet: guest.localCards == nil)
+    }
+
+    // The editor without the log's suggestions, when the log can't be read
+    // (locked, damaged or from a newer app): the amounts stay visible.
+    func spendingScreen(_ draft: SpendingDraft) async throws -> MySpending {
+        do {
+            return try await reviewSpending(draft)
+        } catch let failure as SpendFailure where failure != .conflict {
+            return try await request("mySpending", ["spending": draft.amounts])
+        }
+    }
+
+    // The saved amounts' own lines for a figure's explanation: none while
+    // every row is typical, which the figure already says.
+    func savedSpendingBasis() async -> SpendingBasis? {
+        guard !spending.isEmpty else { return nil }
+        return try? await currentSpendingBasis()
+    }
+
+    // How the saved amounts are worked out, for screens outside the editor.
+    func currentSpendingBasis(keys: [String]? = nil) async throws -> SpendingBasis {
+        try await spendingBasis(spendingDraft(), keys: keys)
+    }
+
+    #if DEBUG
+    // `my-spending:logged`: last month's 38 purchases, as the tests' fixture.
+    private static func loggedFixture() -> SpendFields? {
+        let calendar = Calendar.current
+        let now = Date.now
+        guard let last = calendar.date(byAdding: .month, value: -1, to: now),
+              let before = calendar.date(byAdding: .month, value: -2, to: now) else { return nil }
+        let month = String(Day.text(last).prefix(7))
+        let rows = [("grocery.supermarket", 20, 65000), ("dining", 13, 32500), ("gas", 5, 12500)].map { row in
+            let (kind, count, cents) = row
+            return "{\"month\":\"\(month)\",\"cardId\":\"amex-gold\",\"kind\":\"\(kind)\",\"count\":\(count),"
+                + "\"spentCents\":\(cents),\"earnedCents\":0,\"bestCents\":0,\"unavailable\":\(count),"
+                + "\"skipped\":{\"unknown\":\(count)},\"credits\":{},\"subscriptions\":[]}"
+        }
+        let json = "{\"version\":2,\"generation\":0,\"coverageStart\":\"\(Day.text(before).prefix(7))-12\","
+            + "\"migrationComplete\":true,\"clearedAtMs\":null,\"retentionMonth\":\"\(Day.text(now).prefix(7))\","
+            + "\"daily\":[{\"day\":\"\(month)-15\",\"cardId\":\"amex-gold\",\"count\":38,\"earnedCents\":0,\"unavailable\":38}],"
+            + "\"monthly\":[\(rows.joined(separator: ","))]}"
+        return try? JSONDecoder().decode(SpendFields.self, from: Data(json.utf8))
+    }
+    #endif
+
+    func applyLogged(_ draft: SpendingDraft, preview: SpendingPreview, selected: [String],
+                     expanded: Bool, policy: SpendingApplication.Policy? = nil) async throws -> SpendingApplication {
+        try await withSpendingReview(draft) { review, wallet, store, snapshot, at in
+            var request = review
+            request.selected = selected
+            request.revision = preview.revision
+            request.expanded = expanded
+            request.policy = policy
+            var result: SpendingApplication = try await request.call("applyLogged", engine: store.engine, wallet: wallet)
+            if request.today != Day.text(.now) {
+                request = SpendingReview(today: Day.text(.now), spending: request.spending, totals: request.totals,
+                                         evidence: request.evidence, editedKeys: request.editedKeys, copyOn: walletCopyOn,
+                                         selected: selected, revision: "")
+                result = try await request.call("applyLogged", engine: store.engine, wallet: wallet)
+            }
+            try draft.check(at, current: spendingRevision)
+            if result.status == .applied {
+                try purchases.validate(wallet)
+                try saveSpending(draft, amounts: result.overrides, sources: result.evidence, store: store, snapshot: snapshot)
+            }
+            return result
+        }
+    }
+
+    func spendingBasis(_ draft: SpendingDraft, keys: [String]? = nil) async throws -> SpendingBasis {
+        try await withSpendingReview(draft) { review, wallet, store, _, at in
+            var request = review
+            request.keys = keys
+            let basis: SpendingBasis = try await request.call("spendingBasis", engine: store.engine, wallet: wallet)
+            try draft.check(at, current: spendingRevision)
+            return basis
+        }
+    }
+
+    func clearLoggedTotals() async throws {
+        let engine = try await purchaseEngine()
+        try await purchases.access { _ in
+            let store = spendStore(engine)
+            let now = Date.now
+            let today = Day.text(now)
+            let snapshot = try await store.prepare(today: today)
+            _ = try purchases.pending(generation: snapshot.saved.generation)
+            let cleared = try await store.clear(over: snapshot, today: today, at: Int(now.timeIntervalSince1970 * 1000))
+            ApplePayLog.shared.publish(cleared.saved)
+            spendingEvidenceRevision += 1
+        }
+    }
+
+    #if DEBUG
+    private func checkSpendingEditor() async throws {
+        _ = try await mySpending(spending)
+        try restoreCopy(.init(spending: ["Dining": 100], bills: [], against: nil))
+        setSpending(["Dining": 125])
+        precondition(Self.loadSpending() == ["Dining": 125] && editorDraft == nil)
+        _ = try await mySpending(["Dining": 150])
+        let pending = editorDraft!
+        try restoreCopy(.init(spending: ["Dining": 175], bills: [], against: nil))
+        setSpending(pending.amounts)
+        setSpending(pending.amounts)
+        precondition(pending.saveFailed && pending.pending && spending == ["Dining": 175])
+        _ = try await mySpending(spending)
+        try restoreCopy(.init(spending: spending, bills: [], against: nil))
+        _ = try await mySpending(["Dining": 200])
+        setSpending(["Dining": 200])
+        precondition(spending == ["Dining": 200])
+        var transient: SpendingDraft? = spendingDraft()
+        editSpending(transient!, amounts: ["Dining": 225])
+        let debounce = transient!.debounce
+        transient = nil
+        await debounce?.value
+        precondition(Self.loadSpending() == ["Dining": 225])
+        let leaving = spendingDraft()
+        editSpending(leaving, amounts: ["Dining": 250])
+        flushSpending(leaving)
+        precondition(!leaving.pending && Self.loadSpending() == ["Dining": 250])
+        let invalid = spendingDraft()
+        invalid.edit(["Dining": .nan])
+        flushSpending(invalid)
+        precondition(invalid.saveFailed && Self.loadSpending() == spending && spending == ["Dining": 250])
+        // Written, then refused by the read-back: the old amounts come back.
+        failSpendingCheck = true
+        let unverified = spendingDraft()
+        unverified.edit(["Dining": 275])
+        flushSpending(unverified)
+        failSpendingCheck = false
+        precondition(unverified.saveFailed && unverified.pending)
+        precondition(Self.loadSpending() == ["Dining": 250] && spending == ["Dining": 250])
+        let retried = spendingDraft()
+        retried.edit(unverified.amounts)
+        flushSpending(retried)
+        precondition(!retried.saveFailed && spending == ["Dining": 275])
+        let leaving2 = spendingEditorDraft(holding: nil)
+        editSpending(leaving2, amounts: ["Dining": 300])
+        leaveSpending(leaving2)
+        precondition(Self.loadSpending() == ["Dining": 300] && editorDraft == nil)
+        let stale = spendingDraft()
+        stale.edit([:])
+        try restoreCopy(.init(spending: ["Dining": 325, "Groceries": 400], bills: [], against: nil))
+        flushSpending(stale)
+        precondition(stale.saveFailed)
+        let retry = retrySpending(stale)
+        precondition(!retry.saveFailed && spending == ["Groceries": 400])
+        var attempts = 0
+        await refreshSpendingHome {
+            attempts += 1
+            if attempts == 1 { throw SpendFailure.failed }
+            return try await currentWalletHome()
+        }
+        precondition(attempts == 2 && !walletHomeStale)
+        await refreshSpendingHome { throw SpendFailure.failed }
+        precondition(walletHomeStale)
+        await refreshSpendingHome(currentWalletHome)
+        precondition(!walletHomeStale)
+    }
+    #endif
+
+    private func currentEditorDraft() -> SpendingDraft {
+        if let draft = editorDraft, draft.pending || draft.base == spendingRevision { return draft }
+        let draft = spendingDraft()
+        editorDraft = draft
+        return draft
+    }
+
+    func setSpending(_ next: [String: Double]) {
+        // Disappearing repeats the debounced submission, even after a restore conflict.
+        guard next != submittedSpending else { return }
+        submittedSpending = next
+        defer { editorDraft = nil }
+        if let draft = editorDraft, !draft.pending, draft.base != spendingRevision, next == draft.amounts { return }
+        let draft = currentEditorDraft()
+        if next != draft.amounts { draft.edit(next, reset: next.isEmpty) }
+        flushSpending(draft)
+    }
+
+    // The screen's draft: the one it holds while that is current or has
+    // edits waiting, otherwise a fresh one from the saved amounts (after a
+    // restore or another save, an untouched draft would only conflict).
+    func spendingEditorDraft(holding held: SpendingDraft?) -> SpendingDraft {
+        if let held, held.pending || held.base == spendingRevision {
+            editorDraft = held
+            return held
+        }
+        let draft = spendingDraft()
+        editorDraft = draft
+        return draft
+    }
+
+    // Edits waiting when the screen closes are saved now, not after the pause.
+    func leaveSpending(_ draft: SpendingDraft) {
+        draft.debounce?.cancel()
+        flushSpending(draft)
+        if editorDraft === draft { editorDraft = nil }
+    }
+
+    func retrySpending(_ draft: SpendingDraft) -> SpendingDraft {
+        let next = spendingDraft()
+        var amounts = next.amounts
+        for key in draft.pendingKeys { amounts[key] = draft.amounts[key] }
+        if amounts != next.amounts { next.edit(amounts, reset: amounts.isEmpty) }
+        editorDraft = next
+        flushSpending(next)
+        return next
+    }
+
+    // Undo every row to the typical month; sources go with them.
+    func resetSpending(_ draft: SpendingDraft) {
+        editSpending(draft, amounts: [:], reset: true)
+        flushSpending(draft)
+    }
+
     func mySpending(_ amounts: [String: Double]) async throws -> MySpending {
-        try await request("mySpending", ["spending": amounts])
+        submittedSpending = nil
+        let draft = currentEditorDraft()
+        if amounts != draft.amounts { draft.edit(amounts, reset: amounts.isEmpty) }
+        return try await reviewSpending(draft)
     }
 
     // "Compared with" on every card's fee section: `cards` or `baseline`,
@@ -1365,10 +2023,13 @@ enum AppTab: Hashable {
     private static let feeAgainstChoices: Set<String> = ["cards", "baseline"]
 
     func setFeeAgainst(_ next: String) {
-        guard Self.feeAgainstChoices.contains(next), next != feeAgainst else { return }
-        feeAgainst = next
-        UserDefaults.standard.set(next, forKey: Self.feeAgainstKey)
-        walletCopyChanged()
+        purchases.editSettings { [weak self] in
+            guard let self else { return }
+            guard Self.feeAgainstChoices.contains(next), next != feeAgainst else { return }
+            feeAgainst = next
+            UserDefaults.standard.set(next, forKey: Self.feeAgainstKey)
+            walletCopyChanged()
+        }
     }
 
     private static func loadFeeAgainst() -> String? {
@@ -1626,23 +2287,57 @@ enum AppTab: Hashable {
 
     private func change(_ name: String, _ fields: [String: Any]) async -> String? {
         do {
-            let data = try await raw(name, fields, wallet: true)
-            guard let result = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
-                return "The engine's answer didn't make sense."
+            return try await purchases.access { before in
+                let sent = Sent(wallet: before, spending: spending)
+                let data = try await raw(name, fields, wallet: true, worker: false, sent: sent)
+                guard let result = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+                    return "The engine's answer didn't make sense."
+                }
+                if result["ok"] as? Bool != true {
+                    return result["error"] as? String ?? "That didn't work."
+                }
+                let after = try Self.resultWallet(result)
+                let published = try await purchases.saveEdit(after, over: before, engine: purchaseEngine())
+                if published { return nil }
+                walletCopyChanged()
+                try await refreshWallet()
+                return nil
             }
-            if result["ok"] as? Bool != true {
-                return result["error"] as? String ?? "That didn't work."
-            }
-            if let next = result["wallet"], !(next is NSNull) {
-                try wallet.save(JSONSerialization.data(withJSONObject: next, options: [.sortedKeys]))
-            } else {
-                try wallet.clear()
-            }
-            try await refreshWallet()
-            return nil
         } catch {
             return error.localizedDescription
         }
+    }
+
+    private static func resultWallet(_ result: [String: Any]) throws -> Data? {
+        guard let next = result["wallet"], !(next is NSNull) else { return nil }
+        return try JSONSerialization.data(withJSONObject: next, options: [.sortedKeys])
+    }
+
+    // Set when a spending save couldn't refresh My wallet twice running;
+    // the next time the app turns active tries again.
+    private(set) var walletHomeStale = false
+
+    private func refreshSpendingHome(_ load: () async throws -> WalletHome?) async {
+        do {
+            if let home = try await load() { walletHome = home }
+            walletHomeStale = false
+        } catch {
+            guard !Task.isCancelled else { return }
+            do {
+                if let home = try await load() { walletHome = home }
+                walletHomeStale = false
+            } catch {
+                walletHomeStale = true
+            }
+        }
+    }
+
+    private func currentWalletHome() async throws -> WalletHome? {
+        let at = spendingRevision
+        let sent = sending()
+        let data = try await raw("walletHome", ["trip": TripStore.shared.field], wallet: true, worker: false, sent: sent)
+        guard at == spendingRevision, sent.wallet == wallet.load() else { return nil }
+        return try JSONDecoder().decode(WalletHome.self, from: data)
     }
 
     private func refreshWallet() async throws {
@@ -1654,7 +2349,7 @@ enum AppTab: Hashable {
         }
         walletCards = listed.cards
         walletProblems = listed.problems
-        walletHome = try await request("walletHome", ["trip": TripStore.shared.field], wallet: true)
+        if let home = try await currentWalletHome() { walletHome = home }
         CardChanges.remember(wallet: wallet.load())
         revision += 1
         forgetAnswers()
@@ -1688,7 +2383,10 @@ enum AppTab: Hashable {
                 copyAgain = false
                 let launch = !copySaved
                 copySaved = false
-                await writeCopy(launch: launch)
+                try? await purchases.access { before in
+                    guard WalletCopy.active, WalletCopy.settled else { return }
+                    await writeCopy(launch: launch, before: before)
+                }
             }
             copying = nil
         }
@@ -1696,18 +2394,20 @@ enum AppTab: Hashable {
 
     private func copyFields() -> [String: Any] {
         var fields: [String: Any] = [
-            "bills": billPicks.map { ["key": $0.key, "monthly": $0.monthly.map { $0 as Any } ?? NSNull()] },
+            "bills": billSelections.committed.map { ["key": $0.key, "monthly": $0.monthly.map { $0 as Any } ?? NSNull()] },
         ]
         if let feeAgainst { fields["against"] = feeAgainst }
         return fields
     }
 
-    private func writeCopy(launch: Bool) async {
+    private func writeCopy(launch: Bool, before: Data?) async {
+        let settings = copySettings
         var fields = copyFields()
         fields["launch"] = launch
         if let current = WalletCopy.read() { fields["current"] = current }
         if let last = WalletCopy.wrote { fields["last"] = last }
-        guard let data = try? await raw("walletCopy", fields, wallet: true),
+        guard let data = try? await raw("walletCopy", fields, wallet: true, worker: false, sent: Sent(wallet: before, spending: settings.spending)),
+              WalletCopy.active, WalletCopy.settled, settings == copySettings, (try? purchases.validate(before)) != nil,
               let result = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let key = result["key"] as? String
         else { return }
@@ -1781,41 +2481,51 @@ enum AppTab: Hashable {
         return try await request("restoreOffer", ["copy": copy, "wallet": wallet])
     }
 
-    // Restore my wallet, Add N cards or Replace my wallet: the copy's wallet,
-    // My spending, Bills and "Compared with", saved as the engine says.
+    private var copySettings: PurchaseCommit.Settings {
+        .init(spending: spending, bills: billSelections.committed, against: feeAgainst)
+    }
+
+    private func restoreCopy(_ settings: PurchaseCommit.Settings) throws {
+        let amounts = try JSONEncoder().encode(settings.spending)
+        let bills = try JSONEncoder().encode(settings.bills)
+        let defaults = UserDefaults.standard
+        defaults.set(amounts, forKey: Self.spendingKey)
+        defaults.set(bills, forKey: Self.billPicksKey)
+        defaults.set(settings.against, forKey: Self.feeAgainstKey)
+        guard Self.loadSpending() == settings.spending, Self.loadBillPicks() == settings.bills,
+              Self.loadFeeAgainst() == settings.against else { throw SpendFailure.failed }
+        WalletCopy.settled = true
+        defaults.set(true, forKey: Self.welcomedKey)
+        guard defaults.synchronize() else { throw SpendFailure.failed }
+        spending = settings.spending
+        spendingRevision += 1
+        billSelections.committed = settings.bills
+        feeAgainst = settings.against
+        walletCopyChanged()
+    }
+
     func restoreCopy(_ copy: String, mode: String) async -> String? {
-        var fields = copyFields()
-        fields["copy"] = copy
-        fields["mode"] = mode
         do {
-            let data = try await raw("applyRestore", fields, wallet: true)
-            guard let result = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
-                return "The engine's answer didn't make sense."
+            let engine = try await purchaseEngine()
+            _ = try await purchases.change(engine: engine, today: Day.text(.now)) { draft in
+                let before = copySettings
+                var fields = copyFields()
+                fields["copy"] = copy
+                fields["mode"] = mode
+                let sent = Sent(wallet: draft.wallet, spending: before.spending)
+                let data = try await raw("applyRestore", fields, wallet: true, worker: false, sent: sent)
+                guard let result = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+                    throw Engine.Failure.script("The engine's answer didn't make sense.")
+                }
+                guard result["ok"] as? Bool == true, let amounts = result["spending"] as? [String: Double],
+                      let bills = result["bills"] else {
+                    throw Engine.Failure.script(result["error"] as? String ?? "That didn't work.")
+                }
+                let picks = try JSONDecoder().decode([BillPick].self, from: JSONSerialization.data(withJSONObject: bills))
+                let after = PurchaseCommit.Settings(spending: amounts, bills: picks, against: result["against"] as? String ?? before.against)
+                draft.restore = .init(before: before, after: after)
+                draft.wallet = try Self.resultWallet(result)
             }
-            guard result["ok"] as? Bool == true else {
-                return result["error"] as? String ?? "That didn't work."
-            }
-            if let amounts = result["spending"] as? [String: Double], amounts != spending {
-                spending = amounts
-                Self.save(amounts, Self.spendingKey)
-            }
-            if let bills = result["bills"],
-               let json = try? JSONSerialization.data(withJSONObject: bills),
-               let picks = try? JSONDecoder().decode([BillPick].self, from: json) {
-                setBillPicks(picks)
-            }
-            if let against = result["against"] as? String { setFeeAgainst(against) }
-            if let next = result["wallet"], !(next is NSNull) {
-                try wallet.save(JSONSerialization.data(withJSONObject: next, options: [.sortedKeys]))
-            } else {
-                try wallet.clear()
-            }
-            // Only now: until then the copy is never written over, so an
-            // answer that fails or is cut short is asked again.
-            WalletCopy.settled = true
-            UserDefaults.standard.set(true, forKey: Self.welcomedKey)
-            walletCopyChanged()
-            try await refreshWallet()
             if mode == "replace" && scoreStale {
                 ScoreHistory.shared.walletReplaced()
                 show(nil, for: nil)
@@ -1832,11 +2542,18 @@ enum AppTab: Hashable {
     // over the copy first. An empty phone that hasn't been welcomed gets
     // the welcome next.
     func keepWithoutCopy() async {
-        guard let data = try? await raw("walletCopy", copyFields(), wallet: true),
-              let key = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["key"] as? String
-        else { return }
-        WalletCopy.wrote = key
-        WalletCopy.settled = true
+        do {
+            try await purchases.access { before in
+                let settings = copySettings
+                let sent = Sent(wallet: before, spending: settings.spending)
+                let data = try await raw("walletCopy", copyFields(), wallet: true, worker: false, sent: sent)
+                guard let key = (try JSONSerialization.jsonObject(with: data) as? [String: Any])?["key"] as? String,
+                      settings == copySettings else { throw SpendFailure.conflict }
+                try purchases.validate(before)
+                WalletCopy.wrote = key
+                WalletCopy.settled = true
+            }
+        } catch { return }
         guard !hasCards, !UserDefaults.standard.bool(forKey: Self.welcomedKey) else { return }
         try? await Task.sleep(for: .milliseconds(600))
         if incoming == nil && !addingCards { showingWelcome = true }
@@ -1844,8 +2561,12 @@ enum AppTab: Hashable {
 
     // The switch in Wallet settings. Off deletes the copy from iCloud.
     func setWalletCopy(_ on: Bool) async {
-        WalletCopy.setOn(on)
-        walletCopyOn = on
+        do {
+            try await purchases.access { _ in
+                WalletCopy.setOn(on)
+                walletCopyOn = on
+            }
+        } catch { return }
         guard on else { return }
         WalletCopy.start()
         if WalletCopy.settled { walletCopyChanged() } else { await lookForCopy() }
@@ -2031,8 +2752,9 @@ enum AppTab: Hashable {
 
     // MARK: earnrate.dev links
 
-    // A store's or card's page opens its screen; a sent sheet or moved
-    // cards open a sheet that adds nothing until it's tapped. Any other
+    // A store's, card's or protection guide's page opens its screen; a sent
+    // sheet or moved cards open a sheet that adds nothing until it's
+    // tapped. Any other
     // page opens in the app's web view, never UIApplication.open: iOS
     // sends an app's own universal links to Safari.
     private func openWeb(_ url: URL, route tap: Int, card: String? = nil) async {
@@ -2053,6 +2775,10 @@ enum AppTab: Hashable {
             storePath = [.answer(query)]
         case "card":
             if let id = route.id { go(.card(id)) }
+        case "protection":
+            guard let id = route.id else { return }
+            tab = .wallet
+            setWalletPath([.protection(id)])
         case "cards":
             tab = .cards
             cardsPath = []
@@ -2069,6 +2795,10 @@ enum AppTab: Hashable {
             await afterSheetsClose()
             guard routes == tap else { return }
             incoming = route.kind == "sheet" ? .sheet(route.fragment ?? "") : .move(route.fragment ?? "")
+        case "who-pays":
+            await afterSheetsClose()
+            guard routes == tap else { return }
+            incoming = .whoPays(WhoPaysGuest(cards: [], fragment: route.fragment ?? ""))
         default:
             await afterSheetsClose()
             guard routes == tap else { return }
@@ -2271,8 +3001,13 @@ enum AppTab: Hashable {
     // before the await so a second wake starts nothing; refreshWallet ends
     // in updateElsewhere, so don't call it again after a refresh that worked.
     func refreshElsewhereIfNewDay() {
+        if isReady, walletHomeStale {
+            Task { await refreshSpendingHome(currentWalletHome) }
+        }
         guard isReady, elsewhereDay != Day.text(.now) else { return }
         elsewhereDay = Day.text(.now)
+        spendingEvidenceRevision += 1
+        Task { await ApplePayLog.shared.process() }
         TripStore.shared.dropIfOver()
         AbroadMode.shared.followTrip()
         Task {
@@ -2480,20 +3215,29 @@ struct ScoreFile: Codable {
 // The wallet as one JSON file in Application Support, in the engine's own
 // wallet format, written whole and atomically.
 struct WalletFile {
-    private var url: URL {
-        URL.applicationSupportDirectory.appending(path: "wallet.json")
+    var directory: URL = .applicationSupportDirectory
+    private var url: URL { directory.appending(path: "wallet.json") }
+
+    func load() -> Data? { try? Data(contentsOf: url) }
+
+    func read() throws -> Data? {
+        let data: Data
+        do {
+            data = try Data(contentsOf: url)
+        } catch CocoaError.fileReadNoSuchFile {
+            return nil
+        } catch CocoaError.fileReadNoPermission {
+            throw SpendFailure.locked
+        } catch {
+            throw SpendFailure.failed
+        }
+        guard (try? JSONSerialization.jsonObject(with: data)) is [String: Any] else { throw SpendFailure.corrupt }
+        return data
     }
 
-    func load() -> Data? {
-        try? Data(contentsOf: url)
-    }
-
-    // Each save and clear is mirrored to the copy in iCloud afterwards,
-    // never waited for (`AppModel.walletCopyChanged`).
     func save(_ data: Data) throws {
-        try FileManager.default.createDirectory(at: URL.applicationSupportDirectory, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         try data.write(to: url, options: [.atomic, .completeFileProtection])
-        AppModel.shared.walletCopyChanged()
     }
 
     func clear() throws {
@@ -2502,6 +3246,5 @@ struct WalletFile {
         } catch CocoaError.fileNoSuchFile {
             // Already gone.
         }
-        AppModel.shared.walletCopyChanged()
     }
 }

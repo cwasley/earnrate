@@ -1,4 +1,10 @@
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { deflateSync } from 'node:zlib'
@@ -11,6 +17,7 @@ import {
   knownScreen,
   missingIntents,
   PHONES,
+  writeWallet,
 } from '../scripts/ios-sim.ts'
 
 function png(
@@ -122,6 +129,23 @@ test('a build without App Intents metadata in the app or the widget is caught', 
     expect(missingIntents(app)).toEqual([])
     rmSync(widgets, { recursive: true })
     expect(missingIntents(app)).toEqual(['earnrateWidgets.appex'])
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('smoke launches clear the previous partner even with an empty wallet', () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'ios-sim-partner-'))
+  const file = path.join(dir, 'partner.json')
+  try {
+    writeFileSync(file, 'kept')
+    writeWallet(dir, null, false)
+    expect(existsSync(file)).toBe(true)
+    writeWallet(dir, null, true)
+    expect(existsSync(file)).toBe(false)
+    expect(knownScreen('who-pays-keep')?.args).toBeUndefined()
+    for (const name of ['who-pays-replace', 'who-pays-partner', 'answer-both'])
+      expect(knownScreen(name)?.args).toContain('-EarnratePartner')
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }

@@ -881,9 +881,16 @@ const ExploreEntrySchema = RankedCardSchema.extend({
     }),
   ),
   needsMembership: z.string().nullable(),
+  activationClosed: z
+    .boolean()
+    .optional()
+    .describe(
+      'Its rate needs an activation whose deadline has passed, so it ranks after every card anyone can still use.',
+    ),
 })
 
 export const ExplorationSchema = z.object({
+  filtered: z.boolean().optional(),
   merchant: MerchantResolutionSchema,
   // About this kind of purchase; shown before the ranking.
   categoryNote: z.string().nullable(),

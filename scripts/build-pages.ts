@@ -112,7 +112,12 @@ import {
   cardIndexName,
   cardsIndexLead,
 } from '../src/engine/card-search.ts'
-import { changeDates, entryDates, latest } from './lastmod.ts'
+import {
+  abroadContentDate,
+  changeDates,
+  entryDates,
+  latest,
+} from './lastmod.ts'
 import { pageContext, type GeneratedPage } from './pages/context.ts'
 import { bonusRulesPage } from './pages/bonus-rules.ts'
 import { ABROAD_NAME, ABROAD_PATH, abroadPage } from './pages/abroad.ts'
@@ -163,7 +168,7 @@ import {
   fitDescription,
   fitSentences,
   fitTitle,
-  notifyTip,
+  appTip,
   SITE,
   slugify,
   yearFigureHtml,
@@ -221,6 +226,7 @@ const {
   shortName,
   feeLabel,
   requirementLines,
+  requirementClause,
   membershipName,
   issuerName,
 } = ctx
@@ -346,6 +352,28 @@ const rankingFor = (r: Exploration, card: Card) =>
     ? r.ranked
     : rankedForMember(r, card.requires_membership)
   ).filter((e) => !isUnverified(e))
+
+// "With no annual fee, 3 cards tie at 3%, including Capital One Savor
+// Rewards." when other no-fee cards earn what the first one does.
+function noFeeLine(
+  r: Exploration,
+  noFee: ExploreEntry,
+  name: (id: string) => string,
+  text: (s: string) => string,
+): string {
+  const rate = `${pct(noFee.effectiveReturnPct)}${text(viaSite(noFee))}`
+  const tied = r.ranked.filter(
+    (e) =>
+      !isUnverified(e) &&
+      e.annualFee === 0 &&
+      !cards.get(e.cardId)?.requires_membership &&
+      viaSite(e) === viaSite(noFee) &&
+      Math.abs(e.effectiveReturnPct - noFee.effectiveReturnPct) < EPSILON,
+  ).length
+  return tied > 1
+    ? `With no annual fee, ${String(tied)} cards tie at ${rate}, including ${name(noFee.cardId)}.`
+    : `With no annual fee, ${name(noFee.cardId)} earns ${rate}.`
+}
 
 const tiedIn = (list: ExploreEntry[]) => {
   const [top] = list
@@ -489,9 +517,9 @@ function ownCardLine(
   }
 }
 
-// What the list below doesn't say: how many cards tie, how the store
-// codes, its own cards, and the best card with no fee or with a membership.
-// The top card, its rate and its conditions are the list's first row.
+// The top card or how many tie, then what the list below doesn't say: how
+// the store codes, its own cards, and the best card with no fee or with a
+// membership.
 function answer(page: Page, r: Exploration, shown: ExploreEntry[]): string {
   if (r.categoryNote !== null) {
     const cards = categoryCards(catalog, r.merchant.category).map(
@@ -510,12 +538,28 @@ function answer(page: Page, r: Exploration, shown: ExploreEntry[]): string {
   const credit = r.credits[0]
   const own = ownCardLine(page, r, shown)
   const parts: string[] = []
+  const needs =
+    page.merchant === null && tied.length === 1
+      ? requirementClause(
+          top.cardId,
+          top.requirements,
+          untilShort(top),
+          page.phrase,
+        )
+      : ''
   if (tied.length > 1)
     parts.push(tieText(tied, `${where}${credit ? ' by rate' : ''}`))
-  else if (page.merchant !== null)
+  else
     parts.push(
-      `<strong>${esc(shortName(top.cardId))}</strong> earns the most ${where}${credit ? ' by rate' : ''}: ${pct(top.effectiveReturnPct)}${esc(viaSite(top))}.`,
+      `<strong>${esc(shortName(top.cardId))}</strong> earns the most ${where}${credit ? ' by rate' : ''}: ${pct(top.effectiveReturnPct)}${esc(viaSite(top))}${esc(needs ?? '')}.`,
     )
+  if (needs === null)
+    for (const line of requirementLines(
+      top.cardId,
+      top.requirements,
+      untilShort(top),
+    ))
+      parts.push(`${esc(line)}.`)
   if (codes !== '') parts.push(codes)
   if (own) parts.push(own.html)
   const noFee = shown.find(
@@ -523,7 +567,12 @@ function answer(page: Page, r: Exploration, shown: ExploreEntry[]): string {
   )
   if (noFee && noFee !== top && !tied.includes(noFee))
     parts.push(
-      `With no annual fee, <strong>${esc(shortName(noFee.cardId))}</strong> earns ${pct(noFee.effectiveReturnPct)}${esc(viaSite(noFee))}.`,
+      noFeeLine(
+        r,
+        noFee,
+        (id) => `<strong>${esc(shortName(id))}</strong>`,
+        esc,
+      ),
     )
   const membership = shown
     .flatMap((e) => e.withMembership.map((m) => ({ entry: e, ...m })))
@@ -993,9 +1042,7 @@ function renderPage(page: Page, all: Page[], r: Exploration): string {
               ].filter((c) => c !== '.'),
           top.through && r.notes?.[0] ? [r.notes[0]] : [],
           noFee && noFee !== top && !tied.includes(noFee)
-            ? [
-                `With no annual fee, ${shortName(noFee.cardId)} earns ${pct(noFee.effectiveReturnPct)}${viaSite(noFee)}.`,
-              ]
+            ? [noFeeLine(r, noFee, shortName, (s) => s)]
             : [],
           ["Each rate is quoted from the bank's terms."],
         ],
@@ -1029,7 +1076,7 @@ function renderPage(page: Page, all: Page[], r: Exploration): string {
           when: ['none'],
           html: button(
             appLink,
-            `Add my cards to see which to use ${page.merchant === null ? 'for these' : 'here'}`,
+            `Add my cards to see which to use${page.merchant === null ? '' : ' here'}`,
           ),
         },
         {
@@ -1220,14 +1267,25 @@ function ruleRow(
   // streaming services"), with every store named in the fine print.
   const every = ruleWhat(card, rule)
   const title = capitalize(shortRuleWhat(catalog, rule, card))
-  return `<li><div><span class="row-head"><strong>${esc(title)}</strong> <span class="rate">${esc(bareRate(rule.rate, card.currency))}</span></span>${rule.note && short ? `<span class="muted row-note">${esc(rule.note)}</span>` : ''}${lines.length > 0 ? `<ul>${lines.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>` : ''}${finePrint(
-    [
+  const rate = bareRate(rule.rate, card.currency)
+  return {
+    html: `<li><div><span class="row-head"><strong>${esc(title)}</strong> <span class="rate">${esc(rate)}</span></span>${rule.note && short ? `<span class="muted row-note">${esc(rule.note)}</span>` : ''}${lines.length > 0 ? `<ul>${lines.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>` : ''}</div></li>`,
+    fine: rowFine(`${title} ${rate}`, [
       title === every ? '' : `<p class="muted">${esc(every)}.</p>`,
       rule.note && !short ? `<p class="muted">${esc(rule.note)}</p>` : '',
       excluded ? `<p class="muted">${esc(excluded)}.</p>` : '',
       ...(rule.ids ?? [rule.id]).map((id) => evidenceFor(card, id)),
-    ],
-  )}</div></li>`
+    ]),
+  }
+}
+
+// One row's part of its section's single fine print: its title, then its
+// notes and quotes.
+function rowFine(title: string, parts: string[]): string {
+  const shown = parts.filter((p) => p !== '')
+  return shown.length === 0
+    ? ''
+    : `<div class="fine-row"><p><strong>${esc(title)}</strong></p>${shown.join('')}</div>`
 }
 
 // A rotating card's quarters each get a heading that says the dates, the
@@ -1256,14 +1314,24 @@ function rulesList(card: Card): string {
       quarters.set(key, [...(quarters.get(key) ?? []), rule])
     } else lasting.push(rule)
   }
-  const base = `<li><div><span class="row-head"><strong>Everything else</strong> <span class="rate">${esc(bareRate(card.base_rate, card.currency))}</span></span>${finePrint([evidenceFor(card, 'base_rate')])}</div></li>`
+  const baseRate = bareRate(card.base_rate, card.currency)
+  const base = {
+    html: `<li><div><span class="row-head"><strong>Everything else</strong> <span class="rate">${esc(baseRate)}</span></span></div></li>`,
+    fine: rowFine(`Everything else ${baseRate}`, [
+      evidenceFor(card, 'base_rate'),
+    ]),
+  }
   // A rate that needs a membership sits right above the card's own rate it
   // improves, as in answers' rate lists.
-  const list = (rules: Card['rules'], omit: RuleOmit, extra = '') => {
+  const list = (
+    rules: Card['rules'],
+    omit: RuleOmit,
+    extra: { html: string; fine: string } | null = null,
+  ) => {
     const row = (r: MergedRule) => ({
       rate: r.rate,
       rules: [r],
-      html: ruleRow(card, r, omit),
+      ...ruleRow(card, r, omit),
     })
     const own = [
       ...byRate(
@@ -1272,9 +1340,9 @@ function rulesList(card: Card): string {
           rules.filter((r) => r.requires?.membership === undefined),
         ),
       ).map(row),
-      ...(extra === ''
+      ...(extra === null
         ? []
-        : [{ rate: card.base_rate, rules: [] as Rule[], html: extra }]),
+        : [{ rate: card.base_rate, rules: [] as Rule[], ...extra }]),
     ]
     const members = byRate(
       mergeSiteRules(
@@ -1282,9 +1350,8 @@ function rulesList(card: Card): string {
         rules.filter((r) => r.requires?.membership !== undefined),
       ),
     ).map(row)
-    return `<ol class="cards rules">${pairMemberRates(own, members)
-      .map((r) => r.html)
-      .join('')}</ol>`
+    const rows = pairMemberRates(own, members)
+    return `<ol class="cards rules">${rows.map((r) => r.html).join('')}</ol>${finePrint(rows.map((r) => r.fine))}`
   }
   if (!rotating || quarters.size === 0) return list(lasting, {}, base)
   const issuer = issuerName(card.issuer)
@@ -1344,8 +1411,15 @@ function milestonesText(card: Card): string {
 function creditsText(card: Card): string {
   if (card.credits.length === 0) return ''
   const items = card.credits.map((c) => {
-    return `<li><strong>${esc(capitalize(creditSummary(catalog, card, c)))}</strong>${c.enroll ? ` (${esc(setUpFirst(creditSetup(catalog, card.id, c.id)))})` : ''}${noteAndQuote(card, c.id, c.note)}</li>`
+    const short = shortNote(c.note)
+    return `<li><strong>${esc(capitalize(creditSummary(catalog, card, c)))}</strong>${c.enroll ? ` (${esc(setUpFirst(creditSetup(catalog, card.id, c.id)))})` : ''}${c.note && short ? `<br /><span class="muted">${esc(c.note)}</span>` : ''}</li>`
   })
+  const fine = card.credits.map((c) =>
+    rowFine(capitalize(creditName(catalog, c)), [
+      c.note && !shortNote(c.note) ? `<p class="muted">${esc(c.note)}</p>` : '',
+      evidenceFor(card, c.id),
+    ]),
+  )
   const checkout = card.credits.some(
     (c) => checkoutOf(catalog, card.id, c.id) !== undefined,
   )
@@ -1372,7 +1446,7 @@ function creditsText(card: Card): string {
             ? ''
             : ` earnrate can't tell which purchases the ${names} ${one ? `credit covers, so ${counted}; say in your wallet whether you use it.` : `credits cover, so ${counted}; say in your wallet which you use.`}`
         }`
-  return `<h2>${checkout ? 'Credits' : 'Statement credits'}</h2><p>${esc(wholeDollars(year))} a year in credits, if you use them all.</p><ul>${items.join('')}</ul>${finePrint([`<p>${esc(counting)}</p>`], 'How earnrate counts them')}${yearEndLine?.credits ? yearEndLine.html : ''}`
+  return `<h2>${checkout ? 'Credits' : 'Statement credits'}</h2><p>${esc(wholeDollars(year))} a year in credits, if you use them all.</p><ul>${items.join('')}</ul>${finePrint(fine)}${finePrint([`<p>${esc(counting)}</p>`], 'How earnrate counts them')}${yearEndLine?.credits ? yearEndLine.html : ''}`
 }
 
 // Memberships the card includes at a store (DashPass): no dollar value, so
@@ -1506,13 +1580,13 @@ function foreignFeeSection(card: Card): string {
 }
 
 // A card page's line under its name: issuer and kind, then when it was last
-// checked; after a source check, how it was checked and its full review are
-// behind a tap.
+// checked; after a source check, how and where it was checked and its full
+// review are behind a tap.
 function checkedHead(card: Card, lead: string): string {
-  const line = `${lead} · ${ctx.checkedLine(card)}`
-  return ctx.cardChecked(card).by === 'review'
-    ? `<p class="updated">${esc(line)}</p>`
-    : `<details class="updated checked-on"><summary>${esc(line)}</summary><p>${esc(ctx.checkedDetail(card))}</p></details>`
+  const checked = ctx.cardChecked(card)
+  return checked.by === 'review'
+    ? `<p class="updated">${esc(`${lead} · ${ctx.checkedLine(card)}`)}</p>`
+    : `<details class="updated checked-on"><summary>${esc(`${lead} · Checked ${shortDate(checked.day)}`)}</summary><p>${esc(ctx.checkedDetail(card))}</p></details>`
 }
 
 function offerText(card: Card): string {
@@ -1521,9 +1595,7 @@ function offerText(card: Card): string {
   if (!o || !inEffect(o, today)) return history
   const offer = `${esc(offerTerms(o, currencyName(catalog, card.currency)))}${o.valid_to ? `, through ${esc(shortDate(o.valid_to))}` : ''}, ${esc(ctx.offerSeen(card))}.`
   // Who can get it is fine print: the offer line says what it is.
-  const tip = notifyTip(
-    "Safari's Notify Me (in the page menu) can tell you when this offer changes.",
-  )
+  const tip = appTip('can tell you when this offer goes up.')
   const again = `<p><b>Can you get it again?</b> ${esc(repeatRuleText(catalog, card))} <a href="/bonus-rules">Every card's rule</a></p>${o.repeat ? finePrint([evidenceFor(card, 'repeat')], "The bank's words") : ''}<p><a href="${WELCOME_OFFERS}">Every card's welcome offer, ranked</a></p>`
   return `<h2>Public welcome offer</h2><p>${offer} ${esc(OFFERS_MAY_DIFFER)}</p>${tip}${again}${o.note ? finePrint([`<p>${esc(o.note)}</p>`], 'Who can get it') : ''}${history}`
 }
@@ -2004,9 +2076,14 @@ function renderCard(
   const headline = inOrder(clauses.map((c) => c.text))
   const firstClause = clauses[0]?.text ?? headline
   const closed = card.applications_closed !== undefined && !card.only_at
-  const transferred = currency?.range
-    ? `; transferred to airlines or hotels, up to about ${String(currency.range[1])}¢`
-    : ''
+  // The figure Where it ranks switches to, where there is one.
+  const transferCents = TRANSFER_VALUES[card.currency]
+  const transferred =
+    transferCents !== undefined
+      ? `; transferred to airlines or hotels, about ${num(transferCents)}¢`
+      : currency?.range
+        ? `; transferred to airlines or hotels, up to about ${String(currency.range[1])}¢`
+        : ''
   const pointValue =
     currency && card.currency !== 'cash'
       ? `${String(currency.value_cents)}¢ each as earnrate counts them${transferred}`
@@ -2161,6 +2238,7 @@ function renderCard(
       <p class="answer">${esc(theName(name))} earns <strong>${esc(headline)}</strong>. ${esc(feeSentence)}${closed ? ` ${esc(issuer)} stopped taking applications for it on ${esc(shortDate(card.applications_closed ?? ''))}; cardholders keep earning.` : ''}${card.only_at ? ` It works only at ${esc(listed(card.only_at.map((id) => merchantName(id) ?? words(id))))}.` : ''}</p>
       <dl class="facts">${facts.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
       ${cardActions(card)}
+      ${feeWorthSection(ctx, card)}
       ${closed ? '' : rankSection(card, all, byPage, transferByPage)}
       <h2>Earning rates</h2>
       ${rulesList(card)}
@@ -2168,7 +2246,6 @@ function renderCard(
       ${milestonesText(card)}
       ${rotates ? `<p>Its categories quarter by quarter, with deadlines: <a href="/quarterly/">this quarter's bonus categories</a>.</p>` : ''}
       ${yearEnd.get(card.id)?.credits === false ? (yearEnd.get(card.id)?.html ?? '') : ''}
-      ${feeWorthSection(ctx, card)}
       ${introRatesText(card)}
       ${creditsText(card)}
       ${perksSection(card)}
@@ -2258,7 +2335,7 @@ const images: OgImage[] = [
   {
     file: 'og/rate.jpg',
     color: '#9a5020',
-    kicker: 'Rate my wallet',
+    kicker: 'Your earnrate score',
     name: 'What your cards earn in a year',
     line: 'Next to one flat-rate card and the best two cards for the same spending',
   },
@@ -2317,14 +2394,11 @@ function compareAnswer(c: Comparison): string {
   const gap = Math.round(x.sim.net) - Math.round(y.sim.net)
   const n = (s: typeof x) => esc(shortName(s.card.id))
   // The verdict from the same figures as the tiles under it.
-  const sentence = (nets: [number, number], at: string) => {
-    const g = Math.round(nets[0]) - Math.round(nets[1])
-    const win = g >= 0 ? x : y
-    return g === 0
-      ? `At typical U.S. spending${at}, the ${n(x)} and the ${n(y)} come out even.`
-      : `At typical U.S. spending${at}, the <strong>${n(win)}</strong> nets ${wholeDollars(Math.abs(g))} a year more.`
-  }
-  const lead = sentence([x.sim.net, y.sim.net], '')
+  const verdict = (at: string) =>
+    gap === 0
+      ? `the ${n(x)} and the ${n(y)} come out even${at}`
+      : `the <strong>${n(gap > 0 ? x : y)}</strong> nets ${wholeDollars(Math.abs(gap))} a year more${at}`
+  const lead = `At typical U.S. spending, ${verdict('')}.`
   const tiles = (nets: [number, number]) => {
     const g = Math.round(nets[0]) - Math.round(nets[1])
     const costs = nets.some((v) => Math.round(v) < 0)
@@ -2359,12 +2433,21 @@ function compareAnswer(c: Comparison): string {
     defaults.length === 1
       ? `Points at ${num(defaults[0] ?? 1)}¢`
       : "Points at earnrate's defaults"
-  // Both sentences are in the page; the switch shows the one for its view.
-  const transferLead = sentence(
-    [t.a.net, t.b.net],
-    `, with points at ${num(t.cents)}¢`,
-  )
-  return `<div class="ranks"><div class="rank-view" data-view="default"><p class="answer">${lead}</p></div><div class="rank-view" data-view="transfer"><p class="answer">${transferLead}</p></div><div class="seg" role="radiogroup" aria-label="Count points at">${option('default', defaultLabel, true)}${option('transfer', `If you transfer (${num(t.cents)}¢)`, false)}</div><div class="rank-view" data-view="default">${atDefault}</div><div class="rank-view" data-view="transfer">${tiles([t.a.net, t.b.net])}<p class="muted">${esc(transferWords(c))}</p></div></div>`
+  // One headline with both point values; the switch moves only the tiles.
+  const at =
+    defaults.length === 1
+      ? ` with points at ${num(defaults[0] ?? 1)}¢`
+      : " at earnrate's point values"
+  const tg = Math.round(t.a.net) - Math.round(t.b.net)
+  const transferWin = tg >= 0 ? x : y
+  const transferClause =
+    tg === 0
+      ? 'they come out even'
+      : flips || gap === 0
+        ? `the <strong>${n(transferWin)}</strong> nets ${wholeDollars(Math.abs(tg))} more`
+        : `${wholeDollars(Math.abs(tg))} more`
+  const headline = `At typical U.S. spending, ${verdict(at)}; if you transfer (${num(t.cents)}¢), ${transferClause}.`
+  return `<p class="answer">${headline}</p><div class="ranks"><div class="seg" role="radiogroup" aria-label="Count points at">${option('default', defaultLabel, true)}${option('transfer', `If you transfer (${num(t.cents)}¢)`, false)}</div><div class="rank-view" data-view="default">${atDefault}</div><div class="rank-view" data-view="transfer">${tiles([t.a.net, t.b.net])}<p class="muted">${esc(transferWords(c))}</p></div></div>`
 }
 
 // "Points at 1¢ each, earnrate's default." Empty when both earn cash back.
@@ -2880,7 +2963,8 @@ function renderCompareIndex(pairs: ComparePair[]): string {
 // static pages their own source. A dated rule, credit or offer that
 // started or ended changes the pages on that day though no file did. Pages
 // show it as their "Updated" date too.
-const changed = changeDates(ROOT, ['data', 'site'], today)
+const abroadSource = 'scripts/pages/abroad.ts'
+const changed = changeDates(ROOT, ['data', 'site', abroadSource], today)
 function datedChange(card: Card): string {
   const dates = [
     ...card.rules,
@@ -3211,11 +3295,11 @@ await writeFile(
   }),
 )
 
-// The welcome-offer pages follow the card files whose offers or rankings
+// Ranking pages follow the card files whose offers or rankings
 // they show, and the store, category, currency, issuer and membership
 // entries those name.
 const offers = rankedOffers(catalog, today)
-const offersDate = (cardIds: string[], ids: string[]) =>
+const rankingDate = (cardIds: string[], ids: string[]) =>
   latest([
     ...cardIds.map((id) => changedOn(`data/cards/${id}.yaml`)),
     ...[
@@ -3243,7 +3327,7 @@ const generated: GeneratedPage[] = [
     ctx,
     offers,
     [...LIFE_EVENTS.map((e) => ({ path: eventPath(e), name: e.name }))],
-    offersDate(offerCardIds(offers), []),
+    rankingDate(offerCardIds(offers), []),
   ),
   ...LIFE_EVENTS.map((e) =>
     lifeEventPage(
@@ -3254,10 +3338,10 @@ const generated: GeneratedPage[] = [
       e.taxes
         ? (cardIds, ids) =>
             latest([
-              offersDate(cardIds, ids),
+              rankingDate(cardIds, ids),
               filesDate(['data/tax-payments.yaml']),
             ])
-        : offersDate,
+        : rankingDate,
       taxPayments,
     ),
   ),
@@ -3285,9 +3369,15 @@ const generated: GeneratedPage[] = [
   ),
   changesPage(ctx, releases),
   ...yearEndPages(ctx, filesDate),
-  abroadPage(
-    ctx,
-    filesDate(catalog.cards.map((c) => `data/cards/${c.id}.yaml`)),
+  abroadPage(ctx, (entries) =>
+    latest([
+      changed(abroadSource),
+      abroadContentDate(ROOT, today),
+      rankingDate(
+        catalog.cards.map((c) => c.id),
+        entries,
+      ),
+    ]),
   ),
 ]
 for (const page of generated) {

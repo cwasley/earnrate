@@ -21,7 +21,11 @@ import {
   type SimulateOptions,
 } from '../src/engine/simulate.ts'
 import { walletFromCards } from '../src/engine/transient.ts'
-import { formatCatalogSimulation } from '../src/format/explore.ts'
+import { cardText } from '../src/format/card-text.ts'
+import {
+  formatCatalogSimulation,
+  formatExploration,
+} from '../src/format/explore.ts'
 import { CardSchema } from '../src/schema/card.ts'
 import type { Catalog } from '../src/schema/catalog.ts'
 import { WalletSchema } from '../src/schema/wallet.ts'
@@ -68,14 +72,105 @@ describe('best cards for a purchase', () => {
     expect(heavy[0]?.effectiveReturnPct).toBeCloseTo(6.8)
   })
 
-  test("a rotating category counts once it's activated, and says so", () => {
-    const flex = top({ category: 'grocery.supermarket' }).find(
-      (e) => e.cardId === 'chase-freedom-flex',
+  test.each([
+    ['Uber Eats', 7, 'q4-2026-dining'],
+    ['Joe & The Juice', 7, 'q4-2026-dining'],
+    ['Whole Foods', 5, 'q4-2026-grocery'],
+  ] as const)(
+    '%s keeps the conditional rate after activation closes, ranked after the cards anyone can use',
+    (merchant, rate, rule) => {
+      const id = 'chase-freedom-flex'
+      for (const date of ['2026-12-14', '2026-12-15', '2026-12-31']) {
+        const result = exploreCards(catalog, query({ merchant, date }), casual)
+        const at = result.ranked.findIndex((e) => e.cardId === id)
+        const flex = result.ranked[at]
+        if (!flex) throw new Error(id)
+        expect(flex.effectiveReturnPct).toBe(rate)
+        expect(flex.requirements.activation).toBe(rule)
+        const closed = date !== '2026-12-14'
+        expect(flex.activationClosed).toBe(closed)
+        const after = result.ranked.slice(at + 1)
+        if (closed) expect(after.every((e) => e.activationClosed)).toBe(true)
+        else
+          expect(
+            after.every(
+              (e) => e.effectiveReturnPct <= rate || e.activationClosed,
+            ),
+          ).toBe(true)
+        const line = closed
+          ? 'Activation closed Dec 14, 2026. Only if you activated'
+          : 'Requires activation with Chase by Dec 14, 2026'
+        expect(flex.conditions[0]).toBe(`${line}.`)
+        const text = formatExploration(result, catalog, false)
+        if (closed) expect(text).not.toContain('Freedom Flex')
+        else expect(text).toContain(`${line}.`)
+        expect(
+          cardText(catalog, () => date).requirementLines(
+            id,
+            flex.requirements,
+          )[0],
+        ).toBe(line)
+      }
+    },
+  )
+
+  test('a bonus with no activation deadline ranks where its rate puts it', () => {
+    const entries = top({ merchant: 'Lyft' })
+    const bilt = entries.find((e) => e.cardId === 'bilt-blue')
+    expect(bilt?.requirements.activation).not.toBeNull()
+    expect(bilt?.activationClosed).toBe(false)
+  })
+
+  test.each([
+    ['past purchase before the deadline', '2026-12-10', '2026-12-17', false],
+    ['past purchase after the deadline', '2026-12-16', '2026-12-17', true],
+    [
+      'future purchase while activation is open',
+      '2026-12-20',
+      '2026-12-10',
+      false,
+    ],
+    [
+      'future purchase after activation closes',
+      '2026-12-20',
+      '2026-12-17',
+      true,
+    ],
+    ['same-day purchase after the deadline', '2026-12-17', '2026-12-17', true],
+  ])('ranks activation for a %s', (_name, date, today, closed) => {
+    const entries = top(
+      { merchant: 'Joe & The Juice', date },
+      { ...casual, today },
     )
-    expect(flex?.effectiveReturnPct).toBe(5)
+    const flex = entries.find((e) => e.cardId === 'chase-freedom-flex')
+    expect(flex).toMatchObject({
+      activationClosed: closed,
+      matchedRule: 'q4-2026-dining',
+      requirements: { activation: 'q4-2026-dining' },
+      effectiveReturnPct: 7,
+    })
+    expect(entries[0] === flex).toBe(!closed)
     expect(flex?.conditions[0]).toBe(
-      'Activate its bonus with Chase first (free).',
+      closed
+        ? 'Activation closed Dec 14, 2026. Only if you activated.'
+        : 'Requires activation with Chase by Dec 14, 2026.',
     )
+  })
+
+  test('a future purchase names the whole activation window, even when asked before it opens', () => {
+    const entries = top({ merchant: 'Whole Foods', date: '2027-01-01' })
+    const flex = entries.find((e) => e.cardId === 'chase-freedom-flex')
+    expect(flex?.requirements.activation).toBe('q1-2027-grocery')
+    expect(flex?.conditions[0]).toBe(
+      'Requires activation with Chase between Dec 15, 2026 and Mar 14, 2027.',
+    )
+    expect(
+      entries.find((e) => e.cardId === 'discover-it-cash-back')?.conditions[0],
+    ).toContain('The 5% counts only from the day you activate.')
+    expect(
+      top({ merchant: 'Lyft' }).find((e) => e.cardId === 'bilt-blue')
+        ?.conditions[0],
+    ).toBe('Activate its bonus with Bilt first (free).')
   })
 
   test('a choice card is ranked with the pick that covers the purchase', () => {

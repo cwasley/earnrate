@@ -5,17 +5,20 @@ import { EPSILON } from '../../src/engine/compare.ts'
 import {
   ALL_PERSONAL_CARDS,
   exploreCards,
+  matchesFilters,
   type CardFilters,
   type ExploreEntry,
 } from '../../src/engine/explore.ts'
 import { membershipUpgradeText } from '../../src/engine/memberships.ts'
 import { ABROAD } from '../../src/engine/recommend.ts'
-import { ruleWhat } from '../../src/engine/rule-text.ts'
+import { ruleWhat, shortenedKind } from '../../src/engine/rule-text.ts'
 import {
   bareRate,
+  brandOnlyPlace,
   capitalize,
   costsBelowZero,
   listed,
+  LOCAL_CURRENCY,
   NETWORK_SHORT,
   pct,
   returnWords,
@@ -35,6 +38,7 @@ export const ABROAD_KINDS: { category: string; label: string }[] = [
   { category: 'dining', label: 'Dining' },
   { category: 'travel.hotels', label: 'Hotels' },
   { category: 'travel.flights', label: 'Flights' },
+  { category: 'travel.cruise', label: 'Cruises' },
   { category: 'transit', label: 'Transit' },
   { category: 'grocery', label: 'Groceries' },
   { category: 'gas', label: 'Gas' },
@@ -42,7 +46,10 @@ export const ABROAD_KINDS: { category: string; label: string }[] = [
 
 const SHOWN = 10
 
-export function abroadPage(ctx: PageContext, lastmod: string): GeneratedPage {
+export function abroadPage(
+  ctx: PageContext,
+  dateForEntries: (ids: string[]) => string,
+): GeneratedPage {
   const { catalog, shortName, issuerName, feeLabel, art } = ctx
   const card = (id: string) => ctx.cards.get(id)
   const explore = (category: string, filters: CardFilters) =>
@@ -175,49 +182,79 @@ export function abroadPage(ctx: PageContext, lastmod: string): GeneratedPage {
   }
   const home = geographic('us_only')
   const away = geographic('foreign_only')
-
-  const charging = allPersonal.ranked
-    .concat(allPersonal.membersOnly)
-    .filter((e) => card(e.cardId)?.foreign_transaction_fee !== 0)
-    .sort(
-      (a, b) =>
-        (card(b.cardId)?.foreign_transaction_fee ?? 0) -
-          (card(a.cardId)?.foreign_transaction_fee ?? 0) ||
-        b.effectiveReturnPct - a.effectiveReturnPct,
-    )
-  const feeCell = (e: ExploreEntry) => {
-    const fee = card(e.cardId)?.foreign_transaction_fee
-    return fee === null || fee === undefined ? 'Not on file' : pct(fee)
+  const entries = new Set(catalog.perks?.brand_only?.flatMap((b) => b.at))
+  for (const { rules } of [...home, ...away]) {
+    for (const { match, requires, what } of rules) {
+      if (requires?.membership) entries.add(requires.membership)
+      if (match.any || match.choice !== undefined || what !== undefined)
+        continue
+      for (const id of match.categories ?? []) entries.add(id)
+      const merchants = match.merchants ?? []
+      for (const id of merchants) entries.add(id)
+      const kind = shortenedKind(catalog, merchants)
+      if (kind) entries.add(kind)
+    }
   }
+  const lastmod = dateForEntries([...entries])
+
+  const personal = catalog.cards.filter((c) =>
+    matchesFilters(c, ALL_PERSONAL_CARDS),
+  )
+  const storeOnly = personal.filter((c) => c.only_at)
+  const usable = personal.filter((c) => !c.only_at)
+  const unknown = usable.filter((c) => c.foreign_transaction_fee === null)
+  const restricted = usable.flatMap((c) => {
+    const place = brandOnlyPlace(catalog, c.currency)
+    return place === null ? [] : [{ cardId: c.id, place, net: null }]
+  })
+  const freeRestricted = restricted.filter(
+    (e) => card(e.cardId)?.foreign_transaction_fee === 0,
+  )
+  const ranked = everyday.ranked.length + everyday.membersOnly.length
+  const free = ranked + freeRestricted.length
+  const charging = [
+    ...allPersonal.ranked.concat(allPersonal.membersOnly).map((e) => ({
+      cardId: e.cardId,
+      net: e.effectiveReturnPct,
+      place: null,
+    })),
+    ...restricted,
+  ]
+    .flatMap((e) => {
+      const fee = card(e.cardId)?.foreign_transaction_fee
+      return fee ? [{ ...e, fee }] : []
+    })
+    .sort(
+      (a, b) => b.fee - a.fee || (b.net ?? -Infinity) - (a.net ?? -Infinity),
+    )
+  const netCell = (e: (typeof charging)[number]) =>
+    e.net === null
+      ? `Rewards<br>usable only<br>at ${esc(e.place)}`
+      : costHtml(esc(capitalize(returnWords(e.net))), costsBelowZero(e.net))
   const feeTable = `<div class="table-box"><table class="compare fees-abroad">
           <thead><tr><th scope="col">Card</th><th scope="col">Fee</th><th scope="col">Nets abroad</th></tr></thead>
           <tbody>${charging
             .map(
               (e) =>
-                `<tr><th scope="row"><a href="/cards/${e.cardId}">${esc(shortName(e.cardId))}</a></th><td>${esc(feeCell(e))}</td><td>${costHtml(esc(capitalize(returnWords(e.effectiveReturnPct))), costsBelowZero(e.effectiveReturnPct))}</td></tr>`,
+                `<tr><th scope="row"><a href="/cards/${e.cardId}">${esc(shortName(e.cardId))}</a></th><td>${esc(pct(e.fee))}</td><td>${netCell(e)}</td></tr>`,
             )
             .join('')}</tbody>
         </table></div>`
-  const unknown = charging.filter(
-    (e) => card(e.cardId)?.foreign_transaction_fee === null,
-  )
-
-  // Store cards that work only at their store have no answer abroad, so
-  // they're in neither count.
-  const usable = new Set(
-    [...allPersonal.ranked, ...allPersonal.membersOnly].map((e) => e.cardId),
-  )
-  const storeOnly = catalog.cards.filter(
-    (c) =>
-      !c.business && c.applications_closed === undefined && !usable.has(c.id),
-  )
-  const free = everyday.ranked.length + everyday.membersOnly.length
-  const highestFee = Math.max(
-    0,
-    ...charging.map((e) => card(e.cardId)?.foreign_transaction_fee ?? 0),
-  )
+  const highestFee = charging[0]?.fee ?? 0
+  const restrictedNote =
+    freeRestricted.length === 0
+      ? ''
+      : `<p>The count of cards with no foreign fee includes ${esc(listed(freeRestricted.map((e) => shortName(e.cardId))))}. The rankings leave out rewards you can spend only at one brand.</p>`
+  const storeNote =
+    storeOnly.length === 0
+      ? ''
+      : `<p>Store cards excluded from both counts: ${esc(listed(storeOnly.map((c) => c.name)))}.</p>`
+  const unknownNote =
+    unknown.length === 0
+      ? ''
+      : `<p class="muted">Foreign fee not on file for ${esc(listed(unknown.map((c) => shortName(c.id))))}.</p>`
   const tiles = `<div class="vs-tiles">
-        <div class="ahead"><span class="tile-name">No foreign fee</span><span class="tile-num">${String(free)}<small> cards</small></span><span class="muted">${String(everyday.ranked.length)} for anyone${everyday.membersOnly.length === 0 ? '' : `, ${String(everyday.membersOnly.length)} with a membership`}</span></div>
+        <div class="ahead"><span class="tile-name">No foreign fee</span><span class="tile-num">${String(free)}<small> cards</small></span><span class="muted">${String(ranked)} ranked: ${String(everyday.ranked.length)} for anyone${everyday.membersOnly.length === 0 ? '' : `, ${String(everyday.membersOnly.length)} with a membership`}</span></div>
         <div><span class="tile-name">Charge a fee</span><span class="tile-num">${String(charging.length)}<small> cards</small></span><span class="muted">${highestFee > 0 ? `Up to ${esc(pct(highestFee))} of each purchase` : ''}</span></div>
       </div>`
   const title = fitTitle([
@@ -225,16 +262,17 @@ export function abroadPage(ctx: PageContext, lastmod: string): GeneratedPage {
     'Best credit cards to use abroad',
   ])
   const description = fitDescription([
-    `${String(free)} U.S. credit cards with no foreign transaction fee, ranked by what they earn outside the U.S., and the bonuses that pay only at home.`,
+    `${String(ranked)} U.S. credit cards with no foreign transaction fee, ranked by what they earn outside the U.S., and the bonuses that pay only at home.`,
     `U.S. credit cards with no foreign transaction fee, ranked by what they earn abroad.`,
   ])
   const body = `
       <h1>${esc(ABROAD_NAME)}</h1>
       <p class="updated">Updated ${esc(ctx.dayWords(lastmod))}</p>
       <p>Personal cards with no foreign transaction fee, ranked by what each earns abroad outside its bonus categories.</p>
+      <p>${esc(LOCAL_CURRENCY)}</p>
       ${tiles}
       ${ranking}
-      <details class="fine"><summary>How this is worked out</summary><p>From each bank's terms, on a purchase outside the U.S. that isn't in a bonus category. Points are counted at earnrate's default values. Each row names the card's network; earnrate has no data on where each network is taken abroad.</p>${storeOnly.length === 0 ? '' : `<p>Not counted: ${esc(listed(storeOnly.map((c) => shortName(c.id))))}, which work only at their own store.</p>`}</details>
+      <details class="fine"><summary>How this is worked out</summary><p>From each bank's terms, on a purchase outside the U.S. that isn't in a bonus category. Points are counted at earnrate's default values. Each row names the card's network; earnrate has no data on where each network is taken abroad.</p>${restrictedNote}${storeNote}</details>
       ${members}
       ${businessLine}
       <h2>Top three by kind of purchase</h2>
@@ -252,7 +290,8 @@ export function abroadPage(ctx: PageContext, lastmod: string): GeneratedPage {
       <ul>${away.map(({ card: c, rules }) => ruleLine(c, rules)).join('')}</ul>`
       }
       <h2>Cards that charge a foreign transaction fee</h2>
-      <details class="all-cats"><summary>All ${String(charging.length)}, with what each nets abroad</summary>${feeTable}<details class="fine"><summary>Fine print</summary><p>Abroad, earnrate takes the fee off what the card earns.${unknown.length > 0 ? ` Where the bank's pages don't state a fee, earnrate counts the usual 3% until they do.` : ''}</p></details></details>
+      <details class="all-cats"><summary>Fees and rewards for all ${String(charging.length)} cards</summary>${feeTable}<details class="fine"><summary>Fine print</summary><p>The net rate is what you earn after the fee. For rewards you can spend only at one brand, the table shows where you can spend them.</p></details></details>
+      ${unknownNote}
       <p>One store? Tick “${esc(ABROAD_LABEL)}” in the <a href="/#best">card comparison</a>.</p>`
   return {
     file: 'abroad.html',

@@ -1,8 +1,8 @@
 // earnrate.dev's addresses, and which of them the iPhone app opens itself.
 // The app's apple-app-site-association file (site/public/.well-known/)
-// sends it /best/<store or category>, /cards/<card>, /compare/<a>-vs-<b>,
-// /sheet#s=… and /move#…; appRoute reads those. Node-free, for the app's
-// engine.
+// sends it /best/<store or category> (or protection guide), /cards/<card>,
+// /compare/<a>-vs-<b>, /sheet#s=… and /move#…; appRoute reads those.
+// Node-free, for the app's engine.
 import { resolvePlace } from '../merchants/resolve.ts'
 import type { Catalog } from '../schema/catalog.ts'
 
@@ -26,11 +26,20 @@ export const APP_LINK_HOSTS = ['earnrate.dev', 'www.earnrate.dev']
 export type AppRoute =
   | { kind: 'answer'; query: string }
   | { kind: 'card'; id: string }
+  | { kind: 'protection'; id: 'phone' | 'rental' }
   | { kind: 'cards' }
   | { kind: 'compare'; a: string; b: string }
   | { kind: 'sheet'; fragment: string }
   | { kind: 'move'; fragment: string }
+  | { kind: 'who-pays'; fragment: string }
   | { kind: 'none' }
+
+// The /best/ pages that are protection guides, not stores, and the app's
+// screen for each.
+const PROTECTION_PAGES = new Map<string, 'phone' | 'rental'>([
+  ['phone-protection', 'phone'],
+  ['rental-car-coverage', 'rental'],
+])
 
 const LINK = /^https:\/\/([^/?#]+)(\/[^?#]*)?(?:\?[^#]*)?(?:#(.*))?$/i
 
@@ -71,6 +80,9 @@ function placeQuery(catalog: Catalog, slug: string): string | null {
 // Where an earnrate.dev link goes in the app; `none` for one it doesn't
 // open (the system then leaves it to Safari).
 export function appRoute(catalog: Catalog, url: string): AppRoute {
+  const whoPays = /^https:\/\/earnrate\.dev\/who-pays#(p=[^#?\s]+)$/.exec(url)
+  if (whoPays?.[1]) return { kind: 'who-pays', fragment: whoPays[1] }
+
   const m = LINK.exec(url.trim())
   if (!m) return { kind: 'none' }
   const host = (m[1] ?? '').toLowerCase()
@@ -88,6 +100,8 @@ export function appRoute(catalog: Catalog, url: string): AppRoute {
   switch (first) {
     case 'best': {
       if (slug === '') return { kind: 'none' }
+      const protection = PROTECTION_PAGES.get(slug)
+      if (protection) return { kind: 'protection', id: protection }
       const query = placeQuery(catalog, slug)
       return query === null ? { kind: 'none' } : { kind: 'answer', query }
     }

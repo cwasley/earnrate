@@ -1436,13 +1436,14 @@ p[data-tone='site'] {
 
 .credit-picks-all {
   display: flex;
-  gap: 6px;
+  gap: 8px;
   margin-left: auto;
 }
 
 .app .credit-pill {
   min-width: 52px;
-  padding: 4px 12px;
+  min-height: 44px;
+  padding: 0 16px;
   border: 1px solid var(--line);
   border-radius: 999px;
   background: var(--surface);
@@ -1457,6 +1458,7 @@ p[data-tone='site'] {
    nothing moves when it shows. */
 .app .credit-pill.credit-done {
   min-width: 0;
+  padding: 0 10px;
   border-color: transparent;
   background: none;
   color: var(--accent);
@@ -1796,7 +1798,6 @@ button:disabled:active {
     .remove,
     .sheet-icon,
     .todo-go,
-    .app .credit-pill,
     .credit-picks .credit-more
   ) {
     position: relative;
@@ -1811,7 +1812,6 @@ button:disabled:active {
     .sheet-icon,
     .search-box .clear,
     .todo-go,
-    .app .credit-pill,
     .credit-picks .credit-more
   )::after {
     content: '';
@@ -2681,6 +2681,12 @@ p.callout .link,
   vertical-align: 2px;
 }
 
+.panel > .chips > a.chip {
+  display: inline-flex;
+  align-items: center;
+  font: inherit;
+}
+
 a.chip {
   color: inherit;
   text-decoration: none;
@@ -3051,7 +3057,54 @@ a.chip {
   }
 }
 
-/* My wallet's panels after the cheat sheet, one stack. */
+.wallet-plans a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 46px;
+  color: inherit;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.wallet-plans a + a {
+  border-top: 1px solid var(--line);
+}
+
+.wallet-plans svg {
+  flex: none;
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.7;
+}
+
+.wallet-plans a::after {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border: solid var(--muted);
+  border-width: 2px 2px 0 0;
+  transform: rotate(45deg);
+}
+
+.wallet-plans span {
+  flex: 1;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 2px 8px;
+}
+
+.wallet-plans small {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.wallet-plans a:hover {
+  color: var(--accent);
+}
+
 .wallet-main {
   display: grid;
   gap: 20px;
@@ -3079,13 +3132,13 @@ a.chip {
     grid-column: 1;
   }
 
-  .wallet-grid > .sheet {
+  .wallet-grid > .wallet-overview {
     grid-column: 2;
   }
 }
 
 @media (min-width: 1024px) and (min-height: 900px) {
-  .wallet-grid > .sheet {
+  .wallet-grid > .wallet-overview {
     position: sticky;
     top: 16px;
   }
@@ -3373,10 +3426,6 @@ main:not([data-saved]) .app-frame .result.hero .result-top {
 
 .frame-add::before {
   content: '\00a0';
-}
-
-.app-frame [data-frame='wallet-empty'] .quick-cards {
-  margin-top: 28px;
 }
 
 /* The common cards' tiles, each the height of a two-line name, the rows'

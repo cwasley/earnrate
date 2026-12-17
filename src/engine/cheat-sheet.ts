@@ -21,13 +21,13 @@ import {
   membershipUpgradeText,
   rowMembership,
 } from './memberships.ts'
-import { namedStore, onlyNetworksText } from './text.ts'
+import { namedStore, onlyNetworksText, SHEET_SCOPE } from './text.ts'
 import { usableAt } from './evaluate.ts'
 import { namedByRule, siteBookings, siteReminder } from './travel-sites.ts'
 import { bonusStatus } from './bonus.ts'
 import { byEarning, EPSILON, isClose, type Earning } from './compare.ts'
 import { periodKey } from './periods.ts'
-import { ABROAD, recommend } from './recommend.ts'
+import { ABROAD, recommend, rowWording, ruleConfidence } from './recommend.ts'
 import { currencyValuation } from './valuation.ts'
 import { checklist } from './checklist.ts'
 import { membershipNotes, setupNotes } from './setup.ts'
@@ -36,6 +36,7 @@ import {
   brandOnlyAbroadText,
   brandOnlyText,
   capitalize,
+  confidenceText,
   CREDITS_LEFT_OUT,
   currencyName,
   feeText,
@@ -286,6 +287,13 @@ function rowPick(rec: Recommendation): RankedCard | undefined {
     : first
 }
 
+type WalletSheetOptions = {
+  today?: string
+  values?: readonly string[]
+  memberships?: readonly string[]
+  previewRows?: number
+}
+
 // The best card in the wallet for each everyday kind of purchase on `date`,
 // with caps, picks and activations as the wallet has them. Memberships the
 // caller states itself aren't repeated; point values it names are
@@ -295,12 +303,70 @@ export function cheatSheet(
   wallet: Wallet,
   date: string,
   items: CheatSheetItem[] = EVERYDAY_PURCHASES,
-  options: {
-    values?: readonly string[]
-    memberships?: readonly string[]
-    previewRows?: number
-  } = {},
-): CheatSheet & { previewBrandOnly?: string[] } {
+  options: WalletSheetOptions = {},
+) {
+  return walletSheet(catalog, wallet, date, items, options).sheet
+}
+
+export function sheetWording(
+  catalog: Catalog,
+  wallet: Wallet,
+  date: string,
+  items = EVERYDAY_PURCHASES,
+) {
+  const { sheet, answers } = walletSheet(catalog, wallet, date, items, {})
+  const rows = sheet.rows.map((row) => {
+    const rec = answers.get(row)
+    const pick = rec?.ranked.find((r) => r.cardId === row.cardId)
+    const card = catalog.cards.find((c) => c.id === row.cardId)
+    const why = rec && pick && rowWording(catalog, rec.merchant, pick)
+    const confidence =
+      rec &&
+      card &&
+      ruleConfidence(
+        catalog,
+        rec.merchant,
+        date,
+        card,
+        card.rules.find((r) => r.id === row.matchedRule),
+      )
+    return {
+      ...row,
+      conditions: [
+        ...new Set([
+          ...(row.note ? [row.note] : []),
+          ...(why?.conditions ?? []),
+        ]),
+      ],
+      rule: why?.rule ?? [],
+      evidence: why?.evidence ?? null,
+      confidence: confidence
+        ? confidenceText(confidence, rec.merchant, catalog)
+        : null,
+    }
+  })
+  return {
+    sheet,
+    rows,
+    subtitle: `${sheet.quarter} · Your cards · ${SHEET_SCOPE}`,
+    bonus: [...answers].some(
+      ([row, r]) => r.bonus && r.bonus.cardId !== row.cardId,
+    )
+      ? 'A single purchase may favor another card to help you reach a welcome bonus.'
+      : null,
+    assumptions: sheet.assumptions,
+  }
+}
+
+function walletSheet(
+  catalog: Catalog,
+  wallet: Wallet,
+  date: string,
+  items: CheatSheetItem[],
+  options: WalletSheetOptions,
+) {
+  const today = options.today ?? date
+  const answers = new Map<CheatSheetRow, Recommendation>()
   const held = effectiveMemberships(
     catalog,
     wallet.memberships,
@@ -323,9 +389,9 @@ export function cheatSheet(
         country: 'US',
       },
       merchant,
-      { credits: false },
+      { credits: false, today },
     )
-    return { cards: rec.ranked, top: rowPick(rec) }
+    return { rec, cards: rec.ranked, top: rowPick(rec) }
   }
   const rows = items.map((item): CheatSheetRow => {
     const sources: RowSource[] =
@@ -353,7 +419,7 @@ export function cheatSheet(
       cards: best?.cards ?? [],
       listed: top?.cardId,
     })
-    return {
+    const row: CheatSheetRow = {
       label: item.label,
       cardId: top?.cardId ?? null,
       cardName: top ? (top.checkoutLabel ?? top.cardName) : null,
@@ -371,8 +437,11 @@ export function cheatSheet(
       ...(site ? { via: site.via } : {}),
       ...(top?.brandOnly ? { brandOnly: { short: top.brandOnly.short } } : {}),
     }
+    if (best) answers.set(row, best.rec)
+    return row
   })
-  const abroad = abroadRow(catalog, wallet, date)
+  const abroad = abroadRow(catalog, wallet, date, today)
+  answers.set(abroad.row, abroad.rec)
   rows.push(abroad.row)
   ranked.push({
     phrase: ABROAD_PHRASE,
@@ -463,7 +532,7 @@ export function cheatSheet(
         r.cards.filter((c) => r.listed === undefined || c.cardId === r.listed),
       ),
     )
-  return {
+  const sheet: CheatSheet & { previewBrandOnly?: string[] } = {
     scope: 'wallet',
     quarter: `${q ?? ''} ${year ?? ''}`,
     date,
@@ -487,6 +556,7 @@ export function cheatSheet(
       held,
     ),
   }
+  return { sheet, answers }
 }
 
 // What the rows counted: the memberships, and the point values of the
@@ -521,7 +591,13 @@ function abroadRow(
   catalog: Catalog,
   wallet: Wallet,
   date: string,
-): { row: CheatSheetRow; top: RankedCard[]; ranked: RankedCard[] } {
+  today: string,
+): {
+  rec: Recommendation
+  row: CheatSheetRow
+  top: RankedCard[]
+  ranked: RankedCard[]
+} {
   const merchant = categoryResolution(catalog, 'other', null)
   const rec = recommend(
     catalog,
@@ -534,7 +610,7 @@ function abroadRow(
       country: ABROAD,
     },
     merchant,
-    { credits: false },
+    { credits: false, today },
   )
   const top = rowPick(rec)
   const knownFee = (id: string) =>
@@ -542,6 +618,7 @@ function abroadRow(
   const allCharge =
     rec.ranked.length > 0 && rec.ranked.every((r) => knownFee(r.cardId) > 0)
   return {
+    rec,
     row: {
       label: ABROAD_LABEL,
       cardId: top?.cardId ?? null,

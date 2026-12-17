@@ -16,6 +16,7 @@ import {
   findMerchant,
   namesUsState,
   onlineCategory,
+  stateOfficeTitle,
 } from '../merchants/resolve.ts'
 import { HALF_CENT } from './compare.ts'
 import { singleMcc } from './evaluate.ts'
@@ -368,11 +369,16 @@ export const bookedAsKindsText = (
   bookings: Pick<TravelSite, 'site' | 'what' | 'prepaid'>[],
   card: string,
   returnPct: number,
+  regularTravel: boolean,
 ): string => {
   const whats = bookings.map(
     (b) => `${b.prepaid === true ? 'prepaid ' : ''}${b.what ?? 'it'}`,
   )
-  return `If you book ${listed(whats, 'or')} through ${bookings[0]?.site ?? ''}, ${card} earns ${pct(returnPct)}.`
+  const kinds = listed(whats, 'or')
+  const site = bookings[0]?.site ?? ''
+  return regularTravel
+    ? `For ${kinds} through ${site}, ${possessive(card)} general travel rate is worth ${pct(returnPct)} here if the site accepts the card and bills the purchase as travel.`
+    : `If you book ${kinds} through ${site}, ${card} earns ${pct(returnPct)}.`
 }
 
 // A simulated spending line where a card took some of it through its own
@@ -562,6 +568,8 @@ export const categoryTitle = (
   catalog: Catalog,
   merchant: MerchantResolution,
 ) => {
+  const office = stateOfficeTitle(merchant)
+  if (office) return office
   const asked = askedWords(catalog, merchant)
   return asked === null
     ? capitalize(categoryPhrase(catalog, merchant.category))
@@ -573,6 +581,8 @@ export const categoryTitleMid = (
   catalog: Catalog,
   merchant: MerchantResolution,
 ) => {
+  const office = stateOfficeTitle(merchant)
+  if (office) return office
   const asked = askedWords(catalog, merchant)
   return asked === null
     ? categoryPhrase(catalog, merchant.category)
@@ -830,6 +840,9 @@ export function onlineAssumption(
     ? 'Assumes an online purchase.'
     : `Assumes an online purchase, ${sellsOnline(merchant.resolvedName)}.`
 }
+
+export const LOCAL_CURRENCY =
+  "If a card machine offers to charge you in dollars, choose the local currency. Paying in dollars adds the shop's exchange rate and fees."
 
 // After a place an answer didn't use. The CLI says its --country option
 // instead (`withCountryOption` in src/cli/args.ts).
@@ -1458,6 +1471,14 @@ export const PICK_PERIODS: Record<Choice['period'], string> = {
   until_changed: 'until you change it',
 }
 
+// "a quarterly category"; a pick kept until changed has no period word.
+export const PICK_ADJECTIVES: Record<Choice['period'], string> = {
+  month: 'monthly',
+  quarter: 'quarterly',
+  calendar_year: 'yearly',
+  until_changed: '',
+}
+
 type ChoiceWording = Pick<Choice, 'pick' | 'period'> & {
   automatic?: boolean | undefined
 }
@@ -2018,18 +2039,10 @@ export function brandOnlyAbroadText(
   return `Avoids ${possessive(name)} ${pct(fee)} fee abroad.`
 }
 
-// After a behind-pace bonus pick that earns less than the best card: "It
-// earns 3% here against 4% on Amex Gold, which the bonus outweighs." Abroad,
-// where both cards may cost, "Here it costs 1.5% and Citi Double Cash costs
-// 1%, a gap the bonus outweighs."
-export const bonusOutweighsText = (
-  here: number,
-  best: number,
-  bestCard: string,
-) =>
+export const bonusRatesText = (here: number, best: number, bestCard: string) =>
   costsBelowZero(here) || costsBelowZero(best)
-    ? `Here it ${earnsWords(here)} and ${bestCard} ${earnsWords(best)}, a gap the bonus outweighs.`
-    : `It earns ${pct(here)} here against ${pct(best)} on ${bestCard}, which the bonus outweighs.`
+    ? `Here it ${earnsWords(here)} and ${bestCard} ${earnsWords(best)}.`
+    : `It earns ${pct(here)} here against ${pct(best)} on ${bestCard}.`
 
 // A line for an answer that uses the card's credit, or says why it doesn't.
 export function creditAnswerText(
@@ -2156,6 +2169,11 @@ export const setUpReminder = (
     })
     .join(' ')
 
+const REPORT_CREDIT_USE = 'then tell earnrate you use the credit'
+
+export const listedSetupText = (s: CreditSetup) =>
+  `${setUpStep(s)}, ${REPORT_CREDIT_USE}`
+
 // A listed credit that needs setting up with the issuer first (choosing the
 // airline an airline fee credit pays on): enrolling there is a choice, not a
 // button, so the to-do says what the credit pays on. One that comes with a
@@ -2182,7 +2200,7 @@ export const setUpCreditText = (
       : `${capitalize(s.verb)} ${s.with} with ${card} for its ${what} ${terms}`
   return fee
     ? `${step}. Once you say you use it, it counts against the annual fee.`
-    : `${step}, then say you use it.`
+    : `${step}, ${REPORT_CREDIT_USE}.`
 }
 
 // Credits that need no enrolling and free nights, before the cardholder
@@ -2794,16 +2812,42 @@ export function activationOpensText(
   return `${possessive(card)}${quarter === null ? '' : ` ${quarter}`} bonus ${where} opens for activation ${shortDate(opens)}${window.by === null ? '' : `; activate it by ${shortDate(window.by)}`}${starts}.`
 }
 
-// The same for one rate's line: "Activate it with Chase starting Dec 15, 2026".
+export function activationAsOf(purchaseDate: string, today = purchaseDate) {
+  return purchaseDate < today ? purchaseDate : today
+}
+
+// A bonus whose activation deadline is before `date`: only someone who
+// activated in time earns it.
+export function activationClosed(rule: Activation, date: string): boolean {
+  return rule.activate_by !== undefined && rule.activate_by < date
+}
+
+// The purchase can be in the future, so keep the opening date even
+// when it falls before the purchase.
 export function activationLine(
   issuer: string,
   rule: Activation,
-  today: string,
+  date: string,
 ): string {
-  const { opens, deadlines } = activationDates([rule], today)
-  const [open] = opens
-  const [by] = deadlines.filter((d) => d >= today)
-  const from = open === undefined ? '' : ` starting ${shortDate(open)}`
-  const until = by === undefined ? '' : ` by ${shortDate(by)}`
-  return `Activate it with ${issuer}${from === '' && until === '' ? ' first' : `${from}${from !== '' && until !== '' ? ' and' : ''}${until}`}`
+  const { activate_from: from, activate_by: by } = rule
+  if (by !== undefined && activationClosed(rule, date))
+    return `Activation closed ${shortDate(by)}. Only if you activated`
+  if (from === undefined && by === undefined)
+    return `Activate its bonus with ${issuer} first (free)`
+  return `Requires activation with ${issuer}${activateWhen(from ?? null, by ?? null)}`
 }
+
+export function compactRate(
+  row: Pick<RankedCard, 'effectiveReturnPct' | 'brandOnly'>,
+  conditions: readonly string[],
+  fits: (text: string) => boolean,
+): string | null {
+  const text = [
+    rankedFigure(row.effectiveReturnPct, row.brandOnly),
+    ...conditions,
+  ].join(' · ')
+  return fits(text) ? text : null
+}
+
+// What a cheat sheet's rates leave out, under its title on every surface.
+export const SHEET_SCOPE = 'Rates only, no statement credits'

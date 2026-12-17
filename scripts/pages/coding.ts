@@ -331,14 +331,13 @@ function treatmentItems(
         ),
       )}`,
     )
-  const byIssuer = new Map<string, Treatment[]>()
-  for (const t of withReason)
-    byIssuer.set(t.card.issuer, [...(byIssuer.get(t.card.issuer) ?? []), t])
-  for (const [issuer, ts] of [...byIssuer].sort((a, b) =>
-    ctx.issuerName(a[0]).localeCompare(ctx.issuerName(b[0])),
-  ))
+  // One line, by issuer; each card's reason is in the fine print.
+  const refused = [...withReason].sort((a, b) =>
+    ctx.issuerName(a.card.issuer).localeCompare(ctx.issuerName(b.card.issuer)),
+  )
+  if (refused.length > 0)
     items.push(
-      `<strong>Doesn't count</strong> for ${ts.length === 1 ? '' : `${String(ts.length)} ${esc(ctx.issuerName(issuer))} cards: `}${shortList(ts.map((t) => cardLink(ctx, t.card)))}`,
+      `<strong>Doesn't count</strong> for ${refused.length === 1 ? '' : `${String(refused.length)} cards: `}${shortList(refused.map((t) => cardLink(ctx, t.card)))}`,
     )
   const why = new Map<string, Treatment[]>()
   for (const t of withReason) {
@@ -565,11 +564,15 @@ function issuerListsHtml(ctx: PageContext, merchant: Merchant): string {
       })
     } else groups.set(key, { namings: [n], who, examples, lines })
   }
+  // The bonuses worth most first, as in the chips below.
+  const worth = (g: { namings: Naming[] }) =>
+    Math.max(...g.namings.map((n) => valueOf(ctx, n.card, n.rule.rate)))
   const rows = [...groups.values()].sort(
     (a, b) =>
-      a.who.localeCompare(b.who) ||
       Number(a.namings[0]?.list !== 'earning') -
-        Number(b.namings[0]?.list !== 'earning'),
+        Number(b.namings[0]?.list !== 'earning') ||
+      worth(b) - worth(a) ||
+      a.who.localeCompare(b.who),
   )
   if (rows.length === 0) return ''
   // Two pages on one site are told apart by the card each is for.
@@ -863,6 +866,18 @@ function namedItems(
   return rules.map((r) => line(r, ''))
 }
 
+// A card whose network the store turns away in store and online: what its
+// terms say about the store doesn't matter there. Unknown counts as taken.
+function refusedEverywhere(m: Merchant, card: Card): boolean {
+  const ways =
+    m.in_store || m.online
+      ? [m.in_store?.accepts ?? m.accepts, m.online?.accepts ?? m.accepts]
+      : [m.accepts]
+  return ways.every(
+    (a) => a !== undefined && !a.some((n) => n === card.network),
+  )
+}
+
 // A store page's "How it codes": the category, the notes, and the rules that
 // name it, pay there or leave it out, for each way it may code.
 export function howItCodes(
@@ -901,7 +916,7 @@ export function howItCodes(
   parts.push(lists)
 
   const named: string[] = []
-  const excluding: { card: Card; rule: Rule; html: string }[] = []
+  const excluding: { card: Card; rule: Rule; html: string; what: string }[] = []
   // A rule whose issuer names the store as not earning it is said above.
   let saidAbove = false
   for (const card of openCards(ctx)) {
@@ -923,7 +938,7 @@ export function howItCodes(
           ways.some((w) => ex?.categories?.some((c) => categoryMatches(c, w))))
       if (leftOut && rule.named?.not_earning?.includes(merchant.id))
         saidAbove = true
-      else if (leftOut) {
+      else if (leftOut && !refusedEverywhere(merchant, card)) {
         const why = exclusionText(
           ctx,
           card,
@@ -933,7 +948,15 @@ export function howItCodes(
         excluding.push({
           card,
           rule,
-          html: `<li>${cardLink(ctx, card)}: its ${esc(earnText(ctx.catalog, rule.rate, card.currency))} on ${esc(leftOutOf(ctx, card, rule, ways))} leaves it out${why.quote ? `: ${ctx.quoteHtml(why.quote)}` : why.note ? `: ${esc(why.note)}` : '.'}</li>`,
+          what: ex?.merchants?.includes(merchant.id)
+            ? merchant.name
+            : categoryPhrase(
+                ctx.catalog,
+                ways.find((w) =>
+                  ex?.categories?.some((c) => categoryMatches(c, w)),
+                ) ?? merchant.category,
+              ),
+          html: `<li>${cardLink(ctx, card)}: ${esc(earnText(ctx.catalog, rule.rate, card.currency))} on ${esc(leftOutOf(ctx, card, rule, ways))}${why.quote ? `. ${ctx.quoteHtml(why.quote)}` : why.note ? `. ${esc(why.note)}` : '.'}</li>`,
         })
       }
     }
@@ -942,7 +965,9 @@ export function howItCodes(
     parts.push(
       `<h3>Cards whose terms name ${esc(merchant.name)}</h3><ul class="quotes">${named.join('')}</ul>`,
     )
-  const leftOutHeading = `${saidAbove ? 'Other cards' : 'Cards'} whose terms leave it out`
+  // "warehouse clubs" when every card leaves out the same category.
+  const whats = new Set(excluding.map((e) => e.what))
+  const leftOutHeading = `${saidAbove ? 'Other bonuses' : 'Bonuses'} that exclude ${esc(whats.size === 1 ? ([...whats][0] ?? merchant.name) : merchant.name)}`
   if (excluding.length > SHOWN_LEFT_OUT) {
     // The bonuses worth most as chips, every card with its terms behind a tap.
     const top = [...excluding]
@@ -986,7 +1011,7 @@ export function howItCodes(
       ),
     )
     parts.push(
-      `<p>${way === merchant.category ? 'Counted' : 'If it counts'} ${esc(codesText(ctx, way))}, ${String(paying.length)} ${paying.length === 1 ? 'card pays' : 'cards pay'} a category bonus here: ${text}</p>${more}`,
+      `<p>${way === merchant.category ? capitalize(esc(codesText(ctx, way))) : `If it counts ${esc(codesText(ctx, way))}`}, ${String(paying.length)} ${paying.length === 1 ? 'card pays' : 'cards pay'} a category bonus here: ${text}</p>${more}`,
     )
   }
   return `<h2 id="how-it-codes">How it counts</h2>${parts.join('')}`

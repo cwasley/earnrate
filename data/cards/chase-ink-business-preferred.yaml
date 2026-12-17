@@ -93,6 +93,9 @@ evidence:
     url: https://creditcards.chase.com/business-credit-cards/ink/business-preferred
     quote: 'Internet, cable and phone services'
   - rule: travel
+    url: https://www.chase.com/personal/credit-cards/rewards-category-faq
+    quote: 'on-board cruise line goods and services'
+  - rule: travel
     url: https://creditcards.chase.com/business-credit-cards/ink/business-preferred
     quote: 'social media and search engine advertising; travel; internet, cable, and phone services'
   - rule: transit-as-travel

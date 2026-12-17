@@ -143,6 +143,29 @@
         background: var(--accent);
         color: var(--surface);
       }
+      /* AI apps sits beside the iPhone app only where there's room. */
+      .app-nav {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        white-space: nowrap;
+      }
+      .nav-link {
+        display: none;
+        color: var(--accent);
+        font-size: 14.5px;
+        font-weight: 600;
+        text-decoration: none;
+      }
+      .nav-link:hover {
+        text-decoration: underline;
+        text-underline-offset: 3px;
+      }
+      @media (min-width: 640px) {
+        .nav-link {
+          display: inline;
+        }
+      }
       .copyable {
         position: relative;
       }
@@ -547,6 +570,15 @@
         cursor: pointer;
         white-space: nowrap;
       }
+      /* Claude Code, the desktop app and the terminal need a computer. */
+      .where .computer {
+        display: none;
+      }
+      @media (min-width: 640px) {
+        .where .computer {
+          display: block;
+        }
+      }
       .where-panel {
         display: none;
         background: var(--surface);
@@ -555,6 +587,7 @@
         padding: 16px;
         margin-top: 10px;
       }
+      #tab-iphone:checked ~ .tablist [for='tab-iphone'],
       #tab-claude:checked ~ .tablist [for='tab-claude'],
       #tab-chatgpt:checked ~ .tablist [for='tab-chatgpt'],
       #tab-code:checked ~ .tablist [for='tab-code'],
@@ -564,6 +597,7 @@
         color: var(--text);
         box-shadow: 0 1px 2px rgb(0 0 0 / 0.08);
       }
+      #tab-iphone:checked ~ .where-iphone,
       #tab-claude:checked ~ .where-claude,
       #tab-chatgpt:checked ~ .where-chatgpt,
       #tab-code:checked ~ .where-code,
@@ -593,6 +627,42 @@
         color: var(--muted);
         font-size: 14.5px;
         margin: 12px 0 0;
+      }
+      .iphone-get {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 24px;
+      }
+      .iphone-get p {
+        margin: 0 0 14px;
+        max-width: 25em;
+      }
+      .store-link {
+        display: inline-block;
+        line-height: 0;
+      }
+      /* The QR code only where the visitor is likely on a computer. */
+      .qr {
+        display: none;
+        flex: none;
+        margin: 0;
+        text-align: center;
+      }
+      .qr img {
+        display: block;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+      }
+      .qr figcaption {
+        margin-top: 6px;
+        font-size: 13px;
+        color: var(--muted);
+      }
+      @media (min-width: 640px) {
+        .qr {
+          display: block;
+        }
       }
 
       /* Questions */
@@ -761,13 +831,21 @@
               /></svg
             >earnrate</a
           >
-          <a class="header-cta" href="#claude" data-count="cta-claude"
-            >Use it in AI apps</a
-          >
+          <nav class="app-nav" aria-label="earnrate apps">
+            <a class="nav-link" href="#claude" data-count="cta-claude"
+              >AI apps</a
+            >
+            <a
+              class="header-cta"
+              href="https://apps.apple.com/app/id6837844691"
+              data-count="app-store"
+              >Get the iPhone app</a
+            >
+          </nav>
         </div>
         <h1>Which credit card should I use?</h1>
         <p class="lede">
-          Every card's rate at any store, free, from the bank's own terms.
+          The best card for any store, from the bank's own terms.
         </p>
         <div id="app">
           <!-- The outline of the tab the address asks for, until the app
@@ -964,88 +1042,63 @@
               </details>
             </div>
             <div class="frame-body panels wallet-grid" data-frame="wallet">
-              <section class="panel sheet">
-                <div class="sheet-head frame-sheet-head">
-                  <div>
-                    <span class="sheet-brand frame-line"></span>
-                    <h3><span class="frame-text">Cheat sheet</span></h3>
+              <div class="panels wallet-overview">
+                <section class="panel wallet-plans">
+                  <h3><span class="frame-text">Plans</span></h3>
+                  <a><span class="frame-text">Trip planner</span></a>
+                  <a><span class="frame-text">Bills</span></a>
+                </section>
+                <section class="panel sheet">
+                  <div class="sheet-head frame-sheet-head">
+                    <div>
+                      <span class="sheet-brand frame-line"></span>
+                      <h3><span class="frame-text">Cheat sheet</span></h3>
+                      <p>
+                        <span class="frame-text"
+                          >Q4 2026 · Rates only, no statement credits</span
+                        >
+                      </p>
+                    </div>
+                    <div class="sheet-tools">
+                      <span class="sheet-icon"></span>
+                      <span class="sheet-icon"></span>
+                      <span class="sheet-logo"></span>
+                    </div>
+                  </div>
+                  <ol class="sheet-rows">
+                    <li>
+                      <span class="sheet-label frame-line frame-short"></span
+                      ><span class="sheet-card frame-line"></span
+                      ><span class="sheet-rate frame-line frame-rate"></span>
+                    </li>
+                    <li>
+                      <span class="sheet-label frame-line frame-short"></span
+                      ><span class="sheet-card frame-line"></span
+                      ><span class="sheet-rate frame-line frame-rate"></span>
+                    </li>
+                    <li>
+                      <span class="sheet-label frame-line frame-short"></span
+                      ><span class="sheet-card frame-line"></span
+                      ><span class="sheet-rate frame-line frame-rate"></span>
+                    </li>
+                  </ol>
+                  <span class="more frame-more"
+                    ><span class="frame-text">Show all</span></span
+                  >
+                  <div class="wallet-pass">
+                    <span class="frame-pass"></span>
                     <p>
                       <span class="frame-text"
-                        >Q4 2026 · the card to use for each purchase</span
+                        >For iPhone: this cheat sheet in Apple Wallet, good
+                        until the quarter ends. This sends your cards, their
+                        picks, activations and checkout names, your memberships
+                        and today's date (no amounts) to earnrate's server,
+                        which makes the pass and keeps nothing.</span
                       >
                     </p>
                   </div>
-                  <div class="sheet-tools">
-                    <span class="sheet-icon"></span>
-                    <span class="sheet-icon"></span>
-                    <span class="sheet-logo"></span>
-                  </div>
-                </div>
-                <ol class="sheet-rows">
-                  <li>
-                    <span class="sheet-label frame-line frame-short"></span
-                    ><span class="sheet-card frame-line"></span
-                    ><span class="sheet-rate frame-line frame-rate"></span>
-                  </li>
-                  <li>
-                    <span class="sheet-label frame-line frame-short"></span
-                    ><span class="sheet-card frame-line"></span
-                    ><span class="sheet-rate frame-line frame-rate"></span>
-                  </li>
-                  <li>
-                    <span class="sheet-label frame-line frame-short"></span
-                    ><span class="sheet-card frame-line"></span
-                    ><span class="sheet-rate frame-line frame-rate"></span>
-                  </li>
-                  <li>
-                    <span class="sheet-label frame-line frame-short"></span
-                    ><span class="sheet-card frame-line"></span
-                    ><span class="sheet-rate frame-line frame-rate"></span>
-                  </li>
-                  <li>
-                    <span class="sheet-label frame-line frame-short"></span
-                    ><span class="sheet-card frame-line"></span
-                    ><span class="sheet-rate frame-line frame-rate"></span>
-                  </li>
-                  <li>
-                    <span class="sheet-label frame-line frame-short"></span
-                    ><span class="sheet-card frame-line"></span
-                    ><span class="sheet-rate frame-line frame-rate"></span>
-                  </li>
-                  <li>
-                    <span class="sheet-label frame-line frame-short"></span
-                    ><span class="sheet-card frame-line"></span
-                    ><span class="sheet-rate frame-line frame-rate"></span>
-                  </li>
-                  <li>
-                    <span class="sheet-label frame-line frame-short"></span
-                    ><span class="sheet-card frame-line"></span
-                    ><span class="sheet-rate frame-line frame-rate"></span>
-                  </li>
-                  <li>
-                    <span class="sheet-label frame-line frame-short"></span
-                    ><span class="sheet-card frame-line"></span
-                    ><span class="sheet-rate frame-line frame-rate"></span>
-                  </li>
-                  <li>
-                    <span class="sheet-label frame-line frame-short"></span
-                    ><span class="sheet-card frame-line"></span
-                    ><span class="sheet-rate frame-line frame-rate"></span>
-                  </li>
-                </ol>
-                <div class="wallet-pass">
-                  <span class="frame-pass"></span>
-                  <p>
-                    <span class="frame-text"
-                      >For iPhone: this cheat sheet in Apple Wallet, good until
-                      the quarter ends. This sends your cards, their picks,
-                      activations and checkout names, your memberships and
-                      today's date (no amounts) to earnrate's server, which
-                      makes the pass and keeps nothing.</span
-                    >
-                  </p>
-                </div>
-              </section>
+                </section>
+              </div>
               <div class="wallet-main">
                 <section class="panel todo-panel">
                   <h3 class="frame-todo-head">
@@ -1115,125 +1168,24 @@
               </div>
             </div>
             <div class="frame-body panels" data-frame="wallet-empty">
-              <section class="panel first">
-                <h3><span class="frame-line frame-heading"></span></h3>
+              <section class="panel">
+                <h3><span class="frame-text">No cards yet</span></h3>
                 <p>
                   <span class="frame-text"
-                    >Tap the ones you have, and earnrate tells you which to use
-                    anywhere. Your wallet is saved only in this browser: no
-                    account, and never a card number.</span
+                    >Answers cover every card earnrate knows until you add
+                    yours.</span
                   >
                 </p>
-                <ul class="quick-cards">
-                  <li>
-                    <span class="quick-card frame-tile"
-                      ><span class="frame-art"></span
-                      ><span class="frame-line"></span
-                    ></span>
-                  </li>
-                  <li>
-                    <span class="quick-card frame-tile"
-                      ><span class="frame-art"></span
-                      ><span class="frame-line"></span
-                    ></span>
-                  </li>
-                  <li>
-                    <span class="quick-card frame-tile"
-                      ><span class="frame-art"></span
-                      ><span class="frame-line"></span
-                    ></span>
-                  </li>
-                  <li>
-                    <span class="quick-card frame-tile"
-                      ><span class="frame-art"></span
-                      ><span class="frame-line"></span
-                    ></span>
-                  </li>
-                  <li>
-                    <span class="quick-card frame-tile"
-                      ><span class="frame-art"></span
-                      ><span class="frame-line"></span
-                    ></span>
-                  </li>
-                  <li>
-                    <span class="quick-card frame-tile"
-                      ><span class="frame-art"></span
-                      ><span class="frame-line"></span
-                    ></span>
-                  </li>
-                  <li>
-                    <span class="quick-card frame-tile"
-                      ><span class="frame-art"></span
-                      ><span class="frame-line"></span
-                    ></span>
-                  </li>
-                  <li>
-                    <span class="quick-card frame-tile"
-                      ><span class="frame-art"></span
-                      ><span class="frame-line"></span
-                    ></span>
-                  </li>
-                  <li>
-                    <span class="quick-card frame-tile"
-                      ><span class="frame-art"></span
-                      ><span class="frame-line"></span
-                    ></span>
-                  </li>
-                  <li>
-                    <span class="quick-card frame-tile"
-                      ><span class="frame-art"></span
-                      ><span class="frame-line"></span
-                    ></span>
-                  </li>
-                  <li>
-                    <span class="quick-card frame-tile"
-                      ><span class="frame-art"></span
-                      ><span class="frame-line"></span
-                    ></span>
-                  </li>
-                  <li>
-                    <span class="quick-card frame-tile"
-                      ><span class="frame-art"></span
-                      ><span class="frame-line"></span
-                    ></span>
-                  </li>
-                  <li>
-                    <span class="quick-card frame-tile"
-                      ><span class="frame-art"></span
-                      ><span class="frame-line"></span
-                    ></span>
-                  </li>
-                  <li>
-                    <span class="quick-card frame-tile"
-                      ><span class="frame-art"></span
-                      ><span class="frame-line"></span
-                    ></span>
-                  </li>
-                  <li>
-                    <span class="quick-card frame-tile"
-                      ><span class="frame-art"></span
-                      ><span class="frame-line"></span
-                    ></span>
-                  </li>
-                  <li>
-                    <span class="quick-card frame-tile"
-                      ><span class="frame-art"></span
-                      ><span class="frame-line"></span
-                    ></span>
-                  </li>
-                  <li>
-                    <span class="quick-card frame-tile"
-                      ><span class="frame-art"></span
-                      ><span class="frame-line"></span
-                    ></span>
-                  </li>
-                  <li>
-                    <span class="quick-card frame-tile"
-                      ><span class="frame-art"></span
-                      ><span class="frame-line"></span
-                    ></span>
-                  </li>
-                </ul>
+                <div class="row-buttons">
+                  <button type="button" class="primary" tabindex="-1">
+                    Add my cards
+                  </button>
+                </div>
+              </section>
+              <section class="panel wallet-plans">
+                <h3><span class="frame-text">Plans</span></h3>
+                <a><span class="frame-text">Trip planner</span></a>
+                <a><span class="frame-text">Bills</span></a>
               </section>
             </div>
           </div>
@@ -1458,21 +1410,61 @@
       </section>
 
       <section id="claude">
-        <h2>Use it in Claude, ChatGPT or on your computer</h2>
+        <h2>Use it on your iPhone, in Claude or ChatGPT</h2>
         <div class="where">
-          <input type="radio" name="where" id="tab-claude" checked />
+          <input type="radio" name="where" id="tab-iphone" checked />
+          <input type="radio" name="where" id="tab-claude" />
           <input type="radio" name="where" id="tab-chatgpt" />
-          <input type="radio" name="where" id="tab-code" />
-          <input type="radio" name="where" id="tab-desktop" />
-          <input type="radio" name="where" id="tab-cli" />
+          <input type="radio" name="where" id="tab-code" class="computer" />
+          <input type="radio" name="where" id="tab-desktop" class="computer" />
+          <input type="radio" name="where" id="tab-cli" class="computer" />
           <div class="tablist">
+            <label for="tab-iphone">iPhone</label>
             <label for="tab-claude">Claude</label>
             <label for="tab-chatgpt" data-count="setup-chatgpt">ChatGPT</label>
-            <label for="tab-code" data-count="setup-code">Claude Code</label>
-            <label for="tab-desktop" data-count="setup-desktop"
+            <label for="tab-code" class="computer" data-count="setup-code"
+              >Claude Code</label
+            >
+            <label for="tab-desktop" class="computer" data-count="setup-desktop"
               >Desktop app</label
             >
-            <label for="tab-cli" data-count="setup-cli">Terminal</label>
+            <label for="tab-cli" class="computer" data-count="setup-cli"
+              >Terminal</label
+            >
+          </div>
+          <div class="where-panel where-iphone">
+            <div class="iphone-get">
+              <div>
+                <p>
+                  Widgets, Siri, and a nudge with the right card when you walk
+                  into a store.
+                </p>
+                <a
+                  class="store-link"
+                  href="https://apps.apple.com/app/id6837844691"
+                  data-count="app-store"
+                  ><picture
+                    ><source
+                      srcset="/app-store-badge-white.svg"
+                      media="(prefers-color-scheme: dark)" />
+                    <img
+                      src="/app-store-badge.svg"
+                      alt="Download on the App Store"
+                      width="120"
+                      height="40" /></picture
+                ></a>
+              </div>
+              <figure class="qr">
+                <img
+                  src="/app-store-qr.svg"
+                  alt="QR code for earnrate on the App Store"
+                  width="116"
+                  height="116"
+                  loading="lazy"
+                />
+                <figcaption>Scan with your iPhone</figcaption>
+              </figure>
+            </div>
           </div>
           <div class="where-panel where-claude">
             <ol class="steps">
@@ -1621,6 +1613,35 @@
             </p>
           </div>
         </div>
+        <script>
+          // A link to /#claude opens the Claude tab; with no hash the iPhone
+          // tab stays first. A tab hidden at this width (the computer-only
+          // ones on a phone) gives way to Claude.
+          ;(() => {
+            const where = document.currentScript.previousElementSibling
+            const claude = () => {
+              where.querySelector('#tab-claude').checked = true
+            }
+            const shown = () => {
+              const on = where.querySelector('input:checked')
+              const label = on && where.querySelector(`[for="${on.id}"]`)
+              if (label && getComputedStyle(label).display === 'none') claude()
+            }
+            const follow = () => {
+              if (location.hash === '#claude') claude()
+              shown()
+            }
+            follow()
+            addEventListener('hashchange', follow)
+            matchMedia('(max-width: 639px)').addEventListener('change', shown)
+            // Followed again from the same address, a link fires no
+            // hashchange.
+            addEventListener('click', (e) => {
+              if (e.target.closest?.('a[href="#claude"], a[href="/#claude"]'))
+                claude()
+            })
+          })()
+        </script>
       </section>
 
       <section>
@@ -1662,7 +1683,7 @@
         <h3 class="links-for">For cards you have</h3>
         <ul class="popular-links" aria-label="For cards you have">
           <li>
-            <a href="/rate" data-count="decide-rate">Rate my wallet</a>
+            <a href="/rate" data-count="decide-rate">Your earnrate score</a>
           </li>
           <li>
             <a href="/bills" data-count="decide-bills"

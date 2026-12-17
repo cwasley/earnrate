@@ -94,6 +94,7 @@ export type ChecklistItem = {
 // (earnrate.dev's to-do): what to do, the card apart, a date and an amount.
 // Only `checklistRows` gives it; Claude and the CLI get the sentences.
 export type ChecklistRow = {
+  setupIds?: string[]
   title: string // "Use Dunkin' credit"
   card: string
   when: string | null // "by Nov 30", "resets Jan 1"
@@ -493,7 +494,10 @@ export function checklistRows(
           issuerOf(catalog, card.issuer),
         ),
         due: null,
-        row: row(named.text, named.button),
+        row: {
+          ...row(named.text, named.button),
+          setupIds: group.map((c) => c.id),
+        },
       })
     }
     for (const c of s.credits) {
@@ -511,7 +515,10 @@ export function checklistRows(
           (card.annual_fee ?? 0) > 0,
         ),
         due: null,
-        row: row(`Set up ${creditsNamed([c.name])}`, 'Set up'),
+        row: {
+          ...row(`Set up ${creditsNamed([c.name])}`, 'Set up'),
+          setupIds: [c.id],
+        },
       })
     }
     for (const c of s.credits) {

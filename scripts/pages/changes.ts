@@ -31,7 +31,7 @@ import {
   finePrint,
   fitDescription,
   fitTitle,
-  notifyTip,
+  appTip,
   SITE,
 } from './site.ts'
 
@@ -72,9 +72,40 @@ function changeDay(ctx: PageContext, d: DatedChange): string {
   return `<time datetime="${day}">${esc(day.slice(0, 4) === ctx.today.slice(0, 4) ? words.replace(/, \d{4}$/, '') : words)}</time>`
 }
 
-function issuerItem(ctx: PageContext, d: DatedChange): string {
-  const id = cardOf(d)
-  return `<li>${ctx.art(id)}<div><p class="muted">${changeDay(ctx, d)} · <a href="/cards/${id}">${esc(ctx.shortName(id))}</a> · ${sourceLink(d.change.source ?? '')}</p><p><strong>${esc(capitalize(changeWhat(ctx.catalog, d.change)))}</strong></p></div></li>`
+type IssuerRow = { first: DatedChange; cards: string[]; whats: string[] }
+
+// One row per card, day and bank page, and one for cards whose changes that
+// day are the same (a store card and its Visa), naming them all.
+export function issuerRows(
+  ctx: PageContext,
+  changes: DatedChange[],
+): IssuerRow[] {
+  const day = (d: DatedChange) =>
+    `${d.change.effective ?? d.date}|${d.change.source ?? ''}`
+  const byCard = new Map<string, IssuerRow>()
+  for (const d of changes) {
+    const key = `${day(d)}|${cardOf(d)}`
+    const row = byCard.get(key) ?? { first: d, cards: [cardOf(d)], whats: [] }
+    row.whats.push(capitalize(changeWhat(ctx.catalog, d.change)))
+    byCard.set(key, row)
+  }
+  const rows = new Map<string, IssuerRow>()
+  for (const row of byCard.values()) {
+    const key = `${day(row.first)}|${row.whats.toSorted().join('\n')}`
+    const same = rows.get(key)
+    if (same) same.cards.push(...row.cards)
+    else rows.set(key, row)
+  }
+  return [...rows.values()]
+}
+
+function issuerItem(ctx: PageContext, row: IssuerRow): string {
+  const cards = listed(
+    row.cards.map(
+      (id) => `<a href="/cards/${id}">${esc(ctx.shortName(id))}</a>`,
+    ),
+  )
+  return `<li>${ctx.art(row.cards[0] ?? '')}<div><p class="muted">${changeDay(ctx, row.first)} · ${cards} · ${sourceLink(row.first.change.source ?? '')}</p>${row.whats.map((w) => `<p><strong>${esc(w)}</strong></p>`).join('')}</div></li>`
 }
 
 function names(ctx: PageContext, change: Change): string {
@@ -137,10 +168,16 @@ export function changesPage(
       <h1>Credit card term changes</h1>
       <p class="updated">${esc(count)} by banks since ${esc(shortDate(facts.since))} · Card data ${esc(facts.latestVersion)}, ${esc(shortDate(facts.latestRelease))}</p>
       <p>Every bank change to a card's rates, fee, welcome offer or credits, old and new side by side. Follow along with the <a href="/changes.xml">RSS feed</a>.</p>
-      ${finePrint("<p>When a bank changes a card's earning rate, fee, welcome offer or statement credit, earnrate records the old and new terms, the date and the bank page they came from. Every Monday a script looks for every rule's quote on the bank's pages. A page it can't read gets a second try in a full browser the same day, and a card whose pages still can't be read is re-read by hand. Each card page gives the day its quotes were last all found. The RSS feed works in any feed reader app.</p>", 'How changes are tracked')}
-      ${notifyTip("Safari's Notify Me (in the page menu) can tell you when something new is added here.")}
+      ${finePrint("<p>When a bank changes a card's earning rate, fee, welcome offer or statement credit, earnrate records the old and new terms, the date and the bank page they came from. Every Monday a script looks for every rule's quote on the bank's pages. A page it can't read gets a second try in a full browser the same day, and a card whose pages still can't be read is re-read by hand. Each card page gives the day its quotes were last all found.</p>", 'How changes are tracked')}
+      ${appTip('can tell you when a bank changes a rate, fee or credit on your cards.')}
       <h2>Changes banks made</h2>
-      ${issuer.length === 0 ? '<p>None recorded yet.</p>' : `<ul class="compare-list change-list">${issuer.map((d) => issuerItem(ctx, d)).join('')}</ul>`}
+      ${
+        issuer.length === 0
+          ? '<p>None recorded yet.</p>'
+          : `<ul class="compare-list change-list">${issuerRows(ctx, issuer)
+              .map((row) => issuerItem(ctx, row))
+              .join('')}</ul>`
+      }
       <h2>earnrate's own changes</h2>
       <p>Corrections, new cards and rules, wording, quote updates and reviews. None of these is a change a bank made, so none of them is listed above.</p>
       <div class="groups">${groups.slice(0, SHOWN_RELEASES).join('')}</div>

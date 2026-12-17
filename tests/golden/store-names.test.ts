@@ -1,0 +1,353 @@
+import { describe, expect, test } from 'vitest'
+import { loadCatalog } from '../../src/data/load.ts'
+import { findCategory, resolveMerchant } from '../../src/merchants/resolve.ts'
+
+const catalog = await loadCatalog()
+const resolve = (name: string) => resolveMerchant(catalog, name, null)
+
+type Case = [input: string, category: string, merchantId?: string]
+
+const known: Case[] = [
+  ['Amazon', 'online_retail', 'amazon'],
+  ['AMZN Mktp US', 'online_retail', 'amazon'],
+  ['Prime Video', 'streaming'],
+  ['Tesla Supercharger', 'ev_charging', 'tesla-supercharger'],
+  ['Tesla Supercharging', 'ev_charging', 'tesla-supercharger'],
+  ["McDonald's", 'dining.fast_food'],
+  ['Taco Bell', 'dining.fast_food'],
+  ['DD *DOORDASH', 'dining', 'doordash'],
+  ['GOOGLE *ADS 123', 'online_advertising', 'google-ads'],
+  ['GOOGLE *Fiber', 'tv_internet', 'google-fiber'],
+  ['GOOGLE *YouTube', 'streaming', 'youtube-premium'],
+  ['TST* Texas Roadhouse', 'dining', 'texas-roadhouse'],
+  ['AplPay SQ *Apple Store', 'electronics', 'apple-store'],
+  ['PAYPAL *APPLE.COM/BILL', 'other', 'apple-services'],
+  ['SP *dbrand', 'online_retail', 'dbrand'],
+  ['DoorDash', 'dining', 'doordash'],
+  ['Peacock', 'streaming'],
+  ['Visible', 'phone'],
+  ['Best Buy', 'electronics'],
+  ['lululemon', 'clothing'],
+  ['Uber Eats', 'dining'],
+  ['UBER *EATS', 'dining'],
+  ['Spectrum', 'tv_internet'],
+  ['AMC Theatres', 'movie_theaters'],
+  ['YouTube', 'streaming', 'youtube-premium'],
+  ['YouTube Premium', 'streaming', 'youtube-premium'],
+  ['YouTube Music', 'streaming', 'youtube-music'],
+  ['YouTube TV', 'streaming', 'youtube-tv'],
+  ['APPLE.COM/BILL', 'other', 'apple-services'],
+  ['apple.com/bill 866-712-7753 CA', 'other', 'apple-services'],
+  ['Apple App Store', 'other', 'apple-services'],
+  ['App Store', 'other', 'apple-services'],
+  ['iCloud', 'other', 'apple-services'],
+  ['iCloud+', 'other', 'apple-services'],
+  ['Apple iCloud', 'other', 'apple-services'],
+  ['iTunes.com/bill', 'other', 'apple-services'],
+  ['Apple One', 'other', 'apple-services'],
+  ['apple.com', 'electronics', 'apple-store'],
+  ['Apple Store', 'electronics', 'apple-store'],
+  ['apple.com/shop', 'electronics', 'apple-store'],
+  ['Apple Music', 'streaming'],
+  ['Department of Motor Vehicles', 'government'],
+  ['California DMV', 'government', 'california-dmv'],
+  ['CA DMV', 'government', 'california-dmv'],
+  ['Cloudflare', 'software', 'cloudflare'],
+  ['Namecheap', 'software', 'namecheap'],
+  ['Replicate', 'software', 'replicate'],
+  ['dbrand', 'online_retail', 'dbrand'],
+  ['Nomad Goods', 'online_retail', 'nomad-goods'],
+  ['nomadgoods.com', 'online_retail', 'nomad-goods'],
+  ['B&H Photo', 'electronics', 'bh-photo'],
+  ['B&H', 'electronics', 'bh-photo'],
+  ['bhphotovideo.com', 'electronics', 'bh-photo'],
+  ['Dansko', 'clothing', 'dansko'],
+  ['Bonobos', 'clothing', 'bonobos'],
+  ['TikTok Shop', 'online_retail', 'tiktok-shop'],
+  ['Joe & The Juice', 'dining', 'joe-and-the-juice'],
+  ['Joe and the Juice', 'dining', 'joe-and-the-juice'],
+  ['Eventbrite', 'entertainment', 'eventbrite'],
+]
+
+describe('store names earnrate knows', () => {
+  test.each(known)('%s -> %s', (input, category, id) => {
+    const r = resolve(input)
+    expect(r.category).toBe(category)
+    if (id) expect(r.merchantId).toBe(id)
+  })
+
+  test.each(['dbrand', 'Nomad Goods'])(
+    '%s may post as electronics',
+    (input) => {
+      expect(resolve(input)).toMatchObject({
+        channel: 'online',
+        ambiguity: { mayCodeAs: ['electronics'] },
+      })
+    },
+  )
+
+  test.each(['Steam', 'Nintendo eShop', 'Battle.net', 'Blizzard'])(
+    '%s stays in other',
+    (input) => {
+      expect(resolve(input).category).toBe('other')
+    },
+  )
+
+  test.each([
+    'PayPal',
+    'PAYPAL *Unknown Merchant',
+    'Tesla',
+    'ZZ DMV',
+    'DMV Driving School',
+    'New York DMV Cafe',
+    'Acme Department of Motor Vehicles',
+    'Nomad',
+    'NoMad Hotel',
+    'TikTok',
+    'B&H Dairy',
+    'YouTube Ads',
+    'YouTube Movies',
+    'YouTube Kids',
+  ])('%s stays unknown', (input) => {
+    expect(resolve(input).source).toBe('none')
+  })
+})
+
+describe('state motor vehicle offices', () => {
+  test.each([
+    ['AL', 'Alabama'],
+    ['AK', 'Alaska'],
+    ['AZ', 'Arizona'],
+    ['AR', 'Arkansas'],
+    ['CA', 'California'],
+    ['CO', 'Colorado'],
+    ['CT', 'Connecticut'],
+    ['DE', 'Delaware'],
+    ['FL', 'Florida'],
+    ['GA', 'Georgia'],
+    ['HI', 'Hawaii'],
+    ['ID', 'Idaho'],
+    ['IL', 'Illinois'],
+    ['IN', 'Indiana'],
+    ['IA', 'Iowa'],
+    ['KS', 'Kansas'],
+    ['KY', 'Kentucky'],
+    ['LA', 'Louisiana'],
+    ['ME', 'Maine'],
+    ['MD', 'Maryland'],
+    ['MA', 'Massachusetts'],
+    ['MI', 'Michigan'],
+    ['MN', 'Minnesota'],
+    ['MS', 'Mississippi'],
+    ['MO', 'Missouri'],
+    ['MT', 'Montana'],
+    ['NE', 'Nebraska'],
+    ['NV', 'Nevada'],
+    ['NH', 'New Hampshire'],
+    ['NJ', 'New Jersey'],
+    ['NM', 'New Mexico'],
+    ['NY', 'New York'],
+    ['NC', 'North Carolina'],
+    ['ND', 'North Dakota'],
+    ['OH', 'Ohio'],
+    ['OK', 'Oklahoma'],
+    ['OR', 'Oregon'],
+    ['PA', 'Pennsylvania'],
+    ['RI', 'Rhode Island'],
+    ['SC', 'South Carolina'],
+    ['SD', 'South Dakota'],
+    ['TN', 'Tennessee'],
+    ['TX', 'Texas'],
+    ['UT', 'Utah'],
+    ['VT', 'Vermont'],
+    ['VA', 'Virginia'],
+    ['WA', 'Washington'],
+    ['WV', 'West Virginia'],
+    ['WI', 'Wisconsin'],
+    ['WY', 'Wyoming'],
+  ])('%s and %s', (code, name) => {
+    for (const state of [code, name]) {
+      for (const office of ['DMV', 'Department of Motor Vehicles']) {
+        expect(resolve(`${state} ${office}`).category).toBe('government')
+      }
+    }
+  })
+})
+
+describe('cruise merchants', () => {
+  test.each([
+    ['Costa Cruises', 'costacruises.com', 'costa-cruises'],
+    ['P&O Cruises', 'pocruises.com', 'po-cruises'],
+    ['Explora Journeys', 'explorajourneys.com', 'explora-journeys'],
+    ['Regent Seven Seas Cruises', 'rssc.com', 'regent-seven-seas'],
+    ['Silversea', 'silversea.com', 'silversea'],
+    ['Seabourn', 'seabourn.com', 'seabourn'],
+    ['Windstar Cruises', 'windstarcruises.com', 'windstar'],
+    ['Azamara', 'azamara.com', 'azamara'],
+    ['AmaWaterways', 'amawaterways.com', 'amawaterways'],
+    ['Uniworld', 'uniworld.com', 'uniworld'],
+    [
+      'Margaritaville at Sea',
+      'margaritavilleatsea.com',
+      'margaritaville-at-sea',
+    ],
+    [
+      'American Cruise Lines',
+      'americancruiselines.com',
+      'american-cruise-lines',
+    ],
+    ['Hurtigruten', 'hurtigruten.com', 'hurtigruten'],
+    ['Lindblad Expeditions', 'expeditions.com', 'lindblad'],
+    ['Ponant', 'ponant.com', 'ponant'],
+    ['Disney Cruise Line', 'disneycruise.disney.go.com', 'disney-cruise-line'],
+    ['MSC Cruises', 'msccruisesusa.com', 'msc-cruises'],
+  ])('%s resolves by name and domain', (name, domain, merchantId) => {
+    for (const input of [name, domain]) {
+      expect(resolve(input)).toMatchObject({
+        category: 'travel.cruise',
+        merchantId,
+      })
+    }
+  })
+
+  test.each(['cruise line', 'cruise lines', 'cruise ship'])(
+    '%s resolves as a cruise category',
+    (input) => {
+      expect(findCategory(catalog, input)).toBe('travel.cruise')
+    },
+  )
+
+  test.each(['RCCL', 'royal caribbean cruise'])(
+    '%s resolves as Royal Caribbean',
+    (input) => {
+      expect(resolve(input)).toMatchObject({
+        category: 'travel.cruise',
+        merchantId: 'royal-caribbean',
+      })
+    },
+  )
+
+  test.each([
+    ['Silversea onboard spa', 'silversea'],
+    ['Silversea onboard bar', 'silversea'],
+    ['Silversea spa ticket paid onboard', 'silversea'],
+    ['Bar deposit paid onboard Silversea', 'silversea'],
+    ['Spa ticket for our next cruise onboard Silversea', 'silversea'],
+    ['Silversea onboard booking a spa', 'silversea'],
+    ['Silversea onboard booking a spa for my next cruise', 'silversea'],
+    ['Silversea onboard cruise spa booking', 'silversea'],
+    ['Silversea onboard booking cruise spa', 'silversea'],
+    ['Silversea onboard spa reservation for my next cruise', 'silversea'],
+    ['Silversea onboard spa deposit for my next cruise', 'silversea'],
+    ['Booking spa onboard Silversea', 'silversea'],
+    ['Silversea onboard casino', 'silversea'],
+    ['Silversea spa onboard', 'silversea'],
+    ['Silversea spa onboard.', 'silversea'],
+    ['Silversea (onboard casino)', 'silversea'],
+    ['https://www.silversea.com/ onboard spa', 'silversea'],
+    ['Spa on-board https://www.silversea.com/', 'silversea'],
+    ['Spa on board Silversea', 'silversea'],
+    ['Disney Cruise Line on-board purchases', 'disney-cruise-line'],
+  ])(
+    '%s keeps the line without matching cruise bookings',
+    (input, merchantId) => {
+      expect(resolve(input)).toMatchObject({
+        category: 'cruise_onboard',
+        merchantId,
+        likelyMcc: null,
+        bookedVia: [],
+      })
+    },
+  )
+
+  test('keeps an exact configured merchant named like an onboard purchase', () => {
+    const hertz = catalog.merchants.seed.find(
+      (merchant) => merchant.id === 'hertz',
+    )
+    if (!hertz) throw new Error('missing Hertz fixture')
+    const configured = {
+      ...catalog,
+      merchants: {
+        ...catalog.merchants,
+        overrides: [
+          { ...hertz, aliases: ['Silversea onboard cafe'] },
+          ...catalog.merchants.overrides,
+        ],
+      },
+    }
+    expect(
+      resolveMerchant(configured, 'Silversea onboard cafe', null),
+    ).toMatchObject({
+      category: 'travel.car_rental',
+      merchantId: 'hertz',
+    })
+  })
+
+  test.each([
+    'Silversea reservation',
+    'Silversea onboard booking',
+    'Silversea onboard future cruise booking',
+    'Silversea onboard cruise fare',
+    'Silversea next cruise deposit onboard',
+    'Silversea cruise booked onboard',
+    'Silversea cruise ticket paid onboard',
+    'Silversea onboard paying for a cruise ticket',
+    'Cruise ticket paid onboard Silversea',
+    'Book a future cruise onboard Silversea',
+    'Cruise fare paid on-board https://www.silversea.com/',
+    'Silversea sailing paid onboard',
+    'Sailing tickets purchased onboard Silversea',
+    'Silversea booking my next cruise onboard',
+    'Silversea booking my next cruise from Lisbon onboard',
+    'Silversea reservation for our upcoming cruise onboard',
+    'Silversea onboard deposit for our next cruise',
+    'https://www.silversea.com/ onboard future cruise booking',
+    'Silversea Caribbean sailing',
+    'https://www.silversea.com/destinations',
+  ])('%s stays a cruise booking', (input) => {
+    expect(resolve(input)).toMatchObject({
+      category: 'travel.cruise',
+      merchantId: 'silversea',
+    })
+  })
+
+  test.each([
+    'Silversea onboard cruise ticket through Chase Travel',
+    'Buy a cruise ticket onboard Silversea through Chase Travel',
+  ])('%s uses the booking portal', (input) => {
+    expect(resolve(input).bookedThrough).toEqual({
+      brand: 'Silversea',
+      site: 'Chase Travel',
+    })
+  })
+
+  test('a reverse booking on a portal without cruises stays unresolved', () => {
+    expect(
+      resolve('Book a cruise onboard Silversea through U.S. Bank Travel Center')
+        .source,
+    ).toBe('none')
+  })
+
+  test.each([
+    'Onboard Coffee',
+    'Hertz onboard navigation',
+    'https://www.silversea.com/onboard',
+  ])('%s does not infer cruise spending', (input) => {
+    expect(resolve(input).category).not.toBe('cruise_onboard')
+  })
+
+  test.each([
+    'MSC',
+    'MSC Industrial Supply',
+    'MSC Mediterranean Shipping Company',
+  ])('%s is not classified as MSC Cruises', (input) => {
+    expect(resolve(input).category).not.toBe('travel.cruise')
+  })
+
+  test.each(['Windstar Lines', 'Lindblad Construction'])(
+    '%s is not classified as a cruise merchant',
+    (input) => {
+      expect(resolve(input).category).not.toBe('travel.cruise')
+    },
+  )
+})

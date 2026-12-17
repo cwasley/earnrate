@@ -1,18 +1,24 @@
-import type { Requirements } from '../engine/explore.ts'
+import { activationCondition, type Requirements } from '../engine/explore.ts'
 import type { Card } from '../schema/card.ts'
 import type { Catalog } from '../schema/catalog.ts'
 
 // Card names, fees and requirements as earnrate.dev and its static search
 // pages show them. Node-free: the site bundles it.
 
+import { notBackdatedNote } from '../engine/dated-actions.ts'
 import { membershipName, membershipText } from '../engine/memberships.ts'
+import { localToday } from '../engine/periods.ts'
 import { pickName } from '../engine/rule-text.ts'
 import {
+  activationClosed,
+  CAP_PERIODS,
   capSentence,
   earnText,
+  PICK_ADJECTIVES,
   PICK_PERIODS,
   pickCondition,
   shortCardName,
+  shortDate,
   wholeDollars,
   words,
 } from '../engine/text.ts'
@@ -21,7 +27,7 @@ import {
 export const issuerName = (catalog: Catalog, id: string) =>
   catalog.issuers.find((i) => i.id === id)?.name ?? id
 
-export function cardText(catalog: Catalog) {
+export function cardText(catalog: Catalog, today: () => string = localToday) {
   const cards = new Map<string, Card>(catalog.cards.map((c) => [c.id, c]))
 
   const shortName = (id: string) => shortCardName(cards.get(id)?.name ?? id)
@@ -67,10 +73,8 @@ export function cardText(catalog: Catalog) {
             )
           : `Pick ${picks(r.pick.options, r.pick.choice)} as a bonus category (${PICK_PERIODS[r.pick.period]})`,
       )
-    if (r.activation !== null)
-      lines.push(
-        `Activate the bonus with ${issuerName(catalog, card?.issuer ?? '')} (free)`,
-      )
+    if (r.activation !== null && card)
+      lines.push(activationCondition(catalog, card, r.activation, today()))
     if (r.membership !== null)
       lines.push(`With ${membershipName(catalog, r.membership)}`)
     if (until !== null) lines.push(`This rate runs through ${until}`)
@@ -81,6 +85,64 @@ export function cardText(catalog: Catalog) {
     return lines
   }
 
+  // The same conditions as one clause after a rate: " if you pick it as a
+  // quarterly category, up to $2,000 a quarter". Null when one has no short
+  // form that says as much, so the caller gives requirementLines instead.
+  function requirementClause(
+    cardId: string,
+    r: Requirements,
+    until: string | null = null,
+    topic: string | null = null,
+  ): string | null {
+    const card = cards.get(cardId)
+    if (!card || r.membership !== null) return null
+    if (r.pick && r.activation !== null) return null
+    const parts: string[] = []
+    if (r.pick) {
+      if (r.pick.automatic || r.pick.options.length !== 1) return null
+      const when = PICK_ADJECTIVES[r.pick.period]
+      const name = pickName(
+        catalog,
+        card,
+        r.pick.choice,
+        r.pick.options[0] ?? '',
+      )
+      // "it" reads as the page's own topic, so name a pick that doesn't
+      // contain it (transit is picked as ground transportation).
+      const it =
+        topic === null ||
+        topic
+          .toLowerCase()
+          .split(/\W+/)
+          .some((w) => w.length >= 3 && name.toLowerCase().includes(w))
+          ? 'it'
+          : name
+      parts.push(
+        ` if you pick ${it} as a ${when === '' ? '' : `${when} `}category`,
+      )
+    }
+    if (r.activation !== null) {
+      const rule = card.rules.find((x) => x.id === r.activation)
+      if (!rule || rule.activate_from !== undefined) return null
+      if (activationClosed(rule, today())) return null
+      const by =
+        rule.activate_by === undefined ? null : shortDate(rule.activate_by)
+      const issuer = issuerName(catalog, card.issuer)
+      const deadline = by === null || by === until ? '' : ` by ${by}`
+      parts.push(
+        notBackdatedNote(catalog, card, rule.rate) === null
+          ? ` if you activate it with ${issuer}${deadline}`
+          : ` after activating it with ${issuer}${deadline}`,
+      )
+    }
+    if (r.cap)
+      parts.push(
+        `, up to ${wholeDollars(r.cap.amount)} ${CAP_PERIODS[r.cap.period]}`,
+      )
+    if (until !== null) parts.push(`, through ${until}`)
+    return parts.join('')
+  }
+
   const memberName = (id: string) => membershipName(catalog, id)
 
   return {
@@ -88,6 +150,7 @@ export function cardText(catalog: Catalog) {
     shortName,
     feeLabel,
     requirementLines,
+    requirementClause,
     membershipName: memberName,
     issuerName: (id: string) => issuerName(catalog, id),
   }

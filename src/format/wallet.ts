@@ -17,7 +17,7 @@ import { pickedCategories } from '../engine/evaluate.ts'
 import { choicePeriod, periodKey } from '../engine/periods.ts'
 import type { MerchantResolution } from '../engine/types.ts'
 import type { Catalog } from '../schema/catalog.ts'
-import type { Wallet } from '../schema/wallet.ts'
+import type { Wallet, WalletCard } from '../schema/wallet.ts'
 import { cardText } from './card-text.ts'
 import {
   ANNIVERSARY,
@@ -75,7 +75,25 @@ export const pointValuesLine = (values: WalletSummary['pointValues']) =>
     ? `Point values in the wallet: ${values.map((v) => `${v.name} at ${String(v.centsPerUnit)}¢${v.redemption === null ? '' : ` (redeemed ${v.redemption})`}`).join(', ')}. Others use earnrate's defaults.`
     : "Point values: earnrate's defaults."
 
-export function formatWalletSummary(summary: WalletSummary): string {
+// BonusStatus.value is a valuation, which can change with the wallet's
+// point values. Only the saved terms have the reward in its original units.
+export function savedReward(
+  bonus: NonNullable<WalletCard['bonus']>,
+  currency: string,
+): string {
+  if (bonus.points !== undefined) {
+    const unit = /miles\b/i.test(currency) ? 'mile' : 'point'
+    return `Saved reward: ${bonus.points.toLocaleString('en-US')} ${unit}${bonus.points === 1 ? '' : 's'}`
+  }
+  return bonus.dollars === undefined
+    ? 'Reward amount not saved'
+    : `Saved reward: ${money(bonus.dollars)}`
+}
+
+export function formatWalletSummary(
+  summary: WalletSummary,
+  wallet?: Wallet,
+): string {
   const cards = summary.cards.map((c) => {
     const label = c.checkoutLabel
       ? `, shown at checkout as "${c.checkoutLabel}"`
@@ -134,11 +152,15 @@ export function formatWalletSummary(summary: WalletSummary): string {
       )
     else if (c.opened !== null) lines.push(`  Opened ${shortDate(c.opened)}.`)
     const b = c.bonus
-    if (b?.state === 'open' && b.spend !== null)
-      lines.push(
-        `  Welcome bonus: ${money(b.spent)} of ${money(b.spend)} spent, due ${b.deadline === null ? 'by its deadline' : shortDate(b.deadline)}.`,
-      )
-    else if (b) lines.push(`  Welcome bonus: ${b.state}.`)
+    if (b) {
+      const saved = wallet?.cards.find((held) => held.id === c.cardId)?.bonus
+      const reward = saved ? ` ${savedReward(saved, c.currencyName)}.` : ''
+      const progress =
+        b.state === 'open' && b.spend !== null && b.deadline !== null
+          ? `${money(b.spent)} of ${money(b.spend)} spent, due ${shortDate(b.deadline)}`
+          : b.state
+      lines.push(`  Welcome bonus: ${progress}.${reward}`)
+    }
     const ids = idsLine([
       ...Object.entries(c.chosen?.picks ?? {}).map(
         ([choice, options]) => [`${choice} picks`, options] as const,

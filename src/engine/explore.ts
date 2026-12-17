@@ -7,7 +7,9 @@ import {
 import type { Cap, Card, Credit, PaymentMethod } from '../schema/card.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import type { Wallet, WalletCard } from '../schema/wallet.ts'
+import { checkoutChannel } from './checkout-channel.ts'
 import { creditCovers, creditPerYear, liveCredits } from './credits.ts'
+import { notBackdatedNote } from './dated-actions.ts'
 import { creditKind, perkOpen, perksAt } from './checkout.ts'
 import {
   catalogProtections,
@@ -43,7 +45,11 @@ import {
 import { membershipsUsed } from './setup.ts'
 import { optionName } from './rule-text.ts'
 import {
+  activationAsOf,
+  activationClosed,
+  activationLine,
   amountUnknownText,
+  capitalize,
   billerFeeText,
   bookedAsText,
   bookedDirectText,
@@ -175,6 +181,9 @@ export type ExploreEntry = RankedCard & {
   // The membership the card itself needs, unless the person has it or the
   // purchase implies it (shopping at Costco).
   needsMembership: string | null
+  // Its rate needs an activation whose deadline has passed: ranked after
+  // every card anyone can still use.
+  activationClosed: boolean
 }
 
 // What earning the ranked rate takes.
@@ -225,6 +234,7 @@ export type CreditPick = {
 }
 
 export type Exploration = {
+  filtered: boolean
   merchant: MerchantResolution
   categoryNote: string | null
   // A tax payment's headline for a pick and its note without the figure,
@@ -272,6 +282,7 @@ export type ExploreQuery = {
 }
 
 export type ExploreOptions = {
+  today?: string
   filters: CardFilters
   memberships: string[] // the ones the person has; none assumed otherwise
   valuations: Wallet['valuations']
@@ -380,11 +391,31 @@ function requirementsFor(
   }
 }
 
+function closedActivation(card: Card, r: Requirements, date: string): boolean {
+  const rule = card.rules.find((x) => x.id === r.activation)
+  return rule !== undefined && activationClosed(rule, date)
+}
+
+export function activationCondition(
+  catalog: Catalog,
+  card: Card,
+  id: string,
+  date: string,
+): string {
+  const issuer =
+    catalog.issuers.find((i) => i.id === card.issuer)?.name ?? card.issuer
+  const rule = card.rules.find((r) => r.id === id)
+  const line = activationLine(issuer, rule ?? {}, date)
+  const note = rule && notBackdatedNote(catalog, card, rule.rate)
+  return note ? `${line}. ${capitalize(note)}` : line
+}
+
 function conditionsText(
   catalog: Catalog,
   card: Card,
   r: Requirements,
-  today: string,
+  purchaseDate: string,
+  activationDate: string,
 ): string[] {
   const conditions: string[] = []
   if (r.pick) {
@@ -394,7 +425,7 @@ function conditionsText(
       card,
       r.pick.choice,
       r.membership === null ? [] : [r.membership],
-      today,
+      purchaseDate,
     )
     conditions.push(
       `${pickCondition({ pick: card.choices.find((c) => c.id === r.pick?.choice)?.pick ?? 1, ...r.pick }, r.pick.options.map((o) => optionName(catalog, card, r.pick?.choice ?? '', o)).join(' or '), rate)}.`,
@@ -402,7 +433,7 @@ function conditionsText(
   }
   if (r.activation !== null)
     conditions.push(
-      `Activate its bonus with ${catalog.issuers.find((i) => i.id === card.issuer)?.name ?? card.issuer} first (free).`,
+      `${activationCondition(catalog, card, r.activation, activationDate)}.`,
     )
   if (r.membership !== null)
     conditions.push(withYourText(catalog, r.membership))
@@ -448,7 +479,9 @@ function membershipUpgrades(
   return upgrades.sort((a, b) => b.effectiveReturnPct - a.effectiveReturnPct)
 }
 
-function compareExplored(a: ExploreEntry, b: ExploreEntry): number {
+export function compareExplored(a: ExploreEntry, b: ExploreEntry): number {
+  if (a.activationClosed !== b.activationClosed)
+    return a.activationClosed ? 1 : -1
   const byReturn = b.effectiveReturnPct - a.effectiveReturnPct
   if (Math.abs(byReturn) > EPSILON) return byReturn
   const byFee = (a.annualFee ?? Infinity) - (b.annualFee ?? Infinity)
@@ -466,18 +499,26 @@ export function exploreCards(
   options: ExploreOptions,
   resolved?: MerchantResolution,
 ): Exploration {
+  const activationDate = activationAsOf(query.date, options.today)
   const given =
     resolved ??
     (query.merchant !== null
       ? resolvePlace(catalog, query.merchant, query.channel)
       : categoryResolution(catalog, query.category ?? 'other', query.channel))
-  const assumed = options.travelSites ? assumedBooking(catalog, given) : null
-  const merchant = byAmount(catalog, assumed?.booking ?? given, query.amount)
+  const checkout = checkoutChannel(catalog, query, given)
+  const assumed = options.travelSites
+    ? assumedBooking(catalog, checkout.merchant)
+    : null
+  const merchant = byAmount(
+    catalog,
+    assumed?.booking ?? checkout.merchant,
+    query.amount,
+  )
   const purchase: Purchase = taxPaidAtHome(
     {
       merchant: merchant.input,
       amount: query.amount,
-      channel: query.channel,
+      channel: checkout.channel,
       date: query.date,
       ...placedPurchase({ country: query.country ?? 'US' }, merchant),
       payment: query.payment ?? null,
@@ -487,6 +528,7 @@ export function exploreCards(
   if (categoryUnranked(catalog, merchant.category))
     return {
       merchant,
+      filtered: narrowsCards(options.filters),
       categoryNote: categoryNote(catalog, merchant.category),
       taxNet: null,
       credits: [],
@@ -524,6 +566,7 @@ export function exploreCards(
     const held = idealHolding(card, query.date, picks)
     const wallet = walletOf(held, options)
     const rec = recommend(catalog, wallet, purchase, merchant, {
+      today: options.today ?? query.date,
       credits: false,
       ...(options.heldCards ? { poolWith: options.heldCards } : {}),
       ...(options.travelSites ? { travelSites: true } : {}),
@@ -541,7 +584,11 @@ export function exploreCards(
     // A rate through the card's own travel site is that booking's.
     const at =
       (top.through &&
-        resolveMerchantById(catalog, top.through.merchantId, query.channel)) ||
+        resolveMerchantById(
+          catalog,
+          top.through.merchantId,
+          purchase.channel,
+        )) ||
       merchant
     const requirements = requirementsFor(
       catalog,
@@ -607,12 +654,19 @@ export function exploreCards(
       conditions: [
         ...(top.reminder === undefined ? [] : [top.reminder]),
         ...(siteCredit ? [siteCredit.note] : []),
-        ...conditionsText(catalog, card, requirements, query.date),
+        ...conditionsText(
+          catalog,
+          card,
+          requirements,
+          query.date,
+          activationDate,
+        ),
         ...(payment === undefined ? [] : [`Paid ${PAYMENT_PHRASES[payment]}.`]),
         ...membershipNeeded(catalog, card, members),
       ],
       evidence: evidence ? { quote: evidence.quote, url: evidence.url } : null,
       needsMembership: missingMembership(card, members),
+      activationClosed: closedActivation(card, requirements, activationDate),
       withMembership: membershipUpgrades(
         catalog,
         card,
@@ -655,6 +709,7 @@ export function exploreCards(
 
   return {
     merchant,
+    filtered: narrowsCards(options.filters),
     categoryNote: taxFee?.note ?? categoryNote(catalog, merchant.category),
     taxNet: taxFee?.net ?? null,
     credits: creditPicks(catalog, merchant, open, query.date, purchase.country),
@@ -678,6 +733,7 @@ export function exploreCards(
         ifPaid,
         ifLarger,
       ),
+      ...(checkout.assumption ? [checkout.assumption] : []),
       ...siteCreditAssumptions(catalog, open, query.date, purchase.country),
       ...(taxFee ? [taxFee.assumption] : []),
     ],
@@ -692,7 +748,7 @@ export function exploreCards(
       ? {
           notes: [
             ...travelSiteNotes(catalog, merchant, open, bookedAs),
-            ...otherBookingNotes(open[0], others),
+            ...otherBookingNotes(catalog, open[0], others),
           ],
         }
       : {}),
@@ -714,6 +770,7 @@ function tieLeader(open: ExploreEntry[], others: OtherRanking[]): number {
     const tied = open[at]
     if (
       tied &&
+      !tied.activationClosed &&
       Math.abs(tied.effectiveReturnPct - top.effectiveReturnPct) <= EPSILON
     )
       return at
@@ -726,6 +783,7 @@ function tieLeader(open: ExploreEntry[], others: OtherRanking[]): number {
 // earns more than the pick, or the best card earns another rate than the
 // headline's, so the lines never leave a kind to be read at the wrong rate.
 function otherBookingNotes(
+  catalog: Catalog,
   top: ExploreEntry | undefined,
   others: OtherRanking[],
 ): string[] {
@@ -748,6 +806,9 @@ function otherBookingNotes(
           other,
           card: shortCardName(lead.cardName),
           cardId: lead.cardId,
+          rule: catalog.cards
+            .find((c) => c.id === lead.cardId)
+            ?.rules.find((r) => r.id === lead.matchedRule),
           pct: lead.effectiveReturnPct,
         },
       ]

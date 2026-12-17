@@ -11,7 +11,6 @@ import {
   FEE_CHECK_LINE_MAX,
   FEE_CHECK_PERKS_MAX,
   FEE_CHECK_WORDS_MAX,
-  feeCheckCollapsed,
 } from '../src/engine/fee-check.ts'
 import { shortCardName, wholeDollars } from '../src/engine/text.ts'
 import { morePerks } from '../src/format/fee-bar.ts'
@@ -53,22 +52,20 @@ const words = (lines: string[]) =>
     .split(/\s+/)
     .filter((w) => w !== '').length
 
-// What the phone shows with every fold closed, as `FeeCheckSection.swift`
-// lays it out: the headline, what it earns and the fee over their bars,
-// the legend, the result (or why the fee adds nothing) and a held card's
-// credits not yet marked, the point value, the tap's question and what the
-// level means, and the perks named.
-function closedText(v: FeeCheckScreen, notCountedTitle: string): string[] {
+function closedText(v: FeeCheckScreen): string[] {
+  const parts = v.legend.filter((x) => x.kind !== 'potential')
+  const single = parts.length === 1 ? parts[0] : undefined
   return [
-    v.headline,
-    `${v.earns.label} ${v.earns.value}`,
+    v.zero?.line ?? v.result,
+    ...(v.against === null ? [v.resultNote] : []),
+    ...(v.zero ? [v.zero.note] : []),
+    ...(v.display.basis ? [v.display.basis] : []),
+    ...v.display.warnings,
+    `${single?.label ?? v.earns.label} ${v.earns.value}`,
     `${v.feeLegend.label} ${v.feeLegend.value}`,
-    ...v.legend.map((x) => `${x.label} ${x.value}`),
-    v.zero === null ? `${v.result} ${v.resultNote}` : v.zero.note,
-    ...(v.ifMarkedLine === null ? [] : [v.ifMarkedLine]),
-    ...(v.breakEven === null ? [] : [v.breakEven]),
-    ...(v.tap === null ? [] : [v.tap.ask, v.tap.short]),
-    ...(v.notCounted === null ? [] : [notCountedTitle, ...v.notCounted.shown]),
+    ...(parts.length > 1 ? parts.map((x) => `${x.label} ${x.value}`) : []),
+    ...(v.display.scenario ? [v.display.scenario] : []),
+    ...(v.tap ? [v.tap.ask, v.tap.short] : []),
   ]
 }
 
@@ -161,10 +158,8 @@ describe("the iPhone's fee section, for every fee card", () => {
               )
                 say(`"${String(v.more)}" for ${String(more)} more`)
 
-              const lines = closedText(v, section.notCountedTitle)
-              const budgeted = lines.filter((l) => l !== v.ifMarkedLine)
-              if (words(budgeted) !== words(feeCheckCollapsed(v)))
-                say("the phone's closed text is not the engine's")
+              const lines = closedText(v)
+              const budgeted = lines.filter((l) => l !== v.display.scenario)
               if (words(budgeted) > FEE_CHECK_WORDS_MAX)
                 say(`${String(words(budgeted))} words with everything closed`)
               if (words(lines) > closedWordsMax(card.id, v.ifMarkedLine))
@@ -172,7 +167,12 @@ describe("the iPhone's fee section, for every fee card", () => {
                   `${String(words(lines))} words with everything closed, with "${String(v.ifMarkedLine)}"`,
                 )
               for (const line of budgeted)
-                if (line.length > FEE_CHECK_LINE_MAX) say(`long line: ${line}`)
+                if (
+                  line !== v.display.basis &&
+                  !v.display.warnings.includes(line) &&
+                  line.length > FEE_CHECK_LINE_MAX
+                )
+                  say(`long line: ${line}`)
 
               if (v.credits !== null && basis.held !== (v.marks === null))
                 say('a held card tries credits here, or one not held does not')

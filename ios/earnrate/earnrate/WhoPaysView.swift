@@ -1,0 +1,452 @@
+import SwiftUI
+
+struct WhoPaysScreenText: Decodable {
+    struct Sides: Decodable {
+        let guest: String
+        let saved: String
+        let yours: String
+    }
+
+    // The name field's label, and what it shows empty.
+    struct Names: Decodable {
+        let label: String
+        let guest: String
+        let saved: String
+    }
+
+    struct Picker: Decodable {
+        let search: String
+        let done: String
+        let cancel: String
+        let clear: String
+    }
+
+    let title: String
+    let done: String
+    let search: String
+    let quick: [String]
+    let amountAsk: Answer.AmountAsk
+    let every: String
+    let sides: Sides
+    let names: Names
+    let pickTheirs: String
+    let yourWallet: String
+    let privacy: String
+    let picker: Picker
+    let share: WhoPaysShareText
+    let partner: WhoPaysPartnerText
+    let both: String
+}
+
+struct WhoPaysPartnerText: Decodable {
+    let keep: String
+    let keepNote: String
+    let replaceTitle: String
+    let now: String
+    let next: String
+    let replace: String
+    let cancel: String
+    let saved: String
+    let forget: String
+    let forgetAsk: String
+    let forgetNote: String
+    let failed: String
+    let locked: String
+    let unread: String
+    let outdated: String
+}
+
+// Who pays?: one purchase, this phone's cards against another person's.
+// Tap a quick purchase or search one, add an amount if you like; the result
+// follows what's shown now and an older answer is never put over a newer
+// ask. Both sides are read-only here: nothing is recorded or saved. A link's
+// cards are shown first and used only after Compare; either side can be
+// picked by hand for this sheet, and Done forgets both.
+struct WhoPaysView: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    let start: WhoPaysGuest
+    @State private var draft: WhoPaysGuest
+    private var guest: WhoPaysGuest { draft.resolved(partner: model.partner.cards) }
+    @State private var link: WhoPaysLinkPreview?
+    @State private var linkFailure: String?
+    @State private var picking: Side?
+    @State private var text: WhoPaysScreenText?
+    @State private var typed = ""
+    @State private var query = ""
+    @State private var amount: Double?
+    @State private var result: WhoPaysComparison?
+    @State private var failure: String?
+    @State private var attempt = 0
+    @State private var sharing: Bool
+    @State private var keeping: Bool
+    @State private var showingPartner: Bool
+    @State private var friendName: String
+    @State private var theirArts: (ids: [String], arts: [CardArt]) = ([], [])
+    @FocusState private var searching: Bool
+    @Environment(\.dynamicTypeSize) private var size
+
+    private struct Ask: Equatable {
+        let query: String
+        let amount: Double?
+        let attempt: Int
+        let guest: WhoPaysGuest
+        let partner: String?
+    }
+
+    private enum Side: String, Identifiable {
+        case theirs, yours
+        var id: String { rawValue }
+    }
+
+    init(guest: WhoPaysGuest) {
+        start = guest
+        _draft = State(initialValue: guest)
+        _sharing = State(initialValue: guest.share)
+        _keeping = State(initialValue: guest.review)
+        _showingPartner = State(initialValue: guest.details)
+        _friendName = State(initialValue: guest.name ?? "")
+    }
+
+    // A link not yet accepted: its preview stands in for the comparison.
+    private var previewing: Bool { guest.fragment != nil }
+
+    var body: some View {
+        NavigationStack {
+            List {
+                if let text, previewing {
+                    linkPreview(text)
+                } else if let text, sharing, model.hasCards {
+                    WhoPaysShareSections(text: text, cards: model.walletCards.count, showCode: guest.showCode,
+                                         showPartner: { showingPartner = true }) {
+                        sharing = false
+                        picking = .theirs
+                    }
+                } else if let text {
+                    Section {
+                        searchField(text)
+                        chips(text)
+                    }
+                    .surfaceRows()
+                    sides(text)
+                    if let result {
+                        WhoPaysResult(comparison: result, every: text.every)
+                        if canKeep { keep(text) }
+                    } else if let failure {
+                        Section {
+                            Label(model.home?.failed.compare ?? "", systemImage: "exclamationmark.triangle")
+                            Text(failure).font(.footnote).foregroundStyle(Color.inkSecondary)
+                            Button(model.home?.failed.retry ?? "") { attempt += 1 }
+                        }
+                        .surfaceRows()
+                    } else if !query.isEmpty {
+                        ProgressView().frame(maxWidth: .infinity)
+                            .listRowBackground(Color.clear)
+                    }
+                }
+            }
+            .scrollContentBackground(.hidden)
+            .background(Color.canvas)
+            .scrollDismissesKeyboard(.interactively)
+            .navigationTitle(text?.title ?? "")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(text?.done ?? "") { dismiss() }
+                }
+            }
+            .navigationDestination(isPresented: $showingPartner) {
+                if let text { PartnerView(text: text, name: model.partner.name) }
+            }
+        }
+        .task(id: [model.partner.name, guest.role == .guest ? guest.name : nil]) {
+            if let next = try? await model.whoPaysScreen(friend: guest.role == .guest ? guest.name : nil) {
+                text = next
+            }
+        }
+        .task {
+            if let start = guest.query, query.isEmpty {
+                typed = start
+                query = start
+            }
+            if amount == nil { amount = guest.amount }
+        }
+        .task(id: Ask(query: query, amount: amount, attempt: attempt, guest: guest, partner: model.partner.name)) {
+            await compare()
+        }
+        .task(id: guest.role == .guest ? guest.cards : []) {
+            let ids = guest.role == .guest ? guest.cards : []
+            let arts = ids.isEmpty ? [] : ((try? await model.partnerRows(ids))?.map(\.art) ?? [])
+            guard !Task.isCancelled else { return }
+            theirArts = (ids, arts)
+        }
+        .task(id: guest.fragment) {
+            guard let fragment = guest.fragment, link == nil else { return }
+            do {
+                link = try await model.whoPaysLink(fragment)
+            } catch is CancellationError {
+            } catch {
+                linkFailure = error.localizedDescription
+            }
+        }
+        .closedFromOutside($keeping)
+        .sheet(isPresented: $keeping) {
+            if let text {
+                PartnerKeepView(text: text, cards: guest.cards, name: PersonName.clean(friendName)) { draft.role = .saved }
+            }
+        }
+        .closedFromOutside($picking)
+        .sheet(item: $picking) { side in
+            if let text {
+                WhoPaysPicker(title: side == .theirs ? otherName(text) : text.sides.yours,
+                              words: text.picker,
+                              start: side == .theirs ? guest.cards : (guest.localCards ?? model.walletCards.map(\.id))) { ids in
+                    if side == .theirs {
+                        draft.role = .guest
+                        draft.cards = ids
+                    } else {
+                        draft.localCards = ids
+                    }
+                }
+            }
+        }
+    }
+
+    private func otherName(_ text: WhoPaysScreenText) -> String {
+        guest.role == .saved ? text.sides.saved : text.sides.guest
+    }
+
+    // A friend's cards compared here, not yet the kept partner's.
+    private var canKeep: Bool {
+        guest.role == .guest && !guest.cards.isEmpty && model.partner.cards != guest.cards
+    }
+
+    private func keep(_ text: WhoPaysScreenText) -> some View {
+        Section {
+            Button(text.partner.keep) { keeping = true }
+                .buttonStyle(AccentButtonStyle())
+                .frame(maxWidth: .infinity)
+        } footer: {
+            Text(text.partner.keepNote).foregroundStyle(Color.inkSecondary)
+        }
+        .listRowBackground(Color.clear)
+    }
+
+    // Each side and how many cards it compares; a tap picks that side's
+    // cards for this sheet, or shows the kept partner's. With nobody's
+    // cards yet, the row asks for them, and a kept partner stays one tap
+    // away.
+    private func sides(_ text: WhoPaysScreenText) -> some View {
+        Section {
+            if guest.role == .saved {
+                partnerLink(text)
+            } else {
+                Button { picking = .theirs } label: {
+                    sideRow(guest.cards.isEmpty ? text.pickTheirs : otherName(text),
+                            value: guest.cards.isEmpty ? nil : String(guest.cards.count),
+                            arts: theirArts.ids == guest.cards ? theirArts.arts : [])
+                }
+                if !guest.cards.isEmpty {
+                    PersonNameField(label: text.names.label, placeholder: text.names.guest, name: $friendName) {
+                        draft.name = PersonName.clean(friendName)
+                    }
+                }
+                if guest.cards.isEmpty, model.partner.state != .missing { partnerLink(text) }
+            }
+            Button { picking = .yours } label: {
+                sideRow(text.sides.yours,
+                        value: guest.localCards.map { String($0.count) } ?? (model.hasCards ? text.yourWallet : nil))
+            }
+        } footer: {
+            Text(text.privacy).foregroundStyle(Color.inkSecondary)
+        }
+        .surfaceRows()
+    }
+
+    private func partnerLink(_ text: WhoPaysScreenText) -> some View {
+        Button { showingPartner = true } label: {
+            sideRow(text.sides.saved, value: model.partner.cards.map { String($0.count) },
+                    arts: model.partner.check?.cards?.map(\.art) ?? [])
+        }
+    }
+
+    private func sideRow(_ label: String, value: String?, arts: [CardArt] = []) -> some View {
+        let layout = size.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
+            : AnyLayout(HStackLayout(spacing: 12))
+        return HStack {
+            layout {
+                if !arts.isEmpty { SideArt(arts: arts) }
+                ViewThatFits(in: .horizontal) {
+                    HStack {
+                        Text(label).foregroundStyle(Color.primary).fixedSize()
+                        Spacer(minLength: 8)
+                        if let value { Text(value).foregroundStyle(Color.inkSecondary).fixedSize() }
+                    }
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(label).foregroundStyle(Color.primary)
+                        if let value { Text(value).foregroundStyle(Color.inkSecondary) }
+                    }
+                }
+            }
+            Spacer(minLength: 0)
+            RowChevron()
+        }
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+    }
+
+    // What a link names, before it's used: its cards and Compare, or why it
+    // can't be read and picking their cards by hand instead.
+    @ViewBuilder
+    private func linkPreview(_ text: WhoPaysScreenText) -> some View {
+        if let link, link.ok, let cards = link.cards {
+            Section {
+                ForEach(cards) { CardListRow(card: $0) }
+            } header: {
+                Text(link.title)
+                    .font(.title2.bold())
+                    .foregroundStyle(Color.primary)
+                    .textCase(nil)
+            } footer: {
+                Text(text.privacy).foregroundStyle(Color.inkSecondary)
+            }
+            .surfaceRows()
+            Section {
+                Button(link.use ?? "") {
+                    draft.cards = link.ids ?? []
+                    draft.fragment = nil
+                }
+                .buttonStyle(AccentButtonStyle())
+                .frame(maxWidth: .infinity)
+                .listRowBackground(Color.clear)
+                Button(link.cancel ?? "", role: .cancel) { dismiss() }
+                    .frame(maxWidth: .infinity)
+                    .listRowBackground(Color.clear)
+            }
+        } else if let link {
+            Section {
+                Label(link.title, systemImage: "exclamationmark.triangle")
+                if let message = link.message {
+                    Text(message).font(.footnote).foregroundStyle(Color.inkSecondary)
+                }
+                if let pick = link.pick {
+                    Button(pick) {
+                        draft.fragment = nil
+                        draft.cards = []
+                        picking = .theirs
+                    }
+                }
+            }
+            .surfaceRows()
+        } else if let linkFailure {
+            Section {
+                Label(model.home?.failed.link ?? "", systemImage: "exclamationmark.triangle")
+                Text(linkFailure).font(.footnote).foregroundStyle(Color.inkSecondary)
+                Button(text.pickTheirs) {
+                    draft.fragment = nil
+                    picking = .theirs
+                }
+            }
+            .surfaceRows()
+        } else {
+            ProgressView().frame(maxWidth: .infinity).listRowBackground(Color.clear)
+        }
+    }
+
+    private func compare() async {
+        let asked = query.trimmingCharacters(in: .whitespaces)
+        guard !asked.isEmpty, !previewing else {
+            result = nil
+            failure = nil
+            return
+        }
+        result = nil
+        failure = nil
+        do {
+            let answer = try await model.whoPays(query: asked, amount: amount, guest: guest)
+            guard !Task.isCancelled else { return }
+            result = answer
+            if let view = answer.view {
+                AccessibilityNotification.Announcement([view.headline, view.difference].compactMap { $0 }.joined(separator: ", ")).post()
+            }
+        } catch is CancellationError {
+        } catch {
+            guard !Task.isCancelled else { return }
+            failure = error.localizedDescription
+        }
+    }
+
+    private func searchField(_ text: WhoPaysScreenText) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: "magnifyingglass")
+                .foregroundStyle(Color.inkSecondary)
+                .accessibilityHidden(true)
+            TextField("", text: $typed, prompt: Text(text.search).foregroundStyle(Color.inkSecondary.opacity(0.75)))
+                .focused($searching)
+                .submitLabel(.search)
+                .autocorrectionDisabled()
+                .onSubmit {
+                    if amount == 0 && typed != query { amount = nil }
+                    query = typed
+                }
+        }
+    }
+
+    private func chips(_ text: WhoPaysScreenText) -> some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 8) {
+                quick(text)
+                Spacer(minLength: 0)
+                amountChip(text)
+            }
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 8) { quick(text) }
+                amountChip(text)
+            }
+            VStack(alignment: .leading, spacing: 8) {
+                quick(text)
+                amountChip(text)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func quick(_ text: WhoPaysScreenText) -> some View {
+        ForEach(text.quick, id: \.self) { label in
+            Button {
+                searching = false
+                typed = label
+                query = label
+            } label: {
+                ChipLabel(label: label, on: query == label, menu: false)
+            }
+            .buttonStyle(.plain)
+            .accessibilityAddTraits(query == label ? .isSelected : [])
+        }
+    }
+
+    private func amountChip(_ text: WhoPaysScreenText) -> some View {
+        AmountChip(shown: amount.flatMap { $0 > 0 ? $0 : nil }.map { $0.formatted(.currency(code: "USD").precision(.fractionLength(0...2))) },
+                   ask: text.amountAsk,
+                   amount: $amount)
+    }
+}
+
+private struct SideArt: View {
+    let arts: [CardArt]
+    @ScaledMetric private var scale: CGFloat = 1
+
+    var body: some View {
+        let shown = Array(arts.prefix(3))
+        let step = 6 * min(scale, 2)
+        ZStack(alignment: .leading) {
+            ForEach(Array(shown.enumerated()).reversed(), id: \.offset) { i, art in
+                CardArtView(art: art, width: 36)
+                    .offset(x: CGFloat(i) * step)
+            }
+        }
+        .padding(.trailing, CGFloat(shown.count - 1) * step)
+        .accessibilityHidden(true)
+    }
+}

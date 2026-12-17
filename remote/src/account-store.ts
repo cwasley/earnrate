@@ -39,8 +39,8 @@ export class VaultWalletStore implements AccountStore {
     return this.vault.load(this.walletKey)
   }
 
-  addCard(input: CardInput, today: string): Promise<SetupResult> {
-    return this.vault.addCard(this.walletKey, input, today)
+  addCard(...args: Parameters<AccountStore['addCard']>): Promise<SetupResult> {
+    return this.vault.addCard(this.walletKey, ...args)
   }
 
   updateCard(input: CardInput, today: string): Promise<SetupResult> {
@@ -48,10 +48,9 @@ export class VaultWalletStore implements AccountStore {
   }
 
   removeCard(
-    cardId: string,
-    keep: { today: string } | null = null,
+    ...args: Parameters<AccountStore['removeCard']>
   ): Promise<SetupResult> {
-    return this.vault.removeCard(this.walletKey, cardId, keep)
+    return this.vault.removeCard(this.walletKey, ...args)
   }
 
   setPastCards(list: PastCardInput[], today: string): Promise<SetupResult> {

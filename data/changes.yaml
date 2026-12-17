@@ -3,8 +3,85 @@
 # changed a term after earnrate had recorded the old value correctly; see
 # src/schema/changes.ts for the fields.
 
-- version: '2026.12.14.8'
-  date: 2026-12-14
+- version: '2026.12.16.2'
+  date: 2026-12-16
+  changes:
+    - cause: correction
+      categories: [travel]
+      summary: Trip plans skip the local-currency tip where the U.S. dollar is the local currency.
+      source: https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml
+
+- version: '2026.12.16.1'
+  date: 2026-12-16
+  changes:
+    - cause: addition
+      categories: [travel]
+      summary: Trips abroad explain why to choose local currency when a card machine offers to charge in dollars.
+      source: https://www.visa.com/en-us/personal/travel/dynamic-currency-conversion
+
+- version: '2026.12.16'
+  date: 2026-12-16
+  changes:
+    - cause: addition
+      merchants:
+        [
+          costa-cruises,
+          po-cruises,
+          explora-journeys,
+          regent-seven-seas,
+          silversea,
+          seabourn,
+          windstar,
+          azamara,
+          amawaterways,
+          uniworld,
+          margaritaville-at-sea,
+          american-cruise-lines,
+          hurtigruten,
+          lindblad,
+          ponant,
+        ]
+      summary: Fifteen more cruise lines resolve by name and booking website.
+    - cause: addition
+      categories: [travel.cruise]
+      field: aliases
+      summary: Cruise line, cruise lines and cruise ship resolve to the Cruises category.
+    - cause: addition
+      merchants: [royal-caribbean]
+      field: aliases
+      summary: RCCL and royal caribbean cruise resolve to Royal Caribbean.
+    - cause: addition
+      merchants: [disney-cruise-line]
+      field: domains
+      summary: Disney Cruise Line's booking domain resolves to Disney Cruise Line.
+    - cause: wording
+      categories: [travel.cruise]
+      field: note
+      summary: Cruise answers explain that Chase excludes onboard cruise goods and services from its travel rewards category.
+      source: https://www.chase.com/personal/credit-cards/rewards-category-faq
+    - cause: addition
+      categories: [cruise_onboard]
+      summary: Explicit onboard cruise purchases use everyday spending rates where a card has no merchant-specific rate.
+      source: https://www.chase.com/personal/credit-cards/rewards-category-faq
+    - cause: quote
+      cards:
+        [
+          chase-sapphire-preferred,
+          chase-ink-business-preferred,
+          chase-ihg-one-rewards-premier,
+          chase-ihg-one-rewards-premier-select,
+          chase-ihg-one-rewards-business,
+        ]
+      summary: Added Chase's travel category evidence for its onboard cruise exclusion.
+      source: https://www.chase.com/personal/credit-cards/rewards-category-faq
+    - cause: wording
+      cards: [chase-disney-inspire-visa, chase-disney-premier-visa]
+      field: todo
+      summary: Disney's onboard rewards page and Chase's U.S. Disney location terms leave the bonus on shipboard charges outside the U.S. unresolved.
+      source: https://disneyrewards.com/rewards-dollars/inspire-and-premier-earn/disney-cruise-line/
+
+- version: '2026.12.15.4'
+  date: 2026-12-15
   changes:
     - cause: addition
       cards:
@@ -21,11 +98,92 @@
           wells-fargo-autograph-journey,
         ]
       field: credits
-      summary: "Ten travel credits now say which kind of booking each pays on, for the iPhone app's coming trip page: hotels for Sapphire Preferred, Strata Premier, Strata Elite, Bilt Obsidian and Bilt Palladium, any travel for Sapphire Reserve and both Venture X cards, and flights for Hilton Aspire and Autograph Journey. Each comes from the bank's own words already on file for that credit. No amount, rate or answer changes."
+      summary: "Ten travel credits now say which kind of booking each pays on, for the iPhone app's trip page: hotels for Sapphire Preferred, Strata Premier, Strata Elite, Bilt Obsidian and Bilt Palladium, any travel for Sapphire Reserve and both Venture X cards, and flights for Hilton Aspire and Autograph Journey. Each comes from the bank's own words already on file for that credit. No amount, rate or answer changes."
     - cause: addition
       cards: [amex-gold, amex-platinum]
       field: credits
-      summary: Uber Cash on Amex Gold and Amex Platinum now says it pays on rides and food orders in the U.S. only, for the iPhone app's coming trip page, which lists it for a trip in the U.S. and not abroad. No amount, rate or answer changes.
+      summary: Uber Cash on Amex Gold and Amex Platinum now says it pays on rides and food orders in the U.S. only, for the iPhone app's trip page, which lists it for a trip in the U.S. and not abroad. No amount, rate or answer changes.
+
+- version: '2026.12.15.3'
+  date: 2026-12-15
+  changes:
+    - cause: addition
+      card: barclays-gap-encore-mastercard
+      field: annual_fee
+      was: null
+      now: 0
+      summary: No annual fee, from the Fees table of Barclays' pricing supplement for the Gap co-brand card ("Annual Fee $0").
+      source: https://cards.barclaycardus.com/banking/cardmember-agreement/gap-cobrand/general-account-pricing-information/
+    - cause: addition
+      card: barclays-gap-encore-mastercard
+      field: foreign_transaction_fee
+      was: null
+      now: 3
+      summary: A 3% foreign transaction fee, from the Fees table of Barclays' pricing supplement for the Gap co-brand card.
+      source: https://cards.barclaycardus.com/banking/cardmember-agreement/gap-cobrand/general-account-pricing-information/
+    - cause: quote
+      card: barclays-gap-encore-mastercard
+      field: evidence
+      summary: Barclays' pricing supplement for the Gap co-brand card is a source, so the weekly check watches its fee rows.
+
+- version: '2026.12.15.2'
+  date: 2026-12-15
+  changes:
+    - cause: quote
+      card: mylowes-rewards-credit-card
+      field: evidence
+      summary: Lowe's credit center is quoted from its offer details text, not the alt text of its card picture, which the source check can't read. Same 5% off; no answer changes.
+      source: https://www.lowes.com/l/Credit
+
+- version: '2026.12.15.1'
+  date: 2026-12-15
+  changes:
+    - cause: addition
+      merchants: [apple-services]
+      summary: Apple billing, App Store and iCloud charges now find Apple Services, separate from Apple Store electronics purchases.
+    - cause: correction
+      cards: [apple-card]
+      field: rules.apple.match.merchants
+      was: [apple-store, apple-tv, apple-music]
+      now: [apple-store, apple-services, apple-tv, apple-music]
+      summary: Apple Card keeps earning 3% on Apple Services purchases.
+    - cause: correction
+      merchants: [joe-and-the-juice]
+      field: category
+      was: dining.fast_food
+      now: dining
+      summary: Joe & The Juice counts as a restaurant instead of fast food.
+    - cause: correction
+      merchants: [dbrand, nomad-goods]
+      field: category
+      was: electronics
+      now: online_retail
+      summary: dbrand and Nomad Goods count as online retail, with a note that they may post as electronics.
+
+- version: '2026.12.15'
+  date: 2026-12-15
+  changes:
+    - cause: addition
+      merchants:
+        [
+          cloudflare,
+          namecheap,
+          replicate,
+          bh-photo,
+          dbrand,
+          nomad-goods,
+          bonobos,
+          dansko,
+          tiktok-shop,
+          joe-and-the-juice,
+          eventbrite,
+          california-dmv,
+        ]
+      summary: Twelve stores answers took for unknown stores are known by name, among them Cloudflare, B&H Photo, Bonobos, TikTok Shop, Joe & The Juice, Eventbrite and the California DMV, so a card's bonus in their category now shows there. No rates, credits or offers changed.
+    - cause: addition
+      merchants: [tesla-supercharger, youtube-premium]
+      field: aliases
+      summary: '"Tesla Supercharging" finds Tesla Supercharger and "YouTube" alone finds YouTube Premium, which answers took for unknown stores. No rates, credits or offers changed.'
 
 - version: '2026.12.14.7'
   date: 2026-12-14

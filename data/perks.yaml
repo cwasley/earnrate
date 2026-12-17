@@ -2179,3 +2179,7 @@ us_only_credits:
     evidence:
       - url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/delta-skymiles-reserve/73819-9-0#offer-terms
         quote: 'Qualifying restaurants and other food and beverage establishments must be located in the U.S.'
+
+local_currency:
+  url: https://www.visa.com/en-us/personal/travel/dynamic-currency-conversion
+  quote: 'pay in your home currency, which includes exchange rate and additional fees'

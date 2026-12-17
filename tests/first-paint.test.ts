@@ -60,6 +60,10 @@ describe("the home page's first paint", () => {
   const html = read('site/index.html')
   const [script = ''] = inlineScripts(html)
 
+  test('shows exactly one iPhone panel', () => {
+    expect(html.match(/class="where-panel where-iphone"/g)).toHaveLength(1)
+  })
+
   test.each([
     '',
     '#',
@@ -93,6 +97,19 @@ describe("the home page's first paint", () => {
       ...html.matchAll(/<span data-frame-tab="([a-z]+)">([^<]+)<\/span>/g),
     ].map((m) => [m[1], m[2]])
     expect(names).toEqual(TABS.map((t) => [t.id, t.name]))
+  })
+
+  test('wallet outlines show Plans and the saved sheet starts collapsed', () => {
+    const walletFrames = html.split('data-frame="wallet">')[1] ?? ''
+    const [saved, empty] = walletFrames.split('data-frame="wallet-empty">')
+    expect(saved).toMatch(
+      /wallet-overview">\s*<section class="panel wallet-plans"/,
+    )
+    expect(saved?.match(/class="sheet-label/g)).toHaveLength(3)
+    expect(saved).toContain('Show all')
+    expect(empty).toContain('Add my cards')
+    expect(empty).toContain('panel wallet-plans')
+    expect(empty).not.toContain('quick-cards')
   })
 
   test('the headline shows with saved cards too', () => {

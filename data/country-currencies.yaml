@@ -1,0 +1,27 @@
+source_urls:
+  # AS BQ EC FM GU JP MH MP PR PW TC TL UM US VG VI: ISO currency listings only.
+  - https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml
+  # PA: Commerce guidance on using the dollar in Panama.
+  - https://www.trade.gov/country-commercial-guides/panama-business-travel
+  # SV: State Department guidance on using the dollar in El Salvador.
+  - https://travel.state.gov/en/international-travel/travel-advisories/el-salvador.html
+
+currencies:
+  AS: USD
+  BQ: USD
+  EC: USD
+  FM: USD
+  GU: USD
+  JP: JPY
+  MH: USD
+  MP: USD
+  PA: USD
+  PR: USD
+  PW: USD
+  SV: USD
+  TC: USD
+  TL: USD
+  UM: USD
+  US: USD
+  VG: USD
+  VI: USD

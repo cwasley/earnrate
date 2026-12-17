@@ -390,6 +390,7 @@ export async function runStore(argv: string[], io: Io): Promise<number> {
       },
       {
         filters: ALL_PERSONAL_CARDS,
+        today: io.today,
         memberships:
           options.members.length > 0 ? options.members : saved.memberships,
         valuations: options.valuation

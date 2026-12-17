@@ -13,8 +13,10 @@ import {
 } from '../src/engine/card-details.ts'
 import { loadWallet } from '../src/data/load.ts'
 import { feeCheckBasis, feeCheckView } from '../src/engine/fee-check.ts'
+import type { Exploration } from '../src/engine/explore.ts'
 import type { Recommendation } from '../src/engine/types.ts'
 import type { WalletSummary } from '../src/engine/wallet-summary.ts'
+import { CountryInput, makeInputs } from '../src/mcp/inputs.ts'
 import { PROMPTS } from '../src/mcp/prompts.ts'
 import type { WalletSaving } from '../src/mcp/server.ts'
 import type { Classifier } from '../src/merchants/classifier.ts'
@@ -80,6 +82,22 @@ describe('tools', () => {
       readOnlyHint: true,
       openWorldHint: false,
     })
+  })
+
+  test('onboard cruise resolution keeps the existing spending category choices', () => {
+    const existing = catalog.categories.filter((c) => c.id !== 'cruise_onboard')
+    const choices = existing
+      .filter(
+        (c) =>
+          c.mccs.length > 0 ||
+          !existing.some((child) => child.id.startsWith(`${c.id}.`)),
+      )
+      .map((c) => c.id)
+    const inputs = makeInputs(catalog)
+    expect(inputs.CatalogCategory.options).toContain('other')
+    expect(inputs.CatalogCategory.options).toEqual(choices)
+    expect(inputs.CategoryInput.unwrap().options).toEqual(choices)
+    expect(inputs.RecordCategoryInput.unwrap().options).toEqual(choices)
   })
 
   test("best_card_for_purchase's protections text says only what holds: a welcome bonus can take the pick, and a trade can earn more", async () => {
@@ -224,6 +242,47 @@ describe('tools', () => {
     expect(text(result)).toMatch(
       /Activate this bonus with Chase \(it's free\) between Dec 15, 2026 and Mar 14, 2027 to earn 5x Chase Ultimate Rewards here through Mar 31, 2027\./,
     )
+  })
+
+  test('best_card_for_purchase ranks a past purchase as of its date with no wallet', async () => {
+    const client = await connect(
+      await walletCopy('version: 1\ncards: []\n'),
+      null,
+      '2026-12-17',
+    )
+    const result = await client.callTool({
+      name: 'best_card_for_purchase',
+      arguments: { merchant: 'Joe & The Juice', date: '2026-12-10' },
+    })
+    expect(result.isError ?? false, text(result)).toBe(false)
+    const { allCards } = result.structuredContent as { allCards: Exploration }
+    expect(allCards.ranked[0]).toMatchObject({
+      cardId: 'chase-freedom-flex',
+      effectiveReturnPct: 7,
+      activationClosed: false,
+    })
+    expect(text(result)).toContain(
+      'Requires activation with Chase by Dec 14, 2026.',
+    )
+  })
+
+  test('a future cheat_sheet checks activation on the day asked', async () => {
+    const client = await connect(await walletCopy(), null, '2026-12-10')
+    const sheet = async (
+      scope: { everyCard: true } | { cards: { cardId: string }[] },
+    ) =>
+      text(
+        await client.callTool({
+          name: 'cheat_sheet',
+          arguments: { date: '2026-12-20', ...scope },
+        }),
+      )
+    expect(await sheet({ everyCard: true })).toMatch(
+      /Dining +Chase Freedom Flex +7%/,
+    )
+    expect(
+      await sheet({ cards: [{ cardId: 'chase-freedom-flex' }] }),
+    ).toContain('by Dec 14, 2026 to earn 7%')
   })
 
   test("a parameter a tool doesn't take is refused by name, with the ones it takes", async () => {
@@ -806,6 +865,13 @@ describe('prompts', () => {
     )
     expect(plain).not.toMatch(/amount/)
     expect(plain).toMatch(/paying abroad .* pass `country`/)
+    expect(plain).toContain('Pass `country` for purchases in port')
+    for (const guidance of [plain, CountryInput.description]) {
+      expect(guidance).toContain(
+        'where the line processes the charge, when known',
+      )
+      expect(guidance).toContain('Even a dollar charge processed abroad')
+    }
 
     const priced = promptText(
       await client.getPrompt({

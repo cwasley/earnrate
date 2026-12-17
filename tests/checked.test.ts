@@ -188,12 +188,12 @@ describe('the checked date', () => {
     ).toBe('Offer seen Dec 4, 2026')
   })
 
-  test('a page about many cards gives its latest check and its last change, and names cards checked earlier', () => {
+  test('a page about many cards gives its checks as one range and its last change, with cards checked earlier behind a tap', () => {
     const kit = checkKit({ ...catalog, checks })
     expect(
       kit.updatedHtml('2026-11-20', [card.id, other.id, 'amex-gold']),
     ).toBe(
-      `<p class="updated">Checked Jan 4, 2099 · Last changed Nov 20, 2026</p><details class="fine checked-older"><summary>2 cards checked earlier</summary><p>${shortName('amex-gold')} ${shortDate(gold.last_verified)}, ${shortName(other.id)} Jan 1, 2099.</p></details>`,
+      `<details class="updated checked-on checked-older"><summary>Checked ${shortDate(gold.last_verified)} – Jan 4, 2099 · Last changed Nov 20, 2026</summary><p>${shortName('amex-gold')} ${shortDate(gold.last_verified)}, ${shortName(other.id)} Jan 1, 2099.</p></details>`,
     )
     expect(checkKit(catalog).updatedHtml('2026-11-20', [card.id])).toBe(
       '<p class="updated">Updated Nov 20, 2026</p>',

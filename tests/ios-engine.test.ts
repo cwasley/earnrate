@@ -3283,7 +3283,9 @@ describe('the answer options and the wallet extras', () => {
     const costco = sheet?.rows.find((r) => r.label === 'Costco')
     expect(costco).toMatchObject({ name: 'None of your cards', rate: '' })
     expect(sheet?.pass.label).toBe('Add to Apple Wallet')
-    expect(sheet?.pass.note).toMatch(/no amounts/)
+    expect(sheet?.pass.note).toBe(
+      "Pass expires at quarter's end. To make it, earnrate's server receives your cards, picks, activations, checkout names, memberships and today's date. It receives no amounts and keeps nothing.",
+    )
   })
 
   test("the share picture's rows keep their conditions, never the wallet's own reminders", () => {
@@ -3317,7 +3319,7 @@ describe('the answer options and the wallet extras', () => {
       walletHome({ wallet: { version: 1, valuations, cards }, today }).sheet
         ?.pass.values
     expect(at({ MR: 1.7 })).toBe(
-      "The pass counts points at earnrate's usual values, not this sheet's, so some rows may differ.",
+      "The pass uses earnrate's default point values, so results may differ.",
     )
     expect(at({})).toBeNull()
     expect(at({ MR: 1 })).toBeNull()
@@ -4446,7 +4448,7 @@ describe('places earnrate doesn’t know by name', () => {
       lead: 'Guessed from the name: a supermarket.',
       confirm: 'That’s right',
     })
-    expect(guessed.callouts[0]).toMatch(/^A guess/)
+    expect(guessed.callouts[0]).toBe('Check your statement to confirm.')
     const same = answer({
       query: 'Cafe',
       kind: 'dining.fast_food|Coffee shop',
@@ -4588,9 +4590,7 @@ describe('places earnrate doesn’t know by name', () => {
         lead: 'Guessed from the name: a drugstore.',
         confirm: 'That’s right',
       })
-      expect(a.callouts[0]).toBe(
-        'A guess from the name, so low confidence. Your statement shows how it really counts.',
-      )
+      expect(a.callouts[0]).toBe('Check your statement to confirm.')
       expect(a.callouts.join(' ')).not.toContain("so it's treated")
       expect(a.kinds?.quick.some((k) => k.key === 'drugstore')).toBe(true)
     }
@@ -6471,10 +6471,11 @@ describe('Next card situations', () => {
     expect(nextCard({ today }).bigPurchase.title).toBe('Big purchase')
   })
 
-  test("My wallet's Plans: a trip, phone, rental car and bills, each with the person's own card", () => {
+  test("My wallet's Plans: Who pays? first, then a trip, phone, rental car and bills, each with the person's own card", () => {
     const plans = walletHome({ wallet: casual(), today }).plans
     expect(plans.title).toBe('Plans')
     expect(plans.tiles.map((t) => [t.id, t.title])).toEqual([
+      ['who-pays', 'Who pays?'],
       ['trip', 'Trip planner'],
       ['phone', 'Phone protection'],
       ['rental', 'Rental car coverage'],
@@ -7049,7 +7050,7 @@ describe('the app says it in figures, with the sentences a tap away', () => {
       expect(m.membership).not.toMatch(/^If you have/)
       expect(m.rate).toMatch(/%$/)
     }
-    expect(a.assumesTitle).toBe('What this assumes')
+    expect(a.assumesTitle).toBe('How this is worked out')
     expect(a.footer).toEqual(expect.arrayContaining(a.assumes))
     expect(a.assumes.some((x) => x.startsWith('With a '))).toBe(false)
   })
