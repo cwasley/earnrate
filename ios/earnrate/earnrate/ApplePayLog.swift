@@ -22,9 +22,12 @@ struct LoggedPurchase: Decodable {
     // The engine's record of what the purchase added, kept as it came for Undo.
     let undo: String?
     let tally: SpendFields?
+    let short: String?
+    let routineNoCounter: Bool?
+    let categoryEvidence: String?
 
     enum CodingKeys: String, CodingKey {
-        case status, message, store, storeKey, better, kinds, kind, kindFrom, counted, undo, tally
+        case status, message, store, storeKey, better, kinds, kind, kindFrom, counted, undo, tally, short, routineNoCounter, categoryEvidence
     }
 
     init(from decoder: Decoder) throws {
@@ -39,6 +42,9 @@ struct LoggedPurchase: Decodable {
         kindFrom = try c.decodeIfPresent(String.self, forKey: .kindFrom)
         counted = try c.decodeIfPresent(String.self, forKey: .counted)
         tally = try c.decodeIfPresent(SpendFields.self, forKey: .tally)
+        short = try c.decodeIfPresent(String.self, forKey: .short)
+        routineNoCounter = try c.decodeIfPresent(Bool.self, forKey: .routineNoCounter)
+        categoryEvidence = try c.decodeIfPresent(String.self, forKey: .categoryEvidence)
         undo = try c.decodeIfPresent(JSONText.self, forKey: .undo)?.text
     }
 }
@@ -145,6 +151,9 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
     var manualReceipt: Data?
     var pairedRevisions: [UUID]?
     var tapValuation: SpendFields?
+    var short: String?
+    var routineNoCounter: Bool?
+    var categoryEvidence: String?
 
     var complete: Bool {
         let cents = (amount * 100).rounded()
@@ -256,8 +265,19 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
         didSet { UserDefaults.standard.set(betterNotes, forKey: Self.notesKey) }
     }
 
-    var attention: Int { entries.filter(\.needsTap).count }
+    var attention: Int { entries.filter { $0.needsTap && canEdit($0) }.count }
     var lastLogged: PurchaseEntry? { entries.first(where: \.tap) }
+
+    func canEdit(_ entry: PurchaseEntry) -> Bool {
+        guard let generation else { return false }
+        return entry.invalidated != true && entry.spending?.generation == generation
+    }
+
+    func canUndo(_ entry: PurchaseEntry) -> Bool {
+        guard entry.canUndo else { return false }
+        if entry.undo != nil { return entry.invalidated != true }
+        return generation != nil && entry.spending?.generation == generation
+    }
 
     private let writer: PurchaseCommit
     @ObservationIgnored private var generation: Int?
@@ -435,7 +455,7 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
     }
 
     private func record(_ entry: PurchaseEntry, on cardId: String, kind: String? = nil, draft: PurchaseCommit.Draft,
-                        note: (String, String) -> Void = { _, _ in }) async throws -> PurchaseEntry {
+                        query: String? = nil, whole: Bool = true, note: (String, String) -> Void = { _, _ in }) async throws -> PurchaseEntry {
         var entry = entry
         guard var evidence = entry.spending, draft.saved.eligible(entry), entry.complete else { throw SpendFailure.conflict }
         entry.cardId = cardId
@@ -445,7 +465,7 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
         let result: LoggedPurchase
         let manualBooking = evidence.source == .manual && (evidence.pairedID == nil || kind != nil)
         if manualBooking {
-            let manual = try await bookManual(entry, card: cardId, kind: kind, day: evidence.capturedDay, draft: draft)
+            let manual = try await bookManual(entry, card: cardId, kind: kind, day: evidence.capturedDay, query: query, whole: whole, draft: draft)
             result = manual.result
             entry.tapValuation = manual.tapValuation
         } else {
@@ -456,6 +476,10 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
         }
         entry.message = result.message
         entry.store = result.store
+        if manualBooking { entry.merchant = result.store }
+        entry.short = result.short
+        entry.routineNoCounter = result.routineNoCounter
+        entry.categoryEvidence = result.categoryEvidence
         entry.undo = result.undo
         entry.kinds = result.kinds
         entry.better = result.better
@@ -511,6 +535,9 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
             pending.counted = nil
             pending.better = nil
             pending.message = ""
+            pending.short = nil
+            pending.routineNoCounter = nil
+            pending.categoryEvidence = nil
             if draft.saved.contains(input.id) { try draft.replace(pending) }
             else { try draft.insert(pending, now: now) }
         }
@@ -591,7 +618,10 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
     }
 
     func manual(id: UUID, date: Date, merchant: String, amount: Double, card: String, kind: String? = nil,
-                kindFrom: String? = nil, abroad: Bool = false) async throws -> PurchaseEntry {
+                kindFrom: String? = nil, abroad: Bool = false, query: String? = nil, whole: Bool = true) async throws -> PurchaseEntry {
+        let cents = (amount * 100).rounded()
+        guard cents >= 1, cents <= 9_007_199_254_740_991 else { throw Refusal.engine("Enter the amount you paid.") }
+        let amount = cents / 100
         let receipt = try PurchaseMatch.receipt(PurchaseMatch.Manual(id: id, date: date, merchant: merchant, amount: amount,
                                                                   card: card, kind: kind, kindFrom: kindFrom, abroad: abroad))
         let engine = try await AppModel.shared.purchaseEngine()
@@ -610,7 +640,7 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
                 }
                 guard let generation = draft.saved.generation else { throw SpendFailure.conflict }
                 if case .integer(let boundary) = draft.saved.spending?.totals["clearedAtMs"],
-                   date.timeIntervalSince1970 * 1000 <= Double(boundary) { throw SpendFailure.conflict }
+                   (date.timeIntervalSince1970 * 1000).rounded(.down) <= Double(boundary) { throw SpendFailure.conflict }
                 let row = PurchaseEntry(id: id, date: date, merchant: merchant, store: merchant, amount: amount,
                                         abroad: abroad, walletCard: "", cardId: card, kind: kind, state: .nothing,
                                         message: "", kindFrom: kindFrom,
@@ -618,7 +648,7 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
                                                                 generation: generation, approximate: false),
                                         sequence: try draft.saved.nextSequence(), manualReceipt: receipt)
                 let before = draft.wallet
-                let result = try await record(row, on: card, kind: kind, draft: draft)
+                let result = try await record(row, on: card, kind: kind, draft: draft, query: query, whole: whole)
                 guard result.active else { throw Refusal.engine(result.message) }
                 if try await !match(result, before: before, draft: draft, now: clock()) {
                     try draft.insert(result, now: clock())
@@ -634,28 +664,25 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
     }
 
     private func bookManual(_ row: PurchaseEntry, card: String, kind: String?, day: String,
-                            draft: PurchaseCommit.Draft) async throws -> (result: LoggedPurchase, tapValuation: SpendFields?) {
-        var fields: [String: Any] = ["cardId": card, "query": row.merchant, "amount": row.amount,
+                            query: String?, whole: Bool, draft: PurchaseCommit.Draft) async throws -> (result: LoggedPurchase, tapValuation: SpendFields?) {
+        var fields: [String: Any] = ["cardId": card, "query": query ?? row.merchant, "amount": row.amount,
                                      "abroad": row.abroad ?? false, "today": draft.today, "capturedDay": day,
-                                     "whole": true]
+                                     "whole": whole]
         fields["kind"] = kind
         fields["kindFrom"] = row.kindFrom
         if let wallet = draft.wallet { fields["wallet"] = try JSONSerialization.jsonObject(with: wallet) }
-        let paired = row.spending?.pairedID != nil
-        var tapFields = fields
-        tapFields["payment"] = "apple-pay"
-        tapFields["amountKind"] = "net"
-        let bytes = try await AppModel.shared.raw("recordPurchase", paired ? tapFields : fields, wallet: false)
+        if row.spending?.pairedID != nil {
+            fields["payment"] = "apple-pay"
+            fields["amountKind"] = "net"
+        } else {
+            // Freeze what a later matching tap would earn against the same available benefits.
+            fields["includeTapValuation"] = true
+        }
+        let bytes = try await AppModel.shared.raw("recordPurchase", fields, wallet: false)
         guard var result = try JSONSerialization.jsonObject(with: bytes) as? [String: Any] else { throw SpendFailure.corrupt }
         guard result["ok"] as? Bool == true else { throw Refusal.engine(result["error"] as? String ?? "Couldn't save this purchase.") }
-        // Price both payment contexts against the same pre-booking benefits. A later tap can
-        // confirm payment after credits, caps, or even the calendar period have changed.
-        var tapValuation: SpendFields?
-        if !paired {
-            let tapBytes = try await AppModel.shared.raw("recordPurchase", tapFields, wallet: false)
-            struct Valuation: Decodable { let tally: SpendFields }
-            tapValuation = try JSONDecoder().decode(Valuation.self, from: tapBytes).tally
-        }
+        struct Valuation: Decodable { let tapTally: SpendFields? }
+        let tapValuation = try JSONDecoder().decode(Valuation.self, from: bytes).tapTally
         let changed = result["recorded"] as? Bool == true
         if changed {
             guard let wallet = result["wallet"] as? [String: Any] else { throw SpendFailure.corrupt }
@@ -768,7 +795,9 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
     func undo(_ receipt: PurchaseEntry) async throws {
         try await change { draft in
             guard let entry = draft.saved.entries.first(where: { $0.id == receipt.id || $0.spending?.pairedID == receipt.id }),
-                  entry.canUndo, entry == receipt || receipt.revision.map({ entry.pairedRevisions?.contains($0) == true }) == true
+                  entry.canUndo,
+                  entry.undo != nil || (draft.saved.generation != nil && entry.spending?.generation == draft.saved.generation),
+                  entry == receipt || receipt.revision.map({ entry.pairedRevisions?.contains($0) == true }) == true
             else { throw SpendFailure.conflict }
             try await reverse(entry, draft: draft)
             var next = entry

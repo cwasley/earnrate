@@ -46,6 +46,7 @@ struct AnswerScreen: View {
         let ask: RecordAsk
         let store: String
         let kind: String?
+        let kindFrom: String?
         let abroad: Bool
         var id: String { target.id }
     }
@@ -87,7 +88,7 @@ struct AnswerScreen: View {
                     used: { target in
                         guard let ask = answer.record else { return }
                         recording = Recording(target: target, ask: ask, store: answer.title,
-                                              kind: displayed.key.kind, abroad: displayed.key.abroad)
+                                              kind: displayed.key.kind, kindFrom: displayed.key.kindFrom, abroad: displayed.key.abroad)
                     },
                     confirm: { pick(kind) },
                     // A guess from the name never makes a nudge.
@@ -135,7 +136,7 @@ struct AnswerScreen: View {
             Task { await model.answerPaidOff() }
         }) { booking in
             RecordSheet(target: booking.target, ask: booking.ask, store: booking.store, query: query,
-                        kind: booking.kind, abroad: booking.abroad, whole: whole) { kept in
+                        kind: booking.kind, kindFrom: booking.kindFrom, abroad: booking.abroad, whole: whole) { kept in
                 recordedOverEveryday = kept && booking.target.beatsEveryday
             }
         }
@@ -158,9 +159,8 @@ struct AnswerScreen: View {
 
     private func pick(_ next: String?) {
         kind = next
-        guard let at else { return }
         kindFrom = next == nil ? nil : "picked"
-        PlaceKinds.shared.set(next, for: at)
+        if let at { PlaceKinds.shared.set(next, for: at) }
     }
 }
 

@@ -537,6 +537,7 @@ import {
 import {
   recordedText,
   subscriptionCredit,
+  stalePicksText,
   subscriptionText,
 } from '../../src/format/wallet.ts'
 import {
@@ -2375,8 +2376,11 @@ export type Recorded =
   | {
       ok: true
       tally?: PurchaseTally | null
+      tapTally?: PurchaseTally | null
       kinds?: LoggedKinds
       store?: string
+      routineNoCounter?: boolean
+      categoryEvidence?: string | null
       undo?: PurchaseUndo | null
       recorded: boolean
       wallet: Wallet | null
@@ -2397,9 +2401,14 @@ export function recordPurchase(request: {
   capturedDay?: string
   amountKind?: 'gross' | 'net'
   payment?: PaymentMethod | null
+  includeTapValuation?: boolean
   whole?: boolean // as the answer's
 }): Recorded {
   const done = recordInto(request)
+  const quality =
+    request.kindFrom === 'guess' && done.ok && done.kindApplied
+      ? 'guess'
+      : 'known'
   return done.ok
     ? {
         ok: true,
@@ -2407,11 +2416,32 @@ export function recordPurchase(request: {
           done,
           request.cardId,
           request.capturedDay,
-          request.kindFrom === 'guess' && done.kindApplied ? 'guess' : 'known',
+          quality,
           request.payment ?? null,
           request.amountKind ?? 'gross',
         ),
+        ...(request.includeTapValuation === true
+          ? {
+              tapTally: bookingTally(
+                done,
+                request.cardId,
+                request.capturedDay,
+                quality,
+                'apple-pay',
+                'net',
+              ),
+            }
+          : {}),
         ...(done.kindApplied ? { kinds: loggedKinds(loaded()) } : {}),
+        routineNoCounter: done.routineNoCounter,
+        categoryEvidence:
+          !done.kindApplied || !request.kind || request.kind === EVERYTHING_ELSE
+            ? null
+            : request.kindFrom === 'guess'
+              ? `${guessText(loaded(), request.kind)}.`
+              : request.kindFrom === 'picked'
+                ? `${pickedText(loaded(), request.kind)}.`
+                : `Counted ${countsAs(loaded(), done.merchant)}.`,
         store:
           done.merchant.source === 'caller'
             ? done.merchant.input
@@ -2436,6 +2466,7 @@ type RecordedInto =
       short: string | null
       before: Wallet
       kindApplied: boolean
+      routineNoCounter: boolean
       merchant: MerchantResolution
       amount: number
       country: string
@@ -2488,7 +2519,10 @@ function recordInto(request: {
     return { ok: false, error: 'That card is no longer in My wallet.' }
   if (!(request.amount > 0) || !Number.isFinite(request.amount))
     return { ok: false, error: 'Enter the amount you paid.' }
-  const amount = Math.round(request.amount * 100) / 100
+  const cents = Math.round(request.amount * 100)
+  if (!Number.isSafeInteger(cents) || cents < 1)
+    return { ok: false, error: 'Enter the amount you paid.' }
+  const amount = cents / 100
   const asked =
     request.whole === true
       ? { merchant: request.query.trim(), amount: null }
@@ -2547,16 +2581,17 @@ function recordInto(request: {
       marked = paying.credit.id
     }
   }
+  const subscription = subscriptionText(
+    names().shortName(request.cardId),
+    paying,
+    marked !== null,
+  )
   const { recorded, text, short } = recordedText(
     c,
     wallet,
     purchase,
     booked,
-    subscriptionText(
-      names().shortName(request.cardId),
-      paying,
-      marked !== null,
-    ),
+    subscription,
     'Saved in My wallet.',
     "add the total so far in the card's settings",
   )
@@ -2568,6 +2603,11 @@ function recordInto(request: {
     message: text,
     short: recorded ? short : null,
     kindApplied: merchant !== byName,
+    routineNoCounter:
+      !changed &&
+      booked.stale.length === 0 &&
+      subscription === null &&
+      stalePicksText(c, wallet, request.cardId, purchase.date) === null,
     country,
     before: wallet,
     merchant,
@@ -2708,7 +2748,7 @@ export function applePayText(
       footer: `When another of your cards would have earned ${String(NUDGE_GAIN)}% more. At most once a week for each store.`,
     },
     list: {
-      title: 'Apple Pay purchases',
+      title: 'Purchases',
       empty: 'Nothing logged yet.',
       needsCard: 'Which card?',
       needsKind: 'What kind of place?',
@@ -2756,6 +2796,8 @@ export function matchCard(request: {
 
 export type LoggedPurchase = {
   tally?: PurchaseTally | null
+  routineNoCounter?: boolean
+  categoryEvidence?: string | null
   // recorded: saved in the wallet; nothing: nothing to track on this card
   // here; store: earnrate doesn't know the store and asks its kind, having
   // counted what any purchase counts toward (`counted`); failed: not
@@ -2928,6 +2970,11 @@ export function logPurchase(request: {
       'net',
     ),
     message: from === null ? done.message : `${from} ${done.message}`,
+    routineNoCounter: done.routineNoCounter && found === null && given === null,
+    categoryEvidence:
+      done.kindApplied && given !== null && given !== EVERYTHING_ELSE
+        ? `${pickedText(c, given)}.`
+        : null,
     store:
       done.merchant.source === 'caller' ? store : titleOf(c, done.merchant),
     storeKey: done.merchant.merchantId ?? fold(store),

@@ -215,6 +215,83 @@ describe('the iPhone app logs an Apple Pay purchase', () => {
     })
   })
 
+  test('a routine receipt can omit the counter paragraph while preserving the full engine message', () => {
+    const wallet = ids(['apple-card', 'chase-freedom-unlimited'])
+    const cardId = 'apple-card'
+    const amount = 10
+    const tapped = logPurchase({
+      wallet,
+      cardId,
+      amount,
+      today,
+      merchant: 'Target',
+    })
+    expect(tapped).toMatchObject({
+      status: 'nothing',
+      routineNoCounter: true,
+      message: expect.stringMatching(/^Nothing to track:/),
+    })
+    expect(
+      recordPurchase({ wallet, cardId, amount, today, query: 'Target 80' }),
+    ).toMatchObject({
+      ok: true,
+      recorded: false,
+      store: 'Target',
+      tally: { spentCents: 1000, earnedCents: 10 },
+      routineNoCounter: true,
+    })
+    const rolled = walletOf([
+      {
+        id: 'amex-gold',
+        cap_usage: { 'us-supermarkets': { period: '2027', spent: 50 } },
+      },
+    ])
+    expect(
+      logPurchase({
+        wallet: rolled,
+        cardId: 'amex-gold',
+        amount,
+        today,
+        merchant: 'Whole Foods',
+      }),
+    ).toMatchObject({
+      status: 'nothing',
+      routineNoCounter: false,
+      message: expect.stringMatching(/already counting/),
+    })
+  })
+
+  test('manual category evidence identifies guesses separately from explicit and curated choices', () => {
+    const wallet = ids(['apple-card', 'amex-gold'])
+    const request = {
+      wallet,
+      cardId: 'apple-card',
+      amount: 20,
+      today,
+      query: 'Joe’s Bar & Grill',
+      whole: true,
+      kind: 'dining',
+    }
+    expect(recordPurchase({ ...request, kindFrom: 'guess' })).toMatchObject({
+      tally: { skip: 'guess' },
+      categoryEvidence: expect.stringMatching(/^Guessed from the name:/),
+    })
+    expect(recordPurchase({ ...request, kindFrom: 'picked' })).toMatchObject({
+      tally: { skip: null },
+      categoryEvidence: expect.stringMatching(/^You said/),
+    })
+    expect(recordPurchase({ ...request, kindFrom: 'apple' })).toMatchObject({
+      tally: { skip: null },
+      categoryEvidence: expect.stringMatching(/^Counted as/),
+    })
+    expect(
+      recordPurchase({ ...request, kindFrom: 'guess', query: 'Target' }),
+    ).toMatchObject({
+      tally: { skip: null },
+      categoryEvidence: null,
+    })
+  })
+
   test('a card that earned 1 point less than another saved card gets a note', () => {
     const wallet = ids(['amex-gold', 'citi-double-cash'])
     const logged = logPurchase({

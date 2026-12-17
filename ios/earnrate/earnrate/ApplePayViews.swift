@@ -180,21 +180,14 @@ struct PurchaseLogView: View {
     }
 
     @ViewBuilder private func list(_ log: ApplePayLog, _ text: ApplePayText.List) -> some View {
-        let cards = log.entries.filter { $0.state == .needsCard }
-        let kinds = log.entries.filter { $0.state == .needsKind }
-        let failed = log.entries.filter { $0.state == .failed }
-        let rest = log.entries.filter { !$0.needsTap && $0.state != .failed }
+        let cards = log.entries.filter { $0.state == .needsCard && log.canEdit($0) }
+        let kinds = log.entries.filter { $0.state == .needsKind && log.canEdit($0) }
+        let matches = log.entries.filter { $0.state == .needsMatch && log.canEdit($0) }
+        let failed = log.entries.filter { $0.state == .failed && log.canEdit($0) }
+        let inReview = Set((cards + kinds + matches + failed).map(\.id))
+        let rest = log.entries.filter { !inReview.contains($0.id) }
         List {
-            if log.atCapacity {
-                Section {
-                    Text(ApplePayLog.capacityMessage)
-                } header: {
-                    Text("Needs attention")
-                }
-                .surfaceRows()
-            }
-            #if DEBUG
-            ForEach(log.entries.filter { $0.state == .needsMatch }) { pending in
+            ForEach(matches) { pending in
                 let choices = log.entries.filter { row in
                     pending.matchIDs?.contains(row.id) == true && row.active && row.invalidated != true &&
                     row.spending?.pairedID == nil && row.spending?.generation == pending.spending?.generation &&
@@ -203,11 +196,9 @@ struct PurchaseLogView: View {
                 let selection = choices.first { $0.id == selected[pending.id] }
                 Section {
                     PurchaseRow(entry: pending, text: text, cardName: cardName) { EmptyView() }
-                } header: {
-                    Text(pending.tap ? "Review this tap" : "Needs attention")
-                }
-                .surfaceRows()
-                Section {
+                    Text("Did you already record this?")
+                        .font(.subheadline.weight(.semibold))
+                        .accessibilityAddTraits(.isHeader)
                     ForEach(choices) { row in
                         Button {
                             selected[pending.id] = row.id
@@ -231,12 +222,9 @@ struct PurchaseLogView: View {
                     Button("No, count it separately") {
                         Task { await run { try await log.resolve(pending, sameAs: nil) } }
                     }
-                } header: {
-                    Text("Did you already record this?")
                 }
                 .surfaceRows()
             }
-            #endif
             if !cards.isEmpty {
                 Section {
                     ForEach(cards) { entry in
@@ -251,8 +239,9 @@ struct PurchaseLogView: View {
                 }
                 .surfaceRows()
             }
-            if !failed.isEmpty {
+            if log.atCapacity || !failed.isEmpty {
                 Section {
+                    if log.atCapacity { Text(ApplePayLog.capacityMessage) }
                     ForEach(failed) { entry in
                         PurchaseRow(entry: entry, text: text, cardName: cardName) {
                             if entry.complete { countMenu(entry, text: text) }
@@ -305,7 +294,7 @@ struct PurchaseLogView: View {
             }
         }
         .overlay {
-            if log.entries.isEmpty {
+            if log.entries.isEmpty && !log.atCapacity {
                 ContentUnavailableView(text.empty, systemImage: "wallet.pass")
             }
         }
@@ -321,18 +310,19 @@ struct PurchaseLogView: View {
             }
         }
         .swipeActions {
-            if entry.canUndo { undoButton(entry, text: text).tint(Color.caution) }
+            if ApplePayLog.shared.canUndo(entry) { undoButton(entry, text: text).tint(Color.caution) }
         }
     }
 
     @ViewBuilder private func actions(_ entry: PurchaseEntry, text: ApplePayText.List) -> some View {
-        if entry.state == .needsKind || (entry.active && entry.kindSaid) {
+        let log = ApplePayLog.shared
+        if log.canEdit(entry) && (entry.state == .needsKind || (entry.active && entry.kindSaid)) {
             kindMenu(entry, label: entry.state == .needsKind ? entry.message : text.otherKind)
         }
         if [.undone, .notMine, .nothing].contains(entry.state) {
             countMenu(entry, text: text)
         }
-        if entry.canUndo { undoButton(entry, text: text) }
+        if log.canUndo(entry) { undoButton(entry, text: text) }
     }
 
     private func undoButton(_ entry: PurchaseEntry, text: ApplePayText.List) -> some View {
@@ -344,7 +334,7 @@ struct PurchaseLogView: View {
     }
 
     @ViewBuilder private func countMenu(_ entry: PurchaseEntry, text: ApplePayText.List) -> some View {
-        if entry.invalidated != true, model.walletCards.contains(where: { entry.state != .nothing || $0.id != entry.cardId }) {
+        if ApplePayLog.shared.canEdit(entry), model.walletCards.contains(where: { entry.state != .nothing || $0.id != entry.cardId }) {
             cardMenu(entry, text: text, label: text.countOn, first: [], notMine: nil) { id in
                 await run { try await ApplePayLog.shared.count(entry, on: id) }
             }
@@ -439,6 +429,16 @@ private struct PurchaseRow<Actions: View>: View {
             Text([entry.cardId.map(cardName) ?? entry.walletCard, purchaseDate].filter { !$0.isEmpty }.joined(separator: " · "))
                 .font(.subheadline)
                 .foregroundStyle(Color.inkSecondary)
+            if entry.active, entry.spending?.pairedID != nil {
+                Text("Recorded by you and matched to Apple Pay.")
+                    .font(.footnote)
+                    .foregroundStyle(Color.inkSecondary)
+            }
+            if entry.active, let category = entry.categoryEvidence {
+                Text(category)
+                    .font(.footnote)
+                    .foregroundStyle(Color.inkSecondary)
+            }
             if let line = detail {
                 Text(line)
                     .font(.footnote)
@@ -475,7 +475,8 @@ private struct PurchaseRow<Actions: View>: View {
 
     private var detail: String? {
         switch entry.state {
-        case .recorded, .nothing: entry.spending?.pairedID == nil ? entry.message : "Recorded by you and matched to Apple Pay."
+        case .recorded: entry.message
+        case .nothing: entry.routineNoCounter == true && entry.spending?.contribution != nil ? nil : entry.message
         case .needsMatch: entry.tap ? "Waiting to count this Apple Pay tap." : nil
         case .undone: entry.reversedWallet == false ? text.notCounted : text.undone
         case .notMine: text.notCounted

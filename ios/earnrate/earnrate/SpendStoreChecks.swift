@@ -192,6 +192,7 @@ enum SpendStoreChecks {
 
         try await recoveryChecks(root, engine: engine)
         try await tapChecks(root, engine: engine)
+        try await manualReceipts(root, engine: engine)
         try await pairingChecks(root, engine: engine)
         try await capacityCheck(root, engine: engine)
         try await pairedValuation(root, engine: engine)
@@ -792,6 +793,43 @@ enum SpendStoreChecks {
         precondition(!log.atCapacity && remaining.isEmpty && saved.contains(tap.id) && saved.entries.count == ApplePayLog.kept)
     }
 
+    private static func manualReceipts(_ root: URL, engine: Engine) async throws {
+        let phone = try Fixture(root, engine)
+        let writer = phone.launch()
+        let original = Data(#"{"cards":[{"id":"apple-card"},{"id":"chase-freedom-unlimited"}]}"#.utf8)
+        try writer.wallet.save(original)
+        let date = Day.date(today)!
+        let id = UUID()
+        let log = ApplePayLog(writer: writer, clock: { date }) { _, _ in preconditionFailure("Manual save sent an alert") }
+        func record() async throws -> PurchaseEntry {
+            try await log.manual(id: id, date: date, merchant: "Target", amount: 25.126, card: "apple-card",
+                                 query: "Target 80", whole: false)
+        }
+        writer.interrupt = { if $0 == .log && $1 { throw SpendFailure.failed } }
+        try await rejects(.failed) { _ = try await record() }
+        writer.interrupt = nil
+        let row = try await record()
+        await log.process()
+        precondition(row.id == id && row.state == .nothing && row.canUndo && row.undo == nil)
+        precondition(row.store == "Target" && row.merchant == "Target" && row.amount == 25.13 && row.routineNoCounter == true)
+        precondition(row.spending?.contribution?["spentCents"] == .integer(2513))
+        precondition(log.entries.count == 1 && log.lastLogged == nil && phone.mirrors == 0)
+        try await log.undo(row)
+        try await rejects(.conflict) { try await log.undo(row) }
+        let after = try phone.store.read().saved
+        let wallet = try writer.wallet.read()
+        precondition(after.entries.first?.state == .undone && after.spending?.totals["monthly"] == .array([]))
+        precondition(wallet == original)
+
+        let expected: [(String, SpendValue)] = [("guess", .string("guess")), ("picked", .null), ("apple", .null)]
+        for (source, skip) in expected {
+            let place = try await log.manual(id: UUID(), date: date, merchant: "Zyxwv Qrst",
+                                             amount: 30, card: "apple-card", kind: "dining", kindFrom: source)
+            precondition(place.kindFrom == source && place.categoryEvidence != nil)
+            precondition(place.spending?.contribution?["skip"] == skip)
+        }
+    }
+
     private static func pairingChecks(_ root: URL, engine: Engine) async throws {
         let card = "chase-sapphire-preferred"
         let date = Day.date(today)!
@@ -1091,6 +1129,8 @@ enum SpendStoreChecks {
             let current = try phone.store.read().saved.entries[0]
             if edit == .unrelated || edit == .cleared {
                 if edit == .cleared {
+                    await log.process()
+                    precondition(!log.canEdit(current) && log.canUndo(current))
                     try await rejects(.conflict) { try await log.pickKind(current, "dining") }
                 }
                 try await log.undo(current)
@@ -1151,6 +1191,8 @@ enum SpendStoreChecks {
             }
             _ = await log.receive(merchant: "Zyxwv Qrst", amount: 30, card: "Gold Card")
             let rows = try phone.store.read().saved.entries
+            await log.process()
+            precondition(log.canEdit(rows[0]) && !log.canEdit(rows[1]) && log.canUndo(rows[1]))
             try await rejects(.conflict) { try await log.pickKind(first, "grocery.supermarket") }
             try await rejects(.conflict) { try await log.pickKind(rows[1], "grocery.supermarket") }
             try await log.pickKind(rows[0], "grocery.supermarket")
