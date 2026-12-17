@@ -7400,6 +7400,7 @@ export type TripState = {
     cards: { card: CardRow; rate: string; network: string }[]
     line: string | null
   } | null
+  localCurrency: string | null
   packTitle: string
   pack: TripPackView[]
   noBackup: string | null
@@ -7659,6 +7660,7 @@ function tripState(p: TripPlan, held: Set<string>, how: string[]): TripState {
             line: p.bestLine,
           }
         : null,
+    localCurrency: p.localCurrency,
     packTitle: TRIP.packTitle,
     pack: p.alsoPack.map((r) => tripPack(r, held)),
     noBackup: p.noBackup,

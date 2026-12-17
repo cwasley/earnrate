@@ -148,6 +148,7 @@ private extension View {
 // With no cards saved: every card's best two abroad, side by side.
 struct TripPairSection: View {
     let pair: TripState.Pair
+    let localCurrency: String?
     let open: (Route) -> Void
     @Environment(\.dynamicTypeSize) private var size
 
@@ -179,10 +180,11 @@ struct TripPairSection: View {
         } header: {
             TitleWithNote(title: pair.title, note: pair.note)
         } footer: {
-            if let line = pair.line {
-                Text(line)
-                    .foregroundStyle(Color.inkSecondary)
+            VStack(alignment: .leading, spacing: 4) {
+                if let line = pair.line { Text(line) }
+                if let localCurrency { Text(localCurrency) }
             }
+            .foregroundStyle(Color.inkSecondary)
         }
         .surfaceRows()
     }

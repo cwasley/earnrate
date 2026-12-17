@@ -9,6 +9,7 @@ import {
   type TravelRow,
 } from '../ios/engine/entry.ts'
 import { tripPlan, type TripBooking } from '../src/engine/trip.ts'
+import { LOCAL_CURRENCY } from '../src/engine/text.ts'
 import type { Catalog } from '../src/schema/catalog.ts'
 import { WalletSchema } from '../src/schema/wallet.ts'
 
@@ -177,6 +178,7 @@ describe('the trip page', () => {
       ['sofi-unlimited-2', '2%', 'Mastercard'],
     ])
     expect(a.pair?.line).toBe('No annual fee, no foreign fee, two networks.')
+    expect(a.localCurrency).toBe(LOCAL_CURRENCY)
     expect(a.bookNote).toBe('No annual fee')
     expect(a.notes).toEqual([])
     expect(names(a.tiles)).toEqual([

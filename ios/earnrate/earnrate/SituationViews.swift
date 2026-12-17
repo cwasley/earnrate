@@ -154,26 +154,27 @@ struct TravelView: View {
             }
 
             if away {
-                if let best = t.best {
+                if t.best != nil || t.noneAbroad != nil {
                     Section {
-                        BestAbroad(row: best, expanded: open.contains(best.id)) { toggle(best.id) }
-                        if let allCharge = t.allCharge {
-                            Warning(text: allCharge)
+                        if let best = t.best {
+                            BestAbroad(row: best, expanded: open.contains(best.id)) { toggle(best.id) }
+                            if let allCharge = t.allCharge {
+                                Warning(text: allCharge)
+                            }
+                        } else if let none = t.noneAbroad {
+                            Text(none)
+                                .foregroundStyle(Color.inkSecondary)
                         }
                     } header: {
                         SectionTitle(there ? trip.there.bestTitle : t.bestTitle)
-                    }
-                    .surfaceRows()
-                } else if let none = t.noneAbroad {
-                    Section {
-                        Text(none)
-                            .foregroundStyle(Color.inkSecondary)
-                    } header: {
-                        SectionTitle(there ? trip.there.bestTitle : t.bestTitle)
+                    } footer: {
+                        if let tip = state.localCurrency {
+                            Text(tip).foregroundStyle(Color.inkSecondary)
+                        }
                     }
                     .surfaceRows()
                 } else if let pair = state.pair {
-                    TripPairSection(pair: pair, open: push)
+                    TripPairSection(pair: pair, localCurrency: state.localCurrency, open: push)
                 }
                 mode(t)
             }
