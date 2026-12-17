@@ -82,7 +82,7 @@ struct WhoPaysView: View {
     @State private var keeping: Bool
     @State private var showingPartner: Bool
     @State private var friendName: String
-    @State private var theirArts: [CardArt] = []
+    @State private var theirArts: (ids: [String], arts: [CardArt]) = ([], [])
     @FocusState private var searching: Bool
     @Environment(\.dynamicTypeSize) private var size
 
@@ -176,7 +176,9 @@ struct WhoPaysView: View {
         }
         .task(id: guest.role == .guest ? guest.cards : []) {
             let ids = guest.role == .guest ? guest.cards : []
-            theirArts = ids.isEmpty ? [] : ((try? await model.partnerRows(ids))?.map(\.art) ?? [])
+            let arts = ids.isEmpty ? [] : ((try? await model.partnerRows(ids))?.map(\.art) ?? [])
+            guard !Task.isCancelled else { return }
+            theirArts = (ids, arts)
         }
         .task(id: guest.fragment) {
             guard let fragment = guest.fragment, link == nil else { return }
@@ -242,7 +244,7 @@ struct WhoPaysView: View {
                 Button { picking = .theirs } label: {
                     sideRow(guest.cards.isEmpty ? text.pickTheirs : otherName(text),
                             value: guest.cards.isEmpty ? nil : String(guest.cards.count),
-                            arts: guest.cards.isEmpty ? [] : theirArts)
+                            arts: theirArts.ids == guest.cards ? theirArts.arts : [])
                 }
                 if !guest.cards.isEmpty {
                     PersonNameField(label: text.names.label, placeholder: text.names.guest, name: $friendName) {
