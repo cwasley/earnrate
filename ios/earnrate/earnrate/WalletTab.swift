@@ -270,6 +270,7 @@ private struct WalletList: View {
                 Section {
                     EasyWalletRow(text: easy.row)
                         .accessibilityFocused($easyFocused)
+                        .id(Self.easyId)
                 }
                 .surfaceRows()
             }
@@ -366,6 +367,7 @@ private struct WalletList: View {
     private static let sheetId = "sheet"
     private static let todoId = "todo"
     private static let worthId = "worth"
+    private static let easyId = "easy"
     private static let newsOfferId = "news-offer"
 
     private func currentScore() -> WalletScore? {
@@ -381,6 +383,10 @@ private struct WalletList: View {
         case "sheet":
             try? await Task.sleep(for: .milliseconds(400))
             proxy.scrollTo(Self.sheetId, anchor: .top)
+        case "wallet":
+            // `easy:wallet`: once the rules are on, the row and the sheet.
+            try? await Task.sleep(for: .seconds(3))
+            proxy.scrollTo(Self.easyId, anchor: .top)
         case "sheet-all":
             try? await Task.sleep(for: .milliseconds(400))
             allSheet = true

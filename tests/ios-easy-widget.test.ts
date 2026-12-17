@@ -1,8 +1,17 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, test } from 'vitest'
 import { easyWidget as rowsFor } from '../ios/engine/easy-widget.ts'
 import { easyWidget, useCatalog, widgets } from '../ios/engine/entry.ts'
 import { loadCatalog } from '../src/data/load.ts'
 import { EVERYDAY_PURCHASES } from '../src/engine/cheat-sheet.ts'
+import { easyChoice } from '../src/engine/easy-groups.ts'
+import { easyProjection } from '../src/engine/easy-projection.ts'
+import {
+  categoryResolution,
+  resolveMerchantById,
+} from '../src/merchants/resolve.ts'
+import { WalletSchema } from '../src/schema/wallet.ts'
+import { SCREENS } from '../scripts/ios-sim.ts'
 
 const catalog = await loadCatalog()
 const today = '2026-12-17'
@@ -89,4 +98,49 @@ describe('Easy mode beside a widget sheet', () => {
     expect(sheets).toHaveLength(2)
     for (const sheet of sheets) expect(sheet).not.toHaveProperty('easy')
   })
+
+  test('agrees with the card Easy mode picks for each purchase', () => {
+    const owner = WalletSchema.parse(wallet)
+    const projection = easyProjection(catalog, owner, {
+      start: today,
+      lines: [],
+    })
+    for (const mapping of [dining, withFlights]) {
+      const shown = rowsFor(catalog, mapping, labels, today, ids)
+      for (const item of EVERYDAY_PURCHASES) {
+        const row = shown.rows.find((r) => r.label === item.label)
+        if (!row) continue
+        const merchant =
+          'merchant' in item
+            ? resolveMerchantById(catalog, item.merchant, null)
+            : categoryResolution(catalog, item.category, null)
+        expect([item.label, row.name]).toEqual([
+          item.label,
+          easyChoice(mapping, projection, merchant),
+        ])
+      }
+    }
+  })
+})
+
+test('every Easy screen the smoke run opens is one the app routes', () => {
+  const app = readFileSync(
+    new URL('../ios/earnrate/earnrate/AppModel.swift', import.meta.url),
+    'utf8',
+  )
+  const routed =
+    /case ("[a-z]+"(?:, "[a-z]+")*):\n\s*Task \{\n\s*guard let result = try\? await easyModeScreen\(\)/.exec(
+      app,
+    )?.[1]
+  if (!routed) throw new Error('No Easy screens in AppModel.swift')
+  const details = [...routed.matchAll(/"([a-z]+)"/g)].map((m) => m[1])
+  const opened = SCREENS.flatMap((s) =>
+    s.open?.startsWith('easy:') ? [s.open.slice(5)] : [],
+  )
+  expect(
+    opened.filter((d) => d !== 'spending' && !details.includes(d)),
+  ).toEqual([])
+  expect(opened).toEqual(expect.arrayContaining(['wallet', 'full']))
+  expect(SCREENS.some((s) => s.open === 'widgets:easy')).toBe(true)
+  expect(app).toContain('case "widgets" where screenshotDetail == "easy"')
 })
