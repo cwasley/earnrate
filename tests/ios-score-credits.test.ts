@@ -152,7 +152,7 @@ test('adding cards ends on the credits step or the score', async () => {
     'if !before.isEmpty, added.contains(where: toAnswer.contains) { return [.score, .scoreCredits] }',
   )
   expect(block(flow, 'private func done(')).toMatch(
-    /await land\(added, before, unanswered, credits: invitation == nil\)\s*dismiss\(\)/,
+    /await land\(batch, before, unanswered, credits: invitation == nil\)\s*dismiss\(\)/,
   )
   const land = block(flow, 'private func land(')
   expect(land).toContain('guard !model.addingCardsInPlace else { return }')
@@ -244,7 +244,7 @@ test('a card still being added when Add cards is swiped down lands as Done would
     /for _ in 0\.\.<100 where model\.savingCredits > 0 \{\s*try\? await Task\.sleep\(for: \.milliseconds\(50\)\)\s*\}\s*guard model\.tab == tab, model\.sheetCloses == closes else \{ return \}/,
   )
   expect(swiped).toContain(
-    'let held = model.walletCards.map(\\.id).filter { !before.contains($0) }',
+    'let now = Self.batch(added, held: model.walletCards.map(\\.id), before: before)',
   )
   expect(swiped).toContain('await land(now, before, unanswered)')
 })
