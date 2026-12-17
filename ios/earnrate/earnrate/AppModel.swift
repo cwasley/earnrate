@@ -604,7 +604,9 @@ struct BillRequest: Equatable {
     // `easy` (the preview: across every card with `--wallet empty`),
     // `easy:details` (How this is worked out), `easy:spending` (My spending
     // over it, then Back after 4 seconds), `easy:add` (Add my cards from
-    // the preview) or `easy:on` (the rules turned on first).
+    // the preview), `easy:on` (the rules turned on first), `easy:wallet`
+    // (turned on, then My wallet's row and sheet) or `easy:full` (turned
+    // on, then Full cheat sheet).
     private func openEasy(_ detail: String?) {
         walletPath = [.easyMode]
         switch detail {
@@ -614,12 +616,15 @@ struct BillRequest: Equatable {
                 try? await Task.sleep(for: .seconds(4))
                 walletPath = [.easyMode]
             }
-        case "details", "add", "on":
+        case "details", "add", "on", "wallet", "full":
             Task {
                 guard let result = try? await easyModeScreen(), let plan = result.text.plan else { return }
                 switch detail {
                 case "details": walletPath = [.easyMode, .easyDetails(plan.details)]
                 case "add": addingCards = true
+                case "wallet", "full":
+                    try? turnOnEasy(plan.mapping, from: result.stamp)
+                    walletPath = detail == "full" ? [.fullSheet] : []
                 default: try? turnOnEasy(plan.mapping, from: result.stamp)
                 }
             }
@@ -1788,6 +1793,14 @@ struct BillRequest: Equatable {
             }
             return EasyResult(text: try JSONDecoder().decode(EasyModeText.self, from: data), stamp: stamp)
         }
+    }
+
+    // The wallet row's words and, with rules on, their sheet: names only,
+    // so it's quick on the main engine.
+    func easyWallet() async throws -> EasyWallet {
+        var fields: [String: Any] = [:]
+        if let mapping = easy.choice?.mapping { fields["accepted"] = mapping.fields }
+        return try await request("easyWallet", fields, wallet: true)
     }
 
     // Saves rules only from an answer for the wallet file as it is now.

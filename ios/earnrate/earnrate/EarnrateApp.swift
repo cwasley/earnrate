@@ -59,6 +59,7 @@ enum Route: Hashable {
     case scoreCredits
     case easyMode
     case easyDetails(EasyDetails)
+    case fullSheet // every row of the cheat sheet while Easy mode is on
     case mySpending
 }
 
@@ -200,6 +201,7 @@ extension View {
             case .scoreCredits: ScoreCreditsRoute()
             case .easyMode: EasyModeView()
             case .easyDetails(let details): EasyDetailsView(details: details)
+            case .fullSheet: FullSheetView()
             case .mySpending: MySpendingView()
             }
         }

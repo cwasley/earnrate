@@ -1,6 +1,10 @@
 import { describe, expect, test } from 'vitest'
 import { easyModeScreen } from '../ios/engine/easy-mode.ts'
-import { easyModeScreen as bridge, useCatalog } from '../ios/engine/entry.ts'
+import {
+  easyModeScreen as bridge,
+  easyWallet,
+  useCatalog,
+} from '../ios/engine/entry.ts'
 import { easyMode } from '../src/engine/easy-mode.ts'
 import type { Spending } from '../src/engine/renewal.ts'
 import {
@@ -646,5 +650,53 @@ describe('the bridge the app calls', () => {
       kind: 'unavailable',
       code: 'invalid-batch',
     })
+  })
+})
+
+describe('My wallet’s Easy mode row and sheet', () => {
+  useCatalog(catalog)
+  const two = {
+    version: 1,
+    cards: [{ id: 'amex-gold' }, { id: 'citi-double-cash' }],
+  }
+  const accepted = {
+    defaultId: 'citi-double-cash',
+    exception: { cardId: 'amex-gold', keys: ['category:dining'] },
+  }
+
+  test('offers a preview for any wallet, with or without cards', () => {
+    const subtitle = (wallet: unknown) => easyWallet({ wallet }).row.subtitle
+    expect(subtitle(undefined)).toBe('See a pair without adding cards.')
+    expect(subtitle({ version: 1, cards: [{ id: 'amex-gold' }] })).toBe(
+      'See what one card earns.',
+    )
+    expect(subtitle(two)).toBe('Carry two cards. Remember two rules.')
+    expect(easyWallet({ wallet: two }).sheet).toBeNull()
+    expect(easyWallet({ wallet: two }).row.turnOff).toBeNull()
+  })
+
+  test('shows the saved rules in the sheet with a separate Turn off', () => {
+    const on = easyWallet({ wallet: two, accepted })
+    expect(on.row).toMatchObject({
+      title: 'Easy mode · On',
+      subtitle: 'Review your two rules',
+      on: true,
+      turnOff: 'Turn off',
+    })
+    expect(on.sheet?.rules.map((r) => [r.purchase, r.card])).toEqual([
+      ['Dining', 'Amex Gold'],
+      ['Everything else', 'Citi Double Cash'],
+    ])
+    expect(on.sheet?.full).toBe('Full cheat sheet')
+  })
+
+  test('reads damaged or orphaned rules as off', () => {
+    for (const given of [
+      { defaultId: '' },
+      { defaultId: 'a-card-no-longer-offered' },
+      'garbage',
+    ])
+      expect(easyWallet({ wallet: two, accepted: given }).row.on).toBe(false)
+    expect(easyWallet({ wallet: undefined, accepted }).row.on).toBe(false)
   })
 })

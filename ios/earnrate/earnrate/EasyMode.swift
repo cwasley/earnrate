@@ -57,6 +57,29 @@ nonisolated struct EasyDetails: Decodable, Hashable {
     let notes: [String]
 }
 
+// My wallet's Easy mode row and, with rules on, the sheet that shows them
+// (the engine's `easyWallet`).
+nonisolated struct EasyWallet: Decodable, Hashable {
+    struct Row: Decodable, Hashable {
+        let title: String
+        let subtitle: String
+        let on: Bool
+        let turnOff: String?
+        let spoken: String
+    }
+
+    struct Sheet: Decodable, Hashable {
+        let title: String
+        let tag: String
+        let rules: [EasyRule]
+        let full: String
+        let spoken: String
+    }
+
+    let row: Row
+    let sheet: Sheet?
+}
+
 // What the engine's `easyModeScreen` returns once the search is done: the
 // rules for the saved cards, a preview across every card when none are
 // saved, or why there's no estimate.

@@ -12851,6 +12851,8 @@ export function checkCatalog(json: string, bundle?: string): string {
 
 import {
   easyModeScreen as easyScreen,
+  Mapping as EasyMappingSchema,
+  rules as easyRules,
   type EasyModeScreen,
 } from './easy-mode.ts'
 
@@ -13214,6 +13216,103 @@ export function easyModeScreen(request: {
   }
 }
 
+// My wallet's Easy mode row and, with rules on, the sheet's two rules in
+// place of its rows. Names from the catalog alone: the saved rules are
+// checked against the wallet elsewhere (`easyModeScreen`).
+export type EasyWallet = {
+  row: {
+    title: string
+    subtitle: string
+    on: boolean
+    turnOff: string | null
+    spoken: string
+  }
+  sheet: {
+    title: string
+    tag: string
+    rules: EasyRule[]
+    full: string
+    spoken: string
+  } | null
+}
+
+const EASY_WALLET = {
+  title: 'Easy mode',
+  on: 'Easy mode · On',
+  pair: 'Carry two cards. Remember two rules.',
+  one: 'See what one card earns.',
+  none: 'See a pair without adding cards.',
+  review: (n: number) =>
+    n === 1 ? 'Review your rule' : 'Review your two rules',
+  turnOff: 'Turn off',
+  sheet: 'Cheat sheet',
+  full: 'Full cheat sheet',
+} as const
+
+export function easyWallet(request: {
+  wallet?: unknown
+  accepted?: unknown
+}): EasyWallet {
+  const c = loaded()
+  const raw = request.wallet as { cards?: unknown } | null | undefined
+  const held = Array.isArray(raw?.cards) ? raw.cards.length : 0
+  const parsed = easyMappingOf(request.accepted)
+  const mapping =
+    parsed && held > 0 && cardsById(c).has(parsed.defaultId) ? parsed : null
+  if (mapping === null) {
+    const subtitle =
+      held === 0
+        ? EASY_WALLET.none
+        : held === 1
+          ? EASY_WALLET.one
+          : EASY_WALLET.pair
+    return {
+      row: {
+        title: EASY_WALLET.title,
+        subtitle,
+        on: false,
+        turnOff: null,
+        spoken: `${EASY_WALLET.title}. ${subtitle}`,
+      },
+      sheet: null,
+    }
+  }
+  const ids = mapping.exception
+    ? [mapping.exception.cardId, mapping.defaultId]
+    : [mapping.defaultId]
+  const rules = easyRules(c, mapping).map((r, i) => ({
+    purchase: r.purchase,
+    card: r.cardName,
+    art: artOf(ids[i] ?? mapping.defaultId),
+  }))
+  const review = EASY_WALLET.review(rules.length)
+  return {
+    row: {
+      title: EASY_WALLET.on,
+      subtitle: review,
+      on: true,
+      turnOff: EASY_WALLET.turnOff,
+      spoken: `${EASY_WALLET.on}. ${review}`,
+    },
+    sheet: {
+      title: EASY_WALLET.sheet,
+      tag: EASY_WALLET.title,
+      rules,
+      full: EASY_WALLET.full,
+      spoken: `${EASY_WALLET.sheet}, ${EASY_WALLET.title}. ${rules.map((r) => `${r.purchase}: ${r.card}`).join('. ')}.`,
+    },
+  }
+}
+
+const cardsById = (c: Catalog) => new Set(c.cards.map((card) => card.id))
+
+function easyMappingOf(raw: unknown): EasyMapping | null {
+  const parsed = EasyMappingSchema.safeParse(raw)
+  if (!parsed.success) return null
+  const { defaultId, exception } = parsed.data
+  return exception ? { defaultId, exception } : { defaultId }
+}
+
 // Each call takes one JSON request and answers with JSON.
 const call =
   (f: (request: never) => unknown) =>
@@ -13313,6 +13412,7 @@ const engine = {
   scoreScratch: call(scoreScratch),
   walletScore: call(walletScore),
   easyModeScreen: call(easyModeScreen),
+  easyWallet: call(easyWallet),
 }
 
 ;(globalThis as { earnrate?: typeof engine }).earnrate = engine

@@ -14,6 +14,7 @@ import {
   cardPage,
   cards,
   easyModeScreen,
+  easyWallet,
   cardSettings,
   compareCards,
   comparePicker,
@@ -472,7 +473,12 @@ export function screens(wallet: Wallets[string]): [string, unknown][] {
   ] as const) {
     const easy = easyAll({ wallet, today, spending })
     shown.push([where, easy])
+    shown.push([`${where}, wallet row`, easyWallet({ wallet })])
     if (easy.kind === 'held') {
+      shown.push([
+        `${where}, wallet with rules on`,
+        easyWallet({ wallet, accepted: easy.mapping }),
+      ])
       shown.push([
         `${where}, saved rules`,
         easyModeScreen({ wallet, today, spending, accepted: easy.mapping }),

@@ -26,7 +26,7 @@ import type { Catalog } from '../../src/schema/catalog.ts'
 import { IsoDate } from '../../src/schema/common.ts'
 import { WalletSchema } from '../../src/schema/wallet.ts'
 
-const Mapping = z.strictObject({
+export const Mapping = z.strictObject({
   defaultId: z.string().min(1),
   exception: z
     .strictObject({
@@ -116,7 +116,7 @@ const purchaseLabels = new Map(
   ]),
 )
 
-function rules(catalog: Catalog, { defaultId, exception }: EasyMapping) {
+export function rules(catalog: Catalog, { defaultId, exception }: EasyMapping) {
   const name = (id: string) => {
     const card = catalog.cards.find((card) => card.id === id)
     return card

@@ -41,6 +41,7 @@ struct WalletTab: View {
 
 private struct EmptyWallet: View {
     @Environment(AppModel.self) private var model
+    @State private var easy: EasyWallet?
 
     var body: some View {
         List {
@@ -64,6 +65,10 @@ private struct EmptyWallet: View {
                 .frame(maxWidth: .infinity)
             }
             .listRowBackground(Color.clear)
+            if let easy {
+                Section { EasyWalletRow(text: easy.row) }
+                    .surfaceRows()
+            }
             if !model.walletHome.plans.tiles.isEmpty {
                 PlanSection(plans: model.walletHome.plans)
             }
@@ -77,6 +82,7 @@ private struct EmptyWallet: View {
             }
         }
         .cardBackdrop(model.home?.welcome.art ?? [])
+        .task(id: "\(model.revision)|\(model.dataVersion)") { easy = try? await model.easyWallet() }
     }
 }
 
@@ -96,6 +102,8 @@ private struct WalletList: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var worth: WalletWorth?
     @State private var worthRevision = 0
+    @State private var easy: EasyWallet?
+    @AccessibilityFocusState private var easyFocused: Bool
 
     private var frontCard: WalletHome.Held? {
         home.cards.first { $0.id == front } ?? home.cards.first
@@ -127,6 +135,13 @@ private struct WalletList: View {
                     worth = result
                     worthRevision = at
                     if asks && model.scoreStale { _ = try? await model.walletScore() }
+                }
+                .task(id: "\(model.revision)|\(model.easy.revision)|\(model.dataVersion)") {
+                    let before = easy?.row.on
+                    guard let next = try? await model.easyWallet(), !Task.isCancelled else { return }
+                    easy = next
+                    // Back from turning it on: VoiceOver lands on the row.
+                    if next.row.on, before == false { easyFocused = true }
                 }
                 .task(id: model.routes) { [route = model.routes] in
                     guard !Task.isCancelled, let scroll = model.takeWalletScroll(for: route) else { return }
@@ -251,6 +266,14 @@ private struct WalletList: View {
                 .surfaceRows()
             }
 
+            if let easy {
+                Section {
+                    EasyWalletRow(text: easy.row)
+                        .accessibilityFocused($easyFocused)
+                }
+                .surfaceRows()
+            }
+
             if let worth, !home.cards.isEmpty {
                 Section {
                     WorthTile(worth: worth, worthRevision: worthRevision, score: currentScore()) { model.walletPath.append($0) }
@@ -261,7 +284,15 @@ private struct WalletList: View {
                 }
             }
 
-            if let sheet = home.sheet {
+            if let sheet = easy?.sheet {
+                Section {
+                    EasySheetCard(sheet: sheet)
+                        .listRowBackground(Color.clear)
+                        .listRowInsets(EdgeInsets(top: 8, leading: 0, bottom: 8, trailing: 0))
+                        .listRowSeparator(.hidden)
+                        .id(Self.sheetId)
+                }
+            } else if let sheet = home.sheet {
                 Section {
                     PocketCard(sheet: sheet, all: allSheet, open: { model.walletPath.append(.answer($0, personal: true)) }, travel: { model.walletPath.append(.travel) }) {
                         withAnimation(reduceMotion ? nil : .default) { allSheet.toggle() }
