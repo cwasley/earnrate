@@ -827,8 +827,13 @@ export function dayOneOffer<L>(
     : offer.spend > 0
       ? `${issuer} lists ${lowerFirst(rewardText(catalog, card, offer, offer.varies === true))} for ${money(offer.spend)} in eligible purchases in ${monthsWord(offer.months)}.${offer.varies ? ' Your offer may be lower, or you may have no offer.' : ''}${conditions}`
       : `${issuer} lists ${lowerFirst(rewardText(catalog, card, offer, offer.varies === true))} ${NO_MINIMUM}.${conditions}`
+  // Terms filled in from the public offer are never the person's own.
+  const entered =
+    request.draft != null ||
+    savedBonus?.points !== undefined ||
+    savedBonus?.dollars !== undefined
   const ownSection =
-    ownTerms && draft.reward !== null
+    entered && ownTerms && draft.reward !== null
       ? `You entered ${lowerFirst(rewardText(catalog, card, ownTerms))} for ${money(ownTerms.spend)} by ${nearDate(ownTerms.by, today)}.`
       : null
   const eligibility = preview

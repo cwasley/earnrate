@@ -977,4 +977,30 @@ describe('only terms the issuer or the person gave', () => {
       expect(o.scenarios).toEqual([])
     }
   })
+
+  test('public terms are never shown as ones the person entered', () => {
+    const flex = 'chase-freedom-flex'
+    const titles = (o: ReturnType<typeof offerFor>) =>
+      o.how.sections.map((x) => x.title)
+    expect(
+      titles(offerFor(flex, wallet(flex), { preview: true })),
+    ).not.toContain('Your offer')
+    expect(
+      titles(offerFor(flex, wallet(flex, { opened: today }))),
+    ).not.toContain('Your offer')
+    expect(
+      titles(
+        offerFor(
+          flex,
+          wallet(flex, { opened: today, bonus: { opened: today, spent: 100 } }),
+        ),
+      ),
+    ).not.toContain('Your offer')
+    expect(section(offerFor(gold, tracked()), 'Your offer')).toMatch(
+      /^You entered 75,000 points/,
+    )
+    expect(
+      section(offerFor(gold, wallet(gold), { draft: draft() }), 'Your offer'),
+    ).toMatch(/^You entered 75,000 points/)
+  })
 })
