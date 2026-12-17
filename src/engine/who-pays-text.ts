@@ -15,13 +15,13 @@ import {
   currencyName,
   dollarsAndCents,
   earnText,
+  exactNum,
   foreignFeeText,
   hostname,
   introPeriod,
   listed,
   lowerFirst,
   money,
-  num,
   onlyNetworksText,
   pct,
   periodKeyWords,
@@ -141,6 +141,7 @@ function conditionText(
       return `Check the ${name} bonus categories for ${periodKeyWords(c.evidence.period)}.`
     case 'valuation': {
       const { currency, centsPerUnit } = c.evidence
+      const value = exactNum(centsPerUnit)
       const who =
         c.flips === 'local'
           ? 'you pay'
@@ -149,8 +150,8 @@ function conditionText(
             : c.flips === 'either'
               ? 'it’s a tie'
               : null
-      return who
-        ? `At ${num(centsPerUnit)}¢ for ${currencyName(catalog, currency)}, ${who}.`
+      return who && value
+        ? `At ${value}¢ for ${currencyName(catalog, currency)}, ${who}.`
         : `The point value for ${currencyName(catalog, currency)} can change the comparison.`
     }
     case 'payment':

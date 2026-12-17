@@ -462,10 +462,14 @@ test('Amex Gold at a restaurant shows its dollar figure, with the cap as a note'
 })
 
 test('a point value that would change who pays is named under its card', () => {
-  const { view } = compare('Kroger', ['amex-gold'], [blue], {}, 'saved')
+  const wallet = WalletSchema.parse({
+    valuations: { UR: { value: 1, range: [1, 2.004] } },
+    cards: [{ id: preferred }],
+  })
+  const { view } = compare('Ulta', wallet, [active], { amount: 1000 }, 'saved')
   expect(view.headline).toBe('Partner pays')
   expect(view.rows[0]?.notes[0]).toBe(
-    'At 2¢ for Amex Membership Rewards, you pay.',
+    'At 2.004¢ for Chase Ultimate Rewards, you pay.',
   )
   const dinner = compare('Chipotle', ['amex-gold'], [savor]).view
   expect(dinner.spoken).not.toMatch(/point value|Membership Rewards/)

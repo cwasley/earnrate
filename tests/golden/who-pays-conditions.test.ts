@@ -612,15 +612,26 @@ test('tracked spending near the cap still depends on the amount', () => {
 })
 
 test('another point value is named only when it would change who pays', () => {
-  const kroger = compare('Kroger', ['amex-gold'], [blue])
-  expect(kroger).toMatchObject({ outcome: 'other', delta: 1.6 })
-  expect(kroger.conditions).toContainEqual({
+  const ulta = (high: number) =>
+    compare(
+      'Ulta',
+      WalletSchema.parse({
+        valuations: { UR: { value: 1, range: [1, high] } },
+        cards: [{ id: 'chase-sapphire-preferred' }],
+      }),
+      [active],
+      { amount: 1000 },
+    )
+  const exact = ulta(2.004)
+  expect(exact).toMatchObject({ outcome: 'other', delta: 10 })
+  expect(exact.conditions).toContainEqual({
     owner: 'local',
     kind: 'valuation',
-    cardId: 'amex-gold',
-    evidence: { currency: 'MR', centsPerUnit: 2 },
+    cardId: 'chase-sapphire-preferred',
+    evidence: { currency: 'UR', centsPerUnit: 2.004 },
     flips: 'local',
   })
+  expect(ulta(2.0045).conditions.some((c) => c.flips)).toBe(false)
   const dinner = compare('Chipotle', ['amex-gold'], [savor])
   expect(dinner.conditions.some((c) => c.kind === 'valuation')).toBe(false)
   const saved = WalletSchema.parse({
@@ -708,6 +719,36 @@ test('a point value names no payer while a welcome bonus could still decide it',
     personal: { mayChangePayer: true },
   })
   expect(result.conditions.some((c) => c.flips)).toBe(false)
+})
+
+test('a point value names no payer while an activation or a cap could change it there', () => {
+  const preferred = 'chase-sapphire-preferred'
+  const wallet = WalletSchema.parse({
+    valuations: { UR: 1.5 },
+    cards: [{ id: 'chase-sapphire-reserve' }, { id: flex }],
+  })
+  const alone = compare(
+    'Chipotle',
+    { ...wallet, cards: wallet.cards.slice(0, 1) },
+    [preferred],
+  )
+  expect(alone.conditions).toContainEqual(
+    expect.objectContaining({
+      owner: 'other',
+      evidence: { currency: 'UR', centsPerUnit: 2.05 },
+      flips: 'other',
+    }),
+  )
+  const cases: [string, Wallet | string[], string, string][] = [
+    ['Chipotle', wallet, preferred, 'local'],
+    ['Chipotle', ['amex-gold', flex], preferred, 'local'],
+    ['Kroger', ['amex-gold'], blue, 'other'],
+  ]
+  for (const [merchant, local, other, outcome] of cases) {
+    const result = compare(merchant, local, [other])
+    expect(result).toMatchObject({ outcome })
+    expect(result.conditions.some((c) => c.flips)).toBe(false)
+  }
 })
 
 test('Costco with no channel asks online or in store when an intro rate could win online', () => {

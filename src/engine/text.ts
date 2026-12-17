@@ -39,6 +39,9 @@ export const addAnniversaryText = (what: string) =>
 export const SAVED_HISTORY_USED = 'Using your saved card history.'
 
 export const num = (n: number) => String(Number(n.toFixed(2)))
+// A value exactly as checked, or null when that takes over three decimals.
+export const exactNum = (n: number) =>
+  /^\d+(\.\d{1,3})?$/.test(String(n)) ? String(n) : null
 export const pct = (n: number) => `${num(n).replace(/^-/, '−')}%`
 // The gap between two percent rates. Never bare "points": earnrate's points
 // are rewards.

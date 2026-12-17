@@ -10,7 +10,7 @@ import {
   type SettlementCondition,
 } from './settled.ts'
 import { isTaxPayment, type TaxNet } from './tax-payments.ts'
-import { roundCents } from './text.ts'
+import { exactNum, roundCents } from './text.ts'
 import type { Confidence, RankedCard, Recommendation } from './types.ts'
 import type { WhoPaysBill, WhoPaysRow } from './who-pays.ts'
 
@@ -162,6 +162,11 @@ function selected(rec: Recommendation) {
   return rec.ranked.find((r) => r.cardId === rec.decision?.cardId) ?? null
 }
 
+function rankedRow(owner: Owner, recommendation: AssessedRecommendation) {
+  const pick = selected(recommendation)
+  return { owner, status: 'ranked', recommendation, pick } as const
+}
+
 function personalAmounts(
   catalog: Catalog,
   saved: Wallet,
@@ -289,6 +294,7 @@ export function comparisonConditions(
   bill: WhoPaysBill,
   sides: Sides,
   rows: [WhoPaysRow, WhoPaysRow],
+  named = true,
 ): Verdict & {
   conditions: OwnedCondition[]
   capBounds: CapBounds[]
@@ -348,16 +354,12 @@ export function comparisonConditions(
     if (!elsewhere) return true
     const there = (owner: Owner): WhoPaysRow | undefined => {
       const wallet = sides[owner]
-      const rec =
-        wallet &&
-        ordinaryRecommendation(catalog, elsewhere, wallet, sides.today)
-      if (!rec) return undefined
-      return {
-        owner,
-        status: 'ranked',
-        recommendation: rec,
-        pick: selected(rec),
-      }
+      return wallet
+        ? rankedRow(
+            owner,
+            ordinaryRecommendation(catalog, elsewhere, wallet, sides.today),
+          )
+        : undefined
     }
     const settled = (row: WhoPaysRow) =>
       !!row.recommendation?.conditions.every(
@@ -395,56 +397,66 @@ export function comparisonConditions(
     const lifts = conditions.some(
       (c) => UPSIDE.has(c.kind) && (c.owner !== base.outcome || lowers(c)),
     )
-    // A point value matters only if the wallet reranked at it changes who
-    // pays, whichever of its cards then leads.
+    const quiet = (bounds: CapBounds[]) =>
+      bounds.every((r) => r.mayChangePayer === false)
+    // A point value names a payer only if the whole comparison, reranked at
+    // it, settles on another payer with no cap that could change either one.
     const flipsAt = (owner: Owner, currency: string, centsPerUnit: number) => {
       const wallet = sides[owner]
-      if (!wallet) return null
-      const alt = selected(
-        ordinaryRecommendation(
-          catalog,
-          bill,
-          {
-            ...wallet,
-            valuations: { ...wallet.valuations, [currency]: centsPerUnit },
-          },
-          sides.today,
-        ),
+      if (!wallet || exactNum(centsPerUnit) === null) return null
+      const at = (w: Wallet) => ({
+        ...w,
+        valuations: { ...w.valuations, [currency]: centsPerUnit },
+      })
+      const valued = {
+        ...sides,
+        [owner]: at(wallet),
+        saved: owner === 'local' && sides.saved ? at(sides.saved) : sides.saved,
+      }
+      const row = rankedRow(
+        owner,
+        ordinaryRecommendation(catalog, bill, at(wallet), sides.today),
       )
-      if (!alt) return null
-      const flips = (
-        owner === 'local'
-          ? comparePicks(alt, theirs, amount)
-          : comparePicks(mine, alt, amount)
-      ).outcome
-      return flips !== base.outcome && flips !== 'undecided' ? flips : null
+      const there = comparisonConditions(
+        catalog,
+        bill,
+        valued,
+        owner === 'local' ? [row, b] : [a, row],
+        false,
+      )
+      const { outcome } = there
+      return outcome !== 'undecided' &&
+        outcome !== base.outcome &&
+        quiet(there.capBounds)
+        ? outcome
+        : null
     }
-    // Another point value names a payer only where nothing else could still
-    // change it.
     if (!open() && !lifts && base.outcome !== 'undecided') {
       verdict = base
-      for (const c of conditions) {
-        if (c.kind !== 'valuation') continue
-        const { currency, centsPerUnit } = c.evidence
-        const flips = flipsAt(c.owner, currency, centsPerUnit)
-        if (flips) c.flips = flips
-      }
-      for (const [owner, wallet, pick] of [
-        ['local', local, mine],
-        ['other', other, theirs],
-      ] as const)
-        for (const { condition } of comparisonValues(catalog, wallet, pick)) {
-          const { currency, centsPerUnit } = condition.evidence
-          const known = conditions.some(
-            (c) =>
-              c.owner === owner &&
-              c.kind === 'valuation' &&
-              c.evidence.currency === currency &&
-              c.evidence.centsPerUnit === centsPerUnit,
-          )
-          const flips = !known && flipsAt(owner, currency, centsPerUnit)
-          if (flips) conditions.push({ owner, ...condition, flips })
+      if (named && quiet(capBounds)) {
+        for (const c of conditions) {
+          if (c.kind !== 'valuation') continue
+          const { currency, centsPerUnit } = c.evidence
+          const flips = flipsAt(c.owner, currency, centsPerUnit)
+          if (flips) c.flips = flips
         }
+        for (const [owner, wallet, pick] of [
+          ['local', local, mine],
+          ['other', other, theirs],
+        ] as const)
+          for (const { condition } of comparisonValues(catalog, wallet, pick)) {
+            const { currency, centsPerUnit } = condition.evidence
+            const known = conditions.some(
+              (c) =>
+                c.owner === owner &&
+                c.kind === 'valuation' &&
+                c.evidence.currency === currency &&
+                c.evidence.centsPerUnit === centsPerUnit,
+            )
+            const flips = !known && flipsAt(owner, currency, centsPerUnit)
+            if (flips) conditions.push({ owner, ...condition, flips })
+          }
+      }
     }
   } else if (local && other && !open()) {
     const [only, ...more] = rows.filter(ready)
