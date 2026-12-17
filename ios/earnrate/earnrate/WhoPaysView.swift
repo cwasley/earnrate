@@ -109,6 +109,8 @@ struct WhoPaysView: View {
     @State private var attempt = 0
     @State private var sharing: Bool
     @State private var replacing = false
+    // The `review` fixture's replace ask, shown once.
+    @State private var asked = false
     @State private var saving = false
     @State private var keepFailed = false
     @State private var showingPartner: Bool
@@ -232,7 +234,12 @@ struct WhoPaysView: View {
                 query = start
             }
             if amount == nil { amount = guest.amount }
-            if start.review, model.partner.state != .missing { replacing = true }
+        }
+        .onChange(of: start.review && text != nil && model.partner.cards != nil, initial: true) { _, ask in
+            if ask, !asked {
+                asked = true
+                replacing = true
+            }
         }
         .task(id: Ask(query: query, amount: amount, attempt: attempt, guest: guest, partner: model.partner.name)) {
             await compare()
