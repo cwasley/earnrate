@@ -217,13 +217,18 @@ export function lockPickFor(input: {
     )
   )
     return withheld('condition')
+  const [introEnd] = best.intro.map((w) => w.until).sort()
+  if (cap && introEnd) return withheld('condition')
+  const [until = null] = [rule?.valid_to, introEnd]
+    .filter((d) => d !== undefined)
+    .sort()
   const tracked = cap !== null && held.cap_usage[cap.key]?.period === cap.period
   const limit = cap
     ? tracked
       ? `${money(cap.remaining)} more spending earns this rate ${CREDIT_THIS_PERIOD[cap.cap.period]}.`
       : `Up to ${money(cap.cap.amount)} of spending ${CAP_PERIODS[cap.cap.period]}.`
-    : rule?.valid_to
-      ? `Through ${shortDate(rule.valid_to)}.`
+    : until
+      ? `Through ${shortDate(until)}.`
       : null
   return fits({
     store: merchant.resolvedName,
@@ -236,7 +241,7 @@ export function lockPickFor(input: {
       creditId: null,
       capId: cap?.key ?? null,
       period: cap?.period ?? null,
-      until: rule?.valid_to ?? null,
+      until,
     },
   })
 }

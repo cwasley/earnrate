@@ -240,10 +240,22 @@ test('unsafe stops are withheld', () => {
 
 test('a rate that needs a membership the card must be tied to is withheld', () => {
   const onePay = {
-    cards: [{ id: 'onepay-cashrewards-mastercard' }, { id: 'citi-double-cash' }],
+    cards: [
+      { id: 'onepay-cashrewards-mastercard' },
+      { id: 'citi-double-cash' },
+    ],
     memberships: ['walmart-plus'],
   }
   expect(at('Walmart', onePay)).toEqual({ pick: null, withheld: 'condition' })
+})
+
+test("an intro rate's last day is the pick's limit and expiry", () => {
+  const { pick } = at('Target', {
+    cards: [{ id: 'discover-it-miles', opened: '2025-12-08' }],
+  })
+  expect(pick?.line).toBe('3x Discover miles')
+  expect(pick?.limit).toBe('Through Dec 7, 2026.')
+  expect(pick?.keys.until).toBe('2026-12-07')
 })
 
 test('two saved cards with the same name are never told apart by name', () => {
