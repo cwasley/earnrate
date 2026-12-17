@@ -731,7 +731,7 @@ export function dayOneOffer<L>(
   const issuer =
     catalog.issuers.find((i) => i.id === card.issuer)?.name ?? card.issuer
   const savedBonus = preview ? undefined : held?.bonus
-  const savedTerms = savedBonus ? bonusTerms(card, savedBonus) : null
+  const savedTerms = savedBonus ? bonusTerms(catalog, card, savedBonus) : null
   const draft =
     request.draft ??
     draftOf(

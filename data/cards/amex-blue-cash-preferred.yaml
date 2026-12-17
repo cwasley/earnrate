@@ -91,7 +91,7 @@ rules:
   - id: transit
     match: { categories: [transit] }
     rate: 3
-    note: Trains, taxis, rideshare, ferries, tolls, parking, buses and subways. Airfare, car rental, cruises and trams aren't transit.
+    note: Trains, taxis, rideshare, ferries, tolls, parking, buses and subways. Airfare, car rental and cruises aren't transit.
   - id: us-gas
     match: { categories: [gas] }
     exclude: { categories: [gas.grocery_store, gas.superstore] }

@@ -12,6 +12,7 @@ import {
   evaluateCard,
   purchaseContext,
 } from '../engine/evaluate.ts'
+import { sameOffer } from '../engine/bonus.ts'
 import { idealHolding } from '../engine/explore.ts'
 import { NAMED_LISTS, namedKey, quoteNames } from '../engine/named.ts'
 import { isAnniversary } from '../engine/periods.ts'
@@ -712,6 +713,12 @@ const FREE_FOR_MONTHS =
 const INCLUDES_TERRITORIES =
   /\b(?:including|(?:U\.?S\.?|United States)\s+and)\s+(?:the\s+)?(?:(?:U\.?S\.?|United States|its)\s+)?territor(?:y|ies)\b/i
 const US_ONLY = /\bU\.S\.?|\bUnited States\b/
+// A quote makes buying online the condition ("booked directly on avis.com")
+// and names no other way to buy ("booked online or by phone").
+const ONLINE_ONLY =
+  /\b(?:booked|purchased|bought|made|paid)\s+(?:directly\s+)?(?:online|(?:on|at|through|via)\s+[\w-]+\.com)\b/i
+const OTHER_CHANNEL =
+  /\b(?:phone|call|in[- ](?:person|store)|at the counter|by mail)\b|\bonline or\b|\bor online\b/i
 
 // data/perks.yaml: every card, credit and store it names exists, a
 // checkout credit is matched (never listed), and each quote is 3-20 words
@@ -931,6 +938,59 @@ function perksProblems(
       problems.push(`${where}: a quote includes territories`)
     if (!u.evidence.some((e) => US_ONLY.test(e.quote)))
       problems.push(`${where}: no quote names the U.S.`)
+  }
+  const onlineOnly = new Set<string>()
+  for (const o of perks.online_only_credits ?? []) {
+    const where = `perks online_only_credits ${o.card} ${o.credit}`
+    if (onlineOnly.has(`${o.card} ${o.credit}`))
+      problems.push(`${where}: listed twice`)
+    onlineOnly.add(`${o.card} ${o.credit}`)
+    evidence(where, o.card, o.evidence)
+    const card = catalog.cards.find((x) => x.id === o.card)
+    const credit = card?.credits.find((x) => x.id === o.credit)
+    if (card && !credit)
+      problems.push(`${where}: ${o.card} has no credit '${o.credit}'`)
+    else if (credit && credit.match === undefined)
+      problems.push(`${where}: a listed credit covers no purchase`)
+    if (
+      !o.evidence.some(
+        (e) => ONLINE_ONLY.test(e.quote) && !OTHER_CHANNEL.test(e.quote),
+      )
+    )
+      problems.push(`${where}: no quote says it's bought online`)
+  }
+  const offerDays = new Set<string>()
+  for (const d of perks.offer_days ?? []) {
+    const where = `perks offer_days ${d.card}`
+    if (offerDays.has(d.card)) problems.push(`${where}: listed twice`)
+    offerDays.add(d.card)
+    evidence(where, d.card, d.evidence)
+    const card = catalog.cards.find((x) => x.id === d.card)
+    const offer = card?.welcome_offer
+    if (card && !offer)
+      problems.push(`${where}: ${d.card} has no welcome offer`)
+    else if (offer && !sameOffer(d.offer, offer))
+      problems.push(`${where}: its offer isn't the card's welcome offer`)
+    if (Math.round((d.days * 12) / 365) !== d.offer.months)
+      problems.push(
+        `${where}: ${String(d.days)} days isn't about the offer's ${String(d.offer.months)} months`,
+      )
+    for (const e of d.evidence)
+      if (
+        card &&
+        !card.evidence.some(
+          (x) =>
+            x.rule === 'welcome_offer' &&
+            x.url === e.url &&
+            x.quote === e.quote,
+        )
+      )
+        problems.push(
+          `${where}: '${e.quote}' isn't one of its welcome_offer quotes`,
+        )
+    const days = new RegExp(`\\b${String(d.days)} days\\b`)
+    if (!d.evidence.some((e) => days.test(e.quote)))
+      problems.push(`${where}: no quote says ${String(d.days)} days`)
   }
   problems.push(...feeBaselineProblems(catalog))
   problems.push(...tripCreditsProblems(catalog))

@@ -132,6 +132,7 @@ function forecastFor(
 }
 
 function personalBonus(
+  catalog: Catalog,
   card: Card,
   held: WalletCard | undefined,
   terms: Terms | undefined,
@@ -151,6 +152,7 @@ function personalBonus(
   )
     return undefined
   const fields = cardFields(
+    catalog,
     card,
     held ?? null,
     { id: card.id, opened: terms.opened, bonus: terms },
@@ -166,7 +168,7 @@ export function bonusPlan(input: PlanInput) {
   const offer = card.welcome_offer
   const held = wallet.cards.find((c) => c.id === id)
   const eligibility = held ? null : bonusEligibility(catalog, wallet, id, today)
-  const bonus = personalBonus(card, held, terms, today)
+  const bonus = personalBonus(catalog, card, held, terms, today)
   const rewardSource =
     bonus?.points !== undefined || bonus?.dollars !== undefined
       ? bonus

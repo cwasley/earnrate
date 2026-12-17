@@ -90,7 +90,11 @@ import type { Card, Rule } from '../src/schema/card.ts'
 import { pairMemberRates } from '../src/engine/wallet-summary.ts'
 import type { Catalog } from '../src/schema/catalog.ts'
 import type { Merchant } from '../src/schema/merchant.ts'
-import { OFFERS_MAY_DIFFER, offerTerms } from '../src/engine/offers.ts'
+import {
+  OFFERS_MAY_DIFFER,
+  offerTerms,
+  withOfferDays,
+} from '../src/engine/offers.ts'
 import { repeatRuleText } from '../src/engine/repeat-bonus.ts'
 import { milestoneStarts, milestoneWhat } from '../src/engine/milestones.ts'
 import {
@@ -353,6 +357,12 @@ const rankingFor = (r: Exploration, card: Card) =>
     : rankedForMember(r, card.requires_membership)
   ).filter((e) => !isUnverified(e))
 
+const isAvailableNoFee = (e: ExploreEntry) =>
+  !e.activationClosed &&
+  !isUnverified(e) &&
+  e.annualFee === 0 &&
+  !cards.get(e.cardId)?.requires_membership
+
 // "With no annual fee, 3 cards tie at 3%, including Capital One Savor
 // Rewards." when other no-fee cards earn what the first one does.
 function noFeeLine(
@@ -364,9 +374,7 @@ function noFeeLine(
   const rate = `${pct(noFee.effectiveReturnPct)}${text(viaSite(noFee))}`
   const tied = r.ranked.filter(
     (e) =>
-      !isUnverified(e) &&
-      e.annualFee === 0 &&
-      !cards.get(e.cardId)?.requires_membership &&
+      isAvailableNoFee(e) &&
       viaSite(e) === viaSite(noFee) &&
       Math.abs(e.effectiveReturnPct - noFee.effectiveReturnPct) < EPSILON,
   ).length
@@ -562,9 +570,7 @@ function answer(page: Page, r: Exploration, shown: ExploreEntry[]): string {
       parts.push(`${esc(line)}.`)
   if (codes !== '') parts.push(codes)
   if (own) parts.push(own.html)
-  const noFee = shown.find(
-    (e) => e.annualFee === 0 && !cards.get(e.cardId)?.requires_membership,
-  )
+  const noFee = shown.find(isAvailableNoFee)
   if (noFee && noFee !== top && !tied.includes(noFee))
     parts.push(
       noFeeLine(
@@ -978,9 +984,7 @@ function renderPage(page: Page, all: Page[], r: Exploration): string {
   const back = (e: ExploreEntry) =>
     e.currency === 'cash' ? ' cash back' : ' in points'
   const credit = r.credits[0]
-  const noFee = shown.find(
-    (e) => e.annualFee === 0 && !cards.get(e.cardId)?.requires_membership,
-  )
+  const noFee = shown.find(isAvailableNoFee)
   const conditions = top
     ? requirementLines(top.cardId, top.requirements, null)
     : []
@@ -1593,7 +1597,7 @@ function offerText(card: Card): string {
   const o = card.welcome_offer
   const history = offerHistorySection(ctx, card)
   if (!o || !inEffect(o, today)) return history
-  const offer = `${esc(offerTerms(o, currencyName(catalog, card.currency)))}${o.valid_to ? `, through ${esc(shortDate(o.valid_to))}` : ''}, ${esc(ctx.offerSeen(card))}.`
+  const offer = `${esc(offerTerms(withOfferDays(catalog, card.id, o), currencyName(catalog, card.currency)))}${o.valid_to ? `, through ${esc(shortDate(o.valid_to))}` : ''}, ${esc(ctx.offerSeen(card))}.`
   // Who can get it is fine print: the offer line says what it is.
   const tip = appTip('can tell you when this offer goes up.')
   const again = `<p><b>Can you get it again?</b> ${esc(repeatRuleText(catalog, card))} <a href="/bonus-rules">Every card's rule</a></p>${o.repeat ? finePrint([evidenceFor(card, 'repeat')], "The bank's words") : ''}<p><a href="${WELCOME_OFFERS}">Every card's welcome offer, ranked</a></p>`
@@ -2761,7 +2765,7 @@ function compareOffers(c: Comparison): string {
     const name = `<strong>${esc(shortName(card.id))}:</strong>`
     if (!o || !inEffect(o, today))
       return `<li>${name} no public welcome offer on its bank's page.</li>`
-    return `<li>${name} ${esc(offerTerms(o, currencyName(catalog, card.currency)))}${o.valid_to ? `, through ${esc(shortDate(o.valid_to))}` : ''}, ${esc(ctx.offerSeen(card))}.</li>`
+    return `<li>${name} ${esc(offerTerms(withOfferDays(catalog, card.id, o), currencyName(catalog, card.currency)))}${o.valid_to ? `, through ${esc(shortDate(o.valid_to))}` : ''}, ${esc(ctx.offerSeen(card))}.</li>`
   })
   return `<h2>Public welcome offers</h2><ul>${items.join('')}</ul><p class="muted">${esc(OFFERS_MAY_DIFFER)}</p>`
 }
