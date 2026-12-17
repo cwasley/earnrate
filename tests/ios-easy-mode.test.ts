@@ -719,6 +719,30 @@ describe('My wallet’s Easy mode row and sheet', () => {
     }
   })
 
+  test('keeps the sheet to U.S. purchases and Abroad to its own card', () => {
+    const day = '2026-12-17'
+    const sheet = easyWallet({ wallet: two, accepted, today: day }).sheet
+    const abroad = walletHome({ wallet: two, today: day }).sheet?.rows.find(
+      (r) => r.label === 'Abroad',
+    )
+    expect(abroad?.name).toBe('Amex Gold')
+    expect(sheet?.scope).toBe('U.S. purchases where accepted')
+    expect(sheet?.abroad).toMatchObject({
+      purchase: 'Abroad',
+      card: abroad?.name,
+      art: abroad?.art,
+    })
+    expect(sheet?.spoken).toBe(
+      'Cheat sheet, Easy mode. U.S. purchases where accepted. Dining: Amex Gold. Everything else: Citi Double Cash. Abroad: Amex Gold.',
+    )
+    const view = readFileSync(
+      new URL('../ios/earnrate/earnrate/EasySheetView.swift', import.meta.url),
+      'utf8',
+    )
+    expect(view).toContain('Text(sheet.scope)')
+    expect(view).toContain('sheet.abroad')
+  })
+
   test('shows no rules for a wallet Easy mode can’t read, keeping Turn off', () => {
     const day = '2026-12-17'
     for (const wallet of [

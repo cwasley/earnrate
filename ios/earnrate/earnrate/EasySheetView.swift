@@ -75,8 +75,9 @@ private extension View {
     }
 }
 
-// The cheat sheet with Easy mode on: the two rules in place of its rows and
-// actions, and Full cheat sheet for every row, its pass and its picture.
+// The cheat sheet with Easy mode on: the two rules for U.S. purchases and
+// the ordinary Abroad row in place of its rows and actions, and Full cheat
+// sheet for every row, its pass and its picture.
 struct EasySheetCard: View {
     @Environment(AppModel.self) private var model
     @Environment(\.colorScheme) private var scheme
@@ -96,10 +97,15 @@ struct EasySheetCard: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(sheet.spoken)
             .accessibilityAddTraits(.isHeader)
+            Text(sheet.scope)
+                .font(.footnote)
+                .foregroundStyle(Color.inkSecondary)
+                .padding(.top, 2)
+                .accessibilityHidden(true)
             TearLine()
                 .padding(.top, 12)
                 .padding(.bottom, 4)
-            ForEach(sheet.rules, id: \.self) { rule in
+            ForEach(sheet.rules + [sheet.abroad].compactMap { $0 }, id: \.self) { rule in
                 HStack(spacing: 12) {
                     CardArtView(art: rule.art, width: 36)
                         .accessibilityHidden(true)

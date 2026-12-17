@@ -120,6 +120,7 @@ import {
   type TripPlan,
 } from '../../src/engine/trip.ts'
 import {
+  abroadRow,
   catalogCheatSheet,
   cheatSheet,
   EVERYDAY_PURCHASES,
@@ -13233,7 +13234,9 @@ export type EasyWallet = {
   sheet: {
     title: string
     tag: string
+    scope: string
     rules: EasyRule[]
+    abroad: EasyRule | null
     full: string
     spoken: string
   } | null
@@ -13255,6 +13258,7 @@ const EASY_WALLET = {
 export function easyWallet(request: {
   wallet?: unknown
   accepted?: unknown
+  today?: string
 }): EasyWallet {
   const c = loaded()
   const raw = request.wallet as { cards?: unknown } | null | undefined
@@ -13308,14 +13312,23 @@ export function easyWallet(request: {
   const wallet = WalletSchema.safeParse(request.wallet ?? {})
   if (!wallet.success || walletProblems(wallet.data, c).length > 0)
     return { row, sheet: null }
+  const today = request.today ?? localToday()
+  const { cardId, label } = abroadRow(c, wallet.data, today, today).row
+  const abroad =
+    cardId === null
+      ? null
+      : { purchase: label, card: names().shortName(cardId), art: artOf(cardId) }
+  const shown = abroad ? [...rules, abroad] : rules
   return {
     row,
     sheet: {
       title: EASY_WALLET.sheet,
       tag: EASY_WALLET.title,
+      scope: EASY.scope,
       rules,
+      abroad,
       full: EASY_WALLET.full,
-      spoken: `${EASY_WALLET.sheet}, ${EASY_WALLET.title}. ${rules.map((r) => `${r.purchase}: ${r.card}`).join('. ')}.`,
+      spoken: `${EASY_WALLET.sheet}, ${EASY_WALLET.title}. ${EASY.scope}. ${shown.map((r) => `${r.purchase}: ${r.card}`).join('. ')}.`,
     },
   }
 }

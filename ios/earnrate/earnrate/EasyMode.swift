@@ -71,7 +71,9 @@ nonisolated struct EasyWallet: Decodable, Hashable {
     struct Sheet: Decodable, Hashable {
         let title: String
         let tag: String
+        let scope: String
         let rules: [EasyRule]
+        let abroad: EasyRule?
         let full: String
         let spoken: String
     }
