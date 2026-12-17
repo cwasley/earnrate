@@ -311,6 +311,32 @@ describe('ordinary earnings at booking', () => {
     },
   )
 
+  test('PayPal evaluates a logged Costco charge at the online rate unless paid in store', () => {
+    const paypal = 'paypal-cashback-mastercard'
+    const before = wallet(paypal, double)
+    const input = purchase(before, paypal, 'Costco', 80)
+    expect(
+      purchaseTally(catalog, { ...input, payment: 'paypal' }),
+    ).toMatchObject({
+      earnedCents: 240,
+      bestCents: 240,
+      bestCardId: paypal,
+    })
+    expect(
+      purchaseTally(catalog, {
+        ...input,
+        payment: 'paypal',
+        channel: 'in_store',
+      }),
+    ).toMatchObject({ earnedCents: null })
+    const typed = purchase(before, paypal, 'Costco in store', 80)
+    expect(
+      purchaseTally(catalog, { ...typed, payment: 'paypal' }),
+    ).toMatchObject({
+      earnedCents: null,
+    })
+  })
+
   test('only a known tap gets Apple Pay', () => {
     const input = purchase(wallet(apple, freedom), apple, 'Target', 100)
     expect(purchaseTally(catalog, input)).toMatchObject({

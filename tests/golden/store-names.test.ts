@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import { loadCatalog } from '../../src/data/load.ts'
-import { resolveMerchant } from '../../src/merchants/resolve.ts'
+import { findCategory, resolveMerchant } from '../../src/merchants/resolve.ts'
 
 const catalog = await loadCatalog()
 const resolve = (name: string) => resolveMerchant(catalog, name, null)
@@ -172,4 +172,182 @@ describe('state motor vehicle offices', () => {
       }
     }
   })
+})
+
+describe('cruise merchants', () => {
+  test.each([
+    ['Costa Cruises', 'costacruises.com', 'costa-cruises'],
+    ['P&O Cruises', 'pocruises.com', 'po-cruises'],
+    ['Explora Journeys', 'explorajourneys.com', 'explora-journeys'],
+    ['Regent Seven Seas Cruises', 'rssc.com', 'regent-seven-seas'],
+    ['Silversea', 'silversea.com', 'silversea'],
+    ['Seabourn', 'seabourn.com', 'seabourn'],
+    ['Windstar Cruises', 'windstarcruises.com', 'windstar'],
+    ['Azamara', 'azamara.com', 'azamara'],
+    ['AmaWaterways', 'amawaterways.com', 'amawaterways'],
+    ['Uniworld', 'uniworld.com', 'uniworld'],
+    [
+      'Margaritaville at Sea',
+      'margaritavilleatsea.com',
+      'margaritaville-at-sea',
+    ],
+    [
+      'American Cruise Lines',
+      'americancruiselines.com',
+      'american-cruise-lines',
+    ],
+    ['Hurtigruten', 'hurtigruten.com', 'hurtigruten'],
+    ['Lindblad Expeditions', 'expeditions.com', 'lindblad'],
+    ['Ponant', 'ponant.com', 'ponant'],
+    ['Disney Cruise Line', 'disneycruise.disney.go.com', 'disney-cruise-line'],
+    ['MSC Cruises', 'msccruisesusa.com', 'msc-cruises'],
+  ])('%s resolves by name and domain', (name, domain, merchantId) => {
+    for (const input of [name, domain]) {
+      expect(resolve(input)).toMatchObject({
+        category: 'travel.cruise',
+        merchantId,
+      })
+    }
+  })
+
+  test.each(['cruise line', 'cruise lines', 'cruise ship'])(
+    '%s resolves as a cruise category',
+    (input) => {
+      expect(findCategory(catalog, input)).toBe('travel.cruise')
+    },
+  )
+
+  test.each(['RCCL', 'royal caribbean cruise'])(
+    '%s resolves as Royal Caribbean',
+    (input) => {
+      expect(resolve(input)).toMatchObject({
+        category: 'travel.cruise',
+        merchantId: 'royal-caribbean',
+      })
+    },
+  )
+
+  test.each([
+    ['Silversea onboard spa', 'silversea'],
+    ['Silversea onboard bar', 'silversea'],
+    ['Silversea spa ticket paid onboard', 'silversea'],
+    ['Bar deposit paid onboard Silversea', 'silversea'],
+    ['Spa ticket for our next cruise onboard Silversea', 'silversea'],
+    ['Silversea onboard booking a spa', 'silversea'],
+    ['Silversea onboard booking a spa for my next cruise', 'silversea'],
+    ['Silversea onboard cruise spa booking', 'silversea'],
+    ['Silversea onboard booking cruise spa', 'silversea'],
+    ['Silversea onboard spa reservation for my next cruise', 'silversea'],
+    ['Silversea onboard spa deposit for my next cruise', 'silversea'],
+    ['Booking spa onboard Silversea', 'silversea'],
+    ['Silversea onboard casino', 'silversea'],
+    ['Silversea spa onboard', 'silversea'],
+    ['Silversea spa onboard.', 'silversea'],
+    ['Silversea (onboard casino)', 'silversea'],
+    ['https://www.silversea.com/ onboard spa', 'silversea'],
+    ['Spa on-board https://www.silversea.com/', 'silversea'],
+    ['Spa on board Silversea', 'silversea'],
+    ['Disney Cruise Line on-board purchases', 'disney-cruise-line'],
+  ])(
+    '%s keeps the line without matching cruise bookings',
+    (input, merchantId) => {
+      expect(resolve(input)).toMatchObject({
+        category: 'cruise_onboard',
+        merchantId,
+        likelyMcc: null,
+        bookedVia: [],
+      })
+    },
+  )
+
+  test('keeps an exact configured merchant named like an onboard purchase', () => {
+    const hertz = catalog.merchants.seed.find(
+      (merchant) => merchant.id === 'hertz',
+    )
+    if (!hertz) throw new Error('missing Hertz fixture')
+    const configured = {
+      ...catalog,
+      merchants: {
+        ...catalog.merchants,
+        overrides: [
+          { ...hertz, aliases: ['Silversea onboard cafe'] },
+          ...catalog.merchants.overrides,
+        ],
+      },
+    }
+    expect(
+      resolveMerchant(configured, 'Silversea onboard cafe', null),
+    ).toMatchObject({
+      category: 'travel.car_rental',
+      merchantId: 'hertz',
+    })
+  })
+
+  test.each([
+    'Silversea reservation',
+    'Silversea onboard booking',
+    'Silversea onboard future cruise booking',
+    'Silversea onboard cruise fare',
+    'Silversea next cruise deposit onboard',
+    'Silversea cruise booked onboard',
+    'Silversea cruise ticket paid onboard',
+    'Silversea onboard paying for a cruise ticket',
+    'Cruise ticket paid onboard Silversea',
+    'Book a future cruise onboard Silversea',
+    'Cruise fare paid on-board https://www.silversea.com/',
+    'Silversea sailing paid onboard',
+    'Sailing tickets purchased onboard Silversea',
+    'Silversea booking my next cruise onboard',
+    'Silversea booking my next cruise from Lisbon onboard',
+    'Silversea reservation for our upcoming cruise onboard',
+    'Silversea onboard deposit for our next cruise',
+    'https://www.silversea.com/ onboard future cruise booking',
+    'Silversea Caribbean sailing',
+    'https://www.silversea.com/destinations',
+  ])('%s stays a cruise booking', (input) => {
+    expect(resolve(input)).toMatchObject({
+      category: 'travel.cruise',
+      merchantId: 'silversea',
+    })
+  })
+
+  test.each([
+    'Silversea onboard cruise ticket through Chase Travel',
+    'Buy a cruise ticket onboard Silversea through Chase Travel',
+  ])('%s uses the booking portal', (input) => {
+    expect(resolve(input).bookedThrough).toEqual({
+      brand: 'Silversea',
+      site: 'Chase Travel',
+    })
+  })
+
+  test('a reverse booking on a portal without cruises stays unresolved', () => {
+    expect(
+      resolve('Book a cruise onboard Silversea through U.S. Bank Travel Center')
+        .source,
+    ).toBe('none')
+  })
+
+  test.each([
+    'Onboard Coffee',
+    'Hertz onboard navigation',
+    'https://www.silversea.com/onboard',
+  ])('%s does not infer cruise spending', (input) => {
+    expect(resolve(input).category).not.toBe('cruise_onboard')
+  })
+
+  test.each([
+    'MSC',
+    'MSC Industrial Supply',
+    'MSC Mediterranean Shipping Company',
+  ])('%s is not classified as MSC Cruises', (input) => {
+    expect(resolve(input).category).not.toBe('travel.cruise')
+  })
+
+  test.each(['Windstar Lines', 'Lindblad Construction'])(
+    '%s is not classified as a cruise merchant',
+    (input) => {
+      expect(resolve(input).category).not.toBe('travel.cruise')
+    },
+  )
 })

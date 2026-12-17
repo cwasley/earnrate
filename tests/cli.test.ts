@@ -66,6 +66,66 @@ describe('output', () => {
     expect(stdout).toMatchSnapshot()
   })
 
+  test.each([
+    ['Hertz', 0, '2% back', 'Credit One Bank Wander'],
+    ['Silversea reservation', 1, '2% back', 'U.S. Bank Altitude Connect'],
+    [
+      'Silversea cruise ticket paid onboard',
+      1,
+      '2% back',
+      'U.S. Bank Altitude Connect',
+    ],
+    [
+      'Book a future cruise onboard Silversea',
+      1,
+      '2% back',
+      'U.S. Bank Altitude Connect',
+    ],
+    ['Spa ticket paid onboard Silversea', 1, '1% back', 'Citi Double Cash'],
+    [
+      'Silversea onboard cruise fare',
+      1,
+      '2% back',
+      'U.S. Bank Altitude Connect',
+    ],
+    [
+      'Silversea next cruise deposit onboard',
+      1,
+      '2% back',
+      'U.S. Bank Altitude Connect',
+    ],
+    ['Silversea onboard booking a spa', 1, '1% back', 'Citi Double Cash'],
+    ['Silversea onboard casino', 1, '1% back', 'Citi Double Cash'],
+    ['Silversea spa onboard', 1, '1% back', 'Citi Double Cash'],
+    [
+      'https://www.silversea.com/ onboard spa',
+      1,
+      '1% back',
+      'Citi Double Cash',
+    ],
+  ])(
+    '%s scopes the Chase caveat and rate',
+    async (purchase, count, rate, best) => {
+      const warning =
+        'Chase excludes onboard cruise goods and services from its travel rewards category.'
+      const ordinary = await cli([
+        purchase,
+        '100',
+        '--cards',
+        'chase-sapphire-preferred',
+      ])
+      expect(ordinary.code).toBe(0)
+      expect(ordinary.stdout).toContain(rate)
+      expect(ordinary.stdout).toContain('$100')
+      expect(ordinary.stdout.split(warning)).toHaveLength(count + 1)
+      const every = await cli(['best', purchase, '100'])
+      expect(every.code).toBe(0)
+      expect(every.stdout).toContain(`1. ${best}`)
+      expect(every.stdout).toMatch(/\$[1-9]\d*\.\d{2}/)
+      expect(every.stdout.split(warning)).toHaveLength(count + 1)
+    },
+  )
+
   test('--json prints the full recommendation', async () => {
     const { code, stdout } = await cli(['whole foods', '80', '--json'])
     expect(code).toBe(0)

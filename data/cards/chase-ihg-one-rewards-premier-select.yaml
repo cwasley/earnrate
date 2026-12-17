@@ -143,6 +143,9 @@ evidence:
     url: https://creditcards.chase.com/travel-credit-cards/ihg-rewards-club/premier-select
     quote: 'You will only receive the accelerated earn of 12 points for each $1 spent from this credit card program.'
   - rule: travel-and-dining
+    url: https://www.chase.com/personal/credit-cards/rewards-category-faq
+    quote: 'on-board cruise line goods and services'
+  - rule: travel-and-dining
     url: https://creditcards.chase.com/travel-credit-cards/ihg-rewards-club/premier-select
     quote: 'Earn 6X points on dining and all other travel, including rideshare.'
   - rule: annual_fee

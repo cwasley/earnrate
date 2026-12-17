@@ -300,12 +300,13 @@ export function cardInput({
 
 // Inputs that list the catalog's categories, issuers and memberships.
 export function makeInputs(catalog: Catalog) {
-  // A parent with subcategories and no merchant codes of its own ("Grocery")
-  // isn't something a purchase codes as, so it's left out.
+  // Redirected categories and parents without their own merchant codes
+  // aren't spending choices.
   const categories = catalog.categories.filter(
     (c) =>
-      c.mccs.length > 0 ||
-      !catalog.categories.some((k) => k.id.startsWith(`${c.id}.`)),
+      c.page === undefined &&
+      (c.mccs.length > 0 ||
+        !catalog.categories.some((k) => k.id.startsWith(`${c.id}.`))),
   )
   const categoryIds = categories.map((c) => c.id) as [string, ...string[]]
   const categoryList = categories.map((c) => `${c.id} (${c.name})`).join(', ')
