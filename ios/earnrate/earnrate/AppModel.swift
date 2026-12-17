@@ -565,6 +565,7 @@ struct BillRequest: Equatable {
     // `settings` (the wallet's settings),
     // `my-spending` (My spending, from the settings),
     // `card-settings:amex-gold#credits` (a saved card's settings, at a part),
+    // `day-one:amex-gold` (Day one; `#preview`, `#credit=<id>`),
     // `keep:amex-platinum` (a fee reminder's card page), `outside:Costco` (a widget tap
     // over the open Settings sheet, 3 seconds in) or
     // `brief:Whole Foods` (Siri's snippet for it), for screenshots and
@@ -743,6 +744,13 @@ struct BillRequest: Equatable {
             let id = String(parts[1].split(separator: "#")[0])
             tab = .wallet
             walletPath = [parts[1].hasSuffix("#offer") ? .offer(id) : .card(id)]
+        case "day-one" where parts.count == 2:
+            // `day-one:amex-gold` from its card page; `#preview` a preview
+            // that saves nothing; `#credit=resy` with that credit open.
+            let parts = parts[1].split(separator: "#").map(String.init)
+            let id = parts[0]
+            tab = .wallet
+            walletPath = [.card(id), .dayOne(id, preview: parts.contains("preview"))]
         case "card-settings" where parts.count == 2:
             let id = parts[1].split(separator: "#", maxSplits: 1).map(String.init)
             tab = .wallet

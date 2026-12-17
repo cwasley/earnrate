@@ -10,6 +10,7 @@ import {
 } from './spending-review.ts'
 import { backfillSpending, foldSpending } from './spending-log.ts'
 import {
+  DAY_ONE,
   dayOneCreditEdit,
   dayOneOffer as dayOneOfferOf,
   dayOneOfferSave as offerSaveOf,
@@ -5565,6 +5566,9 @@ export type CardPage = {
   checked: string
   sources: string[]
   compare: string // the button that opens the picker for a second card
+  // The row that opens Day one: a held card's setup, or a preview of any
+  // card with credits or an offer, which saves nothing.
+  dayOne: string | null
   // "Tell me when this offer goes up", for a card with a public offer
   // that isn't held; which cards are watched is kept by the app.
   watch: {
@@ -5717,6 +5721,11 @@ export function cardPage(request: {
     checked: checkedText(card, today),
     sources: card.source_urls,
     compare: COMPARE.button,
+    dayOne: row.held
+      ? DAY_ONE.title
+      : card.credits.length > 0 || offer !== null
+        ? DAY_ONE.previewTitle
+        : null,
     watch:
       !row.held && watchable(card, today)
         ? {

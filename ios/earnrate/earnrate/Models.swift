@@ -1438,6 +1438,8 @@ struct CardPage: Decodable {
     let checked: String
     let sources: [String]
     let compare: String
+    // Day one's row: a held card's setup, or a preview that saves nothing.
+    let dayOne: String?
     let watch: Watch?
 
     // "$300/yr" over "Lululemon"; what it pays and how, a tap away.

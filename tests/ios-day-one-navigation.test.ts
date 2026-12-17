@@ -1,0 +1,65 @@
+import { readFileSync } from 'node:fs'
+import { beforeAll, describe, expect, test } from 'vitest'
+import { loadCatalog } from '../src/data/load.ts'
+import { cardPage, useCatalog } from '../ios/engine/entry.ts'
+
+const catalog = await loadCatalog()
+beforeAll(() => {
+  useCatalog(catalog)
+})
+
+const swift = (file: string) =>
+  readFileSync(
+    new URL(`../ios/earnrate/earnrate/${file}`, import.meta.url),
+    'utf8',
+  )
+const wallet = { version: 1, cards: [{ id: 'amex-gold' }] }
+
+describe('Day one from the card page', () => {
+  test('a held card opens its setup, any other card a preview', () => {
+    expect(cardPage({ id: 'amex-gold', wallet }).dayOne).toBe('Day one')
+    expect(cardPage({ id: 'chase-sapphire-preferred', wallet }).dayOne).toBe(
+      'Day one preview',
+    )
+    const page = swift('CardPageView.swift')
+    expect(page).toContain('Route.dayOne(id, preview: false)')
+    expect(page).toContain('Route.dayOne(id, preview: true)')
+    expect(swift('EarnrateApp.swift')).toContain(
+      'case .dayOne(let id, let preview): DayOneView(id: id, preview: preview)',
+    )
+  })
+
+  test('a card with no credits and no offer has no Day one row', () => {
+    const bare = catalog.cards.find(
+      (c) =>
+        c.credits.length === 0 &&
+        c.welcome_offer === undefined &&
+        c.id !== 'amex-gold',
+    )
+    if (!bare) return
+    expect(cardPage({ id: bare.id, wallet }).dayOne).toBeNull()
+  })
+})
+
+describe('the Day one screens', () => {
+  test('each credit tile reads as one element with the engine’s words', () => {
+    const view = swift('DayOneView.swift')
+    expect(view).toContain('.accessibilityLabel(credit.spoken)')
+    expect(view).toContain('.accessibilityFocused($focused, equals: credit.id)')
+  })
+
+  test('a preview never shows an answer to save', () => {
+    const sheet = swift('DayOneCreditView.swift')
+    const answers = sheet.indexOf('if !preview {')
+    expect(answers).toBeGreaterThan(-1)
+    expect(sheet.indexOf('save("use")')).toBeGreaterThan(answers)
+    expect(sheet.indexOf('save("skip")')).toBeGreaterThan(answers)
+  })
+
+  test('a save sends the answer the screen showed, so a stale one is refused', () => {
+    expect(swift('DayOneView.swift')).toContain('was: credit.answer')
+    expect(swift('AppModel.swift')).toContain(
+      '"was": was?.rawValue ?? NSNull()',
+    )
+  })
+})
