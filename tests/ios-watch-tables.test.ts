@@ -2,6 +2,7 @@ import { expect, test } from 'vitest'
 import { useCatalog, watch } from '../ios/engine/entry.ts'
 import { watchTables } from '../ios/engine/watch-tables.ts'
 import { loadCatalog } from '../src/data/load.ts'
+import { withoutRuleNotes } from './helpers.ts'
 
 const catalog = await loadCatalog()
 useCatalog(catalog)
@@ -30,7 +31,7 @@ test('the watch table never falls back to catalog cards', () => {
 
 test('everyday rows that need a travel site or booking direct open on iPhone, the rest keep their explanation', () => {
   const { everyday } = watchTables(
-    catalog,
+    withoutRuleNotes(catalog, ['amex-gold']),
     {
       cards: [{ id: 'amex-gold', checkout_label: 'Private nickname' }],
     },
@@ -126,8 +127,9 @@ test('a valid wallet can have no spendable everyday pick', () => {
 test('rotating and capped rates retain their activation and spending conditions', () => {
   const date = '2027-02-15'
   const cards = [{ id: 'chase-freedom-flex', activated: ['q1-2027-grocery'] }]
+  const plain = withoutRuleNotes(catalog, ['chase-freedom-flex'])
   const groceries = (current: typeof cards) =>
-    watchTables(catalog, { cards: current }, date).everyday.find(
+    watchTables(plain, { cards: current }, date).everyday.find(
       (r) => r.id === 'category:grocery.supermarket',
     )
   const pick = groceries(cards)?.pick
@@ -170,7 +172,7 @@ test('the separate bonus table keeps the engine order and progress independent o
 test('a used-up cap changes the pick and a nearly used cap shows the remaining spending', () => {
   const groceries = (spent: number) =>
     watchTables(
-      catalog,
+      withoutRuleNotes(catalog, ['amex-blue-cash-preferred']),
       {
         cards: [
           {
@@ -192,9 +194,10 @@ test('a used-up cap changes the pick and a nearly used cap shows the remaining s
 })
 
 test('a winning rule without its source is withheld instead of switching cards', () => {
+  const plain = withoutRuleNotes(catalog, ['amex-gold'])
   const withoutQuote = {
-    ...catalog,
-    cards: catalog.cards.map((card) =>
+    ...plain,
+    cards: plain.cards.map((card) =>
       card.id === 'amex-gold'
         ? {
             ...card,
@@ -218,7 +221,7 @@ test('a winning rule without its source is withheld instead of switching cards',
 
 test('a tied bonus pick carries its own rule and issuer evidence', () => {
   const { everyday } = watchTables(
-    catalog,
+    withoutRuleNotes(catalog, ['chase-freedom-unlimited']),
     {
       cards: [
         { id: 'chase-freedom-unlimited', bonus: { opened: '2026-11-16' } },

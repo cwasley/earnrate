@@ -1,5 +1,5 @@
 import { format } from 'prettier'
-import { expect, test } from 'vitest'
+import { expect, onTestFinished, test } from 'vitest'
 import { answer, useCatalog, watch } from '../ios/engine/entry.ts'
 import {
   WATCH_HERE_MS,
@@ -9,7 +9,7 @@ import {
 } from '../ios/engine/watch-tables.ts'
 import { loadCatalog, loadWallet } from '../src/data/load.ts'
 import { placeKinds } from '../site/app/place-kinds.ts'
-import { EXAMPLE_WALLET } from './helpers.ts'
+import { EXAMPLE_WALLET, withoutRuleNotes } from './helpers.ts'
 
 const catalog = await loadCatalog()
 useCatalog(catalog)
@@ -44,12 +44,7 @@ test('golden: the nine-card wallet at Whole Foods and each kind of place', () =>
       r.detail.ruleId,
     ]),
   ).toEqual([
-    [
-      'kind:grocery.supermarket',
-      'amex-blue-cash-preferred',
-      '6% cash back',
-      'us-supermarkets',
-    ],
+    ['kind:grocery.supermarket', 'phone', null, null],
     ['kind:dining', 'phone', activate, null],
     ['kind:dining.fast_food', 'phone', activate, null],
     ['kind:dining.fast_food|Coffee shop', 'phone', activate, null],
@@ -70,16 +65,31 @@ test('golden: the nine-card wallet at Whole Foods and each kind of place', () =>
   expect(w.here).toMatchObject({
     id: 'here',
     label: 'Whole Foods Market',
-    open: null,
+    open: 'phone',
     expires: NOW - 60_000 + WATCH_HERE_MS,
-    pick: { cardId: 'amex-blue-cash-preferred', rate: '6% cash back' },
-    detail: { merchantId: 'whole-foods', ruleId: 'us-supermarkets' },
+    pick: null,
   })
-  expect(w.here?.pick?.conditions).toContain('U.S. purchases only.')
-  expect(w.here?.pick?.conditions).toContain(
-    'Up to $6,000 of spending a calendar year.',
-  )
-  expect(w.here?.detail.evidence?.url).toMatch(/^https:/)
+  useCatalog(withoutRuleNotes(catalog, ['amex-blue-cash-preferred']))
+  try {
+    const plain = watch({
+      wallet: nine,
+      today: TODAY,
+      now: NOW,
+      store: at('Whole Foods Market'),
+    }).here
+    expect(plain).toMatchObject({
+      open: null,
+      pick: { cardId: 'amex-blue-cash-preferred', rate: '6% cash back' },
+      detail: { merchantId: 'whole-foods', ruleId: 'us-supermarkets' },
+    })
+    expect(plain?.pick?.conditions).toContain('U.S. purchases only.')
+    expect(plain?.pick?.conditions).toContain(
+      'Up to $6,000 of spending a calendar year.',
+    )
+    expect(plain?.detail.evidence?.url).toMatch(/^https:/)
+  } finally {
+    useCatalog(catalog)
+  }
 })
 
 test("every kind and named store picks the phone answer's card or opens on iPhone", () => {
@@ -138,7 +148,7 @@ test("every kind and named store picks the phone answer's card or opens on iPhon
       same(here, phone.pick?.cardId ?? null, store)
     }
   }
-  expect(picks).toBeGreaterThan(20)
+  expect(picks).toBeGreaterThan(10)
 })
 
 test("a usable credit leads as the phone's answer does, only when its terms fit", () => {
@@ -270,14 +280,29 @@ test('a welcome bonus that picks a card earning less opens on iPhone with why', 
   const kind = w.compact.kinds.find((r) => r.id === 'kind:grocery.supermarket')
   expect(kind).toMatchObject({ cardId: null, open: 'phone' })
   const row = (id: string) => w.compact.everyday.find((r) => r.id === id)
-  expect(row('category:grocery.supermarket')).toMatchObject({
-    cardId: 'amex-blue-cash-preferred',
-    rate: '6% cash back',
-  })
+  expect(row('category:grocery.supermarket')?.cardId).not.toBe(
+    'chase-sapphire-preferred',
+  )
   expect(row('category:grocery.supermarket')?.conditions).not.toContain(
     'For its welcome bonus.',
   )
   expect(row('category:other')?.conditions).toContain('For its welcome bonus.')
+})
+
+test("a rule's note that may qualify the purchase opens on iPhone, as on the Netflix row", () => {
+  const w = watch({
+    wallet: {
+      cards: [{ id: 'wells-fargo-autograph' }, { id: 'citi-double-cash' }],
+    },
+    today: TODAY,
+    now: NOW,
+  })
+  expect(
+    w.compact.everyday.find((r) => r.id === 'merchant:netflix'),
+  ).toMatchObject({
+    cardId: null,
+    open: 'phone',
+  })
 })
 
 test('a rental counter ranks without a credit for bookings made online', () => {
@@ -458,6 +483,13 @@ test('abroad, kinds are priced for paying abroad and Here and the U.S. rows stay
       { id: 'chase-sapphire-preferred' },
     ],
   }
+  useCatalog(
+    withoutRuleNotes(catalog, [
+      'chase-freedom-unlimited',
+      'chase-sapphire-preferred',
+    ]),
+  )
+  onTestFinished(() => useCatalog(catalog))
   const w = watch({
     wallet,
     today: TODAY,

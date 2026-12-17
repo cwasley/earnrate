@@ -6,15 +6,11 @@
     {
       "id": "category:grocery.supermarket",
       "label": "Groceries",
-      "cardId": "amex-blue-cash-preferred",
-      "name": "Amex Blue Cash Preferred",
-      "rate": "6% cash back",
-      "conditions": [
-        "U.S. purchases only.",
-        "Up to $6,000 of spending a calendar year.",
-        "Superstores, convenience stores, warehouse clubs and meal-kit delivery services are not supermarkets."
-      ],
-      "open": null,
+      "cardId": null,
+      "name": null,
+      "rate": null,
+      "conditions": [],
+      "open": "phone",
       "reason": null
     },
     {
@@ -122,15 +118,11 @@
     {
       "id": "kind:grocery.supermarket",
       "label": "Supermarket",
-      "cardId": "amex-blue-cash-preferred",
-      "name": "Amex Blue Cash Preferred",
-      "rate": "6% cash back",
-      "conditions": [
-        "U.S. purchases only.",
-        "Up to $6,000 of spending a calendar year.",
-        "Superstores, convenience stores, warehouse clubs and meal-kit delivery services are not supermarkets."
-      ],
-      "open": null,
+      "cardId": null,
+      "name": null,
+      "rate": null,
+      "conditions": [],
+      "open": "phone",
       "reason": null
     },
     {
@@ -197,15 +189,11 @@
   "here": {
     "id": "here",
     "label": "Whole Foods Market",
-    "cardId": "amex-blue-cash-preferred",
-    "name": "Amex Blue Cash Preferred",
-    "rate": "6% cash back",
-    "conditions": [
-      "U.S. purchases only.",
-      "Up to $6,000 of spending a calendar year.",
-      "Superstores, convenience stores, warehouse clubs and meal-kit delivery services are not supermarkets."
-    ],
-    "open": null,
+    "cardId": null,
+    "name": null,
+    "rate": null,
+    "conditions": [],
+    "open": "phone",
     "reason": null,
     "expires": 1796580240000
   },

@@ -6,29 +6,22 @@
     {
       "id": "category:grocery.supermarket",
       "label": "Groceries",
-      "cardId": "amex-gold",
-      "name": "Amex Gold",
-      "rate": "4x Amex Membership Rewards",
-      "conditions": [
-        "U.S. purchases only.",
-        "Up to $25,000 of spending a calendar year.",
-        "Superstores, convenience stores, warehouse clubs and meal-kit delivery services are not supermarkets."
-      ],
-      "open": null,
+      "cardId": null,
+      "name": null,
+      "rate": null,
+      "conditions": [],
+      "open": "phone",
       "reason": null
     },
     {
       "id": "category:dining",
       "label": "Dining",
-      "cardId": "amex-gold",
-      "name": "Amex Gold",
-      "rate": "4x Amex Membership Rewards",
-      "conditions": [
-        "Up to $50,000 of spending a calendar year.",
-        "Worldwide, fast food included. Not at restaurants inside hotels, casinos or event venues, at events or for event tickets, or at bars, nightclubs, breweries, bakeries, cafeterias, caterers, theater clubs or meeting venues. Third-party delivery counts only in the U.S."
-      ],
-      "open": null,
-      "reason": null
+      "cardId": null,
+      "name": null,
+      "rate": null,
+      "conditions": [],
+      "open": "phone",
+      "reason": "Worldwide, fast food included."
     },
     {
       "id": "category:gas",
@@ -125,55 +118,42 @@
     {
       "id": "kind:grocery.supermarket",
       "label": "Supermarket",
-      "cardId": "amex-gold",
-      "name": "Amex Gold",
-      "rate": "4x Amex Membership Rewards",
-      "conditions": [
-        "U.S. purchases only.",
-        "Up to $25,000 of spending a calendar year.",
-        "Superstores, convenience stores, warehouse clubs and meal-kit delivery services are not supermarkets."
-      ],
-      "open": null,
+      "cardId": null,
+      "name": null,
+      "rate": null,
+      "conditions": [],
+      "open": "phone",
       "reason": null
     },
     {
       "id": "kind:dining",
       "label": "Restaurant",
-      "cardId": "amex-gold",
-      "name": "Amex Gold",
-      "rate": "4x Amex Membership Rewards",
-      "conditions": [
-        "Up to $50,000 of spending a calendar year.",
-        "Worldwide, fast food included. Not at restaurants inside hotels, casinos or event venues, at events or for event tickets, or at bars, nightclubs, breweries, bakeries, cafeterias, caterers, theater clubs or meeting venues. Third-party delivery counts only in the U.S."
-      ],
-      "open": null,
-      "reason": null
+      "cardId": null,
+      "name": null,
+      "rate": null,
+      "conditions": [],
+      "open": "phone",
+      "reason": "Worldwide, fast food included."
     },
     {
       "id": "kind:dining.fast_food",
       "label": "Fast food",
-      "cardId": "amex-gold",
-      "name": "Amex Gold",
-      "rate": "4x Amex Membership Rewards",
-      "conditions": [
-        "Up to $50,000 of spending a calendar year.",
-        "Worldwide, fast food included. Not at restaurants inside hotels, casinos or event venues, at events or for event tickets, or at bars, nightclubs, breweries, bakeries, cafeterias, caterers, theater clubs or meeting venues. Third-party delivery counts only in the U.S."
-      ],
-      "open": null,
-      "reason": null
+      "cardId": null,
+      "name": null,
+      "rate": null,
+      "conditions": [],
+      "open": "phone",
+      "reason": "Worldwide, fast food included."
     },
     {
       "id": "kind:dining.fast_food|Coffee shop",
       "label": "Coffee shop",
-      "cardId": "amex-gold",
-      "name": "Amex Gold",
-      "rate": "4x Amex Membership Rewards",
-      "conditions": [
-        "Up to $50,000 of spending a calendar year.",
-        "Worldwide, fast food included. Not at restaurants inside hotels, casinos or event venues, at events or for event tickets, or at bars, nightclubs, breweries, bakeries, cafeterias, caterers, theater clubs or meeting venues. Third-party delivery counts only in the U.S."
-      ],
-      "open": null,
-      "reason": null
+      "cardId": null,
+      "name": null,
+      "rate": null,
+      "conditions": [],
+      "open": "phone",
+      "reason": "Worldwide, fast food included."
     },
     {
       "id": "kind:dining.bars",

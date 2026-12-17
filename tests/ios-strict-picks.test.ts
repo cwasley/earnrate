@@ -72,7 +72,7 @@ function checkRule(cardId: string, ruleId: string | null, what: string) {
   expect(rule?.requires?.payment, what).toBeUndefined()
   expect(rule?.min_amount, what).toBeUndefined()
   expect(['any', 'in_store', undefined], what).toContain(rule?.channel)
-  if (rule?.match.merchants) expect(rule.note, what).toBeUndefined()
+  expect(rule?.note, what).toBeUndefined()
 }
 
 test('every Watch and Lock Screen pick across the catalog has nothing to it beyond its rate, cap, end date or short credit terms', () => {

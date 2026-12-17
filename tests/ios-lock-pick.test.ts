@@ -1,9 +1,9 @@
-import { expect, test } from 'vitest'
+import { expect, onTestFinished, test } from 'vitest'
 import { answer, lockPick, useCatalog } from '../ios/engine/entry.ts'
 import { LOCK_LINE_MAX } from '../ios/engine/lock-pick.ts'
 import { loadCatalog, loadWallet } from '../src/data/load.ts'
 import type { Catalog } from '../src/schema/catalog.ts'
-import { EXAMPLE_WALLET } from './helpers.ts'
+import { EXAMPLE_WALLET, withoutRuleNotes } from './helpers.ts'
 
 const catalog = await loadCatalog()
 useCatalog(catalog)
@@ -32,8 +32,16 @@ const withCatalog = <T>(next: Catalog, run: () => T): T => {
 }
 
 test('golden: Amex Gold and Citi Double Cash at four stops', () => {
-  expect(at('Dunkin', GOLD)).toEqual({ pick: null, withheld: 'too-long' })
-  expect(shown('Whole Foods Market', GOLD)).toEqual([
+  expect(at('Dunkin', GOLD)).toEqual({ pick: null, withheld: 'condition' })
+  expect(at('Whole Foods Market', GOLD)).toEqual({
+    pick: null,
+    withheld: 'condition',
+  })
+  expect(
+    withCatalog(withoutRuleNotes(catalog, ['amex-gold']), () =>
+      shown('Whole Foods Market', GOLD),
+    ),
+  ).toEqual([
     'Amex Gold',
     '4x Amex Membership Rewards',
     'Up to $25,000 of spending a calendar year.',
@@ -86,6 +94,8 @@ test("a credit's pick carries its terms, or is withheld when they won't fit", ()
 })
 
 test('a cap names the spending left only from usage recorded for this period', () => {
+  useCatalog(withoutRuleNotes(catalog, ['amex-blue-cash-preferred']))
+  onTestFinished(() => useCatalog(catalog))
   const bcp = (usage?: Record<string, { period: string; spent: number }>) => ({
     cards: [
       {
@@ -126,6 +136,8 @@ test('a cap names the spending left only from usage recorded for this period', (
 })
 
 test('a rate the issuer gives the top category says so beside its cap', () => {
+  useCatalog(withoutRuleNotes(catalog, ['citi-custom-cash']))
+  onTestFinished(() => useCatalog(catalog))
   const wallet = {
     cards: [
       {
@@ -230,9 +242,10 @@ test('a name the person gave a card never reaches the Lock Screen', () => {
 })
 
 test('a credit with a minimum purchase never leads the pick', () => {
+  const plain = withoutRuleNotes(catalog, ['amex-gold'])
   const minimum = {
-    ...catalog,
-    cards: catalog.cards.map((card) =>
+    ...plain,
+    cards: plain.cards.map((card) =>
       card.id === 'amex-gold'
         ? {
             ...card,
@@ -335,9 +348,10 @@ test("an intro rate's last day is the pick's limit and expiry", () => {
 })
 
 test('two saved cards with the same name are never told apart by name', () => {
+  const plain = withoutRuleNotes(catalog, ['amex-gold'])
   const twin = {
-    ...catalog,
-    cards: catalog.cards.map((card) =>
+    ...plain,
+    cards: plain.cards.map((card) =>
       card.id === 'citi-double-cash'
         ? { ...card, name: 'American Express Gold Card' }
         : card,
@@ -390,5 +404,5 @@ test("every pick is the person's own answer, in short lines with no minus", () =
         expect(line).not.toMatch(/[-−]\$?\d/)
       }
     }
-  expect(picks).toBeGreaterThan(25)
+  expect(picks).toBeGreaterThan(20)
 })

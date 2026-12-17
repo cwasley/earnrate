@@ -183,11 +183,13 @@ export function pickBlocked(input: {
     block(`Only${channelWhere(channel)}.`)
   if (rule?.min_amount !== undefined)
     block(`Spend at least ${money(rule.min_amount)}.`)
-  // A rule for named stores qualifies the purchases there; a category's
-  // note says which places count, which the match already settled.
-  if (rule?.note && rule.match.merchants !== undefined) block()
   const flagged = winner.warnings.filter((w) => !allowedWarning(w))
   if (flagged.length > 0) block(...flagged)
+  // The data can't yet tell a note that only says which places count from
+  // one that qualifies the purchase ("billed by a third party may not
+  // count"), so any note on the rule keeps the pick on the phone. It's the
+  // reason only when nothing else is.
+  if (rule?.note) why.push(why.length === 0 ? shortLine(rule.note) : null)
 
   if (why.length === 0) return null
   return { reason: why.map(shortLine).find((l) => l !== null) ?? null }
