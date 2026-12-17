@@ -136,7 +136,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, windows-latest]
+        # macos-15 (Apple silicon), not macos-latest (macos-26-arm64), whose
+        # pool often had no runner free: an experiment, so watch how often
+        # retry-mac-runner.yml still fires.
+        os: [macos-15, windows-latest]
     runs-on: ${{ matrix.os }}
     # The check takes about a minute. This limit doesn't count the wait for a
     # runner: when GitHub has no Mac free it gives up on its own after about 15
