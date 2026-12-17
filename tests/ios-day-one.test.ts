@@ -597,6 +597,28 @@ describe('the welcome bonus', () => {
     }
   })
 
+  test("an offer the issuer gives in days ends on its exact day, not a month's", () => {
+    const go = 'usbank-altitude-go'
+    const opened = '2026-10-17'
+    const o = dayOneOffer(
+      catalog,
+      wallet(go, { opened }),
+      { id: go, today, spending },
+      cardOf,
+    )
+    expect(o).toMatchObject({
+      published: { terms: 'After $1,000 in 90 days' },
+      editor: { draft: { opened, spend: 1000, by: '2027-01-15' } },
+    })
+    const saved = dayOneOffer(
+      catalog,
+      wallet(go, { opened, bonus: { opened, points: 20000 } }),
+      { id: go, today, spending },
+      cardOf,
+    )
+    expect(saved.editor?.draft.by).toBe('2027-01-15')
+  })
+
   test('a dollar offer on a points card shows its conditions and asks for the reward', () => {
     const disney = 'chase-disney-premier-visa'
     const o = dayOneOffer(

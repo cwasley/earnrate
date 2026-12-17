@@ -4,7 +4,12 @@ import {
   settledMarks,
   type MarksChange,
 } from '../../src/engine/credit-marks.ts'
-import { addMonths, bonusTerms } from '../../src/engine/bonus.ts'
+import {
+  addMonths,
+  bonusTerms,
+  offerDays,
+  offerDeadline,
+} from '../../src/engine/bonus.ts'
 import { dayOne } from '../../src/engine/day-one.ts'
 import { bonusPlan } from '../../src/engine/day-one-bonus.ts'
 import { inEffect } from '../../src/engine/periods.ts'
@@ -567,6 +572,15 @@ function rewardText(
 
 const monthsWord = (n: number) => `${String(n)} month${n === 1 ? '' : 's'}`
 
+const windowWord = (
+  catalog: Catalog,
+  id: string,
+  offer: NonNullable<Card['welcome_offer']>,
+) => {
+  const days = offerDays(catalog, id, offer)
+  return days === undefined ? monthsWord(offer.months) : `${String(days)} days`
+}
+
 // Whole months from the opening day to the spend-by day, when it's whole.
 function wholeMonths(opened: string, by: string): number | null {
   for (let n = 1; n <= 60; n++) {
@@ -599,6 +613,7 @@ const oneReward = (card: Card, offer: NonNullable<Card['welcome_offer']>) =>
 const DAY_WINDOW = /\b(?:within|first) \d+ days\b|\bwindow is \d+ days\b/i
 
 function draftOf(
+  catalog: Catalog,
   card: Card,
   held: WalletCard | undefined,
   preview: boolean,
@@ -620,7 +635,7 @@ function draftOf(
       unit: cash ? 'cash' : bonus.points !== undefined ? 'points' : 'credit',
       reward: bonus.points ?? bonus.dollars ?? null,
       spend: bonus.spend ?? offer?.spend ?? null,
-      by: bonus.by ?? (offer ? addMonths(bonus.opened, offer.months) : null),
+      by: bonusTerms(catalog, card, bonus).by ?? null,
       spent: bonus.spent,
     }
   const start = bonus?.opened ?? (preview ? null : held?.opened) ?? opened
@@ -636,7 +651,9 @@ function draftOf(
     spend: bonus?.spend ?? offer?.spend ?? null,
     by:
       bonus?.by ??
-      (offer && start !== null ? addMonths(start, offer.months) : null),
+      (offer && start !== null
+        ? (offerDeadline(catalog, card, start) ?? null)
+        : null),
     spent: bonus?.spent ?? 0,
   }
 }
@@ -735,6 +752,7 @@ export function dayOneOffer<L>(
   const draft =
     request.draft ??
     draftOf(
+      catalog,
       card,
       held,
       preview,
@@ -836,7 +854,7 @@ export function dayOneOffer<L>(
   const offerSection = !offer
     ? DAY_ONE_OFFER.noPublished
     : offer.spend > 0
-      ? `${issuer} lists ${lowerFirst(rewardText(catalog, card, offer, offer.varies === true))} for ${money(offer.spend)} in eligible purchases${offer.note && DAY_WINDOW.test(offer.note) ? '' : ` in ${monthsWord(offer.months)}`}.${offer.varies ? ' Your offer may be lower, or you may have no offer.' : ''}${conditions}`
+      ? `${issuer} lists ${lowerFirst(rewardText(catalog, card, offer, offer.varies === true))} for ${money(offer.spend)} in eligible purchases${offer.note && DAY_WINDOW.test(offer.note) ? '' : ` in ${windowWord(catalog, card.id, offer)}`}.${offer.varies ? ' Your offer may be lower, or you may have no offer.' : ''}${conditions}`
       : `${issuer} lists ${lowerFirst(rewardText(catalog, card, offer, offer.varies === true))} ${NO_MINIMUM}.${conditions}`
   // Terms filled in from the public offer are never the person's own.
   const entered =
@@ -915,7 +933,7 @@ export function dayOneOffer<L>(
           reward: rewardText(catalog, card, offer, offer.varies === true),
           terms:
             offer.spend > 0
-              ? `After ${money(offer.spend)} in ${monthsWord(offer.months)}`
+              ? `After ${money(offer.spend)} in ${windowWord(catalog, card.id, offer)}`
               : DAY_ONE_OFFER.noSpending,
           varies:
             offer.varies || (offer.spend > 0 && !oneReward(card, offer))
