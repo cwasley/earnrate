@@ -674,3 +674,23 @@ test('a name never goes into a shared link', () => {
   expect(named).toEqual(plain)
   expect(named.url).not.toMatch(/sam/i)
 })
+
+test('an undecided verdict shows its badge even when only one card is drawn', () => {
+  const costco = compare({
+    query: 'Costco',
+    amount: null,
+    localCards: ['citi-double-cash'],
+    otherCards: [active],
+  })
+  expect(costco).toMatchObject({
+    local: 'ranked',
+    other: 'ranked',
+    outcome: 'undecided',
+    view: { headline: 'No clear winner' },
+  })
+  expect(costco.view?.rows).toHaveLength(1)
+  const view = swift('WhoPaysView.swift')
+  expect(view).toMatch(
+    /let open = result\.map \{ \$0\.outcome == "undecided" && \$0\.local == \.ranked && \$0\.other == \.ranked \} \?\? false/,
+  )
+})

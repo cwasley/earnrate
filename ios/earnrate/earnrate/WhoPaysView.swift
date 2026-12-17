@@ -388,7 +388,7 @@ struct WhoPaysView: View {
         let mine = view?.rows.first { $0.owner == text.tiles.you }
         let theirs = view?.rows.first { $0.owner != text.tiles.you }
         let tie = result?.outcome == "either"
-        let open = result?.outcome == "undecided" && view?.rows.count == 2
+        let open = result.map { $0.outcome == "undecided" && $0.local == .ranked && $0.other == .ranked } ?? false
         let shared: (text: String, spoken: String)? = tie
             ? (text.tiles.either, view?.headline ?? text.tiles.either)
             : open ? view.map { ($0.headline, $0.headline) } : nil
