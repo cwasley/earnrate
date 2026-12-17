@@ -566,6 +566,7 @@ export function exploreCards(
     const held = idealHolding(card, query.date, picks)
     const wallet = walletOf(held, options)
     const rec = recommend(catalog, wallet, purchase, merchant, {
+      today: options.today ?? query.date,
       credits: false,
       ...(options.heldCards ? { poolWith: options.heldCards } : {}),
       ...(options.travelSites ? { travelSites: true } : {}),

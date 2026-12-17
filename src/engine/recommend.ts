@@ -549,7 +549,7 @@ function rankEntries(
       ctx.merchantIds,
       options.poolWith,
     )
-    const direct = evaluateCard(card, held, ctx)
+    const direct = evaluateCard(card, held, ctx, activationDate)
     // The card's own travel site bookings, where one of its rules pays.
     const named = card.rules.flatMap((r) => r.match.merchants ?? [])
     let evaluation = direct
@@ -558,7 +558,7 @@ function rankEntries(
     let option: { booking: SiteBooking; rate: number } | null = null
     for (const site of siteContexts) {
       if (!namedByRule(catalog, named, site.booking)) continue
-      const there = evaluateCard(card, held, site.ctx)
+      const there = evaluateCard(card, held, site.ctx, activationDate)
       const rule = there.best.rule
       if (
         !rule ||

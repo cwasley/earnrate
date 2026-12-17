@@ -69,6 +69,14 @@ describe('an activation that would beat the pick', () => {
     )
   })
 
+  test('waits for activation to open before suggesting the next quarter', () => {
+    const nextBonus = (today: string) =>
+      ask(wallet(['chase-freedom-flex']), 'groceries', '2026-12-20', today)
+        .ranked[0]?.warnings.some((line) => line.includes('next bonus'))
+    expect(nextBonus('2026-12-14')).toBe(false)
+    expect(nextBonus('2026-12-15')).toBe(true)
+  })
+
   test('is not said once the bonus is activated', () => {
     const r = ask(
       wallet(GOLD_AND_FLEX, ['q4-2026-dining']),
