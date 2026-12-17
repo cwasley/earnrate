@@ -32,13 +32,24 @@ enum Notices {
 
     // Whether to post now, at a later day's morning, or not at all. `id` is
     // the notification's identifier, so a waiting one posted again replaces
-    // it. With no engine to ask, it goes now.
-    static func ask(_ kind: Kind, id: String? = nil, engine: Engine? = nil) async -> Send {
+    // it. With no engine to ask, it goes now. `still` is checked in line,
+    // as the log is about to be saved: false drops it, uncounted.
+    static func ask(_ kind: Kind, id: String? = nil, engine: Engine? = nil, still: (@MainActor () -> Bool)? = nil) async -> Send {
         await serially {
+            if let still, !still() { return .drop }
             var fields: [String: Any] = ["today": Day.text(.now), "kind": kind.rawValue]
             if let id { fields["id"] = id }
-            guard let data = await call("notice", fields, engine: engine),
-                  let result = try? JSONDecoder().decode(Decision.self, from: data)
+            var gone = false
+            var use: (@MainActor (Data) async -> Bool)?
+            if let still {
+                use = { _ in
+                    gone = !still()
+                    return !gone
+                }
+            }
+            let data = await call("notice", fields, engine: engine, use: use)
+            if gone { return .drop }
+            guard let data, let result = try? JSONDecoder().decode(Decision.self, from: data)
             else { return .now }
             switch result.send {
             case "drop":
