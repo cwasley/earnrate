@@ -540,6 +540,12 @@ describe('the bridge the app calls', () => {
     ])
   })
 
+  test('names every purchase behind a rate in the rules’ details', () => {
+    const lines = preview({ today: day }).details.rules.flatMap((r) => r.lines)
+    expect(lines.join('\n')).not.toMatch(/ and \d+ more/)
+    expect(lines.some((l) => l.split(',').length > 2)).toBe(true)
+  })
+
   test('keeps one saved card’s preview read-only', () => {
     const one = bridge({
       wallet: { version: 1, cards: [{ id: 'citi-double-cash' }] },

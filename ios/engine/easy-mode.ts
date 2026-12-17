@@ -12,7 +12,7 @@ import type { Spending } from '../../src/engine/renewal.ts'
 import {
   CAP_PERIODS,
   dollarsAndCents,
-  listedFew,
+  listed,
   lowerFirst,
   num,
   pct,
@@ -214,7 +214,7 @@ function rates(
       const what =
         base && everythingElse
           ? 'Everything else'
-          : listedFew(
+          : listed(
               labels.map(({ text, name }, i) =>
                 i && !name && /^.[a-z]/.test(text) ? lowerFirst(text) : text,
               ),
