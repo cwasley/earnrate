@@ -226,6 +226,7 @@ const {
   shortName,
   feeLabel,
   requirementLines,
+  requirementClause,
   membershipName,
   issuerName,
 } = ctx
@@ -537,13 +538,17 @@ function answer(page: Page, r: Exploration, shown: ExploreEntry[]): string {
   const credit = r.credits[0]
   const own = ownCardLine(page, r, shown)
   const parts: string[] = []
+  const needs =
+    page.merchant === null && tied.length === 1
+      ? requirementClause(top.cardId, top.requirements, untilShort(top))
+      : ''
   if (tied.length > 1)
     parts.push(tieText(tied, `${where}${credit ? ' by rate' : ''}`))
   else
     parts.push(
-      `<strong>${esc(shortName(top.cardId))}</strong> earns the most ${where}${credit ? ' by rate' : ''}: ${pct(top.effectiveReturnPct)}${esc(viaSite(top))}.`,
+      `<strong>${esc(shortName(top.cardId))}</strong> earns the most ${where}${credit ? ' by rate' : ''}: ${pct(top.effectiveReturnPct)}${esc(viaSite(top))}${esc(needs ?? '')}.`,
     )
-  if (page.merchant === null && tied.length === 1)
+  if (needs === null)
     for (const line of requirementLines(
       top.cardId,
       top.requirements,

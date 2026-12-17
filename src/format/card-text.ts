@@ -5,15 +5,20 @@ import type { Catalog } from '../schema/catalog.ts'
 // Card names, fees and requirements as earnrate.dev and its static search
 // pages show them. Node-free: the site bundles it.
 
+import { notBackdatedNote } from '../engine/dated-actions.ts'
 import { membershipName, membershipText } from '../engine/memberships.ts'
 import { localToday } from '../engine/periods.ts'
 import { pickName } from '../engine/rule-text.ts'
 import {
+  activationClosed,
+  CAP_PERIODS,
   capSentence,
   earnText,
+  PICK_ADJECTIVES,
   PICK_PERIODS,
   pickCondition,
   shortCardName,
+  shortDate,
   wholeDollars,
   words,
 } from '../engine/text.ts'
@@ -80,6 +85,47 @@ export function cardText(catalog: Catalog, today: () => string = localToday) {
     return lines
   }
 
+  // The same conditions as one clause after a rate: " if you pick it as a
+  // quarterly category, up to $2,000 a quarter". Null when one has no short
+  // form that says as much, so the caller gives requirementLines instead.
+  function requirementClause(
+    cardId: string,
+    r: Requirements,
+    until: string | null = null,
+  ): string | null {
+    const card = cards.get(cardId)
+    if (!card || r.membership !== null) return null
+    if (r.pick && r.activation !== null) return null
+    const parts: string[] = []
+    if (r.pick) {
+      if (r.pick.automatic || r.pick.options.length !== 1) return null
+      const when = PICK_ADJECTIVES[r.pick.period]
+      parts.push(
+        ` if you pick it as a ${when === '' ? '' : `${when} `}category`,
+      )
+    }
+    if (r.activation !== null) {
+      const rule = card.rules.find((x) => x.id === r.activation)
+      if (!rule || rule.activate_from !== undefined) return null
+      if (activationClosed(rule, today())) return null
+      const by =
+        rule.activate_by === undefined ? null : shortDate(rule.activate_by)
+      const issuer = issuerName(catalog, card.issuer)
+      const deadline = by === null || by === until ? '' : ` by ${by}`
+      parts.push(
+        notBackdatedNote(catalog, card, rule.rate) === null
+          ? ` if you activate it with ${issuer}${deadline}`
+          : ` after activating it with ${issuer}${deadline}`,
+      )
+    }
+    if (r.cap)
+      parts.push(
+        `, up to ${wholeDollars(r.cap.amount)} ${CAP_PERIODS[r.cap.period]}`,
+      )
+    if (until !== null) parts.push(`, through ${until}`)
+    return parts.join('')
+  }
+
   const memberName = (id: string) => membershipName(catalog, id)
 
   return {
@@ -87,6 +133,7 @@ export function cardText(catalog: Catalog, today: () => string = localToday) {
     shortName,
     feeLabel,
     requirementLines,
+    requirementClause,
     membershipName: memberName,
     issuerName: (id: string) => issuerName(catalog, id),
   }
