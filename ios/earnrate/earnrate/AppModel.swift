@@ -1698,6 +1698,21 @@ struct BillRequest: Equatable {
         try await request("whoPaysPartner", ["ids": snapshot.ids, "saved": snapshot.saved, "today": Day.text(.now)])
     }
 
+    // Both on an ordinary answer: the same purchase, as asked there, for
+    // this phone's cards and the kept partner's. Nothing is recorded.
+    func whoPaysAnswer(_ query: String, partner: [String], kind: String?, kindFrom: String?, payment: String?,
+                       abroad: Bool, whole: Bool, amount: Double?) async throws -> WhoPaysComparison {
+        var fields: [String: Any] = [
+            "query": query, "otherCards": partner, "role": "saved", "today": Day.text(.now),
+            "abroad": abroad, "whole": whole,
+        ]
+        if let amount { fields["amount"] = amount }
+        if let kind { fields["kind"] = kind }
+        if let kindFrom { fields["kindFrom"] = kindFrom }
+        if let payment { fields["payment"] = payment }
+        return try await request("whoPays", fields, wallet: true)
+    }
+
     // The cards a Keep or Replace would keep, as rows to review.
     func partnerRows(_ ids: [String]) async throws -> [CardRow] {
         let check: PartnerCheck = try await request("whoPaysPartner", ["ids": ids, "saved": Day.text(.now)])

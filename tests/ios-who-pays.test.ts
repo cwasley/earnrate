@@ -446,3 +446,30 @@ test('the audience warning sits with the two sending actions', () => {
   expect(swift).toContain('QRCode.image(url.absoluteString)')
   expect(swift).toContain('ShareLink(item: url')
 })
+
+test("Both on an ordinary answer takes the amount asked there, with Partner's words", () => {
+  const result = whoPaysForPurchase({
+    query: 'Restaurants',
+    amount: 80,
+    wallet: WalletSchema.parse({ cards: [{ id: active }] }),
+    otherCards: [savor],
+    role: 'saved',
+    today,
+  })
+  expect(result.view).toMatchObject({
+    headline: 'Partner pays',
+    difference: '$0.80 more in rewards',
+  })
+  expect(result.view?.rows.map((r) => [r.owner, r.figure])).toEqual([
+    ['You', '$1.60'],
+    ['Partner', '$2.40'],
+  ])
+  const none = whoPaysForPurchase({
+    query: 'Gas',
+    otherCards: [savor],
+    role: 'saved',
+    today,
+  })
+  expect(none.local).toBe('empty')
+  expect(none.every?.pick).toBeTruthy()
+})
