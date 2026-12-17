@@ -173,7 +173,9 @@ struct PartnerFile {
             return
         }
         do {
+            let at = revision
             let checked = try await validate(snapshot)
+            guard revision == at else { return }
             if checked.ok {
                 set(next, check: checked)
             } else {
@@ -190,16 +192,16 @@ struct PartnerFile {
         guard checked.ok else { throw PartnerFailure.failed }
         let bytes = try JSONEncoder().encode(snapshot)
         try file.replace(bytes)
-        set(.kept(snapshot), check: checked)
+        set(.kept(snapshot), check: checked, wrote: true)
     }
 
     func forget() throws {
         try file.remove()
-        set(.missing, check: nil)
+        set(.missing, check: nil, wrote: true)
     }
 
-    private func set(_ next: PartnerState, check: PartnerCheck?) {
-        guard next != state || check != self.check else { return }
+    private func set(_ next: PartnerState, check: PartnerCheck?, wrote: Bool = false) {
+        guard wrote || next != state || check != self.check else { return }
         state = next
         self.check = check
         revision += 1

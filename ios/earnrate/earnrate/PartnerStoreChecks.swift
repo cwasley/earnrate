@@ -112,7 +112,16 @@ enum PartnerStoreChecks {
         } catch PartnerFailure.failed {}
         precondition(stuck.cards == ids && manager.fileExists(atPath: file.url.path))
 
-        try restarted.forget()
+        let replacement = ["chase-sapphire-preferred"]
+        await restarted.load { snapshot in
+            try await restarted.keep(replacement, today: today, validate: validate)
+            return try await validate(snapshot)
+        }
+        precondition(restarted.cards == replacement, "a late load undid Replace")
+        await restarted.load { snapshot in
+            try restarted.forget()
+            return try await validate(snapshot)
+        }
         precondition(restarted.state == .missing && restarted.revision > before)
         precondition(!manager.fileExists(atPath: file.url.path))
         try restarted.forget()
