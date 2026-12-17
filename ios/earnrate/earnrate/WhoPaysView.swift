@@ -23,6 +23,7 @@ struct WhoPaysScreenText: Decodable {
 
     let title: String
     let done: String
+    let back: String
     let search: String
     let quick: [String]
     let amountAsk: Answer.AmountAsk
@@ -80,6 +81,7 @@ struct WhoPaysView: View {
     @State private var failure: String?
     @State private var attempt = 0
     @State private var sharing: Bool
+    @State private var sharedFromComparison = false
     @State private var keeping: Bool
     @State private var showingPartner: Bool
     @State private var friendName: String
@@ -156,9 +158,17 @@ struct WhoPaysView: View {
             .toolbar {
                 if let text, !sharing, !previewing, model.hasCards {
                     ToolbarItem(placement: .topBarLeading) {
-                        Button { sharing = true } label: {
+                        Button {
+                            sharing = true
+                            sharedFromComparison = true
+                        } label: {
                             Label(text.share.title, systemImage: "square.and.arrow.up")
                         }
+                    }
+                }
+                if let text, sharing, sharedFromComparison {
+                    ToolbarItem(placement: .topBarLeading) {
+                        Button(text.back) { sharing = false }
                     }
                 }
                 ToolbarItem(placement: .confirmationAction) {

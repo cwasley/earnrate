@@ -591,6 +591,20 @@ test("confirming Someone else's cards clears the last friend's name", () => {
   )
 })
 
+test('sharing opened from a comparison has Back to it', () => {
+  const view = readFileSync(
+    path.join(ROOT, 'ios/earnrate/earnrate/WhoPaysView.swift'),
+    'utf8',
+  )
+  expect(whoPaysScreen().back).toBe('Back')
+  expect(view).toMatch(
+    /Button \{\s+sharing = true\s+sharedFromComparison = true\s+\}/,
+  )
+  expect(view).toMatch(
+    /if let text, sharing, sharedFromComparison \{\s+ToolbarItem\(placement: \.topBarLeading\) \{\s+Button\(text\.back\) \{ sharing = false \}/,
+  )
+})
+
 test('picking their cards here comes before sharing your own', () => {
   const share = readFileSync(
     path.join(ROOT, 'ios/earnrate/earnrate/WhoPaysShare.swift'),

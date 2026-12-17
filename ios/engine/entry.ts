@@ -2355,6 +2355,7 @@ export function whoPaysScreen(
   return {
     title: 'Who pays?',
     done: 'Done',
+    back: 'Back',
     search: 'Find a store or category',
     quick: whoPaysQuick(),
     amountAsk: AMOUNT_ASK,
