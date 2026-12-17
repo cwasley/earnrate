@@ -55,7 +55,7 @@ export async function runSteps(steps: Step[]): Promise<string[]> {
   return runParallel(steps, ROOT)
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (import.meta.main) {
   const names = process.argv.slice(2)
   const unknown = names.filter((name) => !(name in GROUPS))
   if (unknown.length > 0) {
