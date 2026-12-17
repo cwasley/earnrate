@@ -13071,7 +13071,9 @@ export function lockPick(request: {
 }): LockPickResult {
   const c = loaded()
   const today = request.today ?? localToday()
-  const wallet = walletOf(request.wallet)
+  const parsed =
+    request.wallet == null ? null : WalletSchema.safeParse(request.wallet)
+  const wallet = parsed?.success ? parsed.data : null
   if (
     wallet === null ||
     wallet.cards.length === 0 ||

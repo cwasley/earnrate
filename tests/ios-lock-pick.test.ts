@@ -234,6 +234,7 @@ test('unsafe stops are withheld', () => {
     null,
     { cards: [] },
     { cards: [{ id: 'unknown-card' }] },
+    { cards: 'bad' },
   ])
     expect(at('Target', wallet)).toEqual({ pick: null, withheld: 'wallet' })
 })
