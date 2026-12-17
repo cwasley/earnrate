@@ -14,12 +14,12 @@ import type { Recommendation } from '../src/engine/types.ts'
 import { TODAY } from './golden/fixtures.ts'
 import { EXAMPLE_WALLET, ROOT } from './helpers.ts'
 
-async function cli(argv: string[], wallet = EXAMPLE_WALLET) {
+async function cli(argv: string[], wallet = EXAMPLE_WALLET, today = TODAY) {
   let stdout = ''
   let stderr = ''
   const code = await run(argv, {
     env: { EARNRATE_MISSED_MERCHANTS: 'off', [WALLET_ENV_VAR]: wallet },
-    today: TODAY,
+    today,
     stdout: (t) => (stdout += t),
     stderr: (t) => (stderr += t),
   })
@@ -570,6 +570,23 @@ describe('comparing every card', () => {
     )
     expect(stdout).toMatch(/\+ \d+ more \(--all lists them\)/)
   })
+
+  test.each(['best', 'default'])(
+    '%s ranks a past purchase as of its date',
+    async (command) => {
+      const args = ['Joe & The Juice', '--date', '2026-12-10']
+      const { code, stdout } = await cli(
+        command === 'best' ? ['best', ...args] : args,
+        noWallet,
+        '2026-12-17',
+      )
+      expect(code).toBe(0)
+      expect(stdout).toMatch(/^ 1\. .*Freedom Flex.* +7%/m)
+      expect(stdout).toContain(
+        'Requires activation with Chase by Dec 14, 2026.',
+      )
+    },
+  )
 
   test.each(['best', 'default'])(
     '%s ranks future bonuses still open for activation',

@@ -13,6 +13,7 @@ import {
 } from '../src/engine/card-details.ts'
 import { loadWallet } from '../src/data/load.ts'
 import { feeCheckBasis, feeCheckView } from '../src/engine/fee-check.ts'
+import type { Exploration } from '../src/engine/explore.ts'
 import type { Recommendation } from '../src/engine/types.ts'
 import type { WalletSummary } from '../src/engine/wallet-summary.ts'
 import { CountryInput, makeInputs } from '../src/mcp/inputs.ts'
@@ -240,6 +241,28 @@ describe('tools', () => {
     })
     expect(text(result)).toMatch(
       /Activate this bonus with Chase \(it's free\) between Dec 15, 2026 and Mar 14, 2027 to earn 5x Chase Ultimate Rewards here through Mar 31, 2027\./,
+    )
+  })
+
+  test('best_card_for_purchase ranks a past purchase as of its date with no wallet', async () => {
+    const client = await connect(
+      await walletCopy('version: 1\ncards: []\n'),
+      null,
+      '2026-12-17',
+    )
+    const result = await client.callTool({
+      name: 'best_card_for_purchase',
+      arguments: { merchant: 'Joe & The Juice', date: '2026-12-10' },
+    })
+    expect(result.isError ?? false, text(result)).toBe(false)
+    const { allCards } = result.structuredContent as { allCards: Exploration }
+    expect(allCards.ranked[0]).toMatchObject({
+      cardId: 'chase-freedom-flex',
+      effectiveReturnPct: 7,
+      activationClosed: false,
+    })
+    expect(text(result)).toContain(
+      'Requires activation with Chase by Dec 14, 2026.',
     )
   })
 

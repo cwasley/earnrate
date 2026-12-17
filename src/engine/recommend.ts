@@ -112,6 +112,7 @@ import {
   ifEnrolledText,
   introRateText,
   activateWhen,
+  activationAsOf,
   activationClosed,
   nearDate,
   introUnknownText,
@@ -348,8 +349,7 @@ export type RecommendOptions = {
   checkSettled?: boolean
   // Simulations and the cheat sheet rank by rates alone.
   credits?: boolean
-  // The day asked, for a purchase dated ahead: whether its bonus is open for
-  // activation yet. The purchase's date when not given.
+  // Activation is checked through the purchase date or this day, whichever comes first.
   today?: string
   // Currencies valued at the person's own saved values: the point values
   // line marks them.
@@ -486,6 +486,7 @@ function rankEntries(
   options: RecommendOptions = {},
 ): { entries: Entry[]; excluded: ExcludedCard[] } {
   const ctx = purchaseContext(catalog, wallet, merchant, category, purchase)
+  const activationDate = activationAsOf(purchase.date, options.today)
   const entries: Entry[] = []
   const excluded: ExcludedCard[] = []
   const sites = siteMode(catalog, merchant, category, purchase, options)
@@ -620,11 +621,10 @@ function rankEntries(
             days: (fresh.intro[0]?.intro ?? card.intro_rates[0])?.days ?? 365,
           }
         : null
-    const today = options.today ?? purchase.date
     const open = evaluation.needsActivation.filter(
       (r) =>
-        (r.activate_from === undefined || r.activate_from <= today) &&
-        (r.activate_by === undefined || r.activate_by >= purchase.date),
+        (r.activate_from === undefined || r.activate_from <= activationDate) &&
+        !activationClosed(r, activationDate),
     )
     const activated =
       open.length === 0
@@ -1053,7 +1053,7 @@ function warningsFor(
   catalog: Catalog,
   entry: Entry,
   purchase: Purchase,
-  today: string,
+  activationDate: string,
 ): string[] {
   const { card, valuation, evaluation } = entry
   const { best, nominal } = evaluation
@@ -1121,7 +1121,7 @@ function warningsFor(
     )
     if (
       rule.activate_by !== undefined &&
-      activationClosed(rule, purchase.date)
+      activationClosed(rule, activationDate)
     ) {
       warnings.push(
         `The bonus here (${rate}) needed activating by ${shortDate(rule.activate_by)}.`,
@@ -1129,7 +1129,7 @@ function warningsFor(
       continue
     }
     const later =
-      rule.activate_from !== undefined && rule.activate_from > today
+      rule.activate_from !== undefined && rule.activate_from > activationDate
         ? rule.activate_from
         : undefined
     const fromDay = notBackdatedNote(
@@ -1183,7 +1183,7 @@ function toRanked(
   wallet: Wallet,
   entry: Entry,
   purchase: Purchase,
-  today: string,
+  activationDate: string,
   merchant: MerchantResolution,
   leadsOnCredit: boolean,
   isPick: boolean,
@@ -1246,7 +1246,7 @@ function toRanked(
       isPick,
       creditSaid,
     ),
-    warnings: warningsFor(catalog, entry, purchase, today),
+    warnings: warningsFor(catalog, entry, purchase, activationDate),
     ...(valuation.onlyAt === null
       ? {}
       : {
@@ -1387,7 +1387,7 @@ function sensitivity(catalog: Catalog, entries: Entry[]): string | null {
 // never a card that costs, or nets nothing, after a foreign fee.
 const earnsSomething = (n: number) => !costsBelowZero(n) && pct(n) !== '0%'
 
-// The other card whose bonus here, open for activation today, would earn
+// The other card whose bonus here, open for activation, would earn
 // more than the pick once activated: the most first.
 function activateFirstLine(
   entries: Entry[],
@@ -2204,13 +2204,14 @@ export function recommend(
       )
     : null
   if (siteCredit) notes.push(siteCredit.note)
+  const activationDate = activationAsOf(purchase.date, options.today)
   const ranked = order.map((e, i) =>
     toRanked(
       catalog,
       wallet,
       e,
       purchase,
-      options.today ?? purchase.date,
+      activationDate,
       merchant,
       leads.includes(e),
       i === 0,
