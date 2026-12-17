@@ -126,13 +126,13 @@ test('empty and invalid sides keep an ordinary Every card result separate', () =
   })
 })
 
-test('conditional caps and a personal exception keep the verdict qualified', () => {
+test('cap room is assumed and a personal exception keeps the verdict qualified', () => {
   expect(
     compare({ query: 'Groceries 80', localCards: [blue], otherCards: [active] })
       .view,
   ).toMatchObject({
-    headline: 'Depends on the cap',
-    difference: null,
+    headline: 'You pay',
+    difference: '$3.20 more in rewards',
   })
   const wallet = WalletSchema.parse({
     cards: [
@@ -376,7 +376,7 @@ for fixture in fixtures {
         'empty|ranked|No comparison yet||every|',
         'empty|empty|||every|',
         'invalid|invalid|||every|',
-        'ranked|ranked|Depends on the cap|||',
+        'ranked|ranked|You pay|$3.20 more in rewards||',
         'invalid-bill|invalid-bill||||invalid-bill',
       ])
     } finally {

@@ -18,12 +18,27 @@ type Owner = WhoPaysRow['owner']
 type Sides = Record<Owner, Wallet | null> & {
   saved: Wallet | null
   today: string
+  // The same purchase in the other channel, when the channel was assumed.
+  elsewhere?: WhoPaysBill | null
 }
 type Verdict = {
   outcome: Owner | 'either' | 'undecided'
   delta: number | null
 }
 type Figure = Pick<RankedCard, 'cardId' | 'effectiveReturnPct' | 'earned'>
+// `flips`: who'd pay at this other point value, for a valuation.
+type OwnedCondition = SettlementCondition & {
+  owner: Owner
+  flips?: Exclude<Verdict['outcome'], 'undecided'>
+}
+// Unknown settings are ranked at ordinary rates, so knowing them can only
+// raise that side's figure: never a reason to hold back that side's win.
+const UPSIDE = new Set<SettlementCondition['kind']>(['activation', 'choice'])
+const passes = new Set<SettlementCondition['kind']>([
+  'cap',
+  'valuation',
+  ...UPSIDE,
+])
 type CapBounds = {
   owner: Owner
   caps: { cardId: string; key: string; period: string | null }[]
@@ -72,16 +87,11 @@ function comparePicks(a: Figure, b: Figure, amount: number | null): Verdict {
   }
 }
 
-function endpoint(
-  catalog: Catalog,
-  wallet: Wallet,
-  rec: AssessedRecommendation,
-): Figure | null {
+function endpoint(rec: AssessedRecommendation): Figure | null {
   const pick = rec.ranked.find((r) => r.cardId === rec.decision?.cardId)
   if (
     !pick ||
-    rec.conditions.some((c) => c.kind !== 'cap') ||
-    comparisonValues(catalog, wallet, pick).length
+    rec.conditions.some((c) => c.kind !== 'cap' && c.kind !== 'valuation')
   )
     return null
   const { cardId, effectiveReturnPct, earned } = pick
@@ -99,7 +109,7 @@ function capRange(
   let rec = row.recommendation
   if (!wallet || !rec || !rec.conditions.some((c) => c.kind === 'cap'))
     return null
-  const upper = endpoint(catalog, wallet, rec)
+  const upper = endpoint(rec)
   const caps: CapBounds['caps'] = []
   const conditions: SettlementCondition[] = []
   let lower: Figure | null = null
@@ -108,7 +118,7 @@ function capRange(
   for (;;) {
     const condition = rec.conditions.find((c) => c.kind === 'cap')
     if (!condition) {
-      lower = endpoint(catalog, wallet, rec)
+      lower = endpoint(rec)
       break
     }
     const {
@@ -132,7 +142,11 @@ function capRange(
       ),
     }
     rec = ordinaryRecommendation(catalog, bill, wallet, sides.today)
-    conditions.push(...rec.conditions.filter((c) => c.kind !== 'cap'))
+    conditions.push(
+      ...rec.conditions.filter(
+        (c) => c.kind !== 'cap' && c.kind !== 'valuation',
+      ),
+    )
   }
   return {
     owner,
@@ -187,7 +201,6 @@ function benefitAt(
   rec: Recommendation,
   local: RankedCard | null,
   peer: RankedCard | null,
-  openCap: boolean,
 ): Personal | null {
   const pick = selected(rec)
   if (!pick) return null
@@ -217,9 +230,8 @@ function benefitAt(
   const changesCard = pick.cardId !== local?.cardId
   const mayChangePayer =
     !!peer &&
-    (ordinary !== 'local' || openCap) &&
-    (openCap ||
-      pick.milestoneBonus?.points === 0 ||
+    ordinary !== 'local' &&
+    (pick.milestoneBonus?.points === 0 ||
       pick.earned === null ||
       peer.earned === null ||
       (welcome && offer.value === null) ||
@@ -236,7 +248,6 @@ function personalException(
   sides: Sides,
   a: WhoPaysRow,
   b: WhoPaysRow,
-  openCap: boolean,
 ): Personal | null {
   const { saved, today, local, other } = sides
   if (!saved || !local || !a.recommendation) return null
@@ -266,54 +277,9 @@ function personalException(
     const rec = original
       ? base
       : recommend(catalog, saved, purchase, merchant, options)
-    const check = (
-      wallet: Wallet,
-      rec: Recommendation,
-      peer: RankedCard | null,
-    ) => {
-      const result = benefitAt(
-        catalog,
-        wallet,
-        purchase,
-        rec,
-        mine,
-        peer,
-        openCap,
-      )
-      if (result && (!exception || result.mayChangePayer)) exception = result
-      return result?.mayChangePayer
-    }
-    if (check(saved, rec, peer)) return exception
-    if (!peer || !other || amount === null) continue
-    const candidates = rec.ranked.filter(
-      (r) =>
-        r.credit?.dollars ||
-        r.milestoneBonus ||
-        saved.cards.some((c) => c.id === r.cardId && c.bonus),
-    )
-    if (!candidates.length) continue
-    for (const alt of comparisonValues(catalog, other, peer))
-      if (check(saved, rec, alt.pick)) return exception
-    for (const row of candidates) {
-      for (const { condition } of comparisonValues(catalog, saved, row)) {
-        const { currency, centsPerUnit } = condition.evidence
-        const wallet = {
-          ...saved,
-          valuations: {
-            ...saved.valuations,
-            [currency]: centsPerUnit,
-          },
-        }
-        if (
-          check(
-            wallet,
-            recommend(catalog, wallet, purchase, merchant, options),
-            peer,
-          )
-        )
-          return exception
-      }
-    }
+    const result = benefitAt(catalog, saved, purchase, rec, mine, peer)
+    if (result && (!exception || result.mayChangePayer)) exception = result
+    if (result?.mayChangePayer) return exception
   }
   return exception
 }
@@ -324,7 +290,7 @@ export function comparisonConditions(
   sides: Sides,
   rows: [WhoPaysRow, WhoPaysRow],
 ): Verdict & {
-  conditions: (SettlementCondition & { owner: Owner })[]
+  conditions: OwnedCondition[]
   capBounds: CapBounds[]
   personal: Personal | null
   taxNet: [TaxNet | null, TaxNet | null] | null
@@ -333,22 +299,19 @@ export function comparisonConditions(
   const [a, b] = rows
   const { local, other } = sides
   const { amount } = bill.purchase
-  const conditions = rows.flatMap(({ owner, recommendation }) =>
-    (recommendation?.conditions ?? []).map((condition) => ({
-      owner,
-      ...condition,
-    })),
+  const conditions: OwnedCondition[] = rows.flatMap(
+    ({ owner, recommendation }) =>
+      (recommendation?.conditions ?? []).map((condition) => ({
+        owner,
+        ...condition,
+      })),
   )
   const capBounds = rows
     .map((row) => capRange(catalog, bill, sides, row))
     .filter((b) => b !== null)
   for (const bounds of capBounds) {
     const opposite = bounds.owner === 'local' ? b : a
-    const wallet = sides[opposite.owner]
-    const peer =
-      opposite.recommendation &&
-      wallet &&
-      endpoint(catalog, wallet, opposite.recommendation)
+    const peer = opposite.recommendation && endpoint(opposite.recommendation)
     const { upper, lower } = bounds
     if (!upper || !lower || !peer) continue
     const peerRange = capBounds.find((r) => r.owner === opposite.owner)
@@ -361,49 +324,101 @@ export function comparisonConditions(
         best !== worst &&
         comparePicks(upper, lower, amount).outcome !== 'either'
   }
-  const personal = personalException(
-    catalog,
-    bill,
-    sides,
-    a,
-    b,
-    capBounds.some((r) => r.mayChangePayer === true),
-  )
+  const personal = personalException(catalog, bill, sides, a, b)
   const tax = isTaxPayment(bill.merchant.category)
+  // A cap is taken to have room unless tracked spending says otherwise, and
+  // another point value only adds a note, so neither holds the verdict back.
+  const ready = (row: WhoPaysRow) =>
+    row.pick !== null &&
+    row.recommendation?.conditions.every((c) => passes.has(c.kind)) === true
+  const refused = ({ status, pick, recommendation: rec }: WhoPaysRow) =>
+    status === 'ranked' && !pick && !!rec?.excluded.length && !rec.ranked.length
+  const open = () =>
+    personal?.mayChangePayer ||
+    tax ||
+    conditions.some((c) => !passes.has(c.kind))
+  // Where the channel was only assumed, one side's cards being refused
+  // decides it only if the other channel gives the same payer.
+  const holdsElsewhere = (only: WhoPaysRow, out: WhoPaysRow) => {
+    const { elsewhere } = sides
+    if (!elsewhere) return true
+    const there = (owner: Owner) => {
+      const wallet = sides[owner]
+      const rec =
+        wallet &&
+        ordinaryRecommendation(catalog, elsewhere, wallet, sides.today)
+      if (
+        !rec ||
+        rec.conditions.some((c) => c.kind !== 'cap' && c.kind !== 'valuation')
+      )
+        return undefined
+      return (
+        selected(rec) ??
+        (refused({ ...out, recommendation: rec }) ? null : undefined)
+      )
+    }
+    const mine = there(only.owner)
+    const theirs = there(out.owner)
+    if (!mine || theirs === undefined) return false
+    if (theirs === null) return true
+    const [x, y] = only.owner === 'local' ? [mine, theirs] : [theirs, mine]
+    return comparePicks(x, y, elsewhere.purchase.amount).outcome === only.owner
+  }
   let verdict: Verdict = undecided
-  if (
-    local &&
-    other &&
-    a.pick &&
-    b.pick &&
-    a.recommendation?.settled &&
-    b.recommendation?.settled
-  ) {
+  if (local && other && a.pick && b.pick && ready(a) && ready(b)) {
     const base = comparePicks(a.pick, b.pick, amount)
-    const left = comparisonValues(catalog, local, a.pick)
-    const right = comparisonValues(catalog, other, b.pick)
-    for (const x of left)
-      if (
-        [b.pick, ...right.map((y) => y.pick)].some(
-          (p) => comparePicks(x.pick, p, amount).outcome !== base.outcome,
-        )
+    // A value that changes a side's own pick matters only if it changes
+    // who pays.
+    for (const c of conditions) {
+      const wallet = sides[c.owner]
+      if (c.kind !== 'valuation' || !wallet) continue
+      const { currency, centsPerUnit } = c.evidence
+      const alt = selected(
+        ordinaryRecommendation(
+          catalog,
+          bill,
+          {
+            ...wallet,
+            valuations: { ...wallet.valuations, [currency]: centsPerUnit },
+          },
+          sides.today,
+        ),
       )
-        conditions.push({ owner: 'local', ...x.condition })
-    for (const y of right)
-      if (
-        [a.pick, ...left.map((x) => x.pick)].some(
-          (p) => comparePicks(p, y.pick, amount).outcome !== base.outcome,
-        )
-      )
-        conditions.push({ owner: 'other', ...y.condition })
-    if (!conditions.length && !personal?.mayChangePayer && !tax) verdict = base
+      if (!alt) continue
+      const flips = (
+        c.owner === 'local'
+          ? comparePicks(alt, b.pick, amount)
+          : comparePicks(a.pick, alt, amount)
+      ).outcome
+      if (flips !== base.outcome && flips !== 'undecided') c.flips = flips
+    }
+    for (const x of comparisonValues(catalog, local, a.pick)) {
+      const flips = comparePicks(x.pick, b.pick, amount).outcome
+      if (flips !== base.outcome && flips !== 'undecided')
+        conditions.push({ owner: 'local', ...x.condition, flips })
+    }
+    for (const y of comparisonValues(catalog, other, b.pick)) {
+      const flips = comparePicks(a.pick, y.pick, amount).outcome
+      if (flips !== base.outcome && flips !== 'undecided')
+        conditions.push({ owner: 'other', ...y.condition, flips })
+    }
+    const lifts = conditions.some(
+      (c) => UPSIDE.has(c.kind) && c.owner !== base.outcome,
+    )
+    if (!open() && !lifts) verdict = base
+  } else if (local && other && !open()) {
+    const [only, ...more] = rows.filter(ready)
+    const out = rows.find(refused)
+    if (only && out && !more.length && holdsElsewhere(only, out))
+      verdict = { outcome: only.owner, delta: null }
   }
   const levels = rows.map((row) => row.recommendation?.decision?.confidence)
   const confidence = !levels.some(Boolean)
     ? null
     : bill.merchant.confidence === 'low' || levels.includes('low')
       ? 'low'
-      : conditions.length ||
+      : conditions.some((c) => c.kind !== 'cap') ||
+          capBounds.some((r) => r.mayChangePayer) ||
           personal?.mayChangePayer ||
           (a.pick && b.pick && verdict.outcome === 'undecided') ||
           levels.includes('medium')

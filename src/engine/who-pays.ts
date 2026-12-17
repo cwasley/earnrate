@@ -2,7 +2,9 @@ import { z } from 'zod'
 import { walletProblems } from '../data/integrity.ts'
 import {
   byAmount,
+  findMerchant,
   normalizeMerchantName,
+  resolveMerchantById,
   resolvePlace,
   withCallerCategory,
 } from '../merchants/resolve.ts'
@@ -207,6 +209,18 @@ export function whoPays(
   if (checkout?.assumption)
     for (const { recommendation } of rows)
       recommendation?.assumptions.push(checkout.assumption)
+  // A store taken to be in store when it also sells online.
+  const id = bill.merchant.merchantId
+  const online =
+    valid &&
+    !checkout?.assumption &&
+    id !== null &&
+    bill.purchase.channel === null &&
+    bill.merchant.channel === 'in_store' &&
+    bill.merchant.channelWords === undefined &&
+    findMerchant(catalog, id)?.online
+      ? resolveMerchantById(catalog, id, 'online')
+      : null
   return {
     rows,
     resolutionConfidence: bill.merchant.confidence,
@@ -218,6 +232,14 @@ export function whoPays(
         other: theirs,
         saved: Array.isArray(local) ? null : saved,
         today,
+        elsewhere: online && {
+          ...chargeAt,
+          merchant: online,
+          purchase: placedPurchase(
+            { ...chargeAt.purchase, channel: 'online' },
+            online,
+          ),
+        },
       },
       rows,
     ),

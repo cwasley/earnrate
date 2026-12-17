@@ -83,11 +83,25 @@ function compare(
       ...condition,
     })),
   )
-  expect(result.conditions.slice(0, conditions.length)).toEqual(conditions)
+  expect(result.conditions.slice(0, conditions.length)).toMatchObject(
+    conditions,
+  )
   for (const extra of result.conditions.slice(conditions.length))
     expect(extra.kind).toBe('valuation')
   expect({ request, local, other }).toEqual(before)
   return result
+}
+
+// A payer at the saved or default point value, with assumed cap room, that
+// another point value or the cap could change.
+function expectNoted(
+  result: WhoPaysResult,
+  outcome: WhoPaysResult['outcome'],
+  kind: WhoPaysResult['conditions'][number]['kind'],
+) {
+  expect(result.outcome).toBe(outcome)
+  expect(result.confidence).not.toBe('high')
+  expect(result.conditions.map((c) => c.kind)).toContain(kind)
 }
 
 function expectConditional(
@@ -176,7 +190,7 @@ test('a local projection keeps rate settings and resolves opening dates before d
   ).toBe(true)
 })
 
-test('the same product has separate cap histories, with no unconditional win on unknown room', () => {
+test('the same product has separate cap histories, and unknown room is assumed', () => {
   const saved = WalletSchema.parse({
     cards: [
       {
@@ -187,7 +201,7 @@ test('the same product has separate cap histories, with no unconditional win on 
   })
   const result = compare(bill('Kroger'), saved, [blue])
   expect(result.rows.map((r) => r.pick?.earned)).toEqual([0.8, 4.8])
-  expect(result).toMatchObject({ outcome: 'undecided', delta: null })
+  expect(result).toMatchObject({ outcome: 'other', delta: 4 })
   const exhausted = compare(bill('Kroger'), saved, [active])
   expect(exhausted.rows.map((r) => r.pick?.earned)).toEqual([0.8, 1.6])
   expect(exhausted).toMatchObject({ outcome: 'other', delta: 0.8 })
@@ -199,8 +213,8 @@ test('a temporary owner gets neither manual activation nor a category pick', () 
     const result = compare(bill(), [active], [id])
     expect(result.rows[1].pick?.effectiveReturnPct).toBe(id === flex ? 3 : 1)
     expect(result).toMatchObject({
-      outcome: 'undecided',
-      delta: null,
+      outcome: id === flex ? 'other' : 'undecided',
+      delta: id === flex ? 0.8 : null,
       confidence: 'medium',
     })
   }
@@ -287,7 +301,7 @@ test('invalid charges and dates stop both rankings', () => {
   }
 })
 
-test('no pick for rent, blocked networks, or store cards elsewhere', () => {
+test('no pick for rent or store cards elsewhere, and refused cards leave the other side paying', () => {
   const rent = compare(bill('rent'), [savor], [active])
   expect(rent.rows[0].recommendation?.categoryNote).toBeTruthy()
   expect(rent).toMatchObject({ confidence: null, resolutionConfidence: 'high' })
@@ -303,10 +317,11 @@ test('no pick for rent, blocked networks, or store cards elsewhere', () => {
   expect(online.outcome).toBe('other')
   const store = compare(bill(), ['amazon-store-card'], [active])
   expect(store.rows[0].recommendation?.excluded).toEqual([])
-  for (const result of [rent, costco, store]) {
+  for (const result of [rent, costco, store])
     expect(result.rows[0].pick).toBeNull()
+  for (const result of [rent, store])
     expect(result).toMatchObject({ outcome: 'undecided', delta: null })
-  }
+  expect(costco).toMatchObject({ outcome: 'other', delta: null })
 })
 
 test('a ranked brand-only card without a decision cannot win or lose', () => {
@@ -331,7 +346,11 @@ test('payment conditions survive until the same checkout method is supplied', ()
 })
 
 test('direct and site bookings retain their requirements without comparing different bookings', () => {
-  expectConditional(compare(bill('hotels'), [preferred], [active]), 'valuation')
+  expectNoted(
+    compare(bill('hotels'), [preferred], [active]),
+    'either',
+    'valuation',
+  )
   expect(
     compare(
       bill('hotels'),
@@ -410,10 +429,10 @@ test('only relevant unconfirmed choices matter, even below the current pick', ()
   for (const result of [
     compare(bill(), [active], cards),
     compare(bill(), cards, [active]),
-    compare(bill(), ['bilt-obsidian'], [active]),
   ]) {
     expectConditional(result, 'choice')
   }
+  expectNoted(compare(bill(), ['bilt-obsidian'], [active]), 'local', 'choice')
   const confirmed = WalletSchema.parse({
     cards: [
       {
@@ -426,7 +445,7 @@ test('only relevant unconfirmed choices matter, even below the current pick', ()
     ],
   })
   expect(compare(bill(), confirmed, [active]).outcome).toBe('other')
-  expectConditional(compare(bill(), ['citi-strata'], [active]), 'valuation')
+  expectNoted(compare(bill(), ['citi-strata'], [active]), 'either', 'valuation')
   expect(
     compare(bill(), { ...temporary(['citi-strata']), valuations: { TYP: 1 } }, [
       active,
@@ -577,7 +596,7 @@ test.each(['2026-12-08', '2026-12-20'])(
     const request = bill('Dining', { date })
     const result = compare(request, [active], [savor, flex])
     expect(result.rows[1].pick?.cardId).toBe(savor)
-    expectConditional(result, 'activation')
+    expectNoted(result, 'other', 'activation')
   },
 )
 
@@ -727,7 +746,7 @@ test('a point value that could change the other pick keeps its condition', () =>
     [savor],
     ['amex-business-platinum', 'capital-one-quicksilver'],
   )
-  expectConditional(result, 'valuation')
+  expectNoted(result, 'local', 'valuation')
   expect(result.conditions).toMatchObject([
     {
       owner: 'other',
@@ -739,7 +758,7 @@ test('a point value that could change the other pick keeps its condition', () =>
 
 test('both sides keep their own evidence even for identical products', () => {
   const result = compare(bill('Kroger'), [blue], [blue])
-  expectConditional(result, 'cap')
+  expectNoted(result, 'either', 'cap')
   expect(result.conditions).toMatchObject([
     { owner: 'local', kind: 'cap', cardId: blue },
     { owner: 'other', kind: 'cap', cardId: blue },
@@ -885,12 +904,13 @@ test('pooled points can reverse the payer when foreign fees differ', () => {
     )
   expect(at(1).outcome).toBe('other')
   expect(at(2.05).outcome).toBe('local')
-  expectConditional(at(), 'valuation')
+  expectNoted(at(), 'other', 'valuation')
   expect(at().conditions).toContainEqual({
     owner: 'local',
     kind: 'valuation',
     cardId: cards[1],
     evidence: { currency: 'UR', centsPerUnit: 2.05 },
+    flips: 'local',
   })
 })
 
@@ -956,8 +976,8 @@ test('point values can reverse the payer without changing either pick', () => {
   })
   expect(compare(request, local(1), [spark]).outcome).toBe('other')
   expect(compare(request, local(2.2), [spark]).outcome).toBe('local')
-  expectConditional(compare(request, [blue], [spark]), 'valuation')
-  expectConditional(compare(request, [spark], [blue]), 'valuation')
+  expectNoted(compare(request, [blue], [spark]), 'other', 'valuation')
+  expectNoted(compare(request, [spark], [blue]), 'local', 'valuation')
   expect(
     compare(request, [blue], [blue]).conditions.map((c) => c.owner),
   ).toEqual(['local', 'other'])
@@ -1126,14 +1146,14 @@ test('an explicit app checkout keeps online methods available', () => {
   ).toBe('local')
 })
 
-test('an empty valuation keeps the catalog range, while a saved value settles it', () => {
+test('an open valuation answers at its value and notes the range, while a saved value settles it', () => {
   const request = bill('Ulta Beauty', { payment: 'card', amount: null })
   const at = (BILT: Wallet['valuations'][string]) =>
     compare(request, { ...temporary(['bilt-blue']), valuations: { BILT } }, [
       'capital-one-spark-cash-plus',
     ])
-  expectConditional(at({}), 'valuation')
-  expectConditional(at({ value: 1, range: [1, 2.2] }), 'valuation')
+  expectNoted(at({}), 'other', 'valuation')
+  expectNoted(at({ value: 1, range: [1, 2.2] }), 'other', 'valuation')
   expect(at({ range: [1, 1.6] }).outcome).toBe('other')
   expect(at({ value: 1 }).outcome).toBe('other')
   expect(at({ value: 2.2 }).outcome).toBe('local')
