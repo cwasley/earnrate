@@ -277,8 +277,9 @@ export function watchPlaces(
 }
 
 // One fresh store the phone placed the person at, answered as Card for here
-// answers it. A store matched only by the start of its name, or one the
-// phone matched to another store, opens a choice or the phone instead.
+// answers it. A store matched only by the start of its name, one the phone
+// matched to another store, or a checkout that's online opens a choice or
+// the phone instead.
 function hereRow(
   catalog: Catalog,
   names: ReturnType<typeof cardText>,
@@ -319,6 +320,8 @@ function hereRow(
   return namedExactly(catalog, store.query, id) ? row() : unsure('choice')
 
   function row(): WatchHere {
+    if (merchant.channel === 'online')
+      return { ...unsure('phone'), label: merchant.resolvedName }
     return {
       ...placeRow(
         catalog,

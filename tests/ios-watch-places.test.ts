@@ -245,6 +245,16 @@ test('a store the phone places abroad is never Here', () => {
   expect(w.compact.here).toBeNull()
 })
 
+test('an online checkout hands Here to the phone', () => {
+  const here = watch({
+    wallet: { cards: [{ id: 'citi-double-cash' }] },
+    today: TODAY,
+    now: NOW,
+    store: at('Amazon'),
+  }).here
+  expect(here).toMatchObject({ open: 'phone', pick: null, label: 'Amazon' })
+})
+
 test('Here lasts five minutes from when the phone saw the store', () => {
   const wallet = { cards: [{ id: 'amex-gold' }] }
   const seen = (ago: number, now = NOW) =>
