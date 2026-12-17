@@ -521,9 +521,17 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
         let manual = input.spending?.source == .manual ? input : first
         let tap = input.spending?.source == .tap ? input : first
         guard let card = manual.cardId, let tapEvidence = tap.spending else { throw SpendFailure.conflict }
-        let useInput = PurchaseMatch.knownStore(input) != nil &&
-            (PurchaseMatch.knownStore(first) == nil || PurchaseMatch.conflicts(first, input) && input.id == manual.id)
-            || input.id == manual.id && input.kind != nil && PurchaseMatch.knownStore(first) == nil
+        let savedTapKind = draft.saved.storeKinds?[Self.storeKey(tap.merchant)]
+        let prefersTapKind = manual.kindFrom == "guess" && tap.kindFrom == "picked" &&
+            savedTapKind != nil && tap.kind == savedTapKind
+        let useInput: Bool
+        if prefersTapKind {
+            useInput = input.id == tap.id
+        } else {
+            useInput = PurchaseMatch.knownStore(input) != nil &&
+                (PurchaseMatch.knownStore(first) == nil || PurchaseMatch.conflicts(first, input) && input.id == manual.id)
+                || input.id == manual.id && input.kind != nil && PurchaseMatch.knownStore(first) == nil
+        }
         var joined = first
         if !useInput, first.id == manual.id, var valued = first.tapValuation, let original = first.spending?.contribution {
             for key in ["sequence", "generation", "capturedAtMs"] { valued[key] = original[key] }

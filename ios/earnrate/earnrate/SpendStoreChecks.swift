@@ -702,12 +702,15 @@ enum SpendStoreChecks {
                         precondition(rows.count == 1)
                         return rows[0]
                     }
+                    let prefersSavedKind = source == "guess" && remembered && order != .manualOnly
+                    let expectedKind = prefersSavedKind ? "grocery.supermarket" : "dining"
+                    let expectedSource = prefersSavedKind ? "picked" : source
                     func verify(_ entry: PurchaseEntry) {
-                        precondition(entry.active && entry.cardId == card && entry.kind == "dining" && entry.kindFrom == source)
+                        precondition(entry.active && entry.cardId == card && entry.kind == expectedKind && entry.kindFrom == expectedSource)
                         precondition(entry.kindSaid && entry.kinds != nil && entry.tap == (order != .manualOnly))
                         let tally = entry.spending?.contribution
-                        precondition(tally?["kind"] == .string("dining") && tally?["spentCents"] == .integer(1200))
-                        precondition(tally?["skip"] == (source == "guess" ? .string("guess") : .null))
+                        precondition(tally?["kind"] == .string(expectedKind) && tally?["spentCents"] == .integer(1200))
+                        precondition(tally?["skip"] == (expectedSource == "guess" ? .string("guess") : .null))
                     }
                     if order == .tapFirst {
                         await tap()
