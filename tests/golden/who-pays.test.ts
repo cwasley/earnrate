@@ -1154,13 +1154,24 @@ test('PayPal selects the online view and its accepted networks unless the store 
   expect(paid('Costco', cash).outcome).toBe('either')
   expect(paid('Costco in store', cash).outcome).toBe('other')
   expect(paid('Costco Gas', cash).outcome).toBe('other')
-  expect(paid('Petco', paypal)).toEqual(
-    compare(
-      bill('Petco', { amount: 100, channel: 'online', payment: 'paypal' }),
-      paypal,
-      [active],
-    ),
+  const explicit = compare(
+    bill('Petco', { amount: 100, channel: 'online', payment: 'paypal' }),
+    paypal,
+    [active],
   )
+  expect(paid('Petco', paypal)).toEqual({
+    ...explicit,
+    rows: explicit.rows.map((row) => ({
+      ...row,
+      recommendation: row.recommendation && {
+        ...row.recommendation,
+        assumptions: [
+          ...row.recommendation.assumptions,
+          'Assumes an online purchase, since PayPal checkout is online.',
+        ],
+      },
+    })),
+  })
 })
 
 test('an in-store fuel purchase cannot trigger the online PayPal exclusion', () => {
