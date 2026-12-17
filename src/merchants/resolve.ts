@@ -809,9 +809,7 @@ const TRAILING = /\s+(?:near me|nearby|around here|close by)$/i
 // abroad". Never a list of places: a place name isn't read as a country.
 const ABROAD_AT_END =
   /^(.+?)\s+(abroad|overseas|internationally|outside (?:of )?the u\.?s\.?)$/i
-// Split at the last preposition so "at Citi Travel" or "in app" stays
-// with the booking when a place follows.
-const PLACE_AT_END = /^(.+)\s+((?:in|at)\s+\S.*)$/i
+const PLACE_AT_END = /^(.+?)\s+((?:in|at)\s+\S.*)$/i
 const STATE_NAME =
   /^(?:alabama|alaska|arizona|arkansas|california|colorado|connecticut|delaware|florida|georgia|hawaii|idaho|illinois|indiana|iowa|kansas|kentucky|louisiana|maine|maryland|massachusetts|michigan|minnesota|mississippi|missouri|montana|nebraska|nevada|new hampshire|new jersey|new mexico|new york|north carolina|north dakota|ohio|oklahoma|oregon|pennsylvania|rhode island|south carolina|south dakota|tennessee|texas|utah|vermont|virginia|washington|west virginia|wisconsin|wyoming)$/i
 const STATE_CODE =
@@ -894,13 +892,36 @@ export function resolvePlace(
     return { ...found, channelWords: words }
   }
   const abroad = ABROAD_AT_END.exec(text.trim())
-  const [, head = '', words = ''] =
+  const [, head = '', suffix = ''] =
     abroad ?? PLACE_AT_END.exec(text.trim()) ?? []
   if (head === '') return asGiven
-  const found =
-    abroad || CHANNEL_AT_END.test(head)
-      ? resolvePlace(catalog, head, channel)
-      : resolveWords(catalog, head, channel)
+  let words = suffix
+  let found = abroad
+    ? resolvePlace(catalog, head, channel)
+    : resolveWords(catalog, head, channel)
+  // Keep a multi-part place intact unless a longer purchase explicitly
+  // names a booking site or how it was paid.
+  if (!abroad) {
+    const query = text.trim()
+    for (const split of query.matchAll(/\s+(?=(?:in|at)\s+\S)/gi)) {
+      if (split.index <= head.length) continue
+      const purchase = query.slice(0, split.index)
+      const hasChannel = CHANNEL_AT_END.test(purchase)
+      if (!hasChannel && !/^at\s/i.test(words)) continue
+      const candidate = hasChannel
+        ? resolvePlace(catalog, purchase, channel)
+        : resolveWords(catalog, purchase, channel)
+      if (
+        candidate.channelWords ||
+        candidate.bookedThrough ||
+        candidate.unlistedCruiseSite
+      ) {
+        found = candidate
+        words = query.slice(split.index).trim()
+      }
+      if (hasChannel) break
+    }
+  }
   // "at" follows a store's name only: "Car Rental at Van Buren" is a
   // business's name, and "gas at costco" names a store, not a place.
   const at = /^at\s+(.*)$/i.exec(words)?.[1]

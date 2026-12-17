@@ -551,6 +551,13 @@ describe('a brand or a kind of booking named with a travel site or agency', () =
     ],
     ['cruise through Citi Travel in Paris abroad', 'Citi Travel', null, true],
     ['cruise at Citi Travel in Paris', 'Citi Travel', null, false],
+    ['cruise at Citi Travel in Paris in France', 'Citi Travel', null, false],
+    [
+      'cruise through Citi Travel in app in Paris in France',
+      'Citi Travel',
+      'online',
+      false,
+    ],
     ['cruise at Citi Travel in Paris in app', 'Citi Travel', 'online', false],
     [
       'cruise at Citi Travel in app in Paris abroad',
@@ -595,6 +602,29 @@ describe('a brand or a kind of booking named with a travel site or agency', () =
       expect(result.ranked.some((card) => card.through)).toBe(false)
     },
   )
+
+  test.each([
+    'Hilton through Chase Travel',
+    'Hilton at Chase Travel',
+    'Hilton at Chase Travel in app',
+    'restaurants',
+    'Target',
+    'Jack in the Box in app',
+  ])('%s keeps its identity before a multi-part place', (purchase) => {
+    const base = resolvePlace(catalog, purchase, null)
+    const qualified = resolvePlace(
+      catalog,
+      purchase + ' in Paris in France',
+      null,
+    )
+    expect(qualified).toMatchObject({
+      merchantId: base.merchantId,
+      category: base.category,
+      source: base.source,
+      channel: base.channel,
+      place: { words: 'in Paris in France', abroad: false },
+    })
+  })
 
   test.each([
     ['Hilton at Chase Travel in Paris in app', 'chase-travel-hotels'],
