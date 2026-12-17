@@ -1471,6 +1471,14 @@ export const PICK_PERIODS: Record<Choice['period'], string> = {
   until_changed: 'until you change it',
 }
 
+// "a quarterly category"; a pick kept until changed has no period word.
+export const PICK_ADJECTIVES: Record<Choice['period'], string> = {
+  month: 'monthly',
+  quarter: 'quarterly',
+  calendar_year: 'yearly',
+  until_changed: '',
+}
+
 type ChoiceWording = Pick<Choice, 'pick' | 'period'> & {
   automatic?: boolean | undefined
 }
