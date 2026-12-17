@@ -712,6 +712,7 @@ const FREE_FOR_MONTHS =
 const INCLUDES_TERRITORIES =
   /\b(?:including|(?:U\.?S\.?|United States)\s+and)\s+(?:the\s+)?(?:(?:U\.?S\.?|United States|its)\s+)?territor(?:y|ies)\b/i
 const US_ONLY = /\bU\.S\.?|\bUnited States\b/
+const ONLINE_ONLY = /\bonline\b|\bbooked\b.*\b[\w-]+\.com\b/i
 
 // data/perks.yaml: every card, credit and store it names exists, a
 // checkout credit is matched (never listed), and each quote is 3-20 words
@@ -931,6 +932,22 @@ function perksProblems(
       problems.push(`${where}: a quote includes territories`)
     if (!u.evidence.some((e) => US_ONLY.test(e.quote)))
       problems.push(`${where}: no quote names the U.S.`)
+  }
+  const onlineOnly = new Set<string>()
+  for (const o of perks.online_only_credits ?? []) {
+    const where = `perks online_only_credits ${o.card} ${o.credit}`
+    if (onlineOnly.has(`${o.card} ${o.credit}`))
+      problems.push(`${where}: listed twice`)
+    onlineOnly.add(`${o.card} ${o.credit}`)
+    evidence(where, o.card, o.evidence)
+    const card = catalog.cards.find((x) => x.id === o.card)
+    const credit = card?.credits.find((x) => x.id === o.credit)
+    if (card && !credit)
+      problems.push(`${where}: ${o.card} has no credit '${o.credit}'`)
+    else if (credit && credit.match === undefined)
+      problems.push(`${where}: a listed credit covers no purchase`)
+    if (!o.evidence.some((e) => ONLINE_ONLY.test(e.quote)))
+      problems.push(`${where}: no quote says it's bought online`)
   }
   problems.push(...feeBaselineProblems(catalog))
   problems.push(...tripCreditsProblems(catalog))

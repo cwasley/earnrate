@@ -595,6 +595,21 @@ test.each([
   expect(catalogProblems(catalog)).toEqual([])
 })
 
+test('an online-only credit needs a quote that says it is bought online', async () => {
+  const catalog = await loadCatalog()
+  const credit = catalog.perks?.online_only_credits?.find(
+    (o) => o.card === 'citi-aadvantage-executive' && o.credit === 'avis-budget',
+  )
+  if (!credit?.evidence[0]) throw new Error('Missing the Avis credit')
+  expect(catalogProblems(catalog)).toEqual([])
+  credit.evidence = [
+    { ...credit.evidence[0], quote: 'Earn up to $120 in statement credits' },
+  ]
+  expect(catalogProblems(catalog)).toContain(
+    "perks online_only_credits citi-aadvantage-executive avis-budget: no quote says it's bought online",
+  )
+})
+
 test('a membership paid for after its trial is marked for every credit whose quotes say so, and only those', async () => {
   const real = await loadCatalog()
   const marked = (real.perks?.activate ?? [])

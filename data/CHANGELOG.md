@@ -2,6 +2,10 @@
 
 Every change to card rules, merchants, categories or currencies under `data/`. Bump `data/VERSION` (`YYYY.MM.DD`, plus `.N` for a second release on the same day) and add a section here in the same commit, with the same release's entries in `data/changes.yaml` (the structured record, each change tagged by cause). Each row cites the issuer page the new value came from.
 
+## 2026.12.17
+
+- Citi AAdvantage Executive (`citi-aadvantage-executive`): its Avis and Budget credit (`avis-budget`) is listed in a new `online_only_credits` section of `data/perks.yaml`, quoted from the card's page ("eligible prepaid car rentals are booked directly on avis.com or budget.com"). It's there for the iPhone app's answers at a rental counter; no answer, amount or rate changes yet. [Citi AAdvantage Executive page](https://www.citi.com/credit-cards/citi-aadvantage-executive-world-legend-mastercard)
+
 ## 2026.12.16.2
 
 - Trip plans skip the local-currency tip where the U.S. dollar is the local currency, such as Ecuador, El Salvador, Panama and U.S. territories. [ISO 4217 list](https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml)
