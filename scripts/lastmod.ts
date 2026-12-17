@@ -1,6 +1,8 @@
 // When each tracked file last changed, from git, for the sitemap's lastmod.
 // A file with uncommitted changes, or no git at all, counts as changed today.
 import { execFileSync } from 'node:child_process'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 
 export function changeDates(
   root: string,
@@ -105,8 +107,36 @@ export function entryDates(
 export const latest = (dates: string[]) =>
   dates.reduce((a, b) => (b > a ? b : a), '')
 
+// Blame cannot see a deleted restriction. Walk back through the file versions
+// until the brand_only section differs from the one the page uses.
+function brandRestrictionsDate(root: string, today: string): string {
+  const file = 'data/perks.yaml'
+  const restrictions = (source: string) =>
+    source
+      .split(/^(?=\w+:)/m)
+      .find((section) => section.startsWith('brand_only:'))
+      ?.split('\n')
+      .filter((line) => line.trim() && !line.trimStart().startsWith('#'))
+      .join('\n')
+  const git = (...args: string[]) =>
+    execFileSync('git', args, { cwd: root, encoding: 'utf8' })
+  try {
+    const current = restrictions(readFileSync(join(root, file), 'utf8'))
+    const log = git('log', '--first-parent', '--format=%cs %H', '--', file)
+    let date = today
+    for (const revision of log.trim().split('\n')) {
+      const [day, hash] = revision.split(' ')
+      if (!day || !hash) break
+      if (restrictions(git('show', hash + ':' + file)) !== current) break
+      date = day > today ? today : day
+    }
+    return date
+  } catch {
+    return today
+  }
+}
+
 export function abroadContentDate(root: string, today: string): string {
-  const perk = entryDates(root, 'data/perks.yaml', today, /^(\w+):/)
   const wording = entryDates(
     root,
     'src/engine/text.ts',
@@ -114,7 +144,7 @@ export function abroadContentDate(root: string, today: string): string {
     /^(?:export )?(?:const|function|type) (\w+)/,
   )
   return latest([
-    perk('brand_only') ?? today,
+    brandRestrictionsDate(root, today),
     wording('LOCAL_CURRENCY') ?? today,
   ])
 }

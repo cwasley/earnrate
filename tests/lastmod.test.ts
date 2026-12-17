@@ -59,23 +59,35 @@ test('Abroad follows its currency advice and brand restrictions independently of
       `brand_only:\n  - currency: ${brand}\nus_only_credits:\n  - credit: ${other}\n`,
     )
   }
-  write('advice', 'brand', 'first')
-  git('add', 'src/engine/text.ts', 'data/perks.yaml')
-  git(
-    '-c',
-    'user.name=Test',
-    '-c',
-    'user.email=test@example.com',
-    'commit',
-    '--no-gpg-sign',
-    '-qm',
-    'Fixture',
-  )
+  const commit = (date: string) => {
+    git('add', 'src/engine/text.ts', 'data/perks.yaml')
+    execFileSync(
+      'git',
+      [
+        '-c',
+        'user.name=Test',
+        '-c',
+        'user.email=test@example.com',
+        'commit',
+        '--no-gpg-sign',
+        '-qm',
+        'Fixture',
+      ],
+      { cwd: root, env: { ...process.env, GIT_COMMITTER_DATE: date } },
+    )
+  }
+  write('advice', 'brand\n  - currency: removed', 'first')
+  commit('2026-01-01T12:00:00Z')
   const date = () => abroadContentDate(root, '2999-01-01')
-  const start = date()
-  expect(start).not.toBe('2999-01-01')
+  expect(date()).toBe('2026-01-01')
+  write('advice', 'brand', 'first')
+  expect(date()).toBe('2999-01-01')
+  commit('2026-01-02T12:00:00Z')
+  expect(date()).toBe('2026-01-02')
   write('advice', 'brand', 'second')
-  expect(date()).toBe(start)
+  expect(date()).toBe('2026-01-02')
+  commit('2026-01-03T12:00:00Z')
+  expect(date()).toBe('2026-01-02')
   write('changed', 'brand', 'second')
   expect(date()).toBe('2999-01-01')
   write('advice', 'changed', 'second')
