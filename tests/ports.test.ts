@@ -107,12 +107,8 @@ describe('port by port', () => {
 
   test('only fee cards: says so once', () => {
     const plan = run(wallet(['amex-blue-cash-preferred']), ['cozumel'])
-    expect(plan.allCharge).toEqual([
-      {
-        text: expect.stringMatching(/foreign transaction fee/),
-        stops: ['cozumel'],
-      },
-    ])
+    expect(plan.allCharge.map((a) => a.stops)).toEqual([['cozumel']])
+    expect(plan.allCharge[0]?.text).toMatch(/foreign transaction fee/)
     expect(plan.keepForHome).toEqual([])
   })
 
@@ -132,17 +128,15 @@ describe('port by port', () => {
   test('each fee summary names its own stops, whatever the order', () => {
     const blue = wallet(['amex-blue-cash-preferred'])
     const ports = ['san-juan', 'cozumel', 'roatan']
-    const may = {
-      text: expect.stringMatching(/^Every card here may charge/),
-      stops: ['san-juan'],
-    }
-    const charges = {
-      text: expect.stringMatching(/^Every card here charges/),
-      stops: ['cozumel', 'roatan'],
-    }
-    expect(run(blue, ports).allCharge).toEqual([may, charges])
-    expect(run(blue, [...ports].reverse()).allCharge).toEqual([
-      { ...charges, stops: ['roatan', 'cozumel'] },
+    const summaries = (stops: string[]) =>
+      run(blue, stops).allCharge.map((a) => [a.text.slice(0, 25), a.stops])
+    const may = ['Every card here may charg', ['san-juan']]
+    expect(summaries(ports)).toEqual([
+      may,
+      ['Every card here charges a', ['cozumel', 'roatan']],
+    ])
+    expect(summaries([...ports].reverse())).toEqual([
+      ['Every card here charges a', ['roatan', 'cozumel']],
       may,
     ])
   })
