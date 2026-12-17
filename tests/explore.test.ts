@@ -130,6 +130,12 @@ describe('best cards for a purchase', () => {
       '2026-12-10',
       false,
     ],
+    [
+      'future purchase after activation closes',
+      '2026-12-20',
+      '2026-12-17',
+      true,
+    ],
     ['same-day purchase after the deadline', '2026-12-17', '2026-12-17', true],
   ])('ranks activation for a %s', (_name, date, today, closed) => {
     const entries = top(
@@ -139,6 +145,8 @@ describe('best cards for a purchase', () => {
     const flex = entries.find((e) => e.cardId === 'chase-freedom-flex')
     expect(flex).toMatchObject({
       activationClosed: closed,
+      matchedRule: 'q4-2026-dining',
+      requirements: { activation: 'q4-2026-dining' },
       effectiveReturnPct: 7,
     })
     expect(entries[0] === flex).toBe(!closed)
