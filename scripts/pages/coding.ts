@@ -331,14 +331,13 @@ function treatmentItems(
         ),
       )}`,
     )
-  const byIssuer = new Map<string, Treatment[]>()
-  for (const t of withReason)
-    byIssuer.set(t.card.issuer, [...(byIssuer.get(t.card.issuer) ?? []), t])
-  for (const [issuer, ts] of [...byIssuer].sort((a, b) =>
-    ctx.issuerName(a[0]).localeCompare(ctx.issuerName(b[0])),
-  ))
+  // One line, by issuer; each card's reason is in the fine print.
+  const refused = [...withReason].sort((a, b) =>
+    ctx.issuerName(a.card.issuer).localeCompare(ctx.issuerName(b.card.issuer)),
+  )
+  if (refused.length > 0)
     items.push(
-      `<strong>Doesn't count</strong> for ${ts.length === 1 ? '' : `${String(ts.length)} ${esc(ctx.issuerName(issuer))} cards: `}${shortList(ts.map((t) => cardLink(ctx, t.card)))}`,
+      `<strong>Doesn't count</strong> for ${refused.length === 1 ? '' : `${String(refused.length)} cards: `}${shortList(refused.map((t) => cardLink(ctx, t.card)))}`,
     )
   const why = new Map<string, Treatment[]>()
   for (const t of withReason) {
