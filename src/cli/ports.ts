@@ -129,6 +129,7 @@ export function formatPorts(plan: PortByPort): string {
     )
     lines.push(`  ${stop.line}`)
     if (stop.card) lines.push(`  Bring ${stop.card.name}: ${stop.card.rate}`)
+    else if (stop.noCard) lines.push(`  ${stop.noCard}`)
     if (stop.tip) lines.push(`  ${stop.tip}`)
     lines.push('')
   }

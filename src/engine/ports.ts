@@ -48,6 +48,7 @@ export type PortStop = {
   // "Mexican peso · pay in pesos", "Bahamian dollar · same as US$1"
   line: string
   card: TripCard | null
+  noCard: string | null // in place of a card: NONE_SPENDABLE
   tip: string | null // at most one
 }
 
@@ -159,6 +160,7 @@ export function portByPort(
       perDollar,
       line: currencyLine(currency, perDollar, dollarsTaken),
       card: made.card,
+      noCard: made.noCard,
       tip:
         currency !== null && !dollarIsLocal
           ? PORT_TEXT.chooseLocal(currency.plural)

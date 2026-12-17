@@ -833,7 +833,8 @@ const feesSure = (
 // The card for everyday purchases in one place, as the trip page picks it:
 // abroad its best card there (every card: the best with no annual fee and
 // no foreign fee), at home the everyday pick (every card: no annual fee).
-// `allCharge` says so when every saved card charges a foreign fee.
+// `allCharge` says so when every saved card charges a foreign fee. At home,
+// where no saved card earns rewards spendable there, no card: `noCard`.
 export function placeCard(
   catalog: Catalog,
   request: {
@@ -843,7 +844,7 @@ export function placeCard(
     today: string
     nameOf?: TripRequest['nameOf']
   },
-): { card: TripCard | null; allCharge: string | null } {
+): { card: TripCard | null; allCharge: string | null; noCard: string | null } {
   const wallet =
     request.wallet !== null && request.wallet.cards.length > 0
       ? request.wallet
@@ -857,6 +858,7 @@ export function placeCard(
       return {
         card: everyAbroad(catalog, name, country, date)[0] ?? null,
         allCharge: null,
+        noCard: null,
       }
     const ranking = everyRanking(catalog, 'other', 'US', date, {
       ...ALL_PERSONAL_CARDS,
@@ -866,11 +868,14 @@ export function placeCard(
     return {
       card: top ? tripCard(catalog, name, top, ranking, date) : null,
       allCharge: null,
+      noCard: null,
     }
   }
   const ranking = heldRanking(catalog, wallet, 'other', country, date, today)
   const [top] = ranking.ranked
-  if (!top) return { card: null, allCharge: null }
+  if (!top) return { card: null, allCharge: null, noCard: null }
+  if (!abroad && ranking.noneSpendable !== null)
+    return { card: null, allCharge: null, noCard: ranking.noneSpendable }
   const charge =
     abroad &&
     ranking.ranked.every(
@@ -885,6 +890,7 @@ export function placeCard(
           feesSure(catalog, ranking.ranked, country),
         )
       : null,
+    noCard: null,
   }
 }
 

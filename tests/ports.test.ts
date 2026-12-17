@@ -7,6 +7,7 @@ import {
   portByPort,
   searchPorts,
 } from '../src/engine/ports.ts'
+import { NONE_SPENDABLE } from '../src/engine/text.ts'
 import { tripPlan } from '../src/engine/trip.ts'
 import { WalletSchema, type Wallet } from '../src/schema/wallet.ts'
 
@@ -111,9 +112,7 @@ describe('port by port', () => {
   })
 
   test('a fee not on file, or in a U.S. territory, is only "may"', () => {
-    const unknown = run(wallet(['capital-one-kohls-rewards-visa']), [
-      'cozumel',
-    ])
+    const unknown = run(wallet(['capital-one-kohls-rewards-visa']), ['cozumel'])
     expect(unknown.allCharge).toBe(
       'Every card here may charge a foreign transaction fee. Counting a 3% fee, this one costs the least: 3% of what you spend.',
     )
@@ -123,6 +122,17 @@ describe('port by port', () => {
     expect(known.allCharge).toMatch(
       /^Every card here charges a foreign transaction fee abroad\. With its 2\.7% fee/,
     )
+  })
+
+  test('at a U.S. port, no pick when no card earns rewards you can spend there', () => {
+    const [juneau, cozumel] = run(wallet(['barclays-gap-encore-mastercard']), [
+      'juneau',
+      'cozumel',
+    ]).stops
+    expect(juneau?.card).toBeNull()
+    expect(juneau?.noCard).toBe(NONE_SPENDABLE)
+    expect(cozumel?.card?.cardId).toBe('barclays-gap-encore-mastercard')
+    expect(cozumel?.noCard).toBeNull()
   })
 
   test('a U.S. territory counts foreign fees and says why', () => {
