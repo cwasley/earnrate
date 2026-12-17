@@ -361,6 +361,7 @@ struct WhoPaysView: View {
                     .font(.title2.bold())
                     .foregroundStyle(Color.primary)
                     .textCase(nil)
+                    .padding(.top, 20)
             } footer: {
                 Text(text.privacy).foregroundStyle(Color.inkSecondary)
             }
