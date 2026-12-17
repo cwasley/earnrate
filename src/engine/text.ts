@@ -1147,12 +1147,16 @@ export const NETWORK_NAMES: Record<string, string> = {
   store: 'store card',
 }
 
+export const TERRITORY_FEES =
+  'In U.S. territories, foreign fees are counted in case a bank charges them.'
+
 // The fee as a fee, never beside a card's name where it reads as a rate:
 // "Citi Double Cash charges a 3% foreign transaction fee here"; with
 // different fees, "Double Cash and Amex Gold charge a 3% foreign
 // transaction fee and Blue Cash Preferred charges 2.7% here".
 export function foreignFeesText(
   cards: readonly { name: string; fee: number }[],
+  may = false,
 ): string {
   const groups: { fee: number; names: string[] }[] = []
   for (const c of cards) {
@@ -1161,7 +1165,11 @@ export function foreignFeesText(
     else groups.push({ fee: c.fee, names: [c.name] })
   }
   const parts = groups.map((g, i) => {
-    const verb = g.names.length === 1 ? 'charges' : 'charge'
+    const verb = may
+      ? 'may charge'
+      : g.names.length === 1
+        ? 'charges'
+        : 'charge'
     return i === 0
       ? `${listed(g.names)} ${verb} a ${pct(g.fee)} foreign transaction fee`
       : `${listed(g.names)} ${verb} ${pct(g.fee)}`

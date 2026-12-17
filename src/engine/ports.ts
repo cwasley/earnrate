@@ -6,7 +6,7 @@ import type { Catalog } from '../schema/catalog.ts'
 import type { Port } from '../schema/ports.ts'
 import type { Wallet } from '../schema/wallet.ts'
 import { countryOf, flagOf, placeWords, US_TERRITORIES } from './countries.ts'
-import { capitalize, shortCardName } from './text.ts'
+import { capitalize, shortCardName, TERRITORY_FEES } from './text.ts'
 import { placeCard, type TripCard, type TripRequest } from './trip.ts'
 
 export const PORT_TEXT = {
@@ -16,8 +16,7 @@ export const PORT_TEXT = {
   dollarsToo: 'U.S. dollars taken too',
   chooseLocal: (plural: string) =>
     `If a card machine offers U.S. dollars, choose ${plural}.`,
-  territoryFees:
-    'In U.S. territories, foreign fees are counted in case a bank charges them.',
+  territoryFees: TERRITORY_FEES,
 } as const
 
 export type PortStopRequest = { port: string; date?: string | null }

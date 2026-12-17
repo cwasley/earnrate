@@ -22,6 +22,7 @@ import type { Catalog } from '../schema/catalog.ts'
 import type { Wallet, WalletCard } from '../schema/wallet.ts'
 import { behindPace, bonusStatus, type BonusStatus } from './bonus.ts'
 import { cardChecked } from './checked.ts'
+import { isUsTerritory } from './countries.ts'
 import {
   capByKey,
   activationGroup,
@@ -150,6 +151,7 @@ import {
   widerTakenText,
   addAnniversaryText,
   placeAssumption,
+  TERRITORY_FEES,
 } from './text.ts'
 import type {
   Channel,
@@ -1062,6 +1064,10 @@ function warningsFor(
     warnings.push(
       `Its foreign transaction fee isn't on file, so earnrate assumes the usual ${pct(entry.fee)} and it ${netsWords(entry.rateReturnPct)}. Check the bank's terms before using it abroad.`,
     )
+  else if (entry.fee > 0 && isUsTerritory(purchase.country))
+    warnings.push(
+      `Its ${pct(entry.fee)} foreign transaction fee may apply here. Counted, it ${netsWords(entry.rateReturnPct)}.`,
+    )
   else if (entry.fee > 0)
     warnings.push(
       `Charges a ${pct(entry.fee)} foreign transaction fee here, so it ${netsWords(entry.rateReturnPct)}.`,
@@ -1575,6 +1581,7 @@ function assumptionsFor(
   if (place !== null) assumptions.push(place)
   assumptions.push(...bookedThroughAssumptions(catalog, merchant))
   if (isForeign(purchase)) assumptions.push(FOREIGN_ASSUMPTION)
+  if (isUsTerritory(purchase.country)) assumptions.push(TERRITORY_FEES)
   if (entries.some((e) => e.through !== null))
     assumptions.push(TRAVEL_SITES_ASSUMPTION)
   if (purchase.payment) assumptions.push(paidText(purchase.payment))
@@ -1774,7 +1781,10 @@ export function recommend(
     (e) => e.fee > 0 && e.card.foreign_transaction_fee === null,
   )
   const chargingText = (cards: Entry[]) =>
-    `${foreignFeesText(cards.map((e) => ({ name: displayName(e), fee: e.fee })))}, already subtracted in the ranking.`
+    `${foreignFeesText(
+      cards.map((e) => ({ name: displayName(e), fee: e.fee })),
+      isUsTerritory(purchase.country),
+    )}, already subtracted in the ranking.`
   const chargingAt =
     charging.length > 0 && entries.length > 1
       ? notes.push(chargingText(charging)) - 1
@@ -2469,12 +2479,16 @@ export function recommend(
             cardId: top.cardId,
             checkoutLabel: top.checkoutLabel,
             effectiveReturnPct: top.effectiveReturnPct,
-            confidence: ruleConfidence(
-              catalog,
-              merchant,
-              purchase.date,
-              chosen.card,
-              chosen.evaluation.best.rule,
+            confidence: feeMayApply(
+              purchase,
+              top,
+              ruleConfidence(
+                catalog,
+                merchant,
+                purchase.date,
+                chosen.card,
+                chosen.evaluation.best.rule,
+              ),
             ),
           }
         : null,
@@ -2620,6 +2634,19 @@ function bonusPick(
   }
   return pick
 }
+
+// A pick ranked after a fee that only may apply (a U.S. territory) isn't
+// a sure answer.
+const feeMayApply = (
+  purchase: Purchase,
+  top: RankedCard,
+  confidence: Confidence,
+): Confidence =>
+  confidence === 'high' &&
+  top.foreignFee !== null &&
+  isUsTerritory(purchase.country)
+    ? 'medium'
+    : confidence
 
 export function ruleConfidence(
   catalog: Catalog,

@@ -9,6 +9,7 @@ import { parseCliArgs, type CliOptions } from '../src/cli/args.ts'
 import { run } from '../src/cli/run.ts'
 import { WALLET_HELP } from '../src/cli/wallet.ts'
 import { loadCatalog } from '../src/data/load.ts'
+import { PORT_TEXT } from '../src/engine/ports.ts'
 import { normalizeMerchantName } from '../src/merchants/resolve.ts'
 import type { Recommendation } from '../src/engine/types.ts'
 import { TODAY } from './golden/fixtures.ts'
@@ -985,6 +986,25 @@ describe('cruises', () => {
     expect((await cli(['etsy', '--port', 'atlantis'])).stderr).toMatch(
       /"atlantis" isn't a port earnrate knows/,
     )
+  })
+
+  test('--port in a U.S. territory says a foreign fee only may apply', async () => {
+    const { stdout } = await cli([
+      'shore excursion',
+      '--port',
+      'san-juan',
+      '--cards',
+      'amex-blue-cash-preferred',
+    ])
+    expect(stdout).toContain(
+      'Its 2.7% foreign transaction fee may apply here. Counted, it costs 1.7%.',
+    )
+    expect(stdout).not.toMatch(/Charges a 2\.7%|sure answer/)
+    expect(stdout).toContain(PORT_TEXT.territoryFees)
+    const every = await cli(['shore excursion', '--port', 'san-juan'], noWallet)
+    expect(every.stdout).toContain(PORT_TEXT.territoryFees)
+    const ports = await cli(['ports', 'san-juan', '--every-card'])
+    expect(ports.stdout.split(PORT_TEXT.territoryFees)).toHaveLength(2)
   })
 
   test('a Costco Travel answer adds the Executive reward and the Shop Card', async () => {

@@ -141,7 +141,7 @@ export function formatPorts(plan: PortByPort): string {
       `Keep for home: ${plan.keepForHome.map((c) => (c.foreignFee === null ? c.name : `${c.name} (${pct(c.foreignFee)} foreign fee)`)).join(', ')}.`,
     )
   const first = plan.everyPort ?? plan.stops[0]?.card ?? null
-  for (const a of [...(first?.assumptions ?? []), ...plan.assumptions])
+  for (const a of new Set([...(first?.assumptions ?? []), ...plan.assumptions]))
     lines.push(a)
   return `${lines.join('\n').trimEnd()}\n`
 }
