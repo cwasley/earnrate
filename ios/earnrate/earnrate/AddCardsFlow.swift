@@ -48,9 +48,9 @@ struct AddCardsFlow: View {
                         }
                     }
                 }
-                .finishBar(added.isEmpty || leadsOn ? nil : finishLabel, working: closing || creditsChecking) { next() }
+                .finishBar(added.isEmpty || leadsOn ? nil : finishLabel, working: closing) { next() }
                 .navigationDestination(isPresented: $asking) {
-                    SetupView(ids: added, finish: finishLabel, working: closing || creditsChecking) { done() }
+                    SetupView(ids: added, finish: finishLabel, working: closing) { done() }
                 }
         }
         .presentationBackground(Color.canvas)
@@ -171,8 +171,8 @@ struct AddCardsFlow: View {
     private var firstCards: Bool { before.isEmpty && !model.addingCardsInPlace }
 
     // The last button's words when the wallet goes from no cards to some:
-    // the score's only on the step just before it.
-    private var finishLabel: String? { firstCards ? (creditsNext ? "Next" : scoreOpen()) : nil }
+    // Done lands on the score, with Day one in the credits step's place.
+    private var finishLabel: String? { firstCards ? scoreOpen() : nil }
 
     // The first cards land on the credits step before the score.
     private var creditsNext: Bool {
@@ -181,14 +181,8 @@ struct AddCardsFlow: View {
         return (cardsToAnswer(added, unanswered) ?? []).contains(where: held.contains)
     }
 
-    // The first cards' credits are still being checked, so the last button
-    // can't yet tell Next from the score: it waits, busy, until it can.
-    private var creditsChecking: Bool {
-        firstCards && scoreOpen() != nil && cardsToAnswer(added, unanswered) == nil
-    }
-
     // Another step follows this one.
-    private var leadsOn: Bool { setup?.asksAnything == true || creditsNext }
+    private var leadsOn: Bool { setup?.asksAnything == true }
 
     // The credits step sits on the score, so Back lands where Done does: on
     // the score, which mints a first score there.
