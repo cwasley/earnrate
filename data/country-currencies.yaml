@@ -1,0 +1,29 @@
+source_urls:
+  - https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml
+  - https://www.trade.gov/country-commercial-guides/panama-business-travel
+  - https://travel.state.gov/en/international-travel/travel-advisories/el-salvador.html
+  - https://www.trade.gov/country-commercial-guides/haiti-business-travel
+
+# Local currency for card purchases, where verified. ISO lists USD alongside
+# other currencies in Panama, El Salvador, and Haiti. Haiti prices in gourdes.
+currencies:
+  AS: USD
+  BQ: USD
+  EC: USD
+  FM: USD
+  GU: USD
+  HT: HTG
+  IO: USD
+  JP: JPY
+  MH: USD
+  MP: USD
+  PA: USD
+  PR: USD
+  PW: USD
+  SV: USD
+  TC: USD
+  TL: USD
+  UM: USD
+  US: USD
+  VG: USD
+  VI: USD

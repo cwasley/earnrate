@@ -57,6 +57,27 @@ const abroadPick = (w: Wallet) => {
 
 describe('#59 the trip page', () => {
   test.each([
+    ['EC', null],
+    ['SV', null],
+    ['PA', null],
+    ['PR', null],
+    ['JP', LOCAL_CURRENCY],
+    ['HT', LOCAL_CURRENCY],
+    [ABROAD, LOCAL_CURRENCY],
+    ['MX', LOCAL_CURRENCY],
+  ])(
+    'uses the destination currency for the trip tip and reminder in %s',
+    (country, tip) => {
+      const p = plan(wallet(['sofi-unlimited-2']), country)
+      expect(p.abroad).toBe(true)
+      expect(p.localCurrency).toBe(tip)
+      expect(tripReminder(p)?.body).toBe(
+        ['Pack SoFi Unlimited 2%.', tip].filter(Boolean).join(' '),
+      )
+    },
+  )
+
+  test.each([
     ['chase-sapphire-reserve', 'Chase Travel'],
     ['amex-platinum', 'Amex Travel'],
     ['usbank-altitude-connect', null],

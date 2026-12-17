@@ -12250,11 +12250,9 @@ export function catalogInfo(): { version: string; format: number } {
 }
 
 // A downloaded file never has data/perks.yaml's, data/protections.yaml's,
-// data/travel-sites.yaml's, data/tax-payments.yaml's or
-// data/bill-prices.yaml's facts (an app that
-// didn't know them would refuse it), so the bundle's, when named, always
-// win over a stored copy's own. With no bundle named, the catalog's own
-// stay, then the loaded data's.
+// data/travel-sites.yaml's, data/tax-payments.yaml's, data/bill-prices.yaml's
+// or data/country-currencies.yaml's facts. A named bundle wins over a
+// stored copy, which wins over the loaded data.
 function withBundleFacts(next: Catalog, bundle?: string): Catalog {
   const from =
     bundle === undefined ? null : (JSON.parse(bundle) as StoredCatalog).catalog
@@ -12266,6 +12264,10 @@ function withBundleFacts(next: Catalog, bundle?: string): Catalog {
   const taxPayments =
     from?.taxPayments ?? next.taxPayments ?? catalog?.taxPayments
   const billPrices = from?.billPrices ?? next.billPrices ?? catalog?.billPrices
+  const countryCurrencies =
+    from?.countryCurrencies ??
+    next.countryCurrencies ??
+    catalog?.countryCurrencies
   return {
     ...next,
     ...(perks === undefined ? {} : { perks }),
@@ -12273,6 +12275,7 @@ function withBundleFacts(next: Catalog, bundle?: string): Catalog {
     ...(travelSites === undefined ? {} : { travelSites }),
     ...(taxPayments === undefined ? {} : { taxPayments }),
     ...(billPrices === undefined ? {} : { billPrices }),
+    ...(countryCurrencies === undefined ? {} : { countryCurrencies }),
   }
 }
 

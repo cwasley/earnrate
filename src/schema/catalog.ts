@@ -3,6 +3,7 @@ import type { Card } from './card.ts'
 import type { OfferRecord, Release } from './changes.ts'
 import type { Category } from './category.ts'
 import type { SourceStatus } from './checks.ts'
+import type { CountryCurrencies } from './country-currencies.ts'
 import type { Currency } from './currency.ts'
 import type { Issuer } from './issuer.ts'
 import type { Membership } from './membership.ts'
@@ -39,6 +40,7 @@ export type Catalog = {
   // Subscriptions' monthly prices from data/bill-prices.yaml, Bills' default
   // amounts, kept out of the app's catalog file the same way.
   billPrices?: BillPrices
+  countryCurrencies?: CountryCurrencies
   // When each card last passed the source check, from checks/sources.json
   // (outside data/, so a check is never a data release).
   checks?: SourceStatus
