@@ -12917,6 +12917,10 @@ const EASY = {
   useNew: 'Use new rules',
   heldNote:
     'U.S. purchases where accepted, booked direct. Leaves out annual fees, credits and welcome bonuses.',
+  heldSitesNote:
+    'U.S. purchases where accepted. Leaves out annual fees, credits and welcome bonuses.',
+  sites: (sites: string) =>
+    `Easy mode books travel direct. Every rule uses ${sites} where it earns more.`,
   catalogNote:
     'U.S. purchases where accepted, booked direct, after annual fees. Leaves out credits and welcome bonuses.',
   storeNote:
@@ -12991,14 +12995,18 @@ function easyNotes(c: Catalog, screen: ShownScreen): string[] {
   const { details } = screen
   const memberships = details.memberships.map((id) => membershipName(c, id))
   const skipped = [...new Set(details.skipped.map((s) => s.line.label))]
-  const method =
-    screen.kind === 'held' && screen.details.comparison
-      ? EASY.methods[screen.details.comparison.method]
-      : null
+  const comparison = screen.kind === 'held' ? screen.details.comparison : null
+  const method = comparison ? EASY.methods[comparison.method] : null
+  const sites = comparison?.sites ?? []
   const unknownFees =
     screen.kind === 'catalog' ? screen.details.unknownFeesCount : 0
   return [
-    screen.kind === 'held' ? EASY.heldNote : EASY.catalogNote,
+    screen.kind === 'catalog'
+      ? EASY.catalogNote
+      : sites.length
+        ? EASY.heldSitesNote
+        : EASY.heldNote,
+    ...(sites.length ? [EASY.sites(listed(sites))] : []),
     ...(method ? [method] : []),
     ...(memberships.length
       ? [

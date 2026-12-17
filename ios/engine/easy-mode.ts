@@ -304,7 +304,20 @@ function comparisonDetails(
     lines,
   }))
   const { dollars: _whole, ...run } = reference
-  return { method, reference: run, confidence: selected.confidence, groups }
+  const sites = [
+    ...new Set(
+      reference.allocations.flatMap((a) =>
+        a.through ? [a.through.site.site] : [],
+      ),
+    ),
+  ]
+  return {
+    method,
+    reference: run,
+    confidence: selected.confidence,
+    groups,
+    sites,
+  }
 }
 
 function held(

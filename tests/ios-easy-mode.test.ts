@@ -409,6 +409,28 @@ describe('the bridge the app calls', () => {
     expect(JSON.stringify(result)).not.toContain('gone-product')
   })
 
+  test('names the travel sites every rule booked through', () => {
+    const travel = bridge({
+      wallet: { version: 1, cards: [{ id: 'chase-freedom-unlimited' }] },
+      today: day,
+      spending: Object.fromEntries(
+        TYPICAL_MONTHLY_SPEND.map(({ what }) => [
+          what,
+          what === 'Flights' || what === 'Hotels' ? 100 : 0,
+        ]),
+      ),
+    })
+    if (travel.kind !== 'held') throw new Error(travel.kind)
+    expect(travel.details.notes.slice(0, 2)).toEqual([
+      'U.S. purchases where accepted. Leaves out annual fees, credits and welcome bonuses.',
+      'Easy mode books travel direct. Every rule uses Chase Travel where it earns more.',
+    ])
+    const direct = bridge({ wallet: held, today: day, spending: onlyGroceries })
+    if (direct.kind !== 'held') throw new Error(direct.kind)
+    expect(direct.details.notes[0]).toMatch(/booked direct/)
+    expect(direct.details.notes.join(' ')).not.toMatch(/Every rule uses/)
+  })
+
   test('flags saved rules that no longer fit the wallet', () => {
     const result = bridge({
       wallet: held,
