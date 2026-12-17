@@ -857,6 +857,12 @@ export function resolvePlace(
   const asGiven = resolveWords(catalog, text, channel)
   const how = CHANNEL_AT_END.exec(text.trim())
   if (how) {
+    const name = normalizeMerchantName(text)
+    if (
+      buildIndex(catalog.merchants.overrides).has(name) ||
+      buildIndex(catalog.merchants.seed).has(name)
+    )
+      return asGiven
     const [, head = '', words = ''] = how
     const found = resolvePlace(
       catalog,
@@ -897,7 +903,16 @@ export function resolvePlace(
         asGiven.bookedThrough !== undefined))
   )
     return asGiven
-  return { ...found, place: { words, abroad: abroad !== null } }
+  const qualified = CHANNEL_AT_END.test(head)
+    ? resolvePlace(catalog, head, channel)
+    : null
+  const resolved =
+    qualified?.channelWords &&
+    !qualified.place &&
+    qualified.merchantId === found.merchantId
+      ? qualified
+      : found
+  return { ...resolved, place: { words, abroad: abroad !== null } }
 }
 
 // Names are tried as given first, so a store like The Home Depot keeps its
