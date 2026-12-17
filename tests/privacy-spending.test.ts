@@ -19,10 +19,8 @@ test('Purchases explains both sources, insertion-time retention and protected ma
   for (const claim of [
     "Apple's Shortcuts app",
     'I used it',
-    'up to 200 purchases in all',
-    '180 days old or older',
-    'possible matches needed for that answer',
-    'only when a purchase is added',
+    'When adding an entry, the app drops entries 180 days old or older and keeps up to 200',
+    'Purchases that need your answer and entries they might match are kept first',
   ])
     expect(log).toContain(claim)
 })
@@ -30,29 +28,30 @@ test('Purchases explains both sources, insertion-time retention and protected ma
 test('spending totals disclose grouping, calendar windows and what survives clearing', () => {
   const log = between('apple-pay', 'card-for-here')
   for (const claim of [
-    'monthly totals by card and kind of purchase for up to 24 calendar months',
-    'daily totals by card for up to 13 calendar months',
+    'Monthly totals by card and kind of purchase cover up to 24 calendar months',
+    'daily totals by card up to 13, both including this month',
     'amounts and estimated rewards, without store names',
     'Clear logged totals',
-    'keeps your Purchases list, wallet progress and saved monthly amounts',
+    "each purchase's part in them, Apple Pay reward estimates kept for matching",
+    'Your Purchases list, wallet progress and saved monthly amounts stay',
   ])
     expect(log).toContain(claim)
 })
 
 test('the iCloud copy and device backup are distinguished from the local spending log', () => {
   const log = between('apple-pay', 'card-for-here')
-  expect(log).toContain(
-    'excludes these records from device backups and from its private iCloud copy',
-  )
-  expect(log).toContain(
-    'monthly amounts you save and progress toward caps, credits and bonuses',
-  )
+  expect(log).toContain('out of device backups and the iCloud copy')
+  expect(log).toContain("They're never sent to earnrate")
   const copy = between('icloud', 'bills-abroad')
   expect(copy).toContain(
-    'what you set in My spending, the bills you pick on Bills',
+    'what you set in My spending, the bills and amounts you pick on Bills',
   )
-  expect(copy).toContain('which deletes the copy')
-  expect(between('bills-abroad', 'score')).toContain(
-    'These saved settings can come back with your iCloud copy',
+  expect(copy).toContain('progress toward caps, credits and bonuses')
+  expect(copy).toContain(
+    'leaves out your Purchases list, logged totals, a kept partner',
   )
+  expect(copy).toContain('Turning it off deletes the copy')
+  const saved = between('bills-abroad', 'score')
+  expect(saved).toContain('can come back with your iCloud copy')
+  expect(saved).toContain("They're never sent to earnrate")
 })
