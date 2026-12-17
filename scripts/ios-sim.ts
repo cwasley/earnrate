@@ -140,6 +140,8 @@ export const SCREENS: Screen[] = [
   { name: 'who-pays-empty', open: 'who-pays:empty:Gas:40', wait: 8 },
   { name: 'who-pays-invalid', open: 'who-pays:invalid:Dining', wait: 8 },
   { name: 'who-pays-partner', open: 'who-pays:partner:Costco:200', wait: 8 },
+  { name: 'who-pays-link', open: 'who-pays:link', wait: 6 },
+  { name: 'who-pays-bad-link', open: 'who-pays:bad-link', wait: 6 },
   { name: 'welcome-back', open: 'welcome-back', wait: 6 },
   { name: 'welcome-back-add', open: 'welcome-back:add', wait: 6 },
   { name: 'welcome-back-same', open: 'welcome-back:same', wait: 6 },

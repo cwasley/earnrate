@@ -566,6 +566,7 @@ import {
   type PhonePurchaseRequest,
   type PhoneWhoPaysRequest,
 } from './who-pays.ts'
+import { decodeWhoPays } from '../../src/engine/who-pays-link.ts'
 import { APP_STORE_URL } from '../../site/app-store.ts'
 import {
   cardProtections,
@@ -2344,6 +2345,48 @@ export function whoPaysScreen() {
     quick: whoPaysQuick(),
     amountAsk: AMOUNT_ASK,
     every: ANSWER_LABELS.every,
+    sides: {
+      guest: "Friend's cards",
+      saved: "Partner's cards",
+      yours: 'Your cards',
+    },
+    pickTheirs: 'Pick their cards here',
+    yourWallet: 'My wallet',
+    privacy: 'Only for this sheet. Nothing is saved or sent.',
+    picker: {
+      search: 'Search cards',
+      done: 'Done',
+      cancel: 'Cancel',
+      clear: 'Clear',
+    },
+  }
+}
+
+// A Who pays? link someone sent: the products it names, shown before
+// they're used, or why it can't be read, with picking their cards by hand
+// in its place. A link is checked as a whole; one bad code refuses it.
+export function whoPaysLink(request: { fragment: string }) {
+  const decoded = decodeWhoPays(loaded(), request.fragment)
+  if (!decoded.ok)
+    return {
+      ok: false as const,
+      title: LINK_REFUSED,
+      message:
+        decoded.reason === 'unknown'
+          ? "It names a card this app doesn't have yet. Update earnrate or ask for a new link."
+          : decoded.reason === 'unsupported'
+            ? 'It was made by a newer earnrate. Update the app or ask for a new link.'
+            : "This link isn't complete. Ask for a new one.",
+      pick: 'Pick their cards here',
+      close: 'Close',
+    }
+  return {
+    ok: true as const,
+    title: "Friend's cards",
+    ids: decoded.ids,
+    cards: decoded.ids.map((id) => cardRow(id, new Set())),
+    use: 'Compare',
+    cancel: 'Cancel',
   }
 }
 
@@ -12732,6 +12775,7 @@ const engine = {
   whoPays: call(whoPaysForPurchase),
   whoPaysQuick: call(whoPaysQuick),
   whoPaysScreen: call(whoPaysScreen),
+  whoPaysLink: call(whoPaysLink),
   recordPurchase: call(recordPurchase),
   logPurchase: call(logPurchase),
   foldSpending: call(foldSpending),

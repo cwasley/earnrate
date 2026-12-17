@@ -5,7 +5,14 @@ import path from 'node:path'
 import { createContext, runInContext } from 'node:vm'
 import { build } from 'esbuild'
 import { beforeAll, expect, test } from 'vitest'
-import { answer, useCatalog, whoPaysForPurchase } from '../ios/engine/entry.ts'
+import {
+  answer,
+  openLink,
+  useCatalog,
+  whoPaysForPurchase,
+  whoPaysLink,
+} from '../ios/engine/entry.ts'
+import { encodeWhoPays } from '../src/engine/who-pays-link.ts'
 import type { PhoneWhoPaysRequest } from '../ios/engine/who-pays.ts'
 import { loadCatalog } from '../src/data/load.ts'
 import { WalletSchema } from '../src/schema/wallet.ts'
@@ -366,3 +373,27 @@ for fixture in fixtures {
   },
   60_000,
 )
+
+test('a shared link is previewed as product names before use, and a bad one offers picking by hand', () => {
+  const made = encodeWhoPays(catalog, [savor, active])
+  if (!made.ok) throw Error('Fixture link refused')
+  const url = `https://earnrate.dev/who-pays#${made.fragment}`
+  expect(openLink({ url })).toEqual({
+    kind: 'who-pays',
+    fragment: made.fragment,
+  })
+  const preview = whoPaysLink({ fragment: made.fragment })
+  expect(preview).toMatchObject({
+    ok: true,
+    title: "Friend's cards",
+    use: 'Compare',
+  })
+  if (!preview.ok) throw Error('Preview refused')
+  expect([...preview.ids].sort()).toEqual([active, savor].sort())
+  expect(preview.cards.map((c) => c.id).sort()).toEqual([active, savor].sort())
+  for (const fragment of ['p=1/zzzz', 'p=2/abcd', 'p=1/', 'nonsense']) {
+    const refused = whoPaysLink({ fragment })
+    expect(refused).toMatchObject({ ok: false, pick: 'Pick their cards here' })
+    expect(JSON.stringify(refused)).not.toMatch(/zzzz|abcd|p=/)
+  }
+})

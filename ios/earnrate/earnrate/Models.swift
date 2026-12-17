@@ -694,6 +694,20 @@ struct WhoPaysGuest: Equatable {
     var localCards: [String]? = nil
     var query: String? = nil
     var amount: Double? = nil
+    // A link's fragment, checked and shown before its cards are used.
+    var fragment: String? = nil
+}
+
+struct WhoPaysLinkPreview: Decodable {
+    let ok: Bool
+    let title: String
+    let message: String?
+    let pick: String?
+    let close: String?
+    let ids: [String]?
+    let cards: [CardRow]?
+    let use: String?
+    let cancel: String?
 }
 
 // What the wallet's copy in iCloud brings back (the engine's restoreOffer).

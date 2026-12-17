@@ -525,7 +525,9 @@ struct BillRequest: Equatable {
     var screenshotBrief: Brief?
     var screenshotSpending = false
 
-    // `who-pays:<friend|same|empty|invalid|partner>[:<purchase>[:<amount>]]`.
+    // `who-pays:<friend|same|empty|invalid|partner|link|bad-link>[:<purchase>[:<amount>]]`.
+    // `empty` is the sheet with nobody's cards yet; `link` previews a link's
+    // two cards and `bad-link` one that can't be read.
     private func openWhoPays(_ detail: String?) {
         let parts = (detail ?? "friend").split(separator: ":", omittingEmptySubsequences: false).map(String.init)
         let held = walletCards.map(\.id)
@@ -534,6 +536,8 @@ struct BillRequest: Equatable {
         case "same": guest = WhoPaysGuest(cards: held)
         case "empty": guest = WhoPaysGuest(cards: [])
         case "invalid": guest = WhoPaysGuest(cards: ["not-a-card"])
+        case "link": guest = WhoPaysGuest(cards: [], fragment: "p=1/ocsm.zh6r")
+        case "bad-link": guest = WhoPaysGuest(cards: [], fragment: "p=1/zzzz")
         case "partner": guest = WhoPaysGuest(cards: ["capital-one-savor", "capital-one-quicksilver"], role: .saved)
         default: guest = WhoPaysGuest(cards: ["capital-one-savor", "capital-one-quicksilver"])
         }
@@ -1643,6 +1647,11 @@ struct BillRequest: Equatable {
         return text
     }
 
+    // A Who pays? link's products, to show before they're used.
+    func whoPaysLink(_ fragment: String) async throws -> WhoPaysLinkPreview {
+        try await request("whoPaysLink", ["fragment": fragment])
+    }
+
     // One comparison from what the sheet shows now: the purchase, an amount
     // or none, this phone's cards (or the sheet's own picks) and the other
     // side's. Nothing here is saved or recorded.
@@ -2650,6 +2659,10 @@ struct BillRequest: Equatable {
             await afterSheetsClose()
             guard routes == tap else { return }
             incoming = route.kind == "sheet" ? .sheet(route.fragment ?? "") : .move(route.fragment ?? "")
+        case "who-pays":
+            await afterSheetsClose()
+            guard routes == tap else { return }
+            incoming = .whoPays(WhoPaysGuest(cards: [], fragment: route.fragment ?? ""))
         default:
             await afterSheetsClose()
             guard routes == tap else { return }
