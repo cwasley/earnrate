@@ -119,7 +119,17 @@ export function withSetup<M extends MorningLike>(
   reviews: readonly SetupReview[],
   options: { room: number; perDay: number; log?: NoticeBookings | null },
 ): (M | SetupMorning)[] {
-  const taken = reviews.slice(0, Math.max(0, options.room))
+  const log = options.log
+  const used = (on: string) =>
+    log
+      ? log.booked.filter((b) => b.day === on && b.id !== `day-${on}`).length +
+        (log.day === on ? log.sent : 0)
+      : 0
+  const taken = reviews
+    .filter(
+      (r) => mornings.some((m) => m.on === r.on) || used(r.on) < options.perDay,
+    )
+    .slice(0, Math.max(0, options.room))
   const days = [...new Set(taken.map((r) => r.on))]
   const added: SetupMorning[] = []
   const result: (M | SetupMorning)[] = [...mornings]
@@ -145,15 +155,8 @@ export function withSetup<M extends MorningLike>(
       } as M
       continue
     }
-    const id = `day-${on}`
-    const log = options.log
-    const used = log
-      ? log.booked.filter((b) => b.day === on && b.id !== id).length +
-        (log.day === on ? log.sent : 0)
-      : 0
-    if (used >= options.perDay) continue
     added.push({
-      id,
+      id: `day-${on}`,
       on,
       items: due.map((r) => r.id),
       title: SETUP_TITLE,

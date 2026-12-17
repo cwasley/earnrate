@@ -246,6 +246,30 @@ describe('the morning a review joins', () => {
     ).toContain(`enroll-${gold}-${review}`)
   })
 
+  test('a review with no free notification its day leaves its slot to a later one', () => {
+    const [early] = goldReview()
+    if (!early) throw new Error('no review')
+    const later = '2026-12-20'
+    const next = {
+      ...early,
+      id: `enroll-${platinum}-${later}`,
+      cardId: platinum,
+      on: later,
+      card: 'Amex Platinum',
+    }
+    const full: NoticeBookings = {
+      day: added,
+      sent: 0,
+      booked: ['a', 'b', 'c', 'd'].map((id) => ({ id, day: review })),
+    }
+    const out = withSetup([], [early, next], {
+      room: 1,
+      perDay: 4,
+      log: full,
+    })
+    expect(out.map((m) => m.items)).toEqual([[next.id]])
+  })
+
   test('after trip grouping the trip keeps its title and tap, and setup is one more line', () => {
     const trip = {
       country: 'JP',
