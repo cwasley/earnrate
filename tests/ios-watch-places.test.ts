@@ -3,6 +3,7 @@ import { expect, test } from 'vitest'
 import { answer, useCatalog, watch } from '../ios/engine/entry.ts'
 import {
   WATCH_HERE_MS,
+  WATCH_HERE_UNSURE,
   WATCH_KINDS,
   WATCH_KINDS_MAX,
 } from '../ios/engine/watch-tables.ts'
@@ -203,7 +204,7 @@ test('a store matched by part of its name, by another id or not at all opens a c
   expect(here({ query: 'Target Optical' })).toMatchObject({
     open: 'choice',
     pick: null,
-    label: 'Target Optical',
+    label: WATCH_HERE_UNSURE,
   })
   expect(here({ query: 'Target Optical', merchantId: 'target' })).toMatchObject(
     { open: null, label: 'Target', detail: { merchantId: 'target' } },
@@ -218,6 +219,19 @@ test('a store matched by part of its name, by another id or not at all opens a c
     pick: null,
   })
   expect(here({ query: 'Lululemon' })?.open).toBeNull()
+})
+
+test("a store Here isn't sure of keeps the name the phone searched off the Watch", () => {
+  const wallet = { cards: [{ id: 'citi-double-cash' }] }
+  for (const store of [
+    at('12 Elm St Apt 4'),
+    at('Target Optical'),
+    at('Target', { merchantId: 'walmart' }),
+  ]) {
+    const w = watch({ wallet, today: TODAY, now: NOW, store })
+    expect(w.here?.label).toBe(WATCH_HERE_UNSURE)
+    expect(JSON.stringify(w.compact)).not.toContain(store.query)
+  }
 })
 
 test('Here lasts five minutes from when the phone saw the store', () => {

@@ -200,6 +200,9 @@ export const WATCH_KINDS = [
 export const WATCH_KINDS_MAX = 8
 // Here names a store for this long after the phone saw the person there.
 export const WATCH_HERE_MS = 5 * 60 * 1000
+// Here's label when the store isn't sure: the name the phone searched never
+// leaves the phone.
+export const WATCH_HERE_UNSURE = 'This place'
 
 export type WatchPlaceRow = {
   id: string
@@ -298,7 +301,7 @@ function hereRow(
   const { merchant } = rec
   const unsure = (open: 'choice' | 'phone'): WatchHere => ({
     id: 'here',
-    label: store.query,
+    label: WATCH_HERE_UNSURE,
     pick: null,
     open,
     detail: { ...emptyDetail(rec, 'US'), merchantId: merchant.merchantId },
