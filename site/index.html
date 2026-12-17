@@ -1600,6 +1600,27 @@
             </p>
           </div>
         </div>
+        <script>
+          // A link to /#claude opens the Claude tab; with no hash the iPhone
+          // tab stays first.
+          ;(() => {
+            const where = document.currentScript.previousElementSibling
+            const claude = () => {
+              where.querySelector('#tab-claude').checked = true
+            }
+            const follow = () => {
+              if (location.hash === '#claude') claude()
+            }
+            follow()
+            addEventListener('hashchange', follow)
+            // Followed again from the same address, a link fires no
+            // hashchange.
+            addEventListener('click', (e) => {
+              if (e.target.closest?.('a[href="#claude"], a[href="/#claude"]'))
+                claude()
+            })
+          })()
+        </script>
       </section>
 
       <section>
