@@ -619,6 +619,34 @@ describe('the welcome bonus', () => {
     expect(saved.editor?.draft.by).toBe('2027-01-15')
   })
 
+  test("an opening day picked on the offer screen replaces the wallet's, and dates the window", () => {
+    const go = 'usbank-altitude-go'
+    const view = (w: Wallet, extra: object) =>
+      dayOneOffer(catalog, w, { id: go, today, spending, ...extra }, cardOf)
+    const picked = view(wallet(go, { opened: '2026-12-01' }), {
+      opened: '2026-10-17',
+    })
+    expect(picked).toMatchObject({
+      opened: { value: 'Oct 17, 2026' },
+      editor: {
+        draft: { opened: '2026-10-17', by: '2027-01-15' },
+        offerBy: '2027-01-15',
+      },
+    })
+    const moved = view(wallet(go, { opened: '2026-12-01' }), {
+      draft: draft({
+        opened: '2026-11-01',
+        reward: 20000,
+        spend: 1000,
+        by: '2027-01-15',
+      }),
+    })
+    expect(moved.editor).toMatchObject({
+      draft: { by: '2027-01-15' },
+      offerBy: '2027-01-30',
+    })
+  })
+
   test('a dollar offer on a points card shows its conditions and asks for the reward', () => {
     const disney = 'chase-disney-premier-visa'
     const o = dayOneOffer(

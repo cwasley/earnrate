@@ -80,6 +80,7 @@ enum DayOneStoreChecks {
         let offer: DayOneOffer = try await call(engine, "dayOneOffer", ["wallet": wallet, "id": "amex-gold", "today": today, "opened": today])
         guard let editor = offer.editor else { preconditionFailure("no offer editor") }
         precondition(!offer.scenarios.isEmpty && offer.plan != nil, "no plan from an opening day")
+        precondition(editor.offerBy != nil && editor.offerBy == editor.draft.by, "no spend-by day from the opening day")
         var draft = editor.draft
         draft.reward = 60_000
         let saved = try JSONSerialization.jsonObject(with: try await engine.call("dayOneOfferSave", String(decoding: try JSONSerialization.data(withJSONObject: [

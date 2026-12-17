@@ -17,6 +17,8 @@ struct DayOneOfferView: View {
     @State private var moving: String?
     @State private var saving = false
     @State private var picking: Field?
+    // A new opening day moves a spend-by day that followed the offer's window.
+    @State private var fillBy = false
     @AccessibilityFocusState private var failureFocused: Bool
 
     private enum Field: String, Identifiable {
@@ -136,7 +138,12 @@ struct DayOneOfferView: View {
                 OpenedDaySheet(label: field == .opened ? start.labels.opened : start.labels.by,
                                day: Day.date(field == .opened ? draft.opened : draft.by) ?? .now) { day in
                     picking = nil
-                    if field == .opened { draft.opened = Day.text(day) } else { draft.by = Day.text(day) }
+                    if field == .opened {
+                        fillBy = draft.by == nil || draft.by == (shown?.editor ?? start).offerBy
+                        draft.opened = Day.text(day)
+                    } else {
+                        draft.by = Day.text(day)
+                    }
                 }
                 .presentationDetents([.large])
                 .presentationBackground(Color.canvas)
@@ -160,6 +167,10 @@ struct DayOneOfferView: View {
         guard !Task.isCancelled else { return }
         if let next = try? await model.dayOneOffer(id, preview: false, draft: draft), !Task.isCancelled {
             shown = next
+            if fillBy {
+                fillBy = false
+                if let by = next.editor?.offerBy { draft.by = by }
+            }
         }
     }
 

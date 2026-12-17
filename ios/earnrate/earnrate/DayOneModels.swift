@@ -208,6 +208,7 @@ nonisolated struct DayOneOffer: Decodable, Hashable {
         let units: [Unit]
         let draft: OfferDraft
         let savedBonus: DayOneJSON?
+        let offerBy: String?
         let labels: Labels
         let rewardNeeded: String?
         let privacy: String

@@ -487,6 +487,8 @@ export type DayOneOffer<L> = {
     draft: OfferDraft
     // The saved bonus the editor opened on, handed back with the save.
     savedBonus: WalletCard['bonus'] | null
+    // The spend-by day the offer's window gives from the draft's opening day.
+    offerBy: string | null
     labels: {
       opened: string
       spend: string
@@ -638,7 +640,8 @@ function draftOf(
       by: bonusTerms(catalog, card, bonus).by ?? null,
       spent: bonus.spent,
     }
-  const start = bonus?.opened ?? (preview ? null : held?.opened) ?? opened
+  const start =
+    bonus?.opened ?? opened ?? (preview ? null : (held?.opened ?? null))
   return {
     opened: start,
     unit: cash ? 'cash' : offer?.dollars !== undefined ? 'credit' : 'points',
@@ -1002,6 +1005,11 @@ export function dayOneOffer<L>(
           units: unitsOf(catalog, card),
           draft,
           savedBonus: savedBonus ?? null,
+          offerBy:
+            draft.opened !== null &&
+            (savedBonus ? card.welcome_offer : offer && offer.spend > 0)
+              ? (offerDeadline(catalog, card, draft.opened) ?? null)
+              : null,
           labels: {
             opened: DAY_ONE_OFFER.opened,
             spend: DAY_ONE_OFFER.spend,

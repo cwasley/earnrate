@@ -49,7 +49,7 @@ struct DayOneBonusView: View {
         }
         .closedFromOutside($pickingOpened)
         .sheet(isPresented: $pickingOpened) {
-            OpenedDaySheet(label: offer?.opened?.label ?? "", day: Day.date(opened) ?? .now) { day in
+            OpenedDaySheet(label: offer?.opened?.label ?? "", day: Day.date(opened ?? offer?.editor?.draft.opened) ?? .now) { day in
                 pickingOpened = false
                 opened = Day.text(day)
             }
