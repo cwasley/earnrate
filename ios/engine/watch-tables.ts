@@ -446,7 +446,7 @@ function placeRow(
       label,
       pick: null,
       open: null,
-      reason: shortLine(why[0] ?? noPick),
+      reason: shortLine(rec.noneSpendable ?? why[0] ?? noPick),
       detail: { ...detail, conditions: why, noPick },
     }
   }

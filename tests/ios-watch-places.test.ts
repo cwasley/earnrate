@@ -344,6 +344,21 @@ test('a row with no pick keeps its reason on the Watch', () => {
     if (row.cardId === null) expect(row.open ?? row.reason).not.toBeNull()
 })
 
+test('a store where the card it takes earns nothing spendable says that, not why the other is turned away', () => {
+  const wallet = {
+    cards: [{ id: 'amex-gold' }, { id: 'td-bank-nordstrom-visa' }],
+  }
+  const phone = answer({ query: 'Costco', wallet, today: TODAY, whole: true })
+  expect(phone.pick).toBeNull()
+  const w = watch({ wallet, today: TODAY, now: NOW, store: at('Costco') })
+  expect(w.here?.detail.noPick).toBeTruthy()
+  expect(w.compact.here).toMatchObject({
+    cardId: null,
+    open: null,
+    reason: w.here?.detail.noPick,
+  })
+})
+
 test('a tax payment shows what its card nets after the IRS fee, with the fee note', () => {
   const wallet = {
     cards: [{ id: 'usbank-smartly' }, { id: 'citi-double-cash' }],
