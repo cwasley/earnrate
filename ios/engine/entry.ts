@@ -12962,14 +12962,12 @@ type ShownScreen = Exclude<
 
 function easyRuleDetails(
   plan: ShownScreen['details']['plan'],
-  rules: { purchase: string; cardName: string }[],
-  cents: boolean,
+  rules: ShownScreen['plan']['rules'],
 ): EasyRuleDetail[] {
   const { defaultId, exception } = plan.mapping
   const ids = exception ? [exception.cardId, defaultId] : [defaultId]
   return ids.map((id, i) => {
     const parts = plan.allocations.filter((a) => a.cardId === id)
-    const earned = parts.reduce((sum, a) => sum + a.earned, 0)
     const bonus = parts.some((a) => a.best.rule !== null)
     const base = parts.some((a) => a.best.rule === null)
     const caps = new Map<string, string>()
@@ -12991,7 +12989,7 @@ function easyRuleDetails(
           : bonus
             ? 'Bonus rate'
             : 'Base rate',
-      earned: `${cents ? dollarsAndCents(earned) : wholeDollars(earned)} ${EASY.year}`,
+      earned: `${rules[i]?.earned.display ?? ''} ${EASY.year}`,
       lines: [...caps.values(), ...notes],
     }
   })
@@ -13056,7 +13054,6 @@ function easyShown(
     art: artOf(ids[i] ?? mapping.defaultId),
   }))
   const rewards = screen.plan.rewards
-  const cents = rewards.display.includes('.')
   const held = screen.kind === 'held' ? screen : null
   const compared = held?.comparison ?? null
   const gapGroups =
@@ -13131,7 +13128,7 @@ function easyShown(
               })),
             }
           : null,
-      rules: easyRuleDetails(screen.details.plan, screen.plan.rules, cents),
+      rules: easyRuleDetails(screen.details.plan, screen.plan.rules),
       assumptions: [
         {
           label: 'Spending',

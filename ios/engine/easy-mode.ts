@@ -136,15 +136,53 @@ function rules(catalog: Catalog, { defaultId, exception }: EasyMapping) {
   ]
 }
 
+// Whole units for each value, adding up to `total`: the largest
+// remainders take what rounding left over, the smallest give it back.
+function apportion(values: number[], total: number) {
+  const parts = values.map((value) => {
+    const units = Math.floor(value + EPSILON)
+    return { units, remainder: value - units }
+  })
+  const order = parts
+    .map((_, i) => i)
+    .sort((a, b) => (parts[b]?.remainder ?? 0) - (parts[a]?.remainder ?? 0))
+  let left = total - parts.reduce((sum, p) => sum + p.units, 0)
+  for (let i = 0; left !== 0 && order.length; i++) {
+    const step = left > 0 ? 1 : -1
+    const at =
+      order[left > 0 ? i % order.length : order.length - 1 - (i % order.length)]
+    const part = at === undefined ? undefined : parts[at]
+    if (part && part.units + step >= 0) {
+      part.units += step
+      left -= step
+    }
+  }
+  return parts.map((p) => p.units)
+}
+
 function presentPlan(
   catalog: Catalog,
   plan: EasyPlan,
   units: number,
   precision: 1 | 100,
 ) {
+  const { defaultId, exception } = plan.mapping
+  const earned = (exception ? [exception.cardId, defaultId] : [defaultId]).map(
+    (id) =>
+      plan.allocations
+        .filter((a) => a.cardId === id)
+        .reduce((sum, a) => sum + a.earned, 0),
+  )
+  const shares = apportion(
+    earned.map((e) => e * precision),
+    units,
+  )
   return {
     mapping: plan.mapping,
-    rules: rules(catalog, plan.mapping),
+    rules: rules(catalog, plan.mapping).map((rule, i) => ({
+      ...rule,
+      earned: amount(shares[i] ?? 0, precision, earned[i] ?? 0),
+    })),
     rewards: amount(units, precision, plan.earned),
   }
 }

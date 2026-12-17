@@ -490,6 +490,23 @@ describe('the bridge the app calls', () => {
     })
   })
 
+  test('adds the rules’ amounts up to the total shown', () => {
+    const dollars = (text: string | undefined) =>
+      Number(text?.replace(/[$,]|a year/g, ''))
+    const result = bridge({
+      wallet: {
+        version: 1,
+        cards: [{ id: 'amex-blue-cash-preferred' }, { id: 'amex-gold' }],
+      },
+      today: day,
+    })
+    if (result.kind !== 'held') throw new Error(result.kind)
+    const total = dollars(result.details.totals[0]?.value)
+    const rules = result.details.rules.map((r) => dollars(r.earned))
+    expect(rules).toHaveLength(2)
+    expect(rules.reduce((sum, d) => sum + d, 0)).toBe(total)
+  })
+
   test('refuses a batch carried over from another day', () => {
     const first = bridge({ today: day })
     if (first.kind !== 'partial') throw new Error(first.kind)
