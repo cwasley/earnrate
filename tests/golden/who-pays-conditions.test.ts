@@ -652,3 +652,27 @@ test('an unsaved category choice holds back the side it could lower', () => {
     delta: 0.8,
   })
 })
+
+test('a point value changes the payer only once the wallet is reranked at it', () => {
+  const quicksilver = 'capital-one-quicksilver'
+  const preferred = 'chase-sapphire-preferred'
+  const wallet = WalletSchema.parse({
+    valuations: { UR: { value: 2.05, range: [1, 2.05] } },
+    cards: [{ id: preferred }, { id: active }],
+  })
+  const result = compare('Ulta', wallet, [quicksilver])
+  expect(result).toMatchObject({ outcome: 'local', delta: 0.44 })
+  expect(result.conditions.some((c) => c.flips)).toBe(false)
+  const alone = compare(
+    'Ulta',
+    { ...wallet, cards: wallet.cards.slice(0, 1) },
+    [quicksilver],
+  )
+  expect(alone.conditions).toContainEqual(
+    expect.objectContaining({
+      kind: 'valuation',
+      evidence: { currency: 'UR', centsPerUnit: 1 },
+      flips: 'other',
+    }),
+  )
+})
