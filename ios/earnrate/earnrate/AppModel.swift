@@ -2429,15 +2429,21 @@ struct BillRequest: Equatable {
     }
 
     private func change(_ name: String, _ fields: [String: Any], replaces: Bool = false) async -> String? {
+        await refusal(name, fields, replaces: replaces)?.error
+    }
+
+    private func refusal(_ name: String, _ fields: [String: Any], replaces: Bool = false) async -> OfferSaveRefusal? {
+        let failed = { (error: String) in OfferSaveRefusal(error: error, confirm: false) }
         do {
             return try await purchases.access { before in
                 let sent = Sent(wallet: before, spending: spending)
                 let data = try await raw(name, fields, wallet: true, worker: false, sent: sent)
                 guard let result = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
-                    return "The engine's answer didn't make sense."
+                    return failed("The engine's answer didn't make sense.")
                 }
                 if result["ok"] as? Bool != true {
-                    return result["error"] as? String ?? "That didn't work."
+                    return OfferSaveRefusal(error: result["error"] as? String ?? "That didn't work.",
+                                            confirm: result["confirm"] as? Bool == true)
                 }
                 let after = try Self.resultWallet(result)
                 let published = try await purchases.saveEdit(after, over: before, engine: purchaseEngine(), replaces: replaces)
@@ -2447,8 +2453,38 @@ struct BillRequest: Equatable {
                 return nil
             }
         } catch {
-            return error.localizedDescription
+            return failed(error.localizedDescription)
         }
+    }
+
+    // MARK: Day one
+
+    func dayOneScreen(_ id: String, preview: Bool) async throws -> DayOneScreen {
+        try await request("dayOneScreen", ["id": id, "preview": preview, "icloud": walletCopyOn, "today": Day.text(.now)], wallet: true)
+    }
+
+    // One credit's answer: `was` is the answer the screen showed, so one
+    // another screen changed first is refused rather than written over.
+    func dayOneCredit(_ id: String, credit: String, answer: String, was: DayOneAnswer?) async -> String? {
+        let edit: [String: Any] = ["id": id, "credit": credit, "answer": answer, "was": was?.rawValue ?? NSNull()]
+        return await change("dayOneCredit", ["edit": edit, "today": Day.text(.now)])
+    }
+
+    func dayOneOffer(_ id: String, preview: Bool, opened: String? = nil, draft: OfferDraft? = nil) async throws -> DayOneOffer {
+        var fields: [String: Any] = ["id": id, "preview": preview, "icloud": walletCopyOn, "today": Day.text(.now)]
+        if let opened { fields["opened"] = opened }
+        if let draft { fields["draft"] = draft.fields }
+        return try await request("dayOneOffer", fields, wallet: true)
+    }
+
+    func dayOneOfferSave(_ id: String, draft: OfferDraft, savedBonus: DayOneJSON?, moveDeadline: Bool) async -> OfferSaveRefusal? {
+        await refusal("dayOneOfferSave", [
+            "id": id,
+            "draft": draft.fields,
+            "savedBonus": savedBonus?.any ?? NSNull(),
+            "moveDeadline": moveDeadline,
+            "today": Day.text(.now),
+        ])
     }
 
     private static func resultWallet(_ result: [String: Any]) throws -> Data? {

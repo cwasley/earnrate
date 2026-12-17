@@ -18,6 +18,8 @@ import {
   easyWidget,
   cardSettings,
   compareCards,
+  dayOneOffer,
+  dayOneScreen,
   comparePicker,
   logPurchase,
   nearby,
@@ -417,6 +419,21 @@ export function screens(wallet: Wallets[string]): [string, unknown][] {
     ['widgets', widgets({ wallet, today })],
     ['bonus widget', bonusWidget({ wallet, today })],
     ['reminders', reminders({ wallet, today })],
+    [
+      'reminders, picker adds',
+      reminders({
+        wallet,
+        today,
+        adds: held.map((cardId) => ({ cardId, added: addDays(today, -1) })),
+      }),
+    ],
+    ...held.flatMap((id): [string, unknown][] => [
+      [`day one ${id}`, dayOneScreen({ wallet, id, today })],
+      [
+        `day one offer ${id}`,
+        dayOneOffer({ wallet, id, today, opened: today }),
+      ],
+    ]),
     [
       'wallet pass',
       { ...walletPass({ wallet, today }), url: null, fields: null },

@@ -10,6 +10,22 @@ import {
 } from './spending-review.ts'
 import { backfillSpending, foldSpending } from './spending-log.ts'
 import {
+  dayOneCreditEdit,
+  dayOneOffer as dayOneOfferOf,
+  dayOneOfferSave as offerSaveOf,
+  dayOneScreen as dayOneScreenOf,
+  type DayOneCreditEdit,
+  type DayOneOffer,
+  type DayOneScreen,
+  type OfferDraft,
+} from './day-one.ts'
+import {
+  setupReviews,
+  withSetup,
+  type LocalAdd,
+  type SetupMorning,
+} from './day-one-reminders.ts'
+import {
   purchaseTally,
   type PurchaseTally,
 } from '../../src/engine/spend-tally.ts'
@@ -11725,6 +11741,11 @@ export function reminders(request: {
   trip?: unknown
   // False when only the trip's reminder is on, not the deadlines'.
   deadlines?: boolean
+  // Cards saved from the Add cards picker on this phone (`LocalAdd`), for
+  // Day one's setup reviews, and the notice log, so a setup morning alone
+  // never takes a day that's full.
+  adds?: unknown
+  log?: unknown
 }): {
   reminders: Reminder[]
   mornings: ReminderMorning[]
@@ -11857,10 +11878,37 @@ export function reminders(request: {
         a.remindOn.localeCompare(b.remindOn) || a.id.localeCompare(b.id),
     )
     .slice(0, REMINDERS_KEPT)
+  const setup = setupReviews(c, wallet, {
+    adds: localAddsOf(request.adds),
+    today,
+    through: last,
+    sent: [...sent],
+    cardName: shortName,
+  })
   return {
     reminders: list,
-    mornings: withTrip(reminderMornings(list, labels, oneBalance), tripDue),
+    mornings: withSetup(
+      withTrip(reminderMornings(list, labels, oneBalance), tripDue),
+      setup,
+      {
+        room: REMINDERS_KEPT - list.length,
+        perDay: NOTICES_A_DAY,
+        log: noticeLogOf(request.log, today),
+      },
+    ),
   }
+}
+
+function localAddsOf(raw: unknown): LocalAdd[] {
+  if (!Array.isArray(raw)) return []
+  return raw.flatMap((a: unknown) => {
+    const add = a as Partial<LocalAdd> | null
+    return add &&
+      typeof add.cardId === 'string' &&
+      IsoDate.safeParse(add.added).success
+      ? [{ cardId: add.cardId, added: add.added as string }]
+      : []
+  })
 }
 
 // One notification a morning: a lone reminder as it is, several as a
@@ -11873,8 +11921,8 @@ export type ReminderMorning = {
   card: string | null
   body: string
   cardId: string | null
-  focus: TodoRow['focus']
-  opens: TodoRow['opens'] | 'todo' | 'trip'
+  focus: TodoRow['focus'] | null
+  opens: TodoRow['opens'] | 'todo' | 'trip' | SetupMorning['opens']
 }
 
 // Past about this many characters a notification's title is cut on the
@@ -13381,6 +13429,106 @@ export function easyWidget(request: {
   }))
 }
 
+// ---------------------------------------------------------------------------
+// Day one: a new card's credits and welcome bonus, set up one tap at a
+// time (`day-one.ts`). A preview names any catalog card and saves nothing.
+
+export function dayOneScreen(request: {
+  wallet?: unknown
+  id: string
+  today?: string
+  preview?: boolean
+  icloud?: boolean
+}): DayOneScreen<CardRow> {
+  const wallet = walletOf(request.wallet)
+  const today = request.today ?? localToday()
+  return dayOneScreenOf(
+    loaded(),
+    wallet,
+    {
+      id: request.id,
+      today,
+      ...(request.preview === undefined ? {} : { preview: request.preview }),
+      ...(request.icloud === undefined ? {} : { icloud: request.icloud }),
+    },
+    (id) => cardRow(id, heldIds(wallet)),
+  )
+}
+
+export function dayOneCredit(request: {
+  wallet?: unknown
+  edit: DayOneCreditEdit
+  today?: string
+}): Change {
+  return changed(
+    dayOneCreditEdit(
+      loaded(),
+      walletOf(request.wallet),
+      request.edit,
+      request.today ?? localToday(),
+    ),
+  )
+}
+
+// What the plan's spending says it is: rows the person changed beside
+// typical ones are "mixed".
+function offerSource(raw: unknown): 'edited' | 'mixed' {
+  const rows = monthlyAmounts(raw)
+  return rows.some((r) => r.monthly === r.typical) ? 'mixed' : 'edited'
+}
+
+export function dayOneOffer(request: {
+  wallet?: unknown
+  id: string
+  today?: string
+  preview?: boolean
+  opened?: string | null
+  draft?: OfferDraft | null
+  icloud?: boolean
+  spending?: unknown
+}): DayOneOffer<CardRow> {
+  const wallet = walletOf(request.wallet)
+  return dayOneOfferOf(
+    loaded(),
+    wallet,
+    {
+      id: request.id,
+      today: request.today ?? localToday(),
+      ...(request.preview === undefined ? {} : { preview: request.preview }),
+      ...(request.opened === undefined ? {} : { opened: request.opened }),
+      ...(request.draft === undefined ? {} : { draft: request.draft }),
+      ...(request.icloud === undefined ? {} : { icloud: request.icloud }),
+      spending: {
+        ...spendingOf(request.spending),
+        source: offerSource(request.spending),
+      },
+    },
+    (id) => cardRow(id, heldIds(wallet)),
+  )
+}
+
+export function dayOneOfferSave(request: {
+  wallet?: unknown
+  id: string
+  today?: string
+  draft: OfferDraft
+  savedBonus?: WalletCard['bonus'] | null
+  moveDeadline?: boolean
+  preview?: boolean
+}): Change | { ok: false; error: string; confirm: true } {
+  const result = offerSaveOf(loaded(), walletOf(request.wallet), {
+    id: request.id,
+    today: request.today ?? localToday(),
+    draft: request.draft,
+    savedBonus: request.savedBonus ?? null,
+    ...(request.moveDeadline === undefined
+      ? {}
+      : { moveDeadline: request.moveDeadline }),
+    ...(request.preview === undefined ? {} : { preview: request.preview }),
+  })
+  return !result.ok && 'confirm' in result ? result : changed(result)
+}
+
 // Each call takes one JSON request and answers with JSON.
 const call =
   (f: (request: never) => unknown) =>
@@ -13479,6 +13627,10 @@ const engine = {
   addCards: call(addCards),
   scoreScratch: call(scoreScratch),
   walletScore: call(walletScore),
+  dayOneScreen: call(dayOneScreen),
+  dayOneCredit: call(dayOneCredit),
+  dayOneOffer: call(dayOneOffer),
+  dayOneOfferSave: call(dayOneOfferSave),
   easyModeScreen: call(easyModeScreen),
   easyWallet: call(easyWallet),
   easyWidget: call(easyWidget),
