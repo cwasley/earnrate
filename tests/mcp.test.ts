@@ -15,6 +15,7 @@ import { loadWallet } from '../src/data/load.ts'
 import { feeCheckBasis, feeCheckView } from '../src/engine/fee-check.ts'
 import type { Recommendation } from '../src/engine/types.ts'
 import type { WalletSummary } from '../src/engine/wallet-summary.ts'
+import { makeInputs } from '../src/mcp/inputs.ts'
 import { PROMPTS } from '../src/mcp/prompts.ts'
 import type { WalletSaving } from '../src/mcp/server.ts'
 import type { Classifier } from '../src/merchants/classifier.ts'
@@ -80,6 +81,22 @@ describe('tools', () => {
       readOnlyHint: true,
       openWorldHint: false,
     })
+  })
+
+  test('onboard cruise resolution keeps the existing spending category choices', () => {
+    const existing = catalog.categories.filter((c) => c.id !== 'cruise_onboard')
+    const choices = existing
+      .filter(
+        (c) =>
+          c.mccs.length > 0 ||
+          !existing.some((child) => child.id.startsWith(`${c.id}.`)),
+      )
+      .map((c) => c.id)
+    const inputs = makeInputs(catalog)
+    expect(inputs.CatalogCategory.options).toContain('other')
+    expect(inputs.CatalogCategory.options).toEqual(choices)
+    expect(inputs.CategoryInput.unwrap().options).toEqual(choices)
+    expect(inputs.RecordCategoryInput.unwrap().options).toEqual(choices)
   })
 
   test("best_card_for_purchase's protections text says only what holds: a welcome bonus can take the pick, and a trade can earn more", async () => {

@@ -252,7 +252,7 @@ describe('cruise merchants', () => {
     '%s keeps the line without matching cruise bookings',
     (input, merchantId) => {
       expect(resolve(input)).toMatchObject({
-        category: 'other.cruise_onboard',
+        category: 'cruise_onboard',
         merchantId,
         likelyMcc: null,
         bookedVia: [],
@@ -333,7 +333,7 @@ describe('cruise merchants', () => {
     'Hertz onboard navigation',
     'https://www.silversea.com/onboard',
   ])('%s does not infer cruise spending', (input) => {
-    expect(resolve(input).category).not.toBe('other.cruise_onboard')
+    expect(resolve(input).category).not.toBe('cruise_onboard')
   })
 
   test.each([

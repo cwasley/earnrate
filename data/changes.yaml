@@ -44,7 +44,7 @@
       summary: Cruise answers explain that Chase excludes onboard cruise goods and services from its travel rewards category.
       source: https://www.chase.com/personal/credit-cards/rewards-category-faq
     - cause: addition
-      categories: [other.cruise_onboard]
+      categories: [cruise_onboard]
       summary: Explicit onboard cruise purchases use everyday spending rates where a card has no merchant-specific rate.
       source: https://www.chase.com/personal/credit-cards/rewards-category-faq
     - cause: quote

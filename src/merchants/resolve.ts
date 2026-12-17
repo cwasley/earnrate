@@ -437,7 +437,7 @@ export function resolveMerchant(
   return resolveQuery(catalog, normalizeMerchantName(input), input, channel)
 }
 
-const ONBOARD_CRUISE = 'other.cruise_onboard'
+const ONBOARD_CRUISE = 'cruise_onboard'
 const ONBOARD_WORD = /(?:^|[\s(])on(?:[-\s]+)?board(?=$|[\s),.!?])/i
 const BARE_BOOKING = /^(?:booking|reservation|sailing)s?$/
 const CRUISE_BOOKING =

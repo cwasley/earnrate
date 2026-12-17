@@ -430,7 +430,7 @@
   name: Everything else
   preposition: on
   aliases: [everything, everything else, other]
-- id: other.cruise_onboard
+- id: cruise_onboard
   page: travel.cruise
   name: Onboard cruise purchases
   aliases:
