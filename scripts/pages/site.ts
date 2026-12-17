@@ -93,12 +93,12 @@ export const costHtml = (html: string, cost: boolean) =>
 export const yearFigureHtml = (n: number) =>
   costHtml(esc(yearFigure(n)), Math.round(n) < 0)
 
-// The home page's call to action, beside the wordmark (which links home):
-// the iPhone app on a phone-width screen, AI apps on a wider one. pages.css
-// picks one by width alone.
+// The header's calls to action, beside the wordmark (which links home): the
+// iPhone app at every width, and AI apps as a plain link beside it on a
+// wider screen. pages.css picks by width alone.
 export const PHONE_CTA = 'Get the iPhone app'
-export const WIDE_CTA = 'Use it in AI apps'
-const APP_NAV = `<nav class="app-nav" aria-label="earnrate apps"><a class="header-cta cta-phone" href="${APP_STORE_URL}">${PHONE_CTA}</a><a class="header-cta cta-wide" href="/#claude">${WIDE_CTA}</a></nav>`
+export const AI_LINK = 'AI apps'
+const APP_NAV = `<nav class="app-nav" aria-label="earnrate apps"><a class="nav-link" href="/#claude">${AI_LINK}</a><a class="header-cta" href="${APP_STORE_URL}">${PHONE_CTA}</a></nav>`
 
 // The stylesheet link, after the page-to-page fade's opt-in. Chromium can
 // decide on the fade at a page's first inline script, before /pages.css has
@@ -292,7 +292,7 @@ ${page.noindex ? '    <meta name="robots" content="noindex, follow" />\n' : ''} 
       ${page.crumbs.length > 0 ? crumbsHtml(page.crumbs) : ''}
 ${page.body}
       <aside class="next" aria-label="Use it with your own cards">
-        <p class="actions"><a class="button" href="/#wallet">Add my cards</a><a class="button quiet" href="/#claude">Ask in Claude or ChatGPT</a></p>
+        <p class="actions"><a class="button" href="${APP_STORE_URL}">${PHONE_CTA}</a><a class="button quiet" href="/#wallet">Add my cards</a><a class="button quiet" href="/#claude">Ask in Claude or ChatGPT</a></p>
         <p class="muted">Rates from each bank's terms, card data ${esc(context.dataVersion)}. Rates change; check before you apply. <a href="/support">Wrong rate?</a></p>
       </aside>
       ${siteFooter()}

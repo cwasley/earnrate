@@ -143,6 +143,29 @@
         background: var(--accent);
         color: var(--surface);
       }
+      /* AI apps sits beside the iPhone app only where there's room. */
+      .app-nav {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        white-space: nowrap;
+      }
+      .nav-link {
+        display: none;
+        color: var(--accent);
+        font-size: 14.5px;
+        font-weight: 600;
+        text-decoration: none;
+      }
+      .nav-link:hover {
+        text-decoration: underline;
+        text-underline-offset: 3px;
+      }
+      @media (min-width: 640px) {
+        .nav-link {
+          display: inline;
+        }
+      }
       .copyable {
         position: relative;
       }
@@ -555,6 +578,7 @@
         padding: 16px;
         margin-top: 10px;
       }
+      #tab-iphone:checked ~ .tablist [for='tab-iphone'],
       #tab-claude:checked ~ .tablist [for='tab-claude'],
       #tab-chatgpt:checked ~ .tablist [for='tab-chatgpt'],
       #tab-code:checked ~ .tablist [for='tab-code'],
@@ -564,6 +588,7 @@
         color: var(--text);
         box-shadow: 0 1px 2px rgb(0 0 0 / 0.08);
       }
+      #tab-iphone:checked ~ .where-iphone,
       #tab-claude:checked ~ .where-claude,
       #tab-chatgpt:checked ~ .where-chatgpt,
       #tab-code:checked ~ .where-code,
@@ -593,6 +618,42 @@
         color: var(--muted);
         font-size: 14.5px;
         margin: 12px 0 0;
+      }
+      .iphone-get {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 24px;
+      }
+      .iphone-get p {
+        margin: 0 0 14px;
+        max-width: 25em;
+      }
+      .store-link {
+        display: inline-block;
+        line-height: 0;
+      }
+      /* The QR code only where the visitor is likely on a computer. */
+      .qr {
+        display: none;
+        flex: none;
+        margin: 0;
+        text-align: center;
+      }
+      .qr img {
+        display: block;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+      }
+      .qr figcaption {
+        margin-top: 6px;
+        font-size: 13px;
+        color: var(--muted);
+      }
+      @media (min-width: 640px) {
+        .qr {
+          display: block;
+        }
       }
 
       /* Questions */
@@ -761,9 +822,17 @@
               /></svg
             >earnrate</a
           >
-          <a class="header-cta" href="#claude" data-count="cta-claude"
-            >Use it in AI apps</a
-          >
+          <nav class="app-nav" aria-label="earnrate apps">
+            <a class="nav-link" href="#claude" data-count="cta-claude"
+              >AI apps</a
+            >
+            <a
+              class="header-cta"
+              href="https://apps.apple.com/app/id6837844691"
+              data-count="app-store"
+              >Get the iPhone app</a
+            >
+          </nav>
         </div>
         <h1>Which credit card should I use?</h1>
         <p class="lede">
@@ -1332,14 +1401,16 @@
       </section>
 
       <section id="claude">
-        <h2>Use it in Claude, ChatGPT or on your computer</h2>
+        <h2>Use it on your iPhone, in Claude or ChatGPT</h2>
         <div class="where">
-          <input type="radio" name="where" id="tab-claude" checked />
+          <input type="radio" name="where" id="tab-iphone" checked />
+          <input type="radio" name="where" id="tab-claude" />
           <input type="radio" name="where" id="tab-chatgpt" />
           <input type="radio" name="where" id="tab-code" />
           <input type="radio" name="where" id="tab-desktop" />
           <input type="radio" name="where" id="tab-cli" />
           <div class="tablist">
+            <label for="tab-iphone">iPhone</label>
             <label for="tab-claude">Claude</label>
             <label for="tab-chatgpt" data-count="setup-chatgpt">ChatGPT</label>
             <label for="tab-code" data-count="setup-code">Claude Code</label>
@@ -1347,6 +1418,40 @@
               >Desktop app</label
             >
             <label for="tab-cli" data-count="setup-cli">Terminal</label>
+          </div>
+          <div class="where-panel where-iphone">
+            <div class="iphone-get">
+              <div>
+                <p>
+                  Widgets, Siri, and a nudge with the right card when you walk
+                  into a store.
+                </p>
+                <a
+                  class="store-link"
+                  href="https://apps.apple.com/app/id6837844691"
+                  data-count="app-store"
+                  ><picture
+                    ><source
+                      srcset="/app-store-badge-white.svg"
+                      media="(prefers-color-scheme: dark)" />
+                    <img
+                      src="/app-store-badge.svg"
+                      alt="Download on the App Store"
+                      width="120"
+                      height="40" /></picture
+                ></a>
+              </div>
+              <figure class="qr">
+                <img
+                  src="/app-store-qr.svg"
+                  alt="QR code for earnrate on the App Store"
+                  width="116"
+                  height="116"
+                  loading="lazy"
+                />
+                <figcaption>Scan with your iPhone</figcaption>
+              </figure>
+            </div>
           </div>
           <div class="where-panel where-claude">
             <ol class="steps">

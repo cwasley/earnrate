@@ -1436,13 +1436,14 @@ p[data-tone='site'] {
 
 .credit-picks-all {
   display: flex;
-  gap: 6px;
+  gap: 8px;
   margin-left: auto;
 }
 
 .app .credit-pill {
   min-width: 52px;
-  padding: 4px 12px;
+  min-height: 44px;
+  padding: 0 16px;
   border: 1px solid var(--line);
   border-radius: 999px;
   background: var(--surface);
@@ -1457,6 +1458,7 @@ p[data-tone='site'] {
    nothing moves when it shows. */
 .app .credit-pill.credit-done {
   min-width: 0;
+  padding: 0 10px;
   border-color: transparent;
   background: none;
   color: var(--accent);
@@ -1796,7 +1798,6 @@ button:disabled:active {
     .remove,
     .sheet-icon,
     .todo-go,
-    .app .credit-pill,
     .credit-picks .credit-more
   ) {
     position: relative;
@@ -1811,7 +1812,6 @@ button:disabled:active {
     .sheet-icon,
     .search-box .clear,
     .todo-go,
-    .app .credit-pill,
     .credit-picks .credit-more
   )::after {
     content: '';
