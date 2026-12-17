@@ -559,9 +559,10 @@ struct BillRequest: Equatable {
     var screenshotBrief: Brief?
     var screenshotSpending = false
 
-    // `who-pays:<share|code|details|keep|friend|same|empty|invalid|partner|link|bad-link>[:<purchase>[:<amount>[:<friend's name>]]]`.
-    // `share` is the sheet as Plans opens it (`code` with the code shown,
-    // `details` with Partner's cards open); `keep` opens Keep's review;
+    // `who-pays:<plans|share|code|details|keep|friend|same|empty|invalid|partner|link|bad-link>[:<purchase>[:<amount>[:<friend's name>]]]`.
+    // `plans` is the sheet as Plans opens it; `share` starts on sharing
+    // (`code` with the code shown, `details` with Partner's cards open);
+    // `keep` opens Keep's review;
     // `empty` is the sheet with nobody's cards yet; `link` previews a link's
     // two cards and `bad-link` one that can't be read.
     private func openWhoPays(_ detail: String?) {
@@ -569,6 +570,7 @@ struct BillRequest: Equatable {
         let held = walletCards.map(\.id)
         var guest: WhoPaysGuest
         switch parts.first ?? "" {
+        case "plans": guest = .opening(partner: partner.cards)
         case "share": guest = WhoPaysGuest(cards: [], share: true)
         case "code": guest = WhoPaysGuest(cards: [], share: true, showCode: true)
         case "details": guest = WhoPaysGuest(cards: [], share: true, details: true)
@@ -1768,9 +1770,9 @@ struct BillRequest: Equatable {
         return true
     }
 
-    // Plans' Who pays?: sharing this phone's cards first.
+    // Plans' Who pays?: the kept partner's comparison, or sharing.
     func openWhoPays() {
-        incoming = .whoPays(WhoPaysGuest(cards: [], share: true))
+        incoming = .whoPays(.opening(partner: partner.cards))
     }
 
     // The one URL the code and Send link both carry, for the cards ticked.

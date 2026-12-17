@@ -327,6 +327,20 @@ precondition(guest.resolved(partner: ["replacement"]).cards == ["replacement"])
 let forgotten = guest.resolved(partner: nil)
 precondition(forgotten.role == .guest && forgotten.cards.isEmpty)
 
+let returning = WhoPaysGuest.opening(partner: ["savor", "quicksilver"])
+precondition(returning.role == .saved && !returning.share && returning.cards == ["savor", "quicksilver"])
+for nobody in [WhoPaysGuest.opening(partner: nil), WhoPaysGuest.opening(partner: [])] {
+    precondition(nobody.share && nobody.role == .guest && nobody.cards.isEmpty)
+}
+var sharing = WhoPaysGuest(cards: [], share: true)
+sharing.name = "Alex"
+let switched = sharing.withPartner(["savor"])
+precondition(switched.role == .saved && !switched.share && switched.name == nil && switched.cards == ["savor"])
+var named = WhoPaysGuest(cards: ["savor"])
+named.name = "Alex"
+let someone = named.withSomeone(["quicksilver"])
+precondition(someone.role == .guest && someone.name == nil && someone.cards == ["quicksilver"])
+
 func orNull(_ value: Any?) -> Any { value ?? NSNull() }
 
 let context = JSContext()!
@@ -538,6 +552,71 @@ test('the sheet’s words name the kept partner and this sheet’s friend', () =
     outdated:
       'James’s cards need an update. Update earnrate, scan a new code or forget them.',
   })
+})
+
+test('Plans opens on the kept partner, and their row on sharing opens that comparison', () => {
+  const swift = (file: string) =>
+    readFileSync(path.join(ROOT, 'ios/earnrate/earnrate', file), 'utf8')
+  expect(swift('AppModel.swift')).toMatch(
+    /func openWhoPays\(\) \{\s+incoming = \.whoPays\(\.opening\(partner: partner\.cards\)\)/,
+  )
+  const view = swift('WhoPaysView.swift')
+  expect(view).toContain('openPartner: openPartner)')
+  expect(view).toMatch(
+    /private func openPartner\(\) \{[^}]+\}\s+sharing = false\s+draft = draft\.withPartner\(cards\)/,
+  )
+  expect(view).toMatch(
+    /partnerLink\(text\) \{ showingPartner = true \}\s+Button \{ picking = \.someone \}/,
+  )
+  expect(whoPaysScreen().someoneElse).toBe('Someone else')
+})
+
+test('picking their cards from sharing during a partner comparison starts a fresh list', () => {
+  const view = readFileSync(
+    path.join(ROOT, 'ios/earnrate/earnrate/WhoPaysView.swift'),
+    'utf8',
+  )
+  expect(view).toMatch(
+    /openPartner: openPartner\) \{\s+sharing = false\s+picking = guest\.role == \.saved \? \.someone : \.theirs\s+\}/,
+  )
+})
+
+test("confirming Someone else's cards clears the last friend's name", () => {
+  const view = readFileSync(
+    path.join(ROOT, 'ios/earnrate/earnrate/WhoPaysView.swift'),
+    'utf8',
+  )
+  expect(view).toMatch(
+    /case \.someone:\s+friendName = ""\s+draft = draft\.withSomeone\(ids\)/,
+  )
+})
+
+test('sharing opened from a comparison has Back to it', () => {
+  const view = readFileSync(
+    path.join(ROOT, 'ios/earnrate/earnrate/WhoPaysView.swift'),
+    'utf8',
+  )
+  expect(whoPaysScreen().back).toBe('Back')
+  expect(view).toMatch(
+    /Button \{\s+sharing = true\s+sharedFromComparison = true\s+\}/,
+  )
+  expect(view).toMatch(
+    /if let text, sharing, sharedFromComparison \{\s+ToolbarItem\(placement: \.topBarLeading\) \{\s+Button\(text\.back\) \{ sharing = false \}/,
+  )
+})
+
+test('picking their cards here comes before sharing your own', () => {
+  const share = readFileSync(
+    path.join(ROOT, 'ios/earnrate/earnrate/WhoPaysShare.swift'),
+    'utf8',
+  )
+  const body = share.slice(share.indexOf('var body: some View'))
+  const pick = body.indexOf('Button(action: pickTheirs)')
+  expect(pick).toBeGreaterThan(-1)
+  expect(pick).toBeLessThan(body.indexOf('Button(action: openPartner)'))
+  expect(body.indexOf('Button(action: openPartner)')).toBeLessThan(
+    body.indexOf('Text(words.title)'),
+  )
 })
 
 test('a name never goes into a shared link', () => {
