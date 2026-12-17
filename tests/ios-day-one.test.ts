@@ -980,6 +980,41 @@ describe('only terms the issuer or the person gave', () => {
       ).toContain(note)
   })
 
+  test("an offer whose issuer note gives a window in days states only the issuer's window", () => {
+    const id = 'barclays-jetblue-plus'
+    const july = '2026-07-01'
+    const note = catalog.cards.find((c) => c.id === id)?.welcome_offer?.note
+    if (!note) throw new Error('no note')
+    for (const preview of [false, true]) {
+      const text = section(
+        dayOneOffer(
+          catalog,
+          wallet(id, { opened: july }),
+          { id, today: july, opened: july, spending, preview },
+          cardOf,
+        ),
+        'Offer',
+      )
+      expect(text).toContain(note)
+      expect(text).toContain('$1,000 in eligible purchases.')
+      expect(text).not.toMatch(/\d+ months?\b/)
+    }
+    for (const card of catalog.cards) {
+      const o = card.welcome_offer
+      if (
+        !o?.note ||
+        o.spend === 0 ||
+        !/\b(?:within|window is) \d+ days\b/i.test(o.note)
+      )
+        continue
+      const text = section(offerFor(card.id, null, { preview: true }), 'Offer')
+      expect([card.id, text]).not.toEqual([
+        card.id,
+        expect.stringMatching(/in eligible purchases in \d+ months?\./),
+      ])
+    }
+  })
+
   test('a listed credit set up with someone other than the issuer never names the issuer', () => {
     for (const id of [
       'chase-ihg-one-rewards-premier',

@@ -594,6 +594,10 @@ const termsText = (
 const oneReward = (card: Card, offer: NonNullable<Card['welcome_offer']>) =>
   !offer.varies && (offer.points !== undefined || card.currency === 'cash')
 
+// A window in days is the issuer's exact one; `months` only rounds it, so
+// stating both would give two deadlines.
+const DAY_WINDOW = /\b(?:within|first) \d+ days\b|\bwindow is \d+ days\b/i
+
 function draftOf(
   card: Card,
   held: WalletCard | undefined,
@@ -832,7 +836,7 @@ export function dayOneOffer<L>(
   const offerSection = !offer
     ? DAY_ONE_OFFER.noPublished
     : offer.spend > 0
-      ? `${issuer} lists ${lowerFirst(rewardText(catalog, card, offer, offer.varies === true))} for ${money(offer.spend)} in eligible purchases in ${monthsWord(offer.months)}.${offer.varies ? ' Your offer may be lower, or you may have no offer.' : ''}${conditions}`
+      ? `${issuer} lists ${lowerFirst(rewardText(catalog, card, offer, offer.varies === true))} for ${money(offer.spend)} in eligible purchases${offer.note && DAY_WINDOW.test(offer.note) ? '' : ` in ${monthsWord(offer.months)}`}.${offer.varies ? ' Your offer may be lower, or you may have no offer.' : ''}${conditions}`
       : `${issuer} lists ${lowerFirst(rewardText(catalog, card, offer, offer.varies === true))} ${NO_MINIMUM}.${conditions}`
   // Terms filled in from the public offer are never the person's own.
   const entered =
