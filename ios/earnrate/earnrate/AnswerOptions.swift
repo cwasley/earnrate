@@ -187,12 +187,14 @@ struct RecordSheet: View {
         return Self.displayReceipt(receipt, in: ApplePayLog.shared)
     }
 
-    static func displayReceipt(_ receipt: PurchaseEntry, in log: ApplePayLog) -> PurchaseEntry {
+    static func displayReceipt(_ receipt: PurchaseEntry, in log: ApplePayLog) -> PurchaseEntry? {
+        guard receipt.state == .needsMatch else { return receipt }
         if let reviewed = log.reviewedReceipt(receipt) { return reviewed }
-        guard receipt.state == .needsMatch, receipt.spending?.source == .manual, let revision = receipt.revision,
-              let current = log.entries.first(where: { $0.id == receipt.id }), current.state == .undone,
-              log.canEdit(current), current.reviewedRevision == revision || current.pairedRevisions?.contains(revision) == true
-        else { return receipt }
+        guard receipt.spending?.source == .manual, let revision = receipt.revision,
+              let current = log.entries.first(where: { $0.id == receipt.id }), log.canEdit(current) else { return nil }
+        if current.state == .needsMatch, current.revision == revision { return current }
+        guard current.state == .undone,
+              current.reviewedRevision == revision || current.pairedRevisions?.contains(revision) == true else { return nil }
         return current
     }
 
@@ -260,6 +262,13 @@ struct RecordSheet: View {
                         }
                     }
                     .surfaceRows()
+                } else if receipt != nil {
+                    Section {
+                        Label("Updated in Purchases", systemImage: "info.circle")
+                            .font(.subheadline)
+                        NavigationLink("Purchases") { PurchaseLogView() }
+                    }
+                    .surfaceRows()
                 } else {
                     Section {
                         LabeledContent(ask.amountLabel) {
@@ -282,15 +291,15 @@ struct RecordSheet: View {
                             .foregroundStyle(Color.caution)
                     }
                     .surfaceRows()
-                    .gapOnPixel(headed: false, recorded == nil)
+                    .gapOnPixel(headed: false, receipt == nil)
                 }
             }
             .scrollContentBackground(.hidden)
             .navigationTitle(ask.title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                if let recorded {
-                    if recorded.canUndo && !undoneHere {
+                if receipt != nil {
+                    if let recorded, recorded.canUndo && !undoneHere {
                         ToolbarItem(placement: .cancellationAction) {
                             Button(ask.undo) { Task { await undo(recorded) } }
                                 .disabled(working)
@@ -314,7 +323,7 @@ struct RecordSheet: View {
         // At the accessibility sizes the sentence needs the whole height.
         .presentationDetents(size.isAccessibilitySize ? [.large] : [.medium, .large])
         .presentationBackground(Color.canvas)
-        .sensoryFeedback(.success, trigger: recorded != nil)
+        .sensoryFeedback(.success, trigger: receipt != nil)
         .onAppear {
             if let given = Self.initialAmountText(ask.amount) {
                 text = given

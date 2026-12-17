@@ -862,15 +862,18 @@ enum SpendStoreChecks {
                 try await phone.restore(writer, equal: true)
                 await log.process()
                 precondition(log.reviewedReceipt(pending) == nil)
+                precondition(RecordSheet.displayReceipt(pending, in: log) == nil)
                 try await rejects(.conflict) { try await log.undo(resolved) }
                 continue
             }
             try await log.undo(resolved)
             await log.process()
             precondition(log.reviewedReceipt(pending) == nil)
-            let displayed = RecordSheet.displayReceipt(pending, in: log)
+            guard let displayed = RecordSheet.displayReceipt(pending, in: log) else { throw SpendFailure.conflict }
             precondition(displayed.state == .undone && !displayed.canUndo)
             try await rejects(.conflict) { try await log.undo(resolved) }
+            try await log.count(displayed, on: "apple-card")
+            precondition(RecordSheet.displayReceipt(pending, in: log) == nil)
         }
     }
 
