@@ -9,6 +9,9 @@ struct EasyModeView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @State private var result: EasyResult?
+    // The key `result` was worked out for. Until it matches again, the old
+    // estimate stays on screen but its details and Turn on wait.
+    @State private var resultKey: String?
     @State private var failure: String?
     @State private var progress: (done: Int, total: Int)?
     @State private var actionFailure: String?
@@ -65,6 +68,7 @@ struct EasyModeView: View {
 
     private func load() async {
         progress = nil
+        let asked = key
         let accepted = model.easy.choice?.mapping
         do {
             let next = try await model.easyModeScreen(accepted: accepted) { done, total in
@@ -77,6 +81,7 @@ struct EasyModeView: View {
                 return
             }
             result = next
+            resultKey = asked
             failure = nil
         } catch is CancellationError {
         } catch EasyFailure.changed {
@@ -89,6 +94,8 @@ struct EasyModeView: View {
     }
 
     private var savedMapping: EasyMapping? { model.easy.choice?.mapping }
+
+    private var current: Bool { resultKey == key }
 
     private func screen(_ plan: EasyPlan, from stamp: EasyStamp) -> some View {
         let isOn = savedMapping == plan.mapping
@@ -137,6 +144,7 @@ struct EasyModeView: View {
             Section {
                 NavigationLink(plan.spendingTitle, value: Route.mySpending)
                 NavigationLink(plan.detailsTitle, value: Route.easyDetails(plan.details))
+                    .disabled(!current)
             }
             .surfaceRows()
             actions(plan, isOn: isOn, stamp: stamp)
@@ -159,6 +167,7 @@ struct EasyModeView: View {
             if let alternative = plan.alternative {
                 Section {
                     Button(alternative.action) { save(alternative.mapping, stamp) }
+                        .disabled(!current)
                 } footer: {
                     Text(alternative.text).foregroundStyle(Color.inkSecondary)
                 }
@@ -171,6 +180,8 @@ struct EasyModeView: View {
                     .buttonStyle(AccentButtonStyle())
                     .frame(maxWidth: .infinity)
                     .listRowBackground(Color.clear)
+                    .disabled(!current)
+                    .opacity(current ? 1 : 0.5)
             } footer: {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(plan.privacy).foregroundStyle(Color.inkSecondary)
