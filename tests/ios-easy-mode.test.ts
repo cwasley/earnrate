@@ -699,4 +699,21 @@ describe('My wallet’s Easy mode row and sheet', () => {
       expect(easyWallet({ wallet: two, accepted: given }).row.on).toBe(false)
     expect(easyWallet({ wallet: undefined, accepted }).row.on).toBe(false)
   })
+
+  test('reads rules on a card no longer held as off', () => {
+    for (const cards of [
+      [{ id: 'citi-double-cash' }, { id: 'chase-sapphire-preferred' }],
+      [{ id: 'amex-gold' }, { id: 'chase-sapphire-preferred' }],
+    ]) {
+      const wallet = { version: 1, cards }
+      expect(easyWallet({ wallet, accepted })).toMatchObject({
+        row: { on: false },
+        sheet: null,
+      })
+      expect(bridge({ wallet, today: '2026-12-17', accepted })).toMatchObject({
+        kind: 'unavailable',
+        code: 'missing-card',
+      })
+    }
+  })
 })

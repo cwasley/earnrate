@@ -13218,8 +13218,8 @@ export function easyModeScreen(request: {
 }
 
 // My wallet's Easy mode row and, with rules on, the sheet's two rules in
-// place of its rows. Names from the catalog alone: the saved rules are
-// checked against the wallet elsewhere (`easyModeScreen`).
+// place of its rows. Rules on a card no longer held read as off here at
+// once; the rest of the check against the wallet is `easyModeScreen`'s.
 export type EasyWallet = {
   row: {
     title: string
@@ -13256,10 +13256,19 @@ export function easyWallet(request: {
 }): EasyWallet {
   const c = loaded()
   const raw = request.wallet as { cards?: unknown } | null | undefined
-  const held = Array.isArray(raw?.cards) ? raw.cards.length : 0
+  const cards: unknown[] = Array.isArray(raw?.cards) ? raw.cards : []
+  const held = cards.length
+  const holding = new Set(
+    cards.map((card) => (card as { id?: unknown } | null)?.id),
+  )
   const parsed = easyMappingOf(request.accepted)
   const mapping =
-    parsed && held > 0 && cardsById(c).has(parsed.defaultId) ? parsed : null
+    parsed &&
+    cardsById(c).has(parsed.defaultId) &&
+    holding.has(parsed.defaultId) &&
+    (!parsed.exception || holding.has(parsed.exception.cardId))
+      ? parsed
+      : null
   if (mapping === null) {
     const subtitle =
       held === 0
