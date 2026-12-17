@@ -8,7 +8,8 @@
           { "/": "/cards/?*", "comment": "a card's page" },
           { "/": "/compare/?*", "comment": "two cards compared" },
           { "/": "/sheet", "#": "s=*", "comment": "a cheat sheet someone sent" },
-          { "/": "/move", "comment": "cards moved from earnrate.dev" }
+          { "/": "/move", "comment": "cards moved from earnrate.dev" },
+          { "/": "/who-pays", "#": "p=*", "comment": "cards someone shared for Who pays?" }
         ]
       }
     ]

@@ -7,6 +7,7 @@ import { CardArt } from '../app/CardArt.tsx'
 import { SheetSaveImage, WalletPass } from '../app/CheatSheetParts.tsx'
 import { rowReturnText, sheetNote, shortName } from '../app/format.ts'
 import { Logo } from '../app/Logo.tsx'
+import { sheetPictureSubtitle } from '../app/sheet-picture-text.ts'
 import { track } from '../app/track.ts'
 import {
   RAN_OUT,
@@ -69,7 +70,7 @@ function Sent({ link }: { link: SheetLink }) {
           <div>
             <span class="sheet-brand">earnrate</span>
             <h1 id="sheet-title">Card cheat sheet</h1>
-            <p>{sheet.quarter} · the card to use for each purchase</p>
+            <p>{sheetPictureSubtitle(sheet.quarter)}</p>
           </div>
           <div class="sheet-tools">
             <SheetSaveImage sheet={sheet} />

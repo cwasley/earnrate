@@ -37,7 +37,7 @@ import WidgetKit
 }
 
 enum Route: Hashable {
-    case answer(String)
+    case answer(String, personal: Bool = false)
     case here
     case place(String, kind: String?, from: String? = nil, at: Spot? = nil) // a place Card for here found, or a watched one
     case card(String)
@@ -175,7 +175,7 @@ extension View {
         // for Groceries); the id makes it a new screen that loads its own.
         navigationDestination(for: Route.self) { route in
             switch route {
-            case .answer(let asked): AnswerScreen(query: asked).id(asked)
+            case .answer(let asked, let personal): AnswerScreen(query: asked, personal: personal).id(route)
             case .here: HereScreen()
             case .place(let name, let kind, let from, let at): AnswerScreen(query: name, kind: kind, kindFrom: from, whole: true, at: at).id("\(name)|\(kind ?? "")")
             case .card(let id): CardPageView(id: id).id(id)

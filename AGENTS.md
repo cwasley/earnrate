@@ -15,6 +15,7 @@ You are a worker here, not the orchestrator. Your global instructions (`~/.codex
 - Prettier enforces no semicolons, single quotes, 2-space indent and a trailing newline. Use yarn, never npm. American English everywhere.
 - Comments only for a constraint the code can't express (an invariant, a workaround's reason), 1 to 4 lines. No comments narrating what code does or its history, no ticket numbers in code, and no comments in tests explaining production code.
 - Web UI is mobile-first.
+- Wording changes: consistency fixes (one name for one thing everywhere), shortening and removing duplicates are fine. Never make text longer or read more generated (stock phrases, added explanation), even when an audit or plan proposes it. When unsure, keep the shorter wording.
 
 ## How you work
 

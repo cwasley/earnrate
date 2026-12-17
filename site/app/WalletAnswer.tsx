@@ -115,7 +115,7 @@ export function Assumes({ lines: all }: { lines: string[] }) {
   if (lines.length === 0) return null
   return (
     <details class="how assumes">
-      <summary>What this assumes</summary>
+      <summary>How this is worked out</summary>
       <ul class="assumptions">
         {lines.map((a) => (
           <li key={a}>{a}</li>

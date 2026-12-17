@@ -1,4 +1,4 @@
-import { longDate } from '../../src/engine/text.ts'
+import { longDate, SHEET_SCOPE } from '../../src/engine/text.ts'
 
 // The words on a cheat sheet's picture, shared by the site's canvas drawing
 // and the iPhone app's. Only the sheet itself: no store, amount or name of
@@ -7,7 +7,7 @@ import { longDate } from '../../src/engine/text.ts'
 export const SHEET_PICTURE_TITLE = 'My card cheat sheet'
 
 export const sheetPictureSubtitle = (quarter: string) =>
-  `${quarter} · the card to use for each purchase`
+  `${quarter} · ${SHEET_SCOPE}`
 
 // A purchase none of the cards earn on, such as Costco without a Visa.
 export const NO_CARD_OF_YOURS = 'None of your cards'

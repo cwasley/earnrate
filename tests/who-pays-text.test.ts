@@ -157,7 +157,7 @@ test('note-only and guessed answers keep the right kind of confidence', () => {
 
 test('cap reversal and a different card at the floor stay conditional', () => {
   const { view } = compare('Kroger', [active], [blue])
-  expect(view.headline).toBe('Check the cap')
+  expect(view.headline).toBe('Depends on the cap')
   expect(view.rows[1]?.figure).toBe('Up to $4.80')
   expect(view.spoken).toContain('$0.80')
   expect(view.spoken).toContain('Friend')

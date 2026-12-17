@@ -42,7 +42,7 @@ export function comparePhonePurchase(
   request: PhoneWhoPaysRequest,
   bill: WhoPaysBill,
 ) {
-  const { local, other, repairWallet, needsCategory, view, every } =
+  const { local, other, repairWallet, needsCategory, view, every, picks } =
     whoPaysAnswer(catalog, bill, {
       local: request.localCards ?? request.wallet ?? null,
       other: request.otherCards ?? [],
@@ -54,6 +54,7 @@ export function comparePhonePurchase(
     repairWallet,
     needsCategory,
     view,
+    picks,
     every,
     error: local === 'invalid-bill' ? ('invalid-bill' as const) : null,
   }

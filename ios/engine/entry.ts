@@ -566,7 +566,7 @@ import {
   type PhonePurchaseRequest,
   type PhoneWhoPaysRequest,
 } from './who-pays.ts'
-import { decodeWhoPays } from '../../src/engine/who-pays-link.ts'
+import { decodeWhoPays, encodeWhoPays } from '../../src/engine/who-pays-link.ts'
 import { APP_STORE_URL } from '../../site/app-store.ts'
 import {
   cardProtections,
@@ -1320,7 +1320,7 @@ function protectionList(
   return [lead, ...lines]
 }
 
-const ASSUMES_TITLE = 'What this assumes'
+const ASSUMES_TITLE = 'How this is worked out'
 const MEMBERS_TITLE = 'With a membership'
 
 const AMOUNT_ASK = {
@@ -2367,6 +2367,76 @@ export function whoPaysScreen() {
       cancel: 'Cancel',
       clear: 'Clear',
     },
+    share: {
+      title: 'Share your cards',
+      note: 'Choose the cards your friend can compare.',
+      cards: 'Cards to share',
+      warning:
+        'Anyone with the link or code can see these card names. No spending is shared. No account needed.',
+      showCode: 'Show code',
+      sendLink: 'Send link',
+      scan: 'Scan with the Camera app',
+      code: 'Code for the Camera app. It opens these card names in Who pays?',
+    },
+    partner: {
+      keep: 'Keep as partner',
+      keepNote:
+        'Future store answers use both sets of cards on this iPhone. Nothing is sent back.',
+      replaceTitle: "Replace Partner's cards?",
+      now: 'Now',
+      next: 'New',
+      replace: 'Replace',
+      cancel: 'Cancel',
+      saved: "Saved on this iPhone. Updates aren't automatic.",
+      forget: 'Forget',
+      forgetAsk: "Forget Partner's cards?",
+      forgetNote: 'Answers go back to your cards.',
+      failed: "Couldn't save Partner's cards",
+      locked: "Unlock this iPhone to use Partner's cards.",
+      unread: "Couldn't open Partner's cards",
+      outdated:
+        "Partner's cards need an update. Update earnrate, scan a new code or forget them.",
+    },
+    both: 'Both',
+  }
+}
+
+const WHO_PAYS_URL = 'https://earnrate.dev/who-pays#'
+
+// The link and code for the cards picked to share: one URL for both, made
+// of product codes only. Nothing about the person goes in it.
+export function whoPaysShare(request: { ids: readonly string[] }) {
+  const encoded = encodeWhoPays(loaded(), request.ids)
+  if (encoded.ok) return { url: WHO_PAYS_URL + encoded.fragment, problem: null }
+  return {
+    url: null,
+    problem: encoded.reason === 'too-many' ? 'Choose up to 40 cards.' : null,
+  }
+}
+
+// A kept partner's products, checked again against this card data: every
+// one known, or the whole list set aside until it's updated, replaced or
+// forgotten. `saved` is the day it was kept.
+export function whoPaysPartner(request: {
+  ids: readonly string[]
+  saved: string
+  today?: string
+}) {
+  const c = loaded()
+  const known = new Set(c.cards.map((card) => card.id))
+  const ok =
+    request.ids.length > 0 &&
+    new Set(request.ids).size === request.ids.length &&
+    request.ids.every((id) => known.has(id))
+  if (!ok) return { ok: false as const, cards: null, saved: null }
+  const today = request.today ?? localToday()
+  return {
+    ok: true as const,
+    cards: request.ids.map((id) => cardRow(id, new Set())),
+    saved:
+      request.saved === today
+        ? 'Saved today'
+        : `Saved ${shortDate(request.saved)}`,
   }
 }
 
@@ -2413,9 +2483,16 @@ export function whoPaysForPurchase(request: PhoneWhoPaysRequest) {
     merchant: prepared.resolved,
     travelSites: prepared.travelSites,
   }
-  const result = comparePhonePurchase(c, request, bill)
+  const { picks, ...result } = comparePhonePurchase(c, request, bill)
   return {
     ...result,
+    view: result.view && {
+      ...result.view,
+      rows: result.view.rows.map((row) => {
+        const id = row.owner === 'You' ? picks.local : picks.other
+        return { ...row, art: id === null ? null : artOf(id) }
+      }),
+    },
     every: result.every
       ? preparedAnswer(
           c,
@@ -4171,7 +4248,7 @@ export function walletWorth(request: {
     return {
       value: net,
       label: 'Your cards, a year after fees',
-      title: 'What this assumes',
+      title: 'How this is worked out',
       assumes: [
         basis,
         fees > 0
@@ -4199,7 +4276,7 @@ export function walletWorth(request: {
       label: answered
         ? 'A year if you use the rest of your credits'
         : "A year if you use your cards' credits",
-      title: 'What this assumes',
+      title: 'How this is worked out',
       assumes: [
         basis,
         `${rewards}, less ${wholeDollars(fees)} in fees.`,
@@ -4214,7 +4291,7 @@ export function walletWorth(request: {
   return {
     value: wholeDollars(earned),
     label: `A year in rewards, before ${wholeDollars(fees)} in fees`,
-    title: 'What this assumes',
+    title: 'How this is worked out',
     assumes: [
       basis,
       breakdown,
@@ -7097,7 +7174,7 @@ function abroadName(
 // this phone, which has no To do row.
 
 export type PlanTile = {
-  id: 'trip' | 'phone' | 'rental' | 'bills'
+  id: 'who-pays' | 'trip' | 'phone' | 'rental' | 'bills'
   title: string
   // A saved trip ("Japan · in 10 days"), else the person's own card for it
   // ("None of yours" for a protection none of them has). Null with no
@@ -7109,6 +7186,7 @@ export type PlanTile = {
 
 const PLANS = {
   title: 'Plans',
+  whoPays: 'Who pays?',
   trip: SITUATIONS.abroad,
   phone: SITUATIONS.phone,
   rental: SITUATIONS.rental,
@@ -7148,6 +7226,7 @@ function planTiles(
   return {
     title: PLANS.title,
     tiles: [
+      { id: 'who-pays', title: PLANS.whoPays, value: null, flag: null },
       {
         id: 'trip',
         title: PLANS.trip,
@@ -8280,7 +8359,7 @@ const BILLS = {
   whyNone: 'Why',
   toGet: 'Card to get',
   remove: 'Remove',
-  assumes: 'What this assumes',
+  assumes: 'How this is worked out',
   answer: 'Pay this every month?',
 } as const
 
@@ -9893,8 +9972,7 @@ const pickedText = (c: Catalog, key: string) =>
   `You said this is ${kindNoun(c, key)}`
 const guessText = (c: Catalog, key: string) =>
   `Guessed from the name: ${kindNoun(c, key)}`
-const GUESS_LOW =
-  'A guess from the name, so low confidence. Your statement shows how it really counts.'
+const GUESS_LOW = 'Check your statement to confirm.'
 const GUESS_RIGHT = 'That’s right'
 
 // The category Apple's kind of place is, if the card data still has it.
@@ -12784,6 +12862,8 @@ const engine = {
   whoPaysQuick: call(whoPaysQuick),
   whoPaysScreen: call(whoPaysScreen),
   whoPaysLink: call(whoPaysLink),
+  whoPaysShare: call(whoPaysShare),
+  whoPaysPartner: call(whoPaysPartner),
   recordPurchase: call(recordPurchase),
   logPurchase: call(logPurchase),
   foldSpending: call(foldSpending),

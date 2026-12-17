@@ -25,6 +25,9 @@ struct WhoPaysResult: View {
                 .padding(.vertical, 4)
                 .accessibilityElement(children: .combine)
                 .accessibilityAddTraits(.isHeader)
+                if view.rows.contains(where: { $0.art != nil }) {
+                    CardPair(rows: view.rows, winner: view.winner)
+                }
                 ForEach(view.rows) { row in
                     OwnerRow(row: row)
                 }
@@ -75,6 +78,50 @@ struct WhoPaysResult: View {
     }
 }
 
+// Each side's card, large, under the verdict: the winner's lit and lifted,
+// the other's set back. Side by side, or one above the other at the
+// accessibility sizes. The rows below say the same, so VoiceOver skips it.
+private struct CardPair: View {
+    let rows: [WhoPaysComparison.View.Row]
+    let winner: String?
+    @Environment(\.dynamicTypeSize) private var size
+
+    var body: some View {
+        let layout = size.isAccessibilitySize
+            ? AnyLayout(VStackLayout(spacing: 16))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: 16))
+        layout {
+            ForEach(rows) { row in
+                if let art = row.art { card(row, art) }
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 8)
+        .accessibilityHidden(true)
+    }
+
+    private func card(_ row: WhoPaysComparison.View.Row, _ art: CardArt) -> some View {
+        let won = row.owner == winner
+        let lost = winner != nil && !won
+        return VStack(spacing: 8) {
+            CardArtView(art: art, width: 128, shine: won, sparkle: won, scales: false)
+                .overlay {
+                    if won {
+                        RoundedRectangle(cornerRadius: 10)
+                            .strokeBorder(Color.accentColor, lineWidth: 2.5)
+                            .padding(-5)
+                    }
+                }
+                .shadow(color: .black.opacity(won ? 0.22 : 0.08), radius: won ? 10 : 4, y: won ? 6 : 2)
+                .scaleEffect(lost ? 0.92 : 1)
+            Text(row.owner)
+                .font(.subheadline.weight(won ? .semibold : .regular))
+                .foregroundStyle(won ? Color.primary : Color.inkSecondary)
+        }
+        .opacity(lost ? 0.6 : 1)
+    }
+}
+
 // One side: the card, whose it is and the rule it earns by, and the
 // figure. VoiceOver reads the engine's sentence for the row, owner first.
 private struct OwnerRow: View {
@@ -85,11 +132,13 @@ private struct OwnerRow: View {
         Group {
             if size.isAccessibilitySize {
                 VStack(alignment: .leading, spacing: 4) {
+                    art
                     names
                     figure
                 }
             } else {
-                HStack(alignment: .firstTextBaseline, spacing: 12) {
+                HStack(alignment: .center, spacing: 12) {
+                    art
                     names
                     Spacer(minLength: 8)
                     figure
@@ -99,6 +148,10 @@ private struct OwnerRow: View {
         .padding(.vertical, 2)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(row.spoken)
+    }
+
+    @ViewBuilder private var art: some View {
+        if let art = row.art { CardArtView(art: art, width: 40) }
     }
 
     private var names: some View {

@@ -25,6 +25,27 @@ struct WhoPaysScreenText: Decodable {
     let yourWallet: String
     let privacy: String
     let picker: Picker
+    let share: WhoPaysShareText
+    let partner: WhoPaysPartnerText
+    let both: String
+}
+
+struct WhoPaysPartnerText: Decodable {
+    let keep: String
+    let keepNote: String
+    let replaceTitle: String
+    let now: String
+    let next: String
+    let replace: String
+    let cancel: String
+    let saved: String
+    let forget: String
+    let forgetAsk: String
+    let forgetNote: String
+    let failed: String
+    let locked: String
+    let unread: String
+    let outdated: String
 }
 
 // Who pays?: one purchase, this phone's cards against another person's.
@@ -37,7 +58,8 @@ struct WhoPaysView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     let start: WhoPaysGuest
-    @State private var guest: WhoPaysGuest
+    @State private var draft: WhoPaysGuest
+    private var guest: WhoPaysGuest { draft.resolved(partner: model.partner.cards) }
     @State private var link: WhoPaysLinkPreview?
     @State private var linkFailure: String?
     @State private var picking: Side?
@@ -48,15 +70,16 @@ struct WhoPaysView: View {
     @State private var result: WhoPaysComparison?
     @State private var failure: String?
     @State private var attempt = 0
+    @State private var sharing: Bool
+    @State private var keeping: Bool
+    @State private var showingPartner: Bool
     @FocusState private var searching: Bool
 
     private struct Ask: Equatable {
         let query: String
         let amount: Double?
         let attempt: Int
-        let theirs: [String]
-        let yours: [String]?
-        let previewing: Bool
+        let guest: WhoPaysGuest
     }
 
     private enum Side: String, Identifiable {
@@ -66,7 +89,10 @@ struct WhoPaysView: View {
 
     init(guest: WhoPaysGuest) {
         start = guest
-        _guest = State(initialValue: guest)
+        _draft = State(initialValue: guest)
+        _sharing = State(initialValue: guest.share)
+        _keeping = State(initialValue: guest.review)
+        _showingPartner = State(initialValue: guest.details)
     }
 
     // A link not yet accepted: its preview stands in for the comparison.
@@ -77,6 +103,12 @@ struct WhoPaysView: View {
             List {
                 if let text, previewing {
                     linkPreview(text)
+                } else if let text, sharing, model.hasCards {
+                    WhoPaysShareSections(text: text, cards: model.walletCards.count, showCode: guest.showCode,
+                                         showPartner: { showingPartner = true }) {
+                        sharing = false
+                        picking = .theirs
+                    }
                 } else if let text {
                     Section {
                         searchField(text)
@@ -86,6 +118,7 @@ struct WhoPaysView: View {
                     sides(text)
                     if let result {
                         WhoPaysResult(comparison: result, every: text.every)
+                        if canKeep { keep(text) }
                     } else if let failure {
                         Section {
                             Label(model.home?.failed.compare ?? "", systemImage: "exclamationmark.triangle")
@@ -109,6 +142,9 @@ struct WhoPaysView: View {
                     Button(text?.done ?? "") { dismiss() }
                 }
             }
+            .navigationDestination(isPresented: $showingPartner) {
+                if let text { PartnerView(text: text) }
+            }
         }
         .task {
             text = try? await model.whoPaysScreen()
@@ -118,8 +154,7 @@ struct WhoPaysView: View {
             }
             if amount == nil { amount = guest.amount }
         }
-        .task(id: Ask(query: query, amount: amount, attempt: attempt, theirs: guest.cards,
-                      yours: guest.localCards, previewing: previewing)) {
+        .task(id: Ask(query: query, amount: amount, attempt: attempt, guest: guest)) {
             await compare()
         }
         .task(id: guest.fragment) {
@@ -131,6 +166,12 @@ struct WhoPaysView: View {
                 linkFailure = error.localizedDescription
             }
         }
+        .closedFromOutside($keeping)
+        .sheet(isPresented: $keeping) {
+            if let text {
+                PartnerKeepView(text: text, cards: guest.cards) { draft.role = .saved }
+            }
+        }
         .closedFromOutside($picking)
         .sheet(item: $picking) { side in
             if let text {
@@ -138,9 +179,10 @@ struct WhoPaysView: View {
                               words: text.picker,
                               start: side == .theirs ? guest.cards : (guest.localCards ?? model.walletCards.map(\.id))) { ids in
                     if side == .theirs {
-                        guest.cards = ids
+                        draft.role = .guest
+                        draft.cards = ids
                     } else {
-                        guest.localCards = ids
+                        draft.localCards = ids
                     }
                 }
             }
@@ -151,13 +193,36 @@ struct WhoPaysView: View {
         guest.role == .saved ? text.sides.saved : text.sides.guest
     }
 
+    // A friend's cards compared here, not yet the kept partner's.
+    private var canKeep: Bool {
+        guest.role == .guest && !guest.cards.isEmpty && model.partner.cards != guest.cards
+    }
+
+    private func keep(_ text: WhoPaysScreenText) -> some View {
+        Section {
+            Button(text.partner.keep) { keeping = true }
+                .buttonStyle(AccentButtonStyle())
+                .frame(maxWidth: .infinity)
+        } footer: {
+            Text(text.partner.keepNote).foregroundStyle(Color.inkSecondary)
+        }
+        .listRowBackground(Color.clear)
+    }
+
     // Each side and how many cards it compares; a tap picks that side's
-    // cards for this sheet. With nobody's cards yet, the row asks for them.
+    // cards for this sheet, or shows the kept partner's. With nobody's
+    // cards yet, the row asks for them, and a kept partner stays one tap
+    // away.
     private func sides(_ text: WhoPaysScreenText) -> some View {
         Section {
-            Button { picking = .theirs } label: {
-                sideRow(guest.cards.isEmpty ? text.pickTheirs : otherName(text),
-                        value: guest.cards.isEmpty ? nil : String(guest.cards.count))
+            if guest.role == .saved {
+                partnerLink(text)
+            } else {
+                Button { picking = .theirs } label: {
+                    sideRow(guest.cards.isEmpty ? text.pickTheirs : otherName(text),
+                            value: guest.cards.isEmpty ? nil : String(guest.cards.count))
+                }
+                if guest.cards.isEmpty, model.partner.state != .missing { partnerLink(text) }
             }
             Button { picking = .yours } label: {
                 sideRow(text.sides.yours,
@@ -167,6 +232,12 @@ struct WhoPaysView: View {
             Text(text.privacy).foregroundStyle(Color.inkSecondary)
         }
         .surfaceRows()
+    }
+
+    private func partnerLink(_ text: WhoPaysScreenText) -> some View {
+        Button { showingPartner = true } label: {
+            sideRow(text.sides.saved, value: model.partner.cards.map { String($0.count) })
+        }
     }
 
     private func sideRow(_ label: String, value: String?) -> some View {
@@ -207,8 +278,8 @@ struct WhoPaysView: View {
             .surfaceRows()
             Section {
                 Button(link.use ?? "") {
-                    guest.cards = link.ids ?? []
-                    guest.fragment = nil
+                    draft.cards = link.ids ?? []
+                    draft.fragment = nil
                 }
                 .buttonStyle(AccentButtonStyle())
                 .frame(maxWidth: .infinity)
@@ -225,8 +296,8 @@ struct WhoPaysView: View {
                 }
                 if let pick = link.pick {
                     Button(pick) {
-                        guest.fragment = nil
-                        guest.cards = []
+                        draft.fragment = nil
+                        draft.cards = []
                         picking = .theirs
                     }
                 }
@@ -237,7 +308,7 @@ struct WhoPaysView: View {
                 Label(model.home?.failed.link ?? "", systemImage: "exclamationmark.triangle")
                 Text(linkFailure).font(.footnote).foregroundStyle(Color.inkSecondary)
                 Button(text.pickTheirs) {
-                    guest.fragment = nil
+                    draft.fragment = nil
                     picking = .theirs
                 }
             }
