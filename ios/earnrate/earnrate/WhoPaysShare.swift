@@ -3,6 +3,8 @@ import SwiftUI
 
 struct WhoPaysShareText: Decodable {
     let title: String
+    // The top bar's Share.
+    let button: String
     let note: String
     let cards: String
     let warning: String
@@ -17,30 +19,24 @@ struct WhoPaysShareLink: Decodable, Equatable {
     let problem: String?
 }
 
-// Share your cards, below picking the other person's cards by hand and the
-// kept partner's comparison: the person's own products, all ticked to
-// start, and the warning right above Show code and Send link. The code is
-// drawn only after Show code, above the list, and opening the list to
-// change the ticks takes it away. The code and the link carry the same URL,
-// product codes only. With nothing ticked only those two wait.
+// Share your cards, opened with Share above the comparison: the person's
+// own products, all ticked and folded into one row to start, and the
+// warning right above Show code and Send link. The code is drawn only after
+// Show code, above the list, and opening the list to change the ticks takes
+// it away. The code and the link carry the same URL, product codes only.
+// With nothing ticked only those two wait.
 struct WhoPaysShareSections: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var size
     let text: WhoPaysScreenText
-    let openPartner: () -> Void
-    let pickTheirs: () -> Void
     @State private var chosen: [String]?
     @State private var encoded: (ids: [String], link: WhoPaysShareLink)?
     @State private var showingCode: Bool
-    @State private var expanded: Bool
+    @State private var expanded = false
 
-    init(text: WhoPaysScreenText, cards: Int, showCode: Bool = false, openPartner: @escaping () -> Void,
-         pickTheirs: @escaping () -> Void) {
+    init(text: WhoPaysScreenText, showCode: Bool = false) {
         self.text = text
-        self.openPartner = openPartner
-        self.pickTheirs = pickTheirs
         _showingCode = State(initialValue: showCode)
-        _expanded = State(initialValue: cards <= 4)
     }
 
     private var cards: [CardRow] { model.walletCards }
@@ -48,36 +44,11 @@ struct WhoPaysShareSections: View {
     private var link: WhoPaysShareLink? { encoded?.ids == picked ? encoded?.link : nil }
     private var url: URL? { link?.url.flatMap(URL.init(string:)) }
 
-    // A long wallet's list starts folded into one row, so the warning and
-    // the two actions stay in view; the code folds it too.
+    // The code folds the list too.
     private var listed: Bool { expanded && !showingCode }
 
     var body: some View {
         let words = text.share
-        Section {
-            Button(action: pickTheirs) {
-                HStack {
-                    Text(text.pickTheirs).foregroundStyle(Color.primary)
-                    Spacer(minLength: 8)
-                    RowChevron()
-                }
-                .contentShape(Rectangle())
-            }
-            if model.partner.state != .missing {
-                Button(action: openPartner) {
-                    HStack {
-                        Text(text.sides.saved).foregroundStyle(Color.primary)
-                        Spacer(minLength: 8)
-                        if let cards = model.partner.cards {
-                            Text(cards.count, format: .number).foregroundStyle(Color.inkSecondary)
-                        }
-                        RowChevron()
-                    }
-                    .contentShape(Rectangle())
-                }
-            }
-        }
-        .surfaceRows()
         Section {
             if showingCode, let url, let code = QRCode.image(url.absoluteString) {
                 VStack(spacing: 10) {

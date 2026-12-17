@@ -71,7 +71,7 @@ test('the same typed bill uses an explicit amount, including zero to clear it', 
     '$0.61',
   ])
   const rate = compare({ amount: 0 }).view
-  expect(rate?.headline).toBe('Friend pays')
+  expect(rate?.headline).toBe('They pay')
   expect(rate?.difference).toBeNull()
   expect(rate?.rows.map((r) => r.figure)).toEqual(['2%', '3%'])
 })
@@ -85,7 +85,7 @@ test('empty and invalid sides keep an ordinary Every card result separate', () =
     view: {
       headline: 'No comparison yet',
       difference: null,
-      rows: [{ owner: 'Friend' }],
+      rows: [{ owner: 'Them' }],
     },
     every: fallback,
   })
@@ -191,7 +191,7 @@ test.each(['online', 'in_store'] as const)(
       channel,
     })
     expect(corrected.error).toBeNull()
-    expect(corrected.view?.headline).toBe('Friend pays')
+    expect(corrected.view?.headline).toBe('They pay')
     expect(corrected.view?.difference).toBe('$0.80 more in rewards')
   },
 )
@@ -330,7 +330,7 @@ precondition(forgotten.role == .guest && forgotten.cards.isEmpty)
 let returning = WhoPaysGuest.opening(partner: ["savor", "quicksilver"])
 precondition(returning.role == .saved && !returning.share && returning.cards == ["savor", "quicksilver"])
 for nobody in [WhoPaysGuest.opening(partner: nil), WhoPaysGuest.opening(partner: [])] {
-    precondition(nobody.share && nobody.role == .guest && nobody.cards.isEmpty)
+    precondition(!nobody.share && nobody.role == .guest && nobody.cards.isEmpty)
 }
 var sharing = WhoPaysGuest(cards: [], share: true)
 sharing.name = "Alex"
@@ -385,7 +385,7 @@ for fixture in fixtures {
           .trim()
           .split('\n'),
       ).toEqual([
-        'ranked|ranked|Friend pays|$0.80 more in rewards||',
+        'ranked|ranked|They pay|$0.80 more in rewards||',
         'ranked|ranked|Either of you|||',
         'empty|ranked|No comparison yet||every|',
         'empty|empty|||every|',
@@ -411,7 +411,7 @@ test('a shared link is previewed as product names before use, and a bad one offe
   const preview = whoPaysLink({ fragment: made.fragment })
   expect(preview).toMatchObject({
     ok: true,
-    title: 'Friend’s cards',
+    title: 'Their cards',
     use: 'Compare',
   })
   if (!preview.ok) throw Error('Preview refused')
@@ -498,10 +498,10 @@ test("Both on an ordinary answer takes the amount asked there, with Partner's wo
 
 test('each row brings its card art and the headline names whose card wins, without ids in the view', () => {
   const view = compare({ query: 'Dining 80' }).view
-  expect(view?.winner).toBe('Friend')
+  expect(view?.winner).toBe('Them')
   expect(view?.rows.map((r) => [r.owner, r.art !== null])).toEqual([
     ['You', true],
-    ['Friend', true],
+    ['Them', true],
   ])
   expect(compare({ query: 'Dining', otherCards: [active] }).view?.winner).toBe(
     null,
@@ -526,14 +526,14 @@ test('a name given for the other side heads the answer and its rows', () => {
   const friend = compare({ query: 'Dining 80', name: 'Alex' }).view
   expect(friend?.headline).toBe('Alex pays')
   expect(compare({ query: 'Dining 80', name: '   ' }).view?.headline).toBe(
-    'Friend pays',
+    'They pay',
   )
 })
 
 test('the sheet’s words name the kept partner and this sheet’s friend', () => {
   const plain = whoPaysScreen()
   expect(plain.sides).toMatchObject({
-    guest: 'Friend’s cards',
+    guest: 'Their cards',
     saved: 'Partner’s cards',
   })
   expect(plain.names).toEqual({
@@ -554,69 +554,115 @@ test('the sheet’s words name the kept partner and this sheet’s friend', () =
   })
 })
 
-test('Plans opens on the kept partner, and their row on sharing opens that comparison', () => {
-  const swift = (file: string) =>
-    readFileSync(path.join(ROOT, 'ios/earnrate/earnrate', file), 'utf8')
+const swift = (file: string) =>
+  readFileSync(path.join(ROOT, 'ios/earnrate/earnrate', file), 'utf8')
+
+test('Plans opens on the kept partner, or on an empty comparison with no one kept', () => {
   expect(swift('AppModel.swift')).toMatch(
     /func openWhoPays\(\) \{\s+incoming = \.whoPays\(\.opening\(partner: partner\.cards\)\)/,
   )
+  expect(swift('Models.swift')).toMatch(
+    /guard let partner, !partner\.isEmpty else \{ return WhoPaysGuest\(cards: \[\]\) \}/,
+  )
+})
+
+test('the tiles’ words, Keep for next time and one privacy line', () => {
+  expect(whoPaysScreen()).toMatchObject({
+    tiles: {
+      you: 'You',
+      them: 'Them',
+      partner: 'Partner',
+      add: 'Add their cards',
+      pays: 'Pays',
+      either: 'Either',
+    },
+    keep: { label: 'Keep for next time', placeholder: 'Name', button: 'Keep' },
+    privacy: 'Nothing is saved or sent.',
+    privacyKept: 'Partner’s cards stay in your wallet. Nothing is sent.',
+    share: {
+      button: 'Share',
+      note: 'Choose the cards your friend can compare.',
+    },
+  })
+  expect(whoPaysScreen({ partner: 'Joe' })).toMatchObject({
+    tiles: { partner: 'Joe' },
+    privacyKept: 'Joe’s cards stay in your wallet. Nothing is sent.',
+    share: { note: 'Choose the cards Joe can compare.' },
+  })
+})
+
+test('an unnamed friend is Them on every line, and each row names its tile’s card', () => {
+  const ids = [
+    [[active], [savor]],
+    [[active], []],
+    [[active], [active]],
+    [
+      [preferred, blue],
+      [venture, savor],
+    ],
+  ] as const
+  for (const query of [
+    'Dining',
+    'Gas',
+    'Costco',
+    'Groceries',
+    'Hotels',
+    'Airfare',
+  ])
+    for (const [localCards, otherCards] of ids)
+      for (const amount of [null, 80]) {
+        const result = compare({ query, amount, localCards, otherCards })
+        expect(JSON.stringify(result.view)).not.toMatch(/Friend/)
+      }
+  const empty = compare({ otherCards: [] }).view
+  expect(empty?.conditions).toContain('Add their cards to compare.')
+  const won = compare({ query: 'Dining', amount: 80 })
+  expect(won).toMatchObject({
+    outcome: 'other',
+    view: { headline: 'They pay', winner: 'Them' },
+  })
+  expect(won.view?.rows.map((r) => [r.owner, r.tile])).toEqual([
+    ['You', 'Active Cash'],
+    ['Them', 'Capital One Savor'],
+  ])
+  expect(won.view?.rows[1]?.spoken).toMatch(/^Them\. /)
+  expect(compare({ otherCards: [active] }).outcome).toBe('either')
+  const kept = compare({
+    query: 'Dining',
+    amount: 80,
+    role: 'saved',
+    name: 'Joe',
+  })
+  expect(kept.view).toMatchObject({ headline: 'Joe pays', winner: 'Joe' })
+})
+
+test('their tile switches people, and Keep saves inline with a replace ask', () => {
   const view = swift('WhoPaysView.swift')
-  expect(view).toContain('openPartner: openPartner)')
   expect(view).toMatch(
-    /private func openPartner\(\) \{[^}]+\}\s+sharing = false\s+draft = draft\.withPartner\(cards\)/,
+    /Menu \{\s+Button\(text\.sides\.saved\) \{ showingPartner = true \}\s+Button\(text\.someoneElse\) \{ picking = \.someone \}/,
   )
   expect(view).toMatch(
-    /partnerLink\(text\) \{ showingPartner = true \}\s+Button \{ picking = \.someone \}/,
+    /Button\(text\.changeTheirs\) \{ picking = \.theirs \}\s+if kept \{ Button\(text\.sides\.saved, action: openPartner\) \}/,
   )
-  expect(whoPaysScreen().someoneElse).toBe('Someone else')
+  expect(view).toMatch(
+    /if model\.partner\.state != \.missing \{ replacing = true \} else \{ save\(\) \}/,
+  )
+  expect(view).toMatch(
+    /case \.someone:\s+keepName = ""\s+draft = draft\.withSomeone\(ids\)/,
+  )
+  expect(swift('PartnerView.swift')).not.toContain('PartnerKeepView')
 })
 
-test('picking their cards from sharing during a partner comparison starts a fresh list', () => {
-  const view = readFileSync(
-    path.join(ROOT, 'ios/earnrate/earnrate/WhoPaysView.swift'),
-    'utf8',
-  )
-  expect(view).toMatch(
-    /openPartner: openPartner\) \{\s+sharing = false\s+picking = guest\.role == \.saved \? \.someone : \.theirs\s+\}/,
-  )
-})
-
-test("confirming Someone else's cards clears the last friend's name", () => {
-  const view = readFileSync(
-    path.join(ROOT, 'ios/earnrate/earnrate/WhoPaysView.swift'),
-    'utf8',
-  )
-  expect(view).toMatch(
-    /case \.someone:\s+friendName = ""\s+draft = draft\.withSomeone\(ids\)/,
-  )
-})
-
-test('sharing opened from a comparison has Back to it', () => {
-  const view = readFileSync(
-    path.join(ROOT, 'ios/earnrate/earnrate/WhoPaysView.swift'),
-    'utf8',
-  )
+test('sharing has Back to the comparison', () => {
+  const view = swift('WhoPaysView.swift')
   expect(whoPaysScreen().back).toBe('Back')
+  expect(view).toMatch(/Button \{\s+sharing = true\s+\}/)
   expect(view).toMatch(
-    /Button \{\s+sharing = true\s+sharedFromComparison = true\s+\}/,
+    /if let text, sharing, model\.hasCards, !previewing \{\s+ToolbarItem\(placement: \.topBarLeading\) \{\s+Button \{ sharing = false \}/,
   )
-  expect(view).toMatch(
-    /if let text, sharing, sharedFromComparison \{\s+ToolbarItem\(placement: \.topBarLeading\) \{\s+Button\(text\.back\) \{ sharing = false \}/,
-  )
-})
-
-test('picking their cards here comes before sharing your own', () => {
-  const share = readFileSync(
-    path.join(ROOT, 'ios/earnrate/earnrate/WhoPaysShare.swift'),
-    'utf8',
-  )
-  const body = share.slice(share.indexOf('var body: some View'))
-  const pick = body.indexOf('Button(action: pickTheirs)')
-  expect(pick).toBeGreaterThan(-1)
-  expect(pick).toBeLessThan(body.indexOf('Button(action: openPartner)'))
-  expect(body.indexOf('Button(action: openPartner)')).toBeLessThan(
-    body.indexOf('Text(words.title)'),
-  )
+  const share = swift('WhoPaysShare.swift')
+  expect(share).not.toContain('pickTheirs')
+  expect(share).not.toContain('openPartner')
 })
 
 test('a name never goes into a shared link', () => {

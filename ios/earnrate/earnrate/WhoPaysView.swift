@@ -14,6 +14,26 @@ struct WhoPaysScreenText: Decodable {
         let saved: String
     }
 
+    // The You and Them tiles' words.
+    struct Tiles: Decodable {
+        let you: String
+        let them: String
+        let partner: String
+        let add: String
+        let addYours: String
+        let card: String
+        let cards: String
+        let pays: String
+        let either: String
+    }
+
+    // Keep for next time, below the comparison.
+    struct Keep: Decodable {
+        let label: String
+        let placeholder: String
+        let button: String
+    }
+
     struct Picker: Decodable {
         let search: String
         let done: String
@@ -30,10 +50,15 @@ struct WhoPaysScreenText: Decodable {
     let every: String
     let sides: Sides
     let names: Names
+    let tiles: Tiles
+    let keep: Keep
     let pickTheirs: String
+    let changeTheirs: String
     let someoneElse: String
     let yourWallet: String
     let privacy: String
+    // The privacy line while the kept partner is compared.
+    let privacyKept: String
     let picker: Picker
     let share: WhoPaysShareText
     let partner: WhoPaysPartnerText
@@ -59,11 +84,13 @@ struct WhoPaysPartnerText: Decodable {
 }
 
 // Who pays?: one purchase, this phone's cards against another person's.
-// Tap a quick purchase or search one, add an amount if you like; the result
-// follows what's shown now and an older answer is never put over a newer
-// ask. Both sides are read-only here: nothing is recorded or saved. A link's
-// cards are shown first and used only after Compare; either side can be
-// picked by hand for this sheet, and Done forgets both.
+// The tiles say who pays and what each side earns; a tap on You picks your
+// cards for this sheet, and Them picks theirs, switches to the kept partner
+// or someone else. Tap a quick purchase or search one, add an amount if you
+// like; the result follows what's shown now and an older answer is never
+// put over a newer ask. Nothing is recorded. A link's cards are shown first
+// and used only after Compare; a friend's cards are kept only with Keep,
+// and Done forgets the rest.
 struct WhoPaysView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
@@ -81,13 +108,15 @@ struct WhoPaysView: View {
     @State private var failure: String?
     @State private var attempt = 0
     @State private var sharing: Bool
-    @State private var sharedFromComparison = false
-    @State private var keeping: Bool
+    @State private var replacing = false
+    @State private var saving = false
+    @State private var keepFailed = false
     @State private var showingPartner: Bool
-    @State private var friendName: String
+    @State private var keepName: String
     @State private var theirArts: (ids: [String], arts: [CardArt]) = ([], [])
     @State private var yourArts: (ids: [String], arts: [CardArt]) = ([], [])
     @FocusState private var searching: Bool
+    @FocusState private var naming: Bool
     @Environment(\.dynamicTypeSize) private var size
 
     private struct Ask: Equatable {
@@ -108,9 +137,8 @@ struct WhoPaysView: View {
         start = guest
         _draft = State(initialValue: guest)
         _sharing = State(initialValue: guest.share)
-        _keeping = State(initialValue: guest.review)
         _showingPartner = State(initialValue: guest.details)
-        _friendName = State(initialValue: guest.name ?? "")
+        _keepName = State(initialValue: guest.name ?? "")
     }
 
     // A link not yet accepted: its preview stands in for the comparison.
@@ -122,21 +150,16 @@ struct WhoPaysView: View {
                 if let text, previewing {
                     linkPreview(text)
                 } else if let text, sharing, model.hasCards {
-                    WhoPaysShareSections(text: text, cards: model.walletCards.count, showCode: guest.showCode,
-                                         openPartner: openPartner) {
-                        sharing = false
-                        picking = guest.role == .saved ? .someone : .theirs
-                    }
+                    WhoPaysShareSections(text: text, showCode: guest.showCode)
                 } else if let text {
+                    tiles(text)
                     Section {
                         searchField(text)
                         chips(text)
                     }
                     .surfaceRows()
-                    sides(text)
                     if let result {
-                        WhoPaysResult(comparison: result, every: text.every)
-                        if canKeep { keep(text) }
+                        WhoPaysResult(comparison: result, every: text.every, sheet: true)
                     } else if let failure {
                         Section {
                             Label(model.home?.failed.compare ?? "", systemImage: "exclamationmark.triangle")
@@ -148,8 +171,18 @@ struct WhoPaysView: View {
                         ProgressView().frame(maxWidth: .infinity)
                             .listRowBackground(Color.clear)
                     }
+                    if canKeep { keep(text) }
+                    Text(guest.role == .saved ? text.privacyKept : text.privacy)
+                        .font(.footnote)
+                        .foregroundStyle(Color.inkSecondary)
+                        .multilineTextAlignment(.center)
+                        .frame(maxWidth: .infinity)
+                        .listRowBackground(Color.clear)
+                        .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 12, trailing: 20))
                 }
             }
+            .listSectionSpacing(16)
+            .contentMargins(.top, 21, for: .scrollContent)
             .scrollContentBackground(.hidden)
             .background(Color.canvas)
             .scrollDismissesKeyboard(.interactively)
@@ -160,15 +193,24 @@ struct WhoPaysView: View {
                     ToolbarItem(placement: .topBarLeading) {
                         Button {
                             sharing = true
-                            sharedFromComparison = true
                         } label: {
-                            Label(text.share.title, systemImage: "square.and.arrow.up")
+                            HStack(spacing: 6) {
+                                Image(systemName: "square.and.arrow.up")
+                                Text(text.share.button)
+                            }
                         }
+                        .accessibilityLabel(text.share.title)
                     }
                 }
-                if let text, sharing, sharedFromComparison {
+                if let text, sharing, model.hasCards, !previewing {
                     ToolbarItem(placement: .topBarLeading) {
-                        Button(text.back) { sharing = false }
+                        Button { sharing = false } label: {
+                            HStack(spacing: 4) {
+                                Image(systemName: "chevron.left")
+                                Text(text.back)
+                            }
+                        }
+                        .accessibilityLabel(text.back)
                     }
                 }
                 ToolbarItem(placement: .confirmationAction) {
@@ -179,8 +221,8 @@ struct WhoPaysView: View {
                 if let text { PartnerView(text: text, name: model.partner.name) }
             }
         }
-        .task(id: [model.partner.name, guest.role == .guest ? guest.name : nil]) {
-            if let next = try? await model.whoPaysScreen(friend: guest.role == .guest ? guest.name : nil) {
+        .task(id: model.partner.name) {
+            if let next = try? await model.whoPaysScreen() {
                 text = next
             }
         }
@@ -190,6 +232,7 @@ struct WhoPaysView: View {
                 query = start
             }
             if amount == nil { amount = guest.amount }
+            if start.review, model.partner.state != .missing { replacing = true }
         }
         .task(id: Ask(query: query, amount: amount, attempt: attempt, guest: guest, partner: model.partner.name)) {
             await compare()
@@ -215,12 +258,15 @@ struct WhoPaysView: View {
                 linkFailure = error.localizedDescription
             }
         }
-        .closedFromOutside($keeping)
-        .sheet(isPresented: $keeping) {
+        .confirmationDialog(text?.partner.replaceTitle ?? "", isPresented: $replacing, titleVisibility: .visible) {
             if let text {
-                PartnerKeepView(text: text, cards: guest.cards, name: PersonName.clean(friendName)) { draft.role = .saved }
+                Button(text.partner.replace) { save() }
+                Button(text.partner.cancel, role: .cancel) {}
             }
+        } message: {
+            if let text { Text(text.partner.keepNote) }
         }
+        .alert(text?.partner.failed ?? "", isPresented: $keepFailed) {}
         .closedFromOutside($picking)
         .sheet(item: $picking) { side in
             if let text {
@@ -234,7 +280,7 @@ struct WhoPaysView: View {
                         draft.role = .guest
                         draft.cards = ids
                     case .someone:
-                        friendName = ""
+                        keepName = ""
                         draft = draft.withSomeone(ids)
                     }
                 }
@@ -242,13 +288,9 @@ struct WhoPaysView: View {
         }
     }
 
-    private func otherName(_ text: WhoPaysScreenText) -> String {
-        guest.role == .saved ? text.sides.saved : text.sides.guest
-    }
-
     private func pickerTitle(_ side: Side, _ text: WhoPaysScreenText) -> String {
         switch side {
-        case .theirs: otherName(text)
+        case .theirs: guest.role == .saved ? text.sides.saved : text.sides.guest
         case .someone: text.sides.guest
         case .yours: text.sides.yours
         }
@@ -262,14 +304,13 @@ struct WhoPaysView: View {
         }
     }
 
-    // The kept partner's comparison, from sharing or from a friend's sheet;
-    // their details when the list can't be compared.
+    // The kept partner's comparison in place of a friend's; their details
+    // when the list can't be compared.
     private func openPartner() {
         guard let cards = model.partner.cards else {
             showingPartner = true
             return
         }
-        sharing = false
         draft = draft.withPartner(cards)
     }
 
@@ -278,89 +319,139 @@ struct WhoPaysView: View {
         guest.role == .guest && !guest.cards.isEmpty && model.partner.cards != guest.cards
     }
 
+    // Keep for next time: a name (Partner when left empty) and Keep, which
+    // replaces a partner already kept only after asking.
     private func keep(_ text: WhoPaysScreenText) -> some View {
         Section {
-            Button(text.partner.keep) { keeping = true }
-                .buttonStyle(AccentButtonStyle())
-                .frame(maxWidth: .infinity)
-        } footer: {
-            Text(text.partner.keepNote).foregroundStyle(Color.inkSecondary)
-        }
-        .listRowBackground(Color.clear)
-    }
-
-    // Each side and how many cards it compares; a tap picks that side's
-    // cards for this sheet. The kept partner's row shows their details
-    // while they're compared, and Someone else picks a new list. With
-    // nobody's cards yet, the row asks for them, and a kept partner stays
-    // one tap away.
-    private func sides(_ text: WhoPaysScreenText) -> some View {
-        Section {
-            if guest.role == .saved {
-                partnerLink(text) { showingPartner = true }
-                Button { picking = .someone } label: {
-                    sideRow(text.someoneElse, value: nil)
-                }
-            } else {
-                Button { picking = .theirs } label: {
-                    sideRow(guest.cards.isEmpty ? text.pickTheirs : otherName(text),
-                            value: guest.cards.isEmpty ? nil : String(guest.cards.count),
-                            arts: theirArts.ids == guest.cards ? theirArts.arts : [])
-                }
-                if !guest.cards.isEmpty {
-                    PersonNameField(label: text.names.label, placeholder: text.names.guest, name: $friendName) {
-                        draft.name = PersonName.clean(friendName)
+            let layout = size >= .xxLarge
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10))
+                : AnyLayout(HStackLayout(spacing: 10))
+            layout {
+                Text(text.keep.label)
+                    .foregroundStyle(Color.primary)
+                    .fixedSize(horizontal: size < .xxLarge, vertical: true)
+                HStack(spacing: 10) {
+                    TextField(text.keep.label, text: $keepName,
+                              prompt: Text(text.keep.placeholder).foregroundStyle(Color.inkSecondary.opacity(0.75)))
+                        .focused($naming)
+                        .textInputAutocapitalization(.words)
+                        .autocorrectionDisabled()
+                        .submitLabel(.done)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 8)
+                        .background(.fill.tertiary, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                        .frame(minWidth: 60)
+                    Button(text.keep.button) {
+                        naming = false
+                        if model.partner.state != .missing { replacing = true } else { save() }
                     }
+                    .buttonStyle(AccentButtonStyle())
+                    .fixedSize()
+                    .disabled(saving)
                 }
-                if guest.cards.isEmpty, model.partner.state != .missing { partnerLink(text, open: openPartner) }
             }
-            Button { picking = .yours } label: {
-                sideRow(text.sides.yours,
-                        value: guest.localCards.map { String($0.count) } ?? (model.hasCards ? text.yourWallet : nil),
-                        arts: yourCardArts)
+            .padding(.vertical, 2)
+            .onChange(of: keepName) {
+                if keepName.count > PersonName.limit { keepName = String(keepName.prefix(PersonName.limit)) }
             }
-        } footer: {
-            Text(text.privacy).foregroundStyle(Color.inkSecondary)
         }
         .surfaceRows()
     }
 
-    private var yourCardArts: [CardArt] {
-        guard let ids = guest.localCards else { return model.walletCards.map(\.art) }
-        return yourArts.ids == ids ? yourArts.arts : []
-    }
-
-    private func partnerLink(_ text: WhoPaysScreenText, open: @escaping () -> Void) -> some View {
-        Button(action: open) {
-            sideRow(text.sides.saved, value: model.partner.cards.map { String($0.count) },
-                    arts: model.partner.check?.cards?.map(\.art) ?? [])
-        }
-    }
-
-    private func sideRow(_ label: String, value: String?, arts: [CardArt] = []) -> some View {
-        let layout = size.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
-            : AnyLayout(HStackLayout(spacing: 12))
-        return HStack {
-            layout {
-                if !arts.isEmpty { SideArt(arts: arts) }
-                ViewThatFits(in: .horizontal) {
-                    HStack {
-                        Text(label).foregroundStyle(Color.primary).fixedSize()
-                        Spacer(minLength: 8)
-                        if let value { Text(value).foregroundStyle(Color.inkSecondary).fixedSize() }
-                    }
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(label).foregroundStyle(Color.primary)
-                        if let value { Text(value).foregroundStyle(Color.inkSecondary) }
-                    }
-                }
+    private func save() {
+        let cards = guest.cards
+        saving = true
+        Task {
+            let ok = await model.keepPartner(cards, name: keepName)
+            saving = false
+            if ok {
+                keepName = ""
+                draft.role = .saved
+            } else {
+                keepFailed = true
             }
-            Spacer(minLength: 0)
-            RowChevron()
         }
-        .contentShape(Rectangle())
-        .accessibilityElement(children: .combine)
+    }
+
+    // You | Them: each side's cards, and once there's an answer, its card
+    // and figure. You picks your cards for this sheet; Them picks theirs,
+    // or switches between the kept partner and someone else.
+    private func tiles(_ text: WhoPaysScreenText) -> some View {
+        let view = result?.view
+        let mine = view?.rows.first { $0.owner == text.tiles.you }
+        let theirs = view?.rows.first { $0.owner != text.tiles.you }
+        let tie = result?.outcome == "either"
+        let open = result?.outcome == "undecided" && view?.rows.count == 2
+        let shared: (text: String, spoken: String)? = tie
+            ? (text.tiles.either, view?.headline ?? text.tiles.either)
+            : open ? view.map { ($0.headline, $0.headline) } : nil
+        return Section {
+            WhoPaysTiles(shared: shared) {
+                Button { picking = .yours } label: {
+                    WhoPaysTileFace(tile: yourTile(text, row: mine), pays: text.tiles.pays, tie: tie)
+                }
+                .buttonStyle(.plain)
+            } them: {
+                theirControl(text, tile: theirTile(text, row: theirs), tie: tie)
+            }
+        }
+        .listRowBackground(Color.clear)
+        .listRowInsets(EdgeInsets())
+    }
+
+    @ViewBuilder
+    private func theirControl(_ text: WhoPaysScreenText, tile: WhoPaysTile, tie: Bool) -> some View {
+        let face = WhoPaysTileFace(tile: tile, pays: text.tiles.pays, tie: tie)
+        let kept = model.partner.state != .missing
+        if guest.role == .saved {
+            Menu {
+                Button(text.sides.saved) { showingPartner = true }
+                Button(text.someoneElse) { picking = .someone }
+            } label: { face }
+            .buttonStyle(.plain)
+        } else if guest.cards.isEmpty && !kept {
+            Button { picking = .theirs } label: { face }
+                .buttonStyle(.plain)
+        } else {
+            Menu {
+                Button(text.changeTheirs) { picking = .theirs }
+                if kept { Button(text.sides.saved, action: openPartner) }
+            } label: { face }
+            .buttonStyle(.plain)
+        }
+    }
+
+    private func yourTile(_ text: WhoPaysScreenText, row: WhoPaysComparison.View.Row?) -> WhoPaysTile {
+        if let row, let art = row.art {
+            return WhoPaysTile(name: text.tiles.you, arts: [art], card: row.tile ?? row.product, figure: row.figure,
+                               won: result?.outcome == "local")
+        }
+        guard let ids = guest.localCards else {
+            let cards = model.walletCards
+            guard !cards.isEmpty else { return WhoPaysTile(name: text.tiles.you, arts: [], empty: text.tiles.addYours) }
+            return WhoPaysTile(name: text.tiles.you, arts: cards.map(\.art),
+                               count: "\(text.yourWallet) · \(cards.count)")
+        }
+        guard !ids.isEmpty else { return WhoPaysTile(name: text.tiles.you, arts: [], empty: text.tiles.addYours) }
+        return WhoPaysTile(name: text.tiles.you, arts: yourArts.ids == ids ? yourArts.arts : [],
+                           count: count(ids.count, text))
+    }
+
+    private func theirTile(_ text: WhoPaysScreenText, row: WhoPaysComparison.View.Row?) -> WhoPaysTile {
+        let name = guest.role == .saved ? text.tiles.partner : text.tiles.them
+        guard !guest.cards.isEmpty else { return WhoPaysTile(name: name, arts: [], empty: text.tiles.add) }
+        if let row, let art = row.art {
+            return WhoPaysTile(name: name, arts: [art], card: row.tile ?? row.product, figure: row.figure,
+                               won: result?.outcome == "other")
+        }
+        let arts = guest.role == .saved
+            ? model.partner.check?.cards?.map(\.art) ?? []
+            : theirArts.ids == guest.cards ? theirArts.arts : []
+        return WhoPaysTile(name: name, arts: arts, count: count(guest.cards.count, text))
+    }
+
+    private func count(_ n: Int, _ text: WhoPaysScreenText) -> String {
+        "\(n.formatted()) \(n == 1 ? text.tiles.card : text.tiles.cards)"
     }
 
     // What a link names, before it's used: its cards and Compare, or why it
@@ -375,7 +466,6 @@ struct WhoPaysView: View {
                     .font(.title2.bold())
                     .foregroundStyle(Color.primary)
                     .textCase(nil)
-                    .padding(.top, 20)
             } footer: {
                 Text(text.privacy).foregroundStyle(Color.inkSecondary)
             }
@@ -498,23 +588,5 @@ struct WhoPaysView: View {
         AmountChip(shown: amount.flatMap { $0 > 0 ? $0 : nil }.map { $0.formatted(.currency(code: "USD").precision(.fractionLength(0...2))) },
                    ask: text.amountAsk,
                    amount: $amount)
-    }
-}
-
-private struct SideArt: View {
-    let arts: [CardArt]
-    @ScaledMetric private var scale: CGFloat = 1
-
-    var body: some View {
-        let shown = Array(arts.prefix(3))
-        let step = 6 * min(scale, 2)
-        ZStack(alignment: .leading) {
-            ForEach(Array(shown.enumerated()).reversed(), id: \.offset) { i, art in
-                CardArtView(art: art, width: 36)
-                    .offset(x: CGFloat(i) * step)
-            }
-        }
-        .padding(.trailing, CGFloat(shown.count - 1) * step)
-        .accessibilityHidden(true)
     }
 }

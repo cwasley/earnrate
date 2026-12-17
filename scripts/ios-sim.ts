@@ -117,6 +117,14 @@ const PARTNER = [
   '-EarnratePartner',
   'capital-one-savor,capital-one-quicksilver',
 ]
+// The Who pays? mockups' Joe: Savor wins dining against no one in the smoke
+// wallet, and the Costco Visa wins gas against the mockups' three cards.
+const JOE = [
+  '-EarnratePartner',
+  'capital-one-savor,citi-costco-anywhere-visa',
+  '-EarnratePartnerName',
+  'Joe',
+]
 
 // Every screen `-EarnrateOpen` reaches (AppModel.openForScreenshot), with
 // the welcome a fresh install shows.
@@ -145,7 +153,13 @@ export const SCREENS: Screen[] = [
     name: 'who-pays-plans-partner',
     open: 'who-pays:plans:Dining:80',
     wait: 8,
-    args: [...PARTNER, '-EarnratePartnerName', 'Joe'],
+    args: JOE,
+  },
+  {
+    name: 'who-pays-plans-partner-gas',
+    open: 'who-pays:plans:Gas:50',
+    wait: 8,
+    args: JOE,
   },
   { name: 'who-pays-share', open: 'who-pays:share', wait: 6 },
   { name: 'who-pays-code', open: 'who-pays:code', wait: 6 },
@@ -193,7 +207,7 @@ export const SCREENS: Screen[] = [
   },
   {
     name: 'who-pays-keep-named',
-    open: 'who-pays:keep:Dining:80:Alex',
+    open: 'who-pays:keep:Dining:80:Joe',
     wait: 8,
   },
   {
