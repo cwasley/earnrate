@@ -17,11 +17,12 @@ struct WhoPaysShareLink: Decodable, Equatable {
     let problem: String?
 }
 
-// Share your cards: the person's own products, all ticked to start, the
-// warning right above Show code and Send link, and picking the other
-// person's cards by hand below. The code is drawn only after Show code, at
-// the top, and opening the list to change the ticks takes it away. The code and the link carry the
-// same URL, product codes only. With nothing ticked only those two wait.
+// Share your cards, below picking the other person's cards by hand and the
+// kept partner's comparison: the person's own products, all ticked to
+// start, and the warning right above Show code and Send link. The code is
+// drawn only after Show code, above the list, and opening the list to
+// change the ticks takes it away. The code and the link carry the same URL,
+// product codes only. With nothing ticked only those two wait.
 struct WhoPaysShareSections: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var size
@@ -53,6 +54,30 @@ struct WhoPaysShareSections: View {
 
     var body: some View {
         let words = text.share
+        Section {
+            Button(action: pickTheirs) {
+                HStack {
+                    Text(text.pickTheirs).foregroundStyle(Color.primary)
+                    Spacer(minLength: 8)
+                    RowChevron()
+                }
+                .contentShape(Rectangle())
+            }
+            if model.partner.state != .missing {
+                Button(action: openPartner) {
+                    HStack {
+                        Text(text.sides.saved).foregroundStyle(Color.primary)
+                        Spacer(minLength: 8)
+                        if let cards = model.partner.cards {
+                            Text(cards.count, format: .number).foregroundStyle(Color.inkSecondary)
+                        }
+                        RowChevron()
+                    }
+                    .contentShape(Rectangle())
+                }
+            }
+        }
+        .surfaceRows()
         Section {
             if showingCode, let url, let code = QRCode.image(url.absoluteString) {
                 VStack(spacing: 10) {
@@ -153,30 +178,6 @@ struct WhoPaysShareSections: View {
             .listRowBackground(Color.clear)
             .listRowInsets(EdgeInsets(top: 4, leading: 20, bottom: 4, trailing: 20))
         }
-        Section {
-            Button(action: pickTheirs) {
-                HStack {
-                    Text(text.pickTheirs).foregroundStyle(Color.primary)
-                    Spacer(minLength: 8)
-                    RowChevron()
-                }
-                .contentShape(Rectangle())
-            }
-            if model.partner.state != .missing {
-                Button(action: openPartner) {
-                    HStack {
-                        Text(text.sides.saved).foregroundStyle(Color.primary)
-                        Spacer(minLength: 8)
-                        if let cards = model.partner.cards {
-                            Text(cards.count, format: .number).foregroundStyle(Color.inkSecondary)
-                        }
-                        RowChevron()
-                    }
-                    .contentShape(Rectangle())
-                }
-            }
-        }
-        .surfaceRows()
         .task(id: picked) { [ids = picked] in
             do {
                 let next = try await model.whoPaysShare(ids)

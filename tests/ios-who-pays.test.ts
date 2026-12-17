@@ -567,6 +567,20 @@ test('Plans opens on the kept partner, and their row on sharing opens that compa
   expect(whoPaysScreen().someoneElse).toBe('Someone else')
 })
 
+test('picking their cards here comes before sharing your own', () => {
+  const share = readFileSync(
+    path.join(ROOT, 'ios/earnrate/earnrate/WhoPaysShare.swift'),
+    'utf8',
+  )
+  const body = share.slice(share.indexOf('var body: some View'))
+  const pick = body.indexOf('Button(action: pickTheirs)')
+  expect(pick).toBeGreaterThan(-1)
+  expect(pick).toBeLessThan(body.indexOf('Button(action: openPartner)'))
+  expect(body.indexOf('Button(action: openPartner)')).toBeLessThan(
+    body.indexOf('Text(words.title)'),
+  )
+})
+
 test('a name never goes into a shared link', () => {
   const ids = [savor, active]
   const plain = whoPaysShare({ ids })
