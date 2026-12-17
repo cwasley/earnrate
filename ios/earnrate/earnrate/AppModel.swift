@@ -1508,9 +1508,9 @@ struct BillRequest: Equatable {
     func editSpending(_ draft: SpendingDraft, amounts: [String: Double], reset: Bool = false) {
         draft.edit(amounts, reset: reset)
         let at = draft.revision
-        draft.debounce = Task { [weak self, weak draft] in
+        draft.debounce = Task { [weak self] in
             try? await Task.sleep(for: .seconds(1))
-            guard let draft, !Task.isCancelled, draft.revision == at else { return }
+            guard !Task.isCancelled, draft.revision == at else { return }
             self?.flushSpending(draft)
         }
     }
@@ -1660,6 +1660,16 @@ struct BillRequest: Equatable {
         _ = try await mySpending(["Dining": 200])
         setSpending(["Dining": 200])
         precondition(spending == ["Dining": 200])
+        var transient: SpendingDraft? = spendingDraft()
+        editSpending(transient!, amounts: ["Dining": 225])
+        let debounce = transient!.debounce
+        transient = nil
+        await debounce?.value
+        precondition(Self.loadSpending() == ["Dining": 225])
+        let leaving = spendingDraft()
+        editSpending(leaving, amounts: ["Dining": 250])
+        flushSpending(leaving)
+        precondition(!leaving.pending && Self.loadSpending() == ["Dining": 250])
     }
     #endif
 
