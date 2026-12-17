@@ -6,7 +6,7 @@ import type { Catalog } from '../schema/catalog.ts'
 import type { Port } from '../schema/ports.ts'
 import type { Wallet } from '../schema/wallet.ts'
 import { countryOf, flagOf, placeWords } from './countries.ts'
-import { shortCardName } from './text.ts'
+import { capitalize, shortCardName } from './text.ts'
 import { placeCard, type TripCard, type TripRequest } from './trip.ts'
 
 export const PORT_TEXT = {
@@ -66,6 +66,7 @@ export type PortByPort = {
   // Saved cards that charge a foreign fee, when a stop is abroad.
   keepForHome: { cardId: string; name: string; foreignFee: number | null }[]
   allCharge: string | null
+  // Beyond each stop's card's own (`card.assumptions`).
   assumptions: string[]
 }
 
@@ -73,7 +74,8 @@ export function portById(catalog: Catalog, id: string): Port | null {
   return catalog.ports?.find((p) => p.id === id) ?? null
 }
 
-function placeOf(country: string): string {
+// "Mexico", "the Bahamas", "Puerto Rico": the place a port is in.
+export function portPlace(country: string): string {
   if (country === 'US') return 'the U.S.'
   const territory = TERRITORIES[country]
   if (territory !== undefined) return territory
@@ -105,8 +107,12 @@ function currencyLine(
         ? PORT_TEXT.perDollar(perDollar)
         : dollarsTaken
           ? PORT_TEXT.dollarsToo
-          : PORT_TEXT.payIn(currency.plural)
-  return `${currency.name} · ${after}`
+          : null
+  if (after !== null) return capitalize(`${currency.name} · ${after}`)
+  // "Pay in euros", not "euro · pay in euros".
+  return currency.plural.startsWith(currency.name)
+    ? capitalize(PORT_TEXT.payIn(currency.plural))
+    : capitalize(`${currency.name} · ${PORT_TEXT.payIn(currency.plural)}`)
 }
 
 export function portByPort(
@@ -151,7 +157,7 @@ export function portByPort(
       portId: port.id,
       name: port.name,
       country,
-      place: placeOf(country),
+      place: portPlace(country),
       flag: flagOf(country),
       date,
       currency,
@@ -196,10 +202,7 @@ export function portByPort(
         })
 
   const territory = stops.some((s) => TERRITORIES[s.country] !== undefined)
-  const assumptions = [
-    ...new Set(stops.flatMap((s) => s.card?.assumptions ?? [])),
-    ...(territory ? [PORT_TEXT.territoryFees] : []),
-  ]
+  const assumptions = territory ? [PORT_TEXT.territoryFees] : []
 
   return {
     scope: wallet === null ? 'every card' : 'wallet',
@@ -238,7 +241,7 @@ export function searchPorts(
     if (names.includes(q)) return 0
     if (names.some((n) => n.startsWith(q))) return 1
     if (names.some((n) => n.split(' ').some((w) => w.startsWith(q)))) return 2
-    const place = portWords(placeOf(port.country).replace(/^the /, ''))
+    const place = portWords(portPlace(port.country).replace(/^the /, ''))
     if (place === q || place.startsWith(q)) return 3
     return -1
   }
