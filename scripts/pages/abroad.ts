@@ -18,6 +18,7 @@ import {
   capitalize,
   costsBelowZero,
   listed,
+  LOCAL_CURRENCY,
   NETWORK_SHORT,
   pct,
   returnWords,
@@ -37,6 +38,7 @@ export const ABROAD_KINDS: { category: string; label: string }[] = [
   { category: 'dining', label: 'Dining' },
   { category: 'travel.hotels', label: 'Hotels' },
   { category: 'travel.flights', label: 'Flights' },
+  { category: 'travel.cruise', label: 'Cruises' },
   { category: 'transit', label: 'Transit' },
   { category: 'grocery', label: 'Groceries' },
   { category: 'gas', label: 'Gas' },
@@ -250,6 +252,7 @@ export function abroadPage(ctx: PageContext, lastmod: string): GeneratedPage {
       <h1>${esc(ABROAD_NAME)}</h1>
       <p class="updated">Updated ${esc(ctx.dayWords(lastmod))}</p>
       <p>Personal cards with no foreign transaction fee, ranked by what each earns abroad outside its bonus categories.</p>
+      <p>${esc(LOCAL_CURRENCY)}</p>
       ${tiles}
       ${ranking}
       <details class="fine"><summary>How this is worked out</summary><p>From each bank's terms, on a purchase outside the U.S. that isn't in a bonus category. Points are counted at earnrate's default values. Each row names the card's network; earnrate has no data on where each network is taken abroad.</p>${restrictedNote}${storeNote}</details>

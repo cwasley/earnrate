@@ -1,4 +1,5 @@
 import { beforeAll, describe, expect, test } from 'vitest'
+import { LOCAL_CURRENCY } from '../src/engine/text.ts'
 import { loadCatalog } from '../src/data/load.ts'
 import { COUNTRIES } from '../src/engine/countries.ts'
 import { addDays } from '../src/engine/periods.ts'
@@ -282,7 +283,7 @@ describe('the one reminder', () => {
         items: ['trip-JP-2027-03-12'],
         title: 'Japan tomorrow',
         card: null,
-        body: 'Pack SoFi Unlimited 2% and Amex Gold. Sapphire Preferred is your backup.',
+        body: `Pack SoFi Unlimited 2% and Amex Gold. Sapphire Preferred is your backup. ${LOCAL_CURRENCY}`,
         cardId: null,
         focus: null,
         opens: 'trip',
@@ -345,7 +346,7 @@ describe('the one reminder', () => {
       trip: JAPAN,
       deadlines: false,
     }).mornings
-    expect(m?.body).toBe('Pack Double Cash.')
+    expect(m?.body).toBe(`Pack Double Cash. ${LOCAL_CURRENCY}`)
   })
 
   test('none with the reminder off, no cards, no dates that make sense, or the morning gone', () => {
@@ -402,7 +403,7 @@ describe('the one reminder', () => {
         items: [...(alone?.items ?? []), 'trip-JP-2027-03-12'],
         title: 'Japan tomorrow',
         card: null,
-        body: 'Pack SoFi Unlimited 2% and Amex Gold. Sapphire Preferred is your backup.\nAlso: activate your bonus (Chase Freedom Flex).',
+        body: `Pack SoFi Unlimited 2% and Amex Gold. Sapphire Preferred is your backup. ${LOCAL_CURRENCY}\nAlso: activate your bonus (Chase Freedom Flex).`,
         cardId: null,
         focus: null,
         opens: 'trip',
