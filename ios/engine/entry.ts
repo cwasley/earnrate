@@ -879,6 +879,7 @@ export type Failed = {
   about: string
   changes: string
   spending: string
+  clear: string
   readOnly: string
 }
 
@@ -896,6 +897,7 @@ const FAILED: Failed = {
   about: "Couldn't load About earnrate",
   changes: "Couldn't load what changed",
   spending: "Couldn't save My spending",
+  clear: "Couldn't clear logged totals. Please try again.",
   readOnly: "My spending is read only because the purchase log couldn't be opened.",
 }
 

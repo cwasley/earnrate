@@ -46,3 +46,9 @@ test('an unavailable log leaves spending visible with edits and reset disabled',
   expect(editor).toContain('.disabled(s.preview == nil)')
   expect(editor).toContain('if s.preview != nil { manage(s) }')
 })
+test('a clear error appears above the loaded editor until the next attempt', () => {
+  expect(editor).toContain('.alert(actionFailure ?? ""')
+  expect(editor).toMatch(
+    /clearLoggedTotals\(\)\s+\} catch \{\s+actionFailure = .*clear/,
+  )
+})

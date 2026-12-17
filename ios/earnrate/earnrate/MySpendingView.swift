@@ -11,6 +11,7 @@ struct MySpendingView: View {
     @State private var screen: MySpending?
     @State private var basis: SpendingBasis?
     @State private var failure: String?
+    @State private var actionFailure: String?
     @State private var expanded = false
     @State private var conflict: Conflict?
     @State private var confirmingClear = false
@@ -91,6 +92,9 @@ struct MySpendingView: View {
         }
         .onDisappear { if let draft { model.leaveSpending(draft) } }
         .sensoryFeedback(.selection, trigger: draft?.revision)
+        .alert(actionFailure ?? "", isPresented: Binding(
+            get: { actionFailure != nil }, set: { if !$0 { actionFailure = nil } }
+        )) {}
         .confirmationDialog(conflict?.result.changes.joined(separator: "\n") ?? "",
                             isPresented: Binding(get: { conflict != nil }, set: { if !$0 { conflict = nil } }),
                             titleVisibility: .visible, presenting: conflict) { c in
@@ -174,7 +178,7 @@ struct MySpendingView: View {
                                 do {
                                     try await model.clearLoggedTotals()
                                 } catch {
-                                    failure = model.home?.failed.spending
+                                    actionFailure = model.home?.failed.clear
                                 }
                             }
                         }
