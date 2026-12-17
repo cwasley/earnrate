@@ -284,6 +284,8 @@ struct BillRequest: Equatable {
     @ObservationIgnored private var sheetsClosedAt: ContinuousClock.Instant?
 
     private let wallet = WalletFile()
+    // A kept Who pays? partner: this iPhone only, never in the wallet.
+    let partner = PartnerStore(unlocked: { UIApplication.shared.isProtectedDataAvailable })
     @ObservationIgnored lazy var purchases = PurchaseCommit(
         files: SpendFiles(directory: .applicationSupportDirectory),
         unlocked: { UIApplication.shared.isProtectedDataAvailable },
@@ -396,6 +398,7 @@ struct BillRequest: Equatable {
             NotificationCenter.default.addObserver(forName: event, object: nil, queue: .main) { _ in
                 Task { @MainActor in
                     let model = AppModel.shared
+                    if model.partner.state == .locked, model.isReady { await model.loadPartner() }
                     guard model.retryAfterUnlock, UIApplication.shared.isProtectedDataAvailable else { return }
                     model.retryAfterUnlock = false
                     model.phase = .loading
@@ -449,6 +452,15 @@ struct BillRequest: Equatable {
             elsewhereDay = Day.text(.now)
             phase = .ready(engine)
             #if DEBUG
+            if UserDefaults.standard.bool(forKey: "EarnratePartnerChecks") {
+                do {
+                    try await PartnerStoreChecks.run(engine)
+                    print("PartnerStoreChecks passed")
+                } catch {
+                    preconditionFailure("PartnerStoreChecks failed: \(error)")
+                }
+                return
+            }
             if UserDefaults.standard.bool(forKey: "EarnrateSpendChecks") {
                 do {
                     try await SpendStoreChecks.run()
@@ -467,6 +479,7 @@ struct BillRequest: Equatable {
             if let home { StoreNudges.shared.useText(home.nudges) }
             try await refreshWallet()
             walletLoaded = true
+            await loadPartner()
             // An update, or a write that failed, still gets its copy.
             walletCopyChanged(atLaunch: true)
             routable = true
@@ -796,6 +809,7 @@ struct BillRequest: Equatable {
         dataDownloaded = true
         home = try? await request("home", Self.homeFields)
         try? await refreshWallet()
+        await loadPartner()
         await OfferWatch.check(fresh)
         await CardChanges.check(fresh, after: before, version: version.version)
         await Announcements.plan(engine: fresh)
@@ -1663,6 +1677,15 @@ struct BillRequest: Equatable {
     // A Who pays? link's products, to show before they're used.
     func whoPaysLink(_ fragment: String) async throws -> WhoPaysLinkPreview {
         try await request("whoPaysLink", ["fragment": fragment])
+    }
+
+    // The kept partner, read again and checked against the card data in use.
+    func loadPartner() async {
+        await partner.load(validate: checkPartner)
+    }
+
+    func checkPartner(_ snapshot: PartnerSnapshot) async throws -> PartnerCheck {
+        try await request("whoPaysPartner", ["ids": snapshot.ids, "saved": snapshot.saved, "today": Day.text(.now)])
     }
 
     // Plans' Who pays?: sharing this phone's cards first.

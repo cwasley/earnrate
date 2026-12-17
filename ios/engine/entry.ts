@@ -2394,6 +2394,32 @@ export function whoPaysShare(request: { ids: readonly string[] }) {
   }
 }
 
+// A kept partner's products, checked again against this card data: every
+// one known, or the whole list set aside until it's updated, replaced or
+// forgotten. `saved` is the day it was kept.
+export function whoPaysPartner(request: {
+  ids: readonly string[]
+  saved: string
+  today?: string
+}) {
+  const c = loaded()
+  const known = new Set(c.cards.map((card) => card.id))
+  const ok =
+    request.ids.length > 0 &&
+    new Set(request.ids).size === request.ids.length &&
+    request.ids.every((id) => known.has(id))
+  if (!ok) return { ok: false as const, cards: null, saved: null }
+  const today = request.today ?? localToday()
+  return {
+    ok: true as const,
+    cards: request.ids.map((id) => cardRow(id, new Set())),
+    saved:
+      request.saved === today
+        ? 'Saved today'
+        : `Saved ${shortDate(request.saved)}`,
+  }
+}
+
 // A Who pays? link someone sent: the products it names, shown before
 // they're used, or why it can't be read, with picking their cards by hand
 // in its place. A link is checked as a whole; one bad code refuses it.
@@ -12810,6 +12836,7 @@ const engine = {
   whoPaysScreen: call(whoPaysScreen),
   whoPaysLink: call(whoPaysLink),
   whoPaysShare: call(whoPaysShare),
+  whoPaysPartner: call(whoPaysPartner),
   recordPurchase: call(recordPurchase),
   logPurchase: call(logPurchase),
   foldSpending: call(foldSpending),
