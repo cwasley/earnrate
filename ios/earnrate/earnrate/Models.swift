@@ -1210,6 +1210,19 @@ struct SpendingPreview: Decodable {
     let copy: Copy
 }
 
+struct SpendingSource: Codable, Equatable {
+    struct Month: Codable, Equatable {
+        let month: String
+        let count: Int
+        let spentCents: Int
+    }
+
+    let amount: Double
+    let months: [Month]
+    let asOf: String
+    let revision: String
+}
+
 struct SpendingApplication: Decodable {
     enum Status: String, Decodable { case review, conflict, canceled, applied, unchanged }
     enum Policy: String, Codable { case keep, replace, cancel }

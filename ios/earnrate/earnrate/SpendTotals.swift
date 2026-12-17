@@ -31,19 +31,6 @@ enum SpendValue: Codable, Hashable {
     }
 }
 
-struct SpendingSource: Codable, Equatable {
-    struct Month: Codable, Equatable {
-        let month: String
-        let count: Int
-        let spentCents: Int
-    }
-
-    let amount: Double
-    let months: [Month]
-    let asOf: String
-    let revision: String
-}
-
 struct SpendingReview: Encodable {
     let today: String
     let spending: [String: Double]
