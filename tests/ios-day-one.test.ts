@@ -116,6 +116,26 @@ describe('the Day one screen', () => {
     expect(s.bonus).toMatchObject({ line: 'Tracking your offer', done: true })
   })
 
+  test('a credit opted in to every year says so, and keeps its answer', () => {
+    const explorer = 'chase-united-explorer'
+    const ride = (w: Wallet) =>
+      [...screen(w, explorer).pending, ...screen(w, explorer).reviewed].find(
+        (c) => c.id === 'rideshare',
+      )
+    expect(ride(wallet(explorer))).toMatchObject({
+      action: 'Opt in with Chase each year',
+      setup: 'Opt in with Chase each year',
+      answer: null,
+    })
+    expect(
+      ride(wallet(explorer, { enrolled: ['rideshare'] })),
+    ).toMatchObject({
+      action: 'Opt in with Chase each year',
+      state: 'Opted in',
+      answer: 'enrolled',
+    })
+  })
+
   test('the preview saves nothing and asks to add only a card not held', () => {
     const w = wallet(gold, { enrolled: ['resy'] })
     const before = structuredClone({ catalog, w })

@@ -21,6 +21,7 @@ import {
   lowerFirst,
   money,
   nearDate,
+  setUpStep,
   shortDate,
   wholeDollars,
 } from '../../src/engine/text.ts'
@@ -135,11 +136,9 @@ function creditOf(
   const action =
     setup === null
       ? 'Do you use it?'
-      : setup.with !== null
-        ? `${capitalize(setup.verb)} ${setup.with} with the card`
-        : listedSetup
-          ? `Set up with ${issuer}`
-          : `${capitalize(setup.verb)} with ${issuer}`
+      : listedSetup && setup.with === null
+        ? `Set up with ${issuer}`
+        : capitalize(setUpStep(setup, issuer))
   const state =
     tile.answer === null
       ? null
@@ -189,7 +188,12 @@ function creditOf(
     action,
     answer: tile.answer,
     state,
-    setup: setup === null ? null : `${action} first`,
+    setup:
+      setup === null
+        ? null
+        : setup.yearly === true
+          ? action
+          : `${action} first`,
     told,
     lines,
     yes,
