@@ -451,7 +451,7 @@ export async function runStore(argv: string[], io: Io): Promise<number> {
     merchant.merchantId,
     effectiveMemberships(
       catalog,
-      wallet.memberships,
+      options.members.length > 0 ? options.members : wallet.memberships,
       wallet.cards.map((c) => c.id),
     ),
   )

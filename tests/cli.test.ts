@@ -1000,6 +1000,17 @@ describe('cruises', () => {
     }
     expect((await cli(['costco'])).stdout).not.toContain('Executive')
   })
+
+  test('--member costco-executive counts with a saved wallet', async () => {
+    const { stdout } = await cli([
+      'costco travel',
+      '--member',
+      'costco-executive',
+      '--json',
+    ])
+    const out = JSON.parse(stdout) as { costcoTravel?: { executive: boolean } }
+    expect(out.costcoTravel?.executive).toBe(true)
+  })
 })
 
 describe('named cards with credits and opening dates', () => {
