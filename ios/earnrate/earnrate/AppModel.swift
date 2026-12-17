@@ -1542,7 +1542,9 @@ struct BillRequest: Equatable {
             scoreFailed = false
             updateElsewhere()
             warmUp()
-            Task { try? await self.refreshWalletHome() }
+            Task {
+                if let home = try? await currentWalletHome() { walletHome = home }
+            }
             guard Self.loadSpending() == amounts, UserDefaults.standard.synchronize() else { throw SpendFailure.failed }
         }
         draft.saved(amounts, current: spendingRevision, attributed: Set(sources.keys))
@@ -1939,10 +1941,12 @@ struct BillRequest: Equatable {
         return try JSONSerialization.data(withJSONObject: next, options: [.sortedKeys])
     }
 
-    private func refreshWalletHome() async throws {
+    private func currentWalletHome() async throws -> WalletHome? {
         let at = spendingRevision
-        let home: WalletHome = try await request("walletHome", ["trip": TripStore.shared.field], wallet: true)
-        if at == spendingRevision { walletHome = home }
+        let sent = sending()
+        let data = try await raw("walletHome", ["trip": TripStore.shared.field], wallet: true, worker: false, sent: sent)
+        guard at == spendingRevision, sent.wallet == wallet.load() else { return nil }
+        return try JSONDecoder().decode(WalletHome.self, from: data)
     }
 
     private func refreshWallet() async throws {
@@ -1954,7 +1958,7 @@ struct BillRequest: Equatable {
         }
         walletCards = listed.cards
         walletProblems = listed.problems
-        try await refreshWalletHome()
+        if let home = try await currentWalletHome() { walletHome = home }
         CardChanges.remember(wallet: wallet.load())
         revision += 1
         forgetAnswers()
