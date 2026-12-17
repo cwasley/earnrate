@@ -101,8 +101,8 @@ function amount(units: number, precision: 1 | 100, raw = 0) {
 }
 
 const cents = (earned: number) => Math.round((earned + EPSILON) * 100)
-const precisionOf = (earned: number, whole: number) =>
-  earned > EPSILON && whole === 0 ? 100 : 1
+const precisionOf = (earned: number) =>
+  earned > EPSILON && cents(earned) < 100 ? 100 : 1
 
 const purchaseLabels = new Map(
   EVERYDAY_PURCHASES.map((item) => [
@@ -320,8 +320,8 @@ function held(
   const selected = saved ? compared?.accepted : compared?.best
   const whole = selected?.dollars ?? Math.round(active.earned + EPSILON)
   const precision = compared
-    ? precisionOf(compared.reference.earned, compared.reference.dollars)
-    : precisionOf(active.earned, whole)
+    ? precisionOf(compared.reference.earned)
+    : precisionOf(active.earned)
   const units =
     precision === 1
       ? whole
@@ -434,7 +434,7 @@ export function easyModeScreen(catalog: Catalog, request: Request) {
 
   const { annualEstimate, fees, plan, unknownFees } = preview
   const figure = annualEstimate ?? plan.earned
-  const precision = precisionOf(figure, Math.round(figure + EPSILON))
+  const precision = precisionOf(figure)
   const units = (value: number) =>
     precision === 100 ? cents(value) : Math.round(value + EPSILON)
   return {

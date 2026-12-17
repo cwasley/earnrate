@@ -385,6 +385,17 @@ describe('the bridge the app calls', () => {
     expect(result.details.rules[0]?.earned).toBe('$0.24 a year')
   })
 
+  test('keeps cents for a figure between 50 cents and a dollar', () => {
+    const result = bridge({
+      wallet: { version: 1, cards: [{ id: 'citi-double-cash' }] },
+      today: day,
+      spending: { ...onlyGroceries, Groceries: 3 },
+    })
+    if (result.kind !== 'held') throw new Error(result.kind)
+    expect(result.amounts).toEqual(['$0.72 a year', '$0.72 with every rule'])
+    expect(result.spoken).toContain('72 cents a year')
+  })
+
   test.each([
     [{ cards: 5 }, 'invalid-wallet'],
     [{ version: 1, cards: [{ id: 'gone-product' }] }, 'invalid-wallet'],
