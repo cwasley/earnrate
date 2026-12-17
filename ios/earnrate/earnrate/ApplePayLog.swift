@@ -150,6 +150,7 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
     var tapReceipt: Data?
     var manualReceipt: Data?
     var pairedRevisions: [UUID]?
+    var reviewedRevision: UUID?
     var tapValuation: SpendFields?
     var short: String?
     var routineNoCounter: Bool?
@@ -277,6 +278,13 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
         guard entry.canUndo else { return false }
         if entry.undo != nil { return entry.invalidated != true }
         return generation != nil && entry.spending?.generation == generation
+    }
+
+    func reviewedReceipt(_ receipt: PurchaseEntry) -> PurchaseEntry? {
+        guard receipt.state == .needsMatch, receipt.spending?.source == .manual, let revision = receipt.revision,
+              let current = entries.first(where: { $0.id == receipt.id }), current.active, canEdit(current),
+              current.reviewedRevision == revision || current.pairedRevisions?.contains(revision) == true else { return nil }
+        return current
     }
 
     private let writer: PurchaseCommit
@@ -462,6 +470,7 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
         entry.revision = UUID()
         entry.reversedWallet = nil
         entry.pairedRevisions = nil
+        entry.reviewedRevision = nil
         let result: LoggedPurchase
         let manualBooking = evidence.source == .manual && (evidence.pairedID == nil || kind != nil)
         if manualBooking {
@@ -581,6 +590,7 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
         joined.walletCard = tap.walletCard
         joined.revision = UUID()
         joined.pairedRevisions = [first.revision, input.revision].compactMap { $0 }
+        joined.reviewedRevision = manual.reviewedRevision
         joined.tapValuation = nil
         joined.manualReceipt = manual.manualReceipt
         joined.tapReceipt = tap.tapReceipt
@@ -611,7 +621,7 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
             } else {
                 var row = pending
                 row.matchIDs = nil
-                try await replace(row, on: card, kind: row.retryKind, draft: draft)
+                try await replace(row, on: card, kind: row.retryKind, draft: draft, reviewedRevision: pending.revision)
             }
         }
         await process()
@@ -719,9 +729,10 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
     enum Refusal: Error { case engine(String), capacity }
 
     private func replace(_ entry: PurchaseEntry, on card: String, kind: String? = nil,
-                         draft: PurchaseCommit.Draft) async throws {
-        let next = try await record(entry, on: card, kind: kind, draft: draft)
+                         draft: PurchaseCommit.Draft, reviewedRevision: UUID? = nil) async throws {
+        var next = try await record(entry, on: card, kind: kind, draft: draft)
         guard next.active else { throw Refusal.engine(next.message) }
+        next.reviewedRevision = reviewedRevision
         try draft.replace(next)
     }
 

@@ -176,16 +176,29 @@ struct RecordSheet: View {
     @State private var text = ""
     @State private var purchaseID = UUID()
     @State private var purchaseDate: Date?
-    @State private var recorded: PurchaseEntry?
+    @State private var receipt: PurchaseEntry?
     @State private var failure: String?
     @State private var working = false
     @State private var undone = false
     @FocusState private var focused: Bool
 
+    private var recorded: PurchaseEntry? {
+        guard let receipt else { return nil }
+        return ApplePayLog.shared.reviewedReceipt(receipt) ?? receipt
+    }
+
     private var amount: Double? {
         let cleaned = text.replacingOccurrences(of: "$", with: "").replacingOccurrences(of: ",", with: "")
             .trimmingCharacters(in: .whitespaces)
-        guard let value = Double(cleaned) else { return nil }
+        return Double(cleaned).flatMap(Self.roundedAmount)
+    }
+
+    static func initialAmountText(_ amount: Double?) -> String? {
+        guard let value = amount.flatMap(roundedAmount) else { return nil }
+        return Int(exactly: value).map(String.init) ?? String(format: "%.2f", value)
+    }
+
+    private static func roundedAmount(_ value: Double) -> Double? {
         let cents = (value * 100).rounded()
         guard cents >= 1, cents <= 9_007_199_254_740_991 else { return nil }
         return cents / 100
@@ -293,8 +306,8 @@ struct RecordSheet: View {
         .presentationBackground(Color.canvas)
         .sensoryFeedback(.success, trigger: recorded != nil)
         .onAppear {
-            if let given = ask.amount {
-                text = given.rounded() == given ? String(Int(given)) : String(format: "%.2f", given)
+            if let given = Self.initialAmountText(ask.amount) {
+                text = given
             } else {
                 focused = true
             }
@@ -310,7 +323,7 @@ struct RecordSheet: View {
         do {
             let result = try await model.record(target.cardId, id: purchaseID, date: date, query: query, store: store,
                                                 kind: kind, kindFrom: kindFrom, amount: amount, abroad: abroad, whole: whole)
-            recorded = result
+            receipt = result
             failure = nil
             kept(result.state != .needsMatch)
         } catch ApplePayLog.Refusal.engine(let reason) {
@@ -333,6 +346,7 @@ struct RecordSheet: View {
         defer { working = false }
         do {
             try await ApplePayLog.shared.undo(recorded)
+            receipt = recorded
             undone = true
             failure = nil
             kept(false)

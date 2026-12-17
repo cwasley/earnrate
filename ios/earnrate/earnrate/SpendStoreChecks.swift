@@ -193,6 +193,7 @@ enum SpendStoreChecks {
         try await recoveryChecks(root, engine: engine)
         try await tapChecks(root, engine: engine)
         try await manualReceipts(root, engine: engine)
+        try await manualReviewReceipts(root, engine: engine)
         try await pairingChecks(root, engine: engine)
         try await capacityCheck(root, engine: engine)
         try await pairedValuation(root, engine: engine)
@@ -794,6 +795,12 @@ enum SpendStoreChecks {
     }
 
     private static func manualReceipts(_ root: URL, engine: Engine) async throws {
+        precondition(RecordSheet.initialAmountText(10_000_000_000_000_000_000) == nil)
+        precondition(RecordSheet.initialAmountText(.infinity) == nil)
+        precondition(RecordSheet.initialAmountText(0.001) == nil)
+        precondition(RecordSheet.initialAmountText(25) == "25")
+        precondition(RecordSheet.initialAmountText(25.126) == "25.13")
+
         let phone = try Fixture(root, engine)
         let writer = phone.launch()
         let original = Data(#"{"cards":[{"id":"apple-card"},{"id":"chase-freedom-unlimited"}]}"#.utf8)
@@ -827,6 +834,39 @@ enum SpendStoreChecks {
                                              amount: 30, card: "apple-card", kind: "dining", kindFrom: source)
             precondition(place.kindFrom == source && place.categoryEvidence != nil)
             precondition(place.spending?.contribution?["skip"] == skip)
+        }
+    }
+
+    private static func manualReviewReceipts(_ root: URL, engine: Engine) async throws {
+        for (same, restore) in [(true, false), (false, false), (false, true)] {
+            let phone = try Fixture(root, engine)
+            let writer = phone.launch()
+            try writer.wallet.save(Data(#"{"cards":[{"id":"apple-card"}]}"#.utf8))
+            let date = Day.date(today)!
+            let log = ApplePayLog(writer: writer, clock: { date }) { _, _ in true }
+            _ = await log.receive(merchant: "Target", amount: 20, card: "Apple Card")
+            _ = await log.receive(merchant: "Target", amount: 20, card: "Apple Card")
+            let pending = try await log.manual(id: UUID(), date: date, merchant: "Target", amount: 20, card: "apple-card")
+            precondition(pending.state == .needsMatch && pending.matchIDs?.count == 2)
+            precondition(log.reviewedReceipt(pending) == nil)
+            let first = log.entries.first!
+            try await log.resolve(pending, sameAs: same ? first : nil)
+            guard let resolved = log.reviewedReceipt(pending) else { throw SpendFailure.conflict }
+            precondition(resolved.id == pending.id && resolved.state == .nothing && resolved.canUndo)
+            precondition(resolved.spending?.pairedID == (same ? first.id : nil))
+            let rowCount = log.entries.count
+            precondition(rowCount == (same ? 2 : 3))
+            if restore {
+                try await phone.restore(writer, equal: true)
+                await log.process()
+                precondition(log.reviewedReceipt(pending) == nil)
+                try await rejects(.conflict) { try await log.undo(resolved) }
+                continue
+            }
+            try await log.undo(resolved)
+            await log.process()
+            precondition(log.reviewedReceipt(pending) == nil)
+            try await rejects(.conflict) { try await log.undo(resolved) }
         }
     }
 
