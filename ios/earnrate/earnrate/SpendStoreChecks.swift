@@ -310,14 +310,29 @@ enum SpendStoreChecks {
         precondition(both.status == .applied && both.evidence.count == 2)
         precondition(both.evidence["Groceries"]?.months.first?.count == 1)
         var amount = dining.overrides
+        let interruptedDraft = SpendingDraft(amount, base: 0)
         let broken = SpendStore(files: SpendFiles(directory: store.files.directory, beforeReplace: { _ in throw SpendFailure.failed }),
                             engine: engine, unlocked: { true })
         try await rejects(.failed) {
-            try broken.saveSources(both.evidence, over: original) { amount = both.overrides }
+            try interruptedDraft.save(both.overrides, sources: both.evidence, store: broken, snapshot: original) {
+                amount = both.overrides
+                return 1
+            }
         }
         let interrupted = try store.read()
         precondition(amount == both.overrides && interrupted.saved.spending?.sources == nil)
-        try store.saveSources(both.evidence, over: interrupted) {}
+        precondition(interruptedDraft.amounts == amount && interruptedDraft.saveFailed && !interruptedDraft.pending)
+        interruptedDraft.edit(["Dining": 175, "Groceries": 650])
+        try interruptedDraft.check(interruptedDraft.revision, current: 1)
+        try interruptedDraft.save(interruptedDraft.amounts, sources: [:], store: store, snapshot: interrupted) {
+            amount = interruptedDraft.amounts
+            return 2
+        }
+        precondition(amount["Dining"] == 175 && interruptedDraft.base == 2 && !interruptedDraft.saveFailed)
+        try interruptedDraft.save(both.overrides, sources: both.evidence, store: store, snapshot: interrupted) {
+            amount = both.overrides
+            return 3
+        }
         let saved = try await store.prepare(today: january)
         try checkAttributes(store.files, .log)
         precondition(saved.saved.spending?.sources == both.evidence)
@@ -337,12 +352,12 @@ enum SpendStoreChecks {
 
         let retained = both.evidence.filter { !draft.editedKeys.contains($0.key) }
         try await rejects(.failed) {
-            try store.saveSources(retained, over: saved) { throw SpendFailure.failed }
+            try store.saveSources(retained, over: saved) { _ in throw SpendFailure.failed }
         }
         let retiredSources = try store.read()
         precondition(retiredSources.saved.spending?.sources == retained)
-        try store.saveSources(both.evidence, over: retiredSources) {}
-        try store.saveSources(retained, over: store.read()) {}
+        try store.saveSources(both.evidence, over: retiredSources) { _ in }
+        try store.saveSources(retained, over: store.read()) { _ in }
         let edited = try store.read()
         precondition(edited.saved.spending?.sources?.keys.sorted() == ["Groceries"] && amount == both.overrides)
         phone.settings = .init(spending: amount, bills: [], against: nil)
@@ -351,7 +366,7 @@ enum SpendStoreChecks {
         }
         let restored = try store.read()
         precondition(restored.saved.spending?.sources == nil && phone.settings.spending == amount)
-        try store.saveSources(both.evidence, over: restored) {}
+        try store.saveSources(both.evidence, over: restored) { _ in }
         let beforeClear = try store.read()
         let boundary = Int(Day.date(january)!.timeIntervalSince1970 * 1000)
         _ = try writer.enqueue(phone.tap)
@@ -368,7 +383,7 @@ enum SpendStoreChecks {
         precondition(relaunched.saved.spending?.totals["monthly"] == .array([]))
         precondition(relaunched.saved.spending?.totals["coverageStart"] == .null)
         try await rejects(.conflict) {
-            try store.saveSources(both.evidence, over: beforeClear) { preconditionFailure("Stale amount save") }
+            try store.saveSources(both.evidence, over: beforeClear) { _ in preconditionFailure("Stale amount save") }
         }
     }
 

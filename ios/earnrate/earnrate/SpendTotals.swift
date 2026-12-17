@@ -320,7 +320,7 @@ struct SpendStore {
     // Retire replaced sources before writing amounts. Once amounts are durable,
     // interruption can lose a source but cannot revive an earlier attribution.
     func saveSources(_ sources: [String: SpendingSource], over original: Snapshot,
-                     saveAmounts: () throws -> Void) throws {
+                     saveAmounts: (Set<String>) throws -> Void) throws {
         var snapshot = original
         let previous = snapshot.saved.spending?.sources ?? [:]
         let kept = previous.filter { sources[$0.key] == $0.value }
@@ -335,7 +335,7 @@ struct SpendStore {
         } else {
             try validate(snapshot)
         }
-        try saveAmounts()
+        try saveAmounts(Set(kept.keys))
         if kept != sources { try write(sources) }
     }
 

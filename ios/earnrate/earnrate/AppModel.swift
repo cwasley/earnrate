@@ -43,14 +43,24 @@ enum AppTab: Hashable {
         guard revision == at, base == current else { throw SpendFailure.conflict }
     }
 
-    func saved(_ values: [String: Double], current: Int, attributed: Set<String>) {
-        debounce?.cancel()
-        amounts = values
-        base = current
-        editedKeys.subtract(attributed)
-        pending = false
-        saveFailed = false
-        revision += 1
+    func save(_ values: [String: Double], sources: [String: SpendingSource], store: SpendStore,
+              snapshot: SpendStore.Snapshot, persist: () throws -> Int) throws {
+        do {
+            try store.saveSources(sources, over: snapshot) { retained in
+                let current = try persist()
+                debounce?.cancel()
+                amounts = values
+                base = current
+                editedKeys.subtract(retained)
+                pending = false
+                revision += 1
+            }
+            editedKeys.subtract(sources.keys)
+            saveFailed = false
+        } catch {
+            saveFailed = true
+            throw error
+        }
     }
 }
 
@@ -1530,9 +1540,10 @@ struct BillRequest: Equatable {
         defer {
             if evidenceChanged { spendingEvidenceRevision += 1 }
         }
-        try store.saveSources(sources, over: snapshot) {
-            guard changed else { return }
+        try draft.save(amounts, sources: sources, store: store, snapshot: snapshot) {
+            guard changed else { return spendingRevision }
             Self.save(amounts, Self.spendingKey)
+            guard Self.loadSpending() == amounts, UserDefaults.standard.synchronize() else { throw SpendFailure.failed }
             spending = amounts
             spendingRevision += 1
             walletCopyChanged()
@@ -1545,9 +1556,8 @@ struct BillRequest: Equatable {
             Task {
                 if let home = try? await currentWalletHome() { walletHome = home }
             }
-            guard Self.loadSpending() == amounts, UserDefaults.standard.synchronize() else { throw SpendFailure.failed }
+            return spendingRevision
         }
-        draft.saved(amounts, current: spendingRevision, attributed: Set(sources.keys))
     }
 
     private func spendStore(_ engine: Engine) -> SpendStore {
