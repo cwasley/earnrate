@@ -60,7 +60,9 @@ export async function drawImages(
   const jobs = images.map((img) => {
     const page = html(img)
     const hash = createHash('sha256')
-      .update(`${page}|${JSON.stringify(JPEG)}|${JSON.stringify(VIEWPORT)}`).digest('hex').slice(0, 20)
+      .update(`${page}|${JSON.stringify(JPEG)}|${JSON.stringify(VIEWPORT)}`)
+      .digest('hex')
+      .slice(0, 20)
     return { img, page, cached: path.join(cache, `${hash}.jpg`) }
   })
   const missing: typeof jobs = []
