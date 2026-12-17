@@ -880,3 +880,40 @@ describe('the app', () => {
     expect(rows).not.toContain('model.feeAgainst ?? choice.selected')
   })
 })
+
+describe("Easy mode's saved rules", () => {
+  test('stay out of the copy, whatever the app hands the engine', () => {
+    const text = written({
+      wallet: example,
+      easy: { defaultId: 'citi-double-cash' },
+      easyMode: { format: 1, defaultId: 'citi-double-cash', saved: today },
+    } as Parameters<typeof walletCopy>[0])
+    expect(text).not.toMatch(/easy|defaultId/i)
+  })
+
+  test('the app never sends them with the copy or keeps them in the wallet', async () => {
+    const app = await swift('AppModel.swift')
+    expect(block(app, 'private func copyFields(')).not.toMatch(/easy/i)
+    expect(block(app, 'private var copySettings')).not.toMatch(/easy/i)
+    expect(await swift('WalletCopy.swift')).not.toMatch(/easy/i)
+    const store = await swift('EasyModeStore.swift')
+    expect(store).toContain('"easy-mode.json"')
+    expect(store).toContain('isExcludedFromBackup = true')
+    expect(store).not.toMatch(
+      /WalletFile|NSUbiquitousKeyValueStore|groupContainer/,
+    )
+  })
+
+  test('a replacing restore or move turns them off; adding cards checks them', async () => {
+    const app = await swift('AppModel.swift')
+    expect(block(app, 'func restoreCopy(_ copy')).toContain(
+      'if mode != "add" { try? easy.reset(notice: nil) }',
+    )
+    expect(block(app, 'func applyMove(')).toContain(
+      'if replace && refused == nil { try? easy.reset(notice: nil) }',
+    )
+    expect(block(app, 'private func refreshWallet(')).toContain(
+      'await checkEasy()',
+    )
+  })
+})

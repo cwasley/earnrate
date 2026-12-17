@@ -1,0 +1,169 @@
+#if DEBUG
+import Foundation
+
+// `-EarnrateEasyChecks YES`: Easy mode's saved rules through restart, lock,
+// damage, a newer format, an interrupted save and a save or delete that
+// fails, in a folder of its own; then the engine's answers decoded as the
+// app decodes them, with the cold and warm search times printed.
+enum EasyModeStoreChecks {
+    private static let today = "2026-12-17"
+    private static let mapping = EasyMapping(
+        defaultId: "citi-double-cash",
+        exception: .init(cardId: "amex-blue-cash-preferred", keys: ["category:grocery.supermarket"]))
+
+    private enum Injected: Error { case failure }
+
+    private static func checkAttributes(_ file: EasyModeFile) throws {
+        let excluded = try file.url.resourceValues(forKeys: [.isExcludedFromBackupKey]).isExcludedFromBackup
+        precondition(excluded == true, "easy-mode.json is in backups")
+        #if !targetEnvironment(simulator)
+        let protection = try file.url.resourceValues(forKeys: [.fileProtectionKey]).fileProtection
+        precondition(protection == .complete, "easy-mode.json isn't fully protected")
+        #endif
+    }
+
+    static func run(_ engine: Engine) async throws {
+        try await store()
+        try await answers(engine)
+    }
+
+    @MainActor private static func store() async throws {
+        let manager = FileManager.default
+        let root = manager.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+        defer { try? manager.removeItem(at: root) }
+        var unlocked = true
+        var file = EasyModeFile(directory: root)
+        let store = EasyModeStore(file: file, unlocked: { unlocked })
+
+        store.load()
+        precondition(store.state == .off && store.choice == nil)
+
+        try store.turnOn(mapping, today: today)
+        precondition(store.choice?.mapping == mapping)
+        try checkAttributes(file)
+        let kept = try Data(contentsOf: file.url)
+        let object = try JSONSerialization.jsonObject(with: kept) as? [String: Any]
+        precondition(object.map { Set($0.keys) } == ["format", "defaultId", "exception", "saved"],
+                     "easy-mode.json holds more than its rules")
+
+        let restarted = EasyModeStore(file: file, unlocked: { unlocked })
+        restarted.load()
+        precondition(restarted.choice?.mapping == mapping, "a restart lost the rules")
+
+        unlocked = false
+        restarted.load()
+        precondition(restarted.state == .locked && restarted.choice == nil, "a locked file read as something else")
+        unlocked = true
+        restarted.load()
+        precondition(restarted.choice?.mapping == mapping, "unlocking didn't bring the rules back")
+
+        // A save cut short before its rename leaves the last rules in place.
+        try Data("{".utf8).write(to: file.temporary)
+        restarted.load()
+        precondition(restarted.choice?.mapping == mapping && !manager.fileExists(atPath: file.temporary.path))
+
+        let newer = Data(#"{"format":2,"defaultId":"citi-double-cash","saved":"2026-12-17"}"#.utf8)
+        try newer.write(to: file.url)
+        restarted.load()
+        precondition(restarted.state == .unreadable && restarted.choice == nil, "a newer file read as rules")
+        let unread = try Data(contentsOf: file.url)
+        precondition(unread == newer, "reading a newer file changed it")
+
+        for bad in ["{\"format\":1,\"defaultId\":",
+                    #"{"format":1,"defaultId":"","saved":"2026-12-17"}"#,
+                    #"{"format":1,"defaultId":"a","saved":"later"}"#,
+                    #"{"format":1,"defaultId":"a","exception":{"cardId":"a","keys":["category:gas"]},"saved":"2026-12-17"}"#,
+                    #"{"format":1,"defaultId":"a","exception":{"cardId":"b","keys":[]},"saved":"2026-12-17"}"#] {
+            try Data(bad.utf8).write(to: file.url)
+            restarted.load()
+            precondition(restarted.state == .unreadable, "accepted \(bad)")
+        }
+
+        try restarted.turnOn(mapping, today: today)
+        let expected = try Data(contentsOf: file.url)
+        let before = restarted.revision
+
+        file.beforeReplace = { throw Injected.failure }
+        let failing = EasyModeStore(file: file, unlocked: { true })
+        failing.load()
+        do {
+            try failing.turnOn(EasyMapping(defaultId: "amex-blue-cash-preferred"), today: today)
+            preconditionFailure("a failed save reported success")
+        } catch EasyFailure.failed {}
+        precondition(failing.choice?.mapping == mapping, "a failed save changed the rules in memory")
+        let left = try Data(contentsOf: file.url)
+        precondition(left == expected, "a failed save changed the file")
+        precondition(!manager.fileExists(atPath: file.temporary.path))
+
+        file.beforeReplace = nil
+        file.beforeRemove = { throw Injected.failure }
+        let stuck = EasyModeStore(file: file, unlocked: { true })
+        stuck.load()
+        do {
+            try stuck.reset(notice: "gone")
+            preconditionFailure("a failed delete reported success")
+        } catch EasyFailure.failed {}
+        precondition(stuck.choice?.mapping == mapping && stuck.notice == nil && manager.fileExists(atPath: file.url.path))
+
+        try restarted.reset(notice: "Your saved rules are unavailable for this wallet.")
+        precondition(restarted.state == .off && restarted.revision > before && restarted.notice != nil)
+        precondition(!manager.fileExists(atPath: file.url.path))
+        try restarted.reset(notice: "again")
+        precondition(restarted.notice == "Your saved rules are unavailable for this wallet.", "resetting nothing spoke")
+        try restarted.turnOn(mapping, today: today)
+        precondition(restarted.notice == nil)
+        try restarted.turnOff()
+        restarted.load()
+        precondition(restarted.state == .off)
+    }
+
+    private static func call(_ engine: Engine, _ fields: [String: Any]) async throws -> (EasyModeText, Int) {
+        var fields = fields
+        fields["today"] = today
+        var batches = 0
+        while true {
+            batches += 1
+            let request = String(decoding: try JSONSerialization.data(withJSONObject: fields), as: UTF8.self)
+            let data = try await engine.call("easyModeScreen", request)
+            let object = try JSONSerialization.jsonObject(with: data) as? [String: Any]
+            if object?["kind"] as? String == "partial", let prior = object?["prior"] {
+                fields["prior"] = prior
+                continue
+            }
+            return (try JSONDecoder().decode(EasyModeText.self, from: data), batches)
+        }
+    }
+
+    private static func answers(_ engine: Engine) async throws {
+        let clock = ContinuousClock()
+        let wallet: [String: Any] = ["version": 1, "cards": [["id": "citi-double-cash"], ["id": "amex-blue-cash-preferred"]]]
+
+        var began = clock.now
+        let (cold, _) = try await call(engine, ["wallet": wallet])
+        let heldCold = began.duration(to: clock.now)
+        guard case .held(let plan) = cold else { preconditionFailure("no rules for two saved cards: \(cold)") }
+        precondition(plan.rules.count == 2 && !plan.spoken.isEmpty && !plan.details.rules.isEmpty)
+        began = clock.now
+        let (saved, _) = try await call(engine, ["wallet": wallet, "accepted": plan.mapping.fields])
+        let heldWarm = began.duration(to: clock.now)
+        guard case .held(let again) = saved else { preconditionFailure("saved rules didn't check out: \(saved)") }
+        precondition(again.mapping == plan.mapping && again.alternative == nil)
+
+        let (gone, _) = try await call(engine, ["wallet": wallet, "accepted": ["defaultId": "not-a-card"]])
+        guard case .unavailable(let why) = gone, why.savedChoice else { preconditionFailure("a removed card kept its rules") }
+        let (broken, _) = try await call(engine, ["wallet": ["cards": 5]])
+        guard case .unavailable(let unread) = broken, !unread.savedChoice, unread.code == "invalid-wallet"
+        else { preconditionFailure("an unreadable wallet got an answer") }
+
+        began = clock.now
+        let (preview, batches) = try await call(engine, [:])
+        let catalogCold = began.duration(to: clock.now)
+        guard case .catalog(let pair) = preview else { preconditionFailure("no preview with no cards: \(preview)") }
+        precondition(batches > 1 && pair.rules.count >= 1 && pair.alternative == nil)
+        began = clock.now
+        _ = try await call(engine, ["spending": ["Groceries": 800]])
+        let catalogWarm = began.duration(to: clock.now)
+        print("easy held cold \(heldCold) warm \(heldWarm); catalog \(batches) batches cold \(catalogCold) warm \(catalogWarm)")
+    }
+}
+#endif
