@@ -949,6 +949,37 @@ function perksProblems(
     if (!o.evidence.some((e) => ONLINE_ONLY.test(e.quote)))
       problems.push(`${where}: no quote says it's bought online`)
   }
+  const offerDays = new Set<string>()
+  for (const d of perks.offer_days ?? []) {
+    const where = `perks offer_days ${d.card}`
+    if (offerDays.has(d.card)) problems.push(`${where}: listed twice`)
+    offerDays.add(d.card)
+    evidence(where, d.card, d.evidence)
+    const card = catalog.cards.find((x) => x.id === d.card)
+    const offer = card?.welcome_offer
+    if (card && !offer)
+      problems.push(`${where}: ${d.card} has no welcome offer`)
+    else if (offer && Math.round((d.days * 12) / 365) !== offer.months)
+      problems.push(
+        `${where}: ${String(d.days)} days isn't about the offer's ${String(offer.months)} months`,
+      )
+    for (const e of d.evidence)
+      if (
+        card &&
+        !card.evidence.some(
+          (x) =>
+            x.rule === 'welcome_offer' &&
+            x.url === e.url &&
+            x.quote === e.quote,
+        )
+      )
+        problems.push(
+          `${where}: '${e.quote}' isn't one of its welcome_offer quotes`,
+        )
+    const days = new RegExp(`\\b${String(d.days)} days\\b`)
+    if (!d.evidence.some((e) => days.test(e.quote)))
+      problems.push(`${where}: no quote says ${String(d.days)} days`)
+  }
   problems.push(...feeBaselineProblems(catalog))
   problems.push(...tripCreditsProblems(catalog))
   problems.push(...cardPerksProblems(catalog, merchantIds))

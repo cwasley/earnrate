@@ -289,6 +289,16 @@ export const UsOnlyCreditSchema = z.strictObject({
 // gets it. Each quote says so in the issuer's words.
 export const OnlineOnlyCreditSchema = UsOnlyCreditSchema
 
+// A welcome offer whose issuer states its window in days ("within the
+// first 90 days"): its deadline counts those days from opening and its
+// terms say them, while the card's `months` stays the window everywhere
+// else. Each quote is one of the card's own welcome_offer quotes.
+export const OfferDaysSchema = z.strictObject({
+  card: KebabId,
+  days: z.number().int().positive(),
+  evidence: z.array(Evidence).min(1),
+})
+
 export const PerksFileSchema = z.strictObject({
   checkout: z.array(CheckoutCreditSchema).default([]),
   perks: z.array(StorePerkSchema).default([]),
@@ -307,6 +317,7 @@ export const PerksFileSchema = z.strictObject({
   brand_only: z.array(BrandOnlySchema).optional(),
   us_only_credits: z.array(UsOnlyCreditSchema).optional(),
   online_only_credits: z.array(OnlineOnlyCreditSchema).optional(),
+  offer_days: z.array(OfferDaysSchema).optional(),
 })
 
 export type CheckoutCredit = z.output<typeof CheckoutCreditSchema>
@@ -323,6 +334,7 @@ export type BrandPrice = BrandPrices['prices'][number]
 export type TripCredit = z.output<typeof TripCreditSchema>
 export type BrandOnly = z.output<typeof BrandOnlySchema>
 export type UsOnlyCredit = z.output<typeof UsOnlyCreditSchema>
+export type OfferDays = z.output<typeof OfferDaysSchema>
 export type Perks = z.output<typeof PerksFileSchema>
 
 export const perkLabel = (perk: CardPerk): string =>
