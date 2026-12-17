@@ -13138,9 +13138,7 @@ function easyShown(
           value: `${spending.typical ? 'Typical' : 'Yours'}, ${wholeDollars(monthly)} a month`,
         },
         { label: 'Year from', value: shortDate(screen.details.start) },
-        ...(confidence
-          ? [{ label: 'Confidence', value: capitalize(confidence) }]
-          : []),
+        { label: 'Confidence', value: capitalize(confidence) },
         ...easyPointValues(c, screen.details.plan),
       ],
       notes: easyNotes(c, screen),
