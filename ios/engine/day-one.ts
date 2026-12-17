@@ -790,7 +790,7 @@ export function dayOneOffer<L>(
             title: 'Estimate',
             text: `${
               forecast.all.reaches && forecast.all.monthly > 0 && spend !== null
-                ? `At ${wholeDollars(forecast.all.monthly)} a month, ${money(spend)} takes about ${monthsWord(reachMonths(status.remaining ?? 0, forecast.all.monthly))}.`
+                ? `At ${wholeDollars(forecast.all.monthly)} a month, ${status.spent > 0 ? `the ${money(status.remaining ?? 0)} left` : money(spend)} takes about ${monthsWord(reachMonths(status.remaining ?? 0, forecast.all.monthly))}.`
                 : `At ${wholeDollars(forecast.all.monthly)} a month, you'd reach ${wholeDollars(status.spent + forecast.all.projected)} by ${nearDate(deadline ?? today, today)}.`
             }${
               forecast.groceriesAndDining.reaches

@@ -127,9 +127,7 @@ describe('the Day one screen', () => {
       setup: 'Opt in with Chase each year',
       answer: null,
     })
-    expect(
-      ride(wallet(explorer, { enrolled: ['rideshare'] })),
-    ).toMatchObject({
+    expect(ride(wallet(explorer, { enrolled: ['rideshare'] }))).toMatchObject({
       action: 'Opt in with Chase each year',
       state: 'Opted in',
       answer: 'enrolled',
@@ -571,6 +569,13 @@ describe('the welcome bonus', () => {
       status: DAY_ONE_OFFER.expired,
       scenarios: [],
     })
+  })
+
+  test('the estimate names what is left when part is already spent', () => {
+    const o = offerScreen(tracked({ ...mine, spent: 5000 }))
+    expect(o.how.sections.find((x) => x.title === 'Estimate')?.text).toMatch(
+      /^At \$2,000 a month, the \$1,000 left takes about 1 month\./,
+    )
   })
 
   test('typical, applied and mixed spending are told apart', () => {
