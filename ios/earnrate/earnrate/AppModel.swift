@@ -1662,11 +1662,11 @@ struct BillRequest: Equatable {
     func whoPays(query: String, amount: Double?, guest: WhoPaysGuest) async throws -> WhoPaysComparison {
         var fields: [String: Any] = [
             "query": query,
-            "amount": amount ?? 0,
             "otherCards": guest.cards,
             "role": guest.role.rawValue,
             "today": Day.text(.now),
         ]
+        if let amount { fields["amount"] = amount }
         if let local = guest.localCards { fields["localCards"] = local }
         return try await request("whoPays", fields, wallet: guest.localCards == nil)
     }

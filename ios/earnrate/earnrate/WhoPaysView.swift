@@ -279,7 +279,10 @@ struct WhoPaysView: View {
                 .focused($searching)
                 .submitLabel(.search)
                 .autocorrectionDisabled()
-                .onSubmit { query = typed }
+                .onSubmit {
+                    if amount == 0 && typed != query { amount = nil }
+                    query = typed
+                }
         }
     }
 
@@ -317,8 +320,8 @@ struct WhoPaysView: View {
     }
 
     private func amountChip(_ text: WhoPaysScreenText) -> some View {
-        AmountChip(shown: amount.map { $0.formatted(.currency(code: "USD").precision(.fractionLength(0...2))) },
+        AmountChip(shown: amount.flatMap { $0 > 0 ? $0 : nil }.map { $0.formatted(.currency(code: "USD").precision(.fractionLength(0...2))) },
                    ask: text.amountAsk,
-                   amount: Binding(get: { amount }, set: { amount = ($0 ?? 0) > 0 ? $0 : nil }))
+                   amount: $amount)
     }
 }
