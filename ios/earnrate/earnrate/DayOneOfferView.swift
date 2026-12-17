@@ -131,6 +131,7 @@ struct DayOneOfferView: View {
             .confirmationDialog(moving ?? "", isPresented: Binding(get: { moving != nil }, set: { if !$0 { moving = nil } }), titleVisibility: .visible) {
                 Button(start.save) { Task { await save(moveDeadline: true) } }
             }
+            .closedFromOutside($picking)
             .sheet(item: $picking) { field in
                 OpenedDaySheet(label: field == .opened ? start.labels.opened : start.labels.by,
                                day: Day.date(field == .opened ? draft.opened : draft.by) ?? .now) { day in

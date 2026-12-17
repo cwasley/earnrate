@@ -27,7 +27,7 @@ nonisolated struct LocalAdd: Codable, Hashable {
     @ObservationIgnored private let file: EasyModeFile
     @ObservationIgnored private let unlocked: () -> Bool
 
-    init(file: EasyModeFile = EasyModeFile(name: "day-one-adds"), unlocked: @escaping () -> Bool) {
+    init(file: EasyModeFile = EasyModeFile(name: "day-one-adds.json"), unlocked: @escaping () -> Bool) {
         self.file = file
         self.unlocked = unlocked
     }

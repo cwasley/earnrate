@@ -44,6 +44,7 @@ struct DayOneView: View {
             #endif
         }
         .refusalAlert($refusal)
+        .closedFromOutside($open)
         .sheet(item: $open) { credit in
             DayOneCreditSheet(credit: credit, card: screen?.card?.shortName ?? "", preview: preview) { answer in
                 await answerCredit(credit, answer)

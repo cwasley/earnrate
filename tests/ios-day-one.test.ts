@@ -1111,7 +1111,8 @@ describe('the app bridge', () => {
   test('the screen comes with the card row, and a lost holding says so', () => {
     const held = bridge.dayOneScreen({ wallet: raw, id: gold, today })
     expect(held.state).toBe('held')
-    expect(held.card).toMatchObject({ id: gold, name: expect.any(String) })
+    expect(held.card?.id).toBe(gold)
+    expect(held.card?.shortName).toBe('Amex Gold')
     expect(
       bridge.dayOneScreen({
         wallet: { version: 1, cards: [] },

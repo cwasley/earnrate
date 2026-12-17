@@ -55,7 +55,7 @@ describe("the to-do's setup rows", () => {
 describe('the local add records', () => {
   test('live outside the wallet, its iCloud copy and backups', () => {
     const store = swift('DayOneStore.swift')
-    expect(store).toContain('"day-one-adds"')
+    expect(store).toContain('"day-one-adds.json"')
     expect(store).toContain('EasyModeFile(')
     expect(swift('WalletCopy.swift')).not.toContain('day-one')
   })

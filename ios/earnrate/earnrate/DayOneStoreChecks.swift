@@ -18,7 +18,7 @@ enum DayOneStoreChecks {
         let root = manager.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
         defer { try? manager.removeItem(at: root) }
         var unlocked = true
-        let file = EasyModeFile(directory: root, name: "day-one-adds")
+        let file = EasyModeFile(directory: root, name: "day-one-adds.json")
         let store = DayOneStore(file: file, unlocked: { unlocked })
 
         store.load()

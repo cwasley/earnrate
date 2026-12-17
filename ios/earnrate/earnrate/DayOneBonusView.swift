@@ -42,6 +42,7 @@ struct DayOneBonusView: View {
             }
             #endif
         }
+        .closedFromOutside($editing)
         .sheet(item: Binding(get: { editing.map(EditorItem.init) }, set: { if $0 == nil { editing = nil } })) { item in
             DayOneOfferView(id: id, start: item.editor) { editing = nil }
                 .tint(Color("AccentColor"))
