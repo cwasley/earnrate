@@ -35,6 +35,7 @@ enum DayOneStoreChecks {
         precondition(moved.draft.opened == "2026-08-01" && moved.fillBy, "a new opening day kept the offer's old spend-by day")
         let own = DayOneOfferView.pick("2026-12-01", opened: false, draft: moved.draft, offerBy: "2026-10-01", fillBy: true)
         precondition(own.draft.by == "2026-12-01" && !own.fillBy, "a spend-by day picked by hand would be replaced")
+        precondition(DayOneOfferView.filled(moved.draft, offerBy: "2026-11-01").by == "2026-11-01" && DayOneOfferView.filled(moved.draft, offerBy: nil) == moved.draft, "a new opening day's spend-by day wasn't taken")
 
         precondition(AddCardsFlow.batch(["amex-gold"], held: ["citi-double-cash", "amex-gold", "chase-freedom-unlimited"], before: ["citi-double-cash"])
             == ["amex-gold", "chase-freedom-unlimited"], "a card still saving at Done was left out of the batch")
@@ -109,6 +110,10 @@ enum DayOneStoreChecks {
         precondition(!offer.scenarios.isEmpty && offer.plan != nil, "no plan from an opening day")
         precondition(editor.offerBy != nil && editor.offerBy == editor.draft.by, "no spend-by day from the opening day")
         precondition(DayOneBonusView.picksOpened(offer), "an untracked card can't pick its opening day")
+        var earlier = editor.draft
+        earlier.opened = "2026-12-10"
+        let reworked: DayOneOffer = try await call(engine, "dayOneOffer", ["wallet": wallet, "id": "amex-gold", "today": today, "draft": earlier.fields])
+        precondition(reworked.editor?.offerBy != nil && reworked.editor?.offerBy != editor.offerBy, "a new opening day kept the old spend-by day")
         let tracking: [String: Any] = ["version": 1, "cards": [["id": "amex-gold", "added": today, "bonus": ["opened": "2026-12-01", "spent": 100]]]]
         let tracked: DayOneOffer = try await call(engine, "dayOneOffer", ["wallet": tracking, "id": "amex-gold", "today": today, "opened": today])
         precondition(tracked.saved == nil && !DayOneBonusView.picksOpened(tracked), "a tracked bonus offered an opening day that changes nothing")

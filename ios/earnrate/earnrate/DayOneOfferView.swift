@@ -163,11 +163,15 @@ struct DayOneOfferView: View {
         try? await Task.sleep(for: .milliseconds(250))
         guard !Task.isCancelled else { return }
         if let next = try? await model.dayOneOffer(id, preview: false, draft: draft), !Task.isCancelled {
-            shown = next
-            if fillBy {
-                fillBy = false
-                if let by = next.editor?.offerBy { draft.by = by }
-            }
+            take(next)
+        }
+    }
+
+    private func take(_ next: DayOneOffer) {
+        shown = next
+        if fillBy {
+            fillBy = false
+            draft = Self.filled(draft, offerBy: next.editor?.offerBy)
         }
     }
 
@@ -175,6 +179,13 @@ struct DayOneOfferView: View {
         saving = true
         defer { saving = false }
         draft.reward = Self.number(rewardText)
+        if fillBy {
+            do {
+                take(try await model.dayOneOffer(id, preview: false, draft: draft))
+            } catch {
+                return fail(error.localizedDescription)
+            }
+        }
         guard let refused = await model.dayOneOfferSave(id, draft: draft, savedBonus: start.savedBonus, moveDeadline: moveDeadline) else {
             done()
             dismiss()
@@ -183,10 +194,14 @@ struct DayOneOfferView: View {
         if refused.confirm {
             moving = refused.error
         } else {
-            failure = refused.error
-            failureFocused = true
-            UIAccessibility.post(notification: .announcement, argument: refused.error)
+            fail(refused.error)
         }
+    }
+
+    private func fail(_ error: String) {
+        failure = error
+        failureFocused = true
+        UIAccessibility.post(notification: .announcement, argument: error)
     }
 
     static func latestDay(spendBy: Bool) -> Date? { spendBy ? nil : .now }
@@ -203,6 +218,13 @@ struct DayOneOfferView: View {
         guard day != draft.opened else { return (draft, fillBy) }
         next.opened = day
         return (next, draft.by == nil || draft.by == offerBy)
+    }
+
+    // The spend-by day the engine worked out for a new opening day.
+    static func filled(_ draft: OfferDraft, offerBy: String?) -> OfferDraft {
+        var next = draft
+        if let offerBy { next.by = offerBy }
+        return next
     }
 
     // In the keyboard's locale: the decimal pad types "12,50" where the
