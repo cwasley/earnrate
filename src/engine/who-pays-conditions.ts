@@ -351,11 +351,7 @@ export function comparisonConditions(
       const rec =
         wallet &&
         ordinaryRecommendation(catalog, elsewhere, wallet, sides.today)
-      if (
-        !rec ||
-        rec.conditions.some((c) => c.kind !== 'cap' && c.kind !== 'valuation')
-      )
-        return undefined
+      if (!rec) return undefined
       return {
         owner,
         status: 'ranked',
@@ -363,14 +359,21 @@ export function comparisonConditions(
         pick: selected(rec),
       }
     }
+    const settled = (row: WhoPaysRow) =>
+      !!row.recommendation?.conditions.every(
+        (c) => c.kind === 'cap' || c.kind === 'valuation',
+      )
     const mine = there(only.owner)
     const theirs = there(out.owner)
     if (!mine?.pick || !theirs) return null
-    if (!theirs.pick) return refused(theirs) || null
+    if (!theirs.pick)
+      return (settled(mine) && settled(theirs) && refused(theirs)) || null
     const [x, y] = only.owner === 'local' ? [mine, theirs] : [theirs, mine]
     if (
       !x.pick ||
       !y.pick ||
+      !settled(x) ||
+      !settled(y) ||
       personalException(catalog, elsewhere, sides, x, y)?.mayChangePayer
     )
       return theirs.pick

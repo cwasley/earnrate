@@ -709,3 +709,17 @@ test('a point value names no payer while a welcome bonus could still decide it',
   })
   expect(result.conditions.some((c) => c.flips)).toBe(false)
 })
+
+test('Costco with no channel asks online or in store when an intro rate could win online', () => {
+  const onepay = 'onepay-cashrewards-mastercard'
+  for (const [local, other, owner] of [
+    [[active], [onepay], 'other'],
+    [[onepay], [active], 'local'],
+  ] as const) {
+    const result = compare('Costco', [...local], [...other])
+    expect(result).toMatchObject({ ...uncertain, confidence: 'medium' })
+    expect(result.conditions).toContainEqual(
+      expect.objectContaining({ owner, kind: 'channel', cardId: onepay }),
+    )
+  }
+})
