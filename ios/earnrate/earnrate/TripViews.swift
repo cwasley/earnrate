@@ -286,13 +286,11 @@ private struct TripBookSections: View {
 
     var body: some View {
         Section {
-            Pairs {
-                ForEach(state.tiles.prefix(2)) { TripBookTile(book: $0, open: open) }
-            }
-            .tilesRow()
-            ForEach(state.tiles.dropFirst(2)) { book in
-                TripBookTile(book: book, open: open)
-                    .tilesRow()
+            VStack(alignment: .leading, spacing: 10) {
+                Pairs {
+                    ForEach(state.tiles.prefix(2)) { TripBookTile(book: $0, open: open) }
+                }
+                ForEach(state.tiles.dropFirst(2)) { TripBookTile(book: $0, open: open) }
             }
             .tilesRow()
         } header: {
