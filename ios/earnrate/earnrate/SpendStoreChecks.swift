@@ -851,7 +851,8 @@ enum SpendStoreChecks {
             ("Uber abroad", "Uber", "amex-gold", "Gold Card", nil, 2000),
             ("Uber", "Uber", "amex-gold", "Gold Card", nil, 1000),
             ("Target in app", "Target", "amex-blue-cash-everyday", "Blue Cash Everyday", "online", 2000),
-            ("Seasons 52", "Seasons 52", "apple-card", "Apple Card", nil, 2000)
+            ("Seasons 52", "Seasons 52", "apple-card", "Apple Card", nil, 2000),
+            ("Hilton through Chase Travel", "Hilton through Chase Travel", "apple-card", "Apple Card", nil, 2000)
         ]
         for (query, store, card, name, channel, cents) in cases {
             let phone = try Fixture(root, engine)
@@ -859,7 +860,8 @@ enum SpendStoreChecks {
             try writer.wallet.save(JSONSerialization.data(withJSONObject: ["cards": [["id": card]]]))
             let date = Day.date("2026-11-30")!
             let log = ApplePayLog(writer: writer, clock: { date }) { _, _ in true }
-            _ = await log.receive(merchant: "Shell", amount: 20, card: name)
+            let tapStore = store == "Hilton through Chase Travel" ? "Marriott through Chase Travel" : "Shell"
+            _ = await log.receive(merchant: tapStore, amount: 20, card: name)
             let receipt = try await log.manual(id: UUID(), date: date, merchant: store, amount: 20, card: card,
                                                query: query, whole: store == "Seasons 52")
             precondition(receipt.state == .needsMatch && receipt.matchIDs?.count == 1)

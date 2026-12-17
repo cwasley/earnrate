@@ -37,6 +37,7 @@ enum PurchaseMatch {
 
     static func sameStore(_ first: PurchaseEntry, _ second: PurchaseEntry) -> Bool {
         guard let a = knownStore(first), let b = knownStore(second) else { return false }
-        return a == b
+        // Different hotel brands can share one travel portal merchant ID.
+        return a == b && first.store == second.store
     }
 }

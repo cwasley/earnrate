@@ -197,6 +197,16 @@ test('failed recording has no receipt', () => {
 
 test.each([
   ['Uber abroad', 'Uber', 'uber', null, true, 'amex-gold', 2000, false],
+  [
+    'Hilton through Chase Travel',
+    'Hilton through Chase Travel',
+    'chase-travel-hotels',
+    null,
+    false,
+    'apple-card',
+    2000,
+    false,
+  ],
   ['Uber', 'Uber', 'uber', null, false, 'amex-gold', 1000, true],
   [
     'Target in app',

@@ -2546,9 +2546,11 @@ function recordInto(request: {
         : ([...kinds.quick, ...kinds.more].find((k) => k.key === request.kind)
             ?.category ?? null)
   const channel = request.channel ?? null
-  const byName = request.merchantId
-    ? resolveMerchantById(c, request.merchantId, channel)
-    : resolvePlace(c, asked.merchant, channel)
+  const literal = resolvePlace(c, asked.merchant, channel)
+  const byName =
+    request.merchantId && literal.merchantId !== request.merchantId
+      ? resolveMerchantById(c, request.merchantId, channel)
+      : literal
   if (!byName) return { ok: false, error: "Couldn't save this purchase." }
   const merchant = withCallerCategory(byName, kindCategory, c)
   if (merchant.source === 'none')
