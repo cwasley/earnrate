@@ -21,6 +21,7 @@ import {
   listed,
   lowerFirst,
   money,
+  num,
   onlyNetworksText,
   pct,
   periodKeyWords,
@@ -47,6 +48,8 @@ type AnswerRow = {
   product: string
   rule: string
   figure: string
+  // What holds for this side's card, drawn under its row.
+  notes: string[]
   spoken: string
 }
 
@@ -104,16 +107,13 @@ function figure({ earned, effectiveReturnPct: rate }: Figure) {
   )
 }
 
-function cappedFigure(bounds: Bounds) {
-  const { upper } = bounds
-  if (!upper) return 'Depends on cap room'
-  const shown = figure(upper)
-  return shown.startsWith('Costs ')
-    ? shown.replace('Costs ', 'Costs at least ')
-    : `Up to ${shown}`
-}
+type Flip = { flips?: 'local' | 'other' | 'either' }
 
-function conditionText(catalog: Catalog, c: SettlementCondition) {
+function conditionText(
+  catalog: Catalog,
+  c: SettlementCondition & Flip,
+  other = DEFAULT_NAMES.saved as string,
+) {
   const card = catalog.cards.find((x) => x.id === c.cardId)
   const name = product(catalog, c.cardId)
   switch (c.kind) {
@@ -139,8 +139,20 @@ function conditionText(catalog: Catalog, c: SettlementCondition) {
       return `Check whether ${name} is in its ${introPeriod(c.evidence.days)}.`
     case 'rotation':
       return `Check the ${name} bonus categories for ${periodKeyWords(c.evidence.period)}.`
-    case 'valuation':
-      return `The point value for ${currencyName(catalog, c.evidence.currency)} can change the comparison.`
+    case 'valuation': {
+      const { currency, centsPerUnit } = c.evidence
+      const who =
+        c.flips === 'local'
+          ? 'you pay'
+          : c.flips === 'other'
+            ? `${other} pays`
+            : c.flips === 'either'
+              ? 'it’s a tie'
+              : null
+      return who
+        ? `At ${num(centsPerUnit)}¢ for ${currencyName(catalog, currency)}, ${who}.`
+        : `The point value for ${currencyName(catalog, currency)} can change the comparison.`
+    }
     case 'payment':
       return `Paying ${PAYMENT_PHRASES[c.evidence.payment]} can change the rate on ${product(catalog, c.evidence.affectedCardId)}.`
     case 'channel':
@@ -174,11 +186,18 @@ function conditionText(catalog: Catalog, c: SettlementCondition) {
   }
 }
 
-function capText(catalog: Catalog, bounds: Bounds) {
-  const cards = listed(bounds.caps.map((c) => product(catalog, c.cardId)))
-  const cap = bounds.caps.length > 1 ? 'caps' : 'cap'
+function capText(
+  catalog: Catalog,
+  bounds: Bounds,
+  first: SettlementCondition | undefined,
+  shown: Set<string>,
+) {
+  const many = bounds.caps.length > 1
+  const name = product(catalog, bounds.caps[0]?.cardId ?? '')
   const lines = [
-    `Check the ${cap} on ${cards}. Only spending under the cap earns the bonus.`,
+    first?.kind === 'cap'
+      ? `Assumes room under ${name}’s ${money(first.evidence.cap.amount)} ${CAP_ADJECTIVES[first.evidence.cap.period]} cap.`
+      : `Assumes room under ${name}’s cap.`,
   ]
   if (bounds.caps.some((c) => c.period === null))
     lines.push('Check the account anniversary to find the current cap period.')
@@ -189,21 +208,25 @@ function capText(catalog: Catalog, bounds: Bounds) {
       ? lowerFirst(shown)
       : `earns ${shown}`
     lines.push(
-      `Once the ${cap} ${cap === 'cap' ? 'is' : 'are'} used up, ${product(catalog, lower.cardId)} ${result}.`,
+      `Once ${many ? `the caps on ${listed(bounds.caps.map((c) => product(catalog, c.cardId)))} are` : 'it’s'} used up, ${product(catalog, lower.cardId)} ${result}.`,
     )
   }
   if (bounds.mayChangePayer) lines.push('This could change who pays.')
-  for (const c of bounds.conditions)
-    lines.push(
-      `If the cap is used up, ${lowerFirst(conditionText(catalog, c))}`,
-    )
+  for (const c of bounds.conditions) {
+    const text = conditionText(catalog, c)
+    if (!shown.has(text))
+      lines.push(`If the cap is used up, ${lowerFirst(text)}`)
+  }
   return lines.join(' ')
 }
 
-function missing(row: WhoPaysRow, owner: string) {
+function missing(row: WhoPaysRow, other: string) {
   const rec = row.recommendation
-  if (row.status === 'empty') return `${owner} — no cards selected.`
-  if (row.status === 'invalid') return `${owner} — check the card list.`
+  const local = row.owner === 'local'
+  const whose = local ? 'your' : `${other}’s`
+  const has = local ? 'You have' : `${other} has`
+  if (row.status === 'empty') return `Add ${whose} cards to compare.`
+  if (row.status === 'invalid') return `Check ${whose} card list.`
   if (!rec) return 'Check the purchase details.'
   if (rec.noneSpendable) {
     const brands = rec.ranked.flatMap((r) =>
@@ -211,10 +234,12 @@ function missing(row: WhoPaysRow, owner: string) {
         ? [`${shortCardName(r.cardName)} (${r.brandOnly.short})`]
         : [],
     )
-    return `${owner} — no rewards to spend here. ${listed(brands)}.`
+    return `${capitalize(whose)} cards earn no rewards to spend here: ${listed(brands)}.`
   }
+  if (rec.excluded.length && !rec.ranked.length)
+    return `${has} no card ${rec.merchant.resolvedName} takes.`
   if (rec.categoryNote && !rec.excluded.length) return null
-  return `${owner} — no eligible card to show.`
+  return `${has} no card to show here.`
 }
 
 // Checkout labels can appear inside assumptions. Omit affected lines rather
@@ -270,7 +295,12 @@ function headline(result: WhoPaysResult, other: string) {
     case 'either':
       return 'Either of you'
     case 'undecided':
-      if (result.capBounds.length) return 'Depends on the cap'
+      if (
+        result.conditions.some(
+          (c) => c.kind === 'amount' && 'cap' in c.evidence,
+        )
+      )
+        return 'Depends on the cap'
       if (result.personal?.mayChangePayer) return 'Depends on your cards'
       if (result.taxNet?.some(Boolean)) return 'Depends on IRS fees'
       if (result.rows.some((row) => !row.pick)) return 'No comparison yet'
@@ -317,8 +347,12 @@ export function whoPaysView(
     const { pick, recommendation: rec } = row
     const owner = row.owner === 'local' ? 'You' : other
     const owned = (text: string) => `${owner} — ${text}`
+    // A side with a card shows its notes under its row; one without has
+    // only general lines.
+    const notes = new Set<string>()
+    const note = (text: string) => (pick ? notes : conditions).add(text)
     if (!pick) {
-      const reason = missing(row, owner)
+      const reason = missing(row, other)
       if (reason) conditions.add(reason)
     }
     if (!rec) continue
@@ -327,15 +361,13 @@ export function whoPaysView(
     const tax = result.taxNet?.[index]
     if (tax) {
       const label = pick?.checkoutLabel
-      const note = label
+      const text = label
         ? tax.note.replace(
             `, ${label} `,
             () => `, ${product(catalog, pick.cardId)} `,
           )
         : tax.note
-      conditions.add(
-        owned(bounds ? `This assumes full cap room. ${note}` : note),
-      )
+      note(bounds ? `This assumes full cap room. ${text}` : text)
     } else if (rec.categoryNote) conditions.add(rec.categoryNote)
     if (
       merchant.accepts &&
@@ -344,36 +376,39 @@ export function whoPaysView(
     )
       conditions.add(onlyNetworksText(merchant.accepts, merchant.channel) + '.')
     for (const ex of rec.excluded) {
-      const reason = owned(`${product(catalog, ex.cardId)}. ${ex.reason}`)
-      conditions.add(reason)
-      lines.add(reason)
+      conditions.add(ex.reason)
+      lines.add(owned(`${product(catalog, ex.cardId)}. ${ex.reason}`))
     }
     for (const line of assumptions(catalog, rec)) lines.add(owned(line))
     for (const protection of rec.protections) {
       const text = protectionText(catalog, protection)
-      if (text) protections.push(owned(text))
+      const whose = row.owner === 'local' ? 'Your' : `${other}’s`
+      if (text) protections.push(`${whose} ${text}`)
     }
+    const capFirst = result.conditions.find(
+      (c) => c.owner === row.owner && c.kind === 'cap',
+    )
     for (const c of result.conditions) {
-      if (c.owner !== row.owner) continue
-      const line = conditionText(catalog, c)
+      if (c.owner !== row.owner || c.kind === 'cap') continue
+      const line = conditionText(catalog, c, other)
       lines.add(owned(line))
       if (c.kind === 'confidence')
         lines.add(
           owned(`Card terms last checked ${shortDate(c.evidence.checked)}.`),
         )
       if (
-        c.kind === 'cap' ||
+        (c.kind === 'valuation' && !c.flips) ||
         (c.kind === 'processor' && (tax || rec.categoryNote))
       )
         continue
-      conditions.add(
+      if (
         c.kind === 'confidence' ||
-          c.kind === 'channel' ||
-          c.kind === 'coding' ||
-          c.kind === 'booking'
-          ? line
-          : owned(line),
+        c.kind === 'channel' ||
+        c.kind === 'coding' ||
+        c.kind === 'booking'
       )
+        conditions.add(line)
+      else note(line)
     }
     if (!pick) continue
     const card = catalog.cards.find((c) => c.id === pick.cardId)
@@ -388,56 +423,46 @@ export function whoPaysView(
     const amount = tax
       ? tax.headline + (bounds ? ' with full cap room' : '')
       : (brandOnlyHeadline(pick.effectiveReturnPct, pick.brandOnly) ??
-        (bounds ? cappedFigure(bounds) : figure(pick)))
+        figure(pick))
     if (pick.brandOnly)
-      conditions.add(
-        owned(`Rewards are spendable only at ${pick.brandOnly.place}.`),
-      )
-    rows.push({
-      owner,
-      product: name,
-      rule: label,
-      figure: amount,
-      spoken: `${owner}. ${name}. ${label}. ${amount}.`,
-    })
+      note(`Rewards are spendable only at ${pick.brandOnly.place}.`)
     if (bounds) {
-      const text = owned(capText(catalog, bounds))
-      conditions.add(text)
-      lines.add(text)
+      const text = capText(catalog, bounds, capFirst, notes)
+      if (bounds.mayChangePayer !== false) note(text)
+      lines.add(owned(text))
     }
     if (pick.foreignFee)
-      conditions.add(
-        owned(
-          `${name}. ${foreignFeeText(card?.foreign_transaction_fee === null ? null : pick.foreignFee)}.`,
-        ),
+      note(
+        `${foreignFeeText(card?.foreign_transaction_fee === null ? null : pick.foreignFee)}.`,
       )
     const personalMembership =
       row.owner === 'local' && rule?.requires?.membership
-    if (personalMembership)
-      conditions.add(owned('This rate depends on membership.'))
+    if (personalMembership) note('This rate depends on membership.')
     else {
       const membership = rule?.requires?.membership ?? card?.requires_membership
-      if (membership)
-        conditions.add(
-          owned(`Requires ${membershipName(catalog, membership)}.`),
-        )
+      if (membership) note(`Requires ${membershipName(catalog, membership)}.`)
     }
-    if (rule?.min_amount)
-      conditions.add(owned(`Spend at least ${money(rule.min_amount)}.`))
+    if (rule?.min_amount) note(`Spend at least ${money(rule.min_amount)}.`)
     if (rule && rule.channel !== 'any')
-      conditions.add(
-        owned(rule.channel === 'online' ? 'Online only.' : 'In store only.'),
-      )
+      note(rule.channel === 'online' ? 'Online only.' : 'In store only.')
     const site =
       merchant.merchantId && travelSiteOf(catalog, merchant.merchantId)
-    if (pick.reminder) conditions.add(owned(pick.reminder))
+    if (pick.reminder) note(pick.reminder)
     else if (site) conditions.add(siteReminder(site, null))
     else if (
       !merchant.bookedThrough &&
       (merchant.source === 'category' || pick.siteOption) &&
       linesCountSites(catalog, merchant.category)
     )
-      conditions.add(owned('Booked direct.'))
+      note('Booked direct.')
+    rows.push({
+      owner,
+      product: name,
+      rule: label,
+      figure: amount,
+      notes: [...notes],
+      spoken: [`${owner}. ${name}. ${label}. ${amount}.`, ...notes].join(' '),
+    })
     for (const line of bookedThroughAssumptions(catalog, merchant))
       conditions.add(line)
     // A membership rule's note and quote can identify a saved bank tier
