@@ -229,8 +229,8 @@ describe('the iPhone app logs an Apple Pay purchase', () => {
     expect(tapped).toMatchObject({
       status: 'nothing',
       routineNoCounter: true,
-      message: expect.stringMatching(/^Nothing to track:/),
     })
+    expect(tapped.message).toMatch(/^Nothing to track:/)
     expect(
       recordPurchase({ wallet, cardId, amount, today, query: 'Target 80' }),
     ).toMatchObject({
@@ -246,19 +246,15 @@ describe('the iPhone app logs an Apple Pay purchase', () => {
         cap_usage: { 'us-supermarkets': { period: '2027', spent: 50 } },
       },
     ])
-    expect(
-      logPurchase({
-        wallet: rolled,
-        cardId: 'amex-gold',
-        amount,
-        today,
-        merchant: 'Whole Foods',
-      }),
-    ).toMatchObject({
-      status: 'nothing',
-      routineNoCounter: false,
-      message: expect.stringMatching(/already counting/),
+    const stale = logPurchase({
+      wallet: rolled,
+      cardId: 'amex-gold',
+      amount,
+      today,
+      merchant: 'Whole Foods',
     })
+    expect(stale).toMatchObject({ status: 'nothing', routineNoCounter: false })
+    expect(stale.message).toContain('already counting')
   })
 
   test('manual category evidence identifies guesses separately from explicit and curated choices', () => {
@@ -274,15 +270,15 @@ describe('the iPhone app logs an Apple Pay purchase', () => {
     }
     expect(recordPurchase({ ...request, kindFrom: 'guess' })).toMatchObject({
       tally: { skip: 'guess' },
-      categoryEvidence: expect.stringMatching(/^Guessed from the name:/),
+      categoryEvidence: 'Guessed from the name: a restaurant.',
     })
     expect(recordPurchase({ ...request, kindFrom: 'picked' })).toMatchObject({
       tally: { skip: null },
-      categoryEvidence: expect.stringMatching(/^You said/),
+      categoryEvidence: 'You said this is a restaurant.',
     })
     expect(recordPurchase({ ...request, kindFrom: 'apple' })).toMatchObject({
       tally: { skip: null },
-      categoryEvidence: expect.stringMatching(/^Counted as/),
+      categoryEvidence: 'Counted as a restaurant.',
     })
     expect(
       recordPurchase({ ...request, kindFrom: 'guess', query: 'Target' }),
