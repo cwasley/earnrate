@@ -843,10 +843,15 @@ export function dayOneOffer<L>(
     request.draft != null ||
     savedBonus?.points !== undefined ||
     savedBonus?.dollars !== undefined
+  const savedBy = savedBonus?.by && nearDate(savedBonus.by, today)
   const ownSection =
     entered && ownTerms && draft.reward !== null
       ? `You entered ${lowerFirst(rewardText(catalog, card, ownTerms))} for ${money(ownTerms.spend)} by ${nearDate(ownTerms.by, today)}.`
-      : null
+      : savedBonus?.spend !== undefined
+        ? `You entered ${money(savedBonus.spend)} to spend${savedBy ? ` by ${savedBy}` : ''}.`
+        : savedBy
+          ? `You entered a spend-by day of ${savedBy}.`
+          : null
   const eligibility = preview
     ? (plan.eligibility?.text ?? plan.repeatRule)
     : plan.repeatRule

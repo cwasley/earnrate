@@ -1070,4 +1070,32 @@ describe('only terms the issuer or the person gave', () => {
       section(offerFor(gold, wallet(gold), { draft: draft() }), 'Your offer'),
     ).toMatch(/^You entered 75,000 points/)
   })
+
+  test('a saved spending target or deadline shows as theirs without the public reward, after the public offer ends too', () => {
+    const flex = 'chase-freedom-flex'
+    const ended = structuredClone(catalog)
+    const card = ended.cards.find((c) => c.id === flex)
+    if (!card?.welcome_offer) throw new Error('no offer')
+    card.welcome_offer.valid_to = '2026-12-01'
+    const own = (bonus: object, source = catalog) =>
+      dayOneOffer(
+        source,
+        wallet(flex, { opened: today, bonus: { opened: today, ...bonus } }),
+        { id: flex, today, spending },
+        cardOf,
+      )
+    const yours = (o: ReturnType<typeof own>) => section(o, 'Your offer')
+    expect(yours(own({ spend: 600, by: '2027-06-15' }))).toBe(
+      'You entered $600 to spend by Jun 15, 2027.',
+    )
+    expect(yours(own({ spend: 600 }))).toBe('You entered $600 to spend.')
+    expect(yours(own({ by: '2027-06-15' }))).toBe(
+      'You entered a spend-by day of Jun 15, 2027.',
+    )
+    const after = own({ spend: 600, by: '2027-06-15' }, ended)
+    expect(section(after, 'Offer')).toBe(DAY_ONE_OFFER.noPublished)
+    expect(yours(after)).toBe('You entered $600 to spend by Jun 15, 2027.')
+    expect(after.scenarios).toHaveLength(2)
+    expect(after.status).toBe('$600 left by Jun 15, 2027')
+  })
 })
