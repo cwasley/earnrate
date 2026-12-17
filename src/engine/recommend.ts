@@ -2168,6 +2168,7 @@ export function recommend(
       displayName(e),
       passedAbroad.status.remaining,
       e.card.foreign_transaction_fee,
+      isUsTerritory(purchase.country),
     )
     const others = charging.filter((c) => c !== e)
     if (chargingAt < 0) notes.push(said)
@@ -2252,7 +2253,12 @@ export function recommend(
         )
   if (tie) notes.push(tie)
   const top = ranked.find((r) => r.cardId === chosen?.card.id)
-  if (chargingAt >= 0 && charging.length === 1 && !heldWouldTake) {
+  if (
+    chargingAt >= 0 &&
+    charging.length === 1 &&
+    !heldWouldTake &&
+    !isUsTerritory(purchase.country)
+  ) {
     const comparison = brandOnlyAbroadText(catalog, top, ranked)
     if (comparison) notes[chargingAt] = comparison
   }

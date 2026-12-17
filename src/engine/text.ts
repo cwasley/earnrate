@@ -2003,11 +2003,13 @@ export const welcomeCatchUpText = (
 
 // Abroad, why a card working on its welcome bonus isn't the pick: "Chase
 // Freedom Unlimited still needs $500 for its welcome bonus, but it charges a
-// 3% foreign transaction fee here." A fee not on file is only "may".
+// 3% foreign transaction fee here." A fee not on file, or one that `may`
+// apply (a U.S. territory), is only "may".
 export const welcomeFeeAbroadText = (
   card: string,
   remaining: number | null,
   fee: number | null,
+  may = false,
 ) =>
   `${
     remaining === null
@@ -2016,7 +2018,7 @@ export const welcomeFeeAbroadText = (
   }, but it ${
     fee === null
       ? 'may charge a foreign transaction fee'
-      : `charges a ${pct(fee)} foreign transaction fee`
+      : `${may ? 'may charge' : 'charges'} a ${pct(fee)} foreign transaction fee`
   } here.`
 
 // The cheat sheet's Abroad note when every card charges a foreign fee: "Every

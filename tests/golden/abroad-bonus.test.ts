@@ -236,4 +236,25 @@ describe('a fee that only may apply', () => {
       confidence: 'high',
     })
   })
+
+  test('in a U.S. territory, the welcome-bonus note says the fee may apply', () => {
+    const { rec } = ask(
+      wallet([FREEDOM_BONUS, 'capital-one-savor']),
+      'Restaurants',
+      'PR',
+    )
+    expect(rec.decision?.cardId).toBe('capital-one-savor')
+    expect(rec.notes).toContain(
+      'Chase Freedom Unlimited still needs $500 for its welcome bonus, but it may charge a 3% foreign transaction fee here.',
+    )
+    expect(rec.notes.join(' ')).not.toMatch(/\bcharges a/)
+    const brandOnly = ask(
+      wallet(['tjx-rewards-platinum-mastercard', 'chase-freedom-unlimited']),
+      'Nike',
+      'PR',
+    ).rec
+    expect(brandOnly.notes).toEqual([
+      'Chase Freedom Unlimited may charge a 3% foreign transaction fee here, already subtracted in the ranking.',
+    ])
+  })
 })
