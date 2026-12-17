@@ -110,6 +110,7 @@ struct PurchaseEntry: TimelineEntry {
     let date: Date
     let row: WidgetSnapshot.Row?
     var empty: WidgetSnapshot.Empty? = nil
+    var easy: WidgetSnapshot.EasyPick? = nil
 }
 
 struct PurchaseProvider: AppIntentTimelineProvider {
@@ -124,16 +125,26 @@ struct PurchaseProvider: AppIntentTimelineProvider {
     func timeline(for configuration: PurchaseChoice, in context: Context) async -> Timeline<PurchaseEntry> {
         let (entries, policy) = SheetTimeline.entries()
         let label = configuration.purchase?.id
-        return Timeline(entries: entries.map { entry in
-            PurchaseEntry(date: entry.date, row: entry.sheet?.row(for: label), empty: entry.empty)
-        }, policy: policy)
+        var shown = entries.map { entry in
+            PurchaseEntry(date: entry.date, row: entry.sheet?.row(for: label), empty: entry.empty,
+                          easy: entry.sheet?.easyPick(for: label, on: Day.text(entry.date)))
+        }
+        // Easy mode's cards hold through the last day the app wrote them;
+        // from the next morning the widget asks for the app instead.
+        if let last = entries.last?.sheet, case .shown(let easy)? = last.easy,
+           let end = Day.date(easy.until), let after = Calendar.current.date(byAdding: .day, value: 1, to: end),
+           after > (shown.last?.date ?? .now) {
+            shown.append(PurchaseEntry(date: after, row: last.row(for: label),
+                                       easy: last.easyPick(for: label, on: Day.text(after))))
+        }
+        return Timeline(entries: shown, policy: policy)
     }
 }
 
 struct PurchaseWidget: Widget {
     var body: some WidgetConfiguration {
         AppIntentConfiguration(kind: "Purchase", intent: PurchaseChoice.self, provider: PurchaseProvider()) { entry in
-            FamilyReader { PurchaseView(row: entry.row, empty: entry.empty, family: $0) }
+            FamilyReader { PurchaseView(row: entry.row, empty: entry.empty, easy: entry.easy, family: $0) }
                 .containerBackground(.clear, for: .widget)
         }
         .configurationDisplayName("Card for a purchase")

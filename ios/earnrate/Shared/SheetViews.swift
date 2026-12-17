@@ -340,11 +340,15 @@ enum InlineLines {
 struct PurchaseView: View {
     let row: WidgetSnapshot.Row?
     var empty: WidgetSnapshot.Empty? = nil
+    // With Easy mode on, the saved rules' card in place of the row's.
+    var easy: WidgetSnapshot.EasyPick? = nil
     let family: WidgetFamily
 
     var body: some View {
         Group {
-            if let row {
+            if let easy {
+                EasyPurchaseView(pick: easy, family: family)
+            } else if let row {
                 switch family {
                 case .accessoryInline:
                     // Fixed children only (see WordFitName).
@@ -404,6 +408,67 @@ struct PurchaseView: View {
                 Text("earnrate")
             }
         }
-        .widgetURL(row?.query.map { AppLink.answer($0).url } ?? AppLink.sheet.url)
+        .widgetURL(easy != nil ? AppLink.easy.url : row?.query.map { AppLink.answer($0).url } ?? AppLink.sheet.url)
+    }
+}
+
+// One purchase with Easy mode on: the purchase and its card, no rate. A
+// name that can't fit whole gives way to its short name, then to the
+// prompt, never a cut one. Card names are hidden while redacted.
+private struct EasyPurchaseView: View {
+    let pick: WidgetSnapshot.EasyPick
+    let family: WidgetFamily
+
+    var body: some View {
+        switch pick {
+        case .card(let row, let mode, let prompt):
+            if family == .accessoryInline {
+                ViewThatFits(in: .horizontal) {
+                    Text("\(row.label) · \(row.name)").fixedSize(horizontal: true, vertical: false)
+                    Text("\(row.label) · \(row.short)").fixedSize(horizontal: true, vertical: false)
+                    Text(prompt.short)
+                }
+                .privacySensitive()
+            } else {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(row.label)
+                        .font(.headline)
+                        .widgetAccentable()
+                        .lineLimit(1)
+                    ViewThatFits(in: .horizontal) {
+                        Text(row.name).fixedSize(horizontal: true, vertical: false)
+                        Text(row.short).fixedSize(horizontal: true, vertical: false)
+                        Text(prompt.text).lineLimit(1).minimumScaleFactor(0.8)
+                    }
+                    .font(.body)
+                    .privacySensitive()
+                    Text(mode)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                .accessibilityElement(children: .combine)
+            }
+        case .prompt(let prompt):
+            if family == .accessoryInline {
+                Text(prompt.short)
+            } else {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(prompt.label ?? "earnrate")
+                        .font(.headline)
+                        .widgetAccentable()
+                        .lineLimit(1)
+                    Text(prompt.text)
+                        .font(.body)
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.8)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                .accessibilityElement(children: .combine)
+            }
+        }
     }
 }

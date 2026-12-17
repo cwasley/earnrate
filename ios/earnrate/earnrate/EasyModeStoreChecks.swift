@@ -268,17 +268,17 @@ enum EasyModeStoreChecks {
             return try decode(plain).sheets.first
         }
         guard let sheet = try withEasy(easy) else { preconditionFailure("Easy mode cost the sheet") }
-        guard case .card(let groceries, let mode) = sheet.easyPick(for: "Groceries", on: today) else {
+        guard case .card(let groceries, let mode, _) = sheet.easyPick(for: "Groceries", on: today) else {
             preconditionFailure("the exception's purchase showed no card")
         }
         precondition(groceries.name.contains("Blue Cash") && !mode.isEmpty)
-        guard case .card(let travel, _) = sheet.easyPick(for: "Travel", on: today), travel.label == "Flights & travel" else {
+        guard case .card(let travel, _, _) = sheet.easyPick(for: "Travel", on: today), travel.label == "Flights & travel" else {
             preconditionFailure("a renamed label wasn't followed")
         }
         for (label, day) in [("Abroad", today), (nil, today), ("Groceries", "2099-01-01"), ("Not a row", today)] {
-            guard case .prompt(let prompt) = sheet.easyPick(for: label, on: day), !prompt.text.isEmpty else {
-                preconditionFailure("\(label ?? "no label") on \(day) showed a card")
-            }
+            guard case .prompt(let prompt) = sheet.easyPick(for: label, on: day), !prompt.text.isEmpty,
+                  prompt.label == (label == "Not a row" ? nil : label)
+            else { preconditionFailure("\(label ?? "no label") on \(day) showed a card or another purchase") }
         }
         var newer = easy as? [String: Any] ?? [:]
         newer["version"] = 2

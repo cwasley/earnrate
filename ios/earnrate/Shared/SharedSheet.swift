@@ -48,19 +48,32 @@ nonisolated struct WidgetSnapshot: Codable {
 
         // What a purchase widget shows with Easy mode on, on `day`: the
         // saved rules' card for the label it was set to (or the label it
-        // was renamed to), else the prompt to open the app. Never another
-        // row's card. Nil when Easy mode isn't on.
+        // was renamed to), else the prompt to open the app, named for that
+        // purchase when the sheet has it. Never another row's card. Nil
+        // when Easy mode isn't on.
         func easyPick(for label: String?, on day: String) -> EasyPick? {
             guard let easy else { return nil }
-            guard case .shown(let shown) = easy else { return .prompt(EasyPick.fallback) }
-            let prompt = EasyPick.prompt(.init(text: shown.prompt, short: shown.promptShort))
-            guard day <= shown.until, var asked = label else { return prompt }
-            for _ in 0...WidgetSnapshot.renamedRows.count {
-                if let row = shown.rows.first(where: { $0.label == asked }) { return .card(row, mode: shown.mode) }
-                guard let next = WidgetSnapshot.renamedRows[asked] else { break }
-                asked = next
+            let named = current(label)
+            guard case .shown(let shown) = easy else {
+                return .prompt(.init(text: EasyPick.fallback.text, short: EasyPick.fallback.short, label: named))
             }
-            return prompt
+            let prompt = EasyPick.Prompt(text: shown.prompt, short: shown.promptShort, label: named)
+            guard day <= shown.until, let named, let row = shown.rows.first(where: { $0.label == named }) else {
+                return .prompt(prompt)
+            }
+            return .card(row, mode: shown.mode, prompt: prompt)
+        }
+
+        // The sheet's own label for one a widget was set to, through any
+        // renames; nil, never the first row, when it's gone.
+        private func current(_ label: String?) -> String? {
+            var asked = label
+            for _ in 0...WidgetSnapshot.renamedRows.count {
+                guard let label = asked else { break }
+                if rows.contains(where: { $0.label == label }) { return label }
+                asked = WidgetSnapshot.renamedRows[label]
+            }
+            return nil
         }
     }
 
@@ -106,12 +119,14 @@ nonisolated struct WidgetSnapshot: Codable {
         struct Prompt: Hashable {
             let text: String
             let short: String
+            var label: String? = nil
         }
 
         // Only for a field this build can't read, which has no words of its own.
         static let fallback = Prompt(text: "Open earnrate", short: "Open earnrate")
 
-        case card(Easy.Row, mode: String)
+        // The prompt comes along for a name too long to show whole.
+        case card(Easy.Row, mode: String, prompt: Prompt)
         case prompt(Prompt)
     }
 

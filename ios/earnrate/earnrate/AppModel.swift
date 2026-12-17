@@ -571,6 +571,8 @@ struct BillRequest: Equatable {
     // recordings from the command line.
     var screenshotDetail: String?
     var screenshotBrief: Brief?
+    // `widgets:easy`: the Lock Screen widgets with Easy mode's field.
+    var screenshotEasyWidgets: WidgetSnapshot?
     var screenshotSpending = false
 
     // `who-pays:<share|code|details|keep|friend|same|empty|invalid|partner|link|bad-link>[:<purchase>[:<amount>[:<friend's name>]]]`.
@@ -632,10 +634,34 @@ struct BillRequest: Equatable {
         }
     }
 
+    // `widgets:easy`: the estimate's rules turned on, and the Lock Screen
+    // widgets drawn with Easy mode's field beside each sheet as a fixture
+    // from the engine. The widgets' own file is left as it is.
+    private func showEasyWidgets() {
+        Task {
+            guard let result = try? await easyModeScreen(), let plan = result.text.plan else { return }
+            try? turnOnEasy(plan.mapping, from: result.stamp)
+            guard let data = try? await raw("widgets", [:], wallet: true, worker: true),
+                  var object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                  var sheets = object["sheets"] as? [[String: Any]]
+            else { return }
+            for i in sheets.indices {
+                let labels = (sheets[i]["rows"] as? [[String: Any]])?.compactMap { $0["label"] } ?? []
+                let fields: [String: Any] = ["accepted": plan.mapping.fields, "labels": labels, "until": sheets[i]["until"] ?? ""]
+                guard let easy = try? await raw("easyWidget", fields, wallet: false) else { return }
+                sheets[i]["easy"] = try? JSONSerialization.jsonObject(with: easy, options: .fragmentsAllowed)
+            }
+            object["sheets"] = sheets
+            guard let merged = try? JSONSerialization.data(withJSONObject: object) else { return }
+            screenshotEasyWidgets = try? JSONDecoder().decode(WidgetSnapshot.self, from: merged)
+        }
+    }
+
     private func openForScreenshot(_ screen: String) {
         let parts = screen.split(separator: ":", maxSplits: 1).map(String.init)
         screenshotDetail = parts.count == 2 ? parts[1] : nil
         switch parts.first {
+        case "widgets" where screenshotDetail == "easy": showEasyWidgets()
         case "next": tab = .next // `next:plans` opens A card for a plan
         case "setups":
             // `setups:members` and `setups:pairs` are scrolled to those groups.
