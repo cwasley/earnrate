@@ -1912,7 +1912,7 @@ describe('quarterly pages', () => {
     }
   })
 
-  test('the activation button appears only during the window, including the deadline', () => {
+  test('activation buttons and merchant rankings include the deadline day', () => {
     for (const date of ['2026-12-14', '2026-12-15']) {
       const dated = quarterlyPages(
         pageContext(catalog, { today: date, dataVersion: 'test' }),
@@ -1921,6 +1921,13 @@ describe('quarterly pages', () => {
       )
       const q4 = dated.find((p) => p.path === '/quarterly/2026-q4')?.html
       const q1 = dated.find((p) => p.path === '/quarterly/2027-q1')?.html
+      const redCross = q4
+        ?.split('On American Red Cross</h3>')[1]
+        ?.split('</ol>')[0]
+      expect(redCross).toBeDefined()
+      expect(redCross?.includes('/cards/chase-freedom-flex')).toBe(
+        date === '2026-12-14',
+      )
       expect(q4).not.toContain('>Activate with Chase</a>')
       expect(q1).not.toContain('>Activate with Chase</a>')
       expect(q4?.includes('>Activate by Dec 14, 2026</a>')).toBe(

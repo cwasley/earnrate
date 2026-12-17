@@ -476,7 +476,7 @@ function membershipUpgrades(
   return upgrades.sort((a, b) => b.effectiveReturnPct - a.effectiveReturnPct)
 }
 
-function compareExplored(a: ExploreEntry, b: ExploreEntry): number {
+export function compareExplored(a: ExploreEntry, b: ExploreEntry): number {
   if (a.activationClosed !== b.activationClosed)
     return a.activationClosed ? 1 : -1
   const byReturn = b.effectiveReturnPct - a.effectiveReturnPct
