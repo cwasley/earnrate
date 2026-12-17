@@ -1329,6 +1329,13 @@ details.fine[open] > summary::after {
 details.fine p {
   margin: 0 0 8px;
 }
+/* A section's one fine print: each row's title, then its notes and quotes. */
+.fine-row + .fine-row {
+  margin-top: 12px;
+}
+.fine-row > p:first-child {
+  margin-bottom: 2px;
+}
 ul.fine-rules {
   margin: 12px 0 0;
   padding: 0;

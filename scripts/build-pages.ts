@@ -1225,14 +1225,25 @@ function ruleRow(
   // streaming services"), with every store named in the fine print.
   const every = ruleWhat(card, rule)
   const title = capitalize(shortRuleWhat(catalog, rule, card))
-  return `<li><div><span class="row-head"><strong>${esc(title)}</strong> <span class="rate">${esc(bareRate(rule.rate, card.currency))}</span></span>${rule.note && short ? `<span class="muted row-note">${esc(rule.note)}</span>` : ''}${lines.length > 0 ? `<ul>${lines.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>` : ''}${finePrint(
-    [
+  const rate = bareRate(rule.rate, card.currency)
+  return {
+    html: `<li><div><span class="row-head"><strong>${esc(title)}</strong> <span class="rate">${esc(rate)}</span></span>${rule.note && short ? `<span class="muted row-note">${esc(rule.note)}</span>` : ''}${lines.length > 0 ? `<ul>${lines.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>` : ''}</div></li>`,
+    fine: rowFine(`${title} ${rate}`, [
       title === every ? '' : `<p class="muted">${esc(every)}.</p>`,
       rule.note && !short ? `<p class="muted">${esc(rule.note)}</p>` : '',
       excluded ? `<p class="muted">${esc(excluded)}.</p>` : '',
       ...(rule.ids ?? [rule.id]).map((id) => evidenceFor(card, id)),
-    ],
-  )}</div></li>`
+    ]),
+  }
+}
+
+// One row's part of its section's single fine print: its title, then its
+// notes and quotes.
+function rowFine(title: string, parts: string[]): string {
+  const shown = parts.filter((p) => p !== '')
+  return shown.length === 0
+    ? ''
+    : `<div class="fine-row"><p><strong>${esc(title)}</strong></p>${shown.join('')}</div>`
 }
 
 // A rotating card's quarters each get a heading that says the dates, the
@@ -1261,14 +1272,24 @@ function rulesList(card: Card): string {
       quarters.set(key, [...(quarters.get(key) ?? []), rule])
     } else lasting.push(rule)
   }
-  const base = `<li><div><span class="row-head"><strong>Everything else</strong> <span class="rate">${esc(bareRate(card.base_rate, card.currency))}</span></span>${finePrint([evidenceFor(card, 'base_rate')])}</div></li>`
+  const baseRate = bareRate(card.base_rate, card.currency)
+  const base = {
+    html: `<li><div><span class="row-head"><strong>Everything else</strong> <span class="rate">${esc(baseRate)}</span></span></div></li>`,
+    fine: rowFine(`Everything else ${baseRate}`, [
+      evidenceFor(card, 'base_rate'),
+    ]),
+  }
   // A rate that needs a membership sits right above the card's own rate it
   // improves, as in answers' rate lists.
-  const list = (rules: Card['rules'], omit: RuleOmit, extra = '') => {
+  const list = (
+    rules: Card['rules'],
+    omit: RuleOmit,
+    extra: { html: string; fine: string } | null = null,
+  ) => {
     const row = (r: MergedRule) => ({
       rate: r.rate,
       rules: [r],
-      html: ruleRow(card, r, omit),
+      ...ruleRow(card, r, omit),
     })
     const own = [
       ...byRate(
@@ -1277,9 +1298,9 @@ function rulesList(card: Card): string {
           rules.filter((r) => r.requires?.membership === undefined),
         ),
       ).map(row),
-      ...(extra === ''
+      ...(extra === null
         ? []
-        : [{ rate: card.base_rate, rules: [] as Rule[], html: extra }]),
+        : [{ rate: card.base_rate, rules: [] as Rule[], ...extra }]),
     ]
     const members = byRate(
       mergeSiteRules(
@@ -1287,9 +1308,8 @@ function rulesList(card: Card): string {
         rules.filter((r) => r.requires?.membership !== undefined),
       ),
     ).map(row)
-    return `<ol class="cards rules">${pairMemberRates(own, members)
-      .map((r) => r.html)
-      .join('')}</ol>`
+    const rows = pairMemberRates(own, members)
+    return `<ol class="cards rules">${rows.map((r) => r.html).join('')}</ol>${finePrint(rows.map((r) => r.fine))}`
   }
   if (!rotating || quarters.size === 0) return list(lasting, {}, base)
   const issuer = issuerName(card.issuer)
@@ -1349,8 +1369,15 @@ function milestonesText(card: Card): string {
 function creditsText(card: Card): string {
   if (card.credits.length === 0) return ''
   const items = card.credits.map((c) => {
-    return `<li><strong>${esc(capitalize(creditSummary(catalog, card, c)))}</strong>${c.enroll ? ` (${esc(setUpFirst(creditSetup(catalog, card.id, c.id)))})` : ''}${noteAndQuote(card, c.id, c.note)}</li>`
+    const short = shortNote(c.note)
+    return `<li><strong>${esc(capitalize(creditSummary(catalog, card, c)))}</strong>${c.enroll ? ` (${esc(setUpFirst(creditSetup(catalog, card.id, c.id)))})` : ''}${c.note && short ? `<br /><span class="muted">${esc(c.note)}</span>` : ''}</li>`
   })
+  const fine = card.credits.map((c) =>
+    rowFine(capitalize(creditName(catalog, c)), [
+      c.note && !shortNote(c.note) ? `<p class="muted">${esc(c.note)}</p>` : '',
+      evidenceFor(card, c.id),
+    ]),
+  )
   const checkout = card.credits.some(
     (c) => checkoutOf(catalog, card.id, c.id) !== undefined,
   )
@@ -1377,7 +1404,7 @@ function creditsText(card: Card): string {
             ? ''
             : ` earnrate can't tell which purchases the ${names} ${one ? `credit covers, so ${counted}; say in your wallet whether you use it.` : `credits cover, so ${counted}; say in your wallet which you use.`}`
         }`
-  return `<h2>${checkout ? 'Credits' : 'Statement credits'}</h2><p>${esc(wholeDollars(year))} a year in credits, if you use them all.</p><ul>${items.join('')}</ul>${finePrint([`<p>${esc(counting)}</p>`], 'How earnrate counts them')}${yearEndLine?.credits ? yearEndLine.html : ''}`
+  return `<h2>${checkout ? 'Credits' : 'Statement credits'}</h2><p>${esc(wholeDollars(year))} a year in credits, if you use them all.</p><ul>${items.join('')}</ul>${finePrint(fine)}${finePrint([`<p>${esc(counting)}</p>`], 'How earnrate counts them')}${yearEndLine?.credits ? yearEndLine.html : ''}`
 }
 
 // Memberships the card includes at a store (DashPass): no dollar value, so
@@ -2009,9 +2036,14 @@ function renderCard(
   const headline = inOrder(clauses.map((c) => c.text))
   const firstClause = clauses[0]?.text ?? headline
   const closed = card.applications_closed !== undefined && !card.only_at
-  const transferred = currency?.range
-    ? `; transferred to airlines or hotels, up to about ${String(currency.range[1])}¢`
-    : ''
+  // The figure Where it ranks switches to, where there is one.
+  const transferCents = TRANSFER_VALUES[card.currency]
+  const transferred =
+    transferCents !== undefined
+      ? `; transferred to airlines or hotels, about ${num(transferCents)}¢`
+      : currency?.range
+        ? `; transferred to airlines or hotels, up to about ${String(currency.range[1])}¢`
+        : ''
   const pointValue =
     currency && card.currency !== 'cash'
       ? `${String(currency.value_cents)}¢ each as earnrate counts them${transferred}`
@@ -2166,6 +2198,7 @@ function renderCard(
       <p class="answer">${esc(theName(name))} earns <strong>${esc(headline)}</strong>. ${esc(feeSentence)}${closed ? ` ${esc(issuer)} stopped taking applications for it on ${esc(shortDate(card.applications_closed ?? ''))}; cardholders keep earning.` : ''}${card.only_at ? ` It works only at ${esc(listed(card.only_at.map((id) => merchantName(id) ?? words(id))))}.` : ''}</p>
       <dl class="facts">${facts.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
       ${cardActions(card)}
+      ${feeWorthSection(ctx, card)}
       ${closed ? '' : rankSection(card, all, byPage, transferByPage)}
       <h2>Earning rates</h2>
       ${rulesList(card)}
@@ -2173,7 +2206,6 @@ function renderCard(
       ${milestonesText(card)}
       ${rotates ? `<p>Its categories quarter by quarter, with deadlines: <a href="/quarterly/">this quarter's bonus categories</a>.</p>` : ''}
       ${yearEnd.get(card.id)?.credits === false ? (yearEnd.get(card.id)?.html ?? '') : ''}
-      ${feeWorthSection(ctx, card)}
       ${introRatesText(card)}
       ${creditsText(card)}
       ${perksSection(card)}
