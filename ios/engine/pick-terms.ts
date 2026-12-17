@@ -11,6 +11,7 @@ import {
 import {
   capitalize,
   channelWhere,
+  creditLeadLine,
   FOR_WELCOME_BONUS,
   money,
   notEverywhereText,
@@ -60,6 +61,32 @@ export function creditTerms(
   return { terms, fits: terms === null || terms.length <= PICK_LINE_MAX }
 }
 
+// The catalog a purchase in person is ranked from: without the credits
+// that pay only online (`online_only_credits` in data/perks.yaml).
+const inPerson = new WeakMap<Catalog, Catalog>()
+export function inPersonCatalog(catalog: Catalog): Catalog {
+  const online = catalog.perks?.online_only_credits ?? []
+  if (online.length === 0) return catalog
+  const known = inPerson.get(catalog)
+  if (known) return known
+  const next = {
+    ...catalog,
+    cards: catalog.cards.map((card) =>
+      online.some((o) => o.card === card.id)
+        ? {
+            ...card,
+            credits: card.credits.filter(
+              (c) =>
+                !online.some((o) => o.card === card.id && o.credit === c.id),
+            ),
+          }
+        : card,
+    ),
+  }
+  inPerson.set(catalog, next)
+  return next
+}
+
 // `counter`: paid in person, at a named store or a kind of place.
 export function pickBlocked(input: {
   catalog: Catalog
@@ -79,11 +106,6 @@ export function pickBlocked(input: {
     const said = lines.filter((l): l is string => typeof l === 'string' && !!l)
     why.push(...(said.length > 0 ? said : [null]))
   }
-  // A credit's terms are said whole or not at all: their first sentence
-  // can leave out the part that matters.
-  const blockTerms = (terms: string | null | undefined) => {
-    block(terms && terms.length <= PICK_LINE_MAX ? terms : null)
-  }
 
   if (rec.taxNet && !shown.taxNet) block(rec.taxNet.note)
   if (rec.categoryNote && !rec.taxNet) block(rec.categoryNote)
@@ -92,12 +114,22 @@ export function pickBlocked(input: {
     block(...rec.protections.map((p) => p.lead ?? p.text))
   // At a rental counter or a phone store, cover on file can decide the
   // pick, and a credit's booking terms can't be checked at the counter.
-  if (counter && protectionFor(protectionCategory(catalog, merchant)) !== null)
-    blockTerms(
-      rec.creditLead &&
-        creditTerms(catalog, rec.creditLead.cardId, rec.creditLead.creditId)
-          .terms,
+  if (
+    counter &&
+    rec.creditLead &&
+    protectionFor(protectionCategory(catalog, merchant)) !== null
+  ) {
+    const { terms } = creditTerms(
+      catalog,
+      rec.creditLead.cardId,
+      rec.creditLead.creditId,
     )
+    // Said whole or not at all: a first sentence can leave out what matters.
+    block(
+      terms && terms.length <= PICK_LINE_MAX ? terms : null,
+      winner.credit && creditLeadLine(winner.credit),
+    )
+  }
   if (rec.perks.length > 0) block(...rec.perks.map((p) => p.text))
   if (rec.ifEnrolled.length > 0) block(...rec.ifEnrolled.map((e) => e.text))
   if (rec.activateFirst) block(rec.activateFirst.text)

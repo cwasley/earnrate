@@ -2180,6 +2180,16 @@ us_only_credits:
       - url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/delta-skymiles-reserve/73819-9-0#offer-terms
         quote: 'Qualifying restaurants and other food and beverage establishments must be located in the U.S.'
 
+# Matched credits that pay only on purchases made online, such as a rental
+# prepaid on the company's own site: a purchase in person, at a rental
+# counter, never gets one. Each quote says so in the issuer's words.
+online_only_credits:
+  - card: citi-aadvantage-executive
+    credit: avis-budget
+    evidence:
+      - url: https://www.citi.com/credit-cards/citi-aadvantage-executive-world-legend-mastercard
+        quote: 'eligible prepaid car rentals are booked directly on avis.com or budget.com'
+
 local_currency:
   url: https://www.visa.com/en-us/personal/travel/dynamic-currency-conversion
   quote: 'pay in your home currency, which includes exchange rate and additional fees'

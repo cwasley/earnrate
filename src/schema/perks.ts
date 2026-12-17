@@ -284,6 +284,11 @@ export const UsOnlyCreditSchema = z.strictObject({
   evidence: z.array(Evidence).min(1),
 })
 
+// A card's matched credit that pays only on purchases made online (a
+// rental prepaid on the company's own site): a purchase in person never
+// gets it. Each quote says so in the issuer's words.
+export const OnlineOnlyCreditSchema = UsOnlyCreditSchema
+
 export const PerksFileSchema = z.strictObject({
   checkout: z.array(CheckoutCreditSchema).default([]),
   perks: z.array(StorePerkSchema).default([]),
@@ -301,6 +306,7 @@ export const PerksFileSchema = z.strictObject({
   trip_credits: z.array(TripCreditSchema).optional(),
   brand_only: z.array(BrandOnlySchema).optional(),
   us_only_credits: z.array(UsOnlyCreditSchema).optional(),
+  online_only_credits: z.array(OnlineOnlyCreditSchema).optional(),
 })
 
 export type CheckoutCredit = z.output<typeof CheckoutCreditSchema>

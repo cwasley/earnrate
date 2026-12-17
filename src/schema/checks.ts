@@ -147,6 +147,8 @@ export function withPerkEvidence(catalog: Catalog): Catalog {
     for (const e of b.evidence) add(e.card, `brand-only.${b.currency}`, [e])
   for (const u of perks.us_only_credits ?? [])
     add(u.card, `${u.credit}.us-only`, u.evidence)
+  for (const o of perks.online_only_credits ?? [])
+    add(o.card, `${o.credit}.online-only`, o.evidence)
   for (const p of protections.cell_phone)
     add(p.card, 'cell-phone-protection', p.evidence)
   for (const p of protections.car_rental)

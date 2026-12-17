@@ -594,6 +594,7 @@ import {
   type LockCandidate,
   type LockPickResult,
 } from './lock-pick.ts'
+import { inPersonCatalog } from './pick-terms.ts'
 import {
   namedExactly,
   watchCompact,
@@ -1951,6 +1952,7 @@ function preparePhonePurchase(
     payment,
     abroad,
     travelSites,
+    atDesk: request.whole === true,
     countryAsAsked: placedPurchase({ country }, byName).country,
     purchase,
   }
@@ -1963,7 +1965,8 @@ function personalRanking(
   wallet: Wallet,
   prepared: ReturnType<typeof preparePhonePurchase>,
 ) {
-  return recommend(c, wallet, prepared.purchase, prepared.resolved, {
+  const from = prepared.atDesk ? inPersonCatalog(c) : c
+  return recommend(from, wallet, prepared.purchase, prepared.resolved, {
     today: prepared.purchase.date,
     travelSites: prepared.travelSites,
     savedValues: Object.keys(wallet.valuations),
@@ -10707,7 +10710,7 @@ function arrivalAt(
   const rates = rental ?? byRates
   const held =
     country === 'US'
-      ? walletCreditsAt(c, wallet, resolved, today, country)[0]
+      ? walletCreditsAt(inPersonCatalog(c), wallet, resolved, today, country)[0]
       : undefined
   const { left, until, key } = held?.state ?? {}
   if (
@@ -11185,7 +11188,13 @@ export function nudgeTargets(request: {
     // A credit takes a place to watch only in the month it runs out.
     const ending =
       home && merchantFamily(c, m.id).some((id) => creditNamed.has(id))
-        ? walletCreditsAt(c, wallet, resolved, today, country).filter(
+        ? walletCreditsAt(
+            inPersonCatalog(c),
+            wallet,
+            resolved,
+            today,
+            country,
+          ).filter(
             (h) =>
               h.state.credit.match?.merchants !== undefined &&
               h.state.until !== null &&
@@ -13022,7 +13031,13 @@ function arrivalCandidate(
   today: string,
 ): LockCandidate | null {
   if (resolved.merchantId === null) return null
-  const held = walletCreditsAt(c, wallet, resolved, today, 'US')[0]
+  const held = walletCreditsAt(
+    inPersonCatalog(c),
+    wallet,
+    resolved,
+    today,
+    'US',
+  )[0]
   const { key, until, left } = held?.state ?? {}
   if (held && key && until && left)
     return {

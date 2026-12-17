@@ -302,7 +302,7 @@ test('a rate that needs a membership the card must be tied to is withheld', () =
   expect(at('Walmart', onePay)).toEqual({ pick: null, withheld: 'condition' })
 })
 
-test("a store's own terms and a rental counter's cover keep the pick off the Lock Screen", () => {
+test("a store's own terms keep the pick off the Lock Screen", () => {
   expect(
     at("Lowe's", {
       cards: [
@@ -311,11 +311,18 @@ test("a store's own terms and a rental counter's cover keep the pick off the Loc
       ],
     }),
   ).toEqual({ pick: null, withheld: 'condition' })
-  expect(
-    at('Avis', {
-      cards: [{ id: 'citi-aadvantage-executive' }, { id: 'citi-double-cash' }],
-    }),
-  ).toEqual({ pick: null, withheld: 'condition' })
+})
+
+test('a rental counter shows a plain rate, never a credit for bookings made online', () => {
+  for (const cards of [
+    [{ id: 'citi-aadvantage-executive' }, { id: 'citi-double-cash' }],
+    [{ id: 'citi-double-cash' }],
+  ])
+    expect(shown('Avis', { cards })).toEqual([
+      'Citi Double Cash',
+      '2% cash back',
+      null,
+    ])
 })
 
 test("an intro rate's last day is the pick's limit and expiry", () => {

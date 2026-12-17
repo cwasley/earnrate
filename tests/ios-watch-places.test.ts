@@ -280,21 +280,23 @@ test('a welcome bonus that picks a card earning less opens on iPhone with why', 
   expect(row('category:other')?.conditions).toContain('For its welcome bonus.')
 })
 
-test('a rental counter never ranks with a credit for bookings made online', () => {
-  const w = watch({
-    wallet: {
-      cards: [{ id: 'citi-aadvantage-executive' }, { id: 'citi-double-cash' }],
-    },
-    today: TODAY,
-    now: NOW,
-    store: at('Avis'),
-  })
-  expect(w.compact.here).toMatchObject({
-    label: 'Avis',
-    cardId: null,
-    open: 'phone',
-    reason: 'Prepaid car rentals booked directly on avis.com or budget.com.',
-  })
+test('a rental counter ranks without a credit for bookings made online', () => {
+  for (const cards of [
+    [{ id: 'citi-aadvantage-executive' }, { id: 'citi-double-cash' }],
+    [{ id: 'citi-double-cash' }],
+  ]) {
+    const wallet = { cards }
+    const w = watch({ wallet, today: TODAY, now: NOW, store: at('Avis') })
+    expect(w.compact.here).toMatchObject({
+      label: 'Avis',
+      cardId: 'citi-double-cash',
+      rate: '2% cash back',
+      open: null,
+    })
+    expect(
+      answer({ query: 'Avis', wallet, today: TODAY, whole: true }).pick?.cardId,
+    ).toBe('citi-double-cash')
+  }
 })
 
 test('a row with no pick keeps its reason on the Watch', () => {
