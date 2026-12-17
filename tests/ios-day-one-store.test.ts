@@ -67,6 +67,13 @@ describe('the local add records', () => {
     expect(app).toContain('dayOne.forget(id)')
     expect(app).toContain('try dayOne.reset()')
   })
+
+  test('a launch reads the records before it builds My wallet', () => {
+    const app = swift('AppModel.swift')
+    const load = app.indexOf('dayOne.load()\n')
+    expect(load).toBeGreaterThan(-1)
+    expect(load).toBeLessThan(app.indexOf('try await refreshWallet()'))
+  })
 })
 
 test('the store checks run from a launch argument', () => {

@@ -506,6 +506,7 @@ struct BillRequest: Equatable {
             AbroadMode.shared.followTrip()
             home = try await request("home", Self.homeFields)
             if let home { StoreNudges.shared.useText(home.nudges) }
+            dayOne.load()
             try await refreshWallet()
             walletLoaded = true
             #if DEBUG
@@ -519,7 +520,6 @@ struct BillRequest: Equatable {
             #endif
             await loadPartner()
             loadEasy()
-            dayOne.load()
             reconcileDayOne()
             // An update, or a write that failed, still gets its copy.
             walletCopyChanged(atLaunch: true)
