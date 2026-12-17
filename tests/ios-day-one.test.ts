@@ -575,6 +575,27 @@ describe('the welcome bonus', () => {
     }
   })
 
+  test('a dollar offer on a points card shows its conditions and asks for the reward', () => {
+    const disney = 'chase-disney-premier-visa'
+    const o = dayOneOffer(
+      catalog,
+      wallet(disney, { opened: today }),
+      { id: disney, today, spending },
+      cardOf,
+    )
+    expect(o).toMatchObject({
+      published: { varies: DAY_ONE_OFFER.varies },
+      confirm: 'Confirm my offer',
+      editor: {
+        draft: { reward: null, spend: 500, by: '2027-03-15' },
+        rewardNeeded: DAY_ONE_OFFER.rewardNeeded,
+      },
+    })
+    expect(o.how.sections.find((x) => x.title === 'Offer')?.text).toContain(
+      'Disney Gift Card eGift on approval',
+    )
+  })
+
   test('an offer with no spending to track shows its terms without a task', () => {
     for (const id of ['chase-prime-visa', 'capital-one-rei-co-op-mastercard']) {
       const w = wallet(id, { opened: today })

@@ -588,6 +588,11 @@ const termsText = (
     : `After ${money(spend)} in ${monthsWord(months)}`
 }
 
+// A dollar offer on a points card can be a gift card, or a credit paid in
+// parts, so only the person can say what the spending earns.
+const oneReward = (card: Card, offer: NonNullable<Card['welcome_offer']>) =>
+  !offer.varies && (offer.points !== undefined || card.currency === 'cash')
+
 function draftOf(
   card: Card,
   held: WalletCard | undefined,
@@ -617,9 +622,12 @@ function draftOf(
   return {
     opened: start,
     unit: cash ? 'cash' : offer?.dollars !== undefined ? 'credit' : 'points',
-    // A maximum is never taken as the person's own offer.
+    // A maximum, or a reward that may not be one, is never taken as the
+    // person's own offer.
     reward:
-      offer && !offer.varies ? (offer.points ?? offer.dollars ?? null) : null,
+      offer && oneReward(card, offer)
+        ? (offer.points ?? offer.dollars ?? null)
+        : null,
     spend: bonus?.spend ?? offer?.spend ?? null,
     by:
       bonus?.by ??
@@ -812,11 +820,16 @@ export function dayOneOffer<L>(
             ? `Due today · ${money(status.remaining)} left`
             : `${money(status.remaining)} left by ${nearDate(deadline, today)}`
           : null
+  const conditions =
+    offer?.note &&
+    (offer.spend === 0 || !(offer.varies || oneReward(card, offer)))
+      ? ` ${offer.note}`
+      : ''
   const offerSection = !offer
     ? DAY_ONE_OFFER.noPublished
     : offer.spend > 0
-      ? `${issuer} lists ${lowerFirst(rewardText(catalog, card, offer, offer.varies === true))} for ${money(offer.spend)} in eligible purchases in ${monthsWord(offer.months)}.${offer.varies ? ' Your offer may be lower, or you may have no offer.' : ''}`
-      : `${issuer} lists ${offerShortTerms(offer, currencyName(catalog, card.currency))}.${offer.note ? ` ${offer.note}` : ''}`
+      ? `${issuer} lists ${lowerFirst(rewardText(catalog, card, offer, offer.varies === true))} for ${money(offer.spend)} in eligible purchases in ${monthsWord(offer.months)}.${offer.varies ? ' Your offer may be lower, or you may have no offer.' : ''}${conditions}`
+      : `${issuer} lists ${offerShortTerms(offer, currencyName(catalog, card.currency))}.${conditions}`
   const ownSection =
     ownTerms && draft.reward !== null
       ? `You entered ${lowerFirst(rewardText(catalog, card, ownTerms))} for ${money(ownTerms.spend)} by ${nearDate(ownTerms.by, today)}.`
@@ -886,7 +899,10 @@ export function dayOneOffer<L>(
             offer.spend > 0
               ? `After ${money(offer.spend)} in ${monthsWord(offer.months)}`
               : DAY_ONE_OFFER.noSpending,
-          varies: offer.varies ? DAY_ONE_OFFER.varies : null,
+          varies:
+            offer.varies || (offer.spend > 0 && !oneReward(card, offer))
+              ? DAY_ONE_OFFER.varies
+              : null,
         }
       : null,
     noPublished: offer ? null : DAY_ONE_OFFER.noPublished,
