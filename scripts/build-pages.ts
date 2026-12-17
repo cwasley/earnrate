@@ -540,7 +540,12 @@ function answer(page: Page, r: Exploration, shown: ExploreEntry[]): string {
   const parts: string[] = []
   const needs =
     page.merchant === null && tied.length === 1
-      ? requirementClause(top.cardId, top.requirements, untilShort(top))
+      ? requirementClause(
+          top.cardId,
+          top.requirements,
+          untilShort(top),
+          page.phrase,
+        )
       : ''
   if (tied.length > 1)
     parts.push(tieText(tied, `${where}${credit ? ' by rate' : ''}`))

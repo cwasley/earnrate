@@ -1435,6 +1435,16 @@ describe('the built static pages', () => {
     expect(ranking).toContain('Up to $2,000 of spending a quarter, then 1%')
   })
 
+  test('a pick named differently from the page names the pick instead of "it"', () => {
+    for (const page of ['public-transit.html', 'rideshare.html']) {
+      const { answer } = answerAndRanking(page)
+      expect(answer).not.toContain('if you pick it as')
+      expect(answer).toContain(
+        'if you pick ground transportation as a quarterly category',
+      )
+    }
+  })
+
   test('a capped category answer gives the cap as a clause', () => {
     const { answer, ranking } = answerAndRanking('groceries.html')
     expect(answer).toContain(

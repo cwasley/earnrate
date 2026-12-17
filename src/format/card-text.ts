@@ -92,6 +92,7 @@ export function cardText(catalog: Catalog, today: () => string = localToday) {
     cardId: string,
     r: Requirements,
     until: string | null = null,
+    topic: string | null = null,
   ): string | null {
     const card = cards.get(cardId)
     if (!card || r.membership !== null) return null
@@ -100,8 +101,19 @@ export function cardText(catalog: Catalog, today: () => string = localToday) {
     if (r.pick) {
       if (r.pick.automatic || r.pick.options.length !== 1) return null
       const when = PICK_ADJECTIVES[r.pick.period]
+      const name = pickName(catalog, card, r.pick.choice, r.pick.options[0]!)
+      // "it" reads as the page's own topic, so name a pick that doesn't
+      // contain it (transit is picked as ground transportation).
+      const it =
+        topic === null ||
+        topic
+          .toLowerCase()
+          .split(/\W+/)
+          .some((w) => w.length >= 3 && name.toLowerCase().includes(w))
+          ? 'it'
+          : name
       parts.push(
-        ` if you pick it as a ${when === '' ? '' : `${when} `}category`,
+        ` if you pick ${it} as a ${when === '' ? '' : `${when} `}category`,
       )
     }
     if (r.activation !== null) {
