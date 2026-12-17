@@ -189,7 +189,10 @@ nonisolated struct NudgeWatchRows: Decodable {
     // Arrivals are decided one at a time: circles and a stop at one
     // building or lot can come together, and the log only knows of the
     // first once it's done.
-    @ObservationIgnored private var deciding: Task<Void, Never>?
+    @ObservationIgnored private let deciding = Serial()
+    // Circle changes one at a time, each reading the state when its turn
+    // comes, so the newest is applied last.
+    @ObservationIgnored private let syncing = Serial()
     // Circles entered together, decided as one stop after a moment.
     @ObservationIgnored private var gather = ArrivalGather()
     // Bumped when anything that decides where an arrival goes changes: work
@@ -805,6 +808,10 @@ nonisolated struct NudgeWatchRows: Decodable {
 
     // The monitor's circles: one for each place that isn't muted, while on.
     private func sync() async {
+        await syncing.run { await self.applyCircles() }
+    }
+
+    private func applyCircles() async {
         guard let monitor else { return }
         let wanted = monitoring ? places.filter { !$0.muted } : []
         let ids = Set(wanted.map(\.id))
@@ -877,13 +884,7 @@ nonisolated struct NudgeWatchRows: Decodable {
 
     // Arrivals and exits are handled one at a time, in the order they came.
     private func serially(_ work: @escaping () async -> Void) async {
-        let before = deciding
-        let next = Task {
-            await before?.value
-            await work()
-        }
-        deciding = next
-        await next.value
+        await deciding.run(work)
     }
 
     // During a trip a store shows on its Live Activity, never as a banner.
@@ -1053,6 +1054,21 @@ nonisolated struct NudgeWatchRows: Decodable {
         case .denied, .restricted: .denied
         default: .unasked
         }
+    }
+}
+
+// Work run one piece at a time, in the order it was queued.
+final class Serial {
+    private var last: Task<Void, Never>?
+
+    func run(_ work: @escaping () async -> Void) async {
+        let before = last
+        let next = Task {
+            await before?.value
+            await work()
+        }
+        last = next
+        await next.value
     }
 }
 

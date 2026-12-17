@@ -119,3 +119,14 @@ test('an arrival keeps the settings and trip it was received in', async () => {
   expect(enter).toMatch(/gather\.take\(epoch: begun\)/)
   expect(enter).toMatch(/epoch: begun\)/)
 })
+
+test('circle changes are applied one at a time, the newest last', async () => {
+  const source = await readFile(
+    path.join(ROOT, 'ios/earnrate/earnrate/StoreNudges.swift'),
+    'utf8',
+  )
+  expect(body(source, 'private func sync() async')).toMatch(
+    /^private func sync\(\) async \{\n\s+await syncing\.run \{ await self\.applyCircles\(\) \}$/,
+  )
+  expect(source.match(/applyCircles\(\)/g)).toHaveLength(2)
+})

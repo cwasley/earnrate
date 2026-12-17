@@ -69,6 +69,7 @@ enum ShoppingChecks {
         gates()
         await callbacks()
         gathering()
+        await serial()
     }
 
     // 10:00 on a fixed day, in the phone's own time zone.
@@ -349,6 +350,30 @@ enum ShoppingChecks {
         _ = gather.enter(place("h"), on: t, epoch: 2)
         gather.leave("h", on: t, epoch: 2)
         check(gather.take(epoch: 2) == nil, "an arrival already left was shown")
+    }
+
+    // Circle changes: one begun while watching that's still waiting when
+    // watching stops is applied before the stop, never after it.
+    private static func serial() async {
+        final class Circles {
+            var watching = true
+            var applied: [Bool] = []
+        }
+        let serial = Serial()
+        let circles = Circles()
+        let first = Task {
+            await serial.run {
+                let wanted = circles.watching
+                try? await Task.sleep(for: .milliseconds(50))
+                circles.applied.append(wanted)
+            }
+        }
+        await Task.yield()
+        circles.watching = false
+        let second = Task { await serial.run { circles.applied.append(circles.watching) } }
+        await first.value
+        await second.value
+        check(circles.applied == [true, false], "an older circle change was applied after a newer one")
     }
 
     private static func relaunch() async {
