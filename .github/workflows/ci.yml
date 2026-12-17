@@ -87,18 +87,25 @@ jobs:
           key: score-images-${{ hashFiles('site/app/**', 'src/format/**', 'src/schema/**', 'scripts/make-score-images.ts', 'scripts/score-images.ts') }}
           restore-keys: score-images-
       # The ~1,230 page preview images are cached by a hash of each image's
-      # HTML (scripts/pages/og.ts), so any older cache is safe to start from;
-      # a fresh key saves the result every run. The prefix holds the runner OS
-      # and Playwright version, whose fonts and Chromium draw the pixels, and
-      # EARNRATE_OG_PRUNE drops images this build didn't use before it's saved.
-      - uses: actions/cache@v6
+      # HTML (scripts/pages/og.ts), so any older cache is safe to start from.
+      # The prefix holds the runner OS and Playwright version, whose fonts and
+      # Chromium draw the pixels. A new entry is saved only when the build
+      # drew an image, and EARNRATE_OG_PRUNE drops unused ones before that.
+      - id: og-cache
+        uses: actions/cache/restore@v6
         with:
           path: node_modules/.cache/earnrate-og
           key: og-images-${{ steps.playwright.outputs.image }}-${{ steps.playwright.outputs.version }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: og-images-${{ steps.playwright.outputs.image }}-${{ steps.playwright.outputs.version }}-
-      - run: yarn site:build
+      - id: build
+        run: yarn site:build
         env:
           EARNRATE_OG_PRUNE: '1'
+      - if: steps.build.outputs.og_redrawn != '' && steps.build.outputs.og_redrawn != '0'
+        uses: actions/cache/save@v6
+        with:
+          path: node_modules/.cache/earnrate-og
+          key: og-images-${{ steps.playwright.outputs.image }}-${{ steps.playwright.outputs.version }}-${{ github.run_id }}-${{ github.run_attempt }}
       # Keep only the current drawing's folder, so older ones restored above
       # aren't saved again.
       - run: |

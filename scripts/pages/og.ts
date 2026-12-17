@@ -3,6 +3,7 @@
 // HTML, so a build redraws only the ones whose card, name or rate changed.
 import { createHash } from 'node:crypto'
 import {
+  appendFile,
   copyFile,
   mkdir,
   readdir,
@@ -96,5 +97,10 @@ export async function drawImages(
     for (const file of await readdir(cache))
       if (!used.has(file)) await rm(path.join(cache, file), { force: true })
   }
+  if (process.env.GITHUB_OUTPUT)
+    await appendFile(
+      process.env.GITHUB_OUTPUT,
+      `og_redrawn=${String(missing.length)}\n`,
+    )
   return { drawn: missing.length, bytes }
 }
