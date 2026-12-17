@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, test } from 'vitest'
 import { loadCatalog } from '../../src/data/load.ts'
-import { recommend } from '../../src/engine/recommend.ts'
+import { recommend, rowWording } from '../../src/engine/recommend.ts'
 import { resolvePlace } from '../../src/merchants/resolve.ts'
 import type { Catalog } from '../../src/schema/catalog.ts'
 import { WalletSchema } from '../../src/schema/wallet.ts'
@@ -49,14 +49,22 @@ describe("rules that leave out what the issuer's terms exclude", () => {
     })
   })
 
-  goldenTest(
-    'Marriott Bonvoy Bevy earns no restaurant bonus at a nightclub',
-    () => {
-      expect(earns('amex-marriott-bonvoy-bevy', 'nightclub').rule).toBeNull()
-      expect(earns('amex-marriott-bonvoy-bevy', 'restaurant')).toMatchObject({
-        rate: 4,
-        rule: 'restaurants',
-      })
+  goldenTest.each(['pub', 'nightclub'])(
+    "Marriott Bevy keeps 4x at a %s, with Amex's nightclub exclusion as a condition",
+    (merchant) => {
+      const rec = recommend(
+        catalog,
+        WalletSchema.parse({ cards: [{ id: 'amex-marriott-bonvoy-bevy' }] }),
+        purchase(merchant),
+        resolvePlace(catalog, merchant, null),
+        { today: TODAY },
+      )
+      const row = rec.ranked[0]
+      if (!row) throw new Error('No ranking')
+      expect(row).toMatchObject({ rate: 4, matchedRule: 'restaurants' })
+      expect(
+        rowWording(catalog, rec.merchant, row).conditions.join(' '),
+      ).toContain('Not nightclubs or convenience stores')
     },
   )
 })

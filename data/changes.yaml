@@ -46,13 +46,6 @@
         }
       summary: Capital One Savor earns 1%, not 3%, on tickets from StubHub, SeatGeek, Vivid Seats, Eventbrite and Ticketmaster, since Capital One pays 1% on entertainment bought through a third-party site.
       source: https://disclosures.capitalone.com/disclosure.43007.en-US.html
-    - cause: correction
-      cards: [amex-marriott-bonvoy-bevy]
-      field: rules.restaurants.exclude
-      was: null
-      now: { categories: [dining.bars] }
-      summary: Marriott Bonvoy Bevy earns its base rate, not 4x, at bars and nightclubs, since Amex pays no extra points at nightclubs.
-      source: https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/marriott-bonvoy-bevy-card/25330-10-0#offer-terms
     - cause: quote
       cards: [amex-gold]
       field: rules.restaurants

@@ -40,7 +40,6 @@ rules:
     note: Charged directly with participating Marriott Bonvoy hotels, standalone Marriott retail stores and Marriott online stores (including Marriott gift cards online). Marriott's own member and elite points for stays aren't card earnings.
   - id: restaurants
     match: { categories: [dining] }
-    exclude: { categories: [dining.bars] }
     rate: 4
     cap: dining-and-supermarkets
     note: Restaurants worldwide, including takeout and delivery in the U.S., on the first $15,000 a calendar year combined with U.S. supermarkets. Not nightclubs or convenience stores; a restaurant inside a hotel, casino or event venue may code as that place instead.
