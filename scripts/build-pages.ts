@@ -3291,14 +3291,13 @@ const generated: GeneratedPage[] = [
   ),
   changesPage(ctx, releases),
   ...yearEndPages(ctx, filesDate),
-  abroadPage(
-    ctx,
+  abroadPage(ctx, (entries) =>
     latest([
       changed(abroadSource),
       abroadContentDate(ROOT, today),
       rankingDate(
         catalog.cards.map((c) => c.id),
-        catalog.perks?.brand_only?.flatMap((b) => b.at) ?? [],
+        entries,
       ),
     ]),
   ),

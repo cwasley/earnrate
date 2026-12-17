@@ -11,7 +11,7 @@ import {
 } from '../../src/engine/explore.ts'
 import { membershipUpgradeText } from '../../src/engine/memberships.ts'
 import { ABROAD } from '../../src/engine/recommend.ts'
-import { ruleWhat } from '../../src/engine/rule-text.ts'
+import { ruleWhat, shortenedKind } from '../../src/engine/rule-text.ts'
 import {
   bareRate,
   brandOnlyPlace,
@@ -46,7 +46,10 @@ export const ABROAD_KINDS: { category: string; label: string }[] = [
 
 const SHOWN = 10
 
-export function abroadPage(ctx: PageContext, lastmod: string): GeneratedPage {
+export function abroadPage(
+  ctx: PageContext,
+  dateForEntries: (ids: string[]) => string,
+): GeneratedPage {
   const { catalog, shortName, issuerName, feeLabel, art } = ctx
   const card = (id: string) => ctx.cards.get(id)
   const explore = (category: string, filters: CardFilters) =>
@@ -179,6 +182,20 @@ export function abroadPage(ctx: PageContext, lastmod: string): GeneratedPage {
   }
   const home = geographic('us_only')
   const away = geographic('foreign_only')
+  const entries = new Set(catalog.perks?.brand_only?.flatMap((b) => b.at))
+  for (const { rules } of [...home, ...away]) {
+    for (const { match, requires, what } of rules) {
+      if (requires?.membership) entries.add(requires.membership)
+      if (match.any || match.choice !== undefined || what !== undefined)
+        continue
+      for (const id of match.categories ?? []) entries.add(id)
+      const merchants = match.merchants ?? []
+      for (const id of merchants) entries.add(id)
+      const kind = shortenedKind(catalog, merchants)
+      if (kind) entries.add(kind)
+    }
+  }
+  const lastmod = dateForEntries([...entries])
 
   const personal = catalog.cards.filter((c) =>
     matchesFilters(c, ALL_PERSONAL_CARDS),
