@@ -631,12 +631,7 @@
       }
       .store-link {
         display: inline-block;
-        padding: 10px 16px;
-        border-radius: 10px;
-        background: var(--accent);
-        color: var(--surface);
-        font-weight: 600;
-        text-decoration: none;
+        line-height: 0;
       }
       /* The QR code only where the visitor is likely on a computer. */
       .qr {
@@ -1435,8 +1430,16 @@
                   class="store-link"
                   href="https://apps.apple.com/app/id6837844691"
                   data-count="app-store"
-                  >Get it on the App Store</a
-                >
+                  ><picture
+                    ><source
+                      srcset="/app-store-badge-white.svg"
+                      media="(prefers-color-scheme: dark)" />
+                    <img
+                      src="/app-store-badge.svg"
+                      alt="Download on the App Store"
+                      width="120"
+                      height="40" /></picture
+                ></a>
               </div>
               <figure class="qr">
                 <img
