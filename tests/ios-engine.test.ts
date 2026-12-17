@@ -4446,7 +4446,7 @@ describe('places earnrate doesn’t know by name', () => {
       lead: 'Guessed from the name: a supermarket.',
       confirm: 'That’s right',
     })
-    expect(guessed.callouts[0]).toMatch(/^A guess/)
+    expect(guessed.callouts[0]).toMatch(/^Guess: /)
     const same = answer({
       query: 'Cafe',
       kind: 'dining.fast_food|Coffee shop',
@@ -4589,7 +4589,7 @@ describe('places earnrate doesn’t know by name', () => {
         confirm: 'That’s right',
       })
       expect(a.callouts[0]).toBe(
-        'A guess from the name, so low confidence. Your statement shows how it really counts.',
+        'Guess: drugstores and pharmacies. Check your statement to confirm.',
       )
       expect(a.callouts.join(' ')).not.toContain("so it's treated")
       expect(a.kinds?.quick.some((k) => k.key === 'drugstore')).toBe(true)
