@@ -2811,6 +2811,11 @@ struct BillRequest: Equatable {
             // widget last drew, the tap lands on the sheet below.
             tab = .wallet
             setWalletPath([.easyMode])
+        case .link(.sheet) where hasCards && easy.choice != nil && walletHome.sheet != nil:
+            // The widget's rows are the ordinary sheet's, which Easy mode
+            // keeps behind Full cheat sheet.
+            tab = .wallet
+            setWalletPath([.fullSheet])
         case .link(.sheet), .link(.easy):
             if hasCards {
                 tab = .wallet
