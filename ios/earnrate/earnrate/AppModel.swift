@@ -224,7 +224,6 @@ struct BillRequest: Equatable {
     @ObservationIgnored private var sheetsClosedAt: ContinuousClock.Instant?
 
     private let wallet = WalletFile()
-    @ObservationIgnored private var lastRecord: (before: Data?, after: Data)?
     @ObservationIgnored lazy var purchases = PurchaseCommit(
         files: SpendFiles(directory: .applicationSupportDirectory),
         unlocked: { UIApplication.shared.isProtectedDataAvailable },
@@ -233,7 +232,6 @@ struct BillRequest: Equatable {
         publish: { [unowned self] saved, changed in
             ApplePayLog.shared.publish(saved)
             if changed {
-                lastRecord = nil
                 walletCopyChanged()
                 if isReady { try? await refreshWallet() }
             }
@@ -957,36 +955,18 @@ struct BillRequest: Equatable {
         return try await request("answer", fields, wallet: true)
     }
 
-    // "I used it": the purchase goes through the engine's record rules into
-    // the saved wallet. The wallet as it was comes back for Undo.
-    func record(_ cardId: String, query: String, kind: String?, amount: Double, abroad: Bool, whole: Bool = false) async throws -> Recorded {
-        var fields: [String: Any] = ["cardId": cardId, "query": query, "amount": amount, "abroad": abroad, "whole": whole]
-        if let kind { fields["kind"] = kind }
-        return try await purchases.access { before in
-            let data = try await raw("recordPurchase", fields, wallet: true, worker: false, sent: Sent(wallet: before, spending: spending))
-            guard let result = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
-                throw Engine.Failure.script("The engine's answer didn't make sense.")
-            }
-            guard result["ok"] as? Bool == true else {
-                throw Engine.Failure.script(result["error"] as? String ?? "That didn't work.")
-            }
-            let message = result["message"] as? String ?? ""
-            let short = result["short"] as? String
-            guard result["recorded"] as? Bool == true, let next = result["wallet"], !(next is NSNull) else {
-                return Recorded(message: message, short: nil, changed: false, before: nil)
-            }
-            let after = try JSONSerialization.data(withJSONObject: next, options: [.sortedKeys])
-            try purchases.saveWallet(after, over: before)
-            lastRecord = (before, after)
-            walletCopyChanged()
-            try await refreshWallet()
-            return Recorded(message: message, short: short, changed: true, before: before)
-        }
+    func record(_ cardId: String, id: UUID, date: Date, query: String, store: String, kind: String?,
+                kindFrom: String?, amount: Double, abroad: Bool, whole: Bool, payment: String?) async throws -> PurchaseEntry {
+        try await ApplePayLog.shared.manual(id: id, date: date, merchant: store, amount: amount,
+                                            card: cardId, kind: kind, kindFrom: kindFrom, abroad: abroad,
+                                            query: query, whole: whole, payment: payment)
     }
 
-    func logPurchase(_ cardId: String, merchant: String, amount: Double, abroad: Bool, kind: String?, picked: String?, capturedDay: String, draft: PurchaseCommit.Draft) async throws -> LoggedPurchase {
+    func logPurchase(_ cardId: String, merchant: String, merchantId: String?, channel: String?, amount: Double, abroad: Bool, kind: String?, picked: String?, capturedDay: String, draft: PurchaseCommit.Draft) async throws -> LoggedPurchase {
         var fields: [String: Any] = ["cardId": cardId, "merchant": merchant, "amount": amount, "abroad": abroad, "capturedDay": capturedDay, "today": draft.today]
         if let kind { fields["kind"] = kind }
+        fields["merchantId"] = merchantId
+        fields["channel"] = channel
         if let picked { fields["picked"] = picked }
         let sent = Sent(wallet: draft.wallet, spending: spending)
         let data = try await raw("logPurchase", fields, wallet: true, worker: false, sent: sent)
@@ -1027,18 +1007,6 @@ struct BillRequest: Equatable {
         let sent = Sent(wallet: draft.wallet, spending: spending)
         let data = try await raw("matchCard", ["name": name], wallet: true, worker: false, sent: sent)
         return try JSONDecoder().decode(CardNameMatch.self, from: data)
-    }
-
-    // Puts the wallet back as it was before a purchase was recorded.
-    func undo(_ recorded: Recorded) async throws {
-        guard recorded.changed, let before = recorded.before else { return }
-        try await purchases.access { current in
-            guard lastRecord?.before == before, lastRecord?.after == current else { throw SpendFailure.conflict }
-            try purchases.saveWallet(before, over: current)
-            lastRecord = nil
-            walletCopyChanged()
-            try await refreshWallet()
-        }
     }
 
     // Two cards side by side: on the second engine, like whether a fee is
@@ -1781,7 +1749,6 @@ struct BillRequest: Equatable {
                 let after = try Self.resultWallet(result)
                 let published = try await purchases.saveEdit(after, over: before, engine: purchaseEngine())
                 if published { return nil }
-                lastRecord = nil
                 walletCopyChanged()
                 try await refreshWallet()
                 return nil

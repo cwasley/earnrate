@@ -167,23 +167,53 @@ struct RecordSheet: View {
     let store: String
     let query: String
     let kind: String?
+    let kindFrom: String?
     let abroad: Bool
+    let payment: String?
     var whole = false
     // Whether a purchase stays recorded (Undo takes it back out).
     var kept: (Bool) -> Void = { _ in }
 
     @State private var text = ""
-    @State private var recorded: Recorded?
+    @State private var purchaseID = UUID()
+    @State private var purchaseDate: Date?
+    @State private var receipt: PurchaseEntry?
     @State private var failure: String?
     @State private var working = false
-    @State private var undone = false
+    @State private var undoneHere = false
     @FocusState private var focused: Bool
+
+    private var recorded: PurchaseEntry? {
+        guard let receipt else { return nil }
+        return Self.displayReceipt(receipt, in: ApplePayLog.shared)
+    }
+
+    static func displayReceipt(_ receipt: PurchaseEntry, in log: ApplePayLog) -> PurchaseEntry? {
+        guard receipt.state == .needsMatch else { return receipt }
+        if let reviewed = log.reviewedReceipt(receipt) { return reviewed }
+        guard receipt.spending?.source == .manual, let revision = receipt.revision,
+              let current = log.entries.first(where: { $0.id == receipt.id }), log.canEdit(current) else { return nil }
+        if current.state == .needsMatch, current.revision == revision { return current }
+        guard current.state == .undone,
+              current.reviewedRevision == revision || current.pairedRevisions?.contains(revision) == true else { return nil }
+        return current
+    }
 
     private var amount: Double? {
         let cleaned = text.replacingOccurrences(of: "$", with: "").replacingOccurrences(of: ",", with: "")
             .trimmingCharacters(in: .whitespaces)
-        guard let value = Double(cleaned), value > 0 else { return nil }
-        return value
+        return Double(cleaned).flatMap(Self.roundedAmount)
+    }
+
+    static func initialAmountText(_ amount: Double?) -> String? {
+        guard let value = amount.flatMap(roundedAmount) else { return nil }
+        return Int(exactly: value).map(String.init) ?? String(format: "%.2f", value)
+    }
+
+    private static func roundedAmount(_ value: Double) -> Double? {
+        let cents = (value * 100).rounded()
+        guard cents >= 1, cents <= 9_007_199_254_740_991 else { return nil }
+        return cents / 100
     }
 
     var body: some View {
@@ -206,22 +236,38 @@ struct RecordSheet: View {
                 .surfaceRows()
 
                 if let recorded {
+                    let undone = undoneHere || recorded.state == .undone
                     Section {
                         Label {
-                            Text(undone ? ask.undone : recorded.short ?? recorded.message)
+                            Text(confirmation(recorded))
                         } icon: {
-                            Image(systemName: recorded.changed && !undone ? "checkmark.circle.fill" : "info.circle")
-                                .foregroundStyle(recorded.changed && !undone ? Color.accentColor : Color.inkSecondary)
+                            Image(systemName: undone || recorded.state == .needsMatch ? "info.circle" : "checkmark.circle.fill")
+                                .foregroundStyle(undone || recorded.state == .needsMatch ? Color.inkSecondary : Color.accentColor)
                         }
                         .font(.subheadline)
-                        if recorded.short != nil && !undone {
-                            DisclosureGroup(ask.details) {
-                                Text(recorded.message)
-                                    .font(.footnote)
-                                    .foregroundStyle(Color.inkSecondary)
+                        if !undone && recorded.state != .needsMatch {
+                            if let category = recorded.categoryEvidence {
+                                Text(category).font(.footnote).foregroundStyle(Color.inkSecondary)
                             }
-                            .font(.subheadline)
+                            if recorded.short != nil || recorded.routineNoCounter != true {
+                                DisclosureGroup(ask.details) {
+                                    Text(recorded.message)
+                                        .font(.footnote)
+                                        .foregroundStyle(Color.inkSecondary)
+                                }
+                                .font(.subheadline)
+                            }
                         }
+                        if recorded.state == .needsMatch {
+                            NavigationLink("Purchases") { PurchaseLogView() }
+                        }
+                    }
+                    .surfaceRows()
+                } else if receipt != nil {
+                    Section {
+                        Label("Updated in Purchases", systemImage: "info.circle")
+                            .font(.subheadline)
+                        NavigationLink("Purchases") { PurchaseLogView() }
                     }
                     .surfaceRows()
                 } else {
@@ -234,7 +280,8 @@ struct RecordSheet: View {
                                 .accessibilityLabel(ask.amountLabel)
                         }
                     } footer: {
-                        Text(ask.lead).foregroundStyle(Color.inkSecondary)
+                        Text("The store, amount, date and card stay in Purchases on this iPhone. Wallet progress can go to your iCloud.")
+                            .foregroundStyle(Color.inkSecondary)
                     }
                     .surfaceRows()
                 }
@@ -245,15 +292,15 @@ struct RecordSheet: View {
                             .foregroundStyle(Color.caution)
                     }
                     .surfaceRows()
-                    .gapOnPixel(headed: false, recorded == nil)
+                    .gapOnPixel(headed: false, receipt == nil)
                 }
             }
             .scrollContentBackground(.hidden)
             .navigationTitle(ask.title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                if let recorded {
-                    if recorded.changed && !undone {
+                if receipt != nil {
+                    if let recorded, recorded.canUndo && !undoneHere {
                         ToolbarItem(placement: .cancellationAction) {
                             Button(ask.undo) { Task { await undo(recorded) } }
                                 .disabled(working)
@@ -277,10 +324,10 @@ struct RecordSheet: View {
         // At the accessibility sizes the sentence needs the whole height.
         .presentationDetents(size.isAccessibilitySize ? [.large] : [.medium, .large])
         .presentationBackground(Color.canvas)
-        .sensoryFeedback(.success, trigger: recorded?.changed == true)
+        .sensoryFeedback(.success, trigger: receipt != nil)
         .onAppear {
-            if let given = ask.amount {
-                text = given.rounded() == given ? String(Int(given)) : String(format: "%.2f", given)
+            if let given = Self.initialAmountText(ask.amount) {
+                text = given
             } else {
                 focused = true
             }
@@ -291,26 +338,44 @@ struct RecordSheet: View {
         guard let amount, !working else { return }
         working = true
         defer { working = false }
+        let date = purchaseDate ?? .now
+        purchaseDate = date
         do {
-            let result = try await model.record(target.cardId, query: query, kind: kind, amount: amount, abroad: abroad, whole: whole)
-            recorded = result
+            let result = try await model.record(target.cardId, id: purchaseID, date: date, query: query, store: store,
+                                                kind: kind, kindFrom: kindFrom, amount: amount, abroad: abroad, whole: whole, payment: payment)
+            receipt = result
             failure = nil
-            kept(result.changed)
+            kept(result.state != .needsMatch)
+        } catch ApplePayLog.Refusal.engine(let reason) {
+            failure = reason
+        } catch ApplePayLog.Refusal.capacity {
+            failure = ApplePayLog.capacityMessage
         } catch {
-            failure = error.localizedDescription
+            failure = "Couldn't save this change. Try again."
         }
     }
 
-    private func undo(_ recorded: Recorded) async {
+    private func confirmation(_ recorded: PurchaseEntry) -> String {
+        if undoneHere || recorded.state == .undone {
+            return recorded.undo != nil || recorded.reversedWallet == true ? ask.undone : "Purchase undone."
+        }
+        if recorded.state == .needsMatch { return "Did you already record this?" }
+        return recorded.short ?? "Saved to Purchases."
+    }
+
+    private func undo(_ recorded: PurchaseEntry) async {
         working = true
         defer { working = false }
         do {
-            try await model.undo(recorded)
-            undone = true
+            try await ApplePayLog.shared.undo(recorded)
+            receipt = recorded
+            undoneHere = true
             failure = nil
             kept(false)
+        } catch SpendFailure.conflict {
+            failure = "Your wallet changed. This purchase can't be undone."
         } catch {
-            failure = error.localizedDescription
+            failure = "Couldn't save this change. Try again."
         }
     }
 }

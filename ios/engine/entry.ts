@@ -371,6 +371,7 @@ import {
   setupNotes,
 } from '../../src/engine/setup.ts'
 import { QUICK_CARDS } from '../../src/engine/quick-cards.ts'
+import { checkoutChannel } from '../../src/engine/checkout-channel.ts'
 import { isTaxPayment } from '../../src/engine/tax-payments.ts'
 import {
   BEST_CARD,
@@ -537,6 +538,7 @@ import {
 import {
   recordedText,
   subscriptionCredit,
+  stalePicksText,
   subscriptionText,
 } from '../../src/format/wallet.ts'
 import {
@@ -2375,8 +2377,14 @@ export type Recorded =
   | {
       ok: true
       tally?: PurchaseTally | null
+      merchantId: string | null
+      channel: MerchantResolution['channel']
+      abroad: boolean
+      tapTally?: PurchaseTally | null
       kinds?: LoggedKinds
       store?: string
+      routineNoCounter?: boolean
+      categoryEvidence?: string | null
       undo?: PurchaseUndo | null
       recorded: boolean
       wallet: Wallet | null
@@ -2393,25 +2401,56 @@ export function recordPurchase(request: {
   kindFrom?: KindFrom | null
   amount: number
   abroad?: boolean
+  merchantId?: string
+  channel?: MerchantResolution['channel']
   today?: string
   capturedDay?: string
   amountKind?: 'gross' | 'net'
   payment?: PaymentMethod | null
+  includeTapValuation?: boolean
   whole?: boolean // as the answer's
 }): Recorded {
   const done = recordInto(request)
+  const quality =
+    request.kindFrom === 'guess' && done.ok && done.kindApplied
+      ? 'guess'
+      : 'known'
   return done.ok
     ? {
         ok: true,
+        merchantId: done.merchant.merchantId,
+        channel: done.merchant.channel,
+        abroad: done.country !== 'US',
         tally: bookingTally(
           done,
           request.cardId,
           request.capturedDay,
-          request.kindFrom === 'guess' && done.kindApplied ? 'guess' : 'known',
+          quality,
           request.payment ?? null,
           request.amountKind ?? 'gross',
         ),
+        ...(request.includeTapValuation === true
+          ? {
+              tapTally: bookingTally(
+                done,
+                request.cardId,
+                request.capturedDay,
+                quality,
+                'apple-pay',
+                'net',
+              ),
+            }
+          : {}),
         ...(done.kindApplied ? { kinds: loggedKinds(loaded()) } : {}),
+        routineNoCounter: done.routineNoCounter,
+        categoryEvidence:
+          !done.kindApplied || !request.kind || request.kind === EVERYTHING_ELSE
+            ? null
+            : request.kindFrom === 'guess'
+              ? `${guessText(loaded(), request.kind)}.`
+              : request.kindFrom === 'picked'
+                ? `${pickedText(loaded(), request.kind)}.`
+                : `Counted ${countsAs(loaded(), done.merchant)}.`,
         store:
           done.merchant.source === 'caller'
             ? done.merchant.input
@@ -2436,6 +2475,7 @@ type RecordedInto =
       short: string | null
       before: Wallet
       kindApplied: boolean
+      routineNoCounter: boolean
       merchant: MerchantResolution
       amount: number
       country: string
@@ -2458,6 +2498,7 @@ function bookingTally(
     before: done.before,
     booked: done.booked,
     merchant: done.merchant,
+    channel: done.merchant.channel,
     amount: done.amount,
     date: done.today,
     day: day ?? done.today,
@@ -2478,6 +2519,9 @@ function recordInto(request: {
   kind?: string | null
   amount: number
   abroad?: boolean
+  merchantId?: string
+  channel?: MerchantResolution['channel']
+  payment?: PaymentMethod | null
   today?: string
   whole?: boolean
 }): RecordedInto {
@@ -2488,7 +2532,10 @@ function recordInto(request: {
     return { ok: false, error: 'That card is no longer in My wallet.' }
   if (!(request.amount > 0) || !Number.isFinite(request.amount))
     return { ok: false, error: 'Enter the amount you paid.' }
-  const amount = Math.round(request.amount * 100) / 100
+  const cents = Math.round(request.amount * 100)
+  if (!Number.isSafeInteger(cents) || cents < 1)
+    return { ok: false, error: 'Enter the amount you paid.' }
+  const amount = cents / 100
   const asked =
     request.whole === true
       ? { merchant: request.query.trim(), amount: null }
@@ -2501,8 +2548,19 @@ function recordInto(request: {
         ? EVERYTHING_ELSE
         : ([...kinds.quick, ...kinds.more].find((k) => k.key === request.kind)
             ?.category ?? null)
-  const byName = resolvePlace(c, asked.merchant, null)
-  const merchant = withCallerCategory(byName, kindCategory, c)
+  const channel = request.channel ?? null
+  const literal = resolvePlace(c, asked.merchant, channel)
+  const byName =
+    request.merchantId && literal.merchantId !== request.merchantId
+      ? resolveMerchantById(c, request.merchantId, channel)
+      : literal
+  if (!byName) return { ok: false, error: "Couldn't save this purchase." }
+  const asKind = withCallerCategory(byName, kindCategory, c)
+  const { merchant } = checkoutChannel(
+    c,
+    { channel, payment: request.payment ?? null },
+    asKind,
+  )
   if (merchant.source === 'none')
     return {
       ok: false,
@@ -2513,7 +2571,8 @@ function recordInto(request: {
     cardId: request.cardId,
     merchant: asked.merchant,
     amount,
-    channel: null,
+    channel: merchant.channel,
+    payment: request.payment ?? null,
     date: today,
   }
   const { country } = placedPurchase(
@@ -2547,16 +2606,17 @@ function recordInto(request: {
       marked = paying.credit.id
     }
   }
+  const subscription = subscriptionText(
+    names().shortName(request.cardId),
+    paying,
+    marked !== null,
+  )
   const { recorded, text, short } = recordedText(
     c,
     wallet,
     purchase,
     booked,
-    subscriptionText(
-      names().shortName(request.cardId),
-      paying,
-      marked !== null,
-    ),
+    subscription,
     'Saved in My wallet.',
     "add the total so far in the card's settings",
   )
@@ -2567,7 +2627,12 @@ function recordInto(request: {
     wallet: changed ? next : wallet,
     message: text,
     short: recorded ? short : null,
-    kindApplied: merchant !== byName,
+    kindApplied: asKind !== byName,
+    routineNoCounter:
+      !changed &&
+      booked.stale.length === 0 &&
+      subscription === null &&
+      stalePicksText(c, wallet, request.cardId, purchase.date) === null,
     country,
     before: wallet,
     merchant,
@@ -2708,7 +2773,7 @@ export function applePayText(
       footer: `When another of your cards would have earned ${String(NUDGE_GAIN)}% more. At most once a week for each store.`,
     },
     list: {
-      title: 'Apple Pay purchases',
+      title: 'Purchases',
       empty: 'Nothing logged yet.',
       needsCard: 'Which card?',
       needsKind: 'What kind of place?',
@@ -2755,7 +2820,12 @@ export function matchCard(request: {
 }
 
 export type LoggedPurchase = {
+  channel?: MerchantResolution['channel']
+  abroad?: boolean
+  merchantId?: string | null
   tally?: PurchaseTally | null
+  routineNoCounter?: boolean
+  categoryEvidence?: string | null
   // recorded: saved in the wallet; nothing: nothing to track on this card
   // here; store: earnrate doesn't know the store and asks its kind, having
   // counted what any purchase counts toward (`counted`); failed: not
@@ -2829,6 +2899,8 @@ export function logPurchase(request: {
   wallet?: unknown
   cardId: string
   merchant: string
+  merchantId?: string
+  channel?: MerchantResolution['channel']
   amount: number
   kind?: string | null // picked in the list
   // The kind of place the person said a place by this name is, from Card
@@ -2860,16 +2932,19 @@ export function logPurchase(request: {
   const given = request.kind ?? null
   const found =
     given === null ? loggedKind(c, store, request.picked ?? null) : null
-  const done = recordInto({
+  const booking = {
     wallet: request.wallet,
     cardId: request.cardId,
     query: store,
+    channel: request.channel ?? null,
+    ...(request.merchantId ? { merchantId: request.merchantId } : {}),
+    payment: 'apple-pay' as const,
     abroad: request.abroad === true,
-    kind: given ?? found?.kind ?? null,
     amount: request.amount,
     today: request.today ?? localToday(),
     whole: true,
-  })
+  }
+  const done = recordInto({ ...booking, kind: given ?? found?.kind ?? null })
   if (!done.ok) {
     if (done.unknownStore !== true)
       return { ...quiet, status: 'failed', message: done.error }
@@ -2881,16 +2956,7 @@ export function logPurchase(request: {
     }
     // Counted as none of the kinds, it reaches only what any purchase
     // reaches; the store's own rules wait for its kind.
-    const now = recordInto({
-      wallet: request.wallet,
-      cardId: request.cardId,
-      query: store,
-      abroad: request.abroad === true,
-      kind: EVERYTHING_ELSE,
-      amount: request.amount,
-      today: request.today ?? localToday(),
-      whole: true,
-    })
+    const now = recordInto({ ...booking, kind: EVERYTHING_ELSE })
     if (!now.ok) return asking
     const tally = bookingTally(
       now,
@@ -2928,8 +2994,16 @@ export function logPurchase(request: {
       'net',
     ),
     message: from === null ? done.message : `${from} ${done.message}`,
+    routineNoCounter: done.routineNoCounter && found === null && given === null,
+    categoryEvidence:
+      done.kindApplied && given !== null && given !== EVERYTHING_ELSE
+        ? `${pickedText(c, given)}.`
+        : null,
     store:
       done.merchant.source === 'caller' ? store : titleOf(c, done.merchant),
+    merchantId: done.merchant.merchantId,
+    channel: done.merchant.channel,
+    abroad: done.country !== 'US',
     storeKey: done.merchant.merchantId ?? fold(store),
     kinds: found === null ? null : loggedKinds(c),
     kind: given ?? found?.kind ?? null,

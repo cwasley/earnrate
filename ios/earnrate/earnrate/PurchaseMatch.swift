@@ -11,6 +11,7 @@ enum PurchaseMatch {
         let kind: String?
         let kindFrom: String?
         let abroad: Bool
+        let payment: String?
     }
 
     static func receipt(_ input: some Encodable) throws -> Data {
@@ -32,11 +33,23 @@ enum PurchaseMatch {
 
     static func knownStore(_ entry: PurchaseEntry) -> String? {
         guard entry.kind == nil, entry.kinds == nil, entry.state != .needsKind else { return nil }
-        return ApplePayLog.storeKey(entry.store)
+        return entry.merchantId
     }
 
-    static func conflicts(_ first: PurchaseEntry, _ second: PurchaseEntry) -> Bool {
+    static func canAutoPair(_ first: PurchaseEntry, _ second: PurchaseEntry) -> Bool {
+        sameStore(first, second) && !needsCheckoutChoice(first, second)
+    }
+
+    static func needsCheckoutChoice(_ first: PurchaseEntry, _ second: PurchaseEntry) -> Bool {
+        if first.channel != second.channel { return true }
+        if let a = first.abroad, let b = second.abroad, a != b { return true }
+        let manual = first.spending?.source == .manual ? first : second
+        return manual.payment != nil && manual.payment != "apple-pay"
+    }
+
+    static func sameStore(_ first: PurchaseEntry, _ second: PurchaseEntry) -> Bool {
         guard let a = knownStore(first), let b = knownStore(second) else { return false }
-        return a != b
+        // Different hotel brands can share one travel portal merchant ID.
+        return a == b && first.store == second.store
     }
 }

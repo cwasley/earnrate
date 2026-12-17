@@ -54,6 +54,87 @@ test('manual and tap receipts keep their payment context and local capture day',
   ).toMatchObject({ tally: { kind: 'grocery.supermarket' } })
 })
 
+test('PayPal exclusions apply to both the recorded earnings and the card cap', () => {
+  const cardId = 'credit-one-platinum-x5'
+  const purchase = {
+    ...request,
+    wallet: { ...wallet, cards: [{ id: cardId }] },
+    cardId,
+    query: 'Whole Foods',
+    amount: 20,
+  }
+  expect(call('recordPurchase', purchase)).toMatchObject({
+    recorded: true,
+    tally: { earnedCents: 100 },
+  })
+  expect(
+    call('recordPurchase', { ...purchase, payment: 'paypal' }),
+  ).toMatchObject({
+    recorded: false,
+    undo: null,
+    tally: { earnedCents: 20 },
+  })
+})
+
+test('a matched tap can be recounted from the stored online channel', () => {
+  const cardId = 'amex-blue-cash-everyday'
+  const input = {
+    ...request,
+    wallet: { ...wallet, cards: [{ id: cardId }] },
+    cardId,
+    merchant: 'Target',
+    amount: 20,
+  }
+  expect(
+    call('logPurchase', { ...input, merchantId: 'target', channel: 'online' }),
+  ).toEqual(call('logPurchase', { ...input, merchant: 'Target in app' }))
+})
+
+test.each([
+  ['Target', 'apple-pay', null, 40],
+  ['Target', 'paypal', null, 20],
+  ['Target in store', 'paypal', 'in_store', 20],
+] as const)(
+  'recording %s with %s preserves payment on replay',
+  (query, payment, channel, earnedCents) => {
+    const input = { ...request, amount: 20, payment }
+    const first = call('recordPurchase', { ...input, query })
+    expect(first).toMatchObject({
+      merchantId: 'target',
+      channel,
+      abroad: false,
+      tally: { spentCents: 2000, earnedCents },
+    })
+    expect(
+      call('recordPurchase', {
+        ...input,
+        query: 'Target',
+        whole: true,
+        merchantId: 'target',
+        channel,
+        abroad: false,
+      }),
+    ).toEqual(first)
+  },
+)
+
+test.each([
+  ['Target', null, false],
+  ['Target in store', 'in_store', false],
+  ['Target in app', 'online', false],
+  ['Target abroad', null, true],
+] as const)(
+  'tap at %s carries the resolved checkout into matching',
+  (merchant, channel, abroad) => {
+    expect(call('logPurchase', { ...request, merchant })).toMatchObject({
+      merchantId: 'target',
+      store: 'Target',
+      channel,
+      abroad,
+    })
+  },
+)
+
 test('manual guesses only suppress comparisons when the supplied kind was used', () => {
   const guessed = { ...request, whole: true, kind: 'dining', kindFrom: 'guess' }
   expect(
@@ -193,4 +274,107 @@ test('failed recording has no receipt', () => {
   expect(
     call('recordPurchase', { ...request, query: 'Zyxwv Qrst' }),
   ).not.toHaveProperty('tally')
+})
+
+test.each([
+  ['Uber abroad', 'Uber', 'uber', null, true, 'amex-gold', 2000, false],
+  [
+    'Hilton through Chase Travel',
+    'Hilton through Chase Travel',
+    'chase-travel-hotels',
+    null,
+    false,
+    'apple-card',
+    2000,
+    false,
+  ],
+  ['Uber', 'Uber', 'uber', null, false, 'amex-gold', 1000, true],
+  [
+    'Target in app',
+    'Target',
+    'target',
+    'online',
+    false,
+    'amex-blue-cash-everyday',
+    2000,
+    true,
+  ],
+  [
+    'Target in store',
+    'Target',
+    'target',
+    'in_store',
+    false,
+    'amex-blue-cash-everyday',
+    2000,
+    false,
+  ],
+  [
+    'Seasons 52',
+    'Seasons 52',
+    'seasons-52',
+    null,
+    false,
+    'apple-card',
+    2000,
+    false,
+  ],
+] as const)(
+  'reviewing %s separately replays the resolved booking',
+  (query, store, merchantId, channel, abroad, cardId, spentCents, recorded) => {
+    const input = {
+      ...request,
+      cardId,
+      wallet: { cards: [{ id: cardId }] },
+      amount: 20,
+    }
+    const first = call('recordPurchase', {
+      ...input,
+      query,
+      whole: query === 'Seasons 52',
+    })
+    expect(first).toMatchObject({
+      store,
+      merchantId,
+      channel,
+      abroad,
+      recorded,
+      tally: { spentCents, day: request.capturedDay },
+    })
+    const replay = call('recordPurchase', {
+      ...input,
+      query: store,
+      whole: true,
+      merchantId,
+      channel,
+      abroad,
+    })
+    expect(replay).toEqual(first)
+    if (query === 'Uber')
+      expect(replay).toMatchObject({
+        undo: { credits: [{ period: '2026-12' }] },
+      })
+    if (query === 'Target in app')
+      expect(replay).toMatchObject({
+        wallet: {
+          cards: [{ cap_usage: { 'us-online-retail': { spent: 20 } } }],
+        },
+      })
+  },
+)
+
+test('only resolved stores provide a pairing identity', () => {
+  for (const [merchant, merchantId] of [
+    ['Target', 'target'],
+    ['Restaurants', null],
+    ['Zyxwv 22', null],
+  ]) {
+    const input = { ...request, kind: 'dining', whole: true }
+    expect(call('logPurchase', { ...input, merchant })).toMatchObject({
+      merchantId,
+    })
+    expect(call('recordPurchase', { ...input, query: merchant })).toMatchObject(
+      { merchantId, ...(merchant === 'Zyxwv 22' ? { store: merchant } : {}) },
+    )
+  }
 })
