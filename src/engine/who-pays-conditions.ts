@@ -416,7 +416,6 @@ export function comparisonConditions(
       ['other', other, theirs],
     ] as const)
       for (const { condition } of comparisonValues(catalog, wallet, pick)) {
-        if (condition.kind !== 'valuation') continue
         const { currency, centsPerUnit } = condition.evidence
         const known = conditions.some(
           (c) =>
@@ -445,7 +444,7 @@ export function comparisonConditions(
     const out = rows.find(refused)
     const online = only && out && !more.length && holdsElsewhere(only, out)
     if (online === true) verdict = { outcome: only.owner, delta: null }
-    else if (online && out) {
+    else if (online) {
       const { cardId, effectiveReturnPct } = online
       conditions.push({
         owner: out.owner,
