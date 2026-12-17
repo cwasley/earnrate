@@ -1564,7 +1564,7 @@ struct BillRequest: Equatable {
             updateElsewhere()
             warmUp()
             Task {
-                if let home = try? await currentWalletHome() { walletHome = home }
+                await refreshSpendingHome(currentWalletHome)
             }
             return spendingRevision
         }
@@ -1679,6 +1679,13 @@ struct BillRequest: Equatable {
         invalid.edit(["Dining": .nan])
         flushSpending(invalid)
         precondition(invalid.saveFailed && Self.loadSpending() == spending && spending == ["Dining": 250])
+        var attempts = 0
+        await refreshSpendingHome {
+            attempts += 1
+            if attempts == 1 { throw SpendFailure.failed }
+            return try await currentWalletHome()
+        }
+        precondition(attempts == 2)
     }
     #endif
 
@@ -2003,6 +2010,15 @@ struct BillRequest: Equatable {
     private static func resultWallet(_ result: [String: Any]) throws -> Data? {
         guard let next = result["wallet"], !(next is NSNull) else { return nil }
         return try JSONSerialization.data(withJSONObject: next, options: [.sortedKeys])
+    }
+
+    private func refreshSpendingHome(_ load: () async throws -> WalletHome?) async {
+        do {
+            if let home = try await load() { walletHome = home }
+        } catch {
+            guard !Task.isCancelled else { return }
+            if let home = try? await load() { walletHome = home }
+        }
     }
 
     private func currentWalletHome() async throws -> WalletHome? {
