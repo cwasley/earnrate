@@ -734,6 +734,15 @@ struct WhoPaysGuest: Equatable {
         current.share = false
         return current
     }
+
+    // A new person's cards in place of whoever was compared, with no name yet.
+    func withSomeone(_ cards: [String]) -> Self {
+        var current = self
+        current.role = .guest
+        current.cards = cards
+        current.name = nil
+        return current
+    }
 }
 
 // A partner's or friend's name as typed: optional, trimmed and short. The

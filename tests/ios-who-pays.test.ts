@@ -336,6 +336,10 @@ var sharing = WhoPaysGuest(cards: [], share: true)
 sharing.name = "Alex"
 let switched = sharing.withPartner(["savor"])
 precondition(switched.role == .saved && !switched.share && switched.name == nil && switched.cards == ["savor"])
+var named = WhoPaysGuest(cards: ["savor"])
+named.name = "Alex"
+let someone = named.withSomeone(["quicksilver"])
+precondition(someone.role == .guest && someone.name == nil && someone.cards == ["quicksilver"])
 
 func orNull(_ value: Any?) -> Any { value ?? NSNull() }
 
@@ -574,6 +578,16 @@ test('picking their cards from sharing during a partner comparison starts a fres
   )
   expect(view).toMatch(
     /openPartner: openPartner\) \{\s+sharing = false\s+picking = guest\.role == \.saved \? \.someone : \.theirs\s+\}/,
+  )
+})
+
+test("confirming Someone else's cards clears the last friend's name", () => {
+  const view = readFileSync(
+    path.join(ROOT, 'ios/earnrate/earnrate/WhoPaysView.swift'),
+    'utf8',
+  )
+  expect(view).toMatch(
+    /case \.someone:\s+friendName = ""\s+draft = draft\.withSomeone\(ids\)/,
   )
 })
 

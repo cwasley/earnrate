@@ -217,11 +217,15 @@ struct WhoPaysView: View {
                 WhoPaysPicker(title: pickerTitle(side, text),
                               words: text.picker,
                               start: pickerStart(side)) { ids in
-                    if side == .yours {
+                    switch side {
+                    case .yours:
                         draft.localCards = ids
-                    } else {
+                    case .theirs:
                         draft.role = .guest
                         draft.cards = ids
+                    case .someone:
+                        friendName = ""
+                        draft = draft.withSomeone(ids)
                     }
                 }
             }
