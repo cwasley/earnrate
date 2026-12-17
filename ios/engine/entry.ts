@@ -13073,14 +13073,18 @@ export function lockPick(request: {
   const today = request.today ?? localToday()
   const parsed =
     request.wallet == null ? null : WalletSchema.safeParse(request.wallet)
-  const wallet = parsed?.success ? parsed.data : null
+  const own = parsed?.success ? parsed.data : null
   if (
-    wallet === null ||
-    wallet.cards.length === 0 ||
-    walletProblems(wallet, c).length > 0
+    own === null ||
+    own.cards.length === 0 ||
+    walletProblems(own, c).length > 0
   )
     return { pick: null, withheld: 'wallet' }
   if (request.abroad === true) return { pick: null, withheld: 'abroad' }
+  const wallet = {
+    ...own,
+    cards: own.cards.map(({ checkout_label: _label, ...held }) => held),
+  }
   const prepared = preparePhonePurchase(
     c,
     {

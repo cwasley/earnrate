@@ -122,7 +122,11 @@ export function lockPickFor(input: {
     return withheld('unavailable')
   const name = input.shortName(card.id)
   if (
-    wallet.cards.some((h) => h.id !== card.id && input.shortName(h.id) === name)
+    wallet.cards.some(
+      (h) =>
+        h.checkout_label !== undefined ||
+        (h.id !== card.id && input.shortName(h.id) === name),
+    )
   )
     return withheld('name')
   const rule = card.rules.find((r) => r.id === winner.matchedRule)

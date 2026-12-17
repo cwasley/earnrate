@@ -177,6 +177,29 @@ test('a credit shows only when enrolled, unused and not already said', () => {
   ).toEqual({ pick: null, withheld: 'credit' })
 })
 
+test('a name the person gave a card never reaches the Lock Screen', () => {
+  const label = 'Private Wallet Label'
+  const named = (cards: object[]) => ({
+    cards: cards.map((h) => ({ ...h, checkout_label: label })),
+  })
+  const wallets = [
+    named([
+      { id: 'amex-platinum', enrolled: ['lululemon'] },
+      { id: 'citi-double-cash' },
+    ]),
+    named([{ id: 'citi-aadvantage-executive' }, { id: 'citi-double-cash' }]),
+    named(GOLD.cards),
+  ]
+  let picks = 0
+  for (const wallet of wallets)
+    for (const store of ['Lululemon', 'Avis', 'Dunkin', 'Target']) {
+      const { pick } = at(store, wallet)
+      if (pick) picks += 1
+      expect(JSON.stringify(pick)).not.toContain(label)
+    }
+  expect(picks).toBeGreaterThan(3)
+})
+
 test('a credit with a minimum purchase never leads the pick', () => {
   const minimum = {
     ...catalog,
