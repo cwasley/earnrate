@@ -670,38 +670,38 @@
     },
     "chase-ihg-one-rewards-business": {
       "offers": {
-        "passed": "2026-12-14",
+        "passed": "2026-12-17",
         "hash": "e6e56e7e15a2d39d",
-        "by": "automatic"
+        "by": "hand"
       },
       "full": {
-        "passed": "2026-12-14",
-        "hash": "ee3ffc8e16e79edc",
-        "by": "automatic"
+        "passed": "2026-12-17",
+        "hash": "efb8cbd9ba1f61ee",
+        "by": "hand"
       }
     },
     "chase-ihg-one-rewards-premier": {
       "offers": {
-        "passed": "2026-12-14",
+        "passed": "2026-12-17",
         "hash": "04b7a5b6bc9a57e2",
-        "by": "automatic"
+        "by": "hand"
       },
       "full": {
-        "passed": "2026-12-14",
-        "hash": "1a85f21d6167c00c",
-        "by": "automatic"
+        "passed": "2026-12-17",
+        "hash": "afb0640c8783cf34",
+        "by": "hand"
       }
     },
     "chase-ihg-one-rewards-premier-select": {
       "offers": {
-        "passed": "2026-12-14",
+        "passed": "2026-12-17",
         "hash": "57138b7a45cefedf",
-        "by": "automatic"
+        "by": "hand"
       },
       "full": {
-        "passed": "2026-12-14",
-        "hash": "4a41c6410f184480",
-        "by": "automatic"
+        "passed": "2026-12-17",
+        "hash": "ddd12b59ffe4396d",
+        "by": "hand"
       }
     },
     "chase-ink-business-cash": {
@@ -718,14 +718,14 @@
     },
     "chase-ink-business-preferred": {
       "offers": {
-        "passed": "2026-12-14",
+        "passed": "2026-12-17",
         "hash": "c4f0d7f3937d513b",
-        "by": "automatic"
+        "by": "hand"
       },
       "full": {
-        "passed": "2026-12-14",
-        "hash": "a802b6eb00eb6bfa",
-        "by": "automatic"
+        "passed": "2026-12-17",
+        "hash": "4dfec0292ae8f523",
+        "by": "hand"
       }
     },
     "chase-ink-business-unlimited": {
@@ -773,14 +773,14 @@
     },
     "chase-sapphire-preferred": {
       "offers": {
-        "passed": "2026-12-14",
+        "passed": "2026-12-17",
         "hash": "8adbd78a514a2b85",
-        "by": "automatic"
+        "by": "hand"
       },
       "full": {
-        "passed": "2026-12-14",
-        "hash": "8539508f9ab8f641",
-        "by": "automatic"
+        "passed": "2026-12-17",
+        "hash": "8f4a8b60770d59e8",
+        "by": "hand"
       }
     },
     "chase-sapphire-reserve": {
