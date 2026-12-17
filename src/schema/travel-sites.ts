@@ -30,7 +30,6 @@ export const TravelSiteSchema = z.strictObject({
   books: z.array(CategoryId),
   // The issuer pays its bonus here only on bookings paid when made.
   prepaid: z.literal(true).optional(),
-  cruises_unlisted: z.literal(true).optional(),
   evidence: z.array(Evidence).min(1),
 })
 

@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import { loadCatalog, loadWallet } from '../src/data/load.ts'
 import { ALL_PERSONAL_CARDS, exploreCards } from '../src/engine/explore.ts'
-import { FOREIGN_ASSUMPTION, recommend } from '../src/engine/recommend.ts'
+import { recommend } from '../src/engine/recommend.ts'
 import { shortCardName, verdictDetail } from '../src/engine/text.ts'
 import {
   assumedBooking,
@@ -543,103 +543,6 @@ describe('a brand or a kind of booking named with a travel site or agency', () =
   })
 
   test.each([
-    [
-      'cruise through Capital One Travel in app',
-      'Capital One Travel',
-      'online',
-      undefined,
-    ],
-    ['cruise through Citi Travel in Paris abroad', 'Citi Travel', null, true],
-    ['cruise at Citi Travel in Paris', 'Citi Travel', null, false],
-    ['cruise at Citi Travel in Paris in France', 'Citi Travel', null, false],
-    [
-      'cruise through Citi Travel in app in Paris in France',
-      'Citi Travel',
-      'online',
-      false,
-    ],
-    ['cruise at Citi Travel in Paris in app', 'Citi Travel', 'online', false],
-    [
-      'cruise at Citi Travel in app in Paris abroad',
-      'Citi Travel',
-      'online',
-      true,
-    ],
-    ['Royal Caribbean through Bilt Travel abroad', 'Bilt Travel', null, true],
-    [
-      'Carnival through Citi Travel in app in Paris',
-      'Citi Travel',
-      'online',
-      false,
-    ],
-    [
-      'Royal Caribbean through Bilt Travel abroad in app',
-      'Bilt Travel',
-      'online',
-      true,
-    ],
-  ])(
-    '%s keeps the unlisted site and qualifiers',
-    (text, site, channel, abroad) => {
-      const r = resolvePlace(catalog, text, null)
-      expect(r).toMatchObject({
-        source: 'none',
-        category: 'other',
-        unlistedCruiseSite: site,
-        merchantId: null,
-        bookedVia: [],
-        channel,
-      })
-      expect(r.place?.abroad).toBe(abroad)
-      expect(r.bookedThrough).toBeUndefined()
-      const result = everyCard(text)
-      expect(result.assumptions.includes(FOREIGN_ASSUMPTION)).toBe(
-        abroad === true,
-      )
-      expect(result.warnings.join(' ')).toContain(
-        `${site}'s pages don't list cruises`,
-      )
-      expect(result.ranked.some((card) => card.through)).toBe(false)
-    },
-  )
-
-  test.each([
-    'Hilton through Chase Travel',
-    'Hilton at Chase Travel',
-    'Hilton at Chase Travel in app',
-    'restaurants',
-    'Target',
-    'Jack in the Box in app',
-  ])('%s keeps its identity before a multi-part place', (purchase) => {
-    const base = resolvePlace(catalog, purchase, null)
-    const qualified = resolvePlace(
-      catalog,
-      purchase + ' in Paris in France',
-      null,
-    )
-    expect(qualified).toMatchObject({
-      merchantId: base.merchantId,
-      category: base.category,
-      source: base.source,
-      channel: base.channel,
-      place: { words: 'in Paris in France', abroad: false },
-    })
-  })
-
-  test.each([
-    ['Hilton at Chase Travel in Paris in app', 'chase-travel-hotels'],
-    ['Hilton at Chase Travel in app in Paris', 'chase-travel-hotels'],
-    ['Jack in the Box in app in Paris', 'jack-in-the-box'],
-  ])('%s keeps the merchant, channel and place', (text, merchantId) => {
-    expect(resolvePlace(catalog, text, null)).toMatchObject({
-      merchantId,
-      channel: 'online',
-      channelWords: 'in app',
-      place: { words: 'in Paris', abroad: false },
-    })
-  })
-
-  test.each([
     'cruise through Citi Travel',
     'Carnival through Capital One Travel',
     'Royal Caribbean through Capital One Travel',
@@ -659,10 +562,6 @@ describe('a brand or a kind of booking named with a travel site or agency', () =
       const { text: said } = answer(['capital-one-venture-x'], text)
       expect(said).toContain('This is a guess.')
       expect(said).not.toContain('sure answer')
-      const site = text.split(' through ')[1] ?? ''
-      const warning = `${site}'s pages don't list cruises, so earnrate can't count its rate. Book with the cruise line, or through Chase Travel or Amex Travel.`
-      expect(said).toContain(warning)
-      expect(everyCard(text).warnings).toContain(warning)
     },
   )
 

@@ -5,7 +5,6 @@ Every change to card rules, merchants, categories or currencies under `data/`. B
 ## 2026.12.16.1
 
 - Trips abroad explain why to choose local currency when a card machine offers to charge in dollars. [Visa's dynamic currency conversion guidance](https://www.visa.com/en-us/personal/travel/dynamic-currency-conversion)
-- Cruise bookings through Capital One Travel, Citi Travel and Bilt Travel explain why earnrate cannot count a portal rate when its public pages do not list cruises.
 
 ## 2026.12.16
 

@@ -980,18 +980,6 @@ export const EVERY_CARD_NOTE =
 export const EVERY_CARD_TOO =
   'From every personal card earnrate knows. Yours are marked.'
 
-export function unlistedCruiseWarning(catalog: Catalog, site: string) {
-  const sites = [
-    ...new Set(
-      catalog.travelSites
-        ?.filter((s) => s.books.includes('travel.cruise'))
-        .map((s) => s.site),
-    ),
-  ]
-  const options = sites.length ? `, or through ${listed(sites, 'or')}` : ''
-  return `${site}'s pages don't list cruises, so earnrate can't count its rate. Book with the cruise line${options}.`
-}
-
 // A store earnrate can't place, said once: as the engine's answers say it,
 // and as a screen with kinds of places to tap says it instead.
 export const unknownStoreWarning = (input: string) =>

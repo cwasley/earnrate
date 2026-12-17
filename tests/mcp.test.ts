@@ -12,7 +12,6 @@ import {
   type FeeCheckAnswer,
 } from '../src/engine/card-details.ts'
 import { loadWallet } from '../src/data/load.ts'
-import type { Exploration } from '../src/engine/explore.ts'
 import { feeCheckBasis, feeCheckView } from '../src/engine/fee-check.ts'
 import type { Recommendation } from '../src/engine/types.ts'
 import type { WalletSummary } from '../src/engine/wallet-summary.ts'
@@ -1266,65 +1265,6 @@ describe('record_purchase', () => {
 })
 
 describe('Claude fallback through the server', () => {
-  test.each(['wallet', 'all cards'])(
-    '%s keeps an unlisted cruise site across caller, fresh and cached categories',
-    async (scope) => {
-      const llm = createLlmSession({
-        classifier: () =>
-          Promise.resolve({
-            category: 'travel.cruise',
-            likelyMcc: null,
-            mayCodeAs: [],
-            confidence: 'medium',
-            rationale: 'Cruise booking.',
-            model: 'fake-model',
-          }),
-        cache: memoryCache(),
-        maxCalls: 1,
-        today: () => TODAY,
-      })
-      const client = await connect(
-        new JsonWalletStore(catalog, memoryBackend(), 'your saved wallet'),
-        llm,
-      )
-      for (const source of ['caller', 'fresh', 'cached']) {
-        const result = await client.callTool({
-          name: 'best_card_for_purchase',
-          arguments: {
-            merchant: 'Carnival through Capital One Travel in app',
-            ...(scope === 'wallet'
-              ? { cards: [{ cardId: 'capital-one-venture-x' }] }
-              : {}),
-            ...(source === 'caller' ? { category: 'travel.cruise' } : {}),
-          },
-        })
-        const rec = result.structuredContent as Recommendation & {
-          allCards: Exploration | null
-        }
-        expect(rec.merchant).toMatchObject({
-          unlistedCruiseSite: 'Capital One Travel',
-          merchantId: null,
-          category: 'travel.cruise',
-          source: source === 'caller' ? 'caller' : 'llm',
-          inference:
-            source === 'caller' ? null : { cached: source === 'cached' },
-          channel: 'online',
-        })
-        expect(rec.merchant.bookedThrough).toBeUndefined()
-        expect(text(result)).toContain(
-          "Capital One Travel's pages don't list cruises",
-        )
-        expect(Boolean(rec.allCards)).toBe(scope === 'all cards')
-        const ranked = (rec.allCards ?? rec).ranked
-        expect(ranked.length).toBeGreaterThan(0)
-        expect(
-          ranked.some((card) => card.through || card.siteOption || card.direct),
-        ).toBe(false)
-      }
-      expect(llm.callsMade()).toBe(1)
-    },
-  )
-
   test('uses the shared session and marks tools as reaching outside', async () => {
     const calls: string[] = []
     const classifier: Classifier = (merchant) => {

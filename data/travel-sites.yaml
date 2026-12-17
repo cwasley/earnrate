@@ -136,7 +136,6 @@
 # category of their own yet.
 - merchant: capital-one-travel
   site: Capital One Travel
-  cruises_unlisted: true
   books: [travel.flights, travel.hotels, travel.car_rental]
   evidence:
     - card: capital-one-venture-x
@@ -221,7 +220,6 @@
 
 - merchant: citi-travel
   site: Citi Travel
-  cruises_unlisted: true
   books: [travel.flights, travel.hotels, travel.car_rental]
   evidence:
     - card: citi-double-cash
@@ -291,7 +289,6 @@
 
 - merchant: bilt-travel
   site: Bilt Travel
-  cruises_unlisted: true
   books: [travel.flights, travel.hotels, travel.car_rental]
   evidence:
     - card: bilt-palladium

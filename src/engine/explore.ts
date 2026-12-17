@@ -76,7 +76,6 @@ import {
   siteInsteadText,
   TRAVEL_SITES_ASSUMPTION,
   unknownStoreExploreWarning,
-  unlistedCruiseWarning,
   placeAssumption,
 } from './text.ts'
 import type {
@@ -1161,9 +1160,7 @@ function exploreWarnings(
   merchant: MerchantResolution,
 ): string[] {
   const warnings: string[] = []
-  if (merchant.unlistedCruiseSite) {
-    warnings.push(unlistedCruiseWarning(catalog, merchant.unlistedCruiseSite))
-  } else if (merchant.source === 'none') {
+  if (merchant.source === 'none') {
     warnings.push(unknownStoreExploreWarning(merchant.input))
   }
   const billerFee = billerFeeText(catalog, merchant.category)

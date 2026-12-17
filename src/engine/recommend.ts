@@ -142,7 +142,6 @@ import {
   TRAVEL_SITES_ASSUMPTION,
   wholeDollars,
   unknownStoreWarning,
-  unlistedCruiseWarning,
   callerCategoryWarning,
   welcomeCatchUpText,
   welcomeFeeAbroadText,
@@ -1781,9 +1780,7 @@ export function recommend(
       `${listed(assumed.map(displayName))} ${assumed.length === 1 ? 'has' : 'have'} no foreign transaction fee on file, so the usual ${pct(ASSUMED_FOREIGN_FEE)} is subtracted.`,
     )
 
-  if (merchant.unlistedCruiseSite) {
-    warnings.push(unlistedCruiseWarning(catalog, merchant.unlistedCruiseSite))
-  } else if (merchant.source === 'none') {
+  if (merchant.source === 'none') {
     warnings.push(unknownStoreWarning(merchant.input))
   }
   if (merchant.source === 'caller') {

@@ -264,7 +264,7 @@ const THING_THEN_SITE =
 // site that is itself one kind of booking).
 type Booked =
   | { booked: Merchant; name: string; brand: string | null; site: string }
-  | { none: true; unlistedCruiseSite?: string }
+  | { none: true }
 
 // A booking on a card's travel site, said either way round: "activities
 // booked through Capital One Travel", "hotel via Chase Travel", "Capital
@@ -306,13 +306,6 @@ function siteBooking(
     brand: null,
     site,
   })
-  const unlistedCruise = (at: SiteEntry, kind: string | undefined) => {
-    if (!kind || kind !== kindIn.get('travel.cruise')) return undefined
-    const entry = catalog.travelSites?.find((s) => s.merchant === at.site.id)
-    return entry?.cruises_unlisted
-      ? { none: true as const, unlistedCruiseSite: entry.site }
-      : undefined
-  }
   const thingAt = (
     at: SiteEntry,
     words: string,
@@ -321,7 +314,6 @@ function siteBooking(
     const found = at.things.get(thing)
     if (found || !kinds.has(thing)) return found
     const to = kindAt(at, kindOf(thing))
-    if (!to) return unlistedCruise(at, kindOf(thing))
     return to === at.site ? kindBooked(to, thing, siteName(at, to)) : to
   }
   const brandIn = (words: string) => {
@@ -341,8 +333,7 @@ function siteBooking(
         ? kindAt(at, '')
         : (kindAt(at, kindIn.get(brand.category) ?? '') ??
           (noEntry(at) ? at.site : undefined))
-    if (!to)
-      return unlistedCruise(at, kindIn.get(brand.category)) ?? { none: true }
+    if (!to) return { none: true }
     const site = siteName(at, to)
     return {
       booked: to,
@@ -516,10 +507,7 @@ function resolveQuery(
       : siteBooking(catalog, query)
   if (booking && 'through' in booking)
     return resolveQuery(catalog, booking.through, input, channel)
-  if (booking && 'none' in booking) {
-    const { none: _, ...detail } = booking
-    return { ...unknownPlace(input, channel), ...detail }
-  }
+  if (booking && 'none' in booking) return unknownPlace(input, channel)
   if (booking && 'booked' in booking) {
     const source = catalog.merchants.overrides.includes(booking.booked)
       ? 'override'
@@ -881,8 +869,6 @@ export function resolvePlace(
       head,
       channel ?? (/app/i.test(words) ? 'online' : 'in_store'),
     )
-    if (found.unlistedCruiseSite || found.bookedThrough)
-      return { ...found, channelWords: words }
     // A store whose own name ends in such words stays itself.
     if (
       found.source === 'none' ||
@@ -892,36 +878,10 @@ export function resolvePlace(
     return { ...found, channelWords: words }
   }
   const abroad = ABROAD_AT_END.exec(text.trim())
-  const [, head = '', suffix = ''] =
+  const [, head = '', words = ''] =
     abroad ?? PLACE_AT_END.exec(text.trim()) ?? []
   if (head === '') return asGiven
-  let words = suffix
-  let found = abroad
-    ? resolvePlace(catalog, head, channel)
-    : resolveWords(catalog, head, channel)
-  // Keep a multi-part place intact unless a longer purchase explicitly
-  // names a booking site or how it was paid.
-  if (!abroad) {
-    const query = text.trim()
-    for (const split of query.matchAll(/\s+(?=(?:in|at)\s+\S)/gi)) {
-      if (split.index <= head.length) continue
-      const purchase = query.slice(0, split.index)
-      const hasChannel = CHANNEL_AT_END.test(purchase)
-      if (!hasChannel && !/^at\s/i.test(words)) continue
-      const candidate = hasChannel
-        ? resolvePlace(catalog, purchase, channel)
-        : resolveWords(catalog, purchase, channel)
-      if (
-        candidate.channelWords ||
-        candidate.bookedThrough ||
-        candidate.unlistedCruiseSite
-      ) {
-        found = candidate
-        words = query.slice(split.index).trim()
-      }
-      if (hasChannel) break
-    }
-  }
+  const found = resolveWords(catalog, head, channel)
   // "at" follows a store's name only: "Car Rental at Van Buren" is a
   // business's name, and "gas at costco" names a store, not a place.
   const at = /^at\s+(.*)$/i.exec(words)?.[1]
@@ -931,8 +891,6 @@ export function resolvePlace(
       resolveWords(catalog, at, channel).source !== 'none')
   )
     return asGiven
-  const place = { words, abroad: abroad !== null }
-  if (found.unlistedCruiseSite) return { ...found, place }
   // A store whose own name has "in" or "at" in it (Jack in the Box). A
   // booking through a travel site before the place is that booking, not the
   // brand the whole text starts with.
@@ -945,7 +903,16 @@ export function resolvePlace(
         asGiven.bookedThrough !== undefined))
   )
     return asGiven
-  return { ...found, place }
+  const qualified = CHANNEL_AT_END.test(head)
+    ? resolvePlace(catalog, head, channel)
+    : null
+  const resolved =
+    qualified?.channelWords &&
+    !qualified.place &&
+    qualified.merchantId === found.merchantId
+      ? qualified
+      : found
+  return { ...resolved, place: { words, abroad: abroad !== null } }
 }
 
 // Names are tried as given first, so a store like The Home Depot keeps its
@@ -973,7 +940,7 @@ function resolveWords(
   // counts only when typed whole doesn't count once a word was dropped.
   if (Object.hasOwn(WHOLE_NAMES, normalizeMerchantName(bare))) return asGiven
   const found = attempt(bare)
-  return found.source === 'none' && !found.unlistedCruiseSite ? asGiven : found
+  return found.source === 'none' ? asGiven : found
 }
 
 const AMOUNT_WORDS = /^\$\s?(\d{1,3}(?:,\d{3})+|\d+)(\.\d{1,2})?\s+/i
