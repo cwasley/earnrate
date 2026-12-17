@@ -401,29 +401,31 @@ export function comparisonConditions(
       bounds.every((r) => r.mayChangePayer === false)
     // A point value names a payer only if the whole comparison, reranked at
     // it, settles on another payer with no cap that could change either one.
-    const flipsAt = (owner: Owner, currency: string, centsPerUnit: number) => {
-      const wallet = sides[owner]
-      if (!wallet || exactNum(centsPerUnit) === null) return null
+    // A value both sides could hold is tried on both at once, or the same
+    // card on each side would name each side.
+    const flipsAt = (
+      owners: Owner[],
+      currency: string,
+      centsPerUnit: number,
+    ) => {
+      if (exactNum(centsPerUnit) === null) return null
       const at = (w: Wallet) => ({
         ...w,
         valuations: { ...w.valuations, [currency]: centsPerUnit },
       })
-      const valued = {
-        ...sides,
-        [owner]: at(wallet),
-        saved: owner === 'local' && sides.saved ? at(sides.saved) : sides.saved,
+      const valued = { ...sides }
+      const reranked: [WhoPaysRow, WhoPaysRow] = [a, b]
+      for (const owner of owners) {
+        const wallet = sides[owner]
+        if (!wallet) return null
+        valued[owner] = at(wallet)
+        if (owner === 'local' && sides.saved) valued.saved = at(sides.saved)
+        reranked[owner === 'local' ? 0 : 1] = rankedRow(
+          owner,
+          ordinaryRecommendation(catalog, bill, at(wallet), sides.today),
+        )
       }
-      const row = rankedRow(
-        owner,
-        ordinaryRecommendation(catalog, bill, at(wallet), sides.today),
-      )
-      const there = comparisonConditions(
-        catalog,
-        bill,
-        valued,
-        owner === 'local' ? [row, b] : [a, row],
-        false,
-      )
+      const there = comparisonConditions(catalog, bill, valued, reranked, false)
       const { outcome } = there
       return outcome !== 'undecided' &&
         outcome !== base.outcome &&
@@ -434,28 +436,39 @@ export function comparisonConditions(
     if (!open() && !lifts && base.outcome !== 'undecided') {
       verdict = base
       if (named && quiet(capBounds)) {
-        for (const c of conditions) {
-          if (c.kind !== 'valuation') continue
-          const { currency, centsPerUnit } = c.evidence
-          const flips = flipsAt(c.owner, currency, centsPerUnit)
-          if (flips) c.flips = flips
-        }
+        type Valued = Extract<OwnedCondition, { kind: 'valuation' }>
+        const held: Valued[] = conditions.filter(
+          (c): c is Valued => c.kind === 'valuation',
+        )
+        const found: Valued[] = []
         for (const [owner, wallet, pick] of [
           ['local', local, mine],
           ['other', other, theirs],
         ] as const)
           for (const { condition } of comparisonValues(catalog, wallet, pick)) {
             const { currency, centsPerUnit } = condition.evidence
-            const known = conditions.some(
+            const known = held.some(
               (c) =>
                 c.owner === owner &&
-                c.kind === 'valuation' &&
                 c.evidence.currency === currency &&
                 c.evidence.centsPerUnit === centsPerUnit,
             )
-            const flips = !known && flipsAt(owner, currency, centsPerUnit)
-            if (flips) conditions.push({ owner, ...condition, flips })
+            if (!known) found.push({ owner, ...condition })
           }
+        const every = [...held, ...found]
+        for (const c of every) {
+          const { currency, centsPerUnit } = c.evidence
+          const both = every.some(
+            (x) =>
+              x.owner !== c.owner &&
+              x.evidence.currency === currency &&
+              x.evidence.centsPerUnit === centsPerUnit,
+          )
+          const owners: Owner[] = both ? ['local', 'other'] : [c.owner]
+          const flips = flipsAt(owners, currency, centsPerUnit)
+          if (flips) c.flips = flips
+        }
+        for (const c of found) if (c.flips) conditions.push(c)
       }
     }
   } else if (local && other && !open()) {
