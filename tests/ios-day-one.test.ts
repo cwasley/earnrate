@@ -616,6 +616,24 @@ describe('the welcome bonus', () => {
     )
   })
 
+  test('a short window gives the finish date, never a month past the deadline', () => {
+    const o = offerScreen(
+      tracked({
+        ...mine,
+        opened: '2026-06-22',
+        by: '2026-12-22',
+        spent: 5600,
+      }),
+    )
+    expect(o.scenarios[0]).toMatchObject({
+      result: 'By Dec 22',
+      reaches: true,
+    })
+    expect(o.how.sections.find((x) => x.title === 'Estimate')?.text).toMatch(
+      /^At \$2,000 a month, the \$400 left takes until about Dec 22\./,
+    )
+  })
+
   test('a narrow miss keeps its cents', () => {
     const thin = {
       lines: resolveSpendLines(catalog, [

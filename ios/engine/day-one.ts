@@ -749,6 +749,16 @@ export function dayOneOffer<L>(
   const deadline = status.deadline
   const reached = (projected: number) =>
     money(roundCents(status.spent + projected))
+  // Whole months, unless rounding up would end past the spend-by day.
+  const takes = (s: { monthly: number; finish: string | null }) => {
+    const n = reachMonths(status.remaining ?? 0, s.monthly)
+    return s.finish && deadline && addMonths(today, n) > deadline
+      ? {
+          result: `By ${nearDate(s.finish, today)}`,
+          text: `until about ${nearDate(s.finish, today)}`,
+        }
+      : { result: `About ${monthsWord(n)}`, text: `about ${monthsWord(n)}` }
+  }
   const scenarios: OfferScenario[] =
     forecast && spend !== null
       ? [
@@ -759,7 +769,7 @@ export function dayOneOffer<L>(
           monthly: `${money(s.monthly)} a month`,
           result:
             s.reaches && s.monthly > 0
-              ? `About ${monthsWord(reachMonths(status.remaining ?? 0, s.monthly))}`
+              ? takes(s).result
               : `${reached(s.projected)} of ${money(spend)}`,
           fraction: Math.min(1, s.percent / 100),
           reaches: s.reaches,
@@ -813,7 +823,7 @@ export function dayOneOffer<L>(
             title: 'Estimate',
             text: `${
               forecast.all.reaches && forecast.all.monthly > 0 && spend !== null
-                ? `At ${money(forecast.all.monthly)} a month, ${status.spent > 0 ? `the ${money(status.remaining ?? 0)} left` : money(spend)} takes about ${monthsWord(reachMonths(status.remaining ?? 0, forecast.all.monthly))}.`
+                ? `At ${money(forecast.all.monthly)} a month, ${status.spent > 0 ? `the ${money(status.remaining ?? 0)} left` : money(spend)} takes ${takes(forecast.all).text}.`
                 : `At ${money(forecast.all.monthly)} a month, you'd reach ${reached(forecast.all.projected)} by ${nearDate(deadline ?? today, today)}.`
             }${
               forecast.groceriesAndDining.reaches
