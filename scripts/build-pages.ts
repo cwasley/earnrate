@@ -2880,7 +2880,8 @@ function renderCompareIndex(pairs: ComparePair[]): string {
 // static pages their own source. A dated rule, credit or offer that
 // started or ended changes the pages on that day though no file did. Pages
 // show it as their "Updated" date too.
-const changed = changeDates(ROOT, ['data', 'site'], today)
+const abroadSources = ['scripts/pages/abroad.ts', 'src/engine/text.ts']
+const changed = changeDates(ROOT, ['data', 'site', ...abroadSources], today)
 function datedChange(card: Card): string {
   const dates = [
     ...card.rules,
@@ -3287,7 +3288,13 @@ const generated: GeneratedPage[] = [
   ...yearEndPages(ctx, filesDate),
   abroadPage(
     ctx,
-    filesDate(catalog.cards.map((c) => `data/cards/${c.id}.yaml`)),
+    filesDate([
+      ...abroadSources,
+      'data/perks.yaml',
+      'data/travel-sites.yaml',
+      'data/currencies.yaml',
+      ...catalog.cards.map((c) => `data/cards/${c.id}.yaml`),
+    ]),
   ),
 ]
 for (const page of generated) {

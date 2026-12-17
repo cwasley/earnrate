@@ -1161,12 +1161,10 @@ function exploreWarnings(
   merchant: MerchantResolution,
 ): string[] {
   const warnings: string[] = []
-  if (merchant.source === 'none') {
-    warnings.push(
-      merchant.unlistedCruiseSite
-        ? unlistedCruiseWarning(catalog, merchant.unlistedCruiseSite)
-        : unknownStoreExploreWarning(merchant.input),
-    )
+  if (merchant.unlistedCruiseSite) {
+    warnings.push(unlistedCruiseWarning(catalog, merchant.unlistedCruiseSite))
+  } else if (merchant.source === 'none') {
+    warnings.push(unknownStoreExploreWarning(merchant.input))
   }
   const billerFee = billerFeeText(catalog, merchant.category)
   if (billerFee !== null) warnings.push(billerFee)

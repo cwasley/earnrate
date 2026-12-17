@@ -881,6 +881,7 @@ export function resolvePlace(
       head,
       channel ?? (/app/i.test(words) ? 'online' : 'in_store'),
     )
+    if (found.unlistedCruiseSite) return { ...found, channelWords: words }
     // A store whose own name ends in such words stays itself.
     if (
       found.source === 'none' ||
@@ -893,7 +894,12 @@ export function resolvePlace(
   const [, head = '', words = ''] =
     abroad ?? PLACE_AT_END.exec(text.trim()) ?? []
   if (head === '') return asGiven
-  const found = resolveWords(catalog, head, channel)
+  const qualified = CHANNEL_AT_END.test(head)
+    ? resolvePlace(catalog, head, channel)
+    : null
+  const found = qualified?.unlistedCruiseSite
+    ? qualified
+    : resolveWords(catalog, head, channel)
   // "at" follows a store's name only: "Car Rental at Van Buren" is a
   // business's name, and "gas at costco" names a store, not a place.
   const at = /^at\s+(.*)$/i.exec(words)?.[1]
@@ -903,6 +909,16 @@ export function resolvePlace(
       resolveWords(catalog, at, channel).source !== 'none')
   )
     return asGiven
+  const place = { words, abroad: abroad !== null }
+  if (found.unlistedCruiseSite) {
+    const [, howWords, placeWords] = PLACE_AT_END.exec(words) ?? []
+    if (howWords && placeWords && CHANNEL_AT_END.test(`${head} ${howWords}`))
+      return {
+        ...resolvePlace(catalog, `${head} ${howWords}`, channel),
+        place: { words: placeWords, abroad: false },
+      }
+    return { ...found, place }
+  }
   // A store whose own name has "in" or "at" in it (Jack in the Box). A
   // booking through a travel site before the place is that booking, not the
   // brand the whole text starts with.
@@ -915,16 +931,13 @@ export function resolvePlace(
         asGiven.bookedThrough !== undefined))
   )
     return asGiven
-  const qualified = CHANNEL_AT_END.test(head)
-    ? resolvePlace(catalog, head, channel)
-    : null
   const resolved =
     qualified?.channelWords &&
     !qualified.place &&
     qualified.merchantId === found.merchantId
       ? qualified
       : found
-  return { ...resolved, place: { words, abroad: abroad !== null } }
+  return { ...resolved, place }
 }
 
 // Names are tried as given first, so a store like The Home Depot keeps its
@@ -952,7 +965,7 @@ function resolveWords(
   // counts only when typed whole doesn't count once a word was dropped.
   if (Object.hasOwn(WHOLE_NAMES, normalizeMerchantName(bare))) return asGiven
   const found = attempt(bare)
-  return found.source === 'none' ? asGiven : found
+  return found.source === 'none' && !found.unlistedCruiseSite ? asGiven : found
 }
 
 const AMOUNT_WORDS = /^\$\s?(\d{1,3}(?:,\d{3})+|\d+)(\.\d{1,2})?\s+/i

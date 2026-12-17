@@ -543,6 +543,48 @@ describe('a brand or a kind of booking named with a travel site or agency', () =
   })
 
   test.each([
+    [
+      'cruise through Capital One Travel in app',
+      'Capital One Travel',
+      'online',
+      undefined,
+    ],
+    ['Royal Caribbean through Bilt Travel abroad', 'Bilt Travel', null, true],
+    [
+      'Carnival through Citi Travel in app in Paris',
+      'Citi Travel',
+      'online',
+      false,
+    ],
+    [
+      'Royal Caribbean through Bilt Travel abroad in app',
+      'Bilt Travel',
+      'online',
+      true,
+    ],
+  ])(
+    '%s keeps the unlisted site and qualifiers',
+    (text, site, channel, abroad) => {
+      const r = resolvePlace(catalog, text, null)
+      expect(r).toMatchObject({
+        source: 'none',
+        category: 'other',
+        unlistedCruiseSite: site,
+        merchantId: null,
+        bookedVia: [],
+        channel,
+      })
+      expect(r.place?.abroad).toBe(abroad)
+      expect(r.bookedThrough).toBeUndefined()
+      const result = everyCard(text)
+      expect(result.warnings.join(' ')).toContain(
+        `${site}'s pages don't list cruises`,
+      )
+      expect(result.ranked.some((card) => card.through)).toBe(false)
+    },
+  )
+
+  test.each([
     'cruise through Citi Travel',
     'Carnival through Capital One Travel',
     'Royal Caribbean through Capital One Travel',

@@ -1781,12 +1781,10 @@ export function recommend(
       `${listed(assumed.map(displayName))} ${assumed.length === 1 ? 'has' : 'have'} no foreign transaction fee on file, so the usual ${pct(ASSUMED_FOREIGN_FEE)} is subtracted.`,
     )
 
-  if (merchant.source === 'none') {
-    warnings.push(
-      merchant.unlistedCruiseSite
-        ? unlistedCruiseWarning(catalog, merchant.unlistedCruiseSite)
-        : unknownStoreWarning(merchant.input),
-    )
+  if (merchant.unlistedCruiseSite) {
+    warnings.push(unlistedCruiseWarning(catalog, merchant.unlistedCruiseSite))
+  } else if (merchant.source === 'none') {
+    warnings.push(unknownStoreWarning(merchant.input))
   }
   if (merchant.source === 'caller') {
     warnings.push(

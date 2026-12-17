@@ -5,7 +5,7 @@ import type { Catalog } from '../schema/catalog.ts'
 import { describeClassifierError } from './anthropic.ts'
 import type { CachedClassification, MerchantCache } from './cache.ts'
 import type { Classifier } from './classifier.ts'
-import { normalizeMerchantName, resolveMerchant } from './resolve.ts'
+import { normalizeMerchantName, resolvePlace } from './resolve.ts'
 
 export const DEFAULT_MAX_CALLS = 20
 
@@ -24,18 +24,14 @@ function usable(catalog: Catalog, c: CachedClassification): boolean {
 }
 
 function fromClassification(
-  input: string,
-  channel: Channel | null,
+  known: MerchantResolution,
   c: CachedClassification,
   cached: boolean,
 ): MerchantResolution {
   return {
-    input,
-    merchantId: null,
-    resolvedName: input.trim(),
+    ...known,
     category: c.category,
     likelyMcc: c.likelyMcc,
-    accepts: null,
     ambiguity:
       c.mayCodeAs.length > 0
         ? {
@@ -43,10 +39,8 @@ function fromClassification(
             note: 'Claude thinks it could code either way.',
           }
         : null,
-    channel,
     confidence: c.category === 'other' ? 'low' : c.confidence,
     source: 'llm',
-    bookedVia: [],
     inference: {
       model: c.model,
       rationale: c.rationale,
@@ -68,7 +62,7 @@ export function createLlmSession(options: {
   return {
     callsMade: () => calls,
     resolve: async (catalog, input, channel) => {
-      const known = resolveMerchant(catalog, input, channel)
+      const known = resolvePlace(catalog, input, channel)
       if (known.source !== 'none') return { merchant: known, notices: [] }
       if (hasCardNumber(input))
         return {
@@ -82,7 +76,7 @@ export function createLlmSession(options: {
       const saved = options.cache.get(key)
       if (saved && usable(catalog, saved)) {
         return {
-          merchant: fromClassification(input, channel, saved, true),
+          merchant: fromClassification(known, saved, true),
           notices: [],
         }
       }
@@ -127,7 +121,7 @@ export function createLlmSession(options: {
         )
       }
       return {
-        merchant: fromClassification(input, channel, classified, false),
+        merchant: fromClassification(known, classified, false),
         notices,
       }
     },
