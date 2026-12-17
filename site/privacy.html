@@ -653,11 +653,11 @@
           recorded toward caps, credits and bonuses, but not the stores they
           came from. The app asks before it restores them. The copy goes from
           your phone to Apple, never to earnrate, and I can't read it. Your
-          searches, Apple Pay purchase log, score history, notices and other
-          settings aren't in it, and deleting the app still deletes them. Keep a
-          copy in iCloud, in the wallet's settings, is on until you turn it off,
-          which deletes the copy. Deleting the app leaves the copy in iCloud, so
-          turn the switch off first to delete it too. With no iCloud account, or
+          searches, purchase log, score history, notices and other settings
+          aren't in it, and deleting the app still deletes them. Keep a copy in
+          iCloud, in the wallet's settings, is on until you turn it off, which
+          deletes the copy. Deleting the app leaves the copy in iCloud, so turn
+          the switch off first to delete it too. With no iCloud account, or
           iCloud off for earnrate, there's no copy.
         </p>
         <p>
@@ -735,19 +735,18 @@
           these off in the app's settings.
         </p>
         <p id="bills-abroad">
-          Bills keeps the bills you pick, and the amount you pick for each, only
-          on the phone. So do the renewal months you can add when you save a
-          card; the annual fee heads-up is worked out on the phone from them.
-          What you set in My spending, an amount a month for each kind of
-          purchase, is saved only on the phone, where the yearly figures that
-          use it are worked out. The welcome bonus widget shows a bonus you're
-          working on (the card's name, how much you've spent of what it takes,
-          the days left and your pace, or once you've spent enough, the month
-          you did) from storage the app shares only with its own widgets,
-          readable while the phone is locked so a Lock Screen widget can show
-          it. The Card for here control in Control Center and on the Action
-          button only opens the app. Abroad mode (see Card for here below) can
-          also be turned on by hand; then it lasts 24 hours. To keep
+          The app saves the bills and amounts you pick on Bills, the renewal
+          months you add to a card and the monthly amounts you save in My
+          spending. It works out annual fee reminders and yearly figures on the
+          phone. These saved settings can come back with your
+          <a href="#icloud">iCloud copy</a>. The welcome bonus widget shows a
+          bonus you're working on (the card's name, how much you've spent of
+          what it takes, the days left and your pace, or once you've spent
+          enough, the month you did) from storage the app shares only with its
+          own widgets, readable while the phone is locked so a Lock Screen
+          widget can show it. The Card for here control in Control Center and on
+          the Action button only opens the app. Abroad mode (see Card for here
+          below) can also be turned on by hand; then it lasts 24 hours. To keep
           notifications few, the app counts the ones it shows each day, on the
           phone. Once a day has had 4, a card change or a watched offer waits
           for a later day, and a store nudge or a note that another card would
@@ -755,7 +754,7 @@
           purchase (which card it was, or what kind of place) always comes, and
           counts; so does each morning's reminder. An announcement counts too,
           takes a morning without a reminder, and comes at most once a morning.
-          None of this is sent anywhere.
+          These notification counts stay on the phone.
         </p>
         <p id="score">
           The earnrate score is worked out on the phone, from your cards and the
@@ -792,14 +791,38 @@
           which of your cards. It also keeps the kind of place you picked for a
           store, the card names and stores it has already asked you about (so it
           asks once), and when it last said another card would have earned more
-          at a store. Each time a purchase comes in, it drops the ones older
-          than 180 days, except ones still waiting on your tap, and keeps the
-          newest 200. Nothing is removed in between. A purchase made while the
-          phone is locked waits in a small file, readable after the phone's
-          first unlock, until you unlock it. All of this stays in the app's own
-          storage and is never sent anywhere; its notifications are made on the
-          phone. Deleting the automation in Shortcuts stops it, and deleting the
-          app deletes the log.
+          at a store. A payment made while the phone is locked waits in a small
+          file, readable after the phone's first unlock, until you unlock it.
+          Notifications are made on the phone. Deleting the automation in
+          Shortcuts stops it.
+        </p>
+        <p>
+          From version 1.7, Purchases also includes payments you record with “I
+          used it.” The list holds up to 200 purchases in all. When a purchase
+          comes in, the app removes entries 180 days old or older, except those
+          still waiting for your answer and possible matches needed for that
+          answer. It keeps the newest entries that fit around those waiting
+          ones. If there’s no room without losing a waiting purchase, the app
+          can’t add the new purchase. The age filter runs only when a purchase
+          is added.
+        </p>
+        <p>
+          Your iPhone keeps monthly totals by card and kind of purchase for up
+          to 24 calendar months, and daily totals by card for up to 13 calendar
+          months. Both include the current month. They hold amounts and
+          estimated rewards, without store names. Clear logged totals removes
+          these totals and the history behind spending suggestions. It keeps
+          your Purchases list, wallet progress and saved monthly amounts.
+        </p>
+        <p>
+          Your purchase entries, payments waiting to be counted and the
+          temporary record used to finish an interrupted save stay on this
+          iPhone. So do the logged totals, purchase dates and counts, and the
+          details behind a monthly amount suggested from your log. The app
+          excludes these records from device backups and from its private
+          <a href="#icloud">iCloud copy</a>. That copy can include monthly
+          amounts you save and progress toward caps, credits and bonuses.
+          Deleting the app deletes the local log and totals.
         </p>
         <p id="card-for-here">
           Card for here, on the At a store tab, lists the stores near you. Only
