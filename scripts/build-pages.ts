@@ -353,6 +353,12 @@ const rankingFor = (r: Exploration, card: Card) =>
     : rankedForMember(r, card.requires_membership)
   ).filter((e) => !isUnverified(e))
 
+const isAvailableNoFee = (e: ExploreEntry) =>
+  !e.activationClosed &&
+  !isUnverified(e) &&
+  e.annualFee === 0 &&
+  !cards.get(e.cardId)?.requires_membership
+
 // "With no annual fee, 3 cards tie at 3%, including Capital One Savor
 // Rewards." when other no-fee cards earn what the first one does.
 function noFeeLine(
@@ -364,9 +370,7 @@ function noFeeLine(
   const rate = `${pct(noFee.effectiveReturnPct)}${text(viaSite(noFee))}`
   const tied = r.ranked.filter(
     (e) =>
-      !isUnverified(e) &&
-      e.annualFee === 0 &&
-      !cards.get(e.cardId)?.requires_membership &&
+      isAvailableNoFee(e) &&
       viaSite(e) === viaSite(noFee) &&
       Math.abs(e.effectiveReturnPct - noFee.effectiveReturnPct) < EPSILON,
   ).length
@@ -562,9 +566,7 @@ function answer(page: Page, r: Exploration, shown: ExploreEntry[]): string {
       parts.push(`${esc(line)}.`)
   if (codes !== '') parts.push(codes)
   if (own) parts.push(own.html)
-  const noFee = shown.find(
-    (e) => e.annualFee === 0 && !cards.get(e.cardId)?.requires_membership,
-  )
+  const noFee = shown.find(isAvailableNoFee)
   if (noFee && noFee !== top && !tied.includes(noFee))
     parts.push(
       noFeeLine(
@@ -978,9 +980,7 @@ function renderPage(page: Page, all: Page[], r: Exploration): string {
   const back = (e: ExploreEntry) =>
     e.currency === 'cash' ? ' cash back' : ' in points'
   const credit = r.credits[0]
-  const noFee = shown.find(
-    (e) => e.annualFee === 0 && !cards.get(e.cardId)?.requires_membership,
-  )
+  const noFee = shown.find(isAvailableNoFee)
   const conditions = top
     ? requirementLines(top.cardId, top.requirements, null)
     : []
