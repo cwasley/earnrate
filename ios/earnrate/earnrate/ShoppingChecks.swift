@@ -66,6 +66,7 @@ enum ShoppingChecks {
         await relaunch()
         preferences()
         blockers()
+        gates()
     }
 
     // 10:00 on a fixed day, in the phone's own time zone.
@@ -273,6 +274,16 @@ enum ShoppingChecks {
         check(ok(.always, true, .picked, false) == .needsStores, "a picked trip started without stores")
         check(ok(.always, true, .auto, false) == nil, "an automatic trip needed picked stores")
         check(ok(.always, true, .picked, true) == nil, "a ready trip was blocked")
+    }
+
+    // Between trips Lock Screen watches nothing; Notification is as before.
+    private static func gates() {
+        check(StoreNudges.monitors(on: true, delivery: .notification, trip: false), "Notification stopped watching")
+        check(!StoreNudges.monitors(on: false, delivery: .notification, trip: false), "watching while off")
+        check(!StoreNudges.monitors(on: true, delivery: .lockScreen, trip: false), "Lock Screen watched between trips")
+        check(StoreNudges.monitors(on: true, delivery: .lockScreen, trip: true), "Lock Screen didn't watch during a trip")
+        check(!StoreNudges.monitors(on: false, delivery: .lockScreen, trip: true), "a trip watched with alerts off")
+        check(!StoreNudges.monitors(on: true, delivery: nil, trip: true), "an unknown choice watched")
     }
 
     private static func relaunch() async {

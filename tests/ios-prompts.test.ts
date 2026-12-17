@@ -37,9 +37,7 @@ test('Lock Screen asks only for location, and switching back asks for notificati
   const notifications = turnOn.indexOf('ReminderSchedule.allow()')
   expect(gate).toBeGreaterThan(-1)
   expect(notifications).toBeGreaterThan(gate)
-  expect(turnOn.indexOf('ReminderSchedule.allow()', notifications + 1)).toBe(
-    -1,
-  )
+  expect(turnOn.indexOf('ReminderSchedule.allow()', notifications + 1)).toBe(-1)
 
   const setDelivery = body(source, 'func setDelivery(')
   const end = setDelivery.indexOf('ShoppingSession.shared.end()')
@@ -72,4 +70,27 @@ test('a Lock Screen choice writes the banner switch off before anything an older
   expect(lock.indexOf('Self.deliveryKey')).toBeGreaterThan(off)
   expect(lock.indexOf('Self.lockOnKey')).toBeGreaterThan(off)
   expect(source).toContain('static let onKey = "storeNudgesOn"')
+})
+
+test('between Lock Screen trips nothing watches, looks or searches for stores', async () => {
+  const source = await readFile(
+    path.join(ROOT, 'ios/earnrate/earnrate/StoreNudges.swift'),
+    'utf8',
+  )
+  expect(source).toMatch(
+    /private var lookingAllowed: Bool \{ monitoring && mode == \.auto/,
+  )
+  expect(source).toMatch(
+    /let wanted = monitoring \? places\.filter \{ !\$0\.muted \} : \[\]/,
+  )
+  expect(body(source, 'func look(near')).toMatch(/guard monitoring,/)
+  expect(body(source, 'func stopped(at')).toMatch(/guard monitoring,/)
+  const decide = body(source, 'private func decide(')
+  const recheck = decide.indexOf(
+    'epoch == begun, on, delivery == .notification',
+  )
+  expect(recheck).toBeGreaterThan(decide.indexOf('AppModel.shared.raw('))
+  expect(decide.indexOf('Notices.ask(.nudge)')).toBeGreaterThan(
+    decide.lastIndexOf('epoch == begun'),
+  )
 })
