@@ -3,7 +3,11 @@ import path from 'node:path'
 import { beforeAll, describe, expect, test } from 'vitest'
 import { loadCatalog, loadWallet } from '../src/data/load.ts'
 import {
+  applyLogged,
   applyRestore,
+  preview,
+  reminders,
+  walletHome,
   restoreOffer,
   useCatalog,
   WALLET_COPY_FORMAT,
@@ -14,6 +18,7 @@ import { TYPICAL_MONTHLY_SPEND } from '../src/engine/simulate.ts'
 import { addToWallet } from '../src/engine/wallet-change.ts'
 import type { Catalog } from '../src/schema/catalog.ts'
 import type { Wallet } from '../src/schema/wallet.ts'
+import { novemberHistory } from './ios-app-text-helpers.ts'
 import { ROOT } from './helpers.ts'
 
 const today = '2026-12-13'
@@ -136,6 +141,43 @@ const manyBills = Array.from({ length: 40 }, (_, i) => ({
   key: `bill-${String(i)}`,
   monthly: 123.45,
 }))
+
+test('adopted monthly amounts restore like manual amounts without local history', () => {
+  const wallet = ids('amex-gold', 'chase-freedom-flex')
+  sure(wallet.cards[0]).anniversary = '01-08'
+  sure(wallet.cards[0]).opened = '2024-01-08'
+  const request = { ...novemberHistory, wallet, spending: { Dining: 0 } }
+  const result = applyLogged({
+    ...request,
+    selected: ['Groceries'],
+    revision: preview(request).revision,
+  })
+  expect(result.status).toBe('applied')
+  expect(result.evidence.Groceries?.months).toHaveLength(1)
+  const manual = { wallet, today, spending: { Groceries: 650, Dining: 0 } }
+  const adopted = {
+    ...request,
+    today,
+    spending: result.overrides,
+    evidence: result.evidence,
+    revision: result.preview.revision,
+  }
+  const copy = written(adopted)
+  expect(JSON.parse(copy)).toEqual(JSON.parse(written(manual)))
+  const restored = applyRestore({ copy, mode: 'restore', today })
+  if (!restored.ok) throw new Error(restored.error)
+  expect(restored.spending).toEqual(manual.spending)
+  expect(restored).not.toHaveProperty('evidence')
+  expect(restored).not.toHaveProperty('totals')
+  const home = walletHome(manual)
+  const scheduled = reminders(manual)
+  expect(home.todo.some((r) => r.opens === 'keep')).toBe(true)
+  expect(scheduled.reminders.some((r) => r.opens === 'keep')).toBe(true)
+  for (const spending of [result.overrides, restored.spending]) {
+    expect(walletHome({ wallet, today, spending })).toEqual(home)
+    expect(reminders({ wallet, today, spending })).toEqual(scheduled)
+  }
+})
 
 describe('the copy written to iCloud', () => {
   test('holds the wallet, My spending, Bills picks and "Compared with", and nothing else given', () => {

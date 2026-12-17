@@ -190,6 +190,7 @@ enum SpendStoreChecks {
         try manager.createDirectory(at: log, withIntermediateDirectories: false)
         try await rejects(.failed) { _ = try await store.prepare(today: today) }
 
+        try await spendingChecks(root, engine: engine)
         try await recoveryChecks(root, engine: engine)
         try await tapChecks(root, engine: engine)
         try await manualReceipts(root, engine: engine)
@@ -256,6 +257,111 @@ enum SpendStoreChecks {
                 if !equal { draft.wallet = after }
             }
         }
+    }
+
+    private static func spendingChecks(_ root: URL, engine: Engine) async throws {
+        let draft = SpendingDraft(["Dining": 0], base: 0)
+        let at = draft.revision
+        let delayed = Task {
+            await Task.yield()
+            try draft.check(at, current: 0)
+        }
+        draft.edit(["Dining": 325])
+        draft.edit(["Dining": 0])
+        try await rejects(.conflict) { try await delayed.value }
+        try await rejects(.conflict) { try draft.check(draft.revision, current: 1) }
+        precondition(draft.pending && draft.editedKeys == ["Dining"])
+
+        let phone = try Fixture(root, engine)
+        let writer = phone.launch()
+        let wallet = Data(#"{"cards":[{"id":"apple-card"}]}"#.utf8)
+        try writer.wallet.save(wallet)
+        let store = phone.store
+        func row(_ day: String, _ kind: String, _ amount: Double) -> PurchaseEntry {
+            PurchaseEntry(id: UUID(), date: Day.date(day)!, merchant: "Fixture", store: "Fixture", amount: amount,
+                          abroad: nil, walletCard: "Fixture", cardId: "apple-card", kind: kind, state: .nothing, message: "")
+        }
+        let log = ApplePayLog.Saved(entries: [
+            row("2026-07-25", "gas", 30), row("2026-09-12", "dining", 150),
+            row("2026-11-14", "grocery.supermarket", 650)
+        ])
+        try store.files.replace(.log, with: JSONEncoder().encode(log))
+        let original = try await store.prepare(today: today)
+        let totals = original.saved.spending!.totals
+        var review = SpendingReview(today: "2026-10-01", spending: draft.amounts, totals: totals, evidence: [:],
+                                    editedKeys: draft.editedKeys, copyOn: false)
+        let screen: MySpending = try await review.call("mySpending", engine: engine, wallet: wallet)
+        guard let preview = screen.preview else { throw SpendFailure.failed }
+        precondition(preview.privacy.contains("stay on this iPhone"))
+        review.selected = ["Dining"]
+        review.revision = preview.revision
+        let conflict: SpendingApplication = try await review.call("applyLogged", engine: engine, wallet: wallet)
+        precondition(conflict.status == .conflict && conflict.conflicts.first?.current == 0)
+        review.policy = .replace
+        let dining: SpendingApplication = try await review.call("applyLogged", engine: engine, wallet: wallet)
+        precondition(dining.status == .applied && dining.overrides == ["Dining": 150])
+        let january = "2027-01-01"
+        var next = SpendingReview(today: january, spending: dining.overrides, totals: totals, evidence: dining.evidence,
+                                  selected: ["Groceries"], revision: preview.revision)
+        let stale: SpendingApplication = try await next.call("applyLogged", engine: engine, wallet: wallet)
+        precondition(stale.status == .review)
+        next.revision = stale.preview.revision
+        let both: SpendingApplication = try await next.call("applyLogged", engine: engine, wallet: wallet)
+        precondition(both.status == .applied && both.evidence.count == 2)
+        precondition(both.evidence["Groceries"]?.months.first?.count == 1)
+        var amount = dining.overrides
+        let broken = SpendStore(files: SpendFiles(directory: store.files.directory, beforeReplace: { _ in throw SpendFailure.failed }),
+                            engine: engine, unlocked: { true })
+        try await rejects(.failed) {
+            try broken.saveSources(both.evidence, over: original) { amount = both.overrides }
+        }
+        let interrupted = try store.read()
+        precondition(amount == both.overrides && interrupted.saved.spending?.sources == nil)
+        try store.saveSources(both.evidence, over: interrupted) {}
+        let saved = try await store.prepare(today: january)
+        try checkAttributes(store.files, .log)
+        precondition(saved.saved.spending?.sources == both.evidence)
+        let basis = SpendingReview(today: january, spending: amount, totals: totals, evidence: both.evidence)
+        let explained: SpendingBasis = try await basis.call("spendingBasis", engine: engine, wallet: wallet)
+        precondition(explained.lines.filter { $0.contains("Based on") }.count == 2)
+
+        let expired = try await store.checked(saved.saved, today: "2028-09-01")
+        precondition(expired.spending?.sources?.keys.sorted() == ["Groceries"])
+        var corrected = saved.saved
+        let prior = corrected.entries[2].spending!.contribution!
+        corrected.entries[2].spending?.contribution = nil
+        corrected.entries[2].state = .undone
+        corrected.spending = try await store.fold(saved.saved.spending!, today: january, prior: [prior])
+        let checked = try await store.checked(corrected, today: january)
+        precondition(checked.spending?.sources?.keys.sorted() == ["Dining"])
+
+        let retained = both.evidence.filter { !draft.editedKeys.contains($0.key) }
+        try store.saveSources(retained, over: saved) {}
+        let edited = try store.read()
+        precondition(edited.saved.spending?.sources?.keys.sorted() == ["Groceries"] && amount == both.overrides)
+        phone.settings = .init(spending: amount, bills: [], against: nil)
+        _ = try await writer.change(engine: engine, today: january) { change in
+            change.restore = .init(before: phone.settings, after: phone.settings)
+        }
+        let restored = try store.read()
+        precondition(restored.saved.spending?.sources == nil && phone.settings.spending == amount)
+        try store.saveSources(both.evidence, over: restored) {}
+        let beforeClear = try store.read()
+        let boundary = Int(Day.date(january)!.timeIntervalSince1970 * 1000)
+        _ = try writer.enqueue(phone.tap)
+        let cleared = try await store.clear(over: beforeClear, today: january, at: boundary)
+        precondition(cleared.saved.generation == 1 && cleared.saved.spending?.sources == nil)
+        precondition(cleared.saved.entries.map(\.id) == log.entries.map(\.id))
+        precondition(cleared.saved.entries.allSatisfy { $0.spending?.contribution == nil })
+        let retired = try await writer.change(engine: engine, today: january, intake: phone.tap) { _ in
+            preconditionFailure("Retired tap")
+        }
+        let relaunched = try await store.prepare(today: january)
+        let remaining = try writer.wallet.read()
+        precondition(retired == nil && remaining == wallet && phone.settings.spending == amount)
+        precondition(relaunched.saved.spending?.totals["monthly"] == .array([]))
+        precondition(relaunched.saved.spending?.totals["coverageStart"] == .null)
+        try await rejects(.conflict) { try store.saveSources(both.evidence, over: beforeClear) {} }
     }
 
     private static func recoveryChecks(_ root: URL, engine: Engine) async throws {
