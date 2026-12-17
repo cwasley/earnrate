@@ -83,7 +83,19 @@ jobs:
         with:
           path: node_modules/.cache/earnrate-score-images
           key: score-images-${{ hashFiles('site/app/**', 'src/format/**', 'src/schema/**', 'scripts/make-score-images.ts', 'scripts/score-images.ts') }}
+      # The ~1,230 page preview images are cached by a hash of each image's
+      # HTML (scripts/pages/og.ts), so any older cache is safe to start from;
+      # a fresh key saves the result every run. The prefix holds the runner OS
+      # and Playwright version, whose fonts and Chromium draw the pixels, and
+      # EARNRATE_OG_PRUNE drops images this build didn't use before it's saved.
+      - uses: actions/cache@v6
+        with:
+          path: node_modules/.cache/earnrate-og
+          key: og-images-${{ steps.playwright.outputs.image }}-${{ steps.playwright.outputs.version }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: og-images-${{ steps.playwright.outputs.image }}-${{ steps.playwright.outputs.version }}-
       - run: yarn site:build
+        env:
+          EARNRATE_OG_PRUNE: '1'
       - run: yarn remote:check
       - run: yarn monitor:check
       - run: yarn pass:check

@@ -2,7 +2,15 @@
 // Chromium like scripts/make-images.ts. Each image is cached by a hash of its
 // HTML, so a build redraws only the ones whose card, name or rate changed.
 import { createHash } from 'node:crypto'
-import { copyFile, mkdir, stat, writeFile } from 'node:fs/promises'
+import {
+  copyFile,
+  mkdir,
+  readdir,
+  rename,
+  rm,
+  stat,
+  writeFile,
+} from 'node:fs/promises'
 import path from 'node:path'
 import { cardArtSvg } from '../../src/format/card-art.ts'
 import { esc } from './site.ts'
@@ -65,10 +73,14 @@ export async function drawImages(
     })
     for (const j of missing) {
       await tab.setContent(j.page)
+      // Written aside and renamed, so an interrupted build never leaves a
+      // partial image under a name later builds trust.
+      const partial = `${j.cached}.${String(process.pid)}`
       await writeFile(
-        j.cached,
+        partial,
         await tab.screenshot({ type: 'jpeg', quality: 82 }),
       )
+      await rename(partial, j.cached)
     }
     await browser.close()
   }
@@ -78,6 +90,13 @@ export async function drawImages(
     await mkdir(path.dirname(target), { recursive: true })
     await copyFile(j.cached, target)
     bytes += (await stat(target)).size
+  }
+  // Only CI sets this: worktrees share node_modules, so a local build could
+  // delete an image another worktree's build is about to copy.
+  if (process.env.EARNRATE_OG_PRUNE === '1') {
+    const used = new Set(jobs.map((j) => path.basename(j.cached)))
+    for (const file of await readdir(cache))
+      if (!used.has(file)) await rm(path.join(cache, file), { force: true })
   }
   return { drawn: missing.length, bytes }
 }
