@@ -373,9 +373,8 @@ struct DollarField: View {
 
     static func editable(_ value: Double?, locale: Locale = .current) -> String {
         guard let value, value > 0 else { return "" }
-        return value.rounded() == value
-            ? String(Int(value))
-            : value.formatted(.number.locale(locale).grouping(.never).precision(.fractionLength(2)))
+        let cents = value.rounded() == value ? 0 : 2
+        return value.formatted(.number.locale(locale).grouping(.never).precision(.fractionLength(cents)))
     }
 
     static func number(_ text: String, locale: Locale = .current) -> Double? {
