@@ -130,3 +130,17 @@ test('circle changes are applied one at a time, the newest last', async () => {
   )
   expect(source.match(/applyCircles\(\)/g)).toHaveLength(2)
 })
+
+test('an automatic look checks the trip before each Maps search', async () => {
+  const source = await readFile(
+    path.join(ROOT, 'ios/earnrate/earnrate/StoreNudges.swift'),
+    'utf8',
+  )
+  const look = body(source, 'func look(near')
+  expect(look.match(/Self\.find\(/g)).toHaveLength(2)
+  expect(look.match(/names: names, while: current\)/g)).toHaveLength(2)
+  const search = body(source, 'static func search<')
+  expect(search.indexOf('guard going() else')).toBeLessThan(
+    search.indexOf('await run('),
+  )
+})

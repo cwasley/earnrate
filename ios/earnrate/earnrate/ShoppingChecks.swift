@@ -1,6 +1,7 @@
 #if DEBUG
 import ActivityKit
 import Foundation
+import MapKit
 
 // `-EarnrateShoppingChecks YES`: the shopping trip's lifetime on a fake
 // clock and a fake Live Activity: start, stops, exits, stale, dismissal,
@@ -70,6 +71,7 @@ enum ShoppingChecks {
         await callbacks()
         gathering()
         await serial()
+        await searches()
     }
 
     // 10:00 on a fixed day, in the phone's own time zone.
@@ -374,6 +376,26 @@ enum ShoppingChecks {
         await first.value
         await second.value
         check(circles.applied == [true, false], "an older circle change was applied after a newer one")
+    }
+
+    // A trip that ends during one Maps search starts no more.
+    private static func searches() async {
+        var going = true
+        var started: [Int] = []
+        let stopped = await StoreNudges.search([1, 2, 3], while: { going }) { request in
+            started.append(request)
+            going = false
+            return []
+        }
+        check(stopped == nil && started == [1], "searches went on after the trip ended")
+
+        started = []
+        let all = await StoreNudges.search([1, 2], while: { true }) { request in
+            started.append(request)
+            if request == 1 { throw MKError(.placemarkNotFound) }
+            return []
+        }
+        check(all?.isEmpty == true && started == [1, 2], "searches during a trip didn't all run")
     }
 
     private static func relaunch() async {

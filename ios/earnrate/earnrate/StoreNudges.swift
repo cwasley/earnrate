@@ -625,7 +625,7 @@ nonisolated struct NudgeWatchRows: Decodable {
         let radius = text.map { CLLocationDistance($0.auto.radius) } ?? Self.lookRadius
         // Offline, the last look's places stay.
         let names = ([targets.search].compactMap { $0 } + (targets.credits ?? []))
-        guard var searched = await Self.find(near: location, radius: radius, kinds: targets.kinds, names: names), current() else { return }
+        guard var searched = await Self.find(near: location, radius: radius, kinds: targets.kinds, names: names, while: current), current() else { return }
         // In or back from another country: what to look for changes (cards
         // compare after foreign fees), so it's worked out again and looked
         // for once more here before choosing.
@@ -635,7 +635,7 @@ nonisolated struct NudgeWatchRows: Decodable {
             targets = next
             json = nextJSON
             let names = ([targets.search].compactMap { $0 } + (targets.credits ?? []))
-            guard let again = await Self.find(near: location, radius: radius, kinds: targets.kinds, names: names), current() else { return }
+            guard let again = await Self.find(near: location, radius: radius, kinds: targets.kinds, names: names, while: current), current() else { return }
             searched = again
         }
         let found = searched + Self.picked(near: location, radius: radius, kinds: targets.picks ?? [], besides: searched)
@@ -665,8 +665,7 @@ nonisolated struct NudgeWatchRows: Decodable {
             }
     }
 
-    // Nil when every search failed (offline); none found is an empty list.
-    private static func find(near location: CLLocation, radius: CLLocationDistance, kinds: [String], names: [String]) async -> [FoundPlace]? {
+    private static func find(near location: CLLocation, radius: CLLocationDistance, kinds: [String], names: [String], while going: () -> Bool) async -> [FoundPlace]? {
         var requests: [MKLocalSearch] = []
         if !kinds.isEmpty {
             let request = MKLocalPointsOfInterestRequest(center: location.coordinate, radius: radius)
@@ -680,11 +679,18 @@ nonisolated struct NudgeWatchRows: Decodable {
             request.region = MKCoordinateRegion(center: location.coordinate, latitudinalMeters: radius * 2, longitudinalMeters: radius * 2)
             requests.append(MKLocalSearch(request: request))
         }
+        return await search(requests, while: going) { places(try await $0.start(), from: location, within: radius) }
+    }
+
+    // Nil when every search failed (offline), or when `going` turns false
+    // (the trip ended) before one starts; none found is an empty list.
+    static func search<Request>(_ requests: [Request], while going: () -> Bool, _ run: (Request) async throws -> [FoundPlace]) async -> [FoundPlace]? {
         var found: [FoundPlace] = []
         var failures = 0
-        for search in requests {
+        for request in requests {
+            guard going() else { return nil }
             do {
-                found += places(try await search.start(), from: location, within: radius)
+                found += try await run(request)
             } catch let error as MKError where error.code == .placemarkNotFound {
                 continue
             } catch {
