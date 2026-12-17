@@ -783,8 +783,15 @@ export function dayOneOffer<L>(
   const { status, forecast } = plan
   const spend = status.spend
   const deadline = status.deadline
-  const reached = (projected: number) =>
-    money(roundCents(status.spent + projected))
+  // A miss never rounds up to the goal.
+  const reached = (s: { projected: number; reaches: boolean }) => {
+    const total = roundCents(status.spent + s.projected)
+    return money(
+      !s.reaches && spend !== null && total >= spend
+        ? roundCents(spend - 0.01)
+        : total,
+    )
+  }
   // Whole months, unless rounding up would end past the spend-by day.
   const takes = (s: { monthly: number; finish: string | null }) => {
     const n = reachMonths(status.remaining ?? 0, s.monthly)
@@ -806,7 +813,7 @@ export function dayOneOffer<L>(
           result:
             s.reaches && s.monthly > 0
               ? takes(s).result
-              : `${reached(s.projected)} of ${money(spend)}`,
+              : `${reached(s)} of ${money(spend)}`,
           fraction: Math.min(1, s.percent / 100),
           reaches: s.reaches,
         }))
@@ -868,11 +875,11 @@ export function dayOneOffer<L>(
             text: `${
               forecast.all.reaches && forecast.all.monthly > 0 && spend !== null
                 ? `At ${money(forecast.all.monthly)} a month, ${status.spent > 0 ? `the ${money(status.remaining ?? 0)} left` : money(spend)} takes ${takes(forecast.all).text}.`
-                : `At ${money(forecast.all.monthly)} a month, you'd reach ${reached(forecast.all.projected)} by ${nearDate(deadline ?? today, today)}.`
+                : `At ${money(forecast.all.monthly)} a month, you'd reach ${reached(forecast.all)} by ${nearDate(deadline ?? today, today)}.`
             }${
               forecast.groceriesAndDining.reaches
                 ? ''
-                : ` Groceries and dining alone reach ${reached(forecast.groceriesAndDining.projected)} by ${nearDate(deadline ?? today, today)}.`
+                : ` Groceries and dining alone reach ${reached(forecast.groceriesAndDining)} by ${nearDate(deadline ?? today, today)}.`
             } Only ${issuer} can confirm what counts.`,
           },
           { title: 'Confidence', text: DAY_ONE_OFFER.confidence },

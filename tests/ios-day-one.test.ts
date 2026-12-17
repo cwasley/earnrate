@@ -741,6 +741,38 @@ describe('the welcome bonus', () => {
     )
   })
 
+  test('a miss by less than a cent still shows short of the goal', () => {
+    const steady = {
+      lines: resolveSpendLines(catalog, [
+        {
+          merchant: null,
+          category: 'other',
+          monthly: 1999.99,
+          label: 'Everything else',
+        },
+      ]),
+      typical: false,
+    }
+    const o = dayOneOffer(
+      catalog,
+      tracked(),
+      {
+        id: gold,
+        today,
+        spending: steady,
+        draft: draft({ spend: 1000, by: '2026-12-30', spent: 32.26 }),
+      },
+      cardOf,
+    )
+    expect(o.scenarios[0]).toMatchObject({
+      result: '$999.99 of $1,000',
+      reaches: false,
+    })
+    expect(o.how.sections.find((x) => x.title === 'Estimate')?.text).toMatch(
+      /^At \$1,999\.99 a month, you'd reach \$999\.99 by Dec 30\./,
+    )
+  })
+
   test('typical, applied and mixed spending are told apart', () => {
     const text = (s: typeof spending & { source?: 'applied' | 'mixed' }) =>
       dayOneOffer(
