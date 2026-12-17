@@ -68,6 +68,7 @@ enum ShoppingChecks {
         blockers()
         gates()
         await callbacks()
+        gathering()
     }
 
     // 10:00 on a fixed day, in the phone's own time zone.
@@ -311,6 +312,26 @@ enum ShoppingChecks {
         _ = session.start(foreground: true)
         fake.states["trip-2"] = .dismissed
         check(!accepts() && !session.running, "a callback after a dismissal was taken")
+    }
+
+    private static func place(_ id: String) -> WatchedPlace {
+        WatchedPlace(id: id, name: id, query: id, kind: nil, latitude: 0, longitude: 0, muted: false)
+    }
+
+    // Circle entries gathered as one stop belong to the epoch they came in.
+    private static func gathering() {
+        let t = morning()
+        var gather = ArrivalGather(epoch: 1)
+        check(gather.enter(place("a"), on: t.addingTimeInterval(5), epoch: 1), "the first entry didn't start a gather")
+        check(!gather.enter(place("b"), on: t, epoch: 1), "a second entry started another gather")
+        let both = gather.take(epoch: 1)
+        check(both?.places.map(\.id) == ["a", "b"] && both?.date == t, "a gather didn't take both at the earliest time")
+        check(gather.take(epoch: 1) == nil, "a gather was taken twice")
+
+        check(gather.enter(place("c"), on: t, epoch: 1), "an entry after a take didn't start a gather")
+        check(gather.enter(place("d"), on: t, epoch: 2), "an entry after a change didn't start its own gather")
+        check(gather.take(epoch: 1) == nil, "an entry from before a change was taken")
+        check(gather.take(epoch: 2)?.places.map(\.id) == ["d"], "an entry after a change was lost")
     }
 
     private static func relaunch() async {

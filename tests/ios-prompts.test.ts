@@ -97,3 +97,25 @@ test('between Lock Screen trips nothing watches, looks or searches for stores', 
     decide.lastIndexOf('epoch == begun'),
   )
 })
+
+test('an arrival keeps the settings and trip it was received in', async () => {
+  const source = await readFile(
+    path.join(ROOT, 'ios/earnrate/earnrate/StoreNudges.swift'),
+    'utf8',
+  )
+  const stopped = body(source, 'func stopped(at')
+  const begun = stopped.indexOf('let begun = epoch')
+  expect(begun).toBeGreaterThan(-1)
+  expect(begun).toBeLessThan(stopped.indexOf('await'))
+  expect(stopped).toMatch(
+    /guard epoch == begun else \{ return \}\n\s+await look\(/,
+  )
+  expect(stopped).toMatch(/arrived\(at: near, .*epoch: begun\)/)
+
+  const enter = body(source, 'private func enter(')
+  expect(enter.indexOf('let begun = epoch')).toBeLessThan(
+    enter.indexOf('Task {'),
+  )
+  expect(enter).toMatch(/gather\.take\(epoch: begun\)/)
+  expect(enter).toMatch(/epoch: begun\)/)
+})

@@ -191,8 +191,7 @@ nonisolated struct NudgeWatchRows: Decodable {
     // first once it's done.
     @ObservationIgnored private var deciding: Task<Void, Never>?
     // Circles entered together, decided as one stop after a moment.
-    @ObservationIgnored private var entered: [WatchedPlace] = []
-    @ObservationIgnored private var enteredOn: Date?
+    @ObservationIgnored private var gather = ArrivalGather()
     // Bumped when anything that decides where an arrival goes changes: work
     // begun before is dropped, never sent another way.
     @ObservationIgnored private var epoch = 0
@@ -368,8 +367,7 @@ nonisolated struct NudgeWatchRows: Decodable {
     // arrivals gathered before don't carry over.
     private func tripChanged() {
         epoch += 1
-        entered = []
-        enteredOn = nil
+        gather = ArrivalGather(epoch: epoch)
         if ShoppingSession.shared.running {
             state.looked = nil
             state.lookedAt = nil
@@ -570,14 +568,16 @@ nonisolated struct NudgeWatchRows: Decodable {
     // reach of the stop, through the same quiet rules as a circle's.
     func stopped(at location: CLLocation, arrived: Date) async {
         guard accepting(), mode == .auto, Date.now.timeIntervalSince(arrived) < Self.late else { return }
+        let begun = epoch
         for _ in 0..<50 where looking {
             try? await Task.sleep(for: .milliseconds(200))
         }
+        guard epoch == begun else { return }
         await look(near: location, now: true, stop: true)
         let reach = (AppModel.shared.home?.nudges.auto.visit).map { CLLocationDistance($0) } ?? Self.visitNear
         let near = places.filter { $0.location.distance(from: location) <= reach }
         guard !near.isEmpty else { return }
-        await self.arrived(at: near, near: location, on: arrived)
+        await self.arrived(at: near, near: location, on: arrived, epoch: begun)
     }
 
     // A visit's end: the store shown there, if any, stops showing. Never
@@ -836,19 +836,14 @@ nonisolated struct NudgeWatchRows: Decodable {
     }
 
     private func enter(_ place: WatchedPlace, on date: Date) {
-        let first = entered.isEmpty
-        if !entered.contains(where: { $0.id == place.id }) { entered.append(place) }
-        enteredOn = min(enteredOn ?? date, date)
-        guard first else { return }
+        let begun = epoch
+        guard gather.enter(place, on: date, epoch: begun) else { return }
         Task {
             let task = UIApplication.shared.beginBackgroundTask(withName: "store nudges entered")
             defer { UIApplication.shared.endBackgroundTask(task) }
             try? await Task.sleep(for: .seconds(Self.gather))
-            let batch = entered
-            let date = enteredOn ?? .now
-            entered = []
-            enteredOn = nil
-            await arrived(at: batch, near: Self.lastKnown(), on: date)
+            guard epoch == begun, let batch = gather.take(epoch: begun) else { return }
+            await arrived(at: batch.places, near: Self.lastKnown(), on: batch.date, epoch: begun)
         }
     }
 
@@ -866,8 +861,9 @@ nonisolated struct NudgeWatchRows: Decodable {
     // engine picks the main store among the places (`nudgeStop`), and the
     // notification names the others with a different card; a tap opens the
     // main store's answer, and Mute here mutes it.
-    private func arrived(at batch: [WatchedPlace], near here: CLLocation?, on date: Date = .now, after delay: TimeInterval? = nil, again: Bool = false) async {
-        let begun = epoch
+    // `epoch` is the one the arrival was received in: a change since drops it.
+    private func arrived(at batch: [WatchedPlace], near here: CLLocation?, on date: Date = .now, after delay: TimeInterval? = nil, again: Bool = false, epoch received: Int? = nil) async {
+        let begun = received ?? epoch
         await serially {
             guard self.epoch == begun, self.on else { return }
             switch self.delivery {
@@ -1056,6 +1052,42 @@ nonisolated struct NudgeWatchRows: Decodable {
         case .denied, .restricted: .denied
         default: .unasked
         }
+    }
+}
+
+// Circle entries gathered for a moment to decide as one stop, each kept
+// with the settings and trip (`epoch`) it was received in: a later epoch
+// starts a new gather, and the old one's wait finds nothing to take.
+struct ArrivalGather {
+    private(set) var epoch: Int
+    private var entries: [(place: WatchedPlace, date: Date)] = []
+    private var waiting = false
+
+    init(epoch: Int = 0) {
+        self.epoch = epoch
+    }
+
+    private mutating func use(_ epoch: Int) {
+        if epoch != self.epoch { self = ArrivalGather(epoch: epoch) }
+    }
+
+    // True when this entry starts a gather: the caller waits, then takes.
+    mutating func enter(_ place: WatchedPlace, on date: Date, epoch: Int) -> Bool {
+        use(epoch)
+        if !entries.contains(where: { $0.place.id == place.id }) { entries.append((place, date)) }
+        defer { waiting = true }
+        return !waiting
+    }
+
+    // What this epoch gathered, at the earliest entry's time; nil once the
+    // epoch has moved on or nothing is left.
+    mutating func take(epoch: Int) -> (places: [WatchedPlace], date: Date)? {
+        guard epoch == self.epoch, waiting else { return nil }
+        waiting = false
+        let taken = entries
+        entries = []
+        guard let date = taken.map(\.date).min() else { return nil }
+        return (taken.map(\.place), date)
     }
 }
 
