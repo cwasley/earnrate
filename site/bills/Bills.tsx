@@ -414,7 +414,7 @@ function Answer({
         </p>
       )}
       <details class="bills-why">
-        <summary>What this assumes</summary>
+        <summary>How this is worked out</summary>
         <ul>
           {audit.assumptions.map((a) => (
             <li key={a}>{a}</li>

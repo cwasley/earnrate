@@ -7049,7 +7049,7 @@ describe('the app says it in figures, with the sentences a tap away', () => {
       expect(m.membership).not.toMatch(/^If you have/)
       expect(m.rate).toMatch(/%$/)
     }
-    expect(a.assumesTitle).toBe('What this assumes')
+    expect(a.assumesTitle).toBe('How this is worked out')
     expect(a.footer).toEqual(expect.arrayContaining(a.assumes))
     expect(a.assumes.some((x) => x.startsWith('With a '))).toBe(false)
   })

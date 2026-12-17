@@ -1289,7 +1289,7 @@ function protectionList(
   return [lead, ...lines]
 }
 
-const ASSUMES_TITLE = 'What this assumes'
+const ASSUMES_TITLE = 'How this is worked out'
 const MEMBERS_TITLE = 'With a membership'
 
 const AMOUNT_ASK = {
@@ -3777,7 +3777,7 @@ export function walletWorth(request: {
     return {
       value: net,
       label: 'Your cards, a year after fees',
-      title: 'What this assumes',
+      title: 'How this is worked out',
       assumes: [
         basis,
         fees > 0
@@ -3805,7 +3805,7 @@ export function walletWorth(request: {
       label: answered
         ? 'A year if you use the rest of your credits'
         : "A year if you use your cards' credits",
-      title: 'What this assumes',
+      title: 'How this is worked out',
       assumes: [
         basis,
         `${rewards}, less ${wholeDollars(fees)} in fees.`,
@@ -3820,7 +3820,7 @@ export function walletWorth(request: {
   return {
     value: wholeDollars(earned),
     label: `A year in rewards, before ${wholeDollars(fees)} in fees`,
-    title: 'What this assumes',
+    title: 'How this is worked out',
     assumes: [
       basis,
       breakdown,
@@ -7816,7 +7816,7 @@ const BILLS = {
   whyNone: 'Why',
   toGet: 'Card to get',
   remove: 'Remove',
-  assumes: 'What this assumes',
+  assumes: 'How this is worked out',
   answer: 'Pay this every month?',
 } as const
 
