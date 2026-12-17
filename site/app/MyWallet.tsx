@@ -52,6 +52,7 @@ import { Logo } from './Logo.tsx'
 import { MONTH_LABELS, MonthAskField, monthFieldsFor } from './MonthAsk.tsx'
 import { MonthPick } from './MonthPick.tsx'
 import { track } from './track.ts'
+import { sheetPictureSubtitle } from './sheet-picture-text.ts'
 import { highestTier, oneTierEach } from './tiers.ts'
 import { tierGroups } from '../../src/engine/memberships.ts'
 import { SheetSaveImage, useSheetSend, WalletPass } from './CheatSheetParts.tsx'
@@ -181,7 +182,7 @@ function WalletOverview({ wallet }: { wallet: Wallet }) {
           <div>
             <span class="sheet-brand">earnrate</span>
             <h3 id="sheet-title">Cheat sheet</h3>
-            <p>{sheet.quarter} · the card to use for each purchase</p>
+            <p>{sheetPictureSubtitle(sheet.quarter)}</p>
           </div>
           <div class="sheet-tools">
             {send.button}

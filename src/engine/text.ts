@@ -2830,3 +2830,6 @@ export function compactRate(
   ].join(' · ')
   return fits(text) ? text : null
 }
+
+// What a cheat sheet's rates leave out, under its title on every surface.
+export const SHEET_SCOPE = 'Rates only, no statement credits'
