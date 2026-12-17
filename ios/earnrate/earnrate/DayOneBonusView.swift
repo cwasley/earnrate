@@ -58,6 +58,10 @@ struct DayOneBonusView: View {
         }
     }
 
+    // A tracked bonus keeps its own opening day, so a day picked here would
+    // change nothing: My offer edits it.
+    static func picksOpened(_ offer: DayOneOffer) -> Bool { offer.editor?.savedBonus == nil }
+
     private func load() async {
         let revision = model.revision
         do {
@@ -119,7 +123,7 @@ struct DayOneBonusView: View {
                         }
                     }
                     .foregroundStyle(Color.primary)
-                    .disabled(offer.saved != nil)
+                    .disabled(!Self.picksOpened(offer))
                 }
                 if let enter = offer.enter, let editor = offer.editor {
                     Button { editing = editor } label: {

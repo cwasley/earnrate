@@ -105,6 +105,10 @@ enum DayOneStoreChecks {
         guard let editor = offer.editor else { preconditionFailure("no offer editor") }
         precondition(!offer.scenarios.isEmpty && offer.plan != nil, "no plan from an opening day")
         precondition(editor.offerBy != nil && editor.offerBy == editor.draft.by, "no spend-by day from the opening day")
+        precondition(DayOneBonusView.picksOpened(offer), "an untracked card can't pick its opening day")
+        let tracking: [String: Any] = ["version": 1, "cards": [["id": "amex-gold", "added": today, "bonus": ["opened": "2026-12-01", "spent": 100]]]]
+        let tracked: DayOneOffer = try await call(engine, "dayOneOffer", ["wallet": tracking, "id": "amex-gold", "today": today, "opened": today])
+        precondition(tracked.saved == nil && !DayOneBonusView.picksOpened(tracked), "a tracked bonus offered an opening day that changes nothing")
         var draft = editor.draft
         draft.reward = 60_000
         let saved = try JSONSerialization.jsonObject(with: try await engine.call("dayOneOfferSave", String(decoding: try JSONSerialization.data(withJSONObject: [
