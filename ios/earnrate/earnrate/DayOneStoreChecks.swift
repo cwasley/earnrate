@@ -10,7 +10,13 @@ enum DayOneStoreChecks {
 
     static func run(_ engine: Engine) async throws {
         try await store()
+        editor()
         try await answers(engine)
+    }
+
+    private static func editor() {
+        precondition(DayOneOfferView.latestDay(spendBy: true) == nil, "the spend-by day stops at today")
+        precondition(DayOneOfferView.latestDay(spendBy: false) != nil, "the opening day can be in the future")
     }
 
     @MainActor private static func store() async throws {

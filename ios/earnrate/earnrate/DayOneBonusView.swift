@@ -239,15 +239,18 @@ struct ScenarioRow: View {
     }
 }
 
-// A calendar for one day, up to today, kept only with Done.
+// A calendar for one day, up to `latest` (today unless told otherwise),
+// kept only with Done.
 struct OpenedDaySheet: View {
     @Environment(\.dismiss) private var dismiss
     let label: String
+    let latest: Date?
     let save: (Date) -> Void
     @State private var day: Date
 
-    init(label: String, day: Date, save: @escaping (Date) -> Void) {
+    init(label: String, day: Date, latest: Date? = .now, save: @escaping (Date) -> Void) {
         self.label = label
+        self.latest = latest
         self.save = save
         _day = State(initialValue: day)
     }
@@ -256,8 +259,14 @@ struct OpenedDaySheet: View {
         NavigationStack {
             Form {
                 Section {
-                    DatePicker(label, selection: $day, in: ...Date.now, displayedComponents: .date)
-                        .datePickerStyle(.graphical)
+                    Group {
+                        if let latest {
+                            DatePicker(label, selection: $day, in: ...latest, displayedComponents: .date)
+                        } else {
+                            DatePicker(label, selection: $day, displayedComponents: .date)
+                        }
+                    }
+                    .datePickerStyle(.graphical)
                 }
                 .surfaceRows()
             }

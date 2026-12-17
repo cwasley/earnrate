@@ -136,7 +136,8 @@ struct DayOneOfferView: View {
             .closedFromOutside($picking)
             .sheet(item: $picking) { field in
                 OpenedDaySheet(label: field == .opened ? start.labels.opened : start.labels.by,
-                               day: Day.date(field == .opened ? draft.opened : draft.by) ?? .now) { day in
+                               day: Day.date(field == .opened ? draft.opened : draft.by) ?? .now,
+                               latest: Self.latestDay(spendBy: field == .by)) { day in
                     picking = nil
                     if field == .opened {
                         fillBy = draft.by == nil || draft.by == (shown?.editor ?? start).offerBy
@@ -191,6 +192,8 @@ struct DayOneOfferView: View {
             UIAccessibility.post(notification: .announcement, argument: refused.error)
         }
     }
+
+    static func latestDay(spendBy: Bool) -> Date? { spendBy ? nil : .now }
 
     private static func number(_ text: String) -> Double? {
         Double(text.replacingOccurrences(of: ",", with: "").replacingOccurrences(of: "$", with: "")
