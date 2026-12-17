@@ -35,22 +35,24 @@ export async function closeClients() {
 export async function connect(
   wallet: string | WalletStore,
   llm: LlmSession | null = null,
+  today = TODAY,
 ) {
   const store =
     typeof wallet === 'string' ? new FileWalletStore(catalog, wallet) : wallet
-  return serve({ savedWallets: 'file', store }, llm)
+  return serve({ savedWallets: 'file', store }, llm, null, today)
 }
 
 export async function serve(
   saving: WalletSaving,
   llm: LlmSession | null = null,
   missed: MissLog | null = null,
+  today = TODAY,
 ) {
   const handler = createMcpHandler(() =>
     createEarnrateServer({
       catalog,
       ...saving,
-      today: () => TODAY,
+      today: () => today,
       llm,
       missed,
       version: '0.0.0-test',

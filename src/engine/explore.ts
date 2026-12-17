@@ -45,6 +45,7 @@ import {
 import { membershipsUsed } from './setup.ts'
 import { optionName } from './rule-text.ts'
 import {
+  activationAsOf,
   activationClosed,
   activationLine,
   amountUnknownText,
@@ -414,7 +415,7 @@ function conditionsText(
   card: Card,
   r: Requirements,
   purchaseDate: string,
-  today: string,
+  activationDate: string,
 ): string[] {
   const conditions: string[] = []
   if (r.pick) {
@@ -432,7 +433,7 @@ function conditionsText(
   }
   if (r.activation !== null)
     conditions.push(
-      `${activationCondition(catalog, card, r.activation, today)}.`,
+      `${activationCondition(catalog, card, r.activation, activationDate)}.`,
     )
   if (r.membership !== null)
     conditions.push(withYourText(catalog, r.membership))
@@ -498,7 +499,7 @@ export function exploreCards(
   options: ExploreOptions,
   resolved?: MerchantResolution,
 ): Exploration {
-  const today = options.today ?? query.date
+  const activationDate = activationAsOf(query.date, options.today)
   const given =
     resolved ??
     (query.merchant !== null
@@ -565,6 +566,7 @@ export function exploreCards(
     const held = idealHolding(card, query.date, picks)
     const wallet = walletOf(held, options)
     const rec = recommend(catalog, wallet, purchase, merchant, {
+      today: options.today ?? query.date,
       credits: false,
       ...(options.heldCards ? { poolWith: options.heldCards } : {}),
       ...(options.travelSites ? { travelSites: true } : {}),
@@ -652,13 +654,19 @@ export function exploreCards(
       conditions: [
         ...(top.reminder === undefined ? [] : [top.reminder]),
         ...(siteCredit ? [siteCredit.note] : []),
-        ...conditionsText(catalog, card, requirements, query.date, today),
+        ...conditionsText(
+          catalog,
+          card,
+          requirements,
+          query.date,
+          activationDate,
+        ),
         ...(payment === undefined ? [] : [`Paid ${PAYMENT_PHRASES[payment]}.`]),
         ...membershipNeeded(catalog, card, members),
       ],
       evidence: evidence ? { quote: evidence.quote, url: evidence.url } : null,
       needsMembership: missingMembership(card, members),
-      activationClosed: closedActivation(card, requirements, today),
+      activationClosed: closedActivation(card, requirements, activationDate),
       withMembership: membershipUpgrades(
         catalog,
         card,

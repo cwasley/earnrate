@@ -2812,6 +2812,10 @@ export function activationOpensText(
   return `${possessive(card)}${quarter === null ? '' : ` ${quarter}`} bonus ${where} opens for activation ${shortDate(opens)}${window.by === null ? '' : `; activate it by ${shortDate(window.by)}`}${starts}.`
 }
 
+export function activationAsOf(purchaseDate: string, today = purchaseDate) {
+  return purchaseDate < today ? purchaseDate : today
+}
+
 // A bonus whose activation deadline is before `date`: only someone who
 // activated in time earns it.
 export function activationClosed(rule: Activation, date: string): boolean {

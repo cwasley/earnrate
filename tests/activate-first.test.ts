@@ -69,6 +69,18 @@ describe('an activation that would beat the pick', () => {
     )
   })
 
+  test('waits for activation to open before suggesting the next quarter', () => {
+    const nextBonus = (today: string) =>
+      ask(
+        wallet(['chase-freedom-flex']),
+        'groceries',
+        '2026-12-20',
+        today,
+      ).ranked[0]?.warnings.some((line) => line.includes('next bonus'))
+    expect(nextBonus('2026-12-14')).toBe(false)
+    expect(nextBonus('2026-12-15')).toBe(true)
+  })
+
   test('is not said once the bonus is activated', () => {
     const r = ask(
       wallet(GOLD_AND_FLEX, ['q4-2026-dining']),
@@ -92,9 +104,31 @@ describe('an activation that would beat the pick', () => {
     expect(ahead.activateFirst).toBeUndefined()
   })
 
-  test('is not said past the activation deadline', () => {
-    const r = ask(wallet(GOLD_AND_FLEX), 'restaurants', '2026-12-20')
-    expect(r.activateFirst).toBeUndefined()
+  test.each([
+    ['past purchase before the deadline', '2026-12-10', '2026-12-17', true],
+    ['past purchase after the deadline', '2026-12-16', '2026-12-17', false],
+    [
+      'future purchase while activation is open',
+      '2026-12-20',
+      '2026-12-10',
+      true,
+    ],
+    [
+      'future purchase after activation closes',
+      '2026-12-20',
+      '2026-12-17',
+      false,
+    ],
+    ['same-day purchase after the deadline', '2026-12-17', '2026-12-17', false],
+  ])('checks activation for a %s', (_name, date, today, open) => {
+    const r = ask(wallet(GOLD_AND_FLEX), 'restaurants', date, today)
+    expect(r.activateFirst?.text).toBe(open ? DINING_LINE : undefined)
+    const flex = r.ranked.find((c) => c.cardId === 'chase-freedom-flex')
+    expect(flex?.warnings).toContain(
+      open
+        ? "Activate this bonus with Chase (it's free) by Dec 14, 2026 to earn 7% cash back here through Dec 31, 2026."
+        : 'The bonus here (7% cash back) needed activating by Dec 14, 2026.',
+    )
   })
 
   test('best_card_for_purchase says it with named cards, in notes and under the headline', async () => {
