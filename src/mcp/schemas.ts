@@ -883,6 +883,7 @@ const ExploreEntrySchema = RankedCardSchema.extend({
   needsMembership: z.string().nullable(),
   activationClosed: z
     .boolean()
+    .optional()
     .describe(
       'Its rate needs an activation whose deadline has passed, so it ranks after every card anyone can still use.',
     ),
