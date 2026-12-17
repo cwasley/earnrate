@@ -722,11 +722,23 @@ export async function wallet(name: string): Promise<Wallet | null> {
 // the wallet before every launch.
 const dataPaths = new Map<string, string>()
 
-async function putWallet(udid: string, w: Wallet | null): Promise<void> {
+async function putWallet(
+  udid: string,
+  w: Wallet | null,
+  resetPartner: boolean,
+): Promise<void> {
   const data = dataPaths.get(udid) ?? (await container(udid, 'data'))
   if (!data) throw new Error('earnrate is not installed on this simulator.')
   dataPaths.set(udid, data)
-  const support = path.join(data, 'Library/Application Support')
+  writeWallet(path.join(data, 'Library/Application Support'), w, resetPartner)
+}
+
+export function writeWallet(
+  support: string,
+  w: Wallet | null,
+  resetPartner: boolean,
+): void {
+  if (resetPartner) rmSync(path.join(support, 'partner.json'), { force: true })
   const file = path.join(support, 'wallet.json')
   if (w === null) {
     rmSync(file, { force: true })
@@ -748,8 +760,9 @@ export async function open(
   screen: string | null,
   w?: Wallet | null,
   args: string[] = [],
+  resetPartner = false,
 ): Promise<Opened> {
-  if (w !== undefined) await putWallet(udid, w)
+  if (w !== undefined) await putWallet(udid, w, resetPartner)
   try {
     const out = await simctl(
       [
@@ -1137,6 +1150,7 @@ async function smokePhone(
         s.open,
         wallets.get(s.wallet ?? 'smoke') ?? null,
         s.args ?? [],
+        true,
       )
       let ok = opened.error === null
       let note = opened.error ?? ''
@@ -1450,6 +1464,7 @@ async function main(): Promise<number> {
             known ? known.open : screen,
             known?.wallet ? await wallet(known.wallet) : w,
             known?.args ?? [],
+            true,
           )
           if (opened.error) throw new Error(opened.error)
           await pause(Number(f.get('wait') ?? known?.wait ?? 4))
