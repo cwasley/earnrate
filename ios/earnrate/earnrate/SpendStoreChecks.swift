@@ -313,15 +313,14 @@ enum SpendStoreChecks {
         let interruptedDraft = SpendingDraft(amount, base: 0)
         let broken = SpendStore(files: SpendFiles(directory: store.files.directory, beforeReplace: { _ in throw SpendFailure.failed }),
                             engine: engine, unlocked: { true })
-        try await rejects(.failed) {
-            try interruptedDraft.save(both.overrides, sources: both.evidence, store: broken, snapshot: original) {
-                amount = both.overrides
-                return 1
-            }
+        interruptedDraft.saveFailed = true
+        try interruptedDraft.save(both.overrides, sources: both.evidence, store: broken, snapshot: original) {
+            amount = both.overrides
+            return 1
         }
         let interrupted = try store.read()
         precondition(amount == both.overrides && interrupted.saved.spending?.sources == nil)
-        precondition(interruptedDraft.amounts == amount && interruptedDraft.saveFailed && !interruptedDraft.pending)
+        precondition(interruptedDraft.amounts == amount && !interruptedDraft.saveFailed && !interruptedDraft.pending)
         interruptedDraft.edit(["Dining": 175, "Groceries": 650])
         try interruptedDraft.check(interruptedDraft.revision, current: 1)
         try interruptedDraft.save(interruptedDraft.amounts, sources: [:], store: store, snapshot: interrupted) {

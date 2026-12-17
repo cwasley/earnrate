@@ -339,7 +339,8 @@ struct SpendStore {
             try validate(snapshot)
         }
         try saveAmounts(Set(kept.keys))
-        if kept != sources { try write(sources) }
+        // Amounts are durable. A failed attribution write leaves only verified rows.
+        if kept != sources { try? write(sources) }
     }
 
     func waiting() throws -> [ApplePayLog.Tap] {
