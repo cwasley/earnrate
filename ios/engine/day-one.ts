@@ -370,10 +370,18 @@ export function dayOneCreditEdit(
   )
   if (edit.answer === 'clear' && marks.skipped.includes(edit.credit))
     return failed(DAY_ONE.paidOut)
+  const only = (stored: string[] | undefined, settled: string[]) => [
+    ...(stored ?? []).filter((c) => c !== edit.credit),
+    ...(settled.includes(edit.credit) ? [edit.credit] : []),
+  ]
   return updateInWallet(
     catalog,
     wallet,
-    { id: edit.id, enrolled: marks.used, skippedCredits: marks.skipped },
+    {
+      id: edit.id,
+      enrolled: only(held.enrolled, marks.used),
+      skippedCredits: only(held.skipped_credits, marks.skipped),
+    },
     today,
   )
 }

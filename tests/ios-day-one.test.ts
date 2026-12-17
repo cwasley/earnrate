@@ -220,6 +220,15 @@ describe('one credit at a time', () => {
     expect(dayOne(catalog, undone, gold, today).pendingIds).toContain('dining')
   })
 
+  test("one credit's answer writes no inferred mark for another", () => {
+    const w = wallet(gold, {
+      credit_usage: { 'uber-cash': { period: '2026-12', used: 10 } },
+    })
+    const after = saved(edit(w, { credit: 'resy', answer: 'use' }))
+    expect(after.cards[0]?.enrolled).toEqual(['resy'])
+    expect(after.cards[0]?.skipped_credits ?? []).toEqual([])
+  })
+
   test('a repeated tap writes nothing', () => {
     const change = edit(busy, { credit: 'resy', answer: 'use' })
     expect(change).toEqual({ ok: true, wallet: busy, fields: {}, notes: [] })
