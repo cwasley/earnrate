@@ -80,7 +80,7 @@ function figure({ earned, effectiveReturnPct: rate }: Figure) {
   )
 }
 
-type Flip = { flips?: 'local' | 'other' | 'either' }
+type Flip = { flips?: 'local' | 'other' | 'either'; shared?: true }
 
 function conditionText(
   catalog: Catalog,
@@ -123,9 +123,12 @@ function conditionText(
             : c.flips === 'either'
               ? 'it’s a tie'
               : null
-      return who && value
-        ? `At ${value}¢ for ${currencyName(catalog, currency)}, ${who}.`
-        : `The point value for ${currencyName(catalog, currency)} can change the comparison.`
+      const points = currencyName(catalog, currency)
+      if (!who || !value)
+        return `The point value for ${points} can change the comparison.`
+      return c.shared
+        ? `If you both value ${points} at ${value}¢, ${who}.`
+        : `At ${value}¢ for ${points}, ${who}.`
     }
     case 'payment':
       return `Paying ${PAYMENT_PHRASES[c.evidence.payment]} can change the rate on ${product(catalog, c.evidence.affectedCardId)}.`
@@ -367,6 +370,11 @@ export function whoPaysView(
     for (const c of result.conditions) {
       if (c.owner !== row.owner || c.kind === 'cap') continue
       const line = conditionText(catalog, c, other)
+      if (c.kind === 'valuation' && c.flips && c.shared) {
+        lines.add(line)
+        conditions.add(line)
+        continue
+      }
       lines.add(owned(line))
       if (c.kind === 'confidence')
         lines.add(
