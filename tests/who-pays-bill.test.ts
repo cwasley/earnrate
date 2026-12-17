@@ -162,7 +162,7 @@ test.each([
 )
 
 test.each([
-  ['Online retail in app 80', 'online', 'in app', 'Up to $2.40', everyday],
+  ['Online retail in app 80', 'online', 'in app', '$2.40', everyday],
   ['Online retail in store 80', 'in_store', 'in store', '$0.80', active],
   ['Online retail 80', null, undefined, '$0.80', active],
 ] as const)(

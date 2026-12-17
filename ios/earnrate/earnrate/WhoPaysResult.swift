@@ -122,14 +122,15 @@ private struct CardPair: View {
     }
 }
 
-// One side: the card, whose it is and the rule it earns by, and the
-// figure. VoiceOver reads the engine's sentence for the row, owner first.
+// One side: the card, whose it is and the rule it earns by, the figure and
+// what holds for that card. VoiceOver reads the engine's sentences for the
+// row, owner first.
 private struct OwnerRow: View {
     let row: WhoPaysComparison.View.Row
     @Environment(\.dynamicTypeSize) private var size
 
     var body: some View {
-        Group {
+        VStack(alignment: .leading, spacing: 6) {
             if size.isAccessibilitySize {
                 VStack(alignment: .leading, spacing: 4) {
                     art
@@ -143,6 +144,12 @@ private struct OwnerRow: View {
                     Spacer(minLength: 8)
                     figure
                 }
+            }
+            ForEach(row.notes, id: \.self) { note in
+                Text(note)
+                    .font(.footnote)
+                    .foregroundStyle(Color.primary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
         .padding(.vertical, 2)
