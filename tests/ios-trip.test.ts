@@ -9,6 +9,7 @@ import {
   type TravelRow,
 } from '../ios/engine/entry.ts'
 import { tripPlan, type TripBooking } from '../src/engine/trip.ts'
+import { LOCAL_CURRENCY } from '../src/engine/text.ts'
 import type { Catalog } from '../src/schema/catalog.ts'
 import { WalletSchema } from '../src/schema/wallet.ts'
 
@@ -52,6 +53,7 @@ describe('the trip page', () => {
     expect(a.tiles.map((b) => [b.label, b.card?.id, b.rate, b.via])).toEqual([
       ['Flights', 'chase-freedom-flex', '5%', 'via Chase Travel'],
       ['Hotels', 'chase-sapphire-preferred', '5%', 'via Chase Travel'],
+      ['Cruises', 'chase-freedom-flex', '5%', 'via Chase Travel'],
     ])
     expect(a.tiles[1]?.credit).toBe('+ $100 credit')
     expect(a.rental).toBeNull()
@@ -61,7 +63,7 @@ describe('the trip page', () => {
       'Freedom Flex and Amex Gold also earn 5% on hotels.',
     )
     expect(hotels?.why).toBe(
-      "Sapphire Preferred is named for its $100 hotel credit, which isn't used up. Once it is, the usual order comes back. Sapphire Preferred also earns 5% on flights.",
+      "Sapphire Preferred is named for its $100 hotel credit, which isn't used up. Once it is, the usual order comes back. Sapphire Preferred also earns 5% on flights. Sapphire Preferred also earns 5% on cruises.",
     )
     expect(a.coverage.map((c) => [c.id, c.title, c.tag, c.line])).toEqual([
       [
@@ -135,6 +137,7 @@ describe('the trip page', () => {
     expect(names(u.tiles)).toEqual([
       'chase-freedom-flex',
       'chase-sapphire-preferred',
+      'chase-freedom-flex',
     ])
     expect([u.rental?.label, u.rental?.card?.id, u.rental?.rate]).toEqual([
       'Car rentals',
@@ -175,11 +178,16 @@ describe('the trip page', () => {
       ['sofi-unlimited-2', '2%', 'Mastercard'],
     ])
     expect(a.pair?.line).toBe('No annual fee, no foreign fee, two networks.')
+    expect(a.localCurrency).toBe(LOCAL_CURRENCY)
     expect(a.bookNote).toBe('No annual fee')
     expect(a.notes).toEqual([])
-    expect(names(a.tiles)).toEqual(['chase-freedom-flex', 'usbank-smartly'])
+    expect(names(a.tiles)).toEqual([
+      'chase-freedom-flex',
+      'usbank-smartly',
+      'chase-freedom-flex',
+    ])
     expect(a.fee?.title).toBe('Highest rates, with an annual fee')
-    expect(a.fee?.text).toBe('Flights 8% · Hotels 12%')
+    expect(a.fee?.text).toBe('Flights 8% · Hotels 12% · Cruises 8%')
     expect(a.coverage.map((c) => [c.tag, c.line])).toEqual([
       [null, '9 cards with primary coverage'],
       [null, '12 cards cover it'],
@@ -198,7 +206,19 @@ describe('the trip page', () => {
     const u = t.trip.us
     expect(u.pair).toBeNull()
     expect(u.rental?.card?.id).toBe('usbank-smartly')
-    expect(u.fee?.text).toBe('Flights 8% · Hotels 12% · Car rentals 12%')
+    expect(u.fee?.text).toBe(
+      'Flights 8% · Hotels 12% · Car rentals 12% · Cruises 8%',
+    )
+    for (const state of [a, u]) {
+      expect(
+        state.fee?.picks.find((pick) => pick.key === 'travel.cruise'),
+      ).toMatchObject({
+        label: 'Cruises',
+        card: { id: 'chase-sapphire-reserve' },
+        rate: '8%',
+        via: 'via Chase Travel',
+      })
+    }
     expect(u.whileThere.length).toBeGreaterThan(0)
   })
 
@@ -222,7 +242,7 @@ describe('the trip page', () => {
       [
         'travel.hotels',
         'Strata Premier and Venture X Business also earn 10% on hotels.',
-        "Venture X is named for its $300 travel credit, which isn't used up. Venture X Business also earns 5% on flights.",
+        "Venture X is named for its $300 travel credit, which isn't used up. Venture X Business also earns 5% on flights. Venture X Business also earns 2% on cruises.",
       ],
       [
         'travel.car_rental',
@@ -294,7 +314,7 @@ describe('the trip page', () => {
       today,
     })
     for (const state of [t.trip.us, t.trip.abroad]) {
-      expect(state.tiles.map((b) => b.card)).toEqual([null, null])
+      expect(state.tiles.map((b) => b.card)).toEqual([null, null, null])
       expect(state.notes).toEqual([
         {
           key: 'none',

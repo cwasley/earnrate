@@ -289,6 +289,10 @@ describe('the one reminder', () => {
         opens: 'trip',
       },
     ])
+    const { abroad, us } = page(JAPAN)
+    expect(abroad.localCurrency).toBe(LOCAL_CURRENCY)
+    expect(r.mornings[0]?.body).toContain(abroad.localCurrency)
+    expect(us.localCurrency).toBeNull()
   })
 
   test('every place fits the title: a long name goes by its shorter one, the rest stay as they are', () => {
