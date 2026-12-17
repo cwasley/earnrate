@@ -600,6 +600,32 @@ struct BillRequest: Equatable {
         incoming = .whoPays(guest)
     }
 
+    // `easy` (the preview: across every card with `--wallet empty`),
+    // `easy:details` (How this is worked out), `easy:spending` (My spending
+    // over it, then Back after 4 seconds), `easy:add` (Add my cards from
+    // the preview) or `easy:on` (the rules turned on first).
+    private func openEasy(_ detail: String?) {
+        walletPath = [.easyMode]
+        switch detail {
+        case "spending":
+            walletPath = [.easyMode, .mySpending]
+            Task {
+                try? await Task.sleep(for: .seconds(4))
+                walletPath = [.easyMode]
+            }
+        case "details", "add", "on":
+            Task {
+                guard let result = try? await easyModeScreen(), let plan = result.text.plan else { return }
+                switch detail {
+                case "details": walletPath = [.easyMode, .easyDetails(plan.details)]
+                case "add": addingCards = true
+                default: try? turnOnEasy(plan.mapping, from: result.stamp)
+                }
+            }
+        default: break
+        }
+    }
+
     private func openForScreenshot(_ screen: String) {
         let parts = screen.split(separator: ":", maxSplits: 1).map(String.init)
         screenshotDetail = parts.count == 2 ? parts[1] : nil
@@ -648,6 +674,9 @@ struct BillRequest: Equatable {
                            "failed": "Whole Foods||Gold Card"][screenshotDetail ?? ""] {
                 Task { await debugLogPurchases(taps) }
             }
+        case "easy":
+            tab = .wallet
+            openEasy(screenshotDetail)
         case "score":
             tab = .wallet
             walletPath = [.score]

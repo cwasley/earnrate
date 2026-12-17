@@ -57,6 +57,9 @@ enum Route: Hashable {
     case changes
     case score
     case scoreCredits
+    case easyMode
+    case easyDetails(EasyDetails)
+    case mySpending
 }
 
 struct RootView: View {
@@ -195,6 +198,9 @@ extension View {
             case .changes: WhatChangedView()
             case .score: ScoreView()
             case .scoreCredits: ScoreCreditsRoute()
+            case .easyMode: EasyModeView()
+            case .easyDetails(let details): EasyDetailsView(details: details)
+            case .mySpending: MySpendingView()
             }
         }
     }
