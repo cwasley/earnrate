@@ -167,3 +167,23 @@ test('a banner is checked again after the notice limit answers', async () => {
     /let still: @MainActor \(\) -> Bool = \{ self\.places\.contains \{ \$0\.id == id && !\$0\.muted \} && self\.epoch == begun && self\.on && self\.delivery == \.notification \}/,
   )
 })
+
+test('a visit left during its Maps search is never shown', async () => {
+  const source = await readFile(
+    path.join(ROOT, 'ios/earnrate/earnrate/StoreNudges.swift'),
+    'utf8',
+  )
+  const left = body(source, 'private func left(')
+  const record = left.indexOf('departed = max(departed ?? date, date)')
+  expect(record).toBeGreaterThan(-1)
+  expect(record).toBeLessThan(left.indexOf('guard !near.isEmpty'))
+  expect(record).toBeLessThan(left.indexOf('await'))
+
+  const stopped = body(source, 'func stopped(at')
+  const check = stopped.indexOf('!Self.left(departed, since: arrived)')
+  expect(check).toBeGreaterThan(stopped.lastIndexOf('await look('))
+  expect(check).toBeLessThan(stopped.indexOf('await self.arrived('))
+  expect(
+    stopped.slice(check, stopped.indexOf('await self.arrived(')),
+  ).not.toMatch(/await/)
+})

@@ -198,6 +198,9 @@ nonisolated struct NudgeWatchRows: Decodable {
     // Bumped when anything that decides where an arrival goes changes: work
     // begun before is dropped, never sent another way.
     @ObservationIgnored private var epoch = 0
+    // The latest visit departure: a stop it doesn't come before was left
+    // while its Maps search ran.
+    @ObservationIgnored private var departed: Date?
     // A place added while the phone is at it starts as arrived, so adding
     // it doesn't nudge then and there.
     @ObservationIgnored private var assumed: [String: CLMonitor.Event.State] = [:]
@@ -579,8 +582,12 @@ nonisolated struct NudgeWatchRows: Decodable {
         await look(near: location, now: true, stop: true)
         let reach = (AppModel.shared.home?.nudges.auto.visit).map { CLLocationDistance($0) } ?? Self.visitNear
         let near = places.filter { $0.location.distance(from: location) <= reach }
-        guard !near.isEmpty else { return }
+        guard !near.isEmpty, !Self.left(departed, since: arrived) else { return }
         await self.arrived(at: near, near: location, on: arrived, epoch: begun)
+    }
+
+    static func left(_ departed: Date?, since arrived: Date) -> Bool {
+        departed.map { $0 >= arrived } ?? false
     }
 
     // A visit's end: the store shown there, if any, stops showing. Never
@@ -588,6 +595,7 @@ nonisolated struct NudgeWatchRows: Decodable {
     // arrival, it checks the trip first.
     private func left(_ location: CLLocation, on date: Date) async {
         guard accepting() else { return }
+        departed = max(departed ?? date, date)
         let reach = (AppModel.shared.home?.nudges.auto.visit).map { CLLocationDistance($0) } ?? Self.visitNear
         let near = places.filter { $0.location.distance(from: location) <= reach }.map(\.id)
         guard !near.isEmpty else { return }

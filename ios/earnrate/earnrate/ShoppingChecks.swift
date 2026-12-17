@@ -70,6 +70,7 @@ enum ShoppingChecks {
         gates()
         await callbacks()
         gathering()
+        departures()
         await serial()
         await searches()
     }
@@ -359,6 +360,15 @@ enum ShoppingChecks {
         _ = gather.enter(place("h"), on: t, epoch: 2)
         gather.leave("h", on: t, epoch: 2)
         check(gather.take(epoch: 2) == nil, "an arrival already left was shown")
+    }
+
+    // A visit left while its Maps search ran isn't shown.
+    private static func departures() {
+        let t = morning()
+        check(!StoreNudges.left(nil, since: t), "a visit with no departure was dropped")
+        check(StoreNudges.left(t.addingTimeInterval(300), since: t), "a visit left during its search was shown")
+        check(StoreNudges.left(t, since: t), "a visit left as it arrived was shown")
+        check(!StoreNudges.left(t.addingTimeInterval(-60), since: t), "an earlier visit's departure dropped a new one")
     }
 
     // Circle changes: one begun while watching that's still waiting when
