@@ -5,6 +5,7 @@ import { addCardText } from '../src/data/wallet-edit.ts'
 import { catalogCheatSheet } from '../src/engine/cheat-sheet.ts'
 import { ALL_PERSONAL_CARDS, exploreCards } from '../src/engine/explore.ts'
 import {
+  effectiveMemberships,
   membershipCosts,
   membershipUpgradeText,
 } from '../src/engine/memberships.ts'
@@ -169,4 +170,29 @@ test('a ranking names the best tier a card earns more with', () => {
     ),
   ).toBe('5.25% with BofA Rewards Premier')
   expect(membershipUpgradeText(catalog, [])).toBeNull()
+})
+
+test('an Executive member has the Costco membership cards need', () => {
+  expect(effectiveMemberships(catalog, ['costco-executive'], [])).toContain(
+    'costco',
+  )
+  const gas = exploreCards(
+    catalog,
+    {
+      merchant: null,
+      category: 'gas',
+      amount: null,
+      channel: null,
+      date: START,
+    },
+    {
+      filters: ALL_PERSONAL_CARDS,
+      memberships: ['costco-executive'],
+      valuations: {},
+    },
+  )
+  expect(gas.membersOnly.some((e) => e.cardId === COSTCO)).toBe(false)
+  expect(
+    gas.ranked.find((e) => e.cardId === COSTCO)?.conditions.join(' '),
+  ).not.toMatch(/membership/)
 })
