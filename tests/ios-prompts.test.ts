@@ -93,7 +93,7 @@ test('between Lock Screen trips nothing watches, looks or searches for stores', 
     'epoch == begun, on, delivery == .notification',
   )
   expect(recheck).toBeGreaterThan(decide.indexOf('AppModel.shared.raw('))
-  expect(decide.indexOf('Notices.ask(.nudge)')).toBeGreaterThan(
+  expect(decide.indexOf('Notices.ask(.nudge, still: still)')).toBeGreaterThan(
     decide.lastIndexOf('epoch == begun'),
   )
 })
@@ -151,11 +151,13 @@ test('a banner is checked again after the notice limit answers', async () => {
     'utf8',
   )
   const decide = body(source, 'private func decide(')
-  const ask = decide.indexOf('await Notices.ask(.nudge) == .now, still()')
+  const ask = decide.indexOf(
+    'await Notices.ask(.nudge, still: still) == .now, still()',
+  )
   expect(ask).toBeGreaterThan(-1)
   expect(decide.lastIndexOf('keepLog()')).toBeGreaterThan(ask)
   expect(decide.indexOf('await post(')).toBeGreaterThan(ask)
   expect(decide).toMatch(
-    /let still = \{ self\.places\.contains \{ \$0\.id == id && !\$0\.muted \} && self\.epoch == begun && self\.on && self\.delivery == \.notification \}/,
+    /let still: @MainActor \(\) -> Bool = \{ self\.places\.contains \{ \$0\.id == id && !\$0\.muted \} && self\.epoch == begun && self\.on && self\.delivery == \.notification \}/,
   )
 })

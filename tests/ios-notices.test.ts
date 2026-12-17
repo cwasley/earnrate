@@ -70,7 +70,9 @@ describe('a notification the daily limit drops leaves no trace', () => {
   test('the app saves a store nudge log only once the limit lets it post', async () => {
     const source = await swift('StoreNudges.swift')
     const decide = source.slice(source.indexOf('private func decide('))
-    const ask = decide.indexOf('await Notices.ask(.nudge) == .now')
+    const ask = decide.indexOf(
+      'await Notices.ask(.nudge, still: still) == .now',
+    )
     expect(ask).toBeGreaterThan(0)
     const after = decide.slice(ask)
     expect(after.indexOf('keepLog()')).toBeLessThan(
@@ -78,6 +80,26 @@ describe('a notification the daily limit drops leaves no trace', () => {
     )
     expect(decide.slice(0, ask).match(/keepLog\(\)/g)).toHaveLength(1)
     expect(decide.slice(0, ask)).toMatch(/else \{\s*keepLog\(\)\s*return/)
+  })
+
+  test('a store nudge canceled while the limit decides is never counted', async () => {
+    const notices = await swift('Notices.swift')
+    const ask = notices.slice(
+      notices.indexOf('static func ask('),
+      notices.indexOf('static func book('),
+    )
+    expect(ask).toMatch(/if let still, !still\(\) \{ return \.drop \}/)
+    expect(ask).toMatch(/gone = !still\(\)\s*return !gone/)
+    expect(ask).toMatch(/call\("notice", fields, engine: engine, use: use\)/)
+    expect(ask).toMatch(/if gone \{ return \.drop \}/)
+    const call = notices.slice(notices.indexOf('private static func call('))
+    expect(call.indexOf('!(await use(data))')).toBeLessThan(
+      call.indexOf('defaults.set('),
+    )
+
+    const nudges = await swift('StoreNudges.swift')
+    const decide = nudges.slice(nudges.indexOf('private func decide('))
+    expect(decide).toMatch(/Notices\.ask\(\.nudge, still: still\) == \.now/)
   })
 
   test('the app marks a store noted only once its better-card note posts', async () => {

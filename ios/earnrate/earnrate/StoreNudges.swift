@@ -949,10 +949,10 @@ nonisolated struct NudgeWatchRows: Decodable {
         }
         // Past the day's limit on notifications it's dropped (it's about
         // where the phone is now), and the nudge log stays as it was, so
-        // the places aren't counted as nudged. Checked again after the
-        // limit's answer, which can wait behind other notices.
-        let still = { self.places.contains { $0.id == id && !$0.muted } && self.epoch == begun && self.on && self.delivery == .notification }
-        guard still(), await Notices.ask(.nudge) == .now, still() else { return }
+        // the places aren't counted as nudged. Checked again as the limit
+        // counts it, which can wait behind other notices, and after.
+        let still: @MainActor () -> Bool = { self.places.contains { $0.id == id && !$0.muted } && self.epoch == begun && self.on && self.delivery == .notification }
+        guard still(), await Notices.ask(.nudge, still: still) == .now, still() else { return }
         keepLog()
         await post(title: title, body: body, for: id, after: delay)
     }
