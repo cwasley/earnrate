@@ -131,6 +131,7 @@ struct WhoPaysView: View {
                 linkFailure = error.localizedDescription
             }
         }
+        .closedFromOutside($picking)
         .sheet(item: $picking) { side in
             if let text {
                 WhoPaysPicker(title: side == .theirs ? otherName(text) : text.sides.yours,
