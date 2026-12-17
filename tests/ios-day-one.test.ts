@@ -280,6 +280,19 @@ describe('one credit at a time', () => {
     expect(busy).toEqual(before)
   })
 
+  test('a retired mark stays put while another credit is answered', () => {
+    const old = wallet(gold, {
+      enrolled: ['old-credit', 'resy'],
+      skipped_credits: ['gone-credit'],
+    })
+    const used = saved(edit(old, { credit: 'dunkin', answer: 'use' }))
+    expect(used.cards[0]?.enrolled).toEqual(['old-credit', 'resy', 'dunkin'])
+    expect(used.cards[0]?.skipped_credits).toEqual(['gone-credit'])
+    const skipped = saved(edit(old, { credit: 'resy', answer: 'skip' }))
+    expect(skipped.cards[0]?.enrolled).toEqual(['old-credit'])
+    expect(skipped.cards[0]?.skipped_credits).toEqual(['gone-credit', 'resy'])
+  })
+
   test('a credit that has paid out stays counted', () => {
     const paid = wallet(gold, {
       credit_usage: { 'uber-cash': { period: '2026-12', used: 10 } },

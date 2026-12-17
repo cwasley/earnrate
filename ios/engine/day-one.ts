@@ -378,16 +378,32 @@ export function dayOneCreditEdit(
     ...(stored ?? []).filter((c) => c !== edit.credit),
     ...(settled.includes(edit.credit) ? [edit.credit] : []),
   ]
-  return updateInWallet(
+  const enrolled = only(held.enrolled, marks.used)
+  const skipped = only(held.skipped_credits, marks.skipped)
+  // Marks for credits the catalog has since dropped stay as stored, unchecked.
+  const known = new Set([
+    ...card.credits.map((c) => c.id),
+    ...card.free_nights.map((n) => n.id),
+  ])
+  const live = (ids: string[]) => ids.filter((c) => known.has(c))
+  const saved = updateInWallet(
     catalog,
     wallet,
-    {
-      id: edit.id,
-      enrolled: only(held.enrolled, marks.used),
-      skippedCredits: only(held.skipped_credits, marks.skipped),
-    },
+    { id: edit.id, enrolled: live(enrolled), skippedCredits: live(skipped) },
     today,
   )
+  if (!saved.ok) return failed(DAY_ONE.staleCredit)
+  if (enrolled.every((c) => known.has(c)) && skipped.every((c) => known.has(c)))
+    return saved
+  return {
+    ...saved,
+    wallet: {
+      ...saved.wallet,
+      cards: saved.wallet.cards.map((c) =>
+        c.id === edit.id ? { ...c, enrolled, skipped_credits: skipped } : c,
+      ),
+    },
+  }
 }
 
 // ---------------------------------------------------------------------------
