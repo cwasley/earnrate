@@ -4,7 +4,10 @@ import {
   settledMarks,
   type MarksChange,
 } from '../../src/engine/credit-marks.ts'
+import { addMonths } from '../../src/engine/bonus.ts'
 import { dayOne } from '../../src/engine/day-one.ts'
+import { bonusPlan } from '../../src/engine/day-one-bonus.ts'
+import type { Spending } from '../../src/engine/renewal.ts'
 import {
   updateInWallet,
   type WalletChange,
@@ -12,13 +15,23 @@ import {
 import {
   capitalize,
   CREDIT_THIS_PERIOD,
+  currencyName,
   listed,
   lowerFirst,
   money,
+  nearDate,
+  shortDate,
   wholeDollars,
 } from '../../src/engine/text.ts'
+import type { Card } from '../../src/schema/card.ts'
 import type { Catalog } from '../../src/schema/catalog.ts'
-import type { Wallet } from '../../src/schema/wallet.ts'
+import { IsoDate } from '../../src/schema/common.ts'
+import {
+  WelcomeDollarsInput,
+  WelcomePointsInput,
+  type Wallet,
+  type WalletCard,
+} from '../../src/schema/wallet.ts'
 
 type Tile = ReturnType<typeof dayOne>['tiles'][number]
 export type DayOneAnswer = NonNullable<Tile['answer']>
@@ -363,3 +376,590 @@ export function dayOneCreditEdit(
     today,
   )
 }
+
+// ---------------------------------------------------------------------------
+// Welcome bonus: the published offer and the person's own terms side by side,
+// the plan to reach the spend, and the one save that starts tracking.
+
+export type OfferUnit = 'points' | 'credit' | 'cash'
+
+export type OfferDraft = {
+  opened: string | null
+  unit: OfferUnit
+  reward: number | null
+  spend: number | null
+  by: string | null
+  spent: number
+}
+
+type OfferSpending = Spending & { source?: 'edited' | 'applied' | 'mixed' }
+
+export type OfferScenario = {
+  title: string
+  monthly: string
+  result: string
+  fraction: number
+  reaches: boolean
+}
+
+export type DayOneOffer<L> = {
+  state: DayOneState
+  card: L | null
+  title: string
+  message: string | null
+  preview: string | null
+  published: {
+    reward: string
+    terms: string
+    varies: string | null
+  } | null
+  noPublished: string | null
+  saved: { reward: string; terms: string } | null
+  opened: { label: string; value: string | null } | null
+  status: string | null
+  question: string | null
+  scenarios: OfferScenario[]
+  plan: { title: string; pace: string; line: string } | null
+  bills: {
+    title: string
+    line: string
+    rows: { label: string; value: string }[]
+  } | null
+  how: { title: string; sections: { title: string; text: string }[] }
+  confirm: string | null
+  enter: string | null
+  editor: {
+    title: string
+    lead: string
+    units: { unit: OfferUnit; label: string }[]
+    draft: OfferDraft
+    // The saved bonus the editor opened on, handed back with the save.
+    savedBonus: WalletCard['bonus'] | null
+    labels: {
+      opened: string
+      spend: string
+      by: string
+      spent: string
+    }
+    rewardNeeded: string | null
+    privacy: string
+    save: string
+    cancel: string
+  } | null
+}
+
+export const DAY_ONE_OFFER = {
+  title: 'Welcome bonus',
+  editorTitle: 'My offer',
+  lead: 'Check the terms you accepted.',
+  varies: 'Your offer may differ.',
+  noPublished:
+    "earnrate doesn't know a public offer for this card. You can enter yours.",
+  confirm: 'Confirm my offer',
+  enter: 'Enter my own offer',
+  save: 'Save and track',
+  cancel: 'Cancel',
+  opened: 'Opened',
+  ifOpened: 'If opened',
+  spend: 'Spend required',
+  by: 'Spend by',
+  spent: 'Spent so far',
+  all: 'All eligible purchases',
+  food: 'Groceries and dining only',
+  planTitle: 'Your plan',
+  billsTitle: 'Bills I could move',
+  billsLine: 'Already included in the estimate',
+  rewardNeeded: 'Enter the reward from the offer you accepted.',
+  confidence: 'The math is exact. Timing depends on future purchases.',
+  steady: 'This assumes those purchases qualify and spending stays steady.',
+  met: "You've reached the spending this bonus needs.",
+  expired: 'The spend-by day has passed.',
+  stale: 'Your progress changed while this was open. Check the offer again.',
+  previewSave: 'Nothing is saved in a preview.',
+  noReward: 'Enter the reward from your offer.',
+  noSpend: 'Enter the spending your offer needs.',
+  noOpened: 'Enter the day you opened the account.',
+  futureOpened: "The opening day can't be in the future.",
+  noBy: 'Enter the spend-by day.',
+  early: "The spend-by day can't be before the opening day.",
+  badSpent: 'Spent so far must be $0 or more.',
+  keepMet:
+    "You've already reached this bonus's spending, so its terms stay as they are.",
+  pointsOnCash: 'This card earns cash back, so enter the reward in dollars.',
+}
+
+const unitWord = (catalog: Catalog, card: Card) =>
+  /\bmiles$/.test(currencyName(catalog, card.currency)) ? 'miles' : 'points'
+
+function unitsOf(catalog: Catalog, card: Card) {
+  if (card.currency === 'cash')
+    return [{ unit: 'cash' as const, label: 'Cash back' }]
+  return [
+    { unit: 'points' as const, label: capitalize(unitWord(catalog, card)) },
+    { unit: 'credit' as const, label: 'Statement credit' },
+  ]
+}
+
+function rewardText(
+  catalog: Catalog,
+  card: Card,
+  r: { points?: number | undefined; dollars?: number | undefined },
+  upTo = false,
+): string {
+  const amount =
+    r.points !== undefined
+      ? `${r.points.toLocaleString('en-US')} ${unitWord(catalog, card)}`
+      : money(r.dollars ?? 0)
+  return `${upTo ? 'Up to ' : ''}${amount}`
+}
+
+const monthsWord = (n: number) => `${String(n)} month${n === 1 ? '' : 's'}`
+
+// Whole months from the opening day to the spend-by day, when it's whole.
+function wholeMonths(opened: string, by: string): number | null {
+  for (let n = 1; n <= 60; n++) {
+    const end = addMonths(opened, n)
+    if (end === by) return n
+    if (end > by) return null
+  }
+  return null
+}
+
+const termsText = (
+  spend: number,
+  opened: string,
+  by: string,
+  today: string,
+) => {
+  const months = wholeMonths(opened, by)
+  return months === null
+    ? `After ${money(spend)} by ${nearDate(by, today)}`
+    : `After ${money(spend)} in ${monthsWord(months)}`
+}
+
+function draftOf(
+  card: Card,
+  held: WalletCard | undefined,
+  preview: boolean,
+  opened: string | null,
+): OfferDraft {
+  const bonus = preview ? undefined : held?.bonus
+  const offer = card.welcome_offer
+  const cash = card.currency === 'cash'
+  if (bonus && (bonus.points !== undefined || bonus.dollars !== undefined))
+    return {
+      opened: bonus.opened,
+      unit: cash ? 'cash' : bonus.points !== undefined ? 'points' : 'credit',
+      reward: bonus.points ?? bonus.dollars ?? null,
+      spend: bonus.spend ?? offer?.spend ?? null,
+      by: bonus.by ?? (offer ? addMonths(bonus.opened, offer.months) : null),
+      spent: bonus.spent,
+    }
+  const start = bonus?.opened ?? (preview ? null : held?.opened) ?? opened
+  return {
+    opened: start,
+    unit: cash ? 'cash' : offer?.dollars !== undefined ? 'credit' : 'points',
+    // A maximum is never taken as the person's own offer.
+    reward:
+      offer && !offer.varies ? (offer.points ?? offer.dollars ?? null) : null,
+    spend: bonus?.spend ?? offer?.spend ?? null,
+    by:
+      bonus?.by ??
+      (offer && start !== null ? addMonths(start, offer.months) : null),
+    spent: bonus?.spent ?? 0,
+  }
+}
+
+const termsOf = (d: OfferDraft) =>
+  d.opened === null || d.spend === null || d.by === null || d.reward === null
+    ? undefined
+    : {
+        opened: d.opened,
+        spend: d.spend,
+        by: d.by,
+        spent: d.spent,
+        ...(d.unit === 'points' ? { points: d.reward } : { dollars: d.reward }),
+      }
+
+function spendingText(
+  source: 'typical' | 'edited' | 'applied' | 'mixed',
+  all: number,
+  food: number,
+): string {
+  const total = `${wholeDollars(all)} a month, including ${wholeDollars(food)} for groceries and dining`
+  return source === 'typical'
+    ? `Typical amounts total ${total}. Change them in My spending.`
+    : source === 'mixed'
+      ? `My spending totals ${total}. Unchanged rows use typical amounts.`
+      : source === 'applied'
+        ? `My spending totals ${total}, with purchases you added.`
+        : `My spending totals ${total}.`
+}
+
+const reachMonths = (remaining: number, monthly: number) =>
+  Math.max(1, Math.ceil(remaining / monthly - 1e-9))
+
+// The offer screen for a held card, or a preview of any card's offer from
+// a hypothetical opening day. `draft` is the editor's unsaved terms, worked
+// out again on each change; nothing here writes.
+export function dayOneOffer<L>(
+  catalog: Catalog,
+  wallet: Wallet | null,
+  request: {
+    id: string
+    today: string
+    preview?: boolean
+    opened?: string | null
+    draft?: OfferDraft | null
+    icloud?: boolean
+    spending: OfferSpending
+  },
+  cardOf: (id: string) => L,
+): DayOneOffer<L> {
+  const { id, today } = request
+  const card = catalog.cards.find((c) => c.id === id)
+  const preview = request.preview === true
+  const held = wallet?.cards.find((c) => c.id === id)
+  const how = { title: DAY_ONE.how, sections: [] }
+  const blank = {
+    preview: null,
+    published: null,
+    noPublished: null,
+    saved: null,
+    opened: null as DayOneOffer<L>['opened'] | null,
+    status: null,
+    question: null,
+    scenarios: [],
+    plan: null,
+    bills: null,
+    how,
+    confirm: null,
+    enter: null,
+    editor: null,
+  }
+  if (!card)
+    return {
+      ...blank,
+      state: 'unknown',
+      card: null,
+      title: DAY_ONE_OFFER.title,
+      message: DAY_ONE.unknown,
+    }
+  if (!preview && !held)
+    return {
+      ...blank,
+      state: 'gone',
+      card: cardOf(id),
+      title: DAY_ONE_OFFER.title,
+      message: DAY_ONE.gone,
+    }
+  const offer = card.welcome_offer
+  const issuer =
+    catalog.issuers.find((i) => i.id === card.issuer)?.name ?? card.issuer
+  const savedBonus = preview ? undefined : held?.bonus
+  const draft =
+    request.draft ??
+    draftOf(card, held, preview, request.opened ?? (preview ? today : null))
+  const ownTerms = termsOf(draft)
+  // A preview of a variable offer works out the plan at its published
+  // maximum: only a save ever takes a reward as the person's own.
+  const terms =
+    ownTerms ??
+    (offer && draft.opened !== null && draft.spend !== null && draft.by !== null
+      ? {
+          opened: draft.opened,
+          spend: draft.spend,
+          by: draft.by,
+          spent: draft.spent,
+          ...(offer.points !== undefined
+            ? { points: offer.points }
+            : { dollars: offer.dollars ?? 0 }),
+        }
+      : undefined)
+  const base = preview
+    ? (wallet ?? { cards: [], valuations: {}, memberships: [] })
+    : (wallet as Wallet)
+  const plan = bonusPlan({
+    catalog,
+    wallet: preview
+      ? { ...base, cards: base.cards.filter((c) => c.id !== id) }
+      : base,
+    id,
+    today,
+    ...(terms ? { terms } : {}),
+    spending: request.spending,
+  })
+  const { status, forecast } = plan
+  const spend = status.spend
+  const deadline = status.deadline
+  const scenarios: OfferScenario[] =
+    forecast && spend !== null
+      ? [
+          { title: DAY_ONE_OFFER.all, s: forecast.all },
+          { title: DAY_ONE_OFFER.food, s: forecast.groceriesAndDining },
+        ].map(({ title, s }) => ({
+          title,
+          monthly: `${wholeDollars(s.monthly)} a month`,
+          result:
+            s.reaches && s.monthly > 0
+              ? `About ${monthsWord(reachMonths(status.remaining ?? 0, s.monthly))}`
+              : `${wholeDollars(status.spent + s.projected)} of ${wholeDollars(spend)}`,
+          fraction: Math.min(1, s.percent / 100),
+          reaches: s.reaches,
+        }))
+      : []
+  const statusText =
+    status.state === 'met'
+      ? DAY_ONE_OFFER.met
+      : status.state === 'expired'
+        ? DAY_ONE_OFFER.expired
+        : status.state === 'open' && status.remaining !== null && deadline
+          ? plan.dueToday
+            ? `Due today · ${money(status.remaining)} left`
+            : `${money(status.remaining)} left by ${nearDate(deadline, today)}`
+          : null
+  const offerSection = offer
+    ? `${issuer} lists ${lowerFirst(rewardText(catalog, card, offer, offer.varies === true))} for ${money(offer.spend)} in eligible purchases in ${monthsWord(offer.months)}.${offer.varies ? ' Your offer may be lower, or you may have no offer.' : ''}`
+    : DAY_ONE_OFFER.noPublished
+  const ownSection =
+    ownTerms && draft.reward !== null
+      ? `You entered ${lowerFirst(rewardText(catalog, card, ownTerms))} for ${money(ownTerms.spend)} by ${nearDate(ownTerms.by, today)}.`
+      : null
+  const eligibility = preview
+    ? (plan.eligibility?.text ?? plan.repeatRule)
+    : plan.repeatRule
+  const checked = plan.published?.checked
+  const sections = [
+    ...(ownSection ? [{ title: 'Your offer', text: ownSection }] : []),
+    { title: 'Offer', text: offerSection },
+    ...(eligibility
+      ? [
+          {
+            title: 'Eligibility',
+            text: preview
+              ? eligibility
+              : `${eligibility} Check the offer you accepted.`,
+          },
+        ]
+      : []),
+    ...(forecast
+      ? [
+          {
+            title: 'Spending',
+            text: `${spendingText(forecast.source, forecast.all.monthly, forecast.groceriesAndDining.monthly)} ${DAY_ONE_OFFER.steady}${
+              forecast.excluded.length > 0
+                ? ` Left out: ${listed(forecast.excluded.map((e) => lowerFirst(e.label)))}.`
+                : ''
+            }`,
+          },
+          {
+            title: 'Estimate',
+            text: `${
+              forecast.all.reaches && forecast.all.monthly > 0 && spend !== null
+                ? `At ${wholeDollars(forecast.all.monthly)} a month, ${money(spend)} takes about ${monthsWord(reachMonths(status.remaining ?? 0, forecast.all.monthly))}.`
+                : `At ${wholeDollars(forecast.all.monthly)} a month, you'd reach ${wholeDollars(status.spent + forecast.all.projected)} by ${nearDate(deadline ?? today, today)}.`
+            }${
+              forecast.groceriesAndDining.reaches
+                ? ''
+                : ` Groceries and dining alone reach ${wholeDollars(status.spent + forecast.groceriesAndDining.projected)} by ${nearDate(deadline ?? today, today)}.`
+            } Only ${issuer} can confirm what counts.`,
+          },
+          { title: 'Confidence', text: DAY_ONE_OFFER.confidence },
+        ]
+      : []),
+    ...(checked
+      ? [{ title: 'Checked', text: `Offer checked ${shortDate(checked.day)}` }]
+      : []),
+  ]
+  const months =
+    status.opened && deadline ? wholeMonths(status.opened, deadline) : null
+  const remainingMonths =
+    forecast && Number.isInteger(forecast.monthsLeft)
+      ? forecast.monthsLeft
+      : null
+  return {
+    state: preview ? 'preview' : 'held',
+    card: cardOf(id),
+    title: DAY_ONE_OFFER.title,
+    message: null,
+    preview: preview ? DAY_ONE.preview : null,
+    published: offer
+      ? {
+          reward: rewardText(catalog, card, offer, offer.varies === true),
+          terms: `After ${money(offer.spend)} in ${monthsWord(offer.months)}`,
+          varies: offer.varies ? DAY_ONE_OFFER.varies : null,
+        }
+      : null,
+    noPublished: offer ? null : DAY_ONE_OFFER.noPublished,
+    saved:
+      savedBonus &&
+      (savedBonus.points !== undefined || savedBonus.dollars !== undefined) &&
+      spend !== null &&
+      deadline !== null
+        ? {
+            reward: rewardText(catalog, card, savedBonus),
+            terms: termsText(spend, savedBonus.opened, deadline, today),
+          }
+        : null,
+    opened: {
+      label: preview ? DAY_ONE_OFFER.ifOpened : DAY_ONE_OFFER.opened,
+      value: draft.opened === null ? null : shortDate(draft.opened),
+    },
+    status: preview ? null : statusText,
+    question:
+      forecast && spend !== null && deadline
+        ? `Could I reach ${money(spend)} by ${nearDate(deadline, today)}?`
+        : null,
+    scenarios,
+    plan:
+      forecast && spend !== null && deadline
+        ? {
+            title: DAY_ONE_OFFER.planTitle,
+            pace: `${money(forecast.requiredMonthly)} a month`,
+            line:
+              remainingMonths !== null &&
+              (months === null || remainingMonths <= months)
+                ? `For ${monthsWord(remainingMonths)} to reach ${money(spend)}`
+                : `Until ${nearDate(deadline, today)} to reach ${money(spend)}`,
+          }
+        : null,
+    bills:
+      forecast && forecast.bills.length > 0
+        ? {
+            title: DAY_ONE_OFFER.billsTitle,
+            line: DAY_ONE_OFFER.billsLine,
+            rows: forecast.bills.map((b) => ({
+              label: b.label,
+              value: wholeDollars(b.monthly),
+            })),
+          }
+        : null,
+    how: { title: DAY_ONE.how, sections },
+    confirm: offer && !preview ? DAY_ONE_OFFER.confirm : null,
+    enter: preview ? null : DAY_ONE_OFFER.enter,
+    editor: preview
+      ? null
+      : {
+          title: DAY_ONE_OFFER.editorTitle,
+          lead: DAY_ONE_OFFER.lead,
+          units: unitsOf(catalog, card),
+          draft,
+          savedBonus: savedBonus ?? null,
+          labels: {
+            opened: DAY_ONE_OFFER.opened,
+            spend: DAY_ONE_OFFER.spend,
+            by: DAY_ONE_OFFER.by,
+            spent: DAY_ONE_OFFER.spent,
+          },
+          rewardNeeded:
+            draft.reward === null ? DAY_ONE_OFFER.rewardNeeded : null,
+          privacy:
+            request.icloud === false ? DAY_ONE.icloudOff : DAY_ONE.icloudOn,
+          save: DAY_ONE_OFFER.save,
+          cancel: DAY_ONE_OFFER.cancel,
+        },
+  }
+}
+
+export type OfferSave =
+  WalletChange | { ok: false; error: string; confirm: true }
+
+const sameBonus = (
+  a: WalletCard['bonus'] | null | undefined,
+  b: WalletCard['bonus'] | null | undefined,
+) => {
+  const key = (x: WalletCard['bonus'] | null | undefined) =>
+    x
+      ? JSON.stringify(
+          Object.entries(x)
+            .filter(([, v]) => v !== undefined)
+            .sort(([k], [l]) => k.localeCompare(l)),
+        )
+      : 'none'
+  return key(a) === key(b)
+}
+
+const isDate = (d: string | null): d is string =>
+  d !== null && IsoDate.safeParse(d).success
+
+// The editor's one save: complete terms, the card's opening day with the
+// bonus's, recorded progress kept unless the editor changed it.
+export function dayOneOfferSave(
+  catalog: Catalog,
+  wallet: Wallet | null,
+  request: {
+    id: string
+    today: string
+    draft: OfferDraft
+    savedBonus: WalletCard['bonus'] | null
+    // Set once the person has seen and accepted a new spend-by day.
+    moveDeadline?: boolean
+    preview?: boolean
+  },
+): OfferSave {
+  const { id, today, draft } = request
+  if (request.preview === true) return failed(DAY_ONE_OFFER.previewSave)
+  const card = catalog.cards.find((c) => c.id === id)
+  const held = wallet?.cards.find((c) => c.id === id)
+  if (!card || !held || !wallet) return failed(DAY_ONE.gone)
+  if (!sameBonus(held.bonus, request.savedBonus))
+    return failed(DAY_ONE_OFFER.stale)
+  const { opened, reward, spend, by, spent } = draft
+  if (!isDate(opened)) return failed(DAY_ONE_OFFER.noOpened)
+  if (opened > today) return failed(DAY_ONE_OFFER.futureOpened)
+  if (!isDate(by)) return failed(DAY_ONE_OFFER.noBy)
+  if (by < opened) return failed(DAY_ONE_OFFER.early)
+  if (draft.unit === 'points' && card.currency === 'cash')
+    return failed(DAY_ONE_OFFER.pointsOnCash)
+  const points = draft.unit === 'points'
+  if (
+    reward === null ||
+    !(points ? WelcomePointsInput : WelcomeDollarsInput).safeParse(reward)
+      .success
+  )
+    return failed(DAY_ONE_OFFER.noReward)
+  if (spend === null || !Number.isFinite(spend) || spend <= 0)
+    return failed(DAY_ONE_OFFER.noSpend)
+  if (!Number.isFinite(spent) || spent < 0)
+    return failed(DAY_ONE_OFFER.badSpent)
+  const was = held.bonus
+  const before = was
+    ? bonusPlan({ catalog, wallet, id, today, spending: NO_SPENDING }).status
+    : null
+  if (
+    was?.met !== undefined &&
+    (was.opened !== opened || before?.spend !== spend || before.deadline !== by)
+  )
+    return failed(DAY_ONE_OFFER.keepMet)
+  if (
+    before?.deadline &&
+    before.deadline !== by &&
+    request.moveDeadline !== true
+  )
+    return {
+      ok: false,
+      error: `This moves your spend-by day from ${nearDate(before.deadline, today)} to ${nearDate(by, today)}.`,
+      confirm: true,
+    }
+  return updateInWallet(
+    catalog,
+    wallet,
+    {
+      id,
+      ...(held.opened === opened ? {} : { opened }),
+      bonus: {
+        opened,
+        spend,
+        by,
+        ...(spent === (was?.spent ?? 0) && was?.opened === opened
+          ? {}
+          : { spent }),
+        ...(points ? { points: reward } : { dollars: reward }),
+        ...(draft.unit === 'credit' ? { statementCredit: true } : {}),
+      },
+    },
+    today,
+  )
+}
+
+const NO_SPENDING: OfferSpending = { lines: [], typical: true }

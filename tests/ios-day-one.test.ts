@@ -1,12 +1,19 @@
 import { describe, expect, test } from 'vitest'
 import { loadCatalog } from '../src/data/load.ts'
 import { dayOne } from '../src/engine/day-one.ts'
+import { bookPurchase } from '../src/engine/record.ts'
+import { resolveSpendLines } from '../src/engine/simulate.ts'
+import type { Card } from '../src/schema/card.ts'
 import { WalletSchema, type Wallet } from '../src/schema/wallet.ts'
 import {
   DAY_ONE,
+  DAY_ONE_OFFER,
   dayOneCreditEdit,
+  dayOneOffer,
+  dayOneOfferSave,
   dayOneScreen,
   type DayOneCreditEdit,
+  type OfferDraft,
 } from '../ios/engine/day-one.ts'
 import { kinds, sweep } from './ios-app-text-helpers.ts'
 import { scan, type Finding } from './no-minus-helpers.ts'
@@ -270,5 +277,354 @@ describe('one credit at a time', () => {
       'Skipped',
       'Enrolled',
     ])
+  })
+})
+
+const spending = {
+  lines: resolveSpendLines(catalog, [
+    {
+      merchant: null,
+      category: 'grocery.supermarket',
+      monthly: 500,
+      label: 'Groceries',
+    },
+    { merchant: null, category: 'dining', monthly: 250, label: 'Dining' },
+    { merchant: null, category: 'phone', monthly: 115, label: 'Cell phone' },
+    {
+      merchant: null,
+      category: 'other',
+      monthly: 1135,
+      label: 'Everything else',
+    },
+  ]),
+  typical: false,
+}
+const withOffer = (offer?: Card['welcome_offer']) => ({
+  ...catalog,
+  cards: catalog.cards.map((card) =>
+    card.id === gold ? { ...card, welcome_offer: offer } : card,
+  ),
+})
+const offerScreen = (
+  w: Wallet | null,
+  extra: {
+    preview?: boolean
+    opened?: string | null
+    draft?: OfferDraft | null
+    today?: string
+  } = {},
+  source = catalog,
+) => dayOneOffer(source, w, { id: gold, today, spending, ...extra }, cardOf)
+const mine = {
+  opened: today,
+  spend: 6000,
+  by: '2027-06-15',
+  points: 75000,
+}
+const tracked = (bonus: object = mine, fields: object = {}) =>
+  wallet(gold, { opened: today, bonus, ...fields })
+const draft = (over: Partial<OfferDraft> = {}): OfferDraft => ({
+  opened: today,
+  unit: 'points',
+  reward: 75000,
+  spend: 6000,
+  by: '2027-06-15',
+  spent: 0,
+  ...over,
+})
+const save = (
+  w: Wallet | null,
+  d: OfferDraft,
+  extra: { moveDeadline?: boolean; preview?: boolean } = {},
+  source = catalog,
+) =>
+  dayOneOfferSave(source, w, {
+    id: gold,
+    today,
+    draft: d,
+    savedBonus: w?.cards.find((c) => c.id === gold)?.bonus ?? null,
+    ...extra,
+  })
+const kept = (change: ReturnType<typeof save>) => {
+  if (!change.ok) throw new Error(change.error)
+  return change.wallet
+}
+
+describe('the welcome bonus', () => {
+  test('a preview plans from a hypothetical opening day and saves nothing', () => {
+    const w = wallet('amex-platinum')
+    const before = structuredClone(w)
+    const o = offerScreen(w, { preview: true })
+    expect(w).toEqual(before)
+    expect(o).toMatchObject({
+      state: 'preview',
+      preview: DAY_ONE.preview,
+      published: {
+        reward: 'Up to 100,000 points',
+        terms: 'After $8,000 in 6 months',
+        varies: DAY_ONE_OFFER.varies,
+      },
+      saved: null,
+      opened: { label: 'If opened', value: 'Dec 15, 2026' },
+      status: null,
+      question: 'Could I reach $8,000 by Jun 15, 2027?',
+      plan: { pace: '$1,333.34 a month', line: 'For 6 months to reach $8,000' },
+      bills: {
+        title: 'Bills I could move',
+        line: 'Already included in the estimate',
+        rows: [{ label: 'Cell phone', value: '$115' }],
+      },
+      confirm: null,
+      enter: null,
+      editor: null,
+    })
+    expect(o.scenarios).toEqual([
+      {
+        title: 'All eligible purchases',
+        monthly: '$2,000 a month',
+        result: 'About 4 months',
+        fraction: 1,
+        reaches: true,
+      },
+      {
+        title: 'Groceries and dining only',
+        monthly: '$750 a month',
+        result: '$4,500 of $8,000',
+        fraction: 0.5625,
+        reaches: false,
+      },
+    ])
+    const eligibility = o.how.sections.find((x) => x.title === 'Eligibility')
+    expect(eligibility?.text).toContain('Platinum')
+    expect(o.how.sections.find((x) => x.title === 'Estimate')?.text).toBe(
+      'At $2,000 a month, $8,000 takes about 4 months. Groceries and dining alone reach $4,500 by Jun 15, 2027. Only American Express can confirm what counts.',
+    )
+  })
+
+  test('a held card waits for its opening day and never takes the maximum as its offer', () => {
+    const o = offerScreen(wallet())
+    expect(o).toMatchObject({
+      state: 'held',
+      opened: { label: 'Opened', value: null },
+      scenarios: [],
+      plan: null,
+      confirm: 'Confirm my offer',
+      enter: 'Enter my own offer',
+      editor: {
+        draft: { opened: null, reward: null, spend: 8000, by: null, spent: 0 },
+        rewardNeeded: DAY_ONE_OFFER.rewardNeeded,
+        savedBonus: null,
+        units: [
+          { unit: 'points', label: 'Points' },
+          { unit: 'credit', label: 'Statement credit' },
+        ],
+      },
+    })
+    const picked = offerScreen(wallet(), { opened: today })
+    expect(picked.editor?.draft).toMatchObject({
+      opened: today,
+      by: '2027-06-15',
+      reward: null,
+    })
+    expect(picked.scenarios).toHaveLength(2)
+  })
+
+  test('saved terms stand apart from the published offer and outlive its changes', () => {
+    const changed = withOffer({ points: 50000, spend: 3000, months: 3 })
+    const o = offerScreen(tracked(), {}, changed)
+    expect(o).toMatchObject({
+      published: {
+        reward: '50,000 points',
+        terms: 'After $3,000 in 3 months',
+        varies: null,
+      },
+      saved: { reward: '75,000 points', terms: 'After $6,000 in 6 months' },
+      status: '$6,000 left by Jun 15, 2027',
+      plan: { pace: '$1,000 a month', line: 'For 6 months to reach $6,000' },
+      editor: { draft: draft(), savedBonus: { ...mine, spent: 0 } },
+    })
+    expect(o.how.sections[0]).toEqual({
+      title: 'Your offer',
+      text: 'You entered 75,000 points for $6,000 by Jun 15, 2027.',
+    })
+  })
+
+  test('with no public offer the card page still takes complete personal terms', () => {
+    const none = withOffer(undefined)
+    const o = offerScreen(wallet(), { opened: today }, none)
+    expect(o).toMatchObject({
+      published: null,
+      noPublished: DAY_ONE_OFFER.noPublished,
+      confirm: null,
+      enter: 'Enter my own offer',
+      editor: { draft: { spend: null, by: null, reward: null } },
+    })
+    const w = kept(save(wallet(), draft(), {}, none))
+    expect(w.cards[0]).toMatchObject({
+      opened: today,
+      bonus: { ...mine, spent: 0 },
+    })
+  })
+
+  test('due today, met and expired say where things stand without a forecast', () => {
+    const last = '2027-06-15'
+    expect(
+      offerScreen(tracked({ ...mine, spent: 5000 }), { today: last }),
+    ).toMatchObject({ status: 'Due today · $1,000 left' })
+    const met = offerScreen(tracked({ ...mine, spent: 6000, met: '2026-12' }))
+    expect(met).toMatchObject({
+      status: DAY_ONE_OFFER.met,
+      scenarios: [],
+      plan: null,
+    })
+    expect(offerScreen(tracked(), { today: '2027-06-16' })).toMatchObject({
+      status: DAY_ONE_OFFER.expired,
+      scenarios: [],
+    })
+  })
+
+  test('typical, applied and mixed spending are told apart', () => {
+    const text = (s: typeof spending & { source?: 'applied' | 'mixed' }) =>
+      dayOneOffer(
+        catalog,
+        tracked(),
+        { id: gold, today, spending: s },
+        cardOf,
+      ).how.sections.find((x) => x.title === 'Spending')?.text
+    expect(text({ ...spending, source: 'applied' })).toContain(
+      'with purchases you added',
+    )
+    expect(text({ ...spending, source: 'mixed' })).toContain(
+      'Unchanged rows use typical amounts.',
+    )
+    expect(text({ lines: [], typical: true })).toMatch(/^Typical amounts/)
+  })
+
+  test('saving tracks the offer, opens the card on the same day and keeps credit answers', () => {
+    const w = wallet(gold, { enrolled: ['resy'], skipped_credits: ['dining'] })
+    const after = kept(save(w, draft()))
+    expect(after.cards[0]).toMatchObject({
+      opened: today,
+      enrolled: ['resy'],
+      skipped_credits: ['dining'],
+      bonus: { ...mine, spent: 0 },
+    })
+    const credit = kept(
+      save(after, draft({ unit: 'credit', reward: 250 }), {
+        moveDeadline: true,
+      }),
+    )
+    expect(credit.cards[0]?.bonus).toEqual({
+      opened: today,
+      spend: 6000,
+      by: '2027-06-15',
+      spent: 0,
+      dollars: 250,
+      statement_credit: true,
+    })
+    const back = kept(save(credit, draft()))
+    expect(back.cards[0]?.bonus).toEqual({ ...mine, spent: 0 })
+  })
+
+  test('a purchase recorded while the editor was open sends it back to reload', () => {
+    const w = tracked()
+    const savedBonus = w.cards[0]?.bonus ?? null
+    const booked = bookPurchase(catalog, w, {
+      cardId: gold,
+      date: today,
+      merchant: 'Whole Foods',
+      amount: 120,
+      channel: null,
+    }).wallet
+    expect(booked.cards[0]?.bonus?.spent).toBe(120)
+    expect(
+      dayOneOfferSave(catalog, booked, {
+        id: gold,
+        today,
+        draft: draft({ spend: 5000 }),
+        savedBonus,
+      }),
+    ).toEqual({ ok: false, error: DAY_ONE_OFFER.stale })
+    const after = kept(save(booked, draft({ spend: 5000, spent: 120 })))
+    expect(after.cards[0]?.bonus).toMatchObject({ spend: 5000, spent: 120 })
+  })
+
+  test('a new spend-by day is confirmed first, and met terms stay put', () => {
+    const w = tracked()
+    const later = draft({ by: '2027-07-15' })
+    expect(save(w, later)).toEqual({
+      ok: false,
+      error: 'This moves your spend-by day from Jun 15, 2027 to Jul 15, 2027.',
+      confirm: true,
+    })
+    expect(
+      kept(save(w, later, { moveDeadline: true })).cards[0]?.bonus?.by,
+    ).toBe('2027-07-15')
+    const met = tracked({ ...mine, spent: 6000, met: '2026-12' })
+    expect(save(met, draft({ spend: 7000, spent: 6000 }))).toEqual({
+      ok: false,
+      error: DAY_ONE_OFFER.keepMet,
+    })
+    expect(
+      kept(save(met, draft({ reward: 80000, spent: 6000 }))).cards[0]?.bonus,
+    ).toMatchObject({ points: 80000, met: '2026-12' })
+  })
+
+  test('incomplete or impossible terms are refused before any write', () => {
+    const w = wallet()
+    const cases: [Partial<OfferDraft>, string][] = [
+      [{ opened: null }, DAY_ONE_OFFER.noOpened],
+      [{ opened: '2026-12-16' }, DAY_ONE_OFFER.futureOpened],
+      [{ by: null }, DAY_ONE_OFFER.noBy],
+      [{ by: '2026-12-14' }, DAY_ONE_OFFER.early],
+      [{ reward: null }, DAY_ONE_OFFER.noReward],
+      [{ reward: 0 }, DAY_ONE_OFFER.noReward],
+      [{ reward: 1.5 }, DAY_ONE_OFFER.noReward],
+      [{ spend: 0 }, DAY_ONE_OFFER.noSpend],
+      [{ spent: -1 }, DAY_ONE_OFFER.badSpent],
+    ]
+    for (const [over, error] of cases)
+      expect(save(w, draft(over))).toEqual({ ok: false, error })
+    expect(save(w, draft(), { preview: true })).toEqual({
+      ok: false,
+      error: DAY_ONE_OFFER.previewSave,
+    })
+    expect(save(null, draft())).toEqual({ ok: false, error: DAY_ONE.gone })
+    const cash = 'citi-double-cash'
+    expect(
+      dayOneOfferSave(catalog, wallet(cash), {
+        id: cash,
+        today,
+        draft: draft(),
+        savedBonus: null,
+      }),
+    ).toEqual({ ok: false, error: DAY_ONE_OFFER.pointsOnCash })
+  })
+
+  test("every card's offer, held or previewed, reads without ids, placeholders or minus signs", () => {
+    const ids: Finding[] = []
+    const minus: Finding[] = []
+    for (const card of catalog.cards)
+      for (const preview of [false, true]) {
+        const where = `offer ${card.id}${preview ? ' preview' : ''}`
+        const o = dayOneOffer(
+          catalog,
+          wallet(card.id),
+          { id: card.id, today, preview, opened: today, spending },
+          cardOf,
+        )
+        sweep(
+          where,
+          {
+            ...o,
+            card: null,
+            editor: o.editor && { ...o.editor, draft: null, savedBonus: null },
+          },
+          ids,
+        )
+        scan(where, o, minus)
+      }
+    expect(kinds(ids)).toEqual([])
+    expect(kinds(minus)).toEqual([])
   })
 })
