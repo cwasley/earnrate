@@ -332,6 +332,23 @@ enum ShoppingChecks {
         check(gather.enter(place("d"), on: t, epoch: 2), "an entry after a change didn't start its own gather")
         check(gather.take(epoch: 1) == nil, "an entry from before a change was taken")
         check(gather.take(epoch: 2)?.places.map(\.id) == ["d"], "an entry after a change was lost")
+
+        // An exit in the gather's moment takes back its place's entry.
+        check(gather.enter(place("e"), on: t, epoch: 2), "e didn't start a gather")
+        _ = gather.enter(place("f"), on: t, epoch: 2)
+        gather.leave("e", on: t.addingTimeInterval(1), epoch: 2)
+        gather.leave("f", on: t.addingTimeInterval(-60), epoch: 2)
+        check(gather.take(epoch: 2)?.places.map(\.id) == ["f"], "an entry its exit followed was kept, or one from before it dropped")
+        gather.leave("g", on: t.addingTimeInterval(10), epoch: 2)
+        check(!gather.enter(place("g"), on: t.addingTimeInterval(5), epoch: 2), "an entry older than its exit started a gather")
+        check(gather.take(epoch: 2) == nil, "an entry older than its exit was kept")
+        check(gather.enter(place("g"), on: t.addingTimeInterval(20), epoch: 2), "an entry after the exit was dropped")
+        check(gather.take(epoch: 2)?.places.map(\.id) == ["g"], "a new visit after an exit was lost")
+
+        // The last entry taken back leaves nothing to show.
+        _ = gather.enter(place("h"), on: t, epoch: 2)
+        gather.leave("h", on: t, epoch: 2)
+        check(gather.take(epoch: 2) == nil, "an arrival already left was shown")
     }
 
     private static func relaunch() async {

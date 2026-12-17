@@ -828,6 +828,7 @@ nonisolated struct NudgeWatchRows: Decodable {
     private func arrived(_ event: CLMonitor.Event) async {
         guard let place = places.first(where: { $0.id == event.identifier }) else { return }
         if event.state == .unsatisfied {
+            gather.leave(place.id, on: event.date, epoch: epoch)
             await serially { ShoppingSession.shared.left(place.id, on: event.date) }
             return
         }
@@ -1057,10 +1058,12 @@ nonisolated struct NudgeWatchRows: Decodable {
 
 // Circle entries gathered for a moment to decide as one stop, each kept
 // with the settings and trip (`epoch`) it was received in: a later epoch
-// starts a new gather, and the old one's wait finds nothing to take.
+// starts a new gather, and the old one's wait finds nothing to take. An
+// exit drops the entries for its place that it doesn't come before.
 struct ArrivalGather {
     private(set) var epoch: Int
     private var entries: [(place: WatchedPlace, date: Date)] = []
+    private var exits: [String: Date] = [:]
     private var waiting = false
 
     init(epoch: Int = 0) {
@@ -1074,9 +1077,16 @@ struct ArrivalGather {
     // True when this entry starts a gather: the caller waits, then takes.
     mutating func enter(_ place: WatchedPlace, on date: Date, epoch: Int) -> Bool {
         use(epoch)
+        if let exit = exits[place.id], date <= exit { return false }
         if !entries.contains(where: { $0.place.id == place.id }) { entries.append((place, date)) }
         defer { waiting = true }
         return !waiting
+    }
+
+    mutating func leave(_ id: String, on date: Date, epoch: Int) {
+        use(epoch)
+        exits[id] = max(exits[id] ?? date, date)
+        entries.removeAll { $0.place.id == id && $0.date <= date }
     }
 
     // What this epoch gathered, at the earliest entry's time; nil once the
