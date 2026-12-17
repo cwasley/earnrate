@@ -31,14 +31,14 @@ export async function runParallel(
           child.stdout.on('data', (chunk: Buffer) => output.push(chunk))
           child.stderr.on('data', (chunk: Buffer) => output.push(chunk))
           let done = false
-          const finish = (ok: boolean, error?: string) => {
+          const finish = (ok: boolean, error?: string, reason?: string) => {
             if (done) return
             done = true
             children.delete(child)
             if (!ok) failed.push(step.name)
             const text = Buffer.concat(output).toString('utf8').trimEnd()
             console.log(
-              `\n▶ ${step.name}: ${ok ? 'ok' : 'FAILED'} in ${seconds(Date.now() - started)}`,
+              `\n▶ ${step.name}: ${ok ? 'ok' : `FAILED${reason === undefined ? '' : ` (${reason})`}`} in ${seconds(Date.now() - started)}`,
             )
             if (text !== '') console.log(text)
             if (error !== undefined) console.log(error)
@@ -47,8 +47,16 @@ export async function runParallel(
           child.on('error', (e) => {
             finish(false, e.message)
           })
-          child.on('close', (code) => {
-            finish(code === 0)
+          child.on('close', (code, signal) => {
+            finish(
+              code === 0,
+              undefined,
+              signal === null
+                ? code === null
+                  ? undefined
+                  : `exit code ${String(code)}`
+                : `killed by ${signal}`,
+            )
           })
         }),
     ),
