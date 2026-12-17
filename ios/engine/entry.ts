@@ -567,7 +567,11 @@ import {
   type PhoneWhoPaysRequest,
 } from './who-pays.ts'
 import { decodeWhoPays, encodeWhoPays } from '../../src/engine/who-pays-link.ts'
-import { otherName, whoseCards } from '../../src/engine/who-pays-text.ts'
+import {
+  otherName,
+  personName,
+  whoseCards,
+} from '../../src/engine/who-pays-text.ts'
 import { APP_STORE_URL } from '../../site/app-store.ts'
 import {
   cardProtections,
@@ -2344,14 +2348,18 @@ function preparedAnswer(
   }
 }
 
+const THEM = 'Them'
+
 // The comparison sheet's own words: its title, the search, the quick
 // purchases and the amount chip's keypad, with the kept partner's name and
 // this sheet's friend's where they were given.
 export function whoPaysScreen(
   request: { partner?: string | null; friend?: string | null } = {},
 ) {
-  const partner = whoseCards(otherName('saved', request.partner))
-  const friend = whoseCards(otherName('guest', request.friend))
+  const partnerName = otherName('saved', request.partner)
+  const partner = whoseCards(partnerName)
+  const friendName = personName(request.friend)
+  const friend = friendName ? whoseCards(friendName) : 'Their cards'
   return {
     title: 'Who pays?',
     done: 'Done',
@@ -2366,10 +2374,28 @@ export function whoPaysScreen(
       yours: 'Your cards',
     },
     names: { label: 'Name', guest: 'Friend', saved: 'Partner' },
+    tiles: {
+      you: 'You',
+      them: friendName ?? THEM,
+      partner: partnerName,
+      add: 'Add their cards',
+      addYours: 'Add your cards',
+      card: 'card',
+      cards: 'cards',
+      pays: 'Pays',
+      either: 'Either',
+    },
+    keep: {
+      label: 'Keep for next time',
+      placeholder: 'Name',
+      button: 'Keep',
+    },
     pickTheirs: 'Pick their cards here',
+    changeTheirs: 'Pick their cards',
     someoneElse: 'Someone else',
     yourWallet: 'My wallet',
-    privacy: 'Only for this sheet. Nothing is saved or sent.',
+    privacy: 'Nothing is saved or sent.',
+    privacyKept: `${partner} stay in your wallet. Nothing is sent.`,
     picker: {
       search: 'Search cards',
       done: 'Done',
@@ -2377,8 +2403,9 @@ export function whoPaysScreen(
       clear: 'Clear',
     },
     share: {
+      button: 'Share',
       title: 'Share your cards',
-      note: 'Choose the cards your friend can compare.',
+      note: `Choose the cards ${personName(request.partner) ?? 'your friend'} can compare.`,
       cards: 'Cards to share',
       warning:
         'Anyone with the link or code can see these card names. No spending is shared. No account needed.',
@@ -2406,6 +2433,52 @@ export function whoPaysScreen(
       outdated: `${partner} need an update. Update earnrate, scan a new code or forget them.`,
     },
     both: 'Both',
+  }
+}
+
+// An unnamed friend on the sheet is Them, as their tile says: "They pay",
+// "Add their cards", "Them — Savor". The engine words them as Friend.
+type WhoPaysView = NonNullable<ReturnType<typeof comparePhonePurchase>['view']>
+
+function asThem(view: WhoPaysView): WhoPaysView {
+  const friend = otherName('guest')
+  const as = (subject: string, start: string, rest: string) => (text: string) =>
+    text
+      .replace(
+        new RegExp(`(^|[.!?] )${friend} ${subject}\\b`, 'g'),
+        `$1${start}`,
+      )
+      .replace(new RegExp(`\\b${friend} ${subject}\\b`, 'g'), rest)
+  const words = (text: string) =>
+    [
+      as('pays', 'They pay', 'they pay'),
+      as('has', 'They have', 'they have'),
+      (t: string) =>
+        t
+          .replace(new RegExp(`(^|[.!?] )${friend}’s\\b`, 'g'), '$1Their')
+          .replace(new RegExp(`\\b${friend}’s\\b`, 'g'), 'their')
+          .replace(
+            new RegExp(`(^|[.!?] )${friend}(\\.| —)`, 'g'),
+            `$1${THEM}$2`,
+          ),
+    ].reduce((t, f) => f(t), text)
+  return {
+    ...view,
+    headline: words(view.headline),
+    winner: view.winner === friend ? THEM : view.winner,
+    rows: view.rows.map((row) => ({
+      ...row,
+      owner: row.owner === friend ? THEM : row.owner,
+      notes: row.notes.map(words),
+      spoken: words(row.spoken),
+    })),
+    conditions: view.conditions.map(words),
+    protections: view.protections.map(words),
+    spoken: words(view.spoken),
+    disclosure: {
+      ...view.disclosure,
+      lines: view.disclosure.lines.map(words),
+    },
   }
 }
 
@@ -2468,7 +2541,7 @@ export function whoPaysLink(request: { fragment: string }) {
     }
   return {
     ok: true as const,
-    title: whoseCards(otherName('guest')),
+    title: 'Their cards',
     ids: decoded.ids,
     cards: decoded.ids.map((id) => cardRow(id, new Set())),
     use: 'Compare',
@@ -2492,13 +2565,22 @@ export function whoPaysForPurchase(request: PhoneWhoPaysRequest) {
     travelSites: prepared.travelSites,
   }
   const { picks, ...result } = comparePhonePurchase(c, request, bill)
+  const view =
+    result.view &&
+    (request.role !== 'saved' && personName(request.name) === null
+      ? asThem(result.view)
+      : result.view)
   return {
     ...result,
-    view: result.view && {
-      ...result.view,
-      rows: result.view.rows.map((row) => {
+    view: view && {
+      ...view,
+      rows: view.rows.map((row) => {
         const id = row.owner === 'You' ? picks.local : picks.other
-        return { ...row, art: id === null ? null : artOf(id) }
+        return {
+          ...row,
+          art: id === null ? null : artOf(id),
+          tile: id === null ? null : narrowName(c, id),
+        }
       }),
     },
     every: result.every
