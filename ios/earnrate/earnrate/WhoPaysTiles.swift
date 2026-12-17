@@ -87,6 +87,9 @@ struct WhoPaysTileFace: View {
 
 struct WhoPaysBadge: View {
     let text: String
+    // Half a line's height: a pill on one line, a rounded box once it wraps,
+    // so a capsule's ends never cut into wrapped words.
+    @ScaledMetric(relativeTo: .footnote) private var radius: CGFloat = 12
 
     var body: some View {
         Text(text)
@@ -95,7 +98,7 @@ struct WhoPaysBadge: View {
             .foregroundStyle(Color.onAccent)
             .padding(.horizontal, 10)
             .padding(.vertical, 3)
-            .background(Color.accentColor, in: Capsule())
+            .background(Color.accentColor, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
     }
 }
 

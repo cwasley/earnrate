@@ -700,6 +700,7 @@ test('a long verdict wraps in its own row at the accessibility sizes', () => {
   const badge = tiles.slice(tiles.indexOf('struct WhoPaysBadge'))
   expect(badge).not.toContain('.lineLimit(1)')
   expect(badge).toContain('.multilineTextAlignment(.center)')
+  expect(badge).not.toContain('Capsule()')
   expect(tiles).toMatch(
     /if size\.isAccessibilitySize \{\s+VStack\(spacing: 12 \+ half\) \{\s+if let shared \{ badge\(shared\) \}\s+you\(\)\s+them\(\)/,
   )
