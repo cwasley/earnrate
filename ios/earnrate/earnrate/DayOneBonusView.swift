@@ -205,7 +205,7 @@ struct DayOneBonusView: View {
     }
 }
 
-private struct EditorItem: Identifiable {
+struct EditorItem: Identifiable {
     let editor: DayOneOffer.Editor
     var id: Int { editor.hashValue }
 }

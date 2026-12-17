@@ -790,7 +790,9 @@ private struct BonusSection: View {
     let bonus: CardSettings.Bonus
     let hasIntro: Bool
     let save: ([String: Any]) -> Void
+    @Environment(AppModel.self) private var model
     @State private var asking = false
+    @State private var editing: DayOneOffer.Editor?
 
     var body: some View {
         Section {
@@ -825,8 +827,20 @@ private struct BonusSection: View {
                 }
             }
             if let edit = bonus.edit {
-                RowLink(value: .dayOneOffer(id, preview: false)) {
-                    Text(edit)
+                Button {
+                    Task { editing = try? await model.dayOneOffer(id, preview: false).editor }
+                } label: {
+                    HStack(spacing: 8) {
+                        Text(edit)
+                        Spacer(minLength: 0)
+                        RowChevron()
+                    }
+                }
+                .foregroundStyle(Color.primary)
+                .closedFromOutside($editing)
+                .sheet(item: Binding(get: { editing.map(EditorItem.init) }, set: { if $0 == nil { editing = nil } })) { item in
+                    DayOneOfferView(id: id, start: item.editor) { editing = nil }
+                        .tint(Color("AccentColor"))
                 }
             }
         } header: {

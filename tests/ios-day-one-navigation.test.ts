@@ -65,13 +65,14 @@ describe('the Day one screens', () => {
 })
 
 describe('the welcome bonus screens', () => {
-  test('the bonus row, settings and the debug route all reach the same offer', () => {
+  test('the bonus row and the debug route reach the same offer; My offer in settings opens its editor', () => {
     expect(swift('DayOneView.swift')).toContain(
       'RowLink(value: .dayOneOffer(id, preview: preview))',
     )
-    expect(swift('CardSettingsView.swift')).toContain(
-      'RowLink(value: .dayOneOffer(id, preview: false))',
-    )
+    const settings = swift('CardSettingsView.swift')
+    expect(settings).not.toContain('.dayOneOffer(id, preview: false))')
+    expect(settings).toContain('model.dayOneOffer(id, preview: false).editor')
+    expect(settings).toContain('DayOneOfferView(id: id, start: item.editor)')
     expect(swift('EarnrateApp.swift')).toContain(
       'case .dayOneOffer(let id, let preview): DayOneBonusView(id: id, preview: preview)',
     )
