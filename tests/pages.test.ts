@@ -138,7 +138,7 @@ const checks: SourceStatus = {
   ),
 }
 
-const buildPages = (out: string, checksFile: string) =>
+const buildPages = (out: string, checksFile: string, date?: string) =>
   promisify(execFile)(process.execPath, ['scripts/build-pages.ts'], {
     cwd: ROOT,
     env: {
@@ -146,9 +146,38 @@ const buildPages = (out: string, checksFile: string) =>
       EARNRATE_PAGES_OUT: out,
       EARNRATE_OG: 'off',
       EARNRATE_CHECKS: checksFile,
+      ...(date === undefined ? {} : { EARNRATE_PAGES_TODAY: date }),
     },
     maxBuffer: 64 * 1024 * 1024,
   })
+
+const answerAndRanking = (dir: string, file: string) => {
+  const html = readFileSync(path.join(dir, 'best', file), 'utf8')
+  return {
+    answer: /<p class="answer">([\s\S]*?)<\/p>/.exec(html)?.[1] ?? '',
+    ranking: /<ol class="cards">[\s\S]*?<\/ol>/.exec(html)?.[0] ?? '',
+  }
+}
+
+describe('category answers on March 15, 2027', () => {
+  let out = ''
+
+  beforeAll(async () => {
+    out = mkdtempSync(path.join(tmpdir(), 'earnrate-pages-activation-'))
+    await buildPages(out, '', '2027-03-15')
+  }, 420_000)
+
+  afterAll(() => {
+    rmSync(out, { recursive: true, force: true })
+  })
+
+  test('the supermarket no-fee summary excludes Freedom Flex after activation closes', () => {
+    const { answer } = answerAndRanking(out, 'groceries.html')
+    expect(answer).toContain(
+      'With no annual fee, <strong>Discover it Cash Back</strong> earns 5%.',
+    )
+  })
+})
 
 describe('the built static pages', () => {
   let out = ''
@@ -1415,16 +1444,8 @@ describe('the built static pages', () => {
     )
   })
 
-  const answerAndRanking = (file: string) => {
-    const html = readFileSync(path.join(out, 'best', file), 'utf8')
-    return {
-      answer: /<p class="answer">([\s\S]*?)<\/p>/.exec(html)?.[1] ?? '',
-      ranking: /<ol class="cards">[\s\S]*?<\/ol>/.exec(html)?.[0] ?? '',
-    }
-  }
-
   test('the streaming answer gives the quarterly pick and cap in its first sentence; the ranking keeps the full lines', () => {
-    const { answer, ranking } = answerAndRanking('streaming.html')
+    const { answer, ranking } = answerAndRanking(out, 'streaming.html')
     expect(answer).toContain(
       'earns the most on streaming services: 5% if you pick it as a quarterly category, up to $2,000 a quarter.',
     )
@@ -1437,7 +1458,7 @@ describe('the built static pages', () => {
 
   test('a pick named differently from the page names the pick instead of "it"', () => {
     for (const page of ['public-transit.html', 'rideshare.html']) {
-      const { answer } = answerAndRanking(page)
+      const { answer } = answerAndRanking(out, page)
       expect(answer).not.toContain('if you pick it as')
       expect(answer).toContain(
         'if you pick ground transportation as a quarterly category',
@@ -1446,7 +1467,7 @@ describe('the built static pages', () => {
   })
 
   test('a capped category answer gives the cap as a clause', () => {
-    const { answer, ranking } = answerAndRanking('groceries.html')
+    const { answer, ranking } = answerAndRanking(out, 'groceries.html')
     expect(answer).toContain(
       'earns the most at supermarkets: 6%, up to $6,000 a calendar year.',
     )
@@ -1455,7 +1476,7 @@ describe('the built static pages', () => {
 
   test('a category answer whose top card needs activation says so in one clause', () => {
     const activated = readdirSync(path.join(out, 'best'))
-      .map((file) => ({ file, ...answerAndRanking(file) }))
+      .map((file) => ({ file, ...answerAndRanking(out, file) }))
       .filter((p) => p.answer.includes(' after activating it with '))
     expect(activated.length).toBeGreaterThan(0)
     for (const { file, answer, ranking } of activated) {
