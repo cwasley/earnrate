@@ -4,7 +4,7 @@ import {
   settledMarks,
   type MarksChange,
 } from '../../src/engine/credit-marks.ts'
-import { addMonths } from '../../src/engine/bonus.ts'
+import { addMonths, bonusTerms } from '../../src/engine/bonus.ts'
 import { dayOne } from '../../src/engine/day-one.ts'
 import { bonusPlan } from '../../src/engine/day-one-bonus.ts'
 import { inEffect } from '../../src/engine/periods.ts'
@@ -663,6 +663,7 @@ export function dayOneOffer<L>(
   const issuer =
     catalog.issuers.find((i) => i.id === card.issuer)?.name ?? card.issuer
   const savedBonus = preview ? undefined : held?.bonus
+  const savedTerms = savedBonus ? bonusTerms(card, savedBonus) : null
   const draft =
     request.draft ??
     draftOf(
@@ -806,11 +807,16 @@ export function dayOneOffer<L>(
     saved:
       savedBonus &&
       (savedBonus.points !== undefined || savedBonus.dollars !== undefined) &&
-      spend !== null &&
-      deadline !== null
+      savedTerms?.spend !== undefined &&
+      savedTerms.by !== undefined
         ? {
             reward: rewardText(catalog, card, savedBonus),
-            terms: termsText(spend, savedBonus.opened, deadline, today),
+            terms: termsText(
+              savedTerms.spend,
+              savedBonus.opened,
+              savedTerms.by,
+              today,
+            ),
           }
         : null,
     opened: {

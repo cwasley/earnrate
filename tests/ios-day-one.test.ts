@@ -487,6 +487,16 @@ describe('the welcome bonus', () => {
     })
   })
 
+  test('the saved offer row keeps the saved terms while the draft changes', () => {
+    const o = offerScreen(tracked(), {
+      draft: draft({ spend: 4000, by: '2027-04-15' }),
+    })
+    expect(o.saved).toEqual({
+      reward: '75,000 points',
+      terms: 'After $6,000 in 6 months',
+    })
+  })
+
   test('with no public offer the card page still takes complete personal terms', () => {
     const none = withOffer(undefined)
     const o = offerScreen(wallet(), { opened: today }, none)
