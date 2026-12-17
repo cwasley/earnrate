@@ -73,7 +73,7 @@
     "typecheck": "node scripts/static-checks.ts typecheck",
     "lint": "eslint",
     "format": "prettier --write .",
-    "format:check": "prettier --check .",
+    "format:check": "node scripts/static-checks.ts format",
     "validate": "node scripts/static-checks.ts && yarn test",
     "validate:queued": "node scripts/validate-slot.ts",
     "check:fast": "node scripts/check-fast.ts",

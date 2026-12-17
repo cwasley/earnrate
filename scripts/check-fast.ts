@@ -72,6 +72,8 @@ if (lintable.length > 0)
 step('prettier (changed files)', bin('prettier'), [
   '--check',
   '--cache',
+  '--cache-strategy',
+  'content',
   '--cache-location',
   path.join(CACHE, 'prettier'),
   '--ignore-unknown',

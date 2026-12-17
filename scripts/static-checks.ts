@@ -1,19 +1,39 @@
+import { mkdirSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { runParallel, type Step } from './run-parallel.ts'
 
 export const ROOT = fileURLToPath(new URL('..', import.meta.url))
+// Per checkout, never under node_modules: worktrees share that through a link.
+export const CACHE = path.join(ROOT, '.check-fast')
 export const bin = (name: string) =>
   path.join(ROOT, 'node_modules', '.bin', name)
 
 export const TSC_PROJECTS = ['.', 'site', 'remote', 'monitor', 'pass']
+export const tsBuildInfo = (project: string) =>
+  path.join(CACHE, `${project === '.' ? 'root' : project}.tsbuildinfo`)
 
 export const tscSteps = (): Step[] =>
   TSC_PROJECTS.map((project) => ({
     name: `tsc -p ${project}`,
     bin: bin('tsc'),
-    args: ['-p', project, ...(process.stdout.isTTY ? ['--pretty'] : [])],
+    args: [
+      '-p',
+      project,
+      '--incremental',
+      '--tsBuildInfoFile',
+      tsBuildInfo(project),
+      ...(process.stdout.isTTY ? ['--pretty'] : []),
+    ],
   }))
+
+export const prettierCacheArgs = [
+  '--cache',
+  '--cache-strategy',
+  'content',
+  '--cache-location',
+  path.join(CACHE, 'prettier'),
+]
 
 const GROUPS: Record<string, () => Step[]> = {
   typecheck: tscSteps,
@@ -25,13 +45,15 @@ const GROUPS: Record<string, () => Step[]> = {
     {
       name: 'prettier --check',
       bin: bin('prettier'),
-      args: ['--check', '.'],
+      args: ['--check', ...prettierCacheArgs, '.'],
     },
   ],
 }
 
-export const runSteps = (steps: Step[]): Promise<string[]> =>
-  runParallel(steps, ROOT)
+export async function runSteps(steps: Step[]): Promise<string[]> {
+  mkdirSync(CACHE, { recursive: true })
+  return runParallel(steps, ROOT)
+}
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const names = process.argv.slice(2)
