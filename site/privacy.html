@@ -262,12 +262,12 @@
         </p>
         <h3 id="rate">Rating your wallet</h3>
         <p>
-          <a href="/rate">Rate my wallet</a> works out in your browser what a
-          set of cards earns in a year. If a wallet is saved in this browser, it
-          reads that wallet and your amounts from Next card. If not, the cards
-          you tap in on the page are saved to My wallet, as if you'd added them
-          there. The only other changes it makes are to save which of the
-          wallet's statement credits you mark as used or not, as My wallet
+          The <a href="/rate">earnrate score</a> page works out in your browser
+          what a set of cards earns in a year. If a wallet is saved in this
+          browser, it reads that wallet and your amounts from Next card. If not,
+          the cards you tap in on the page are saved to My wallet, as if you'd
+          added them there. The only other changes it makes are to save which of
+          the wallet's statement credits you mark as used or not, as My wallet
           would, both to your synced wallet if sync is on, and to remember your
           short link once you make one (below). Nothing else leaves your browser
           unless you make a link to the report.
@@ -304,34 +304,35 @@
           Copy link and Share make a short link, like earnrate.dev/r/7kq3mdx9.
           It's made only when you first press one of them: your browser picks
           the random name and sends earnrate.dev the report link's contents
-          above, with your earnrate score and its rank as Rate my wallet and My
-          wallet show them, which earnrate.dev stores under that name, with
-          Cloudflare. For the wallet saved in this browser, that's your link:
-          the browser remembers its name and the key that can change or delete
-          it, until you delete the link or clear the site's data. After that,
-          while this browser keeps it, each change to your wallet, or to your
-          amounts if you put spending in the link, sends the new contents to the
-          same name, a few seconds after your last change, and a changed score
-          is sent the same way. Nothing else is sent with them. A link with a
-          score shows it on the page it opens and in the preview Messages and
-          other apps draw for the link: a picture of your rank badge and score,
-          in light or dark mode as your browser was when you copied or shared
-          the link. A link copied or shared in dark mode ends in ?dark, which
-          only picks that picture and isn't stored. Nothing in a link says who
-          you are: no name, account, IP address, device or wallet is kept with
-          it, and it isn't tied to a sync sign-in. Opening the link sends
-          earnrate.dev only its name, and ?dark if it has it. Cloudflare's visit
-          counts, described below, record the address of each page opened, which
-          for a short link includes its name, and ?dark if it has it. A short
-          link is deleted 13 months after it was last opened or updated. Delete
-          my link, under How this is worked out on Rate my wallet, removes it
-          sooner (copies Cloudflare holds elsewhere can still open it for about
-          a minute), from the browser that made it, at any time. Without the
-          key, earnrate has no way to tell which link was yours, so it stays
-          until it expires. Emptying your wallet deletes your link. One IP
-          address can make or update 10 links a minute, and the whole site makes
-          at most 300 new links a day, counted as one number; past either limit,
-          the page says the link couldn't be made and to try again.
+          above, with your earnrate score and its rank as the earnrate score
+          page and My wallet show them, which earnrate.dev stores under that
+          name, with Cloudflare. For the wallet saved in this browser, that's
+          your link: the browser remembers its name and the key that can change
+          or delete it, until you delete the link or clear the site's data.
+          After that, while this browser keeps it, each change to your wallet,
+          or to your amounts if you put spending in the link, sends the new
+          contents to the same name, a few seconds after your last change, and a
+          changed score is sent the same way. Nothing else is sent with them. A
+          link with a score shows it on the page it opens and in the preview
+          Messages and other apps draw for the link: a picture of your rank
+          badge and score, in light or dark mode as your browser was when you
+          copied or shared the link. A link copied or shared in dark mode ends
+          in ?dark, which only picks that picture and isn't stored. Nothing in a
+          link says who you are: no name, account, IP address, device or wallet
+          is kept with it, and it isn't tied to a sync sign-in. Opening the link
+          sends earnrate.dev only its name, and ?dark if it has it. Cloudflare's
+          visit counts, described below, record the address of each page opened,
+          which for a short link includes its name, and ?dark if it has it. A
+          short link is deleted 13 months after it was last opened or updated.
+          Delete my link, under How this is worked out on the earnrate score
+          page, removes it sooner (copies Cloudflare holds elsewhere can still
+          open it for about a minute), from the browser that made it, at any
+          time. Without the key, earnrate has no way to tell which link was
+          yours, so it stays until it expires. Emptying your wallet deletes your
+          link. One IP address can make or update 10 links a minute, and the
+          whole site makes at most 300 new links a day, counted as one number;
+          past either limit, the page says the link couldn't be made and to try
+          again.
         </p>
         <p>
           The page used to offer a longer link too (earnrate.dev/rate#w=…),
@@ -378,9 +379,10 @@
         </p>
         <p>
           On an iPhone with partner saving available, Keep as partner saves a
-          copy of the selected products on that phone for future comparisons.
-          Forget removes that phone's copy. Anyone who has the original link can
-          still open it.
+          copy of the selected products, and a name if you give one, on that
+          phone for future comparisons. A name typed for a friend is used only
+          on that comparison. Names never go in a link or code. Forget removes
+          that phone's copy. Anyone who has the original link can still open it.
         </p>
         <h3 id="move-links">Moving your cards to the iPhone app</h3>
         <p>
@@ -466,7 +468,7 @@
             its link (not which card): <code>year-end-share</code>
           </li>
           <li>
-            Rate my wallet: following a link to it from My wallet
+            earnrate score: following a link to it from My wallet
             (<code>wallet-rate</code>) or the home page
             (<code>decide-rate</code>), copying or sharing a report's link
             (<code>report-made</code>), opening a page with one

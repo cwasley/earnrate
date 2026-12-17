@@ -172,6 +172,28 @@ export const SCREENS: Screen[] = [
     wait: 8,
     args: PARTNER,
   },
+  {
+    name: 'who-pays-partner-named',
+    open: 'who-pays:partner:Dining:80',
+    wait: 20,
+    args: [...PARTNER, '-EarnratePartnerName', 'Sam'],
+  },
+  {
+    name: 'who-pays-partner-details-named',
+    open: 'who-pays:details',
+    wait: 6,
+    args: [...PARTNER, '-EarnratePartnerName', 'Sam'],
+  },
+  {
+    name: 'who-pays-keep-named',
+    open: 'who-pays:keep:Dining:80:Alex',
+    wait: 8,
+  },
+  {
+    name: 'who-pays-friend-named',
+    open: 'who-pays:friend:Dining:80:Alex',
+    wait: 8,
+  },
   { name: 'who-pays-link', open: 'who-pays:link', wait: 6 },
   { name: 'who-pays-bad-link', open: 'who-pays:bad-link', wait: 6 },
   { name: 'welcome-back', open: 'welcome-back', wait: 6 },

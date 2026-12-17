@@ -652,9 +652,9 @@ struct Removal: Decodable {
 
 // Where an earnrate.dev link goes in the app (src/engine/site-paths.ts).
 struct WebRoute: Decodable {
-    let kind: String // answer, card, cards, compare, sheet, move or none
+    let kind: String // answer, card, protection, cards, compare, sheet, move, who-pays or none
     let query: String?
-    let id: String?
+    let id: String? // a card's, or a protection screen's ("phone" or "rental")
     let a: String? // compare's two cards
     let b: String?
     let fragment: String?
@@ -694,6 +694,8 @@ struct WhoPaysGuest: Equatable {
     let id = UUID()
     var cards: [String]
     var role: Role = .guest
+    // A friend's name, for this sheet only: never saved or sent.
+    var name: String? = nil
     var localCards: [String]? = nil
     var query: String? = nil
     var amount: Double? = nil
@@ -713,6 +715,18 @@ struct WhoPaysGuest: Equatable {
         current.cards = partner ?? []
         if partner == nil { current.role = .guest }
         return current
+    }
+}
+
+// A partner's or friend's name as typed: optional, trimmed and short. The
+// engine words it ("Sam pays", "Sam’s cards").
+enum PersonName {
+    static let limit = 20
+
+    static func clean(_ typed: String?) -> String? {
+        let name = String((typed ?? "").trimmingCharacters(in: .whitespacesAndNewlines).prefix(limit))
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        return name.isEmpty ? nil : name
     }
 }
 

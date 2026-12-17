@@ -518,6 +518,23 @@ describe('earnrate.dev links the app opens', () => {
     expect(at('/best/costco?utm=x#top')).toMatchObject({ kind: 'answer' })
   })
 
+  test('the protection guides open their screens, not a store answer', () => {
+    expect(at('/best/phone-protection')).toEqual({
+      kind: 'protection',
+      id: 'phone',
+    })
+    expect(at('/best/rental-car-coverage/')).toEqual({
+      kind: 'protection',
+      id: 'rental',
+    })
+    expect(
+      appRoute(catalog, 'https://www.earnrate.dev/best/Phone-Protection?x=1'),
+    ).toEqual({ kind: 'protection', id: 'phone' })
+    expect(at('/best/costco')).toMatchObject({ kind: 'answer' })
+    for (const p of ['/best/constructor', '/best/phone-protection/x'])
+      expect(at(p), p).toEqual({ kind: 'none' })
+  })
+
   test('a comparison opens Compare with its two cards, in its order', () => {
     expect(at('/compare/amex-gold-vs-chase-sapphire-preferred')).toEqual({
       kind: 'compare',

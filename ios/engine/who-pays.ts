@@ -30,6 +30,8 @@ export type PhoneWhoPaysRequest = PhonePurchaseRequest & {
   localCards?: readonly string[] | null
   otherCards?: readonly string[]
   role?: 'guest' | 'saved'
+  // The partner's or friend's name, shown in this answer only.
+  name?: string | null
   all?: boolean
 }
 
@@ -47,6 +49,7 @@ export function comparePhonePurchase(
       local: request.localCards ?? request.wallet ?? null,
       other: request.otherCards ?? [],
       role: request.role ?? 'guest',
+      name: request.name ?? null,
     })
   return {
     local,

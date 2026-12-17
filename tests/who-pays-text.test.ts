@@ -3,7 +3,12 @@ import { loadCatalog } from '../src/data/load.ts'
 import { supportingQuote } from '../src/engine/quotes.ts'
 import type { Purchase } from '../src/engine/types.ts'
 import { whoPays } from '../src/engine/who-pays.ts'
-import { whoPaysView } from '../src/engine/who-pays-text.ts'
+import {
+  otherName,
+  personName,
+  whoPaysView,
+  whoseCards,
+} from '../src/engine/who-pays-text.ts'
 import { resolvePlace } from '../src/merchants/resolve.ts'
 import { WalletSchema, type Wallet } from '../src/schema/wallet.ts'
 
@@ -400,4 +405,37 @@ test('tax net estimates are conditional on unknown cap room', () => {
   expect(view.rows[0]?.figure).toContain(result.taxNet?.[0]?.headline)
   expect(view.rows[0]?.figure).toContain('cap room')
   expect(view.conditions.join(' ')).toContain(result.taxNet?.[0]?.note)
+})
+
+test('a typed name is trimmed, capped and given a typographic apostrophe', () => {
+  expect(personName('  Sam   Lee \n')).toBe('Sam Lee')
+  expect(personName("O'Brien")).toBe('O’Brien')
+  expect(personName('Maximiliana Alexandra Fitzgerald')).toBe(
+    'Maximiliana Alexandr',
+  )
+  expect(personName('👩‍👩‍👧'.repeat(25))).toBe('👩‍👩‍👧'.repeat(20))
+  for (const none of [null, undefined, '', '   ', 'you', 'You'])
+    expect(personName(none)).toBeNull()
+  expect([otherName('guest'), otherName('saved', ' ')]).toEqual([
+    'Friend',
+    'Partner',
+  ])
+  expect(otherName('saved', 'Sam')).toBe('Sam')
+  expect(['Sam', 'James', 'Partner'].map(whoseCards)).toEqual([
+    'Sam’s cards',
+    'James’s cards',
+    'Partner’s cards',
+  ])
+})
+
+test('a named partner heads the answer, its rows and what VoiceOver reads', () => {
+  const { bill, result } = compare('Dining', [active], [savor], {}, 'saved')
+  const view = whoPaysView(catalog, bill, result, 'saved', 'Sam')
+  expect(view.headline).toBe('Sam pays')
+  expect(view.winner).toBe('Sam')
+  expect(view.rows.map((r) => r.owner)).toEqual(['You', 'Sam'])
+  expect(view.spoken).toContain('Sam. Capital One Savor.')
+  expect(JSON.stringify(view)).not.toContain('Partner')
+  const plain = whoPaysView(catalog, bill, result, 'saved')
+  expect(plain.headline).toBe('Partner pays')
 })

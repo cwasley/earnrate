@@ -179,6 +179,8 @@ const STEPS: Step[] = [
     ready: '.results',
     act: async (page) => {
       await page.getByText('Every card', { exact: true }).click()
+      // The held cards can rank below the rows shown before "Show all".
+      await page.getByRole('button', { name: /^Show all \d+ cards$/ }).click()
       await page.waitForSelector('.results [data-yours]')
     },
   },

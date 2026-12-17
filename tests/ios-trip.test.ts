@@ -63,7 +63,7 @@ describe('the trip page', () => {
       'Freedom Flex and Amex Gold also earn 5% on hotels.',
     )
     expect(hotels?.why).toBe(
-      "Sapphire Preferred is named for its $100 hotel credit, which isn't used up. Once it is, the usual order comes back. Sapphire Preferred also earns 5% on flights. Sapphire Preferred also earns 5% on cruises.",
+      "Sapphire Preferred is named for its $100 hotel credit, which isn't used up. Once it is, the usual order comes back.",
     )
     expect(a.coverage.map((c) => [c.id, c.title, c.tag, c.line])).toEqual([
       [
@@ -242,7 +242,7 @@ describe('the trip page', () => {
       [
         'travel.hotels',
         'Strata Premier and Venture X Business also earn 10% on hotels.',
-        "Venture X is named for its $300 travel credit, which isn't used up. Venture X Business also earns 5% on flights. Venture X Business also earns 2% on cruises.",
+        "Venture X is named for its $300 travel credit, which isn't used up.",
       ],
       [
         'travel.car_rental',
@@ -372,7 +372,7 @@ describe('the trip page', () => {
     },
   )
 
-  test('the line under the tiles is the first credit-moved booking that has one', () => {
+  test('the first credit-moved booking with a tie line keeps its own Why', () => {
     const moved = (category: string, also: string | null): TripBooking => ({
       category,
       label: category,
@@ -387,12 +387,13 @@ describe('the trip page', () => {
       tripNote([
         moved('travel.flights', null),
         moved('travel.hotels', 'Venture X also earns 10% on hotels.'),
+        moved('travel.cruise', 'Sapphire Preferred also earns 5% on cruises.'),
       ]),
     ).toEqual([
       {
         key: 'travel.hotels',
         text: 'Venture X also earns 10% on hotels.',
-        why: 'Named for travel.flights. Named for travel.hotels.',
+        why: 'Named for travel.hotels.',
       },
     ])
     expect(tripNote([moved('travel.flights', null)])).toEqual([])

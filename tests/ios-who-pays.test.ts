@@ -397,7 +397,7 @@ test('a shared link is previewed as product names before use, and a bad one offe
   const preview = whoPaysLink({ fragment: made.fragment })
   expect(preview).toMatchObject({
     ok: true,
-    title: "Friend's cards",
+    title: 'Friend’s cards',
     use: 'Compare',
   })
   if (!preview.ok) throw Error('Preview refused')
@@ -494,4 +494,58 @@ test('each row brings its card art and the headline names whose card wins, witho
   )
   const { rows: _, ...rest } = view ?? {}
   expect(JSON.stringify(rest)).not.toContain(savor)
+})
+
+test('a name given for the other side heads the answer and its rows', () => {
+  const named = whoPaysForPurchase({
+    query: 'Restaurants',
+    amount: 80,
+    wallet: WalletSchema.parse({ cards: [{ id: active }] }),
+    otherCards: [savor],
+    role: 'saved',
+    name: '  Sam ',
+    today,
+  }).view
+  expect(named).toMatchObject({ headline: 'Sam pays', winner: 'Sam' })
+  expect(named?.rows.map((r) => r.owner)).toEqual(['You', 'Sam'])
+  expect(named?.spoken).toMatch(/^Sam pays\..* Sam\. Capital One Savor\./)
+  const friend = compare({ query: 'Dining 80', name: 'Alex' }).view
+  expect(friend?.headline).toBe('Alex pays')
+  expect(compare({ query: 'Dining 80', name: '   ' }).view?.headline).toBe(
+    'Friend pays',
+  )
+})
+
+test('the sheet’s words name the kept partner and this sheet’s friend', () => {
+  const plain = whoPaysScreen()
+  expect(plain.sides).toMatchObject({
+    guest: 'Friend’s cards',
+    saved: 'Partner’s cards',
+  })
+  expect(plain.names).toEqual({
+    label: 'Name',
+    guest: 'Friend',
+    saved: 'Partner',
+  })
+  const named = whoPaysScreen({ partner: 'James', friend: "D'Arcy" })
+  expect(named.sides).toMatchObject({
+    guest: 'D’Arcy’s cards',
+    saved: 'James’s cards',
+  })
+  expect(named.partner).toMatchObject({
+    replaceTitle: 'Replace James’s cards?',
+    forgetAsk: 'Forget James’s cards?',
+    outdated:
+      'James’s cards need an update. Update earnrate, scan a new code or forget them.',
+  })
+})
+
+test('a name never goes into a shared link', () => {
+  const ids = [savor, active]
+  const plain = whoPaysShare({ ids })
+  const named = whoPaysShare({ ids, name: 'Sam' } as Parameters<
+    typeof whoPaysShare
+  >[0])
+  expect(named).toEqual(plain)
+  expect(named.url).not.toMatch(/sam/i)
 })

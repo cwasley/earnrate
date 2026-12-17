@@ -567,6 +567,7 @@ import {
   type PhoneWhoPaysRequest,
 } from './who-pays.ts'
 import { decodeWhoPays, encodeWhoPays } from '../../src/engine/who-pays-link.ts'
+import { otherName, whoseCards } from '../../src/engine/who-pays-text.ts'
 import { APP_STORE_URL } from '../../site/app-store.ts'
 import {
   cardProtections,
@@ -2344,8 +2345,13 @@ function preparedAnswer(
 }
 
 // The comparison sheet's own words: its title, the search, the quick
-// purchases and the amount chip's keypad.
-export function whoPaysScreen() {
+// purchases and the amount chip's keypad, with the kept partner's name and
+// this sheet's friend's where they were given.
+export function whoPaysScreen(
+  request: { partner?: string | null; friend?: string | null } = {},
+) {
+  const partner = whoseCards(otherName('saved', request.partner))
+  const friend = whoseCards(otherName('guest', request.friend))
   return {
     title: 'Who pays?',
     done: 'Done',
@@ -2354,10 +2360,11 @@ export function whoPaysScreen() {
     amountAsk: AMOUNT_ASK,
     every: ANSWER_LABELS.every,
     sides: {
-      guest: "Friend's cards",
-      saved: "Partner's cards",
+      guest: friend,
+      saved: partner,
       yours: 'Your cards',
     },
+    names: { label: 'Name', guest: 'Friend', saved: 'Partner' },
     pickTheirs: 'Pick their cards here',
     yourWallet: 'My wallet',
     privacy: 'Only for this sheet. Nothing is saved or sent.',
@@ -2382,20 +2389,19 @@ export function whoPaysScreen() {
       keep: 'Keep as partner',
       keepNote:
         'Future store answers use both sets of cards on this iPhone. Nothing is sent back.',
-      replaceTitle: "Replace Partner's cards?",
+      replaceTitle: `Replace ${partner}?`,
       now: 'Now',
       next: 'New',
       replace: 'Replace',
       cancel: 'Cancel',
       saved: "Saved on this iPhone. Updates aren't automatic.",
       forget: 'Forget',
-      forgetAsk: "Forget Partner's cards?",
+      forgetAsk: `Forget ${partner}?`,
       forgetNote: 'Answers go back to your cards.',
-      failed: "Couldn't save Partner's cards",
-      locked: "Unlock this iPhone to use Partner's cards.",
-      unread: "Couldn't open Partner's cards",
-      outdated:
-        "Partner's cards need an update. Update earnrate, scan a new code or forget them.",
+      failed: `Couldn't save ${partner}`,
+      locked: `Unlock this iPhone to use ${partner}.`,
+      unread: `Couldn't open ${partner}`,
+      outdated: `${partner} need an update. Update earnrate, scan a new code or forget them.`,
     },
     both: 'Both',
   }
@@ -2460,7 +2466,7 @@ export function whoPaysLink(request: { fragment: string }) {
     }
   return {
     ok: true as const,
-    title: "Friend's cards",
+    title: whoseCards(otherName('guest')),
     ids: decoded.ids,
     cards: decoded.ids.map((id) => cardRow(id, new Set())),
     use: 'Compare',
@@ -7756,18 +7762,13 @@ function tripPack(
 
 const cardName = (cardId: string) => names().shortName(cardId)
 
-// At most one line under a group of bookings: only where a credit moved the
-// card named, that booking's "also" line, with the why behind "Why". A tie
-// the engine's order settled is said only inside that why.
+// At most one line under a group of bookings, for a credit deciding a tie.
 export function tripNote(books: TripBooking[]): TripState['notes'] {
-  const moved = books.filter((b) => b.tie === 'credit' && b.why !== null)
-  const first = moved.find((b) => b.also !== null)
-  if (first === undefined || first.also === null) return []
-  const why = [
-    ...new Set(moved.flatMap((b) => (b.why === null ? [] : [b.why]))),
-    ...books.flatMap((b) => (b === first || b.also === null ? [] : [b.also])),
-  ]
-  return [{ key: first.category, text: first.also, why: why.join(' ') }]
+  const note = books.find(
+    (b) => b.tie === 'credit' && b.why !== null && b.also !== null,
+  )
+  if (note === undefined || note.also === null) return []
+  return [{ key: note.category, text: note.also, why: note.why }]
 }
 
 function tripState(p: TripPlan, held: Set<string>, how: string[]): TripState {
@@ -12793,11 +12794,9 @@ export function catalogInfo(): { version: string; format: number } {
 }
 
 // A downloaded file never has data/perks.yaml's, data/protections.yaml's,
-// data/travel-sites.yaml's, data/tax-payments.yaml's or
-// data/bill-prices.yaml's facts (an app that
-// didn't know them would refuse it), so the bundle's, when named, always
-// win over a stored copy's own. With no bundle named, the catalog's own
-// stay, then the loaded data's.
+// data/travel-sites.yaml's, data/tax-payments.yaml's, data/bill-prices.yaml's
+// or data/country-currencies.yaml's facts. A named bundle wins over a
+// stored copy, which wins over the loaded data.
 function withBundleFacts(next: Catalog, bundle?: string): Catalog {
   const from =
     bundle === undefined ? null : (JSON.parse(bundle) as StoredCatalog).catalog
@@ -12809,6 +12808,10 @@ function withBundleFacts(next: Catalog, bundle?: string): Catalog {
   const taxPayments =
     from?.taxPayments ?? next.taxPayments ?? catalog?.taxPayments
   const billPrices = from?.billPrices ?? next.billPrices ?? catalog?.billPrices
+  const countryCurrencies =
+    from?.countryCurrencies ??
+    next.countryCurrencies ??
+    catalog?.countryCurrencies
   return {
     ...next,
     ...(perks === undefined ? {} : { perks }),
@@ -12816,6 +12819,7 @@ function withBundleFacts(next: Catalog, bundle?: string): Catalog {
     ...(travelSites === undefined ? {} : { travelSites }),
     ...(taxPayments === undefined ? {} : { taxPayments }),
     ...(billPrices === undefined ? {} : { billPrices }),
+    ...(countryCurrencies === undefined ? {} : { countryCurrencies }),
   }
 }
 
