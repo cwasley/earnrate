@@ -70,6 +70,19 @@ describe('output', () => {
     ['Hertz', 0, '2% back', 'Credit One Bank Wander'],
     ['Silversea reservation', 1, '2% back', 'U.S. Bank Altitude Connect'],
     [
+      'Silversea cruise ticket paid onboard',
+      1,
+      '2% back',
+      'U.S. Bank Altitude Connect',
+    ],
+    [
+      'Book a future cruise onboard Silversea',
+      1,
+      '2% back',
+      'U.S. Bank Altitude Connect',
+    ],
+    ['Spa ticket paid onboard Silversea', 1, '1% back', 'Citi Double Cash'],
+    [
       'Silversea onboard cruise fare',
       1,
       '2% back',

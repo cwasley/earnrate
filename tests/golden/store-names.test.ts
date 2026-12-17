@@ -230,6 +230,9 @@ describe('cruise merchants', () => {
   test.each([
     ['Silversea onboard spa', 'silversea'],
     ['Silversea onboard bar', 'silversea'],
+    ['Silversea spa ticket paid onboard', 'silversea'],
+    ['Bar deposit paid onboard Silversea', 'silversea'],
+    ['Spa ticket for our next cruise onboard Silversea', 'silversea'],
     ['Silversea onboard booking a spa', 'silversea'],
     ['Silversea onboard booking a spa for my next cruise', 'silversea'],
     ['Silversea onboard cruise spa booking', 'silversea'],
@@ -287,6 +290,13 @@ describe('cruise merchants', () => {
     'Silversea onboard cruise fare',
     'Silversea next cruise deposit onboard',
     'Silversea cruise booked onboard',
+    'Silversea cruise ticket paid onboard',
+    'Silversea onboard paying for a cruise ticket',
+    'Cruise ticket paid onboard Silversea',
+    'Book a future cruise onboard Silversea',
+    'Cruise fare paid on-board https://www.silversea.com/',
+    'Silversea sailing paid onboard',
+    'Sailing tickets purchased onboard Silversea',
     'Silversea booking my next cruise onboard',
     'Silversea booking my next cruise from Lisbon onboard',
     'Silversea reservation for our upcoming cruise onboard',
@@ -299,6 +309,23 @@ describe('cruise merchants', () => {
       category: 'travel.cruise',
       merchantId: 'silversea',
     })
+  })
+
+  test.each([
+    'Silversea onboard cruise ticket through Chase Travel',
+    'Buy a cruise ticket onboard Silversea through Chase Travel',
+  ])('%s uses the booking portal', (input) => {
+    expect(resolve(input).bookedThrough).toEqual({
+      brand: 'Silversea',
+      site: 'Chase Travel',
+    })
+  })
+
+  test('a reverse booking on a portal without cruises stays unresolved', () => {
+    expect(
+      resolve('Book a cruise onboard Silversea through U.S. Bank Travel Center')
+        .source,
+    ).toBe('none')
   })
 
   test.each([
