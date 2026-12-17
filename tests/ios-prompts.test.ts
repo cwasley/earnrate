@@ -116,13 +116,22 @@ test('an arrival keeps the settings and trip it was received in', async () => {
   expect(stopped).toMatch(
     /guard epoch == begun else \{ return \}\n\s+await look\(/,
   )
-  expect(stopped).toMatch(/arrived\(at: near, .*epoch: begun\)/)
+  expect(stopped).toMatch(
+    /arrived\(at: near\.map \{ \(\$0, arrived\) \}, .*epoch: begun\)/,
+  )
 
   const enter = body(source, 'private func enter(')
   expect(enter.indexOf('let begun = epoch')).toBeLessThan(
     enter.indexOf('Task {'),
   )
   expect(enter).toMatch(/gather\.take\(epoch: begun\)/)
+
+  const live = body(source, 'private func live(')
+  const kept = live.indexOf('let current = batch.filter')
+  expect(kept).toBeGreaterThan(-1)
+  expect(
+    live.indexOf('session.arriving(current.map { ($0.place.id, $0.date) })'),
+  ).toBeGreaterThan(kept)
   expect(enter).toMatch(/epoch: begun\)/)
 })
 

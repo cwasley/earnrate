@@ -583,7 +583,7 @@ nonisolated struct NudgeWatchRows: Decodable {
         let reach = (AppModel.shared.home?.nudges.auto.visit).map { CLLocationDistance($0) } ?? Self.visitNear
         let near = places.filter { $0.location.distance(from: location) <= reach }
         guard !near.isEmpty, !Self.left(departed, since: arrived) else { return }
-        await self.arrived(at: near, near: location, on: arrived, epoch: begun)
+        await self.arrived(at: near.map { ($0, arrived) }, near: location, epoch: begun)
     }
 
     static func left(_ departed: Date?, since arrived: Date) -> Bool {
@@ -868,7 +868,7 @@ nonisolated struct NudgeWatchRows: Decodable {
             defer { UIApplication.shared.endBackgroundTask(task) }
             try? await Task.sleep(for: .seconds(Self.gather))
             guard epoch == begun, let batch = gather.take(epoch: begun) else { return }
-            await arrived(at: batch.places, near: Self.lastKnown(), on: batch.date, epoch: begun)
+            await arrived(at: batch, near: Self.lastKnown(), epoch: begun)
         }
     }
 
@@ -887,13 +887,13 @@ nonisolated struct NudgeWatchRows: Decodable {
     // notification names the others with a different card; a tap opens the
     // main store's answer, and Mute here mutes it.
     // `epoch` is the one the arrival was received in: a change since drops it.
-    private func arrived(at batch: [WatchedPlace], near here: CLLocation?, on date: Date = .now, after delay: TimeInterval? = nil, again: Bool = false, epoch received: Int? = nil) async {
+    private func arrived(at batch: [ArrivalGather.Entry], near here: CLLocation?, after delay: TimeInterval? = nil, again: Bool = false, epoch received: Int? = nil) async {
         let begun = received ?? epoch
         await serially {
             guard self.epoch == begun, self.on else { return }
             switch self.delivery {
-            case .lockScreen: await self.live(batch, on: date)
-            case .notification: await self.decide(batch, near: here, after: delay, again: again, epoch: begun)
+            case .lockScreen: await self.live(batch)
+            case .notification: await self.decide(batch.map(\.place), near: here, after: delay, again: again, epoch: begun)
             case nil: return
             }
         }
@@ -905,10 +905,11 @@ nonisolated struct NudgeWatchRows: Decodable {
     }
 
     // During a trip a store shows on its Live Activity, never as a banner.
-    private func live(_ batch: [WatchedPlace], on date: Date) async {
+    // A store removed or muted since is let go with its time.
+    private func live(_ batch: [ArrivalGather.Entry]) async {
         let session = ShoppingSession.shared
-        let current = batch.filter { place in places.contains { $0.id == place.id && !$0.muted } }
-        guard let pending = session.arriving(at: current.map(\.id), on: date) else { return }
+        let current = batch.filter { entry in places.contains { $0.id == entry.place.id && !$0.muted } }
+        guard let pending = session.arriving(current.map { ($0.place.id, $0.date) }) else { return }
         await session.show(pending)
     }
 
@@ -1029,7 +1030,7 @@ nonisolated struct NudgeWatchRows: Decodable {
     // nudge (or the quiet) without walking in.
     func nudgeNow(_ name: String) async {
         guard let place = places.first(where: { $0.name == name }) else { return }
-        await arrived(at: [place], near: nil, after: 10, again: true)
+        await arrived(at: [(place, .now)], near: nil, after: 10, again: true)
     }
 
     // `-EarnrateNudgeEnter "Steep Brew|Whole Foods Market"`: those watched
@@ -1037,7 +1038,7 @@ nonisolated struct NudgeWatchRows: Decodable {
     // seconds later so the phone can be locked first.
     func enterNow(_ names: [String]) async {
         let batch = names.compactMap { name in places.first { $0.name == name } }
-        await arrived(at: batch, near: Self.lastKnown(), after: 10)
+        await arrived(at: batch.map { ($0, .now) }, near: Self.lastKnown(), after: 10)
     }
     #endif
 
@@ -1093,8 +1094,10 @@ final class Serial {
 // starts a new gather, and the old one's wait finds nothing to take. An
 // exit drops the entries for its place that it doesn't come before.
 struct ArrivalGather {
+    typealias Entry = (place: WatchedPlace, date: Date)
+
     private(set) var epoch: Int
-    private var entries: [(place: WatchedPlace, date: Date)] = []
+    private var entries: [Entry] = []
     private var exits: [String: Date] = [:]
     private var waiting = false
 
@@ -1121,15 +1124,14 @@ struct ArrivalGather {
         entries.removeAll { $0.place.id == id && $0.date <= date }
     }
 
-    // What this epoch gathered, at the earliest entry's time; nil once the
+    // What this epoch gathered, each entry at its own time; nil once the
     // epoch has moved on or nothing is left.
-    mutating func take(epoch: Int) -> (places: [WatchedPlace], date: Date)? {
+    mutating func take(epoch: Int) -> [Entry]? {
         guard epoch == self.epoch, waiting else { return nil }
         waiting = false
         let taken = entries
         entries = []
-        guard let date = taken.map(\.date).min() else { return nil }
-        return (taken.map(\.place), date)
+        return taken.isEmpty ? nil : taken
     }
 }
 

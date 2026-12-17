@@ -169,6 +169,14 @@ enum ShoppingChecks {
         check(session.stop == nil && fake.sent.last?.state == .waiting, "leaving didn't clear the stop")
         check(fake.sent.last?.stale == session.trip?.deadline, "waiting isn't stale at the hour")
 
+        // An entry too old to show is let go before the others are timed.
+        clock.advance(5)
+        guard let fresher = session.arriving([("old", clock.now.addingTimeInterval(-601)), ("new", clock.now.addingTimeInterval(-2))]) else {
+            return check(false, "an old entry made a fresh one look old")
+        }
+        check(fresher.place == "new" && fresher.arrived == clock.now.addingTimeInterval(-2), "a fresh entry didn't keep its own time")
+        check(session.arriving([("old", clock.now.addingTimeInterval(-601))]) == nil, "an old entry counted")
+
         // Several places at once: nothing shows until one stands out.
         clock.advance(5)
         guard let again = session.arriving(at: ["e"], on: clock.now) else { return check(false, "e didn't count") }
@@ -336,25 +344,25 @@ enum ShoppingChecks {
         check(gather.enter(place("a"), on: t.addingTimeInterval(5), epoch: 1), "the first entry didn't start a gather")
         check(!gather.enter(place("b"), on: t, epoch: 1), "a second entry started another gather")
         let both = gather.take(epoch: 1)
-        check(both?.places.map(\.id) == ["a", "b"] && both?.date == t, "a gather didn't take both at the earliest time")
+        check(both?.map(\.place.id) == ["a", "b"] && both?.map(\.date) == [t.addingTimeInterval(5), t], "a gather didn't keep each entry's time")
         check(gather.take(epoch: 1) == nil, "a gather was taken twice")
 
         check(gather.enter(place("c"), on: t, epoch: 1), "an entry after a take didn't start a gather")
         check(gather.enter(place("d"), on: t, epoch: 2), "an entry after a change didn't start its own gather")
         check(gather.take(epoch: 1) == nil, "an entry from before a change was taken")
-        check(gather.take(epoch: 2)?.places.map(\.id) == ["d"], "an entry after a change was lost")
+        check(gather.take(epoch: 2)?.map(\.place.id) == ["d"], "an entry after a change was lost")
 
         // An exit in the gather's moment takes back its place's entry.
         check(gather.enter(place("e"), on: t, epoch: 2), "e didn't start a gather")
         _ = gather.enter(place("f"), on: t, epoch: 2)
         gather.leave("e", on: t.addingTimeInterval(1), epoch: 2)
         gather.leave("f", on: t.addingTimeInterval(-60), epoch: 2)
-        check(gather.take(epoch: 2)?.places.map(\.id) == ["f"], "an entry its exit followed was kept, or one from before it dropped")
+        check(gather.take(epoch: 2)?.map(\.place.id) == ["f"], "an entry its exit followed was kept, or one from before it dropped")
         gather.leave("g", on: t.addingTimeInterval(10), epoch: 2)
         check(!gather.enter(place("g"), on: t.addingTimeInterval(5), epoch: 2), "an entry older than its exit started a gather")
         check(gather.take(epoch: 2) == nil, "an entry older than its exit was kept")
         check(gather.enter(place("g"), on: t.addingTimeInterval(20), epoch: 2), "an entry after the exit was dropped")
-        check(gather.take(epoch: 2)?.places.map(\.id) == ["g"], "a new visit after an exit was lost")
+        check(gather.take(epoch: 2)?.map(\.place.id) == ["g"], "a new visit after an exit was lost")
 
         // The last entry taken back leaves nothing to show.
         _ = gather.enter(place("h"), on: t, epoch: 2)
