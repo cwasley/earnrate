@@ -15,7 +15,7 @@ import { loadWallet } from '../src/data/load.ts'
 import { feeCheckBasis, feeCheckView } from '../src/engine/fee-check.ts'
 import type { Recommendation } from '../src/engine/types.ts'
 import type { WalletSummary } from '../src/engine/wallet-summary.ts'
-import { makeInputs } from '../src/mcp/inputs.ts'
+import { CountryInput, makeInputs } from '../src/mcp/inputs.ts'
 import { PROMPTS } from '../src/mcp/prompts.ts'
 import type { WalletSaving } from '../src/mcp/server.ts'
 import type { Classifier } from '../src/merchants/classifier.ts'
@@ -823,6 +823,13 @@ describe('prompts', () => {
     )
     expect(plain).not.toMatch(/amount/)
     expect(plain).toMatch(/paying abroad .* pass `country`/)
+    expect(plain).toContain('Pass `country` for purchases in port')
+    for (const guidance of [plain, CountryInput.description]) {
+      expect(guidance).toContain(
+        'where the line processes the charge, when known',
+      )
+      expect(guidance).toContain('Even a dollar charge processed abroad')
+    }
 
     const priced = promptText(
       await client.getPrompt({
