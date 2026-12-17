@@ -716,6 +716,24 @@ struct WhoPaysGuest: Equatable {
         if partner == nil { current.role = .guest }
         return current
     }
+
+    // Plans' Who pays?: the comparison with the kept partner, or sharing
+    // this phone's cards when no one is kept or the list can't be used.
+    static func opening(partner: [String]?) -> Self {
+        guard let partner, !partner.isEmpty else { return WhoPaysGuest(cards: [], share: true) }
+        return WhoPaysGuest(cards: partner, role: .saved)
+    }
+
+    // The same sheet, now comparing with the kept partner.
+    func withPartner(_ partner: [String]) -> Self {
+        var current = self
+        current.role = .saved
+        current.cards = partner
+        current.name = nil
+        current.fragment = nil
+        current.share = false
+        return current
+    }
 }
 
 // A partner's or friend's name as typed: optional, trimmed and short. The

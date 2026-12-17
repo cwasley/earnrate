@@ -327,6 +327,16 @@ precondition(guest.resolved(partner: ["replacement"]).cards == ["replacement"])
 let forgotten = guest.resolved(partner: nil)
 precondition(forgotten.role == .guest && forgotten.cards.isEmpty)
 
+let returning = WhoPaysGuest.opening(partner: ["savor", "quicksilver"])
+precondition(returning.role == .saved && !returning.share && returning.cards == ["savor", "quicksilver"])
+for nobody in [WhoPaysGuest.opening(partner: nil), WhoPaysGuest.opening(partner: [])] {
+    precondition(nobody.share && nobody.role == .guest && nobody.cards.isEmpty)
+}
+var sharing = WhoPaysGuest(cards: [], share: true)
+sharing.name = "Alex"
+let switched = sharing.withPartner(["savor"])
+precondition(switched.role == .saved && !switched.share && switched.name == nil && switched.cards == ["savor"])
+
 func orNull(_ value: Any?) -> Any { value ?? NSNull() }
 
 let context = JSContext()!
@@ -538,6 +548,23 @@ test('the sheet’s words name the kept partner and this sheet’s friend', () =
     outdated:
       'James’s cards need an update. Update earnrate, scan a new code or forget them.',
   })
+})
+
+test('Plans opens on the kept partner, and their row on sharing opens that comparison', () => {
+  const swift = (file: string) =>
+    readFileSync(path.join(ROOT, 'ios/earnrate/earnrate', file), 'utf8')
+  expect(swift('AppModel.swift')).toMatch(
+    /func openWhoPays\(\) \{\s+incoming = \.whoPays\(\.opening\(partner: partner\.cards\)\)/,
+  )
+  const view = swift('WhoPaysView.swift')
+  expect(view).toContain('openPartner: openPartner)')
+  expect(view).toMatch(
+    /private func openPartner\(\) \{[^}]+\}\s+sharing = false\s+draft = draft\.withPartner\(cards\)/,
+  )
+  expect(view).toMatch(
+    /partnerLink\(text\) \{ showingPartner = true \}\s+Button \{ picking = \.someone \}/,
+  )
+  expect(whoPaysScreen().someoneElse).toBe('Someone else')
 })
 
 test('a name never goes into a shared link', () => {

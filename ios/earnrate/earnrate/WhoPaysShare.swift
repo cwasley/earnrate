@@ -26,17 +26,17 @@ struct WhoPaysShareSections: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var size
     let text: WhoPaysScreenText
-    let showPartner: () -> Void
+    let openPartner: () -> Void
     let pickTheirs: () -> Void
     @State private var chosen: [String]?
     @State private var encoded: (ids: [String], link: WhoPaysShareLink)?
     @State private var showingCode: Bool
     @State private var expanded: Bool
 
-    init(text: WhoPaysScreenText, cards: Int, showCode: Bool = false, showPartner: @escaping () -> Void,
+    init(text: WhoPaysScreenText, cards: Int, showCode: Bool = false, openPartner: @escaping () -> Void,
          pickTheirs: @escaping () -> Void) {
         self.text = text
-        self.showPartner = showPartner
+        self.openPartner = openPartner
         self.pickTheirs = pickTheirs
         _showingCode = State(initialValue: showCode)
         _expanded = State(initialValue: cards <= 4)
@@ -163,7 +163,7 @@ struct WhoPaysShareSections: View {
                 .contentShape(Rectangle())
             }
             if model.partner.state != .missing {
-                Button(action: showPartner) {
+                Button(action: openPartner) {
                     HStack {
                         Text(text.sides.saved).foregroundStyle(Color.primary)
                         Spacer(minLength: 8)

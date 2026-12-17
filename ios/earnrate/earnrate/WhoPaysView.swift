@@ -30,6 +30,7 @@ struct WhoPaysScreenText: Decodable {
     let sides: Sides
     let names: Names
     let pickTheirs: String
+    let someoneElse: String
     let yourWallet: String
     let privacy: String
     let picker: Picker
@@ -95,8 +96,9 @@ struct WhoPaysView: View {
         let partner: String?
     }
 
+    // `someone` picks a new person's cards in place of the kept partner's.
     private enum Side: String, Identifiable {
-        case theirs, yours
+        case theirs, someone, yours
         var id: String { rawValue }
     }
 
@@ -119,7 +121,7 @@ struct WhoPaysView: View {
                     linkPreview(text)
                 } else if let text, sharing, model.hasCards {
                     WhoPaysShareSections(text: text, cards: model.walletCards.count, showCode: guest.showCode,
-                                         showPartner: { showingPartner = true }) {
+                                         openPartner: openPartner) {
                         sharing = false
                         picking = .theirs
                     }
@@ -152,6 +154,13 @@ struct WhoPaysView: View {
             .navigationTitle(text?.title ?? "")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                if let text, !sharing, !previewing, model.hasCards {
+                    ToolbarItem(placement: .topBarLeading) {
+                        Button { sharing = true } label: {
+                            Label(text.share.title, systemImage: "square.and.arrow.up")
+                        }
+                    }
+                }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(text?.done ?? "") { dismiss() }
                 }
@@ -205,14 +214,14 @@ struct WhoPaysView: View {
         .closedFromOutside($picking)
         .sheet(item: $picking) { side in
             if let text {
-                WhoPaysPicker(title: side == .theirs ? otherName(text) : text.sides.yours,
+                WhoPaysPicker(title: pickerTitle(side, text),
                               words: text.picker,
-                              start: side == .theirs ? guest.cards : (guest.localCards ?? model.walletCards.map(\.id))) { ids in
-                    if side == .theirs {
+                              start: pickerStart(side)) { ids in
+                    if side == .yours {
+                        draft.localCards = ids
+                    } else {
                         draft.role = .guest
                         draft.cards = ids
-                    } else {
-                        draft.localCards = ids
                     }
                 }
             }
@@ -221,6 +230,33 @@ struct WhoPaysView: View {
 
     private func otherName(_ text: WhoPaysScreenText) -> String {
         guest.role == .saved ? text.sides.saved : text.sides.guest
+    }
+
+    private func pickerTitle(_ side: Side, _ text: WhoPaysScreenText) -> String {
+        switch side {
+        case .theirs: otherName(text)
+        case .someone: text.sides.guest
+        case .yours: text.sides.yours
+        }
+    }
+
+    private func pickerStart(_ side: Side) -> [String] {
+        switch side {
+        case .theirs: guest.cards
+        case .someone: []
+        case .yours: guest.localCards ?? model.walletCards.map(\.id)
+        }
+    }
+
+    // The kept partner's comparison, from sharing or from a friend's sheet;
+    // their details when the list can't be compared.
+    private func openPartner() {
+        guard let cards = model.partner.cards else {
+            showingPartner = true
+            return
+        }
+        sharing = false
+        draft = draft.withPartner(cards)
     }
 
     // A friend's cards compared here, not yet the kept partner's.
@@ -240,13 +276,17 @@ struct WhoPaysView: View {
     }
 
     // Each side and how many cards it compares; a tap picks that side's
-    // cards for this sheet, or shows the kept partner's. With nobody's
-    // cards yet, the row asks for them, and a kept partner stays one tap
-    // away.
+    // cards for this sheet. The kept partner's row shows their details
+    // while they're compared, and Someone else picks a new list. With
+    // nobody's cards yet, the row asks for them, and a kept partner stays
+    // one tap away.
     private func sides(_ text: WhoPaysScreenText) -> some View {
         Section {
             if guest.role == .saved {
-                partnerLink(text)
+                partnerLink(text) { showingPartner = true }
+                Button { picking = .someone } label: {
+                    sideRow(text.someoneElse, value: nil)
+                }
             } else {
                 Button { picking = .theirs } label: {
                     sideRow(guest.cards.isEmpty ? text.pickTheirs : otherName(text),
@@ -258,7 +298,7 @@ struct WhoPaysView: View {
                         draft.name = PersonName.clean(friendName)
                     }
                 }
-                if guest.cards.isEmpty, model.partner.state != .missing { partnerLink(text) }
+                if guest.cards.isEmpty, model.partner.state != .missing { partnerLink(text, open: openPartner) }
             }
             Button { picking = .yours } label: {
                 sideRow(text.sides.yours,
@@ -276,8 +316,8 @@ struct WhoPaysView: View {
         return yourArts.ids == ids ? yourArts.arts : []
     }
 
-    private func partnerLink(_ text: WhoPaysScreenText) -> some View {
-        Button { showingPartner = true } label: {
+    private func partnerLink(_ text: WhoPaysScreenText, open: @escaping () -> Void) -> some View {
+        Button(action: open) {
             sideRow(text.sides.saved, value: model.partner.cards.map { String($0.count) },
                     arts: model.partner.check?.cards?.map(\.art) ?? [])
         }

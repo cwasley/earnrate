@@ -2366,6 +2366,7 @@ export function whoPaysScreen(
     },
     names: { label: 'Name', guest: 'Friend', saved: 'Partner' },
     pickTheirs: 'Pick their cards here',
+    someoneElse: 'Someone else',
     yourWallet: 'My wallet',
     privacy: 'Only for this sheet. Nothing is saved or sent.',
     picker: {
