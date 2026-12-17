@@ -967,7 +967,7 @@ export function howItCodes(
     )
   // "warehouse clubs" when every card leaves out the same category.
   const whats = new Set(excluding.map((e) => e.what))
-  const leftOutHeading = `${saidAbove ? 'Other cards' : 'Cards'} whose terms leave out ${esc(whats.size === 1 ? ([...whats][0] ?? merchant.name) : merchant.name)}`
+  const leftOutHeading = `${saidAbove ? 'Other bonuses' : 'Bonuses'} that exclude ${esc(whats.size === 1 ? ([...whats][0] ?? merchant.name) : merchant.name)}`
   if (excluding.length > SHOWN_LEFT_OUT) {
     // The bonuses worth most as chips, every card with its terms behind a tap.
     const top = [...excluding]

@@ -1408,6 +1408,13 @@ describe('the built static pages', () => {
     expect(html).not.toContain('gas ev charging')
   })
 
+  test('Costco Gas exclusions apply to bonuses', () => {
+    const html = readFileSync(path.join(out, 'best', 'costco-gas.html'), 'utf8')
+    expect(html).toContain(
+      '<h3>Bonuses that exclude gas at superstores and warehouse clubs</h3>',
+    )
+  })
+
   test('the streaming answer includes the quarterly pick', () => {
     const html = readFileSync(path.join(out, 'best', 'streaming.html'), 'utf8')
     expect(/<p class="answer">(.*?)<\/p>/.exec(html)?.[1]).toContain(
