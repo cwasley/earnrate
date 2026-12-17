@@ -75,6 +75,7 @@ import {
   DESCRIPTION_MAX,
   esc,
   NOTIFY_SCRIPT,
+  APP_TIP_SCRIPT,
   PHONE_CTA,
   safariOnApple,
   TITLE_MAX,
@@ -1724,7 +1725,7 @@ describe('the built static pages', () => {
     }
   })
 
-  test("Safari's Notify Me line is hidden on the pages worth watching: the quarter hub while a card's next quarter is missing, a card's offer and /changes", () => {
+  test("Safari's Notify Me line is on the quarter hub while a card's next quarter is missing, and the app's line on a card's offer and /changes", () => {
     const read = (...p: string[]) => readFileSync(path.join(out, ...p), 'utf8')
     const tip = (html: string) =>
       /<p class="muted" data-notify-tip hidden>([^<]*)<\/p><script>/.exec(
@@ -1757,17 +1758,24 @@ describe('the built static pages', () => {
         expect(hub).toContain(
           `">${esc(ctx.shortName(qc.card.id))}</a>: not posted yet.`,
         )
-    expect(tip(read('cards', 'amex-gold.html'))).toBe(
-      "Safari's Notify Me (in the page menu) can tell you when this offer changes.",
-    )
+    const app = (html: string) =>
+      new RegExp(
+        `<p class="muted" data-app-tip hidden>The <a href="${APP_STORE_URL}">iPhone app</a> ([^<]*)</p><script>`,
+      ).exec(html)?.[1]
+    const gold = read('cards', 'amex-gold.html')
+    expect(tip(gold)).toBeUndefined()
+    expect(app(gold)).toBe('can tell you when this offer goes up.')
     const offerless = catalog.cards.find(
       (c) => !c.welcome_offer || !inEffect(c.welcome_offer, today),
     )
     if (offerless)
-      expect(tip(read('cards', `${offerless.id}.html`))).toBeUndefined()
-    expect(tip(read('changes.html'))).toBe(
-      "Safari's Notify Me (in the page menu) can tell you when something new is added here.",
+      expect(app(read('cards', `${offerless.id}.html`))).toBeUndefined()
+    const changes = read('changes.html')
+    expect(tip(changes)).toBeUndefined()
+    expect(app(changes)).toBe(
+      'can tell you when a bank changes a rate, fee or credit on your cards.',
     )
+    expect(changes.match(/RSS feed/g)).toHaveLength(1)
   })
 
   test("every built page's header offers the iPhone app on a phone and AI apps wider, and the home page has only the tabs", () => {
@@ -2375,6 +2383,31 @@ test("a card page's recent changes list earnrate's recent corrections, where the
   expect(html).toContain('5% at Audible.com with Prime.')
   expect(html).not.toContain('An older fix.')
   expect(recentChangesSection(ctx, releases, 'amex-gold')).toBe('')
+})
+
+test("the app's line shows only on an iPhone, reading nothing but the user agent", () => {
+  expect(APP_TIP_SCRIPT).not.toMatch(
+    /fetch|sendBeacon|XMLHttpRequest|Storage|cookie/,
+  )
+  const ua = {
+    'iPhone Safari':
+      'Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1 Mobile/15E148 Safari/604.1',
+    'iPhone Chrome':
+      'Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/142.0.7444.77 Mobile/15E148 Safari/604.1',
+    'Mac Safari':
+      'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1 Safari/605.1.15',
+    'Android Chrome':
+      'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Mobile Safari/537.36',
+  }
+  for (const [name, userAgent] of Object.entries(ua)) {
+    const tip = {
+      hidden: true,
+      hasAttribute: (a: string) => a === 'data-app-tip',
+    }
+    const document = { currentScript: { previousElementSibling: tip } }
+    runInNewContext(APP_TIP_SCRIPT, { document, navigator: { userAgent } })
+    expect(tip.hidden, name).toBe(!name.startsWith('iPhone'))
+  }
 })
 
 describe("Safari's Notify Me line", () => {

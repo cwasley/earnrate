@@ -31,7 +31,7 @@ import {
   finePrint,
   fitDescription,
   fitTitle,
-  notifyTip,
+  appTip,
   SITE,
 } from './site.ts'
 
@@ -137,8 +137,8 @@ export function changesPage(
       <h1>Credit card term changes</h1>
       <p class="updated">${esc(count)} by banks since ${esc(shortDate(facts.since))} · Card data ${esc(facts.latestVersion)}, ${esc(shortDate(facts.latestRelease))}</p>
       <p>Every bank change to a card's rates, fee, welcome offer or credits, old and new side by side. Follow along with the <a href="/changes.xml">RSS feed</a>.</p>
-      ${finePrint("<p>When a bank changes a card's earning rate, fee, welcome offer or statement credit, earnrate records the old and new terms, the date and the bank page they came from. Every Monday a script looks for every rule's quote on the bank's pages. A page it can't read gets a second try in a full browser the same day, and a card whose pages still can't be read is re-read by hand. Each card page gives the day its quotes were last all found. The RSS feed works in any feed reader app.</p>", 'How changes are tracked')}
-      ${notifyTip("Safari's Notify Me (in the page menu) can tell you when something new is added here.")}
+      ${finePrint("<p>When a bank changes a card's earning rate, fee, welcome offer or statement credit, earnrate records the old and new terms, the date and the bank page they came from. Every Monday a script looks for every rule's quote on the bank's pages. A page it can't read gets a second try in a full browser the same day, and a card whose pages still can't be read is re-read by hand. Each card page gives the day its quotes were last all found.</p>", 'How changes are tracked')}
+      ${appTip('can tell you when a bank changes a rate, fee or credit on your cards.')}
       <h2>Changes banks made</h2>
       ${issuer.length === 0 ? '<p>None recorded yet.</p>' : `<ul class="compare-list change-list">${issuer.map((d) => issuerItem(ctx, d)).join('')}</ul>`}
       <h2>earnrate's own changes</h2>
