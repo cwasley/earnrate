@@ -384,7 +384,7 @@ test('the score screen and the wallet tile refresh the score for the wallet as i
   )
   const wallet = await swift('WalletTab.swift')
   expect(wallet).toMatch(
-    /\.task\(id: \[model\.revision, asks \? 1 : 0\]\) \{[^}]*model\.walletWorth\(\)\s*if asks && model\.scoreStale \{ _ = try\? await model\.walletScore\(\) \}/,
+    /\.task\(id: \[model\.revision, asks \? 1 : 0\]\) \{[^}]*model\.walletWorth\(\)\s*guard !Task\.isCancelled, at == model\.spendingRevision else \{ return \}\s*worth = result\s*worthRevision = at\s*if asks && model\.scoreStale \{ _ = try\? await model\.walletScore\(\) \}/,
   )
   expect(wallet).toContain(
     'private var asks: Bool { onTop && model.savingCredits == 0 }',
