@@ -225,6 +225,31 @@ describe('a fee that only may apply', () => {
     })
   })
 
+  test('is not a sure answer when, without it, another card would tie and win the tiebreak', () => {
+    const both = wallet([
+      'amex-hilton-honors-business',
+      'wells-fargo-active-cash',
+    ])
+    expect(ask(both, 'shore excursion', 'US').rec.decision?.cardId).toBe(
+      'wells-fargo-active-cash',
+    )
+    expect(ask(both, 'shore excursion', 'PR').rec.decision).toMatchObject({
+      cardId: 'amex-hilton-honors-business',
+      confidence: 'medium',
+    })
+  })
+
+  test('stays a sure answer when, without it, a card would tie and go first only by the fixed order', () => {
+    const both = wallet([
+      'amex-blue-business-cash',
+      'amex-hilton-honors-business',
+    ])
+    expect(ask(both, 'shore excursion', 'PR').rec.decision).toMatchObject({
+      cardId: 'amex-hilton-honors-business',
+      confidence: 'high',
+    })
+  })
+
   test("stays a sure answer when no card's uncertain fee could change the pick", () => {
     const { rec } = ask(
       wallet(['chase-sapphire-preferred', 'chase-freedom-unlimited']),
@@ -243,7 +268,10 @@ describe('a fee that only may apply', () => {
       'Restaurants',
       'PR',
     )
-    expect(rec.decision?.cardId).toBe('capital-one-savor')
+    expect(rec.decision).toMatchObject({
+      cardId: 'capital-one-savor',
+      confidence: 'medium',
+    })
     expect(rec.notes).toContain(
       'Chase Freedom Unlimited still needs $500 for its welcome bonus, but it may charge a 3% foreign transaction fee here.',
     )
