@@ -293,9 +293,22 @@ export const OnlineOnlyCreditSchema = UsOnlyCreditSchema
 // first 90 days"): its deadline counts those days from opening and its
 // terms say them, while the card's `months` stays the window everywhere
 // else. Each quote is one of the card's own welcome_offer quotes.
+// `offer` is the welcome offer the days belong to: the app keeps this file
+// from its bundle but downloads offers, so a different offer ignores them.
 export const OfferDaysSchema = z.strictObject({
   card: KebabId,
   days: z.number().int().positive(),
+  offer: z
+    .strictObject({
+      points: z.number().positive().optional(),
+      dollars: z.number().positive().optional(),
+      spend: z.number().nonnegative(),
+      months: z.number().int().positive(),
+    })
+    .refine(
+      (o) => (o.points === undefined) !== (o.dollars === undefined),
+      'an offer needs points or dollars, not both',
+    ),
   evidence: z.array(Evidence).min(1),
 })
 

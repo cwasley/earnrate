@@ -12,6 +12,7 @@ import {
   evaluateCard,
   purchaseContext,
 } from '../engine/evaluate.ts'
+import { sameOffer } from '../engine/bonus.ts'
 import { idealHolding } from '../engine/explore.ts'
 import { NAMED_LISTS, namedKey, quoteNames } from '../engine/named.ts'
 import { isAnniversary } from '../engine/periods.ts'
@@ -959,9 +960,11 @@ function perksProblems(
     const offer = card?.welcome_offer
     if (card && !offer)
       problems.push(`${where}: ${d.card} has no welcome offer`)
-    else if (offer && Math.round((d.days * 12) / 365) !== offer.months)
+    else if (offer && !sameOffer(d.offer, offer))
+      problems.push(`${where}: its offer isn't the card's welcome offer`)
+    if (Math.round((d.days * 12) / 365) !== d.offer.months)
       problems.push(
-        `${where}: ${String(d.days)} days isn't about the offer's ${String(offer.months)} months`,
+        `${where}: ${String(d.days)} days isn't about the offer's ${String(d.offer.months)} months`,
       )
     for (const e of d.evidence)
       if (

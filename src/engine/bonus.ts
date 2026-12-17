@@ -45,13 +45,31 @@ export function bonusDollars(
   return card.currency === 'cash' ? dollars * centsPerUnit : dollars
 }
 
+type OfferKey = {
+  points?: number | null | undefined
+  dollars?: number | null | undefined
+  spend: number
+  months: number
+}
+
 // The window in days of a card's welcome offer, where its issuer states one
-// (data/perks.yaml's offer_days); the card's `months` otherwise.
-export const offerDays = (
+// (data/perks.yaml's offer_days) for this very offer: the app keeps that
+// file from its bundle but downloads offers, and a new offer's window may
+// differ. The card's `months` otherwise.
+export function offerDays(
   catalog: Pick<Catalog, 'perks'>,
   cardId: string,
-): number | undefined =>
-  catalog.perks?.offer_days?.find((d) => d.card === cardId)?.days
+  offer: OfferKey,
+): number | undefined {
+  const entry = catalog.perks?.offer_days?.find((d) => d.card === cardId)
+  return entry && sameOffer(entry.offer, offer) ? entry.days : undefined
+}
+
+export const sameOffer = (a: OfferKey, b: OfferKey) =>
+  (a.points ?? null) === (b.points ?? null) &&
+  (a.dollars ?? null) === (b.dollars ?? null) &&
+  a.spend === b.spend &&
+  a.months === b.months
 
 // The last day of a welcome offer opened on `opened`: "within the first 90
 // days" is the opening day plus 90, "within 3 months" as addMonths says.
@@ -62,7 +80,7 @@ export function offerDeadline(
 ): string | undefined {
   const offer = card.welcome_offer
   if (!offer) return undefined
-  const days = offerDays(catalog, card.id)
+  const days = offerDays(catalog, card.id, offer)
   return days === undefined
     ? addMonths(opened, offer.months)
     : addDays(opened, days)

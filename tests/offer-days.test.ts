@@ -48,9 +48,21 @@ test("a day window's quote must be one of the card's welcome_offer quotes", asyn
 test("a day window must be about the card's months", async () => {
   const copy = await loadCatalog()
   const card = copy.cards.find((c) => c.id === 'barclays-jetblue-plus')
-  if (!card?.welcome_offer) throw new Error('Missing JetBlue Plus')
+  const entry = copy.perks?.offer_days?.find((d) => d.card === card?.id)
+  if (!card?.welcome_offer || !entry) throw new Error('Missing JetBlue Plus')
   card.welcome_offer.months = 6
+  entry.offer.months = 6
   expect(catalogProblems(copy)).toContain(
     "perks offer_days barclays-jetblue-plus: 90 days isn't about the offer's 6 months",
+  )
+})
+
+test('a day window names the welcome offer it belongs to', async () => {
+  const copy = await loadCatalog()
+  const card = copy.cards.find((c) => c.id === 'barclays-jetblue-plus')
+  if (!card?.welcome_offer) throw new Error('Missing JetBlue Plus')
+  card.welcome_offer.points = 80000
+  expect(catalogProblems(copy)).toContain(
+    "perks offer_days barclays-jetblue-plus: its offer isn't the card's welcome offer",
   )
 })

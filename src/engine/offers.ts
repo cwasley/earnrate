@@ -259,7 +259,7 @@ export const withOfferDays = <T extends OfferTerms>(
   cardId: string,
   o: T,
 ): T => {
-  const days = offerDays(catalog, cardId)
+  const days = offerDays(catalog, cardId, o)
   return days === undefined ? o : { ...o, days }
 }
 
@@ -409,7 +409,7 @@ export function compareOffers(
       dollars: offer.dollars ?? null,
       spend: offer.spend,
       months: offer.months,
-      days: offerDays(catalog, card.id) ?? null,
+      days: offerDays(catalog, card.id, offer) ?? null,
       validTo: offer.valid_to ?? null,
       varies: offer.varies === true,
       note: offer.note ?? null,

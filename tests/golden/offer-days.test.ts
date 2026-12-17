@@ -16,9 +16,9 @@ beforeAll(async () => {
   catalog = await loadCatalog()
 })
 
-function tracked(id: string): Wallet {
+function tracked(id: string, from = catalog): Wallet {
   const added = addToWallet(
-    catalog,
+    from,
     null,
     { id, bonus: { opened: OPENED } },
     TODAY,
@@ -27,13 +27,13 @@ function tracked(id: string): Wallet {
   return added.wallet
 }
 
-const deadline = (id: string) => {
-  const wallet = tracked(id)
+const deadline = (id: string, from = catalog) => {
+  const wallet = tracked(id, from)
   const held = wallet.cards[0]
   if (!held) throw new Error('No card')
   return {
     saved: held.bonus?.by,
-    status: bonusStatus(catalog, wallet, held, OPENED)?.deadline,
+    status: bonusStatus(from, wallet, held, OPENED)?.deadline,
   }
 }
 
@@ -93,4 +93,32 @@ describe('welcome offers with a window in days', () => {
       offers.find((o) => o.cardId === 'chase-sapphire-preferred'),
     ).toMatchObject({ months: 3, days: null })
   })
+
+  goldenTest(
+    "a replacement offer the app downloads doesn't take the bundled day window",
+    async () => {
+      const downloaded = await loadCatalog()
+      const card = downloaded.cards.find(
+        (c) => c.id === 'barclays-jetblue-plus',
+      )
+      if (!card?.welcome_offer) throw new Error('Missing JetBlue Plus')
+      card.welcome_offer = { ...card.welcome_offer, months: 6 }
+      expect(deadline('barclays-jetblue-plus', downloaded)).toEqual({
+        saved: '2027-01-01',
+        status: '2027-01-01',
+      })
+      expect(offerLine(downloaded, card, TODAY)).toContain(
+        'after $1,000 in purchases within 6 months',
+      )
+      card.welcome_offer = {
+        ...card.welcome_offer,
+        months: 3,
+        points: 80000,
+      }
+      expect(deadline('barclays-jetblue-plus', downloaded)).toEqual({
+        saved: '2026-10-01',
+        status: '2026-10-01',
+      })
+    },
+  )
 })

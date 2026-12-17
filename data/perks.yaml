@@ -2199,101 +2199,121 @@ online_only_credits:
 offer_days:
   - card: bank-of-america-atmos-rewards-ascent
     days: 90
+    offer: { points: 70000, spend: 2500, months: 3 }
     evidence:
       - url: https://www.bankofamerica.com/credit-cards/products/alaska-airlines-credit-card/
         quote: 'spend $2,500 or more on purchases within the first 90 days of opening your account'
   - card: bank-of-america-atmos-rewards-business
     days: 90
+    offer: { points: 90000, spend: 6000, months: 3 }
     evidence:
       - url: https://business.bankofamerica.com/en/credit-cards/atmos-rewards
         quote: 'after you make $6,000 or more in purchases within the first 90 days'
   - card: bank-of-america-atmos-rewards-summit
     days: 90
+    offer: { points: 80000, spend: 4000, months: 3 }
     evidence:
       - url: https://www.bankofamerica.com/credit-cards/products/alaska-airlines-infinite-credit-card/
         quote: '$4,000 or more on purchases within the first 90 days of opening your account'
   - card: bank-of-america-customized-cash-rewards
     days: 90
+    offer: { dollars: 200, spend: 1000, months: 3 }
     evidence:
       - url: https://www.bankofamerica.com/credit-cards/products/cash-back-credit-card/
         quote: 'Online $200 cash rewards bonus after making at least $1,000 in purchases in the first 90 days'
   - card: bank-of-america-premium-rewards
     days: 90
+    offer: { points: 60000, spend: 4000, months: 3 }
     evidence:
       - url: https://www.bankofamerica.com/credit-cards/products/premium-rewards-credit-card/
         quote: 'after you make at least $4,000 in purchases in the first 90 days of account opening'
   - card: bank-of-america-travel-rewards
     days: 90
+    offer: { points: 25000, spend: 1000, months: 3 }
     evidence:
       - url: https://www.bankofamerica.com/credit-cards/products/travel-rewards-credit-card/
         quote: '25,000 online bonus points if you make at least $1,000 in purchases in the first 90 days'
   - card: bank-of-america-unlimited-cash-rewards
     days: 90
+    offer: { dollars: 250, spend: 1000, months: 3 }
     evidence:
       - url: https://www.bankofamerica.com/credit-cards/products/unlimited-cash-back-credit-card/
         quote: 'Online $250 cash rewards bonus after making at least $1,000 in purchases in the first 90 days'
   - card: barclays-jetblue-plus
     days: 90
+    offer: { points: 60000, spend: 1000, months: 3 }
     evidence:
       - url: https://cards.barclaycardus.com/banking/cards/jetblue-plus-card/
         quote: 'after spending $1,000 on purchases and paying the annual fee in full, both within the first 90 days'
   - card: barclays-wyndham-rewards-earner
     days: 90
+    offer: { points: 45000, spend: 2000, months: 3 }
     evidence:
       - url: https://cards.barclaycardus.com/banking/cards/wyndham-rewards-earner-card/
         quote: 'after spending $2,000 on qualifying purchases in the first 90 days.'
   - card: bilt-palladium
     days: 90
+    offer: { points: 50000, spend: 4000, months: 3 }
     evidence:
       - url: https://www.bilt.com/card/palladium
         quote: 'After you spend $4,000 on purchases (excluding rent or mortgage) in your first 90 days.'
   - card: capital-one-rei-co-op-mastercard
     days: 60
+    offer: { dollars: 100, spend: 0, months: 2 }
     evidence:
       - url: https://www.capitalone.com/credit-cards/rei/
         quote: 'Earn a $100 REI gift card after your first non-REI purchase outside of REI within 60 days from account opening.'
   - card: navy-federal-cash-rewards
     days: 90
+    offer: { dollars: 250, spend: 2500, months: 3 }
     evidence:
       - url: https://www.navyfederal.org/loans-cards/credit-cards/cash-rewards.html
         quote: 'You can earn $250 bonus cash when you spend $2,500 within 90 days of account opening.'
   - card: navy-federal-cash-rewards-plus
     days: 90
+    offer: { dollars: 250, spend: 2500, months: 3 }
     evidence:
       - url: https://www.navyfederal.org/loans-cards/credit-cards/cash-rewards.html
         quote: 'You can earn $250 bonus cash when you spend $2,500 within 90 days of account opening.'
   - card: navy-federal-more-rewards-amex
     days: 90
+    offer: { points: 20000, spend: 2000, months: 3 }
     evidence:
       - url: https://www.navyfederal.org/loans-cards/credit-cards/more-rewards.html
         quote: 'Earn 20,000 points when you spend $2,000 within 90 days of account opening'
   - card: penfed-power-cash-rewards
     days: 90
+    offer: { dollars: 100, spend: 1500, months: 3 }
     evidence:
       - url: https://www.penfed.org/credit-cards/power-cash-rewards-visa
         quote: 'will receive a $100 statement credit upon spending $1500 in purchase transactions within 90 days'
   - card: td-bank-target-circle-card
     days: 60
+    offer: { dollars: 50, spend: 50, months: 2 }
     evidence:
       - url: https://www.target.com/circlecard
         quote: 'within 60 days of approval'
   - card: usbank-altitude-connect
     days: 90
+    offer: { points: 20000, spend: 1000, months: 3 }
     evidence:
       - url: https://www.usbank.com/credit-cards/altitude-connect-visa-signature-credit-card.html
         quote: 'Just spend $1,000 in Net Purchases in the first 90 days.'
   - card: usbank-altitude-go
     days: 90
+    offer: { points: 20000, spend: 1000, months: 3 }
     evidence:
       - url: https://www.usbank.com/credit-cards/altitude-go-visa-signature-credit-card.html
         quote: 'Just spend $1,000 in Net Purchases in the first 90 days.'
   - card: usbank-cash-plus
     days: 90
+    offer: { dollars: 200, spend: 1000, months: 3 }
     evidence:
       - url: https://www.usbank.com/credit-cards/cash-plus-visa-signature-credit-card.html
         quote: 'Earn a $200 rewards bonus after you spend $1,000 in eligible purchases within the first 90 days of account opening'
   - card: verizon-visa-card
     days: 90
+    offer: { dollars: 150, spend: 0, months: 3 }
     evidence:
       - url: https://www.verizon.com/financial-services/verizon-visa-card/
         quote: 'make one purchase within 90 days to receive the $150 statement credit.'
