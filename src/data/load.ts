@@ -11,6 +11,7 @@ import type { Catalog } from '../schema/catalog.ts'
 import { CategoriesFileSchema } from '../schema/category.ts'
 import { SourceStatusSchema, type SourceStatus } from '../schema/checks.ts'
 import { ChangesFileSchema, type Release } from '../schema/changes.ts'
+import { CountryCurrenciesSchema } from '../schema/country-currencies.ts'
 import { CurrenciesFileSchema } from '../schema/currency.ts'
 import { IssuersFileSchema } from '../schema/issuer.ts'
 import { MembershipsFileSchema } from '../schema/membership.ts'
@@ -104,6 +105,7 @@ export async function loadCatalog(dir = DATA_DIR): Promise<Catalog> {
     travelSites,
     taxPayments,
     billPrices,
+    countryCurrencies,
     checks,
   ] = await Promise.all([
     readYaml(path.join(dir, 'categories.yaml'), CategoriesFileSchema),
@@ -122,6 +124,10 @@ export async function loadCatalog(dir = DATA_DIR): Promise<Catalog> {
     readYaml(path.join(dir, 'travel-sites.yaml'), TravelSitesFileSchema),
     loadTaxPayments(dir),
     readYaml(path.join(dir, 'bill-prices.yaml'), BillPricesSchema),
+    readYaml(
+      path.join(dir, 'country-currencies.yaml'),
+      CountryCurrenciesSchema,
+    ),
     loadChecks(checksFile(dir)),
   ])
   return {
@@ -139,6 +145,7 @@ export async function loadCatalog(dir = DATA_DIR): Promise<Catalog> {
     travelSites,
     taxPayments,
     billPrices,
+    countryCurrencies,
     ...(checks ? { checks } : {}),
   }
 }

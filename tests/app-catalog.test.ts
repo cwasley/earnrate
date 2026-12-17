@@ -43,6 +43,7 @@ describe("the iPhone app's card data download", () => {
       travelSites,
       taxPayments,
       billPrices,
+      countryCurrencies,
       ...rest
     } = await loadCatalog()
     expect(parsed.catalog).toEqual(rest)
@@ -52,6 +53,9 @@ describe("the iPhone app's card data download", () => {
     expect(protections?.car_rental.length).toBeGreaterThan(0)
     expect(travelSites?.length).toBeGreaterThan(0)
     expect(taxPayments?.processors.length).toBeGreaterThan(0)
+    expect(countryCurrencies?.currencies.EC).toBe('USD')
+    expect(countryCurrencies?.currencies).not.toHaveProperty('HT')
+    expect(countryCurrencies?.currencies).not.toHaveProperty('IO')
   })
 
   test("leaves out data/perks.yaml, whose fields an installed app's schemas don't know", () => {

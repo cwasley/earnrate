@@ -269,6 +269,19 @@ const tripMornings = (mornings: ReminderMorning[]) =>
   mornings.filter((m) => m.items.some((i) => i.startsWith('trip-')))
 
 describe('the one reminder', () => {
+  test('Ecuador: the cards to pack and the backup without a currency tip', () => {
+    const [m] = reminders({
+      wallet: SAMPLE,
+      today: BEFORE,
+      trip: { ...JAPAN, country: 'EC' },
+      deadlines: false,
+    }).mornings
+    expect(m).toMatchObject({
+      title: 'Ecuador tomorrow',
+      body: 'Pack SoFi Unlimited 2% and Amex Gold. Sapphire Preferred is your backup.',
+    })
+  })
+
   test('Japan: the cards to pack and the backup, alone on its morning', () => {
     const r = reminders({
       wallet: SAMPLE,
