@@ -461,16 +461,19 @@ struct WhoPaysView: View {
         }
     }
 
+    // A row is picked only when its chips fit at their ideal widths, so they
+    // keep those widths: a row a fraction of a point short wrapped "Amount"
+    // inside the word.
     private func chips(_ text: WhoPaysScreenText) -> some View {
         ViewThatFits(in: .horizontal) {
             HStack(spacing: 8) {
-                quick(text)
+                quick(text).fixedSize(horizontal: true, vertical: false)
                 Spacer(minLength: 0)
-                amountChip(text)
+                amountChip(text).fixedSize(horizontal: true, vertical: false)
             }
             VStack(alignment: .leading, spacing: 8) {
-                HStack(spacing: 8) { quick(text) }
-                amountChip(text)
+                HStack(spacing: 8) { quick(text).fixedSize(horizontal: true, vertical: false) }
+                amountChip(text).fixedSize(horizontal: true, vertical: false)
             }
             VStack(alignment: .leading, spacing: 8) {
                 quick(text)
