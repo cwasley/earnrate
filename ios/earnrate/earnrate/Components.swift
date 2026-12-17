@@ -339,14 +339,14 @@ struct DollarField: View {
         .id(fieldId)
         .onChange(of: focused) {
             if focused {
-                text = Self.plain(text)
+                text = Self.editable(value)
                 Task {
                     try? await Task.sleep(for: .milliseconds(350))
                     reveal(row ?? fieldId)
                 }
             } else {
                 save()
-                if let typed = Double(Self.plain(text)) { text = Self.format(typed) }
+                if let typed = Self.number(text) { text = Self.format(typed) }
             }
         }
     }
@@ -354,25 +354,36 @@ struct DollarField: View {
     private func save() {
         guard edited else { return }
         edited = false
-        let cleaned = Self.plain(text)
-        let next = cleaned.isEmpty ? nil : Double(cleaned)
+        let cleaned = text.replacingOccurrences(of: "$", with: "").trimmingCharacters(in: .whitespaces)
+        let next = Self.number(cleaned)
         if !cleaned.isEmpty && next == nil { return }
-        // Focusing the field drops its commas, which counts as an edit;
+        // Focusing the field drops its grouping, which counts as an edit;
         // the same figure to the cent isn't saved again.
         let same = next.map { n in value.map { abs($0 - n) < 0.005 } ?? false } ?? (value == nil)
         if !same { onSave(next) }
     }
 
-    // "2,634.20" while it's only shown; typing sees "2634.20".
+    // "2,634.20" while it's only shown; typing sees "2634.20", or "2634,20"
+    // where the decimal pad types a comma.
     private static func format(_ value: Double?) -> String {
         guard let value, value > 0 else { return "" }
         let cents = value.rounded() == value ? 0 : 2
         return value.formatted(.number.locale(Locale(identifier: "en_US")).precision(.fractionLength(cents)))
     }
 
-    private static func plain(_ text: String) -> String {
-        text.replacingOccurrences(of: "$", with: "").replacingOccurrences(of: ",", with: "")
-            .trimmingCharacters(in: .whitespaces)
+    static func editable(_ value: Double?, locale: Locale = .current) -> String {
+        guard let value, value > 0 else { return "" }
+        return value.rounded() == value
+            ? String(Int(value))
+            : value.formatted(.number.locale(locale).grouping(.never).precision(.fractionLength(2)))
+    }
+
+    static func number(_ text: String, locale: Locale = .current) -> Double? {
+        let typed = text.replacingOccurrences(of: "$", with: "").trimmingCharacters(in: .whitespaces)
+        let reader = NumberFormatter()
+        reader.locale = locale
+        reader.numberStyle = .decimal
+        return typed.isEmpty ? nil : reader.number(from: typed)?.doubleValue
     }
 }
 

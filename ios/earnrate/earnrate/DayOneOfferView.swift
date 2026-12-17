@@ -198,16 +198,10 @@ struct DayOneOfferView: View {
     // In the keyboard's locale: the decimal pad types "12,50" where the
     // decimal separator is a comma.
     static func number(_ text: String, locale: Locale = .current) -> Double? {
-        let typed = text.replacingOccurrences(of: "$", with: "").trimmingCharacters(in: .whitespaces)
-        let reader = NumberFormatter()
-        reader.locale = locale
-        reader.numberStyle = .decimal
-        return typed.isEmpty ? nil : reader.number(from: typed)?.doubleValue
+        DollarField.number(text, locale: locale)
     }
 
     static func plain(_ value: Double, locale: Locale = .current) -> String {
-        value.rounded() == value
-            ? String(Int(value))
-            : value.formatted(.number.locale(locale).grouping(.never).precision(.fractionLength(2)))
+        DollarField.editable(value, locale: locale)
     }
 }

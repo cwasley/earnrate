@@ -22,6 +22,8 @@ enum DayOneStoreChecks {
         precondition(DayOneOfferView.number("12.50", locale: point) == 12.5 && DayOneOfferView.number("$1,250", locale: point) == 1250, "a point reward misread")
         precondition(DayOneOfferView.number("75000", locale: comma) == 75000 && DayOneOfferView.number("", locale: comma) == nil, "a whole reward misread")
         precondition(DayOneOfferView.plain(12.5, locale: comma) == "12,50" && DayOneOfferView.plain(75000, locale: comma) == "75000", "a reward shown in the wrong format")
+        precondition(DollarField.number("12,50", locale: comma) == 12.5 && DollarField.number("2634.20", locale: point) == 2634.2, "a spending field misread its decimal separator")
+        precondition(DollarField.editable(2634.2, locale: comma) == "2634,20" && DollarField.editable(0, locale: comma) == "", "a spending field typed in the wrong format")
     }
 
     @MainActor private static func store() async throws {
