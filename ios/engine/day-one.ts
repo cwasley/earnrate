@@ -7,7 +7,6 @@ import {
 import { addMonths, bonusTerms } from '../../src/engine/bonus.ts'
 import { dayOne } from '../../src/engine/day-one.ts'
 import { bonusPlan } from '../../src/engine/day-one-bonus.ts'
-import { offerShortTerms } from '../../src/engine/offers.ts'
 import { inEffect } from '../../src/engine/periods.ts'
 import type { Spending } from '../../src/engine/renewal.ts'
 import {
@@ -333,10 +332,7 @@ export function dayOneScreen<L>(
       : untracked
         ? {
             title: DAY_ONE.bonus,
-            line: offerShortTerms(
-              untracked,
-              currencyName(catalog, card.currency),
-            ),
+            line: `${rewardText(catalog, card, untracked, untracked.varies === true)} ${NO_MINIMUM}`,
             done: false,
           }
         : null,
@@ -537,8 +533,12 @@ export const DAY_ONE_OFFER = {
   keepMet:
     "You've already reached this bonus's spending, so its terms stay as they are.",
   pointsOnCash: 'This card earns cash back, so enter the reward in dollars.',
-  noSpending: 'No spending required',
+  noSpending: 'No minimum spend',
 }
+
+// A zero minimum can still need a purchase, which only the issuer's note
+// says, so never "no spending required".
+const NO_MINIMUM = 'with no minimum spend'
 
 const unitWord = (catalog: Catalog, card: Card) =>
   /miles$/i.test(currencyName(catalog, card.currency)) ? 'miles' : 'points'
@@ -826,7 +826,7 @@ export function dayOneOffer<L>(
     ? DAY_ONE_OFFER.noPublished
     : offer.spend > 0
       ? `${issuer} lists ${lowerFirst(rewardText(catalog, card, offer, offer.varies === true))} for ${money(offer.spend)} in eligible purchases in ${monthsWord(offer.months)}.${offer.varies ? ' Your offer may be lower, or you may have no offer.' : ''}${conditions}`
-      : `${issuer} lists ${offerShortTerms(offer, currencyName(catalog, card.currency))}.${conditions}`
+      : `${issuer} lists ${lowerFirst(rewardText(catalog, card, offer, offer.varies === true))} ${NO_MINIMUM}.${conditions}`
   const ownSection =
     ownTerms && draft.reward !== null
       ? `You entered ${lowerFirst(rewardText(catalog, card, ownTerms))} for ${money(ownTerms.spend)} by ${nearDate(ownTerms.by, today)}.`

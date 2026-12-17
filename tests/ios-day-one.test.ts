@@ -623,10 +623,10 @@ describe('the welcome bonus', () => {
       expect(s.progress?.total ?? 0).toBe(
         dayOne(catalog, w, id, today).tiles.length,
       )
-      expect(s.bonus).toMatchObject({ line: /with no spending required$/ })
+      expect(s.bonus).toMatchObject({ line: /with no minimum spend$/ })
       const o = dayOneOffer(catalog, w, { id, today, spending }, cardOf)
       expect(o).toMatchObject({
-        published: { terms: 'No spending required' },
+        published: { terms: 'No minimum spend' },
         confirm: null,
         status: null,
         question: null,
@@ -635,7 +635,7 @@ describe('the welcome bonus', () => {
         editor: { draft: { reward: null, spend: null, by: null } },
       })
       expect(o.how.sections.find((x) => x.title === 'Offer')?.text).toMatch(
-        /with no spending required\. .*gift card/i,
+        /with no minimum spend\. .*gift card/i,
       )
     }
   })
@@ -958,6 +958,23 @@ describe('only terms the issuer or the person gave', () => {
       )
       expect(tb).toMatchObject({ action: 'Set up', setup: 'Set up first' })
       expect(JSON.stringify(tb)).not.toMatch(/with Chase/)
+    }
+  })
+
+  test('an offer that needs a purchase never says no spending is required', () => {
+    for (const id of [
+      'capital-one-rei-co-op-mastercard',
+      'verizon-visa-card',
+    ]) {
+      const w = wallet(id, { opened: today })
+      const o = offerFor(id, w)
+      const note = catalog.cards.find((c) => c.id === id)?.welcome_offer?.note
+      if (!note) throw new Error('no note')
+      expect(JSON.stringify([screen(w, id).bonus, o])).not.toMatch(
+        /no spending required/i,
+      )
+      expect(section(o, 'Offer')).toContain(note)
+      expect(o.scenarios).toEqual([])
     }
   })
 })
