@@ -11,9 +11,13 @@ const script =
 
 type Listener = (e: { target: unknown }) => void
 
-function load(hash: string) {
+const COMPUTER = ['code', 'desktop', 'cli']
+
+// The page at a width: on a phone the computer-only tabs' labels are hidden.
+function load(hash: string, phone = false) {
   let on = 'iphone'
   const radio = (t: string) => ({
+    id: `tab-${t}`,
     get checked() {
       return on === t
     },
@@ -21,15 +25,30 @@ function load(hash: string) {
       if (v) on = t
     },
   })
+  const label = (t: string) => ({
+    display: phone && COMPUTER.includes(t) ? 'none' : 'block',
+  })
   const listeners = new Map<string, Listener>()
+  let resized: Listener = () => undefined
   const location = { hash }
   const where = {
-    querySelector: (q: string) => radio(q.replace('#tab-', '')),
+    querySelector: (q: string) =>
+      q === 'input:checked'
+        ? radio(on)
+        : q.startsWith('[for=')
+          ? label(/tab-([a-z]+)/.exec(q)?.[1] ?? '')
+          : radio(q.replace('#tab-', '')),
   }
   runInNewContext(script.replace(/<\/?script>/g, ''), {
     document: { currentScript: { previousElementSibling: where } },
     location,
     addEventListener: (name: string, f: Listener) => listeners.set(name, f),
+    getComputedStyle: (l: { display: string }) => l,
+    matchMedia: () => ({
+      addEventListener: (_: string, f: Listener) => {
+        resized = f
+      },
+    }),
   })
   return {
     location,
@@ -37,6 +56,10 @@ function load(hash: string) {
     checked: () => on,
     pick: (t: string) => {
       on = t
+    },
+    toPhone: () => {
+      phone = true
+      resized({ target: null })
     },
   }
 }
@@ -64,5 +87,14 @@ describe("the home page's use-it tabs", () => {
     page.pick('iphone')
     page.listeners.get('click')?.({ target: { closest: () => null } })
     expect(page.checked()).toBe('iphone')
+  })
+
+  test('a computer-only tab left open gives way to Claude on a phone', () => {
+    const page = load('')
+    page.pick('cli')
+    page.toPhone()
+    expect(page.checked()).toBe('claude')
+    expect(load('', true).checked()).toBe('iphone')
+    expect(load('#claude', true).checked()).toBe('claude')
   })
 })

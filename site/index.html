@@ -570,6 +570,15 @@
         cursor: pointer;
         white-space: nowrap;
       }
+      /* Claude Code, the desktop app and the terminal need a computer. */
+      .tablist .computer {
+        display: none;
+      }
+      @media (min-width: 640px) {
+        .tablist .computer {
+          display: block;
+        }
+      }
       .where-panel {
         display: none;
         background: var(--surface);
@@ -1413,11 +1422,15 @@
             <label for="tab-iphone">iPhone</label>
             <label for="tab-claude">Claude</label>
             <label for="tab-chatgpt" data-count="setup-chatgpt">ChatGPT</label>
-            <label for="tab-code" data-count="setup-code">Claude Code</label>
-            <label for="tab-desktop" data-count="setup-desktop"
+            <label for="tab-code" class="computer" data-count="setup-code"
+              >Claude Code</label
+            >
+            <label for="tab-desktop" class="computer" data-count="setup-desktop"
               >Desktop app</label
             >
-            <label for="tab-cli" data-count="setup-cli">Terminal</label>
+            <label for="tab-cli" class="computer" data-count="setup-cli"
+              >Terminal</label
+            >
           </div>
           <div class="where-panel where-iphone">
             <div class="iphone-get">
@@ -1602,17 +1615,25 @@
         </div>
         <script>
           // A link to /#claude opens the Claude tab; with no hash the iPhone
-          // tab stays first.
+          // tab stays first. A tab hidden at this width (the computer-only
+          // ones on a phone) gives way to Claude.
           ;(() => {
             const where = document.currentScript.previousElementSibling
             const claude = () => {
               where.querySelector('#tab-claude').checked = true
             }
+            const shown = () => {
+              const on = where.querySelector('input:checked')
+              const label = on && where.querySelector(`[for="${on.id}"]`)
+              if (label && getComputedStyle(label).display === 'none') claude()
+            }
             const follow = () => {
               if (location.hash === '#claude') claude()
+              shown()
             }
             follow()
             addEventListener('hashchange', follow)
+            matchMedia('(max-width: 639px)').addEventListener('change', shown)
             // Followed again from the same address, a link fires no
             // hashchange.
             addEventListener('click', (e) => {
