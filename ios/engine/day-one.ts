@@ -7,6 +7,7 @@ import {
 import { addMonths } from '../../src/engine/bonus.ts'
 import { dayOne } from '../../src/engine/day-one.ts'
 import { bonusPlan } from '../../src/engine/day-one-bonus.ts'
+import { inEffect } from '../../src/engine/periods.ts'
 import type { Spending } from '../../src/engine/renewal.ts'
 import {
   updateInWallet,
@@ -542,9 +543,11 @@ function draftOf(
   held: WalletCard | undefined,
   preview: boolean,
   opened: string | null,
+  live: Card['welcome_offer'],
 ): OfferDraft {
   const bonus = preview ? undefined : held?.bonus
-  const offer = card.welcome_offer
+  // Saved terms lean on the offer they were saved under, ended or not.
+  const offer = bonus ? card.welcome_offer : live
   const cash = card.currency === 'cash'
   if (bonus && (bonus.points !== undefined || bonus.dollars !== undefined))
     return {
@@ -653,13 +656,22 @@ export function dayOneOffer<L>(
       title: DAY_ONE_OFFER.title,
       message: DAY_ONE.gone,
     }
-  const offer = card.welcome_offer
+  const offer =
+    card.welcome_offer && inEffect(card.welcome_offer, today)
+      ? card.welcome_offer
+      : undefined
   const issuer =
     catalog.issuers.find((i) => i.id === card.issuer)?.name ?? card.issuer
   const savedBonus = preview ? undefined : held?.bonus
   const draft =
     request.draft ??
-    draftOf(card, held, preview, request.opened ?? (preview ? today : null))
+    draftOf(
+      card,
+      held,
+      preview,
+      request.opened ?? (preview ? today : null),
+      offer,
+    )
   const ownTerms = termsOf(draft)
   // A preview of a variable offer works out the plan at its published
   // maximum: only a save ever takes a reward as the person's own.
@@ -728,7 +740,7 @@ export function dayOneOffer<L>(
   const eligibility = preview
     ? (plan.eligibility?.text ?? plan.repeatRule)
     : plan.repeatRule
-  const checked = plan.published?.checked
+  const checked = offer ? plan.published?.checked : undefined
   const sections = [
     ...(ownSection ? [{ title: 'Your offer', text: ownSection }] : []),
     { title: 'Offer', text: offerSection },

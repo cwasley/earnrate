@@ -450,6 +450,43 @@ describe('the welcome bonus', () => {
     })
   })
 
+  test('an offer past its last day is never shown, planned or filled in, but saved terms stay', () => {
+    const hilton = 'amex-hilton-honors'
+    const after = '2027-01-14'
+    const view = (w: Wallet | null, preview: boolean) =>
+      dayOneOffer(
+        catalog,
+        w,
+        { id: hilton, today: after, preview, spending },
+        cardOf,
+      )
+    const p = view(null, true)
+    expect(p).toMatchObject({
+      published: null,
+      noPublished: DAY_ONE_OFFER.noPublished,
+      question: null,
+      plan: null,
+      scenarios: [],
+    })
+    const held = view(wallet(hilton, { opened: after }), false)
+    expect(held).toMatchObject({
+      published: null,
+      confirm: null,
+      editor: { draft: { reward: null, spend: null, by: null } },
+    })
+    const kept = view(
+      wallet(hilton, {
+        opened: '2026-12-01',
+        bonus: { opened: '2026-12-01', points: 70000, spend: 2000 },
+      }),
+      false,
+    )
+    expect(kept).toMatchObject({
+      saved: { reward: '70,000 points', terms: 'After $2,000 in 6 months' },
+      editor: { draft: { reward: 70000, spend: 2000, by: '2027-06-01' } },
+    })
+  })
+
   test('with no public offer the card page still takes complete personal terms', () => {
     const none = withOffer(undefined)
     const o = offerScreen(wallet(), { opened: today }, none)
