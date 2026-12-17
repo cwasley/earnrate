@@ -13091,7 +13091,8 @@ function easyShown(
       : compared
         ? `${compared.share.spoken} ${EASY.share}: ${rewards.spoken} ${EASY.year}, ${compared.reference.spoken} ${EASY.everyRule}.`
         : `${rewards.spoken} ${EASY.year}.`
-  const confidence = held?.details.comparison?.confidence ?? null
+  const confidence =
+    held?.details.comparison?.confidence ?? screen.details.plan.confidence
   const monthly = countedLines(c, spending.lines).reduce(
     (sum, l) => sum + l.monthly,
     0,

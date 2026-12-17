@@ -454,6 +454,22 @@ describe('the bridge the app calls', () => {
     expect(parsed).toMatchObject({ kind: 'partial', done: first.done })
   })
 
+  const preview = (request: Parameters<typeof bridge>[0]) => {
+    let result = bridge(request)
+    while (result.kind === 'partial')
+      result = bridge({ ...request, prior: result.prior })
+    if (result.kind !== 'catalog') throw new Error(result.kind)
+    return result
+  }
+
+  test('states the plan’s own confidence with no comparison', () => {
+    const result = preview({ today: day, spending: onlyGroceries })
+    expect(result.details.assumptions).toContainEqual({
+      label: 'Confidence',
+      value: 'High',
+    })
+  })
+
   test('refuses a batch carried over from another day', () => {
     const first = bridge({ today: day })
     if (first.kind !== 'partial') throw new Error(first.kind)
