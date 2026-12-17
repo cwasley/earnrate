@@ -101,7 +101,12 @@ export function cardText(catalog: Catalog, today: () => string = localToday) {
     if (r.pick) {
       if (r.pick.automatic || r.pick.options.length !== 1) return null
       const when = PICK_ADJECTIVES[r.pick.period]
-      const name = pickName(catalog, card, r.pick.choice, r.pick.options[0]!)
+      const name = pickName(
+        catalog,
+        card,
+        r.pick.choice,
+        r.pick.options[0] ?? '',
+      )
       // "it" reads as the page's own topic, so name a pick that doesn't
       // contain it (transit is picked as ground transportation).
       const it =
