@@ -2,6 +2,10 @@
 
 Every change to card rules, merchants, categories or currencies under `data/`. Bump `data/VERSION` (`YYYY.MM.DD`, plus `.N` for a second release on the same day) and add a section here in the same commit, with the same release's entries in `data/changes.yaml` (the structured record, each change tagged by cause). Each row cites the issuer page the new value came from.
 
+## 2026.12.17.1
+
+- Costco Travel (`costco-travel`): every answer about it now ranks only Visa and Mastercard cards, so an American Express card such as Credit One Wander (5%) no longer comes first; the Costco Anywhere Visa stays at 3%. Costco Travel's terms: "Visa® and MasterCard are the only acceptable forms of payment" (stated for cruises and packages; applied to all Costco Travel bookings). [Costco Travel terms](https://www.costcotravel.com/info/terms-and-conditions)
+
 ## 2026.12.17
 
 - Citi AAdvantage Executive (`citi-aadvantage-executive`): its Avis and Budget credit (`avis-budget`) is listed in a new `online_only_credits` section of `data/perks.yaml`, quoted from the card's page ("eligible prepaid car rentals are booked directly on avis.com or budget.com"). It's there for the iPhone app's answers at a rental counter; no answer, amount or rate changes yet. [Citi AAdvantage Executive page](https://www.citi.com/credit-cards/citi-aadvantage-executive-world-legend-mastercard)
