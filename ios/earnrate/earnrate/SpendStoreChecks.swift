@@ -915,8 +915,11 @@ enum SpendStoreChecks {
                                                   card: card, query: "Target in app", whole: false)
                 if !tapFirst { _ = try writer.enqueue(tap) }
                 await log.process()
-                guard let pending = log.entries.first(where: { $0.state == .needsMatch }),
-                      let first = log.entries.first(where: { $0.active }) else { throw SpendFailure.failed }
+                let current = try phone.store.read().saved.entries
+                guard current.count == 2,
+                      let pending = current.first(where: { $0.state == .needsMatch }),
+                      let first = current.first(where: { $0.active }),
+                      pending.matchIDs == [first.id] else { throw SpendFailure.failed }
                 try await rejects(.conflict) { try await log.resolve(pending, sameAs: first) }
                 if tapFirst && choice == .manual {
                     writer.interrupt = { if $0 == .log && !$1 { throw SpendFailure.failed } }
