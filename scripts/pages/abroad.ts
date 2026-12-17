@@ -11,13 +11,14 @@ import {
 } from '../../src/engine/explore.ts'
 import { membershipUpgradeText } from '../../src/engine/memberships.ts'
 import { ABROAD } from '../../src/engine/recommend.ts'
-import { ruleWhat } from '../../src/engine/rule-text.ts'
+import { ruleWhat, shortenedKind } from '../../src/engine/rule-text.ts'
 import {
   bareRate,
   brandOnlyPlace,
   capitalize,
   costsBelowZero,
   listed,
+  LOCAL_CURRENCY,
   NETWORK_SHORT,
   pct,
   returnWords,
@@ -37,6 +38,7 @@ export const ABROAD_KINDS: { category: string; label: string }[] = [
   { category: 'dining', label: 'Dining' },
   { category: 'travel.hotels', label: 'Hotels' },
   { category: 'travel.flights', label: 'Flights' },
+  { category: 'travel.cruise', label: 'Cruises' },
   { category: 'transit', label: 'Transit' },
   { category: 'grocery', label: 'Groceries' },
   { category: 'gas', label: 'Gas' },
@@ -44,7 +46,10 @@ export const ABROAD_KINDS: { category: string; label: string }[] = [
 
 const SHOWN = 10
 
-export function abroadPage(ctx: PageContext, lastmod: string): GeneratedPage {
+export function abroadPage(
+  ctx: PageContext,
+  dateForEntries: (ids: string[]) => string,
+): GeneratedPage {
   const { catalog, shortName, issuerName, feeLabel, art } = ctx
   const card = (id: string) => ctx.cards.get(id)
   const explore = (category: string, filters: CardFilters) =>
@@ -177,6 +182,20 @@ export function abroadPage(ctx: PageContext, lastmod: string): GeneratedPage {
   }
   const home = geographic('us_only')
   const away = geographic('foreign_only')
+  const entries = new Set(catalog.perks?.brand_only?.flatMap((b) => b.at))
+  for (const { rules } of [...home, ...away]) {
+    for (const { match, requires, what } of rules) {
+      if (requires?.membership) entries.add(requires.membership)
+      if (match.any || match.choice !== undefined || what !== undefined)
+        continue
+      for (const id of match.categories ?? []) entries.add(id)
+      const merchants = match.merchants ?? []
+      for (const id of merchants) entries.add(id)
+      const kind = shortenedKind(catalog, merchants)
+      if (kind) entries.add(kind)
+    }
+  }
+  const lastmod = dateForEntries([...entries])
 
   const personal = catalog.cards.filter((c) =>
     matchesFilters(c, ALL_PERSONAL_CARDS),
@@ -250,6 +269,7 @@ export function abroadPage(ctx: PageContext, lastmod: string): GeneratedPage {
       <h1>${esc(ABROAD_NAME)}</h1>
       <p class="updated">Updated ${esc(ctx.dayWords(lastmod))}</p>
       <p>Personal cards with no foreign transaction fee, ranked by what each earns abroad outside its bonus categories.</p>
+      <p>${esc(LOCAL_CURRENCY)}</p>
       ${tiles}
       ${ranking}
       <details class="fine"><summary>How this is worked out</summary><p>From each bank's terms, on a purchase outside the U.S. that isn't in a bonus category. Points are counted at earnrate's default values. Each row names the card's network; earnrate has no data on where each network is taken abroad.</p>${restrictedNote}${storeNote}</details>

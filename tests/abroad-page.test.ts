@@ -9,7 +9,7 @@ const TODAY = '2026-12-03'
 const catalog = await loadCatalog()
 const page = abroadPage(
   pageContext(catalog, { today: TODAY, dataVersion: 'test' }),
-  TODAY,
+  () => TODAY,
 )
 const fee = (id: string) =>
   catalog.cards.find((c) => c.id === id)?.foreign_transaction_fee
@@ -25,6 +25,27 @@ const rowsIn = (html: string) =>
   ].map((m) => ({ id: m[1] ?? '', rate: Number.parseFloat(m[2] ?? '') }))
 
 describe('/abroad', () => {
+  test('dates the geographic bonus names shown on the page', () => {
+    const dated = abroadPage(
+      pageContext(catalog, { today: TODAY, dataVersion: 'test' }),
+      (ids) => {
+        expect(ids).toContain('grocery.supermarket')
+        expect(ids).toContain('uber')
+        expect(ids).toContain('streaming')
+        expect(ids).not.toContain('hilton')
+        return '2026-12-01'
+      },
+    )
+    expect(dated.lastmod).toBe('2026-12-01')
+  })
+
+  test('shows the currency choice and cruise rankings', () => {
+    expect(page.html).toContain('choose the local currency.')
+    expect(section('<dt>Cruises</dt>', '</dd>').match(/href="/g)).toHaveLength(
+      3,
+    )
+  })
+
   test('ranks only cards with no foreign transaction fee, best first', () => {
     const rows = rowsIn(section('<ol class="cards">', '<h2>'))
     expect(rows.length).toBeGreaterThan(40)

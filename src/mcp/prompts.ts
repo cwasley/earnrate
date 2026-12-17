@@ -80,6 +80,7 @@ export function registerPrompts(
           ...(country === null
             ? [
                 'If the user mentions paying abroad or in another currency, ask where, or pass `country` as its two-letter code.',
+                'A cruise line’s onboard account is usually billed in U.S. dollars. Pass `country` for purchases in port. For onboard charges, pass the country where the line processes the charge, when known. Even a dollar charge processed abroad can incur a foreign transaction fee.',
               ]
             : []),
         ],

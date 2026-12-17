@@ -3,6 +3,14 @@
 # changed a term after earnrate had recorded the old value correctly; see
 # src/schema/changes.ts for the fields.
 
+- version: '2026.12.16.1'
+  date: 2026-12-16
+  changes:
+    - cause: addition
+      categories: [travel]
+      summary: Trips abroad explain why to choose local currency when a card machine offers to charge in dollars.
+      source: https://www.visa.com/en-us/personal/travel/dynamic-currency-conversion
+
 - version: '2026.12.16'
   date: 2026-12-16
   changes:

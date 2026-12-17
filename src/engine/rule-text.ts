@@ -231,7 +231,10 @@ export function mergeSiteRules(
 // A long list of mostly one kind of store reads as "select streaming
 // services": Amex's streaming list also names Audible, which isn't one.
 // Null when the list is read out in full.
-function shortenedKind(catalog: Catalog, merchants: string[]): string | null {
+export function shortenedKind(
+  catalog: Catalog,
+  merchants: string[],
+): string | null {
   const counts = new Map<string, number>()
   for (const id of merchants) {
     const category = findMerchant(catalog, id)?.category

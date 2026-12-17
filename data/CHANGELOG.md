@@ -2,6 +2,10 @@
 
 Every change to card rules, merchants, categories or currencies under `data/`. Bump `data/VERSION` (`YYYY.MM.DD`, plus `.N` for a second release on the same day) and add a section here in the same commit, with the same release's entries in `data/changes.yaml` (the structured record, each change tagged by cause). Each row cites the issuer page the new value came from.
 
+## 2026.12.16.1
+
+- Trips abroad explain why to choose local currency when a card machine offers to charge in dollars. [Visa's dynamic currency conversion guidance](https://www.visa.com/en-us/personal/travel/dynamic-currency-conversion)
+
 ## 2026.12.16
 
 - Cruise searches now recognize 15 more lines and the phrases “cruise line,” “cruise lines,” and “cruise ship.” Royal Caribbean also matches RCCL and “royal caribbean cruise.” Disney Cruise Line matches its booking website.
