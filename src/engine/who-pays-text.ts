@@ -431,7 +431,13 @@ export function whoPaysView(
       note(`Rewards are spendable only at ${pick.brandOnly.place}.`)
     if (bounds) {
       const text = capText(catalog, bounds, capFirst, notes)
-      if (bounds.mayChangePayer !== false) note(text)
+      const { upper, lower } = bounds
+      const changes =
+        !upper ||
+        !lower ||
+        upper.cardId !== lower.cardId ||
+        figure(upper) !== figure(lower)
+      if (bounds.mayChangePayer !== false || changes) note(text)
       lines.add(owned(text))
     }
     if (pick.foreignFee)

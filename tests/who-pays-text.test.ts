@@ -513,3 +513,13 @@ test('a checkout that could change the payer heads the answer', () => {
   const { view } = compare('etsy.com', ['paypal-cashback-mastercard'])
   expect(view.headline).toBe('Depends on checkout')
 })
+
+test('a cap that changes the card or figure stays noted when the payer holds', () => {
+  const { result, view } = compare('Kroger', [blue, savor])
+  expect(result.capBounds[0]?.mayChangePayer).toBe(false)
+  expect(view.headline).toBe('You pay')
+  expect(view.rows[0]?.figure).toBe('$4.80')
+  expect(view.rows[0]?.notes).toEqual([
+    'Assumes room under Amex Blue Cash Preferred’s $6,000 calendar-year cap. Once it’s used up, Capital One Savor earns $2.40.',
+  ])
+})
