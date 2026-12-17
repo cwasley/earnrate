@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest'
 import { catalogProblems } from '../src/data/integrity.ts'
 import { loadCatalog } from '../src/data/load.ts'
+import { offerDeadline } from '../src/engine/bonus.ts'
 
 const catalog = await loadCatalog()
 
@@ -65,4 +66,17 @@ test('a day window names the welcome offer it belongs to', async () => {
   expect(catalogProblems(copy)).toContain(
     "perks offer_days barclays-jetblue-plus: its offer isn't the card's welcome offer",
   )
+})
+
+test("a day window isn't applied once the card's offer quote no longer says it", async () => {
+  const copy = await loadCatalog()
+  const card = copy.cards.find((c) => c.id === 'barclays-jetblue-plus')
+  if (!card?.welcome_offer) throw new Error('Missing JetBlue Plus')
+  expect(offerDeadline(copy, card, '2026-07-01')).toBe('2026-09-29')
+  card.evidence = card.evidence.map((e) =>
+    e.rule === 'welcome_offer'
+      ? { ...e, quote: 'after spending $1,000 within 3 months of opening' }
+      : e,
+  )
+  expect(offerDeadline(copy, card, '2026-07-01')).toBe('2026-10-01')
 })

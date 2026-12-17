@@ -55,14 +55,24 @@ type OfferKey = {
 // The window in days of a card's welcome offer, where its issuer states one
 // (data/perks.yaml's offer_days) for this very offer: the app keeps that
 // file from its bundle but downloads offers, and a new offer's window may
-// differ. The card's `months` otherwise.
+// differ, so the entry's quotes must still be the loaded card's. The card's
+// `months` otherwise.
 export function offerDays(
-  catalog: Pick<Catalog, 'perks'>,
+  catalog: Pick<Catalog, 'perks' | 'cards'>,
   cardId: string,
   offer: OfferKey,
 ): number | undefined {
   const entry = catalog.perks?.offer_days?.find((d) => d.card === cardId)
-  return entry && sameOffer(entry.offer, offer) ? entry.days : undefined
+  const quotes = catalog.cards
+    .find((c) => c.id === cardId)
+    ?.evidence.filter((e) => e.rule === 'welcome_offer')
+  return entry &&
+    sameOffer(entry.offer, offer) &&
+    entry.evidence.every((e) =>
+      quotes?.some((q) => q.url === e.url && q.quote === e.quote),
+    )
+    ? entry.days
+    : undefined
 }
 
 export const sameOffer = (a: OfferKey, b: OfferKey) =>
@@ -74,7 +84,7 @@ export const sameOffer = (a: OfferKey, b: OfferKey) =>
 // The last day of a welcome offer opened on `opened`: "within the first 90
 // days" is the opening day plus 90, "within 3 months" as addMonths says.
 export function offerDeadline(
-  catalog: Pick<Catalog, 'perks'>,
+  catalog: Pick<Catalog, 'perks' | 'cards'>,
   card: Pick<Card, 'id' | 'welcome_offer'>,
   opened: string,
 ): string | undefined {
@@ -87,7 +97,7 @@ export function offerDeadline(
 }
 
 export function bonusTerms(
-  catalog: Pick<Catalog, 'perks'>,
+  catalog: Pick<Catalog, 'perks' | 'cards'>,
   card: Card,
   bonus: NonNullable<WalletCard['bonus']>,
 ) {

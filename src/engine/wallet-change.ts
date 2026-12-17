@@ -159,7 +159,7 @@ function pickKey(card: Card, today: string): string | null {
 }
 
 export function cardFields(
-  catalog: Pick<Catalog, 'perks'>,
+  catalog: Pick<Catalog, 'perks' | 'cards'>,
   card: Card,
   held: WalletCard | null,
   input: CardInput,

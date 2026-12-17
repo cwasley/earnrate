@@ -264,7 +264,7 @@ const noMinimumText = (o: Pick<OfferTerms, 'days'>) =>
 // A card's current offer with its window in days, where the issuer states
 // one, for offerTerms.
 export const withOfferDays = <T extends OfferTerms>(
-  catalog: Pick<Catalog, 'perks'>,
+  catalog: Pick<Catalog, 'perks' | 'cards'>,
   cardId: string,
   o: T,
 ): T => {
