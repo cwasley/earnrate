@@ -2,7 +2,7 @@ import type { Catalog } from '../schema/catalog.ts'
 import type { CheckedBy } from '../schema/checks.ts'
 import { offerChecked, offerCheckedOn } from './checked.ts'
 import type { Wallet } from '../schema/wallet.ts'
-import { bonusDollars } from './bonus.ts'
+import { bonusDollars, offerDays } from './bonus.ts'
 import { allCreditsYear } from './credits.ts'
 import { matchesFilters } from './explore.ts'
 import type { Spending } from './renewal.ts'
@@ -50,6 +50,8 @@ export type OfferSummary = {
   dollars: number | null
   spend: number
   months: number
+  // The window in days, where the issuer states it that way (offer_days).
+  days: number | null
   validTo: string | null
   varies: boolean // the amount is the most it can be ("up to")
   note: string | null
@@ -211,6 +213,8 @@ type OfferTerms = {
   dollars?: number | null | undefined
   spend: number
   months: number
+  // Said in place of `months` when the issuer gives the window in days.
+  days?: number | null | undefined
   varies?: boolean | undefined
 }
 
@@ -219,7 +223,7 @@ type OfferTerms = {
 export function offerTerms(o: OfferTerms, currencyName: string): string {
   const spend =
     o.spend > 0
-      ? `after ${money(o.spend)} in purchases within ${monthsText(o.months)}`
+      ? `after ${money(o.spend)} in purchases within ${windowText(o)}`
       : 'with no minimum spend'
   return `${offerAmount(o, currencyName)} ${spend}`
 }
@@ -230,7 +234,7 @@ export function offerTerms(o: OfferTerms, currencyName: string): string {
 export function offerShortTerms(o: OfferTerms, currencyName: string): string {
   const spend =
     o.spend > 0
-      ? `after ${money(o.spend)} in ${monthsText(o.months)}`
+      ? `after ${money(o.spend)} in ${windowText(o)}`
       : 'with no minimum spend'
   const unit = /\b(points|miles)$/.exec(currencyName)?.[1] ?? currencyName
   return `${offerAmount(o, unit)} ${spend}`
@@ -243,8 +247,21 @@ const offerAmount = (o: OfferTerms, currencyName: string) =>
       : money(o.dollars ?? 0)
   }`
 
-const monthsText = (months: number) =>
-  `${String(months)} month${months === 1 ? '' : 's'}`
+const windowText = (o: Pick<OfferTerms, 'months' | 'days'>) =>
+  o.days === null || o.days === undefined
+    ? `${String(o.months)} month${o.months === 1 ? '' : 's'}`
+    : `${String(o.days)} days`
+
+// A card's current offer with its window in days, where the issuer states
+// one, for offerTerms.
+export const withOfferDays = <T extends OfferTerms>(
+  catalog: Pick<Catalog, 'perks'>,
+  cardId: string,
+  o: T,
+): T => {
+  const days = offerDays(catalog, cardId)
+  return days === undefined ? o : { ...o, days }
+}
 
 export const offerOrder = (a: OfferSummary, b: OfferSummary) =>
   Number(a.ineligible !== null) - Number(b.ineligible !== null) ||
@@ -392,6 +409,7 @@ export function compareOffers(
       dollars: offer.dollars ?? null,
       spend: offer.spend,
       months: offer.months,
+      days: offerDays(catalog, card.id) ?? null,
       validTo: offer.valid_to ?? null,
       varies: offer.varies === true,
       note: offer.note ?? null,

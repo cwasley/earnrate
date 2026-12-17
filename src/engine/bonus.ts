@@ -1,7 +1,7 @@
 import type { Card } from '../schema/card.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import type { Wallet, WalletCard } from '../schema/wallet.ts'
-import { daysBetween } from './periods.ts'
+import { addDays, daysBetween } from './periods.ts'
 import { roundCents } from './text.ts'
 import { cardValuation } from './valuation.ts'
 
@@ -45,14 +45,37 @@ export function bonusDollars(
   return card.currency === 'cash' ? dollars * centsPerUnit : dollars
 }
 
+// The window in days of a card's welcome offer, where its issuer states one
+// (data/perks.yaml's offer_days); the card's `months` otherwise.
+export const offerDays = (
+  catalog: Pick<Catalog, 'perks'>,
+  cardId: string,
+): number | undefined =>
+  catalog.perks?.offer_days?.find((d) => d.card === cardId)?.days
+
+// The last day of a welcome offer opened on `opened`: "within the first 90
+// days" is the opening day plus 90, "within 3 months" as addMonths says.
+export function offerDeadline(
+  catalog: Pick<Catalog, 'perks'>,
+  card: Pick<Card, 'id' | 'welcome_offer'>,
+  opened: string,
+): string | undefined {
+  const offer = card.welcome_offer
+  if (!offer) return undefined
+  const days = offerDays(catalog, card.id)
+  return days === undefined
+    ? addMonths(opened, offer.months)
+    : addDays(opened, days)
+}
+
 export function bonusTerms(
+  catalog: Pick<Catalog, 'perks'>,
   card: Card,
   bonus: NonNullable<WalletCard['bonus']>,
 ) {
-  const offer = card.welcome_offer
   return {
-    spend: bonus.spend ?? offer?.spend,
-    by: bonus.by ?? (offer ? addMonths(bonus.opened, offer.months) : undefined),
+    spend: bonus.spend ?? card.welcome_offer?.spend,
+    by: bonus.by ?? offerDeadline(catalog, card, bonus.opened),
   }
 }
 
@@ -68,7 +91,7 @@ export function bonusStatus(
   if (!card) return null
   const offer = card.welcome_offer
 
-  const { spend = null, by: deadline = null } = bonusTerms(card, bonus)
+  const { spend = null, by: deadline = null } = bonusTerms(catalog, card, bonus)
 
   const valuation = cardValuation(catalog, wallet, card)
   const points =

@@ -90,7 +90,11 @@ import type { Card, Rule } from '../src/schema/card.ts'
 import { pairMemberRates } from '../src/engine/wallet-summary.ts'
 import type { Catalog } from '../src/schema/catalog.ts'
 import type { Merchant } from '../src/schema/merchant.ts'
-import { OFFERS_MAY_DIFFER, offerTerms } from '../src/engine/offers.ts'
+import {
+  OFFERS_MAY_DIFFER,
+  offerTerms,
+  withOfferDays,
+} from '../src/engine/offers.ts'
 import { repeatRuleText } from '../src/engine/repeat-bonus.ts'
 import { milestoneStarts, milestoneWhat } from '../src/engine/milestones.ts'
 import {
@@ -1593,7 +1597,7 @@ function offerText(card: Card): string {
   const o = card.welcome_offer
   const history = offerHistorySection(ctx, card)
   if (!o || !inEffect(o, today)) return history
-  const offer = `${esc(offerTerms(o, currencyName(catalog, card.currency)))}${o.valid_to ? `, through ${esc(shortDate(o.valid_to))}` : ''}, ${esc(ctx.offerSeen(card))}.`
+  const offer = `${esc(offerTerms(withOfferDays(catalog, card.id, o), currencyName(catalog, card.currency)))}${o.valid_to ? `, through ${esc(shortDate(o.valid_to))}` : ''}, ${esc(ctx.offerSeen(card))}.`
   // Who can get it is fine print: the offer line says what it is.
   const tip = appTip('can tell you when this offer goes up.')
   const again = `<p><b>Can you get it again?</b> ${esc(repeatRuleText(catalog, card))} <a href="/bonus-rules">Every card's rule</a></p>${o.repeat ? finePrint([evidenceFor(card, 'repeat')], "The bank's words") : ''}<p><a href="${WELCOME_OFFERS}">Every card's welcome offer, ranked</a></p>`
@@ -2761,7 +2765,7 @@ function compareOffers(c: Comparison): string {
     const name = `<strong>${esc(shortName(card.id))}:</strong>`
     if (!o || !inEffect(o, today))
       return `<li>${name} no public welcome offer on its bank's page.</li>`
-    return `<li>${name} ${esc(offerTerms(o, currencyName(catalog, card.currency)))}${o.valid_to ? `, through ${esc(shortDate(o.valid_to))}` : ''}, ${esc(ctx.offerSeen(card))}.</li>`
+    return `<li>${name} ${esc(offerTerms(withOfferDays(catalog, card.id, o), currencyName(catalog, card.currency)))}${o.valid_to ? `, through ${esc(shortDate(o.valid_to))}` : ''}, ${esc(ctx.offerSeen(card))}.</li>`
   })
   return `<h2>Public welcome offers</h2><ul>${items.join('')}</ul><p class="muted">${esc(OFFERS_MAY_DIFFER)}</p>`
 }

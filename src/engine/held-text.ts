@@ -8,7 +8,7 @@ import type { CreditChoice, CreditState, NightState } from './credits.ts'
 import { activationGroup } from './evaluate.ts'
 import { effectiveMemberships, pickRate } from './memberships.ts'
 import { milestoneSummaries } from './milestones.ts'
-import { offerTerms } from './offers.ts'
+import { offerTerms, withOfferDays } from './offers.ts'
 import { inEffect } from './periods.ts'
 import type { MonthAsk } from './repeat-bonus.ts'
 import { ruleWhat } from './rule-text.ts'
@@ -102,7 +102,7 @@ export function anniversaryLabel(needsAnniversary: boolean, fee: boolean) {
 export function offerLine(catalog: Catalog, card: Card, today: string): string {
   const o = card.welcome_offer
   if (!o || !inEffect(o, today)) return ''
-  return `Published offer: ${offerTerms(o, currencyName(catalog, card.currency))}.`
+  return `Published offer: ${offerTerms(withOfferDays(catalog, card.id, o), currencyName(catalog, card.currency))}.`
 }
 
 // "Welcome bonus: $1,200 of $4,000 · 41 days left"
