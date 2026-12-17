@@ -196,6 +196,7 @@ enum SpendStoreChecks {
         try await manualReviewReceipts(root, engine: engine)
         try await separateManualBookings(root, engine: engine)
         try await checkoutMatches(root, engine: engine)
+        try await checkoutChoices(root, engine: engine)
         try await pairingChecks(root, engine: engine)
         try await capacityCheck(root, engine: engine)
         try await pairedValuation(root, engine: engine)
@@ -891,6 +892,55 @@ enum SpendStoreChecks {
                     let pending = rows.first { $0.state == .needsMatch }
                     precondition(rows.count == 2 && pending?.id == (tapFirst ? manual.id : tap.id))
                 }
+            }
+        }
+    }
+
+    private static func checkoutChoices(_ root: URL, engine: Engine) async throws {
+        let date = Day.date(today)!
+        let card = "amex-blue-cash-everyday"
+        for tapFirst in [false, true] {
+            for choice in [SpendEvidence.Source.tap, .manual] {
+                let phone = try Fixture(root, engine)
+                let writer = phone.launch()
+                try writer.wallet.save(JSONSerialization.data(withJSONObject: ["cards": [["id": card], ["id": "apple-card"]]]))
+                let log = ApplePayLog(writer: writer, clock: { date }) { _, _ in true }
+                let tap = ApplePayLog.Tap(id: UUID(), date: date, merchant: "Target in store", amount: 20,
+                                          abroad: false, card: "Blue Cash Everyday", capturedDay: today)
+                if tapFirst {
+                    _ = try writer.enqueue(tap)
+                    await log.process()
+                }
+                let manual = try await log.manual(id: UUID(), date: date, merchant: "Target", amount: 20,
+                                                  card: card, query: "Target in app", whole: false)
+                if !tapFirst { _ = try writer.enqueue(tap) }
+                await log.process()
+                guard let pending = log.entries.first(where: { $0.state == .needsMatch }),
+                      let first = log.entries.first(where: { $0.active }) else { throw SpendFailure.failed }
+                try await rejects(.conflict) { try await log.resolve(pending, sameAs: first) }
+                if tapFirst && choice == .manual {
+                    writer.interrupt = { if $0 == .log && !$1 { throw SpendFailure.failed } }
+                    try await rejects(.failed) { try await log.resolve(pending, sameAs: first, checkout: choice) }
+                    writer.interrupt = nil
+                    await log.process()
+                } else {
+                    try await log.resolve(pending, sameAs: first, checkout: choice)
+                }
+                let rows = try phone.store.read().saved.entries
+                guard rows.count == 1, let joined = rows.first else { throw SpendFailure.failed }
+                let online = choice == .manual
+                precondition(joined.id == manual.id && joined.spending?.pairedID == tap.id)
+                precondition(joined.channel == (online ? "online" : "in_store"))
+                precondition(joined.spending?.contribution?["earnedCents"] == .integer(online ? 60 : 20))
+                precondition((joined.undo?.contains("us-online-retail") == true) == online)
+                try await log.undo(joined)
+                try await rejects(.conflict) { try await log.undo(joined) }
+                let saved = try phone.store.read().saved
+                precondition(saved.spending?.totals["monthly"] == .array([]))
+                try await log.count(saved.entries[0], on: "apple-card")
+                let recounted = try phone.store.read().saved.entries[0]
+                precondition(recounted.channel == joined.channel)
+                precondition(recounted.spending?.contribution?["earnedCents"] == .integer(online ? 20 : 40))
             }
         }
     }

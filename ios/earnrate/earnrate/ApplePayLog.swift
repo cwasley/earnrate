@@ -137,6 +137,7 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
     var merchantId: String?
     var channel: String?
     var payment: String?
+    var useManualCheckout: Bool?
     var walletCard: String // the card's name in Apple Wallet, never a number
     var cardId: String?
     var kind: String?
@@ -482,7 +483,7 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
         entry.pairedRevisions = nil
         entry.reviewedRevision = nil
         let result: LoggedPurchase
-        let manualBooking = evidence.source == .manual && (evidence.pairedID == nil || kind != nil)
+        let manualBooking = evidence.source == .manual && (evidence.pairedID == nil || entry.useManualCheckout == true || kind != nil)
         if manualBooking {
             let manual = try await bookManual(entry, card: cardId, kind: kind, day: evidence.capturedDay, query: query, whole: whole, draft: draft)
             result = manual.result
@@ -566,7 +567,7 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
         return true
     }
 
-    private func pair(_ input: PurchaseEntry, with first: PurchaseEntry, draft: PurchaseCommit.Draft) async throws {
+    private func pair(_ input: PurchaseEntry, with first: PurchaseEntry, checkout: SpendEvidence.Source? = nil, draft: PurchaseCommit.Draft) async throws {
         let manual = input.spending?.source == .manual ? input : first
         let tap = input.spending?.source == .tap ? input : first
         guard let card = manual.cardId, let tapEvidence = tap.spending else { throw SpendFailure.conflict }
@@ -574,7 +575,9 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
         let prefersTapKind = manual.kindFrom == "guess" && tap.kindFrom == "picked" &&
             savedTapKind != nil && tap.kind == savedTapKind
         let useInput: Bool
-        if prefersTapKind {
+        if let checkout {
+            useInput = input.spending?.source == checkout
+        } else if prefersTapKind {
             useInput = input.id == tap.id
         } else {
             useInput = PurchaseMatch.knownStore(input) != nil &&
@@ -582,15 +585,16 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
                 || input.id == manual.id && input.kind != nil && PurchaseMatch.knownStore(first) == nil
         }
         var joined = first
-        if !useInput, first.id == manual.id, var valued = first.tapValuation, let original = first.spending?.contribution {
+        if checkout == nil, !useInput, first.id == manual.id, var valued = first.tapValuation, let original = first.spending?.contribution {
             for key in ["sequence", "generation", "capturedAtMs"] { valued[key] = original[key] }
             joined.spending?.contribution = valued
             if joined.kindFrom == "guess" && joined.kinds == nil { joined.kinds = tap.kinds }
-        } else if useInput || first.id == manual.id {
+        } else if useInput || (checkout == nil && first.id == manual.id) {
             let bookedWallet = draft.wallet
             try await reverse(first, draft: draft)
             var corrected = useInput ? input : first
             corrected.spending?.capturedDay = tapEvidence.capturedDay
+            corrected.useManualCheckout = checkout == .manual
             corrected.spending?.pairedID = tap.id
             corrected.undo = nil
             corrected.spending?.contribution = nil
@@ -598,6 +602,7 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
             guard joined.active else { throw Refusal.engine(joined.message) }
             if bookedWallet == draft.wallet { joined.undo = first.undo }
         }
+        joined.useManualCheckout = checkout == .manual
         joined.id = manual.id
         joined.date = tap.date
         joined.walletCard = tap.walletCard
@@ -620,17 +625,18 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
         draft.saved.entries.sort { $0.date > $1.date }
     }
 
-    func resolve(_ pending: PurchaseEntry, sameAs candidate: PurchaseEntry?) async throws {
+    func resolve(_ pending: PurchaseEntry, sameAs candidate: PurchaseEntry?, checkout: SpendEvidence.Source? = nil) async throws {
         try await change(pending) { draft in
             guard pending.state == .needsMatch, draft.saved.eligible(pending), let card = pending.cardId else {
                 throw SpendFailure.conflict
             }
             if let candidate {
-                guard pending.matchIDs?.contains(candidate.id) == true,
+                guard PurchaseMatch.needsCheckoutChoice(pending, candidate) == (checkout != nil),
+                      pending.matchIDs?.contains(candidate.id) == true,
                       PurchaseMatch.candidates(for: pending, in: draft.saved).contains(candidate) else {
                     throw SpendFailure.conflict
                 }
-                try await pair(pending, with: candidate, draft: draft)
+                try await pair(pending, with: candidate, checkout: checkout, draft: draft)
             } else {
                 var row = pending
                 row.matchIDs = nil
@@ -698,13 +704,13 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
         fields["merchantId"] = row.merchantId
         fields["channel"] = row.channel
         if let wallet = draft.wallet { fields["wallet"] = try JSONSerialization.jsonObject(with: wallet) }
-        if row.spending?.pairedID != nil {
+        if row.spending?.pairedID != nil && row.useManualCheckout != true {
             fields["payment"] = "apple-pay"
             fields["amountKind"] = "net"
         } else {
             // Freeze what a later matching tap would earn against the same available benefits.
             fields["payment"] = row.payment
-            fields["includeTapValuation"] = true
+            fields["includeTapValuation"] = row.spending?.pairedID == nil
         }
         let bytes = try await AppModel.shared.raw("recordPurchase", fields, wallet: false)
         guard var result = try JSONSerialization.jsonObject(with: bytes) as? [String: Any] else { throw SpendFailure.corrupt }

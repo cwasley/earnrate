@@ -37,11 +37,14 @@ enum PurchaseMatch {
     }
 
     static func canAutoPair(_ first: PurchaseEntry, _ second: PurchaseEntry) -> Bool {
-        guard sameStore(first, second) else { return false }
-        guard first.channel == second.channel else { return false }
-        if let a = first.abroad, let b = second.abroad, a != b { return false }
+        sameStore(first, second) && !needsCheckoutChoice(first, second)
+    }
+
+    static func needsCheckoutChoice(_ first: PurchaseEntry, _ second: PurchaseEntry) -> Bool {
+        if first.channel != second.channel { return true }
+        if let a = first.abroad, let b = second.abroad, a != b { return true }
         let manual = first.spending?.source == .manual ? first : second
-        return manual.payment == nil || manual.payment == "apple-pay"
+        return manual.payment != nil && manual.payment != "apple-pay"
     }
 
     static func sameStore(_ first: PurchaseEntry, _ second: PurchaseEntry) -> Bool {

@@ -179,6 +179,24 @@ struct PurchaseLogView: View {
         .sensoryFeedback(.success, trigger: log.entries.filter { $0.state == .recorded }.count)
     }
 
+    private func checkoutDetails(_ entry: PurchaseEntry) -> String {
+        let payment = switch entry.payment {
+        case "paypal": "PayPal"
+        case "google-pay": "Google Pay"
+        case "apple-pay": "Apple Pay"
+        case "card": "Card"
+        default: "Payment unspecified"
+        }
+        let source = entry.tap ? "Apple Pay tap" : "Manual · \(payment)"
+        let channel = switch entry.channel {
+        case "online": "Online"
+        case "in_store": "In store"
+        default: "Channel unspecified"
+        }
+        let country = entry.abroad.map { $0 ? "Abroad" : "U.S." }
+        return [source, channel, country].compactMap { $0 }.joined(separator: " · ")
+    }
+
     @ViewBuilder private func list(_ log: ApplePayLog, _ text: ApplePayText.List) -> some View {
         let cards = log.entries.filter { $0.state == .needsCard && log.canEdit($0) }
         let kinds = log.entries.filter { $0.state == .needsKind && log.canEdit($0) }
@@ -195,7 +213,9 @@ struct PurchaseLogView: View {
                 }
                 let selection = choices.first { $0.id == selected[pending.id] }
                 Section {
-                    PurchaseRow(entry: pending, text: text, cardName: cardName) { EmptyView() }
+                    PurchaseRow(entry: pending, text: text, cardName: cardName) {
+                        Text(checkoutDetails(pending)).foregroundStyle(Color.inkSecondary)
+                    }
                     Text("Did you already record this?")
                         .font(.subheadline.weight(.semibold))
                         .accessibilityAddTraits(.isHeader)
@@ -207,6 +227,7 @@ struct PurchaseLogView: View {
                                 Image(systemName: row.id == selection?.id ? "checkmark.circle.fill" : "circle")
                                 VStack(alignment: .leading) {
                                     Text(row.store).fontWeight(.semibold)
+                                    Text(checkoutDetails(row)).font(.subheadline).foregroundStyle(Color.inkSecondary)
                                     Text("\(ApplePayLog.money(row.amount)) · \(row.date, format: .dateTime.hour().minute())")
                                         .font(.subheadline)
                                 }
@@ -214,11 +235,23 @@ struct PurchaseLogView: View {
                         }
                         .accessibilityAddTraits(row.id == selection?.id ? .isSelected : [])
                     }
-                    Button("Same purchase") {
-                        guard let selection else { return }
-                        Task { await run { try await log.resolve(pending, sameAs: selection) } }
+                    if let selection, PurchaseMatch.needsCheckoutChoice(pending, selection) {
+                        Text("Same purchase? Choose the checkout to count.")
+                            .font(.subheadline.weight(.semibold))
+                            .accessibilityAddTraits(.isHeader)
+                        Button("Use the Apple Pay tap") {
+                            Task { await run { try await log.resolve(pending, sameAs: selection, checkout: .tap) } }
+                        }
+                        Button("Use my manual entry") {
+                            Task { await run { try await log.resolve(pending, sameAs: selection, checkout: .manual) } }
+                        }
+                    } else {
+                        Button("Same purchase") {
+                            guard let selection else { return }
+                            Task { await run { try await log.resolve(pending, sameAs: selection) } }
+                        }
+                        .disabled(selection == nil)
                     }
-                    .disabled(selection == nil)
                     Button("No, count it separately") {
                         Task { await run { try await log.resolve(pending, sameAs: nil) } }
                     }
@@ -477,7 +510,7 @@ private struct PurchaseRow<Actions: View>: View {
         switch entry.state {
         case .recorded: entry.message
         case .nothing: entry.routineNoCounter == true && entry.spending?.contribution != nil ? nil : entry.message
-        case .needsMatch: entry.tap ? "Waiting to count this Apple Pay tap." : nil
+        case .needsMatch: nil
         case .undone: entry.reversedWallet == false ? text.notCounted : text.undone
         case .notMine: text.notCounted
         case .failed: entry.message.isEmpty ? text.notCounted : "\(text.notCounted). \(entry.message)"
