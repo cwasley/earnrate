@@ -470,6 +470,26 @@ describe('the bridge the app calls', () => {
     })
   })
 
+  test('shows the point value a pooled card was counted at', () => {
+    const result = bridge({
+      wallet: {
+        version: 1,
+        cards: [
+          { id: 'chase-freedom-unlimited' },
+          { id: 'chase-sapphire-preferred' },
+        ],
+        valuations: { UR: 1.7 },
+      },
+      today: day,
+      accepted: { defaultId: 'chase-freedom-unlimited' },
+    })
+    if (result.kind !== 'held') throw new Error(result.kind)
+    expect(result.details.assumptions).toContainEqual({
+      label: 'Chase Ultimate Rewards',
+      value: '1.7¢ a point',
+    })
+  })
+
   test('refuses a batch carried over from another day', () => {
     const first = bridge({ today: day })
     if (first.kind !== 'partial') throw new Error(first.kind)

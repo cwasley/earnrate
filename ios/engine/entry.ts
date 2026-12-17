@@ -13027,21 +13027,17 @@ function easyNotes(c: Catalog, screen: ShownScreen): string[] {
 
 function easyPointValues(
   c: Catalog,
-  wallet: Wallet,
   plan: ShownScreen['details']['plan'],
 ): EasyLine[] {
-  const ids = [plan.mapping.defaultId, plan.mapping.exception?.cardId]
-  const currencies = [
-    ...new Set(
-      ids
-        .map((id) => c.cards.find((k) => k.id === id))
-        .filter((k): k is Card => k !== undefined && k.currency !== 'cash')
-        .map((k) => cardValuation(c, wallet, k).currency),
-    ),
-  ]
-  return currencies.map((id) => ({
+  const values = new Map(
+    plan.assumptions
+      .map((a) => a.valuation)
+      .filter((v) => v.currency !== 'cash')
+      .map((v) => [v.currency, v.centsPerUnit]),
+  )
+  return [...values].map(([id, cents]) => ({
     label: currencyName(c, id),
-    value: `${num(currencyValuation(c, wallet, id).centsPerUnit)}¢ a point`,
+    value: `${num(cents)}¢ a point`,
   }))
 }
 
@@ -13049,7 +13045,6 @@ function easyShown(
   c: Catalog,
   screen: ShownScreen,
   spending: Spending,
-  wallet: Wallet,
 ): EasyShown {
   const { mapping } = screen.plan
   const ids = mapping.exception
@@ -13146,7 +13141,7 @@ function easyShown(
         ...(confidence
           ? [{ label: 'Confidence', value: capitalize(confidence) }]
           : []),
-        ...easyPointValues(c, wallet, screen.details.plan),
+        ...easyPointValues(c, screen.details.plan),
       ],
       notes: easyNotes(c, screen),
     },
@@ -13168,12 +13163,6 @@ export function easyModeScreen(request: {
   const c = loaded()
   const today = request.today ?? localToday()
   const spending = spendingOf(request.spending)
-  let wallet: Wallet
-  try {
-    wallet = walletOf(request.wallet) ?? EMPTY
-  } catch {
-    wallet = EMPTY
-  }
   const prior = priorOf(request.prior)
   const walletRevision = wholeNumber(request.walletRevision)
   const selectionGeneration = wholeNumber(request.selectionGeneration)
@@ -13205,14 +13194,14 @@ export function easyModeScreen(request: {
     case 'catalog':
       return {
         kind: 'catalog',
-        ...easyShown(c, screen, spending, wallet),
+        ...easyShown(c, screen, spending),
         action: EASY.addCards,
         privacy: EASY.preview,
       }
     case 'held':
       return {
         kind: 'held',
-        ...easyShown(c, screen, spending, wallet),
+        ...easyShown(c, screen, spending),
         action: EASY.turnOn,
         privacy: EASY.privacy,
         alternative: screen.alternative
