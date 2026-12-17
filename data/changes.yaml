@@ -53,6 +53,11 @@
       now: { categories: [dining.bars] }
       summary: Marriott Bonvoy Bevy earns its base rate, not 4x, at bars and nightclubs, since Amex pays no extra points at nightclubs.
       source: https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/marriott-bonvoy-bevy-card/25330-10-0#offer-terms
+    - cause: quote
+      cards: [amex-gold]
+      field: rules.restaurants
+      summary: The restaurant rule's note that restaurants inside hotels, casinos and event venues don't count is now quoted from Amex's terms.
+      source: https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/gold-card/25330-10-0#offer-terms
 
 - version: '2026.12.16.2'
   date: 2026-12-16

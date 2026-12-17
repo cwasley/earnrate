@@ -60,3 +60,18 @@ describe("rules that leave out what the issuer's terms exclude", () => {
     },
   )
 })
+
+describe('quotes and notes', () => {
+  test("Amex Gold's restaurant rule quotes the restaurants inside other places it leaves out", () => {
+    const gold = catalog.cards.find((c) => c.id === 'amex-gold')
+    expect(
+      gold?.evidence.some(
+        (e) =>
+          e.rule === 'restaurants' &&
+          e.quote.includes(
+            'a restaurant inside a hotel, casino, or event venue',
+          ),
+      ),
+    ).toBe(true)
+  })
+})
