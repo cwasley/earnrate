@@ -1761,7 +1761,8 @@ struct BillRequest: Equatable {
     }
 
     func loadEasy() {
-        easy.load()
+        easy.load(hasCards: hasCards)
+        if easy.choice != nil { Task { await checkEasy() } }
     }
 
     // The preview, or the saved rules checked against today's wallet, on the

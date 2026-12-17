@@ -921,5 +921,8 @@ describe("Easy mode's saved rules", () => {
     expect(block(app, 'private func refreshWallet(')).toContain(
       'await checkEasy()',
     )
+    const load = block(app, 'func loadEasy(')
+    expect(load).toContain('easy.load(hasCards: hasCards)')
+    expect(load).toContain('await checkEasy()')
   })
 })

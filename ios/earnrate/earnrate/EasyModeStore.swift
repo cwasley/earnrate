@@ -149,8 +149,9 @@ nonisolated struct EasyModeFile {
 
     var choice: EasyChoice? { state.choice }
 
-    // At launch and after an unlock.
-    func load() {
+    // At launch and after an unlock. Rules never outlast the wallet's last
+    // card, even when the app quit before checking them.
+    func load(hasCards: Bool = true) {
         file.dropInterrupted()
         let next: EasyState
         if !unlocked(), FileManager.default.fileExists(atPath: file.url.path) {
@@ -165,6 +166,7 @@ nonisolated struct EasyModeFile {
             }
         }
         set(next)
+        if !hasCards, choice != nil { try? reset(notice: nil) }
     }
 
     func turnOn(_ mapping: EasyMapping, today: String) throws {

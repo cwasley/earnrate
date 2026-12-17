@@ -117,6 +117,12 @@ enum EasyModeStoreChecks {
         restarted.load()
         precondition(restarted.state == .off)
 
+        // A wallet emptied before the app could check the rules clears them on load.
+        try restarted.turnOn(mapping, today: today)
+        let emptied = EasyModeStore(file: file, unlocked: { true })
+        emptied.load(hasCards: false)
+        precondition(emptied.state == .off && !manager.fileExists(atPath: file.url.path), "an emptied wallet kept the rules")
+
         // A wallet replaced before the rules were read still clears them.
         try restarted.turnOn(mapping, today: today)
         let unloaded = EasyModeStore(file: EasyModeFile(directory: root), unlocked: { true })
