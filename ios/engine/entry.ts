@@ -411,6 +411,7 @@ import {
   creditPlus,
   creditShort,
   currencyLabel,
+  CAP_PERIODS,
   currencyName,
   distanceText,
   earnText,
@@ -12844,6 +12845,386 @@ export function checkCatalog(json: string, bundle?: string): string {
   return JSON.stringify({ version, catalog: kept } satisfies StoredCatalog)
 }
 
+// ---------------------------------------------------------------------------
+// Easy mode: two cards and one rule to tell them apart, worked out from the
+// same wallet, spending and day as the score. Read-only: the app keeps the
+// choice on the phone and hands it back as `accepted`.
+
+import {
+  easyModeScreen as easyScreen,
+  type EasyModeScreen,
+} from './easy-mode.ts'
+
+export type EasyRule = { purchase: string; card: string; art: CardArt }
+export type EasyLine = { label: string; value: string }
+export type EasyRuleDetail = {
+  purchase: string
+  card: string
+  how: string
+  earned: string
+  lines: string[]
+}
+export type EasyDetails = {
+  title: string
+  totals: EasyLine[]
+  gap: { title: string; rows: (EasyLine & { note: string })[] } | null
+  rules: EasyRuleDetail[]
+  assumptions: EasyLine[]
+  notes: string[]
+}
+type EasyMapping = {
+  defaultId: string
+  exception?: { cardId: string; keys: readonly string[] }
+}
+type EasyShown = {
+  title: string
+  mapping: EasyMapping
+  rules: EasyRule[]
+  headline: { value: string; label: string }
+  amounts: string[]
+  scope: string
+  spoken: string
+  details: EasyDetails
+  detailsTitle: string
+  spendingTitle: string
+}
+export type EasyModeText =
+  | (EasyShown & {
+      kind: 'held'
+      action: string
+      privacy: string
+      alternative: { mapping: EasyMapping; text: string; action: string } | null
+    })
+  | (EasyShown & { kind: 'catalog'; action: string; privacy: string })
+  | { kind: 'partial'; prior: string; done: number; total: number }
+  | { kind: 'unavailable'; code: string; message: string; savedChoice: boolean }
+
+const EASY = {
+  title: 'Easy mode',
+  scope: 'U.S. purchases where accepted',
+  turnOn: 'Turn on Easy mode',
+  privacy:
+    'Your choice stays on this iPhone. Card names can appear on your Lock Screen widget.',
+  addCards: 'Add my cards',
+  preview:
+    'Preview only. Nothing is added to your wallet or shown on your Lock Screen.',
+  details: ASSUMES_TITLE,
+  spending: 'My spending',
+  share: 'of estimated purchase rewards',
+  year: 'a year',
+  everyRule: 'with every rule',
+  newRules: 'Other rules earn more now.',
+  useNew: 'Use new rules',
+  heldNote:
+    'U.S. purchases where accepted, booked direct. Leaves out annual fees, credits and welcome bonuses.',
+  catalogNote:
+    'U.S. purchases where accepted, booked direct, after annual fees. Leaves out credits and welcome bonuses.',
+  storeNote:
+    'An answer for one store can pick another card: it counts that store, your credits and caps.',
+  methods: {
+    flexible: 'Every rule: your best card for each purchase.',
+    best: 'Every rule: the best two cards, which beat switching for each purchase.',
+    accepted:
+      'Every rule: your saved rules, which beat switching for each purchase.',
+  },
+} as const
+
+const SAVED_CHOICE = new Set([
+  'invalid-mapping',
+  'missing-card',
+  'duplicate-card',
+  'invalid-default',
+  'unfunded-default',
+  'unsupported-exception',
+  'uncovered',
+])
+
+// A batch's progress goes to the app and back as text, so its checksum
+// sees the same JSON whatever order the app keeps keys in.
+function priorOf(
+  raw: unknown,
+): Parameters<typeof easyScreen>[1]['prior'] | undefined {
+  if (typeof raw !== 'string') return undefined
+  try {
+    return JSON.parse(raw) as Parameters<typeof easyScreen>[1]['prior']
+  } catch {
+    return undefined
+  }
+}
+
+const wholeNumber = (v: unknown) =>
+  typeof v === 'number' && Number.isSafeInteger(v) ? v : undefined
+
+type ShownScreen = Exclude<
+  EasyModeScreen,
+  { kind: 'unavailable' } | { kind: 'catalog-partial' }
+>
+
+function easyRuleDetails(
+  plan: ShownScreen['details']['plan'],
+  rules: { purchase: string; cardName: string }[],
+  cents: boolean,
+): EasyRuleDetail[] {
+  const { defaultId, exception } = plan.mapping
+  const ids = exception ? [exception.cardId, defaultId] : [defaultId]
+  return ids.map((id, i) => {
+    const parts = plan.allocations.filter((a) => a.cardId === id)
+    const earned = parts.reduce((sum, a) => sum + a.earned, 0)
+    const bonus = parts.some((a) => a.best.rule !== null)
+    const base = parts.some((a) => a.best.rule === null)
+    const caps = new Map<string, string>()
+    const notes = new Set<string>()
+    for (const a of parts) {
+      if (a.booking)
+        caps.set(
+          a.booking.capKey,
+          `Up to ${wholeDollars(a.booking.capAmount)} of spending ${CAP_PERIODS[a.booking.periodKind]} at the bonus rate`,
+        )
+      if (a.best.rule?.note) notes.add(a.best.rule.note)
+    }
+    return {
+      purchase: rules[i]?.purchase ?? '',
+      card: rules[i]?.cardName ?? '',
+      how:
+        bonus && base
+          ? 'Bonus and base rates'
+          : bonus
+            ? 'Bonus rate'
+            : 'Base rate',
+      earned: `${cents ? dollarsAndCents(earned) : wholeDollars(earned)} ${EASY.year}`,
+      lines: [...caps.values(), ...notes],
+    }
+  })
+}
+
+function easyNotes(c: Catalog, screen: ShownScreen): string[] {
+  const { details } = screen
+  const memberships = details.memberships.map((id) => membershipName(c, id))
+  const skipped = [...new Set(details.skipped.map((s) => s.line.label))]
+  const method =
+    screen.kind === 'held' && screen.details.comparison
+      ? EASY.methods[screen.details.comparison.method]
+      : null
+  const unknownFees =
+    screen.kind === 'catalog' ? screen.details.unknownFeesCount : 0
+  return [
+    screen.kind === 'held' ? EASY.heldNote : EASY.catalogNote,
+    ...(method ? [method] : []),
+    ...(memberships.length
+      ? [
+          `Counts your ${listed(memberships)} ${memberships.length === 1 ? 'membership' : 'memberships'}.`,
+        ]
+      : []),
+    ...(skipped.length ? [`Not counted here: ${listed(skipped)}.`] : []),
+    ...(unknownFees
+      ? [
+          `Leaves out ${String(unknownFees)} ${unknownFees === 1 ? 'card' : 'cards'} whose annual fee isn't on file.`,
+        ]
+      : []),
+    EASY.storeNote,
+  ]
+}
+
+function easyPointValues(
+  c: Catalog,
+  wallet: Wallet,
+  plan: ShownScreen['details']['plan'],
+): EasyLine[] {
+  const ids = [plan.mapping.defaultId, plan.mapping.exception?.cardId]
+  const currencies = [
+    ...new Set(
+      ids
+        .map((id) => c.cards.find((k) => k.id === id))
+        .filter((k): k is Card => k !== undefined && k.currency !== 'cash')
+        .map((k) => cardValuation(c, wallet, k).currency),
+    ),
+  ]
+  return currencies.map((id) => ({
+    label: currencyName(c, id),
+    value: `${num(currencyValuation(c, wallet, id).centsPerUnit)}¢ a point`,
+  }))
+}
+
+function easyShown(
+  c: Catalog,
+  screen: ShownScreen,
+  spending: Spending,
+  wallet: Wallet,
+): EasyShown {
+  const { mapping } = screen.plan
+  const ids = mapping.exception
+    ? [mapping.exception.cardId, mapping.defaultId]
+    : [mapping.defaultId]
+  const rules = screen.plan.rules.map((r, i) => ({
+    purchase: r.purchase,
+    card: r.cardName,
+    art: artOf(ids[i] ?? mapping.defaultId),
+  }))
+  const rewards = screen.plan.rewards
+  const cents = rewards.display.includes('.')
+  const held = screen.kind === 'held' ? screen : null
+  const compared = held?.comparison ?? null
+  const gapGroups =
+    held?.details.comparison?.groups.filter((g) => g.amount !== null) ?? []
+  const headline =
+    screen.kind === 'catalog'
+      ? {
+          value: screen.annual.display,
+          label:
+            screen.annual.kind === 'before-fees'
+              ? 'estimated a year before fees'
+              : `estimated a year after ${screen.details.fees.display} in fees`,
+        }
+      : compared
+        ? { value: compared.share.display, label: EASY.share }
+        : { value: rewards.display, label: `${EASY.year} in purchase rewards` }
+  const amounts =
+    screen.kind === 'catalog' || !compared
+      ? []
+      : [
+          `${rewards.display} ${EASY.year}`,
+          `${compared.reference.display} ${EASY.everyRule}`,
+        ]
+  const spoken =
+    screen.kind === 'catalog'
+      ? `${screen.annual.spoken} ${screen.annual.kind === 'before-fees' ? headline.label : `estimated a year after ${screen.details.fees.spoken} in fees`}.`
+      : compared
+        ? `${compared.share.spoken} ${EASY.share}: ${rewards.spoken} ${EASY.year}, ${compared.reference.spoken} ${EASY.everyRule}.`
+        : `${rewards.spoken} ${EASY.year}.`
+  const confidence = held?.details.comparison?.confidence ?? null
+  const monthly = countedLines(c, spending.lines).reduce(
+    (sum, l) => sum + l.monthly,
+    0,
+  )
+  return {
+    title: EASY.title,
+    mapping,
+    rules,
+    headline,
+    amounts,
+    scope: EASY.scope,
+    spoken,
+    detailsTitle: EASY.details,
+    spendingTitle: EASY.spending,
+    details: {
+      title: EASY.details,
+      totals:
+        screen.kind === 'catalog'
+          ? [
+              { label: 'Purchase rewards', value: rewards.display },
+              { label: 'Annual fees', value: screen.details.fees.display },
+              { label: EASY.title, value: screen.annual.display },
+            ]
+          : compared
+            ? [
+                { label: EASY.title, value: rewards.display },
+                { label: 'Every rule', value: compared.reference.display },
+              ]
+            : [{ label: EASY.title, value: rewards.display }],
+      gap:
+        compared?.gap && gapGroups.length
+          ? {
+              title: `Where the ${compared.gap.display} comes from`,
+              rows: gapGroups.map((g) => ({
+                label: g.label,
+                value: g.amount?.display ?? '',
+                note:
+                  g.direction === 'less'
+                    ? 'More with Easy mode'
+                    : 'More with every rule',
+              })),
+            }
+          : null,
+      rules: easyRuleDetails(screen.details.plan, screen.plan.rules, cents),
+      assumptions: [
+        {
+          label: 'Spending',
+          value: `${spending.typical ? 'Typical' : 'Yours'}, ${wholeDollars(monthly)} a month`,
+        },
+        { label: 'Year from', value: shortDate(screen.details.start) },
+        ...(confidence
+          ? [{ label: 'Confidence', value: capitalize(confidence) }]
+          : []),
+        ...easyPointValues(c, wallet, screen.details.plan),
+      ],
+      notes: easyNotes(c, screen),
+    },
+  }
+}
+
+// The Easy mode preview, or the saved choice checked against today's wallet.
+// With no saved cards it searches every eligible card a batch at a time:
+// a `partial` answer goes back as `prior` for the next batch.
+export function easyModeScreen(request: {
+  wallet?: unknown
+  today?: string
+  spending?: unknown
+  accepted?: unknown
+  prior?: unknown
+  walletRevision?: unknown
+  selectionGeneration?: unknown
+}): EasyModeText {
+  const c = loaded()
+  const today = request.today ?? localToday()
+  const spending = spendingOf(request.spending)
+  let wallet: Wallet
+  try {
+    wallet = walletOf(request.wallet) ?? EMPTY
+  } catch {
+    wallet = EMPTY
+  }
+  const prior = priorOf(request.prior)
+  const walletRevision = wholeNumber(request.walletRevision)
+  const selectionGeneration = wholeNumber(request.selectionGeneration)
+  const screen = easyScreen(c, {
+    wallet: request.wallet ?? null,
+    today,
+    spending,
+    ...(request.accepted == null ? {} : { accepted: request.accepted }),
+    ...(prior === undefined ? {} : { prior }),
+    catalogVersion: dataVersion,
+    ...(walletRevision === undefined ? {} : { walletRevision }),
+    ...(selectionGeneration === undefined ? {} : { selectionGeneration }),
+  })
+  switch (screen.kind) {
+    case 'unavailable':
+      return {
+        kind: 'unavailable',
+        code: screen.reason,
+        message: screen.message,
+        savedChoice: SAVED_CHOICE.has(screen.reason),
+      }
+    case 'catalog-partial':
+      return {
+        kind: 'partial',
+        prior: JSON.stringify(screen.prior),
+        done: screen.prior.next,
+        total: screen.prior.total,
+      }
+    case 'catalog':
+      return {
+        kind: 'catalog',
+        ...easyShown(c, screen, spending, wallet),
+        action: EASY.addCards,
+        privacy: EASY.preview,
+      }
+    case 'held':
+      return {
+        kind: 'held',
+        ...easyShown(c, screen, spending, wallet),
+        action: EASY.turnOn,
+        privacy: EASY.privacy,
+        alternative: screen.alternative
+          ? {
+              mapping: screen.alternative,
+              text: EASY.newRules,
+              action: EASY.useNew,
+            }
+          : null,
+      }
+  }
+}
+
 // Each call takes one JSON request and answers with JSON.
 const call =
   (f: (request: never) => unknown) =>
@@ -12942,6 +13323,7 @@ const engine = {
   addCards: call(addCards),
   scoreScratch: call(scoreScratch),
   walletScore: call(walletScore),
+  easyModeScreen: call(easyModeScreen),
 }
 
 ;(globalThis as { earnrate?: typeof engine }).earnrate = engine
