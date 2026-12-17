@@ -140,7 +140,7 @@ function creditOf(
     setup === null
       ? 'Do you use it?'
       : listedSetup && setup.with === null
-        ? `Set up with ${issuer}`
+        ? 'Set up'
         : capitalize(setUpStep(setup, issuer))
   const state =
     tile.answer === null

@@ -947,4 +947,17 @@ describe('only terms the issuer or the person gave', () => {
         ),
       ).toContain(note)
   })
+
+  test('a listed credit set up with someone other than the issuer never names the issuer', () => {
+    for (const id of [
+      'chase-ihg-one-rewards-premier',
+      'chase-ihg-one-rewards-premier-select',
+    ]) {
+      const tb = screen(wallet(id), id).pending.find(
+        (c) => c.id === 'united-travelbank',
+      )
+      expect(tb).toMatchObject({ action: 'Set up', setup: 'Set up first' })
+      expect(JSON.stringify(tb)).not.toMatch(/with Chase/)
+    }
+  })
 })
