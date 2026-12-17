@@ -789,9 +789,7 @@ function Score({
       aria-labelledby="rate-score-title"
     >
       <h2 id="rate-score-title" class="visually-hidden">
-        {voice === 'you'
-          ? 'Your earnrate score'
-          : "This wallet's earnrate score"}
+        {voice === 'you' ? 'Your score' : "This wallet's score"}
       </h2>
       <div class="rate-score-head">
         <ScoreBadge rank={score.rank} />

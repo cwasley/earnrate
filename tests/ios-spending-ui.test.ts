@@ -81,3 +81,13 @@ test('Who pays compares again when the resolved guest changes role or cards', ()
     'model.whoPays(query: asked, amount: amount, guest: guest)',
   )
 })
+
+test('Who pays shows only current friend art and ignores canceled lookups', () => {
+  const view = swift('WhoPaysView')
+  expect(view).toContain(
+    'arts: theirArts.ids == guest.cards ? theirArts.arts : []',
+  )
+  expect(view).toMatch(
+    /await model\.partnerRows\(ids\).*\s+guard !Task\.isCancelled else \{ return \}\s+theirArts = \(ids, arts\)/,
+  )
+})

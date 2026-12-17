@@ -916,7 +916,7 @@ export function howItCodes(
   parts.push(lists)
 
   const named: string[] = []
-  const excluding: { card: Card; rule: Rule; html: string }[] = []
+  const excluding: { card: Card; rule: Rule; html: string; what: string }[] = []
   // A rule whose issuer names the store as not earning it is said above.
   let saidAbove = false
   for (const card of openCards(ctx)) {
@@ -948,6 +948,14 @@ export function howItCodes(
         excluding.push({
           card,
           rule,
+          what: ex?.merchants?.includes(merchant.id)
+            ? merchant.name
+            : categoryPhrase(
+                ctx.catalog,
+                ways.find((w) =>
+                  ex?.categories?.some((c) => categoryMatches(c, w)),
+                ) ?? merchant.category,
+              ),
           html: `<li>${cardLink(ctx, card)}: ${esc(earnText(ctx.catalog, rule.rate, card.currency))} on ${esc(leftOutOf(ctx, card, rule, ways))}${why.quote ? `. ${ctx.quoteHtml(why.quote)}` : why.note ? `. ${esc(why.note)}` : '.'}</li>`,
         })
       }
@@ -957,7 +965,9 @@ export function howItCodes(
     parts.push(
       `<h3>Cards whose terms name ${esc(merchant.name)}</h3><ul class="quotes">${named.join('')}</ul>`,
     )
-  const leftOutHeading = `${saidAbove ? 'Other cards' : 'Cards'} whose terms leave it out`
+  // "warehouse clubs" when every card leaves out the same category.
+  const whats = new Set(excluding.map((e) => e.what))
+  const leftOutHeading = `${saidAbove ? 'Other bonuses' : 'Bonuses'} that exclude ${esc(whats.size === 1 ? ([...whats][0] ?? merchant.name) : merchant.name)}`
   if (excluding.length > SHOWN_LEFT_OUT) {
     // The bonuses worth most as chips, every card with its terms behind a tap.
     const top = [...excluding]

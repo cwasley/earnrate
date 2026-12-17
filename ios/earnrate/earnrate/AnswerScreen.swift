@@ -317,29 +317,12 @@ private struct AnswerList: View {
                 if !pairing, let explanation = answer.pick?.compact?.explanation {
                     AnswerExplanation(explanation: explanation, assumptions: answer.assumes)
                 }
-                if let pair, both != nil {
-                    Picker("Which cards", selection: choice) {
-                        Text(pair.text.both).tag(Choice.both)
-                        if answer.canChooseScope { Text(answer.labels.yours).tag(Choice.yours) }
-                        Text(answer.labels.every).tag(Choice.every)
-                    }
-                    .pickerStyle(.segmented)
-                    .listRowBackground(Color.clear)
-                    .listRowInsets(EdgeInsets(top: 4, leading: 20, bottom: 4, trailing: 20))
-                } else if answer.canChooseScope {
-                    Picker("Which cards", selection: $scope) {
-                        Text(answer.labels.yours).tag(Scope.yours)
-                        Text(answer.labels.every).tag(Scope.every)
-                    }
-                    .pickerStyle(.segmented)
-                    .listRowBackground(Color.clear)
-                    .listRowInsets(EdgeInsets(top: 4, leading: 20, bottom: 4, trailing: 20))
-                }
             } header: {
                 VStack(alignment: .center, spacing: 16) {
                     if abroad {
                         AbroadBanner()
                     }
+                    scopePicker
                     FlowLayout(spacing: 8) {
                         AmountChip(shown: answer.amount, ask: answer.amountAsk, amount: $amount)
                         if let chip = answer.scopeChip {
@@ -412,6 +395,23 @@ private struct AnswerList: View {
         .washedBar(arts)
         .sensoryFeedback(.selection, trigger: open)
         .refusalAlert($refusal)
+    }
+
+    @ViewBuilder private var scopePicker: some View {
+        if let pair, both != nil {
+            Picker("Which cards", selection: choice) {
+                Text(pair.text.both).tag(Choice.both)
+                if answer.canChooseScope { Text(answer.labels.yours).tag(Choice.yours) }
+                Text(answer.labels.every).tag(Choice.every)
+            }
+            .pickerStyle(.segmented)
+        } else if answer.canChooseScope {
+            Picker("Which cards", selection: $scope) {
+                Text(answer.labels.yours).tag(Scope.yours)
+                Text(answer.labels.every).tag(Scope.every)
+            }
+            .pickerStyle(.segmented)
+        }
     }
 
     // Both: who pays between the person and Partner, Partner's cards one

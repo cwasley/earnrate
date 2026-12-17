@@ -60,6 +60,10 @@ describe("the home page's first paint", () => {
   const html = read('site/index.html')
   const [script = ''] = inlineScripts(html)
 
+  test('shows exactly one iPhone panel', () => {
+    expect(html.match(/class="where-panel where-iphone"/g)).toHaveLength(1)
+  })
+
   test.each([
     '',
     '#',

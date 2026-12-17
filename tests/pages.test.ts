@@ -1408,6 +1408,86 @@ describe('the built static pages', () => {
     expect(html).not.toContain('gas ev charging')
   })
 
+  test('Costco Gas exclusions apply to bonuses', () => {
+    const html = readFileSync(path.join(out, 'best', 'costco-gas.html'), 'utf8')
+    expect(html).toContain(
+      '<h3>Bonuses that exclude gas at superstores and warehouse clubs</h3>',
+    )
+  })
+
+  const answerAndRanking = (file: string) => {
+    const html = readFileSync(path.join(out, 'best', file), 'utf8')
+    return {
+      answer: /<p class="answer">([\s\S]*?)<\/p>/.exec(html)?.[1] ?? '',
+      ranking: /<ol class="cards">[\s\S]*?<\/ol>/.exec(html)?.[0] ?? '',
+    }
+  }
+
+  test('the streaming answer gives the quarterly pick and cap in its first sentence; the ranking keeps the full lines', () => {
+    const { answer, ranking } = answerAndRanking('streaming.html')
+    expect(answer).toContain(
+      'earns the most on streaming services: 5% if you pick it as a quarterly category, up to $2,000 a quarter.',
+    )
+    expect(answer).not.toContain('then 1% cash back')
+    expect(ranking).toContain(
+      'Pick TV, internet &amp; streaming as a bonus category (each quarter)',
+    )
+    expect(ranking).toContain('Up to $2,000 of spending a quarter, then 1%')
+  })
+
+  test('a pick named differently from the page names the pick instead of "it"', () => {
+    for (const page of ['public-transit.html', 'rideshare.html']) {
+      const { answer } = answerAndRanking(page)
+      expect(answer).not.toContain('if you pick it as')
+      expect(answer).toContain(
+        'if you pick ground transportation as a quarterly category',
+      )
+    }
+  })
+
+  test('a capped category answer gives the cap as a clause', () => {
+    const { answer, ranking } = answerAndRanking('groceries.html')
+    expect(answer).toContain(
+      'earns the most at supermarkets: 6%, up to $6,000 a calendar year.',
+    )
+    expect(ranking).toContain('Up to $6,000 of spending a calendar year, then')
+  })
+
+  test('a category answer whose top card needs activation says so in one clause', () => {
+    const activated = readdirSync(path.join(out, 'best'))
+      .map((file) => ({ file, ...answerAndRanking(file) }))
+      .filter((p) => p.answer.includes(' after activating it with '))
+    expect(activated.length).toBeGreaterThan(0)
+    for (const { file, answer, ranking } of activated) {
+      expect(answer, file).toMatch(
+        /: [\d.]+% after activating it with [^,.]+(, up to \$[\d,]+ a [a-z ]+)?(, through [A-Z][a-z]{2} \d{1,2}, \d{4})?\./,
+      )
+      expect(answer, file).not.toContain('Requires activation')
+      expect(ranking, file).toContain('Requires activation with')
+    }
+  })
+
+  test("a category page's answer names its top card first, and no-fee cards that tie are counted", () => {
+    for (const file of readdirSync(path.join(out, 'best'))) {
+      const html = readFileSync(path.join(out, 'best', file), 'utf8')
+      const answer = /<p class="answer">([\s\S]*?)<\/p>/.exec(html)?.[1]
+      const first =
+        /<a class="row-link" href="\/cards\/[^"]+">([^<]+)<\/a>/.exec(html)?.[1]
+      if (!html.includes('<h1>Best credit cards for')) continue
+      if (answer === undefined || first === undefined) continue
+      if (!answer.includes('With no annual fee')) continue
+      if (answer.includes('cards tie for the most')) continue
+      expect(answer.startsWith(`<strong>${first}</strong>`), file).toBe(true)
+    }
+    const groceries = readFileSync(
+      path.join(out, 'best', 'groceries.html'),
+      'utf8',
+    )
+    expect(groceries).toMatch(
+      /<p class="answer"><strong>[^<]+<\/strong> earns the most[^<]*\. With no annual fee, \d+ cards tie at [^,]+, including <strong>/,
+    )
+  })
+
   test('an online store page says its rates are for buying online; a store with shops of its own says nothing of it', () => {
     const answer = (slug: string) =>
       /<p class="answer">[\s\S]*?<\/p>/.exec(

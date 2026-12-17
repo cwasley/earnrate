@@ -288,6 +288,7 @@ function rowPick(rec: Recommendation): RankedCard | undefined {
 }
 
 type WalletSheetOptions = {
+  today?: string
   values?: readonly string[]
   memberships?: readonly string[]
   previewRows?: number
@@ -364,6 +365,7 @@ function walletSheet(
   items: CheatSheetItem[],
   options: WalletSheetOptions,
 ) {
+  const today = options.today ?? date
   const answers = new Map<CheatSheetRow, Recommendation>()
   const held = effectiveMemberships(
     catalog,
@@ -387,7 +389,7 @@ function walletSheet(
         country: 'US',
       },
       merchant,
-      { credits: false },
+      { credits: false, today },
     )
     return { rec, cards: rec.ranked, top: rowPick(rec) }
   }
@@ -438,7 +440,7 @@ function walletSheet(
     if (best) answers.set(row, best.rec)
     return row
   })
-  const abroad = abroadRow(catalog, wallet, date)
+  const abroad = abroadRow(catalog, wallet, date, today)
   answers.set(abroad.row, abroad.rec)
   rows.push(abroad.row)
   ranked.push({
@@ -589,6 +591,7 @@ function abroadRow(
   catalog: Catalog,
   wallet: Wallet,
   date: string,
+  today: string,
 ): {
   rec: Recommendation
   row: CheatSheetRow
@@ -607,7 +610,7 @@ function abroadRow(
       country: ABROAD,
     },
     merchant,
-    { credits: false },
+    { credits: false, today },
   )
   const top = rowPick(rec)
   const knownFee = (id: string) =>
