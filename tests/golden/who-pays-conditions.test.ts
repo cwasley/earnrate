@@ -676,3 +676,18 @@ test('a point value changes the payer only once the wallet is reranked at it', (
     }),
   )
 })
+
+test('a store taken to be in store checks personal bonuses online before naming a payer', () => {
+  const visa = 'citi-costco-anywhere-visa'
+  const wallet = WalletSchema.parse({
+    cards: [{ id: flex, bonus: { opened: '2026-11-01', spent: 450 } }],
+  })
+  expect(
+    compare('Costco', wallet, [visa], { channel: 'online' }),
+  ).toMatchObject({ ...uncertain, personal: { mayChangePayer: true } })
+  expect(compare('Costco', wallet, [visa])).toMatchObject(uncertain)
+  expect(compare('Costco', [flex], [visa])).toMatchObject({
+    outcome: 'other',
+    delta: null,
+  })
+})

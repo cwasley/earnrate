@@ -338,11 +338,12 @@ export function comparisonConditions(
     tax ||
     conditions.some((c) => !passes.has(c.kind))
   // Where the channel was only assumed, one side's cards being refused
-  // decides it only if the other channel gives the same payer.
+  // decides it only if the other channel gives the same payer, personal
+  // bonuses included.
   const holdsElsewhere = (only: WhoPaysRow, out: WhoPaysRow) => {
     const { elsewhere } = sides
     if (!elsewhere) return true
-    const there = (owner: Owner) => {
+    const there = (owner: Owner): WhoPaysRow | undefined => {
       const wallet = sides[owner]
       const rec =
         wallet &&
@@ -352,17 +353,28 @@ export function comparisonConditions(
         rec.conditions.some((c) => c.kind !== 'cap' && c.kind !== 'valuation')
       )
         return undefined
-      return (
-        selected(rec) ??
-        (refused({ ...out, recommendation: rec }) ? null : undefined)
-      )
+      return {
+        owner,
+        status: 'ranked',
+        recommendation: rec,
+        pick: selected(rec),
+      }
     }
     const mine = there(only.owner)
     const theirs = there(out.owner)
-    if (!mine || theirs === undefined) return false
-    if (theirs === null) return true
+    if (!mine?.pick || !theirs) return false
+    if (!theirs.pick) return refused(theirs)
     const [x, y] = only.owner === 'local' ? [mine, theirs] : [theirs, mine]
-    return comparePicks(x, y, elsewhere.purchase.amount).outcome === only.owner
+    if (
+      !x.pick ||
+      !y.pick ||
+      personalException(catalog, elsewhere, sides, x, y)?.mayChangePayer
+    )
+      return false
+    return (
+      comparePicks(x.pick, y.pick, elsewhere.purchase.amount).outcome ===
+      only.owner
+    )
   }
   let verdict: Verdict = undecided
   if (local && other && a.pick && b.pick && ready(a) && ready(b)) {
