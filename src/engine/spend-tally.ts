@@ -3,11 +3,12 @@ import type { PaymentMethod } from '../schema/card.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import { IsoDate } from '../schema/common.ts'
 import type { Wallet } from '../schema/wallet.ts'
+import { checkoutChannel } from './checkout-channel.ts'
 import { HALF_CENT } from './compare.ts'
 import { periodKey } from './periods.ts'
 import { placedPurchase, recommend } from './recommend.ts'
 import { bookPurchase, creditBookings, type BookedPurchase } from './record.ts'
-import type { MerchantResolution } from './types.ts'
+import type { Channel, MerchantResolution } from './types.ts'
 
 type PersonalPurchase = {
   cardId: string
@@ -25,6 +26,7 @@ type Booking = PersonalPurchase & {
   date: string
   country: string
   payment: PaymentMethod | null
+  channel?: Channel | null
 }
 
 export type TallyInput =
@@ -73,8 +75,13 @@ function purchaseKind(
     : 'unknown'
 }
 
-function appliedBenefits(catalog: Catalog, input: Booking, country: string) {
-  const { before, merchant, cardId, date, amount } = input
+function appliedBenefits(
+  catalog: Catalog,
+  input: Booking,
+  merchant: MerchantResolution,
+  country: string,
+) {
+  const { before, cardId, date, amount } = input
   const purchase = {
     cardId,
     merchant: merchant.input,
@@ -84,7 +91,7 @@ function appliedBenefits(catalog: Catalog, input: Booking, country: string) {
   }
   // A checkout credit in the wrong country can also erase welcome bonus progress.
   const booked =
-    country === input.country
+    country === input.country && merchant === input.merchant
       ? input.booked
       : bookPurchase(catalog, before, purchase, merchant, country)
   // bookPurchase applies credits before dropping stale counters. A net
@@ -106,7 +113,15 @@ export function purchaseTally(
   input: TallyInput,
 ): PurchaseTally | null {
   if (input.event !== 'personal' && input.event !== 'history') return null
-  const { cardId, day, merchant, amount } = input
+  const { cardId, day, amount } = input
+  const merchant =
+    input.event === 'personal'
+      ? checkoutChannel(
+          catalog,
+          { channel: input.channel ?? null, payment: input.payment },
+          input.merchant,
+        ).merchant
+      : input.merchant
   const spentCents = cents(amount)
   const card = catalog.cards.find((c) => c.id === cardId)
   if (
@@ -118,7 +133,7 @@ export function purchaseTally(
   )
     return null
 
-  const kind = purchaseKind(catalog, input)
+  const kind = purchaseKind(catalog, { ...input, merchant })
   const tally: PurchaseTally = {
     cardId,
     day,
@@ -138,6 +153,7 @@ export function purchaseTally(
   const { credits, progress, netCheckout } = appliedBenefits(
     catalog,
     input,
+    merchant,
     country,
   )
   for (const credit of credits) {
