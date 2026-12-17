@@ -193,6 +193,19 @@ describe('the Day one screen', () => {
     expect(uber?.lines).toContain('$35 this month.')
   })
 
+  test('a credit with an end date says when it ends', () => {
+    const csr = 'chase-sapphire-reserve'
+    const s = dayOneScreen(
+      catalog,
+      null,
+      { id: csr, today: '2027-01-15', preview: true },
+      cardOf,
+    )
+    const lyft = s.pending.find((c) => c.id === 'lyft-credit')
+    expect(lyft).toMatchObject({ yearly: 'Up to $90 a year' })
+    expect(lyft?.lines).toContain('Through Sep 30, 2027.')
+  })
+
   test('every card, held or previewed, reads without ids, placeholders or minus signs', () => {
     const ids: Finding[] = []
     const minus: Finding[] = []

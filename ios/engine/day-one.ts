@@ -16,6 +16,7 @@ import {
 import {
   capitalize,
   CREDIT_THIS_PERIOD,
+  creditTerms,
   currencyName,
   listed,
   lowerFirst,
@@ -175,6 +176,9 @@ function creditOf(
       ? [`Needs ${tile.paidMembership}, which you pay for.`]
       : []),
     ...(tile.usOnly ? ['U.S. only.'] : []),
+    ...(tile.validTo
+      ? [capitalize(creditTerms({ valid_to: tile.validTo }).trim())]
+      : []),
     ...(tile.note ? [tile.note] : []),
   ].map(sentence)
   const yearly =
