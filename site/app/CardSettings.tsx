@@ -1,5 +1,6 @@
 import { useState } from 'preact/hooks'
 import { catalog } from 'virtual:catalog'
+import { offerDeadline } from '../../src/engine/bonus.ts'
 import {
   creditChoices,
   creditStates,
@@ -234,6 +235,7 @@ export function CardSettings({
         tracking,
         introRates: info.introRates.length > 0,
         unsaved,
+        offerBy: held.bonus && offerDeadline(catalog, card, held.bonus.opened),
       }),
     )
   }

@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import { loadCatalog } from '../src/data/load.ts'
 import { pickLegend } from '../src/engine/held-text.ts'
+import { offerDeadline } from '../src/engine/bonus.ts'
 import { cardInfo } from '../src/engine/setup.ts'
 import { addToWallet, updateInWallet } from '../src/engine/wallet-change.ts'
 import type { Wallet, WalletCard } from '../src/schema/wallet.ts'
@@ -72,6 +73,43 @@ describe("a card's welcome bonus settings", () => {
     )
     if (!after.ok) throw new Error(after.error)
     expect(held(after.wallet).bonus).toMatchObject({ opened: date, spent: 900 })
+  })
+
+  test('correcting the date keeps the offer the person entered', () => {
+    const id = 'barclays-jetblue-plus'
+    const card = catalog.cards.find((c) => c.id === id)
+    if (!card) throw new Error(id)
+    const own = { spent: 400, points: 90_000, spend: 3000 }
+    const date = daysAgo(19)
+    const window = offerDeadline(catalog, card, opened)
+    const custom = daysAgo(-120)
+    for (const [by, after] of [
+      [window, offerDeadline(catalog, card, date)],
+      [custom, custom],
+    ]) {
+      const added = addToWallet(catalog, null, { id }, TODAY)
+      if (!added.ok) throw new Error(added.error)
+      const wallet = {
+        ...added.wallet,
+        cards: added.wallet.cards.map((c) => ({
+          ...c,
+          bonus: { opened, by, ...own },
+        })),
+      }
+      const change = openedChange(held(wallet), date, {
+        tracking: true,
+        introRates: false,
+        unsaved: '',
+        offerBy: window,
+      })
+      const moved = updateInWallet(catalog, wallet, { id, ...change }, TODAY)
+      if (!moved.ok) throw new Error(moved.error)
+      expect(held(moved.wallet).bonus).toEqual({
+        opened: date,
+        by: after,
+        ...own,
+      })
+    }
   })
 
   test("a card with a first-year rate sets its date and its bonus's together", () => {

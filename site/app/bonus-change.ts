@@ -27,6 +27,20 @@ export function trackingChange(
   return null
 }
 
+// A corrected date keeps the terms saved with the bonus, which may be the
+// person's own; only a spend-by day that followed the offer's window from
+// the saved date (`offerBy`) moves with it. Terms need spending to be sent.
+function keptTerms(bonus: WalletCard['bonus'], offerBy: string | undefined) {
+  if (!bonus?.spend || bonus.spend <= 0) return {}
+  return {
+    spend: bonus.spend,
+    ...(bonus.points === undefined ? {} : { points: bonus.points }),
+    ...(bonus.dollars === undefined ? {} : { dollars: bonus.dollars }),
+    ...(bonus.statement_credit ? { statementCredit: true } : {}),
+    ...(bonus.by === undefined || bonus.by === offerBy ? {} : { by: bonus.by }),
+  }
+}
+
 // The card's date and its bonus's go in one change, so they never differ.
 export function openedChange(
   held: WalletCard,
@@ -35,7 +49,13 @@ export function openedChange(
     tracking,
     introRates,
     unsaved,
-  }: { tracking: boolean; introRates: boolean; unsaved: string },
+    offerBy,
+  }: {
+    tracking: boolean
+    introRates: boolean
+    unsaved: string
+    offerBy?: string | undefined
+  },
 ): Change | null {
   const forCard = introRates
     ? date !== ''
@@ -48,7 +68,16 @@ export function openedChange(
       : {}
   const forBonus =
     tracking && date !== ''
-      ? { bonus: held.bonus ? { opened: date } : newBonus(date, unsaved) }
+      ? {
+          bonus: held.bonus
+            ? {
+                opened: date,
+                ...(date === held.bonus.opened
+                  ? {}
+                  : keptTerms(held.bonus, offerBy)),
+              }
+            : newBonus(date, unsaved),
+        }
       : {}
   const change = { ...forCard, ...forBonus }
   return Object.keys(change).length > 0 ? change : null
