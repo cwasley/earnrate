@@ -137,8 +137,7 @@ jobs:
       fail-fast: false
       matrix:
         # macos-15 (Apple silicon), not macos-latest (macos-26-arm64), whose
-        # pool often had no runner free: an experiment, so watch how often
-        # retry-mac-runner.yml still fires.
+        # pool often had no runner free.
         os: [macos-15, windows-latest]
     runs-on: ${{ matrix.os }}
     # The check takes about a minute. This limit doesn't count the wait for a
