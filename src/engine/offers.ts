@@ -220,7 +220,7 @@ export function offerTerms(o: OfferTerms, currencyName: string): string {
   const spend =
     o.spend > 0
       ? `after ${money(o.spend)} in purchases within ${monthsText(o.months)}`
-      : 'with no spending required'
+      : 'with no minimum spend'
   return `${offerAmount(o, currencyName)} ${spend}`
 }
 
@@ -231,7 +231,7 @@ export function offerShortTerms(o: OfferTerms, currencyName: string): string {
   const spend =
     o.spend > 0
       ? `after ${money(o.spend)} in ${monthsText(o.months)}`
-      : 'with no spending required'
+      : 'with no minimum spend'
   const unit = /\b(points|miles)$/.exec(currencyName)?.[1] ?? currencyName
   return `${offerAmount(o, unit)} ${spend}`
 }
