@@ -1059,7 +1059,7 @@ function renderPage(page: Page, all: Page[], r: Exploration): string {
           when: ['none'],
           html: button(
             appLink,
-            `Add my cards to see which to use ${page.merchant === null ? 'for these' : 'here'}`,
+            `Add my cards to see which to use${page.merchant === null ? '' : ' here'}`,
           ),
         },
         {
