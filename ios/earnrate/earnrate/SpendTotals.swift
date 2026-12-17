@@ -229,8 +229,8 @@ struct SpendStore {
                 let review = SpendingReview(today: today, spending: sources.mapValues(\.amount),
                                             totals: current.totals, evidence: sources,
                                             selected: [], revision: "", policy: .cancel)
-                let result: SpendingApplication = try await review.call("applyLogged", engine: engine)
-                verified = result.evidence
+                let result: SpendingApplication? = try? await review.call("applyLogged", engine: engine)
+                verified = result?.evidence ?? [:]
             }
             current.attribute(verified, restoreID: input.restoreID)
         }

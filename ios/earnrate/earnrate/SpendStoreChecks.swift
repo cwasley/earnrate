@@ -339,6 +339,10 @@ enum SpendStoreChecks {
         let explained: SpendingBasis = try await basis.call("spendingBasis", engine: engine, wallet: wallet)
         precondition(explained.lines.filter { $0.contains("Based on") }.count == 2)
 
+        var unverifiable = saved.saved
+        unverifiable.spending?.sources?["Dining"] = SpendingSource(amount: .nan, months: [], asOf: january, revision: "")
+        let unattributed = try await store.checked(unverifiable, today: january)
+        precondition(unattributed.spending?.sources == nil && unattributed.spending?.totals == saved.saved.spending?.totals)
         let expired = try await store.checked(saved.saved, today: "2028-09-01")
         precondition(expired.spending?.sources?.keys.sorted() == ["Groceries"])
         var corrected = saved.saved
