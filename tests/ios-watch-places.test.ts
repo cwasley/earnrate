@@ -255,6 +255,20 @@ test('an online checkout hands Here to the phone', () => {
   expect(here).toMatchObject({ open: 'phone', pick: null, label: 'Amazon' })
 })
 
+test('a car rental whose pick turns on coverage opens the phone', () => {
+  for (const other of ['citi-double-cash', 'capital-one-venture-x']) {
+    const w = watch({
+      wallet: { cards: [{ id: 'chase-sapphire-preferred' }, { id: other }] },
+      today: TODAY,
+      now: NOW,
+      kinds: ['travel.car_rental'],
+      store: at('Hertz'),
+    })
+    expect(w.here).toMatchObject({ open: 'phone', pick: null })
+    expect(w.kinds).toMatchObject([{ open: 'phone', pick: null }])
+  }
+})
+
 test('Here lasts five minutes from when the phone saw the store', () => {
   const wallet = { cards: [{ id: 'amex-gold' }] }
   const seen = (ago: number, now = NOW) =>

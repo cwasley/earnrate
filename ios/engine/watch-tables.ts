@@ -428,6 +428,7 @@ function placeRow(
     (winner.matchedRule !== null && !rule) ||
     !why?.evidence ||
     why.rule.length === 0 ||
+    rec.protections.length > 0 ||
     (country === ABROAD && card.foreign_transaction_fee === null)
   )
     return open('phone')
