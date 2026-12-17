@@ -367,7 +367,13 @@ enum SpendStoreChecks {
         let restored = try store.read()
         precondition(restored.saved.spending?.sources == nil && phone.settings.spending == amount)
         try store.saveSources(both.evidence, over: restored) { _ in }
-        let beforeClear = try store.read()
+        let snapshot = try store.read()
+        var withManualValuation = snapshot.saved
+        guard let tally = withManualValuation.entries[0].spending?.contribution else { throw SpendFailure.failed }
+        withManualValuation.entries[0].spending?.source = .manual
+        withManualValuation.entries[0].tapValuation = tally
+        let beforeClear = try await store.save(withManualValuation, over: snapshot, today: january)
+        precondition(beforeClear.saved.entries[0].tapValuation == tally)
         let boundary = Int(Day.date(january)!.timeIntervalSince1970 * 1000)
         _ = try writer.enqueue(phone.tap)
         let cleared = try await store.clear(over: beforeClear, today: january, at: boundary)
@@ -382,6 +388,7 @@ enum SpendStoreChecks {
         precondition(retired == nil && remaining == wallet && phone.settings.spending == amount)
         precondition(relaunched.saved.spending?.totals["monthly"] == .array([]))
         precondition(relaunched.saved.spending?.totals["coverageStart"] == .null)
+        precondition(relaunched.saved.entries.allSatisfy { $0.tapValuation == nil })
         try await rejects(.conflict) {
             try store.saveSources(both.evidence, over: beforeClear) { _ in preconditionFailure("Stale amount save") }
         }

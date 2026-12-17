@@ -312,7 +312,10 @@ struct SpendStore {
         let request = Request(today: today, totals: section.totals, clearAtMs: boundary)
         guard let totals = try await call("foldSpending", request).totals else { throw SpendFailure.corrupt }
         saved.spending = SpendSection(version: section.version, totals: totals)
-        for i in saved.entries.indices { saved.entries[i].spending?.contribution = nil }
+        for i in saved.entries.indices {
+            saved.entries[i].spending?.contribution = nil
+            saved.entries[i].tapValuation = nil
+        }
         saved.refreshMatches()
         return try await save(saved, over: snapshot, today: today)
     }
