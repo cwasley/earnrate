@@ -92,7 +92,7 @@ struct MySpendingView: View {
                             titleVisibility: .visible, presenting: conflict) { c in
             ForEach(c.result.choices) { choice in
                 Button(choice.text, role: choice.policy == .cancel ? .cancel : nil) {
-                    Task { await apply(c.keys, policy: choice.policy) }
+                    Task { await apply(c.keys, preview: c.result.preview, policy: choice.policy) }
                 }
             }
         }
@@ -125,14 +125,14 @@ struct MySpendingView: View {
             let most = max(p.all.map(\.amount).max() ?? 1, 1)
             ForEach(expanded ? p.all : p.first) { s in
                 SuggestionRow(suggestion: s, share: s.amount / most) {
-                    Task { await apply([s.key]) }
+                    Task { await apply([s.key], preview: p) }
                 }
             }
             if !expanded, let more = p.showAll {
                 Button(more) { expanded = true }
             }
             if p.bulk {
-                Button(p.copy.useAll) { Task { await apply(p.all.map(\.key)) } }
+                Button(p.copy.useAll) { Task { await apply(p.all.map(\.key), preview: p) } }
                     .buttonStyle(AccentButtonStyle())
                     .frame(maxWidth: .infinity)
                     .listRowSeparator(.hidden)
@@ -193,12 +193,14 @@ struct MySpendingView: View {
         model.editSpending(draft, amounts: next)
     }
 
-    private func apply(_ keys: [String], policy: SpendingApplication.Policy? = nil) async {
-        guard let draft, let p = screen?.preview else { return }
+    private func apply(_ keys: [String], preview p: SpendingPreview, policy: SpendingApplication.Policy? = nil) async {
+        guard let draft else { return }
         do {
             let result = try await model.applyLogged(draft, preview: p, selected: keys, expanded: expanded, policy: policy)
             switch result.status {
-            case .review: expanded = true
+            case .review:
+                expanded = true
+                await load()
             case .conflict: conflict = Conflict(keys: keys, result: result)
             case .applied:
                 await load()
