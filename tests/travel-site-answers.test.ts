@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import { loadCatalog, loadWallet } from '../src/data/load.ts'
 import { ALL_PERSONAL_CARDS, exploreCards } from '../src/engine/explore.ts'
-import { recommend } from '../src/engine/recommend.ts'
+import { FOREIGN_ASSUMPTION, recommend } from '../src/engine/recommend.ts'
 import { shortCardName, verdictDetail } from '../src/engine/text.ts'
 import {
   assumedBooking,
@@ -549,6 +549,15 @@ describe('a brand or a kind of booking named with a travel site or agency', () =
       'online',
       undefined,
     ],
+    ['cruise through Citi Travel in Paris abroad', 'Citi Travel', null, true],
+    ['cruise at Citi Travel in Paris', 'Citi Travel', null, false],
+    ['cruise at Citi Travel in Paris in app', 'Citi Travel', 'online', false],
+    [
+      'cruise at Citi Travel in app in Paris abroad',
+      'Citi Travel',
+      'online',
+      true,
+    ],
     ['Royal Caribbean through Bilt Travel abroad', 'Bilt Travel', null, true],
     [
       'Carnival through Citi Travel in app in Paris',
@@ -577,12 +586,28 @@ describe('a brand or a kind of booking named with a travel site or agency', () =
       expect(r.place?.abroad).toBe(abroad)
       expect(r.bookedThrough).toBeUndefined()
       const result = everyCard(text)
+      expect(result.assumptions.includes(FOREIGN_ASSUMPTION)).toBe(
+        abroad === true,
+      )
       expect(result.warnings.join(' ')).toContain(
         `${site}'s pages don't list cruises`,
       )
       expect(result.ranked.some((card) => card.through)).toBe(false)
     },
   )
+
+  test.each([
+    ['Hilton at Chase Travel in Paris in app', 'chase-travel-hotels'],
+    ['Hilton at Chase Travel in app in Paris', 'chase-travel-hotels'],
+    ['Jack in the Box in app in Paris', 'jack-in-the-box'],
+  ])('%s keeps the merchant, channel and place', (text, merchantId) => {
+    expect(resolvePlace(catalog, text, null)).toMatchObject({
+      merchantId,
+      channel: 'online',
+      channelWords: 'in app',
+      place: { words: 'in Paris', abroad: false },
+    })
+  })
 
   test.each([
     'cruise through Citi Travel',

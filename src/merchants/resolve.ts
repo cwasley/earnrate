@@ -809,7 +809,9 @@ const TRAILING = /\s+(?:near me|nearby|around here|close by)$/i
 // abroad". Never a list of places: a place name isn't read as a country.
 const ABROAD_AT_END =
   /^(.+?)\s+(abroad|overseas|internationally|outside (?:of )?the u\.?s\.?)$/i
-const PLACE_AT_END = /^(.+?)\s+((?:in|at)\s+\S.*)$/i
+// Split at the last preposition so "at Citi Travel" or "in app" stays
+// with the booking when a place follows.
+const PLACE_AT_END = /^(.+)\s+((?:in|at)\s+\S.*)$/i
 const STATE_NAME =
   /^(?:alabama|alaska|arizona|arkansas|california|colorado|connecticut|delaware|florida|georgia|hawaii|idaho|illinois|indiana|iowa|kansas|kentucky|louisiana|maine|maryland|massachusetts|michigan|minnesota|mississippi|missouri|montana|nebraska|nevada|new hampshire|new jersey|new mexico|new york|north carolina|north dakota|ohio|oklahoma|oregon|pennsylvania|rhode island|south carolina|south dakota|tennessee|texas|utah|vermont|virginia|washington|west virginia|wisconsin|wyoming)$/i
 const STATE_CODE =
@@ -881,7 +883,8 @@ export function resolvePlace(
       head,
       channel ?? (/app/i.test(words) ? 'online' : 'in_store'),
     )
-    if (found.unlistedCruiseSite) return { ...found, channelWords: words }
+    if (found.unlistedCruiseSite || found.bookedThrough)
+      return { ...found, channelWords: words }
     // A store whose own name ends in such words stays itself.
     if (
       found.source === 'none' ||
@@ -894,12 +897,10 @@ export function resolvePlace(
   const [, head = '', words = ''] =
     abroad ?? PLACE_AT_END.exec(text.trim()) ?? []
   if (head === '') return asGiven
-  const qualified = CHANNEL_AT_END.test(head)
-    ? resolvePlace(catalog, head, channel)
-    : null
-  const found = qualified?.unlistedCruiseSite
-    ? qualified
-    : resolveWords(catalog, head, channel)
+  const found =
+    abroad || CHANNEL_AT_END.test(head)
+      ? resolvePlace(catalog, head, channel)
+      : resolveWords(catalog, head, channel)
   // "at" follows a store's name only: "Car Rental at Van Buren" is a
   // business's name, and "gas at costco" names a store, not a place.
   const at = /^at\s+(.*)$/i.exec(words)?.[1]
@@ -910,15 +911,7 @@ export function resolvePlace(
   )
     return asGiven
   const place = { words, abroad: abroad !== null }
-  if (found.unlistedCruiseSite) {
-    const [, howWords, placeWords] = PLACE_AT_END.exec(words) ?? []
-    if (howWords && placeWords && CHANNEL_AT_END.test(`${head} ${howWords}`))
-      return {
-        ...resolvePlace(catalog, `${head} ${howWords}`, channel),
-        place: { words: placeWords, abroad: false },
-      }
-    return { ...found, place }
-  }
+  if (found.unlistedCruiseSite) return { ...found, place }
   // A store whose own name has "in" or "at" in it (Jack in the Box). A
   // booking through a travel site before the place is that booking, not the
   // brand the whole text starts with.
@@ -931,13 +924,7 @@ export function resolvePlace(
         asGiven.bookedThrough !== undefined))
   )
     return asGiven
-  const resolved =
-    qualified?.channelWords &&
-    !qualified.place &&
-    qualified.merchantId === found.merchantId
-      ? qualified
-      : found
-  return { ...resolved, place }
+  return { ...found, place }
 }
 
 // Names are tried as given first, so a store like The Home Depot keeps its
