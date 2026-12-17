@@ -135,7 +135,13 @@ export function formatPorts(plan: PortByPort): string {
   }
   if (plan.everyPort && plan.stops.length > 1)
     lines.push(`Your card for every port: ${plan.everyPort.name}.`)
-  if (plan.allCharge) lines.push(plan.allCharge)
+  const nameOf = (id: string) =>
+    plan.stops.find((s) => s.portId === id)?.name ?? id
+  const ports = new Set(plan.stops.map((s) => s.portId)).size
+  for (const { text, stops } of plan.allCharge)
+    lines.push(
+      stops.length === ports ? text : `${listed(stops.map(nameOf))}: ${text}`,
+    )
   if (plan.keepForHome.length > 0)
     lines.push(
       `Keep for home: ${plan.keepForHome.map((c) => (c.foreignFee === null ? c.name : `${c.name} (${pct(c.foreignFee)} foreign fee)`)).join(', ')}.`,

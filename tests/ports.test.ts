@@ -41,7 +41,7 @@ describe('port by port', () => {
     expect(plan.keepForHome).toEqual([
       expect.objectContaining({ cardId: 'amex-blue-cash-preferred' }),
     ])
-    expect(plan.allCharge).toBeNull()
+    expect(plan.allCharge).toEqual([])
   })
 
   test("each stop's currency, line and tip", () => {
@@ -107,21 +107,44 @@ describe('port by port', () => {
 
   test('only fee cards: says so once', () => {
     const plan = run(wallet(['amex-blue-cash-preferred']), ['cozumel'])
-    expect(plan.allCharge).toMatch(/foreign transaction fee/)
+    expect(plan.allCharge).toEqual([
+      {
+        text: expect.stringMatching(/foreign transaction fee/),
+        stops: ['cozumel'],
+      },
+    ])
     expect(plan.keepForHome).toEqual([])
   })
 
   test('a fee not on file, or in a U.S. territory, is only "may"', () => {
     const unknown = run(wallet(['capital-one-kohls-rewards-visa']), ['cozumel'])
-    expect(unknown.allCharge).toBe(
+    expect(unknown.allCharge[0]?.text).toBe(
       'Every card here may charge a foreign transaction fee. Counting a 3% fee, this one costs the least: 3% of what you spend.',
     )
     const territory = run(wallet(['amex-blue-cash-preferred']), ['san-juan'])
-    expect(territory.allCharge).toMatch(/^Every card here may charge/)
+    expect(territory.allCharge[0]?.text).toMatch(/^Every card here may charge/)
     const known = run(wallet(['amex-blue-cash-preferred']), ['cozumel'])
-    expect(known.allCharge).toMatch(
+    expect(known.allCharge[0]?.text).toMatch(
       /^Every card here charges a foreign transaction fee abroad\. With its 2\.7% fee/,
     )
+  })
+
+  test('each fee summary names its own stops, whatever the order', () => {
+    const blue = wallet(['amex-blue-cash-preferred'])
+    const ports = ['san-juan', 'cozumel', 'roatan']
+    const may = {
+      text: expect.stringMatching(/^Every card here may charge/),
+      stops: ['san-juan'],
+    }
+    const charges = {
+      text: expect.stringMatching(/^Every card here charges/),
+      stops: ['cozumel', 'roatan'],
+    }
+    expect(run(blue, ports).allCharge).toEqual([may, charges])
+    expect(run(blue, [...ports].reverse()).allCharge).toEqual([
+      { ...charges, stops: ['roatan', 'cozumel'] },
+      may,
+    ])
   })
 
   test('at a U.S. port, no pick when no card earns rewards you can spend there', () => {

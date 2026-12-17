@@ -58,7 +58,9 @@ export type PortByPort = {
   everyPort: TripCard | null
   // Saved cards that charge a foreign fee, when a stop is abroad.
   keepForHome: { cardId: string; name: string; foreignFee: number | null }[]
-  allCharge: string | null
+  // Every card charges a foreign fee, said once for the stops (port ids)
+  // where it reads the same.
+  allCharge: { text: string; stops: string[] }[]
   // Beyond each stop's card's own (`card.assumptions`).
   assumptions: string[]
 }
@@ -133,7 +135,7 @@ export function portByPort(
     return made
   }
 
-  let allCharge: string | null = null
+  const allCharge: PortByPort['allCharge'] = []
   const stops = request.stops.map((stop): PortStop => {
     const port = portById(catalog, stop.port)
     if (port === null) throw new Error(`unknown port '${stop.port}'`)
@@ -145,7 +147,12 @@ export function portByPort(
     const perDollar =
       currency === null ? null : (money?.pegs[currency.code] ?? null)
     const made = pick(country, date ?? request.today)
-    if (country !== 'US' && made.allCharge !== null) allCharge = made.allCharge
+    if (country !== 'US' && made.allCharge !== null) {
+      const text = made.allCharge
+      const same = allCharge.find((a) => a.text === text)
+      if (!same) allCharge.push({ text, stops: [port.id] })
+      else if (!same.stops.includes(port.id)) same.stops.push(port.id)
+    }
     return {
       portId: port.id,
       name: port.name,

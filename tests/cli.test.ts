@@ -1021,6 +1021,25 @@ describe('cruises', () => {
     expect(ports.stdout.split(PORT_TEXT.territoryFees)).toHaveLength(2)
   })
 
+  test('earnrate ports names the stops each fee summary is for', async () => {
+    const { stdout } = await cli([
+      'ports',
+      'san-juan',
+      'cozumel',
+      '--cards',
+      'amex-blue-cash-preferred',
+    ])
+    expect(stdout).toMatch(/^San Juan: Every card here may charge/m)
+    expect(stdout).toMatch(/^Cozumel: Every card here charges/m)
+    const one = await cli([
+      'ports',
+      'cozumel',
+      '--cards',
+      'amex-blue-cash-preferred',
+    ])
+    expect(one.stdout).toMatch(/^Every card here charges/m)
+  })
+
   test('a Costco Travel answer adds the Executive reward and the Shop Card', async () => {
     for (const wallet of [EXAMPLE_WALLET, noWallet]) {
       const { stdout } = await cli(
