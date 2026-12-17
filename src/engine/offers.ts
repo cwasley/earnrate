@@ -252,12 +252,14 @@ const windowText = (o: Pick<OfferTerms, 'months' | 'days'>) =>
     ? `${String(o.months)} month${o.months === 1 ? '' : 's'}`
     : `${String(o.days)} days`
 
-// An issuer that gives days for an offer with no minimum spend wants one
+// An issuer that gives days for an offer with no minimum spend wants a
 // purchase within them (REI Co-op, Verizon).
 const noMinimumText = (o: Pick<OfferTerms, 'days'>) =>
-  o.days === null || o.days === undefined
-    ? 'with no minimum spend'
-    : `after one purchase within ${String(o.days)} days`
+  `with no minimum spend${
+    o.days === null || o.days === undefined
+      ? ''
+      : `, a purchase within ${String(o.days)} days`
+  }`
 
 // A card's current offer with its window in days, where the issuer states
 // one, for offerTerms.

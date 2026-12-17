@@ -137,12 +137,12 @@ describe('welcome offers with a window in days', () => {
         return [offerShortTerms(days, 'cash'), offerTerms(days, 'cash')]
       }
       expect(terms('capital-one-rei-co-op-mastercard')).toEqual([
-        '$100 after one purchase within 60 days',
-        '$100 after one purchase within 60 days',
+        '$100 with no minimum spend, a purchase within 60 days',
+        '$100 with no minimum spend, a purchase within 60 days',
       ])
       expect(terms('verizon-visa-card')).toEqual([
-        '$150 after one purchase within 90 days',
-        '$150 after one purchase within 90 days',
+        '$150 with no minimum spend, a purchase within 90 days',
+        '$150 with no minimum spend, a purchase within 90 days',
       ])
       expect(
         offerShortTerms({ dollars: 40, spend: 0, months: 1 }, 'cash'),
