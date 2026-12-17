@@ -91,7 +91,7 @@ export function issuerRows(
   }
   const rows = new Map<string, IssuerRow>()
   for (const row of byCard.values()) {
-    const key = `${day(row.first)}|${row.whats.join('\n')}`
+    const key = `${day(row.first)}|${row.whats.toSorted().join('\n')}`
     const same = rows.get(key)
     if (same) same.cards.push(...row.cards)
     else rows.set(key, row)

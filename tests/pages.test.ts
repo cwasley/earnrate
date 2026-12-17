@@ -2420,6 +2420,13 @@ test('/changes gives cards with the same changes on a day one row naming them al
   expect(rows).toHaveLength(1)
   expect(rows[0]?.cards).toEqual([store, visa])
   expect(rows[0]?.whats).toHaveLength(2)
+  const reversed = issuerRows(ctx, [...both(store), ...both(visa).reverse()])
+  expect(reversed).toEqual(rows)
+  const firstReversed = issuerRows(ctx, [
+    ...both(store).reverse(),
+    ...both(visa),
+  ])
+  expect(firstReversed[0]?.whats).toEqual(rows[0]?.whats.toReversed())
   const apart = issuerRows(ctx, [...both(store), ...both(visa).slice(0, 1)])
   expect(apart.map((r) => r.cards)).toEqual([[store], [visa]])
 })
