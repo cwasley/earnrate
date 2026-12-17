@@ -20,8 +20,8 @@ test('retry overlays pending changes including removed keys on restored amounts'
 
 test('Who pays leaves typed amounts intact until the chip overrides or clears them', () => {
   const request = swift('AppModel')
-    .split('func whoPays(query:')[1]!
-    .split('return try await request')[0]
+    .split('func whoPays(query:')[1]
+    ?.split('return try await request')[0]
   expect(request).not.toContain('amount ?? 0')
   expect(request).toContain('if let amount { fields["amount"] = amount }')
   expect(swift('WhoPaysView')).toContain('amount: $amount')
