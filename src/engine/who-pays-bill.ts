@@ -127,5 +127,11 @@ export function whoPaysAnswer(
       mine.status === 'empty' || mine.status === 'invalid'
         ? whoPaysEvery(catalog, bill, context)
         : null,
+    // Each side's card, for drawing it beside the view's rows (which name
+    // their owner, never an id).
+    picks: {
+      local: mine.pick?.cardId ?? null,
+      other: theirs.pick?.cardId ?? null,
+    },
   }
 }

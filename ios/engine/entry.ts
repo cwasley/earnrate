@@ -2483,9 +2483,16 @@ export function whoPaysForPurchase(request: PhoneWhoPaysRequest) {
     merchant: prepared.resolved,
     travelSites: prepared.travelSites,
   }
-  const result = comparePhonePurchase(c, request, bill)
+  const { picks, ...result } = comparePhonePurchase(c, request, bill)
   return {
     ...result,
+    view: result.view && {
+      ...result.view,
+      rows: result.view.rows.map((row) => {
+        const id = row.owner === 'You' ? picks.local : picks.other
+        return { ...row, art: id === null ? null : artOf(id) }
+      }),
+    },
     every: result.every
       ? preparedAnswer(
           c,

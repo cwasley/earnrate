@@ -462,6 +462,13 @@ export function whoPaysView(
   return {
     headline: title,
     difference,
+    // Whose card the headline picks, for drawing it out; null without one.
+    winner:
+      result.outcome === 'local'
+        ? 'You'
+        : result.outcome === 'other'
+          ? other
+          : null,
     rows,
     conditions: [...conditions],
     protections,

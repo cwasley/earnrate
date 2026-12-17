@@ -473,3 +473,17 @@ test("Both on an ordinary answer takes the amount asked there, with Partner's wo
   expect(none.local).toBe('empty')
   expect(none.every?.pick).toBeTruthy()
 })
+
+test('each row brings its card art and the headline names whose card wins, without ids in the view', () => {
+  const view = compare({ query: 'Dining 80' }).view
+  expect(view?.winner).toBe('Friend')
+  expect(view?.rows.map((r) => [r.owner, r.art !== null])).toEqual([
+    ['You', true],
+    ['Friend', true],
+  ])
+  expect(compare({ query: 'Dining', otherCards: [active] }).view?.winner).toBe(
+    null,
+  )
+  const { rows: _, ...rest } = view ?? {}
+  expect(JSON.stringify(rest)).not.toContain(savor)
+})

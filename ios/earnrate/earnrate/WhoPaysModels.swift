@@ -19,6 +19,7 @@ struct WhoPaysComparison: Decodable {
             let rule: String
             let figure: String
             let spoken: String
+            let art: CardArt?
 
             var id: String { owner }
         }
@@ -32,6 +33,8 @@ struct WhoPaysComparison: Decodable {
 
         let headline: String
         let difference: String?
+        // The owner whose card the headline picks; nil for a tie or no verdict.
+        let winner: String?
         let rows: [Row]
         let conditions: [String]
         let protections: [String]
