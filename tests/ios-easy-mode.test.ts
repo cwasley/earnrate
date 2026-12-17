@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, test } from 'vitest'
 import { easyModeScreen } from '../ios/engine/easy-mode.ts'
 import {
@@ -716,4 +717,20 @@ describe('My wallet’s Easy mode row and sheet', () => {
       })
     }
   })
+})
+
+test('VoiceOver lands on the review button after Turn on, not the row', () => {
+  const swift = (file: string) =>
+    readFileSync(
+      new URL(`../ios/earnrate/earnrate/${file}`, import.meta.url),
+      'utf8',
+    )
+  expect(swift('WalletTab.swift')).not.toMatch(
+    /EasyWalletRow\([^)]*\)\s*\.accessibilityFocused/,
+  )
+  const review =
+    /Button \{ model\.walletPath\.append\(\.easyMode\) \}[\s\S]*?if let turnOff/.exec(
+      swift('EasySheetView.swift'),
+    )?.[0]
+  expect(review).toContain('.accessibilityFocused(')
 })

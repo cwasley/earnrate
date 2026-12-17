@@ -7,6 +7,7 @@ struct EasyWalletRow: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var size
     let text: EasyWallet.Row
+    var focus: AccessibilityFocusState<Bool>.Binding?
     @State private var failure: String?
 
     var body: some View {
@@ -40,6 +41,7 @@ struct EasyWalletRow: View {
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(text.spoken)
                 .accessibilityAddTraits(.isButton)
+                .accessibilityFocused(focus)
                 if let turnOff = text.turnOff {
                     Button(turnOff) { turnOffEasy() }
                         .buttonStyle(.borderless)
@@ -64,6 +66,12 @@ struct EasyWalletRow: View {
         } catch {
             failure = error.localizedDescription
         }
+    }
+}
+
+private extension View {
+    @ViewBuilder func accessibilityFocused(_ focus: AccessibilityFocusState<Bool>.Binding?) -> some View {
+        if let focus { accessibilityFocused(focus) } else { self }
     }
 }
 

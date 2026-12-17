@@ -140,7 +140,7 @@ private struct WalletList: View {
                     let before = easy?.row.on
                     guard let next = try? await model.easyWallet(), !Task.isCancelled else { return }
                     easy = next
-                    // Back from turning it on: VoiceOver lands on the row.
+                    // Back from turning it on: VoiceOver lands on the review button.
                     if next.row.on, before == false { easyFocused = true }
                 }
                 .task(id: model.routes) { [route = model.routes] in
@@ -268,8 +268,7 @@ private struct WalletList: View {
 
             if let easy {
                 Section {
-                    EasyWalletRow(text: easy.row)
-                        .accessibilityFocused($easyFocused)
+                    EasyWalletRow(text: easy.row, focus: $easyFocused)
                         .id(Self.easyId)
                 }
                 .surfaceRows()
