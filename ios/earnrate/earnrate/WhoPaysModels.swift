@@ -1,0 +1,50 @@
+import Foundation
+
+struct WhoPaysComparison: Decodable {
+    enum Side: String, Decodable {
+        case ranked
+        case empty
+        case invalid
+        case invalidBill = "invalid-bill"
+    }
+
+    enum Failure: String, Decodable {
+        case invalidBill = "invalid-bill"
+    }
+
+    struct View: Decodable {
+        struct Row: Decodable, Identifiable {
+            let owner: String
+            let product: String
+            let rule: String
+            let figure: String
+            let spoken: String
+
+            var id: String { owner }
+        }
+
+        struct Disclosure: Decodable {
+            let title: String
+            let expanded: Bool
+            let confidence: String
+            let lines: [String]
+        }
+
+        let headline: String
+        let difference: String?
+        let rows: [Row]
+        let conditions: [String]
+        let protections: [String]
+        let yourCards: String?
+        let spoken: String
+        let disclosure: Disclosure
+    }
+
+    let local: Side
+    let other: Side
+    let repairWallet: Bool
+    let needsCategory: Bool
+    let view: View?
+    let every: Answer?
+    let error: Failure?
+}

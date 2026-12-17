@@ -32,7 +32,7 @@ import {
   type PlaceKind,
 } from '../../site/app/place-kinds.ts'
 import { decodeSheet, RAN_OUT, ranOut } from '../../site/sheet/link.ts'
-import { passDiffers, PASS_VALUES_NOTE } from '../../site/app/pass-values.ts'
+import { passDiffers } from '../../site/app/pass-values.ts'
 import {
   ABROAD_LABEL,
   ABROAD_WORDS,
@@ -171,6 +171,7 @@ import {
   membersOnlyLines,
   topOf,
   type ExploreEntry,
+  type Exploration,
 } from '../../src/engine/explore.ts'
 import {
   activationLabel,
@@ -557,6 +558,12 @@ import {
   type Wallet,
   type WalletCard,
 } from '../../src/schema/wallet.ts'
+import {
+  comparePhonePurchase,
+  whoPaysQuick,
+  type PhonePurchaseRequest,
+  type PhoneWhoPaysRequest,
+} from './who-pays.ts'
 import { APP_STORE_URL } from '../../site/app-store.ts'
 import {
   cardProtections,
@@ -1843,35 +1850,17 @@ function visibleConditions(
   ].filter((line) => !shown.has(line))
 }
 
-// One store or category, from the saved cards or from every card. With no
-// cards saved, it's every card; that's a whole answer, never a prompt.
-export function answer(request: {
-  query: string
+type AnswerRequest = Omit<PhonePurchaseRequest, 'channel' | 'country'> & {
   wallet?: unknown
   scope?: 'yours' | 'every'
-  kind?: string | null
   all?: boolean
-  payment?: PaymentMethod | null
-  abroad?: boolean
-  today?: string
-  // A place's name as Apple Maps gives it ("Pier 39"), never read for an
-  // amount.
-  whole?: boolean
-  // Where `kind` came from, for a place Card for here found.
-  kindFrom?: KindFrom | null
-  // The amount chip's: in place of one typed with the store; 0 for none.
-  amount?: number | null
-}): Answer {
-  const c = loaded()
-  const today = request.today ?? localToday()
-  const wallet = walletOf(request.wallet)
-  const held = heldIds(wallet)
-  const hasCards = held.size > 0
-  const problems = wallet ? walletProblems(wallet, c) : []
-  const scope =
-    hasCards && problems.length === 0 && request.scope !== 'every'
-      ? 'yours'
-      : 'every'
+}
+
+function preparePhonePurchase(
+  c: Catalog,
+  request: PhonePurchaseRequest,
+  today: string,
+) {
   const typed =
     request.whole === true
       ? { merchant: request.query.trim(), amount: null }
@@ -1891,33 +1880,96 @@ export function answer(request: {
       ? null
       : ([...kinds.quick, ...kinds.more].find((k) => k.key === kindKey)
           ?.category ?? null)
-  const byName = resolvePlace(c, asked.merchant, null)
+  const channel = request.channel ?? null
+  const byName = resolvePlace(c, asked.merchant, channel)
   const asKind = withCallerCategory(byName, kindCategory, c)
   // The kind took the place of how the name reads: an unknown name, or a
   // word for another kind of place ("Cafe" picked as a supermarket).
   const kindApplied = asKind !== byName
   const kindFrom = kindKey === null ? null : (request.kindFrom ?? null)
   const guess = kindFrom === 'guess' && kindApplied
+  // The comparison engine resolves the bill again to validate its channel.
+  const withChannel =
+    asKind.source === 'category' &&
+    channel !== null &&
+    asKind.channel !== channel
+      ? categoryResolution(c, asKind.category, channel)
+      : asKind
   const resolved: MerchantResolution = guess
-    ? { ...asKind, confidence: 'low' }
-    : asKind
+    ? { ...withChannel, confidence: 'low' }
+    : withChannel
   const payment = request.payment ?? null
-  const abroad = request.abroad === true
+  const country = request.country ?? (request.abroad === true ? ABROAD : 'US')
+  const abroad = country !== 'US'
   // A kind of travel counts each card's own travel site, and a named hotel
   // or airline says what its site would earn. Card for here (a place from
   // Maps) and a kind tapped for a store earnrate doesn't know are paid at
   // the desk, so they stay booked direct; the engine keeps abroad direct.
   const travelSites = request.whole !== true && kindKey === null
   const purchase = {
-    merchant: asked.merchant,
+    merchant: asKind === withChannel ? asked.merchant : withChannel.input,
     amount: asked.amount,
-    channel: null,
+    channel,
     date: today,
-    // The engine tells the U.S. from everywhere else; ABROAD is never
-    // shown. How it's paid shows on the menu that sets it.
-    country: abroad ? ABROAD : 'US',
+    country,
     payment,
   }
+  return {
+    asked,
+    kinds,
+    kindKey,
+    kindFrom,
+    kindApplied,
+    guess,
+    resolved,
+    payment,
+    abroad,
+    travelSites,
+    countryAsAsked: placedPurchase({ country }, byName).country,
+    purchase,
+  }
+}
+
+// One store or category, from the saved cards or from every card. With no
+// cards saved, it's every card; that's a whole answer, never a prompt.
+export function answer(request: AnswerRequest): Answer {
+  const c = loaded()
+  const prepared = preparePhonePurchase(
+    c,
+    request,
+    request.today ?? localToday(),
+  )
+  return preparedAnswer(c, request, prepared)
+}
+
+function preparedAnswer(
+  c: Catalog,
+  request: AnswerRequest,
+  prepared: ReturnType<typeof preparePhonePurchase>,
+  every?: Exploration,
+): Answer {
+  const {
+    asked,
+    kinds,
+    kindKey,
+    kindFrom,
+    kindApplied,
+    guess,
+    resolved,
+    payment,
+    abroad,
+    travelSites,
+    purchase,
+  } = prepared
+  const today = purchase.date
+  const wallet = walletOf(request.wallet)
+  const held = heldIds(wallet)
+  const hasCards = held.size > 0
+  const problems = wallet ? walletProblems(wallet, c) : []
+  const scope =
+    hasCards && problems.length === 0 && request.scope !== 'every'
+      ? 'yours'
+      : 'every'
   const subtitleOf = (m: MerchantResolution) => {
     const scope = askedScope(c, m)
     const parts = [
@@ -2143,20 +2195,22 @@ export function answer(request: {
     }
   }
 
-  const r = exploreCards(
-    c,
-    { ...purchase, category: null },
-    {
-      filters: ALL_PERSONAL_CARDS,
-      memberships: effectiveMemberships(c, wallet?.memberships ?? [], [
-        ...held,
-      ]),
-      valuations: wallet?.valuations ?? {},
-      savedValues: Object.keys(wallet?.valuations ?? {}),
-      travelSites,
-    },
-    resolved,
-  )
+  const r =
+    every ??
+    exploreCards(
+      c,
+      { ...purchase, category: null },
+      {
+        filters: ALL_PERSONAL_CARDS,
+        memberships: effectiveMemberships(c, wallet?.memberships ?? [], [
+          ...held,
+        ]),
+        valuations: wallet?.valuations ?? {},
+        savedValues: Object.keys(wallet?.valuations ?? {}),
+        travelSites,
+      },
+      resolved,
+    )
   const only = noteOnly(r)
   const leftOut = leftOutLines(r.excluded)
   const shown = request.all === true ? r : topOf(r, TOP)
@@ -2273,6 +2327,40 @@ export function answer(request: {
     purchase: purchaseOptions(payment, abroad, payingHints(r)),
     record: only ? null : recordAsk(wallet, r.merchant, asked.amount, problems),
     labels: ANSWER_LABELS,
+  }
+}
+
+export function whoPaysForPurchase(request: PhoneWhoPaysRequest) {
+  const c = loaded()
+  const prepared = preparePhonePurchase(
+    c,
+    request,
+    request.today ?? localToday(),
+  )
+  const amount = prepared.purchase.amount || null
+  // A category correction can remove the original place qualifier.
+  const country = prepared.countryAsAsked
+  const bill = {
+    purchase: { ...prepared.purchase, amount, country },
+    merchant: prepared.resolved,
+    travelSites: prepared.travelSites,
+  }
+  const result = comparePhonePurchase(c, request, bill)
+  return {
+    ...result,
+    every: result.every
+      ? preparedAnswer(
+          c,
+          { query: request.query, all: request.all === true },
+          {
+            ...prepared,
+            asked: { ...prepared.asked, amount },
+            abroad: country !== 'US',
+            purchase: bill.purchase,
+          },
+          result.every,
+        )
+      : null,
   }
 }
 
@@ -3501,7 +3589,7 @@ export type WalletHome = {
       label: string
       note: string
       failed: string
-      // Under the button, only when the wallet's point values change a row:
+      // Only when the wallet's point values change a row:
       // the pass counts points at earnrate's usual values.
       values: string | null
     }
@@ -3811,7 +3899,9 @@ export function walletHome(request: {
         label: 'Add to Apple Wallet',
         note: PASS_NOTE_IN_APP,
         failed: PASS_FAILED,
-        values: passDiffers(c, wallet, today) ? PASS_VALUES_NOTE : null,
+        values: passDiffers(c, wallet, today)
+          ? "The pass uses earnrate's default point values, so results may differ."
+          : null,
       },
       rows: sheetRows(c, sheet),
       brandOnly: sheet.brandOnly,
@@ -6038,6 +6128,11 @@ export type FeeCheckLegend = {
 }
 
 export type FeeCheckScreen = FeeCheckView & {
+  display: {
+    scenario: string | null
+    basis: string | null
+    warnings: string[]
+  }
   legend: FeeCheckLegend[]
   // Over the two bars: "Earns", "$459", then "Fee", "$229".
   earns: { label: string; value: string }
@@ -6061,7 +6156,30 @@ export type FeeCheckSection = {
 
 const WOULD_USE = { used: 'Would use', not: "Wouldn't use" }
 
-function feeCheckScreen(v: FeeCheckView, held: boolean): FeeCheckScreen {
+function feeCheckScreen(
+  v: FeeCheckView,
+  basis: FeeCheckBasis,
+  level = basis.tap.level,
+): FeeCheckScreen {
+  const held = basis.held
+  const spending = basis.levels.find((l) => l.id === level)
+  const base = v.counted.find((line) => line.startsWith('The spending is '))
+  const picked = v.credits?.tiles.filter((tile) => tile.picked) ?? []
+  const warnings = basis.credits.flatMap((credit) => {
+    if (!credit.membership) return []
+    const included = picked.some((tile) => tile.id === credit.id)
+    return [
+      `${credit.name} credit ${included ? 'included' : 'excluded'}. ${credit.membership} costs extra after the trial.`,
+    ]
+  })
+  if (!held && picked.length)
+    warnings.unshift('Assumes you use the selected credits.')
+  const scenario =
+    v.ifMarkedLine?.replace(
+      /^Counting its (other )?(.+ in credits), it would be (.+)\.$/,
+      (_line, other: string | undefined, amount: string, result: string) =>
+        `${capitalize(result)} if you use ${other ? 'the other ' : ''}${amount}.`,
+    ) ?? null
   const legend: FeeCheckLegend[] = legendOf(v).map((l) => ({
     ...l,
     value: wholeDollars(l.value),
@@ -6071,6 +6189,16 @@ function feeCheckScreen(v: FeeCheckView, held: boolean): FeeCheckScreen {
   const more = v.notCounted?.more.length ?? 0
   return {
     ...v,
+    display: {
+      scenario,
+      basis:
+        v.tap?.kind === 'spending'
+          ? null
+          : basis.tap.kind === 'spending' && spending
+            ? `${spending.lead} · ${spending.short}`
+            : (base?.replace(', the same every month.', '.') ?? null),
+      warnings,
+    },
     legend,
     earns,
     feeLegend,
@@ -6125,9 +6253,7 @@ export function cardFeeCheck(request: {
     title: FEE_CHECK_TITLE,
     basis,
     view:
-      basis === null
-        ? null
-        : feeCheckScreen(engineFeeCheckView(basis), basis.held),
+      basis === null ? null : feeCheckScreen(engineFeeCheckView(basis), basis),
     countedTitle: FEE_CHECK_COUNTED,
     notCountedTitle: FEE_CHECK_NOT_COUNTED,
   }
@@ -6148,7 +6274,8 @@ export function feeCheckView(request: {
       picked: request.picked,
       against: request.against,
     }),
-    request.basis.held,
+    request.basis,
+    request.level,
   )
 }
 
@@ -9568,7 +9695,7 @@ export type NearbyPlace = {
 
 // Where a place's kind came from: Apple Maps' kind of place, the person's
 // own pick, or a guess from its name (data/place-words.yaml).
-export type KindFrom = 'apple' | 'picked' | 'guess'
+export type KindFrom = NonNullable<PhonePurchaseRequest['kindFrom']>
 
 export type NearbyRow = {
   id: string
@@ -12514,6 +12641,8 @@ const engine = {
   home: call(home),
   suggest: call(suggest),
   answer: call(answer),
+  whoPays: call(whoPaysForPurchase),
+  whoPaysQuick: call(whoPaysQuick),
   recordPurchase: call(recordPurchase),
   logPurchase: call(logPurchase),
   foldSpending: call(foldSpending),
