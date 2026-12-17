@@ -849,9 +849,11 @@ enum SpendStoreChecks {
             let pending = try await log.manual(id: UUID(), date: date, merchant: "Target", amount: 20, card: "apple-card")
             precondition(pending.state == .needsMatch && pending.matchIDs?.count == 2)
             precondition(log.reviewedReceipt(pending) == nil)
+            precondition(RecordSheet.displayReceipt(pending, in: log) == pending)
             let first = log.entries.first!
             try await log.resolve(pending, sameAs: same ? first : nil)
             guard let resolved = log.reviewedReceipt(pending) else { throw SpendFailure.conflict }
+            precondition(RecordSheet.displayReceipt(pending, in: log) == resolved)
             precondition(resolved.id == pending.id && resolved.state == .nothing && resolved.canUndo)
             precondition(resolved.spending?.pairedID == (same ? first.id : nil))
             let rowCount = log.entries.count
@@ -866,6 +868,8 @@ enum SpendStoreChecks {
             try await log.undo(resolved)
             await log.process()
             precondition(log.reviewedReceipt(pending) == nil)
+            let displayed = RecordSheet.displayReceipt(pending, in: log)
+            precondition(displayed.state == .undone && !displayed.canUndo)
             try await rejects(.conflict) { try await log.undo(resolved) }
         }
     }

@@ -179,12 +179,21 @@ struct RecordSheet: View {
     @State private var receipt: PurchaseEntry?
     @State private var failure: String?
     @State private var working = false
-    @State private var undone = false
+    @State private var undoneHere = false
     @FocusState private var focused: Bool
 
     private var recorded: PurchaseEntry? {
         guard let receipt else { return nil }
-        return ApplePayLog.shared.reviewedReceipt(receipt) ?? receipt
+        return Self.displayReceipt(receipt, in: ApplePayLog.shared)
+    }
+
+    static func displayReceipt(_ receipt: PurchaseEntry, in log: ApplePayLog) -> PurchaseEntry {
+        if let reviewed = log.reviewedReceipt(receipt) { return reviewed }
+        guard receipt.state == .needsMatch, receipt.spending?.source == .manual, let revision = receipt.revision,
+              let current = log.entries.first(where: { $0.id == receipt.id }), current.state == .undone,
+              log.canEdit(current), current.reviewedRevision == revision || current.pairedRevisions?.contains(revision) == true
+        else { return receipt }
+        return current
     }
 
     private var amount: Double? {
@@ -224,6 +233,7 @@ struct RecordSheet: View {
                 .surfaceRows()
 
                 if let recorded {
+                    let undone = undoneHere || recorded.state == .undone
                     Section {
                         Label {
                             Text(confirmation(recorded))
@@ -280,7 +290,7 @@ struct RecordSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 if let recorded {
-                    if recorded.canUndo && !undone {
+                    if recorded.canUndo && !undoneHere {
                         ToolbarItem(placement: .cancellationAction) {
                             Button(ask.undo) { Task { await undo(recorded) } }
                                 .disabled(working)
@@ -336,7 +346,9 @@ struct RecordSheet: View {
     }
 
     private func confirmation(_ recorded: PurchaseEntry) -> String {
-        if undone { return recorded.undo != nil ? ask.undone : "Purchase undone." }
+        if undoneHere || recorded.state == .undone {
+            return recorded.undo != nil || recorded.reversedWallet == true ? ask.undone : "Purchase undone."
+        }
         if recorded.state == .needsMatch { return "Did you already record this?" }
         return recorded.short ?? "Saved to Purchases."
     }
@@ -347,7 +359,7 @@ struct RecordSheet: View {
         do {
             try await ApplePayLog.shared.undo(recorded)
             receipt = recorded
-            undone = true
+            undoneHere = true
             failure = nil
             kept(false)
         } catch SpendFailure.conflict {
