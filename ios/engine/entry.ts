@@ -13220,7 +13220,8 @@ export function easyModeScreen(request: {
 
 // My wallet's Easy mode row and, with rules on, the sheet's two rules in
 // place of its rows. Rules on a card no longer held read as off here at
-// once; the rest of the check against the wallet is `easyModeScreen`'s.
+// once; a wallet that fails its checks keeps Turn off but shows no rules.
+// The rest of the check against the wallet is `easyModeScreen`'s.
 export type EasyWallet = {
   row: {
     title: string
@@ -13297,14 +13298,18 @@ export function easyWallet(request: {
     art: artOf(ids[i] ?? mapping.defaultId),
   }))
   const review = EASY_WALLET.review(rules.length)
+  const row = {
+    title: EASY_WALLET.on,
+    subtitle: review,
+    on: true,
+    turnOff: EASY_WALLET.turnOff,
+    spoken: `${EASY_WALLET.on}. ${review}`,
+  }
+  const wallet = WalletSchema.safeParse(request.wallet ?? {})
+  if (!wallet.success || walletProblems(wallet.data, c).length > 0)
+    return { row, sheet: null }
   return {
-    row: {
-      title: EASY_WALLET.on,
-      subtitle: review,
-      on: true,
-      turnOff: EASY_WALLET.turnOff,
-      spoken: `${EASY_WALLET.on}. ${review}`,
-    },
+    row,
     sheet: {
       title: EASY_WALLET.sheet,
       tag: EASY_WALLET.title,

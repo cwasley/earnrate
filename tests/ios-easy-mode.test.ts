@@ -5,6 +5,7 @@ import {
   easyModeScreen as bridge,
   easyWallet,
   useCatalog,
+  walletHome,
 } from '../ios/engine/entry.ts'
 import { easyMode } from '../src/engine/easy-mode.ts'
 import type { Spending } from '../src/engine/renewal.ts'
@@ -714,6 +715,24 @@ describe('My wallet’s Easy mode row and sheet', () => {
       expect(bridge({ wallet, today: '2026-12-17', accepted })).toMatchObject({
         kind: 'unavailable',
         code: 'missing-card',
+      })
+    }
+  })
+
+  test('shows no rules for a wallet Easy mode can’t read, keeping Turn off', () => {
+    const day = '2026-12-17'
+    for (const wallet of [
+      { ...two, cards: [...two.cards, { id: 'a-card-no-longer-offered' }] },
+      { ...two, valuations: { 'not-a-currency': 1 } },
+    ]) {
+      expect(easyWallet({ wallet, accepted })).toMatchObject({
+        row: { on: true, turnOff: 'Turn off' },
+        sheet: null,
+      })
+      expect(walletHome({ wallet, today: day }).sheet).toBeNull()
+      expect(bridge({ wallet, today: day, accepted })).toMatchObject({
+        kind: 'unavailable',
+        code: 'invalid-wallet',
       })
     }
   })
