@@ -194,3 +194,96 @@ test('failed recording has no receipt', () => {
     call('recordPurchase', { ...request, query: 'Zyxwv Qrst' }),
   ).not.toHaveProperty('tally')
 })
+
+test.each([
+  ['Uber abroad', 'Uber', 'uber', null, true, 'amex-gold', 2000, false],
+  ['Uber', 'Uber', 'uber', null, false, 'amex-gold', 1000, true],
+  [
+    'Target in app',
+    'Target',
+    'target',
+    'online',
+    false,
+    'amex-blue-cash-everyday',
+    2000,
+    true,
+  ],
+  [
+    'Target in store',
+    'Target',
+    'target',
+    'in_store',
+    false,
+    'amex-blue-cash-everyday',
+    2000,
+    false,
+  ],
+  [
+    'Seasons 52',
+    'Seasons 52',
+    'seasons-52',
+    null,
+    false,
+    'apple-card',
+    2000,
+    false,
+  ],
+] as const)(
+  'reviewing %s separately replays the resolved booking',
+  (query, store, merchantId, channel, abroad, cardId, spentCents, recorded) => {
+    const input = {
+      ...request,
+      cardId,
+      wallet: { cards: [{ id: cardId }] },
+      amount: 20,
+    }
+    const first = call('recordPurchase', {
+      ...input,
+      query,
+      whole: query === 'Seasons 52',
+    })
+    expect(first).toMatchObject({
+      store,
+      merchantId,
+      channel,
+      abroad,
+      recorded,
+      tally: { spentCents, day: request.capturedDay },
+    })
+    const replay = call('recordPurchase', {
+      ...input,
+      query: store,
+      whole: true,
+      merchantId,
+      channel,
+      abroad,
+    })
+    expect(replay).toEqual(first)
+    if (query === 'Uber')
+      expect(replay).toMatchObject({
+        undo: { credits: [{ period: '2026-12' }] },
+      })
+    if (query === 'Target in app')
+      expect(replay).toMatchObject({
+        wallet: {
+          cards: [{ cap_usage: { 'us-online-retail': { spent: 20 } } }],
+        },
+      })
+  },
+)
+
+test('only resolved stores provide a pairing identity', () => {
+  for (const [merchant, merchantId] of [
+    ['Target', 'target'],
+    ['Restaurants', null],
+    ['Zyxwv 22', null],
+  ]) {
+    const input = { ...request, kind: 'dining', whole: true }
+    expect(call('logPurchase', { ...input, merchant })).toMatchObject({
+      merchantId,
+    })
+    expect(call('recordPurchase', { ...input, query: merchant })).toMatchObject(
+      { merchantId, ...(merchant === 'Zyxwv 22' ? { store: merchant } : {}) },
+    )
+  }
+})

@@ -194,6 +194,7 @@ enum SpendStoreChecks {
         try await tapChecks(root, engine: engine)
         try await manualReceipts(root, engine: engine)
         try await manualReviewReceipts(root, engine: engine)
+        try await separateManualBookings(root, engine: engine)
         try await pairingChecks(root, engine: engine)
         try await capacityCheck(root, engine: engine)
         try await pairedValuation(root, engine: engine)
@@ -722,6 +723,14 @@ enum SpendStoreChecks {
                     let manual = try await log.manual(id: UUID(), date: date, merchant: merchant, amount: 12,
                                                       card: card, kind: "dining", kindFrom: source)
                     if order == .manualFirst { await tap() }
+                    if order != .manualOnly {
+                        let rows = try phone.store.read().saved.entries
+                        guard rows.count == 2, let pending = rows.first(where: { $0.state == .needsMatch }),
+                              let other = rows.first(where: { $0.active }) else { throw SpendFailure.failed }
+                        precondition(pending.id == manual.id ? order == .tapFirst : order == .manualFirst)
+                        precondition(pending.matchIDs == [other.id])
+                        try await log.resolve(pending, sameAs: other)
+                    }
                     let first = try row()
                     verify(first)
                     try await log.undo(manual)
@@ -837,6 +846,43 @@ enum SpendStoreChecks {
         }
     }
 
+    private static func separateManualBookings(_ root: URL, engine: Engine) async throws {
+        let cases: [(String, String, String, String, String?, Int)] = [
+            ("Uber abroad", "Uber", "amex-gold", "Gold Card", nil, 2000),
+            ("Uber", "Uber", "amex-gold", "Gold Card", nil, 1000),
+            ("Target in app", "Target", "amex-blue-cash-everyday", "Blue Cash Everyday", "online", 2000),
+            ("Seasons 52", "Seasons 52", "apple-card", "Apple Card", nil, 2000)
+        ]
+        for (query, store, card, name, channel, cents) in cases {
+            let phone = try Fixture(root, engine)
+            let writer = phone.launch()
+            try writer.wallet.save(JSONSerialization.data(withJSONObject: ["cards": [["id": card]]]))
+            let date = Day.date("2026-11-30")!
+            let log = ApplePayLog(writer: writer, clock: { date }) { _, _ in true }
+            _ = await log.receive(merchant: "Shell", amount: 20, card: name)
+            let receipt = try await log.manual(id: UUID(), date: date, merchant: store, amount: 20, card: card,
+                                               query: query, whole: store == "Seasons 52")
+            precondition(receipt.state == .needsMatch && receipt.matchIDs?.count == 1)
+            let relaunched = ApplePayLog(writer: phone.launch(), clock: { Day.date(today)! }) { _, _ in true }
+            await relaunched.process()
+            guard let pending = relaunched.entries.first(where: { $0.id == receipt.id }) else { throw SpendFailure.failed }
+            precondition(pending.store == store && pending.merchant == store && pending.merchantId != nil)
+            precondition(pending.abroad == (query == "Uber abroad") && pending.channel == channel)
+            try await relaunched.resolve(pending, sameAs: nil)
+            let rows = try phone.store.read().saved.entries
+            guard let row = rows.first(where: { $0.id == receipt.id }) else { throw SpendFailure.failed }
+            precondition(rows.count == 2 && row.active && row.spending?.pairedID == nil)
+            precondition(row.store == store && row.merchantId == pending.merchantId && row.channel == channel)
+            precondition(row.spending?.contribution?["spentCents"] == .integer(cents))
+            precondition(row.spending?.contribution?["day"] == .string("2026-11-30") && row.valuedDay == today)
+            precondition(row.state == (query == "Uber" || channel == "online" ? .recorded : .nothing))
+            if query == "Uber" { precondition(row.undo?.contains("2026-12") == true) }
+            try await relaunched.undo(row)
+            let undone = try phone.store.read().saved.entries
+            precondition(undone.filter { $0.active }.count == 1 && undone.contains { $0.id == receipt.id && $0.state == .undone })
+        }
+    }
+
     private static func manualReviewReceipts(_ root: URL, engine: Engine) async throws {
         for (same, restore) in [(true, false), (false, false), (false, true)] {
             let phone = try Fixture(root, engine)
@@ -919,6 +965,13 @@ enum SpendStoreChecks {
             writer.interrupt = nil
             await log.process()
             if tapFirst { _ = try await manual(manualID) }
+            if mode == "correct" {
+                let rows = try saved().entries
+                guard let pending = rows.first(where: { $0.id == manualID }),
+                      let unknown = rows.first(where: { $0.id == tap.id }) else { throw SpendFailure.failed }
+                precondition(pending.state == .needsMatch && pending.matchIDs == [tap.id])
+                try await log.resolve(pending, sameAs: unknown)
+            }
             if mode == "assigned" {
                 let unassigned = try saved().entries.first { $0.id == tap.id }!
                 try await log.assign(unassigned, to: card)

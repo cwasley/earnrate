@@ -10,6 +10,9 @@ struct LoggedPurchase: Decodable {
     let message: String
     let store: String
     let storeKey: String?
+    let merchantId: String?
+    let channel: String?
+    let abroad: Bool?
     let better: String?
     let kinds: PurchaseKinds?
     // For a store earnrate doesn't know: the kind it counted as, and
@@ -27,6 +30,7 @@ struct LoggedPurchase: Decodable {
     let categoryEvidence: String?
 
     enum CodingKeys: String, CodingKey {
+        case merchantId, channel, abroad
         case status, message, store, storeKey, better, kinds, kind, kindFrom, counted, undo, tally, short, routineNoCounter, categoryEvidence
     }
 
@@ -35,6 +39,9 @@ struct LoggedPurchase: Decodable {
         status = try c.decode(String.self, forKey: .status)
         message = try c.decode(String.self, forKey: .message)
         store = try c.decode(String.self, forKey: .store)
+        merchantId = try c.decodeIfPresent(String.self, forKey: .merchantId)
+        channel = try c.decodeIfPresent(String.self, forKey: .channel)
+        abroad = try c.decodeIfPresent(Bool.self, forKey: .abroad)
         storeKey = try c.decodeIfPresent(String.self, forKey: .storeKey)
         better = try c.decodeIfPresent(String.self, forKey: .better)
         kinds = try c.decodeIfPresent(PurchaseKinds.self, forKey: .kinds)
@@ -126,7 +133,9 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
     var merchant: String // as Wallet said it
     var store: String // as earnrate names it
     let amount: Double
-    let abroad: Bool?
+    var abroad: Bool?
+    var merchantId: String?
+    var channel: String?
     var walletCard: String // the card's name in Apple Wallet, never a number
     var cardId: String?
     var kind: String?
@@ -485,7 +494,12 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
         }
         entry.message = result.message
         entry.store = result.store
-        if manualBooking { entry.merchant = result.store }
+        entry.merchantId = result.merchantId
+        if manualBooking {
+            entry.merchant = result.store
+            entry.abroad = result.abroad ?? entry.abroad
+            entry.channel = result.channel
+        }
         entry.short = result.short
         entry.routineNoCounter = result.routineNoCounter
         entry.categoryEvidence = result.categoryEvidence
@@ -532,7 +546,7 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
         guard !choices.isEmpty else { return false }
         draft.wallet = before
         let reserved = draft.saved.entries.contains { $0.matchIDs?.contains(choices[0].id) == true && draft.saved.eligible($0) }
-        if choices.count == 1, !reserved, !PurchaseMatch.conflicts(choices[0], input) {
+        if choices.count == 1, !reserved, PurchaseMatch.sameStore(choices[0], input) {
             try await pair(input, with: choices[0], draft: draft)
         } else {
             var pending = input
@@ -565,7 +579,7 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
             useInput = input.id == tap.id
         } else {
             useInput = PurchaseMatch.knownStore(input) != nil &&
-                (PurchaseMatch.knownStore(first) == nil || PurchaseMatch.conflicts(first, input) && input.id == manual.id)
+                (PurchaseMatch.knownStore(first) == nil || !PurchaseMatch.sameStore(first, input) && input.id == manual.id)
                 || input.id == manual.id && input.kind != nil && PurchaseMatch.knownStore(first) == nil
         }
         var joined = first
@@ -680,6 +694,8 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
                                      "whole": whole]
         fields["kind"] = kind
         fields["kindFrom"] = row.kindFrom
+        fields["merchantId"] = row.merchantId
+        fields["channel"] = row.channel
         if let wallet = draft.wallet { fields["wallet"] = try JSONSerialization.jsonObject(with: wallet) }
         if row.spending?.pairedID != nil {
             fields["payment"] = "apple-pay"

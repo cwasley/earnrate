@@ -2376,6 +2376,9 @@ export type Recorded =
   | {
       ok: true
       tally?: PurchaseTally | null
+      merchantId: string | null
+      channel: MerchantResolution['channel']
+      abroad: boolean
       tapTally?: PurchaseTally | null
       kinds?: LoggedKinds
       store?: string
@@ -2397,6 +2400,8 @@ export function recordPurchase(request: {
   kindFrom?: KindFrom | null
   amount: number
   abroad?: boolean
+  merchantId?: string
+  channel?: MerchantResolution['channel']
   today?: string
   capturedDay?: string
   amountKind?: 'gross' | 'net'
@@ -2412,6 +2417,9 @@ export function recordPurchase(request: {
   return done.ok
     ? {
         ok: true,
+        merchantId: done.merchant.merchantId,
+        channel: done.merchant.channel,
+        abroad: done.country !== 'US',
         tally: bookingTally(
           done,
           request.cardId,
@@ -2509,6 +2517,8 @@ function recordInto(request: {
   kind?: string | null
   amount: number
   abroad?: boolean
+  merchantId?: string
+  channel?: MerchantResolution['channel']
   today?: string
   whole?: boolean
 }): RecordedInto {
@@ -2535,7 +2545,11 @@ function recordInto(request: {
         ? EVERYTHING_ELSE
         : ([...kinds.quick, ...kinds.more].find((k) => k.key === request.kind)
             ?.category ?? null)
-  const byName = resolvePlace(c, asked.merchant, null)
+  const channel = request.channel ?? null
+  const byName = request.merchantId
+    ? resolveMerchantById(c, request.merchantId, channel)
+    : resolvePlace(c, asked.merchant, channel)
+  if (!byName) return { ok: false, error: "Couldn't save this purchase." }
   const merchant = withCallerCategory(byName, kindCategory, c)
   if (merchant.source === 'none')
     return {
@@ -2795,6 +2809,7 @@ export function matchCard(request: {
 }
 
 export type LoggedPurchase = {
+  merchantId?: string | null
   tally?: PurchaseTally | null
   routineNoCounter?: boolean
   categoryEvidence?: string | null
@@ -2977,6 +2992,7 @@ export function logPurchase(request: {
         : null,
     store:
       done.merchant.source === 'caller' ? store : titleOf(c, done.merchant),
+    merchantId: done.merchant.merchantId,
     storeKey: done.merchant.merchantId ?? fold(store),
     kinds: found === null ? null : loggedKinds(c),
     kind: given ?? found?.kind ?? null,

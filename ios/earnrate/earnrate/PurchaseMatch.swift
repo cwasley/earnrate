@@ -32,11 +32,11 @@ enum PurchaseMatch {
 
     static func knownStore(_ entry: PurchaseEntry) -> String? {
         guard entry.kind == nil, entry.kinds == nil, entry.state != .needsKind else { return nil }
-        return ApplePayLog.storeKey(entry.store)
+        return entry.merchantId
     }
 
-    static func conflicts(_ first: PurchaseEntry, _ second: PurchaseEntry) -> Bool {
+    static func sameStore(_ first: PurchaseEntry, _ second: PurchaseEntry) -> Bool {
         guard let a = knownStore(first), let b = knownStore(second) else { return false }
-        return a != b
+        return a == b
     }
 }
