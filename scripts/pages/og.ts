@@ -17,6 +17,8 @@ import { esc } from './site.ts'
 
 const ACCENT = '#9a5020'
 const PAPER = '#fbf9f6'
+const VIEWPORT = { width: 1200, height: 630 }
+const JPEG = { type: 'jpeg', quality: 82 } as const
 
 export type OgImage = {
   file: string // under site-dist: "og/cards/amex-gold.jpg"
@@ -56,7 +58,8 @@ export async function drawImages(
   await mkdir(cache, { recursive: true })
   const jobs = images.map((img) => {
     const page = html(img)
-    const hash = createHash('sha256').update(page).digest('hex').slice(0, 20)
+    const hash = createHash('sha256')
+      .update(`${page}|${JSON.stringify(JPEG)}|${JSON.stringify(VIEWPORT)}`).digest('hex').slice(0, 20)
     return { img, page, cached: path.join(cache, `${hash}.jpg`) }
   })
   const missing: typeof jobs = []
@@ -68,18 +71,13 @@ export async function drawImages(
     const browser = await chromium.launch(
       executablePath ? { executablePath } : {},
     )
-    const tab = await browser.newPage({
-      viewport: { width: 1200, height: 630 },
-    })
+    const tab = await browser.newPage({ viewport: VIEWPORT })
     for (const j of missing) {
       await tab.setContent(j.page)
       // Written aside and renamed, so an interrupted build never leaves a
       // partial image under a name later builds trust.
       const partial = `${j.cached}.${String(process.pid)}`
-      await writeFile(
-        partial,
-        await tab.screenshot({ type: 'jpeg', quality: 82 }),
-      )
+      await writeFile(partial, await tab.screenshot(JPEG))
       await rename(partial, j.cached)
     }
     await browser.close()
