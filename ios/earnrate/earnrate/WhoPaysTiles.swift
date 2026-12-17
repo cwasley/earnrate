@@ -20,7 +20,8 @@ struct WhoPaysTile {
 }
 
 // You | Them, side by side, or one above the other at the accessibility
-// sizes. A tie or an open verdict puts one badge across both.
+// sizes. A tie or an open verdict puts one badge across both; at the
+// accessibility sizes it takes its own row, where a long verdict can wrap.
 struct WhoPaysTiles<You: View, Them: View>: View {
     // The badge across both tiles and what VoiceOver says for it.
     let shared: (text: String, spoken: String)?
@@ -31,21 +32,29 @@ struct WhoPaysTiles<You: View, Them: View>: View {
     @ScaledMetric(relativeTo: .footnote) private var half: CGFloat = 11
 
     var body: some View {
-        let layout = size.isAccessibilitySize
-            ? AnyLayout(VStackLayout(spacing: 12 + half))
-            : AnyLayout(HStackLayout(alignment: .top, spacing: 12))
-        layout {
-            you()
-            them()
-        }
-        .overlay(alignment: .top) {
-            if let shared {
-                WhoPaysBadge(text: shared.text)
-                    .alignmentGuide(.top) { $0.height / 2 }
-                    .accessibilityLabel(shared.spoken)
+        Group {
+            if size.isAccessibilitySize {
+                VStack(spacing: 12 + half) {
+                    if let shared { badge(shared) }
+                    you()
+                    them()
+                }
+            } else {
+                HStack(alignment: .top, spacing: 12) {
+                    you()
+                    them()
+                }
+                .overlay(alignment: .top) {
+                    if let shared { badge(shared).alignmentGuide(.top) { $0.height / 2 } }
+                }
             }
         }
         .padding(.top, half)
+    }
+
+    private func badge(_ shared: (text: String, spoken: String)) -> some View {
+        WhoPaysBadge(text: shared.text)
+            .accessibilityLabel(shared.spoken)
     }
 }
 
@@ -82,7 +91,7 @@ struct WhoPaysBadge: View {
     var body: some View {
         Text(text)
             .font(.footnote.weight(.bold))
-            .lineLimit(1)
+            .multilineTextAlignment(.center)
             .foregroundStyle(Color.onAccent)
             .padding(.horizontal, 10)
             .padding(.vertical, 3)

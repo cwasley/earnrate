@@ -694,3 +694,13 @@ test('an undecided verdict shows its badge even when only one card is drawn', ()
     /let open = result\.map \{ \$0\.outcome == "undecided" && \$0\.local == \.ranked && \$0\.other == \.ranked \} \?\? false/,
   )
 })
+
+test('a long verdict wraps in its own row at the accessibility sizes', () => {
+  const tiles = swift('WhoPaysTiles.swift')
+  const badge = tiles.slice(tiles.indexOf('struct WhoPaysBadge'))
+  expect(badge).not.toContain('.lineLimit(1)')
+  expect(badge).toContain('.multilineTextAlignment(.center)')
+  expect(tiles).toMatch(
+    /if size\.isAccessibilitySize \{\s+VStack\(spacing: 12 \+ half\) \{\s+if let shared \{ badge\(shared\) \}\s+you\(\)\s+them\(\)/,
+  )
+})
