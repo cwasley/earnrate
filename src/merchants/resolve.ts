@@ -431,6 +431,46 @@ export function resolveMerchant(
   return resolveQuery(catalog, normalizeMerchantName(input), input, channel)
 }
 
+const ONBOARD_CRUISE = 'other.cruise_onboard'
+const CRUISE_PURCHASE_WORDS =
+  /^(?:charges?|dining|drinks?|expenses?|gifts?|goods|gratuities|purchases?|services?|shopping|spa|spending|tips?|wi fi|wifi)\b/
+const ONBOARD_SUFFIX = /^on ?board (.+)$/
+const ONBOARD_AT = /^(.+?) on ?board (?:the )?(.+)$/
+
+function onboardCruise(
+  catalog: Catalog,
+  overrides: Map<string, Merchant>,
+  seeds: Map<string, Merchant>,
+  query: string,
+  input: string,
+  channel: Channel | null,
+): MerchantResolution | null {
+  if (!catalog.categories.some((c) => c.id === ONBOARD_CRUISE)) return null
+  const find = (words: string) =>
+    lookup(overrides, words) ?? lookup(seeds, words)
+  const prefix = find(query)
+  const rest = query.slice(prefix?.key.length ?? 0).trim()
+  const [, purchase = '', at = ''] = ONBOARD_AT.exec(query) ?? []
+  const match = CRUISE_PURCHASE_WORDS.test(ONBOARD_SUFFIX.exec(rest)?.[1] ?? '')
+    ? prefix
+    : CRUISE_PURCHASE_WORDS.test(purchase)
+      ? find(at)
+      : null
+  if (match?.merchant.category !== 'travel.cruise') return null
+
+  const merchant = match.merchant
+  const source = catalog.merchants.overrides.includes(merchant)
+    ? 'override'
+    : 'seed'
+  return {
+    ...fromMerchant(catalog, merchant, source, input, channel, false),
+    resolvedName: input.trim(),
+    category: ONBOARD_CRUISE,
+    likelyMcc: null,
+    bookedVia: [],
+  }
+}
+
 function resolveQuery(
   catalog: Catalog,
   query: string,
@@ -439,6 +479,18 @@ function resolveQuery(
 ): MerchantResolution {
   const overrides = buildIndex(catalog.merchants.overrides)
   const seeds = buildIndex(catalog.merchants.seed)
+  if (/\bon ?board\b/.test(query)) {
+    const onboard = onboardCruise(
+      catalog,
+      overrides,
+      seeds,
+      query,
+      input,
+      channel,
+    )
+    if (onboard) return onboard
+  }
+
   const booking =
     overrides.has(query) || seeds.has(query)
       ? undefined

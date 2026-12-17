@@ -45,7 +45,6 @@ rules:
     match: { categories: [travel] }
     rate: 3
     cap: three-x-combined
-    note: Chase excludes "on-board cruise line goods and services" from its travel category.
   - id: transit-as-travel
     match: { categories: [transit] }
     rate: 3

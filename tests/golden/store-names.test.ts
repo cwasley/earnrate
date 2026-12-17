@@ -228,6 +228,29 @@ describe('cruise merchants', () => {
   )
 
   test.each([
+    ['Silversea onboard spa', 'silversea'],
+    ['Spa on board Silversea', 'silversea'],
+    ['Disney Cruise Line on-board purchases', 'disney-cruise-line'],
+  ])(
+    '%s keeps the line without matching cruise bookings',
+    (input, merchantId) => {
+      expect(resolve(input)).toMatchObject({
+        category: 'other.cruise_onboard',
+        merchantId,
+        likelyMcc: null,
+        bookedVia: [],
+      })
+    },
+  )
+
+  test.each(['Silversea reservation', 'Silversea onboard booking'])(
+    '%s stays a cruise booking',
+    (input) => {
+      expect(resolve(input).category).toBe('travel.cruise')
+    },
+  )
+
+  test.each([
     'MSC',
     'MSC Industrial Supply',
     'MSC Mediterranean Shipping Company',

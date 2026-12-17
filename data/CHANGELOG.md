@@ -5,7 +5,7 @@ Every change to card rules, merchants, categories or currencies under `data/`. B
 ## 2026.12.16
 
 - Cruise searches now recognize 15 more lines and the phrases “cruise line,” “cruise lines,” and “cruise ship.” Royal Caribbean also matches RCCL and “royal caribbean cruise.” Disney Cruise Line matches its booking website.
-- Sapphire Preferred, Ink Business Preferred, and IHG Premier, Premier Select and Business now explain that Chase excludes “on-board cruise line goods and services” from its travel category. [Chase Rewards Category FAQ](https://www.chase.com/personal/credit-cards/rewards-category-faq)
+- Cruise answers explain that Chase excludes onboard cruise goods and services from its travel rewards category. Explicit onboard purchases no longer match broad travel bonuses. The Chase FAQ quote remains in the evidence for Sapphire Preferred, Ink Business Preferred, and IHG Premier, Premier Select and Business. [Chase Rewards Category FAQ](https://www.chase.com/personal/credit-cards/rewards-category-faq)
 - The Disney Inspire and Premier card records flag an open question about the Disney bonus on shipboard charges outside the U.S. [Disney Cruise Line rewards](https://disneyrewards.com/rewards-dollars/inspire-and-premier-earn/disney-cruise-line/), [Chase rewards agreement](https://asset.chase.com/content/dam/card/rulesregulations/en/RPC0044_0474_0553.pdf)
 
 ## 2026.12.15.4

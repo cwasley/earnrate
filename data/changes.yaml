@@ -39,19 +39,24 @@
       field: domains
       summary: Disney Cruise Line's booking domain resolves to Disney Cruise Line.
     - cause: wording
-      cards: [chase-sapphire-preferred, chase-ink-business-preferred]
-      field: rules.travel.note
-      summary: Chase's travel category excludes goods and services purchased onboard a cruise.
+      categories: [travel.cruise]
+      field: note
+      summary: Cruise answers explain that Chase excludes onboard cruise goods and services from its travel rewards category.
       source: https://www.chase.com/personal/credit-cards/rewards-category-faq
-    - cause: wording
-      cards: [chase-ihg-one-rewards-premier, chase-ihg-one-rewards-business]
-      field: rules.travel-through-2026.note
-      summary: Chase's travel category excludes goods and services purchased onboard a cruise.
+    - cause: addition
+      categories: [other.cruise_onboard]
+      summary: Explicit onboard cruise purchases use everyday spending rates where a card has no merchant-specific rate.
       source: https://www.chase.com/personal/credit-cards/rewards-category-faq
-    - cause: wording
-      card: chase-ihg-one-rewards-premier-select
-      field: rules.travel-and-dining.note
-      summary: Chase's travel category excludes goods and services purchased onboard a cruise.
+    - cause: quote
+      cards:
+        [
+          chase-sapphire-preferred,
+          chase-ink-business-preferred,
+          chase-ihg-one-rewards-premier,
+          chase-ihg-one-rewards-premier-select,
+          chase-ihg-one-rewards-business,
+        ]
+      summary: Added Chase's travel category evidence for its onboard cruise exclusion.
       source: https://www.chase.com/personal/credit-cards/rewards-category-faq
     - cause: wording
       cards: [chase-disney-inspire-visa, chase-disney-premier-visa]

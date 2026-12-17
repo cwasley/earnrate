@@ -37,7 +37,7 @@ rules:
     match: { categories: [travel, transit] }
     rate: 5
     valid_to: 2026-12-31
-    note: All of Chase's travel category (which includes trains, buses, taxis and rideshare, tolls and parking) until purchases post after Dec 31, 2026. After that, other travel earns the 3x base rate. Chase excludes "on-board cruise line goods and services" from its travel category.
+    note: All of Chase's travel category (which includes trains, buses, taxis and rideshare, tolls and parking) until purchases post after Dec 31, 2026. After that, other travel earns the 3x base rate.
   - id: office-supply-through-2026
     match: { categories: [office_supply] }
     rate: 5
