@@ -1408,6 +1408,27 @@ describe('the built static pages', () => {
     expect(html).not.toContain('gas ev charging')
   })
 
+  test("a category page's answer names its top card first, and no-fee cards that tie are counted", () => {
+    for (const file of readdirSync(path.join(out, 'best'))) {
+      const html = readFileSync(path.join(out, 'best', file), 'utf8')
+      const answer = /<p class="answer">([\s\S]*?)<\/p>/.exec(html)?.[1]
+      const first =
+        /<a class="row-link" href="\/cards\/[^"]+">([^<]+)<\/a>/.exec(html)?.[1]
+      if (!html.includes('<h1>Best credit cards for')) continue
+      if (answer === undefined || first === undefined) continue
+      if (!answer.includes('With no annual fee')) continue
+      if (answer.includes('cards tie for the most')) continue
+      expect(answer.startsWith(`<strong>${first}</strong>`), file).toBe(true)
+    }
+    const groceries = readFileSync(
+      path.join(out, 'best', 'groceries.html'),
+      'utf8',
+    )
+    expect(groceries).toMatch(
+      /<p class="answer"><strong>[^<]+<\/strong> earns the most[^<]*\. With no annual fee, \d+ cards tie at [^,]+, including <strong>/,
+    )
+  })
+
   test('an online store page says its rates are for buying online; a store with shops of its own says nothing of it', () => {
     const answer = (slug: string) =>
       /<p class="answer">[\s\S]*?<\/p>/.exec(

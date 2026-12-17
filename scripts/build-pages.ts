@@ -352,6 +352,28 @@ const rankingFor = (r: Exploration, card: Card) =>
     : rankedForMember(r, card.requires_membership)
   ).filter((e) => !isUnverified(e))
 
+// "With no annual fee, 3 cards tie at 3%, including Capital One Savor
+// Rewards." when other no-fee cards earn what the first one does.
+function noFeeLine(
+  r: Exploration,
+  noFee: ExploreEntry,
+  name: (id: string) => string,
+  text: (s: string) => string,
+): string {
+  const rate = `${pct(noFee.effectiveReturnPct)}${text(viaSite(noFee))}`
+  const tied = r.ranked.filter(
+    (e) =>
+      !isUnverified(e) &&
+      e.annualFee === 0 &&
+      !cards.get(e.cardId)?.requires_membership &&
+      viaSite(e) === viaSite(noFee) &&
+      Math.abs(e.effectiveReturnPct - noFee.effectiveReturnPct) < EPSILON,
+  ).length
+  return tied > 1
+    ? `With no annual fee, ${String(tied)} cards tie at ${rate}, including ${name(noFee.cardId)}.`
+    : `With no annual fee, ${name(noFee.cardId)} earns ${rate}.`
+}
+
 const tiedIn = (list: ExploreEntry[]) => {
   const [top] = list
   return top
@@ -494,9 +516,9 @@ function ownCardLine(
   }
 }
 
-// What the list below doesn't say: how many cards tie, how the store
-// codes, its own cards, and the best card with no fee or with a membership.
-// The top card, its rate and its conditions are the list's first row.
+// The top card or how many tie, then what the list below doesn't say: how
+// the store codes, its own cards, and the best card with no fee or with a
+// membership. The top card's conditions are the list's first row.
 function answer(page: Page, r: Exploration, shown: ExploreEntry[]): string {
   if (r.categoryNote !== null) {
     const cards = categoryCards(catalog, r.merchant.category).map(
@@ -517,7 +539,7 @@ function answer(page: Page, r: Exploration, shown: ExploreEntry[]): string {
   const parts: string[] = []
   if (tied.length > 1)
     parts.push(tieText(tied, `${where}${credit ? ' by rate' : ''}`))
-  else if (page.merchant !== null)
+  else
     parts.push(
       `<strong>${esc(shortName(top.cardId))}</strong> earns the most ${where}${credit ? ' by rate' : ''}: ${pct(top.effectiveReturnPct)}${esc(viaSite(top))}.`,
     )
@@ -528,7 +550,12 @@ function answer(page: Page, r: Exploration, shown: ExploreEntry[]): string {
   )
   if (noFee && noFee !== top && !tied.includes(noFee))
     parts.push(
-      `With no annual fee, <strong>${esc(shortName(noFee.cardId))}</strong> earns ${pct(noFee.effectiveReturnPct)}${esc(viaSite(noFee))}.`,
+      noFeeLine(
+        r,
+        noFee,
+        (id) => `<strong>${esc(shortName(id))}</strong>`,
+        esc,
+      ),
     )
   const membership = shown
     .flatMap((e) => e.withMembership.map((m) => ({ entry: e, ...m })))
@@ -998,9 +1025,7 @@ function renderPage(page: Page, all: Page[], r: Exploration): string {
               ].filter((c) => c !== '.'),
           top.through && r.notes?.[0] ? [r.notes[0]] : [],
           noFee && noFee !== top && !tied.includes(noFee)
-            ? [
-                `With no annual fee, ${shortName(noFee.cardId)} earns ${pct(noFee.effectiveReturnPct)}${viaSite(noFee)}.`,
-              ]
+            ? [noFeeLine(r, noFee, shortName, (s) => s)]
             : [],
           ["Each rate is quoted from the bank's terms."],
         ],
