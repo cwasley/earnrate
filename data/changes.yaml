@@ -3,6 +3,17 @@
 # changed a term after earnrate had recorded the old value correctly; see
 # src/schema/changes.ts for the fields.
 
+- version: '2026.12.17.1'
+  date: 2026-12-17
+  changes:
+    - cause: correction
+      merchants: [costco-travel]
+      field: accepts
+      was: null
+      now: [visa, mastercard]
+      summary: Costco Travel answers rank only Visa and Mastercard cards; Credit One Wander (American Express) no longer comes first.
+      source: https://www.costcotravel.com/info/terms-and-conditions
+
 - version: '2026.12.17'
   date: 2026-12-17
   changes:
