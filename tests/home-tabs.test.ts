@@ -89,6 +89,14 @@ describe("the home page's use-it tabs", () => {
     expect(page.checked()).toBe('iphone')
   })
 
+  test('phone tabs hide the computer radios along with their labels', () => {
+    expect(home).toMatch(/\.where \.computer\s*\{\s*display: none/)
+    for (const tab of COMPUTER) {
+      expect(home).toContain(`id="tab-${tab}" class="computer"`)
+      expect(home).toContain(`for="tab-${tab}" class="computer"`)
+    }
+  })
+
   test('a computer-only tab left open gives way to Claude on a phone', () => {
     const page = load('')
     page.pick('cli')

@@ -571,11 +571,11 @@
         white-space: nowrap;
       }
       /* Claude Code, the desktop app and the terminal need a computer. */
-      .tablist .computer {
+      .where .computer {
         display: none;
       }
       @media (min-width: 640px) {
-        .tablist .computer {
+        .where .computer {
           display: block;
         }
       }
@@ -1415,9 +1415,9 @@
           <input type="radio" name="where" id="tab-iphone" checked />
           <input type="radio" name="where" id="tab-claude" />
           <input type="radio" name="where" id="tab-chatgpt" />
-          <input type="radio" name="where" id="tab-code" />
-          <input type="radio" name="where" id="tab-desktop" />
-          <input type="radio" name="where" id="tab-cli" />
+          <input type="radio" name="where" id="tab-code" class="computer" />
+          <input type="radio" name="where" id="tab-desktop" class="computer" />
+          <input type="radio" name="where" id="tab-cli" class="computer" />
           <div class="tablist">
             <label for="tab-iphone">iPhone</label>
             <label for="tab-claude">Claude</label>
