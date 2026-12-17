@@ -60,6 +60,7 @@ credits:
     subscription: true
     note: "After $10 or more in qualifying subscriptions bought directly at DisneyPlus.com, Hulu.com or Stream.ESPN.com in a month. Activate it each calendar year. An annual plan gets one $10 credit, in the month it's bought. Not through a third-party device or platform."
 todo:
+  - 'disney-locations: Disney Rewards advertises 3% on Disney Cruise Line purchases charged to the onboard account. Chase’s rewards agreement limits this rate to Disney locations in the U.S. and does not say how it treats onboard charges outside the U.S. Confirm whether the Disney rate applies there.'
   - "The $100 statement credit each anniversary year after $200 on U.S. Disney Theme Park tickets bought directly from Disney (annual passes and water park tickets included, vacation packages not) isn't modeled: earnrate can't express a credit paid after a category spend total."
   - "The 200 Disney Rewards Dollars each anniversary year after $2,000 on U.S. Disney Resort stays and Disney Cruise Line bookings made directly with Disney isn't modeled: milestones count every purchase, not one kind."
   - "Disney Rewards also lists Disney Springs and Downtown Disney District shops and restaurants, Disney Vacation Club, Disney's Hilton Head Island and Vero Beach resorts, D23, DisneyGiftCard.com and merchandise at Disney Live! and Disney on Ice as earning 3%; earnrate has no stores for them yet."

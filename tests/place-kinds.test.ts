@@ -25,6 +25,19 @@ describe('kinds of place for an unknown store', () => {
     )
   })
 
+  test('onboard cruise resolution keeps the existing place choices', async () => {
+    const catalog = await loadCatalog()
+    const beforeCruiseOnboard = {
+      ...catalog,
+      categories: catalog.categories.filter((c) => c.id !== 'cruise_onboard'),
+    }
+    expect(placeKinds(catalog)).toEqual(placeKinds(beforeCruiseOnboard))
+    expect(findCategory(catalog, 'other')).toBe('other')
+    expect(findCategory(catalog, 'onboard cruise purchases')).toBe(
+      'cruise_onboard',
+    )
+  })
+
   test('the rest offer every other category a ranking answers, once each', async () => {
     const catalog = await loadCatalog()
     const { quick, more } = placeKinds(catalog)
