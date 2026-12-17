@@ -12856,6 +12856,7 @@ import {
   type EasyModeScreen,
 } from './easy-mode.ts'
 import { easyWidget as easyWidgetRows, type EasyWidget } from './easy-widget.ts'
+import { easyRulesHold } from '../../src/engine/easy-groups.ts'
 
 export type EasyRule = { purchase: string; card: string; art: CardArt }
 export type EasyLine = { label: string; value: string }
@@ -13264,7 +13265,7 @@ export function easyWallet(request: {
   const parsed = easyMappingOf(request.accepted)
   const mapping =
     parsed &&
-    cardsById(c).has(parsed.defaultId) &&
+    easyRulesHold(c, parsed) &&
     holding.has(parsed.defaultId) &&
     (!parsed.exception || holding.has(parsed.exception.cardId))
       ? parsed
@@ -13313,8 +13314,6 @@ export function easyWallet(request: {
     },
   }
 }
-
-const cardsById = (c: Catalog) => new Set(c.cards.map((card) => card.id))
 
 function easyMappingOf(raw: unknown): EasyMapping | null {
   const parsed = EasyMappingSchema.safeParse(raw)

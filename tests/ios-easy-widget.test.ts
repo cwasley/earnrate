@@ -1,7 +1,13 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, test } from 'vitest'
 import { easyWidget as rowsFor } from '../ios/engine/easy-widget.ts'
-import { easyWidget, useCatalog, widgets } from '../ios/engine/entry.ts'
+import {
+  easyModeScreen as bridge,
+  easyWallet,
+  easyWidget,
+  useCatalog,
+  widgets,
+} from '../ios/engine/entry.ts'
 import { loadCatalog } from '../src/data/load.ts'
 import { EVERYDAY_PURCHASES } from '../src/engine/cheat-sheet.ts'
 import { easyChoice } from '../src/engine/easy-groups.ts'
@@ -67,6 +73,24 @@ describe('Easy mode beside a widget sheet', () => {
       },
     ])
       expect(rowsFor(catalog, mapping, labels, today, ids).rows).toEqual([])
+  })
+
+  test('prompts everywhere for a default Easy mode refuses', () => {
+    const gap = 'barclays-gap-encore-credit-card'
+    const storeOnly = [
+      { defaultId: gap },
+      { defaultId: gap, exception: dining.exception },
+    ]
+    const held = { version: 1, cards: [{ id: gap }, { id: gold }] }
+    for (const accepted of storeOnly) {
+      expect(rowsFor(catalog, accepted, labels, today, ids).rows).toEqual([])
+      expect(easyWidget({ accepted, labels, until: today })?.rows).toEqual([])
+      expect(easyWallet({ wallet: held, accepted }).sheet).toBeNull()
+      expect(bridge({ wallet: held, today, accepted })).toMatchObject({
+        kind: 'unavailable',
+        code: 'invalid-default',
+      })
+    }
   })
 
   test('refuses requests it can’t read', () => {

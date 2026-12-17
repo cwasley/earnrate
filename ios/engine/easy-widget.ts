@@ -1,5 +1,6 @@
 import { EVERYDAY_PURCHASES } from '../../src/engine/cheat-sheet.ts'
 import {
+  easyRulesHold,
   supportsException,
   type EasyMapping,
 } from '../../src/engine/easy-groups.ts'
@@ -46,16 +47,9 @@ export function easyWidget<Art>(
   until: string,
   shown: (cardId: string) => Omit<EasyWidgetRow<Art>, 'label'>,
 ): EasyWidget<Art> {
-  const card = (id: string) => catalog.cards.find((c) => c.id === id)
-  const fallback = card(mapping.defaultId)
+  const fallback = catalog.cards.find((c) => c.id === mapping.defaultId)
   const { exception } = mapping
-  const special = exception ? card(exception.cardId) : undefined
-  const valid =
-    fallback !== undefined &&
-    (!exception ||
-      (special !== undefined &&
-        exception.cardId !== mapping.defaultId &&
-        supportsException(catalog, special, exception.keys)))
+  const valid = fallback !== undefined && easyRulesHold(catalog, mapping)
   const rows = valid
     ? labels.flatMap((label) => {
         const item = EVERYDAY_PURCHASES.find((i) => i.label === label)
