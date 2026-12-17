@@ -64,6 +64,20 @@ test('manual guesses only suppress comparisons when the supplied kind was used',
   )
 })
 
+test('manual category corrections use the kinds the engine actually applied', () => {
+  const manual = { ...request, whole: true, kind: 'dining', kindFrom: 'apple' }
+  const saved = call('recordPurchase', { ...manual, query: 'Zyxwv Qrst' })
+  expect(saved).toHaveProperty('kinds.quick.0.key')
+  expect(saved).toHaveProperty('kinds.more.0.key')
+  expect(saved).toMatchObject({
+    kinds: { other: { key: 'other' } },
+    tally: { kind: 'dining', skip: null },
+  })
+  expect(
+    call('recordPurchase', { ...manual, query: 'Target' }),
+  ).not.toHaveProperty('kinds')
+})
+
 const totals = {
   version: 2,
   generation: 0,

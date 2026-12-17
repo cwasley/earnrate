@@ -21,6 +21,7 @@ import Foundation
         var saved: Saved
         var restore: Restore?
         let today: String
+        private var merged: Set<UUID> = []
         private var evicted: [SpendFields] = []
 
         init(wallet: Data?, saved: Saved, today: String) {
@@ -35,8 +36,9 @@ import Foundation
                 return
             }
             guard saved.spending == section else { throw SpendFailure.conflict }
+            saved.refreshMatches()
             let previous = Dictionary(uniqueKeysWithValues: original.entries.map { ($0.id, $0) })
-            var prior: [SpendFields] = []
+            var prior = merged.compactMap { previous[$0]?.spending?.contribution }
             var replacement = evicted
             // Eviction shortens the raw history without subtracting from totals.
             for entry in saved.entries {
@@ -50,8 +52,13 @@ import Foundation
             saved = try await store.checked(saved, today: today)
         }
 
-        func insert(_ entry: PurchaseEntry, now: Date) {
-            saved.insert(entry, now: now)
+        func removeForPair(_ entry: PurchaseEntry) {
+            saved.entries.removeAll { $0.id == entry.id }
+            merged.insert(entry.id)
+        }
+
+        func insert(_ entry: PurchaseEntry, now: Date) throws {
+            try saved.insert(entry, now: now)
             // An old queued tap can fall outside raw retention on its very first save.
             if !saved.contains(entry.id), let value = entry.spending?.contribution { evicted.append(value) }
         }
@@ -253,7 +260,9 @@ import Foundation
 
     func enqueue(_ tap: Tap) throws -> Int {
         var taps = try waiting()
-        if !taps.contains(where: { $0.id == tap.id }) {
+        if let existing = taps.first(where: { $0.id == tap.id }) {
+            guard try existing.receipt() == tap.receipt() else { throw SpendFailure.conflict }
+        } else {
             taps.append(tap)
             try files.replace(.waiting, with: JSONEncoder().encode(taps))
         }
@@ -291,6 +300,8 @@ import Foundation
         }
     }
 
+    enum IntakeCollision: Error { case mismatched }
+
     func change(engine: Engine, today: String, intake: Tap? = nil,
                 _ edit: (Draft) async throws -> Void) async throws -> Saved? {
         try await access { before in
@@ -302,6 +313,11 @@ import Foundation
                 ids.insert(intake.id)
                 guard let queued = try waiting().first(where: { $0.id == intake.id }) else { return nil }
                 guard queued == intake else { throw SpendFailure.conflict }
+                if draft.saved.entries.contains(where: { $0.id == intake.id && $0.spending?.source == .manual }) {
+                    throw IntakeCollision.mismatched
+                }
+                if let row = draft.saved.entries.first(where: { $0.id == intake.id || $0.spending?.pairedID == intake.id }),
+                   let receipt = row.tapReceipt, receipt != (try intake.receipt()) { throw IntakeCollision.mismatched }
                 if draft.saved.contains(intake.id) || retired(intake, in: draft.saved) {
                     try acknowledge(ids)
                     return nil
@@ -310,6 +326,7 @@ import Foundation
                 // Keep the original input until the engine can accept that month.
                 if let day = intake.capturedDay, day.prefix(7) > today.prefix(7) { return nil }
             }
+            draft.saved.refreshMatches()
             try await edit(draft)
             try await save(draft, over: before, snapshot: snapshot, store: store, today: today, ids: ids)
             return draft.saved
