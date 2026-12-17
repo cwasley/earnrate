@@ -31,7 +31,7 @@ struct DayOneOfferView: View {
         self.start = start
         self.done = done
         _draft = State(initialValue: start.draft)
-        _rewardText = State(initialValue: start.draft.reward.map(Self.plain) ?? "")
+        _rewardText = State(initialValue: start.draft.reward.map { Self.plain($0) } ?? "")
     }
 
     private var units: [DayOneOffer.Unit] { start.units }
@@ -195,12 +195,19 @@ struct DayOneOfferView: View {
 
     static func latestDay(spendBy: Bool) -> Date? { spendBy ? nil : .now }
 
-    private static func number(_ text: String) -> Double? {
-        Double(text.replacingOccurrences(of: ",", with: "").replacingOccurrences(of: "$", with: "")
-            .trimmingCharacters(in: .whitespaces))
+    // In the keyboard's locale: the decimal pad types "12,50" where the
+    // decimal separator is a comma.
+    static func number(_ text: String, locale: Locale = .current) -> Double? {
+        let typed = text.replacingOccurrences(of: "$", with: "").trimmingCharacters(in: .whitespaces)
+        let reader = NumberFormatter()
+        reader.locale = locale
+        reader.numberStyle = .decimal
+        return typed.isEmpty ? nil : reader.number(from: typed)?.doubleValue
     }
 
-    private static func plain(_ value: Double) -> String {
-        value.rounded() == value ? String(Int(value)) : String(format: "%.2f", value)
+    static func plain(_ value: Double, locale: Locale = .current) -> String {
+        value.rounded() == value
+            ? String(Int(value))
+            : value.formatted(.number.locale(locale).grouping(.never).precision(.fractionLength(2)))
     }
 }
