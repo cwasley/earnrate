@@ -5,7 +5,7 @@
 import type { Catalog } from '../schema/catalog.ts'
 import type { Port } from '../schema/ports.ts'
 import type { Wallet } from '../schema/wallet.ts'
-import { countryOf, flagOf, placeWords } from './countries.ts'
+import { countryOf, flagOf, placeWords, US_TERRITORIES } from './countries.ts'
 import { capitalize, shortCardName } from './text.ts'
 import { placeCard, type TripCard, type TripRequest } from './trip.ts'
 
@@ -19,13 +19,6 @@ export const PORT_TEXT = {
   territoryFees:
     'In U.S. territories, foreign fees are counted in case a bank charges them.',
 } as const
-
-// U.S. territories a port can be in. They aren't trip countries
-// (`countries.ts`), so their names are here.
-const TERRITORIES: Record<string, string> = {
-  PR: 'Puerto Rico',
-  VI: 'U.S. Virgin Islands',
-}
 
 export type PortStopRequest = { port: string; date?: string | null }
 
@@ -77,7 +70,7 @@ export function portById(catalog: Catalog, id: string): Port | null {
 // "Mexico", "the Bahamas", "Puerto Rico": the place a port is in.
 export function portPlace(country: string): string {
   if (country === 'US') return 'the U.S.'
-  const territory = TERRITORIES[country]
+  const territory = US_TERRITORIES[country]
   if (territory !== undefined) return territory
   const known = countryOf(country)
   return known === null ? country : placeWords(known)
@@ -201,7 +194,7 @@ export function portByPort(
           ]
         })
 
-  const territory = stops.some((s) => TERRITORIES[s.country] !== undefined)
+  const territory = stops.some((s) => US_TERRITORIES[s.country] !== undefined)
   const assumptions = territory ? [PORT_TEXT.territoryFees] : []
 
   return {

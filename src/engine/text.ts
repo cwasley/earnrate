@@ -2015,8 +2015,15 @@ export const welcomeFeeAbroadText = (
 // card here charges a foreign transaction fee abroad. With its 3% fee, this
 // one costs the least: 1.5% of what you spend." The pick is the best after
 // its fee, not always the lowest fee, so the fee is never called the least.
-export function allChargeAbroadText(fee: number, net: number): string {
-  const lead = `Every card here charges a foreign transaction fee abroad. With its ${pct(fee)} fee, this one`
+// Unless every fee is `sure` (on file, outside U.S. territories), it's "may".
+export function allChargeAbroadText(
+  fee: number,
+  net: number,
+  sure = true,
+): string {
+  const lead = sure
+    ? `Every card here charges a foreign transaction fee abroad. With its ${pct(fee)} fee, this one`
+    : `Every card here may charge a foreign transaction fee. Counting a ${pct(fee)} fee, this one`
   if (costsBelowZero(net))
     return `${lead} costs the least: ${pct(-net)} of what you spend.`
   return pct(net) === '0%'

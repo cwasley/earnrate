@@ -15,6 +15,7 @@ import type { TripCredit } from '../schema/perks.ts'
 import type { Wallet, WalletCard } from '../schema/wallet.ts'
 import { EVERYDAY_PURCHASES } from './cheat-sheet.ts'
 import { EPSILON, takenFewerPlaces } from './compare.ts'
+import { isUsTerritory } from './countries.ts'
 import {
   creditCovers,
   creditPaysIn,
@@ -819,6 +820,16 @@ function everyAbroad(
   return second ? [first, second] : [first]
 }
 
+const feesSure = (
+  catalog: Catalog,
+  ranked: readonly RankedCard[],
+  country: string,
+) =>
+  !isUsTerritory(country) &&
+  ranked.every(
+    (r) => cardOf(catalog, r.cardId).foreign_transaction_fee !== null,
+  )
+
 // The card for everyday purchases in one place, as the trip page picks it:
 // abroad its best card there (every card: the best with no annual fee and
 // no foreign fee), at home the everyday pick (every card: no annual fee).
@@ -868,7 +879,11 @@ export function placeCard(
   return {
     card: tripCard(catalog, name, top, ranking, date),
     allCharge: charge
-      ? allChargeAbroadText(top.foreignFee ?? 0, top.effectiveReturnPct)
+      ? allChargeAbroadText(
+          top.foreignFee ?? 0,
+          top.effectiveReturnPct,
+          feesSure(catalog, ranking.ranked, country),
+        )
       : null,
   }
 }
@@ -945,6 +960,7 @@ export function tripPlan(catalog: Catalog, request: TripRequest): TripPlan {
         allCharge = allChargeAbroadText(
           top.foreignFee ?? 0,
           top.effectiveReturnPct,
+          feesSure(catalog, ranking.ranked, country),
         )
         noFeeCards = everyAbroad(catalog, name, country, date)
       }

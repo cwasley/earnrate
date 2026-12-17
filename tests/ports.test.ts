@@ -110,6 +110,21 @@ describe('port by port', () => {
     expect(plan.keepForHome).toEqual([])
   })
 
+  test('a fee not on file, or in a U.S. territory, is only "may"', () => {
+    const unknown = run(wallet(['capital-one-kohls-rewards-visa']), [
+      'cozumel',
+    ])
+    expect(unknown.allCharge).toBe(
+      'Every card here may charge a foreign transaction fee. Counting a 3% fee, this one costs the least: 3% of what you spend.',
+    )
+    const territory = run(wallet(['amex-blue-cash-preferred']), ['san-juan'])
+    expect(territory.allCharge).toMatch(/^Every card here may charge/)
+    const known = run(wallet(['amex-blue-cash-preferred']), ['cozumel'])
+    expect(known.allCharge).toMatch(
+      /^Every card here charges a foreign transaction fee abroad\. With its 2\.7% fee/,
+    )
+  })
+
   test('a U.S. territory counts foreign fees and says why', () => {
     const plan = run(wallet(HER_CARDS), ['san-juan', 'st-thomas'])
     expect(plan.stops.map((s) => s.place)).toEqual([
