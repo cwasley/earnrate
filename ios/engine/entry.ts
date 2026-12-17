@@ -13236,7 +13236,9 @@ export type EasyWallet = {
     tag: string
     scope: string
     rules: EasyRule[]
-    abroad: EasyRule | null
+    // `cost` and `fee` only when the best card abroad still costs more in
+    // fees than it earns, as the full sheet's row shows it.
+    abroad: (EasyRule & { cost: string | null; fee: string | null }) | null
     full: string
     spoken: string
   } | null
@@ -13313,11 +13315,27 @@ export function easyWallet(request: {
   if (!wallet.success || walletProblems(wallet.data, c).length > 0)
     return { row, sheet: null }
   const today = request.today ?? localToday()
-  const { cardId, label } = abroadRow(c, wallet.data, today, today).row
+  const { cardId, label, effectiveReturnPct } = abroadRow(
+    c,
+    wallet.data,
+    today,
+    today,
+  ).row
+  const costs =
+    cardId !== null &&
+    effectiveReturnPct !== null &&
+    costsBelowZero(effectiveReturnPct)
+  const fee = cardId === null ? null : cardOf(cardId).foreign_transaction_fee
   const abroad =
     cardId === null
       ? null
-      : { purchase: label, card: names().shortName(cardId), art: artOf(cardId) }
+      : {
+          purchase: label,
+          card: names().shortName(cardId),
+          art: artOf(cardId),
+          cost: costs ? rowFigure(effectiveReturnPct, undefined) : null,
+          fee: costs && fee !== 0 ? travelFee(fee).fee : null,
+        }
   const shown = abroad ? [...rules, abroad] : rules
   return {
     row,
@@ -13328,7 +13346,7 @@ export function easyWallet(request: {
       rules,
       abroad,
       full: EASY_WALLET.full,
-      spoken: `${EASY_WALLET.sheet}, ${EASY_WALLET.title}. ${EASY.scope}. ${shown.map((r) => `${r.purchase}: ${r.card}`).join('. ')}.`,
+      spoken: `${EASY_WALLET.sheet}, ${EASY_WALLET.title}. ${EASY.scope}. ${shown.map((r) => `${r.purchase}: ${r.card}`).join('. ')}.${abroad?.cost ? ` ${[abroad.cost, abroad.fee].filter((t) => t !== null).join(', ')}.` : ''}`,
     },
   }
 }

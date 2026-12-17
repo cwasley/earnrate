@@ -741,6 +741,29 @@ describe('My wallet’s Easy mode row and sheet', () => {
     )
     expect(view).toContain('Text(sheet.scope)')
     expect(view).toContain('sheet.abroad')
+    expect(sheet?.abroad).toMatchObject({ cost: null, fee: null })
+  })
+
+  test('keeps the cost and fee on Abroad when its card costs more than it earns', () => {
+    const day = '2026-12-17'
+    const wallet = {
+      version: 1,
+      cards: [{ id: 'citi-double-cash' }, { id: 'amex-blue-cash-preferred' }],
+    }
+    const rules = { defaultId: 'citi-double-cash' }
+    const sheet = easyWallet({ wallet, accepted: rules, today: day }).sheet
+    const row = walletHome({ wallet, today: day }).sheet?.rows.find(
+      (r) => r.label === 'Abroad',
+    )
+    expect(row?.rate).toMatch(/^Costs /)
+    expect(sheet?.abroad).toMatchObject({
+      card: row?.name,
+      cost: row?.rate,
+      fee: row?.fee,
+    })
+    expect(sheet?.spoken).toContain(
+      `${String(row?.rate)}, ${String(row?.fee)}.`,
+    )
   })
 
   test('shows no rules for a wallet Easy mode can’t read, keeping Turn off', () => {

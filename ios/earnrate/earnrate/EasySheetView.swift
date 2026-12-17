@@ -116,6 +116,18 @@ struct EasySheetCard: View {
                             .foregroundStyle(Color.inkSecondary)
                     }
                     .fixedSize(horizontal: false, vertical: true)
+                    if let cost = rule.cost {
+                        Spacer(minLength: 8)
+                        VStack(alignment: .trailing, spacing: 2) {
+                            Text(cost).font(.subheadline.weight(.semibold))
+                            if let fee = rule.fee {
+                                Text(fee)
+                                    .font(.caption)
+                                    .foregroundStyle(Color.inkSecondary)
+                            }
+                        }
+                        .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
                 .padding(.vertical, 6)
                 .accessibilityHidden(true)

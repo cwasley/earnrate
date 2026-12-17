@@ -22,6 +22,10 @@ nonisolated struct EasyRule: Decodable, Hashable {
     let purchase: String
     let card: String
     let art: CardArt
+    // The Abroad rule's only: set when its card still costs more than it
+    // earns there ("Costs 1%", "3% fee").
+    var cost: String? = nil
+    var fee: String? = nil
 }
 
 nonisolated struct EasyLine: Decodable, Hashable {
