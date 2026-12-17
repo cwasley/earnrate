@@ -196,6 +196,29 @@ test("a usable credit leads as the phone's answer does, and only then", () => {
   )
 })
 
+test('a tax payment shows what its card nets after the IRS fee, with the fee note', () => {
+  const wallet = {
+    cards: [{ id: 'usbank-smartly' }, { id: 'citi-double-cash' }],
+  }
+  const key = 'government.taxes'
+  const phone = answer({
+    query: labels.get(key) ?? key,
+    kind: key,
+    kindFrom: 'picked',
+    wallet,
+    today: TODAY,
+  })
+  const [row] = watch({ wallet, today: TODAY, now: NOW, kinds: [key] }).compact
+    .kinds
+  expect(phone.taxFee).toBeTruthy()
+  expect(row).toMatchObject({
+    cardId: phone.pick?.cardId,
+    rate: phone.pick?.detail,
+  })
+  expect(row?.rate).toMatch(/^Nets about /)
+  expect(row?.conditions).toContain(phone.taxFee)
+})
+
 test('a store matched by part of its name, by another id or not at all opens a choice or the phone', () => {
   const wallet = { cards: [{ id: 'citi-double-cash' }, { id: 'amex-gold' }] }
   const here = (store: { query: string; merchantId?: string }) =>

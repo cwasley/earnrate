@@ -442,6 +442,7 @@ function placeRow(
     ...new Set([
       ...(rec.bonus ? [`${capitalize(FOR_WELCOME_BONUS)}.`] : []),
       ...(lead?.after ? [lead.after] : []),
+      ...(rec.categoryNote ? [rec.categoryNote] : []),
       ...winner.warnings,
       ...placeConditions(rule, winner, merchant.channel),
       ...why.conditions,
@@ -456,9 +457,11 @@ function placeRow(
       rate:
         credit && winner.credit
           ? creditLeftFigure(credit.left, winner.credit.called)
-          : winner.brandOnly || (country === ABROAD && winner.foreignFee)
-            ? rankedFigure(winner.effectiveReturnPct, winner.brandOnly)
-            : earnText(catalog, winner.rate, winner.currency),
+          : rec.taxNet
+            ? rec.taxNet.headline
+            : winner.brandOnly || (country === ABROAD && winner.foreignFee)
+              ? rankedFigure(winner.effectiveReturnPct, winner.brandOnly)
+              : earnText(catalog, winner.rate, winner.currency),
       conditions,
     },
     open: null,
