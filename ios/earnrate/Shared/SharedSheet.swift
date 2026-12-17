@@ -161,6 +161,20 @@ nonisolated struct WidgetSnapshot: Codable {
     var purchaseLabels: [String] {
         purchases ?? sheets.first?.rows.map(\.label) ?? []
     }
+
+    // The morning after each entry's Easy cards run out, when that comes
+    // before the next entry starts: the purchase widget's prompt from then.
+    static func easyEnds(_ entries: [(date: Date, sheet: Sheet?)]) -> [(date: Date, sheet: Sheet)] {
+        entries.indices.compactMap { i in
+            guard let sheet = entries[i].sheet, case .shown(let easy)? = sheet.easy,
+                  let end = Day.date(easy.until),
+                  let after = Calendar.current.date(byAdding: .day, value: 1, to: end),
+                  after > entries[i].date,
+                  i + 1 == entries.count || after < entries[i + 1].date
+            else { return nil }
+            return (after, sheet)
+        }
+    }
 }
 
 // The one file the app and its widgets share, in the App Group's container.

@@ -291,6 +291,26 @@ enum EasyModeStoreChecks {
             else { preconditionFailure("an unreadable Easy field showed a card or lost the sheet: \(field)") }
         }
         precondition(AppLink(AppLink.easy.url) == .easy && AppLink(URL(string: "earnrate://easy?card=amex-gold")!) == .easy)
+
+        // Each sheet's cards end the morning after its own `until`, also
+        // when the next sheet starts later.
+        guard sheets.count > 1, let next = Day.date(sheets[1]["from"] as? String),
+              let nextUntil = sheets[1]["until"] as? String, let now = Day.date(today)
+        else { preconditionFailure("no next sheet for the widgets") }
+        var early = easy as? [String: Any] ?? [:]
+        early["until"] = today
+        first["easy"] = early
+        sheets[0] = first
+        let nextLabels = (sheets[1]["rows"] as? [[String: Any]])?.compactMap { $0["label"] } ?? []
+        sheets[1]["easy"] = try await ask("easyWidget", ["accepted": mapping.fields, "labels": nextLabels, "until": nextUntil])
+        plain["sheets"] = sheets
+        let dated = try decode(plain).sheets
+        let dayAfter = { (day: String) in Day.date(day).flatMap { Calendar.current.date(byAdding: .day, value: 1, to: $0) }.map(Day.text) }
+        let ends = WidgetSnapshot.easyEnds([(now, dated[0]), (next, dated[1])])
+        precondition(ends.map { Day.text($0.date) } == [dayAfter(today), dayAfter(nextUntil)].compactMap { $0 },
+                     "an Easy field ran past its until: \(ends.map { Day.text($0.date) })")
+        guard let end = ends.first, case .prompt = end.sheet.easyPick(for: "Groceries", on: Day.text(end.date))
+        else { preconditionFailure("the morning after an Easy until still showed a card") }
     }
 }
 #endif

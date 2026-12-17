@@ -131,12 +131,11 @@ struct PurchaseProvider: AppIntentTimelineProvider {
         }
         // Easy mode's cards hold through the last day the app wrote them;
         // from the next morning the widget asks for the app instead.
-        if let last = entries.last?.sheet, case .shown(let easy)? = last.easy,
-           let end = Day.date(easy.until), let after = Calendar.current.date(byAdding: .day, value: 1, to: end),
-           after > (shown.last?.date ?? .now) {
-            shown.append(PurchaseEntry(date: after, row: last.row(for: label),
-                                       easy: last.easyPick(for: label, on: Day.text(after))))
+        for end in WidgetSnapshot.easyEnds(entries.map { ($0.date, $0.sheet) }) {
+            shown.append(PurchaseEntry(date: end.date, row: end.sheet.row(for: label),
+                                       easy: end.sheet.easyPick(for: label, on: Day.text(end.date))))
         }
+        shown.sort { $0.date < $1.date }
         return Timeline(entries: shown, policy: policy)
     }
 }
