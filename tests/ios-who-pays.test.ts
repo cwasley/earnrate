@@ -578,7 +578,7 @@ test('the tiles’ words, Keep for next time and one privacy line', () => {
     },
     keep: { label: 'Keep for next time', placeholder: 'Name', button: 'Keep' },
     privacy: 'Nothing is saved or sent.',
-    privacyKept: 'Partner’s cards stay in your wallet. Nothing is sent.',
+    privacyKept: 'Partner’s cards stay on this iPhone. Nothing is sent.',
     share: {
       button: 'Share',
       note: 'Choose the cards your friend can compare.',
@@ -586,7 +586,7 @@ test('the tiles’ words, Keep for next time and one privacy line', () => {
   })
   expect(whoPaysScreen({ partner: 'Joe' })).toMatchObject({
     tiles: { partner: 'Joe' },
-    privacyKept: 'Joe’s cards stay in your wallet. Nothing is sent.',
+    privacyKept: 'Joe’s cards stay on this iPhone. Nothing is sent.',
     share: { note: 'Choose the cards Joe can compare.' },
   })
 })

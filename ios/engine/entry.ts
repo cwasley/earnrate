@@ -2395,7 +2395,7 @@ export function whoPaysScreen(
     someoneElse: 'Someone else',
     yourWallet: 'My wallet',
     privacy: 'Nothing is saved or sent.',
-    privacyKept: `${partner} stay in your wallet. Nothing is sent.`,
+    privacyKept: `${partner} stay on this iPhone. Nothing is sent.`,
     picker: {
       search: 'Search cards',
       done: 'Done',
