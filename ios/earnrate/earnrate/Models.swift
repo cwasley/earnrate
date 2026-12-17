@@ -52,6 +52,10 @@ struct Home: Decodable {
         let settings: String
         let about: String
         let changes: String
+        let spending: String
+        let suggestion: String
+        let clear: String
+        let readOnly: String
     }
 
     // A store Siri learns by name, with the shorter names people say for it.
@@ -668,14 +672,45 @@ enum IncomingLink: Identifiable, Equatable {
     // The wallet's copy in iCloud, offered back after a reinstall. `phone`
     // stands in for the phone's wallet on debug screens only.
     case restore(String, phone: String? = nil)
+    // Who pays?: this phone's cards against another person's, for this sheet only.
+    case whoPays(WhoPaysGuest)
 
     var id: String {
         switch self {
         case .sheet(let fragment): "sheet#\(fragment)"
         case .move(let fragment): "move#\(fragment)"
         case .restore: "restore"
+        case .whoPays(let guest): "who-pays#\(guest.id)"
         }
     }
+}
+
+// The other side of a Who pays? sheet: product ids only, kept in memory for
+// the sheet. `id` is opaque, so two sheets for the same cards stay apart.
+// `query` and `amount` start a Debug fixture; a real sheet starts empty.
+struct WhoPaysGuest: Equatable {
+    enum Role: String { case guest, saved }
+
+    let id = UUID()
+    var cards: [String]
+    var role: Role = .guest
+    var localCards: [String]? = nil
+    var query: String? = nil
+    var amount: Double? = nil
+    // A link's fragment, checked and shown before its cards are used.
+    var fragment: String? = nil
+}
+
+struct WhoPaysLinkPreview: Decodable {
+    let ok: Bool
+    let title: String
+    let message: String?
+    let pick: String?
+    let close: String?
+    let ids: [String]?
+    let cards: [CardRow]?
+    let use: String?
+    let cancel: String?
 }
 
 // What the wallet's copy in iCloud brings back (the engine's restoreOffer).
@@ -1192,6 +1227,7 @@ struct SpendingPreview: Decodable {
     }
 
     struct Copy: Decodable {
+        let useAll: String
         let manage: String
         let clear: String
         let clearDetail: String
@@ -1202,6 +1238,9 @@ struct SpendingPreview: Decodable {
     let privacy: String
     let before: Double
     let after: Double
+    let heading: String
+    let withAll: String?
+    let showAll: String?
     let all: [Suggestion]
     let first: [Suggestion]
     let bulk: Bool
@@ -1227,10 +1266,12 @@ struct SpendingApplication: Decodable {
     enum Status: String, Decodable { case review, conflict, canceled, applied, unchanged }
     enum Policy: String, Codable { case keep, replace, cancel }
 
-    struct Choice: Decodable {
+    struct Choice: Decodable, Identifiable {
         let policy: Policy
         let label: String
         let total: Double
+        let text: String
+        var id: Policy { policy }
     }
 
     let status: Status
@@ -1238,6 +1279,7 @@ struct SpendingApplication: Decodable {
     let overrides: [String: Double]
     let evidence: [String: SpendingSource]
     let conflicts: [SpendingPreview.Suggestion]
+    let changes: [String]
     let choices: [Choice]
 }
 

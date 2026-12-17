@@ -20,6 +20,7 @@ enum AppTab: Hashable {
     private(set) var revision = 0
     private(set) var base: Int
     private(set) var pending = false
+    private(set) var pendingKeys: Set<String> = []
     var saveFailed = false
     @ObservationIgnored var debounce: Task<Void, Never>?
 
@@ -30,7 +31,9 @@ enum AppTab: Hashable {
 
     func edit(_ next: [String: Double], reset: Bool = false) {
         let keys = Set(amounts.keys).union(next.keys)
-        editedKeys.formUnion(keys.filter { amounts[$0] != next[$0] })
+        let changed = keys.filter { amounts[$0] != next[$0] }
+        pendingKeys.formUnion(changed)
+        editedKeys.formUnion(changed)
         if reset { editedKeys.removeAll() }
         amounts = next
         pending = true
@@ -51,6 +54,7 @@ enum AppTab: Hashable {
                 debounce?.cancel()
                 amounts = values
                 base = current
+                pendingKeys.removeAll()
                 editedKeys.subtract(retained)
                 pending = false
                 revision += 1
@@ -525,6 +529,27 @@ struct BillRequest: Equatable {
     var screenshotBrief: Brief?
     var screenshotSpending = false
 
+    // `who-pays:<friend|same|empty|invalid|partner|link|bad-link>[:<purchase>[:<amount>]]`.
+    // `empty` is the sheet with nobody's cards yet; `link` previews a link's
+    // two cards and `bad-link` one that can't be read.
+    private func openWhoPays(_ detail: String?) {
+        let parts = (detail ?? "friend").split(separator: ":", omittingEmptySubsequences: false).map(String.init)
+        let held = walletCards.map(\.id)
+        var guest: WhoPaysGuest
+        switch parts.first ?? "" {
+        case "same": guest = WhoPaysGuest(cards: held)
+        case "empty": guest = WhoPaysGuest(cards: [])
+        case "invalid": guest = WhoPaysGuest(cards: ["not-a-card"])
+        case "link": guest = WhoPaysGuest(cards: [], fragment: "p=1/ocsm.zh6r")
+        case "bad-link": guest = WhoPaysGuest(cards: [], fragment: "p=1/zzzz")
+        case "partner": guest = WhoPaysGuest(cards: ["capital-one-savor", "capital-one-quicksilver"], role: .saved)
+        default: guest = WhoPaysGuest(cards: ["capital-one-savor", "capital-one-quicksilver"])
+        }
+        if parts.count > 1, !parts[1].isEmpty { guest.query = parts[1] }
+        if parts.count > 2 { guest.amount = Double(parts[2]) }
+        incoming = .whoPays(guest)
+    }
+
     private func openForScreenshot(_ screen: String) {
         let parts = screen.split(separator: ":", maxSplits: 1).map(String.init)
         screenshotDetail = parts.count == 2 ? parts[1] : nil
@@ -559,6 +584,9 @@ struct BillRequest: Equatable {
         case "settings":
             tab = .wallet
             showingSettings = true
+        case "who-pays":
+            tab = .wallet
+            openWhoPays(screenshotDetail)
         case "my-spending":
             tab = .wallet
             showingSettings = true
@@ -1185,7 +1213,7 @@ struct BillRequest: Equatable {
 
     // My wallet's number tile; nil with no cards.
     func walletWorth() async throws -> WalletWorth? {
-        try JSONDecoder().decode(WalletWorth?.self, from: try await slow("worth", "walletWorth", [:]))
+        try JSONDecoder().decode(WalletWorth?.self, from: try await slow("worth|\(spendingRevision)", "walletWorth", [:]))
     }
 
     // MARK: The earnrate score
@@ -1266,13 +1294,16 @@ struct BillRequest: Equatable {
         scoreFailed = false
         do {
             var fields: [String: Any] = ["today": Day.text(.now)]
-            if let scratch = try await scoreScratch() {
+            // One snapshot of the wallet and spending for the scratch best
+            // and both parts, so no part counts amounts another didn't.
+            let sent = sending()
+            guard key == scoreKey(sent) else { throw CancellationError() }
+            if let scratch = try await scoreScratch(sent) {
                 fields["scratch"] = ["cardIds": scratch.cardIds, "net": scratch.net]
             }
             // Superseded while the from-scratch best was worked out.
             try Task.checkCancellation()
-            let sent = sending()
-            guard key == scoreKey(sent) else { throw CancellationError() }
+            guard key == scoreKey() else { throw CancellationError() }
             // Cached under the score's own key: between a wallet save and its
             // revision, `done` still holds the old wallet's answers. The
             // number comes first; the card to add's points take a second
@@ -1347,8 +1378,8 @@ struct BillRequest: Equatable {
     // The best one or two cards from every card for this spending: the
     // slow half of a score, the same all day for the same spending,
     // memberships, point values and card data.
-    private func scoreScratch() async throws -> ScoreFile.Scratch? {
-        let sent = sending()
+    private func scoreScratch(_ given: Sent? = nil) async throws -> ScoreFile.Scratch? {
+        let sent = given ?? sending()
         let key = scratchKey(sent)
         if scoreSaved.scratchKey == key, let scratch = scoreSaved.scratch { return scratch }
         let data = try await slow("score-scratch|\(key)", "scoreScratch", ["today": Day.text(.now)], sent: sent)
@@ -1499,6 +1530,11 @@ struct BillRequest: Equatable {
     private(set) var spendingRevision = 0
     private(set) var spendingEvidenceRevision = 0
     @ObservationIgnored private var editorDraft: SpendingDraft?
+    #if DEBUG
+    @ObservationIgnored private var failSpendingCheck = false
+    #else
+    private let failSpendingCheck = false
+    #endif
     @ObservationIgnored private var submittedSpending: [String: Double]?
 
     func spendingDraft() -> SpendingDraft {
@@ -1550,7 +1586,7 @@ struct BillRequest: Equatable {
             let defaults = UserDefaults.standard
             let previous = defaults.data(forKey: Self.spendingKey)
             Self.save(amounts, Self.spendingKey)
-            guard Self.loadSpending() == amounts, defaults.synchronize() else {
+            guard Self.loadSpending() == amounts, defaults.synchronize(), !failSpendingCheck else {
                 defaults.set(previous, forKey: Self.spendingKey)
                 throw SpendFailure.failed
             }
@@ -1586,7 +1622,11 @@ struct BillRequest: Equatable {
             let snapshot = try store.read()
             let section = snapshot.saved.spending
             let sources = (section?.sources ?? [:]).filter { spending[$0.key] == $0.value.amount }
-            let review = SpendingReview(today: today, spending: draft.amounts, totals: section?.totals,
+            var totals = section?.totals
+            #if DEBUG
+            if screenshotDetail == "logged" { totals = Self.loggedFixture() }
+            #endif
+            let review = SpendingReview(today: today, spending: draft.amounts, totals: totals,
                                         evidence: sources, editedKeys: draft.editedKeys, copyOn: walletCopyOn)
             return try await body(review, wallet, store, snapshot, at)
         }
@@ -1599,6 +1639,85 @@ struct BillRequest: Equatable {
             return screen
         }
     }
+
+    // MARK: Who pays?
+
+    @ObservationIgnored private var whoPaysText: WhoPaysScreenText?
+
+    func whoPaysScreen() async throws -> WhoPaysScreenText {
+        if let whoPaysText { return whoPaysText }
+        let text: WhoPaysScreenText = try await request("whoPaysScreen", [:])
+        whoPaysText = text
+        return text
+    }
+
+    // A Who pays? link's products, to show before they're used.
+    func whoPaysLink(_ fragment: String) async throws -> WhoPaysLinkPreview {
+        try await request("whoPaysLink", ["fragment": fragment])
+    }
+
+    // One comparison from what the sheet shows now: the purchase, an amount
+    // or none, this phone's cards (or the sheet's own picks) and the other
+    // side's. Nothing here is saved or recorded.
+    func whoPays(query: String, amount: Double?, guest: WhoPaysGuest) async throws -> WhoPaysComparison {
+        var fields: [String: Any] = [
+            "query": query,
+            "otherCards": guest.cards,
+            "role": guest.role.rawValue,
+            "today": Day.text(.now),
+        ]
+        if let amount { fields["amount"] = amount }
+        if let local = guest.localCards { fields["localCards"] = local }
+        return try await request("whoPays", fields, wallet: guest.localCards == nil)
+    }
+
+    // The editor without the log's suggestions, when the log can't be read
+    // (locked, damaged or from a newer app): the amounts stay visible.
+    func spendingScreen(_ draft: SpendingDraft) async throws -> MySpending {
+        do {
+            return try await reviewSpending(draft)
+        } catch SpendFailure.conflict {
+            throw SpendFailure.conflict
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch {
+            return try await request("mySpending", ["spending": draft.amounts])
+        }
+    }
+
+    // The saved amounts' own lines for a figure's explanation: none while
+    // every row is typical, which the figure already says.
+    func savedSpendingBasis() async -> SpendingBasis? {
+        guard !spending.isEmpty else { return nil }
+        return try? await currentSpendingBasis()
+    }
+
+    // How the saved amounts are worked out, for screens outside the editor.
+    func currentSpendingBasis(keys: [String]? = nil) async throws -> SpendingBasis {
+        try await spendingBasis(spendingDraft(), keys: keys)
+    }
+
+    #if DEBUG
+    // `my-spending:logged`: last month's 38 purchases, as the tests' fixture.
+    private static func loggedFixture() -> SpendFields? {
+        let calendar = Calendar.current
+        let now = Date.now
+        guard let last = calendar.date(byAdding: .month, value: -1, to: now),
+              let before = calendar.date(byAdding: .month, value: -2, to: now) else { return nil }
+        let month = String(Day.text(last).prefix(7))
+        let rows = [("grocery.supermarket", 20, 65000), ("dining", 13, 32500), ("gas", 5, 12500)].map { row in
+            let (kind, count, cents) = row
+            return "{\"month\":\"\(month)\",\"cardId\":\"amex-gold\",\"kind\":\"\(kind)\",\"count\":\(count),"
+                + "\"spentCents\":\(cents),\"earnedCents\":0,\"bestCents\":0,\"unavailable\":\(count),"
+                + "\"skipped\":{\"unknown\":\(count)},\"credits\":{},\"subscriptions\":[]}"
+        }
+        let json = "{\"version\":2,\"generation\":0,\"coverageStart\":\"\(Day.text(before).prefix(7))-12\","
+            + "\"migrationComplete\":true,\"clearedAtMs\":null,\"retentionMonth\":\"\(Day.text(now).prefix(7))\","
+            + "\"daily\":[{\"day\":\"\(month)-15\",\"cardId\":\"amex-gold\",\"count\":38,\"earnedCents\":0,\"unavailable\":38}],"
+            + "\"monthly\":[\(rows.joined(separator: ","))]}"
+        return try? JSONDecoder().decode(SpendFields.self, from: Data(json.utf8))
+    }
+    #endif
 
     func applyLogged(_ draft: SpendingDraft, preview: SpendingPreview, selected: [String],
                      expanded: Bool, policy: SpendingApplication.Policy? = nil) async throws -> SpendingApplication {
@@ -1679,13 +1798,40 @@ struct BillRequest: Equatable {
         invalid.edit(["Dining": .nan])
         flushSpending(invalid)
         precondition(invalid.saveFailed && Self.loadSpending() == spending && spending == ["Dining": 250])
+        // Written, then refused by the read-back: the old amounts come back.
+        failSpendingCheck = true
+        let unverified = spendingDraft()
+        unverified.edit(["Dining": 275])
+        flushSpending(unverified)
+        failSpendingCheck = false
+        precondition(unverified.saveFailed && unverified.pending)
+        precondition(Self.loadSpending() == ["Dining": 250] && spending == ["Dining": 250])
+        let retried = spendingDraft()
+        retried.edit(unverified.amounts)
+        flushSpending(retried)
+        precondition(!retried.saveFailed && spending == ["Dining": 275])
+        let leaving2 = spendingEditorDraft(holding: nil)
+        editSpending(leaving2, amounts: ["Dining": 300])
+        leaveSpending(leaving2)
+        precondition(Self.loadSpending() == ["Dining": 300] && editorDraft == nil)
+        let stale = spendingDraft()
+        stale.edit([:])
+        try restoreCopy(.init(spending: ["Dining": 325, "Groceries": 400], bills: [], against: nil))
+        flushSpending(stale)
+        precondition(stale.saveFailed)
+        let retry = retrySpending(stale)
+        precondition(!retry.saveFailed && spending == ["Groceries": 400])
         var attempts = 0
         await refreshSpendingHome {
             attempts += 1
             if attempts == 1 { throw SpendFailure.failed }
             return try await currentWalletHome()
         }
-        precondition(attempts == 2)
+        precondition(attempts == 2 && !walletHomeStale)
+        await refreshSpendingHome { throw SpendFailure.failed }
+        precondition(walletHomeStale)
+        await refreshSpendingHome(currentWalletHome)
+        precondition(!walletHomeStale)
     }
     #endif
 
@@ -1704,6 +1850,42 @@ struct BillRequest: Equatable {
         if let draft = editorDraft, !draft.pending, draft.base != spendingRevision, next == draft.amounts { return }
         let draft = currentEditorDraft()
         if next != draft.amounts { draft.edit(next, reset: next.isEmpty) }
+        flushSpending(draft)
+    }
+
+    // The screen's draft: the one it holds while that is current or has
+    // edits waiting, otherwise a fresh one from the saved amounts (after a
+    // restore or another save, an untouched draft would only conflict).
+    func spendingEditorDraft(holding held: SpendingDraft?) -> SpendingDraft {
+        if let held, held.pending || held.base == spendingRevision {
+            editorDraft = held
+            return held
+        }
+        let draft = spendingDraft()
+        editorDraft = draft
+        return draft
+    }
+
+    // Edits waiting when the screen closes are saved now, not after the pause.
+    func leaveSpending(_ draft: SpendingDraft) {
+        draft.debounce?.cancel()
+        flushSpending(draft)
+        if editorDraft === draft { editorDraft = nil }
+    }
+
+    func retrySpending(_ draft: SpendingDraft) -> SpendingDraft {
+        let next = spendingDraft()
+        var amounts = next.amounts
+        for key in draft.pendingKeys { amounts[key] = draft.amounts[key] }
+        if amounts != next.amounts { next.edit(amounts, reset: amounts.isEmpty) }
+        editorDraft = next
+        flushSpending(next)
+        return next
+    }
+
+    // Undo every row to the typical month; sources go with them.
+    func resetSpending(_ draft: SpendingDraft) {
+        editSpending(draft, amounts: [:], reset: true)
         flushSpending(draft)
     }
 
@@ -2012,12 +2194,22 @@ struct BillRequest: Equatable {
         return try JSONSerialization.data(withJSONObject: next, options: [.sortedKeys])
     }
 
+    // Set when a spending save couldn't refresh My wallet twice running;
+    // the next time the app turns active tries again.
+    private(set) var walletHomeStale = false
+
     private func refreshSpendingHome(_ load: () async throws -> WalletHome?) async {
         do {
             if let home = try await load() { walletHome = home }
+            walletHomeStale = false
         } catch {
             guard !Task.isCancelled else { return }
-            if let home = try? await load() { walletHome = home }
+            do {
+                if let home = try await load() { walletHome = home }
+                walletHomeStale = false
+            } catch {
+                walletHomeStale = true
+            }
         }
     }
 
@@ -2479,6 +2671,10 @@ struct BillRequest: Equatable {
             await afterSheetsClose()
             guard routes == tap else { return }
             incoming = route.kind == "sheet" ? .sheet(route.fragment ?? "") : .move(route.fragment ?? "")
+        case "who-pays":
+            await afterSheetsClose()
+            guard routes == tap else { return }
+            incoming = .whoPays(WhoPaysGuest(cards: [], fragment: route.fragment ?? ""))
         default:
             await afterSheetsClose()
             guard routes == tap else { return }
@@ -2681,6 +2877,9 @@ struct BillRequest: Equatable {
     // before the await so a second wake starts nothing; refreshWallet ends
     // in updateElsewhere, so don't call it again after a refresh that worked.
     func refreshElsewhereIfNewDay() {
+        if isReady, walletHomeStale {
+            Task { await refreshSpendingHome(currentWalletHome) }
+        }
         guard isReady, elsewhereDay != Day.text(.now) else { return }
         elsewhereDay = Day.text(.now)
         spendingEvidenceRevision += 1

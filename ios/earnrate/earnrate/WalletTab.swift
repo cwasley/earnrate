@@ -95,6 +95,7 @@ private struct WalletList: View {
     @State private var allCards = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var worth: WalletWorth?
+    @State private var worthRevision = 0
 
     private var frontCard: WalletHome.Held? {
         home.cards.first { $0.id == front } ?? home.cards.first
@@ -120,7 +121,11 @@ private struct WalletList: View {
                     // The dollars first: the score takes the engine for
                     // seconds. Only a stale score, and only with My wallet
                     // itself on top: see ScoreView.
-                    worth = try? await model.walletWorth()
+                    let at = model.spendingRevision
+                    let result = try? await model.walletWorth()
+                    guard !Task.isCancelled, at == model.spendingRevision else { return }
+                    worth = result
+                    worthRevision = at
                     if asks && model.scoreStale { _ = try? await model.walletScore() }
                 }
                 .task(id: model.routes) { [route = model.routes] in
@@ -248,7 +253,7 @@ private struct WalletList: View {
 
             if let worth, !home.cards.isEmpty {
                 Section {
-                    WorthTile(worth: worth, score: currentScore()) { model.walletPath.append($0) }
+                    WorthTile(worth: worth, worthRevision: worthRevision, score: currentScore()) { model.walletPath.append($0) }
                         .id(Self.worthId)
                         .listRowBackground(Color.clear)
                         .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
@@ -513,13 +518,17 @@ private struct PlanRow: View {
 // never the score); a tap opens the score.
 private struct WorthTile: View {
     let worth: WalletWorth
+    let worthRevision: Int
     let score: WalletScore?
     let open: (Route) -> Void
     @State private var assumes = false
+    @State private var basisRevision: Int?
+    @State private var basisLines: [String] = []
+    private var spending: [String] {
+        worthRevision == model.spendingRevision && basisRevision == worthRevision ? basisLines : []
+    }
     @Environment(\.dynamicTypeSize) private var size
-    #if DEBUG
     @Environment(AppModel.self) private var model
-    #endif
 
     private var route: Route? {
         score?.rank == nil ? nil : .score
@@ -545,7 +554,7 @@ private struct WorthTile: View {
                     }
                     .buttonStyle(.borderless)
                     .accessibilityLabel(worth.title)
-                    .infoPopover(isPresented: $assumes, title: worth.title, lines: worth.assumes)
+                    .infoPopover(isPresented: $assumes, title: worth.title, lines: worth.assumes + spending)
                 }
                 Text(worth.label)
                     .font(.caption)
@@ -573,6 +582,13 @@ private struct WorthTile: View {
         .accessibilityAddTraits(route == nil ? [] : .isButton)
         .accessibilityAction { if let route { open(route) } }
         .accessibilityAction(named: worth.title) { assumes = true }
+        .task(id: "\(model.spendingRevision)|\(model.spendingEvidenceRevision)") {
+            let at = model.spendingRevision
+            let lines = await model.savedSpendingBasis()?.lines ?? []
+            guard !Task.isCancelled, at == model.spendingRevision else { return }
+            basisLines = lines
+            basisRevision = at
+        }
         #if DEBUG
         .task {
             guard model.screenshotDetail == "worth" else { return }

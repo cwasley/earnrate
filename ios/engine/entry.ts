@@ -566,6 +566,7 @@ import {
   type PhonePurchaseRequest,
   type PhoneWhoPaysRequest,
 } from './who-pays.ts'
+import { decodeWhoPays } from '../../src/engine/who-pays-link.ts'
 import { APP_STORE_URL } from '../../site/app-store.ts'
 import {
   cardProtections,
@@ -877,6 +878,10 @@ export type Failed = {
   settings: string
   about: string
   changes: string
+  spending: string
+  suggestion: string
+  clear: string
+  readOnly: string
 }
 
 const FAILED: Failed = {
@@ -892,6 +897,12 @@ const FAILED: Failed = {
   settings: "Couldn't load your settings",
   about: "Couldn't load About earnrate",
   changes: "Couldn't load what changed",
+  spending: "Couldn't save My spending",
+  suggestion:
+    "Couldn't save the suggestion. Review the amounts and tap Use again.",
+  clear: "Couldn't clear logged totals. Please try again.",
+  readOnly:
+    "My spending is read only because the purchase log couldn't be opened.",
 }
 
 // Stores Siri learns by name for "Which card at <store> in earnrate": it
@@ -2329,6 +2340,61 @@ function preparedAnswer(
     purchase: purchaseOptions(payment, abroad, payingHints(r)),
     record: only ? null : recordAsk(wallet, r.merchant, asked.amount, problems),
     labels: ANSWER_LABELS,
+  }
+}
+
+// The comparison sheet's own words: its title, the search, the quick
+// purchases and the amount chip's keypad.
+export function whoPaysScreen() {
+  return {
+    title: 'Who pays?',
+    done: 'Done',
+    search: 'Find a store or category',
+    quick: whoPaysQuick(),
+    amountAsk: AMOUNT_ASK,
+    every: ANSWER_LABELS.every,
+    sides: {
+      guest: "Friend's cards",
+      saved: "Partner's cards",
+      yours: 'Your cards',
+    },
+    pickTheirs: 'Pick their cards here',
+    yourWallet: 'My wallet',
+    privacy: 'Only for this sheet. Nothing is saved or sent.',
+    picker: {
+      search: 'Search cards',
+      done: 'Done',
+      cancel: 'Cancel',
+      clear: 'Clear',
+    },
+  }
+}
+
+// A Who pays? link someone sent: the products it names, shown before
+// they're used, or why it can't be read, with picking their cards by hand
+// in its place. A link is checked as a whole; one bad code refuses it.
+export function whoPaysLink(request: { fragment: string }) {
+  const decoded = decodeWhoPays(loaded(), request.fragment)
+  if (!decoded.ok)
+    return {
+      ok: false as const,
+      title: LINK_REFUSED,
+      message:
+        decoded.reason === 'unknown'
+          ? "It names a card this app doesn't have yet. Update earnrate or ask for a new link."
+          : decoded.reason === 'unsupported'
+            ? 'It was made by a newer earnrate. Update the app or ask for a new link.'
+            : "This link isn't complete. Ask for a new one.",
+      pick: 'Pick their cards here',
+      close: 'Close',
+    }
+  return {
+    ok: true as const,
+    title: "Friend's cards",
+    ids: decoded.ids,
+    cards: decoded.ids.map((id) => cardRow(id, new Set())),
+    use: 'Compare',
+    cancel: 'Cancel',
   }
 }
 
@@ -4263,7 +4329,7 @@ const SCORE_WORDS = {
   credits: 'Credits',
   cards: 'Cards',
   raise: 'Raise your score',
-  how: "How it's worked out",
+  how: 'How this is worked out',
   quarter: 'This quarter',
   untitled: 'My earnrate rank',
   cardsSwitch: 'Show my cards',
@@ -12716,6 +12782,8 @@ const engine = {
   answer: call(answer),
   whoPays: call(whoPaysForPurchase),
   whoPaysQuick: call(whoPaysQuick),
+  whoPaysScreen: call(whoPaysScreen),
+  whoPaysLink: call(whoPaysLink),
   recordPurchase: call(recordPurchase),
   logPurchase: call(logPurchase),
   foldSpending: call(foldSpending),

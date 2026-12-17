@@ -220,7 +220,15 @@ const logged = { ...novemberHistory, wallet }
 
 test('reviews 38 November purchases and applies just the selected editor rows', () => {
   const review = preview(logged)
-  expect(review).toMatchObject({ before: 1990, after: 2190, bulk: true })
+  expect(review).toMatchObject({
+    before: 1990,
+    after: 2190,
+    bulk: true,
+    heading: '3 suggestions',
+    withAll: '$2,190/mo with all 3',
+    showAll: null,
+  })
+  expect(review.copy.useAll).toBe("Use what I've logged")
   expect(review.first.map((r) => r.amount)).toEqual([650, 325, 125])
   const request = {
     ...logged,
@@ -247,7 +255,14 @@ test('reviews 38 November purchases and applies just the selected editor rows', 
     selected: ['Groceries'],
     revision: preview(edited).revision,
   }
-  expect(applyLogged(conflict).status).toBe('conflict')
+  expect(applyLogged(conflict)).toMatchObject({
+    status: 'conflict',
+    changes: ['Supermarkets: $0 to $650'],
+  })
+  expect(applyLogged(conflict).choices.map((c) => c.text)).toEqual([
+    'Replace · $2,140/mo',
+    'Cancel · $1,490/mo',
+  ])
   expect(applyLogged({ ...conflict, policy: 'replace' }).overrides).toEqual({
     Groceries: 650,
   })
@@ -284,6 +299,7 @@ test('expanded bulk review preserves edits and explains only effective rows', ()
     revision: fresh.revision,
   }
   expect(fresh.first).toHaveLength(3)
+  expect(fresh.showAll).toBe(`Show all ${String(fresh.all.length)}`)
   expect(applyLogged(all).status).toBe('review')
   const result = applyLogged({ ...all, expanded: true })
   const basis = spendingBasis({
@@ -318,13 +334,18 @@ test('expanded bulk review preserves edits and explains only effective rows', ()
   expect(missing.lines).toHaveLength(2)
   expect(missing.lines.join(' ')).toMatch(/Excluded/)
   expect(missing.lines.join(' ')).toMatch(/edited/)
+  expect(spendingBasis({ ...logged, spending: allZero }).lines).toEqual([
+    `All ${String(TYPICAL_MONTHLY_SPEND.length)} amounts are typical.`,
+  ])
   expect(
-    spendingBasis({ ...logged, spending: allZero }).lines.every((l) =>
-      l.includes('Typical amount'),
-    ),
-  ).toBe(true)
+    spendingBasis({ ...logged, spending: { Groceries: 0 } }).lines,
+  ).toEqual([
+    'Supermarkets · $0 a month. Excluded from this estimate.',
+    `The other ${String(TYPICAL_MONTHLY_SPEND.length - 1)} amounts are typical.`,
+  ])
   expect(preview({ ...logged, totals: null, copyOn: false })).toMatchObject({
     bulk: false,
+    withAll: null,
     all: [],
     privacy: 'Your log and saved amounts stay on this iPhone.',
   })
