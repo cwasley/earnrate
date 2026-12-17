@@ -35,3 +35,9 @@ test('Every card shows booking and payment terms alongside warnings', () => {
     expect(result).toContain(field)
   }
 })
+test('annual worth only includes spending lines from its own revision', () => {
+  const wallet = swift('WalletTab')
+  expect(wallet).toContain('let at = model.spendingRevision')
+  expect(wallet).toContain('worthRevision == model.spendingRevision')
+  expect(wallet).toContain('basisRevision == worthRevision')
+})

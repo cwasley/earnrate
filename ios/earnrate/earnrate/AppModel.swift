@@ -1213,7 +1213,7 @@ struct BillRequest: Equatable {
 
     // My wallet's number tile; nil with no cards.
     func walletWorth() async throws -> WalletWorth? {
-        try JSONDecoder().decode(WalletWorth?.self, from: try await slow("worth", "walletWorth", [:]))
+        try JSONDecoder().decode(WalletWorth?.self, from: try await slow("worth|\(spendingRevision)", "walletWorth", [:]))
     }
 
     // MARK: The earnrate score
