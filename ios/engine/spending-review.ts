@@ -129,10 +129,13 @@ export function reviewSpending(
     privacy,
     before,
     after,
-    heading: all.length === 1 ? '1 suggestion' : `${all.length} suggestions`,
+    heading:
+      all.length === 1 ? '1 suggestion' : `${String(all.length)} suggestions`,
     withAll:
-      all.length >= 2 ? `${money(after)}/mo with all ${all.length}` : null,
-    showAll: all.length > 3 ? `Show all ${all.length}` : null,
+      all.length >= 2
+        ? `${money(after)}/mo with all ${String(all.length)}`
+        : null,
+    showAll: all.length > 3 ? `Show all ${String(all.length)}` : null,
     all,
     first: all.slice(0, 3),
     bulk: all.length >= 2,
@@ -287,9 +290,10 @@ export function reviewSpending(
         )
       })
     if (typical === rows.length)
-      lines.push(`All ${typical} amounts are typical.`)
+      lines.push(`All ${String(typical)} amounts are typical.`)
     else if (typical === 1) lines.push('The other amount is typical.')
-    else if (typical) lines.push(`The other ${typical} amounts are typical.`)
+    else if (typical)
+      lines.push(`The other ${String(typical)} amounts are typical.`)
     let history: string | null = null
     if (result.ok && !result.eligibleMonths.length) {
       history = 'Suggestions need a full calendar month of tracking.'

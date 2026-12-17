@@ -268,7 +268,7 @@ struct WhoPaysView: View {
             Image(systemName: "magnifyingglass")
                 .foregroundStyle(Color.inkSecondary)
                 .accessibilityHidden(true)
-            TextField(text.search, text: $typed)
+            TextField("", text: $typed, prompt: Text(text.search).foregroundStyle(Color.inkSecondary.opacity(0.75)))
                 .focused($searching)
                 .submitLabel(.search)
                 .autocorrectionDisabled()

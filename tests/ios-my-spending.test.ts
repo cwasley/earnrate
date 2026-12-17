@@ -299,7 +299,7 @@ test('expanded bulk review preserves edits and explains only effective rows', ()
     revision: fresh.revision,
   }
   expect(fresh.first).toHaveLength(3)
-  expect(fresh.showAll).toBe(`Show all ${fresh.all.length}`)
+  expect(fresh.showAll).toBe(`Show all ${String(fresh.all.length)}`)
   expect(applyLogged(all).status).toBe('review')
   const result = applyLogged({ ...all, expanded: true })
   const basis = spendingBasis({
@@ -335,13 +335,13 @@ test('expanded bulk review preserves edits and explains only effective rows', ()
   expect(missing.lines.join(' ')).toMatch(/Excluded/)
   expect(missing.lines.join(' ')).toMatch(/edited/)
   expect(spendingBasis({ ...logged, spending: allZero }).lines).toEqual([
-    `All ${TYPICAL_MONTHLY_SPEND.length} amounts are typical.`,
+    `All ${String(TYPICAL_MONTHLY_SPEND.length)} amounts are typical.`,
   ])
   expect(
     spendingBasis({ ...logged, spending: { Groceries: 0 } }).lines,
   ).toEqual([
     'Supermarkets · $0 a month. Excluded from this estimate.',
-    `The other ${TYPICAL_MONTHLY_SPEND.length - 1} amounts are typical.`,
+    `The other ${String(TYPICAL_MONTHLY_SPEND.length - 1)} amounts are typical.`,
   ])
   expect(preview({ ...logged, totals: null, copyOn: false })).toMatchObject({
     bulk: false,

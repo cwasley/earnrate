@@ -213,7 +213,8 @@ struct MySpendingView: View {
 }
 
 // A suggestion: the line, a bar for its size and the one tap that uses it.
-// At accessibility sizes the bar goes and the line sits above the button.
+// The label keeps its width so a word is never split; from XXXL up the bar
+// goes and the label sits above the button, as the amount rows do.
 private struct SuggestionRow: View {
     let suggestion: SpendingPreview.Suggestion
     let share: Double
@@ -222,7 +223,7 @@ private struct SuggestionRow: View {
 
     var body: some View {
         Group {
-            if size.isAccessibilitySize {
+            if size >= .xxxLarge {
                 VStack(alignment: .leading, spacing: 8) {
                     Text(suggestion.label)
                     button
@@ -230,6 +231,8 @@ private struct SuggestionRow: View {
             } else {
                 HStack(spacing: 12) {
                     Text(suggestion.label)
+                        .fixedSize()
+                        .layoutPriority(1)
                     bar
                     button
                 }

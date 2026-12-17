@@ -49,6 +49,7 @@ struct WhoPaysPicker: View {
             }
             .scrollContentBackground(.hidden)
             .background(Color.canvas)
+            .searchHintColor(words.search)
             .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: words.search)
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
