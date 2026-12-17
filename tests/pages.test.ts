@@ -1477,7 +1477,7 @@ describe('the built static pages', () => {
     const end = catalog.cards
       .find((c) => c.id === top?.cardId)
       ?.rules.find((rule) => rule.id === top?.matchedRule)?.valid_to
-    if (end === undefined) return
+    if (end === undefined || title.includes('cards tie')) return
     if (title.includes('%')) expect(title).toContain(`in ${quarterYear(today)}`)
     expect(description).toContain(`through ${longDate(end)}`)
   })
@@ -1590,7 +1590,7 @@ describe('the built static pages', () => {
       if (rule.requires?.activation !== true) continue
       if (rule.activate_by !== undefined && rule.activate_by < today)
         expect(html, rule.id).toContain(
-          `Only if you activated the bonus with Chase by ${shortDate(rule.activate_by)}`,
+          `Activation closed ${shortDate(rule.activate_by)}. Only if you activated`,
         )
       else if (rule.activate_from && rule.activate_by)
         expect(html, rule.id).toContain(

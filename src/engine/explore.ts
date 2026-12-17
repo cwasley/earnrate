@@ -45,6 +45,7 @@ import {
 import { membershipsUsed } from './setup.ts'
 import { optionName } from './rule-text.ts'
 import {
+  activationClosed,
   activationLine,
   amountUnknownText,
   capitalize,
@@ -179,6 +180,9 @@ export type ExploreEntry = RankedCard & {
   // The membership the card itself needs, unless the person has it or the
   // purchase implies it (shopping at Costco).
   needsMembership: string | null
+  // Its rate needs an activation whose deadline has passed: ranked after
+  // every card anyone can still use.
+  activationClosed: boolean
 }
 
 // What earning the ranked rate takes.
@@ -385,6 +389,11 @@ function requirementsFor(
   }
 }
 
+function closedActivation(card: Card, r: Requirements, date: string): boolean {
+  const rule = card.rules.find((x) => x.id === r.activation)
+  return rule !== undefined && activationClosed(rule, date)
+}
+
 export function activationCondition(
   catalog: Catalog,
   card: Card,
@@ -468,6 +477,8 @@ function membershipUpgrades(
 }
 
 function compareExplored(a: ExploreEntry, b: ExploreEntry): number {
+  if (a.activationClosed !== b.activationClosed)
+    return a.activationClosed ? 1 : -1
   const byReturn = b.effectiveReturnPct - a.effectiveReturnPct
   if (Math.abs(byReturn) > EPSILON) return byReturn
   const byFee = (a.annualFee ?? Infinity) - (b.annualFee ?? Infinity)
@@ -644,6 +655,7 @@ export function exploreCards(
       ],
       evidence: evidence ? { quote: evidence.quote, url: evidence.url } : null,
       needsMembership: missingMembership(card, members),
+      activationClosed: closedActivation(card, requirements, query.date),
       withMembership: membershipUpgrades(
         catalog,
         card,
@@ -747,6 +759,7 @@ function tieLeader(open: ExploreEntry[], others: OtherRanking[]): number {
     const tied = open[at]
     if (
       tied &&
+      !tied.activationClosed &&
       Math.abs(tied.effectiveReturnPct - top.effectiveReturnPct) <= EPSILON
     )
       return at

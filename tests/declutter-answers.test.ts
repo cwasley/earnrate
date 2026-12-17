@@ -58,7 +58,7 @@ test('exploration labels only the match and keeps activation, cap and expiry tog
     {
       merchant: 'restaurants',
       category: null,
-      date,
+      date: '2026-12-14',
       channel: null,
       amount: null,
     },
@@ -67,7 +67,7 @@ test('exploration labels only the match and keeps activation, cap and expiry tog
   const view = answerWording(catalog, r)
   expect(view.details.confidence).toBe('Merchant match: high confidence.')
   expect(view.compact.join(' ')).toMatch(
-    /Only if you activated the bonus with Chase by Dec 14, 2026.*1,500.*Dec 31/,
+    /Requires activation with Chase by Dec 14, 2026.*1,500.*Dec 31/,
   )
   const first = r.ranked[0]
   if (!first) throw new Error('missing winner')
