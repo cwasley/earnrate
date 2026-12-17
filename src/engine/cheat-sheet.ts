@@ -587,7 +587,7 @@ const ABROAD_PHRASE = 'spending abroad'
 
 // Everyday spending outside the U.S., after each card's foreign transaction
 // fee.
-function abroadRow(
+export function abroadRow(
   catalog: Catalog,
   wallet: Wallet,
   date: string,

@@ -1,6 +1,12 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, test } from 'vitest'
 import { easyModeScreen } from '../ios/engine/easy-mode.ts'
-import { easyModeScreen as bridge, useCatalog } from '../ios/engine/entry.ts'
+import {
+  easyModeScreen as bridge,
+  easyWallet,
+  useCatalog,
+  walletHome,
+} from '../ios/engine/entry.ts'
 import { easyMode } from '../src/engine/easy-mode.ts'
 import type { Spending } from '../src/engine/renewal.ts'
 import {
@@ -589,6 +595,35 @@ describe('the bridge the app calls', () => {
     expect(lines.some((l) => l.startsWith('Cashback Match'))).toBe(true)
   })
 
+  test('keeps a quarterly rate’s dates and activation on its own line', () => {
+    const result = bridge({
+      wallet: {
+        version: 1,
+        cards: [
+          {
+            id: 'chase-freedom-flex',
+            activated: [
+              'q4-2026-grocery',
+              'q4-2026-dining',
+              'q1-2027-grocery',
+              'q1-2027-streaming',
+            ],
+          },
+          { id: 'citi-double-cash' },
+        ],
+      },
+      today: day,
+      accepted: { defaultId: 'chase-freedom-flex' },
+    })
+    if (result.kind !== 'held') throw new Error(result.kind)
+    const lines = result.details.rules[0]?.lines ?? []
+    expect(lines.slice(0, 2)).toEqual([
+      'Groceries: 5%, Oct 1 – Dec 31, 2026, once activated, up to $1,500 a quarter',
+      'Groceries and Netflix: 5%, Jan 1 – Mar 31, 2027, once activated, up to $1,500 a quarter',
+    ])
+    expect(lines).toContain('Everything else: 1%')
+  })
+
   test('keeps one saved card’s preview read-only', () => {
     const one = bridge({
       wallet: { version: 1, cards: [{ id: 'citi-double-cash' }] },
@@ -618,4 +653,127 @@ describe('the bridge the app calls', () => {
       code: 'invalid-batch',
     })
   })
+})
+
+describe('My wallet’s Easy mode row and sheet', () => {
+  useCatalog(catalog)
+  const two = {
+    version: 1,
+    cards: [{ id: 'amex-gold' }, { id: 'citi-double-cash' }],
+  }
+  const accepted = {
+    defaultId: 'citi-double-cash',
+    exception: { cardId: 'amex-gold', keys: ['category:dining'] },
+  }
+
+  test('offers a preview for any wallet, with or without cards', () => {
+    const subtitle = (wallet: unknown) => easyWallet({ wallet }).row.subtitle
+    expect(subtitle(undefined)).toBe('See a pair without adding cards.')
+    expect(subtitle({ version: 1, cards: [{ id: 'amex-gold' }] })).toBe(
+      'See what one card earns.',
+    )
+    expect(subtitle(two)).toBe('Carry two cards. Remember two rules.')
+    expect(easyWallet({ wallet: two }).sheet).toBeNull()
+    expect(easyWallet({ wallet: two }).row.turnOff).toBeNull()
+  })
+
+  test('shows the saved rules in the sheet with a separate Turn off', () => {
+    const on = easyWallet({ wallet: two, accepted })
+    expect(on.row).toMatchObject({
+      title: 'Easy mode · On',
+      subtitle: 'Review your two rules',
+      on: true,
+      turnOff: 'Turn off',
+    })
+    expect(on.sheet?.rules.map((r) => [r.purchase, r.card])).toEqual([
+      ['Dining', 'Amex Gold'],
+      ['Everything else', 'Citi Double Cash'],
+    ])
+    expect(on.sheet?.full).toBe('Full cheat sheet')
+  })
+
+  test('reads damaged or orphaned rules as off', () => {
+    for (const given of [
+      { defaultId: '' },
+      { defaultId: 'a-card-no-longer-offered' },
+      'garbage',
+    ])
+      expect(easyWallet({ wallet: two, accepted: given }).row.on).toBe(false)
+    expect(easyWallet({ wallet: undefined, accepted }).row.on).toBe(false)
+  })
+
+  test('reads rules on a card no longer held as off', () => {
+    for (const cards of [
+      [{ id: 'citi-double-cash' }, { id: 'chase-sapphire-preferred' }],
+      [{ id: 'amex-gold' }, { id: 'chase-sapphire-preferred' }],
+    ]) {
+      const wallet = { version: 1, cards }
+      expect(easyWallet({ wallet, accepted })).toMatchObject({
+        row: { on: false },
+        sheet: null,
+      })
+      expect(bridge({ wallet, today: '2026-12-17', accepted })).toMatchObject({
+        kind: 'unavailable',
+        code: 'missing-card',
+      })
+    }
+  })
+
+  test('keeps the sheet to U.S. purchases and Abroad to its own card', () => {
+    const day = '2026-12-17'
+    const sheet = easyWallet({ wallet: two, accepted, today: day }).sheet
+    const abroad = walletHome({ wallet: two, today: day }).sheet?.rows.find(
+      (r) => r.label === 'Abroad',
+    )
+    expect(abroad?.name).toBe('Amex Gold')
+    expect(sheet?.scope).toBe('U.S. purchases where accepted')
+    expect(sheet?.abroad).toMatchObject({
+      purchase: 'Abroad',
+      card: abroad?.name,
+      art: abroad?.art,
+    })
+    expect(sheet?.spoken).toBe(
+      'Cheat sheet, Easy mode. U.S. purchases where accepted. Dining: Amex Gold. Everything else: Citi Double Cash. Abroad: Amex Gold.',
+    )
+    const view = readFileSync(
+      new URL('../ios/earnrate/earnrate/EasySheetView.swift', import.meta.url),
+      'utf8',
+    )
+    expect(view).toContain('Text(sheet.scope)')
+    expect(view).toContain('sheet.abroad')
+  })
+
+  test('shows no rules for a wallet Easy mode can’t read, keeping Turn off', () => {
+    const day = '2026-12-17'
+    for (const wallet of [
+      { ...two, cards: [...two.cards, { id: 'a-card-no-longer-offered' }] },
+      { ...two, valuations: { 'not-a-currency': 1 } },
+    ]) {
+      expect(easyWallet({ wallet, accepted })).toMatchObject({
+        row: { on: true, turnOff: 'Turn off' },
+        sheet: null,
+      })
+      expect(walletHome({ wallet, today: day }).sheet).toBeNull()
+      expect(bridge({ wallet, today: day, accepted })).toMatchObject({
+        kind: 'unavailable',
+        code: 'invalid-wallet',
+      })
+    }
+  })
+})
+
+test('VoiceOver lands on the review button after Turn on, not the row', () => {
+  const swift = (file: string) =>
+    readFileSync(
+      new URL(`../ios/earnrate/earnrate/${file}`, import.meta.url),
+      'utf8',
+    )
+  expect(swift('WalletTab.swift')).not.toMatch(
+    /EasyWalletRow\([^)]*\)\s*\.accessibilityFocused/,
+  )
+  const review =
+    /Button \{ model\.walletPath\.append\(\.easyMode\) \}[\s\S]*?if let turnOff/.exec(
+      swift('EasySheetView.swift'),
+    )?.[0]
+  expect(review).toContain('.accessibilityFocused(')
 })

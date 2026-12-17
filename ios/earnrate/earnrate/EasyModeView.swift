@@ -2,12 +2,16 @@ import SwiftUI
 
 // Easy mode's preview: the estimate, the two rules and Turn on, worked out
 // when the screen opens and again on return from My spending. With rules
-// saved it shows them with Turn off; with no saved cards, a preview across
-// every card and Add my cards. Back leaves the mode as it was.
+// saved it shows them with Turn off, which stays reachable when there's no
+// estimate; with no saved cards, a preview across every card and Add my
+// cards. Back leaves the mode as it was.
 struct EasyModeView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @State private var result: EasyResult?
+    // The key `result` was worked out for. Until it matches again, the old
+    // estimate stays on screen but its details and Turn on wait.
+    @State private var resultKey: String?
     @State private var failure: String?
     @State private var progress: (done: Int, total: Int)?
     @State private var actionFailure: String?
@@ -41,6 +45,20 @@ struct EasyModeView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
+        .safeAreaInset(edge: .bottom) {
+            if result?.text.plan == nil, savedMapping != nil, result != nil || failure != nil {
+                VStack(spacing: 6) {
+                    Button("Turn off") { turnOff() }
+                        .destructiveText()
+                        .frame(minHeight: 44)
+                    if let actionFailure {
+                        Text(actionFailure).font(.footnote).foregroundStyle(Color.destructive)
+                    }
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.bottom, 8)
+            }
+        }
         .background(Color.canvas)
         .navigationTitle(result?.text.plan?.title ?? "Easy mode")
         .navigationBarTitleDisplayMode(.inline)
@@ -50,6 +68,7 @@ struct EasyModeView: View {
 
     private func load() async {
         progress = nil
+        let asked = key
         let accepted = model.easy.choice?.mapping
         do {
             let next = try await model.easyModeScreen(accepted: accepted) { done, total in
@@ -62,6 +81,7 @@ struct EasyModeView: View {
                 return
             }
             result = next
+            resultKey = asked
             failure = nil
         } catch is CancellationError {
         } catch EasyFailure.changed {
@@ -74,6 +94,8 @@ struct EasyModeView: View {
     }
 
     private var savedMapping: EasyMapping? { model.easy.choice?.mapping }
+
+    private var current: Bool { resultKey == key }
 
     private func screen(_ plan: EasyPlan, from stamp: EasyStamp) -> some View {
         let isOn = savedMapping == plan.mapping
@@ -122,6 +144,7 @@ struct EasyModeView: View {
             Section {
                 NavigationLink(plan.spendingTitle, value: Route.mySpending)
                 NavigationLink(plan.detailsTitle, value: Route.easyDetails(plan.details))
+                    .disabled(!current)
             }
             .surfaceRows()
             actions(plan, isOn: isOn, stamp: stamp)
@@ -144,35 +167,44 @@ struct EasyModeView: View {
             if let alternative = plan.alternative {
                 Section {
                     Button(alternative.action) { save(alternative.mapping, stamp) }
+                        .disabled(!current)
                 } footer: {
                     Text(alternative.text).foregroundStyle(Color.inkSecondary)
                 }
                 .surfaceRows()
             }
-            Section {
-                Button("Turn off") { turnOff() }
-                    .destructiveText()
-            } footer: {
-                if let actionFailure { Text(actionFailure).foregroundStyle(Color.destructive) }
-            }
-            .surfaceRows()
+            turnOffSection
         } else if let action = plan.action {
             Section {
                 Button(action) { save(plan.mapping, stamp) }
                     .buttonStyle(AccentButtonStyle())
                     .frame(maxWidth: .infinity)
                     .listRowBackground(Color.clear)
+                    .disabled(!current)
+                    .opacity(current ? 1 : 0.5)
             } footer: {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(plan.privacy).foregroundStyle(Color.inkSecondary)
                     if let actionFailure { Text(actionFailure).foregroundStyle(Color.destructive) }
                 }
             }
+            if savedMapping != nil { turnOffSection }
         } else {
             Section {} footer: {
                 Text(plan.privacy).foregroundStyle(Color.inkSecondary)
             }
+            if savedMapping != nil { turnOffSection }
         }
+    }
+
+    private var turnOffSection: some View {
+        Section {
+            Button("Turn off") { turnOff() }
+                .destructiveText()
+        } footer: {
+            if let actionFailure { Text(actionFailure).foregroundStyle(Color.destructive) }
+        }
+        .surfaceRows()
     }
 
     private func unavailable(_ why: EasyUnavailable) -> some View {

@@ -59,6 +59,7 @@ enum Route: Hashable {
     case scoreCredits
     case easyMode
     case easyDetails(EasyDetails)
+    case fullSheet // every row of the cheat sheet while Easy mode is on
     case mySpending
 }
 
@@ -140,6 +141,9 @@ struct RootView: View {
             if model.screenshotDetail == "lock" || model.screenshotDetail == "home", let snapshot = SharedSheet.read() {
                 WidgetsMock(snapshot: snapshot, lock: model.screenshotDetail == "lock")
             }
+            if model.screenshotDetail == "easy", let snapshot = model.screenshotEasyWidgets {
+                EasyWidgetsMock(snapshot: snapshot)
+            }
             if model.screenshotDetail == "bonus", let bonuses = SharedBonuses.read() {
                 BonusLockMock(snapshot: bonuses)
             }
@@ -200,6 +204,7 @@ extension View {
             case .scoreCredits: ScoreCreditsRoute()
             case .easyMode: EasyModeView()
             case .easyDetails(let details): EasyDetailsView(details: details)
+            case .fullSheet: FullSheetView()
             case .mySpending: MySpendingView()
             }
         }
@@ -365,6 +370,49 @@ private struct WidgetsMock: View {
                 }
                 .padding(.top, 90)
             }
+        }
+    }
+}
+
+// `-EarnrateOpen widgets:easy`: the purchase widget with Easy mode on, in
+// both sizes, for a purchase on each rule and two that show the prompt,
+// inline too.
+private struct EasyWidgetsMock: View {
+    let snapshot: WidgetSnapshot
+
+    private var sheet: WidgetSnapshot.Sheet? { snapshot.sheet(on: Day.text(.now)) }
+    private var labels: [String] {
+        guard case .shown(let easy)? = sheet?.easy else { return ["Dining", "Everything else", "Abroad", "Flights & travel"] }
+        let everything = "Everything else"
+        let first = easy.rows.first { row in easy.rows.contains { $0.label == everything && $0.name != row.name } }?.label
+        return [first ?? "Dining", everything, "Abroad", "Flights & travel"]
+    }
+
+    var body: some View {
+        let day = Day.text(.now)
+        ZStack {
+            LinearGradient(colors: [Color(hex: "#1c1a33"), Color(hex: "#3a3f6b")], startPoint: .top, endPoint: .bottom)
+                .ignoresSafeArea()
+            VStack(spacing: 10) {
+                PurchaseView(row: sheet?.row(for: labels[0]), easy: sheet?.easyPick(for: labels[0], on: day), family: .accessoryInline)
+                    .font(.subheadline.weight(.semibold))
+                Text(Date.now, format: .dateTime.hour().minute())
+                    .font(.system(size: 92, weight: .semibold, design: .rounded))
+                ForEach([0, 2], id: \.self) { start in
+                    HStack(spacing: 12) {
+                        ForEach(labels[start..<start + 2], id: \.self) { label in
+                            PurchaseView(row: sheet?.row(for: label), easy: sheet?.easyPick(for: label, on: day),
+                                         family: .accessoryRectangular)
+                                .frame(width: 160, height: 72)
+                        }
+                    }
+                }
+                PurchaseView(row: sheet?.row(for: labels[2]), easy: sheet?.easyPick(for: labels[2], on: day), family: .accessoryInline)
+                    .font(.subheadline.weight(.semibold))
+                Spacer()
+            }
+            .foregroundStyle(.white.opacity(0.92))
+            .padding(.top, 70)
         }
     }
 }

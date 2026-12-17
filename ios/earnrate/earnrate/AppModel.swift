@@ -571,6 +571,8 @@ struct BillRequest: Equatable {
     // recordings from the command line.
     var screenshotDetail: String?
     var screenshotBrief: Brief?
+    // `widgets:easy`: the Lock Screen widgets with Easy mode's field.
+    var screenshotEasyWidgets: WidgetSnapshot?
     var screenshotSpending = false
 
     // `who-pays:<share|code|details|keep|friend|same|empty|invalid|partner|link|bad-link>[:<purchase>[:<amount>[:<friend's name>]]]`.
@@ -604,7 +606,9 @@ struct BillRequest: Equatable {
     // `easy` (the preview: across every card with `--wallet empty`),
     // `easy:details` (How this is worked out), `easy:spending` (My spending
     // over it, then Back after 4 seconds), `easy:add` (Add my cards from
-    // the preview) or `easy:on` (the rules turned on first).
+    // the preview), `easy:on` (the rules turned on first), `easy:wallet`
+    // (turned on, then My wallet's row and sheet) or `easy:full` (turned
+    // on, then Full cheat sheet).
     private func openEasy(_ detail: String?) {
         walletPath = [.easyMode]
         switch detail {
@@ -614,12 +618,15 @@ struct BillRequest: Equatable {
                 try? await Task.sleep(for: .seconds(4))
                 walletPath = [.easyMode]
             }
-        case "details", "add", "on":
+        case "details", "add", "on", "wallet", "full":
             Task {
                 guard let result = try? await easyModeScreen(), let plan = result.text.plan else { return }
                 switch detail {
                 case "details": walletPath = [.easyMode, .easyDetails(plan.details)]
                 case "add": addingCards = true
+                case "wallet", "full":
+                    try? turnOnEasy(plan.mapping, from: result.stamp)
+                    walletPath = detail == "full" ? [.fullSheet] : []
                 default: try? turnOnEasy(plan.mapping, from: result.stamp)
                 }
             }
@@ -627,10 +634,34 @@ struct BillRequest: Equatable {
         }
     }
 
+    // `widgets:easy`: the estimate's rules turned on, and the Lock Screen
+    // widgets drawn with Easy mode's field beside each sheet as a fixture
+    // from the engine. The widgets' own file is left as it is.
+    private func showEasyWidgets() {
+        Task {
+            guard let result = try? await easyModeScreen(), let plan = result.text.plan else { return }
+            try? turnOnEasy(plan.mapping, from: result.stamp)
+            guard let data = try? await raw("widgets", [:], wallet: true, worker: true),
+                  var object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                  var sheets = object["sheets"] as? [[String: Any]]
+            else { return }
+            for i in sheets.indices {
+                let labels = (sheets[i]["rows"] as? [[String: Any]])?.compactMap { $0["label"] } ?? []
+                let fields: [String: Any] = ["accepted": plan.mapping.fields, "labels": labels, "until": sheets[i]["until"] ?? ""]
+                guard let easy = try? await raw("easyWidget", fields, wallet: false) else { return }
+                sheets[i]["easy"] = try? JSONSerialization.jsonObject(with: easy, options: .fragmentsAllowed)
+            }
+            object["sheets"] = sheets
+            guard let merged = try? JSONSerialization.data(withJSONObject: object) else { return }
+            screenshotEasyWidgets = try? JSONDecoder().decode(WidgetSnapshot.self, from: merged)
+        }
+    }
+
     private func openForScreenshot(_ screen: String) {
         let parts = screen.split(separator: ":", maxSplits: 1).map(String.init)
         screenshotDetail = parts.count == 2 ? parts[1] : nil
         switch parts.first {
+        case "widgets" where screenshotDetail == "easy": showEasyWidgets()
         case "next": tab = .next // `next:plans` opens A card for a plan
         case "setups":
             // `setups:members` and `setups:pairs` are scrolled to those groups.
@@ -1757,7 +1788,8 @@ struct BillRequest: Equatable {
     // MARK: Easy mode
 
     var easyStamp: EasyStamp {
-        EasyStamp(wallet: revision, spending: spendingRevision, data: dataVersion, day: Day.text(.now), choice: easy.revision)
+        EasyStamp(wallet: revision, walletFile: wallet.load(), spending: spendingRevision, data: dataVersion,
+                  day: Day.text(.now), choice: easy.revision)
     }
 
     func loadEasy() {
@@ -1772,13 +1804,13 @@ struct BillRequest: Equatable {
     // changed is thrown away.
     func easyModeScreen(accepted: EasyMapping? = nil, progress: ((Int, Int) -> Void)? = nil) async throws -> EasyResult {
         let stamp = easyStamp
-        let sent = sending()
+        let sent = Sent(wallet: stamp.walletFile, spending: spending)
         var fields: [String: Any] = ["today": stamp.day, "walletRevision": stamp.wallet, "selectionGeneration": stamp.choice]
         if let accepted { fields["accepted"] = accepted.fields }
         while true {
             try Task.checkCancellation()
             let data = try await raw("easyModeScreen", fields, wallet: true, worker: true, sent: sent)
-            guard easyStamp == stamp, sent.wallet == wallet.load() else { throw EasyFailure.changed }
+            guard easyStamp == stamp else { throw EasyFailure.changed }
             let object = try JSONSerialization.jsonObject(with: data) as? [String: Any]
             if object?["kind"] as? String == "partial", let prior = object?["prior"] {
                 fields["prior"] = prior
@@ -1789,7 +1821,15 @@ struct BillRequest: Equatable {
         }
     }
 
-    // Saves rules only from an answer for the wallet as it is now.
+    // The wallet row's words and, with rules on, their sheet: names only,
+    // so it's quick on the main engine.
+    func easyWallet() async throws -> EasyWallet {
+        var fields: [String: Any] = [:]
+        if let mapping = easy.choice?.mapping { fields["accepted"] = mapping.fields }
+        return try await request("easyWallet", fields, wallet: true)
+    }
+
+    // Saves rules only from an answer for the wallet file as it is now.
     func turnOnEasy(_ mapping: EasyMapping, from stamp: EasyStamp) throws {
         guard stamp == easyStamp else { throw EasyFailure.changed }
         if easy.state == .locked { throw EasyFailure.locked }
@@ -2766,7 +2806,12 @@ struct BillRequest: Equatable {
                 tab = .store
                 storePath = [.answer(query)]
             }
-        case .link(.sheet):
+        case .link(.easy) where hasCards && easy.choice != nil:
+            // The rules as they are now; with Easy mode off since the
+            // widget last drew, the tap lands on the sheet below.
+            tab = .wallet
+            setWalletPath([.easyMode])
+        case .link(.sheet), .link(.easy):
             if hasCards {
                 tab = .wallet
                 setWalletPath([])

@@ -120,6 +120,7 @@ import {
   type TripPlan,
 } from '../../src/engine/trip.ts'
 import {
+  abroadRow,
   catalogCheatSheet,
   cheatSheet,
   EVERYDAY_PURCHASES,
@@ -12851,8 +12852,12 @@ export function checkCatalog(json: string, bundle?: string): string {
 
 import {
   easyModeScreen as easyScreen,
+  Mapping as EasyMappingSchema,
+  rules as easyRules,
   type EasyModeScreen,
 } from './easy-mode.ts'
+import { easyWidget as easyWidgetRows, type EasyWidget } from './easy-widget.ts'
+import { easyRulesHold } from '../../src/engine/easy-groups.ts'
 
 export type EasyRule = { purchase: string; card: string; art: CardArt }
 export type EasyLine = { label: string; value: string }
@@ -13214,6 +13219,150 @@ export function easyModeScreen(request: {
   }
 }
 
+// My wallet's Easy mode row and, with rules on, the sheet's two rules in
+// place of its rows. Rules on a card no longer held read as off here at
+// once; a wallet that fails its checks keeps Turn off but shows no rules.
+// The rest of the check against the wallet is `easyModeScreen`'s.
+export type EasyWallet = {
+  row: {
+    title: string
+    subtitle: string
+    on: boolean
+    turnOff: string | null
+    spoken: string
+  }
+  sheet: {
+    title: string
+    tag: string
+    scope: string
+    rules: EasyRule[]
+    abroad: EasyRule | null
+    full: string
+    spoken: string
+  } | null
+}
+
+const EASY_WALLET = {
+  title: 'Easy mode',
+  on: 'Easy mode · On',
+  pair: 'Carry two cards. Remember two rules.',
+  one: 'See what one card earns.',
+  none: 'See a pair without adding cards.',
+  review: (n: number) =>
+    n === 1 ? 'Review your rule' : 'Review your two rules',
+  turnOff: 'Turn off',
+  sheet: 'Cheat sheet',
+  full: 'Full cheat sheet',
+} as const
+
+export function easyWallet(request: {
+  wallet?: unknown
+  accepted?: unknown
+  today?: string
+}): EasyWallet {
+  const c = loaded()
+  const raw = request.wallet as { cards?: unknown } | null | undefined
+  const cards: unknown[] = Array.isArray(raw?.cards) ? raw.cards : []
+  const held = cards.length
+  const holding = new Set(
+    cards.map((card) => (card as { id?: unknown } | null)?.id),
+  )
+  const parsed = easyMappingOf(request.accepted)
+  const mapping =
+    parsed &&
+    easyRulesHold(c, parsed) &&
+    holding.has(parsed.defaultId) &&
+    (!parsed.exception || holding.has(parsed.exception.cardId))
+      ? parsed
+      : null
+  if (mapping === null) {
+    const subtitle =
+      held === 0
+        ? EASY_WALLET.none
+        : held === 1
+          ? EASY_WALLET.one
+          : EASY_WALLET.pair
+    return {
+      row: {
+        title: EASY_WALLET.title,
+        subtitle,
+        on: false,
+        turnOff: null,
+        spoken: `${EASY_WALLET.title}. ${subtitle}`,
+      },
+      sheet: null,
+    }
+  }
+  const ids = mapping.exception
+    ? [mapping.exception.cardId, mapping.defaultId]
+    : [mapping.defaultId]
+  const rules = easyRules(c, mapping).map((r, i) => ({
+    purchase: r.purchase,
+    card: r.cardName,
+    art: artOf(ids[i] ?? mapping.defaultId),
+  }))
+  const review = EASY_WALLET.review(rules.length)
+  const row = {
+    title: EASY_WALLET.on,
+    subtitle: review,
+    on: true,
+    turnOff: EASY_WALLET.turnOff,
+    spoken: `${EASY_WALLET.on}. ${review}`,
+  }
+  const wallet = WalletSchema.safeParse(request.wallet ?? {})
+  if (!wallet.success || walletProblems(wallet.data, c).length > 0)
+    return { row, sheet: null }
+  const today = request.today ?? localToday()
+  const { cardId, label } = abroadRow(c, wallet.data, today, today).row
+  const abroad =
+    cardId === null
+      ? null
+      : { purchase: label, card: names().shortName(cardId), art: artOf(cardId) }
+  const shown = abroad ? [...rules, abroad] : rules
+  return {
+    row,
+    sheet: {
+      title: EASY_WALLET.sheet,
+      tag: EASY_WALLET.title,
+      scope: EASY.scope,
+      rules,
+      abroad,
+      full: EASY_WALLET.full,
+      spoken: `${EASY_WALLET.sheet}, ${EASY_WALLET.title}. ${EASY.scope}. ${shown.map((r) => `${r.purchase}: ${r.card}`).join('. ')}.`,
+    },
+  }
+}
+
+function easyMappingOf(raw: unknown): EasyMapping | null {
+  const parsed = EasyMappingSchema.safeParse(raw)
+  if (!parsed.success) return null
+  const { defaultId, exception } = parsed.data
+  return exception ? { defaultId, exception } : { defaultId }
+}
+
+// Easy mode's part of one widget sheet, for the rows `labels` names,
+// through `until`. Not yet written to the widgets' file: the app's debug
+// screens and the tests draw it from fixtures.
+export type EasyWidgetField = EasyWidget<CardArt>
+
+export function easyWidget(request: {
+  accepted?: unknown
+  labels?: unknown
+  until?: unknown
+}): EasyWidgetField | null {
+  const mapping = easyMappingOf(request.accepted)
+  const labels = z.array(z.string()).safeParse(request.labels)
+  const until = IsoDate.safeParse(request.until)
+  if (!mapping || !labels.success || !until.success) return null
+  const c = loaded()
+  const { shortName } = names()
+  return easyWidgetRows(c, mapping, labels.data, until.data, (id) => ({
+    name: shortName(id),
+    short: narrowName(c, id),
+    art: artOf(id),
+  }))
+}
+
 // Each call takes one JSON request and answers with JSON.
 const call =
   (f: (request: never) => unknown) =>
@@ -13313,6 +13462,8 @@ const engine = {
   scoreScratch: call(scoreScratch),
   walletScore: call(walletScore),
   easyModeScreen: call(easyModeScreen),
+  easyWallet: call(easyWallet),
+  easyWidget: call(easyWidget),
 }
 
 ;(globalThis as { earnrate?: typeof engine }).earnrate = engine

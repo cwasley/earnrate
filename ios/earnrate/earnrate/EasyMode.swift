@@ -57,6 +57,31 @@ nonisolated struct EasyDetails: Decodable, Hashable {
     let notes: [String]
 }
 
+// My wallet's Easy mode row and, with rules on, the sheet that shows them
+// (the engine's `easyWallet`).
+nonisolated struct EasyWallet: Decodable, Hashable {
+    struct Row: Decodable, Hashable {
+        let title: String
+        let subtitle: String
+        let on: Bool
+        let turnOff: String?
+        let spoken: String
+    }
+
+    struct Sheet: Decodable, Hashable {
+        let title: String
+        let tag: String
+        let scope: String
+        let rules: [EasyRule]
+        let abroad: EasyRule?
+        let full: String
+        let spoken: String
+    }
+
+    let row: Row
+    let sheet: Sheet?
+}
+
 // What the engine's `easyModeScreen` returns once the search is done: the
 // rules for the saved cards, a preview across every card when none are
 // saved, or why there's no estimate.
@@ -121,9 +146,12 @@ nonisolated enum EasyModeText: Decodable, Hashable {
 }
 
 // What an answer was worked out from. A result whose stamp no longer
-// matches is thrown away, and a Turn on from it is refused.
+// matches is thrown away, and a Turn on from it is refused. The wallet's
+// bytes count, not only its revision: a save lands before the revision
+// moves.
 nonisolated struct EasyStamp: Equatable {
     let wallet: Int
+    let walletFile: Data?
     let spending: Int
     let data: String
     let day: String
