@@ -414,7 +414,8 @@ struct PurchaseView: View {
 
 // One purchase with Easy mode on: the purchase and its card, no rate. A
 // name that can't fit whole gives way to its short name, then to the
-// prompt, never a cut one. Card names are hidden while redacted.
+// prompt, never a cut one. Card names are hidden while redacted. Fixed
+// alternatives only (see WordFitName).
 private struct EasyPurchaseView: View {
     let pick: WidgetSnapshot.EasyPick
     let family: WidgetFamily
@@ -454,9 +455,7 @@ private struct EasyPurchaseView: View {
         case .prompt(let prompt):
             if family == .accessoryInline {
                 ViewThatFits(in: .horizontal) {
-                    if let inline = prompt.inline {
-                        Text(inline).fixedSize(horizontal: true, vertical: false)
-                    }
+                    Text(prompt.inline ?? prompt.short).fixedSize(horizontal: true, vertical: false)
                     Text(prompt.short)
                 }
             } else {

@@ -375,7 +375,8 @@ private struct WidgetsMock: View {
 }
 
 // `-EarnrateOpen widgets:easy`: the purchase widget with Easy mode on, in
-// both sizes, for a purchase on each rule and two that show the prompt.
+// both sizes, for a purchase on each rule and two that show the prompt,
+// inline too.
 private struct EasyWidgetsMock: View {
     let snapshot: WidgetSnapshot
 
@@ -406,6 +407,8 @@ private struct EasyWidgetsMock: View {
                         }
                     }
                 }
+                PurchaseView(row: sheet?.row(for: labels[2]), easy: sheet?.easyPick(for: labels[2], on: day), family: .accessoryInline)
+                    .font(.subheadline.weight(.semibold))
                 Spacer()
             }
             .foregroundStyle(.white.opacity(0.92))

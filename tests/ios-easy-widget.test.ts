@@ -168,3 +168,31 @@ test('every Easy screen the smoke run opens is one the app routes', () => {
   expect(SCREENS.some((s) => s.open === 'widgets:easy')).toBe(true)
   expect(app).toContain('case "widgets" where screenshotDetail == "easy"')
 })
+
+test('the Easy widget fits fixed lines and the smoke fixture draws the inline prompt', () => {
+  const swift = (file: string) =>
+    readFileSync(new URL(`../ios/earnrate/${file}`, import.meta.url), 'utf8')
+  const view = /struct EasyPurchaseView[\s\S]*?\n\}\n/.exec(
+    swift('Shared/SheetViews.swift'),
+  )?.[0]
+  if (!view) throw new Error('No EasyPurchaseView in SheetViews.swift')
+  const fits = [
+    ...view.matchAll(
+      /ViewThatFits\(in: \.horizontal\) \{\n([\s\S]*?)\n\s*\}\n/g,
+    ),
+  ]
+  expect(fits.length).toBeGreaterThan(0)
+  for (const [, children] of fits)
+    expect(children).not.toMatch(/^\s*(if|ForEach|switch)\b/m)
+  const inline =
+    /case \.prompt\(let prompt\):[\s\S]*?ViewThatFits[^{]*\{\n([\s\S]*?)\n\s*\}\n/.exec(
+      view,
+    )?.[1]
+  expect(inline?.trim().split('\n').at(-1)?.trim()).toBe('Text(prompt.short)')
+  const mock = /struct EasyWidgetsMock[\s\S]*?\n\}\n/.exec(
+    swift('earnrate/EarnrateApp.swift'),
+  )?.[0]
+  expect(mock).toMatch(
+    /PurchaseView\(row: sheet\?\.row\(for: labels\[2\]\), easy: sheet\?\.easyPick\(for: labels\[2\], on: day\), family: \.accessoryInline\)/,
+  )
+})
