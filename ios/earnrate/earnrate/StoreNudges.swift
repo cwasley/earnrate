@@ -584,8 +584,10 @@ nonisolated struct NudgeWatchRows: Decodable {
     }
 
     // A visit's end: the store shown there, if any, stops showing. Never
-    // relied on: a stop also ends with its time or the next store.
+    // relied on: a stop also ends with its time or the next store. Like an
+    // arrival, it checks the trip first.
     private func left(_ location: CLLocation, on date: Date) async {
+        guard accepting() else { return }
         let reach = (AppModel.shared.home?.nudges.auto.visit).map { CLLocationDistance($0) } ?? Self.visitNear
         let near = places.filter { $0.location.distance(from: location) <= reach }.map(\.id)
         guard !near.isEmpty else { return }
@@ -841,6 +843,7 @@ nonisolated struct NudgeWatchRows: Decodable {
     private func arrived(_ event: CLMonitor.Event) async {
         guard let place = places.first(where: { $0.id == event.identifier }) else { return }
         if event.state == .unsatisfied {
+            guard accepting() else { return }
             gather.leave(place.id, on: event.date, epoch: epoch)
             await serially { ShoppingSession.shared.left(place.id, on: event.date) }
             return

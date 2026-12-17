@@ -315,6 +315,13 @@ enum ShoppingChecks {
         _ = session.start(foreground: true)
         fake.states["trip-2"] = .dismissed
         check(!accepts() && !session.running, "a callback after a dismissal was taken")
+
+        // An exit is the first callback after the hour.
+        _ = session.start(foreground: true)
+        clock.advance(3600)
+        session.left("a", on: clock.now)
+        await session.settled()
+        check(!session.running && fake.ended.last == "trip-3", "an exit after the hour didn't end the trip")
     }
 
     private static func place(_ id: String) -> WatchedPlace {

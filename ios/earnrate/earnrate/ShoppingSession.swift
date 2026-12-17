@@ -229,9 +229,10 @@ final class SystemShoppingActivities: ShoppingActivities {
     }
 
     // The phone left a place: its store stops showing. An exit from before
-    // the store's arrival belongs to an earlier visit.
+    // the store's arrival belongs to an earlier visit. A trip found over
+    // ends here, as at an arrival.
     func left(_ place: String, on date: Date) {
-        guard let stop, stop.place == place, date >= stop.arrived else { return }
+        guard reconcile(), let stop, stop.place == place, date >= stop.arrived else { return }
         retire()
     }
 
