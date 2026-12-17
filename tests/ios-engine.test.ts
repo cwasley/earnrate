@@ -2315,7 +2315,7 @@ describe('phase 2: widgets, Siri, Spotlight and reminders', () => {
     const none = walletWith(['citi-double-cash'])
     expect(walletHome({ wallet: none, today }).reminderOffer).toBeNull()
     expect(walletSettings({ wallet: none }).reminders.label).toBe(
-      'Before deadlines',
+      'Deadlines and credit setup',
     )
   })
 })
@@ -2874,7 +2874,7 @@ describe('reminders day by day, as the phone keeps them', () => {
 
   test('the settings footer is true of activations before a quarter and by a deadline', () => {
     expect(walletSettings({ wallet: four }).reminders.footer).toBe(
-      "earnrate reminds you a few days before you need to activate a bonus, choose categories at your bank or use a credit, two weeks before a welcome bonus's spending deadline, and a month before a card's annual fee.",
+      "earnrate reminds you a few days before you need to activate a bonus, choose categories at your bank or use a credit, two weeks before a welcome bonus's spending deadline, and a month before a card's annual fee. After you add a card, it checks the next morning that its credits are set up, and once a year for yearly ones you haven't answered.",
     )
   })
 

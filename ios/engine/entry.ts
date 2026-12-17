@@ -11658,10 +11658,10 @@ const NOTIFY_SETTINGS = {
 }
 
 const REMINDER_SETTING = {
-  label: 'Before deadlines',
+  label: 'Deadlines and credit setup',
   short: 'Activations, credits, bonuses and fees',
   footer:
-    "earnrate reminds you a few days before you need to activate a bonus, choose categories at your bank or use a credit, two weeks before a welcome bonus's spending deadline, and a month before a card's annual fee.",
+    "earnrate reminds you a few days before you need to activate a bonus, choose categories at your bank or use a credit, two weeks before a welcome bonus's spending deadline, and a month before a card's annual fee. After you add a card, it checks the next morning that its credits are set up, and once a year for yearly ones you haven't answered.",
   denied: 'Notifications for earnrate are off in the Settings app.',
   openSettings: 'Open Settings',
 }

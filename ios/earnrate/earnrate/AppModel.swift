@@ -172,6 +172,7 @@ struct BillRequest: Equatable {
         case changes // What changed on the saved cards
         case todo // several reminders at once: My wallet's to-do
         case trip // the trip reminder: the trip page
+        case dayOne(String) // a card's setup review: its Day one, or My wallet once it's gone
     }
 
     private(set) var phase: Phase = .loading
@@ -2447,9 +2448,10 @@ struct BillRequest: Equatable {
     // the ones Day one's setup review is for.
     @discardableResult
     func add(_ id: String, fromPicker: Bool = false) async -> String? {
-        let error = await change("addCard", ["id": id])
-        if error == nil, fromPicker, let added = heldAdded()[id] { dayOne.record(id, added: added) }
-        return error
+        await change("addCard", ["id": id]) { [unowned self] after in
+            guard fromPicker, let added = Self.addedDays(after)[id] else { return }
+            dayOne.record(id, added: added)
+        }
     }
 
     @discardableResult
@@ -2460,8 +2462,10 @@ struct BillRequest: Equatable {
     }
 
     // Each held card's `added` day, from the wallet file as saved.
-    private func heldAdded() -> [String: String] {
-        guard let data = wallet.load(),
+    private func heldAdded() -> [String: String] { Self.addedDays(wallet.load()) }
+
+    private static func addedDays(_ data: Data?) -> [String: String] {
+        guard let data,
               let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let cards = object["cards"] as? [[String: Any]]
         else { return [:] }
@@ -2494,11 +2498,14 @@ struct BillRequest: Equatable {
         await change("editPastCards", ["edit": edit])
     }
 
-    private func change(_ name: String, _ fields: [String: Any], replaces: Bool = false) async -> String? {
-        await refusal(name, fields, replaces: replaces)?.error
+    // `saved` sees the wallet as written, before anything is worked out again.
+    private func change(_ name: String, _ fields: [String: Any], replaces: Bool = false,
+                        saved: ((Data?) -> Void)? = nil) async -> String? {
+        await refusal(name, fields, replaces: replaces, saved: saved)?.error
     }
 
-    private func refusal(_ name: String, _ fields: [String: Any], replaces: Bool = false) async -> OfferSaveRefusal? {
+    private func refusal(_ name: String, _ fields: [String: Any], replaces: Bool = false,
+                         saved: ((Data?) -> Void)? = nil) async -> OfferSaveRefusal? {
         let failed = { (error: String) in OfferSaveRefusal(error: error, confirm: false) }
         do {
             return try await purchases.access { before in
@@ -2513,6 +2520,7 @@ struct BillRequest: Equatable {
                 }
                 let after = try Self.resultWallet(result)
                 let published = try await purchases.saveEdit(after, over: before, engine: purchaseEngine(), replaces: replaces)
+                saved?(after)
                 if published { return nil }
                 walletCopyChanged()
                 try await refreshWallet()
@@ -2980,6 +2988,9 @@ struct BillRequest: Equatable {
         case .trip:
             tab = .wallet
             setWalletPath([.travel])
+        case .dayOne(let id):
+            tab = .wallet
+            setWalletPath(walletCards.contains { $0.id == id } ? [.dayOne(id, preview: false)] : [])
         case .watched(let id):
             guard let place = StoreNudges.shared.places.first(where: { $0.id == id }) else { return }
             let picked = place.kind != nil && PlaceKinds.shared.kind(name: place.name, mapID: nil, at: place.location) == place.kind
