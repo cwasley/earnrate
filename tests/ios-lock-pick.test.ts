@@ -125,6 +125,32 @@ test('a cap names the spending left only from usage recorded for this period', (
   ).toEqual(['Citi Double Cash', '2% cash back', null])
 })
 
+test('a rate the issuer gives the top category says so beside its cap', () => {
+  const wallet = {
+    cards: [
+      {
+        id: 'citi-custom-cash',
+        chosen: {
+          period: '2026-12',
+          picks: { 'top-category': ['grocery-stores'] },
+        },
+        cap_usage: { 'top-category': { period: '2026-12', spent: 300 } },
+      },
+      { id: 'citi-double-cash' },
+    ],
+  }
+  const line = '5% cash back on the category you spend the most in each month'
+  expect(shown('Whole Foods Market', wallet)).toEqual([
+    'Citi Custom Cash',
+    line,
+    '$200 more spending earns this rate this month.',
+  ])
+  expect(
+    answer({ query: 'Whole Foods Market', wallet, today: TODAY, whole: true })
+      .pick?.reason,
+  ).toBe(line)
+})
+
 test('a shared cap counts what every rule on it spent', () => {
   const wallet = {
     cards: [

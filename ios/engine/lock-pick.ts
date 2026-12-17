@@ -5,6 +5,7 @@
 import { EPSILON } from '../../src/engine/compare.ts'
 import { evaluateCard, purchaseContext } from '../../src/engine/evaluate.ts'
 import { periodKey } from '../../src/engine/periods.ts'
+import { shortReason } from '../../src/engine/short-reason.ts'
 import {
   CAP_PERIODS,
   creditCalled,
@@ -227,6 +228,12 @@ export function lockPickFor(input: {
     .filter((d) => d !== undefined)
     .sort()
   const tracked = cap !== null && held.cap_usage[cap.key]?.period === cap.period
+  // The issuer, not the person, decides which category earns it.
+  const automatic =
+    rule?.match.choice !== undefined &&
+    card.choices.find((c) => c.id === rule.match.choice)?.automatic === true
+  if (automatic && Math.abs(rule.rate - winner.rate) > EPSILON)
+    return withheld('disagrees')
   const limit = cap
     ? tracked
       ? `${money(cap.remaining)} more spending earns this rate ${CREDIT_THIS_PERIOD[cap.cap.period]}.`
@@ -238,7 +245,9 @@ export function lockPickFor(input: {
     store: merchant.resolvedName,
     cardId: card.id,
     name,
-    line: earnText(catalog, winner.rate, winner.currency),
+    line: automatic
+      ? shortReason(catalog, card, winner, day)
+      : earnText(catalog, winner.rate, winner.currency),
     limit,
     keys: {
       ...base,
