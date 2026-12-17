@@ -9,8 +9,8 @@ export const CACHE = path.join(ROOT, '.check-fast')
 export const bin = (name: string) =>
   path.join(ROOT, 'node_modules', '.bin', name)
 
-export const TSC_PROJECTS = ['.', 'site', 'remote', 'monitor', 'pass']
-export const tsBuildInfo = (project: string) =>
+const TSC_PROJECTS = ['.', 'site', 'remote', 'monitor', 'pass']
+const tsBuildInfo = (project: string) =>
   path.join(CACHE, `${project === '.' ? 'root' : project}.tsbuildinfo`)
 
 export const tscSteps = (): Step[] =>
