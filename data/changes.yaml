@@ -36,6 +36,16 @@
           verizon-visa-card,
         ]
       summary: A tracked welcome bonus whose bank gives the window in days (90, or 60 for REI Co-op and Target Circle) now ends that many days after opening instead of a whole number of months, which could be up to three days off, and the offer's terms say the days.
+    - cause: correction
+      cards: [capital-one-savor]
+      field: rules.entertainment.exclude
+      was: null
+      now:
+        {
+          merchants: [stubhub, seatgeek, vivid-seats, eventbrite, ticketmaster],
+        }
+      summary: Capital One Savor earns 1%, not 3%, on tickets from StubHub, SeatGeek, Vivid Seats, Eventbrite and Ticketmaster, since Capital One pays 1% on entertainment bought through a third-party site.
+      source: https://disclosures.capitalone.com/disclosure.43007.en-US.html
 
 - version: '2026.12.16.2'
   date: 2026-12-16
