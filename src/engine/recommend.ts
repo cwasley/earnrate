@@ -3,7 +3,10 @@ import {
   type AssessedRecommendation,
   type Alternative,
 } from './settled.ts'
-import { checkoutChannel } from './checkout-channel.ts'
+import {
+  checkoutChannel,
+  PAYPAL_ONLINE_ASSUMPTION,
+} from './checkout-channel.ts'
 import type { Exploration, ExploreEntry } from './explore.ts'
 import { supportingQuote } from './quotes.ts'
 import {
@@ -1537,9 +1540,7 @@ function assumptionsFor(
   if (online !== null) {
     assumptions.push(online)
   } else if (merchant.channel === null && purchase.payment === 'paypal') {
-    assumptions.push(
-      'Assumes an online purchase, since PayPal checkout is online.',
-    )
+    assumptions.push(PAYPAL_ONLINE_ASSUMPTION)
   }
   if (
     online === null &&
@@ -2487,6 +2488,7 @@ export function recommend(
         wallet.valuations,
         options.savedValues,
       ),
+      ...(checkout.assumption ? [checkout.assumption] : []),
       ...(siteCredit ? [siteCredit.assumption] : []),
       ...(taxFee ? [taxFee.assumption] : []),
     ],

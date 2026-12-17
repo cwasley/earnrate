@@ -710,6 +710,7 @@ export function exploreCards(
         ifPaid,
         ifLarger,
       ),
+      ...(checkout.assumption ? [checkout.assumption] : []),
       ...siteCreditAssumptions(catalog, open, query.date, purchase.country),
       ...(taxFee ? [taxFee.assumption] : []),
     ],
