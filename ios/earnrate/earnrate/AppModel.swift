@@ -21,18 +21,23 @@ enum AppTab: Hashable {
     private(set) var base: Int
     private(set) var pending = false
     private(set) var pendingKeys: Set<String> = []
+    // The amounts as last saved: a row set back to its saved value is no
+    // longer pending, so a retry can't write it over a newer restore.
+    private var saved: [String: Double]
     var saveFailed = false
     @ObservationIgnored var debounce: Task<Void, Never>?
 
     init(_ amounts: [String: Double], base: Int) {
         self.amounts = amounts
         self.base = base
+        saved = amounts
     }
 
     func edit(_ next: [String: Double], reset: Bool = false) {
         let keys = Set(amounts.keys).union(next.keys)
         let changed = keys.filter { amounts[$0] != next[$0] }
         pendingKeys.formUnion(changed)
+        pendingKeys = pendingKeys.filter { next[$0] != saved[$0] }
         editedKeys.formUnion(changed)
         if reset { editedKeys.removeAll() }
         amounts = next
@@ -53,6 +58,7 @@ enum AppTab: Hashable {
                 let current = try persist()
                 debounce?.cancel()
                 amounts = values
+                saved = values
                 base = current
                 pendingKeys.removeAll()
                 editedKeys.subtract(retained)
@@ -1676,11 +1682,7 @@ struct BillRequest: Equatable {
     func spendingScreen(_ draft: SpendingDraft) async throws -> MySpending {
         do {
             return try await reviewSpending(draft)
-        } catch SpendFailure.conflict {
-            throw SpendFailure.conflict
-        } catch is CancellationError {
-            throw CancellationError()
-        } catch {
+        } catch let failure as SpendFailure where failure != .conflict {
             return try await request("mySpending", ["spending": draft.amounts])
         }
     }

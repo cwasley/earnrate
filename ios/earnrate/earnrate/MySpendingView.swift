@@ -41,8 +41,8 @@ struct MySpendingView: View {
                     SpendingTotal(screen: s)
                 }
                 .surfaceRows()
-                if s.preview == nil {
-                    Label(model.home?.failed.readOnly ?? "", systemImage: "lock")
+                if s.preview == nil, let readOnly = model.home?.failed.readOnly {
+                    Label(readOnly, systemImage: "lock")
                 }
                 if let p = preview {
                     suggestions(p)
