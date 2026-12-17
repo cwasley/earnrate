@@ -153,6 +153,20 @@ test('smoke launches clear the previous partner even with an empty wallet', () =
   }
 })
 
+test('each managed launch starts with Easy mode off', () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'ios-sim-easy-'))
+  const file = path.join(dir, 'easy-mode.json')
+  try {
+    writeFileSync(file, 'kept')
+    writeWallet(dir, null, false)
+    expect(existsSync(file)).toBe(true)
+    writeWallet(dir, null, true)
+    expect(existsSync(file)).toBe(false)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
 test('empty-wallet screens open without the welcome over them', () => {
   const app = readFileSync(
     new URL('../ios/earnrate/earnrate/AppModel.swift', import.meta.url),

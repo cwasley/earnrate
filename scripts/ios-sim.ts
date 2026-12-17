@@ -753,20 +753,22 @@ const dataPaths = new Map<string, string>()
 async function putWallet(
   udid: string,
   w: Wallet | null,
-  resetPartner: boolean,
+  resetKept: boolean,
 ): Promise<void> {
   const data = dataPaths.get(udid) ?? (await container(udid, 'data'))
   if (!data) throw new Error('earnrate is not installed on this simulator.')
   dataPaths.set(udid, data)
-  writeWallet(path.join(data, 'Library/Application Support'), w, resetPartner)
+  writeWallet(path.join(data, 'Library/Application Support'), w, resetKept)
 }
 
 export function writeWallet(
   support: string,
   w: Wallet | null,
-  resetPartner: boolean,
+  resetKept: boolean,
 ): void {
-  if (resetPartner) rmSync(path.join(support, 'partner.json'), { force: true })
+  if (resetKept)
+    for (const kept of ['partner.json', 'easy-mode.json'])
+      rmSync(path.join(support, kept), { force: true })
   const file = path.join(support, 'wallet.json')
   if (w === null) {
     rmSync(file, { force: true })
@@ -788,9 +790,9 @@ export async function open(
   screen: string | null,
   w?: Wallet | null,
   args: string[] = [],
-  resetPartner = false,
+  resetKept = false,
 ): Promise<Opened> {
-  if (w !== undefined) await putWallet(udid, w, resetPartner)
+  if (w !== undefined) await putWallet(udid, w, resetKept)
   try {
     const out = await simctl(
       [
