@@ -171,11 +171,18 @@ struct WhoPaysView: View {
 
     private func sideRow(_ label: String, value: String?) -> some View {
         HStack {
-            Text(label).foregroundStyle(Color.primary)
-            Spacer(minLength: 8)
-            if let value {
-                Text(value).foregroundStyle(Color.inkSecondary)
+            ViewThatFits(in: .horizontal) {
+                HStack {
+                    Text(label).foregroundStyle(Color.primary).fixedSize()
+                    Spacer(minLength: 8)
+                    if let value { Text(value).foregroundStyle(Color.inkSecondary).fixedSize() }
+                }
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(label).foregroundStyle(Color.primary)
+                    if let value { Text(value).foregroundStyle(Color.inkSecondary) }
+                }
             }
+            Spacer(minLength: 0)
             RowChevron()
         }
         .contentShape(Rectangle())

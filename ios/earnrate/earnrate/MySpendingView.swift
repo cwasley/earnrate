@@ -255,6 +255,7 @@ private struct SuggestionRow: View {
     private var button: some View {
         Button(suggestion.action, action: use)
             .font(.subheadline.weight(.semibold))
+            .fixedSize()
             .buttonStyle(.borderless)
             .padding(.horizontal, 12)
             .frame(minHeight: 44)
