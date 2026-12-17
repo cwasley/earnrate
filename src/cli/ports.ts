@@ -8,7 +8,7 @@ import {
   searchPorts,
   type PortByPort,
 } from '../engine/ports.ts'
-import { pct } from '../engine/text.ts'
+import { listed, pct } from '../engine/text.ts'
 import { cardList, dateProblem, optionErrorText } from './args.ts'
 import {
   cardsToUse,
@@ -140,8 +140,15 @@ export function formatPorts(plan: PortByPort): string {
     lines.push(
       `Keep for home: ${plan.keepForHome.map((c) => (c.foreignFee === null ? c.name : `${c.name} (${pct(c.foreignFee)} foreign fee)`)).join(', ')}.`,
     )
-  const first = plan.everyPort ?? plan.stops[0]?.card ?? null
-  for (const a of new Set([...(first?.assumptions ?? []), ...plan.assumptions]))
-    lines.push(a)
+  // An assumption only some stops' cards make names those stops.
+  const carded = plan.stops.filter((s) => s.card !== null)
+  const where = new Map<string, Set<string>>()
+  for (const stop of carded)
+    for (const a of stop.card?.assumptions ?? [])
+      where.set(a, (where.get(a) ?? new Set()).add(stop.name))
+  const all = new Set(carded.map((s) => s.name)).size
+  for (const [a, names] of where)
+    lines.push(names.size === all ? a : `${listed([...names])}: ${a}`)
+  for (const a of plan.assumptions) if (!where.has(a)) lines.push(a)
   return `${lines.join('\n').trimEnd()}\n`
 }

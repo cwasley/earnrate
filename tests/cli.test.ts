@@ -988,6 +988,20 @@ describe('cruises', () => {
     )
   })
 
+  test("ports names a later stop's own assumptions", async () => {
+    const { stdout } = await cli([
+      'ports',
+      'juneau',
+      'cozumel',
+      '--cards',
+      'citi-double-cash,citi-costco-anywhere-visa',
+    ])
+    expect(stdout).toContain('\nRanks everyday purchases.\n')
+    expect(stdout).toContain(
+      '\nCozumel: Treats this as a purchase outside the U.S.: each card is ranked after its foreign transaction fee.\n',
+    )
+  })
+
   test('--port in a U.S. territory says a foreign fee only may apply', async () => {
     const { stdout } = await cli([
       'shore excursion',
