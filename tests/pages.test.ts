@@ -1522,10 +1522,11 @@ describe('the built static pages', () => {
     )
   })
 
-  test("a comparison's answer follows the points switch: each sentence agrees with its tiles", () => {
+  test("a comparison's one headline agrees with the tiles at each point value", () => {
     const dollars = (s: string) =>
       (s.startsWith('Costs ') ? -1 : 1) *
       Number(s.replace(/^Costs /, '').replace(/[$,]/g, ''))
+    const re = (t: string) => t.replace(/[.+()$]/g, '\\$&')
     let checked = 0
     let flipped = 0
     for (const file of htmlFiles(path.join(out, 'compare'))) {
@@ -1544,36 +1545,53 @@ describe('the built static pages', () => {
         net: dollars(m[3] ?? ''),
       }))
       const toggle = html.includes('name="rank-value"')
-      expect(answers.length, file).toBe(toggle ? 2 : 1)
-      expect(tiles.length, file).toBe(answers.length * 2)
+      expect(answers.length, file).toBe(1)
+      expect(tiles.length, file).toBe(toggle ? 4 : 2)
+      const [answer = ''] = answers
+      const [lead = '', transfer] = toggle
+        ? answer.split(/; if you transfer \([\d.]+¢\), /)
+        : [answer]
       const winners: string[] = []
-      answers.forEach((answer, i) => {
+      ;[lead, transfer].forEach((part, i) => {
+        if (part === undefined) return
         const [x, y] = tiles.slice(i * 2, i * 2 + 2)
         if (!x || !y) throw new Error(file)
         const gap = x.net - y.net
         if (gap === 0) {
-          expect(answer, file).toMatch(
-            new RegExp(
-              `, the ${x.name.replace(/[.+()]/g, '\\$&')} and the ${y.name.replace(/[.+()]/g, '\\$&')} come out even\\.$`,
-            ),
+          expect(part, file).toMatch(
+            i === 0
+              ? new RegExp(
+                  `, the ${re(x.name)} and the ${re(y.name)} come out even`,
+                )
+              : /^they come out even\.$/,
           )
           expect(x.ahead || y.ahead, file).toBe(false)
+          winners.push('')
           return
         }
         const win = gap > 0 ? x : y
         winners.push(win.name)
         expect(win.ahead, file).toBe(true)
-        expect(answer, file).toContain(
-          `<strong>${win.name}</strong> nets ${wholeDollars(Math.abs(gap))} a year more.`,
-        )
-        if (i === 1) expect(answer, file).toMatch(/, with points at [\d.]+¢, /)
+        if (i === 0)
+          expect(part, file).toContain(
+            `<strong>${win.name}</strong> nets ${wholeDollars(Math.abs(gap))} a year more`,
+          )
+        else
+          expect(part, file).toMatch(
+            new RegExp(
+              `^(the <strong>${re(win.name)}</strong> nets )?${re(wholeDollars(Math.abs(gap)))} more\\.$`,
+            ),
+          )
       })
       if (toggle) {
         checked++
-        if (winners.length === 2 && winners[0] !== winners[1]) flipped++
-        expect(html, file).toMatch(
-          /<div class="rank-view" data-view="default"><p class="answer">[\s\S]*?<\/p><\/div><div class="rank-view" data-view="transfer"><p class="answer">/,
+        expect(lead, file).toMatch(
+          / (with points at [\d.]+¢|at earnrate's point values)$/,
         )
+        if (winners[0] !== winners[1]) {
+          flipped++
+          expect(transfer, file).toMatch(/^(the <strong>|they come out even)/)
+        }
       }
     }
     expect(checked).toBeGreaterThan(0)

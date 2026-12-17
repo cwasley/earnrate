@@ -2322,14 +2322,11 @@ function compareAnswer(c: Comparison): string {
   const gap = Math.round(x.sim.net) - Math.round(y.sim.net)
   const n = (s: typeof x) => esc(shortName(s.card.id))
   // The verdict from the same figures as the tiles under it.
-  const sentence = (nets: [number, number], at: string) => {
-    const g = Math.round(nets[0]) - Math.round(nets[1])
-    const win = g >= 0 ? x : y
-    return g === 0
-      ? `At typical U.S. spending${at}, the ${n(x)} and the ${n(y)} come out even.`
-      : `At typical U.S. spending${at}, the <strong>${n(win)}</strong> nets ${wholeDollars(Math.abs(g))} a year more.`
-  }
-  const lead = sentence([x.sim.net, y.sim.net], '')
+  const verdict = (at: string) =>
+    gap === 0
+      ? `the ${n(x)} and the ${n(y)} come out even${at}`
+      : `the <strong>${n(gap > 0 ? x : y)}</strong> nets ${wholeDollars(Math.abs(gap))} a year more${at}`
+  const lead = `At typical U.S. spending, ${verdict('')}.`
   const tiles = (nets: [number, number]) => {
     const g = Math.round(nets[0]) - Math.round(nets[1])
     const costs = nets.some((v) => Math.round(v) < 0)
@@ -2364,12 +2361,21 @@ function compareAnswer(c: Comparison): string {
     defaults.length === 1
       ? `Points at ${num(defaults[0] ?? 1)}¢`
       : "Points at earnrate's defaults"
-  // Both sentences are in the page; the switch shows the one for its view.
-  const transferLead = sentence(
-    [t.a.net, t.b.net],
-    `, with points at ${num(t.cents)}¢`,
-  )
-  return `<div class="ranks"><div class="rank-view" data-view="default"><p class="answer">${lead}</p></div><div class="rank-view" data-view="transfer"><p class="answer">${transferLead}</p></div><div class="seg" role="radiogroup" aria-label="Count points at">${option('default', defaultLabel, true)}${option('transfer', `If you transfer (${num(t.cents)}¢)`, false)}</div><div class="rank-view" data-view="default">${atDefault}</div><div class="rank-view" data-view="transfer">${tiles([t.a.net, t.b.net])}<p class="muted">${esc(transferWords(c))}</p></div></div>`
+  // One headline with both point values; the switch moves only the tiles.
+  const at =
+    defaults.length === 1
+      ? ` with points at ${num(defaults[0] ?? 1)}¢`
+      : " at earnrate's point values"
+  const tg = Math.round(t.a.net) - Math.round(t.b.net)
+  const transferWin = tg >= 0 ? x : y
+  const transferClause =
+    tg === 0
+      ? 'they come out even'
+      : flips || gap === 0
+        ? `the <strong>${n(transferWin)}</strong> nets ${wholeDollars(Math.abs(tg))} more`
+        : `${wholeDollars(Math.abs(tg))} more`
+  const headline = `At typical U.S. spending, ${verdict(at)}; if you transfer (${num(t.cents)}¢), ${transferClause}.`
+  return `<p class="answer">${headline}</p><div class="ranks"><div class="seg" role="radiogroup" aria-label="Count points at">${option('default', defaultLabel, true)}${option('transfer', `If you transfer (${num(t.cents)}¢)`, false)}</div><div class="rank-view" data-view="default">${atDefault}</div><div class="rank-view" data-view="transfer">${tiles([t.a.net, t.b.net])}<p class="muted">${esc(transferWords(c))}</p></div></div>`
 }
 
 // "Points at 1¢ each, earnrate's default." Empty when both earn cash back.
