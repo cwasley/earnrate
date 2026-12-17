@@ -27,9 +27,11 @@ enum SpendStoreChecks {
         precondition(excluded == true)
         let expected: FileProtectionType = file == .waiting ? .completeUntilFirstUserAuthentication : .complete
         precondition(file.protection == expected)
+        precondition(file.holds(file == .waiting ? .completeUntilFirstUserAuthentication : .complete))
+        precondition(!file.holds(file == .waiting ? .complete : .completeUntilFirstUserAuthentication) && !file.holds(nil))
         #if !targetEnvironment(simulator)
         let attributes = try url.resourceValues(forKeys: [.fileProtectionKey])
-        precondition(attributes.fileProtection?.rawValue == expected.rawValue)
+        precondition(file.holds(attributes.fileProtection))
         #endif
     }
 
