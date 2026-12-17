@@ -53,7 +53,7 @@ struct MySpendingView: View {
                     }
                     .surfaceRows()
                 }
-                if s.preview != nil, let draft, draft.saveFailed {
+                if s.preview != nil, let draft, draft.pending, draft.saveFailed {
                     Section {
                         Button(model.home?.failed.retry ?? "") { self.draft = model.retrySpending(draft) }
                     } header: {
@@ -217,6 +217,7 @@ struct MySpendingView: View {
             }
         } catch is CancellationError {
         } catch {
+            actionFailure = model.home?.failed.suggestion
             await load()
         }
     }

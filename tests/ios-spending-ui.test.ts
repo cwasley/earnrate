@@ -11,11 +11,13 @@ test('Replace submits the dialog preview and reloads a rejected revision', () =>
   )
   expect(editor).toMatch(/case \.review:\s+expanded = true\s+await load\(\)/)
 })
+
 test('retry overlays pending changes including removed keys on restored amounts', () => {
   expect(swift('AppModel')).toContain(
     'for key in draft.pendingKeys { amounts[key] = draft.amounts[key] }',
   )
 })
+
 test('Who pays leaves typed amounts intact until the chip overrides or clears them', () => {
   const request = swift('AppModel')
     .split('func whoPays(query:')[1]!
@@ -24,6 +26,7 @@ test('Who pays leaves typed amounts intact until the chip overrides or clears th
   expect(request).toContain('if let amount { fields["amount"] = amount }')
   expect(swift('WhoPaysView')).toContain('amount: $amount')
 })
+
 test('Every card shows booking and payment terms alongside warnings', () => {
   const result = swift('WhoPaysResult')
   for (const field of [
@@ -35,20 +38,28 @@ test('Every card shows booking and payment terms alongside warnings', () => {
     expect(result).toContain(field)
   }
 })
+
 test('annual worth only includes spending lines from its own revision', () => {
   const wallet = swift('WalletTab')
   expect(wallet).toContain('let at = model.spendingRevision')
   expect(wallet).toContain('worthRevision == model.spendingRevision')
   expect(wallet).toContain('basisRevision == worthRevision')
 })
+
 test('an unavailable log leaves spending visible with edits and reset disabled', () => {
   expect(editor).toContain('if s.preview == nil')
   expect(editor).toContain('.disabled(s.preview == nil)')
   expect(editor).toContain('if s.preview != nil { manage(s) }')
 })
-test('a clear error appears above the loaded editor until the next attempt', () => {
+
+test('a clear error alerts even while the editor is loaded', () => {
   expect(editor).toContain('.alert(actionFailure ?? ""')
   expect(editor).toMatch(
     /clearLoggedTotals\(\)\s+\} catch \{\s+actionFailure = .*clear/,
   )
+})
+
+test('a failed suggestion points back to Use and only pending edits offer retry', () => {
+  expect(editor).toContain('draft.pending, draft.saveFailed')
+  expect(editor).toContain('actionFailure = model.home?.failed.suggestion')
 })

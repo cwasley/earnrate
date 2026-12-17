@@ -53,6 +53,8 @@ struct Home: Decodable {
         let about: String
         let changes: String
         let spending: String
+        let suggestion: String
+        let clear: String
         let readOnly: String
     }
 
