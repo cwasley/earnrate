@@ -22,6 +22,7 @@ import {
   lowerFirst,
   money,
   nearDate,
+  roundCents,
   setUpStep,
   shortDate,
   wholeDollars,
@@ -746,6 +747,8 @@ export function dayOneOffer<L>(
   const { status, forecast } = plan
   const spend = status.spend
   const deadline = status.deadline
+  const reached = (projected: number) =>
+    money(roundCents(status.spent + projected))
   const scenarios: OfferScenario[] =
     forecast && spend !== null
       ? [
@@ -753,11 +756,11 @@ export function dayOneOffer<L>(
           { title: DAY_ONE_OFFER.food, s: forecast.groceriesAndDining },
         ].map(({ title, s }) => ({
           title,
-          monthly: `${wholeDollars(s.monthly)} a month`,
+          monthly: `${money(s.monthly)} a month`,
           result:
             s.reaches && s.monthly > 0
               ? `About ${monthsWord(reachMonths(status.remaining ?? 0, s.monthly))}`
-              : `${wholeDollars(status.spent + s.projected)} of ${wholeDollars(spend)}`,
+              : `${reached(s.projected)} of ${money(spend)}`,
           fraction: Math.min(1, s.percent / 100),
           reaches: s.reaches,
         }))
@@ -810,12 +813,12 @@ export function dayOneOffer<L>(
             title: 'Estimate',
             text: `${
               forecast.all.reaches && forecast.all.monthly > 0 && spend !== null
-                ? `At ${wholeDollars(forecast.all.monthly)} a month, ${status.spent > 0 ? `the ${money(status.remaining ?? 0)} left` : money(spend)} takes about ${monthsWord(reachMonths(status.remaining ?? 0, forecast.all.monthly))}.`
-                : `At ${wholeDollars(forecast.all.monthly)} a month, you'd reach ${wholeDollars(status.spent + forecast.all.projected)} by ${nearDate(deadline ?? today, today)}.`
+                ? `At ${money(forecast.all.monthly)} a month, ${status.spent > 0 ? `the ${money(status.remaining ?? 0)} left` : money(spend)} takes about ${monthsWord(reachMonths(status.remaining ?? 0, forecast.all.monthly))}.`
+                : `At ${money(forecast.all.monthly)} a month, you'd reach ${reached(forecast.all.projected)} by ${nearDate(deadline ?? today, today)}.`
             }${
               forecast.groceriesAndDining.reaches
                 ? ''
-                : ` Groceries and dining alone reach ${wholeDollars(status.spent + forecast.groceriesAndDining.projected)} by ${nearDate(deadline ?? today, today)}.`
+                : ` Groceries and dining alone reach ${reached(forecast.groceriesAndDining.projected)} by ${nearDate(deadline ?? today, today)}.`
             } Only ${issuer} can confirm what counts.`,
           },
           { title: 'Confidence', text: DAY_ONE_OFFER.confidence },

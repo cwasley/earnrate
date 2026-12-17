@@ -616,6 +616,33 @@ describe('the welcome bonus', () => {
     )
   })
 
+  test('a narrow miss keeps its cents', () => {
+    const thin = {
+      lines: resolveSpendLines(catalog, [
+        {
+          merchant: null,
+          category: 'other',
+          monthly: 1333.33,
+          label: 'Everything else',
+        },
+      ]),
+      typical: false,
+    }
+    const o = dayOneOffer(
+      catalog,
+      tracked(),
+      { id: gold, today, spending: thin, draft: draft({ spend: 8000 }) },
+      cardOf,
+    )
+    expect(o.scenarios[0]).toMatchObject({
+      result: '$7,999.98 of $8,000',
+      reaches: false,
+    })
+    expect(o.how.sections.find((x) => x.title === 'Estimate')?.text).toMatch(
+      /^At \$1,333\.33 a month, you'd reach \$7,999\.98 by Jun 15, 2027\./,
+    )
+  })
+
   test('typical, applied and mixed spending are told apart', () => {
     const text = (s: typeof spending & { source?: 'applied' | 'mixed' }) =>
       dayOneOffer(
