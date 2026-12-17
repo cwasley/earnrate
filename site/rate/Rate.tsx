@@ -2061,7 +2061,7 @@ export function Rate() {
   const mine = ownLink(source, myLink)
   return (
     <>
-      <h1>Rate my wallet</h1>
+      <h1>earnrate score</h1>
       {mine ? (
         <Mine
           first={source}

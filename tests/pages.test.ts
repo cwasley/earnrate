@@ -531,12 +531,12 @@ describe('the built static pages', () => {
     expect([...new Set(bad)]).toEqual([])
   })
 
-  test('Rate my wallet is in the sitemap, linked from every page, with its own title and one preview image', () => {
+  test('The earnrate score page is in the sitemap, linked from every page, with its own title and one preview image', () => {
     const sitemap = readFileSync(path.join(out, 'sitemap.xml'), 'utf8')
     expect(sitemap).toContain('<loc>https://earnrate.dev/rate</loc>')
     const rate = readFileSync(path.join(ROOT, 'site/rate.html'), 'utf8')
     expect(unescape(/<title>([^<]*)<\/title>/.exec(rate)?.[1] ?? '')).toBe(
-      'Rate my wallet: what your cards earn in a year · earnrate',
+      'earnrate score: what your cards earn in a year · earnrate',
     )
     expect(rate).toContain('<!--earnrate:header-->')
     expect(rate).toContain('<!--earnrate:footer-->')
@@ -552,7 +552,7 @@ describe('the built static pages', () => {
       expect(d).not.toMatch(/flat-rate|best two/)
     }
     const card = readFileSync(path.join(out, 'cards', 'amex-gold.html'), 'utf8')
-    expect(card).toContain('<a href="/rate">Rate my wallet</a>')
+    expect(card).toContain('<a href="/rate">Your earnrate score</a>')
   })
 
   test('the welcome-offer hub and each life-event page are built, indexed and linked: the hub from the footer, card pages and bonus rules, each event from the hub', () => {

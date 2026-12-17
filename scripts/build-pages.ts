@@ -2295,7 +2295,7 @@ const images: OgImage[] = [
   {
     file: 'og/rate.jpg',
     color: '#9a5020',
-    kicker: 'Rate my wallet',
+    kicker: 'Your earnrate score',
     name: 'What your cards earn in a year',
     line: 'Next to one flat-rate card and the best two cards for the same spending',
   },
