@@ -617,7 +617,7 @@ describe('the score stored with a short report link', () => {
     const notes = await read('site/CLAUDE.md')
     const section = privacy.slice(privacy.indexOf('id="report-links"'))
     expect(section.slice(0, 2600)).toContain(
-      'with your earnrate score and its rank as Rate my wallet and My wallet show them',
+      'with your earnrate score and its rank as the earnrate score page and My wallet show them',
     )
     expect(terms).toContain(
       'It holds the report and your earnrate score and its rank',

@@ -638,7 +638,7 @@ export function BestFor({
               <SearchInput
                 id="best-for"
                 type="search"
-                placeholder="Groceries, Costco 80"
+                placeholder="Costco, or Costco $80"
                 autocomplete="off"
                 enterkeyhint="search"
                 value={text}

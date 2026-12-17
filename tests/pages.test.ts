@@ -255,7 +255,7 @@ describe('the built static pages', () => {
     )
     const checked = page(outChecked, card.id)
     expect(checked).toContain(
-      `<details class="updated checked-on"><summary>Chase · Personal card · Checked on Chase's pages ${day}</summary><p>Automatic check: every quoted term is still on Chase's pages. Full review: ${shortDate(card.last_verified)}.</p></details>`,
+      `<details class="updated checked-on"><summary>Chase · Personal card · Checked ${day}</summary><p>Automatic check: every quoted term is still on Chase's pages. Full review: ${shortDate(card.last_verified)}.</p></details>`,
     )
     const stale = page(outChecked, STALE)
     expect(stale).not.toContain('checked-on')
@@ -289,10 +289,9 @@ describe('the built static pages', () => {
     expect(updated).toBeDefined()
     expect(checked).toMatch(
       new RegExp(
-        `<p class="updated">Checked [A-Z][a-z]{2} \\d+, \\d{4} · Last changed ${updated ?? ''}</p>`,
+        `<details class="updated checked-on checked-older"><summary>Checked [A-Z][a-z]{2} \\d+(, \\d{4})? – [A-Z][a-z]{2} \\d+, \\d{4} · Last changed ${updated ?? ''}</summary>`,
       ),
     )
-    expect(checked).toContain('<details class="fine checked-older"><summary>')
   })
 
   test('every page that links pages.css opts in to page fades inline first', async () => {
@@ -532,12 +531,12 @@ describe('the built static pages', () => {
     expect([...new Set(bad)]).toEqual([])
   })
 
-  test('Rate my wallet is in the sitemap, linked from every page, with its own title and one preview image', () => {
+  test('The earnrate score page is in the sitemap, linked from every page, with its own title and one preview image', () => {
     const sitemap = readFileSync(path.join(out, 'sitemap.xml'), 'utf8')
     expect(sitemap).toContain('<loc>https://earnrate.dev/rate</loc>')
     const rate = readFileSync(path.join(ROOT, 'site/rate.html'), 'utf8')
     expect(unescape(/<title>([^<]*)<\/title>/.exec(rate)?.[1] ?? '')).toBe(
-      'Rate my wallet: what your cards earn in a year · earnrate',
+      'earnrate score: what your cards earn in a year · earnrate',
     )
     expect(rate).toContain('<!--earnrate:header-->')
     expect(rate).toContain('<!--earnrate:footer-->')
@@ -553,7 +552,7 @@ describe('the built static pages', () => {
       expect(d).not.toMatch(/flat-rate|best two/)
     }
     const card = readFileSync(path.join(out, 'cards', 'amex-gold.html'), 'utf8')
-    expect(card).toContain('<a href="/rate">Rate my wallet</a>')
+    expect(card).toContain('<a href="/rate">Your earnrate score</a>')
   })
 
   test('the welcome-offer hub and each life-event page are built, indexed and linked: the hub from the footer, card pages and bonus rules, each event from the hub', () => {
@@ -1314,7 +1313,9 @@ describe('the built static pages', () => {
     // The issuer settles how Meijer codes for its own cards.
     const meijer = page('meijer')
     expect(meijer).toContain('American Express names Meijer among its examples')
-    expect(meijer).not.toMatch(/amex-gold">[^<]+<\/a>: its [^<]* leaves it out/)
+    expect(meijer).not.toMatch(
+      /<li><a href="\/cards\/amex-gold">[^<]+<\/a>: 4x/,
+    )
   })
 
   test("a store page's issuer lists are rows, cards sharing the same words in one, the quotes kept", () => {
@@ -1366,12 +1367,13 @@ describe('the built static pages', () => {
         ),
       )
     const walmart = page('walmart')
-    expect(walmart).not.toContain('Counted as a superstore')
+    expect(walmart).not.toContain('As a superstore, ')
     expect(page('best-buy')).not.toContain('Amex Blue Cash Everyday (3%')
     expect(page('netflix')).toContain(
       'Bank of America Customized Cash Rewards (3% cash back, up to 5.25% with BofA Rewards Premier)',
     )
     expect(page('costco')).not.toMatch(/\(3\.5% cash back with/)
+    expect(page('costco')).not.toContain('Amex Gold: 4x')
     const wholeFoods = page('whole-foods')
     expect(wholeFoods).toContain(
       'Prime Visa: 5% cash back at Whole Foods Market with Amazon Prime, 3% without. “including any physical Whole Foods Market locations',
@@ -1381,7 +1383,7 @@ describe('the built static pages', () => {
       'Discover it Cash Back: “purchases made over the phone or online for internet, cable',
     )
     expect(page('starbucks')).toContain(
-      "U.S. Bank Cash+: its 2% cash back on restaurants leaves it out: “Excludes most fast food restaurants like McDonald's”",
+      "U.S. Bank Cash+: 2% cash back on restaurants. “Excludes most fast food restaurants like McDonald's”",
     )
     expect(walmart).toContain(
       "Verizon says Verizon Visa's 4% bonus is for Verizon store purchases, and names Walmart among the stores that earn 1% instead.",
@@ -1522,10 +1524,11 @@ describe('the built static pages', () => {
     )
   })
 
-  test("a comparison's answer follows the points switch: each sentence agrees with its tiles", () => {
+  test("a comparison's one headline agrees with the tiles at each point value", () => {
     const dollars = (s: string) =>
       (s.startsWith('Costs ') ? -1 : 1) *
       Number(s.replace(/^Costs /, '').replace(/[$,]/g, ''))
+    const re = (t: string) => t.replace(/[.+()$]/g, '\\$&')
     let checked = 0
     let flipped = 0
     for (const file of htmlFiles(path.join(out, 'compare'))) {
@@ -1544,36 +1547,53 @@ describe('the built static pages', () => {
         net: dollars(m[3] ?? ''),
       }))
       const toggle = html.includes('name="rank-value"')
-      expect(answers.length, file).toBe(toggle ? 2 : 1)
-      expect(tiles.length, file).toBe(answers.length * 2)
+      expect(answers.length, file).toBe(1)
+      expect(tiles.length, file).toBe(toggle ? 4 : 2)
+      const [answer = ''] = answers
+      const [lead = '', transfer] = toggle
+        ? answer.split(/; if you transfer \([\d.]+¢\), /)
+        : [answer]
       const winners: string[] = []
-      answers.forEach((answer, i) => {
+      ;[lead, transfer].forEach((part, i) => {
+        if (part === undefined) return
         const [x, y] = tiles.slice(i * 2, i * 2 + 2)
         if (!x || !y) throw new Error(file)
         const gap = x.net - y.net
         if (gap === 0) {
-          expect(answer, file).toMatch(
-            new RegExp(
-              `, the ${x.name.replace(/[.+()]/g, '\\$&')} and the ${y.name.replace(/[.+()]/g, '\\$&')} come out even\\.$`,
-            ),
+          expect(part, file).toMatch(
+            i === 0
+              ? new RegExp(
+                  `, the ${re(x.name)} and the ${re(y.name)} come out even`,
+                )
+              : /^they come out even\.$/,
           )
           expect(x.ahead || y.ahead, file).toBe(false)
+          winners.push('')
           return
         }
         const win = gap > 0 ? x : y
         winners.push(win.name)
         expect(win.ahead, file).toBe(true)
-        expect(answer, file).toContain(
-          `<strong>${win.name}</strong> nets ${wholeDollars(Math.abs(gap))} a year more.`,
-        )
-        if (i === 1) expect(answer, file).toMatch(/, with points at [\d.]+¢, /)
+        if (i === 0)
+          expect(part, file).toContain(
+            `<strong>${win.name}</strong> nets ${wholeDollars(Math.abs(gap))} a year more`,
+          )
+        else
+          expect(part, file).toMatch(
+            new RegExp(
+              `^(the <strong>${re(win.name)}</strong> nets )?${re(wholeDollars(Math.abs(gap)))} more\\.$`,
+            ),
+          )
       })
       if (toggle) {
         checked++
-        if (winners.length === 2 && winners[0] !== winners[1]) flipped++
-        expect(html, file).toMatch(
-          /<div class="rank-view" data-view="default"><p class="answer">[\s\S]*?<\/p><\/div><div class="rank-view" data-view="transfer"><p class="answer">/,
+        expect(lead, file).toMatch(
+          / (with points at [\d.]+¢|at earnrate's point values)$/,
         )
+        if (winners[0] !== winners[1]) {
+          flipped++
+          expect(transfer, file).toMatch(/^(the <strong>|they come out even)/)
+        }
       }
     }
     expect(checked).toBeGreaterThan(0)

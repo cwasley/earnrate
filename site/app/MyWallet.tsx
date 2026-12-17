@@ -1818,7 +1818,7 @@ export function MyWallet({
           <p class="wallet-links">
             {rank === null ? (
               <a href="/rate" data-count="wallet-rate">
-                Rate my wallet
+                See your earnrate score
               </a>
             ) : (
               <span class="wallet-rank-row">
@@ -1828,7 +1828,7 @@ export function MyWallet({
                   ) : (
                     <ScoreBadge rank={rank} size="small" />
                   )}
-                  <span>Rate my wallet</span>
+                  <span>See your earnrate score</span>
                 </a>
               </span>
             )}
