@@ -11,3 +11,8 @@ test('Replace submits the dialog preview and reloads a rejected revision', () =>
   )
   expect(editor).toMatch(/case \.review:\s+expanded = true\s+await load\(\)/)
 })
+test('retry overlays pending changes including removed keys on restored amounts', () => {
+  expect(swift('AppModel')).toContain(
+    'for key in draft.pendingKeys { amounts[key] = draft.amounts[key] }',
+  )
+})

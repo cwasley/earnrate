@@ -20,6 +20,7 @@ enum AppTab: Hashable {
     private(set) var revision = 0
     private(set) var base: Int
     private(set) var pending = false
+    private(set) var pendingKeys: Set<String> = []
     var saveFailed = false
     @ObservationIgnored var debounce: Task<Void, Never>?
 
@@ -30,7 +31,9 @@ enum AppTab: Hashable {
 
     func edit(_ next: [String: Double], reset: Bool = false) {
         let keys = Set(amounts.keys).union(next.keys)
-        editedKeys.formUnion(keys.filter { amounts[$0] != next[$0] })
+        let changed = keys.filter { amounts[$0] != next[$0] }
+        pendingKeys.formUnion(changed)
+        editedKeys.formUnion(changed)
         if reset { editedKeys.removeAll() }
         amounts = next
         pending = true
@@ -51,6 +54,7 @@ enum AppTab: Hashable {
                 debounce?.cancel()
                 amounts = values
                 base = current
+                pendingKeys.removeAll()
                 editedKeys.subtract(retained)
                 pending = false
                 revision += 1
@@ -1810,6 +1814,13 @@ struct BillRequest: Equatable {
         editSpending(leaving2, amounts: ["Dining": 300])
         leaveSpending(leaving2)
         precondition(Self.loadSpending() == ["Dining": 300] && editorDraft == nil)
+        let stale = spendingDraft()
+        stale.edit([:])
+        try restoreCopy(.init(spending: ["Dining": 325, "Groceries": 400], bills: [], against: nil))
+        flushSpending(stale)
+        precondition(stale.saveFailed)
+        let retry = retrySpending(stale)
+        precondition(!retry.saveFailed && spending == ["Groceries": 400])
         var attempts = 0
         await refreshSpendingHome {
             attempts += 1
@@ -1862,10 +1873,11 @@ struct BillRequest: Equatable {
         if editorDraft === draft { editorDraft = nil }
     }
 
-    // After a failed save the screen's amounts are saved over what is there now.
     func retrySpending(_ draft: SpendingDraft) -> SpendingDraft {
         let next = spendingDraft()
-        if draft.amounts != next.amounts { next.edit(draft.amounts, reset: draft.amounts.isEmpty) }
+        var amounts = next.amounts
+        for key in draft.pendingKeys { amounts[key] = draft.amounts[key] }
+        if amounts != next.amounts { next.edit(amounts, reset: amounts.isEmpty) }
         editorDraft = next
         flushSpending(next)
         return next
