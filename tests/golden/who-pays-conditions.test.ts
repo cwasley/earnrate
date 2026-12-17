@@ -786,3 +786,27 @@ test('the same points on both sides name no payer at another point value', () =>
   expect(reserve).toMatchObject({ outcome: 'either' })
   expect(reserve.conditions.some((c) => c.flips)).toBe(false)
 })
+
+test('a point value that changes the payer only on both sides is marked shared', () => {
+  const preferred = 'chase-sapphire-preferred'
+  const unlimited = 'chase-freedom-unlimited'
+  const result = compare('Ulta', [preferred, active], [preferred, unlimited])
+  expect(result).toMatchObject({ outcome: 'local', delta: 0.4 })
+  const flips = result.conditions.filter((c) => c.flips)
+  expect(flips.map((c) => [c.owner, c.flips, c.shared])).toEqual([
+    ['local', 'other', true],
+    ['other', 'other', true],
+  ])
+  const mine = WalletSchema.parse({
+    valuations: { UR: 2.05 },
+    cards: [{ id: preferred }, { id: active }],
+  })
+  expect(compare('Ulta', mine, [preferred, unlimited]).outcome).not.toBe(
+    'other',
+  )
+  const alone = compare('Chipotle', [savor], [preferred])
+  expect(alone.conditions).toContainEqual(
+    expect.objectContaining({ owner: 'other', flips: 'other' }),
+  )
+  expect(alone.conditions.some((c) => c.shared)).toBe(false)
+})
