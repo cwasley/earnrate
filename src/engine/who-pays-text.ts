@@ -295,6 +295,8 @@ function headline(result: WhoPaysResult, other: string) {
     case 'either':
       return 'Either of you'
     case 'undecided':
+      if (result.rows.some((row) => row.status !== 'ranked'))
+        return 'No comparison yet'
       if (
         result.conditions.some(
           (c) => c.kind === 'amount' && 'cap' in c.evidence,
@@ -305,8 +307,6 @@ function headline(result: WhoPaysResult, other: string) {
       if (result.taxNet?.some(Boolean)) return 'Depends on IRS fees'
       if (result.conditions.some((c) => c.kind === 'payment'))
         return 'Depends on checkout'
-      if (result.rows.some((row) => row.status !== 'ranked'))
-        return 'No comparison yet'
       return 'No clear winner'
   }
 }

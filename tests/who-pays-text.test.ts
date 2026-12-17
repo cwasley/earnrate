@@ -536,3 +536,20 @@ test('when paying online could change who pays, the answer asks which it is', ()
     'Check whether the purchase is online or in store.',
   )
 })
+
+test('a side with no cards says so before what could change a comparison', () => {
+  const paypal = 'paypal-cashback-mastercard'
+  const etsy = compare('Etsy', [paypal], []).view
+  expect(etsy.headline).toBe('No comparison yet')
+  expect(etsy.conditions).toContain('Add Friend’s cards to compare.')
+  const gold = WalletSchema.parse({
+    cards: [
+      {
+        id: 'amex-gold',
+        cap_usage: { restaurants: { period: '2026', spent: 49990 } },
+      },
+    ],
+  })
+  const dinner = compare('Chipotle', gold, [], { amount: null }).view
+  expect(dinner.headline).toBe('No comparison yet')
+})
