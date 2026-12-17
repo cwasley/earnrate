@@ -1,0 +1,220 @@
+import { describe, expect, test } from 'vitest'
+import { loadCatalog } from '../src/data/load.ts'
+import { catalogProblems } from '../src/data/integrity.ts'
+import {
+  findPort,
+  PORT_TEXT,
+  portByPort,
+  searchPorts,
+} from '../src/engine/ports.ts'
+import { tripPlan } from '../src/engine/trip.ts'
+import { WalletSchema, type Wallet } from '../src/schema/wallet.ts'
+
+const catalog = await loadCatalog()
+const TODAY = '2026-12-17'
+
+const wallet = (ids: string[]): Wallet =>
+  WalletSchema.parse({ cards: ids.map((id) => ({ id })) })
+
+const HER_CARDS = ['citi-costco-anywhere-visa', 'amex-blue-cash-preferred']
+
+const run = (w: Wallet | null, ports: string[]) =>
+  portByPort(catalog, {
+    wallet: w,
+    stops: ports.map((port) => ({ port })),
+    today: TODAY,
+  })
+
+describe('port by port', () => {
+  test('a western Caribbean cruise: one card for every port, the fee card kept for home', () => {
+    const plan = run(wallet(HER_CARDS), [
+      'nassau',
+      'cococay',
+      'cozumel',
+      'roatan',
+    ])
+    expect(plan.stops.map((s) => s.card?.cardId)).toEqual(
+      Array(4).fill('citi-costco-anywhere-visa'),
+    )
+    expect(plan.everyPort?.cardId).toBe('citi-costco-anywhere-visa')
+    expect(plan.keepForHome).toEqual([
+      expect.objectContaining({ cardId: 'amex-blue-cash-preferred' }),
+    ])
+    expect(plan.allCharge).toBeNull()
+  })
+
+  test("each stop's currency, line and tip", () => {
+    const [nassau, cozumel, roatan, juneau] = run(null, [
+      'nassau',
+      'cozumel',
+      'roatan',
+      'juneau',
+    ]).stops
+    expect(nassau).toMatchObject({
+      currency: { code: 'BSD', name: 'Bahamian dollar' },
+      dollarIsLocal: false,
+      dollarsTaken: true,
+      perDollar: 1,
+      line: 'Bahamian dollar · same as US$1',
+      place: 'the Bahamas',
+      flag: '🇧🇸',
+    })
+    expect(cozumel).toMatchObject({
+      line: 'Mexican peso · pay in pesos',
+      tip: 'If a card machine offers U.S. dollars, choose pesos.',
+      dollarsTaken: false,
+      perDollar: null,
+    })
+    expect(roatan?.line).toBe('Honduran lempira · pay in lempiras')
+    expect(juneau).toMatchObject({
+      country: 'US',
+      dollarIsLocal: true,
+      line: 'U.S. dollar',
+      tip: null,
+    })
+  })
+
+  test('at most one tip a stop, and none where the dollar is local', () => {
+    const plan = run(
+      null,
+      (catalog.ports ?? []).map((p) => p.id),
+    )
+    for (const stop of plan.stops) {
+      expect(stop.tip === null).toBe(stop.dollarIsLocal)
+      expect(stop.line).not.toBe('')
+      expect(stop.card).not.toBeNull()
+    }
+  })
+
+  test('abroad, the card is the trip page’s best card there', () => {
+    for (const w of [wallet(HER_CARDS), wallet(['amex-blue-cash-preferred'])]) {
+      const stop = run(w, ['cozumel']).stops[0]
+      const trip = tripPlan(catalog, {
+        wallet: w,
+        country: 'MX',
+        today: TODAY,
+      })
+      expect(stop?.card?.cardId).toBe(trip.best?.cardId)
+    }
+  })
+
+  test('every card: a no-fee pick with no annual fee abroad', () => {
+    const card = run(null, ['cozumel']).stops[0]?.card
+    expect(card?.foreignFee).toBe(0)
+    expect(card?.annualFee ?? 0).toBe(0)
+  })
+
+  test('only fee cards: says so once', () => {
+    const plan = run(wallet(['amex-blue-cash-preferred']), ['cozumel'])
+    expect(plan.allCharge).toMatch(/foreign transaction fee/)
+    expect(plan.keepForHome).toEqual([])
+  })
+
+  test('a U.S. territory counts foreign fees and says why', () => {
+    const plan = run(wallet(HER_CARDS), ['san-juan', 'st-thomas'])
+    expect(plan.stops.map((s) => s.place)).toEqual([
+      'Puerto Rico',
+      'U.S. Virgin Islands',
+    ])
+    expect(plan.stops.every((s) => s.dollarIsLocal && s.tip === null)).toBe(
+      true,
+    )
+    expect(plan.assumptions).toContain(PORT_TEXT.territoryFees)
+  })
+
+  test('an unknown port throws', () => {
+    expect(() => run(null, ['atlantis'])).toThrow("unknown port 'atlantis'")
+  })
+})
+
+describe('port search', () => {
+  const names = (q: string) => searchPorts(catalog, q).map((p) => p.id)
+
+  test('by name, start of a name, a word, or the country', () => {
+    expect(names('Cozumel')[0]).toBe('cozumel')
+    expect(names('coz')[0]).toBe('cozumel')
+    expect(names('cococay')[0]).toBe('cococay')
+    expect(names('roatan')[0]).toBe('roatan')
+    expect(names('rome')).toEqual(['civitavecchia'])
+    expect(names('saint thomas')[0]).toBe('st-thomas')
+    expect(names('bahamas')).toContain('nassau')
+    expect(names('')).toEqual([])
+    expect(names('zzz')).toEqual([])
+  })
+
+  test('findPort takes an id or a name only one port has', () => {
+    expect(findPort(catalog, 'cozumel')?.id).toBe('cozumel')
+    expect(findPort(catalog, 'Perfect Day at CocoCay')?.id).toBe('cococay')
+    expect(findPort(catalog, 'st.  maarten')?.id).toBe('st-maarten')
+    expect(findPort(catalog, 'atlantis')).toBeNull()
+  })
+})
+
+describe('ports and currency data', () => {
+  const broken = () => structuredClone(catalog)
+
+  test('every port is in a country with a named currency', () => {
+    expect(catalog.ports?.length).toBeGreaterThanOrEqual(40)
+    for (const port of catalog.ports ?? []) {
+      const code = catalog.countryCurrencies?.currencies[port.country]
+      expect(code, port.id).toBeDefined()
+      expect(catalog.countryCurrencies?.names[code ?? '']).toBeDefined()
+    }
+  })
+
+  test('a dollars-taken country needs its quote', () => {
+    const c = broken()
+    c.countryCurrencies?.dollars_taken.push('MX')
+    expect(catalogProblems(c)).toContain(
+      'country-currencies.yaml dollars_taken MX: no quote says U.S. dollars are taken there',
+    )
+  })
+
+  test('a peg needs a quote stating it', () => {
+    const c = broken()
+    if (c.countryCurrencies) c.countryCurrencies.pegs.BSD = 2
+    expect(catalogProblems(c)).toContain(
+      'country-currencies.yaml peg BSD: no quote states 2 to the dollar',
+    )
+  })
+
+  test('a search word names one port', () => {
+    const c = broken()
+    c.ports?.push({
+      id: 'nassau-two',
+      name: 'Nassau Two',
+      country: 'BS',
+      aliases: ['nassau'],
+    })
+    expect(catalogProblems(c)).toContain(
+      "ports.yaml: 'nassau' names both nassau and nassau-two",
+    )
+  })
+
+  test('a port needs a currency on file', () => {
+    const c = broken()
+    c.ports?.push({
+      id: 'labadee',
+      name: 'Labadee',
+      country: 'HT',
+      aliases: [],
+    })
+    expect(catalogProblems(c)).toContain(
+      'ports.yaml labadee: no currency on file for HT',
+    )
+  })
+
+  test("Costco Travel's figures need quotes", () => {
+    const c = broken()
+    if (c.costcoTravel) {
+      c.costcoTravel.executive_reward.cap = 2000
+      c.costcoTravel.executive_reward.not_on.push('cabins')
+    }
+    expect(catalogProblems(c)).toEqual(
+      expect.arrayContaining([
+        'costco-travel.yaml: no executive.cap quote states the cap',
+        'costco-travel.yaml: no executive.not_on quote names cabins',
+      ]),
+    )
+  })
+})

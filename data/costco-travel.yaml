@@ -1,0 +1,43 @@
+# What Costco adds to a Costco Travel booking: the Executive membership's 2%
+# reward and the booking's Digital Costco Shop Card, if it comes with one
+# (Costco sets that per sailing at booking, so no amount is on file). Which
+# cards Costco Travel takes is the merchant's `accepts`.
+# Schema: src/schema/costco-travel.ts.
+
+last_verified: 2026-12-17
+verified_by: claude
+source_urls:
+  - https://www.costco.com/executive-rewards.html
+  - https://www.costcotravel.com/info/terms-and-conditions
+merchant: costco-travel
+executive_reward:
+  membership: costco-executive
+  rate: 2
+  cap: 1250
+  not_on: [taxes, port charges, gratuities]
+shop_card_days: 10
+evidence:
+  - rule: executive.rate
+    url: https://www.costco.com/executive-rewards.html
+    quote: 'Executive Members earn an annual 2% Reward, up to $1,250*, on qualified Costco, Costco.com and Costco Travel purchases.'
+  - rule: executive.rate
+    url: https://www.costcotravel.com/info/terms-and-conditions
+    quote: 'For Executive Member purchases made directly from Costco Travel, a 2% Reward will be earned'
+  - rule: executive.cap
+    url: https://www.costco.com/executive-rewards.html
+    quote: 'Reward is capped at and will not exceed $1,250 for any 12-month period.'
+  - rule: executive.not_on
+    url: https://www.costco.com/executive-rewards.html
+    quote: 'on miscellaneous fees, deposits and taxes, including sales tax and shipping'
+  - rule: executive.not_on
+    url: https://www.costco.com/executive-rewards.html
+    quote: 'surcharges, gratuities, trip protection, travel purchased through a third party'
+  - rule: executive.not_on
+    url: https://www.costco.com/executive-rewards.html
+    quote: 'rental car equipment, resort charges and port charges'
+  - rule: executive.after
+    url: https://www.costco.com/executive-rewards.html
+    quote: 'qualifying purchases made directly from Costco Travel once travel is completed'
+  - rule: shop_card
+    url: https://www.costcotravel.com/info/terms-and-conditions
+    quote: 'approximately 10 days after the start of your vacation or cruise'

@@ -1,0 +1,272 @@
+# Common cruise ports, for Port by port and port search. Only a port's name,
+# the words people search it by and its country: a stop's currency comes
+# from country-currencies.yaml, and nothing about a port is recorded that
+# a source on file doesn't state. A cruise line's private island is its
+# country's. Schema: src/schema/ports.ts.
+
+# The Bahamas
+- id: nassau
+  name: Nassau
+  country: BS
+- id: freeport
+  name: Freeport
+  country: BS
+  aliases: [grand bahama, lucaya]
+- id: cococay
+  name: Perfect Day at CocoCay
+  country: BS
+  aliases: [cococay, coco cay, little stirrup cay]
+- id: half-moon-cay
+  name: Half Moon Cay
+  country: BS
+  aliases: [relaxaway, little san salvador]
+- id: castaway-cay
+  name: Castaway Cay
+  country: BS
+- id: great-stirrup-cay
+  name: Great Stirrup Cay
+  country: BS
+- id: ocean-cay
+  name: Ocean Cay
+  country: BS
+- id: celebration-key
+  name: Celebration Key
+  country: BS
+- id: princess-cays
+  name: Princess Cays
+  country: BS
+  aliases: [eleuthera]
+
+# Mexico
+- id: cozumel
+  name: Cozumel
+  country: MX
+- id: costa-maya
+  name: Costa Maya
+  country: MX
+  aliases: [mahahual]
+- id: progreso
+  name: Progreso
+  country: MX
+  aliases: [puerto progreso]
+- id: ensenada
+  name: Ensenada
+  country: MX
+- id: cabo-san-lucas
+  name: Cabo San Lucas
+  country: MX
+  aliases: [cabo]
+- id: puerto-vallarta
+  name: Puerto Vallarta
+  country: MX
+
+# The western Caribbean
+- id: roatan
+  name: Roatán
+  country: HN
+  aliases: [roatan, mahogany bay, coxen hole]
+- id: belize-city
+  name: Belize City
+  country: BZ
+  aliases: [belize]
+- id: harvest-caye
+  name: Harvest Caye
+  country: BZ
+- id: grand-cayman
+  name: Grand Cayman
+  country: KY
+  aliases: [george town, cayman islands]
+- id: falmouth
+  name: Falmouth
+  country: JM
+- id: ocho-rios
+  name: Ocho Rios
+  country: JM
+- id: montego-bay
+  name: Montego Bay
+  country: JM
+  aliases: [mobay]
+- id: cartagena
+  name: Cartagena
+  country: CO
+
+# The eastern and southern Caribbean
+- id: puerto-plata
+  name: Puerto Plata
+  country: DO
+  aliases: [amber cove, taino bay]
+- id: san-juan
+  name: San Juan
+  country: PR
+  aliases: [puerto rico]
+- id: st-thomas
+  name: St. Thomas
+  country: VI
+  aliases: [saint thomas, charlotte amalie]
+- id: tortola
+  name: Tortola
+  country: VG
+  aliases: [road town]
+- id: st-maarten
+  name: St. Maarten
+  country: SX
+  aliases: [sint maarten, saint maarten, philipsburg]
+- id: st-kitts
+  name: St. Kitts
+  country: KN
+  aliases: [saint kitts, basseterre]
+- id: antigua
+  name: Antigua
+  country: AG
+  aliases: [st. john's]
+- id: st-lucia
+  name: St. Lucia
+  country: LC
+  aliases: [saint lucia, castries]
+- id: barbados
+  name: Barbados
+  country: BB
+  aliases: [bridgetown]
+- id: grenada
+  name: Grenada
+  country: GD
+  aliases: [st. george's]
+- id: aruba
+  name: Aruba
+  country: AW
+  aliases: [oranjestad]
+- id: curacao
+  name: Curaçao
+  country: CW
+  aliases: [curacao, willemstad]
+- id: bonaire
+  name: Bonaire
+  country: BQ
+  aliases: [kralendijk]
+- id: grand-turk
+  name: Grand Turk
+  country: TC
+  aliases: [turks and caicos]
+
+# Bermuda
+- id: kings-wharf
+  name: King's Wharf
+  country: BM
+  aliases: [bermuda, royal naval dockyard, dockyard]
+
+# Alaska and British Columbia
+- id: juneau
+  name: Juneau
+  country: US
+- id: ketchikan
+  name: Ketchikan
+  country: US
+- id: skagway
+  name: Skagway
+  country: US
+- id: sitka
+  name: Sitka
+  country: US
+- id: icy-strait-point
+  name: Icy Strait Point
+  country: US
+  aliases: [hoonah]
+- id: seward
+  name: Seward
+  country: US
+- id: victoria
+  name: Victoria
+  country: CA
+  aliases: [victoria bc]
+- id: vancouver
+  name: Vancouver
+  country: CA
+
+# The Mediterranean
+- id: barcelona
+  name: Barcelona
+  country: ES
+- id: palma
+  name: Palma de Mallorca
+  country: ES
+  aliases: [palma, mallorca, majorca]
+- id: civitavecchia
+  name: Civitavecchia
+  country: IT
+  aliases: [rome]
+- id: naples
+  name: Naples
+  country: IT
+  aliases: [napoli]
+- id: livorno
+  name: Livorno
+  country: IT
+  aliases: [florence, pisa]
+- id: marseille
+  name: Marseille
+  country: FR
+- id: villefranche
+  name: Villefranche-sur-Mer
+  country: FR
+  aliases: [villefranche, nice]
+- id: piraeus
+  name: Piraeus
+  country: GR
+  aliases: [athens]
+- id: santorini
+  name: Santorini
+  country: GR
+- id: mykonos
+  name: Mykonos
+  country: GR
+- id: dubrovnik
+  name: Dubrovnik
+  country: HR
+- id: kotor
+  name: Kotor
+  country: ME
+- id: valletta
+  name: Valletta
+  country: MT
+  aliases: [malta]
+- id: lisbon
+  name: Lisbon
+  country: PT
+- id: kusadasi
+  name: Kuşadası
+  country: TR
+  aliases: [kusadasi, ephesus]
+
+# Northern Europe
+- id: southampton
+  name: Southampton
+  country: GB
+- id: amsterdam
+  name: Amsterdam
+  country: NL
+- id: copenhagen
+  name: Copenhagen
+  country: DK
+- id: oslo
+  name: Oslo
+  country: 'NO'
+- id: bergen
+  name: Bergen
+  country: 'NO'
+- id: stockholm
+  name: Stockholm
+  country: SE
+- id: tallinn
+  name: Tallinn
+  country: EE
+- id: helsinki
+  name: Helsinki
+  country: FI
+- id: warnemunde
+  name: Warnemünde
+  country: DE
+  aliases: [warnemunde, rostock]
+- id: reykjavik
+  name: Reykjavík
+  country: IS
+  aliases: [reykjavik]

@@ -116,10 +116,23 @@ const catalog = withPerkEvidence(await loadCatalog())
 const tax = await loadTaxPayments()
 const prices = catalog.billPrices
 const brandPrices = catalog.perks?.brand_prices
+const currencies = catalog.countryCurrencies
+const costcoTravel = catalog.costcoTravel
 const others: OtherSource[] = [
   { id: 'tax-payments', ...tax },
   ...(prices ? [{ id: 'bill-prices', ...prices }] : []),
   ...(brandPrices ? [{ id: 'brand-prices', ...brandPrices }] : []),
+  // Only the pages its quotes are from: the ISO list is a large XML file.
+  ...(currencies && currencies.evidence.length > 0
+    ? [
+        {
+          id: 'country-currencies',
+          source_urls: [...new Set(currencies.evidence.map((e) => e.url))],
+          evidence: currencies.evidence,
+        },
+      ]
+    : []),
+  ...(costcoTravel ? [{ id: 'costco-travel', ...costcoTravel }] : []),
 ]
 const idList = (value: string | undefined) =>
   value === undefined

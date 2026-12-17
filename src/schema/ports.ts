@@ -1,0 +1,17 @@
+import { z } from 'zod'
+import { KebabId } from './common.ts'
+
+// A cruise port: its name, the words people search it by, and the country
+// it's in (ISO code; a U.S. territory by its own code). Nothing else: what
+// a stop pays in comes from data/country-currencies.yaml. Bundled like
+// data/perks.yaml, never in the catalog file the iPhone app downloads.
+export const PortSchema = z.strictObject({
+  id: KebabId,
+  name: z.string().min(1), // "Cozumel"
+  country: z.string().regex(/^[A-Z]{2}$/),
+  aliases: z.array(z.string().min(1)).default([]),
+})
+
+export const PortsFileSchema = z.array(PortSchema).min(1)
+
+export type Port = z.output<typeof PortSchema>

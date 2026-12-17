@@ -819,6 +819,60 @@ function everyAbroad(
   return second ? [first, second] : [first]
 }
 
+// The card for everyday purchases in one place, as the trip page picks it:
+// abroad its best card there (every card: the best with no annual fee and
+// no foreign fee), at home the everyday pick (every card: no annual fee).
+// `allCharge` says so when every saved card charges a foreign fee.
+export function placeCard(
+  catalog: Catalog,
+  request: {
+    wallet: Wallet | null
+    country: string
+    date: string
+    today: string
+    nameOf?: TripRequest['nameOf']
+  },
+): { card: TripCard | null; allCharge: string | null } {
+  const wallet =
+    request.wallet !== null && request.wallet.cards.length > 0
+      ? request.wallet
+      : null
+  const { date, today } = request
+  const country = request.country.toUpperCase()
+  const name = namer(catalog, wallet, request.nameOf)
+  const abroad = country !== 'US'
+  if (wallet === null) {
+    if (abroad)
+      return {
+        card: everyAbroad(catalog, name, country, date)[0] ?? null,
+        allCharge: null,
+      }
+    const ranking = everyRanking(catalog, 'other', 'US', date, {
+      ...ALL_PERSONAL_CARDS,
+      noAnnualFee: true,
+    })
+    const [top] = ranking.ranked
+    return {
+      card: top ? tripCard(catalog, name, top, ranking, date) : null,
+      allCharge: null,
+    }
+  }
+  const ranking = heldRanking(catalog, wallet, 'other', country, date, today)
+  const [top] = ranking.ranked
+  if (!top) return { card: null, allCharge: null }
+  const charge =
+    abroad &&
+    ranking.ranked.every(
+      (r) => cardOf(catalog, r.cardId).foreign_transaction_fee !== 0,
+    )
+  return {
+    card: tripCard(catalog, name, top, ranking, date),
+    allCharge: charge
+      ? allChargeAbroadText(top.foreignFee ?? 0, top.effectiveReturnPct)
+      : null,
+  }
+}
+
 // The day a trip's purchases are ranked on: its first day when it's ahead,
 // so a quarter's bonus is the one in effect then (bookings are made today).
 export const tripDay = (
