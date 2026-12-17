@@ -264,7 +264,7 @@ const THING_THEN_SITE =
 // site that is itself one kind of booking).
 type Booked =
   | { booked: Merchant; name: string; brand: string | null; site: string }
-  | { none: true }
+  | { none: true; unlistedCruiseSite?: string }
 
 // A booking on a card's travel site, said either way round: "activities
 // booked through Capital One Travel", "hotel via Chase Travel", "Capital
@@ -306,6 +306,13 @@ function siteBooking(
     brand: null,
     site,
   })
+  const unlistedCruise = (at: SiteEntry, kind: string | undefined) => {
+    if (!kind || kind !== kindIn.get('travel.cruise')) return undefined
+    const entry = catalog.travelSites?.find((s) => s.merchant === at.site.id)
+    return entry?.cruises_unlisted
+      ? { none: true as const, unlistedCruiseSite: entry.site }
+      : undefined
+  }
   const thingAt = (
     at: SiteEntry,
     words: string,
@@ -314,6 +321,7 @@ function siteBooking(
     const found = at.things.get(thing)
     if (found || !kinds.has(thing)) return found
     const to = kindAt(at, kindOf(thing))
+    if (!to) return unlistedCruise(at, kindOf(thing))
     return to === at.site ? kindBooked(to, thing, siteName(at, to)) : to
   }
   const brandIn = (words: string) => {
@@ -333,7 +341,8 @@ function siteBooking(
         ? kindAt(at, '')
         : (kindAt(at, kindIn.get(brand.category) ?? '') ??
           (noEntry(at) ? at.site : undefined))
-    if (!to) return { none: true }
+    if (!to)
+      return unlistedCruise(at, kindIn.get(brand.category)) ?? { none: true }
     const site = siteName(at, to)
     return {
       booked: to,
@@ -507,7 +516,10 @@ function resolveQuery(
       : siteBooking(catalog, query)
   if (booking && 'through' in booking)
     return resolveQuery(catalog, booking.through, input, channel)
-  if (booking && 'none' in booking) return unknownPlace(input, channel)
+  if (booking && 'none' in booking) {
+    const { none: _, ...detail } = booking
+    return { ...unknownPlace(input, channel), ...detail }
+  }
   if (booking && 'booked' in booking) {
     const source = catalog.merchants.overrides.includes(booking.booked)
       ? 'override'

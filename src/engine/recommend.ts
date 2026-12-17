@@ -142,6 +142,7 @@ import {
   TRAVEL_SITES_ASSUMPTION,
   wholeDollars,
   unknownStoreWarning,
+  unlistedCruiseWarning,
   callerCategoryWarning,
   welcomeCatchUpText,
   welcomeFeeAbroadText,
@@ -1781,7 +1782,11 @@ export function recommend(
     )
 
   if (merchant.source === 'none') {
-    warnings.push(unknownStoreWarning(merchant.input))
+    warnings.push(
+      merchant.unlistedCruiseSite
+        ? unlistedCruiseWarning(catalog, merchant.unlistedCruiseSite)
+        : unknownStoreWarning(merchant.input),
+    )
   }
   if (merchant.source === 'caller') {
     warnings.push(

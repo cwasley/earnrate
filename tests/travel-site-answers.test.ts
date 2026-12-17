@@ -562,6 +562,10 @@ describe('a brand or a kind of booking named with a travel site or agency', () =
       const { text: said } = answer(['capital-one-venture-x'], text)
       expect(said).toContain('This is a guess.')
       expect(said).not.toContain('sure answer')
+      const site = text.split(' through ')[1] ?? ''
+      const warning = `${site}'s pages don't list cruises, so earnrate can't count its rate. Book with the cruise line, or through Chase Travel or Amex Travel.`
+      expect(said).toContain(warning)
+      expect(everyCard(text).warnings).toContain(warning)
     },
   )
 
