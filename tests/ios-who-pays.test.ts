@@ -268,6 +268,7 @@ test('the packaged engine registry serves the comparison and quick purchases', a
     load: (json: string) => number
     whoPays: (json: string) => string
     whoPaysQuick: (json: string) => string
+    whoPaysScreen: (json: string) => string
   }
   expect(engine.load(stored)).toBeGreaterThan(0)
   expect(JSON.parse(engine.whoPaysQuick('{}'))).toEqual([
@@ -275,6 +276,13 @@ test('the packaged engine registry serves the comparison and quick purchases', a
     'Groceries',
     'Gas',
   ])
+  expect(JSON.parse(engine.whoPaysScreen('{}'))).toMatchObject({
+    title: 'Who pays?',
+    search: 'Find a store or category',
+    quick: ['Dining', 'Groceries', 'Gas'],
+    amountAsk: { label: 'Amount' },
+    every: 'Every card',
+  })
   for (const fixture of fixtures)
     expect(JSON.parse(engine.whoPays(JSON.stringify(fixture)))).toEqual(
       whoPaysForPurchase(fixture),

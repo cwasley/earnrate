@@ -525,6 +525,23 @@ struct BillRequest: Equatable {
     var screenshotBrief: Brief?
     var screenshotSpending = false
 
+    // `who-pays:<friend|same|empty|invalid|partner>[:<purchase>[:<amount>]]`.
+    private func openWhoPays(_ detail: String?) {
+        let parts = (detail ?? "friend").split(separator: ":", omittingEmptySubsequences: false).map(String.init)
+        let held = walletCards.map(\.id)
+        var guest: WhoPaysGuest
+        switch parts.first ?? "" {
+        case "same": guest = WhoPaysGuest(cards: held)
+        case "empty": guest = WhoPaysGuest(cards: [])
+        case "invalid": guest = WhoPaysGuest(cards: ["not-a-card"])
+        case "partner": guest = WhoPaysGuest(cards: ["capital-one-savor", "capital-one-quicksilver"], role: .saved)
+        default: guest = WhoPaysGuest(cards: ["capital-one-savor", "capital-one-quicksilver"])
+        }
+        if parts.count > 1, !parts[1].isEmpty { guest.query = parts[1] }
+        if parts.count > 2 { guest.amount = Double(parts[2]) }
+        incoming = .whoPays(guest)
+    }
+
     private func openForScreenshot(_ screen: String) {
         let parts = screen.split(separator: ":", maxSplits: 1).map(String.init)
         screenshotDetail = parts.count == 2 ? parts[1] : nil
@@ -559,6 +576,9 @@ struct BillRequest: Equatable {
         case "settings":
             tab = .wallet
             showingSettings = true
+        case "who-pays":
+            tab = .wallet
+            openWhoPays(screenshotDetail)
         case "my-spending":
             tab = .wallet
             showingSettings = true
@@ -1607,6 +1627,32 @@ struct BillRequest: Equatable {
             try draft.check(at, current: spendingRevision)
             return screen
         }
+    }
+
+    // MARK: Who pays?
+
+    @ObservationIgnored private var whoPaysText: WhoPaysScreenText?
+
+    func whoPaysScreen() async throws -> WhoPaysScreenText {
+        if let whoPaysText { return whoPaysText }
+        let text: WhoPaysScreenText = try await request("whoPaysScreen", [:])
+        whoPaysText = text
+        return text
+    }
+
+    // One comparison from what the sheet shows now: the purchase, an amount
+    // or none, this phone's cards (or the sheet's own picks) and the other
+    // side's. Nothing here is saved or recorded.
+    func whoPays(query: String, amount: Double?, guest: WhoPaysGuest) async throws -> WhoPaysComparison {
+        var fields: [String: Any] = [
+            "query": query,
+            "amount": amount ?? 0,
+            "otherCards": guest.cards,
+            "role": guest.role.rawValue,
+            "today": Day.text(.now),
+        ]
+        if let local = guest.localCards { fields["localCards"] = local }
+        return try await request("whoPays", fields, wallet: guest.localCards == nil)
     }
 
     // The editor without the log's suggestions, when the log can't be read

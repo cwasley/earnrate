@@ -669,14 +669,31 @@ enum IncomingLink: Identifiable, Equatable {
     // The wallet's copy in iCloud, offered back after a reinstall. `phone`
     // stands in for the phone's wallet on debug screens only.
     case restore(String, phone: String? = nil)
+    // Who pays?: this phone's cards against another person's, for this sheet only.
+    case whoPays(WhoPaysGuest)
 
     var id: String {
         switch self {
         case .sheet(let fragment): "sheet#\(fragment)"
         case .move(let fragment): "move#\(fragment)"
         case .restore: "restore"
+        case .whoPays(let guest): "who-pays#\(guest.id)"
         }
     }
+}
+
+// The other side of a Who pays? sheet: product ids only, kept in memory for
+// the sheet. `id` is opaque, so two sheets for the same cards stay apart.
+// `query` and `amount` start a Debug fixture; a real sheet starts empty.
+struct WhoPaysGuest: Equatable {
+    enum Role: String { case guest, saved }
+
+    let id = UUID()
+    var cards: [String]
+    var role: Role = .guest
+    var localCards: [String]? = nil
+    var query: String? = nil
+    var amount: Double? = nil
 }
 
 // What the wallet's copy in iCloud brings back (the engine's restoreOffer).

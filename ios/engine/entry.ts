@@ -2334,6 +2334,19 @@ function preparedAnswer(
   }
 }
 
+// The comparison sheet's own words: its title, the search, the quick
+// purchases and the amount chip's keypad.
+export function whoPaysScreen() {
+  return {
+    title: 'Who pays?',
+    done: 'Done',
+    search: 'Find a store or category',
+    quick: whoPaysQuick(),
+    amountAsk: AMOUNT_ASK,
+    every: ANSWER_LABELS.every,
+  }
+}
+
 export function whoPaysForPurchase(request: PhoneWhoPaysRequest) {
   const c = loaded()
   const prepared = preparePhonePurchase(
@@ -12718,6 +12731,7 @@ const engine = {
   answer: call(answer),
   whoPays: call(whoPaysForPurchase),
   whoPaysQuick: call(whoPaysQuick),
+  whoPaysScreen: call(whoPaysScreen),
   recordPurchase: call(recordPurchase),
   logPurchase: call(logPurchase),
   foldSpending: call(foldSpending),
