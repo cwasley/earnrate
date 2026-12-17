@@ -10,6 +10,7 @@ import {
 } from '../src/engine/periods.ts'
 import { recommend } from '../src/engine/recommend.ts'
 import { siteBookings } from '../src/engine/travel-sites.ts'
+import { currencyValuation } from '../src/engine/valuation.ts'
 import type { MerchantResolution, Purchase } from '../src/engine/types.ts'
 import { whoPays, type WhoPaysBill } from '../src/engine/who-pays.ts'
 import {
@@ -101,7 +102,13 @@ function sample<T>(random: Random, values: T[], count: number) {
   return [...chosen]
 }
 
-function complete(random: Random, date: string, held: WalletCard, card: Card) {
+function complete(
+  random: Random,
+  date: string,
+  held: WalletCard,
+  card: Card,
+  resolving: boolean,
+) {
   const result = { ...held }
   result.opened ??=
     held.bonus?.opened ?? addDays(date, -pick(random, [0, 45, 180, 400, 730]))
@@ -132,20 +139,38 @@ function complete(random: Random, date: string, held: WalletCard, card: Card) {
     result.chosen = { period, picks }
   }
   result.cap_usage = { ...held.cap_usage }
-  for (const cap of [
-    ...card.caps,
-    ...card.rules.flatMap((r) =>
-      typeof r.cap === 'object' ? [{ ...r.cap, id: r.id }] : [],
-    ),
-  ]) {
+  for (const cap of capsOf(card)) {
     const key = periodKey(cap.period, date, result.anniversary)
     if (key && !result.cap_usage[cap.id])
       result.cap_usage[cap.id] = {
         period: key,
-        spent: pick(random, [0, cap.amount, Math.floor(random() * cap.amount)]),
+        spent: resolving
+          ? 0
+          : pick(random, [0, cap.amount, Math.floor(random() * cap.amount)]),
       }
   }
   return result
+}
+
+function capsOf(card: Card) {
+  return [
+    ...card.caps,
+    ...card.rules.flatMap((r) =>
+      typeof r.cap === 'object' ? [{ ...r.cap, id: r.id }] : [],
+    ),
+  ]
+}
+
+// With no amount, an answer takes the purchase to fit under any cap whose
+// spending isn't tracked.
+function untrackedRoom(wallets: Wallet[]) {
+  let room = Infinity
+  for (const held of wallets.flatMap((w) => w.cards)) {
+    const card = cards.get(held.id)
+    for (const cap of card ? capsOf(card) : [])
+      if (held.cap_usage[cap.id]?.spent === 0) room = Math.min(room, cap.amount)
+  }
+  return room
 }
 
 function drawWallet(
@@ -163,10 +188,18 @@ function drawWallet(
       activated: [],
       cap_usage: {},
     }
-    const result = complete(random, date, base, card)
+    const result = complete(random, date, base, card, !!known)
     for (const currency of [card.currency, card.pools_into?.currency]) {
       if (!currency) continue
       const saved = valuations[currency]
+      if (known && saved !== undefined) {
+        valuations[currency] = currencyValuation(
+          catalog,
+          { valuations },
+          currency,
+        ).centsPerUnit
+        continue
+      }
       if (
         typeof saved === 'number' ||
         (saved?.value !== undefined && !saved.range) ||
@@ -175,18 +208,16 @@ function drawWallet(
         continue
       const range =
         saved?.range ?? catalog.currencies.find((c) => c.id === currency)?.range
-      if (range) {
+      if (range && !known) {
         const [lo, hi] = range
         const value = pick(random, [lo, hi, lo + (hi - lo) * random()])
-        valuations[currency] = known
-          ? value
-          : pick<Wallet['valuations'][string]>(random, [
-              value,
-              { value },
-              {},
-              { range },
-              { value, range },
-            ])
+        valuations[currency] = pick<Wallet['valuations'][string]>(random, [
+          value,
+          { value },
+          {},
+          { range },
+          { value, range },
+        ])
       }
     }
     if (known) {
@@ -337,10 +368,15 @@ function oracle(trial: Trial, resolved: Resolution) {
       resolved.merchant,
       { credits: false, travelSites: false, today: resolved.purchase.date },
     )
-    return result.ranked.find((r) => r.cardId === result.decision?.cardId)
+    return {
+      pick: result.ranked.find((r) => r.cardId === result.decision?.cardId),
+      refused: !result.ranked.length && result.excluded.length > 0,
+    }
   }
-  const a = select('local')
-  const b = select('other')
+  const { pick: a, refused: noLocal } = select('local')
+  const { pick: b, refused: noOther } = select('other')
+  if (a && !b && noOther) return 'local'
+  if (b && !a && noLocal) return 'other'
   if (!a || !b) return 'undecided'
   const rate = a.effectiveReturnPct - b.effectiveReturnPct
   if (
@@ -420,7 +456,7 @@ test(
         throw new Error(JSON.stringify({ seed, trial }))
       const outcomes = new Set<string>()
       for (let i = 0; i < draws; i++) {
-        const resolved = {
+        const drawn = {
           ...resolveBill(random, bill),
           local: drawWallet(random, date, localIds, local),
           other: drawWallet(random, date, other, {
@@ -429,6 +465,19 @@ test(
             valuations: {},
           }),
         }
+        const resolved =
+          bill.purchase.amount === null
+            ? {
+                ...drawn,
+                purchase: {
+                  ...drawn.purchase,
+                  amount: Math.min(
+                    drawn.purchase.amount,
+                    untrackedRoom([drawn.local, drawn.other]),
+                  ),
+                },
+              }
+            : drawn
         const outcome = oracle(trial, resolved)
         if (result.outcome !== 'undecided' && outcome !== result.outcome)
           throw new Error(
