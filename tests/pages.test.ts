@@ -1313,7 +1313,9 @@ describe('the built static pages', () => {
     // The issuer settles how Meijer codes for its own cards.
     const meijer = page('meijer')
     expect(meijer).toContain('American Express names Meijer among its examples')
-    expect(meijer).not.toMatch(/amex-gold">[^<]+<\/a>: its [^<]* leaves it out/)
+    expect(meijer).not.toMatch(
+      /<li><a href="\/cards\/amex-gold">[^<]+<\/a>: 4x/,
+    )
   })
 
   test("a store page's issuer lists are rows, cards sharing the same words in one, the quotes kept", () => {
@@ -1365,12 +1367,13 @@ describe('the built static pages', () => {
         ),
       )
     const walmart = page('walmart')
-    expect(walmart).not.toContain('Counted as a superstore')
+    expect(walmart).not.toContain('As a superstore, ')
     expect(page('best-buy')).not.toContain('Amex Blue Cash Everyday (3%')
     expect(page('netflix')).toContain(
       'Bank of America Customized Cash Rewards (3% cash back, up to 5.25% with BofA Rewards Premier)',
     )
     expect(page('costco')).not.toMatch(/\(3\.5% cash back with/)
+    expect(page('costco')).not.toContain('Amex Gold: 4x')
     const wholeFoods = page('whole-foods')
     expect(wholeFoods).toContain(
       'Prime Visa: 5% cash back at Whole Foods Market with Amazon Prime, 3% without. “including any physical Whole Foods Market locations',
@@ -1380,7 +1383,7 @@ describe('the built static pages', () => {
       'Discover it Cash Back: “purchases made over the phone or online for internet, cable',
     )
     expect(page('starbucks')).toContain(
-      "U.S. Bank Cash+: its 2% cash back on restaurants leaves it out: “Excludes most fast food restaurants like McDonald's”",
+      "U.S. Bank Cash+: 2% cash back on restaurants. “Excludes most fast food restaurants like McDonald's”",
     )
     expect(walmart).toContain(
       "Verizon says Verizon Visa's 4% bonus is for Verizon store purchases, and names Walmart among the stores that earn 1% instead.",

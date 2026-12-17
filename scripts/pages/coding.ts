@@ -565,11 +565,15 @@ function issuerListsHtml(ctx: PageContext, merchant: Merchant): string {
       })
     } else groups.set(key, { namings: [n], who, examples, lines })
   }
+  // The bonuses worth most first, as in the chips below.
+  const worth = (g: { namings: Naming[] }) =>
+    Math.max(...g.namings.map((n) => valueOf(ctx, n.card, n.rule.rate)))
   const rows = [...groups.values()].sort(
     (a, b) =>
-      a.who.localeCompare(b.who) ||
       Number(a.namings[0]?.list !== 'earning') -
-        Number(b.namings[0]?.list !== 'earning'),
+        Number(b.namings[0]?.list !== 'earning') ||
+      worth(b) - worth(a) ||
+      a.who.localeCompare(b.who),
   )
   if (rows.length === 0) return ''
   // Two pages on one site are told apart by the card each is for.
@@ -863,6 +867,18 @@ function namedItems(
   return rules.map((r) => line(r, ''))
 }
 
+// A card whose network the store turns away in store and online: what its
+// terms say about the store doesn't matter there. Unknown counts as taken.
+function refusedEverywhere(m: Merchant, card: Card): boolean {
+  const ways =
+    m.in_store || m.online
+      ? [m.in_store?.accepts ?? m.accepts, m.online?.accepts ?? m.accepts]
+      : [m.accepts]
+  return ways.every(
+    (a) => a !== undefined && !a.some((n) => n === card.network),
+  )
+}
+
 // A store page's "How it codes": the category, the notes, and the rules that
 // name it, pay there or leave it out, for each way it may code.
 export function howItCodes(
@@ -923,7 +939,7 @@ export function howItCodes(
           ways.some((w) => ex?.categories?.some((c) => categoryMatches(c, w))))
       if (leftOut && rule.named?.not_earning?.includes(merchant.id))
         saidAbove = true
-      else if (leftOut) {
+      else if (leftOut && !refusedEverywhere(merchant, card)) {
         const why = exclusionText(
           ctx,
           card,
@@ -933,7 +949,7 @@ export function howItCodes(
         excluding.push({
           card,
           rule,
-          html: `<li>${cardLink(ctx, card)}: its ${esc(earnText(ctx.catalog, rule.rate, card.currency))} on ${esc(leftOutOf(ctx, card, rule, ways))} leaves it out${why.quote ? `: ${ctx.quoteHtml(why.quote)}` : why.note ? `: ${esc(why.note)}` : '.'}</li>`,
+          html: `<li>${cardLink(ctx, card)}: ${esc(earnText(ctx.catalog, rule.rate, card.currency))} on ${esc(leftOutOf(ctx, card, rule, ways))}${why.quote ? `. ${ctx.quoteHtml(why.quote)}` : why.note ? `. ${esc(why.note)}` : '.'}</li>`,
         })
       }
     }
@@ -986,7 +1002,7 @@ export function howItCodes(
       ),
     )
     parts.push(
-      `<p>${way === merchant.category ? 'Counted' : 'If it counts'} ${esc(codesText(ctx, way))}, ${String(paying.length)} ${paying.length === 1 ? 'card pays' : 'cards pay'} a category bonus here: ${text}</p>${more}`,
+      `<p>${way === merchant.category ? capitalize(esc(codesText(ctx, way))) : `If it counts ${esc(codesText(ctx, way))}`}, ${String(paying.length)} ${paying.length === 1 ? 'card pays' : 'cards pay'} a category bonus here: ${text}</p>${more}`,
     )
   }
   return `<h2 id="how-it-codes">How it counts</h2>${parts.join('')}`
