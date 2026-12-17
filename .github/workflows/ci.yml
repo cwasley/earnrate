@@ -64,7 +64,6 @@ jobs:
           node-version-file: .node-version
           cache: yarn
       - run: yarn install --frozen-lockfile
-      - run: yarn smoke:pack
       # The site build draws the pages' social preview images in Chromium.
       # The browser download is cached per Playwright version and runner OS;
       # --with-deps still installs the system libraries it needs every run.
@@ -108,11 +107,10 @@ jobs:
       - run: yarn remote:check
       - run: yarn monitor:check
       - run: yarn pass:check
-      - run: yarn mcpb:pack
-      - run: yarn smoke:mcpb
 
   # The published package runs on older Node than development does; check it
-  # installs and runs on the oldest Node users are likely to have.
+  # installs and runs on the development Node and on the oldest Node users
+  # are likely to have.
   package-on-node-22:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -124,6 +122,8 @@ jobs:
           cache: yarn
       - run: yarn install --frozen-lockfile
       - run: yarn mcpb:pack
+      - run: yarn smoke:pack
+      - run: yarn smoke:mcpb
       - uses: actions/setup-node@v7
         with:
           node-version: 22
