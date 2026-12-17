@@ -234,6 +234,17 @@ test("a store Here isn't sure of keeps the name the phone searched off the Watch
   }
 })
 
+test('a store the phone places abroad is never Here', () => {
+  const w = watch({
+    wallet: { cards: [{ id: 'citi-double-cash' }] },
+    today: TODAY,
+    now: NOW,
+    store: at('Target abroad', { merchantId: 'target' }),
+  })
+  expect(w.here).toBeNull()
+  expect(w.compact.here).toBeNull()
+})
+
 test('Here lasts five minutes from when the phone saw the store', () => {
   const wallet = { cards: [{ id: 'amex-gold' }] }
   const seen = (ago: number, now = NOW) =>

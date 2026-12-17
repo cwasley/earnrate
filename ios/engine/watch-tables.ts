@@ -299,6 +299,7 @@ function hereRow(
     today: day,
   })
   const { merchant } = rec
+  if (merchant.place?.abroad) return null
   const unsure = (open: 'choice' | 'phone'): WatchHere => ({
     id: 'here',
     label: WATCH_HERE_UNSURE,
