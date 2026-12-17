@@ -1688,11 +1688,12 @@ struct BillRequest: Equatable {
 
     // The sheet's words, with the kept partner's name where it was given.
     func whoPaysScreen() async throws -> WhoPaysScreenText {
-        if let whoPaysText, whoPaysText.name == partner.name { return whoPaysText.text }
+        let name = partner.name
+        if let whoPaysText, whoPaysText.name == name { return whoPaysText.text }
         var fields: [String: Any] = [:]
-        if let name = partner.name { fields["partner"] = name }
+        if let name { fields["partner"] = name }
         let text: WhoPaysScreenText = try await request("whoPaysScreen", fields)
-        whoPaysText = (partner.name, text)
+        whoPaysText = (name, text)
         return text
     }
 

@@ -704,3 +704,9 @@ test('a long verdict wraps in its own row at the accessibility sizes', () => {
     /if size\.isAccessibilitySize \{\s+VStack\(spacing: 12 \+ half\) \{\s+if let shared \{ badge\(shared\) \}\s+you\(\)\s+them\(\)/,
   )
 })
+
+test('the sheet’s words are cached under the name they were asked with', () => {
+  expect(swift('AppModel.swift')).toMatch(
+    /let name = partner\.name\s+if let whoPaysText, whoPaysText\.name == name \{ return whoPaysText\.text \}\s+var fields: \[String: Any\] = \[:\]\s+if let name \{ fields\["partner"\] = name \}\s+let text: WhoPaysScreenText = try await request\("whoPaysScreen", fields\)\s+whoPaysText = \(name, text\)/,
+  )
+})
