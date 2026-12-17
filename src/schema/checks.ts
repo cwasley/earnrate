@@ -60,15 +60,27 @@ export const checkedQuotes = (
     : card.evidence.filter((e) => OFFER_CHECK_RULES.has(e.rule))
 
 // FNV-1a, 64-bit: the engine runs in browsers and Workers, so no node:crypto.
-// It only tells a changed card file from an unchanged one.
-function fnv1a64(text: string): string {
-  const mask = (1n << 64n) - 1n
-  let hash = 0xcbf29ce484222325n
+// It only tells a changed card file from an unchanged one. The state is four
+// 16-bit pieces, low first, because BigInt made this most of a page build's
+// time. The prime is 2^40 + 0x1b3: its 2^40 adds pieces 0 and 1, shifted
+// left 8, into pieces 2 and 3.
+export function fnv1a64(text: string): string {
+  let h0 = 0x2325
+  let h1 = 0x8422
+  let h2 = 0x9ce4
+  let h3 = 0xcbf2
   for (let i = 0; i < text.length; i++) {
-    hash ^= BigInt(text.charCodeAt(i))
-    hash = (hash * 0x100000001b3n) & mask
+    h0 ^= text.charCodeAt(i)
+    const t0 = h0 * 0x1b3
+    const t1 = h1 * 0x1b3 + (t0 >>> 16)
+    const t2 = h2 * 0x1b3 + (h0 << 8) + (t1 >>> 16)
+    const t3 = h3 * 0x1b3 + (h1 << 8) + (t2 >>> 16)
+    h0 = t0 & 0xffff
+    h1 = t1 & 0xffff
+    h2 = t2 & 0xffff
+    h3 = t3 & 0xffff
   }
-  return hash.toString(16).padStart(16, '0')
+  return [h3, h2, h1, h0].map((h) => h.toString(16).padStart(4, '0')).join('')
 }
 
 // The card's quotes for a mode, in any order.
