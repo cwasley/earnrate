@@ -1547,8 +1547,13 @@ struct BillRequest: Equatable {
         }
         try draft.save(amounts, sources: sources, store: store, snapshot: snapshot) {
             guard changed else { return spendingRevision }
+            let defaults = UserDefaults.standard
+            let previous = defaults.data(forKey: Self.spendingKey)
             Self.save(amounts, Self.spendingKey)
-            guard Self.loadSpending() == amounts, UserDefaults.standard.synchronize() else { throw SpendFailure.failed }
+            guard Self.loadSpending() == amounts, defaults.synchronize() else {
+                defaults.set(previous, forKey: Self.spendingKey)
+                throw SpendFailure.failed
+            }
             spending = amounts
             spendingRevision += 1
             walletCopyChanged()
@@ -1670,6 +1675,10 @@ struct BillRequest: Equatable {
         editSpending(leaving, amounts: ["Dining": 250])
         flushSpending(leaving)
         precondition(!leaving.pending && Self.loadSpending() == ["Dining": 250])
+        let invalid = spendingDraft()
+        invalid.edit(["Dining": .nan])
+        flushSpending(invalid)
+        precondition(invalid.saveFailed && Self.loadSpending() == spending && spending == ["Dining": 250])
     }
     #endif
 
