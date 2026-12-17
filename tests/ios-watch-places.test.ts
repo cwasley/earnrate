@@ -269,6 +269,27 @@ test('a car rental whose pick turns on coverage opens the phone', () => {
   }
 })
 
+test('the compact state follows the rows the Watch gets', () => {
+  const only = (id: string) => ({ cards: [{ id }] })
+  const abroad = watch({
+    wallet: only('amazon-store-card'),
+    today: TODAY,
+    now: NOW,
+    abroad: true,
+  })
+  expect(abroad.state).toBe('ready')
+  expect(abroad.compact.state).toBe('no-pick')
+  const target = watch({
+    wallet: only('td-bank-target-circle-card'),
+    today: TODAY,
+    now: NOW,
+    store: at('Target'),
+  })
+  expect(target.state).toBe('no-pick')
+  expect(target.compact.here?.cardId).toBe('td-bank-target-circle-card')
+  expect(target.compact.state).toBe('ready')
+})
+
 test('Here lasts five minutes from when the phone saw the store', () => {
   const wallet = { cards: [{ id: 'amex-gold' }] }
   const seen = (ago: number, now = NOW) =>

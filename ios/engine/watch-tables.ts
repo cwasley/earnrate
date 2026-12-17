@@ -537,18 +537,29 @@ export function watchCompact(
   now: number,
 ): WatchCompact {
   const here = places.here
+  const everyday = table.everyday
+    .filter((row) => !abroad || row.detail.country !== 'US')
+    .map(compactRow)
+  const kinds = places.kinds.map(compactRow)
+  const fresh =
+    here && now < here.expires
+      ? { ...compactRow(here), expires: here.expires }
+      : null
+  const picked = [...everyday, ...kinds, ...(fresh ? [fresh] : [])].some(
+    (row) => row.cardId !== null,
+  )
   return {
     day: table.day,
-    state: table.state,
+    state:
+      table.state === 'empty' || table.state === 'invalid'
+        ? table.state
+        : picked
+          ? 'ready'
+          : 'no-pick',
     abroad,
-    everyday: table.everyday
-      .filter((row) => !abroad || row.detail.country !== 'US')
-      .map(compactRow),
-    kinds: places.kinds.map(compactRow),
-    here:
-      here && now < here.expires
-        ? { ...compactRow(here), expires: here.expires }
-        : null,
+    everyday,
+    kinds,
+    here: fresh,
     bonuses: table.bonuses,
   }
 }
