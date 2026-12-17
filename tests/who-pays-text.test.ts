@@ -508,3 +508,8 @@ test('lines about one side read as plain sentences', () => {
     /^Your Wells Fargo Active Cash comes with cell phone protection/,
   )
 })
+
+test('a checkout that could change the payer heads the answer', () => {
+  const { view } = compare('etsy.com', ['paypal-cashback-mastercard'])
+  expect(view.headline).toBe('Depends on checkout')
+})
