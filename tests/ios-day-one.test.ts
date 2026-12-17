@@ -575,6 +575,30 @@ describe('the welcome bonus', () => {
     }
   })
 
+  test('an offer with no spending to track shows its terms without a task', () => {
+    for (const id of ['chase-prime-visa', 'capital-one-rei-co-op-mastercard']) {
+      const w = wallet(id, { opened: today })
+      const s = screen(w, id)
+      expect(s.progress?.total ?? 0).toBe(
+        dayOne(catalog, w, id, today).tiles.length,
+      )
+      expect(s.bonus).toMatchObject({ line: /with no spending required$/ })
+      const o = dayOneOffer(catalog, w, { id, today, spending }, cardOf)
+      expect(o).toMatchObject({
+        published: { terms: 'No spending required' },
+        confirm: null,
+        status: null,
+        question: null,
+        scenarios: [],
+        plan: null,
+        editor: { draft: { reward: null, spend: null, by: null } },
+      })
+      expect(o.how.sections.find((x) => x.title === 'Offer')?.text).toMatch(
+        /with no spending required\. .*gift card/i,
+      )
+    }
+  })
+
   test('a draft with its reward cleared shows no forecast, beside the public offer', () => {
     for (const w of [wallet(gold, { opened: today }), tracked()]) {
       const o = offerScreen(w, { draft: draft({ reward: null }) })

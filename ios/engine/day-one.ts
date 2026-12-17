@@ -7,6 +7,7 @@ import {
 import { addMonths, bonusTerms } from '../../src/engine/bonus.ts'
 import { dayOne } from '../../src/engine/day-one.ts'
 import { bonusPlan } from '../../src/engine/day-one-bonus.ts'
+import { offerShortTerms } from '../../src/engine/offers.ts'
 import { inEffect } from '../../src/engine/periods.ts'
 import type { Spending } from '../../src/engine/renewal.ts'
 import {
@@ -288,6 +289,12 @@ export function dayOneScreen<L>(
     ),
   )
   const bonusCounted = result.progress.total > result.tiles.length
+  const untracked =
+    !bonusCounted &&
+    card.welcome_offer?.spend === 0 &&
+    inEffect(card.welcome_offer, today)
+      ? card.welcome_offer
+      : null
   const bonusDone = held?.bonus !== undefined && !preview
   const nothing = result.progress.total === 0
   return {
@@ -323,7 +330,16 @@ export function dayOneScreen<L>(
           line: bonusDone ? DAY_ONE.bonusSaved : DAY_ONE.bonusOpen,
           done: bonusDone,
         }
-      : null,
+      : untracked
+        ? {
+            title: DAY_ONE.bonus,
+            line: offerShortTerms(
+              untracked,
+              currencyName(catalog, card.currency),
+            ),
+            done: false,
+          }
+        : null,
     how:
       result.tiles.length === 0
         ? null
@@ -520,6 +536,7 @@ export const DAY_ONE_OFFER = {
   keepMet:
     "You've already reached this bonus's spending, so its terms stay as they are.",
   pointsOnCash: 'This card earns cash back, so enter the reward in dollars.',
+  noSpending: 'No spending required',
 }
 
 const unitWord = (catalog: Catalog, card: Card) =>
@@ -579,8 +596,13 @@ function draftOf(
   live: Card['welcome_offer'],
 ): OfferDraft {
   const bonus = preview ? undefined : held?.bonus
-  // Saved terms lean on the offer they were saved under, ended or not.
-  const offer = bonus ? card.welcome_offer : live
+  // Saved terms lean on the offer they were saved under, ended or not. An
+  // offer paid with no spending suggests no terms to track.
+  const offer = bonus
+    ? card.welcome_offer
+    : live && live.spend > 0
+      ? live
+      : undefined
   const cash = card.currency === 'cash'
   if (bonus && (bonus.points !== undefined || bonus.dollars !== undefined))
     return {
@@ -790,9 +812,11 @@ export function dayOneOffer<L>(
             ? `Due today · ${money(status.remaining)} left`
             : `${money(status.remaining)} left by ${nearDate(deadline, today)}`
           : null
-  const offerSection = offer
-    ? `${issuer} lists ${lowerFirst(rewardText(catalog, card, offer, offer.varies === true))} for ${money(offer.spend)} in eligible purchases in ${monthsWord(offer.months)}.${offer.varies ? ' Your offer may be lower, or you may have no offer.' : ''}`
-    : DAY_ONE_OFFER.noPublished
+  const offerSection = !offer
+    ? DAY_ONE_OFFER.noPublished
+    : offer.spend > 0
+      ? `${issuer} lists ${lowerFirst(rewardText(catalog, card, offer, offer.varies === true))} for ${money(offer.spend)} in eligible purchases in ${monthsWord(offer.months)}.${offer.varies ? ' Your offer may be lower, or you may have no offer.' : ''}`
+      : `${issuer} lists ${offerShortTerms(offer, currencyName(catalog, card.currency))}.${offer.note ? ` ${offer.note}` : ''}`
   const ownSection =
     ownTerms && draft.reward !== null
       ? `You entered ${lowerFirst(rewardText(catalog, card, ownTerms))} for ${money(ownTerms.spend)} by ${nearDate(ownTerms.by, today)}.`
@@ -858,7 +882,10 @@ export function dayOneOffer<L>(
     published: offer
       ? {
           reward: rewardText(catalog, card, offer, offer.varies === true),
-          terms: `After ${money(offer.spend)} in ${monthsWord(offer.months)}`,
+          terms:
+            offer.spend > 0
+              ? `After ${money(offer.spend)} in ${monthsWord(offer.months)}`
+              : DAY_ONE_OFFER.noSpending,
           varies: offer.varies ? DAY_ONE_OFFER.varies : null,
         }
       : null,
@@ -912,7 +939,8 @@ export function dayOneOffer<L>(
           }
         : null,
     how: { title: DAY_ONE.how, sections },
-    confirm: offer && !preview ? DAY_ONE_OFFER.confirm : null,
+    confirm:
+      offer && offer.spend > 0 && !preview ? DAY_ONE_OFFER.confirm : null,
     enter: preview ? null : DAY_ONE_OFFER.enter,
     editor: preview
       ? null
