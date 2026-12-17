@@ -78,7 +78,7 @@ import {
   PHONE_CTA,
   safariOnApple,
   TITLE_MAX,
-  WIDE_CTA,
+  AI_LINK,
 } from '../scripts/pages/site.ts'
 import { quoteText } from '../scripts/pages/rules.ts'
 import { ROOT } from './helpers.ts'
@@ -1770,13 +1770,29 @@ describe('the built static pages', () => {
     )
   })
 
-  test("every built page's header offers the iPhone app on a phone and AI apps wider, and the home page has only the tabs", () => {
-    const nav = `<a class="header-cta cta-phone" href="${APP_STORE_URL}">${PHONE_CTA}</a><a class="header-cta cta-wide" href="/#claude">${WIDE_CTA}</a>`
-    for (const { file, html } of pages) {
-      if (file.startsWith(out)) expect(html, file).toContain(nav)
-      if (file === path.join(ROOT, 'site', 'index.html'))
-        expect(html, file).not.toContain('class="app-nav"')
-    }
+  test("every built page's header offers the iPhone app, with AI apps beside it, and its last step leads with the app", () => {
+    const nav = `<a class="nav-link" href="/#claude">${AI_LINK}</a><a class="header-cta" href="${APP_STORE_URL}">${PHONE_CTA}</a>`
+    const next = `<p class="actions"><a class="button" href="${APP_STORE_URL}">${PHONE_CTA}</a><a class="button quiet" href="/#wallet">Add my cards</a>`
+    for (const { file, html } of pages)
+      if (file.startsWith(out)) {
+        expect(html, file).toContain(nav)
+        expect(html, file).toContain(next)
+      }
+    const home = readFileSync(path.join(ROOT, 'site', 'index.html'), 'utf8')
+    const flat = home.replace(/\s+/g, ' ')
+    expect(flat).toContain(
+      `href="${APP_STORE_URL}" data-count="app-store" >${PHONE_CTA}</a`,
+    )
+    expect(flat).toContain(
+      `class="nav-link" href="#claude" data-count="cta-claude" >${AI_LINK}</a`,
+    )
+    expect(home).toMatch(/id="tab-iphone" checked/)
+    const support = readFileSync(
+      path.join(ROOT, 'site', 'support.html'),
+      'utf8',
+    )
+    expect(support).toContain('<!--earnrate:header-->')
+    expect(support).toContain('<nav class="crumbs" aria-label="Breadcrumb">')
   })
 })
 
