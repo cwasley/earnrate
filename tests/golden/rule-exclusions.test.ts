@@ -74,4 +74,11 @@ describe('quotes and notes', () => {
       ),
     ).toBe(true)
   })
+
+  test("Blue Cash Preferred's transit note leaves out only what Amex's terms do", () => {
+    const bcp = catalog.cards.find((c) => c.id === 'amex-blue-cash-preferred')
+    const note = bcp?.rules.find((r) => r.id === 'transit')?.note
+    expect(note).toContain("Airfare, car rental and cruises aren't transit.")
+    expect(note).not.toContain('tram')
+  })
 })

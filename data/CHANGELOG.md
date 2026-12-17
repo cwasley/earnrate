@@ -9,6 +9,7 @@ Every change to card rules, merchants, categories or currencies under `data/`. B
 - Capital One Savor (`capital-one-savor`): its 3% entertainment rule leaves out StubHub, SeatGeek, Vivid Seats, Eventbrite and Ticketmaster, which now earn 1%. Capital One: "Entertainment purchases made through a third party site or by a vendor that does not categorize themselves under one of the qualifying entertainment merchandise category codes will earn 1% cash back." Live Nation keeps 3%. [Savor rewards disclosures](https://disclosures.capitalone.com/disclosure.43007.en-US.html)
 - Marriott Bonvoy Bevy (`amex-marriott-bonvoy-bevy`): its 4x restaurant rule leaves out bars and nightclubs (`dining.bars`, one category code), which now earn the base 2x. Amex: "You will NOT earn 2 additional points for purchases at nightclubs or convenience stores." [Bevy terms](https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/marriott-bonvoy-bevy-card/25330-10-0#offer-terms)
 - American Express Gold (`amex-gold`): the restaurant rule gets a quote for restaurants inside another establishment ("a restaurant located within another establishment (e.g., a restaurant inside a hotel, casino, or event venue)"). Evidence only. [Gold terms](https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/gold-card/25330-10-0#offer-terms)
+- Blue Cash Preferred (`amex-blue-cash-preferred`): the transit note drops "and trams", which no Amex page says; the terms leave out only "(airfare, car rental and cruises are not considered transit)". Wording only.
 
 ## 2026.12.16.2
 

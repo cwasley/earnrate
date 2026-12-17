@@ -58,6 +58,11 @@
       field: rules.restaurants
       summary: The restaurant rule's note that restaurants inside hotels, casinos and event venues don't count is now quoted from Amex's terms.
       source: https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/gold-card/25330-10-0#offer-terms
+    - cause: wording
+      cards: [amex-blue-cash-preferred]
+      field: rules.transit.note
+      summary: The transit note no longer says trams aren't transit; Amex's terms leave out only airfare, car rental and cruises.
+      source: https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/blue-cash-preferred-credit-card/25330-10-0#offer-terms
 
 - version: '2026.12.16.2'
   date: 2026-12-16
