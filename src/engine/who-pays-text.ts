@@ -39,7 +39,7 @@ import {
 import type { MerchantResolution, RankedCard, Recommendation } from './types.ts'
 import type { WhoPaysBill, WhoPaysResult, WhoPaysRow } from './who-pays.ts'
 
-type Role = 'guest' | 'saved'
+export type Role = 'guest' | 'saved'
 type Bounds = WhoPaysResult['capBounds'][number]
 type Figure = Pick<RankedCard, 'effectiveReturnPct' | 'earned'>
 type AnswerRow = {
@@ -58,6 +58,33 @@ const sources: Record<MerchantResolution['source'], string> = {
   none: 'No merchant match. Only everyday rates are shown.',
   llm: 'The merchant category is an AI estimate.',
 }
+
+const NAME_LENGTH = 20
+const DEFAULT_NAMES = { guest: 'Friend', saved: 'Partner' } as const
+
+// A partner's or friend's name as typed, ready to show: one space between
+// words, at most 20 characters and a typographic apostrophe. Null for none,
+// and for "You", which already names this phone's side.
+export function personName(raw: string | null | undefined): string | null {
+  const spaced = (raw ?? '').replace(/[\p{Cc}\s]+/gu, ' ').trim()
+  const characters =
+    typeof Intl.Segmenter === 'function'
+      ? Array.from(new Intl.Segmenter().segment(spaced), (s) => s.segment)
+      : Array.from(spaced)
+  const name = characters
+    .slice(0, NAME_LENGTH)
+    .join('')
+    .trim()
+    .replace(/'/g, '’')
+  return name === '' || name.toLowerCase() === 'you' ? null : name
+}
+
+// "Sam’s cards", "Partner’s cards", "James’s cards".
+export const whoseCards = (name: string) => `${name}’s cards`
+
+// Who the other side is: the name given, or Friend or Partner.
+export const otherName = (role: Role, name?: string | null) =>
+  personName(name) ?? DEFAULT_NAMES[role]
 
 function product(catalog: Catalog, id: string) {
   const card = catalog.cards.find((c) => c.id === id)
@@ -256,8 +283,9 @@ export function whoPaysView(
   bill: WhoPaysBill,
   result: WhoPaysResult,
   role: Role,
+  name?: string | null,
 ) {
-  const other = role === 'guest' ? 'Friend' : 'Partner'
+  const other = otherName(role, name)
   const title = headline(result, other)
   const fees = result.rows.some((r) => r.pick?.foreignFee)
   const difference =

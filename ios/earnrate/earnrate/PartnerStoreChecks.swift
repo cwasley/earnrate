@@ -47,6 +47,25 @@ enum PartnerStoreChecks {
         let restarted = PartnerStore(file: file, unlocked: { unlocked })
         await restarted.load(validate: validate)
         precondition(restarted.cards == ids, "a restart lost the kept list")
+        precondition(restarted.name == nil)
+
+        // A name is kept beside the list, changed in place and survives a
+        // restart; a file from before names reads as one without.
+        try restarted.rename("  Sam  ")
+        precondition(restarted.name == "Sam" && restarted.cards == ids)
+        let named = try JSONSerialization.jsonObject(with: Data(contentsOf: file.url)) as? [String: Any]
+        precondition(named?["name"] as? String == "Sam" && named?["format"] as? Int == 1)
+        let reopened = PartnerStore(file: file, unlocked: { unlocked })
+        await reopened.load(validate: validate)
+        precondition(reopened.name == "Sam" && reopened.cards == ids, "a restart lost the name")
+        try reopened.rename(String(repeating: "x", count: 40))
+        precondition(reopened.name?.count == PersonName.limit)
+        try reopened.rename(" ")
+        precondition(reopened.name == nil && reopened.cards == ids)
+        try kept.write(to: file.url)
+        await restarted.load(validate: validate)
+        precondition(restarted.name == nil && restarted.cards == ids, "a file from before names didn't load")
+        try checkAttributes(file)
 
         unlocked = false
         await restarted.load(validate: validate)
@@ -114,16 +133,17 @@ enum PartnerStoreChecks {
 
         let replacement = ["chase-sapphire-preferred"]
         await restarted.load { snapshot in
-            try await restarted.keep(replacement, today: today, validate: validate)
+            try await restarted.keep(replacement, name: "Alex", today: today, validate: validate)
             return try await validate(snapshot)
         }
-        precondition(restarted.cards == replacement, "a late load undid Replace")
+        precondition(restarted.cards == replacement && restarted.name == "Alex", "a late load undid Replace")
         await restarted.load { snapshot in
             try restarted.forget()
             return try await validate(snapshot)
         }
         precondition(restarted.state == .missing && restarted.revision > before)
         precondition(!manager.fileExists(atPath: file.url.path))
+        precondition(restarted.name == nil, "Forget kept the name")
         try restarted.forget()
         await restarted.load(validate: validate)
         precondition(restarted.state == .missing)

@@ -7,6 +7,13 @@ struct WhoPaysScreenText: Decodable {
         let yours: String
     }
 
+    // The name field's label, and what it shows empty.
+    struct Names: Decodable {
+        let label: String
+        let guest: String
+        let saved: String
+    }
+
     struct Picker: Decodable {
         let search: String
         let done: String
@@ -21,6 +28,7 @@ struct WhoPaysScreenText: Decodable {
     let amountAsk: Answer.AmountAsk
     let every: String
     let sides: Sides
+    let names: Names
     let pickTheirs: String
     let yourWallet: String
     let privacy: String
@@ -73,6 +81,7 @@ struct WhoPaysView: View {
     @State private var sharing: Bool
     @State private var keeping: Bool
     @State private var showingPartner: Bool
+    @State private var friendName: String
     @FocusState private var searching: Bool
 
     private struct Ask: Equatable {
@@ -80,6 +89,7 @@ struct WhoPaysView: View {
         let amount: Double?
         let attempt: Int
         let guest: WhoPaysGuest
+        let partner: String?
     }
 
     private enum Side: String, Identifiable {
@@ -93,6 +103,7 @@ struct WhoPaysView: View {
         _sharing = State(initialValue: guest.share)
         _keeping = State(initialValue: guest.review)
         _showingPartner = State(initialValue: guest.details)
+        _friendName = State(initialValue: guest.name ?? "")
     }
 
     // A link not yet accepted: its preview stands in for the comparison.
@@ -143,18 +154,22 @@ struct WhoPaysView: View {
                 }
             }
             .navigationDestination(isPresented: $showingPartner) {
-                if let text { PartnerView(text: text) }
+                if let text { PartnerView(text: text, name: model.partner.name) }
+            }
+        }
+        .task(id: [model.partner.name, guest.role == .guest ? guest.name : nil]) {
+            if let next = try? await model.whoPaysScreen(friend: guest.role == .guest ? guest.name : nil) {
+                text = next
             }
         }
         .task {
-            text = try? await model.whoPaysScreen()
             if let start = guest.query, query.isEmpty {
                 typed = start
                 query = start
             }
             if amount == nil { amount = guest.amount }
         }
-        .task(id: Ask(query: query, amount: amount, attempt: attempt, guest: guest)) {
+        .task(id: Ask(query: query, amount: amount, attempt: attempt, guest: guest, partner: model.partner.name)) {
             await compare()
         }
         .task(id: guest.fragment) {
@@ -169,7 +184,7 @@ struct WhoPaysView: View {
         .closedFromOutside($keeping)
         .sheet(isPresented: $keeping) {
             if let text {
-                PartnerKeepView(text: text, cards: guest.cards) { draft.role = .saved }
+                PartnerKeepView(text: text, cards: guest.cards, name: PersonName.clean(friendName)) { draft.role = .saved }
             }
         }
         .closedFromOutside($picking)
@@ -221,6 +236,11 @@ struct WhoPaysView: View {
                 Button { picking = .theirs } label: {
                     sideRow(guest.cards.isEmpty ? text.pickTheirs : otherName(text),
                             value: guest.cards.isEmpty ? nil : String(guest.cards.count))
+                }
+                if !guest.cards.isEmpty {
+                    PersonNameField(label: text.names.label, placeholder: text.names.guest, name: $friendName) {
+                        draft.name = PersonName.clean(friendName)
+                    }
                 }
                 if guest.cards.isEmpty, model.partner.state != .missing { partnerLink(text) }
             }

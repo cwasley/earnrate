@@ -432,7 +432,7 @@ private struct AnswerList: View {
             }
             Section {
                 NavigationLink {
-                    PartnerView(text: pair.text)
+                    PartnerView(text: pair.text, name: model.partner.name)
                 } label: {
                     LabeledContent(pair.text.sides.saved) {
                         Text(model.partner.cards?.count ?? 0, format: .number)

@@ -1,16 +1,19 @@
 import Foundation
 import Observation
 
-// A kept partner's cards: product ids and the day they were kept, nothing
-// else. One file in Application Support, fully protected and excluded from
-// backups, never in the wallet file, its iCloud copy, the App Group,
-// searches or any request.
+// A kept partner's cards: product ids, the day they were kept and the name
+// the person gave them, if any; nothing else. One file in Application
+// Support, fully protected and excluded from backups, never in the wallet
+// file, its iCloud copy, the App Group, widgets, searches or any request.
+// A file from before names has none, and an app from before names reads
+// past one, so the format stays 1.
 struct PartnerSnapshot: Codable, Equatable {
     static let currentFormat = 1
 
     let format: Int
     let ids: [String]
     let saved: String // the civil day it was kept, YYYY-MM-DD
+    var name: String? = nil
 }
 
 enum PartnerFailure: Error, Equatable {
@@ -151,6 +154,9 @@ struct PartnerFile {
         return snapshot.ids
     }
 
+    // The name the partner was kept under; nil for Partner.
+    var name: String? { state.snapshot?.name }
+
     // Reads the file and checks it against the card data in use; at launch,
     // after an unlock and after new card data. An error from the check
     // itself keeps what was shown.
@@ -185,13 +191,25 @@ struct PartnerFile {
         }
     }
 
-    func keep(_ ids: [String], today: String, validate: (PartnerSnapshot) async throws -> PartnerCheck) async throws {
-        let snapshot = PartnerSnapshot(format: PartnerSnapshot.currentFormat, ids: ids, saved: today)
+    func keep(_ ids: [String], name: String? = nil, today: String,
+              validate: (PartnerSnapshot) async throws -> PartnerCheck) async throws {
+        let snapshot = PartnerSnapshot(format: PartnerSnapshot.currentFormat, ids: ids, saved: today,
+                                       name: PersonName.clean(name))
         let checked = try await validate(snapshot)
         guard checked.ok else { throw PartnerFailure.failed }
         let bytes = try JSONEncoder().encode(snapshot)
         try file.replace(bytes)
         set(.kept(snapshot), check: checked, wrote: true)
+    }
+
+    // A new name, or none, for the kept list; written before it shows.
+    func rename(_ name: String?) throws {
+        guard case .kept(let snapshot) = state else { throw PartnerFailure.failed }
+        var next = snapshot
+        next.name = PersonName.clean(name)
+        guard next != snapshot else { return }
+        try file.replace(JSONEncoder().encode(next))
+        set(.kept(next), check: check, wrote: true)
     }
 
     func forget() throws {

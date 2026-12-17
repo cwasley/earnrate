@@ -567,6 +567,7 @@ import {
   type PhoneWhoPaysRequest,
 } from './who-pays.ts'
 import { decodeWhoPays, encodeWhoPays } from '../../src/engine/who-pays-link.ts'
+import { otherName, whoseCards } from '../../src/engine/who-pays-text.ts'
 import { APP_STORE_URL } from '../../site/app-store.ts'
 import {
   cardProtections,
@@ -2344,8 +2345,13 @@ function preparedAnswer(
 }
 
 // The comparison sheet's own words: its title, the search, the quick
-// purchases and the amount chip's keypad.
-export function whoPaysScreen() {
+// purchases and the amount chip's keypad, with the kept partner's name and
+// this sheet's friend's where they were given.
+export function whoPaysScreen(
+  request: { partner?: string | null; friend?: string | null } = {},
+) {
+  const partner = whoseCards(otherName('saved', request.partner))
+  const friend = whoseCards(otherName('guest', request.friend))
   return {
     title: 'Who pays?',
     done: 'Done',
@@ -2354,10 +2360,11 @@ export function whoPaysScreen() {
     amountAsk: AMOUNT_ASK,
     every: ANSWER_LABELS.every,
     sides: {
-      guest: "Friend's cards",
-      saved: "Partner's cards",
+      guest: friend,
+      saved: partner,
       yours: 'Your cards',
     },
+    names: { label: 'Name', guest: 'Friend', saved: 'Partner' },
     pickTheirs: 'Pick their cards here',
     yourWallet: 'My wallet',
     privacy: 'Only for this sheet. Nothing is saved or sent.',
@@ -2382,20 +2389,19 @@ export function whoPaysScreen() {
       keep: 'Keep as partner',
       keepNote:
         'Future store answers use both sets of cards on this iPhone. Nothing is sent back.',
-      replaceTitle: "Replace Partner's cards?",
+      replaceTitle: `Replace ${partner}?`,
       now: 'Now',
       next: 'New',
       replace: 'Replace',
       cancel: 'Cancel',
       saved: "Saved on this iPhone. Updates aren't automatic.",
       forget: 'Forget',
-      forgetAsk: "Forget Partner's cards?",
+      forgetAsk: `Forget ${partner}?`,
       forgetNote: 'Answers go back to your cards.',
-      failed: "Couldn't save Partner's cards",
-      locked: "Unlock this iPhone to use Partner's cards.",
-      unread: "Couldn't open Partner's cards",
-      outdated:
-        "Partner's cards need an update. Update earnrate, scan a new code or forget them.",
+      failed: `Couldn't save ${partner}`,
+      locked: `Unlock this iPhone to use ${partner}.`,
+      unread: `Couldn't open ${partner}`,
+      outdated: `${partner} need an update. Update earnrate, scan a new code or forget them.`,
     },
     both: 'Both',
   }
@@ -2460,7 +2466,7 @@ export function whoPaysLink(request: { fragment: string }) {
     }
   return {
     ok: true as const,
-    title: "Friend's cards",
+    title: whoseCards(otherName('guest')),
     ids: decoded.ids,
     cards: decoded.ids.map((id) => cardRow(id, new Set())),
     use: 'Compare',

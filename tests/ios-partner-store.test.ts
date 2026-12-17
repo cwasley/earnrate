@@ -64,8 +64,8 @@ test('keeping and forgetting a partner never touch My wallet or its iCloud copy'
 test('Friend for a guest, Partner once kept, and Forget to clear', () => {
   const text = whoPaysScreen()
   expect(text.sides).toMatchObject({
-    guest: "Friend's cards",
-    saved: "Partner's cards",
+    guest: 'Friend’s cards',
+    saved: 'Partner’s cards',
   })
   expect(text.partner).toMatchObject({
     keep: 'Keep as partner',

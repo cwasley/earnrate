@@ -482,8 +482,10 @@ struct BillRequest: Equatable {
             #if DEBUG
             // `-EarnratePartner capital-one-savor,capital-one-quicksilver`:
             // that list kept as Partner's cards, for screenshots.
+            // `-EarnratePartnerName Sam` names it.
             if let spec = UserDefaults.standard.string(forKey: "EarnratePartner") {
-                _ = await keepPartner(spec.split(separator: ",").map(String.init))
+                _ = await keepPartner(spec.split(separator: ",").map(String.init),
+                                      name: UserDefaults.standard.string(forKey: "EarnratePartnerName"))
             }
             #endif
             await loadPartner()
@@ -557,7 +559,7 @@ struct BillRequest: Equatable {
     var screenshotBrief: Brief?
     var screenshotSpending = false
 
-    // `who-pays:<share|code|details|keep|friend|same|empty|invalid|partner|link|bad-link>[:<purchase>[:<amount>]]`.
+    // `who-pays:<share|code|details|keep|friend|same|empty|invalid|partner|link|bad-link>[:<purchase>[:<amount>[:<friend's name>]]]`.
     // `share` is the sheet as Plans opens it (`code` with the code shown,
     // `details` with Partner's cards open); `keep` opens Keep's review;
     // `empty` is the sheet with nobody's cards yet; `link` previews a link's
@@ -581,6 +583,7 @@ struct BillRequest: Equatable {
         }
         if parts.count > 1, !parts[1].isEmpty { guest.query = parts[1] }
         if parts.count > 2 { guest.amount = Double(parts[2]) }
+        if parts.count > 3 { guest.name = PersonName.clean(parts[3]) }
         incoming = .whoPays(guest)
     }
 
@@ -1679,12 +1682,18 @@ struct BillRequest: Equatable {
 
     // MARK: Who pays?
 
-    @ObservationIgnored private var whoPaysText: WhoPaysScreenText?
+    @ObservationIgnored private var whoPaysText: (names: [String?], text: WhoPaysScreenText)?
 
-    func whoPaysScreen() async throws -> WhoPaysScreenText {
-        if let whoPaysText { return whoPaysText }
-        let text: WhoPaysScreenText = try await request("whoPaysScreen", [:])
-        whoPaysText = text
+    // The sheet's words, with the kept partner's name and the sheet's
+    // friend's where they were given.
+    func whoPaysScreen(friend: String? = nil) async throws -> WhoPaysScreenText {
+        let names = [partner.name, friend]
+        if let whoPaysText, whoPaysText.names == names { return whoPaysText.text }
+        var fields: [String: Any] = [:]
+        if let name = partner.name { fields["partner"] = name }
+        if let friend { fields["friend"] = friend }
+        let text: WhoPaysScreenText = try await request("whoPaysScreen", fields)
+        whoPaysText = (names, text)
         return text
     }
 
@@ -1714,6 +1723,7 @@ struct BillRequest: Equatable {
         if let kind { fields["kind"] = kind }
         if let kindFrom { fields["kindFrom"] = kindFrom }
         if let payment { fields["payment"] = payment }
+        if let name = self.partner.name { fields["name"] = name }
         return try await request("whoPays", fields, wallet: true)
     }
 
@@ -1725,9 +1735,9 @@ struct BillRequest: Equatable {
 
     // Keeps a friend's list as Partner's cards, after the person confirmed
     // it; false when it couldn't be saved, with the last list still kept.
-    func keepPartner(_ ids: [String]) async -> Bool {
+    func keepPartner(_ ids: [String], name: String? = nil) async -> Bool {
         do {
-            try await partner.keep(ids, today: Day.text(.now), validate: checkPartner)
+            try await partner.keep(ids, name: name, today: Day.text(.now), validate: checkPartner)
         } catch {
             return false
         }
@@ -1735,7 +1745,19 @@ struct BillRequest: Equatable {
         return true
     }
 
-    // Deletes the kept list; answers go back to the person's own cards.
+    // Names the kept partner, or goes back to Partner; false when it
+    // couldn't be saved.
+    func renamePartner(_ name: String?) -> Bool {
+        do {
+            try partner.rename(name)
+        } catch {
+            return false
+        }
+        return true
+    }
+
+    // Deletes the kept list and its name; answers go back to the person's
+    // own cards.
     func forgetPartner() -> Bool {
         do {
             try partner.forget()
@@ -1768,6 +1790,7 @@ struct BillRequest: Equatable {
         ]
         if let amount { fields["amount"] = amount }
         if let local = guest.localCards { fields["localCards"] = local }
+        if let name = guest.role == .saved ? partner.name : guest.name { fields["name"] = name }
         return try await request("whoPays", fields, wallet: guest.localCards == nil)
     }
 

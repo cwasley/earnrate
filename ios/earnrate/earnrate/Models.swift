@@ -694,6 +694,8 @@ struct WhoPaysGuest: Equatable {
     let id = UUID()
     var cards: [String]
     var role: Role = .guest
+    // A friend's name, for this sheet only: never saved or sent.
+    var name: String? = nil
     var localCards: [String]? = nil
     var query: String? = nil
     var amount: Double? = nil
@@ -713,6 +715,18 @@ struct WhoPaysGuest: Equatable {
         current.cards = partner ?? []
         if partner == nil { current.role = .guest }
         return current
+    }
+}
+
+// A partner's or friend's name as typed: optional, trimmed and short. The
+// engine words it ("Sam pays", "Sam’s cards").
+enum PersonName {
+    static let limit = 20
+
+    static func clean(_ typed: String?) -> String? {
+        let name = String((typed ?? "").trimmingCharacters(in: .whitespacesAndNewlines).prefix(limit))
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        return name.isEmpty ? nil : name
     }
 }
 

@@ -92,7 +92,12 @@ export function whoPaysEvery(
 type Context = LocalContext &
   (
     | { shared: ReturnType<typeof decodeWhoPays> }
-    | { other?: readonly string[]; role?: 'guest' | 'saved' }
+    | {
+        other?: readonly string[]
+        role?: 'guest' | 'saved'
+        // The other side's name, for this answer's words only.
+        name?: string | null
+      }
   )
 
 export function whoPaysAnswer(
@@ -121,7 +126,13 @@ export function whoPaysAnswer(
     needsCategory: bill.merchant.source === 'none',
     view:
       mine.status === 'ranked' || theirs.status === 'ranked'
-        ? whoPaysView(catalog, bill, comparison, role)
+        ? whoPaysView(
+            catalog,
+            bill,
+            comparison,
+            role,
+            'shared' in context ? null : context.name,
+          )
         : null,
     every:
       mine.status === 'empty' || mine.status === 'invalid'
