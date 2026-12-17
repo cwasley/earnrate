@@ -195,4 +195,12 @@ test('a visit left during its Maps search is never shown', async () => {
   expect(
     stopped.slice(check, stopped.indexOf('await self.arrived(')),
   ).not.toMatch(/await/)
+
+  const exited = stopped.indexOf(
+    '!gather.left($0.id, since: arrived, epoch: begun)',
+  )
+  expect(exited).toBeGreaterThan(stopped.lastIndexOf('await look('))
+  expect(
+    stopped.slice(exited, stopped.indexOf('await self.arrived(')),
+  ).not.toMatch(/await/)
 })

@@ -368,6 +368,14 @@ enum ShoppingChecks {
         _ = gather.enter(place("h"), on: t, epoch: 2)
         gather.leave("h", on: t, epoch: 2)
         check(gather.take(epoch: 2) == nil, "an arrival already left was shown")
+
+        // A visit found after its store's circle was exited is let go.
+        gather.leave("v", on: t.addingTimeInterval(120), epoch: 2)
+        check(gather.left("v", since: t, epoch: 2), "a visit left by its circle during its search was shown")
+        check(gather.left("v", since: t.addingTimeInterval(120), epoch: 2), "a visit its circle left as it arrived was shown")
+        check(!gather.left("v", since: t.addingTimeInterval(180), epoch: 2), "an earlier circle exit dropped a new visit")
+        check(!gather.left("w", since: t, epoch: 2), "a visit with no circle exit was dropped")
+        check(!gather.left("v", since: t, epoch: 3), "an exit from before a change dropped a visit")
     }
 
     // A visit left while its Maps search ran isn't shown.

@@ -581,7 +581,9 @@ nonisolated struct NudgeWatchRows: Decodable {
         guard epoch == begun else { return }
         await look(near: location, now: true, stop: true)
         let reach = (AppModel.shared.home?.nudges.auto.visit).map { CLLocationDistance($0) } ?? Self.visitNear
-        let near = places.filter { $0.location.distance(from: location) <= reach }
+        let near = places.filter {
+            $0.location.distance(from: location) <= reach && !gather.left($0.id, since: arrived, epoch: begun)
+        }
         guard !near.isEmpty, !Self.left(departed, since: arrived) else { return }
         await self.arrived(at: near.map { ($0, arrived) }, near: location, epoch: begun)
     }
@@ -1122,6 +1124,12 @@ struct ArrivalGather {
         use(epoch)
         exits[id] = max(exits[id] ?? date, date)
         entries.removeAll { $0.place.id == id && $0.date <= date }
+    }
+
+    // Whether this epoch saw the place's circle exited at or after `date`:
+    // a stop there that began then has been left.
+    func left(_ id: String, since date: Date, epoch: Int) -> Bool {
+        epoch == self.epoch && exits[id].map { $0 >= date } ?? false
     }
 
     // What this epoch gathered, each entry at its own time; nil once the
