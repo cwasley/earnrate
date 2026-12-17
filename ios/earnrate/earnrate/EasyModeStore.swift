@@ -180,10 +180,13 @@ nonisolated struct EasyModeFile {
     }
 
     // Turned off by a change elsewhere: a wallet replaced or emptied, or
-    // rules that no longer fit it.
+    // rules that no longer fit it. The file goes even when this store hasn't
+    // read it yet, so a replaced wallet never loads the old rules.
     func reset(notice: String?) throws {
-        guard state != .off else { return }
-        try turnOff()
+        let wasOff = state == .off
+        try file.remove()
+        guard !wasOff else { return }
+        set(.off, wrote: true)
         self.notice = notice
     }
 
