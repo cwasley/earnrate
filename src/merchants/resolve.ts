@@ -418,6 +418,12 @@ export function resolveMerchant(
   input: string,
   channel: Channel | null,
 ): MerchantResolution {
+  const onboard = ONBOARD_WORD.exec(input)
+  if (onboard) {
+    const cruise = onboardCruise(catalog, input, onboard, channel)
+    if (cruise) return cruise
+  }
+
   const original = input.replace(/^\s*google\s*\*/i, 'Google ')
   if (original !== input) {
     const named = resolveQuery(
@@ -432,33 +438,37 @@ export function resolveMerchant(
 }
 
 const ONBOARD_CRUISE = 'other.cruise_onboard'
-const CRUISE_PURCHASE_WORDS =
-  /^(?:charges?|dining|drinks?|expenses?|gifts?|goods|gratuities|purchases?|services?|shopping|spa|spending|tips?|wi fi|wifi)\b/
-const ONBOARD_SUFFIX = /^on ?board (.+)$/
-const ONBOARD_AT = /^(.+?) on ?board (?:the )?(.+)$/
+const ONBOARD_WORD = /(?:^|[\s(])on(?:[-\s]+)?board(?=$|[\s),.!?])/i
+const CRUISE_BOOKING_WORDS =
+  /^(?:(?:cruise|cabin) )?(?:book(?:ings?)?|reserv(?:e|ations?)|sailings?)\b/
 
 function onboardCruise(
   catalog: Catalog,
-  overrides: Map<string, Merchant>,
-  seeds: Map<string, Merchant>,
-  query: string,
   input: string,
+  onboard: RegExpExecArray,
   channel: Channel | null,
 ): MerchantResolution | null {
   if (!catalog.categories.some((c) => c.id === ONBOARD_CRUISE)) return null
+  const overrides = buildIndex(catalog.merchants.overrides)
+  const seeds = buildIndex(catalog.merchants.seed)
   const find = (words: string) =>
     lookup(overrides, words) ?? lookup(seeds, words)
-  const prefix = find(query)
-  const rest = query.slice(prefix?.key.length ?? 0).trim()
-  const [, purchase = '', at = ''] = ONBOARD_AT.exec(query) ?? []
-  const match = CRUISE_PURCHASE_WORDS.test(ONBOARD_SUFFIX.exec(rest)?.[1] ?? '')
-    ? prefix
-    : CRUISE_PURCHASE_WORDS.test(purchase)
-      ? find(at)
-      : null
+  const before = normalizeMerchantName(input.slice(0, onboard.index))
+  const after = normalizeMerchantName(
+    input.slice(onboard.index + onboard[0].length),
+  ).replace(/^the /, '')
+  const first = find(before)
+  const match = first ?? find(after)
   if (match?.merchant.category !== 'travel.cruise') return null
+  const detail = first ? before.slice(first.key.length).trim() : before
+  if (CRUISE_BOOKING_WORDS.test(detail) || CRUISE_BOOKING_WORDS.test(after))
+    return null
 
   const merchant = match.merchant
+  const query = normalizeMerchantName(input)
+  const exact = overrides.get(query) ?? seeds.get(query)
+  if (exact && exact.id !== merchant.id) return null
+
   const source = catalog.merchants.overrides.includes(merchant)
     ? 'override'
     : 'seed'
@@ -479,18 +489,6 @@ function resolveQuery(
 ): MerchantResolution {
   const overrides = buildIndex(catalog.merchants.overrides)
   const seeds = buildIndex(catalog.merchants.seed)
-  if (/\bon ?board\b/.test(query)) {
-    const onboard = onboardCruise(
-      catalog,
-      overrides,
-      seeds,
-      query,
-      input,
-      channel,
-    )
-    if (onboard) return onboard
-  }
-
   const booking =
     overrides.has(query) || seeds.has(query)
       ? undefined
@@ -922,14 +920,16 @@ const AMOUNT_WORDS = /^\$\s?(\d{1,3}(?:,\d{3})+|\d+)(\.\d{1,2})?\s+/i
 const TRAILING_AMOUNT = /\s+\$?(\d{1,3}(?:,\d{3})+|\d+)(\.\d{1,2})?$/
 const LEADING_WORD = /^(at|on|for)\s+/i
 const WORD_AFTER_AMOUNT = /^(at|on|for|in)\s+/i
-const LAST_WORD_A_NUMBER = /\s\d+$/
+const LAST_WORD_A_NUMBER = /\s(\d+)$/
 
 // A store whose own name or alias ends in a whole number, typed whole:
 // "Phillips 66", "Motel 6". A dollar sign or cents always make it an amount.
 export function namedWithNumber(catalog: Catalog, text: string): boolean {
   const typed = text.trim()
-  if (!LAST_WORD_A_NUMBER.test(typed)) return false
+  const number = LAST_WORD_A_NUMBER.exec(typed)?.[1]
+  if (number === undefined) return false
   const key = normalizeMerchantName(typed)
+  if (!key.endsWith(` ${number}`)) return false
   return (
     buildIndex(catalog.merchants.overrides).has(key) ||
     buildIndex(catalog.merchants.seed).has(key)

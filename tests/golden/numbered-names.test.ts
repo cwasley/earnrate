@@ -185,6 +185,16 @@ describe('a store whose name ends in a number', () => {
     )
   })
 
+  test.each([
+    'https://www.silversea.com/',
+    'https://www.silversea.com/ onboard spa',
+  ])('separates an amount from %s', (merchant) => {
+    expect(splitPurchaseText(catalog, `${merchant} 100`)).toEqual({
+      merchant,
+      amount: 100,
+    })
+  })
+
   test('the CLI reads other trailing numbers as amounts, as before', async () => {
     for (const [words, id, charged] of [
       [['Target', '50'], 'target', 50],

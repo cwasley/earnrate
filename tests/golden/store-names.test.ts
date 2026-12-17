@@ -229,6 +229,13 @@ describe('cruise merchants', () => {
 
   test.each([
     ['Silversea onboard spa', 'silversea'],
+    ['Silversea onboard bar', 'silversea'],
+    ['Silversea onboard casino', 'silversea'],
+    ['Silversea spa onboard', 'silversea'],
+    ['Silversea spa onboard.', 'silversea'],
+    ['Silversea (onboard casino)', 'silversea'],
+    ['https://www.silversea.com/ onboard spa', 'silversea'],
+    ['Spa on-board https://www.silversea.com/', 'silversea'],
     ['Spa on board Silversea', 'silversea'],
     ['Disney Cruise Line on-board purchases', 'disney-cruise-line'],
   ])(
@@ -243,12 +250,48 @@ describe('cruise merchants', () => {
     },
   )
 
-  test.each(['Silversea reservation', 'Silversea onboard booking'])(
-    '%s stays a cruise booking',
-    (input) => {
-      expect(resolve(input).category).toBe('travel.cruise')
-    },
-  )
+  test('keeps an exact configured merchant named like an onboard purchase', () => {
+    const hertz = catalog.merchants.seed.find(
+      (merchant) => merchant.id === 'hertz',
+    )
+    if (!hertz) throw new Error('missing Hertz fixture')
+    const configured = {
+      ...catalog,
+      merchants: {
+        ...catalog.merchants,
+        overrides: [
+          { ...hertz, aliases: ['Silversea onboard cafe'] },
+          ...catalog.merchants.overrides,
+        ],
+      },
+    }
+    expect(
+      resolveMerchant(configured, 'Silversea onboard cafe', null),
+    ).toMatchObject({
+      category: 'travel.car_rental',
+      merchantId: 'hertz',
+    })
+  })
+
+  test.each([
+    'Silversea reservation',
+    'Silversea onboard booking',
+    'Silversea Caribbean sailing',
+    'https://www.silversea.com/destinations',
+  ])('%s stays a cruise booking', (input) => {
+    expect(resolve(input)).toMatchObject({
+      category: 'travel.cruise',
+      merchantId: 'silversea',
+    })
+  })
+
+  test.each([
+    'Onboard Coffee',
+    'Hertz onboard navigation',
+    'https://www.silversea.com/onboard',
+  ])('%s does not infer cruise spending', (input) => {
+    expect(resolve(input).category).not.toBe('other.cruise_onboard')
+  })
 
   test.each([
     'MSC',
