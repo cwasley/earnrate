@@ -497,6 +497,19 @@ describe('the welcome bonus', () => {
     })
   })
 
+  test('a draft missing its spend or spend-by day shows no forecast, not the saved one', () => {
+    for (const over of [{ spend: null }, { by: null }]) {
+      const o = offerScreen(tracked(), { draft: draft(over) })
+      expect(o).toMatchObject({
+        question: null,
+        scenarios: [],
+        plan: null,
+        bills: null,
+      })
+      expect(o.how.sections.map((x) => x.title)).not.toContain('Estimate')
+    }
+  })
+
   test('with no public offer the card page still takes complete personal terms', () => {
     const none = withOffer(undefined)
     const o = offerScreen(wallet(), { opened: today }, none)

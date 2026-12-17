@@ -692,11 +692,20 @@ export function dayOneOffer<L>(
   const base = preview
     ? (wallet ?? { cards: [], valuations: {}, memberships: [] })
     : (wallet as Wallet)
+  // An unfinished draft is planned as no terms, never as the saved ones.
+  const unfinished = request.draft != null && terms === undefined
   const plan = bonusPlan({
     catalog,
     wallet: preview
       ? { ...base, cards: base.cards.filter((c) => c.id !== id) }
-      : base,
+      : unfinished
+        ? {
+            ...base,
+            cards: base.cards.map((c) =>
+              c.id === id ? { ...c, bonus: undefined } : c,
+            ),
+          }
+        : base,
     id,
     today,
     ...(terms ? { terms } : {}),
