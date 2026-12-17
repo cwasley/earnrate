@@ -573,7 +573,7 @@ private struct WorthTile: View {
         .accessibilityAction { if let route { open(route) } }
         .accessibilityAction(named: worth.title) { assumes = true }
         .task(id: "\(model.spendingRevision)|\(model.spendingEvidenceRevision)") {
-            spending = await model.savedSpendingLines()
+            spending = await model.savedSpendingBasis()?.lines ?? []
         }
         #if DEBUG
         .task {

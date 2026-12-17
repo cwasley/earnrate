@@ -19,20 +19,23 @@ struct SpendingDetails: View {
 // only when there are such lines, so typical spending adds nothing.
 struct FigureDetails: View {
     @Environment(AppModel.self) private var model
-    let title: String
-    let lines: [String]
+    // Nil takes the explanation's own title, once it's worked out.
+    var title: String? = nil
+    var lines: [String] = []
     var stale = false
     var onlyYours = false
-    @State private var spending: [String] = []
+    @State private var basis: SpendingBasis?
+
+    private var spending: [String] { stale ? [] : basis?.lines ?? [] }
 
     var body: some View {
         Group {
-            if !(onlyYours && (stale || spending.isEmpty)) {
-                AssumesDisclosure(title: title, lines: lines + (stale ? [] : spending))
+            if let shown = title ?? basis?.title, !(onlyYours && spending.isEmpty) {
+                AssumesDisclosure(title: shown, lines: lines + spending)
             }
         }
         .task(id: "\(model.spendingRevision)|\(model.spendingEvidenceRevision)") {
-            spending = await model.savedSpendingLines()
+            basis = await model.savedSpendingBasis()
         }
     }
 }

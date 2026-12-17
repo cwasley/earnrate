@@ -1683,9 +1683,9 @@ struct BillRequest: Equatable {
 
     // The saved amounts' own lines for a figure's explanation: none while
     // every row is typical, which the figure already says.
-    func savedSpendingLines() async -> [String] {
-        guard !spending.isEmpty else { return [] }
-        return (try? await currentSpendingBasis())?.lines ?? []
+    func savedSpendingBasis() async -> SpendingBasis? {
+        guard !spending.isEmpty else { return nil }
+        return try? await currentSpendingBasis()
     }
 
     // How the saved amounts are worked out, for screens outside the editor.

@@ -27,6 +27,7 @@ struct CardPageView: View {
     // Every fold in the section starts closed.
     @State private var creditsOpen = false
     @State private var detailsOpen = false
+    @State private var spendingLines: [String] = []
     @State private var rowsOpen = false
     @State private var moreOpen = false
     @State private var failure: String?
@@ -532,7 +533,7 @@ struct CardPageView: View {
             }
             if !view.counted.isEmpty {
                 DisclosureGroup(section.countedTitle) {
-                    ForEach(view.counted, id: \.self) {
+                    ForEach(view.counted + ownSpending(view), id: \.self) {
                         Text($0)
                             .font(.footnote)
                             .foregroundStyle(Color.inkSecondary)
@@ -543,6 +544,16 @@ struct CardPageView: View {
             Text("Details").font(.subheadline)
         }
         .id(Self.feeEnd)
+        .task(id: "\(model.spendingRevision)|\(model.spendingEvidenceRevision)") {
+            spendingLines = await model.savedSpendingBasis()?.lines ?? []
+        }
+    }
+
+    // Where the saved amounts come from, only while the section counts them:
+    // the spending level at Yours, not a level or brand spending tried here.
+    private func ownSpending(_ view: FeeCheckScreen) -> [String] {
+        guard let tap = view.tap, tap.kind == "spending", (level ?? tap.selected) == "typical" else { return [] }
+        return spendingLines
     }
 
     // The section as `fee` opened it, with the engine's own comparison: held
