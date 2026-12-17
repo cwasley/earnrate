@@ -567,6 +567,16 @@ test('Plans opens on the kept partner, and their row on sharing opens that compa
   expect(whoPaysScreen().someoneElse).toBe('Someone else')
 })
 
+test('picking their cards from sharing during a partner comparison starts a fresh list', () => {
+  const view = readFileSync(
+    path.join(ROOT, 'ios/earnrate/earnrate/WhoPaysView.swift'),
+    'utf8',
+  )
+  expect(view).toMatch(
+    /openPartner: openPartner\) \{\s+sharing = false\s+picking = guest\.role == \.saved \? \.someone : \.theirs\s+\}/,
+  )
+})
+
 test('picking their cards here comes before sharing your own', () => {
   const share = readFileSync(
     path.join(ROOT, 'ios/earnrate/earnrate/WhoPaysShare.swift'),

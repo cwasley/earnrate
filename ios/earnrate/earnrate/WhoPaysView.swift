@@ -123,7 +123,7 @@ struct WhoPaysView: View {
                     WhoPaysShareSections(text: text, cards: model.walletCards.count, showCode: guest.showCode,
                                          openPartner: openPartner) {
                         sharing = false
-                        picking = .theirs
+                        picking = guest.role == .saved ? .someone : .theirs
                     }
                 } else if let text {
                     Section {
