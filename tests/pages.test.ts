@@ -68,7 +68,7 @@ import {
   periodKey,
 } from '../src/engine/periods.ts'
 import { allCreditsYear, periodAmount } from '../src/engine/credits.ts'
-import { recentChangesSection } from '../scripts/pages/changes.ts'
+import { issuerRows, recentChangesSection } from '../scripts/pages/changes.ts'
 import { cardChangesUrl } from '../src/engine/changes.ts'
 import { ChangesFileSchema } from '../src/schema/changes.ts'
 import {
@@ -2383,6 +2383,38 @@ test("a card page's recent changes list earnrate's recent corrections, where the
   expect(html).toContain('5% at Audible.com with Prime.')
   expect(html).not.toContain('An older fix.')
   expect(recentChangesSection(ctx, releases, 'amex-gold')).toBe('')
+})
+
+test('/changes gives cards with the same changes on a day one row naming them all', () => {
+  const offer = (card: string, field: string, was: unknown, now: unknown) => ({
+    version: '2026.12.14',
+    date: '2026-12-14',
+    change: {
+      cause: 'issuer' as const,
+      cards: [card],
+      field,
+      was,
+      now,
+      source: 'https://www.nordstrom.com/becomecardmember',
+    },
+  })
+  const both = (card: string) => [
+    offer(
+      card,
+      'welcome_offer',
+      { dollars: 60, spend: 0, months: 1 },
+      { dollars: 40, spend: 0, months: 1 },
+    ),
+    offer(card, 'welcome_offer.valid_to', '2026-12-13', null),
+  ]
+  const store = 'td-bank-nordstrom-credit-card'
+  const visa = 'td-bank-nordstrom-visa'
+  const rows = issuerRows(ctx, [...both(store), ...both(visa)])
+  expect(rows).toHaveLength(1)
+  expect(rows[0]?.cards).toEqual([store, visa])
+  expect(rows[0]?.whats).toHaveLength(2)
+  const apart = issuerRows(ctx, [...both(store), ...both(visa).slice(0, 1)])
+  expect(apart.map((r) => r.cards)).toEqual([[store], [visa]])
 })
 
 test("the app's line shows only on an iPhone, reading nothing but the user agent", () => {
