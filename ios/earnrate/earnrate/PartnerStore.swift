@@ -113,7 +113,7 @@ struct PartnerFile {
         #endif
         let current = try target.resourceValues(forKeys: keys)
         #if !targetEnvironment(simulator)
-        if current.fileProtection != Self.protection {
+        if current.fileProtection?.rawValue != Self.protection.rawValue {
             try FileManager.default.setAttributes([.protectionKey: Self.protection], ofItemAtPath: path.path)
         }
         #endif
@@ -126,7 +126,7 @@ struct PartnerFile {
         let verified = try target.resourceValues(forKeys: keys)
         guard verified.isExcludedFromBackup == true else { throw PartnerFailure.failed }
         #if !targetEnvironment(simulator)
-        guard verified.fileProtection == Self.protection else { throw PartnerFailure.failed }
+        guard verified.fileProtection?.rawValue == Self.protection.rawValue else { throw PartnerFailure.failed }
         #endif
     }
 }

@@ -31,6 +31,12 @@ test('a kept list is used only while every card in it is known', () => {
 test('the partner file is fully protected, out of backups and written whole', () => {
   const store = swift('PartnerStore.swift')
   expect(store).toContain('protection: FileProtectionType = .complete')
+  expect(store).toContain(
+    'current.fileProtection?.rawValue != Self.protection.rawValue',
+  )
+  expect(store).toContain(
+    'verified.fileProtection?.rawValue == Self.protection.rawValue',
+  )
   expect(store).toContain('isExcludedFromBackup = true')
   expect(store).toContain('.applicationSupportDirectory')
   expect(store).toMatch(/rename\(temporary\.path, url\.path\)/)
