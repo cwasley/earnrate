@@ -432,7 +432,7 @@ test('only relevant unconfirmed choices matter, even below the current pick', ()
   ]) {
     expectConditional(result, 'choice')
   }
-  expectNoted(compare(bill(), ['bilt-obsidian'], [active]), 'local', 'choice')
+  expectConditional(compare(bill(), ['bilt-obsidian'], [active]), 'choice')
   const confirmed = WalletSchema.parse({
     cards: [
       {

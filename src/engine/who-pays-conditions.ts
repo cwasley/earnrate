@@ -32,7 +32,7 @@ type OwnedCondition = SettlementCondition & {
   flips?: Exclude<Verdict['outcome'], 'undecided'>
 }
 // Unknown settings are ranked at ordinary rates, so knowing them can only
-// raise that side's figure: never a reason to hold back that side's win.
+// raise that side's figure, unless the pick earns a choice's default rate.
 const UPSIDE = new Set<SettlementCondition['kind']>(['activation', 'choice'])
 const passes = new Set<SettlementCondition['kind']>([
   'cap',
@@ -402,8 +402,16 @@ export function comparisonConditions(
       if (flips !== base.outcome && flips !== 'undecided')
         conditions.push({ owner: 'other', ...y.condition, flips })
     }
+    const lowers = (c: OwnedCondition) => {
+      if (c.kind !== 'choice') return false
+      const pick = (c.owner === 'local' ? a : b).pick
+      if (pick?.cardId !== c.cardId) return false
+      const card = catalog.cards.find((x) => x.id === c.cardId)
+      const rule = card?.rules.find((r) => r.id === pick.matchedRule)
+      return rule?.match.choice === c.evidence.choiceId
+    }
     const lifts = conditions.some(
-      (c) => UPSIDE.has(c.kind) && c.owner !== base.outcome,
+      (c) => UPSIDE.has(c.kind) && (c.owner !== base.outcome || lowers(c)),
     )
     if (!open() && !lifts) verdict = base
   } else if (local && other && !open()) {

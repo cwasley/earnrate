@@ -631,3 +631,24 @@ test('another point value is named only when it would change who pays', () => {
   expect(valued).toMatchObject({ outcome: 'local', delta: 1.6 })
   expect(valued.conditions.some((c) => c.kind === 'valuation')).toBe(false)
 })
+
+test('an unsaved category choice holds back the side it could lower', () => {
+  const obsidian = 'bilt-obsidian'
+  const choice = expect.objectContaining({ kind: 'choice', cardId: obsidian })
+  const mine = compare('Chipotle', [obsidian], [active])
+  expect(mine).toMatchObject(uncertain)
+  expect(mine.conditions).toContainEqual(choice)
+  expect(compare('Chipotle', [active], [obsidian])).toMatchObject(uncertain)
+  const picked = WalletSchema.parse({
+    cards: [
+      {
+        id: obsidian,
+        chosen: { period: '2026', picks: { 'three-x-category': ['dining'] } },
+      },
+    ],
+  })
+  expect(compare('Chipotle', picked, [active])).toMatchObject({
+    outcome: 'local',
+    delta: 0.8,
+  })
+})
