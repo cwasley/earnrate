@@ -899,3 +899,32 @@ describe('the welcome bonus', () => {
     expect(kinds(minus)).toEqual([])
   })
 })
+
+describe('only terms the issuer or the person gave', () => {
+  const offerFor = (
+    id: string,
+    w: Wallet | null,
+    extra: { preview?: boolean; draft?: OfferDraft } = {},
+  ) =>
+    dayOneOffer(
+      catalog,
+      w,
+      { id, today, opened: today, spending, ...extra },
+      cardOf,
+    )
+  const section = (o: ReturnType<typeof offerFor>, title: string) =>
+    o.how.sections.find((x) => x.title === title)?.text
+
+  test("a fixed offer keeps the issuer's conditions", () => {
+    const id = 'barclays-jetblue-plus'
+    const note = catalog.cards.find((c) => c.id === id)?.welcome_offer?.note
+    if (!note) throw new Error('no note')
+    for (const preview of [false, true])
+      expect(
+        section(
+          offerFor(id, wallet(id, { opened: today }), { preview }),
+          'Offer',
+        ),
+      ).toContain(note)
+  })
+})

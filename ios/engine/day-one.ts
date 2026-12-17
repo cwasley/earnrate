@@ -820,11 +820,7 @@ export function dayOneOffer<L>(
             ? `Due today · ${money(status.remaining)} left`
             : `${money(status.remaining)} left by ${nearDate(deadline, today)}`
           : null
-  const conditions =
-    offer?.note &&
-    (offer.spend === 0 || !(offer.varies || oneReward(card, offer)))
-      ? ` ${offer.note}`
-      : ''
+  const conditions = offer?.note ? ` ${offer.note}` : ''
   const offerSection = !offer
     ? DAY_ONE_OFFER.noPublished
     : offer.spend > 0
