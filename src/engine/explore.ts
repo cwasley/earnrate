@@ -281,6 +281,7 @@ export type ExploreQuery = {
 }
 
 export type ExploreOptions = {
+  today?: string
   filters: CardFilters
   memberships: string[] // the ones the person has; none assumed otherwise
   valuations: Wallet['valuations']
@@ -412,6 +413,7 @@ function conditionsText(
   catalog: Catalog,
   card: Card,
   r: Requirements,
+  purchaseDate: string,
   today: string,
 ): string[] {
   const conditions: string[] = []
@@ -422,7 +424,7 @@ function conditionsText(
       card,
       r.pick.choice,
       r.membership === null ? [] : [r.membership],
-      today,
+      purchaseDate,
     )
     conditions.push(
       `${pickCondition({ pick: card.choices.find((c) => c.id === r.pick?.choice)?.pick ?? 1, ...r.pick }, r.pick.options.map((o) => optionName(catalog, card, r.pick?.choice ?? '', o)).join(' or '), rate)}.`,
@@ -496,6 +498,7 @@ export function exploreCards(
   options: ExploreOptions,
   resolved?: MerchantResolution,
 ): Exploration {
+  const today = options.today ?? query.date
   const given =
     resolved ??
     (query.merchant !== null
@@ -649,13 +652,13 @@ export function exploreCards(
       conditions: [
         ...(top.reminder === undefined ? [] : [top.reminder]),
         ...(siteCredit ? [siteCredit.note] : []),
-        ...conditionsText(catalog, card, requirements, query.date),
+        ...conditionsText(catalog, card, requirements, query.date, today),
         ...(payment === undefined ? [] : [`Paid ${PAYMENT_PHRASES[payment]}.`]),
         ...membershipNeeded(catalog, card, members),
       ],
       evidence: evidence ? { quote: evidence.quote, url: evidence.url } : null,
       needsMembership: missingMembership(card, members),
-      activationClosed: closedActivation(card, requirements, query.date),
+      activationClosed: closedActivation(card, requirements, today),
       withMembership: membershipUpgrades(
         catalog,
         card,

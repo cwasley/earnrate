@@ -298,7 +298,7 @@ export async function runBest(argv: string[], io: Io): Promise<number> {
       country: country.toUpperCase(),
       payment: paying.payment,
     },
-    { ...settings, travelSites: true },
+    { ...settings, today: io.today, travelSites: true },
   )
   io.stdout(
     values.json

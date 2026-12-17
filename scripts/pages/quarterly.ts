@@ -192,6 +192,7 @@ export type BestLinks = {
 // merchants ranks each card by the least it earns at any of them.
 function topFor(ctx: PageContext, t: Target, date: string): ExploreEntry[] {
   const options = {
+    today: ctx.today,
     filters: ALL_PERSONAL_CARDS,
     memberships: [],
     valuations: {},
