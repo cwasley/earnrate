@@ -1,0 +1,206 @@
+import Foundation
+
+// What the phone sends the Watch: the engine's `watch().compact`, wrapped
+// with where it came from. `tables` is nil for a clear.
+nonisolated struct WatchSnapshot: Codable, Equatable {
+    // Raise when an older Watch app would misread a snapshot.
+    static let format = 1
+
+    let format: Int
+    let pairing: String
+    let generation: Int
+    let revision: Int64
+    let catalog: String
+    let generated: Int64 // ms
+    let zone: String
+    let tables: WatchTables?
+
+    enum Problem: Error {
+        case unreadable
+        case newer
+    }
+
+    static func decode(_ data: Data) throws -> WatchSnapshot {
+        struct Format: Decodable { let format: Int }
+        guard let format = try? JSONDecoder().decode(Format.self, from: data) else {
+            throw Problem.unreadable
+        }
+        if format.format > Self.format { throw Problem.newer }
+        guard format.format == Self.format,
+              let snapshot = try? JSONDecoder().decode(WatchSnapshot.self, from: data),
+              snapshot.valid
+        else { throw Problem.unreadable }
+        return snapshot
+    }
+
+    private var valid: Bool {
+        guard revision > 0, !pairing.isEmpty, TimeZone(identifier: zone) != nil else {
+            return false
+        }
+        guard let tables else { return true }
+        return Self.civilDay(tables.day) != nil
+    }
+
+    // Accepted over `older` when it's for a new pairing, or later in the
+    // same one. A retired wallet generation never comes back.
+    func supersedes(_ older: WatchSnapshot) -> Bool {
+        if pairing != older.pairing { return true }
+        if generation != older.generation { return generation > older.generation }
+        return revision > older.revision
+    }
+
+    // When these picks stop being shown: the end of their day, or a day after
+    // they were made, whichever is first.
+    var until: Date {
+        let made = Date(timeIntervalSince1970: Double(generated) / 1000)
+        let dayAfter = made.addingTimeInterval(24 * 60 * 60)
+        guard let tables, let zone = TimeZone(identifier: zone),
+              let start = Self.civilDay(tables.day)
+        else { return made }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = zone
+        let day = calendar.date(from: DateComponents(year: start.year, month: start.month, day: start.day))
+        guard let end = day.flatMap({ calendar.date(byAdding: .day, value: 1, to: $0) }) else {
+            return made
+        }
+        return min(end, dayAfter)
+    }
+
+    // A zone change means the day may be a different one.
+    func current(at now: Date, zone here: TimeZone = .current) -> Bool {
+        guard tables != nil, here.identifier == zone else { return false }
+        let made = Date(timeIntervalSince1970: Double(generated) / 1000)
+        return now >= made.addingTimeInterval(-5 * 60) && now < until
+    }
+
+    private static func civilDay(_ text: String) -> (year: Int, month: Int, day: Int)? {
+        let parts = text.split(separator: "-", omittingEmptySubsequences: false)
+        guard text.count == 10, parts.count == 3,
+              let year = Int(parts[0]), let month = Int(parts[1]), let day = Int(parts[2]),
+              (1...12).contains(month), (1...31).contains(day)
+        else { return nil }
+        return (year, month, day)
+    }
+}
+
+// `watchCompact` in ios/engine/watch-tables.ts.
+nonisolated struct WatchTables: Codable, Equatable {
+    enum State: String, Codable {
+        case empty, invalid
+        case noPick = "no-pick"
+        case ready
+    }
+
+    let day: String
+    let state: State
+    let abroad: Bool
+    let everyday: [WatchRow]
+    let kinds: [WatchRow]
+    let here: WatchRow?
+    let bonuses: [WatchBonus]
+}
+
+nonisolated struct WatchRow: Codable, Equatable {
+    enum Open: String, Codable {
+        case choice, phone
+    }
+
+    let id: String
+    let label: String
+    let cardId: String?
+    let name: String?
+    let rate: String?
+    let conditions: [String]
+    let open: Open?
+    let reason: String?
+    let expires: Int64? // ms; Here only
+
+    func fresh(at now: Date) -> Bool {
+        guard let expires else { return true }
+        return now < Date(timeIntervalSince1970: Double(expires) / 1000)
+    }
+}
+
+nonisolated struct WatchBonus: Codable, Equatable {
+    struct Pace: Codable, Equatable {
+        let short: String
+        let verdict: String
+        let behind: Bool
+    }
+
+    let cardId: String
+    let name: String
+    let fullName: String
+    let progress: String
+    let figure: String
+    let of: String?
+    let fraction: Double?
+    let days: String?
+    let pace: Pace?
+    let posts: String?
+}
+
+// What the face and Smart Stack may read, in the group the widgets share:
+// the everyday rows' cards, rates and conditions, nothing else.
+nonisolated struct WatchFace: Codable, Equatable {
+    enum Status: String, Codable {
+        case picks
+        case addCards = "add-cards"
+        case openPhone = "open-phone"
+    }
+
+    struct Row: Codable, Equatable {
+        let id: String
+        let label: String
+        let name: String
+        let rate: String
+        let conditions: [String]
+    }
+
+    let status: Status
+    let rows: [Row]
+    let until: Int64 // ms
+
+    static let none = WatchFace(status: .openPhone, rows: [], until: 0)
+
+    init(status: Status, rows: [Row], until: Int64) {
+        self.status = status
+        self.rows = rows
+        self.until = until
+    }
+
+    init(_ snapshot: WatchSnapshot?, now: Date, zone: TimeZone = .current) {
+        guard let snapshot, let tables = snapshot.tables else {
+            self = .none
+            return
+        }
+        let until = Int64(snapshot.until.timeIntervalSince1970 * 1000)
+        if tables.state == .empty {
+            self.init(status: .addCards, rows: [], until: until)
+            return
+        }
+        guard snapshot.current(at: now, zone: zone) else {
+            self = .none
+            return
+        }
+        let rows = tables.everyday.compactMap { row -> Row? in
+            guard let name = row.name, let rate = row.rate, row.cardId != nil else { return nil }
+            return Row(id: row.id, label: row.label, name: name, rate: rate, conditions: row.conditions)
+        }
+        self.init(status: rows.isEmpty ? .openPhone : .picks, rows: rows, until: until)
+    }
+
+    func shown(at now: Date) -> WatchFace {
+        now.timeIntervalSince1970 * 1000 < Double(until) ? self : .none
+    }
+
+    // A face too small for conditions shows only a pick that has none.
+    var plain: Row? {
+        status == .picks ? rows.first { $0.conditions.isEmpty } : nil
+    }
+
+    // What the face says in place of a pick.
+    var message: String {
+        status == .addCards ? "Add cards on iPhone" : "Open earnrate on iPhone"
+    }
+}
