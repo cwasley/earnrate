@@ -788,6 +788,11 @@ export function brandOnlyPlace(
 export const NONE_SPENDABLE =
   'None of your cards earns rewards you can spend here.'
 
+// When none of the cards can be used for everyday purchases somewhere (store
+// cards): in the pick's place.
+export const NONE_USABLE =
+  'None of your cards can be used for everyday purchases here.'
+
 // A row's figure for such a card, where a row has room for its rate only:
 // what it's worth at the brand, "1% · Gap only" for 5x at 0.2¢ a point, so
 // a points multiplier never reads as a percent back.
@@ -1161,12 +1166,16 @@ export const NETWORK_NAMES: Record<string, string> = {
   store: 'store card',
 }
 
+export const TERRITORY_FEES =
+  'In U.S. territories, foreign fees are counted in case a bank charges them.'
+
 // The fee as a fee, never beside a card's name where it reads as a rate:
 // "Citi Double Cash charges a 3% foreign transaction fee here"; with
 // different fees, "Double Cash and Amex Gold charge a 3% foreign
 // transaction fee and Blue Cash Preferred charges 2.7% here".
 export function foreignFeesText(
   cards: readonly { name: string; fee: number }[],
+  may = false,
 ): string {
   const groups: { fee: number; names: string[] }[] = []
   for (const c of cards) {
@@ -1175,7 +1184,11 @@ export function foreignFeesText(
     else groups.push({ fee: c.fee, names: [c.name] })
   }
   const parts = groups.map((g, i) => {
-    const verb = g.names.length === 1 ? 'charges' : 'charge'
+    const verb = may
+      ? 'may charge'
+      : g.names.length === 1
+        ? 'charges'
+        : 'charge'
     return i === 0
       ? `${listed(g.names)} ${verb} a ${pct(g.fee)} foreign transaction fee`
       : `${listed(g.names)} ${verb} ${pct(g.fee)}`
@@ -2009,11 +2022,13 @@ export const welcomeCatchUpText = (
 
 // Abroad, why a card working on its welcome bonus isn't the pick: "Chase
 // Freedom Unlimited still needs $500 for its welcome bonus, but it charges a
-// 3% foreign transaction fee here." A fee not on file is only "may".
+// 3% foreign transaction fee here." A fee not on file, or one that `may`
+// apply (a U.S. territory), is only "may".
 export const welcomeFeeAbroadText = (
   card: string,
   remaining: number | null,
   fee: number | null,
+  may = false,
 ) =>
   `${
     remaining === null
@@ -2022,15 +2037,22 @@ export const welcomeFeeAbroadText = (
   }, but it ${
     fee === null
       ? 'may charge a foreign transaction fee'
-      : `charges a ${pct(fee)} foreign transaction fee`
+      : `${may ? 'may charge' : 'charges'} a ${pct(fee)} foreign transaction fee`
   } here.`
 
 // The cheat sheet's Abroad note when every card charges a foreign fee: "Every
 // card here charges a foreign transaction fee abroad. With its 3% fee, this
 // one costs the least: 1.5% of what you spend." The pick is the best after
 // its fee, not always the lowest fee, so the fee is never called the least.
-export function allChargeAbroadText(fee: number, net: number): string {
-  const lead = `Every card here charges a foreign transaction fee abroad. With its ${pct(fee)} fee, this one`
+// Unless every fee is `sure` (on file, outside U.S. territories), it's "may".
+export function allChargeAbroadText(
+  fee: number,
+  net: number,
+  sure = true,
+): string {
+  const lead = sure
+    ? `Every card here charges a foreign transaction fee abroad. With its ${pct(fee)} fee, this one`
+    : `Every card here may charge a foreign transaction fee. Counting a ${pct(fee)} fee, this one`
   if (costsBelowZero(net))
     return `${lead} costs the least: ${pct(-net)} of what you spend.`
   return pct(net) === '0%'

@@ -28,6 +28,7 @@ export type CliOptions = {
   valuation: ValuationProfile | null
   date: string | null
   country: string
+  port: string | null // checked against the catalog once it's loaded
   payment: PaymentMethod | null
   json: boolean
   all: boolean
@@ -173,6 +174,7 @@ export function parseCliArgs(argv: string[]): ParsedArgs {
         valuation: { type: 'string' },
         date: { type: 'string' },
         country: { type: 'string' },
+        port: { type: 'string' },
         paying: { type: 'string' },
         json: { type: 'boolean' },
         category: { type: 'string' },
@@ -208,6 +210,8 @@ export function parseCliArgs(argv: string[]): ParsedArgs {
       ? values.valuation
       : null
 
+  if (values.country !== undefined && values.port !== undefined)
+    return { kind: 'error', message: 'Pick --country or --port, not both.' }
   const country = values.country ?? 'US'
   if (!COUNTRY_CODE.test(country))
     return { kind: 'error', message: countryProblem(country) }
@@ -248,6 +252,7 @@ export function parseCliArgs(argv: string[]): ParsedArgs {
       valuation,
       date: values.date ?? null,
       country: country.toUpperCase(),
+      port: values.port ?? null,
       payment: paying.payment,
       json: values.json ?? false,
       all: values.all ?? false,

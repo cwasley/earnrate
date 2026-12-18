@@ -1,27 +1,124 @@
 source_urls:
-  # AS BQ EC FM GU JP MH MP PR PW TC TL UM US VG VI: ISO currency listings only.
+  # Every code below and each currency's name: the ISO currency list.
   - https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml
   # PA: Commerce guidance on using the dollar in Panama.
   - https://www.trade.gov/country-commercial-guides/panama-business-travel
   # SV: State Department guidance on using the dollar in El Salvador.
   - https://travel.state.gov/en/international-travel/travel-advisories/el-salvador.html
+  # dollars_taken and pegs, quoted under evidence.
+  - https://www.trade.gov/country-commercial-guides/bahamas-business-travel
+  - https://www.trade.gov/country-commercial-guides/barbados-business-travel
+  - https://www.trade.gov/country-commercial-guides/belize-business-travel
+  - https://www.trade.gov/country-commercial-guides/jamaica-business-travel
 
 currencies:
+  AG: XCD
   AS: USD
+  AW: AWG
+  BB: BBD
+  BM: BMD
   BQ: USD
+  BS: BSD
+  BZ: BZD
+  CA: CAD
+  CO: COP
+  CW: XCG
+  DE: EUR
+  DK: DKK
+  DO: DOP
   EC: USD
+  EE: EUR
+  ES: EUR
+  FI: EUR
   FM: USD
+  FR: EUR
+  GB: GBP
+  GD: XCD
+  GR: EUR
   GU: USD
+  HN: HNL
+  HR: EUR
+  IS: ISK
+  IT: EUR
+  JM: JMD
   JP: JPY
+  KN: XCD
+  KY: KYD
+  LC: XCD
+  ME: EUR
   MH: USD
   MP: USD
+  MT: EUR
+  MX: MXN
+  NL: EUR
+  NO: NOK
   PA: USD
   PR: USD
+  PT: EUR
   PW: USD
+  SE: SEK
   SV: USD
+  SX: XCG
   TC: USD
   TL: USD
+  TR: TRY
   UM: USD
   US: USD
   VG: USD
   VI: USD
+
+# What each currency is called, and its plural in "choose pesos".
+names:
+  AWG: { name: Aruban florin, plural: florins }
+  BBD: { name: Barbados dollar, plural: Barbados dollars }
+  BMD: { name: Bermudian dollar, plural: Bermudian dollars }
+  BSD: { name: Bahamian dollar, plural: Bahamian dollars }
+  BZD: { name: Belize dollar, plural: Belize dollars }
+  CAD: { name: Canadian dollar, plural: Canadian dollars }
+  COP: { name: Colombian peso, plural: pesos }
+  DKK: { name: Danish krone, plural: kroner }
+  DOP: { name: Dominican peso, plural: pesos }
+  EUR: { name: euro, plural: euros }
+  GBP: { name: pound sterling, plural: pounds }
+  HNL: { name: Honduran lempira, plural: lempiras }
+  ISK: { name: Icelandic króna, plural: krónur }
+  JMD: { name: Jamaican dollar, plural: Jamaican dollars }
+  JPY: { name: Japanese yen, plural: yen }
+  KYD: { name: Cayman Islands dollar, plural: Cayman dollars }
+  MXN: { name: Mexican peso, plural: pesos }
+  NOK: { name: Norwegian krone, plural: kroner }
+  SEK: { name: Swedish krona, plural: kronor }
+  TRY: { name: Turkish lira, plural: lira }
+  USD: { name: U.S. dollar, plural: U.S. dollars }
+  XCD: { name: East Caribbean dollar, plural: East Caribbean dollars }
+  XCG: { name: Caribbean guilder, plural: guilders }
+
+# Where a U.S. government page says U.S. dollars are widely taken. Only
+# these: other places may take them too, but nothing on file says so.
+dollars_taken: [BB, BS, BZ, JM]
+
+# Local currency units to one U.S. dollar, where the rate is fixed.
+pegs:
+  BSD: 1
+  BZD: 2
+
+# `rule`: dollars.<country> or peg.<currency>.
+evidence:
+  - rule: dollars.BS
+    url: https://www.trade.gov/country-commercial-guides/bahamas-business-travel
+    quote: 'U.S. currency is also widely used in The Bahamas.'
+  - rule: peg.BSD
+    url: https://www.trade.gov/country-commercial-guides/bahamas-business-travel
+    quote: 'The Bahamian dollar is pegged one-to-one to the U.S. dollar.'
+  - rule: dollars.BB
+    url: https://www.trade.gov/country-commercial-guides/barbados-business-travel
+    quote: 'U.S. dollars are accepted in most businesses.'
+  - rule: dollars.BZ
+    url: https://www.trade.gov/country-commercial-guides/belize-business-travel
+    quote: 'The U.S. dollar is readily accepted at most places of business.'
+  - rule: peg.BZD
+    url: https://www.trade.gov/country-commercial-guides/belize-business-travel
+    quote: 'The Central Bank of Belize maintains a peg of $2 Belize = $1 USD.'
+  - rule: dollars.JM
+    url: https://www.trade.gov/country-commercial-guides/jamaica-business-travel
+    quote: 'the U.S. dollar is also widely accepted, especially in tourist areas'
