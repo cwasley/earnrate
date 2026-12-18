@@ -1021,6 +1021,24 @@ describe('cruises', () => {
     expect(answer.stdout).toContain('Use Chase Sapphire Preferred Card')
     expect(answer.stdout).toContain('This is a likely answer, not a sure one.')
     expect(answer.stdout).toContain(PORT_TEXT.maybeCruiseAccount)
+    const withCards = await cli([
+      'shore excursion',
+      '100',
+      '--port',
+      'half-moon-cay',
+      '--json',
+      ...cards,
+    ])
+    expect((JSON.parse(withCards.stdout) as { note: string }).note).toBe(
+      PORT_TEXT.maybeCruiseAccount,
+    )
+    const every = await cli(
+      ['shore excursion', '100', '--port', 'half-moon-cay', '--json'],
+      noWallet,
+    )
+    expect((JSON.parse(every.stdout) as { note: string }).note).toBe(
+      PORT_TEXT.maybeCruiseAccount,
+    )
   })
 
   test('--port at a cruise-account stop ranks no card', async () => {

@@ -376,6 +376,7 @@ export async function runStore(argv: string[], io: Io): Promise<number> {
     options.category,
     catalog,
   )
+  const portNote = maybeOnAccount ? { note: PORT_TEXT.maybeCruiseAccount } : {}
   const notices: string[] = maybeOnAccount ? [PORT_TEXT.maybeCruiseAccount] : []
   if (llmOn && merchant.source === 'none') {
     const opened = await openLlmSession({
@@ -441,7 +442,7 @@ export async function runStore(argv: string[], io: Io): Promise<number> {
     )
     if (options.json) {
       io.stdout(
-        `${JSON.stringify(costco ? { ...explored, costcoTravel: costco } : explored, null, 2)}\n`,
+        `${JSON.stringify({ ...explored, ...(costco ? { costcoTravel: costco } : {}), ...portNote }, null, 2)}\n`,
       )
     } else {
       const hint = noteOnly(explored) ? '' : `\n${NO_WALLET_HINT}\n`
@@ -479,7 +480,7 @@ export async function runStore(argv: string[], io: Io): Promise<number> {
   )
   if (options.json) {
     io.stdout(
-      `${JSON.stringify(costco ? { ...rec, costcoTravel: costco } : rec, null, 2)}\n`,
+      `${JSON.stringify({ ...rec, ...(costco ? { costcoTravel: costco } : {}), ...portNote }, null, 2)}\n`,
     )
     for (const n of notices) io.stderr(`${n}\n`)
   } else {
