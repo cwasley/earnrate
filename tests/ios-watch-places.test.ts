@@ -631,7 +631,7 @@ test('kinds are bounded, unknown ones skipped, and empty or invalid wallets get 
   }
 })
 
-test('the compact projection carries no place name the phone searched, place ids, explanations or spending', () => {
+test('the compact projection carries no place name the phone searched, place ids, quotes or spending, and each pick its rule and confidence', () => {
   const wallet = {
     cards: [
       { id: 'amex-gold', checkout_label: 'Private nickname' },
@@ -649,7 +649,7 @@ test('the compact projection carries no place name the phone searched, place ids
     'Target Optical',
     'merchantId',
     'evidence',
-    'confidence',
+    'earnrate knows',
     'seen',
     'query',
     'latitude',
@@ -659,6 +659,11 @@ test('the compact projection carries no place name the phone searched, place ids
   ])
     expect(text).not.toContain(word)
   expect(compact.here?.label).toBe('Target')
+  // Each pick names the rule it matched and how sure that is.
+  expect(compact.rules[compact.here?.rule ?? -1]).toEqual({
+    rule: '2% cash back on everything else',
+    confidence: 'This is a sure answer.',
+  })
   expect(
     watch({
       wallet,

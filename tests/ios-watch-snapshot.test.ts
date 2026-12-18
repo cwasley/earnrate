@@ -132,6 +132,7 @@ test('a Here row too long to fit points to the phone, and the payload still fits
     name: null,
     rate: null,
     conditions: [],
+    rule: null,
     open: 'phone',
     reason: null,
     expires: NOW + 60_000,
@@ -193,6 +194,12 @@ for state in WatchFixtures.State.allCases {
     try? s.refreshFace(for: WatchFixtures.pairing, now: now, zone: zone)
     print([state.rawValue, found, face(s)].joined(separator: "|"))
 }
+
+let damaged = store("damaged")
+try WatchFixtures.inject(.corrupt, into: damaged, tables: tables, now: now)
+let looked = damaged.read(keep: true) == .discarded
+let kept = FileManager.default.fileExists(atPath: damaged.file.path)
+print(["\\(looked)", "\\(kept)", read(damaged), "\\(FileManager.default.fileExists(atPath: damaged.file.path))"].joined(separator: "|"))
 
 let s = store("order")
 var steps = [try send(s, tables)]
@@ -297,6 +304,7 @@ test.skipIf(!swiftc)(
           path.join(swift, 'WatchShared/Snapshot.swift'),
           path.join(swift, 'WatchShared/SnapshotStore.swift'),
           path.join(swift, 'Watch/WatchFixtures.swift'),
+          path.join(swift, 'Watch/WatchScreen.swift'),
           path.join(dir, 'main.swift'),
         ],
         { timeout: 120_000 },
@@ -341,6 +349,8 @@ test.skipIf(!swiftc)(
         'future|discarded|open-phone',
         'stale|snapshot ready|open-phone',
         'cleared|snapshot cleared|open-phone',
+        // A look from the app leaves a damaged cache for the delivery queue.
+        'true|true|discarded|false',
         [
           'saved',
           'late',
@@ -377,7 +387,16 @@ test.skipIf(!swiftc)(
             conditions,
           })),
       )
-      for (const word of ['cardId', 'reason', 'Whole Foods', '"here"', 'kind:'])
+      for (const word of [
+        'cardId',
+        'reason',
+        'Whole Foods',
+        '"here"',
+        'kind:',
+        '"rule',
+        'confidence',
+        'sure answer',
+      ])
         expect(file).not.toContain(word)
     } finally {
       await rm(dir, { recursive: true, force: true })

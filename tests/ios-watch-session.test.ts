@@ -116,6 +116,9 @@ _ = try phone.send(empty)
 let older = phone.context
 _ = try phone.send(nine)
 line("newest", [try watch.receive(phone.context), watch.face, try watch.receive(older), watch.face])
+if case .snapshot(let kept) = watch.store.read() {
+    line("rules", [kept.tables?.rules?.first?.rule ?? "none", "\\(kept.tables?.everyday.first?.rule ?? -1)"])
+}
 
 let before = phone.link.generation
 try phone.change { $0.replaced() }
@@ -247,6 +250,8 @@ test.skipIf(!swiftc)(
         'ask|none|granted|sent|saved|picks|none|same|true|again|sent|saved|sent|saved',
         // Only the newest context reaches a Watch that was away.
         'newest|saved|picks|late|picks',
+        // The phone passes each pick's rule line through to the Watch.
+        'rules|6% cash back at supermarkets|0',
         // Work started for a replaced wallet is dropped, and the Watch
         // refuses the old generation.
         'generation|none|sent|saved|add-cards|late',
@@ -349,10 +354,17 @@ public final class UIApplication {
     public static let protectedDataDidBecomeAvailableNotification = Notification.Name("UIApplicationProtectedDataDidBecomeAvailable")
 }
 `,
-  WidgetKit: `public final class WidgetCenter: @unchecked Sendable {
+  WidgetKit: `import Foundation
+
+public final class WidgetCenter: @unchecked Sendable {
     public static let shared = WidgetCenter()
     public var reloads = 0
-    public func reloadAllTimelines() { reloads += 1 }
+    // Holds each reload until the test signals it.
+    public var hold: DispatchSemaphore?
+    public func reloadAllTimelines() {
+        hold?.wait()
+        reloads += 1
+    }
 }
 `,
 }
@@ -475,18 +487,43 @@ link = WatchLink()
 _ = link.hear(WatchRequest(pairing: pairing.current!))
 let picks = link.snapshot(today, catalog: "fixture", generation: link.generation, now: .now, zone: .current)!.data
 let reloads = WidgetCenter.shared.reloads
+let hold = DispatchSemaphore(value: 0)
+WidgetCenter.shared.hold = hold
 watch.hasContentPending = true
 let wake = Task { await receiver.settle() }
 Thread.detachNewThread {
     usleep(100_000)
     receiver.session(watch, didReceiveApplicationContext: [WatchSnapshot.key: picks])
     watch.hasContentPending = false
+    usleep(400_000)
+    hold.signal()
 }
 await wake.value
-line("wake", [SnapshotStore.readFace(SnapshotStore.shared()!.face).status.rawValue, "\\(WidgetCenter.shared.reloads > reloads)"])
+WidgetCenter.shared.hold = nil
+var shown = "none"
+if case .screen(let screen) = receiver.status { shown = screen.message == nil ? "picks" : "message" }
+line("wake", [SnapshotStore.readFace(SnapshotStore.shared()!.face).status.rawValue, "\\(WidgetCenter.shared.reloads > reloads)", shown])
+
+watch.isReachable = true
+receiver.sessionReachabilityDidChange(watch)
+await settle()
+steps = ["\\(receiver.nearby)"]
+watch.isReachable = false
+receiver.sessionReachabilityDidChange(watch)
+await settle()
+steps += ["\\(receiver.nearby)", "\\(receiver.status == .syncing || receiver.status == .ask ? "message" : "screen")"]
+line("reach", steps)
+
+let away = TimeZone(identifier: TimeZone.current.identifier == "Asia/Tokyo" ? "Europe/Paris" : "Asia/Tokyo")!
+_ = try SnapshotStore.shared()!.accept(link.snapshot(today, catalog: "fixture", generation: link.generation, now: .now, zone: away)!.data)
+let asked = watch.contexts.count
+let tapped = receiver.recheck()?.message.map { $0.text } ?? "picks"
+await settle()
+line("tap", [tapped, "\\(watch.contexts.count > asked)"])
 
 try Data("{".utf8).write(to: pairing.file)
 receiver.refresh()
+await settle()
 line("unpaired", [SnapshotStore.readFace(SnapshotStore.shared()!.face).status.rawValue, "\\(receiver.status)"])
 `
 
@@ -546,6 +583,7 @@ test.skipIf(!swiftc)(
           path.join(swift, 'earnrate/WatchSender.swift'),
           path.join(swift, 'Watch/WatchPairing.swift'),
           path.join(swift, 'Watch/WatchReceiver.swift'),
+          path.join(swift, 'Watch/WatchScreen.swift'),
           path.join(dir, 'fakes.swift'),
           path.join(dir, 'main.swift'),
         ],
@@ -562,6 +600,16 @@ test.skipIf(!swiftc)(
       ).toMatch(
         /\.backgroundTask\(\.watchConnectivity\) \{\s*await WatchReceiver\.shared\.settle\(\)\s*\}/,
       )
+      // Only the delivery queue deletes a damaged cache; the app's own
+      // reads and its ask leave it.
+      expect(
+        readFileSync(path.join(swift, 'Watch/WatchReceiver.swift'), 'utf8'),
+      ).not.toMatch(/\.read\(\)/)
+      expect(
+        readFileSync(path.join(swift, 'Watch/WatchPairing.swift'), 'utf8'),
+      ).toMatch(
+        /func ask\([^{]*\{(?:(?!func )[\s\S])*?store\.read\(keep: true\)/,
+      )
       expect(lines).toEqual([
         // An ask that arrives from one Watch just before the person switches
         // to another is dropped, not granted in the new Watch's folder.
@@ -574,8 +622,14 @@ test.skipIf(!swiftc)(
         // Show picks.
         'offline|forgotten|0|ask|paired|1|syncing',
         // A wake for WatchConnectivity lasts until what the session had is
-        // written and the complication reloaded.
-        'wake|picks|true',
+        // written, the complication reloaded and the app shown it, however
+        // long that takes after the session has handed it over.
+        'wake|picks|true|picks',
+        // Out of iPhone's reach, the cached picks stay on screen.
+        'reach|true|false|screen',
+        // A tap that finds the picks expired before the boundary task's turn
+        // asks for new ones.
+        'tap|Open earnrate on iPhone|true',
         // A Watch that lost its pairing file shows no picks, even with a
         // current snapshot left.
         'unpaired|open-phone|ask',

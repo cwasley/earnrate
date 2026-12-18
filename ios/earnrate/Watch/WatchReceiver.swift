@@ -11,14 +11,18 @@ import WidgetKit
     enum Status: Equatable {
         case ask // never asked, or the phone ended the pairing
         case syncing // asked, nothing from the phone yet
-        case face(WatchFace)
+        case screen(WatchScreen)
     }
 
     static let shared = WatchReceiver()
 
     private(set) var status: Status = .ask
+    // Whether iPhone is in reach, as of activation or its last change.
+    private(set) var nearby = true
     @ObservationIgnored private let store = SnapshotStore.shared()
     @ObservationIgnored private let pairing = WatchPairing.shared()
+    @ObservationIgnored private let deliveries = Deliveries()
+    @ObservationIgnored private var boundary: Task<Void, Never>?
     // The pairing whose ask waits for activation; a clear that ends it
     // first drops the ask.
     @ObservationIgnored private var askOnActivation: String?
@@ -49,67 +53,133 @@ import WidgetKit
         }
     }
 
-    // At launch, back in front and after a zone change: the picks as of
-    // now, and a fresh ask when they're missing or out of date.
+    // At launch, back in front, after a zone change and when Here or the
+    // day's picks expire: the picks as of now, and a fresh ask when they're
+    // missing or out of date.
     func refresh() {
-        try? store?.refreshFace(for: pairing?.current)
-        WidgetCenter.shared.reloadAllTimelines()
+        deliveries.add { [self] in
+            try? store?.refreshFace(for: pairing?.current)
+            WidgetCenter.shared.reloadAllTimelines()
+            await MainActor.run {
+                self.reach()
+                self.show()
+                if self.status != .ask, !self.current { self.ask() }
+            }
+        }
+    }
+
+    // Before a tap opens a row: the system may have kept an old frame. A tap
+    // that finds the picks or Here expired refreshes, as the boundary task
+    // it cancels would have.
+    func recheck() -> WatchScreen? {
+        let shown = status
         show()
-        if status != .ask, !current { ask() }
+        if status != shown { refresh() }
+        guard case .screen(let screen) = status else { return nil }
+        return screen
     }
 
     // A WatchConnectivity wake ends when this returns, so it waits until
-    // the session has handed over what it had and that's been written.
+    // the session has handed over what it had, and then for those
+    // snapshots to be written and the complication reloaded.
     func settle() async {
         guard let session else { return }
         while !Task.isCancelled, session.activationState != .activated || session.hasContentPending {
             try? await Task.sleep(for: .milliseconds(100))
         }
-        // Lets the delivery tasks the session's callbacks queued run first.
-        await Task.yield()
+        await deliveries.drained()
     }
 
     private var current: Bool {
-        guard case .snapshot(let snapshot) = store?.read(), snapshot.pairing == pairing?.current else { return false }
+        guard case .snapshot(let snapshot) = store?.read(keep: true), snapshot.pairing == pairing?.current else { return false }
         return snapshot.current(at: .now)
     }
 
+    private func reach() {
+        guard let session, session.activationState == .activated else { return }
+        nearby = session.isReachable
+    }
+
     private func show() {
+        boundary?.cancel()
         guard let store, let current = pairing?.current else {
             status = .ask
             return
         }
-        guard case .snapshot(let snapshot) = store.read(), snapshot.pairing == current else {
+        guard case .snapshot(let snapshot) = store.read(keep: true), snapshot.pairing == current else {
             status = .syncing
             return
         }
-        status = .face(WatchFace(snapshot, now: .now))
+        let screen = WatchScreen(snapshot, now: .now)
+        status = .screen(screen)
+        guard let next = screen.next else { return }
+        boundary = Task {
+            try? await Task.sleep(for: .seconds(max(0, next.timeIntervalSinceNow) + 1))
+            if !Task.isCancelled { self.refresh() }
+        }
     }
 
-    private func receive(_ data: Data?) {
-        guard let data, let store, let received = try? pairing?.receive(data, into: store)
+    // Off the main actor, in the order the session handed them over.
+    nonisolated private func save(_ data: Data?) {
+        guard let data, let store, let received = try? pairing?.receive(data, into: store),
+              received == .saved || received == .cleared
         else { return }
-        if received == .saved || received == .cleared { WidgetCenter.shared.reloadAllTimelines() }
-        show()
+        WidgetCenter.shared.reloadAllTimelines()
     }
 
     nonisolated func session(_ session: WCSession, activationDidCompleteWith state: WCSessionActivationState, error: Error?) {
+        guard state == .activated else { return }
         let data = session.receivedApplicationContext[WatchSnapshot.key] as? Data
-        Task { @MainActor in
-            guard state == .activated else { return }
-            self.receive(data)
-            let waiting = self.askOnActivation
-            self.askOnActivation = nil
-            if let waiting, waiting == self.pairing?.current {
-                self.ask()
-            } else {
-                self.refresh()
+        deliveries.add { [self] in
+            save(data)
+            await MainActor.run {
+                self.reach()
+                self.show()
+                let waiting = self.askOnActivation
+                self.askOnActivation = nil
+                if let waiting, waiting == self.pairing?.current {
+                    self.ask()
+                } else {
+                    self.refresh()
+                }
             }
         }
     }
 
+    nonisolated func sessionReachabilityDidChange(_ session: WCSession) {
+        Task { @MainActor in self.reach() }
+    }
+
     nonisolated func session(_ session: WCSession, didReceiveApplicationContext context: [String: Any]) {
         let data = context[WatchSnapshot.key] as? Data
-        Task { @MainActor in self.receive(data) }
+        deliveries.add { [self] in
+            save(data)
+            await MainActor.run { self.show() }
+        }
+    }
+}
+
+// The Watch's snapshot and face writes, one at a time in the order they
+// were added, so a refresh never writes an older face over a delivery's.
+nonisolated final class Deliveries: @unchecked Sendable {
+    private let lock = NSLock()
+    private var tail: Task<Void, Never>?
+
+    func add(_ work: @escaping @Sendable () async -> Void) {
+        lock.withLock {
+            let previous = tail
+            tail = Task.detached {
+                await previous?.value
+                await work()
+            }
+        }
+    }
+
+    // Returns once every write added so far, and any added meanwhile, is done.
+    func drained() async {
+        while let last = lock.withLock({ tail }) {
+            await last.value
+            if lock.withLock({ tail == last }) { return }
+        }
     }
 }
