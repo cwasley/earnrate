@@ -136,10 +136,8 @@ describe('a sent cheat sheet', () => {
     expect(wallet.cards.some((c) => c.chosen)).toBe(true)
     expect(encodeSheet(catalog, COUPLE, TODAY).split('/')).toHaveLength(5)
     for (const notice of [SEND_NOTICE, SENT_NOTICE]) {
-      expect(notice).toMatch(/^Anyone with (a sent|this) link sees /)
-      expect(notice).toContain(
-        'cards, picks, activations and any memberships or point values that change the sheet. No card numbers or spending.',
-      )
+      expect(notice).toMatch(/^Anyone with (the|this) link sees /)
+      expect(notice).toContain('cards and picks. No card numbers or spending.')
     }
     const parts = readFileSync(
       path.join(ROOT, 'site/app/CheatSheetParts.tsx'),
