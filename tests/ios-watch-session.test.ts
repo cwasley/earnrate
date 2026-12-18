@@ -484,6 +484,10 @@ Thread.detachNewThread {
 }
 await wake.value
 line("wake", [SnapshotStore.readFace(SnapshotStore.shared()!.face).status.rawValue, "\\(WidgetCenter.shared.reloads > reloads)"])
+
+try Data("{".utf8).write(to: pairing.file)
+receiver.refresh()
+line("unpaired", [SnapshotStore.readFace(SnapshotStore.shared()!.face).status.rawValue, "\\(receiver.status)"])
 `
 
 test.skipIf(!swiftc)(
@@ -572,6 +576,9 @@ test.skipIf(!swiftc)(
         // A wake for WatchConnectivity lasts until what the session had is
         // written and the complication reloaded.
         'wake|picks|true',
+        // A Watch that lost its pairing file shows no picks, even with a
+        // current snapshot left.
+        'unpaired|open-phone|ask',
       ])
     } finally {
       await rm(dir, { recursive: true, force: true })

@@ -63,9 +63,10 @@ nonisolated struct SnapshotStore {
     }
 
     // The face as of `now`: the day's picks expire without a new snapshot,
-    // and a face left behind by a snapshot that's gone goes neutral.
-    func refreshFace(now: Date = Date(), zone: TimeZone = .current) throws {
-        guard case .snapshot(let snapshot) = read() else {
+    // and a face left behind by a snapshot that's gone, or that isn't for
+    // `pairing`, goes neutral.
+    func refreshFace(for pairing: String?, now: Date = Date(), zone: TimeZone = .current) throws {
+        guard case .snapshot(let snapshot) = read(), snapshot.pairing == pairing else {
             try saveFace(.none)
             return
         }

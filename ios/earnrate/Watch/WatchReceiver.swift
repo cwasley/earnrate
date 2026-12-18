@@ -52,7 +52,7 @@ import WidgetKit
     // At launch, back in front and after a zone change: the picks as of
     // now, and a fresh ask when they're missing or out of date.
     func refresh() {
-        try? store?.refreshFace()
+        try? store?.refreshFace(for: pairing?.current)
         WidgetCenter.shared.reloadAllTimelines()
         show()
         if status != .ask, !current { ask() }
