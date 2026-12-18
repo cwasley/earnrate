@@ -319,6 +319,22 @@ test('a rental counter ranks without a credit for bookings made online', () => {
   }
 })
 
+test('every card at a rental counter leaves out a credit for bookings made online', () => {
+  const credits = (extra: object) =>
+    answer({ query: 'Avis', today: TODAY, ...extra }).credits.map((r) => [
+      r.card.id,
+      r.credit,
+    ])
+  const avis = ['citi-aadvantage-executive', 'avis-budget']
+  const here = { whole: true }
+  const saved = { wallet: { cards: [{ id: 'citi-double-cash' }] } }
+  expect(credits(here)).not.toContainEqual(avis)
+  expect(credits({ ...here, ...saved, scope: 'every' })).not.toContainEqual(
+    avis,
+  )
+  expect(credits({})).toContainEqual(avis)
+})
+
 test('a purchase at a rental counter never uses a credit for bookings made online', () => {
   const wallet = { cards: [{ id: 'citi-aadvantage-executive' }] }
   const used = (whole: boolean) => {

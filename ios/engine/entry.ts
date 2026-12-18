@@ -2238,7 +2238,7 @@ function preparedAnswer(
   const r =
     every ??
     exploreCards(
-      c,
+      prepared.atDesk ? inPersonCatalog(c) : c,
       { ...purchase, category: null },
       {
         filters: ALL_PERSONAL_CARDS,
