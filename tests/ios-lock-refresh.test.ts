@@ -132,7 +132,7 @@ describe('the trip table is made at the start and dropped on every change', () =
       /await session\.show\(pending, row: shown, still: stands\)/,
     )
     expect(live).toMatch(
-      /let stands = \{\s*still\(\) && basis == Self\.tableBasis\(\)\s*&& !self\.gather\.left\(place\.id, since: pending\.arrived, epoch: begun, departed: self\.departures\.last\(near: place\.location, within: reach\)\)/,
+      /let stands = \{\s*still\(\) && !time\.expired && basis == Self\.tableBasis\(\)\s*&& !self\.gather\.left\(place\.id, since: pending\.arrived, epoch: begun, departed: self\.departures\.last\(near: place\.location, within: reach\)\)/,
     )
     expect(nudges).not.toMatch(/\bdeparted = max\(/)
   })
@@ -202,11 +202,19 @@ describe('the trip table is made at the start and dropped on every change', () =
   test('a visit takes its background time before the table is made again', async () => {
     const nudges = await swift('earnrate/StoreNudges.swift')
     const live = body(nudges, 'private func live(')
-    const task = live.indexOf(
-      'UIApplication.shared.beginBackgroundTask(withName: "store stop")',
-    )
+    const task = live.indexOf('let time = BackgroundTime("store stop")')
     expect(task).toBeGreaterThan(-1)
     expect(task).toBeLessThan(live.indexOf('await prepareTableIfWanted()'))
+    expect(live).toContain('defer { time.end() }')
+    expect(live).not.toContain('beginBackgroundTask')
+    expect(live).toMatch(
+      /await prepareTableIfWanted\(\)\s*let basis = Self\.tableBasis\(\)\s*guard epoch == begun, !time\.expired else \{ return \}/,
+    )
+    const stands = live.slice(
+      live.indexOf('let stands = {'),
+      live.indexOf('guard let data'),
+    )
+    expect(stands).toContain('!time.expired')
     expect(nudges).toMatch(
       /func stopped\(at location: CLLocation[\s\S]*?await self\.arrived\(at: near/,
     )
@@ -312,6 +320,32 @@ class Fake: ShoppingActivities {
 }
 
 final class SystemShoppingActivities: Fake {}
+`
+
+// UIKit's background time, which the harness gives back or takes back.
+const UIKIT = `import Foundation
+
+struct UIBackgroundTaskIdentifier: Equatable {
+    let rawValue: Int
+    static let invalid = UIBackgroundTaskIdentifier(rawValue: 0)
+}
+
+final class UIApplication {
+    static let shared = UIApplication()
+    var ended: [Int] = []
+    private var handlers: [Int: @MainActor () -> Void] = [:]
+    private var count = 0
+    func beginBackgroundTask(withName name: String?, expirationHandler: (@MainActor () -> Void)?) -> UIBackgroundTaskIdentifier {
+        count += 1
+        handlers[count] = expirationHandler
+        return UIBackgroundTaskIdentifier(rawValue: count)
+    }
+    func endBackgroundTask(_ task: UIBackgroundTaskIdentifier) {
+        ended.append(task.rawValue)
+        handlers[task.rawValue] = nil
+    }
+    func expire(_ id: Int) { handlers[id]?() }
+}
 `
 
 const HARNESS = `import CoreLocation
@@ -461,6 +495,19 @@ departures.record(across, on: t.addingTimeInterval(10))
 line("latest near here", departures.last(near: here, within: 150) == t.addingTimeInterval(30))
 departures.record(across, on: t.addingTimeInterval(31 * 60))
 line("kept past late", departures.last(near: here, within: 150) != nil)
+
+// Background time is given back once, whoever gives it back first.
+let cut = BackgroundTime("store stop")
+UIApplication.shared.expire(1)
+line("cut short expired", cut.expired)
+line("cut short given back", UIApplication.shared.ended == [1])
+cut.end()
+line("cut short given back once", UIApplication.shared.ended == [1])
+let done = BackgroundTime("store stop")
+done.end()
+done.end()
+line("done given back once", UIApplication.shared.ended == [1, 2])
+line("done expired", done.expired)
 `
 
 describe.skipIf(!swiftc)('the app keeps the trip table current', () => {
@@ -497,6 +544,11 @@ describe.skipIf(!swiftc)('the app keeps the trip table current', () => {
         declaration(nudges, 'nonisolated struct WatchedPlace'),
         declaration(nudges, 'struct ArrivalGather'),
         declaration(nudges, 'struct Departures'),
+        '',
+      ].join('\n\n'),
+      'Background.swift': [
+        UIKIT,
+        declaration(nudges, 'final class BackgroundTime'),
         '',
       ].join('\n\n'),
       'main.swift': HARNESS,
@@ -579,6 +631,14 @@ describe.skipIf(!swiftc)('the app keeps the trip table current', () => {
   test('an update the system took counts even if the store is left right after', () => {
     expect(said('taken then left counted')).toBe('true')
     expect(said('taken then left cleared')).toBe('true')
+  })
+
+  test('background time iOS takes back is given back once and stops the stop', () => {
+    expect(said('cut short expired')).toBe('true')
+    expect(said('cut short given back')).toBe('true')
+    expect(said('cut short given back once')).toBe('true')
+    expect(said('done given back once')).toBe('true')
+    expect(said('done expired')).toBe('false')
   })
 
   test('a departure ends only a stop near it', () => {
