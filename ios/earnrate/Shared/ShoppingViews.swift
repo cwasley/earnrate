@@ -5,7 +5,7 @@ import WidgetKit
 enum ShoppingWords {
     static let waiting = "Watching for stores"
     static let over = "Shopping ended"
-    static let expired = "Tap for the card here"
+    static let tap = "Tap for the card here"
     static let hidden = "Unlock to see the card"
     static let cardForHere = "Card for here"
     static let onPhone = "On your iPhone"
@@ -33,7 +33,7 @@ enum ShoppingFace: Equatable {
         case .ended: self = .over
         // Waiting goes stale only at the trip's hour.
         case .waiting: self = stale ? .over : .waiting(until: deadline)
-        case .arrived(let pick):
+        case .arrived(let pick, _):
             if stale {
                 // A stop shown near the end can go stale at the trip's hour.
                 self = now >= deadline ? .over : .expired
@@ -49,6 +49,17 @@ enum ShoppingFace: Equatable {
         if case .pick = self { return true }
         return false
     }
+
+    // Where a tap opens: a pick, or one the system hides, its store (the
+    // app checks the stop is still the one showing); waiting or a stop past
+    // its time, Card for here; the trip's end, the app as it was.
+    func link(_ state: ShoppingAttributes.ContentState) -> URL? {
+        switch (self, state) {
+        case (.pick, .arrived(_, let link)), (.hidden, .arrived(_, let link)): AppLink.pick(link).url
+        case (.over, _): nil
+        default: AppLink.here.url
+        }
+    }
 }
 
 // The Lock Screen and StandBy, and the expanded Island (`island`, on
@@ -62,6 +73,10 @@ struct ShoppingLockView: View {
     // The system gives a Lock Screen Live Activity at most 160 points.
     static let lockPadding: CGFloat = 16
     static let lockHeight: CGFloat = 160 - 2 * lockPadding
+    // The expanded Island is at most 160 points tall too (Apple's HIG:
+    // 84 to 160), and its bottom region sits under the camera's 37-point
+    // row and above a margin.
+    static let islandHeight: CGFloat = 160 - 37 - lockPadding
 
     var body: some View {
         Group {
@@ -72,13 +87,15 @@ struct ShoppingLockView: View {
                 HeightBudget(height: height) {
                     ViewThatFits(in: .vertical) {
                         whole(pick)
-                        status(glyph: "creditcard.fill", title: pick.store, detail: ShoppingWords.expired)
+                        status(glyph: "creditcard.fill", title: pick.store, detail: ShoppingWords.tap, sensitive: true)
                     }
                 }
             case .over:
                 status(glyph: "bag", title: ShoppingWords.over, detail: nil)
+            // Shown until the app next runs, which can be after the trip's
+            // hour: it mustn't ask for a tap.
             case .expired:
-                status(glyph: "creditcard", title: ShoppingWords.expired, detail: nil)
+                status(glyph: "creditcard", title: ShoppingWords.cardForHere, detail: nil)
             case .hidden:
                 status(glyph: "creditcard", title: ShoppingWords.hidden, detail: nil)
             }
@@ -130,7 +147,7 @@ struct ShoppingLockView: View {
         .accessibilityHint(ShoppingWords.opens)
     }
 
-    private func status(glyph: String, title: String, detail: String?) -> some View {
+    private func status(glyph: String, title: String, detail: String?, sensitive: Bool = false) -> some View {
         HStack(spacing: 12) {
             Image(systemName: glyph)
                 .font(.title3)
@@ -151,6 +168,7 @@ struct ShoppingLockView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             if !island { brand }
         }
+        .privacySensitive(sensitive)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel([title, detail].compactMap { $0 }.map(ShoppingAttributes.sentence).joined(separator: " "))
         .accessibilityHint(ShoppingWords.opens)
@@ -284,13 +302,16 @@ enum ShoppingFixture: String, CaseIterable {
     var state: ShoppingAttributes.ContentState {
         switch self {
         case .waiting, .over: .waiting
-        case .credit: .arrived(.credit)
-        case .cap, .hidden, .expired: .arrived(.cap)
-        case .rate: .arrived(.rate)
+        case .credit: .arrived(.credit, link: Self.link)
+        case .cap, .hidden, .expired: .arrived(.cap, link: Self.link)
+        case .rate: .arrived(.rate, link: Self.link)
         }
     }
 
     var stale: Bool { self == .expired || self == .over }
+
+    // No trip's stop: a tap opens Card for here.
+    static let link = "00000000-0000-0000-0000-000000000000"
 
     func face(deadline: Date) -> ShoppingFace {
         ShoppingFace(state, deadline: deadline, stale: stale, redacted: self == .hidden, now: deadline.addingTimeInterval(-60))

@@ -54,8 +54,11 @@ test("an earnrate.dev answer link opens on At a store; a widget's answer still o
     go.indexOf('case .link(.sheet):'),
   )
   expect(link).toContain('setWalletPath([.answer(query)])')
-  const here = go.slice(go.indexOf('case .here:'), go.indexOf('case .keep('))
-  expect(here).toContain('storePath = [.here]')
+  expect(go).toContain('case .here, .link(.here):\n            openHere()')
+  const here = go.slice(go.indexOf('private func openHere()'))
+  expect(here.slice(0, here.indexOf('\n    }\n'))).toContain(
+    'storePath = [.here]',
+  )
 })
 
 test('removing a card from its page or its settings returns to My wallet', async () => {

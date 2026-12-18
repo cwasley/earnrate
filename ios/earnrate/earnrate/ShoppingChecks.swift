@@ -154,7 +154,7 @@ enum ShoppingChecks {
         guard let first = session.arriving(at: ["a"], on: arrival) else { return check(false, "a fresh arrival didn't count") }
         check(await session.show(first, row: pick("a")), "a fresh arrival didn't show")
         check(session.stop?.place == "a", "the stop isn't a")
-        check(fake.sent.last == .init(id: "trip-1", state: .arrived(pick("a").shown), stale: arrival.addingTimeInterval(600)), "the stop isn't stale ten minutes after arriving")
+        check(fake.sent.last == .init(id: "trip-1", state: .arrived(pick("a").shown, link: session.stop?.link ?? ""), stale: arrival.addingTimeInterval(600)), "the stop isn't stale ten minutes after arriving")
 
         let count = fake.sent.count
         check(session.arriving(at: ["a"], on: clock.now) == nil, "a repeat arrival counted")
@@ -166,7 +166,7 @@ enum ShoppingChecks {
         guard let second = session.arriving(at: ["b"], on: clock.now) else { return check(false, "a neighbor didn't count") }
         check(session.stop == nil, "the old stop stayed while deciding")
         check(await session.show(second, row: pick("b")), "the neighbor didn't show")
-        check(fake.sent.suffix(2).map(\.state) == [.waiting, .arrived(pick("b").shown)], "the neighbor didn't replace the stop")
+        check(fake.sent.suffix(2).map(\.state) == [.waiting, .arrived(pick("b").shown, link: session.stop?.link ?? "")], "the neighbor didn't replace the stop")
 
         // An arrival overtaken before it shows is dropped.
         clock.advance(10)
@@ -316,7 +316,7 @@ enum ShoppingChecks {
         fake.updating = { session.end() }
         check(!(await session.show(ended, row: pick("b"))), "a stop counted on a trip ended before its update")
         fake.updating = nil
-        check(!fake.sent.contains { $0.state == .arrived(pick("b").shown) }, "a stop reached a trip ended before its update")
+        check(!fake.sent.contains { $0.state.pick == pick("b").shown }, "a stop reached a trip ended before its update")
 
         _ = session.start(foreground: true)
         clock.advance(30)

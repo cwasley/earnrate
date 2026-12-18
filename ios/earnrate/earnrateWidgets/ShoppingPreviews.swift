@@ -12,9 +12,9 @@ private let trip = ShoppingAttributes(started: Date(timeIntervalSince1970: 1_797
     ShoppingActivity()
 } contentStates: {
     ShoppingAttributes.ContentState.waiting
-    ShoppingAttributes.ContentState.arrived(.credit)
-    ShoppingAttributes.ContentState.arrived(.cap)
-    ShoppingAttributes.ContentState.arrived(.rate)
+    ShoppingAttributes.ContentState.arrived(.credit, link: ShoppingFixture.link)
+    ShoppingAttributes.ContentState.arrived(.cap, link: ShoppingFixture.link)
+    ShoppingAttributes.ContentState.arrived(.rate, link: ShoppingFixture.link)
     ShoppingAttributes.ContentState.ended
 }
 
@@ -22,21 +22,21 @@ private let trip = ShoppingAttributes(started: Date(timeIntervalSince1970: 1_797
     ShoppingActivity()
 } contentStates: {
     ShoppingAttributes.ContentState.waiting
-    ShoppingAttributes.ContentState.arrived(.credit)
-    ShoppingAttributes.ContentState.arrived(.cap)
+    ShoppingAttributes.ContentState.arrived(.credit, link: ShoppingFixture.link)
+    ShoppingAttributes.ContentState.arrived(.cap, link: ShoppingFixture.link)
 }
 
 #Preview("Island compact", as: .dynamicIsland(.compact), using: trip) {
     ShoppingActivity()
 } contentStates: {
     ShoppingAttributes.ContentState.waiting
-    ShoppingAttributes.ContentState.arrived(.rate)
+    ShoppingAttributes.ContentState.arrived(.rate, link: ShoppingFixture.link)
 }
 
 #Preview("Island minimal", as: .dynamicIsland(.minimal), using: trip) {
     ShoppingActivity()
 } contentStates: {
     ShoppingAttributes.ContentState.waiting
-    ShoppingAttributes.ContentState.arrived(.rate)
+    ShoppingAttributes.ContentState.arrived(.rate, link: ShoppingFixture.link)
 }
 #endif

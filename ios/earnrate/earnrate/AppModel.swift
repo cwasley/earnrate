@@ -2983,10 +2983,17 @@ struct BillRequest: Equatable {
                 tab = .cards
                 cardsPath = [.offer(id)]
             }
-        case .here:
-            tab = .store
-            storePath = [.here]
-            hereRequests += 1
+        case .here, .link(.here):
+            openHere()
+        case .link(.pick(let link)):
+            // Worked out again from the wallet as it is now; a stop that's
+            // no longer the one showing opens Card for here, never its card.
+            if let stop = ShoppingSession.shared.reopen(link),
+               let place = StoreNudges.shared.places.first(where: { $0.id == stop.place && !$0.muted }) {
+                openPlace(place, shown: stop.card, tap: UUID().uuidString)
+            } else {
+                openHere()
+            }
         case .keep(let id):
             tab = .wallet
             setWalletPath(walletCards.contains { $0.id == id } ? [.keep(id)] : [])
@@ -3017,15 +3024,27 @@ struct BillRequest: Equatable {
             setWalletPath(walletCards.contains { $0.id == id } ? [.dayOne(id, preview: false)] : [])
         case .watched(let id):
             guard let place = StoreNudges.shared.places.first(where: { $0.id == id }) else { return }
-            let picked = place.kind != nil && PlaceKinds.shared.kind(name: place.name, mapID: nil, at: place.location) == place.kind
-            let route = Route.place(place.query, kind: place.kind, from: picked ? "picked" : nil, at: Spot(place))
-            if hasCards {
-                tab = .wallet
-                setWalletPath([route])
-            } else {
-                tab = .store
-                storePath = [route]
-            }
+            openPlace(place)
+        }
+    }
+
+    private func openHere() {
+        tab = .store
+        storePath = [.here]
+        hereRequests += 1
+    }
+
+    // A watched place's answer; `shown` is the card the trip's Lock Screen
+    // showed there, for the answer to say when its pick has changed.
+    private func openPlace(_ place: WatchedPlace, shown: String? = nil, tap: String? = nil) {
+        let picked = place.kind != nil && PlaceKinds.shared.kind(name: place.name, mapID: nil, at: place.location) == place.kind
+        let route = Route.place(place.query, kind: place.kind, from: picked ? "picked" : nil, at: Spot(place), shown: shown, tap: tap)
+        if hasCards {
+            tab = .wallet
+            setWalletPath([route])
+        } else {
+            tab = .store
+            storePath = [route]
         }
     }
 

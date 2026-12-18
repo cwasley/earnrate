@@ -11,12 +11,13 @@ struct ShoppingActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: ShoppingAttributes.self) { context in
             ShoppingContent(context: context)
+                .widgetURL(link(context))
                 .activityBackgroundTint(Color.surface.opacity(0.94))
                 .activitySystemActionForegroundColor(Color("AccentColor"))
         } dynamicIsland: { context in
             DynamicIsland {
                 DynamicIslandExpandedRegion(.bottom) {
-                    ShoppingFaceReader(context: context) { ShoppingLockView(face: $0, island: true) }
+                    ShoppingFaceReader(context: context) { ShoppingLockView(face: $0, island: true, height: ShoppingLockView.islandHeight) }
                 }
             } compactLeading: {
                 Image(systemName: "bag.fill")
@@ -27,9 +28,16 @@ struct ShoppingActivity: Widget {
             } minimal: {
                 ShoppingFaceReader(context: context) { ShoppingGlyph(face: $0) }
             }
+            .widgetURL(link(context))
             .keylineTint(Color("AccentColor"))
         }
         .supplementalActivityFamilies([.small])
+    }
+
+    // A hidden pick opens its store as a shown one does, so the link
+    // doesn't depend on what the system hides.
+    private func link(_ context: ActivityViewContext<ShoppingAttributes>) -> URL? {
+        ShoppingFace(context.state, deadline: context.attributes.deadline, stale: context.isStale, redacted: false).link(context.state)
     }
 }
 
