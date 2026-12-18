@@ -1,9 +1,11 @@
 // What keeps a pick off the Watch and the Lock Screen: anything the phone's
 // answer says about the purchase beyond the card's rate, its cap, when the
 // rate ends and a credit's own terms. Read from the answer's structure, so
-// new rules and credits are covered without a list of cards. Node-free.
+// new rules and credits are covered without a list of cards; only a rule's
+// note needs approving, in `plain_rule_notes`. Node-free.
 import { EPSILON } from '../../src/engine/compare.ts'
 import { membershipName } from '../../src/engine/memberships.ts'
+import { plainRuleNote } from '../../src/engine/plain-notes.ts'
 import {
   protectionCategory,
   protectionFor,
@@ -185,11 +187,12 @@ export function pickBlocked(input: {
     block(`Spend at least ${money(rule.min_amount)}.`)
   const flagged = winner.warnings.filter((w) => !allowedWarning(w))
   if (flagged.length > 0) block(...flagged)
-  // The data can't yet tell a note that only says which places count from
-  // one that qualifies the purchase ("billed by a third party may not
-  // count"), so any note on the rule keeps the pick on the phone. It's the
-  // reason only when nothing else is.
-  if (rule?.note) why.push(why.length === 0 ? shortLine(rule.note) : null)
+  // A rule's note keeps the pick on the phone unless `plain_rule_notes`
+  // approves that exact note (`plainRuleNote`): the app downloads rules but
+  // bundles the list, so a changed note hands off until it's reviewed again.
+  // It's the reason only when nothing else is.
+  if (rule?.note && !plainRuleNote(catalog, card.id, rule))
+    why.push(why.length === 0 ? shortLine(rule.note) : null)
 
   if (why.length === 0) return null
   return { reason: why.map(shortLine).find((l) => l !== null) ?? null }

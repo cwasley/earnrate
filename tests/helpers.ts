@@ -41,8 +41,9 @@ export function memoryBackend(initial: string | null = null): JsonBackend {
   }
 }
 
-// The catalog without these cards' rule notes: a glance keeps any note on
-// the phone, so tests of what it shows beside a rate start from none.
+// The catalog without these cards' rule notes: a glance keeps a note that
+// plain_rule_notes doesn't list on the phone, so tests of what it shows
+// beside a rate start from none.
 export function withoutRuleNotes(
   catalog: Catalog,
   cardIds: readonly string[],

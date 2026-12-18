@@ -3,6 +3,8 @@ import { answer, lockPick, useCatalog, watch } from '../ios/engine/entry.ts'
 import { PICK_LINE_MAX } from '../ios/engine/pick-terms.ts'
 import { loadCatalog } from '../src/data/load.ts'
 import { membershipName } from '../src/engine/memberships.ts'
+import { plainRuleNote } from '../src/engine/plain-notes.ts'
+import type { Catalog } from '../src/schema/catalog.ts'
 import { placeKinds } from '../site/app/place-kinds.ts'
 
 const catalog = await loadCatalog()
@@ -72,7 +74,7 @@ function checkRule(cardId: string, ruleId: string | null, what: string) {
   expect(rule?.requires?.payment, what).toBeUndefined()
   expect(rule?.min_amount, what).toBeUndefined()
   expect(['any', 'in_store', undefined], what).toContain(rule?.channel)
-  expect(rule?.note, what).toBeUndefined()
+  if (rule?.note) expect(plainRuleNote(catalog, cardId, rule), what).toBe(true)
 }
 
 test('every Watch and Lock Screen pick across the catalog has nothing to it beyond its rate, cap, end date or short credit terms', () => {
@@ -163,3 +165,46 @@ test('every Watch and Lock Screen pick across the catalog has nothing to it beyo
   expect(shown).toBeGreaterThan(1000)
   expect(held).toBeGreaterThan(100)
 }, 120_000)
+
+test('a listed rule whose note changed since it was approved keeps its pick on the phone', () => {
+  const gold = {
+    cards: [{ id: 'amex-gold' }, { id: 'citi-double-cash' }],
+  }
+  const glance = () => ({
+    lock: lockPick({ query: 'Whole Foods Market', wallet: gold, today: TODAY }),
+    here: watch({
+      wallet: gold,
+      today: TODAY,
+      now: NOW,
+      store: { query: 'Whole Foods Market', seen: NOW },
+    }).here,
+  })
+  const listed = glance()
+  expect(listed.lock.pick?.keys.ruleId).toBe('us-supermarkets')
+  expect(listed.here?.pick?.cardId).toBe('amex-gold')
+
+  const changed: Catalog = {
+    ...catalog,
+    cards: catalog.cards.map((card) =>
+      card.id === 'amex-gold'
+        ? {
+            ...card,
+            rules: card.rules.map((r) =>
+              r.id === 'us-supermarkets'
+                ? { ...r, note: `${r.note ?? ''} Paid in the app only.` }
+                : r,
+            ),
+          }
+        : card,
+    ),
+  }
+  useCatalog(changed)
+  try {
+    const after = glance()
+    expect(after.lock).toEqual({ pick: null, withheld: 'condition' })
+    expect(after.here?.pick).toBeNull()
+    expect(after.here?.open).toBe('phone')
+  } finally {
+    useCatalog(catalog)
+  }
+})

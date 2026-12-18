@@ -6,11 +6,15 @@
     {
       "id": "category:grocery.supermarket",
       "label": "Groceries",
-      "cardId": null,
-      "name": null,
-      "rate": null,
-      "conditions": [],
-      "open": "phone",
+      "cardId": "amex-gold",
+      "name": "Amex Gold",
+      "rate": "4x Amex Membership Rewards",
+      "conditions": [
+        "U.S. purchases only.",
+        "Up to $25,000 of spending a calendar year.",
+        "Superstores, convenience stores, warehouse clubs and meal-kit delivery services are not supermarkets."
+      ],
+      "open": null,
       "reason": null
     },
     {
@@ -118,11 +122,15 @@
     {
       "id": "kind:grocery.supermarket",
       "label": "Supermarket",
-      "cardId": null,
-      "name": null,
-      "rate": null,
-      "conditions": [],
-      "open": "phone",
+      "cardId": "amex-gold",
+      "name": "Amex Gold",
+      "rate": "4x Amex Membership Rewards",
+      "conditions": [
+        "U.S. purchases only.",
+        "Up to $25,000 of spending a calendar year.",
+        "Superstores, convenience stores, warehouse clubs and meal-kit delivery services are not supermarkets."
+      ],
+      "open": null,
       "reason": null
     },
     {

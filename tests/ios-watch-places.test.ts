@@ -44,7 +44,12 @@ test('golden: the nine-card wallet at Whole Foods and each kind of place', () =>
       r.detail.ruleId,
     ]),
   ).toEqual([
-    ['kind:grocery.supermarket', 'phone', null, null],
+    [
+      'kind:grocery.supermarket',
+      'amex-blue-cash-preferred',
+      '6% cash back',
+      'us-supermarkets',
+    ],
     ['kind:dining', 'phone', activate, null],
     ['kind:dining.fast_food', 'phone', activate, null],
     ['kind:dining.fast_food|Coffee shop', 'phone', activate, null],
@@ -65,31 +70,16 @@ test('golden: the nine-card wallet at Whole Foods and each kind of place', () =>
   expect(w.here).toMatchObject({
     id: 'here',
     label: 'Whole Foods Market',
-    open: 'phone',
+    open: null,
     expires: NOW - 60_000 + WATCH_HERE_MS,
-    pick: null,
+    pick: { cardId: 'amex-blue-cash-preferred', rate: '6% cash back' },
+    detail: { merchantId: 'whole-foods', ruleId: 'us-supermarkets' },
   })
-  useCatalog(withoutRuleNotes(catalog, ['amex-blue-cash-preferred']))
-  try {
-    const plain = watch({
-      wallet: nine,
-      today: TODAY,
-      now: NOW,
-      store: at('Whole Foods Market'),
-    }).here
-    expect(plain).toMatchObject({
-      open: null,
-      pick: { cardId: 'amex-blue-cash-preferred', rate: '6% cash back' },
-      detail: { merchantId: 'whole-foods', ruleId: 'us-supermarkets' },
-    })
-    expect(plain?.pick?.conditions).toContain('U.S. purchases only.')
-    expect(plain?.pick?.conditions).toContain(
-      'Up to $6,000 of spending a calendar year.',
-    )
-    expect(plain?.detail.evidence?.url).toMatch(/^https:/)
-  } finally {
-    useCatalog(catalog)
-  }
+  expect(w.here?.pick?.conditions).toContain('U.S. purchases only.')
+  expect(w.here?.pick?.conditions).toContain(
+    'Up to $6,000 of spending a calendar year.',
+  )
+  expect(w.here?.detail.evidence?.url).toMatch(/^https:/)
 })
 
 test("every kind and named store picks the phone answer's card or opens on iPhone", () => {

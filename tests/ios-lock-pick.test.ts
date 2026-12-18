@@ -33,15 +33,7 @@ const withCatalog = <T>(next: Catalog, run: () => T): T => {
 
 test('golden: Amex Gold and Citi Double Cash at four stops', () => {
   expect(at('Dunkin', GOLD)).toEqual({ pick: null, withheld: 'condition' })
-  expect(at('Whole Foods Market', GOLD)).toEqual({
-    pick: null,
-    withheld: 'condition',
-  })
-  expect(
-    withCatalog(withoutRuleNotes(catalog, ['amex-gold']), () =>
-      shown('Whole Foods Market', GOLD),
-    ),
-  ).toEqual([
+  expect(shown('Whole Foods Market', GOLD)).toEqual([
     'Amex Gold',
     '4x Amex Membership Rewards',
     'Up to $25,000 of spending a calendar year.',
