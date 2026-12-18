@@ -253,6 +253,13 @@ function readSheet(catalog: Catalog, text: string): SheetLink {
   return { made, wallet: { valuations, memberships, cards } }
 }
 
+// What a link carries, said before it's sent and on the sheet it opens. Keep
+// it to what encodeSheet writes: tests/sheet-link.test.ts holds the two equal.
+const HOLDS =
+  'cards, picks, activations and any memberships or point values that change the sheet. No card numbers or spending.'
+export const SEND_NOTICE = `Anyone with a sent link sees your ${HOLDS}`
+export const SENT_NOTICE = `Anyone with this link sees their ${HOLDS}`
+
 export const RAN_OUT =
   'Some picks or activations in this link have run out since it was sent, so those cards show their usual rates. Ask for a new link.'
 
