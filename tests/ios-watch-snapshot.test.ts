@@ -210,6 +210,16 @@ revision -= 1
 steps.append(try send(s, tables, generation: 1, pairing: "new-pairing"))
 print((steps + [read(s), face(s)]).joined(separator: "|"))
 
+let retry = store("retry")
+_ = try send(retry, tables)
+let group = retry.face.deletingLastPathComponent().path
+try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: group)
+let failed = (try? send(retry, nil)) == nil
+try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: group)
+let stuck = face(retry)
+revision -= 1
+print(["\\(failed)", read(retry), stuck, try send(retry, nil), face(retry)].joined(separator: "|"))
+
 let nine = try JSONDecoder().decode(WatchTables.self, from: tables)
 let havana = TimeZone(identifier: "America/Havana")!
 func instant(_ text: String) -> Date { ISO8601DateFormatter().date(from: text)! }
@@ -323,6 +333,7 @@ test.skipIf(!swiftc)(
           'snapshot cleared',
           'open-phone',
         ].join('|'),
+        `true|snapshot cleared|${nineFace}|late|open-phone`,
         `${Date.parse('2026-03-09T04:00:00Z')}|true|false`,
         `${nineFace}|open-phone|open-phone`,
         'open-phone',

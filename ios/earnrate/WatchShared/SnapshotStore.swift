@@ -52,7 +52,11 @@ nonisolated struct SnapshotStore {
         } catch {
             return .unreadable
         }
-        if case .snapshot(let cached) = read(), !snapshot.supersedes(cached) { return .late }
+        if case .snapshot(let cached) = read(), !snapshot.supersedes(cached) {
+            // The phone resends a revision whose face write may have failed.
+            if !cached.supersedes(snapshot) { try saveFace(WatchFace(cached, now: now, zone: zone)) }
+            return .late
+        }
         try save(JSONEncoder().encode(snapshot), to: file)
         try saveFace(WatchFace(snapshot, now: now, zone: zone))
         return .saved
