@@ -112,6 +112,33 @@ describe("a card's welcome bonus settings", () => {
     }
   })
 
+  test("correcting the date keeps an older wallet's reward past today's limits", () => {
+    const legacy = { spent: 400, spend: 3000, dollars: 100.125 }
+    const wallet = goldWith({ opened, ...legacy })
+    const date = daysAgo(19)
+    const change = openedChange(held(wallet), date, {
+      tracking: true,
+      introRates: false,
+      unsaved: '',
+    })
+    const moved = updateInWallet(
+      catalog,
+      wallet,
+      { id: 'amex-gold', ...change },
+      TODAY,
+    )
+    if (!moved.ok) throw new Error(moved.error)
+    expect(held(moved.wallet).bonus).toMatchObject({ opened: date, ...legacy })
+
+    const entered = updateInWallet(
+      catalog,
+      goldWith({ opened, spent: 400, spend: 3000, dollars: 100 }),
+      { id: 'amex-gold', bonus: { opened: date, dollars: 100.125 } },
+      TODAY,
+    )
+    expect(entered.ok).toBe(false)
+  })
+
   test("a card with a first-year rate sets its date and its bonus's together", () => {
     const date = daysAgo(21)
     expect(

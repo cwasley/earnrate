@@ -468,8 +468,12 @@ export function cardFields(
       problems.push('Give the welcome reward in points or dollars, not both.')
     if (b.points !== undefined && card.currency === 'cash')
       problems.push('Give the welcome reward for a cash back card in dollars.')
+    // A reward already saved is sent again when its date is corrected; an
+    // older wallet may hold one outside today's entry limits.
+    const kept = held?.bonus
     if (
       b.points !== undefined &&
+      b.points !== kept?.points &&
       !WelcomePointsInput.safeParse(b.points).success
     )
       problems.push(
@@ -477,6 +481,7 @@ export function cardFields(
       )
     if (
       b.dollars !== undefined &&
+      b.dollars !== kept?.dollars &&
       !WelcomeDollarsInput.safeParse(b.dollars).success
     )
       problems.push(
