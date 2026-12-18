@@ -403,7 +403,11 @@ struct WhoPaysView: View {
             }
         }
         .listRowBackground(Color.clear)
-        .listRowInsets(EdgeInsets())
+        // The list clips this row to its section's rounder corners, which
+        // thinned an outline's outer corners: the tiles keep clear of them,
+        // and the gap below stays the list's 16.
+        .listRowInsets(EdgeInsets(top: 11, leading: 0, bottom: 11, trailing: 0))
+        .listSectionSpacing(5)
     }
 
     @ViewBuilder
@@ -411,20 +415,18 @@ struct WhoPaysView: View {
         let face = WhoPaysTileFace(tile: tile, pays: text.tiles.pays, tie: tie)
         let kept = model.partner.state != .missing
         if guest.role == .saved {
-            Menu {
+            WhoPaysTileChoices(face: face) {
                 Button(text.sides.saved) { showingPartner = true }
                 Button(text.someoneElse) { picking = .someone }
-            } label: { face }
-            .buttonStyle(.plain)
+            }
         } else if guest.cards.isEmpty && !kept {
             Button { picking = .theirs } label: { face }
                 .buttonStyle(.plain)
         } else {
-            Menu {
+            WhoPaysTileChoices(face: face) {
                 Button(text.changeTheirs) { picking = .theirs }
                 if kept { Button(text.sides.saved, action: openPartner) }
-            } label: { face }
-            .buttonStyle(.plain)
+            }
         }
     }
 
