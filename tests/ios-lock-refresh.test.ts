@@ -172,7 +172,7 @@ describe('the trip table is made at the start and dropped on every change', () =
     )
     const app = await swift('earnrate/AppModel.swift')
     expect(app).toMatch(
-      /landed: \{ ShoppingSession\.shared\.invalidateTable\(\) \}\n    \)/,
+      /landed: \{ ShoppingSession\.shared\.invalidateTable\(\) \}\n {4}\)/,
     )
     expect(app).toMatch(
       /var writesWaiting: Bool \{ \(try\? purchases\.waiting\(\)\.isEmpty\) != true \|\| purchases\.committing \}/,
@@ -332,7 +332,7 @@ func table(_ generation: Int, basis: String = "") -> ShoppingTable {
 }
 
 let pick = try! JSONDecoder().decode(ShoppingRow.self, from: Data("""
-{"store":"Costco","name":"Card","art":{"color":"#000000","chip":"#ffffff","light":false},"line":"2% cash back","limit":null,"keys":{"day":"\(day)","merchantId":"costco","cardId":"card","ruleId":null,"creditId":null,"capId":null,"period":null,"until":null}}
+{"store":"Costco","name":"Card","art":{"color":"#000000","chip":"#ffffff","light":false},"line":"2% cash back","limit":null,"keys":{"day":"\\(day)","merchantId":"costco","cardId":"card","ruleId":null,"creditId":null,"capId":null,"period":null,"until":null}}
 """.utf8))
 
 // Invalidation

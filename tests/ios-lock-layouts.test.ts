@@ -79,8 +79,9 @@ describe('the Debug fixtures are picks as the engine words them', () => {
       line,
       limit,
     ] of found) {
-      const { query, wallet } = wallets[name ?? ''] ?? {}
-      const { pick } = lockPick({ query, wallet, today: TODAY })
+      const asked = wallets[name ?? '']
+      if (!asked) throw new Error(`no wallet for ${String(name)}`)
+      const { pick } = lockPick({ ...asked, today: TODAY })
       expect(pick, name).not.toBeNull()
       if (!pick) continue
       const art = cardColor(catalog, pick.cardId)
