@@ -92,8 +92,10 @@ struct ShoppingLockView: View {
                 }
             case .over:
                 status(glyph: "bag", title: ShoppingWords.over, detail: nil)
+            // Shown until the app next runs, which can be after the trip's
+            // hour: it mustn't ask for a tap.
             case .expired:
-                status(glyph: "creditcard", title: ShoppingWords.tap, detail: nil)
+                status(glyph: "creditcard", title: ShoppingWords.cardForHere, detail: nil)
             case .hidden:
                 status(glyph: "creditcard", title: ShoppingWords.hidden, detail: nil)
             }

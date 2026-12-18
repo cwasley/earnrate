@@ -205,6 +205,31 @@ describe('what the layouts may show', () => {
     )
   })
 
+  test('a stop past its time never asks for a tap, since it can outlast the trip', async () => {
+    const views = await swift('Shared/ShoppingViews.swift')
+    const lock = declaration(views, 'struct ShoppingLockView')
+    const expired = lock.slice(
+      lock.indexOf('case .expired:'),
+      lock.indexOf('case .hidden:'),
+    )
+    expect(expired).toContain(
+      'status(glyph: "creditcard", title: ShoppingWords.cardForHere, detail: nil)',
+    )
+    const words = declaration(views, 'enum ShoppingWords')
+    const tapping = [
+      ...words.matchAll(/static let (\w+) = "([^"]*\btap\b[^"]*)"/gi),
+    ].map((m) => m[1])
+    expect(tapping).toEqual(['tap'])
+    for (const name of tapping) {
+      expect(expired).not.toContain(`ShoppingWords.${String(name)}`)
+      const over = lock.slice(
+        lock.indexOf('case .over:'),
+        lock.indexOf('case .expired:'),
+      )
+      expect(over).not.toContain(`ShoppingWords.${String(name)}`)
+    }
+  })
+
   test('the words are short, plain and shared with the settings', async () => {
     const views = await swift('Shared/ShoppingViews.swift')
     const words = declaration(views, 'enum ShoppingWords')
