@@ -47,6 +47,8 @@
   name: Costco Travel
   domains: [costcotravel.com]
   category: travel
+  accepts: [visa, mastercard]
+  # costcotravel.com/info/terms-and-conditions: "Visa® and MasterCard are the only acceptable forms of payment" (cruise and package terms; applied to all Costco Travel, Collin 2026-12-17)
 - id: aadvantage-hotels
   name: AAdvantage Hotels
   aliases: [american airlines hotels, aadvantage hotel]

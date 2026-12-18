@@ -3,6 +3,71 @@
 # changed a term after earnrate had recorded the old value correctly; see
 # src/schema/changes.ts for the fields.
 
+- version: '2026.12.17.1'
+  date: 2026-12-17
+  changes:
+    - cause: correction
+      merchants: [costco-travel]
+      field: accepts
+      was: null
+      now: [visa, mastercard]
+      summary: Costco Travel answers rank only Visa and Mastercard cards; Credit One Wander (American Express) no longer comes first.
+      source: https://www.costcotravel.com/info/terms-and-conditions
+
+- version: '2026.12.17'
+  date: 2026-12-17
+  changes:
+    - cause: addition
+      cards: [citi-aadvantage-executive]
+      field: credits
+      summary: The Avis and Budget credit is marked as paying only on rentals prepaid online, for the iPhone app's answers at a rental counter. No amount, rate or other answer changes.
+      source: https://www.citi.com/credit-cards/citi-aadvantage-executive-world-legend-mastercard
+    - cause: correction
+      cards:
+        [
+          bank-of-america-atmos-rewards-ascent,
+          bank-of-america-atmos-rewards-business,
+          bank-of-america-atmos-rewards-summit,
+          bank-of-america-customized-cash-rewards,
+          bank-of-america-premium-rewards,
+          bank-of-america-travel-rewards,
+          bank-of-america-unlimited-cash-rewards,
+          barclays-jetblue-plus,
+          barclays-wyndham-rewards-earner,
+          bilt-palladium,
+          capital-one-rei-co-op-mastercard,
+          navy-federal-cash-rewards,
+          navy-federal-cash-rewards-plus,
+          navy-federal-more-rewards-amex,
+          penfed-power-cash-rewards,
+          td-bank-target-circle-card,
+          usbank-altitude-connect,
+          usbank-altitude-go,
+          usbank-cash-plus,
+          verizon-visa-card,
+        ]
+      summary: A tracked welcome bonus whose bank gives the window in days (90, or 60 for REI Co-op and Target Circle) now ends that many days after opening instead of a whole number of months, which could be up to three days off, and the offer's terms say the days.
+    - cause: correction
+      cards: [capital-one-savor]
+      field: rules.entertainment.exclude
+      was: null
+      now:
+        {
+          merchants: [stubhub, seatgeek, vivid-seats, eventbrite, ticketmaster],
+        }
+      summary: Capital One Savor earns 1%, not 3%, on tickets from StubHub, SeatGeek, Vivid Seats, Eventbrite and Ticketmaster, since Capital One pays 1% on entertainment bought through a third-party site.
+      source: https://disclosures.capitalone.com/disclosure.43007.en-US.html
+    - cause: quote
+      cards: [amex-gold]
+      field: rules.restaurants
+      summary: The restaurant rule's note that restaurants inside hotels, casinos and event venues don't count is now quoted from Amex's terms.
+      source: https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/gold-card/25330-10-0#offer-terms
+    - cause: wording
+      cards: [amex-blue-cash-preferred]
+      field: rules.transit.note
+      summary: The transit note no longer says trams aren't transit; Amex's terms leave out only airfare, car rental and cruises.
+      source: https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/blue-cash-preferred-credit-card/25330-10-0#offer-terms
+
 - version: '2026.12.16.2'
   date: 2026-12-16
   changes:

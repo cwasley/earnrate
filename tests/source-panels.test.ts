@@ -6,12 +6,14 @@ import { readLazyPanels } from '../src/sources/fetch.ts'
 let browser: Browser
 let page: Page
 
+// CI's test job has no Playwright browser, so this starts the runner's
+// Chrome, which has taken over 30 seconds beside the page-building tests.
 beforeAll(async () => {
   browser = await chromium
     .launch()
     .catch(() => chromium.launch({ channel: 'chrome' }))
   return () => browser.close()
-}, 30_000)
+}, 120_000)
 
 beforeEach(async () => {
   page = await browser.newPage()
