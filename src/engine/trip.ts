@@ -23,6 +23,7 @@ import {
   type CreditState,
 } from './credits.ts'
 import { categoryMatches } from './evaluate.ts'
+import { introCovers, introWindows } from './intro.ts'
 import {
   ALL_PERSONAL_CARDS,
   exploreCards,
@@ -44,6 +45,8 @@ import {
   CREDIT_THIS_PERIOD,
   creditTerms,
   dateRange,
+  earnText,
+  introRateText,
   listed,
   LOCAL_CURRENCY,
   money,
@@ -86,6 +89,8 @@ export type TripCard = {
   rate: string // "2%", "Costs 1%"
   matchedRule: string | null
   reason: string // "2% cash back on everything"
+  // A saved card's intro rate in `rate`: what it earns and when that ends.
+  intro?: string
   confidence: Confidence
   assumptions: string[]
 }
@@ -257,6 +262,7 @@ type Ranking = {
   assumptions: string[]
   confidence: Confidence
   noneSpendable: string | null
+  wallet?: Wallet // the saved cards ranked, for their opening dates
 }
 
 // Country names said with "the": "the United Kingdom", "the Czech Republic".
@@ -300,6 +306,13 @@ function tripCard(
   date: string,
 ): TripCard {
   const card = cardOf(catalog, r.cardId)
+  const reason = shortReason(catalog, card, r, date)
+  const held = ranking.wallet?.cards.find((c) => c.id === r.cardId)
+  const [intro] = held
+    ? introWindows(card, held, date).filter((w) =>
+        introCovers(w.intro, r.matchedRule),
+      )
+    : []
   return {
     cardId: r.cardId,
     name: name(r.cardId),
@@ -309,7 +322,17 @@ function tripCard(
     effectiveReturnPct: r.effectiveReturnPct,
     rate: rankedFigure(r.effectiveReturnPct, r.brandOnly),
     matchedRule: r.matchedRule,
-    reason: shortReason(catalog, card, r, date),
+    reason,
+    ...(intro
+      ? {
+          intro: introRateText(
+            earnText(catalog, r.rate, r.currency),
+            reason,
+            intro.intro.days,
+            intro.until,
+          ),
+        }
+      : {}),
     confidence: ranking.confidence,
     assumptions: ranking.assumptions,
   }
@@ -339,6 +362,7 @@ function heldRanking(
     assumptions: rec.assumptions,
     confidence: rec.decision?.confidence ?? merchant.confidence,
     noneSpendable: rec.noneSpendable ?? null,
+    wallet,
   }
 }
 

@@ -129,9 +129,10 @@ export function formatPorts(plan: PortByPort): string {
     )
     lines.push(`  ${stop.line}`)
     if (stop.card) {
-      const { rate, reason } = stop.card
-      const why = reason.startsWith(rate) ? '' : ` (${reason})`
+      const { rate, reason, intro } = stop.card
+      const why = intro || reason.startsWith(rate) ? '' : ` (${reason})`
       lines.push(`  Bring ${stop.card.name}: ${rate}${why}`)
+      if (intro) lines.push(`  ${intro}`)
       if (stop.card.confidence !== 'high')
         lines.push(
           `  ${confidenceText(stop.card.confidence, { source: 'category', resolvedName: '' })}`,

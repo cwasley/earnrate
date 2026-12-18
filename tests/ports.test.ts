@@ -7,7 +7,11 @@ import {
   portByPort,
   searchPorts,
 } from '../src/engine/ports.ts'
-import { NONE_SPENDABLE, NONE_USABLE } from '../src/engine/text.ts'
+import {
+  introRateText,
+  NONE_SPENDABLE,
+  NONE_USABLE,
+} from '../src/engine/text.ts'
 import { tripPlan } from '../src/engine/trip.ts'
 import { WalletSchema, type Wallet } from '../src/schema/wallet.ts'
 
@@ -93,11 +97,35 @@ describe('port by port', () => {
     expect(run(null, ['cococay']).everyPort).toBeNull()
   })
 
+  test("a card's intro rate says what it earns and when that ends", () => {
+    const opened = WalletSchema.parse({
+      cards: [{ id: 'onepay-cashrewards-mastercard', opened: '2026-12-01' }],
+    })
+    for (const stop of run(opened, ['cozumel', 'juneau']).stops) {
+      expect(stop.card?.rate).toBe('3%')
+      expect(stop.card?.intro).toBe(
+        introRateText(
+          '3% cash back',
+          stop.card?.reason ?? '',
+          90,
+          '2027-02-28',
+        ),
+      )
+    }
+    const later = run(
+      WalletSchema.parse({
+        cards: [{ id: 'onepay-cashrewards-mastercard', opened: '2026-06-01' }],
+      }),
+      ['juneau'],
+    ).stops[0]?.card
+    expect(later?.rate).toBe('1.5%')
+    expect(later?.intro).toBeUndefined()
+  })
+
   test('a cruise-account stop counts no foreign fee', () => {
-    const plan = run(
-      wallet(['citi-double-cash', 'chase-sapphire-preferred']),
-      ['cococay'],
-    )
+    const plan = run(wallet(['citi-double-cash', 'chase-sapphire-preferred']), [
+      'cococay',
+    ])
     expect(plan.stops[0]?.card).toBeNull()
     expect(plan.allCharge).toEqual([])
     expect(plan.keepForHome).toEqual([])
