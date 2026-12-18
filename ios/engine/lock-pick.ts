@@ -266,6 +266,53 @@ const record = (v: unknown): Record<string, unknown> | null =>
     ? (v as Record<string, unknown>)
     : null
 
+const text = (v: unknown): v is string => typeof v === 'string'
+// Swift's encoder leaves a nil out, so missing reads as null.
+const textOrNull = (v: unknown): v is string | null | undefined =>
+  v == null || text(v)
+
+// A row as the app passes it back for a stop: null unless every field is
+// of its kind.
+export function shoppingRowOf<Art>(v: unknown): ShoppingRow<Art> | null {
+  const row = record(v)
+  const keys = record(row?.keys)
+  if (
+    !row ||
+    !keys ||
+    !text(row.store) ||
+    !text(row.name) ||
+    !text(row.line) ||
+    !textOrNull(row.limit) ||
+    !record(row.art) ||
+    !text(keys.day) ||
+    !text(keys.merchantId) ||
+    !text(keys.cardId) ||
+    !textOrNull(keys.ruleId) ||
+    !textOrNull(keys.creditId) ||
+    !textOrNull(keys.capId) ||
+    !textOrNull(keys.period) ||
+    !textOrNull(keys.until)
+  )
+    return null
+  return {
+    store: row.store,
+    name: row.name,
+    art: row.art as Art,
+    line: row.line,
+    limit: row.limit ?? null,
+    keys: {
+      day: keys.day,
+      merchantId: keys.merchantId,
+      cardId: keys.cardId,
+      ruleId: keys.ruleId ?? null,
+      creditId: keys.creditId ?? null,
+      capId: keys.capId ?? null,
+      period: keys.period ?? null,
+      until: keys.until ?? null,
+    },
+  }
+}
+
 // The stores automatic nudges watch by name today, from the targets the app
 // saved: only those with something to say. Targets from any earlier app
 // read; anything else gives none.
