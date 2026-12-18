@@ -72,7 +72,7 @@ nonisolated struct ShoppingTable: Equatable {
     // What shoppingTable is asked with. A place goes by its id, name and
     // kind only: never where it is.
     static func fields(
-        places: [(id: String, query: String, kind: String?, muted: Bool)],
+        places: [(id: String, query: String, kind: String?, muted: Bool, exact: Bool)],
         targets: String?,
         log: String?,
         day: String,
@@ -85,6 +85,7 @@ nonisolated struct ShoppingTable: Equatable {
                     "query": place.query,
                     "kind": place.kind ?? NSNull(),
                     "muted": place.muted,
+                    "exact": place.exact,
                 ] as [String: Any]
             },
             "today": day,

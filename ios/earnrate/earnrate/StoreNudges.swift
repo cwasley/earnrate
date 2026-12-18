@@ -43,6 +43,9 @@ nonisolated struct WatchedPlace: Codable, Identifiable, Hashable {
     var muted: Bool
     // Found by automatic nudges, not picked; replaced on the next look.
     var auto: Bool? = nil
+    // Apple Maps named the store itself, not a part of it (the engine's
+    // `exact`); only such a place gets a Lock Screen pick.
+    var exact: Bool? = nil
 
     var coordinate: CLLocationCoordinate2D {
         CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
@@ -98,6 +101,7 @@ nonisolated struct NudgeWatchRow: Decodable {
     let title: String
     let query: String
     let kind: String?
+    let exact: Bool?
     let nudges: [Arrival?]
 }
 
@@ -436,7 +440,7 @@ nonisolated struct NudgeWatchRows: Decodable {
     // places are full, the farthest automatic place makes room. False when
     // as many places as the setting allows are picked already.
     @discardableResult
-    func add(_ spot: Spot, query: String, kind: String?, max: Int) -> Bool {
+    func add(_ spot: Spot, query: String, kind: String?, exact: Bool? = nil, max: Int) -> Bool {
         if let place = watched(query: query, kind: kind, near: spot) {
             if place.picked { return true }
             places.removeAll { $0.id == place.id }
@@ -444,7 +448,7 @@ nonisolated struct NudgeWatchRows: Decodable {
         guard picked.count < max else { return false }
         let place = WatchedPlace(
             id: UUID().uuidString, name: spot.name, query: query, kind: kind,
-            latitude: spot.latitude, longitude: spot.longitude, muted: false
+            latitude: spot.latitude, longitude: spot.longitude, muted: false, exact: exact
         )
         if spot.meters <= Self.radius { assumed[place.id] = .satisfied }
         places = picked + [place] + nearby
@@ -749,7 +753,7 @@ nonisolated struct NudgeWatchRows: Decodable {
             }
             kept.append(WatchedPlace(
                 id: id, name: spot.name, query: row.query, kind: row.kind,
-                latitude: spot.latitude, longitude: spot.longitude, muted: false, auto: true
+                latitude: spot.latitude, longitude: spot.longitude, muted: false, auto: true, exact: row.exact
             ))
             nudges[id] = row.nudges
         }

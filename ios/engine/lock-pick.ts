@@ -301,8 +301,10 @@ export function saidCredits(log: unknown, day: string): Set<string> {
 
 // The table for `day`: each watched place whose name is exactly a store
 // earnrate knows, and each store automatic nudges watch by name. A place
-// known only by its kind, or muted, has no row: a kind is a guess. Each
-// store is worked out once, however many places are it.
+// known only by its kind, muted, or not `exact` (Apple Maps named a part of
+// the store, or the app saved it before it kept that) has no row: a kind is
+// a guess, and a part's rate may differ. Each store is worked out once,
+// however many places are it.
 export function shoppingTableFor<Art>(input: {
   day: string
   places: unknown
@@ -318,12 +320,13 @@ export function shoppingTableFor<Art>(input: {
   const places: ShoppingTable<Art>['places'] = []
   for (const p of Array.isArray(input.places) ? input.places : []) {
     const place = record(p)
-    const { id, query, kind, muted } = place ?? {}
+    const { id, query, kind, muted, exact } = place ?? {}
     if (
       typeof id !== 'string' ||
       typeof query !== 'string' ||
       (kind !== undefined && kind !== null) ||
       muted === true ||
+      exact !== true ||
       places.some((known) => known.id === id)
     )
       continue

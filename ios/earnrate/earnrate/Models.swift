@@ -325,6 +325,7 @@ struct NudgeStoreRow: Decodable, Identifiable, Hashable {
     let distance: String
     let query: String
     let kind: String?
+    let exact: Bool?
     let place: Int
 }
 

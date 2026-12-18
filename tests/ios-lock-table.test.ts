@@ -7,7 +7,9 @@ import { afterAll, beforeAll, describe, expect, test } from 'vitest'
 import {
   arrival,
   lockPick,
+  nudgeStores,
   nudgeTargets,
+  nudgeWatch,
   shoppingStore,
   shoppingTable,
   useApplePoi,
@@ -43,7 +45,7 @@ const RESERVE = {
 }
 
 const placesOf = (queries: string[]) =>
-  queries.map((query, i) => ({ id: `place-${String(i)}`, query }))
+  queries.map((query, i) => ({ id: `place-${String(i)}`, query, exact: true }))
 const table = (wallet: unknown, queries: string[], extra: object = {}) =>
   shoppingTable({ wallet, today: TODAY, places: placesOf(queries), ...extra })
 const shown = (t: ReturnType<typeof shoppingTable>, id: string) => {
@@ -152,13 +154,51 @@ test('no row for coverage advice, a refused card, a kind or a muted place', () =
     wallet: GOLD,
     today: TODAY,
     places: [
-      { id: 'kind', query: 'Whole Foods Market', kind: 'grocery' },
-      { id: 'muted', query: 'Whole Foods Market', muted: true },
-      { id: 'unknown', query: 'Corner Grocer' },
-      { id: 'near', query: 'Whole Foods Mkt' },
+      { id: 'kind', query: 'Whole Foods Market', kind: 'grocery', exact: true },
+      { id: 'muted', query: 'Whole Foods Market', muted: true, exact: true },
+      { id: 'unknown', query: 'Corner Grocer', exact: true },
+      { id: 'near', query: 'Whole Foods Mkt', exact: true },
     ],
   })
   expect(t.places).toEqual([])
+})
+
+test('a place Apple Maps names as part of a store gets no row, by either way it was watched', () => {
+  const found = [
+    {
+      name: 'Whole Foods Market Pharmacy',
+      category: 'MKPOICategoryPharmacy',
+      meters: 100,
+    },
+    {
+      name: 'Whole Foods Market',
+      category: 'MKPOICategoryFoodMarket',
+      meters: 120,
+    },
+  ]
+  const targets = nudgeTargets({ wallet: GOLD, today: TODAY })
+  const picked = nudgeStores({ places: found }).everyday
+  const auto = nudgeWatch({ places: found, targets }).rows
+  for (const rows of [picked, auto]) {
+    expect(rows.map((r) => [r.place, r.query, r.exact])).toEqual([
+      [0, 'Whole Foods Market', false],
+      [1, 'Whole Foods Market', true],
+    ])
+    const t = shoppingTable({
+      wallet: GOLD,
+      today: TODAY,
+      places: rows.map((r) => ({
+        id: String(r.place),
+        query: r.query,
+        kind: r.kind,
+        exact: r.exact,
+      })),
+    })
+    expect(t.places).toEqual([{ id: '1', merchantId: 'whole-foods' }])
+  }
+  expect(
+    shoppingStore({ query: 'Whole Foods Market Pharmacy' }).merchantId,
+  ).toBeNull()
 })
 
 test('nothing without a usable wallet, or abroad', () => {
@@ -261,6 +301,7 @@ describe('targets and places from any app', () => {
         latitude: 37.7,
         longitude: -122.4,
         muted: false,
+        exact: true,
       },
       {
         id: 'B',
@@ -269,7 +310,15 @@ describe('targets and places from any app', () => {
         kind: null,
         auto: true,
         muted: false,
+        exact: true,
       },
+      {
+        id: 'saved-before-exact',
+        name: 'Whole Foods Market',
+        query: 'Whole Foods Market',
+        muted: false,
+      },
+      { id: 'C', query: 'Whole Foods Market', exact: false },
       { id: 'A', query: 'Target' },
       { query: 'Whole Foods Market' },
       { id: 4, query: 'Whole Foods Market' },
@@ -344,9 +393,9 @@ describe('cost', () => {
     const t = shoppingTableFor({
       day: TODAY,
       places: [
-        { id: 'a', query: 'Whole Foods' },
-        { id: 'b', query: 'Whole Foods Market' },
-        { id: 'c', query: 'Trader Joes' },
+        { id: 'a', query: 'Whole Foods', exact: true },
+        { id: 'b', query: 'Whole Foods Market', exact: true },
+        { id: 'c', query: 'Trader Joes', exact: true },
       ],
       stores: ['whole-foods', 'trader-joes', 'kroger', 'kroger'],
       named: (query) =>
@@ -386,7 +435,7 @@ for ask in args.dropFirst(2) {
     print("\\(ask) \\(row.map { "\\($0.name) | \\($0.line) | \\($0.limit ?? "-") | \\($0.art.color)" } ?? "none")")
 }
 let fields = ShoppingTable.fields(
-    places: [(id: "A", query: "Whole Foods Market", kind: nil, muted: false)],
+    places: [(id: "A", query: "Whole Foods Market", kind: nil, muted: false, exact: true)],
     targets: "{\\"periods\\":[]}",
     log: "not json",
     day: "${TODAY}",
@@ -480,7 +529,7 @@ describe.skipIf(!swiftc)('the app decodes the table', () => {
       `place:place-1:${TODAY}:3 none`,
       'place:place-0:2026-12-07:3 none',
       `store:whole-foods:${TODAY}:4 none`,
-      `{"abroad":false,"places":[{"id":"A","kind":null,"muted":false,"query":"Whole Foods Market"}],"targets":{"periods":[]},"today":"${TODAY}"}`,
+      `{"abroad":false,"places":[{"exact":true,"id":"A","kind":null,"muted":false,"query":"Whole Foods Market"}],"targets":{"periods":[]},"today":"${TODAY}"}`,
     ])
   })
 

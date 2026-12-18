@@ -10527,6 +10527,7 @@ export type NudgeStoreRow = {
   distance: string
   query: string
   kind: string | null
+  exact: boolean // Apple Maps' name for it is its store's own (exactPlace)
   place: number // which of the places passed it is
 }
 
@@ -10536,6 +10537,15 @@ export type NudgeStoreRow = {
 const NUDGE_STORE_PLACES = 3
 const NUDGE_KIND_PLACES = 8
 const NUDGE_STORES_MAX = 30
+
+// Whether Apple Maps' own name for a place is its store's name, not a part
+// of it the query stands for ("Whole Foods Market Pharmacy"), where the
+// store's rate may not hold.
+const exactPlace = (c: Catalog, place: MatchedPlace) =>
+  place.store &&
+  place.kind === null &&
+  place.resolved.merchantId !== null &&
+  namedExactly(c, place.name, place.resolved.merchantId)
 
 // A store you walk into: not an airline's office or a store bought only
 // online.
@@ -10575,6 +10585,7 @@ export function nudgeStores(request: { places: NearbyPlace[] }): {
       distance: distanceText(place.meters),
       query,
       kind,
+      exact: exactPlace(c, place),
       place: place.index,
     })
   }
@@ -11391,6 +11402,7 @@ export type NudgeWatchRow = {
   title: string
   query: string // what its answer opens with
   kind: string | null
+  exact: boolean // as NudgeStoreRow's
   nudges: (Arrival | null)[] // one for each of the targets' periods
 }
 
@@ -11461,6 +11473,7 @@ export function nudgeWatch(request: {
       title: store ? query : name,
       query,
       kind,
+      exact: exactPlace(c, place),
       nudges,
     })
   }
@@ -14074,7 +14087,7 @@ export function shoppingStore(request: {
 // the same card and credit. Never a rental counter's coverage or a card the
 // store turns away.
 export function shoppingTable(request: {
-  places?: unknown // { id, query, kind?, muted? }[]
+  places?: unknown // { id, query, kind?, muted?, exact? }[]
   targets?: unknown // NudgeTargets as the app saved them
   log?: unknown // NudgeLog
   wallet?: unknown
