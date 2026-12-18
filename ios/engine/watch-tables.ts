@@ -610,21 +610,68 @@ export function watchCompact(
     here && now < here.expires
       ? { ...compactRow(here), expires: here.expires }
       : null
-  const picked = [...everyday, ...kinds, ...(fresh ? [fresh] : [])].some(
-    (row) => row.cardId !== null,
-  )
-  return {
+  return fitCompact({
     day: table.day,
-    state:
-      table.state === 'empty' || table.state === 'invalid'
-        ? table.state
-        : picked
-          ? 'ready'
-          : 'no-pick',
+    state: table.state,
     abroad,
     everyday,
     kinds,
     here: fresh,
     bonuses: table.bonuses,
+  })
+}
+
+// The most the Watch is sent, in JSON characters. The largest wallets
+// measured come to about 6,500.
+export const WATCH_COMPACT_MAX = 7_000
+
+const withoutPick = (row: WatchCompactRow): WatchCompactRow => ({
+  ...row,
+  cardId: null,
+  name: null,
+  rate: null,
+  conditions: [],
+  open: 'phone',
+  reason: null,
+})
+
+// Over the limit, kinds of place go first, last kind first; then everyday
+// rows, from the last, keep their label and send the person to the phone;
+// then bonuses, from the last. Never a pick without its conditions. A Here
+// row that still doesn't fit points to the phone and the rest is fit again.
+function fitCompact(compact: WatchCompact): WatchCompact {
+  const fit = trimCompact(compact)
+  if (!compact.here || JSON.stringify(fit).length <= WATCH_COMPACT_MAX)
+    return fit
+  const here = {
+    ...withoutPick(compact.here),
+    label: WATCH_HERE_UNSURE,
+    expires: compact.here.expires,
   }
+  return trimCompact({ ...compact, here })
+}
+
+function trimCompact(compact: WatchCompact): WatchCompact {
+  const fit = { ...compact, kinds: [...compact.kinds] }
+  const size = () => JSON.stringify(withState(fit)).length
+  while (size() > WATCH_COMPACT_MAX && fit.kinds.length > 0) fit.kinds.pop()
+  for (let i = fit.everyday.length - 1; i >= 0; i--) {
+    if (size() <= WATCH_COMPACT_MAX) break
+    fit.everyday = fit.everyday.map((row, j) =>
+      j === i ? withoutPick(row) : row,
+    )
+  }
+  while (size() > WATCH_COMPACT_MAX && fit.bonuses.length > 0)
+    fit.bonuses = fit.bonuses.slice(0, -1)
+  return withState(fit)
+}
+
+function withState(compact: WatchCompact): WatchCompact {
+  if (compact.state === 'empty' || compact.state === 'invalid') return compact
+  const picked = [
+    ...compact.everyday,
+    ...compact.kinds,
+    ...(compact.here ? [compact.here] : []),
+  ].some((row) => row.cardId !== null)
+  return { ...compact, state: picked ? 'ready' : 'no-pick' }
 }

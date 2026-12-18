@@ -1,0 +1,102 @@
+import Foundation
+
+// The Watch's copy of the phone's picks. The whole snapshot stays in the
+// app's own container; the face file in the group holds only `WatchFace`.
+// Both are display caches: one that can't be read is deleted, and the phone
+// sends a fresh one.
+nonisolated struct SnapshotStore {
+    let file: URL
+    let face: URL
+
+    enum Read: Equatable {
+        case missing
+        case discarded
+        case snapshot(WatchSnapshot)
+    }
+
+    enum Accept: Equatable {
+        case saved
+        case late
+        case unreadable
+        case newer
+    }
+
+    #if os(watchOS)
+    static func shared() -> SnapshotStore? {
+        guard let support = try? FileManager.default.url(
+            for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true
+        ) else { return nil }
+        return faceFile().map { SnapshotStore(file: support.appending(path: "watch-snapshot.json"), face: $0) }
+    }
+
+    static func faceFile() -> URL? {
+        FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: WatchGroup.id)?
+            .appending(path: "watch-face.json")
+    }
+    #endif
+
+    func read() -> Read {
+        guard let data = try? Data(contentsOf: file) else {
+            return FileManager.default.fileExists(atPath: file.path) ? discard() : .missing
+        }
+        guard let snapshot = try? WatchSnapshot.decode(data) else { return discard() }
+        return .snapshot(snapshot)
+    }
+
+    func accept(_ data: Data, now: Date = Date(), zone: TimeZone = .current) throws -> Accept {
+        let snapshot: WatchSnapshot
+        do {
+            snapshot = try WatchSnapshot.decode(data)
+        } catch WatchSnapshot.Problem.newer {
+            return .newer
+        } catch {
+            return .unreadable
+        }
+        if case .snapshot(let cached) = read(), !snapshot.supersedes(cached) {
+            // The phone resends a revision whose face write may have failed.
+            if !cached.supersedes(snapshot) { try saveFace(WatchFace(cached, now: now, zone: zone)) }
+            return .late
+        }
+        try save(JSONEncoder().encode(snapshot), to: file)
+        try saveFace(WatchFace(snapshot, now: now, zone: zone))
+        return .saved
+    }
+
+    // The face as of `now`: the day's picks expire without a new snapshot.
+    func refreshFace(now: Date = Date(), zone: TimeZone = .current) throws {
+        guard case .snapshot(let snapshot) = read() else { return }
+        try saveFace(WatchFace(snapshot, now: now, zone: zone))
+    }
+
+    static func readFace(_ url: URL, now: Date = Date(), zone: TimeZone = .current) -> WatchFace {
+        guard let data = try? Data(contentsOf: url),
+              let face = try? JSONDecoder().decode(WatchFace.self, from: data)
+        else { return .none }
+        return face.shown(at: now, zone: zone)
+    }
+
+    private func discard() -> Read {
+        try? FileManager.default.removeItem(at: file)
+        try? FileManager.default.removeItem(at: face)
+        return .discarded
+    }
+
+    private func saveFace(_ value: WatchFace) throws {
+        try save(JSONEncoder().encode(value), to: face)
+    }
+
+    private func save(_ data: Data, to url: URL) throws {
+        try FileManager.default.createDirectory(
+            at: url.deletingLastPathComponent(), withIntermediateDirectories: true
+        )
+        #if os(watchOS) || os(iOS)
+        try data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+        #else
+        try data.write(to: url, options: .atomic)
+        #endif
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        var excluded = url
+        try excluded.setResourceValues(values)
+    }
+}
