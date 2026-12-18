@@ -443,7 +443,7 @@
 # leave excursions out of travel (their quotes). Until a card's own terms
 # say, an excursion earns each card's everyday rate.
 - id: cruise_excursion
-  page: travel.cruise
+  page: other
   name: Shore excursions
   preposition: on
   aliases:

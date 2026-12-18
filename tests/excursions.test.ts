@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest'
 import { loadCatalog } from '../src/data/load.ts'
 import { exploreCards, ALL_PERSONAL_CARDS } from '../src/engine/explore.ts'
+import { appRoute } from '../src/engine/site-paths.ts'
 import { resolvePlace } from '../src/merchants/resolve.ts'
 
 const catalog = await loadCatalog()
@@ -39,4 +40,12 @@ test("an excursion earns each card's everyday rate, abroad after its foreign fee
       'Some card companies leave excursions out of travel',
     )
   }
+})
+
+test("an excursion's link opens everyday spending's ranking, not cruise bookings'", () => {
+  const excursion = catalog.categories.find((c) => c.id === 'cruise_excursion')
+  expect(excursion?.page).toBe('other')
+  expect(
+    appRoute(catalog, 'https://earnrate.dev/best/shore-excursion'),
+  ).toEqual(appRoute(catalog, 'https://earnrate.dev/best/everyday-spending'))
 })
