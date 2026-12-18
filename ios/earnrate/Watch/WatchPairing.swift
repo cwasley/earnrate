@@ -35,7 +35,7 @@ nonisolated struct WatchPairing {
             try save(Saved(pairing: pairing))
             return WatchRequest(pairing: pairing)
         }
-        guard case .snapshot(let snapshot) = store.read(), snapshot.pairing == pairing else {
+        guard case .snapshot(let snapshot) = store.read(keep: true), snapshot.pairing == pairing else {
             return WatchRequest(pairing: pairing)
         }
         return WatchRequest(pairing: pairing, generation: snapshot.generation, revision: snapshot.revision)

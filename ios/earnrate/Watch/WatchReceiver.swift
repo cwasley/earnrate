@@ -84,7 +84,7 @@ import WidgetKit
     }
 
     private var current: Bool {
-        guard case .snapshot(let snapshot) = store?.read(), snapshot.pairing == pairing?.current else { return false }
+        guard case .snapshot(let snapshot) = store?.read(keep: true), snapshot.pairing == pairing?.current else { return false }
         return snapshot.current(at: .now)
     }
 
@@ -94,7 +94,7 @@ import WidgetKit
             status = .ask
             return
         }
-        guard case .snapshot(let snapshot) = store.read(), snapshot.pairing == current else {
+        guard case .snapshot(let snapshot) = store.read(keep: true), snapshot.pairing == current else {
             status = .syncing
             return
         }

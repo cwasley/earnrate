@@ -578,6 +578,14 @@ test.skipIf(!swiftc)(
       ).toMatch(
         /\.backgroundTask\(\.watchConnectivity\) \{\s*await WatchReceiver\.shared\.settle\(\)\s*\}/,
       )
+      // Only the delivery queue deletes a damaged cache; the app's own
+      // reads and its ask leave it.
+      expect(
+        readFileSync(path.join(swift, 'Watch/WatchReceiver.swift'), 'utf8'),
+      ).not.toMatch(/\.read\(\)/)
+      expect(
+        readFileSync(path.join(swift, 'Watch/WatchPairing.swift'), 'utf8'),
+      ).toMatch(/func ask\([^{]*\{(?:(?!func )[\s\S])*?store\.read\(keep: true\)/)
       expect(lines).toEqual([
         // An ask that arrives from one Watch just before the person switches
         // to another is dropped, not granted in the new Watch's folder.

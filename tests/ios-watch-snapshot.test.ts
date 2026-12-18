@@ -194,6 +194,12 @@ for state in WatchFixtures.State.allCases {
     print([state.rawValue, found, face(s)].joined(separator: "|"))
 }
 
+let damaged = store("damaged")
+try WatchFixtures.inject(.corrupt, into: damaged, tables: tables, now: now)
+let looked = damaged.read(keep: true) == .discarded
+let kept = FileManager.default.fileExists(atPath: damaged.file.path)
+print(["\\(looked)", "\\(kept)", read(damaged), "\\(FileManager.default.fileExists(atPath: damaged.file.path))"].joined(separator: "|"))
+
 let s = store("order")
 var steps = [try send(s, tables)]
 revision -= 1
@@ -342,6 +348,8 @@ test.skipIf(!swiftc)(
         'future|discarded|open-phone',
         'stale|snapshot ready|open-phone',
         'cleared|snapshot cleared|open-phone',
+        // A look from the app leaves a damaged cache for the delivery queue.
+        'true|true|discarded|false',
         [
           'saved',
           'late',
