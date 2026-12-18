@@ -23,7 +23,8 @@ struct GlanceProvider: TimelineProvider {
     }
 
     // The picks until they expire, then a neutral entry: nothing runs in the
-    // background to take them down.
+    // background to take them down. The zone is checked only here, so the
+    // Watch app reloads this after a zone change and each snapshot.
     func getTimeline(in context: Context, completion: @escaping (Timeline<GlanceEntry>) -> Void) {
         let now = Date.now
         let face = read(at: now)
