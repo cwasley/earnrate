@@ -3,7 +3,7 @@ import { catalog } from 'virtual:catalog'
 import type { CheatSheet } from '../../src/engine/cheat-sheet.ts'
 import { localToday } from '../../src/engine/periods.ts'
 import type { Wallet } from '../../src/schema/wallet.ts'
-import { encodeSheet, sendable } from '../sheet/link.ts'
+import { encodeSheet, SEND_NOTICE, sendable } from '../sheet/link.ts'
 import { rowReturnText, shortName } from './format.ts'
 import { passForm, PASS_NOTE, PASS_URL } from './pass-request.ts'
 import { passDiffers, PASS_VALUES_NOTE } from './pass-values.ts'
@@ -129,24 +129,28 @@ export function useSheetSend(wallet: Wallet) {
       </svg>
     </button>
   ) : null
-  const status =
-    copied || shown !== null ? (
-      <div class="sheet-sent" role="status">
-        <p>
-          {copied
-            ? 'Link copied. It opens this sheet on another phone.'
-            : 'Copy this link. It opens this sheet on another phone:'}
-        </p>
-        {shown === null ? null : (
-          <input
-            type="text"
-            readOnly
-            aria-label="The link"
-            value={shown}
-            onFocus={(e) => e.currentTarget.select()}
-          />
-        )}
-      </div>
-    ) : null
+  const status = button ? (
+    <div class="sheet-sent">
+      <p class="muted">{SEND_NOTICE}</p>
+      {copied || shown !== null ? (
+        <div role="status">
+          <p>
+            {copied
+              ? 'Link copied. It opens this sheet on another phone.'
+              : 'Copy this link. It opens this sheet on another phone:'}
+          </p>
+          {shown === null ? null : (
+            <input
+              type="text"
+              readOnly
+              aria-label="The link"
+              value={shown}
+              onFocus={(e) => e.currentTarget.select()}
+            />
+          )}
+        </div>
+      ) : null}
+    </div>
+  ) : null
   return { button, status }
 }

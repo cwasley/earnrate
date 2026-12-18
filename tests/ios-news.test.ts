@@ -400,7 +400,7 @@ describe('the setting', () => {
       privacy: 'Set on this phone, nothing sent',
     })
     expect([reminders, cardChanges].map((x) => [x.label, x.short])).toEqual([
-      ['Before deadlines', 'Activations, credits, bonuses and fees'],
+      ['Deadlines and credit setup', 'Activations, credits, bonuses and fees'],
       ['When my cards change', 'A rate, fee or credit'],
     ])
     expect(announcements).toEqual({

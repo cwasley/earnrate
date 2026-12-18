@@ -107,7 +107,9 @@ export function dayOne(
         tiles.length +
         Number(
           saved ||
+            // An offer paid with no spending has nothing to track.
             (card.welcome_offer !== undefined &&
+              card.welcome_offer.spend > 0 &&
               inEffect(card.welcome_offer, today)),
         ),
     },

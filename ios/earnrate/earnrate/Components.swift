@@ -277,6 +277,11 @@ struct DollarField: View {
     // The ForEach row it sits in, if any: a List scrolls to such a row only
     // by the ForEach's id, never to an .id() inside it.
     var row: String? = nil
+    // Saves on each keystroke, for a form whose own button submits it.
+    var live = false
+    // Set while the typed text isn't a figure, which saves nothing, so a form
+    // can refuse it instead of submitting the last figure that was.
+    var unreadable: Binding<Bool>? = nil
     let onSave: (Double?) -> Void
 
     @State private var text = ""
@@ -333,20 +338,26 @@ struct DollarField: View {
         .toolbar(focused ? .hidden : .automatic, for: .tabBar)
         .onAppear { text = Self.format(value) }
         .onDisappear(perform: save)
-        .onChange(of: text) { if focused { edited = true } }
+        .onChange(of: text) {
+            let typed = text.replacingOccurrences(of: "$", with: "").trimmingCharacters(in: .whitespaces)
+            unreadable?.wrappedValue = focused && !typed.isEmpty && Self.number(typed) == nil
+            guard focused else { return }
+            edited = true
+            if live { save() }
+        }
         .onChange(of: value) { if !focused { text = Self.format(value) } }
         .onChange(of: refused) { if !focused { text = Self.format(value) } }
         .id(fieldId)
         .onChange(of: focused) {
             if focused {
-                text = Self.plain(text)
+                text = Self.editable(value)
                 Task {
                     try? await Task.sleep(for: .milliseconds(350))
                     reveal(row ?? fieldId)
                 }
             } else {
                 save()
-                if let typed = Double(Self.plain(text)) { text = Self.format(typed) }
+                if let typed = Self.number(text) { text = Self.format(typed) }
             }
         }
     }
@@ -354,25 +365,40 @@ struct DollarField: View {
     private func save() {
         guard edited else { return }
         edited = false
-        let cleaned = Self.plain(text)
-        let next = cleaned.isEmpty ? nil : Double(cleaned)
-        if !cleaned.isEmpty && next == nil { return }
-        // Focusing the field drops its commas, which counts as an edit;
-        // the same figure to the cent isn't saved again.
-        let same = next.map { n in value.map { abs($0 - n) < 0.005 } ?? false } ?? (value == nil)
-        if !same { onSave(next) }
+        if let next = Self.typed(text, over: value) { onSave(next) }
     }
 
-    // "2,634.20" while it's only shown; typing sees "2634.20".
+    // What the typed text saves over the value: nothing for text that isn't
+    // a figure, or for the same figure to the cent (focusing the field drops
+    // its grouping, which counts as an edit).
+    static func typed(_ text: String, over value: Double?, locale: Locale = .current) -> Double?? {
+        let cleaned = text.replacingOccurrences(of: "$", with: "").trimmingCharacters(in: .whitespaces)
+        let next = number(cleaned, locale: locale)
+        if !cleaned.isEmpty && next == nil { return nil }
+        let same = next.map { n in value.map { abs($0 - n) < 0.005 } ?? false } ?? (value == nil)
+        return same ? nil : .some(next)
+    }
+
+    // "2,634.20" while it's only shown; typing sees "2634.20", or "2634,20"
+    // where the decimal pad types a comma.
     private static func format(_ value: Double?) -> String {
         guard let value, value > 0 else { return "" }
         let cents = value.rounded() == value ? 0 : 2
         return value.formatted(.number.locale(Locale(identifier: "en_US")).precision(.fractionLength(cents)))
     }
 
-    private static func plain(_ text: String) -> String {
-        text.replacingOccurrences(of: "$", with: "").replacingOccurrences(of: ",", with: "")
-            .trimmingCharacters(in: .whitespaces)
+    static func editable(_ value: Double?, locale: Locale = .current) -> String {
+        guard let value, value > 0 else { return "" }
+        let cents = value.rounded() == value ? 0 : 2
+        return value.formatted(.number.locale(locale).grouping(.never).precision(.fractionLength(cents)))
+    }
+
+    static func number(_ text: String, locale: Locale = .current) -> Double? {
+        let typed = text.replacingOccurrences(of: "$", with: "").trimmingCharacters(in: .whitespaces)
+        let reader = NumberFormatter()
+        reader.locale = locale
+        reader.numberStyle = .decimal
+        return typed.isEmpty ? nil : reader.number(from: typed)?.doubleValue
     }
 }
 

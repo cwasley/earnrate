@@ -1,6 +1,7 @@
 import type { Card } from '../schema/card.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import type { Wallet, WalletCard } from '../schema/wallet.ts'
+import { findMerchant } from '../merchants/resolve.ts'
 import { addDays, daysBetween } from './periods.ts'
 import { roundCents } from './text.ts'
 import { cardValuation } from './valuation.ts'
@@ -55,14 +56,67 @@ type OfferKey = {
 // The window in days of a card's welcome offer, where its issuer states one
 // (data/perks.yaml's offer_days) for this very offer: the app keeps that
 // file from its bundle but downloads offers, and a new offer's window may
-// differ. The card's `months` otherwise.
+// differ, so the entry's quotes must still be the loaded card's. The card's
+// `months` otherwise.
 export function offerDays(
-  catalog: Pick<Catalog, 'perks'>,
+  catalog: Pick<Catalog, 'perks' | 'cards'>,
   cardId: string,
   offer: OfferKey,
 ): number | undefined {
+  return offerDaysEntry(catalog, cardId, offer)?.days
+}
+
+// The stores (merchant ids) the issuer says the qualifying purchase must be
+// outside of, for this very offer, as offerDays. A store counts only while
+// the card's own welcome_offer quotes still say so, since the app downloads
+// those but keeps offer_days from its bundle.
+export function offerOutside(
+  catalog: Catalog,
+  cardId: string,
+  offer: OfferKey,
+): string[] | undefined {
+  const quotes = (
+    catalog.cards.find((c) => c.id === cardId)?.evidence ?? []
+  ).filter((e) => e.rule === 'welcome_offer')
+  const still = offerDaysEntry(catalog, cardId, offer)?.outside?.filter((m) =>
+    quotes.some((e) => saysOutside(catalog, m, e.quote)),
+  )
+  return still === undefined || still.length === 0 ? undefined : still
+}
+
+// "outside of REI", "outside REI" or "non-REI", by the store's name or an
+// alias.
+export function saysOutside(
+  catalog: Catalog,
+  id: string,
+  quote: string,
+): boolean {
+  const m = findMerchant(catalog, id)
+  return [m?.name, ...(m?.aliases ?? [])].some(
+    (name) =>
+      name !== undefined &&
+      new RegExp(
+        `(?:\\boutside (?:of )?|\\bnon-)${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![a-z0-9])`,
+        'i',
+      ).test(quote),
+  )
+}
+
+function offerDaysEntry(
+  catalog: Pick<Catalog, 'perks' | 'cards'>,
+  cardId: string,
+  offer: OfferKey,
+) {
   const entry = catalog.perks?.offer_days?.find((d) => d.card === cardId)
-  return entry && sameOffer(entry.offer, offer) ? entry.days : undefined
+  if (!entry || !sameOffer(entry.offer, offer)) return undefined
+  const quotes = catalog.cards
+    .find((c) => c.id === cardId)
+    ?.evidence.filter((e) => e.rule === 'welcome_offer')
+  return entry.evidence.every((e) =>
+    quotes?.some((q) => q.url === e.url && q.quote === e.quote),
+  )
+    ? entry
+    : undefined
 }
 
 export const sameOffer = (a: OfferKey, b: OfferKey) =>
@@ -74,7 +128,7 @@ export const sameOffer = (a: OfferKey, b: OfferKey) =>
 // The last day of a welcome offer opened on `opened`: "within the first 90
 // days" is the opening day plus 90, "within 3 months" as addMonths says.
 export function offerDeadline(
-  catalog: Pick<Catalog, 'perks'>,
+  catalog: Pick<Catalog, 'perks' | 'cards'>,
   card: Pick<Card, 'id' | 'welcome_offer'>,
   opened: string,
 ): string | undefined {
@@ -87,7 +141,7 @@ export function offerDeadline(
 }
 
 export function bonusTerms(
-  catalog: Pick<Catalog, 'perks'>,
+  catalog: Pick<Catalog, 'perks' | 'cards'>,
   card: Card,
   bonus: NonNullable<WalletCard['bonus']>,
 ) {

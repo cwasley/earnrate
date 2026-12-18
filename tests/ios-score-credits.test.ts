@@ -151,23 +151,23 @@ test('adding cards ends on the credits step or the score', async () => {
   expect(landing).toContain(
     'if !before.isEmpty, added.contains(where: toAnswer.contains) { return [.score, .scoreCredits] }',
   )
-  expect(block(flow, 'private func done()')).toMatch(
-    /await land\(added, before, unanswered\)\s*dismiss\(\)/,
+  expect(block(flow, 'private func done(')).toMatch(
+    /await land\(batch, before, unanswered, credits: invitation == nil\)\s*dismiss\(\)/,
   )
   const land = block(flow, 'private func land(')
   expect(land).toContain('guard !model.addingCardsInPlace else { return }')
   expect(land).toMatch(
-    /model\.tab = \.wallet\s*if let landing = landing\(added, before, unanswered\) \{ model\.walletPath = landing \}/,
+    /model\.tab = \.wallet\s*if let landing = landing\(added, before, unanswered, credits: credits\) \{ model\.walletPath = landing \}/,
   )
   expect(flow).toContain(
-    'SetupView(ids: added, finish: finishLabel, working: closing || creditsChecking)',
+    'SetupView(ids: added, finish: finishLabel, working: closing)',
   )
 })
 
-test('only the step just before the score says so; one with the credits step after it says Next', async () => {
+test("the first cards' last button names the score, since Day one takes the credits step's place", async () => {
   const flow = await swift('AddCardsFlow.swift')
   expect(flow).toContain(
-    'private var finishLabel: String? { firstCards ? (creditsNext ? "Next" : scoreOpen()) : nil }',
+    'private var finishLabel: String? { firstCards ? scoreOpen() : nil }',
   )
   const next = block(flow, 'private var creditsNext: Bool')
   expect(next).toContain(
@@ -177,32 +177,24 @@ test('only the step just before the score says so; one with the credits step aft
     '(cardsToAnswer(added, unanswered) ?? []).contains(where: held.contains)',
   )
   expect(flow).toContain(
-    'private var leadsOn: Bool { setup?.asksAnything == true || creditsNext }',
+    'private var leadsOn: Bool { setup?.asksAnything == true }',
   )
   expect(flow).toContain('Button(leadsOn ? "Next" : "Done") { next() }')
   expect(flow).toContain(
-    '.finishBar(added.isEmpty || leadsOn ? nil : finishLabel, working: closing || creditsChecking) { next() }',
+    '.finishBar(added.isEmpty || leadsOn ? nil : finishLabel, working: closing) { next() }',
   )
-})
-
-test("the last button stays busy until the first cards' credits are checked, so a quick tap can't skip the credits step's words", async () => {
-  const flow = await swift('AddCardsFlow.swift')
-  const checking = block(flow, 'private var creditsChecking: Bool')
-  expect(checking).toContain(
-    'firstCards && scoreOpen() != nil && cardsToAnswer(added, unanswered) == nil',
-  )
-  expect(flow).toContain('.allowsHitTesting(!working)')
+  expect(flow).not.toContain('creditsChecking')
 })
 
 test("the first cards' credits step opens with its words: the first score is worked out under the last step's busy button, not on a blank step", async () => {
   const flow = await swift('AddCardsFlow.swift')
-  const done = block(flow, 'private func done()')
+  const done = block(flow, 'private func done(')
   expect(done).toContain('guard !closing else { return }')
   expect(done).toContain(
     'let wordsFirst = creditsNext && model.creditWords == nil',
   )
   expect(done).toMatch(
-    /let closes = model\.sheetCloses\s*if wordsFirst \{ await firstScore\(\) \}\s*guard model\.sheetCloses == closes else \{ return \}\s*await land/,
+    /let closes = model\.sheetCloses\s*if wordsFirst \{ await firstScore\(\) \}\s*guard model\.sheetCloses == closes else \{ return \}[\s\S]*guard model\.sheetCloses == closes else \{ return \}\s*await land/,
   )
   const first = block(flow, 'private func firstScore()')
   expect(first).toMatch(
@@ -229,9 +221,9 @@ test('a swipe down with cards added ends where Close does, unless a tap from out
     /\.onAppear \{[^}]*closesAtOpen = model\.sheetCloses[^}]*\}/,
   )
   expect(flow).toContain(
-    'Button("Close", systemImage: "xmark") {\n                            if added.isEmpty { dismiss() } else { done() }',
+    'Button("Close", systemImage: "xmark") {\n                            if added.isEmpty { dismiss() } else { done(invite: false) }',
   )
-  expect(block(flow, 'private func done()')).toContain('closing = true')
+  expect(block(flow, 'private func done(')).toContain('closing = true')
   const swiped = block(flow, 'private func swipedDown()')
   expect(swiped).toMatch(
     /guard !closing, !added\.isEmpty \|\| model\.savingCredits > 0, !model\.addingCardsInPlace,\s*model\.sheetCloses == closesAtOpen else \{ return \}/,
@@ -252,7 +244,7 @@ test('a card still being added when Add cards is swiped down lands as Done would
     /for _ in 0\.\.<100 where model\.savingCredits > 0 \{\s*try\? await Task\.sleep\(for: \.milliseconds\(50\)\)\s*\}\s*guard model\.tab == tab, model\.sheetCloses == closes else \{ return \}/,
   )
   expect(swiped).toContain(
-    'let held = model.walletCards.map(\\.id).filter { !before.contains($0) }',
+    'let now = Self.batch(added, held: model.walletCards.map(\\.id), before: before)',
   )
   expect(swiped).toContain('await land(now, before, unanswered)')
 })

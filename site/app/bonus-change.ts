@@ -1,7 +1,7 @@
 // The changes a card's Settings sends for its opening date and welcome
 // bonus. Each sends only what the control changes: a bonus already saved
-// keeps the spending recorded on it (perhaps in Claude, since the panel
-// opened) when its date changes.
+// keeps the spending and terms the wallet holds (perhaps changed in Claude,
+// since the panel opened) when its date changes.
 import type { CardInput } from '../../src/engine/wallet-change.ts'
 import type { WalletCard } from '../../src/schema/wallet.ts'
 
@@ -48,7 +48,11 @@ export function openedChange(
       : {}
   const forBonus =
     tracking && date !== ''
-      ? { bonus: held.bonus ? { opened: date } : newBonus(date, unsaved) }
+      ? {
+          bonus: held.bonus
+            ? { opened: date, keepTerms: true }
+            : newBonus(date, unsaved),
+        }
       : {}
   const change = { ...forCard, ...forBonus }
   return Object.keys(change).length > 0 ? change : null

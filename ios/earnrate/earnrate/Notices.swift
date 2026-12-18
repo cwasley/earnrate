@@ -79,6 +79,13 @@ enum Notices {
         return await submit() ? .now : .drop
     }
 
+    // The log as saved, read in line with every decision: reminders leave
+    // a setup morning out of a day it would push past the limit.
+    static func savedLog() async -> Any? {
+        let saved = await serially { UserDefaults.standard.string(forKey: key) }
+        return saved.flatMap { try? JSONSerialization.jsonObject(with: Data($0.utf8)) }
+    }
+
     // The reminder mornings now set, each holding its place on its day.
     static func book(mornings: [(id: String, day: String)]) async {
         await serially {

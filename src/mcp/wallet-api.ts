@@ -77,8 +77,24 @@ export function walletApi(deps: WalletApiDeps) {
     run: ({ expectedBonus, ...args }) =>
       tools.remove_card.run(args, expectedBonus),
   }
+  // Card Settings corrects a date with keepTerms, so the terms come from the
+  // wallet as stored here. Claude's update_card doesn't take it.
+  const DateCorrection = CardChange.shape.bonus
+    .unwrap()
+    .unwrap()
+    .extend({
+      keepTerms: z.literal(true).optional(),
+    })
+  const UpdateCard = tools.update_card.input.extend({
+    bonus: DateCorrection.nullable().optional(),
+  })
+  const update: Handler<typeof UpdateCard> = {
+    input: UpdateCard,
+    run: (args) => tools.update_card.run(args),
+  }
   const handlers: Record<WalletChangeName, Handler<z.ZodType>> = {
     ...tools,
+    update_card: update,
     remove_card: remove,
     restore_card: restore,
     import_wallet: importHandler(deps.catalog, deps.store, ctx),

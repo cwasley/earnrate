@@ -20,6 +20,8 @@ import Foundation
         var wallet: Data?
         var saved: Saved
         var restore: Restore?
+        // A replaced wallet clears Easy mode's rules when it commits, never before.
+        var replaces = false
         let today: String
         private var merged: Set<UUID> = []
         private var evicted: [SpendFields] = []
@@ -85,6 +87,7 @@ import Foundation
         let intake: Set<UUID>
         let restore: Restore?
         let failedNote: FailedNote?
+        let replaces: Bool?
     }
 
     let files: SpendFiles
@@ -93,6 +96,7 @@ import Foundation
     private let settings: () -> Settings
     private let apply: (Settings) throws -> Void
     private let publish: (Saved, Bool) async -> Void
+    private let replaced: () throws -> Void
     private var busy = false
     private var pending: [CheckedContinuation<Void, Never>] = []
     private var deferredSettings: [() -> Void] = []
@@ -100,13 +104,15 @@ import Foundation
     private(set) var installClassified = false
 
     init(files: SpendFiles, unlocked: @escaping () -> Bool, settings: @escaping () -> Settings,
-         apply: @escaping (Settings) throws -> Void, publish: @escaping (Saved, Bool) async -> Void) {
+         apply: @escaping (Settings) throws -> Void, publish: @escaping (Saved, Bool) async -> Void,
+         replaced: @escaping () throws -> Void = {}) {
         self.files = files
         wallet = WalletFile(directory: files.directory)
         self.unlocked = unlocked
         self.settings = settings
         self.apply = apply
         self.publish = publish
+        self.replaced = replaced
     }
 
     // Main actor isolation alone permits another writer while the engine is suspended.
@@ -170,7 +176,7 @@ import Foundation
     // A removed product can return with the same ID and even the same balance.
     // Retire affected receipts in the same journal as the edit that breaks attribution.
     @discardableResult
-    func saveEdit(_ next: Data?, over before: Data?, engine: Engine) async throws -> Bool {
+    func saveEdit(_ next: Data?, over before: Data?, engine: Engine, replaces: Bool = false) async throws -> Bool {
         let store = SpendStore(files: files, engine: engine, unlocked: unlocked)
         let snapshot = try store.read()
         var saved = snapshot.saved
@@ -189,12 +195,13 @@ import Foundation
                 }
             }
         }
-        guard changed else {
+        guard changed || replaces else {
             try saveWallet(next, over: before)
             return false
         }
         let today = Day.text(.now)
         let draft = Draft(wallet: next, saved: saved, today: today)
+        draft.replaces = replaces
         try await save(draft, over: before, snapshot: snapshot, store: store, today: today, ids: [])
         return true
     }
@@ -349,7 +356,8 @@ import Foundation
         encoder.outputFormatting = .sortedKeys
         let journal = Journal(version: 1, id: id, before: fingerprint(before), after: fingerprint(draft.wallet),
                               priorLog: fingerprint(snapshot.bytes), marker: snapshot.marker,
-                              log: try encoder.encode(draft.saved), intake: ids, restore: restore, failedNote: failedNote)
+                              log: try encoder.encode(draft.saved), intake: ids, restore: restore, failedNote: failedNote,
+                              replaces: draft.replaces ? true : nil)
         let payload = try encoder.encode(journal)
         let bytes = Data(SHA256.hash(data: payload)) + payload
         try validate(before)
@@ -420,6 +428,10 @@ import Foundation
         if let restore = journal.restore {
             try write(.settings) { try apply(restore.after) }
             guard settings() == restore.after else { throw SpendFailure.failed }
+        }
+        if journal.replaces == true {
+            guard unlocked() else { throw SpendFailure.locked }
+            try replaced()
         }
         try acknowledge(journal.intake)
         try cleanup()

@@ -1079,6 +1079,10 @@ p[data-tone='site'] {
   margin: 0;
 }
 
+.sheet-sent [role='status'] {
+  margin-top: 8px;
+}
+
 .sheet-sent input {
   width: 100%;
   margin-top: 8px;

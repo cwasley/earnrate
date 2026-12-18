@@ -10,6 +10,25 @@ import {
 } from './spending-review.ts'
 import { backfillSpending, foldSpending } from './spending-log.ts'
 import {
+  DAY_ONE,
+  DAY_ONE_OFFER,
+  dayOneCreditEdit,
+  dayOneOffer as dayOneOfferOf,
+  dayOneOfferSave as offerSaveOf,
+  dayOneScreen as dayOneScreenOf,
+  type DayOneCreditEdit,
+  type DayOneOffer,
+  type DayOneScreen,
+  type OfferDraft,
+} from './day-one.ts'
+import { enrollmentReview } from '../../src/engine/day-one.ts'
+import {
+  setupReviews,
+  withSetup,
+  type LocalAdd,
+  type SetupMorning,
+} from './day-one-reminders.ts'
+import {
   purchaseTally,
   type PurchaseTally,
 } from '../../src/engine/spend-tally.ts'
@@ -120,6 +139,7 @@ import {
   type TripPlan,
 } from '../../src/engine/trip.ts'
 import {
+  abroadRow,
   catalogCheatSheet,
   cheatSheet,
   EVERYDAY_PURCHASES,
@@ -3780,8 +3800,9 @@ export type TodoRow = {
   focus: 'picks' | 'activations' | 'credits' | 'bonus' | 'anniversary' | null
   // A welcome bonus's spending to finish it, and whether it's on pace.
   pace: { text: string; behind: boolean } | null
-  // What a tap opens when there's no `url`, as for a reminder.
-  opens: 'settings' | 'keep'
+  // What a tap opens when there's no `url`, as for a reminder; Day one for
+  // a picker-added card's setup while its review is ahead, `url` or not.
+  opens: 'settings' | 'keep' | 'day-one'
   // The same thing to do on several cards, as one row: the cards to pick
   // from on a tap. Empty for one card.
   cards: { cardId: string; name: string; art: CardArt }[]
@@ -4053,6 +4074,7 @@ export function walletHome(request: {
   today?: string
   spending?: unknown
   trip?: unknown // the trip saved on this phone (`TripInput`)
+  adds?: unknown // Day one's picker adds on this phone (`LocalAdd`)
 }): WalletHome {
   const c = loaded()
   const today = request.today ?? localToday()
@@ -4126,6 +4148,12 @@ export function walletHome(request: {
     shortName,
     spendingOf(request.spending),
   ).filter((i) => !notOpenYet(i, today))
+  const reviews = setupRowReviews(c, wallet, request.adds, today)
+  const review = (i: (typeof items)[number]) => {
+    const ids = i.row.setupIds
+    const r = reviews.get(i.cardId)
+    return ids && r?.ids.some((id) => ids.includes(id)) ? r : null
+  }
   const todo = groupTodo(
     items
       .filter((i) => i.row.note !== true)
@@ -4140,7 +4168,10 @@ export function walletHome(request: {
           i.row.amount === null
             ? i.row.card.replace(/ /g, '\u00a0')
             : `${i.row.card.replace(/ /g, '\u00a0')} ·\u00a0${i.row.amount.replace(/ /g, '\u00a0')}`,
-        when: i.row.when,
+        when: (() => {
+          const r = review(i)
+          return r ? `Review ${nearDate(r.date, today)}` : i.row.when
+        })(),
         button: i.row.button,
         url: i.row.url ?? null,
         // A pick row without a button is made at the issuer: Settings opened
@@ -4152,7 +4183,7 @@ export function walletHome(request: {
             i.kind === 'bonus' ? paceOf(c, wallet, i.cardId, today) : null
           return pace ? { text: pace.short, behind: pace.behind } : null
         })(),
-        opens: opensOf(i),
+        opens: review(i) ? 'day-one' : opensOf(i),
         cards: [],
         name: i.row.card,
       })),
@@ -4872,6 +4903,8 @@ export type CardSettings = {
     spent: number
     // What's left by when, a month, and whether it's on pace.
     pace: { text: string; behind: boolean } | null
+    // Opens Day one's offer editor, the same one as Confirm my offer.
+    edit: string
   } | null
   milestone: {
     title: string
@@ -5003,6 +5036,7 @@ export function cardSettings(request: {
               'The bonus deadline counts from the day you opened the account. Nothing is tracked until you save that day.',
             spentLabel: 'Spent toward it so far',
             spent: h.bonus?.spent ?? 0,
+            edit: DAY_ONE_OFFER.editorTitle,
             pace: (() => {
               const status = bonusStatus(c, wallet, h, today)
               if (status?.state === 'met' && status.spend !== null)
@@ -5624,6 +5658,9 @@ export type CardPage = {
   checked: string
   sources: string[]
   compare: string // the button that opens the picker for a second card
+  // The row that opens Day one: a held card's setup, or a preview of any
+  // card with credits or an offer, which saves nothing.
+  dayOne: string | null
   // "Tell me when this offer goes up", for a card with a public offer
   // that isn't held; which cards are watched is kept by the app.
   watch: {
@@ -5776,6 +5813,11 @@ export function cardPage(request: {
     checked: checkedText(card, today),
     sources: card.source_urls,
     compare: COMPARE.button,
+    dayOne: row.held
+      ? DAY_ONE.title
+      : card.credits.length > 0 || offer !== null
+        ? DAY_ONE.previewTitle
+        : null,
     watch:
       !row.held && watchable(card, today)
         ? {
@@ -11704,10 +11746,10 @@ const NOTIFY_SETTINGS = {
 }
 
 const REMINDER_SETTING = {
-  label: 'Before deadlines',
+  label: 'Deadlines and credit setup',
   short: 'Activations, credits, bonuses and fees',
   footer:
-    "earnrate reminds you a few days before you need to activate a bonus, choose categories at your bank or use a credit, two weeks before a welcome bonus's spending deadline, and a month before a card's annual fee.",
+    "earnrate reminds you a few days before you need to activate a bonus, choose categories at your bank or use a credit, two weeks before a welcome bonus's spending deadline, and a month before a card's annual fee. After you add a card, it checks the next morning that its credits are set up, and once a year for yearly ones you haven't answered.",
   denied: 'Notifications for earnrate are off in the Settings app.',
   openSettings: 'Open Settings',
 }
@@ -11812,6 +11854,11 @@ export function reminders(request: {
   trip?: unknown
   // False when only the trip's reminder is on, not the deadlines'.
   deadlines?: boolean
+  // Cards saved from the Add cards picker on this phone (`LocalAdd`), for
+  // Day one's setup reviews, and the notice log, so a setup morning alone
+  // never takes a day that's full.
+  adds?: unknown
+  log?: unknown
 }): {
   reminders: Reminder[]
   mornings: ReminderMorning[]
@@ -11944,10 +11991,58 @@ export function reminders(request: {
         a.remindOn.localeCompare(b.remindOn) || a.id.localeCompare(b.id),
     )
     .slice(0, REMINDERS_KEPT)
+  const setup = setupReviews(c, wallet, {
+    adds: localAddsOf(request.adds),
+    today,
+    through: last,
+    sent: [...sent],
+    cardName: shortName,
+  })
   return {
     reminders: list,
-    mornings: withTrip(reminderMornings(list, labels, oneBalance), tripDue),
+    mornings: withSetup(
+      withTrip(reminderMornings(list, labels, oneBalance), tripDue),
+      setup,
+      {
+        room: REMINDERS_KEPT - list.length,
+        perDay: NOTICES_A_DAY,
+        log: noticeLogOf(request.log, today),
+      },
+    ),
   }
+}
+
+// Each picker-added card's next setup review within a month, for its
+// to-do rows: dated only while the review is ahead.
+function setupRowReviews(
+  c: Catalog,
+  wallet: Wallet,
+  adds: unknown,
+  today: string,
+): Map<string, { date: string; ids: string[] }> {
+  const found = new Map<string, { date: string; ids: string[] }>()
+  for (const add of localAddsOf(adds)) {
+    if (found.has(add.cardId)) continue
+    const r = enrollmentReview(c, wallet, add.cardId, {
+      pickerAdded: add.added,
+      today,
+      through: addDays(today, 31),
+    })
+    if (r) found.set(add.cardId, { date: r.date, ids: r.ids })
+  }
+  return found
+}
+
+function localAddsOf(raw: unknown): LocalAdd[] {
+  if (!Array.isArray(raw)) return []
+  return raw.flatMap((a: unknown) => {
+    const add = a as Partial<LocalAdd> | null
+    return add &&
+      typeof add.cardId === 'string' &&
+      IsoDate.safeParse(add.added).success
+      ? [{ cardId: add.cardId, added: add.added as string }]
+      : []
+  })
 }
 
 // One notification a morning: a lone reminder as it is, several as a
@@ -11960,8 +12055,8 @@ export type ReminderMorning = {
   card: string | null
   body: string
   cardId: string | null
-  focus: TodoRow['focus']
-  opens: TodoRow['opens'] | 'todo' | 'trip'
+  focus: TodoRow['focus'] | null
+  opens: TodoRow['opens'] | 'todo' | 'trip' | SetupMorning['opens']
 }
 
 // Past about this many characters a notification's title is cut on the
@@ -12938,6 +13033,715 @@ export function checkCatalog(json: string, bundle?: string): string {
   return JSON.stringify({ version, catalog: kept } satisfies StoredCatalog)
 }
 
+// ---------------------------------------------------------------------------
+// Easy mode: two cards and one rule to tell them apart, worked out from the
+// same wallet, spending and day as the score. Read-only: the app keeps the
+// choice on the phone and hands it back as `accepted`.
+
+import {
+  easyModeScreen as easyScreen,
+  Mapping as EasyMappingSchema,
+  rules as easyRules,
+  type EasyModeScreen,
+} from './easy-mode.ts'
+import { easyWidget as easyWidgetRows, type EasyWidget } from './easy-widget.ts'
+import { easyRulesHold } from '../../src/engine/easy-groups.ts'
+
+export type EasyRule = { purchase: string; card: string; art: CardArt }
+export type EasyLine = { label: string; value: string }
+export type EasyRuleDetail = {
+  purchase: string
+  card: string
+  how: string
+  earned: string
+  lines: string[]
+}
+export type EasyDetails = {
+  title: string
+  totals: EasyLine[]
+  gap: { title: string; rows: (EasyLine & { note: string })[] } | null
+  rules: EasyRuleDetail[]
+  assumptions: EasyLine[]
+  notes: string[]
+}
+type EasyMapping = {
+  defaultId: string
+  exception?: { cardId: string; keys: readonly string[] }
+}
+type EasyShown = {
+  title: string
+  mapping: EasyMapping
+  rules: EasyRule[]
+  headline: { value: string; label: string }
+  amounts: string[]
+  scope: string
+  spoken: string
+  details: EasyDetails
+  detailsTitle: string
+  spendingTitle: string
+}
+export type EasyModeText =
+  | (EasyShown & {
+      kind: 'held'
+      action: string | null
+      privacy: string
+      alternative: { mapping: EasyMapping; text: string; action: string } | null
+    })
+  | (EasyShown & { kind: 'catalog'; action: string; privacy: string })
+  | { kind: 'partial'; prior: string; done: number; total: number }
+  | { kind: 'unavailable'; code: string; message: string; savedChoice: boolean }
+
+const EASY = {
+  title: 'Easy mode',
+  scope: 'U.S. purchases where accepted',
+  turnOn: 'Turn on Easy mode',
+  privacy:
+    'Your choice stays on this iPhone. Card names can appear on your Lock Screen widget.',
+  addCards: 'Add my cards',
+  preview:
+    'Preview only. Nothing is added to your wallet or shown on your Lock Screen.',
+  oneCard: 'Preview only. Add another card to turn it on.',
+  details: ASSUMES_TITLE,
+  spending: 'My spending',
+  share: 'of estimated purchase rewards',
+  year: 'a year',
+  everyRule: 'with every rule',
+  newRules: 'Other rules earn more now.',
+  useNew: 'Use new rules',
+  heldNote:
+    'U.S. purchases where accepted, booked direct. Leaves out annual fees, credits and welcome bonuses.',
+  heldSitesNote:
+    'U.S. purchases where accepted. Leaves out annual fees, credits and welcome bonuses.',
+  sites: (sites: string) =>
+    `Easy mode books travel direct. Every rule uses ${sites} where it earns more.`,
+  catalogNote:
+    'U.S. purchases where accepted, booked direct, after annual fees. Leaves out credits and welcome bonuses.',
+  storeNote:
+    'An answer for one store can pick another card: it counts that store, your credits and caps.',
+  methods: {
+    flexible: 'Every rule: your best card for each purchase.',
+    best: 'Every rule: the best two cards, which beat switching for each purchase.',
+    accepted:
+      'Every rule: your saved rules, which beat switching for each purchase.',
+  },
+} as const
+
+const SAVED_CHOICE = new Set([
+  'invalid-mapping',
+  'missing-card',
+  'duplicate-card',
+  'invalid-default',
+  'unfunded-default',
+  'unsupported-exception',
+  'uncovered',
+])
+
+// A batch's progress goes to the app and back as text, so its checksum
+// sees the same JSON whatever order the app keeps keys in.
+function priorOf(
+  raw: unknown,
+): Parameters<typeof easyScreen>[1]['prior'] | undefined {
+  if (typeof raw !== 'string') return undefined
+  try {
+    return JSON.parse(raw) as Parameters<typeof easyScreen>[1]['prior']
+  } catch {
+    return undefined
+  }
+}
+
+const wholeNumber = (v: unknown) =>
+  typeof v === 'number' && Number.isSafeInteger(v) ? v : undefined
+
+type ShownScreen = Exclude<
+  EasyModeScreen,
+  { kind: 'unavailable' } | { kind: 'catalog-partial' }
+>
+
+function easyRuleDetails(
+  plan: ShownScreen['details']['plan'],
+  rules: ShownScreen['plan']['rules'],
+): EasyRuleDetail[] {
+  const { defaultId, exception } = plan.mapping
+  const ids = exception ? [exception.cardId, defaultId] : [defaultId]
+  return ids.map((id, i) => {
+    const parts = plan.allocations.filter((a) => a.cardId === id)
+    const bonus = parts.some((a) => a.best.rule !== null)
+    const base = parts.some((a) => a.best.rule === null)
+    const notes = new Set<string>()
+    for (const a of parts) {
+      if (a.best.rule?.note) notes.add(a.best.rule.note)
+      for (const { intro } of a.best.intro)
+        if (intro.note) notes.add(intro.note)
+    }
+    return {
+      purchase: rules[i]?.purchase ?? '',
+      card: rules[i]?.cardName ?? '',
+      how:
+        bonus && base
+          ? 'Bonus and base rates'
+          : bonus
+            ? 'Bonus rate'
+            : 'Base rate',
+      earned: `${rules[i]?.earned.display ?? ''} ${EASY.year}`,
+      lines: [...(rules[i]?.rates ?? []), ...notes],
+    }
+  })
+}
+
+function easyNotes(c: Catalog, screen: ShownScreen): string[] {
+  const { details } = screen
+  const memberships = details.memberships.map((id) => membershipName(c, id))
+  const skipped = [...new Set(details.skipped.map((s) => s.line.label))]
+  const comparison = screen.kind === 'held' ? screen.details.comparison : null
+  const method = comparison ? EASY.methods[comparison.method] : null
+  const sites = comparison?.sites ?? []
+  const unknownFees =
+    screen.kind === 'catalog' ? screen.details.unknownFeesCount : 0
+  return [
+    screen.kind === 'catalog'
+      ? EASY.catalogNote
+      : sites.length
+        ? EASY.heldSitesNote
+        : EASY.heldNote,
+    ...(sites.length ? [EASY.sites(listed(sites))] : []),
+    ...(method ? [method] : []),
+    ...(memberships.length
+      ? [
+          `Counts your ${listed(memberships)} ${memberships.length === 1 ? 'membership' : 'memberships'}.`,
+        ]
+      : []),
+    ...(skipped.length ? [`Not counted here: ${listed(skipped)}.`] : []),
+    ...(unknownFees
+      ? [
+          `Leaves out ${String(unknownFees)} ${unknownFees === 1 ? 'card' : 'cards'} whose annual fee isn't on file.`,
+        ]
+      : []),
+    EASY.storeNote,
+  ]
+}
+
+function easyPointValues(
+  c: Catalog,
+  plan: ShownScreen['details']['plan'],
+): EasyLine[] {
+  const values = new Map(
+    plan.assumptions
+      .map((a) => a.valuation)
+      .filter((v) => v.currency !== 'cash')
+      .map((v) => [v.currency, v.centsPerUnit]),
+  )
+  return [...values].map(([id, cents]) => ({
+    label: currencyName(c, id),
+    value: `${num(cents)}¢ a point`,
+  }))
+}
+
+function easyShown(
+  c: Catalog,
+  screen: ShownScreen,
+  spending: Spending,
+): EasyShown {
+  const { mapping } = screen.plan
+  const ids = mapping.exception
+    ? [mapping.exception.cardId, mapping.defaultId]
+    : [mapping.defaultId]
+  const rules = screen.plan.rules.map((r, i) => ({
+    purchase: r.purchase,
+    card: r.cardName,
+    art: artOf(ids[i] ?? mapping.defaultId),
+  }))
+  const rewards = screen.plan.rewards
+  const held = screen.kind === 'held' ? screen : null
+  const compared = held?.comparison ?? null
+  const gapGroups =
+    held?.details.comparison?.groups.filter((g) => g.amount !== null) ?? []
+  const headline =
+    screen.kind === 'catalog'
+      ? {
+          value: screen.annual.display,
+          label:
+            screen.annual.kind === 'before-fees'
+              ? 'estimated a year before fees'
+              : `estimated a year after ${screen.details.fees.display} in fees`,
+        }
+      : compared
+        ? { value: compared.share.display, label: EASY.share }
+        : { value: rewards.display, label: `${EASY.year} in purchase rewards` }
+  const amounts =
+    screen.kind === 'catalog' || !compared
+      ? []
+      : [
+          `${rewards.display} ${EASY.year}`,
+          `${compared.reference.display} ${EASY.everyRule}`,
+        ]
+  const spoken =
+    screen.kind === 'catalog'
+      ? `${screen.annual.spoken} ${screen.annual.kind === 'before-fees' ? headline.label : `estimated a year after ${screen.details.fees.spoken} in fees`}.`
+      : compared
+        ? `${compared.share.spoken} ${EASY.share}: ${rewards.spoken} ${EASY.year}, ${compared.reference.spoken} ${EASY.everyRule}.`
+        : `${rewards.spoken} ${EASY.year}.`
+  const confidence =
+    held?.details.comparison?.confidence ?? screen.details.plan.confidence
+  const monthly = countedLines(c, spending.lines).reduce(
+    (sum, l) => sum + l.monthly,
+    0,
+  )
+  return {
+    title: EASY.title,
+    mapping,
+    rules,
+    headline,
+    amounts,
+    scope: EASY.scope,
+    spoken,
+    detailsTitle: EASY.details,
+    spendingTitle: EASY.spending,
+    details: {
+      title: EASY.details,
+      totals:
+        screen.kind === 'catalog'
+          ? [
+              { label: 'Purchase rewards', value: rewards.display },
+              { label: 'Annual fees', value: screen.details.fees.display },
+              { label: EASY.title, value: screen.annual.display },
+            ]
+          : compared
+            ? [
+                { label: EASY.title, value: rewards.display },
+                { label: 'Every rule', value: compared.reference.display },
+              ]
+            : [{ label: EASY.title, value: rewards.display }],
+      gap:
+        compared?.gap && gapGroups.length
+          ? {
+              title: `Where the ${compared.gap.display} comes from`,
+              rows: gapGroups.map((g) => ({
+                label: g.label,
+                value: g.amount?.display ?? '',
+                note:
+                  g.direction === 'less'
+                    ? 'More with Easy mode'
+                    : 'More with every rule',
+              })),
+            }
+          : null,
+      rules: easyRuleDetails(screen.details.plan, screen.plan.rules),
+      assumptions: [
+        {
+          label: 'Spending',
+          value: `${spending.typical ? 'Typical' : 'Yours'}, ${wholeDollars(monthly)} a month`,
+        },
+        { label: 'Year from', value: shortDate(screen.details.start) },
+        { label: 'Confidence', value: capitalize(confidence) },
+        ...easyPointValues(c, screen.details.plan),
+      ],
+      notes: easyNotes(c, screen),
+    },
+  }
+}
+
+// The Easy mode preview, or the saved choice checked against today's wallet.
+// With no saved cards it searches every eligible card a batch at a time:
+// a `partial` answer goes back as `prior` for the next batch.
+export function easyModeScreen(request: {
+  wallet?: unknown
+  today?: string
+  spending?: unknown
+  accepted?: unknown
+  prior?: unknown
+  walletRevision?: unknown
+  selectionGeneration?: unknown
+}): EasyModeText {
+  const c = loaded()
+  const today = request.today ?? localToday()
+  const spending = spendingOf(request.spending)
+  const prior = priorOf(request.prior)
+  const walletRevision = wholeNumber(request.walletRevision)
+  const selectionGeneration = wholeNumber(request.selectionGeneration)
+  const screen = easyScreen(c, {
+    wallet: request.wallet ?? null,
+    today,
+    spending,
+    ...(request.accepted == null ? {} : { accepted: request.accepted }),
+    ...(prior === undefined ? {} : { prior }),
+    catalogVersion: dataVersion,
+    ...(walletRevision === undefined ? {} : { walletRevision }),
+    ...(selectionGeneration === undefined ? {} : { selectionGeneration }),
+  })
+  switch (screen.kind) {
+    case 'unavailable':
+      return {
+        kind: 'unavailable',
+        code: screen.reason,
+        message: screen.message,
+        savedChoice: SAVED_CHOICE.has(screen.reason),
+      }
+    case 'catalog-partial':
+      return {
+        kind: 'partial',
+        prior: JSON.stringify(screen.prior),
+        done: screen.prior.next,
+        total: screen.prior.total,
+      }
+    case 'catalog':
+      return {
+        kind: 'catalog',
+        ...easyShown(c, screen, spending),
+        action: EASY.addCards,
+        privacy: EASY.preview,
+      }
+    case 'held':
+      return {
+        kind: 'held',
+        ...easyShown(c, screen, spending),
+        action: screen.readOnly ? null : EASY.turnOn,
+        privacy: screen.readOnly ? EASY.oneCard : EASY.privacy,
+        alternative: screen.alternative
+          ? {
+              mapping: screen.alternative,
+              text: EASY.newRules,
+              action: EASY.useNew,
+            }
+          : null,
+      }
+  }
+}
+
+// My wallet's Easy mode row and, with rules on, the sheet's two rules in
+// place of its rows. Rules on a card no longer held read as off here at
+// once; a wallet that fails its checks keeps Turn off but shows no rules.
+// The rest of the check against the wallet is `easyModeScreen`'s.
+export type EasyWallet = {
+  row: {
+    title: string
+    subtitle: string
+    on: boolean
+    turnOff: string | null
+    spoken: string
+  }
+  sheet: {
+    title: string
+    tag: string
+    scope: string
+    rules: EasyRule[]
+    // `cost` and `fee` only when the best card abroad still costs more in
+    // fees than it earns, as the full sheet's row shows it.
+    abroad: (EasyRule & { cost: string | null; fee: string | null }) | null
+    full: string
+    spoken: string
+  } | null
+}
+
+const EASY_WALLET = {
+  title: 'Easy mode',
+  on: 'Easy mode · On',
+  pair: 'Carry two cards. Remember two rules.',
+  one: 'See what one card earns.',
+  none: 'See a pair without adding cards.',
+  review: (n: number) =>
+    n === 1 ? 'Review your rule' : 'Review your two rules',
+  turnOff: 'Turn off',
+  sheet: 'Cheat sheet',
+  full: 'Full cheat sheet',
+} as const
+
+export function easyWallet(request: {
+  wallet?: unknown
+  accepted?: unknown
+  today?: string
+}): EasyWallet {
+  const c = loaded()
+  const raw = request.wallet as { cards?: unknown } | null | undefined
+  const cards: unknown[] = Array.isArray(raw?.cards) ? raw.cards : []
+  const held = cards.length
+  const holding = new Set(
+    cards.map((card) => (card as { id?: unknown } | null)?.id),
+  )
+  const parsed = easyMappingOf(request.accepted)
+  const mapping =
+    parsed &&
+    easyRulesHold(c, parsed) &&
+    holding.has(parsed.defaultId) &&
+    (!parsed.exception || holding.has(parsed.exception.cardId))
+      ? parsed
+      : null
+  if (mapping === null) {
+    const subtitle =
+      held === 0
+        ? EASY_WALLET.none
+        : held === 1
+          ? EASY_WALLET.one
+          : EASY_WALLET.pair
+    return {
+      row: {
+        title: EASY_WALLET.title,
+        subtitle,
+        on: false,
+        turnOff: null,
+        spoken: `${EASY_WALLET.title}. ${subtitle}`,
+      },
+      sheet: null,
+    }
+  }
+  const ids = mapping.exception
+    ? [mapping.exception.cardId, mapping.defaultId]
+    : [mapping.defaultId]
+  const rules = easyRules(c, mapping).map((r, i) => ({
+    purchase: r.purchase,
+    card: r.cardName,
+    art: artOf(ids[i] ?? mapping.defaultId),
+  }))
+  const review = EASY_WALLET.review(rules.length)
+  const row = {
+    title: EASY_WALLET.on,
+    subtitle: review,
+    on: true,
+    turnOff: EASY_WALLET.turnOff,
+    spoken: `${EASY_WALLET.on}. ${review}`,
+  }
+  const wallet = WalletSchema.safeParse(request.wallet ?? {})
+  if (!wallet.success || walletProblems(wallet.data, c).length > 0)
+    return { row, sheet: null }
+  const today = request.today ?? localToday()
+  const { cardId, label, effectiveReturnPct } = abroadRow(
+    c,
+    wallet.data,
+    today,
+    today,
+  ).row
+  const costs =
+    cardId !== null &&
+    effectiveReturnPct !== null &&
+    costsBelowZero(effectiveReturnPct)
+  const fee = cardId === null ? null : cardOf(cardId).foreign_transaction_fee
+  const abroad =
+    cardId === null
+      ? null
+      : {
+          purchase: label,
+          card: names().shortName(cardId),
+          art: artOf(cardId),
+          cost: costs ? rowFigure(effectiveReturnPct, undefined) : null,
+          fee: costs && fee !== 0 ? travelFee(fee).fee : null,
+        }
+  const shown = abroad ? [...rules, abroad] : rules
+  return {
+    row,
+    sheet: {
+      title: EASY_WALLET.sheet,
+      tag: EASY_WALLET.title,
+      scope: EASY.scope,
+      rules,
+      abroad,
+      full: EASY_WALLET.full,
+      spoken: `${EASY_WALLET.sheet}, ${EASY_WALLET.title}. ${EASY.scope}. ${shown.map((r) => `${r.purchase}: ${r.card}`).join('. ')}.${abroad?.cost ? ` ${[abroad.cost, abroad.fee].filter((t) => t !== null).join(', ')}.` : ''}`,
+    },
+  }
+}
+
+function easyMappingOf(raw: unknown): EasyMapping | null {
+  const parsed = EasyMappingSchema.safeParse(raw)
+  if (!parsed.success) return null
+  const { defaultId, exception } = parsed.data
+  return exception ? { defaultId, exception } : { defaultId }
+}
+
+// Easy mode's part of one widget sheet, for the rows `labels` names,
+// through `until`. Not yet written to the widgets' file: the app's debug
+// screens and the tests draw it from fixtures.
+export type EasyWidgetField = EasyWidget<CardArt>
+
+export function easyWidget(request: {
+  accepted?: unknown
+  labels?: unknown
+  until?: unknown
+}): EasyWidgetField | null {
+  const mapping = easyMappingOf(request.accepted)
+  const labels = z.array(z.string()).safeParse(request.labels)
+  const until = IsoDate.safeParse(request.until)
+  if (!mapping || !labels.success || !until.success) return null
+  const c = loaded()
+  const { shortName } = names()
+  return easyWidgetRows(c, mapping, labels.data, until.data, (id) => ({
+    name: shortName(id),
+    short: narrowName(c, id),
+    art: artOf(id),
+  }))
+}
+
+// ---------------------------------------------------------------------------
+// Day one: a new card's credits and welcome bonus, set up one tap at a
+// time (`day-one.ts`). A preview names any catalog card and saves nothing.
+
+export function dayOneScreen(request: {
+  wallet?: unknown
+  id: string
+  today?: string
+  preview?: boolean
+  icloud?: boolean
+}): DayOneScreen<CardRow> {
+  const wallet = walletOf(request.wallet)
+  const today = request.today ?? localToday()
+  return dayOneScreenOf(
+    loaded(),
+    wallet,
+    {
+      id: request.id,
+      today,
+      ...(request.preview === undefined ? {} : { preview: request.preview }),
+      ...(request.icloud === undefined ? {} : { icloud: request.icloud }),
+    },
+    (id) => cardRow(id, heldIds(wallet)),
+  )
+}
+
+// The one offer after an Add cards batch: each card just added with credits
+// to review or a bonus to check, with its own figure (never a sum across
+// cards). Null when none of them has anything to set up.
+export type DayOneInvitation = {
+  title: string
+  cards: {
+    card: CardRow
+    headline: string | null
+    line: string
+    spoken: string
+  }[]
+  setUp: string
+  later: string
+}
+
+const INVITE = {
+  setUp: 'Set it up',
+  later: 'Later',
+}
+
+const reviewLine = (credits: number, bonus: boolean) => {
+  const what = [
+    ...(credits > 0
+      ? [`${String(credits)} credit${credits === 1 ? '' : 's'}`]
+      : []),
+    ...(bonus ? ['your welcome bonus'] : []),
+  ]
+  return `Review ${listed(what)}.`
+}
+
+export function dayOneInvitation(request: {
+  wallet?: unknown
+  ids?: unknown
+  today?: string
+}): DayOneInvitation | null {
+  const wallet = walletOf(request.wallet)
+  if (!wallet || !Array.isArray(request.ids)) return null
+  const today = request.today ?? localToday()
+  const ids = [
+    ...new Set(
+      request.ids.filter((id): id is string => typeof id === 'string'),
+    ),
+  ]
+  const cards = ids.flatMap((id) => {
+    const screen = dayOneScreen({ wallet, id, today })
+    if (screen.state !== 'held' || screen.card === null) return []
+    const progress = screen.progress
+    if (progress === null || progress.done >= progress.total) return []
+    const bonus = screen.pending.length < progress.total - progress.done
+    const line = reviewLine(screen.pending.length, bonus)
+    return [
+      {
+        card: screen.card,
+        headline: screen.headline,
+        line,
+        spoken: [screen.card.shortName, screen.headline, line]
+          .filter((t) => t !== null)
+          .join('. '),
+      },
+    ]
+  })
+  const [only] = cards
+  if (!only) return null
+  return {
+    title:
+      cards.length === 1
+        ? `${only.card.shortName} added`
+        : `${String(cards.length)} cards added`,
+    cards,
+    ...INVITE,
+  }
+}
+
+export function dayOneCredit(request: {
+  wallet?: unknown
+  edit: DayOneCreditEdit
+  today?: string
+}): Change {
+  return changed(
+    dayOneCreditEdit(
+      loaded(),
+      walletOf(request.wallet),
+      request.edit,
+      request.today ?? localToday(),
+    ),
+  )
+}
+
+// What the plan's spending says it is: rows the person changed beside
+// typical ones are "mixed".
+function offerSource(raw: unknown): 'edited' | 'mixed' {
+  const rows = monthlyAmounts(raw)
+  return rows.some((r) => r.monthly === r.typical) ? 'mixed' : 'edited'
+}
+
+export function dayOneOffer(request: {
+  wallet?: unknown
+  id: string
+  today?: string
+  preview?: boolean
+  opened?: string | null
+  draft?: OfferDraft | null
+  icloud?: boolean
+  spending?: unknown
+}): DayOneOffer<CardRow> {
+  const wallet = walletOf(request.wallet)
+  return dayOneOfferOf(
+    loaded(),
+    wallet,
+    {
+      id: request.id,
+      today: request.today ?? localToday(),
+      ...(request.preview === undefined ? {} : { preview: request.preview }),
+      ...(request.opened === undefined ? {} : { opened: request.opened }),
+      ...(request.draft === undefined ? {} : { draft: request.draft }),
+      ...(request.icloud === undefined ? {} : { icloud: request.icloud }),
+      spending: {
+        ...spendingOf(request.spending),
+        source: offerSource(request.spending),
+      },
+    },
+    (id) => cardRow(id, heldIds(wallet)),
+  )
+}
+
+export function dayOneOfferSave(request: {
+  wallet?: unknown
+  id: string
+  today?: string
+  draft: OfferDraft
+  savedBonus?: WalletCard['bonus'] | null
+  moveDeadline?: boolean
+  preview?: boolean
+}): Change | { ok: false; error: string; confirm: true } {
+  const result = offerSaveOf(loaded(), walletOf(request.wallet), {
+    id: request.id,
+    today: request.today ?? localToday(),
+    draft: request.draft,
+    savedBonus: request.savedBonus ?? null,
+    ...(request.moveDeadline === undefined
+      ? {}
+      : { moveDeadline: request.moveDeadline }),
+    ...(request.preview === undefined ? {} : { preview: request.preview }),
+  })
+  return !result.ok && 'confirm' in result ? result : changed(result)
+}
+
 // Each call takes one JSON request and answers with JSON.
 const call =
   (f: (request: never) => unknown) =>
@@ -13038,6 +13842,14 @@ const engine = {
   addCards: call(addCards),
   scoreScratch: call(scoreScratch),
   walletScore: call(walletScore),
+  dayOneScreen: call(dayOneScreen),
+  dayOneCredit: call(dayOneCredit),
+  dayOneInvitation: call(dayOneInvitation),
+  dayOneOffer: call(dayOneOffer),
+  dayOneOfferSave: call(dayOneOfferSave),
+  easyModeScreen: call(easyModeScreen),
+  easyWallet: call(easyWallet),
+  easyWidget: call(easyWidget),
 }
 
 ;(globalThis as { earnrate?: typeof engine }).earnrate = engine
