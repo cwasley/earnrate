@@ -481,6 +481,7 @@ enum ShoppingCopy {
     static let needsCards = "Store alerts need your saved cards."
     static let addCards = "Add my cards"
     static let needsStores = "Pick a store to watch first."
+    static let readdStores = "Add your stores again for the Lock Screen."
     static let addStores = "Add stores near me"
     static let changed = "Changed since your Lock Screen"
 

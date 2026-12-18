@@ -156,6 +156,31 @@ describe('the trip controls', () => {
     )
   })
 
+  test('the panel and a trip start count the same stores', async () => {
+    const nudges = await swift('StoreNudges.swift')
+    const start = declaration(nudges, 'func startTrip()')
+    expect(start).toContain(
+      'let watchable = places.contains(where: \\.lockReady)',
+    )
+    const views = await swift('NudgeViews.swift')
+    const current = declaration(views, 'static func current(')
+    expect(current).toContain(
+      'watchable: nudges.places.contains(where: \\.lockReady)',
+    )
+    expect(current).toContain(
+      'unchecked: nudges.places.contains(where: \\.unchecked)',
+    )
+    // Adding an unchecked store again checks its name.
+    const add = declaration(nudges, 'func add(_ spot: Spot')
+    expect(add).toMatch(
+      /if place\.exact == nil, exact != nil, let i = [^]*places\[i\]\.exact = exact/,
+    )
+    const row = declaration(views, 'private struct StoreRow')
+    expect(row).toContain(
+      '.map { !(nudges.delivery == .lockScreen && $0.unchecked) } ?? false',
+    )
+  })
+
   test('with no cards or no store, Card for here offers the way to fix it', async () => {
     const controls = declaration(
       await swift('NudgeViews.swift'),
@@ -165,7 +190,7 @@ describe('the trip controls', () => {
       /case \.needsCards:\s*Text\(ShoppingCopy\.needsCards\)[^]*if place == \.here \{\s*Button\(ShoppingCopy\.addCards\) \{ model\.addingCards = true \}/,
     )
     expect(controls).toMatch(
-      /case \.needsStores:\s*Text\(ShoppingCopy\.needsStores\)[^]*if place == \.here \{\s*NavigationLink\(ShoppingCopy\.addStores\) \{ AddStoresView\(text: text\) \}/,
+      /case \.needsStores\(let again\):\s*Text\(again \? ShoppingCopy\.readdStores : ShoppingCopy\.needsStores\)[^]*if place == \.here \{\s*NavigationLink\(ShoppingCopy\.addStores\) \{ AddStoresView\(text: text\) \}/,
     )
     expect(controls).toContain('ShoppingCopy.activitiesOff')
   })
@@ -246,6 +271,7 @@ describe('the words', () => {
       'activitiesOff',
       'needsCards',
       'needsStores',
+      'readdStores',
     ]) {
       const line = read(name)
       expect(line.length).toBeLessThanOrEqual(140)
@@ -294,6 +320,7 @@ const swiftc =
   spawnSync('xcrun', ['--find', 'swiftc']).status === 0
 
 const STUB = `import Foundation
+import CoreLocation
 
 enum StoreNudges {
     enum Access: Equatable { case unasked, always, whileUsing, denied }
@@ -307,13 +334,23 @@ let deadline = Date(timeIntervalSince1970: 1_800_000_000)
 func panel(
     offered: Bool = true, on: Bool = true, delivery: StoreDelivery? = .lockScreen, deadline: Date? = nil,
     waiting: Bool = true, hasCards: Bool = true, picked: Bool = false, watchable: Bool = false,
-    access: StoreNudges.Access = .always, activitiesOff: Bool = false, failed: Bool = false
+    unchecked: Bool = false, access: StoreNudges.Access = .always, activitiesOff: Bool = false, failed: Bool = false
 ) -> TripPanel {
     TripPanel.of(
         offered: offered, on: on, delivery: delivery, deadline: deadline, waiting: waiting, hasCards: hasCards,
-        picked: picked, watchable: watchable, access: access, activitiesOff: activitiesOff, failed: failed
+        picked: picked, watchable: watchable, unchecked: unchecked, access: access, activitiesOff: activitiesOff,
+        failed: failed
     )
 }
+
+func place(exact: Bool?, muted: Bool = false, auto: Bool? = nil) -> WatchedPlace {
+    WatchedPlace(
+        id: "a", name: "Target", query: "Target", kind: nil, latitude: 0, longitude: 0, muted: muted, auto: auto,
+        exact: exact
+    )
+}
+
+func store(_ label: String, _ place: WatchedPlace) { print("\\(label) \\(place.lockReady) \\(place.unchecked)") }
 
 func say(_ label: String, _ value: TripPanel?) { print("\\(label) \\(value.map { "\\($0)" } ?? "nil")") }
 
@@ -330,6 +367,15 @@ say("off ends the controls", panel(on: false, deadline: deadline))
 say("no cards", panel(hasCards: false, picked: true, access: .unasked, activitiesOff: true))
 say("picked none", panel(picked: true, watchable: false, access: .denied))
 say("picked some", panel(picked: true, watchable: true))
+say("picked unchecked", panel(picked: true, watchable: false, unchecked: true))
+say("picked unchecked and ready", panel(picked: true, watchable: true, unchecked: true))
+store("store exact", place(exact: true))
+store("store part", place(exact: false))
+store("store unchecked", place(exact: nil))
+store("store muted", place(exact: true, muted: true))
+store("store muted unchecked", place(exact: nil, muted: true))
+store("store automatic", place(exact: true, auto: true))
+store("store automatic unchecked", place(exact: nil, auto: true))
 say("automatic", panel(picked: false, watchable: false))
 say("unasked", panel(access: .unasked, activitiesOff: true))
 say("while using", panel(access: .whileUsing))
@@ -352,6 +398,7 @@ describe.skipIf(!swiftc)('what the trip controls show', () => {
       'Stub.swift': STUB,
       'Delivery.swift': `import Foundation\n\n${declaration(session, 'enum StoreDelivery')}\n`,
       'Panel.swift': `import Foundation\n\n${declaration(views, 'enum TripPanel')}\n`,
+      'Place.swift': `import Foundation\nimport CoreLocation\n\n${declaration(await swift('StoreNudges.swift'), 'struct WatchedPlace')}\n`,
       'main.swift': HARNESS,
     }
     for (const [name, text] of Object.entries(files))
@@ -406,13 +453,25 @@ describe.skipIf(!swiftc)('what the trip controls show', () => {
 
   test('cards first, then a store to watch, then access, then Live Activities', () => {
     expect(said('no cards')).toBe('needsCards')
-    expect(said('picked none')).toBe('needsStores')
+    expect(said('picked none')).toBe('needsStores(again: false)')
     expect(said('picked some')).toBe('ready(failed: false)')
     expect(said('automatic')).toBe('ready(failed: false)')
     expect(said('unasked')).toBe('askLocation')
     expect(said('while using')).toBe('needsAlways')
     expect(said('denied')).toBe('needsAlways')
     expect(said('activities off')).toBe('needsActivities')
+  })
+
+  test('only a picked store named exactly lets a trip start; one picked before names were checked asks to be added again', () => {
+    expect(said('store exact')).toBe('true false')
+    expect(said('store part')).toBe('false false')
+    expect(said('store unchecked')).toBe('false true')
+    expect(said('store muted')).toBe('false false')
+    expect(said('store muted unchecked')).toBe('false false')
+    expect(said('store automatic')).toBe('false false')
+    expect(said('store automatic unchecked')).toBe('false false')
+    expect(said('picked unchecked')).toBe('needsStores(again: true)')
+    expect(said('picked unchecked and ready')).toBe('ready(failed: false)')
   })
 
   test('a start that failed stays on Lock Screen with Try again', () => {

@@ -502,7 +502,10 @@ struct AddStoresView: View {
         var body: some View {
             let nudges = StoreNudges.shared
             let spot = Spot(row.title, place: row.place, in: found)
-            let watched = spot.flatMap { nudges.watched(query: row.query, kind: row.kind, near: $0) } != nil
+            // With Lock Screen, a store picked before names were checked is
+            // offered again: adding it checks its name.
+            let watched = spot.flatMap { nudges.watched(query: row.query, kind: row.kind, near: $0) }
+                .map { !(nudges.delivery == .lockScreen && $0.unchecked) } ?? false
             Button {
                 guard let spot, !watched else { return }
                 full = !nudges.add(spot, query: row.query, kind: row.kind, exact: row.exact, max: text.max)
@@ -545,7 +548,7 @@ enum TripPanel: Equatable {
     case hidden
     case running(until: Date, waiting: Bool)
     case needsCards
-    case needsStores
+    case needsStores(again: Bool)
     case askLocation
     case needsAlways
     case needsActivities
@@ -553,12 +556,12 @@ enum TripPanel: Equatable {
 
     static func of(
         offered: Bool, on: Bool, delivery: StoreDelivery?, deadline: Date?, waiting: Bool, hasCards: Bool,
-        picked: Bool, watchable: Bool, access: StoreNudges.Access, activitiesOff: Bool, failed: Bool
+        picked: Bool, watchable: Bool, unchecked: Bool, access: StoreNudges.Access, activitiesOff: Bool, failed: Bool
     ) -> TripPanel {
         guard offered, on, delivery == .lockScreen else { return .hidden }
         if let deadline { return .running(until: deadline, waiting: waiting) }
         if !hasCards { return .needsCards }
-        if picked, !watchable { return .needsStores }
+        if picked, !watchable { return .needsStores(again: unchecked) }
         switch access {
         case .unasked: return .askLocation
         case .whileUsing, .denied: return .needsAlways
@@ -590,7 +593,8 @@ extension TripPanel {
         let panel = of(
             offered: NudgePreference.offered, on: nudges.on, delivery: nudges.delivery,
             deadline: session.trip?.deadline, waiting: session.stop == nil, hasCards: hasCards,
-            picked: nudges.mode == .picked, watchable: nudges.picked.contains { !$0.muted },
+            picked: nudges.mode == .picked, watchable: nudges.places.contains(where: \.lockReady),
+            unchecked: nudges.places.contains(where: \.unchecked),
             access: nudges.access, activitiesOff: nudges.activitiesOff, failed: failed
         )
         #if DEBUG
@@ -694,8 +698,8 @@ struct TripControls: View {
             if place == .here {
                 Button(ShoppingCopy.addCards) { model.addingCards = true }
             }
-        case .needsStores:
-            Text(ShoppingCopy.needsStores)
+        case .needsStores(let again):
+            Text(again ? ShoppingCopy.readdStores : ShoppingCopy.needsStores)
                 .foregroundStyle(Color.inkSecondary)
             // Settings has the same link right under, with the stores picked.
             if place == .here {
