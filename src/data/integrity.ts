@@ -991,12 +991,31 @@ function perksProblems(
     const days = new RegExp(`\\b${String(d.days)} days\\b`)
     if (!d.evidence.some((e) => days.test(e.quote)))
       problems.push(`${where}: no quote says ${String(d.days)} days`)
+    for (const m of d.outside ?? [])
+      if (!merchantIds.has(m))
+        problems.push(`${where}: '${m}' is not a merchant`)
+      else if (!d.evidence.some((e) => saysOutside(catalog, m, e.quote)))
+        problems.push(`${where}: no quote says the purchase is outside ${m}`)
   }
   problems.push(...feeBaselineProblems(catalog))
   problems.push(...tripCreditsProblems(catalog))
   problems.push(...cardPerksProblems(catalog, merchantIds))
   if (EVERY_FEE_CARD_HAS_PERKS) problems.push(...missingCardPerks(catalog))
   return problems
+}
+
+// "outside of REI", "outside REI" or "non-REI", by the store's name or an
+// alias.
+function saysOutside(catalog: Catalog, id: string, quote: string): boolean {
+  const m = findMerchant(catalog, id)
+  return [m?.name, ...(m?.aliases ?? [])].some(
+    (name) =>
+      name !== undefined &&
+      new RegExp(
+        `(?:\\boutside (?:of )?|\\bnon-)${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![a-z0-9])`,
+        'i',
+      ).test(quote),
+  )
 }
 
 // A category's words as a quote may say them: its name and aliases, each

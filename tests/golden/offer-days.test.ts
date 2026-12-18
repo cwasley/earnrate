@@ -137,8 +137,8 @@ describe('welcome offers with a window in days', () => {
         return [offerShortTerms(days, 'cash'), offerTerms(days, 'cash')]
       }
       expect(terms('capital-one-rei-co-op-mastercard')).toEqual([
-        '$100 with no minimum spend, a purchase within 60 days',
-        '$100 with no minimum spend, a purchase within 60 days',
+        '$100 with no minimum spend, a purchase outside REI within 60 days',
+        '$100 with no minimum spend, a purchase outside REI within 60 days',
       ])
       expect(terms('verizon-visa-card')).toEqual([
         '$150 with no minimum spend, a purchase within 90 days',
@@ -149,4 +149,33 @@ describe('welcome offers with a window in days', () => {
       ).toBe('$40 with no minimum spend')
     },
   )
+
+  goldenTest('an offer whose purchase must be outside a store says so', () => {
+    const offers = compareOffers(
+      catalog,
+      { version: 1, valuations: {}, memberships: ['rei-co-op'], cards: [] },
+      {
+        kind: 'any',
+        business: false,
+        noAnnualFee: false,
+        includeHeld: false,
+        only: ['capital-one-rei-co-op-mastercard', 'barclays-jetblue-plus'],
+      },
+      TODAY,
+    ).offers
+    expect(
+      offers.find((o) => o.cardId === 'capital-one-rei-co-op-mastercard'),
+    ).toMatchObject({ days: 60, outside: 'REI' })
+    expect(
+      offers.find((o) => o.cardId === 'barclays-jetblue-plus'),
+    ).toMatchObject({
+      days: 90,
+      outside: null,
+    })
+    const o = { dollars: 100, spend: 500, months: 3, days: 90, outside: 'REI' }
+    expect([offerShortTerms(o, 'cash'), offerTerms(o, 'cash')]).toEqual([
+      '$100 after $500 outside REI in 90 days',
+      '$100 after $500 in purchases outside REI within 90 days',
+    ])
+  })
 })

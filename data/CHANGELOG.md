@@ -2,6 +2,10 @@
 
 Every change to card rules, merchants, categories or currencies under `data/`. Bump `data/VERSION` (`YYYY.MM.DD`, plus `.N` for a second release on the same day) and add a section here in the same commit, with the same release's entries in `data/changes.yaml` (the structured record, each change tagged by cause). Each row cites the issuer page the new value came from.
 
+## 2026.12.18
+
+- REI Co-op Mastercard (`capital-one-rei-co-op-mastercard`): its `offer_days` entry in `data/perks.yaml` now names REI as the store the qualifying purchase must be outside of (`outside: [rei]`), so the offer's terms read "$100 with no minimum spend, a purchase outside REI within 60 days" everywhere they're shown, not "a purchase within 60 days". Capital One: "Earn a $100 REI gift card after your first non-REI purchase outside of REI within 60 days from account opening." Bonus progress still counts any purchase. [REI Co-op Mastercard page](https://www.capitalone.com/credit-cards/rei/)
+
 ## 2026.12.17.1
 
 - Costco Travel (`costco-travel`): every answer about it now ranks only Visa and Mastercard cards, so an American Express card such as Credit One Wander (5%) no longer comes first; the Costco Anywhere Visa stays at 3%. Costco Travel's terms: "Visa® and MasterCard are the only acceptable forms of payment" (stated for cruises and packages; applied to all Costco Travel bookings). [Costco Travel terms](https://www.costcotravel.com/info/terms-and-conditions)

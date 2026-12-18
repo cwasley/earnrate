@@ -66,3 +66,26 @@ test('a day window names the welcome offer it belongs to', async () => {
     "perks offer_days barclays-jetblue-plus: its offer isn't the card's welcome offer",
   )
 })
+
+test("a purchase outside a store needs a quote that says it's outside that store", async () => {
+  const copy = await loadCatalog()
+  const entry = copy.perks?.offer_days?.find(
+    (d) => d.card === 'barclays-jetblue-plus',
+  )
+  if (!entry) throw new Error('Missing JetBlue Plus')
+  entry.outside = ['jetblue', 'no-such-store']
+  expect(catalogProblems(copy)).toEqual(
+    expect.arrayContaining([
+      'perks offer_days barclays-jetblue-plus: no quote says the purchase is outside jetblue',
+      "perks offer_days barclays-jetblue-plus: 'no-such-store' is not a merchant",
+    ]),
+  )
+})
+
+test("REI's offer counts only a purchase outside REI, as its quote says", () => {
+  const entry = catalog.perks?.offer_days?.find(
+    (d) => d.card === 'capital-one-rei-co-op-mastercard',
+  )
+  expect(entry?.outside).toEqual(['rei'])
+  expect(catalogProblems(catalog)).toEqual([])
+})

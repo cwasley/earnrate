@@ -61,8 +61,26 @@ export function offerDays(
   cardId: string,
   offer: OfferKey,
 ): number | undefined {
+  return offerDaysEntry(catalog, cardId, offer)?.days
+}
+
+// The stores (merchant ids) the issuer says the qualifying purchase must be
+// outside of, for this very offer, as offerDays.
+export function offerOutside(
+  catalog: Pick<Catalog, 'perks'>,
+  cardId: string,
+  offer: OfferKey,
+): string[] | undefined {
+  return offerDaysEntry(catalog, cardId, offer)?.outside
+}
+
+function offerDaysEntry(
+  catalog: Pick<Catalog, 'perks'>,
+  cardId: string,
+  offer: OfferKey,
+) {
   const entry = catalog.perks?.offer_days?.find((d) => d.card === cardId)
-  return entry && sameOffer(entry.offer, offer) ? entry.days : undefined
+  return entry && sameOffer(entry.offer, offer) ? entry : undefined
 }
 
 export const sameOffer = (a: OfferKey, b: OfferKey) =>
