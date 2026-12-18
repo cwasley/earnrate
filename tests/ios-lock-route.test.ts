@@ -36,21 +36,36 @@ describe('a tap on the trip opens a fresh answer, never the card it showed', () 
       go.indexOf('case .keep('),
     )
     expect(pick).toMatch(
-      /if let stop = ShoppingSession\.shared\.reopen\(link\),\s*let place = StoreNudges\.shared\.places\.first\(where: \{ \$0\.id == stop\.place && !\$0\.muted \}\) \{\s*openPlace\(place, shown: stop\.card\)\s*\} else \{\s*openHere\(\)\s*\}/,
+      /if let stop = ShoppingSession\.shared\.reopen\(link\),\s*let place = StoreNudges\.shared\.places\.first\(where: \{ \$0\.id == stop\.place && !\$0\.muted \}\) \{\s*openPlace\(place, shown: stop\.card, tap: UUID\(\)\.uuidString\)\s*\} else \{\s*openHere\(\)\s*\}/,
     )
     expect(pick).not.toMatch(/record|edit\(|save|Purchase|log/i)
     expect(go).toContain('case .here, .link(.here):\n            openHere()')
     const place = body(model, 'private func openPlace(')
     expect(place).toContain(
-      'Route.place(place.query, kind: place.kind, from: picked ? "picked" : nil, at: Spot(place), shown: shown)',
+      'Route.place(place.query, kind: place.kind, from: picked ? "picked" : nil, at: Spot(place), shown: shown, tap: tap)',
     )
     expect(go).toMatch(/case \.watched\(let id\):[^]*?openPlace\(place\)/)
+  })
+
+  test('each accepted tap gets its own answer identity, in personal scope', async () => {
+    const model = await swift('earnrate/AppModel.swift')
+    expect(model).toContain(
+      'openPlace(place, shown: stop.card, tap: UUID().uuidString)',
+    )
+    const app = await swift('earnrate/EarnrateApp.swift')
+    expect(app).toContain(
+      'case .place(let name, let kind, let from, let at, let shown, let tap):',
+    )
+    expect(app).toContain(
+      '.id("\\(name)|\\(kind ?? "")|\\(shown ?? "")|\\(tap ?? "")")',
+    )
+    expect(app).toContain('personal: shown != nil')
   })
 
   test('the answer is worked out again in personal scope and says when it changed', async () => {
     const app = await swift('earnrate/EarnrateApp.swift')
     expect(app).toContain(
-      'case place(String, kind: String?, from: String? = nil, at: Spot? = nil, shown: String? = nil)',
+      'case place(String, kind: String?, from: String? = nil, at: Spot? = nil, shown: String? = nil, tap: String? = nil)',
     )
     expect(app).toContain(
       'AnswerScreen(query: name, kind: kind, kindFrom: from, whole: true, at: at, personal: shown != nil, shown: shown)',

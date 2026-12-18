@@ -2990,7 +2990,7 @@ struct BillRequest: Equatable {
             // no longer the one showing opens Card for here, never its card.
             if let stop = ShoppingSession.shared.reopen(link),
                let place = StoreNudges.shared.places.first(where: { $0.id == stop.place && !$0.muted }) {
-                openPlace(place, shown: stop.card)
+                openPlace(place, shown: stop.card, tap: UUID().uuidString)
             } else {
                 openHere()
             }
@@ -3036,9 +3036,9 @@ struct BillRequest: Equatable {
 
     // A watched place's answer; `shown` is the card the trip's Lock Screen
     // showed there, for the answer to say when its pick has changed.
-    private func openPlace(_ place: WatchedPlace, shown: String? = nil) {
+    private func openPlace(_ place: WatchedPlace, shown: String? = nil, tap: String? = nil) {
         let picked = place.kind != nil && PlaceKinds.shared.kind(name: place.name, mapID: nil, at: place.location) == place.kind
-        let route = Route.place(place.query, kind: place.kind, from: picked ? "picked" : nil, at: Spot(place), shown: shown)
+        let route = Route.place(place.query, kind: place.kind, from: picked ? "picked" : nil, at: Spot(place), shown: shown, tap: tap)
         if hasCards {
             tab = .wallet
             setWalletPath([route])
