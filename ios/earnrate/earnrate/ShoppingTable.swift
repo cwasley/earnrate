@@ -1,0 +1,101 @@
+import Foundation
+
+// One Lock Screen pick, as the engine's shoppingTable made it: what the
+// trip may show (store, card, one rule or limit) and the ids it was checked
+// against. Lives in memory only: never in a file, the wallet, its iCloud
+// copy or the activity.
+nonisolated struct ShoppingRow: Codable, Hashable {
+    struct Keys: Codable, Hashable {
+        let day: String
+        let merchantId: String
+        let cardId: String
+        let ruleId: String?
+        let creditId: String?
+        let capId: String?
+        let period: String?
+        let until: String?
+    }
+
+    let store: String
+    let name: String
+    let art: CardArt
+    let line: String
+    let limit: String?
+    let keys: Keys
+}
+
+// The picks for one trip on one day, made when the trip starts with the
+// phone unlocked. An arrival finds its row by the watched place's id, or by
+// the named store (the engine's shoppingStore) a place found later is.
+// A row is only good on the day and for the trip generation it was made
+// for; anything else finds nothing rather than an old card.
+nonisolated struct ShoppingTable: Equatable {
+    private struct Rows: Decodable {
+        struct Place: Decodable {
+            let id: String
+            let merchantId: String
+        }
+
+        let day: String
+        let places: [Place]
+        let stores: [String: ShoppingRow]
+    }
+
+    let generation: Int
+    let day: String
+    private let places: [String: String]
+    private let stores: [String: ShoppingRow]
+
+    init?(_ json: Data, generation: Int) {
+        guard let rows = try? JSONDecoder().decode(Rows.self, from: json) else { return nil }
+        self.generation = generation
+        day = rows.day
+        var places: [String: String] = [:]
+        for place in rows.places where rows.stores[place.merchantId] != nil {
+            places[place.id] = place.merchantId
+        }
+        self.places = places
+        stores = rows.stores.filter { $0.value.keys.day == rows.day && $0.value.keys.merchantId == $0.key }
+    }
+
+    var isEmpty: Bool { stores.isEmpty }
+
+    func row(place: String, on day: String, generation: Int) -> ShoppingRow? {
+        places[place].flatMap { row(store: $0, on: day, generation: generation) }
+    }
+
+    func row(store: String, on day: String, generation: Int) -> ShoppingRow? {
+        guard day == self.day, generation == self.generation else { return nil }
+        return stores[store]
+    }
+
+    // What shoppingTable is asked with. A place goes by its id, name and
+    // kind only: never where it is.
+    static func fields(
+        places: [(id: String, query: String, kind: String?, muted: Bool, exact: Bool)],
+        targets: String?,
+        log: String?,
+        day: String,
+        abroad: Bool
+    ) -> [String: Any] {
+        var fields: [String: Any] = [
+            "places": places.map { place in
+                [
+                    "id": place.id,
+                    "query": place.query,
+                    "kind": place.kind ?? NSNull(),
+                    "muted": place.muted,
+                    "exact": place.exact,
+                ] as [String: Any]
+            },
+            "today": day,
+            "abroad": abroad,
+        ]
+        for (key, json) in [("targets", targets), ("log", log)] {
+            if let json, let parsed = try? JSONSerialization.jsonObject(with: Data(json.utf8)) {
+                fields[key] = parsed
+            }
+        }
+        return fields
+    }
+}

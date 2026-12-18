@@ -10527,6 +10527,7 @@ export type NudgeStoreRow = {
   distance: string
   query: string
   kind: string | null
+  exact: boolean // Apple Maps' name for it is its store's own (exactPlace)
   place: number // which of the places passed it is
 }
 
@@ -10536,6 +10537,15 @@ export type NudgeStoreRow = {
 const NUDGE_STORE_PLACES = 3
 const NUDGE_KIND_PLACES = 8
 const NUDGE_STORES_MAX = 30
+
+// Whether Apple Maps' own name for a place is its store's name, not a part
+// of it the query stands for ("Whole Foods Market Pharmacy"), where the
+// store's rate may not hold.
+const exactPlace = (c: Catalog, place: MatchedPlace) =>
+  place.store &&
+  place.kind === null &&
+  place.resolved.merchantId !== null &&
+  namedExactly(c, place.name, place.resolved.merchantId)
 
 // A store you walk into: not an airline's office or a store bought only
 // online.
@@ -10575,6 +10585,7 @@ export function nudgeStores(request: { places: NearbyPlace[] }): {
       distance: distanceText(place.meters),
       query,
       kind,
+      exact: exactPlace(c, place),
       place: place.index,
     })
   }
@@ -10765,11 +10776,17 @@ function arrivalAt(
   today: string,
   country = 'US',
   cover: string | null = country === 'US' ? 'US' : null,
-): { arrival: Arrival | null; refused: boolean; quiet: string | null } {
+): {
+  arrival: Arrival | null
+  refused: boolean
+  quiet: string | null
+  coverage: boolean // it leads with a rental counter's coverage, or will
+} {
   const quiet = (why: string | null = null) => ({
     arrival: null,
     refused: false,
     quiet: why,
+    coverage: false,
   })
   if (resolved.source === 'none') return quiet()
   const rec = recommend(
@@ -10801,6 +10818,7 @@ function arrivalAt(
       ? null
       : counterArrival(c, rec, resolved, title, cover, country !== 'US')
   const rates = rental ?? byRates
+  const coverage = rental !== null
   const held =
     country === 'US'
       ? walletCreditsAt(
@@ -10821,7 +10839,7 @@ function arrivalAt(
     key === undefined ||
     key === null
   )
-    return rates
+    return { ...rates, coverage }
   const name = narrowName(c, held.cardId)
   const other = rates.arrival
   const otherCard = other?.card
@@ -10854,6 +10872,7 @@ function arrivalAt(
     },
     refused: rates.refused,
     quiet: null,
+    coverage,
   }
 }
 
@@ -11391,6 +11410,7 @@ export type NudgeWatchRow = {
   title: string
   query: string // what its answer opens with
   kind: string | null
+  exact: boolean // as NudgeStoreRow's
   nudges: (Arrival | null)[] // one for each of the targets' periods
 }
 
@@ -11461,6 +11481,7 @@ export function nudgeWatch(request: {
       title: store ? query : name,
       query,
       kind,
+      exact: exactPlace(c, place),
       nudges,
     })
   }
@@ -13815,6 +13836,8 @@ const engine = {
   bonusWidget: call(bonusWidget),
   watch: call(watch),
   lockPick: call(lockPick),
+  shoppingStore: call(shoppingStore),
+  shoppingTable: call(shoppingTable),
   brief: call(brief),
   places: () => JSON.stringify(places()),
   nearby: call(nearby),
@@ -13953,32 +13976,52 @@ function arrivalCandidate(
 // The pick a running shopping trip shows on the Lock Screen at one named
 // U.S. store, checked against the person's own answer there; nothing yet
 // shows it.
-export function lockPick(request: {
+type LockPickRequest = {
   query: string
   merchantId?: string | null // the store the phone matched, when it knows
   kind?: string | null
   kindFrom?: PhonePurchaseRequest['kindFrom']
-  wallet?: unknown
-  today?: string
-  abroad?: boolean
   creditSaid?: boolean
-}): LockPickResult {
+}
+
+export function lockPick(
+  request: LockPickRequest & {
+    wallet?: unknown
+    today?: string
+    abroad?: boolean
+  },
+): LockPickResult {
   const c = loaded()
   const today = request.today ?? localToday()
-  const parsed =
-    request.wallet == null ? null : WalletSchema.safeParse(request.wallet)
+  const wallet = lockWallet(c, request.wallet)
+  if (wallet === null) return { pick: null, withheld: 'wallet' }
+  if (request.abroad === true) return { pick: null, withheld: 'abroad' }
+  return lockPickIn(c, wallet, today, request)
+}
+
+// A readable wallet with cards, without checkout labels: a pick names the
+// card's product.
+function lockWallet(c: Catalog, raw: unknown): Wallet | null {
+  const parsed = raw == null ? null : WalletSchema.safeParse(raw)
   const own = parsed?.success ? parsed.data : null
   if (
     own === null ||
     own.cards.length === 0 ||
     walletProblems(own, c).length > 0
   )
-    return { pick: null, withheld: 'wallet' }
-  if (request.abroad === true) return { pick: null, withheld: 'abroad' }
-  const wallet = {
+    return null
+  return {
     ...own,
     cards: own.cards.map(({ checkout_label: _label, ...held }) => held),
   }
+}
+
+function lockPickIn(
+  c: Catalog,
+  wallet: Wallet,
+  today: string,
+  request: LockPickRequest,
+): LockPickResult {
   const prepared = preparePhonePurchase(
     c,
     {
@@ -14016,6 +14059,91 @@ export function lockPick(request: {
     ...(request.creditSaid === undefined
       ? {}
       : { creditSaid: request.creditSaid }),
+  })
+}
+
+// ---------------------------------------------------------------------------
+// Lock Screen session table
+
+import { findMerchant } from '../../src/merchants/resolve.ts'
+import {
+  saidCredits,
+  shoppingTableFor,
+  targetStores,
+  type ShoppingTable,
+} from './lock-pick.ts'
+
+// The store a watched place's name is, exactly, or null: no wallet, so it
+// works while the phone is locked. A place known by its kind is no store.
+const namedStore = (c: Catalog, query: string): string | null => {
+  const id = resolvePlace(c, query.trim(), null).merchantId
+  return id !== null && namedExactly(c, query, id) ? id : null
+}
+
+export function shoppingStore(request: {
+  query: string
+  kind?: string | null
+}): { merchantId: string | null } {
+  return {
+    merchantId:
+      request.kind == null ? namedStore(loaded(), request.query) : null,
+  }
+}
+
+// Each pick a trip can show today, made at its start from the unlocked
+// wallet: a store has one only where its nudge would say something now, by
+// the same card and credit. Never where the nudge is about a rental
+// counter's coverage, or a card the store turns away.
+export function shoppingTable(request: {
+  places?: unknown // { id, query, kind?, muted?, exact? }[]
+  targets?: unknown // NudgeTargets as the app saved them
+  log?: unknown // NudgeLog
+  wallet?: unknown
+  today?: string
+  abroad?: boolean
+}): ShoppingTable<CardArt> {
+  const c = loaded()
+  const today = request.today ?? localToday()
+  const wallet = lockWallet(c, request.wallet)
+  if (wallet === null || request.abroad === true)
+    return { day: today, places: [], stores: {} }
+  const everyday = everydayCard(c, wallet, today)
+  const said = saidCredits(request.log, today)
+  return shoppingTableFor({
+    day: today,
+    places: request.places,
+    stores: targetStores(request.targets, today),
+    named: (query) => namedStore(c, query),
+    row: (id) => {
+      const name = findMerchant(c, id)?.name
+      if (name === undefined) return null
+      const resolved = resolvePlace(c, name, null)
+      if (resolved.merchantId !== id) return null
+      const { arrival, refused, coverage } = arrivalAt(
+        c,
+        wallet,
+        everyday,
+        name,
+        withCallerCategory(resolved, null, c),
+        today,
+      )
+      if (arrival === null || refused || coverage) return null
+      const credit = arrival.credit?.key ?? null
+      const { pick } = lockPickIn(c, wallet, today, {
+        query: name,
+        merchantId: id,
+        creditSaid: credit !== null && said.has(credit),
+      })
+      if (pick === null) return null
+      const { creditId, cardId, period } = pick.keys
+      if (
+        (creditId === null ? null : `${cardId}|${creditId}|${period ?? ''}`) !==
+        credit
+      )
+        return null
+      const { keys, store, line, limit } = pick
+      return { store, name: pick.name, art: artOf(cardId), line, limit, keys }
+    },
   })
 }
 

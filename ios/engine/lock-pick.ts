@@ -236,3 +236,107 @@ export function lockPickFor(input: {
     },
   })
 }
+
+// ---------------------------------------------------------------------------
+// The session table: every pick a shopping trip could show, worked out when
+// the trip starts, while the phone is unlocked and the wallet can be read.
+// An arrival comes while it's locked, so the trip looks the store up here:
+// by the watched place's id, or by the named store a place found later is.
+// It lives in the app's memory only, for the day it was made.
+
+export type ShoppingRow<Art> = {
+  store: string
+  name: string
+  art: Art
+  line: string
+  limit: string | null
+  keys: LockPick['keys']
+}
+
+export type ShoppingTable<Art> = {
+  day: string // the only day its rows hold
+  // Each watched place that's a named store with a pick, and which store.
+  places: { id: string; merchantId: string }[]
+  // The picks, one per named store, by merchant id.
+  stores: Record<string, ShoppingRow<Art>>
+}
+
+const record = (v: unknown): Record<string, unknown> | null =>
+  typeof v === 'object' && v !== null && !Array.isArray(v)
+    ? (v as Record<string, unknown>)
+    : null
+
+// The stores automatic nudges watch by name today, from the targets the app
+// saved: only those with something to say. Targets from any earlier app
+// read; anything else gives none.
+export function targetStores(targets: unknown, day: string): string[] {
+  const periods = record(targets)?.periods
+  if (!Array.isArray(periods)) return []
+  const period = periods
+    .map(record)
+    .find(
+      (p) =>
+        typeof p?.from === 'string' &&
+        typeof p.until === 'string' &&
+        p.from <= day &&
+        day <= p.until,
+    )
+  const stores = record(period?.stores)
+  if (!stores) return []
+  return Object.entries(stores)
+    .filter(([, nudge]) => record(nudge) !== null)
+    .map(([id]) => id)
+}
+
+// The credits the nudge log says were said and whose period hasn't ended,
+// by the arrival's credit key.
+export function saidCredits(log: unknown, day: string): Set<string> {
+  const credits = record(record(log)?.credits)
+  return new Set(
+    Object.entries(credits ?? {})
+      .filter(([, until]) => typeof until === 'string' && until >= day)
+      .map(([key]) => key),
+  )
+}
+
+// The table for `day`: each watched place whose name is exactly a store
+// earnrate knows, and each store automatic nudges watch by name. A place
+// known only by its kind, muted, or not `exact` (Apple Maps named a part of
+// the store, or the app saved it before it kept that) has no row: a kind is
+// a guess, and a part's rate may differ. Each store is worked out once,
+// however many places are it.
+export function shoppingTableFor<Art>(input: {
+  day: string
+  places: unknown
+  stores: string[]
+  named: (query: string) => string | null
+  row: (merchantId: string) => ShoppingRow<Art> | null
+}): ShoppingTable<Art> {
+  const rows = new Map<string, ShoppingRow<Art> | null>()
+  const rowFor = (id: string) => {
+    if (!rows.has(id)) rows.set(id, input.row(id))
+    return rows.get(id) ?? null
+  }
+  const places: ShoppingTable<Art>['places'] = []
+  for (const p of Array.isArray(input.places) ? input.places : []) {
+    const place = record(p)
+    const { id, query, kind, muted, exact } = place ?? {}
+    if (
+      typeof id !== 'string' ||
+      typeof query !== 'string' ||
+      (kind !== undefined && kind !== null) ||
+      muted === true ||
+      exact !== true ||
+      places.some((known) => known.id === id)
+    )
+      continue
+    const merchantId = input.named(query)
+    if (merchantId !== null && rowFor(merchantId))
+      places.push({ id, merchantId })
+  }
+  for (const id of input.stores) rowFor(id)
+  const stores: Record<string, ShoppingRow<Art>> = {}
+  for (const [id, row] of [...rows].sort(([a], [b]) => a.localeCompare(b)))
+    if (row) stores[id] = row
+  return { day: input.day, places, stores }
+}

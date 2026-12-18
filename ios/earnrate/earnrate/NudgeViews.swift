@@ -464,7 +464,7 @@ struct AddStoresView: View {
             let watched = spot.flatMap { nudges.watched(query: row.query, kind: row.kind, near: $0) } != nil
             Button {
                 guard let spot, !watched else { return }
-                full = !nudges.add(spot, query: row.query, kind: row.kind, max: text.max)
+                full = !nudges.add(spot, query: row.query, kind: row.kind, exact: row.exact, max: text.max)
             } label: {
                 HStack(spacing: 12) {
                     VStack(alignment: .leading, spacing: 3) {
