@@ -2109,7 +2109,8 @@ function preparedAnswer(
         c,
         prepared.paid,
         rec.ranked.flatMap((r) =>
-          r.credit && r.credit.dollars !== 0
+          r.credit &&
+          (r.credit.dollars ?? (r.credit.enrolled ? r.credit.left : 0) ?? 0) > 0
             ? [{ cardId: r.cardId, creditId: r.credit.id }]
             : [],
         ),

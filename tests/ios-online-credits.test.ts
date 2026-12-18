@@ -197,3 +197,23 @@ test('a saved purchase keeps whether it was paid at a counter, and older rows st
     /func bookManual\([\s\S]*?fields\["counter"\] = row\.counter[\s\S]*?raw\("recordPurchase", fields/,
   )
 })
+
+test('a plain store name says it assumed online only while the credit has some left', () => {
+  const spent = recordPurchase({
+    wallet,
+    cardId: EXECUTIVE,
+    query: 'avis.com',
+    amount: 120,
+    today: TODAY,
+  })
+  if (!spent.ok) throw new Error(spent.error)
+  const usedUp = answer({ wallet: spent.wallet, today: TODAY, query: 'Avis' })
+  expect(usedUp.assumes).not.toContain(ONLINE_ASSUMED)
+  expect(
+    answer({ wallet: spent.wallet, today: TODAY, query: 'Avis 80' }).assumes,
+  ).not.toContain(ONLINE_ASSUMED)
+  for (const query of ['Avis', 'Avis 80'])
+    expect(answer({ wallet, today: TODAY, query }).assumes).toContain(
+      ONLINE_ASSUMED,
+    )
+})
