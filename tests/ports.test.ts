@@ -93,6 +93,16 @@ describe('port by port', () => {
     expect(run(null, ['cococay']).everyPort).toBeNull()
   })
 
+  test('a cruise-account stop counts no foreign fee', () => {
+    const plan = run(
+      wallet(['citi-double-cash', 'chase-sapphire-preferred']),
+      ['cococay'],
+    )
+    expect(plan.stops[0]?.card).toBeNull()
+    expect(plan.allCharge).toEqual([])
+    expect(plan.keepForHome).toEqual([])
+  })
+
   test('at most one tip a stop, and none where the dollar is local', () => {
     const plan = run(
       null,

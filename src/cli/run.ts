@@ -324,7 +324,7 @@ export async function runStore(argv: string[], io: Io): Promise<number> {
 
   const catalog = await loadCatalog()
   let country = options.country
-  let onAccount: string | null = null
+  let onAccount: { port: string; note: string } | null = null
   if (options.port !== null) {
     const port = findPort(catalog, options.port)
     if (port === null) {
@@ -335,10 +335,20 @@ export async function runStore(argv: string[], io: Io): Promise<number> {
     }
     country = port.country
     if (port.paid_on === 'cruise-account')
-      onAccount = PORT_TEXT.onAccount(port.name)
+      onAccount = { port: port.id, note: PORT_TEXT.onAccount(port.name) }
   }
   const loaded = await cardsToUse(catalog, walletPath(io.env), io, options)
   if (loaded === null) return RUNTIME_ERROR
+  // The cruise line settles the account on a card later, on terms earnrate
+  // doesn't have: no card is ranked for the stop itself.
+  if (onAccount !== null) {
+    io.stdout(
+      options.json
+        ? `${JSON.stringify({ ...onAccount, paidOn: 'cruise-account' }, null, 2)}\n`
+        : `${onAccount.note}\n`,
+    )
+    return 0
+  }
   const numbered = namedWithNumber(catalog, options.typed)
   const purchase: Purchase = {
     merchant: numbered ? options.typed : options.merchant,
@@ -364,7 +374,7 @@ export async function runStore(argv: string[], io: Io): Promise<number> {
     options.category,
     catalog,
   )
-  const notices: string[] = onAccount === null ? [] : [onAccount]
+  const notices: string[] = []
   if (llmOn && merchant.source === 'none') {
     const opened = await openLlmSession({
       env: io.env,
@@ -443,18 +453,11 @@ export async function runStore(argv: string[], io: Io): Promise<number> {
   const wallet = options.valuation
     ? withValuationProfile(loaded, options.valuation)
     : loaded
-  const answer = recommend(catalog, wallet, purchase, merchant, {
+  const rec = recommend(catalog, wallet, purchase, merchant, {
     today: io.today,
     savedValues: savedValueIds(loaded.valuations, options.valuation),
     travelSites: true,
   })
-  const rec =
-    onAccount !== null && answer.decision?.confidence === 'high'
-      ? {
-          ...answer,
-          decision: { ...answer.decision, confidence: 'medium' as const },
-        }
-      : answer
 
   const costco = costcoTravelLines(
     catalog,

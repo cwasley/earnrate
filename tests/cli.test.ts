@@ -993,11 +993,27 @@ describe('cruises', () => {
     expect(stdout).toContain(
       `Perfect Day at CocoCay, the Bahamas\n  Bahamian dollar · same as US$1\n  ${PORT_TEXT.cruiseAccount}\n\n`,
     )
-    const answer = await cli(['shore excursion', '--port', 'cococay'])
-    expect(answer.stdout + answer.stderr).toContain(
-      PORT_TEXT.onAccount('Perfect Day at CocoCay'),
+  })
+
+  test('--port at a cruise-account stop ranks no card', async () => {
+    const answer = await cli([
+      'shore excursion',
+      '100',
+      '--port',
+      'cococay',
+      '--cards',
+      'citi-double-cash,chase-sapphire-preferred',
+    ])
+    expect(answer.code).toBe(0)
+    expect(answer.stdout).toBe(
+      `${PORT_TEXT.onAccount('Perfect Day at CocoCay')}\n`,
     )
-    expect(answer.stdout).toContain('This is a likely answer, not a sure one.')
+    const json = await cli(['shore excursion', '--port', 'cococay', '--json'])
+    expect(JSON.parse(json.stdout)).toEqual({
+      port: 'cococay',
+      note: PORT_TEXT.onAccount('Perfect Day at CocoCay'),
+      paidOn: 'cruise-account',
+    })
   })
 
   test("ports names a later stop's own assumptions", async () => {
