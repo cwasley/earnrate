@@ -17,7 +17,7 @@ struct ShoppingActivity: Widget {
         } dynamicIsland: { context in
             DynamicIsland {
                 DynamicIslandExpandedRegion(.bottom) {
-                    ShoppingFaceReader(context: context) { ShoppingLockView(face: $0, island: true) }
+                    ShoppingFaceReader(context: context) { ShoppingLockView(face: $0, island: true, height: ShoppingLockView.islandHeight) }
                 }
             } compactLeading: {
                 Image(systemName: "bag.fill")

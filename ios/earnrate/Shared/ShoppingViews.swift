@@ -73,6 +73,10 @@ struct ShoppingLockView: View {
     // The system gives a Lock Screen Live Activity at most 160 points.
     static let lockPadding: CGFloat = 16
     static let lockHeight: CGFloat = 160 - 2 * lockPadding
+    // The expanded Island is at most 160 points tall too (Apple's HIG:
+    // 84 to 160), and its bottom region sits under the camera's 37-point
+    // row and above a margin.
+    static let islandHeight: CGFloat = 160 - 37 - lockPadding
 
     var body: some View {
         Group {

@@ -514,7 +514,7 @@ private struct ShoppingMock: View {
                 }
             }
             ForEach([ShoppingFixture.waiting, .credit], id: \.self) { fixture in
-                ShoppingLockView(face: fixture.face(deadline: deadline), island: true)
+                ShoppingLockView(face: fixture.face(deadline: deadline), island: true, height: ShoppingLockView.islandHeight)
                     .padding(.horizontal, 20)
                     .padding(.vertical, 16)
                     .frame(maxHeight: 160)

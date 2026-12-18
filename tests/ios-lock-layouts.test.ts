@@ -188,6 +188,23 @@ describe('what the layouts may show', () => {
       expect(call[0]).toContain('sensitive: true')
   })
 
+  test('the expanded Island gives way within its own height budget', async () => {
+    const views = await swift('Shared/ShoppingViews.swift')
+    expect(views).toMatch(
+      /static let islandHeight: CGFloat = 160 - 37 - lockPadding/,
+    )
+    const activity = await swift('earnrateWidgets/ShoppingActivity.swift')
+    const island = declaration(activity, 'dynamicIsland: { context in')
+    expect(island).toContain(
+      'ShoppingLockView(face: $0, island: true, height: ShoppingLockView.islandHeight)',
+    )
+    expect(island).not.toMatch(/ShoppingLockView\(face: \$0, island: true\)/)
+    const app = await swift('earnrate/EarnrateApp.swift')
+    expect(declaration(app, 'private struct ShoppingMock')).toContain(
+      'island: true, height: ShoppingLockView.islandHeight)',
+    )
+  })
+
   test('the words are short, plain and shared with the settings', async () => {
     const views = await swift('Shared/ShoppingViews.swift')
     const words = declaration(views, 'enum ShoppingWords')
