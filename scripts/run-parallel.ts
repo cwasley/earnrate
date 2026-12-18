@@ -26,7 +26,10 @@ export async function runParallel(
         new Promise<void>((resolve) => {
           const started = Date.now()
           const output: Buffer[] = []
-          const child = spawn(step.bin, step.args, { cwd, env })
+          const child = spawn(process.execPath, [step.bin, ...step.args], {
+            cwd,
+            env,
+          })
           children.add(child)
           child.stdout.on('data', (chunk: Buffer) => output.push(chunk))
           child.stderr.on('data', (chunk: Buffer) => output.push(chunk))

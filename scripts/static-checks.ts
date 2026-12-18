@@ -1,4 +1,4 @@
-import { mkdirSync } from 'node:fs'
+import { mkdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { runParallel, type Step } from './run-parallel.ts'
@@ -6,8 +6,18 @@ import { runParallel, type Step } from './run-parallel.ts'
 export const ROOT = fileURLToPath(new URL('..', import.meta.url))
 // Per checkout, never under node_modules: worktrees share that through a link.
 export const CACHE = path.join(ROOT, '.check-fast')
-export const bin = (name: string) =>
-  path.join(ROOT, 'node_modules', '.bin', name)
+// A package's JavaScript entry point, run with process.execPath: the
+// extensionless .bin shims don't launch on native Windows.
+export const bin = (pkg: string, name = pkg) => {
+  const dir = path.join(ROOT, 'node_modules', pkg)
+  const manifest = JSON.parse(
+    readFileSync(path.join(dir, 'package.json'), 'utf8'),
+  ) as { bin: string | Record<string, string> }
+  const entry =
+    typeof manifest.bin === 'string' ? manifest.bin : manifest.bin[name]
+  if (entry === undefined) throw new Error(`${pkg} has no ${name} bin`)
+  return path.join(dir, entry)
+}
 
 const TSC_PROJECTS = ['.', 'site', 'remote', 'monitor', 'pass']
 const tsBuildInfo = (project: string) =>
@@ -16,7 +26,7 @@ const tsBuildInfo = (project: string) =>
 export const tscSteps = (): Step[] =>
   TSC_PROJECTS.map((project) => ({
     name: `tsc -p ${project}`,
-    bin: bin('tsc'),
+    bin: bin('typescript', 'tsc'),
     args: [
       '-p',
       project,

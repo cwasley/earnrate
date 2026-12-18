@@ -39,7 +39,10 @@ const failed: string[] = []
 function step(name: string, bin: string, args: string[]) {
   console.log(`\n▶ ${name}`)
   const started = Date.now()
-  const { status } = spawnSync(bin, args, { cwd: ROOT, stdio: 'inherit' })
+  const { status } = spawnSync(process.execPath, [bin, ...args], {
+    cwd: ROOT,
+    stdio: 'inherit',
+  })
   console.log(
     `  ${name}: ${status === 0 ? 'ok' : 'FAILED'} in ${String(Math.round((Date.now() - started) / 100) / 10)}s`,
   )
