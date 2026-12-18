@@ -58,10 +58,10 @@ test('keeping and forgetting a partner never touch My wallet or its iCloud copy'
   expect(swift('WalletCopy.swift')).not.toMatch(/PartnerStore|partner\./)
 })
 
-test('Friend for a guest, Partner once kept, and Forget to clear', () => {
+test('Their cards for a guest, Partner once kept, and Forget to clear', () => {
   const text = whoPaysScreen()
   expect(text.sides).toMatchObject({
-    guest: 'Friend’s cards',
+    guest: 'Their cards',
     saved: 'Partner’s cards',
   })
   expect(text.partner).toMatchObject({

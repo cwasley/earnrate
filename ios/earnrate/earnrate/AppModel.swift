@@ -562,7 +562,7 @@ struct BillRequest: Equatable {
     // `who-pays:<plans|share|code|details|keep|friend|same|empty|invalid|partner|link|bad-link>[:<purchase>[:<amount>[:<friend's name>]]]`.
     // `plans` is the sheet as Plans opens it; `share` starts on sharing
     // (`code` with the code shown, `details` with Partner's cards open);
-    // `keep` opens Keep's review;
+    // `keep` asks to replace a kept partner, the name filling Keep's field;
     // `empty` is the sheet with nobody's cards yet; `link` previews a link's
     // two cards and `bad-link` one that can't be read.
     private func openWhoPays(_ detail: String?) {
@@ -1684,18 +1684,16 @@ struct BillRequest: Equatable {
 
     // MARK: Who pays?
 
-    @ObservationIgnored private var whoPaysText: (names: [String?], text: WhoPaysScreenText)?
+    @ObservationIgnored private var whoPaysText: (name: String?, text: WhoPaysScreenText)?
 
-    // The sheet's words, with the kept partner's name and the sheet's
-    // friend's where they were given.
-    func whoPaysScreen(friend: String? = nil) async throws -> WhoPaysScreenText {
-        let names = [partner.name, friend]
-        if let whoPaysText, whoPaysText.names == names { return whoPaysText.text }
+    // The sheet's words, with the kept partner's name where it was given.
+    func whoPaysScreen() async throws -> WhoPaysScreenText {
+        let name = partner.name
+        if let whoPaysText, whoPaysText.name == name { return whoPaysText.text }
         var fields: [String: Any] = [:]
-        if let name = partner.name { fields["partner"] = name }
-        if let friend { fields["friend"] = friend }
+        if let name { fields["partner"] = name }
         let text: WhoPaysScreenText = try await request("whoPaysScreen", fields)
-        whoPaysText = (names, text)
+        whoPaysText = (name, text)
         return text
     }
 
@@ -1770,7 +1768,7 @@ struct BillRequest: Equatable {
         return true
     }
 
-    // Plans' Who pays?: the kept partner's comparison, or sharing.
+    // Plans' Who pays?: the kept partner's comparison, or an empty one.
     func openWhoPays() {
         incoming = .whoPays(.opening(partner: partner.cards))
     }
@@ -1792,7 +1790,7 @@ struct BillRequest: Equatable {
         ]
         if let amount { fields["amount"] = amount }
         if let local = guest.localCards { fields["localCards"] = local }
-        if let name = guest.role == .saved ? partner.name : guest.name { fields["name"] = name }
+        if guest.role == .saved, let name = partner.name { fields["name"] = name }
         return try await request("whoPays", fields, wallet: guest.localCards == nil)
     }
 

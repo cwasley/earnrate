@@ -694,17 +694,16 @@ struct WhoPaysGuest: Equatable {
     let id = UUID()
     var cards: [String]
     var role: Role = .guest
-    // A friend's name, for this sheet only: never saved or sent.
+    // Starts Keep's name field; kept only with Keep, never sent.
     var name: String? = nil
     var localCards: [String]? = nil
     var query: String? = nil
     var amount: Double? = nil
     // A link's fragment, checked and shown before its cards are used.
     var fragment: String? = nil
-    // Opened from Plans: starts on sharing this phone's cards.
+    // Debug fixtures: starts on sharing this phone's cards, with the code
+    // already shown, Keep's replace ask open, or Partner's cards open.
     var share = false
-    // Debug fixtures: the code already shown, Keep's review open, or
-    // Partner's cards open.
     var showCode = false
     var review = false
     var details = false
@@ -717,10 +716,10 @@ struct WhoPaysGuest: Equatable {
         return current
     }
 
-    // Plans' Who pays?: the comparison with the kept partner, or sharing
-    // this phone's cards when no one is kept or the list can't be used.
+    // Plans' Who pays?: the comparison with the kept partner, or with no one
+    // yet when no one is kept or the list can't be used.
     static func opening(partner: [String]?) -> Self {
-        guard let partner, !partner.isEmpty else { return WhoPaysGuest(cards: [], share: true) }
+        guard let partner, !partner.isEmpty else { return WhoPaysGuest(cards: []) }
         return WhoPaysGuest(cards: partner, role: .saved)
     }
 
