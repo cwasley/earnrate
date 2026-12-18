@@ -277,6 +277,11 @@ struct DollarField: View {
     // The ForEach row it sits in, if any: a List scrolls to such a row only
     // by the ForEach's id, never to an .id() inside it.
     var row: String? = nil
+    // Saves on each keystroke, for a form whose own button submits it.
+    var live = false
+    // Set while the typed text isn't a figure, which saves nothing, so a form
+    // can refuse it instead of submitting the last figure that was.
+    var unreadable: Binding<Bool>? = nil
     let onSave: (Double?) -> Void
 
     @State private var text = ""
@@ -333,7 +338,13 @@ struct DollarField: View {
         .toolbar(focused ? .hidden : .automatic, for: .tabBar)
         .onAppear { text = Self.format(value) }
         .onDisappear(perform: save)
-        .onChange(of: text) { if focused { edited = true } }
+        .onChange(of: text) {
+            let typed = text.replacingOccurrences(of: "$", with: "").trimmingCharacters(in: .whitespaces)
+            unreadable?.wrappedValue = focused && !typed.isEmpty && Self.number(typed) == nil
+            guard focused else { return }
+            edited = true
+            if live { save() }
+        }
         .onChange(of: value) { if !focused { text = Self.format(value) } }
         .onChange(of: refused) { if !focused { text = Self.format(value) } }
         .id(fieldId)
@@ -354,13 +365,18 @@ struct DollarField: View {
     private func save() {
         guard edited else { return }
         edited = false
+        if let next = Self.typed(text, over: value) { onSave(next) }
+    }
+
+    // What the typed text saves over the value: nothing for text that isn't
+    // a figure, or for the same figure to the cent (focusing the field drops
+    // its grouping, which counts as an edit).
+    static func typed(_ text: String, over value: Double?, locale: Locale = .current) -> Double?? {
         let cleaned = text.replacingOccurrences(of: "$", with: "").trimmingCharacters(in: .whitespaces)
-        let next = Self.number(cleaned)
-        if !cleaned.isEmpty && next == nil { return }
-        // Focusing the field drops its grouping, which counts as an edit;
-        // the same figure to the cent isn't saved again.
+        let next = number(cleaned, locale: locale)
+        if !cleaned.isEmpty && next == nil { return nil }
         let same = next.map { n in value.map { abs($0 - n) < 0.005 } ?? false } ?? (value == nil)
-        if !same { onSave(next) }
+        return same ? nil : .some(next)
     }
 
     // "2,634.20" while it's only shown; typing sees "2634.20", or "2634,20"
@@ -373,9 +389,8 @@ struct DollarField: View {
 
     static func editable(_ value: Double?, locale: Locale = .current) -> String {
         guard let value, value > 0 else { return "" }
-        return value.rounded() == value
-            ? String(Int(value))
-            : value.formatted(.number.locale(locale).grouping(.never).precision(.fractionLength(2)))
+        let cents = value.rounded() == value ? 0 : 2
+        return value.formatted(.number.locale(locale).grouping(.never).precision(.fractionLength(cents)))
     }
 
     static func number(_ text: String, locale: Locale = .current) -> Double? {

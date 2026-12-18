@@ -24,6 +24,9 @@ enum DayOneStoreChecks {
         precondition(DayOneOfferView.plain(12.5, locale: comma) == "12,50" && DayOneOfferView.plain(75000, locale: comma) == "75000", "a reward shown in the wrong format")
         precondition(DollarField.number("12,50", locale: comma) == 12.5 && DollarField.number("2634.20", locale: point) == 2634.2, "a spending field misread its decimal separator")
         precondition(DollarField.editable(2634.2, locale: comma) == "2634,20" && DollarField.editable(0, locale: comma) == "", "a spending field typed in the wrong format")
+        precondition(DollarField.typed("3000", over: 1000, locale: point) == .some(3000) && DollarField.typed("", over: 1000, locale: point) == .some(nil), "a typed spending figure wasn't sent")
+        precondition(DollarField.typed("1,000.00", over: 1000, locale: point) == nil && DollarField.typed("12a", over: 1000, locale: point) == nil, "an unchanged or unreadable figure was sent")
+        precondition(DollarField.editable(1e20, locale: point) == "100000000000000000000" && !DollarField.editable(.infinity, locale: point).isEmpty, "a saved amount past Int's range")
 
         let draft = OfferDraft(opened: "2026-07-01", unit: .points, reward: 60_000, spend: 6000, by: "2026-10-01", spent: 0)
         let same = DayOneOfferView.pick("2026-07-01", opened: true, draft: draft, offerBy: "2026-10-01", fillBy: false)
@@ -32,6 +35,7 @@ enum DayOneStoreChecks {
         precondition(moved.draft.opened == "2026-08-01" && moved.fillBy, "a new opening day kept the offer's old spend-by day")
         let own = DayOneOfferView.pick("2026-12-01", opened: false, draft: moved.draft, offerBy: "2026-10-01", fillBy: true)
         precondition(own.draft.by == "2026-12-01" && !own.fillBy, "a spend-by day picked by hand would be replaced")
+        precondition(DayOneOfferView.filled(moved.draft, offerBy: "2026-11-01").by == "2026-11-01" && DayOneOfferView.filled(moved.draft, offerBy: nil) == moved.draft, "a new opening day's spend-by day wasn't taken")
 
         precondition(AddCardsFlow.batch(["amex-gold"], held: ["citi-double-cash", "amex-gold", "chase-freedom-unlimited"], before: ["citi-double-cash"])
             == ["amex-gold", "chase-freedom-unlimited"], "a card still saving at Done was left out of the batch")
@@ -106,6 +110,10 @@ enum DayOneStoreChecks {
         precondition(!offer.scenarios.isEmpty && offer.plan != nil, "no plan from an opening day")
         precondition(editor.offerBy != nil && editor.offerBy == editor.draft.by, "no spend-by day from the opening day")
         precondition(DayOneBonusView.picksOpened(offer), "an untracked card can't pick its opening day")
+        var earlier = editor.draft
+        earlier.opened = "2026-12-10"
+        let reworked: DayOneOffer = try await call(engine, "dayOneOffer", ["wallet": wallet, "id": "amex-gold", "today": today, "draft": earlier.fields])
+        precondition(reworked.editor?.offerBy != nil && reworked.editor?.offerBy != editor.offerBy, "a new opening day kept the old spend-by day")
         let tracking: [String: Any] = ["version": 1, "cards": [["id": "amex-gold", "added": today, "bonus": ["opened": "2026-12-01", "spent": 100]]]]
         let tracked: DayOneOffer = try await call(engine, "dayOneOffer", ["wallet": tracking, "id": "amex-gold", "today": today, "opened": today])
         precondition(tracked.saved == nil && !DayOneBonusView.picksOpened(tracked), "a tracked bonus offered an opening day that changes nothing")

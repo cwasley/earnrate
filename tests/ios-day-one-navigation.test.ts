@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { beforeAll, describe, expect, test } from 'vitest'
 import { loadCatalog } from '../src/data/load.ts'
+import { DAY_ONE_OFFER } from '../ios/engine/day-one.ts'
 import { cardPage, dayOneInvitation, useCatalog } from '../ios/engine/entry.ts'
 
 const catalog = await loadCatalog()
@@ -86,6 +87,35 @@ describe('the welcome bonus screens', () => {
     expect(editor).toContain('if refused.confirm')
     expect(editor).toContain('save(moveDeadline: true)')
     expect(editor).toContain('savedBonus: start.savedBonus')
+  })
+
+  test("spending the editor can't read is refused, not saved as its last figure", () => {
+    const editor = swift('DayOneOfferView.swift')
+    expect(editor).toContain('unreadable: $spendUnreadable')
+    expect(editor).toContain('unreadable: $spentUnreadable')
+    expect(editor).toContain('if spendUnreadable { submit.spend = nil }')
+    expect(editor).toContain(
+      `if spentUnreadable { return fail("${DAY_ONE_OFFER.badSpent}") }`,
+    )
+  })
+
+  test("a spend-by day worked out for an earlier opening day isn't taken", () => {
+    const editor = swift('DayOneOfferView.swift')
+    expect(editor.match(/, for: asked\)/g)).toHaveLength(2)
+    expect(editor).toContain(
+      'guard draft.opened == asked.opened else { return false }',
+    )
+    const save = editor.slice(editor.indexOf('private func save('))
+    expect(save).toContain('for: asked) else { return }')
+  })
+
+  test('spending typed while Save waits for a spend-by day is read after the wait', () => {
+    const editor = swift('DayOneOfferView.swift')
+    const save = editor.slice(editor.indexOf('private func save('))
+    const wait = save.indexOf('try await model.dayOneOffer(')
+    expect(wait).toBeGreaterThan(0)
+    expect(save.indexOf('if spentUnreadable {')).toBeGreaterThan(wait)
+    expect(save.indexOf('if spendUnreadable {')).toBeGreaterThan(wait)
   })
 
   test('working the editor out again never writes', () => {

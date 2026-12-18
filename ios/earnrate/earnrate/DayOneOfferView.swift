@@ -19,6 +19,8 @@ struct DayOneOfferView: View {
     @State private var picking: Field?
     // A new opening day moves a spend-by day that followed the offer's window.
     @State private var fillBy = false
+    @State private var spendUnreadable = false
+    @State private var spentUnreadable = false
     @AccessibilityFocusState private var failureFocused: Bool
 
     private enum Field: String, Identifiable {
@@ -63,9 +65,9 @@ struct DayOneOfferView: View {
                             .fixedSize()
                             .accessibilityLabel(unitLabel)
                     }
-                    DollarField(label: start.labels.spend, value: draft.spend) { draft.spend = $0 }
+                    DollarField(label: start.labels.spend, value: draft.spend, live: true, unreadable: $spendUnreadable) { draft.spend = $0 }
                     dayRow(start.labels.by, draft.by, .by)
-                    DollarField(label: start.labels.spent, value: draft.spent) { draft.spent = $0 ?? 0 }
+                    DollarField(label: start.labels.spent, value: draft.spent, live: true, unreadable: $spentUnreadable) { draft.spent = $0 ?? 0 }
                 } header: {
                     if let card = shown?.card {
                         Text(card.shortName).foregroundStyle(Color.inkSecondary)
@@ -162,20 +164,42 @@ struct DayOneOfferView: View {
     private func rework() async {
         try? await Task.sleep(for: .milliseconds(250))
         guard !Task.isCancelled else { return }
-        if let next = try? await model.dayOneOffer(id, preview: false, draft: draft), !Task.isCancelled {
-            shown = next
-            if fillBy {
-                fillBy = false
-                if let by = next.editor?.offerBy { draft.by = by }
-            }
+        let asked = draft
+        if let next = try? await model.dayOneOffer(id, preview: false, draft: asked), !Task.isCancelled {
+            _ = take(next, for: asked)
         }
+    }
+
+    // False when the opening day changed while the engine worked: its
+    // spend-by day is for the old one.
+    private func take(_ next: DayOneOffer, for asked: OfferDraft) -> Bool {
+        guard draft.opened == asked.opened else { return false }
+        shown = next
+        if fillBy {
+            fillBy = false
+            draft = Self.filled(draft, offerBy: next.editor?.offerBy)
+        }
+        return true
     }
 
     private func save(moveDeadline: Bool) async {
         saving = true
         defer { saving = false }
         draft.reward = Self.number(rewardText)
-        guard let refused = await model.dayOneOfferSave(id, draft: draft, savedBonus: start.savedBonus, moveDeadline: moveDeadline) else {
+        if fillBy {
+            let asked = draft
+            do {
+                guard take(try await model.dayOneOffer(id, preview: false, draft: asked), for: asked) else { return }
+            } catch {
+                return fail(error.localizedDescription)
+            }
+        }
+        // Same words as the engine's `DAY_ONE_OFFER.badSpent`.
+        if spentUnreadable { return fail("Spent so far must be $0 or more.") }
+        var submit = draft
+        // Refused by the engine as no spending entered, like the reward.
+        if spendUnreadable { submit.spend = nil }
+        guard let refused = await model.dayOneOfferSave(id, draft: submit, savedBonus: start.savedBonus, moveDeadline: moveDeadline) else {
             done()
             dismiss()
             return
@@ -183,10 +207,14 @@ struct DayOneOfferView: View {
         if refused.confirm {
             moving = refused.error
         } else {
-            failure = refused.error
-            failureFocused = true
-            UIAccessibility.post(notification: .announcement, argument: refused.error)
+            fail(refused.error)
         }
+    }
+
+    private func fail(_ error: String) {
+        failure = error
+        failureFocused = true
+        UIAccessibility.post(notification: .announcement, argument: error)
     }
 
     static func latestDay(spendBy: Bool) -> Date? { spendBy ? nil : .now }
@@ -203,6 +231,13 @@ struct DayOneOfferView: View {
         guard day != draft.opened else { return (draft, fillBy) }
         next.opened = day
         return (next, draft.by == nil || draft.by == offerBy)
+    }
+
+    // The spend-by day the engine worked out for a new opening day.
+    static func filled(_ draft: OfferDraft, offerBy: String?) -> OfferDraft {
+        var next = draft
+        if let offerBy { next.by = offerBy }
+        return next
     }
 
     // In the keyboard's locale: the decimal pad types "12,50" where the

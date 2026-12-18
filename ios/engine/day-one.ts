@@ -11,6 +11,7 @@ import {
   offerDeadline,
 } from '../../src/engine/bonus.ts'
 import { dayOne } from '../../src/engine/day-one.ts'
+import { noMinimumText } from '../../src/engine/offers.ts'
 import { bonusPlan } from '../../src/engine/day-one-bonus.ts'
 import { inEffect } from '../../src/engine/periods.ts'
 import type { Spending } from '../../src/engine/renewal.ts'
@@ -337,7 +338,7 @@ export function dayOneScreen<L>(
       : untracked
         ? {
             title: DAY_ONE.bonus,
-            line: `${rewardText(catalog, card, untracked, untracked.varies === true)} ${NO_MINIMUM}`,
+            line: `${rewardText(catalog, card, untracked, untracked.varies === true)} ${noMinimum(catalog, card.id, untracked)}`,
             done: false,
           }
         : null,
@@ -540,12 +541,17 @@ export const DAY_ONE_OFFER = {
   keepMet:
     "You've already reached this bonus's spending, so its terms stay as they are.",
   pointsOnCash: 'This card earns cash back, so enter the reward in dollars.',
-  noSpending: 'No minimum spend',
 }
 
 // A zero minimum can still need a purchase, which only the issuer's note
 // says, so never "no spending required".
 const NO_MINIMUM = 'with no minimum spend'
+
+const noMinimum = (
+  catalog: Catalog,
+  id: string,
+  offer: NonNullable<Card['welcome_offer']>,
+) => noMinimumText({ days: offerDays(catalog, id, offer) ?? null })
 
 const unitWord = (catalog: Catalog, card: Card) =>
   /miles$/i.test(currencyName(catalog, card.currency)) ? 'miles' : 'points'
@@ -937,7 +943,9 @@ export function dayOneOffer<L>(
           terms:
             offer.spend > 0
               ? `After ${money(offer.spend)} in ${windowWord(catalog, card.id, offer)}`
-              : DAY_ONE_OFFER.noSpending,
+              : capitalize(
+                  noMinimum(catalog, card.id, offer).replace(/^with /, ''),
+                ),
           varies:
             offer.varies || (offer.spend > 0 && !oneReward(card, offer))
               ? DAY_ONE_OFFER.varies

@@ -3569,6 +3569,57 @@ describe('answers say why where the pick is', () => {
     })
   })
 
+  test('correcting the opening day keeps the offer saved in My offer', () => {
+    const id = 'barclays-jetblue-plus'
+    const own = { by: '2027-03-01', spent: 0, points: 90_000, spend: 3000 }
+    const added = WalletSchema.parse(walletWith([id]))
+    const wallet = {
+      ...added,
+      cards: added.cards.map((c) => ({
+        ...c,
+        bonus: { opened: '2026-11-01', ...own },
+      })),
+    }
+    const fixed = WalletSchema.parse(
+      ok(
+        editCard({
+          wallet,
+          id,
+          edit: { opened: { date: '2026-11-02', tracking: true } },
+          today,
+        }),
+      ),
+    )
+    expect(fixed.cards[0]?.bonus).toEqual({ opened: '2026-11-02', ...own })
+  })
+
+  test('correcting the opening day keeps an imported reward entry would refuse', () => {
+    const id = 'amex-gold'
+    const imported = { spent: 0, spend: 6000, points: 60_000, dollars: 100.125 }
+    const added = WalletSchema.parse(walletWith([id]))
+    const wallet = {
+      ...added,
+      cards: added.cards.map((c) => ({
+        ...c,
+        bonus: { opened: '2026-11-01', ...imported },
+      })),
+    }
+    const fixed = WalletSchema.parse(
+      ok(
+        editCard({
+          wallet,
+          id,
+          edit: { opened: { date: '2026-11-02', tracking: true } },
+          today,
+        }),
+      ),
+    )
+    expect(fixed.cards[0]?.bonus).toMatchObject({
+      opened: '2026-11-02',
+      ...imported,
+    })
+  })
+
   test('a fee date set by hand over the account date clears back to it', () => {
     const id = 'chase-sapphire-preferred'
     const opened = ok(
