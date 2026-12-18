@@ -74,6 +74,10 @@ export type CardInput = {
     dollars?: number
     statementCredit?: boolean
     met?: string // YYYY-MM the spend was reached
+    // A corrected opening date: keep the reward, spending and deadline the
+    // wallet holds when the change is written, never a caller's copy. Only a
+    // deadline that followed the offer's window moves with the date.
+    keepTerms?: boolean
   } | null
   // YYYY-MM the welcome bonus posted, or 'none' when the card never paid
   // one; null forgets it.
@@ -441,12 +445,27 @@ export function cardFields(
     // The terms are saved with the bonus, so a later change to the published
     // offer, or a wallet exported and imported again, keeps the user's own.
     const offer = card.welcome_offer
-    const before = held?.bonus?.opened === b.opened ? held.bonus : undefined
+    const kept = input.bonus?.keepTerms === true ? held?.bonus : undefined
+    if (
+      input.bonus?.keepTerms === true &&
+      (b.spend !== undefined ||
+        b.by !== undefined ||
+        b.points !== undefined ||
+        b.dollars !== undefined ||
+        input.bonus.statementCredit !== undefined)
+    )
+      problems.push('Keeping the saved terms takes no new ones.')
+    const before =
+      kept ?? (held?.bonus?.opened === b.opened ? held.bonus : undefined)
+    const offerBy =
+      kept !== undefined &&
+      kept.opened !== b.opened &&
+      kept.by === offerDeadline(catalog, card, kept.opened)
     const spent = b.spent ?? held?.bonus?.spent ?? 0
     const spend = b.spend ?? before?.spend ?? offer?.spend
     const by =
       b.by ??
-      before?.by ??
+      (offerBy ? undefined : before?.by) ??
       (validOpening ? offerDeadline(catalog, card, b.opened) : undefined)
     const override = b.points !== undefined || b.dollars !== undefined
     const savedReward =
@@ -468,12 +487,8 @@ export function cardFields(
       problems.push('Give the welcome reward in points or dollars, not both.')
     if (b.points !== undefined && card.currency === 'cash')
       problems.push('Give the welcome reward for a cash back card in dollars.')
-    // A reward already saved is sent again when its date is corrected; an
-    // older wallet may hold one outside today's entry limits.
-    const kept = held?.bonus
     if (
       b.points !== undefined &&
-      b.points !== kept?.points &&
       !WelcomePointsInput.safeParse(b.points).success
     )
       problems.push(
@@ -481,7 +496,6 @@ export function cardFields(
       )
     if (
       b.dollars !== undefined &&
-      b.dollars !== kept?.dollars &&
       !WelcomeDollarsInput.safeParse(b.dollars).success
     )
       problems.push(

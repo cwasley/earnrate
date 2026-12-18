@@ -178,7 +178,7 @@ import {
   walletCreditsAt,
   type CreditChoice,
 } from '../../src/engine/credits.ts'
-import { bonusStatus, offerDeadline } from '../../src/engine/bonus.ts'
+import { bonusStatus } from '../../src/engine/bonus.ts'
 import {
   activationGroup,
   categoryMatches,
@@ -5091,7 +5091,6 @@ function cardInputFor(
       tracking: edit.opened.tracking,
       introRates: cardInfo(c, card, null, today).introRates.length > 0,
       unsaved: '',
-      offerBy: h.bonus && offerDeadline(c, card, h.bonus.opened),
     })
   if ('spent' in edit)
     return spentChange(h, edit.spent.opened ?? '', String(edit.spent.dollars))

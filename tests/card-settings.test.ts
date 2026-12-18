@@ -64,7 +64,7 @@ describe("a card's welcome bonus settings", () => {
       introRates: false,
       unsaved: '',
     })
-    expect(change).toEqual({ bonus: { opened: date } })
+    expect(change).toEqual({ bonus: { opened: date, keepTerms: true } })
     const after = updateInWallet(
       catalog,
       server,
@@ -100,7 +100,6 @@ describe("a card's welcome bonus settings", () => {
         tracking: true,
         introRates: false,
         unsaved: '',
-        offerBy: window,
       })
       const moved = updateInWallet(catalog, wallet, { id, ...change }, TODAY)
       if (!moved.ok) throw new Error(moved.error)
@@ -112,31 +111,108 @@ describe("a card's welcome bonus settings", () => {
     }
   })
 
-  test("correcting the date keeps an older wallet's reward past today's limits", () => {
-    const legacy = { spent: 400, spend: 3000, dollars: 100.125 }
-    const wallet = goldWith({ opened, ...legacy })
-    const date = daysAgo(19)
+  const correct = (wallet: Wallet, date: string) => {
     const change = openedChange(held(wallet), date, {
       tracking: true,
       introRates: false,
       unsaved: '',
     })
-    const moved = updateInWallet(
+    return updateInWallet(
       catalog,
       wallet,
-      { id: 'amex-gold', ...change },
+      { id: held(wallet).id, ...change },
       TODAY,
     )
+  }
+
+  test("correcting the date keeps an older wallet's reward past today's limits", () => {
+    const legacy = { spent: 400, spend: 3000, dollars: 100.125 }
+    const date = daysAgo(19)
+    const moved = correct(goldWith({ opened, ...legacy }), date)
     if (!moved.ok) throw new Error(moved.error)
     expect(held(moved.wallet).bonus).toMatchObject({ opened: date, ...legacy })
+  })
 
+  test('correcting the date keeps an imported reward entry would refuse', () => {
+    const cash = catalog.cards.find(
+      (c) => c.currency === 'cash' && (c.welcome_offer?.spend ?? 0) > 0,
+    )
+    if (!cash) throw new Error('no cash back card with an offer')
+    const date = daysAgo(19)
+    for (const [id, imported] of [
+      ['amex-gold', { spent: 0, spend: 6000, points: 60_000, dollars: 50 }],
+      [cash.id, { spent: 0, spend: 500, points: 20_000 }],
+    ] as const) {
+      const added = addToWallet(catalog, null, { id }, TODAY)
+      if (!added.ok) throw new Error(added.error)
+      const wallet = {
+        ...added.wallet,
+        cards: [{ ...held(added.wallet), bonus: { opened, ...imported } }],
+      }
+      const moved = correct(wallet, date)
+      if (!moved.ok) throw new Error(moved.error)
+      expect(held(moved.wallet).bonus).toMatchObject({
+        opened: date,
+        ...imported,
+      })
+    }
+  })
+
+  test('a newly entered reward past the limits is still refused', () => {
     const entered = updateInWallet(
       catalog,
       goldWith({ opened, spent: 400, spend: 3000, dollars: 100 }),
-      { id: 'amex-gold', bonus: { opened: date, dollars: 100.125 } },
+      { id: 'amex-gold', bonus: { opened: daysAgo(19), dollars: 100.125 } },
       TODAY,
     )
-    expect(entered.ok).toBe(false)
+    expect(entered).toMatchObject({ ok: false, error: /whole cents/ })
+  })
+
+  test('keeping the saved terms takes no new ones', () => {
+    const sent = updateInWallet(
+      catalog,
+      goldWith({ opened, spent: 400, spend: 3000, points: 90_000 }),
+      {
+        id: 'amex-gold',
+        bonus: { opened: daysAgo(19), keepTerms: true, points: 70_000 },
+      },
+      TODAY,
+    )
+    expect(sent).toMatchObject({ ok: false, error: /no new ones/ })
+  })
+
+  test('a new date alone still takes the published offer', () => {
+    const id = 'barclays-jetblue-plus'
+    const card = catalog.cards.find((c) => c.id === id)
+    const offer = card?.welcome_offer
+    if (!card || !offer) throw new Error(id)
+    const added = addToWallet(catalog, null, { id }, TODAY)
+    if (!added.ok) throw new Error(added.error)
+    const date = daysAgo(19)
+    const wallet = {
+      ...added.wallet,
+      cards: [
+        {
+          ...held(added.wallet),
+          bonus: { opened, spent: 400, points: 90_000, spend: 3000 },
+        },
+      ],
+    }
+    const moved = updateInWallet(
+      catalog,
+      wallet,
+      { id, bonus: { opened: date } },
+      TODAY,
+    )
+    if (!moved.ok) throw new Error(moved.error)
+    expect(held(moved.wallet).bonus).toEqual({
+      opened: date,
+      spent: 400,
+      spend: offer.spend,
+      by: offerDeadline(catalog, card, date),
+      ...(offer.points === undefined ? {} : { points: offer.points }),
+      ...(offer.dollars === undefined ? {} : { dollars: offer.dollars }),
+    })
   })
 
   test("a card with a first-year rate sets its date and its bonus's together", () => {
@@ -147,7 +223,7 @@ describe("a card's welcome bonus settings", () => {
         introRates: true,
         unsaved: '',
       }),
-    ).toEqual({ opened: date, bonus: { opened: date } })
+    ).toEqual({ opened: date, bonus: { opened: date, keepTerms: true } })
     expect(
       openedChange({ ...held(stale), opened }, '', {
         tracking: true,
