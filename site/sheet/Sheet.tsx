@@ -12,6 +12,7 @@ import { track } from '../app/track.ts'
 import {
   RAN_OUT,
   ranOut,
+  SENT_NOTICE,
   sentSheet,
   sheetPart,
   type SheetLink,
@@ -123,14 +124,13 @@ function Sent({ link }: { link: SheetLink }) {
         <p class="small muted">
           Sent {nearDate(link.made, today)}. Nothing here is saved.
         </p>
+        <p class="small muted">{SENT_NOTICE}</p>
         <details class="small sheet-holds">
-          <summary>What the link holds</summary>
+          <summary>How the link works</summary>
           <p class="muted">
-            Their cards by product, their category picks and activations, and
-            any memberships or point values that change the sheet: no card
-            numbers or spending. It's all in the address after the #, which
-            browsers don't send to a server, and the sheet is worked out in your
-            browser. Opening it doesn't read or change anything saved here.{' '}
+            It's all in the address after the #, which browsers don't send to a
+            server, and the sheet is worked out in your browser. Opening it
+            doesn't read or change anything saved here.{' '}
             <a href="/privacy#sheet-links">More on sheet links</a>.
           </p>
         </details>

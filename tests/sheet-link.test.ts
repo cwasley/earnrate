@@ -8,7 +8,9 @@ import {
   decodeSheet,
   encodeSheet,
   ranOut,
+  SEND_NOTICE,
   sendable,
+  SENT_NOTICE,
   sheetPart,
 } from '../site/sheet/link.ts'
 import { rowReturnText } from '../site/app/return-text.ts'
@@ -118,6 +120,36 @@ describe('a sent cheat sheet', () => {
           ? ['activated', 'cap_usage', 'chosen', 'id']
           : ['activated', 'cap_usage', 'id'],
       )
+  })
+
+  test('says before sending, and on the sheet it opens, who sees it and only what the link holds', () => {
+    const { made, wallet } = open(COUPLE)
+    expect(made).toBe(TODAY)
+    expect(Object.keys(wallet).sort()).toEqual([
+      'cards',
+      'memberships',
+      'valuations',
+    ])
+    expect(wallet.memberships.length).toBeGreaterThan(0)
+    expect(Object.keys(wallet.valuations).length).toBeGreaterThan(0)
+    expect(wallet.cards.some((c) => c.activated.length > 0)).toBe(true)
+    expect(wallet.cards.some((c) => c.chosen)).toBe(true)
+    expect(encodeSheet(catalog, COUPLE, TODAY).split('/')).toHaveLength(5)
+    for (const notice of [SEND_NOTICE, SENT_NOTICE]) {
+      expect(notice).toMatch(/^Anyone with (the|this) link sees /)
+      expect(notice).toContain('cards and picks. No card numbers or spending.')
+    }
+    const parts = readFileSync(
+      path.join(ROOT, 'site/app/CheatSheetParts.tsx'),
+      'utf8',
+    )
+    expect(parts.indexOf('{SEND_NOTICE}')).toBeGreaterThan(0)
+    expect(parts.indexOf('{SEND_NOTICE}')).toBeLessThan(
+      parts.indexOf("'Link copied."),
+    )
+    const page = readFileSync(path.join(ROOT, 'site/sheet/Sheet.tsx'), 'utf8')
+    expect(page.indexOf('{SENT_NOTICE}')).toBeGreaterThan(0)
+    expect(page.indexOf('{SENT_NOTICE}')).toBeLessThan(page.indexOf('<details'))
   })
 
   test("leaves out picks from an earlier period, and says when a link's picks have run out", () => {
