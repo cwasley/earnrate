@@ -11,10 +11,13 @@ struct NudgeExplainer: View {
     // After turning on: add the store the button was tapped on.
     let turnedOn: () -> Void
     @State private var asking = false
+    // Chosen here, before iOS asks for anything; saved only by turning on.
+    @State private var delivery = StoreNudges.shared.delivery ?? .notification
 
     var body: some View {
         let explainer = text.explainer
         let picked = (mode ?? StoreNudges.shared.mode) == .picked
+        let lock = NudgePreference.offered && delivery == .lockScreen
         VStack(spacing: 0) {
             ScrollView {
                 VStack(spacing: 22) {
@@ -25,16 +28,27 @@ struct NudgeExplainer: View {
                         .background(Color("AccentColor"), in: Circle())
                         .padding(.top, 44)
                         .accessibilityHidden(true)
-                    Text(explainer.title)
+                    Text(NudgePreference.offered ? ShoppingCopy.title : explainer.title)
                         .font(.largeTitle.bold())
                         .accessibilityAddTraits(.isHeader)
                     Text(explainer.lead)
                         .font(.title3)
                         .multilineTextAlignment(.center)
+                    if NudgePreference.offered {
+                        DeliveryChoice(delivery: $delivery)
+                            .disabled(asking)
+                    }
                     VStack(alignment: .leading, spacing: 18) {
                         Point(symbol: "creditcard", text: explainer.quiet, more: explainer.quietMore)
-                        Point(symbol: "lock.iphone", text: picked ? explainer.pickedPrivacy : explainer.privacy)
-                        Point(symbol: "location.fill", text: explainer.always)
+                        if lock {
+                            Point(symbol: "bag", text: ShoppingCopy.lockHow)
+                            Point(symbol: "lock.iphone", text: ShoppingCopy.lockVisible)
+                            Point(symbol: "map", text: picked ? explainer.pickedPrivacy : explainer.privacy)
+                            Point(symbol: "location.fill", text: ShoppingCopy.lockNeeds)
+                        } else {
+                            Point(symbol: "lock.iphone", text: picked ? explainer.pickedPrivacy : explainer.privacy)
+                            Point(symbol: "location.fill", text: explainer.always)
+                        }
                     }
                     .plate(cornerRadius: 22)
                 }
@@ -48,7 +62,7 @@ struct NudgeExplainer: View {
                 Button {
                     asking = true
                     Task {
-                        await StoreNudges.shared.turnOn(mode: mode)
+                        await StoreNudges.shared.turnOn(mode: mode, delivery: NudgePreference.offered ? delivery : nil)
                         turnedOn()
                         dismiss()
                     }
@@ -175,8 +189,16 @@ struct StoreNudgesSection: View {
     // down when the form redraws, which turning nudges on makes it do.
     @Binding var explaining: Bool
 
+    static let anchor = "store-alerts"
+
+    // Lock Screen needs no notifications; its own controls say what's missing.
+    private var lock: Bool {
+        NudgePreference.offered && StoreNudges.shared.delivery == .lockScreen
+    }
+
     private var blocked: Bool {
-        StoreNudges.shared.access != .always || StoreNudges.shared.notificationsDenied
+        let nudges = StoreNudges.shared
+        return nudges.access != .always || (lock ? nudges.activitiesOff : nudges.notificationsDenied)
     }
 
     // What stops nudges, once location has been asked: one line, one button.
@@ -194,8 +216,10 @@ struct StoreNudgesSection: View {
     var body: some View {
         let nudges = StoreNudges.shared
         let auto = nudges.mode == .auto
+        let offered = NudgePreference.offered
+        let lock = lock
         Section {
-            SwiftUI.Toggle(text.toggle, isOn: Binding(get: { nudges.on }, set: { on in
+            SwiftUI.Toggle(offered ? ShoppingCopy.watchStores : text.toggle, isOn: Binding(get: { nudges.on }, set: { on in
                 if on {
                     explaining = true
                 } else {
@@ -203,7 +227,8 @@ struct StoreNudgesSection: View {
                 }
             }))
             .disabled(!nudges.on && !model.hasCards)
-            if !model.hasCards {
+            // With Lock Screen on, the trip's controls say it.
+            if !model.hasCards, !(lock && nudges.on) {
                 Text(text.needsCards)
                     .foregroundStyle(Color.inkSecondary)
             }
@@ -212,12 +237,19 @@ struct StoreNudgesSection: View {
                     Text(text.modes.auto).tag(StoreNudges.Mode.auto)
                     Text(text.modes.picked).tag(StoreNudges.Mode.picked)
                 }
+                if offered {
+                    DeliveryChoice(delivery: Binding(get: { nudges.delivery ?? .notification }, set: { next in
+                        Task { await nudges.setDelivery(next) }
+                    }))
+                }
                 if auto, !blocked, let targets = nudges.targets {
                     Text(targets.watching ?? text.nothing)
                         .font(.subheadline)
                         .foregroundStyle(Color.inkSecondary)
                 }
-                if nudges.access == .unasked {
+                if lock {
+                    TripControls(text: text, place: .settings)
+                } else if nudges.access == .unasked {
                     Problem(text: text.denied.unasked, button: text.denied.ask) {
                         Task { await nudges.askLocation() }
                     }
@@ -230,8 +262,17 @@ struct StoreNudgesSection: View {
                 }
             }
         } header: {
-            Text(text.title).foregroundStyle(Color.inkSecondary)
+            Text(offered ? ShoppingCopy.title : text.title).foregroundStyle(Color.inkSecondary)
+        } footer: {
+            if offered, nudges.on {
+                if lock {
+                    TripFooter(place: .settings, running: ShoppingSession.shared.running, auto: auto)
+                } else {
+                    Text(ShoppingCopy.notificationDetail).foregroundStyle(Color.inkSecondary)
+                }
+            }
         }
+        .id(Self.anchor)
         if nudges.on {
             if auto, !blocked, let targets = nudges.targets, !targets.empty {
                 Section {
@@ -332,7 +373,7 @@ struct StoreNudgesSection: View {
         }
     }
 
-    private struct Problem: View {
+    fileprivate struct Problem: View {
         let text: String
         let button: String
         let action: () -> Void
@@ -494,5 +535,226 @@ struct AddStoresView: View {
             .accessibilityValue(watched ? text.near.added : "")
             .sensoryFeedback(.success, trigger: watched) { _, now in now }
         }
+    }
+}
+
+// What the trip's controls show for Lock Screen with store alerts on: the
+// trip, or the one thing that stands before starting one. A trip that's
+// running can always be ended, whatever else changed since.
+enum TripPanel: Equatable {
+    case hidden
+    case running(until: Date, waiting: Bool)
+    case needsCards
+    case needsStores
+    case askLocation
+    case needsAlways
+    case needsActivities
+    case ready(failed: Bool)
+
+    static func of(
+        offered: Bool, on: Bool, delivery: StoreDelivery?, deadline: Date?, waiting: Bool, hasCards: Bool,
+        picked: Bool, watchable: Bool, access: StoreNudges.Access, activitiesOff: Bool, failed: Bool
+    ) -> TripPanel {
+        guard offered, on, delivery == .lockScreen else { return .hidden }
+        if let deadline { return .running(until: deadline, waiting: waiting) }
+        if !hasCards { return .needsCards }
+        if picked, !watchable { return .needsStores }
+        switch access {
+        case .unasked: return .askLocation
+        case .whileUsing, .denied: return .needsAlways
+        case .always: break
+        }
+        if activitiesOff { return .needsActivities }
+        return .ready(failed: failed)
+    }
+
+    #if DEBUG
+    // `-EarnrateOpen settings:lock`, `settings:lock-trip` and
+    // `here:lock-trip`, with Lock Screen chosen by launch arguments: the
+    // simulator has no Always or trip to show.
+    static func screenshot(_ detail: String?, now: Date = .now) -> TripPanel? {
+        switch detail {
+        case "lock": .ready(failed: false)
+        case "lock-trip": .running(until: now.addingTimeInterval(60 * 60), waiting: true)
+        default: nil
+        }
+    }
+    #endif
+}
+
+extension TripPanel {
+    @MainActor
+    static func current(hasCards: Bool, failed: Bool = false, detail: String? = nil) -> TripPanel {
+        let nudges = StoreNudges.shared
+        let session = ShoppingSession.shared
+        let panel = of(
+            offered: NudgePreference.offered, on: nudges.on, delivery: nudges.delivery,
+            deadline: session.trip?.deadline, waiting: session.stop == nil, hasCards: hasCards,
+            picked: nudges.mode == .picked, watchable: nudges.picked.contains { !$0.muted },
+            access: nudges.access, activitiesOff: nudges.activitiesOff, failed: failed
+        )
+        #if DEBUG
+        if panel != .hidden, let fixture = screenshot(detail) { return fixture }
+        #endif
+        return panel
+    }
+}
+
+// Notification or Lock Screen: two segments, or two rows with a check at
+// the accessibility sizes, where segments cut their words.
+struct DeliveryChoice: View {
+    @Binding var delivery: StoreDelivery
+    @Environment(\.dynamicTypeSize) private var size
+
+    var body: some View {
+        if size.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: 0) {
+                option(.notification, ShoppingCopy.notification)
+                option(.lockScreen, ShoppingCopy.lockScreen)
+            }
+        } else {
+            Picker(ShoppingCopy.title, selection: $delivery) {
+                Text(ShoppingCopy.notification).tag(StoreDelivery.notification)
+                Text(ShoppingCopy.lockScreen).tag(StoreDelivery.lockScreen)
+            }
+            .pickerStyle(.segmented)
+        }
+    }
+
+    private func option(_ value: StoreDelivery, _ title: String) -> some View {
+        Button {
+            delivery = value
+        } label: {
+            HStack {
+                Text(title).foregroundStyle(Color.primary)
+                Spacer(minLength: 8)
+                if delivery == value {
+                    Image(systemName: "checkmark")
+                        .foregroundStyle(.tint)
+                        .accessibilityHidden(true)
+                }
+            }
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(delivery == value ? .isSelected : [])
+    }
+}
+
+// Starting and ending a Lock Screen trip, as rows of a section, in Settings
+// and above the stores in Card for here.
+struct TripControls: View {
+    enum Place {
+        case settings
+        case here
+    }
+
+    @Environment(AppModel.self) private var model
+    @Environment(\.openURL) private var openURL
+    let text: NudgeText
+    let place: Place
+    @State private var failed = false
+
+    var body: some View {
+        let nudges = StoreNudges.shared
+        switch TripPanel.current(hasCards: model.hasCards, failed: failed, detail: model.screenshotDetail) {
+        case .hidden:
+            EmptyView()
+        case .running(let until, let waiting):
+            VStack(alignment: .leading, spacing: 2) {
+                Label(ShoppingCopy.until(until), systemImage: "lock")
+                    .font(.headline)
+                if waiting {
+                    Text(ShoppingCopy.waiting)
+                        .font(.subheadline)
+                        .foregroundStyle(Color.inkSecondary)
+                }
+            }
+            .accessibilityElement(children: .combine)
+            // Nothing wakes the app at the hour: the screen checks itself.
+            .task(id: until) {
+                try? await Task.sleep(for: .seconds(max(0, until.timeIntervalSinceNow)))
+                if !Task.isCancelled { ShoppingSession.shared.reconcile() }
+            }
+            Button(ShoppingCopy.end) { nudges.endTrip() }
+            #if DEBUG
+            // `-EarnrateWalkTimes YES`: the locked-phone walk's times since the start.
+            if UserDefaults.standard.bool(forKey: "EarnrateWalkTimes") {
+                let session = ShoppingSession.shared
+                Button("Mark checkout") { session.checkout() }
+                ForEach(session.times.indices, id: \.self) { index in
+                    Text(session.times[index]).font(.footnote.monospacedDigit())
+                }
+            }
+            #endif
+        case .needsCards:
+            Text(ShoppingCopy.needsCards)
+                .foregroundStyle(Color.inkSecondary)
+            if place == .here {
+                Button(ShoppingCopy.addCards) { model.addingCards = true }
+            }
+        case .needsStores:
+            Text(ShoppingCopy.needsStores)
+                .foregroundStyle(Color.inkSecondary)
+            // Settings has the same link right under, with the stores picked.
+            if place == .here {
+                NavigationLink(ShoppingCopy.addStores) { AddStoresView(text: text) }
+            }
+        case .askLocation:
+            StoreNudgesSection.Problem(text: text.denied.unasked, button: text.denied.ask) {
+                Task { await nudges.askLocation() }
+            }
+        case .needsAlways:
+            StoreNudgesSection.Problem(text: nudges.access == .whileUsing ? text.denied.whileUsing : text.denied.location, button: text.denied.open) {
+                openSettings()
+            }
+        case .needsActivities:
+            // Live Activities' switch is on the app's own page in Settings.
+            StoreNudgesSection.Problem(text: ShoppingCopy.activitiesOff, button: text.denied.open) {
+                openSettings()
+            }
+        case .ready(let didFail):
+            if didFail {
+                Text(ShoppingCopy.notStarted)
+                    .foregroundStyle(Color.caution)
+            }
+            Button {
+                start()
+            } label: {
+                Text(didFail ? ShoppingCopy.tryAgain : ShoppingCopy.start)
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(AccentButtonStyle())
+        }
+    }
+
+    // A tap in the app, never an arrival, starts a trip; a second tap finds
+    // the one running. What's missing shows in place of the button.
+    private func start() {
+        failed = StoreNudges.shared.startTrip() == .failed
+    }
+
+    private func openSettings() {
+        if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+    }
+}
+
+// Under the trip's controls: when alerts come, who can see them and what
+// goes to Apple Maps, before a trip starts and during one.
+struct TripFooter: View {
+    let place: TripControls.Place
+    let running: Bool
+    let auto: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            if !running {
+                Text(place == .settings ? ShoppingCopy.lockDetail : ShoppingCopy.between)
+            }
+            Text(ShoppingCopy.lockVisible)
+            Text(auto ? ShoppingCopy.autoMaps : ShoppingCopy.pickedMaps)
+        }
+        .foregroundStyle(Color.inkSecondary)
     }
 }
