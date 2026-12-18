@@ -1,0 +1,85 @@
+import SwiftUI
+
+// The list: Here while it's fresh, the everyday rows, then kinds of place
+// behind More picks. Each row opens its answer.
+struct EverydayView: View {
+    let screen: WatchScreen
+    let open: (WatchScreenView.Route) -> Void
+    @State private var more = false
+
+    var body: some View {
+        List {
+            if let here = screen.here {
+                Section("Here") { line(here) }
+            }
+            Section {
+                ForEach(screen.everyday) { line($0) }
+            }
+            if !screen.places.isEmpty {
+                if more {
+                    Section("In store") {
+                        ForEach(screen.places) { line($0) }
+                    }
+                } else {
+                    Button {
+                        more = true
+                    } label: {
+                        Label("More picks", systemImage: "chevron.down")
+                            .foregroundStyle(.tint)
+                    }
+                }
+            }
+        }
+        .navigationTitle("Everyday")
+    }
+
+    private func line(_ row: WatchScreen.Row) -> some View {
+        Button {
+            open(.answer(row.id))
+        } label: {
+            RowLine(row: row)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(row.spoken)
+        .accessibilityAddTraits(.isButton)
+    }
+}
+
+struct RowLine: View {
+    let row: WatchScreen.Row
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(row.label)
+                .font(.headline)
+                .privacySensitive(row.here)
+            if let pick = row.pick {
+                Group {
+                    Text(pick.name)
+                    Text(pick.rate)
+                        .foregroundStyle(.tint)
+                }
+                .font(.footnote)
+                .privacySensitive()
+                if let first = pick.conditions.first {
+                    Text(row.more > 0 ? "\(first) +\(row.more) more" : first)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .privacySensitive()
+                }
+            } else {
+                if let reason = row.reason {
+                    Text(reason)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+                if row.onPhone {
+                    Label(WatchScreen.checkPhone, systemImage: "iphone")
+                        .font(.footnote)
+                        .foregroundStyle(.tint)
+                }
+            }
+        }
+        .padding(.vertical, 2)
+    }
+}

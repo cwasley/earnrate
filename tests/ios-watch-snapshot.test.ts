@@ -297,6 +297,7 @@ test.skipIf(!swiftc)(
           path.join(swift, 'WatchShared/Snapshot.swift'),
           path.join(swift, 'WatchShared/SnapshotStore.swift'),
           path.join(swift, 'Watch/WatchFixtures.swift'),
+          path.join(swift, 'Watch/WatchScreen.swift'),
           path.join(dir, 'main.swift'),
         ],
         { timeout: 120_000 },

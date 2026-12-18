@@ -349,10 +349,17 @@ public final class UIApplication {
     public static let protectedDataDidBecomeAvailableNotification = Notification.Name("UIApplicationProtectedDataDidBecomeAvailable")
 }
 `,
-  WidgetKit: `public final class WidgetCenter: @unchecked Sendable {
+  WidgetKit: `import Foundation
+
+public final class WidgetCenter: @unchecked Sendable {
     public static let shared = WidgetCenter()
     public var reloads = 0
-    public func reloadAllTimelines() { reloads += 1 }
+    // Holds each reload until the test signals it.
+    public var hold: DispatchSemaphore?
+    public func reloadAllTimelines() {
+        hold?.wait()
+        reloads += 1
+    }
 }
 `,
 }
@@ -475,18 +482,26 @@ link = WatchLink()
 _ = link.hear(WatchRequest(pairing: pairing.current!))
 let picks = link.snapshot(today, catalog: "fixture", generation: link.generation, now: .now, zone: .current)!.data
 let reloads = WidgetCenter.shared.reloads
+let hold = DispatchSemaphore(value: 0)
+WidgetCenter.shared.hold = hold
 watch.hasContentPending = true
 let wake = Task { await receiver.settle() }
 Thread.detachNewThread {
     usleep(100_000)
     receiver.session(watch, didReceiveApplicationContext: [WatchSnapshot.key: picks])
     watch.hasContentPending = false
+    usleep(400_000)
+    hold.signal()
 }
 await wake.value
-line("wake", [SnapshotStore.readFace(SnapshotStore.shared()!.face).status.rawValue, "\\(WidgetCenter.shared.reloads > reloads)"])
+WidgetCenter.shared.hold = nil
+var shown = "none"
+if case .screen(let screen) = receiver.status { shown = screen.message == nil ? "picks" : "message" }
+line("wake", [SnapshotStore.readFace(SnapshotStore.shared()!.face).status.rawValue, "\\(WidgetCenter.shared.reloads > reloads)", shown])
 
 try Data("{".utf8).write(to: pairing.file)
 receiver.refresh()
+await settle()
 line("unpaired", [SnapshotStore.readFace(SnapshotStore.shared()!.face).status.rawValue, "\\(receiver.status)"])
 `
 
@@ -546,6 +561,7 @@ test.skipIf(!swiftc)(
           path.join(swift, 'earnrate/WatchSender.swift'),
           path.join(swift, 'Watch/WatchPairing.swift'),
           path.join(swift, 'Watch/WatchReceiver.swift'),
+          path.join(swift, 'Watch/WatchScreen.swift'),
           path.join(dir, 'fakes.swift'),
           path.join(dir, 'main.swift'),
         ],
@@ -574,8 +590,9 @@ test.skipIf(!swiftc)(
         // Show picks.
         'offline|forgotten|0|ask|paired|1|syncing',
         // A wake for WatchConnectivity lasts until what the session had is
-        // written and the complication reloaded.
-        'wake|picks|true',
+        // written, the complication reloaded and the app shown it, however
+        // long that takes after the session has handed it over.
+        'wake|picks|true|picks',
         // A Watch that lost its pairing file shows no picks, even with a
         // current snapshot left.
         'unpaired|open-phone|ask',

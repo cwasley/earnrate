@@ -1,0 +1,98 @@
+import Foundation
+
+// What the Watch app shows from its cached snapshot at one moment: the rows
+// while they're current, Here only while it's fresh, or the message that
+// takes their place.
+nonisolated struct WatchScreen: Equatable {
+    enum Message: Equatable {
+        case addCards, openPhone
+
+        var text: String {
+            self == .addCards ? "Add cards on iPhone" : "Open earnrate on iPhone"
+        }
+    }
+
+    struct Pick: Equatable {
+        let name: String
+        let rate: String
+        let conditions: [String]
+    }
+
+    struct Row: Equatable, Identifiable {
+        let id: String
+        let label: String
+        let pick: Pick?
+        // With no pick: the phone's reason, when it sent one.
+        let reason: String?
+        // With no pick: the answer needs the phone (a condition the Watch
+        // can't carry, or a store it isn't sure of).
+        let onPhone: Bool
+        let expires: Date?
+
+        var here: Bool { id == WatchScreen.hereId }
+
+        // The list shows one condition; the rest are a tap away.
+        var more: Int { max(0, (pick?.conditions.count ?? 0) - 1) }
+
+        // VoiceOver reads the card, what it's for and every condition together.
+        var spoken: String {
+            let parts = if let pick {
+                [label, "\(pick.name), \(pick.rate)"] + pick.conditions
+            } else {
+                [label] + [reason].compactMap { $0 } + (onPhone ? [WatchScreen.checkPhone] : [])
+            }
+            return parts.map { $0.hasSuffix(".") ? String($0.dropLast()) : $0 }.joined(separator: ". ")
+        }
+    }
+
+    static let hereId = "here"
+    static let checkPhone = "Check on iPhone"
+
+    let message: Message?
+    let here: Row?
+    let everyday: [Row]
+    let places: [Row]
+    let updated: Date
+    // When this changes with no new snapshot: Here expires, or the day's
+    // picks do.
+    let next: Date?
+
+    init(_ snapshot: WatchSnapshot, now: Date, zone: TimeZone = .current) {
+        updated = Date(timeIntervalSince1970: Double(snapshot.generated) / 1000)
+        guard let tables = snapshot.tables, tables.state != .empty, tables.state != .invalid,
+              snapshot.current(at: now, zone: zone)
+        else {
+            message = snapshot.tables?.state == .empty ? .addCards : .openPhone
+            here = nil
+            everyday = []
+            places = []
+            next = nil
+            return
+        }
+        message = nil
+        everyday = tables.everyday.map(Self.row)
+        places = tables.kinds.map(Self.row)
+        here = tables.here.flatMap { $0.fresh(at: now) ? Self.row($0) : nil }
+        next = [here?.expires, snapshot.until].compactMap { $0 }.min()
+    }
+
+    func row(_ id: String) -> Row? {
+        id == Self.hereId ? here : (everyday + places).first { $0.id == id }
+    }
+
+    private static func row(_ row: WatchRow) -> Row {
+        let pick: Pick? = if row.cardId != nil, let name = row.name, let rate = row.rate {
+            Pick(name: name, rate: rate, conditions: row.conditions)
+        } else {
+            nil
+        }
+        return Row(
+            id: row.id,
+            label: row.label,
+            pick: pick,
+            reason: pick == nil ? row.reason : nil,
+            onPhone: pick == nil && (row.open != nil || row.reason == nil),
+            expires: row.expires.map { Date(timeIntervalSince1970: Double($0) / 1000) }
+        )
+    }
+}

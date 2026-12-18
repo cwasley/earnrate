@@ -1,0 +1,203 @@
+import { execFileSync, spawnSync } from 'node:child_process'
+import { readFileSync } from 'node:fs'
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+import { expect, test } from 'vitest'
+import { ROOT } from './helpers.ts'
+
+const NOW = Date.parse('2026-12-06T18:00:00Z')
+const FIXTURES = ['empty', 'invalid', 'no-pick', 'nine', 'abroad', 'choice']
+const SWIFT = path.join(ROOT, 'ios/earnrate')
+const source = (file: string) =>
+  readFileSync(path.join(SWIFT, 'Watch', file), 'utf8')
+
+const swiftc =
+  process.platform === 'darwin' &&
+  spawnSync('xcrun', ['--find', 'swiftc']).status === 0
+
+// The engine's fixtures, cached on the Watch, as the app's screen works
+// them out at several moments.
+const HARNESS = `import Foundation
+
+let dir = URL(fileURLWithPath: CommandLine.arguments[1])
+let now = Date(timeIntervalSince1970: Double(CommandLine.arguments[2])! / 1000)
+let zone = TimeZone(identifier: WatchFixtures.zone)!
+
+func screen(_ name: String, at moment: Date = now, made: Date = now, in here: TimeZone = zone) throws -> WatchScreen {
+    let tables = try Data(contentsOf: dir.appending(path: name + ".json"))
+    let snapshot = try WatchSnapshot.decode(WatchFixtures.snapshot(tables, revision: 1, generated: made))
+    return WatchScreen(snapshot, now: moment, zone: here)
+}
+
+func line(_ name: String, _ steps: [String]) { print(([name] + steps).joined(separator: "|")) }
+
+func shape(_ s: WatchScreen) -> String {
+    if let message = s.message { return message.text }
+    let picks = (s.everyday + s.places).filter { $0.pick != nil }.count
+    return "\\(s.everyday.count) everyday, \\(s.places.count) places, \\(picks) picks, here \\(s.here?.label ?? "none")"
+}
+
+for name in ["empty", "invalid", "no-pick", "nine", "abroad", "choice"] {
+    line(name, [shape(try screen(name))])
+}
+
+let nine = try screen("nine")
+let next = nine.next.map { Int64($0.timeIntervalSince1970 * 1000) } ?? 0
+line("here", [
+    "\\(next)",
+    shape(try screen("nine", at: now.addingTimeInterval(4 * 60))),
+    "\\(try screen("nine", at: now.addingTimeInterval(4 * 60)).next.map { Int64($0.timeIntervalSince1970 * 1000) } ?? 0)",
+])
+line("expired", [
+    shape(try screen("nine", at: now.addingTimeInterval(25 * 60 * 60))),
+    shape(try screen("nine", in: TimeZone(identifier: "America/New_York")!)),
+    shape(try screen("empty", at: now.addingTimeInterval(25 * 60 * 60))),
+])
+
+let groceries = nine.row("category:grocery.supermarket")!
+let dining = nine.row("category:dining")!
+let costco = nine.row("merchant:costco")!
+let netflix = nine.row("merchant:netflix")!
+line("rows", [
+    groceries.spoken, "\\(groceries.more)",
+    dining.spoken, "\\(dining.onPhone)",
+    costco.spoken, "\\(costco.more)",
+    netflix.spoken,
+    nine.row("here")?.label ?? "none", "\\(nine.row("here")!.here)",
+    nine.row("kind:gas")?.label ?? "none",
+    nine.row("category:nothing")?.label ?? "none",
+])
+let none = try screen("no-pick").row("category:gas")!
+let unsure = try screen("choice").here!
+line("no-pick", [none.spoken, "\\(none.onPhone)", unsure.spoken, "\\(unsure.onPhone)"])
+
+var fixtures = [WatchFixtures.launchScreen(["watch", "-EarnrateWatch", "here"], now: now)?.here?.label ?? "none"]
+for arguments in [["watch", "-EarnrateWatch", "nope"], ["watch", "-EarnrateWatch"], ["watch"]] {
+    fixtures.append(WatchFixtures.launchScreen(arguments, now: now) == nil ? "nil" : "screen")
+}
+for case_ in WatchFixtures.Screen.allCases {
+    fixtures.append(case_.rawValue + " " + shape(WatchFixtures.screen(case_, now: now)))
+}
+line("fixtures", fixtures)
+`
+
+test.skipIf(!swiftc)(
+  "the Watch app's screen shows current rows, Here while fresh, and a message otherwise",
+  async () => {
+    const dir = await mkdtemp(path.join(tmpdir(), 'earnrate-watch-screen-'))
+    try {
+      await Promise.all([
+        writeFile(path.join(dir, 'main.swift'), HARNESS),
+        ...FIXTURES.map((name) =>
+          writeFile(
+            path.join(dir, `${name}.json`),
+            readFileSync(
+              path.join(ROOT, `tests/fixtures/watch/${name}.json`),
+              'utf8',
+            ),
+          ),
+        ),
+      ])
+      execFileSync(
+        'xcrun',
+        [
+          'swiftc',
+          '-swift-version',
+          '5',
+          '-D',
+          'DEBUG',
+          '-o',
+          path.join(dir, 'screen'),
+          path.join(SWIFT, 'WatchShared/Snapshot.swift'),
+          path.join(SWIFT, 'WatchShared/SnapshotStore.swift'),
+          path.join(SWIFT, 'Watch/WatchFixtures.swift'),
+          path.join(SWIFT, 'Watch/WatchScreen.swift'),
+          path.join(dir, 'main.swift'),
+        ],
+        { timeout: 120_000 },
+      )
+      const lines = execFileSync(path.join(dir, 'screen'), [dir, String(NOW)], {
+        encoding: 'utf8',
+      })
+        .trim()
+        .split('\n')
+      expect(lines).toEqual([
+        'empty|Add cards on iPhone',
+        'invalid|Open earnrate on iPhone',
+        'no-pick|11 everyday, 7 places, 0 picks, here none',
+        'nine|11 everyday, 7 places, 9 picks, here Whole Foods Market',
+        'abroad|1 everyday, 7 places, 3 picks, here none',
+        'choice|11 everyday, 7 places, 11 picks, here This place',
+        // Here goes at its own expiry; the rest stay until the day's end.
+        `here|${String(NOW + 4 * 60 * 1000)}|11 everyday, 7 places, 9 picks, here none|${String(Date.parse('2026-12-07T08:00:00Z'))}`,
+        // Expired or another zone: the phone has to send new picks. An
+        // empty wallet still says to add cards.
+        'expired|Open earnrate on iPhone|Open earnrate on iPhone|Add cards on iPhone',
+        [
+          'rows',
+          'Groceries. Amex Blue Cash Preferred, 6% cash back. U.S. purchases only. Up to $6,000 of spending a calendar year. Superstores, convenience stores, warehouse clubs and meal-kit delivery services are not supermarkets',
+          '2',
+          "Dining. Activate Freedom Flex's bonus by Dec 14 to earn 7% here. Check on iPhone",
+          'true',
+          'Costco. Chase Sapphire Preferred, 1x Chase Ultimate Rewards. Visa only in-store. Assumes an in-store purchase',
+          '1',
+          'Streaming (Netflix). Check on iPhone',
+          'Whole Foods Market',
+          'true',
+          'Gas station',
+          'none',
+        ].join('|'),
+        'no-pick|Gas. None of your cards earns rewards you can spend here|false|This place. Check on iPhone|true',
+        [
+          'fixtures',
+          'Whole Foods Market',
+          'nil',
+          'nil',
+          'nil',
+          'picks 6 everyday, 3 places, 7 picks, here none',
+          'here 6 everyday, 3 places, 7 picks, here Whole Foods Market',
+          'long 6 everyday, 3 places, 7 picks, here Whole Foods Market Columbus Circle',
+          'choice 6 everyday, 3 places, 7 picks, here This place',
+          'abroad 1 everyday, 3 places, 4 picks, here none',
+          'no-pick 6 everyday, 0 places, 0 picks, here none',
+          'empty Add cards on iPhone',
+          'invalid Open earnrate on iPhone',
+          'expired Open earnrate on iPhone',
+        ].join('|'),
+      ])
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  },
+  120_000,
+)
+
+test('the Watch screens keep picks private, spoken whole and one tap from their reasons', () => {
+  const app = source('WatchApp.swift')
+  const list = source('EverydayView.swift')
+  const answer = source('HereView.swift')
+  const explain = source('ExplanationView.swift')
+  const views = [app, list, answer, explain].join('\n')
+
+  // Card names and rates are hidden when the Watch is locked or dimmed.
+  for (const view of [list, answer, explain])
+    expect(view).toMatch(/Text\(pick\.name\)[\s\S]*?\.privacySensitive\(\)/)
+  // Each row and answer is read as one: card, what it's for, every condition.
+  expect(list).toMatch(/\.accessibilityLabel\(row\.spoken\)/)
+  expect(answer).toMatch(/\.accessibilityLabel\(row\.spoken\)/)
+  // Every condition shows on the answer; the list shows one and a count.
+  expect(answer).toMatch(/ForEach\(pick\.conditions/)
+  expect(list).toMatch(/row\.more > 0/)
+  // The explanation is its own button, only under a pick.
+  expect(answer).toMatch(
+    /if row\.pick != nil \{\s*Button\("How this is worked out"/,
+  )
+  // A tap rechecks the cached picks before opening a row.
+  expect(app).toMatch(
+    /guard \(recheck\(\) \?\? screen\)\.row\(route\.id\) != nil/,
+  )
+  // No card id on screen, and no text cut short at large sizes.
+  expect(views).not.toMatch(/cardId|lineLimit/)
+  expect(views).not.toMatch(/\u2212/)
+})
