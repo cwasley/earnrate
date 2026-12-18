@@ -210,6 +210,20 @@ revision -= 1
 steps.append(try send(s, tables, generation: 1, pairing: "new-pairing"))
 print((steps + [read(s), face(s)]).joined(separator: "|"))
 
+let nine = try JSONDecoder().decode(WatchTables.self, from: tables)
+let havana = TimeZone(identifier: "America/Havana")!
+func instant(_ text: String) -> Date { ISO8601DateFormatter().date(from: text)! }
+let dst = WatchSnapshot(
+    format: WatchSnapshot.format, pairing: "dst", generation: 1, revision: 1, catalog: "fixture",
+    generated: Int64(instant("2026-03-08T13:00:00Z").timeIntervalSince1970 * 1000), zone: havana.identifier,
+    tables: WatchTables(day: "2026-03-08", state: nine.state, abroad: nine.abroad, everyday: nine.everyday, kinds: nine.kinds, here: nine.here, bonuses: nine.bonuses)
+)
+print([
+    "\\(Int64(dst.until.timeIntervalSince1970 * 1000))",
+    "\\(dst.current(at: instant("2026-03-09T03:30:00Z"), zone: havana))",
+    "\\(dst.current(at: instant("2026-03-09T04:30:00Z"), zone: havana))",
+].joined(separator: "|"))
+
 let late = store("expiry")
 _ = try send(late, tables)
 print([
@@ -308,6 +322,7 @@ test.skipIf(!swiftc)(
           'snapshot cleared',
           'open-phone',
         ].join('|'),
+        `${Date.parse('2026-03-09T04:00:00Z')}|true|false`,
         `${nineFace}|open-phone`,
         'open-phone',
         expect.any(String),

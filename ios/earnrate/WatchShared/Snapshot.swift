@@ -60,7 +60,8 @@ nonisolated struct WatchSnapshot: Codable, Equatable {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = zone
         let day = calendar.date(from: DateComponents(year: start.year, month: start.month, day: start.day))
-        guard let end = day.flatMap({ calendar.date(byAdding: .day, value: 1, to: $0) }) else {
+        // Not a day added to `day`: where DST skips midnight, `day` is 1 a.m.
+        guard let end = day.flatMap({ calendar.dateInterval(of: .day, for: $0)?.end }) else {
             return made
         }
         return min(end, dayAfter)
