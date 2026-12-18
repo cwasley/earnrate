@@ -209,9 +209,11 @@ final class SystemShoppingActivities: ShoppingActivities {
 
     // Before the wallet, its usage or the card data change, and when a
     // purchase is queued: no store shows until a table made after it is in.
+    // A store shown goes back to waiting, so its place can be decided again.
     func invalidateTable() {
         tableGeneration += 1
         table = nil
+        retire()
     }
 
     var tableWanted: Bool { trip != nil && table == nil }

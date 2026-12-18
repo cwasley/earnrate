@@ -297,6 +297,16 @@ session.use(table(session.tableGeneration))
 session.forget(places: ["a"])
 line("renamed place kept its row", session.row(place: "a", on: day) != nil)
 line("renamed place's store kept", session.row(store: "costco", on: day) != nil)
+session.use(table(session.tableGeneration))
+clock.advance(30)
+let up = session.arriving(at: ["a"], on: clock.now)!
+_ = await session.show(up, row: session.row(place: "a", on: day))
+session.invalidateTable()
+await session.settled()
+line("invalidated stop kept", session.stop != nil)
+line("invalidated stop back to waiting", fake.sent.last == "waiting")
+clock.advance(5)
+line("invalidated place decided again", session.arriving(at: ["a"], on: clock.now) != nil)
 session.end()
 line("table outlived the trip", session.row(store: "costco", on: day) != nil)
 
@@ -459,6 +469,12 @@ describe.skipIf(!swiftc)('the app keeps the trip table current', () => {
   test('an arrival taken before a change is never shown', () => {
     expect(said('arrival from before a change shown')).toBe('false')
     expect(said('arrival from before a change sent')).toBe('false')
+  })
+
+  test('a change while a store shows sends the trip back to waiting', () => {
+    expect(said('invalidated stop kept')).toBe('false')
+    expect(said('invalidated stop back to waiting')).toBe('true')
+    expect(said('invalidated place decided again')).toBe('true')
   })
 
   test('the trip end erases the table', () => {
