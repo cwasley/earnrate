@@ -24,6 +24,8 @@ nonisolated struct WatchLink: Codable, Equatable {
     // A digest of the last snapshot the Watch was sent, so unchanged picks
     // aren't sent again.
     private(set) var sent: String?
+    // A clear the session refused, sent again at the next chance.
+    private(set) var clearing: Data?
 
     enum Heard: Equatable {
         case granted, again, refused
@@ -43,6 +45,7 @@ nonisolated struct WatchLink: Codable, Equatable {
         revision = max(revision, request.revision)
         if request.pairing == pairing { return .again }
         pairing = request.pairing
+        clearing = nil
         return .granted
     }
 
@@ -86,7 +89,12 @@ nonisolated struct WatchLink: Codable, Equatable {
         retired = Array((retired + [pairing]).suffix(Self.retiredKept))
         self.pairing = nil
         sent = nil
+        clearing = data
         return data
+    }
+
+    mutating func clearDelivered() {
+        clearing = nil
     }
 
     private mutating func envelope(pairing: String, tables: WatchTables?, catalog: String,

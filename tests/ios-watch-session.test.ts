@@ -393,6 +393,33 @@ await settle()
 steps += [paired(watchA), paired(watchB)]
 line("switch", steps)
 
+func last() -> String {
+    guard let data = phone.contexts.last?[WatchSnapshot.key] as? Data, let sent = try? WatchSnapshot.decode(data) else {
+        return "nothing"
+    }
+    return sent.pairing + (sent.tables == nil ? " cleared" : " picks")
+}
+phone.watchDirectoryURL = watchA
+phone.receivedApplicationContext = [:]
+phone.refuses = true
+sender.disconnect()
+steps = [paired(watchA), "\\(phone.contexts.count)"]
+phone.refuses = false
+sender.sessionWatchStateDidChange(phone)
+await settle()
+sender.sessionWatchStateDidChange(phone)
+await settle()
+steps += ["\\(phone.contexts.count)", last()]
+sender.session(phone, didReceiveMessage: WatchRequest(pairing: "c").message)
+await settle()
+phone.refuses = true
+sender.disconnect()
+phone.refuses = false
+sender.session(phone, didReceiveMessage: WatchRequest(pairing: "c").message)
+await settle()
+steps += [paired(watchA), "\\(phone.contexts.count)", last()]
+line("refused", steps)
+
 let watch = WCSession()
 WCSession.default = watch
 let receiver = WatchReceiver.shared
@@ -514,6 +541,9 @@ test.skipIf(!swiftc)(
         // An ask that arrives from one Watch just before the person switches
         // to another is dropped, not granted in the new Watch's folder.
         'switch|a|a|none|a|none',
+        // A clear the session refused is kept and sent once, at the next
+        // activation or ask from the cleared pairing.
+        'refused|none|0|1|a cleared|none|2|c cleared',
         // An ask waiting for activation belongs to its pairing: a clear
         // that arrives first ends both, so nothing is sent without another
         // Show picks.

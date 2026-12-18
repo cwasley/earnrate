@@ -87,10 +87,24 @@ final class WatchSender: NSObject, WCSessionDelegate {
     // Takes the picks off this Watch and ends its pairing; Show picks on
     // the Watch starts a new one.
     func disconnect() {
-        guard let session, let (url, saved) = load() else { return }
+        guard let (url, saved) = load() else { return }
         var link = saved
-        guard let data = link.clear(now: .now, zone: .current), (try? link.save(url)) != nil else { return }
-        try? session.updateApplicationContext([WatchSnapshot.key: data])
+        guard link.clear(now: .now, zone: .current) != nil, (try? link.save(url)) != nil else { return }
+        sendClear(&link, at: url)
+    }
+
+    // A clear the session refuses stays with the link, and goes at the next
+    // activation or ask from the Watch.
+    private func sendClear(_ link: inout WatchLink, at url: URL) {
+        guard let session, let data = link.clearing else { return }
+        do {
+            try session.updateApplicationContext([WatchSnapshot.key: data])
+        } catch {
+            owed = true
+            return
+        }
+        link.clearDelivered()
+        try? link.save(url)
     }
 
     // `watch` is the folder of the Watch that sent `request`, read when it
@@ -99,7 +113,9 @@ final class WatchSender: NSObject, WCSessionDelegate {
     private func hear(_ request: WatchRequest?, from watch: URL?) {
         guard let request, let watch, let (url, saved) = load(from: watch) else { return }
         var link = saved
-        guard link.hear(request) != .refused, (try? link.save(url)) != nil else { return }
+        let heard = link.hear(request)
+        sendClear(&link, at: url)
+        guard heard != .refused, (try? link.save(url)) != nil else { return }
         AppModel.shared.updateWatch()
     }
 
@@ -109,6 +125,7 @@ final class WatchSender: NSObject, WCSessionDelegate {
         guard let watch, let (url, saved) = load(from: watch) else { return }
         var link = saved
         if let request { _ = link.hear(request) }
+        sendClear(&link, at: url)
         link.resend()
         guard (try? link.save(url)) != nil, link.pairing != nil else { return }
         AppModel.shared.updateWatch()
