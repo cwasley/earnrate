@@ -200,7 +200,7 @@ struct HereScreen: View {
                 } header: {
                     Text(ShoppingCopy.lockScreen).foregroundStyle(Color.inkSecondary)
                 } footer: {
-                    TripFooter(place: .here, running: ShoppingSession.shared.running, auto: StoreNudges.shared.mode == .auto)
+                    TripFooter(place: .here, running: TripPanel.current(model).onTrip, auto: StoreNudges.shared.mode == .auto)
                 }
                 .surfaceRows()
                 switch state {

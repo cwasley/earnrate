@@ -125,9 +125,7 @@ describe('the choice is made before iOS asks for anything', () => {
       await swift('NudgeViews.swift'),
       'struct StoreNudgesSection',
     )
-    expect(section).toContain(
-      'let watching = !lock || ShoppingSession.shared.running',
-    )
+    expect(section).toContain('let watching = !lock || trip')
     expect(section).toContain(
       'if auto, !blocked, watching, let targets = nudges.targets {',
     )
@@ -225,7 +223,15 @@ describe('the trip controls', () => {
       'struct StoreNudgesSection',
     )
     expect(section).toContain(
-      'TripFooter(place: .settings, running: ShoppingSession.shared.running, auto: auto)',
+      'TripFooter(place: .settings, running: trip, auto: auto)',
+    )
+    expect(section).toContain('let trip = TripPanel.current(model).onTrip')
+    const views = await swift('NudgeViews.swift')
+    expect(declaration(views, 'struct TripControls')).toMatch(
+      /private var panel: TripPanel \{\s*TripPanel\.current\(model, failed: failed\)\s*\}/,
+    )
+    expect(declaration(views, 'static func current(_ model: AppModel')).toMatch(
+      /#if DEBUG\s*current\(hasCards: model\.hasCards, failed: failed, detail: model\.screenshotDetail\)/,
     )
   })
 
@@ -249,7 +255,7 @@ describe('the trip controls', () => {
     ])
       expect(after).toContain(state)
     expect(content).toContain(
-      'TripFooter(place: .here, running: ShoppingSession.shared.running, auto: StoreNudges.shared.mode == .auto)',
+      'TripFooter(place: .here, running: TripPanel.current(model).onTrip, auto: StoreNudges.shared.mode == .auto)',
     )
   })
 
@@ -401,6 +407,8 @@ say("activities off", panel(activitiesOff: true))
 say("shot lock", TripPanel.screenshot("lock", now: deadline))
 say("shot trip", TripPanel.screenshot("lock-trip", now: deadline.addingTimeInterval(-3600)))
 say("shot other", TripPanel.screenshot("icloud"))
+print("on trip \\(panel(deadline: deadline).onTrip) \\(TripPanel.screenshot("lock-trip")?.onTrip == true)")
+print("between trips \\(panel().onTrip) \\(panel(picked: true).onTrip) \\(panel(on: false, deadline: deadline).onTrip)")
 `
 
 describe.skipIf(!swiftc)('what the trip controls show', () => {
@@ -494,6 +502,11 @@ describe.skipIf(!swiftc)('what the trip controls show', () => {
   test('a start that failed stays on Lock Screen with Try again', () => {
     expect(said('ready')).toBe('ready(failed: false)')
     expect(said('failed')).toBe('ready(failed: true)')
+  })
+
+  test('a trip is on only while the controls show it running, a screenshot trip included', () => {
+    expect(said('on trip')).toBe('true true')
+    expect(said('between trips')).toBe('false false false')
   })
 
   test('the screenshot states', () => {

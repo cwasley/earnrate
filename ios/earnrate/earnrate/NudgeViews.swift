@@ -219,7 +219,8 @@ struct StoreNudgesSection: View {
         let offered = NudgePreference.offered
         let lock = lock
         // Lock Screen searches only during a trip.
-        let watching = !lock || ShoppingSession.shared.running
+        let trip = TripPanel.current(model).onTrip
+        let watching = !lock || trip
         Section {
             SwiftUI.Toggle(offered ? ShoppingCopy.watchStores : text.toggle, isOn: Binding(get: { nudges.on }, set: { on in
                 if on {
@@ -268,7 +269,7 @@ struct StoreNudgesSection: View {
         } footer: {
             if offered, nudges.on {
                 if lock {
-                    TripFooter(place: .settings, running: ShoppingSession.shared.running, auto: auto)
+                    TripFooter(place: .settings, running: trip, auto: auto)
                 } else {
                     Text(ShoppingCopy.notificationDetail).foregroundStyle(Color.inkSecondary)
                 }
@@ -573,6 +574,11 @@ enum TripPanel: Equatable {
         return .ready(failed: failed)
     }
 
+    var onTrip: Bool {
+        if case .running = self { return true }
+        return false
+    }
+
     #if DEBUG
     // `-EarnrateOpen settings:lock`, `settings:lock-trip` and
     // `here:lock-trip`, with Lock Screen chosen by launch arguments: the
@@ -603,6 +609,17 @@ extension TripPanel {
         if panel != .hidden, let fixture = screenshot(detail) { return fixture }
         #endif
         return panel
+    }
+
+    // The controls, their footer and Settings' lists all read this, so a
+    // screenshot's trip shows in each.
+    @MainActor
+    static func current(_ model: AppModel, failed: Bool = false) -> TripPanel {
+        #if DEBUG
+        current(hasCards: model.hasCards, failed: failed, detail: model.screenshotDetail)
+        #else
+        current(hasCards: model.hasCards, failed: failed)
+        #endif
     }
 }
 
@@ -736,11 +753,7 @@ struct TripControls: View {
     }
 
     private var panel: TripPanel {
-        #if DEBUG
-        TripPanel.current(hasCards: model.hasCards, failed: failed, detail: model.screenshotDetail)
-        #else
-        TripPanel.current(hasCards: model.hasCards, failed: failed)
-        #endif
+        TripPanel.current(model, failed: failed)
     }
 
     // A tap in the app, never an arrival, starts a trip; a second tap finds
