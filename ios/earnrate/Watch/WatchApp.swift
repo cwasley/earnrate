@@ -15,6 +15,9 @@ struct WatchApp: App {
         .onChange(of: phase) {
             if phase == .active { WatchReceiver.shared.refresh() }
         }
+        .backgroundTask(.watchConnectivity) {
+            await WatchReceiver.shared.settle()
+        }
     }
 }
 

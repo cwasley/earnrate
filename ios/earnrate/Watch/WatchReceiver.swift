@@ -58,6 +58,17 @@ import WidgetKit
         if status != .ask, !current { ask() }
     }
 
+    // A WatchConnectivity wake ends when this returns, so it waits until
+    // the session has handed over what it had and that's been written.
+    func settle() async {
+        guard let session else { return }
+        while !Task.isCancelled, session.activationState != .activated || session.hasContentPending {
+            try? await Task.sleep(for: .milliseconds(100))
+        }
+        // Lets the delivery tasks the session's callbacks queued run first.
+        await Task.yield()
+    }
+
     private var current: Bool {
         guard case .snapshot(let snapshot) = store?.read(), snapshot.pairing == pairing?.current else { return false }
         return snapshot.current(at: .now)

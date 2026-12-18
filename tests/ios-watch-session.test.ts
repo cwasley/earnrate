@@ -413,6 +413,29 @@ receiver.session(watch, activationDidCompleteWith: .activated, error: nil)
 await settle()
 steps += [pairing.current == nil ? "forgotten" : "paired", "\\(watch.contexts.count)", "\\(receiver.status)"]
 line("offline", steps)
+
+let nine = try JSONDecoder().decode(WatchTables.self, from: Data(contentsOf: root.appending(path: "nine.json")))
+let days = DateFormatter()
+days.calendar = Calendar(identifier: .gregorian)
+days.locale = Locale(identifier: "en_US_POSIX")
+days.dateFormat = "yyyy-MM-dd"
+let today = try JSONEncoder().encode(WatchTables(
+    day: days.string(from: .now), state: nine.state, abroad: nine.abroad, everyday: nine.everyday,
+    kinds: nine.kinds, here: nine.here, bonuses: nine.bonuses
+))
+link = WatchLink()
+_ = link.hear(WatchRequest(pairing: pairing.current!))
+let picks = link.snapshot(today, catalog: "fixture", generation: link.generation, now: .now, zone: .current)!.data
+let reloads = WidgetCenter.shared.reloads
+watch.hasContentPending = true
+let wake = Task { await receiver.settle() }
+Thread.detachNewThread {
+    usleep(100_000)
+    receiver.session(watch, didReceiveApplicationContext: [WatchSnapshot.key: picks])
+    watch.hasContentPending = false
+}
+await wake.value
+line("wake", [SnapshotStore.readFace(SnapshotStore.shared()!.face).status.rawValue, "\\(WidgetCenter.shared.reloads > reloads)"])
 `
 
 test.skipIf(!swiftc)(
@@ -424,6 +447,7 @@ test.skipIf(!swiftc)(
       await Promise.all([
         writeFile(path.join(dir, 'fakes.swift'), FAKES),
         writeFile(path.join(dir, 'main.swift'), APPS),
+        writeFile(path.join(dir, 'nine.json'), fixture('nine')),
         ...Object.entries(STUBS).map(([name, source]) =>
           writeFile(path.join(dir, `${name}.swift`), source),
         ),
@@ -481,6 +505,11 @@ test.skipIf(!swiftc)(
         .trim()
         .split('\n')
 
+      expect(
+        readFileSync(path.join(swift, 'Watch/WatchApp.swift'), 'utf8'),
+      ).toMatch(
+        /\.backgroundTask\(\.watchConnectivity\) \{\s*await WatchReceiver\.shared\.settle\(\)\s*\}/,
+      )
       expect(lines).toEqual([
         // An ask that arrives from one Watch just before the person switches
         // to another is dropped, not granted in the new Watch's folder.
@@ -489,6 +518,9 @@ test.skipIf(!swiftc)(
         // that arrives first ends both, so nothing is sent without another
         // Show picks.
         'offline|forgotten|0|ask|paired|1|syncing',
+        // A wake for WatchConnectivity lasts until what the session had is
+        // written and the complication reloaded.
+        'wake|picks|true',
       ])
     } finally {
       await rm(dir, { recursive: true, force: true })
