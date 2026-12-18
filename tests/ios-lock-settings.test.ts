@@ -282,9 +282,7 @@ describe('the screenshot sweep reaches the trip controls', () => {
 
   test('Settings scrolls to Store alerts for them', async () => {
     const sheet = await swift('WalletSettingsSheet.swift')
-    expect(sheet).toContain(
-      'detail == "icloud" || detail.hasPrefix("lock")',
-    )
+    expect(sheet).toContain('detail == "icloud" || detail.hasPrefix("lock")')
     expect(sheet).toContain(
       'proxy.scrollTo(StoreNudgesSection.anchor, anchor: .top)',
     )
