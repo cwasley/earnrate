@@ -126,10 +126,10 @@ struct WatchScreenView: View {
             NavigationStack(path: $path) {
                 EverydayView(screen: screen, open: open, nearby: nearby)
                     .navigationDestination(for: Route.self) { route in
-                        if screen.shows(route), let row = screen.row(route.id) {
+                        if screen.shows(route), let row = screen.row(route.key) {
                             switch route {
                             case .answer:
-                                AnswerView(row: row) { open(.explain(row.id)) }
+                                AnswerView(row: row) { open(.explain(row.key)) }
                             case .explain:
                                 ExplanationView(row: row, updated: screen.updated)
                             }
@@ -148,14 +148,16 @@ struct WatchScreenView: View {
         path.append(route)
     }
 
-    // A fresh Here with a pick opens over the list; rows that left the
-    // screen, or lost their pick, close what no longer applies.
+    // A fresh Here with a pick opens over the list, never in place of a
+    // screen that just closed; rows that left the screen, lost their pick or
+    // (Here) were for another arrival close what no longer applies.
     private func follow() {
+        let onList = path.isEmpty
         if let gone = path.firstIndex(where: { !screen.shows($0) }) {
             path.removeSubrange(gone...)
         }
         guard let here = screen.here, here.pick != nil, here.expires != openedHere else { return }
         openedHere = here.expires
-        if path.isEmpty { path = [.answer(here.id)] }
+        if onList { path = [.answer(here.key)] }
     }
 }

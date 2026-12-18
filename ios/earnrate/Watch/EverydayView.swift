@@ -48,7 +48,7 @@ struct EverydayView: View {
 
     private func line(_ row: WatchScreen.Row) -> some View {
         Button {
-            open(.answer(row.id))
+            open(.answer(row.key))
         } label: {
             RowLine(row: row)
         }

@@ -20,6 +20,9 @@ nonisolated struct WatchScreen: Equatable {
 
     struct Row: Equatable, Identifiable {
         let id: String
+        // What a pushed screen is opened for. Here's names its arrival, so a
+        // newer store never shows under a screen opened for an older one.
+        let key: String
         let label: String
         let pick: Pick?
         // With no pick: the phone's reason, when it sent one.
@@ -53,9 +56,9 @@ nonisolated struct WatchScreen: Equatable {
         case answer(String)
         case explain(String)
 
-        var id: String {
+        var key: String {
             switch self {
-            case .answer(let id), .explain(let id): id
+            case .answer(let key), .explain(let key): key
             }
         }
     }
@@ -91,14 +94,14 @@ nonisolated struct WatchScreen: Equatable {
         next = [here?.expires, snapshot.until].compactMap { $0 }.min()
     }
 
-    func row(_ id: String) -> Row? {
-        id == Self.hereId ? here : (everyday + places).first { $0.id == id }
+    func row(_ key: String) -> Row? {
+        ([here].compactMap { $0 } + everyday + places).first { $0.key == key }
     }
 
     // Whether a pushed screen still has something to show: its row, and for
     // an explanation, the row's pick.
     func shows(_ route: Route) -> Bool {
-        guard let row = row(route.id) else { return false }
+        guard let row = row(route.key) else { return false }
         if case .explain = route { return row.pick != nil }
         return true
     }
@@ -111,6 +114,7 @@ nonisolated struct WatchScreen: Equatable {
         }
         return Row(
             id: row.id,
+            key: row.id == hereId ? "\(row.id)|\(row.expires ?? 0)|\(row.label)" : row.id,
             label: row.label,
             pick: pick,
             reason: pick == nil ? row.reason : nil,

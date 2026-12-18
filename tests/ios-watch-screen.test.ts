@@ -64,7 +64,7 @@ line("rows", [
     dining.spoken, "\\(dining.onPhone)",
     costco.spoken, "\\(costco.more)",
     netflix.spoken,
-    nine.row("here")?.label ?? "none", "\\(nine.row("here")!.here)",
+    nine.row(nine.here!.key)?.label ?? "none", "\\(nine.row(nine.here!.key)!.here)", nine.row("here")?.label ?? "none",
     nine.row("kind:gas")?.label ?? "none",
     nine.row("category:nothing")?.label ?? "none",
 ])
@@ -76,6 +76,23 @@ line("routes", [
     nine.shows(.answer(dining.id)), nine.shows(.explain(dining.id)),
     nine.shows(.explain("category:nothing")),
 ].map { "\\($0)" })
+// Another arrival, at another store or at the same one again, never opens
+// under a screen opened for the first; the same arrival in a newer snapshot
+// still does.
+func arrival(_ label: String, later: Int64) throws -> WatchScreen {
+    var tables = try JSONSerialization.jsonObject(with: Data(contentsOf: dir.appending(path: "nine.json"))) as! [String: Any]
+    var here = tables["here"] as! [String: Any]
+    here["label"] = label
+    here["expires"] = (here["expires"] as! NSNumber).int64Value + later
+    tables["here"] = here
+    let data = try WatchFixtures.snapshot(JSONSerialization.data(withJSONObject: tables), revision: 2, generated: now)
+    return WatchScreen(try WatchSnapshot.decode(data), now: now, zone: zone)
+}
+let opened = nine.here!.key
+line("arrival", try [
+    screen("nine", made: now.addingTimeInterval(-60)), arrival("Target", later: 60_000),
+    arrival("Whole Foods Market", later: 60_000), arrival("Target", later: 0),
+].flatMap { [$0.shows(.answer(opened)), $0.shows(.explain(opened))] }.map { "\\($0)" })
 line("private", [dining.spokenPrivately, groceries.spokenPrivately, nine.here!.spokenPrivately, unsure.spokenPrivately])
 
 var fixtures = [WatchFixtures.launchScreen(["watch", "-EarnrateWatch", "here"], now: now)?.here?.label ?? "none"]
@@ -151,12 +168,14 @@ test.skipIf(!swiftc)(
           'Streaming (Netflix). Check on iPhone',
           'Whole Foods Market',
           'true',
+          'none',
           'Gas station',
           'none',
         ].join('|'),
         'no-pick|Gas. None of your cards earns rewards you can spend here|false|This place. Check on iPhone|true',
         // An explanation goes with its row's pick.
         'routes|true|true|true|false|false',
+        'arrival|true|true|false|false|false|false|false|false',
         // Locked or Always On, VoiceOver says what a row is for and nothing
         // that names a store, card, rate or offer.
         'private|Dining|Groceries|Here|Here',
@@ -219,6 +238,11 @@ test('the Watch screens keep picks private, spoken whole and one tap from their 
   // snapshot closes whatever no longer applies.
   expect(app).toMatch(/guard \(recheck\(\) \?\? screen\)\.shows\(route\)/)
   expect(app).toMatch(/path\.firstIndex\(where: \{ !screen\.shows\(\$0\) \}\)/)
+  // Screens open for a row's key, Here's naming its arrival, and a new
+  // arrival opens by itself only over the list.
+  expect(list).toMatch(/open\(\.answer\(row\.key\)\)/)
+  expect(app).toMatch(/open\(\.explain\(row\.key\)\)/)
+  expect(app).toMatch(/if onList \{ path = \[\.answer\(here\.key\)\] \}/)
   // No card id on screen, and no text cut short at large sizes.
   expect(views).not.toMatch(/cardId|lineLimit/)
   expect(views).not.toMatch(/\u2212/)
