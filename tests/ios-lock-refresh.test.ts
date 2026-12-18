@@ -132,9 +132,28 @@ describe('the trip table is made at the start and dropped on every change', () =
       /await session\.show\(pending, row: shown, still: stands\)/,
     )
     expect(live).toMatch(
-      /let stands = \{\s*still\(\) && !self\.gather\.left\(place\.id, since: pending\.arrived, epoch: begun, departed: self\.departures\.last\(near: place\.location, within: reach\)\)/,
+      /let stands = \{\s*still\(\) && basis == Self\.tableBasis\(\)\s*&& !self\.gather\.left\(place\.id, since: pending\.arrived, epoch: begun, departed: self\.departures\.last\(near: place\.location, within: reach\)\)/,
     )
     expect(nudges).not.toMatch(/\bdeparted = max\(/)
+  })
+
+  test('a stop decided before Abroad mode or the day changed is withheld as it goes', async () => {
+    const nudges = await swift('earnrate/StoreNudges.swift')
+    const live = body(nudges, 'private func live(')
+    expect(live).toMatch(
+      /await prepareTableIfWanted\(\)\s*let basis = Self\.tableBasis\(\)/,
+    )
+    expect(live.indexOf('let basis = Self.tableBasis()')).toBeLessThan(
+      live.indexOf('session.arriving('),
+    )
+    const stands = live.slice(
+      live.indexOf('let stands = {'),
+      live.indexOf('guard let data'),
+    )
+    expect(stands).toMatch(/basis == Self\.tableBasis\(\)/)
+    expect(live).toMatch(
+      /await session\.show\(pending, row: shown, still: stands\)/,
+    )
   })
 
   test('a place renamed under the same id loses its row', async () => {

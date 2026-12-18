@@ -958,10 +958,12 @@ nonisolated struct NudgeWatchRows: Decodable {
     // quiet rules and three a day as a banner, against the log as it is
     // now: another stop may have said its credit since the trip began. The
     // log is saved once the update is sent, never for a stop not shown; a
-    // repeat callback for the stop shown is let go before it's counted.
+    // repeat callback for the stop shown is let go before it's counted. A
+    // pick made before the day, zone, country or card data changed isn't sent.
     private func live(_ batch: [ArrivalGather.Entry], epoch begun: Int) async {
         let session = ShoppingSession.shared
         await prepareTableIfWanted()
+        let basis = Self.tableBasis()
         guard epoch == begun else { return }
         let current = batch.filter { entry in places.contains { $0.id == entry.place.id && !$0.muted } }
         guard stateRead, let pending = session.arriving(current.map { ($0.place.id, $0.date) }),
@@ -993,7 +995,8 @@ nonisolated struct NudgeWatchRows: Decodable {
         let still = { self.epoch == begun && self.on && self.delivery == .lockScreen && WatchedPlace.pickable(place.id, in: self.places) }
         let reach = visitReach
         let stands = {
-            still() && !self.gather.left(place.id, since: pending.arrived, epoch: begun, departed: self.departures.last(near: place.location, within: reach))
+            still() && basis == Self.tableBasis()
+                && !self.gather.left(place.id, since: pending.arrived, epoch: begun, departed: self.departures.last(near: place.location, within: reach))
         }
         guard let data = try? await AppModel.shared.raw("nudgeStop", fields, wallet: false), stands(),
               let stop = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
