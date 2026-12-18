@@ -47,7 +47,7 @@ struct WatchHome: View {
         case .syncing:
             WatchMessage(text: "Syncing with iPhone", symbol: "arrow.triangle.2.circlepath") { receiver.ask() }
         case .screen(let screen):
-            WatchScreenView(screen: screen, recheck: receiver.recheck, retry: receiver.ask)
+            WatchScreenView(screen: screen, recheck: receiver.recheck, retry: receiver.ask, nearby: receiver.nearby)
         }
     }
 }
@@ -119,6 +119,7 @@ struct WatchScreenView: View {
     let screen: WatchScreen
     let recheck: () -> WatchScreen?
     let retry: () -> Void
+    var nearby = true
     @State private var path: [Route] = []
     // The Here that opened by itself, so going back to the list keeps it closed.
     @State private var openedHere: Date?
@@ -132,7 +133,7 @@ struct WatchScreenView: View {
             )
         } else {
             NavigationStack(path: $path) {
-                EverydayView(screen: screen, open: open)
+                EverydayView(screen: screen, open: open, nearby: nearby)
                     .navigationDestination(for: Route.self) { route in
                         if let row = screen.row(route.id) {
                             switch route {

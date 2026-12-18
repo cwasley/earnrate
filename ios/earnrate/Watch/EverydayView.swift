@@ -5,11 +5,23 @@ import SwiftUI
 struct EverydayView: View {
     let screen: WatchScreen
     let open: (WatchScreenView.Route) -> Void
+    var nearby = true
     @State private var more = false
     @Environment(\.redactionReasons) private var redaction
 
     var body: some View {
         List {
+            if !nearby {
+                Section {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Label("Phone not nearby", systemImage: "iphone.slash")
+                        Text("Updated at \(screen.updated.formatted(date: .omitted, time: .shortened))")
+                            .foregroundStyle(.secondary)
+                    }
+                    .font(.footnote)
+                    .accessibilityElement(children: .combine)
+                }
+            }
             if let here = screen.here {
                 Section("Here") { line(here) }
             }

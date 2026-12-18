@@ -499,6 +499,16 @@ var shown = "none"
 if case .screen(let screen) = receiver.status { shown = screen.message == nil ? "picks" : "message" }
 line("wake", [SnapshotStore.readFace(SnapshotStore.shared()!.face).status.rawValue, "\\(WidgetCenter.shared.reloads > reloads)", shown])
 
+watch.isReachable = true
+receiver.sessionReachabilityDidChange(watch)
+await settle()
+steps = ["\\(receiver.nearby)"]
+watch.isReachable = false
+receiver.sessionReachabilityDidChange(watch)
+await settle()
+steps += ["\\(receiver.nearby)", "\\(receiver.status == .syncing || receiver.status == .ask ? "message" : "screen")"]
+line("reach", steps)
+
 try Data("{".utf8).write(to: pairing.file)
 receiver.refresh()
 await settle()
@@ -601,6 +611,8 @@ test.skipIf(!swiftc)(
         // written, the complication reloaded and the app shown it, however
         // long that takes after the session has handed it over.
         'wake|picks|true|picks',
+        // Out of iPhone's reach, the cached picks stay on screen.
+        'reach|true|false|screen',
         // A Watch that lost its pairing file shows no picks, even with a
         // current snapshot left.
         'unpaired|open-phone|ask',

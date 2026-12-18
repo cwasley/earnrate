@@ -203,6 +203,11 @@ test('the Watch screens keep picks private, spoken whole and one tap from their 
   expect(answer).toMatch(
     /if row\.pick != nil \{\s*Button\("How this is worked out"/,
   )
+  // Out of iPhone's reach, the picks show with when they were worked out.
+  expect(app).toMatch(/nearby: receiver\.nearby/)
+  expect(list).toMatch(
+    /if !nearby \{[\s\S]*?"Phone not nearby"[\s\S]*?"Updated at \\\(screen\.updated\.formatted/,
+  )
   // A tap rechecks the cached picks before opening a row.
   expect(app).toMatch(
     /guard \(recheck\(\) \?\? screen\)\.row\(route\.id\) != nil/,

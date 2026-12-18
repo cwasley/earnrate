@@ -17,6 +17,8 @@ import WidgetKit
     static let shared = WatchReceiver()
 
     private(set) var status: Status = .ask
+    // Whether iPhone is in reach, as of activation or its last change.
+    private(set) var nearby = true
     @ObservationIgnored private let store = SnapshotStore.shared()
     @ObservationIgnored private let pairing = WatchPairing.shared()
     @ObservationIgnored private let deliveries = Deliveries()
@@ -59,6 +61,7 @@ import WidgetKit
             try? store?.refreshFace(for: pairing?.current)
             WidgetCenter.shared.reloadAllTimelines()
             await MainActor.run {
+                self.reach()
                 self.show()
                 if self.status != .ask, !self.current { self.ask() }
             }
@@ -86,6 +89,11 @@ import WidgetKit
     private var current: Bool {
         guard case .snapshot(let snapshot) = store?.read(keep: true), snapshot.pairing == pairing?.current else { return false }
         return snapshot.current(at: .now)
+    }
+
+    private func reach() {
+        guard let session, session.activationState == .activated else { return }
+        nearby = session.isReachable
     }
 
     private func show() {
@@ -121,6 +129,7 @@ import WidgetKit
         deliveries.add { [self] in
             save(data)
             await MainActor.run {
+                self.reach()
                 self.show()
                 let waiting = self.askOnActivation
                 self.askOnActivation = nil
@@ -131,6 +140,10 @@ import WidgetKit
                 }
             }
         }
+    }
+
+    nonisolated func sessionReachabilityDidChange(_ session: WCSession) {
+        Task { @MainActor in self.reach() }
     }
 
     nonisolated func session(_ session: WCSession, didReceiveApplicationContext context: [String: Any]) {
