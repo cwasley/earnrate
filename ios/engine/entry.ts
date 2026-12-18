@@ -631,6 +631,7 @@ import {
   settleWatchEstimate,
   watchPurchase as checkWatchPurchase,
   watchRoutes,
+  watchWalletSaved,
   type WatchPending,
   type WatchRouteDeps,
   type WatchSettle,
@@ -13846,6 +13847,7 @@ const engine = {
   watch: call(watch),
   watchPurchase: call(watchPurchase),
   watchSettle: call(watchSettle),
+  watchSaved: call(watchSaved),
   lockPick: call(lockPick),
   shoppingStore: call(shoppingStore),
   shoppingTable: call(shoppingTable),
@@ -13988,6 +13990,20 @@ export function watchSettle(request: {
     },
     watchRouteDeps(c),
   )
+}
+
+// After every wallet save: the Watch tokens and pending estimates that
+// still stand, a removed card's pending ones marked so they never book.
+export function watchSaved(request: {
+  wallet?: unknown
+  tokens?: WatchToken[]
+  pending?: WatchPending[]
+}) {
+  return watchWalletSaved({
+    wallet: request.wallet ?? null,
+    tokens: request.tokens ?? [],
+    pending: request.pending ?? [],
+  })
 }
 
 function watchRouteDeps(c: Catalog): WatchRouteDeps {

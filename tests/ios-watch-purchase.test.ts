@@ -4,6 +4,7 @@ import {
   useCatalog,
   watch,
   watchPurchase,
+  watchSaved,
   watchSettle,
 } from '../ios/engine/entry.ts'
 import {
@@ -517,4 +518,43 @@ test('an estimate that is not the row ticket goes to review', () => {
     eventOf(token, { amount: 'estimate', cents: 9900 }),
   )
   expect(changed).toMatchObject({ outcome: 'review', reason: 'ticket' })
+})
+
+test('a card removed and added back the same day loses its tokens and pending estimates', () => {
+  const wallet = { cards: [{ id: 'wells-fargo-active-cash', added: TODAY }] }
+  const token = tokenOf(routeOf(wallet, 'kind:grocery.supermarket'))
+  const estimate = check(
+    token,
+    eventOf(token, { amount: 'estimate', cents: 6000 }),
+    { wallet },
+  )
+  if (estimate.outcome !== 'estimate') throw new Error(estimate.outcome)
+  const kept = watchSaved({
+    wallet,
+    tokens: [token],
+    pending: [estimate.pending],
+  })
+  expect(kept).toEqual({ tokens: [token], pending: [estimate.pending] })
+
+  const removed = watchSaved({
+    wallet: { cards: [] },
+    tokens: [token],
+    pending: [estimate.pending],
+  })
+  expect(removed.tokens).toEqual([])
+  const readded = watchSaved({ wallet, ...removed })
+  expect(readded.tokens).toEqual([])
+  const pending = readded.pending[0]
+  if (!pending) throw new Error('pending dropped')
+  expect(
+    watchSettle({
+      pending,
+      settle: { by: 'confirmed', cents: 6000 },
+      wallet,
+      today: TODAY,
+    }),
+  ).toEqual({ ok: false, reason: 'card-removed' })
+  expect(
+    watchSaved({ wallet: { cards: 'x' }, tokens: [token], pending: [] }).tokens,
+  ).toEqual([token])
 })

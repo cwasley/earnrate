@@ -106,6 +106,7 @@ export type WatchPending = {
   day: string
   text: string // "Typical estimate · $60"
   route: WatchRoute
+  removed?: true // its card left the wallet since: never booked
 }
 
 export type WatchRejected =
@@ -268,6 +269,7 @@ export function settleWatchEstimate(
     }
   | { ok: false; reason: WatchReview | 'amount' } {
   const { pending, settle } = input
+  if (pending.removed) return { ok: false, reason: 'card-removed' }
   if (!Number.isSafeInteger(settle.cents) || settle.cents < 1)
     return { ok: false, reason: 'amount' }
   if (settle.by === 'matched' && settle.cardId !== pending.route.cardId)
@@ -286,6 +288,31 @@ export function settleWatchEstimate(
     from: settle.by,
     cents: settle.cents,
     request: booking(pending.route, settle.cents, day, input.today),
+  }
+}
+
+// Run on every wallet save. A removed card takes its rows' tokens with it
+// and its pending estimates can't be booked, so a card removed and added
+// back the same day (same id and `added`) is never mistaken for the one
+// the Watch showed. An unreadable wallet changes nothing.
+export function watchWalletSaved(input: {
+  wallet: unknown
+  tokens: readonly WatchToken[]
+  pending: readonly WatchPending[]
+}): { tokens: WatchToken[]; pending: WatchPending[] } {
+  const parsed = WalletSchema.safeParse(input.wallet ?? {})
+  if (!parsed.success)
+    return { tokens: [...input.tokens], pending: [...input.pending] }
+  const cards = parsed.data.cards
+  const held = (route: WatchRoute) =>
+    cards.some(
+      (h) => h.id === route.cardId && (h.added ?? null) === route.added,
+    )
+  return {
+    tokens: input.tokens.filter(held),
+    pending: input.pending.map((p) =>
+      p.removed || held(p.route) ? p : { ...p, removed: true },
+    ),
   }
 }
 
