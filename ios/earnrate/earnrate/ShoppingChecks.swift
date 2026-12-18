@@ -27,6 +27,9 @@ enum ShoppingChecks {
         var requests: [(ShoppingAttributes, Date)] = []
         var sent: [Sent] = []
         var ended: [String] = []
+        // Runs as an update reaches the system: the system can dismiss the
+        // activity after the session last looked.
+        var updating: (() -> Void)?
         private var count = 0
 
         var ids: [String] { states.filter { $0.value == .active || $0.value == .stale }.keys.sorted() }
@@ -42,8 +45,10 @@ enum ShoppingChecks {
             return id
         }
 
-        func update(_ id: String, _ state: ShoppingAttributes.ContentState, stale: Date?) async {
+        func update(_ id: String, _ state: ShoppingAttributes.ContentState, stale: Date?) async -> Bool {
+            updating?()
             sent.append(Sent(id: id, state: state, stale: stale))
+            return states[id] == .active || states[id] == .stale
         }
 
         func end(_ id: String) async {
@@ -295,6 +300,15 @@ enum ShoppingChecks {
 
         fake.enabled = false
         check(!session.reconcile() && !session.running, "turning off Live Activities kept the trip")
+
+        fake.enabled = true
+        _ = session.start(foreground: true)
+        guard let id = session.trip?.id else { return check(false, "a trip didn't start") }
+        clock.advance(30)
+        guard let pending = session.arriving(at: ["a"], on: clock.now) else { return check(false, "a didn't count") }
+        fake.updating = { fake.states[id] = .dismissed }
+        check(!(await session.show(pending)), "a stop counted as shown on a trip dismissed before its update")
+        fake.updating = nil
     }
 
     private static func preferences() {

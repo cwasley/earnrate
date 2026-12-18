@@ -10,7 +10,9 @@ protocol ShoppingActivities: AnyObject {
     var ids: [String] { get }
     func state(_ id: String) -> ActivityState?
     func request(_ attributes: ShoppingAttributes, stale: Date) throws -> String
-    func update(_ id: String, _ state: ShoppingAttributes.ContentState, stale: Date?) async
+    // False when there was no running activity to update.
+    @discardableResult
+    func update(_ id: String, _ state: ShoppingAttributes.ContentState, stale: Date?) async -> Bool
     func end(_ id: String) async
     func watch(_ changed: @escaping () -> Void)
     func observe(_ id: String, _ changed: @escaping () -> Void)
@@ -34,8 +36,10 @@ final class SystemShoppingActivities: ShoppingActivities {
         ).id
     }
 
-    func update(_ id: String, _ state: ShoppingAttributes.ContentState, stale: Date?) async {
-        await find(id)?.update(ActivityContent(state: state, staleDate: stale))
+    func update(_ id: String, _ state: ShoppingAttributes.ContentState, stale: Date?) async -> Bool {
+        guard let trip = find(id), trip.activityState == .active || trip.activityState == .stale else { return false }
+        await trip.update(ActivityContent(state: state, staleDate: stale))
+        return true
     }
 
     func end(_ id: String) async {
@@ -252,9 +256,10 @@ final class SystemShoppingActivities: ShoppingActivities {
         sequence += 1
         let marker = sequence
         stop = Stop(place: pending.place, arrived: pending.arrived, expires: pending.expires, row: row)
-        send { await $0.update(trip.id, .arrived(marker), stale: pending.expires) }
+        var sent = false
+        send { sent = await $0.update(trip.id, .arrived(marker), stale: pending.expires) }
         await settled()
-        guard self.trip?.id == trip.id, stop?.place == pending.place else { return false }
+        guard sent, self.trip?.id == trip.id, stop?.place == pending.place else { return false }
         #if DEBUG
         mark("Update", at: now())
         #endif

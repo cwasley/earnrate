@@ -371,9 +371,31 @@ describe('the app commits a Lock Screen stop once, at dispatch', () => {
     const source = await swift('ShoppingSession.swift')
     const show = source.slice(source.indexOf('func show('))
     expect(show.slice(0, show.indexOf('\n    }\n'))).toMatch(
-      /await settled\(\)\s*guard self\.trip\?\.id == trip\.id, stop\?\.place == pending\.place else \{ return false \}/,
+      /await settled\(\)\s*guard sent, self\.trip\?\.id == trip\.id, stop\?\.place == pending\.place else \{ return false \}/,
     )
     expect(source).toMatch(/if stop\?\.place == place \{ return nil \}/)
+  })
+
+  test('a stop counts as shown only when the system took its update', async () => {
+    const source = await swift('ShoppingSession.swift')
+    expect(source).toMatch(
+      /func update\(_ id: String, _ state: ShoppingAttributes\.ContentState, stale: Date\?\) async -> Bool\n/,
+    )
+    const system = source.slice(
+      source.indexOf('final class SystemShoppingActivities'),
+    )
+    const update = system.slice(system.indexOf('func update('))
+    expect(update.slice(0, update.indexOf('\n    }\n'))).toMatch(
+      /guard let trip = find\(id\), trip\.activityState == \.active \|\| trip\.activityState == \.stale else \{ return false \}[\s\S]*return true$/,
+    )
+    const show = source.slice(source.indexOf('func show('))
+    expect(show.slice(0, show.indexOf('\n    }\n'))).toMatch(
+      /send \{ sent = await \$0\.update\(trip\.id, \.arrived\(marker\), stale: pending\.expires\) \}\s*await settled\(\)\s*guard sent, /,
+    )
+    const checks = await swift('ShoppingChecks.swift')
+    expect(checks).toMatch(
+      /fake\.updating = \{ fake\.states\[id\] = \.dismissed \}\s*check\(!\(await session\.show\(pending\)\)/,
+    )
   })
 })
 
