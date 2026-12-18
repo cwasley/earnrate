@@ -964,8 +964,9 @@ nonisolated struct NudgeWatchRows: Decodable {
         guard let data = try? await AppModel.shared.raw("nudgeStop", fields, wallet: false), still(),
               let stop = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               stop["show"] as? Bool == true,
-              let shown = stop["live"].flatMap({ try? JSONSerialization.data(withJSONObject: $0) }).flatMap({ try? JSONDecoder().decode(ShoppingRow.self, from: $0) }),
-              let log = stop["log"].flatMap({ try? JSONSerialization.data(withJSONObject: $0) })
+              let picked = stop["live"] as? [String: Any], let logged = stop["log"] as? [String: Any],
+              let shown = (try? JSONSerialization.data(withJSONObject: picked)).flatMap({ try? JSONDecoder().decode(ShoppingRow.self, from: $0) }),
+              let log = try? JSONSerialization.data(withJSONObject: logged)
         else { return }
         guard await session.show(pending, row: shown) else { return }
         state.log = String(decoding: log, as: UTF8.self)
