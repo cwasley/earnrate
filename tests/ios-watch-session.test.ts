@@ -269,3 +269,205 @@ test.skipIf(!swiftc)(
   },
   120_000,
 )
+
+// Stand-ins for the frameworks WatchSender and WatchReceiver import, so both
+// compile and run here. The fake WCSession can refuse a send, and a test
+// sets which Watch it's active for.
+const STUBS: Record<string, string> = {
+  WatchConnectivity: `import Foundation
+
+public enum WCSessionActivationState: Int, Sendable {
+    case notActivated, inactive, activated
+}
+
+public protocol WCSessionDelegate: NSObjectProtocol {
+    func session(_ session: WCSession, activationDidCompleteWith activationState: WCSessionActivationState, error: Error?)
+    func sessionDidBecomeInactive(_ session: WCSession)
+    func sessionDidDeactivate(_ session: WCSession)
+    func sessionWatchStateDidChange(_ session: WCSession)
+    func session(_ session: WCSession, didReceiveApplicationContext applicationContext: [String: Any])
+    func session(_ session: WCSession, didReceiveMessage message: [String: Any])
+}
+
+public extension WCSessionDelegate {
+    func sessionDidBecomeInactive(_ session: WCSession) {}
+    func sessionDidDeactivate(_ session: WCSession) {}
+    func sessionWatchStateDidChange(_ session: WCSession) {}
+    func session(_ session: WCSession, didReceiveApplicationContext applicationContext: [String: Any]) {}
+    func session(_ session: WCSession, didReceiveMessage message: [String: Any]) {}
+}
+
+public final class WCSession: NSObject, @unchecked Sendable {
+    nonisolated(unsafe) public static var \`default\` = WCSession()
+    public static func isSupported() -> Bool { true }
+
+    public weak var delegate: WCSessionDelegate?
+    public var activationState = WCSessionActivationState.notActivated
+    public var isPaired = true
+    public var isWatchAppInstalled = true
+    public var isReachable = false
+    public var hasContentPending = false
+    public var watchDirectoryURL: URL?
+    public var receivedApplicationContext: [String: Any] = [:]
+    public var refuses = false
+    public var contexts: [[String: Any]] = []
+
+    public func activate() {}
+
+    public func updateApplicationContext(_ applicationContext: [String: Any]) throws {
+        if refuses { throw NSError(domain: "WCErrorDomain", code: 7007) }
+        contexts.append(applicationContext)
+    }
+
+    public func sendMessage(_ message: [String: Any], replyHandler: (([String: Any]) -> Void)?, errorHandler: ((Error) -> Void)?) {}
+}
+`,
+  UIKit: `import Foundation
+
+public final class UIApplication {
+    public static let protectedDataDidBecomeAvailableNotification = Notification.Name("UIApplicationProtectedDataDidBecomeAvailable")
+}
+`,
+  WidgetKit: `public final class WidgetCenter: @unchecked Sendable {
+    public static let shared = WidgetCenter()
+    public var reloads = 0
+    public func reloadAllTimelines() { reloads += 1 }
+}
+`,
+}
+
+const FAKES = `import Foundation
+
+let root = URL(fileURLWithPath: CommandLine.arguments[1])
+
+final class AppModel {
+    static let shared = AppModel()
+    var updates = 0
+    func updateWatch() { updates += 1 }
+}
+
+extension SnapshotStore {
+    static func shared() -> SnapshotStore? {
+        SnapshotStore(file: root.appending(path: "watch/snapshot.json"), face: root.appending(path: "watch/group/face.json"))
+    }
+}
+
+extension WatchPairing {
+    static func shared() -> WatchPairing? { WatchPairing(file: root.appending(path: "watch/pairing.json")) }
+}
+`
+
+const APPS = `import Foundation
+import WatchConnectivity
+import WidgetKit
+
+func settle() async { try? await Task.sleep(for: .milliseconds(30)) }
+func line(_ name: String, _ steps: [String]) { print(([name] + steps).joined(separator: "|")) }
+
+let phone = WCSession()
+WCSession.default = phone
+phone.activationState = .activated
+let watchA = root.appending(path: "phone-a")
+let watchB = root.appending(path: "phone-b")
+phone.watchDirectoryURL = watchA
+let sender = WatchSender.shared
+sender.start()
+
+func paired(_ folder: URL) -> String {
+    guard case .link(let link) = WatchLink.load(folder.appending(path: WatchLink.fileName)) else { return "locked" }
+    return link.pairing ?? "none"
+}
+
+sender.session(phone, didReceiveApplicationContext: WatchRequest(pairing: "a").message)
+await settle()
+var steps = [paired(watchA)]
+sender.session(phone, didReceiveApplicationContext: WatchRequest(pairing: "a-again").message)
+phone.watchDirectoryURL = watchB
+await settle()
+steps += [paired(watchA), paired(watchB)]
+phone.watchDirectoryURL = watchA
+phone.receivedApplicationContext = WatchRequest(pairing: "a-again").message
+sender.sessionWatchStateDidChange(phone)
+phone.watchDirectoryURL = watchB
+await settle()
+steps += [paired(watchA), paired(watchB)]
+line("switch", steps)
+`
+
+test.skipIf(!swiftc)(
+  'through a fake WCSession, the phone and Watch apps keep each ask to its own Watch and pairing',
+  async () => {
+    const dir = await mkdtemp(path.join(tmpdir(), 'earnrate-watch-apps-'))
+    const swift = path.join(ROOT, 'ios/earnrate')
+    try {
+      await Promise.all([
+        writeFile(path.join(dir, 'fakes.swift'), FAKES),
+        writeFile(path.join(dir, 'main.swift'), APPS),
+        ...Object.entries(STUBS).map(([name, source]) =>
+          writeFile(path.join(dir, `${name}.swift`), source),
+        ),
+      ])
+      for (const name of Object.keys(STUBS))
+        execFileSync(
+          'xcrun',
+          [
+            'swiftc',
+            '-swift-version',
+            '5',
+            '-parse-as-library',
+            '-emit-library',
+            '-static',
+            '-emit-module',
+            '-module-name',
+            name,
+            '-emit-module-path',
+            path.join(dir, `${name}.swiftmodule`),
+            '-o',
+            path.join(dir, `lib${name}.a`),
+            path.join(dir, `${name}.swift`),
+          ],
+          { cwd: dir, timeout: 120_000 },
+        )
+      execFileSync(
+        'xcrun',
+        [
+          'swiftc',
+          '-swift-version',
+          '5',
+          '-default-isolation',
+          'MainActor',
+          '-I',
+          dir,
+          '-L',
+          dir,
+          ...Object.keys(STUBS).map((name) => `-l${name}`),
+          '-o',
+          path.join(dir, 'apps'),
+          path.join(swift, 'WatchShared/Snapshot.swift'),
+          path.join(swift, 'WatchShared/SnapshotStore.swift'),
+          path.join(swift, 'earnrate/WatchLink.swift'),
+          path.join(swift, 'earnrate/WatchSender.swift'),
+          path.join(swift, 'Watch/WatchPairing.swift'),
+          path.join(swift, 'Watch/WatchReceiver.swift'),
+          path.join(dir, 'fakes.swift'),
+          path.join(dir, 'main.swift'),
+        ],
+        { timeout: 120_000 },
+      )
+      const lines = execFileSync(path.join(dir, 'apps'), [dir], {
+        encoding: 'utf8',
+      })
+        .trim()
+        .split('\n')
+
+      expect(lines).toEqual([
+        // An ask that arrives from one Watch just before the person switches
+        // to another is dropped, not granted in the new Watch's folder.
+        'switch|a|a|none|a|none',
+      ])
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  },
+  120_000,
+)

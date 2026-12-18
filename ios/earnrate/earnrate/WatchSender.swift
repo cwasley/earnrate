@@ -24,7 +24,7 @@ final class WatchSender: NSObject, WCSessionDelegate {
                 let sender = WatchSender.shared
                 guard sender.owed, let session = sender.session else { return }
                 sender.owed = false
-                sender.activated(WatchRequest(session.receivedApplicationContext))
+                sender.activated(WatchRequest(session.receivedApplicationContext), from: session.watchDirectoryURL)
             }
         }
         guard let session else { return }
@@ -33,11 +33,13 @@ final class WatchSender: NSObject, WCSessionDelegate {
     }
 
     // In this Watch's own folder, while one is paired and has the app; nil
-    // with none, or before the phone's first unlock.
-    private func load() -> (url: URL, link: WatchLink)? {
+    // with none, or before the phone's first unlock. With `watch`, nil once
+    // the person has switched away from that Watch.
+    private func load(from watch: URL? = nil) -> (url: URL, link: WatchLink)? {
         guard let session, session.activationState == .activated, session.isPaired, session.isWatchAppInstalled,
-              let url = session.watchDirectoryURL?.appending(path: WatchLink.fileName)
+              let folder = session.watchDirectoryURL, watch == nil || watch == folder
         else { return nil }
+        let url = folder.appending(path: WatchLink.fileName)
         guard case .link(let link) = WatchLink.load(url) else {
             owed = true
             return nil
@@ -91,8 +93,11 @@ final class WatchSender: NSObject, WCSessionDelegate {
         try? session.updateApplicationContext([WatchSnapshot.key: data])
     }
 
-    private func hear(_ request: WatchRequest?) {
-        guard let request, let (url, saved) = load() else { return }
+    // `watch` is the folder of the Watch that sent `request`, read when it
+    // arrived: during a switch the old Watch's last callbacks can run after
+    // the session is active for the new one.
+    private func hear(_ request: WatchRequest?, from watch: URL?) {
+        guard let request, let watch, let (url, saved) = load(from: watch) else { return }
         var link = saved
         guard link.hear(request) != .refused, (try? link.save(url)) != nil else { return }
         AppModel.shared.updateWatch()
@@ -100,8 +105,8 @@ final class WatchSender: NSObject, WCSessionDelegate {
 
     // On launch, and after switching to another paired Watch, which has its
     // own folder and its own ask. The Watch may have lost what it was sent.
-    private func activated(_ request: WatchRequest?) {
-        guard let (url, saved) = load() else { return }
+    private func activated(_ request: WatchRequest?, from watch: URL?) {
+        guard let watch, let (url, saved) = load(from: watch) else { return }
         var link = saved
         if let request { _ = link.hear(request) }
         link.resend()
@@ -111,9 +116,10 @@ final class WatchSender: NSObject, WCSessionDelegate {
 
     nonisolated func session(_ session: WCSession, activationDidCompleteWith state: WCSessionActivationState, error: Error?) {
         let request = WatchRequest(session.receivedApplicationContext)
+        let watch = session.watchDirectoryURL
         Task { @MainActor in
             guard state == .activated else { return }
-            self.activated(request)
+            self.activated(request, from: watch)
         }
     }
 
@@ -126,16 +132,19 @@ final class WatchSender: NSObject, WCSessionDelegate {
 
     nonisolated func sessionWatchStateDidChange(_ session: WCSession) {
         let request = WatchRequest(session.receivedApplicationContext)
-        Task { @MainActor in self.activated(request) }
+        let watch = session.watchDirectoryURL
+        Task { @MainActor in self.activated(request, from: watch) }
     }
 
     nonisolated func session(_ session: WCSession, didReceiveApplicationContext context: [String: Any]) {
         let request = WatchRequest(context)
-        Task { @MainActor in self.hear(request) }
+        let watch = session.watchDirectoryURL
+        Task { @MainActor in self.hear(request, from: watch) }
     }
 
     nonisolated func session(_ session: WCSession, didReceiveMessage message: [String: Any]) {
         let request = WatchRequest(message)
-        Task { @MainActor in self.hear(request) }
+        let watch = session.watchDirectoryURL
+        Task { @MainActor in self.hear(request, from: watch) }
     }
 }
