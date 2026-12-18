@@ -154,6 +154,24 @@ line("clear", [
     try phone.hear(try watch.ask()), try phone.send(), try watch.receive(phone.context), watch.face,
 ])
 
+let phoneC = Phone("c")
+let watchC = Watch("c")
+_ = try phoneC.hear(try watchC.ask())
+_ = try phoneC.send()
+steps = [try watchC.receive(phoneC.context)]
+var early = phoneC.link
+let earlyClear = early.clear(now: clock, zone: zone)
+clock = clock.addingTimeInterval(1)
+_ = try phoneC.send(empty)
+steps += [try watchC.receive(phoneC.context), try watchC.receive(earlyClear), watchC.pairing.current == nil ? "forgotten" : "kept"]
+_ = try phoneC.clear()
+let group = watchC.store.face.deletingLastPathComponent().path
+try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: group)
+steps.append((try? watchC.receive(phoneC.context)) == nil ? "failed" : "received")
+try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: group)
+steps += [watchC.pairing.current == nil ? "forgotten" : "kept", try watchC.receive(phoneC.context), watchC.face, watchC.pairing.current == nil ? "forgotten" : "kept"]
+line("replay", steps)
+
 let path = phone.url.path
 try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: path)
 let locked = WatchLink.load(phone.url) == .locked
@@ -241,6 +259,9 @@ test.skipIf(!swiftc)(
         // A clear made while the Watch was away is what it gets back; the
         // old pairing can't ask again, and a new ask starts over.
         'clear|cleared|cleared|open-phone|forgotten|ignored|refused|none|none|granted|sent|saved|picks',
+        // A clear whose face write failed ends the pairing when it comes
+        // again; an older clear never takes newer picks off.
+        'replay|saved|saved|late|kept|failed|kept|cleared|open-phone|forgotten',
         'files|true|true|true|bad|bad|bad|bad|bad|ok',
       ])
 

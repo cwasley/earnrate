@@ -61,6 +61,11 @@ nonisolated struct WatchPairing {
             forget()
             return .cleared
         case .saved: return .saved
+        case .late where snapshot.tables == nil && store.read() == .snapshot(snapshot):
+            // This clear again, after its face write failed: the face is
+            // repaired now, so the pairing ends.
+            forget()
+            return .cleared
         case .late: return .late
         case .unreadable: return .unreadable
         case .newer: return .newer
