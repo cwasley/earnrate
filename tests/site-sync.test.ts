@@ -13,11 +13,13 @@ import { loadCatalog } from '../src/data/load.ts'
 import { JsonWalletStore } from '../src/data/store.ts'
 import { recommend } from '../src/engine/recommend.ts'
 import { parseWalletYaml, walletYaml } from '../src/format/wallet-yaml.ts'
+import { CardChange } from '../src/mcp/inputs.ts'
 import { walletApi } from '../src/mcp/wallet-api.ts'
 import {
   WalletCardSchema,
   WalletSchema,
   type Wallet,
+  type WalletCard,
 } from '../src/schema/wallet.ts'
 import { normalizeWallet } from '../site/app/saved-wallet.ts'
 import { openedChange } from '../site/app/bonus-change.ts'
@@ -526,28 +528,38 @@ describe('combining two wallets', () => {
     )
   })
 
-  test("a synced date correction keeps an older wallet's reward past today's limits", async () => {
+  const hostedWith = async (id: string, bonus: WalletCard['bonus']) => {
     const store = new JsonWalletStore(
       catalog,
       memoryBackend(),
       'your saved wallet',
     )
-    const api = walletApi({ catalog, store, today: () => TODAY })
-    const id = 'amex-gold'
-    const legacy = { spent: 400, spend: 3000, dollars: 100.125 }
-    await store.replace(
-      WalletSchema.parse({
-        cards: [{ id, bonus: { opened: '2026-09-01', ...legacy } }],
-      }),
-    )
+    await store.replace(WalletSchema.parse({ cards: [{ id, bonus }] }))
     const saved = (await store.load())?.cards[0]
     if (!saved) throw new Error('no card')
-    const change = openedChange(saved, '2026-09-03', {
-      tracking: true,
-      introRates: false,
-      unsaved: '',
+    return {
+      store,
+      saved,
+      api: walletApi({ catalog, store, today: () => TODAY }),
+    }
+  }
+  const correction = (saved: WalletCard, date: string) =>
+    updateOp({
+      id: saved.id,
+      ...openedChange(saved, date, {
+        tracking: true,
+        introRates: false,
+        unsaved: '',
+      }),
     })
-    const reply = await api.change(updateOp({ id, ...change }))
+
+  test("a synced date correction keeps an older wallet's reward past today's limits", async () => {
+    const legacy = { spent: 400, spend: 3000, dollars: 100.125 }
+    const { store, saved, api } = await hostedWith('amex-gold', {
+      opened: '2026-09-01',
+      ...legacy,
+    })
+    const reply = await api.change(correction(saved, '2026-09-03'))
     expect(reply.body.error).toBeUndefined()
     expect(reply.status).toBe(200)
     expect((await store.load())?.cards[0]?.bonus).toMatchObject({
@@ -556,11 +568,69 @@ describe('combining two wallets', () => {
     })
 
     const entered = updateOp({
-      id,
+      id: 'amex-gold',
       bonus: { opened: '2026-09-03', dollars: 100.375 },
     })
     expect((await api.change(entered)).body.error).toMatch(/whole cents/)
     expect((await store.load())?.cards[0]?.bonus?.dollars).toBe(100.125)
+  })
+
+  test('a synced date correction keeps an imported reward entry would refuse', async () => {
+    const cash = catalog.cards.find(
+      (c) => c.currency === 'cash' && (c.welcome_offer?.spend ?? 0) > 0,
+    )
+    if (!cash) throw new Error('no cash back card with an offer')
+    for (const [id, imported] of [
+      ['amex-gold', { spent: 0, spend: 6000, points: 60_000, dollars: 50 }],
+      [cash.id, { spent: 0, spend: 500, points: 20_000 }],
+    ] as const) {
+      const { store, saved, api } = await hostedWith(id, {
+        opened: '2026-09-01',
+        ...imported,
+      })
+      const reply = await api.change(correction(saved, '2026-09-03'))
+      expect(reply.body.error).toBeUndefined()
+      expect((await store.load())?.cards[0]?.bonus).toMatchObject({
+        opened: '2026-09-03',
+        ...imported,
+      })
+    }
+  })
+
+  test('a synced date correction keeps terms changed since the page loaded', async () => {
+    const id = 'barclays-jetblue-plus'
+    const { store, saved, api } = await hostedWith(id, {
+      opened: '2026-09-01',
+      spent: 0,
+    })
+    const claude = await store.updateCard(
+      { id, bonus: { opened: '2026-09-01', points: 90_000, spend: 3000 } },
+      TODAY,
+    )
+    if (!claude.ok) throw new Error(claude.error)
+    const reply = await api.change(correction(saved, '2026-09-03'))
+    expect(reply.body.error).toBeUndefined()
+    expect((await store.load())?.cards[0]?.bonus).toMatchObject({
+      opened: '2026-09-03',
+      points: 90_000,
+      spend: 3000,
+    })
+  })
+
+  test("only earnrate.dev's update_card takes keepTerms", async () => {
+    const { api } = await hostedWith('amex-gold', {
+      opened: '2026-09-01',
+      spent: 0,
+    })
+    const bonus = { opened: '2026-09-03', keepTerms: true }
+    expect(CardChange.safeParse({ cardId: 'amex-gold', bonus }).success).toBe(
+      false,
+    )
+    const unknown = await api.change({
+      tool: 'update_card',
+      input: { cardId: 'amex-gold', bonus: { ...bonus, kept: true } },
+    })
+    expect(unknown).toMatchObject({ status: 400, body: { error: /kept/ } })
   })
 
   test('sync refuses a new personal reward with both units', async () => {

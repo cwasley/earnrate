@@ -77,15 +77,16 @@ export function walletApi(deps: WalletApiDeps) {
     run: ({ expectedBonus, ...args }) =>
       tools.remove_card.run(args, expectedBonus),
   }
-  // A date correction in Card Settings sends the saved reward again, and an
-  // older wallet may hold one outside today's entry limits. The engine still
-  // refuses any other reward outside them.
-  const SavedBonus = CardChange.shape.bonus.unwrap().unwrap().extend({
-    points: WalletCardSchema.shape.bonus.unwrap().shape.points,
-    dollars: WalletCardSchema.shape.bonus.unwrap().shape.dollars,
-  })
+  // Card Settings corrects a date with keepTerms, so the terms come from the
+  // wallet as stored here. Claude's update_card doesn't take it.
+  const DateCorrection = CardChange.shape.bonus
+    .unwrap()
+    .unwrap()
+    .extend({
+      keepTerms: z.literal(true).optional(),
+    })
   const UpdateCard = tools.update_card.input.extend({
-    bonus: SavedBonus.nullable().optional(),
+    bonus: DateCorrection.nullable().optional(),
   })
   const update: Handler<typeof UpdateCard> = {
     input: UpdateCard,
