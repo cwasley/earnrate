@@ -71,6 +71,11 @@ line("rows", [
 let none = try screen("no-pick").row("category:gas")!
 let unsure = try screen("choice").here!
 line("no-pick", [none.spoken, "\\(none.onPhone)", unsure.spoken, "\\(unsure.onPhone)"])
+line("routes", [
+    nine.shows(.answer(groceries.id)), nine.shows(.explain(groceries.id)),
+    nine.shows(.answer(dining.id)), nine.shows(.explain(dining.id)),
+    nine.shows(.explain("category:nothing")),
+].map { "\\($0)" })
 line("private", [dining.spokenPrivately, groceries.spokenPrivately, nine.here!.spokenPrivately, unsure.spokenPrivately])
 
 var fixtures = [WatchFixtures.launchScreen(["watch", "-EarnrateWatch", "here"], now: now)?.here?.label ?? "none"]
@@ -150,6 +155,8 @@ test.skipIf(!swiftc)(
           'none',
         ].join('|'),
         'no-pick|Gas. None of your cards earns rewards you can spend here|false|This place. Check on iPhone|true',
+        // An explanation goes with its row's pick.
+        'routes|true|true|true|false|false',
         // Locked or Always On, VoiceOver says what a row is for and nothing
         // that names a store, card, rate or offer.
         'private|Dining|Groceries|Here|Here',
@@ -208,10 +215,10 @@ test('the Watch screens keep picks private, spoken whole and one tap from their 
   expect(list).toMatch(
     /if !nearby \{[\s\S]*?"Phone not nearby"[\s\S]*?"Updated at \\\(screen\.updated\.formatted/,
   )
-  // A tap rechecks the cached picks before opening a row.
-  expect(app).toMatch(
-    /guard \(recheck\(\) \?\? screen\)\.row\(route\.id\) != nil/,
-  )
+  // A tap rechecks the cached picks before opening a row, and a new
+  // snapshot closes whatever no longer applies.
+  expect(app).toMatch(/guard \(recheck\(\) \?\? screen\)\.shows\(route\)/)
+  expect(app).toMatch(/path\.firstIndex\(where: \{ !screen\.shows\(\$0\) \}\)/)
   // No card id on screen, and no text cut short at large sizes.
   expect(views).not.toMatch(/cardId|lineLimit/)
   expect(views).not.toMatch(/\u2212/)

@@ -105,16 +105,7 @@ struct WatchMessage: View {
 // while the row is still there: a tap rechecks first, and a row that's gone
 // after a new snapshot or expiry (Here) takes its screens with it.
 struct WatchScreenView: View {
-    enum Route: Hashable {
-        case answer(String)
-        case explain(String)
-
-        var id: String {
-            switch self {
-            case .answer(let id), .explain(let id): id
-            }
-        }
-    }
+    typealias Route = WatchScreen.Route
 
     let screen: WatchScreen
     let recheck: () -> WatchScreen?
@@ -135,7 +126,7 @@ struct WatchScreenView: View {
             NavigationStack(path: $path) {
                 EverydayView(screen: screen, open: open, nearby: nearby)
                     .navigationDestination(for: Route.self) { route in
-                        if let row = screen.row(route.id) {
+                        if screen.shows(route), let row = screen.row(route.id) {
                             switch route {
                             case .answer:
                                 AnswerView(row: row) { open(.explain(row.id)) }
@@ -153,14 +144,14 @@ struct WatchScreenView: View {
     }
 
     private func open(_ route: Route) {
-        guard (recheck() ?? screen).row(route.id) != nil else { return }
+        guard (recheck() ?? screen).shows(route) else { return }
         path.append(route)
     }
 
     // A fresh Here with a pick opens over the list; rows that left the
-    // screen close theirs.
+    // screen, or lost their pick, close what no longer applies.
     private func follow() {
-        if let gone = path.firstIndex(where: { screen.row($0.id) == nil }) {
+        if let gone = path.firstIndex(where: { !screen.shows($0) }) {
             path.removeSubrange(gone...)
         }
         guard let here = screen.here, here.pick != nil, here.expires != openedHere else { return }

@@ -49,6 +49,17 @@ nonisolated struct WatchScreen: Equatable {
         var spokenPrivately: String { here ? "Here" : label }
     }
 
+    enum Route: Hashable {
+        case answer(String)
+        case explain(String)
+
+        var id: String {
+            switch self {
+            case .answer(let id), .explain(let id): id
+            }
+        }
+    }
+
     static let hereId = "here"
     static let checkPhone = "Check on iPhone"
 
@@ -82,6 +93,14 @@ nonisolated struct WatchScreen: Equatable {
 
     func row(_ id: String) -> Row? {
         id == Self.hereId ? here : (everyday + places).first { $0.id == id }
+    }
+
+    // Whether a pushed screen still has something to show: its row, and for
+    // an explanation, the row's pick.
+    func shows(_ route: Route) -> Bool {
+        guard let row = row(route.id) else { return false }
+        if case .explain = route { return row.pick != nil }
+        return true
     }
 
     private static func row(_ row: WatchRow) -> Row {
