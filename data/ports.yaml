@@ -1,8 +1,10 @@
-# Common cruise ports, for Port by port and port search. Only a port's name,
-# the words people search it by and its country: a stop's currency comes
-# from country-currencies.yaml, and nothing about a port is recorded that
-# a source on file doesn't state. A cruise line's private island is its
-# country's. Schema: src/schema/ports.ts.
+# Common cruise ports, for Port by port and port search. A port's name, the
+# words people search it by and its country (a stop's currency comes from
+# country-currencies.yaml); nothing about a port is recorded that a source
+# on file doesn't state. A cruise line's private island is its country's.
+# `paid_on: cruise-account` only where the cruise line's own page, quoted
+# under `evidence`, says purchases there go on the cruise account.
+# Schema: src/schema/ports.ts.
 
 # The Bahamas
 - id: nassau
@@ -16,6 +18,10 @@
   name: Perfect Day at CocoCay
   country: BS
   aliases: [cococay, coco cay, little stirrup cay]
+  paid_on: cruise-account
+  evidence:
+    - url: https://www.royalcaribbean.com/faq/questions/how-do-i-pay-for-things-on-perfect-day-at-cococay
+      quote: 'You’ll need your SeaPass® card to pay for things on the island.'
 - id: half-moon-cay
   name: Half Moon Cay
   country: BS

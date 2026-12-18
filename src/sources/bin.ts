@@ -118,6 +118,9 @@ const prices = catalog.billPrices
 const brandPrices = catalog.perks?.brand_prices
 const currencies = catalog.countryCurrencies
 const costcoTravel = catalog.costcoTravel
+const portQuotes = (catalog.ports ?? []).flatMap((p) =>
+  (p.evidence ?? []).map((e) => ({ rule: `paid_on.${p.id}`, ...e })),
+)
 const others: OtherSource[] = [
   { id: 'tax-payments', ...tax },
   ...(prices ? [{ id: 'bill-prices', ...prices }] : []),
@@ -133,6 +136,15 @@ const others: OtherSource[] = [
       ]
     : []),
   ...(costcoTravel ? [{ id: 'costco-travel', ...costcoTravel }] : []),
+  ...(portQuotes.length > 0
+    ? [
+        {
+          id: 'ports',
+          source_urls: [...new Set(portQuotes.map((e) => e.url))],
+          evidence: portQuotes,
+        },
+      ]
+    : []),
 ]
 const idList = (value: string | undefined) =>
   value === undefined

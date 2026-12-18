@@ -90,6 +90,22 @@ export function cruiseProblems(catalog: Catalog): string[] {
       )
     else if (money?.names[currency] === undefined)
       problems.push(`ports.yaml ${port.id}: no name on file for ${currency}`)
+    const where = `ports.yaml ${port.id}`
+    const quotes = (port.evidence ?? []).map((e) => ({
+      rule: 'paid_on',
+      ...e,
+    }))
+    problems.push(
+      ...quoteProblems(
+        where,
+        quotes.map((e) => e.url),
+        quotes,
+      ),
+    )
+    if (port.paid_on !== undefined && quotes.length === 0)
+      problems.push(`${where}: no quote says how purchases there are paid`)
+    if (port.paid_on === undefined && quotes.length > 0)
+      problems.push(`${where}: evidence for no fact on file`)
     for (const word of new Set([port.name, ...port.aliases].map(portWords))) {
       const other = words.get(word)
       if (other !== undefined && other !== port.id)

@@ -34,9 +34,12 @@ describe('port by port', () => {
       'cozumel',
       'roatan',
     ])
-    expect(plan.stops.map((s) => s.card?.cardId)).toEqual(
-      Array(4).fill('citi-costco-anywhere-visa'),
-    )
+    expect(plan.stops.map((s) => s.card?.cardId)).toEqual([
+      'citi-costco-anywhere-visa',
+      undefined,
+      'citi-costco-anywhere-visa',
+      'citi-costco-anywhere-visa',
+    ])
     expect(plan.everyPort?.cardId).toBe('citi-costco-anywhere-visa')
     expect(plan.keepForHome).toEqual([
       expect.objectContaining({ cardId: 'amex-blue-cash-preferred' }),
@@ -75,15 +78,30 @@ describe('port by port', () => {
     })
   })
 
+  test('where purchases go on the cruise account, no card or currency tip', () => {
+    for (const w of [wallet(HER_CARDS), null]) {
+      const [nassau, cococay] = run(w, ['nassau', 'cococay']).stops
+      expect(nassau?.card).not.toBeNull()
+      expect(nassau?.cruiseAccount).toBe(false)
+      expect(cococay).toMatchObject({
+        card: null,
+        tip: null,
+        cruiseAccount: true,
+        noCard: PORT_TEXT.cruiseAccount,
+      })
+    }
+    expect(run(null, ['cococay']).everyPort).toBeNull()
+  })
+
   test('at most one tip a stop, and none where the dollar is local', () => {
     const plan = run(
       null,
       (catalog.ports ?? []).map((p) => p.id),
     )
     for (const stop of plan.stops) {
-      expect(stop.tip === null).toBe(stop.dollarIsLocal)
+      expect(stop.tip === null).toBe(stop.dollarIsLocal || stop.cruiseAccount)
       expect(stop.line).not.toBe('')
-      expect(stop.card).not.toBeNull()
+      expect(stop.card === null).toBe(stop.cruiseAccount)
     }
   })
 
@@ -251,6 +269,15 @@ describe('ports and currency data', () => {
     })
     expect(catalogProblems(c)).toContain(
       'ports.yaml labadee: no currency on file for HT',
+    )
+  })
+
+  test('a port paid on the cruise account needs a quote', () => {
+    const c = broken()
+    const nassau = c.ports?.find((p) => p.id === 'nassau')
+    if (nassau) nassau.paid_on = 'cruise-account'
+    expect(catalogProblems(c)).toContain(
+      'ports.yaml nassau: no quote says how purchases there are paid',
     )
   })
 

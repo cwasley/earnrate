@@ -988,6 +988,18 @@ describe('cruises', () => {
     )
   })
 
+  test('ports and --port say when purchases go on the cruise account', async () => {
+    const { stdout } = await cli(['ports', 'nassau', 'cococay', '--every-card'])
+    expect(stdout).toContain(
+      `Perfect Day at CocoCay, the Bahamas\n  Bahamian dollar · same as US$1\n  ${PORT_TEXT.cruiseAccount}\n\n`,
+    )
+    const answer = await cli(['shore excursion', '--port', 'cococay'])
+    expect(answer.stdout + answer.stderr).toContain(
+      PORT_TEXT.onAccount('Perfect Day at CocoCay'),
+    )
+    expect(answer.stdout).toContain('This is a likely answer, not a sure one.')
+  })
+
   test("ports names a later stop's own assumptions", async () => {
     const { stdout } = await cli([
       'ports',

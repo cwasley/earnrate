@@ -21,7 +21,7 @@ import {
 import { costcoTravelLines } from '../engine/costco-travel.ts'
 import { ALL_PERSONAL_CARDS, exploreCards } from '../engine/explore.ts'
 import { effectiveMemberships } from '../engine/memberships.ts'
-import { findPort } from '../engine/ports.ts'
+import { findPort, PORT_TEXT } from '../engine/ports.ts'
 import {
   profileText,
   savedValueIds,
@@ -324,6 +324,7 @@ export async function runStore(argv: string[], io: Io): Promise<number> {
 
   const catalog = await loadCatalog()
   let country = options.country
+  let onAccount: string | null = null
   if (options.port !== null) {
     const port = findPort(catalog, options.port)
     if (port === null) {
@@ -333,6 +334,8 @@ export async function runStore(argv: string[], io: Io): Promise<number> {
       return USAGE_ERROR
     }
     country = port.country
+    if (port.paid_on === 'cruise-account')
+      onAccount = PORT_TEXT.onAccount(port.name)
   }
   const loaded = await cardsToUse(catalog, walletPath(io.env), io, options)
   if (loaded === null) return RUNTIME_ERROR
@@ -361,7 +364,7 @@ export async function runStore(argv: string[], io: Io): Promise<number> {
     options.category,
     catalog,
   )
-  const notices: string[] = []
+  const notices: string[] = onAccount === null ? [] : [onAccount]
   if (llmOn && merchant.source === 'none') {
     const opened = await openLlmSession({
       env: io.env,
@@ -440,11 +443,18 @@ export async function runStore(argv: string[], io: Io): Promise<number> {
   const wallet = options.valuation
     ? withValuationProfile(loaded, options.valuation)
     : loaded
-  const rec = recommend(catalog, wallet, purchase, merchant, {
+  const answer = recommend(catalog, wallet, purchase, merchant, {
     today: io.today,
     savedValues: savedValueIds(loaded.valuations, options.valuation),
     travelSites: true,
   })
+  const rec =
+    onAccount !== null && answer.decision?.confidence === 'high'
+      ? {
+          ...answer,
+          decision: { ...answer.decision, confidence: 'medium' as const },
+        }
+      : answer
 
   const costco = costcoTravelLines(
     catalog,

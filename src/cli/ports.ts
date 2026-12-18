@@ -140,7 +140,7 @@ export function formatPorts(plan: PortByPort): string {
     if (stop.tip) lines.push(`  ${stop.tip}`)
     lines.push('')
   }
-  if (plan.everyPort && plan.stops.length > 1)
+  if (plan.everyPort && plan.stops.filter((s) => !s.cruiseAccount).length > 1)
     lines.push(`Your card for every port: ${plan.everyPort.name}.`)
   const nameOf = (id: string) =>
     plan.stops.find((s) => s.portId === id)?.name ?? id

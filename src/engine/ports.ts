@@ -17,6 +17,9 @@ export const PORT_TEXT = {
   chooseLocal: (plural: string) =>
     `If a card machine offers U.S. dollars, choose ${plural}.`,
   territoryFees: TERRITORY_FEES,
+  cruiseAccount: 'Purchases here go on your cruise account.',
+  onAccount: (port: string) =>
+    `At ${port}, purchases go on your cruise account, not straight on a card.`,
 } as const
 
 export type PortStopRequest = { port: string; date?: string | null }
@@ -47,6 +50,9 @@ export type PortStop = {
   // "Mexican peso · pay in pesos", "Bahamian dollar · same as US$1"
   line: string
   card: TripCard | null
+  // A source on file says purchases there go on the cruise account, so
+  // there's no card pick or currency tip.
+  cruiseAccount: boolean
   noCard: string | null // in place of a card: NONE_SPENDABLE, NONE_USABLE
   tip: string | null // at most one
 }
@@ -146,7 +152,10 @@ export function portByPort(
     const dollarsTaken = money?.dollars_taken.includes(country) ?? false
     const perDollar =
       currency === null ? null : (money?.pegs[currency.code] ?? null)
-    const made = pick(country, date ?? request.today)
+    const cruiseAccount = port.paid_on === 'cruise-account'
+    const made = cruiseAccount
+      ? { card: null, allCharge: null, noCard: PORT_TEXT.cruiseAccount }
+      : pick(country, date ?? request.today)
     if (country !== 'US' && made.allCharge !== null) {
       const text = made.allCharge
       const same = allCharge.find((a) => a.text === text)
@@ -166,22 +175,24 @@ export function portByPort(
       perDollar,
       line: currencyLine(currency, perDollar, dollarsTaken),
       card: made.card,
+      cruiseAccount,
       noCard: made.noCard,
       tip:
-        currency !== null && !dollarIsLocal
+        currency !== null && !dollarIsLocal && !cruiseAccount
           ? PORT_TEXT.chooseLocal(currency.plural)
           : null,
     }
   })
 
-  const [first] = stops
+  const carded = stops.filter((s) => !s.cruiseAccount)
+  const [first] = carded
   const everyPort =
     first?.card != null &&
-    stops.every((s) => s.card?.cardId === first.card?.cardId)
+    carded.every((s) => s.card?.cardId === first.card?.cardId)
       ? first.card
       : null
 
-  const abroad = stops.some((s) => s.country !== 'US')
+  const abroad = carded.some((s) => s.country !== 'US')
   const keepForHome =
     wallet === null || !abroad
       ? []
