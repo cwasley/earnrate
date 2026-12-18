@@ -774,3 +774,15 @@ test('a cap whose fallback is unknown keeps the payer at medium confidence', () 
     capBounds: [{ lower: null, mayChangePayer: null }],
   })
 })
+
+test('the same points on both sides name no payer at another point value', () => {
+  const preferred = 'chase-sapphire-preferred'
+  for (const amount of [null, 50]) {
+    const result = compare('Gas', [preferred], [preferred], { amount })
+    expect(result).toMatchObject({ outcome: 'either', delta: null })
+    expect(result.conditions.some((c) => c.flips)).toBe(false)
+  }
+  const reserve = compare('Chipotle', ['chase-sapphire-reserve'], [preferred])
+  expect(reserve).toMatchObject({ outcome: 'either' })
+  expect(reserve.conditions.some((c) => c.flips)).toBe(false)
+})
