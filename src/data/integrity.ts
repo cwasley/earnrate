@@ -12,7 +12,7 @@ import {
   evaluateCard,
   purchaseContext,
 } from '../engine/evaluate.ts'
-import { sameOffer } from '../engine/bonus.ts'
+import { sameOffer, saysOutside } from '../engine/bonus.ts'
 import { idealHolding } from '../engine/explore.ts'
 import { NAMED_LISTS, namedKey, quoteNames } from '../engine/named.ts'
 import { isAnniversary } from '../engine/periods.ts'
@@ -1002,20 +1002,6 @@ function perksProblems(
   problems.push(...cardPerksProblems(catalog, merchantIds))
   if (EVERY_FEE_CARD_HAS_PERKS) problems.push(...missingCardPerks(catalog))
   return problems
-}
-
-// "outside of REI", "outside REI" or "non-REI", by the store's name or an
-// alias.
-function saysOutside(catalog: Catalog, id: string, quote: string): boolean {
-  const m = findMerchant(catalog, id)
-  return [m?.name, ...(m?.aliases ?? [])].some(
-    (name) =>
-      name !== undefined &&
-      new RegExp(
-        `(?:\\boutside (?:of )?|\\bnon-)${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![a-z0-9])`,
-        'i',
-      ).test(quote),
-  )
 }
 
 // A category's words as a quote may say them: its name and aliases, each

@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest'
 import { catalogProblems } from '../src/data/integrity.ts'
 import { loadCatalog } from '../src/data/load.ts'
+import { withOfferDays } from '../src/engine/offers.ts'
 
 const catalog = await loadCatalog()
 
@@ -88,4 +89,28 @@ test("REI's offer counts only a purchase outside REI, as its quote says", () => 
   )
   expect(entry?.outside).toEqual(['rei'])
   expect(catalogProblems(catalog)).toEqual([])
+})
+
+test("a downloaded welcome offer whose quotes no longer say outside REI isn't called outside REI", async () => {
+  const rei = (c: typeof catalog) => {
+    const card = c.cards.find(
+      (x) => x.id === 'capital-one-rei-co-op-mastercard',
+    )
+    if (!card?.welcome_offer) throw new Error('Missing REI Co-op')
+    return { card, offer: card.welcome_offer }
+  }
+  const now = rei(catalog)
+  expect(withOfferDays(catalog, now.card.id, now.offer)).toMatchObject({
+    days: 60,
+    outside: 'REI',
+  })
+  const copy = await loadCatalog()
+  const changed = rei(copy)
+  for (const e of changed.card.evidence)
+    if (e.rule === 'welcome_offer')
+      e.quote =
+        'Earn a $100 REI gift card after your first purchase within 60 days from account opening.'
+  const terms = withOfferDays(copy, changed.card.id, changed.offer)
+  expect(terms).toMatchObject({ days: 60 })
+  expect(terms).not.toHaveProperty('outside')
 })
