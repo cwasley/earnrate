@@ -184,7 +184,9 @@ describe('what the layouts may show', () => {
     expect(status).toMatch(
       /\.privacySensitive\(sensitive\)\s*\.accessibilityElement\(children: \.ignore\)\s*\.accessibilityLabel\(/,
     )
-    for (const call of lock.matchAll(/status\(glyph: [^\n]*title: pick\.[^\n]*\)/g))
+    for (const call of lock.matchAll(
+      /status\(glyph: [^\n]*title: pick\.[^\n]*\)/g,
+    ))
       expect(call[0]).toContain('sensitive: true')
   })
 

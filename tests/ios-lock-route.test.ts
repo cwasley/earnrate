@@ -72,7 +72,9 @@ describe('a tap on the trip opens a fresh answer, never the card it showed', () 
 
   test('the activity links every face, the same whether or not the system hides it', async () => {
     const activity = await swift('earnrateWidgets/ShoppingActivity.swift')
-    expect([...activity.matchAll(/\.widgetURL\(link\(context\)\)/g)]).toHaveLength(2)
+    expect([
+      ...activity.matchAll(/\.widgetURL\(link\(context\)\)/g),
+    ]).toHaveLength(2)
     expect(activity).toMatch(
       /ShoppingFace\(context\.state, deadline: context\.attributes\.deadline, stale: context\.isStale, redacted: false\)\.link\(context\.state\)/,
     )
@@ -291,18 +293,18 @@ describe.skipIf(!swiftc)('the trip link opens only the stop showing', () => {
 
   test('the stop showing reopens its place and the card it showed, changing nothing', () => {
     expect(said('no trip')).toBe('true')
-    expect(said('sent the stop\'s link')).toBe('true')
+    expect(said("sent the stop's link")).toBe('true')
     expect(said('reopened place')).toBe('a')
     expect(said('reopened card')).toBe('gold')
     expect(said('reopen sent nothing')).toBe('true')
     expect(said('reopen kept the stop')).toBe('true')
     expect(said('another link')).toBe('true')
     expect(said('links differ per stop')).toBe('true')
-    expect(said('new stop\'s link')).toBe('b')
+    expect(said("new stop's link")).toBe('b')
   })
 
   test('a replaced, expired, left, ended, dismissed or relaunched stop opens nothing of it', () => {
-    expect(said('replaced stop\'s link')).toBe('true')
+    expect(said("replaced stop's link")).toBe('true')
     expect(said('past its ten minutes')).toBe('true')
     expect(said('left the store')).toBe('true')
     expect(said('trip ended')).toBe('true')
