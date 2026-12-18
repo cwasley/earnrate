@@ -12,14 +12,11 @@
           amex-blue-business-plus,
           amex-blue-cash-everyday,
           amex-blue-cash-preferred,
-          amex-delta-skymiles-blue,
           amex-delta-skymiles-gold,
-          amex-delta-skymiles-gold-business,
           amex-delta-skymiles-platinum,
           amex-gold,
           amex-hilton-honors-aspire,
           amex-hilton-honors-surpass,
-          amex-marriott-bonvoy-business,
           amex-platinum,
           bank-of-america-atmos-rewards-business,
           bilt-obsidian,
@@ -52,7 +49,6 @@
           usbank-altitude-go,
           venmo-credit-card,
           verizon-visa-card,
-          wells-fargo-autograph,
           wells-fargo-autograph-journey,
         ]
       field: rules

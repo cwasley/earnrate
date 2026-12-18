@@ -2322,10 +2322,6 @@ plain_rule_notes:
     note_hash: 2278242d6fa06203
 
   # == Which places count, plus a caveat true of every card ==
-  # Bars (MCC 5813), bakeries, caterers and the named venues (Dodger Stadium, Bellagio) are already excluded
-  - card: amex-gold
-    rule: restaurants
-    note_hash: 8b9249bd41cf39f4
   # 'Charged directly with the airline or through Amex Travel': at a named airline the merchant is the airline
   - card: amex-gold
     rule: flights
@@ -2350,10 +2346,6 @@ plain_rule_notes:
   - card: chase-ihg-one-rewards-business
     rule: dining-gas-advertising
     note_hash: cb1fa2bdd2824885
-  # Only a venue-coding caveat ('may code as that place instead')
-  - card: amex-marriott-bonvoy-business
-    rule: restaurants
-    note_hash: a2fcb9b9294fb42e
   # Restaurants inside hotels or grocery stores and some food trucks may not code as dining: venue coding
   - card: capital-one-savor
     rule: dining
@@ -2394,26 +2386,6 @@ plain_rule_notes:
   - card: verizon-visa-card
     rule: restaurants
     note_hash: 2de3606c8684fbcf
-  # Delivery apps are excluded by merchant; bakeries are another category; 'food at grocery stores' is venue coding
-  - card: wells-fargo-autograph
-    rule: dining
-    note_hash: bedf2d5ba7161631
-  # Same shape as Gold restaurants (MCC 5813 and named venues excluded; venue coding left)
-  - card: amex-delta-skymiles-blue
-    rule: restaurants
-    note_hash: dcb1466ea5cfecf7
-  # Same as Delta Blue restaurants
-  - card: amex-delta-skymiles-gold-business
-    rule: restaurants
-    note_hash: dcb1466ea5cfecf7
-  # Same as Delta Blue restaurants
-  - card: amex-delta-skymiles-gold
-    rule: restaurants
-    note_hash: dcb1466ea5cfecf7
-  # Same as Delta Blue restaurants
-  - card: amex-delta-skymiles-platinum
-    rule: restaurants
-    note_hash: dcb1466ea5cfecf7
   # U.S.-only is modeled (geography); 'possibly not' inside hotels, casinos or venues is venue coding
   - card: amex-hilton-honors-aspire
     rule: us-restaurants
