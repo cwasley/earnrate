@@ -76,8 +76,8 @@ describe('the trip table is made at the start and dropped on every change', () =
       /ShoppingTable\(data, generation: generation, basis: basis\)[\s\S]*session\.use\(table\)/,
     )
     const app = await swift('earnrate/AppModel.swift')
-    expect(app).toMatch(
-      /var writesWaiting: Bool \{ \(try\? purchases\.waiting\(\)\.isEmpty\) != true \}/,
+    expect(app).toContain(
+      'var writesWaiting: Bool { (try? purchases.waiting().isEmpty) != true',
     )
   })
 
@@ -153,6 +153,62 @@ describe('the trip table is made at the start and dropped on every change', () =
     expect(stands).toMatch(/basis == Self\.tableBasis\(\)/)
     expect(live).toMatch(
       /await session\.show\(pending, row: shown, still: stands\)/,
+    )
+  })
+
+  test('a wallet write that lands drops the picks even if its journal never finishes', async () => {
+    const commit = await swift('earnrate/PurchaseCommit.swift')
+    const write = body(commit, 'private func writeWallet(')
+    const landed = write.indexOf('defer { landed() }')
+    expect(landed).toBeGreaterThan(-1)
+    expect(landed).toBeLessThan(write.indexOf('try wallet.save(next)'))
+    expect(landed).toBeGreaterThan(write.indexOf('try write(.wallet)'))
+    const save = body(commit, 'private func save(_ draft: Draft')
+    expect(save.indexOf('try writeWallet(')).toBeLessThan(
+      save.indexOf('try finish(journal'),
+    )
+    expect(commit).toMatch(
+      /var committing: Bool \{ FileManager\.default\.fileExists\(atPath: files\.url\(\.journal\)\.path\) \}/,
+    )
+    const app = await swift('earnrate/AppModel.swift')
+    expect(app).toMatch(
+      /landed: \{ ShoppingSession\.shared\.invalidateTable\(\) \}\n    \)/,
+    )
+    expect(app).toMatch(
+      /var writesWaiting: Bool \{ \(try\? purchases\.waiting\(\)\.isEmpty\) != true \|\| purchases\.committing \}/,
+    )
+  })
+
+  test('Abroad mode turning on or off retires a store shown before the rebuild', async () => {
+    const abroad = await swift('earnrate/Abroad.swift')
+    for (const head of [
+      'func saw(region',
+      'func set(_ next',
+      'func followTrip(',
+    ]) {
+      expect(body(abroad, head)).toContain('AppModel.shared.updateNudges()')
+    }
+    const app = await swift('earnrate/AppModel.swift')
+    for (const head of ['func updateNudges()', 'func workOutNudgesNow()']) {
+      const update = body(app, head)
+      const refresh = update.indexOf(
+        'ShoppingSession.shared.refresh(basis: StoreNudges.tableBasis())',
+      )
+      expect(refresh, head).toBeGreaterThan(-1)
+      expect(refresh, head).toBeLessThan(update.indexOf('nudging?.cancel()'))
+    }
+  })
+
+  test('a visit takes its background time before the table is made again', async () => {
+    const nudges = await swift('earnrate/StoreNudges.swift')
+    const live = body(nudges, 'private func live(')
+    const task = live.indexOf(
+      'UIApplication.shared.beginBackgroundTask(withName: "store stop")',
+    )
+    expect(task).toBeGreaterThan(-1)
+    expect(task).toBeLessThan(live.indexOf('await prepareTableIfWanted()'))
+    expect(nudges).toMatch(
+      /func stopped\(at location: CLLocation[\s\S]*?await self\.arrived\(at: near/,
     )
   })
 
@@ -309,6 +365,19 @@ clock.advance(5)
 line("invalidated place decided again", session.arriving(at: ["a"], on: clock.now) != nil)
 session.end()
 line("table outlived the trip", session.row(store: "costco", on: day) != nil)
+
+// Abroad mode or the day changed while a store shows: it goes back to
+// waiting at once.
+_ = session.start(foreground: true)
+session.use(table(session.tableGeneration, basis: "home"))
+clock.advance(30)
+let abroad = session.arriving(at: ["a"], on: clock.now)!
+_ = await session.show(abroad, row: session.row(place: "a", on: day)!)
+line("other basis took", session.refresh(basis: "abroad"))
+await session.settled()
+line("other basis kept the stop", session.stop != nil)
+line("other basis back to waiting", fake.sent.last == "waiting")
+session.end()
 
 // A stop shown at a place renamed since stops showing.
 _ = session.start(foreground: true)
@@ -475,6 +544,12 @@ describe.skipIf(!swiftc)('the app keeps the trip table current', () => {
     expect(said('invalidated stop kept')).toBe('false')
     expect(said('invalidated stop back to waiting')).toBe('true')
     expect(said('invalidated place decided again')).toBe('true')
+  })
+
+  test('a basis change while a store shows sends the trip back to waiting', () => {
+    expect(said('other basis took')).toBe('true')
+    expect(said('other basis kept the stop')).toBe('false')
+    expect(said('other basis back to waiting')).toBe('true')
   })
 
   test('the trip end erases the table', () => {

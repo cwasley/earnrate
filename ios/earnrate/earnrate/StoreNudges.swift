@@ -962,6 +962,9 @@ nonisolated struct NudgeWatchRows: Decodable {
     // pick made before the day, zone, country or card data changed isn't sent.
     private func live(_ batch: [ArrivalGather.Entry], epoch begun: Int) async {
         let session = ShoppingSession.shared
+        // Before the table's rebuild, which a visit's wake can be cut short in.
+        let task = UIApplication.shared.beginBackgroundTask(withName: "store stop")
+        defer { UIApplication.shared.endBackgroundTask(task) }
         await prepareTableIfWanted()
         let basis = Self.tableBasis()
         guard epoch == begun else { return }
@@ -969,8 +972,6 @@ nonisolated struct NudgeWatchRows: Decodable {
         guard stateRead, let pending = session.arriving(current.map { ($0.place.id, $0.date) }),
               let place = places.first(where: { $0.id == pending.place })
         else { return }
-        let task = UIApplication.shared.beginBackgroundTask(withName: "store stop")
-        defer { UIApplication.shared.endBackgroundTask(task) }
         let day = Day.text(.now)
         let row = await tripRow(for: place, on: day)
         var fields: [String: Any] = [

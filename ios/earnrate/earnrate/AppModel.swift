@@ -309,7 +309,8 @@ struct BillRequest: Equatable {
             try easy.reset(notice: nil)
             try dayOne.reset()
             WatchSender.shared.walletReplaced()
-        }
+        },
+        landed: { ShoppingSession.shared.invalidateTable() }
     )
 
     func purchaseEngine() async throws -> Engine {
@@ -371,9 +372,9 @@ struct BillRequest: Equatable {
 
     var hasCards: Bool { !walletCards.isEmpty }
 
-    // A purchase queued to be recorded, or a queue that can't be read: the
-    // wallet isn't settled yet.
-    var writesWaiting: Bool { (try? purchases.waiting().isEmpty) != true }
+    // A purchase queued to be recorded, a queue that can't be read, or a
+    // wallet write not yet committed: the wallet isn't settled yet.
+    var writesWaiting: Bool { (try? purchases.waiting().isEmpty) != true || purchases.committing }
 
     // Not until the saved wallet has loaded, or it flashes for people with cards.
     var showsNudge: Bool { walletLoaded && !hasCards && !nudgeDismissed }
@@ -3331,7 +3332,10 @@ struct BillRequest: Equatable {
     }
 
     // Each watched store's nudge, worked out again when the places change.
+    // Abroad mode calls it too: a trip's pick made for the other country
+    // goes at once, not after the rebuild.
     func updateNudges() {
+        ShoppingSession.shared.refresh(basis: StoreNudges.tableBasis())
         nudging?.cancel()
         nudging = Task { [weak self] in await self?.workOutNudges() }
         updateWatch()
@@ -3344,6 +3348,7 @@ struct BillRequest: Equatable {
     // Right away, for a look that just found the phone in or back from
     // another country.
     func workOutNudgesNow() async {
+        ShoppingSession.shared.refresh(basis: StoreNudges.tableBasis())
         updateWatch()
         nudging?.cancel()
         let task = Task<Void, Never> { [weak self] in await self?.workOutNudges() }
