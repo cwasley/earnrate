@@ -1,0 +1,271 @@
+import { execFileSync, spawnSync } from 'node:child_process'
+import { readFileSync } from 'node:fs'
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+import { expect, test } from 'vitest'
+import { ROOT } from './helpers.ts'
+
+const NOW = Date.parse('2026-12-06T18:00:00Z')
+const fixture = (name: string) =>
+  readFileSync(path.join(ROOT, `tests/fixtures/watch/${name}.json`), 'utf8')
+
+const swiftc =
+  process.platform === 'darwin' &&
+  spawnSync('xcrun', ['--find', 'swiftc']).status === 0
+
+// The phone's link and the Watch's pairing, compiled on their own, talking
+// through a fake WCSession: each phone keeps one application context per
+// Watch, replaced by each send, and a Watch reads it only when it's back.
+const HARNESS = `import Foundation
+
+let dir = URL(fileURLWithPath: CommandLine.arguments[1])
+let start = Date(timeIntervalSince1970: Double(CommandLine.arguments[2])! / 1000)
+let nine = try Data(contentsOf: dir.appending(path: "nine.json"))
+let empty = try Data(contentsOf: dir.appending(path: "empty.json"))
+let zone = TimeZone(identifier: "America/Los_Angeles")!
+var clock = start
+
+final class Phone {
+    let url: URL
+    var context: Data?
+
+    init(_ name: String) { url = dir.appending(path: "phone-" + name + "/" + WatchLink.fileName) }
+
+    var link: WatchLink {
+        guard case .link(let link) = WatchLink.load(url) else { fatalError("locked") }
+        return link
+    }
+
+    func hear(_ message: [String: Any]) throws -> String {
+        guard let request = WatchRequest(message) else { return "bad" }
+        var link = self.link
+        let heard = link.hear(request)
+        try link.save(url)
+        return "\\(heard)"
+    }
+
+    func send(_ tables: Data = nine, generation: Int? = nil) throws -> String {
+        var link = self.link
+        guard let (data, digest) = link.snapshot(tables, catalog: "fixture", generation: generation ?? link.generation, now: clock, zone: zone) else {
+            return "none"
+        }
+        try link.save(url)
+        context = data
+        link.delivered(digest)
+        try link.save(url)
+        clock = clock.addingTimeInterval(1)
+        return "sent"
+    }
+
+    func clear() throws -> String {
+        var link = self.link
+        guard let data = link.clear(now: clock, zone: zone) else { return "none" }
+        try link.save(url)
+        context = data
+        return "cleared"
+    }
+
+    func change(_ edit: (inout WatchLink) -> Void) throws {
+        var link = self.link
+        edit(&link)
+        try link.save(url)
+    }
+}
+
+final class Watch {
+    let pairing: WatchPairing
+    let store: SnapshotStore
+
+    init(_ name: String) {
+        pairing = WatchPairing(file: dir.appending(path: "watch-" + name + "/pairing.json"))
+        store = SnapshotStore(file: dir.appending(path: "watch-" + name + "/snapshot.json"), face: dir.appending(path: "watch-" + name + "/group/face.json"))
+    }
+
+    func ask() throws -> [String: Any] { try pairing.ask(store).message }
+
+    func receive(_ data: Data?) throws -> String {
+        guard let data else { return "nothing" }
+        return "\\(try pairing.receive(data, into: store, now: clock, zone: zone))"
+    }
+
+    var face: String { SnapshotStore.readFace(store.face, now: clock, zone: zone).status.rawValue }
+
+    func wipe() throws { try FileManager.default.removeItem(at: pairing.file.deletingLastPathComponent()) }
+}
+
+func line(_ name: String, _ steps: [String]) { print(([name] + steps).joined(separator: "|")) }
+
+let phone = Phone("a")
+let watch = Watch("a")
+var steps = [try phone.send()]
+let first = try watch.ask()
+steps += [try phone.hear(first), try phone.send(), try watch.receive(phone.context), watch.face, try phone.send()]
+let sent = phone.context!
+let again = try watch.ask()
+steps += [
+    again["pairing"] as? String == first["pairing"] as? String ? "same" : "new",
+    "\\((again["revision"] as? NSNumber)?.int64Value == phone.link.revision)",
+    try phone.hear(again), try phone.send(), try watch.receive(phone.context),
+]
+try phone.change { $0.resend() }
+steps += [try phone.send(), try watch.receive(phone.context)]
+line("ask", steps)
+
+_ = try phone.send(empty)
+let older = phone.context
+_ = try phone.send(nine)
+line("newest", [try watch.receive(phone.context), watch.face, try watch.receive(older), watch.face])
+
+let before = phone.link.generation
+try phone.change { $0.replaced() }
+line("generation", [
+    try phone.send(empty, generation: before), try phone.send(empty), try watch.receive(phone.context), watch.face,
+    try watch.receive(older),
+])
+
+try FileManager.default.removeItem(at: phone.url)
+clock = start
+steps = [try phone.send(), try phone.hear(try watch.ask()), try phone.send(), try watch.receive(phone.context), watch.face]
+try watch.wipe()
+let leftOver = phone.context
+let renewed = try watch.ask()
+steps += [
+    renewed["pairing"] as? String == first["pairing"] as? String ? "same" : "new",
+    try phone.hear(renewed), try watch.receive(leftOver), watch.face, try phone.send(), try watch.receive(phone.context), watch.face,
+]
+line("restore", steps)
+
+let phoneB = Phone("b")
+let watchB = Watch("b")
+let askB = try watchB.ask()
+line("second", [
+    try phoneB.send(), try phoneB.hear(askB), try phoneB.send(), try watchB.receive(phoneB.context), watchB.face,
+    try watch.receive(phoneB.context), try phone.send(empty), try watch.receive(phone.context), watch.face,
+    try watchB.receive(phone.context), watchB.face,
+])
+
+let stale = try watch.ask()
+_ = try phone.send(nine)
+let offline = phone.context
+line("clear", [
+    try phone.clear(), try watch.receive(phone.context), watch.face, watch.pairing.current == nil ? "forgotten" : "kept",
+    try watch.receive(offline), try phone.hear(stale), try phone.send(), try phone.clear(),
+    try phone.hear(try watch.ask()), try phone.send(), try watch.receive(phone.context), watch.face,
+])
+
+let path = phone.url.path
+try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: path)
+let locked = WatchLink.load(phone.url) == .locked
+try FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: path)
+try Data("{".utf8).write(to: phone.url)
+let damaged = phone.link.pairing == nil
+try Data(#"{"format":2,"generation":1,"revision":1,"retired":[],"pairing":"x"}"#.utf8).write(to: phone.url)
+let newer = phone.link.pairing == nil
+let requests: [[String: Any]] = [
+    ["format": 2, "pairing": "p"],
+    ["format": 1, "pairing": ""],
+    ["format": 1, "pairing": String(repeating: "p", count: 65)],
+    ["format": 1, "pairing": "p", "revision": -1],
+    ["format": 1, "pairing": "p", "generation": -1],
+    ["format": 1, "pairing": "p"],
+]
+line("files", ["\\(locked)", "\\(damaged)", "\\(newer)"] + requests.map { WatchRequest($0) == nil ? "bad" : "ok" })
+
+print(String(decoding: sent, as: UTF8.self))
+`
+
+type Sent = Record<string, unknown> & { tables: unknown }
+
+const withoutNulls = (value: unknown): unknown =>
+  Array.isArray(value)
+    ? value.map(withoutNulls)
+    : value !== null && typeof value === 'object'
+      ? Object.fromEntries(
+          Object.entries(value)
+            .filter(([, v]) => v !== null)
+            .map(([k, v]) => [k, withoutNulls(v)]),
+        )
+      : value
+
+test.skipIf(!swiftc)(
+  'the phone sends a Watch only what it asked for, newest first, and a Watch keeps only its own pairing',
+  async () => {
+    const dir = await mkdtemp(path.join(tmpdir(), 'earnrate-watch-session-'))
+    const swift = path.join(ROOT, 'ios/earnrate')
+    try {
+      await Promise.all([
+        writeFile(path.join(dir, 'main.swift'), HARNESS),
+        writeFile(path.join(dir, 'nine.json'), fixture('nine')),
+        writeFile(path.join(dir, 'empty.json'), fixture('empty')),
+      ])
+      execFileSync(
+        'xcrun',
+        [
+          'swiftc',
+          '-swift-version',
+          '5',
+          '-o',
+          path.join(dir, 'session'),
+          path.join(swift, 'WatchShared/Snapshot.swift'),
+          path.join(swift, 'WatchShared/SnapshotStore.swift'),
+          path.join(swift, 'earnrate/WatchLink.swift'),
+          path.join(swift, 'Watch/WatchPairing.swift'),
+          path.join(dir, 'main.swift'),
+        ],
+        { timeout: 120_000 },
+      )
+      const lines = execFileSync(
+        path.join(dir, 'session'),
+        [dir, String(NOW)],
+        { encoding: 'utf8' },
+      )
+        .trim()
+        .split('\n')
+
+      expect(lines.slice(0, -1)).toEqual([
+        // Nothing before the ask; an unchanged table isn't sent again unless
+        // the Watch asks or the session starts over.
+        'ask|none|granted|sent|saved|picks|none|same|true|again|sent|saved|sent|saved',
+        // Only the newest context reaches a Watch that was away.
+        'newest|saved|picks|late|picks',
+        // Work started for a replaced wallet is dropped, and the Watch
+        // refuses the old generation.
+        'generation|none|sent|saved|add-cards|late',
+        // A phone that lost its link waits for an ask, and its counts start
+        // from the Watch's; a wiped Watch asks with a new pairing and
+        // ignores the old one's snapshot.
+        'restore|none|granted|sent|saved|picks|new|granted|ignored|open-phone|sent|saved|picks',
+        // Each Watch has its own link and ignores the other's snapshots.
+        'second|none|granted|sent|saved|picks|ignored|sent|saved|add-cards|ignored|picks',
+        // A clear made while the Watch was away is what it gets back; the
+        // old pairing can't ask again, and a new ask starts over.
+        'clear|cleared|cleared|open-phone|forgotten|ignored|refused|none|none|granted|sent|saved|picks',
+        'files|true|true|true|bad|bad|bad|bad|bad|ok',
+      ])
+
+      const sent = JSON.parse(lines.at(-1) ?? '') as Sent
+      expect(Object.keys(sent).sort()).toEqual([
+        'catalog',
+        'format',
+        'generated',
+        'generation',
+        'pairing',
+        'revision',
+        'tables',
+        'zone',
+      ])
+      expect(sent).toMatchObject({
+        format: 1,
+        generation: 1,
+        catalog: 'fixture',
+        generated: NOW,
+        zone: 'America/Los_Angeles',
+      })
+      expect(sent.tables).toEqual(withoutNulls(JSON.parse(fixture('nine'))))
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  },
+  120_000,
+)

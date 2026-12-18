@@ -5,6 +5,8 @@ import Foundation
 nonisolated struct WatchSnapshot: Codable, Equatable {
     // Raise when an older Watch app would misread a snapshot.
     static let format = 1
+    // The phone's application context holds one snapshot, as JSON, here.
+    static let key = "snapshot"
 
     let format: Int
     let pairing: String
@@ -88,6 +90,44 @@ nonisolated struct WatchSnapshot: Codable, Equatable {
         let back = calendar.dateComponents([.year, .month, .day], from: date)
         guard back.year == year, back.month == month, back.day == day else { return nil }
         return (year, month, day)
+    }
+}
+
+// What the Watch asks the phone for: the person tapped Show picks, or its
+// picks are missing or out of date. `pairing` is the Watch's own; a new one
+// starts over on the phone. The newest generation and revision the Watch
+// has go with it, so a phone that lost its count never sends one the Watch
+// calls late.
+nonisolated struct WatchRequest: Equatable {
+    static let format = 1
+
+    let pairing: String
+    let generation: Int
+    let revision: Int64
+
+    init(pairing: String, generation: Int = 0, revision: Int64 = 0) {
+        self.pairing = pairing
+        self.generation = generation
+        self.revision = revision
+    }
+
+    init?(_ message: [String: Any]) {
+        guard message["format"] as? Int == Self.format,
+              let pairing = message["pairing"] as? String, (1...64).contains(pairing.count)
+        else { return nil }
+        let generation = (message["generation"] as? NSNumber)?.intValue ?? 0
+        let revision = (message["revision"] as? NSNumber)?.int64Value ?? 0
+        guard generation >= 0, revision >= 0 else { return nil }
+        self.init(pairing: pairing, generation: generation, revision: revision)
+    }
+
+    var message: [String: Any] {
+        [
+            "format": Self.format,
+            "pairing": pairing,
+            "generation": NSNumber(value: generation),
+            "revision": NSNumber(value: revision),
+        ]
     }
 }
 
