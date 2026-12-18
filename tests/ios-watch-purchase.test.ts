@@ -628,12 +628,16 @@ test('a welcome bonus that opened after the purchase sends it to review', () => 
 })
 
 test('a named Here store keeps its own ticket whatever kind it was hinted as', () => {
-  const here = (store: object) =>
+  const here = (store: {
+    query: string
+    kind: string
+    kindFrom: 'picked' | 'apple' | 'guess'
+  }) =>
     watch({
       wallet: flat,
       today: TODAY,
       now: NOW,
-      store: { seen: NOW - 60_000, ...store },
+      store: { ...store, seen: NOW - 60_000 },
     }).routes.find((r) => r.rowId === 'here')
   for (const kindFrom of ['picked', 'apple', 'guess'] as const) {
     const kroger = here({ query: 'Kroger', kind: 'gas', kindFrom })
