@@ -14,7 +14,7 @@ struct EverydayView: View {
             if !nearby {
                 Section {
                     VStack(alignment: .leading, spacing: 2) {
-                        Label("Phone not nearby", systemImage: "iphone.slash")
+                        Label("iPhone not nearby", systemImage: "iphone.slash")
                         Text("Updated at \(screen.updated.formatted(date: .omitted, time: .shortened))")
                             .foregroundStyle(.secondary)
                     }

@@ -213,7 +213,7 @@ test('the Watch screens keep picks private, spoken whole and one tap from their 
   // Out of iPhone's reach, the picks show with when they were worked out.
   expect(app).toMatch(/nearby: receiver\.nearby/)
   expect(list).toMatch(
-    /if !nearby \{[\s\S]*?"Phone not nearby"[\s\S]*?"Updated at \\\(screen\.updated\.formatted/,
+    /if !nearby \{[\s\S]*?"iPhone not nearby"[\s\S]*?"Updated at \\\(screen\.updated\.formatted/,
   )
   // A tap rechecks the cached picks before opening a row, and a new
   // snapshot closes whatever no longer applies.
