@@ -99,6 +99,16 @@ describe('the welcome bonus screens', () => {
     )
   })
 
+  test("a spend-by day worked out for an earlier opening day isn't taken", () => {
+    const editor = swift('DayOneOfferView.swift')
+    expect(editor.match(/, for: asked\)/g)).toHaveLength(2)
+    expect(editor).toContain(
+      'guard draft.opened == asked.opened else { return false }',
+    )
+    const save = editor.slice(editor.indexOf('private func save('))
+    expect(save).toContain('for: asked) else { return }')
+  })
+
   test('working the editor out again never writes', () => {
     const editor = swift('DayOneOfferView.swift')
     const rework = editor.slice(editor.indexOf('private func rework()'))

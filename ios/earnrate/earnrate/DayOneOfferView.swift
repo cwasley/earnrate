@@ -164,17 +164,22 @@ struct DayOneOfferView: View {
     private func rework() async {
         try? await Task.sleep(for: .milliseconds(250))
         guard !Task.isCancelled else { return }
-        if let next = try? await model.dayOneOffer(id, preview: false, draft: draft), !Task.isCancelled {
-            take(next)
+        let asked = draft
+        if let next = try? await model.dayOneOffer(id, preview: false, draft: asked), !Task.isCancelled {
+            _ = take(next, for: asked)
         }
     }
 
-    private func take(_ next: DayOneOffer) {
+    // False when the opening day changed while the engine worked: its
+    // spend-by day is for the old one.
+    private func take(_ next: DayOneOffer, for asked: OfferDraft) -> Bool {
+        guard draft.opened == asked.opened else { return false }
         shown = next
         if fillBy {
             fillBy = false
             draft = Self.filled(draft, offerBy: next.editor?.offerBy)
         }
+        return true
     }
 
     private func save(moveDeadline: Bool) async {
@@ -184,8 +189,9 @@ struct DayOneOfferView: View {
         // Same words as the engine's `DAY_ONE_OFFER.badSpent`.
         if spentUnreadable { return fail("Spent so far must be $0 or more.") }
         if fillBy {
+            let asked = draft
             do {
-                take(try await model.dayOneOffer(id, preview: false, draft: draft))
+                guard take(try await model.dayOneOffer(id, preview: false, draft: asked), for: asked) else { return }
             } catch {
                 return fail(error.localizedDescription)
             }
