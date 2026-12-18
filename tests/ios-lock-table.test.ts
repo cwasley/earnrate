@@ -131,8 +131,8 @@ test('no row for coverage advice, a refused card, a kind or a muted place', () =
     cards: [{ id: 'chase-ink-business-cash' }, { id: 'citi-double-cash' }],
   }
   expect(
-    arrival({ query: 'Hertz', wallet: rental, today: TODAY }),
-  ).not.toBeNull()
+    arrival({ query: 'Hertz', wallet: rental, today: TODAY })?.body,
+  ).toMatch(/primary rental car coverage/)
   expect(table(rental, ['Hertz', 'Enterprise']).stores).toEqual({})
 
   const visa = {
@@ -199,6 +199,26 @@ test('a place Apple Maps names as part of a store gets no row, by either way it 
   expect(
     shoppingStore({ query: 'Whole Foods Market Pharmacy' }).merchantId,
   ).toBeNull()
+})
+
+test('a rental counter gets a row when its nudge is about the rate, not coverage', () => {
+  const select = {
+    cards: [
+      { id: 'chase-ihg-one-rewards-premier-select' },
+      { id: 'citi-double-cash' },
+    ],
+  }
+  expect(arrival({ query: 'Hertz', wallet: select, today: TODAY })?.card).toBe(
+    'IHG Premier Select',
+  )
+  const t = table(select, ['Hertz'])
+  expect(t.places).toEqual([{ id: 'place-0', merchantId: 'hertz' }])
+  expect(shown(t, 'hertz')).toEqual([
+    'Hertz',
+    'IHG One Rewards Premier Select',
+    '6x IHG One Rewards points',
+    null,
+  ])
 })
 
 test('nothing without a usable wallet, or abroad', () => {

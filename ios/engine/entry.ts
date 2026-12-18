@@ -10776,11 +10776,17 @@ function arrivalAt(
   today: string,
   country = 'US',
   cover: string | null = country === 'US' ? 'US' : null,
-): { arrival: Arrival | null; refused: boolean; quiet: string | null } {
+): {
+  arrival: Arrival | null
+  refused: boolean
+  quiet: string | null
+  coverage: boolean // it leads with a rental counter's coverage, or will
+} {
   const quiet = (why: string | null = null) => ({
     arrival: null,
     refused: false,
     quiet: why,
+    coverage: false,
   })
   if (resolved.source === 'none') return quiet()
   const rec = recommend(
@@ -10812,6 +10818,7 @@ function arrivalAt(
       ? null
       : counterArrival(c, rec, resolved, title, cover, country !== 'US')
   const rates = rental ?? byRates
+  const coverage = rental !== null
   const held =
     country === 'US'
       ? walletCreditsAt(
@@ -10832,7 +10839,7 @@ function arrivalAt(
     key === undefined ||
     key === null
   )
-    return rates
+    return { ...rates, coverage }
   const name = narrowName(c, held.cardId)
   const other = rates.arrival
   const otherCard = other?.card
@@ -10865,6 +10872,7 @@ function arrivalAt(
     },
     refused: rates.refused,
     quiet: null,
+    coverage,
   }
 }
 
@@ -14084,8 +14092,8 @@ export function shoppingStore(request: {
 
 // Each pick a trip can show today, made at its start from the unlocked
 // wallet: a store has one only where its nudge would say something now, by
-// the same card and credit. Never a rental counter's coverage or a card the
-// store turns away.
+// the same card and credit. Never where the nudge is about a rental
+// counter's coverage, or a card the store turns away.
 export function shoppingTable(request: {
   places?: unknown // { id, query, kind?, muted?, exact? }[]
   targets?: unknown // NudgeTargets as the app saved them
@@ -14110,12 +14118,8 @@ export function shoppingTable(request: {
       const name = findMerchant(c, id)?.name
       if (name === undefined) return null
       const resolved = resolvePlace(c, name, null)
-      if (
-        resolved.merchantId !== id ||
-        protectionFor(resolved.category) === 'car_rental'
-      )
-        return null
-      const { arrival, refused } = arrivalAt(
+      if (resolved.merchantId !== id) return null
+      const { arrival, refused, coverage } = arrivalAt(
         c,
         wallet,
         everyday,
@@ -14123,7 +14127,7 @@ export function shoppingTable(request: {
         withCallerCategory(resolved, null, c),
         today,
       )
-      if (arrival === null || refused) return null
+      if (arrival === null || refused || coverage) return null
       const credit = arrival.credit?.key ?? null
       const { pick } = lockPickIn(c, wallet, today, {
         query: name,
