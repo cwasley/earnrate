@@ -37,6 +37,7 @@ struct WhoPaysTiles<You: View, Them: View>: View {
                 you()
                 them()
             }
+            .fixedSize(horizontal: false, vertical: true)
         } else {
             HStack(alignment: .top, spacing: 12) {
                 you()
