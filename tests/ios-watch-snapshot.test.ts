@@ -334,7 +334,7 @@ test.skipIf(!swiftc)(
           'open-phone',
         ].join('|'),
         `true|snapshot cleared|${nineFace}|late|open-phone`,
-        `${Date.parse('2026-03-09T04:00:00Z')}|true|false`,
+        `${String(Date.parse('2026-03-09T04:00:00Z'))}|true|false`,
         `${nineFace}|open-phone|open-phone`,
         'open-phone',
         expect.any(String),
