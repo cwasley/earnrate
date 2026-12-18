@@ -13815,6 +13815,8 @@ const engine = {
   bonusWidget: call(bonusWidget),
   watch: call(watch),
   lockPick: call(lockPick),
+  shoppingStore: call(shoppingStore),
+  shoppingTable: call(shoppingTable),
   brief: call(brief),
   places: () => JSON.stringify(places()),
   nearby: call(nearby),
@@ -13953,32 +13955,52 @@ function arrivalCandidate(
 // The pick a running shopping trip shows on the Lock Screen at one named
 // U.S. store, checked against the person's own answer there; nothing yet
 // shows it.
-export function lockPick(request: {
+type LockPickRequest = {
   query: string
   merchantId?: string | null // the store the phone matched, when it knows
   kind?: string | null
   kindFrom?: PhonePurchaseRequest['kindFrom']
-  wallet?: unknown
-  today?: string
-  abroad?: boolean
   creditSaid?: boolean
-}): LockPickResult {
+}
+
+export function lockPick(
+  request: LockPickRequest & {
+    wallet?: unknown
+    today?: string
+    abroad?: boolean
+  },
+): LockPickResult {
   const c = loaded()
   const today = request.today ?? localToday()
-  const parsed =
-    request.wallet == null ? null : WalletSchema.safeParse(request.wallet)
+  const wallet = lockWallet(c, request.wallet)
+  if (wallet === null) return { pick: null, withheld: 'wallet' }
+  if (request.abroad === true) return { pick: null, withheld: 'abroad' }
+  return lockPickIn(c, wallet, today, request)
+}
+
+// A readable wallet with cards, without checkout labels: a pick names the
+// card's product.
+function lockWallet(c: Catalog, raw: unknown): Wallet | null {
+  const parsed = raw == null ? null : WalletSchema.safeParse(raw)
   const own = parsed?.success ? parsed.data : null
   if (
     own === null ||
     own.cards.length === 0 ||
     walletProblems(own, c).length > 0
   )
-    return { pick: null, withheld: 'wallet' }
-  if (request.abroad === true) return { pick: null, withheld: 'abroad' }
-  const wallet = {
+    return null
+  return {
     ...own,
     cards: own.cards.map(({ checkout_label: _label, ...held }) => held),
   }
+}
+
+function lockPickIn(
+  c: Catalog,
+  wallet: Wallet,
+  today: string,
+  request: LockPickRequest,
+): LockPickResult {
   const prepared = preparePhonePurchase(
     c,
     {
@@ -14016,6 +14038,95 @@ export function lockPick(request: {
     ...(request.creditSaid === undefined
       ? {}
       : { creditSaid: request.creditSaid }),
+  })
+}
+
+// ---------------------------------------------------------------------------
+// Lock Screen session table
+
+import { findMerchant } from '../../src/merchants/resolve.ts'
+import {
+  saidCredits,
+  shoppingTableFor,
+  targetStores,
+  type ShoppingTable,
+} from './lock-pick.ts'
+
+// The store a watched place's name is, exactly, or null: no wallet, so it
+// works while the phone is locked. A place known by its kind is no store.
+const namedStore = (c: Catalog, query: string): string | null => {
+  const id = resolvePlace(c, query.trim(), null).merchantId
+  return id !== null && namedExactly(c, query, id) ? id : null
+}
+
+export function shoppingStore(request: {
+  query: string
+  kind?: string | null
+}): { merchantId: string | null } {
+  return {
+    merchantId:
+      request.kind == null ? namedStore(loaded(), request.query) : null,
+  }
+}
+
+// Each pick a trip can show today, made at its start from the unlocked
+// wallet: a store has one only where its nudge would say something now, by
+// the same card and credit. Never a rental counter's coverage or a card the
+// store turns away.
+export function shoppingTable(request: {
+  places?: unknown // { id, query, kind?, muted? }[]
+  targets?: unknown // NudgeTargets as the app saved them
+  log?: unknown // NudgeLog
+  wallet?: unknown
+  today?: string
+  abroad?: boolean
+}): ShoppingTable<CardArt> {
+  const c = loaded()
+  const today = request.today ?? localToday()
+  const wallet = lockWallet(c, request.wallet)
+  if (wallet === null || request.abroad === true)
+    return { day: today, places: [], stores: {} }
+  const everyday = everydayCard(c, wallet, today)
+  const said = saidCredits(request.log, today)
+  return shoppingTableFor({
+    day: today,
+    places: request.places,
+    stores: targetStores(request.targets, today),
+    named: (query) => namedStore(c, query),
+    row: (id) => {
+      const name = findMerchant(c, id)?.name
+      if (name === undefined) return null
+      const resolved = resolvePlace(c, name, null)
+      if (
+        resolved.merchantId !== id ||
+        protectionFor(resolved.category) === 'car_rental'
+      )
+        return null
+      const { arrival, refused } = arrivalAt(
+        c,
+        wallet,
+        everyday,
+        name,
+        withCallerCategory(resolved, null, c),
+        today,
+      )
+      if (arrival === null || refused) return null
+      const credit = arrival.credit?.key ?? null
+      const { pick } = lockPickIn(c, wallet, today, {
+        query: name,
+        merchantId: id,
+        creditSaid: credit !== null && said.has(credit),
+      })
+      if (pick === null) return null
+      const { creditId, cardId, period } = pick.keys
+      if (
+        (creditId === null ? null : `${cardId}|${creditId}|${period ?? ''}`) !==
+        credit
+      )
+        return null
+      const { keys, store, line, limit } = pick
+      return { store, name: pick.name, art: artOf(cardId), line, limit, keys }
+    },
   })
 }
 

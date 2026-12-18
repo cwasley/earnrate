@@ -50,6 +50,8 @@ import {
   widgets,
   watch,
   lockPick,
+  nudgeTargets,
+  shoppingTable,
   whoPaysForPurchase,
 } from '../ios/engine/entry.ts'
 import { whoPaysQuick } from '../ios/engine/who-pays.ts'
@@ -439,6 +441,17 @@ export function screens(wallet: Wallets[string]): [string, unknown][] {
         lockPick({ query, wallet, today }),
       ],
     ),
+    [
+      'shopping table',
+      shoppingTable({
+        wallet,
+        today,
+        targets: nudgeTargets({ wallet, today }),
+        places: ['Whole Foods Market', 'Dunkin', 'Lululemon', 'Lyft'].map(
+          (query, i) => ({ id: `place-${String(i)}`, query }),
+        ),
+      }),
+    ],
     ['reminders', reminders({ wallet, today })],
     [
       'reminders, picker adds',
