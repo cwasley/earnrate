@@ -11,7 +11,12 @@ import { evaluateCard, purchaseContext } from './evaluate.ts'
 import { ALL_PERSONAL_CARDS, idealHolding } from './explore.ts'
 import { TRANSFER_VALUES, transferIfText } from './fee-worth.ts'
 import { ifMemberLines, placedAmong } from './memberships.ts'
-import { OFFERS_MAY_DIFFER, offerEligibility, offerTerms } from './offers.ts'
+import {
+  OFFERS_MAY_DIFFER,
+  offerEligibility,
+  offerTerms,
+  withOfferDays,
+} from './offers.ts'
 import { inEffect } from './periods.ts'
 import { merchantName } from './rule-text.ts'
 import { findMerchant } from '../merchants/resolve.ts'
@@ -425,13 +430,13 @@ function offerOf(
   const eligibility = offerEligibility(catalog, wallet, card.id, today)
   return {
     terms: offerTerms(
-      {
+      withOfferDays(catalog, card.id, {
         points: offer.points,
         dollars: offer.dollars,
         spend: offer.spend,
         months: offer.months,
         varies: offer.varies,
-      },
+      }),
       currencyName(catalog, valuation.currency),
     ),
     value:

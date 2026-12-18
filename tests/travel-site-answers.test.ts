@@ -1094,3 +1094,32 @@ describe("a bare travel site's lines give every kind of booking there its card a
     ).toEqual(expected)
   })
 })
+
+describe('Costco Travel takes only Visa and Mastercard', () => {
+  test.each(['Costco Travel', 'Royal Caribbean through Costco Travel'])(
+    '%s ranks no Amex or Discover card, and the Costco Anywhere Visa at 3%%',
+    (merchant) => {
+      const e = exploreCards(
+        catalog,
+        { merchant, category: null, amount: 100, channel: null, date },
+        {
+          filters: ALL_PERSONAL_CARDS,
+          memberships: [],
+          valuations: {},
+          travelSites: true,
+        },
+      )
+      const networks = new Set(
+        e.ranked.map(
+          (r) => catalog.cards.find((c) => c.id === r.cardId)?.network,
+        ),
+      )
+      expect(networks.has('amex')).toBe(false)
+      expect(networks.has('discover')).toBe(false)
+      const costco = e.ranked.find(
+        (r) => r.cardId === 'citi-costco-anywhere-visa',
+      )
+      expect(costco?.effectiveReturnPct).toBe(3)
+    },
+  )
+})

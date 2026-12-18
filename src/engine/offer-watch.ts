@@ -5,6 +5,7 @@ import type { Card } from '../schema/card.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import { bonusDollars } from './bonus.ts'
 import { offerHigh, periodTerms } from './offer-history.ts'
+import { withOfferDays } from './offers.ts'
 import { inEffect } from './periods.ts'
 import { roundCents, shortCardName } from './text.ts'
 import { currencyValuation } from './valuation.ts'
@@ -116,13 +117,17 @@ function newsText(
   const terms =
     o === undefined
       ? ''
-      : periodTerms(catalog, now.card, {
-          points: o.points ?? null,
-          dollars: o.dollars ?? null,
-          spend: o.spend,
-          months: o.months,
-          varies: o.varies === true,
-        })
+      : periodTerms(
+          catalog,
+          now.card,
+          withOfferDays(catalog, now.card.id, {
+            points: o.points ?? null,
+            dollars: o.dollars ?? null,
+            spend: o.spend,
+            months: o.months,
+            varies: o.varies === true,
+          }),
+        )
   return {
     cardId: now.card.id,
     title: short,

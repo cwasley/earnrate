@@ -11,7 +11,7 @@ import {
   type Wallet,
   type WalletCard,
 } from '../schema/wallet.ts'
-import { addMonths, bonusTerms } from './bonus.ts'
+import { bonusTerms, offerDeadline } from './bonus.ts'
 import { capByKey } from './evaluate.ts'
 import { choicePeriod, isAnniversary, periodKey } from './periods.ts'
 import { periodAmount, tracksUse } from './credits.ts'
@@ -159,6 +159,7 @@ function pickKey(card: Card, today: string): string | null {
 }
 
 export function cardFields(
+  catalog: Pick<Catalog, 'perks'>,
   card: Card,
   held: WalletCard | null,
   input: CardInput,
@@ -446,7 +447,7 @@ export function cardFields(
     const by =
       b.by ??
       before?.by ??
-      (offer && validOpening ? addMonths(b.opened, offer.months) : undefined)
+      (validOpening ? offerDeadline(catalog, card, b.opened) : undefined)
     const override = b.points !== undefined || b.dollars !== undefined
     const savedReward =
       before?.points !== undefined || before?.dollars !== undefined
@@ -501,7 +502,7 @@ export function cardFields(
   if (fields.bonus) {
     const { spent, met } = fields.bonus
     const { spend, by } = validOpening
-      ? bonusTerms(card, fields.bonus)
+      ? bonusTerms(catalog, card, fields.bonus)
       : fields.bonus
     if (by !== undefined && (!isDate(by) || by < fields.bonus.opened))
       problems.push(`"${by}" isn't a deadline on or after the opening date.`)
@@ -602,7 +603,7 @@ export function addToWallet(
   if (wallet?.cards.some((c) => c.id === card.id)) {
     return failed(`${card.id} is already in the wallet. Update it instead.`)
   }
-  const given = cardFields(card, null, input, today, savedBonus)
+  const given = cardFields(catalog, card, null, input, today, savedBonus)
   if (typeof given === 'string') return failed(given)
   const fields: CardFields = { added: today, ...given }
   const held = withFields(newHolding(card.id), fields)
@@ -637,7 +638,7 @@ export function updateInWallet(
       `${input.id} isn't in the wallet. Cards: ${idList(wallet.cards.map((c) => c.id))}.`,
     )
   }
-  const fields = cardFields(card, held, input, today)
+  const fields = cardFields(catalog, card, held, input, today)
   if (typeof fields === 'string') return failed(fields)
   if (Object.keys(fields).length === 0) return failed('Nothing to change.')
   const updated = withFields(held, fields)

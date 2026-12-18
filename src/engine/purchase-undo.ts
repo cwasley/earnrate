@@ -97,7 +97,9 @@ export function undoPurchase(
     if (undo.bonus && next.bonus) {
       const { met, ...rest } = next.bonus
       const card = catalog.cards.find((c) => c.id === held.id)
-      const goal = card ? bonusTerms(card, next.bonus).spend : next.bonus.spend
+      const goal = card
+        ? bonusTerms(catalog, card, next.bonus).spend
+        : next.bonus.spend
       const spent = less(next.bonus.spent, undo.bonus.amount)
       const unmet =
         goal === undefined

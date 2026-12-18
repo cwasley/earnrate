@@ -174,7 +174,7 @@ export function fieldValue(subject: unknown, field: string | undefined) {
 
 type Offer = z.output<typeof WelcomeOfferSchema>
 
-const NO_SPEND = ' with no spending required'
+const NO_SPEND = ' with no minimum spend'
 // Mid-sentence: "up to 80,000 points".
 const lower = (text: string) => text.replace(/^Up to /, 'up to ')
 
@@ -253,7 +253,7 @@ function earnedBase(catalog: Catalog, card: Card, rule: Rule): boolean {
 const feeWords = (fee: unknown) =>
   typeof fee === 'number' ? (fee === 0 ? 'none' : money(fee)) : 'not on file'
 
-// "Prime Visa's welcome offer: $150 → $200 with no spending required": one
+// "Prime Visa's welcome offer: $150 → $200 with no minimum spend": one
 // plain line for an issuer change, from its old and new values.
 export function changeHeadline(
   catalog: Catalog,
