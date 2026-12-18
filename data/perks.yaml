@@ -2228,18 +2228,6 @@ plain_rule_notes:
   - card: amex-blue-business-plus
     rule: everyday-purchases
     note_hash: fa2325400bfb22cf
-  # Same Chase dining/grocery scope wording; matched by category
-  - card: chase-disney-premier-visa
-    rule: gas-grocery-dining
-    note_hash: 16b0cbf096ab4bd8
-  # Warehouse clubs, discount stores, drugstores are other categories; grocery-store gas still lands in this rule's gas category
-  - card: chase-ihg-one-rewards-premier
-    rule: dining-grocery-gas
-    note_hash: 03d06aa4894dcd29
-  # Same Chase dining/grocery scope wording
-  - card: chase-disney-inspire-visa
-    rule: grocery-dining
-    note_hash: 16b0cbf096ab4bd8
   # Describes Chase's travel and dining categories; on-board cruise purchases are their own category
   - card: chase-ihg-one-rewards-premier-select
     rule: travel-and-dining
