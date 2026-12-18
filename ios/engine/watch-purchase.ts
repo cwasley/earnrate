@@ -4,7 +4,7 @@
 // anything the phone can't book for sure goes to review. Node-free.
 import { z } from 'zod'
 import { walletProblems } from '../../src/data/integrity.ts'
-import { bonusTerms } from '../../src/engine/bonus.ts'
+import { bonusTerms, countsTowardBonus } from '../../src/engine/bonus.ts'
 import { addDays } from '../../src/engine/periods.ts'
 import type { Channel, Recommendation } from '../../src/engine/types.ts'
 import { findMerchant } from '../../src/merchants/resolve.ts'
@@ -422,7 +422,7 @@ function unbookable(
 // Recorded on the phone's today, a purchase from an earlier day would count
 // in the wrong period if one has turned since: a month (every cap and
 // credit period starts on one), the card's year, its welcome bonus
-// deadline, an intro rate's end or a dated rule.
+// opening or deadline, an intro rate's end or a dated rule.
 function periodTurned(
   catalog: Catalog,
   held: WalletCard,
@@ -439,8 +439,14 @@ function periodTurned(
     start !== undefined && from < start && start <= to
   if (anniversary !== null && turns(`${to.slice(0, 4)}-${anniversary}`))
     return true
-  const by = held.bonus ? bonusTerms(catalog, card, held.bonus).by : null
-  if (by && from <= by && by < to) return true
+  if (held.bonus) {
+    const window = {
+      opened: held.bonus.opened,
+      deadline: bonusTerms(catalog, card, held.bonus).by ?? null,
+    }
+    if (countsTowardBonus(window, from) !== countsTowardBonus(window, to))
+      return true
+  }
   if (opened && card.intro_rates.some((i) => turns(addDays(opened, i.days))))
     return true
   return card.rules.some(

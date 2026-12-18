@@ -601,3 +601,28 @@ test('a store whose category changed since the row was sent goes to review', () 
     useCatalog(catalog)
   }
 })
+
+test('a welcome bonus that opened after the purchase sends it to review', () => {
+  const route = routeOf(nine, 'kind:grocery.supermarket')
+  const day = '2026-12-02'
+  const instant = Date.parse(`${day}T18:00:00Z`)
+  const token = { ...tokenOf({ ...route, day }), expires: instant + HOUR }
+  const withBonus = (opened: string) => ({
+    ...nine,
+    cards: nine.cards.map((c) =>
+      c.id === route.cardId
+        ? { ...c, anniversary: '03-15', bonus: { opened, spent: 0 } }
+        : c,
+    ),
+  })
+  const at = (opened: string) => {
+    const result = check(token, eventOf(token, { instant, day }), {
+      wallet: withBonus(opened),
+      today: '2026-12-04',
+      now: instant + HOUR,
+    })
+    return result.outcome === 'review' ? result.reason : result.outcome
+  }
+  expect(at('2026-12-01')).toBe('exact')
+  expect(at('2026-12-03')).toBe('period')
+})
