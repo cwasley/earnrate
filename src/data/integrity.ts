@@ -14,7 +14,7 @@ import {
   evaluateCard,
   purchaseContext,
 } from '../engine/evaluate.ts'
-import { sameOffer } from '../engine/bonus.ts'
+import { sameOffer, saysOutside } from '../engine/bonus.ts'
 import { idealHolding } from '../engine/explore.ts'
 import { NAMED_LISTS, namedKey, quoteNames } from '../engine/named.ts'
 import { isAnniversary } from '../engine/periods.ts'
@@ -1009,6 +1009,11 @@ function perksProblems(
     const days = new RegExp(`\\b${String(d.days)} days\\b`)
     if (!d.evidence.some((e) => days.test(e.quote)))
       problems.push(`${where}: no quote says ${String(d.days)} days`)
+    for (const m of d.outside ?? [])
+      if (!merchantIds.has(m))
+        problems.push(`${where}: '${m}' is not a merchant`)
+      else if (!d.evidence.some((e) => saysOutside(catalog, m, e.quote)))
+        problems.push(`${where}: no quote says the purchase is outside ${m}`)
   }
   problems.push(...feeBaselineProblems(catalog))
   problems.push(...tripCreditsProblems(catalog))

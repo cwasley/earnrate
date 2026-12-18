@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest'
 import { catalogProblems } from '../src/data/integrity.ts'
 import { loadCatalog } from '../src/data/load.ts'
+import { withOfferDays } from '../src/engine/offers.ts'
 
 const catalog = await loadCatalog()
 
@@ -65,4 +66,51 @@ test('a day window names the welcome offer it belongs to', async () => {
   expect(catalogProblems(copy)).toContain(
     "perks offer_days barclays-jetblue-plus: its offer isn't the card's welcome offer",
   )
+})
+
+test("a purchase outside a store needs a quote that says it's outside that store", async () => {
+  const copy = await loadCatalog()
+  const entry = copy.perks?.offer_days?.find(
+    (d) => d.card === 'barclays-jetblue-plus',
+  )
+  if (!entry) throw new Error('Missing JetBlue Plus')
+  entry.outside = ['jetblue', 'no-such-store']
+  expect(catalogProblems(copy)).toEqual(
+    expect.arrayContaining([
+      'perks offer_days barclays-jetblue-plus: no quote says the purchase is outside jetblue',
+      "perks offer_days barclays-jetblue-plus: 'no-such-store' is not a merchant",
+    ]),
+  )
+})
+
+test("REI's offer counts only a purchase outside REI, as its quote says", () => {
+  const entry = catalog.perks?.offer_days?.find(
+    (d) => d.card === 'capital-one-rei-co-op-mastercard',
+  )
+  expect(entry?.outside).toEqual(['rei'])
+  expect(catalogProblems(catalog)).toEqual([])
+})
+
+test("a downloaded welcome offer whose quotes no longer say outside REI isn't called outside REI", async () => {
+  const rei = (c: typeof catalog) => {
+    const card = c.cards.find(
+      (x) => x.id === 'capital-one-rei-co-op-mastercard',
+    )
+    if (!card?.welcome_offer) throw new Error('Missing REI Co-op')
+    return { card, offer: card.welcome_offer }
+  }
+  const now = rei(catalog)
+  expect(withOfferDays(catalog, now.card.id, now.offer)).toMatchObject({
+    days: 60,
+    outside: 'REI',
+  })
+  const copy = await loadCatalog()
+  const changed = rei(copy)
+  for (const e of changed.card.evidence)
+    if (e.rule === 'welcome_offer')
+      e.quote =
+        'Earn a $100 REI gift card after your first purchase within 60 days from account opening.'
+  const terms = withOfferDays(copy, changed.card.id, changed.offer)
+  expect(terms).toMatchObject({ days: 60 })
+  expect(terms).not.toHaveProperty('outside')
 })

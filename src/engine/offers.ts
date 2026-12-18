@@ -2,7 +2,7 @@ import type { Catalog } from '../schema/catalog.ts'
 import type { CheckedBy } from '../schema/checks.ts'
 import { offerChecked, offerCheckedOn } from './checked.ts'
 import type { Wallet } from '../schema/wallet.ts'
-import { bonusDollars, offerDays } from './bonus.ts'
+import { bonusDollars, offerDays, offerOutside } from './bonus.ts'
 import { allCreditsYear } from './credits.ts'
 import { matchesFilters } from './explore.ts'
 import type { Spending } from './renewal.ts'
@@ -18,6 +18,7 @@ import { missingMembership, paidMemberships } from './memberships.ts'
 import { bonusEligibility, type MonthAsk } from './repeat-bonus.ts'
 import { offerHigh, type OfferHigh } from './offer-history.ts'
 import { inEffect } from './periods.ts'
+import { merchantName } from './rule-text.ts'
 import {
   CREDITS_APART,
   heldName,
@@ -52,6 +53,8 @@ export type OfferSummary = {
   months: number
   // The window in days, where the issuer states it that way (offer_days).
   days: number | null
+  // The stores the qualifying purchase must be outside of ("REI"), by name.
+  outside: string | null
   validTo: string | null
   varies: boolean // the amount is the most it can be ("up to")
   note: string | null
@@ -215,6 +218,8 @@ type OfferTerms = {
   months: number
   // Said in place of `months` when the issuer gives the window in days.
   days?: number | null | undefined
+  // The stores the qualifying purchases must be outside of, by name.
+  outside?: string | null | undefined
   varies?: boolean | undefined
 }
 
@@ -223,7 +228,7 @@ type OfferTerms = {
 export function offerTerms(o: OfferTerms, currencyName: string): string {
   const spend =
     o.spend > 0
-      ? `after ${money(o.spend)} in purchases within ${windowText(o)}`
+      ? `after ${money(o.spend)} in purchases${outsideText(o)} within ${windowText(o)}`
       : noMinimumText(o)
   return `${offerAmount(o, currencyName)} ${spend}`
 }
@@ -234,7 +239,7 @@ export function offerTerms(o: OfferTerms, currencyName: string): string {
 export function offerShortTerms(o: OfferTerms, currencyName: string): string {
   const spend =
     o.spend > 0
-      ? `after ${money(o.spend)} in ${windowText(o)}`
+      ? `after ${money(o.spend)}${outsideText(o)} in ${windowText(o)}`
       : noMinimumText(o)
   const unit = /\b(points|miles)$/.exec(currencyName)?.[1] ?? currencyName
   return `${offerAmount(o, unit)} ${spend}`
@@ -254,22 +259,40 @@ const windowText = (o: Pick<OfferTerms, 'months' | 'days'>) =>
 
 // An issuer that gives days for an offer with no minimum spend wants a
 // purchase within them (REI Co-op, Verizon).
-const noMinimumText = (o: Pick<OfferTerms, 'days'>) =>
+const noMinimumText = (o: Pick<OfferTerms, 'days' | 'outside'>) =>
   `with no minimum spend${
     o.days === null || o.days === undefined
       ? ''
-      : `, a purchase within ${String(o.days)} days`
+      : `, a purchase${outsideText(o)} within ${String(o.days)} days`
   }`
 
+const outsideText = (o: Pick<OfferTerms, 'outside'>) =>
+  o.outside === null || o.outside === undefined ? '' : ` outside ${o.outside}`
+
+// The stores an offer's qualifying purchase must be outside of, by name.
+const outsideNames = (
+  catalog: Catalog,
+  cardId: string,
+  o: Parameters<typeof offerOutside>[2],
+) => {
+  const ids = offerOutside(catalog, cardId, o)
+  return ids === undefined
+    ? undefined
+    : listed(ids.map((id) => merchantName(catalog, id)))
+}
+
 // A card's current offer with its window in days, where the issuer states
-// one, for offerTerms.
+// one, and the stores its purchase must be outside of, for offerTerms.
 export const withOfferDays = <T extends OfferTerms>(
-  catalog: Pick<Catalog, 'perks'>,
+  catalog: Catalog,
   cardId: string,
   o: T,
 ): T => {
   const days = offerDays(catalog, cardId, o)
-  return days === undefined ? o : { ...o, days }
+  const outside = outsideNames(catalog, cardId, o)
+  return days === undefined
+    ? o
+    : { ...o, days, ...(outside === undefined ? {} : { outside }) }
 }
 
 export const offerOrder = (a: OfferSummary, b: OfferSummary) =>
@@ -419,6 +442,7 @@ export function compareOffers(
       spend: offer.spend,
       months: offer.months,
       days: offerDays(catalog, card.id, offer) ?? null,
+      outside: outsideNames(catalog, card.id, offer) ?? null,
       validTo: offer.valid_to ?? null,
       varies: offer.varies === true,
       note: offer.note ?? null,

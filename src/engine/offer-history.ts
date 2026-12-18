@@ -225,12 +225,12 @@ export type OfferHigh = OfferTermsKey & {
 
 const lower = (text: string) => text.replace(/^Up to /, 'up to ')
 
-// `days` only for the current offer (withOfferDays): earnrate records past
+// `days` and `outside` only for the current offer (withOfferDays): earnrate records past
 // offers' windows in months.
 export function periodTerms(
   catalog: Catalog,
   card: Card,
-  p: OfferTermsKey & { days?: number | null },
+  p: OfferTermsKey & { days?: number | null; outside?: string | null },
 ) {
   return lower(
     offerTerms(
@@ -240,6 +240,7 @@ export function periodTerms(
         spend: p.spend,
         months: p.months,
         days: p.days,
+        outside: p.outside,
         varies: p.varies,
       },
       currencyName(catalog, card.currency),
