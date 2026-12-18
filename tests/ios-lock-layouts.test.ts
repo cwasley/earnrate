@@ -121,7 +121,7 @@ describe('what the layouts may show', () => {
     const session = await swift('earnrate/ShoppingSession.swift')
     expect([...session.matchAll(/\.arrived\(/g)]).toHaveLength(1)
     expect(session).toContain(
-      'await activities.update(trip.id, .arrived(row.shown), stale: pending.expires)',
+      'await activities.update(trip.id, .arrived(row.shown, link: shown.link), stale: pending.expires)',
     )
     expect(session).toMatch(
       /func show\(_ pending: Pending, row: ShoppingRow, still:/,
@@ -163,7 +163,7 @@ describe('what the layouts may show', () => {
       /\.privacySensitive\(\)\s*\.accessibilityElement\(children: \.ignore\)\s*\.accessibilityLabel\(pick\.spoken\)\s*\.accessibilityHint\(ShoppingWords\.opens\)/,
     )
     expect(lock).toMatch(
-      /HeightBudget\(height: height\) \{\s*ViewThatFits\(in: \.vertical\) \{\s*whole\(pick\)\s*status\(glyph: "creditcard\.fill", title: pick\.store, detail: ShoppingWords\.expired\)/,
+      /HeightBudget\(height: height\) \{\s*ViewThatFits\(in: \.vertical\) \{\s*whole\(pick\)\s*status\(glyph: "creditcard\.fill", title: pick\.store, detail: ShoppingWords\.tap\)/,
     )
     expect(lock).toMatch(
       /static let lockPadding: CGFloat = 16\s*static let lockHeight: CGFloat = 160 - 2 \* lockPadding/,
@@ -237,6 +237,7 @@ let deadline = Date(timeIntervalSince1970: 1_800_003_600)
 let art = CardArt(color: "#1d3f7a", chip: "#d9c08a", light: false)
 let cap = ShoppingAttributes.Pick(store: "Whole Foods Market", name: "Amex Blue Cash Preferred", art: art, line: "6% cash back", limit: "$80 more spending earns this rate this year.")
 let rate = ShoppingAttributes.Pick(store: "Target", name: "Citi Double Cash", art: art, line: "2% cash back", limit: nil)
+let link = UUID().uuidString
 
 func face(_ state: ShoppingAttributes.ContentState, stale: Bool = false, redacted: Bool = false, now: Date = deadline.addingTimeInterval(-60)) -> String {
     switch ShoppingFace(state, deadline: deadline, stale: stale, redacted: redacted, now: now) {
@@ -250,14 +251,14 @@ func face(_ state: ShoppingAttributes.ContentState, stale: Bool = false, redacte
 line("waiting", face(.waiting))
 line("waiting stale", face(.waiting, stale: true))
 line("waiting redacted", face(.waiting, redacted: true))
-line("pick", face(.arrived(cap)))
-line("pick stale", face(.arrived(cap), stale: true))
-line("pick redacted", face(.arrived(cap), redacted: true))
-line("pick stale redacted", face(.arrived(cap), stale: true, redacted: true))
+line("pick", face(.arrived(cap, link: link)))
+line("pick stale", face(.arrived(cap, link: link), stale: true))
+line("pick redacted", face(.arrived(cap, link: link), redacted: true))
+line("pick stale redacted", face(.arrived(cap, link: link), stale: true, redacted: true))
 line("ended", face(.ended))
-line("pick stale at the hour", face(.arrived(cap), stale: true, now: deadline))
-line("pick stale after the hour", face(.arrived(cap), stale: true, now: deadline.addingTimeInterval(3600)))
-line("pick stale redacted at the hour", face(.arrived(cap), stale: true, redacted: true, now: deadline))
+line("pick stale at the hour", face(.arrived(cap, link: link), stale: true, now: deadline))
+line("pick stale after the hour", face(.arrived(cap, link: link), stale: true, now: deadline.addingTimeInterval(3600)))
+line("pick stale redacted at the hour", face(.arrived(cap, link: link), stale: true, redacted: true, now: deadline))
 line("spoken cap", cap.spoken)
 line("spoken rate", rate.spoken)
 
@@ -266,11 +267,14 @@ let long = ShoppingAttributes.Pick(
     line: String(repeating: "L", count: 80), limit: String(repeating: "M", count: 80)
 )
 let encoder = JSONEncoder()
-let bytes = try! encoder.encode(ShoppingAttributes(started: deadline)).count + encoder.encode(ShoppingAttributes.ContentState.arrived(long)).count
+let bytes = try! encoder.encode(ShoppingAttributes(started: deadline)).count + encoder.encode(ShoppingAttributes.ContentState.arrived(long, link: link)).count
 line("bytes", "\\(bytes)")
-let sent = try! JSONSerialization.jsonObject(with: encoder.encode(ShoppingAttributes.ContentState.arrived(cap))) as! [String: Any]
-let shown = ((sent["arrived"] as! [String: Any])["_0"] as! [String: Any]).keys.sorted()
+let sent = try! JSONSerialization.jsonObject(with: encoder.encode(ShoppingAttributes.ContentState.arrived(cap, link: link))) as! [String: Any]
+let arrived = sent["arrived"] as! [String: Any]
+let shown = (arrived["_0"] as! [String: Any]).keys.sorted()
 line("keys", shown.joined(separator: ","))
+line("arrived keys", arrived.keys.sorted().joined(separator: ","))
+line("link is the random one", "\\(arrived["link"] as! String == link && UUID(uuidString: link) != nil)")
 `
 
 describe.skipIf(!swiftc)('the layouts decide what shows', () => {
@@ -283,6 +287,7 @@ describe.skipIf(!swiftc)('the layouts decide what shows', () => {
       .replace(': ActivityAttributes', ': Codable')
     const views = await swift('Shared/ShoppingViews.swift')
     const art = await swift('Shared/CardDrawing.swift')
+    const sheet = await swift('Shared/SharedSheet.swift')
     const files: Record<string, string> = {
       'Attributes.swift': attributes,
       'Art.swift': `import Foundation\n\n${declaration(art, 'nonisolated struct CardArt')}\n`,
@@ -290,6 +295,7 @@ describe.skipIf(!swiftc)('the layouts decide what shows', () => {
         'import Foundation',
         declaration(views, 'enum ShoppingWords'),
         declaration(views, 'enum ShoppingFace: Equatable'),
+        declaration(sheet, 'nonisolated enum AppLink'),
         '',
       ].join('\n\n'),
       'main.swift': HARNESS,
@@ -354,6 +360,8 @@ describe.skipIf(!swiftc)('the layouts decide what shows', () => {
   test("the activity stays well under ActivityKit's 4 KB and holds no ids", () => {
     expect(Number(said('bytes'))).toBeLessThan(1024)
     expect(said('keys')).toBe('art,limit,line,name,store')
+    expect(said('arrived keys')).toBe('_0,link')
+    expect(said('link is the random one')).toBe('true')
   })
 })
 

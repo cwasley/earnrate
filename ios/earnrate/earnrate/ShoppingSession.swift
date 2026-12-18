@@ -105,6 +105,7 @@ final class SystemShoppingActivities: ShoppingActivities {
         let arrived: Date
         let expires: Date
         let row: ShoppingRow // the pick it shows
+        let link: String // random, made for this stop alone
     }
 
     // An arrival accepted and not yet shown. Anything that changes the trip
@@ -145,6 +146,7 @@ final class SystemShoppingActivities: ShoppingActivities {
 
     @ObservationIgnored let activities: ShoppingActivities
     @ObservationIgnored private let now: () -> Date
+    @ObservationIgnored private let newLink: () -> String
     @ObservationIgnored private var latest: Date?
     @ObservationIgnored private var sending: Task<Void, Never>?
     // The trip's picks, made from the unlocked wallet; in memory only.
@@ -152,9 +154,10 @@ final class SystemShoppingActivities: ShoppingActivities {
     // StoreNudges watches only during a trip in Lock Screen mode.
     @ObservationIgnored var changed: (() -> Void)?
 
-    init(activities: ShoppingActivities, now: @escaping () -> Date = { .now }) {
+    init(activities: ShoppingActivities, now: @escaping () -> Date = { .now }, link: @escaping () -> String = { UUID().uuidString }) {
         self.activities = activities
         self.now = now
+        newLink = link
     }
 
     var running: Bool { trip != nil }
@@ -300,12 +303,12 @@ final class SystemShoppingActivities: ShoppingActivities {
     @discardableResult
     func show(_ pending: Pending, row: ShoppingRow, still: @escaping () -> Bool = { true }) async -> Bool {
         guard reconcile(), let trip, stands(pending, on: trip.id) else { return false }
-        let shown = Stop(place: pending.place, arrived: pending.arrived, expires: pending.expires, row: row)
+        let shown = Stop(place: pending.place, arrived: pending.arrived, expires: pending.expires, row: row, link: newLink())
         stop = shown
         var sent = false
         send { [weak self] activities in
             guard let self, self.stands(pending, on: trip.id), self.stop == shown, still() else { return }
-            sent = await activities.update(trip.id, .arrived(row.shown), stale: pending.expires)
+            sent = await activities.update(trip.id, .arrived(row.shown, link: shown.link), stale: pending.expires)
         }
         await settled()
         if !sent, stop == shown { stop = nil }
@@ -321,6 +324,16 @@ final class SystemShoppingActivities: ShoppingActivities {
         let time = now()
         guard let trip, trip.id == id, trip.id == pending.trip, time < trip.deadline else { return false }
         return generation == pending.generation && pending.table == tableGeneration && pending.expires > time
+    }
+
+    // A tap on the trip's pick: the place it was for and the card it showed,
+    // while that stop is still the one showing, in this trip and within its
+    // time. Anything else (another stop since, the trip over, a launch since
+    // the tap's activity) finds nothing, so the tap opens Card for here and
+    // never the card it showed. Never changes the wallet.
+    func reopen(_ link: String) -> (place: String, card: String)? {
+        guard reconcile(), let stop, stop.link == link, stop.expires > now() else { return nil }
+        return (stop.place, stop.row.keys.cardId)
     }
 
     // The phone left a place: its store stops showing. An exit from before
@@ -464,6 +477,7 @@ enum ShoppingCopy {
     static let needsStores = "Pick a store to watch first."
     static let addStores = "Add stores near me"
     static let openSettings = "Open Settings"
+    static let changed = "Changed since your Lock Screen"
 
     static func until(_ deadline: Date) -> String {
         ShoppingWords.until(deadline)

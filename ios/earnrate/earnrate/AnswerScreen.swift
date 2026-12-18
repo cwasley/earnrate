@@ -27,15 +27,18 @@ struct AnswerScreen: View {
     // route asked for the person's own answer; nil until a scope is tapped,
     // and kept through amount and purchase changes.
     private let personal: Bool
+    // The card the trip's Lock Screen showed for this place.
+    private let shown: String?
     @State private var both: Bool?
     @State private var pair: AnswerPair?
 
     init(query: String, kind: String? = nil, kindFrom: String? = nil, whole: Bool = false, at: Spot? = nil,
-         personal: Bool = false) {
+         personal: Bool = false, shown: String? = nil) {
         self.query = query
         self.whole = whole
         self.at = at
         self.personal = personal
+        self.shown = shown
         _kind = State(initialValue: kind)
         _kindFrom = State(initialValue: kind == nil ? nil : kindFrom)
     }
@@ -118,7 +121,8 @@ struct AnswerScreen: View {
                     },
                     confirm: { pick(kind) },
                     // A guess from the name never makes a nudge.
-                    watch: at.flatMap { spot in model.hasCards && kindFrom != "guess" ? (spot, query) : nil }
+                    watch: at.flatMap { spot in model.hasCards && kindFrom != "guess" ? (spot, query) : nil },
+                    shown: shown
                 )
             } else if let failure {
                 LoadFailed(title: model.home?.failed.answer ?? "", message: failure) {
@@ -274,6 +278,7 @@ private struct AnswerList: View {
     let confirm: () -> Void
     // A place from Card for here, and its query: offers store nudges.
     let watch: (Spot, String)?
+    let shown: String?
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var size
     @State private var open: Set<String> = []
@@ -345,6 +350,13 @@ private struct AnswerList: View {
                             AnswerHero(pick: pick, behind: Array(answer.rows.prefix(3)))
                         }
                         PickText(pick: pick)
+                        // Your cards' pick, no longer the one the Lock
+                        // Screen showed: "How this is worked out" says why.
+                        if let shown, shown != pick.cardId, answer.scope == .yours {
+                            Label(ShoppingCopy.changed, systemImage: "arrow.triangle.2.circlepath")
+                                .font(.footnote)
+                                .foregroundStyle(Color.inkSecondary)
+                        }
                         if let ask = answer.record, canRecord(pick.cardId) {
                             UsedButton(label: ask.label, name: pick.name) {
                                 used(RecordTarget(cardId: pick.cardId, name: pick.name, art: pick.art, beatsEveryday: pick.beatsEveryday))

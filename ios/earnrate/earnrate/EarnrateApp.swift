@@ -39,7 +39,9 @@ import WidgetKit
 enum Route: Hashable {
     case answer(String, personal: Bool = false)
     case here
-    case place(String, kind: String?, from: String? = nil, at: Spot? = nil) // a place Card for here found, or a watched one
+    // A place Card for here found, or a watched one; `shown`, the card the
+    // trip's Lock Screen showed there.
+    case place(String, kind: String?, from: String? = nil, at: Spot? = nil, shown: String? = nil)
     case card(String)
     case keep(String) // a saved card's page at its fee section, from a fee reminder
     case offer(String) // a card's page at its welcome offer, from an offer watch
@@ -193,7 +195,8 @@ extension View {
             switch route {
             case .answer(let asked, let personal): AnswerScreen(query: asked, personal: personal).id(route)
             case .here: HereScreen()
-            case .place(let name, let kind, let from, let at): AnswerScreen(query: name, kind: kind, kindFrom: from, whole: true, at: at).id("\(name)|\(kind ?? "")")
+            case .place(let name, let kind, let from, let at, let shown):
+                AnswerScreen(query: name, kind: kind, kindFrom: from, whole: true, at: at, personal: shown != nil, shown: shown).id("\(name)|\(kind ?? "")|\(shown ?? "")")
             case .card(let id): CardPageView(id: id).id(id)
             case .keep(let id): CardPageView(id: id, feeFirst: true).id("keep|\(id)")
             case .offer(let id): CardPageView(id: id, offerFirst: true).id("offer|\(id)")
