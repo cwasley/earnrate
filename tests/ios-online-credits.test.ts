@@ -164,7 +164,7 @@ test('counting a purchase entered by hand again keeps its credit decision', () =
       wallet: undone,
       cardId: EXECUTIVE,
       query: first.store ?? 'Avis',
-      merchantId: first.merchantId ?? undefined,
+      ...(first.merchantId ? { merchantId: first.merchantId } : {}),
       channel: first.channel,
       amount: 80,
       today: TODAY,
