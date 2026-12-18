@@ -203,7 +203,7 @@ struct HereScreen: View {
             List {
                 Section {
                     ForEach(rows) { row in
-                        RowLink(value: Route.place(row.query, kind: row.kind, from: row.kindFrom, at: Spot(row.title, place: row.place, in: found))) {
+                        RowLink(value: Route.place(row.query, kind: row.kind, from: row.kindFrom, at: Spot(row.title, place: row.place, in: found, exact: row.exact))) {
                             HereRow(row: row)
                         }
                     }

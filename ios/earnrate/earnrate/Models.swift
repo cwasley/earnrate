@@ -220,6 +220,8 @@ struct NearbyRow: Decodable, Identifiable, Hashable {
     let kind: String?
     let kindFrom: String? // "apple", "picked" or "guess", with the kind
     let place: Int // which of the places found it came from
+    // That place's Apple Maps name is its store's own: missing before 1.8.
+    let exact: Bool?
     let card: Pick?
     let note: String? // why there's no card, when none of the saved cards work here
 }

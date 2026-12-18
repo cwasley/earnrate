@@ -10,7 +10,9 @@ protocol ShoppingActivities: AnyObject {
     var ids: [String] { get }
     func state(_ id: String) -> ActivityState?
     func request(_ attributes: ShoppingAttributes, stale: Date) throws -> String
-    func update(_ id: String, _ state: ShoppingAttributes.ContentState, stale: Date?) async
+    // False when there was no running activity to update.
+    @discardableResult
+    func update(_ id: String, _ state: ShoppingAttributes.ContentState, stale: Date?) async -> Bool
     func end(_ id: String) async
     func watch(_ changed: @escaping () -> Void)
     func observe(_ id: String, _ changed: @escaping () -> Void)
@@ -34,8 +36,10 @@ final class SystemShoppingActivities: ShoppingActivities {
         ).id
     }
 
-    func update(_ id: String, _ state: ShoppingAttributes.ContentState, stale: Date?) async {
-        await find(id)?.update(ActivityContent(state: state, staleDate: stale))
+    func update(_ id: String, _ state: ShoppingAttributes.ContentState, stale: Date?) async -> Bool {
+        guard let trip = find(id), trip.activityState == .active || trip.activityState == .stale else { return false }
+        await trip.update(ActivityContent(state: state, staleDate: stale))
+        return true
     }
 
     func end(_ id: String) async {
@@ -86,6 +90,7 @@ final class SystemShoppingActivities: ShoppingActivities {
         let place: String
         let arrived: Date
         let expires: Date
+        var row: ShoppingRow? = nil // the pick it shows
     }
 
     // An arrival accepted and not yet shown. Anything that changes the trip
@@ -113,6 +118,8 @@ final class SystemShoppingActivities: ShoppingActivities {
     private(set) var stop: Stop?
     private(set) var failed = false
     private(set) var generation = 0
+    // Bumped at each start and end: a table made for another trip is refused.
+    private(set) var tripGeneration = 0
     #if DEBUG
     private(set) var times: [String] = []
     #endif
@@ -122,6 +129,8 @@ final class SystemShoppingActivities: ShoppingActivities {
     @ObservationIgnored private var sequence = 0
     @ObservationIgnored private var latest: Date?
     @ObservationIgnored private var sending: Task<Void, Never>?
+    // The trip's picks, made from the unlocked wallet; in memory only.
+    @ObservationIgnored private var table: ShoppingTable?
     // StoreNudges watches only during a trip in Lock Screen mode.
     @ObservationIgnored var changed: (() -> Void)?
 
@@ -156,6 +165,8 @@ final class SystemShoppingActivities: ShoppingActivities {
             sequence = 0
             failed = false
             generation += 1
+            tripGeneration += 1
+            table = nil
             #if DEBUG
             times = []
             #endif
@@ -180,6 +191,22 @@ final class SystemShoppingActivities: ShoppingActivities {
         }
         if let stop, stop.expires <= now() { retire() }
         return true
+    }
+
+    // The table for this trip, made with `tripGeneration` as its generation.
+    @discardableResult
+    func use(_ table: ShoppingTable) -> Bool {
+        guard trip != nil, table.generation == tripGeneration else { return false }
+        self.table = table
+        return true
+    }
+
+    func row(place: String, on day: String) -> ShoppingRow? {
+        table?.row(place: place, on: day, generation: tripGeneration)
+    }
+
+    func row(store: String, on day: String) -> ShoppingRow? {
+        table?.row(store: store, on: day, generation: tripGeneration)
     }
 
     func arriving(at places: [String], on date: Date) -> Pending? {
@@ -219,17 +246,20 @@ final class SystemShoppingActivities: ShoppingActivities {
         return Pending(trip: trip.id, generation: generation, place: place, arrived: date, expires: expires)
     }
 
+    // True once the update is sent for this trip and stop: then, and only
+    // then, the stop counts in the nudge log.
     @discardableResult
-    func show(_ pending: Pending) async -> Bool {
+    func show(_ pending: Pending, row: ShoppingRow? = nil) async -> Bool {
         guard reconcile(), let trip, trip.id == pending.trip, generation == pending.generation,
               pending.expires > now()
         else { return false }
         sequence += 1
         let marker = sequence
-        stop = Stop(place: pending.place, arrived: pending.arrived, expires: pending.expires)
-        send { await $0.update(trip.id, .arrived(marker), stale: pending.expires) }
+        stop = Stop(place: pending.place, arrived: pending.arrived, expires: pending.expires, row: row)
+        var sent = false
+        send { sent = await $0.update(trip.id, .arrived(marker), stale: pending.expires) }
         await settled()
-        guard self.trip?.id == trip.id, stop?.place == pending.place else { return false }
+        guard sent, self.trip?.id == trip.id, stop?.place == pending.place else { return false }
         #if DEBUG
         mark("Update", at: now())
         #endif
@@ -256,7 +286,9 @@ final class SystemShoppingActivities: ShoppingActivities {
         self.trip = nil
         stop = nil
         latest = nil
+        table = nil
         generation += 1
+        tripGeneration += 1
         let id = trip.id
         send { await $0.end(id) }
         changed?()

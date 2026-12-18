@@ -160,7 +160,7 @@ struct NudgeButton: View {
     }
 
     private func add(_ text: NudgeText) {
-        full = !StoreNudges.shared.add(spot, query: query, kind: kind, max: text.max)
+        full = !StoreNudges.shared.add(spot, query: query, kind: kind, exact: spot.exact, max: text.max)
     }
 }
 

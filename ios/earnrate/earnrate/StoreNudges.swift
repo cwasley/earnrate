@@ -12,8 +12,11 @@ struct Spot: Hashable {
     let longitude: Double
     let meters: Double
     var mapID: String? = nil
+    // Apple Maps' name for it is its store's own (the engine's `exact`),
+    // kept by a place watched from here.
+    var exact: Bool? = nil
 
-    init?(_ name: String, place: Int, in found: [FoundPlace]) {
+    init?(_ name: String, place: Int, in found: [FoundPlace], exact: Bool? = nil) {
         guard found.indices.contains(place) else { return nil }
         let found = found[place]
         self.name = name
@@ -21,6 +24,7 @@ struct Spot: Hashable {
         longitude = found.coordinate.longitude
         meters = found.meters
         mapID = found.mapID
+        self.exact = exact
     }
 
     init(_ place: WatchedPlace) {
@@ -28,6 +32,7 @@ struct Spot: Hashable {
         latitude = place.latitude
         longitude = place.longitude
         meters = .infinity
+        exact = place.exact
     }
 
     var location: CLLocation { CLLocation(latitude: latitude, longitude: longitude) }
@@ -54,6 +59,12 @@ nonisolated struct WatchedPlace: Codable, Identifiable, Hashable {
     var location: CLLocation { CLLocation(latitude: latitude, longitude: longitude) }
 
     var picked: Bool { auto != true }
+
+    // A later look can keep a place's id for a department of the store, so
+    // a pick decided for it is sent only while it's still named exactly.
+    static func pickable(_ id: String, in places: [WatchedPlace]) -> Bool {
+        places.contains { $0.id == id && !$0.muted && $0.exact == true }
+    }
 }
 
 // Everything store nudges keep, in one file on this phone: the watched
@@ -906,7 +917,7 @@ nonisolated struct NudgeWatchRows: Decodable {
         await serially {
             guard self.epoch == begun, self.on else { return }
             switch self.delivery {
-            case .lockScreen: await self.live(batch)
+            case .lockScreen: await self.live(batch, epoch: begun)
             case .notification: await self.decide(batch.map(\.place), near: here, after: delay, again: again, epoch: begun)
             case nil: return
             }
@@ -918,13 +929,72 @@ nonisolated struct NudgeWatchRows: Decodable {
         await deciding.run(work)
     }
 
-    // During a trip a store shows on its Live Activity, never as a banner.
-    // A store removed or muted since is let go with its time.
-    private func live(_ batch: [ArrivalGather.Entry]) async {
+    // During a trip a store shows on its Live Activity, never as a banner,
+    // and takes no notification's place in the day's four. A store removed
+    // or muted since is let go with its time. The stop shows the trip's
+    // pick for its one place only when `nudgeStop` lets it through the same
+    // quiet rules and three a day as a banner, against the log as it is
+    // now: another stop may have said its credit since the trip began. The
+    // log is saved once the update is sent, never for a stop not shown; a
+    // repeat callback for the stop shown is let go before it's counted.
+    private func live(_ batch: [ArrivalGather.Entry], epoch begun: Int) async {
         let session = ShoppingSession.shared
         let current = batch.filter { entry in places.contains { $0.id == entry.place.id && !$0.muted } }
-        guard let pending = session.arriving(current.map { ($0.place.id, $0.date) }) else { return }
-        await session.show(pending)
+        guard stateRead, let pending = session.arriving(current.map { ($0.place.id, $0.date) }),
+              let place = places.first(where: { $0.id == pending.place })
+        else { return }
+        let task = UIApplication.shared.beginBackgroundTask(withName: "store stop")
+        defer { UIApplication.shared.endBackgroundTask(task) }
+        let day = Day.text(.now)
+        let row = await tripRow(for: place, on: day)
+        var fields: [String: Any] = [
+            "places": [[
+                "id": place.id,
+                "nudge": nudge(for: place.id, on: day)?.engine ?? NSNull(),
+                "muted": place.muted,
+                "picked": place.picked,
+                "query": place.query,
+                "kind": place.kind ?? NSNull(),
+                "exact": place.exact == true,
+                "at": ["latitude": place.latitude, "longitude": place.longitude],
+            ] as [String: Any]],
+            "search": targets?.search ?? NSNull(),
+            "now": Date.now.timeIntervalSince1970 * 1000,
+            "day": day,
+            "live": ["row": row.flatMap(Self.engine) ?? NSNull()],
+        ]
+        if let log = state.log, let parsed = try? JSONSerialization.jsonObject(with: Data(log.utf8)) {
+            fields["log"] = parsed
+        }
+        let still = { self.epoch == begun && self.on && self.delivery == .lockScreen && WatchedPlace.pickable(place.id, in: self.places) }
+        guard let data = try? await AppModel.shared.raw("nudgeStop", fields, wallet: false), still(),
+              !gather.left(place.id, since: pending.arrived, epoch: begun, departed: departed),
+              let stop = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              stop["show"] as? Bool == true,
+              let picked = stop["live"] as? [String: Any], let logged = stop["log"] as? [String: Any],
+              let shown = (try? JSONSerialization.data(withJSONObject: picked)).flatMap({ try? JSONDecoder().decode(ShoppingRow.self, from: $0) }),
+              let log = try? JSONSerialization.data(withJSONObject: logged)
+        else { return }
+        guard await session.show(pending, row: shown) else { return }
+        state.log = String(decoding: log, as: UTF8.self)
+        save()
+    }
+
+    // The trip's pick for a place: by its id, or for a place found since
+    // the trip began, by the store its exact name is.
+    private func tripRow(for place: WatchedPlace, on day: String) async -> ShoppingRow? {
+        let session = ShoppingSession.shared
+        if let row = session.row(place: place.id, on: day) { return row }
+        guard place.kind == nil, place.exact == true,
+              let data = try? await AppModel.shared.raw("shoppingStore", ["query": place.query], wallet: false),
+              let found = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let store = found["merchantId"] as? String
+        else { return nil }
+        return session.row(store: store, on: day)
+    }
+
+    private static func engine(_ row: ShoppingRow) -> Any? {
+        (try? JSONEncoder().encode(row)).flatMap { try? JSONSerialization.jsonObject(with: $0) }
     }
 
     private func decide(_ batch: [WatchedPlace], near here: CLLocation?, after delay: TimeInterval?, again: Bool, epoch begun: Int) async {
@@ -1170,6 +1240,12 @@ struct ArrivalGather {
     // a stop there that began then has been left.
     func left(_ id: String, since date: Date, epoch: Int) -> Bool {
         epoch == self.epoch && exits[id].map { $0 >= date } ?? false
+    }
+
+    // An exit or departure is recorded as it comes but acted on only after
+    // the decision ahead of it, so a stop about to be sent checks both.
+    func left(_ id: String, since date: Date, epoch: Int, departed: Date?) -> Bool {
+        left(id, since: date, epoch: epoch) || departed.map { $0 >= date } ?? false
     }
 
     // What this epoch gathered, each entry at its own time; nil once the
