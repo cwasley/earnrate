@@ -202,8 +202,7 @@ export const nearDate = (date: string, today: string) =>
 export const quarterYear = (date: string) =>
   `Q${String(Math.floor((Number(date.slice(5, 7)) - 1) / 3) + 1)} ${date.slice(0, 4)}`
 
-// toLocaleString with options builds a formatter on every call, about 50
-// times the cost of reusing one, and money() runs all through every answer.
+// Built once: toLocaleString with options builds a new formatter per call.
 let centsFormat: Intl.NumberFormat | undefined
 let upToCentsFormat: Intl.NumberFormat | undefined
 const withCents = (n: number) =>

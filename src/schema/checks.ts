@@ -61,9 +61,8 @@ export const checkedQuotes = (
 
 // FNV-1a, 64-bit: the engine runs in browsers and Workers, so no node:crypto.
 // It only tells a changed card file from an unchanged one. The state is four
-// 16-bit pieces, low first, because BigInt made this most of a page build's
-// time. The prime is 2^40 + 0x1b3: its 2^40 adds pieces 0 and 1, shifted
-// left 8, into pieces 2 and 3.
+// 16-bit pieces, low first. The prime is 2^40 + 0x1b3: its 2^40 adds pieces 0
+// and 1, shifted left 8, into pieces 2 and 3.
 export function fnv1a64(text: string): string {
   let h0 = 0x2325
   let h1 = 0x8422
