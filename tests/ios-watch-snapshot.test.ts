@@ -166,8 +166,8 @@ func read(_ store: SnapshotStore) -> String {
     case .snapshot(let s): "snapshot " + (s.tables?.state.rawValue ?? "cleared")
     }
 }
-func face(_ store: SnapshotStore, at time: Date = now) -> String {
-    let face = SnapshotStore.readFace(store.face, now: time)
+func face(_ store: SnapshotStore, at time: Date = now, in here: TimeZone = zone) -> String {
+    let face = SnapshotStore.readFace(store.face, now: time, zone: here)
     return ([face.status.rawValue] + face.rows.map(\\.id)).joined(separator: ",")
 }
 func send(_ store: SnapshotStore, _ tables: Data?, generation: Int = 1, pairing: String = WatchFixtures.pairing, format: Int = WatchSnapshot.format) throws -> String {
@@ -229,6 +229,7 @@ _ = try send(late, tables)
 print([
     face(late, at: now.addingTimeInterval(13 * 60 * 60)),
     face(late, at: now.addingTimeInterval(14 * 60 * 60)),
+    face(late, in: TimeZone(identifier: "America/New_York")!),
 ].joined(separator: "|"))
 let file = String(decoding: try Data(contentsOf: late.face), as: UTF8.self)
 try late.refreshFace(now: now, zone: TimeZone(identifier: "America/New_York")!)
@@ -323,7 +324,7 @@ test.skipIf(!swiftc)(
           'open-phone',
         ].join('|'),
         `${Date.parse('2026-03-09T04:00:00Z')}|true|false`,
-        `${nineFace}|open-phone`,
+        `${nineFace}|open-phone|open-phone`,
         'open-phone',
         expect.any(String),
       ])

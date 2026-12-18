@@ -161,13 +161,15 @@ nonisolated struct WatchFace: Codable, Equatable {
     let status: Status
     let rows: [Row]
     let until: Int64 // ms
+    let zone: String // the snapshot's
 
-    static let none = WatchFace(status: .openPhone, rows: [], until: 0)
+    static let none = WatchFace(status: .openPhone, rows: [], until: 0, zone: "")
 
-    init(status: Status, rows: [Row], until: Int64) {
+    init(status: Status, rows: [Row], until: Int64, zone: String) {
         self.status = status
         self.rows = rows
         self.until = until
+        self.zone = zone
     }
 
     init(_ snapshot: WatchSnapshot?, now: Date, zone: TimeZone = .current) {
@@ -177,7 +179,7 @@ nonisolated struct WatchFace: Codable, Equatable {
         }
         let until = Int64(snapshot.until.timeIntervalSince1970 * 1000)
         if tables.state == .empty {
-            self.init(status: .addCards, rows: [], until: until)
+            self.init(status: .addCards, rows: [], until: until, zone: snapshot.zone)
             return
         }
         guard snapshot.current(at: now, zone: zone) else {
@@ -188,11 +190,12 @@ nonisolated struct WatchFace: Codable, Equatable {
             guard let name = row.name, let rate = row.rate, row.cardId != nil else { return nil }
             return Row(id: row.id, label: row.label, name: name, rate: rate, conditions: row.conditions)
         }
-        self.init(status: rows.isEmpty ? .openPhone : .picks, rows: rows, until: until)
+        self.init(status: rows.isEmpty ? .openPhone : .picks, rows: rows, until: until, zone: snapshot.zone)
     }
 
-    func shown(at now: Date) -> WatchFace {
-        now.timeIntervalSince1970 * 1000 < Double(until) ? self : .none
+    // A zone change means the day may be a different one.
+    func shown(at now: Date, zone here: TimeZone = .current) -> WatchFace {
+        here.identifier == zone && now.timeIntervalSince1970 * 1000 < Double(until) ? self : .none
     }
 
     // A face too small for conditions shows only a pick that has none.

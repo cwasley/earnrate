@@ -64,11 +64,11 @@ nonisolated struct SnapshotStore {
         try saveFace(WatchFace(snapshot, now: now, zone: zone))
     }
 
-    static func readFace(_ url: URL, now: Date = Date()) -> WatchFace {
+    static func readFace(_ url: URL, now: Date = Date(), zone: TimeZone = .current) -> WatchFace {
         guard let data = try? Data(contentsOf: url),
               let face = try? JSONDecoder().decode(WatchFace.self, from: data)
         else { return .none }
-        return face.shown(at: now)
+        return face.shown(at: now, zone: zone)
     }
 
     private func discard() -> Read {
