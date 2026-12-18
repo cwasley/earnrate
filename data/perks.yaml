@@ -2350,10 +2350,6 @@ plain_rule_notes:
   - card: chase-ihg-one-rewards-business
     rule: dining-gas-advertising
     note_hash: cb1fa2bdd2824885
-  # The cap is modeled; PayPal is modeled (exclude.payment, which already hands off through ifPaying when payment is unknown)
-  - card: credit-one-platinum-x5
-    rule: everyday-categories
-    note_hash: 83c23fefe1c49eb5
   # Only a venue-coding caveat ('may code as that place instead')
   - card: amex-marriott-bonvoy-business
     rule: restaurants
@@ -2362,10 +2358,6 @@ plain_rule_notes:
   - card: capital-one-savor
     rule: dining
     note_hash: 95d408e1e43c0664
-  # valid_to 2026-12-31 is the shown end date, but the note says 'post by'
-  - card: chase-aeroplan
-    rule: dining-2026
-    note_hash: b0db1f238d5eec61
   # Venue coding (restaurants inside supercenters, clubs, stores, theaters); caterers and meal kits are other categories
   - card: citi-aadvantage-globe
     rule: restaurants
@@ -2382,10 +2374,6 @@ plain_rule_notes:
   - card: citi-costco-anywhere-visa
     rule: restaurants
     note_hash: 9774c0afb8ddf80a
-  # Venue coding
-  - card: citi-strata-elite
-    rule: restaurants
-    note_hash: 2f6acb1467087cee
   # Venue coding ('restaurants located inside another business', quoted)
   - card: citi-strata-premier
     rule: restaurants
