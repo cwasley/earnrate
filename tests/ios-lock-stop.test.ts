@@ -415,7 +415,7 @@ describe('a stop left while its pick was decided is not sent', () => {
     const start = source.indexOf('private func live(')
     const body = source.slice(start, source.indexOf('\n    }\n', start))
     expect(body).toMatch(
-      /let stands = \{\s*still\(\) && basis == Self\.tableBasis\(\)\s*&& !self\.gather\.left\(place\.id, since: pending\.arrived, epoch: begun, departed: self\.departures\.last\(near: place\.location, within: reach\)\)\s*\}/,
+      /let stands = \{\s*still\(\) && !time\.expired && basis == Self\.tableBasis\(\)\s*&& !self\.gather\.left\(place\.id, since: pending\.arrived, epoch: begun, departed: self\.departures\.last\(near: place\.location, within: reach\)\)\s*\}/,
     )
     const check = body.indexOf('stands()')
     expect(check).toBeGreaterThan(body.indexOf('"nudgeStop"'))
