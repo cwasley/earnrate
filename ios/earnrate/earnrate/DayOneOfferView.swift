@@ -186,8 +186,6 @@ struct DayOneOfferView: View {
         saving = true
         defer { saving = false }
         draft.reward = Self.number(rewardText)
-        // Same words as the engine's `DAY_ONE_OFFER.badSpent`.
-        if spentUnreadable { return fail("Spent so far must be $0 or more.") }
         if fillBy {
             let asked = draft
             do {
@@ -196,6 +194,8 @@ struct DayOneOfferView: View {
                 return fail(error.localizedDescription)
             }
         }
+        // Same words as the engine's `DAY_ONE_OFFER.badSpent`.
+        if spentUnreadable { return fail("Spent so far must be $0 or more.") }
         var submit = draft
         // Refused by the engine as no spending entered, like the reward.
         if spendUnreadable { submit.spend = nil }

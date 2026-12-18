@@ -109,6 +109,15 @@ describe('the welcome bonus screens', () => {
     expect(save).toContain('for: asked) else { return }')
   })
 
+  test('spending typed while Save waits for a spend-by day is read after the wait', () => {
+    const editor = swift('DayOneOfferView.swift')
+    const save = editor.slice(editor.indexOf('private func save('))
+    const wait = save.indexOf('try await model.dayOneOffer(')
+    expect(wait).toBeGreaterThan(0)
+    expect(save.indexOf('if spentUnreadable {')).toBeGreaterThan(wait)
+    expect(save.indexOf('if spendUnreadable {')).toBeGreaterThan(wait)
+  })
+
   test('working the editor out again never writes', () => {
     const editor = swift('DayOneOfferView.swift')
     const rework = editor.slice(editor.indexOf('private func rework()'))
