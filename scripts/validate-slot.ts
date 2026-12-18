@@ -90,9 +90,17 @@ const release = () => {
 }
 
 const [bin = 'yarn', ...args] = command
-const child = spawn(bin, args, { stdio: 'inherit' })
+// Its own process group, so a signal reaches the checks yarn and sh start
+// in parallel under it rather than leaving them running.
+const child = spawn(bin, args, { stdio: 'inherit', detached: true })
 for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const)
-  process.on(signal, () => child.kill(signal))
+  process.on(signal, () => {
+    try {
+      if (child.pid !== undefined) process.kill(-child.pid, signal)
+    } catch {
+      child.kill(signal)
+    }
+  })
 child.on('exit', (code, signal) => {
   release()
   process.exitCode = code ?? (signal === null ? 1 : 128)
