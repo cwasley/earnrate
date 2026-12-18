@@ -424,7 +424,29 @@ gather.leave("a", on: after, epoch: 1)
 line("exited after", gather.left("a", since: t, epoch: 1, departed: nil))
 line("exited elsewhere", gather.left("b", since: t, epoch: 1, departed: nil))
 line("exited before", gather.left("a", since: after.addingTimeInterval(1), epoch: 1, departed: nil))
+
+func place(_ id: String, exact: Bool?, muted: Bool = false) -> WatchedPlace {
+    WatchedPlace(id: id, name: "Whole Foods Market", query: "Whole Foods Market", kind: nil,
+                 latitude: 40, longitude: -74, muted: muted, exact: exact)
+}
+line("exact", WatchedPlace.pickable("a", in: [place("a", exact: true)]))
+line("department", WatchedPlace.pickable("a", in: [place("a", exact: false)]))
+line("unknown", WatchedPlace.pickable("a", in: [place("a", exact: nil)]))
+line("muted", WatchedPlace.pickable("a", in: [place("a", exact: true, muted: true)]))
+line("gone", WatchedPlace.pickable("a", in: [place("b", exact: true)]))
 `
+
+describe('a place named exactly when its pick was decided must still be', () => {
+  test('the stop checks the place as it is now before sending', async () => {
+    const source = await swift('StoreNudges.swift')
+    const start = source.indexOf('private func live(')
+    const body = source.slice(start, source.indexOf('\n    }\n', start))
+    expect(body).toMatch(
+      /let still = \{[^\n]*WatchedPlace\.pickable\(place\.id, in: self\.places\) \}/,
+    )
+    expect(body.indexOf('still()')).toBeGreaterThan(body.indexOf('"nudgeStop"'))
+  })
+})
 
 describe.skipIf(!swiftc)('the app decides whether a stop stands', () => {
   let dir = ''
@@ -464,7 +486,7 @@ describe.skipIf(!swiftc)('the app decides whether a stop stands', () => {
     if (dir !== '') await rm(dir, { recursive: true, force: true })
   })
 
-  test('an exit or departure at or after the arrival leaves the stop', () => {
+  test('a stop stands until left, and only for a place still named exactly', () => {
     expect(lines).toEqual([
       'nothing false',
       'departed after true',
@@ -473,6 +495,11 @@ describe.skipIf(!swiftc)('the app decides whether a stop stands', () => {
       'exited after true',
       'exited elsewhere false',
       'exited before false',
+      'exact true',
+      'department false',
+      'unknown false',
+      'muted false',
+      'gone false',
     ])
   })
 })

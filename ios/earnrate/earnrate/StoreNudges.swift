@@ -59,6 +59,12 @@ nonisolated struct WatchedPlace: Codable, Identifiable, Hashable {
     var location: CLLocation { CLLocation(latitude: latitude, longitude: longitude) }
 
     var picked: Bool { auto != true }
+
+    // A later look can keep a place's id for a department of the store, so
+    // a pick decided for it is sent only while it's still named exactly.
+    static func pickable(_ id: String, in places: [WatchedPlace]) -> Bool {
+        places.contains { $0.id == id && !$0.muted && $0.exact == true }
+    }
 }
 
 // Everything store nudges keep, in one file on this phone: the watched
@@ -960,7 +966,7 @@ nonisolated struct NudgeWatchRows: Decodable {
         if let log = state.log, let parsed = try? JSONSerialization.jsonObject(with: Data(log.utf8)) {
             fields["log"] = parsed
         }
-        let still = { self.epoch == begun && self.on && self.delivery == .lockScreen && self.places.contains { $0.id == place.id && !$0.muted } }
+        let still = { self.epoch == begun && self.on && self.delivery == .lockScreen && WatchedPlace.pickable(place.id, in: self.places) }
         guard let data = try? await AppModel.shared.raw("nudgeStop", fields, wallet: false), still(),
               !gather.left(place.id, since: pending.arrived, epoch: begun, departed: departed),
               let stop = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
