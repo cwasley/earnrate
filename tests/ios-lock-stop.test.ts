@@ -1,6 +1,9 @@
-import { readFile } from 'node:fs/promises'
+import { execFile, spawnSync } from 'node:child_process'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { describe, expect, test } from 'vitest'
+import { promisify } from 'node:util'
+import { afterAll, beforeAll, describe, expect, test } from 'vitest'
 import {
   arrival,
   nearby,
@@ -371,5 +374,105 @@ describe('the app commits a Lock Screen stop once, at dispatch', () => {
       /await settled\(\)\s*guard self\.trip\?\.id == trip\.id, stop\?\.place == pending\.place else \{ return false \}/,
     )
     expect(source).toMatch(/if stop\?\.place == place \{ return nil \}/)
+  })
+})
+
+describe('a stop left while its pick was decided is not sent', () => {
+  test('the exit or departure is checked after the engine, before the update', async () => {
+    const source = await swift('StoreNudges.swift')
+    const start = source.indexOf('private func live(')
+    const body = source.slice(start, source.indexOf('\n    }\n', start))
+    const check = body.indexOf(
+      '!gather.left(place.id, since: pending.arrived, epoch: begun, departed: departed)',
+    )
+    expect(check).toBeGreaterThan(body.indexOf('"nudgeStop"'))
+    expect(check).toBeLessThan(body.indexOf('await session.show('))
+  })
+})
+
+const swiftc =
+  process.platform === 'darwin' &&
+  spawnSync('xcrun', ['--find', 'swiftc']).status === 0
+
+// A top-level declaration from the app's source, up to its closing brace.
+const declaration = (source: string, head: string) => {
+  const start = source.indexOf(head)
+  if (start < 0) throw new Error(`${head} not found`)
+  let depth = 0
+  for (let i = source.indexOf('{', start); i < source.length; i++) {
+    if (source[i] === '{') depth++
+    else if (source[i] === '}' && --depth === 0)
+      return source.slice(start, i + 1)
+  }
+  throw new Error(`${head} has no end`)
+}
+
+const HARNESS = `import CoreLocation
+import Foundation
+
+let t = Date(timeIntervalSince1970: 1_000_000)
+let after = t.addingTimeInterval(30)
+let before = t.addingTimeInterval(-30)
+func line(_ label: String, _ value: Bool) { print("\\(label) \\(value)") }
+
+var gather = ArrivalGather(epoch: 1)
+line("nothing", gather.left("a", since: t, epoch: 1, departed: nil))
+line("departed after", gather.left("a", since: t, epoch: 1, departed: after))
+line("departed at", gather.left("a", since: t, epoch: 1, departed: t))
+line("departed before", gather.left("a", since: t, epoch: 1, departed: before))
+gather.leave("a", on: after, epoch: 1)
+line("exited after", gather.left("a", since: t, epoch: 1, departed: nil))
+line("exited elsewhere", gather.left("b", since: t, epoch: 1, departed: nil))
+line("exited before", gather.left("a", since: after.addingTimeInterval(1), epoch: 1, departed: nil))
+`
+
+describe.skipIf(!swiftc)('the app decides whether a stop stands', () => {
+  let dir = ''
+  let lines: string[] = []
+  beforeAll(async () => {
+    dir = await mkdtemp(path.join(tmpdir(), 'earnrate-lock-stop-'))
+    const source = await swift('StoreNudges.swift')
+    await writeFile(
+      path.join(dir, 'Places.swift'),
+      [
+        'import CoreLocation',
+        'import Foundation',
+        declaration(source, 'nonisolated struct WatchedPlace'),
+        declaration(source, 'struct ArrivalGather'),
+        '',
+      ].join('\n\n'),
+    )
+    await writeFile(path.join(dir, 'main.swift'), HARNESS)
+    const run = promisify(execFile)
+    await run(
+      'xcrun',
+      [
+        'swiftc',
+        '-swift-version',
+        '5',
+        '-o',
+        path.join(dir, 'stands'),
+        path.join(dir, 'Places.swift'),
+        path.join(dir, 'main.swift'),
+      ],
+      { timeout: 180_000 },
+    )
+    lines = (await run(path.join(dir, 'stands'))).stdout.trim().split('\n')
+  }, 200_000)
+
+  afterAll(async () => {
+    if (dir !== '') await rm(dir, { recursive: true, force: true })
+  })
+
+  test('an exit or departure at or after the arrival leaves the stop', () => {
+    expect(lines).toEqual([
+      'nothing false',
+      'departed after true',
+      'departed at true',
+      'departed before false',
+      'exited after true',
+      'exited elsewhere false',
+      'exited before false',
+    ])
   })
 })

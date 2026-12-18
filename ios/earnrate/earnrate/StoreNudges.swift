@@ -962,6 +962,7 @@ nonisolated struct NudgeWatchRows: Decodable {
         }
         let still = { self.epoch == begun && self.on && self.delivery == .lockScreen && self.places.contains { $0.id == place.id && !$0.muted } }
         guard let data = try? await AppModel.shared.raw("nudgeStop", fields, wallet: false), still(),
+              !gather.left(place.id, since: pending.arrived, epoch: begun, departed: departed),
               let stop = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               stop["show"] as? Bool == true,
               let picked = stop["live"] as? [String: Any], let logged = stop["log"] as? [String: Any],
@@ -1233,6 +1234,12 @@ struct ArrivalGather {
     // a stop there that began then has been left.
     func left(_ id: String, since date: Date, epoch: Int) -> Bool {
         epoch == self.epoch && exits[id].map { $0 >= date } ?? false
+    }
+
+    // An exit or departure is recorded as it comes but acted on only after
+    // the decision ahead of it, so a stop about to be sent checks both.
+    func left(_ id: String, since date: Date, epoch: Int, departed: Date?) -> Bool {
+        left(id, since: date, epoch: epoch) || departed.map { $0 >= date } ?? false
     }
 
     // What this epoch gathered, each entry at its own time; nil once the
