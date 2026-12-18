@@ -1005,6 +1005,24 @@ describe('cruises', () => {
     )
   })
 
+  test('ports and --port say purchases may go on the cruise account at an island with no page on file', async () => {
+    const cards = ['--cards', 'citi-double-cash,chase-sapphire-preferred']
+    const { stdout } = await cli(['ports', 'half-moon-cay', ...cards])
+    expect(stdout).toContain(
+      `  This is a likely answer, not a sure one.\n  ${PORT_TEXT.maybeCruiseAccount}\n`,
+    )
+    const answer = await cli([
+      'shore excursion',
+      '100',
+      '--port',
+      'half-moon-cay',
+      ...cards,
+    ])
+    expect(answer.stdout).toContain('Use Chase Sapphire Preferred Card')
+    expect(answer.stdout).toContain('This is a likely answer, not a sure one.')
+    expect(answer.stdout).toContain(PORT_TEXT.maybeCruiseAccount)
+  })
+
   test('--port at a cruise-account stop ranks no card', async () => {
     const answer = await cli([
       'shore excursion',

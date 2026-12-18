@@ -102,9 +102,9 @@ export function cruiseProblems(catalog: Catalog): string[] {
         quotes,
       ),
     )
-    if (port.paid_on !== undefined && quotes.length === 0)
+    if (port.paid_on === 'cruise-account' && quotes.length === 0)
       problems.push(`${where}: no quote says how purchases there are paid`)
-    if (port.paid_on === undefined && quotes.length > 0)
+    if (port.paid_on !== 'cruise-account' && quotes.length > 0)
       problems.push(`${where}: evidence for no fact on file`)
     for (const word of new Set([port.name, ...port.aliases].map(portWords))) {
       const other = words.get(word)

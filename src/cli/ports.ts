@@ -138,6 +138,7 @@ export function formatPorts(plan: PortByPort): string {
           `  ${confidenceText(stop.card.confidence, { source: 'category', resolvedName: '' })}`,
         )
     } else if (stop.noCard) lines.push(`  ${stop.noCard}`)
+    if (stop.note) lines.push(`  ${stop.note}`)
     if (stop.tip) lines.push(`  ${stop.tip}`)
     lines.push('')
   }

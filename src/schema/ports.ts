@@ -11,9 +11,10 @@ export const PortSchema = z.strictObject({
   name: z.string().min(1), // "Cozumel"
   country: z.string().regex(/^[A-Z]{2}$/),
   aliases: z.array(z.string().min(1)).default([]),
-  // Purchases there go on the cruise account, as `evidence` quotes the
-  // cruise line saying.
-  paid_on: z.literal('cruise-account').optional(),
+  // cruise-account: purchases there go on the cruise account, as `evidence`
+  // quotes the cruise line saying. maybe-cruise-account: a cruise line's
+  // island with no page on file saying how purchases there are paid.
+  paid_on: z.enum(['cruise-account', 'maybe-cruise-account']).optional(),
   evidence: z
     .array(z.strictObject({ url: z.url(), quote: z.string().min(1) }))
     .optional(),

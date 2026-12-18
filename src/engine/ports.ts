@@ -18,6 +18,7 @@ export const PORT_TEXT = {
     `If a card machine offers U.S. dollars, choose ${plural}.`,
   territoryFees: TERRITORY_FEES,
   cruiseAccount: 'Purchases here go on your cruise account.',
+  maybeCruiseAccount: 'Purchases here may go on your cruise account.',
   onAccount: (port: string) =>
     `At ${port}, purchases go on your cruise account, not straight on a card.`,
 } as const
@@ -53,6 +54,9 @@ export type PortStop = {
   // A source on file says purchases there go on the cruise account, so
   // there's no card pick or currency tip.
   cruiseAccount: boolean
+  // A cruise line's island where none says how purchases are paid: the card
+  // pick is less sure, and this says they may go on the cruise account.
+  note: string | null
   noCard: string | null // in place of a card: NONE_SPENDABLE, NONE_USABLE
   tip: string | null // at most one
 }
@@ -153,9 +157,14 @@ export function portByPort(
     const perDollar =
       currency === null ? null : (money?.pegs[currency.code] ?? null)
     const cruiseAccount = port.paid_on === 'cruise-account'
+    const maybe = port.paid_on === 'maybe-cruise-account'
     const made = cruiseAccount
       ? { card: null, allCharge: null, noCard: PORT_TEXT.cruiseAccount }
       : pick(country, date ?? request.today)
+    const card =
+      maybe && made.card?.confidence === 'high'
+        ? { ...made.card, confidence: 'medium' as const }
+        : made.card
     if (country !== 'US' && made.allCharge !== null) {
       const text = made.allCharge
       const same = allCharge.find((a) => a.text === text)
@@ -174,8 +183,9 @@ export function portByPort(
       dollarsTaken,
       perDollar,
       line: currencyLine(currency, perDollar, dollarsTaken),
-      card: made.card,
+      card,
       cruiseAccount,
+      note: maybe ? PORT_TEXT.maybeCruiseAccount : null,
       noCard: made.noCard,
       tip:
         currency !== null && !dollarIsLocal && !cruiseAccount

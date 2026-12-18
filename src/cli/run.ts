@@ -325,6 +325,7 @@ export async function runStore(argv: string[], io: Io): Promise<number> {
   const catalog = await loadCatalog()
   let country = options.country
   let onAccount: { port: string; note: string } | null = null
+  let maybeOnAccount = false
   if (options.port !== null) {
     const port = findPort(catalog, options.port)
     if (port === null) {
@@ -336,6 +337,7 @@ export async function runStore(argv: string[], io: Io): Promise<number> {
     country = port.country
     if (port.paid_on === 'cruise-account')
       onAccount = { port: port.id, note: PORT_TEXT.onAccount(port.name) }
+    maybeOnAccount = port.paid_on === 'maybe-cruise-account'
   }
   const loaded = await cardsToUse(catalog, walletPath(io.env), io, options)
   if (loaded === null) return RUNTIME_ERROR
@@ -374,7 +376,7 @@ export async function runStore(argv: string[], io: Io): Promise<number> {
     options.category,
     catalog,
   )
-  const notices: string[] = []
+  const notices: string[] = maybeOnAccount ? [PORT_TEXT.maybeCruiseAccount] : []
   if (llmOn && merchant.source === 'none') {
     const opened = await openLlmSession({
       env: io.env,
@@ -453,11 +455,18 @@ export async function runStore(argv: string[], io: Io): Promise<number> {
   const wallet = options.valuation
     ? withValuationProfile(loaded, options.valuation)
     : loaded
-  const rec = recommend(catalog, wallet, purchase, merchant, {
+  const answer = recommend(catalog, wallet, purchase, merchant, {
     today: io.today,
     savedValues: savedValueIds(loaded.valuations, options.valuation),
     travelSites: true,
   })
+  const rec =
+    maybeOnAccount && answer.decision?.confidence === 'high'
+      ? {
+          ...answer,
+          decision: { ...answer.decision, confidence: 'medium' as const },
+        }
+      : answer
 
   const costco = costcoTravelLines(
     catalog,

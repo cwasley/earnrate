@@ -122,6 +122,31 @@ describe('port by port', () => {
     expect(later?.intro).toBeUndefined()
   })
 
+  test('a cruise line island with no page on file keeps its card, less sure', () => {
+    const islands = (catalog.ports ?? [])
+      .filter((p) => p.paid_on === 'maybe-cruise-account')
+      .map((p) => p.id)
+    expect(islands).toEqual([
+      'half-moon-cay',
+      'castaway-cay',
+      'great-stirrup-cay',
+      'ocean-cay',
+      'celebration-key',
+      'princess-cays',
+      'harvest-caye',
+    ])
+    for (const w of [wallet(HER_CARDS), null]) {
+      const [nassau, ...stops] = run(w, ['nassau', ...islands]).stops
+      expect(nassau?.note).toBeNull()
+      for (const stop of stops) {
+        expect(stop.card?.cardId).toBe(nassau?.card?.cardId)
+        expect(stop.card?.confidence).not.toBe('high')
+        expect(stop.cruiseAccount).toBe(false)
+        expect(stop.note).toBe(PORT_TEXT.maybeCruiseAccount)
+      }
+    }
+  })
+
   test('a cruise-account stop counts no foreign fee', () => {
     const plan = run(wallet(['citi-double-cash', 'chase-sapphire-preferred']), [
       'cococay',
@@ -316,6 +341,16 @@ describe('ports and currency data', () => {
     if (nassau) nassau.paid_on = 'cruise-account'
     expect(catalogProblems(c)).toContain(
       'ports.yaml nassau: no quote says how purchases there are paid',
+    )
+  })
+
+  test('an island only maybe paid on the cruise account has no quote', () => {
+    const c = broken()
+    const island = c.ports?.find((p) => p.id === 'half-moon-cay')
+    if (island)
+      island.evidence = [{ url: 'https://www.hollandamerica.com/', quote: 'x' }]
+    expect(catalogProblems(c)).toContain(
+      'ports.yaml half-moon-cay: evidence for no fact on file',
     )
   })
 

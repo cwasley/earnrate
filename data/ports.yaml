@@ -3,7 +3,8 @@
 # country-currencies.yaml); nothing about a port is recorded that a source
 # on file doesn't state. A cruise line's private island is its country's.
 # `paid_on: cruise-account` only where the cruise line's own page, quoted
-# under `evidence`, says purchases there go on the cruise account.
+# under `evidence`, says purchases there go on the cruise account; a cruise
+# line's island with no such page is `maybe-cruise-account`.
 # Schema: src/schema/ports.ts.
 
 # The Bahamas
@@ -26,22 +27,28 @@
   name: Half Moon Cay
   country: BS
   aliases: [relaxaway, little san salvador]
+  paid_on: maybe-cruise-account
 - id: castaway-cay
   name: Castaway Cay
   country: BS
+  paid_on: maybe-cruise-account
 - id: great-stirrup-cay
   name: Great Stirrup Cay
   country: BS
+  paid_on: maybe-cruise-account
 - id: ocean-cay
   name: Ocean Cay
   country: BS
+  paid_on: maybe-cruise-account
 - id: celebration-key
   name: Celebration Key
   country: BS
+  paid_on: maybe-cruise-account
 - id: princess-cays
   name: Princess Cays
   country: BS
   aliases: [eleuthera]
+  paid_on: maybe-cruise-account
 
 # Mexico
 - id: cozumel
@@ -78,6 +85,7 @@
 - id: harvest-caye
   name: Harvest Caye
   country: BZ
+  paid_on: maybe-cruise-account
 - id: grand-cayman
   name: Grand Cayman
   country: KY
