@@ -120,7 +120,7 @@ export type WatchReview =
   | 'wallet' // the saved wallet can't be read
   | 'no-ticket' // an estimate where the row has none
   | 'ticket' // an estimate that isn't the row's ticket
-  | 'day' // after the phone's today
+  | 'day' // after the phone's today, or not the instant's day in its zone
   | 'period' // a cap, credit, bonus or rate period has turned since
   | 'route' // not a purchase at a counter the phone can book
   | 'conditions' // the card's answer there has a condition the Watch can't carry
@@ -180,6 +180,8 @@ export function watchPurchase(
   const parsed = WatchPurchaseEvent.safeParse(raw)
   if (!parsed.success) return reject('malformed')
   const e = parsed.data
+  const civil = civilDay(e.instant, e.zone)
+  if (civil === null) return reject('malformed')
   if (
     input.seen.includes(e.event) ||
     (e.delivery != null && input.seen.includes(e.delivery))
@@ -201,6 +203,7 @@ export function watchPurchase(
     day: e.day,
   })
   if (age > WATCH_RETRY_MS) return review('late')
+  if (e.day !== civil) return review('day')
   const token = input.token
   if (
     token === null ||
@@ -314,6 +317,25 @@ export function watchWalletSaved(input: {
       p.removed || held(p.route) ? p : { ...p, removed: true },
     ),
   }
+}
+
+// The calendar day an instant fell on in a time zone, or null for a zone
+// the engine doesn't know.
+function civilDay(instant: number, zone: string): string | null {
+  let parts: Intl.DateTimeFormatPart[]
+  try {
+    parts = new Intl.DateTimeFormat('en-US', {
+      timeZone: zone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).formatToParts(instant)
+  } catch {
+    return null
+  }
+  const part = (type: Intl.DateTimeFormatPartTypes) =>
+    parts.find((p) => p.type === type)?.value ?? ''
+  return `${part('year').padStart(4, '0')}-${part('month')}-${part('day')}`
 }
 
 function booking(

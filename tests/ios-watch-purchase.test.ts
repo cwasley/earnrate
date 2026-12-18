@@ -427,7 +427,12 @@ test('expired identity, another card, a removed card, a turned period or another
   expect(reason(null, eventOf(token))).toBe('expired')
   expect(reason({ ...token, token: 'other' }, eventOf(token))).toBe('expired')
   expect(reason({ ...token, expires: NOW }, eventOf(token))).toBe('expired')
-  expect(reason(token, eventOf(token, { day: '2026-12-05' }))).toBe('expired')
+  expect(
+    reason(
+      token,
+      eventOf(token, { day: '2026-12-05', instant: NOW - 24 * HOUR }),
+    ),
+  ).toBe('expired')
   expect(reason(token, eventOf(token, { cardId: 'chase-freedom-flex' }))).toBe(
     'card',
   )
@@ -482,7 +487,7 @@ test('expired identity, another card, a removed card, a turned period or another
     }),
   ).toBe('period')
   const [ahead, aheadEvent] = later('2026-12-07', NOW)
-  expect(reason(ahead, aheadEvent)).toBe('day')
+  expect(reason(ahead, { ...aheadEvent, zone: 'Asia/Tokyo' })).toBe('day')
 
   const abroad = tokenOf(routeOf(nine, 'abroad'))
   expect(reason(abroad, eventOf(abroad))).toBe('route')
@@ -557,4 +562,24 @@ test('a card removed and added back the same day loses its tokens and pending es
   expect(
     watchSaved({ wallet: { cards: 'x' }, tokens: [token], pending: [] }).tokens,
   ).toEqual([token])
+})
+
+test('an unknown zone is refused, and a day that is not the instant day goes to review', () => {
+  // 2026-12-07 00:30 in New York is still 2026-12-06 in Los Angeles.
+  const late = Date.parse('2026-12-07T05:30:00Z')
+  const token = {
+    ...tokenOf(routeOf(nine, 'kind:gas')),
+    expires: late + HOUR,
+  }
+  const outcome = (zone: string) => {
+    const result = check(token, eventOf(token, { instant: late, zone }), {
+      now: late + HOUR,
+    })
+    return result.outcome === 'rejected' || result.outcome === 'review'
+      ? `${result.outcome}:${result.reason}`
+      : result.outcome
+  }
+  expect(outcome('America/Los_Angeles')).toBe('exact')
+  expect(outcome('America/New_York')).toBe('review:day')
+  expect(outcome('Mars/Olympus_Mons')).toBe('rejected:malformed')
 })
