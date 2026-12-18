@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, realpathSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { runParallel, type Step } from './run-parallel.ts'
@@ -65,7 +65,11 @@ export async function runSteps(steps: Step[]): Promise<string[]> {
   return runParallel(steps, ROOT)
 }
 
-if (import.meta.main) {
+const isMain =
+  process.argv[1] !== undefined &&
+  realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))
+
+if (isMain) {
   const names = process.argv.slice(2)
   const unknown = names.filter((name) => !(name in GROUPS))
   if (unknown.length > 0) {
@@ -78,6 +82,10 @@ if (import.meta.main) {
   const steps = (names.length > 0 ? names : Object.keys(GROUPS)).flatMap(
     (name) => GROUPS[name]?.() ?? [],
   )
+  if (steps.length === 0) {
+    console.error('No static checks to run.')
+    process.exit(1)
+  }
   const failed = await runSteps(steps)
   const took = `${String(Math.round((Date.now() - started) / 100) / 10)}s`
   console.log(
