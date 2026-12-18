@@ -978,9 +978,10 @@ test('point values can reverse the payer without changing either pick', () => {
   expect(compare(request, local(2.2), [spark]).outcome).toBe('local')
   expectNoted(compare(request, [blue], [spark]), 'other', 'valuation')
   expectNoted(compare(request, [spark], [blue]), 'local', 'valuation')
-  expect(
-    compare(request, [blue], [blue]).conditions.map((c) => c.owner),
-  ).toEqual(['local', 'other'])
+  expect(compare(request, [blue], [blue])).toMatchObject({
+    outcome: 'either',
+    conditions: [],
+  })
   expect(compare(bill(), [blue], [savor]).outcome).toBe('other')
 })
 
