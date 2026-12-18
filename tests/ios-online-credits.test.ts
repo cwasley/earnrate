@@ -112,6 +112,18 @@ test('Card for here at a rental counter leaves out a credit paid only online eve
   ).not.toContainEqual(AVIS_CREDIT)
 })
 
+test('a web address typed in Card for here keeps a credit paid only online', () => {
+  for (const query of ['avis.com', 'www.avis.com']) {
+    const here = { query, whole: true }
+    expect(pick(here)).toBe(EXECUTIVE)
+    expect(everyCredits(here)).toContainEqual(AVIS_CREDIT)
+    expect(recorded(here)).toMatchObject({ used: 80 })
+    expect(recorded({ ...here, counter: true })).toMatchObject({ used: 80 })
+  }
+  expect(pick({ whole: true })).toBe('citi-double-cash')
+  expect(recorded({ whole: true, counter: true })).toBeUndefined()
+})
+
 test('a plain store name counts a credit paid only online and says it assumed so', () => {
   const yours = answer({ wallet, today: TODAY, query: 'Avis' })
   expect(yours.pick?.cardId).toBe(EXECUTIVE)
