@@ -118,6 +118,17 @@ const PARTNER = [
   'capital-one-savor,capital-one-quicksilver',
 ]
 
+// Lock Screen chosen with store alerts on, for this launch only (the
+// argument domain): the trip's controls in Settings and Card for here.
+const LOCK_SCREEN = [
+  '-storeNudgesOn',
+  'NO',
+  '-storeNudgesDelivery',
+  'lock',
+  '-storeNudgesLockOn',
+  'YES',
+]
+
 // Every screen `-EarnrateOpen` reaches (AppModel.openForScreenshot), with
 // the welcome a fresh install shows.
 export const SCREENS: Screen[] = [
@@ -138,6 +149,18 @@ export const SCREENS: Screen[] = [
     wait: 6,
   },
   { name: 'settings-icloud', open: 'settings:icloud', wait: 6 },
+  {
+    name: 'settings-lock',
+    open: 'settings:lock',
+    wait: 6,
+    args: LOCK_SCREEN,
+  },
+  {
+    name: 'settings-lock-trip',
+    open: 'settings:lock-trip',
+    wait: 6,
+    args: LOCK_SCREEN,
+  },
   { name: 'my-spending', open: 'my-spending', wait: 10 },
   { name: 'my-spending-logged', open: 'my-spending:logged', wait: 10 },
   { name: 'who-pays-share', open: 'who-pays:share', wait: 6 },
@@ -346,6 +369,7 @@ export const SCREENS: Screen[] = [
   { name: 'cards', open: 'cards' },
   { name: 'store', open: 'store' },
   { name: 'here', open: 'here' },
+  { name: 'here-lock-trip', open: 'here:lock-trip', args: LOCK_SCREEN },
   { name: 'widgets-lock', open: 'widgets:lock' },
   { name: 'widgets-home', open: 'widgets:home' },
   { name: 'widgets-easy', open: 'widgets:easy', wait: 10 },

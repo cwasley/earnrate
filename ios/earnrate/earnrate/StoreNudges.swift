@@ -60,6 +60,13 @@ nonisolated struct WatchedPlace: Codable, Identifiable, Hashable {
 
     var picked: Bool { auto != true }
 
+    // A picked store a Lock Screen trip can watch: named exactly, as every
+    // arrival needs (`pickable`).
+    var lockReady: Bool { picked && !muted && exact == true }
+
+    // Picked before names were checked; adding it again checks its name.
+    var unchecked: Bool { picked && !muted && exact == nil }
+
     // A later look can keep a place's id for a department of the store, so
     // a pick decided for it is sent only while it's still named exactly.
     static func pickable(_ id: String, in places: [WatchedPlace]) -> Bool {
@@ -380,7 +387,7 @@ nonisolated struct NudgeWatchRows: Decodable {
 
     // A tap in the app, never an arrival, starts a trip.
     func startTrip() -> TripStart {
-        let watchable = places.contains { $0.picked && !$0.muted }
+        let watchable = places.contains(where: \.lockReady)
         if let blocker = Self.blocker(on: on, delivery: delivery, access: access, hasCards: AppModel.shared.hasCards, mode: mode, watchable: watchable) {
             return blocker
         }
@@ -469,7 +476,13 @@ nonisolated struct NudgeWatchRows: Decodable {
     @discardableResult
     func add(_ spot: Spot, query: String, kind: String?, exact: Bool? = nil, max: Int) -> Bool {
         if let place = watched(query: query, kind: kind, near: spot) {
-            if place.picked { return true }
+            if place.picked {
+                if place.exact == nil, exact != nil, let i = places.firstIndex(where: { $0.id == place.id }) {
+                    places[i].exact = exact
+                    changed()
+                }
+                return true
+            }
             places.removeAll { $0.id == place.id }
         }
         guard picked.count < max else { return false }

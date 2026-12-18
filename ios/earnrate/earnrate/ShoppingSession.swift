@@ -456,27 +456,33 @@ struct NudgePreference {
     }
 }
 
-// The Lock Screen choice's words, until the settings that show them move
-// them into the engine's text.
+// The Lock Screen choice's words: the settings, Card for here and the
+// first-use sheet. The activity's own words are `ShoppingWords`, which the
+// widget shares.
 enum ShoppingCopy {
+    static let title = "Store alerts"
+    static let watchStores = "Watch stores"
     static let notification = "Notification"
-    static let notificationDetail = "A banner as you walk in"
+    static let notificationDetail = "Get a notification at eligible stores. You don’t need to start a trip."
     static let lockScreen = "Lock Screen"
-    static let lockScreenDetail = "On your Lock Screen while you shop"
-    static let between = "No store alerts between trips"
-    static let lockVisible = "Anyone who sees your Lock Screen sees the card."
+    static let lockDetail = "Start here or in Card for here. No store alerts between trips."
+    static let between = "No store alerts between trips."
+    static let lockHow = "Tap Start shopping before you go. No store alerts between trips."
+    static let lockVisible = "Anyone who sees your Lock Screen or linked displays may see the store, card and rewards."
+    static let autoMaps = "During a trip, automatic searches send your location and search terms to Apple Maps. earnrate never gets your location."
+    static let pickedMaps = "During a trip, your iPhone watches only the stores you pick, with no searches in the background. earnrate never gets your location."
+    static let lockNeeds = "Needs location set to Always, and Live Activities."
     static let start = "Start shopping for 1 hour"
     static let end = "End shopping"
     static let waiting = ShoppingWords.waiting
     static let notStarted = "Your trip didn’t start."
     static let tryAgain = "Try again"
-    static let needsAlways = "Allow location Always for earnrate in Settings."
-    static let needsActivities = "Turn on Live Activities for earnrate in Settings."
+    static let activitiesOff = "Not watching: Live Activities for earnrate are off."
     static let needsCards = "Store alerts need your saved cards."
     static let addCards = "Add my cards"
     static let needsStores = "Pick a store to watch first."
+    static let readdStores = "Add your stores again for the Lock Screen."
     static let addStores = "Add stores near me"
-    static let openSettings = "Open Settings"
     static let changed = "Changed since your Lock Screen"
 
     static func until(_ deadline: Date) -> String {
