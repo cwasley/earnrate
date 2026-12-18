@@ -289,6 +289,18 @@ export const UsOnlyCreditSchema = z.strictObject({
 // gets it. Each quote says so in the issuer's words.
 export const OnlineOnlyCreditSchema = UsOnlyCreditSchema
 
+// A card rule whose note says only which places count, or a caveat true of
+// every card (a restaurant inside a hotel codes as the hotel), not
+// something the shopper must do: a pick under it needn't wait for the
+// phone's answer. `note_hash` is `noteHash` (src/schema/checks.ts) of the
+// note that was reviewed: the iPhone app bundles this list but downloads
+// card rules, so a note changed since doesn't count as plain.
+export const PlainRuleNoteSchema = z.strictObject({
+  card: KebabId,
+  rule: KebabId,
+  note_hash: z.string().regex(/^[0-9a-f]{16}$/),
+})
+
 // A welcome offer whose issuer states its window in days ("within the
 // first 90 days"): its deadline counts those days from opening and its
 // terms say them, while the card's `months` stays the window everywhere
@@ -330,6 +342,7 @@ export const PerksFileSchema = z.strictObject({
   brand_only: z.array(BrandOnlySchema).optional(),
   us_only_credits: z.array(UsOnlyCreditSchema).optional(),
   online_only_credits: z.array(OnlineOnlyCreditSchema).optional(),
+  plain_rule_notes: z.array(PlainRuleNoteSchema).optional(),
   offer_days: z.array(OfferDaysSchema).optional(),
 })
 
@@ -347,6 +360,7 @@ export type BrandPrice = BrandPrices['prices'][number]
 export type TripCredit = z.output<typeof TripCreditSchema>
 export type BrandOnly = z.output<typeof BrandOnlySchema>
 export type UsOnlyCredit = z.output<typeof UsOnlyCreditSchema>
+export type PlainRuleNote = z.output<typeof PlainRuleNoteSchema>
 export type OfferDays = z.output<typeof OfferDaysSchema>
 export type Perks = z.output<typeof PerksFileSchema>
 

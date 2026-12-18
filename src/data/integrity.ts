@@ -1,5 +1,6 @@
 import type { Card, Rule } from '../schema/card.ts'
 import type { Catalog } from '../schema/catalog.ts'
+import { noteHash } from '../schema/checks.ts'
 import {
   findMerchant,
   resolveMerchant,
@@ -958,6 +959,22 @@ function perksProblems(
       )
     )
       problems.push(`${where}: no quote says it's bought online`)
+  }
+  const plainNotes = new Set<string>()
+  for (const n of perks.plain_rule_notes ?? []) {
+    const where = `perks plain_rule_notes ${n.card} ${n.rule}`
+    if (plainNotes.has(`${n.card} ${n.rule}`))
+      problems.push(`${where}: listed twice`)
+    plainNotes.add(`${n.card} ${n.rule}`)
+    const card = catalog.cards.find((x) => x.id === n.card)
+    const rule = card?.rules.find((x) => x.id === n.rule)
+    if (!card) problems.push(`${where}: unknown card '${n.card}'`)
+    else if (!rule) problems.push(`${where}: ${n.card} has no rule '${n.rule}'`)
+    else if (!rule.note) problems.push(`${where}: the rule has no note`)
+    else if (n.note_hash !== noteHash(rule.note))
+      problems.push(
+        `${where}: the note changed since it was approved; re-review it, and only if it's still plain set note_hash to ${noteHash(rule.note)}`,
+      )
   }
   const offerDays = new Set<string>()
   for (const d of perks.offer_days ?? []) {

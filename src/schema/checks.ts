@@ -82,6 +82,10 @@ export function fnv1a64(text: string): string {
   return [h3, h2, h1, h0].map((h) => h.toString(16).padStart(4, '0')).join('')
 }
 
+// The fingerprint of a rule note as it was reviewed (`plain_rule_notes` in
+// data/perks.yaml): a note changed since then no longer matches.
+export const noteHash = (note: string): string => fnv1a64(note)
+
 // The card's quotes for a mode, in any order.
 export function quotesHash(card: Quoted, mode: CheckMode): string {
   return fnv1a64(
