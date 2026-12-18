@@ -9,6 +9,7 @@ import { parseCliArgs, type CliOptions } from '../src/cli/args.ts'
 import { run } from '../src/cli/run.ts'
 import { WALLET_HELP } from '../src/cli/wallet.ts'
 import { loadCatalog } from '../src/data/load.ts'
+import { PORT_TEXT } from '../src/engine/ports.ts'
 import { normalizeMerchantName } from '../src/merchants/resolve.ts'
 import type { Recommendation } from '../src/engine/types.ts'
 import { TODAY } from './golden/fixtures.ts'
@@ -713,6 +714,7 @@ describe('comparing every card', () => {
     const commands = [
       ...Object.keys(WALLET_HELP),
       ...['import', 'offers', 'cheatsheet', 'todo', 'missed', 'simulate'],
+      'ports',
       'mcp',
     ]
     const names = [...catalog.merchants.seed, ...catalog.merchants.overrides]
@@ -921,6 +923,239 @@ describe('paying abroad', () => {
     const gold = await cli(['cards', 'amex gold'])
     expect(gold.stdout).toMatch(/no foreign transaction fee/)
   }, 20_000)
+})
+
+describe('cruises', () => {
+  const noWallet = path.join(tmpdir(), 'earnrate-none', 'wallet.yaml')
+
+  test('ports prints each stop, the card for every port and the card to keep home', async () => {
+    const { code, stdout, stderr } = await cli([
+      'ports',
+      'nassau',
+      'cozumel',
+      '--cards',
+      'citi-costco-anywhere-visa,amex-blue-cash-preferred',
+    ])
+    expect(stderr).toBe('')
+    expect(code).toBe(0)
+    expect(stdout).toMatch(
+      /^Port by port\n\nNassau, the Bahamas\n {2}Bahamian dollar · same as US\$1\n/,
+    )
+    expect(stdout).toContain('Cozumel, Mexico\n  Mexican peso · pay in pesos\n')
+    expect(stdout).toContain(
+      'If a card machine offers U.S. dollars, choose pesos.',
+    )
+    expect(stdout).toMatch(/Your card for every port: Costco Anywhere Visa/)
+    expect(stdout).toMatch(
+      /Keep for home: .*Blue Cash Preferred \(2\.7% foreign fee\)/,
+    )
+  })
+
+  test('ports --search, --json and unknown ports', async () => {
+    expect((await cli(['ports', '--search', 'coz'])).stdout).toMatch(
+      /^cozumel +Cozumel, Mexico\n/,
+    )
+    const json = await cli(['ports', 'juneau', '--every-card', '--json'])
+    const plan = JSON.parse(json.stdout) as {
+      stops: { country: string; dollarIsLocal: boolean; tip: string | null }[]
+    }
+    expect(plan.stops).toEqual([
+      expect.objectContaining({
+        country: 'US',
+        dollarIsLocal: true,
+        tip: null,
+      }),
+    ])
+    const bad = await cli(['ports', 'atlantis'])
+    expect(bad.code).toBe(2)
+    expect(bad.stderr).toMatch(/"atlantis" isn't a port earnrate knows/)
+    expect((await cli(['ports'])).code).toBe(2)
+  })
+
+  test("--port answers as in that port's country", async () => {
+    const { code, stdout } = await cli(['shore excursion', '--port', 'cozumel'])
+    expect(code).toBe(0)
+    expect(stdout).toMatch(/^Shore excursions\n/)
+    expect(stdout).toContain(
+      "Some card companies leave excursions out of travel, so only each card's everyday rate is counted.",
+    )
+    expect(stdout).toMatch(/purchase outside the U\.S\./)
+    expect(argError(['etsy', '--port', 'cozumel', '--country', 'MX'])).toBe(
+      'Pick --country or --port, not both.',
+    )
+    expect((await cli(['etsy', '--port', 'atlantis'])).stderr).toMatch(
+      /"atlantis" isn't a port earnrate knows/,
+    )
+  })
+
+  test('ports and --port say when purchases go on the cruise account', async () => {
+    const { stdout } = await cli(['ports', 'nassau', 'cococay', '--every-card'])
+    expect(stdout).toContain(
+      `Perfect Day at CocoCay, the Bahamas\n  Bahamian dollar · same as US$1\n  ${PORT_TEXT.cruiseAccount}\n\n`,
+    )
+  })
+
+  test("ports gives an intro rate's line in place of the standard reason", async () => {
+    const file = await walletFile(
+      'cards:\n  - id: onepay-cashrewards-mastercard\n    opened: 2026-12-01\n',
+    )
+    const { stdout } = await cli(['ports', 'juneau'], file, '2026-12-17')
+    expect(stdout).toContain(
+      '  Bring OnePay CashRewards Mastercard: 3%\n  3% cash back in your first 90 days, through Feb 28, 2027; 1.5% cash back on everything else after that.\n',
+    )
+  })
+
+  test('ports and --port say purchases may go on the cruise account at an island with no page on file', async () => {
+    const cards = ['--cards', 'citi-double-cash,chase-sapphire-preferred']
+    const { stdout } = await cli(['ports', 'half-moon-cay', ...cards])
+    expect(stdout).toContain(
+      `  This is a likely answer, not a sure one.\n  ${PORT_TEXT.maybeCruiseAccount}\n`,
+    )
+    const answer = await cli([
+      'shore excursion',
+      '100',
+      '--port',
+      'half-moon-cay',
+      ...cards,
+    ])
+    expect(answer.stdout).toContain('Use Chase Sapphire Preferred Card')
+    expect(answer.stdout).toContain('This is a likely answer, not a sure one.')
+    expect(answer.stdout).toContain(PORT_TEXT.maybeCruiseAccount)
+    const withCards = await cli([
+      'shore excursion',
+      '100',
+      '--port',
+      'half-moon-cay',
+      '--json',
+      ...cards,
+    ])
+    expect((JSON.parse(withCards.stdout) as { note: string }).note).toBe(
+      PORT_TEXT.maybeCruiseAccount,
+    )
+    const every = await cli(
+      ['shore excursion', '100', '--port', 'half-moon-cay', '--json'],
+      noWallet,
+    )
+    expect((JSON.parse(every.stdout) as { note: string }).note).toBe(
+      PORT_TEXT.maybeCruiseAccount,
+    )
+  })
+
+  test('--port at a cruise-account stop ranks no card', async () => {
+    const answer = await cli([
+      'shore excursion',
+      '100',
+      '--port',
+      'cococay',
+      '--cards',
+      'citi-double-cash,chase-sapphire-preferred',
+    ])
+    expect(answer.code).toBe(0)
+    expect(answer.stdout).toBe(
+      `${PORT_TEXT.onAccount('Perfect Day at CocoCay')}\n`,
+    )
+    const json = await cli(['shore excursion', '--port', 'cococay', '--json'])
+    expect(JSON.parse(json.stdout)).toEqual({
+      port: 'cococay',
+      note: PORT_TEXT.onAccount('Perfect Day at CocoCay'),
+      paidOn: 'cruise-account',
+    })
+  })
+
+  test("ports names a later stop's own assumptions", async () => {
+    const { stdout } = await cli([
+      'ports',
+      'juneau',
+      'cozumel',
+      '--cards',
+      'citi-double-cash,citi-costco-anywhere-visa',
+    ])
+    expect(stdout).toContain('\nRanks everyday purchases.\n')
+    expect(stdout).toContain(
+      '\nCozumel: Treats this as a purchase outside the U.S.: each card is ranked after its foreign transaction fee.\n',
+    )
+  })
+
+  test('--port in a U.S. territory says a foreign fee only may apply', async () => {
+    const { stdout } = await cli([
+      'shore excursion',
+      '--port',
+      'san-juan',
+      '--cards',
+      'amex-blue-cash-preferred',
+    ])
+    expect(stdout).toContain(
+      'Its 2.7% foreign transaction fee may apply here. Counted, it costs 1.7%.',
+    )
+    expect(stdout).not.toMatch(/Charges a 2\.7%|sure answer/)
+    expect(stdout).toContain(PORT_TEXT.territoryFees)
+    const every = await cli(['shore excursion', '--port', 'san-juan'], noWallet)
+    expect(every.stdout).toContain(PORT_TEXT.territoryFees)
+    const ports = await cli(['ports', 'san-juan', '--every-card'])
+    expect(ports.stdout.split(PORT_TEXT.territoryFees)).toHaveLength(2)
+  })
+
+  test("earnrate ports shows each stop's reason, and its confidence when it isn't sure", async () => {
+    const { stdout } = await cli([
+      'ports',
+      'san-juan',
+      'cozumel',
+      '--cards',
+      'citi-double-cash,chase-sapphire-preferred',
+    ])
+    expect(stdout).toContain(
+      'San Juan, Puerto Rico\n  U.S. dollar\n  Bring Chase Sapphire Preferred: 1% (1x Chase Ultimate Rewards on everything else)\n  This is a likely answer, not a sure one.\n\n',
+    )
+    expect(stdout).toContain(
+      'Cozumel, Mexico\n  Mexican peso · pay in pesos\n  Bring Chase Sapphire Preferred: 1% (1x Chase Ultimate Rewards on everything else)\n  If a card machine',
+    )
+    const every = await cli(['ports', 'cozumel', '--every-card'])
+    expect(every.stdout).toMatch(/\n {2}Bring [^\n]+: 2%\n/)
+  })
+
+  test('earnrate ports names the stops each fee summary is for', async () => {
+    const { stdout } = await cli([
+      'ports',
+      'san-juan',
+      'cozumel',
+      '--cards',
+      'amex-blue-cash-preferred',
+    ])
+    expect(stdout).toMatch(/^San Juan: Every card here may charge/m)
+    expect(stdout).toMatch(/^Cozumel: Every card here charges/m)
+    const one = await cli([
+      'ports',
+      'cozumel',
+      '--cards',
+      'amex-blue-cash-preferred',
+    ])
+    expect(one.stdout).toMatch(/^Every card here charges/m)
+  })
+
+  test('a Costco Travel answer adds the Executive reward and the Shop Card', async () => {
+    for (const wallet of [EXAMPLE_WALLET, noWallet]) {
+      const { stdout } = await cli(
+        ['royal caribbean through costco travel'],
+        wallet,
+      )
+      expect(stdout).toContain(
+        "Executive members also earn Costco's 2% reward on qualifying charges after the trip, up to $1,250 a year. Not on taxes, port charges, gratuities or some other charges.",
+      )
+      expect(stdout).toContain('Digital Costco Shop Card')
+    }
+    expect((await cli(['costco'])).stdout).not.toContain('Executive')
+  })
+
+  test('--member costco-executive counts with a saved wallet', async () => {
+    const { stdout } = await cli([
+      'costco travel',
+      '--member',
+      'costco-executive',
+      '--json',
+    ])
+    const out = JSON.parse(stdout) as { costcoTravel?: { executive: boolean } }
+    expect(out.costcoTravel?.executive).toBe(true)
+  })
 })
 
 describe('named cards with credits and opening dates', () => {

@@ -22,6 +22,7 @@ import type { Catalog } from '../schema/catalog.ts'
 import type { Wallet, WalletCard } from '../schema/wallet.ts'
 import { behindPace, bonusStatus, type BonusStatus } from './bonus.ts'
 import { cardChecked } from './checked.ts'
+import { isUsTerritory } from './countries.ts'
 import {
   capByKey,
   activationGroup,
@@ -150,6 +151,7 @@ import {
   widerTakenText,
   addAnniversaryText,
   placeAssumption,
+  TERRITORY_FEES,
 } from './text.ts'
 import type {
   Channel,
@@ -335,13 +337,16 @@ const brandPct = (e: Entry) =>
 // Cards that earn the same here go by `byEarning`, except that rewards
 // spendable only at another brand go by what they're worth there first, so
 // "2% · TJX only" comes before "1% · Gap only".
-function compareEntries(a: Entry, b: Entry): number {
+function compareEarning(a: Entry, b: Entry): number {
   if (Math.abs(a.effectiveReturnPct - b.effectiveReturnPct) <= EPSILON) {
     const byBrand = brandPct(b) - brandPct(a)
     if (Math.abs(byBrand) > EPSILON) return byBrand
   }
-  return byEarning(earning(a), earning(b)) || a.card.id.localeCompare(b.card.id)
+  return byEarning(earning(a), earning(b))
 }
+
+const compareEntries = (a: Entry, b: Entry): number =>
+  compareEarning(a, b) || a.card.id.localeCompare(b.card.id)
 
 export type { Entry as RecommendationEntry }
 
@@ -1062,6 +1067,10 @@ function warningsFor(
     warnings.push(
       `Its foreign transaction fee isn't on file, so earnrate assumes the usual ${pct(entry.fee)} and it ${netsWords(entry.rateReturnPct)}. Check the bank's terms before using it abroad.`,
     )
+  else if (entry.fee > 0 && isUsTerritory(purchase.country))
+    warnings.push(
+      `Its ${pct(entry.fee)} foreign transaction fee may apply here. Counted, it ${netsWords(entry.rateReturnPct)}.`,
+    )
   else if (entry.fee > 0)
     warnings.push(
       `Charges a ${pct(entry.fee)} foreign transaction fee here, so it ${netsWords(entry.rateReturnPct)}.`,
@@ -1575,6 +1584,7 @@ function assumptionsFor(
   if (place !== null) assumptions.push(place)
   assumptions.push(...bookedThroughAssumptions(catalog, merchant))
   if (isForeign(purchase)) assumptions.push(FOREIGN_ASSUMPTION)
+  if (isUsTerritory(purchase.country)) assumptions.push(TERRITORY_FEES)
   if (entries.some((e) => e.through !== null))
     assumptions.push(TRAVEL_SITES_ASSUMPTION)
   if (purchase.payment) assumptions.push(paidText(purchase.payment))
@@ -1774,7 +1784,10 @@ export function recommend(
     (e) => e.fee > 0 && e.card.foreign_transaction_fee === null,
   )
   const chargingText = (cards: Entry[]) =>
-    `${foreignFeesText(cards.map((e) => ({ name: displayName(e), fee: e.fee })))}, already subtracted in the ranking.`
+    `${foreignFeesText(
+      cards.map((e) => ({ name: displayName(e), fee: e.fee })),
+      isUsTerritory(purchase.country),
+    )}, already subtracted in the ranking.`
   const chargingAt =
     charging.length > 0 && entries.length > 1
       ? notes.push(chargingText(charging)) - 1
@@ -2158,6 +2171,7 @@ export function recommend(
       displayName(e),
       passedAbroad.status.remaining,
       e.card.foreign_transaction_fee,
+      isUsTerritory(purchase.country),
     )
     const others = charging.filter((c) => c !== e)
     if (chargingAt < 0) notes.push(said)
@@ -2242,7 +2256,12 @@ export function recommend(
         )
   if (tie) notes.push(tie)
   const top = ranked.find((r) => r.cardId === chosen?.card.id)
-  if (chargingAt >= 0 && charging.length === 1 && !heldWouldTake) {
+  if (
+    chargingAt >= 0 &&
+    charging.length === 1 &&
+    !heldWouldTake &&
+    !isUsTerritory(purchase.country)
+  ) {
     const comparison = brandOnlyAbroadText(catalog, top, ranked)
     if (comparison) notes[chargingAt] = comparison
   }
@@ -2469,12 +2488,18 @@ export function recommend(
             cardId: top.cardId,
             checkoutLabel: top.checkoutLabel,
             effectiveReturnPct: top.effectiveReturnPct,
-            confidence: ruleConfidence(
-              catalog,
-              merchant,
-              purchase.date,
-              chosen.card,
-              chosen.evaluation.best.rule,
+            confidence: feeMayChangePick(
+              purchase,
+              entries,
+              chosen,
+              heldWouldTake ? (passedAbroad?.entry ?? null) : null,
+              ruleConfidence(
+                catalog,
+                merchant,
+                purchase.date,
+                chosen.card,
+                chosen.evaluation.best.rule,
+              ),
             ),
           }
         : null,
@@ -2619,6 +2644,39 @@ function bonusPick(
       pick = { entry, status, behind, pace, cost }
   }
   return pick
+}
+
+// A fee that only may apply (none on file, or in a U.S. territory) makes
+// the pick unsure when it's the pick's or, left out, another card would
+// rank first (a tie by the usual order, not the fixed one) or take the
+// pick for its welcome bonus (`heldWouldTake`).
+function feeMayChangePick(
+  purchase: Purchase,
+  entries: readonly Entry[],
+  chosen: Entry,
+  bonusCard: Entry | null,
+  confidence: Confidence,
+): Confidence {
+  const unsure = (e: Entry) =>
+    e.fee > 0 &&
+    (e.card.foreign_transaction_fee === null || isUsTerritory(purchase.country))
+  const feeFree = (e: Entry): Entry => ({
+    ...e,
+    fee: 0,
+    effectiveReturnPct: e.effectiveReturnPct + e.fee,
+    rateReturnPct: e.rateReturnPct + e.fee,
+    upside: e.upside + e.fee,
+  })
+  return confidence === 'high' &&
+    entries.some(
+      (e) =>
+        unsure(e) &&
+        (e === chosen ||
+          e === bonusCard ||
+          compareEarning(feeFree(e), chosen) < 0),
+    )
+    ? 'medium'
+    : confidence
 }
 
 export function ruleConfidence(

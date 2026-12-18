@@ -3,6 +3,29 @@
 # changed a term after earnrate had recorded the old value correctly; see
 # src/schema/changes.ts for the fields.
 
+- version: '2026.12.17.3'
+  date: 2026-12-17
+  changes:
+    - cause: addition
+      categories: [travel.cruise]
+      summary: 71 common cruise ports (the Bahamas, the Caribbean, Mexico, Bermuda, Alaska and British Columbia, the Mediterranean and Northern Europe) with each port country's currency, for port by port answers and port search. U.S. dollars are named as widely taken only in the Bahamas, Barbados, Belize and Jamaica, and fixed rates only for the Bahamian and Belize dollars, each quoted from the U.S. Commerce Department's country guides.
+      source: https://www.trade.gov/country-commercial-guides/bahamas-business-travel
+    - cause: addition
+      categories: [cruise_onboard]
+      summary: At Perfect Day at CocoCay, port by port says purchases go on the cruise account, as Royal Caribbean says, so the stop has no card pick or currency tip. The other cruise lines' islands keep a less sure card pick and say purchases there may go on the cruise account.
+      source: https://www.royalcaribbean.com/faq/questions/how-do-i-pay-for-things-on-perfect-day-at-cococay
+    - cause: addition
+      categories: [cruise_excursion]
+      summary: Shore excursions are a kind of purchase of their own, ranked at each card's everyday rate, since card companies don't agree whether one counts as travel.
+    - cause: addition
+      memberships: [costco-executive]
+      summary: Costco's Executive membership, for its 2% reward on Costco Travel.
+      source: https://www.costco.com/executive-rewards.html
+    - cause: addition
+      merchants: [costco-travel]
+      summary: Costco Travel answers name Costco's Executive 2% reward (up to $1,250 a year, not on taxes, port charges or gratuities) and when a booking's Digital Costco Shop Card is emailed.
+      source: https://www.costcotravel.com/info/terms-and-conditions
+
 - version: '2026.12.17.2'
   date: 2026-12-17
   changes:
