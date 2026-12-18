@@ -238,8 +238,8 @@ let art = CardArt(color: "#1d3f7a", chip: "#d9c08a", light: false)
 let cap = ShoppingAttributes.Pick(store: "Whole Foods Market", name: "Amex Blue Cash Preferred", art: art, line: "6% cash back", limit: "$80 more spending earns this rate this year.")
 let rate = ShoppingAttributes.Pick(store: "Target", name: "Citi Double Cash", art: art, line: "2% cash back", limit: nil)
 
-func face(_ state: ShoppingAttributes.ContentState, stale: Bool = false, redacted: Bool = false) -> String {
-    switch ShoppingFace(state, deadline: deadline, stale: stale, redacted: redacted) {
+func face(_ state: ShoppingAttributes.ContentState, stale: Bool = false, redacted: Bool = false, now: Date = deadline.addingTimeInterval(-60)) -> String {
+    switch ShoppingFace(state, deadline: deadline, stale: stale, redacted: redacted, now: now) {
     case .waiting(let until): "waiting \\(until == deadline)"
     case .pick(let pick): "pick \\(pick.store)"
     case .over: "over"
@@ -255,6 +255,9 @@ line("pick stale", face(.arrived(cap), stale: true))
 line("pick redacted", face(.arrived(cap), redacted: true))
 line("pick stale redacted", face(.arrived(cap), stale: true, redacted: true))
 line("ended", face(.ended))
+line("pick stale at the hour", face(.arrived(cap), stale: true, now: deadline))
+line("pick stale after the hour", face(.arrived(cap), stale: true, now: deadline.addingTimeInterval(3600)))
+line("pick stale redacted at the hour", face(.arrived(cap), stale: true, redacted: true, now: deadline))
 line("spoken cap", cap.spoken)
 line("spoken rate", rate.spoken)
 
@@ -333,6 +336,12 @@ describe.skipIf(!swiftc)('the layouts decide what shows', () => {
     expect(said('pick stale')).toBe('expired')
     expect(said('pick redacted')).toBe('hidden')
     expect(said('pick stale redacted')).toBe('expired')
+  })
+
+  test("a stop that goes stale at the trip's hour shows that shopping ended", () => {
+    expect(said('pick stale at the hour')).toBe('over')
+    expect(said('pick stale after the hour')).toBe('over')
+    expect(said('pick stale redacted at the hour')).toBe('over')
   })
 
   test('VoiceOver reads the store, card, rule and limit in order', () => {

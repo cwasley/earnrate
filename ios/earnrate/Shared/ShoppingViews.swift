@@ -28,14 +28,15 @@ enum ShoppingFace: Equatable {
     case expired
     case hidden
 
-    init(_ state: ShoppingAttributes.ContentState, deadline: Date, stale: Bool, redacted: Bool) {
+    init(_ state: ShoppingAttributes.ContentState, deadline: Date, stale: Bool, redacted: Bool, now: Date = .now) {
         switch state {
         case .ended: self = .over
         // Waiting goes stale only at the trip's hour.
         case .waiting: self = stale ? .over : .waiting(until: deadline)
         case .arrived(let pick):
             if stale {
-                self = .expired
+                // A stop shown near the end can go stale at the trip's hour.
+                self = now >= deadline ? .over : .expired
             } else if redacted {
                 self = .hidden
             } else {
@@ -292,7 +293,7 @@ enum ShoppingFixture: String, CaseIterable {
     var stale: Bool { self == .expired || self == .over }
 
     func face(deadline: Date) -> ShoppingFace {
-        ShoppingFace(state, deadline: deadline, stale: stale, redacted: self == .hidden)
+        ShoppingFace(state, deadline: deadline, stale: stale, redacted: self == .hidden, now: deadline.addingTimeInterval(-60))
     }
 }
 #endif
