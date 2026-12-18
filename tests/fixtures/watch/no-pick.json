@@ -10,7 +10,8 @@
       "name": null,
       "rate": null,
       "conditions": [],
-      "open": null
+      "open": null,
+      "reason": "None of your cards earns rewards you can spend here."
     },
     {
       "id": "category:dining",
@@ -19,7 +20,8 @@
       "name": null,
       "rate": null,
       "conditions": [],
-      "open": null
+      "open": null,
+      "reason": "None of your cards earns rewards you can spend here."
     },
     {
       "id": "category:gas",
@@ -28,7 +30,8 @@
       "name": null,
       "rate": null,
       "conditions": [],
-      "open": null
+      "open": null,
+      "reason": "None of your cards earns rewards you can spend here."
     },
     {
       "id": "merchant:amazon",
@@ -37,7 +40,8 @@
       "name": null,
       "rate": null,
       "conditions": [],
-      "open": null
+      "open": null,
+      "reason": "None of your cards earns rewards you can spend here."
     },
     {
       "id": "merchant:costco",
@@ -46,7 +50,8 @@
       "name": null,
       "rate": null,
       "conditions": [],
-      "open": null
+      "open": null,
+      "reason": "Visa only in-store."
     },
     {
       "id": "category:travel.flights",
@@ -55,7 +60,8 @@
       "name": null,
       "rate": null,
       "conditions": [],
-      "open": null
+      "open": null,
+      "reason": "None of your cards earns rewards you can spend here."
     },
     {
       "id": "category:travel.hotels",
@@ -64,7 +70,8 @@
       "name": null,
       "rate": null,
       "conditions": [],
-      "open": null
+      "open": null,
+      "reason": "None of your cards earns rewards you can spend here."
     },
     {
       "id": "merchant:netflix",
@@ -73,7 +80,8 @@
       "name": null,
       "rate": null,
       "conditions": [],
-      "open": null
+      "open": null,
+      "reason": "None of your cards earns rewards you can spend here."
     },
     {
       "id": "category:drugstore",
@@ -82,7 +90,8 @@
       "name": null,
       "rate": null,
       "conditions": [],
-      "open": null
+      "open": null,
+      "reason": "None of your cards earns rewards you can spend here."
     },
     {
       "id": "category:other",
@@ -91,7 +100,8 @@
       "name": null,
       "rate": null,
       "conditions": [],
-      "open": null
+      "open": null,
+      "reason": "None of your cards earns rewards you can spend here."
     },
     {
       "id": "abroad",
@@ -100,7 +110,8 @@
       "name": null,
       "rate": null,
       "conditions": [],
-      "open": null
+      "open": null,
+      "reason": "None of your cards earns rewards you can spend here."
     }
   ],
   "kinds": [
@@ -111,7 +122,8 @@
       "name": null,
       "rate": null,
       "conditions": [],
-      "open": null
+      "open": null,
+      "reason": "None of your cards earns rewards you can spend here."
     },
     {
       "id": "kind:dining",
@@ -120,7 +132,8 @@
       "name": null,
       "rate": null,
       "conditions": [],
-      "open": null
+      "open": null,
+      "reason": "None of your cards earns rewards you can spend here."
     },
     {
       "id": "kind:dining.fast_food",
@@ -129,7 +142,8 @@
       "name": null,
       "rate": null,
       "conditions": [],
-      "open": null
+      "open": null,
+      "reason": "None of your cards earns rewards you can spend here."
     },
     {
       "id": "kind:dining.fast_food|Coffee shop",
@@ -138,7 +152,8 @@
       "name": null,
       "rate": null,
       "conditions": [],
-      "open": null
+      "open": null,
+      "reason": "None of your cards earns rewards you can spend here."
     },
     {
       "id": "kind:dining.bars",
@@ -147,7 +162,8 @@
       "name": null,
       "rate": null,
       "conditions": [],
-      "open": null
+      "open": null,
+      "reason": "None of your cards earns rewards you can spend here."
     },
     {
       "id": "kind:gas",
@@ -156,7 +172,8 @@
       "name": null,
       "rate": null,
       "conditions": [],
-      "open": null
+      "open": null,
+      "reason": "None of your cards earns rewards you can spend here."
     },
     {
       "id": "kind:drugstore",
@@ -165,7 +182,8 @@
       "name": null,
       "rate": null,
       "conditions": [],
-      "open": null
+      "open": null,
+      "reason": "None of your cards earns rewards you can spend here."
     }
   ],
   "here": null,

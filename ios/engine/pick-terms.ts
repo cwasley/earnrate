@@ -1,0 +1,269 @@
+// What keeps a pick off the Watch and the Lock Screen: anything the phone's
+// answer says about the purchase beyond the card's rate, its cap, when the
+// rate ends and a credit's own terms. Read from the answer's structure, so
+// new rules and credits are covered without a list of cards; only a rule's
+// note needs approving, in `plain_rule_notes`. Node-free.
+import { checkoutChannel } from '../../src/engine/checkout-channel.ts'
+import { EPSILON } from '../../src/engine/compare.ts'
+import { membershipName } from '../../src/engine/memberships.ts'
+import { plainRuleNote } from '../../src/engine/plain-notes.ts'
+import {
+  protectionCategory,
+  protectionFor,
+} from '../../src/engine/protections.ts'
+import {
+  capitalize,
+  channelWhere,
+  creditLeadLine,
+  FOR_WELCOME_BONUS,
+  money,
+  notEverywhereText,
+  PAYMENT_PHRASES,
+} from '../../src/engine/text.ts'
+import {
+  bookedThroughAssumptions,
+  isTravelSite,
+  linesCountSites,
+} from '../../src/engine/travel-sites.ts'
+import { placedPurchase } from '../../src/engine/recommend.ts'
+import { creditName } from '../../src/engine/rule-text.ts'
+import type {
+  Channel,
+  MerchantResolution,
+  Purchase,
+  RankedCard,
+  Recommendation,
+} from '../../src/engine/types.ts'
+import type { Catalog } from '../../src/schema/catalog.ts'
+
+// A line longer than this won't fit beside the card on the Lock Screen or
+// in a Watch row.
+export const PICK_LINE_MAX = 80
+
+// The first line the answer says about what keeps the pick off, when one
+// fits; with none, the row opens on iPhone with no reason.
+export type Blocked = { reason: string | null }
+
+// The parts of the pick the surface shows itself, so the answer's line
+// about them isn't a condition there.
+export type Shown = {
+  taxNet?: boolean // the net after the IRS fee, as the figure
+  bonus?: boolean // "for the welcome bonus" beside a pick that earns the most
+  foreignFee?: boolean // the figure is net of a foreign transaction fee
+}
+
+export function shortLine(text: string | null | undefined): string | null {
+  if (!text) return null
+  if (text.length <= PICK_LINE_MAX) return text
+  const [first] = text.split(/(?<=[a-z0-9)]\.)\s+(?=[A-Z])/)
+  return first && first.length <= PICK_LINE_MAX ? first : null
+}
+
+// A credit's terms, when its pick can carry them.
+export function creditTerms(
+  catalog: Catalog,
+  cardId: string,
+  creditId: string,
+): { terms: string | null; fits: boolean } {
+  const terms =
+    catalog.cards
+      .find((c) => c.id === cardId)
+      ?.credits.find((c) => c.id === creditId)?.note ?? null
+  return { terms, fits: terms === null || terms.length <= PICK_LINE_MAX }
+}
+
+// Where a purchase is paid, for the credits it can use: what the person
+// said ("in store", "in app", a web address, a channel given), else at the
+// counter (Card for here, the Watch, the Lock Screen, store arrivals), else
+// the store's own default. Null when nothing says.
+export function paidChannel(
+  catalog: Catalog,
+  purchase: Pick<Purchase, 'channel' | 'payment'>,
+  merchant: MerchantResolution,
+  atCounter: boolean,
+): Channel | null {
+  const checkout = checkoutChannel(catalog, purchase, merchant)
+  const said = placedPurchase(
+    { country: 'US', channel: checkout.channel },
+    checkout.merchant,
+  ).channel
+  return said ?? (atCounter ? 'in_store' : checkout.merchant.channel)
+}
+
+// The catalog every answer, comparison and record of a purchase paid there
+// is worked out from. In person it has none of the credits that pay only
+// online (`online_only_credits` in data/perks.yaml).
+export function creditCatalog(
+  catalog: Catalog,
+  channel: Channel | null,
+): Catalog {
+  return channel === 'in_store' ? inPersonCatalog(catalog) : catalog
+}
+
+// Said when nothing says where a purchase is paid and a credit that pays
+// only online counted.
+export function onlineCreditAssumptions(
+  catalog: Catalog,
+  channel: Channel | null,
+  credits: readonly { cardId: string; creditId: string }[],
+): string[] {
+  if (channel !== null) return []
+  const online = catalog.perks?.online_only_credits ?? []
+  const hit = credits.find((c) =>
+    online.some((o) => o.card === c.cardId && o.credit === c.creditId),
+  )
+  const credit =
+    hit &&
+    catalog.cards
+      .find((card) => card.id === hit.cardId)
+      ?.credits.find((c) => c.id === hit.creditId)
+  return credit
+    ? [
+        `Assumes an online purchase: the ${creditName(catalog, credit)} credit pays only online.`,
+      ]
+    : []
+}
+
+const inPerson = new WeakMap<Catalog, Catalog>()
+function inPersonCatalog(catalog: Catalog): Catalog {
+  const online = catalog.perks?.online_only_credits ?? []
+  if (online.length === 0) return catalog
+  const known = inPerson.get(catalog)
+  if (known) return known
+  const next = {
+    ...catalog,
+    cards: catalog.cards.map((card) =>
+      online.some((o) => o.card === card.id)
+        ? {
+            ...card,
+            credits: card.credits.filter(
+              (c) =>
+                !online.some((o) => o.card === card.id && o.credit === c.id),
+            ),
+          }
+        : card,
+    ),
+  }
+  inPerson.set(catalog, next)
+  return next
+}
+
+// `counter`: paid in person, at a named store or a kind of place.
+export function pickBlocked(input: {
+  catalog: Catalog
+  rec: Recommendation
+  winner: RankedCard
+  counter: boolean
+  shown?: Shown
+}): Blocked | null {
+  const { catalog, rec, winner, counter } = input
+  const shown = input.shown ?? {}
+  const { merchant } = rec
+  const card = catalog.cards.find((c) => c.id === winner.cardId)
+  const rule = card?.rules.find((r) => r.id === winner.matchedRule)
+  if (!card || (winner.matchedRule !== null && !rule)) return { reason: null }
+  const why: (string | null)[] = []
+  const block = (...lines: (string | null | undefined | false)[]) => {
+    const said = lines.filter((l): l is string => typeof l === 'string' && !!l)
+    why.push(...(said.length > 0 ? said : [null]))
+  }
+
+  if (rec.taxNet && !shown.taxNet) block(rec.taxNet.note)
+  if (rec.categoryNote && !rec.taxNet) block(rec.categoryNote)
+  if (rec.balance) block(rec.balance.text)
+  if (rec.protections.length > 0)
+    block(...rec.protections.map((p) => p.lead ?? p.text))
+  // At a rental counter or a phone store, cover on file can decide the
+  // pick, and a credit's booking terms can't be checked at the counter.
+  if (
+    counter &&
+    rec.creditLead &&
+    protectionFor(protectionCategory(catalog, merchant)) !== null
+  ) {
+    const { terms } = creditTerms(
+      catalog,
+      rec.creditLead.cardId,
+      rec.creditLead.creditId,
+    )
+    // Said whole or not at all: a first sentence can leave out what matters.
+    block(
+      terms && terms.length <= PICK_LINE_MAX ? terms : null,
+      winner.credit && creditLeadLine(winner.credit),
+    )
+  }
+  if (rec.perks.length > 0) block(...rec.perks.map((p) => p.text))
+  if (rec.ifEnrolled.length > 0) block(...rec.ifEnrolled.map((e) => e.text))
+  if (rec.activateFirst) block(rec.activateFirst.text)
+  if (rec.pickFirst) block(rec.pickFirst.text)
+  if (rec.ifPaying.length > 0)
+    block(
+      ...rec.ifPaying.map(
+        (p) =>
+          `${capitalize(PAYMENT_PHRASES[p.payment])}, ${p.cardName} earns ${p.earn} here.`,
+      ),
+    )
+  if (merchant.bookedVia.length > 0 || merchant.bookedThrough)
+    block(...bookedThroughAssumptions(catalog, merchant))
+  // A bonus that takes the pick from a card earning more trades rewards
+  // for the bonus, which only the phone's answer weighs.
+  const earnsMost = rec.ranked.every(
+    (r) => r.effectiveReturnPct <= winner.effectiveReturnPct + EPSILON,
+  )
+  if (rec.bonus?.cardId === winner.cardId && !(shown.bonus && earnsMost))
+    block(rec.notes[0], `${capitalize(FOR_WELCOME_BONUS)}.`)
+  // Said of a card on a network fewer places take: the counter decides.
+  const acceptance = notEverywhereText('\u0000', null).split('\u0000')[0] ?? ''
+  const warned = rec.warnings.filter(
+    (w) =>
+      !w.startsWith(acceptance) &&
+      !(
+        merchant.ambiguity !== null &&
+        w.endsWith(', and the pick is the same either way.')
+      ),
+  )
+  if (warned.length > 0) block(...warned)
+
+  if (winner.through || winner.reminder) block(winner.reminder)
+  else if (isTravelSite(catalog, merchant.merchantId)) block()
+  else if (
+    !merchant.bookedThrough &&
+    linesCountSites(catalog, merchant.category) &&
+    (merchant.source === 'category' || winner.siteOption)
+  )
+    block('Booked direct.')
+  const needs = rule?.requires
+  if (needs?.membership)
+    block(`Requires ${membershipName(catalog, needs.membership)}.`)
+  if (needs?.payment) block(`Pay ${PAYMENT_PHRASES[needs.payment]}.`)
+  const channel = rule?.channel
+  if (
+    channel !== undefined &&
+    channel !== 'any' &&
+    !(counter && channel === 'in_store')
+  )
+    block(`Only${channelWhere(channel)}.`)
+  if (rule?.min_amount !== undefined)
+    block(`Spend at least ${money(rule.min_amount)}.`)
+  const flagged = winner.warnings.filter((w) => !allowedWarning(w))
+  if (flagged.length > 0) block(...flagged)
+  // A rule's note keeps the pick on the phone unless `plain_rule_notes`
+  // approves that exact note (`plainRuleNote`): the app downloads rules but
+  // bundles the list, so a changed note hands off until it's reviewed again.
+  // It's the reason only when nothing else is, and only whole: a first
+  // sentence can leave out the very terms that keep the pick on the phone.
+  if (rule?.note && !plainRuleNote(catalog, card.id, rule))
+    why.push(
+      why.length === 0 && rule.note.length <= PICK_LINE_MAX ? rule.note : null,
+    )
+
+  if (why.length === 0) return null
+  return { reason: why.map(shortLine).find((l) => l !== null) ?? null }
+
+  function allowedWarning(w: string): boolean {
+    return (
+      (winner.capped && /^Only \$[\d,.]+ left of the /.test(w)) ||
+      (shown.foreignFee === true && w.startsWith('Charges a ')) ||
+      w.startsWith('Activate its next bonus here')
+    )
+  }
+}

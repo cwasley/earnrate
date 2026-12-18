@@ -17,6 +17,9 @@ export type PhonePurchaseRequest = {
   // A place's name as Apple Maps gives it ("Pier 39"), never read for an
   // amount.
   whole?: boolean
+  // Paid at the counter (`paidChannel`); a Maps place (`whole`) is, unless
+  // this says otherwise.
+  counter?: boolean
   // Where `kind` came from, for a place Card for here found.
   kindFrom?: 'apple' | 'picked' | 'guess' | null
   // The amount chip's: in place of one typed with the store; 0 for none.

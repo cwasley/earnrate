@@ -1,0 +1,239 @@
+import { expect, test } from 'vitest'
+import { answer, lockPick, useCatalog, watch } from '../ios/engine/entry.ts'
+import { PICK_LINE_MAX } from '../ios/engine/pick-terms.ts'
+import { loadCatalog } from '../src/data/load.ts'
+import { membershipName } from '../src/engine/memberships.ts'
+import { plainRuleNote } from '../src/engine/plain-notes.ts'
+import type { Catalog } from '../src/schema/catalog.ts'
+import { placeKinds } from '../site/app/place-kinds.ts'
+
+const catalog = await loadCatalog()
+useCatalog(catalog)
+const TODAY = '2026-12-06'
+const NOW = Date.parse('2026-12-06T18:00:00Z')
+const COMMON = [
+  'Whole Foods Market',
+  'Target',
+  'Shell',
+  'Starbucks',
+  'CVS',
+  'Costco',
+  "Lowe's",
+  'Avis',
+]
+const labels = new Map(
+  [...placeKinds(catalog).quick, ...placeKinds(catalog).more].map((k) => [
+    k.key,
+    k.label,
+  ]),
+)
+const names = new Map(catalog.merchants.seed.map((m) => [m.id, m.name]))
+
+// What the phone's answer may say beside a pick the glance shows: ties,
+// which network a store takes and the cards it turns away, a cap nearly
+// used, and a category the store may also count as that picks the same
+// card.
+const ALLOWED = [
+  /also earns? .* here\./,
+  /wins the tie/,
+  /^Not every business takes /,
+  /Can't use: /,
+  /, and the pick is the same either way\.$/,
+  /^Only \$[\d,.]+ left of the /,
+]
+const allowed = (line: string) => ALLOWED.some((re) => re.test(line))
+
+function checkPick(
+  wallet: object,
+  phone: ReturnType<typeof answer>,
+  cardId: string,
+  what: string,
+) {
+  expect(phone.pick?.cardId, what).toBe(cardId)
+  expect(phone.perks, what).toEqual([])
+  expect(phone.protections, what).toEqual([])
+  expect(phone.enroll, what).toEqual([])
+  expect(phone.pick?.site ?? null, what).toBeNull()
+  expect(phone.pick?.siteLines ?? [], what).toEqual([])
+  for (const line of [...(phone.pick?.warnings ?? []), ...phone.callouts])
+    expect(allowed(line), `${what}: ${line}`).toBe(true)
+  for (const line of phone.footer)
+    expect(line, what).not.toMatch(/^With .+, .+ would earn /)
+  const card = catalog.cards.find((c) => c.id === cardId)
+  const held = (wallet as { cards: { id: string }[] }).cards.some(
+    (h) => h.id === cardId,
+  )
+  expect(card && held, what).toBeTruthy()
+}
+
+function checkRule(cardId: string, ruleId: string | null, what: string) {
+  const rule = catalog.cards
+    .find((c) => c.id === cardId)
+    ?.rules.find((r) => r.id === ruleId)
+  expect(rule?.requires?.membership, what).toBeUndefined()
+  expect(rule?.requires?.payment, what).toBeUndefined()
+  expect(rule?.min_amount, what).toBeUndefined()
+  expect(['any', 'in_store', undefined], what).toContain(rule?.channel)
+  if (rule?.note) expect(plainRuleNote(catalog, cardId, rule), what).toBe(true)
+}
+
+test('every Watch and Lock Screen pick across the catalog has nothing to it beyond its rate, cap, end date or short credit terms', () => {
+  let shown = 0
+  let held = 0
+  for (const card of catalog.cards) {
+    const wallet = {
+      cards: [
+        {
+          id: card.id,
+          enrolled: card.credits.filter((c) => c.enroll).map((c) => c.id),
+        },
+        ...(card.id === 'citi-double-cash' ? [] : [{ id: 'citi-double-cash' }]),
+      ],
+    }
+    const own = [
+      ...card.rules.flatMap((r) => r.match.merchants ?? []).slice(0, 2),
+      ...card.credits.flatMap((c) => c.match?.merchants ?? []).slice(0, 2),
+    ].flatMap((id) => names.get(id) ?? [])
+    for (const store of [...new Set([...own, ...COMMON])]) {
+      const phone = answer({ query: store, wallet, today: TODAY, whole: true })
+      const lock = lockPick({ query: store, wallet, today: TODAY })
+      const here = watch({
+        wallet,
+        today: TODAY,
+        now: NOW,
+        store: { query: store, seen: NOW },
+      }).here
+      const what = `${card.id} at ${store}`
+      const picks: { cardId: string; ruleId: string | null }[] = [
+        ...(lock.pick ? [{ ...lock.pick, ruleId: lock.pick.keys.ruleId }] : []),
+        ...(here?.pick ? [{ ...here.pick, ruleId: here.detail.ruleId }] : []),
+      ]
+      for (const { cardId, ruleId } of picks) {
+        shown += 1
+        checkPick(wallet, phone, cardId, what)
+        expect(phone.taxFee, what).toBeNull()
+        checkRule(cardId, ruleId, what)
+      }
+      if (lock.pick?.limit)
+        expect(lock.pick.limit.length, what).toBeLessThanOrEqual(PICK_LINE_MAX)
+      const credit = here?.detail.credit
+      if (credit && here.pick) {
+        const terms = card.credits.find((c) => c.id === credit.id)?.note
+        if (terms) {
+          expect(terms.length, what).toBeLessThanOrEqual(PICK_LINE_MAX)
+          expect(here.pick.conditions, what).toContain(terms)
+        }
+      }
+      if (!lock.pick) held += 1
+      if (here && !here.pick && here.open === null)
+        expect(phone.pick, `${card.id} at ${store}`).toBeNull()
+    }
+    const { everyday, kinds } = watch({ wallet, today: TODAY, now: NOW })
+    for (const row of everyday) {
+      if (!row.pick) continue
+      const what = `${card.id} on ${row.id}`
+      shown += 1
+      checkRule(row.pick.cardId, row.detail.ruleId, what)
+      const member = catalog.cards.find(
+        (c) => c.id === row.pick?.cardId,
+      )?.requires_membership
+      // Holding a members-only card says the person is a member.
+      const holding =
+        member === undefined
+          ? null
+          : `Requires ${membershipName(catalog, member)}.`
+      for (const line of row.pick.conditions.filter((l) => l !== holding))
+        expect(line, what).not.toMatch(
+          /^Requires (?!activation)|^Pay with|^Only (online|in-store|for|when)|^Spend at least|^Booked direct|booked through/,
+        )
+    }
+    for (const row of kinds) {
+      if (!row.pick) continue
+      const key = row.id.slice('kind:'.length)
+      const phone = answer({
+        query: labels.get(key) ?? key,
+        kind: key,
+        kindFrom: 'picked',
+        wallet,
+        today: TODAY,
+      })
+      shown += 1
+      checkPick(wallet, phone, row.pick.cardId, `${card.id} at ${row.id}`)
+      checkRule(row.pick.cardId, row.detail.ruleId, `${card.id} at ${row.id}`)
+    }
+  }
+  expect(shown).toBeGreaterThan(1000)
+  expect(held).toBeGreaterThan(100)
+}, 120_000)
+
+test('a listed rule whose note changed since it was approved keeps its pick on the phone', () => {
+  const gold = {
+    cards: [{ id: 'amex-gold' }, { id: 'citi-double-cash' }],
+  }
+  const glance = () => ({
+    lock: lockPick({ query: 'Whole Foods Market', wallet: gold, today: TODAY }),
+    here: watch({
+      wallet: gold,
+      today: TODAY,
+      now: NOW,
+      store: { query: 'Whole Foods Market', seen: NOW },
+    }).here,
+  })
+  const listed = glance()
+  expect(listed.lock.pick?.keys.ruleId).toBe('us-supermarkets')
+  expect(listed.here?.pick?.cardId).toBe('amex-gold')
+
+  const changed: Catalog = {
+    ...catalog,
+    cards: catalog.cards.map((card) =>
+      card.id === 'amex-gold'
+        ? {
+            ...card,
+            rules: card.rules.map((r) =>
+              r.id === 'us-supermarkets'
+                ? { ...r, note: `${r.note ?? ''} Paid in the app only.` }
+                : r,
+            ),
+          }
+        : card,
+    ),
+  }
+  useCatalog(changed)
+  try {
+    const after = glance()
+    expect(after.lock).toEqual({ pick: null, withheld: 'condition' })
+    expect(after.here?.pick).toBeNull()
+    expect(after.here?.open).toBe('phone')
+  } finally {
+    useCatalog(catalog)
+  }
+})
+
+test('a rule note too long to say whole is never cut to a reason that leaves out its terms', () => {
+  const gold = { cards: [{ id: 'amex-gold' }] }
+  const dining = () =>
+    watch({ wallet: gold, today: TODAY, now: NOW }).kinds.find(
+      (r) => r.id === 'kind:dining',
+    )
+  expect(dining()).toMatchObject({ pick: null, open: 'phone', reason: null })
+
+  const short = 'Paid in the app only.'
+  useCatalog({
+    ...catalog,
+    cards: catalog.cards.map((card) =>
+      card.id === 'amex-gold'
+        ? {
+            ...card,
+            rules: card.rules.map((r) =>
+              r.id === 'restaurants' ? { ...r, note: short } : r,
+            ),
+          }
+        : card,
+    ),
+  })
+  try {
+    expect(dining()).toMatchObject({ pick: null, reason: short })
+  } finally {
+    useCatalog(catalog)
+  }
+})

@@ -1,6 +1,11 @@
 import { format } from 'prettier'
-import { expect, test } from 'vitest'
-import { answer, useCatalog, watch } from '../ios/engine/entry.ts'
+import { expect, onTestFinished, test } from 'vitest'
+import {
+  answer,
+  recordPurchase,
+  useCatalog,
+  watch,
+} from '../ios/engine/entry.ts'
 import {
   WATCH_HERE_MS,
   WATCH_HERE_UNSURE,
@@ -9,7 +14,7 @@ import {
 } from '../ios/engine/watch-tables.ts'
 import { loadCatalog, loadWallet } from '../src/data/load.ts'
 import { placeKinds } from '../site/app/place-kinds.ts'
-import { EXAMPLE_WALLET } from './helpers.ts'
+import { EXAMPLE_WALLET, withoutRuleNotes } from './helpers.ts'
 
 const catalog = await loadCatalog()
 useCatalog(catalog)
@@ -35,8 +40,14 @@ test('golden: the nine-card wallet at Whole Foods and each kind of place', () =>
     now: NOW,
     store: at('Whole Foods Market'),
   })
+  const activate = "Activate Freedom Flex's bonus by Dec 14 to earn 7% here."
   expect(
-    w.kinds.map((r) => [r.id, r.pick?.cardId, r.pick?.rate, r.detail.ruleId]),
+    w.kinds.map((r) => [
+      r.id,
+      r.pick?.cardId ?? r.open,
+      r.pick?.rate ?? r.reason,
+      r.detail.ruleId,
+    ]),
   ).toEqual([
     [
       'kind:grocery.supermarket',
@@ -44,25 +55,10 @@ test('golden: the nine-card wallet at Whole Foods and each kind of place', () =>
       '6% cash back',
       'us-supermarkets',
     ],
-    ['kind:dining', 'amex-gold', '4x Amex Membership Rewards', 'restaurants'],
-    [
-      'kind:dining.fast_food',
-      'amex-gold',
-      '4x Amex Membership Rewards',
-      'restaurants',
-    ],
-    [
-      'kind:dining.fast_food|Coffee shop',
-      'amex-gold',
-      '4x Amex Membership Rewards',
-      'restaurants',
-    ],
-    [
-      'kind:dining.bars',
-      'chase-freedom-flex',
-      '3x Chase Ultimate Rewards',
-      'dining',
-    ],
+    ['kind:dining', 'phone', activate, null],
+    ['kind:dining.fast_food', 'phone', activate, null],
+    ['kind:dining.fast_food|Coffee shop', 'phone', activate, null],
+    ['kind:dining.bars', 'phone', null, null],
     [
       'kind:gas',
       'chase-sapphire-preferred',
@@ -91,7 +87,7 @@ test('golden: the nine-card wallet at Whole Foods and each kind of place', () =>
   expect(w.here?.detail.evidence?.url).toMatch(/^https:/)
 })
 
-test('every kind and named store picks the card the phone answer picks', () => {
+test("every kind and named store picks the phone answer's card or opens on iPhone", () => {
   const wallets = [
     nine,
     { cards: [{ id: 'citi-costco-anywhere-visa' }, { id: 'amex-gold' }] },
@@ -112,6 +108,16 @@ test('every kind and named store picks the card the phone answer picks', () => {
     'Trader Joes',
     'Uber',
   ]
+  let picks = 0
+  const same = (
+    row: { pick: { cardId: string } | null; open: string | null } | null,
+    phone: string | null,
+    what: string,
+  ) => {
+    if (row?.pick) picks += 1
+    if (row?.open === 'phone') expect(row.pick, what).toBeNull()
+    else expect(row?.pick?.cardId ?? null, what).toBe(phone)
+  }
   for (const wallet of wallets) {
     const w = watch({ wallet, today: TODAY, now: NOW })
     for (const row of w.kinds) {
@@ -123,7 +129,7 @@ test('every kind and named store picks the card the phone answer picks', () => {
         wallet,
         today: TODAY,
       })
-      expect(row.pick?.cardId ?? null, row.id).toBe(phone.pick?.cardId ?? null)
+      same(row, phone.pick?.cardId ?? null, row.id)
     }
     for (const store of stores) {
       const here = watch({
@@ -133,67 +139,253 @@ test('every kind and named store picks the card the phone answer picks', () => {
         store: at(store),
       }).here
       const phone = answer({ query: store, wallet, today: TODAY, whole: true })
-      expect(here?.open ?? null, store).toBeNull()
-      expect(here?.pick?.cardId ?? null, store).toBe(phone.pick?.cardId ?? null)
+      expect(here?.open, store).not.toBe('choice')
+      same(here, phone.pick?.cardId ?? null, store)
     }
   }
+  expect(picks).toBeGreaterThan(10)
 })
 
-test("a usable credit leads as the phone's answer does, and only then", () => {
-  const credit = (platinum: object) => {
+test("a usable credit leads as the phone's answer does, only when its terms fit", () => {
+  const here = (store: string, platinum: object) => {
     const wallet = {
       cards: [{ id: 'citi-double-cash' }, { id: 'amex-platinum', ...platinum }],
     }
-    const here = watch({
-      wallet,
-      today: TODAY,
-      now: NOW,
-      store: at('Lululemon'),
-    }).here
-    const phone = answer({
-      query: 'Lululemon',
-      wallet,
-      today: TODAY,
-      whole: true,
-    })
-    expect(here?.pick?.cardId).toBe(phone.pick?.cardId)
-    return here
+    const row = watch({ wallet, today: TODAY, now: NOW, store: at(store) }).here
+    const phone = answer({ query: store, wallet, today: TODAY, whole: true })
+    if (row?.pick) expect(row.pick.cardId).toBe(phone.pick?.cardId)
+    return row
   }
-  const enrolled = credit({ enrolled: ['lululemon'] })
-  expect(enrolled?.pick).toMatchObject({
-    cardId: 'amex-platinum',
-    rate: '$75 credit left',
+  const equinox = here('Equinox', { enrolled: ['equinox'] })
+  expect(equinox).toMatchObject({
+    open: null,
+    pick: { cardId: 'amex-platinum', rate: '$300 credit left' },
+    detail: { credit: { id: 'equinox', left: 300, until: '2026-12-31' } },
   })
-  expect(enrolled?.pick?.conditions[0]).toBe(
+  expect(equinox?.pick?.conditions).toEqual([
+    'U.S. Equinox club memberships or an Equinox+ subscription.',
     "Once it's used up, Citi Double Cash earns 2%.",
-  )
-  expect(enrolled?.detail.credit).toEqual({
-    id: 'lululemon',
-    left: 75,
-    until: '2026-12-31',
+  ])
+
+  expect(here('Lululemon', { enrolled: ['lululemon'] })).toMatchObject({
+    pick: null,
+    open: 'phone',
+    reason: 'Lululemon credit: $75 back each quarter',
   })
-  const partial = credit({
-    enrolled: ['lululemon'],
-    credit_usage: { lululemon: { period: '2026-Q4', used: 50 } },
+  expect(here('Lululemon', {})).toMatchObject({
+    pick: null,
+    open: 'phone',
+    detail: { credit: null },
   })
-  expect(partial?.pick?.rate).toBe('$25 credit left')
   for (const state of [
     {
       enrolled: ['lululemon'],
       credit_usage: { lululemon: { period: '2026-Q4', used: 75 } },
     },
     { skipped_credits: ['lululemon'] },
-    {},
   ]) {
-    const here = credit(state)
-    expect(here?.pick?.cardId).toBe('citi-double-cash')
-    expect(here?.detail.credit).toBeNull()
+    const row = here('Lululemon', state)
+    expect(row?.pick?.cardId).toBe('citi-double-cash')
+    expect(row?.detail.credit).toBeNull()
   }
-  const unconfirmed = credit({})
-  expect(unconfirmed?.pick?.conditions.join(' ')).not.toContain('enrolled')
-  expect(unconfirmed?.detail.conditions.join(' ')).toContain(
-    "if you've enrolled",
+})
+
+test("a credit-led pick cites the credit's own source, or opens on iPhone without one", () => {
+  const wallet = {
+    cards: [
+      { id: 'amex-platinum', enrolled: ['equinox'] },
+      { id: 'citi-double-cash' },
+    ],
+  }
+  const platinum = catalog.cards.find((c) => c.id === 'amex-platinum')
+  const quotes = platinum?.evidence.filter((e) => e.rule === 'equinox') ?? []
+  expect(quotes.length).toBeGreaterThan(0)
+  const here = watch({
+    wallet,
+    today: TODAY,
+    now: NOW,
+    store: at('Equinox'),
+  }).here
+  expect(quotes).toContainEqual(
+    expect.objectContaining({
+      url: here?.detail.evidence?.url,
+      quote: here?.detail.evidence?.quote,
+    }),
   )
+  expect(here?.detail.rule[0]).toMatch(/^Equinox credit: /)
+  const unsourced = {
+    ...catalog,
+    cards: catalog.cards.map((card) =>
+      card.id === 'amex-platinum'
+        ? {
+            ...card,
+            evidence: card.evidence.filter((e) => e.rule !== 'equinox'),
+          }
+        : card,
+    ),
+  }
+  useCatalog(unsourced)
+  try {
+    expect(
+      watch({ wallet, today: TODAY, now: NOW, store: at('Equinox') }).here,
+    ).toMatchObject({ pick: null, open: 'phone' })
+  } finally {
+    useCatalog(catalog)
+  }
+})
+
+test("a store's own rule with terms of its own opens on iPhone, as at Lowe's", () => {
+  const w = watch({
+    wallet: {
+      cards: [
+        { id: 'mylowes-rewards-credit-card' },
+        { id: 'citi-double-cash' },
+      ],
+    },
+    today: TODAY,
+    now: NOW,
+    store: at("Lowe's"),
+  })
+  expect(w.here).toMatchObject({ pick: null, open: 'phone' })
+  expect(w.compact.here).toMatchObject({ cardId: null, open: 'phone' })
+})
+
+test('a welcome bonus that picks a card earning less opens on iPhone with why', () => {
+  const wallet = {
+    cards: [
+      { id: 'chase-sapphire-preferred', bonus: { opened: '2026-09-08' } },
+      { id: 'amex-blue-cash-preferred' },
+    ],
+  }
+  const w = watch({
+    wallet,
+    today: TODAY,
+    now: NOW,
+    store: at('Whole Foods Market'),
+  })
+  expect(
+    answer({ query: 'Whole Foods Market', wallet, today: TODAY, whole: true })
+      .pick?.cardId,
+  ).toBe('chase-sapphire-preferred')
+  expect(w.compact.here).toMatchObject({
+    cardId: null,
+    open: 'phone',
+    reason: 'For its welcome bonus.',
+  })
+  const kind = w.compact.kinds.find((r) => r.id === 'kind:grocery.supermarket')
+  expect(kind).toMatchObject({ cardId: null, open: 'phone' })
+  const row = (id: string) => w.compact.everyday.find((r) => r.id === id)
+  expect(row('category:grocery.supermarket')?.cardId).not.toBe(
+    'chase-sapphire-preferred',
+  )
+  expect(row('category:grocery.supermarket')?.conditions).not.toContain(
+    'For its welcome bonus.',
+  )
+  expect(row('category:other')?.conditions).toContain('For its welcome bonus.')
+})
+
+test("a rule's note that may qualify the purchase opens on iPhone, as on the Netflix row", () => {
+  const w = watch({
+    wallet: {
+      cards: [{ id: 'wells-fargo-autograph' }, { id: 'citi-double-cash' }],
+    },
+    today: TODAY,
+    now: NOW,
+  })
+  expect(
+    w.compact.everyday.find((r) => r.id === 'merchant:netflix'),
+  ).toMatchObject({
+    cardId: null,
+    open: 'phone',
+  })
+})
+
+test('a rental counter ranks without a credit for bookings made online', () => {
+  for (const cards of [
+    [{ id: 'citi-aadvantage-executive' }, { id: 'citi-double-cash' }],
+    [{ id: 'citi-double-cash' }],
+  ]) {
+    const wallet = { cards }
+    const w = watch({ wallet, today: TODAY, now: NOW, store: at('Avis') })
+    expect(w.compact.here).toMatchObject({
+      label: 'Avis',
+      cardId: 'citi-double-cash',
+      rate: '2% cash back',
+      open: null,
+    })
+    expect(
+      answer({ query: 'Avis', wallet, today: TODAY, whole: true }).pick?.cardId,
+    ).toBe('citi-double-cash')
+  }
+})
+
+test('every card at a rental counter leaves out a credit for bookings made online', () => {
+  const credits = (extra: object) =>
+    answer({ query: 'Avis', today: TODAY, ...extra }).credits.map((r) => [
+      r.card.id,
+      r.credit,
+    ])
+  const avis = ['citi-aadvantage-executive', 'avis-budget']
+  const here = { whole: true }
+  const saved = { wallet: { cards: [{ id: 'citi-double-cash' }] } }
+  expect(credits(here)).not.toContainEqual(avis)
+  expect(credits({ ...here, ...saved, scope: 'every' })).not.toContainEqual(
+    avis,
+  )
+  expect(credits({})).toContainEqual(avis)
+})
+
+test('a purchase at a rental counter never uses a credit for bookings made online', () => {
+  const wallet = { cards: [{ id: 'citi-aadvantage-executive' }] }
+  const used = (whole: boolean) => {
+    const done = recordPurchase({
+      wallet,
+      cardId: 'citi-aadvantage-executive',
+      query: 'Avis',
+      amount: 80,
+      today: TODAY,
+      whole,
+    })
+    if (!done.ok) throw new Error(done.error)
+    return done.wallet?.cards[0]?.credit_usage?.['avis-budget']
+  }
+  expect(used(true)).toBeUndefined()
+  expect(used(false)).toMatchObject({ used: 80 })
+})
+
+test('a row with no pick keeps its reason on the Watch', () => {
+  const w = watch({
+    wallet: { cards: [{ id: 'amex-gold' }] },
+    today: TODAY,
+    now: NOW,
+    store: at('Costco'),
+  })
+  expect(w.compact.here).toMatchObject({
+    cardId: null,
+    open: null,
+    reason: 'Costco takes only Visa in-store.',
+  })
+  expect(
+    w.compact.everyday.find((r) => r.id === 'merchant:costco'),
+  ).toMatchObject({ cardId: null, open: null, reason: 'Visa only in-store.' })
+  expect(w.compact.state).toBe('ready')
+  for (const row of [...w.compact.everyday, ...w.compact.kinds])
+    if (row.cardId === null) expect(row.open ?? row.reason).not.toBeNull()
+})
+
+test('a store where the card it takes earns nothing spendable says that, not why the other is turned away', () => {
+  const wallet = {
+    cards: [{ id: 'amex-gold' }, { id: 'td-bank-nordstrom-visa' }],
+  }
+  const phone = answer({ query: 'Costco', wallet, today: TODAY, whole: true })
+  expect(phone.pick).toBeNull()
+  const w = watch({ wallet, today: TODAY, now: NOW, store: at('Costco') })
+  expect(w.here?.detail.noPick).toBeTruthy()
+  expect(w.compact.here).toMatchObject({
+    cardId: null,
+    open: null,
+    reason: w.here?.detail.noPick,
+  })
 })
 
 test('a tax payment shows what its card nets after the IRS fee, with the fee note', () => {
@@ -302,15 +494,15 @@ test('the compact state follows the rows the Watch gets', () => {
   })
   expect(abroad.state).toBe('ready')
   expect(abroad.compact.state).toBe('no-pick')
-  const target = watch({
-    wallet: only('td-bank-target-circle-card'),
+  const nordstrom = watch({
+    wallet: only('td-bank-nordstrom-visa'),
     today: TODAY,
     now: NOW,
-    store: at('Target'),
+    store: at('Nordstrom'),
   })
-  expect(target.state).toBe('no-pick')
-  expect(target.compact.here?.cardId).toBe('td-bank-target-circle-card')
-  expect(target.compact.state).toBe('ready')
+  expect(nordstrom.state).toBe('no-pick')
+  expect(nordstrom.compact.here?.cardId).toBe('td-bank-nordstrom-visa')
+  expect(nordstrom.compact.state).toBe('ready')
 })
 
 test('Here lasts five minutes from when the phone saw the store', () => {
@@ -335,6 +527,15 @@ test('abroad, kinds are priced for paying abroad and Here and the U.S. rows stay
       { id: 'chase-sapphire-preferred' },
     ],
   }
+  useCatalog(
+    withoutRuleNotes(catalog, [
+      'chase-freedom-unlimited',
+      'chase-sapphire-preferred',
+    ]),
+  )
+  onTestFinished(() => {
+    useCatalog(catalog)
+  })
   const w = watch({
     wallet,
     today: TODAY,

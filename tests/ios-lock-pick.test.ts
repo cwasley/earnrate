@@ -1,9 +1,9 @@
-import { expect, test } from 'vitest'
+import { expect, onTestFinished, test } from 'vitest'
 import { answer, lockPick, useCatalog } from '../ios/engine/entry.ts'
 import { LOCK_LINE_MAX } from '../ios/engine/lock-pick.ts'
 import { loadCatalog, loadWallet } from '../src/data/load.ts'
 import type { Catalog } from '../src/schema/catalog.ts'
-import { EXAMPLE_WALLET } from './helpers.ts'
+import { EXAMPLE_WALLET, withoutRuleNotes } from './helpers.ts'
 
 const catalog = await loadCatalog()
 useCatalog(catalog)
@@ -32,7 +32,7 @@ const withCatalog = <T>(next: Catalog, run: () => T): T => {
 }
 
 test('golden: Amex Gold and Citi Double Cash at four stops', () => {
-  expect(at('Dunkin', GOLD)).toEqual({ pick: null, withheld: 'too-long' })
+  expect(at('Dunkin', GOLD)).toEqual({ pick: null, withheld: 'condition' })
   expect(shown('Whole Foods Market', GOLD)).toEqual([
     'Amex Gold',
     '4x Amex Membership Rewards',
@@ -46,33 +46,33 @@ test('golden: Amex Gold and Citi Double Cash at four stops', () => {
 })
 
 test("a credit's pick carries its terms, or is withheld when they won't fit", () => {
-  const executive = (extra: object = {}) => ({
+  const reserve = (extra: object = {}) => ({
     cards: [
-      { id: 'citi-aadvantage-executive', ...extra },
+      { id: 'amex-delta-skymiles-reserve', enrolled: ['rideshare'], ...extra },
       { id: 'citi-double-cash' },
     ],
   })
-  expect(shown('Avis', executive())).toEqual([
-    'Citi / AAdvantage Executive World Legend Mastercard',
-    'Avis and Budget Car Rental credit: up to $120 this year',
-    'Prepaid car rentals booked directly on avis.com or budget.com.',
+  expect(shown('Lyft', reserve())).toEqual([
+    'Delta SkyMiles Reserve American Express',
+    'Uber, Lyft, Curb and Alto credit: up to $10 this month',
+    'U.S. rides with Uber, Lyft, Curb or Alto.',
   ])
   expect(
     shown(
-      'Avis',
-      executive({
-        credit_usage: { 'avis-budget': { period: '2026', used: 100 } },
+      'Lyft',
+      reserve({
+        credit_usage: { rideshare: { period: '2026-12', used: 4 } },
       }),
     )?.[1],
-  ).toBe('Avis and Budget Car Rental credit: $20 left this year')
-  expect(at('Avis', executive()).pick?.keys).toEqual({
+  ).toBe('Uber, Lyft, Curb and Alto credit: $6 left this month')
+  expect(at('Lyft', reserve()).pick?.keys).toEqual({
     day: TODAY,
-    merchantId: 'avis',
-    cardId: 'citi-aadvantage-executive',
+    merchantId: 'lyft',
+    cardId: 'amex-delta-skymiles-reserve',
     ruleId: null,
-    creditId: 'avis-budget',
+    creditId: 'rideshare',
     capId: null,
-    period: '2026',
+    period: '2026-12',
     until: '2026-12-31',
   })
   expect(
@@ -86,6 +86,10 @@ test("a credit's pick carries its terms, or is withheld when they won't fit", ()
 })
 
 test('a cap names the spending left only from usage recorded for this period', () => {
+  useCatalog(withoutRuleNotes(catalog, ['amex-blue-cash-preferred']))
+  onTestFinished(() => {
+    useCatalog(catalog)
+  })
   const bcp = (usage?: Record<string, { period: string; spent: number }>) => ({
     cards: [
       {
@@ -126,6 +130,10 @@ test('a cap names the spending left only from usage recorded for this period', (
 })
 
 test('a rate the issuer gives the top category says so beside its cap', () => {
+  useCatalog(withoutRuleNotes(catalog, ['citi-custom-cash']))
+  onTestFinished(() => {
+    useCatalog(catalog)
+  })
   const wallet = {
     cards: [
       {
@@ -230,9 +238,10 @@ test('a name the person gave a card never reaches the Lock Screen', () => {
 })
 
 test('a credit with a minimum purchase never leads the pick', () => {
+  const plain = withoutRuleNotes(catalog, ['amex-gold'])
   const minimum = {
-    ...catalog,
-    cards: catalog.cards.map((card) =>
+    ...plain,
+    cards: plain.cards.map((card) =>
       card.id === 'amex-gold'
         ? {
             ...card,
@@ -302,6 +311,29 @@ test('a rate that needs a membership the card must be tied to is withheld', () =
   expect(at('Walmart', onePay)).toEqual({ pick: null, withheld: 'condition' })
 })
 
+test("a store's own terms keep the pick off the Lock Screen", () => {
+  expect(
+    at("Lowe's", {
+      cards: [
+        { id: 'mylowes-rewards-credit-card' },
+        { id: 'citi-double-cash' },
+      ],
+    }),
+  ).toEqual({ pick: null, withheld: 'condition' })
+})
+
+test('a rental counter shows a plain rate, never a credit for bookings made online', () => {
+  for (const cards of [
+    [{ id: 'citi-aadvantage-executive' }, { id: 'citi-double-cash' }],
+    [{ id: 'citi-double-cash' }],
+  ])
+    expect(shown('Avis', { cards })).toEqual([
+      'Citi Double Cash',
+      '2% cash back',
+      null,
+    ])
+})
+
 test("an intro rate's last day is the pick's limit and expiry", () => {
   const { pick } = at('Target', {
     cards: [{ id: 'discover-it-miles', opened: '2025-12-08' }],
@@ -312,9 +344,10 @@ test("an intro rate's last day is the pick's limit and expiry", () => {
 })
 
 test('two saved cards with the same name are never told apart by name', () => {
+  const plain = withoutRuleNotes(catalog, ['amex-gold'])
   const twin = {
-    ...catalog,
-    cards: catalog.cards.map((card) =>
+    ...plain,
+    cards: plain.cards.map((card) =>
       card.id === 'citi-double-cash'
         ? { ...card, name: 'American Express Gold Card' }
         : card,
@@ -367,5 +400,5 @@ test("every pick is the person's own answer, in short lines with no minus", () =
         expect(line).not.toMatch(/[-−]\$?\d/)
       }
     }
-  expect(picks).toBeGreaterThan(25)
+  expect(picks).toBeGreaterThan(20)
 })

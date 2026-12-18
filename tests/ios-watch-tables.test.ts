@@ -2,6 +2,7 @@ import { expect, test } from 'vitest'
 import { useCatalog, watch } from '../ios/engine/entry.ts'
 import { watchTables } from '../ios/engine/watch-tables.ts'
 import { loadCatalog } from '../src/data/load.ts'
+import { withoutRuleNotes } from './helpers.ts'
 
 const catalog = await loadCatalog()
 useCatalog(catalog)
@@ -28,9 +29,9 @@ test('the watch table never falls back to catalog cards', () => {
   expect(watchTables(catalog, null, '2026-02-30').state).toBe('invalid')
 })
 
-test('everyday rows keep the winning rate, booking conditions and separate explanation', () => {
+test('everyday rows that need a travel site or booking direct open on iPhone, the rest keep their explanation', () => {
   const { everyday } = watchTables(
-    catalog,
+    withoutRuleNotes(catalog, ['amex-gold']),
     {
       cards: [{ id: 'amex-gold', checkout_label: 'Private nickname' }],
     },
@@ -38,11 +39,9 @@ test('everyday rows keep the winning rate, booking conditions and separate expla
   )
   const hotels = everyday.find((r) => r.id === 'category:travel.hotels')
   expect(hotels).toMatchObject({
-    pick: {
-      cardId: 'amex-gold',
-      name: 'Amex Gold',
-      rate: '5x Amex Membership Rewards',
-    },
+    pick: null,
+    open: 'phone',
+    reason: 'Only for prepaid hotels booked through Amex Travel.',
     detail: {
       ruleId: 'prepaid-hotels-amex-travel',
       site: 'Amex Travel',
@@ -50,23 +49,27 @@ test('everyday rows keep the winning rate, booking conditions and separate expla
       channel: null,
     },
   })
-  expect(hotels?.pick?.conditions).toContain(
-    'Only for prepaid hotels booked through Amex Travel.',
-  )
-  expect(hotels?.detail.evidence?.url).toMatch(/^https:/)
-  expect(hotels?.detail.assumptions).toContain(
-    'Assumes hotel through Amex Travel counts as travel.',
-  )
-  expect(hotels?.detail.confidence).toContain('sure answer')
-  expect(JSON.stringify(everyday)).not.toContain('Private nickname')
-  const flights = everyday.find((r) => r.id === 'category:travel.flights')
-  expect(flights).toMatchObject({
-    pick: { rate: '3x Amex Membership Rewards' },
-    detail: { site: null },
+  expect(
+    everyday.find((r) => r.id === 'category:travel.flights'),
+  ).toMatchObject({ pick: null, open: 'phone', reason: 'Booked direct.' })
+  const dining = everyday.find((r) => r.id === 'category:dining')
+  expect(dining).toMatchObject({
+    open: null,
+    reason: null,
+    pick: {
+      cardId: 'amex-gold',
+      name: 'Amex Gold',
+      rate: '4x Amex Membership Rewards',
+    },
+    detail: { ruleId: 'restaurants' },
   })
-  expect(flights?.pick?.conditions).toContain('Booked direct.')
+  expect(dining?.detail.evidence?.url).toMatch(/^https:/)
+  expect(dining?.detail.confidence).toContain('sure answer')
+  expect(JSON.stringify(everyday)).not.toContain('Private nickname')
   expect(everyday.find((r) => r.id === 'merchant:costco')).toMatchObject({
     pick: null,
+    open: null,
+    reason: 'Visa only in-store.',
     detail: { conditions: ['Visa only in-store.'], channel: 'in_store' },
   })
   const miles = watchTables(
@@ -79,7 +82,7 @@ test('everyday rows keep the winning rate, booking conditions and separate expla
   ).toBe('2x Capital One miles')
 })
 
-test('the Costco Anywhere Visa pick treats in-store as an assumption', () => {
+test("a store's own rule with terms of its own opens on iPhone, never as a requirement it doesn't have", () => {
   const { everyday } = watchTables(
     catalog,
     { cards: [{ id: 'citi-costco-anywhere-visa' }] },
@@ -87,12 +90,11 @@ test('the Costco Anywhere Visa pick treats in-store as an assumption', () => {
   )
   const costco = everyday.find((row) => row.id === 'merchant:costco')
   expect(costco).toMatchObject({
-    pick: { cardId: 'citi-costco-anywhere-visa' },
-    detail: { channel: 'in_store' },
+    pick: null,
+    open: 'phone',
+    detail: { channel: 'in_store', ruleId: 'costco' },
   })
-  expect(costco?.pick?.conditions).toContain('Assumes an in-store purchase.')
-  expect(costco?.pick?.conditions).not.toContain('Only in-store.')
-  expect(costco?.detail.conditions).toEqual(costco?.pick?.conditions)
+  expect(costco?.detail.conditions).not.toContain('Only in-store.')
 })
 
 test('abroad retains net cost and the foreign fee, separately from domestic rates', () => {
@@ -125,8 +127,9 @@ test('a valid wallet can have no spendable everyday pick', () => {
 test('rotating and capped rates retain their activation and spending conditions', () => {
   const date = '2027-02-15'
   const cards = [{ id: 'chase-freedom-flex', activated: ['q1-2027-grocery'] }]
+  const plain = withoutRuleNotes(catalog, ['chase-freedom-flex'])
   const groceries = (current: typeof cards) =>
-    watchTables(catalog, { cards: current }, date).everyday.find(
+    watchTables(plain, { cards: current }, date).everyday.find(
       (r) => r.id === 'category:grocery.supermarket',
     )
   const pick = groceries(cards)?.pick
@@ -169,7 +172,7 @@ test('the separate bonus table keeps the engine order and progress independent o
 test('a used-up cap changes the pick and a nearly used cap shows the remaining spending', () => {
   const groceries = (spent: number) =>
     watchTables(
-      catalog,
+      withoutRuleNotes(catalog, ['amex-blue-cash-preferred']),
       {
         cards: [
           {
@@ -191,9 +194,10 @@ test('a used-up cap changes the pick and a nearly used cap shows the remaining s
 })
 
 test('a winning rule without its source is withheld instead of switching cards', () => {
+  const plain = withoutRuleNotes(catalog, ['amex-gold'])
   const withoutQuote = {
-    ...catalog,
-    cards: catalog.cards.map((card) =>
+    ...plain,
+    cards: plain.cards.map((card) =>
       card.id === 'amex-gold'
         ? {
             ...card,
@@ -210,14 +214,14 @@ test('a winning rule without its source is withheld instead of switching cards',
     TODAY,
   )
   expect(everyday.some((r) => r.id === 'category:travel.hotels')).toBe(false)
-  expect(
-    everyday.find((r) => r.id === 'category:travel.flights')?.pick?.cardId,
-  ).toBe('amex-gold')
+  expect(everyday.find((r) => r.id === 'category:dining')?.pick?.cardId).toBe(
+    'amex-gold',
+  )
 })
 
 test('a tied bonus pick carries its own rule and issuer evidence', () => {
   const { everyday } = watchTables(
-    catalog,
+    withoutRuleNotes(catalog, ['chase-freedom-unlimited']),
     {
       cards: [
         { id: 'chase-freedom-unlimited', bonus: { opened: '2026-11-16' } },
@@ -234,7 +238,7 @@ test('a tied bonus pick carries its own rule and issuer evidence', () => {
   expect(dining?.detail.evidence?.url).toContain('chase.com')
 })
 
-test('a member rate carries its online purchase assumption and membership requirement', () => {
+test('a rate tied to a membership opens on iPhone and says so', () => {
   const { everyday } = watchTables(
     catalog,
     {
@@ -245,11 +249,11 @@ test('a member rate carries its online purchase assumption and membership requir
   )
   const amazon = everyday.find((row) => row.id === 'merchant:amazon')
   expect(amazon).toMatchObject({
-    pick: { cardId: 'chase-prime-visa', rate: '5% cash back' },
+    pick: null,
+    open: 'phone',
+    reason: 'Requires Amazon Prime.',
     detail: { channel: 'online', ruleId: 'amazon' },
   })
-  expect(amazon?.pick?.conditions).toContain('Assumes an online purchase.')
-  expect(amazon?.pick?.conditions).toContain('Requires Amazon Prime.')
 })
 
 test('the bridge hands the phone the same table as plain JSON, malformed wallets included', () => {
