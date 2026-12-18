@@ -2618,6 +2618,8 @@ export function recordPurchase(request: {
   payment?: PaymentMethod | null
   includeTapValuation?: boolean
   whole?: boolean // as the answer's
+  // Paid at a counter, as first recorded; without it, as `whole`.
+  counter?: boolean
 }): Recorded {
   const done = recordInto(request)
   const quality =

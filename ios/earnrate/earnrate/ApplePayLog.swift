@@ -166,6 +166,9 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
     var short: String?
     var routineNoCounter: Bool?
     var categoryEvidence: String?
+    // A purchase entered by hand: whether it was paid at a counter, as first
+    // recorded, so a recount pays the same credits. Nil on rows saved before.
+    var counter: Bool?
 
     var complete: Bool {
         let cents = (amount * 100).rounded()
@@ -677,7 +680,8 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
                                         message: "", kindFrom: kindFrom,
                                         spending: SpendEvidence(source: .manual, capturedDay: Day.text(date),
                                                                 generation: generation, approximate: false),
-                                        sequence: try draft.saved.nextSequence(), manualReceipt: receipt)
+                                        sequence: try draft.saved.nextSequence(), manualReceipt: receipt,
+                                        counter: whole)
                 let before = draft.wallet
                 let result = try await record(row, on: card, kind: kind, draft: draft, query: query, whole: whole)
                 guard result.active else { throw Refusal.engine(result.message) }
@@ -703,6 +707,7 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
         fields["kindFrom"] = row.kindFrom
         fields["merchantId"] = row.merchantId
         fields["channel"] = row.channel
+        fields["counter"] = row.counter
         if let wallet = draft.wallet { fields["wallet"] = try JSONSerialization.jsonObject(with: wallet) }
         if row.spending?.pairedID != nil && row.useManualCheckout != true {
             fields["payment"] = "apple-pay"

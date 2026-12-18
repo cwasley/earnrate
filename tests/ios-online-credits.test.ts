@@ -1,13 +1,17 @@
+import { readFile } from 'node:fs/promises'
+import path from 'node:path'
 import { expect, test } from 'vitest'
 import {
   answer,
   logPurchase,
   recordPurchase,
+  undoLogged,
   useCatalog,
   whoPaysForPurchase,
 } from '../ios/engine/entry.ts'
 import { loadCatalog } from '../src/data/load.ts'
 import { WalletSchema } from '../src/schema/wallet.ts'
+import { ROOT } from './helpers.ts'
 
 const catalog = await loadCatalog()
 useCatalog(catalog)
@@ -140,4 +144,56 @@ test('My spending counts a credit paid only online only when the booking did', (
   }
   expect(tallies({ whole: true })).toEqual([undefined, undefined])
   expect(tallies({ query: 'avis.com' })).toEqual([8000, 8000])
+})
+
+test('counting a purchase entered by hand again keeps its credit decision', () => {
+  const recount = (request: object, counter?: boolean) => {
+    const first = recordPurchase({
+      wallet,
+      cardId: EXECUTIVE,
+      query: 'Avis',
+      amount: 80,
+      today: TODAY,
+      ...request,
+    })
+    if (!first.ok) throw new Error(first.error)
+    const undone = first.undo
+      ? undoLogged({ wallet: first.wallet, undo: first.undo }).wallet
+      : wallet
+    const again = recordPurchase({
+      wallet: undone,
+      cardId: EXECUTIVE,
+      query: first.store ?? 'Avis',
+      merchantId: first.merchantId ?? undefined,
+      channel: first.channel,
+      amount: 80,
+      today: TODAY,
+      whole: true,
+      ...(counter === undefined ? {} : { counter }),
+    })
+    if (!again.ok) throw new Error(again.error)
+    return [
+      first.wallet?.cards[0]?.credit_usage?.['avis-budget']?.used ?? 0,
+      again.wallet?.cards[0]?.credit_usage?.['avis-budget']?.used ?? 0,
+    ]
+  }
+  expect(recount({}, false)).toEqual([80, 80])
+  expect(recount({ whole: true }, true)).toEqual([0, 0])
+  expect(recount({}, undefined)).toEqual([80, 0])
+})
+
+test('a saved purchase keeps whether it was paid at a counter, and older rows still read', async () => {
+  const log = await readFile(
+    path.join(ROOT, 'ios/earnrate/earnrate/ApplePayLog.swift'),
+    'utf8',
+  )
+  expect(log).toMatch(
+    /struct PurchaseEntry: Codable[^{]*\{[\s\S]*?\n {4}var counter: Bool\?\n/,
+  )
+  expect(log).toMatch(
+    /func manual\([\s\S]*?PurchaseEntry\([\s\S]*?counter: whole\)[\s\S]*?record\(row/,
+  )
+  expect(log).toMatch(
+    /func bookManual\([\s\S]*?fields\["counter"\] = row\.counter[\s\S]*?raw\("recordPurchase", fields/,
+  )
 })
