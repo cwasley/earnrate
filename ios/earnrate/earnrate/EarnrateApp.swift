@@ -156,6 +156,9 @@ struct RootView: View {
             if model.screenshotDetail == "bonus-home", let bonuses = SharedBonuses.read() {
                 BonusHomeMock(snapshot: bonuses)
             }
+            if let detail = model.screenshotDetail, detail.hasPrefix("shopping") {
+                ShoppingMock(page: detail)
+            }
             if let detail = model.screenshotDetail, detail.hasPrefix("badges") {
                 ScoreBadgeGallery(startAtLarge: detail == "badges-large")
             }
@@ -455,6 +458,75 @@ private struct BonusLockMock: View {
             .foregroundStyle(.white.opacity(0.92))
             .padding(.top, 70)
         }
+    }
+}
+
+// `-EarnrateOpen widgets:shopping`, `widgets:shopping-more` and
+// `widgets:shopping-island`: the trip's Live Activity with each fixture, as
+// the Lock Screen, the Island and a paired Watch draw it, at the heights
+// the system allows.
+private struct ShoppingMock: View {
+    let page: String
+    private let deadline = Calendar.current.date(bySettingHour: 10, minute: 12, second: 0, of: .now) ?? .now
+
+    var body: some View {
+        ZStack(alignment: .top) {
+            LinearGradient(colors: [Color(hex: "#1c1a33"), Color(hex: "#3a3f6b")], startPoint: .top, endPoint: .bottom)
+                .ignoresSafeArea()
+            VStack(spacing: 12) {
+                if page == "shopping-island" {
+                    island
+                } else {
+                    ForEach(page == "shopping-more" ? [ShoppingFixture.rate, .expired, .hidden, .over] : [.waiting, .credit, .cap], id: \.self) { fixture in
+                        ShoppingLockView(face: fixture.face(deadline: deadline))
+                            .padding(16)
+                            .frame(maxHeight: 160)
+                            .background(Color.surface.opacity(0.94), in: RoundedRectangle(cornerRadius: 24))
+                    }
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 12)
+            .padding(.top, 70)
+        }
+    }
+
+    private var island: some View {
+        VStack(spacing: 12) {
+            ForEach([ShoppingFixture.waiting, .rate], id: \.self) { fixture in
+                HStack {
+                    Image(systemName: "bag.fill").foregroundStyle(Color("AccentColor"))
+                    Spacer()
+                    ShoppingGlyph(face: fixture.face(deadline: deadline))
+                }
+                .padding(.horizontal, 14)
+                .frame(width: 250, height: 37)
+                .background(.black, in: Capsule())
+            }
+            HStack(spacing: 12) {
+                ForEach([ShoppingFixture.waiting, .rate], id: \.self) { fixture in
+                    ShoppingGlyph(face: fixture.face(deadline: deadline))
+                        .frame(width: 37, height: 37)
+                        .background(.black, in: Circle())
+                }
+            }
+            ForEach([ShoppingFixture.waiting, .credit], id: \.self) { fixture in
+                ShoppingLockView(face: fixture.face(deadline: deadline), island: true)
+                    .padding(.horizontal, 20)
+                    .padding(.vertical, 16)
+                    .frame(maxHeight: 160)
+                    .background(.black, in: RoundedRectangle(cornerRadius: 44))
+            }
+            HStack(spacing: 12) {
+                ForEach([ShoppingFixture.waiting, .credit], id: \.self) { fixture in
+                    ShoppingSmallView(face: fixture.face(deadline: deadline))
+                        .padding(10)
+                        .frame(width: 170, height: 76)
+                        .background(Color(white: 0.12), in: RoundedRectangle(cornerRadius: 18))
+                }
+            }
+        }
+        .environment(\.colorScheme, .dark)
     }
 }
 

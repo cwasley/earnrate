@@ -68,6 +68,20 @@ final class SystemShoppingActivities: ShoppingActivities {
             }
         }
     }
+
+    #if DEBUG
+    // `-EarnrateShoppingDemo waiting|credit|cap|rate|expired|over`: a trip's
+    // Live Activity showing that fixture, for the system's own layouts on
+    // the Lock Screen, in the Island and on a paired Watch. No session,
+    // location, table or nudge log: the next launch ends it, as it ends
+    // any trip it didn't start. A hidden view is the system's to show.
+    static func demo(_ name: String, now: Date = .now) {
+        guard let fixture = ShoppingFixture(rawValue: name), fixture != .hidden else { return }
+        let attributes = ShoppingAttributes(started: now)
+        let stale = fixture.stale ? now.addingTimeInterval(5) : attributes.deadline
+        _ = try? Trip.request(attributes: attributes, content: ActivityContent(state: fixture.state, staleDate: stale), pushType: nil)
+    }
+    #endif
 }
 
 // The one owner of the shopping trip: started by a tap in the app, for an

@@ -557,6 +557,9 @@ struct BillRequest: Equatable {
             if let taps = UserDefaults.standard.string(forKey: "EarnrateLogPurchase") {
                 Task { await debugLogPurchases(taps) }
             }
+            if let demo = UserDefaults.standard.string(forKey: "EarnrateShoppingDemo") {
+                SystemShoppingActivities.demo(demo)
+            }
             // `-EarnrateNewsOn YES`: announcements on, as the switch turns them on.
             if UserDefaults.standard.bool(forKey: "EarnrateNewsOn") {
                 Task { await setAnnouncements(true) }
@@ -601,6 +604,10 @@ struct BillRequest: Equatable {
     var screenshotDetail: String?
     var screenshotBrief: Brief?
     // `widgets:easy`: the Lock Screen widgets with Easy mode's field.
+    // `widgets:shopping` (waiting, a credit and a cap), `widgets:shopping-more`
+    // (a rate, past its time, hidden and ended) and `widgets:shopping-island`
+    // (the Island and the Watch's sizes): the trip's Live Activity layouts
+    // with fixtures, drawn in the app, without a trip or location.
     var screenshotEasyWidgets: WidgetSnapshot?
     var screenshotSpending = false
 

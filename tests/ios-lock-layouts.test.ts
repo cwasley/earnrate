@@ -5,6 +5,7 @@ import path from 'node:path'
 import { promisify } from 'node:util'
 import { afterAll, beforeAll, describe, expect, test } from 'vitest'
 import { lockPick, useCatalog } from '../ios/engine/entry.ts'
+import { SCREENS } from '../scripts/ios-sim.ts'
 import { loadCatalog } from '../src/data/load.ts'
 import { CARD_CHIP, cardArtTones, cardColor } from '../src/format/card-art.ts'
 import { ROOT } from './helpers.ts'
@@ -182,6 +183,37 @@ describe('what the layouts may show', () => {
     expect(session).toContain('static let waiting = ShoppingWords.waiting')
     expect(session).toMatch(
       /static func until\(_ deadline: Date\) -> String \{\s*ShoppingWords\.until\(deadline\)/,
+    )
+  })
+})
+
+describe('the Debug states draw fixtures without a trip or location', () => {
+  test('the sweep opens each page of layouts', () => {
+    const opened = SCREENS.map((s) => s.open)
+    for (const page of [
+      'widgets:shopping',
+      'widgets:shopping-more',
+      'widgets:shopping-island',
+    ])
+      expect(opened).toContain(page)
+  })
+
+  test('the pages and the demo activity start nothing', async () => {
+    const app = await swift('earnrate/EarnrateApp.swift')
+    const mock = declaration(app, 'private struct ShoppingMock')
+    expect(mock).not.toMatch(
+      /StoreNudges|ShoppingSession|CLLocation|Activity\.request/,
+    )
+    expect(mock).toMatch(
+      /\[ShoppingFixture\.rate, \.expired, \.hidden, \.over\]/,
+    )
+    const session = await swift('earnrate/ShoppingSession.swift')
+    const demo = declaration(session, 'static func demo(')
+    expect(demo).not.toMatch(/StoreNudges|ShoppingSession|CLLocation|changed/)
+    expect(demo).toContain('pushType: nil')
+    const model = await swift('earnrate/AppModel.swift')
+    expect(model).toMatch(
+      /#if DEBUG[\s\S]*if let demo = UserDefaults\.standard\.string\(forKey: "EarnrateShoppingDemo"\) \{\s*SystemShoppingActivities\.demo\(demo\)/,
     )
   })
 })
