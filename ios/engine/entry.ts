@@ -2691,6 +2691,7 @@ type RecordedInto =
       today: string
       booked: BookedPurchase
       marked: string | null // a subscription credit marked as used
+      credited: Catalog // `creditCatalog` for where it was paid
     }
   | { ok: false; error: string; unknownStore?: boolean }
 
@@ -2702,7 +2703,7 @@ function bookingTally(
   payment: PaymentMethod | null,
   amountKind: 'gross' | 'net',
 ) {
-  return purchaseTally(loaded(), {
+  return purchaseTally(done.credited, {
     event: 'personal',
     before: done.before,
     booked: done.booked,
@@ -2859,6 +2860,7 @@ function recordInto(request: {
     today,
     booked,
     marked,
+    credited,
   }
 }
 

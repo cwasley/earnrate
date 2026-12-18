@@ -123,3 +123,21 @@ test('a plain store name counts a credit paid only online and says it assumed so
   const inStore = answer({ wallet, today: TODAY, query: 'Avis', whole: true })
   expect(inStore.assumes).not.toContain(ONLINE_ASSUMED)
 })
+
+test('My spending counts a credit paid only online only when the booking did', () => {
+  const tallies = (request: object) => {
+    const done = recordPurchase({
+      wallet,
+      cardId: EXECUTIVE,
+      query: 'Avis',
+      amount: 80,
+      today: TODAY,
+      includeTapValuation: true,
+      ...request,
+    })
+    if (!done.ok) throw new Error(done.error)
+    return [done.tally?.credits[EXECUTIVE], done.tapTally?.credits[EXECUTIVE]]
+  }
+  expect(tallies({ whole: true })).toEqual([undefined, undefined])
+  expect(tallies({ query: 'avis.com' })).toEqual([8000, 8000])
+})
