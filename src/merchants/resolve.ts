@@ -612,14 +612,41 @@ function fromMerchant(
   }
 }
 
+// Each list's first position for each id, kept like buildIndex's. A list
+// edited in place keeps its length, so a found position is checked against
+// the list and a miss scans it before the id counts as absent.
+const idIndexes = new WeakMap<
+  Merchant[],
+  { size: number; index: Map<string, number> }
+>()
+
+function idIndex(merchants: Merchant[], fresh: boolean): Map<string, number> {
+  const cached = idIndexes.get(merchants)
+  if (!fresh && cached?.size === merchants.length) return cached.index
+  const index = new Map<string, number>()
+  merchants.forEach((m, at) => {
+    if (!index.has(m.id)) index.set(m.id, at)
+  })
+  idIndexes.set(merchants, { size: merchants.length, index })
+  return index
+}
+
+function byId(merchants: Merchant[], id: string): Merchant | undefined {
+  let at = idIndex(merchants, false).get(id)
+  if (at !== undefined && merchants[at]?.id !== id)
+    at = idIndex(merchants, true).get(id)
+  else if (at === undefined && merchants.some((m) => m.id === id))
+    at = idIndex(merchants, true).get(id)
+  return at === undefined ? undefined : merchants[at]
+}
+
 // A merchant's record by id; an override replaces the seed entry.
 export function findMerchant(
   catalog: Catalog,
   id: string,
 ): Merchant | undefined {
   return (
-    catalog.merchants.overrides.find((m) => m.id === id) ??
-    catalog.merchants.seed.find((m) => m.id === id)
+    byId(catalog.merchants.overrides, id) ?? byId(catalog.merchants.seed, id)
   )
 }
 
@@ -636,7 +663,7 @@ export function resolveMerchantById(
   id: string,
   channel: Channel | null,
 ): MerchantResolution | null {
-  const override = catalog.merchants.overrides.find((m) => m.id === id)
+  const override = byId(catalog.merchants.overrides, id)
   const found = findMerchant(catalog, id)
   if (!found) return null
   return fromMerchant(

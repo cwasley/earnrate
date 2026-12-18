@@ -88,7 +88,11 @@ const everyTest =
   )
 // The pages test builds the site in a child process, out of Vitest's sight.
 const pages = changed.some((f) => f.startsWith('scripts/'))
-  ? ['tests/pages.test.ts']
+  ? [
+      'tests/pages.test.ts',
+      'tests/pages-march.test.ts',
+      'tests/pages-sections.test.ts',
+    ]
   : []
 if (everyTest) step('vitest (every test)', bin('vitest'), ['run'])
 else if (code.length > 0)
