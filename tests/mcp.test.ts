@@ -84,8 +84,10 @@ describe('tools', () => {
     })
   })
 
-  test('onboard cruise resolution keeps the existing spending category choices', () => {
-    const existing = catalog.categories.filter((c) => c.id !== 'cruise_onboard')
+  test('onboard cruise purchases and shore excursions keep the existing spending category choices', () => {
+    const existing = catalog.categories.filter(
+      (c) => c.id !== 'cruise_onboard' && c.id !== 'cruise_excursion',
+    )
     const choices = existing
       .filter(
         (c) =>

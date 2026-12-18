@@ -126,29 +126,18 @@ export function Compare({ result, today }: { result: Answer; today: string }) {
           {view.difference && (
             <strong class="difference">{view.difference}</strong>
           )}
-          {view.rows.map((row) => {
-            const prefix = row.owner + ' — '
-            const owned = view.conditions
-              .filter((line) => line.startsWith(prefix))
-              .map((line) => line.slice(prefix.length))
-            return (
-              <article class="row" key={row.owner}>
-                <small>{row.owner}</small>
-                <strong>{row.product}</strong>
-                <b>{row.figure}</b>
-                <div class="notes">
-                  <p>{row.rule}</p>
-                  <Lines lines={owned} />
-                </div>
-              </article>
-            )
-          })}
-          <Lines
-            lines={view.conditions.filter(
-              (line) =>
-                !view.rows.some((row) => line.startsWith(row.owner + ' — ')),
-            )}
-          />
+          {view.rows.map((row) => (
+            <article class="row" key={row.owner}>
+              <small>{row.owner}</small>
+              <strong>{row.product}</strong>
+              <b>{row.figure}</b>
+              <div class="notes">
+                <p>{row.rule}</p>
+                <Lines lines={row.notes} />
+              </div>
+            </article>
+          ))}
+          <Lines lines={view.conditions} />
           <Lines lines={view.protections} />
           <details>
             <summary>{view.disclosure.title}</summary>

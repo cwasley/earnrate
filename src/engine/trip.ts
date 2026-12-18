@@ -15,6 +15,7 @@ import type { TripCredit } from '../schema/perks.ts'
 import type { Wallet, WalletCard } from '../schema/wallet.ts'
 import { EVERYDAY_PURCHASES } from './cheat-sheet.ts'
 import { EPSILON, takenFewerPlaces } from './compare.ts'
+import { isUsTerritory } from './countries.ts'
 import {
   creditCovers,
   creditPaysIn,
@@ -22,6 +23,7 @@ import {
   type CreditState,
 } from './credits.ts'
 import { categoryMatches } from './evaluate.ts'
+import { introCovers, introWindows } from './intro.ts'
 import {
   ALL_PERSONAL_CARDS,
   exploreCards,
@@ -36,12 +38,15 @@ import { ABROAD, recommend } from './recommend.ts'
 import { shortReason } from './short-reason.ts'
 import {
   allChargeAbroadText,
+  NONE_USABLE,
   capitalize,
   categoryPhrase,
   categorySingular,
   CREDIT_THIS_PERIOD,
   creditTerms,
   dateRange,
+  earnText,
+  introRateText,
   listed,
   LOCAL_CURRENCY,
   money,
@@ -84,6 +89,8 @@ export type TripCard = {
   rate: string // "2%", "Costs 1%"
   matchedRule: string | null
   reason: string // "2% cash back on everything"
+  // A saved card's intro rate in `rate`: what it earns and when that ends.
+  intro?: string
   confidence: Confidence
   assumptions: string[]
 }
@@ -255,6 +262,7 @@ type Ranking = {
   assumptions: string[]
   confidence: Confidence
   noneSpendable: string | null
+  wallet?: Wallet // the saved cards ranked, for their opening dates
 }
 
 // Country names said with "the": "the United Kingdom", "the Czech Republic".
@@ -298,6 +306,13 @@ function tripCard(
   date: string,
 ): TripCard {
   const card = cardOf(catalog, r.cardId)
+  const reason = shortReason(catalog, card, r, date)
+  const held = ranking.wallet?.cards.find((c) => c.id === r.cardId)
+  const [intro] = held
+    ? introWindows(card, held, date).filter((w) =>
+        introCovers(w.intro, r.matchedRule),
+      )
+    : []
   return {
     cardId: r.cardId,
     name: name(r.cardId),
@@ -307,7 +322,17 @@ function tripCard(
     effectiveReturnPct: r.effectiveReturnPct,
     rate: rankedFigure(r.effectiveReturnPct, r.brandOnly),
     matchedRule: r.matchedRule,
-    reason: shortReason(catalog, card, r, date),
+    reason,
+    ...(intro
+      ? {
+          intro: introRateText(
+            earnText(catalog, r.rate, r.currency),
+            reason,
+            intro.intro.days,
+            intro.until,
+          ),
+        }
+      : {}),
     confidence: ranking.confidence,
     assumptions: ranking.assumptions,
   }
@@ -337,6 +362,7 @@ function heldRanking(
     assumptions: rec.assumptions,
     confidence: rec.decision?.confidence ?? merchant.confidence,
     noneSpendable: rec.noneSpendable ?? null,
+    wallet,
   }
 }
 
@@ -819,6 +845,80 @@ function everyAbroad(
   return second ? [first, second] : [first]
 }
 
+const feesSure = (
+  catalog: Catalog,
+  ranked: readonly RankedCard[],
+  country: string,
+) =>
+  !isUsTerritory(country) &&
+  ranked.every(
+    (r) => cardOf(catalog, r.cardId).foreign_transaction_fee !== null,
+  )
+
+// The card for everyday purchases in one place, as the trip page picks it:
+// abroad its best card there (every card: the best with no annual fee and
+// no foreign fee), at home the everyday pick (every card: no annual fee).
+// `allCharge` says so when every saved card charges a foreign fee. At home,
+// where no saved card earns rewards spendable there, no card: `noCard`.
+export function placeCard(
+  catalog: Catalog,
+  request: {
+    wallet: Wallet | null
+    country: string
+    date: string
+    today: string
+    nameOf?: TripRequest['nameOf']
+  },
+): { card: TripCard | null; allCharge: string | null; noCard: string | null } {
+  const wallet =
+    request.wallet !== null && request.wallet.cards.length > 0
+      ? request.wallet
+      : null
+  const { date, today } = request
+  const country = request.country.toUpperCase()
+  const name = namer(catalog, wallet, request.nameOf)
+  const abroad = country !== 'US'
+  if (wallet === null) {
+    if (abroad)
+      return {
+        card: everyAbroad(catalog, name, country, date)[0] ?? null,
+        allCharge: null,
+        noCard: null,
+      }
+    const ranking = everyRanking(catalog, 'other', 'US', date, {
+      ...ALL_PERSONAL_CARDS,
+      noAnnualFee: true,
+    })
+    const [top] = ranking.ranked
+    return {
+      card: top ? tripCard(catalog, name, top, ranking, date) : null,
+      allCharge: null,
+      noCard: null,
+    }
+  }
+  const ranking = heldRanking(catalog, wallet, 'other', country, date, today)
+  const [top] = ranking.ranked
+  if (!top) return { card: null, allCharge: null, noCard: NONE_USABLE }
+  if (!abroad && ranking.noneSpendable !== null)
+    return { card: null, allCharge: null, noCard: ranking.noneSpendable }
+  const charge =
+    abroad &&
+    ranking.ranked.every(
+      (r) => cardOf(catalog, r.cardId).foreign_transaction_fee !== 0,
+    )
+  return {
+    card: tripCard(catalog, name, top, ranking, date),
+    allCharge: charge
+      ? allChargeAbroadText(
+          top.foreignFee ?? 0,
+          top.effectiveReturnPct,
+          feesSure(catalog, ranking.ranked, country),
+        )
+      : null,
+    noCard: null,
+  }
+}
+
 // The day a trip's purchases are ranked on: its first day when it's ahead,
 // so a quarter's bonus is the one in effect then (bookings are made today).
 export const tripDay = (
@@ -891,6 +991,7 @@ export function tripPlan(catalog: Catalog, request: TripRequest): TripPlan {
         allCharge = allChargeAbroadText(
           top.foreignFee ?? 0,
           top.effectiveReturnPct,
+          feesSure(catalog, ranking.ranked, country),
         )
         noFeeCards = everyAbroad(catalog, name, country, date)
       }

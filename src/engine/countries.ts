@@ -11,6 +11,16 @@ export type Country = {
 
 export const US_TRIP: Country = { code: 'US', name: 'U.S.', the: true }
 
+// U.S. territories a cruise stops in. Whether a bank's foreign fee applies
+// there isn't on file, so a fee there is only ever "may".
+export const US_TERRITORIES: Record<string, string> = {
+  PR: 'Puerto Rico',
+  VI: 'U.S. Virgin Islands',
+}
+
+export const isUsTerritory = (code: string) =>
+  US_TERRITORIES[code.toUpperCase()] !== undefined
+
 // The sheet's first chips, after the U.S.
 export const COMMON_TRIPS = ['JP', 'MX', 'GB', 'IT', 'CA'] as const
 

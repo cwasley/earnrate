@@ -147,6 +147,13 @@ export function effectiveMemberships(
     const id = card.requires_membership
     if (id !== undefined && cardIds.includes(card.id)) out.add(id)
   }
+  // Costco Travel's reward is for Executive members, who shop there, so
+  // they hold the membership that does. Read from the data, since a new
+  // membership field would stop installed iPhone apps reading releases.
+  const travel = catalog.costcoTravel
+  if (travel && out.has(travel.executive_reward.membership))
+    for (const m of catalog.memberships)
+      if (m.members_shop_at.includes(travel.merchant)) out.add(m.id)
   return [...out]
 }
 

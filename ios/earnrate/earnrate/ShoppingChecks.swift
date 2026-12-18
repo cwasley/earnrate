@@ -1,0 +1,515 @@
+#if DEBUG
+import ActivityKit
+import Foundation
+import MapKit
+
+// `-EarnrateShoppingChecks YES`: the shopping trip's lifetime on a fake
+// clock and a fake Live Activity: start, stops, exits, stale, dismissal,
+// relaunch and end. Nothing here touches the real activity, location or
+// the saved settings.
+enum ShoppingChecks {
+    final class Clock {
+        var now: Date
+        init(_ now: Date) { self.now = now }
+        func advance(_ seconds: TimeInterval) { now = now.addingTimeInterval(seconds) }
+    }
+
+    final class FakeActivities: ShoppingActivities {
+        struct Sent: Equatable {
+            let id: String
+            let state: ShoppingAttributes.ContentState
+            let stale: Date?
+        }
+
+        var enabled = true
+        var refuse = false
+        var states: [String: ActivityState] = [:]
+        var requests: [(ShoppingAttributes, Date)] = []
+        var sent: [Sent] = []
+        var ended: [String] = []
+        private var count = 0
+
+        var ids: [String] { states.filter { $0.value == .active || $0.value == .stale }.keys.sorted() }
+
+        func state(_ id: String) -> ActivityState? { states[id] }
+
+        func request(_ attributes: ShoppingAttributes, stale: Date) throws -> String {
+            if refuse { throw CocoaError(.featureUnsupported) }
+            count += 1
+            let id = "trip-\(count)"
+            states[id] = .active
+            requests.append((attributes, stale))
+            return id
+        }
+
+        func update(_ id: String, _ state: ShoppingAttributes.ContentState, stale: Date?) async {
+            sent.append(Sent(id: id, state: state, stale: stale))
+        }
+
+        func end(_ id: String) async {
+            ended.append(id)
+            if states[id] != nil { states[id] = .ended }
+        }
+
+        func watch(_ changed: @escaping () -> Void) {}
+        func observe(_ id: String, _ changed: @escaping () -> Void) {}
+    }
+
+    private static func check(_ condition: Bool, _ message: String) {
+        precondition(condition, "ShoppingChecks: \(message)")
+    }
+
+    static func run() async {
+        await lifetime()
+        await stops()
+        await clock()
+        await dismissal()
+        await relaunch()
+        preferences()
+        blockers()
+        gates()
+        await callbacks()
+        gathering()
+        readings()
+        departures()
+        await serial()
+        await searches()
+        await notices()
+    }
+
+    // 10:00 on a fixed day, in the phone's own time zone.
+    private static func morning(_ calendar: Calendar = .current) -> Date {
+        calendar.date(from: DateComponents(year: 2026, month: 12, day: 16, hour: 10))!
+    }
+
+    private static func lifetime() async {
+        let clock = Clock(morning())
+        let fake = FakeActivities()
+        let session = ShoppingSession(activities: fake, now: { clock.now })
+        var changes = 0
+        session.changed = { changes += 1 }
+
+        check(session.start(foreground: false) == .background, "started from the background")
+        check(fake.requests.isEmpty && !session.running, "requested from the background")
+
+        fake.enabled = false
+        check(session.start(foreground: true) == .activitiesOff, "started with Live Activities off")
+        check(session.failed && fake.requests.isEmpty, "Live Activities off didn't fail")
+
+        fake.enabled = true
+        fake.refuse = true
+        check(session.start(foreground: true) == .failed && session.failed, "a refused request didn't fail")
+
+        fake.refuse = false
+        check(session.start(foreground: true) == .started, "didn't start")
+        check(!session.failed && changes == 1, "start wasn't reported")
+        check(fake.requests.count == 1, "requested more than once")
+        check(fake.requests[0].1 == clock.now.addingTimeInterval(3600), "waiting isn't stale at the hour")
+        check(session.trip?.deadline == clock.now.addingTimeInterval(3600), "trip isn't an hour")
+
+        check(session.start(foreground: true) == .running, "a second tap started again")
+        check(fake.requests.count == 1, "a second tap requested again")
+
+        session.end()
+        await session.settled()
+        check(!session.running && fake.ended == ["trip-1"] && changes == 2, "end didn't end")
+        session.end()
+        await session.settled()
+        check(fake.ended == ["trip-1"], "ended twice")
+    }
+
+    private static func stops() async {
+        let clock = Clock(morning())
+        let fake = FakeActivities()
+        let session = ShoppingSession(activities: fake, now: { clock.now })
+
+        check(session.arriving(at: ["a"], on: clock.now) == nil, "arrived without a trip")
+        _ = session.start(foreground: true)
+        let started = clock.now
+        clock.advance(120)
+
+        check(session.arriving(at: ["a"], on: started.addingTimeInterval(-5)) == nil, "an arrival before the trip counted")
+        check(session.arriving(at: ["a"], on: clock.now.addingTimeInterval(300)) == nil, "an arrival from the future counted")
+        clock.advance(700)
+        check(session.arriving(at: ["a"], on: clock.now.addingTimeInterval(-601)) == nil, "a ten-minute-old arrival counted")
+
+        let arrival = clock.now.addingTimeInterval(-30)
+        guard let first = session.arriving(at: ["a"], on: arrival) else { return check(false, "a fresh arrival didn't count") }
+        check(await session.show(first), "a fresh arrival didn't show")
+        check(session.stop?.place == "a", "the stop isn't a")
+        check(fake.sent.last == .init(id: "trip-1", state: .arrived(1), stale: arrival.addingTimeInterval(600)), "the stop isn't stale ten minutes after arriving")
+
+        let count = fake.sent.count
+        check(session.arriving(at: ["a"], on: clock.now) == nil, "a repeat arrival counted")
+        check(session.arriving(at: ["b"], on: arrival.addingTimeInterval(-10)) == nil, "an older arrival counted")
+        await session.settled()
+        check(fake.sent.count == count, "a repeat or older arrival updated")
+
+        // A neighbor replaces the store shown, the old one cleared first.
+        guard let second = session.arriving(at: ["b"], on: clock.now) else { return check(false, "a neighbor didn't count") }
+        check(session.stop == nil, "the old stop stayed while deciding")
+        check(await session.show(second), "the neighbor didn't show")
+        check(fake.sent.suffix(2).map(\.state) == [.waiting, .arrived(2)], "the neighbor didn't replace the stop")
+
+        // An arrival overtaken before it shows is dropped.
+        clock.advance(10)
+        guard let stale = session.arriving(at: ["c"], on: clock.now) else { return check(false, "c didn't count") }
+        session.keep(["a", "b", "c"])
+        clock.advance(1)
+        guard let fresh = session.arriving(at: ["d"], on: clock.now) else { return check(false, "d didn't count") }
+        check(!(await session.show(stale)), "an overtaken arrival showed")
+        check(await session.show(fresh) && session.stop?.place == "d", "the later arrival didn't show")
+
+        // Exits: another place's, or one from before this visit, change nothing.
+        let shown = fake.sent.count
+        session.left("a", on: clock.now)
+        session.left("d", on: clock.now.addingTimeInterval(-60))
+        await session.settled()
+        check(session.stop?.place == "d" && fake.sent.count == shown, "an unrelated exit cleared the stop")
+        session.left("d", on: clock.now)
+        await session.settled()
+        check(session.stop == nil && fake.sent.last?.state == .waiting, "leaving didn't clear the stop")
+        check(fake.sent.last?.stale == session.trip?.deadline, "waiting isn't stale at the hour")
+
+        // An entry too old to show is let go before the others are timed.
+        clock.advance(5)
+        guard let fresher = session.arriving([("old", clock.now.addingTimeInterval(-601)), ("new", clock.now.addingTimeInterval(-2))]) else {
+            return check(false, "an old entry made a fresh one look old")
+        }
+        check(fresher.place == "new" && fresher.arrived == clock.now.addingTimeInterval(-2), "a fresh entry didn't keep its own time")
+        check(session.arriving([("old", clock.now.addingTimeInterval(-601))]) == nil, "an old entry counted")
+
+        // Several places at once: nothing shows until one stands out.
+        clock.advance(5)
+        guard let again = session.arriving(at: ["e"], on: clock.now) else { return check(false, "e didn't count") }
+        await session.show(again)
+        clock.advance(5)
+        check(session.arriving(at: ["f", "g"], on: clock.now) == nil, "two places at once showed one")
+        await session.settled()
+        check(session.stop == nil && fake.sent.last?.state == .waiting, "two places at once kept the old stop")
+
+        // A store removed, muted or replaced stops showing.
+        clock.advance(5)
+        guard let kept = session.arriving(at: ["h"], on: clock.now) else { return check(false, "h didn't count") }
+        await session.show(kept)
+        session.keep(["h", "i"])
+        check(session.stop?.place == "h", "keeping the place cleared it")
+        session.keep(["i"])
+        check(session.stop == nil, "a place no longer watched kept showing")
+    }
+
+    private static func clock() async {
+        let clock = Clock(morning())
+        let fake = FakeActivities()
+        let session = ShoppingSession(activities: fake, now: { clock.now })
+        _ = session.start(foreground: true)
+        let deadline = clock.now.addingTimeInterval(3600)
+
+        clock.advance(60)
+        guard let first = session.arriving(at: ["a"], on: clock.now) else { return check(false, "a didn't count") }
+        await session.show(first)
+        clock.advance(601)
+        check(session.reconcile(), "the trip ended with a stop past its time")
+        await session.settled()
+        check(session.stop == nil && fake.sent.last?.state == .waiting, "a stop past ten minutes kept showing")
+
+        // Near the hour the stop is stale when the trip ends.
+        clock.now = deadline.addingTimeInterval(-120)
+        guard let late = session.arriving(at: ["b"], on: clock.now) else { return check(false, "b didn't count") }
+        await session.show(late)
+        check(fake.sent.last?.stale == deadline, "a stop outlived the trip")
+
+        clock.now = deadline
+        check(!session.reconcile() && !session.running, "the trip outlived its hour")
+        await session.settled()
+        check(fake.ended == ["trip-1"], "the trip wasn't ended at the hour")
+        check(session.arriving(at: ["c"], on: clock.now) == nil, "an arrival after the hour counted")
+
+        // Near midnight a stop is stale at the day's end.
+        let calendar = Calendar.current
+        let night = calendar.date(from: DateComponents(year: 2026, month: 12, day: 16, hour: 23, minute: 55))!
+        let midnight = calendar.date(from: DateComponents(year: 2026, month: 12, day: 17))!
+        check(ShoppingAttributes(started: night).expiration(for: night) == midnight, "a stop outlived the day")
+
+        // An entry from before midnight, reported with one after it, is let
+        // go before the stores are counted.
+        let lateClock = Clock(night.addingTimeInterval(-25 * 60))
+        let lateTrip = ShoppingSession(activities: FakeActivities(), now: { lateClock.now })
+        _ = lateTrip.start(foreground: true)
+        lateClock.now = midnight.addingTimeInterval(180)
+        let crossed = lateTrip.arriving([("before", midnight.addingTimeInterval(-120)), ("after", midnight.addingTimeInterval(120))])
+        check(crossed?.place == "after" && crossed?.expires == midnight.addingTimeInterval(720), "an entry expired at midnight hid one after it")
+    }
+
+    private static func dismissal() async {
+        let clock = Clock(morning())
+        let fake = FakeActivities()
+        let session = ShoppingSession(activities: fake, now: { clock.now })
+        _ = session.start(foreground: true)
+        clock.advance(30)
+        fake.states["trip-1"] = .dismissed
+        check(session.arriving(at: ["a"], on: clock.now) == nil, "a dismissed trip took an arrival")
+        check(!session.running, "a dismissed trip kept running")
+        await session.settled()
+        check(fake.sent.isEmpty, "a dismissed trip was updated")
+        check(session.start(foreground: true) == .started && session.trip?.id == "trip-2", "a new start revived the old trip")
+
+        fake.enabled = false
+        check(!session.reconcile() && !session.running, "turning off Live Activities kept the trip")
+    }
+
+    private static func preferences() {
+        let name = "earnrate.shopping-checks.\(UUID().uuidString)"
+        guard let defaults = UserDefaults(suiteName: name) else { return check(false, "no defaults") }
+        defer { defaults.removePersistentDomain(forName: name) }
+        let current = NudgePreference(defaults: defaults)
+        var older = NudgePreference(defaults: defaults)
+        older.offered = false
+
+        check(current.delivery == .notification && !current.on, "a fresh install isn't Notification and off")
+        defaults.set(true, forKey: NudgePreference.onKey)
+        check(current.delivery == .notification && current.on, "an upgrade with nudges on didn't keep them")
+
+        current.save(on: true, delivery: .lockScreen)
+        check(current.delivery == .lockScreen && current.on, "Lock Screen didn't save")
+        check(!defaults.bool(forKey: NudgePreference.onKey), "Lock Screen left the banner switch on")
+        check(older.delivery == .notification && !older.on, "an app without Lock Screen would post banners")
+
+        current.save(on: false, delivery: .lockScreen)
+        check(current.delivery == .lockScreen && !current.on, "Lock Screen off didn't save")
+
+        current.save(on: true, delivery: .notification)
+        check(current.delivery == .notification && current.on, "switching back didn't turn banners on")
+        check(!defaults.bool(forKey: NudgePreference.lockOnKey), "switching back left Lock Screen on")
+
+        defaults.set("watch", forKey: NudgePreference.deliveryKey)
+        check(current.delivery == nil && !current.on, "an unknown choice didn't fail closed")
+        current.save(on: false, delivery: nil)
+        check(!defaults.bool(forKey: NudgePreference.onKey) && defaults.string(forKey: NudgePreference.deliveryKey) == "watch", "turning off overwrote a later app's choice")
+    }
+
+    private static func blockers() {
+        let ok = { (access: StoreNudges.Access, cards: Bool, mode: StoreNudges.Mode, watchable: Bool) in
+            StoreNudges.blocker(on: true, delivery: .lockScreen, access: access, hasCards: cards, mode: mode, watchable: watchable)
+        }
+        check(StoreNudges.blocker(on: true, delivery: .notification, access: .always, hasCards: true, mode: .auto, watchable: true) == .failed, "a trip started for Notification")
+        check(StoreNudges.blocker(on: false, delivery: .lockScreen, access: .always, hasCards: true, mode: .auto, watchable: true) == .failed, "a trip started with alerts off")
+        check(ok(.whileUsing, true, .auto, true) == .needsAlways, "a trip started without Always")
+        check(ok(.always, false, .auto, true) == .needsCards, "a trip started without cards")
+        check(ok(.always, true, .picked, false) == .needsStores, "a picked trip started without stores")
+        check(ok(.always, true, .auto, false) == nil, "an automatic trip needed picked stores")
+        check(ok(.always, true, .picked, true) == nil, "a ready trip was blocked")
+    }
+
+    // Between trips Lock Screen watches nothing; Notification is as before.
+    private static func gates() {
+        check(StoreNudges.monitors(on: true, delivery: .notification, trip: false), "Notification stopped watching")
+        check(!StoreNudges.monitors(on: false, delivery: .notification, trip: false), "watching while off")
+        check(!StoreNudges.monitors(on: true, delivery: .lockScreen, trip: false), "Lock Screen watched between trips")
+        check(StoreNudges.monitors(on: true, delivery: .lockScreen, trip: true), "Lock Screen didn't watch during a trip")
+        check(!StoreNudges.monitors(on: false, delivery: .lockScreen, trip: true), "a trip watched with alerts off")
+        check(!StoreNudges.monitors(on: true, delivery: nil, trip: true), "an unknown choice watched")
+    }
+
+    // A location callback that comes before ActivityKit says the trip is
+    // over finds it over, ends it and isn't taken.
+    private static func callbacks() async {
+        let clock = Clock(morning())
+        let fake = FakeActivities()
+        let session = ShoppingSession(activities: fake, now: { clock.now })
+        var changes = 0
+        session.changed = { changes += 1 }
+        let accepts = { StoreNudges.accepts(on: true, delivery: .lockScreen, session: session) }
+
+        check(!accepts(), "a callback between trips was taken")
+        check(StoreNudges.accepts(on: true, delivery: .notification, session: session), "Notification needed a trip")
+        _ = session.start(foreground: true)
+        check(accepts(), "a callback during the trip wasn't taken")
+
+        clock.advance(3600)
+        check(session.running, "the trip ended without a callback")
+        check(!accepts(), "a callback after the hour was taken")
+        await session.settled()
+        check(!session.running && fake.ended == ["trip-1"] && changes == 2, "a callback after the hour didn't end the trip")
+
+        _ = session.start(foreground: true)
+        fake.states["trip-2"] = .dismissed
+        check(!accepts() && !session.running, "a callback after a dismissal was taken")
+
+        // An exit is the first callback after the hour.
+        _ = session.start(foreground: true)
+        clock.advance(3600)
+        session.left("a", on: clock.now)
+        await session.settled()
+        check(!session.running && fake.ended.last == "trip-3", "an exit after the hour didn't end the trip")
+    }
+
+    private static func place(_ id: String) -> WatchedPlace {
+        WatchedPlace(id: id, name: id, query: id, kind: nil, latitude: 0, longitude: 0, muted: false)
+    }
+
+    // Circle entries gathered as one stop belong to the epoch they came in.
+    private static func gathering() {
+        let t = morning()
+        var gather = ArrivalGather(epoch: 1)
+        check(gather.enter(place("a"), on: t.addingTimeInterval(5), epoch: 1), "the first entry didn't start a gather")
+        check(!gather.enter(place("b"), on: t, epoch: 1), "a second entry started another gather")
+        let both = gather.take(epoch: 1)
+        check(both?.map(\.place.id) == ["a", "b"] && both?.map(\.date) == [t.addingTimeInterval(5), t], "a gather didn't keep each entry's time")
+        check(gather.take(epoch: 1) == nil, "a gather was taken twice")
+
+        check(gather.enter(place("c"), on: t, epoch: 1), "an entry after a take didn't start a gather")
+        check(gather.enter(place("d"), on: t, epoch: 2), "an entry after a change didn't start its own gather")
+        check(gather.take(epoch: 1) == nil, "an entry from before a change was taken")
+        check(gather.take(epoch: 2)?.map(\.place.id) == ["d"], "an entry after a change was lost")
+
+        // An exit in the gather's moment takes back its place's entry.
+        check(gather.enter(place("e"), on: t, epoch: 2), "e didn't start a gather")
+        _ = gather.enter(place("f"), on: t, epoch: 2)
+        gather.leave("e", on: t.addingTimeInterval(1), epoch: 2)
+        gather.leave("f", on: t.addingTimeInterval(-60), epoch: 2)
+        check(gather.take(epoch: 2)?.map(\.place.id) == ["f"], "an entry its exit followed was kept, or one from before it dropped")
+        gather.leave("g", on: t.addingTimeInterval(10), epoch: 2)
+        check(!gather.enter(place("g"), on: t.addingTimeInterval(5), epoch: 2), "an entry older than its exit started a gather")
+        check(gather.take(epoch: 2) == nil, "an entry older than its exit was kept")
+        check(gather.enter(place("g"), on: t.addingTimeInterval(20), epoch: 2), "an entry after the exit was dropped")
+        check(gather.take(epoch: 2)?.map(\.place.id) == ["g"], "a new visit after an exit was lost")
+
+        // The last entry taken back leaves nothing to show.
+        _ = gather.enter(place("h"), on: t, epoch: 2)
+        gather.leave("h", on: t, epoch: 2)
+        check(gather.take(epoch: 2) == nil, "an arrival already left was shown")
+
+        // A visit found after its store's circle was exited is let go.
+        gather.leave("v", on: t.addingTimeInterval(120), epoch: 2)
+        check(gather.left("v", since: t, epoch: 2), "a visit left by its circle during its search was shown")
+        check(gather.left("v", since: t.addingTimeInterval(120), epoch: 2), "a visit its circle left as it arrived was shown")
+        check(!gather.left("v", since: t.addingTimeInterval(180), epoch: 2), "an earlier circle exit dropped a new visit")
+        check(!gather.left("w", since: t, epoch: 2), "a visit with no circle exit was dropped")
+        check(!gather.left("v", since: t, epoch: 3), "an exit from before a change dropped a visit")
+    }
+
+    // Only a circle read inside and then outside was left.
+    private static func readings() {
+        var readings = CircleReadings()
+        readings.added("new", assuming: nil)
+        check(!readings.read("new", .unsatisfied), "a new circle's first outside reading counted as an exit")
+        check(!readings.read("new", .unknown), "an unknown reading counted as an exit")
+        check(!readings.read("new", .satisfied), "an entry counted as an exit")
+        check(readings.read("new", .unsatisfied), "leaving a circle read inside wasn't an exit")
+
+        readings.added("here", assuming: .satisfied)
+        check(readings.read("here", .unsatisfied), "leaving a circle assumed inside wasn't an exit")
+        check(readings.read("earlier", .unsatisfied), "leaving a circle from an earlier launch wasn't an exit")
+
+        readings.added("gone", assuming: nil)
+        readings.removed("gone")
+        readings.added("gone", assuming: .satisfied)
+        check(readings.read("gone", .unsatisfied), "a circle added again kept its old reading")
+    }
+
+    // A visit left while its Maps search ran isn't shown.
+    private static func departures() {
+        let t = morning()
+        check(!StoreNudges.left(nil, since: t), "a visit with no departure was dropped")
+        check(StoreNudges.left(t.addingTimeInterval(300), since: t), "a visit left during its search was shown")
+        check(StoreNudges.left(t, since: t), "a visit left as it arrived was shown")
+        check(!StoreNudges.left(t.addingTimeInterval(-60), since: t), "an earlier visit's departure dropped a new one")
+    }
+
+    // Circle changes: one begun while watching that's still waiting when
+    // watching stops is applied before the stop, never after it.
+    private static func serial() async {
+        final class Circles {
+            var watching = true
+            var applied: [Bool] = []
+        }
+        let serial = Serial()
+        let circles = Circles()
+        let (read, reading) = AsyncStream<Void>.makeStream()
+        let (queued, queuing) = AsyncStream<Void>.makeStream()
+        let first = Task {
+            await serial.run {
+                let wanted = circles.watching
+                reading.yield()
+                for await _ in queued { break }
+                circles.applied.append(wanted)
+            }
+        }
+        for await _ in read { break }
+        circles.watching = false
+        // Both on the main actor: the first resumes only once this has
+        // queued the second.
+        let second = Task {
+            queuing.yield()
+            await serial.run { circles.applied.append(circles.watching) }
+        }
+        await first.value
+        await second.value
+        check(circles.applied == [true, false], "an older circle change was applied after a newer one")
+    }
+
+    // A trip that ends during one Maps search starts no more.
+    private static func searches() async {
+        var going = true
+        var started: [Int] = []
+        let stopped = await StoreNudges.search([1, 2, 3], while: { going }) { request in
+            started.append(request)
+            going = false
+            return []
+        }
+        check(stopped == nil && started == [1], "searches went on after the trip ended")
+
+        started = []
+        let all = await StoreNudges.search([1, 2], while: { true }) { request in
+            started.append(request)
+            if request == 1 { throw MKError(.placemarkNotFound) }
+            return []
+        }
+        check(all?.isEmpty == true && started == [1, 2], "searches during a trip didn't all run")
+    }
+
+    // A notice the limit lets through goes only once it's posted, and a
+    // last look that finds it no longer wanted posts nothing. Not through
+    // the saved log: the app's own launch notices can write it meanwhile.
+    private static func notices() async {
+        var posts = 0
+        let refused = await Notices.settle(.now, still: { true }, submit: {
+            posts += 1
+            return false
+        })
+        check(refused == .drop && posts == 1, "a notice that didn't post was counted")
+
+        let gone = await Notices.settle(.now, still: { false }, submit: {
+            posts += 1
+            return true
+        })
+        check(gone == .drop && posts == 1, "a notice no longer wanted at its last look was posted")
+
+        let full = await Notices.settle(.drop, still: { true }, submit: {
+            posts += 1
+            return true
+        })
+        check(full == .drop && posts == 1, "a notice past the limit was posted")
+
+        let sent = await Notices.settle(.now, still: { true }, submit: {
+            posts += 1
+            return true
+        })
+        check(sent == .now && posts == 2, "a notice with room didn't post")
+    }
+
+    private static func relaunch() async {
+        let clock = Clock(morning())
+        let fake = FakeActivities()
+        let before = ShoppingSession(activities: fake, now: { clock.now })
+        _ = before.start(foreground: true)
+
+        let after = ShoppingSession(activities: fake, now: { clock.now })
+        after.launch()
+        await after.settled()
+        check(fake.ended == ["trip-1"] && !after.running, "a trip from before the relaunch survived")
+        check(after.arriving(at: ["a"], on: clock.now) == nil, "a relaunch took an arrival without a new start")
+    }
+}
+#endif

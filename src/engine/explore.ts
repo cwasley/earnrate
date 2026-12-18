@@ -79,7 +79,9 @@ import {
   TRAVEL_SITES_ASSUMPTION,
   unknownStoreExploreWarning,
   placeAssumption,
+  TERRITORY_FEES,
 } from './text.ts'
+import { isUsTerritory } from './countries.ts'
 import type {
   Channel,
   ExcludedCard,
@@ -1146,6 +1148,7 @@ function exploreAssumptions(
   if (place !== null) assumptions.push(place)
   assumptions.push(...bookedThroughAssumptions(catalog, merchant))
   if (isForeign(purchase)) assumptions.push(FOREIGN_ASSUMPTION)
+  if (isUsTerritory(purchase.country)) assumptions.push(TERRITORY_FEES)
   if (ranked.slice(0, SHOWN).some((e) => e.through !== undefined))
     assumptions.push(TRAVEL_SITES_ASSUMPTION)
   if (purchase.payment) assumptions.push(paidText(purchase.payment))

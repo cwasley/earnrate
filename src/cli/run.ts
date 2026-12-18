@@ -18,8 +18,10 @@ import {
   unreadableWalletText,
   walletPath,
 } from '../data/load.ts'
+import { costcoTravelLines } from '../engine/costco-travel.ts'
 import { ALL_PERSONAL_CARDS, exploreCards } from '../engine/explore.ts'
 import { effectiveMemberships } from '../engine/memberships.ts'
+import { findPort, PORT_TEXT } from '../engine/ports.ts'
 import {
   profileText,
   savedValueIds,
@@ -60,6 +62,7 @@ import { runTodo } from './todo.ts'
 import { runBest, runSimulate } from './explore.ts'
 import { runImport } from './import.ts'
 import { runOffers } from './offers.ts'
+import { runPorts } from './ports.ts'
 import { runWalletCommand, WALLET_HELP } from './wallet.ts'
 
 export type Io = {
@@ -102,6 +105,7 @@ Other commands:
   ${CLI_NAME} missed                               Stores earnrate didn't recognize, kept on this computer.
   ${CLI_NAME} import <statement.csv> --card <id>   Replay a statement against your wallet.
   ${CLI_NAME} offers [--cash | --points]           Rank welcome offers on cards you don't have.
+  ${CLI_NAME} ports <port> [<port> ...]            A cruise's ports: currency and card for each.
   ${CLI_NAME} mcp                                  Run the MCP server over stdio, for AI assistants.
   Add --help to any command for its options.
 
@@ -115,6 +119,8 @@ Options:
   --date <YYYY-MM-DD>    Purchase date. Default: today.
   --country <code>       Where you're paying. Abroad, cards rank after their
                          foreign transaction fees. Default: US.
+  --port <name>          A cruise port you're paying in, in place of
+                         --country: --port cozumel.
   ${PAYING_HELP}
   --cards <ids>          Answer for these cards instead of your wallet, comma
                          separated: --cards amex-gold,chase-prime-visa.
@@ -280,6 +286,7 @@ export async function readWallet(file: string, io: Io): Promise<Wallet | null> {
 export async function run(argv: string[], io: Io): Promise<number> {
   if (argv[0] === 'import') return runImport(argv.slice(1), io)
   if (argv[0] === 'offers') return runOffers(argv.slice(1), io)
+  if (argv[0] === 'ports') return runPorts(argv.slice(1), io)
   if (argv[0] === 'best') return runBest(argv.slice(1), io)
   if (argv[0] === 'cheatsheet') return runCheatSheet(argv.slice(1), io)
   if (argv[0] === 'todo') return runTodo(argv.slice(1), io)
@@ -316,15 +323,41 @@ export async function runStore(argv: string[], io: Io): Promise<number> {
   const llmOn = options.llm ?? llmEnabled(io.env)
 
   const catalog = await loadCatalog()
+  let country = options.country
+  let onAccount: { port: string; note: string } | null = null
+  let maybeOnAccount = false
+  if (options.port !== null) {
+    const port = findPort(catalog, options.port)
+    if (port === null) {
+      io.stderr(
+        `"${options.port}" isn't a port earnrate knows. Find one with ${CLI_NAME} ports --search <name>.\n`,
+      )
+      return USAGE_ERROR
+    }
+    country = port.country
+    if (port.paid_on === 'cruise-account')
+      onAccount = { port: port.id, note: PORT_TEXT.onAccount(port.name) }
+    maybeOnAccount = port.paid_on === 'maybe-cruise-account'
+  }
   const loaded = await cardsToUse(catalog, walletPath(io.env), io, options)
   if (loaded === null) return RUNTIME_ERROR
+  // The cruise line settles the account on a card later, on terms earnrate
+  // doesn't have: no card is ranked for the stop itself.
+  if (onAccount !== null) {
+    io.stdout(
+      options.json
+        ? `${JSON.stringify({ ...onAccount, paidOn: 'cruise-account' }, null, 2)}\n`
+        : `${onAccount.note}\n`,
+    )
+    return 0
+  }
   const numbered = namedWithNumber(catalog, options.typed)
   const purchase: Purchase = {
     merchant: numbered ? options.typed : options.merchant,
     amount: numbered ? null : options.amount,
     channel: options.channel,
     date: options.date ?? io.today,
-    country: options.country,
+    country,
     payment: options.payment,
   }
 
@@ -343,7 +376,8 @@ export async function runStore(argv: string[], io: Io): Promise<number> {
     options.category,
     catalog,
   )
-  const notices: string[] = []
+  const portNote = maybeOnAccount ? { note: PORT_TEXT.maybeCruiseAccount } : {}
+  const notices: string[] = maybeOnAccount ? [PORT_TEXT.maybeCruiseAccount] : []
   if (llmOn && merchant.source === 'none') {
     const opened = await openLlmSession({
       env: io.env,
@@ -401,12 +435,19 @@ export async function runStore(argv: string[], io: Io): Promise<number> {
       },
       merchant,
     )
+    const costco = costcoTravelLines(
+      catalog,
+      merchant.merchantId,
+      options.members.length > 0 ? options.members : saved.memberships,
+    )
     if (options.json) {
-      io.stdout(`${JSON.stringify(explored, null, 2)}\n`)
+      io.stdout(
+        `${JSON.stringify({ ...explored, ...(costco ? { costcoTravel: costco } : {}), ...portNote }, null, 2)}\n`,
+      )
     } else {
       const hint = noteOnly(explored) ? '' : `\n${NO_WALLET_HINT}\n`
       io.stdout(
-        `${formatExploration({ ...explored, assumptions: withCountryOption(explored.assumptions) }, catalog, options.all)}${hint}`,
+        `${formatExploration({ ...explored, assumptions: withCountryOption(explored.assumptions) }, catalog, options.all)}${costcoText(costco)}${hint}`,
       )
     }
     for (const n of notices) io.stderr(`${n}\n`)
@@ -415,18 +456,36 @@ export async function runStore(argv: string[], io: Io): Promise<number> {
   const wallet = options.valuation
     ? withValuationProfile(loaded, options.valuation)
     : loaded
-  const rec = recommend(catalog, wallet, purchase, merchant, {
+  const answer = recommend(catalog, wallet, purchase, merchant, {
     today: io.today,
     savedValues: savedValueIds(loaded.valuations, options.valuation),
     travelSites: true,
   })
+  const rec =
+    maybeOnAccount && answer.decision?.confidence === 'high'
+      ? {
+          ...answer,
+          decision: { ...answer.decision, confidence: 'medium' as const },
+        }
+      : answer
 
+  const costco = costcoTravelLines(
+    catalog,
+    merchant.merchantId,
+    effectiveMemberships(
+      catalog,
+      options.members.length > 0 ? options.members : wallet.memberships,
+      wallet.cards.map((c) => c.id),
+    ),
+  )
   if (options.json) {
-    io.stdout(`${JSON.stringify(rec, null, 2)}\n`)
+    io.stdout(
+      `${JSON.stringify({ ...rec, ...(costco ? { costcoTravel: costco } : {}), ...portNote }, null, 2)}\n`,
+    )
     for (const n of notices) io.stderr(`${n}\n`)
   } else {
     io.stdout(
-      formatRecommendation(
+      `${formatRecommendation(
         { ...rec, assumptions: withCountryOption(rec.assumptions) },
         purchase,
         catalog,
@@ -435,8 +494,11 @@ export async function runStore(argv: string[], io: Io): Promise<number> {
           style: io.style ?? plain,
           notices,
         },
-      ),
+      )}${costcoText(costco)}`,
     )
   }
   return 0
 }
+
+const costcoText = (lines: ReturnType<typeof costcoTravelLines>) =>
+  lines === null ? '' : `\n${lines.reward}\n${lines.shopCard}\n`

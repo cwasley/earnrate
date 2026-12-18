@@ -610,6 +610,9 @@ export const OfferComparisonSchema = z.object({
       dollars: z.number().nullable(),
       spend: z.number(),
       months: z.number(),
+      // The window in days when the bank states it that way ("within the
+      // first 90 days"): say it rather than months.
+      days: z.number().nullable(),
       validTo: z.string().nullable(),
       varies: z.boolean(), // the amount is the most the bank shows
       note: z.string().nullable(),

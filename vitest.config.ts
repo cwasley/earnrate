@@ -30,6 +30,7 @@ export default defineConfig({
   test: {
     ...(maxWorkers === undefined ? {} : { maxWorkers }),
     include: ['src/**/*.test.ts', 'tests/**/*.test.ts'],
+    globalSetup: ['tests/catalog-setup.ts'],
     setupFiles: ['tests/catalog-cache.ts'],
     // No checks/sources.json, whatever this checkout holds: a test that wants
     // one names its own fixture.

@@ -303,6 +303,7 @@ import {
   offerOrder,
   offerShortTerms,
   offerTerms,
+  withOfferDays,
   type OfferSummary,
 } from '../../src/engine/offers.ts'
 import {
@@ -5644,7 +5645,7 @@ export function cardPage(request: {
   const offer =
     o && inEffect(o, today)
       ? {
-          terms: `${offerTerms(o, currencyName(c, card.currency))}${o.valid_to ? `, through ${shortDate(o.valid_to)}` : ''}.`,
+          terms: `${offerTerms(withOfferDays(c, card.id, o), currencyName(c, card.currency))}${o.valid_to ? `, through ${shortDate(o.valid_to)}` : ''}.`,
           asOf: offerSeenLine(card),
           again: repeatRuleText(c, card),
           note: o.note ?? null,
@@ -6245,7 +6246,7 @@ export function compareCards(request: {
     return {
       card: cardRow(card.id, held),
       terms: live
-        ? `${offerTerms(live, currencyName(c, card.currency))}${live.valid_to ? `, through ${shortDate(live.valid_to)}` : ''}.`
+        ? `${offerTerms(withOfferDays(c, card.id, live), currencyName(c, card.currency))}${live.valid_to ? `, through ${shortDate(live.valid_to)}` : ''}.`
         : "No public welcome offer on its bank's page.",
       asOf: live ? offerSeenLine(card) : null,
       firstYear:
@@ -12825,8 +12826,9 @@ export function catalogInfo(): { version: string; format: number } {
 }
 
 // A downloaded file never has data/perks.yaml's, data/protections.yaml's,
-// data/travel-sites.yaml's, data/tax-payments.yaml's, data/bill-prices.yaml's
-// or data/country-currencies.yaml's facts. A named bundle wins over a
+// data/travel-sites.yaml's, data/tax-payments.yaml's, data/bill-prices.yaml's,
+// data/country-currencies.yaml's, data/ports.yaml's or
+// data/costco-travel.yaml's facts. A named bundle wins over a
 // stored copy, which wins over the loaded data.
 function withBundleFacts(next: Catalog, bundle?: string): Catalog {
   const from =
@@ -12843,6 +12845,9 @@ function withBundleFacts(next: Catalog, bundle?: string): Catalog {
     from?.countryCurrencies ??
     next.countryCurrencies ??
     catalog?.countryCurrencies
+  const ports = from?.ports ?? next.ports ?? catalog?.ports
+  const costcoTravel =
+    from?.costcoTravel ?? next.costcoTravel ?? catalog?.costcoTravel
   return {
     ...next,
     ...(perks === undefined ? {} : { perks }),
@@ -12851,6 +12856,8 @@ function withBundleFacts(next: Catalog, bundle?: string): Catalog {
     ...(taxPayments === undefined ? {} : { taxPayments }),
     ...(billPrices === undefined ? {} : { billPrices }),
     ...(countryCurrencies === undefined ? {} : { countryCurrencies }),
+    ...(ports === undefined ? {} : { ports }),
+    ...(costcoTravel === undefined ? {} : { costcoTravel }),
   }
 }
 
