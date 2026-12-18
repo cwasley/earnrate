@@ -68,9 +68,13 @@ import WidgetKit
         }
     }
 
-    // Before a tap opens a row: the system may have kept an old frame.
+    // Before a tap opens a row: the system may have kept an old frame. A tap
+    // that finds the picks or Here expired refreshes, as the boundary task
+    // it cancels would have.
     func recheck() -> WatchScreen? {
+        let shown = status
         show()
+        if status != shown { refresh() }
         guard case .screen(let screen) = status else { return nil }
         return screen
     }

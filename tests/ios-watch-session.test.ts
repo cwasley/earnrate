@@ -509,6 +509,13 @@ await settle()
 steps += ["\\(receiver.nearby)", "\\(receiver.status == .syncing || receiver.status == .ask ? "message" : "screen")"]
 line("reach", steps)
 
+let away = TimeZone(identifier: TimeZone.current.identifier == "Asia/Tokyo" ? "Europe/Paris" : "Asia/Tokyo")!
+_ = try SnapshotStore.shared()!.accept(link.snapshot(today, catalog: "fixture", generation: link.generation, now: .now, zone: away)!.data)
+let asked = watch.contexts.count
+let tapped = receiver.recheck()?.message.map { $0.text } ?? "picks"
+await settle()
+line("tap", [tapped, "\\(watch.contexts.count > asked)"])
+
 try Data("{".utf8).write(to: pairing.file)
 receiver.refresh()
 await settle()
@@ -613,6 +620,9 @@ test.skipIf(!swiftc)(
         'wake|picks|true|picks',
         // Out of iPhone's reach, the cached picks stay on screen.
         'reach|true|false|screen',
+        // A tap that finds the picks expired before the boundary task's turn
+        // asks for new ones.
+        'tap|Open earnrate on iPhone|true',
         // A Watch that lost its pairing file shows no picks, even with a
         // current snapshot left.
         'unpaired|open-phone|ask',
