@@ -1,6 +1,11 @@
 import { format } from 'prettier'
 import { expect, onTestFinished, test } from 'vitest'
-import { answer, useCatalog, watch } from '../ios/engine/entry.ts'
+import {
+  answer,
+  recordPurchase,
+  useCatalog,
+  watch,
+} from '../ios/engine/entry.ts'
 import {
   WATCH_HERE_MS,
   WATCH_HERE_UNSURE,
@@ -312,6 +317,24 @@ test('a rental counter ranks without a credit for bookings made online', () => {
       answer({ query: 'Avis', wallet, today: TODAY, whole: true }).pick?.cardId,
     ).toBe('citi-double-cash')
   }
+})
+
+test('a purchase at a rental counter never uses a credit for bookings made online', () => {
+  const wallet = { cards: [{ id: 'citi-aadvantage-executive' }] }
+  const used = (whole: boolean) => {
+    const done = recordPurchase({
+      wallet,
+      cardId: 'citi-aadvantage-executive',
+      query: 'Avis',
+      amount: 80,
+      today: TODAY,
+      whole,
+    })
+    if (!done.ok) throw new Error(done.error)
+    return done.wallet?.cards[0]?.credit_usage?.['avis-budget']
+  }
+  expect(used(true)).toBeUndefined()
+  expect(used(false)).toMatchObject({ used: 80 })
 })
 
 test('a row with no pick keeps its reason on the Watch', () => {

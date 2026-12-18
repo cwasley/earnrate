@@ -2754,7 +2754,13 @@ function recordInto(request: {
     { country: countryOf(request.abroad) },
     merchant,
   )
-  const booked = bookPurchase(c, wallet, purchase, merchant, country)
+  const booked = bookPurchase(
+    request.whole === true ? inPersonCatalog(c) : c,
+    wallet,
+    purchase,
+    merchant,
+    country,
+  )
   const { paying, mark } = subscriptionCredit(
     c,
     wallet,
