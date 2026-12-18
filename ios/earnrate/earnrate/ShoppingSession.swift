@@ -68,6 +68,20 @@ final class SystemShoppingActivities: ShoppingActivities {
             }
         }
     }
+
+    #if DEBUG
+    // `-EarnrateShoppingDemo waiting|credit|cap|rate|expired|over`: a trip's
+    // Live Activity showing that fixture, for the system's own layouts on
+    // the Lock Screen, in the Island and on a paired Watch. No session,
+    // location, table or nudge log: the next launch ends it, as it ends
+    // any trip it didn't start. A hidden view is the system's to show.
+    static func demo(_ name: String, now: Date = .now) {
+        guard let fixture = ShoppingFixture(rawValue: name), fixture != .hidden else { return }
+        let attributes = ShoppingAttributes(started: now)
+        let stale = fixture.stale ? now.addingTimeInterval(5) : attributes.deadline
+        _ = try? Trip.request(attributes: attributes, content: ActivityContent(state: fixture.state, staleDate: stale), pushType: nil)
+    }
+    #endif
 }
 
 // The one owner of the shopping trip: started by a tap in the app, for an
@@ -90,7 +104,7 @@ final class SystemShoppingActivities: ShoppingActivities {
         let place: String
         let arrived: Date
         let expires: Date
-        var row: ShoppingRow? = nil // the pick it shows
+        let row: ShoppingRow // the pick it shows
     }
 
     // An arrival accepted and not yet shown. Anything that changes the trip
@@ -131,7 +145,6 @@ final class SystemShoppingActivities: ShoppingActivities {
 
     @ObservationIgnored let activities: ShoppingActivities
     @ObservationIgnored private let now: () -> Date
-    @ObservationIgnored private var sequence = 0
     @ObservationIgnored private var latest: Date?
     @ObservationIgnored private var sending: Task<Void, Never>?
     // The trip's picks, made from the unlocked wallet; in memory only.
@@ -167,7 +180,6 @@ final class SystemShoppingActivities: ShoppingActivities {
             trip = Trip(id: id, started: attributes.started)
             stop = nil
             latest = nil
-            sequence = 0
             failed = false
             generation += 1
             tripGeneration += 1
@@ -283,18 +295,17 @@ final class SystemShoppingActivities: ShoppingActivities {
     // and only then, the stop counts in the nudge log, even if it's left
     // right after. `still` is the caller's own check (the place still
     // watched, not muted), made again as the update goes, behind any sent
-    // before it.
+    // before it. A stop shows only with its pick: nothing else reaches the
+    // Lock Screen.
     @discardableResult
-    func show(_ pending: Pending, row: ShoppingRow? = nil, still: @escaping () -> Bool = { true }) async -> Bool {
+    func show(_ pending: Pending, row: ShoppingRow, still: @escaping () -> Bool = { true }) async -> Bool {
         guard reconcile(), let trip, stands(pending, on: trip.id) else { return false }
-        sequence += 1
-        let marker = sequence
         let shown = Stop(place: pending.place, arrived: pending.arrived, expires: pending.expires, row: row)
         stop = shown
         var sent = false
         send { [weak self] activities in
             guard let self, self.stands(pending, on: trip.id), self.stop == shown, still() else { return }
-            sent = await activities.update(trip.id, .arrived(marker), stale: pending.expires)
+            sent = await activities.update(trip.id, .arrived(row.shown), stale: pending.expires)
         }
         await settled()
         if !sent, stop == shown { stop = nil }
@@ -443,7 +454,7 @@ enum ShoppingCopy {
     static let lockVisible = "Anyone who sees your Lock Screen sees the card."
     static let start = "Start shopping for 1 hour"
     static let end = "End shopping"
-    static let waiting = "Watching for stores"
+    static let waiting = ShoppingWords.waiting
     static let notStarted = "Your trip didn’t start."
     static let tryAgain = "Try again"
     static let needsAlways = "Allow location Always for earnrate in Settings."
@@ -455,6 +466,6 @@ enum ShoppingCopy {
     static let openSettings = "Open Settings"
 
     static func until(_ deadline: Date) -> String {
-        "Shopping until \(deadline.formatted(date: .omitted, time: .shortened))"
+        ShoppingWords.until(deadline)
     }
 }

@@ -962,15 +962,16 @@ nonisolated struct NudgeWatchRows: Decodable {
     // pick made before the day, zone, country or card data changed isn't sent.
     private func live(_ batch: [ArrivalGather.Entry], epoch begun: Int) async {
         let session = ShoppingSession.shared
+        // Before the table's rebuild, which a visit's wake can be cut short in.
+        let time = BackgroundTime("store stop")
+        defer { time.end() }
         await prepareTableIfWanted()
         let basis = Self.tableBasis()
-        guard epoch == begun else { return }
+        guard epoch == begun, !time.expired else { return }
         let current = batch.filter { entry in places.contains { $0.id == entry.place.id && !$0.muted } }
         guard stateRead, let pending = session.arriving(current.map { ($0.place.id, $0.date) }),
               let place = places.first(where: { $0.id == pending.place })
         else { return }
-        let task = UIApplication.shared.beginBackgroundTask(withName: "store stop")
-        defer { UIApplication.shared.endBackgroundTask(task) }
         let day = Day.text(.now)
         let row = await tripRow(for: place, on: day)
         var fields: [String: Any] = [
@@ -995,7 +996,7 @@ nonisolated struct NudgeWatchRows: Decodable {
         let still = { self.epoch == begun && self.on && self.delivery == .lockScreen && WatchedPlace.pickable(place.id, in: self.places) }
         let reach = visitReach
         let stands = {
-            still() && basis == Self.tableBasis()
+            still() && !time.expired && basis == Self.tableBasis()
                 && !self.gather.left(place.id, since: pending.arrived, epoch: begun, departed: self.departures.last(near: place.location, within: reach))
         }
         guard let data = try? await AppModel.shared.raw("nudgeStop", fields, wallet: false), stands(),
@@ -1232,6 +1233,27 @@ nonisolated struct NudgeWatchRows: Decodable {
         case .denied, .restricted: .denied
         default: .unasked
         }
+    }
+}
+
+// Background time given back once, by its owner or when iOS takes it
+// back: time not given back by then gets the app ended. Work that finds
+// it expired stops.
+final class BackgroundTime {
+    private var task = UIBackgroundTaskIdentifier.invalid
+    private(set) var expired = false
+
+    init(_ name: String) {
+        task = UIApplication.shared.beginBackgroundTask(withName: name) { [weak self] in
+            self?.expired = true
+            self?.end()
+        }
+    }
+
+    func end() {
+        guard task != .invalid else { return }
+        UIApplication.shared.endBackgroundTask(task)
+        task = .invalid
     }
 }
 

@@ -76,8 +76,8 @@ describe('the trip table is made at the start and dropped on every change', () =
       /ShoppingTable\(data, generation: generation, basis: basis\)[\s\S]*session\.use\(table\)/,
     )
     const app = await swift('earnrate/AppModel.swift')
-    expect(app).toMatch(
-      /var writesWaiting: Bool \{ \(try\? purchases\.waiting\(\)\.isEmpty\) != true \}/,
+    expect(app).toContain(
+      'var writesWaiting: Bool { (try? purchases.waiting().isEmpty) != true',
     )
   })
 
@@ -132,7 +132,7 @@ describe('the trip table is made at the start and dropped on every change', () =
       /await session\.show\(pending, row: shown, still: stands\)/,
     )
     expect(live).toMatch(
-      /let stands = \{\s*still\(\) && basis == Self\.tableBasis\(\)\s*&& !self\.gather\.left\(place\.id, since: pending\.arrived, epoch: begun, departed: self\.departures\.last\(near: place\.location, within: reach\)\)/,
+      /let stands = \{\s*still\(\) && !time\.expired && basis == Self\.tableBasis\(\)\s*&& !self\.gather\.left\(place\.id, since: pending\.arrived, epoch: begun, departed: self\.departures\.last\(near: place\.location, within: reach\)\)/,
     )
     expect(nudges).not.toMatch(/\bdeparted = max\(/)
   })
@@ -153,6 +153,70 @@ describe('the trip table is made at the start and dropped on every change', () =
     expect(stands).toMatch(/basis == Self\.tableBasis\(\)/)
     expect(live).toMatch(
       /await session\.show\(pending, row: shown, still: stands\)/,
+    )
+  })
+
+  test('a wallet write that lands drops the picks even if its journal never finishes', async () => {
+    const commit = await swift('earnrate/PurchaseCommit.swift')
+    const write = body(commit, 'private func writeWallet(')
+    const landed = write.indexOf('defer { landed() }')
+    expect(landed).toBeGreaterThan(-1)
+    expect(landed).toBeLessThan(write.indexOf('try wallet.save(next)'))
+    expect(landed).toBeGreaterThan(write.indexOf('try write(.wallet)'))
+    const save = body(commit, 'private func save(_ draft: Draft')
+    expect(save.indexOf('try writeWallet(')).toBeLessThan(
+      save.indexOf('try finish(journal'),
+    )
+    expect(commit).toMatch(
+      /var committing: Bool \{ FileManager\.default\.fileExists\(atPath: files\.url\(\.journal\)\.path\) \}/,
+    )
+    const app = await swift('earnrate/AppModel.swift')
+    expect(app).toMatch(
+      /landed: \{ ShoppingSession\.shared\.invalidateTable\(\) \}\n {4}\)/,
+    )
+    expect(app).toMatch(
+      /var writesWaiting: Bool \{ \(try\? purchases\.waiting\(\)\.isEmpty\) != true \|\| purchases\.committing \}/,
+    )
+  })
+
+  test('Abroad mode turning on or off retires a store shown before the rebuild', async () => {
+    const abroad = await swift('earnrate/Abroad.swift')
+    for (const head of [
+      'func saw(region',
+      'func set(_ next',
+      'func followTrip(',
+    ]) {
+      expect(body(abroad, head)).toContain('AppModel.shared.updateNudges()')
+    }
+    const app = await swift('earnrate/AppModel.swift')
+    for (const head of ['func updateNudges()', 'func workOutNudgesNow()']) {
+      const update = body(app, head)
+      const refresh = update.indexOf(
+        'ShoppingSession.shared.refresh(basis: StoreNudges.tableBasis())',
+      )
+      expect(refresh, head).toBeGreaterThan(-1)
+      expect(refresh, head).toBeLessThan(update.indexOf('nudging?.cancel()'))
+    }
+  })
+
+  test('a visit takes its background time before the table is made again', async () => {
+    const nudges = await swift('earnrate/StoreNudges.swift')
+    const live = body(nudges, 'private func live(')
+    const task = live.indexOf('let time = BackgroundTime("store stop")')
+    expect(task).toBeGreaterThan(-1)
+    expect(task).toBeLessThan(live.indexOf('await prepareTableIfWanted()'))
+    expect(live).toContain('defer { time.end() }')
+    expect(live).not.toContain('beginBackgroundTask')
+    expect(live).toMatch(
+      /await prepareTableIfWanted\(\)\s*let basis = Self\.tableBasis\(\)\s*guard epoch == begun, !time\.expired else \{ return \}/,
+    )
+    const stands = live.slice(
+      live.indexOf('let stands = {'),
+      live.indexOf('guard let data'),
+    )
+    expect(stands).toContain('!time.expired')
+    expect(nudges).toMatch(
+      /func stopped\(at location: CLLocation[\s\S]*?await self\.arrived\(at: near/,
     )
   })
 
@@ -258,6 +322,32 @@ class Fake: ShoppingActivities {
 final class SystemShoppingActivities: Fake {}
 `
 
+// UIKit's background time, which the harness gives back or takes back.
+const UIKIT = `import Foundation
+
+struct UIBackgroundTaskIdentifier: Equatable {
+    let rawValue: Int
+    static let invalid = UIBackgroundTaskIdentifier(rawValue: 0)
+}
+
+final class UIApplication {
+    static let shared = UIApplication()
+    var ended: [Int] = []
+    private var handlers: [Int: @MainActor () -> Void] = [:]
+    private var count = 0
+    func beginBackgroundTask(withName name: String?, expirationHandler: (@MainActor () -> Void)?) -> UIBackgroundTaskIdentifier {
+        count += 1
+        handlers[count] = expirationHandler
+        return UIBackgroundTaskIdentifier(rawValue: count)
+    }
+    func endBackgroundTask(_ task: UIBackgroundTaskIdentifier) {
+        ended.append(task.rawValue)
+        handlers[task.rawValue] = nil
+    }
+    func expire(_ id: Int) { handlers[id]?() }
+}
+`
+
 const HARNESS = `import CoreLocation
 import Foundation
 
@@ -275,6 +365,10 @@ func table(_ generation: Int, basis: String = "") -> ShoppingTable {
     """.utf8), generation: generation, basis: basis)!
 }
 
+let pick = try! JSONDecoder().decode(ShoppingRow.self, from: Data("""
+{"store":"Costco","name":"Card","art":{"color":"#000000","chip":"#ffffff","light":false},"line":"2% cash back","limit":null,"keys":{"day":"\\(day)","merchantId":"costco","cardId":"card","ruleId":null,"creditId":null,"capId":null,"period":null,"until":null}}
+""".utf8))
+
 // Invalidation
 let fake = Fake()
 let session = ShoppingSession(activities: fake, now: { clock.now })
@@ -291,7 +385,7 @@ clock.advance(30)
 let before = session.arriving(at: ["a"], on: clock.now)!
 session.invalidateTable()
 let count = fake.sent.count
-line("arrival from before a change shown", await session.show(before, row: session.row(place: "a", on: day)))
+line("arrival from before a change shown", await session.show(before, row: session.row(place: "a", on: day) ?? pick))
 line("arrival from before a change sent", fake.sent.count != count)
 session.use(table(session.tableGeneration))
 session.forget(places: ["a"])
@@ -300,7 +394,7 @@ line("renamed place's store kept", session.row(store: "costco", on: day) != nil)
 session.use(table(session.tableGeneration))
 clock.advance(30)
 let up = session.arriving(at: ["a"], on: clock.now)!
-_ = await session.show(up, row: session.row(place: "a", on: day))
+_ = await session.show(up, row: session.row(place: "a", on: day) ?? pick)
 session.invalidateTable()
 await session.settled()
 line("invalidated stop kept", session.stop != nil)
@@ -310,12 +404,25 @@ line("invalidated place decided again", session.arriving(at: ["a"], on: clock.no
 session.end()
 line("table outlived the trip", session.row(store: "costco", on: day) != nil)
 
+// Abroad mode or the day changed while a store shows: it goes back to
+// waiting at once.
+_ = session.start(foreground: true)
+session.use(table(session.tableGeneration, basis: "home"))
+clock.advance(30)
+let abroad = session.arriving(at: ["a"], on: clock.now)!
+_ = await session.show(abroad, row: session.row(place: "a", on: day)!)
+line("other basis took", session.refresh(basis: "abroad"))
+await session.settled()
+line("other basis kept the stop", session.stop != nil)
+line("other basis back to waiting", fake.sent.last == "waiting")
+session.end()
+
 // A stop shown at a place renamed since stops showing.
 _ = session.start(foreground: true)
 session.use(table(session.tableGeneration))
 clock.advance(30)
 let renamed = session.arriving(at: ["a"], on: clock.now)!
-_ = await session.show(renamed)
+_ = await session.show(renamed, row: pick)
 session.forget(places: ["a"])
 line("renamed stop kept", session.stop != nil)
 
@@ -324,14 +431,14 @@ line("renamed stop kept", session.stop != nil)
 var arrivedCount: Int { fake.sent.filter { $0.hasPrefix("arrived") }.count }
 func showing(_ id: String) async {
     clock.advance(5)
-    _ = await session.show(session.arriving(at: [id], on: clock.now)!)
+    _ = await session.show(session.arriving(at: [id], on: clock.now)!, row: pick)
 }
 await showing("b")
 clock.advance(5)
 let ended = session.arriving(at: ["c"], on: clock.now)!
 var shownBefore = arrivedCount
 fake.updating = { session.end() }
-line("ended before its update counted", await session.show(ended))
+line("ended before its update counted", await session.show(ended, row: pick))
 fake.updating = nil
 line("ended before its update reached the trip", arrivedCount != shownBefore)
 
@@ -343,7 +450,7 @@ var watched = true
 let muted = session.arriving(at: ["d"], on: clock.now)!
 shownBefore = arrivedCount
 fake.updating = { watched = false }
-line("muted before its update counted", await session.show(muted, still: { watched }))
+line("muted before its update counted", await session.show(muted, row: pick, still: { watched }))
 fake.updating = nil
 line("muted before its update sent", arrivedCount != shownBefore)
 
@@ -352,14 +459,14 @@ clock.advance(5)
 let removed = session.arriving(at: ["e"], on: clock.now)!
 shownBefore = arrivedCount
 fake.updating = { session.keep(["a"]) }
-line("removed before its update counted", await session.show(removed))
+line("removed before its update counted", await session.show(removed, row: pick))
 fake.updating = nil
 line("removed before its update sent", arrivedCount != shownBefore)
 
 clock.advance(5)
 let left = session.arriving(at: ["f"], on: clock.now)!
 fake.updating = { session.left("f", on: clock.now) }
-line("taken then left counted", await session.show(left))
+line("taken then left counted", await session.show(left, row: pick))
 fake.updating = nil
 line("taken then left cleared", session.stop == nil)
 
@@ -388,6 +495,19 @@ departures.record(across, on: t.addingTimeInterval(10))
 line("latest near here", departures.last(near: here, within: 150) == t.addingTimeInterval(30))
 departures.record(across, on: t.addingTimeInterval(31 * 60))
 line("kept past late", departures.last(near: here, within: 150) != nil)
+
+// Background time is given back once, whoever gives it back first.
+let cut = BackgroundTime("store stop")
+UIApplication.shared.expire(1)
+line("cut short expired", cut.expired)
+line("cut short given back", UIApplication.shared.ended == [1])
+cut.end()
+line("cut short given back once", UIApplication.shared.ended == [1])
+let done = BackgroundTime("store stop")
+done.end()
+done.end()
+line("done given back once", UIApplication.shared.ended == [1, 2])
+line("done expired", done.expired)
 `
 
 describe.skipIf(!swiftc)('the app keeps the trip table current', () => {
@@ -424,6 +544,11 @@ describe.skipIf(!swiftc)('the app keeps the trip table current', () => {
         declaration(nudges, 'nonisolated struct WatchedPlace'),
         declaration(nudges, 'struct ArrivalGather'),
         declaration(nudges, 'struct Departures'),
+        '',
+      ].join('\n\n'),
+      'Background.swift': [
+        UIKIT,
+        declaration(nudges, 'final class BackgroundTime'),
         '',
       ].join('\n\n'),
       'main.swift': HARNESS,
@@ -477,6 +602,12 @@ describe.skipIf(!swiftc)('the app keeps the trip table current', () => {
     expect(said('invalidated place decided again')).toBe('true')
   })
 
+  test('a basis change while a store shows sends the trip back to waiting', () => {
+    expect(said('other basis took')).toBe('true')
+    expect(said('other basis kept the stop')).toBe('false')
+    expect(said('other basis back to waiting')).toBe('true')
+  })
+
   test('the trip end erases the table', () => {
     expect(said('table outlived the trip')).toBe('false')
   })
@@ -500,6 +631,14 @@ describe.skipIf(!swiftc)('the app keeps the trip table current', () => {
   test('an update the system took counts even if the store is left right after', () => {
     expect(said('taken then left counted')).toBe('true')
     expect(said('taken then left cleared')).toBe('true')
+  })
+
+  test('background time iOS takes back is given back once and stops the stop', () => {
+    expect(said('cut short expired')).toBe('true')
+    expect(said('cut short given back')).toBe('true')
+    expect(said('cut short given back once')).toBe('true')
+    expect(said('done given back once')).toBe('true')
+    expect(said('done expired')).toBe('false')
   })
 
   test('a departure ends only a stop near it', () => {

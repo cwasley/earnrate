@@ -64,6 +64,14 @@ enum ShoppingChecks {
         precondition(condition, "ShoppingChecks: \(message)")
     }
 
+    // A pick for a stop at `store`, told apart from another stop's by name.
+    private static func pick(_ store: String = "Costco") -> ShoppingRow {
+        ShoppingRow(fixture: ShoppingAttributes.Pick(
+            store: store, name: "Card", art: CardArt(color: "#000000", chip: "#ffffff", light: false),
+            line: "2% cash back", limit: nil
+        ))
+    }
+
     static func run() async {
         await lifetime()
         await stops()
@@ -144,9 +152,9 @@ enum ShoppingChecks {
 
         let arrival = clock.now.addingTimeInterval(-30)
         guard let first = session.arriving(at: ["a"], on: arrival) else { return check(false, "a fresh arrival didn't count") }
-        check(await session.show(first), "a fresh arrival didn't show")
+        check(await session.show(first, row: pick("a")), "a fresh arrival didn't show")
         check(session.stop?.place == "a", "the stop isn't a")
-        check(fake.sent.last == .init(id: "trip-1", state: .arrived(1), stale: arrival.addingTimeInterval(600)), "the stop isn't stale ten minutes after arriving")
+        check(fake.sent.last == .init(id: "trip-1", state: .arrived(pick("a").shown), stale: arrival.addingTimeInterval(600)), "the stop isn't stale ten minutes after arriving")
 
         let count = fake.sent.count
         check(session.arriving(at: ["a"], on: clock.now) == nil, "a repeat arrival counted")
@@ -157,8 +165,8 @@ enum ShoppingChecks {
         // A neighbor replaces the store shown, the old one cleared first.
         guard let second = session.arriving(at: ["b"], on: clock.now) else { return check(false, "a neighbor didn't count") }
         check(session.stop == nil, "the old stop stayed while deciding")
-        check(await session.show(second), "the neighbor didn't show")
-        check(fake.sent.suffix(2).map(\.state) == [.waiting, .arrived(2)], "the neighbor didn't replace the stop")
+        check(await session.show(second, row: pick("b")), "the neighbor didn't show")
+        check(fake.sent.suffix(2).map(\.state) == [.waiting, .arrived(pick("b").shown)], "the neighbor didn't replace the stop")
 
         // An arrival overtaken before it shows is dropped.
         clock.advance(10)
@@ -166,8 +174,8 @@ enum ShoppingChecks {
         session.keep(["a", "b", "c"])
         clock.advance(1)
         guard let fresh = session.arriving(at: ["d"], on: clock.now) else { return check(false, "d didn't count") }
-        check(!(await session.show(stale)), "an overtaken arrival showed")
-        check(await session.show(fresh) && session.stop?.place == "d", "the later arrival didn't show")
+        check(!(await session.show(stale, row: pick())), "an overtaken arrival showed")
+        check(await session.show(fresh, row: pick()) && session.stop?.place == "d", "the later arrival didn't show")
 
         // Exits: another place's, or one from before this visit, change nothing.
         let shown = fake.sent.count
@@ -191,7 +199,7 @@ enum ShoppingChecks {
         // Several places at once: nothing shows until one stands out.
         clock.advance(5)
         guard let again = session.arriving(at: ["e"], on: clock.now) else { return check(false, "e didn't count") }
-        await session.show(again)
+        await session.show(again, row: pick())
         clock.advance(5)
         check(session.arriving(at: ["f", "g"], on: clock.now) == nil, "two places at once showed one")
         await session.settled()
@@ -200,7 +208,7 @@ enum ShoppingChecks {
         // A store removed, muted or replaced stops showing.
         clock.advance(5)
         guard let kept = session.arriving(at: ["h"], on: clock.now) else { return check(false, "h didn't count") }
-        await session.show(kept)
+        await session.show(kept, row: pick())
         session.keep(["h", "i"])
         check(session.stop?.place == "h", "keeping the place cleared it")
         session.keep(["i"])
@@ -235,6 +243,7 @@ enum ShoppingChecks {
         clock.advance(60)
         guard let pending = session.arriving(at: ["a"], on: clock.now) else { return check(false, "a didn't count") }
         check(session.row(place: "a", on: day) == row, "an arrival lost the trip's table")
+        guard let row else { return check(false, "the trip's row wasn't found") }
         check(await session.show(pending, row: row) && session.stop?.row == row, "the stop didn't keep its pick")
         check(session.arriving(at: ["a"], on: clock.now) == nil, "a repeat arrival at the stop counted twice")
 
@@ -278,7 +287,7 @@ enum ShoppingChecks {
         guard let pending = session.arriving(at: ["a"], on: clock.now) else { return check(false, "a didn't count") }
         session.invalidateTable()
         let sent = fake.sent.count
-        check(!(await session.show(pending, row: session.row(place: "a", on: day))), "an arrival from before a change showed")
+        check(!(await session.show(pending, row: session.row(place: "a", on: day) ?? pick())), "an arrival from before a change showed")
         check(fake.sent.count == sent && session.stop == nil, "an arrival from before a change was sent")
 
         guard let named = table(day, generation: session.tableGeneration) else { return check(false, "a table didn't read") }
@@ -300,31 +309,31 @@ enum ShoppingChecks {
         _ = session.start(foreground: true)
         clock.advance(30)
         guard let first = session.arriving(at: ["a"], on: clock.now) else { return check(false, "a didn't count") }
-        await session.show(first)
+        await session.show(first, row: pick())
 
         clock.advance(5)
         guard let ended = session.arriving(at: ["b"], on: clock.now) else { return check(false, "b didn't count") }
         fake.updating = { session.end() }
-        check(!(await session.show(ended)), "a stop counted on a trip ended before its update")
+        check(!(await session.show(ended, row: pick("b"))), "a stop counted on a trip ended before its update")
         fake.updating = nil
-        check(!fake.sent.contains { $0.state == .arrived(2) }, "a stop reached a trip ended before its update")
+        check(!fake.sent.contains { $0.state == .arrived(pick("b").shown) }, "a stop reached a trip ended before its update")
 
         _ = session.start(foreground: true)
         clock.advance(30)
         guard let shown = session.arriving(at: ["c"], on: clock.now) else { return check(false, "c didn't count") }
-        await session.show(shown)
+        await session.show(shown, row: pick())
         clock.advance(5)
         var watched = true
         guard let muted = session.arriving(at: ["d"], on: clock.now) else { return check(false, "d didn't count") }
         fake.updating = { watched = false }
-        check(!(await session.show(muted, still: { watched })), "a stop muted before its update counted")
+        check(!(await session.show(muted, row: pick(), still: { watched })), "a stop muted before its update counted")
         fake.updating = nil
         check(fake.sent.last?.state == .waiting, "a stop muted before its update was sent")
 
         clock.advance(5)
         guard let left = session.arriving(at: ["e"], on: clock.now) else { return check(false, "e didn't count") }
         fake.updating = { session.left("e", on: clock.now) }
-        check(await session.show(left), "a stop the system took didn't count when left right after")
+        check(await session.show(left, row: pick()), "a stop the system took didn't count when left right after")
         fake.updating = nil
     }
 
@@ -356,7 +365,7 @@ enum ShoppingChecks {
 
         clock.advance(60)
         guard let first = session.arriving(at: ["a"], on: clock.now) else { return check(false, "a didn't count") }
-        await session.show(first)
+        await session.show(first, row: pick())
         clock.advance(601)
         check(session.reconcile(), "the trip ended with a stop past its time")
         await session.settled()
@@ -365,7 +374,7 @@ enum ShoppingChecks {
         // Near the hour the stop is stale when the trip ends.
         clock.now = deadline.addingTimeInterval(-120)
         guard let late = session.arriving(at: ["b"], on: clock.now) else { return check(false, "b didn't count") }
-        await session.show(late)
+        await session.show(late, row: pick())
         check(fake.sent.last?.stale == deadline, "a stop outlived the trip")
 
         clock.now = deadline
@@ -412,7 +421,7 @@ enum ShoppingChecks {
         clock.advance(30)
         guard let pending = session.arriving(at: ["a"], on: clock.now) else { return check(false, "a didn't count") }
         fake.updating = { fake.states[id] = .dismissed }
-        check(!(await session.show(pending)), "a stop counted as shown on a trip dismissed before its update")
+        check(!(await session.show(pending, row: pick())), "a stop counted as shown on a trip dismissed before its update")
         fake.updating = nil
     }
 
