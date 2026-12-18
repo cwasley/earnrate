@@ -163,7 +163,7 @@ describe('what the layouts may show', () => {
       /\.privacySensitive\(\)\s*\.accessibilityElement\(children: \.ignore\)\s*\.accessibilityLabel\(pick\.spoken\)\s*\.accessibilityHint\(ShoppingWords\.opens\)/,
     )
     expect(lock).toMatch(
-      /HeightBudget\(height: height\) \{\s*ViewThatFits\(in: \.vertical\) \{\s*whole\(pick\)\s*status\(glyph: "creditcard\.fill", title: pick\.store, detail: ShoppingWords\.tap\)/,
+      /HeightBudget\(height: height\) \{\s*ViewThatFits\(in: \.vertical\) \{\s*whole\(pick\)\s*status\(glyph: "creditcard\.fill", title: pick\.store, detail: ShoppingWords\.tap, sensitive: true\)/,
     )
     expect(lock).toMatch(
       /static let lockPadding: CGFloat = 16\s*static let lockHeight: CGFloat = 160 - 2 \* lockPadding/,
@@ -174,6 +174,18 @@ describe('what the layouts may show', () => {
     )
     expect(lock).toContain('.dynamicTypeSize(...DynamicTypeSize.xxxLarge)')
     expect(lock).not.toMatch(/lineLimit/)
+  })
+
+  test('the store-only fallback is private like the whole pick, to VoiceOver too', async () => {
+    const views = await swift('Shared/ShoppingViews.swift')
+    const lock = declaration(views, 'struct ShoppingLockView')
+    const status = lock.slice(lock.indexOf('private func status('))
+    expect(status).toMatch(/sensitive: Bool = false\) -> some View/)
+    expect(status).toMatch(
+      /\.privacySensitive\(sensitive\)\s*\.accessibilityElement\(children: \.ignore\)\s*\.accessibilityLabel\(/,
+    )
+    for (const call of lock.matchAll(/status\(glyph: [^\n]*title: pick\.[^\n]*\)/g))
+      expect(call[0]).toContain('sensitive: true')
   })
 
   test('the words are short, plain and shared with the settings', async () => {

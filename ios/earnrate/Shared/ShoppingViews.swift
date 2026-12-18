@@ -83,7 +83,7 @@ struct ShoppingLockView: View {
                 HeightBudget(height: height) {
                     ViewThatFits(in: .vertical) {
                         whole(pick)
-                        status(glyph: "creditcard.fill", title: pick.store, detail: ShoppingWords.tap)
+                        status(glyph: "creditcard.fill", title: pick.store, detail: ShoppingWords.tap, sensitive: true)
                     }
                 }
             case .over:
@@ -141,7 +141,7 @@ struct ShoppingLockView: View {
         .accessibilityHint(ShoppingWords.opens)
     }
 
-    private func status(glyph: String, title: String, detail: String?) -> some View {
+    private func status(glyph: String, title: String, detail: String?, sensitive: Bool = false) -> some View {
         HStack(spacing: 12) {
             Image(systemName: glyph)
                 .font(.title3)
@@ -162,6 +162,7 @@ struct ShoppingLockView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             if !island { brand }
         }
+        .privacySensitive(sensitive)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel([title, detail].compactMap { $0 }.map(ShoppingAttributes.sentence).joined(separator: " "))
         .accessibilityHint(ShoppingWords.opens)
