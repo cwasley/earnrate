@@ -1,3 +1,4 @@
+import { execFile } from 'node:child_process'
 import {
   existsSync,
   mkdirSync,
@@ -5,13 +6,12 @@ import {
   readdirSync,
   rmSync,
   statSync,
-  writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { serialize } from 'node:v8'
+import { fileURLToPath } from 'node:url'
+import { promisify } from 'node:util'
 import type { TestProject } from 'vitest/node'
-import { checksFile, loadCatalog } from '../src/data/load.ts'
 
 declare module 'vitest' {
   export interface ProvidedContext {
@@ -22,6 +22,8 @@ declare module 'vitest' {
 const PREFIX = 'earnrate-catalog-'
 const FILE = 'catalog.v8'
 const DAY_MS = 24 * 60 * 60 * 1000
+const PARSE = fileURLToPath(new URL('catalog-parse.ts', import.meta.url))
+const run = promisify(execFile)
 
 // A killed run skips its teardown and leaves its directory behind. A watch
 // session idle that long loses its directory too, and writes it again on its
@@ -54,18 +56,12 @@ export default async function setup(project: TestProject) {
   const dir = mkdtempSync(path.join(tmpdir(), PREFIX))
   const file = path.join(dir, FILE)
   const parse = async () => {
-    const saved = process.env.EARNRATE_CHECKS
-    try {
-      if (env.EARNRATE_CHECKS === undefined) delete process.env.EARNRATE_CHECKS
-      else process.env.EARNRATE_CHECKS = env.EARNRATE_CHECKS
-      const catalog = serialize(await loadCatalog())
-      mkdirSync(dir, { recursive: true })
-      writeFileSync(file, catalog)
-      project.provide('catalog', { file, checks: checksFile(undefined, env) })
-    } finally {
-      if (saved === undefined) delete process.env.EARNRATE_CHECKS
-      else process.env.EARNRATE_CHECKS = saved
-    }
+    mkdirSync(dir, { recursive: true })
+    const { stdout } = await run(process.execPath, [PARSE, file], { env })
+    project.provide('catalog', {
+      file,
+      checks: JSON.parse(stdout) as string | null,
+    })
   }
   try {
     await parse()
