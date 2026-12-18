@@ -7,6 +7,7 @@ import {
   whoPaysForPurchase,
 } from '../ios/engine/entry.ts'
 import { loadCatalog } from '../src/data/load.ts'
+import { WalletSchema } from '../src/schema/wallet.ts'
 
 const catalog = await loadCatalog()
 useCatalog(catalog)
@@ -84,7 +85,7 @@ test('Card for here at a rental counter leaves out a credit paid only online eve
   const both = whoPaysForPurchase({
     query: 'Avis',
     whole: true,
-    wallet,
+    wallet: WalletSchema.parse(wallet),
     otherCards: ['chase-freedom-unlimited'],
     today: TODAY,
   })
