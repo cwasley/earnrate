@@ -74,12 +74,19 @@ nonisolated struct WatchSnapshot: Codable, Equatable {
         return now >= made.addingTimeInterval(-5 * 60) && now < until
     }
 
+    // Foundation turns 2026-02-30 into March 2, so a day must come back as
+    // it went in.
     private static func civilDay(_ text: String) -> (year: Int, month: Int, day: Int)? {
         let parts = text.split(separator: "-", omittingEmptySubsequences: false)
         guard text.count == 10, parts.count == 3,
               let year = Int(parts[0]), let month = Int(parts[1]), let day = Int(parts[2]),
               (1...12).contains(month), (1...31).contains(day)
         else { return nil }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC")!
+        guard let date = calendar.date(from: DateComponents(year: year, month: month, day: day)) else { return nil }
+        let back = calendar.dateComponents([.year, .month, .day], from: date)
+        guard back.year == year, back.month == month, back.day == day else { return nil }
         return (year, month, day)
     }
 }

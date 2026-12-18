@@ -62,9 +62,13 @@ nonisolated struct SnapshotStore {
         return .saved
     }
 
-    // The face as of `now`: the day's picks expire without a new snapshot.
+    // The face as of `now`: the day's picks expire without a new snapshot,
+    // and a face left behind by a snapshot that's gone goes neutral.
     func refreshFace(now: Date = Date(), zone: TimeZone = .current) throws {
-        guard case .snapshot(let snapshot) = read() else { return }
+        guard case .snapshot(let snapshot) = read() else {
+            try saveFace(.none)
+            return
+        }
         try saveFace(WatchFace(snapshot, now: now, zone: zone))
     }
 

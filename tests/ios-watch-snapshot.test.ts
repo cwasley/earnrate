@@ -244,6 +244,19 @@ print([
 let file = String(decoding: try Data(contentsOf: late.face), as: UTF8.self)
 try late.refreshFace(now: now, zone: TimeZone(identifier: "America/New_York")!)
 print(face(late))
+
+let gone = store("gone")
+_ = try send(gone, tables)
+try FileManager.default.removeItem(at: gone.file)
+let left = face(gone)
+try gone.refreshFace(now: now, zone: zone)
+print([left, read(gone), face(gone)].joined(separator: "|"))
+
+let days = store("days")
+print(try ["2026-02-30", "2026-04-31", "2027-02-29", "2028-02-29"].map { day in
+    let t = WatchTables(day: day, state: nine.state, abroad: nine.abroad, everyday: nine.everyday, kinds: nine.kinds, here: nine.here, bonuses: nine.bonuses)
+    return try send(days, JSONEncoder().encode(t))
+}.joined(separator: "|"))
 print(file)
 `
 
@@ -337,6 +350,8 @@ test.skipIf(!swiftc)(
         `${String(Date.parse('2026-03-09T04:00:00Z'))}|true|false`,
         `${nineFace}|open-phone|open-phone`,
         'open-phone',
+        `${nineFace}|missing|open-phone`,
+        'unreadable|unreadable|unreadable|saved',
         expect.any(String),
       ])
 
