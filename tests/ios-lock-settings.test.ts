@@ -120,6 +120,23 @@ describe('the choice is made before iOS asks for anything', () => {
     )
   })
 
+  test('with Lock Screen, Settings says what it watches only during a trip', async () => {
+    const section = declaration(
+      await swift('NudgeViews.swift'),
+      'struct StoreNudgesSection',
+    )
+    expect(section).toContain(
+      'let watching = !lock || ShoppingSession.shared.running',
+    )
+    expect(section).toContain(
+      'if auto, !blocked, watching, let targets = nudges.targets {',
+    )
+    expect(section).toContain(
+      'if auto, !blocked, watching, let targets = nudges.targets, !targets.empty {',
+    )
+    expect(section).not.toMatch(/if auto, !blocked, let targets/)
+  })
+
   test('the accessibility sizes get rows with a check, not cut segments', async () => {
     const choice = declaration(
       await swift('NudgeViews.swift'),

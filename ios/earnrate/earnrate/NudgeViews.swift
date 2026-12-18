@@ -218,6 +218,8 @@ struct StoreNudgesSection: View {
         let auto = nudges.mode == .auto
         let offered = NudgePreference.offered
         let lock = lock
+        // Lock Screen searches only during a trip.
+        let watching = !lock || ShoppingSession.shared.running
         Section {
             SwiftUI.Toggle(offered ? ShoppingCopy.watchStores : text.toggle, isOn: Binding(get: { nudges.on }, set: { on in
                 if on {
@@ -242,7 +244,7 @@ struct StoreNudgesSection: View {
                         Task { await nudges.setDelivery(next) }
                     }))
                 }
-                if auto, !blocked, let targets = nudges.targets {
+                if auto, !blocked, watching, let targets = nudges.targets {
                     Text(targets.watching ?? text.nothing)
                         .font(.subheadline)
                         .foregroundStyle(Color.inkSecondary)
@@ -274,7 +276,7 @@ struct StoreNudgesSection: View {
         }
         .id(Self.anchor)
         if nudges.on {
-            if auto, !blocked, let targets = nudges.targets, !targets.empty {
+            if auto, !blocked, watching, let targets = nudges.targets, !targets.empty {
                 Section {
                     if nudges.nearby.isEmpty {
                         Text(nudges.looked == nil ? text.notYet : text.near.empty.title)
