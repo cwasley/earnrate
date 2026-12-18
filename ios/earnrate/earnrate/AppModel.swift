@@ -307,6 +307,7 @@ struct BillRequest: Equatable {
         replaced: { [unowned self] in
             try easy.reset(notice: nil)
             try dayOne.reset()
+            WatchSender.shared.walletReplaced()
         }
     )
 
@@ -345,6 +346,7 @@ struct BillRequest: Equatable {
     @ObservationIgnored private var elsewhere: Task<Void, Never>?
     @ObservationIgnored private var elsewhereDay = ""
     @ObservationIgnored private var nudging: Task<Void, Never>?
+    @ObservationIgnored private var watching: Task<Void, Never>?
     private static let recentsKey = "recentSearches"
     private static let welcomedKey = "welcomed"
     private static let nudgeKey = "addCardsNudgeDismissed"
@@ -3300,6 +3302,7 @@ struct BillRequest: Equatable {
     // second engine after every change to the wallet or the card data.
     private func updateElsewhere() {
         elsewhereDay = Day.text(.now)
+        updateWatch()
         elsewhere?.cancel()
         elsewhere = Task { [weak self] in
             guard let self else { return }
@@ -3317,6 +3320,7 @@ struct BillRequest: Equatable {
     func updateNudges() {
         nudging?.cancel()
         nudging = Task { [weak self] in await self?.workOutNudges() }
+        updateWatch()
     }
 
     // What each watched store's arrival says this quarter and the next, kept
@@ -3326,6 +3330,7 @@ struct BillRequest: Equatable {
     // Right away, for a look that just found the phone in or back from
     // another country.
     func workOutNudgesNow() async {
+        updateWatch()
         nudging?.cancel()
         let task = Task<Void, Never> { [weak self] in await self?.workOutNudges() }
         nudging = task
@@ -3392,6 +3397,40 @@ struct BillRequest: Equatable {
         }
     }
     #endif
+
+    // The paired Watch's picks, the newest only, for a Watch that asked.
+    // Never worked out from a wallet the phone can't read yet: an
+    // unreadable file isn't an empty wallet.
+    func updateWatch() {
+        watching?.cancel()
+        watching = Task { [weak self] in await self?.sendWatch() }
+    }
+
+    private func sendWatch() async {
+        let sender = WatchSender.shared
+        guard let generation = sender.asked() else { return }
+        let saved: Data?
+        do {
+            saved = try wallet.read()
+        } catch {
+            sender.owe()
+            return
+        }
+        let now = Date.now
+        let fields: [String: Any] = [
+            "today": Day.text(now),
+            "now": Int64(now.timeIntervalSince1970 * 1000),
+            "abroad": AbroadMode.shared.on,
+        ]
+        guard let data = try? await raw("watch", fields, wallet: true, worker: isReady, sent: Sent(wallet: saved, spending: [:])),
+              !Task.isCancelled, (try? wallet.read()) == saved,
+              let compact = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["compact"],
+              let tables = try? JSONSerialization.data(withJSONObject: compact)
+        else { return }
+        let catalog = isReady ? dataVersion : ((try? await purchaseEngine().info().version) ?? "")
+        guard !Task.isCancelled else { return }
+        sender.send(tables, catalog: catalog, generation: generation)
+    }
 
     private func writeWidgets() async {
         guard let data = try? await raw("widgets", [:], wallet: true, worker: true) else { return }
