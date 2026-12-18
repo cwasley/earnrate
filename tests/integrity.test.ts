@@ -631,6 +631,101 @@ test.each([
   },
 )
 
+test('plain_rule_notes lists exactly the approved rules', async () => {
+  const catalog = await loadCatalog()
+  const listed = (catalog.perks?.plain_rule_notes ?? [])
+    .map((n) => `${n.card} ${n.rule}`)
+    .sort()
+  expect(listed).toEqual([
+    'amex-blue-business-plus everyday-purchases',
+    'amex-blue-cash-everyday us-gas',
+    'amex-blue-cash-everyday us-supermarkets',
+    'amex-blue-cash-preferred transit',
+    'amex-blue-cash-preferred us-gas',
+    'amex-blue-cash-preferred us-supermarkets',
+    'amex-delta-skymiles-blue restaurants',
+    'amex-delta-skymiles-gold restaurants',
+    'amex-delta-skymiles-gold us-supermarkets',
+    'amex-delta-skymiles-gold-business restaurants',
+    'amex-delta-skymiles-platinum restaurants',
+    'amex-delta-skymiles-platinum us-supermarkets',
+    'amex-gold flights',
+    'amex-gold restaurants',
+    'amex-gold us-supermarkets',
+    'amex-hilton-honors-aspire us-restaurants',
+    'amex-hilton-honors-surpass us-restaurants',
+    'amex-marriott-bonvoy-business restaurants',
+    'amex-platinum flights',
+    'bank-of-america-atmos-rewards-business dining',
+    'bilt-obsidian dining',
+    'capital-one-savor dining',
+    'chase-aeroplan dining-2026',
+    'chase-disney-inspire-visa grocery-dining',
+    'chase-disney-premier-visa gas-grocery-dining',
+    'chase-freedom-flex lyft',
+    'chase-freedom-unlimited dining',
+    'chase-freedom-unlimited lyft',
+    'chase-ihg-one-rewards-business dining-gas-advertising',
+    'chase-ihg-one-rewards-premier dining-grocery-gas',
+    'chase-ihg-one-rewards-premier-select travel-and-dining',
+    'chase-prime-visa local-transit',
+    'chase-prime-visa restaurants',
+    'chase-sapphire-preferred dining',
+    'chase-sapphire-preferred streaming',
+    'chase-sapphire-preferred transit-as-travel',
+    'chase-sapphire-reserve dining',
+    'chase-southwest-performance-business dining',
+    'chase-southwest-priority dining',
+    'chase-united-business dining',
+    'chase-united-club dining',
+    'chase-united-explorer dining',
+    'chase-united-quest dining',
+    'chase-united-quest streaming',
+    'citi-aadvantage-globe restaurants',
+    'citi-aadvantage-platinum-select restaurants',
+    'citi-costco-anywhere-visa restaurants',
+    'citi-costco-anywhere-visa-business restaurants',
+    'citi-strata restaurants',
+    'citi-strata-elite restaurants',
+    'citi-strata-premier restaurants',
+    'credit-one-platinum-x5 everyday-categories',
+    'navy-federal-more-rewards-amex restaurants-food-delivery',
+    'sams-club-mastercard dining',
+    'usaa-eagle-adapt dining',
+    'usbank-altitude-go dining',
+    'venmo-credit-card dining-nightlife',
+    'verizon-visa-card restaurants',
+    'wells-fargo-autograph dining',
+    'wells-fargo-autograph-journey restaurants',
+  ])
+})
+
+test('a plain rule note names a card and a rule with a note, once each', async () => {
+  const catalog = await loadCatalog()
+  const notes = catalog.perks?.plain_rule_notes
+  const first = notes?.[0]
+  if (!notes || !first) throw new Error('Missing plain_rule_notes')
+  expect(catalogProblems(catalog)).toEqual([])
+  const plain = catalog.cards
+    .flatMap((c) => c.rules.map((r) => ({ card: c.id, rule: r })))
+    .find((x) => !x.rule.note)
+  if (!plain) throw new Error('No rule without a note')
+  notes.push(
+    { ...first },
+    { card: 'no-such-card', rule: 'dining' },
+    { card: first.card, rule: 'no-such-rule' },
+    { card: plain.card, rule: plain.rule.id },
+  )
+  expect(catalogProblems(catalog)).toEqual(
+    expect.arrayContaining([
+      `perks plain_rule_notes ${first.card} ${first.rule}: listed twice`,
+      "perks plain_rule_notes no-such-card dining: unknown card 'no-such-card'",
+      `perks plain_rule_notes ${first.card} no-such-rule: ${first.card} has no rule 'no-such-rule'`,
+      `perks plain_rule_notes ${plain.card} ${plain.rule.id}: the rule has no note`,
+    ]),
+  )
+})
+
 test('a membership paid for after its trial is marked for every credit whose quotes say so, and only those', async () => {
   const real = await loadCatalog()
   const marked = (real.perks?.activate ?? [])

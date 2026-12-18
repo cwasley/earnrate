@@ -3,6 +3,64 @@
 # changed a term after earnrate had recorded the old value correctly; see
 # src/schema/changes.ts for the fields.
 
+- version: '2026.12.17.2'
+  date: 2026-12-17
+  changes:
+    - cause: addition
+      cards:
+        [
+          amex-blue-business-plus,
+          amex-blue-cash-everyday,
+          amex-blue-cash-preferred,
+          amex-delta-skymiles-blue,
+          amex-delta-skymiles-gold,
+          amex-delta-skymiles-gold-business,
+          amex-delta-skymiles-platinum,
+          amex-gold,
+          amex-hilton-honors-aspire,
+          amex-hilton-honors-surpass,
+          amex-marriott-bonvoy-business,
+          amex-platinum,
+          bank-of-america-atmos-rewards-business,
+          bilt-obsidian,
+          capital-one-savor,
+          chase-aeroplan,
+          chase-disney-inspire-visa,
+          chase-disney-premier-visa,
+          chase-freedom-flex,
+          chase-freedom-unlimited,
+          chase-ihg-one-rewards-business,
+          chase-ihg-one-rewards-premier,
+          chase-ihg-one-rewards-premier-select,
+          chase-prime-visa,
+          chase-sapphire-preferred,
+          chase-sapphire-reserve,
+          chase-southwest-performance-business,
+          chase-southwest-priority,
+          chase-united-business,
+          chase-united-club,
+          chase-united-explorer,
+          chase-united-quest,
+          citi-aadvantage-globe,
+          citi-aadvantage-platinum-select,
+          citi-costco-anywhere-visa,
+          citi-costco-anywhere-visa-business,
+          citi-strata,
+          citi-strata-elite,
+          citi-strata-premier,
+          credit-one-platinum-x5,
+          navy-federal-more-rewards-amex,
+          sams-club-mastercard,
+          usaa-eagle-adapt,
+          usbank-altitude-go,
+          venmo-credit-card,
+          verizon-visa-card,
+          wells-fargo-autograph,
+          wells-fargo-autograph-journey,
+        ]
+      field: rules
+      summary: Rules whose note only says which places count, or says something true of every card (a restaurant inside a hotel can code as the hotel), are marked so the iPhone app's Watch and Lock Screen can show their picks. No answer, amount or rate changes.
+
 - version: '2026.12.17.1'
   date: 2026-12-17
   changes:
