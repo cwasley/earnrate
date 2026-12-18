@@ -12,8 +12,11 @@ struct Spot: Hashable {
     let longitude: Double
     let meters: Double
     var mapID: String? = nil
+    // Apple Maps' name for it is its store's own (the engine's `exact`),
+    // kept by a place watched from here.
+    var exact: Bool? = nil
 
-    init?(_ name: String, place: Int, in found: [FoundPlace]) {
+    init?(_ name: String, place: Int, in found: [FoundPlace], exact: Bool? = nil) {
         guard found.indices.contains(place) else { return nil }
         let found = found[place]
         self.name = name
@@ -21,6 +24,7 @@ struct Spot: Hashable {
         longitude = found.coordinate.longitude
         meters = found.meters
         mapID = found.mapID
+        self.exact = exact
     }
 
     init(_ place: WatchedPlace) {
@@ -28,6 +32,7 @@ struct Spot: Hashable {
         latitude = place.latitude
         longitude = place.longitude
         meters = .infinity
+        exact = place.exact
     }
 
     var location: CLLocation { CLLocation(latitude: latitude, longitude: longitude) }

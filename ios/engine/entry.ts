@@ -10052,6 +10052,9 @@ export type NearbyRow = {
   // Which of the places passed it is (a store's nearest), so the app can
   // watch that one for store nudges.
   place: number
+  // That place's Apple Maps name is its store's own (exactPlace), which a
+  // watched place keeps for the Lock Screen.
+  exact: boolean
   // The best of the saved cards here, at a glance.
   card: { name: string; rate: string; art: CardArt } | null
   // In its place when none of the saved cards can be used here: why.
@@ -10318,6 +10321,7 @@ export function nearby(request: {
       kind,
       kindFrom: from,
       place: place.index,
+      exact: exactPlace(c, place),
       card,
       note,
     })
