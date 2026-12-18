@@ -335,6 +335,7 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
     // Queues the tap, and records it now if the phone is unlocked. The
     // answer is for anyone who builds their own shortcut around it.
     func receive(merchant: String?, amount: Double?, card: String?) async -> String {
+        ShoppingSession.shared.invalidateTable()
         let now = clock()
         AbroadMode.shared.followTrip()
         let tap = Tap(
@@ -399,6 +400,7 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
         } catch {
             return
         }
+        await StoreNudges.shared.prepareTableIfWanted()
     }
 
     private func drain(_ tap: Tap, engine: Engine, now: Date) async throws {

@@ -43,12 +43,16 @@ nonisolated struct ShoppingTable: Equatable {
 
     let generation: Int
     let day: String
-    private let places: [String: String]
+    // What else it was made for besides the wallet (`basis(...)`): one made
+    // for another day, time zone, country or card data is never used.
+    let basis: String
+    private var places: [String: String]
     private let stores: [String: ShoppingRow]
 
-    init?(_ json: Data, generation: Int) {
+    init?(_ json: Data, generation: Int, basis: String = "") {
         guard let rows = try? JSONDecoder().decode(Rows.self, from: json) else { return nil }
         self.generation = generation
+        self.basis = basis
         day = rows.day
         var places: [String: String] = [:]
         for place in rows.places where rows.stores[place.merchantId] != nil {
@@ -59,6 +63,16 @@ nonisolated struct ShoppingTable: Equatable {
     }
 
     var isEmpty: Bool { stores.isEmpty }
+
+    static func basis(day: String, zone: String, country: String?, data: String) -> String {
+        [day, zone, country ?? "US", data].joined(separator: "|")
+    }
+
+    // Places whose name changed since the table was made: their rows go.
+    // A place still named exactly finds its store's row again by name.
+    mutating func forget(_ ids: Set<String>) {
+        for id in ids { places[id] = nil }
+    }
 
     func row(place: String, on day: String, generation: Int) -> ShoppingRow? {
         places[place].flatMap { row(store: $0, on: day, generation: generation) }

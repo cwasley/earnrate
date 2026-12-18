@@ -352,16 +352,18 @@ describe('the app commits a Lock Screen stop once, at dispatch', () => {
     expect(body).not.toMatch(/post\(/)
     expect(body).toMatch(/"live": \["row":/)
     expect(body).toMatch(/"exact": place\.exact == true/)
-    const send = body.indexOf('await session.show(pending, row: shown)')
+    const send = body.indexOf(
+      'await session.show(pending, row: shown, still: stands)',
+    )
     expect(send).toBeGreaterThan(0)
     const commit = body.indexOf('state.log =')
     expect(commit).toBeGreaterThan(send)
     expect(body.match(/state\.log =/g)).toHaveLength(1)
     expect(body.match(/save\(\)/g)).toHaveLength(1)
     expect(body.slice(send)).toMatch(
-      /^await session\.show\(pending, row: shown\) else \{ return \}\s*state\.log =/,
+      /^await session\.show\(pending, row: shown, still: stands\) else \{ return \}\s*state\.log =/,
     )
-    expect(body.indexOf('still()')).toBeLessThan(send)
+    expect(body.indexOf('stands()')).toBeLessThan(send)
     expect(body.indexOf('session.arriving(')).toBeLessThan(
       body.indexOf('"nudgeStop"'),
     )
@@ -370,8 +372,16 @@ describe('the app commits a Lock Screen stop once, at dispatch', () => {
   test('a stop is shown only while its trip and stop stand', async () => {
     const source = await swift('ShoppingSession.swift')
     const show = source.slice(source.indexOf('func show('))
-    expect(show.slice(0, show.indexOf('\n    }\n'))).toMatch(
-      /await settled\(\)\s*guard sent, self\.trip\?\.id == trip\.id, stop\?\.place == pending\.place else \{ return false \}/,
+    const body = show.slice(0, show.indexOf('\n    }\n'))
+    expect(body).toMatch(
+      /guard let self, self\.stands\(pending, on: trip\.id\), self\.stop == shown, still\(\) else \{ return \}\s*sent = await activities\.update\(/,
+    )
+    expect(body).toMatch(
+      /await settled\(\)\s*if !sent, stop == shown \{ stop = nil \}/,
+    )
+    const stands = source.slice(source.indexOf('private func stands('))
+    expect(stands.slice(0, stands.indexOf('\n    }\n'))).toMatch(
+      /guard let trip, trip\.id == id, trip\.id == pending\.trip, time < trip\.deadline else \{ return false \}\s*return generation == pending\.generation && pending\.table == tableGeneration && pending\.expires > time/,
     )
     expect(source).toMatch(/if stop\?\.place == place \{ return nil \}/)
   })
@@ -390,7 +400,7 @@ describe('the app commits a Lock Screen stop once, at dispatch', () => {
     )
     const show = source.slice(source.indexOf('func show('))
     expect(show.slice(0, show.indexOf('\n    }\n'))).toMatch(
-      /send \{ sent = await \$0\.update\(trip\.id, \.arrived\(marker\), stale: pending\.expires\) \}\s*await settled\(\)\s*guard sent, /,
+      /sent = await activities\.update\(trip\.id, \.arrived\(marker\), stale: pending\.expires\)\s*\}\s*await settled\(\)[\s\S]*return sent$/,
     )
     const checks = await swift('ShoppingChecks.swift')
     expect(checks).toMatch(
@@ -404,11 +414,13 @@ describe('a stop left while its pick was decided is not sent', () => {
     const source = await swift('StoreNudges.swift')
     const start = source.indexOf('private func live(')
     const body = source.slice(start, source.indexOf('\n    }\n', start))
-    const check = body.indexOf(
-      '!gather.left(place.id, since: pending.arrived, epoch: begun, departed: departed)',
+    expect(body).toMatch(
+      /let stands = \{\s*still\(\) && basis == Self\.tableBasis\(\)\s*&& !self\.gather\.left\(place\.id, since: pending\.arrived, epoch: begun, departed: self\.departures\.last\(near: place\.location, within: reach\)\)\s*\}/,
     )
+    const check = body.indexOf('stands()')
     expect(check).toBeGreaterThan(body.indexOf('"nudgeStop"'))
     expect(check).toBeLessThan(body.indexOf('await session.show('))
+    expect(body).toMatch(/await session\.show\([^)]*still: stands\)/)
   })
 })
 
@@ -466,7 +478,9 @@ describe('a place named exactly when its pick was decided must still be', () => 
     expect(body).toMatch(
       /let still = \{[^\n]*WatchedPlace\.pickable\(place\.id, in: self\.places\) \}/,
     )
-    expect(body.indexOf('still()')).toBeGreaterThan(body.indexOf('"nudgeStop"'))
+    expect(body.indexOf('stands()')).toBeGreaterThan(
+      body.indexOf('"nudgeStop"'),
+    )
   })
 })
 

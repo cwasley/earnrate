@@ -183,25 +183,19 @@ test('a visit left during its Maps search is never shown', async () => {
     'utf8',
   )
   const left = body(source, 'private func left(')
-  const record = left.indexOf('departed = max(departed ?? date, date)')
+  const record = left.indexOf('departures.record(location, on: date)')
   expect(record).toBeGreaterThan(-1)
   expect(record).toBeLessThan(left.indexOf('guard !near.isEmpty'))
   expect(record).toBeLessThan(left.indexOf('await'))
 
   const stopped = body(source, 'func stopped(at')
-  const check = stopped.indexOf('!Self.left(departed, since: arrived)')
+  const check = stopped.indexOf(
+    '!gather.left($0.id, since: arrived, epoch: begun, departed: departures.last(near: $0.location, within: reach))',
+  )
   expect(check).toBeGreaterThan(stopped.lastIndexOf('await look('))
   expect(check).toBeLessThan(stopped.indexOf('await self.arrived('))
   expect(
     stopped.slice(check, stopped.indexOf('await self.arrived(')),
-  ).not.toMatch(/await/)
-
-  const exited = stopped.indexOf(
-    '!gather.left($0.id, since: arrived, epoch: begun)',
-  )
-  expect(exited).toBeGreaterThan(stopped.lastIndexOf('await look('))
-  expect(
-    stopped.slice(exited, stopped.indexOf('await self.arrived(')),
   ).not.toMatch(/await/)
 })
 

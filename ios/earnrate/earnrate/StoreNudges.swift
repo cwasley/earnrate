@@ -65,6 +65,12 @@ nonisolated struct WatchedPlace: Codable, Identifiable, Hashable {
     static func pickable(_ id: String, in places: [WatchedPlace]) -> Bool {
         places.contains { $0.id == id && !$0.muted && $0.exact == true }
     }
+
+    // The ids a later look kept whose name went from the store's own to a
+    // part of it, or back.
+    static func flipped(_ before: [WatchedPlace], _ after: [WatchedPlace]) -> Set<String> {
+        Set(after.filter { place in before.contains { $0.id == place.id && $0.exact != place.exact } }.map(\.id))
+    }
 }
 
 // Everything store nudges keep, in one file on this phone: the watched
@@ -213,9 +219,9 @@ nonisolated struct NudgeWatchRows: Decodable {
     // Bumped when anything that decides where an arrival goes changes: work
     // begun before is dropped, never sent another way.
     @ObservationIgnored private var epoch = 0
-    // The latest visit departure: a stop it doesn't come before was left
-    // while its Maps search ran.
-    @ObservationIgnored private var departed: Date?
+    // Visit departures, each for the places near where it was: a stop at
+    // one of them it doesn't come before was left while its Maps search ran.
+    @ObservationIgnored private var departures = Departures()
     // A place added while the phone is at it starts as arrived, so adding
     // it doesn't nudge then and there.
     @ObservationIgnored private var assumed: [String: CLMonitor.Event.State] = [:]
@@ -278,6 +284,15 @@ nonisolated struct NudgeWatchRows: Decodable {
         #endif
         ShoppingSession.shared.changed = { [weak self] in self?.tripChanged() }
         ShoppingSession.shared.launch()
+        NotificationCenter.default.addObserver(forName: .NSSystemTimeZoneDidChange, object: nil, queue: .main) { _ in
+            Task { @MainActor in
+                ShoppingSession.shared.invalidateTable()
+                await StoreNudges.shared.prepareTable()
+            }
+        }
+        NotificationCenter.default.addObserver(forName: UIApplication.protectedDataDidBecomeAvailableNotification, object: nil, queue: .main) { _ in
+            Task { @MainActor in await StoreNudges.shared.prepareTableIfWanted() }
+        }
         registerCategory()
         accessWatcher = AccessWatcher { [weak self] in
             Task { await self?.refreshAccess() }
@@ -395,6 +410,7 @@ nonisolated struct NudgeWatchRows: Decodable {
             state.lookedAt = nil
             looked = nil
             save()
+            Task { await prepareTable() }
         }
         if on { start() }
     }
@@ -596,12 +612,17 @@ nonisolated struct NudgeWatchRows: Decodable {
         }
         guard epoch == begun else { return }
         await look(near: location, now: true, stop: true)
-        let reach = (AppModel.shared.home?.nudges.auto.visit).map { CLLocationDistance($0) } ?? Self.visitNear
+        let reach = visitReach
         let near = places.filter {
-            $0.location.distance(from: location) <= reach && !gather.left($0.id, since: arrived, epoch: begun)
+            $0.location.distance(from: location) <= reach
+                && !gather.left($0.id, since: arrived, epoch: begun, departed: departures.last(near: $0.location, within: reach))
         }
-        guard !near.isEmpty, !Self.left(departed, since: arrived) else { return }
+        guard !near.isEmpty else { return }
         await self.arrived(at: near.map { ($0, arrived) }, near: location, epoch: begun)
+    }
+
+    private var visitReach: CLLocationDistance {
+        (AppModel.shared.home?.nudges.auto.visit).map { CLLocationDistance($0) } ?? Self.visitNear
     }
 
     static func left(_ departed: Date?, since arrived: Date) -> Bool {
@@ -613,8 +634,8 @@ nonisolated struct NudgeWatchRows: Decodable {
     // arrival, it checks the trip first.
     private func left(_ location: CLLocation, on date: Date) async {
         guard accepting() else { return }
-        departed = max(departed ?? date, date)
-        let reach = (AppModel.shared.home?.nudges.auto.visit).map { CLLocationDistance($0) } ?? Self.visitNear
+        departures.record(location, on: date)
+        let reach = visitReach
         let near = places.filter { $0.location.distance(from: location) <= reach }.map(\.id)
         guard !near.isEmpty else { return }
         await serially { for id in near { ShoppingSession.shared.left(id, on: date) } }
@@ -771,6 +792,7 @@ nonisolated struct NudgeWatchRows: Decodable {
         places = picked + kept + quiet
         state.places = places
         state.autoNudges = nudges
+        ShoppingSession.shared.forget(places: WatchedPlace.flipped(before, kept))
         keepStop()
         save()
         Task { await sync() }
@@ -936,9 +958,13 @@ nonisolated struct NudgeWatchRows: Decodable {
     // quiet rules and three a day as a banner, against the log as it is
     // now: another stop may have said its credit since the trip began. The
     // log is saved once the update is sent, never for a stop not shown; a
-    // repeat callback for the stop shown is let go before it's counted.
+    // repeat callback for the stop shown is let go before it's counted. A
+    // pick made before the day, zone, country or card data changed isn't sent.
     private func live(_ batch: [ArrivalGather.Entry], epoch begun: Int) async {
         let session = ShoppingSession.shared
+        await prepareTableIfWanted()
+        let basis = Self.tableBasis()
+        guard epoch == begun else { return }
         let current = batch.filter { entry in places.contains { $0.id == entry.place.id && !$0.muted } }
         guard stateRead, let pending = session.arriving(current.map { ($0.place.id, $0.date) }),
               let place = places.first(where: { $0.id == pending.place })
@@ -967,17 +993,64 @@ nonisolated struct NudgeWatchRows: Decodable {
             fields["log"] = parsed
         }
         let still = { self.epoch == begun && self.on && self.delivery == .lockScreen && WatchedPlace.pickable(place.id, in: self.places) }
-        guard let data = try? await AppModel.shared.raw("nudgeStop", fields, wallet: false), still(),
-              !gather.left(place.id, since: pending.arrived, epoch: begun, departed: departed),
+        let reach = visitReach
+        let stands = {
+            still() && basis == Self.tableBasis()
+                && !self.gather.left(place.id, since: pending.arrived, epoch: begun, departed: self.departures.last(near: place.location, within: reach))
+        }
+        guard let data = try? await AppModel.shared.raw("nudgeStop", fields, wallet: false), stands(),
               let stop = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               stop["show"] as? Bool == true,
               let picked = stop["live"] as? [String: Any], let logged = stop["log"] as? [String: Any],
               let shown = (try? JSONSerialization.data(withJSONObject: picked)).flatMap({ try? JSONDecoder().decode(ShoppingRow.self, from: $0) }),
               let log = try? JSONSerialization.data(withJSONObject: logged)
         else { return }
-        guard await session.show(pending, row: shown) else { return }
+        guard await session.show(pending, row: shown, still: stands) else { return }
         state.log = String(decoding: log, as: UTF8.self)
         save()
+    }
+
+    // The trip's picks, made again from the wallet as it is now: at the
+    // start, after anything they're made from changes, and on unlock. Not
+    // while the wallet can't be read or a purchase waits to be recorded:
+    // until then the trip shows no store rather than an old pick.
+    func prepareTable() async {
+        let session = ShoppingSession.shared
+        session.refresh(basis: Self.tableBasis())
+        guard on, delivery == .lockScreen, stateRead, session.running,
+              UIApplication.shared.isProtectedDataAvailable, AppModel.shared.isReady, !AppModel.shared.writesWaiting
+        else { return }
+        let generation = session.tableGeneration
+        let basis = Self.tableBasis()
+        guard let data = try? await AppModel.shared.rawReadableWallet("shoppingTable", tableFields(on: Day.text(.now)), worker: true),
+              basis == Self.tableBasis(),
+              let table = ShoppingTable(data, generation: generation, basis: basis)
+        else { return }
+        session.use(table)
+    }
+
+    func prepareTableIfWanted() async {
+        if ShoppingSession.shared.refresh(basis: Self.tableBasis()) { await prepareTable() }
+    }
+
+    func tableFields(on day: String) -> [String: Any] {
+        ShoppingTable.fields(
+            places: places.map { (id: $0.id, query: $0.query, kind: $0.kind, muted: $0.muted, exact: $0.exact == true) },
+            targets: state.targets,
+            log: state.log,
+            day: day,
+            abroad: AbroadMode.shared.on
+        )
+    }
+
+    // Readable while the phone is locked: the day, time zone, country and
+    // card data a table was made for.
+    static func tableBasis(now: Date = .now) -> String {
+        let abroad = AbroadMode.shared
+        return ShoppingTable.basis(
+            day: Day.text(now), zone: TimeZone.current.identifier,
+            country: abroad.on ? abroad.country ?? "abroad" : nil, data: AppModel.shared.dataVersion
+        )
     }
 
     // The trip's pick for a place: by its id, or for a place found since
@@ -1256,6 +1329,26 @@ struct ArrivalGather {
         let taken = entries
         entries = []
         return taken.isEmpty ? nil : taken
+    }
+}
+
+// Where and when the phone last left somewhere, from visits' ends, so a
+// departure applies to the places near it, as `left(_:on:)` retires them,
+// and to a place a look finds there meanwhile. In memory only, and only for
+// as long as an arrival can be late.
+struct Departures {
+    private var seen: [(at: CLLocation, on: Date)] = []
+    private static let kept = 20
+    private static let held: TimeInterval = 30 * 60 // StoreNudges.late
+
+    mutating func record(_ location: CLLocation, on date: Date) {
+        let newest = max(seen.map(\.on).max() ?? date, date)
+        seen = Array((seen + [(location, date)]).filter { newest.timeIntervalSince($0.on) < Self.held }.suffix(Self.kept))
+    }
+
+    // The latest departure within `reach` of this place.
+    func last(near place: CLLocation, within reach: CLLocationDistance) -> Date? {
+        seen.filter { $0.at.distance(from: place) <= reach }.map(\.on).max()
     }
 }
 

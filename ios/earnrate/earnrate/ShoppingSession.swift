@@ -98,6 +98,7 @@ final class SystemShoppingActivities: ShoppingActivities {
     struct Pending: Equatable {
         let trip: String
         let generation: Int
+        let table: Int
         let place: String
         let arrived: Date
         let expires: Date
@@ -118,8 +119,12 @@ final class SystemShoppingActivities: ShoppingActivities {
     private(set) var stop: Stop?
     private(set) var failed = false
     private(set) var generation = 0
-    // Bumped at each start and end: a table made for another trip is refused.
+    // Bumped at each start and end.
     private(set) var tripGeneration = 0
+    // Bumped at each start and end, and whenever something a pick is made
+    // from changes: a table made before is refused, and an arrival taken
+    // before isn't shown.
+    @ObservationIgnored private(set) var tableGeneration = 0
     #if DEBUG
     private(set) var times: [String] = []
     #endif
@@ -166,7 +171,7 @@ final class SystemShoppingActivities: ShoppingActivities {
             failed = false
             generation += 1
             tripGeneration += 1
-            table = nil
+            invalidateTable()
             #if DEBUG
             times = []
             #endif
@@ -193,20 +198,48 @@ final class SystemShoppingActivities: ShoppingActivities {
         return true
     }
 
-    // The table for this trip, made with `tripGeneration` as its generation.
+    // The table for this trip, made with the `tableGeneration` read when
+    // its making began: refused if anything was invalidated since.
     @discardableResult
     func use(_ table: ShoppingTable) -> Bool {
-        guard trip != nil, table.generation == tripGeneration else { return false }
+        guard trip != nil, table.generation == tableGeneration else { return false }
         self.table = table
         return true
     }
 
+    // Before the wallet, its usage or the card data change, and when a
+    // purchase is queued: no store shows until a table made after it is in.
+    // A store shown goes back to waiting, so its place can be decided again.
+    func invalidateTable() {
+        tableGeneration += 1
+        table = nil
+        retire()
+    }
+
+    var tableWanted: Bool { trip != nil && table == nil }
+
+    // A table made for another day, time zone, country or card data goes.
+    // True when the trip needs a table made.
+    @discardableResult
+    func refresh(basis: String) -> Bool {
+        if let table, table.basis != basis { invalidateTable() }
+        return tableWanted
+    }
+
+    // Places Apple Maps now names differently under the same id: their rows
+    // go, and a store shown at one stops showing.
+    func forget(places ids: Set<String>) {
+        guard !ids.isEmpty else { return }
+        table?.forget(ids)
+        if let stop, ids.contains(stop.place) { retire() }
+    }
+
     func row(place: String, on day: String) -> ShoppingRow? {
-        table?.row(place: place, on: day, generation: tripGeneration)
+        table?.row(place: place, on: day, generation: tableGeneration)
     }
 
     func row(store: String, on day: String) -> ShoppingRow? {
-        table?.row(store: store, on: day, generation: tripGeneration)
+        table?.row(store: store, on: day, generation: tableGeneration)
     }
 
     func arriving(at places: [String], on date: Date) -> Pending? {
@@ -243,27 +276,40 @@ final class SystemShoppingActivities: ShoppingActivities {
         #if DEBUG
         mark("Callback", at: time)
         #endif
-        return Pending(trip: trip.id, generation: generation, place: place, arrived: date, expires: expires)
+        return Pending(trip: trip.id, generation: generation, table: tableGeneration, place: place, arrived: date, expires: expires)
     }
 
-    // True once the update is sent for this trip and stop: then, and only
-    // then, the stop counts in the nudge log.
+    // True once the system took the update for this trip and stop: then,
+    // and only then, the stop counts in the nudge log, even if it's left
+    // right after. `still` is the caller's own check (the place still
+    // watched, not muted), made again as the update goes, behind any sent
+    // before it.
     @discardableResult
-    func show(_ pending: Pending, row: ShoppingRow? = nil) async -> Bool {
-        guard reconcile(), let trip, trip.id == pending.trip, generation == pending.generation,
-              pending.expires > now()
-        else { return false }
+    func show(_ pending: Pending, row: ShoppingRow? = nil, still: @escaping () -> Bool = { true }) async -> Bool {
+        guard reconcile(), let trip, stands(pending, on: trip.id) else { return false }
         sequence += 1
         let marker = sequence
-        stop = Stop(place: pending.place, arrived: pending.arrived, expires: pending.expires, row: row)
+        let shown = Stop(place: pending.place, arrived: pending.arrived, expires: pending.expires, row: row)
+        stop = shown
         var sent = false
-        send { sent = await $0.update(trip.id, .arrived(marker), stale: pending.expires) }
+        send { [weak self] activities in
+            guard let self, self.stands(pending, on: trip.id), self.stop == shown, still() else { return }
+            sent = await activities.update(trip.id, .arrived(marker), stale: pending.expires)
+        }
         await settled()
-        guard sent, self.trip?.id == trip.id, stop?.place == pending.place else { return false }
+        if !sent, stop == shown { stop = nil }
         #if DEBUG
-        mark("Update", at: now())
+        if sent { mark("Update", at: now()) }
         #endif
-        return true
+        return sent
+    }
+
+    // The trip and this arrival are still current, and so is the table it
+    // was taken with.
+    private func stands(_ pending: Pending, on id: String) -> Bool {
+        let time = now()
+        guard let trip, trip.id == id, trip.id == pending.trip, time < trip.deadline else { return false }
+        return generation == pending.generation && pending.table == tableGeneration && pending.expires > time
     }
 
     // The phone left a place: its store stops showing. An exit from before
@@ -286,9 +332,9 @@ final class SystemShoppingActivities: ShoppingActivities {
         self.trip = nil
         stop = nil
         latest = nil
-        table = nil
         generation += 1
         tripGeneration += 1
+        invalidateTable()
         let id = trip.id
         send { await $0.end(id) }
         changed?()
