@@ -11,7 +11,7 @@ import {
   offerDeadline,
 } from '../../src/engine/bonus.ts'
 import { dayOne } from '../../src/engine/day-one.ts'
-import { noMinimumText } from '../../src/engine/offers.ts'
+import { noMinimumText, withOfferDays } from '../../src/engine/offers.ts'
 import { bonusPlan } from '../../src/engine/day-one-bonus.ts'
 import { inEffect } from '../../src/engine/periods.ts'
 import type { Spending } from '../../src/engine/renewal.ts'
@@ -547,11 +547,14 @@ export const DAY_ONE_OFFER = {
 // says, so never "no spending required".
 const NO_MINIMUM = 'with no minimum spend'
 
-const noMinimum = (
-  catalog: Catalog,
-  id: string,
-  offer: NonNullable<Card['welcome_offer']>,
-) => noMinimumText({ days: offerDays(catalog, id, offer) ?? null })
+type WelcomeOffer = NonNullable<Card['welcome_offer']>
+type WithTerms = WelcomeOffer & {
+  days?: number | null
+  outside?: string | null
+}
+
+const noMinimum = (catalog: Catalog, id: string, offer: WelcomeOffer) =>
+  noMinimumText(withOfferDays<WithTerms>(catalog, id, offer))
 
 const unitWord = (catalog: Catalog, card: Card) =>
   /miles$/i.test(currencyName(catalog, card.currency)) ? 'miles' : 'points'
@@ -587,6 +590,11 @@ const windowWord = (
 ) => {
   const days = offerDays(catalog, id, offer)
   return days === undefined ? monthsWord(offer.months) : `${String(days)} days`
+}
+
+const outsideWord = (catalog: Catalog, id: string, offer: WelcomeOffer) => {
+  const { outside } = withOfferDays<WithTerms>(catalog, id, offer)
+  return outside === null || outside === undefined ? '' : ` outside ${outside}`
 }
 
 // Whole months from the opening day to the spend-by day, when it's whole.
@@ -942,7 +950,7 @@ export function dayOneOffer<L>(
           reward: rewardText(catalog, card, offer, offer.varies === true),
           terms:
             offer.spend > 0
-              ? `After ${money(offer.spend)} in ${windowWord(catalog, card.id, offer)}`
+              ? `After ${money(offer.spend)}${outsideWord(catalog, card.id, offer)} in ${windowWord(catalog, card.id, offer)}`
               : capitalize(
                   noMinimum(catalog, card.id, offer).replace(/^with /, ''),
                 ),

@@ -671,7 +671,10 @@ describe('the welcome bonus', () => {
   test('an offer with no spending to track shows its terms without a task', () => {
     for (const [id, window] of [
       ['chase-prime-visa', ''],
-      ['capital-one-rei-co-op-mastercard', ', a purchase within 60 days'],
+      [
+        'capital-one-rei-co-op-mastercard',
+        ', a purchase outside REI within 60 days',
+      ],
       ['verizon-visa-card', ', a purchase within 90 days'],
     ] as const) {
       const w = wallet(id, { opened: today })
@@ -696,6 +699,21 @@ describe('the welcome bonus', () => {
       expect(offer).toContain('with no minimum spend')
       if (window) expect(offer).toContain(window.split('within ')[1])
     }
+  })
+
+  test("REI Co-op's tile, offer and Offer section all say the purchase is outside REI", () => {
+    const id = 'capital-one-rei-co-op-mastercard'
+    const w = wallet(id, { opened: today })
+    const o = dayOneOffer(catalog, w, { id, today, spending }, cardOf)
+    expect([
+      screen(w, id).bonus?.line,
+      o.published?.terms,
+      o.how.sections.find((x) => x.title === 'Offer')?.text,
+    ]).toEqual([
+      expect.stringContaining('a purchase outside REI within 60 days'),
+      expect.stringContaining('a purchase outside REI within 60 days'),
+      expect.stringContaining('outside REI'),
+    ])
   })
 
   test('a draft with its reward cleared shows no forecast, beside the public offer', () => {
