@@ -4,11 +4,18 @@ import SwiftUI
 // and every condition stay together; the rest is under How this is worked out.
 struct AnswerView: View {
     let row: WatchScreen.Row
+    var nearby = true
+    let updated: Date
     let explain: () -> Void
     @Environment(\.redactionReasons) private var redaction
 
     var body: some View {
         ScrollView {
+            if !nearby {
+                NotNearby(updated: updated)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.bottom, 6)
+            }
             VStack(alignment: .leading, spacing: 4) {
                 Text(row.label)
                     .font(.footnote)

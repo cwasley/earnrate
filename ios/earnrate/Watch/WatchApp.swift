@@ -129,7 +129,7 @@ struct WatchScreenView: View {
                         if screen.shows(route), let row = screen.row(route.key) {
                             switch route {
                             case .answer:
-                                AnswerView(row: row) { open(.explain(row.key)) }
+                                AnswerView(row: row, nearby: nearby, updated: screen.updated) { open(.explain(row.key)) }
                             case .explain:
                                 ExplanationView(row: row, updated: screen.updated)
                             }

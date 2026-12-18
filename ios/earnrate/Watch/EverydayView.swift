@@ -12,15 +12,7 @@ struct EverydayView: View {
     var body: some View {
         List {
             if !nearby {
-                Section {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Label("iPhone not nearby", systemImage: "iphone.slash")
-                        Text("Updated at \(screen.updated.formatted(date: .omitted, time: .shortened))")
-                            .foregroundStyle(.secondary)
-                    }
-                    .font(.footnote)
-                    .accessibilityElement(children: .combine)
-                }
+                Section { NotNearby(updated: screen.updated) }
             }
             if let here = screen.here {
                 Section("Here") { line(here) }
@@ -55,6 +47,21 @@ struct EverydayView: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(redaction.contains(.privacy) ? row.spokenPrivately : row.spoken)
         .accessibilityAddTraits(.isButton)
+    }
+}
+
+// Out of iPhone's reach: the picks shown are from when iPhone last sent them.
+struct NotNearby: View {
+    let updated: Date
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Label("iPhone not nearby", systemImage: "iphone.slash")
+            Text("Updated at \(updated.formatted(date: .omitted, time: .shortened))")
+                .foregroundStyle(.secondary)
+        }
+        .font(.footnote)
+        .accessibilityElement(children: .combine)
     }
 }
 
