@@ -19,6 +19,8 @@ struct DayOneOfferView: View {
     @State private var picking: Field?
     // A new opening day moves a spend-by day that followed the offer's window.
     @State private var fillBy = false
+    @State private var spendUnreadable = false
+    @State private var spentUnreadable = false
     @AccessibilityFocusState private var failureFocused: Bool
 
     private enum Field: String, Identifiable {
@@ -63,9 +65,9 @@ struct DayOneOfferView: View {
                             .fixedSize()
                             .accessibilityLabel(unitLabel)
                     }
-                    DollarField(label: start.labels.spend, value: draft.spend, live: true) { draft.spend = $0 }
+                    DollarField(label: start.labels.spend, value: draft.spend, live: true, unreadable: $spendUnreadable) { draft.spend = $0 }
                     dayRow(start.labels.by, draft.by, .by)
-                    DollarField(label: start.labels.spent, value: draft.spent, live: true) { draft.spent = $0 ?? 0 }
+                    DollarField(label: start.labels.spent, value: draft.spent, live: true, unreadable: $spentUnreadable) { draft.spent = $0 ?? 0 }
                 } header: {
                     if let card = shown?.card {
                         Text(card.shortName).foregroundStyle(Color.inkSecondary)
@@ -179,6 +181,8 @@ struct DayOneOfferView: View {
         saving = true
         defer { saving = false }
         draft.reward = Self.number(rewardText)
+        // Same words as the engine's `DAY_ONE_OFFER.badSpent`.
+        if spentUnreadable { return fail("Spent so far must be $0 or more.") }
         if fillBy {
             do {
                 take(try await model.dayOneOffer(id, preview: false, draft: draft))
@@ -186,7 +190,10 @@ struct DayOneOfferView: View {
                 return fail(error.localizedDescription)
             }
         }
-        guard let refused = await model.dayOneOfferSave(id, draft: draft, savedBonus: start.savedBonus, moveDeadline: moveDeadline) else {
+        var submit = draft
+        // Refused by the engine as no spending entered, like the reward.
+        if spendUnreadable { submit.spend = nil }
+        guard let refused = await model.dayOneOfferSave(id, draft: submit, savedBonus: start.savedBonus, moveDeadline: moveDeadline) else {
             done()
             dismiss()
             return

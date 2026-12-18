@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { beforeAll, describe, expect, test } from 'vitest'
 import { loadCatalog } from '../src/data/load.ts'
+import { DAY_ONE_OFFER } from '../ios/engine/day-one.ts'
 import { cardPage, dayOneInvitation, useCatalog } from '../ios/engine/entry.ts'
 
 const catalog = await loadCatalog()
@@ -86,6 +87,16 @@ describe('the welcome bonus screens', () => {
     expect(editor).toContain('if refused.confirm')
     expect(editor).toContain('save(moveDeadline: true)')
     expect(editor).toContain('savedBonus: start.savedBonus')
+  })
+
+  test("spending the editor can't read is refused, not saved as its last figure", () => {
+    const editor = swift('DayOneOfferView.swift')
+    expect(editor).toContain('unreadable: $spendUnreadable')
+    expect(editor).toContain('unreadable: $spentUnreadable')
+    expect(editor).toContain('if spendUnreadable { submit.spend = nil }')
+    expect(editor).toContain(
+      `if spentUnreadable { return fail("${DAY_ONE_OFFER.badSpent}") }`,
+    )
   })
 
   test('working the editor out again never writes', () => {

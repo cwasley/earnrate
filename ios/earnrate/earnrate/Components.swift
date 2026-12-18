@@ -279,6 +279,9 @@ struct DollarField: View {
     var row: String? = nil
     // Saves on each keystroke, for a form whose own button submits it.
     var live = false
+    // Set while the typed text isn't a figure, which saves nothing, so a form
+    // can refuse it instead of submitting the last figure that was.
+    var unreadable: Binding<Bool>? = nil
     let onSave: (Double?) -> Void
 
     @State private var text = ""
@@ -336,6 +339,8 @@ struct DollarField: View {
         .onAppear { text = Self.format(value) }
         .onDisappear(perform: save)
         .onChange(of: text) {
+            let typed = text.replacingOccurrences(of: "$", with: "").trimmingCharacters(in: .whitespaces)
+            unreadable?.wrappedValue = focused && !typed.isEmpty && Self.number(typed) == nil
             guard focused else { return }
             edited = true
             if live { save() }
