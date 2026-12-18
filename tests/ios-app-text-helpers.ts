@@ -13,8 +13,13 @@ import {
   cardIndex,
   cardPage,
   cards,
+  easyModeScreen,
+  easyWallet,
+  easyWidget,
   cardSettings,
   compareCards,
+  dayOneOffer,
+  dayOneScreen,
   comparePicker,
   logPurchase,
   nearby,
@@ -54,6 +59,7 @@ import {
   loadPlaceWords,
   loadWallet,
 } from '../src/data/load.ts'
+import { EVERYDAY_PURCHASES } from '../src/engine/cheat-sheet.ts'
 import { LIFE_EVENTS } from '../src/engine/life-events.ts'
 import { addDays } from '../src/engine/periods.ts'
 import type { Catalog } from '../src/schema/catalog.ts'
@@ -279,6 +285,14 @@ export const novemberHistory = {
   },
 }
 
+// Easy mode with no saved cards answers a batch of the card data at a time.
+function easyAll(request: Parameters<typeof easyModeScreen>[0]) {
+  let result = easyModeScreen(request)
+  while (result.kind === 'partial')
+    result = easyModeScreen({ ...request, prior: result.prior })
+  return result
+}
+
 export function screens(wallet: Wallets[string]): [string, unknown][] {
   const today = TODAY
   const TRIP = {
@@ -427,6 +441,21 @@ export function screens(wallet: Wallets[string]): [string, unknown][] {
     ),
     ['reminders', reminders({ wallet, today })],
     [
+      'reminders, picker adds',
+      reminders({
+        wallet,
+        today,
+        adds: held.map((cardId) => ({ cardId, added: addDays(today, -1) })),
+      }),
+    ],
+    ...held.flatMap((id): [string, unknown][] => [
+      [`day one ${id}`, dayOneScreen({ wallet, id, today })],
+      [
+        `day one offer ${id}`,
+        dayOneOffer({ wallet, id, today, opened: today }),
+      ],
+    ]),
+    [
       'wallet pass',
       { ...walletPass({ wallet, today }), url: null, fields: null },
     ],
@@ -478,6 +507,41 @@ export function screens(wallet: Wallets[string]): [string, unknown][] {
     'abroad answer',
     answer({ query: 'Restaurants', wallet, abroad: true, today }),
   ])
+  for (const [where, spending] of [
+    ['easy mode', undefined],
+    ['easy mode, own spending', OWN_SPENDING],
+  ] as const) {
+    const easy = easyAll({ wallet, today, spending })
+    shown.push([where, easy])
+    shown.push([`${where}, wallet row`, easyWallet({ wallet })])
+    if (easy.kind === 'held') {
+      shown.push([
+        `${where}, wallet with rules on`,
+        easyWallet({ wallet, accepted: easy.mapping }),
+      ])
+      shown.push([
+        `${where}, widget`,
+        easyWidget({
+          accepted: easy.mapping,
+          labels: EVERYDAY_PURCHASES.map((p) => p.label),
+          until: today,
+        }),
+      ])
+      shown.push([
+        `${where}, saved rules`,
+        easyModeScreen({ wallet, today, spending, accepted: easy.mapping }),
+      ])
+      shown.push([
+        `${where}, saved rules gone`,
+        easyModeScreen({
+          wallet,
+          today,
+          spending,
+          accepted: { defaultId: 'a-card-no-longer-offered' },
+        }),
+      ])
+    }
+  }
   shown.push(['Who pays quick purchases', whoPaysQuick()])
   for (const query of ['Dining 80', 'Groceries 80', 'Costco', 'Hotels 200']) {
     const { view, every } = whoPaysForPurchase({

@@ -65,11 +65,13 @@ enum ReminderSchedule {
         #if DEBUG
         // `-EarnrateRemindSoon YES`: the first morning again, ten seconds
         // out, to see one arrive; `digest` the first with several
-        // reminders; `renewal` the first annual-fee one; `trip` the trip's.
+        // reminders; `renewal` the first annual-fee one; `trip` the trip's;
+        // `setup` the first with a Day one setup review.
         let soon = UserDefaults.standard.string(forKey: "EarnrateRemindSoon")
         let pick = switch soon {
         case "renewal": mornings.first { $0.opens == .keep }
         case "trip": mornings.first { $0.items.contains { $0.hasPrefix("trip-") } }
+        case "setup": mornings.first { $0.items.contains { $0.hasPrefix("enroll-") } }
         case "digest": mornings.first { $0.items.count > 1 }
         case "YES": mornings.first
         default: Reminders.Morning?.none
@@ -148,6 +150,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         let keep = info["opens"] as? String == Reminders.Opens.keep.rawValue
         let todo = info["opens"] as? String == Reminders.Opens.todo.rawValue
         let trip = info["opens"] as? String == Reminders.Opens.trip.rawValue
+        let dayOne = info["opens"] as? String == Reminders.Opens.dayOne.rawValue
         DispatchQueue.main.async {
             if let place {
                 if mute {
@@ -165,6 +168,8 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
                 Announcements.open(news)
             } else if trip {
                 AppModel.shared.go(.trip)
+            } else if let cardId, dayOne, !cardId.isEmpty {
+                AppModel.shared.go(.dayOne(cardId))
             } else if todo {
                 AppModel.shared.go(.todo)
             } else if let cardId, keep {

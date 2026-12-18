@@ -612,7 +612,7 @@ export const OfferComparisonSchema = z.object({
       months: z.number(),
       // The window in days when the bank states it that way ("within the
       // first 90 days"): say it rather than months.
-      days: z.number().nullable(),
+      days: z.number().nullable().optional(),
       // The stores the qualifying purchase must be outside of ("REI").
       outside: z.string().nullable().optional(),
       validTo: z.string().nullable(),

@@ -259,7 +259,7 @@ const windowText = (o: Pick<OfferTerms, 'months' | 'days'>) =>
 
 // An issuer that gives days for an offer with no minimum spend wants a
 // purchase within them (REI Co-op, Verizon).
-const noMinimumText = (o: Pick<OfferTerms, 'days' | 'outside'>) =>
+export const noMinimumText = (o: Pick<OfferTerms, 'days' | 'outside'>) =>
   `with no minimum spend${
     o.days === null || o.days === undefined
       ? ''

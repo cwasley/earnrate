@@ -1149,6 +1149,8 @@ struct CardSettings: Decodable {
         let spentLabel: String
         let spent: Double
         let pace: Pace?
+        // Day one's offer editor.
+        let edit: String?
     }
 
     struct Milestone: Decodable {
@@ -1438,6 +1440,8 @@ struct CardPage: Decodable {
     let checked: String
     let sources: [String]
     let compare: String
+    // Day one's row: a held card's setup, or a preview that saves nothing.
+    let dayOne: String?
     let watch: Watch?
 
     // "$300/yr" over "Lululemon"; what it pays and how, a tap away.
@@ -2341,6 +2345,7 @@ nonisolated struct Reminders: Decodable {
         case keep
         case todo
         case trip
+        case dayOne = "day-one"
     }
 
     let reminders: [Item]

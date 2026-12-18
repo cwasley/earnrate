@@ -465,6 +465,7 @@ test('cards a store refuses leave the other side paying, said once', () => {
     'saved',
   )
   expect(view.headline).toBe('You pay')
+  expect(view.winner).toBe('You')
   expect(view.conditions).toEqual([
     'Costco takes only Visa in-store.',
     'Partner has no card Costco takes.',

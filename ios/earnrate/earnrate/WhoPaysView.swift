@@ -83,6 +83,7 @@ struct WhoPaysView: View {
     @State private var showingPartner: Bool
     @State private var friendName: String
     @State private var theirArts: (ids: [String], arts: [CardArt]) = ([], [])
+    @State private var yourArts: (ids: [String], arts: [CardArt]) = ([], [])
     @FocusState private var searching: Bool
     @Environment(\.dynamicTypeSize) private var size
 
@@ -180,6 +181,12 @@ struct WhoPaysView: View {
             guard !Task.isCancelled else { return }
             theirArts = (ids, arts)
         }
+        .task(id: guest.localCards ?? []) {
+            let ids = guest.localCards ?? []
+            let arts = ids.isEmpty ? [] : ((try? await model.partnerRows(ids))?.map(\.art) ?? [])
+            guard !Task.isCancelled else { return }
+            yourArts = (ids, arts)
+        }
         .task(id: guest.fragment) {
             guard let fragment = guest.fragment, link == nil else { return }
             do {
@@ -255,12 +262,18 @@ struct WhoPaysView: View {
             }
             Button { picking = .yours } label: {
                 sideRow(text.sides.yours,
-                        value: guest.localCards.map { String($0.count) } ?? (model.hasCards ? text.yourWallet : nil))
+                        value: guest.localCards.map { String($0.count) } ?? (model.hasCards ? text.yourWallet : nil),
+                        arts: yourCardArts)
             }
         } footer: {
             Text(text.privacy).foregroundStyle(Color.inkSecondary)
         }
         .surfaceRows()
+    }
+
+    private var yourCardArts: [CardArt] {
+        guard let ids = guest.localCards else { return model.walletCards.map(\.art) }
+        return yourArts.ids == ids ? yourArts.arts : []
     }
 
     private func partnerLink(_ text: WhoPaysScreenText) -> some View {

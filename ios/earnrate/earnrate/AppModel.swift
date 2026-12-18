@@ -172,6 +172,7 @@ struct BillRequest: Equatable {
         case changes // What changed on the saved cards
         case todo // several reminders at once: My wallet's to-do
         case trip // the trip reminder: the trip page
+        case dayOne(String) // a card's setup review: its Day one, or My wallet once it's gone
     }
 
     private(set) var phase: Phase = .loading
@@ -286,6 +287,10 @@ struct BillRequest: Equatable {
     private let wallet = WalletFile()
     // A kept Who pays? partner: this iPhone only, never in the wallet.
     let partner = PartnerStore(unlocked: { UIApplication.shared.isProtectedDataAvailable })
+    // Easy mode's saved rules: this iPhone only, never in the wallet.
+    let easy = EasyModeStore(unlocked: { UIApplication.shared.isProtectedDataAvailable })
+    // Day one's record of picker adds: this iPhone only, never in the wallet.
+    let dayOne = DayOneStore(unlocked: { UIApplication.shared.isProtectedDataAvailable })
     @ObservationIgnored lazy var purchases = PurchaseCommit(
         files: SpendFiles(directory: .applicationSupportDirectory),
         unlocked: { UIApplication.shared.isProtectedDataAvailable },
@@ -298,6 +303,10 @@ struct BillRequest: Equatable {
                 walletCopyChanged()
                 if isReady { try? await refreshWallet() }
             }
+        },
+        replaced: { [unowned self] in
+            try easy.reset(notice: nil)
+            try dayOne.reset()
         }
     )
 
@@ -399,6 +408,8 @@ struct BillRequest: Equatable {
                 Task { @MainActor in
                     let model = AppModel.shared
                     if model.partner.state == .locked, model.isReady { await model.loadPartner() }
+                    if model.easy.state == .locked, model.isReady { model.loadEasy() }
+                    if model.dayOne.locked, model.isReady { model.dayOne.load() }
                     guard model.retryAfterUnlock, UIApplication.shared.isProtectedDataAvailable else { return }
                     model.retryAfterUnlock = false
                     model.phase = .loading
@@ -461,6 +472,24 @@ struct BillRequest: Equatable {
                 }
                 return
             }
+            if UserDefaults.standard.bool(forKey: "EarnrateDayOneChecks") {
+                do {
+                    try await DayOneStoreChecks.run(engine)
+                    print("DayOneStoreChecks passed")
+                } catch {
+                    preconditionFailure("DayOneStoreChecks failed: \(error)")
+                }
+                return
+            }
+            if UserDefaults.standard.bool(forKey: "EarnrateEasyChecks") {
+                do {
+                    try await EasyModeStoreChecks.run(engine)
+                    print("EasyModeStoreChecks passed")
+                } catch {
+                    preconditionFailure("EasyModeStoreChecks failed: \(error)")
+                }
+                return
+            }
             if UserDefaults.standard.bool(forKey: "EarnrateSpendChecks") {
                 do {
                     try await SpendStoreChecks.run()
@@ -477,6 +506,7 @@ struct BillRequest: Equatable {
             AbroadMode.shared.followTrip()
             home = try await request("home", Self.homeFields)
             if let home { StoreNudges.shared.useText(home.nudges) }
+            dayOne.load()
             try await refreshWallet()
             walletLoaded = true
             #if DEBUG
@@ -489,6 +519,8 @@ struct BillRequest: Equatable {
             }
             #endif
             await loadPartner()
+            loadEasy()
+            reconcileDayOne()
             // An update, or a write that failed, still gets its copy.
             walletCopyChanged(atLaunch: true)
             routable = true
@@ -505,9 +537,9 @@ struct BillRequest: Equatable {
             #if DEBUG
             if let screen = UserDefaults.standard.string(forKey: "EarnrateOpen") {
                 openForScreenshot(screen)
-                // The trip page and the Plans with no cards are shot without
-                // the welcome over them.
-                if screen.hasPrefix("travel") || screen.hasPrefix("answer:") || screen == "next:plans" || screen == "wallet:plans" {
+                // The trip page, Easy mode and the Plans with no cards are
+                // shot without the welcome over them.
+                if screen.hasPrefix("travel") || screen.hasPrefix("answer:") || screen.hasPrefix("easy") || screen == "next:plans" || screen == "wallet:plans" {
                     welcome = false
                 }
             }
@@ -551,12 +583,17 @@ struct BillRequest: Equatable {
     // `settings` (the wallet's settings),
     // `my-spending` (My spending, from the settings),
     // `card-settings:amex-gold#credits` (a saved card's settings, at a part),
+    // `day-one:amex-gold` (Day one; `#preview`, `#credit=<id>`, `#offer`
+    // its welcome bonus, `#editor` with My offer open),
+    // `day-one-invite:amex-gold,amex-platinum` (the offer after Add cards),
     // `keep:amex-platinum` (a fee reminder's card page), `outside:Costco` (a widget tap
     // over the open Settings sheet, 3 seconds in) or
     // `brief:Whole Foods` (Siri's snippet for it), for screenshots and
     // recordings from the command line.
     var screenshotDetail: String?
     var screenshotBrief: Brief?
+    // `widgets:easy`: the Lock Screen widgets with Easy mode's field.
+    var screenshotEasyWidgets: WidgetSnapshot?
     var screenshotSpending = false
 
     // `who-pays:<share|code|details|keep|friend|same|empty|invalid|partner|link|bad-link>[:<purchase>[:<amount>[:<friend's name>]]]`.
@@ -587,10 +624,65 @@ struct BillRequest: Equatable {
         incoming = .whoPays(guest)
     }
 
+    // `easy` (the preview: across every card with `--wallet empty`),
+    // `easy:details` (How this is worked out), `easy:spending` (My spending
+    // over it, then Back after 4 seconds), `easy:add` (Add my cards from
+    // the preview), `easy:on` (the rules turned on first), `easy:wallet`
+    // (turned on, then My wallet's row and sheet) or `easy:full` (turned
+    // on, then Full cheat sheet).
+    private func openEasy(_ detail: String?) {
+        walletPath = [.easyMode]
+        switch detail {
+        case "spending":
+            walletPath = [.easyMode, .mySpending]
+            Task {
+                try? await Task.sleep(for: .seconds(4))
+                walletPath = [.easyMode]
+            }
+        case "details", "add", "on", "wallet", "full":
+            Task {
+                guard let result = try? await easyModeScreen(), let plan = result.text.plan else { return }
+                switch detail {
+                case "details": walletPath = [.easyMode, .easyDetails(plan.details)]
+                case "add": addingCards = true
+                case "wallet", "full":
+                    try? turnOnEasy(plan.mapping, from: result.stamp)
+                    walletPath = detail == "full" ? [.fullSheet] : []
+                default: try? turnOnEasy(plan.mapping, from: result.stamp)
+                }
+            }
+        default: break
+        }
+    }
+
+    // `widgets:easy`: the estimate's rules turned on, and the Lock Screen
+    // widgets drawn with Easy mode's field beside each sheet as a fixture
+    // from the engine. The widgets' own file is left as it is.
+    private func showEasyWidgets() {
+        Task {
+            guard let result = try? await easyModeScreen(), let plan = result.text.plan else { return }
+            try? turnOnEasy(plan.mapping, from: result.stamp)
+            guard let data = try? await raw("widgets", [:], wallet: true, worker: true),
+                  var object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                  var sheets = object["sheets"] as? [[String: Any]]
+            else { return }
+            for i in sheets.indices {
+                let labels = (sheets[i]["rows"] as? [[String: Any]])?.compactMap { $0["label"] } ?? []
+                let fields: [String: Any] = ["accepted": plan.mapping.fields, "labels": labels, "until": sheets[i]["until"] ?? ""]
+                guard let easy = try? await raw("easyWidget", fields, wallet: false) else { return }
+                sheets[i]["easy"] = try? JSONSerialization.jsonObject(with: easy, options: .fragmentsAllowed)
+            }
+            object["sheets"] = sheets
+            guard let merged = try? JSONSerialization.data(withJSONObject: object) else { return }
+            screenshotEasyWidgets = try? JSONDecoder().decode(WidgetSnapshot.self, from: merged)
+        }
+    }
+
     private func openForScreenshot(_ screen: String) {
         let parts = screen.split(separator: ":", maxSplits: 1).map(String.init)
         screenshotDetail = parts.count == 2 ? parts[1] : nil
         switch parts.first {
+        case "widgets" where screenshotDetail == "easy": showEasyWidgets()
         case "next": tab = .next // `next:plans` opens A card for a plan
         case "setups":
             // `setups:members` and `setups:pairs` are scrolled to those groups.
@@ -635,6 +727,9 @@ struct BillRequest: Equatable {
                            "failed": "Whole Foods||Gold Card"][screenshotDetail ?? ""] {
                 Task { await debugLogPurchases(taps) }
             }
+        case "easy":
+            tab = .wallet
+            openEasy(screenshotDetail)
         case "score":
             tab = .wallet
             walletPath = [.score]
@@ -669,6 +764,25 @@ struct BillRequest: Equatable {
             let id = String(parts[1].split(separator: "#")[0])
             tab = .wallet
             walletPath = [parts[1].hasSuffix("#offer") ? .offer(id) : .card(id)]
+        case "day-one" where parts.count == 2:
+            // `day-one:amex-gold` from its card page; `#preview` a preview
+            // that saves nothing; `#credit=resy` with that credit open;
+            // `#offer` the welcome bonus; `#editor` with My offer open.
+            let parts = parts[1].split(separator: "#").map(String.init)
+            let id = parts[0]
+            tab = .wallet
+            let preview = parts.contains("preview")
+            walletPath = [.card(id), .dayOne(id, preview: preview)]
+            if parts.contains("offer") || parts.contains("editor") { walletPath.append(.dayOneOffer(id, preview: preview)) }
+        case "day-one-invite" where parts.count == 2:
+            // `day-one-invite:amex-gold[,amex-platinum]`: the offer after Add
+            // cards, over My wallet, for cards held.
+            tab = .wallet
+            let ids = parts[1].split(separator: ",").map(String.init)
+            Task {
+                try? await Task.sleep(for: .seconds(1))
+                dayOneInvite = await dayOneInvitation(ids)
+            }
         case "card-settings" where parts.count == 2:
             let id = parts[1].split(separator: "#", maxSplits: 1).map(String.init)
             tab = .wallet
@@ -1711,6 +1825,76 @@ struct BillRequest: Equatable {
         try await request("whoPaysPartner", ["ids": snapshot.ids, "saved": snapshot.saved, "today": Day.text(.now)])
     }
 
+    // MARK: Easy mode
+
+    var easyStamp: EasyStamp {
+        EasyStamp(wallet: revision, walletFile: wallet.load(), spending: spendingRevision, data: dataVersion,
+                  day: Day.text(.now), choice: easy.revision)
+    }
+
+    func loadEasy() {
+        easy.load(hasCards: hasCards)
+        if easy.choice != nil { Task { await checkEasy() } }
+        reconcileDayOne()
+    }
+
+    // The preview, or the saved rules checked against today's wallet, on the
+    // second engine. With no saved cards it searches a batch of cards at a
+    // time, checking for cancellation between batches; an answer worked out
+    // from a wallet, spending, card data, day or choice that has since
+    // changed is thrown away.
+    func easyModeScreen(accepted: EasyMapping? = nil, progress: ((Int, Int) -> Void)? = nil) async throws -> EasyResult {
+        let stamp = easyStamp
+        let sent = Sent(wallet: stamp.walletFile, spending: spending)
+        var fields: [String: Any] = ["today": stamp.day, "walletRevision": stamp.wallet, "selectionGeneration": stamp.choice]
+        if let accepted { fields["accepted"] = accepted.fields }
+        while true {
+            try Task.checkCancellation()
+            let data = try await raw("easyModeScreen", fields, wallet: true, worker: true, sent: sent)
+            guard easyStamp == stamp else { throw EasyFailure.changed }
+            let object = try JSONSerialization.jsonObject(with: data) as? [String: Any]
+            if object?["kind"] as? String == "partial", let prior = object?["prior"] {
+                fields["prior"] = prior
+                progress?(object?["done"] as? Int ?? 0, object?["total"] as? Int ?? 0)
+                continue
+            }
+            return EasyResult(text: try JSONDecoder().decode(EasyModeText.self, from: data), stamp: stamp)
+        }
+    }
+
+    // The wallet row's words and, with rules on, their sheet: names only,
+    // so it's quick on the main engine.
+    func easyWallet() async throws -> EasyWallet {
+        var fields: [String: Any] = [:]
+        if let mapping = easy.choice?.mapping { fields["accepted"] = mapping.fields }
+        return try await request("easyWallet", fields, wallet: true)
+    }
+
+    // Saves rules only from an answer for the wallet file as it is now.
+    func turnOnEasy(_ mapping: EasyMapping, from stamp: EasyStamp) throws {
+        guard stamp == easyStamp else { throw EasyFailure.changed }
+        if easy.state == .locked { throw EasyFailure.locked }
+        try easy.turnOn(mapping, today: stamp.day)
+    }
+
+    func turnOffEasy() throws {
+        try easy.turnOff()
+    }
+
+    // After every wallet change: saved rules that no longer fit the wallet
+    // are turned off with a word on why. An answer that fails keeps them.
+    func checkEasy() async {
+        guard let choice = easy.choice else { return }
+        guard hasCards else {
+            try? easy.reset(notice: nil)
+            return
+        }
+        guard let result = try? await easyModeScreen(accepted: choice.mapping),
+              case .unavailable(let why) = result.text, why.savedChoice, easy.choice == choice
+        else { return }
+        try? easy.reset(notice: why.message)
+    }
+
     // Both on an ordinary answer: the same purchase, as asked there, for
     // this phone's cards and the kept partner's. Nothing is recorded.
     func whoPaysAnswer(_ query: String, partner: [String], kind: String?, kindFrom: String?, payment: String?,
@@ -2260,14 +2444,43 @@ struct BillRequest: Equatable {
 
     // Each goes through the engine's wallet rules, and returns the engine's
     // reason when it refuses.
+    // Only the regular Add cards picker passes `fromPicker`: its adds are
+    // the ones Day one's setup review is for.
     @discardableResult
-    func add(_ id: String) async -> String? {
-        await change("addCard", ["id": id])
+    func add(_ id: String, fromPicker: Bool = false) async -> String? {
+        await change("addCard", ["id": id]) { [unowned self] after in
+            guard fromPicker, let added = Self.addedDays(after)[id] else { return }
+            dayOne.record(id, added: added)
+        }
     }
 
     @discardableResult
     func remove(_ id: String, keep: Bool = false) async -> String? {
-        await change("removeCard", ["id": id, "keep": keep])
+        let error = await change("removeCard", ["id": id, "keep": keep])
+        if error == nil { dayOne.forget(id) }
+        return error
+    }
+
+    // Each held card's `added` day, from the wallet file as saved.
+    private func heldAdded() -> [String: String] { Self.addedDays(wallet.load()) }
+
+    private static func addedDays(_ data: Data?) -> [String: String] {
+        guard let data,
+              let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let cards = object["cards"] as? [[String: Any]]
+        else { return [:] }
+        var held: [String: String] = [:]
+        for card in cards {
+            if let id = card["id"] as? String { held[id] = card["added"] as? String ?? "" }
+        }
+        return held
+    }
+
+    // Records for cards no longer held as they were added are dropped; an
+    // emptied wallet keeps none.
+    private func reconcileDayOne() {
+        guard !dayOne.locked, !dayOne.adds.isEmpty else { return }
+        if hasCards { dayOne.reconcile(held: heldAdded()) } else { try? dayOne.reset() }
     }
 
     @discardableResult
@@ -2285,27 +2498,75 @@ struct BillRequest: Equatable {
         await change("editPastCards", ["edit": edit])
     }
 
-    private func change(_ name: String, _ fields: [String: Any]) async -> String? {
+    // `saved` sees the wallet as written, before anything is worked out again.
+    private func change(_ name: String, _ fields: [String: Any], replaces: Bool = false,
+                        saved: ((Data?) -> Void)? = nil) async -> String? {
+        await refusal(name, fields, replaces: replaces, saved: saved)?.error
+    }
+
+    private func refusal(_ name: String, _ fields: [String: Any], replaces: Bool = false,
+                         saved: ((Data?) -> Void)? = nil) async -> OfferSaveRefusal? {
+        let failed = { (error: String) in OfferSaveRefusal(error: error, confirm: false) }
         do {
             return try await purchases.access { before in
                 let sent = Sent(wallet: before, spending: spending)
                 let data = try await raw(name, fields, wallet: true, worker: false, sent: sent)
                 guard let result = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
-                    return "The engine's answer didn't make sense."
+                    return failed("The engine's answer didn't make sense.")
                 }
                 if result["ok"] as? Bool != true {
-                    return result["error"] as? String ?? "That didn't work."
+                    return OfferSaveRefusal(error: result["error"] as? String ?? "That didn't work.",
+                                            confirm: result["confirm"] as? Bool == true)
                 }
                 let after = try Self.resultWallet(result)
-                let published = try await purchases.saveEdit(after, over: before, engine: purchaseEngine())
+                let published = try await purchases.saveEdit(after, over: before, engine: purchaseEngine(), replaces: replaces)
+                saved?(after)
                 if published { return nil }
                 walletCopyChanged()
                 try await refreshWallet()
                 return nil
             }
         } catch {
-            return error.localizedDescription
+            return failed(error.localizedDescription)
         }
+    }
+
+    // MARK: Day one
+
+    // Offered once after an Add cards batch; nil once closed.
+    var dayOneInvite: DayOneInvitation?
+
+    func dayOneInvitation(_ ids: [String]) async -> DayOneInvitation? {
+        guard let data = try? await raw("dayOneInvitation", ["ids": ids, "today": Day.text(.now)], wallet: true) else { return nil }
+        return try? JSONDecoder().decode(DayOneInvitation.self, from: data)
+    }
+
+    func dayOneScreen(_ id: String, preview: Bool) async throws -> DayOneScreen {
+        try await request("dayOneScreen", ["id": id, "preview": preview, "icloud": walletCopyOn, "today": Day.text(.now)], wallet: true)
+    }
+
+    // One credit's answer: `was` is the answer the screen showed, so one
+    // another screen changed first is refused rather than written over.
+    func dayOneCredit(_ id: String, credit: String, answer: String, was: DayOneAnswer?) async -> String? {
+        let edit: [String: Any] = ["id": id, "credit": credit, "answer": answer, "was": was?.rawValue ?? NSNull()]
+        return await change("dayOneCredit", ["edit": edit, "today": Day.text(.now)])
+    }
+
+    func dayOneOffer(_ id: String, preview: Bool, opened: String? = nil, draft: OfferDraft? = nil) async throws -> DayOneOffer {
+        var fields: [String: Any] = ["id": id, "preview": preview, "icloud": walletCopyOn, "today": Day.text(.now)]
+        if let opened { fields["opened"] = opened }
+        if let draft { fields["draft"] = draft.fields }
+        return try await request("dayOneOffer", fields, wallet: true)
+    }
+
+    func dayOneOfferSave(_ id: String, draft: OfferDraft, savedBonus: DayOneJSON?, moveDeadline: Bool) async -> OfferSaveRefusal? {
+        await refusal("dayOneOfferSave", [
+            "id": id,
+            "draft": draft.fields,
+            "savedBonus": savedBonus?.any ?? NSNull(),
+            "moveDeadline": moveDeadline,
+            "today": Day.text(.now),
+        ])
     }
 
     private static func resultWallet(_ result: [String: Any]) throws -> Data? {
@@ -2335,7 +2596,7 @@ struct BillRequest: Equatable {
     private func currentWalletHome() async throws -> WalletHome? {
         let at = spendingRevision
         let sent = sending()
-        let data = try await raw("walletHome", ["trip": TripStore.shared.field], wallet: true, worker: false, sent: sent)
+        let data = try await raw("walletHome", ["trip": TripStore.shared.field, "adds": dayOne.fields], wallet: true, worker: false, sent: sent)
         guard at == spendingRevision, sent.wallet == wallet.load() else { return nil }
         return try JSONDecoder().decode(WalletHome.self, from: data)
     }
@@ -2361,6 +2622,7 @@ struct BillRequest: Equatable {
         }
         updateElsewhere()
         warmUp()
+        if easy.choice != nil { Task { await checkEasy() } }
     }
 
     // MARK: The wallet's copy in iCloud
@@ -2525,6 +2787,7 @@ struct BillRequest: Equatable {
                 let after = PurchaseCommit.Settings(spending: amounts, bills: picks, against: result["against"] as? String ?? before.against)
                 draft.restore = .init(before: before, after: after)
                 draft.wallet = try Self.resultWallet(result)
+                draft.replaces = mode != "add"
             }
             if mode == "replace" && scoreStale {
                 ScoreHistory.shared.walletReplaced()
@@ -2661,7 +2924,17 @@ struct BillRequest: Equatable {
                 tab = .store
                 storePath = [.answer(query)]
             }
-        case .link(.sheet):
+        case .link(.easy) where hasCards && easy.choice != nil:
+            // The rules as they are now; with Easy mode off since the
+            // widget last drew, the tap lands on the sheet below.
+            tab = .wallet
+            setWalletPath([.easyMode])
+        case .link(.sheet) where hasCards && easy.choice != nil && walletHome.sheet != nil:
+            // The widget's rows are the ordinary sheet's, which Easy mode
+            // keeps behind Full cheat sheet.
+            tab = .wallet
+            setWalletPath([.fullSheet])
+        case .link(.sheet), .link(.easy):
             if hasCards {
                 tab = .wallet
                 setWalletPath([])
@@ -2715,6 +2988,9 @@ struct BillRequest: Equatable {
         case .trip:
             tab = .wallet
             setWalletPath([.travel])
+        case .dayOne(let id):
+            tab = .wallet
+            setWalletPath(walletCards.contains { $0.id == id } ? [.dayOne(id, preview: false)] : [])
         case .watched(let id):
             guard let place = StoreNudges.shared.places.first(where: { $0.id == id }) else { return }
             let picked = place.kind != nil && PlaceKinds.shared.kind(name: place.name, mapID: nil, at: place.location) == place.kind
@@ -2737,6 +3013,7 @@ struct BillRequest: Equatable {
             showingWelcome = false
             showingSettings = false
             addingCards = false
+            dayOneInvite = nil
             incoming = nil
             webPage = nil
             sheetCloses += 1
@@ -2819,7 +3096,7 @@ struct BillRequest: Equatable {
     // change succeeds, and only while the new wallet's score is still on its
     // way, the old wallet's score is let go: one that has landed is the new one.
     func applyMove(_ fragment: String, replace: Bool) async -> String? {
-        let refused = await change("applyMove", ["fragment": fragment, "mode": replace ? "replace" : "add"])
+        let refused = await change("applyMove", ["fragment": fragment, "mode": replace ? "replace" : "add"], replaces: replace)
         if replace && refused == nil && scoreStale {
             ScoreHistory.shared.walletReplaced()
             show(nil, for: nil)
@@ -3135,7 +3412,8 @@ struct BillRequest: Equatable {
             return
         }
         let sent = await ReminderSchedule.arrived()
-        let fields: [String: Any] = ["sent": sent, "trip": TripStore.shared.field, "deadlines": remindersOn]
+        var fields: [String: Any] = ["sent": sent, "trip": TripStore.shared.field, "deadlines": remindersOn, "adds": dayOne.fields]
+        if let log = await Notices.savedLog() { fields["log"] = log }
         guard let data = try? await raw("reminders", fields, wallet: true, worker: true),
               let list = try? JSONDecoder().decode(Reminders.self, from: data),
               !Task.isCancelled
