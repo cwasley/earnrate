@@ -71,6 +71,20 @@ describe('findMerchant', () => {
     expect(findMerchant(catalog, second.id)).toBe(replacement)
   })
 
+  it('takes an override put in place of another after a search', () => {
+    const overrides = catalog.merchants.overrides
+    const seeded = catalog.merchants.seed.find(
+      (m) => !overrides.some((o) => o.id === m.id),
+    )
+    if (!seeded) throw new Error('no seed merchant without an override')
+    expect(findMerchant(catalog, seeded.id)).toBe(seeded)
+    overrides[0] = merchant(seeded.id, 'Overridden')
+    expect(findMerchant(catalog, seeded.id)?.name).toBe('Overridden')
+    expect(resolveMerchantById(catalog, seeded.id, null)?.source).toBe(
+      'override',
+    )
+  })
+
   it("doesn't keep a removed merchant", () => {
     const gone = seedAt(5)
     expect(findMerchant(catalog, gone.id)).toBe(gone)

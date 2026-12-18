@@ -612,10 +612,9 @@ function fromMerchant(
   }
 }
 
-// Each list's first position for each id, kept like buildIndex's. The entry
-// at a found position is read from the list and its id checked, so a list
-// whose entries moved is reindexed; an id added by replacing an entry in
-// place, without changing the list's length, isn't found.
+// Each list's first position for each id, kept like buildIndex's. A list
+// edited in place keeps its length, so a found position is checked against
+// the list and a miss scans it before the id counts as absent.
 const idIndexes = new WeakMap<
   Merchant[],
   { size: number; index: Map<string, number> }
@@ -635,6 +634,8 @@ function idIndex(merchants: Merchant[], fresh: boolean): Map<string, number> {
 function byId(merchants: Merchant[], id: string): Merchant | undefined {
   let at = idIndex(merchants, false).get(id)
   if (at !== undefined && merchants[at]?.id !== id)
+    at = idIndex(merchants, true).get(id)
+  else if (at === undefined && merchants.some((m) => m.id === id))
     at = idIndex(merchants, true).get(id)
   return at === undefined ? undefined : merchants[at]
 }
