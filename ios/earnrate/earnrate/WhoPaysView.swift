@@ -404,9 +404,9 @@ struct WhoPaysView: View {
         }
         .listRowBackground(Color.clear)
         // The list clips this row to its section's rounder corners, which
-        // thinned an outline's outer bottom corner: the tiles keep clear of
-        // them, and the gap below stays the list's 16.
-        .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 11, trailing: 0))
+        // thinned an outline's outer corners: the tiles keep clear of them,
+        // and the gap below stays the list's 16.
+        .listRowInsets(EdgeInsets(top: 11, leading: 0, bottom: 11, trailing: 0))
         .listSectionSpacing(5)
     }
 

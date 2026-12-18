@@ -19,37 +19,34 @@ struct WhoPaysTile {
     }
 }
 
-// You | Them, side by side, or one above the other at the accessibility
-// sizes. A tie or an open verdict puts one badge across both; at the
-// accessibility sizes it takes its own row, where a long verdict can wrap.
+// You | Them, side by side at one height, or one above the other at the
+// accessibility sizes. A tie or an open verdict puts one badge across both,
+// in the room each tile keeps for Pays; at the accessibility sizes it takes
+// its own row, where a long verdict can wrap.
 struct WhoPaysTiles<You: View, Them: View>: View {
     // The badge across both tiles and what VoiceOver says for it.
     let shared: (text: String, spoken: String)?
     @ViewBuilder let you: () -> You
     @ViewBuilder let them: () -> Them
     @Environment(\.dynamicTypeSize) private var size
-    // Half a badge: the room it takes above a tile.
-    @ScaledMetric(relativeTo: .footnote) private var half: CGFloat = 11
 
     var body: some View {
-        Group {
-            if size.isAccessibilitySize {
-                VStack(spacing: 12 + half) {
-                    if let shared { badge(shared) }
-                    you()
-                    them()
-                }
-            } else {
-                HStack(alignment: .top, spacing: 12) {
-                    you()
-                    them()
-                }
-                .overlay(alignment: .top) {
-                    if let shared { badge(shared).alignmentGuide(.top) { $0.height / 2 } }
-                }
+        if size.isAccessibilitySize {
+            VStack(spacing: 12) {
+                if let shared { badge(shared) }
+                you()
+                them()
+            }
+        } else {
+            HStack(alignment: .top, spacing: 12) {
+                you()
+                them()
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .overlay(alignment: .top) {
+                if let shared { badge(shared).padding(.top, TileFace.badgeGap) }
             }
         }
-        .padding(.top, half)
     }
 
     private func badge(_ shared: (text: String, spoken: String)) -> some View {
@@ -69,10 +66,7 @@ struct WhoPaysTileFace: View {
         if let empty = tile.empty {
             EmptyTile(words: empty)
         } else {
-            TileFace(tile: tile, outline: tile.won ? 3 : tie ? 1.5 : 0)
-                .overlay(alignment: .top) {
-                    if tile.won { WhoPaysBadge(text: pays).alignmentGuide(.top) { $0.height / 2 } }
-                }
+            TileFace(tile: tile, pays: pays, outline: tile.won ? 3 : tie ? 1.5 : 0)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(spoken.joined(separator: ", "))
         }
@@ -118,13 +112,23 @@ struct WhoPaysBadge: View {
 
 private struct TileFace: View {
     let tile: WhoPaysTile
+    let pays: String
     let outline: CGFloat
     @ScaledMetric private var artHeight: CGFloat = 47
-    // Clears the lower half of a Pays badge as it grows.
-    @ScaledMetric(relativeTo: .footnote) private var top: CGFloat = 18
+    @Environment(\.dynamicTypeSize) private var size
+    // Above a badge and between it and the art; a badge across both tiles
+    // sits at the same gap.
+    static let badgeGap: CGFloat = 10
 
     var body: some View {
         VStack(spacing: 0) {
+            // Side by side, a tile without Pays keeps its room, so both
+            // tiles stay one height and a badge across both lines up.
+            if tile.won || !size.isAccessibilitySize {
+                WhoPaysBadge(text: pays)
+                    .opacity(tile.won ? 1 : 0)
+                    .padding(.bottom, Self.badgeGap)
+            }
             TileArt(arts: tile.arts)
                 .frame(height: min(artHeight, 94))
             HStack(spacing: 4) {
@@ -141,10 +145,10 @@ private struct TileFace: View {
                 .multilineTextAlignment(.center)
                 .padding(.top, 2)
         }
-        .padding(.top, top)
+        .padding(.top, Self.badgeGap)
         .padding(.horizontal, 12)
         .padding(.bottom, 14)
-        .frame(maxWidth: .infinity, minHeight: 150, alignment: .top)
+        .frame(maxWidth: .infinity, minHeight: 150, maxHeight: .infinity, alignment: .top)
         .background(Color.surface, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
         .overlay {
             if outline > 0 {
@@ -207,7 +211,7 @@ private struct EmptyTile: View {
         }
         .foregroundStyle(.tint)
         .padding(12)
-        .frame(maxWidth: .infinity, minHeight: 150)
+        .frame(maxWidth: .infinity, minHeight: 150, maxHeight: .infinity)
         .overlay {
             RoundedRectangle(cornerRadius: 22, style: .continuous)
                 .strokeBorder(Color.inkTertiary.opacity(scheme == .dark ? 0.7 : 0.55),

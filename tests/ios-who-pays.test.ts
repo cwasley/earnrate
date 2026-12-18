@@ -706,7 +706,7 @@ test('a long verdict wraps in its own row at the accessibility sizes', () => {
   expect(badge).toContain('.multilineTextAlignment(.center)')
   expect(badge).not.toContain('Capsule()')
   expect(tiles).toMatch(
-    /if size\.isAccessibilitySize \{\s+VStack\(spacing: 12 \+ half\) \{\s+if let shared \{ badge\(shared\) \}\s+you\(\)\s+them\(\)/,
+    /if size\.isAccessibilitySize \{\s+VStack\(spacing: 12\) \{\s+if let shared \{ badge\(shared\) \}\s+you\(\)\s+them\(\)/,
   )
 })
 
