@@ -300,6 +300,7 @@ struct BillRequest: Equatable {
             ApplePayLog.shared.publish(saved)
             spendingEvidenceRevision += 1
             if changed {
+                ShoppingSession.shared.invalidateTable()
                 walletCopyChanged()
                 if isReady { try? await refreshWallet() }
             }
@@ -369,6 +370,10 @@ struct BillRequest: Equatable {
     }
 
     var hasCards: Bool { !walletCards.isEmpty }
+
+    // A purchase queued to be recorded, or a queue that can't be read: the
+    // wallet isn't settled yet.
+    var writesWaiting: Bool { (try? purchases.waiting().isEmpty) != true }
 
     // Not until the saved wallet has loaded, or it flashes for people with cards.
     var showsNudge: Bool { walletLoaded && !hasCards && !nudgeDismissed }
@@ -932,6 +937,7 @@ struct BillRequest: Equatable {
             return
         }
         guard case .ready = phase else { return }
+        ShoppingSession.shared.invalidateTable()
         source = CardData.Source(catalog: stored, downloaded: true)
         worker = nil
         phase = .ready(fresh)
@@ -2604,6 +2610,7 @@ struct BillRequest: Equatable {
     }
 
     private func refreshWallet() async throws {
+        ShoppingSession.shared.invalidateTable()
         let listed: WalletCards = try await request("walletCards", [:], wallet: true)
         if !kindChosen && filters.kind != listed.kind {
             defaultingKind = true
@@ -3353,6 +3360,7 @@ struct BillRequest: Equatable {
               !Task.isCancelled
         else { return }
         nudges.useNudges(found.periods)
+        await nudges.prepareTable()
         #if DEBUG
         await debugNudges(nudges)
         #endif
