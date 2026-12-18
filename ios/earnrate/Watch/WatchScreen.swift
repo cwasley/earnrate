@@ -16,6 +16,7 @@ nonisolated struct WatchScreen: Equatable {
         let name: String
         let rate: String
         let conditions: [String]
+        let rule: WatchRule?
     }
 
     struct Row: Equatable, Identifiable {
@@ -88,9 +89,10 @@ nonisolated struct WatchScreen: Equatable {
             return
         }
         message = nil
-        everyday = tables.everyday.map(Self.row)
-        places = tables.kinds.map(Self.row)
-        here = tables.here.flatMap { $0.fresh(at: now) ? Self.row($0) : nil }
+        let rules = tables.rules ?? []
+        everyday = tables.everyday.map { Self.row($0, rules: rules) }
+        places = tables.kinds.map { Self.row($0, rules: rules) }
+        here = tables.here.flatMap { $0.fresh(at: now) ? Self.row($0, rules: rules) : nil }
         next = [here?.expires, snapshot.until].compactMap { $0 }.min()
     }
 
@@ -106,9 +108,10 @@ nonisolated struct WatchScreen: Equatable {
         return true
     }
 
-    private static func row(_ row: WatchRow) -> Row {
+    private static func row(_ row: WatchRow, rules: [WatchRule]) -> Row {
+        let rule = row.rule.flatMap { rules.indices.contains($0) ? rules[$0] : nil }
         let pick: Pick? = if row.cardId != nil, let name = row.name, let rate = row.rate {
-            Pick(name: name, rate: rate, conditions: row.conditions)
+            Pick(name: name, rate: rate, conditions: row.conditions, rule: rule)
         } else {
             nil
         }

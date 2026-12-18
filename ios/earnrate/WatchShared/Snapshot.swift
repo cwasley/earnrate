@@ -146,6 +146,14 @@ nonisolated struct WatchTables: Codable, Equatable {
     let kinds: [WatchRow]
     let here: WatchRow?
     let bonuses: [WatchBonus]
+    // Each pick's rule and confidence, by its row's `rule`; nil from a phone
+    // that sent none.
+    var rules: [WatchRule]? = nil
+}
+
+nonisolated struct WatchRule: Codable, Equatable {
+    let rule: String
+    let confidence: String
 }
 
 nonisolated struct WatchRow: Codable, Equatable {
@@ -162,6 +170,7 @@ nonisolated struct WatchRow: Codable, Equatable {
     let open: Open?
     let reason: String?
     let expires: Int64? // ms; Here only
+    var rule: Int? = nil
 
     func fresh(at now: Date) -> Bool {
         guard let expires else { return true }

@@ -14,6 +14,7 @@
         "Up to $25,000 of spending a calendar year.",
         "Superstores, convenience stores, warehouse clubs and meal-kit delivery services are not supermarkets."
       ],
+      "rule": 0,
       "open": null,
       "reason": null
     },
@@ -24,6 +25,7 @@
       "name": null,
       "rate": null,
       "conditions": [],
+      "rule": null,
       "open": "phone",
       "reason": null
     },
@@ -34,6 +36,7 @@
       "name": "Amex Gold",
       "rate": "1x Amex Membership Rewards",
       "conditions": [],
+      "rule": 1,
       "open": null,
       "reason": null
     },
@@ -44,6 +47,7 @@
       "name": "Amex Gold",
       "rate": "1x Amex Membership Rewards",
       "conditions": ["Assumes an online purchase."],
+      "rule": 1,
       "open": null,
       "reason": null
     },
@@ -54,6 +58,7 @@
       "name": null,
       "rate": null,
       "conditions": [],
+      "rule": null,
       "open": null,
       "reason": "Visa only in-store."
     },
@@ -64,6 +69,7 @@
       "name": null,
       "rate": null,
       "conditions": [],
+      "rule": null,
       "open": "phone",
       "reason": "Booked direct."
     },
@@ -74,6 +80,7 @@
       "name": null,
       "rate": null,
       "conditions": [],
+      "rule": null,
       "open": "phone",
       "reason": "Only for prepaid hotels booked through Amex Travel."
     },
@@ -84,6 +91,7 @@
       "name": "Amex Gold",
       "rate": "1x Amex Membership Rewards",
       "conditions": ["Assumes an online purchase."],
+      "rule": 1,
       "open": null,
       "reason": null
     },
@@ -94,6 +102,7 @@
       "name": "Amex Gold",
       "rate": "1x Amex Membership Rewards",
       "conditions": [],
+      "rule": 1,
       "open": null,
       "reason": null
     },
@@ -104,6 +113,7 @@
       "name": "Amex Gold",
       "rate": "1x Amex Membership Rewards",
       "conditions": [],
+      "rule": 1,
       "open": null,
       "reason": null
     },
@@ -114,6 +124,7 @@
       "name": "Amex Gold",
       "rate": "1x Amex Membership Rewards",
       "conditions": [],
+      "rule": 1,
       "open": null,
       "reason": null
     }
@@ -130,6 +141,7 @@
         "Up to $25,000 of spending a calendar year.",
         "Superstores, convenience stores, warehouse clubs and meal-kit delivery services are not supermarkets."
       ],
+      "rule": 0,
       "open": null,
       "reason": null
     },
@@ -140,6 +152,7 @@
       "name": null,
       "rate": null,
       "conditions": [],
+      "rule": null,
       "open": "phone",
       "reason": null
     },
@@ -150,6 +163,7 @@
       "name": null,
       "rate": null,
       "conditions": [],
+      "rule": null,
       "open": "phone",
       "reason": null
     },
@@ -160,6 +174,7 @@
       "name": null,
       "rate": null,
       "conditions": [],
+      "rule": null,
       "open": "phone",
       "reason": null
     },
@@ -170,6 +185,7 @@
       "name": "Amex Gold",
       "rate": "1x Amex Membership Rewards",
       "conditions": [],
+      "rule": 1,
       "open": null,
       "reason": null
     },
@@ -180,6 +196,7 @@
       "name": "Amex Gold",
       "rate": "1x Amex Membership Rewards",
       "conditions": [],
+      "rule": 1,
       "open": null,
       "reason": null
     },
@@ -190,6 +207,7 @@
       "name": "Amex Gold",
       "rate": "1x Amex Membership Rewards",
       "conditions": [],
+      "rule": 1,
       "open": null,
       "reason": null
     }
@@ -201,9 +219,20 @@
     "name": null,
     "rate": null,
     "conditions": [],
+    "rule": null,
     "open": "choice",
     "reason": null,
     "expires": 1796580240000
   },
-  "bonuses": []
+  "bonuses": [],
+  "rules": [
+    {
+      "rule": "4x Amex Membership Rewards at supermarkets",
+      "confidence": "This is a sure answer."
+    },
+    {
+      "rule": "1x Amex Membership Rewards on everything else",
+      "confidence": "This is a sure answer."
+    }
+  ]
 }

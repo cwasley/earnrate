@@ -70,6 +70,10 @@ line("rows", [
 ])
 let none = try screen("no-pick").row("category:gas")!
 let unsure = try screen("choice").here!
+line("explain", [
+    groceries.pick?.rule?.rule ?? "none", groceries.pick?.rule?.confidence ?? "none",
+    costco.pick?.rule?.rule ?? "none", nine.here?.pick?.rule?.rule ?? "none",
+])
 line("no-pick", [none.spoken, "\\(none.onPhone)", unsure.spoken, "\\(unsure.onPhone)"])
 line("routes", [
     nine.shows(.answer(groceries.id)), nine.shows(.explain(groceries.id)),
@@ -103,6 +107,10 @@ for case_ in WatchFixtures.Screen.allCases {
     fixtures.append(case_.rawValue + " " + shape(WatchFixtures.screen(case_, now: now)))
 }
 line("fixtures", fixtures)
+line("fixture-rules", WatchFixtures.Screen.allCases.map { case_ in
+    let s = WatchFixtures.screen(case_, now: now)
+    return "\\(([s.here].compactMap { $0 } + s.everyday + s.places).allSatisfy { $0.pick == nil || $0.pick?.rule != nil })"
+})
 `
 
 test.skipIf(!swiftc)(
@@ -172,6 +180,8 @@ test.skipIf(!swiftc)(
           'Gas station',
           'none',
         ].join('|'),
+        // How this is worked out: the matched rule and how sure it is.
+        'explain|6% cash back at supermarkets|This is a sure answer.|1x Chase Ultimate Rewards on everything else|6% cash back at supermarkets',
         'no-pick|Gas. None of your cards earns rewards you can spend here|false|This place. Check on iPhone|true',
         // An explanation goes with its row's pick.
         'routes|true|true|true|false|false',
@@ -195,6 +205,7 @@ test.skipIf(!swiftc)(
           'invalid Open earnrate on iPhone',
           'expired Open earnrate on iPhone',
         ].join('|'),
+        `fixture-rules|${Array(9).fill('true').join('|')}`,
       ])
     } finally {
       await rm(dir, { recursive: true, force: true })
@@ -211,8 +222,17 @@ test('the Watch screens keep picks private, spoken whole and one tap from their 
   const views = [app, list, answer, explain].join('\n')
 
   // Card names and rates are hidden when the Watch is locked or dimmed.
-  for (const view of [list, answer, explain])
+  for (const view of [list, answer])
     expect(view).toMatch(/Text\(pick\.name\)[\s\S]*?\.privacySensitive\(\)/)
+  // How this is worked out gives the matched rule and how sure it is, not
+  // the card and rate again, and points to iPhone for the assumptions.
+  expect(explain).toMatch(
+    /Text\(rule\.rule\)\s*Text\(rule\.confidence\)[\s\S]*?\.privacySensitive\(\)/,
+  )
+  expect(explain).toMatch(/"See the assumptions on iPhone"/)
+  expect(explain).not.toMatch(
+    /Text\(pick\.(name|rate)\)|Based on your saved cards/,
+  )
   // A reason with no pick can name a card and its offer, so it's hidden too.
   for (const view of [list, answer])
     expect(view).toMatch(/Text\(reason\)[^}]*?\.privacySensitive\(\)/)

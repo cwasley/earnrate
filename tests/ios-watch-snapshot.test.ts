@@ -132,6 +132,7 @@ test('a Here row too long to fit points to the phone, and the payload still fits
     name: null,
     rate: null,
     conditions: [],
+    rule: null,
     open: 'phone',
     reason: null,
     expires: NOW + 60_000,
@@ -386,7 +387,16 @@ test.skipIf(!swiftc)(
             conditions,
           })),
       )
-      for (const word of ['cardId', 'reason', 'Whole Foods', '"here"', 'kind:'])
+      for (const word of [
+        'cardId',
+        'reason',
+        'Whole Foods',
+        '"here"',
+        'kind:',
+        '"rule',
+        'confidence',
+        'sure answer',
+      ])
         expect(file).not.toContain(word)
     } finally {
       await rm(dir, { recursive: true, force: true })
