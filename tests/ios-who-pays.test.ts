@@ -639,7 +639,11 @@ test('an unnamed friend is Them on every line, and each row names its tile’s c
 test('their tile switches people, and Keep saves inline with a replace ask', () => {
   const view = swift('WhoPaysView.swift')
   expect(view).toMatch(
-    /Menu \{\s+Button\(text\.sides\.saved\) \{ showingPartner = true \}\s+Button\(text\.someoneElse\) \{ picking = \.someone \}/,
+    /WhoPaysTileChoices\(face: face\) \{\s+Button\(text\.sides\.saved\) \{ showingPartner = true \}\s+Button\(text\.someoneElse\) \{ picking = \.someone \}/,
+  )
+  expect(view).not.toMatch(/\bMenu \{/)
+  expect(swift('WhoPaysTiles.swift')).toMatch(
+    /Button \{ asking = true \} label: \{ face \}\s+\.buttonStyle\(\.plain\)\s+\.confirmationDialog\("", isPresented: \$asking, titleVisibility: \.hidden, actions: choices\)/,
   )
   expect(view).toMatch(
     /Button\(text\.changeTheirs\) \{ picking = \.theirs \}\s+if kept \{ Button\(text\.sides\.saved, action: openPartner\) \}/,

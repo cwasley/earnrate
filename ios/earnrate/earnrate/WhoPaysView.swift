@@ -411,20 +411,18 @@ struct WhoPaysView: View {
         let face = WhoPaysTileFace(tile: tile, pays: text.tiles.pays, tie: tie)
         let kept = model.partner.state != .missing
         if guest.role == .saved {
-            Menu {
+            WhoPaysTileChoices(face: face) {
                 Button(text.sides.saved) { showingPartner = true }
                 Button(text.someoneElse) { picking = .someone }
-            } label: { face }
-            .buttonStyle(.plain)
+            }
         } else if guest.cards.isEmpty && !kept {
             Button { picking = .theirs } label: { face }
                 .buttonStyle(.plain)
         } else {
-            Menu {
+            WhoPaysTileChoices(face: face) {
                 Button(text.changeTheirs) { picking = .theirs }
                 if kept { Button(text.sides.saved, action: openPartner) }
-            } label: { face }
-            .buttonStyle(.plain)
+            }
         }
     }
 

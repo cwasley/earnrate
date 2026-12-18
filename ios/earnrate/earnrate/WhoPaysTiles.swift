@@ -85,6 +85,20 @@ struct WhoPaysTileFace: View {
     }
 }
 
+// A tile that offers a few choices. Not a Menu: one grown from the whole
+// tile hides it and leaves a glass bubble under the menu as it opens.
+struct WhoPaysTileChoices<Choices: View>: View {
+    let face: WhoPaysTileFace
+    @ViewBuilder let choices: () -> Choices
+    @State private var asking = false
+
+    var body: some View {
+        Button { asking = true } label: { face }
+            .buttonStyle(.plain)
+            .confirmationDialog("", isPresented: $asking, titleVisibility: .hidden, actions: choices)
+    }
+}
+
 struct WhoPaysBadge: View {
     let text: String
     // Half a line's height: a pill on one line, a rounded box once it wraps,
