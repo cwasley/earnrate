@@ -400,6 +400,7 @@ function unbookable(
     merchant.source === 'llm' ||
     merchant.confidence === 'low' ||
     (route.merchantId !== null && merchant.merchantId !== route.merchantId) ||
+    merchant.category !== route.category ||
     merchant.channel === 'online' ||
     paid !== 'in_store' ||
     merchant.bookedVia.length > 0 ||

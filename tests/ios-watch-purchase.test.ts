@@ -583,3 +583,21 @@ test('an unknown zone is refused, and a day that is not the instant day goes to 
   expect(outcome('America/New_York')).toBe('review:day')
   expect(outcome('Mars/Olympus_Mons')).toBe('rejected:malformed')
 })
+
+test('a store whose category changed since the row was sent goes to review', () => {
+  const token = tokenOf(routeOf(nine, 'here'))
+  expect(token).toMatchObject({
+    merchantId: 'kroger',
+    category: 'grocery.supermarket',
+  })
+  const updated = structuredClone(catalog)
+  for (const m of [...updated.merchants.seed, ...updated.merchants.overrides])
+    if (m.id === 'kroger') m.category = 'other'
+  useCatalog(updated)
+  try {
+    const result = check(token, eventOf(token))
+    expect(result).toMatchObject({ outcome: 'review', reason: 'route' })
+  } finally {
+    useCatalog(catalog)
+  }
+})
