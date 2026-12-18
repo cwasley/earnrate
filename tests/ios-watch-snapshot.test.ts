@@ -7,6 +7,7 @@ import { expect, test } from 'vitest'
 import { useCatalog, watch } from '../ios/engine/entry.ts'
 import {
   WATCH_COMPACT_MAX,
+  WATCH_HERE_UNSURE,
   watchCompact,
   type WatchCompact,
 } from '../ios/engine/watch-tables.ts'
@@ -105,6 +106,40 @@ test('over the limit, kinds go first, then everyday picks from the last, and no 
   expect(size(allGone)).toBeLessThanOrEqual(WATCH_COMPACT_MAX)
   expect(allGone.everyday.every((row) => row.cardId === null)).toBe(true)
   expect(allGone.state).toBe('no-pick')
+})
+
+test('a Here row too long to fit points to the phone, and the payload still fits', () => {
+  const w = watch({ wallet: nine, today: TODAY, now: NOW })
+  const [kind] = w.kinds
+  if (!kind?.pick) throw new Error('no kind with a pick')
+  const long = 'Very Long Store Name '.repeat(450)
+  const places = {
+    ...w,
+    here: {
+      ...kind,
+      id: 'here',
+      label: long,
+      pick: { ...kind.pick, name: long },
+      expires: NOW + 60_000,
+    },
+  }
+  const fit = watchCompact(w, places, false, NOW)
+  expect(size(fit)).toBeLessThanOrEqual(WATCH_COMPACT_MAX)
+  expect(fit.here).toEqual({
+    id: 'here',
+    label: WATCH_HERE_UNSURE,
+    cardId: null,
+    name: null,
+    rate: null,
+    conditions: [],
+    open: 'phone',
+    reason: null,
+    expires: NOW + 60_000,
+  })
+  expect(JSON.stringify(fit)).not.toContain('Very Long')
+  const plain = watchCompact(w, { ...w, here: null }, false, NOW)
+  expect(fit.everyday).toEqual(plain.everyday)
+  expect(fit.kinds).toEqual(plain.kinds)
 })
 
 const swiftc =

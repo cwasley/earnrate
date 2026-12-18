@@ -637,8 +637,21 @@ const withoutPick = (row: WatchCompactRow): WatchCompactRow => ({
 
 // Over the limit, kinds of place go first, last kind first; then everyday
 // rows, from the last, keep their label and send the person to the phone;
-// then bonuses, from the last. Never a pick without its conditions.
+// then bonuses, from the last. Never a pick without its conditions. A Here
+// row that still doesn't fit points to the phone and the rest is fit again.
 function fitCompact(compact: WatchCompact): WatchCompact {
+  const fit = trimCompact(compact)
+  if (!compact.here || JSON.stringify(fit).length <= WATCH_COMPACT_MAX)
+    return fit
+  const here = {
+    ...withoutPick(compact.here),
+    label: WATCH_HERE_UNSURE,
+    expires: compact.here.expires,
+  }
+  return trimCompact({ ...compact, here })
+}
+
+function trimCompact(compact: WatchCompact): WatchCompact {
   const fit = { ...compact, kinds: [...compact.kinds] }
   const size = () => JSON.stringify(withState(fit)).length
   while (size() > WATCH_COMPACT_MAX && fit.kinds.length > 0) fit.kinds.pop()
