@@ -303,3 +303,27 @@ test('a pick a purchase minimum could flip opens on the phone', () => {
     lockPick({ query: 'Target', wallet: alone, today: TODAY }).pick?.cardId,
   ).toBe('amex-business-platinum')
 })
+
+test('a pick led by a ready credit stays when another card may earn more', () => {
+  const wallet = {
+    cards: [
+      { id: 'chase-sapphire-reserve', enrolled: ['stubhub'] },
+      { id: 'discover-it-miles' },
+    ],
+  }
+  const phone = answer({ query: 'StubHub', wallet, today: TODAY, whole: true })
+  expect(phone.pick?.cardId).toBe('chase-sapphire-reserve')
+  expect(phone.assumes.join(' ')).toMatch(
+    /rate may apply on Discover it Miles: .* Give the card's opening date/,
+  )
+  expect(
+    lockPick({ query: 'StubHub', wallet, today: TODAY }).pick?.cardId,
+  ).toBe('chase-sapphire-reserve')
+  const here = watch({
+    wallet,
+    today: TODAY,
+    now: NOW,
+    store: { query: 'StubHub', seen: NOW },
+  }).here
+  expect(here?.pick?.cardId).toBe('chase-sapphire-reserve')
+})

@@ -225,11 +225,16 @@ export function pickBlocked(input: {
           `${capitalize(PAYMENT_PHRASES[p.payment])}, ${p.cardName} earns ${p.earn} here.`,
       ),
     )
-  const flips = rec.assumptions.filter((line) =>
-    rec.ranked.some(
-      (r) => r.cardId !== winner.cardId && ifKnown(catalog, r, line),
-    ),
-  )
+  // A credit leads with no amount whatever the rates (`creditLeads` in
+  // recommend.ts), so a higher rate another card may have can't take it.
+  const creditLed = rec.creditLead?.cardId === winner.cardId
+  const flips = creditLed
+    ? []
+    : rec.assumptions.filter((line) =>
+        rec.ranked.some(
+          (r) => r.cardId !== winner.cardId && ifKnown(catalog, r, line),
+        ),
+      )
   if (flips.length > 0) block(...flips)
   if (merchant.bookedVia.length > 0 || merchant.bookedThrough)
     block(...bookedThroughAssumptions(catalog, merchant))
