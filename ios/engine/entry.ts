@@ -595,7 +595,7 @@ import {
   type LockCandidate,
   type LockPickResult,
 } from './lock-pick.ts'
-import { inPersonCatalog } from './pick-terms.ts'
+import { creditCatalog, paidChannel } from './pick-terms.ts'
 import {
   namedExactly,
   watchCompact,
@@ -1953,7 +1953,12 @@ function preparePhonePurchase(
     payment,
     abroad,
     travelSites,
-    atDesk: request.whole === true,
+    paid: paidChannel(
+      c,
+      purchase,
+      resolved,
+      request.counter ?? request.whole === true,
+    ),
     countryAsAsked: placedPurchase({ country }, byName).country,
     purchase,
   }
@@ -1966,12 +1971,17 @@ function personalRanking(
   wallet: Wallet,
   prepared: ReturnType<typeof preparePhonePurchase>,
 ) {
-  const from = prepared.atDesk ? inPersonCatalog(c) : c
-  return recommend(from, wallet, prepared.purchase, prepared.resolved, {
-    today: prepared.purchase.date,
-    travelSites: prepared.travelSites,
-    savedValues: Object.keys(wallet.valuations),
-  })
+  return recommend(
+    creditCatalog(c, prepared.paid),
+    wallet,
+    prepared.purchase,
+    prepared.resolved,
+    {
+      today: prepared.purchase.date,
+      travelSites: prepared.travelSites,
+      savedValues: Object.keys(wallet.valuations),
+    },
+  )
 }
 
 // One store or category, from the saved cards or from every card. With no
@@ -2238,7 +2248,7 @@ function preparedAnswer(
   const r =
     every ??
     exploreCards(
-      prepared.atDesk ? inPersonCatalog(c) : c,
+      creditCatalog(c, prepared.paid),
       { ...purchase, category: null },
       {
         filters: ALL_PERSONAL_CARDS,
@@ -2515,7 +2525,11 @@ export function whoPaysForPurchase(request: PhoneWhoPaysRequest) {
     merchant: prepared.resolved,
     travelSites: prepared.travelSites,
   }
-  const { picks, ...result } = comparePhonePurchase(c, request, bill)
+  const { picks, ...result } = comparePhonePurchase(
+    creditCatalog(c, prepared.paid),
+    request,
+    bill,
+  )
   return {
     ...result,
     view: result.view && {
@@ -2699,6 +2713,7 @@ function recordInto(request: {
   payment?: PaymentMethod | null
   today?: string
   whole?: boolean
+  counter?: boolean // as PhonePurchaseRequest's
 }): RecordedInto {
   const c = loaded()
   const today = request.today ?? localToday()
@@ -2754,15 +2769,18 @@ function recordInto(request: {
     { country: countryOf(request.abroad) },
     merchant,
   )
-  const booked = bookPurchase(
-    request.whole === true ? inPersonCatalog(c) : c,
-    wallet,
-    purchase,
-    merchant,
-    country,
-  )
-  const { paying, mark } = subscriptionCredit(
+  const credited = creditCatalog(
     c,
+    paidChannel(
+      c,
+      { channel, payment: purchase.payment },
+      asKind,
+      request.counter ?? request.whole === true,
+    ),
+  )
+  const booked = bookPurchase(credited, wallet, purchase, merchant, country)
+  const { paying, mark } = subscriptionCredit(
+    credited,
     wallet,
     request.cardId,
     merchant,
@@ -3124,6 +3142,7 @@ export function logPurchase(request: {
     amount: request.amount,
     today: request.today ?? localToday(),
     whole: true,
+    counter: false,
   }
   const done = recordInto({ ...booking, kind: given ?? found?.kind ?? null })
   if (!done.ok) {
@@ -10717,7 +10736,13 @@ function arrivalAt(
   const rates = rental ?? byRates
   const held =
     country === 'US'
-      ? walletCreditsAt(inPersonCatalog(c), wallet, resolved, today, country)[0]
+      ? walletCreditsAt(
+          creditCatalog(c, 'in_store'),
+          wallet,
+          resolved,
+          today,
+          country,
+        )[0]
       : undefined
   const { left, until, key } = held?.state ?? {}
   if (
@@ -11196,7 +11221,7 @@ export function nudgeTargets(request: {
     const ending =
       home && merchantFamily(c, m.id).some((id) => creditNamed.has(id))
         ? walletCreditsAt(
-            inPersonCatalog(c),
+            creditCatalog(c, 'in_store'),
             wallet,
             resolved,
             today,
@@ -13020,7 +13045,11 @@ export function watch(request: {
     {
       kinds: [...kinds.quick, ...kinds.more],
       personal: (wallet, asked) =>
-        personalRanking(c, wallet, preparePhonePurchase(c, asked, day)),
+        personalRanking(
+          c,
+          wallet,
+          preparePhonePurchase(c, { ...asked, counter: true }, day),
+        ),
     },
   )
   return {
@@ -13045,7 +13074,7 @@ function arrivalCandidate(
 ): LockCandidate | null {
   if (resolved.merchantId === null) return null
   const held = walletCreditsAt(
-    inPersonCatalog(c),
+    creditCatalog(c, 'in_store'),
     wallet,
     resolved,
     today,
@@ -13120,6 +13149,7 @@ export function lockPick(request: {
       kind: request.kind ?? null,
       kindFrom: request.kindFrom ?? null,
       whole: true,
+      counter: true,
     },
     today,
   )

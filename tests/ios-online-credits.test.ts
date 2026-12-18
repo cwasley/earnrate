@@ -1,0 +1,106 @@
+import { expect, test } from 'vitest'
+import {
+  answer,
+  logPurchase,
+  recordPurchase,
+  useCatalog,
+  whoPaysForPurchase,
+} from '../ios/engine/entry.ts'
+import { loadCatalog } from '../src/data/load.ts'
+
+const catalog = await loadCatalog()
+useCatalog(catalog)
+const TODAY = '2026-12-06'
+const EXECUTIVE = 'citi-aadvantage-executive'
+const AVIS_CREDIT = [EXECUTIVE, 'avis-budget']
+const wallet = { cards: [{ id: EXECUTIVE }, { id: 'citi-double-cash' }] }
+
+const pick = (request: object) =>
+  answer({ wallet, today: TODAY, query: 'Avis', ...request }).pick?.cardId
+
+const everyCredits = (request: object) =>
+  answer({ today: TODAY, query: 'Avis', ...request }).credits.map((r) => [
+    r.card.id,
+    r.credit,
+  ])
+
+const recorded = (request: object) => {
+  const done = recordPurchase({
+    wallet,
+    cardId: EXECUTIVE,
+    query: 'Avis',
+    amount: 80,
+    today: TODAY,
+    ...request,
+  })
+  if (!done.ok) throw new Error(done.error)
+  return done.wallet?.cards[0]?.credit_usage?.['avis-budget']
+}
+
+const logged = (request: object) => {
+  const done = logPurchase({
+    wallet,
+    cardId: EXECUTIVE,
+    merchant: 'Avis',
+    amount: 80,
+    today: TODAY,
+    ...request,
+  })
+  expect(done.status).toBe('recorded')
+  return done.wallet?.cards[0]?.credit_usage?.['avis-budget']
+}
+
+test('a purchase typed as in store never counts a credit paid only online', () => {
+  expect(pick({ query: 'Avis in store' })).toBe('citi-double-cash')
+  expect(everyCredits({ query: 'Avis in store' })).not.toContainEqual(
+    AVIS_CREDIT,
+  )
+  expect(recorded({ query: 'Avis in store' })).toBeUndefined()
+})
+
+test('a purchase marked online keeps a credit paid only online', () => {
+  for (const query of ['Avis in app', 'avis.com']) {
+    expect(pick({ query })).toBe(EXECUTIVE)
+    expect(everyCredits({ query })).toContainEqual(AVIS_CREDIT)
+    expect(recorded({ query })).toMatchObject({ used: 80 })
+  }
+  expect(recorded({ whole: true, channel: 'online' })).toMatchObject({
+    used: 80,
+  })
+  expect(logged({ channel: 'online' })).toMatchObject({ used: 80 })
+})
+
+test('Card for here at a rental counter leaves out a credit paid only online everywhere', () => {
+  const here = { whole: true }
+  expect(pick(here)).toBe('citi-double-cash')
+  expect(everyCredits(here)).not.toContainEqual(AVIS_CREDIT)
+  expect(everyCredits({ ...here, wallet, scope: 'every' })).not.toContainEqual(
+    AVIS_CREDIT,
+  )
+  expect(recorded(here)).toBeUndefined()
+
+  const both = whoPaysForPurchase({
+    query: 'Avis',
+    whole: true,
+    wallet,
+    otherCards: ['chase-freedom-unlimited'],
+    today: TODAY,
+  })
+  expect(both.view?.rows[0]).toMatchObject({
+    owner: 'You',
+    product: 'Citi Double Cash',
+  })
+  expect(both.view?.conditions.join(' ')).not.toMatch(/credit/)
+
+  const none = whoPaysForPurchase({
+    query: 'Avis',
+    whole: true,
+    localCards: [],
+    otherCards: ['chase-freedom-unlimited'],
+    today: TODAY,
+  })
+  expect(none.every).not.toBeNull()
+  expect(
+    none.every?.credits.map((r) => [r.card.id, r.credit]),
+  ).not.toContainEqual(AVIS_CREDIT)
+})

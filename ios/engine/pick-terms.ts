@@ -3,6 +3,7 @@
 // rate ends and a credit's own terms. Read from the answer's structure, so
 // new rules and credits are covered without a list of cards; only a rule's
 // note needs approving, in `plain_rule_notes`. Node-free.
+import { checkoutChannel } from '../../src/engine/checkout-channel.ts'
 import { EPSILON } from '../../src/engine/compare.ts'
 import { membershipName } from '../../src/engine/memberships.ts'
 import { plainRuleNote } from '../../src/engine/plain-notes.ts'
@@ -24,7 +25,14 @@ import {
   isTravelSite,
   linesCountSites,
 } from '../../src/engine/travel-sites.ts'
-import type { RankedCard, Recommendation } from '../../src/engine/types.ts'
+import { placedPurchase } from '../../src/engine/recommend.ts'
+import type {
+  Channel,
+  MerchantResolution,
+  Purchase,
+  RankedCard,
+  Recommendation,
+} from '../../src/engine/types.ts'
 import type { Catalog } from '../../src/schema/catalog.ts'
 
 // A line longer than this won't fit beside the card on the Lock Screen or
@@ -63,10 +71,36 @@ export function creditTerms(
   return { terms, fits: terms === null || terms.length <= PICK_LINE_MAX }
 }
 
-// The catalog a purchase in person is ranked from: without the credits
-// that pay only online (`online_only_credits` in data/perks.yaml).
+// Where a purchase is paid, for the credits it can use: what the person
+// said ("in store", "in app", a web address, a channel given), else at the
+// counter (Card for here, the Watch, the Lock Screen, store arrivals), else
+// the store's own default. Null when nothing says.
+export function paidChannel(
+  catalog: Catalog,
+  purchase: Pick<Purchase, 'channel' | 'payment'>,
+  merchant: MerchantResolution,
+  atCounter: boolean,
+): Channel | null {
+  const checkout = checkoutChannel(catalog, purchase, merchant)
+  const said = placedPurchase(
+    { country: 'US', channel: checkout.channel },
+    checkout.merchant,
+  ).channel
+  return said ?? (atCounter ? 'in_store' : checkout.merchant.channel)
+}
+
+// The catalog every answer, comparison and record of a purchase paid there
+// is worked out from. In person it has none of the credits that pay only
+// online (`online_only_credits` in data/perks.yaml).
+export function creditCatalog(
+  catalog: Catalog,
+  channel: Channel | null,
+): Catalog {
+  return channel === 'in_store' ? inPersonCatalog(catalog) : catalog
+}
+
 const inPerson = new WeakMap<Catalog, Catalog>()
-export function inPersonCatalog(catalog: Catalog): Catalog {
+function inPersonCatalog(catalog: Catalog): Catalog {
   const online = catalog.perks?.online_only_credits ?? []
   if (online.length === 0) return catalog
   const known = inPerson.get(catalog)
