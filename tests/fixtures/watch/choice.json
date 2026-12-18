@@ -25,7 +25,7 @@
       "rate": null,
       "conditions": [],
       "open": "phone",
-      "reason": "Worldwide, fast food included."
+      "reason": null
     },
     {
       "id": "category:gas",
@@ -141,7 +141,7 @@
       "rate": null,
       "conditions": [],
       "open": "phone",
-      "reason": "Worldwide, fast food included."
+      "reason": null
     },
     {
       "id": "kind:dining.fast_food",
@@ -151,7 +151,7 @@
       "rate": null,
       "conditions": [],
       "open": "phone",
-      "reason": "Worldwide, fast food included."
+      "reason": null
     },
     {
       "id": "kind:dining.fast_food|Coffee shop",
@@ -161,7 +161,7 @@
       "rate": null,
       "conditions": [],
       "open": "phone",
-      "reason": "Worldwide, fast food included."
+      "reason": null
     },
     {
       "id": "kind:dining.bars",

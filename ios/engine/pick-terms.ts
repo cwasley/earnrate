@@ -190,9 +190,12 @@ export function pickBlocked(input: {
   // A rule's note keeps the pick on the phone unless `plain_rule_notes`
   // approves that exact note (`plainRuleNote`): the app downloads rules but
   // bundles the list, so a changed note hands off until it's reviewed again.
-  // It's the reason only when nothing else is.
+  // It's the reason only when nothing else is, and only whole: a first
+  // sentence can leave out the very terms that keep the pick on the phone.
   if (rule?.note && !plainRuleNote(catalog, card.id, rule))
-    why.push(why.length === 0 ? shortLine(rule.note) : null)
+    why.push(
+      why.length === 0 && rule.note.length <= PICK_LINE_MAX ? rule.note : null,
+    )
 
   if (why.length === 0) return null
   return { reason: why.map(shortLine).find((l) => l !== null) ?? null }

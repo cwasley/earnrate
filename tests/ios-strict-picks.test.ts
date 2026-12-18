@@ -208,3 +208,32 @@ test('a listed rule whose note changed since it was approved keeps its pick on t
     useCatalog(catalog)
   }
 })
+
+test('a rule note too long to say whole is never cut to a reason that leaves out its terms', () => {
+  const gold = { cards: [{ id: 'amex-gold' }] }
+  const dining = () =>
+    watch({ wallet: gold, today: TODAY, now: NOW }).kinds.find(
+      (r) => r.id === 'kind:dining',
+    )
+  expect(dining()).toMatchObject({ pick: null, open: 'phone', reason: null })
+
+  const short = 'Paid in the app only.'
+  useCatalog({
+    ...catalog,
+    cards: catalog.cards.map((card) =>
+      card.id === 'amex-gold'
+        ? {
+            ...card,
+            rules: card.rules.map((r) =>
+              r.id === 'restaurants' ? { ...r, note: short } : r,
+            ),
+          }
+        : card,
+    ),
+  })
+  try {
+    expect(dining()).toMatchObject({ pick: null, reason: short })
+  } finally {
+    useCatalog(catalog)
+  }
+})
