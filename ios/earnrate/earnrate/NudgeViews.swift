@@ -658,7 +658,7 @@ struct TripControls: View {
 
     var body: some View {
         let nudges = StoreNudges.shared
-        switch TripPanel.current(hasCards: model.hasCards, failed: failed, detail: model.screenshotDetail) {
+        switch panel {
         case .hidden:
             EmptyView()
         case .running(let until, let waiting):
@@ -727,6 +727,14 @@ struct TripControls: View {
             }
             .buttonStyle(AccentButtonStyle())
         }
+    }
+
+    private var panel: TripPanel {
+        #if DEBUG
+        TripPanel.current(hasCards: model.hasCards, failed: failed, detail: model.screenshotDetail)
+        #else
+        TripPanel.current(hasCards: model.hasCards, failed: failed)
+        #endif
     }
 
     // A tap in the app, never an arrival, starts a trip; a second tap finds
