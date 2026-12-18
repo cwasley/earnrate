@@ -2,8 +2,10 @@ import { describe, expect, test } from 'vitest'
 import { parse } from 'yaml'
 import { catalogProblems, walletProblems } from '../src/data/integrity.ts'
 import { loadCatalog } from '../src/data/load.ts'
+import { plainRuleNote } from '../src/engine/plain-notes.ts'
 import { CardSchema } from '../src/schema/card.ts'
 import type { Catalog } from '../src/schema/catalog.ts'
+import { noteHash } from '../src/schema/checks.ts'
 import { CategoriesFileSchema } from '../src/schema/category.ts'
 import { CurrenciesFileSchema } from '../src/schema/currency.ts'
 import { MerchantsFileSchema } from '../src/schema/merchant.ts'
@@ -710,11 +712,12 @@ test('a plain rule note names a card and a rule with a note, once each', async (
     .flatMap((c) => c.rules.map((r) => ({ card: c.id, rule: r })))
     .find((x) => !x.rule.note)
   if (!plain) throw new Error('No rule without a note')
+  const note_hash = first.note_hash
   notes.push(
     { ...first },
-    { card: 'no-such-card', rule: 'dining' },
-    { card: first.card, rule: 'no-such-rule' },
-    { card: plain.card, rule: plain.rule.id },
+    { card: 'no-such-card', rule: 'dining', note_hash },
+    { card: first.card, rule: 'no-such-rule', note_hash },
+    { card: plain.card, rule: plain.rule.id, note_hash },
   )
   expect(catalogProblems(catalog)).toEqual(
     expect.arrayContaining([
@@ -724,6 +727,34 @@ test('a plain rule note names a card and a rule with a note, once each', async (
       `perks plain_rule_notes ${plain.card} ${plain.rule.id}: the rule has no note`,
     ]),
   )
+})
+
+test('a listed rule whose note changed fails integrity and is no longer plain', async () => {
+  const catalog = await loadCatalog()
+  const first = catalog.perks?.plain_rule_notes?.[0]
+  if (!first) throw new Error('Missing plain_rule_notes')
+  const rule = catalog.cards
+    .find((c) => c.id === first.card)
+    ?.rules.find((r) => r.id === first.rule)
+  if (!rule?.note) throw new Error(`Missing ${first.card} ${first.rule}`)
+  expect(plainRuleNote(catalog, first.card, rule)).toBe(true)
+  rule.note = `${rule.note} Only with Apple Pay.`
+  expect(plainRuleNote(catalog, first.card, rule)).toBe(false)
+  expect(catalogProblems(catalog)).toContain(
+    `perks plain_rule_notes ${first.card} ${first.rule}: the note changed since it was approved; re-review it, and only if it's still plain set note_hash to ${noteHash(rule.note)}`,
+  )
+})
+
+test('a rule note off plain_rule_notes is not plain', async () => {
+  const catalog = await loadCatalog()
+  const listed = new Set(
+    (catalog.perks?.plain_rule_notes ?? []).map((n) => `${n.card} ${n.rule}`),
+  )
+  const off = catalog.cards
+    .flatMap((c) => c.rules.map((rule) => ({ card: c.id, rule })))
+    .find((x) => x.rule.note && !listed.has(`${x.card} ${x.rule.id}`))
+  if (!off) throw new Error('No unlisted rule with a note')
+  expect(plainRuleNote(catalog, off.card, off.rule)).toBe(false)
 })
 
 test('a membership paid for after its trial is marked for every credit whose quotes say so, and only those', async () => {

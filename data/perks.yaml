@@ -2195,69 +2195,253 @@ online_only_credits:
 # card, such as a restaurant inside a hotel coding as the hotel. A pick
 # under one of these can show on the Watch and the Lock Screen; a rule with
 # any other note keeps its pick on the phone, where the note is shown.
+# `note_hash` fingerprints the note that was approved (`noteHash` in
+# src/schema/checks.ts): when the note changes, the integrity check fails
+# and the pick goes back to the phone until the note is reviewed again.
 plain_rule_notes:
-  # Which places count
-  - { card: chase-prime-visa, rule: restaurants } # Bakeries, caterers and meal kits are their own categories, not under dining; gift card sellers aren't dining merchants
-  - { card: chase-freedom-unlimited, rule: dining } # Takeout/delivery are inclusions; bakeries, caterers, meal kits are separate categories the matcher already leaves out
-  - { card: amex-blue-cash-preferred, rule: us-supermarkets } # Superstore, warehouse club and convenience store are excluded in the rule; meal kits are their own category
-  - { card: amex-gold, rule: us-supermarkets } # Same note and same exclude list as Blue Cash Preferred
-  - { card: chase-prime-visa, rule: local-transit } # Lists what transit covers; bike/scooter rentals and car sharing are other kinds of businesses, none in the merchant data
-  - { card: chase-sapphire-preferred, rule: transit-as-travel } # Only lists what Chase's travel category covers
-  - { card: amex-blue-business-plus, rule: everyday-purchases } # Restates the rate and the $50,000 cap, which the cap field already carries and the pick shows
-  - { card: chase-disney-premier-visa, rule: gas-grocery-dining } # Same Chase dining/grocery scope wording; matched by category
-  - { card: chase-ihg-one-rewards-premier, rule: dining-grocery-gas } # Warehouse clubs, discount stores, drugstores are other categories; grocery-store gas still lands in this rule's gas category
-  - { card: chase-disney-inspire-visa, rule: grocery-dining } # Same Chase dining/grocery scope wording
-  - { card: chase-ihg-one-rewards-premier-select, rule: travel-and-dining } # Describes Chase's travel and dining categories; on-board cruise purchases are their own category
-  - { card: bank-of-america-atmos-rewards-business, rule: dining } # Plain list of what counts, matched by category (dining + caterers)
-  - { card: bilt-obsidian, rule: dining } # The 3X choice is modeled (an unconfirmed pick already hands off via pickFirst); the rest lists what counts
-  - { card: chase-sapphire-preferred, rule: dining } # Chase dining scope wording
-  - { card: chase-sapphire-reserve, rule: dining } # Chase dining scope wording
-  - { card: chase-southwest-performance-business, rule: dining } # Chase dining scope wording; delivery coding is about delivery merchants, not the restaurant counter
-  - { card: chase-southwest-priority, rule: dining } # Same as Southwest Performance Business
-  - { card: chase-united-business, rule: dining } # Chase dining scope wording
-  - { card: chase-united-club, rule: dining } # Chase dining scope wording
-  - { card: chase-united-explorer, rule: dining } # Chase dining scope wording
-  - { card: chase-united-quest, rule: dining } # Chase dining scope wording
-  - { card: sams-club-mastercard, rule: dining } # Plain list of what counts
-  - { card: usaa-eagle-adapt, rule: dining } # Lists what counts and restates the shared quarterly cap, which is modeled (cap: eligible-categories)
-  - { card: usbank-altitude-go, rule: dining } # Lists what counts and restates the $2,000 quarterly cap, which is modeled
-  - { card: wells-fargo-autograph-journey, rule: restaurants } # Plain list of what counts (dining + caterers matched)
-  - { card: amex-blue-cash-everyday, rule: us-supermarkets } # Same note and exclude list as Blue Cash Preferred
-  - { card: amex-blue-cash-everyday, rule: us-gas } # Superstore and supermarket gas are excluded in the rule (gas.superstore, gas.grocery_store)
-  - { card: amex-blue-cash-preferred, rule: us-gas } # Same as Blue Cash Everyday's gas rule
-  - { card: amex-delta-skymiles-gold, rule: us-supermarkets } # Same note and exclude list as Blue Cash Preferred
-  - { card: amex-delta-skymiles-platinum, rule: us-supermarkets } # Same note and exclude list as Blue Cash Preferred
-  # Which places count, plus a caveat true of every card
-  - { card: amex-gold, rule: restaurants } # Bars (MCC 5813), bakeries, caterers and the named venues (Dodger Stadium, Bellagio) are already excluded
-  - { card: amex-gold, rule: flights } # 'Charged directly with the airline or through Amex Travel': at a named airline the merchant is the airline
-  - { card: amex-platinum, rule: flights } # Same as Gold flights, plus 'flights in tours, cruises or packages' (Delta Vacations and similar are separate merchants)
-  - { card: amex-blue-cash-preferred, rule: transit } # Lists what counts as transit; airfare, car rental and cruises are other categories
-  - { card: chase-freedom-flex, rule: lyft } # 'Limited-time' is valid_to (2027-09-30, shown as the end date); 'bought in the Lyft app' is the only way to pay Lyft
-  - { card: chase-freedom-unlimited, rule: lyft } # Same note and valid_to as Freedom Flex
-  - { card: chase-ihg-one-rewards-business, rule: dining-gas-advertising } # The 'not through an ad agency' clause is about a different merchant, which wouldn't match online_advertising
-  - { card: credit-one-platinum-x5, rule: everyday-categories } # The cap is modeled; PayPal is modeled (exclude.payment, which already hands off through ifPaying when payment is unknown)
-  - { card: amex-marriott-bonvoy-business, rule: restaurants } # Only a venue-coding caveat ('may code as that place instead')
-  - { card: capital-one-savor, rule: dining } # Restaurants inside hotels or grocery stores and some food trucks may not code as dining: venue coding
-  - { card: chase-aeroplan, rule: dining-2026 } # valid_to 2026-12-31 is the shown end date, but the note says 'post by'
-  - { card: citi-aadvantage-globe, rule: restaurants } # Venue coding (restaurants inside supercenters, clubs, stores, theaters); caterers and meal kits are other categories
-  - { card: citi-aadvantage-platinum-select, rule: restaurants } # Same as Citi AAdvantage Globe
-  - { card: citi-costco-anywhere-visa-business, rule: restaurants } # Venue coding (cafes inside department or grocery stores or warehouse clubs); bakeries are another category
-  - { card: citi-costco-anywhere-visa, rule: restaurants } # Same as the business version
-  - { card: citi-strata-elite, rule: restaurants } # Venue coding
-  - { card: citi-strata-premier, rule: restaurants } # Venue coding ('restaurants located inside another business', quoted)
-  - { card: citi-strata, rule: restaurants } # Same as Strata Premier
-  - { card: navy-federal-more-rewards-amex, rule: restaurants-food-delivery } # Venue coding ('may earn 1X')
-  - { card: venmo-credit-card, rule: dining-nightlife } # Venue coding (a cafe inside a gas station); bakeries and liquor stores are other categories
-  - { card: verizon-visa-card, rule: restaurants } # Venue coding (a cafe inside another store)
-  - { card: wells-fargo-autograph, rule: dining } # Delivery apps are excluded by merchant; bakeries are another category; 'food at grocery stores' is venue coding
-  - { card: amex-delta-skymiles-blue, rule: restaurants } # Same shape as Gold restaurants (MCC 5813 and named venues excluded; venue coding left)
-  - { card: amex-delta-skymiles-gold-business, rule: restaurants } # Same as Delta Blue restaurants
-  - { card: amex-delta-skymiles-gold, rule: restaurants } # Same as Delta Blue restaurants
-  - { card: amex-delta-skymiles-platinum, rule: restaurants } # Same as Delta Blue restaurants
-  - { card: amex-hilton-honors-aspire, rule: us-restaurants } # U.S.-only is modeled (geography); 'possibly not' inside hotels, casinos or venues is venue coding
-  - { card: amex-hilton-honors-surpass, rule: us-restaurants } # Same as Aspire
-  - { card: chase-sapphire-preferred, rule: streaming } # The note only names Chase's list (the match is that list)
-  - { card: chase-united-quest, rule: streaming } # Same as Sapphire Preferred streaming
+  # == Which places count ==
+  # Bakeries, caterers and meal kits are their own categories, not under dining; gift card sellers aren't dining merchants
+  - card: chase-prime-visa
+    rule: restaurants
+    note_hash: a101c4b2f0094613
+  # Takeout/delivery are inclusions; bakeries, caterers, meal kits are separate categories the matcher already leaves out
+  - card: chase-freedom-unlimited
+    rule: dining
+    note_hash: 62b65be3ba6bf94c
+  # Superstore, warehouse club and convenience store are excluded in the rule; meal kits are their own category
+  - card: amex-blue-cash-preferred
+    rule: us-supermarkets
+    note_hash: 2278242d6fa06203
+  # Same note and same exclude list as Blue Cash Preferred
+  - card: amex-gold
+    rule: us-supermarkets
+    note_hash: 2278242d6fa06203
+  # Lists what transit covers; bike/scooter rentals and car sharing are other kinds of businesses, none in the merchant data
+  - card: chase-prime-visa
+    rule: local-transit
+    note_hash: e2ecb6266b19ce56
+  # Only lists what Chase's travel category covers
+  - card: chase-sapphire-preferred
+    rule: transit-as-travel
+    note_hash: 54ec9038f2ef720d
+  # Restates the rate and the $50,000 cap, which the cap field already carries and the pick shows
+  - card: amex-blue-business-plus
+    rule: everyday-purchases
+    note_hash: fa2325400bfb22cf
+  # Same Chase dining/grocery scope wording; matched by category
+  - card: chase-disney-premier-visa
+    rule: gas-grocery-dining
+    note_hash: 16b0cbf096ab4bd8
+  # Warehouse clubs, discount stores, drugstores are other categories; grocery-store gas still lands in this rule's gas category
+  - card: chase-ihg-one-rewards-premier
+    rule: dining-grocery-gas
+    note_hash: 03d06aa4894dcd29
+  # Same Chase dining/grocery scope wording
+  - card: chase-disney-inspire-visa
+    rule: grocery-dining
+    note_hash: 16b0cbf096ab4bd8
+  # Describes Chase's travel and dining categories; on-board cruise purchases are their own category
+  - card: chase-ihg-one-rewards-premier-select
+    rule: travel-and-dining
+    note_hash: 746e8511cedd87e4
+  # Plain list of what counts, matched by category (dining + caterers)
+  - card: bank-of-america-atmos-rewards-business
+    rule: dining
+    note_hash: 76a2427bc9cafe57
+  # The 3X choice is modeled (an unconfirmed pick already hands off via pickFirst); the rest lists what counts
+  - card: bilt-obsidian
+    rule: dining
+    note_hash: 9f5911142d309f59
+  # Chase dining scope wording
+  - card: chase-sapphire-preferred
+    rule: dining
+    note_hash: 62b65be3ba6bf94c
+  # Chase dining scope wording
+  - card: chase-sapphire-reserve
+    rule: dining
+    note_hash: 47b16c753706f5e9
+  # Chase dining scope wording; delivery coding is about delivery merchants, not the restaurant counter
+  - card: chase-southwest-performance-business
+    rule: dining
+    note_hash: a1d050595c603881
+  # Same as Southwest Performance Business
+  - card: chase-southwest-priority
+    rule: dining
+    note_hash: a1d050595c603881
+  # Chase dining scope wording
+  - card: chase-united-business
+    rule: dining
+    note_hash: 15f7aa0d0de7990c
+  # Chase dining scope wording
+  - card: chase-united-club
+    rule: dining
+    note_hash: 62b65be3ba6bf94c
+  # Chase dining scope wording
+  - card: chase-united-explorer
+    rule: dining
+    note_hash: 62b65be3ba6bf94c
+  # Chase dining scope wording
+  - card: chase-united-quest
+    rule: dining
+    note_hash: 62b65be3ba6bf94c
+  # Plain list of what counts
+  - card: sams-club-mastercard
+    rule: dining
+    note_hash: 0c0101249b3f21f5
+  # Lists what counts and restates the shared quarterly cap, which is modeled (cap: eligible-categories)
+  - card: usaa-eagle-adapt
+    rule: dining
+    note_hash: 3f9b7ff2faaa722c
+  # Lists what counts and restates the $2,000 quarterly cap, which is modeled
+  - card: usbank-altitude-go
+    rule: dining
+    note_hash: 7ebc27ffb96f8acc
+  # Plain list of what counts (dining + caterers matched)
+  - card: wells-fargo-autograph-journey
+    rule: restaurants
+    note_hash: 5d91cbb458e32e7d
+  # Same note and exclude list as Blue Cash Preferred
+  - card: amex-blue-cash-everyday
+    rule: us-supermarkets
+    note_hash: 2278242d6fa06203
+  # Superstore and supermarket gas are excluded in the rule (gas.superstore, gas.grocery_store)
+  - card: amex-blue-cash-everyday
+    rule: us-gas
+    note_hash: 044ebf3f92ff8724
+  # Same as Blue Cash Everyday's gas rule
+  - card: amex-blue-cash-preferred
+    rule: us-gas
+    note_hash: 044ebf3f92ff8724
+  # Same note and exclude list as Blue Cash Preferred
+  - card: amex-delta-skymiles-gold
+    rule: us-supermarkets
+    note_hash: 2278242d6fa06203
+  # Same note and exclude list as Blue Cash Preferred
+  - card: amex-delta-skymiles-platinum
+    rule: us-supermarkets
+    note_hash: 2278242d6fa06203
+
+  # == Which places count, plus a caveat true of every card ==
+  # Bars (MCC 5813), bakeries, caterers and the named venues (Dodger Stadium, Bellagio) are already excluded
+  - card: amex-gold
+    rule: restaurants
+    note_hash: 8b9249bd41cf39f4
+  # 'Charged directly with the airline or through Amex Travel': at a named airline the merchant is the airline
+  - card: amex-gold
+    rule: flights
+    note_hash: 7f4d721a5a7dc98e
+  # Same as Gold flights, plus 'flights in tours, cruises or packages' (Delta Vacations and similar are separate merchants)
+  - card: amex-platinum
+    rule: flights
+    note_hash: 07484442303b9894
+  # Lists what counts as transit; airfare, car rental and cruises are other categories
+  - card: amex-blue-cash-preferred
+    rule: transit
+    note_hash: 579ffd9f7d7c3778
+  # 'Limited-time' is valid_to (2027-09-30, shown as the end date); 'bought in the Lyft app' is the only way to pay Lyft
+  - card: chase-freedom-flex
+    rule: lyft
+    note_hash: 4baa3c9be39ef700
+  # Same note and valid_to as Freedom Flex
+  - card: chase-freedom-unlimited
+    rule: lyft
+    note_hash: 4baa3c9be39ef700
+  # The 'not through an ad agency' clause is about a different merchant, which wouldn't match online_advertising
+  - card: chase-ihg-one-rewards-business
+    rule: dining-gas-advertising
+    note_hash: cb1fa2bdd2824885
+  # The cap is modeled; PayPal is modeled (exclude.payment, which already hands off through ifPaying when payment is unknown)
+  - card: credit-one-platinum-x5
+    rule: everyday-categories
+    note_hash: 83c23fefe1c49eb5
+  # Only a venue-coding caveat ('may code as that place instead')
+  - card: amex-marriott-bonvoy-business
+    rule: restaurants
+    note_hash: a2fcb9b9294fb42e
+  # Restaurants inside hotels or grocery stores and some food trucks may not code as dining: venue coding
+  - card: capital-one-savor
+    rule: dining
+    note_hash: 95d408e1e43c0664
+  # valid_to 2026-12-31 is the shown end date, but the note says 'post by'
+  - card: chase-aeroplan
+    rule: dining-2026
+    note_hash: b0db1f238d5eec61
+  # Venue coding (restaurants inside supercenters, clubs, stores, theaters); caterers and meal kits are other categories
+  - card: citi-aadvantage-globe
+    rule: restaurants
+    note_hash: eba11c3c406d9f91
+  # Same as Citi AAdvantage Globe
+  - card: citi-aadvantage-platinum-select
+    rule: restaurants
+    note_hash: 8f90a437b6b3f51a
+  # Venue coding (cafes inside department or grocery stores or warehouse clubs); bakeries are another category
+  - card: citi-costco-anywhere-visa-business
+    rule: restaurants
+    note_hash: 9774c0afb8ddf80a
+  # Same as the business version
+  - card: citi-costco-anywhere-visa
+    rule: restaurants
+    note_hash: 9774c0afb8ddf80a
+  # Venue coding
+  - card: citi-strata-elite
+    rule: restaurants
+    note_hash: 2f6acb1467087cee
+  # Venue coding ('restaurants located inside another business', quoted)
+  - card: citi-strata-premier
+    rule: restaurants
+    note_hash: 9a4fcbfe9cf5282b
+  # Same as Strata Premier
+  - card: citi-strata
+    rule: restaurants
+    note_hash: 9a4fcbfe9cf5282b
+  # Venue coding ('may earn 1X')
+  - card: navy-federal-more-rewards-amex
+    rule: restaurants-food-delivery
+    note_hash: 04abf43bd40ac68b
+  # Venue coding (a cafe inside a gas station); bakeries and liquor stores are other categories
+  - card: venmo-credit-card
+    rule: dining-nightlife
+    note_hash: 4652ba2d12700305
+  # Venue coding (a cafe inside another store)
+  - card: verizon-visa-card
+    rule: restaurants
+    note_hash: 2de3606c8684fbcf
+  # Delivery apps are excluded by merchant; bakeries are another category; 'food at grocery stores' is venue coding
+  - card: wells-fargo-autograph
+    rule: dining
+    note_hash: bedf2d5ba7161631
+  # Same shape as Gold restaurants (MCC 5813 and named venues excluded; venue coding left)
+  - card: amex-delta-skymiles-blue
+    rule: restaurants
+    note_hash: dcb1466ea5cfecf7
+  # Same as Delta Blue restaurants
+  - card: amex-delta-skymiles-gold-business
+    rule: restaurants
+    note_hash: dcb1466ea5cfecf7
+  # Same as Delta Blue restaurants
+  - card: amex-delta-skymiles-gold
+    rule: restaurants
+    note_hash: dcb1466ea5cfecf7
+  # Same as Delta Blue restaurants
+  - card: amex-delta-skymiles-platinum
+    rule: restaurants
+    note_hash: dcb1466ea5cfecf7
+  # U.S.-only is modeled (geography); 'possibly not' inside hotels, casinos or venues is venue coding
+  - card: amex-hilton-honors-aspire
+    rule: us-restaurants
+    note_hash: 9fd177096364e7ba
+  # Same as Aspire
+  - card: amex-hilton-honors-surpass
+    rule: us-restaurants
+    note_hash: 9fd177096364e7ba
+  # The note only names Chase's list (the match is that list)
+  - card: chase-sapphire-preferred
+    rule: streaming
+    note_hash: 41bf71dd07a7ac17
+  # Same as Sapphire Preferred streaming
+  - card: chase-united-quest
+    rule: streaming
+    note_hash: 5312c4af1f6687ee
 
 # Welcome offers whose issuer states the window in days ("within the
 # first 90 days"): a tracked bonus's deadline counts these days from

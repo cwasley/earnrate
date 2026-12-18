@@ -292,10 +292,13 @@ export const OnlineOnlyCreditSchema = UsOnlyCreditSchema
 // A card rule whose note says only which places count, or a caveat true of
 // every card (a restaurant inside a hotel codes as the hotel), not
 // something the shopper must do: a pick under it needn't wait for the
-// phone's answer.
+// phone's answer. `note_hash` is `noteHash` (src/schema/checks.ts) of the
+// note that was reviewed: the iPhone app bundles this list but downloads
+// card rules, so a note changed since doesn't count as plain.
 export const PlainRuleNoteSchema = z.strictObject({
   card: KebabId,
   rule: KebabId,
+  note_hash: z.string().regex(/^[0-9a-f]{16}$/),
 })
 
 // A welcome offer whose issuer states its window in days ("within the

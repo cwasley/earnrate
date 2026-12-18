@@ -4,7 +4,7 @@ Every change to card rules, merchants, categories or currencies under `data/`. B
 
 ## 2026.12.17.2
 
-- 60 card rules are listed in a new `plain_rule_notes` section of `data/perks.yaml`: rules whose note says only which places count (or restates a cap, end date or choice the rule already has), or adds a caveat true of every card, such as a restaurant inside a hotel coding as the hotel. It's there for the iPhone app's Watch and Lock Screen picks, which keep a pick on the phone when its rule has any other note. No answer, amount or rate changes yet. Collin's call (Dec 17): 30 notes that only say what counts and 30 with a venue-coding or channel caveat; the 23 notes that set a condition on the purchase stay off.
+- 60 card rules are listed in a new `plain_rule_notes` section of `data/perks.yaml`: rules whose note says only which places count (or restates a cap, end date or choice the rule already has), or adds a caveat true of every card, such as a restaurant inside a hotel coding as the hotel. It's there for the iPhone app's Watch and Lock Screen picks, which keep a pick on the phone when its rule has any other note. Each entry holds a fingerprint of the note as it was approved, so a note changed by a later release isn't treated as plain until it's reviewed again. No answer, amount or rate changes yet. Collin's call (Dec 17): 30 notes that only say what counts and 30 with a venue-coding or channel caveat; the 23 notes that set a condition on the purchase stay off.
 
 ## 2026.12.17.1
 
