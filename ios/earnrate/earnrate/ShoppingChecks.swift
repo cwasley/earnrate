@@ -68,6 +68,9 @@ enum ShoppingChecks {
         await lifetime()
         await stops()
         await tables()
+        await invalidation()
+        await queued()
+        await tableCost()
         await clock()
         await dismissal()
         await relaunch()
@@ -216,12 +219,12 @@ enum ShoppingChecks {
             {"day":"\(day)","places":[{"id":"a","merchantId":"costco"}],"stores":{"costco":{"store":"Costco","name":"Card","art":{"color":"#000000","chip":"#ffffff","light":false},"line":"2% cash back","limit":null,"keys":{"day":"\(day)","merchantId":"costco","cardId":"card","ruleId":null,"creditId":null,"capId":null,"period":null,"until":null}}}}
             """.utf8)
         }
-        guard let early = ShoppingTable(json(day), generation: session.tripGeneration) else { return check(false, "a table didn't read") }
+        guard let early = ShoppingTable(json(day), generation: session.tableGeneration) else { return check(false, "a table didn't read") }
         check(!session.use(early), "a table was taken before a trip")
 
         _ = session.start(foreground: true)
-        guard let old = ShoppingTable(json(day), generation: session.tripGeneration - 1),
-              let table = ShoppingTable(json(day), generation: session.tripGeneration)
+        guard let old = ShoppingTable(json(day), generation: session.tableGeneration - 1),
+              let table = ShoppingTable(json(day), generation: session.tableGeneration)
         else { return check(false, "a table didn't read") }
         check(!session.use(old), "another trip's table was taken")
         check(session.use(table), "the trip's table wasn't taken")
@@ -240,6 +243,108 @@ enum ShoppingChecks {
         check(session.row(place: "a", on: day) == nil, "a table outlived its trip")
         _ = session.start(foreground: true)
         check(session.row(place: "a", on: day) == nil && !session.use(table), "a new trip took the last trip's table")
+    }
+
+    private static func table(_ day: String, generation: Int, basis: String = "") -> ShoppingTable? {
+        ShoppingTable(Data("""
+        {"day":"\(day)","places":[{"id":"a","merchantId":"costco"}],"stores":{"costco":{"store":"Costco","name":"Card","art":{"color":"#000000","chip":"#ffffff","light":false},"line":"2% cash back","limit":null,"keys":{"day":"\(day)","merchantId":"costco","cardId":"card","ruleId":null,"creditId":null,"capId":null,"period":null,"until":null}}}}
+        """.utf8), generation: generation, basis: basis)
+    }
+
+    // A change to what picks are made from drops the table at once: no
+    // store shows until one made after it is in, and an arrival taken
+    // before isn't shown.
+    private static func invalidation() async {
+        let clock = Clock(morning())
+        let fake = FakeActivities()
+        let session = ShoppingSession(activities: fake, now: { clock.now })
+        let day = Day.text(clock.now)
+        _ = session.start(foreground: true)
+        check(session.tableWanted, "a new trip didn't want a table")
+        let making = session.tableGeneration
+        session.invalidateTable()
+        guard let late = table(day, generation: making), let fresh = table(day, generation: session.tableGeneration, basis: "b") else {
+            return check(false, "a table didn't read")
+        }
+        check(!session.use(late) && session.tableWanted, "a table begun before a change was taken")
+        check(session.use(fresh) && session.row(place: "a", on: day) != nil, "a table made after the change wasn't taken")
+
+        check(!session.refresh(basis: "b") && session.row(place: "a", on: day) != nil, "the same basis dropped the table")
+        check(session.refresh(basis: "c") && session.row(place: "a", on: day) == nil, "a table for another day, zone, country or data stayed")
+
+        guard let again = table(day, generation: session.tableGeneration) else { return check(false, "a table didn't read") }
+        session.use(again)
+        clock.advance(30)
+        guard let pending = session.arriving(at: ["a"], on: clock.now) else { return check(false, "a didn't count") }
+        session.invalidateTable()
+        let sent = fake.sent.count
+        check(!(await session.show(pending, row: session.row(place: "a", on: day))), "an arrival from before a change showed")
+        check(fake.sent.count == sent && session.stop == nil, "an arrival from before a change was sent")
+
+        guard let named = table(day, generation: session.tableGeneration) else { return check(false, "a table didn't read") }
+        session.use(named)
+        session.forget(places: ["a"])
+        check(session.row(place: "a", on: day) == nil && session.row(store: "costco", on: day) != nil, "a place renamed kept its row")
+
+        session.end()
+        check(!session.tableWanted && session.row(store: "costco", on: day) == nil, "a table outlived its trip")
+    }
+
+    // An update waits behind those sent before it: the trip, the stop and
+    // the place are checked again as it goes. Once the system has taken
+    // it, it counts, even if the store is left right after.
+    private static func queued() async {
+        let clock = Clock(morning())
+        let fake = FakeActivities()
+        let session = ShoppingSession(activities: fake, now: { clock.now })
+        _ = session.start(foreground: true)
+        clock.advance(30)
+        guard let first = session.arriving(at: ["a"], on: clock.now) else { return check(false, "a didn't count") }
+        await session.show(first)
+
+        clock.advance(5)
+        guard let ended = session.arriving(at: ["b"], on: clock.now) else { return check(false, "b didn't count") }
+        fake.updating = { session.end() }
+        check(!(await session.show(ended)), "a stop counted on a trip ended before its update")
+        fake.updating = nil
+        check(!fake.sent.contains { $0.state == .arrived(2) }, "a stop reached a trip ended before its update")
+
+        _ = session.start(foreground: true)
+        clock.advance(30)
+        guard let shown = session.arriving(at: ["c"], on: clock.now) else { return check(false, "c didn't count") }
+        await session.show(shown)
+        clock.advance(5)
+        var watched = true
+        guard let muted = session.arriving(at: ["d"], on: clock.now) else { return check(false, "d didn't count") }
+        fake.updating = { watched = false }
+        check(!(await session.show(muted, still: { watched })), "a stop muted before its update counted")
+        fake.updating = nil
+        check(fake.sent.last?.state == .waiting, "a stop muted before its update was sent")
+
+        clock.advance(5)
+        guard let left = session.arriving(at: ["e"], on: clock.now) else { return check(false, "e didn't count") }
+        fake.updating = { session.left("e", on: clock.now) }
+        check(await session.show(left), "a stop the system took didn't count when left right after")
+        fake.updating = nil
+    }
+
+    // What making the table costs on this phone, with its own wallet and
+    // watched places: timed here, measured on a real phone in the version
+    // round. Only counts and times are printed.
+    private static func tableCost() async {
+        let fields = StoreNudges.shared.tableFields(on: Day.text(.now))
+        var times: [Int] = []
+        var size = 0
+        for _ in 0..<3 {
+            let started = ContinuousClock.now
+            guard let data = try? await AppModel.shared.raw("shoppingTable", fields, wallet: true, worker: true) else {
+                return print("ShoppingChecks: shoppingTable didn't run")
+            }
+            times.append(Int(((ContinuousClock.now - started) / .milliseconds(1)).rounded()))
+            size = data.count
+        }
+        let places = (fields["places"] as? [Any])?.count ?? 0
+        print("ShoppingChecks: shoppingTable for \(places) places, \(size) bytes, \(times.map(String.init).joined(separator: ", ")) ms")
     }
 
     private static func clock() async {

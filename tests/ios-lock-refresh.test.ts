@@ -1,0 +1,463 @@
+import { execFile, spawnSync } from 'node:child_process'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+import { promisify } from 'node:util'
+import { afterAll, beforeAll, describe, expect, test } from 'vitest'
+import {
+  nudgeTargets,
+  shoppingTable,
+  useApplePoi,
+  useCatalog,
+  usePlaceWords,
+} from '../ios/engine/entry.ts'
+import {
+  loadApplePoi,
+  loadCatalog,
+  loadPlaceWords,
+  loadWallet,
+} from '../src/data/load.ts'
+import { EXAMPLE_WALLET, ROOT } from './helpers.ts'
+
+const SWIFT = path.join(ROOT, 'ios/earnrate')
+const swift = (file: string) => readFile(path.join(SWIFT, file), 'utf8')
+
+// A declaration from the app's source, up to its closing brace.
+const declaration = (source: string, head: string) => {
+  const start = source.indexOf(head)
+  if (start < 0) throw new Error(`${head} not found`)
+  let depth = 0
+  for (let i = source.indexOf('{', start); i < source.length; i++) {
+    if (source[i] === '{') depth++
+    else if (source[i] === '}' && --depth === 0)
+      return source.slice(start, i + 1)
+  }
+  throw new Error(`${head} has no end`)
+}
+
+const body = (source: string, head: string) => {
+  const start = source.indexOf(head)
+  if (start < 0) throw new Error(`${head} not found`)
+  return source.slice(start, source.indexOf('\n    }\n', start))
+}
+
+describe('the trip table is made at the start and dropped on every change', () => {
+  test('a trip start, a wallet or card data change and unlock make it again', async () => {
+    const nudges = await swift('earnrate/StoreNudges.swift')
+    const changed = body(nudges, 'private func tripChanged(')
+    expect(changed).toMatch(
+      /if ShoppingSession\.shared\.running \{[\s\S]*Task \{ await prepareTable\(\) \}/,
+    )
+    const app = await swift('earnrate/AppModel.swift')
+    const work = body(app, 'private func workOutNudges(')
+    expect(work.indexOf('await nudges.prepareTable()')).toBeGreaterThan(
+      work.indexOf('nudges.useNudges(found.periods)'),
+    )
+    expect(nudges).toMatch(
+      /protectedDataDidBecomeAvailableNotification[\s\S]{0,120}prepareTableIfWanted\(\)/,
+    )
+    expect(nudges).toMatch(
+      /\.NSSystemTimeZoneDidChange[\s\S]{0,160}ShoppingSession\.shared\.invalidateTable\(\)\s*await StoreNudges\.shared\.prepareTable\(\)/,
+    )
+  })
+
+  test('the table is made only from a settled, readable wallet', async () => {
+    const nudges = await swift('earnrate/StoreNudges.swift')
+    const prepare = body(nudges, 'func prepareTable(')
+    expect(prepare).toMatch(
+      /guard on, delivery == \.lockScreen, stateRead, session\.running,\s*UIApplication\.shared\.isProtectedDataAvailable, AppModel\.shared\.isReady, !AppModel\.shared\.writesWaiting/,
+    )
+    const generation = prepare.indexOf(
+      'let generation = session.tableGeneration',
+    )
+    expect(generation).toBeGreaterThan(-1)
+    expect(generation).toBeLessThan(prepare.indexOf('await'))
+    expect(prepare).toMatch(
+      /ShoppingTable\(data, generation: generation, basis: basis\)[\s\S]*session\.use\(table\)/,
+    )
+    const app = await swift('earnrate/AppModel.swift')
+    expect(app).toMatch(
+      /var writesWaiting: Bool \{ \(try\? purchases\.waiting\(\)\.isEmpty\) != true \}/,
+    )
+  })
+
+  test('a wallet, usage or card data change drops it before anything is worked out', async () => {
+    const app = await swift('earnrate/AppModel.swift')
+    expect(body(app, 'private func refreshWallet(')).toMatch(
+      /^private func refreshWallet\(\) async throws \{\s*ShoppingSession\.shared\.invalidateTable\(\)/,
+    )
+    expect(app).toMatch(
+      /if changed \{\s*ShoppingSession\.shared\.invalidateTable\(\)\s*walletCopyChanged\(\)/,
+    )
+    const data = app.indexOf(
+      'ShoppingSession.shared.invalidateTable()\n        source = CardData.Source(catalog: stored, downloaded: true)',
+    )
+    expect(data).toBeGreaterThan(-1)
+    expect(app.indexOf('phase = .ready(fresh)', data)).toBeGreaterThan(data)
+  })
+
+  test('a purchase queued from Apple Pay drops it before it is saved', async () => {
+    const log = await swift('earnrate/ApplePayLog.swift')
+    const receive = body(log, 'func receive(merchant:')
+    const drop = receive.indexOf('ShoppingSession.shared.invalidateTable()')
+    expect(drop).toBeGreaterThan(-1)
+    expect(drop).toBeLessThan(receive.indexOf('writer.enqueue(tap)'))
+    expect(body(log, 'func process()')).toMatch(
+      /await StoreNudges\.shared\.prepareTableIfWanted\(\)$/,
+    )
+  })
+
+  test('a stop checks the table is current before deciding', async () => {
+    const nudges = await swift('earnrate/StoreNudges.swift')
+    const live = body(nudges, 'private func live(')
+    expect(live.indexOf('await prepareTableIfWanted()')).toBeLessThan(
+      live.indexOf('session.arriving('),
+    )
+    expect(live).toMatch(
+      /await session\.show\(pending, row: shown, still: stands\)/,
+    )
+    expect(live).toMatch(
+      /let stands = \{\s*still\(\) && !self\.gather\.left\(place\.id, since: pending\.arrived, epoch: begun, departed: self\.departures\.last\(near: place\.location, within: reach\)\)/,
+    )
+    expect(nudges).not.toMatch(/\bdeparted = max\(/)
+  })
+
+  test('a place renamed under the same id loses its row', async () => {
+    const nudges = await swift('earnrate/StoreNudges.swift')
+    const replace = body(nudges, 'private func replaceNearby(')
+    expect(replace).toMatch(
+      /ShoppingSession\.shared\.forget\(places: WatchedPlace\.flipped\(before, kept\)\)\s*keepStop\(\)/,
+    )
+  })
+})
+
+const catalog = await loadCatalog()
+useCatalog(catalog)
+useApplePoi(await loadApplePoi(undefined, catalog))
+usePlaceWords(await loadPlaceWords(undefined, catalog))
+
+describe('what making the table costs', () => {
+  const TODAY = '2026-12-06'
+  const queries = [
+    'Whole Foods Market',
+    'Trader Joes',
+    'Costco',
+    'Target',
+    'Walmart',
+    'CVS Pharmacy',
+    'Walgreens',
+    'Safeway',
+    'Kroger',
+    'Home Depot',
+    'Lowes',
+    'Best Buy',
+    'Starbucks',
+    'Chipotle',
+    'Shell',
+    'Chevron',
+    'Exxon',
+    'Uber',
+    'Lululemon',
+    'Sephora',
+  ]
+  const places = queries.map((query, i) => ({
+    id: `place-${String(i)}`,
+    query,
+    exact: true,
+  }))
+
+  test('cold and warm builds for the nine-card wallet and 20 places', async () => {
+    const wallet = await loadWallet(EXAMPLE_WALLET)
+    const targets = nudgeTargets({ wallet, today: TODAY })
+    const build = () => shoppingTable({ wallet, today: TODAY, places, targets })
+    const time = () => {
+      const started = performance.now()
+      const t = build()
+      return { ms: performance.now() - started, t }
+    }
+    const cold = time()
+    const warm = Array.from({ length: 5 }, () => time().ms).sort(
+      (a, b) => a - b,
+    )
+    const median = warm[2] ?? 0
+    console.info(
+      `shoppingTable benchmark: ${String(Object.keys(cold.t.stores).length)} stores, ${String(cold.t.places.length)} places, ${String(JSON.stringify(cold.t).length)} bytes; cold ${cold.ms.toFixed(0)} ms, warm median ${median.toFixed(0)} ms (Node; the phone's JavaScriptCore is timed in ShoppingChecks)`,
+    )
+    expect(Object.keys(cold.t.stores).length).toBeGreaterThan(0)
+    expect(median).toBeLessThan(2500)
+  })
+})
+
+const swiftc =
+  process.platform === 'darwin' &&
+  spawnSync('xcrun', ['--find', 'swiftc']).status === 0
+
+// ActivityKit's attributes are iOS only: the harness stands in for the
+// system's activity with a fake, as ShoppingChecks does.
+const STUB = `import Foundation
+
+enum ActivityState: Equatable { case active, ended, dismissed, stale, pending }
+
+class Fake: ShoppingActivities {
+    var enabled = true
+    var states: [String: ActivityState] = [:]
+    var sent: [String] = []
+    var updating: (() -> Void)?
+    private var count = 0
+    var ids: [String] { states.filter { $0.value == .active || $0.value == .stale }.keys.sorted() }
+    func state(_ id: String) -> ActivityState? { states[id] }
+    func request(_ attributes: ShoppingAttributes, stale: Date) throws -> String {
+        count += 1
+        states["trip-\\(count)"] = .active
+        return "trip-\\(count)"
+    }
+    func update(_ id: String, _ state: ShoppingAttributes.ContentState, stale: Date?) async -> Bool {
+        updating?()
+        sent.append("\\(state)")
+        return states[id] == .active || states[id] == .stale
+    }
+    func end(_ id: String) async { states[id] = .ended }
+    func watch(_ changed: @escaping () -> Void) {}
+    func observe(_ id: String, _ changed: @escaping () -> Void) {}
+}
+
+final class SystemShoppingActivities: Fake {}
+`
+
+const HARNESS = `import CoreLocation
+import Foundation
+
+final class Clock {
+    var now = Date(timeIntervalSince1970: 1_800_000_000)
+    func advance(_ seconds: TimeInterval) { now = now.addingTimeInterval(seconds) }
+}
+func line(_ label: String, _ value: Bool) { print("\\(label) \\(value)") }
+
+let clock = Clock()
+let day = Day.text(clock.now)
+func table(_ generation: Int, basis: String = "") -> ShoppingTable {
+    ShoppingTable(Data("""
+    {"day":"\\(day)","places":[{"id":"a","merchantId":"costco"}],"stores":{"costco":{"store":"Costco","name":"Card","art":{"color":"#000000","chip":"#ffffff","light":false},"line":"2% cash back","limit":null,"keys":{"day":"\\(day)","merchantId":"costco","cardId":"card","ruleId":null,"creditId":null,"capId":null,"period":null,"until":null}}}}
+    """.utf8), generation: generation, basis: basis)!
+}
+
+// Invalidation
+let fake = Fake()
+let session = ShoppingSession(activities: fake, now: { clock.now })
+_ = session.start(foreground: true)
+line("wanted at start", session.tableWanted)
+let making = session.tableGeneration
+session.invalidateTable()
+line("begun before a change taken", session.use(table(making)))
+line("made after taken", session.use(table(session.tableGeneration, basis: "b")))
+line("same basis kept", !session.refresh(basis: "b") && session.row(place: "a", on: day) != nil)
+line("other basis dropped", session.refresh(basis: "c") && session.row(place: "a", on: day) == nil)
+session.use(table(session.tableGeneration))
+clock.advance(30)
+let before = session.arriving(at: ["a"], on: clock.now)!
+session.invalidateTable()
+let count = fake.sent.count
+line("arrival from before a change shown", await session.show(before, row: session.row(place: "a", on: day)))
+line("arrival from before a change sent", fake.sent.count != count)
+session.use(table(session.tableGeneration))
+session.forget(places: ["a"])
+line("renamed place kept its row", session.row(place: "a", on: day) != nil)
+line("renamed place's store kept", session.row(store: "costco", on: day) != nil)
+session.end()
+line("table outlived the trip", session.row(store: "costco", on: day) != nil)
+
+// A stop shown at a place renamed since stops showing.
+_ = session.start(foreground: true)
+session.use(table(session.tableGeneration))
+clock.advance(30)
+let renamed = session.arriving(at: ["a"], on: clock.now)!
+_ = await session.show(renamed)
+session.forget(places: ["a"])
+line("renamed stop kept", session.stop != nil)
+
+// Queued behind an earlier update (the store shown before going back to
+// waiting): the trip ended, the place muted or removed meanwhile.
+var arrivedCount: Int { fake.sent.filter { $0.hasPrefix("arrived") }.count }
+func showing(_ id: String) async {
+    clock.advance(5)
+    _ = await session.show(session.arriving(at: [id], on: clock.now)!)
+}
+await showing("b")
+clock.advance(5)
+let ended = session.arriving(at: ["c"], on: clock.now)!
+var shownBefore = arrivedCount
+fake.updating = { session.end() }
+line("ended before its update counted", await session.show(ended))
+fake.updating = nil
+line("ended before its update reached the trip", arrivedCount != shownBefore)
+
+_ = session.start(foreground: true)
+clock.advance(30)
+await showing("c")
+clock.advance(5)
+var watched = true
+let muted = session.arriving(at: ["d"], on: clock.now)!
+shownBefore = arrivedCount
+fake.updating = { watched = false }
+line("muted before its update counted", await session.show(muted, still: { watched }))
+fake.updating = nil
+line("muted before its update sent", arrivedCount != shownBefore)
+
+await showing("x")
+clock.advance(5)
+let removed = session.arriving(at: ["e"], on: clock.now)!
+shownBefore = arrivedCount
+fake.updating = { session.keep(["a"]) }
+line("removed before its update counted", await session.show(removed))
+fake.updating = nil
+line("removed before its update sent", arrivedCount != shownBefore)
+
+clock.advance(5)
+let left = session.arriving(at: ["f"], on: clock.now)!
+fake.updating = { session.left("f", on: clock.now) }
+line("taken then left counted", await session.show(left))
+fake.updating = nil
+line("taken then left cleared", session.stop == nil)
+
+// Names flipped under a kept id.
+func place(_ id: String, exact: Bool?) -> WatchedPlace {
+    WatchedPlace(id: id, name: id, query: "Whole Foods Market", kind: nil, latitude: 40, longitude: -74, muted: false, exact: exact)
+}
+let flipped = WatchedPlace.flipped(
+    [place("a", exact: true), place("b", exact: true), place("c", exact: false), place("gone", exact: true)],
+    [place("a", exact: false), place("b", exact: true), place("c", exact: true), place("new", exact: false)]
+)
+print("flipped \\(flipped.sorted())")
+
+// Departures belong to the places near them.
+let t = Date(timeIntervalSince1970: 1_000_000)
+let here = CLLocation(latitude: 40, longitude: -74)
+let across = CLLocation(latitude: 40.003, longitude: -74) // about 330 m north
+var departures = Departures()
+line("none yet", departures.last(near: here, within: 150) != nil)
+departures.record(here, on: t.addingTimeInterval(30))
+let gather = ArrivalGather(epoch: 1)
+line("left here", gather.left("a", since: t, epoch: 1, departed: departures.last(near: here, within: 150)))
+line("left across the lot", gather.left("b", since: t, epoch: 1, departed: departures.last(near: across, within: 150)))
+line("left before arriving", gather.left("a", since: t.addingTimeInterval(60), epoch: 1, departed: departures.last(near: here, within: 150)))
+departures.record(across, on: t.addingTimeInterval(10))
+line("latest near here", departures.last(near: here, within: 150) == t.addingTimeInterval(30))
+departures.record(across, on: t.addingTimeInterval(31 * 60))
+line("kept past late", departures.last(near: here, within: 150) != nil)
+`
+
+describe.skipIf(!swiftc)('the app keeps the trip table current', () => {
+  let dir = ''
+  let lines: string[] = []
+  beforeAll(async () => {
+    dir = await mkdtemp(path.join(tmpdir(), 'earnrate-lock-refresh-'))
+    const attributes = (await swift('Shared/ShoppingAttributes.swift'))
+      .replace('import ActivityKit\n', '')
+      .replace(': ActivityAttributes', '')
+    const session = await swift('earnrate/ShoppingSession.swift')
+    const nudges = await swift('earnrate/StoreNudges.swift')
+    const art = await swift('Shared/CardDrawing.swift')
+    const day = declaration(
+      await swift('Shared/LedgerParts.swift'),
+      'nonisolated enum Day',
+    )
+    const files: Record<string, string> = {
+      'Stub.swift': STUB,
+      'Attributes.swift': attributes,
+      'Table.swift': await swift('earnrate/ShoppingTable.swift'),
+      'Art.swift': `import Foundation\n\n${declaration(art, 'nonisolated struct CardArt')}\n`,
+      'Day.swift': `import Foundation\n\n${day}\n`,
+      'Session.swift': [
+        'import Foundation',
+        'import Observation',
+        declaration(session, 'protocol ShoppingActivities'),
+        declaration(session, '@Observable final class ShoppingSession'),
+        '',
+      ].join('\n\n'),
+      'Places.swift': [
+        'import CoreLocation',
+        'import Foundation',
+        declaration(nudges, 'nonisolated struct WatchedPlace'),
+        declaration(nudges, 'struct ArrivalGather'),
+        declaration(nudges, 'struct Departures'),
+        '',
+      ].join('\n\n'),
+      'main.swift': HARNESS,
+    }
+    for (const [name, text] of Object.entries(files))
+      await writeFile(path.join(dir, name), text)
+    const run = promisify(execFile)
+    await run(
+      'xcrun',
+      [
+        'swiftc',
+        '-swift-version',
+        '5',
+        '-default-isolation',
+        'MainActor',
+        '-o',
+        path.join(dir, 'refresh'),
+        ...Object.keys(files).map((name) => path.join(dir, name)),
+      ],
+      { timeout: 180_000 },
+    )
+    lines = (await run(path.join(dir, 'refresh'))).stdout.trim().split('\n')
+  }, 200_000)
+
+  afterAll(async () => {
+    if (dir !== '') await rm(dir, { recursive: true, force: true })
+  })
+
+  const said = (label: string) => {
+    const found = lines.find((l) => l.startsWith(`${label} `))
+    if (found === undefined) throw new Error(`${label} not printed`)
+    return found.slice(label.length + 1)
+  }
+
+  test('a change drops the table and refuses one begun before it', () => {
+    expect(said('wanted at start')).toBe('true')
+    expect(said('begun before a change taken')).toBe('false')
+    expect(said('made after taken')).toBe('true')
+    expect(said('same basis kept')).toBe('true')
+    expect(said('other basis dropped')).toBe('true')
+  })
+
+  test('an arrival taken before a change is never shown', () => {
+    expect(said('arrival from before a change shown')).toBe('false')
+    expect(said('arrival from before a change sent')).toBe('false')
+  })
+
+  test('the trip end erases the table', () => {
+    expect(said('table outlived the trip')).toBe('false')
+  })
+
+  test('a place renamed under its id loses its row and its stop', () => {
+    expect(said('renamed place kept its row')).toBe('false')
+    expect(said("renamed place's store kept")).toBe('true')
+    expect(said('renamed stop kept')).toBe('false')
+    expect(said('flipped')).toBe('["a", "c"]')
+  })
+
+  test('a queued update is checked again as it goes', () => {
+    expect(said('ended before its update counted')).toBe('false')
+    expect(said('ended before its update reached the trip')).toBe('false')
+    expect(said('muted before its update counted')).toBe('false')
+    expect(said('muted before its update sent')).toBe('false')
+    expect(said('removed before its update counted')).toBe('false')
+    expect(said('removed before its update sent')).toBe('false')
+  })
+
+  test('an update the system took counts even if the store is left right after', () => {
+    expect(said('taken then left counted')).toBe('true')
+    expect(said('taken then left cleared')).toBe('true')
+  })
+
+  test('a departure ends only a stop near it', () => {
+    expect(said('none yet')).toBe('false')
+    expect(said('left here')).toBe('true')
+    expect(said('left across the lot')).toBe('false')
+    expect(said('left before arriving')).toBe('false')
+    expect(said('latest near here')).toBe('true')
+    expect(said('kept past late')).toBe('false')
+  })
+})
