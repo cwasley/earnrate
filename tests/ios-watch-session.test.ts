@@ -392,6 +392,27 @@ phone.watchDirectoryURL = watchB
 await settle()
 steps += [paired(watchA), paired(watchB)]
 line("switch", steps)
+
+let watch = WCSession()
+WCSession.default = watch
+let receiver = WatchReceiver.shared
+let pairing = WatchPairing.shared()!
+receiver.start()
+receiver.ask()
+var link = WatchLink()
+_ = link.hear(WatchRequest(pairing: pairing.current!))
+watch.receivedApplicationContext = [WatchSnapshot.key: link.clear(now: .now, zone: .current)!]
+watch.activationState = .activated
+receiver.session(watch, activationDidCompleteWith: .activated, error: nil)
+await settle()
+steps = [pairing.current == nil ? "forgotten" : "paired", "\\(watch.contexts.count)", "\\(receiver.status)"]
+watch.activationState = .notActivated
+receiver.ask()
+watch.activationState = .activated
+receiver.session(watch, activationDidCompleteWith: .activated, error: nil)
+await settle()
+steps += [pairing.current == nil ? "forgotten" : "paired", "\\(watch.contexts.count)", "\\(receiver.status)"]
+line("offline", steps)
 `
 
 test.skipIf(!swiftc)(
@@ -464,6 +485,10 @@ test.skipIf(!swiftc)(
         // An ask that arrives from one Watch just before the person switches
         // to another is dropped, not granted in the new Watch's folder.
         'switch|a|a|none|a|none',
+        // An ask waiting for activation belongs to its pairing: a clear
+        // that arrives first ends both, so nothing is sent without another
+        // Show picks.
+        'offline|forgotten|0|ask|paired|1|syncing',
       ])
     } finally {
       await rm(dir, { recursive: true, force: true })

@@ -19,7 +19,9 @@ import WidgetKit
     private(set) var status: Status = .ask
     @ObservationIgnored private let store = SnapshotStore.shared()
     @ObservationIgnored private let pairing = WatchPairing.shared()
-    @ObservationIgnored private var askOnActivation = false
+    // The pairing whose ask waits for activation; a clear that ends it
+    // first drops the ask.
+    @ObservationIgnored private var askOnActivation: String?
 
     private var session: WCSession? { WCSession.isSupported() ? .default : nil }
 
@@ -38,7 +40,7 @@ import WidgetKit
         guard let store, let request = try? pairing?.ask(store) else { return }
         show()
         guard let session, session.activationState == .activated else {
-            askOnActivation = true
+            askOnActivation = request.pairing
             return
         }
         try? session.updateApplicationContext(request.message)
@@ -85,8 +87,9 @@ import WidgetKit
         Task { @MainActor in
             guard state == .activated else { return }
             self.receive(data)
-            if self.askOnActivation {
-                self.askOnActivation = false
+            let waiting = self.askOnActivation
+            self.askOnActivation = nil
+            if let waiting, waiting == self.pairing?.current {
                 self.ask()
             } else {
                 self.refresh()
