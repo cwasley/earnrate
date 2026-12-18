@@ -2891,6 +2891,13 @@ struct BillRequest: Equatable {
         try await raw(name, fields, wallet: withWallet, worker: onWorker, sent: nil)
     }
 
+    // The wallet read before any wait, and a throw when it can't be read:
+    // a file locked meanwhile would otherwise go to the engine as empty.
+    func rawReadableWallet(_ name: String, _ fields: [String: Any], worker onWorker: Bool) async throws -> Data {
+        let sent = Sent(wallet: try wallet.read(), spending: spending)
+        return try await raw(name, fields, wallet: true, worker: onWorker, sent: sent)
+    }
+
     private func raw(_ name: String, _ fields: [String: Any], wallet withWallet: Bool, worker onWorker: Bool, sent: Sent?) async throws -> Data {
         let main: Engine
         if case .ready(let ready) = phase {

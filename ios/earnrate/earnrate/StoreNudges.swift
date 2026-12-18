@@ -1019,7 +1019,7 @@ nonisolated struct NudgeWatchRows: Decodable {
         else { return }
         let generation = session.tableGeneration
         let basis = Self.tableBasis()
-        guard let data = try? await AppModel.shared.raw("shoppingTable", tableFields(on: Day.text(.now)), wallet: true, worker: true),
+        guard let data = try? await AppModel.shared.rawReadableWallet("shoppingTable", tableFields(on: Day.text(.now)), worker: true),
               basis == Self.tableBasis(),
               let table = ShoppingTable(data, generation: generation, basis: basis)
         else { return }

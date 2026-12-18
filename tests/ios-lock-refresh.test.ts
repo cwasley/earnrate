@@ -81,6 +81,21 @@ describe('the trip table is made at the start and dropped on every change', () =
     )
   })
 
+  test('a wallet locked while the engine loads gives no table, so unlock makes one', async () => {
+    const nudges = await swift('earnrate/StoreNudges.swift')
+    const prepare = body(nudges, 'func prepareTable(')
+    expect(prepare).toMatch(
+      /try\? await AppModel\.shared\.rawReadableWallet\("shoppingTable", [^\n]*worker: true\)/,
+    )
+    expect(prepare).not.toMatch(/AppModel\.shared\.raw\(/)
+    const app = await swift('earnrate/AppModel.swift')
+    const readable = body(app, 'func rawReadableWallet(')
+    const read = readable.indexOf('try wallet.read()')
+    expect(read).toBeGreaterThan(-1)
+    expect(read).toBeLessThan(readable.indexOf('await'))
+    expect(readable).toMatch(/wallet: true, worker: onWorker, sent: sent\)/)
+  })
+
   test('a wallet, usage or card data change drops it before anything is worked out', async () => {
     const app = await swift('earnrate/AppModel.swift')
     expect(body(app, 'private func refreshWallet(')).toMatch(
