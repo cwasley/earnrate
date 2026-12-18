@@ -237,3 +237,93 @@ test('a rule note too long to say whole is never cut to a reason that leaves out
     useCatalog(catalog)
   }
 })
+
+test('a pick an opening date could flip opens on the phone', () => {
+  const wallet = {
+    cards: [{ id: 'discover-it-miles' }, { id: 'citi-double-cash' }],
+  }
+  const phone = answer({ query: 'Target', wallet, today: TODAY, whole: true })
+  expect(phone.pick?.cardId).toBe('citi-double-cash')
+  expect(phone.assumes.join(' ')).toMatch(
+    /rate may apply on Discover it Miles: .* Give the card's opening date/,
+  )
+  expect(lockPick({ query: 'Target', wallet, today: TODAY })).toEqual({
+    pick: null,
+    withheld: 'condition',
+  })
+  const here = watch({
+    wallet,
+    today: TODAY,
+    now: NOW,
+    store: { query: 'Target', seen: NOW },
+  }).here
+  expect(here?.pick).toBeNull()
+  expect(here?.open).toBe('phone')
+
+  const opened = {
+    cards: [
+      { id: 'discover-it-miles', opened: '2024-01-15' },
+      { id: 'citi-double-cash' },
+    ],
+  }
+  expect(
+    lockPick({ query: 'Target', wallet: opened, today: TODAY }).pick?.cardId,
+  ).toBe('citi-double-cash')
+})
+
+test('a pick a purchase minimum could flip opens on the phone', () => {
+  const wallet = {
+    cards: [
+      { id: 'amex-business-platinum' },
+      { id: 'chase-freedom-unlimited' },
+    ],
+  }
+  const phone = answer({ query: 'Target', wallet, today: TODAY, whole: true })
+  expect(phone.pick?.cardId).toBe('chase-freedom-unlimited')
+  expect(phone.assumes).toContainEqual(
+    expect.stringMatching(
+      /^On a purchase of \$5,000 or more, Amex Business Platinum would earn /,
+    ),
+  )
+  expect(lockPick({ query: 'Target', wallet, today: TODAY })).toEqual({
+    pick: null,
+    withheld: 'condition',
+  })
+  const here = watch({
+    wallet,
+    today: TODAY,
+    now: NOW,
+    store: { query: 'Target', seen: NOW },
+  }).here
+  expect(here?.pick).toBeNull()
+  expect(here?.open).toBe('phone')
+
+  const alone = { cards: [{ id: 'amex-business-platinum' }] }
+  expect(
+    lockPick({ query: 'Target', wallet: alone, today: TODAY }).pick?.cardId,
+  ).toBe('amex-business-platinum')
+})
+
+test('a pick led by a ready credit stays when another card may earn more', () => {
+  const wallet = {
+    cards: [
+      { id: 'chase-sapphire-reserve', enrolled: ['stubhub'] },
+      { id: 'discover-it-miles' },
+    ],
+  }
+  const phone = answer({ query: 'StubHub', wallet, today: TODAY, whole: true })
+  expect(phone.pick?.cardId).toBe('chase-sapphire-reserve')
+  expect(phone.assumes.join(' ')).toMatch(
+    /rate may apply on Discover it Miles: .* Give the card's opening date/,
+  )
+  expect(
+    lockPick({ query: 'StubHub', wallet, today: TODAY }).pick?.cardId,
+  ).toBe('chase-sapphire-reserve')
+  const here = watch({
+    wallet,
+    today: TODAY,
+    now: NOW,
+    store: { query: 'StubHub', seen: NOW },
+  }).here
+  expect(here?.pick?.cardId).toBe('chase-sapphire-reserve')
+})
