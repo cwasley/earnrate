@@ -12,13 +12,16 @@ import {
   protectionFor,
 } from '../../src/engine/protections.ts'
 import {
+  amountUnknownText,
   capitalize,
   channelWhere,
   creditLeadLine,
   FOR_WELCOME_BONUS,
+  introUnknownText,
   money,
   notEverywhereText,
   PAYMENT_PHRASES,
+  shortCardName,
 } from '../../src/engine/text.ts'
 import {
   bookedThroughAssumptions,
@@ -222,6 +225,12 @@ export function pickBlocked(input: {
           `${capitalize(PAYMENT_PHRASES[p.payment])}, ${p.cardName} earns ${p.earn} here.`,
       ),
     )
+  const flips = rec.assumptions.filter((line) =>
+    rec.ranked.some(
+      (r) => r.cardId !== winner.cardId && ifKnown(catalog, r, line),
+    ),
+  )
+  if (flips.length > 0) block(...flips)
   if (merchant.bookedVia.length > 0 || merchant.bookedThrough)
     block(...bookedThroughAssumptions(catalog, merchant))
   // A bonus that takes the pick from a card earning more trades rewards
@@ -286,4 +295,20 @@ export function pickBlocked(input: {
       w.startsWith('Activate its next bonus here')
     )
   }
+}
+
+// The answer's line for a card that would earn more than it's ranked at on
+// a purchase of at least some amount, or in its account's first days: the
+// answer names it only when it would then beat the pick.
+function ifKnown(catalog: Catalog, ranked: RankedCard, line: string): boolean {
+  const card = catalog.cards.find((c) => c.id === ranked.cardId)
+  if (!card) return false
+  const name = ranked.checkoutLabel ?? shortCardName(ranked.cardName)
+  const amounts = new Set(card.rules.flatMap((r) => r.min_amount ?? []))
+  const days = new Set([...card.intro_rates.map((i) => i.days), 365])
+  const starts = [
+    ...[...amounts].map((a) => amountUnknownText(name, a, '\u0000', '')),
+    ...[...days].map((d) => introUnknownText(name, '\u0000', '', d)),
+  ].map((text) => text.split('\u0000')[0] ?? text)
+  return starts.some((start) => line.startsWith(start))
 }
