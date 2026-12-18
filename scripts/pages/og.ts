@@ -2,13 +2,24 @@
 // Chromium like scripts/make-images.ts. Each image is cached by a hash of its
 // HTML, so a build redraws only the ones whose card, name or rate changed.
 import { createHash } from 'node:crypto'
-import { copyFile, mkdir, stat, writeFile } from 'node:fs/promises'
+import {
+  appendFile,
+  copyFile,
+  mkdir,
+  readdir,
+  rename,
+  rm,
+  stat,
+  writeFile,
+} from 'node:fs/promises'
 import path from 'node:path'
 import { cardArtSvg } from '../../src/format/card-art.ts'
 import { esc } from './site.ts'
 
 const ACCENT = '#9a5020'
 const PAPER = '#fbf9f6'
+const VIEWPORT = { width: 1200, height: 630 }
+const JPEG = { type: 'jpeg', quality: 82 } as const
 
 export type OgImage = {
   file: string // under site-dist: "og/cards/amex-gold.jpg"
@@ -48,7 +59,10 @@ export async function drawImages(
   await mkdir(cache, { recursive: true })
   const jobs = images.map((img) => {
     const page = html(img)
-    const hash = createHash('sha256').update(page).digest('hex').slice(0, 20)
+    const hash = createHash('sha256')
+      .update(`${page}|${JSON.stringify(JPEG)}|${JSON.stringify(VIEWPORT)}`)
+      .digest('hex')
+      .slice(0, 20)
     return { img, page, cached: path.join(cache, `${hash}.jpg`) }
   })
   const missing: typeof jobs = []
@@ -60,15 +74,14 @@ export async function drawImages(
     const browser = await chromium.launch(
       executablePath ? { executablePath } : {},
     )
-    const tab = await browser.newPage({
-      viewport: { width: 1200, height: 630 },
-    })
+    const tab = await browser.newPage({ viewport: VIEWPORT })
     for (const j of missing) {
       await tab.setContent(j.page)
-      await writeFile(
-        j.cached,
-        await tab.screenshot({ type: 'jpeg', quality: 82 }),
-      )
+      // Written aside and renamed, so an interrupted build never leaves a
+      // partial image under a name later builds trust.
+      const partial = `${j.cached}.${String(process.pid)}`
+      await writeFile(partial, await tab.screenshot(JPEG))
+      await rename(partial, j.cached)
     }
     await browser.close()
   }
@@ -79,5 +92,17 @@ export async function drawImages(
     await copyFile(j.cached, target)
     bytes += (await stat(target)).size
   }
+  // Only CI sets this: worktrees share node_modules, so a local build could
+  // delete an image another worktree's build is about to copy.
+  if (process.env.EARNRATE_OG_PRUNE === '1') {
+    const used = new Set(jobs.map((j) => path.basename(j.cached)))
+    for (const file of await readdir(cache))
+      if (!used.has(file)) await rm(path.join(cache, file), { force: true })
+  }
+  if (process.env.GITHUB_OUTPUT)
+    await appendFile(
+      process.env.GITHUB_OUTPUT,
+      `og_redrawn=${String(missing.length)}\n`,
+    )
   return { drawn: missing.length, bytes }
 }
