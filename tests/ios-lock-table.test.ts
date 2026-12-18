@@ -482,6 +482,18 @@ describe.skipIf(!swiftc)('the app decodes the table', () => {
       path.join(dir, 'CardArt.swift'),
       `import Foundation\n\n${art}\n`,
     )
+    // What a row shows on the trip's activity; ActivityKit is iOS only.
+    await writeFile(
+      path.join(dir, 'Attributes.swift'),
+      (
+        await readFile(
+          path.join(SWIFT, 'Shared/ShoppingAttributes.swift'),
+          'utf8',
+        )
+      )
+        .replace('import ActivityKit\n', '')
+        .replace(': ActivityAttributes', ''),
+    )
     await writeFile(path.join(dir, 'main.swift'), HARNESS)
     const t = table(GOLD, ['Whole Foods Market', 'Target'], {
       targets: nudgeTargets({ wallet: GOLD, today: TODAY }),
@@ -512,6 +524,7 @@ describe.skipIf(!swiftc)('the app decodes the table', () => {
         path.join(dir, 'lookup'),
         path.join(SWIFT, 'earnrate/ShoppingTable.swift'),
         path.join(dir, 'CardArt.swift'),
+        path.join(dir, 'Attributes.swift'),
         path.join(dir, 'main.swift'),
       ],
       { timeout: 180_000 },

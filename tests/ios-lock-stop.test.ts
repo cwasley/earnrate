@@ -400,11 +400,11 @@ describe('the app commits a Lock Screen stop once, at dispatch', () => {
     )
     const show = source.slice(source.indexOf('func show('))
     expect(show.slice(0, show.indexOf('\n    }\n'))).toMatch(
-      /sent = await activities\.update\(trip\.id, \.arrived\(marker\), stale: pending\.expires\)\s*\}\s*await settled\(\)[\s\S]*return sent$/,
+      /sent = await activities\.update\(trip\.id, \.arrived\(row\.shown\), stale: pending\.expires\)\s*\}\s*await settled\(\)[\s\S]*return sent$/,
     )
     const checks = await swift('ShoppingChecks.swift')
     expect(checks).toMatch(
-      /fake\.updating = \{ fake\.states\[id\] = \.dismissed \}\s*check\(!\(await session\.show\(pending\)\)/,
+      /fake\.updating = \{ fake\.states\[id\] = \.dismissed \}\s*check\(!\(await session\.show\(pending, row: pick\(\)\)\)/,
     )
   })
 })

@@ -2,8 +2,8 @@ import Foundation
 
 // One Lock Screen pick, as the engine's shoppingTable made it: what the
 // trip may show (store, card, one rule or limit) and the ids it was checked
-// against. Lives in memory only: never in a file, the wallet, its iCloud
-// copy or the activity.
+// against. Lives in memory only: never in a file, the wallet or its iCloud
+// copy, and the activity gets only what it shows (`shown`), never the ids.
 nonisolated struct ShoppingRow: Codable, Hashable {
     struct Keys: Codable, Hashable {
         let day: String
@@ -22,6 +22,11 @@ nonisolated struct ShoppingRow: Codable, Hashable {
     let line: String
     let limit: String?
     let keys: Keys
+
+    // What the trip's Live Activity shows: the row without its keys.
+    var shown: ShoppingAttributes.Pick {
+        ShoppingAttributes.Pick(store: store, name: name, art: art, line: line, limit: limit)
+    }
 }
 
 // The picks for one trip on one day, made when the trip starts with the
@@ -113,3 +118,16 @@ nonisolated struct ShoppingTable: Equatable {
         return fields
     }
 }
+
+#if DEBUG
+extension ShoppingRow {
+    // A row that shows one of the layouts' fixtures, for the Debug probe
+    // and ShoppingChecks.
+    init(fixture pick: ShoppingAttributes.Pick, day: String = "") {
+        self.init(
+            store: pick.store, name: pick.name, art: pick.art, line: pick.line, limit: pick.limit,
+            keys: Keys(day: day, merchantId: "fixture", cardId: "fixture", ruleId: nil, creditId: nil, capId: nil, period: nil, until: nil)
+        )
+    }
+}
+#endif

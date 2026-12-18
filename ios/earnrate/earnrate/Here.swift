@@ -355,7 +355,7 @@ private struct ShoppingControls: View {
     private func simulate() {
         Task {
             guard let pending = session.arriving(at: [UUID().uuidString], on: .now) else { return }
-            status = await session.show(pending) ? "Updated" : "Not shown"
+            status = await session.show(pending, row: ShoppingRow(fixture: .rate)) ? "Updated" : "Not shown"
         }
     }
 }

@@ -331,6 +331,10 @@ func table(_ generation: Int, basis: String = "") -> ShoppingTable {
     """.utf8), generation: generation, basis: basis)!
 }
 
+let pick = try! JSONDecoder().decode(ShoppingRow.self, from: Data("""
+{"store":"Costco","name":"Card","art":{"color":"#000000","chip":"#ffffff","light":false},"line":"2% cash back","limit":null,"keys":{"day":"\(day)","merchantId":"costco","cardId":"card","ruleId":null,"creditId":null,"capId":null,"period":null,"until":null}}
+""".utf8))
+
 // Invalidation
 let fake = Fake()
 let session = ShoppingSession(activities: fake, now: { clock.now })
@@ -347,7 +351,7 @@ clock.advance(30)
 let before = session.arriving(at: ["a"], on: clock.now)!
 session.invalidateTable()
 let count = fake.sent.count
-line("arrival from before a change shown", await session.show(before, row: session.row(place: "a", on: day)))
+line("arrival from before a change shown", await session.show(before, row: session.row(place: "a", on: day) ?? pick))
 line("arrival from before a change sent", fake.sent.count != count)
 session.use(table(session.tableGeneration))
 session.forget(places: ["a"])
@@ -356,7 +360,7 @@ line("renamed place's store kept", session.row(store: "costco", on: day) != nil)
 session.use(table(session.tableGeneration))
 clock.advance(30)
 let up = session.arriving(at: ["a"], on: clock.now)!
-_ = await session.show(up, row: session.row(place: "a", on: day))
+_ = await session.show(up, row: session.row(place: "a", on: day) ?? pick)
 session.invalidateTable()
 await session.settled()
 line("invalidated stop kept", session.stop != nil)
@@ -384,7 +388,7 @@ _ = session.start(foreground: true)
 session.use(table(session.tableGeneration))
 clock.advance(30)
 let renamed = session.arriving(at: ["a"], on: clock.now)!
-_ = await session.show(renamed)
+_ = await session.show(renamed, row: pick)
 session.forget(places: ["a"])
 line("renamed stop kept", session.stop != nil)
 
@@ -393,14 +397,14 @@ line("renamed stop kept", session.stop != nil)
 var arrivedCount: Int { fake.sent.filter { $0.hasPrefix("arrived") }.count }
 func showing(_ id: String) async {
     clock.advance(5)
-    _ = await session.show(session.arriving(at: [id], on: clock.now)!)
+    _ = await session.show(session.arriving(at: [id], on: clock.now)!, row: pick)
 }
 await showing("b")
 clock.advance(5)
 let ended = session.arriving(at: ["c"], on: clock.now)!
 var shownBefore = arrivedCount
 fake.updating = { session.end() }
-line("ended before its update counted", await session.show(ended))
+line("ended before its update counted", await session.show(ended, row: pick))
 fake.updating = nil
 line("ended before its update reached the trip", arrivedCount != shownBefore)
 
@@ -412,7 +416,7 @@ var watched = true
 let muted = session.arriving(at: ["d"], on: clock.now)!
 shownBefore = arrivedCount
 fake.updating = { watched = false }
-line("muted before its update counted", await session.show(muted, still: { watched }))
+line("muted before its update counted", await session.show(muted, row: pick, still: { watched }))
 fake.updating = nil
 line("muted before its update sent", arrivedCount != shownBefore)
 
@@ -421,14 +425,14 @@ clock.advance(5)
 let removed = session.arriving(at: ["e"], on: clock.now)!
 shownBefore = arrivedCount
 fake.updating = { session.keep(["a"]) }
-line("removed before its update counted", await session.show(removed))
+line("removed before its update counted", await session.show(removed, row: pick))
 fake.updating = nil
 line("removed before its update sent", arrivedCount != shownBefore)
 
 clock.advance(5)
 let left = session.arriving(at: ["f"], on: clock.now)!
 fake.updating = { session.left("f", on: clock.now) }
-line("taken then left counted", await session.show(left))
+line("taken then left counted", await session.show(left, row: pick))
 fake.updating = nil
 line("taken then left cleared", session.stop == nil)
 

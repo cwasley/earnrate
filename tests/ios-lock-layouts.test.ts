@@ -1,0 +1,309 @@
+import { execFile, spawnSync } from 'node:child_process'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+import { promisify } from 'node:util'
+import { afterAll, beforeAll, describe, expect, test } from 'vitest'
+import { lockPick, useCatalog } from '../ios/engine/entry.ts'
+import { loadCatalog } from '../src/data/load.ts'
+import { CARD_CHIP, cardArtTones, cardColor } from '../src/format/card-art.ts'
+import { ROOT } from './helpers.ts'
+
+const SWIFT = path.join(ROOT, 'ios/earnrate')
+const swift = (file: string) => readFile(path.join(SWIFT, file), 'utf8')
+
+const declaration = (source: string, head: string) => {
+  const start = source.indexOf(head)
+  if (start < 0) throw new Error(`${head} not found`)
+  let depth = 0
+  for (let i = source.indexOf('{', start); i < source.length; i++) {
+    if (source[i] === '{') depth++
+    else if (source[i] === '}' && --depth === 0)
+      return source.slice(start, i + 1)
+  }
+  throw new Error(`${head} has no end`)
+}
+
+const catalog = await loadCatalog()
+useCatalog(catalog)
+
+describe('the Debug fixtures are picks as the engine words them', () => {
+  const TODAY = '2026-12-06'
+  const wallets: Record<string, { query: string; wallet: unknown }> = {
+    credit: {
+      query: 'Lyft',
+      wallet: {
+        cards: [
+          {
+            id: 'amex-delta-skymiles-reserve',
+            enrolled: ['rideshare'],
+            credit_usage: { rideshare: { period: '2026-12', used: 4 } },
+          },
+          { id: 'citi-double-cash' },
+        ],
+      },
+    },
+    cap: {
+      query: 'Whole Foods Market',
+      wallet: {
+        cards: [
+          {
+            id: 'amex-blue-cash-preferred',
+            cap_usage: { 'us-supermarkets': { period: '2026', spent: 5920 } },
+          },
+          { id: 'citi-double-cash' },
+        ],
+      },
+    },
+    rate: {
+      query: 'Target',
+      wallet: { cards: [{ id: 'amex-gold' }, { id: 'citi-double-cash' }] },
+    },
+  }
+
+  test('each fixture matches lockPick for its wallet', async () => {
+    const views = await swift('Shared/ShoppingViews.swift')
+    const fixture =
+      /static let (\w+) = ShoppingAttributes\.Pick\(\s*store: "([^"]*)",\s*name: "([^"]*)",\s*art: CardArt\(color: "([^"]*)", chip: "([^"]*)", light: (true|false)\),\s*line: "([^"]*)",\s*limit: (nil|"[^"]*")\s*\)/g
+    const found = [...views.matchAll(fixture)]
+    expect(found.map((m) => m[1])).toEqual(Object.keys(wallets))
+    for (const [
+      ,
+      name,
+      store,
+      card,
+      color,
+      chip,
+      light,
+      line,
+      limit,
+    ] of found) {
+      const { query, wallet } = wallets[name ?? ''] ?? {}
+      const { pick } = lockPick({ query, wallet, today: TODAY })
+      expect(pick, name).not.toBeNull()
+      if (!pick) continue
+      const art = cardColor(catalog, pick.cardId)
+      expect(
+        {
+          store,
+          card,
+          color,
+          chip,
+          light: light === 'true',
+          line,
+          limit: limit === 'nil' ? null : limit?.slice(1, -1),
+        },
+        name,
+      ).toEqual({
+        store: pick.store,
+        card: pick.name,
+        color: art,
+        chip: CARD_CHIP,
+        light: cardArtTones(art).stripe === '#000',
+        line: pick.line,
+        limit: pick.limit,
+      })
+    }
+  })
+})
+
+describe('what the layouts may show', () => {
+  test('the activity carries only what a stop shows, never its ids', async () => {
+    const attributes = await swift('Shared/ShoppingAttributes.swift')
+    const pick = declaration(attributes, 'struct Pick: Codable, Hashable')
+    const fields = [...pick.matchAll(/^ {4}let (\w+):/gm)].map((m) => m[1])
+    expect(fields).toEqual(['store', 'name', 'art', 'line', 'limit'])
+    expect(attributes).toMatch(
+      /nonisolated struct ShoppingAttributes: ActivityAttributes \{\n {2}let started: Date\n/,
+    )
+    const session = await swift('earnrate/ShoppingSession.swift')
+    expect([...session.matchAll(/\.arrived\(/g)]).toHaveLength(1)
+    expect(session).toContain(
+      'await activities.update(trip.id, .arrived(row.shown), stale: pending.expires)',
+    )
+    expect(session).toMatch(
+      /func show\(_ pending: Pending, row: ShoppingRow, still:/,
+    )
+    const table = await swift('earnrate/ShoppingTable.swift')
+    expect(table).toContain(
+      'ShoppingAttributes.Pick(store: store, name: name, art: art, line: line, limit: limit)',
+    )
+  })
+
+  test('compact, minimal and linked layouts never name the store or card', async () => {
+    const views = await swift('Shared/ShoppingViews.swift')
+    for (const head of ['struct ShoppingGlyph', 'struct ShoppingSmallView']) {
+      const view = declaration(views, head)
+      expect(view, head).not.toMatch(
+        /\bpick\.|\.store\b|\.name\b|\.line\b|\.limit\b|CardDrawing/,
+      )
+    }
+    const activity = await swift('earnrateWidgets/ShoppingActivity.swift')
+    expect(activity).toContain('.supplementalActivityFamilies([.small])')
+    expect(activity).toMatch(
+      /case \.small: ShoppingSmallView\(face: face\)[\s\S]*default: ShoppingLockView\(face: face\)/,
+    )
+    const island = declaration(activity, 'dynamicIsland: { context in')
+    expect(island).toMatch(
+      /compactTrailing: \{\s*ShoppingFaceReader\(context: context\) \{ ShoppingGlyph\(face: \$0\) \}\s*\} minimal: \{\s*ShoppingFaceReader\(context: context\) \{ ShoppingGlyph\(face: \$0\) \}/,
+    )
+    expect(island).toMatch(
+      /compactLeading: \{\s*Image\(systemName: "bag\.fill"\)/,
+    )
+    expect(activity).toMatch(/redacted: !redaction\.isEmpty\)\)/)
+  })
+
+  test('the whole pick is private, read in order, and gives way when it will not fit', async () => {
+    const views = await swift('Shared/ShoppingViews.swift')
+    const lock = declaration(views, 'struct ShoppingLockView')
+    const whole = lock.slice(lock.indexOf('private func whole('))
+    expect(whole).toMatch(
+      /\.privacySensitive\(\)\s*\.accessibilityElement\(children: \.ignore\)\s*\.accessibilityLabel\(pick\.spoken\)\s*\.accessibilityHint\(ShoppingWords\.opens\)/,
+    )
+    expect(lock).toMatch(
+      /ViewThatFits\(in: \.vertical\) \{\s*whole\(pick\)\s*status\(glyph: "creditcard\.fill", title: pick\.store, detail: ShoppingWords\.expired\)/,
+    )
+    expect(lock).toContain('.dynamicTypeSize(...DynamicTypeSize.xxxLarge)')
+    expect(lock).not.toMatch(/lineLimit/)
+  })
+
+  test('the words are short, plain and shared with the settings', async () => {
+    const views = await swift('Shared/ShoppingViews.swift')
+    const words = declaration(views, 'enum ShoppingWords')
+    const said = [...words.matchAll(/static let \w+ = "([^"]*)"/g)].map(
+      (m) => m[1] ?? '',
+    )
+    expect(said.length).toBeGreaterThan(5)
+    for (const text of said) {
+      expect(text.length, text).toBeLessThanOrEqual(24)
+      expect(text, text).not.toMatch(/[-−]|\bapple\b/i)
+    }
+    const session = await swift('earnrate/ShoppingSession.swift')
+    expect(session).toContain('static let waiting = ShoppingWords.waiting')
+    expect(session).toMatch(
+      /static func until\(_ deadline: Date\) -> String \{\s*ShoppingWords\.until\(deadline\)/,
+    )
+  })
+})
+
+const swiftc =
+  process.platform === 'darwin' &&
+  spawnSync('xcrun', ['--find', 'swiftc']).status === 0
+
+const HARNESS = `import Foundation
+
+func line(_ label: String, _ value: String) { print("\\(label) \\(value)") }
+let deadline = Date(timeIntervalSince1970: 1_800_003_600)
+let art = CardArt(color: "#1d3f7a", chip: "#d9c08a", light: false)
+let cap = ShoppingAttributes.Pick(store: "Whole Foods Market", name: "Amex Blue Cash Preferred", art: art, line: "6% cash back", limit: "$80 more spending earns this rate this year.")
+let rate = ShoppingAttributes.Pick(store: "Target", name: "Citi Double Cash", art: art, line: "2% cash back", limit: nil)
+
+func face(_ state: ShoppingAttributes.ContentState, stale: Bool = false, redacted: Bool = false) -> String {
+    switch ShoppingFace(state, deadline: deadline, stale: stale, redacted: redacted) {
+    case .waiting(let until): "waiting \\(until == deadline)"
+    case .pick(let pick): "pick \\(pick.store)"
+    case .over: "over"
+    case .expired: "expired"
+    case .hidden: "hidden"
+    }
+}
+line("waiting", face(.waiting))
+line("waiting stale", face(.waiting, stale: true))
+line("waiting redacted", face(.waiting, redacted: true))
+line("pick", face(.arrived(cap)))
+line("pick stale", face(.arrived(cap), stale: true))
+line("pick redacted", face(.arrived(cap), redacted: true))
+line("pick stale redacted", face(.arrived(cap), stale: true, redacted: true))
+line("ended", face(.ended))
+line("spoken cap", cap.spoken)
+line("spoken rate", rate.spoken)
+
+let long = ShoppingAttributes.Pick(
+    store: String(repeating: "S", count: 200), name: String(repeating: "N", count: 120), art: art,
+    line: String(repeating: "L", count: 80), limit: String(repeating: "M", count: 80)
+)
+let encoder = JSONEncoder()
+let bytes = try! encoder.encode(ShoppingAttributes(started: deadline)).count + encoder.encode(ShoppingAttributes.ContentState.arrived(long)).count
+line("bytes", "\\(bytes)")
+let sent = try! JSONSerialization.jsonObject(with: encoder.encode(ShoppingAttributes.ContentState.arrived(cap))) as! [String: Any]
+let shown = ((sent["arrived"] as! [String: Any])["_0"] as! [String: Any]).keys.sorted()
+line("keys", shown.joined(separator: ","))
+`
+
+describe.skipIf(!swiftc)('the layouts decide what shows', () => {
+  let dir = ''
+  let lines: string[] = []
+  beforeAll(async () => {
+    dir = await mkdtemp(path.join(tmpdir(), 'earnrate-lock-layouts-'))
+    const attributes = (await swift('Shared/ShoppingAttributes.swift'))
+      .replace('import ActivityKit\n', '')
+      .replace(': ActivityAttributes', ': Codable')
+    const views = await swift('Shared/ShoppingViews.swift')
+    const art = await swift('Shared/CardDrawing.swift')
+    const files: Record<string, string> = {
+      'Attributes.swift': attributes,
+      'Art.swift': `import Foundation\n\n${declaration(art, 'nonisolated struct CardArt')}\n`,
+      'Faces.swift': [
+        'import Foundation',
+        declaration(views, 'enum ShoppingWords'),
+        declaration(views, 'enum ShoppingFace: Equatable'),
+        '',
+      ].join('\n\n'),
+      'main.swift': HARNESS,
+    }
+    for (const [name, text] of Object.entries(files))
+      await writeFile(path.join(dir, name), text)
+    const run = promisify(execFile)
+    await run(
+      'xcrun',
+      [
+        'swiftc',
+        '-swift-version',
+        '5',
+        '-default-isolation',
+        'MainActor',
+        '-o',
+        path.join(dir, 'layouts'),
+        ...Object.keys(files).map((name) => path.join(dir, name)),
+      ],
+      { timeout: 180_000 },
+    )
+    lines = (await run(path.join(dir, 'layouts'))).stdout.trim().split('\n')
+  }, 200_000)
+
+  afterAll(async () => {
+    if (dir !== '') await rm(dir, { recursive: true, force: true })
+  })
+
+  const said = (label: string) => {
+    const found = lines.find((l) => l.startsWith(`${label} `))
+    if (found === undefined) throw new Error(`${label} not printed`)
+    return found.slice(label.length + 1)
+  }
+
+  test('waiting shows the trip until its hour, then that it ended', () => {
+    expect(said('waiting')).toBe('waiting true')
+    expect(said('waiting redacted')).toBe('waiting true')
+    expect(said('waiting stale')).toBe('over')
+    expect(said('ended')).toBe('over')
+  })
+
+  test('a pick past its time or hidden by the system shows nothing of it', () => {
+    expect(said('pick')).toBe('pick Whole Foods Market')
+    expect(said('pick stale')).toBe('expired')
+    expect(said('pick redacted')).toBe('hidden')
+    expect(said('pick stale redacted')).toBe('expired')
+  })
+
+  test('VoiceOver reads the store, card, rule and limit in order', () => {
+    expect(said('spoken cap')).toBe(
+      'Whole Foods Market. Amex Blue Cash Preferred. 6% cash back. $80 more spending earns this rate this year.',
+    )
+    expect(said('spoken rate')).toBe('Target. Citi Double Cash. 2% cash back.')
+  })
+
+  test("the activity stays well under ActivityKit's 4 KB and holds no ids", () => {
+    expect(Number(said('bytes'))).toBeLessThan(1024)
+    expect(said('keys')).toBe('art,limit,line,name,store')
+  })
+})
