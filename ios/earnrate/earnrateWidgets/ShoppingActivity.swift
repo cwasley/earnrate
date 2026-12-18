@@ -41,7 +41,7 @@ private struct ShoppingContent: View {
         ShoppingFaceReader(context: context) { face in
             switch family {
             case .small: ShoppingSmallView(face: face).padding(10)
-            default: ShoppingLockView(face: face).padding(16)
+            default: ShoppingLockView(face: face, height: ShoppingLockView.lockHeight).padding(ShoppingLockView.lockPadding)
             }
         }
     }

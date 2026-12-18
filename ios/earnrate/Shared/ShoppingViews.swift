@@ -51,11 +51,16 @@ enum ShoppingFace: Equatable {
 }
 
 // The Lock Screen and StandBy, and the expanded Island (`island`, on
-// black). When the whole pick won't fit, the store shows with a tap to
-// open it rather than a card without its rule or limit.
+// black). When the whole pick won't fit in `height`, the store shows with
+// a tap to open it rather than a card without its rule or limit.
 struct ShoppingLockView: View {
     let face: ShoppingFace
     var island = false
+    var height: CGFloat?
+
+    // The system gives a Lock Screen Live Activity at most 160 points.
+    static let lockPadding: CGFloat = 16
+    static let lockHeight: CGFloat = 160 - 2 * lockPadding
 
     var body: some View {
         Group {
@@ -63,9 +68,11 @@ struct ShoppingLockView: View {
             case .waiting(let deadline):
                 status(glyph: "bag.fill", title: ShoppingWords.waiting, detail: ShoppingWords.until(deadline))
             case .pick(let pick):
-                ViewThatFits(in: .vertical) {
-                    whole(pick)
-                    status(glyph: "creditcard.fill", title: pick.store, detail: ShoppingWords.expired)
+                HeightBudget(height: height) {
+                    ViewThatFits(in: .vertical) {
+                        whole(pick)
+                        status(glyph: "creditcard.fill", title: pick.store, detail: ShoppingWords.expired)
+                    }
                 }
             case .over:
                 status(glyph: "bag", title: ShoppingWords.over, detail: nil)
@@ -153,6 +160,26 @@ struct ShoppingLockView: View {
             .font(.footnote.weight(.semibold))
             .foregroundStyle(.secondary)
             .accessibilityHidden(true)
+    }
+}
+
+// Proposes at most `height` to its view, also when offered no height,
+// which ViewThatFits would take as room for its first choice; the view
+// keeps its own size.
+struct HeightBudget: Layout {
+    let height: CGFloat?
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        subviews.first?.sizeThatFits(budgeted(proposal)) ?? .zero
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews.first?.place(at: bounds.origin, proposal: budgeted(proposal))
+    }
+
+    private func budgeted(_ proposal: ProposedViewSize) -> ProposedViewSize {
+        guard let height else { return proposal }
+        return ProposedViewSize(width: proposal.width, height: min(proposal.height ?? height, height))
     }
 }
 

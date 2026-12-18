@@ -143,7 +143,7 @@ describe('what the layouts may show', () => {
     const activity = await swift('earnrateWidgets/ShoppingActivity.swift')
     expect(activity).toContain('.supplementalActivityFamilies([.small])')
     expect(activity).toMatch(
-      /case \.small: ShoppingSmallView\(face: face\)[\s\S]*default: ShoppingLockView\(face: face\)/,
+      /case \.small: ShoppingSmallView\(face: face\)[\s\S]*default: ShoppingLockView\(face: face, height: /,
     )
     const island = declaration(activity, 'dynamicIsland: { context in')
     expect(island).toMatch(
@@ -163,7 +163,14 @@ describe('what the layouts may show', () => {
       /\.privacySensitive\(\)\s*\.accessibilityElement\(children: \.ignore\)\s*\.accessibilityLabel\(pick\.spoken\)\s*\.accessibilityHint\(ShoppingWords\.opens\)/,
     )
     expect(lock).toMatch(
-      /ViewThatFits\(in: \.vertical\) \{\s*whole\(pick\)\s*status\(glyph: "creditcard\.fill", title: pick\.store, detail: ShoppingWords\.expired\)/,
+      /HeightBudget\(height: height\) \{\s*ViewThatFits\(in: \.vertical\) \{\s*whole\(pick\)\s*status\(glyph: "creditcard\.fill", title: pick\.store, detail: ShoppingWords\.expired\)/,
+    )
+    expect(lock).toMatch(
+      /static let lockPadding: CGFloat = 16\s*static let lockHeight: CGFloat = 160 - 2 \* lockPadding/,
+    )
+    const activity = await swift('earnrateWidgets/ShoppingActivity.swift')
+    expect(activity).toContain(
+      'default: ShoppingLockView(face: face, height: ShoppingLockView.lockHeight).padding(ShoppingLockView.lockPadding)',
     )
     expect(lock).toContain('.dynamicTypeSize(...DynamicTypeSize.xxxLarge)')
     expect(lock).not.toMatch(/lineLimit/)
@@ -340,3 +347,77 @@ describe.skipIf(!swiftc)('the layouts decide what shows', () => {
     expect(said('keys')).toBe('art,limit,line,name,store')
   })
 })
+
+const BUDGET_HARNESS = `import SwiftUI
+
+func shown(_ budget: CGFloat?, first: CGFloat, offered: CGFloat? = nil) -> Int {
+    let view = HeightBudget(height: budget) {
+        ViewThatFits(in: .vertical) {
+            Color.red.frame(width: 10, height: first)
+            Color.blue.frame(width: 10, height: 40)
+        }
+    }
+    let renderer = ImageRenderer(content: view)
+    renderer.scale = 1
+    if let offered { renderer.proposedSize = ProposedViewSize(width: 10, height: offered) }
+    return renderer.cgImage?.height ?? -1
+}
+print("unbudgeted \\(shown(nil, first: 150))")
+print("offered none \\(shown(100, first: 150))")
+print("offered more \\(shown(100, first: 150, offered: 300))")
+print("fits \\(shown(100, first: 60))")
+`
+
+describe.skipIf(!swiftc)(
+  'a pick shows whole only within the height budget',
+  () => {
+    let dir = ''
+    let lines: string[] = []
+    beforeAll(async () => {
+      dir = await mkdtemp(path.join(tmpdir(), 'earnrate-lock-budget-'))
+      const views = await swift('Shared/ShoppingViews.swift')
+      const files: Record<string, string> = {
+        'Budget.swift': `import SwiftUI\n\n${declaration(views, 'struct HeightBudget: Layout')}\n`,
+        'main.swift': BUDGET_HARNESS,
+      }
+      for (const [name, text] of Object.entries(files))
+        await writeFile(path.join(dir, name), text)
+      const run = promisify(execFile)
+      await run(
+        'xcrun',
+        [
+          'swiftc',
+          '-swift-version',
+          '5',
+          '-default-isolation',
+          'MainActor',
+          '-o',
+          path.join(dir, 'budget'),
+          ...Object.keys(files).map((name) => path.join(dir, name)),
+        ],
+        { timeout: 180_000 },
+      )
+      lines = (await run(path.join(dir, 'budget'))).stdout.trim().split('\n')
+    }, 200_000)
+
+    afterAll(async () => {
+      if (dir !== '') await rm(dir, { recursive: true, force: true })
+    })
+
+    const said = (label: string) => {
+      const found = lines.find((l) => l.startsWith(`${label} `))
+      if (found === undefined) throw new Error(`${label} not printed`)
+      return found.slice(label.length + 1)
+    }
+
+    test('a layout taller than the budget gives way, offered no height or more', () => {
+      expect(said('unbudgeted')).toBe('150')
+      expect(said('offered none')).toBe('40')
+      expect(said('offered more')).toBe('40')
+    })
+
+    test('a layout that fits keeps its own height', () => {
+      expect(said('fits')).toBe('60')
+    })
+  },
+)

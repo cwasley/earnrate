@@ -478,8 +478,8 @@ private struct ShoppingMock: View {
                     island
                 } else {
                     ForEach(page == "shopping-more" ? [ShoppingFixture.rate, .expired, .hidden, .over] : [.waiting, .credit, .cap], id: \.self) { fixture in
-                        ShoppingLockView(face: fixture.face(deadline: deadline))
-                            .padding(16)
+                        ShoppingLockView(face: fixture.face(deadline: deadline), height: ShoppingLockView.lockHeight)
+                            .padding(ShoppingLockView.lockPadding)
                             .frame(maxHeight: 160)
                             .background(Color.surface.opacity(0.94), in: RoundedRectangle(cornerRadius: 24))
                     }
