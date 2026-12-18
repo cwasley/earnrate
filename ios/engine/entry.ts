@@ -595,7 +595,11 @@ import {
   type LockCandidate,
   type LockPickResult,
 } from './lock-pick.ts'
-import { creditCatalog, paidChannel } from './pick-terms.ts'
+import {
+  creditCatalog,
+  onlineCreditAssumptions,
+  paidChannel,
+} from './pick-terms.ts'
 import {
   namedExactly,
   watchCompact,
@@ -2099,6 +2103,18 @@ function preparedAnswer(
 
   if (scope === 'yours' && wallet) {
     const rec = personalRanking(c, wallet, prepared)
+    const assumptions = [
+      ...rec.assumptions,
+      ...onlineCreditAssumptions(
+        c,
+        prepared.paid,
+        rec.ranked.flatMap((r) =>
+          r.credit && r.credit.dollars !== 0
+            ? [{ cardId: r.cardId, creditId: r.credit.id }]
+            : [],
+        ),
+      ),
+    ]
     const decided = rec.decision
     const top = rec.ranked.find((r) => r.cardId === decided?.cardId)
     const creditSaid = siteCreditSaid(c, top, today, purchase.country)
@@ -2221,7 +2237,7 @@ function preparedAnswer(
         ...(rec.sensitivity ? [rec.sensitivity] : []),
         ...footerOf(
           rec.merchant,
-          rec.assumptions.filter((a) => !creditSaid.has(a)),
+          assumptions.filter((a) => !creditSaid.has(a)),
         ),
       ],
       memberRows: [],
@@ -2231,7 +2247,7 @@ function preparedAnswer(
         ...(rec.sensitivity ? [rec.sensitivity] : []),
         ...footerOf(
           rec.merchant,
-          rec.assumptions.filter((a) => !creditSaid.has(a)),
+          assumptions.filter((a) => !creditSaid.has(a)),
         ),
       ],
       assumesTitle: ASSUMES_TITLE,
@@ -2262,6 +2278,10 @@ function preparedAnswer(
       resolved,
     )
   const only = noteOnly(r)
+  const assumptions = [
+    ...r.assumptions,
+    ...onlineCreditAssumptions(c, prepared.paid, r.credits),
+  ]
   const leftOut = leftOutLines(r.excluded)
   const shown = request.all === true ? r : topOf(r, TOP)
   const first = r.ranked[0]
@@ -2357,7 +2377,7 @@ function preparedAnswer(
       ...r.perks.map((p) => p.text),
       ...footerOf(
         r.merchant,
-        r.assumptions.filter((a) => !creditSaid.has(a)),
+        assumptions.filter((a) => !creditSaid.has(a)),
       ),
     ],
     memberRows: shown.membersOnly.map((e) => ({
@@ -2369,7 +2389,7 @@ function preparedAnswer(
     perkLines: r.perks.map((p) => p.text),
     assumes: footerOf(
       r.merchant,
-      r.assumptions.filter((a) => !creditSaid.has(a)),
+      assumptions.filter((a) => !creditSaid.has(a)),
     ),
     assumesTitle: ASSUMES_TITLE,
     kinds: only ? null : kindsFor(r.merchant),

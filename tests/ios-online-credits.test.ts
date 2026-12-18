@@ -14,6 +14,8 @@ const TODAY = '2026-12-06'
 const EXECUTIVE = 'citi-aadvantage-executive'
 const AVIS_CREDIT = [EXECUTIVE, 'avis-budget']
 const wallet = { cards: [{ id: EXECUTIVE }, { id: 'citi-double-cash' }] }
+const ONLINE_ASSUMED =
+  'Assumes an online purchase: the Avis and Budget Car Rental credit pays only online.'
 
 const pick = (request: object) =>
   answer({ wallet, today: TODAY, query: 'Avis', ...request }).pick?.cardId
@@ -103,4 +105,20 @@ test('Card for here at a rental counter leaves out a credit paid only online eve
   expect(
     none.every?.credits.map((r) => [r.card.id, r.credit]),
   ).not.toContainEqual(AVIS_CREDIT)
+})
+
+test('a plain store name counts a credit paid only online and says it assumed so', () => {
+  const yours = answer({ wallet, today: TODAY, query: 'Avis' })
+  expect(yours.pick?.cardId).toBe(EXECUTIVE)
+  expect(yours.assumes).toContain(ONLINE_ASSUMED)
+  const every = answer({ today: TODAY, query: 'Avis' })
+  expect(everyCredits({})).toContainEqual(AVIS_CREDIT)
+  expect(every.assumes).toContain(ONLINE_ASSUMED)
+  expect(recorded({})).toMatchObject({ used: 80 })
+  expect(logged({})).toMatchObject({ used: 80 })
+
+  const elsewhere = answer({ wallet, today: TODAY, query: 'Hertz' })
+  expect(elsewhere.assumes).not.toContain(ONLINE_ASSUMED)
+  const inStore = answer({ wallet, today: TODAY, query: 'Avis', whole: true })
+  expect(inStore.assumes).not.toContain(ONLINE_ASSUMED)
 })

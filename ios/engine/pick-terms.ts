@@ -26,6 +26,7 @@ import {
   linesCountSites,
 } from '../../src/engine/travel-sites.ts'
 import { placedPurchase } from '../../src/engine/recommend.ts'
+import { creditName } from '../../src/engine/rule-text.ts'
 import type {
   Channel,
   MerchantResolution,
@@ -97,6 +98,30 @@ export function creditCatalog(
   channel: Channel | null,
 ): Catalog {
   return channel === 'in_store' ? inPersonCatalog(catalog) : catalog
+}
+
+// Said when nothing says where a purchase is paid and a credit that pays
+// only online counted.
+export function onlineCreditAssumptions(
+  catalog: Catalog,
+  channel: Channel | null,
+  credits: readonly { cardId: string; creditId: string }[],
+): string[] {
+  if (channel !== null) return []
+  const online = catalog.perks?.online_only_credits ?? []
+  const hit = credits.find((c) =>
+    online.some((o) => o.card === c.cardId && o.credit === c.creditId),
+  )
+  const credit =
+    hit &&
+    catalog.cards
+      .find((card) => card.id === hit.cardId)
+      ?.credits.find((c) => c.id === hit.creditId)
+  return credit
+    ? [
+        `Assumes an online purchase: the ${creditName(catalog, credit)} credit pays only online.`,
+      ]
+    : []
 }
 
 const inPerson = new WeakMap<Catalog, Catalog>()
