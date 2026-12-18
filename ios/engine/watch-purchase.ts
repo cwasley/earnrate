@@ -368,10 +368,11 @@ const routeOf = ({
 }: WatchToken): WatchRoute => route
 
 // The ticket the row's route has now, so one changed since it was sent
-// isn't booked at the old amount.
+// isn't booked at the old amount. A Here store's kind is only a hint for
+// an unknown store, never its ticket.
 const ticketOf = (route: WatchRoute) =>
   watchTicket({
-    kind: route.kind,
+    kind: route.rowId === 'here' ? null : route.kind,
     category: route.category,
     merchantId: route.merchantId,
     abroad: route.abroad,

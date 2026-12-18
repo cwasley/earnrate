@@ -31,7 +31,7 @@ export type TicketRoute = {
 }
 
 // The ticket for a row, in cents: the store's own, else its kind's, else
-// its category's (a Here store uses its category's). Abroad the amount is
+// its category's (a Here store passes no kind). Abroad the amount is
 // in another currency, so there's none.
 export function watchTicket(route: TicketRoute): number | null {
   if (route.abroad) return null

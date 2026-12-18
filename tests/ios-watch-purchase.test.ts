@@ -626,3 +626,30 @@ test('a welcome bonus that opened after the purchase sends it to review', () => 
   expect(at('2026-12-01')).toBe('exact')
   expect(at('2026-12-03')).toBe('period')
 })
+
+test('a named Here store keeps its own ticket whatever kind it was hinted as', () => {
+  const here = (store: object) =>
+    watch({
+      wallet: flat,
+      today: TODAY,
+      now: NOW,
+      store: { seen: NOW - 60_000, ...store },
+    }).routes.find((r) => r.rowId === 'here')
+  for (const kindFrom of ['picked', 'apple', 'guess'] as const) {
+    const kroger = here({ query: 'Kroger', kind: 'gas', kindFrom })
+    expect(kroger).toMatchObject({
+      merchantId: 'kroger',
+      category: 'grocery.supermarket',
+      ticket: 6000,
+    })
+    expect(here({ query: 'Costco', kind: 'gas', kindFrom })?.ticket).toBe(10000)
+  }
+  const hinted = here({ query: 'Kroger', kind: 'gas', kindFrom: 'picked' })
+  if (!hinted) throw new Error('no Here route')
+  const token = tokenOf(hinted)
+  expect(
+    check(token, eventOf(token, { amount: 'estimate', cents: 6000 }), {
+      wallet: flat,
+    }).outcome,
+  ).toBe('estimate')
+})
