@@ -627,6 +627,15 @@ import {
   watchTables,
   type WatchStore,
 } from './watch-tables.ts'
+import {
+  settleWatchEstimate,
+  watchPurchase as checkWatchPurchase,
+  watchRoutes,
+  type WatchPending,
+  type WatchRouteDeps,
+  type WatchSettle,
+  type WatchToken,
+} from './watch-purchase.ts'
 import { installURL } from './url.ts'
 
 installURL()
@@ -13835,6 +13844,8 @@ const engine = {
   widgets: call(widgets),
   bonusWidget: call(bonusWidget),
   watch: call(watch),
+  watchPurchase: call(watchPurchase),
+  watchSettle: call(watchSettle),
   lockPick: call(lockPick),
   shoppingStore: call(shoppingStore),
   shoppingTable: call(shoppingTable),
@@ -13912,10 +13923,93 @@ export function watch(request: {
         ),
     },
   )
+  const compact = watchCompact(table, places, abroad, now)
   return {
     ...table,
     ...places,
-    compact: watchCompact(table, places, abroad, now),
+    compact,
+    routes: watchRoutes(
+      c,
+      request.wallet ?? null,
+      { ...table, ...places, abroad, compact },
+      request.store,
+      [...kinds.quick, ...kinds.more],
+    ),
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Apple Watch purchases
+
+// A purchase the Watch sent, checked against the route the phone kept
+// under its row's token: a booking request, a pending estimate, review, a
+// duplicate or a refusal. Records nothing.
+export function watchPurchase(request: {
+  event: unknown
+  token?: WatchToken | null
+  session: { pairing: string; generation: number }
+  wallet?: unknown
+  today?: string
+  now?: number // ms
+  seen?: string[]
+}) {
+  const c = loaded()
+  return checkWatchPurchase(
+    c,
+    {
+      event: request.event,
+      token: request.token ?? null,
+      session: request.session,
+      wallet: request.wallet ?? null,
+      today: request.today ?? localToday(),
+      now: request.now ?? Date.now(),
+      seen: request.seen ?? [],
+    },
+    watchRouteDeps(c),
+  )
+}
+
+// A pending estimate confirmed on the phone or matched to an exact
+// purchase: the one booking it becomes.
+export function watchSettle(request: {
+  pending: WatchPending
+  settle: WatchSettle
+  wallet?: unknown
+  today?: string
+}) {
+  const c = loaded()
+  return settleWatchEstimate(
+    c,
+    {
+      pending: request.pending,
+      settle: request.settle,
+      wallet: request.wallet ?? null,
+      today: request.today ?? localToday(),
+    },
+    watchRouteDeps(c),
+  )
+}
+
+function watchRouteDeps(c: Catalog): WatchRouteDeps {
+  return {
+    route: (wallet, route, day) => {
+      const prepared = preparePhonePurchase(
+        c,
+        {
+          query: route.query,
+          kind: route.kind,
+          kindFrom: route.kindFrom,
+          whole: route.whole,
+          counter: true,
+          today: day,
+        },
+        day,
+      )
+      return {
+        rec: personalRanking(c, wallet, prepared),
+        paid: prepared.paid,
+      }
+    },
   }
 }
 

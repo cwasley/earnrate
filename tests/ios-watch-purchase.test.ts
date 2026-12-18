@@ -1,0 +1,520 @@
+import { expect, test } from 'vitest'
+import {
+  recordPurchase,
+  useCatalog,
+  watch,
+  watchPurchase,
+  watchSettle,
+} from '../ios/engine/entry.ts'
+import {
+  WATCH_TICKETS,
+  watchEstimateText,
+  watchTicket,
+} from '../ios/engine/watch-estimates.ts'
+import {
+  WATCH_RECEIPT_MS,
+  WATCH_RETRY_MS,
+  type WatchPending,
+  type WatchRoute,
+  type WatchToken,
+} from '../ios/engine/watch-purchase.ts'
+import { loadCatalog, loadWallet } from '../src/data/load.ts'
+import type { Wallet } from '../src/schema/wallet.ts'
+import { EXAMPLE_WALLET } from './helpers.ts'
+
+const catalog = await loadCatalog()
+useCatalog(catalog)
+const nine = await loadWallet(EXAMPLE_WALLET)
+const TODAY = '2026-12-06'
+const NOW = Date.parse('2026-12-06T18:00:00Z')
+const HOUR = 60 * 60 * 1000
+const session = { pairing: 'pair-1', generation: 3 }
+const flat = { cards: [{ id: 'wells-fargo-active-cash', added: '2026-11-01' }] }
+
+const routesOf = (wallet: unknown, store = 'Kroger', today = TODAY) =>
+  watch({
+    wallet,
+    today,
+    now: NOW,
+    store: { query: store, seen: NOW - 60_000 },
+  }).routes
+
+const routeOf = (wallet: unknown, rowId: string, store?: string) => {
+  const route = routesOf(wallet, store).find((r) => r.rowId === rowId)
+  if (!route) throw new Error(`no route for ${rowId}`)
+  return route
+}
+
+const tokenOf = (route: WatchRoute): WatchToken => ({
+  ...route,
+  token: `tok-${route.rowId}`,
+  pairing: session.pairing,
+  generation: session.generation,
+  expires: NOW + 6 * HOUR,
+})
+
+const eventOf = (token: WatchToken, extra: Record<string, unknown> = {}) => ({
+  format: 1,
+  pairing: session.pairing,
+  generation: session.generation,
+  event: 'event-1',
+  delivery: null,
+  token: token.token,
+  cardId: token.cardId,
+  instant: NOW,
+  day: token.day,
+  zone: 'America/Los_Angeles',
+  cents: 1234,
+  amount: 'exact',
+  ...extra,
+})
+
+const check = (
+  token: WatchToken | null,
+  event: unknown,
+  extra: Partial<Parameters<typeof watchPurchase>[0]> = {},
+) =>
+  watchPurchase({
+    event,
+    token,
+    session,
+    wallet: nine,
+    today: TODAY,
+    now: NOW,
+    ...extra,
+  })
+
+const capSpent = (wallet: Wallet | null, cardId: string) =>
+  Object.values(
+    wallet?.cards.find((c) => c.id === cardId)?.cap_usage ?? {},
+  ).reduce((sum, u) => sum + u.spent, 0)
+
+test('golden: the approved tickets, in whole dollars', () => {
+  expect(WATCH_TICKETS).toEqual({
+    'grocery.supermarket': 60,
+    dining: 30,
+    'dining.fast_food': 15,
+    'dining.fast_food|Coffee shop': 10,
+    gas: 25,
+    drugstore: 25,
+    'merchant:costco': 100,
+  })
+  expect(watchEstimateText(6000)).toBe('Typical estimate · $60')
+})
+
+test('each row gets its approved ticket, and the rest none', () => {
+  const tickets = Object.fromEntries(
+    routesOf(flat, 'Starbucks').map((r) => [r.rowId, [r.ticket, r.estimate]]),
+  )
+  expect(tickets).toEqual({
+    'category:grocery.supermarket': [6000, 'Typical estimate · $60'],
+    'category:dining': [3000, 'Typical estimate · $30'],
+    'category:gas': [2500, 'Typical estimate · $25'],
+    'merchant:amazon': [null, null],
+    'merchant:costco': [10000, 'Typical estimate · $100'],
+    'merchant:netflix': [null, null],
+    'category:drugstore': [2500, 'Typical estimate · $25'],
+    'category:other': [null, null],
+    abroad: [null, null],
+    'kind:grocery.supermarket': [6000, 'Typical estimate · $60'],
+    'kind:dining': [3000, 'Typical estimate · $30'],
+    'kind:dining.fast_food': [1500, 'Typical estimate · $15'],
+    'kind:dining.fast_food|Coffee shop': [1000, 'Typical estimate · $10'],
+    'kind:dining.bars': [null, null],
+    'kind:gas': [2500, 'Typical estimate · $25'],
+    'kind:drugstore': [2500, 'Typical estimate · $25'],
+    here: [1500, 'Typical estimate · $15'],
+  })
+  for (const category of ['travel.flights', 'travel.hotels', 'other'])
+    expect(
+      watchTicket({ kind: null, category, merchantId: null, abroad: false }),
+    ).toBeNull()
+  expect(
+    watchTicket({
+      kind: null,
+      category: 'grocery.supermarket',
+      merchantId: null,
+      abroad: true,
+    }),
+  ).toBeNull()
+})
+
+test('a Here store uses its category ticket, or its kind when one was picked', () => {
+  const here = (query: string, extra: object = {}) =>
+    watch({
+      wallet: flat,
+      today: TODAY,
+      now: NOW,
+      store: { query, seen: NOW - 60_000, ...extra },
+    }).routes.find((r) => r.rowId === 'here')
+  expect(here('Kroger')).toMatchObject({
+    merchantId: 'kroger',
+    category: 'grocery.supermarket',
+    ticket: 6000,
+  })
+  expect(here('Costco')?.ticket).toBe(10000)
+  expect(here('Shell')?.ticket).toBe(2500)
+  expect(here('CVS')?.ticket).toBe(2500)
+  expect(here('Starbucks')?.ticket).toBe(1500)
+  // Costco's gas station is another store, in no approved category.
+  expect(
+    watchTicket({
+      kind: null,
+      category: 'gas.superstore',
+      merchantId: 'costco-gas',
+      abroad: false,
+    }),
+  ).toBeNull()
+})
+
+test('only rows the Watch shows a pick on get a route, for the card shown', () => {
+  const w = watch({
+    wallet: nine,
+    today: TODAY,
+    now: NOW,
+    store: { query: 'Kroger', seen: NOW - 60_000 },
+  })
+  const picked = [...w.compact.everyday, ...w.compact.kinds, w.compact.here]
+    .filter((r) => r !== null && r.cardId !== null)
+    .map((r) => [r?.id, r?.cardId])
+  expect(w.routes.map((r) => [r.rowId, r.cardId])).toEqual(picked)
+  expect(w.routes.map((r) => r.rowId)).not.toContain('kind:dining')
+  expect(JSON.stringify(w.compact)).not.toContain('ticket')
+})
+
+test('an exact amount becomes one booking for the card shown, at the counter', () => {
+  const token = tokenOf(routeOf(nine, 'kind:grocery.supermarket'))
+  const result = check(token, eventOf(token))
+  expect(result).toEqual({
+    outcome: 'exact',
+    event: 'event-1',
+    cents: 1234,
+    request: {
+      cardId: 'amex-blue-cash-preferred',
+      query: 'Supermarket',
+      kind: 'grocery.supermarket',
+      kindFrom: 'picked',
+      amount: 12.34,
+      abroad: false,
+      whole: false,
+      counter: true,
+      today: TODAY,
+      capturedDay: TODAY,
+    },
+  })
+  if (result.outcome !== 'exact') return
+  const done = recordPurchase({ wallet: nine, ...result.request })
+  expect(done.ok && done.recorded).toBe(true)
+  if (!done.ok) return
+  expect(capSpent(done.wallet, 'amex-blue-cash-preferred')).toBeCloseTo(
+    capSpent(nine, 'amex-blue-cash-preferred') + 12.34,
+  )
+  expect(check(token, eventOf(token), { seen: ['event-1'] })).toEqual({
+    outcome: 'duplicate',
+    event: 'event-1',
+  })
+})
+
+test('every route the nine-card wallet shows books exactly at its own store', () => {
+  for (const route of routesOf(nine)) {
+    const token = tokenOf(route)
+    const result = check(token, eventOf(token))
+    expect([route.rowId, result.outcome]).toEqual([
+      route.rowId,
+      route.abroad ? 'review' : 'exact',
+    ])
+  }
+  const here = tokenOf(routeOf(nine, 'here'))
+  const result = check(here, eventOf(here))
+  expect(result.outcome === 'exact' && result.request).toMatchObject({
+    query: 'Kroger',
+    merchantId: 'kroger',
+    whole: true,
+    counter: true,
+  })
+})
+
+test('an estimate waits as pending and counts nothing', () => {
+  const token = tokenOf(routeOf(nine, 'here'))
+  const before = JSON.stringify(nine)
+  const result = check(
+    token,
+    eventOf(token, { amount: 'estimate', cents: 6000 }),
+  )
+  expect(result).toEqual({
+    outcome: 'estimate',
+    event: 'event-1',
+    pending: {
+      event: 'event-1',
+      cents: 6000,
+      day: TODAY,
+      text: 'Typical estimate · $60',
+      route: routeOf(nine, 'here'),
+    },
+  })
+  expect(JSON.stringify(nine)).toBe(before)
+  expect(Object.keys(result)).not.toContain('request')
+})
+
+test('an estimate keeps the card shown even when another now earns more', () => {
+  const route = routeOf(
+    { cards: [{ id: 'citi-double-cash' }] },
+    'kind:dining.fast_food',
+  )
+  const token = tokenOf(route)
+  const result = check(
+    token,
+    eventOf(token, { amount: 'estimate', cents: 1500 }),
+    {
+      wallet: {
+        cards: [{ id: 'citi-double-cash' }, { id: 'capital-one-savor' }],
+      },
+    },
+  )
+  expect(result.outcome).toBe('estimate')
+  if (result.outcome !== 'estimate') return
+  expect(result.pending.route.cardId).toBe('citi-double-cash')
+})
+
+test('a confirmed estimate and an exact match each count once', () => {
+  const token = tokenOf(routeOf(nine, 'kind:grocery.supermarket'))
+  const result = check(
+    token,
+    eventOf(token, { amount: 'estimate', cents: 6000 }),
+  )
+  if (result.outcome !== 'estimate') throw new Error(result.outcome)
+  const pending: WatchPending = result.pending
+  const settle = (s: Parameters<typeof watchSettle>[0]['settle']) =>
+    watchSettle({ pending, settle: s, wallet: nine, today: TODAY })
+
+  const confirmed = settle({ by: 'confirmed', cents: 5432 })
+  expect(confirmed).toMatchObject({
+    ok: true,
+    from: 'confirmed',
+    cents: 5432,
+    request: {
+      cardId: 'amex-blue-cash-preferred',
+      amount: 54.32,
+      capturedDay: TODAY,
+      counter: true,
+    },
+  })
+  const matched = settle({
+    by: 'matched',
+    cents: 6188,
+    cardId: 'amex-blue-cash-preferred',
+    day: '2026-12-05',
+  })
+  expect(matched).toMatchObject({
+    ok: true,
+    from: 'matched',
+    request: { amount: 61.88, capturedDay: '2026-12-05' },
+  })
+  for (const done of [confirmed, matched]) {
+    if (!done.ok) throw new Error(done.reason)
+    const booked = recordPurchase({ wallet: nine, ...done.request })
+    if (!booked.ok) throw new Error(booked.error)
+    expect(capSpent(booked.wallet, 'amex-blue-cash-preferred')).toBeCloseTo(
+      capSpent(nine, 'amex-blue-cash-preferred') + done.request.amount,
+    )
+  }
+  expect(
+    settle({
+      by: 'matched',
+      cents: 6188,
+      cardId: 'chase-sapphire-preferred',
+      day: TODAY,
+    }),
+  ).toEqual({ ok: false, reason: 'card' })
+  expect(settle({ by: 'confirmed', cents: 0 })).toEqual({
+    ok: false,
+    reason: 'amount',
+  })
+  expect(
+    watchSettle({
+      pending,
+      settle: { by: 'confirmed', cents: 6000 },
+      wallet: { cards: [] },
+      today: TODAY,
+    }),
+  ).toEqual({ ok: false, reason: 'card-removed' })
+})
+
+test('a row with no ticket offers exact entry or phone review only', () => {
+  for (const rowId of [
+    'kind:dining.bars',
+    'category:other',
+    'merchant:costco',
+  ]) {
+    const route = routeOf(flat, rowId)
+    const token = tokenOf(route)
+    const estimate = check(
+      token,
+      eventOf(token, { amount: 'estimate', cents: 3000 }),
+      { wallet: flat },
+    )
+    const exact = check(token, eventOf(token), { wallet: flat })
+    expect([rowId, estimate.outcome, exact.outcome]).toEqual([
+      rowId,
+      'review',
+      'exact',
+    ])
+    if (estimate.outcome === 'review')
+      expect(estimate.reason).toBe(
+        route.ticket === null ? 'no-ticket' : 'ticket',
+      )
+  }
+})
+
+test('malformed, newer, foreign, retired, future and late purchases are refused', () => {
+  const token = tokenOf(routeOf(nine, 'kind:gas'))
+  const refused = (event: unknown, extra = {}) => {
+    const result = check(token, event, extra)
+    return result.outcome === 'rejected' ? result.reason : result.outcome
+  }
+  const { cents: _cents, ...noCents } = eventOf(token)
+  for (const bad of [
+    null,
+    'event',
+    noCents,
+    eventOf(token, { cents: 0 }),
+    eventOf(token, { cents: -500 }),
+    eventOf(token, { cents: 12.5 }),
+    eventOf(token, { cents: Number.NaN }),
+    eventOf(token, { cents: 2 ** 60 }),
+    eventOf(token, { cents: '1234' }),
+    eventOf(token, { amount: 'guess' }),
+    eventOf(token, { day: '2026-13-01' }),
+    eventOf(token, { event: '' }),
+    eventOf(token, { format: 0 }),
+  ])
+    expect(refused(bad)).toBe('malformed')
+  expect(refused(eventOf(token, { format: 2 }))).toBe('newer')
+  expect(refused(eventOf(token, { pairing: 'pair-0' }))).toBe('pairing')
+  expect(refused(eventOf(token, { generation: 2 }))).toBe('generation')
+  expect(refused(eventOf(token, { instant: NOW + HOUR }))).toBe('future')
+  expect(refused(eventOf(token, { instant: NOW - WATCH_RECEIPT_MS - 1 }))).toBe(
+    'late',
+  )
+  expect(refused(eventOf(token, { delivery: 'd-1' }), { seen: ['d-1'] })).toBe(
+    'duplicate',
+  )
+})
+
+test('expired identity, another card, a removed card, a turned period or another route go to review', () => {
+  const route = routeOf(nine, 'kind:grocery.supermarket')
+  const token = tokenOf(route)
+  const reason = (
+    t: WatchToken | null,
+    event: unknown,
+    extra: Partial<Parameters<typeof watchPurchase>[0]> = {},
+  ) => {
+    const result = check(t, event, extra)
+    return result.outcome === 'review' ? result.reason : result.outcome
+  }
+  const later = (day: string, instant = Date.parse(`${day}T18:00:00Z`)) => {
+    const t = tokenOf({ ...route, day })
+    return [
+      { ...t, expires: instant + HOUR },
+      eventOf(t, { instant, day }),
+    ] as const
+  }
+
+  expect(
+    reason(token, eventOf(token, { instant: NOW - WATCH_RETRY_MS - 1 })),
+  ).toBe('late')
+  expect(reason(null, eventOf(token))).toBe('expired')
+  expect(reason({ ...token, token: 'other' }, eventOf(token))).toBe('expired')
+  expect(reason({ ...token, expires: NOW }, eventOf(token))).toBe('expired')
+  expect(reason(token, eventOf(token, { day: '2026-12-05' }))).toBe('expired')
+  expect(reason(token, eventOf(token, { cardId: 'chase-freedom-flex' }))).toBe(
+    'card',
+  )
+
+  const without = {
+    ...nine,
+    cards: nine.cards.filter((c) => c.id !== 'amex-blue-cash-preferred'),
+  }
+  expect(reason(token, eventOf(token), { wallet: without })).toBe(
+    'card-removed',
+  )
+  const readded = {
+    ...nine,
+    cards: nine.cards.map((c) =>
+      c.id === 'amex-blue-cash-preferred' ? { ...c, added: TODAY } : c,
+    ),
+  }
+  expect(reason(token, eventOf(token), { wallet: readded })).toBe(
+    'card-removed',
+  )
+  expect(reason(token, eventOf(token), { wallet: { cards: 'x' } })).toBe(
+    'wallet',
+  )
+
+  const [nov, novEvent] = later('2026-11-30')
+  expect(
+    reason(nov, novEvent, {
+      today: '2026-12-01',
+      now: novEvent.instant + HOUR,
+    }),
+  ).toBe('period')
+  const [dec, decEvent] = later('2026-12-02')
+  const sameMonth = check(dec, decEvent, {
+    today: '2026-12-03',
+    now: decEvent.instant + HOUR,
+  })
+  expect(sameMonth.outcome === 'exact' && sameMonth.request).toMatchObject({
+    today: '2026-12-03',
+    capturedDay: '2026-12-02',
+  })
+  const yearly = {
+    ...nine,
+    cards: nine.cards.map((c) =>
+      c.id === 'amex-blue-cash-preferred' ? { ...c, anniversary: '12-03' } : c,
+    ),
+  }
+  expect(
+    reason(dec, decEvent, {
+      wallet: yearly,
+      today: '2026-12-03',
+      now: decEvent.instant + HOUR,
+    }),
+  ).toBe('period')
+  const [ahead, aheadEvent] = later('2026-12-07', NOW)
+  expect(reason(ahead, aheadEvent)).toBe('day')
+
+  const abroad = tokenOf(routeOf(nine, 'abroad'))
+  expect(reason(abroad, eventOf(abroad))).toBe('route')
+  const amazon = tokenOf(
+    routeOf({ cards: [{ id: 'amex-gold' }] }, 'merchant:amazon'),
+  )
+  expect(
+    reason(amazon, eventOf(amazon), {
+      wallet: { cards: [{ id: 'amex-gold' }] },
+    }),
+  ).toBe('route')
+  const here = tokenOf(routeOf(nine, 'here'))
+  expect(reason({ ...here, merchantId: 'safeway' }, eventOf(here))).toBe(
+    'route',
+  )
+})
+
+test('an estimate that is not the row ticket goes to review', () => {
+  const token = tokenOf(routeOf(nine, 'kind:gas'))
+  const result = check(
+    token,
+    eventOf(token, { amount: 'estimate', cents: 3000 }),
+  )
+  expect(result).toMatchObject({
+    outcome: 'review',
+    reason: 'ticket',
+    cents: 3000,
+    from: 'estimate',
+    cardId: 'chase-sapphire-preferred',
+  })
+  const changed = check(
+    { ...token, ticket: 9900 },
+    eventOf(token, { amount: 'estimate', cents: 9900 }),
+  )
+  expect(changed).toMatchObject({ outcome: 'review', reason: 'ticket' })
+})
