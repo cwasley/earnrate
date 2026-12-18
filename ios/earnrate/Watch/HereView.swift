@@ -5,6 +5,7 @@ import SwiftUI
 struct AnswerView: View {
     let row: WatchScreen.Row
     let explain: () -> Void
+    @Environment(\.redactionReasons) private var redaction
 
     var body: some View {
         ScrollView {
@@ -32,7 +33,7 @@ struct AnswerView: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(row.spoken)
+            .accessibilityLabel(redaction.contains(.privacy) ? row.spokenPrivately : row.spoken)
             if row.pick != nil {
                 Button("How this is worked out", action: explain)
                     .padding(.top, 8)
@@ -49,6 +50,7 @@ struct NoPick: View {
         if let reason = row.reason {
             Text(reason)
                 .font(.headline)
+                .privacySensitive()
         }
         if row.onPhone {
             Label(WatchScreen.checkPhone, systemImage: "iphone")

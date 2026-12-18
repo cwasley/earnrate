@@ -43,6 +43,10 @@ nonisolated struct WatchScreen: Equatable {
             }
             return parts.map { $0.hasSuffix(".") ? String($0.dropLast()) : $0 }.joined(separator: ". ")
         }
+
+        // While the Watch hides private text (locked, Always On): what the
+        // row is for, never a store, card, rate or reason.
+        var spokenPrivately: String { here ? "Here" : label }
     }
 
     static let hereId = "here"

@@ -71,6 +71,7 @@ line("rows", [
 let none = try screen("no-pick").row("category:gas")!
 let unsure = try screen("choice").here!
 line("no-pick", [none.spoken, "\\(none.onPhone)", unsure.spoken, "\\(unsure.onPhone)"])
+line("private", [dining.spokenPrivately, groceries.spokenPrivately, nine.here!.spokenPrivately, unsure.spokenPrivately])
 
 var fixtures = [WatchFixtures.launchScreen(["watch", "-EarnrateWatch", "here"], now: now)?.here?.label ?? "none"]
 for arguments in [["watch", "-EarnrateWatch", "nope"], ["watch", "-EarnrateWatch"], ["watch"]] {
@@ -149,6 +150,9 @@ test.skipIf(!swiftc)(
           'none',
         ].join('|'),
         'no-pick|Gas. None of your cards earns rewards you can spend here|false|This place. Check on iPhone|true',
+        // Locked or Always On, VoiceOver says what a row is for and nothing
+        // that names a store, card, rate or offer.
+        'private|Dining|Groceries|Here|Here',
         [
           'fixtures',
           'Whole Foods Market',
@@ -183,9 +187,15 @@ test('the Watch screens keep picks private, spoken whole and one tap from their 
   // Card names and rates are hidden when the Watch is locked or dimmed.
   for (const view of [list, answer, explain])
     expect(view).toMatch(/Text\(pick\.name\)[\s\S]*?\.privacySensitive\(\)/)
-  // Each row and answer is read as one: card, what it's for, every condition.
-  expect(list).toMatch(/\.accessibilityLabel\(row\.spoken\)/)
-  expect(answer).toMatch(/\.accessibilityLabel\(row\.spoken\)/)
+  // A reason with no pick can name a card and its offer, so it's hidden too.
+  for (const view of [list, answer])
+    expect(view).toMatch(/Text\(reason\)[^}]*?\.privacySensitive\(\)/)
+  // Each row and answer is read as one: card, what it's for, every
+  // condition, and only what it's for while private text is hidden.
+  for (const view of [list, answer])
+    expect(view).toMatch(
+      /\.accessibilityLabel\(redaction\.contains\(\.privacy\) \? row\.spokenPrivately : row\.spoken\)/,
+    )
   // Every condition shows on the answer; the list shows one and a count.
   expect(answer).toMatch(/ForEach\(pick\.conditions/)
   expect(list).toMatch(/row\.more > 0/)

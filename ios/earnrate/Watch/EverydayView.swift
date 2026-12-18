@@ -6,6 +6,7 @@ struct EverydayView: View {
     let screen: WatchScreen
     let open: (WatchScreenView.Route) -> Void
     @State private var more = false
+    @Environment(\.redactionReasons) private var redaction
 
     var body: some View {
         List {
@@ -40,7 +41,7 @@ struct EverydayView: View {
             RowLine(row: row)
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(row.spoken)
+        .accessibilityLabel(redaction.contains(.privacy) ? row.spokenPrivately : row.spoken)
         .accessibilityAddTraits(.isButton)
     }
 }
@@ -72,6 +73,7 @@ struct RowLine: View {
                     Text(reason)
                         .font(.footnote)
                         .foregroundStyle(.secondary)
+                        .privacySensitive()
                 }
                 if row.onPhone {
                     Label(WatchScreen.checkPhone, systemImage: "iphone")
