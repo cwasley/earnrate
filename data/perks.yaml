@@ -2260,14 +2260,6 @@ plain_rule_notes:
   - card: chase-sapphire-reserve
     rule: dining
     note_hash: 47b16c753706f5e9
-  # Chase dining scope wording; delivery coding is about delivery merchants, not the restaurant counter
-  - card: chase-southwest-performance-business
-    rule: dining
-    note_hash: a1d050595c603881
-  # Same as Southwest Performance Business
-  - card: chase-southwest-priority
-    rule: dining
-    note_hash: a1d050595c603881
   # Chase dining scope wording
   - card: chase-united-business
     rule: dining
@@ -2322,30 +2314,10 @@ plain_rule_notes:
     note_hash: 2278242d6fa06203
 
   # == Which places count, plus a caveat true of every card ==
-  # 'Charged directly with the airline or through Amex Travel': at a named airline the merchant is the airline
-  - card: amex-gold
-    rule: flights
-    note_hash: 7f4d721a5a7dc98e
-  # Same as Gold flights, plus 'flights in tours, cruises or packages' (Delta Vacations and similar are separate merchants)
-  - card: amex-platinum
-    rule: flights
-    note_hash: 07484442303b9894
   # Lists what counts as transit; airfare, car rental and cruises are other categories
   - card: amex-blue-cash-preferred
     rule: transit
     note_hash: 579ffd9f7d7c3778
-  # 'Limited-time' is valid_to (2027-09-30, shown as the end date); 'bought in the Lyft app' is the only way to pay Lyft
-  - card: chase-freedom-flex
-    rule: lyft
-    note_hash: 4baa3c9be39ef700
-  # Same note and valid_to as Freedom Flex
-  - card: chase-freedom-unlimited
-    rule: lyft
-    note_hash: 4baa3c9be39ef700
-  # The 'not through an ad agency' clause is about a different merchant, which wouldn't match online_advertising
-  - card: chase-ihg-one-rewards-business
-    rule: dining-gas-advertising
-    note_hash: cb1fa2bdd2824885
   # Restaurants inside hotels or grocery stores and some food trucks may not code as dining: venue coding
   - card: capital-one-savor
     rule: dining
