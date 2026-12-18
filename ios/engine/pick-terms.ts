@@ -27,6 +27,10 @@ import {
 } from '../../src/engine/travel-sites.ts'
 import { placedPurchase } from '../../src/engine/recommend.ts'
 import { creditName } from '../../src/engine/rule-text.ts'
+import {
+  findMerchant,
+  normalizeMerchantName,
+} from '../../src/merchants/resolve.ts'
 import type {
   Channel,
   MerchantResolution,
@@ -83,11 +87,27 @@ export function paidChannel(
   atCounter: boolean,
 ): Channel | null {
   const checkout = checkoutChannel(catalog, purchase, merchant)
-  const said = placedPurchase(
-    { country: 'US', channel: checkout.channel },
-    checkout.merchant,
-  ).channel
+  const said =
+    placedPurchase(
+      { country: 'US', channel: checkout.channel },
+      checkout.merchant,
+    ).channel ?? (typedWebAddress(catalog, checkout.merchant) ? 'online' : null)
   return said ?? (atCounter ? 'in_store' : checkout.merchant.channel)
+}
+
+// The store's own web address, as typed ("avis.com"), not its name.
+function typedWebAddress(
+  catalog: Catalog,
+  merchant: MerchantResolution,
+): boolean {
+  if (merchant.channel !== 'online' || merchant.merchantId === null)
+    return false
+  const typed = normalizeMerchantName(merchant.input)
+  return (
+    findMerchant(catalog, merchant.merchantId)?.domains.some(
+      (d) => normalizeMerchantName(d) === typed,
+    ) ?? false
+  )
 }
 
 // The catalog every answer, comparison and record of a purchase paid there
