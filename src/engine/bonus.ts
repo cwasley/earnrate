@@ -1,6 +1,7 @@
 import type { Card } from '../schema/card.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import type { Wallet, WalletCard } from '../schema/wallet.ts'
+import { findMerchant } from '../merchants/resolve.ts'
 import { addDays, daysBetween } from './periods.ts'
 import { roundCents } from './text.ts'
 import { cardValuation } from './valuation.ts'
@@ -61,8 +62,52 @@ export function offerDays(
   cardId: string,
   offer: OfferKey,
 ): number | undefined {
+  return offerDaysEntry(catalog, cardId, offer)?.days
+}
+
+// The stores (merchant ids) the issuer says the qualifying purchase must be
+// outside of, for this very offer, as offerDays. A store counts only while
+// the card's own welcome_offer quotes still say so, since the app downloads
+// those but keeps offer_days from its bundle.
+export function offerOutside(
+  catalog: Catalog,
+  cardId: string,
+  offer: OfferKey,
+): string[] | undefined {
+  const quotes = (
+    catalog.cards.find((c) => c.id === cardId)?.evidence ?? []
+  ).filter((e) => e.rule === 'welcome_offer')
+  const still = offerDaysEntry(catalog, cardId, offer)?.outside?.filter((m) =>
+    quotes.some((e) => saysOutside(catalog, m, e.quote)),
+  )
+  return still === undefined || still.length === 0 ? undefined : still
+}
+
+// "outside of REI", "outside REI" or "non-REI", by the store's name or an
+// alias.
+export function saysOutside(
+  catalog: Catalog,
+  id: string,
+  quote: string,
+): boolean {
+  const m = findMerchant(catalog, id)
+  return [m?.name, ...(m?.aliases ?? [])].some(
+    (name) =>
+      name !== undefined &&
+      new RegExp(
+        `(?:\\boutside (?:of )?|\\bnon-)${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![a-z0-9])`,
+        'i',
+      ).test(quote),
+  )
+}
+
+function offerDaysEntry(
+  catalog: Pick<Catalog, 'perks'>,
+  cardId: string,
+  offer: OfferKey,
+) {
   const entry = catalog.perks?.offer_days?.find((d) => d.card === cardId)
-  return entry && sameOffer(entry.offer, offer) ? entry.days : undefined
+  return entry && sameOffer(entry.offer, offer) ? entry : undefined
 }
 
 export const sameOffer = (a: OfferKey, b: OfferKey) =>

@@ -3,6 +3,14 @@
 # changed a term after earnrate had recorded the old value correctly; see
 # src/schema/changes.ts for the fields.
 
+- version: '2026.12.18'
+  date: 2026-12-18
+  changes:
+    - cause: addition
+      cards: [capital-one-rei-co-op-mastercard]
+      summary: The REI Co-op Mastercard's welcome offer terms now say the qualifying purchase must be outside REI, as Capital One's page does.
+      source: https://www.capitalone.com/credit-cards/rei/
+
 - version: '2026.12.17.3'
   date: 2026-12-17
   changes:

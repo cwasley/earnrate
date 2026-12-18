@@ -2432,6 +2432,7 @@ offer_days:
         quote: 'After you spend $4,000 on purchases (excluding rent or mortgage) in your first 90 days.'
   - card: capital-one-rei-co-op-mastercard
     days: 60
+    outside: [rei]
     offer: { dollars: 100, spend: 0, months: 2 }
     evidence:
       - url: https://www.capitalone.com/credit-cards/rei/
