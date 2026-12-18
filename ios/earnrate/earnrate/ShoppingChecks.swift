@@ -62,6 +62,7 @@ enum ShoppingChecks {
     static func run() async {
         await lifetime()
         await stops()
+        await tables()
         await clock()
         await dismissal()
         await relaunch()
@@ -196,6 +197,44 @@ enum ShoppingChecks {
         check(session.stop?.place == "h", "keeping the place cleared it")
         session.keep(["i"])
         check(session.stop == nil, "a place no longer watched kept showing")
+    }
+
+    // A trip's table is its own: refused for another trip or before one,
+    // gone at the end, and a stop keeps the pick it showed.
+    private static func tables() async {
+        let clock = Clock(morning())
+        let fake = FakeActivities()
+        let session = ShoppingSession(activities: fake, now: { clock.now })
+        let day = Day.text(clock.now)
+        let json = { (day: String) in
+            Data("""
+            {"day":"\(day)","places":[{"id":"a","merchantId":"costco"}],"stores":{"costco":{"store":"Costco","name":"Card","art":{"color":"#000000","chip":"#ffffff","light":false},"line":"2% cash back","limit":null,"keys":{"day":"\(day)","merchantId":"costco","cardId":"card","ruleId":null,"creditId":null,"capId":null,"period":null,"until":null}}}}
+            """.utf8)
+        }
+        guard let early = ShoppingTable(json(day), generation: session.tripGeneration) else { return check(false, "a table didn't read") }
+        check(!session.use(early), "a table was taken before a trip")
+
+        _ = session.start(foreground: true)
+        guard let old = ShoppingTable(json(day), generation: session.tripGeneration - 1),
+              let table = ShoppingTable(json(day), generation: session.tripGeneration)
+        else { return check(false, "a table didn't read") }
+        check(!session.use(old), "another trip's table was taken")
+        check(session.use(table), "the trip's table wasn't taken")
+        let row = session.row(place: "a", on: day)
+        check(row?.store == "Costco" && session.row(store: "costco", on: day) == row, "the trip's row wasn't found")
+        check(session.row(place: "a", on: "2026-12-17") == nil, "a row was found on another day")
+
+        clock.advance(60)
+        guard let pending = session.arriving(at: ["a"], on: clock.now) else { return check(false, "a didn't count") }
+        check(session.row(place: "a", on: day) == row, "an arrival lost the trip's table")
+        check(await session.show(pending, row: row) && session.stop?.row == row, "the stop didn't keep its pick")
+        check(session.arriving(at: ["a"], on: clock.now) == nil, "a repeat arrival at the stop counted twice")
+
+        session.end()
+        await session.settled()
+        check(session.row(place: "a", on: day) == nil, "a table outlived its trip")
+        _ = session.start(foreground: true)
+        check(session.row(place: "a", on: day) == nil && !session.use(table), "a new trip took the last trip's table")
     }
 
     private static func clock() async {
