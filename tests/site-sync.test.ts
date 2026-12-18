@@ -20,6 +20,7 @@ import {
   type Wallet,
 } from '../src/schema/wallet.ts'
 import { normalizeWallet } from '../site/app/saved-wallet.ts'
+import { openedChange } from '../site/app/bonus-change.ts'
 import { SYNC_HEADER } from '../site/api.ts'
 import {
   addOp,
@@ -523,6 +524,43 @@ describe('combining two wallets', () => {
     expect((await store.load())?.cards[0]?.bonus).toStrictEqual(
       restored.cards[0]?.bonus,
     )
+  })
+
+  test("a synced date correction keeps an older wallet's reward past today's limits", async () => {
+    const store = new JsonWalletStore(
+      catalog,
+      memoryBackend(),
+      'your saved wallet',
+    )
+    const api = walletApi({ catalog, store, today: () => TODAY })
+    const id = 'amex-gold'
+    const legacy = { spent: 400, spend: 3000, dollars: 100.125 }
+    await store.replace(
+      WalletSchema.parse({
+        cards: [{ id, bonus: { opened: '2026-09-01', ...legacy } }],
+      }),
+    )
+    const saved = (await store.load())?.cards[0]
+    if (!saved) throw new Error('no card')
+    const change = openedChange(saved, '2026-09-03', {
+      tracking: true,
+      introRates: false,
+      unsaved: '',
+    })
+    const reply = await api.change(updateOp({ id, ...change }))
+    expect(reply.body.error).toBeUndefined()
+    expect(reply.status).toBe(200)
+    expect((await store.load())?.cards[0]?.bonus).toMatchObject({
+      opened: '2026-09-03',
+      ...legacy,
+    })
+
+    const entered = updateOp({
+      id,
+      bonus: { opened: '2026-09-03', dollars: 100.375 },
+    })
+    expect((await api.change(entered)).body.error).toMatch(/whole cents/)
+    expect((await store.load())?.cards[0]?.bonus?.dollars).toBe(100.125)
   })
 
   test('sync refuses a new personal reward with both units', async () => {
