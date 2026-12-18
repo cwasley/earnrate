@@ -9,9 +9,14 @@
   name: Costco membership
   ask: I have a Costco membership
   # Gold Star, the basic tier. Executive ($130) pays some of its cost back
-  # as Costco's own 2% reward, which earnrate doesn't model.
+  # as Costco's own 2% reward: earnrate names it only on Costco Travel
+  # answers (data/costco-travel.yaml).
   annual_fee: 65
   members_shop_at: [costco, costco-gas, costco-travel]
+# Costco's upper tier, on top of a Costco membership (not one of a group:
+# an Executive member still has the Costco membership cards need).
+- id: costco-executive
+  name: Costco Executive membership
 - id: sams-club
   name: Sam's Club membership
   ask: I have a Sam's Club membership

@@ -190,3 +190,99 @@ describe('#56 abroad, a card that charges a foreign transaction fee takes the pi
     },
   )
 })
+
+describe('a fee that only may apply', () => {
+  test('is not a sure answer when, without it, another card would be the pick', async () => {
+    const both = wallet(['citi-double-cash', 'chase-sapphire-preferred'])
+    const sanJuan = ask(both, 'shore excursion', 'PR').rec
+    expect(sanJuan.decision).toMatchObject({
+      cardId: 'chase-sapphire-preferred',
+      confidence: 'medium',
+    })
+    expect(ask(both, 'shore excursion', 'MX').rec.decision?.confidence).toBe(
+      'high',
+    )
+    const unknown = await loadCatalog()
+    const doubleCash = unknown.cards.find((c) => c.id === 'citi-double-cash')
+    if (doubleCash) doubleCash.foreign_transaction_fee = null
+    const purchase = {
+      merchant: 'shore excursion',
+      amount: null,
+      channel: null,
+      date: DATE,
+      country: 'MX',
+    }
+    const rec = recommend(
+      unknown,
+      both,
+      purchase,
+      resolvePlace(unknown, purchase.merchant, null),
+      { today: DATE },
+    )
+    expect(rec.decision).toMatchObject({
+      cardId: 'chase-sapphire-preferred',
+      confidence: 'medium',
+    })
+  })
+
+  test('is not a sure answer when, without it, another card would tie and win the tiebreak', () => {
+    const both = wallet([
+      'amex-hilton-honors-business',
+      'wells-fargo-active-cash',
+    ])
+    expect(ask(both, 'shore excursion', 'US').rec.decision?.cardId).toBe(
+      'wells-fargo-active-cash',
+    )
+    expect(ask(both, 'shore excursion', 'PR').rec.decision).toMatchObject({
+      cardId: 'amex-hilton-honors-business',
+      confidence: 'medium',
+    })
+  })
+
+  test('stays a sure answer when, without it, a card would tie and go first only by the fixed order', () => {
+    const both = wallet([
+      'amex-blue-business-cash',
+      'amex-hilton-honors-business',
+    ])
+    expect(ask(both, 'shore excursion', 'PR').rec.decision).toMatchObject({
+      cardId: 'amex-hilton-honors-business',
+      confidence: 'high',
+    })
+  })
+
+  test("stays a sure answer when no card's uncertain fee could change the pick", () => {
+    const { rec } = ask(
+      wallet(['chase-sapphire-preferred', 'chase-freedom-unlimited']),
+      'Restaurants',
+      'PR',
+    )
+    expect(rec.decision).toMatchObject({
+      cardId: 'chase-sapphire-preferred',
+      confidence: 'high',
+    })
+  })
+
+  test('in a U.S. territory, the welcome-bonus note says the fee may apply', () => {
+    const { rec } = ask(
+      wallet([FREEDOM_BONUS, 'capital-one-savor']),
+      'Restaurants',
+      'PR',
+    )
+    expect(rec.decision).toMatchObject({
+      cardId: 'capital-one-savor',
+      confidence: 'medium',
+    })
+    expect(rec.notes).toContain(
+      'Chase Freedom Unlimited still needs $500 for its welcome bonus, but it may charge a 3% foreign transaction fee here.',
+    )
+    expect(rec.notes.join(' ')).not.toMatch(/\bcharges a/)
+    const brandOnly = ask(
+      wallet(['tjx-rewards-platinum-mastercard', 'chase-freedom-unlimited']),
+      'Nike',
+      'PR',
+    ).rec
+    expect(brandOnly.notes).toEqual([
+      'Chase Freedom Unlimited may charge a 3% foreign transaction fee here, already subtracted in the ranking.',
+    ])
+  })
+})

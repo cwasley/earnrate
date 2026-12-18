@@ -64,24 +64,60 @@ jobs:
           node-version-file: .node-version
           cache: yarn
       - run: yarn install --frozen-lockfile
-      - run: yarn smoke:pack
       # The site build draws the pages' social preview images in Chromium.
+      # The browser download is cached per Playwright version and runner OS;
+      # --with-deps still installs the system libraries it needs every run.
+      - id: playwright
+        run: |
+          echo "version=$(node -p "require('./node_modules/playwright/package.json').version")" >> "$GITHUB_OUTPUT"
+          echo "image=$ImageOS" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ steps.playwright.outputs.image }}-${{ steps.playwright.outputs.version }}
       - run: yarn playwright install --with-deps chromium
       # Drawing the 202 score pictures takes about 95 seconds; reuse them until
       # the drawing changes. The build still fails if any picture is missing.
+      # make-score-images.ts keeps them in a folder named by its own key of
+      # the drawing's files and redraws when that folder is missing, so any
+      # older cache is safe to restore and the script decides.
       - uses: actions/cache@v6
         with:
           path: node_modules/.cache/earnrate-score-images
           key: score-images-${{ hashFiles('site/app/**', 'src/format/**', 'src/schema/**', 'scripts/make-score-images.ts', 'scripts/score-images.ts') }}
-      - run: yarn site:build
+          restore-keys: score-images-
+      # The ~1,230 page preview images are cached by a hash of each image's
+      # HTML (scripts/pages/og.ts), so any older cache is safe to start from.
+      # The prefix holds the runner OS and Playwright version, whose fonts and
+      # Chromium draw the pixels. A new entry is saved only when the build
+      # drew an image, and EARNRATE_OG_PRUNE drops unused ones before that.
+      - id: og-cache
+        uses: actions/cache/restore@v6
+        with:
+          path: node_modules/.cache/earnrate-og
+          key: og-images-${{ steps.playwright.outputs.image }}-${{ steps.playwright.outputs.version }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: og-images-${{ steps.playwright.outputs.image }}-${{ steps.playwright.outputs.version }}-
+      - id: build
+        run: yarn site:build
+        env:
+          EARNRATE_OG_PRUNE: '1'
+      - if: steps.build.outputs.og_redrawn != '' && steps.build.outputs.og_redrawn != '0'
+        uses: actions/cache/save@v6
+        with:
+          path: node_modules/.cache/earnrate-og
+          key: og-images-${{ steps.playwright.outputs.image }}-${{ steps.playwright.outputs.version }}-${{ github.run_id }}-${{ github.run_attempt }}
+      # Keep only the current drawing's folder, so older ones restored above
+      # aren't saved again.
+      - run: |
+          key=$(node -e "import('./scripts/score-images.ts').then(async (m) => console.log(await m.scoreImagesKey()))")
+          find node_modules/.cache/earnrate-score-images -mindepth 1 -maxdepth 1 ! -name "${key:?}" -exec rm -rf {} +
       - run: yarn remote:check
       - run: yarn monitor:check
       - run: yarn pass:check
-      - run: yarn mcpb:pack
-      - run: yarn smoke:mcpb
 
   # The published package runs on older Node than development does; check it
-  # installs and runs on the oldest Node users are likely to have.
+  # installs and runs on the development Node and on the oldest Node users
+  # are likely to have.
   package-on-node-22:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -93,6 +129,8 @@ jobs:
           cache: yarn
       - run: yarn install --frozen-lockfile
       - run: yarn mcpb:pack
+      - run: yarn smoke:pack
+      - run: yarn smoke:mcpb
       - uses: actions/setup-node@v7
         with:
           node-version: 22
@@ -105,7 +143,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, windows-latest]
+        # macos-15 (Apple silicon), not macos-latest (macos-26-arm64), whose
+        # pool often had no runner free.
+        os: [macos-15, windows-latest]
     runs-on: ${{ matrix.os }}
     # The check takes about a minute. This limit doesn't count the wait for a
     # runner: when GitHub has no Mac free it gives up on its own after about 15

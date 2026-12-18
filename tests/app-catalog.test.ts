@@ -44,6 +44,8 @@ describe("the iPhone app's card data download", () => {
       taxPayments,
       billPrices,
       countryCurrencies,
+      ports,
+      costcoTravel,
       ...rest
     } = await loadCatalog()
     expect(parsed.catalog).toEqual(rest)
@@ -56,6 +58,8 @@ describe("the iPhone app's card data download", () => {
     expect(countryCurrencies?.currencies.EC).toBe('USD')
     expect(countryCurrencies?.currencies).not.toHaveProperty('HT')
     expect(countryCurrencies?.currencies).not.toHaveProperty('IO')
+    expect(ports?.length).toBeGreaterThan(0)
+    expect(costcoTravel?.merchant).toBe('costco-travel')
   })
 
   test("leaves out data/perks.yaml, whose fields an installed app's schemas don't know", () => {
@@ -85,6 +89,12 @@ describe("the iPhone app's card data download", () => {
   test('leaves out data/bill-prices.yaml the same way', () => {
     expect(Object.keys(file.data)).not.toContain('billPrices')
     expect(JSON.stringify(file.data)).not.toMatch(/"prices"/)
+  })
+
+  test('leaves out data/ports.yaml and data/costco-travel.yaml the same way', () => {
+    expect(Object.keys(file.data)).not.toContain('ports')
+    expect(Object.keys(file.data)).not.toContain('costcoTravel')
+    expect(JSON.stringify(file.data)).not.toMatch(/"cococay"|"shop_card_days"/)
   })
 
   test("leaves out welcome offer end-date changes, which installed apps' engines word as an offer change", async () => {

@@ -9,7 +9,11 @@ import { periodAmount } from '../../src/engine/credits.ts'
 import { creditWhere } from '../../src/engine/rule-text.ts'
 import { activationText } from '../../src/engine/text.ts'
 import { milestonePays, milestoneWhat } from '../../src/engine/milestones.ts'
-import { offerTerms, OFFERS_MAY_DIFFER } from '../../src/engine/offers.ts'
+import {
+  offerTerms,
+  OFFERS_MAY_DIFFER,
+  withOfferDays,
+} from '../../src/engine/offers.ts'
 import {
   addDays,
   currentPeriodEnd,
@@ -778,7 +782,7 @@ function endingSection(v: View): string {
     if (items.offer && o?.valid_to)
       lines.push(
         tapRow(
-          `<strong>Public welcome offer:</strong> ${esc(offerTerms(o, currencyName(ctx.catalog, card.currency)))}, through ${esc(shortDate(o.valid_to))}.`,
+          `<strong>Public welcome offer:</strong> ${esc(offerTerms(withOfferDays(ctx.catalog, card.id, o), currencyName(ctx.catalog, card.currency)))}, through ${esc(shortDate(o.valid_to))}.`,
           `<p class="muted">${esc(OFFERS_MAY_DIFFER)}</p>${noteHtml(o.note)}${once(firstQuote(ctx, card, 'welcome_offer'))}`,
         ),
       )

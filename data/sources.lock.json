@@ -49,13 +49,13 @@
       ]
     },
     "https://www.americanexpress.com/us/content/rewards-info/retail.html": {
-      "checked": "2026-12-14",
+      "checked": "2026-12-17",
       "lines": [
         "df29fd27d91d1ea7"
       ]
     },
     "https://www.americanexpress.com/us/credit-cards/card/blue-cash-preferred/": {
-      "checked": "2026-12-14",
+      "checked": "2026-12-17",
       "lines": [
         "06f0ff4aa405d916",
         "1ba4e0ef0ccc7c50",
@@ -69,7 +69,7 @@
       ]
     },
     "https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/blue-cash-preferred-credit-card/25330-10-0": {
-      "checked": "2026-12-14",
+      "checked": "2026-12-17",
       "lines": [
         "0232396b0a8716b1",
         "49179b7362a6540b",
@@ -236,7 +236,7 @@
       ]
     },
     "https://www.americanexpress.com/us/credit-cards/card/gold-card/": {
-      "checked": "2026-12-14",
+      "checked": "2026-12-17",
       "lines": [
         "31ba20d70d984bc1",
         "61db2ce75727ce33",
@@ -245,7 +245,7 @@
       ]
     },
     "https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/gold-card/25330-10-0": {
-      "checked": "2026-12-14",
+      "checked": "2026-12-17",
       "lines": [
         "0232396b0a8716b1",
         "3e0d74aebc3b1eb1",
@@ -340,7 +340,7 @@
       ]
     },
     "https://www.americanexpress.com/us/credit-cards/card/marriott-bonvoy-bevy/": {
-      "checked": "2026-12-11",
+      "checked": "2026-12-17",
       "lines": [
         "2e13c510d03ff34e",
         "5b7daa94d59f5a9c",
@@ -355,7 +355,7 @@
       ]
     },
     "https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/marriott-bonvoy-bevy-card/25330-10-0": {
-      "checked": "2026-12-11",
+      "checked": "2026-12-17",
       "lines": [
         "0232396b0a8716b1",
         "4db3311144b50bb6",
@@ -790,7 +790,7 @@
       ]
     },
     "https://www.capitalone.com/credit-cards/savor/": {
-      "checked": "2026-12-11",
+      "checked": "2026-12-17",
       "lines": [
         "02ec1ed2620f44d7",
         "0a53af1deb629045",
@@ -2460,7 +2460,7 @@
       ]
     },
     "https://disclosures.capitalone.com/disclosure.43007.en-US.html": {
-      "checked": "2026-12-11",
+      "checked": "2026-12-17",
       "lines": [
         "486ed9f7ec8d05e7",
         "5197cc77ba31965b",
@@ -3185,6 +3185,47 @@
         "749128751b4a132b",
         "c83be071e8db28c0"
       ]
+    },
+    "https://www.trade.gov/country-commercial-guides/bahamas-business-travel": {
+      "checked": "2026-12-17",
+      "lines": []
+    },
+    "https://www.trade.gov/country-commercial-guides/barbados-business-travel": {
+      "checked": "2026-12-17",
+      "lines": []
+    },
+    "https://www.trade.gov/country-commercial-guides/belize-business-travel": {
+      "checked": "2026-12-17",
+      "lines": []
+    },
+    "https://www.trade.gov/country-commercial-guides/jamaica-business-travel": {
+      "checked": "2026-12-17",
+      "lines": []
+    },
+    "https://www.costco.com/executive-rewards.html": {
+      "checked": "2026-12-17",
+      "lines": [
+        "0c8864e1cfe55f1c",
+        "37ccaed0a3448c0d",
+        "686e16ca60ce9322",
+        "69baf4fd84533745",
+        "70f2d64905dee190",
+        "bd486063fe495dde",
+        "c3a6d0b867081ce8",
+        "d60ebf01dcdf85ff",
+        "f42e41a4d0e0432a"
+      ]
+    },
+    "https://www.costcotravel.com/info/terms-and-conditions": {
+      "checked": "2026-12-17",
+      "lines": [
+        "8477cffebd5d810c",
+        "f496254fff210d7d"
+      ]
+    },
+    "https://www.royalcaribbean.com/faq/questions/how-do-i-pay-for-things-on-perfect-day-at-cococay": {
+      "checked": "2026-12-17",
+      "lines": []
     }
   }
 }

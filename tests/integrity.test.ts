@@ -2,8 +2,10 @@ import { describe, expect, test } from 'vitest'
 import { parse } from 'yaml'
 import { catalogProblems, walletProblems } from '../src/data/integrity.ts'
 import { loadCatalog } from '../src/data/load.ts'
+import { plainRuleNote } from '../src/engine/plain-notes.ts'
 import { CardSchema } from '../src/schema/card.ts'
 import type { Catalog } from '../src/schema/catalog.ts'
+import { noteHash } from '../src/schema/checks.ts'
 import { CategoriesFileSchema } from '../src/schema/category.ts'
 import { CurrenciesFileSchema } from '../src/schema/currency.ts'
 import { MerchantsFileSchema } from '../src/schema/merchant.ts'
@@ -593,6 +595,146 @@ test.each([
     quote,
   })
   expect(catalogProblems(catalog)).toEqual([])
+})
+
+test('an online-only credit needs a quote that says it is bought online', async () => {
+  const catalog = await loadCatalog()
+  const credit = catalog.perks?.online_only_credits?.find(
+    (o) => o.card === 'citi-aadvantage-executive' && o.credit === 'avis-budget',
+  )
+  if (!credit?.evidence[0]) throw new Error('Missing the Avis credit')
+  expect(catalogProblems(catalog)).toEqual([])
+  credit.evidence = [
+    { ...credit.evidence[0], quote: 'Earn up to $120 in statement credits' },
+  ]
+  expect(catalogProblems(catalog)).toContain(
+    "perks online_only_credits citi-aadvantage-executive avis-budget: no quote says it's bought online",
+  )
+})
+
+test.each([
+  'Prepaid car rentals are eligible when booked online or by phone',
+  'Eligible rentals booked online or at the counter',
+  'Earn statement credits on rentals booked in person or online',
+  'Rentals are also available online',
+])(
+  'an online-only credit refuses a quote that leaves another way to book: %s',
+  async (quote) => {
+    const catalog = await loadCatalog()
+    const credit = catalog.perks?.online_only_credits?.find(
+      (o) =>
+        o.card === 'citi-aadvantage-executive' && o.credit === 'avis-budget',
+    )
+    if (!credit?.evidence[0]) throw new Error('Missing the Avis credit')
+    credit.evidence = [{ ...credit.evidence[0], quote }]
+    expect(catalogProblems(catalog)).toContain(
+      "perks online_only_credits citi-aadvantage-executive avis-budget: no quote says it's bought online",
+    )
+  },
+)
+
+test('plain_rule_notes lists exactly the approved rules', async () => {
+  const catalog = await loadCatalog()
+  const listed = (catalog.perks?.plain_rule_notes ?? [])
+    .map((n) => `${n.card} ${n.rule}`)
+    .sort()
+  expect(listed).toEqual([
+    'amex-blue-business-plus everyday-purchases',
+    'amex-blue-cash-everyday us-gas',
+    'amex-blue-cash-everyday us-supermarkets',
+    'amex-blue-cash-preferred transit',
+    'amex-blue-cash-preferred us-gas',
+    'amex-blue-cash-preferred us-supermarkets',
+    'amex-delta-skymiles-gold us-supermarkets',
+    'amex-delta-skymiles-platinum us-supermarkets',
+    'amex-gold us-supermarkets',
+    'amex-hilton-honors-aspire us-restaurants',
+    'amex-hilton-honors-surpass us-restaurants',
+    'bank-of-america-atmos-rewards-business dining',
+    'bilt-obsidian dining',
+    'capital-one-savor dining',
+    'chase-freedom-unlimited dining',
+    'chase-ihg-one-rewards-premier-select travel-and-dining',
+    'chase-prime-visa local-transit',
+    'chase-prime-visa restaurants',
+    'chase-sapphire-preferred dining',
+    'chase-sapphire-preferred streaming',
+    'chase-sapphire-preferred transit-as-travel',
+    'chase-sapphire-reserve dining',
+    'chase-united-business dining',
+    'chase-united-club dining',
+    'chase-united-explorer dining',
+    'chase-united-quest dining',
+    'chase-united-quest streaming',
+    'citi-aadvantage-globe restaurants',
+    'citi-aadvantage-platinum-select restaurants',
+    'citi-costco-anywhere-visa restaurants',
+    'citi-costco-anywhere-visa-business restaurants',
+    'citi-strata restaurants',
+    'citi-strata-premier restaurants',
+    'navy-federal-more-rewards-amex restaurants-food-delivery',
+    'sams-club-mastercard dining',
+    'usaa-eagle-adapt dining',
+    'usbank-altitude-go dining',
+    'venmo-credit-card dining-nightlife',
+    'verizon-visa-card restaurants',
+    'wells-fargo-autograph-journey restaurants',
+  ])
+})
+
+test('a plain rule note names a card and a rule with a note, once each', async () => {
+  const catalog = await loadCatalog()
+  const notes = catalog.perks?.plain_rule_notes
+  const first = notes?.[0]
+  if (!notes || !first) throw new Error('Missing plain_rule_notes')
+  expect(catalogProblems(catalog)).toEqual([])
+  const plain = catalog.cards
+    .flatMap((c) => c.rules.map((r) => ({ card: c.id, rule: r })))
+    .find((x) => !x.rule.note)
+  if (!plain) throw new Error('No rule without a note')
+  const note_hash = first.note_hash
+  notes.push(
+    { ...first },
+    { card: 'no-such-card', rule: 'dining', note_hash },
+    { card: first.card, rule: 'no-such-rule', note_hash },
+    { card: plain.card, rule: plain.rule.id, note_hash },
+  )
+  expect(catalogProblems(catalog)).toEqual(
+    expect.arrayContaining([
+      `perks plain_rule_notes ${first.card} ${first.rule}: listed twice`,
+      "perks plain_rule_notes no-such-card dining: unknown card 'no-such-card'",
+      `perks plain_rule_notes ${first.card} no-such-rule: ${first.card} has no rule 'no-such-rule'`,
+      `perks plain_rule_notes ${plain.card} ${plain.rule.id}: the rule has no note`,
+    ]),
+  )
+})
+
+test('a listed rule whose note changed fails integrity and is no longer plain', async () => {
+  const catalog = await loadCatalog()
+  const first = catalog.perks?.plain_rule_notes?.[0]
+  if (!first) throw new Error('Missing plain_rule_notes')
+  const rule = catalog.cards
+    .find((c) => c.id === first.card)
+    ?.rules.find((r) => r.id === first.rule)
+  if (!rule?.note) throw new Error(`Missing ${first.card} ${first.rule}`)
+  expect(plainRuleNote(catalog, first.card, rule)).toBe(true)
+  rule.note = `${rule.note} Only with Apple Pay.`
+  expect(plainRuleNote(catalog, first.card, rule)).toBe(false)
+  expect(catalogProblems(catalog)).toContain(
+    `perks plain_rule_notes ${first.card} ${first.rule}: the note changed since it was approved; re-review it, and only if it's still plain set note_hash to ${noteHash(rule.note)}`,
+  )
+})
+
+test('a rule note off plain_rule_notes is not plain', async () => {
+  const catalog = await loadCatalog()
+  const listed = new Set(
+    (catalog.perks?.plain_rule_notes ?? []).map((n) => `${n.card} ${n.rule}`),
+  )
+  const off = catalog.cards
+    .flatMap((c) => c.rules.map((rule) => ({ card: c.id, rule })))
+    .find((x) => x.rule.note && !listed.has(`${x.card} ${x.rule.id}`))
+  if (!off) throw new Error('No unlisted rule with a note')
+  expect(plainRuleNote(catalog, off.card, off.rule)).toBe(false)
 })
 
 test('a membership paid for after its trial is marked for every credit whose quotes say so, and only those', async () => {

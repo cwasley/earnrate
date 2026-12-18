@@ -123,6 +123,9 @@ evidence:
     url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/gold-card/25330-10-0#offer-terms
     quote: 'purchases at bars, nightclubs, cafeterias, caterers, theatre clubs, breweries, bakeries, and meeting venues'
   - rule: restaurants
+    url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/gold-card/25330-10-0#offer-terms
+    quote: 'a restaurant located within another establishment (e.g., a restaurant inside a hotel, casino, or event venue)'
+  - rule: restaurants
     url: https://www.americanexpress.com/us/content/rewards-info/retail.html
     quote: 'fast food restaurants are included in the global restaurants rewards category'
   - rule: us-supermarkets
