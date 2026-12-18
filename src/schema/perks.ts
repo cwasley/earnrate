@@ -284,6 +284,46 @@ export const UsOnlyCreditSchema = z.strictObject({
   evidence: z.array(Evidence).min(1),
 })
 
+// A card's matched credit that pays only on purchases made online (a
+// rental prepaid on the company's own site): a purchase in person never
+// gets it. Each quote says so in the issuer's words.
+export const OnlineOnlyCreditSchema = UsOnlyCreditSchema
+
+// A card rule whose note says only which places count, or a caveat true of
+// every card (a restaurant inside a hotel codes as the hotel), not
+// something the shopper must do: a pick under it needn't wait for the
+// phone's answer. `note_hash` is `noteHash` (src/schema/checks.ts) of the
+// note that was reviewed: the iPhone app bundles this list but downloads
+// card rules, so a note changed since doesn't count as plain.
+export const PlainRuleNoteSchema = z.strictObject({
+  card: KebabId,
+  rule: KebabId,
+  note_hash: z.string().regex(/^[0-9a-f]{16}$/),
+})
+
+// A welcome offer whose issuer states its window in days ("within the
+// first 90 days"): its deadline counts those days from opening and its
+// terms say them, while the card's `months` stays the window everywhere
+// else. Each quote is one of the card's own welcome_offer quotes.
+// `offer` is the welcome offer the days belong to: the app keeps this file
+// from its bundle but downloads offers, so a different offer ignores them.
+export const OfferDaysSchema = z.strictObject({
+  card: KebabId,
+  days: z.number().int().positive(),
+  offer: z
+    .strictObject({
+      points: z.number().positive().optional(),
+      dollars: z.number().positive().optional(),
+      spend: z.number().nonnegative(),
+      months: z.number().int().positive(),
+    })
+    .refine(
+      (o) => (o.points === undefined) !== (o.dollars === undefined),
+      'an offer needs points or dollars, not both',
+    ),
+  evidence: z.array(Evidence).min(1),
+})
+
 export const PerksFileSchema = z.strictObject({
   checkout: z.array(CheckoutCreditSchema).default([]),
   perks: z.array(StorePerkSchema).default([]),
@@ -301,6 +341,9 @@ export const PerksFileSchema = z.strictObject({
   trip_credits: z.array(TripCreditSchema).optional(),
   brand_only: z.array(BrandOnlySchema).optional(),
   us_only_credits: z.array(UsOnlyCreditSchema).optional(),
+  online_only_credits: z.array(OnlineOnlyCreditSchema).optional(),
+  plain_rule_notes: z.array(PlainRuleNoteSchema).optional(),
+  offer_days: z.array(OfferDaysSchema).optional(),
 })
 
 export type CheckoutCredit = z.output<typeof CheckoutCreditSchema>
@@ -317,6 +360,8 @@ export type BrandPrice = BrandPrices['prices'][number]
 export type TripCredit = z.output<typeof TripCreditSchema>
 export type BrandOnly = z.output<typeof BrandOnlySchema>
 export type UsOnlyCredit = z.output<typeof UsOnlyCreditSchema>
+export type PlainRuleNote = z.output<typeof PlainRuleNoteSchema>
+export type OfferDays = z.output<typeof OfferDaysSchema>
 export type Perks = z.output<typeof PerksFileSchema>
 
 export const perkLabel = (perk: CardPerk): string =>

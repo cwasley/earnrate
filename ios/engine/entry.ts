@@ -303,6 +303,7 @@ import {
   offerOrder,
   offerShortTerms,
   offerTerms,
+  withOfferDays,
   type OfferSummary,
 } from '../../src/engine/offers.ts'
 import {
@@ -5641,7 +5642,7 @@ export function cardPage(request: {
   const offer =
     o && inEffect(o, today)
       ? {
-          terms: `${offerTerms(o, currencyName(c, card.currency))}${o.valid_to ? `, through ${shortDate(o.valid_to)}` : ''}.`,
+          terms: `${offerTerms(withOfferDays(c, card.id, o), currencyName(c, card.currency))}${o.valid_to ? `, through ${shortDate(o.valid_to)}` : ''}.`,
           asOf: offerSeenLine(card),
           again: repeatRuleText(c, card),
           note: o.note ?? null,
@@ -6242,7 +6243,7 @@ export function compareCards(request: {
     return {
       card: cardRow(card.id, held),
       terms: live
-        ? `${offerTerms(live, currencyName(c, card.currency))}${live.valid_to ? `, through ${shortDate(live.valid_to)}` : ''}.`
+        ? `${offerTerms(withOfferDays(c, card.id, live), currencyName(c, card.currency))}${live.valid_to ? `, through ${shortDate(live.valid_to)}` : ''}.`
         : "No public welcome offer on its bank's page.",
       asOf: live ? offerSeenLine(card) : null,
       firstYear:

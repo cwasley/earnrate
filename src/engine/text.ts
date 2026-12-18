@@ -39,6 +39,9 @@ export const addAnniversaryText = (what: string) =>
 export const SAVED_HISTORY_USED = 'Using your saved card history.'
 
 export const num = (n: number) => String(Number(n.toFixed(2)))
+// A value exactly as checked, or null when that takes over three decimals.
+export const exactNum = (n: number) =>
+  /^\d+(\.\d{1,3})?$/.test(String(n)) ? String(n) : null
 export const pct = (n: number) => `${num(n).replace(/^-/, '−')}%`
 // The gap between two percent rates. Never bare "points": earnrate's points
 // are rewards.
@@ -199,9 +202,23 @@ export const nearDate = (date: string, today: string) =>
 export const quarterYear = (date: string) =>
   `Q${String(Math.floor((Number(date.slice(5, 7)) - 1) / 3) + 1)} ${date.slice(0, 4)}`
 
+// Built once: toLocaleString with options builds a new formatter per call.
+let centsFormat: Intl.NumberFormat | undefined
+let upToCentsFormat: Intl.NumberFormat | undefined
+const withCents = (n: number) =>
+  (centsFormat ??= new Intl.NumberFormat('en-US', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })).format(n)
+const upToCents = (n: number) =>
+  (upToCentsFormat ??= new Intl.NumberFormat('en-US', {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 2,
+  })).format(n)
+
 // Always cents ($4.00), for what one purchase earns. A loss reads −$4.00.
 export const dollarsAndCents = (n: number) =>
-  `${n < 0 ? '−' : ''}$${Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+  `${n < 0 ? '−' : ''}$${withCents(Math.abs(n))}`
 
 // Rounded to whole dollars ($2,800), for fees, caps and yearly totals.
 export const wholeDollars = (n: number) => money(Math.round(n))
@@ -209,7 +226,7 @@ export const wholeDollars = (n: number) => money(Math.round(n))
 // Whole dollars stay whole ($2,800); anything else shows cents ($0.40). A
 // loss reads −$618.
 export const money = (n: number) =>
-  `${n < 0 ? '−' : ''}$${Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 })}`
+  `${n < 0 ? '−' : ''}$${Number.isInteger(n) ? upToCents(Math.abs(n)) : withCents(Math.abs(n))}`
 
 // "a $95 fee", "an $895 fee": the article for the amount as it's said, so
 // $11,000 takes "an" and $1,100 ("one thousand one hundred") takes "a".
