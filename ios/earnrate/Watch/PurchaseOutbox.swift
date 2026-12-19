@@ -211,7 +211,17 @@ nonisolated struct PurchaseOutbox {
         }
     }
 
-    // Full reset, or the pairing ended: every purchase on this Watch.
+    // The pairing ended: its purchases go, sent or not, since the phone
+    // refuses that pairing now.
+    func retire(_ pairing: String) throws {
+        try change { entries in
+            let before = entries.count
+            entries.removeAll { $0.pairing == pairing }
+            return ((), entries.count != before)
+        }
+    }
+
+    // Full reset: every purchase on this Watch.
     func clear() throws {
         try Self.lock.withLock {
             do {

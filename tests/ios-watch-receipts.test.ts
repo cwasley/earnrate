@@ -307,6 +307,25 @@ sender.sendOwed()
 steps += ["\\(receipts())", state()]
 WCSession.default = watch
 line("owed", steps)
+
+// A clear from the phone ends the pairing before anything else goes: its
+// unsent purchase and the retry go with it; another pairing's stay.
+receiver.ask()
+let paired = WatchPairing.shared()!.current!
+watch.activationState = .notActivated
+let third = WatchPurchase(format: 1, pairing: paired, generation: 1, event: "w3", delivery: nil, token: "tok",
+                          cardId: "chase-sapphire-preferred", instant: now, day: "2026-12-06",
+                          zone: "America/Los_Angeles", cents: 700, amount: .exact)
+steps = ["\\(receiver.queue(third))", "\\(waiting())"]
+watch.activationState = .activated
+let clear = WatchSnapshot(format: 1, pairing: paired, generation: 1, revision: 1, catalog: "",
+                          generated: now, zone: TimeZone.current.identifier, tables: nil)
+receiver.session(watch, didReceiveApplicationContext: [WatchSnapshot.key: try JSONEncoder().encode(clear)])
+await receiver.settle()
+try? await Task.sleep(for: .milliseconds(700))
+steps += ["\\(waiting())", "\\(try outbox.entries().contains { $0.event == "w3" })"]
+steps += ["\\(WatchPairing.shared()!.current == nil)", "\\(try outbox.entries().contains { $0.event == "w1" })"]
+line("cleared", steps)
 `
 
 test.skipIf(!swiftc)(
@@ -373,6 +392,7 @@ test.skipIf(!swiftc)(
         'answered|1|1|1|2|1|pending|true',
         'unanswered|true|1|0|1|0|1|0|1|pending|0',
         'owed|1|1|1|0|recorded',
+        'cleared|true|0|0|false|true|true',
       ])
     } finally {
       await rm(dir, { recursive: true, force: true })
