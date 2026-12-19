@@ -37,7 +37,7 @@ nonisolated struct WatchPurchase: Codable, Equatable {
             && (delivery.map { (1...100).contains($0.count) } ?? true)
             && (1...200).contains(token.count) && (1...200).contains(cardId.count)
             && instant >= 0 && WatchSnapshot.civilDay(day) != nil && TimeZone(identifier: zone) != nil
-            && cents > 0 && cents <= 9_007_199_254_740_991
+            && cents > 0 && Int64(cents) <= 9_007_199_254_740_991
     }
 
     var userInfo: [String: Any]? {
