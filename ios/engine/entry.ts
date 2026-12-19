@@ -7887,6 +7887,8 @@ export type TripCruiseView = {
   port: {
     title: string
     flags: string
+    // Nights on land where it sails from: "And in Italy before you sail."
+    stay: string | null
     groups: {
       id: string
       title: string | null // "Canada", "U.S. ports"; null when one
@@ -7956,6 +7958,11 @@ export type TripSheet = {
     ports: string
     portsNote: string
     leave: string
+    // Nights on land where it sails from, a tap row each: None, 1, 2, 3, 4+.
+    nightsFirst: string
+    nightsAfter: string
+    nightsNone: string
+    nightsMore: string
     lines: { id: string; name: string }[]
     fromCommon: TripCountryView[]
     portCommon: TripCountryView[]
@@ -8015,6 +8022,8 @@ const TRIP = {
   secondary: 'Secondary',
 } as const
 
+const nightsText = (n: number) => (n === 1 ? '1 night' : `${String(n)} nights`)
+
 const CRUISE = {
   cruise: 'Cruise',
   bookTitle: 'Book the cruise',
@@ -8044,6 +8053,21 @@ const CRUISE = {
   modeMixed: (places: string) =>
     `Comes on by itself when your phone is in ${places}.`,
   modeOn: (day: string) => `On for the cruise, through ${day}.`,
+  modeTrip: (when: string) => `Comes on by itself for the trip, ${when}.`,
+  modeOnTrip: (day: string) => `On for the trip, through ${day}.`,
+  nights: nightsText,
+  stay: (before: number, after: number, place: string) =>
+    before > 0 && after > 0
+      ? `${nightsText(before)} in ${place} first, ${String(after)} after`
+      : before > 0
+        ? `${nightsText(before)} in ${place} first`
+        : `${nightsText(after)} in ${place} after`,
+  portStay: (before: number, after: number, place: string) =>
+    before > 0 && after > 0
+      ? `And in ${place} before and after the cruise.`
+      : before > 0
+        ? `And in ${place} before you sail.`
+        : `And in ${place} after the cruise.`,
   sheet: {
     label: 'Cruise',
     line: "Adds the ship's bill and the ports",
@@ -8054,6 +8078,10 @@ const CRUISE = {
     ports: 'Port stops',
     portsNote: 'Tap each country',
     leave: 'Sails',
+    nightsFirst: 'Nights there first',
+    nightsAfter: 'Nights there after',
+    nightsNone: 'None',
+    nightsMore: '4+',
   },
 } as const
 
@@ -8416,11 +8444,19 @@ function tripCruise(
     dates: { from: trip.from, to: trip.to },
     place:
       awayPlace === null ? null : { name: awayPlace.name, the: awayPlace.the },
+    stay: { before: cruise.before, after: cruise.after },
     today,
     nameOf: (id) => narrowName(c, id),
   })
   const lineName = p.line?.name ?? null
   const now = trip.from <= today && today <= trip.to
+  const stay = p.stay
+  // On land where it sails from, before it sails or after it's back.
+  const ashore =
+    stay !== null &&
+    now &&
+    (today < addDays(trip.from, stay.before) ||
+      today > addDays(trip.to, -stay.after))
   const site = p.site?.pick ?? null
   const tiles: TripBookView[] = [
     ...(p.site && site
@@ -8470,42 +8506,62 @@ function tripCruise(
     }
   })
   const state = tripState(p.plan, held, [])
-  const getting = state.tiles.filter(
-    (b) => b.key === 'travel.flights' || b.key === 'travel.hotels',
-  )
-  const sections: CruiseSectionId[] = [
-    'cruise',
-    'onboard',
-    'port',
-    'excursions',
-    'book',
-    'coverage',
-    'credits',
-  ]
-  const during: CruiseSectionId[] = [
-    'onboard',
-    'port',
-    'excursions',
-    'coverage',
-    'credits',
-    'cruise',
-    'book',
-  ]
+  const getting = state.tiles
+    .filter((b) => b.key === 'travel.flights' || b.key === 'travel.hotels')
+    .map((b) =>
+      b.key === 'travel.hotels' && stay !== null
+        ? {
+            ...b,
+            label: `${b.label} · ${nightsText(stay.before + stay.after)}`,
+          }
+        : b,
+    )
+  // With nights on land, the flight and the hotel come first.
+  const sections: CruiseSectionId[] =
+    stay === null
+      ? [
+          'cruise',
+          'onboard',
+          'port',
+          'excursions',
+          'book',
+          'coverage',
+          'credits',
+        ]
+      : [
+          'book',
+          'cruise',
+          'onboard',
+          'port',
+          'excursions',
+          'coverage',
+          'credits',
+        ]
+  const during: CruiseSectionId[] = ashore
+    ? ['port', 'onboard', 'excursions', 'coverage', 'credits', 'cruise', 'book']
+    : ['onboard', 'port', 'excursions', 'coverage', 'credits', 'cruise', 'book']
   const awayWords = p.inPort.filter((g) => !g.home).flatMap((g) => g.countries)
   return {
     line: lineName ?? CRUISE.cruise,
     flags: flagsOf(p.places),
     places: placesText(p.places),
-    when: tripWhen(trip.from, trip.to, today),
+    when:
+      stay === null
+        ? tripWhen(trip.from, trip.to, today)
+        : `${tripWhen(trip.from, trip.to, today)} · ${CRUISE.stay(stay.before, stay.after, stay.place)}`,
     modeAuto: now
       ? null
       : p.mixed
         ? CRUISE.modeMixed(placesText(awayWords))
         : p.abroad
-          ? CRUISE.modeAuto(tripWhen(trip.from, trip.to, today))
+          ? (stay === null ? CRUISE.modeAuto : CRUISE.modeTrip)(
+              tripWhen(trip.from, trip.to, today),
+            )
           : null,
     modeOn:
-      now && p.abroad && !p.mixed ? CRUISE.modeOn(monthDay(trip.to)) : null,
+      now && p.abroad && !p.mixed
+        ? (stay === null ? CRUISE.modeOn : CRUISE.modeOnTrip)(monthDay(trip.to))
+        : null,
     order: [
       ...(now ? during : sections),
       ...(every ? (['addCards'] as const) : []),
@@ -8543,6 +8599,10 @@ function tripCruise(
     port: {
       title: CRUISE.portTitle,
       flags: p.inPort.length === 1 ? flagsOf(p.inPort[0]?.countries ?? []) : '',
+      stay:
+        stay === null
+          ? null
+          : CRUISE.portStay(stay.before, stay.after, stay.place),
       groups,
     },
     excursions: {
@@ -8593,11 +8653,25 @@ export type TripInput = {
   to: string // YYYY-MM-DD, the day it's back
   remind: boolean
   // A cruise: its line (a merchant id, or null for another), where it sails
-  // from and the countries it stops in.
-  cruise?: { line: string | null; from: string; ports: string[] } | null
+  // from and the countries it stops in, and from 1.8 the nights on land
+  // there before and after it (a trip saved without them has none).
+  cruise?: {
+    line: string | null
+    from: string
+    ports: string[]
+    nightsBefore?: number
+    nightsAfter?: number
+  } | null
 }
 
-type SavedCruise = { line: string | null; from: Country; ports: Country[] }
+type SavedCruise = {
+  line: string | null
+  from: Country
+  ports: Country[]
+  // Nights on land where it sails from; 0 when it sails from the U.S.
+  before: number
+  after: number
+}
 
 type SavedTrip = {
   country: Country
@@ -8638,7 +8712,23 @@ function savedCruise(c: Catalog, raw: unknown): SavedCruise | null {
     typeof t.line === 'string' && cruiseLines(c).some((l) => l.id === t.line)
       ? t.line
       : null
-  return { line, from, ports: unique }
+  const nights = (n: unknown) =>
+    typeof n === 'number' && Number.isInteger(n) && n > 0 ? n : 0
+  const away = from.code !== US_TRIP.code
+  return {
+    line,
+    from,
+    ports: unique,
+    before: away ? nights(t.nightsBefore) : 0,
+    after: away ? nights(t.nightsAfter) : 0,
+  }
+}
+
+// Nights on land that leave the cruise no night of its own read as none.
+function fitStay(cruise: SavedCruise, from: string, to: string): SavedCruise {
+  return cruise.before + cruise.after < daysBetween(from, to)
+    ? cruise
+    : { ...cruise, before: 0, after: 0 }
 }
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/
@@ -8671,7 +8761,8 @@ export function savedTrip(raw: unknown, today: string): SavedTrip | null {
     t.to < today
   )
     return null
-  const cruise = catalog === null ? null : savedCruise(catalog, t.cruise)
+  const read = catalog === null ? null : savedCruise(catalog, t.cruise)
+  const cruise = read === null ? null : fitStay(read, t.from, t.to)
   // A U.S. territory is a place only a cruise stops in.
   const country =
     tripCountry(t.country) ??
@@ -8798,20 +8889,34 @@ function cruiseWords(
   cruise: SavedCruise,
   today: string,
 ): TripReminder | null {
+  const away = cruise.from.code === US_TRIP.code ? null : cruise.from
   const plan = cruisePlan(c, {
     wallet,
     line: cruise.line,
     from: cruise.from.code,
     ports: cruise.ports.map((p) => p.code),
     dates: { from: trip.from, to: trip.to },
+    place: away === null ? null : { name: away.name, the: away.the },
+    stay: { before: cruise.before, after: cruise.after },
     today,
     nameOf: (id) => narrowName(c, id),
   })
   const full = cruiseReminder(plan)
-  // A line's name too long for the title says it's the cruise instead.
-  return full !== null && full.title.length > REMINDER_TITLE_ROOM
-    ? cruiseReminder(plan, CRUISE_TEXT.cruiseTomorrow)
-    : full
+  if (full === null || full.title.length <= REMINDER_TITLE_ROOM) return full
+  // A name too long for the title: the place's shorter name, or the cruise.
+  const short = away === null ? null : shortPlace(away)
+  const placed =
+    plan.stay !== null && plan.stay.before > 0 && short !== null
+      ? CRUISE_TEXT.placeTomorrow(tripPlaceWords(short))
+      : null
+  return cruiseReminder(
+    plan,
+    placed !== null && placed.length <= REMINDER_TITLE_ROOM
+      ? placed
+      : plan.stay !== null && plan.stay.before > 0
+        ? CRUISE_TEXT.tripTomorrow
+        : CRUISE_TEXT.cruiseTomorrow,
+  )
 }
 
 function tripWords(

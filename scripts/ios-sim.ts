@@ -393,6 +393,19 @@ export const SCREENS: Screen[] = [
     wait: 8,
     args: cruiseArgs('IT', -2, 5, 'msc-cruises/IT/ES+FR'),
   },
+  ...(
+    [
+      ['trip-cruise-mixed', 'travel', 10, 20],
+      ['trip-cruise-mixed-dates', 'travel:dates', 10, 20],
+      ['trip-cruise-mixed-there', 'travel', -1, 9],
+    ] as const
+  ).map(([name, open, from, to]) => ({
+    name,
+    open,
+    wallet: 'trip' as const,
+    wait: 8,
+    args: cruiseArgs('IT', from, to, 'msc-cruises/IT/ES+FR/3'),
+  })),
   {
     name: 'trip-cruise-none',
     open: 'travel',

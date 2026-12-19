@@ -201,6 +201,13 @@ private struct CruisePortSections: View {
                 VStack(alignment: .leading, spacing: 6) {
                     if i == 0 {
                         TitleWithNote(title: port.title, note: port.flags.isEmpty ? nil : port.flags)
+                        if let stay = port.stay {
+                            Text(stay)
+                                .font(.footnote)
+                                .foregroundStyle(Color.inkSecondary)
+                                .textCase(nil)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
                     }
                     if let title = group.title {
                         GroupLine(flags: group.flags, title: title, note: group.note)

@@ -213,6 +213,35 @@ test('the morning before: the onboard card, port, backup and currency', () => {
   )
 })
 
+test('nights on land where it sails from: the stay, and the morning before says the place', () => {
+  const rome = (stay: { before: number; after: number }, from = 'IT') =>
+    cruisePlan(catalog, {
+      wallet,
+      line: 'msc-cruises',
+      from,
+      ports: ['ES', 'FR'],
+      dates: { from: '2027-03-01', to: '2027-03-11' },
+      stay,
+      today,
+    })
+  const first = rome({ before: 3, after: 0 })
+  expect(first.stay).toEqual({
+    country: 'IT',
+    place: 'Italy',
+    before: 3,
+    after: 0,
+  })
+  expect(cruiseReminder(first)).toMatchObject({
+    title: 'Italy tomorrow',
+    body: expect.stringContaining('use it in Italy and in port.') as string,
+  })
+  const after = cruiseReminder(rome({ before: 0, after: 2 }))
+  expect(after?.title).toBe('MSC Cruises tomorrow')
+  expect(after?.body).toContain('in Italy and in port.')
+  expect(rome({ before: 0, after: 0 }).stay).toBeNull()
+  expect(rome({ before: 3, after: 0 }, 'US').stay).toBeNull()
+})
+
 test('a cruise needs a port', () => {
   expect(() =>
     cruisePlan(catalog, { wallet, line: null, from: 'US', ports: [], today }),

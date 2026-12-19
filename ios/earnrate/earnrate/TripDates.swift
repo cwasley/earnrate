@@ -21,6 +21,10 @@ struct SavedTrip: Codable, Equatable {
         var line: String?
         var from: String
         var ports: [String]
+        // Nights on land where it sails from, before and after; a cruise
+        // saved before 1.8 decodes with none.
+        var nightsBefore: Int?
+        var nightsAfter: Int?
 
         var places: [String] {
             var seen: [String] = []
@@ -34,7 +38,12 @@ struct SavedTrip: Codable, Equatable {
         // phone is, not the cruise's days.
         var mixed: Bool { places.contains("US") && places.contains { $0 != "US" } }
 
-        var fields: [String: Any] { ["line": line ?? NSNull(), "from": from, "ports": ports] }
+        var fields: [String: Any] {
+            var fields: [String: Any] = ["line": line ?? NSNull(), "from": from, "ports": ports]
+            if let nightsBefore, nightsBefore > 0 { fields["nightsBefore"] = nightsBefore }
+            if let nightsAfter, nightsAfter > 0 { fields["nightsAfter"] = nightsAfter }
+            return fields
+        }
     }
 
     var abroad: Bool { country != "US" && cruise?.mixed != true }
@@ -49,7 +58,7 @@ struct SavedTrip: Codable, Equatable {
 
     // What the trip page is worked out from.
     var cacheKey: String {
-        let cruise = cruise.map { "\($0.line ?? "") \($0.from) \($0.ports.joined(separator: ","))" } ?? ""
+        let cruise = cruise.map { "\($0.line ?? "") \($0.from) \($0.ports.joined(separator: ",")) \($0.nightsBefore ?? 0) \($0.nightsAfter ?? 0)" } ?? ""
         return "\(country) \(from) \(to) \(remind) \(cruise)"
     }
 
@@ -101,14 +110,18 @@ struct SavedTrip: Codable, Equatable {
     #if DEBUG
     // `-EarnrateTrip JP:2027-03-12:2027-03-22` (`:remind` to add the
     // reminder, `:cruise=royal-caribbean/US/BS+MX` for a cruise, `-` as the
-    // line for another): that trip for this launch only, for screenshots.
+    // line for another, `/3/2` after the ports for nights on land before and
+    // after): that trip for this launch only, for screenshots.
     func pretend(_ spec: String) {
         let parts = spec.split(separator: ":").map(String.init)
         guard parts.count >= 3 else { return }
         let cruise = parts.first { $0.hasPrefix("cruise=") }.flatMap { part -> SavedTrip.Cruise? in
             let bits = part.dropFirst("cruise=".count).split(separator: "/").map(String.init)
-            guard bits.count == 3 else { return nil }
-            return SavedTrip.Cruise(line: bits[0] == "-" ? nil : bits[0], from: bits[1], ports: bits[2].split(separator: "+").map(String.init))
+            guard bits.count >= 3 else { return nil }
+            return SavedTrip.Cruise(
+                line: bits[0] == "-" ? nil : bits[0], from: bits[1], ports: bits[2].split(separator: "+").map(String.init),
+                nightsBefore: bits.count > 3 ? Int(bits[3]) : nil, nightsAfter: bits.count > 4 ? Int(bits[4]) : nil
+            )
         }
         trip = SavedTrip(country: parts[0], from: parts[1], to: parts[2], remind: parts.contains("remind"), cruise: cruise)
     }
@@ -190,6 +203,9 @@ struct TripDatesSheet: View {
     @State private var lineSet: Bool
     @State private var sails: String
     @State private var ports: [String]
+    // Nights on land where it sails from, only when that's abroad.
+    @State private var before: Int
+    @State private var after: Int
     @State private var allFrom = false
     @State private var allPorts = false
     @State private var pickingLine = false
@@ -213,6 +229,8 @@ struct TripDatesSheet: View {
             _lineSet = State(initialValue: saved.cruise != nil)
             _sails = State(initialValue: saved.cruise?.from ?? "US")
             _ports = State(initialValue: saved.cruise?.ports ?? [])
+            _before = State(initialValue: saved.cruise?.nightsBefore ?? 0)
+            _after = State(initialValue: saved.cruise?.nightsAfter ?? 0)
         } else {
             let leave = Calendar.current.date(byAdding: .day, value: 1, to: today) ?? today
             _country = State(initialValue: start)
@@ -224,6 +242,8 @@ struct TripDatesSheet: View {
             _lineSet = State(initialValue: false)
             _sails = State(initialValue: "US")
             _ports = State(initialValue: [])
+            _before = State(initialValue: 0)
+            _after = State(initialValue: 0)
         }
     }
 
@@ -284,6 +304,11 @@ struct TripDatesSheet: View {
                         Text(sheet.cruise.from)
                     }
 
+                    if sails != "US" {
+                        nightsSection(sheet.cruise.nightsFirst, $before, other: after)
+                        nightsSection(sheet.cruise.nightsAfter, $after, other: before)
+                    }
+
                     Section {
                         FlowLayout(spacing: 8) {
                             ForEach(portChips) { c in
@@ -315,7 +340,8 @@ struct TripDatesSheet: View {
                 }
 
                 Section {
-                    dateRow(cruise ? sheet.cruise.leave : sheet.leave, $leave, from: earliest, row: 0)
+                    // Flying out first, the trip starts when you fly.
+                    dateRow(cruise && !(sails != "US" && before > 0) ? sheet.cruise.leave : sheet.leave, $leave, from: earliest, row: 0)
                     dateRow(sheet.back, $back, from: leave, row: 1)
                 } header: {
                     Text(sheet.when)
@@ -397,7 +423,9 @@ struct TripDatesSheet: View {
             // Back follows a Leave moved past it, so the dates are never the
             // wrong way round.
             if back < leave { back = leave }
+            fitNights()
         }
+        .onChange(of: back) { fitNights() }
         .sensoryFeedback(.selection, trigger: country)
         .sensoryFeedback(.selection, trigger: ports)
         .sensoryFeedback(.selection, trigger: sails)
@@ -406,6 +434,49 @@ struct TripDatesSheet: View {
             if model.screenshotDetail == "dates-line" { pickingLine = true }
             #endif
         }
+    }
+
+    // Nights the trip's dates have, less one night on the ship.
+    private var room: Int {
+        max(0, (Calendar.current.dateComponents([.day], from: leave, to: max(back, leave)).day ?? 0) - 1)
+    }
+
+    // Dates moved closer together take the nights on land down with them,
+    // after first.
+    private func fitNights() {
+        if before + after > room { after = max(0, room - before) }
+        if before > room { before = room }
+    }
+
+    // None, 1, 2, 3 and 4+, the tap rows the trip's other choices use; 4+
+    // adds a stepper for the exact number. A number the dates can't hold is
+    // off.
+    private func nightsSection(_ title: String, _ nights: Binding<Int>, other: Int) -> some View {
+        let most = max(0, room - other)
+        return Section {
+            FlowLayout(spacing: 8) {
+                ForEach(0..<4) { n in
+                    chip(nil, n == 0 ? sheet.cruise.nightsNone : "\(n)", picked: nights.wrappedValue == n) { nights.wrappedValue = n }
+                        .disabled(n > most)
+                        .opacity(n > most ? 0.4 : 1)
+                }
+                chip(nil, sheet.cruise.nightsMore, picked: nights.wrappedValue >= 4) { nights.wrappedValue = max(nights.wrappedValue, 4) }
+                    .disabled(most < 4)
+                    .opacity(most < 4 ? 0.4 : 1)
+            }
+            .padding(.vertical, 4)
+            if nights.wrappedValue >= 4 {
+                Stepper(value: nights, in: 4...max(4, most)) {
+                    Text("\(nights.wrappedValue)")
+                        .monospacedDigit()
+                }
+                .accessibilityLabel(title)
+                .accessibilityValue("\(nights.wrappedValue)")
+            }
+        } header: {
+            Text(title)
+        }
+        .sensoryFeedback(.selection, trigger: nights.wrappedValue)
     }
 
     private var lineName: String? {
@@ -529,12 +600,17 @@ struct TripDatesSheet: View {
     }
 
     private func done() {
+        fitNights()
         let from = Day.text(leave)
         let to = Day.text(max(back, leave))
         let remind = remind && canRemind
         if cruise {
             guard !ports.isEmpty else { return }
-            let saved = SavedTrip.Cruise(line: line, from: sails, ports: ports)
+            let abroad = sails != "US"
+            let saved = SavedTrip.Cruise(
+                line: line, from: sails, ports: ports,
+                nightsBefore: abroad && before > 0 ? before : nil, nightsAfter: abroad && after > 0 ? after : nil
+            )
             let place = saved.places.first { $0 != "US" } ?? "US"
             model.setTrip(SavedTrip(country: place, from: from, to: to, remind: remind, cruise: saved))
         } else {

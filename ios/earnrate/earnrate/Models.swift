@@ -1845,6 +1845,10 @@ struct Trip: Decodable {
         let ports: String
         let portsNote: String
         let leave: String
+        let nightsFirst: String
+        let nightsAfter: String
+        let nightsNone: String
+        let nightsMore: String
         let lines: [Line]
         let fromCommon: [Country]
         let portCommon: [Country]
@@ -1911,6 +1915,7 @@ struct Trip: Decodable {
         struct Port: Decodable {
             let title: String
             let flags: String
+            let stay: String? // "And in Italy before you sail."
             let groups: [Group]
         }
 
