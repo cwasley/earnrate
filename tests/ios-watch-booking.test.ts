@@ -282,6 +282,32 @@ describe('the phone books Watch purchases through Spending’s one writer', () =
     expect(body(inbox, 'func cancel(')).toContain('entries[at].claimed != true')
   })
 
+  test('a refusal trying again wouldn’t change goes to review, and a background booking never flags a full log', async () => {
+    const booking = await source('earnrate/WatchBooking.swift')
+    const book = body(booking, 'func book(')
+    expect(book).toMatch(
+      /catch let refusal as ApplePayLog\.Refusal \{[^}]*inbox\.resolve\(entry\.event, to: \.review, reason: Self\.reason\(refusal\)\)/,
+    )
+    expect(book.slice(book.lastIndexOf('} catch {'))).toContain(
+      'try? inbox.release(entry.event)',
+    )
+    const reasons = body(booking, 'static func reason(')
+    for (const reason of ['refused', 'capacity', 'cleared'])
+      expect(reasons).toContain(`"${reason}"`)
+    const log = await source('earnrate/ApplePayLog.swift')
+    expect(body(log, 'func bookWatch(')).toContain(
+      'try await manual(id, engine: engine, showsCapacity: false)',
+    )
+    expect(body(log, 'private func manual(_ id:')).toContain(
+      'if showsCapacity { atCapacity = true }',
+    )
+    const enter = body(log, 'private func enter(')
+    expect(enter).toContain(
+      'guard let generation = draft.saved.generation else { throw Refusal.cleared }',
+    )
+    expect(enter).toMatch(/<= Double\(boundary\) \{ throw Refusal\.cleared \}/)
+  })
+
   test('a booking writes only through ApplePayLog’s manual path, and invalidates the trip’s table first', async () => {
     const booking = await source('earnrate/WatchBooking.swift')
     expect(booking).not.toMatch(

@@ -96,7 +96,14 @@ enum WatchBookingChecks {
         let now = Date.now
         let today = Day.text(now)
         let ms = Int64((now.timeIntervalSince1970 * 1000).rounded(.down))
-        _ = try await SpendStore(files: files, engine: engine, unlocked: { true }).prepare(today: today)
+        let spend = SpendStore(files: files, engine: engine, unlocked: { true })
+        _ = try await spend.prepare(today: today)
+        // Tracked spending cleared half a minute before these purchases.
+        let fresh = try spend.read()
+        var clearedLog = fresh.saved
+        clearedLog.spending?.totals["generation"] = .integer((fresh.saved.generation ?? 0) + 1)
+        clearedLog.spending?.totals["clearedAtMs"] = .integer(Int(ms - 30_000))
+        _ = try await spend.save(clearedLog, over: fresh, today: today)
 
         let request = String(decoding: try JSONSerialization.data(withJSONObject: [
             "wallet": try JSONSerialization.jsonObject(with: wallet), "today": today, "now": ms,
@@ -158,6 +165,18 @@ enum WatchBookingChecks {
         owed = await book()
         let once = try rows("exact").count
         precondition(!owed && once == 1)
+
+        // From before spending was cleared: held for the person, not tried
+        // again, and the list's full-log note left alone.
+        _ = try inbox.take(purchase("cleared", cents: 1313, at: ms - 60_000), retired: [])
+        owed = await book()
+        let clearedEntry = try inbox.entries().first { $0.event == "cleared" }
+        let clearedRows = try rows("cleared")
+        precondition(owed && clearedEntry?.state == .review && clearedEntry?.review == "cleared"
+                     && clearedEntry?.claimed == nil && clearedRows.isEmpty && !log.atCapacity,
+                     "a purchase from before a clear wasn't held for review")
+        owed = await book()
+        precondition(!owed)
 
         // A write that fails after the log: tried again, recovered, still once.
         _ = try inbox.take(purchase("retried", cents: 2222), retired: [])

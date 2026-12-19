@@ -132,6 +132,12 @@ export type WatchReview =
   | 'route' // not a purchase at a counter the phone can book
   | 'conditions' // the card's answer there has a condition the Watch can't carry
 
+// Why the phone holds a purchase for the person after the check passed or
+// apart from it (WatchBooking.swift, WatchInbox.swift): booking it was
+// refused, the purchase log is full, it's from before tracked spending was
+// cleared, or its Watch was disconnected before it was booked.
+export type WatchPhoneReview = 'refused' | 'capacity' | 'cleared' | 'retired'
+
 export type WatchPurchaseResult =
   | { outcome: 'exact'; event: string; cents: number; request: WatchBooking }
   | { outcome: 'estimate'; event: string; pending: WatchPending }

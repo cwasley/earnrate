@@ -687,7 +687,7 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
     // to book nothing. Booked once: a row already saved under `id` is the
     // answer, unchecked.
     func bookWatch(_ id: UUID, engine: Engine, check: @escaping (PurchaseCommit.Draft) async throws -> Manual) async throws -> PurchaseEntry {
-        try await manual(id, engine: engine) { draft in
+        try await manual(id, engine: engine, showsCapacity: false) { draft in
             let purchase = try await check(draft)
             guard purchase.id == id, purchase.watch != nil else { throw SpendFailure.conflict }
             try Self.checkAmount(purchase.amount)
@@ -701,7 +701,10 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
         guard cents >= 1, cents <= 9_007_199_254_740_991 else { throw Refusal.engine("Enter the amount you paid.") }
     }
 
-    private func manual(_ id: UUID, engine: Engine, purchase: @escaping (PurchaseCommit.Draft) async throws -> Manual) async throws -> PurchaseEntry {
+    // `showsCapacity`: a full log refusing this purchase says so in the list;
+    // a background booking never does.
+    private func manual(_ id: UUID, engine: Engine, showsCapacity: Bool = true,
+                        purchase: @escaping (PurchaseCommit.Draft) async throws -> Manual) async throws -> PurchaseEntry {
         let today = Day.text(clock())
         try await writer.access { _ in
             let store = SpendStore(files: writer.files, engine: engine, unlocked: writer.unlocked)
@@ -721,7 +724,7 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
                 try await enter(try await purchase(draft), draft: draft)
             }
         } catch Refusal.capacity {
-            atCapacity = true
+            if showsCapacity { atCapacity = true }
             throw Refusal.capacity
         }
         guard let entry = saved?.entries.first(where: { $0.id == id }) else { throw SpendFailure.conflict }
@@ -740,9 +743,9 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
         let id = purchase.id
         let date = purchase.date
         let amount = (purchase.amount * 100).rounded() / 100
-        guard let generation = draft.saved.generation else { throw SpendFailure.conflict }
+        guard let generation = draft.saved.generation else { throw Refusal.cleared }
         if case .integer(let boundary) = draft.saved.spending?.totals["clearedAtMs"],
-           (date.timeIntervalSince1970 * 1000).rounded(.down) <= Double(boundary) { throw SpendFailure.conflict }
+           (date.timeIntervalSince1970 * 1000).rounded(.down) <= Double(boundary) { throw Refusal.cleared }
         var row = PurchaseEntry(id: id, date: date, merchant: purchase.merchant, store: purchase.merchant, amount: amount,
                                 abroad: purchase.abroad, merchantId: purchase.merchantId, payment: purchase.payment,
                                 walletCard: "", cardId: purchase.card, kind: purchase.kind, state: .nothing,
@@ -819,7 +822,9 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
         }
     }
 
-    enum Refusal: Error { case engine(String), capacity }
+    // `cleared`: from before tracked spending was last cleared, or with none
+    // set up; trying again never books it.
+    enum Refusal: Error { case engine(String), capacity, cleared }
 
     private func replace(_ entry: PurchaseEntry, on card: String, kind: String? = nil,
                          draft: PurchaseCommit.Draft, reviewedRevision: UUID? = nil) async throws {

@@ -207,12 +207,26 @@ import Foundation
                 owed = (try? inbox.resolve(entry.event, to: .review, reason: reason)) != nil || owed
             } catch NotBooked.rejected {
                 owed = (try? inbox.resolve(entry.event, to: .rejected)) != nil || owed
+            } catch let refusal as ApplePayLog.Refusal {
+                // Trying again wouldn't book it: the person decides.
+                owed = (try? inbox.resolve(entry.event, to: .review, reason: Self.reason(refusal))) != nil || owed
             } catch {
-                // Tried again at the next unlock, activation or purchase.
+                // Locked, a failed read or write, or a booking file this app
+                // can't read: tried again at the next unlock, activation or
+                // purchase.
                 try? inbox.release(entry.event)
             }
         }
         return owed
+    }
+
+    // Review reasons the phone gives beside the engine's (`WatchPhoneReview`).
+    static func reason(_ refusal: ApplePayLog.Refusal) -> String {
+        switch refusal {
+        case .engine: "refused"
+        case .capacity: "capacity"
+        case .cleared: "cleared"
+        }
     }
 
     // Recorded once counted; a row waiting on the person (a possible match
