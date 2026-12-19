@@ -137,7 +137,8 @@ describe('a stop names one store for an action only when that’s safe', () => {
 
   test('none for a place not named exactly or known by its kind', () => {
     expect(stop([{ ...wf, exact: false }]).identity).toBeNull()
-    expect(stop([{ ...wf, exact: undefined }]).identity).toBeNull()
+    const { exact: _exact, ...unchecked } = wf
+    expect(stop([unchecked]).identity).toBeNull()
     const market = place("Rosa's Corner Market", 0, {
       kind: 'grocery.supermarket',
       nudge: arrival({
