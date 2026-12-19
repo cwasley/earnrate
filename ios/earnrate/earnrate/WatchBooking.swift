@@ -406,8 +406,8 @@ import Foundation
         var cents: Int?
         // The Watch sent its typical estimate, not an amount paid.
         var estimate = false
-        // Confirm can book it: there's a route for it, and it's not abroad
-        // or from before spending was cleared.
+        // Confirm can try to book it: there's a route for it, it's not
+        // abroad, and it's held for a reason confirming can settle.
         var countable = false
 
         var id: String { event }
@@ -452,7 +452,8 @@ import Foundation
                     event: entry.event, kind: kind, date: date, store: route?["query"] as? String,
                     cardId: route?["cardId"] as? String ?? purchase?.cardId, cents: cents,
                     estimate: purchase?.amount == .estimate,
-                    countable: route != nil && route?["abroad"] as? Bool != true && kind != .held("cleared") && cents != nil
+                    countable: route != nil && route?["abroad"] as? Bool != true && cents != nil
+                        && (kind == .estimate || Self.countable.contains(entry.review ?? (retired ? "retired" : "stale")))
                 ))
             }
             return queue.sorted { $0.date > $1.date }
@@ -460,10 +461,12 @@ import Foundation
     }
 
     // A purchase held for review, counted as the person confirms it on the
-    // phone, at its own amount or one they enter: booked from the route its
-    // row was sent with, as a purchase entered on the phone, on the day it
-    // was paid, in one transaction. Its estimate and kept route go once
-    // it's booked. Throws Spending's refusal, which leaves it for review.
+    // phone, at its own amount or one they enter: the route its row was sent
+    // with, checked again by the engine (`watchCount`) and booked as a
+    // purchase entered on the phone, on the day it was paid, in one
+    // transaction. Its estimate and kept route go once it's booked. One the
+    // checks still hold stays for review with their reason; Spending's
+    // refusal leaves it as it was.
     func count(_ event: String, cents: Int, inbox: WatchInbox, engine: Engine) async throws -> WatchReceipt? {
         guard cents > 0, let entry = try inbox.entries().first(where: { $0.event == event }),
               entry.state == .review || entry.state == .pending, let data = entry.purchase,
@@ -471,22 +474,42 @@ import Foundation
         let id = Self.entryID(pairing: entry.pairing, event: event)
         let row: PurchaseEntry
         do {
-            row = try await log().bookWatch(id, engine: engine) { _ in
+            row = try await log().bookWatch(id, engine: engine) { draft in
                 guard let route = Self.route(for: entry, purchase: purchase, in: try self.read()),
-                      route["abroad"] as? Bool != true, route["cardId"] as? String == purchase.cardId
+                      route["cardId"] as? String == purchase.cardId
                 else { throw NotBooked.review("route") }
-                var request = route
-                request["amount"] = Double(cents) / 100
-                request["capturedDay"] = purchase.day
-                request["counter"] = true
+                let result = try await self.call(engine, "watchCount", [
+                    "route": route,
+                    "cents": cents,
+                    "day": purchase.day,
+                    "wallet": try draft.wallet.map { try JSONSerialization.jsonObject(with: $0) } ?? NSNull(),
+                    "today": draft.today,
+                ])
+                guard result["ok"] as? Bool == true, let request = result["request"] as? [String: Any] else {
+                    throw NotBooked.review(result["reason"] as? String ?? "route")
+                }
                 return try Self.manual(request, id: id, event: event, instant: entry.instant)
             }
+        } catch NotBooked.review(let reason) where reason != "amount" {
+            Self.heldAgain(event, reason: reason, inbox: inbox)
+            throw NotBooked.review(reason)
         } catch {
             try? inbox.release(event)
             throw error
         }
         return try await settled(event, to: Self.state(of: row), inbox: inbox)
     }
+
+    // Still held after the person tried to count it, now for `reason`.
+    private static func heldAgain(_ event: String, reason: String, inbox: WatchInbox) {
+        _ = try? inbox.resolve(event, to: .review, reason: reason)
+        try? inbox.release(event)
+    }
+
+    // Held reasons confirming on the phone can settle: the checks run again
+    // as it's counted. A turned period, a later day, another route, a
+    // condition or Spending's refusal can't be.
+    static let countable: Set<String> = ["stale", "retired", "late", "wallet", "no-ticket", "ticket", "capacity"]
 
     // Discarded on the phone: canceled, so it never counts, and its Watch
     // hears so. Not one with a row in Spending's log: that one's Undo is there.

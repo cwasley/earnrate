@@ -185,14 +185,21 @@ nonisolated struct WatchInbox {
 
     // An outcome from booking or review, owed to its Watch until delivered.
     // Nil when the event is unknown or already rejected or canceled: nothing
-    // moves on from those.
+    // moves on from those. One in review again keeps its state and takes
+    // the new reason.
     func resolve(_ event: String, to state: WatchReceipt.State, reason: String? = nil,
                  now: Date = .now) throws -> WatchReceipt? {
         try change { entries in
             guard let at = entries.firstIndex(where: { $0.event == event }) else { return (nil, false) }
             let claimed = entries[at].claimedBy != nil
             entries[at].claimedBy = nil
-            guard !entries[at].state.final, entries[at].state != state else { return (nil, claimed) }
+            guard !entries[at].state.final else { return (nil, claimed) }
+            if entries[at].state == state {
+                // Still in review, now for another reason: nothing new for its Watch.
+                guard state == .review, let reason, reason != entries[at].review else { return (nil, claimed) }
+                entries[at].review = reason
+                return (nil, true)
+            }
             Self.move(&entries[at], to: state, at: Self.ms(now))
             entries[at].owed = true
             entries[at].review = state == .review ? reason : nil

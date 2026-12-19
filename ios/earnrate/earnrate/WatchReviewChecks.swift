@@ -4,7 +4,8 @@ import Foundation
 // `-EarnrateWatchReviewChecks YES`: Watch purchases' review on the phone,
 // through Spending's writer and log in a folder of their own, never the
 // app's: a purchase from a disconnected Watch counted from its kept route,
-// one from before a clear discarded, estimates and kept routes let go with
+// one the engine's checks still hold kept for review, one from before a
+// clear discarded, estimates and kept routes let go with
 // the inbox's 30 days, and an Undo in the log reaching the inbox.
 enum WatchReviewChecks {
     static let card = "wells-fargo-active-cash"
@@ -47,9 +48,9 @@ enum WatchReviewChecks {
         let ticket = (routes.first { $0["rowId"] as? String == row }?["ticket"] as? NSNumber)?.intValue ?? 0
 
         func purchase(_ event: String, cents: Int = 1234, amount: WatchPurchase.Amount = .exact,
-                      at instant: Int64 = ms) -> [String: Any] {
+                      at instant: Int64 = ms, day: String = today) -> [String: Any] {
             WatchPurchase(format: WatchPurchase.format, pairing: pairing, generation: issued.generation, event: event,
-                          delivery: nil, token: issued.token, cardId: card, instant: instant, day: today,
+                          delivery: nil, token: issued.token, cardId: card, instant: instant, day: day,
                           zone: TimeZone.current.identifier, cents: cents, amount: amount).userInfo ?? [:]
         }
         func state(_ event: String) throws -> WatchReceipt.State? {
@@ -86,6 +87,8 @@ enum WatchReviewChecks {
         // Disconnected before it was booked: its route is kept as its token
         // goes, it's listed, and counting it books it once.
         _ = try inbox.take(purchase("retired", cents: 2468), retired: [])
+        let tomorrow = Day.text(Calendar.current.date(byAdding: .day, value: 1, to: now) ?? now)
+        _ = try inbox.take(purchase("later", cents: 1500, day: tomorrow), retired: [])
         _ = try await writer.access { _ in try booking.retire(pairing, inbox: inbox, now: now) }
         retired = [pairing]
         _ = try inbox.prune(for: nil, retired: [pairing], logged: WatchBooking.logged(files), now: now)
@@ -101,6 +104,22 @@ enum WatchReviewChecks {
         let again = try? await booking.count("retired", cents: 2468, inbox: inbox, engine: engine)
         let once = try rows("retired").count
         precondition(again == nil && once == 1, "a held purchase was counted twice")
+
+        // Counting runs the engine's checks again: one dated after today
+        // stays held for its date, with nothing to confirm, and isn't booked.
+        let refused: Bool
+        do {
+            _ = try await booking.count("later", cents: 1500, inbox: inbox, engine: engine)
+            refused = false
+        } catch WatchBooking.NotBooked.review(let reason) {
+            refused = reason == "day"
+        }
+        let laterItem = try await queue().first { $0.event == "later" }
+        let laterRows = try rows("later")
+        let laterClaim = try inbox.entries().first { $0.event == "later" }?.claimedBy
+        precondition(refused && laterItem?.kind == .held("day") && laterItem?.countable == false && laterRows.isEmpty
+                     && laterClaim == nil, "a held purchase was counted past the engine's checks")
+        _ = try await booking.dismiss("later", inbox: inbox)
 
         // The estimate, from the same Watch, is held too, and counted at an edited amount.
         let heldEstimate = try await queue().first { $0.event == "estimate" }

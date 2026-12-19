@@ -3,6 +3,7 @@ import {
   recordPurchase,
   useCatalog,
   watch,
+  watchCount,
   watchPurchase,
   watchSaved,
   watchSettle,
@@ -931,4 +932,51 @@ test('the exact amount decides the final check, for the card the Watch showed', 
     })
   expect(settle(6000)).toMatchObject({ ok: true, cents: 6000 })
   expect(settle(500000)).toEqual({ ok: false, reason: 'conditions' })
+})
+
+test('a held purchase confirmed on the phone runs the booking checks again', () => {
+  const route = routeOf(nine, 'kind:grocery.supermarket')
+  const count = (extra: Partial<Parameters<typeof watchCount>[0]> = {}) =>
+    watchCount({
+      route,
+      cents: 1234,
+      day: TODAY,
+      wallet: nine,
+      today: TODAY,
+      ...extra,
+    })
+  expect(count()).toMatchObject({
+    ok: true,
+    cents: 1234,
+    request: {
+      cardId: route.cardId,
+      amount: 12.34,
+      capturedDay: TODAY,
+      counter: true,
+    },
+  })
+  // Paid Nov 30, confirmed in December: never booked into December.
+  expect(count({ day: '2026-11-30' })).toEqual({ ok: false, reason: 'period' })
+  expect(count({ day: '2026-12-07' })).toEqual({ ok: false, reason: 'day' })
+  expect(count({ route: { ...route, abroad: true } })).toEqual({
+    ok: false,
+    reason: 'route',
+  })
+  expect(count({ wallet: flat })).toEqual({ ok: false, reason: 'stale' })
+  expect(count({ cents: 0 })).toEqual({ ok: false, reason: 'amount' })
+  expect(count({ cents: 2 ** 53 })).toEqual({ ok: false, reason: 'amount' })
+
+  const business = {
+    cards: [{ id: 'amex-business-platinum', added: '2026-11-01' }],
+  }
+  const other = routeOf(business, 'category:other')
+  expect(
+    watchCount({
+      route: other,
+      cents: 501234,
+      day: TODAY,
+      wallet: business,
+      today: TODAY,
+    }),
+  ).toEqual({ ok: false, reason: 'conditions' })
 })

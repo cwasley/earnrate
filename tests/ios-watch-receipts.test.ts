@@ -89,6 +89,10 @@ line("receipt", steps)
 // Outcomes are applied in order; a late one is ignored.
 let review = try inbox.resolve("e1", to: .review, now: at(500))
 steps = [review.map { "\\($0.state.rawValue)@\\($0.step)" } ?? "none", apply(review), state("e1"), apply(lost)]
+// Held again for another reason: the reason changes, and its Watch has nothing new.
+let again2 = try inbox.resolve("e1", to: .review, reason: "period", now: at(550))
+let held = try inbox.entries().first { $0.event == "e1" }
+steps += ["\\(again2 == nil)", "\\(held?.review ?? "none")@\\(held?.step ?? 0)"]
 line("outcome", steps)
 
 // A cancel the phone answers: canceled stays canceled on both sides.
@@ -382,7 +386,7 @@ test.skipIf(!swiftc)(
         'retry|1|true|true|0|0|1|purchase:e1|true',
         'failing|unreadable|pending@1|locked|queued+amount|1',
         'receipt|pending@1|true|1|applied|pending|ignored|0',
-        'outcome|review@2|applied|review|ignored',
+        'outcome|review@2|applied|review|ignored|true|period@2',
         'cancel|review|review+canceling|1|cancel:e1|canceled@3|applied|canceled|0|true|ignored|canceled|canceled@3',
         'unsent|canceled|canceled|0',
         'tombstone|canceled@1|canceled@1',

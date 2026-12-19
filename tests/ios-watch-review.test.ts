@@ -55,13 +55,24 @@ describe('Watch purchases on the phone', () => {
     )
   })
 
-  test('a purchase held for review is counted without an estimate', async () => {
+  test('a purchase held for review is counted only past the engine’s checks', async () => {
     const booking = await source('WatchBooking.swift')
     const count = body(booking, 'func count(')
     expect(count).toContain('log().bookWatch(id, engine: engine)')
     expect(count).toContain('Self.route(for: entry')
+    expect(count).toContain('self.call(engine, "watchCount"')
     expect(count).not.toContain('kept.pending.first')
     expect(count).toContain('try? inbox.release(event)')
+    expect(count).toMatch(
+      /catch NotBooked\.review\(let reason\) where reason != "amount" \{\s*Self\.heldAgain\(event, reason: reason/,
+    )
+    expect(booking).toContain(
+      'static let countable: Set<String> = ["stale", "retired", "late", "wallet", "no-ticket", "ticket", "capacity"]',
+    )
+    for (const held of ['period', 'day', 'route', 'conditions', 'refused'])
+      expect(booking).not.toMatch(
+        new RegExp(`static let countable[^\\n]*"${held}"`),
+      )
     // An estimate the engine won't settle falls back to counting it.
     const confirm = body(
       await source('WatchPurchasesView.swift'),
