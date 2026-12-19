@@ -3,6 +3,8 @@ import SwiftUI
 @main
 struct WatchApp: App {
     @Environment(\.scenePhase) private var phase
+    // A complication's tap, until the picks are on screen to open it.
+    @State private var opened: WatchRoute?
 
     init() {
         WatchReceiver.shared.start()
@@ -12,16 +14,20 @@ struct WatchApp: App {
         WindowGroup {
             Group {
                 #if DEBUG
-                if let screen = WatchFixtures.launchScreen() {
-                    WatchScreenView(screen: screen, recheck: { screen }, retry: {})
+                if let face = WatchFixtures.launchFace() {
+                    FaceGallery(face: face)
+                } else if let screen = WatchFixtures.launchScreen() {
+                    WatchScreenView(screen: screen, recheck: { screen }, retry: {}, opened: $opened)
+                        .onAppear { opened = WatchFixtures.launchLink().flatMap(WatchRoute.init) }
                 } else {
-                    WatchHome(receiver: .shared)
+                    WatchHome(receiver: .shared, opened: $opened)
                 }
                 #else
-                WatchHome(receiver: .shared)
+                WatchHome(receiver: .shared, opened: $opened)
                 #endif
             }
             .tint(WatchStyle.accent)
+            .onOpenURL { opened = WatchRoute($0) }
         }
         .onChange(of: phase) {
             if phase == .active { WatchReceiver.shared.refresh() }
@@ -32,22 +38,20 @@ struct WatchApp: App {
     }
 }
 
-enum WatchStyle {
-    // The phone's dark-mode accent; the Watch is always dark.
-    static let accent = Color(red: 0xE8 / 255, green: 0xA8 / 255, blue: 0x77 / 255)
-}
-
 struct WatchHome: View {
     let receiver: WatchReceiver
+    @Binding var opened: WatchRoute?
 
     var body: some View {
-        switch receiver.status {
-        case .ask:
-            FirstOpenView { receiver.ask() }
-        case .syncing:
-            WatchMessage(text: "Syncing with iPhone", symbol: "arrow.triangle.2.circlepath") { receiver.ask() }
-        case .screen(let screen):
-            WatchScreenView(screen: screen, recheck: receiver.recheck, retry: receiver.ask, nearby: receiver.nearby)
+        Group {
+            switch receiver.status {
+            case .ask:
+                FirstOpenView { receiver.ask() }
+            case .syncing:
+                WatchMessage(text: "Syncing with iPhone", symbol: "arrow.triangle.2.circlepath") { receiver.ask() }
+            case .screen(let screen):
+                WatchScreenView(screen: screen, recheck: receiver.recheck, retry: receiver.ask, nearby: receiver.nearby, opened: $opened)
+            }
         }
     }
 }
@@ -111,6 +115,7 @@ struct WatchScreenView: View {
     let recheck: () -> WatchScreen?
     let retry: () -> Void
     var nearby = true
+    @Binding var opened: WatchRoute?
     @State private var path: [Route] = []
     // The Here that opened by itself, so going back to the list keeps it closed.
     @State private var openedHere: Date?
@@ -122,24 +127,47 @@ struct WatchScreenView: View {
                 symbol: message == .addCards ? "creditcard" : "iphone",
                 retry: message == .openPhone ? retry : nil
             )
+            .onChange(of: opened, initial: true) { opened = nil }
         } else {
             NavigationStack(path: $path) {
                 EverydayView(screen: screen, open: open, nearby: nearby)
                     .navigationDestination(for: Route.self) { route in
-                        if screen.shows(route), let row = screen.row(route.key) {
-                            switch route {
-                            case .answer:
-                                AnswerView(row: row, nearby: nearby, updated: screen.updated) { open(.explain(row.key)) }
-                            case .explain:
-                                ExplanationView(row: row, updated: screen.updated)
+                        switch route {
+                        case .bonuses:
+                            BonusView(bonuses: screen.bonuses)
+                        case .answer, .explain:
+                            if screen.shows(route), let row = screen.row(route.key) {
+                                if case .answer = route {
+                                    AnswerView(row: row, nearby: nearby, updated: screen.updated) { open(.explain(row.key)) }
+                                } else {
+                                    ExplanationView(row: row, updated: screen.updated)
+                                }
+                            } else {
+                                WatchMessage(text: WatchScreen.Message.openPhone.text, symbol: "iphone")
                             }
-                        } else {
-                            WatchMessage(text: WatchScreen.Message.openPhone.text, symbol: "iphone")
                         }
                     }
             }
-            .onAppear(perform: follow)
+            .onAppear {
+                follow()
+                go()
+            }
             .onChange(of: screen) { follow() }
+            .onChange(of: opened) { go() }
+        }
+    }
+
+    // A complication's tap: its row while it's still on the list, the
+    // bonuses, or the list when the row has gone since the face was drawn.
+    private func go() {
+        guard let route = opened else { return }
+        opened = nil
+        let current = recheck() ?? screen
+        switch route {
+        case .bonuses:
+            path = current.shows(.bonuses) ? [.bonuses] : []
+        case .row(let id):
+            path = current.everydayRow(id).map { [.answer($0.key)] } ?? []
         }
     }
 

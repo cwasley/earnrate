@@ -1,4 +1,7 @@
 import Foundation
+#if os(watchOS)
+import WidgetKit
+#endif
 
 // The Watch's copy of the phone's picks. The whole snapshot stays in the
 // app's own container; the face file in the group holds only `WatchFace`.
@@ -7,6 +10,9 @@ import Foundation
 nonisolated struct SnapshotStore {
     let file: URL
     let face: URL
+    // Called after a face write changes the purchases the face editor
+    // offers, whether or not the app is on screen.
+    var choicesChanged: @Sendable () -> Void = {}
 
     enum Read: Equatable {
         case missing
@@ -26,7 +32,11 @@ nonisolated struct SnapshotStore {
         guard let support = try? FileManager.default.url(
             for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true
         ) else { return nil }
-        return faceFile().map { SnapshotStore(file: support.appending(path: "watch-snapshot.json"), face: $0) }
+        return faceFile().map {
+            SnapshotStore(file: support.appending(path: "watch-snapshot.json"), face: $0) {
+                WidgetCenter.shared.invalidateConfigurationRecommendations()
+            }
+        }
     }
 
     static func faceFile() -> URL? {
@@ -97,7 +107,9 @@ nonisolated struct SnapshotStore {
     }
 
     private func saveFace(_ value: WatchFace) throws {
+        let before = (try? Data(contentsOf: face)).flatMap { try? JSONDecoder().decode(WatchFace.self, from: $0) }
         try save(JSONEncoder().encode(value), to: face)
+        if (before?.choices ?? []) != value.choices { choicesChanged() }
     }
 
     private func save(_ data: Data, to url: URL) throws {
