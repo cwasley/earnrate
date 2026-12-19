@@ -65,16 +65,19 @@ nonisolated struct WatchLink: Codable, Equatable {
     // The snapshot for `tables` (the engine's `watch().compact`) and its
     // digest, for `delivered` once it's handed to WCSession. Nil with no
     // pairing, for work started on an older generation, or when the Watch
-    // already has these picks.
+    // already has these picks. `recording`: the phone books Watch purchases.
     mutating func snapshot(_ tables: Data, catalog: String, generation started: Int,
-                           now: Date, zone: TimeZone) -> (data: Data, digest: String)? {
+                           now: Date, zone: TimeZone, recording: Bool = false) -> (data: Data, digest: String)? {
         guard let pairing, started == generation,
               let decoded = try? JSONDecoder().decode(WatchTables.self, from: tables),
               let content = try? Self.encoder.encode(decoded)
         else { return nil }
-        let digest = Self.digest([content, Data(catalog.utf8), Data(zone.identifier.utf8), Data("\(generation)".utf8)])
+        var parts = [content, Data(catalog.utf8), Data(zone.identifier.utf8), Data("\(generation)".utf8)]
+        if recording { parts.append(Data("recording".utf8)) }
+        let digest = Self.digest(parts)
         guard digest != sent,
-              let data = envelope(pairing: pairing, tables: decoded, catalog: catalog, now: now, zone: zone)
+              let data = envelope(pairing: pairing, tables: decoded, catalog: catalog, now: now, zone: zone,
+                                  recording: recording)
         else { return nil }
         return (data, digest)
     }
@@ -101,12 +104,12 @@ nonisolated struct WatchLink: Codable, Equatable {
     }
 
     private mutating func envelope(pairing: String, tables: WatchTables?, catalog: String,
-                                   now: Date, zone: TimeZone) -> Data? {
+                                   now: Date, zone: TimeZone, recording: Bool = false) -> Data? {
         let made = Int64((now.timeIntervalSince1970 * 1000).rounded(.down))
         let next = max(revision + 1, made)
         let snapshot = WatchSnapshot(
             format: WatchSnapshot.format, pairing: pairing, generation: generation, revision: next,
-            catalog: catalog, generated: made, zone: zone.identifier, tables: tables
+            catalog: catalog, generated: made, zone: zone.identifier, tables: tables, recording: recording ? true : nil
         )
         guard let data = try? Self.encoder.encode(snapshot), (try? WatchSnapshot.decode(data)) != nil else {
             return nil

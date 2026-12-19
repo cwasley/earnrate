@@ -10,9 +10,7 @@ import WidgetKit
         CheatSheetWidget()
         PurchaseWidget()
         BonusWidget()
-        #if DEBUG
         ShoppingActivity()
-        #endif
         CardForHereControl()
     }
 }

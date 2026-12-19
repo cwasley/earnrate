@@ -22,7 +22,7 @@ struct EverydayView: View {
             Section {
                 ForEach(screen.everyday) { line($0) }
             }
-            if WatchRecording.enabled, purchases > 0 {
+            if WatchRecording.enabled(screen), purchases > 0 {
                 Button {
                     open(.purchases)
                 } label: {

@@ -398,6 +398,7 @@ describe.skipIf(!swiftc)('the phone’s nudge files', () => {
         path.join(dir, 'nudge'),
         path.join(dir, 'Arrival.swift'),
         path.join(APP, 'earnrate/WatchArrival.swift'),
+        path.join(APP, 'earnrate/PreviewFeatures.swift'),
         path.join(dir, 'main.swift'),
       ],
       { timeout: 180_000 },

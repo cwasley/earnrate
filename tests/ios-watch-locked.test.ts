@@ -162,6 +162,7 @@ describe.skipIf(!swiftc)(
           path.join(dir, 'locked'),
           path.join(APP, 'earnrate/WatchHereTable.swift'),
           path.join(APP, 'earnrate/WatchArrival.swift'),
+          path.join(APP, 'earnrate/PreviewFeatures.swift'),
           path.join(dir, 'main.swift'),
         ],
         { timeout: 180_000 },
@@ -252,7 +253,7 @@ test('the app prepares while the wallet can be read and sends it only while lock
     /\} catch SpendFailure\.locked \{\s*\/\/[^\n]*\n\s*if !sendPrepared\(sender, generation: generation\) \{ sender\.owe\(\) \}\s*return\s*\} catch \{\s*sender\.owe\(\)/,
   )
   expect(send).toMatch(
-    /sender\.send\(tables, catalog: catalog, generation: generation\)\s*await prepareWatch\(saved, link: generation, catalog: catalog\)\s*\}$/,
+    /sender\.send\(tables, catalog: catalog, generation: generation, recording: WatchBooking\.enabled\)\s*await prepareWatch\(saved, link: generation, catalog: catalog\)\s*\}$/,
   )
   const prepare = body(app, 'private func prepareWatch(')
   expect(prepare).toContain('guard WatchArrival.offered, nudges.on')
@@ -285,7 +286,7 @@ test('the app prepares while the wallet can be read and sends it only while lock
   expect(locked).toContain('nudges.watchLive(at: now)')
   // A Here the table wasn't made for stays owed to the unlock.
   expect(locked).toMatch(
-    /sender\.send\(tables, catalog: prepared\.catalog, generation: generation\)\n\s*if shown\.stale \{ sender\.owe\(\) \}\n\s*return true/,
+    /sender\.send\(tables, catalog: prepared\.catalog, generation: generation, recording: WatchBooking\.enabled\)\n\s*if shown\.stale \{ sender\.owe\(\) \}\n\s*return true/,
   )
   // Held tokens are saved at unlock before any purchase is booked.
   expect(body(app, 'func bookWatch(')).toMatch(

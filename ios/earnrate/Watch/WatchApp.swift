@@ -76,7 +76,8 @@ struct WatchHome: View {
     private func take() {
         guard let asked = receiver.used else { return }
         receiver.used = nil
-        let route = NudgeUseRoute.of(asked, screen: receiver.recheck(), recording: WatchRecording.enabled,
+        let screen = receiver.recheck()
+        let route = NudgeUseRoute.of(asked, screen: screen, recording: WatchRecording.enabled(screen),
                                      paired: receiver.paired != nil)
         switch route {
         case .amount:
@@ -190,7 +191,9 @@ struct WatchScreenView: View {
                         case .answer, .explain:
                             if screen.shows(route), let row = screen.row(route.key) {
                                 if case .answer = route {
-                                    AnswerView(row: row, nearby: nearby, updated: screen.updated) { open(.explain(row.key)) } use: {
+                                    AnswerView(row: row, nearby: nearby, updated: screen.updated, recording: WatchRecording.enabled(screen)) {
+                                        open(.explain(row.key))
+                                    } use: {
                                         open(.record(row.key, token: $0.token))
                                     }
                                 } else {

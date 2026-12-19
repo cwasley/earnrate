@@ -1,23 +1,5 @@
 import SwiftUI
 
-// Recording a purchase on the Watch: Debug-only until it ships, as the
-// phone's booking is (`WatchBooking.enabled`).
-nonisolated enum WatchRecording {
-    #if DEBUG
-    // `-EarnrateWatchBooking YES`
-    static let enabled = argument("-EarnrateWatchBooking") == "YES"
-    #else
-    static let enabled = false
-    #endif
-
-    // A launch argument's value, read from the process: the Watch's privacy
-    // manifest declares no defaults access.
-    static func argument(_ flag: String, _ arguments: [String] = ProcessInfo.processInfo.arguments) -> String? {
-        guard let i = arguments.firstIndex(of: flag), i + 1 < arguments.count else { return nil }
-        return arguments[i + 1]
-    }
-}
-
 // The purchases entered on this Watch and how to send or cancel one: the
 // receiver's outbox, or a fixture's.
 struct PurchaseDesk {

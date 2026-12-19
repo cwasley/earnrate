@@ -365,7 +365,7 @@ test('the Watch screens keep picks private, spoken whole and one tap from their 
   )
   expect(answer).toMatch(/if !nearby \{\s*NotNearby\(updated: updated\)/)
   expect(app).toMatch(
-    /AnswerView\(row: row, nearby: nearby, updated: screen\.updated\)/,
+    /AnswerView\(row: row, nearby: nearby, updated: screen\.updated, recording: WatchRecording\.enabled\(screen\)\)/,
   )
   // A tap rechecks the cached picks before opening a row, and a new
   // snapshot closes whatever no longer applies.

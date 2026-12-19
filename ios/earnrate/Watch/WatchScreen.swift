@@ -144,9 +144,12 @@ nonisolated struct WatchScreen: Equatable {
     // When this changes with no new snapshot: Here expires, or the day's
     // picks do.
     let next: Date?
+    // The phone books Watch purchases.
+    let recording: Bool
 
     init(_ snapshot: WatchSnapshot, now: Date, zone: TimeZone = .current) {
         updated = Date(timeIntervalSince1970: Double(snapshot.generated) / 1000)
+        recording = snapshot.recording == true
         guard let tables = snapshot.tables, tables.state != .empty, tables.state != .invalid,
               snapshot.current(at: now, zone: zone)
         else {

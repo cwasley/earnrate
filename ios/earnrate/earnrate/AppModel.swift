@@ -3602,7 +3602,7 @@ struct BillRequest: Equatable {
         guard let tables = try? JSONSerialization.data(withJSONObject: compact) else { return }
         let catalog = isReady ? dataVersion : ((try? await purchaseEngine().info().version) ?? "")
         guard !Task.isCancelled else { return }
-        sender.send(tables, catalog: catalog, generation: generation)
+        sender.send(tables, catalog: catalog, generation: generation, recording: WatchBooking.enabled)
         await prepareWatch(saved, link: generation, catalog: catalog)
     }
 
@@ -3697,7 +3697,7 @@ struct BillRequest: Equatable {
             compact["live"] = Int64(live.timeIntervalSince1970 * 1000)
         }
         guard let tables = try? JSONSerialization.data(withJSONObject: compact) else { return false }
-        sender.send(tables, catalog: prepared.catalog, generation: generation)
+        sender.send(tables, catalog: prepared.catalog, generation: generation, recording: WatchBooking.enabled)
         if shown.stale { sender.owe() }
         return true
     }

@@ -14,6 +14,7 @@ import WidgetKit
                 .environment(model)
                 .disclosureGroupStyle(RowDisclosureStyle())
                 .task { await model.start() }
+                .task { if await PreviewFeatures.resolve() { model.updateWatch() } }
                 .onOpenURL { url in
                     if let link = AppLink(url) {
                         model.go(.link(link))
