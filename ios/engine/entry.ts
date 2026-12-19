@@ -8048,7 +8048,7 @@ const CRUISE = {
   charged: 'Charged',
   hold: 'Hold',
   firstHold: 'First hold',
-  atEnd: 'Once, at the end',
+  atEnd: 'At the end',
   asYouGo: 'As you go',
   holdUpTo: (amount: string) => `Up to ${amount}`,
   holdPerDay: (amount: string) => `${amount} a person a day`,

@@ -261,7 +261,7 @@ describe('the onboard account', () => {
     const o = onboard('norwegian-cruise-line', 'US', ['BS'])
     expect(o?.facts.map((f) => [f.label, f.value])).toEqual([
       ['Billed in', 'U.S. dollars'],
-      ['Charged', 'Once, at the end'],
+      ['Charged', 'At the end'],
       ['First hold', 'Up to $300'],
     ])
     expect(o?.sources.map((x) => x.title)).toEqual([
