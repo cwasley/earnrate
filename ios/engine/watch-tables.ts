@@ -294,8 +294,33 @@ export function watchPlaces(
   },
   deps: WatchPlaceDeps,
 ): WatchPlaces {
+  const { kinds, heres } = watchPlacesEach(
+    catalog,
+    rawWallet,
+    day,
+    { ...request, stores: [request.store ?? null] },
+    deps,
+  )
+  return { kinds, here: heres[0] ?? null }
+}
+
+// The kinds once, and Here for each store as `watchPlaces` gives it for
+// that store alone.
+export function watchPlacesEach(
+  catalog: Catalog,
+  rawWallet: unknown,
+  day: string,
+  request: {
+    kinds?: readonly string[] | undefined
+    stores: readonly (WatchStore | null)[]
+    now: number
+    abroad?: boolean | undefined
+  },
+  deps: WatchPlaceDeps,
+): { kinds: WatchPlaceRow[]; heres: (WatchHere | null)[] } {
   const own = personalWallet(catalog, rawWallet, day)
-  if ('state' in own) return { kinds: [], here: null }
+  if ('state' in own)
+    return { kinds: [], heres: request.stores.map(() => null) }
   const { wallet } = own
   const names = cardText(catalog)
   const abroad = request.abroad === true
@@ -320,7 +345,18 @@ export function watchPlaces(
   })
   return {
     kinds,
-    here: abroad ? null : hereRow(catalog, names, wallet, day, request, deps),
+    heres: request.stores.map((store) =>
+      abroad
+        ? null
+        : hereRow(
+            catalog,
+            names,
+            wallet,
+            day,
+            { store, now: request.now },
+            deps,
+          ),
+    ),
   }
 }
 
