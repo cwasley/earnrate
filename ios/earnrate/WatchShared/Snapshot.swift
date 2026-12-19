@@ -444,6 +444,13 @@ nonisolated enum WatchWords {
         }
     }
 
+    // An amount in dollars: whole dollars as "$50", others as "$84.50".
+    static func money(_ cents: Int) -> String {
+        let style = Decimal.FormatStyle.Currency(code: "USD", locale: Locale(identifier: "en_US"))
+        let amount = Decimal(cents) / 100
+        return cents % 100 == 0 ? amount.formatted(style.precision(.fractionLength(0))) : amount.formatted(style)
+    }
+
     // Whole percent toward a bonus, rounded down so a bonus a dollar short
     // never reads 100%. $1,160 of $4,000 is 0.29, which times 100 is just
     // under 29 in floating point, so the nudge keeps it 29%.

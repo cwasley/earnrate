@@ -2,11 +2,13 @@ import SwiftUI
 
 // One row's answer: Here's store, or the tapped category. The card, its rate
 // and every condition stay together; the rest is under How this is worked out.
+// A purchase is recorded only from I used it, never from a tap on the answer.
 struct AnswerView: View {
     let row: WatchScreen.Row
     var nearby = true
     let updated: Date
     let explain: () -> Void
+    var use: (WatchScreen.Record) -> Void = { _ in }
     @Environment(\.redactionReasons) private var redaction
     @ScaledMetric(relativeTo: .title3) private var swatch: CGFloat = 13
 
@@ -45,9 +47,13 @@ struct AnswerView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(redaction.contains(.privacy) ? row.spokenPrivately : row.spoken)
+            if WatchRecording.enabled, let record = row.record {
+                Button("I used it") { use(record) }
+                    .padding(.top, 8)
+            }
             if row.pick != nil {
                 Button("How this is worked out", action: explain)
-                    .padding(.top, 8)
+                    .padding(.top, WatchRecording.enabled && row.record != nil ? 0 : 8)
             }
         }
         .navigationTitle("Everyday")

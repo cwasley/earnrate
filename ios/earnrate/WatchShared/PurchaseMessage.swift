@@ -48,6 +48,25 @@ nonisolated struct WatchPurchase: Codable, Equatable {
     static func decode(_ data: Data) throws -> WatchPurchase {
         try WatchMessages.decode(data, format: format, valid: \WatchPurchase.valid)
     }
+
+    // A purchase the person entered now, for the row's token and the card
+    // the row showed: paid today in this zone. An estimate's cents are the
+    // row's ticket. Nil when it couldn't be sent as is.
+    static func entered(
+        pairing: String, token: String, generation: Int, cardId: String, event: String,
+        cents: Int, amount: Amount, now: Date, zone: TimeZone
+    ) -> WatchPurchase? {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = zone
+        let parts = calendar.dateComponents([.year, .month, .day], from: now)
+        guard let year = parts.year, let month = parts.month, let day = parts.day else { return nil }
+        let purchase = WatchPurchase(
+            format: format, pairing: pairing, generation: generation, event: event, delivery: nil, token: token,
+            cardId: cardId, instant: Int64((now.timeIntervalSince1970 * 1000).rounded(.down)),
+            day: String(format: "%04d-%02d-%02d", year, month, day), zone: zone.identifier, cents: cents, amount: amount
+        )
+        return purchase.valid ? purchase : nil
+    }
 }
 
 // The Watch's ask to drop a purchase it sent. The phone answers with the

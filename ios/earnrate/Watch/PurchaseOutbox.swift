@@ -276,3 +276,28 @@ nonisolated struct PurchaseOutbox {
         Int64((date.timeIntervalSince1970 * 1000).rounded(.down))
     }
 }
+
+// What the Watch says about a purchase, in a few words: anything the person
+// settles on the phone says Check on iPhone.
+nonisolated extension PurchaseOutbox.Entry {
+    static let cancelingText = "Canceling"
+
+    var status: String {
+        if canceling != nil, cancelable(ignoring: true) { return Self.cancelingText }
+        return switch state {
+        case .queued: "Waiting for iPhone"
+        case .pending: "Sent to iPhone"
+        case .recorded: "Recorded"
+        case .rejected: "Not recorded"
+        case .canceled: "Canceled"
+        case .review, .expired, .unconfirmed: WatchScreen.checkPhone
+        }
+    }
+
+    // Not yet final, and no cancel already on its way.
+    var cancelable: Bool { cancelable(ignoring: false) }
+
+    private func cancelable(ignoring asked: Bool) -> Bool {
+        (asked || canceling == nil) && [.queued, .pending, .review, .expired].contains(state)
+    }
+}

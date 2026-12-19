@@ -38,6 +38,16 @@ nonisolated struct WatchScreen: Equatable {
         }
     }
 
+    // What a purchase from a row is sent with: the row's token, the card it
+    // showed and, where the row has one, its typical ticket in cents.
+    struct Record: Equatable, Hashable {
+        let token: String
+        let generation: Int
+        let cardId: String
+        let name: String
+        let ticket: Int?
+    }
+
     struct Row: Equatable, Identifiable {
         let id: String
         // What a pushed screen is opened for. Here's names its arrival, so a
@@ -53,6 +63,8 @@ nonisolated struct WatchScreen: Equatable {
         // can't carry, or a store it isn't sure of).
         let onPhone: Bool
         let expires: Date?
+        // With a pick the phone issued a token for.
+        var record: Record? = nil
 
         var here: Bool { id == WatchScreen.hereId }
 
@@ -81,15 +93,30 @@ nonisolated struct WatchScreen: Equatable {
         var spokenPrivately: String { here ? "Here" : label }
     }
 
+    // A purchase's screen: its event, and the amount and card while the
+    // Watch still knows them.
+    struct Shown: Hashable {
+        let event: String
+        let cents: Int?
+        let estimate: Bool
+        let name: String?
+    }
+
     enum Route: Hashable {
         case answer(String)
         case explain(String)
         case bonuses
+        // Amount entry for a row, bound to the token it showed.
+        case record(String, token: String)
+        case purchases
+        case purchase(Shown)
 
         var key: String {
             switch self {
-            case .answer(let key), .explain(let key): key
+            case .answer(let key), .explain(let key), .record(let key, _): key
             case .bonuses: "bonuses"
+            case .purchases: "purchases"
+            case .purchase(let shown): "purchase|" + shown.event
             }
         }
     }
@@ -104,6 +131,8 @@ nonisolated struct WatchScreen: Equatable {
     let everyday: [Row]
     let places: [Row]
     let bonuses: [Bonus]
+    // Each picked card's name, by id, for purchases still on the Watch.
+    let names: [String: String]
     let updated: Date
     // When this changes with no new snapshot: Here expires, or the day's
     // picks do.
@@ -119,6 +148,7 @@ nonisolated struct WatchScreen: Equatable {
             everyday = []
             places = []
             bonuses = []
+            names = [:]
             next = nil
             return
         }
@@ -128,6 +158,11 @@ nonisolated struct WatchScreen: Equatable {
         everyday = tables.everyday.map { Self.row($0, rules: rules, colors: colors) }
         places = tables.kinds.map { Self.row($0, rules: rules, colors: colors) }
         here = tables.here.flatMap { $0.fresh(at: now) ? Self.row($0, rules: rules, colors: colors) : nil }
+        var names: [String: String] = [:]
+        for row in tables.everyday + tables.kinds + [tables.here].compactMap({ $0 }) {
+            if let card = row.cardId, let name = row.name, names[card] == nil { names[card] = name }
+        }
+        self.names = names
         var seen = Set<String>()
         bonuses = tables.bonuses.compactMap { bonus in
             guard seen.insert(bonus.cardId).inserted else { return nil }
@@ -146,7 +181,11 @@ nonisolated struct WatchScreen: Equatable {
     // Whether a pushed screen still has something to show: its row, and for
     // an explanation, the row's pick. The bonuses show while the picks do.
     func shows(_ route: Route) -> Bool {
-        if route == .bonuses { return message == nil }
+        switch route {
+        case .bonuses, .purchases, .purchase: return message == nil
+        case .record(let key, let token): return row(key)?.record?.token == token
+        case .answer, .explain: break
+        }
         guard let row = row(route.key) else { return false }
         if case .explain = route { return row.pick != nil }
         return true
@@ -164,6 +203,12 @@ nonisolated struct WatchScreen: Equatable {
         } else {
             nil
         }
+        let record: Record? = if pick != nil, let card = row.cardId, let name = row.name, let sent = row.purchaseToken {
+            Record(token: sent.token, generation: sent.generation, cardId: card, name: name,
+                   ticket: row.ticket.flatMap { $0 > 0 ? $0 : nil })
+        } else {
+            nil
+        }
         return Row(
             id: row.id,
             key: row.id == hereId ? "\(row.id)|\(row.expires ?? 0)|\(row.label)" : row.id,
@@ -172,7 +217,8 @@ nonisolated struct WatchScreen: Equatable {
             reason: pick == nil ? row.reason : nil,
             tag: pick == nil ? row.tag : nil,
             onPhone: pick == nil && (row.open != nil || row.reason == nil),
-            expires: row.expires.map { Date(timeIntervalSince1970: Double($0) / 1000) }
+            expires: row.expires.map { Date(timeIntervalSince1970: Double($0) / 1000) },
+            record: record
         )
     }
 }
