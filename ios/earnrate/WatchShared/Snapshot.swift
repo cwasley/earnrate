@@ -299,6 +299,12 @@ nonisolated struct WatchFace: Codable, Equatable {
         return rows.first { $0.id == id }
     }
 
+    // What the face editor offers: one purchase per everyday pick, as
+    // written, whatever the time.
+    var choices: [String] {
+        status == .picks ? rows.map { "\($0.id)|\($0.label)" } : []
+    }
+
     // What the face says in place of a pick.
     var message: String {
         status == .addCards ? "Add cards on iPhone" : "Open earnrate on iPhone"

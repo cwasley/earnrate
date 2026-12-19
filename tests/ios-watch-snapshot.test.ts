@@ -318,6 +318,18 @@ print(try ["2026-02-30", "2026-04-31", "2027-02-29", "2028-02-29"].map { day in
     let t = WatchTables(day: day, state: nine.state, abroad: nine.abroad, everyday: nine.everyday, kinds: nine.kinds, here: nine.here, bonuses: nine.bonuses)
     return try send(days, JSONEncoder().encode(t))
 }.joined(separator: "|"))
+final class Count: @unchecked Sendable { var n = 0 }
+let count = Count()
+var editor = store("editor")
+editor.choicesChanged = { count.n += 1 }
+var asked: [Int] = []
+_ = try send(editor, tables); asked.append(count.n)
+_ = try send(editor, tables); asked.append(count.n)
+try editor.refreshFace(for: WatchFixtures.pairing, now: now, zone: zone); asked.append(count.n)
+_ = try send(editor, nil); asked.append(count.n)
+_ = try send(editor, tables); asked.append(count.n)
+try editor.refreshFace(for: WatchFixtures.pairing, now: now, zone: TimeZone(identifier: "America/New_York")!); asked.append(count.n)
+print(asked.map { "\\($0)" }.joined(separator: "|"))
 let bonusFace = SnapshotStore.readFace(store("bonus").face, now: now, zone: zone)
 print(String(decoding: try JSONEncoder().encode(bonusFace.bonus), as: UTF8.self))
 print(file)
@@ -419,6 +431,9 @@ test.skipIf(!swiftc)(
         `${nineFace}|missing|open-phone`,
         `open-phone|open-phone|${nineFace}`,
         'unreadable|unreadable|unreadable|saved',
+        // The face editor is told only when the purchases it offers change:
+        // a new day's picks, a clear, or picks that went out of date.
+        '1|1|1|2|3|4',
         expect.any(String),
         expect.any(String),
       ])

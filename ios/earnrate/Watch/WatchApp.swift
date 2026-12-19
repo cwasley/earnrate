@@ -1,5 +1,4 @@
 import SwiftUI
-import WidgetKit
 
 @main
 struct WatchApp: App {
@@ -54,15 +53,6 @@ struct WatchHome: View {
                 WatchScreenView(screen: screen, recheck: receiver.recheck, retry: receiver.ask, nearby: receiver.nearby, opened: $opened)
             }
         }
-        .onChange(of: choices, initial: true) {
-            WidgetCenter.shared.invalidateConfigurationRecommendations()
-        }
-    }
-
-    // What the face editor offers: one choice per everyday row.
-    private var choices: [String] {
-        guard case .screen(let screen) = receiver.status else { return [] }
-        return screen.everyday.filter { $0.pick != nil }.map { "\($0.id)|\($0.label)" }
     }
 }
 
