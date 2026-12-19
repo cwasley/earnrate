@@ -16,7 +16,8 @@
       ],
       "rule": 0,
       "open": null,
-      "reason": null
+      "reason": null,
+      "tag": null
     },
     {
       "id": "category:dining",
@@ -27,7 +28,8 @@
       "conditions": [],
       "rule": null,
       "open": "phone",
-      "reason": null
+      "reason": null,
+      "tag": null
     },
     {
       "id": "category:gas",
@@ -38,7 +40,8 @@
       "conditions": [],
       "rule": 1,
       "open": null,
-      "reason": null
+      "reason": null,
+      "tag": null
     },
     {
       "id": "merchant:amazon",
@@ -49,7 +52,8 @@
       "conditions": ["Assumes an online purchase."],
       "rule": 1,
       "open": null,
-      "reason": null
+      "reason": null,
+      "tag": null
     },
     {
       "id": "merchant:costco",
@@ -60,7 +64,8 @@
       "conditions": [],
       "rule": null,
       "open": null,
-      "reason": "Visa only in-store."
+      "reason": "Visa only in-store.",
+      "tag": null
     },
     {
       "id": "category:travel.flights",
@@ -71,7 +76,8 @@
       "conditions": [],
       "rule": null,
       "open": "phone",
-      "reason": "Booked direct."
+      "reason": "Booked direct.",
+      "tag": null
     },
     {
       "id": "category:travel.hotels",
@@ -82,7 +88,8 @@
       "conditions": [],
       "rule": null,
       "open": "phone",
-      "reason": "Only for prepaid hotels booked through Amex Travel."
+      "reason": "Only for prepaid hotels booked through Amex Travel.",
+      "tag": null
     },
     {
       "id": "merchant:netflix",
@@ -93,7 +100,8 @@
       "conditions": ["Assumes an online purchase."],
       "rule": 1,
       "open": null,
-      "reason": null
+      "reason": null,
+      "tag": null
     },
     {
       "id": "category:drugstore",
@@ -104,7 +112,8 @@
       "conditions": [],
       "rule": 1,
       "open": null,
-      "reason": null
+      "reason": null,
+      "tag": null
     },
     {
       "id": "category:other",
@@ -115,7 +124,8 @@
       "conditions": [],
       "rule": 1,
       "open": null,
-      "reason": null
+      "reason": null,
+      "tag": null
     },
     {
       "id": "abroad",
@@ -126,7 +136,8 @@
       "conditions": [],
       "rule": 1,
       "open": null,
-      "reason": null
+      "reason": null,
+      "tag": null
     }
   ],
   "kinds": [
@@ -143,7 +154,8 @@
       ],
       "rule": 0,
       "open": null,
-      "reason": null
+      "reason": null,
+      "tag": null
     },
     {
       "id": "kind:dining",
@@ -154,7 +166,8 @@
       "conditions": [],
       "rule": null,
       "open": "phone",
-      "reason": null
+      "reason": null,
+      "tag": null
     },
     {
       "id": "kind:dining.fast_food",
@@ -165,7 +178,8 @@
       "conditions": [],
       "rule": null,
       "open": "phone",
-      "reason": null
+      "reason": null,
+      "tag": null
     },
     {
       "id": "kind:dining.fast_food|Coffee shop",
@@ -176,7 +190,8 @@
       "conditions": [],
       "rule": null,
       "open": "phone",
-      "reason": null
+      "reason": null,
+      "tag": null
     },
     {
       "id": "kind:dining.bars",
@@ -187,7 +202,8 @@
       "conditions": [],
       "rule": 1,
       "open": null,
-      "reason": null
+      "reason": null,
+      "tag": null
     },
     {
       "id": "kind:gas",
@@ -198,7 +214,8 @@
       "conditions": [],
       "rule": 1,
       "open": null,
-      "reason": null
+      "reason": null,
+      "tag": null
     },
     {
       "id": "kind:drugstore",
@@ -209,7 +226,8 @@
       "conditions": [],
       "rule": 1,
       "open": null,
-      "reason": null
+      "reason": null,
+      "tag": null
     }
   ],
   "here": {
@@ -222,6 +240,7 @@
     "rule": null,
     "open": "choice",
     "reason": null,
+    "tag": null,
     "expires": 1796580240000
   },
   "bonuses": [],
@@ -234,5 +253,6 @@
       "rule": "1x Amex Membership Rewards on everything else",
       "confidence": "This is a sure answer."
     }
-  ]
+  ],
+  "cards": { "amex-gold": "#d4af6a" }
 }

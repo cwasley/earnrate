@@ -60,9 +60,9 @@ let dining = nine.row("category:dining")!
 let costco = nine.row("merchant:costco")!
 let netflix = nine.row("merchant:netflix")!
 line("rows", [
-    groceries.spoken, "\\(groceries.more)",
+    groceries.spoken, groceries.marker ?? "none",
     dining.spoken, "\\(dining.onPhone)",
-    costco.spoken, "\\(costco.more)",
+    costco.spoken, costco.marker ?? "none",
     netflix.spoken,
     nine.row(nine.here!.key)?.label ?? "none", "\\(nine.row(nine.here!.key)!.here)", nine.row("here")?.label ?? "none",
     nine.row("kind:gas")?.label ?? "none",
@@ -107,6 +107,44 @@ for case_ in WatchFixtures.Screen.allCases {
     fixtures.append(case_.rawValue + " " + shape(WatchFixtures.screen(case_, now: now)))
 }
 line("fixtures", fixtures)
+let tracked = WatchFixtures.screen(.bonus, now: now)
+line("bonuses", tracked.bonuses.map { "\\($0.id):\\($0.fraction.map { "\\($0)" } ?? "none"):\\($0.color ?? "none")" } + [
+    "\\(tracked.shows(.bonuses))", "\\(try screen("empty").shows(.bonuses))", "\\(nine.bonuses.count)",
+    tracked.bonuses[1].spoken,
+])
+line("colors", [groceries.pick?.color ?? "none", costco.pick?.color ?? "none", dining.pick?.color ?? "none"])
+let links = [
+    WatchRoute.row("category:grocery.supermarket").url.absoluteString,
+    WatchRoute.bonuses.url.absoluteString,
+] + [
+    "earnrate-watch://row?id=category:dining", "earnrate-watch://row?id=merchant:costco", "earnrate-watch://row?id=abroad",
+    "earnrate-watch://bonuses", "earnrate-watch://row?id=here", "earnrate-watch://row?id=kind:gas",
+    "earnrate-watch://row?id=category:Dining", "earnrate-watch://row?id=category:", "earnrate-watch://row",
+    "earnrate-watch://row?id=category:gas&amount=12", "earnrate-watch://bonuses?card=amex-gold", "earnrate-watch://row/x?id=abroad",
+    "https://www.earnrate.dev/row?id=abroad", "earnrate-watch://store?id=category:gas",
+].map { text -> String in
+    switch WatchRoute(URL(string: text)!) {
+    case .row(let id): "row " + id
+    case .bonuses: "bonuses"
+    case nil: "nil"
+    }
+}
+line("links", links + [
+    WatchFixtures.launchLink(["watch", "-EarnrateWatchOpen", "earnrate-watch://bonuses"]).flatMap(WatchRoute.init) == .bonuses ? "open" : "none",
+    WatchFixtures.launchLink(["watch"]) == nil ? "nil" : "route",
+    // A row that left the list after the face was drawn opens the list.
+    nine.everydayRow("category:grocery.supermarket")?.label ?? "none",
+    nine.everydayRow("kind:gas")?.label ?? "none",
+    try screen("abroad").everydayRow("category:grocery.supermarket")?.label ?? "none",
+])
+let face = WatchFixtures.face(.bonus, now: now)
+line("face", [face.bonus?.name ?? "none", face.rows.first?.color ?? "none", WatchFixtures.face(.picks, now: now).bonus?.name ?? "none"])
+let amazon = nine.row("merchant:amazon")!
+line("markers", [
+    dining.marker ?? "none", amazon.marker ?? "none", netflix.marker ?? "none", none.marker ?? "none",
+    nine.row("category:gas")!.marker ?? "none", unsure.marker ?? "none",
+] + WatchFixtures.screen(.picks, now: now).everyday.map { $0.marker ?? "none" })
+line("percent", [0, 0.29, 1160.0 / 4000, 0.31, 0.57, 3999.0 / 4000, 0.9999999, 1, 1.4, -0.2].map(WatchWords.percent))
 line("fixture-rules", WatchFixtures.Screen.allCases.map { case_ in
     let s = WatchFixtures.screen(case_, now: now)
     return "\\(([s.here].compactMap { $0 } + s.everyday + s.places).allSatisfy { $0.pick == nil || $0.pick?.rule != nil })"
@@ -142,6 +180,7 @@ test.skipIf(!swiftc)(
           path.join(dir, 'screen'),
           path.join(SWIFT, 'WatchShared/Snapshot.swift'),
           path.join(SWIFT, 'WatchShared/SnapshotStore.swift'),
+          path.join(SWIFT, 'WatchShared/WatchRoute.swift'),
           path.join(SWIFT, 'Watch/WatchFixtures.swift'),
           path.join(SWIFT, 'Watch/WatchScreen.swift'),
           path.join(dir, 'main.swift'),
@@ -168,11 +207,11 @@ test.skipIf(!swiftc)(
         [
           'rows',
           'Groceries. Amex Blue Cash Preferred, 6% cash back. U.S. purchases only. Up to $6,000 of spending a calendar year. Superstores, convenience stores, warehouse clubs and meal-kit delivery services are not supermarkets',
-          '2',
+          '3 conditions',
           "Dining. Activate Freedom Flex's bonus by Dec 14 to earn 7% here. Check on iPhone",
           'true',
           'Costco. Chase Sapphire Preferred, 1x Chase Ultimate Rewards. Visa only in-store. Assumes an in-store purchase',
-          '1',
+          '2 conditions',
           'Streaming (Netflix). Check on iPhone',
           'Whole Foods Market',
           'true',
@@ -204,8 +243,68 @@ test.skipIf(!swiftc)(
           'empty Add cards on iPhone',
           'invalid Open earnrate on iPhone',
           'expired Open earnrate on iPhone',
+          'bonus 6 everyday, 3 places, 7 picks, here none',
         ].join('|'),
-        `fixture-rules|${Array(9).fill('true').join('|')}`,
+        // Every tracked bonus in the engine's order, with its card's color;
+        // the bonuses show beside the picks, never over a message.
+        [
+          'bonuses',
+          'amex-gold:0.31:#d4af6a',
+          'chase-freedom-flex:none:#22314f',
+          'chase-sapphire-preferred:1.0:#1f4f9c',
+          'true',
+          'false',
+          '0',
+          'Freedom Flex. $200 spent. 62 days left',
+        ].join('|'),
+        'colors|#1d3f7a|#1f4f9c|none',
+        // A complication opens an everyday row or the bonuses, and nothing
+        // else: no store, card or amount, and no other shape of link.
+        [
+          'links',
+          'earnrate-watch://row?id=category:grocery.supermarket',
+          'earnrate-watch://bonuses',
+          'row category:dining',
+          'row merchant:costco',
+          'row abroad',
+          'bonuses',
+          'nil',
+          'nil',
+          'nil',
+          'nil',
+          'nil',
+          'nil',
+          'nil',
+          'nil',
+          'nil',
+          'nil',
+          'open',
+          'nil',
+          'Groceries',
+          'none',
+          'none',
+        ].join('|'),
+        'face|Amex Gold|#1d3f7a|none',
+        // The lists show a count, a tag or a short reason, never a sentence:
+        // the row's own screen has them whole.
+        [
+          'markers',
+          'Activate first',
+          'Requires Amazon Prime.',
+          'none',
+          'No pick',
+          'none',
+          'none',
+          '3 conditions',
+          'Activate first',
+          'none',
+          '2 conditions',
+          'none',
+          'none',
+        ].join('|'),
+        // Whole percents stay whole, and only a met bonus reads 100%.
+        'percent|0%|29%|29%|31%|57%|99%|99%|100%|100%|0%',
+        `fixture-rules|${Array(10).fill('true').join('|')}`,
       ])
     } finally {
       await rm(dir, { recursive: true, force: true })
@@ -233,18 +332,21 @@ test('the Watch screens keep picks private, spoken whole and one tap from their 
   expect(explain).not.toMatch(
     /Text\(pick\.(name|rate)\)|Based on your saved cards/,
   )
-  // A reason with no pick can name a card and its offer, so it's hidden too.
-  for (const view of [list, answer])
-    expect(view).toMatch(/Text\(reason\)[^}]*?\.privacySensitive\(\)/)
+  // A reason with no pick can name a card and its offer, so it's hidden
+  // too, and so is the list's few words in its place.
+  expect(answer).toMatch(/Text\(reason\)[^}]*?\.privacySensitive\(\)/)
+  expect(list).toMatch(/Text\(marker\)[^}]*?\.privacySensitive\(\)/)
   // Each row and answer is read as one: card, what it's for, every
   // condition, and only what it's for while private text is hidden.
   for (const view of [list, answer])
     expect(view).toMatch(
       /\.accessibilityLabel\(redaction\.contains\(\.privacy\) \? row\.spokenPrivately : row\.spoken\)/,
     )
-  // Every condition shows on the answer; the list shows one and a count.
+  // Every condition shows on the answer; the list shows only a count, or a
+  // few words in a reason's place.
   expect(answer).toMatch(/ForEach\(pick\.conditions/)
-  expect(list).toMatch(/row\.more > 0/)
+  expect(list).toMatch(/row\.marker/)
+  expect(list).not.toMatch(/pick\.conditions|Text\(reason\)/)
   // The explanation is its own button, only under a pick.
   expect(answer).toMatch(
     /if row\.pick != nil \{\s*Button\("How this is worked out"/,
@@ -275,4 +377,22 @@ test('the Watch screens keep picks private, spoken whole and one tap from their 
   // No card id on screen, and no text cut short at large sizes.
   expect(views).not.toMatch(/cardId|lineLimit/)
   expect(views).not.toMatch(/\u2212/)
+})
+
+test('the face keeps the condition count on a narrow face, and the bonus screen hides its dates with its figures', () => {
+  const face = readFileSync(
+    path.join(SWIFT, 'WatchShared/WatchFaceViews.swift'),
+    'utf8',
+  )
+  const bonus = source('BonusView.swift')
+  // The rate is cut before the count.
+  expect(face).toMatch(
+    /Text\(pick\.rate\)\s*if let marker = Self\.marker\(pick\) \{\s*Text\(marker\)\s*\.fixedSize\(\)\s*\.layoutPriority\(1\)/,
+  )
+  expect(face).toMatch(/WatchWords\.percent\(fraction\)/)
+  // One modifier over the whole panel, after the deadline and posting month.
+  expect(bonus).toMatch(
+    /Text\(posts\)[\s\S]*?\}\s*\}\s*(\/\/[^\n]*\n\s*)?\.privacySensitive\(\)\s*\}\s*private var figure/,
+  )
+  expect(bonus.match(/\.privacySensitive\(\)/g)).toHaveLength(1)
 })
