@@ -537,7 +537,7 @@ describe('a brand or a kind of booking named with a travel site or agency', () =
       { brand: 'Carnival Cruise Line', site: 'Capital One Business Travel' },
     ])
     expect(e.assumptions).toContain(
-      'Booked through Capital One Business Travel, not with Carnival Cruise Line, so a card that earns more at Carnival Cruise Line may earn only its everyday rate here.',
+      'Booked through Capital One Business Travel, not with Carnival Cruise Line.',
     )
     expect(e.assumptions).not.toContain('Assumes a hotel booking.')
   })

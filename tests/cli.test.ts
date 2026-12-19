@@ -82,12 +82,7 @@ describe('output', () => {
       '2% back',
       'U.S. Bank Altitude Connect',
     ],
-    [
-      'Spa ticket paid onboard Silversea',
-      1,
-      '1% back',
-      'Royal ONE Visa Signature',
-    ],
+    ['Spa ticket paid onboard Silversea', 1, '1% back', 'Citi Double Cash'],
     [
       'Silversea onboard cruise fare',
       1,
@@ -100,19 +95,14 @@ describe('output', () => {
       '2% back',
       'U.S. Bank Altitude Connect',
     ],
-    [
-      'Silversea onboard booking a spa',
-      1,
-      '1% back',
-      'Royal ONE Visa Signature',
-    ],
-    ['Silversea onboard casino', 1, '1% back', 'Royal ONE Visa Signature'],
-    ['Silversea spa onboard', 1, '1% back', 'Royal ONE Visa Signature'],
+    ['Silversea onboard booking a spa', 1, '1% back', 'Citi Double Cash'],
+    ['Silversea onboard casino', 1, '1% back', 'Citi Double Cash'],
+    ['Silversea spa onboard', 1, '1% back', 'Citi Double Cash'],
     [
       'https://www.silversea.com/ onboard spa',
       1,
       '1% back',
-      'Royal ONE Visa Signature',
+      'Citi Double Cash',
     ],
   ])(
     '%s scopes the Chase caveat and rate',

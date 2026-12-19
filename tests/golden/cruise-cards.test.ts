@@ -8,8 +8,6 @@ import { WalletSchema } from '../../src/schema/wallet.ts'
 
 const goldenTest = test
 const DATE = '2026-12-18'
-const ROYAL_ONE = 'bank-of-america-royal-one'
-const CARNIVAL = 'barclays-carnival-rewards-mastercard'
 const NORWEGIAN = 'bank-of-america-norwegian-cruise-line'
 const PRINCESS = 'barclays-princess-rewards-visa'
 // 1% cash back on everything outside its bonus categories.
@@ -49,12 +47,6 @@ const everyCard = (merchant: string) =>
 
 describe("each cruise line's card earns its bonus on that line's fares and onboard charges", () => {
   goldenTest.each([
-    [ROYAL_ONE, 'Royal Caribbean', 3],
-    [ROYAL_ONE, 'Royal Caribbean onboard', 3],
-    [ROYAL_ONE, 'Celebrity Cruises', 3],
-    [ROYAL_ONE, 'Silversea', 3],
-    [CARNIVAL, 'Carnival', 3],
-    [CARNIVAL, 'Carnival onboard', 3],
     [NORWEGIAN, 'Norwegian Cruise Line', 3],
     [NORWEGIAN, 'NCL onboard', 3],
     [PRINCESS, 'Princess Cruises', 2],
@@ -67,21 +59,6 @@ describe("each cruise line's card earns its bonus on that line's fares and onboa
     const row = everyCard(merchant).ranked.find((r) => r.cardId === card)
     expect(row?.effectiveReturnPct).toBeCloseTo(pct)
   })
-
-  goldenTest(
-    'Royal ONE and Carnival points are spendable only with their own cruise lines, so neither card leads elsewhere',
-    () => {
-      expect(pick(ROYAL_ONE, 'Carnival').decision?.cardId).toBe(ONE_PERCENT)
-      expect(pick(CARNIVAL, 'Royal Caribbean').decision?.cardId).toBe(
-        ONE_PERCENT,
-      )
-      for (const place of ['Groceries', 'Shell', 'Norwegian Cruise Line']) {
-        const ids = everyCard(place).ranked.map((r) => r.cardId)
-        expect(ids).not.toContain(ROYAL_ONE)
-        expect(ids).not.toContain(CARNIVAL)
-      }
-    },
-  )
 
   goldenTest(
     "the Norwegian and Princess cards' points redeem beyond the line, so they earn their everyday rate at another line",

@@ -285,22 +285,6 @@
   sources:
     - https://www.usaa.com/banking/terms/usaa-eagle-navigator-visa-credit-card-reward-program/
 
-- id: royal-one-points
-  name: Royal ONE Rewards points
-  value_cents: 1.0
-  note: Points redeem only for cruise discounts and onboard credit with Royal Caribbean, Celebrity Cruises and Silversea, starting at 5,000 points; Bank of America values 30,000 points at $300. They can't be redeemed for cash.
-  sources:
-    - https://www.bankofamerica.com/credit-cards/products/royal-one-credit-card/
-    - https://www.royalcaribbean.com/royalone
-
-- id: carnival-rewards-points
-  name: Carnival Rewards points
-  value_cents: 1.0
-  note: Points redeem only with Carnival (cruises, onboard activities, shore excursions and Carnival merchandise), and Carnival sets what each reward costs in points; it publishes no fixed value, so 1¢ is a default. They have no cash value.
-  sources:
-    - https://cards.barclaycardus.com/banking/cards/carnival-rewards-mastercard/
-    - https://www.barclaycardus.com/applycontent/TnCs.jsp?tc48594
-
 - id: ncl-worldpoints
   name: Norwegian WorldPoints
   value_cents: 1.0

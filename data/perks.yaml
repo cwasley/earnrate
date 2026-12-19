@@ -2075,25 +2075,6 @@ brand_only:
       - card: tjx-rewards-credit-card
         url: https://apply.syf.com/cs/groups/public/documents/et_tcdoc/e045275.html
         quote: 'Rewards Certificates have no cash value and may not be redeemed for cash or its equivalent'
-  - currency: royal-one-points
-    at: [royal-caribbean, celebrity-cruises, silversea]
-    name: Royal Caribbean Group
-    evidence:
-      - card: bank-of-america-royal-one
-        url: https://www.bankofamerica.com/credit-cards/products/royal-one-credit-card/
-        quote: 'Redeem your points for cruise discounts or onboard credit'
-      - card: bank-of-america-royal-one
-        url: https://www.royalcaribbean.com/royalone
-        quote: 'have no cash value, cannot be redeemed for cash or its equivalent'
-  - currency: carnival-rewards-points
-    at: [carnival]
-    evidence:
-      - card: barclays-carnival-rewards-mastercard
-        url: https://cards.barclaycardus.com/banking/cards/carnival-rewards-mastercard/
-        quote: 'Redeem points for cruises, onboard activities, shore excursions, Carnival merchandise, and more.'
-      - card: barclays-carnival-rewards-mastercard
-        url: https://www.barclaycardus.com/applycontent/TnCs.jsp?tc48594
-        quote: 'Carnival Rewards Points earned through the use of your Card Account have no cash value or value of any kind.'
 
 # Credits their issuer limits to purchases in the U.S.: abroad they cover
 # nothing, so answers neither count nor offer them there.
@@ -2425,12 +2406,6 @@ offer_days:
     evidence:
       - url: https://www.bankofamerica.com/credit-cards/products/premium-rewards-credit-card/
         quote: 'after you make at least $4,000 in purchases in the first 90 days of account opening'
-  - card: bank-of-america-royal-one
-    days: 90
-    offer: { points: 30000, spend: 1500, months: 3 }
-    evidence:
-      - url: https://www.bankofamerica.com/credit-cards/products/royal-one-credit-card/
-        quote: 'after spending $1,500 on purchases within the first 90 days of account opening'
   - card: bank-of-america-travel-rewards
     days: 90
     offer: { points: 25000, spend: 1000, months: 3 }
@@ -2443,12 +2418,6 @@ offer_days:
     evidence:
       - url: https://www.bankofamerica.com/credit-cards/products/unlimited-cash-back-credit-card/
         quote: 'Online $250 cash rewards bonus after making at least $1,000 in purchases in the first 90 days'
-  - card: barclays-carnival-rewards-mastercard
-    days: 90
-    offer: { points: 50000, spend: 1000, months: 3 }
-    evidence:
-      - url: https://cards.barclaycardus.com/banking/credit-card/carnival-cruise-line/co_brand_partner_site/prequal/df3ac2df-4240-4bbc-9124-48efd39b6819/
-        quote: 'after spending $1,000 on purchases in the first 90 days'
   - card: barclays-jetblue-plus
     days: 90
     offer: { points: 60000, spend: 1000, months: 3 }

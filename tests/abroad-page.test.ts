@@ -136,7 +136,7 @@ describe('/abroad', () => {
     )
     const note = section('How this is worked out', '</details>')
     expect(note).toContain(
-      'The count of cards with no foreign fee includes Royal ONE, Carnival Rewards Mastercard, REI Co-op Mastercard, Nordstrom Visa and TJX Rewards Platinum Mastercard.',
+      'The count of cards with no foreign fee includes REI Co-op Mastercard, Nordstrom Visa and TJX Rewards Platinum Mastercard.',
     )
     expect(note).toContain(
       'The rankings leave out rewards you can spend only at one brand.',

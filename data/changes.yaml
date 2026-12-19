@@ -8,22 +8,11 @@
   changes:
     - cause: addition
       cards:
-        [
-          bank-of-america-royal-one,
-          barclays-carnival-rewards-mastercard,
-          bank-of-america-norwegian-cruise-line,
-          barclays-princess-rewards-visa,
-        ]
-      summary: "Four cruise line cards are new, each from its bank's own pages: Bank of America's Royal ONE Visa Signature (Royal Caribbean, Celebrity and Silversea) and Norwegian Cruise Line World Mastercard, and Barclays' Carnival Rewards Mastercard and Princess Rewards Visa. Answers at each cruise line, for its fares and onboard charges, can now name its card, and the weekly source check reads their pages."
+        [bank-of-america-norwegian-cruise-line, barclays-princess-rewards-visa]
+      summary: "Two cruise line cards are new, each from its bank's own pages: Bank of America's Norwegian Cruise Line World Mastercard and Barclays' Princess Rewards Visa. Answers at Norwegian and Princess, for their fares and onboard charges, can now name each line's card, and the weekly source check reads their pages."
     - cause: addition
-      currencies:
-        [
-          royal-one-points,
-          carnival-rewards-points,
-          ncl-worldpoints,
-          princess-rewards-points,
-        ]
-      summary: Four rewards currencies are new, each counted at 1 cent a point. Royal ONE, Norwegian and Princess points at the value their banks state for onboard credit, cruise discounts or statement credits; Carnival Rewards points as a default, since Carnival publishes no fixed value. Royal ONE and Carnival Rewards points redeem only with their own cruise lines, so they count only on purchases there.
+      currencies: [ncl-worldpoints, princess-rewards-points]
+      summary: Two rewards currencies are new, Norwegian WorldPoints and Princess Rewards Visa points, each counted at 1 cent a point, the value their banks state for onboard credit or statement credits.
 
 - version: '2026.12.18'
   date: 2026-12-18

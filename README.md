@@ -230,7 +230,7 @@ On earnrate.dev, the [statement check](https://earnrate.dev/statement) runs the 
 
 ## Supported cards
 
-148 cards, each modeled from the issuer's own terms and checked weekly against them:
+146 cards, each modeled from the issuer's own terms and checked weekly against them:
 
 - **American Express:** Gold, Platinum, Blue Cash Preferred, Blue Cash Everyday, Business Gold, Business Platinum, Blue Business Plus, Blue Business Cash
 - **American Express airline and hotel:** Delta SkyMiles Blue, Gold, Platinum, Reserve, Gold Business, Platinum Business, Reserve Business; Hilton Honors, Surpass, Aspire, Business; Marriott Bonvoy Brilliant, Bevy, Business
@@ -240,7 +240,7 @@ On earnrate.dev, the [statement check](https://earnrate.dev/statement) runs the 
 - **Capital One:** Venture X, Venture, VentureOne, Savor, Quicksilver, QuicksilverOne, Venture X Business, Spark Cash Plus, Spark Cash, Kohl's Card, Kohl's Rewards Visa, REI Co-op Mastercard
 - **Wells Fargo:** Active Cash, Autograph, Autograph Journey
 - **Bank of America:** Customized Cash Rewards, Unlimited Cash Rewards, Travel Rewards, Premium Rewards; Atmos Rewards Ascent, Summit, Business
-- **Cruise lines:** Royal ONE Visa Signature and Norwegian Cruise Line World Mastercard (Bank of America); Carnival Rewards Mastercard and Princess Rewards Visa (Barclays)
+- **Cruise lines:** Norwegian Cruise Line World Mastercard (Bank of America); Princess Rewards Visa (Barclays)
 - **TD Bank:** Target Circle Card, Nordstrom card, Nordstrom Visa
 - **U.S. Bank:** Cash+, Altitude Go, Altitude Connect, Smartly Visa Signature, Amazon Business World Elite Mastercard, Prime Business World Elite Mastercard
 - **PNC:** Cash Rewards Visa
