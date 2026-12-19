@@ -12,6 +12,13 @@ import {
 import type { Catalog } from '../schema/catalog.ts'
 import type { Wallet } from '../schema/wallet.ts'
 import { EPSILON } from './compare.ts'
+import {
+  onboardAccount,
+  onboardBill,
+  type CruiseSource,
+  type OnboardAccount,
+  type OnboardBill,
+} from './cruise-lines.ts'
 import { isUsTerritory } from './countries.ts'
 import { ALL_PERSONAL_CARDS, exploreCards } from './explore.ts'
 import { PORT_TEXT, portCurrency, type PortCurrency } from './ports.ts'
@@ -96,6 +103,14 @@ export type CruiseStay = {
   after: number
 }
 
+export type CruiseAccount = {
+  bill: OnboardBill | null
+  charged: NonNullable<OnboardAccount['charged']> | null
+  chargedSources: CruiseSource[]
+  hold: NonNullable<OnboardAccount['hold']> | null
+  holdSources: CruiseSource[]
+}
+
 export type CruisePlan = {
   scope: 'wallet' | 'every card'
   line: { id: string; name: string } | null
@@ -111,6 +126,9 @@ export type CruisePlan = {
   site: TripBooking | null
   direct: TripCard | null
   onboard: TripCard | null
+  // What the line's own pages say about its onboard account, for this
+  // trip: only facts on file, each with its source.
+  account: CruiseAccount | null
   inPort: CruisePortGroup[]
   excursions: { line: TripCard | null; port: TripCard | null }
   // The trip page's plan for the first place abroad (or the U.S.): its
@@ -339,6 +357,7 @@ export function cruisePlan(
     site,
     direct,
     onboard,
+    account: line === null ? null : cruiseAccount(catalog, line.id, request),
     inPort,
     excursions: { line: onboard, port: excursionPort },
     plan,
@@ -362,6 +381,25 @@ export const portGroupKey = (picks: AbroadPicks): string =>
     picks.allCharge,
     picks.noBackup,
   ])
+
+function cruiseAccount(
+  catalog: Catalog,
+  line: string,
+  request: CruiseRequest,
+): CruiseAccount | null {
+  const account = onboardAccount(catalog, line)
+  if (account === null) return null
+  const bill = onboardBill(catalog, line, request.from, request.ports)
+  if (bill === null && account.charged === null && account.hold === null)
+    return null
+  return {
+    bill,
+    charged: account.charged,
+    chargedSources: account.chargedSources,
+    hold: account.hold,
+    holdSources: account.holdSources,
+  }
+}
 
 function cruiseStay(request: CruiseRequest, plan: TripPlan): CruiseStay | null {
   const before = request.stay?.before ?? 0

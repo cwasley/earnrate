@@ -1,7 +1,12 @@
 import { describe, expect, test } from 'vitest'
 import { cruiseLineProblems } from '../src/data/cruise-integrity.ts'
 import { loadCatalog } from '../src/data/load.ts'
-import { onboardAccount } from '../src/engine/cruise-lines.ts'
+import {
+  ITINERARIES,
+  itineraryCurrency,
+  onboardAccount,
+  onboardBill,
+} from '../src/engine/cruise-lines.ts'
 import type { Catalog } from '../src/schema/catalog.ts'
 import type { CruiseLine } from '../src/schema/cruise-lines.ts'
 
@@ -74,6 +79,8 @@ describe("a cruise line's onboard account", () => {
       charged: null,
       hold: null,
       billingSources: [],
+      chargedSources: [],
+      holdSources: [],
     })
     expect(onboardAccount(catalog, 'disney-cruise-line')?.hold).toBeNull()
   })
@@ -88,6 +95,70 @@ describe("a cruise line's onboard account", () => {
       .filter((m) => m.category === 'travel.cruise')
       .map((m) => m.id)
     expect(cruises.filter((id) => !listed.has(id))).toEqual([])
+  })
+})
+
+describe("the bill's currency for a trip", () => {
+  const bill = (line: string, from: string, ports: string[]) =>
+    onboardBill(catalog, line, from, ports)?.currency ?? null
+
+  test('one currency on every sailing, with its quote', () => {
+    expect(onboardBill(catalog, 'royal-caribbean', 'US', ['BS'])).toEqual({
+      currency: 'USD',
+      sources: [
+        {
+          url: 'https://www.royalcaribbean.com/faq/questions/seapass-onboard-spending-account',
+          quote: 'Please note all onboard prices are in USD.',
+        },
+      ],
+    })
+    expect(bill('carnival', 'US', ['BS'])).toBe('ship')
+    expect(bill('cunard', 'GB', ['FR'])).toBeNull()
+  })
+
+  test.each([
+    ['msc-cruises', 'IT', ['ES', 'FR'], 'EUR'],
+    ['msc-cruises', 'DE', ['NO', 'DK'], 'EUR'],
+    ['msc-cruises', 'US', ['BS', 'MX'], 'USD'],
+    ['msc-cruises', 'US', ['BM'], 'USD'],
+    // From Martinique it could be the Antilles' euros or the Caribbean's.
+    ['msc-cruises', 'MQ', ['LC', 'BB'], null],
+    // From the U.K. it may be Southampton's pounds.
+    ['msc-cruises', 'GB', ['NO'], null],
+    // Lisbon isn't clearly any itinerary MSC names.
+    ['msc-cruises', 'IT', ['PT'], null],
+    // A Caribbean port in the Antilles could be either.
+    ['msc-cruises', 'US', ['BS', 'GP'], null],
+    ['msc-cruises', 'IT', ['US'], null],
+    ['explora-journeys', 'IT', ['GR'], 'EUR'],
+    ['explora-journeys', 'US', ['BS', 'MX'], 'USD'],
+    ['explora-journeys', 'US', ['CA'], 'USD'],
+    ['explora-journeys', 'GR', ['BS'], null],
+    ['princess-cruises', 'US', ['MX'], 'USD'],
+    ['princess-cruises', 'AU', ['NZ'], null],
+    ['princess-cruises', 'US', ['AU'], null],
+  ])('%s from %s to %j: %s', (line, from, ports, currency) => {
+    expect(bill(line, from, ports)).toBe(currency)
+  })
+
+  test('words with no places on file settle nothing', () => {
+    expect(
+      itineraryCurrency(
+        [
+          { currency: 'EUR', where: ['Mediterranean'] },
+          { currency: 'USD', where: ['Somewhere new'] },
+        ],
+        'IT',
+        ['GR'],
+      ),
+    ).toBeNull()
+  })
+
+  test('every itinerary in the data has its places', () => {
+    const words = (catalog.cruiseLines ?? []).flatMap((l) =>
+      (l.billed_in ?? []).flatMap((b) => b.where ?? []),
+    )
+    expect(words.filter((w) => ITINERARIES[w] === undefined)).toEqual([])
   })
 })
 

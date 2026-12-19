@@ -395,6 +395,18 @@ export const SCREENS: Screen[] = [
   },
   ...(
     [
+      ['trip-cruise-onboard-ncl', 'norwegian-cruise-line/US/BS+MX', 'BS'],
+      ['trip-cruise-onboard-msc', 'msc-cruises/IT/ES+FR', 'IT'],
+    ] as const
+  ).map(([name, cruise, country]) => ({
+    name,
+    open: 'travel:cruise#onboard',
+    wallet: 'trip' as const,
+    wait: 8,
+    args: cruiseArgs(country, 10, 17, cruise),
+  })),
+  ...(
+    [
       ['trip-cruise-mixed', 'travel', 10, 20],
       ['trip-cruise-mixed-dates', 'travel:dates', 10, 20],
       ['trip-cruise-mixed-there', 'travel', -1, 9],

@@ -245,6 +245,65 @@ describe('the trip page in cruise mode', () => {
   })
 })
 
+describe('the onboard account', () => {
+  const onboard = (line: string | null, from: string, ports: string[]) =>
+    travel({
+      wallet: SAMPLE,
+      today,
+      trip: {
+        ...CRUISE,
+        country: [from, ...ports].find((c) => c !== 'US') ?? 'US',
+        cruise: { line, from, ports },
+      },
+    }).trip.cruise?.onboard
+
+  test('a tile for each fact the line states, and where each comes from', () => {
+    const o = onboard('norwegian-cruise-line', 'US', ['BS'])
+    expect(o?.facts.map((f) => [f.label, f.value])).toEqual([
+      ['Billed in', 'U.S. dollars'],
+      ['Charged', 'Once, at the end'],
+      ['Hold', 'Up to $300'],
+    ])
+    expect(o?.factNote).toBeNull()
+    expect(o?.sources.map((x) => x.title)).toEqual([
+      "Where the bill's currency comes from",
+      'Where the charge and hold come from',
+    ])
+    expect(o?.sources[0]?.lines).toEqual([
+      '“The currency used on board our ships is the U.S. dollar.” ncl.com',
+    ])
+  })
+
+  test('a hold per person a day, charged as you go, a hold in pounds', () => {
+    expect(onboard('holland-america', 'US', ['CA'])?.facts.at(-1)?.value).toBe(
+      '$30 a person a day',
+    )
+    expect(
+      onboard('disney-cruise-line', 'US', ['BS'])?.facts.map((f) => f.value),
+    ).toEqual(['U.S. dollars', 'As you go'])
+    expect(
+      onboard('po-cruises', 'GB', ['ES'])?.facts.map((f) => f.value),
+    ).toEqual(['Pounds', '£50'])
+  })
+
+  test('billed by itinerary: euros in the Mediterranean, nothing when the ports leave it open', () => {
+    const med = onboard('msc-cruises', 'IT', ['ES', 'FR'])
+    expect(med?.facts.map((f) => [f.value, f.currency])).toEqual([
+      ['Euros', 'EUR'],
+    ])
+    expect(med?.factNote).toBe(
+      'In euros, so a foreign fee would land on the whole bill.',
+    )
+    expect(onboard('msc-cruises', 'GB', ['NO'])?.facts).toEqual([])
+    expect(onboard('msc-cruises', 'GB', ['NO'])?.sources).toEqual([])
+  })
+
+  test('no tiles for a line with nothing on file, or another line', () => {
+    expect(onboard('cunard', 'GB', ['FR'])?.facts).toEqual([])
+    expect(onboard(null, 'US', ['BS'])?.facts).toEqual([])
+  })
+})
+
 describe('nights on land before and after the cruise', () => {
   const ROME = {
     country: 'IT',

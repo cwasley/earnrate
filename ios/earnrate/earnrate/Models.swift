@@ -1884,14 +1884,25 @@ struct Trip: Decodable {
             let lines: [String]
         }
 
+        // A fact the line's own pages state: Billed in, Charged or Hold.
+        struct AccountFact: Decodable, Identifiable {
+            let id: String // "billed", "charged" or "hold"
+            let label: String
+            let value: String
+            let currency: String? // the bill's code, for its symbol
+        }
+
         struct Onboard: Decodable {
             let title: String
             let note: String?
             let label: String
             let pick: CardPick?
+            let facts: [AccountFact]
+            let factNote: String?
             let howTitle: String
             let rule: Fact?
             let assumes: Assumes
+            let sources: [Assumes]
             let confidence: Fact?
         }
 

@@ -399,6 +399,7 @@ import {
   BEST_CARD,
   cantUseLines,
   capitalize,
+  hostname,
   lowerFirst,
   categoryCards,
   askedScope,
@@ -564,6 +565,7 @@ import {
   cruisePlaces,
   cruisePlan,
   cruiseReminder,
+  type CruiseAccount,
   type CruisePortGroup,
 } from '../../src/engine/cruise.ts'
 import {
@@ -7879,9 +7881,21 @@ export type TripCruiseView = {
     note: string | null // the line's name
     label: string // "Put on the account"
     pick: CruiseCardView | null
+    // The line's own facts, a tile each, only those on file: Billed in,
+    // Charged and Hold. `currency` is the bill's code, for its symbol.
+    facts: {
+      id: 'billed' | 'charged' | 'hold'
+      label: string
+      value: string
+      currency: string | null
+    }[]
+    // Under the tiles, for a bill in another currency.
+    factNote: string | null
     howTitle: string
     rule: { title: string; text: string } | null
     assumes: { title: string; lines: string[] }
+    // Each fact's words from the line's own page, with its site.
+    sources: { title: string; lines: string[] }[]
     confidence: { title: string; text: string } | null
   }
   port: {
@@ -8032,6 +8046,24 @@ const CRUISE = {
   withAnyLine: 'With the line',
   onboardTitle: 'Onboard account',
   putOn: 'Put on the account',
+  billedIn: 'Billed in',
+  charged: 'Charged',
+  hold: 'Hold',
+  atEnd: 'Once, at the end',
+  asYouGo: 'As you go',
+  shipCurrency: "The ship's currency",
+  holdUpTo: (amount: string) => `Up to ${amount}`,
+  holdPerDay: (amount: string) => `${amount} a person a day`,
+  billNote: (plural: string) =>
+    `In ${plural}, so a foreign fee would land on the whole bill.`,
+  billFrom: "Where the bill's currency comes from",
+  chargeFrom: (charged: boolean, hold: boolean) =>
+    charged && hold
+      ? 'Where the charge and hold come from'
+      : charged
+        ? 'Where the charge comes from'
+        : 'Where the hold comes from',
+  source: (quote: string, url: string) => `“${quote}” ${hostname(url)}`,
   rule: 'The rule',
   assumes: 'Assumes',
   confidence: 'Confidence',
@@ -8584,6 +8616,7 @@ function tripCruise(
             },
           ])
         : null,
+      ...accountView(c, p.account),
       howTitle: HOW_CALCULATED,
       rule: onboard
         ? { title: CRUISE.rule, text: closed(capitalize(onboard.reason)) }
@@ -8640,6 +8673,92 @@ function tripCruise(
       ),
     },
     how: [...TRAVEL.how, TRAVEL.values, ...p.assumptions],
+  }
+}
+
+const HOLD_SYMBOLS: Record<string, string> = { EUR: '€', GBP: '£', AUD: 'A$' }
+
+// "$100", "£50"; another currency in words: "50 krónur".
+function holdAmount(c: Catalog, amount: number, currency: string): string {
+  if (currency === 'USD') return money(amount)
+  const symbol = HOLD_SYMBOLS[currency]
+  if (symbol !== undefined) return `${symbol}${num(amount)}`
+  const plural = c.countryCurrencies?.names[currency]?.plural ?? currency
+  return `${num(amount)} ${plural}`
+}
+
+// The onboard account's tiles, the line under them and where each fact
+// comes from: only what the line's pages state for this trip.
+function accountView(
+  c: Catalog,
+  account: CruiseAccount | null,
+): Pick<TripCruiseView['onboard'], 'facts' | 'factNote' | 'sources'> {
+  if (account === null) return { facts: [], factNote: null, sources: [] }
+  const facts: TripCruiseView['onboard']['facts'] = []
+  const bill = account.bill
+  const plural =
+    bill === null || bill.currency === 'ship'
+      ? null
+      : (c.countryCurrencies?.names[bill.currency]?.plural ?? null)
+  if (bill !== null && (bill.currency === 'ship' || plural !== null))
+    facts.push({
+      id: 'billed',
+      label: CRUISE.billedIn,
+      value:
+        bill.currency === 'ship' || plural === null
+          ? CRUISE.shipCurrency
+          : capitalize(plural),
+      currency: bill.currency === 'ship' ? null : bill.currency,
+    })
+  if (account.charged !== null)
+    facts.push({
+      id: 'charged',
+      label: CRUISE.charged,
+      value: account.charged === 'at-end' ? CRUISE.atEnd : CRUISE.asYouGo,
+      currency: null,
+    })
+  const hold = account.hold
+  if (hold !== null) {
+    const amount = holdAmount(c, hold.amount, hold.currency)
+    facts.push({
+      id: 'hold',
+      label: CRUISE.hold,
+      value:
+        hold.per === 'person-day'
+          ? CRUISE.holdPerDay(amount)
+          : hold.up_to
+            ? CRUISE.holdUpTo(amount)
+            : amount,
+      currency: null,
+    })
+  }
+  const shown = (id: string) => facts.some((f) => f.id === id)
+  const charge = shown('charged') ? account.chargedSources : []
+  const held = shown('hold') ? account.holdSources : []
+  const lines = (list: { quote: string; url: string }[]) =>
+    list.map((x) => CRUISE.source(x.quote, x.url))
+  return {
+    facts,
+    factNote:
+      bill !== null &&
+      bill.currency !== 'ship' &&
+      bill.currency !== 'USD' &&
+      plural !== null
+        ? CRUISE.billNote(plural)
+        : null,
+    sources: [
+      ...(shown('billed') && bill !== null && bill.sources.length > 0
+        ? [{ title: CRUISE.billFrom, lines: lines(bill.sources) }]
+        : []),
+      ...(charge.length + held.length > 0
+        ? [
+            {
+              title: CRUISE.chargeFrom(charge.length > 0, held.length > 0),
+              lines: lines([...charge, ...held]),
+            },
+          ]
+        : []),
+    ],
   }
 }
 
