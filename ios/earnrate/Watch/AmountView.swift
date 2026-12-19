@@ -5,10 +5,17 @@ import SwiftUI
 nonisolated enum WatchRecording {
     #if DEBUG
     // `-EarnrateWatchBooking YES`
-    static var enabled: Bool { UserDefaults.standard.bool(forKey: "EarnrateWatchBooking") }
+    static let enabled = argument("-EarnrateWatchBooking") == "YES"
     #else
     static let enabled = false
     #endif
+
+    // A launch argument's value, read from the process: the Watch's privacy
+    // manifest declares no defaults access.
+    static func argument(_ flag: String, _ arguments: [String] = ProcessInfo.processInfo.arguments) -> String? {
+        guard let i = arguments.firstIndex(of: flag), i + 1 < arguments.count else { return nil }
+        return arguments[i + 1]
+    }
 }
 
 // The purchases entered on this Watch and how to send or cancel one: the
@@ -70,7 +77,7 @@ struct AmountView: View {
         self.sent = sent
         self.close = close
         #if DEBUG
-        let start = max(0, UserDefaults.standard.integer(forKey: "EarnrateWatchAmount"))
+        let start = max(0, WatchRecording.argument("-EarnrateWatchAmount").flatMap(Int.init) ?? 0)
         #else
         let start = 0
         #endif
@@ -376,9 +383,8 @@ struct PurchaseLine: View {
         entries = (try? outbox.entries()) ?? []
     }
 
-    static func launchStart(_ arguments: [String] = ProcessInfo.processInfo.arguments) -> Start? {
-        guard let i = arguments.firstIndex(of: "-EarnrateWatchRecord"), i + 1 < arguments.count else { return nil }
-        return Start(rawValue: arguments[i + 1])
+    static func launchStart() -> Start? {
+        WatchRecording.argument("-EarnrateWatchRecord").flatMap(Start.init(rawValue:))
     }
 
     // The screen a start opens over the list: a row's amount, or one of the

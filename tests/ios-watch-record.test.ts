@@ -226,7 +226,7 @@ test('a purchase is recorded only from its own controls, gated like the phone’
 
   // Release builds show nothing new: the gate is Debug-only, as booking is.
   expect(amount).toMatch(
-    /#if DEBUG\s*\/\/ `-EarnrateWatchBooking YES`\s*static var enabled: Bool \{ UserDefaults\.standard\.bool\(forKey: "EarnrateWatchBooking"\) \}\s*#else\s*static let enabled = false\s*#endif/,
+    /#if DEBUG\s*\/\/ `-EarnrateWatchBooking YES`\s*static let enabled = argument\("-EarnrateWatchBooking"\) == "YES"\s*#else\s*static let enabled = false\s*#endif/,
   )
   // I used it is its own button, under the gate, and only for a row the
   // phone issued a token for; Purchases shows only under the gate.
