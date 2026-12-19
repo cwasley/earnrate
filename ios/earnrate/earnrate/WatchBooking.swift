@@ -670,6 +670,16 @@ import Foundation
         WatchHereTable.shared.invalidate()
     }
 
+    // Retired pairings that still have tokens: their retire couldn't be
+    // written (the phone was locked), so it runs now. The caller holds
+    // Spending's writer.
+    func retireLeft(_ retired: [String], inbox: WatchInbox?, now: Date = .now) throws {
+        let tokens = try read().tokens
+        for pairing in retired where tokens.contains(where: { $0["pairing"] as? String == pairing }) {
+            try retire(pairing, inbox: inbox, now: now)
+        }
+    }
+
     // Every Watch purchase on this phone, its tokens and estimates. The
     // generation stays, so no token from before can match again. The caller
     // holds Spending's writer.

@@ -3710,8 +3710,13 @@ struct BillRequest: Equatable {
         let previous = booking
         booking = Task { [weak self] in
             await previous?.value
-            guard let self, UIApplication.shared.isProtectedDataAvailable,
-                  let pairing = WatchSender.shared.pairing(), let inbox = WatchInbox.shared(),
+            guard let self, UIApplication.shared.isProtectedDataAvailable else { return }
+            // A retire made while locked, also after Disconnect left no pairing.
+            let retired = WatchSender.shared.retired()
+            if !retired.isEmpty {
+                try? await self.purchases.access { _ in try WatchBooking.shared.retireLeft(retired, inbox: WatchInbox.shared()) }
+            }
+            guard let pairing = WatchSender.shared.pairing(), let inbox = WatchInbox.shared(),
                   let engine = try? await self.purchaseEngine()
             else { return }
             // Before booking: a purchase from a Here sent while locked names one.

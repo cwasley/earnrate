@@ -55,6 +55,21 @@ describe('Watch purchases on the phone', () => {
     )
   })
 
+  test('a retire the locked phone couldn’t write runs at the next unlock, with or without a pairing', async () => {
+    const left = body(await source('WatchBooking.swift'), 'func retireLeft(')
+    expect(left).toMatch(
+      /for pairing in retired where tokens\.contains\(where: \{ \$0\["pairing"\] as\? String == pairing \}\) \{\s*try retire\(pairing, inbox: inbox, now: now\)/,
+    )
+    const book = body(await source('AppModel.swift'), 'func bookWatch(')
+    expect(book).toMatch(
+      /guard let self, UIApplication\.shared\.isProtectedDataAvailable else \{ return \}[\s\S]*?let retired = WatchSender\.shared\.retired\(\)\s*if !retired\.isEmpty \{\s*try\? await self\.purchases\.access \{ _ in try WatchBooking\.shared\.retireLeft\(retired, inbox: WatchInbox\.shared\(\)\) \}\s*\}\s*guard let pairing = WatchSender\.shared\.pairing\(\)/,
+    )
+    // bookWatch runs at every unlock.
+    expect(await source('WatchSender.swift')).toMatch(
+      /protectedDataDidBecomeAvailableNotification[\s\S]{0,200}AppModel\.shared\.bookWatch\(\)/,
+    )
+  })
+
   test('a purchase held for review is counted only past the engine’s checks', async () => {
     const booking = await source('WatchBooking.swift')
     const count = body(booking, 'func count(')
