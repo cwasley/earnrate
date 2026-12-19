@@ -284,3 +284,19 @@
   note: For a USAA Eagle Navigator holder, 10,000 points are worth $100 redeemed for travel and $70 redeemed for cash back, per USAA's reward terms.
   sources:
     - https://www.usaa.com/banking/terms/usaa-eagle-navigator-visa-credit-card-reward-program/
+
+- id: ncl-worldpoints
+  name: Norwegian WorldPoints
+  value_cents: 1.0
+  note: 5,000 points make a $50 Norwegian onboard credit, and 10,000 take $100 off a Norwegian cruise (1¢ a point). Points also redeem for travel, gift cards and cash, at values the pages don't state, from 2,500 points; they expire 5 years after the month they're earned.
+  sources:
+    - https://www.ncl.com/world-points
+    - https://www.bankofamerica.com/credit-cards/terms-and-conditions/?campaignid=4081937&productoffercode=PH&locale=en_US
+
+- id: princess-rewards-points
+  name: Princess Rewards Visa points
+  value_cents: 1.0
+  note: From 5,000 points, points are worth 1¢ as a statement credit against purchases from Princess, its sister lines (Carnival, Holland America, Cunard and others) or airlines of $50 or more from the past 180 days, and 25,000 points make a $250 Princess onboard credit. Gift cards and merchandise are also offered. Points don't expire while the account is open.
+  sources:
+    - https://www.barclaycardus.com/applycontent/TnCs.jsp?tc49250
+    - https://cards.barclaycardus.com/banking/credit-card/princess/visa-signature/co-brand-partner-site/e423c6db-0d35-4c90-b12e-eb4514d30704/

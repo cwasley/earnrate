@@ -115,6 +115,7 @@ export const without = ({
   billPrices,
   ports,
   costcoTravel,
+  cruiseLines,
   ...rest
 }: Catalog) => rest
 

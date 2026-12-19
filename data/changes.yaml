@@ -3,6 +3,47 @@
 # changed a term after earnrate had recorded the old value correctly; see
 # src/schema/changes.ts for the fields.
 
+- version: '2026.12.18.3'
+  date: 2026-12-18
+  changes:
+    - cause: addition
+      merchants:
+        [
+          royal-caribbean,
+          celebrity-cruises,
+          norwegian-cruise-line,
+          holland-america,
+          princess-cruises,
+          carnival,
+          disney-cruise-line,
+          msc-cruises,
+          virgin-voyages,
+          po-cruises,
+          seabourn,
+          explora-journeys,
+          ponant,
+        ]
+      summary: "Each cruise line's onboard account as its own pages state it: the currency it bills in (by itinerary for MSC, Explora and Princess, the ship's own for Carnival), whether the card is charged once at the end or as the account grows where a page says when, and the hold on the card. Viking, whose FAQ covers only its ocean cruises, and thirteen other lines with no readable page stating any of it are listed with a note saying why."
+      source: https://www.hollandamerica.com/en/us/faq/onboard-cruise-experience/onboard-information/shipboard-account
+
+- version: '2026.12.18.2'
+  date: 2026-12-18
+  changes:
+    - cause: addition
+      merchants: [royal-caribbean, celebrity-cruises, silversea, carnival]
+      summary: "Royal ONE points from Bank of America's Royal ONE card can be spent only at Royal Caribbean, Celebrity Cruises and Silversea, and Carnival Rewards points from Barclays' Carnival Rewards Mastercard only at Carnival, each quoted from its bank's or cruise line's pages. Neither card is listed yet, so no answer changes until they are."
+
+- version: '2026.12.18.1'
+  date: 2026-12-18
+  changes:
+    - cause: addition
+      cards:
+        [bank-of-america-norwegian-cruise-line, barclays-princess-rewards-visa]
+      summary: "Two cruise line cards are new, each from its bank's own pages: Bank of America's Norwegian Cruise Line World Mastercard and Barclays' Princess Rewards Visa. Answers at Norwegian and Princess, for their fares and onboard charges, can now name each line's card, and the weekly source check reads their pages."
+    - cause: addition
+      currencies: [ncl-worldpoints, princess-rewards-points]
+      summary: Two rewards currencies are new, Norwegian WorldPoints and Princess Rewards Visa points, each counted at 1 cent a point, the value their banks state for onboard credit or statement credits.
+
 - version: '2026.12.18'
   date: 2026-12-18
   changes:

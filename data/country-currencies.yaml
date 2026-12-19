@@ -69,6 +69,7 @@ currencies:
 
 # What each currency is called, and its plural in "choose pesos".
 names:
+  AUD: { name: Australian dollar, plural: Australian dollars }
   AWG: { name: Aruban florin, plural: florins }
   BBD: { name: Barbados dollar, plural: Barbados dollars }
   BMD: { name: Bermudian dollar, plural: Bermudian dollars }

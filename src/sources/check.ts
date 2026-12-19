@@ -93,6 +93,30 @@ export type OtherSource = {
   evidence: Card['evidence']
 }
 
+// data/perks.yaml's brand_only quotes from cards not in the catalog yet
+// (`card_pending`): watched on their own pages until the cards land.
+export function pendingBrandOnly(catalog: Catalog): OtherSource | null {
+  const evidence = (catalog.perks?.brand_only ?? []).flatMap((b) =>
+    b.evidence
+      .filter(
+        (e) =>
+          e.card_pending === true &&
+          !catalog.cards.some((c) => c.id === e.card),
+      )
+      .map((e) => ({
+        rule: `brand-only.${b.currency}`,
+        url: e.url,
+        quote: e.quote,
+      })),
+  )
+  if (evidence.length === 0) return null
+  return {
+    id: 'brand-only-ahead',
+    source_urls: [...new Set(evidence.map((e) => e.url))],
+    evidence,
+  }
+}
+
 type Sourced = OtherSource & { welcome_offer?: { varies?: boolean } }
 
 const sourced = (catalog: Catalog, others: OtherSource[]): Sourced[] => [
