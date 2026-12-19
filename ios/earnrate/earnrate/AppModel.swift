@@ -3138,7 +3138,7 @@ struct BillRequest: Equatable {
         guard let delivery = StoreNudges.shared.delivery(id) else { return }
         let place = StoreNudges.shared.places.first { $0.id == delivery.place }
         let picked = place.map { p in p.kind != nil && PlaceKinds.shared.kind(name: p.name, mapID: nil, at: p.location) == p.kind } ?? false
-        let use = NudgeRecord(delivery: delivery.id, cardId: delivery.cardId, paid: delivery.usedAt ?? delivery.at)
+        let use = NudgeRecord(delivery: delivery.id, cardId: delivery.cardId, paid: NudgeDeliveries.paid(delivery))
         let route = Route.place(delivery.query, kind: delivery.kind, from: picked ? "picked" : nil, at: place.map { Spot($0) },
                                 shown: delivery.cardId, tap: UUID().uuidString, use: use)
         if hasCards {

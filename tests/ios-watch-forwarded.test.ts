@@ -131,6 +131,15 @@ func told(_ id: String, _ event: String) -> String {
 }
 line([told("w-1", "e-1"), told("w-1", "e-2"), told("w-2", "e-1"), told("w-9", "e-1")])
 
+// Paid when I used it was taken, unless a late hand-off took it on another
+// day than the visit: then when the nudge was posted.
+let la = TimeZone(identifier: "America/Los_Angeles")!
+let visit = Date(timeIntervalSince1970: 1_796_580_000) // 2026-12-06 10:00 in LA
+var dated = [delivery("p-1", at: visit), delivery("p-2", at: visit), delivery("p-3", at: visit)]
+_ = NudgeDeliveries.take(&dated, "p-1", how: NudgeDelivery.queued, now: visit.addingTimeInterval(3600))
+_ = NudgeDeliveries.take(&dated, "p-2", how: NudgeDelivery.queued, now: visit.addingTimeInterval(day))
+line(dated.map { "\\(Int(NudgeDeliveries.paid($0, zone: la).timeIntervalSince(visit)))" })
+
 // Kept a week, or 30 days while one waits for an amount.
 var old = [delivery("week", at: now.addingTimeInterval(-8 * day)), delivery("wait", at: now.addingTimeInterval(-20 * day)),
            delivery("gone", at: now.addingTimeInterval(-31 * day)), delivery("new", at: now)]
@@ -292,6 +301,7 @@ describe.skipIf(!swiftc)('a store nudge’s I used it', () => {
         'true|true|false|false|o-1',
         'true|true|false|false|e-1|none|none|w-2',
         'kroger|used|used|nil',
+        '3600|0|0',
         'wait|new',
         'split|false|true',
         'kroger/amex-gold|none|none',
@@ -474,6 +484,9 @@ describe('the notification’s actions', () => {
     )
     expect(body(screen, 'private func releaseUsed()')).toMatch(
       /guard let delivery = unrecorded else \{ return \}\s*unrecorded = nil\s*StoreNudges\.shared\.requeue\(delivery\)/,
+    )
+    expect(source('earnrate/AppModel.swift')).toContain(
+      'let use = NudgeRecord(delivery: delivery.id, cardId: delivery.cardId, paid: NudgeDeliveries.paid(delivery))',
     )
     const sheet = source('earnrate/AnswerOptions.swift')
     expect(sheet).toContain('let date = purchaseDate ?? paid ?? .now')

@@ -236,7 +236,7 @@ struct WatchPurchasesView: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(delivery.query).font(.body.weight(.semibold))
                 Text([cardName(delivery.cardId),
-                      (delivery.usedAt ?? delivery.at).formatted(.dateTime.month(.abbreviated).day().hour().minute())]
+                      NudgeDeliveries.paid(delivery).formatted(.dateTime.month(.abbreviated).day().hour().minute())]
                     .filter { !$0.isEmpty }.joined(separator: " · "))
                     .font(.subheadline)
                     .foregroundStyle(Color.inkSecondary)

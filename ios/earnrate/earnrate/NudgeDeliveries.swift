@@ -124,6 +124,18 @@ nonisolated enum NudgeDeliveries {
         return true
     }
 
+    // When its purchase was paid: when I used it was taken, unless that fell
+    // on another day than the visit (a Watch's hand-off that reached the
+    // phone late), and then when the nudge was posted.
+    static func paid(_ delivery: NudgeDelivery, zone: TimeZone = .current) -> Date {
+        guard let used = delivery.usedAt else { return delivery.at }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = zone
+        let c = calendar.dateComponents([.year, .month, .day], from: used)
+        let day = String(format: "%04d-%02d-%02d", c.year ?? 0, c.month ?? 0, c.day ?? 0)
+        return day == delivery.day ? used : delivery.at
+    }
+
     // Newest first.
     static func waiting(_ list: [NudgeDelivery]) -> [NudgeDelivery] {
         list.filter(\.waiting).sorted { ($0.usedAt ?? $0.at) > ($1.usedAt ?? $1.at) }
