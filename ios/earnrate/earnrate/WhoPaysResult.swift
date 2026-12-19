@@ -4,13 +4,34 @@ import SwiftUI
 // rule and figure, the conditions that could change it, then the routine
 // reasoning folded under How this is worked out. When a side has no usable
 // cards, Every card's pick follows as its own answer. Read-only: no row
-// records, adds or saves anything.
+// records, adds or saves anything. On the Who pays? sheet (`sheet`) the
+// tiles above give the verdict, so the rows start with the winner's.
 struct WhoPaysResult: View {
     let comparison: WhoPaysComparison
     let every: String
+    var sheet = false
+
+    private func rows(_ view: WhoPaysComparison.View) -> [WhoPaysComparison.View.Row] {
+        guard sheet, let winner = view.winner else { return view.rows }
+        return view.rows.filter { $0.owner == winner } + view.rows.filter { $0.owner != winner }
+    }
 
     var body: some View {
-        if let view = comparison.view {
+        if let view = comparison.view, sheet {
+            Section {
+                ForEach(rows(view)) { row in
+                    OwnerRow(row: row, won: row.owner == view.winner)
+                }
+                ForEach(view.conditions + view.protections, id: \.self) { line in
+                    Text(line)
+                        .font(.footnote)
+                        .foregroundStyle(Color.primary)
+                }
+                AssumesDisclosure(title: view.disclosure.title,
+                                  lines: [view.disclosure.confidence] + view.disclosure.lines)
+            }
+            .surfaceRows()
+        } else if let view = comparison.view {
             Section {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(view.headline)
@@ -127,6 +148,7 @@ private struct CardPair: View {
 // row, owner first.
 private struct OwnerRow: View {
     let row: WhoPaysComparison.View.Row
+    var won = false
     @Environment(\.dynamicTypeSize) private var size
 
     var body: some View {
@@ -174,7 +196,7 @@ private struct OwnerRow: View {
 
     private var figure: some View {
         Text(row.figure)
-            .font(.headline)
-            .foregroundStyle(row.figure.isCost ? Color.caution : Color.primary)
+            .font(won ? .headline.bold() : .headline)
+            .foregroundStyle(row.figure.isCost ? Color.caution : won ? Color.accentColor : Color.primary)
     }
 }

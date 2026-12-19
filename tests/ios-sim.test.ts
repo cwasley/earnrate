@@ -146,7 +146,12 @@ test('smoke launches clear the previous partner even with an empty wallet', () =
     writeWallet(dir, null, true)
     expect(existsSync(file)).toBe(false)
     expect(knownScreen('who-pays-keep')?.args).toBeUndefined()
-    for (const name of ['who-pays-replace', 'who-pays-partner', 'answer-both'])
+    for (const name of [
+      'who-pays-replace',
+      'who-pays-partner',
+      'who-pays-plans-partner',
+      'answer-both',
+    ])
       expect(knownScreen(name)?.args).toContain('-EarnratePartner')
   } finally {
     rmSync(dir, { recursive: true, force: true })

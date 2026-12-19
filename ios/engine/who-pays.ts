@@ -47,16 +47,25 @@ export function comparePhonePurchase(
   request: PhoneWhoPaysRequest,
   bill: WhoPaysBill,
 ) {
-  const { local, other, repairWallet, needsCategory, view, every, picks } =
-    whoPaysAnswer(catalog, bill, {
-      local: request.localCards ?? request.wallet ?? null,
-      other: request.otherCards ?? [],
-      role: request.role ?? 'guest',
-      name: request.name ?? null,
-    })
+  const {
+    local,
+    other,
+    outcome,
+    repairWallet,
+    needsCategory,
+    view,
+    every,
+    picks,
+  } = whoPaysAnswer(catalog, bill, {
+    local: request.localCards ?? request.wallet ?? null,
+    other: request.otherCards ?? [],
+    role: request.role ?? 'guest',
+    name: request.name ?? null,
+  })
   return {
     local,
     other,
+    outcome,
     repairWallet,
     needsCategory,
     view,

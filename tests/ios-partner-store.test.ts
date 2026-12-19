@@ -31,12 +31,9 @@ test('a kept list is used only while every card in it is known', () => {
 test('the partner file is fully protected, out of backups and written whole', () => {
   const store = swift('PartnerStore.swift')
   expect(store).toContain('protection: FileProtectionType = .complete')
-  expect(store).toContain(
-    'current.fileProtection?.rawValue != Self.protection.rawValue',
-  )
-  expect(store).toContain(
-    'verified.fileProtection?.rawValue == Self.protection.rawValue',
-  )
+  expect(store).toContain('held: URLFileProtection = .complete')
+  expect(store).toContain('current.fileProtection != Self.held')
+  expect(store).toContain('verified.fileProtection == Self.held')
   expect(store).toContain('isExcludedFromBackup = true')
   expect(store).toContain('.applicationSupportDirectory')
   expect(store).toMatch(/rename\(temporary\.path, url\.path\)/)
@@ -61,10 +58,10 @@ test('keeping and forgetting a partner never touch My wallet or its iCloud copy'
   expect(swift('WalletCopy.swift')).not.toMatch(/PartnerStore|partner\./)
 })
 
-test('Friend for a guest, Partner once kept, and Forget to clear', () => {
+test('Their cards for a guest, Partner once kept, and Forget to clear', () => {
   const text = whoPaysScreen()
   expect(text.sides).toMatchObject({
-    guest: 'Friend’s cards',
+    guest: 'Their cards',
     saved: 'Partner’s cards',
   })
   expect(text.partner).toMatchObject({

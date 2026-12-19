@@ -122,6 +122,7 @@ export function whoPaysAnswer(
     local: mine.status,
     other: other.ok ? theirs.status : ('invalid' as const),
     linkError: other.ok ? null : other.reason,
+    outcome: comparison.outcome,
     repairWallet: mine.status === 'invalid' && !Array.isArray(context.local),
     needsCategory: bill.merchant.source === 'none',
     view:

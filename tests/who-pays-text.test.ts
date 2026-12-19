@@ -417,6 +417,39 @@ test('tax net estimates say they assume cap room', () => {
   expect(view.rows[0]?.notes.join(' ')).toContain(result.taxNet?.[0]?.note)
 })
 
+test('a typed name is trimmed, capped and given a typographic apostrophe', () => {
+  expect(personName('  Sam   Lee \n')).toBe('Sam Lee')
+  expect(personName("O'Brien")).toBe('O’Brien')
+  expect(personName('Maximiliana Alexandra Fitzgerald')).toBe(
+    'Maximiliana Alexandr',
+  )
+  expect(personName('👩‍👩‍👧'.repeat(25))).toBe('👩‍👩‍👧'.repeat(20))
+  for (const none of [null, undefined, '', '   ', 'you', 'You'])
+    expect(personName(none)).toBeNull()
+  expect([otherName('guest'), otherName('saved', ' ')]).toEqual([
+    'Friend',
+    'Partner',
+  ])
+  expect(otherName('saved', 'Sam')).toBe('Sam')
+  expect(['Sam', 'James', 'Partner'].map(whoseCards)).toEqual([
+    'Sam’s cards',
+    'James’s cards',
+    'Partner’s cards',
+  ])
+})
+
+test('a named partner heads the answer, its rows and what VoiceOver reads', () => {
+  const { bill, result } = compare('Dining', [active], [savor], {}, 'saved')
+  const view = whoPaysView(catalog, bill, result, 'saved', 'Sam')
+  expect(view.headline).toBe('Sam pays')
+  expect(view.winner).toBe('Sam')
+  expect(view.rows.map((r) => r.owner)).toEqual(['You', 'Sam'])
+  expect(view.spoken).toContain('Sam. Capital One Savor.')
+  expect(JSON.stringify(view)).not.toContain('Partner')
+  const plain = whoPaysView(catalog, bill, result, 'saved')
+  expect(plain.headline).toBe('Partner pays')
+})
+
 test('Amex Gold at a restaurant shows its dollar figure, with the cap as a note', () => {
   const { view } = compare('Chipotle', ['amex-gold'], [savor], {}, 'saved')
   expect(view.headline).toBe('You pay')
@@ -536,37 +569,4 @@ test('a side with no cards says so before what could change a comparison', () =>
   })
   const dinner = compare('Chipotle', gold, [], { amount: null }).view
   expect(dinner.headline).toBe('No comparison yet')
-})
-
-test('a typed name is trimmed, capped and given a typographic apostrophe', () => {
-  expect(personName('  Sam   Lee \n')).toBe('Sam Lee')
-  expect(personName("O'Brien")).toBe('O’Brien')
-  expect(personName('Maximiliana Alexandra Fitzgerald')).toBe(
-    'Maximiliana Alexandr',
-  )
-  expect(personName('👩‍👩‍👧'.repeat(25))).toBe('👩‍👩‍👧'.repeat(20))
-  for (const none of [null, undefined, '', '   ', 'you', 'You'])
-    expect(personName(none)).toBeNull()
-  expect([otherName('guest'), otherName('saved', ' ')]).toEqual([
-    'Friend',
-    'Partner',
-  ])
-  expect(otherName('saved', 'Sam')).toBe('Sam')
-  expect(['Sam', 'James', 'Partner'].map(whoseCards)).toEqual([
-    'Sam’s cards',
-    'James’s cards',
-    'Partner’s cards',
-  ])
-})
-
-test('a named partner heads the answer, its rows and what VoiceOver reads', () => {
-  const { bill, result } = compare('Dining', [active], [savor], {}, 'saved')
-  const view = whoPaysView(catalog, bill, result, 'saved', 'Sam')
-  expect(view.headline).toBe('Sam pays')
-  expect(view.winner).toBe('Sam')
-  expect(view.rows.map((r) => r.owner)).toEqual(['You', 'Sam'])
-  expect(view.spoken).toContain('Sam. Capital One Savor.')
-  expect(JSON.stringify(view)).not.toContain('Partner')
-  const plain = whoPaysView(catalog, bill, result, 'saved')
-  expect(plain.headline).toBe('Partner pays')
 })
