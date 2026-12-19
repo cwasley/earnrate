@@ -70,6 +70,10 @@ export type WatchToken = WatchRoute & {
 // the same day is a new generation. `holdings` is the key it compares.
 export type WatchWalletState = { generation: number; holdings: string }
 
+// What a store nudge's I used it was posted for, kept on the phone under
+// its delivery id: the store and card the notification named, on its day.
+export type WatchDelivery = { merchantId: string; cardId: string; day: string }
+
 const WatchPurchaseEvent = z.object({
   format: z.literal(WATCH_PURCHASE_FORMAT),
   pairing: z.string().min(1).max(200),
@@ -175,6 +179,8 @@ export function watchPurchase(
     today: string
     now: number
     seen: readonly string[] // event and delivery ids already handled
+    // The nudge the event's delivery id names, when the phone still has it.
+    delivery?: WatchDelivery | null
   },
   deps: WatchRouteDeps,
 ): WatchPurchaseResult {
@@ -219,6 +225,8 @@ export function watchPurchase(
   if (e.day !== civilDay(e.instant, e.zone)) return review('day')
   const token = input.token
   if (!issueStands(token, e, input.session.generation, input.version))
+    return review('stale')
+  if (e.delivery != null && !deliveryStands(input.delivery ?? null, token, e))
     return review('stale')
   if (e.amount === 'estimate') {
     if (token.ticket === null) return review('no-ticket')
@@ -505,6 +513,19 @@ const ticketOf = (route: WatchRoute) =>
     merchantId: route.merchantId,
     abroad: route.abroad,
   })
+
+// A purchase from a nudge's I used it books only at the store and with the
+// card that nudge named, on its day.
+const deliveryStands = (
+  delivery: WatchDelivery | null,
+  token: WatchToken,
+  e: WatchPurchaseEvent,
+) =>
+  delivery !== null &&
+  token.merchantId === delivery.merchantId &&
+  token.cardId === delivery.cardId &&
+  e.cardId === delivery.cardId &&
+  e.day === delivery.day
 
 // `cents`: the exact or confirmed amount. The card stays the one the Watch
 // showed; its answer for that amount must match the row's, with no
