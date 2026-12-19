@@ -327,6 +327,19 @@ test('the privacy page explains who can read a copy without distributing the rea
   const section = privacy.split('<h3 id="who-pays">')[1]?.split('<h3')[0]
   expect(section).toContain('software that handles the full URL')
   expect(section).toContain('cannot be revoked')
-  expect(section).toContain('Forget removes')
+  expect(section).toContain('Names never go in a link or code')
+  const app = privacy
+    .split('<h3 id="iphone-who-pays">')[1]
+    ?.split('<p id="card-for-here">')[0]
+    ?.replace(/<[^>]+>/g, '')
+    .replace(/\s+/g, ' ')
+  expect(app).toContain(
+    "a friend's name and any cards you pick are only for that comparison",
+  )
+  expect(app).toContain(
+    'an optional name you confirm, in a protected file excluded from backups',
+  )
+  expect(app).toContain('wallet, iCloud copy, widgets and network requests')
+  expect(app).toContain('Forget deletes the file')
   expect(privacy).not.toMatch(/href=["'][^"']*\/who-pays/)
 })
