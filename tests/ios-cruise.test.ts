@@ -262,7 +262,7 @@ describe('the onboard account', () => {
     expect(o?.facts.map((f) => [f.label, f.value])).toEqual([
       ['Billed in', 'U.S. dollars'],
       ['Charged', 'Once, at the end'],
-      ['Hold', 'Up to $300'],
+      ['First hold', 'Up to $300'],
     ])
     expect(o?.factNote).toBeNull()
     expect(o?.sources.map((x) => x.title)).toEqual([
@@ -284,6 +284,15 @@ describe('the onboard account', () => {
     expect(
       onboard('po-cruises', 'GB', ['ES'])?.facts.map((f) => f.value),
     ).toEqual(['Pounds', '£50'])
+  })
+
+  test('a hold is the first one only where the line says it is initial', () => {
+    const label = (line: string, from: string, ports: string[]) =>
+      onboard(line, from, ports)?.facts.find((f) => f.id === 'hold')?.label
+    expect(label('celebrity-cruises', 'US', ['BS'])).toBe('First hold')
+    expect(label('holland-america', 'US', ['CA'])).toBe('First hold')
+    expect(label('virgin-voyages', 'US', ['BS'])).toBe('First hold')
+    expect(label('po-cruises', 'GB', ['ES'])).toBe('Hold')
   })
 
   test('billed by itinerary: euros in the Mediterranean, nothing when the ports leave it open', () => {

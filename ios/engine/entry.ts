@@ -8049,6 +8049,7 @@ const CRUISE = {
   billedIn: 'Billed in',
   charged: 'Charged',
   hold: 'Hold',
+  firstHold: 'First hold',
   atEnd: 'Once, at the end',
   asYouGo: 'As you go',
   shipCurrency: "The ship's currency",
@@ -8721,9 +8722,13 @@ function accountView(
   const hold = account.hold
   if (hold !== null) {
     const amount = holdAmount(c, hold.amount, hold.currency)
+    // "First" only where the line's own words call the hold initial.
+    const initial = account.holdSources.some((s) =>
+      /\binitial\b/i.test(s.quote),
+    )
     facts.push({
       id: 'hold',
-      label: CRUISE.hold,
+      label: initial ? CRUISE.firstHold : CRUISE.hold,
       value:
         hold.per === 'person-day'
           ? CRUISE.holdPerDay(amount)
