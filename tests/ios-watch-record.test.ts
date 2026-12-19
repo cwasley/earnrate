@@ -291,6 +291,12 @@ test('a purchase is recorded only from its own controls, gated like the phone’
     amount.match(/redaction\.contains\(\.privacy\) \? "Purchase"/g),
   ).toHaveLength(2)
   expect(amount).toMatch(/redaction\.contains\(\.privacy\) \? "" : /)
+  expect(amount).toContain(
+    '.accessibilityLabel(redaction.contains(.privacy) ? "Card" : record.name)',
+  )
+  expect(amount).toMatch(
+    /\.accessibilityLabel\(redaction\.contains\(\.privacy\)\s*\? "Typical estimate" : "Typical estimate, /,
+  )
   expect(amount).toMatch(/if entry\.notSent \{ return "xmark\.circle" \}/)
   // An estimate waiting on iPhone shows the phone, on its screen and the
   // list alike.

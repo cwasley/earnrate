@@ -95,6 +95,7 @@ struct AmountView: View {
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
                     .privacySensitive()
+                    .accessibilityLabel(redaction.contains(.privacy) ? "Card" : record.name)
                 amount
                 Text("Turn the Crown · Tap cents")
                     .font(.footnote)
@@ -112,6 +113,8 @@ struct AmountView: View {
                     Button("Typical estimate · \(WatchWords.money(ticket))") { send(ticket, .estimate) }
                         .disabled(done)
                         .privacySensitive()
+                        .accessibilityLabel(redaction.contains(.privacy)
+                            ? "Typical estimate" : "Typical estimate, \(WatchWords.money(ticket))")
                 }
                 if failed {
                     Text("Not saved. Try again.")
