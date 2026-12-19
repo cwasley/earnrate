@@ -115,6 +115,7 @@ describe.skipIf(!swiftc)('the Watch’s Here follows one stop', () => {
         '-o',
         path.join(dir, 'arrival'),
         path.join(APP, 'earnrate/WatchArrival.swift'),
+        path.join(APP, 'earnrate/PreviewFeatures.swift'),
         path.join(dir, 'main.swift'),
       ],
       { timeout: 180_000 },
@@ -203,9 +204,7 @@ test('Here lasts as long on the phone as in the engine', async () => {
   )
   expect(lasts).not.toBeNull()
   expect(Number(lasts?.[1]) * Number(lasts?.[2]) * 1000).toBe(WATCH_HERE_MS)
-  expect(arrival).toMatch(
-    /#if DEBUG\n\s+static let offered = true\n\s+#else\n\s+static let offered = false\n\s+#endif/,
-  )
+  expect(arrival).toContain('static var offered: Bool { PreviewFeatures.on }')
 })
 
 test('the engine answers the store the phone sends as Here, and nothing once it expires', () => {
@@ -346,7 +345,7 @@ describe('the app feeds Here from the arrivals store nudges take', () => {
     )
     const store = await source('WatchShared/SnapshotStore.swift')
     expect(body(store, 'func refreshFace(')).toMatch(
-      /throws \{\s*try dropExpiredHere\(now: now\)/,
+      /throws \{\s*try\? dropExpiredHere\(now: now\)/,
     )
   })
 })

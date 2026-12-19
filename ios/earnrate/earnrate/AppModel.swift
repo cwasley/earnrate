@@ -168,7 +168,7 @@ struct BillRequest: Equatable {
         case web(URL) // an earnrate.dev link (Universal Links)
         case newsCard(String, URL) // an announcement's card, or its page on the site when the phone's data hasn't the card
         case watched(String) // a store nudge, by its place's id
-        case used(String) // a store nudge's I used it, by its delivery: the record sheet
+        case used(String, fromReview: Bool = false) // a store nudge's I used it, by its delivery: the record sheet
         case watchPurchases // Settings, at Watch purchases
         case purchases // the Apple Pay purchases logged
         case changes // What changed on the saved cards
@@ -3077,8 +3077,8 @@ struct BillRequest: Equatable {
         case .watched(let id):
             guard let place = StoreNudges.shared.places.first(where: { $0.id == id }) else { return }
             openPlace(place)
-        case .used(let id):
-            openUsed(id)
+        case .used(let id, let fromReview):
+            openUsed(id, fromReview: fromReview)
         case .watchPurchases:
             tab = .wallet
             setWalletPath([])
@@ -3095,11 +3095,12 @@ struct BillRequest: Equatable {
     private static let useWaitsKey = "nudgeUseWaits"
 
     // A nudge's I used it that waits on the phone with no amount (a tap
-    // that ran in the background, or a Watch's hand-off): Watch purchases
-    // opens once, now with the app in front, else at its next foreground.
-    func useWaits() {
+    // that ran in the background, a Watch's hand-off, or an answer that
+    // can't record its card): Watch purchases opens once, now with the app
+    // in front unless `now` is false, else at its next foreground.
+    func useWaits(now: Bool = true) {
         UserDefaults.standard.set(true, forKey: Self.useWaitsKey)
-        if UIApplication.shared.applicationState == .active { showWaitingUse() }
+        if now, UIApplication.shared.applicationState == .active { showWaitingUse() }
     }
 
     func showWaitingUse() {
@@ -3134,11 +3135,12 @@ struct BillRequest: Equatable {
     // The answer for a nudge's store, from the place's own name, with the
     // record sheet open for the card the nudge named, dated when I used it
     // was tapped. A place since removed is found by its name alone.
-    private func openUsed(_ id: String) {
+    private func openUsed(_ id: String, fromReview: Bool) {
         guard let delivery = StoreNudges.shared.delivery(id) else { return }
         let place = StoreNudges.shared.places.first { $0.id == delivery.place }
         let picked = place.map { p in p.kind != nil && PlaceKinds.shared.kind(name: p.name, mapID: nil, at: p.location) == p.kind } ?? false
-        let use = NudgeRecord(delivery: delivery.id, cardId: delivery.cardId, paid: delivery.usedAt ?? delivery.at)
+        let use = NudgeRecord(delivery: delivery.id, cardId: delivery.cardId, paid: NudgeDeliveries.paid(delivery),
+                              fromReview: fromReview)
         let route = Route.place(delivery.query, kind: delivery.kind, from: picked ? "picked" : nil, at: place.map { Spot($0) },
                                 shown: delivery.cardId, tap: UUID().uuidString, use: use)
         if hasCards {
@@ -3603,7 +3605,7 @@ struct BillRequest: Equatable {
         guard let tables = try? JSONSerialization.data(withJSONObject: compact) else { return }
         let catalog = isReady ? dataVersion : ((try? await purchaseEngine().info().version) ?? "")
         guard !Task.isCancelled else { return }
-        sender.send(tables, catalog: catalog, generation: generation)
+        sender.send(tables, catalog: catalog, generation: generation, recording: WatchBooking.enabled)
         await prepareWatch(saved, link: generation, catalog: catalog)
     }
 
@@ -3698,7 +3700,7 @@ struct BillRequest: Equatable {
             compact["live"] = Int64(live.timeIntervalSince1970 * 1000)
         }
         guard let tables = try? JSONSerialization.data(withJSONObject: compact) else { return false }
-        sender.send(tables, catalog: prepared.catalog, generation: generation)
+        sender.send(tables, catalog: prepared.catalog, generation: generation, recording: WatchBooking.enabled)
         if shown.stale { sender.owe() }
         return true
     }
@@ -3710,8 +3712,13 @@ struct BillRequest: Equatable {
         let previous = booking
         booking = Task { [weak self] in
             await previous?.value
-            guard let self, UIApplication.shared.isProtectedDataAvailable,
-                  let pairing = WatchSender.shared.pairing(), let inbox = WatchInbox.shared(),
+            guard let self, UIApplication.shared.isProtectedDataAvailable else { return }
+            // A retire made while locked, also after Disconnect left no pairing.
+            let retired = WatchSender.shared.retired()
+            if !retired.isEmpty {
+                try? await self.purchases.access { _ in try WatchBooking.shared.retireLeft(retired, inbox: WatchInbox.shared()) }
+            }
+            guard let pairing = WatchSender.shared.pairing(), let inbox = WatchInbox.shared(),
                   let engine = try? await self.purchaseEngine()
             else { return }
             // Before booking: a purchase from a Here sent while locked names one.

@@ -35,14 +35,14 @@ const copy = async () => {
   return read
 }
 
-describe('Lock Screen stays out of Release until its gates pass', () => {
-  test('only a Debug build offers the choice', async () => {
+describe('Lock Screen stays out of the App Store until its gates pass', () => {
+  test('only a preview build (Debug or TestFlight) offers the choice', async () => {
     const preference = declaration(
       await swift('ShoppingSession.swift'),
       'struct NudgePreference',
     )
-    expect(preference).toMatch(
-      /#if DEBUG\s*static let offered = true\s*#else\s*static let offered = false\s*#endif/,
+    expect(preference).toContain(
+      'static var offered: Bool { PreviewFeatures.on }',
     )
   })
 

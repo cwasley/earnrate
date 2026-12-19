@@ -44,6 +44,8 @@ nonisolated struct NudgeRecord: Hashable {
     let delivery: String
     let cardId: String
     let paid: Date
+    // Opened from Watch purchases' Enter amount, not the nudge itself.
+    var fromReview = false
 }
 
 nonisolated enum NudgeDeliveries {
@@ -65,6 +67,16 @@ nonisolated enum NudgeDeliveries {
         guard let found = list.first(where: { $0.id == id }), found.open(to: event) else { return nil }
         return ["merchantId": found.merchantId, "cardId": found.cardId, "day": found.day]
     }
+
+    // What the engine's `watchPurchase` is told of it: the identity, "used"
+    // when its I used it went another way (so confirming never counts the
+    // purchase too), or nil when this phone no longer has it.
+    static func checked(_ list: [NudgeDelivery], _ id: String, event: String) -> Any? {
+        if let identity = bookable(list, id, event: event) { return identity }
+        return list.contains(where: { $0.id == id }) ? used : nil
+    }
+
+    static let used = "used"
 
     // A Watch purchase carrying it was checked: taken by that event, so the
     // phone never opens a second sheet for the same visit. False when it
@@ -112,6 +124,18 @@ nonisolated enum NudgeDeliveries {
         else { return false }
         list[i].use = NudgeDelivery.queued
         return true
+    }
+
+    // When its purchase was paid: when I used it was taken, unless that fell
+    // on another day than the visit (a Watch's hand-off that reached the
+    // phone late), and then when the nudge was posted.
+    static func paid(_ delivery: NudgeDelivery, zone: TimeZone = .current) -> Date {
+        guard let used = delivery.usedAt else { return delivery.at }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = zone
+        let c = calendar.dateComponents([.year, .month, .day], from: used)
+        let day = String(format: "%04d-%02d-%02d", c.year ?? 0, c.month ?? 0, c.day ?? 0)
+        return day == delivery.day ? used : delivery.at
     }
 
     // Newest first.

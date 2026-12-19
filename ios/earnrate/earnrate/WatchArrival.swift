@@ -27,13 +27,9 @@ nonisolated struct WatchArrival: Equatable {
     // A callback's time can run a little ahead of the phone's clock.
     static let skew: TimeInterval = 60
 
-    // Off in Release until the Watch's privacy copy ships: no store goes to
-    // a Watch from a Release build.
-    #if DEBUG
-    static let offered = true
-    #else
-    static let offered = false
-    #endif
+    // Off from the App Store until the Watch's privacy copy ships: no store
+    // goes to a Watch from an App Store install.
+    static var offered: Bool { PreviewFeatures.on }
 
     private(set) var store: Store?
     // The newest time reported: a callback older than it never replaces Here.

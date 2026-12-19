@@ -32,6 +32,9 @@ struct AnswerScreen: View {
     // A nudge's I used it: the record sheet opens once for its card.
     private let use: NudgeRecord?
     @State private var usedOpened = false
+    // The nudge whose sheet is open with nothing recorded yet: closed so,
+    // it waits in Watch purchases again.
+    @State private var unrecorded: String?
     @State private var both: Bool?
     @State private var pair: AnswerPair?
 
@@ -172,6 +175,7 @@ struct AnswerScreen: View {
         .sensoryFeedback(.selection, trigger: abroad)
         .closedFromOutside($recording)
         .sheet(item: $recording, onDismiss: {
+            releaseUsed()
             guard recordedOverEveryday else { return }
             recordedOverEveryday = false
             Task { await model.answerPaidOff() }
@@ -180,10 +184,14 @@ struct AnswerScreen: View {
                         kind: booking.kind, kindFrom: booking.kindFrom, abroad: booking.abroad,
                         payment: booking.payment, whole: whole, paid: booking.paid) { kept in
                 recordedOverEveryday = kept && booking.target.beatsEveryday
+                unrecorded = nil
                 if kept, let delivery = booking.delivery { StoreNudges.shared.settle(delivery) }
             } undone: {
+                unrecorded = nil
                 if let delivery = booking.delivery { StoreNudges.shared.requeue(delivery) }
             }
+            // Also when the screen goes with it (Watch purchases opening).
+            .onDisappear { releaseUsed() }
         }
         // Leaving an answer whose pick beat the everyday card.
         .onDisappear {
@@ -240,18 +248,36 @@ struct AnswerScreen: View {
     private func openUsed(_ answer: Answer, key: Key) {
         guard let use, !usedOpened else { return }
         usedOpened = true
-        guard let ask = answer.record, !pairing, ask.cards.contains(use.cardId) else { return }
+        guard let ask = answer.record, !pairing, ask.cards.contains(use.cardId) else {
+            leaveWaiting(use)
+            return
+        }
         let target: RecordTarget
         if let pick = answer.pick, pick.cardId == use.cardId {
             target = RecordTarget(cardId: pick.cardId, name: pick.name, art: pick.art, beatsEveryday: pick.beatsEveryday)
         } else if let row = answer.rows.first(where: { $0.card.id == use.cardId }) {
             target = RecordTarget(cardId: row.card.id, name: row.card.shortName, art: row.card.art)
         } else {
+            leaveWaiting(use)
             return
         }
         guard StoreNudges.shared.opened(use.delivery) else { return }
+        unrecorded = use.delivery
         recording = Recording(target: target, ask: ask, store: answer.title, kind: key.kind, kindFrom: key.kindFrom,
                               abroad: key.abroad, payment: key.payment, paid: use.paid, delivery: use.delivery)
+    }
+
+    // Watch purchases opens at the next foreground (not now: its Enter
+    // amount leads here), and never for an answer opened from there, which
+    // would reopen it at every foreground.
+    private func leaveWaiting(_ use: NudgeRecord) {
+        if !use.fromReview { model.useWaits(now: false) }
+    }
+
+    private func releaseUsed() {
+        guard let delivery = unrecorded else { return }
+        unrecorded = nil
+        StoreNudges.shared.requeue(delivery)
     }
 }
 

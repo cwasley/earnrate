@@ -93,11 +93,12 @@ final class WatchSender: NSObject, WCSessionDelegate {
         }
     }
 
-    func send(_ tables: Data, catalog: String, generation: Int) {
+    func send(_ tables: Data, catalog: String, generation: Int, recording: Bool = false) {
         guard let session, let (url, saved) = load() else { return }
         owed = false
         var link = saved
-        guard let (data, digest) = link.snapshot(tables, catalog: catalog, generation: generation, now: .now, zone: .current),
+        guard let (data, digest) = link.snapshot(tables, catalog: catalog, generation: generation, now: .now, zone: .current,
+                                                 recording: recording),
               (try? link.save(url)) != nil
         else { return }
         do {

@@ -256,17 +256,19 @@ test('a purchase is recorded only from its own controls, gated like the phone’
     'BonusView.swift',
   ].map(source)
 
-  // Release builds show nothing new: the gate is Debug-only, as booking is.
-  expect(amount).toMatch(
-    /#if DEBUG\s*\/\/ `-EarnrateWatchBooking YES`\s*static let enabled = argument\("-EarnrateWatchBooking"\) == "YES"\s*#else\s*static let enabled = false\s*#endif/,
+  // Only where the phone books Watch purchases, as its snapshot says, or a
+  // Debug fixture launched with booking.
+  expect(source('WatchRecording.swift')).toMatch(
+    /#if DEBUG\s*\/\/ `-EarnrateWatchBooking YES`[^\n]*\s*static let launched = argument\("-EarnrateWatchBooking"\) == "YES"\s*#else\s*static let launched = false\s*#endif\s*static func enabled\(_ screen: WatchScreen\?, launched: Bool = launched\) -> Bool \{\s*launched \|\| screen\?\.recording == true/,
   )
   // I used it is its own button, under the gate, and only for a row the
   // phone issued a token for; Purchases shows only under the gate.
+  expect(app).toContain('recording: WatchRecording.enabled(screen)')
   expect(answer).toMatch(
-    /if WatchRecording\.enabled, let record = row\.record \{\s*Button\("I used it"\) \{ use\(record\) \}/,
+    /if recording, let record = row\.record \{\s*Button\("I used it"\) \{ use\(record\) \}/,
   )
   expect(list).toMatch(
-    /if WatchRecording\.enabled, purchases > 0 \{\s*Button \{\s*open\(\.purchases\)/,
+    /if WatchRecording\.enabled\(screen\), purchases > 0 \{\s*Button \{\s*open\(\.purchases\)/,
   )
   // Never from a tap on the answer or a Double Tap.
   for (const file of watchFiles) {

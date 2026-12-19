@@ -8,8 +8,8 @@ import Foundation
 // excluded from backup; a file this app can't read is never written over.
 // A purchase is booked through ApplePayLog's manual path, in the same
 // transaction that checked it, so a Watch purchase pairs with a Wallet tap,
-// undoes and recovers as a phone one does. Debug-gated until the Watch's
-// review and purchase screens ship.
+// undoes and recovers as a phone one does. A preview until the Watch's
+// review and purchase screens ship (`enabled`).
 @MainActor final class WatchBooking {
     static let shared: WatchBooking = WatchBooking(file: URL.applicationSupportDirectory.appending(path: fileName),
                                      log: { .shared }, commit: { AppModel.shared.purchases })
@@ -19,11 +19,12 @@ import Foundation
     // WATCH_RETRY_MS: a token outlives its row by the Watch's retry window.
     static let retry: TimeInterval = 7 * 24 * 60 * 60
 
+    // Debug builds book only with `-EarnrateWatchBooking YES`; other builds
+    // book only when archived as a preview, never from the App Store.
     #if DEBUG
-    // `-EarnrateWatchBooking YES`
     static var enabled: Bool { UserDefaults.standard.bool(forKey: "EarnrateWatchBooking") }
     #else
-    static let enabled = false
+    static var enabled: Bool { PreviewFeatures.on }
     #endif
 
     // Watch purchases' review on the phone: with booking, and only where a
@@ -318,10 +319,10 @@ import Foundation
         ])
         // Checked under the writer: taken by this event, so the phone can't
         // open it too. Unsaved, it's tried again; taken meanwhile, held.
-        if let used, delivery != nil {
+        if let used, delivery is [String: String] {
             switch StoreNudges.shared.watchTook(used, event: entry.event) {
             case true?: break
-            case false?: throw NotBooked.review("stale")
+            case false?: throw NotBooked.review(NudgeDeliveries.used)
             case nil: throw CocoaError(.fileWriteUnknown)
             }
         }
@@ -495,7 +496,9 @@ import Foundation
     // refusal leaves it as it was.
     func count(_ event: String, cents: Int, inbox: WatchInbox, engine: Engine) async throws -> WatchReceipt? {
         guard cents > 0, let entry = try inbox.entries().first(where: { $0.event == event }),
-              entry.state == .review || entry.state == .pending, let data = entry.purchase,
+              entry.state == .review || entry.state == .pending,
+              Self.countable.contains(entry.review ?? (entry.state == .pending ? "retired" : "stale")),
+              let data = entry.purchase,
               let purchase = try? WatchPurchase.decode(data), try inbox.claim(event) else { throw SpendFailure.conflict }
         let id = Self.entryID(pairing: entry.pairing, event: event)
         let row: PurchaseEntry
@@ -665,6 +668,16 @@ import Foundation
         kept.tokens.removeAll { $0["pairing"] as? String == pairing }
         try write(kept)
         WatchHereTable.shared.invalidate()
+    }
+
+    // Retired pairings that still have tokens: their retire couldn't be
+    // written (the phone was locked), so it runs now. The caller holds
+    // Spending's writer.
+    func retireLeft(_ retired: [String], inbox: WatchInbox?, now: Date = .now) throws {
+        let tokens = try read().tokens
+        for pairing in retired where tokens.contains(where: { $0["pairing"] as? String == pairing }) {
+            try retire(pairing, inbox: inbox, now: now)
+        }
     }
 
     // Every Watch purchase on this phone, its tokens and estimates. The

@@ -55,6 +55,21 @@ describe('Watch purchases on the phone', () => {
     )
   })
 
+  test('a retire the locked phone couldn’t write runs at the next unlock, with or without a pairing', async () => {
+    const left = body(await source('WatchBooking.swift'), 'func retireLeft(')
+    expect(left).toMatch(
+      /for pairing in retired where tokens\.contains\(where: \{ \$0\["pairing"\] as\? String == pairing \}\) \{\s*try retire\(pairing, inbox: inbox, now: now\)/,
+    )
+    const book = body(await source('AppModel.swift'), 'func bookWatch(')
+    expect(book).toMatch(
+      /guard let self, UIApplication\.shared\.isProtectedDataAvailable else \{ return \}[\s\S]*?let retired = WatchSender\.shared\.retired\(\)\s*if !retired\.isEmpty \{\s*try\? await self\.purchases\.access \{ _ in try WatchBooking\.shared\.retireLeft\(retired, inbox: WatchInbox\.shared\(\)\) \}\s*\}\s*guard let pairing = WatchSender\.shared\.pairing\(\)/,
+    )
+    // bookWatch runs at every unlock.
+    expect(await source('WatchSender.swift')).toMatch(
+      /protectedDataDidBecomeAvailableNotification[\s\S]{0,200}AppModel\.shared\.bookWatch\(\)/,
+    )
+  })
+
   test('a purchase held for review is counted only past the engine’s checks', async () => {
     const booking = await source('WatchBooking.swift')
     const count = body(booking, 'func count(')
@@ -69,20 +84,30 @@ describe('Watch purchases on the phone', () => {
     expect(booking).toContain(
       'static let countable: Set<String> = ["stale", "retired", "late", "wallet", "no-ticket", "ticket", "capacity"]',
     )
-    for (const held of ['period', 'day', 'route', 'conditions', 'refused'])
+    // Count itself refuses a reason confirming can't settle.
+    expect(count).toMatch(
+      /entry\.state == \.review \|\| entry\.state == \.pending,\s*Self\.countable\.contains\(entry\.review \?\? \(entry\.state == \.pending \? "retired" : "stale"\)\),/,
+    )
+    for (const held of [
+      'period',
+      'day',
+      'route',
+      'conditions',
+      'refused',
+      'used',
+    ])
       expect(booking).not.toMatch(
         new RegExp(`static let countable[^\\n]*"${held}"`),
       )
   })
 
-  test('an estimate the engine won’t settle is held with its reason, never counted', async () => {
+  test('an estimate the engine won’t settle is held with its reason, and counted in the same tap only past the count’s checks', async () => {
     const confirm = body(
       await source('WatchPurchasesView.swift'),
       'func confirmWatch(',
     )
-    expect(confirm).not.toMatch(/catch WatchBooking\.NotBooked/)
     expect(confirm).toMatch(
-      /if item\.kind == \.estimate \{\s*_ = try await booking\.confirm\([^\n]*\n\s*\} else \{\s*_ = try await booking\.count\(/,
+      /if item\.kind == \.estimate \{\s*do \{\s*_ = try await booking\.confirm\([^\n]*\n\s*return\s*\} catch WatchBooking\.NotBooked\.review\(let reason\) where WatchBooking\.countable\.contains\(reason\) \{\}\s*\}\s*_ = try await booking\.count\(/,
     )
     expect(confirm).toContain('defer { WatchSender.shared.sendOwed() }')
     const settle = body(await source('WatchBooking.swift'), 'func confirm(')
@@ -108,17 +133,31 @@ describe('Watch purchases on the phone', () => {
     )
   })
 
-  test('an undone Watch purchase is never counted again from the purchase log', async () => {
-    const count = body(
-      await source('ApplePayLog.swift'),
-      'func count(_ entry: PurchaseEntry',
+  test('an undone Watch purchase is never counted again from the purchase log, but one with nothing to track can go on another card', async () => {
+    const log = await source('ApplePayLog.swift')
+    const count = body(log, 'func count(_ entry: PurchaseEntry')
+    expect(count).toMatch(
+      /guard Self\.countable\(entry\), \[\.nothing, \.undone, \.notMine, \.failed\]\.contains\(entry\.state\),/,
     )
-    expect(count).toMatch(/guard entry\.watch == nil,/)
+    expect(body(log, 'static func countable(')).toMatch(
+      /entry\.watch == nil \|\| entry\.state == \.nothing\s*\}$/,
+    )
     const menu = body(
       await source('ApplePayViews.swift'),
       'private func countMenu(',
     )
-    expect(menu).toMatch(/if entry\.watch == nil,/)
+    expect(menu).toMatch(/if ApplePayLog\.countable\(entry\),/)
+  })
+
+  test('a reason only Discard settles reads as final', async () => {
+    const reason = body(
+      await source('WatchPurchasesView.swift'),
+      'static func reason(',
+    )
+    expect(reason).toContain('case "day": "Wrong date"')
+    expect(reason).toContain('case "route": "Store changed"')
+    expect(reason).toContain('case "used": "Already handled on iPhone"')
+    expect(reason).not.toMatch(/Check the date|Store needs a look/)
   })
 
   test('an edited amount past what the log takes asks for the amount, never traps', async () => {

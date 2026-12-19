@@ -236,7 +236,7 @@ struct WatchPurchasesView: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(delivery.query).font(.body.weight(.semibold))
                 Text([cardName(delivery.cardId),
-                      (delivery.usedAt ?? delivery.at).formatted(.dateTime.month(.abbreviated).day().hour().minute())]
+                      NudgeDeliveries.paid(delivery).formatted(.dateTime.month(.abbreviated).day().hour().minute())]
                     .filter { !$0.isEmpty }.joined(separator: " · "))
                     .font(.subheadline)
                     .foregroundStyle(Color.inkSecondary)
@@ -253,7 +253,7 @@ struct WatchPurchasesView: View {
     }
 
     @ViewBuilder private func usedActions(_ delivery: NudgeDelivery) -> some View {
-        Button("Enter amount") { model.go(.used(delivery.id)) }
+        Button("Enter amount") { model.go(.used(delivery.id, fromReview: true)) }
             .buttonStyle(AccentButtonStyle())
             .frame(minHeight: 44)
         Button("Discard") { StoreNudges.shared.settle(delivery.id) }
@@ -309,13 +309,14 @@ struct WatchPurchasesView: View {
             switch code {
             case "late": "Reached iPhone after a week"
             case "stale": "Your cards changed"
+            case "used": "Already handled on iPhone"
             case "wallet": "Couldn't read your cards then"
             case "no-ticket": "No typical amount"
             case "ticket": "Typical amount changed"
-            case "day": "Check the date"
+            case "day": "Wrong date"
             case "period": "Paid in an earlier period"
             case "conditions": "Has a condition to check"
-            case "route": "Store needs a look"
+            case "route": "Store changed"
             case "refused": "Couldn't be counted"
             case "capacity": "Purchase list is full"
             case "cleared": "From before you cleared spending"
@@ -444,17 +445,20 @@ extension AppModel {
     // Confirmed on the phone: an estimate is settled as the engine checks it,
     // and a purchase held for review is counted as a purchase entered here,
     // past the same checks. One they still hold stays listed with why. Its
-    // Watch hears.
+    // Watch hears. An estimate held for a reason counting settles (its card's
+    // wallet changed) is counted in the same tap.
     func confirmWatch(_ item: WatchBooking.Review, cents: Int) async throws {
         guard WatchBooking.shown, let inbox = WatchInbox.shared() else { throw SpendFailure.failed }
         let engine = try await purchaseEngine()
         let booking = WatchBooking.shared
         defer { WatchSender.shared.sendOwed() }
         if item.kind == .estimate {
-            _ = try await booking.confirm(item.event, cents: cents, inbox: inbox, engine: engine)
-        } else {
-            _ = try await booking.count(item.event, cents: cents, inbox: inbox, engine: engine)
+            do {
+                _ = try await booking.confirm(item.event, cents: cents, inbox: inbox, engine: engine)
+                return
+            } catch WatchBooking.NotBooked.review(let reason) where WatchBooking.countable.contains(reason) {}
         }
+        _ = try await booking.count(item.event, cents: cents, inbox: inbox, engine: engine)
     }
 
     func discardWatch(_ item: WatchBooking.Review) async throws {

@@ -1,4 +1,3 @@
-#if DEBUG
 import ActivityKit
 import SwiftUI
 import WidgetKit
@@ -6,7 +5,9 @@ import WidgetKit
 // The shopping trip on the Lock Screen, in StandBy, in the Dynamic Island
 // and, through the phone, on a paired Watch's Smart Stack and in CarPlay
 // (`.small`). The layouts are in Shared/ShoppingViews.swift, which the
-// app's Debug builds also draw.
+// app's Debug builds also draw. Registered in every build: it shows only a
+// trip the app starts, and the app starts one only where previews are on
+// (`NudgePreference.offered`).
 struct ShoppingActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: ShoppingAttributes.self) { context in
@@ -66,4 +67,3 @@ private struct ShoppingFaceReader<Content: View>: View {
         content(ShoppingFace(context.state, deadline: context.attributes.deadline, stale: context.isStale, redacted: !redaction.isEmpty))
     }
 }
-#endif

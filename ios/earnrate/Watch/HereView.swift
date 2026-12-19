@@ -7,6 +7,7 @@ struct AnswerView: View {
     let row: WatchScreen.Row
     var nearby = true
     let updated: Date
+    var recording = false
     let explain: () -> Void
     var use: (WatchScreen.Record) -> Void = { _ in }
     @Environment(\.redactionReasons) private var redaction
@@ -47,13 +48,13 @@ struct AnswerView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(redaction.contains(.privacy) ? row.spokenPrivately : row.spoken)
-            if WatchRecording.enabled, let record = row.record {
+            if recording, let record = row.record {
                 Button("I used it") { use(record) }
                     .padding(.top, 8)
             }
             if row.pick != nil {
                 Button("How this is worked out", action: explain)
-                    .padding(.top, WatchRecording.enabled && row.record != nil ? 0 : 8)
+                    .padding(.top, recording && row.record != nil ? 0 : 8)
             }
         }
         .navigationTitle("Everyday")

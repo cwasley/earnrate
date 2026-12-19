@@ -16,6 +16,9 @@ nonisolated struct WatchSnapshot: Codable, Equatable {
     let generated: Int64 // ms
     let zone: String
     var tables: WatchTables?
+    // True when the phone books Watch purchases (`WatchBooking.enabled`);
+    // older Watch apps ignore it, and a missing one reads as off.
+    var recording: Bool? = nil
 
     enum Problem: Error {
         case unreadable

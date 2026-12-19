@@ -120,6 +120,26 @@ line([
     NudgeDeliveries.waiting(watched).map(\\.id).joined(separator: ","),
 ])
 
+// What the engine is told: the identity, used once it went another way,
+// nothing for one this phone doesn't have.
+func told(_ id: String, _ event: String) -> String {
+    switch NudgeDeliveries.checked(watched, id, event: event) {
+    case let identity as [String: String]: identity["merchantId"]!
+    case let word as String: word
+    default: "nil"
+    }
+}
+line([told("w-1", "e-1"), told("w-1", "e-2"), told("w-2", "e-1"), told("w-9", "e-1")])
+
+// Paid when I used it was taken, unless a late hand-off took it on another
+// day than the visit: then when the nudge was posted.
+let la = TimeZone(identifier: "America/Los_Angeles")!
+let visit = Date(timeIntervalSince1970: 1_796_580_000) // 2026-12-06 10:00 in LA
+var dated = [delivery("p-1", at: visit), delivery("p-2", at: visit), delivery("p-3", at: visit)]
+_ = NudgeDeliveries.take(&dated, "p-1", how: NudgeDelivery.queued, now: visit.addingTimeInterval(3600))
+_ = NudgeDeliveries.take(&dated, "p-2", how: NudgeDelivery.queued, now: visit.addingTimeInterval(day))
+line(dated.map { "\\(Int(NudgeDeliveries.paid($0, zone: la).timeIntervalSince(visit)))" })
+
 // Kept a week, or 30 days while one waits for an amount.
 var old = [delivery("week", at: now.addingTimeInterval(-8 * day)), delivery("wait", at: now.addingTimeInterval(-20 * day)),
            delivery("gone", at: now.addingTimeInterval(-31 * day)), delivery("new", at: now)]
@@ -280,6 +300,8 @@ describe.skipIf(!swiftc)('a store nudge’s I used it', () => {
         'true|false|false|phone|',
         'true|true|false|false|o-1',
         'true|true|false|false|e-1|none|none|w-2',
+        'kroger|used|used|nil',
+        '3600|0|0',
         'wait|new',
         'split|false|true',
         'kroger/amex-gold|none|none',
@@ -430,7 +452,7 @@ describe('the notification’s actions', () => {
     expect(booking).toContain('"delivery": delivery ?? NSNull(),')
     // Taken under the writer once checked; unsaved, tried again.
     expect(body(booking, 'private func check(')).toMatch(
-      /"seen": seen,\s*\]\)[\s\S]*?if let used, delivery != nil \{\s*switch StoreNudges\.shared\.watchTook\(used, event: entry\.event\) \{\s*case true\?: break\s*case false\?: throw NotBooked\.review\("stale"\)\s*case nil: throw CocoaError\(\.fileWriteUnknown\)\s*\}\s*\}\s*switch result\["outcome"\]/,
+      /"seen": seen,\s*\]\)[\s\S]*?if let used, delivery is \[String: String\] \{\s*switch StoreNudges\.shared\.watchTook\(used, event: entry\.event\) \{\s*case true\?: break\s*case false\?: throw NotBooked\.review\(NudgeDeliveries\.used\)\s*case nil: throw CocoaError\(\.fileWriteUnknown\)\s*\}\s*\}\s*switch result\["outcome"\]/,
     )
   })
 
@@ -441,13 +463,49 @@ describe('the notification’s actions', () => {
       'private func openUsed(_ answer: Answer, key: Key)',
     )
     expect(open).toMatch(
-      /guard let use, !usedOpened else \{ return \}\s*usedOpened = true\s*guard let ask = answer\.record, !pairing, ask\.cards\.contains\(use\.cardId\) else \{ return \}/,
+      /guard let use, !usedOpened else \{ return \}\s*usedOpened = true\s*guard let ask = answer\.record, !pairing, ask\.cards\.contains\(use\.cardId\) else \{\s*leaveWaiting\(use\)\s*return\s*\}/,
+    )
+    // An answer that can't record the card leaves it waiting, and Watch
+    // purchases opens at the next foreground rather than over this answer.
+    expect(open).toMatch(
+      /target = RecordTarget\(cardId: row\.card\.id[^\n]+\n\s*\} else \{\s*leaveWaiting\(use\)\s*return\s*\}/,
+    )
+    expect(
+      body(screen, 'private func leaveWaiting(_ use: NudgeRecord)'),
+    ).toMatch(
+      /NudgeRecord\) \{\s*if !use\.fromReview \{ model\.useWaits\(now: false\) \}\s*\}$/,
+    )
+    expect(source('earnrate/WatchPurchasesView.swift')).toContain(
+      'Button("Enter amount") { model.go(.used(delivery.id, fromReview: true)) }',
+    )
+    expect(source('earnrate/StoreNudges.swift')).toContain(
+      'AppModel.shared.go(.used(id))',
+    )
+    expect(body(source('earnrate/AppModel.swift'), 'func useWaits(')).toMatch(
+      /UserDefaults\.standard\.set\(true, forKey: Self\.useWaitsKey\)\s*if now, UIApplication\.shared\.applicationState == \.active \{ showWaitingUse\(\) \}/,
     )
     expect(open).toMatch(
-      /guard StoreNudges\.shared\.opened\(use\.delivery\) else \{ return \}\s*recording = Recording\(/,
+      /guard StoreNudges\.shared\.opened\(use\.delivery\) else \{ return \}\s*unrecorded = use\.delivery\s*recording = Recording\(/,
     )
     expect(screen).toMatch(
-      /\{ kept in[^}]*if kept, let delivery = booking\.delivery \{ StoreNudges\.shared\.settle\(delivery\) \}\s*\} undone: \{\s*if let delivery = booking\.delivery \{ StoreNudges\.shared\.requeue\(delivery\) \}/,
+      /\{ kept in[^}]*unrecorded = nil\s*if kept, let delivery = booking\.delivery \{ StoreNudges\.shared\.settle\(delivery\) \}\s*\} undone: \{\s*unrecorded = nil\s*if let delivery = booking\.delivery \{ StoreNudges\.shared\.requeue\(delivery\) \}/,
+    )
+  })
+
+  test('a record sheet closed with nothing recorded puts its nudge back in Watch purchases', () => {
+    const screen = source('earnrate/AnswerScreen.swift')
+    // Swiped down, Cancel, or closed with its screen (Watch purchases opening).
+    expect(screen).toMatch(
+      /\.sheet\(item: \$recording, onDismiss: \{\s*releaseUsed\(\)/,
+    )
+    expect(screen).toMatch(
+      /StoreNudges\.shared\.requeue\(delivery\) \}\s*\}\s*\/\/[^\n]*\n\s*\.onDisappear \{ releaseUsed\(\) \}/,
+    )
+    expect(body(screen, 'private func releaseUsed()')).toMatch(
+      /guard let delivery = unrecorded else \{ return \}\s*unrecorded = nil\s*StoreNudges\.shared\.requeue\(delivery\)/,
+    )
+    expect(source('earnrate/AppModel.swift')).toContain(
+      'let use = NudgeRecord(delivery: delivery.id, cardId: delivery.cardId, paid: NudgeDeliveries.paid(delivery),\n                              fromReview: fromReview)',
     )
     const sheet = source('earnrate/AnswerOptions.swift')
     expect(sheet).toContain('let date = purchaseDate ?? paid ?? .now')

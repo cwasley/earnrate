@@ -394,10 +394,10 @@ describe('the phone books Watch purchases through Spending’s one writer', () =
     )
   })
 
-  test('booking and its checks stay Debug-gated', async () => {
+  test('booking is behind the preview gate, and its checks stay Debug-gated', async () => {
     const booking = await source('earnrate/WatchBooking.swift')
     expect(booking).toMatch(
-      /#if DEBUG\s*\/\/ `-EarnrateWatchBooking YES`\s*static var enabled: Bool \{ UserDefaults\.standard\.bool\(forKey: "EarnrateWatchBooking"\) \}\s*#else\s*static let enabled = false\s*#endif/,
+      /#if DEBUG\s*static var enabled: Bool \{ UserDefaults\.standard\.bool\(forKey: "EarnrateWatchBooking"\) \}\s*#else\s*static var enabled: Bool \{ PreviewFeatures\.on \}\s*#endif/,
     )
     expect(
       body(await source('earnrate/AppModel.swift'), 'func bookWatch('),
