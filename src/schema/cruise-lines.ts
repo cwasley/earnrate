@@ -32,7 +32,8 @@ export const CruiseLineSchema = z.strictObject({
     .strictObject({
       amount: z.number().positive(),
       currency: CurrencyCode,
-      per: z.enum(['account', 'person-day']),
+      // Left out when the line's quote doesn't say what the hold is per.
+      per: z.enum(['account', 'person-day']).optional(),
       up_to: z.literal(true).optional(), // the line states a maximum
     })
     .optional(),

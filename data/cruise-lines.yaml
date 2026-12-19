@@ -18,19 +18,13 @@
     - https://www.royalcaribbean.com/faq/questions/will-holds-be-placed-on-my-credit-card
   billed_in:
     - currency: USD
-  charged: at-end
   todo:
+    - "Charged: Royal Caribbean's SeaPass FAQ says the final statement comes on the final morning and correct purchases are then billed to the card, not when."
     - "Hold: Royal Caribbean's two U.S. FAQ pages disagree: the SeaPass page says an initial $100 hold, the holds page an initial $99.75 USD."
   evidence:
     - rule: billed_in.USD
       url: https://www.royalcaribbean.com/faq/questions/seapass-onboard-spending-account
       quote: 'Please note all onboard prices are in USD.'
-    - rule: charged
-      url: https://www.royalcaribbean.com/faq/questions/seapass-onboard-spending-account
-      quote: 'A final statement will be delivered to your stateroom on the final morning of your cruise vacation'
-    - rule: charged
-      url: https://www.royalcaribbean.com/faq/questions/seapass-onboard-spending-account
-      quote: 'If all purchases are correct, they will automatically be billed to the credit card.'
 
 - line: celebrity-cruises
   last_verified: 2026-12-18
@@ -41,7 +35,6 @@
   hold:
     amount: 100
     currency: USD
-    per: account
   todo:
     - "Billed in: Celebrity's FAQ names U.S. dollars only for spa bookings, not the onboard account."
   evidence:
@@ -64,7 +57,6 @@
   hold:
     amount: 300
     currency: USD
-    per: account
     up_to: true
   evidence:
     - rule: billed_in.USD
@@ -96,10 +88,10 @@
       quote: 'All onboard pricing, charges, and settlements are handled in U.S. dollars'
     - rule: charged
       url: https://www.hollandamerica.com/en/us/faq/onboard-cruise-experience/onboard-information/shipboard-account
-      quote: 'At the end of your cruise, you can retrieve a final statement from the Navigator app'
+      quote: 'your card will be charged only for the actual amount of your purchases'
     - rule: charged
       url: https://www.hollandamerica.com/en/us/faq/onboard-cruise-experience/onboard-information/shipboard-account
-      quote: 'your card will be charged only for the actual amount of your purchases'
+      quote: 'the final amount billed may take up to 24 hours after disembarkation'
     - rule: hold
       url: https://www.hollandamerica.com/en/us/faq/onboard-cruise-experience/onboard-information/shipboard-account
       quote: 'an initial authorization hold of $30 per person per cruise day is placed on your card'
@@ -180,8 +172,8 @@
         - MSC Grand Voyages going to Europe and to Australia
     - currency: GBP
       where: [cruises departing from Southampton]
-  charged: at-end
   todo:
+    - 'Charged: MSC says a card-paid account is closed automatically at the end of the cruise and the final bill settled upon disembarkation, not when the card is charged.'
     - 'Hold: MSC says holds are placed but publishes no amount.'
   evidence:
     - rule: billed_in.EUR
@@ -202,9 +194,6 @@
     - rule: billed_in.GBP
       url: https://www.msccruises.com/manage-booking/before-you-go/on-board-payment
       quote: 'The onboard currency for cruises departing from Southampton will be the British Pound (£).'
-    - rule: charged
-      url: https://www.msccruises.com/manage-booking/before-you-go/on-board-payment
-      quote: 'your account will be closed automatically at the end of the cruise'
 
 - line: virgin-voyages
   last_verified: 2026-12-18
@@ -217,14 +206,13 @@
   hold:
     amount: 250
     currency: USD
-    per: account
   evidence:
     - rule: billed_in.USD
       url: https://www.virginvoyages.com/faq/the-days-at-sea/onboard-payments
       quote: 'Currencies accepted onboard is USD, so some Sailors may incur foreign transaction fees by their credit card company.'
     - rule: charged
       url: https://www.virginvoyages.com/faq/the-days-at-sea/onboard-payments
-      quote: 'we will only post one final folio total on disembarkation day'
+      quote: 'will be automatically charged to the card on file on disembarkation day'
     - rule: hold
       url: https://www.virginvoyages.com/faq/the-days-at-sea/onboard-payments
       quote: 'for an initial $250 USD authorization'
@@ -234,19 +222,10 @@
   verified_by: claude
   source_urls:
     - https://www.vikingcruises.com/oceans/my-trip/frequently-asked-questions/index.html
-  billed_in:
-    - currency: USD
-  charged: at-end
   todo:
-    - "These are from Viking's ocean cruise FAQ; no readable page of Viking's says how river cruises bill."
+    - "Billed in: Viking's ocean cruise FAQ says shipboard accounts are in US dollars, but the merchant also covers river cruises, and no readable page of Viking's says how those bill."
+    - 'Charged: the ocean FAQ says accounts may be settled before disembarking, not when the card is charged.'
     - "Hold: Viking's FAQ states none."
-  evidence:
-    - rule: billed_in.USD
-      url: https://www.vikingcruises.com/oceans/my-trip/frequently-asked-questions/index.html
-      quote: 'These accounts, along with all prices and currency on board the ship, are in US dollars'
-    - rule: charged
-      url: https://www.vikingcruises.com/oceans/my-trip/frequently-asked-questions/index.html
-      quote: 'may be settled in cash or with a major credit card before disembarking the ship'
 
 - line: po-cruises
   last_verified: 2026-12-18
@@ -255,20 +234,15 @@
     - https://www.pocruises.com/essential-information/life-on-board
   billed_in:
     - currency: GBP
-  charged: at-end
   hold:
     amount: 50
     currency: GBP
-    per: account
   todo:
-    - "Charged: on cruises longer than 28 days P&O also settles the account mid-cruise, which the data doesn't hold."
+    - "Charged: P&O takes payment on the day of disembarkation, but on cruises longer than 28 days also settles the account mid-cruise, which the data can't hold."
   evidence:
     - rule: billed_in.GBP
       url: https://www.pocruises.com/essential-information/life-on-board
       quote: 'All transactions will be charged to your account in £ sterling.'
-    - rule: charged
-      url: https://www.pocruises.com/essential-information/life-on-board
-      quote: 'Payment is not taken from your account until it is finally settled on the day of disembarkation.'
     - rule: hold
       url: https://www.pocruises.com/essential-information/life-on-board
       quote: '£50 will be required for pre-authorisation'
@@ -335,16 +309,14 @@
     - https://us.ponant.com/faq
   billed_in:
     - currency: EUR
-  charged: at-end
   todo:
+    - 'Billed in: the euro, though Ponant also accepts US dollars on board and always shows bills in both currencies.'
+    - "Charged: Ponant's FAQ says the bill with the card receipt is delivered the day before disembarkation, not when the card is charged."
     - "Hold: Ponant's FAQ states none."
   evidence:
     - rule: billed_in.EUR
       url: https://us.ponant.com/faq
       quote: 'The currency on board is the euro, but the US dollar is also accepted.'
-    - rule: charged
-      url: https://us.ponant.com/faq
-      quote: 'the bill with your credit card receipt will be delivered to your accommodation the day before disembarkation'
 
 # Lines with no readable page of their own stating any of the three.
 - line: cunard

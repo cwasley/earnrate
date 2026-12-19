@@ -28,7 +28,6 @@ describe("a cruise line's onboard account", () => {
     expect(onboardAccount(catalog, 'norwegian-cruise-line')?.hold).toEqual({
       amount: 300,
       currency: 'USD',
-      per: 'account',
       up_to: true,
     })
   })
@@ -115,6 +114,48 @@ describe("data/cruise-lines.yaml's integrity", () => {
     expect(cruiseLineProblems(c)).toContain(
       'cruise-lines.yaml holland-america: no hold quote says per person per day',
     )
+  })
+
+  test.each([
+    'At the end of your cruise, you can retrieve a final statement from the Navigator app',
+    'your account will be closed automatically at the end of the cruise',
+    'may be settled in cash or with a major credit card before disembarking the ship',
+    'the bill with your credit card receipt will be delivered to your accommodation the day before disembarkation',
+    'If all purchases are correct, they will automatically be billed to the credit card.',
+  ])('refuses an at-end charge no quote times: %s', (quote) => {
+    const c = withLine((l) => {
+      l.evidence = l.evidence.map((e) =>
+        e.rule === 'charged' ? { ...e, quote } : e,
+      )
+    })
+    expect(cruiseLineProblems(c)).toContain(
+      'cruise-lines.yaml holland-america: no charged quote says at-end',
+    )
+  })
+
+  test.each([
+    'The credit card is not charged until the end of the cruise.',
+    'Payment is not taken from your account until it is finally settled on the day of disembarkation.',
+    'will be automatically charged to the card on file on disembarkation day',
+  ])('takes an at-end charge a quote times: %s', (quote) => {
+    const c = withLine((l) => {
+      l.evidence = l.evidence.map((e) =>
+        e.rule === 'charged' ? { ...e, quote } : e,
+      )
+    })
+    expect(cruiseLineProblems(c)).toEqual([])
+  })
+
+  test('refuses a hold per account no quote says is per account', () => {
+    const c = structuredClone(catalog)
+    const ncl = c.cruiseLines?.find((l) => l.line === 'norwegian-cruise-line')
+    if (ncl?.hold) ncl.hold.per = 'account'
+    expect(cruiseLineProblems(c)).toContain(
+      'cruise-lines.yaml norwegian-cruise-line: no hold quote says per account',
+    )
+    const quote = ncl?.evidence.find((e) => e.rule === 'hold')
+    if (quote) quote.quote = 'a hold of up to $300 per stateroom'
+    expect(cruiseLineProblems(c)).toEqual([])
   })
 
   test('refuses a currency without a quote', () => {

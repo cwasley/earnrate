@@ -160,6 +160,12 @@ const plain = (text: string) =>
 
 const SYMBOLS: Record<string, string> = { USD: '$', GBP: '£', EUR: '€' }
 
+// An at-end quote must say the card is charged and when, in one quote: a
+// final statement or a closed account alone doesn't say when it's charged.
+const CHARGE = /\b(?:charged|billed|processed)\b|\bpayment is (?:not )?taken\b/
+const AT_END =
+  /\bend of (?:the|your) (?:cruise|voyage)\b|\bday of disembarkation\b|\bdisembarkation day\b|\b(?:after|when) (?:you )?disembark/
+
 // data/cruise-lines.yaml: every fact a quote of the line's own states, each
 // line a cruise merchant, and a todo for a line with none.
 export function cruiseLineProblems(catalog: Catalog): string[] {
@@ -205,8 +211,10 @@ export function cruiseLineProblems(catalog: Catalog): string[] {
     if (line.charged !== undefined) {
       facts.add('charged')
       const says =
-        line.charged === 'at-end' ? /\bend\b|disembark|final/ : /each time/
-      if (!said('charged').some((q) => says.test(q)))
+        line.charged === 'at-end'
+          ? (q: string) => CHARGE.test(q) && AT_END.test(q)
+          : (q: string) => /each time/.test(q)
+      if (!said('charged').some(says))
         problems.push(`${where}: no charged quote says ${line.charged}`)
     }
     const hold = line.hold
@@ -222,6 +230,13 @@ export function cruiseLineProblems(catalog: Catalog): string[] {
         !quotes.some((q) => /per person,? per (?:cruise )?day/.test(q))
       )
         problems.push(`${where}: no hold quote says per person per day`)
+      if (
+        hold.per === 'account' &&
+        !quotes.some((q) =>
+          /per (?:account|stateroom|cabin|suite|booking)/.test(q),
+        )
+      )
+        problems.push(`${where}: no hold quote says per account`)
       if (hold.up_to && !quotes.some((q) => /maximum|up to/.test(q)))
         problems.push(`${where}: no hold quote states a maximum`)
       if (hold.currency !== (billed[0]?.currency ?? hold.currency))
