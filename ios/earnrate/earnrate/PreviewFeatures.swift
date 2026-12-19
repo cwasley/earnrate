@@ -12,6 +12,12 @@ nonisolated enum PreviewFeatures {
     static let on = false
     #endif
 
+    #if EARNRATE_PREVIEW
+    // Settings' last line. `yarn ios:archive` finds it in the binary to tell
+    // a preview archive, so it stays over 15 bytes and only in this branch.
+    static let label = "Preview build for TestFlight"
+    #endif
+
     // Where an earlier TestFlight build saved its install's source; nothing
     // reads it, so launch clears it.
     static let retiredKey = "EarnratePreviewSource"

@@ -156,6 +156,10 @@ struct WalletSettingsSheet: View {
                         RowLinkTo(title: outside.row) { OutsideAppView(text: outside) }
                     }
                     RowLinkTo(title: "About earnrate") { AboutView() }
+                } footer: {
+                    #if EARNRATE_PREVIEW
+                    Text(verbatim: PreviewFeatures.label).foregroundStyle(Color.inkSecondary)
+                    #endif
                 }
                 .surfaceRows()
             }
