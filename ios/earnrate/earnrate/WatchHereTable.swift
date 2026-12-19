@@ -21,17 +21,19 @@ nonisolated struct WatchPrepared {
         let query: String
         let kind: String?
         let exact: Bool
+        let merchantId: String?
         let compact: [String: Any]? // nil: the table with no Here stands
         let route: [String: Any]?
     }
 
-    // Here as store nudges have it now: the place, its name, kind and
-    // exactness as it's watched now, and when the phone got there.
+    // Here as store nudges have it now: the place, its name, kind,
+    // exactness and store as it's watched now, and when the phone got there.
     struct Here: Equatable {
         let place: String
         let query: String
         let kind: String?
         let exact: Bool
+        let merchantId: String?
         let seen: Date
     }
 
@@ -49,13 +51,13 @@ nonisolated struct WatchPrepared {
 
     // `result` is the engine's `watchPrepared`; `asked` the places it was
     // asked for, as watched then.
-    init?(_ result: [String: Any], asked: [(id: String, query: String, kind: String?, exact: Bool)], generation: Int,
+    init?(_ result: [String: Any], asked: [Watched], generation: Int,
           basis: String, link: Int, pairing: String?, catalog: String, booking: Int?, tokens: [String: Token]) {
         guard let base = result["compact"] as? [String: Any], let found = result["places"] as? [String: Any] else { return nil }
         var places: [String: Place] = [:]
         for place in asked {
             guard let entry = found[place.id] as? [String: Any] else { continue }
-            places[place.id] = Place(query: place.query, kind: place.kind, exact: place.exact,
+            places[place.id] = Place(query: place.query, kind: place.kind, exact: place.exact, merchantId: place.merchantId,
                                      compact: entry["compact"] as? [String: Any], route: entry["route"] as? [String: Any])
         }
         self.generation = generation
@@ -79,7 +81,8 @@ nonisolated struct WatchPrepared {
         var route: [String: Any]?
         var stale = false
         if let here {
-            if let place = places[here.place], place.query == here.query, place.kind == here.kind, place.exact == here.exact {
+            if let place = places[here.place], place.query == here.query, place.kind == here.kind, place.exact == here.exact,
+               place.merchantId == here.merchantId {
                 if var table = place.compact, var row = table["here"] as? [String: Any] {
                     // WATCH_HERE_MS after the stop, as the engine's `hereRow` has it.
                     row["expires"] = NSNumber(value: Self.ms(here.seen) + Int64(WatchArrival.lasts * 1000))
@@ -100,14 +103,15 @@ nonisolated struct WatchPrepared {
         return (compact, route, tokens.filter { cards[$0.key] == $0.value.cardId }, stale)
     }
 
-    typealias Watched = (id: String, query: String, kind: String?, exact: Bool)
+    typealias Watched = (id: String, query: String, kind: String?, exact: Bool, merchantId: String?)
 
     // Whether two lists of watched places, as `StoreNudges.watchPlaces`
-    // gives them, have the same places, names, kinds and exactness.
+    // gives them, have the same places, names, kinds, exactness and stores.
     static func samePlaces(_ a: [Watched], _ b: [Watched]) -> Bool {
         let key = { (list: [Watched]) in
-            Dictionary(list.map { ($0.id, [$0.query, $0.kind.map { "k" + $0 } ?? "", $0.exact ? "exact" : ""]) },
-                       uniquingKeysWith: { first, _ in first })
+            Dictionary(list.map {
+                ($0.id, [$0.query, $0.kind.map { "k" + $0 } ?? "", $0.exact ? "exact" : "", $0.merchantId ?? ""])
+            }, uniquingKeysWith: { first, _ in first })
         }
         return a.count == b.count && key(a) == key(b)
     }

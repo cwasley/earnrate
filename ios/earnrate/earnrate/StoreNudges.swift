@@ -548,9 +548,11 @@ nonisolated struct NudgeWatchRows: Decodable {
 
     // What each place's arrival says, from the engine (AppModel).
     func useNudges(_ periods: [ArrivalPeriod]) {
+        let watched = watchPlaces()
         state.periods = periods
         save()
         nudgesWorkedOut += 1
+        if dropPrepared(since: watched) { AppModel.shared.updateWatch() }
     }
 
     // What automatic nudges look for, from the engine (AppModel). When it
@@ -582,9 +584,9 @@ nonisolated struct NudgeWatchRows: Decodable {
         guard !nearby.isEmpty || state.autoNudges != nil else { return }
         let watched = watchPlaces()
         places = picked
-        let moved = dropPrepared(since: watched)
         state.places = places
         state.autoNudges = nil
+        let moved = dropPrepared(since: watched)
         keepStop()
         save()
         Task { await sync() }
@@ -836,9 +838,9 @@ nonisolated struct NudgeWatchRows: Decodable {
             nudges[id] = row.nudges
         }
         places = picked + kept + quiet
-        dropPrepared(since: watched)
         state.places = places
         state.autoNudges = nudges
+        dropPrepared(since: watched)
         ShoppingSession.shared.forget(places: WatchedPlace.flipped(before, kept))
         keepStop()
         save()
@@ -1022,12 +1024,25 @@ nonisolated struct NudgeWatchRows: Decodable {
     func watchHere(at now: Date) -> WatchPrepared.Here? {
         guard WatchArrival.offered, let store = here.store(at: now) else { return nil }
         return WatchPrepared.Here(place: store.place, query: store.query, kind: store.kind,
-                                  exact: WatchedPlace.pickable(store.place, in: places), seen: store.seen)
+                                  exact: WatchedPlace.pickable(store.place, in: places), merchantId: store.merchantId,
+                                  seen: store.seen)
     }
 
     // The places an arrival can make Here, as `watchPrepared` takes them.
-    func watchPlaces() -> [(id: String, query: String, kind: String?, exact: Bool)] {
-        places.filter { !$0.muted }.map { (id: $0.id, query: $0.query, kind: $0.kind, exact: WatchedPlace.pickable($0.id, in: places)) }
+    func watchPlaces() -> [WatchPrepared.Watched] {
+        let day = Day.text(.now)
+        return places.filter { !$0.muted }.map {
+            (id: $0.id, query: $0.query, kind: $0.kind, exact: WatchedPlace.pickable($0.id, in: places),
+             merchantId: merchantId(of: $0.id, on: day))
+        }
+    }
+
+    // The store a place's nudge is about, by earnrate's id: one identity
+    // for its nudge, its Lock Screen pick and the Watch's Here. Nil for a
+    // place known by its kind, one with nothing to say, or a nudge worked
+    // out before 1.8; the engine then goes by the place's exact name.
+    func merchantId(of id: String, on day: String) -> String? {
+        nudge(for: id, on: day)?.merchantId
     }
 
     // When the trip's Lock Screen pick stops showing its store, while it
@@ -1053,12 +1068,13 @@ nonisolated struct NudgeWatchRows: Decodable {
         guard Self.access(CLLocationManager().authorizationStatus) == .always else { return }
         let since = delivery == .lockScreen ? ShoppingSession.shared.trip?.started : nil
         let reach = visitReach
+        let day = Day.text(.now)
         let entries = batch.compactMap { entry -> WatchArrival.Entry? in
             guard let place = places.first(where: { $0.id == entry.place.id && !$0.muted }),
                   since.map({ entry.date >= $0 }) ?? true,
                   !gather.left(place.id, since: entry.date, epoch: begun, departed: departures.last(near: place.location, within: reach))
             else { return nil }
-            return (place.id, place.query, place.kind, entry.date)
+            return (place.id, place.query, place.kind, merchantId(of: place.id, on: day), entry.date)
         }
         hereChanged(here.arrived(entries, now: .now))
     }
@@ -1196,12 +1212,14 @@ nonisolated struct NudgeWatchRows: Decodable {
     }
 
     // The trip's pick for a place: by its id, or for a place found since
-    // the trip began, by the store its exact name is.
+    // the trip began, by the store its nudge is about, else the store its
+    // exact name is.
     private func tripRow(for place: WatchedPlace, on day: String) async -> ShoppingRow? {
         let session = ShoppingSession.shared
         if let row = session.row(place: place.id, on: day) { return row }
-        guard place.kind == nil, place.exact == true,
-              let data = try? await AppModel.shared.raw("shoppingStore", ["query": place.query], wallet: false),
+        guard place.kind == nil, place.exact == true else { return nil }
+        if let store = merchantId(of: place.id, on: day) { return session.row(store: store, on: day) }
+        guard let data = try? await AppModel.shared.raw("shoppingStore", ["query": place.query], wallet: false),
               let found = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let store = found["merchantId"] as? String
         else { return nil }
@@ -1225,6 +1243,7 @@ nonisolated struct NudgeWatchRows: Decodable {
                 "picked": place.picked,
                 "query": place.query,
                 "kind": place.kind ?? NSNull(),
+                "exact": place.exact == true,
                 "at": ["latitude": place.latitude, "longitude": place.longitude],
             ]
             if let here { row["meters"] = place.location.distance(from: here) }

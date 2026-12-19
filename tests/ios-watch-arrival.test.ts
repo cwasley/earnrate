@@ -39,7 +39,7 @@ const ARRIVAL = `import Foundation
 let t = Date(timeIntervalSince1970: 1_000_000)
 func at(_ s: TimeInterval) -> Date { t.addingTimeInterval(s) }
 func e(_ place: String, _ s: TimeInterval) -> WatchArrival.Entry {
-    (place, place + " query", place == "k" ? "dining" : nil, at(s))
+    (place, place + " query", place == "k" ? "dining" : nil, nil, at(s))
 }
 func line(_ label: String, _ a: WatchArrival, _ changed: Bool, _ now: Date) {
     let here = a.store(at: now).map { "\\($0.place)@\\(Int($0.seen.timeIntervalSince(t)))" } ?? "none"

@@ -33,7 +33,13 @@ const body = (text: string, head: string) => {
 }
 
 const places = [
-  { id: 'a', query: 'Whole Foods Market', kind: null, exact: true },
+  {
+    id: 'a',
+    query: 'Whole Foods Market',
+    kind: null,
+    exact: true,
+    merchantId: 'whole-foods',
+  },
   { id: 'c', query: 'Target Optical', kind: null, exact: false },
 ]
 
@@ -44,12 +50,12 @@ let seen = Date(timeIntervalSince1970: Double(CommandLine.arguments[2])! / 1000)
 let result = try JSONSerialization.jsonObject(with: Data(contentsOf: dir.appending(path: "prepared.json"))) as! [String: Any]
 let given = try JSONSerialization.jsonObject(with: Data(contentsOf: dir.appending(path: "tokens.json"))) as! [String: [String: Any]]
 let tokens = given.mapValues { WatchPrepared.Token(token: $0["token"] as! String, generation: $0["generation"] as! Int, cardId: $0["cardId"] as! String, ticket: $0["ticket"] as? Int) }
-let asked: [(id: String, query: String, kind: String?, exact: Bool)] = [
-    (id: "a", query: "Whole Foods Market", kind: nil, exact: true),
-    (id: "c", query: "Target Optical", kind: nil, exact: false),
+let asked: [WatchPrepared.Watched] = [
+    (id: "a", query: "Whole Foods Market", kind: nil, exact: true, merchantId: "whole-foods"),
+    (id: "c", query: "Target Optical", kind: nil, exact: false, merchantId: nil),
 ]
 let table = WatchHereTable()
-let prepared = WatchPrepared(result, asked: asked + [(id: "n", query: "Nowhere", kind: nil, exact: true)], generation: table.generation, basis: "b", link: 1, pairing: "p",
+let prepared = WatchPrepared(result, asked: asked + [(id: "n", query: "Nowhere", kind: nil, exact: true, merchantId: nil)], generation: table.generation, basis: "b", link: 1, pairing: "p",
                              catalog: "fixture", booking: 4, tokens: tokens)!
 func json(_ value: Any) -> String {
     String(decoding: try! JSONSerialization.data(withJSONObject: value, options: [.sortedKeys]), as: UTF8.self)
@@ -60,15 +66,15 @@ func line(_ label: String, _ here: WatchPrepared.Here?) {
     print([label, base ? "base" : "here", shown.route == nil ? "no route" : "route",
            shown.tokens.keys.sorted().joined(separator: ","), shown.stale ? "stale" : "fresh"].joined(separator: "|"))
 }
-let a = WatchPrepared.Here(place: "a", query: "Whole Foods Market", kind: nil, exact: true, seen: seen)
+let a = WatchPrepared.Here(place: "a", query: "Whole Foods Market", kind: nil, exact: true, merchantId: "whole-foods", seen: seen)
 print(json(prepared.shown(a).compact))
 line("at a", a)
 line("none", nil)
-line("a not exact now", WatchPrepared.Here(place: "a", query: "Whole Foods Market", kind: nil, exact: false, seen: seen))
-line("a renamed", WatchPrepared.Here(place: "a", query: "Whole Foods", kind: nil, exact: true, seen: seen))
-line("not prepared", WatchPrepared.Here(place: "z", query: "Costco", kind: nil, exact: true, seen: seen))
-line("not exact", WatchPrepared.Here(place: "c", query: "Target Optical", kind: nil, exact: false, seen: seen))
-line("no Here there", WatchPrepared.Here(place: "n", query: "Nowhere", kind: nil, exact: true, seen: seen))
+line("a not exact now", WatchPrepared.Here(place: "a", query: "Whole Foods Market", kind: nil, exact: false, merchantId: "whole-foods", seen: seen))
+line("a renamed", WatchPrepared.Here(place: "a", query: "Whole Foods", kind: nil, exact: true, merchantId: "whole-foods", seen: seen))
+line("not prepared", WatchPrepared.Here(place: "z", query: "Costco", kind: nil, exact: true, merchantId: "costco", seen: seen))
+line("not exact", WatchPrepared.Here(place: "c", query: "Target Optical", kind: nil, exact: false, merchantId: nil, seen: seen))
+line("no Here there", WatchPrepared.Here(place: "n", query: "Nowhere", kind: nil, exact: true, merchantId: nil, seen: seen))
 
 var held = WatchHeldTokens()
 let route = prepared.shown(a).route!
@@ -90,12 +96,15 @@ print("back|\\(held.tokens.map { $0["token"] as! String }.joined(separator: ",")
 
 print("use|\\(table.use(prepared))|\\(table.current(basis: "b", link: 1, pairing: "p") != nil)|\\(table.current(basis: "other", link: 1, pairing: "p") == nil)")
 print("link|\\(table.current(basis: "b", link: 2, pairing: "p") == nil)|\\(table.current(basis: "b", link: 1, pairing: "q") == nil)|\\(table.current(basis: "b", link: 1, pairing: nil) == nil)")
-let same = asked.map { (id: $0.id, query: $0.query, kind: $0.kind, exact: $0.exact) }
-print("places|\\(WatchPrepared.samePlaces(asked, Array(same.reversed())))|\\(WatchPrepared.samePlaces(asked, [asked[0]]))|\\(WatchPrepared.samePlaces(asked, [asked[0], (id: "d", query: "Target Optical", kind: nil, exact: false)]))|\\(WatchPrepared.samePlaces(asked, [asked[0], (id: "c", query: "Target", kind: nil, exact: false)]))|\\(WatchPrepared.samePlaces(asked, [asked[0], (id: "c", query: "Target Optical", kind: "optical", exact: false)]))|\\(WatchPrepared.samePlaces(asked, [asked[0], (id: "c", query: "Target Optical", kind: nil, exact: true)]))")
+let same = asked.map { (id: $0.id, query: $0.query, kind: $0.kind, exact: $0.exact, merchantId: $0.merchantId) }
+print("places|\\(WatchPrepared.samePlaces(asked, Array(same.reversed())))|\\(WatchPrepared.samePlaces(asked, [asked[0]]))|\\(WatchPrepared.samePlaces(asked, [asked[0], (id: "d", query: "Target Optical", kind: nil, exact: false, merchantId: nil)]))|\\(WatchPrepared.samePlaces(asked, [asked[0], (id: "c", query: "Target", kind: nil, exact: false, merchantId: nil)]))|\\(WatchPrepared.samePlaces(asked, [asked[0], (id: "c", query: "Target Optical", kind: "optical", exact: false, merchantId: nil)]))|\\(WatchPrepared.samePlaces(asked, [asked[0], (id: "c", query: "Target Optical", kind: nil, exact: true, merchantId: nil)]))")
 table.invalidate()
 print("invalidated|\\(table.current(basis: "b", link: 1, pairing: "p") == nil)|\\(table.use(prepared))")
 let ticket = prepared.shown(a).tokens["category:grocery.supermarket"]?.ticket
 print("ticket|\\(ticket.map(String.init) ?? "-")|\\((route["ticket"] as? Int).map(String.init) ?? "-")")
+line("a another store", WatchPrepared.Here(place: "a", query: "Whole Foods Market", kind: nil, exact: true, merchantId: "costco", seen: seen))
+line("a store unknown now", WatchPrepared.Here(place: "a", query: "Whole Foods Market", kind: nil, exact: true, merchantId: nil, seen: seen))
+print("store|\\(WatchPrepared.samePlaces(asked, [(id: "a", query: "Whole Foods Market", kind: nil, exact: true, merchantId: nil), asked[1]]))")
 `
 
 describe.skipIf(!swiftc)(
@@ -172,7 +181,12 @@ describe.skipIf(!swiftc)(
         wallet: nine,
         today: TODAY,
         now: SEEN + 1000,
-        store: { query: 'Whole Foods Market', exact: true, seen: SEEN },
+        store: {
+          query: 'Whole Foods Market',
+          exact: true,
+          merchantId: 'whole-foods',
+          seen: SEEN,
+        },
       }).compact
       expect(unlocked.here?.expires).toBe(SEEN + WATCH_HERE_MS)
       expect(JSON.parse(lines[0] ?? '')).toEqual(unlocked)
@@ -213,8 +227,16 @@ describe.skipIf(!swiftc)(
       )
     })
 
-    test('the watched places count as changed for any place, name, kind or exactness', () => {
+    test('the watched places count as changed for any place, name, kind, exactness or store', () => {
       expect(lines[14]).toBe('places|true|false|false|false|false|false')
+      expect(lines[19]).toBe('store|false')
+    })
+
+    test('a Here whose nudge names another store, or none now, is owed to the unlock', () => {
+      expect(lines.slice(17, 19)).toEqual([
+        'a another store|base|no route|category:grocery.supermarket|stale',
+        'a store unknown now|base|no route|category:grocery.supermarket|stale',
+      ])
     })
 
     test('a table is refused for another Watch link generation or pairing', () => {
@@ -296,12 +318,13 @@ test('every change a trip’s table is dropped for drops the Watch’s too, and 
   expect(body(nudges, 'private func changed(')).toContain(
     'WatchHereTable.shared.invalidate()',
   )
-  // Places a look finds or drops change without `changed()`.
+  // Places a look finds or drops change without `changed()`, and compare
+  // once their nudges, which name each place's store, are in.
   expect(body(nudges, 'private func replaceNearby(')).toMatch(
-    /let watched = watchPlaces\(\)[\s\S]*places = picked \+ kept \+ quiet\n\s*dropPrepared\(since: watched\)[\s\S]*AppModel\.shared\.updateNudges\(\)/,
+    /let watched = watchPlaces\(\)[\s\S]*places = picked \+ kept \+ quiet\n\s*state\.places = places\n\s*state\.autoNudges = nudges\n\s*dropPrepared\(since: watched\)[\s\S]*AppModel\.shared\.updateNudges\(\)/,
   )
   expect(body(nudges, 'private func dropNearby(')).toMatch(
-    /let watched = watchPlaces\(\)\n\s*places = picked\n\s*let moved = dropPrepared\(since: watched\)[\s\S]*if moved \{ AppModel\.shared\.updateWatch\(\) \}/,
+    /let watched = watchPlaces\(\)\n\s*places = picked\n\s*state\.places = places\n\s*state\.autoNudges = nil\n\s*let moved = dropPrepared\(since: watched\)[\s\S]*if moved \{ AppModel\.shared\.updateWatch\(\) \}/,
   )
   expect(body(nudges, 'private func dropPrepared(')).toMatch(
     /guard !WatchPrepared\.samePlaces\(watched, watchPlaces\(\)\) else \{ return false \}\n\s*WatchHereTable\.shared\.invalidate\(\)/,
