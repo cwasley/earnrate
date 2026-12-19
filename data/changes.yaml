@@ -3,6 +3,16 @@
 # changed a term after earnrate had recorded the old value correctly; see
 # src/schema/changes.ts for the fields.
 
+- version: '2026.12.18.2'
+  date: 2026-12-18
+  changes:
+    - cause: addition
+      cards: [bank-of-america-royal-one, barclays-carnival-rewards-mastercard]
+      summary: "Two more cruise line cards are new, each from its bank's own pages: Bank of America's Royal ONE Visa Signature (Royal Caribbean, Celebrity and Silversea) and Barclays' Carnival Rewards Mastercard. Answers at those lines, for their fares and onboard charges, can now name each line's card, and the weekly source check reads their pages."
+    - cause: addition
+      currencies: [royal-one-points, carnival-rewards-points]
+      summary: Two rewards currencies are new, each counted at 1 cent a point. Royal ONE points at the value Bank of America states for onboard credit or cruise discounts; Carnival Rewards points as a default, since Carnival publishes no fixed value. Both redeem only with their own cruise lines, so they count only on purchases there.
+
 - version: '2026.12.18.1'
   date: 2026-12-18
   changes:
