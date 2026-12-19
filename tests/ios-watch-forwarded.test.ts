@@ -463,7 +463,15 @@ describe('the notification’s actions', () => {
       'private func openUsed(_ answer: Answer, key: Key)',
     )
     expect(open).toMatch(
-      /guard let use, !usedOpened else \{ return \}\s*usedOpened = true\s*guard let ask = answer\.record, !pairing, ask\.cards\.contains\(use\.cardId\) else \{ return \}/,
+      /guard let use, !usedOpened else \{ return \}\s*usedOpened = true\s*guard let ask = answer\.record, !pairing, ask\.cards\.contains\(use\.cardId\) else \{\s*model\.useWaits\(now: false\)\s*return\s*\}/,
+    )
+    // An answer that can't record the card leaves it waiting, and Watch
+    // purchases opens at the next foreground rather than over this answer.
+    expect(open).toMatch(
+      /target = RecordTarget\(cardId: row\.card\.id[^\n]+\n\s*\} else \{\s*model\.useWaits\(now: false\)\s*return\s*\}/,
+    )
+    expect(body(source('earnrate/AppModel.swift'), 'func useWaits(')).toMatch(
+      /UserDefaults\.standard\.set\(true, forKey: Self\.useWaitsKey\)\s*if now, UIApplication\.shared\.applicationState == \.active \{ showWaitingUse\(\) \}/,
     )
     expect(open).toMatch(
       /guard StoreNudges\.shared\.opened\(use\.delivery\) else \{ return \}\s*unrecorded = use\.delivery\s*recording = Recording\(/,

@@ -244,17 +244,22 @@ struct AnswerScreen: View {
 
     // Once, on the first answer: only for the nudge's own card, when this
     // answer can record it and the nudge still waits. Otherwise the answer
-    // shows as a tap opens it, and the nudge waits in Watch purchases.
+    // shows as a tap opens it, and the nudge waits in Watch purchases, which
+    // opens at the next foreground (not now: its Enter amount leads here).
     private func openUsed(_ answer: Answer, key: Key) {
         guard let use, !usedOpened else { return }
         usedOpened = true
-        guard let ask = answer.record, !pairing, ask.cards.contains(use.cardId) else { return }
+        guard let ask = answer.record, !pairing, ask.cards.contains(use.cardId) else {
+            model.useWaits(now: false)
+            return
+        }
         let target: RecordTarget
         if let pick = answer.pick, pick.cardId == use.cardId {
             target = RecordTarget(cardId: pick.cardId, name: pick.name, art: pick.art, beatsEveryday: pick.beatsEveryday)
         } else if let row = answer.rows.first(where: { $0.card.id == use.cardId }) {
             target = RecordTarget(cardId: row.card.id, name: row.card.shortName, art: row.card.art)
         } else {
+            model.useWaits(now: false)
             return
         }
         guard StoreNudges.shared.opened(use.delivery) else { return }

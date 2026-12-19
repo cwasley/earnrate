@@ -3095,11 +3095,12 @@ struct BillRequest: Equatable {
     private static let useWaitsKey = "nudgeUseWaits"
 
     // A nudge's I used it that waits on the phone with no amount (a tap
-    // that ran in the background, or a Watch's hand-off): Watch purchases
-    // opens once, now with the app in front, else at its next foreground.
-    func useWaits() {
+    // that ran in the background, a Watch's hand-off, or an answer that
+    // can't record its card): Watch purchases opens once, now with the app
+    // in front unless `now` is false, else at its next foreground.
+    func useWaits(now: Bool = true) {
         UserDefaults.standard.set(true, forKey: Self.useWaitsKey)
-        if UIApplication.shared.applicationState == .active { showWaitingUse() }
+        if now, UIApplication.shared.applicationState == .active { showWaitingUse() }
     }
 
     func showWaitingUse() {
