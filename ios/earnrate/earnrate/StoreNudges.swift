@@ -1016,6 +1016,8 @@ nonisolated struct NudgeWatchRows: Decodable {
     func watchStore(at now: Date) -> [String: Any]? {
         guard WatchArrival.offered, var field = here.field(at: now), let store = here.store(at: now) else { return nil }
         field["exact"] = WatchedPlace.pickable(store.place, in: places)
+        field["merchantId"] = nil
+        if let id = merchantId(of: store.place, on: Day.text(now)) { field["merchantId"] = id }
         return field
     }
 
@@ -1024,7 +1026,8 @@ nonisolated struct NudgeWatchRows: Decodable {
     func watchHere(at now: Date) -> WatchPrepared.Here? {
         guard WatchArrival.offered, let store = here.store(at: now) else { return nil }
         return WatchPrepared.Here(place: store.place, query: store.query, kind: store.kind,
-                                  exact: WatchedPlace.pickable(store.place, in: places), merchantId: store.merchantId,
+                                  exact: WatchedPlace.pickable(store.place, in: places),
+                                  merchantId: merchantId(of: store.place, on: Day.text(now)),
                                   seen: store.seen)
     }
 
@@ -1039,8 +1042,9 @@ nonisolated struct NudgeWatchRows: Decodable {
 
     // The store a place's nudge is about, by earnrate's id: one identity
     // for its nudge, its Lock Screen pick and the Watch's Here. Nil for a
-    // place known by its kind, one with nothing to say, or a nudge worked
-    // out before 1.8; the engine then goes by the place's exact name.
+    // nudge worked out before 1.8, or one with nothing to say; a place known
+    // by its kind has one when its name is a known store's. Consumers check
+    // the kind and `exact` first, and go by the exact name without one.
     func merchantId(of id: String, on day: String) -> String? {
         nudge(for: id, on: day)?.merchantId
     }

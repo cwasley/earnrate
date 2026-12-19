@@ -292,7 +292,7 @@ describe('the Watch’s Here and its purchase go by the same store', () => {
     })
     expect(count({ ...route, merchantId: 'costco' })).toEqual({
       ok: false,
-      reason: 'stale',
+      reason: 'route',
     })
   })
 })
@@ -310,8 +310,12 @@ describe('the app carries one store from the nudge to the Watch and Lock Screen'
       'merchantId: merchantId(of: $0.id, on: day)',
     )
     expect(body(nudges, 'func watchHere(')).toContain(
-      'merchantId: store.merchantId',
+      'merchantId: merchantId(of: store.place, on: Day.text(now))',
     )
+    expect(body(nudges, 'func watchStore(')).toContain(
+      'merchantId(of: store.place, on: Day.text(now))',
+    )
+    expect(body(nudges, 'func watchHere(')).not.toContain('store.merchantId')
     expect(body(nudges, 'private func tripRow(')).toMatch(
       /guard place\.kind == nil, place\.exact == true else \{ return nil \}\s*if let store = merchantId\(of: place\.id, on: day\) \{ return session\.row\(store: store, on: day\) \}/,
     )

@@ -11225,7 +11225,9 @@ export type Arrival = {
   credit?: ArrivalCredit
   // The store it's about, when earnrate knows it by name, and the card it
   // says to pay with, by earnrate's ids: never a rental counter's coverage
-  // card. Missing from nudges worked out before 1.8.
+  // card. Missing from nudges worked out before 1.8. A place tagged with a
+  // kind still has one when its name is a known store's: check the kind
+  // and `exact` first.
   merchantId?: string
   cardId?: string
 }

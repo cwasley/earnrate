@@ -535,7 +535,7 @@ function unbookable(
   const { merchant } = rec
   // The store the Watch showed, never another its name reads as now.
   if (route.merchantId !== null && merchant.merchantId !== route.merchantId)
-    return 'stale'
+    return 'route'
   if (
     merchant.source === 'none' ||
     merchant.source === 'llm' ||
