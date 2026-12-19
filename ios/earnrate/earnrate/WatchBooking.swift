@@ -496,7 +496,9 @@ import Foundation
     // refusal leaves it as it was.
     func count(_ event: String, cents: Int, inbox: WatchInbox, engine: Engine) async throws -> WatchReceipt? {
         guard cents > 0, let entry = try inbox.entries().first(where: { $0.event == event }),
-              entry.state == .review || entry.state == .pending, let data = entry.purchase,
+              entry.state == .review || entry.state == .pending,
+              Self.countable.contains(entry.review ?? (entry.state == .pending ? "retired" : "stale")),
+              let data = entry.purchase,
               let purchase = try? WatchPurchase.decode(data), try inbox.claim(event) else { throw SpendFailure.conflict }
         let id = Self.entryID(pairing: entry.pairing, event: event)
         let row: PurchaseEntry

@@ -69,20 +69,23 @@ describe('Watch purchases on the phone', () => {
     expect(booking).toContain(
       'static let countable: Set<String> = ["stale", "retired", "late", "wallet", "no-ticket", "ticket", "capacity"]',
     )
-    for (const held of ['period', 'day', 'route', 'conditions', 'refused'])
+    // Count itself refuses a reason confirming can't settle.
+    expect(count).toMatch(
+      /entry\.state == \.review \|\| entry\.state == \.pending,\s*Self\.countable\.contains\(entry\.review \?\? \(entry\.state == \.pending \? "retired" : "stale"\)\),/,
+    )
+    for (const held of ['period', 'day', 'route', 'conditions', 'refused', 'used'])
       expect(booking).not.toMatch(
         new RegExp(`static let countable[^\\n]*"${held}"`),
       )
   })
 
-  test('an estimate the engine won’t settle is held with its reason, never counted', async () => {
+  test('an estimate the engine won’t settle is held with its reason, and counted in the same tap only past the count’s checks', async () => {
     const confirm = body(
       await source('WatchPurchasesView.swift'),
       'func confirmWatch(',
     )
-    expect(confirm).not.toMatch(/catch WatchBooking\.NotBooked/)
     expect(confirm).toMatch(
-      /if item\.kind == \.estimate \{\s*_ = try await booking\.confirm\([^\n]*\n\s*\} else \{\s*_ = try await booking\.count\(/,
+      /if item\.kind == \.estimate \{\s*do \{\s*_ = try await booking\.confirm\([^\n]*\n\s*return\s*\} catch WatchBooking\.NotBooked\.review\(let reason\) where WatchBooking\.countable\.contains\(reason\) \{\}\s*\}\s*_ = try await booking\.count\(/,
     )
     expect(confirm).toContain('defer { WatchSender.shared.sendOwed() }')
     const settle = body(await source('WatchBooking.swift'), 'func confirm(')

@@ -445,17 +445,20 @@ extension AppModel {
     // Confirmed on the phone: an estimate is settled as the engine checks it,
     // and a purchase held for review is counted as a purchase entered here,
     // past the same checks. One they still hold stays listed with why. Its
-    // Watch hears.
+    // Watch hears. An estimate held for a reason counting settles (its card's
+    // wallet changed) is counted in the same tap.
     func confirmWatch(_ item: WatchBooking.Review, cents: Int) async throws {
         guard WatchBooking.shown, let inbox = WatchInbox.shared() else { throw SpendFailure.failed }
         let engine = try await purchaseEngine()
         let booking = WatchBooking.shared
         defer { WatchSender.shared.sendOwed() }
         if item.kind == .estimate {
-            _ = try await booking.confirm(item.event, cents: cents, inbox: inbox, engine: engine)
-        } else {
-            _ = try await booking.count(item.event, cents: cents, inbox: inbox, engine: engine)
+            do {
+                _ = try await booking.confirm(item.event, cents: cents, inbox: inbox, engine: engine)
+                return
+            } catch WatchBooking.NotBooked.review(let reason) where WatchBooking.countable.contains(reason) {}
         }
+        _ = try await booking.count(item.event, cents: cents, inbox: inbox, engine: engine)
     }
 
     func discardWatch(_ item: WatchBooking.Review) async throws {
