@@ -43,6 +43,8 @@ nonisolated struct PurchaseOutbox {
         // A cancel the phone hasn't answered, and when it last went.
         var canceling: Int64?
         var cancelAsked: Int64?
+        // Kept after the receipt drops the purchase.
+        var estimate: Bool?
     }
 
     enum Problem: Error, Equatable {
@@ -87,7 +89,8 @@ nonisolated struct PurchaseOutbox {
             if let known = entries.first(where: { $0.event == purchase.event }) { return (known.state, false) }
             entries.append(Entry(
                 event: purchase.event, pairing: purchase.pairing, instant: purchase.instant,
-                changed: Self.ms(now), state: .queued, purchase: purchase
+                changed: Self.ms(now), state: .queued, purchase: purchase,
+                estimate: purchase.amount == .estimate ? true : nil
             ))
             return (.queued, true)
         }
@@ -286,6 +289,8 @@ nonisolated extension PurchaseOutbox.Entry {
 
     // Expired here, unanswered: the phone never had it.
     var notSent: Bool { state == .expired && purchase != nil }
+
+    var isEstimate: Bool { estimate == true || purchase?.amount == .estimate }
 
     var status: String {
         if canceling != nil, cancelable(ignoring: true) { return Self.cancelingText }

@@ -198,7 +198,7 @@ struct PurchaseStatusView: View {
         let status = Self.status(entry, estimate: shown.estimate)
         ScrollView {
             VStack(spacing: 6) {
-                Image(systemName: Self.symbol(entry))
+                Image(systemName: Self.symbol(entry, estimate: shown.estimate))
                     .font(.title2)
                     .foregroundStyle(.tint)
                     .accessibilityHidden(true)
@@ -234,14 +234,15 @@ struct PurchaseStatusView: View {
     // An estimate waits for the person on iPhone once it's there.
     static func status(_ entry: PurchaseOutbox.Entry?, estimate: Bool) -> String {
         guard let entry else { return WatchScreen.checkPhone }
-        if estimate, entry.state == .pending, entry.canceling == nil { return WatchScreen.checkPhone }
+        if estimate || entry.isEstimate, entry.state == .pending, entry.canceling == nil { return WatchScreen.checkPhone }
         return entry.status
     }
 
-    static func symbol(_ entry: PurchaseOutbox.Entry?) -> String {
+    static func symbol(_ entry: PurchaseOutbox.Entry?, estimate: Bool) -> String {
         guard let entry else { return "iphone" }
         if entry.status == PurchaseOutbox.Entry.cancelingText { return "clock" }
         if entry.notSent { return "xmark.circle" }
+        if status(entry, estimate: estimate) == WatchScreen.checkPhone { return "iphone" }
         return switch entry.state {
         case .queued, .pending: "clock"
         case .recorded: "checkmark.circle"
@@ -282,7 +283,7 @@ struct PurchasesView: View {
 
     static func shown(_ entry: PurchaseOutbox.Entry, names: [String: String]) -> WatchScreen.Shown {
         WatchScreen.Shown(
-            event: entry.event, cents: entry.purchase?.cents, estimate: entry.purchase?.amount == .estimate,
+            event: entry.event, cents: entry.purchase?.cents, estimate: entry.isEstimate,
             name: entry.purchase.flatMap { names[$0.cardId] }
         )
     }

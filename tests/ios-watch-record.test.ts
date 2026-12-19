@@ -100,10 +100,14 @@ for (step, state) in [WatchReceipt.State.pending, .review, .expired, .recorded].
     said.append(words(exact.event))
 }
 _ = try outbox.queue(estimate, now: now)
-_ = try outbox.apply(WatchReceipt(pairing: "pair-1", event: estimate.event, step: 1, state: .review))
+_ = try outbox.apply(WatchReceipt(pairing: "pair-1", event: estimate.event, step: 1, state: .pending))
+let kept = try outbox.entries().first { $0.event == estimate.event }!
+let held = try outbox.entries().first { $0.event == exact.event }!
+said.append("estimate:\\(kept.purchase == nil):\\(kept.isEstimate):\\(held.isEstimate)")
+_ = try outbox.apply(WatchReceipt(pairing: "pair-1", event: estimate.event, step: 2, state: .review))
 _ = try outbox.cancel(estimate.event, now: now)
 said.append(words(estimate.event))
-_ = try outbox.apply(WatchReceipt(pairing: "pair-1", event: estimate.event, step: 2, state: .canceled))
+_ = try outbox.apply(WatchReceipt(pairing: "pair-1", event: estimate.event, step: 3, state: .canceled))
 said.append(words(estimate.event))
 let rejected = entered(500, .exact)!
 _ = try outbox.queue(rejected, now: now)
@@ -167,6 +171,8 @@ test.skipIf(!swiftc)(
           'Check on iPhone:true',
           'Check on iPhone:true',
           'Recorded:false',
+          // An estimate stays one after the phone's receipt drops it.
+          'estimate:true:true:false',
           'Canceling:false',
           'Canceled:false',
           'Not recorded:false',
@@ -286,6 +292,12 @@ test('a purchase is recorded only from its own controls, gated like the phone’
   ).toHaveLength(2)
   expect(amount).toMatch(/redaction\.contains\(\.privacy\) \? "" : /)
   expect(amount).toMatch(/if entry\.notSent \{ return "xmark\.circle" \}/)
+  // An estimate waiting on iPhone shows the phone, on its screen and the
+  // list alike.
+  expect(amount).toMatch(
+    /if status\(entry, estimate: estimate\) == WatchScreen\.checkPhone \{ return "iphone" \}/,
+  )
+  expect(amount).toContain('estimate: entry.isEstimate,')
   // Few words: the rest is on iPhone.
   expect(amount).not.toMatch(/Watch purchases on iPhone|Confirm the amount/)
   expect(watchFiles.join('\n')).not.toMatch(/\u2212|lineLimit/)
