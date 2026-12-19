@@ -16,6 +16,7 @@ struct WatchPurchasesView: View {
     @State private var editing: WatchBooking.Review?
     @State private var typed = ""
     @State private var disconnecting = false
+    @State private var discarding: WatchBooking.Review?
     @State private var paired = false
     @State private var attempt = 0
     static let disconnectAnchor = "disconnect"
@@ -102,6 +103,13 @@ struct WatchPurchasesView: View {
                 Task { await confirm(item, cents: cents) }
             }
             Button("Cancel", role: .cancel) {}
+        }
+        .confirmationDialog("Discard this purchase?", isPresented: Binding(get: { discarding != nil },
+                                                                         set: { if !$0 { discarding = nil } }),
+                            titleVisibility: .visible, presenting: discarding) { item in
+            Button("Discard", role: .destructive) { Task { await discard(item) } }
+        } message: { _ in
+            Text("It won't count.")
         }
         .confirmationDialog("Disconnect Apple Watch?", isPresented: $disconnecting, titleVisibility: .visible) {
             Button("Disconnect", role: .destructive) {
@@ -207,8 +215,14 @@ struct WatchPurchasesView: View {
                 .frame(minHeight: 44)
             }
         }
-        Button("Discard") { Task { await discard(item) } }
-            .frame(minHeight: 44)
+        Button("Discard") {
+            if item.kind == .estimate {
+                Task { await discard(item) }
+            } else {
+                discarding = item
+            }
+        }
+        .frame(minHeight: 44)
     }
 
     private func recordedRow(_ entry: PurchaseEntry) -> some View {

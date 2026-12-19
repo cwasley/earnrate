@@ -146,6 +146,17 @@ describe('Watch purchases on the phone', () => {
     )
   })
 
+  test('Discard asks first, except on an estimate', async () => {
+    const view = await source('WatchPurchasesView.swift')
+    const actions = body(view, 'private func actions(')
+    expect(actions).toMatch(
+      /Button\("Discard"\) \{\s*if item\.kind == \.estimate \{\s*Task \{ await discard\(item\) \}\s*\} else \{\s*discarding = item\s*\}/,
+    )
+    expect(view).toMatch(
+      /\.confirmationDialog\("Discard this purchase\?"[\s\S]*?presenting: discarding\) \{ item in\s*Button\("Discard", role: \.destructive\) \{ Task \{ await discard\(item\) \} \}/,
+    )
+  })
+
   test('pending estimates and kept routes expire with the inbox’s 30 days', async () => {
     const booking = await source('WatchBooking.swift')
     const tidy = body(booking, 'func tidy(')
