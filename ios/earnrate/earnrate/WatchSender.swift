@@ -228,12 +228,14 @@ final class WatchSender: NSObject, WCSessionDelegate {
         prune(session, for: link)
     }
 
-    // Purchases pending past their 30 days expire. Each outcome goes to the
-    // Watch it came from, the next time that's the active one, until a
-    // transfer of it finishes; one already in the session's queue isn't
-    // queued twice.
+    // Purchases pending past their 30 days expire, unless Spending's log has
+    // them. Each outcome goes to the Watch it came from, the next time
+    // that's the active one, until a transfer of it finishes; one already in
+    // the session's queue isn't queued twice.
     private func prune(_ session: WCSession, for link: WatchLink) {
-        guard let receipts = try? WatchInbox.shared()?.prune(for: link.pairing, retired: link.retired) else { return }
+        guard let receipts = try? WatchInbox.shared()?.prune(for: link.pairing, retired: link.retired,
+                                                             logged: AppModel.shared.watchLogged())
+        else { return }
         let queued = session.outstandingUserInfoTransfers.compactMap { Self.receipt($0.userInfo) }
         for receipt in receipts where !queued.contains(receipt) {
             if let message = receipt.userInfo { session.transferUserInfo(message) }

@@ -3545,6 +3545,11 @@ struct BillRequest: Equatable {
         }
     }
 
+    // Watch purchases with a row in Spending's log; nil when it can't be read.
+    func watchLogged() -> Set<String>? {
+        WatchBooking.logged(purchases.files)
+    }
+
     // The pairing Disconnect ended: its tokens go.
     func retireWatch(_ pairing: String) {
         guard WatchBooking.enabled else { return }

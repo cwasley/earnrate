@@ -262,6 +262,16 @@ enum WatchBookingChecks {
         let replacedRows = try rows("replaced")
         precondition(owed && replaced?.state == .review && replaced?.review == "stale" && replacedRows.isEmpty)
 
+        // Past 30 days: one held in the log for the person never expires;
+        // one with no row does.
+        let logged = WatchBooking.logged(files)
+        let held = try inbox.entries().first { $0.event == "tap-first" }
+        precondition(logged?.contains("tap-first") == true && held?.state == .review)
+        _ = try inbox.prune(for: pairing, logged: logged, now: now.addingTimeInterval(31 * 24 * 60 * 60))
+        let kept30 = try inbox.entries().first { $0.event == "tap-first" }?.state
+        let gone30 = try inbox.entries().first { $0.event == "replaced" }?.state
+        precondition(kept30 == .review && gone30 == .expired, "a logged Watch purchase expired")
+
         // Reset keeps the generation.
         try booking.reset(inbox: inbox)
         let kept = (try booking.read().state?["generation"] as? NSNumber)?.intValue

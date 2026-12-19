@@ -328,6 +328,16 @@ describe('the phone books Watch purchases through Spending’s one writer', () =
     )
   })
 
+  test('a purchase with a row in Spending’s log never expires', async () => {
+    const sender = await source('earnrate/WatchSender.swift')
+    expect(body(sender, 'private func prune(')).toContain(
+      'logged: AppModel.shared.watchLogged()',
+    )
+    expect(
+      body(await source('earnrate/WatchBooking.swift'), 'static func logged('),
+    ).toContain('entries.compactMap(\\.watch)')
+  })
+
   test('a booking writes only through ApplePayLog’s manual path, and invalidates the trip’s table first', async () => {
     const booking = await source('earnrate/WatchBooking.swift')
     expect(booking).not.toMatch(

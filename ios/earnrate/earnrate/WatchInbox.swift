@@ -232,17 +232,21 @@ nonisolated struct WatchInbox {
     }
 
     // Pending purchases past their 30 days expire, keeping only the id;
-    // finished ones are forgotten 30 days after their last change. The
+    // finished ones are forgotten 30 days after their last change. One with
+    // a row in Spending's log (`logged`, nil when it can't be read) was
+    // recorded or is held there for the person, so it never expires. The
     // outcomes owed to `pairing`, the active Watch's, every time until one
     // is delivered; another Watch's wait until it's active, and a pairing it
     // retired gets none.
-    func prune(for pairing: String?, retired: [String] = [], now: Date = .now) throws -> [WatchReceipt] {
+    func prune(for pairing: String?, retired: [String] = [], logged: Set<String>? = [],
+               now: Date = .now) throws -> [WatchReceipt] {
         try change { entries in
             let ms = Self.ms(now)
             let limit = Int64(Self.kept * 1000)
             var changed = false
             for at in entries.indices where [.pending, .review].contains(entries[at].state)
                 && entries[at].claimedBy != launch && ms - entries[at].received > limit {
+                guard let logged, !logged.contains(entries[at].event) else { continue }
                 Self.move(&entries[at], to: .expired, at: ms)
                 entries[at].owed = true
                 changed = true

@@ -186,6 +186,16 @@ _ = try inbox.prune(for: "pair-1", now: at(232 * day))
 steps += [try entry("e22")]
 line("claims", steps)
 
+// Past 30 days, one with a row in Spending's log stays; with the log
+// unreadable, nothing expires.
+for event in ["e23", "e24"] { _ = take(purchase(event, at: at(233 * day)).userInfo!, now: at(233 * day)) }
+_ = try inbox.resolve("e23", to: .review, now: at(233 * day))
+_ = try inbox.prune(for: "pair-1", logged: nil, now: at(264 * day))
+steps = [try entry("e23"), try entry("e24")]
+_ = try inbox.prune(for: "pair-1", logged: ["e23"], now: at(264 * day))
+steps += [try entry("e23"), try entry("e24")]
+line("logged", steps)
+
 // Files this app can't read are never written over.
 for (name, file) in [("inbox", inbox.file), ("outbox", outbox.file)] {
     let saved = try Data(contentsOf: file)
@@ -372,6 +382,7 @@ test.skipIf(!swiftc)(
         'prune|pending@1|e13:expired@2|true|true|false',
         'two-watches|e16:expired|e16:expired||e15:expired|e15:expired||',
         'claims|true|canceled@2|true|none|pending:-:true|expired:-:false',
+        'logged|review:-:true|pending:-:true|review:-:true|expired:-:false',
         'inbox|newer|true|unreadable|true',
         'outbox|refused|0|true|refused|0|true',
       ])

@@ -229,6 +229,18 @@ import Foundation
         }
     }
 
+    // The Watch events with a row in Spending's log, recorded or held there
+    // for the person (a joined row keeps its Watch event); nil when the log
+    // can't be read.
+    static func logged(_ files: SpendFiles) -> Set<String>? {
+        do {
+            guard let data = try files.read(.log) else { return [] }
+            return Set(try JSONDecoder().decode(ApplePayLog.Saved.self, from: data).entries.compactMap(\.watch))
+        } catch {
+            return nil
+        }
+    }
+
     // Recorded once counted; a row waiting on the person (a possible match
     // with a Wallet tap) is review.
     private static func state(of row: PurchaseEntry) -> WatchReceipt.State {
