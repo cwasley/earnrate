@@ -3570,6 +3570,7 @@ struct BillRequest: Equatable {
             sender.owe()
             return
         }
+        StoreNudges.shared.unlockedIfOwed()
         let now = Date.now
         let nudges = StoreNudges.shared
         let fields: [String: Any] = [

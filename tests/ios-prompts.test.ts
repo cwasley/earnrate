@@ -92,7 +92,7 @@ test('between Lock Screen trips nothing watches, looks or searches for stores', 
     /if event\.state == \.unsatisfied \{\n\s+guard exited, accepting\(\) else \{ return \}/,
   )
   expect(body(source, 'private func left(')).toMatch(
-    /async \{\n\s+guard accepting\(\) else \{ return \}/,
+    /async \{\n\s+pruneDepartures\(\)\n\s+guard accepting\(\) else \{ return \}/,
   )
   const decide = body(source, 'private func decide(')
   const recheck = decide.indexOf(
