@@ -200,6 +200,9 @@ nonisolated struct WatchRow: Codable, Equatable {
     // generation it was issued under; nil when none was issued.
     var token: String? = nil
     var tokenGeneration: Int? = nil
+    // The row's typical purchase in cents, sent with its token, which a
+    // purchase sent as an estimate echoes; nil where there's none.
+    var ticket: Int? = nil
     // A kind of place's Apple Maps kinds of place (MKPointOfInterestCategory
     // raw values), for the Smart Stack; nil on every other row.
     var poi: [String]? = nil

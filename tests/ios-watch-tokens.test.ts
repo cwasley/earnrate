@@ -30,7 +30,7 @@ let now = Date(timeIntervalSince1970: Double(CommandLine.arguments[2])! / 1000)
 let zone = TimeZone(identifier: "America/Los_Angeles")!
 let nine = try JSONSerialization.jsonObject(with: Data(contentsOf: dir.appending(path: "nine.json"))) as! [String: Any]
 let stamped = WatchBooking.stamped(nine, [
-    "category:grocery.supermarket": .init(token: "t-everyday", generation: 7),
+    "category:grocery.supermarket": .init(token: "t-everyday", generation: 7, ticket: 6000),
     "kind:dining": .init(token: "t-kind", generation: 7),
     "here": .init(token: "t-here", generation: 8),
 ])
@@ -44,10 +44,15 @@ let store = SnapshotStore(file: dir.appending(path: "w/snapshot.json"), face: di
 print(try store.accept(data, now: now, zone: zone))
 guard case .snapshot(let kept) = store.read(), let t = kept.tables else { fatalError("not kept") }
 let rows = t.everyday + t.kinds + (t.here.map { [$0] } ?? [])
-print(rows.compactMap { row in row.purchaseToken.map { "\\(row.id)=\\($0.token)@\\($0.generation)" } }.joined(separator: ","))
+print(rows.compactMap { row in row.purchaseToken.map { "\\(row.id)=\\($0.token)@\\($0.generation)" + (row.ticket.map { "$\\($0)" } ?? "") } }.joined(separator: ","))
 `
 
-type Row = { id: string; token?: string; tokenGeneration?: number }
+type Row = {
+  id: string
+  token?: string
+  tokenGeneration?: number
+  ticket?: number
+}
 
 test.skipIf(!swiftc)(
   'a stamped row’s token and its generation survive the phone’s snapshot and the Watch’s cache',
@@ -64,6 +69,7 @@ enum WatchBooking {
     struct Issued: Equatable {
         let token: String
         let generation: Int
+        var ticket: Int? = nil
     }
 
     ${body(booking, 'static func stamped(')}
@@ -109,16 +115,18 @@ enum WatchBooking {
       expect(
         rows
           .filter((row) => row.token !== undefined)
-          .map(({ id, token, tokenGeneration }) => ({
+          .map(({ id, token, tokenGeneration, ticket }) => ({
             id,
             token,
             tokenGeneration,
+            ...(ticket === undefined ? {} : { ticket }),
           })),
       ).toEqual([
         {
           id: 'category:grocery.supermarket',
           token: 't-everyday',
           tokenGeneration: 7,
+          ticket: 6000,
         },
         { id: 'kind:dining', token: 't-kind', tokenGeneration: 7 },
         { id: 'here', token: 't-here', tokenGeneration: 8 },
@@ -128,7 +136,7 @@ enum WatchBooking {
       )
       expect(accepted).toBe('saved')
       expect(kept).toBe(
-        'category:grocery.supermarket=t-everyday@7,kind:dining=t-kind@7,here=t-here@8',
+        'category:grocery.supermarket=t-everyday@7$6000,kind:dining=t-kind@7,here=t-here@8',
       )
     } finally {
       await rm(dir, { recursive: true, force: true })
