@@ -3592,7 +3592,9 @@ struct BillRequest: Equatable {
             if let issued = try? await WatchBooking.shared.issue(routes, wallet: saved, pairing: pairing,
                                                                  expires: { _ in WatchPrepared.ms(dayEnd) }, engine: engine, now: now) {
                 for (row, token) in issued {
-                    if let card = cards[row] { tokens[row] = .init(token: token.token, generation: token.generation, cardId: card) }
+                    if let card = cards[row] {
+                        tokens[row] = .init(token: token.token, generation: token.generation, cardId: card, ticket: token.ticket)
+                    }
                 }
                 booking = issued.values.first?.generation
             }
@@ -3628,11 +3630,11 @@ struct BillRequest: Equatable {
         let nudges = StoreNudges.shared
         let shown = prepared.shown(nudges.watchHere(at: now))
         var compact = shown.compact
-        var tokens = shown.tokens.mapValues { WatchBooking.Issued(token: $0.token, generation: $0.generation) }
+        var tokens = shown.tokens.mapValues { WatchBooking.Issued(token: $0.token, generation: $0.generation, ticket: $0.ticket) }
         if WatchBooking.enabled, let route = shown.route, let booking = prepared.booking, let pairing = prepared.pairing,
            let expires = ((compact["here"] as? [String: Any])?["expires"] as? NSNumber)?.int64Value {
             let token = table.held.issue(route, pairing: pairing, generation: booking, expires: expires, now: now)
-            tokens["here"] = WatchBooking.Issued(token: token, generation: booking)
+            tokens["here"] = WatchBooking.Issued(token: token, generation: booking, ticket: WatchBooking.ticket(route))
         }
         compact = WatchBooking.stamped(compact, tokens)
         if let live = nudges.watchLive(at: now) {

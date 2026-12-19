@@ -21,7 +21,7 @@ struct WatchApp: App {
                     StackGallery(face: face)
                         .redacted(reason: WatchFixtures.launchPrivate() ? .privacy : [])
                 } else if let screen = WatchFixtures.launchScreen() {
-                    WatchScreenView(screen: screen, recheck: { screen }, retry: {}, opened: $opened)
+                    FixtureScreenView(screen: screen, opened: $opened)
                         .redacted(reason: WatchFixtures.launchPrivate() ? .privacy : [])
                         .onAppear { opened = WatchFixtures.launchLink().flatMap(WatchRoute.init) }
                 } else {
@@ -58,7 +58,8 @@ struct WatchHome: View {
             case .syncing:
                 WatchMessage(text: "Syncing with iPhone", symbol: "arrow.triangle.2.circlepath") { receiver.ask() }
             case .screen(let screen):
-                WatchScreenView(screen: screen, recheck: receiver.recheck, retry: receiver.ask, nearby: receiver.nearby, opened: $opened)
+                WatchScreenView(screen: screen, recheck: receiver.recheck, retry: receiver.ask, nearby: receiver.nearby, opened: $opened,
+                                desk: receiver.desk)
             }
         }
     }
@@ -124,6 +125,9 @@ struct WatchScreenView: View {
     let retry: () -> Void
     var nearby = true
     @Binding var opened: WatchRoute?
+    var desk = PurchaseDesk()
+    // Screens to open over the list at first, for fixtures.
+    var start: [Route] = []
     @State private var path: [Route] = []
     // The Here that opened by itself, so going back to the list keeps it closed.
     @State private var openedHere: Date?
@@ -138,15 +142,27 @@ struct WatchScreenView: View {
             .onChange(of: opened, initial: true) { opened = nil }
         } else {
             NavigationStack(path: $path) {
-                EverydayView(screen: screen, open: open, nearby: nearby)
+                EverydayView(screen: screen, open: open, nearby: nearby, purchases: desk.entries.count)
                     .navigationDestination(for: Route.self) { route in
                         switch route {
                         case .bonuses:
                             BonusView(bonuses: screen.bonuses)
+                        case .record(let key, _):
+                            if screen.shows(route), let record = screen.row(key)?.record {
+                                AmountView(record: record, desk: desk, sent: sent) { pop(route) }
+                            } else {
+                                WatchMessage(text: WatchScreen.Message.openPhone.text, symbol: "iphone")
+                            }
+                        case .purchases:
+                            PurchasesView(desk: desk, names: screen.names, open: open)
+                        case .purchase(let shown):
+                            PurchaseStatusView(shown: shown, desk: desk)
                         case .answer, .explain:
                             if screen.shows(route), let row = screen.row(route.key) {
                                 if case .answer = route {
-                                    AnswerView(row: row, nearby: nearby, updated: screen.updated) { open(.explain(row.key)) }
+                                    AnswerView(row: row, nearby: nearby, updated: screen.updated) { open(.explain(row.key)) } use: {
+                                        open(.record(row.key, token: $0.token))
+                                    }
                                 } else {
                                     ExplanationView(row: row, updated: screen.updated)
                                 }
@@ -157,6 +173,7 @@ struct WatchScreenView: View {
                     }
             }
             .onAppear {
+                if !start.isEmpty, path.isEmpty { path = start.filter(screen.shows) }
                 follow()
                 go()
             }
@@ -185,9 +202,20 @@ struct WatchScreenView: View {
         }
     }
 
+    // A second tap before the first screen is in opens nothing more.
     private func open(_ route: Route) {
-        guard (recheck() ?? screen).shows(route) else { return }
+        guard path.last != route, !path.contains(where: \.isRecord), (recheck() ?? screen).shows(route) else { return }
         path.append(route)
+    }
+
+    // A purchase just written: its screen takes the amount's place.
+    private func sent(_ shown: WatchScreen.Shown) {
+        if case .record = path.last { path.removeLast() }
+        path.append(.purchase(shown))
+    }
+
+    private func pop(_ route: Route) {
+        if path.last == route { path.removeLast() }
     }
 
     // A fresh Here with a pick opens over the list, never in place of a

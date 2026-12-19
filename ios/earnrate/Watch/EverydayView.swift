@@ -6,6 +6,8 @@ struct EverydayView: View {
     let screen: WatchScreen
     let open: (WatchScreenView.Route) -> Void
     var nearby = true
+    // Purchases entered here, while recording is on.
+    var purchases = 0
     @State private var more = false
     @Environment(\.redactionReasons) private var redaction
 
@@ -19,6 +21,13 @@ struct EverydayView: View {
             }
             Section {
                 ForEach(screen.everyday) { line($0) }
+            }
+            if WatchRecording.enabled, purchases > 0 {
+                Button {
+                    open(.purchases)
+                } label: {
+                    Label("Purchases", systemImage: "tray")
+                }
             }
             if !screen.bonuses.isEmpty {
                 Button {

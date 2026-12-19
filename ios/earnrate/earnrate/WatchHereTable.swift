@@ -14,6 +14,7 @@ nonisolated struct WatchPrepared {
         let token: String
         let generation: Int
         let cardId: String
+        var ticket: Int? = nil
     }
 
     struct Place {

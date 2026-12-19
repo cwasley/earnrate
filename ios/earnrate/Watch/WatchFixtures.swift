@@ -221,13 +221,27 @@ nonisolated enum WatchFixtures {
     ], "6% cash back at supermarkets", card: "amex-blue-cash-preferred")
     private static let gas = Pick("Chase Sapphire Preferred", "3x Chase Ultimate Rewards", [], "3x Chase Ultimate Rewards at gas stations and EV charging", card: "chase-sapphire-preferred")
 
+    // A row with a pick has a purchase token, as the phone stamps one while
+    // booking is on, and the typical ticket where earnrate has one.
     private static func row(_ id: String, _ label: String, _ pick: Pick?, open: WatchRow.Open? = nil, reason: String? = nil, tag: String? = nil, expires: Int64? = nil, poi: [String]? = nil) -> WatchRow {
-        WatchRow(
+        var row = WatchRow(
             id: id, label: label, cardId: pick?.card, name: pick?.name, rate: pick?.rate,
             conditions: pick?.conditions ?? [], open: open, reason: reason, expires: expires,
             rule: pick.flatMap { ruleLines.firstIndex(of: $0.rule) }, tag: tag, poi: poi
         )
+        if pick != nil {
+            row.token = "fixture-token-\(id)"
+            row.tokenGeneration = 1
+            row.ticket = tickets[id]
+        }
+        return row
     }
+
+    // ios/engine/watch-estimates.ts's tickets for these rows, in cents.
+    private static let tickets = [
+        "here": 6000, "category:grocery.supermarket": 6000, "kind:grocery.supermarket": 6000,
+        "category:gas": 2500, "kind:gas": 2500, "kind:drugstore": 2500, "merchant:costco": 10000,
+    ]
 
     private static let rows = [
         row("category:grocery.supermarket", "Groceries", grocery),

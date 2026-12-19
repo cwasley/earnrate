@@ -43,6 +43,8 @@ nonisolated struct PurchaseOutbox {
         // A cancel the phone hasn't answered, and when it last went.
         var canceling: Int64?
         var cancelAsked: Int64?
+        // Kept after the receipt drops the purchase.
+        var estimate: Bool?
     }
 
     enum Problem: Error, Equatable {
@@ -87,7 +89,8 @@ nonisolated struct PurchaseOutbox {
             if let known = entries.first(where: { $0.event == purchase.event }) { return (known.state, false) }
             entries.append(Entry(
                 event: purchase.event, pairing: purchase.pairing, instant: purchase.instant,
-                changed: Self.ms(now), state: .queued, purchase: purchase
+                changed: Self.ms(now), state: .queued, purchase: purchase,
+                estimate: purchase.amount == .estimate ? true : nil
             ))
             return (.queued, true)
         }
@@ -119,7 +122,6 @@ nonisolated struct PurchaseOutbox {
                     if Double(ms - entry.instant) > Self.retry * 1000 {
                         entries[at].state = .expired
                         entries[at].changed = ms
-                        entries[at].sent = nil
                         expired = true
                         continue
                     }
@@ -165,16 +167,17 @@ nonisolated struct PurchaseOutbox {
         return times.min().map { Date(timeIntervalSince1970: Double($0) / 1000) }
     }
 
-    // A purchase never handed to the session is canceled here. One that may
-    // have reached the phone stays as it is until the phone answers the
-    // cancel: it may already be recorded there.
+    // A purchase never handed to the session, whether or not it expired
+    // here, is canceled here. One that may have reached the phone
+    // stays as it is until the phone answers the cancel: it may already be
+    // recorded there.
     @discardableResult
     func cancel(_ event: String, now: Date = .now) throws -> Entry.State? {
         try change { entries in
             guard let at = entries.firstIndex(where: { $0.event == event }) else { return (nil, false) }
             let entry = entries[at]
             switch entry.state {
-            case .queued where entry.sent == nil:
+            case .queued where entry.sent == nil, .expired where entry.notSent && entry.canceling == nil:
                 entries[at].state = .canceled
                 entries[at].purchase = nil
                 entries[at].changed = Self.ms(now)
@@ -274,5 +277,37 @@ nonisolated struct PurchaseOutbox {
 
     private static func ms(_ date: Date) -> Int64 {
         Int64((date.timeIntervalSince1970 * 1000).rounded(.down))
+    }
+}
+
+// What the Watch says about a purchase, in a few words: anything the person
+// settles on the phone says Check on iPhone.
+nonisolated extension PurchaseOutbox.Entry {
+    static let cancelingText = "Canceling"
+    static let notSentText = "Not sent"
+
+    // Expired here, never handed to the session: the phone never had it.
+    var notSent: Bool { state == .expired && purchase != nil && sent == nil }
+
+    var isEstimate: Bool { estimate == true || purchase?.amount == .estimate }
+
+    var status: String {
+        if canceling != nil, cancelable(ignoring: true) { return Self.cancelingText }
+        if notSent { return Self.notSentText }
+        return switch state {
+        case .queued: "Waiting for iPhone"
+        case .pending: "Sent to iPhone"
+        case .recorded: "Recorded"
+        case .rejected: "Not recorded"
+        case .canceled: "Canceled"
+        case .review, .expired, .unconfirmed: WatchScreen.checkPhone
+        }
+    }
+
+    // Not yet final, and no cancel already on its way.
+    var cancelable: Bool { cancelable(ignoring: false) }
+
+    private func cancelable(ignoring asked: Bool) -> Bool {
+        (asked || canceling == nil) && [.queued, .pending, .review, .expired].contains(state)
     }
 }

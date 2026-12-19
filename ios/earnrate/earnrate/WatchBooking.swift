@@ -119,6 +119,9 @@ import Foundation
     struct Issued: Equatable {
         let token: String
         let generation: Int
+        // The route's typical purchase in cents, which the Watch offers as
+        // its estimate.
+        var ticket: Int? = nil
     }
 
     // A token for each route the engine's `watch` gave (`routes`), stamped
@@ -144,7 +147,7 @@ import Foundation
                 }), let token = kept.tokens[at]["token"] as? String {
                     let was = (kept.tokens[at]["expires"] as? NSNumber)?.int64Value ?? 0
                     kept.tokens[at]["expires"] = NSNumber(value: max(was, until))
-                    issued[row] = Issued(token: token, generation: generation)
+                    issued[row] = Issued(token: token, generation: generation, ticket: Self.ticket(route))
                     continue
                 }
                 var token = route
@@ -154,7 +157,7 @@ import Foundation
                 token["generation"] = generation
                 token["expires"] = NSNumber(value: until)
                 kept.tokens.append(token)
-                issued[row] = Issued(token: name, generation: generation)
+                issued[row] = Issued(token: name, generation: generation, ticket: Self.ticket(route))
             }
             try write(kept)
             return issued
@@ -192,14 +195,19 @@ import Foundation
         }
     }
 
+    nonisolated static func ticket(_ route: [String: Any]) -> Int? {
+        (route["ticket"] as? NSNumber).map(\.intValue).flatMap { $0 > 0 ? $0 : nil }
+    }
+
     private static func sameRoute(_ token: [String: Any], _ route: [String: Any]) -> Bool {
         WatchPrepared.sameRoute(token, route)
     }
 
     // The compact table with each row's token and the wallet generation it
     // was issued under, which the Watch sends back as a purchase's `token`
-    // and `generation`. Not the snapshot's generation: that one is the
-    // Watch link's, and moves on only with a replacing move or restore.
+    // and `generation`, and its ticket, which an estimate sends back as its
+    // cents. Not the snapshot's generation: that one is the Watch link's,
+    // and moves on only with a replacing move or restore.
     static func stamped(_ compact: [String: Any], _ tokens: [String: Issued]) -> [String: Any] {
         var compact = compact
         func stamp(_ row: [String: Any]) -> [String: Any] {
@@ -207,6 +215,7 @@ import Foundation
             var row = row
             row["token"] = issued.token
             row["tokenGeneration"] = issued.generation
+            if let ticket = issued.ticket { row["ticket"] = ticket }
             return row
         }
         for list in ["everyday", "kinds"] {

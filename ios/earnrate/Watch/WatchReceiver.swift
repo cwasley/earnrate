@@ -20,6 +20,8 @@ import WidgetKit
     private(set) var status: Status = .ask
     // Whether iPhone is in reach, as of activation or its last change.
     private(set) var nearby = true
+    // The purchases entered here, as the outbox has them.
+    private(set) var purchases: [PurchaseOutbox.Entry] = []
     @ObservationIgnored private let store = SnapshotStore.shared { WatchReceiver.wake(at: $0) }
     @ObservationIgnored private let pairing = WatchPairing.shared()
     @ObservationIgnored private let outbox = PurchaseOutbox.shared()
@@ -34,6 +36,7 @@ import WidgetKit
 
     func start() {
         show()
+        reload()
         NotificationCenter.default.addObserver(forName: .NSSystemTimeZoneDidChange, object: nil, queue: .main) { _ in
             Task { @MainActor in WatchReceiver.shared.refresh() }
         }
@@ -62,12 +65,22 @@ import WidgetKit
     func queue(_ purchase: WatchPurchase) -> Bool {
         guard let outbox, (try? outbox.queue(purchase)) != nil else { return false }
         flush()
+        reload()
         return true
     }
 
     func cancel(_ event: String) {
         _ = try? outbox?.cancel(event)
         flush()
+        reload()
+    }
+
+    // The pairing a purchase entered now goes with.
+    var paired: String? { pairing?.current }
+
+    private func reload() {
+        let entries = (try? outbox?.entries()) ?? []
+        if entries != purchases { purchases = entries }
     }
 
     // What the phone hasn't answered, on an activated session only, leaving
@@ -87,6 +100,7 @@ import WidgetKit
     // While the app runs; a suspended one picks it up when it's back in
     // front (`refresh`). Read when it runs, so the latest flush decides.
     private func retryLater(finished: String?) {
+        reload()
         retry?.cancel()
         guard let outbox, let session, session.activationState == .activated else { return }
         var outstanding = Set(session.outstandingUserInfoTransfers.compactMap { WatchMessages.event($0.userInfo) })
@@ -198,6 +212,7 @@ import WidgetKit
             await MainActor.run {
                 self.retry?.cancel()
                 self.retry = nil
+                self.reload()
             }
         }
         WidgetCenter.shared.reloadAllTimelines()
@@ -243,6 +258,7 @@ import WidgetKit
     nonisolated func session(_ session: WCSession, didReceiveUserInfo userInfo: [String: Any]) {
         guard let data = userInfo[WatchReceipt.key] as? Data, let receipt = try? WatchReceipt.decode(data) else { return }
         _ = try? outbox?.apply(receipt)
+        Task { @MainActor in self.reload() }
     }
 
     // Delivered or not, a purchase still without an answer goes again once

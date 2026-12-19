@@ -200,6 +200,9 @@ nonisolated struct WatchRow: Codable, Equatable {
     // generation it was issued under; nil when none was issued.
     var token: String? = nil
     var tokenGeneration: Int? = nil
+    // The row's typical purchase in cents, sent with its token, which a
+    // purchase sent as an estimate echoes; nil where there's none.
+    var ticket: Int? = nil
     // A kind of place's Apple Maps kinds of place (MKPointOfInterestCategory
     // raw values), for the Smart Stack; nil on every other row.
     var poi: [String]? = nil
@@ -439,6 +442,13 @@ nonisolated enum WatchWords {
         case 1: "1 condition"
         default: "\(count) conditions"
         }
+    }
+
+    // An amount in dollars: whole dollars as "$50", others as "$84.50".
+    static func money(_ cents: Int) -> String {
+        let style = Decimal.FormatStyle.Currency(code: "USD", locale: Locale(identifier: "en_US"))
+        let amount = Decimal(cents) / 100
+        return cents % 100 == 0 ? amount.formatted(style.precision(.fractionLength(0))) : amount.formatted(style)
     }
 
     // Whole percent toward a bonus, rounded down so a bonus a dollar short
