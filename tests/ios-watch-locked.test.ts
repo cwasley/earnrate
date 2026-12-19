@@ -89,6 +89,8 @@ print("back|\\(held.tokens.map { $0["token"] as! String }.joined(separator: ",")
 
 print("use|\\(table.use(prepared))|\\(table.current(basis: "b", link: 1, pairing: "p") != nil)|\\(table.current(basis: "other", link: 1, pairing: "p") == nil)")
 print("link|\\(table.current(basis: "b", link: 2, pairing: "p") == nil)|\\(table.current(basis: "b", link: 1, pairing: "q") == nil)|\\(table.current(basis: "b", link: 1, pairing: nil) == nil)")
+let same = asked.map { (id: $0.id, query: $0.query, kind: $0.kind, exact: $0.exact) }
+print("places|\\(WatchPrepared.samePlaces(asked, Array(same.reversed())))|\\(WatchPrepared.samePlaces(asked, [asked[0]]))|\\(WatchPrepared.samePlaces(asked, [asked[0], (id: "d", query: "Target Optical", kind: nil, exact: false)]))|\\(WatchPrepared.samePlaces(asked, [asked[0], (id: "c", query: "Target", kind: nil, exact: false)]))|\\(WatchPrepared.samePlaces(asked, [asked[0], (id: "c", query: "Target Optical", kind: "optical", exact: false)]))|\\(WatchPrepared.samePlaces(asked, [asked[0], (id: "c", query: "Target Optical", kind: nil, exact: true)]))")
 table.invalidate()
 print("invalidated|\\(table.current(basis: "b", link: 1, pairing: "p") == nil)|\\(table.use(prepared))")
 `
@@ -185,7 +187,11 @@ describe.skipIf(!swiftc)(
 
     test('a table is refused after a change and for another day, zone, country or card data', () => {
       expect(lines[11]).toBe('use|true|true|true')
-      expect(lines[13]).toBe('invalidated|true|false')
+      expect(lines[14]).toBe('invalidated|true|false')
+    })
+
+    test('the watched places count as changed for any place, name, kind or exactness', () => {
+      expect(lines[13]).toBe('places|true|false|false|false|false|false')
     })
 
     test('a table is refused for another Watch link generation or pairing', () => {
@@ -254,6 +260,16 @@ test('every change a trip’s table is dropped for drops the Watch’s too, and 
   const nudges = await source('earnrate/StoreNudges.swift')
   expect(body(nudges, 'private func changed(')).toContain(
     'WatchHereTable.shared.invalidate()',
+  )
+  // Places a look finds or drops change without `changed()`.
+  expect(body(nudges, 'private func replaceNearby(')).toMatch(
+    /let watched = watchPlaces\(\)[\s\S]*places = picked \+ kept \+ quiet\n\s*dropPrepared\(since: watched\)[\s\S]*AppModel\.shared\.updateNudges\(\)/,
+  )
+  expect(body(nudges, 'private func dropNearby(')).toMatch(
+    /let watched = watchPlaces\(\)\n\s*places = picked\n\s*let moved = dropPrepared\(since: watched\)[\s\S]*if moved \{ AppModel\.shared\.updateWatch\(\) \}/,
+  )
+  expect(body(nudges, 'private func dropPrepared(')).toMatch(
+    /guard !WatchPrepared\.samePlaces\(watched, watchPlaces\(\)\) else \{ return false \}\n\s*WatchHereTable\.shared\.invalidate\(\)/,
   )
   expect(body(nudges, 'func watchHere(')).toContain('WatchArrival.offered')
   expect(body(nudges, 'func watchPlaces(')).toContain('!$0.muted')

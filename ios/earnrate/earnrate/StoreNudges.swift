@@ -580,12 +580,23 @@ nonisolated struct NudgeWatchRows: Decodable {
 
     private func dropNearby() {
         guard !nearby.isEmpty || state.autoNudges != nil else { return }
+        let watched = watchPlaces()
         places = picked
+        let moved = dropPrepared(since: watched)
         state.places = places
         state.autoNudges = nil
         keepStop()
         save()
         Task { await sync() }
+        if moved { AppModel.shared.updateWatch() }
+    }
+
+    // The Watch's prepared Here is for the places as they were watched.
+    @discardableResult
+    private func dropPrepared(since watched: [WatchPrepared.Watched]) -> Bool {
+        guard !WatchPrepared.samePlaces(watched, watchPlaces()) else { return false }
+        WatchHereTable.shared.invalidate()
+        return true
     }
 
     // MARK: Looking near the phone (automatic)
@@ -799,6 +810,7 @@ nonisolated struct NudgeWatchRows: Decodable {
     // phone would otherwise report an arrival at once, one for each.
     private func replaceNearby(_ rows: [NudgeWatchRow], found: [FoundPlace], max: Int, stoppedAt stop: CLLocation? = nil) {
         let before = nearby
+        let watched = watchPlaces()
         var kept: [WatchedPlace] = []
         var quiet: [WatchedPlace] = [] // muted ones found again: listed, not watched
         var nudges: [String: [Arrival?]] = [:]
@@ -824,6 +836,7 @@ nonisolated struct NudgeWatchRows: Decodable {
             nudges[id] = row.nudges
         }
         places = picked + kept + quiet
+        dropPrepared(since: watched)
         state.places = places
         state.autoNudges = nudges
         ShoppingSession.shared.forget(places: WatchedPlace.flipped(before, kept))

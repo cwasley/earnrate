@@ -92,6 +92,18 @@ nonisolated struct WatchPrepared {
         return (compact, route, tokens.filter { cards[$0.key] == $0.value.cardId })
     }
 
+    typealias Watched = (id: String, query: String, kind: String?, exact: Bool)
+
+    // Whether two lists of watched places, as `StoreNudges.watchPlaces`
+    // gives them, have the same places, names, kinds and exactness.
+    static func samePlaces(_ a: [Watched], _ b: [Watched]) -> Bool {
+        let key = { (list: [Watched]) in
+            Dictionary(list.map { ($0.id, [$0.query, $0.kind.map { "k" + $0 } ?? "", $0.exact ? "exact" : ""]) },
+                       uniquingKeysWith: { first, _ in first })
+        }
+        return a.count == b.count && key(a) == key(b)
+    }
+
     static func ms(_ date: Date) -> Int64 {
         Int64((date.timeIntervalSince1970 * 1000).rounded(.down))
     }
