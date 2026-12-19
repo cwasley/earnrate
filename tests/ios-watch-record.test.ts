@@ -119,6 +119,17 @@ _ = try outbox.due(outstanding: [], now: now.addingTimeInterval(8 * 24 * 60 * 60
 said.append(words(stale.event))
 _ = try outbox.cancel(stale.event, now: now)
 said.append(words(stale.event))
+let handed = entered(900, .exact)!
+_ = try outbox.queue(handed, now: now)
+_ = try outbox.due(outstanding: [], now: now)
+_ = try outbox.due(outstanding: [], now: now.addingTimeInterval(8 * 24 * 60 * 60))
+said.append(words(handed.event))
+let again = try outbox.due(outstanding: [], now: now.addingTimeInterval(9 * 24 * 60 * 60))
+let resent = again.contains { $0.id.hasSuffix(handed.event) }
+let upNext = try outbox.next(outstanding: []) == nil
+said.append("\\(resent):\\(upNext)")
+_ = try outbox.cancel(handed.event, now: now)
+said.append(words(handed.event))
 line(said)
 print(WatchWords.money(6000) + "|" + WatchWords.money(8450) + "|" + WatchWords.money(123456))
 `
@@ -179,6 +190,10 @@ test.skipIf(!swiftc)(
           // Expired here unanswered: never sent, so Cancel is local.
           'Not sent:true',
           'Canceled:false',
+          // Handed over before it expired: the phone may have it.
+          'Check on iPhone:true',
+          'false:true',
+          'Canceling:false',
         ].join('|'),
         '$60|$84.50|$1,234.56',
       ])

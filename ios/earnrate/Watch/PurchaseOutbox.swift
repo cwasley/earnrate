@@ -122,7 +122,6 @@ nonisolated struct PurchaseOutbox {
                     if Double(ms - entry.instant) > Self.retry * 1000 {
                         entries[at].state = .expired
                         entries[at].changed = ms
-                        entries[at].sent = nil
                         expired = true
                         continue
                     }
@@ -168,8 +167,8 @@ nonisolated struct PurchaseOutbox {
         return times.min().map { Date(timeIntervalSince1970: Double($0) / 1000) }
     }
 
-    // A purchase never handed to the session, or that expired here
-    // unanswered, is canceled here. One that may have reached the phone
+    // A purchase never handed to the session, whether or not it expired
+    // here, is canceled here. One that may have reached the phone
     // stays as it is until the phone answers the cancel: it may already be
     // recorded there.
     @discardableResult
@@ -287,8 +286,8 @@ nonisolated extension PurchaseOutbox.Entry {
     static let cancelingText = "Canceling"
     static let notSentText = "Not sent"
 
-    // Expired here, unanswered: the phone never had it.
-    var notSent: Bool { state == .expired && purchase != nil }
+    // Expired here, never handed to the session: the phone never had it.
+    var notSent: Bool { state == .expired && purchase != nil && sent == nil }
 
     var isEstimate: Bool { estimate == true || purchase?.amount == .estimate }
 
