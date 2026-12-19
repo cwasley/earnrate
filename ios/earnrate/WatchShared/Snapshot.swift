@@ -215,6 +215,10 @@ nonisolated struct WatchRow: Codable, Equatable {
         guard let expires else { return true }
         return now < Date(timeIntervalSince1970: Double(expires) / 1000)
     }
+
+    // Here's label when the phone isn't sure of the store
+    // (`WATCH_HERE_UNSURE` in ios/engine/watch-tables.ts).
+    static let unsure = "This place"
 }
 
 nonisolated struct WatchBonus: Codable, Equatable {
@@ -239,7 +243,8 @@ nonisolated struct WatchBonus: Codable, Equatable {
 // What the face and Smart Stack may read, in the group the widgets share:
 // the everyday rows' and kinds of place's cards, colors, rates and
 // conditions, the first tracked bonus's progress, Here's pick while it's
-// fresh and until when the Lock Screen shows a store, nothing else.
+// fresh, until when Here names a store and until when the Lock Screen
+// shows one, nothing else.
 nonisolated struct WatchFace: Codable, Equatable {
     enum Status: String, Codable {
         case picks
@@ -296,6 +301,10 @@ nonisolated struct WatchFace: Codable, Equatable {
     var bonus: Bonus? = nil
     var places: [Place]? = nil
     var here: Place? = nil
+    // ms: while Here names a store the phone is sure of, pick or not. No
+    // name: it only keeps kinds of place from being suggested at a store
+    // whose own answer may differ.
+    var hereUntil: Int64? = nil
     var live: Int64? = nil // ms
 
     static let none = WatchFace(status: .openPhone, rows: [], until: 0, zone: "")
@@ -340,6 +349,7 @@ nonisolated struct WatchFace: Codable, Equatable {
         }
         places = tables.kinds.compactMap(place)
         here = tables.here.flatMap { $0.fresh(at: now) && $0.expires != nil ? place($0) : nil }
+        hereUntil = tables.here.flatMap { $0.fresh(at: now) && $0.label != WatchRow.unsure ? $0.expires : nil }
         live = tables.live
     }
 
@@ -378,14 +388,16 @@ nonisolated struct WatchFace: Codable, Equatable {
     // What the Smart Stack is asked to suggest as of `now`, from a face
     // already `shown(at:)`. Nothing while the Lock Screen shows a store, so
     // the Watch never puts a second one beside it, and Here is suggested
-    // only for what's left of its five minutes after that. A fresh Here
-    // stands in for every kind of place: one place, one suggestion. A kind
-    // goes by its Apple Maps kinds, each once, and names no chain, so it's
-    // suggested whether or not store nudges are on.
+    // only for what's left of its five minutes after that. A store Here
+    // names stands in for every kind of place, pick or not: one place, one
+    // suggestion, and never a kind's card the store's own answer differs
+    // from. A kind goes by its Apple Maps kinds, each once, and names no
+    // chain, so it's suggested whether or not store nudges are on.
     func stack(at now: Date) -> Stack {
         guard status == .picks else { return Stack() }
         let ms = Int64(now.timeIntervalSince1970 * 1000)
-        if let here, let expires = here.expires, ms < expires {
+        if ms < max(hereUntil ?? 0, here?.expires ?? 0) {
+            guard let expires = here?.expires, ms < expires else { return Stack() }
             let from = max(ms, live ?? 0)
             guard from < expires else { return Stack() }
             return Stack(here: DateInterval(

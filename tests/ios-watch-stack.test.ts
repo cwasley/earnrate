@@ -4,6 +4,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { expect, test } from 'vitest'
+import { WATCH_HERE_UNSURE } from '../ios/engine/watch-tables.ts'
 import { ROOT } from './helpers.ts'
 
 const NOW = Date.parse('2026-12-06T18:00:00Z')
@@ -75,6 +76,29 @@ line("live", [
     stack(try saved("choice", live: inTen), at: now.addingTimeInterval(11 * 60)),
 ])
 
+// A store Here names with no pick (Costco with only Amex cards, or one
+// the phone answers) holds back the kinds, so no other card is suggested
+// there; one the phone isn't sure of doesn't.
+func here(_ label: String, open: WatchRow.Open?) throws -> SnapshotStore {
+    var t = try JSONDecoder().decode(WatchTables.self, from: Data(contentsOf: dir.appending(path: "nine.json")))
+    let h = t.here!
+    t.here = WatchRow(id: h.id, label: label, cardId: nil, name: nil, rate: nil, conditions: [], open: open,
+                      reason: open == nil ? "Costco takes Visa only." : nil, expires: h.expires)
+    stores += 1
+    let s = store("here-\\(stores)")
+    _ = try s.accept(WatchFixtures.snapshot(try JSONEncoder().encode(t), revision: 1, generated: now), now: now, zone: zone)
+    return s
+}
+let costco = try here("Costco Wholesale", open: nil)
+let costcoFace = String(decoding: try Data(contentsOf: costco.face), as: UTF8.self)
+line("no pick", [
+    stack(costco),
+    stack(costco, at: now.addingTimeInterval(4 * 60)),
+    stack(try here("Amazon", open: .phone)),
+    stack(try here(WatchRow.unsure, open: .choice)),
+    costcoFace.contains("Costco Wholesale") ? "named" : "unnamed",
+])
+
 let face = SnapshotStore.readFace(nine.face, now: now, zone: zone)
 line("places", [
     face.place("here", at: now)?.label ?? "none",
@@ -88,6 +112,7 @@ line("places", [
 var twice = face
 twice.places = (face.places ?? []).map { WatchFace.Place(id: $0.id, label: $0.label, name: $0.name, rate: $0.rate, conditions: $0.conditions, poi: ["MKPOICategoryFoodMarket"] + $0.poi) }
 twice.here = nil
+twice.hereUntil = nil
 line("once", [twice.stack(at: now).kinds.map { "\\($0.id)=\\($0.poi.joined(separator: "+"))" }.joined(separator: ",")])
 
 let spoken = face.place("here", at: now)!
@@ -209,6 +234,7 @@ test.skipIf(!swiftc)(
             'kind:dining.bars=MKPOICategoryNightlife,kind:gas',
           ),
         ].join('|'),
+        `no pick||${kinds}||${kinds}|unnamed`,
         'places|Whole Foods Market|none|Chase Sapphire Preferred|none|none|none',
         // An Apple Maps kind goes to the first kind of place that has it.
         `once|kind:grocery.supermarket=MKPOICategoryFoodMarket,kind:gas=MKPOICategoryGasStation,kind:drugstore=MKPOICategoryPharmacy`,
@@ -293,6 +319,14 @@ enum EverydayRectangle {
 }
 `
 }
+
+test('the Watch knows the engine’s label for a store it isn’t sure of', () => {
+  const snapshot = readFileSync(
+    path.join(SWIFT, 'WatchShared/Snapshot.swift'),
+    'utf8',
+  )
+  expect(snapshot).toContain(`static let unsure = "${WATCH_HERE_UNSURE}"`)
+})
 
 test('a Smart Stack card is redacted on a locked Watch and links only to Here or its kind', () => {
   const card = readFileSync(

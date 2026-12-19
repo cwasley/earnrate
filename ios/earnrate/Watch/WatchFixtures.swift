@@ -132,7 +132,7 @@ nonisolated enum WatchFixtures {
             everyday[0] = row("category:grocery.supermarket", "Groceries", long)
         case .choice:
             state = .ready
-            here = WatchRow(id: "here", label: "This place", cardId: nil, name: nil, rate: nil, conditions: [], open: .choice, reason: nil, expires: soon)
+            here = WatchRow(id: "here", label: WatchRow.unsure, cardId: nil, name: nil, rate: nil, conditions: [], open: .choice, reason: nil, expires: soon)
         case .abroad:
             state = .ready
             abroad = true
