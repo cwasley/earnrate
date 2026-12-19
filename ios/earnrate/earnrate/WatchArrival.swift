@@ -60,7 +60,8 @@ nonisolated struct WatchArrival: Equatable {
         let places = Set(current.map(\.place))
         guard places.count == 1, let entry = current.first else { return clear() }
         if let shown = self.store(at: now), shown.place == entry.place { return false }
-        let next = Store(place: entry.place, query: entry.query, kind: entry.kind, seen: date)
+        // The engine's `hereRow` takes no stop later than its `now`.
+        let next = Store(place: entry.place, query: entry.query, kind: entry.kind, seen: min(date, now))
         let changed = store != next
         store = next
         return changed

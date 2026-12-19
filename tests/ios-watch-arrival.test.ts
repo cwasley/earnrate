@@ -67,6 +67,7 @@ c = late.arrived([e("a", 0)], now: at(299)); line("just in time", late, c, at(29
 var ahead = WatchArrival()
 c = ahead.arrived([e("a", 61)], now: at(0)); line("too far ahead", ahead, c, at(0))
 c = ahead.arrived([e("a", 60)], now: at(0)); line("within the skew", ahead, c, at(0))
+print("ahead field seen: \\(ahead.field(at: at(0))!["seen"]!)")
 
 var r = WatchArrival()
 _ = r.arrived([e("a", 0)], now: at(0))
@@ -136,17 +137,18 @@ describe.skipIf(!swiftc)('the Watch’s Here follows one stop', () => {
     ])
   })
 
-  test('a report too late or too far ahead of the clock is let go', () => {
-    expect(lines.slice(13, 17)).toEqual([
+  test('a report too late or too far ahead is let go; one a little ahead shows now', () => {
+    expect(lines.slice(13, 18)).toEqual([
       'five minutes late: false none',
       'just in time: true a@0',
       'too far ahead: false none',
-      'within the skew: true a@60',
+      'within the skew: true a@0',
+      'ahead field seen: 1000000000',
     ])
   })
 
   test('replacement, mute, removal and clearing; only name, kind and time leave', () => {
-    expect(lines.slice(17, 24)).toEqual([
+    expect(lines.slice(18, 25)).toEqual([
       'replaced: true b@10',
       'still watched: false b@10',
       'muted or removed: true none',
@@ -158,7 +160,7 @@ describe.skipIf(!swiftc)('the Watch’s Here follows one stop', () => {
   })
 
   test('a reset lets go of arrivals from before it, even queued ones', () => {
-    expect(lines.slice(24)).toEqual([
+    expect(lines.slice(25)).toEqual([
       'reset: true none',
       'queued from before the reset: false none',
       'after the reset: true b@12',
