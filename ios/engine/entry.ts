@@ -14136,7 +14136,7 @@ export function watchSaved(request: {
 
 function watchRouteDeps(c: Catalog): WatchRouteDeps {
   return {
-    route: (wallet, route, day) => {
+    route: (wallet, route, day, amount) => {
       const prepared = preparePhonePurchase(
         c,
         {
@@ -14146,6 +14146,7 @@ function watchRouteDeps(c: Catalog): WatchRouteDeps {
           whole: route.whole,
           counter: true,
           today: day,
+          amount,
         },
         day,
       )

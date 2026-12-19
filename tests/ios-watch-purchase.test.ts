@@ -881,3 +881,41 @@ test('a credit ending or a milestone starting after the purchase day sends it to
     ),
   ).toBe('period')
 })
+
+test('the exact amount decides the final check, for the card the Watch showed', () => {
+  const wallet = {
+    cards: [{ id: 'amex-business-platinum', added: '2026-11-01' }],
+  }
+  const token = tokenOf(routeOf(wallet, 'category:other'))
+  expect(token.cardId).toBe('amex-business-platinum')
+  const at = (cents: number) =>
+    check(token, eventOf(token, { cents }), { wallet })
+  expect(at(1234)).toMatchObject({
+    outcome: 'exact',
+    request: { cardId: 'amex-business-platinum', amount: 12.34 },
+  })
+  expect(at(501234)).toMatchObject({
+    outcome: 'review',
+    reason: 'conditions',
+    cents: 501234,
+    cardId: 'amex-business-platinum',
+  })
+
+  const estimateToken = tokenOf(routeOf(wallet, 'kind:grocery.supermarket'))
+  const estimate = check(
+    estimateToken,
+    eventOf(estimateToken, { amount: 'estimate', cents: 6000 }),
+    { wallet },
+  )
+  if (estimate.outcome !== 'estimate') throw new Error(estimate.outcome)
+  const settle = (cents: number) =>
+    watchSettle({
+      pending: estimate.pending,
+      settle: { by: 'confirmed', cents },
+      generation: session.generation,
+      wallet,
+      today: TODAY,
+    })
+  expect(settle(6000)).toMatchObject({ ok: true, cents: 6000 })
+  expect(settle(500000)).toEqual({ ok: false, reason: 'conditions' })
+})

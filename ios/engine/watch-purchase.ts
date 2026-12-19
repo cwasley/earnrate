@@ -146,11 +146,13 @@ export type WatchPurchaseResult =
   | { outcome: 'rejected'; event: string | null; reason: WatchRejected }
 
 export type WatchRouteDeps = {
-  // The phone's own ranking for the route, paid at the counter.
+  // The phone's own ranking for the route, paid at the counter: for the
+  // amount paid, or with none as the Watch's row was worked out.
   route: (
     wallet: Wallet,
     route: WatchRoute,
     day: string,
+    amount: number | null, // dollars
   ) => { rec: Recommendation; paid: Channel | null }
 }
 
@@ -220,6 +222,7 @@ export function watchPurchase(
     route: token,
     day: e.day,
     today: input.today,
+    cents: e.cents,
   })
   if (why) return review(why)
   if (e.amount === 'estimate')
@@ -289,6 +292,7 @@ export function settleWatchEstimate(
     route: pending.route,
     day,
     today: input.today,
+    cents: settle.cents,
   })
   if (why) return { ok: false, reason: why }
   return {
@@ -452,10 +456,19 @@ const ticketOf = (route: WatchRoute) =>
     abroad: route.abroad,
   })
 
+// `cents`: the exact or confirmed amount. The card stays the one the Watch
+// showed; its answer for that amount must match the row's, with no
+// condition the Watch can't carry.
 function unbookable(
   catalog: Catalog,
   deps: WatchRouteDeps,
-  input: { wallet: unknown; route: WatchRoute; day: string; today: string },
+  input: {
+    wallet: unknown
+    route: WatchRoute
+    day: string
+    today: string
+    cents: number
+  },
 ): WatchReview | null {
   const { route, day, today } = input
   const parsed = WalletSchema.safeParse(input.wallet ?? {})
@@ -468,7 +481,7 @@ function unbookable(
   if (periodTurned(catalog, held, day, today)) return 'period'
   // Abroad the Watch's dollars may be another currency's.
   if (route.abroad) return 'route'
-  const { rec, paid } = deps.route(wallet, route, day)
+  const { rec, paid } = deps.route(wallet, route, day, input.cents / 100)
   const { merchant } = rec
   if (
     merchant.source === 'none' ||
@@ -481,7 +494,16 @@ function unbookable(
   )
     return 'route'
   const ranked = rec.ranked.find((r) => r.cardId === route.cardId)
-  if (!ranked) return 'conditions'
+  const shown = deps
+    .route(wallet, route, day, null)
+    .rec.ranked.find((r) => r.cardId === route.cardId)
+  if (
+    !ranked ||
+    !shown ||
+    ranked.matchedRule !== shown.matchedRule ||
+    (ranked.credit?.id ?? null) !== (shown.credit?.id ?? null)
+  )
+    return 'conditions'
   const blocked = pickBlocked({
     catalog,
     rec,
