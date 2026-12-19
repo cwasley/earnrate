@@ -308,10 +308,19 @@ struct BillRequest: Equatable {
         replaced: { [unowned self] in
             try easy.reset(notice: nil)
             try dayOne.reset()
+            // A booking file this app can't read books nothing, so it never holds up the journal.
+            if WatchBooking.enabled { try? WatchBooking.shared.replaced() }
             WatchSender.shared.walletReplaced()
             StoreNudges.shared.forgetHere()
         },
-        landed: { ShoppingSession.shared.invalidateTable() }
+        landed: { ShoppingSession.shared.invalidateTable() },
+        // Every wallet save, and a committed replacement: the Watch's wallet
+        // generation. Missed (a crash), the next check or token catches up.
+        saved: { [unowned self] wallet, changed in
+            guard WatchBooking.enabled, changed || WatchBooking.shared.replacing,
+                  let engine = try? await purchaseEngine() else { return }
+            _ = try? await WatchBooking.shared.saved(wallet, engine: engine)
+        }
     )
 
     func purchaseEngine() async throws -> Engine {
@@ -350,6 +359,7 @@ struct BillRequest: Equatable {
     @ObservationIgnored private var elsewhereDay = ""
     @ObservationIgnored private var nudging: Task<Void, Never>?
     @ObservationIgnored private var watching: Task<Void, Never>?
+    @ObservationIgnored private var booking: Task<Void, Never>?
     private static let recentsKey = "recentSearches"
     private static let welcomedKey = "welcomed"
     private static let nudgeKey = "addCardsNudgeDismissed"
@@ -478,6 +488,15 @@ struct BillRequest: Equatable {
                     print("PartnerStoreChecks passed")
                 } catch {
                     preconditionFailure("PartnerStoreChecks failed: \(error)")
+                }
+                return
+            }
+            if UserDefaults.standard.bool(forKey: "EarnrateWatchBookingChecks") {
+                do {
+                    try await WatchBookingChecks.run(engine)
+                    print("WatchBookingChecks passed")
+                } catch {
+                    preconditionFailure("WatchBookingChecks failed: \(error)")
                 }
                 return
             }
@@ -3484,8 +3503,22 @@ struct BillRequest: Equatable {
         ]
         guard let data = try? await raw("watch", fields, wallet: true, worker: isReady, sent: Sent(wallet: saved, spending: [:])),
               !Task.isCancelled, sender.unchanged(since: saved, read: { try wallet.read() }),
-              var compact = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["compact"] as? [String: Any]
+              let result = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              var compact = result["compact"] as? [String: Any]
         else { return }
+        if WatchBooking.enabled, let pairing = sender.pairing(), let routes = result["routes"] as? [[String: Any]],
+           let engine = try? await purchaseEngine() {
+            let here = ((compact["here"] as? [String: Any])?["expires"] as? NSNumber)?.int64Value
+            let dayEnd = min(Calendar.current.dateInterval(of: .day, for: now)?.end ?? now, now.addingTimeInterval(24 * 60 * 60))
+            let expires = { (row: String) -> Int64 in
+                row == "here" ? here ?? 0 : Int64(dayEnd.timeIntervalSince1970 * 1000)
+            }
+            // Without tokens the rows still show; a purchase from one goes to review.
+            let tokens = (try? await WatchBooking.shared.issue(routes, wallet: saved, pairing: pairing,
+                                                                 expires: expires, engine: engine, now: now)) ?? [:]
+            guard !Task.isCancelled else { return }
+            compact = WatchBooking.stamped(compact, tokens)
+        }
         if let live = nudges.watchLive(at: now) {
             compact["live"] = Int64(live.timeIntervalSince1970 * 1000)
         }
@@ -3493,6 +3526,29 @@ struct BillRequest: Equatable {
         let catalog = isReady ? dataVersion : ((try? await purchaseEngine().info().version) ?? "")
         guard !Task.isCancelled else { return }
         sender.send(tables, catalog: catalog, generation: generation)
+    }
+
+    // Watch purchases waiting on this phone, booked one at a time once the
+    // wallet can be read, for the active Watch; each outcome goes back to it.
+    func bookWatch() {
+        guard WatchBooking.enabled else { return }
+        let previous = booking
+        booking = Task { [weak self] in
+            await previous?.value
+            guard let self, UIApplication.shared.isProtectedDataAvailable,
+                  let pairing = WatchSender.shared.pairing(), let inbox = WatchInbox.shared(),
+                  let engine = try? await self.purchaseEngine()
+            else { return }
+            if await WatchBooking.shared.book(pairing: pairing, inbox: inbox, engine: engine) {
+                WatchSender.shared.sendOwed()
+            }
+        }
+    }
+
+    // The pairing Disconnect ended: its tokens go.
+    func retireWatch(_ pairing: String) {
+        guard WatchBooking.enabled else { return }
+        Task { try? await purchases.access { _ in try WatchBooking.shared.retire(pairing) } }
     }
 
     private func writeWidgets() async {

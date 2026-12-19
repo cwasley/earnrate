@@ -21,6 +21,7 @@ final class WatchSender: NSObject, WCSessionDelegate {
         }
         NotificationCenter.default.addObserver(forName: UIApplication.protectedDataDidBecomeAvailableNotification, object: nil, queue: .main) { _ in
             Task { @MainActor in
+                AppModel.shared.bookWatch()
                 let sender = WatchSender.shared
                 guard sender.owed, let session = sender.session else { return }
                 sender.owed = false
@@ -51,6 +52,11 @@ final class WatchSender: NSObject, WCSessionDelegate {
     func asked() -> Int? {
         guard let link = load()?.link, link.pairing != nil else { return nil }
         return link.generation
+    }
+
+    // The active Watch's pairing, once it has asked.
+    func pairing() -> String? {
+        load()?.link.pairing
     }
 
     // Owed until the phone can read the wallet.
@@ -99,9 +105,10 @@ final class WatchSender: NSObject, WCSessionDelegate {
     // Takes the picks off this Watch and ends its pairing; Show picks on
     // the Watch starts a new one.
     func disconnect() {
-        guard let (url, saved) = load() else { return }
+        guard let (url, saved) = load(), let pairing = saved.pairing else { return }
         var link = saved
         guard link.clear(now: .now, zone: .current) != nil, (try? link.save(url)) != nil else { return }
+        AppModel.shared.retireWatch(pairing)
         sendClear(&link, at: url)
     }
 
@@ -152,6 +159,7 @@ final class WatchSender: NSObject, WCSessionDelegate {
         if let session { prune(session, for: link) }
         link.resend()
         guard (try? link.save(url)) != nil, link.pairing != nil else { return }
+        AppModel.shared.bookWatch()
         AppModel.shared.updateWatch()
     }
 
@@ -211,6 +219,7 @@ final class WatchSender: NSObject, WCSessionDelegate {
             return
         }
         if let message = receipt?.userInfo { session.transferUserInfo(message) }
+        if receipt?.state == .pending { Task { @MainActor in AppModel.shared.bookWatch() } }
     }
 
     // Outcomes the active Watch is owed, after booking or review.

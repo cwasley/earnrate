@@ -111,7 +111,11 @@ nonisolated let root = URL(fileURLWithPath: CommandLine.arguments[1])
 final class AppModel {
     static let shared = AppModel()
     var updates = 0
+    var bookings = 0
+    var retired: [String] = []
     func updateWatch() { updates += 1 }
+    func bookWatch() { bookings += 1 }
+    func retireWatch(_ pairing: String) { retired.append(pairing) }
 }
 
 extension SnapshotStore {
