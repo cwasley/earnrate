@@ -16,11 +16,7 @@ import {
 } from '../ios/engine/watch-tables.ts'
 import { shortLine } from '../ios/engine/pick-terms.ts'
 import type { Recommendation } from '../src/engine/types.ts'
-import {
-  loadApplePoi,
-  loadCatalog,
-  loadWallet,
-} from '../src/data/load.ts'
+import { loadApplePoi, loadCatalog, loadWallet } from '../src/data/load.ts'
 import { placeKinds } from '../site/app/place-kinds.ts'
 import { EXAMPLE_WALLET, withoutRuleNotes } from './helpers.ts'
 
@@ -733,9 +729,12 @@ test('each kind carries the Apple Maps kinds of place it stands for, each one on
   expect(compact.kinds.map((k) => [k.id, k.poi ?? []])).toEqual(poi)
   expect(compact.here?.poi).toBeUndefined()
   expect(
-    watch({ wallet: nine, today: TODAY, now: NOW, abroad: true }).compact.kinds.map(
-      (k) => [k.id, k.poi ?? []],
-    ),
+    watch({
+      wallet: nine,
+      today: TODAY,
+      now: NOW,
+      abroad: true,
+    }).compact.kinds.map((k) => [k.id, k.poi ?? []]),
   ).toEqual(poi)
 })
 

@@ -748,7 +748,7 @@ function compactRows() {
     open: row.open,
     reason: row.reason,
     tag: row.tag,
-    ...('poi' in row && row.poi ? { poi: row.poi } : {}),
+    ...('poi' in row ? { poi: row.poi } : {}),
   })
   return { rules, row }
 }
