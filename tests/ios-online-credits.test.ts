@@ -203,7 +203,7 @@ test('a saved purchase keeps whether it was paid at a counter, and older rows st
     /struct PurchaseEntry: Codable[^{]*\{[\s\S]*?\n {4}var counter: Bool\?\n/,
   )
   expect(log).toMatch(
-    /func manual\([\s\S]*?PurchaseEntry\([\s\S]*?counter: whole\)[\s\S]*?record\(row/,
+    /func enter\([\s\S]*?PurchaseEntry\([\s\S]*?counter: purchase\.counter \?\? purchase\.whole\)[\s\S]*?record\(row/,
   )
   expect(log).toMatch(
     /func bookManual\([\s\S]*?fields\["counter"\] = row\.counter[\s\S]*?raw\("recordPurchase", fields/,

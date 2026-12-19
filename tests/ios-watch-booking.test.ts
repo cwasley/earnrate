@@ -89,7 +89,7 @@ const issue = (wallet: unknown, kept: Kept): Kept => {
   const routes = watch({ wallet, today: TODAY, now: NOW }).routes
   const tokens: WatchToken[] = routes.map((route) => ({
     ...route,
-    token: `tok-${route.rowId}-${kept.state.generation}`,
+    token: `tok-${route.rowId}-${String(kept.state.generation)}`,
     pairing: PAIRING,
     generation: kept.state.generation,
     expires: NOW + 60 * 60 * 1000,
@@ -131,7 +131,7 @@ const check = (wallet: unknown, kept: Kept, e: ReturnType<typeof event>) =>
 describe('one booking path', () => {
   test('an exact Watch purchase is the manual request phone purchases book, with no wallet delta here', () => {
     const kept = issue(flat, saved(flat, null))
-    const token = `tok-${ROW}-${kept.state.generation}`
+    const token = `tok-${ROW}-${String(kept.state.generation)}`
     const result = check(flat, kept, event(token, kept.state.generation))
     if (result.outcome !== 'exact') throw new Error(result.outcome)
     const booked = recordPurchase({ ...result.request, wallet: flat })
@@ -165,7 +165,7 @@ describe('one booking path', () => {
 
   test('a replacing save moves the generation on: its tokens go and a purchase on one is reviewed', () => {
     const before = issue(flat, saved(flat, null))
-    const token = `tok-${ROW}-${before.state.generation}`
+    const token = `tok-${ROW}-${String(before.state.generation)}`
     const after = saved(flat, before, true)
     expect(after.state.generation).toBe(before.state.generation + 1)
     expect(after.tokens).toEqual([])
