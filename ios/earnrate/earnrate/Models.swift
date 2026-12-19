@@ -1819,6 +1819,118 @@ struct Trip: Decodable {
         let cruise: CruiseSheet
     }
 
+    struct CruiseSheet: Decodable {
+        struct Line: Decodable, Hashable, Identifiable {
+            let id: String
+            let name: String
+        }
+
+        let label: String
+        let line: String
+        let lineTitle: String
+        let findLine: String
+        let another: String
+        let from: String
+        let ports: String
+        let portsNote: String
+        let leave: String
+        let lines: [Line]
+        let fromCommon: [Country]
+        let portCommon: [Country]
+        let portAll: [Country]
+    }
+
+    struct Cruise: Decodable {
+        struct Chip: Decodable, Hashable {
+            let text: String
+            let tone: String // "plain", "accent" or "positive"
+        }
+
+        struct CardPick: Decodable, Identifiable {
+            let card: CardRow
+            let rate: String
+            let chips: [Chip]
+            var id: String { card.id }
+        }
+
+        struct Book: Decodable {
+            let title: String
+            let tiles: [TripState.Book]
+            let note: String?
+        }
+
+        struct Fact: Decodable {
+            let title: String
+            let text: String
+        }
+
+        struct Assumes: Decodable {
+            let title: String
+            let lines: [String]
+        }
+
+        struct Onboard: Decodable {
+            let title: String
+            let note: String?
+            let label: String
+            let pick: CardPick?
+            let howTitle: String
+            let rule: Fact?
+            let assumes: Assumes
+            let confidence: Fact?
+        }
+
+        struct Local: Decodable {
+            let line: String
+            let dollars: String
+            let local: String
+        }
+
+        struct Group: Decodable, Identifiable {
+            let id: String
+            let title: String?
+            let flags: String
+            let note: String?
+            let rows: [CardPick]
+            let noBackup: String?
+            let allCharge: String?
+            let local: Local?
+        }
+
+        struct Port: Decodable {
+            let title: String
+            let flags: String
+            let groups: [Group]
+        }
+
+        struct Excursion: Decodable, Identifiable {
+            let id: String // "line" or "port"
+            let title: String
+            let line: String
+            let card: CardRow?
+            let rate: String?
+        }
+
+        struct Excursions: Decodable {
+            let title: String
+            let rows: [Excursion]
+        }
+
+        let line: String
+        let flags: String
+        let places: String
+        let when: String?
+        let modeAuto: String?
+        let modeOn: String?
+        let order: [String]
+        let book: Book
+        let onboard: Onboard
+        let port: Port
+        let excursions: Excursions
+        let state: TripState
+        let how: [String]
+    }
+
     let title: String
     let abroadLabel: String
     let usLabel: String

@@ -247,8 +247,10 @@ struct TripDatesSheet: View {
                                     .foregroundStyle(Color.inkSecondary)
                             }
                         } icon: {
-                            Image(systemName: "ferry")
-                                .foregroundStyle(.tint)
+                            if !size.isAccessibilitySize {
+                                Image(systemName: "ferry")
+                                    .foregroundStyle(.tint)
+                            }
                         }
                     }
                     if cruise {

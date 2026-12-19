@@ -8652,15 +8652,13 @@ export function savedTrip(raw: unknown, today: string): SavedTrip | null {
     t.to < today
   )
     return null
-  const country = tripCountry(t.country) ?? cruiseCountry(t.country)
+  const cruise = catalog === null ? null : savedCruise(catalog, t.cruise)
+  // A U.S. territory is a place only a cruise stops in.
+  const country =
+    tripCountry(t.country) ??
+    (cruise === null ? null : cruiseCountry(t.country))
   if (country === null) return null
-  return {
-    country,
-    from: t.from,
-    to: t.to,
-    remind: t.remind === true,
-    cruise: catalog === null ? null : savedCruise(catalog, t.cruise),
-  }
+  return { country, from: t.from, to: t.to, remind: t.remind === true, cruise }
 }
 
 const MONTHS = [

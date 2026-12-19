@@ -4,120 +4,6 @@ import SwiftUI
 // page, then booking the cruise, the onboard account, the cards in port,
 // excursions, and getting to the ship, in the order the engine gives.
 
-extension Trip {
-    struct CruiseSheet: Decodable {
-        struct Line: Decodable, Hashable, Identifiable {
-            let id: String
-            let name: String
-        }
-
-        let label: String
-        let line: String
-        let lineTitle: String
-        let findLine: String
-        let another: String
-        let from: String
-        let ports: String
-        let portsNote: String
-        let leave: String
-        let lines: [Line]
-        let fromCommon: [Country]
-        let portCommon: [Country]
-        let portAll: [Country]
-    }
-
-    struct Cruise: Decodable {
-        struct Chip: Decodable, Hashable {
-            let text: String
-            let tone: String // "plain", "accent" or "positive"
-        }
-
-        struct CardPick: Decodable, Identifiable {
-            let card: CardRow
-            let rate: String
-            let chips: [Chip]
-            var id: String { card.id }
-        }
-
-        struct Book: Decodable {
-            let title: String
-            let tiles: [TripState.Book]
-            let note: String?
-        }
-
-        struct Fact: Decodable {
-            let title: String
-            let text: String
-        }
-
-        struct Assumes: Decodable {
-            let title: String
-            let lines: [String]
-        }
-
-        struct Onboard: Decodable {
-            let title: String
-            let note: String?
-            let label: String
-            let pick: CardPick?
-            let howTitle: String
-            let rule: Fact?
-            let assumes: Assumes
-            let confidence: Fact?
-        }
-
-        struct Local: Decodable {
-            let line: String
-            let dollars: String
-            let local: String
-        }
-
-        struct Group: Decodable, Identifiable {
-            let id: String
-            let title: String?
-            let flags: String
-            let note: String?
-            let rows: [CardPick]
-            let noBackup: String?
-            let allCharge: String?
-            let local: Local?
-        }
-
-        struct Port: Decodable {
-            let title: String
-            let flags: String
-            let groups: [Group]
-        }
-
-        struct Excursion: Decodable, Identifiable {
-            let id: String // "line" or "port"
-            let title: String
-            let line: String
-            let card: CardRow?
-            let rate: String?
-        }
-
-        struct Excursions: Decodable {
-            let title: String
-            let rows: [Excursion]
-        }
-
-        let line: String
-        let flags: String
-        let places: String
-        let when: String?
-        let modeAuto: String?
-        let modeOn: String?
-        let order: [String]
-        let book: Book
-        let onboard: Onboard
-        let port: Port
-        let excursions: Excursions
-        let state: TripState
-        let how: [String]
-    }
-}
-
 // The cruise over the page: the line, the flags and places of its ports,
 // its days, and Edit, which opens the sheet.
 struct CruiseHeader: View {
@@ -128,7 +14,12 @@ struct CruiseHeader: View {
 
     var body: some View {
         Button(action: open) {
-            HStack(alignment: .center, spacing: 12) {
+            // At the accessibility sizes Edit goes under the words, so the
+            // line's name and places keep the row's width.
+            let layout = size.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
+                : AnyLayout(HStackLayout(alignment: .center, spacing: 12))
+            layout {
                 if !size.isAccessibilitySize {
                     Image(systemName: "ferry")
                         .foregroundStyle(.tint)
@@ -140,22 +31,25 @@ struct CruiseHeader: View {
                     Text(cruise.line)
                         .font(.body.weight(.semibold))
                         .foregroundStyle(Color.primary)
-                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    if size.isAccessibilitySize {
                         Text(cruise.flags).accessibilityHidden(true)
                         Text(cruise.places)
+                    } else {
+                        HStack(alignment: .firstTextBaseline, spacing: 6) {
+                            Text(cruise.flags).accessibilityHidden(true)
+                            Text(cruise.places)
+                        }
                     }
-                    .font(.subheadline)
-                    .foregroundStyle(Color.inkSecondary)
                     if let when = cruise.when {
                         Text(when)
-                            .font(.subheadline)
-                            .foregroundStyle(Color.inkSecondary)
                     }
                 }
+                .font(.subheadline)
+                .foregroundStyle(Color.inkSecondary)
                 .fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: 8)
+                if !size.isAccessibilitySize { Spacer(minLength: 8) }
                 Text(edit)
-                    .fontWeight(.semibold)
+                    .font(.body.weight(.semibold))
                     .foregroundStyle(.tint)
                     .fixedSize()
             }
