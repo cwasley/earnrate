@@ -5,6 +5,7 @@ import {
   archiveArgs,
   archiveName,
   binaryKind,
+  checksEnvPlan,
   exportOptions,
   parseArchiveArgs,
   PREVIEW_MARKER,
@@ -116,5 +117,25 @@ describe('yarn ios:archive', () => {
     )
     expect(exportOptions(false)).not.toContain('testFlightInternalTestingOnly')
     expect(exportOptions(false)).toContain('<string>app-store-connect</string>')
+  })
+
+  test('export never lets App Store Connect renumber a build, so a reused build number fails', () => {
+    for (const internal of [true, false])
+      expect(exportOptions(internal)).toContain(
+        '<key>manageAppVersionAndBuildNumber</key>\n  <false/>',
+      )
+  })
+
+  test('EARNRATE_CHECKS stops an App Store archive and only warns for a preview', () => {
+    expect(checksEnvPlan('app-store', undefined)).toEqual({ warning: null })
+    expect(checksEnvPlan('preview', undefined)).toEqual({ warning: null })
+    expect(checksEnvPlan('app-store', '')).toContain(
+      'EARNRATE_CHECKS is set (empty)',
+    )
+    expect(checksEnvPlan('app-store', '/tmp/s.json')).toContain(
+      'Unset it to archive for the App Store',
+    )
+    const preview = checksEnvPlan('preview', '/tmp/s.json')
+    expect(preview).toEqual({ warning: expect.stringContaining('/tmp/s.json') })
   })
 })
