@@ -117,6 +117,7 @@ final class AppModel {
     func updateWatch() { updates += 1 }
     func watchLogged() -> Set<String>? { logged }
     func bookWatch() { bookings += 1 }
+    func prepareWatchIfWanted() {}
     func retireWatch(_ pairing: String) { retired.append(pairing) }
 }
 

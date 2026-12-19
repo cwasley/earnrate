@@ -202,6 +202,23 @@ test('a Here store uses its own ticket, else its category ticket', () => {
   ).toBe(2500)
 })
 
+test('a Here token keeps earnrate’s name for the store, never the place’s name as searched', () => {
+  for (const name of ['WHOLEFDS', 'whole  foods']) {
+    const route = routeOf(nine, 'here', name)
+    expect(route).toMatchObject({
+      merchantId: 'whole-foods',
+      query: 'Whole Foods Market',
+    })
+    const kept = JSON.stringify(tokenOf(route))
+    expect(kept).not.toContain(name)
+    expect(kept.toLowerCase()).not.toContain(name.toLowerCase())
+    const booked = check(tokenOf(route), eventOf(tokenOf(route)))
+    expect(booked).toMatchObject({ outcome: 'exact' })
+    if (booked.outcome === 'exact')
+      expect(booked.request.query).toBe('Whole Foods Market')
+  }
+})
+
 test('only rows the Watch shows a pick on get a route, for the card shown', () => {
   const w = watch({
     wallet: nine,

@@ -396,3 +396,28 @@ test('the face keeps the condition count on a narrow face, and the bonus screen 
   )
   expect(bonus.match(/\.privacySensitive\(\)/g)).toHaveLength(1)
 })
+
+test('a locked Watch’s face speaks and draws no card, amount or bonus progress', () => {
+  const face = readFileSync(
+    path.join(SWIFT, 'WatchShared/WatchFaceViews.swift'),
+    'utf8',
+  )
+  const bonus = source('BonusView.swift')
+  // The bonus complication draws and says only "Bonus" while private.
+  expect(face).toMatch(
+    /struct BonusRing[\s\S]*?if redaction\.contains\(\.privacy\) \{\s*gift\s*\} else if let bonus, let fraction/,
+  )
+  // The rectangle's one label says only the purchase while private.
+  expect(face).toMatch(
+    /\.accessibilityElement\(children: \.ignore\)\s*\.accessibilityLabel\(Self\.spoken\(face, row: row, label: label, privately: redaction\.contains\(\.privacy\)\)\)/,
+  )
+  expect(face).toMatch(/if privately \{ return pick\.label \}/)
+  expect(face).not.toMatch(/children: \.combine/)
+  // The swatch's color and the panel's ring progress tell which card.
+  expect(face).toMatch(
+    /\.fill\(hidden \? Color\.gray\.opacity\(0\.4\) : Color\(watchHex: color\)\)/,
+  )
+  expect(bonus).toMatch(
+    /\.trim\(from: 0, to: redaction\.contains\(\.privacy\) \? 0 : min\(max\(fraction, 0\), 1\)\)/,
+  )
+})

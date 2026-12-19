@@ -16,8 +16,10 @@ struct WatchApp: App {
                 #if DEBUG
                 if let face = WatchFixtures.launchFace() {
                     FaceGallery(face: face)
+                        .redacted(reason: WatchFixtures.launchPrivate() ? .privacy : [])
                 } else if let screen = WatchFixtures.launchScreen() {
                     WatchScreenView(screen: screen, recheck: { screen }, retry: {}, opened: $opened)
+                        .redacted(reason: WatchFixtures.launchPrivate() ? .privacy : [])
                         .onAppear { opened = WatchFixtures.launchLink().flatMap(WatchRoute.init) }
                 } else {
                     WatchHome(receiver: .shared, opened: $opened)

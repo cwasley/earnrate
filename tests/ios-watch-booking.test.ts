@@ -356,7 +356,7 @@ describe('the phone books Watch purchases through Spending’s one writer', () =
     const log = await source('earnrate/ApplePayLog.swift')
     const watch = body(log, 'func bookWatch(')
     expect(watch).toMatch(
-      /let purchase = try await check\(draft\)[\s\S]+ShoppingSession\.shared\.invalidateTable\(\)\s*return purchase/,
+      /let purchase = try await check\(draft\)[\s\S]+ShoppingSession\.shared\.invalidateTable\(\)\s*WatchHereTable\.shared\.invalidate\(\)\s*return purchase/,
     )
     expect(body(log, 'func manual(id:')).toContain(
       'try await manual(id, engine:',

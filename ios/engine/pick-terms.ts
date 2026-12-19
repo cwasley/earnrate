@@ -49,7 +49,8 @@ export const PICK_LINE_MAX = 80
 
 // The first line the answer says about what keeps the pick off, when one
 // fits; with none, the row opens on iPhone with no reason.
-export type Blocked = { reason: string | null }
+// `first`: the first hold's own line, whole; null when it has none.
+export type Blocked = { reason: string | null; first: string | null }
 
 // The parts of the pick the surface shows itself, so the answer's line
 // about them isn't a condition there.
@@ -184,7 +185,8 @@ export function pickBlocked(input: {
   const { merchant } = rec
   const card = catalog.cards.find((c) => c.id === winner.cardId)
   const rule = card?.rules.find((r) => r.id === winner.matchedRule)
-  if (!card || (winner.matchedRule !== null && !rule)) return { reason: null }
+  if (!card || (winner.matchedRule !== null && !rule))
+    return { reason: null, first: null }
   const why: (string | null)[] = []
   const block = (...lines: (string | null | undefined | false)[]) => {
     const said = lines.filter((l): l is string => typeof l === 'string' && !!l)
@@ -291,7 +293,10 @@ export function pickBlocked(input: {
     )
 
   if (why.length === 0) return null
-  return { reason: why.map(shortLine).find((l) => l !== null) ?? null }
+  return {
+    reason: why.map(shortLine).find((l) => l !== null) ?? null,
+    first: why[0] ?? null,
+  }
 
   function allowedWarning(w: string): boolean {
     return (

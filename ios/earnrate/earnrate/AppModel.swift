@@ -301,6 +301,7 @@ struct BillRequest: Equatable {
             spendingEvidenceRevision += 1
             if changed {
                 ShoppingSession.shared.invalidateTable()
+                WatchHereTable.shared.invalidate()
                 walletCopyChanged()
                 if isReady { try? await refreshWallet() }
             }
@@ -313,7 +314,10 @@ struct BillRequest: Equatable {
             WatchSender.shared.walletReplaced()
             StoreNudges.shared.forgetHere()
         },
-        landed: { ShoppingSession.shared.invalidateTable() },
+        landed: {
+            ShoppingSession.shared.invalidateTable()
+            WatchHereTable.shared.invalidate()
+        },
         // Every wallet save, and a committed replacement: the Watch's wallet
         // generation. Missed (a crash), the next check or token catches up.
         saved: { [unowned self] wallet, changed in
@@ -977,6 +981,7 @@ struct BillRequest: Equatable {
         }
         guard case .ready = phase else { return }
         ShoppingSession.shared.invalidateTable()
+        WatchHereTable.shared.invalidate()
         source = CardData.Source(catalog: stored, downloaded: true)
         worker = nil
         phase = .ready(fresh)
@@ -2648,6 +2653,7 @@ struct BillRequest: Equatable {
 
     private func refreshWallet() async throws {
         ShoppingSession.shared.invalidateTable()
+        WatchHereTable.shared.invalidate()
         let listed: WalletCards = try await request("walletCards", [:], wallet: true)
         if !kindChosen && filters.kind != listed.kind {
             defaultingKind = true
@@ -3489,6 +3495,10 @@ struct BillRequest: Equatable {
         let saved: Data?
         do {
             saved = try wallet.read()
+        } catch SpendFailure.locked {
+            // Locked: the picks prepared while it could be read, if any.
+            if !sendPrepared(sender, generation: generation) { sender.owe() }
+            return
         } catch {
             sender.owe()
             return
@@ -3526,6 +3536,99 @@ struct BillRequest: Equatable {
         let catalog = isReady ? dataVersion : ((try? await purchaseEngine().info().version) ?? "")
         guard !Task.isCancelled else { return }
         sender.send(tables, catalog: catalog, generation: generation)
+        await prepareWatch(saved, link: generation, catalog: catalog)
+    }
+
+    // Here for every watched place, and the rest of the picks, worked out
+    // in one engine run from the wallet just read, so an arrival or exit
+    // while the phone is locked still reaches the Watch. Kept in memory
+    // only (WatchHereTable), and made again after any change to the
+    // wallet, its spending, the card data or the places. Not while a
+    // purchase waits to be recorded, as the trip's table isn't.
+    private func prepareWatch(_ saved: Data?, link: Int, catalog: String) async {
+        let table = WatchHereTable.shared
+        let nudges = StoreNudges.shared
+        let basis = StoreNudges.tableBasis()
+        let places = nudges.watchPlaces()
+        let sender = WatchSender.shared
+        guard WatchArrival.offered, nudges.on, !places.isEmpty, !writesWaiting,
+              table.current(basis: basis, link: link, pairing: sender.pairing()) == nil
+        else { return }
+        let started = table.generation
+        let now = Date.now
+        let fields: [String: Any] = [
+            "today": Day.text(now),
+            "now": WatchPrepared.ms(now),
+            "abroad": AbroadMode.shared.on,
+            "places": places.map { ["id": $0.id, "query": $0.query, "kind": orNull($0.kind), "exact": $0.exact] as [String: Any] },
+        ]
+        guard let data = try? await raw("watchPrepared", fields, wallet: true, worker: isReady, sent: Sent(wallet: saved, spending: [:])),
+              !Task.isCancelled, table.generation == started, basis == StoreNudges.tableBasis(),
+              sender.unchanged(since: saved, read: { try wallet.read() }),
+              let result = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+        else { return }
+        let pairing = sender.pairing()
+        var tokens: [String: WatchPrepared.Token] = [:]
+        var booking: Int?
+        if WatchBooking.enabled, let pairing, let routes = result["routes"] as? [[String: Any]],
+           let engine = try? await purchaseEngine() {
+            let dayEnd = min(Calendar.current.dateInterval(of: .day, for: now)?.end ?? now, now.addingTimeInterval(24 * 60 * 60))
+            let cards = Dictionary(routes.compactMap { route in
+                (route["rowId"] as? String).flatMap { row in (route["cardId"] as? String).map { (row, $0) } }
+            }, uniquingKeysWith: { first, _ in first })
+            if let issued = try? await WatchBooking.shared.issue(routes, wallet: saved, pairing: pairing,
+                                                                 expires: { _ in WatchPrepared.ms(dayEnd) }, engine: engine, now: now) {
+                for (row, token) in issued {
+                    if let card = cards[row] { tokens[row] = .init(token: token.token, generation: token.generation, cardId: card) }
+                }
+                booking = issued.values.first?.generation
+            }
+            if booking == nil { booking = try? await WatchBooking.shared.generation(wallet: saved, engine: engine) }
+        }
+        guard !Task.isCancelled, table.generation == started,
+              let prepared = WatchPrepared(result, asked: places, generation: started, basis: basis, link: link,
+                                           pairing: pairing, catalog: catalog, booking: booking, tokens: tokens)
+        else { return }
+        table.use(prepared)
+    }
+
+    // At unlock: picks dropped or out of date while the phone was locked
+    // are worked out again, with the Watch's.
+    func prepareWatchIfWanted() {
+        let sender = WatchSender.shared
+        guard WatchArrival.offered, StoreNudges.shared.on, !StoreNudges.shared.watchPlaces().isEmpty,
+              let link = sender.asked(),
+              WatchHereTable.shared.current(basis: StoreNudges.tableBasis(), link: link, pairing: sender.pairing()) == nil
+        else { return }
+        updateWatch()
+    }
+
+    // While the phone is locked: the prepared picks, with Here for the
+    // place store nudges have now as it was prepared, or with no Here.
+    // Here's token waits in memory until the booking file can be written.
+    private func sendPrepared(_ sender: WatchSender, generation: Int) -> Bool {
+        let table = WatchHereTable.shared
+        guard WatchArrival.offered,
+              let prepared = table.current(basis: StoreNudges.tableBasis(), link: generation, pairing: sender.pairing())
+        else { return false }
+        let now = Date.now
+        let nudges = StoreNudges.shared
+        let shown = prepared.shown(nudges.watchHere(at: now))
+        var compact = shown.compact
+        var tokens = shown.tokens.mapValues { WatchBooking.Issued(token: $0.token, generation: $0.generation) }
+        if WatchBooking.enabled, let route = shown.route, let booking = prepared.booking, let pairing = prepared.pairing,
+           let expires = ((compact["here"] as? [String: Any])?["expires"] as? NSNumber)?.int64Value {
+            let token = table.held.issue(route, pairing: pairing, generation: booking, expires: expires, now: now)
+            tokens["here"] = WatchBooking.Issued(token: token, generation: booking)
+        }
+        compact = WatchBooking.stamped(compact, tokens)
+        if let live = nudges.watchLive(at: now) {
+            compact["live"] = Int64(live.timeIntervalSince1970 * 1000)
+        }
+        guard let tables = try? JSONSerialization.data(withJSONObject: compact) else { return false }
+        sender.send(tables, catalog: prepared.catalog, generation: generation)
+        if shown.stale { sender.owe() }
+        return true
     }
 
     // Watch purchases waiting on this phone, booked one at a time once the
@@ -3539,10 +3642,27 @@ struct BillRequest: Equatable {
                   let pairing = WatchSender.shared.pairing(), let inbox = WatchInbox.shared(),
                   let engine = try? await self.purchaseEngine()
             else { return }
+            // Before booking: a purchase from a Here sent while locked names one.
+            await self.keepHeldTokens(pairing: pairing, engine: engine)
             if await WatchBooking.shared.book(pairing: pairing, inbox: inbox, engine: engine) {
                 WatchSender.shared.sendOwed()
             }
         }
+    }
+
+    // Here tokens issued while the phone was locked, saved once it's
+    // unlocked; ones it can't save yet wait for the next unlock. The Watch
+    // then gets its picks again, with a saved token in place of any dropped.
+    private func keepHeldTokens(pairing: String, engine: Engine) async {
+        let held = WatchHereTable.shared.held.take()
+        guard !held.isEmpty else { return }
+        do {
+            try await WatchBooking.shared.adopt(held, pairing: pairing, engine: engine)
+        } catch SpendFailure.locked {
+            WatchHereTable.shared.held.putBack(held)
+            return
+        } catch {}
+        updateWatch()
     }
 
     // Watch purchases with a row in Spending's log; nil when it can't be read.

@@ -57,7 +57,7 @@ describe('the trip table is made at the start and dropped on every change', () =
       /protectedDataDidBecomeAvailableNotification[\s\S]{0,120}prepareTableIfWanted\(\)/,
     )
     expect(nudges).toMatch(
-      /\.NSSystemTimeZoneDidChange[\s\S]{0,160}ShoppingSession\.shared\.invalidateTable\(\)\s*await StoreNudges\.shared\.prepareTable\(\)/,
+      /\.NSSystemTimeZoneDidChange[\s\S]{0,160}ShoppingSession\.shared\.invalidateTable\(\)\s*WatchHereTable\.shared\.invalidate\(\)\s*await StoreNudges\.shared\.prepareTable\(\)/,
     )
   })
 
@@ -102,10 +102,10 @@ describe('the trip table is made at the start and dropped on every change', () =
       /^private func refreshWallet\(\) async throws \{\s*ShoppingSession\.shared\.invalidateTable\(\)/,
     )
     expect(app).toMatch(
-      /if changed \{\s*ShoppingSession\.shared\.invalidateTable\(\)\s*walletCopyChanged\(\)/,
+      /if changed \{\s*ShoppingSession\.shared\.invalidateTable\(\)\s*WatchHereTable\.shared\.invalidate\(\)\s*walletCopyChanged\(\)/,
     )
     const data = app.indexOf(
-      'ShoppingSession.shared.invalidateTable()\n        source = CardData.Source(catalog: stored, downloaded: true)',
+      'ShoppingSession.shared.invalidateTable()\n        WatchHereTable.shared.invalidate()\n        source = CardData.Source(catalog: stored, downloaded: true)',
     )
     expect(data).toBeGreaterThan(-1)
     expect(app.indexOf('phase = .ready(fresh)', data)).toBeGreaterThan(data)
@@ -172,7 +172,7 @@ describe('the trip table is made at the start and dropped on every change', () =
     )
     const app = await swift('earnrate/AppModel.swift')
     expect(app).toMatch(
-      /landed: \{ ShoppingSession\.shared\.invalidateTable\(\) \},?\n/,
+      /landed: \{\s*ShoppingSession\.shared\.invalidateTable\(\)\s*WatchHereTable\.shared\.invalidate\(\)\s*\},?\n/,
     )
     expect(app).toMatch(
       /var writesWaiting: Bool \{ \(try\? purchases\.waiting\(\)\.isEmpty\) != true \|\| purchases\.committing \}/,

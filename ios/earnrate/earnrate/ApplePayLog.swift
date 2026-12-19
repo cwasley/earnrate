@@ -338,6 +338,7 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
     // answer is for anyone who builds their own shortcut around it.
     func receive(merchant: String?, amount: Double?, card: String?) async -> String {
         ShoppingSession.shared.invalidateTable()
+        WatchHereTable.shared.invalidate()
         let now = clock()
         AbroadMode.shared.followTrip()
         let tap = Tap(
@@ -692,6 +693,7 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
             guard purchase.id == id, purchase.watch != nil else { throw SpendFailure.conflict }
             try Self.checkAmount(purchase.amount)
             ShoppingSession.shared.invalidateTable()
+            WatchHereTable.shared.invalidate()
             return purchase
         }
     }

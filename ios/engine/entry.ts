@@ -628,7 +628,9 @@ import {
   namedExactly,
   watchCompact,
   watchPlaces,
+  watchPlacesEach,
   watchTables,
+  type WatchCompact,
   type WatchStore,
 } from './watch-tables.ts'
 import {
@@ -637,6 +639,7 @@ import {
   watchRoutes,
   watchWalletSaved,
   type WatchPending,
+  type WatchRoute,
   type WatchRouteDeps,
   type WatchSettle,
   type WatchToken,
@@ -13961,6 +13964,7 @@ const engine = {
   widgets: call(widgets),
   bonusWidget: call(bonusWidget),
   watch: call(watch),
+  watchPrepared: call(watchPrepared),
   watchPurchase: call(watchPurchase),
   watchSettle: call(watchSettle),
   watchSaved: call(watchSaved),
@@ -14031,15 +14035,7 @@ export function watch(request: {
     request.wallet ?? null,
     day,
     { kinds: request.kinds, store: request.store, now, abroad },
-    {
-      kinds: [...kinds.quick, ...kinds.more],
-      personal: (wallet, asked) =>
-        personalRanking(
-          c,
-          wallet,
-          preparePhonePurchase(c, { ...asked, counter: true }, day),
-        ),
-    },
+    watchPlaceDeps(c, day),
   )
   const compact = watchCompact(table, places, abroad, now, (id) =>
     cardColor(c, id),
@@ -14056,6 +14052,105 @@ export function watch(request: {
       [...kinds.quick, ...kinds.more],
       { version: dataVersion, now },
     ),
+  }
+}
+
+function watchPlaceDeps(c: Catalog, day: string) {
+  const kinds = placeKinds(c)
+  return {
+    kinds: [...kinds.quick, ...kinds.more],
+    personal: (wallet: Wallet, asked: PhonePurchaseRequest) =>
+      personalRanking(
+        c,
+        wallet,
+        preparePhonePurchase(c, { ...asked, counter: true }, day),
+      ),
+  }
+}
+
+// The most places `watchPrepared` works out: iOS watches at most 20 for an
+// app, and store nudges keep one spare.
+export const WATCH_PREPARED_MAX = 20
+
+// What `watch` gives for each watched place, worked out in one run while
+// the wallet can be read, so an arrival while the phone is locked still
+// reaches the Watch: `compact` and `routes` with no Here, and for each
+// place the compact and Here's route as if the phone had got there at
+// `now` (the app moves `expires` to the real stop's). A place whose Here
+// would be empty has a null compact: the one with no Here stands. The app
+// keeps it all in memory only, dropped with any wallet or card data change.
+export function watchPrepared(request: {
+  wallet?: unknown
+  today?: string
+  now?: number // ms
+  abroad?: boolean
+  kinds?: string[]
+  places?: {
+    id: string
+    query: string
+    kind?: string | null
+    exact?: boolean
+  }[]
+}) {
+  const c = loaded()
+  const day = request.today ?? localToday()
+  const now = request.now ?? Date.now()
+  const abroad = request.abroad === true
+  const wallet = request.wallet ?? null
+  const deps = watchPlaceDeps(c, day)
+  const asked = [
+    ...new Map((request.places ?? []).map((p) => [p.id, p])).values(),
+  ].slice(0, WATCH_PREPARED_MAX)
+  const stores = asked.map((p): WatchStore => ({
+    query: p.query,
+    kind: p.kind ?? null,
+    exact: p.exact,
+    seen: now,
+  }))
+  const table = watchTables(c, wallet, day)
+  const { kinds, heres } = watchPlacesEach(
+    c,
+    wallet,
+    day,
+    { kinds: request.kinds, stores, now, abroad },
+    deps,
+  )
+  const color = (id: string) => cardColor(c, id)
+  const issue = { version: dataVersion, now }
+  const compact = watchCompact(table, { kinds, here: null }, abroad, now, color)
+  const places: Record<
+    string,
+    { compact: WatchCompact | null; route: WatchRoute | null }
+  > = {}
+  asked.forEach((place, i) => {
+    const here = heres[i] ?? null
+    const shown = watchCompact(table, { kinds, here }, abroad, now, color)
+    if (here === null || shown.here === null) {
+      places[place.id] = { compact: null, route: null }
+      return
+    }
+    const route =
+      watchRoutes(
+        c,
+        wallet,
+        { ...table, everyday: [], kinds: [], here, abroad, compact: shown },
+        stores[i],
+        deps.kinds,
+        issue,
+      ).find((r) => r.rowId === 'here') ?? null
+    places[place.id] = { compact: shown, route }
+  })
+  return {
+    compact,
+    routes: watchRoutes(
+      c,
+      wallet,
+      { ...table, kinds, here: null, abroad, compact },
+      null,
+      deps.kinds,
+      issue,
+    ),
+    places,
   }
 }
 

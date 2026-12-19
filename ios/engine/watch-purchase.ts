@@ -591,6 +591,12 @@ export function watchRoutes(
     ...(shown.compact.here ? [shown.compact.here] : []),
   ]
   const keys = new Set(kinds.map((k) => k.key))
+  // Here's route names the store by earnrate's own name for it, never the
+  // place's name as the phone searched it: the route is kept on disk with
+  // its token, and the place's name stays in memory.
+  const hereId = shown.here?.detail.merchantId ?? null
+  const hereName =
+    hereId === null ? null : (findMerchant(catalog, hereId)?.name ?? null)
   type At = Omit<
     WatchRoute,
     'rowId' | 'cardId' | 'catalog' | 'issued' | 'day' | 'ticket' | 'estimate'
@@ -625,12 +631,12 @@ export function watchRoutes(
         abroad: shown.abroad,
       },
     })),
-    ...(shown.here && store
+    ...(shown.here && store && hereName
       ? [
           {
             row: shown.here,
             at: {
-              query: store.query,
+              query: hereName,
               kind: store.kind ?? null,
               kindFrom: store.kindFrom ?? null,
               merchantId: shown.here.detail.merchantId,
