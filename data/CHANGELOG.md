@@ -2,6 +2,13 @@
 
 Every change to card rules, merchants, categories or currencies under `data/`. Bump `data/VERSION` (`YYYY.MM.DD`, plus `.N` for a second release on the same day) and add a section here in the same commit, with the same release's entries in `data/changes.yaml` (the structured record, each change tagged by cause). Each row cites the issuer page the new value came from.
 
+## 2026.12.18.2
+
+Rewards that count only at their own cruise lines, recorded ahead of their cards so the next iPhone app update knows them: `brand_only` in `data/perks.yaml` now takes a quote from a card not yet in the catalog (`card_pending`), checked on its own page by the weekly source check until the card is added. No answer changes until the cards are.
+
+- Royal ONE Rewards points (`royal-one-points`, Bank of America's Royal ONE card), at Royal Caribbean, Celebrity Cruises and Silversea: "Redeem your points for cruise discounts or onboard credit" ([card page](https://www.bankofamerica.com/credit-cards/products/royal-one-credit-card/)) and points "have no cash value, cannot be redeemed for cash or its equivalent" ([Royal Caribbean's card page](https://www.royalcaribbean.com/royalone)).
+- Carnival Rewards points (`carnival-rewards-points`, Barclays' Carnival Rewards Mastercard), at Carnival: "Redeem points for cruises, onboard activities, shore excursions, Carnival merchandise, and more." ([card page](https://cards.barclaycardus.com/banking/cards/carnival-rewards-mastercard/)) and "Carnival Rewards Points earned through the use of your Card Account have no cash value or value of any kind." ([terms](https://www.barclaycardus.com/applycontent/TnCs.jsp?tc48594)).
+
 ## 2026.12.18.1
 
 Two cruise line cards, bringing the catalog to 146 cards, each from its bank's own pages and the cruise line's card page, read 2026-12-18. Answers at Norwegian and Princess, for their fares and onboard charges, now name each line's card.

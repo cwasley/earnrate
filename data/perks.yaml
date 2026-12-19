@@ -1987,7 +1987,8 @@ trip_credits:
 # Rewards that can be spent only at one brand's stores. They count only on a
 # purchase there (`at`, merchant ids): anywhere else a card earning them is
 # ranked as earning nothing, and the answer says what it earns and where it
-# can be spent. Each card earning the currency quotes where they can be used.
+# can be spent. Each card earning the currency quotes where they can be used;
+# `card_pending` marks a quote whose card isn't in the catalog yet.
 # `name` is the brand where a row has room for its rate only ("2% · Nordstrom
 # only"), when its stores' names are too long.
 brand_only:
@@ -2075,6 +2076,29 @@ brand_only:
       - card: tjx-rewards-credit-card
         url: https://apply.syf.com/cs/groups/public/documents/et_tcdoc/e045275.html
         quote: 'Rewards Certificates have no cash value and may not be redeemed for cash or its equivalent'
+  - currency: royal-one-points
+    at: [royal-caribbean, celebrity-cruises, silversea]
+    name: Royal Caribbean Group
+    evidence:
+      - card: bank-of-america-royal-one
+        url: https://www.bankofamerica.com/credit-cards/products/royal-one-credit-card/
+        quote: 'Redeem your points for cruise discounts or onboard credit'
+        card_pending: true
+      - card: bank-of-america-royal-one
+        url: https://www.royalcaribbean.com/royalone
+        quote: 'have no cash value, cannot be redeemed for cash or its equivalent'
+        card_pending: true
+  - currency: carnival-rewards-points
+    at: [carnival]
+    evidence:
+      - card: barclays-carnival-rewards-mastercard
+        url: https://cards.barclaycardus.com/banking/cards/carnival-rewards-mastercard/
+        quote: 'Redeem points for cruises, onboard activities, shore excursions, Carnival merchandise, and more.'
+        card_pending: true
+      - card: barclays-carnival-rewards-mastercard
+        url: https://www.barclaycardus.com/applycontent/TnCs.jsp?tc48594
+        quote: 'Carnival Rewards Points earned through the use of your Card Account have no cash value or value of any kind.'
+        card_pending: true
 
 # Credits their issuer limits to purchases in the U.S.: abroad they cover
 # nothing, so answers neither count nor offer them there.
