@@ -25,12 +25,13 @@ let dir = URL(fileURLWithPath: CommandLine.arguments[1])
 let now = Date(timeIntervalSince1970: Double(CommandLine.arguments[2])! / 1000)
 let zone = TimeZone(identifier: WatchFixtures.zone)!
 let ms = { (date: Date) in Int64(date.timeIntervalSince1970 * 1000) }
-final class Count: @unchecked Sendable { var n = 0 }
+final class Count: @unchecked Sendable { var n = 0; var wakes: [Int64] = [] }
 let written = Count()
 
 func store(_ name: String) -> SnapshotStore {
     var s = SnapshotStore(file: dir.appending(path: name + "/snapshot.json"), face: dir.appending(path: name + "/group/face.json"))
     s.faceWritten = { written.n += 1 }
+    s.wake = { written.wakes.append(Int64($0.timeIntervalSince1970 * 1000)) }
     return s
 }
 func tables(_ name: String, live: Int64? = nil) throws -> Data {
@@ -103,6 +104,16 @@ let refreshed = try saved("nine")
 try refreshed.refreshFace(for: WatchFixtures.pairing, now: now.addingTimeInterval(4 * 60), zone: zone)
 try refreshed.refreshFace(for: WatchFixtures.pairing, now: now.addingTimeInterval(4 * 60), zone: zone)
 line("written", ["\\(written.n - before)"])
+
+written.wakes = []
+let woken = try saved("nine")
+_ = try saved("nine", live: inTwo)
+let later = now.addingTimeInterval(4 * 60)
+try woken.refreshFace(for: WatchFixtures.pairing, now: later, zone: zone)
+let ends = SnapshotStore.readFace(woken.face, now: later, zone: zone).until
+try woken.refreshFace(for: WatchFixtures.pairing, now: Date(timeIntervalSince1970: Double(ends) / 1000), zone: zone)
+let cached = String(decoding: try Data(contentsOf: woken.file), as: UTF8.self)
+line("wake", written.wakes.map { $0 == ends ? "until" : "\\($0)" } + [cached.contains("Whole Foods") ? "kept" : "gone"])
 print(String(decoding: try Data(contentsOf: nine.face), as: UTF8.self))
 print(String(decoding: try Data(contentsOf: refreshed.face), as: UTF8.self))
 
@@ -210,6 +221,9 @@ test.skipIf(!swiftc)(
         ].join('|'),
         // Asked again after every face write, changed or not.
         'written|3',
+        // Woken when Here's time is up, the Lock Screen's store goes or the
+        // day ends, and not after; an expired Here leaves the snapshot too.
+        `wake|${String(HERE_ENDS)}|${String(NOW + 2 * 60 * 1000)}|until|gone`,
         [
           'links',
           'here',
@@ -294,6 +308,20 @@ test('a Smart Stack card is redacted on a locked Watch and links only to Here or
   // private, as is the spoken label.
   expect(card).toMatch(
     /struct StackCard[\s\S]*?Text\(privately && place\.here \? "Here" : place\.label\)[\s\S]*?\.font\(\.footnote\)\s*\.privacySensitive\(\)[\s\S]*?\.accessibilityLabel\(Self\.spoken\(face, place: place, privately: privately\)\)/,
+  )
+  // The app is woken to redraw when the face next changes on its own.
+  const receiver = readFileSync(
+    path.join(SWIFT, 'Watch/WatchReceiver.swift'),
+    'utf8',
+  )
+  expect(app).toMatch(
+    /\.backgroundTask\(\.appRefresh\(WatchReceiver\.refreshTask\)\) \{\s*await WatchReceiver\.shared\.refreshed\(\)/,
+  )
+  expect(receiver).toMatch(
+    /scheduleBackgroundRefresh\(\s*withPreferredDate: date, userInfo: refreshTask as NSString/,
+  )
+  expect(receiver).toMatch(
+    /SnapshotStore\.shared \{ WatchReceiver\.wake\(at: \$0\) \}/,
   )
   // Suggested only, never configured on a face.
   expect(widget).toMatch(/RelevanceConfiguration\(kind: WatchStack\.kind/)

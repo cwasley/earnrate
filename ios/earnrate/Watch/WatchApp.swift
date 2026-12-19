@@ -40,6 +40,9 @@ struct WatchApp: App {
         .backgroundTask(.watchConnectivity) {
             await WatchReceiver.shared.settle()
         }
+        .backgroundTask(.appRefresh(WatchReceiver.refreshTask)) {
+            await WatchReceiver.shared.refreshed()
+        }
     }
 }
 

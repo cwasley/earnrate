@@ -1,6 +1,7 @@
 import Foundation
 import Observation
 import WatchConnectivity
+import WatchKit
 import WidgetKit
 
 // The Watch's end of the link to the phone. The phone sends nothing until
@@ -19,7 +20,7 @@ import WidgetKit
     private(set) var status: Status = .ask
     // Whether iPhone is in reach, as of activation or its last change.
     private(set) var nearby = true
-    @ObservationIgnored private let store = SnapshotStore.shared()
+    @ObservationIgnored private let store = SnapshotStore.shared { WatchReceiver.wake(at: $0) }
     @ObservationIgnored private let pairing = WatchPairing.shared()
     @ObservationIgnored private let outbox = PurchaseOutbox.shared()
     @ObservationIgnored private let deliveries = Deliveries()
@@ -103,7 +104,6 @@ import WidgetKit
     func refresh() {
         flush()
         deliveries.add { [self] in
-            try? store?.dropExpiredHere()
             try? store?.refreshFace(for: pairing?.current)
             WidgetCenter.shared.reloadAllTimelines()
             await MainActor.run {
@@ -111,6 +111,26 @@ import WidgetKit
                 self.show()
                 if self.status != .ask, !self.current { self.ask() }
             }
+        }
+    }
+
+    // A background refresh ends when this returns, so it waits for the
+    // face to be written.
+    func refreshed() async {
+        refresh()
+        await deliveries.drained()
+    }
+
+    // The one background refresh the system keeps, asked for when the face
+    // next changes on its own; each face write replaces it. The system runs
+    // it soon after, not on the dot.
+    nonisolated static let refreshTask = "face"
+
+    nonisolated static func wake(at date: Date) {
+        Task { @MainActor in
+            WKApplication.shared().scheduleBackgroundRefresh(
+                withPreferredDate: date, userInfo: refreshTask as NSString, scheduledCompletion: { _ in }
+            )
         }
     }
 

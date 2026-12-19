@@ -342,7 +342,11 @@ describe('the app feeds Here from the arrivals store nudges take', () => {
   test('the Watch takes an expired Here out of its cache before redrawing', async () => {
     const receiver = await source('Watch/WatchReceiver.swift')
     expect(body(receiver, 'func refresh()')).toMatch(
-      /try\? store\?\.dropExpiredHere\(\)\s*try\? store\?\.refreshFace\(/,
+      /try\? store\?\.refreshFace\(/,
+    )
+    const store = await source('WatchShared/SnapshotStore.swift')
+    expect(body(store, 'func refreshFace(')).toMatch(
+      /throws \{\s*try dropExpiredHere\(now: now\)/,
     )
   })
 })

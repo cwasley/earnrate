@@ -89,6 +89,19 @@ public final class UIApplication {
     public static let protectedDataDidBecomeAvailableNotification = Notification.Name("UIApplicationProtectedDataDidBecomeAvailable")
 }
 `,
+  WatchKit: `import Foundation
+
+@MainActor public final class WKApplication {
+    private static let app = WKApplication()
+    public static func shared() -> WKApplication { app }
+    // Each preferred date asked for, in order.
+    public var refreshes: [Date] = []
+    public func scheduleBackgroundRefresh(withPreferredDate date: Date, userInfo: (any NSSecureCoding & NSObjectProtocol)?, scheduledCompletion: @escaping (Error?) -> Void) {
+        refreshes.append(date)
+        scheduledCompletion(nil)
+    }
+}
+`,
   WidgetKit: `import Foundation
 
 public final class WidgetCenter: @unchecked Sendable {
@@ -122,8 +135,8 @@ final class AppModel {
 }
 
 extension SnapshotStore {
-    static func shared() -> SnapshotStore? {
-        SnapshotStore(file: root.appending(path: "watch/snapshot.json"), face: root.appending(path: "watch/group/face.json"))
+    static func shared(wake: @escaping @Sendable (Date) -> Void = { _ in }) -> SnapshotStore? {
+        SnapshotStore(file: root.appending(path: "watch/snapshot.json"), face: root.appending(path: "watch/group/face.json"), wake: wake)
     }
 }
 

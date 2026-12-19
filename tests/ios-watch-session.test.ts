@@ -296,6 +296,7 @@ test.skipIf(!swiftc)(
 const APPS = `import Foundation
 import UIKit
 import WatchConnectivity
+import WatchKit
 import WidgetKit
 
 func settle() async { try? await Task.sleep(for: .milliseconds(30)) }
@@ -429,7 +430,9 @@ await wake.value
 WidgetCenter.shared.hold = nil
 var shown = "none"
 if case .screen(let screen) = receiver.status { shown = screen.message == nil ? "picks" : "message" }
-line("wake", [SnapshotStore.readFace(SnapshotStore.shared()!.face).status.rawValue, "\\(WidgetCenter.shared.reloads > reloads)", shown])
+await settle()
+let woken = WKApplication.shared().refreshes.last.map { $0 > .now } ?? false
+line("wake", [SnapshotStore.readFace(SnapshotStore.shared()!.face).status.rawValue, "\\(WidgetCenter.shared.reloads > reloads)", shown, "\\(woken)"])
 
 watch.isReachable = true
 receiver.sessionReachabilityDidChange(watch)
@@ -503,7 +506,7 @@ test.skipIf(!swiftc)(
         // A wake for WatchConnectivity lasts until what the session had is
         // written, the complication reloaded and the app shown it, however
         // long that takes after the session has handed it over.
-        'wake|picks|true|picks',
+        'wake|picks|true|picks|true',
         // Out of iPhone's reach, the cached picks stay on screen.
         'reach|true|false|screen',
         // A tap that finds the picks expired before the boundary task's turn

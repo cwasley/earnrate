@@ -69,6 +69,13 @@ nonisolated struct WatchSnapshot: Codable, Equatable {
         return min(end, dayAfter)
     }
 
+    // When the face next changes with no new snapshot: Here's time is up,
+    // the Lock Screen stops showing a store, or the picks' day ends.
+    func change(after now: Date) -> Date? {
+        let ends = [tables?.here?.expires, tables?.live].compactMap { $0 }.map { Date(timeIntervalSince1970: Double($0) / 1000) }
+        return (ends + [until]).filter { $0 > now }.min()
+    }
+
     // A zone change means the day may be a different one.
     func current(at now: Date, zone here: TimeZone = .current) -> Bool {
         guard tables != nil, here.identifier == zone else { return false }
