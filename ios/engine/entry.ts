@@ -11223,6 +11223,13 @@ export type Arrival = {
   body: string
   card?: string
   credit?: ArrivalCredit
+  // The store it's about, when earnrate knows it by name, and the card it
+  // says to pay with, by earnrate's ids: never a rental counter's coverage
+  // card. Missing from nudges worked out before 1.8. A place tagged with a
+  // kind still has one when its name is a known store's: check the kind
+  // and `exact` first.
+  merchantId?: string
+  cardId?: string
 }
 
 export type ArrivalCredit = {
@@ -11231,7 +11238,7 @@ export type ArrivalCredit = {
   also: string // named after another store's nudge at the same stop
   // What the place says once the credit's been said this period or its
   // period is over; null: nothing.
-  without: { body: string; card?: string } | null
+  without: { body: string; card?: string; cardId?: string } | null
 }
 
 // The wallet's everyday card: its best for everything else, or abroad its
@@ -11453,6 +11460,11 @@ function arrivalAt(
         )[0]
       : undefined
   const { left, until, key } = held?.state ?? {}
+  const store =
+    resolved.merchantId !== null &&
+    (resolved.source === 'seed' || resolved.source === 'override')
+      ? { merchantId: resolved.merchantId }
+      : {}
   if (
     held === undefined ||
     left === undefined ||
@@ -11462,7 +11474,11 @@ function arrivalAt(
     key === undefined ||
     key === null
   )
-    return { ...rates, coverage }
+    return {
+      ...rates,
+      arrival: rates.arrival === null ? null : { ...rates.arrival, ...store },
+      coverage,
+    }
   const name = narrowName(c, held.cardId)
   const other = rates.arrival
   const otherCard = other?.card
@@ -11480,6 +11496,7 @@ function arrivalAt(
         after === '' ? null : after,
       ),
       card: name,
+      cardId: held.cardId,
       credit: {
         key: `${held.cardId}|${held.state.credit.id}|${key}`,
         until,
@@ -11490,8 +11507,10 @@ function arrivalAt(
             : {
                 body: other.body,
                 ...(other.card === undefined ? {} : { card: other.card }),
+                ...(other.cardId === undefined ? {} : { cardId: other.cardId }),
               },
       },
+      ...store,
     },
     refused: rates.refused,
     quiet: null,
@@ -11590,7 +11609,9 @@ function ratesArrival(
           pick === null
             ? `${NONE_OF_YOURS} ${why}`
             : `${USE_CARD} ${narrowName(c, pick.cardId)}. ${why}`,
-        ...(pick === null ? {} : { card: narrowName(c, pick.cardId) }),
+        ...(pick === null
+          ? {}
+          : { card: narrowName(c, pick.cardId), cardId: pick.cardId }),
       },
       refused: true,
       quiet: null,
@@ -11619,6 +11640,7 @@ function ratesArrival(
           ? `${USE_CARD} ${name}: ${rate}.${fee}`
           : `${USE_CARD} ${name} ${FOR_WELCOME_BONUS}: ${rate}.${fee}`,
       card: name,
+      cardId: pick.cardId,
     },
     refused: false,
     quiet: null,
@@ -12227,7 +12249,9 @@ function creditStill(
   const credit = n?.credit
   if (n === null || credit === undefined) return n
   if (day <= credit.until && said[credit.key] === undefined) return n
-  return credit.without === null ? null : { title: n.title, ...credit.without }
+  if (credit.without === null) return null
+  const store = n.merchantId === undefined ? {} : { merchantId: n.merchantId }
+  return { title: n.title, ...credit.without, ...store }
 }
 
 // What to show on arriving at a stop: the places arrived at together (the
@@ -12259,6 +12283,7 @@ export function nudgeStop(request: {
   quiet: NudgeQuiet | null
   id: string | null // the main store's place, which a tap opens
   nudge: Arrival | null // the notification's title and body
+  identity: StopIdentity | null
   log: NudgeLog
   live?: ShoppingRow<CardArt> | null // with `live`: what the trip shows
 } {
@@ -12306,6 +12331,7 @@ export function nudgeStop(request: {
     quiet: why,
     id: null,
     nudge: null,
+    identity: null,
     log,
     ...(live === null ? {} : { live: null }),
   })
@@ -12366,6 +12392,7 @@ export function nudgeStop(request: {
       quiet: null,
       id: lead.id,
       nudge: main,
+      identity: { merchantId: row.keys.merchantId, cardId: row.keys.cardId },
       log: shownLog([lead], [main]),
       live: row,
     }
@@ -12393,8 +12420,47 @@ export function nudgeStop(request: {
     quiet: null,
     id: lead.id,
     nudge: { title: main.title, body: `${main.body}${also}` },
+    identity:
+      others.length === 0
+        ? stopIdentity(
+            request.places,
+            lead,
+            request.places.find((p) => p.id === lead.id)?.nudge ?? null,
+            day,
+          )
+        : null,
     log: shownLog(ready, [main, ...others.slice(0, NUDGE_ALSO_HERE)]),
   }
+}
+
+// The one store a stop is at and the card its nudge names, by ids, which
+// an action on the stop may book against; null when that isn't safe.
+export type StopIdentity = { merchantId: string; cardId: string }
+
+// Null at a place known only by its kind or not named exactly, beside
+// another store or a place the nudge can't say is the same one, for a
+// nudge naming no card or only a rental counter's coverage, and for what
+// it says once its credit's been said while that credit still runs: the
+// credit may still be the better card.
+function stopIdentity(
+  places: NudgeStopPlace[],
+  lead: NudgeStopPlace,
+  was: Arrival | null,
+  day: string,
+): StopIdentity | null {
+  const shown = lead.nudge
+  const merchantId = shown?.merchantId
+  const cardId = shown?.cardId
+  if (merchantId === undefined || cardId === undefined) return null
+  if ((lead.kind ?? null) !== null || lead.exact !== true) return null
+  if (was?.credit !== undefined && was !== shown && day <= was.credit.until)
+    return null
+  const alone = places.every(
+    (p) =>
+      p.id === lead.id ||
+      (p.muted !== true && p.nudge?.merchantId === merchantId),
+  )
+  return alone ? { merchantId, cardId } : null
 }
 
 export type Reminder = {
@@ -14616,6 +14682,7 @@ export function watchPrepared(request: {
     query: string
     kind?: string | null
     exact?: boolean
+    merchantId?: string | null // the store its nudge is about
   }[]
 }) {
   const c = loaded()
@@ -14631,6 +14698,7 @@ export function watchPrepared(request: {
     query: p.query,
     kind: p.kind ?? null,
     exact: p.exact,
+    ...(typeof p.merchantId === 'string' ? { merchantId: p.merchantId } : {}),
     seen: now,
   }))
   const table = watchTables(c, wallet, day)
@@ -14968,10 +15036,12 @@ const namedStore = (c: Catalog, query: string): string | null => {
 }
 
 // The trip's pick for a Lock Screen stop's one place, when it still says
-// what the place's nudge says now: the same store by the place's exact
-// name, the same card, and the same credit, not one the log says was said
-// since the trip began (`creditStill` then changed the nudge). Else null:
-// the stop shows nothing rather than a pick the nudge doesn't back.
+// what the place's nudge says now: at a place named exactly, the same store
+// and card by the nudge's ids (by the place's name and the card's for a
+// nudge worked out before 1.8), and the same credit, not one the log says
+// was said since the trip began (`creditStill` then changed the nudge).
+// Else null: the stop shows nothing rather than a pick the nudge doesn't
+// back.
 function liveRow(
   c: Catalog,
   place: NudgeStopPlace | undefined,
@@ -14990,14 +15060,16 @@ function liveRow(
     place.kind != null ||
     place.query === undefined ||
     pick.keys.day !== day ||
-    namedStore(c, place.query) !== pick.keys.merchantId
+    (nudge.merchantId ?? namedStore(c, place.query)) !== pick.keys.merchantId
   )
     return null
   const { cardId, creditId, period } = pick.keys
   const credit =
     creditId === null ? null : `${cardId}|${creditId}|${period ?? ''}`
   return (nudge.credit?.key ?? null) === credit &&
-    nudge.card === narrowName(c, cardId)
+    (nudge.cardId === undefined
+      ? nudge.card === narrowName(c, cardId)
+      : nudge.cardId === cardId)
     ? pick
     : null
 }

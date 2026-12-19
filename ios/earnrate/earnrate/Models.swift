@@ -344,6 +344,7 @@ nonisolated struct Arrival: Codable, Hashable {
         struct Without: Codable, Hashable {
             let body: String
             let card: String?
+            var cardId: String? = nil
         }
 
         let key: String
@@ -358,15 +359,22 @@ nonisolated struct Arrival: Codable, Hashable {
     let card: String?
     // Missing before 1.4.
     var credit: Credit? = nil
+    // The store it's about and the card it says to pay with, by earnrate's
+    // ids (the engine's); missing before 1.8.
+    var merchantId: String? = nil
+    var cardId: String? = nil
 
     var engine: [String: Any] {
         var fields: [String: Any] = ["title": title, "body": body]
         if let card { fields["card"] = card }
+        if let merchantId { fields["merchantId"] = merchantId }
+        if let cardId { fields["cardId"] = cardId }
         if let credit {
             var c: [String: Any] = ["key": credit.key, "until": credit.until, "also": credit.also, "without": NSNull()]
             if let without = credit.without {
                 var w: [String: Any] = ["body": without.body]
                 if let card = without.card { w["card"] = card }
+                if let cardId = without.cardId { w["cardId"] = cardId }
                 c["without"] = w
             }
             fields["credit"] = c
@@ -374,10 +382,13 @@ nonisolated struct Arrival: Codable, Hashable {
         return fields
     }
 
-    // What it says on `day`: past its credit's period, what it says without.
+    // What it says on `day`: past its credit's period, what it says without,
+    // about the same store.
     func on(_ day: String) -> Arrival? {
         guard let credit, day > credit.until else { return self }
-        return credit.without.map { Arrival(title: title, body: $0.body, card: $0.card) }
+        return credit.without.map {
+            Arrival(title: title, body: $0.body, card: $0.card, merchantId: merchantId, cardId: $0.cardId)
+        }
     }
 }
 

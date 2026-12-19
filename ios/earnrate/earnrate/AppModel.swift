@@ -3573,7 +3573,9 @@ struct BillRequest: Equatable {
             "today": Day.text(now),
             "now": WatchPrepared.ms(now),
             "abroad": AbroadMode.shared.on,
-            "places": places.map { ["id": $0.id, "query": $0.query, "kind": orNull($0.kind), "exact": $0.exact] as [String: Any] },
+            "places": places.map {
+                ["id": $0.id, "query": $0.query, "kind": orNull($0.kind), "exact": $0.exact, "merchantId": orNull($0.merchantId)] as [String: Any]
+            },
         ]
         guard let data = try? await raw("watchPrepared", fields, wallet: true, worker: isReady, sent: Sent(wallet: saved, spending: [:])),
               !Task.isCancelled, table.generation == started, basis == StoreNudges.tableBasis(),
