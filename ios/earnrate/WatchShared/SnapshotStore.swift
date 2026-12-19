@@ -47,7 +47,7 @@ nonisolated struct SnapshotStore {
     }
 
     func accept(_ data: Data, now: Date = Date(), zone: TimeZone = .current) throws -> Accept {
-        let snapshot: WatchSnapshot
+        var snapshot: WatchSnapshot
         do {
             snapshot = try WatchSnapshot.decode(data)
         } catch WatchSnapshot.Problem.newer {
@@ -55,6 +55,7 @@ nonisolated struct SnapshotStore {
         } catch {
             return .unreadable
         }
+        snapshot = snapshot.withoutExpiredHere(at: now) ?? snapshot
         if case .snapshot(let cached) = read(), !snapshot.supersedes(cached) {
             // The phone resends a revision whose face write may have failed.
             if !cached.supersedes(snapshot) { try saveFace(WatchFace(cached, now: now, zone: zone)) }
@@ -63,6 +64,12 @@ nonisolated struct SnapshotStore {
         try save(JSONEncoder().encode(snapshot), to: file)
         try saveFace(WatchFace(snapshot, now: now, zone: zone))
         return .saved
+    }
+
+    // Here's store comes out of the cached snapshot once its time is up.
+    func dropExpiredHere(now: Date = Date()) throws {
+        guard case .snapshot(let snapshot) = read(), let kept = snapshot.withoutExpiredHere(at: now) else { return }
+        try save(JSONEncoder().encode(kept), to: file)
     }
 
     // The face as of `now`: the day's picks expire without a new snapshot,
