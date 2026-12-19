@@ -309,6 +309,7 @@ struct WatchPurchasesView: View {
             switch code {
             case "late": "Reached iPhone after a week"
             case "stale": "Your cards changed"
+            case "used": "Already handled on iPhone"
             case "wallet": "Couldn't read your cards then"
             case "no-ticket": "No typical amount"
             case "ticket": "Typical amount changed"

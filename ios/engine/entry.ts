@@ -14983,7 +14983,7 @@ export function watchPurchase(request: {
   today?: string
   now?: number // ms
   seen?: string[]
-  delivery?: WatchDelivery | null
+  delivery?: WatchDelivery | 'used' | null
 }) {
   const c = loaded()
   return checkWatchPurchase(

@@ -309,6 +309,25 @@ test('a purchase from a nudge’s I used it books only at the store and card tha
   expect(check(here, eventOf(here)).outcome).toBe('exact')
 })
 
+test('a purchase whose nudge the phone already took is held as used, which confirming never counts', () => {
+  const here = tokenOf(routeOf(nine, 'here'))
+  const result = check(here, eventOf(here, { delivery: 'd-1' }), {
+    delivery: 'used',
+  })
+  expect(result.outcome === 'review' && result.reason).toBe('used')
+  // Ahead of a reason confirming could count, such as a stale row.
+  const stale = check(
+    { ...here, generation: here.generation + 1 },
+    eventOf(here, { delivery: 'd-1' }),
+    { delivery: 'used' },
+  )
+  expect(stale.outcome === 'review' && stale.reason).toBe('used')
+  // Without a delivery, the phone's word on one is beside the point.
+  expect(check(here, eventOf(here), { delivery: 'used' }).outcome).toBe(
+    'exact',
+  )
+})
+
 test('an estimate waits as pending and counts nothing', () => {
   const token = tokenOf(routeOf(nine, 'here'))
   const before = JSON.stringify(nine)

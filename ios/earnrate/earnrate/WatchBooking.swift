@@ -319,10 +319,10 @@ import Foundation
         ])
         // Checked under the writer: taken by this event, so the phone can't
         // open it too. Unsaved, it's tried again; taken meanwhile, held.
-        if let used, delivery != nil {
+        if let used, delivery is [String: String] {
             switch StoreNudges.shared.watchTook(used, event: entry.event) {
             case true?: break
-            case false?: throw NotBooked.review("stale")
+            case false?: throw NotBooked.review(NudgeDeliveries.used)
             case nil: throw CocoaError(.fileWriteUnknown)
             }
         }

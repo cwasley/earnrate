@@ -128,6 +128,7 @@ export type WatchRejected =
 export type WatchReview =
   | 'late' // past the Watch's retry window
   | 'stale' // its row no longer stands as issued (`issueStands`)
+  | 'used' // its nudge's I used it was already taken another way
   | 'wallet' // the saved wallet can't be read
   | 'no-ticket' // an estimate where the row has none
   | 'ticket' // an estimate that isn't the row's ticket
@@ -179,8 +180,9 @@ export function watchPurchase(
     today: string
     now: number
     seen: readonly string[] // event and delivery ids already handled
-    // The nudge the event's delivery id names, when the phone still has it.
-    delivery?: WatchDelivery | null
+    // The nudge the event's delivery id names, when the phone still has it;
+    // 'used' when its I used it went another way first.
+    delivery?: WatchDelivery | 'used' | null
   },
   deps: WatchRouteDeps,
 ): WatchPurchaseResult {
@@ -221,12 +223,15 @@ export function watchPurchase(
     cardId: e.cardId,
     day: e.day,
   })
+  // Before any reason confirming could count: the visit is already the phone's.
+  if (e.delivery != null && input.delivery === 'used') return review('used')
   if (age > WATCH_RETRY_MS) return review('late')
   if (e.day !== civilDay(e.instant, e.zone)) return review('day')
   const token = input.token
   if (!issueStands(token, e, input.session.generation, input.version))
     return review('stale')
-  if (e.delivery != null && !deliveryStands(input.delivery ?? null, token, e))
+  const delivery = input.delivery === 'used' ? null : (input.delivery ?? null)
+  if (e.delivery != null && !deliveryStands(delivery, token, e))
     return review('stale')
   if (e.amount === 'estimate') {
     if (token.ticket === null) return review('no-ticket')

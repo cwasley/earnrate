@@ -66,6 +66,16 @@ nonisolated enum NudgeDeliveries {
         return ["merchantId": found.merchantId, "cardId": found.cardId, "day": found.day]
     }
 
+    // What the engine's `watchPurchase` is told of it: the identity, "used"
+    // when its I used it went another way (so confirming never counts the
+    // purchase too), or nil when this phone no longer has it.
+    static func checked(_ list: [NudgeDelivery], _ id: String, event: String) -> Any? {
+        if let identity = bookable(list, id, event: event) { return identity }
+        return list.contains(where: { $0.id == id }) ? used : nil
+    }
+
+    static let used = "used"
+
     // A Watch purchase carrying it was checked: taken by that event, so the
     // phone never opens a second sheet for the same visit. False when it
     // went another way first.

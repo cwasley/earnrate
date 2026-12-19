@@ -120,6 +120,17 @@ line([
     NudgeDeliveries.waiting(watched).map(\\.id).joined(separator: ","),
 ])
 
+// What the engine is told: the identity, used once it went another way,
+// nothing for one this phone doesn't have.
+func told(_ id: String, _ event: String) -> String {
+    switch NudgeDeliveries.checked(watched, id, event: event) {
+    case let identity as [String: String]: identity["merchantId"]!
+    case let word as String: word
+    default: "nil"
+    }
+}
+line([told("w-1", "e-1"), told("w-1", "e-2"), told("w-2", "e-1"), told("w-9", "e-1")])
+
 // Kept a week, or 30 days while one waits for an amount.
 var old = [delivery("week", at: now.addingTimeInterval(-8 * day)), delivery("wait", at: now.addingTimeInterval(-20 * day)),
            delivery("gone", at: now.addingTimeInterval(-31 * day)), delivery("new", at: now)]
@@ -280,6 +291,7 @@ describe.skipIf(!swiftc)('a store nudge’s I used it', () => {
         'true|false|false|phone|',
         'true|true|false|false|o-1',
         'true|true|false|false|e-1|none|none|w-2',
+        'kroger|used|used|nil',
         'wait|new',
         'split|false|true',
         'kroger/amex-gold|none|none',
@@ -430,7 +442,7 @@ describe('the notification’s actions', () => {
     expect(booking).toContain('"delivery": delivery ?? NSNull(),')
     // Taken under the writer once checked; unsaved, tried again.
     expect(body(booking, 'private func check(')).toMatch(
-      /"seen": seen,\s*\]\)[\s\S]*?if let used, delivery != nil \{\s*switch StoreNudges\.shared\.watchTook\(used, event: entry\.event\) \{\s*case true\?: break\s*case false\?: throw NotBooked\.review\("stale"\)\s*case nil: throw CocoaError\(\.fileWriteUnknown\)\s*\}\s*\}\s*switch result\["outcome"\]/,
+      /"seen": seen,\s*\]\)[\s\S]*?if let used, delivery is \[String: String\] \{\s*switch StoreNudges\.shared\.watchTook\(used, event: entry\.event\) \{\s*case true\?: break\s*case false\?: throw NotBooked\.review\(NudgeDeliveries\.used\)\s*case nil: throw CocoaError\(\.fileWriteUnknown\)\s*\}\s*\}\s*switch result\["outcome"\]/,
     )
   })
 

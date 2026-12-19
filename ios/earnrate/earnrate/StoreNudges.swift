@@ -1415,9 +1415,10 @@ nonisolated struct NudgeWatchRows: Decodable {
         return deliveries.first { $0.id == id }
     }
 
-    // The store and card a Watch purchase with this delivery may book.
-    func bookable(_ id: String, event: String) -> [String: String]? {
-        NudgeDeliveryFile.shared.read().flatMap { NudgeDeliveries.bookable($0, id, event: event) }
+    // The store and card a Watch purchase with this delivery may book, as
+    // the engine is told (`NudgeDeliveries.checked`).
+    func bookable(_ id: String, event: String) -> Any? {
+        NudgeDeliveryFile.shared.read().flatMap { NudgeDeliveries.checked($0, id, event: event) }
     }
 
     // Taken by a Watch purchase once checked: nil when it couldn't be
