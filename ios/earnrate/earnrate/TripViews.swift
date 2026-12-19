@@ -287,10 +287,15 @@ private struct TripBookSections: View {
     var body: some View {
         Section {
             VStack(alignment: .leading, spacing: 10) {
-                Pairs {
-                    ForEach(state.tiles.prefix(2)) { TripBookTile(book: $0, open: open) }
+                ForEach(Array(stride(from: 0, to: state.tiles.count, by: 2)), id: \.self) { i in
+                    Pairs {
+                        ForEach(state.tiles[i..<min(i + 2, state.tiles.count)]) { TripBookTile(book: $0, open: open) }
+                        if i + 1 >= state.tiles.count {
+                            Color.clear.frame(maxWidth: .infinity, maxHeight: 0)
+                        }
+                    }
+                    .fixedSize(horizontal: false, vertical: true)
                 }
-                ForEach(state.tiles.dropFirst(2)) { TripBookTile(book: $0, open: open) }
             }
             .tilesRow()
         } header: {

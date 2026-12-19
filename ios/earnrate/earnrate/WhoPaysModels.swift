@@ -22,6 +22,8 @@ struct WhoPaysComparison: Decodable {
             let notes: [String]
             let spoken: String
             let art: CardArt?
+            // The card's name on its side's tile.
+            let tile: String?
 
             var id: String { owner }
         }
@@ -47,6 +49,8 @@ struct WhoPaysComparison: Decodable {
 
     let local: Side
     let other: Side
+    // "local", "other", "either" or "undecided".
+    let outcome: String
     let repairWallet: Bool
     let needsCategory: Bool
     let view: View?
