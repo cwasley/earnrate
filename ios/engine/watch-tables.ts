@@ -604,8 +604,9 @@ export type WatchRule = { rule: string; confidence: string }
 
 // What the Watch keeps: each row's card and rate with what it takes to use
 // it, the rule it matched and how sure that is (each distinct pair once, in
-// `rules`), and at most one fresh store. The rest of the explanation stays
-// on the phone.
+// `rules`), each named card's color once (`cards`, for its plain swatch),
+// and at most one fresh store. The rest of the explanation stays on the
+// phone.
 // Abroad, only the Abroad row: the others are priced for U.S. purchases.
 export type WatchCompact = {
   day: string
@@ -616,6 +617,9 @@ export type WatchCompact = {
   here: (WatchCompactRow & { expires: number }) | null
   bonuses: WatchTables['bonuses']
   rules: WatchRule[]
+  // Card id to its color (src/format/card-art.ts), for the cards the kept
+  // rows and bonuses name.
+  cards: Record<string, string>
 }
 
 // Rows are compacted everyday, then kinds, then Here, the order the fit
@@ -650,6 +654,7 @@ export function watchCompact(
   places: WatchPlaces,
   abroad: boolean,
   now: number,
+  color: (cardId: string) => string,
 ): WatchCompact {
   const here = places.here
   const compact = compactRows()
@@ -661,6 +666,12 @@ export function watchCompact(
     here && now < here.expires
       ? { ...compact.row(here), expires: here.expires }
       : null
+  const named = [
+    ...everyday,
+    ...kinds,
+    ...(fresh ? [fresh] : []),
+    ...table.bonuses,
+  ].flatMap((row) => (row.cardId === null ? [] : [row.cardId]))
   return fitCompact({
     day: table.day,
     state: table.state,
@@ -670,12 +681,15 @@ export function watchCompact(
     here: fresh,
     bonuses: table.bonuses,
     rules: compact.rules,
+    cards: Object.fromEntries(named.map((id) => [id, color(id)])),
   })
 }
 
-// The most the Watch is sent, in JSON characters. The largest wallets
-// measured come to about 6,650, and 7,000 with a store.
-export const WATCH_COMPACT_MAX = 7_000
+// The most the Watch is sent, in JSON characters: WatchConnectivity's
+// application context takes far more, but the Watch decodes it on every
+// delivery. The largest wallets measured come to about 6,800, and 7,150
+// with a store.
+export const WATCH_COMPACT_MAX = 12_000
 
 const withoutPick = (row: WatchCompactRow): WatchCompactRow => ({
   ...row,
@@ -719,7 +733,8 @@ function trimCompact(compact: WatchCompact): WatchCompact {
   return withState(fit)
 }
 
-// Also drops the rule lines only trimmed rows had, from the end.
+// Also drops the rule lines only trimmed rows had, from the end, and the
+// colors of cards no kept row or bonus names.
 function withState(compact: WatchCompact): WatchCompact {
   const rows = [
     ...compact.everyday,
@@ -730,8 +745,12 @@ function withState(compact: WatchCompact): WatchCompact {
     0,
     Math.max(-1, ...rows.map((row) => row.rule ?? -1)) + 1,
   )
+  const named = new Set([...rows, ...compact.bonuses].map((row) => row.cardId))
+  const cards = Object.fromEntries(
+    Object.entries(compact.cards).filter(([id]) => named.has(id)),
+  )
   if (compact.state === 'empty' || compact.state === 'invalid')
-    return { ...compact, rules }
+    return { ...compact, rules, cards }
   const picked = rows.some((row) => row.cardId !== null)
-  return { ...compact, rules, state: picked ? 'ready' : 'no-pick' }
+  return { ...compact, rules, cards, state: picked ? 'ready' : 'no-pick' }
 }

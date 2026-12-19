@@ -11,6 +11,7 @@ import {
   watchCompact,
   type WatchCompact,
 } from '../ios/engine/watch-tables.ts'
+import { cardColor } from '../src/format/card-art.ts'
 import { loadCatalog, loadWallet } from '../src/data/load.ts'
 import { EXAMPLE_WALLET, ROOT } from './helpers.ts'
 
@@ -24,6 +25,9 @@ const fixture = (name: string) =>
   readFileSync(path.join(ROOT, `tests/fixtures/watch/${name}.json`), 'utf8')
 const compact = (name: string) => JSON.parse(fixture(name)) as WatchCompact
 const size = (value: unknown) => JSON.stringify(value).length
+const withoutNulls = (value: Record<string, unknown>) =>
+  Object.fromEntries(Object.entries(value).filter(([, v]) => v !== null))
+const color = (id: string) => cardColor(catalog, id)
 
 const bonusWallet = {
   cards: [
@@ -57,16 +61,56 @@ test('the largest wallets fit with every kind of place', () => {
       'usbank-smartly',
     ].map((id) => ({ id })),
   }
-  for (const wallet of [every, largest, bonusWallet]) {
-    const w = watch({ wallet, today: TODAY, now: NOW })
-    expect(size(w.compact)).toBeLessThanOrEqual(WATCH_COMPACT_MAX)
-    expect(w.compact.kinds).toHaveLength(w.kinds.length)
+  const store = {
+    query: 'Whole Foods Market',
+    merchantId: 'whole-foods',
+    seen: NOW - 60_000,
   }
+  for (const wallet of [every, largest, bonusWallet])
+    for (const at of [null, store]) {
+      const w = watch({ wallet, today: TODAY, now: NOW, store: at })
+      expect(size(w.compact)).toBeLessThanOrEqual(WATCH_COMPACT_MAX)
+      expect(w.compact.kinds).toHaveLength(w.kinds.length)
+      expect(w.compact.everyday).toEqual(
+        watch({ wallet, today: TODAY, now: NOW }).compact.everyday,
+      )
+      if (at) expect(w.compact.here).not.toBeNull()
+    }
+})
+
+test('each card a kept row or bonus names has its color once, and no other card does', () => {
+  for (const wallet of [nine, bonusWallet]) {
+    const { compact } = watch({ wallet, today: TODAY, now: NOW })
+    const named = [
+      ...compact.everyday,
+      ...compact.kinds,
+      ...compact.bonuses,
+    ].flatMap((row) => (row.cardId === null ? [] : [row.cardId]))
+    expect(Object.keys(compact.cards).sort()).toEqual(
+      [...new Set(named)].sort(),
+    )
+    for (const [id, hex] of Object.entries(compact.cards))
+      expect(hex).toBe(cardColor(catalog, id))
+  }
+  const w = watch({ wallet: nine, today: TODAY, now: NOW })
+  const [bonus] = watch({ wallet: bonusWallet, today: TODAY, now: NOW }).bonuses
+  if (!bonus) throw new Error('no bonus row')
+  const allGone = watchCompact(
+    { ...w, bonuses: Array.from({ length: 400 }, () => bonus) },
+    { ...w, here: null },
+    false,
+    NOW,
+    color,
+  )
+  expect(allGone.everyday.every((row) => row.cardId === null)).toBe(true)
+  expect(Object.keys(allGone.cards)).toEqual(
+    allGone.bonuses.length > 0 ? [bonus.cardId] : [],
+  )
 })
 
 test('over the limit, kinds go first, then everyday picks from the last, and no pick loses its conditions', () => {
   const w = watch({ wallet: nine, today: TODAY, now: NOW })
-  const full = watchCompact(w, w, false, NOW)
+  const full = watchCompact(w, w, false, NOW, color)
   const [bonus] = watch({ wallet: bonusWallet, today: TODAY, now: NOW }).bonuses
   if (!bonus) throw new Error('no bonus row')
   const withBonuses = (n: number) => ({
@@ -82,13 +126,13 @@ test('over the limit, kinds go first, then everyday picks from the last, and no 
     return n
   }
 
-  const kindsOnly = watchCompact(withBonuses(least()), w, false, NOW)
+  const kindsOnly = watchCompact(withBonuses(least()), w, false, NOW, color)
   expect(size(kindsOnly)).toBeLessThanOrEqual(WATCH_COMPACT_MAX)
   expect(kindsOnly.kinds.length).toBeLessThan(full.kinds.length)
   expect(kindsOnly.kinds).toEqual(full.kinds.slice(0, kindsOnly.kinds.length))
   expect(kindsOnly.everyday).toEqual(full.everyday)
 
-  const everydayToo = watchCompact(withBonuses(least([])), w, false, NOW)
+  const everydayToo = watchCompact(withBonuses(least([])), w, false, NOW, color)
   expect(size(everydayToo)).toBeLessThanOrEqual(WATCH_COMPACT_MAX)
   expect(everydayToo.kinds).toEqual([])
   const dropped = everydayToo.everyday.findIndex(
@@ -102,7 +146,7 @@ test('over the limit, kinds go first, then everyday picks from the last, and no 
   }
   expect(everydayToo.state).toBe('ready')
 
-  const allGone = watchCompact(withBonuses(200), w, false, NOW)
+  const allGone = watchCompact(withBonuses(400), w, false, NOW, color)
   expect(size(allGone)).toBeLessThanOrEqual(WATCH_COMPACT_MAX)
   expect(allGone.everyday.every((row) => row.cardId === null)).toBe(true)
   expect(allGone.state).toBe('no-pick')
@@ -123,7 +167,7 @@ test('a Here row too long to fit points to the phone, and the payload still fits
       expires: NOW + 60_000,
     },
   }
-  const fit = watchCompact(w, places, false, NOW)
+  const fit = watchCompact(w, places, false, NOW, color)
   expect(size(fit)).toBeLessThanOrEqual(WATCH_COMPACT_MAX)
   expect(fit.here).toEqual({
     id: 'here',
@@ -138,7 +182,7 @@ test('a Here row too long to fit points to the phone, and the payload still fits
     expires: NOW + 60_000,
   })
   expect(JSON.stringify(fit)).not.toContain('Very Long')
-  const plain = watchCompact(w, { ...w, here: null }, false, NOW)
+  const plain = watchCompact(w, { ...w, here: null }, false, NOW, color)
   expect(fit.everyday).toEqual(plain.everyday)
   expect(fit.kinds).toEqual(plain.kinds)
 })
@@ -273,6 +317,8 @@ print(try ["2026-02-30", "2026-04-31", "2027-02-29", "2028-02-29"].map { day in
     let t = WatchTables(day: day, state: nine.state, abroad: nine.abroad, everyday: nine.everyday, kinds: nine.kinds, here: nine.here, bonuses: nine.bonuses)
     return try send(days, JSONEncoder().encode(t))
 }.joined(separator: "|"))
+let bonusFace = SnapshotStore.readFace(store("bonus").face, now: now, zone: zone)
+print(String(decoding: try JSONEncoder().encode(bonusFace.bonus), as: UTF8.self))
 print(file)
 `
 
@@ -373,18 +419,35 @@ test.skipIf(!swiftc)(
         `open-phone|open-phone|${nineFace}`,
         'unreadable|unreadable|unreadable|saved',
         expect.any(String),
+        expect.any(String),
       ])
+
+      // The face keeps the first tracked bonus's progress and its card's
+      // color, never the card id.
+      const [first] = bonus.compact.bonuses
+      if (!first) throw new Error('no bonus')
+      expect(JSON.parse(lines.at(-2) ?? '')).toEqual(
+        withoutNulls({
+          name: first.name,
+          figure: first.figure,
+          of: first.of,
+          fraction: first.fraction,
+          days: first.days,
+          color: bonus.compact.cards[first.cardId],
+        }),
+      )
 
       const file = lines.at(-1) ?? ''
       expect((JSON.parse(file) as { rows: unknown }).rows).toEqual(
         compact('nine')
           .everyday.filter((r) => r.cardId !== null)
-          .map(({ id, label, name, rate, conditions }) => ({
+          .map(({ id, label, name, rate, conditions, cardId }) => ({
             id,
             label,
             name,
             rate,
             conditions,
+            color: compact('nine').cards[cardId ?? ''],
           })),
       )
       for (const word of [

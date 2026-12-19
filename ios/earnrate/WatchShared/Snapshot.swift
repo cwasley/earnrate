@@ -162,6 +162,9 @@ nonisolated struct WatchTables: Codable, Equatable {
     // ms: until when the trip's Lock Screen pick shows a store, which the
     // Watch shows as a Live Activity; nil when none is known to show.
     var live: Int64? = nil
+    // Card id to its color, once for each card a row or bonus names; nil
+    // from a phone that sent none, and then no swatch shows.
+    var cards: [String: String]? = nil
 }
 
 nonisolated struct WatchRule: Codable, Equatable {
@@ -211,7 +214,8 @@ nonisolated struct WatchBonus: Codable, Equatable {
 }
 
 // What the face and Smart Stack may read, in the group the widgets share:
-// the everyday rows' cards, rates and conditions, nothing else.
+// the everyday rows' cards, colors, rates and conditions, and the first
+// tracked bonus's progress, nothing else.
 nonisolated struct WatchFace: Codable, Equatable {
     enum Status: String, Codable {
         case picks
@@ -225,20 +229,34 @@ nonisolated struct WatchFace: Codable, Equatable {
         let name: String
         let rate: String
         let conditions: [String]
+        var color: String? = nil
+    }
+
+    // The first tracked bonus in the engine's order, as recorded: estimates
+    // never reach the wallet until they're confirmed.
+    struct Bonus: Codable, Equatable {
+        let name: String
+        let figure: String
+        let of: String?
+        let fraction: Double?
+        let days: String?
+        var color: String? = nil
     }
 
     let status: Status
     let rows: [Row]
     let until: Int64 // ms
     let zone: String // the snapshot's
+    var bonus: Bonus? = nil
 
     static let none = WatchFace(status: .openPhone, rows: [], until: 0, zone: "")
 
-    init(status: Status, rows: [Row], until: Int64, zone: String) {
+    init(status: Status, rows: [Row], until: Int64, zone: String, bonus: Bonus? = nil) {
         self.status = status
         self.rows = rows
         self.until = until
         self.zone = zone
+        self.bonus = bonus
     }
 
     init(_ snapshot: WatchSnapshot?, now: Date, zone: TimeZone = .current) {
@@ -255,11 +273,15 @@ nonisolated struct WatchFace: Codable, Equatable {
             self = .none
             return
         }
+        let colors = tables.cards ?? [:]
         let rows = tables.everyday.compactMap { row -> Row? in
-            guard let name = row.name, let rate = row.rate, row.cardId != nil else { return nil }
-            return Row(id: row.id, label: row.label, name: name, rate: rate, conditions: row.conditions)
+            guard let name = row.name, let rate = row.rate, let card = row.cardId else { return nil }
+            return Row(id: row.id, label: row.label, name: name, rate: rate, conditions: row.conditions, color: colors[card])
         }
-        self.init(status: rows.isEmpty ? .openPhone : .picks, rows: rows, until: until, zone: snapshot.zone)
+        let bonus = tables.bonuses.first.map {
+            Bonus(name: $0.name, figure: $0.figure, of: $0.of, fraction: $0.fraction, days: $0.days, color: colors[$0.cardId])
+        }
+        self.init(status: rows.isEmpty ? .openPhone : .picks, rows: rows, until: until, zone: snapshot.zone, bonus: bonus)
     }
 
     // A zone change means the day may be a different one.
@@ -267,9 +289,12 @@ nonisolated struct WatchFace: Codable, Equatable {
         here.identifier == zone && now.timeIntervalSince1970 * 1000 < Double(until) ? self : .none
     }
 
-    // A face too small for conditions shows only a pick that has none.
-    var plain: Row? {
-        status == .picks ? rows.first { $0.conditions.isEmpty } : nil
+    // The row a complication was set to, while it has a pick; with none
+    // set, the first pick.
+    func row(_ id: String?) -> Row? {
+        guard status == .picks else { return nil }
+        guard let id else { return rows.first }
+        return rows.first { $0.id == id }
     }
 
     // What the face says in place of a pick.

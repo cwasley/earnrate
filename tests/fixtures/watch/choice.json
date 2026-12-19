@@ -234,5 +234,6 @@
       "rule": "1x Amex Membership Rewards on everything else",
       "confidence": "This is a sure answer."
     }
-  ]
+  ],
+  "cards": { "amex-gold": "#d4af6a" }
 }

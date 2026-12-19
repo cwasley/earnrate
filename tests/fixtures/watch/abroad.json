@@ -109,5 +109,10 @@
       "rule": "3x Chase Ultimate Rewards at drugstores and pharmacies",
       "confidence": "This is a sure answer."
     }
-  ]
+  ],
+  "cards": {
+    "sofi-unlimited-2": "#2d2f36",
+    "chase-sapphire-preferred": "#1f4f9c",
+    "chase-freedom-flex": "#22314f"
+  }
 }

@@ -14041,7 +14041,9 @@ export function watch(request: {
         ),
     },
   )
-  const compact = watchCompact(table, places, abroad, now)
+  const compact = watchCompact(table, places, abroad, now, (id) =>
+    cardColor(c, id),
+  )
   return {
     ...table,
     ...places,

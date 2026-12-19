@@ -254,5 +254,12 @@
       "rule": "2x SoFi Member Rewards on everything",
       "confidence": "This is a sure answer."
     }
-  ]
+  ],
+  "cards": {
+    "amex-blue-cash-preferred": "#1d3f7a",
+    "chase-sapphire-preferred": "#1f4f9c",
+    "chase-freedom-flex": "#22314f",
+    "citi-double-cash": "#6aa7a8",
+    "sofi-unlimited-2": "#2d2f36"
+  }
 }
