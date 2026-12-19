@@ -416,6 +416,37 @@ await settle()
 steps += [pairing.current == nil ? "forgotten" : "paired", "\\(watch.contexts.count)", "\\(receiver.status)"]
 line("offline", steps)
 
+func handed() -> String {
+    watch.outstandingUserInfoTransfers.compactMap { WatchNudgeUsed.decode($0.userInfo)?.delivery }.joined(separator: ",")
+}
+func owed() -> String { (try? NudgeHandoffs.shared()!.owed(now: .now))?.joined(separator: ",") ?? "unreadable" }
+func finish(_ error: Error?) {
+    guard let i = watch.outstandingUserInfoTransfers.firstIndex(where: { WatchNudgeUsed.decode($0.userInfo) != nil }) else { return }
+    receiver.session(watch, didFinish: watch.outstandingUserInfoTransfers.remove(at: i), error: error)
+}
+watch.activationState = .notActivated
+receiver.handOff("d-1")
+steps = [handed(), owed()]
+watch.activationState = .activated
+receiver.session(watch, activationDidCompleteWith: .activated, error: nil)
+await settle()
+receiver.refresh()
+await settle()
+steps += [handed(), owed()]
+finish(NSError(domain: "WCErrorDomain", code: 7014))
+steps += [handed(), owed()]
+receiver.refresh()
+await settle()
+steps += [handed(), owed()]
+finish(nil)
+steps += [handed(), owed()]
+let kept = await Task.detached { () -> Bool in
+    sender.session(phone, didReceiveUserInfo: WatchNudgeUsed(delivery: "d-1").userInfo!)
+    return nudgeUses.contains("d-1")
+}.value
+steps += ["\\(kept)"]
+line("handoff", steps)
+
 let nine = try JSONDecoder().decode(WatchTables.self, from: Data(contentsOf: root.appending(path: "nine.json")))
 let days = DateFormatter()
 days.calendar = Calendar(identifier: .gregorian)
@@ -520,6 +551,10 @@ test.skipIf(!swiftc)(
         // that arrives first ends both, so nothing is sent without another
         // Show picks.
         'offline|forgotten|0|ask|paired|1|syncing',
+        // A nudge's I used it handed to the phone stays on the Watch until a
+        // transfer of it finishes, never queued twice; the phone keeps it
+        // before its delegate returns, off the main thread too.
+        'handoff||d-1|d-1|d-1||d-1|d-1|d-1|||true',
         // A wake for WatchConnectivity lasts until what the session had is
         // written, the complication reloaded and the app shown it, however
         // long that takes after the session has handed it over.

@@ -21,6 +21,7 @@ final class WatchSender: NSObject, WCSessionDelegate {
         }
         NotificationCenter.default.addObserver(forName: UIApplication.protectedDataDidBecomeAvailableNotification, object: nil, queue: .main) { _ in
             Task { @MainActor in
+                StoreNudges.shared.retryHeld()
                 AppModel.shared.bookWatch()
                 AppModel.shared.prepareWatchIfWanted()
                 let sender = WatchSender.shared
@@ -233,9 +234,10 @@ final class WatchSender: NSObject, WCSessionDelegate {
     // sends it again. Nothing is booked here.
     nonisolated func session(_ session: WCSession, didReceiveUserInfo userInfo: [String: Any]) {
         // A nudge's I used it the Watch couldn't open an amount for: kept by
-        // the delivery the phone issued, whichever Watch sent it.
+        // the delivery the phone issued, whichever Watch sent it, before
+        // this returns, as the wake ends with it.
         if let used = WatchNudgeUsed.decode(userInfo) {
-            Task { @MainActor in StoreNudges.shared.used(used.delivery, place: nil, opens: false) }
+            Self.waitOnMain { StoreNudges.shared.used(used.delivery, place: nil, opens: false) }
             return
         }
         guard let inbox = WatchInbox.shared() else { return }
@@ -257,6 +259,21 @@ final class WatchSender: NSObject, WCSessionDelegate {
         }
         if let message = receipt?.userInfo { session.transferUserInfo(message) }
         if receipt?.state == .pending { Task { @MainActor in AppModel.shared.bookWatch() } }
+    }
+
+    // Runs `work` on the main actor and returns once it has: WCSession calls
+    // its delegate off the main thread, and the wake lasts until it returns.
+    nonisolated private static func waitOnMain(_ work: @escaping @MainActor @Sendable () -> Void) {
+        if Thread.isMainThread {
+            MainActor.assumeIsolated { work() }
+            return
+        }
+        let done = DispatchSemaphore(value: 0)
+        Task { @MainActor in
+            work()
+            done.signal()
+        }
+        _ = done.wait(timeout: .now() + 10)
     }
 
     // Outcomes the active Watch is owed, after booking or review.

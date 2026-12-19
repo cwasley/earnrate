@@ -171,6 +171,8 @@ nonisolated struct NudgeWatchRows: Decodable {
     private(set) var looked: Date?
     // Nudges posted with I used it, as their file last read.
     private(set) var deliveries: [NudgeDelivery]
+    // I used it with no amount that couldn't be saved yet (`used`).
+    @ObservationIgnored private var held: [String] = []
     // The state file isn't observed: bumped when its nudges change, so the
     // setting's rows show a store's nudge once it's worked out.
     private var nudgesWorkedOut = 0
@@ -1429,9 +1431,13 @@ nonisolated struct NudgeWatchRows: Decodable {
     // (`opened`). Taken once; a tap after that, or one this phone can't
     // keep, opens the store's answer as the body does.
     func used(_ id: String, place: String?, opens: Bool) {
-        let taken = changeDeliveries { NudgeDeliveries.take(&$0, id, how: NudgeDelivery.queued, now: .now) != nil } == true
+        let change = changeDeliveries { NudgeDeliveries.take(&$0, id, how: NudgeDelivery.queued, now: .now) != nil }
+        let taken = change == true
         guard opens else {
             if taken { AppModel.shared.useWaits() }
+            // Unsaved (the file unreadable before the first unlock): held,
+            // and tried again at the unlock and the next foreground.
+            if change == nil, !held.contains(id) { held.append(id) }
             return
         }
         if taken {
@@ -1439,6 +1445,12 @@ nonisolated struct NudgeWatchRows: Decodable {
         } else if let place {
             AppModel.shared.go(.watched(place))
         }
+    }
+
+    func retryHeld() {
+        let waiting = held
+        held = []
+        for id in waiting { used(id, place: nil, opens: false) }
     }
 
     // The record sheet is opening for it: false when it's no longer waiting

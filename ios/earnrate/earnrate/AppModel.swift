@@ -3103,6 +3103,7 @@ struct BillRequest: Equatable {
     }
 
     func showWaitingUse() {
+        StoreNudges.shared.retryHeld()
         guard UserDefaults.standard.bool(forKey: Self.useWaitsKey) else { return }
         UserDefaults.standard.removeObject(forKey: Self.useWaitsKey)
         StoreNudges.shared.reloadDeliveries()

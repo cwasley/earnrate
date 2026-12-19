@@ -212,6 +212,20 @@ filed.append(count(file.read()))
 try! Data("{".utf8).write(to: file.url)
 filed.append(count(file.read()))
 line(filed)
+
+// The Watch keeps a hand-off until it's delivered, a week at most, out of
+// backups, each once; a later app's file is left as it is.
+let hand = NudgeHandoffs(file: URL(fileURLWithPath: CommandLine.arguments[2]).appending(path: "handoffs.json"))
+try! hand.add("h-1", now: now.addingTimeInterval(-8 * day))
+try! hand.add("h-2", now: now)
+try! hand.add("h-2", now: now)
+var handoff = [try! hand.owed(now: now).joined(separator: ",")]
+handoff.append("\\((try? hand.file.resourceValues(forKeys: [.isExcludedFromBackupKey]))?.isExcludedFromBackup ?? false)")
+try! hand.remove("h-2")
+handoff.append(try! hand.owed(now: now).joined(separator: ","))
+try! Data(#"{"format":2,"entries":[]}"#.utf8).write(to: hand.file)
+handoff.append((try? hand.owed(now: now)) == nil ? "newer-left" : "read")
+line(handoff)
 `
 
 describe.skipIf(!swiftc)('a store nudge’s I used it', () => {
@@ -232,6 +246,7 @@ describe.skipIf(!swiftc)('a store nudge’s I used it', () => {
           path.join(SWIFT, 'WatchShared/NudgeUse.swift'),
           path.join(SWIFT, 'Watch/WatchScreen.swift'),
           path.join(SWIFT, 'Watch/NudgeUseRoute.swift'),
+          path.join(SWIFT, 'Watch/NudgeHandoffs.swift'),
           path.join(SWIFT, 'earnrate/NudgeDeliveries.swift'),
           path.join(dir, 'main.swift'),
         ],
@@ -284,6 +299,7 @@ describe.skipIf(!swiftc)('a store nudge’s I used it', () => {
         'true|false|true',
         'd-1|true|nil',
         '0|true|f-1|true|nil|0',
+        'h-2|true||newer-left',
       ])
     } finally {
       await rm(dir, { recursive: true, force: true })
@@ -366,7 +382,7 @@ describe('the notification’s actions', () => {
       'nonisolated func session(_ session: WCSession, didReceiveUserInfo',
     )
     expect(received).toMatch(
-      /^[^]*?if let used = WatchNudgeUsed\.decode\(userInfo\) \{\s*Task \{ @MainActor in StoreNudges\.shared\.used\(used\.delivery, place: nil, opens: false\) \}\s*return\s*\}\s*guard let inbox = WatchInbox\.shared\(\)/,
+      /^[^]*?if let used = WatchNudgeUsed\.decode\(userInfo\) \{\s*Self\.waitOnMain \{ StoreNudges\.shared\.used\(used\.delivery, place: nil, opens: false\) \}\s*return\s*\}\s*guard let inbox = WatchInbox\.shared\(\)/,
     )
     expect(body(sender, 'func nudgeUse() -> String')).toMatch(
       /guard let session, session\.activationState == \.activated else \{ return NudgeUse\.open \}/,
@@ -379,7 +395,14 @@ describe('the notification’s actions', () => {
       'func used(_ id: String, place: String?, opens: Bool)',
     )
     expect(used).toMatch(
-      /guard opens else \{\s*if taken \{ AppModel\.shared\.useWaits\(\) \}\s*return\s*\}/,
+      /guard opens else \{\s*if taken \{ AppModel\.shared\.useWaits\(\) \}[\s\S]*?if change == nil, !held\.contains\(id\) \{ held\.append\(id\) \}\s*return\s*\}/,
+    )
+    // Held hand-offs go again at the first unlock and each foreground.
+    expect(body(source('earnrate/AppModel.swift'), 'func showWaitingUse()')).toMatch(
+      /^func showWaitingUse\(\) \{\s*StoreNudges\.shared\.retryHeld\(\)/,
+    )
+    expect(source('earnrate/WatchSender.swift')).toMatch(
+      /protectedDataDidBecomeAvailableNotification[\s\S]{0,200}StoreNudges\.shared\.retryHeld\(\)/,
     )
     const model = source('earnrate/AppModel.swift')
     expect(body(model, 'func showWaitingUse()')).toMatch(
