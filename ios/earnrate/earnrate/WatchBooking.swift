@@ -20,7 +20,7 @@ import Foundation
     static let retry: TimeInterval = 7 * 24 * 60 * 60
 
     // Debug builds book only with `-EarnrateWatchBooking YES`; other builds
-    // book where previews are on (TestFlight), never from the App Store.
+    // book only when archived as a preview, never from the App Store.
     #if DEBUG
     static var enabled: Bool { UserDefaults.standard.bool(forKey: "EarnrateWatchBooking") }
     #else

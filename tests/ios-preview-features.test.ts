@@ -14,28 +14,12 @@ const source = (file: string) => readFileSync(path.join(SWIFT, file), 'utf8')
 
 const GATE = `import Foundation
 
-let defaults = UserDefaults(suiteName: "earnrate-preview-\\(ProcessInfo.processInfo.processIdentifier)")!
-defaults.removePersistentDomain(forName: "earnrate-preview-\\(ProcessInfo.processInfo.processIdentifier)")
-func line(_ parts: [Any]) { print(parts.map { "\\($0)" }.joined(separator: "|")) }
-
-let sources: [PreviewFeatures.Source?] = [nil, .production, .sandbox, .xcode]
-line(sources.map { PreviewFeatures.on(debug: false, source: $0) })
-line(sources.map { PreviewFeatures.on(debug: true, source: $0) })
-line([PreviewFeatures.source(.production)!.rawValue, PreviewFeatures.source(.sandbox)!.rawValue,
-      PreviewFeatures.source(.xcode)!.rawValue])
-
-var saved: [String] = []
-saved.append(PreviewFeatures.saved(defaults, build: "80")?.rawValue ?? "none")
-PreviewFeatures.save(.sandbox, defaults, build: "80")
-saved.append(PreviewFeatures.saved(defaults, build: "80")?.rawValue ?? "none")
-saved.append(PreviewFeatures.saved(defaults, build: "81")?.rawValue ?? "none")
-PreviewFeatures.save(.production, defaults, build: "80")
-saved.append(PreviewFeatures.saved(defaults, build: "80")?.rawValue ?? "none")
-defaults.set("80 testflight", forKey: PreviewFeatures.key)
-saved.append(PreviewFeatures.saved(defaults, build: "80")?.rawValue ?? "none")
-defaults.set("garbage", forKey: PreviewFeatures.key)
-saved.append(PreviewFeatures.saved(defaults, build: "80")?.rawValue ?? "none")
-line(saved)
+let name = "earnrate-preview-\\(ProcessInfo.processInfo.processIdentifier)"
+let defaults = UserDefaults(suiteName: name)!
+defaults.set("80 sandbox", forKey: PreviewFeatures.retiredKey)
+PreviewFeatures.forgetRetired(defaults)
+print("\\(PreviewFeatures.on)|\\(defaults.object(forKey: PreviewFeatures.retiredKey) == nil)")
+defaults.removePersistentDomain(forName: name)
 `
 
 const WATCH = `import Foundation
@@ -64,32 +48,34 @@ line([WatchRecording.enabled(nil, launched: false), WatchRecording.enabled(nil, 
 `
 
 describe.skipIf(!swiftc)('the preview gate', () => {
-  test('is on in Debug builds and TestFlight installs, off from the App Store or when unknown, saved per build', async () => {
+  test('is fixed when the app is built: on in Debug and preview archives, off in a plain Release', async () => {
     const dir = await mkdtemp(path.join(tmpdir(), 'earnrate-preview-'))
     try {
       await writeFile(path.join(dir, 'main.swift'), GATE)
-      await run(
-        'xcrun',
-        [
-          'swiftc',
-          '-swift-version',
-          '5',
-          '-o',
-          path.join(dir, 'gate'),
-          path.join(SWIFT, 'earnrate/PreviewFeatures.swift'),
-          path.join(dir, 'main.swift'),
-        ],
-        { timeout: 180_000 },
-      )
-      const lines = (await run(path.join(dir, 'gate'))).stdout
-        .trim()
-        .split('\n')
-      expect(lines).toEqual([
-        'false|false|true|true',
-        'true|true|true|true',
-        'production|sandbox|xcode',
-        'none|sandbox|none|production|none|none',
-      ])
+      const built = async (name: string, conditions: string[]) => {
+        await run(
+          'xcrun',
+          [
+            'swiftc',
+            '-swift-version',
+            '5',
+            ...conditions.flatMap((condition) => ['-D', condition]),
+            '-o',
+            path.join(dir, name),
+            path.join(SWIFT, 'earnrate/PreviewFeatures.swift'),
+            path.join(dir, 'main.swift'),
+          ],
+          { timeout: 180_000 },
+        )
+        return (await run(path.join(dir, name))).stdout.trim()
+      }
+      expect(
+        await Promise.all([
+          built('release', []),
+          built('debug', ['DEBUG']),
+          built('preview', ['EARNRATE_PREVIEW']),
+        ]),
+      ).toEqual(['false|true', 'true|true', 'true|true'])
     } finally {
       await rm(dir, { recursive: true, force: true })
     }
@@ -151,9 +137,18 @@ describe('what the preview gate turns on', () => {
     )
   })
 
-  test('is asked at launch without holding it up, and the Watch hears a change', () => {
-    expect(source('earnrate/EarnrateApp.swift')).toContain(
-      '.task { if await PreviewFeatures.resolve() { model.updateWatch() } }',
+  test('reads nothing at run time: no StoreKit, no saved answer, never in the Release configuration', () => {
+    const gate = source('earnrate/PreviewFeatures.swift')
+    expect(gate).not.toMatch(/StoreKit|AppTransaction|UserDefaults\.standard\.(set|string|bool)/)
+    expect(gate).toMatch(
+      /#if DEBUG \|\| EARNRATE_PREVIEW\s*static let on = true\s*#else\s*static let on = false\s*#endif/,
+    )
+    expect(source('earnrate/EarnrateApp.swift')).not.toContain('PreviewFeatures')
+    expect(source('earnrate/Reminders.swift')).toMatch(
+      /didFinishLaunchingWithOptions[^\n]*\{\n[^}]*PreviewFeatures\.forgetRetired\(\)/,
+    )
+    expect(source('earnrate.xcodeproj/project.xcproj')).not.toContain(
+      'EARNRATE_PREVIEW',
     )
     const model = source('earnrate/AppModel.swift')
     expect(
