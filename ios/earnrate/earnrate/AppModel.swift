@@ -481,6 +481,15 @@ struct BillRequest: Equatable {
                 }
                 return
             }
+            if UserDefaults.standard.bool(forKey: "EarnrateWatchReceiptChecks") {
+                do {
+                    try await WatchReceiptChecks.run(engine)
+                    print("WatchReceiptChecks passed")
+                } catch {
+                    preconditionFailure("WatchReceiptChecks failed: \(error)")
+                }
+                return
+            }
             if UserDefaults.standard.bool(forKey: "EarnrateDayOneChecks") {
                 do {
                     try await DayOneStoreChecks.run(engine)

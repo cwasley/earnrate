@@ -30,3 +30,15 @@ describe('the phone sends the Watch only picks from the wallet it read', () => {
     expect(send).not.toContain('(try? wallet.read()) == saved')
   })
 })
+
+test('-EarnrateWatchReceiptChecks runs the inbox checks beside the partner checks', async () => {
+  const app = await source('earnrate/AppModel.swift')
+  expect(app).toMatch(
+    /if UserDefaults\.standard\.bool\(forKey: "EarnratePartnerChecks"\) \{[\s\S]+?return\s*\}\s*if UserDefaults\.standard\.bool\(forKey: "EarnrateWatchReceiptChecks"\) \{\s*do \{\s*try await WatchReceiptChecks\.run\(engine\)/,
+  )
+  const checks = app.slice(
+    app.lastIndexOf('#if DEBUG', app.indexOf('WatchReceiptChecks.run')),
+    app.indexOf('WatchReceiptChecks.run'),
+  )
+  expect(checks).not.toContain('#endif')
+})
