@@ -171,8 +171,12 @@ struct RecordSheet: View {
     let abroad: Bool
     let payment: String?
     var whole = false
+    // When it was paid, for a nudge's I used it; now when nil.
+    var paid: Date?
     // Whether a purchase stays recorded (Undo takes it back out).
     var kept: (Bool) -> Void = { _ in }
+    // Undo, beside `kept(false)`, which a purchase held for a match also gets.
+    var undone: () -> Void = {}
 
     @State private var text = ""
     @State private var purchaseID = UUID()
@@ -226,7 +230,7 @@ struct RecordSheet: View {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(target.name)
                                 .font(.body.weight(.semibold))
-                            Text(store)
+                            Text(storeLine)
                                 .font(.subheadline)
                                 .foregroundStyle(Color.inkSecondary)
                         }
@@ -334,11 +338,18 @@ struct RecordSheet: View {
         }
     }
 
+    // The day it's recorded for, beside the store, when that isn't today:
+    // what it counts toward then (`short`) is worked out for that day.
+    private var storeLine: String {
+        guard let paid, !Calendar.current.isDateInToday(paid) else { return store }
+        return "\(store) · \(paid.formatted(.dateTime.month(.abbreviated).day()))"
+    }
+
     private func record() async {
         guard let amount, !working else { return }
         working = true
         defer { working = false }
-        let date = purchaseDate ?? .now
+        let date = purchaseDate ?? paid ?? .now
         purchaseDate = date
         do {
             let result = try await model.record(target.cardId, id: purchaseID, date: date, query: query, store: store,
@@ -372,6 +383,7 @@ struct RecordSheet: View {
             undoneHere = true
             failure = nil
             kept(false)
+            undone()
         } catch SpendFailure.conflict {
             failure = "Your wallet changed. This purchase can't be undone."
         } catch {

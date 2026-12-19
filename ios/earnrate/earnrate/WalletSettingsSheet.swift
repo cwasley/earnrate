@@ -239,10 +239,24 @@ struct WalletSettingsSheet: View {
                 }
                 await StoreNudges.shared.refreshAccess()
             }
-            // Again on the way back from Watch purchases.
+            // Again on the way back from Watch purchases: its review and the
+            // nudges' I used it waiting there.
             .task(id: path) {
                 guard WatchBooking.shown, path.isEmpty, let waiting = try? await model.watchReview() else { return }
-                watchWaiting = waiting.count
+                StoreNudges.shared.reloadDeliveries()
+                watchWaiting = waiting.count + NudgeDeliveries.waiting(StoreNudges.shared.deliveries).count
+            }
+            // Watch purchases, when a nudge's I used it waits there.
+            .task {
+                guard model.openWatchPurchases else { return }
+                model.openWatchPurchases = false
+                guard WatchBooking.shown else { return }
+                detent = .large
+                while settings == nil && failure == nil {
+                    try? await Task.sleep(for: .milliseconds(300))
+                    if Task.isCancelled { return }
+                }
+                path = [.watchPurchases]
             }
             // Back from the Settings app with the sheet still open.
             .onChange(of: scenePhase) { _, phase in

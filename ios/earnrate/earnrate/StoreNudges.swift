@@ -97,6 +97,7 @@ nonisolated struct NudgeState: Codable {
     var lookedAt: [Double]? // …and where, as latitude and longitude
     var autoNudges: [String: [Arrival?]]? // by place, one for each of the targets' periods
     var mutedNearby: [WatchedPlace]? // automatic places muted, kept out of later looks
+    var useLabel: String? // the notification's I used it, in the engine's words
 }
 
 // What the engine worked out for automatic nudges: the part Swift reads.
@@ -168,6 +169,10 @@ nonisolated struct NudgeWatchRows: Decodable {
     private(set) var targets: NudgeTargets?
     private(set) var mutedNearby: [WatchedPlace]
     private(set) var looked: Date?
+    // Nudges posted with I used it, as their file last read.
+    private(set) var deliveries: [NudgeDelivery]
+    // I used it with no amount that couldn't be saved yet (`used`).
+    @ObservationIgnored private var held: [String] = []
     // The state file isn't observed: bumped when its nudges change, so the
     // setting's rows show a store's nudge once it's worked out.
     private var nudgesWorkedOut = 0
@@ -275,6 +280,7 @@ nonisolated struct NudgeWatchRows: Decodable {
         targets = NudgeTargets.read(state.targets)
         mutedNearby = state.mutedNearby ?? []
         looked = state.looked
+        deliveries = NudgeDeliveryFile.shared.read() ?? []
         on = preference.on
         delivery = preference.delivery
         mode = Mode(rawValue: UserDefaults.standard.string(forKey: Self.modeKey) ?? "") ?? .auto
@@ -572,10 +578,11 @@ nonisolated struct NudgeWatchRows: Decodable {
         save()
     }
 
-    // The notification's action, in the engine's words.
+    // The notification's actions, in the engine's words.
     func useText(_ text: NudgeText) {
-        guard state.mute != text.mute else { return }
+        guard state.mute != text.mute || state.useLabel != text.used else { return }
         state.mute = text.mute
+        state.useLabel = text.used
         save()
         registerCategory()
     }
@@ -1288,8 +1295,10 @@ nonisolated struct NudgeWatchRows: Decodable {
         // the same turn: both logs are saved only once it's posted.
         let still: @MainActor () -> Bool = { self.places.contains { $0.id == id && !$0.muted } && self.epoch == begun && self.on && self.delivery == .notification }
         guard still() else { return }
+        let identity = NudgeDeliveries.identity(stop)
         _ = await Notices.ask(.nudge, still: still, submit: {
-            guard await self.post(title: title, body: body, for: id, after: delay) else { return false }
+            let use = identity.flatMap { self.issue(for: id, merchantId: $0.merchantId, cardId: $0.cardId, on: day) }
+            guard await self.post(title: title, body: body, for: id, after: delay, use: use) else { return false }
             keepLog()
             return true
         })
@@ -1327,26 +1336,138 @@ nonisolated struct NudgeWatchRows: Decodable {
         return nudges[i]
     }
 
-    // A plain banner: no sound, not Time Sensitive.
-    private func post(title: String, body: String, for place: String, after delay: TimeInterval?) async -> Bool {
+    // A plain banner: no sound, not Time Sensitive. With `use`, I used it
+    // beside Mute here, in the category the Watch's state calls for.
+    private func post(title: String, body: String, for place: String, after delay: TimeInterval?,
+                      use: NudgeDelivery? = nil) async -> Bool {
         let content = UNMutableNotificationContent()
         content.title = title
         content.body = body
         content.sound = nil
         content.interruptionLevel = .active
-        content.categoryIdentifier = Self.category
+        content.categoryIdentifier = use == nil ? Self.category : WatchSender.shared.nudgeUse()
         content.threadIdentifier = Self.category
-        content.userInfo = ["nudge": place]
+        var info: [String: Any] = ["nudge": place]
+        if let use {
+            info[NudgeUse.deliveryKey] = use.id
+            info[NudgeUse.cardKey] = use.cardId
+            info[NudgeUse.storeKey] = use.merchantId
+        }
+        content.userInfo = info
         let trigger = delay.map { UNTimeIntervalNotificationTrigger(timeInterval: $0, repeats: false) }
         let request = UNNotificationRequest(identifier: "nudge.\(place)", content: content, trigger: trigger)
         return (try? await UNUserNotificationCenter.current().add(request)) != nil
     }
 
+    // I used it comes first, so a Watch's Double Tap takes it, never Mute
+    // here. Only with Watch booking on (Debug), as nothing else offers it.
     private func registerCategory() {
         guard let mute = state.mute else { return }
         let action = UNNotificationAction(identifier: Self.muteAction, title: mute, options: [])
-        let category = UNNotificationCategory(identifier: Self.category, actions: [action], intentIdentifiers: [])
-        UNUserNotificationCenter.current().setNotificationCategories([category])
+        var categories = [UNNotificationCategory(identifier: Self.category, actions: [action], intentIdentifiers: [])]
+        if Self.offersUse, let used = state.useLabel {
+            let open = UNNotificationAction(identifier: NudgeUse.action, title: used, options: [.foreground])
+            let queue = UNNotificationAction(identifier: NudgeUse.action, title: used, options: [])
+            categories.append(UNNotificationCategory(identifier: NudgeUse.open, actions: [open, action], intentIdentifiers: []))
+            categories.append(UNNotificationCategory(identifier: NudgeUse.queue, actions: [queue, action], intentIdentifiers: []))
+        }
+        UNUserNotificationCenter.current().setNotificationCategories(Set(categories))
+    }
+
+    static var offersUse: Bool { WatchBooking.shown }
+
+    // MARK: I used it
+
+    // A delivery for a nudge about to be posted: kept before it's posted,
+    // or none, and the nudge goes with Mute here alone.
+    private func issue(for place: String, merchantId: String, cardId: String, on day: String) -> NudgeDelivery? {
+        guard Self.offersUse, state.useLabel != nil, let found = places.first(where: { $0.id == place }) else { return nil }
+        let delivery = NudgeDelivery(id: UUID().uuidString, place: place, query: found.query, kind: found.kind,
+                                     merchantId: merchantId, cardId: cardId, day: day, at: .now)
+        let kept = changeDeliveries { list in
+            list = NudgeDeliveries.tidy(list + [delivery], now: .now)
+            return true
+        }
+        return kept == true ? delivery : nil
+    }
+
+    // Read, changed and written in one go: nil when the file can't be read
+    // or written, false when `change` changed nothing (nothing is written).
+    private func changeDeliveries(_ change: (inout [NudgeDelivery]) -> Bool) -> Bool? {
+        let file = NudgeDeliveryFile.shared
+        guard var list = file.read() else { return nil }
+        guard change(&list) else {
+            deliveries = list
+            return false
+        }
+        guard file.write(list) else { return nil }
+        deliveries = list
+        return true
+    }
+
+    // Again from the file, as a Watch booking may have changed it.
+    func reloadDeliveries() {
+        if let list = NudgeDeliveryFile.shared.read() { deliveries = list }
+    }
+
+    func delivery(_ id: String) -> NudgeDelivery? {
+        reloadDeliveries()
+        return deliveries.first { $0.id == id }
+    }
+
+    // The store and card a Watch purchase with this delivery may book.
+    func bookable(_ id: String, event: String) -> [String: String]? {
+        NudgeDeliveryFile.shared.read().flatMap { NudgeDeliveries.bookable($0, id, event: event) }
+    }
+
+    // Taken by a Watch purchase once checked: nil when it couldn't be
+    // saved, false when it went another way first.
+    func watchTook(_ id: String, event: String) -> Bool? {
+        changeDeliveries { NudgeDeliveries.watched(&$0, id, event: event, now: .now) }
+    }
+
+    // I used it on the phone or from a Watch: `opens` when it was tapped
+    // on this phone with the app opening, which opens the record sheet;
+    // either way it waits in Watch purchases until a sheet opens for it
+    // (`opened`). Taken once; a tap after that, or one this phone can't
+    // keep, opens the store's answer as the body does.
+    func used(_ id: String, place: String?, opens: Bool) {
+        let change = changeDeliveries { NudgeDeliveries.take(&$0, id, how: NudgeDelivery.queued, now: .now) != nil }
+        let taken = change == true
+        guard opens else {
+            if taken { AppModel.shared.useWaits() }
+            // Unsaved (the file unreadable before the first unlock): held,
+            // and tried again at the unlock and the next foreground.
+            if change == nil, !held.contains(id) { held.append(id) }
+            return
+        }
+        if taken {
+            AppModel.shared.go(.used(id))
+        } else if let place {
+            AppModel.shared.go(.watched(place))
+        }
+    }
+
+    func retryHeld() {
+        let waiting = held
+        held = []
+        for id in waiting { used(id, place: nil, opens: false) }
+    }
+
+    // The record sheet is opening for it: false when it's no longer waiting
+    // or this can't be saved, and the sheet stays shut.
+    func opened(_ id: String) -> Bool {
+        changeDeliveries { NudgeDeliveries.opened(&$0, id) } == true
+    }
+
+    // Recorded from its sheet, or discarded from Watch purchases.
+    func settle(_ id: String) {
+        _ = changeDeliveries { NudgeDeliveries.settle(&$0, id) }
+    }
+
+    // Undone from its sheet: it waits in Watch purchases again.
+    func requeue(_ id: String) {
+        _ = changeDeliveries { NudgeDeliveries.requeue(&$0, id) }
     }
 
     #if DEBUG

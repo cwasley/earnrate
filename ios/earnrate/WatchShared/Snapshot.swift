@@ -206,6 +206,8 @@ nonisolated struct WatchRow: Codable, Equatable {
     // A kind of place's Apple Maps kinds of place (MKPointOfInterestCategory
     // raw values), for the Smart Stack; nil on every other row.
     var poi: [String]? = nil
+    // Here's store by earnrate's id, as its token names it; nil elsewhere.
+    var store: String? = nil
 
     // What a purchase from this row sends back: its token, and the token's
     // generation as the purchase's `generation`, never the snapshot's.

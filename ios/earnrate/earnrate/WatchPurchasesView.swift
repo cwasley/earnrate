@@ -32,15 +32,19 @@ struct WatchPurchasesView: View {
     var body: some View {
         let log = ApplePayLog.shared
         let recent = recorded(log)
+        let used = NudgeDeliveries.waiting(StoreNudges.shared.deliveries)
         ScrollViewReader { proxy in
             List {
                 Section {
                     if loaded && unread {
                         Label("Couldn't load Watch purchases", systemImage: "exclamationmark.circle")
                             .foregroundStyle(Color.inkSecondary)
-                    } else if loaded && queue.isEmpty {
+                    } else if loaded && queue.isEmpty && used.isEmpty {
                         Label("Nothing to review", systemImage: "checkmark.circle")
                             .foregroundStyle(Color.inkSecondary)
+                    }
+                    ForEach(used) { delivery in
+                        usedRow(delivery)
                     }
                     ForEach(queue) { item in
                         row(item)
@@ -86,8 +90,8 @@ struct WatchPurchasesView: View {
         .navigationBarTitleDisplayMode(.inline)
         .task(id: attempt) { await load() }
         .onChange(of: log.entries) { attempt += 1 }
-        .task(id: (queue.compactMap(\.cardId) + recent.compactMap(\.cardId)).sorted()) {
-            let ids = Set(queue.compactMap(\.cardId) + recent.compactMap(\.cardId))
+        .task(id: (queue.compactMap(\.cardId) + recent.compactMap(\.cardId) + used.map(\.cardId)).sorted()) {
+            let ids = Set(queue.compactMap(\.cardId) + recent.compactMap(\.cardId) + used.map(\.cardId))
             guard !ids.isEmpty else { return }
             named = (try? await model.cardNames(Array(ids))) ?? named
         }
@@ -225,6 +229,37 @@ struct WatchPurchasesView: View {
         .frame(minHeight: 44)
     }
 
+    // A nudge's I used it that reached the phone without an amount: Enter
+    // amount opens the store's record sheet for the card the nudge named.
+    private func usedRow(_ delivery: NudgeDelivery) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(delivery.query).font(.body.weight(.semibold))
+                Text([cardName(delivery.cardId),
+                      (delivery.usedAt ?? delivery.at).formatted(.dateTime.month(.abbreviated).day().hour().minute())]
+                    .filter { !$0.isEmpty }.joined(separator: " · "))
+                    .font(.subheadline)
+                    .foregroundStyle(Color.inkSecondary)
+            }
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 16) { usedActions(delivery) }
+                    .fixedSize(horizontal: true, vertical: false)
+                VStack(alignment: .leading, spacing: 8) { usedActions(delivery) }
+            }
+            .font(.subheadline)
+            .buttonStyle(.borderless)
+        }
+        .padding(.vertical, 4)
+    }
+
+    @ViewBuilder private func usedActions(_ delivery: NudgeDelivery) -> some View {
+        Button("Enter amount") { model.go(.used(delivery.id)) }
+            .buttonStyle(AccentButtonStyle())
+            .frame(minHeight: 44)
+        Button("Discard") { StoreNudges.shared.settle(delivery.id) }
+            .frame(minHeight: 44)
+    }
+
     private func recordedRow(_ entry: PurchaseEntry) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             let store = Text(entry.store).font(.body.weight(.semibold))
@@ -322,6 +357,7 @@ struct WatchPurchasesView: View {
         }
         #endif
         paired = WatchSender.shared.pairing() != nil
+        StoreNudges.shared.reloadDeliveries()
         // Expires what's waited too long and marks a disconnected Watch's first.
         WatchSender.shared.sendOwed()
         do {

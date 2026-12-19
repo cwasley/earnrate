@@ -168,6 +168,8 @@ struct BillRequest: Equatable {
         case web(URL) // an earnrate.dev link (Universal Links)
         case newsCard(String, URL) // an announcement's card, or its page on the site when the phone's data hasn't the card
         case watched(String) // a store nudge, by its place's id
+        case used(String) // a store nudge's I used it, by its delivery: the record sheet
+        case watchPurchases // Settings, at Watch purchases
         case purchases // the Apple Pay purchases logged
         case changes // What changed on the saved cards
         case todo // several reminders at once: My wallet's to-do
@@ -261,6 +263,8 @@ struct BillRequest: Equatable {
     // it starts to.
     var addCardsOnScreen = false
     var showingSettings = false
+    // Settings opens at Watch purchases (`go(.watchPurchases)`).
+    var openWatchPurchases = false
     // A sent cheat sheet or moved cards, shown before anything is added.
     var incoming: IncomingLink?
     // An earnrate.dev link the app has no screen for, shown as the page.
@@ -3073,7 +3077,38 @@ struct BillRequest: Equatable {
         case .watched(let id):
             guard let place = StoreNudges.shared.places.first(where: { $0.id == id }) else { return }
             openPlace(place)
+        case .used(let id):
+            openUsed(id)
+        case .watchPurchases:
+            tab = .wallet
+            setWalletPath([])
+            let tap = routes
+            Task {
+                await afterSheetsClose()
+                guard routes == tap else { return }
+                openWatchPurchases = true
+                showingSettings = true
+            }
         }
+    }
+
+    private static let useWaitsKey = "nudgeUseWaits"
+
+    // A nudge's I used it that waits on the phone with no amount (a tap
+    // that ran in the background, or a Watch's hand-off): Watch purchases
+    // opens once, now with the app in front, else at its next foreground.
+    func useWaits() {
+        UserDefaults.standard.set(true, forKey: Self.useWaitsKey)
+        if UIApplication.shared.applicationState == .active { showWaitingUse() }
+    }
+
+    func showWaitingUse() {
+        StoreNudges.shared.retryHeld()
+        guard UserDefaults.standard.bool(forKey: Self.useWaitsKey) else { return }
+        UserDefaults.standard.removeObject(forKey: Self.useWaitsKey)
+        StoreNudges.shared.reloadDeliveries()
+        guard WatchBooking.shown, !NudgeDeliveries.waiting(StoreNudges.shared.deliveries).isEmpty else { return }
+        go(.watchPurchases)
     }
 
     private func openHere() {
@@ -3087,6 +3122,25 @@ struct BillRequest: Equatable {
     private func openPlace(_ place: WatchedPlace, shown: String? = nil, tap: String? = nil) {
         let picked = place.kind != nil && PlaceKinds.shared.kind(name: place.name, mapID: nil, at: place.location) == place.kind
         let route = Route.place(place.query, kind: place.kind, from: picked ? "picked" : nil, at: Spot(place), shown: shown, tap: tap)
+        if hasCards {
+            tab = .wallet
+            setWalletPath([route])
+        } else {
+            tab = .store
+            storePath = [route]
+        }
+    }
+
+    // The answer for a nudge's store, from the place's own name, with the
+    // record sheet open for the card the nudge named, dated when I used it
+    // was tapped. A place since removed is found by its name alone.
+    private func openUsed(_ id: String) {
+        guard let delivery = StoreNudges.shared.delivery(id) else { return }
+        let place = StoreNudges.shared.places.first { $0.id == delivery.place }
+        let picked = place.map { p in p.kind != nil && PlaceKinds.shared.kind(name: p.name, mapID: nil, at: p.location) == p.kind } ?? false
+        let use = NudgeRecord(delivery: delivery.id, cardId: delivery.cardId, paid: delivery.usedAt ?? delivery.at)
+        let route = Route.place(delivery.query, kind: delivery.kind, from: picked ? "picked" : nil, at: place.map { Spot($0) },
+                                shown: delivery.cardId, tap: UUID().uuidString, use: use)
         if hasCards {
             tab = .wallet
             setWalletPath([route])

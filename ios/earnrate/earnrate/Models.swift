@@ -310,6 +310,7 @@ struct NudgeText: Decodable {
     let muted: String
     let unmute: String
     let mute: String
+    let used: String? // the notification's I used it
     let full: String
     let max: Int
     let denied: Denied

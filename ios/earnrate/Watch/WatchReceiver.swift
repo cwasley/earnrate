@@ -22,6 +22,12 @@ import WidgetKit
     private(set) var nearby = true
     // The purchases entered here, as the outbox has them.
     private(set) var purchases: [PurchaseOutbox.Entry] = []
+    // A nudge's I used it tapped here, until the screen takes it.
+    var used: NudgeUse.Asked?
+    // I used it handed to the phone that its file couldn't keep: sent
+    // from memory once the session is up.
+    @ObservationIgnored private var handing: [String] = []
+    @ObservationIgnored private let handoffs = NudgeHandoffs.shared()
     @ObservationIgnored private let store = SnapshotStore.shared { WatchReceiver.wake(at: $0) }
     @ObservationIgnored private let pairing = WatchPairing.shared()
     @ObservationIgnored private let outbox = PurchaseOutbox.shared()
@@ -75,6 +81,27 @@ import WidgetKit
         reload()
     }
 
+    // A nudge's I used it this Watch can't open an amount for: the phone
+    // keeps it in Watch purchases. Kept here until a transfer of it
+    // finishes (`NudgeHandoffs`), and sent once the session is up.
+    func handOff(_ delivery: String) {
+        if (try? handoffs?.add(delivery, now: .now)) == nil, !handing.contains(delivery) { handing.append(delivery) }
+        handOver()
+    }
+
+    // What the phone hasn't had, on an activated session only, leaving
+    // what's still in the session's queue.
+    private func handOver() {
+        guard let session, session.activationState == .activated else { return }
+        let queued = Set(session.outstandingUserInfoTransfers.compactMap { WatchNudgeUsed.decode($0.userInfo)?.delivery })
+        let kept = (try? handoffs?.owed(now: .now)) ?? []
+        let owed = kept + handing.filter { !kept.contains($0) }
+        handing = []
+        for delivery in owed where !queued.contains(delivery) {
+            if let message = WatchNudgeUsed(delivery: delivery).userInfo { session.transferUserInfo(message) }
+        }
+    }
+
     // The pairing a purchase entered now goes with.
     var paired: String? { pairing?.current }
 
@@ -117,6 +144,7 @@ import WidgetKit
     // missing or out of date.
     func refresh() {
         flush()
+        handOver()
         deliveries.add { [self] in
             try? store?.refreshFace(for: pairing?.current)
             WidgetCenter.shared.reloadAllTimelines()
@@ -228,6 +256,7 @@ import WidgetKit
             await MainActor.run {
                 self.reach()
                 self.show()
+                self.handOver()
                 let waiting = self.askOnActivation
                 self.askOnActivation = nil
                 if let waiting, waiting == self.pairing?.current {
@@ -264,6 +293,12 @@ import WidgetKit
     // Delivered or not, a purchase still without an answer goes again once
     // its minute is up.
     nonisolated func session(_ session: WCSession, didFinish userInfoTransfer: WCSessionUserInfoTransfer, error: Error?) {
+        // A hand-off that failed goes again at the next activation or
+        // refresh.
+        if let used = WatchNudgeUsed.decode(userInfoTransfer.userInfo) {
+            if error == nil { try? handoffs?.remove(used.delivery) }
+            return
+        }
         flush(finished: WatchMessages.event(userInfoTransfer.userInfo))
     }
 }

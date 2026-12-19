@@ -7,6 +7,7 @@ struct WatchApp: App {
     @State private var opened: WatchRoute?
 
     init() {
+        StoreNotification.shared.start()
         WatchReceiver.shared.start()
     }
 
@@ -49,6 +50,10 @@ struct WatchApp: App {
 struct WatchHome: View {
     let receiver: WatchReceiver
     @Binding var opened: WatchRoute?
+    // A nudge's I used it, on its way to Amount.
+    @State private var amount: NudgeUseRoute?
+    // …or handed to the phone.
+    @State private var handed = false
 
     var body: some View {
         Group {
@@ -59,9 +64,31 @@ struct WatchHome: View {
                 WatchMessage(text: "Syncing with iPhone", symbol: "arrow.triangle.2.circlepath") { receiver.ask() }
             case .screen(let screen):
                 WatchScreenView(screen: screen, recheck: receiver.recheck, retry: receiver.ask, nearby: receiver.nearby, opened: $opened,
-                                desk: receiver.desk)
+                                desk: receiver.desk, nudge: $amount, handOff: handOff)
             }
         }
+        .onChange(of: receiver.used, initial: true) { take() }
+        .sheet(isPresented: $handed) {
+            WatchMessage(text: NudgeUseRoute.onPhone, symbol: "iphone")
+        }
+    }
+
+    private func take() {
+        guard let asked = receiver.used else { return }
+        receiver.used = nil
+        let route = NudgeUseRoute.of(asked, screen: receiver.recheck(), recording: WatchRecording.enabled,
+                                     paired: receiver.paired != nil)
+        switch route {
+        case .amount:
+            amount = route
+        case .phone(let delivery):
+            handOff(delivery)
+        }
+    }
+
+    private func handOff(_ delivery: String) {
+        receiver.handOff(delivery)
+        handed = true
     }
 }
 
@@ -126,6 +153,9 @@ struct WatchScreenView: View {
     var nearby = true
     @Binding var opened: WatchRoute?
     var desk = PurchaseDesk()
+    // A nudge's I used it that found its Here row: Amount over it.
+    var nudge: Binding<NudgeUseRoute?> = .constant(nil)
+    var handOff: (String) -> Void = { _ in }
     // Screens to open over the list at first, for fixtures.
     var start: [Route] = []
     @State private var path: [Route] = []
@@ -147,9 +177,9 @@ struct WatchScreenView: View {
                         switch route {
                         case .bonuses:
                             BonusView(bonuses: screen.bonuses)
-                        case .record(let key, _):
+                        case .record(let key, _, let delivery):
                             if screen.shows(route), let record = screen.row(key)?.record {
-                                AmountView(record: record, desk: desk, sent: sent) { pop(route) }
+                                AmountView(record: record, desk: desk, delivery: delivery, sent: sent) { pop(route) }
                             } else {
                                 WatchMessage(text: WatchScreen.Message.openPhone.text, symbol: "iphone")
                             }
@@ -179,7 +209,23 @@ struct WatchScreenView: View {
             }
             .onChange(of: screen) { follow() }
             .onChange(of: opened) { go() }
+            .onChange(of: nudge.wrappedValue, initial: true) { use() }
         }
+    }
+
+    // Amount for the Here row a nudge's I used it found, over Here's answer.
+    // Nothing is sent until Send to iPhone or the estimate is tapped.
+    private func use() {
+        guard case .amount(let key, let token, let delivery) = nudge.wrappedValue else { return }
+        nudge.wrappedValue = nil
+        let record = Route.record(key, token: token, delivery: delivery)
+        let current = recheck() ?? screen
+        guard current.shows(record) else {
+            handOff(delivery)
+            return
+        }
+        openedHere = current.here?.expires ?? openedHere
+        path = [.answer(key), record]
     }
 
     // A complication's or Smart Stack card's tap: its row while it's still

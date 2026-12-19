@@ -287,6 +287,28 @@ test('every route the nine-card wallet shows books exactly at its own store', ()
   })
 })
 
+test('a purchase from a nudge’s I used it books only at the store and card that nudge named, on its day', () => {
+  const here = tokenOf(routeOf(nine, 'here'))
+  const named = { merchantId: 'kroger', cardId: here.cardId, day: here.day }
+  const outcome = (delivery: unknown, extra: Record<string, unknown> = {}) => {
+    const result = check(here, eventOf(here, { delivery: 'd-1', ...extra }), {
+      delivery: delivery as typeof named | null,
+    })
+    return result.outcome === 'review' ? result.reason : result.outcome
+  }
+  expect(outcome(named)).toBe('exact')
+  expect(outcome(null)).toBe('stale')
+  expect(outcome({ ...named, merchantId: 'safeway' })).toBe('stale')
+  expect(outcome({ ...named, cardId: 'citi-double-cash' })).toBe('stale')
+  expect(outcome({ ...named, day: '2026-12-05' })).toBe('stale')
+  const grocery = tokenOf(routeOf(nine, 'kind:grocery.supermarket'))
+  const kind = check(grocery, eventOf(grocery, { delivery: 'd-2' }), {
+    delivery: { ...named, cardId: grocery.cardId },
+  })
+  expect(kind.outcome === 'review' && kind.reason).toBe('stale')
+  expect(check(here, eventOf(here)).outcome).toBe('exact')
+})
+
 test('an estimate waits as pending and counts nothing', () => {
   const token = tokenOf(routeOf(nine, 'here'))
   const before = JSON.stringify(nine)

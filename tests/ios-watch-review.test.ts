@@ -142,7 +142,7 @@ describe('Watch purchases on the phone', () => {
     expect(load).not.toContain('try? await model.watchReview()')
     expect(load).toMatch(/\} catch \{\s*queue = \[\]\s*unread = true\s*\}/)
     expect(view).toMatch(
-      /if loaded && unread \{\s*Label\("Couldn't load Watch purchases"[^\n]*\n[^\n]*\n\s*\} else if loaded && queue\.isEmpty \{\s*Label\("Nothing to review"/,
+      /if loaded && unread \{\s*Label\("Couldn't load Watch purchases"[^\n]*\n[^\n]*\n\s*\} else if loaded && queue\.isEmpty && used\.isEmpty \{\s*Label\("Nothing to review"/,
     )
   })
 

@@ -651,6 +651,7 @@ import {
   watchPurchase as checkWatchPurchase,
   watchRoutes,
   watchWalletSaved,
+  type WatchDelivery,
   type WatchPending,
   type WatchRoute,
   type WatchRouteDeps,
@@ -11200,6 +11201,7 @@ export type StoreNudges = {
   muted: string
   unmute: string
   mute: string // the notification's action
+  used: string // …and its other, beside Mute here
   full: string
   max: number
   denied: {
@@ -11314,6 +11316,7 @@ function storeNudges(): StoreNudges {
     muted: 'Muted',
     unmute: 'Unmute',
     mute: 'Mute here',
+    used: 'I used it',
     full: `You can pick up to ${String(NUDGE_MAX)} stores. Remove one to add another.`,
     max: NUDGE_MAX,
     denied: {
@@ -14980,6 +14983,7 @@ export function watchPurchase(request: {
   today?: string
   now?: number // ms
   seen?: string[]
+  delivery?: WatchDelivery | null
 }) {
   const c = loaded()
   return checkWatchPurchase(
@@ -14993,6 +14997,7 @@ export function watchPurchase(request: {
       today: request.today ?? localToday(),
       now: request.now ?? Date.now(),
       seen: request.seen ?? [],
+      delivery: request.delivery ?? null,
     },
     watchRouteDeps(c),
   )

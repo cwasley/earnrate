@@ -54,10 +54,10 @@ describe('a tap on the trip opens a fresh answer, never the card it showed', () 
     )
     const app = await swift('earnrate/EarnrateApp.swift')
     expect(app).toContain(
-      'case .place(let name, let kind, let from, let at, let shown, let tap):',
+      'case .place(let name, let kind, let from, let at, let shown, let tap, let use):',
     )
     expect(app).toContain(
-      '.id("\\(name)|\\(kind ?? "")|\\(shown ?? "")|\\(tap ?? "")")',
+      '.id("\\(name)|\\(kind ?? "")|\\(shown ?? "")|\\(tap ?? "")|\\(use?.delivery ?? "")")',
     )
     expect(app).toContain('personal: shown != nil')
   })
@@ -65,10 +65,10 @@ describe('a tap on the trip opens a fresh answer, never the card it showed', () 
   test('the answer is worked out again in personal scope and says when it changed', async () => {
     const app = await swift('earnrate/EarnrateApp.swift')
     expect(app).toContain(
-      'case place(String, kind: String?, from: String? = nil, at: Spot? = nil, shown: String? = nil, tap: String? = nil)',
+      'case place(String, kind: String?, from: String? = nil, at: Spot? = nil, shown: String? = nil, tap: String? = nil,',
     )
     expect(app).toContain(
-      'AnswerScreen(query: name, kind: kind, kindFrom: from, whole: true, at: at, personal: shown != nil, shown: shown)',
+      'AnswerScreen(query: name, kind: kind, kindFrom: from, whole: true, at: at, personal: shown != nil, shown: shown, use: use)',
     )
     const screen = await swift('earnrate/AnswerScreen.swift')
     expect(screen).toMatch(

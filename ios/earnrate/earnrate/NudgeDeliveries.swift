@@ -1,0 +1,184 @@
+import Foundation
+
+// What a store nudge with I used it was posted for, kept in its own file
+// (`NudgeDeliveryFile`): the place, the store and card the stop named by
+// earnrate's ids, and how its I used it was taken. A Watch purchase sent with its id books only at
+// that store with that card (the engine's `WatchDelivery`); one that
+// reached the phone without an amount waits in Watch purchases.
+nonisolated struct NudgeDelivery: Codable, Equatable, Identifiable {
+    let id: String
+    let place: String
+    let query: String
+    let kind: String?
+    let merchantId: String
+    let cardId: String
+    let day: String
+    let at: Date
+    // nil until I used it is taken: `queued` (waiting in Watch purchases,
+    // also while a tap on the phone opens its sheet), `phone` (the sheet
+    // opened), `settled` (recorded or
+    // discarded from there) or `watch` (a Watch purchase carrying it was
+    // checked, by `event`). Read as a string so a later value never makes
+    // the file unreadable.
+    var use: String?
+    var usedAt: Date?
+    var event: String?
+
+    static let phone = "phone"
+    static let queued = "queued"
+    static let settled = "settled"
+    static let watch = "watch"
+
+    var waiting: Bool { use == Self.queued }
+
+    // Untaken, or taken by this Watch purchase (checked again after a write
+    // that failed).
+    func open(to event: String) -> Bool {
+        use == nil || (use == Self.watch && self.event == event)
+    }
+}
+
+// Where an answer opened from a nudge's I used it records: the card it
+// named, paid when I used it was tapped.
+nonisolated struct NudgeRecord: Hashable {
+    let delivery: String
+    let cardId: String
+    let paid: Date
+}
+
+nonisolated enum NudgeDeliveries {
+    // A Watch's purchase retries for 7 days; one waiting for an amount
+    // stays 30, as the Watch inbox's details do.
+    static let kept: TimeInterval = 7 * 24 * 60 * 60
+    static let waitKept: TimeInterval = 30 * 24 * 60 * 60
+    static let most = 100
+
+    static func tidy(_ list: [NudgeDelivery], now: Date) -> [NudgeDelivery] {
+        let current = list.filter { now.timeIntervalSince($0.at) < ($0.waiting ? waitKept : kept) }
+        return Array(current.suffix(most))
+    }
+
+    // The identity the engine books `event` against: only for one whose I
+    // used it hasn't gone another way (opened on the phone, waiting there,
+    // or another Watch purchase).
+    static func bookable(_ list: [NudgeDelivery], _ id: String, event: String) -> [String: String]? {
+        guard let found = list.first(where: { $0.id == id }), found.open(to: event) else { return nil }
+        return ["merchantId": found.merchantId, "cardId": found.cardId, "day": found.day]
+    }
+
+    // A Watch purchase carrying it was checked: taken by that event, so the
+    // phone never opens a second sheet for the same visit. False when it
+    // went another way first.
+    static func watched(_ list: inout [NudgeDelivery], _ id: String, event: String, now: Date) -> Bool {
+        guard let i = list.firstIndex(where: { $0.id == id }), list[i].open(to: event) else { return false }
+        if list[i].use == nil {
+            list[i].use = NudgeDelivery.watch
+            list[i].event = event
+            list[i].usedAt = now
+        }
+        return true
+    }
+
+    // I used it taken once: `how` is phone or queued. A second tap, or one
+    // for a delivery this phone no longer has, changes nothing.
+    static func take(_ list: inout [NudgeDelivery], _ id: String, how: String, now: Date) -> NudgeDelivery? {
+        guard let i = list.firstIndex(where: { $0.id == id }), list[i].use == nil else { return nil }
+        list[i].use = how
+        list[i].usedAt = now
+        return list[i]
+    }
+
+    // The record sheet opened for one taken on the phone or waiting there:
+    // it's the phone's from then on. False for any other.
+    static func opened(_ list: inout [NudgeDelivery], _ id: String) -> Bool {
+        guard let i = list.firstIndex(where: { $0.id == id }), list[i].waiting else { return false }
+        list[i].use = NudgeDelivery.phone
+        return true
+    }
+
+    // Recorded from its sheet, or discarded from Watch purchases.
+    static func settle(_ list: inout [NudgeDelivery], _ id: String) -> Bool {
+        guard let i = list.firstIndex(where: { $0.id == id }),
+              list[i].waiting || list[i].use == NudgeDelivery.phone
+        else { return false }
+        list[i].use = NudgeDelivery.settled
+        return true
+    }
+
+    // Its purchase undone from the sheet: waiting in Watch purchases again.
+    static func requeue(_ list: inout [NudgeDelivery], _ id: String) -> Bool {
+        guard let i = list.firstIndex(where: { $0.id == id }),
+              list[i].use == NudgeDelivery.phone || list[i].use == NudgeDelivery.settled
+        else { return false }
+        list[i].use = NudgeDelivery.queued
+        return true
+    }
+
+    // Newest first.
+    static func waiting(_ list: [NudgeDelivery]) -> [NudgeDelivery] {
+        list.filter(\.waiting).sorted { ($0.usedAt ?? $0.at) > ($1.usedAt ?? $1.at) }
+    }
+
+    // The stop's identity (`nudgeStop`'s), as the engine gave it.
+    static func identity(_ stop: [String: Any]) -> (merchantId: String, cardId: String)? {
+        guard let identity = stop["identity"] as? [String: Any],
+              let merchant = identity["merchantId"] as? String, !merchant.isEmpty,
+              let card = identity["cardId"] as? String, !card.isEmpty
+        else { return nil }
+        return (merchant, card)
+    }
+}
+
+// Where and when the person was at a store, so out of backups and never in
+// the nudges' file. Readable after the first unlock, not only while
+// unlocked: a nudge is posted on arrival, usually with the phone locked,
+// and its delivery must be saved before it posts.
+nonisolated struct NudgeDeliveryFile {
+    static let format = 1
+    let url: URL
+
+    static var shared: NudgeDeliveryFile {
+        NudgeDeliveryFile(url: URL.applicationSupportDirectory.appending(path: "nudge-deliveries.json"))
+    }
+
+    private struct Saved: Codable {
+        var format: Int
+        var deliveries: [NudgeDelivery]
+    }
+
+    // None yet, or a damaged file, reads as empty; nil while it can't be
+    // read (before the first unlock) or a later app wrote it, and then
+    // nothing is written over it.
+    func read() -> [NudgeDelivery]? {
+        let data: Data
+        do {
+            data = try Data(contentsOf: url)
+        } catch CocoaError.fileReadNoSuchFile {
+            return []
+        } catch {
+            return nil
+        }
+        struct Format: Decodable { let format: Int }
+        if let format = try? JSONDecoder().decode(Format.self, from: data), format.format > Self.format { return nil }
+        return (try? JSONDecoder().decode(Saved.self, from: data))?.deliveries ?? []
+    }
+
+    func write(_ list: [NudgeDelivery]) -> Bool {
+        guard let data = try? JSONEncoder().encode(Saved(format: Self.format, deliveries: list)) else { return false }
+        do {
+            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            #if os(iOS)
+            try data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+            #else
+            try data.write(to: url, options: .atomic)
+            #endif
+            var values = URLResourceValues()
+            values.isExcludedFromBackup = true
+            var excluded = url
+            try excluded.setResourceValues(values)
+            return true
+        } catch {
+            return false
+        }
+    }
+}

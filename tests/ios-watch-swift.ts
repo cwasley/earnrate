@@ -134,6 +134,15 @@ final class AppModel {
     func retireWatch(_ pairing: String) { retired.append(pairing) }
 }
 
+// Each I used it the phone kept, in order, readable off the main actor.
+nonisolated(unsafe) var nudgeUses: [String] = []
+
+final class StoreNudges {
+    static let shared = StoreNudges()
+    func used(_ id: String, place: String?, opens: Bool) { nudgeUses.append(id) }
+    func retryHeld() {}
+}
+
 extension SnapshotStore {
     static func shared(wake: @escaping @Sendable (Date) -> Void = { _ in }) -> SnapshotStore? {
         SnapshotStore(file: root.appending(path: "watch/snapshot.json"), face: root.appending(path: "watch/group/face.json"), wake: wake)
@@ -147,6 +156,10 @@ extension WatchPairing {
 // How long the Watch app's outbox waits before sending again; a test sets
 // it before the app first reads its outbox.
 nonisolated(unsafe) var outboxWait = PurchaseOutbox.resend
+
+extension NudgeHandoffs {
+    nonisolated static func shared() -> NudgeHandoffs? { NudgeHandoffs(file: root.appending(path: "watch/handoffs.json")) }
+}
 
 extension PurchaseOutbox {
     nonisolated static func shared() -> PurchaseOutbox? {
@@ -220,6 +233,7 @@ export const WATCH_APP_FILES = [
   'WatchShared/Snapshot.swift',
   'WatchShared/SnapshotStore.swift',
   'WatchShared/PurchaseMessage.swift',
+  'WatchShared/NudgeUse.swift',
   'earnrate/WatchLink.swift',
   'earnrate/WatchSender.swift',
   'earnrate/WatchInbox.swift',
@@ -227,4 +241,5 @@ export const WATCH_APP_FILES = [
   'Watch/WatchReceiver.swift',
   'Watch/WatchScreen.swift',
   'Watch/PurchaseOutbox.swift',
+  'Watch/NudgeHandoffs.swift',
 ]

@@ -33,11 +33,11 @@ struct PurchaseDesk {
     // Written before it returns true. The same event again changes nothing,
     // so a second tap never sends a second purchase.
     func record(_ record: WatchScreen.Record, cents: Int, amount: WatchPurchase.Amount, event: String,
-                now: Date = .now) -> Bool {
+                delivery: String? = nil, now: Date = .now) -> Bool {
         guard let pairing,
               let purchase = WatchPurchase.entered(
                   pairing: pairing, token: record.token, generation: record.generation, cardId: record.cardId,
-                  event: event, cents: cents, amount: amount, now: now, zone: .current
+                  event: event, delivery: delivery, cents: cents, amount: amount, now: now, zone: .current
               )
         else { return false }
         return queue(purchase)
@@ -58,6 +58,8 @@ struct AmountView: View {
 
     let record: WatchScreen.Record
     let desk: PurchaseDesk
+    // A nudge's I used it, which the phone books only at the store it named.
+    var delivery: String?
     let sent: (WatchScreen.Shown) -> Void
     let close: () -> Void
     @State private var dollars: Double
@@ -70,10 +72,11 @@ struct AmountView: View {
 
     static let most = 99_999.0
 
-    init(record: WatchScreen.Record, desk: PurchaseDesk, sent: @escaping (WatchScreen.Shown) -> Void,
-         close: @escaping () -> Void) {
+    init(record: WatchScreen.Record, desk: PurchaseDesk, delivery: String? = nil,
+         sent: @escaping (WatchScreen.Shown) -> Void, close: @escaping () -> Void) {
         self.record = record
         self.desk = desk
+        self.delivery = delivery
         self.sent = sent
         self.close = close
         #if DEBUG
@@ -181,7 +184,7 @@ struct AmountView: View {
 
     private func send(_ cents: Int, _ amount: WatchPurchase.Amount) {
         guard !done else { return }
-        if desk.record(record, cents: cents, amount: amount, event: event) {
+        if desk.record(record, cents: cents, amount: amount, event: event, delivery: delivery) {
             done = true
             failed = false
             sent(WatchScreen.Shown(event: event, cents: cents, estimate: amount == .estimate, name: record.name))

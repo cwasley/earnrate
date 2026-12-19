@@ -21,6 +21,7 @@ final class WatchSender: NSObject, WCSessionDelegate {
         }
         NotificationCenter.default.addObserver(forName: UIApplication.protectedDataDidBecomeAvailableNotification, object: nil, queue: .main) { _ in
             Task { @MainActor in
+                StoreNudges.shared.retryHeld()
                 AppModel.shared.bookWatch()
                 AppModel.shared.prepareWatchIfWanted()
                 let sender = WatchSender.shared
@@ -47,6 +48,15 @@ final class WatchSender: NSObject, WCSessionDelegate {
             return nil
         }
         return (url, link)
+    }
+
+    // The category a nudge with I used it is posted in: where the tap can
+    // open an amount (this phone, or a paired Watch with the app) or not (a
+    // paired Watch without it). Before the session is up it opens on the
+    // phone, as it does with no Watch, so the tap never does nothing.
+    func nudgeUse() -> String {
+        guard let session, session.activationState == .activated else { return NudgeUse.open }
+        return NudgeUse.category(paired: session.isPaired, watchApp: session.isWatchAppInstalled)
     }
 
     // The generation to work picks out for, once a Watch has asked.
@@ -223,6 +233,13 @@ final class WatchSender: NSObject, WCSessionDelegate {
     // back. One the phone can't write yet gets no answer, and the Watch
     // sends it again. Nothing is booked here.
     nonisolated func session(_ session: WCSession, didReceiveUserInfo userInfo: [String: Any]) {
+        // A nudge's I used it the Watch couldn't open an amount for: kept by
+        // the delivery the phone issued, whichever Watch sent it, before
+        // this returns, as the wake ends with it.
+        if let used = WatchNudgeUsed.decode(userInfo) {
+            Self.waitOnMain { StoreNudges.shared.used(used.delivery, place: nil, opens: false) }
+            return
+        }
         guard let inbox = WatchInbox.shared() else { return }
         // Without the Watch's link its retired pairings are unknown, not none.
         guard let folder = session.watchDirectoryURL,
@@ -242,6 +259,21 @@ final class WatchSender: NSObject, WCSessionDelegate {
         }
         if let message = receipt?.userInfo { session.transferUserInfo(message) }
         if receipt?.state == .pending { Task { @MainActor in AppModel.shared.bookWatch() } }
+    }
+
+    // Runs `work` on the main actor and returns once it has: WCSession calls
+    // its delegate off the main thread, and the wake lasts until it returns.
+    nonisolated private static func waitOnMain(_ work: @escaping @MainActor @Sendable () -> Void) {
+        if Thread.isMainThread {
+            MainActor.assumeIsolated { work() }
+            return
+        }
+        let done = DispatchSemaphore(value: 0)
+        Task { @MainActor in
+            work()
+            done.signal()
+        }
+        _ = done.wait(timeout: .now() + 10)
     }
 
     // Outcomes the active Watch is owed, after booking or review.

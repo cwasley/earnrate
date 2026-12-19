@@ -29,16 +29,20 @@ struct AnswerScreen: View {
     private let personal: Bool
     // The card the trip's Lock Screen showed for this place.
     private let shown: String?
+    // A nudge's I used it: the record sheet opens once for its card.
+    private let use: NudgeRecord?
+    @State private var usedOpened = false
     @State private var both: Bool?
     @State private var pair: AnswerPair?
 
     init(query: String, kind: String? = nil, kindFrom: String? = nil, whole: Bool = false, at: Spot? = nil,
-         personal: Bool = false, shown: String? = nil) {
+         personal: Bool = false, shown: String? = nil, use: NudgeRecord? = nil) {
         self.query = query
         self.whole = whole
         self.at = at
         self.personal = personal
         self.shown = shown
+        self.use = use
         _kind = State(initialValue: kind)
         _kindFrom = State(initialValue: kind == nil ? nil : kindFrom)
     }
@@ -74,6 +78,8 @@ struct AnswerScreen: View {
         let kindFrom: String?
         let abroad: Bool
         let payment: String?
+        var paid: Date?
+        var delivery: String?
         var id: String { target.id }
     }
 
@@ -150,6 +156,7 @@ struct AnswerScreen: View {
                 guard !Task.isCancelled else { return }
                 displayed = (result, key)
                 failure = nil
+                openUsed(result, key: key)
             } catch {
                 guard !Task.isCancelled else { return }
                 failure = error.localizedDescription
@@ -171,8 +178,11 @@ struct AnswerScreen: View {
         }) { booking in
             RecordSheet(target: booking.target, ask: booking.ask, store: booking.store, query: query,
                         kind: booking.kind, kindFrom: booking.kindFrom, abroad: booking.abroad,
-                        payment: booking.payment, whole: whole) { kept in
+                        payment: booking.payment, whole: whole, paid: booking.paid) { kept in
                 recordedOverEveryday = kept && booking.target.beatsEveryday
+                if kept, let delivery = booking.delivery { StoreNudges.shared.settle(delivery) }
+            } undone: {
+                if let delivery = booking.delivery { StoreNudges.shared.requeue(delivery) }
             }
         }
         // Leaving an answer whose pick beat the everyday card.
@@ -222,6 +232,26 @@ struct AnswerScreen: View {
         kind = next
         kindFrom = next == nil ? nil : "picked"
         if let at { PlaceKinds.shared.set(next, for: at) }
+    }
+
+    // Once, on the first answer: only for the nudge's own card, when this
+    // answer can record it and the nudge still waits. Otherwise the answer
+    // shows as a tap opens it, and the nudge waits in Watch purchases.
+    private func openUsed(_ answer: Answer, key: Key) {
+        guard let use, !usedOpened else { return }
+        usedOpened = true
+        guard let ask = answer.record, !pairing, ask.cards.contains(use.cardId) else { return }
+        let target: RecordTarget
+        if let pick = answer.pick, pick.cardId == use.cardId {
+            target = RecordTarget(cardId: pick.cardId, name: pick.name, art: pick.art, beatsEveryday: pick.beatsEveryday)
+        } else if let row = answer.rows.first(where: { $0.card.id == use.cardId }) {
+            target = RecordTarget(cardId: row.card.id, name: row.card.shortName, art: row.card.art)
+        } else {
+            return
+        }
+        guard StoreNudges.shared.opened(use.delivery) else { return }
+        recording = Recording(target: target, ask: ask, store: answer.title, kind: key.kind, kindFrom: key.kindFrom,
+                              abroad: key.abroad, payment: key.payment, paid: use.paid, delivery: use.delivery)
     }
 }
 
