@@ -11,7 +11,10 @@ import {
   WATCH_HERE_UNSURE,
   WATCH_KINDS,
   WATCH_KINDS_MAX,
+  watchTag,
 } from '../ios/engine/watch-tables.ts'
+import { shortLine } from '../ios/engine/pick-terms.ts'
+import type { Recommendation } from '../src/engine/types.ts'
 import { loadCatalog, loadWallet } from '../src/data/load.ts'
 import { placeKinds } from '../site/app/place-kinds.ts'
 import { EXAMPLE_WALLET, withoutRuleNotes } from './helpers.ts'
@@ -390,6 +393,22 @@ test("the lists' tag says another card's bonus comes first, and only that", () =
   expect(
     w.compact.everyday.find((r) => r.id === 'merchant:amazon'),
   ).toMatchObject({ reason: 'Requires Amazon Prime.', tag: null })
+})
+
+test('the tag says Activate first only when the activation is the first hold', () => {
+  const text = "Activate Freedom Flex's bonus by Dec 14 to earn 7% here."
+  const rec = {
+    activateFirst: { cardId: 'chase-freedom-flex', ruleId: 'q', text },
+  } as unknown as Recommendation
+  const reason = shortLine(text)
+  expect(watchTag(rec, reason, { reason, first: text })).toBe('Activate first')
+  // A hold too long to say came first: the reason falls through to the
+  // activation's line, but it isn't what holds the pick.
+  const long = `${'Booked through the card’s travel site, '.repeat(4)}only.`
+  expect(shortLine(long)).toBeNull()
+  expect(watchTag(rec, reason, { reason, first: long })).toBeNull()
+  expect(watchTag(rec, reason, { reason, first: null })).toBeNull()
+  expect(watchTag(rec, reason, null)).toBeNull()
 })
 
 test('a store where the card it takes earns nothing spendable says that, not why the other is turned away', () => {

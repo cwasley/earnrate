@@ -35,7 +35,12 @@ import { WalletSchema, type Wallet } from '../../src/schema/wallet.ts'
 import type { PlaceKind } from '../../site/app/place-kinds.ts'
 import type { Card } from '../../src/schema/card.ts'
 import { bonusWidgetDays, type BonusWidgetRow } from './bonus-widget.ts'
-import { creditTerms, pickBlocked, shortLine } from './pick-terms.ts'
+import {
+  creditTerms,
+  pickBlocked,
+  shortLine,
+  type Blocked,
+} from './pick-terms.ts'
 import type { PhonePurchaseRequest } from './who-pays.ts'
 
 export type WatchEverydayRow = {
@@ -169,7 +174,7 @@ export function watchTables(
         label: row.label,
         open: blocked ? 'phone' : null,
         reason,
-        tag: blocked ? watchTag(recommendation, reason) : null,
+        tag: blocked ? watchTag(recommendation, reason, blocked) : null,
         pick:
           winner && !blocked
             ? {
@@ -437,13 +442,14 @@ function placeRow(
   const open = (
     to: 'choice' | 'phone',
     reason: string | null = null,
+    blocked: Blocked | null = null,
   ): WatchPlaceRow => ({
     id,
     label,
     pick: null,
     open: to,
     reason,
-    tag: watchTag(rec, reason),
+    tag: watchTag(rec, reason, blocked),
     detail,
   })
   if (
@@ -488,7 +494,7 @@ function placeRow(
     counter: true,
     shown: { taxNet: true, bonus: true, foreignFee: country === ABROAD },
   })
-  if (blocked) return open('phone', blocked.reason)
+  if (blocked) return open('phone', blocked.reason, blocked)
   const lead = rec.creditLead?.cardId === winner.cardId ? rec.creditLead : null
   const credit =
     lead && winner.credit?.id === lead.creditId && winner.credit.until !== null
@@ -565,10 +571,17 @@ function placeRow(
   }
 }
 
-// Only the one reason a tag says whole: another card's bonus to activate.
-function watchTag(rec: Recommendation, reason: string | null): string | null {
+// Only the one reason a tag says whole: another card's bonus to activate,
+// when that's the first thing holding the pick on the phone. A hold before
+// it that can't be said in a few words isn't the activation.
+export function watchTag(
+  rec: Recommendation,
+  reason: string | null,
+  blocked: Blocked | null,
+): string | null {
   return reason !== null &&
     rec.activateFirst &&
+    blocked?.first === rec.activateFirst.text &&
     shortLine(rec.activateFirst.text) === reason
     ? 'Activate first'
     : null
