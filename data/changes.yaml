@@ -3,6 +3,29 @@
 # changed a term after earnrate had recorded the old value correctly; see
 # src/schema/changes.ts for the fields.
 
+- version: '2026.12.18.3'
+  date: 2026-12-18
+  changes:
+    - cause: addition
+      merchants:
+        [
+          royal-caribbean,
+          celebrity-cruises,
+          norwegian-cruise-line,
+          holland-america,
+          princess-cruises,
+          carnival,
+          disney-cruise-line,
+          msc-cruises,
+          virgin-voyages,
+          po-cruises,
+          seabourn,
+          explora-journeys,
+          ponant,
+        ]
+      summary: "Each cruise line's onboard account as its own pages state it: the currency it bills in (by itinerary for MSC, Explora and Princess, the ship's own for Carnival), whether the card is charged once at the end or as the account grows where a page says when, and the hold on the card. Viking, whose FAQ covers only its ocean cruises, and thirteen other lines with no readable page stating any of it are listed with a note saying why."
+      source: https://www.hollandamerica.com/en/us/faq/onboard-cruise-experience/onboard-information/shipboard-account
+
 - version: '2026.12.18.2'
   date: 2026-12-18
   changes:

@@ -12247,8 +12247,8 @@ export function catalogInfo(): { version: string; format: number } {
 
 // A downloaded file never has data/perks.yaml's, data/protections.yaml's,
 // data/travel-sites.yaml's, data/tax-payments.yaml's, data/bill-prices.yaml's,
-// data/country-currencies.yaml's, data/ports.yaml's or
-// data/costco-travel.yaml's facts. A named bundle wins over a
+// data/country-currencies.yaml's, data/ports.yaml's, data/costco-travel.yaml's
+// or data/cruise-lines.yaml's facts. A named bundle wins over a
 // stored copy, which wins over the loaded data.
 function withBundleFacts(next: Catalog, bundle?: string): Catalog {
   const from =
@@ -12268,6 +12268,8 @@ function withBundleFacts(next: Catalog, bundle?: string): Catalog {
   const ports = from?.ports ?? next.ports ?? catalog?.ports
   const costcoTravel =
     from?.costcoTravel ?? next.costcoTravel ?? catalog?.costcoTravel
+  const cruiseLines =
+    from?.cruiseLines ?? next.cruiseLines ?? catalog?.cruiseLines
   return {
     ...next,
     ...(perks === undefined ? {} : { perks }),
@@ -12278,6 +12280,7 @@ function withBundleFacts(next: Catalog, bundle?: string): Catalog {
     ...(countryCurrencies === undefined ? {} : { countryCurrencies }),
     ...(ports === undefined ? {} : { ports }),
     ...(costcoTravel === undefined ? {} : { costcoTravel }),
+    ...(cruiseLines === undefined ? {} : { cruiseLines }),
   }
 }
 
