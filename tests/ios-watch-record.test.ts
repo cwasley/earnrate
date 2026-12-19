@@ -304,6 +304,10 @@ test('a purchase is recorded only from its own controls, gated like the phone’
     /if status\(entry, estimate: estimate\) == WatchScreen\.checkPhone \{ return "iphone" \}/,
   )
   expect(amount).toContain('estimate: entry.isEstimate,')
+  // With no pairing, trying again can't help.
+  expect(amount).toContain(
+    'Text(desk.pairing == nil ? WatchScreen.Message.openPhone.text : "Not saved. Try again.")',
+  )
   // Few words: the rest is on iPhone.
   expect(amount).not.toMatch(/Watch purchases on iPhone|Confirm the amount/)
   expect(watchFiles.join('\n')).not.toMatch(/\u2212|lineLimit/)

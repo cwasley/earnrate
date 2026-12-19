@@ -117,7 +117,7 @@ struct AmountView: View {
                             ? "Typical estimate" : "Typical estimate, \(WatchWords.money(ticket))")
                 }
                 if failed {
-                    Text("Not saved. Try again.")
+                    Text(desk.pairing == nil ? WatchScreen.Message.openPhone.text : "Not saved. Try again.")
                         .font(.footnote)
                         .foregroundStyle(.red)
                 }
