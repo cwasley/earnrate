@@ -2394,6 +2394,12 @@ offer_days:
     evidence:
       - url: https://www.bankofamerica.com/credit-cards/products/cash-back-credit-card/
         quote: 'Online $200 cash rewards bonus after making at least $1,000 in purchases in the first 90 days'
+  - card: bank-of-america-norwegian-cruise-line
+    days: 90
+    offer: { points: 30000, spend: 1500, months: 3 }
+    evidence:
+      - url: https://www.ncl.com/world-points
+        quote: 'after making at least $1,500 in purchases in the first 90 days of account opening'
   - card: bank-of-america-premium-rewards
     days: 90
     offer: { points: 60000, spend: 4000, months: 3 }
@@ -2418,6 +2424,12 @@ offer_days:
     evidence:
       - url: https://cards.barclaycardus.com/banking/cards/jetblue-plus-card/
         quote: 'after spending $1,000 on purchases and paying the annual fee in full, both within the first 90 days'
+  - card: barclays-princess-rewards-visa
+    days: 90
+    offer: { points: 25000, spend: 1000, months: 3 }
+    evidence:
+      - url: https://cards.barclaycardus.com/banking/credit-card/princess/visa-signature/co-brand-partner-site/e423c6db-0d35-4c90-b12e-eb4514d30704/
+        quote: 'after spending $1,000 in qualifying purchases within the first 90 days'
   - card: barclays-wyndham-rewards-earner
     days: 90
     offer: { points: 45000, spend: 2000, months: 3 }
