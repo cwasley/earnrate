@@ -202,8 +202,9 @@ struct WatchScreenView: View {
         }
     }
 
+    // A second tap before the first screen is in opens nothing more.
     private func open(_ route: Route) {
-        guard (recheck() ?? screen).shows(route) else { return }
+        guard path.last != route, !path.contains(where: \.isRecord), (recheck() ?? screen).shows(route) else { return }
         path.append(route)
     }
 

@@ -60,6 +60,8 @@ line(rows.map { row in
 let grocery = screen.everyday[0]
 let record = grocery.record!
 line([
+    "\\(WatchScreen.Route.record(grocery.key, token: "t-grocery").isRecord)",
+    "\\(WatchScreen.Route.answer(grocery.key).isRecord)",
     "\\(screen.shows(.record(grocery.key, token: "t-grocery")))",
     "\\(screen.shows(.record(grocery.key, token: "t-older")))",
     "\\(screen.shows(.record("category:dining", token: "t-grocery")))",
@@ -148,7 +150,7 @@ test.skipIf(!swiftc)(
           'merchant:netflix=none',
         ].join('|'),
         // Amount entry stays open only for the token it was opened with.
-        'true|false|false|true|Name of amex-blue-cash-preferred',
+        'true|false|true|false|false|true|Name of amex-blue-cash-preferred',
         // The token's generation, never the snapshot's; the day in the
         // purchase's own zone; nothing at all for no cents or no pairing.
         '7|2026-12-06|America/Los_Angeles|8450|exact|t-grocery|2026-12-06|6000|estimate|zero-refused|unpaired-refused',
@@ -248,6 +250,10 @@ test('a purchase is recorded only from its own controls, gated like the phone’
   )
   expect(app).toMatch(
     /if case \.record = path\.last \{ path\.removeLast\(\) \}\s*path\.append\(\.purchase\(shown\)\)/,
+  )
+  // A double tap on I used it opens one Amount screen.
+  expect(app).toMatch(
+    /private func open\(_ route: Route\) \{\s*guard path\.last != route, !path\.contains\(where: \\\.isRecord\)/,
   )
   // Nothing goes until Send to iPhone or the typical estimate; one event
   // per screen, so a second tap sends nothing more; Cancel writes nothing.

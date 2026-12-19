@@ -119,6 +119,10 @@ nonisolated struct WatchScreen: Equatable {
             case .purchase(let shown): "purchase|" + shown.event
             }
         }
+
+        var isRecord: Bool {
+            if case .record = self { true } else { false }
+        }
     }
 
     static let hereId = "here"
