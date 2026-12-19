@@ -32,6 +32,9 @@ struct AnswerScreen: View {
     // A nudge's I used it: the record sheet opens once for its card.
     private let use: NudgeRecord?
     @State private var usedOpened = false
+    // The nudge whose sheet is open with nothing recorded yet: closed so,
+    // it waits in Watch purchases again.
+    @State private var unrecorded: String?
     @State private var both: Bool?
     @State private var pair: AnswerPair?
 
@@ -172,6 +175,7 @@ struct AnswerScreen: View {
         .sensoryFeedback(.selection, trigger: abroad)
         .closedFromOutside($recording)
         .sheet(item: $recording, onDismiss: {
+            releaseUsed()
             guard recordedOverEveryday else { return }
             recordedOverEveryday = false
             Task { await model.answerPaidOff() }
@@ -180,10 +184,14 @@ struct AnswerScreen: View {
                         kind: booking.kind, kindFrom: booking.kindFrom, abroad: booking.abroad,
                         payment: booking.payment, whole: whole, paid: booking.paid) { kept in
                 recordedOverEveryday = kept && booking.target.beatsEveryday
+                unrecorded = nil
                 if kept, let delivery = booking.delivery { StoreNudges.shared.settle(delivery) }
             } undone: {
+                unrecorded = nil
                 if let delivery = booking.delivery { StoreNudges.shared.requeue(delivery) }
             }
+            // Also when the screen goes with it (Watch purchases opening).
+            .onDisappear { releaseUsed() }
         }
         // Leaving an answer whose pick beat the everyday card.
         .onDisappear {
@@ -250,8 +258,15 @@ struct AnswerScreen: View {
             return
         }
         guard StoreNudges.shared.opened(use.delivery) else { return }
+        unrecorded = use.delivery
         recording = Recording(target: target, ask: ask, store: answer.title, kind: key.kind, kindFrom: key.kindFrom,
                               abroad: key.abroad, payment: key.payment, paid: use.paid, delivery: use.delivery)
+    }
+
+    private func releaseUsed() {
+        guard let delivery = unrecorded else { return }
+        unrecorded = nil
+        StoreNudges.shared.requeue(delivery)
     }
 }
 

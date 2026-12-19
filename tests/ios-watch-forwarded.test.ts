@@ -444,10 +444,24 @@ describe('the notification’s actions', () => {
       /guard let use, !usedOpened else \{ return \}\s*usedOpened = true\s*guard let ask = answer\.record, !pairing, ask\.cards\.contains\(use\.cardId\) else \{ return \}/,
     )
     expect(open).toMatch(
-      /guard StoreNudges\.shared\.opened\(use\.delivery\) else \{ return \}\s*recording = Recording\(/,
+      /guard StoreNudges\.shared\.opened\(use\.delivery\) else \{ return \}\s*unrecorded = use\.delivery\s*recording = Recording\(/,
     )
     expect(screen).toMatch(
-      /\{ kept in[^}]*if kept, let delivery = booking\.delivery \{ StoreNudges\.shared\.settle\(delivery\) \}\s*\} undone: \{\s*if let delivery = booking\.delivery \{ StoreNudges\.shared\.requeue\(delivery\) \}/,
+      /\{ kept in[^}]*unrecorded = nil\s*if kept, let delivery = booking\.delivery \{ StoreNudges\.shared\.settle\(delivery\) \}\s*\} undone: \{\s*unrecorded = nil\s*if let delivery = booking\.delivery \{ StoreNudges\.shared\.requeue\(delivery\) \}/,
+    )
+  })
+
+  test('a record sheet closed with nothing recorded puts its nudge back in Watch purchases', () => {
+    const screen = source('earnrate/AnswerScreen.swift')
+    // Swiped down, Cancel, or closed with its screen (Watch purchases opening).
+    expect(screen).toMatch(
+      /\.sheet\(item: \$recording, onDismiss: \{\s*releaseUsed\(\)/,
+    )
+    expect(screen).toMatch(
+      /StoreNudges\.shared\.requeue\(delivery\) \}\s*\}\s*\/\/[^\n]*\n\s*\.onDisappear \{ releaseUsed\(\) \}/,
+    )
+    expect(body(screen, 'private func releaseUsed()')).toMatch(
+      /guard let delivery = unrecorded else \{ return \}\s*unrecorded = nil\s*StoreNudges\.shared\.requeue\(delivery\)/,
     )
     const sheet = source('earnrate/AnswerOptions.swift')
     expect(sheet).toContain('let date = purchaseDate ?? paid ?? .now')
