@@ -85,7 +85,9 @@ struct AmountView: View {
         _cents = State(initialValue: Double(start % 100))
     }
 
-    private var total: Int { Int(dollars.rounded()) * 100 + Int(cents.rounded()) }
+    private var total: Int { Int(dollars.rounded()) * 100 + wholeCents }
+    // The continuous Crown can rest just past 99, which rounds to 100.
+    private var wholeCents: Int { min(99, Int(cents.rounded())) }
 
     var body: some View {
         ScrollView {
@@ -151,7 +153,7 @@ struct AmountView: View {
                 .accessibilityLabel("Dollars")
                 .accessibilityValue(redaction.contains(.privacy) ? "" : "\(Int(dollars.rounded()))")
                 .accessibilityAdjustableAction { step(&dollars, $0, most: Self.most) }
-            Text(String(format: ".%02d", Int(cents.rounded())))
+            Text(String(format: ".%02d", wholeCents))
                 .font(.title3.weight(.semibold).monospacedDigit())
                 .foregroundStyle(part == .cents ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
                 .focusable()
@@ -160,7 +162,7 @@ struct AmountView: View {
                                       isContinuous: true, isHapticFeedbackEnabled: true)
                 .onTapGesture { part = .cents }
                 .accessibilityLabel("Cents")
-                .accessibilityValue(redaction.contains(.privacy) ? "" : "\(Int(cents.rounded()))")
+                .accessibilityValue(redaction.contains(.privacy) ? "" : "\(wholeCents)")
                 .accessibilityAdjustableAction { step(&cents, $0, most: 99) }
         }
         .focusEffectDisabled()

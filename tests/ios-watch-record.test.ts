@@ -278,6 +278,9 @@ test('a purchase is recorded only from its own controls, gated like the phone’
   expect(amount).toMatch(
     /ToolbarItem\(placement: \.topBarLeading\) \{\s*Button\(action: close\)[\s\S]*?\.accessibilityLabel\("Cancel"\)/,
   )
+  // Cents never show or send as 100.
+  expect(amount).toContain('min(99, Int(cents.rounded()))')
+  expect(amount.match(/Int\(cents\.rounded\(\)\)/g)).toHaveLength(1)
   // The Crown and VoiceOver both adjust dollars and cents.
   expect(amount.match(/\.digitalCrownRotation\(/g)).toHaveLength(2)
   expect(amount.match(/\.accessibilityAdjustableAction/g)).toHaveLength(2)
