@@ -495,7 +495,8 @@ function unbookable(
 // Recorded on the phone's today, a purchase from an earlier day would count
 // in the wrong period if one has turned since: a month (every cap and
 // credit period starts on one), the card's year, its welcome bonus
-// opening or deadline, an intro rate's end or a dated rule.
+// opening or deadline, an intro rate's end, a dated rule, a credit's last
+// day or a milestone's start.
 function periodTurned(
   catalog: Catalog,
   held: WalletCard,
@@ -522,10 +523,12 @@ function periodTurned(
   }
   if (opened && card.intro_rates.some((i) => turns(addDays(opened, i.days))))
     return true
-  return card.rules.some(
-    (r) =>
-      turns(r.valid_from) ||
-      (r.valid_to !== undefined && turns(addDays(r.valid_to, 1))),
+  const ends = (last: string | undefined) =>
+    last !== undefined && turns(addDays(last, 1))
+  return (
+    card.rules.some((r) => turns(r.valid_from) || ends(r.valid_to)) ||
+    card.credits.some((c) => ends(c.valid_to)) ||
+    card.milestones.some((m) => turns(m.valid_from))
   )
 }
 

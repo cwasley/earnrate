@@ -825,3 +825,59 @@ test('a committed wallet replacement is a new generation, even with the same car
     }),
   ).toEqual({ ok: false, reason: 'stale' })
 })
+
+test('a credit ending or a milestone starting after the purchase day sends it to review', () => {
+  const route = routeOf(nine, 'kind:grocery.supermarket')
+  const day = '2026-12-02'
+  const instant = Date.parse(`${day}T18:00:00Z`)
+  const token = {
+    ...tokenOf({ ...route, day, issued: instant - HOUR }),
+    expires: instant + HOUR,
+  }
+  const at = (edit: (card: (typeof catalog.cards)[number]) => void) => {
+    const updated = structuredClone(catalog)
+    const card = updated.cards.find((c) => c.id === route.cardId)
+    if (!card) throw new Error(route.cardId)
+    edit(card)
+    useCatalog(updated)
+    try {
+      const result = check(token, eventOf(token, { instant, day }), {
+        today: '2026-12-04',
+        now: instant + HOUR,
+      })
+      return result.outcome === 'review' ? result.reason : result.outcome
+    } finally {
+      useCatalog(catalog)
+    }
+  }
+  const credit = {
+    id: 'watch-test-credit',
+    name: 'Test',
+    amount: 10,
+    period: 'monthly' as const,
+    match: { categories: ['streaming'] },
+  }
+  const milestone = {
+    id: 'watch-test-milestone',
+    spend: 15000,
+    period: 'calendar_year' as const,
+    points: 10000,
+  }
+  expect(at(() => {})).toBe('exact')
+  expect(
+    at((c) => c.credits.push({ ...credit, valid_to: '2026-12-31' } as never)),
+  ).toBe('exact')
+  expect(
+    at((c) => c.credits.push({ ...credit, valid_to: '2026-12-02' } as never)),
+  ).toBe('period')
+  expect(
+    at((c) =>
+      c.milestones.push({ ...milestone, valid_from: '2026-12-01' } as never),
+    ),
+  ).toBe('exact')
+  expect(
+    at((c) =>
+      c.milestones.push({ ...milestone, valid_from: '2026-12-03' } as never),
+    ),
+  ).toBe('period')
+})
