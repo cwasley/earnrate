@@ -116,6 +116,8 @@ export function cruiseProblems(catalog: Catalog): string[] {
     }
   }
 
+  problems.push(...cruiseLineProblems(catalog))
+
   const costco = catalog.costcoTravel
   if (costco) {
     const where = 'costco-travel.yaml'
@@ -146,6 +148,90 @@ export function cruiseProblems(catalog: Catalog): string[] {
       problems.push(
         `${where}: no shop_card quote states ${String(costco.shop_card_days)} days`,
       )
+  }
+  return problems
+}
+
+const plain = (text: string) =>
+  text
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .replace(/\s([,.])/g, '$1')
+
+const SYMBOLS: Record<string, string> = { USD: '$', GBP: '£', EUR: '€' }
+
+// data/cruise-lines.yaml: every fact a quote of the line's own states, each
+// line a cruise merchant, and a todo for a line with none.
+export function cruiseLineProblems(catalog: Catalog): string[] {
+  const problems: string[] = []
+  const merchants = [...catalog.merchants.seed, ...catalog.merchants.overrides]
+  const names = catalog.countryCurrencies?.names ?? {}
+  const seen = new Set<string>()
+  for (const line of catalog.cruiseLines ?? []) {
+    const where = `cruise-lines.yaml ${line.line}`
+    if (seen.has(line.line)) problems.push(`${where}: listed twice`)
+    seen.add(line.line)
+    const merchant = merchants.find((m) => m.id === line.line)
+    if (merchant?.category !== 'travel.cruise')
+      problems.push(`${where}: not a cruise line in the merchant data`)
+    problems.push(...quoteProblems(where, line.source_urls, line.evidence))
+    const said = (rule: string) =>
+      quotesFor(line.evidence, rule).map((q) => plain(q))
+
+    const facts = new Set<string>()
+    const billed = line.billed_in ?? []
+    if (billed.length > 0 && line.ship_currency)
+      problems.push(`${where}: billed_in and ship_currency both set`)
+    if (billed.filter((b) => b.where === undefined).length > 1)
+      problems.push(`${where}: more than one currency without \`where\``)
+    for (const b of billed) {
+      const rule = `billed_in.${b.currency}`
+      if (facts.has(rule)) problems.push(`${where}: ${b.currency} listed twice`)
+      facts.add(rule)
+      const quotes = said(rule)
+      if (quotes.length === 0)
+        problems.push(`${where}: no quote says it bills in ${b.currency}`)
+      if (names[b.currency] === undefined)
+        problems.push(`${where}: no name on file for ${b.currency}`)
+      for (const place of b.where ?? [])
+        if (!quotes.some((q) => q.includes(plain(place))))
+          problems.push(`${where}: no ${b.currency} quote names '${place}'`)
+    }
+    if (line.ship_currency) {
+      facts.add('ship_currency')
+      if (said('ship_currency').length === 0)
+        problems.push(`${where}: no quote says it bills in the ship's currency`)
+    }
+    if (line.charged !== undefined) {
+      facts.add('charged')
+      const says =
+        line.charged === 'at-end' ? /\bend\b|disembark|final/ : /each time/
+      if (!said('charged').some((q) => says.test(q)))
+        problems.push(`${where}: no charged quote says ${line.charged}`)
+    }
+    const hold = line.hold
+    if (hold !== undefined) {
+      facts.add('hold')
+      const quotes = said('hold')
+      const symbol = SYMBOLS[hold.currency]
+      const amount = `${symbol ?? ''}${String(hold.amount)}`
+      if (symbol === undefined || !quotes.some((q) => q.includes(amount)))
+        problems.push(`${where}: no hold quote states ${amount}`)
+      if (
+        hold.per === 'person-day' &&
+        !quotes.some((q) => /per person,? per (?:cruise )?day/.test(q))
+      )
+        problems.push(`${where}: no hold quote says per person per day`)
+      if (hold.up_to && !quotes.some((q) => /maximum|up to/.test(q)))
+        problems.push(`${where}: no hold quote states a maximum`)
+      if (hold.currency !== (billed[0]?.currency ?? hold.currency))
+        problems.push(`${where}: hold in ${hold.currency}, bills in another`)
+    }
+    for (const e of line.evidence)
+      if (!facts.has(e.rule))
+        problems.push(`${where} evidence: '${e.rule}' isn't a fact on file`)
+    if (facts.size === 0 && (line.todo ?? []).length === 0)
+      problems.push(`${where}: no facts and no todo saying why`)
   }
   return problems
 }

@@ -1,0 +1,414 @@
+# Each cruise line's onboard account, for the trip planner's cruise mode:
+# the currency the line bills it in, whether the card is charged once at the
+# end or as the account grows, and the hold placed on the card. `line` is the
+# cruise line's merchant id. Only what the line's own page states, quoted
+# under `evidence` (`billed_in.<currency>`, `ship_currency`, `charged`,
+# `hold`); a fact no readable page of the line's states is left out, with a
+# `todo` saying so. `where` is the line's own words for the itineraries a
+# currency is for; an entry with no `where` is the currency otherwise.
+# `ship_currency`: the line bills in each ship's own currency without
+# listing them. Bundled like data/perks.yaml, never in the catalog file the
+# iPhone app downloads. Schema: src/schema/cruise-lines.ts.
+
+- line: royal-caribbean
+  last_verified: 2026-12-18
+  verified_by: claude
+  source_urls:
+    - https://www.royalcaribbean.com/faq/questions/seapass-onboard-spending-account
+    - https://www.royalcaribbean.com/faq/questions/will-holds-be-placed-on-my-credit-card
+  billed_in:
+    - currency: USD
+  charged: at-end
+  todo:
+    - "Hold: Royal Caribbean's two U.S. FAQ pages disagree: the SeaPass page says an initial $100 hold, the holds page an initial $99.75 USD."
+  evidence:
+    - rule: billed_in.USD
+      url: https://www.royalcaribbean.com/faq/questions/seapass-onboard-spending-account
+      quote: 'Please note all onboard prices are in USD.'
+    - rule: charged
+      url: https://www.royalcaribbean.com/faq/questions/seapass-onboard-spending-account
+      quote: 'A final statement will be delivered to your stateroom on the final morning of your cruise vacation'
+    - rule: charged
+      url: https://www.royalcaribbean.com/faq/questions/seapass-onboard-spending-account
+      quote: 'If all purchases are correct, they will automatically be billed to the credit card.'
+
+- line: celebrity-cruises
+  last_verified: 2026-12-18
+  verified_by: claude
+  source_urls:
+    - https://www.celebritycruises.com/faqs/all-faqs
+  charged: at-end
+  hold:
+    amount: 100
+    currency: USD
+    per: account
+  todo:
+    - "Billed in: Celebrity's FAQ names U.S. dollars only for spa bookings, not the onboard account."
+  evidence:
+    - rule: charged
+      url: https://www.celebritycruises.com/faqs/all-faqs
+      quote: "may be authorized for large amounts while you're onboard and will be charged at the end of the cruise"
+    - rule: hold
+      url: https://www.celebritycruises.com/faqs/all-faqs
+      quote: 'guests can expect to see an initial $100 pending charge or authorization on their credit card'
+
+- line: norwegian-cruise-line
+  last_verified: 2026-12-18
+  verified_by: claude
+  source_urls:
+    - https://www.ncl.com/faq/accepted-currency-onboard
+    - https://www.ncl.com/faq/why-is-there-a-hold-on-my-credit-card-after-the-first-payment-wa
+  billed_in:
+    - currency: USD
+  charged: at-end
+  hold:
+    amount: 300
+    currency: USD
+    per: account
+    up_to: true
+  evidence:
+    - rule: billed_in.USD
+      url: https://www.ncl.com/faq/accepted-currency-onboard
+      quote: 'The currency used on board our ships is the U.S. dollar.'
+    - rule: charged
+      url: https://www.ncl.com/faq/why-is-there-a-hold-on-my-credit-card-after-the-first-payment-wa
+      quote: 'The credit card is not charged until the end of the cruise.'
+    - rule: hold
+      url: https://www.ncl.com/faq/why-is-there-a-hold-on-my-credit-card-after-the-first-payment-wa
+      quote: 'The maximum initial credit/debit card pre-authorization amount (hold) is $300.00 USD for all cruises.'
+
+- line: holland-america
+  last_verified: 2026-12-18
+  verified_by: claude
+  source_urls:
+    - https://www.hollandamerica.com/en/us/faq/onboard-cruise-experience/onboard-information/what-currency-is-used-on-board
+    - https://www.hollandamerica.com/en/us/faq/onboard-cruise-experience/onboard-information/shipboard-account
+  billed_in:
+    - currency: USD
+  charged: at-end
+  hold:
+    amount: 30
+    currency: USD
+    per: person-day
+  evidence:
+    - rule: billed_in.USD
+      url: https://www.hollandamerica.com/en/us/faq/onboard-cruise-experience/onboard-information/what-currency-is-used-on-board
+      quote: 'All onboard pricing, charges, and settlements are handled in U.S. dollars'
+    - rule: charged
+      url: https://www.hollandamerica.com/en/us/faq/onboard-cruise-experience/onboard-information/shipboard-account
+      quote: 'At the end of your cruise, you can retrieve a final statement from the Navigator app'
+    - rule: charged
+      url: https://www.hollandamerica.com/en/us/faq/onboard-cruise-experience/onboard-information/shipboard-account
+      quote: 'your card will be charged only for the actual amount of your purchases'
+    - rule: hold
+      url: https://www.hollandamerica.com/en/us/faq/onboard-cruise-experience/onboard-information/shipboard-account
+      quote: 'an initial authorization hold of $30 per person per cruise day is placed on your card'
+
+- line: princess-cruises
+  last_verified: 2026-12-18
+  verified_by: claude
+  source_urls:
+    - https://www.princess.com/en-us/faq/onboard-experience
+  billed_in:
+    - currency: USD
+    - currency: AUD
+      where: [select Australian-based itineraries]
+  todo:
+    - "Charged and hold: Princess's onboard FAQ says only that a card given in advance needs no visit to Guest Services to settle."
+  evidence:
+    - rule: billed_in.USD
+      url: https://www.princess.com/en-us/faq/onboard-experience
+      quote: 'Unless noted, onboard currency is in U.S. dollars.'
+    - rule: billed_in.AUD
+      url: https://www.princess.com/en-us/faq/onboard-experience
+      quote: 'on select Australian-based itineraries, the onboard currency is in Australian dollars'
+
+- line: carnival
+  last_verified: 2026-12-18
+  verified_by: claude
+  source_urls:
+    - https://www.carnival.com/popups/bookingengine/reservation-terms-and-conditions
+  ship_currency: true
+  todo:
+    - 'Which currency each ship uses, when the card is charged and the hold: no readable Carnival page states them.'
+  evidence:
+    - rule: ship_currency
+      url: https://www.carnival.com/popups/bookingengine/reservation-terms-and-conditions
+      quote: 'charged to Guest’s Sail and Sign® account will be made in the functional currency of the Vessel'
+
+- line: disney-cruise-line
+  last_verified: 2026-12-18
+  verified_by: claude
+  source_urls:
+    - https://disneycruise.disney.go.com/faq/preparing-for-cruise/currency-credit-cards/
+  billed_in:
+    - currency: USD
+  charged: as-you-go
+  todo:
+    - "Hold: Disney's FAQ states none. It charges the card each time the account reaches $300, $500 or $700, by sailing length."
+  evidence:
+    - rule: billed_in.USD
+      url: https://disneycruise.disney.go.com/faq/preparing-for-cruise/currency-credit-cards/
+      quote: 'As purchases are in United States dollars (USD) across the entire fleet'
+    - rule: charged
+      url: https://disneycruise.disney.go.com/faq/preparing-for-cruise/currency-credit-cards/
+      quote: 'We will automatically process payment on your credit card each time your account reaches the following credit limits'
+
+- line: msc-cruises
+  last_verified: 2026-12-18
+  verified_by: claude
+  source_urls:
+    - https://www.msccruises.com/manage-booking/before-you-go/on-board-payment
+  billed_in:
+    - currency: EUR
+      where:
+        - Mediterranean
+        - Northern Europe
+        - Antilles
+        - Dubai, the Emirates and Oman
+        - MSC Grand Voyages departing from Europe
+    - currency: USD
+      where:
+        - Caribbean
+        - Bermuda
+        - Canada & New England
+        - South America
+        - South Africa
+        - China
+        - Japan
+        - Republic of Korea
+        - MSC Grand Voyages going to Europe and to Australia
+    - currency: GBP
+      where: [cruises departing from Southampton]
+  charged: at-end
+  todo:
+    - 'Hold: MSC says holds are placed but publishes no amount.'
+  evidence:
+    - rule: billed_in.EUR
+      url: https://www.msccruises.com/manage-booking/before-you-go/on-board-payment
+      quote: 'For cruises in the Mediterranean, Northern Europe, Antilles, Dubai, the Emirates and Oman,'
+    - rule: billed_in.EUR
+      url: https://www.msccruises.com/manage-booking/before-you-go/on-board-payment
+      quote: 'as well as MSC Grand Voyages departing from Europe, the onboard currency is the Euro (€).'
+    - rule: billed_in.USD
+      url: https://www.msccruises.com/manage-booking/before-you-go/on-board-payment
+      quote: 'For cruises in the Caribbean, Bermuda, Canada & New England,South America ,South Africa, China, Japan'
+    - rule: billed_in.USD
+      url: https://www.msccruises.com/manage-booking/before-you-go/on-board-payment
+      quote: 'Japan and Republic of Korea as well as MSC Grand Voyages going to Europe and to Australia'
+    - rule: billed_in.USD
+      url: https://www.msccruises.com/manage-booking/before-you-go/on-board-payment
+      quote: 'the onboard currency is the US Dollar ($)'
+    - rule: billed_in.GBP
+      url: https://www.msccruises.com/manage-booking/before-you-go/on-board-payment
+      quote: 'The onboard currency for cruises departing from Southampton will be the British Pound (£).'
+    - rule: charged
+      url: https://www.msccruises.com/manage-booking/before-you-go/on-board-payment
+      quote: 'your account will be closed automatically at the end of the cruise'
+
+- line: virgin-voyages
+  last_verified: 2026-12-18
+  verified_by: claude
+  source_urls:
+    - https://www.virginvoyages.com/faq/the-days-at-sea/onboard-payments
+  billed_in:
+    - currency: USD
+  charged: at-end
+  hold:
+    amount: 250
+    currency: USD
+    per: account
+  evidence:
+    - rule: billed_in.USD
+      url: https://www.virginvoyages.com/faq/the-days-at-sea/onboard-payments
+      quote: 'Currencies accepted onboard is USD, so some Sailors may incur foreign transaction fees by their credit card company.'
+    - rule: charged
+      url: https://www.virginvoyages.com/faq/the-days-at-sea/onboard-payments
+      quote: 'we will only post one final folio total on disembarkation day'
+    - rule: hold
+      url: https://www.virginvoyages.com/faq/the-days-at-sea/onboard-payments
+      quote: 'for an initial $250 USD authorization'
+
+- line: viking-cruises
+  last_verified: 2026-12-18
+  verified_by: claude
+  source_urls:
+    - https://www.vikingcruises.com/oceans/my-trip/frequently-asked-questions/index.html
+  billed_in:
+    - currency: USD
+  charged: at-end
+  todo:
+    - "These are from Viking's ocean cruise FAQ; no readable page of Viking's says how river cruises bill."
+    - "Hold: Viking's FAQ states none."
+  evidence:
+    - rule: billed_in.USD
+      url: https://www.vikingcruises.com/oceans/my-trip/frequently-asked-questions/index.html
+      quote: 'These accounts, along with all prices and currency on board the ship, are in US dollars'
+    - rule: charged
+      url: https://www.vikingcruises.com/oceans/my-trip/frequently-asked-questions/index.html
+      quote: 'may be settled in cash or with a major credit card before disembarking the ship'
+
+- line: po-cruises
+  last_verified: 2026-12-18
+  verified_by: claude
+  source_urls:
+    - https://www.pocruises.com/essential-information/life-on-board
+  billed_in:
+    - currency: GBP
+  charged: at-end
+  hold:
+    amount: 50
+    currency: GBP
+    per: account
+  todo:
+    - "Charged: on cruises longer than 28 days P&O also settles the account mid-cruise, which the data doesn't hold."
+  evidence:
+    - rule: billed_in.GBP
+      url: https://www.pocruises.com/essential-information/life-on-board
+      quote: 'All transactions will be charged to your account in £ sterling.'
+    - rule: charged
+      url: https://www.pocruises.com/essential-information/life-on-board
+      quote: 'Payment is not taken from your account until it is finally settled on the day of disembarkation.'
+    - rule: hold
+      url: https://www.pocruises.com/essential-information/life-on-board
+      quote: '£50 will be required for pre-authorisation'
+
+- line: seabourn
+  last_verified: 2026-12-18
+  verified_by: claude
+  source_urls:
+    - https://www.seabourn.com/en/faq/on-board/is-cash-accepted-on-board
+  billed_in:
+    - currency: USD
+  charged: at-end
+  todo:
+    - "Hold: Seabourn's FAQ states none."
+  evidence:
+    - rule: billed_in.USD
+      url: https://www.seabourn.com/en/faq/on-board/is-cash-accepted-on-board
+      quote: 'Onboard accounts are in U.S. dollars'
+    - rule: charged
+      url: https://www.seabourn.com/en/faq/on-board/is-cash-accepted-on-board
+      quote: 'processed automatically at the end of the voyage'
+
+- line: explora-journeys
+  last_verified: 2026-12-18
+  verified_by: claude
+  source_urls:
+    - https://explorajourneys.com/us/en/faq/currency
+  billed_in:
+    - currency: EUR
+      where:
+        - Mediterranean & Western Europe
+        - Northern Europe
+        - Iceland & Greenland
+        - Red Sea & Arabian Peninsula
+        - Grand Journeys between the Mediterranean and the Red Sea & Arabian Peninsula
+    - currency: USD
+      where:
+        - Caribbean & Central America
+        - Alaska
+        - South America & Amazon
+        - Central & North America Pacific Coast
+        - US & Canada East Coast & New England
+        - Transatlantic Grand Journeys
+  todo:
+    - "Charged and hold: Explora's FAQ states neither."
+  evidence:
+    - rule: billed_in.EUR
+      url: https://explorajourneys.com/us/en/faq/currency
+      quote: 'The following itineraries operate with Euro: Mediterranean & Western Europe Northern Europe Iceland & Greenland'
+    - rule: billed_in.EUR
+      url: https://explorajourneys.com/us/en/faq/currency
+      quote: 'Red Sea & Arabian Peninsula Grand Journeys between the Mediterranean and the Red Sea & Arabian Peninsula'
+    - rule: billed_in.USD
+      url: https://explorajourneys.com/us/en/faq/currency
+      quote: 'The following itineraries operate with USD: Caribbean & Central America Alaska South America & Amazon'
+    - rule: billed_in.USD
+      url: https://explorajourneys.com/us/en/faq/currency
+      quote: 'Central & North America Pacific Coast US & Canada East Coast & New England Transatlantic Grand Journeys'
+
+- line: ponant
+  last_verified: 2026-12-18
+  verified_by: claude
+  source_urls:
+    - https://us.ponant.com/faq
+  billed_in:
+    - currency: EUR
+  charged: at-end
+  todo:
+    - "Hold: Ponant's FAQ states none."
+  evidence:
+    - rule: billed_in.EUR
+      url: https://us.ponant.com/faq
+      quote: 'The currency on board is the euro, but the US dollar is also accepted.'
+    - rule: charged
+      url: https://us.ponant.com/faq
+      quote: 'the bill with your credit card receipt will be delivered to your accommodation the day before disembarkation'
+
+# Lines with no readable page of their own stating any of the three.
+- line: cunard
+  last_verified: 2026-12-18
+  verified_by: claude
+  todo:
+    - "Cunard's FAQ is a search page whose answers the checker can't open; nothing else of Cunard's states the currency, charging or hold."
+- line: costa-cruises
+  last_verified: 2026-12-18
+  verified_by: claude
+  todo:
+    - "No readable page of Costa's states the onboard currency, charging or hold."
+- line: oceania-cruises
+  last_verified: 2026-12-18
+  verified_by: claude
+  todo:
+    - "Oceania's FAQ page holds none of the three."
+- line: regent-seven-seas
+  last_verified: 2026-12-18
+  verified_by: claude
+  todo:
+    - "Regent's onboard FAQ names U.S. dollars only for the casino."
+- line: silversea
+  last_verified: 2026-12-18
+  verified_by: claude
+  todo:
+    - "No readable page of Silversea's states the onboard currency, charging or hold."
+- line: windstar
+  last_verified: 2026-12-18
+  verified_by: claude
+  todo:
+    - "No readable page of Windstar's states the onboard currency, charging or hold."
+- line: azamara
+  last_verified: 2026-12-18
+  verified_by: claude
+  todo:
+    - "Azamara's FAQ says the account is set up at the terminal, and nothing about its currency, charging or hold."
+- line: amawaterways
+  last_verified: 2026-12-18
+  verified_by: claude
+  todo:
+    - "AmaWaterways' FAQ holds none of the three."
+- line: uniworld
+  last_verified: 2026-12-18
+  verified_by: claude
+  todo:
+    - "Uniworld's FAQ holds none of the three."
+- line: american-cruise-lines
+  last_verified: 2026-12-18
+  verified_by: claude
+  todo:
+    - "American Cruise Lines' FAQ holds none of the three."
+- line: lindblad
+  last_verified: 2026-12-18
+  verified_by: claude
+  todo:
+    - "Lindblad's FAQ holds none of the three."
+- line: hurtigruten
+  last_verified: 2026-12-18
+  verified_by: claude
+  todo:
+    - "Hurtigruten's Coastal Express FAQ prices extras in kroner but doesn't say how the onboard account bills."
+- line: margaritaville-at-sea
+  last_verified: 2026-12-18
+  verified_by: claude
+  todo:
+    - "No readable page of Margaritaville at Sea's states the onboard currency, charging or hold."

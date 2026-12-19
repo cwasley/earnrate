@@ -121,6 +121,9 @@ const costcoTravel = catalog.costcoTravel
 const portQuotes = (catalog.ports ?? []).flatMap((p) =>
   (p.evidence ?? []).map((e) => ({ rule: `paid_on.${p.id}`, ...e })),
 )
+const cruiseQuotes = (catalog.cruiseLines ?? []).flatMap((l) =>
+  l.evidence.map((e) => ({ ...e, rule: `${l.line}.${e.rule}` })),
+)
 const others: OtherSource[] = [
   { id: 'tax-payments', ...tax },
   ...(prices ? [{ id: 'bill-prices', ...prices }] : []),
@@ -142,6 +145,15 @@ const others: OtherSource[] = [
           id: 'ports',
           source_urls: [...new Set(portQuotes.map((e) => e.url))],
           evidence: portQuotes,
+        },
+      ]
+    : []),
+  ...(cruiseQuotes.length > 0
+    ? [
+        {
+          id: 'cruise-lines',
+          source_urls: [...new Set(cruiseQuotes.map((e) => e.url))],
+          evidence: cruiseQuotes,
         },
       ]
     : []),

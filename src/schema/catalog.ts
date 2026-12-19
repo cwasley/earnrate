@@ -5,6 +5,7 @@ import type { Category } from './category.ts'
 import type { CostcoTravel } from './costco-travel.ts'
 import type { SourceStatus } from './checks.ts'
 import type { CountryCurrencies } from './country-currencies.ts'
+import type { CruiseLine } from './cruise-lines.ts'
 import type { Currency } from './currency.ts'
 import type { Issuer } from './issuer.ts'
 import type { Membership } from './membership.ts'
@@ -48,6 +49,9 @@ export type Catalog = {
   // same way.
   ports?: Port[]
   costcoTravel?: CostcoTravel
+  // Each cruise line's onboard account from data/cruise-lines.yaml, kept
+  // out of the app's catalog file the same way.
+  cruiseLines?: CruiseLine[]
   // When each card last passed the source check, from checks/sources.json
   // (outside data/, so a check is never a data release).
   checks?: SourceStatus
