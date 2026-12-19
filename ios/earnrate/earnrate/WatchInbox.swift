@@ -37,6 +37,11 @@ nonisolated struct WatchInbox {
         // finishes without an error (`delivered`), since that Watch may not be
         // the active one, and a transfer can fail.
         var owed: Bool?
+        // Being booked: a cancel waits for the outcome. Released when booking
+        // fails, so the next try or the cancel goes ahead.
+        var claimed: Bool?
+        // Why the phone holds it for the person (the engine's `WatchReview`).
+        var review: String?
 
         var receipt: WatchReceipt {
             WatchReceipt(pairing: pairing, event: event, step: step, state: state)
@@ -158,7 +163,7 @@ nonisolated struct WatchInbox {
                 entries.append(entry)
                 return (entry.receipt, true)
             }
-            guard entries[at].pairing == cancel.pairing else { return (nil, false) }
+            guard entries[at].pairing == cancel.pairing, entries[at].claimed != true else { return (nil, false) }
             switch entries[at].state {
             case .recorded, .rejected, .canceled:
                 return (entries[at].receipt, false)
@@ -172,14 +177,38 @@ nonisolated struct WatchInbox {
     // An outcome from booking or review, owed to its Watch until delivered.
     // Nil when the event is unknown or already rejected or canceled: nothing
     // moves on from those.
-    func resolve(_ event: String, to state: WatchReceipt.State, now: Date = .now) throws -> WatchReceipt? {
+    func resolve(_ event: String, to state: WatchReceipt.State, reason: String? = nil,
+                 now: Date = .now) throws -> WatchReceipt? {
         try change { entries in
-            guard let at = entries.firstIndex(where: { $0.event == event }),
-                  !entries[at].state.final, entries[at].state != state
-            else { return (nil, false) }
+            guard let at = entries.firstIndex(where: { $0.event == event }) else { return (nil, false) }
+            let claimed = entries[at].claimed == true
+            entries[at].claimed = nil
+            guard !entries[at].state.final, entries[at].state != state else { return (nil, claimed) }
             Self.move(&entries[at], to: state, at: Self.ms(now))
             entries[at].owed = true
+            entries[at].review = state == .review ? reason : nil
             return (entries[at].receipt, true)
+        }
+    }
+
+    // Taken for booking, while it's pending or in review with its details.
+    func claim(_ event: String) throws -> Bool {
+        try change { entries in
+            guard let at = entries.firstIndex(where: { $0.event == event }),
+                  entries[at].state == .pending || entries[at].state == .review, entries[at].purchase != nil
+            else { return (false, false) }
+            entries[at].claimed = true
+            return (true, true)
+        }
+    }
+
+    func release(_ event: String) throws {
+        try change { entries in
+            guard let at = entries.firstIndex(where: { $0.event == event }), entries[at].claimed == true else {
+                return ((), false)
+            }
+            entries[at].claimed = nil
+            return ((), true)
         }
     }
 
@@ -207,7 +236,7 @@ nonisolated struct WatchInbox {
             let limit = Int64(Self.kept * 1000)
             var changed = false
             for at in entries.indices where [.pending, .review].contains(entries[at].state)
-                && ms - entries[at].received > limit {
+                && entries[at].claimed != true && ms - entries[at].received > limit {
                 Self.move(&entries[at], to: .expired, at: ms)
                 entries[at].owed = true
                 changed = true
