@@ -185,10 +185,18 @@ describe('the trip controls', () => {
     expect(current).toContain(
       'unchecked: nudges.places.contains(where: \\.unchecked)',
     )
-    // Adding an unchecked store again checks its name.
+    // Adding an unchecked store again checks its name and moves its circle
+    // to where Apple Maps has the store now.
     const add = declaration(nudges, 'func add(_ spot: Spot')
     expect(add).toMatch(
-      /if place\.exact == nil, exact != nil, let i = [^]*places\[i\]\.exact = exact/,
+      /if let next = place\.rechecked\(name: spot\.name, latitude: spot\.latitude, longitude: spot\.longitude, exact: exact\),[^]*recentered\.insert\(place\.id\)[^]*places\[i\] = next\s*ShoppingSession\.shared\.forget\(places: \[place\.id\]\)\s*changed\(\)/,
+    )
+    const circles = declaration(nudges, 'private func applyCircles(')
+    expect(circles).toMatch(
+      /let moved = recentered\s*recentered = \[\]\s*for id in await monitor\.identifiers where !ids\.contains\(id\) \|\| moved\.contains\(id\) \{\s*await monitor\.remove\(id\)/,
+    )
+    expect(circles.indexOf('let moved = recentered')).toBeGreaterThan(
+      circles.indexOf('guard let monitor else { return }'),
     )
     const row = declaration(views, 'private struct StoreRow')
     expect(row).toContain(
@@ -399,6 +407,17 @@ store("store muted", place(exact: true, muted: true))
 store("store muted unchecked", place(exact: nil, muted: true))
 store("store automatic", place(exact: true, auto: true))
 store("store automatic unchecked", place(exact: nil, auto: true))
+func moved(_ label: String, _ place: WatchedPlace, exact: Bool?) {
+    let next = place.rechecked(name: "Target Downtown", latitude: 1, longitude: 2, exact: exact)
+    print("\\(label) \\(next.map { "\\($0.id) \\($0.name) \\($0.latitude),\\($0.longitude) \\($0.exact.map(String.init) ?? "nil") \\($0.muted) \\($0.lockReady)" } ?? "nil")")
+}
+moved("recheck unchecked", place(exact: nil), exact: true)
+moved("recheck unchecked part", place(exact: nil), exact: false)
+moved("recheck part now exact", place(exact: false), exact: true)
+moved("recheck same", place(exact: true), exact: true)
+moved("recheck no answer", place(exact: nil), exact: nil)
+moved("recheck muted", place(exact: nil, muted: true), exact: true)
+moved("recheck automatic", place(exact: nil, auto: true), exact: true)
 say("automatic", panel(picked: false, watchable: false))
 say("unasked", panel(access: .unasked, activitiesOff: true))
 say("while using", panel(access: .whileUsing))
@@ -497,6 +516,24 @@ describe.skipIf(!swiftc)('what the trip controls show', () => {
     expect(said('store automatic unchecked')).toBe('false false')
     expect(said('picked unchecked')).toBe('needsStores(again: true)')
     expect(said('picked unchecked and ready')).toBe('ready(failed: false)')
+  })
+
+  test('a picked store added again takes the store’s name, place and check as Apple Maps has them now', () => {
+    expect(said('recheck unchecked')).toBe(
+      'a Target Downtown 1.0,2.0 true false true',
+    )
+    expect(said('recheck unchecked part')).toBe(
+      'a Target Downtown 1.0,2.0 false false false',
+    )
+    expect(said('recheck part now exact')).toBe(
+      'a Target Downtown 1.0,2.0 true false true',
+    )
+    expect(said('recheck same')).toBe('nil')
+    expect(said('recheck no answer')).toBe('nil')
+    expect(said('recheck muted')).toBe(
+      'a Target Downtown 1.0,2.0 true true false',
+    )
+    expect(said('recheck automatic')).toBe('nil')
   })
 
   test('a start that failed stays on Lock Screen with Try again', () => {

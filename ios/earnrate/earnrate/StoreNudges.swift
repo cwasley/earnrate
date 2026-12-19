@@ -73,6 +73,18 @@ nonisolated struct WatchedPlace: Codable, Identifiable, Hashable {
         places.contains { $0.id == id && !$0.muted && $0.exact == true }
     }
 
+    // A picked place added again from Apple Maps as it is now: one whose
+    // name was never checked, or checked otherwise, takes the result's name,
+    // check and place, so its circle sits where the store is. Nil when
+    // nothing changes.
+    func rechecked(name: String, latitude: Double, longitude: Double, exact: Bool?) -> WatchedPlace? {
+        guard picked, let exact, exact != self.exact else { return nil }
+        return WatchedPlace(
+            id: id, name: name, query: query, kind: kind, latitude: latitude, longitude: longitude,
+            muted: muted, auto: auto, exact: exact
+        )
+    }
+
     // The ids a later look kept whose name went from the store's own to a
     // part of it, or back.
     static func flipped(_ before: [WatchedPlace], _ after: [WatchedPlace]) -> Set<String> {
@@ -237,6 +249,8 @@ nonisolated struct NudgeWatchRows: Decodable {
     // A place added while the phone is at it starts as arrived, so adding
     // it doesn't nudge then and there.
     @ObservationIgnored private var assumed: [String: CLMonitor.Event.State] = [:]
+    // Places moved under the same id, whose circles go before they're added again.
+    @ObservationIgnored private var recentered: Set<String> = []
     @ObservationIgnored private var readings = CircleReadings()
     // The paired Watch's Here, from the same arrivals and exits.
     @ObservationIgnored private var here = WatchArrival()
@@ -498,8 +512,14 @@ nonisolated struct NudgeWatchRows: Decodable {
     func add(_ spot: Spot, query: String, kind: String?, exact: Bool? = nil, max: Int) -> Bool {
         if let place = watched(query: query, kind: kind, near: spot) {
             if place.picked {
-                if place.exact == nil, exact != nil, let i = places.firstIndex(where: { $0.id == place.id }) {
-                    places[i].exact = exact
+                if let next = place.rechecked(name: spot.name, latitude: spot.latitude, longitude: spot.longitude, exact: exact),
+                   let i = places.firstIndex(where: { $0.id == place.id }) {
+                    if next.latitude != place.latitude || next.longitude != place.longitude {
+                        recentered.insert(place.id)
+                        if spot.meters <= Self.radius { assumed[place.id] = .satisfied }
+                    }
+                    places[i] = next
+                    ShoppingSession.shared.forget(places: [place.id])
                     changed()
                 }
                 return true
@@ -938,7 +958,9 @@ nonisolated struct NudgeWatchRows: Decodable {
         guard let monitor else { return }
         let wanted = monitoring ? places.filter { !$0.muted } : []
         let ids = Set(wanted.map(\.id))
-        for id in await monitor.identifiers where !ids.contains(id) {
+        let moved = recentered
+        recentered = []
+        for id in await monitor.identifiers where !ids.contains(id) || moved.contains(id) {
             await monitor.remove(id)
             readings.removed(id)
         }
