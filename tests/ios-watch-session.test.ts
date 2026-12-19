@@ -1,18 +1,15 @@
-import { execFileSync, spawnSync } from 'node:child_process'
+import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { expect, test } from 'vitest'
 import { ROOT } from './helpers.ts'
+import { buildWatchApps, swiftc } from './ios-watch-swift.ts'
 
 const NOW = Date.parse('2026-12-06T18:00:00Z')
 const fixture = (name: string) =>
   readFileSync(path.join(ROOT, `tests/fixtures/watch/${name}.json`), 'utf8')
-
-const swiftc =
-  process.platform === 'darwin' &&
-  spawnSync('xcrun', ['--find', 'swiftc']).status === 0
 
 // The phone's link and the Watch's pairing, compiled on their own, talking
 // through a fake WCSession: each phone keeps one application context per
@@ -296,101 +293,8 @@ test.skipIf(!swiftc)(
   120_000,
 )
 
-// Stand-ins for the frameworks WatchSender and WatchReceiver import, so both
-// compile and run here. The fake WCSession can refuse a send, and a test
-// sets which Watch it's active for.
-const STUBS: Record<string, string> = {
-  WatchConnectivity: `import Foundation
-
-public enum WCSessionActivationState: Int, Sendable {
-    case notActivated, inactive, activated
-}
-
-public protocol WCSessionDelegate: NSObjectProtocol {
-    func session(_ session: WCSession, activationDidCompleteWith activationState: WCSessionActivationState, error: Error?)
-    func sessionDidBecomeInactive(_ session: WCSession)
-    func sessionDidDeactivate(_ session: WCSession)
-    func sessionWatchStateDidChange(_ session: WCSession)
-    func session(_ session: WCSession, didReceiveApplicationContext applicationContext: [String: Any])
-    func session(_ session: WCSession, didReceiveMessage message: [String: Any])
-}
-
-public extension WCSessionDelegate {
-    func sessionDidBecomeInactive(_ session: WCSession) {}
-    func sessionDidDeactivate(_ session: WCSession) {}
-    func sessionWatchStateDidChange(_ session: WCSession) {}
-    func session(_ session: WCSession, didReceiveApplicationContext applicationContext: [String: Any]) {}
-    func session(_ session: WCSession, didReceiveMessage message: [String: Any]) {}
-}
-
-public final class WCSession: NSObject, @unchecked Sendable {
-    nonisolated(unsafe) public static var \`default\` = WCSession()
-    public static func isSupported() -> Bool { true }
-
-    public weak var delegate: WCSessionDelegate?
-    public var activationState = WCSessionActivationState.notActivated
-    public var isPaired = true
-    public var isWatchAppInstalled = true
-    public var isReachable = false
-    public var hasContentPending = false
-    public var watchDirectoryURL: URL?
-    public var receivedApplicationContext: [String: Any] = [:]
-    public var refuses = false
-    public var contexts: [[String: Any]] = []
-
-    public func activate() {}
-
-    public func updateApplicationContext(_ applicationContext: [String: Any]) throws {
-        if refuses { throw NSError(domain: "WCErrorDomain", code: 7007) }
-        contexts.append(applicationContext)
-    }
-
-    public func sendMessage(_ message: [String: Any], replyHandler: (([String: Any]) -> Void)?, errorHandler: ((Error) -> Void)?) {}
-}
-`,
-  UIKit: `import Foundation
-
-public final class UIApplication {
-    public static let protectedDataDidBecomeAvailableNotification = Notification.Name("UIApplicationProtectedDataDidBecomeAvailable")
-}
-`,
-  WidgetKit: `import Foundation
-
-public final class WidgetCenter: @unchecked Sendable {
-    public static let shared = WidgetCenter()
-    public var reloads = 0
-    // Holds each reload until the test signals it.
-    public var hold: DispatchSemaphore?
-    public func reloadAllTimelines() {
-        hold?.wait()
-        reloads += 1
-    }
-}
-`,
-}
-
-const FAKES = `import Foundation
-
-let root = URL(fileURLWithPath: CommandLine.arguments[1])
-
-final class AppModel {
-    static let shared = AppModel()
-    var updates = 0
-    func updateWatch() { updates += 1 }
-}
-
-extension SnapshotStore {
-    static func shared() -> SnapshotStore? {
-        SnapshotStore(file: root.appending(path: "watch/snapshot.json"), face: root.appending(path: "watch/group/face.json"))
-    }
-}
-
-extension WatchPairing {
-    static func shared() -> WatchPairing? { WatchPairing(file: root.appending(path: "watch/pairing.json")) }
-}
-`
-
 const APPS = `import Foundation
+import UIKit
 import WatchConnectivity
 import WidgetKit
 
@@ -452,6 +356,29 @@ sender.session(phone, didReceiveMessage: WatchRequest(pairing: "c").message)
 await settle()
 steps += [paired(watchA), "\\(phone.contexts.count)", last()]
 line("refused", steps)
+
+// Anything owed before goes at this unlock.
+NotificationCenter.default.post(name: UIApplication.protectedDataDidBecomeAvailableNotification, object: nil)
+await settle()
+let watchC = root.appending(path: "phone-c")
+phone.watchDirectoryURL = nil
+phone.receivedApplicationContext = WatchRequest(pairing: "d").message
+sender.session(phone, didReceiveApplicationContext: WatchRequest(pairing: "d").message)
+await settle()
+phone.watchDirectoryURL = watchC
+steps = [paired(watchC)]
+NotificationCenter.default.post(name: UIApplication.protectedDataDidBecomeAvailableNotification, object: nil)
+await settle()
+steps += [paired(watchC)]
+line("unlock", steps)
+
+let updates = AppModel.shared.updates
+steps = ["\\(sender.unchanged(since: nil, read: { nil }))", "\\(sender.unchanged(since: nil, read: { Data() }))"]
+steps += ["\\(sender.unchanged(since: nil, read: { throw CocoaError(.fileReadNoPermission) }))", "\\(AppModel.shared.updates - updates)"]
+NotificationCenter.default.post(name: UIApplication.protectedDataDidBecomeAvailableNotification, object: nil)
+await settle()
+steps += ["\\(AppModel.shared.updates - updates)"]
+line("reread", steps)
 
 let watch = WCSession()
 WCSession.default = watch
@@ -533,63 +460,9 @@ test.skipIf(!swiftc)(
     const dir = await mkdtemp(path.join(tmpdir(), 'earnrate-watch-apps-'))
     const swift = path.join(ROOT, 'ios/earnrate')
     try {
-      await Promise.all([
-        writeFile(path.join(dir, 'fakes.swift'), FAKES),
-        writeFile(path.join(dir, 'main.swift'), APPS),
-        writeFile(path.join(dir, 'nine.json'), fixture('nine')),
-        ...Object.entries(STUBS).map(([name, source]) =>
-          writeFile(path.join(dir, `${name}.swift`), source),
-        ),
-      ])
-      for (const name of Object.keys(STUBS))
-        execFileSync(
-          'xcrun',
-          [
-            'swiftc',
-            '-swift-version',
-            '5',
-            '-parse-as-library',
-            '-emit-library',
-            '-static',
-            '-emit-module',
-            '-module-name',
-            name,
-            '-emit-module-path',
-            path.join(dir, `${name}.swiftmodule`),
-            '-o',
-            path.join(dir, `lib${name}.a`),
-            path.join(dir, `${name}.swift`),
-          ],
-          { cwd: dir, timeout: 120_000 },
-        )
-      execFileSync(
-        'xcrun',
-        [
-          'swiftc',
-          '-swift-version',
-          '5',
-          '-default-isolation',
-          'MainActor',
-          '-I',
-          dir,
-          '-L',
-          dir,
-          ...Object.keys(STUBS).map((name) => `-l${name}`),
-          '-o',
-          path.join(dir, 'apps'),
-          path.join(swift, 'WatchShared/Snapshot.swift'),
-          path.join(swift, 'WatchShared/SnapshotStore.swift'),
-          path.join(swift, 'earnrate/WatchLink.swift'),
-          path.join(swift, 'earnrate/WatchSender.swift'),
-          path.join(swift, 'Watch/WatchPairing.swift'),
-          path.join(swift, 'Watch/WatchReceiver.swift'),
-          path.join(swift, 'Watch/WatchScreen.swift'),
-          path.join(dir, 'fakes.swift'),
-          path.join(dir, 'main.swift'),
-        ],
-        { timeout: 120_000 },
-      )
-      const lines = execFileSync(path.join(dir, 'apps'), [dir], {
+      await writeFile(path.join(dir, 'nine.json'), fixture('nine'))
+      const apps = await buildWatchApps(dir, APPS)
+      const lines = execFileSync(apps, [dir], {
         encoding: 'utf8',
       })
         .trim()
@@ -617,6 +490,12 @@ test.skipIf(!swiftc)(
         // A clear the session refused is kept and sent once, at the next
         // activation or ask from the cleared pairing.
         'refused|none|0|1|a cleared|none|2|c cleared',
+        // An ask that comes before the phone's first unlock, when the
+        // session has no folder for the Watch yet, is heard at the unlock.
+        'unlock|none|d',
+        // A wallet that can't be read again once the picks are worked out
+        // owes the update to the next unlock.
+        'reread|true|false|false|0|1',
         // An ask waiting for activation belongs to its pairing: a clear
         // that arrives first ends both, so nothing is sent without another
         // Show picks.

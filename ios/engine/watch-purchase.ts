@@ -146,11 +146,13 @@ export type WatchPurchaseResult =
   | { outcome: 'rejected'; event: string | null; reason: WatchRejected }
 
 export type WatchRouteDeps = {
-  // The phone's own ranking for the route, paid at the counter.
+  // The phone's own ranking for the route, paid at the counter: for the
+  // amount paid, or with none as the Watch's row was worked out.
   route: (
     wallet: Wallet,
     route: WatchRoute,
     day: string,
+    amount: number | null, // dollars
   ) => { rec: Recommendation; paid: Channel | null }
 }
 
@@ -220,6 +222,7 @@ export function watchPurchase(
     route: token,
     day: e.day,
     today: input.today,
+    cents: e.cents,
   })
   if (why) return review(why)
   if (e.amount === 'estimate')
@@ -289,6 +292,7 @@ export function settleWatchEstimate(
     route: pending.route,
     day,
     today: input.today,
+    cents: settle.cents,
   })
   if (why) return { ok: false, reason: why }
   return {
@@ -302,12 +306,15 @@ export function settleWatchEstimate(
 // Run on every wallet save. The wallet generation moves on when anything
 // but tracked spending changed; tokens from an older one are dropped (a
 // purchase on one goes to review), and pending estimates from one are
-// marked stale. An unreadable wallet moves it on too.
+// marked stale. An unreadable wallet moves it on too, and so does a
+// committed move or restore that replaced the wallet (`replaced`), even
+// with the same cards: what was queued before belongs to the old wallet.
 export function watchWalletSaved(input: {
   wallet: unknown
   state: WatchWalletState | null
   tokens: readonly WatchToken[]
   pending: readonly WatchPending[]
+  replaced?: boolean
 }): {
   state: WatchWalletState
   tokens: WatchToken[]
@@ -319,7 +326,7 @@ export function watchWalletSaved(input: {
   const generation =
     last === null
       ? 1
-      : holdings !== '' && holdings === last.holdings
+      : !input.replaced && holdings !== '' && holdings === last.holdings
         ? last.generation
         : last.generation + 1
   return {
@@ -449,10 +456,19 @@ const ticketOf = (route: WatchRoute) =>
     abroad: route.abroad,
   })
 
+// `cents`: the exact or confirmed amount. The card stays the one the Watch
+// showed; its answer for that amount must match the row's, with no
+// condition the Watch can't carry.
 function unbookable(
   catalog: Catalog,
   deps: WatchRouteDeps,
-  input: { wallet: unknown; route: WatchRoute; day: string; today: string },
+  input: {
+    wallet: unknown
+    route: WatchRoute
+    day: string
+    today: string
+    cents: number
+  },
 ): WatchReview | null {
   const { route, day, today } = input
   const parsed = WalletSchema.safeParse(input.wallet ?? {})
@@ -465,7 +481,7 @@ function unbookable(
   if (periodTurned(catalog, held, day, today)) return 'period'
   // Abroad the Watch's dollars may be another currency's.
   if (route.abroad) return 'route'
-  const { rec, paid } = deps.route(wallet, route, day)
+  const { rec, paid } = deps.route(wallet, route, day, input.cents / 100)
   const { merchant } = rec
   if (
     merchant.source === 'none' ||
@@ -478,7 +494,16 @@ function unbookable(
   )
     return 'route'
   const ranked = rec.ranked.find((r) => r.cardId === route.cardId)
-  if (!ranked) return 'conditions'
+  const shown = deps
+    .route(wallet, route, day, null)
+    .rec.ranked.find((r) => r.cardId === route.cardId)
+  if (
+    !ranked ||
+    !shown ||
+    ranked.matchedRule !== shown.matchedRule ||
+    (ranked.credit?.id ?? null) !== (shown.credit?.id ?? null)
+  )
+    return 'conditions'
   const blocked = pickBlocked({
     catalog,
     rec,
@@ -492,7 +517,8 @@ function unbookable(
 // Recorded on the phone's today, a purchase from an earlier day would count
 // in the wrong period if one has turned since: a month (every cap and
 // credit period starts on one), the card's year, its welcome bonus
-// opening or deadline, an intro rate's end or a dated rule.
+// opening or deadline, an intro rate's end, a dated rule, a credit's last
+// day or a milestone's start.
 function periodTurned(
   catalog: Catalog,
   held: WalletCard,
@@ -519,10 +545,12 @@ function periodTurned(
   }
   if (opened && card.intro_rates.some((i) => turns(addDays(opened, i.days))))
     return true
-  return card.rules.some(
-    (r) =>
-      turns(r.valid_from) ||
-      (r.valid_to !== undefined && turns(addDays(r.valid_to, 1))),
+  const ends = (last: string | undefined) =>
+    last !== undefined && turns(addDays(last, 1))
+  return (
+    card.rules.some((r) => turns(r.valid_from) || ends(r.valid_to)) ||
+    card.credits.some((c) => ends(c.valid_to)) ||
+    card.milestones.some((m) => turns(m.valid_from))
   )
 }
 

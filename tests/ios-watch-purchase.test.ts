@@ -765,3 +765,153 @@ test('a named Here store keeps its own ticket whatever kind it was hinted as', (
     }).outcome,
   ).toBe('estimate')
 })
+
+test('a committed wallet replacement is a new generation, even with the same cards', () => {
+  const wallet = flat
+  const first = watchSaved({ wallet })
+  const gen = { ...session, generation: first.state.generation }
+  const token = {
+    ...tokenOf(routeOf(wallet, 'kind:grocery.supermarket')),
+    generation: gen.generation,
+  }
+  const estimate = watchPurchase({
+    event: eventOf(token, {
+      generation: gen.generation,
+      amount: 'estimate',
+      cents: 6000,
+    }),
+    token,
+    session: gen,
+    wallet,
+    today: TODAY,
+    now: NOW,
+  })
+  if (estimate.outcome !== 'estimate') throw new Error(estimate.outcome)
+  const held = { tokens: [token], pending: [estimate.pending] }
+
+  const saved = watchSaved({ wallet, state: first.state, ...held })
+  expect(saved.state).toEqual(first.state)
+  const replaced = watchSaved({
+    wallet,
+    state: first.state,
+    ...held,
+    replaced: true,
+  })
+  expect(replaced.state).toEqual({
+    generation: first.state.generation + 1,
+    holdings: first.state.holdings,
+  })
+  expect(replaced.tokens).toEqual([])
+  expect(replaced.pending).toEqual([{ ...estimate.pending, stale: true }])
+
+  const now = { ...gen, generation: replaced.state.generation }
+  expect(
+    watchPurchase({
+      event: eventOf(token, { generation: gen.generation, event: 'event-2' }),
+      token,
+      session: now,
+      wallet,
+      today: TODAY,
+      now: NOW,
+    }),
+  ).toMatchObject({ outcome: 'review', reason: 'stale' })
+  expect(
+    watchSettle({
+      pending: estimate.pending,
+      settle: { by: 'confirmed', cents: 6000 },
+      generation: now.generation,
+      wallet,
+      today: TODAY,
+    }),
+  ).toEqual({ ok: false, reason: 'stale' })
+})
+
+test('a credit ending or a milestone starting after the purchase day sends it to review', () => {
+  const route = routeOf(nine, 'kind:grocery.supermarket')
+  const day = '2026-12-02'
+  const instant = Date.parse(`${day}T18:00:00Z`)
+  const token = {
+    ...tokenOf({ ...route, day, issued: instant - HOUR }),
+    expires: instant + HOUR,
+  }
+  const at = (edit: (card: (typeof catalog.cards)[number]) => void) => {
+    const updated = structuredClone(catalog)
+    const card = updated.cards.find((c) => c.id === route.cardId)
+    if (!card) throw new Error(route.cardId)
+    edit(card)
+    useCatalog(updated)
+    try {
+      const result = check(token, eventOf(token, { instant, day }), {
+        today: '2026-12-04',
+        now: instant + HOUR,
+      })
+      return result.outcome === 'review' ? result.reason : result.outcome
+    } finally {
+      useCatalog(catalog)
+    }
+  }
+  const credit = {
+    id: 'watch-test-credit',
+    name: 'Test',
+    amount: 10,
+    period: 'monthly' as const,
+    match: { categories: ['streaming'] },
+  }
+  const milestone = {
+    id: 'watch-test-milestone',
+    spend: 15000,
+    period: 'calendar_year' as const,
+    points: 10000,
+  }
+  expect(at(() => {})).toBe('exact')
+  expect(
+    at((c) => c.credits.push({ ...credit, valid_to: '2026-12-31' } as never)),
+  ).toBe('exact')
+  expect(
+    at((c) => c.credits.push({ ...credit, valid_to: '2026-12-02' } as never)),
+  ).toBe('period')
+  expect(
+    at((c) => c.milestones.push({ ...milestone, valid_from: '2026-12-01' })),
+  ).toBe('exact')
+  expect(
+    at((c) => c.milestones.push({ ...milestone, valid_from: '2026-12-03' })),
+  ).toBe('period')
+})
+
+test('the exact amount decides the final check, for the card the Watch showed', () => {
+  const wallet = {
+    cards: [{ id: 'amex-business-platinum', added: '2026-11-01' }],
+  }
+  const token = tokenOf(routeOf(wallet, 'category:other'))
+  expect(token.cardId).toBe('amex-business-platinum')
+  const at = (cents: number) =>
+    check(token, eventOf(token, { cents }), { wallet })
+  expect(at(1234)).toMatchObject({
+    outcome: 'exact',
+    request: { cardId: 'amex-business-platinum', amount: 12.34 },
+  })
+  expect(at(501234)).toMatchObject({
+    outcome: 'review',
+    reason: 'conditions',
+    cents: 501234,
+    cardId: 'amex-business-platinum',
+  })
+
+  const estimateToken = tokenOf(routeOf(wallet, 'kind:grocery.supermarket'))
+  const estimate = check(
+    estimateToken,
+    eventOf(estimateToken, { amount: 'estimate', cents: 6000 }),
+    { wallet },
+  )
+  if (estimate.outcome !== 'estimate') throw new Error(estimate.outcome)
+  const settle = (cents: number) =>
+    watchSettle({
+      pending: estimate.pending,
+      settle: { by: 'confirmed', cents },
+      generation: session.generation,
+      wallet,
+      today: TODAY,
+    })
+  expect(settle(6000)).toMatchObject({ ok: true, cents: 6000 })
+  expect(settle(500000)).toEqual({ ok: false, reason: 'conditions' })
+})

@@ -88,7 +88,7 @@ nonisolated struct WatchSnapshot: Codable, Equatable {
 
     // Foundation turns 2026-02-30 into March 2, so a day must come back as
     // it went in.
-    private static func civilDay(_ text: String) -> (year: Int, month: Int, day: Int)? {
+    static func civilDay(_ text: String) -> (year: Int, month: Int, day: Int)? {
         let parts = text.split(separator: "-", omittingEmptySubsequences: false)
         guard text.count == 10, parts.count == 3,
               let year = Int(parts[0]), let month = Int(parts[1]), let day = Int(parts[2]),

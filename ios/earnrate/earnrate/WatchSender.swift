@@ -58,6 +58,18 @@ final class WatchSender: NSObject, WCSessionDelegate {
         owed = true
     }
 
+    // Whether the wallet the picks were worked out from is still the saved
+    // one. A read that fails (the phone locked meanwhile) owes the update to
+    // the first unlock: unreadable isn't unchanged, and it isn't empty.
+    func unchanged(since saved: Data?, read: () throws -> Data?) -> Bool {
+        do {
+            return try read() == saved
+        } catch {
+            owe()
+            return false
+        }
+    }
+
     func send(_ tables: Data, catalog: String, generation: Int) {
         guard let session, let (url, saved) = load() else { return }
         owed = false
@@ -107,11 +119,21 @@ final class WatchSender: NSObject, WCSessionDelegate {
         try? link.save(url)
     }
 
+    // A paired Watch with no folder yet: before the phone's first unlock it
+    // has none, so the first unlock tries again with the active Watch's
+    // context then.
+    private func noFolder() {
+        guard let session, session.activationState == .activated, session.isPaired, session.isWatchAppInstalled else { return }
+        owed = true
+    }
+
     // `watch` is the folder of the Watch that sent `request`, read when it
     // arrived: during a switch the old Watch's last callbacks can run after
     // the session is active for the new one.
     private func hear(_ request: WatchRequest?, from watch: URL?) {
-        guard let request, let watch, let (url, saved) = load(from: watch) else { return }
+        guard let request else { return }
+        guard let watch else { return noFolder() }
+        guard let (url, saved) = load(from: watch) else { return }
         var link = saved
         let heard = link.hear(request)
         sendClear(&link, at: url)
@@ -122,10 +144,12 @@ final class WatchSender: NSObject, WCSessionDelegate {
     // On launch, and after switching to another paired Watch, which has its
     // own folder and its own ask. The Watch may have lost what it was sent.
     private func activated(_ request: WatchRequest?, from watch: URL?) {
-        guard let watch, let (url, saved) = load(from: watch) else { return }
+        guard let watch else { return noFolder() }
+        guard let (url, saved) = load(from: watch) else { return }
         var link = saved
         if let request { _ = link.hear(request) }
         sendClear(&link, at: url)
+        if let session { prune(session, for: link) }
         link.resend()
         guard (try? link.save(url)) != nil, link.pairing != nil else { return }
         AppModel.shared.updateWatch()
@@ -164,4 +188,36 @@ final class WatchSender: NSObject, WCSessionDelegate {
         let watch = session.watchDirectoryURL
         Task { @MainActor in self.hear(request, from: watch) }
     }
+
+    // A purchase or cancel from the Watch, written before its receipt goes
+    // back. One the phone can't write yet gets no answer, and the Watch
+    // sends it again. Nothing is booked here.
+    nonisolated func session(_ session: WCSession, didReceiveUserInfo userInfo: [String: Any]) {
+        guard let inbox = WatchInbox.shared() else { return }
+        let retired = session.watchDirectoryURL.flatMap { folder -> [String]? in
+            guard case .link(let link) = WatchLink.load(folder.appending(path: WatchLink.fileName)) else { return nil }
+            return link.retired
+        } ?? []
+        let receipt: WatchReceipt?
+        do {
+            receipt = try inbox.take(userInfo, retired: retired)
+        } catch {
+            // At the first unlock the Watch gets its picks again, which
+            // wakes it to send what it's waiting on.
+            Task { @MainActor in WatchSender.shared.owe() }
+            return
+        }
+        if let message = receipt?.userInfo { session.transferUserInfo(message) }
+    }
+
+    // Purchases pending past their 30 days expire, and the Watch they came
+    // from hears so the next time it's the active one.
+    private func prune(_ session: WCSession, for link: WatchLink) {
+        guard let receipts = try? WatchInbox.shared()?.prune(for: link.pairing, retired: link.retired) else { return }
+        for receipt in receipts {
+            if let message = receipt.userInfo { session.transferUserInfo(message) }
+        }
+    }
+
+    nonisolated func session(_ session: WCSession, didFinish userInfoTransfer: WCSessionUserInfoTransfer, error: Error?) {}
 }

@@ -14116,23 +14116,27 @@ export function watchSettle(request: {
 
 // After every wallet save: the wallet generation, the Watch tokens issued
 // under it and the pending estimates, those from an older one marked stale.
+// `replaced`: the save was a move or restore that replaced the wallet, sent
+// once its write committed.
 export function watchSaved(request: {
   wallet?: unknown
   state?: WatchWalletState | null // the last call's
   tokens?: WatchToken[]
   pending?: WatchPending[]
+  replaced?: boolean
 }) {
   return watchWalletSaved({
     wallet: request.wallet ?? null,
     state: request.state ?? null,
     tokens: request.tokens ?? [],
     pending: request.pending ?? [],
+    replaced: request.replaced === true,
   })
 }
 
 function watchRouteDeps(c: Catalog): WatchRouteDeps {
   return {
-    route: (wallet, route, day) => {
+    route: (wallet, route, day, amount) => {
       const prepared = preparePhonePurchase(
         c,
         {
@@ -14142,6 +14146,7 @@ function watchRouteDeps(c: Catalog): WatchRouteDeps {
           whole: route.whole,
           counter: true,
           today: day,
+          amount,
         },
         day,
       )
