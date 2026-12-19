@@ -141,11 +141,12 @@ line([
 
 // On the Watch: Amount only for the Here row with the nudge's card, while
 // this Watch can record; anything else is the phone's.
-func row(_ id: String, card: String?, token: String? = nil, expires: Int64? = nil) -> WatchRow {
+func row(_ id: String, card: String?, token: String? = nil, expires: Int64? = nil, store: String? = nil) -> WatchRow {
     var row = WatchRow(id: id, label: id, cardId: card, name: card.map { "Name of \\($0)" }, rate: card == nil ? nil : "2%",
                        conditions: [], open: card == nil ? .phone : nil, reason: nil, expires: expires)
     row.token = token
     row.tokenGeneration = token == nil ? nil : 7
+    row.store = store
     return row
 }
 let soon = Int64(now.addingTimeInterval(240).timeIntervalSince1970 * 1000)
@@ -158,8 +159,8 @@ func screen(here: WatchRow?) -> WatchScreen {
                                  zone: zone.identifier, tables: tables)
     return WatchScreen(snapshot, now: now, zone: zone)
 }
-let here = screen(here: row("here", card: "amex-gold", token: "t-here", expires: soon))
-let gold = NudgeUse.Asked(delivery: "d-1", cardId: "amex-gold")
+let here = screen(here: row("here", card: "amex-gold", token: "t-here", expires: soon, store: "kroger"))
+let gold = NudgeUse.Asked(delivery: "d-1", cardId: "amex-gold", store: "kroger")
 func route(_ r: NudgeUseRoute) -> String {
     switch r {
     case .amount(let key, let token, let delivery): "amount:\\(key.hasPrefix("here|")):\\(token):\\(delivery)"
@@ -174,6 +175,15 @@ line([
     route(.of(gold, screen: nil, recording: true, paired: true)),
     route(.of(gold, screen: screen(here: nil), recording: true, paired: true)),
     route(.of(gold, screen: screen(here: row("here", card: "amex-gold", expires: soon)), recording: true, paired: true)),
+    // Here moved to another store with the same card, or its store can't be told.
+    route(.of(NudgeUse.Asked(delivery: "d-1", cardId: "amex-gold", store: "costco"), screen: here, recording: true, paired: true)),
+    route(.of(NudgeUse.Asked(delivery: "d-1", cardId: "amex-gold"), screen: here, recording: true, paired: true)),
+    route(.of(gold, screen: screen(here: row("here", card: "amex-gold", token: "t-here", expires: soon)), recording: true, paired: true)),
+])
+line([
+    NudgeUse.asked(["nudge": "p1", "delivery": "d-1", "card": "amex-gold", "store": "kroger"], category: NudgeUse.open,
+                   action: NudgeUse.action)?.store ?? "nil",
+    NudgeUse.asked(info, category: NudgeUse.open, action: NudgeUse.action)?.store ?? "nil",
 ])
 
 // Amount opened from a nudge stays open for its token as any row's does,
@@ -266,7 +276,11 @@ describe.skipIf(!swiftc)('a store nudge’s I used it', () => {
           'phone:d-1',
           'phone:d-1',
           'phone:d-1',
+          'phone:d-1',
+          'phone:d-1',
+          'phone:d-1',
         ].join('|'),
+        'kroger|nil',
         'true|false|true',
         'd-1|true|nil',
         '0|true|f-1|true|nil|0',
@@ -312,7 +326,8 @@ describe('the notification’s actions', () => {
       'content.categoryIdentifier = use == nil ? Self.category : WatchSender.shared.nudgeUse()',
     )
     expect(post).toContain('info[NudgeUse.cardKey] = use.cardId')
-    expect(post).not.toMatch(/query|merchantId/)
+    expect(post).toContain('info[NudgeUse.storeKey] = use.merchantId')
+    expect(post, 'never the place’s name').not.toMatch(/query/)
   })
 
   test('only the action takes I used it: a body tap opens the store, never records', () => {

@@ -716,7 +716,9 @@ export type WatchCompact = {
   abroad: boolean
   everyday: WatchCompactRow[]
   kinds: WatchCompactRow[]
-  here: (WatchCompactRow & { expires: number }) | null
+  // `store`: the store's id, as its Here token names it, so a nudge's I
+  // used it opens Amount only at the store it named.
+  here: (WatchCompactRow & { expires: number; store?: string }) | null
   bonuses: WatchTables['bonuses']
   rules: WatchRule[]
   // Card id to its color (src/format/card-art.ts), for the cards the kept
@@ -768,7 +770,13 @@ export function watchCompact(
   const kinds = places.kinds.map(compact.row)
   const fresh =
     here && now < here.expires
-      ? { ...compact.row(here), expires: here.expires }
+      ? {
+          ...compact.row(here),
+          expires: here.expires,
+          ...(here.pick === null || here.detail.merchantId === null
+            ? {}
+            : { store: here.detail.merchantId }),
+        }
       : null
   const named = [
     ...everyday,

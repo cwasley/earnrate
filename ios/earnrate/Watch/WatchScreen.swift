@@ -133,6 +133,8 @@ nonisolated struct WatchScreen: Equatable {
 
     let message: Message?
     let here: Row?
+    // Here's store by earnrate's id, when the phone sent it.
+    let hereStore: String?
     let everyday: [Row]
     let places: [Row]
     let bonuses: [Bonus]
@@ -150,6 +152,7 @@ nonisolated struct WatchScreen: Equatable {
         else {
             message = snapshot.tables?.state == .empty ? .addCards : .openPhone
             here = nil
+            hereStore = nil
             everyday = []
             places = []
             bonuses = []
@@ -163,6 +166,7 @@ nonisolated struct WatchScreen: Equatable {
         everyday = tables.everyday.map { Self.row($0, rules: rules, colors: colors) }
         places = tables.kinds.map { Self.row($0, rules: rules, colors: colors) }
         here = tables.here.flatMap { $0.fresh(at: now) ? Self.row($0, rules: rules, colors: colors) : nil }
+        hereStore = here == nil ? nil : tables.here?.store
         var names: [String: String] = [:]
         for row in tables.everyday + tables.kinds + [tables.here].compactMap({ $0 }) {
             if let card = row.cardId, let name = row.name, names[card] == nil { names[card] = name }

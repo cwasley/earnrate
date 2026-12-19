@@ -265,12 +265,14 @@ describe('the Watch’s Here and its purchase go by the same store', () => {
     expect(here('whole-foods').compact.here).toMatchObject({
       label: 'Whole Foods Market',
       open: null,
+      store: 'whole-foods',
     })
     expect(here('costco').compact.here).toMatchObject({
       label: 'This place',
       cardId: null,
       open: 'phone',
     })
+    expect(here('costco').compact.here, 'no store without a pick').not.toHaveProperty('store')
     expect(
       here('whole-foods').compact,
       'nothing more goes to the Watch',

@@ -13,9 +13,11 @@ nonisolated enum NudgeUse {
     static let queue = "storeNudge.queue"
     static let action = "use"
     // userInfo keys beside the place's (`nudge`): the delivery the phone
-    // kept for this nudge and the card it named, never the store's name.
+    // kept for this nudge, the card it named and the store's id, never the
+    // place's name.
     static let deliveryKey = "delivery"
     static let cardKey = "card"
+    static let storeKey = "store"
 
     static func category(paired: Bool, watchApp: Bool) -> String {
         paired && !watchApp ? queue : open
@@ -24,6 +26,7 @@ nonisolated enum NudgeUse {
     struct Asked: Equatable {
         let delivery: String
         let cardId: String
+        var store: String? = nil
     }
 
     // The I used it a tap on `action` asked for, from a nudge posted with
@@ -33,7 +36,8 @@ nonisolated enum NudgeUse {
               let delivery = userInfo[deliveryKey] as? String, (1...100).contains(delivery.count),
               let card = userInfo[cardKey] as? String, (1...200).contains(card.count)
         else { return nil }
-        return Asked(delivery: delivery, cardId: card)
+        let store = (userInfo[storeKey] as? String).flatMap { (1...200).contains($0.count) ? $0 : nil }
+        return Asked(delivery: delivery, cardId: card, store: store)
     }
 }
 

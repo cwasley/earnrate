@@ -1349,6 +1349,7 @@ nonisolated struct NudgeWatchRows: Decodable {
         if let use {
             info[NudgeUse.deliveryKey] = use.id
             info[NudgeUse.cardKey] = use.cardId
+            info[NudgeUse.storeKey] = use.merchantId
         }
         content.userInfo = info
         let trigger = delay.map { UNTimeIntervalNotificationTrigger(timeInterval: $0, repeats: false) }

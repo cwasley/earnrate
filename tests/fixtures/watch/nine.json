@@ -251,7 +251,8 @@
     "open": null,
     "reason": null,
     "tag": null,
-    "expires": 1796580240000
+    "expires": 1796580240000,
+    "store": "whole-foods"
   },
   "bonuses": [],
   "rules": [
