@@ -147,7 +147,8 @@
       "rule": null,
       "open": null,
       "reason": "None of your cards earns rewards you can spend here.",
-      "tag": null
+      "tag": null,
+      "poi": ["MKPOICategoryFoodMarket"]
     },
     {
       "id": "kind:dining",
@@ -159,7 +160,8 @@
       "rule": null,
       "open": null,
       "reason": "None of your cards earns rewards you can spend here.",
-      "tag": null
+      "tag": null,
+      "poi": ["MKPOICategoryRestaurant"]
     },
     {
       "id": "kind:dining.fast_food",
@@ -183,7 +185,8 @@
       "rule": null,
       "open": null,
       "reason": "None of your cards earns rewards you can spend here.",
-      "tag": null
+      "tag": null,
+      "poi": ["MKPOICategoryCafe"]
     },
     {
       "id": "kind:dining.bars",
@@ -195,7 +198,8 @@
       "rule": null,
       "open": null,
       "reason": "None of your cards earns rewards you can spend here.",
-      "tag": null
+      "tag": null,
+      "poi": ["MKPOICategoryNightlife"]
     },
     {
       "id": "kind:gas",
@@ -207,7 +211,8 @@
       "rule": null,
       "open": null,
       "reason": "None of your cards earns rewards you can spend here.",
-      "tag": null
+      "tag": null,
+      "poi": ["MKPOICategoryGasStation"]
     },
     {
       "id": "kind:drugstore",
@@ -219,7 +224,8 @@
       "rule": null,
       "open": null,
       "reason": "None of your cards earns rewards you can spend here.",
-      "tag": null
+      "tag": null,
+      "poi": ["MKPOICategoryPharmacy"]
     }
   ],
   "here": null,
