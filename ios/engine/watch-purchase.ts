@@ -73,6 +73,8 @@ export type WatchWalletState = { generation: number; holdings: string }
 const WatchPurchaseEvent = z.object({
   format: z.literal(WATCH_PURCHASE_FORMAT),
   pairing: z.string().min(1).max(200),
+  // The token's wallet generation, as stamped on its row
+  // (`tokenGeneration`), never the snapshot's link generation.
   generation: z.number().int().nonnegative(),
   event: z.string().min(1).max(100),
   delivery: z.string().min(1).max(100).nullable().optional(),
@@ -374,7 +376,8 @@ function holdingsKey(wallet: Wallet): string {
 
 // The one rule for booking a Watch purchase without the person: its row's
 // token is the one the purchase names, for the same card and day, issued
-// under the wallet generation and card data still in use, and the purchase
+// under the wallet generation the purchase echoes, which must still be the
+// phone's (`generation`), and the card data still in use, and the purchase
 // fell between the token's issue and expiry (give or take clock skew).
 // Anything else goes to the phone as a review.
 function issueStands(

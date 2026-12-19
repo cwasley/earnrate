@@ -174,6 +174,18 @@ describe('one booking path', () => {
     ).toMatchObject({ outcome: 'review', reason: 'stale' })
   })
 
+  test('a purchase echoing another generation than its token’s, such as the Watch link’s, is reviewed', () => {
+    const other = { cards: [{ id: 'apple-card', added: '2026-11-01' }] }
+    const kept = issue(flat, saved(flat, saved(other, null)))
+    expect(kept.state.generation).toBe(2)
+    const token = `tok-${ROW}-2`
+    expect(check(flat, kept, event(token, 1))).toMatchObject({
+      outcome: 'review',
+      reason: 'stale',
+    })
+    expect(check(flat, kept, event(token, 2)).outcome).toBe('exact')
+  })
+
   test('a reset keeps the generation, so a token from before never matches again', () => {
     const first = issue(flat, saved(flat, null))
     const gone = saved(flat, first, true)
@@ -235,6 +247,21 @@ describe('the phone books Watch purchases through Spending’s one writer', () =
     expect(send).toMatch(
       /WatchBooking\.shared\.issue\(routes, wallet: saved, pairing: pairing,[\s\S]+compact = WatchBooking\.stamped\(compact, tokens\)/,
     )
+  })
+
+  test('each row the Watch is sent carries its token’s own generation, and the checks echo that, not the booking file’s', async () => {
+    const booking = await source('earnrate/WatchBooking.swift')
+    const stamped = body(booking, 'static func stamped(')
+    expect(stamped).toContain('row["token"] = issued.token')
+    expect(stamped).toContain('row["tokenGeneration"] = issued.generation')
+    const checks = body(
+      await source('earnrate/WatchReceiptFixtures.swift'),
+      'enum WatchBookingChecks',
+    )
+    const purchase = checks.slice(0, checks.indexOf('func purchase('))
+    expect(purchase).toContain('WatchBooking.stamped(')
+    expect(purchase).toContain('sentRow["tokenGeneration"]')
+    expect(purchase).not.toMatch(/state\?\["generation"\]|tokens\.allSatisfy/)
   })
 
   test('each outcome resolves the inbox, and the engine sees every other event as seen', async () => {

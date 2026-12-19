@@ -105,15 +105,23 @@ enum WatchBookingChecks {
         let routes = watch?["routes"] as? [[String: Any]] ?? []
         precondition(routes.contains { $0["rowId"] as? String == row }, "no route for the fixture row")
         let pairing = WatchReceiptFixtures.pairing
+        // A card change before the rows go: the wallet's generation is past
+        // the Watch link's, which stays 1.
+        _ = try await writer.access { _ in
+            try await booking.saved(Data(#"{"cards":[{"added":"2026-11-01","id":"apple-card"}]}"#.utf8), engine: engine)
+        }
         let tokens = try await booking.issue(routes, wallet: wallet, pairing: pairing, expires: { _ in ms + 3_600_000 },
                                              engine: engine, now: now)
         let again = try await booking.issue(routes, wallet: wallet, pairing: pairing, expires: { _ in ms + 3_600_000 },
                                             engine: engine, now: now)
         precondition(again == tokens, "the same route got a second token")
-        let issued = try booking.read()
-        let generation = (issued.state?["generation"] as? NSNumber)?.intValue ?? 0
-        precondition(generation > 0 && issued.tokens.allSatisfy { ($0["generation"] as? NSNumber)?.intValue == generation },
-                     "tokens aren't stamped with the wallet's generation")
+        // What the Watch is sent: each row's token and its generation.
+        let sent = WatchBooking.stamped(watch?["compact"] as? [String: Any] ?? [:], tokens)
+        let sentRows = ["everyday", "kinds"].flatMap { sent[$0] as? [[String: Any]] ?? [] }
+        guard let sentRow = sentRows.first(where: { $0["id"] as? String == row }), let shown = sentRow["token"] as? String,
+              let generation = (sentRow["tokenGeneration"] as? NSNumber)?.intValue
+        else { preconditionFailure("the fixture row went without its token") }
+        precondition(generation > 1, "the row's generation isn't the wallet's")
         #if !targetEnvironment(simulator)
         let protection = try booking.file.resourceValues(forKeys: [.fileProtectionKey]).fileProtection
         precondition(protection == .complete, "the booking file isn't fully protected")
@@ -122,9 +130,9 @@ enum WatchBookingChecks {
         precondition(excluded == true, "the booking file is in backups")
 
         func purchase(_ event: String, cents: Int = 1234, amount: WatchPurchase.Amount = .exact,
-                      token: String? = nil, at instant: Int64 = ms) -> [String: Any] {
-            WatchPurchase(format: WatchPurchase.format, pairing: pairing, generation: generation, event: event,
-                          delivery: nil, token: token ?? tokens[row] ?? "", cardId: card, instant: instant, day: today,
+                      token: String? = nil, echoed: Int? = nil, at instant: Int64 = ms) -> [String: Any] {
+            WatchPurchase(format: WatchPurchase.format, pairing: pairing, generation: echoed ?? generation, event: event,
+                          delivery: nil, token: token ?? shown, cardId: card, instant: instant, day: today,
                           zone: TimeZone.current.identifier, cents: cents, amount: amount).userInfo ?? [:]
         }
         func state(_ event: String) throws -> WatchReceipt.State? {
@@ -213,9 +221,16 @@ enum WatchBookingChecks {
                          && (joined[0].state == .recorded || joined[0].state == .nothing), "\(event) didn't become one purchase")
         }
 
+        // A purchase echoing the Watch link's generation, not its row's, isn't booked.
+        _ = try inbox.take(purchase("link-generation", cents: 1111, echoed: 1), retired: [])
+        owed = await book()
+        let linked = try inbox.entries().first { $0.event == "link-generation" }
+        let linkedRows = try rows("link-generation")
+        precondition(owed && linked?.review == "stale" && linkedRows.isEmpty, "a mismatched generation was booked")
+
         // A replaced wallet: the generation moves on, its tokens go, and a
         // purchase from before goes to review.
-        let old = tokens[row]
+        let old = shown
         _ = try await writer.access { current in
             try booking.replaced()
             return try await booking.saved(current, engine: engine)

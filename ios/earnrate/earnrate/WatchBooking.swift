@@ -107,12 +107,18 @@ import Foundation
 
     // MARK: Tokens
 
+    // A token and the wallet generation it was issued under, for one row.
+    struct Issued: Equatable {
+        let token: String
+        let generation: Int
+    }
+
     // A token for each route the engine's `watch` gave (`routes`), stamped
     // with the generation of `wallet`, which must still be the saved one.
     // One already issued to the pairing for the same route is kept, with the
     // later expiry. Row id → token, for the rows sent.
     func issue(_ routes: [[String: Any]], wallet: Data?, pairing: String, expires: (String) -> Int64,
-               engine: Engine, now: Date = .now) async throws -> [String: String] {
+               engine: Engine, now: Date = .now) async throws -> [String: Issued] {
         try await commit().access { current in
             guard current == wallet else { throw SpendFailure.conflict }
             let generation = try await saved(current, engine: engine)
@@ -120,7 +126,7 @@ import Foundation
             let ms = Int64((now.timeIntervalSince1970 * 1000).rounded(.down))
             let keep = Int64(Self.retry * 1000)
             kept.tokens.removeAll { (($0["expires"] as? NSNumber)?.int64Value ?? 0) + keep < ms }
-            var issued: [String: String] = [:]
+            var issued: [String: Issued] = [:]
             for route in routes {
                 guard let row = route["rowId"] as? String else { continue }
                 let until = expires(row)
@@ -130,7 +136,7 @@ import Foundation
                 }), let token = kept.tokens[at]["token"] as? String {
                     let was = (kept.tokens[at]["expires"] as? NSNumber)?.int64Value ?? 0
                     kept.tokens[at]["expires"] = NSNumber(value: max(was, until))
-                    issued[row] = token
+                    issued[row] = Issued(token: token, generation: generation)
                     continue
                 }
                 var token = route
@@ -140,7 +146,7 @@ import Foundation
                 token["generation"] = generation
                 token["expires"] = NSNumber(value: until)
                 kept.tokens.append(token)
-                issued[row] = name
+                issued[row] = Issued(token: name, generation: generation)
             }
             try write(kept)
             return issued
@@ -155,14 +161,17 @@ import Foundation
         return NSDictionary(dictionary: a).isEqual(to: b)
     }
 
-    // The compact table with each row's token, for the Watch to send back
-    // with a purchase.
-    static func stamped(_ compact: [String: Any], _ tokens: [String: String]) -> [String: Any] {
+    // The compact table with each row's token and the wallet generation it
+    // was issued under, which the Watch sends back as a purchase's `token`
+    // and `generation`. Not the snapshot's generation: that one is the
+    // Watch link's, and moves on only with a replacing move or restore.
+    static func stamped(_ compact: [String: Any], _ tokens: [String: Issued]) -> [String: Any] {
         var compact = compact
         func stamp(_ row: [String: Any]) -> [String: Any] {
-            guard let id = row["id"] as? String, let token = tokens[id] else { return row }
+            guard let id = row["id"] as? String, let issued = tokens[id] else { return row }
             var row = row
-            row["token"] = token
+            row["token"] = issued.token
+            row["tokenGeneration"] = issued.generation
             return row
         }
         for list in ["everyday", "kinds"] {
