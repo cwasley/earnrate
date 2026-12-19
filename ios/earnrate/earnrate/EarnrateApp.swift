@@ -41,8 +41,10 @@ enum Route: Hashable {
     case here
     // A place Card for here found, or a watched one; `shown`, the card the
     // trip's Lock Screen showed there; `tap`, one per accepted Lock Screen tap
-    // so each opens its own answer.
-    case place(String, kind: String?, from: String? = nil, at: Spot? = nil, shown: String? = nil, tap: String? = nil)
+    // so each opens its own answer; `use`, a nudge's I used it, which opens
+    // the record sheet for the card it named.
+    case place(String, kind: String?, from: String? = nil, at: Spot? = nil, shown: String? = nil, tap: String? = nil,
+               use: NudgeRecord? = nil)
     case card(String)
     case keep(String) // a saved card's page at its fee section, from a fee reminder
     case offer(String) // a card's page at its welcome offer, from an offer watch
@@ -196,8 +198,8 @@ extension View {
             switch route {
             case .answer(let asked, let personal): AnswerScreen(query: asked, personal: personal).id(route)
             case .here: HereScreen()
-            case .place(let name, let kind, let from, let at, let shown, let tap):
-                AnswerScreen(query: name, kind: kind, kindFrom: from, whole: true, at: at, personal: shown != nil, shown: shown).id("\(name)|\(kind ?? "")|\(shown ?? "")|\(tap ?? "")")
+            case .place(let name, let kind, let from, let at, let shown, let tap, let use):
+                AnswerScreen(query: name, kind: kind, kindFrom: from, whole: true, at: at, personal: shown != nil, shown: shown, use: use).id("\(name)|\(kind ?? "")|\(shown ?? "")|\(tap ?? "")|\(use?.delivery ?? "")")
             case .card(let id): CardPageView(id: id).id(id)
             case .keep(let id): CardPageView(id: id, feeFirst: true).id("keep|\(id)")
             case .offer(let id): CardPageView(id: id, offerFirst: true).id("offer|\(id)")

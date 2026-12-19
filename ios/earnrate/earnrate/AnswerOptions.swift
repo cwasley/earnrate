@@ -171,6 +171,8 @@ struct RecordSheet: View {
     let abroad: Bool
     let payment: String?
     var whole = false
+    // When it was paid, for a nudge's I used it; now when nil.
+    var paid: Date?
     // Whether a purchase stays recorded (Undo takes it back out).
     var kept: (Bool) -> Void = { _ in }
 
@@ -338,7 +340,7 @@ struct RecordSheet: View {
         guard let amount, !working else { return }
         working = true
         defer { working = false }
-        let date = purchaseDate ?? .now
+        let date = purchaseDate ?? paid ?? .now
         purchaseDate = date
         do {
             let result = try await model.record(target.cardId, id: purchaseID, date: date, query: query, store: store,

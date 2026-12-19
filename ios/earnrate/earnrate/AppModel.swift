@@ -168,6 +168,7 @@ struct BillRequest: Equatable {
         case web(URL) // an earnrate.dev link (Universal Links)
         case newsCard(String, URL) // an announcement's card, or its page on the site when the phone's data hasn't the card
         case watched(String) // a store nudge, by its place's id
+        case used(String) // a store nudge's I used it, by its delivery: the record sheet
         case purchases // the Apple Pay purchases logged
         case changes // What changed on the saved cards
         case todo // several reminders at once: My wallet's to-do
@@ -3073,6 +3074,8 @@ struct BillRequest: Equatable {
         case .watched(let id):
             guard let place = StoreNudges.shared.places.first(where: { $0.id == id }) else { return }
             openPlace(place)
+        case .used(let id):
+            openUsed(id)
         }
     }
 
@@ -3087,6 +3090,25 @@ struct BillRequest: Equatable {
     private func openPlace(_ place: WatchedPlace, shown: String? = nil, tap: String? = nil) {
         let picked = place.kind != nil && PlaceKinds.shared.kind(name: place.name, mapID: nil, at: place.location) == place.kind
         let route = Route.place(place.query, kind: place.kind, from: picked ? "picked" : nil, at: Spot(place), shown: shown, tap: tap)
+        if hasCards {
+            tab = .wallet
+            setWalletPath([route])
+        } else {
+            tab = .store
+            storePath = [route]
+        }
+    }
+
+    // The answer for a nudge's store, from the place's own name, with the
+    // record sheet open for the card the nudge named, dated when I used it
+    // was tapped. A place since removed is found by its name alone.
+    private func openUsed(_ id: String) {
+        guard let delivery = StoreNudges.shared.delivery(id) else { return }
+        let place = StoreNudges.shared.places.first { $0.id == delivery.place }
+        let picked = place.map { p in p.kind != nil && PlaceKinds.shared.kind(name: p.name, mapID: nil, at: p.location) == p.kind } ?? false
+        let use = NudgeRecord(delivery: delivery.id, cardId: delivery.cardId, paid: delivery.usedAt ?? delivery.at)
+        let route = Route.place(delivery.query, kind: delivery.kind, from: picked ? "picked" : nil, at: place.map { Spot($0) },
+                                shown: delivery.cardId, tap: UUID().uuidString, use: use)
         if hasCards {
             tab = .wallet
             setWalletPath([route])
