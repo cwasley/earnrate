@@ -311,6 +311,47 @@ export function settleWatchEstimate(
   }
 }
 
+// A purchase held for review, counted as the person confirms it on the
+// phone at its own amount or one they enter: the route kept for it, run
+// through the same checks as a booking from the Watch, on the day it was
+// paid. A changed wallet or card data is what confirming settles, so
+// neither is asked; a turned period, a later day, another route or a
+// condition still holds it.
+export function countWatchHeld(
+  catalog: Catalog,
+  input: {
+    route: WatchRoute
+    cents: number
+    day: string
+    wallet: unknown
+    today: string
+  },
+  deps: WatchRouteDeps,
+):
+  | { ok: true; cents: number; request: WatchBooking }
+  | { ok: false; reason: WatchReview | 'amount' } {
+  const { route, cents, day } = input
+  if (!Number.isSafeInteger(cents) || cents < 1)
+    return { ok: false, reason: 'amount' }
+  if (!IsoDate.safeParse(day).success) return { ok: false, reason: 'day' }
+  if (
+    typeof route !== 'object' ||
+    typeof route.cardId !== 'string' ||
+    typeof route.query !== 'string' ||
+    route.abroad
+  )
+    return { ok: false, reason: 'route' }
+  const why = unbookable(catalog, deps, {
+    wallet: input.wallet,
+    route,
+    day,
+    today: input.today,
+    cents,
+  })
+  if (why) return { ok: false, reason: why }
+  return { ok: true, cents, request: booking(route, cents, day, input.today) }
+}
+
 // Run on every wallet save. The wallet generation moves on when anything
 // but tracked spending changed; tokens from an older one are dropped (a
 // purchase on one goes to review), and pending estimates from one are

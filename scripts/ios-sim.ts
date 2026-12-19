@@ -149,6 +149,9 @@ const LOCK_SCREEN = [
   'YES',
 ]
 
+// Watch booking on, for Watch purchases' review on the phone.
+const WATCH_BOOKING = ['-EarnrateWatchBooking', 'YES']
+
 // Every screen `-EarnrateOpen` reaches (AppModel.openForScreenshot), with
 // the welcome a fresh install shows.
 export const SCREENS: Screen[] = [
@@ -169,6 +172,18 @@ export const SCREENS: Screen[] = [
     wait: 6,
   },
   { name: 'settings-icloud', open: 'settings:icloud', wait: 6 },
+  {
+    name: 'settings-watch-purchases',
+    open: 'settings:watch-purchases',
+    wait: 6,
+    args: WATCH_BOOKING,
+  },
+  {
+    name: 'settings-watch-purchases-end',
+    open: 'settings:watch-purchases-end',
+    wait: 6,
+    args: WATCH_BOOKING,
+  },
   {
     name: 'settings-lock',
     open: 'settings:lock',

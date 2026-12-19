@@ -644,6 +644,7 @@ import {
   type WatchStore,
 } from './watch-tables.ts'
 import {
+  countWatchHeld,
   settleWatchEstimate,
   watchPurchase as checkWatchPurchase,
   watchRoutes,
@@ -14469,6 +14470,7 @@ const engine = {
   watchPrepared: call(watchPrepared),
   watchPurchase: call(watchPurchase),
   watchSettle: call(watchSettle),
+  watchCount: call(watchCount),
   watchSaved: call(watchSaved),
   lockPick: call(lockPick),
   shoppingStore: call(shoppingStore),
@@ -14707,6 +14709,29 @@ export function watchSettle(request: {
       settle: request.settle,
       generation: request.generation,
       version: dataVersion,
+      wallet: request.wallet ?? null,
+      today: request.today ?? localToday(),
+    },
+    watchRouteDeps(c),
+  )
+}
+
+// A purchase held for review, confirmed on the phone: the route kept for
+// it, checked again now. The booking it becomes, or why it still can't be.
+export function watchCount(request: {
+  route: WatchRoute
+  cents: number
+  day: string
+  wallet?: unknown
+  today?: string
+}) {
+  const c = loaded()
+  return countWatchHeld(
+    c,
+    {
+      route: request.route,
+      cents: request.cents,
+      day: request.day,
       wallet: request.wallet ?? null,
       today: request.today ?? localToday(),
     },

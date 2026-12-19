@@ -15,6 +15,7 @@ struct WalletSettingsSheet: View {
     @State private var explainingNudges = false
     @State private var path: [Page] = []
     @State private var detent = PresentationDetent.medium
+    @State private var watchWaiting = 0
     private static let icloudAnchor = "icloud"
 
     // Counted in `model.savingCredits` from the tap, so the score under the
@@ -82,6 +83,15 @@ struct WalletSettingsSheet: View {
                     if let applePay = model.home?.applePay {
                         Section {
                             RowLinkTo(title: applePay.title) { ApplePaySetupView(text: applePay) }
+                        }
+                        .surfaceRows()
+                    }
+                    if WatchBooking.shown {
+                        Section {
+                            NavigationLink(value: Page.watchPurchases) {
+                                WatchPurchasesRow(count: watchWaiting)
+                            }
+                            .navigationLinkIndicatorVisibility(.hidden)
                         }
                         .surfaceRows()
                     }
@@ -184,6 +194,16 @@ struct WalletSettingsSheet: View {
                     }
                     path = [.applePay]
                 }
+                // `settings:watch-purchases` (`-end`) opens Watch purchases
+                // from fixtures, with `-EarnrateWatchBooking YES`.
+                if detail.hasPrefix("watch-purchases"), WatchBooking.shown {
+                    detent = .large
+                    while settings == nil {
+                        try? await Task.sleep(for: .milliseconds(300))
+                        if Task.isCancelled { return }
+                    }
+                    path = [.watchPurchases]
+                }
                 // `settings:news` and `settings:notify-off` open at full
                 // height, `settings:news-on` and `settings:news-off` then turn
                 // announcements on or off as the switch does.
@@ -219,6 +239,11 @@ struct WalletSettingsSheet: View {
                 }
                 await StoreNudges.shared.refreshAccess()
             }
+            // Again on the way back from Watch purchases.
+            .task(id: path) {
+                guard WatchBooking.shown, path.isEmpty, let waiting = try? await model.watchReview() else { return }
+                watchWaiting = waiting.count
+            }
             // Back from the Settings app with the sheet still open.
             .onChange(of: scenePhase) { _, phase in
                 guard phase == .active else { return }
@@ -232,6 +257,7 @@ struct WalletSettingsSheet: View {
                 case .spending: MySpendingView()
                 case .applePay:
                     if let applePay = model.home?.applePay { ApplePaySetupView(text: applePay) }
+                case .watchPurchases: WatchPurchasesView()
                 }
             }
             #if DEBUG
@@ -281,6 +307,7 @@ private struct NotifyLabel: View {
 private enum Page: Hashable {
     case spending
     case applePay // only from `-EarnrateOpen settings:apple-pay`; the row is a link
+    case watchPurchases
 }
 
 // "My spending" with "Typical" or "$2,340/mo" beside it, under it at the
