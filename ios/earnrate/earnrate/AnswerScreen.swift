@@ -233,7 +233,8 @@ struct AnswerScreen: View {
     }
 
     // Once, on the first answer: only for the nudge's own card, when this
-    // answer can record it. Otherwise the answer shows as a tap opens it.
+    // answer can record it and the nudge still waits. Otherwise the answer
+    // shows as a tap opens it, and the nudge waits in Watch purchases.
     private func openUsed(_ answer: Answer, key: Key) {
         guard let use, !usedOpened else { return }
         usedOpened = true
@@ -246,6 +247,7 @@ struct AnswerScreen: View {
         } else {
             return
         }
+        guard StoreNudges.shared.opened(use.delivery) else { return }
         recording = Recording(target: target, ask: ask, store: answer.title, kind: key.kind, kindFrom: key.kindFrom,
                               abroad: key.abroad, payment: key.payment, paid: use.paid, delivery: use.delivery)
     }

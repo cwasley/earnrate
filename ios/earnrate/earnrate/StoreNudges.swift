@@ -1424,17 +1424,23 @@ nonisolated struct NudgeWatchRows: Decodable {
 
     // I used it on the phone or from a Watch: `opens` when it was tapped
     // on this phone with the app opening, which opens the record sheet;
-    // otherwise it waits in Watch purchases. Taken once; a tap after that,
-    // or one this phone can't keep, opens the store's answer as the body does.
+    // either way it waits in Watch purchases until a sheet opens for it
+    // (`opened`). Taken once; a tap after that, or one this phone can't
+    // keep, opens the store's answer as the body does.
     func used(_ id: String, place: String?, opens: Bool) {
-        let how = opens ? NudgeDelivery.phone : NudgeDelivery.queued
-        let taken = changeDeliveries { NudgeDeliveries.take(&$0, id, how: how, now: .now) != nil } == true
+        let taken = changeDeliveries { NudgeDeliveries.take(&$0, id, how: NudgeDelivery.queued, now: .now) != nil } == true
         guard opens else { return }
         if taken {
             AppModel.shared.go(.used(id))
         } else if let place {
             AppModel.shared.go(.watched(place))
         }
+    }
+
+    // The record sheet is opening for it: false when it's no longer waiting
+    // or this can't be saved, and the sheet stays shut.
+    func opened(_ id: String) -> Bool {
+        changeDeliveries { NudgeDeliveries.opened(&$0, id) } == true
     }
 
     // Recorded or discarded from Watch purchases.

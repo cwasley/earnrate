@@ -14,8 +14,9 @@ nonisolated struct NudgeDelivery: Codable, Equatable, Identifiable {
     let cardId: String
     let day: String
     let at: Date
-    // nil until I used it is taken: `phone` (its amount opened there),
-    // `queued` (waiting in Watch purchases), `settled` (recorded or
+    // nil until I used it is taken: `queued` (waiting in Watch purchases,
+    // also while a tap on the phone opens its sheet), `phone` (the sheet
+    // opened), `settled` (recorded or
     // discarded from there) or `watch` (a Watch purchase carrying it was
     // checked, by `event`). Read as a string so a later value never makes
     // the file unreadable.
@@ -85,6 +86,14 @@ nonisolated enum NudgeDeliveries {
         list[i].use = how
         list[i].usedAt = now
         return list[i]
+    }
+
+    // The record sheet opened for one taken on the phone or waiting there:
+    // it's the phone's from then on. False for any other.
+    static func opened(_ list: inout [NudgeDelivery], _ id: String) -> Bool {
+        guard let i = list.firstIndex(where: { $0.id == id }), list[i].waiting else { return false }
+        list[i].use = NudgeDelivery.phone
+        return true
     }
 
     // Recorded or discarded from Watch purchases.

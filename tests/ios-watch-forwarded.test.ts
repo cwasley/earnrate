@@ -85,6 +85,17 @@ said.append("\\(NudgeDeliveries.settle(&list, "d-2")):\\(NudgeDeliveries.settle(
 said.append(NudgeDeliveries.waiting(list).map(\\.id).joined(separator: ","))
 line(said)
 
+// A tap on the phone waits until its sheet opens, once.
+var opening = [delivery("o-1", at: now), delivery("o-2", at: now)]
+_ = NudgeDeliveries.take(&opening, "o-1", how: NudgeDelivery.queued, now: now)
+line([
+    "\\(NudgeDeliveries.opened(&opening, "o-1"))",
+    "\\(NudgeDeliveries.opened(&opening, "o-1"))",
+    "\\(NudgeDeliveries.opened(&opening, "o-2"))",
+    opening[0].use ?? "nil",
+    NudgeDeliveries.waiting(opening).map(\\.id).joined(separator: ","),
+])
+
 // A Watch purchase that was checked takes it: only that event books it
 // again, and the phone can't take it.
 var watched = [delivery("w-1", at: now), delivery("w-2", at: now)]
@@ -232,6 +243,7 @@ describe.skipIf(!swiftc)('a store nudge’s I used it', () => {
           'false:true:false',
           'd-3',
         ].join('|'),
+        'true|false|false|phone|',
         'true|true|false|false|e-1|none|none|w-2',
         'wait|new',
         'split|false|true',
@@ -306,6 +318,9 @@ describe('the notification’s actions', () => {
       'func used(_ id: String, place: String?, opens: Bool)',
     )
     expect(used).toMatch(/guard opens else \{ return \}/)
+    // Waiting in Watch purchases until the sheet really opens.
+    expect(used).toContain('how: NudgeDelivery.queued')
+    expect(used).not.toContain('NudgeDelivery.phone')
     expect(used).not.toMatch(/record|ApplePayLog|book/)
     const watch = source('Watch/StoreNotification.swift')
     expect(watch).toContain(
@@ -353,6 +368,9 @@ describe('the notification’s actions', () => {
     )
     expect(open).toMatch(
       /guard let use, !usedOpened else \{ return \}\s*usedOpened = true\s*guard let ask = answer\.record, !pairing, ask\.cards\.contains\(use\.cardId\) else \{ return \}/,
+    )
+    expect(open).toMatch(
+      /guard StoreNudges\.shared\.opened\(use\.delivery\) else \{ return \}\s*recording = Recording\(/,
     )
     expect(screen).toContain(
       'if let delivery = booking.delivery { StoreNudges.shared.settle(delivery) }',
