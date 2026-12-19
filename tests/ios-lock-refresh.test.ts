@@ -712,7 +712,9 @@ describe.skipIf(!swiftc)('the app keeps the trip table current', () => {
       'private func left(_ location: CLLocation, on date: Date)',
       'private func arrived(_ event: CLMonitor.Event)',
     ])
-      expect(body(nudges, head)).toMatch(/\) async \{\n\s*pruneDepartures\(\)\n/)
+      expect(body(nudges, head)).toMatch(
+        /\) async \{\n\s*pruneDepartures\(\)\n/,
+      )
     expect(body(nudges, 'private func left(_ location: CLLocation')).toMatch(
       /departures\.record\(location, on: date\)\n\s*departuresDueAgain\(\)/,
     )
