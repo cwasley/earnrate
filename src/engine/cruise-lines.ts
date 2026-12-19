@@ -328,7 +328,8 @@ export const ITINERARIES: Record<string, Itinerary> = {
     within: ['CA', 'PM'],
     gateways: ['US'],
   },
-  'Transatlantic Grand Journeys': { within: null },
+  // A crossing may leave from any Western European port, Iberia's included.
+  'Transatlantic Grand Journeys': { within: null, touchFrom: WESTERN_EUROPE },
   // Princess Cruises: only "select" Australian sailings, so never clearly
   // one; a trip that stops in Australia or New Zealand may be.
   'select Australian-based itineraries': { within: null, touch: ['AU', 'NZ'] },

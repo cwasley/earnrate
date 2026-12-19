@@ -137,6 +137,9 @@ describe("the bill's currency for a trip", () => {
     ['explora-journeys', 'US', ['BS', 'MX'], 'USD'],
     ['explora-journeys', 'US', ['CA'], 'USD'],
     ['explora-journeys', 'GR', ['BS'], null],
+    // From Iberia or Western Europe it may be a crossing, in dollars.
+    ['explora-journeys', 'PT', ['ES'], null],
+    ['explora-journeys', 'GB', ['FR'], null],
     ['princess-cruises', 'US', ['MX'], 'USD'],
     ['princess-cruises', 'AU', ['NZ'], null],
     ['princess-cruises', 'US', ['AU'], null],
