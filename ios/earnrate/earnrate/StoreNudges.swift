@@ -300,6 +300,7 @@ nonisolated struct NudgeWatchRows: Decodable {
         NotificationCenter.default.addObserver(forName: .NSSystemTimeZoneDidChange, object: nil, queue: .main) { _ in
             Task { @MainActor in
                 ShoppingSession.shared.invalidateTable()
+                WatchHereTable.shared.invalidate()
                 await StoreNudges.shared.prepareTable()
             }
         }
@@ -532,6 +533,7 @@ nonisolated struct NudgeWatchRows: Decodable {
     private func changed() {
         state.places = places
         state.mutedNearby = mutedNearby
+        WatchHereTable.shared.invalidate()
         keepStop()
         save()
         Task { await sync() }
@@ -1000,6 +1002,19 @@ nonisolated struct NudgeWatchRows: Decodable {
         guard WatchArrival.offered, var field = here.field(at: now), let store = here.store(at: now) else { return nil }
         field["exact"] = WatchedPlace.pickable(store.place, in: places)
         return field
+    }
+
+    // Here's place as it's watched now, for the picks prepared while the
+    // phone was unlocked (`WatchPrepared`).
+    func watchHere(at now: Date) -> WatchPrepared.Here? {
+        guard WatchArrival.offered, let store = here.store(at: now) else { return nil }
+        return WatchPrepared.Here(place: store.place, query: store.query, kind: store.kind,
+                                  exact: WatchedPlace.pickable(store.place, in: places), seen: store.seen)
+    }
+
+    // The places an arrival can make Here, as `watchPrepared` takes them.
+    func watchPlaces() -> [(id: String, query: String, kind: String?, exact: Bool)] {
+        places.filter { !$0.muted }.map { (id: $0.id, query: $0.query, kind: $0.kind, exact: WatchedPlace.pickable($0.id, in: places)) }
     }
 
     // When the trip's Lock Screen pick stops showing its store, while it

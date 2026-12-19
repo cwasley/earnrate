@@ -1,0 +1,261 @@
+import { execFile } from 'node:child_process'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+import { promisify } from 'node:util'
+import { afterAll, beforeAll, describe, expect, test } from 'vitest'
+import { useCatalog, watch, watchPrepared } from '../ios/engine/entry.ts'
+import { WATCH_HERE_MS } from '../ios/engine/watch-tables.ts'
+import { loadCatalog, loadWallet } from '../src/data/load.ts'
+import { EXAMPLE_WALLET, ROOT } from './helpers.ts'
+import { swiftc } from './ios-watch-swift.ts'
+
+const catalog = await loadCatalog()
+useCatalog(catalog)
+const nine = await loadWallet(EXAMPLE_WALLET)
+const TODAY = '2026-12-06'
+const NOW = Date.parse('2026-12-06T18:00:00Z')
+const SEEN = NOW + 90_000
+const APP = path.join(ROOT, 'ios/earnrate')
+const source = (file: string) => readFile(path.join(APP, file), 'utf8')
+const run = promisify(execFile)
+
+// A declaration's body, from its head to its closing brace.
+const body = (text: string, head: string) => {
+  const start = text.indexOf(head)
+  if (start < 0) throw new Error(`${head} not found`)
+  let depth = 0
+  for (let i = text.indexOf('{', start); i < text.length; i++) {
+    if (text[i] === '{') depth++
+    else if (text[i] === '}' && --depth === 0) return text.slice(start, i + 1)
+  }
+  throw new Error(`${head} has no end`)
+}
+
+const places = [
+  { id: 'a', query: 'Whole Foods Market', kind: null, exact: true },
+  { id: 'c', query: 'Target Optical', kind: null, exact: false },
+]
+
+const HARNESS = `import Foundation
+
+let dir = URL(fileURLWithPath: CommandLine.arguments[1])
+let seen = Date(timeIntervalSince1970: Double(CommandLine.arguments[2])! / 1000)
+let result = try JSONSerialization.jsonObject(with: Data(contentsOf: dir.appending(path: "prepared.json"))) as! [String: Any]
+let given = try JSONSerialization.jsonObject(with: Data(contentsOf: dir.appending(path: "tokens.json"))) as! [String: [String: Any]]
+let tokens = given.mapValues { WatchPrepared.Token(token: $0["token"] as! String, generation: $0["generation"] as! Int, cardId: $0["cardId"] as! String) }
+let asked: [(id: String, query: String, kind: String?, exact: Bool)] = [
+    (id: "a", query: "Whole Foods Market", kind: nil, exact: true),
+    (id: "c", query: "Target Optical", kind: nil, exact: false),
+]
+let table = WatchHereTable()
+let prepared = WatchPrepared(result, asked: asked, generation: table.generation, basis: "b", link: 1, pairing: "p",
+                             catalog: "fixture", booking: 4, tokens: tokens)!
+func json(_ value: Any) -> String {
+    String(decoding: try! JSONSerialization.data(withJSONObject: value, options: [.sortedKeys]), as: UTF8.self)
+}
+func line(_ label: String, _ here: WatchPrepared.Here?) {
+    let shown = prepared.shown(here)
+    let base = NSDictionary(dictionary: shown.compact).isEqual(to: prepared.base)
+    print([label, base ? "base" : "here", shown.route == nil ? "no route" : "route",
+           shown.tokens.keys.sorted().joined(separator: ",")].joined(separator: "|"))
+}
+let a = WatchPrepared.Here(place: "a", query: "Whole Foods Market", kind: nil, exact: true, seen: seen)
+print(json(prepared.shown(a).compact))
+line("at a", a)
+line("none", nil)
+line("a not exact now", WatchPrepared.Here(place: "a", query: "Whole Foods Market", kind: nil, exact: false, seen: seen))
+line("a renamed", WatchPrepared.Here(place: "a", query: "Whole Foods", kind: nil, exact: true, seen: seen))
+line("not prepared", WatchPrepared.Here(place: "z", query: "Costco", kind: nil, exact: true, seen: seen))
+line("not exact", WatchPrepared.Here(place: "c", query: "Target Optical", kind: nil, exact: false, seen: seen))
+
+var held = WatchHeldTokens()
+let route = prepared.shown(a).route!
+var n = 0
+let name = { () -> String in n += 1; return "held-\\(n)" }
+let ms = WatchPrepared.ms(seen)
+let first = held.issue(route, pairing: "p", generation: 4, expires: ms + 300_000, now: seen, name: name)
+let again = held.issue(route, pairing: "p", generation: 4, expires: ms + 400_000, now: seen, name: name)
+let other = held.issue(route, pairing: "p", generation: 5, expires: ms + 300_000, now: seen, name: name)
+print("held|\\(first)|\\(again)|\\(other)|\\(held.tokens.count)|\\(held.tokens[0]["expires"]!)|\\(held.tokens[0]["query"] ?? "none")")
+let week = seen.addingTimeInterval(WatchHeldTokens.retry + 500)
+_ = held.issue(route, pairing: "q", generation: 4, expires: WatchPrepared.ms(week), now: week, name: name)
+print("pruned|\\(held.tokens.map { $0["token"] as! String }.joined(separator: ","))")
+let taken = held.take()
+print("taken|\\(taken.count)|\\(held.tokens.count)")
+_ = held.issue(route, pairing: "q", generation: 6, expires: ms, now: seen, name: name)
+held.putBack(taken)
+print("back|\\(held.tokens.map { $0["token"] as! String }.joined(separator: ","))")
+
+print("use|\\(table.use(prepared))|\\(table.current(basis: "b") != nil)|\\(table.current(basis: "other") == nil)")
+table.invalidate()
+print("invalidated|\\(table.current(basis: "b") == nil)|\\(table.use(prepared))")
+`
+
+describe.skipIf(!swiftc)(
+  'the phone sends Here while locked from the prepared picks',
+  () => {
+    let lines: string[] = []
+    let dir = ''
+    const prepared = watchPrepared({
+      wallet: nine,
+      today: TODAY,
+      now: NOW,
+      places,
+    })
+    const grocery = prepared.compact.everyday.find(
+      (r) => r.id === 'category:grocery.supermarket',
+    )
+    beforeAll(async () => {
+      dir = await mkdtemp(path.join(tmpdir(), 'earnrate-watch-locked-'))
+      await Promise.all([
+        writeFile(path.join(dir, 'main.swift'), HARNESS),
+        writeFile(path.join(dir, 'prepared.json'), JSON.stringify(prepared)),
+        writeFile(
+          path.join(dir, 'tokens.json'),
+          JSON.stringify({
+            'category:grocery.supermarket': {
+              token: 't-grocery',
+              generation: 4,
+              cardId: grocery?.cardId,
+            },
+            'category:dining': {
+              token: 't-stale',
+              generation: 4,
+              cardId: 'not-the-card-shown',
+            },
+          }),
+        ),
+      ])
+      await run(
+        'xcrun',
+        [
+          'swiftc',
+          '-swift-version',
+          '5',
+          '-o',
+          path.join(dir, 'locked'),
+          path.join(APP, 'earnrate/WatchHereTable.swift'),
+          path.join(APP, 'earnrate/WatchArrival.swift'),
+          path.join(dir, 'main.swift'),
+        ],
+        { timeout: 180_000 },
+      )
+      lines = (await run(path.join(dir, 'locked'), [dir, String(SEEN)])).stdout
+        .trim()
+        .split('\n')
+    }, 200_000)
+
+    afterAll(async () => {
+      if (dir !== '') await rm(dir, { recursive: true, force: true })
+    })
+
+    test('an arrival gets what the phone would send unlocked, timed from the stop', () => {
+      expect(grocery?.cardId).toBeTruthy()
+      const unlocked = watch({
+        wallet: nine,
+        today: TODAY,
+        now: SEEN + 1000,
+        store: { query: 'Whole Foods Market', exact: true, seen: SEEN },
+      }).compact
+      expect(unlocked.here?.expires).toBe(SEEN + WATCH_HERE_MS)
+      expect(JSON.parse(lines[0] ?? '')).toEqual(unlocked)
+    })
+
+    test('only a place watched as it was prepared gets its Here; anything else gets none', () => {
+      expect(lines.slice(1, 7)).toEqual([
+        'at a|here|route|category:grocery.supermarket',
+        'none|base|no route|category:grocery.supermarket',
+        'a not exact now|base|no route|category:grocery.supermarket',
+        'a renamed|base|no route|category:grocery.supermarket',
+        'not prepared|base|no route|category:grocery.supermarket',
+        'not exact|here|no route|category:grocery.supermarket',
+      ])
+    })
+
+    test('a Here token waits in memory, once per route, pairing and generation', () => {
+      expect(lines[7]).toBe(
+        `held|held-1|held-1|held-2|2|${String(SEEN + 400_000)}|Whole Foods Market`,
+      )
+      expect(lines[8]).toBe('pruned|held-3')
+      expect(lines[9]).toBe('taken|1|0')
+      expect(lines[10]).toBe('back|held-3,held-4')
+    })
+
+    test('a table is refused after a change and for another day, zone, country or card data', () => {
+      expect(lines[11]).toBe('use|true|true|true')
+      expect(lines[12]).toBe('invalidated|true|false')
+    })
+  },
+)
+
+test('the app prepares while the wallet can be read and sends it only while locked', async () => {
+  const app = await source('earnrate/AppModel.swift')
+  const send = body(app, 'private func sendWatch(')
+  expect(send).toMatch(
+    /\} catch SpendFailure\.locked \{\s*\/\/[^\n]*\n\s*if !sendPrepared\(sender, generation: generation\) \{ sender\.owe\(\) \}\s*return\s*\} catch \{\s*sender\.owe\(\)/,
+  )
+  expect(send).toMatch(
+    /sender\.send\(tables, catalog: catalog, generation: generation\)\s*await prepareWatch\(saved, link: generation, catalog: catalog\)\s*\}$/,
+  )
+  const prepare = body(app, 'private func prepareWatch(')
+  expect(prepare).toContain('guard WatchArrival.offered, nudges.on')
+  expect(prepare).toContain('!writesWaiting')
+  expect(prepare).toContain('raw("watchPrepared", fields, wallet: true')
+  expect(prepare).toContain('table.generation == started')
+  expect(prepare).toContain('sender.unchanged(since: saved')
+  expect(prepare).toContain('table.use(prepared)')
+  expect(prepare).not.toMatch(/write\(|save\(|UserDefaults/)
+  const locked = body(app, 'private func sendPrepared(')
+  expect(locked).toMatch(
+    /guard WatchArrival\.offered, let prepared = table\.current\(basis: StoreNudges\.tableBasis\(\)\),\s*prepared\.link == generation, prepared\.pairing == sender\.pairing\(\)/,
+  )
+  expect(locked).toContain('table.held.issue(')
+  expect(locked).toContain('compact = WatchBooking.stamped(compact, tokens)')
+  expect(locked).toContain('nudges.watchLive(at: now)')
+  // Held tokens are saved at unlock before any purchase is booked.
+  expect(body(app, 'func bookWatch(')).toMatch(
+    /await self\.keepHeldTokens\(pairing: pairing, engine: engine\)\s*if await WatchBooking\.shared\.book\(/,
+  )
+  expect(body(app, 'private func keepHeldTokens(')).toMatch(
+    /catch SpendFailure\.locked \{\s*WatchHereTable\.shared\.held\.putBack\(held\)/,
+  )
+  const sender = await source('earnrate/WatchSender.swift')
+  expect(sender).toMatch(
+    /AppModel\.shared\.bookWatch\(\)\s*AppModel\.shared\.prepareWatchIfWanted\(\)/,
+  )
+})
+
+test('every change a trip’s table is dropped for drops the Watch’s too, and a place change', async () => {
+  for (const file of [
+    'earnrate/AppModel.swift',
+    'earnrate/ApplePayLog.swift',
+    'earnrate/StoreNudges.swift',
+  ]) {
+    const text = await source(file)
+    const trips = text.match(
+      /ShoppingSession\.shared\.invalidateTable\(\)\n\s*WatchHereTable\.shared\.invalidate\(\)/g,
+    )
+    expect(trips?.length).toBe(
+      text.match(/ShoppingSession\.shared\.invalidateTable\(\)/g)?.length,
+    )
+  }
+  const nudges = await source('earnrate/StoreNudges.swift')
+  expect(body(nudges, 'private func changed(')).toContain(
+    'WatchHereTable.shared.invalidate()',
+  )
+  expect(body(nudges, 'func watchHere(')).toContain('WatchArrival.offered')
+  expect(body(nudges, 'func watchPlaces(')).toContain('!$0.muted')
+  const booking = await source('earnrate/WatchBooking.swift')
+  expect(booking).toMatch(
+    /static let retry: TimeInterval = 7 \* 24 \* 60 \* 60/,
+  )
+  expect(await source('earnrate/WatchHereTable.swift')).toMatch(
+    /static let retry: TimeInterval = 7 \* 24 \* 60 \* 60/,
+  )
+  const adopt = body(booking, 'func adopt(')
+  expect(adopt).toMatch(
+    /let generation = try await saved\(current, engine: engine\)/,
+  )
+  expect(adopt).toContain('$0["pairing"] as? String == pairing')
+})

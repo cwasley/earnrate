@@ -22,6 +22,7 @@ final class WatchSender: NSObject, WCSessionDelegate {
         NotificationCenter.default.addObserver(forName: UIApplication.protectedDataDidBecomeAvailableNotification, object: nil, queue: .main) { _ in
             Task { @MainActor in
                 AppModel.shared.bookWatch()
+                AppModel.shared.prepareWatchIfWanted()
                 let sender = WatchSender.shared
                 guard sender.owed, let session = sender.session else { return }
                 sender.owed = false

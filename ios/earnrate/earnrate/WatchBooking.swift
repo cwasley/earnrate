@@ -153,12 +153,39 @@ import Foundation
         }
     }
 
-    private static let issueKeys: Set<String> = ["token", "pairing", "generation", "expires", "issued"]
+    // The generation tokens for `wallet`, still the saved one, are issued
+    // under, for a table with no row to issue for.
+    func generation(wallet: Data?, engine: Engine) async throws -> Int {
+        try await commit().access { current in
+            guard current == wallet else { throw SpendFailure.conflict }
+            return try await saved(current, engine: engine)
+        }
+    }
+
+    // Here tokens issued while this file couldn't be read (`WatchHeldTokens`),
+    // saved now: only the pairing's, under the generation the saved wallet
+    // has, and not past their retry window; a purchase on a row sent with
+    // any other goes to review.
+    func adopt(_ held: [[String: Any]], pairing: String, engine: Engine, now: Date = .now) async throws {
+        try await commit().access { current in
+            let generation = try await saved(current, engine: engine)
+            var kept = try read()
+            let ms = Int64((now.timeIntervalSince1970 * 1000).rounded(.down))
+            let keep = Int64(Self.retry * 1000)
+            let names = Set(kept.tokens.compactMap { $0["token"] as? String })
+            let adopted = held.filter {
+                $0["pairing"] as? String == pairing && ($0["generation"] as? NSNumber)?.intValue == generation
+                    && (($0["expires"] as? NSNumber)?.int64Value ?? 0) + keep >= ms
+                    && ($0["token"] as? String).map { !names.contains($0) } == true
+            }
+            guard !adopted.isEmpty else { return }
+            kept.tokens.append(contentsOf: adopted)
+            try write(kept)
+        }
+    }
 
     private static func sameRoute(_ token: [String: Any], _ route: [String: Any]) -> Bool {
-        let a = token.filter { !issueKeys.contains($0.key) }
-        let b = route.filter { !issueKeys.contains($0.key) }
-        return NSDictionary(dictionary: a).isEqual(to: b)
+        WatchPrepared.sameRoute(token, route)
     }
 
     // The compact table with each row's token and the wallet generation it
