@@ -136,6 +136,16 @@ describe('Watch purchases on the phone', () => {
     )
   })
 
+  test('a review that can’t be read says so, never “Nothing to review”', async () => {
+    const view = await source('WatchPurchasesView.swift')
+    const load = body(view, 'private func load(')
+    expect(load).not.toContain('try? await model.watchReview()')
+    expect(load).toMatch(/\} catch \{\s*queue = \[\]\s*unread = true\s*\}/)
+    expect(view).toMatch(
+      /if loaded && unread \{\s*Label\("Couldn't load Watch purchases"[^\n]*\n[^\n]*\n\s*\} else if loaded && queue\.isEmpty \{\s*Label\("Nothing to review"/,
+    )
+  })
+
   test('pending estimates and kept routes expire with the inbox’s 30 days', async () => {
     const booking = await source('WatchBooking.swift')
     const tidy = body(booking, 'func tidy(')

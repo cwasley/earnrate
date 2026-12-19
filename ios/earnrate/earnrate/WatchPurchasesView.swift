@@ -8,6 +8,8 @@ struct WatchPurchasesView: View {
     @Environment(AppModel.self) private var model
     @State private var queue: [WatchBooking.Review] = []
     @State private var loaded = false
+    // The last load couldn't read what waits: never shown as nothing.
+    @State private var unread = false
     @State private var named: [String: String] = [:]
     @State private var busy = false
     @State private var refusal: String?
@@ -32,7 +34,10 @@ struct WatchPurchasesView: View {
         ScrollViewReader { proxy in
             List {
                 Section {
-                    if loaded && queue.isEmpty {
+                    if loaded && unread {
+                        Label("Couldn't load Watch purchases", systemImage: "exclamationmark.circle")
+                            .foregroundStyle(Color.inkSecondary)
+                    } else if loaded && queue.isEmpty {
                         Label("Nothing to review", systemImage: "checkmark.circle")
                             .foregroundStyle(Color.inkSecondary)
                     }
@@ -304,7 +309,13 @@ struct WatchPurchasesView: View {
         paired = WatchSender.shared.pairing() != nil
         // Expires what's waited too long and marks a disconnected Watch's first.
         WatchSender.shared.sendOwed()
-        if let next = try? await model.watchReview() { queue = next }
+        do {
+            queue = try await model.watchReview()
+            unread = false
+        } catch {
+            queue = []
+            unread = true
+        }
         loaded = true
     }
 
