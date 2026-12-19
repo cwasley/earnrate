@@ -373,6 +373,14 @@ await settle()
 steps += [paired(watchC)]
 line("unlock", steps)
 
+let updates = AppModel.shared.updates
+steps = ["\\(sender.unchanged(since: nil, read: { nil }))", "\\(sender.unchanged(since: nil, read: { Data() }))"]
+steps += ["\\(sender.unchanged(since: nil, read: { throw CocoaError(.fileReadNoPermission) }))", "\\(AppModel.shared.updates - updates)"]
+NotificationCenter.default.post(name: UIApplication.protectedDataDidBecomeAvailableNotification, object: nil)
+await settle()
+steps += ["\\(AppModel.shared.updates - updates)"]
+line("reread", steps)
+
 let watch = WCSession()
 WCSession.default = watch
 let receiver = WatchReceiver.shared
@@ -486,6 +494,9 @@ test.skipIf(!swiftc)(
         // An ask that comes before the phone's first unlock, when the
         // session has no folder for the Watch yet, is heard at the unlock.
         'unlock|none|d',
+        // A wallet that can't be read again once the picks are worked out
+        // owes the update to the next unlock.
+        'reread|true|false|false|0|1',
         // An ask waiting for activation belongs to its pairing: a clear
         // that arrives first ends both, so nothing is sent without another
         // Show picks.

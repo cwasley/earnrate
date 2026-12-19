@@ -58,6 +58,18 @@ final class WatchSender: NSObject, WCSessionDelegate {
         owed = true
     }
 
+    // Whether the wallet the picks were worked out from is still the saved
+    // one. A read that fails (the phone locked meanwhile) owes the update to
+    // the first unlock: unreadable isn't unchanged, and it isn't empty.
+    func unchanged(since saved: Data?, read: () throws -> Data?) -> Bool {
+        do {
+            return try read() == saved
+        } catch {
+            owe()
+            return false
+        }
+    }
+
     func send(_ tables: Data, catalog: String, generation: Int) {
         guard let session, let (url, saved) = load() else { return }
         owed = false
