@@ -330,15 +330,28 @@ test('every change a trip’s table is dropped for drops the Watch’s too, and 
   // it can't be made again: it stays for the places that didn't change
   // (`shown` checks each Here's place against it) and goes at the unlock.
   expect(body(nudges, 'private func dropPrepared(')).toMatch(
-    /guard !WatchPrepared\.samePlaces\(watched, watchPlaces\(\)\) else \{ return false \}\n\s*if UIApplication\.shared\.isProtectedDataAvailable \{\s*WatchHereTable\.shared\.invalidate\(\)\s*\} else \{\s*preparedOwed = true\s*\}\s*return true/,
+    /guard !WatchPrepared\.samePlaces\(watched, watchPlaces\(\)\) else \{ return false \}\n\s*if UIApplication\.shared\.isProtectedDataAvailable \{\s*preparedOwed = false\s*WatchHereTable\.shared\.invalidate\(\)\s*\} else \{\s*preparedOwed = true\s*\}\s*return true/,
   )
-  expect(body(nudges, 'private func unlocked(')).toMatch(
+  expect(body(nudges, 'func unlockedIfOwed(')).toMatch(
     /guard preparedOwed else \{ return \}\s*preparedOwed = false\s*WatchHereTable\.shared\.invalidate\(\)/,
   )
-  // Run in the unlock's own notification, before WatchSender's, which
-  // observes later and asks for a table only once none is current.
+  // A wallet read for the Watch settles what's owed before it prepares,
+  // in case the unlock's notification never came.
+  const send = body(
+    await source('earnrate/AppModel.swift'),
+    'private func sendWatch(',
+  )
+  expect(send).toMatch(
+    /\} catch \{\s*sender\.owe\(\)\s*return\s*\}\s*StoreNudges\.shared\.unlockedIfOwed\(\)/,
+  )
+  expect(send.indexOf('StoreNudges.shared.unlockedIfOwed()')).toBeLessThan(
+    send.indexOf('await prepareWatch('),
+  )
+  // Synchronous in the unlock's own notification, so before WatchSender's
+  // work there, which runs in a Task and asks for a table only once none
+  // is current.
   const unlock = nudges.indexOf(
-    'MainActor.assumeIsolated { StoreNudges.shared.unlocked() }',
+    'MainActor.assumeIsolated { StoreNudges.shared.unlockedIfOwed() }',
   )
   expect(unlock).toBeGreaterThan(-1)
   expect(unlock).toBeLessThan(

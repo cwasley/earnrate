@@ -344,8 +344,8 @@ nonisolated struct NudgeWatchRows: Decodable {
             }
         }
         NotificationCenter.default.addObserver(forName: UIApplication.protectedDataDidBecomeAvailableNotification, object: nil, queue: .main) { _ in
-            // Now, before the Watch's own unlock work (WatchSender, observing after this) asks for a table.
-            MainActor.assumeIsolated { StoreNudges.shared.unlocked() }
+            // Synchronous, so before WatchSender's unlock work, which runs in a Task.
+            MainActor.assumeIsolated { StoreNudges.shared.unlockedIfOwed() }
             Task { @MainActor in await StoreNudges.shared.prepareTableIfWanted() }
         }
         NotificationCenter.default.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { _ in
@@ -649,11 +649,12 @@ nonisolated struct NudgeWatchRows: Decodable {
     // While locked it can't be made again, so it stays for the places that
     // didn't change: `WatchPrepared.shown` checks Here's place against the
     // table, so a place changed or added since shows no Here and waits for
-    // the unlock, which drops the table then (`unlocked`).
+    // the unlock, which drops the table then (`unlockedIfOwed`).
     @discardableResult
     private func dropPrepared(since watched: [WatchPrepared.Watched]) -> Bool {
         guard !WatchPrepared.samePlaces(watched, watchPlaces()) else { return false }
         if UIApplication.shared.isProtectedDataAvailable {
+            preparedOwed = false
             WatchHereTable.shared.invalidate()
         } else {
             preparedOwed = true
@@ -661,7 +662,8 @@ nonisolated struct NudgeWatchRows: Decodable {
         return true
     }
 
-    private func unlocked() {
+    // At the unlock, and whenever the wallet reads again first.
+    func unlockedIfOwed() {
         guard preparedOwed else { return }
         preparedOwed = false
         WatchHereTable.shared.invalidate()

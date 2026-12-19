@@ -54,7 +54,7 @@ describe('the trip table is made at the start and dropped on every change', () =
       work.indexOf('nudges.useNudges(found.periods)'),
     )
     expect(nudges).toMatch(
-      /protectedDataDidBecomeAvailableNotification, object: nil, queue: \.main\) \{ _ in\n(?:\s*\/\/[^\n]*\n)?\s*MainActor\.assumeIsolated \{ StoreNudges\.shared\.unlocked\(\) \}\s*Task \{ @MainActor in await StoreNudges\.shared\.prepareTableIfWanted\(\) \}/,
+      /protectedDataDidBecomeAvailableNotification, object: nil, queue: \.main\) \{ _ in\n(?:\s*\/\/[^\n]*\n)?\s*MainActor\.assumeIsolated \{ StoreNudges\.shared\.unlockedIfOwed\(\) \}\s*Task \{ @MainActor in await StoreNudges\.shared\.prepareTableIfWanted\(\) \}/,
     )
     expect(nudges).toMatch(
       /\.NSSystemTimeZoneDidChange[\s\S]{0,160}ShoppingSession\.shared\.invalidateTable\(\)\s*WatchHereTable\.shared\.invalidate\(\)\s*await StoreNudges\.shared\.prepareTable\(\)/,
