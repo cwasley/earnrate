@@ -292,6 +292,12 @@ test('every change a trip’s table is dropped for drops the Watch’s too, and 
   expect(await source('earnrate/WatchHereTable.swift')).toMatch(
     /static let retry: TimeInterval = 7 \* 24 \* 60 \* 60/,
   )
+  // The locked table's tokens go with the file's.
+  for (const head of ['func retire(', 'func reset(']) {
+    expect(body(booking, head)).toMatch(
+      /try write\(kept\)\n\s*WatchHereTable\.shared\.invalidate\(\)\n\s*\}$/,
+    )
+  }
   const adopt = body(booking, 'func adopt(')
   expect(adopt).toMatch(
     /let generation = try await saved\(current, engine: engine\)/,

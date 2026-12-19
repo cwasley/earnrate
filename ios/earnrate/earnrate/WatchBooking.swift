@@ -384,6 +384,7 @@ import Foundation
         var kept = try read()
         kept.tokens.removeAll { $0["pairing"] as? String == pairing }
         try write(kept)
+        WatchHereTable.shared.invalidate()
     }
 
     // Every Watch purchase on this phone, its tokens and estimates. The
@@ -395,6 +396,7 @@ import Foundation
         kept.tokens = []
         kept.pending = []
         try write(kept)
+        WatchHereTable.shared.invalidate()
     }
 
     // MARK: Storage
