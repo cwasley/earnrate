@@ -636,6 +636,7 @@ import {
   type WatchRouteDeps,
   type WatchSettle,
   type WatchToken,
+  type WatchWalletState,
 } from './watch-purchase.ts'
 import { installURL } from './url.ts'
 
@@ -13936,6 +13937,7 @@ export function watch(request: {
       { ...table, ...places, abroad, compact },
       request.store,
       [...kinds.quick, ...kinds.more],
+      { version: dataVersion, now },
     ),
   }
 }
@@ -13949,6 +13951,7 @@ export function watch(request: {
 export function watchPurchase(request: {
   event: unknown
   token?: WatchToken | null
+  // `generation`: the wallet's, from the last watchSaved
   session: { pairing: string; generation: number }
   wallet?: unknown
   today?: string
@@ -13962,6 +13965,7 @@ export function watchPurchase(request: {
       event: request.event,
       token: request.token ?? null,
       session: request.session,
+      version: dataVersion,
       wallet: request.wallet ?? null,
       today: request.today ?? localToday(),
       now: request.now ?? Date.now(),
@@ -13976,6 +13980,7 @@ export function watchPurchase(request: {
 export function watchSettle(request: {
   pending: WatchPending
   settle: WatchSettle
+  generation: number // the wallet's, from the last watchSaved
   wallet?: unknown
   today?: string
 }) {
@@ -13985,6 +13990,8 @@ export function watchSettle(request: {
     {
       pending: request.pending,
       settle: request.settle,
+      generation: request.generation,
+      version: dataVersion,
       wallet: request.wallet ?? null,
       today: request.today ?? localToday(),
     },
@@ -13992,15 +13999,17 @@ export function watchSettle(request: {
   )
 }
 
-// After every wallet save: the Watch tokens and pending estimates that
-// still stand, a removed card's pending ones marked so they never book.
+// After every wallet save: the wallet generation, the Watch tokens issued
+// under it and the pending estimates, those from an older one marked stale.
 export function watchSaved(request: {
   wallet?: unknown
+  state?: WatchWalletState | null // the last call's
   tokens?: WatchToken[]
   pending?: WatchPending[]
 }) {
   return watchWalletSaved({
     wallet: request.wallet ?? null,
+    state: request.state ?? null,
     tokens: request.tokens ?? [],
     pending: request.pending ?? [],
   })

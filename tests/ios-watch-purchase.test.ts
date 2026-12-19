@@ -15,6 +15,7 @@ import {
 import {
   WATCH_RECEIPT_MS,
   WATCH_RETRY_MS,
+  WATCH_SKEW_MS,
   type WatchPending,
   type WatchRoute,
   type WatchToken,
@@ -284,6 +285,7 @@ test('an estimate waits as pending and counts nothing', () => {
       day: TODAY,
       text: 'Typical estimate · $60',
       route: routeOf(nine, 'here'),
+      generation: session.generation,
     },
   })
   expect(JSON.stringify(nine)).toBe(before)
@@ -319,7 +321,13 @@ test('a confirmed estimate and an exact match each count once', () => {
   if (result.outcome !== 'estimate') throw new Error(result.outcome)
   const pending: WatchPending = result.pending
   const settle = (s: Parameters<typeof watchSettle>[0]['settle']) =>
-    watchSettle({ pending, settle: s, wallet: nine, today: TODAY })
+    watchSettle({
+      pending,
+      settle: s,
+      generation: session.generation,
+      wallet: nine,
+      today: TODAY,
+    })
 
   const confirmed = settle({ by: 'confirmed', cents: 5432 })
   expect(confirmed).toMatchObject({
@@ -368,10 +376,11 @@ test('a confirmed estimate and an exact match each count once', () => {
     watchSettle({
       pending,
       settle: { by: 'confirmed', cents: 6000 },
-      wallet: { cards: [] },
+      generation: session.generation + 1,
+      wallet: nine,
       today: TODAY,
     }),
-  ).toEqual({ ok: false, reason: 'card-removed' })
+  ).toEqual({ ok: false, reason: 'stale' })
 })
 
 test('a row with no ticket offers exact entry or phone review only', () => {
@@ -400,7 +409,7 @@ test('a row with no ticket offers exact entry or phone review only', () => {
   }
 })
 
-test('malformed, newer, foreign, retired, future and late purchases are refused', () => {
+test('malformed, newer, foreign, future and late purchases are refused', () => {
   const token = tokenOf(routeOf(nine, 'kind:gas'))
   const refused = (event: unknown, extra = {}) => {
     const result = check(token, event, extra)
@@ -425,7 +434,6 @@ test('malformed, newer, foreign, retired, future and late purchases are refused'
     expect(refused(bad)).toBe('malformed')
   expect(refused(eventOf(token, { format: 2 }))).toBe('newer')
   expect(refused(eventOf(token, { pairing: 'pair-0' }))).toBe('pairing')
-  expect(refused(eventOf(token, { generation: 2 }))).toBe('generation')
   expect(refused(eventOf(token, { instant: NOW + HOUR }))).toBe('future')
   expect(refused(eventOf(token, { instant: NOW - WATCH_RECEIPT_MS - 1 }))).toBe(
     'late',
@@ -435,7 +443,7 @@ test('malformed, newer, foreign, retired, future and late purchases are refused'
   )
 })
 
-test('expired identity, another card, a removed card, a turned period or another route go to review', () => {
+test('a row that no longer stands, a turned period or another route goes to review', () => {
   const route = routeOf(nine, 'kind:grocery.supermarket')
   const token = tokenOf(route)
   const reason = (
@@ -447,7 +455,7 @@ test('expired identity, another card, a removed card, a turned period or another
     return result.outcome === 'review' ? result.reason : result.outcome
   }
   const later = (day: string, instant = Date.parse(`${day}T18:00:00Z`)) => {
-    const t = tokenOf({ ...route, day })
+    const t = tokenOf({ ...route, day, issued: instant - HOUR })
     return [
       { ...t, expires: instant + HOUR },
       eventOf(t, { instant, day }),
@@ -457,35 +465,25 @@ test('expired identity, another card, a removed card, a turned period or another
   expect(
     reason(token, eventOf(token, { instant: NOW - WATCH_RETRY_MS - 1 })),
   ).toBe('late')
-  expect(reason(null, eventOf(token))).toBe('expired')
-  expect(reason({ ...token, token: 'other' }, eventOf(token))).toBe('expired')
-  expect(reason({ ...token, expires: NOW }, eventOf(token))).toBe('expired')
-  expect(
-    reason(
+  for (const [t, event, extra] of [
+    [null, eventOf(token), {}],
+    [{ ...token, token: 'other' }, eventOf(token), {}],
+    [token, eventOf(token, { cardId: 'chase-freedom-flex' }), {}],
+    [token, eventOf(token, { generation: 2 }), {}],
+    [token, eventOf(token), { session: { ...session, generation: 4 } }],
+    [
       token,
       eventOf(token, { day: '2026-12-05', instant: NOW - 24 * HOUR }),
-    ),
-  ).toBe('expired')
-  expect(reason(token, eventOf(token, { cardId: 'chase-freedom-flex' }))).toBe(
-    'card',
-  )
+      {},
+    ],
+  ] as const)
+    expect(reason(t, event, extra)).toBe('stale')
 
   const without = {
     ...nine,
     cards: nine.cards.filter((c) => c.id !== 'amex-blue-cash-preferred'),
   }
-  expect(reason(token, eventOf(token), { wallet: without })).toBe(
-    'card-removed',
-  )
-  const readded = {
-    ...nine,
-    cards: nine.cards.map((c) =>
-      c.id === 'amex-blue-cash-preferred' ? { ...c, added: TODAY } : c,
-    ),
-  }
-  expect(reason(token, eventOf(token), { wallet: readded })).toBe(
-    'card-removed',
-  )
+  expect(reason(token, eventOf(token), { wallet: without })).toBe('stale')
   expect(reason(token, eventOf(token), { wallet: { cards: 'x' } })).toBe(
     'wallet',
   )
@@ -532,10 +530,24 @@ test('expired identity, another card, a removed card, a turned period or another
       wallet: { cards: [{ id: 'amex-gold' }] },
     }),
   ).toBe('route')
-  const here = tokenOf(routeOf(nine, 'here'))
-  expect(reason({ ...here, merchantId: 'safeway' }, eventOf(here))).toBe(
-    'route',
-  )
+})
+
+test('a purchase books directly only between its token issue and expiry, give or take skew', () => {
+  const token = {
+    ...tokenOf(routeOf(nine, 'kind:gas')),
+    issued: NOW - HOUR,
+    expires: NOW + HOUR,
+  }
+  const at = (instant: number) => {
+    const result = check(token, eventOf(token, { instant }), {
+      now: NOW + 2 * HOUR,
+    })
+    return result.outcome === 'review' ? result.reason : result.outcome
+  }
+  expect(at(token.issued - WATCH_SKEW_MS)).toBe('exact')
+  expect(at(token.issued - WATCH_SKEW_MS - 1)).toBe('stale')
+  expect(at(token.expires + WATCH_SKEW_MS)).toBe('exact')
+  expect(at(token.expires + WATCH_SKEW_MS + 1)).toBe('stale')
 })
 
 test('an estimate that is not the row ticket goes to review', () => {
@@ -558,46 +570,86 @@ test('an estimate that is not the row ticket goes to review', () => {
   expect(changed).toMatchObject({ outcome: 'review', reason: 'ticket' })
 })
 
-test('a card removed and added back the same day loses its tokens and pending estimates', () => {
-  const wallet = { cards: [{ id: 'wells-fargo-active-cash', added: TODAY }] }
-  const token = tokenOf(routeOf(wallet, 'kind:grocery.supermarket'))
-  const estimate = check(
-    token,
-    eventOf(token, { amount: 'estimate', cents: 6000 }),
-    { wallet },
-  )
+test('a card removed and added back the same day is a new wallet generation', () => {
+  const wallet = {
+    cards: [
+      {
+        id: 'amex-blue-cash-preferred',
+        added: TODAY,
+        bonus: { opened: '2026-11-20', spent: 100 },
+      },
+    ],
+  }
+  const first = watchSaved({ wallet })
+  expect(first.state.generation).toBe(1)
+  const gen = { ...session, generation: first.state.generation }
+  const token = {
+    ...tokenOf(routeOf(wallet, 'kind:grocery.supermarket')),
+    generation: gen.generation,
+  }
+  const purchase = (extra: Record<string, unknown>, w: unknown = wallet) =>
+    watchPurchase({
+      event: eventOf(token, { generation: gen.generation, ...extra }),
+      token,
+      session: gen,
+      wallet: w,
+      today: TODAY,
+      now: NOW,
+    })
+  const estimate = purchase({ amount: 'estimate', cents: 6000 })
   if (estimate.outcome !== 'estimate') throw new Error(estimate.outcome)
-  const kept = watchSaved({
-    wallet,
-    tokens: [token],
-    pending: [estimate.pending],
-  })
-  expect(kept).toEqual({ tokens: [token], pending: [estimate.pending] })
+  const exact = purchase({ event: 'event-2' })
+  if (exact.outcome !== 'exact') throw new Error(exact.outcome)
+  const booked = recordPurchase({ wallet, ...exact.request })
+  if (!booked.ok) throw new Error(booked.error)
+  expect(capSpent(booked.wallet, 'amex-blue-cash-preferred')).toBe(12.34)
+  expect(booked.wallet?.cards[0]?.bonus?.spent).toBe(112.34)
 
-  const removed = watchSaved({
-    wallet: { cards: [] },
+  const kept = watchSaved({
+    wallet: booked.wallet,
+    state: first.state,
     tokens: [token],
     pending: [estimate.pending],
   })
-  expect(removed.tokens).toEqual([])
+  expect(kept).toEqual({
+    state: first.state,
+    tokens: [token],
+    pending: [estimate.pending],
+  })
+
+  const removed = watchSaved({ wallet: { cards: [] }, ...kept })
   const readded = watchSaved({ wallet, ...removed })
+  expect([removed.state.generation, readded.state.generation]).toEqual([2, 3])
   expect(readded.tokens).toEqual([])
-  const pending = readded.pending[0]
-  if (!pending) throw new Error('pending dropped')
+  expect(readded.pending).toEqual([{ ...estimate.pending, stale: true }])
+  const now = { ...gen, generation: readded.state.generation }
   expect(
-    watchSettle({
-      pending,
-      settle: { by: 'confirmed', cents: 6000 },
+    watchPurchase({
+      event: eventOf(token, { generation: gen.generation, event: 'event-3' }),
+      token,
+      session: now,
       wallet,
       today: TODAY,
+      now: NOW,
     }),
-  ).toEqual({ ok: false, reason: 'card-removed' })
+  ).toMatchObject({ outcome: 'review', reason: 'stale' })
+  for (const pending of [estimate.pending, ...readded.pending])
+    expect(
+      watchSettle({
+        pending,
+        settle: { by: 'confirmed', cents: 6000 },
+        generation: now.generation,
+        wallet,
+        today: TODAY,
+      }),
+    ).toEqual({ ok: false, reason: 'stale' })
   expect(
-    watchSaved({ wallet: { cards: 'x' }, tokens: [token], pending: [] }).tokens,
-  ).toEqual([token])
+    watchSaved({ wallet: { cards: 'x' }, state: readded.state }).state
+      .generation,
+  ).toBe(4)
 })
 
-test('an unknown zone is refused, and a day that is not the instant day goes to review', () => {
+test('an unknown zone, or a day that is not the instant day in its zone, goes to review', () => {
   // 2026-12-07 00:30 in New York is still 2026-12-06 in Los Angeles.
   const late = Date.parse('2026-12-07T05:30:00Z')
   const token = {
@@ -614,22 +666,42 @@ test('an unknown zone is refused, and a day that is not the instant day goes to 
   }
   expect(outcome('America/Los_Angeles')).toBe('exact')
   expect(outcome('America/New_York')).toBe('review:day')
-  expect(outcome('Mars/Olympus_Mons')).toBe('rejected:malformed')
+  expect(outcome('Mars/Olympus_Mons')).toBe('review:day')
 })
 
-test('a store whose category changed since the row was sent goes to review', () => {
+test('new card data sends a row issued under the old to review, as when a store changed category', () => {
   const token = tokenOf(routeOf(nine, 'here'))
   expect(token).toMatchObject({
     merchantId: 'kroger',
     category: 'grocery.supermarket',
+    catalog: '',
   })
+  const estimate = check(
+    token,
+    eventOf(token, { amount: 'estimate', cents: 6000 }),
+  )
+  if (estimate.outcome !== 'estimate') throw new Error(estimate.outcome)
   const updated = structuredClone(catalog)
   for (const m of [...updated.merchants.seed, ...updated.merchants.overrides])
     if (m.id === 'kroger') m.category = 'other'
-  useCatalog(updated)
+  useCatalog(updated, '2026.12.19')
   try {
-    const result = check(token, eventOf(token))
-    expect(result).toMatchObject({ outcome: 'review', reason: 'route' })
+    expect(check(token, eventOf(token))).toMatchObject({
+      outcome: 'review',
+      reason: 'stale',
+    })
+    expect(
+      watchSettle({
+        pending: estimate.pending,
+        settle: { by: 'confirmed', cents: 6000 },
+        generation: session.generation,
+        wallet: nine,
+        today: TODAY,
+      }),
+    ).toEqual({ ok: false, reason: 'stale' })
+    const fresh = tokenOf(routeOf(nine, 'here'))
+    expect(fresh).toMatchObject({ category: 'other', catalog: '2026.12.19' })
+    expect(check(fresh, eventOf(fresh)).outcome).toBe('exact')
   } finally {
     useCatalog(catalog)
   }
@@ -639,7 +711,10 @@ test('a welcome bonus that opened after the purchase sends it to review', () => 
   const route = routeOf(nine, 'kind:grocery.supermarket')
   const day = '2026-12-02'
   const instant = Date.parse(`${day}T18:00:00Z`)
-  const token = { ...tokenOf({ ...route, day }), expires: instant + HOUR }
+  const token = {
+    ...tokenOf({ ...route, day, issued: instant - HOUR }),
+    expires: instant + HOUR,
+  }
   const withBonus = (opened: string) => ({
     ...nine,
     cards: nine.cards.map((c) =>

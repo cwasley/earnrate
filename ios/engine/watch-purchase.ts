@@ -44,7 +44,8 @@ type KindFrom = 'apple' | 'picked' | 'guess'
 export type WatchRoute = {
   rowId: string
   cardId: string
-  added: string | null // the held card's, so a card removed and added back is another
+  catalog: string // the card data version it was worked out with
+  issued: number // ms
   query: string
   kind: string | null
   kindFrom: KindFrom | null
@@ -60,9 +61,14 @@ export type WatchRoute = {
 export type WatchToken = WatchRoute & {
   token: string
   pairing: string
-  generation: number
+  generation: number // the wallet's (WatchWalletState) when issued
   expires: number // ms
 }
+
+// The phone's wallet generation: it moves on whenever a save changes
+// anything but spending tracked so far, so a card removed and added back
+// the same day is a new generation. `holdings` is the key it compares.
+export type WatchWalletState = { generation: number; holdings: string }
 
 const WatchPurchaseEvent = z.object({
   format: z.literal(WATCH_PURCHASE_FORMAT),
@@ -106,17 +112,16 @@ export type WatchPending = {
   day: string
   text: string // "Typical estimate · $60"
   route: WatchRoute
-  removed?: true // its card left the wallet since: never booked
+  generation: number
+  stale?: true // the wallet changed since: confirm it as a review instead
 }
 
 export type WatchRejected =
-  'malformed' | 'newer' | 'pairing' | 'generation' | 'future' | 'late'
+  'malformed' | 'newer' | 'pairing' | 'future' | 'late'
 
 export type WatchReview =
   | 'late' // past the Watch's retry window
-  | 'expired' // the row's token is unknown, expired or for another day
-  | 'card' // not the card the row showed
-  | 'card-removed'
+  | 'stale' // its row no longer stands as issued (`issueStands`)
   | 'wallet' // the saved wallet can't be read
   | 'no-ticket' // an estimate where the row has none
   | 'ticket' // an estimate that isn't the row's ticket
@@ -155,6 +160,7 @@ export function watchPurchase(
     event: unknown
     token: WatchToken | null
     session: { pairing: string; generation: number }
+    version: string // the card data in use now
     wallet: unknown
     today: string
     now: number
@@ -180,15 +186,12 @@ export function watchPurchase(
   const parsed = WatchPurchaseEvent.safeParse(raw)
   if (!parsed.success) return reject('malformed')
   const e = parsed.data
-  const civil = civilDay(e.instant, e.zone)
-  if (civil === null) return reject('malformed')
   if (
     input.seen.includes(e.event) ||
     (e.delivery != null && input.seen.includes(e.delivery))
   )
     return { outcome: 'duplicate', event: e.event }
   if (e.pairing !== input.session.pairing) return reject('pairing')
-  if (e.generation !== input.session.generation) return reject('generation')
   const age = input.now - e.instant
   if (age < -WATCH_SKEW_MS) return reject('future')
   if (age > WATCH_RECEIPT_MS) return reject('late')
@@ -203,18 +206,10 @@ export function watchPurchase(
     day: e.day,
   })
   if (age > WATCH_RETRY_MS) return review('late')
-  if (e.day !== civil) return review('day')
+  if (e.day !== civilDay(e.instant, e.zone)) return review('day')
   const token = input.token
-  if (
-    token === null ||
-    token.token !== e.token ||
-    token.pairing !== e.pairing ||
-    token.generation !== e.generation ||
-    e.instant >= token.expires ||
-    e.day !== token.day
-  )
-    return review('expired')
-  if (e.cardId !== token.cardId) return review('card')
+  if (!issueStands(token, e, input.session.generation, input.version))
+    return review('stale')
   if (e.amount === 'estimate') {
     if (token.ticket === null) return review('no-ticket')
     if (e.cents !== token.ticket || ticketOf(token) !== token.ticket)
@@ -237,6 +232,7 @@ export function watchPurchase(
         day: e.day,
         text: watchEstimateText(e.cents),
         route: routeOf(token),
+        generation: token.generation,
       },
     }
   return {
@@ -254,11 +250,15 @@ export type WatchSettle =
 
 // A pending estimate becomes one booking once the phone confirms it or
 // matches it to an exact purchase, checked again against the wallet now.
+// Issued under another wallet generation or card data, it's never booked
+// as is: the phone asks again as a review.
 export function settleWatchEstimate(
   catalog: Catalog,
   input: {
     pending: WatchPending
     settle: WatchSettle
+    generation: number // the wallet's now
+    version: string // the card data in use now
     wallet: unknown
     today: string
   },
@@ -270,9 +270,14 @@ export function settleWatchEstimate(
       cents: number
       request: WatchBooking
     }
-  | { ok: false; reason: WatchReview | 'amount' } {
+  | { ok: false; reason: WatchReview | 'amount' | 'card' } {
   const { pending, settle } = input
-  if (pending.removed) return { ok: false, reason: 'card-removed' }
+  if (
+    pending.stale ||
+    pending.generation !== input.generation ||
+    pending.route.catalog !== input.version
+  )
+    return { ok: false, reason: 'stale' }
   if (!Number.isSafeInteger(settle.cents) || settle.cents < 1)
     return { ok: false, reason: 'amount' }
   if (settle.by === 'matched' && settle.cardId !== pending.route.cardId)
@@ -294,29 +299,95 @@ export function settleWatchEstimate(
   }
 }
 
-// Run on every wallet save. A removed card takes its rows' tokens with it
-// and its pending estimates can't be booked, so a card removed and added
-// back the same day (same id and `added`) is never mistaken for the one
-// the Watch showed. An unreadable wallet changes nothing.
+// Run on every wallet save. The wallet generation moves on when anything
+// but tracked spending changed; tokens from an older one are dropped (a
+// purchase on one goes to review), and pending estimates from one are
+// marked stale. An unreadable wallet moves it on too.
 export function watchWalletSaved(input: {
   wallet: unknown
+  state: WatchWalletState | null
   tokens: readonly WatchToken[]
   pending: readonly WatchPending[]
-}): { tokens: WatchToken[]; pending: WatchPending[] } {
+}): {
+  state: WatchWalletState
+  tokens: WatchToken[]
+  pending: WatchPending[]
+} {
   const parsed = WalletSchema.safeParse(input.wallet ?? {})
-  if (!parsed.success)
-    return { tokens: [...input.tokens], pending: [...input.pending] }
-  const cards = parsed.data.cards
-  const held = (route: WatchRoute) =>
-    cards.some(
-      (h) => h.id === route.cardId && (h.added ?? null) === route.added,
-    )
+  const holdings = parsed.success ? holdingsKey(parsed.data) : ''
+  const last = input.state
+  const generation =
+    last === null
+      ? 1
+      : holdings !== '' && holdings === last.holdings
+        ? last.generation
+        : last.generation + 1
   return {
-    tokens: input.tokens.filter(held),
+    state: { generation, holdings },
+    tokens: input.tokens.filter((t) => t.generation === generation),
     pending: input.pending.map((p) =>
-      p.removed || held(p.route) ? p : { ...p, removed: true },
+      p.stale || p.generation === generation ? p : { ...p, stale: true },
     ),
   }
+}
+
+// The wallet without what a recorded purchase changes (cap, milestone and
+// credit usage, welcome-bonus progress), hashed: FNV-1a twice, since
+// JavaScriptCore has no `crypto`.
+function holdingsKey(wallet: Wallet): string {
+  const cards = wallet.cards.map((card) => {
+    const {
+      cap_usage: _cap,
+      milestone_usage: _milestones,
+      credit_usage: _credits,
+      bonus,
+      ...rest
+    } = card
+    if (!bonus) return rest
+    const { spent: _spent, met: _met, ...terms } = bonus
+    return { ...rest, bonus: terms }
+  })
+  const text = JSON.stringify({ ...wallet, cards }, (_key, value: unknown) =>
+    value !== null && typeof value === 'object' && !Array.isArray(value)
+      ? Object.fromEntries(
+          Object.entries(value).sort(([a], [b]) => (a < b ? -1 : 1)),
+        )
+      : value,
+  )
+  let a = 0x811c9dc5
+  let b = 0x01000193
+  for (let i = 0; i < text.length; i++) {
+    const code = text.charCodeAt(i)
+    a = Math.imul(a ^ code, 0x01000193)
+    b = Math.imul(b ^ code, 0x811c9dc5)
+  }
+  const hex = (n: number) => (n >>> 0).toString(16).padStart(8, '0')
+  return `${hex(a)}${hex(b)}`
+}
+
+// The one rule for booking a Watch purchase without the person: its row's
+// token is the one the purchase names, for the same card and day, issued
+// under the wallet generation and card data still in use, and the purchase
+// fell between the token's issue and expiry (give or take clock skew).
+// Anything else goes to the phone as a review.
+function issueStands(
+  token: WatchToken | null,
+  e: WatchPurchaseEvent,
+  generation: number,
+  version: string,
+): token is WatchToken {
+  return (
+    token !== null &&
+    token.token === e.token &&
+    token.pairing === e.pairing &&
+    token.generation === e.generation &&
+    token.generation === generation &&
+    token.catalog === version &&
+    token.cardId === e.cardId &&
+    token.day === e.day &&
+    e.instant >= token.issued - WATCH_SKEW_MS &&
+    e.instant <= token.expires + WATCH_SKEW_MS
+  )
 }
 
 // The calendar day an instant fell on in a time zone, or null for a zone
@@ -389,7 +460,7 @@ function unbookable(
     return 'wallet'
   const wallet = parsed.data
   const held = wallet.cards.find((h) => h.id === route.cardId)
-  if (!held || (held.added ?? null) !== route.added) return 'card-removed'
+  if (!held) return 'stale'
   if (day > today) return 'day'
   if (periodTurned(catalog, held, day, today)) return 'period'
   // Abroad the Watch's dollars may be another currency's.
@@ -400,8 +471,6 @@ function unbookable(
     merchant.source === 'none' ||
     merchant.source === 'llm' ||
     merchant.confidence === 'low' ||
-    (route.merchantId !== null && merchant.merchantId !== route.merchantId) ||
-    merchant.category !== route.category ||
     merchant.channel === 'online' ||
     paid !== 'in_store' ||
     merchant.bookedVia.length > 0 ||
@@ -474,10 +543,11 @@ export function watchRoutes(
   shown: WatchShown,
   store: WatchStore | null | undefined,
   kinds: readonly PlaceKind[],
+  issue: { version: string; now: number },
 ): WatchRoute[] {
   const parsed = WalletSchema.safeParse(rawWallet ?? {})
   if (!parsed.success) return []
-  const held = new Map(parsed.data.cards.map((h) => [h.id, h]))
+  const held = new Set(parsed.data.cards.map((h) => h.id))
   const compact = [
     ...shown.compact.everyday,
     ...shown.compact.kinds,
@@ -486,7 +556,7 @@ export function watchRoutes(
   const keys = new Set(kinds.map((k) => k.key))
   type At = Omit<
     WatchRoute,
-    'rowId' | 'cardId' | 'added' | 'day' | 'ticket' | 'estimate'
+    'rowId' | 'cardId' | 'catalog' | 'issued' | 'day' | 'ticket' | 'estimate'
   >
   const rows: { row: WatchEverydayRow | WatchPlaceRow; at: At }[] = [
     ...shown.everyday.map((row) => {
@@ -538,13 +608,14 @@ export function watchRoutes(
   return rows.flatMap(({ row, at }): WatchRoute[] => {
     const pick = row.open === null ? row.pick : null
     const sent = compact.find((r) => r.id === row.id)
-    const card = pick ? held.get(pick.cardId) : undefined
-    if (!pick || !card || sent?.cardId !== pick.cardId) return []
+    if (!pick || !held.has(pick.cardId) || sent?.cardId !== pick.cardId)
+      return []
     const route = {
       ...at,
       rowId: row.id,
       cardId: pick.cardId,
-      added: card.added ?? null,
+      catalog: issue.version,
+      issued: issue.now,
       day: shown.day,
       ticket: null,
       estimate: null,
