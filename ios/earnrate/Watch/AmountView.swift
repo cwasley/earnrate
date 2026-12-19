@@ -196,6 +196,7 @@ struct AmountView: View {
 struct PurchaseStatusView: View {
     let shown: WatchScreen.Shown
     let desk: PurchaseDesk
+    @State private var confirming = false
     @Environment(\.redactionReasons) private var redaction
 
     var body: some View {
@@ -227,13 +228,17 @@ struct PurchaseStatusView: View {
                     .foregroundStyle(.tint)
                     .multilineTextAlignment(.center)
                 if entry?.cancelable == true {
-                    Button("Cancel purchase", role: .destructive) { desk.cancel(shown.event) }
+                    Button("Cancel purchase", role: .destructive) { confirming = true }
                         .padding(.top, 4)
                 }
             }
             .frame(maxWidth: .infinity)
         }
         .navigationTitle("Purchase")
+        .confirmationDialog("Cancel this purchase?", isPresented: $confirming, titleVisibility: .visible) {
+            Button("Cancel purchase", role: .destructive) { desk.cancel(shown.event) }
+            Button("Keep", role: .cancel) {}
+        }
     }
 
     // An estimate waits for the person on iPhone once it's there.

@@ -278,6 +278,11 @@ test('a purchase is recorded only from its own controls, gated like the phone’
   expect(amount).toMatch(
     /ToolbarItem\(placement: \.topBarLeading\) \{\s*Button\(action: close\)[\s\S]*?\.accessibilityLabel\("Cancel"\)/,
   )
+  // Cancel purchase asks first.
+  expect(amount).toContain('Button("Cancel purchase", role: .destructive) { confirming = true }')
+  expect(amount).toMatch(
+    /\.confirmationDialog\("Cancel this purchase\?", isPresented: \$confirming, titleVisibility: \.visible\) \{\s*Button\("Cancel purchase", role: \.destructive\) \{ desk\.cancel\(shown\.event\) \}/,
+  )
   // Cents never show or send as 100.
   expect(amount).toContain('min(99, Int(cents.rounded()))')
   expect(amount.match(/Int\(cents\.rounded\(\)\)/g)).toHaveLength(1)
