@@ -112,7 +112,60 @@ struct TravelView: View {
         }
     }
 
-    private func page(_ t: Travel, trip: Trip, away: Bool, state: TripState) -> some View {
+    @ViewBuilder private func page(_ t: Travel, trip: Trip, away: Bool, state: TripState) -> some View {
+        if let cruise = trip.cruise {
+            cruisePage(t, cruise: cruise)
+        } else {
+            tripPage(t, trip: trip, away: away, state: state)
+        }
+    }
+
+    // Cruise mode: no Abroad or In the U.S.; the switch comes on by itself
+    // for the cruise, and In port takes the best card abroad's place.
+    private func cruisePage(_ t: Travel, cruise: Trip.Cruise) -> some View {
+        List {
+            Section {
+                CruiseHeader(cruise: cruise, edit: t.trip.edit) { editing = true }
+            }
+            .surfaceRows()
+
+            Section {
+                Toggle(isOn: abroad) {
+                    Label {
+                        Text(t.modeLabel)
+                    } icon: {
+                        if let flag = AbroadMode.shared.on ? AbroadMode.shared.flag : nil {
+                            Text(flag)
+                        } else {
+                            Image(systemName: "globe")
+                                .foregroundStyle(.tint)
+                        }
+                    }
+                }
+            } footer: {
+                Text(AbroadMode.shared.on ? cruise.modeOn ?? t.modeLineOn : cruise.modeAuto ?? t.modeLine)
+                    .foregroundStyle(Color.inkSecondary)
+            }
+            .surfaceRows()
+
+            CruiseSections(cruise: cruise, open: push)
+
+            Section {
+                DisclosureGroup(t.howTitle) {
+                    ForEach(cruise.how, id: \.self) {
+                        Text($0)
+                            .font(.footnote)
+                            .foregroundStyle(Color.inkSecondary)
+                    }
+                }
+            }
+            .surfaceRows()
+        }
+        .listSectionSpacing(.compact)
+        .cardBackdrop(cruise.onboard.pick.map { [$0.card.art] } ?? [])
+    }
+
+    private func tripPage(_ t: Travel, trip: Trip, away: Bool, state: TripState) -> some View {
         List {
             if there {
                 Section {
