@@ -49,6 +49,15 @@ final class WatchSender: NSObject, WCSessionDelegate {
         return (url, link)
     }
 
+    // The category a nudge with I used it is posted in: where the tap can
+    // open an amount (this phone, or a paired Watch with the app) or not (a
+    // paired Watch without it). Before the session is up it can't be told,
+    // so I used it waits on the phone.
+    func nudgeUse() -> String {
+        guard let session, session.activationState == .activated else { return NudgeUse.queue }
+        return NudgeUse.category(paired: session.isPaired, watchApp: session.isWatchAppInstalled)
+    }
+
     // The generation to work picks out for, once a Watch has asked.
     func asked() -> Int? {
         guard let link = load()?.link, link.pairing != nil else { return nil }
@@ -223,6 +232,12 @@ final class WatchSender: NSObject, WCSessionDelegate {
     // back. One the phone can't write yet gets no answer, and the Watch
     // sends it again. Nothing is booked here.
     nonisolated func session(_ session: WCSession, didReceiveUserInfo userInfo: [String: Any]) {
+        // A nudge's I used it the Watch couldn't open an amount for: kept by
+        // the delivery the phone issued, whichever Watch sent it.
+        if let used = WatchNudgeUsed.decode(userInfo) {
+            Task { @MainActor in StoreNudges.shared.used(used.delivery, place: nil, opens: false) }
+            return
+        }
         guard let inbox = WatchInbox.shared() else { return }
         // Without the Watch's link its retired pairings are unknown, not none.
         guard let folder = session.watchDirectoryURL,

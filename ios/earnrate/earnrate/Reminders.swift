@@ -113,7 +113,8 @@ enum ReminderSchedule {
 
 // Shows a reminder or store nudge that arrives with the app open; a tapped
 // reminder opens the card's settings (an annual fee's, its page at whether
-// the fee is worth it), a tapped nudge the store's answer, a tapped card
+// the fee is worth it), a tapped nudge the store's answer (its I used it,
+// the record sheet there or a place in Watch purchases), a tapped card
 // change What changed, and a tapped announcement its card or page.
 // Store nudges start watching here, at every launch, so an arrival that
 // launched the app in the background reaches them; so does the Watch link,
@@ -143,6 +144,8 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         let info = response.notification.request.content.userInfo
         let place = info["nudge"] as? String
         let mute = response.actionIdentifier == StoreNudges.muteAction
+        let category = response.notification.request.content.categoryIdentifier
+        let use = NudgeUse.asked(info, category: category, action: response.actionIdentifier)
         let changes = info["changes"] != nil
         let applePay = info["applePay"] != nil
         let offer = info["offer"] as? String
@@ -157,6 +160,8 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
             if let place {
                 if mute {
                     StoreNudges.shared.setMuted(place, true)
+                } else if let use {
+                    StoreNudges.shared.used(use.delivery, place: place, opens: category == NudgeUse.open)
                 } else {
                     AppModel.shared.go(.watched(place))
                 }

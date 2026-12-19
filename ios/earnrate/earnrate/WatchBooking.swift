@@ -303,7 +303,10 @@ import Foundation
         let named = event["token"] as? String
         let token = kept.tokens.first { $0["token"] as? String == named }
         let seen = try inbox.entries().filter { $0.event != entry.event }.flatMap { [$0.event] + ($0.delivery.map { [$0] } ?? []) }
+        // From a nudge's I used it: the store and card that nudge named.
+        let delivery = (event["delivery"] as? String).flatMap { StoreNudges.shared.bookable($0) }
         let result = try await call(engine, "watchPurchase", [
+            "delivery": delivery ?? NSNull(),
             "event": event,
             "token": token ?? NSNull(),
             "session": ["pairing": pairing, "generation": generation],

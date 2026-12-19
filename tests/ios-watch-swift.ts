@@ -134,6 +134,12 @@ final class AppModel {
     func retireWatch(_ pairing: String) { retired.append(pairing) }
 }
 
+final class StoreNudges {
+    static let shared = StoreNudges()
+    var handed: [String] = []
+    func used(_ id: String, place: String?, opens: Bool) { handed.append(id) }
+}
+
 extension SnapshotStore {
     static func shared(wake: @escaping @Sendable (Date) -> Void = { _ in }) -> SnapshotStore? {
         SnapshotStore(file: root.appending(path: "watch/snapshot.json"), face: root.appending(path: "watch/group/face.json"), wake: wake)
@@ -220,6 +226,7 @@ export const WATCH_APP_FILES = [
   'WatchShared/Snapshot.swift',
   'WatchShared/SnapshotStore.swift',
   'WatchShared/PurchaseMessage.swift',
+  'WatchShared/NudgeUse.swift',
   'earnrate/WatchLink.swift',
   'earnrate/WatchSender.swift',
   'earnrate/WatchInbox.swift',
