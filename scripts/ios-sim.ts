@@ -436,6 +436,13 @@ export const SCREENS: Screen[] = [
     args: tripArgs('JP', 10, 20),
   },
   {
+    name: 'wallet-trip-tile-cruise',
+    open: 'wallet:plans',
+    wallet: 'trip',
+    wait: 8,
+    args: cruiseArgs('BS', 10, 17, 'royal-caribbean/US/BS+MX'),
+  },
+  {
     name: 'wallet-trip-tile-now',
     open: 'wallet:plans',
     wallet: 'trip',
