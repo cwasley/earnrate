@@ -107,11 +107,21 @@ final class WatchSender: NSObject, WCSessionDelegate {
         try? link.save(url)
     }
 
+    // A paired Watch with no folder yet: before the phone's first unlock it
+    // has none, so the first unlock tries again with the active Watch's
+    // context then.
+    private func noFolder() {
+        guard let session, session.activationState == .activated, session.isPaired, session.isWatchAppInstalled else { return }
+        owed = true
+    }
+
     // `watch` is the folder of the Watch that sent `request`, read when it
     // arrived: during a switch the old Watch's last callbacks can run after
     // the session is active for the new one.
     private func hear(_ request: WatchRequest?, from watch: URL?) {
-        guard let request, let watch, let (url, saved) = load(from: watch) else { return }
+        guard let request else { return }
+        guard let watch else { return noFolder() }
+        guard let (url, saved) = load(from: watch) else { return }
         var link = saved
         let heard = link.hear(request)
         sendClear(&link, at: url)
@@ -122,7 +132,8 @@ final class WatchSender: NSObject, WCSessionDelegate {
     // On launch, and after switching to another paired Watch, which has its
     // own folder and its own ask. The Watch may have lost what it was sent.
     private func activated(_ request: WatchRequest?, from watch: URL?) {
-        guard let watch, let (url, saved) = load(from: watch) else { return }
+        guard let watch else { return noFolder() }
+        guard let (url, saved) = load(from: watch) else { return }
         var link = saved
         if let request { _ = link.hear(request) }
         sendClear(&link, at: url)

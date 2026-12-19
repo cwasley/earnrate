@@ -358,6 +358,21 @@ await settle()
 steps += [paired(watchA), "\\(phone.contexts.count)", last()]
 line("refused", steps)
 
+// Anything owed before goes at this unlock.
+NotificationCenter.default.post(name: UIApplication.protectedDataDidBecomeAvailableNotification, object: nil)
+await settle()
+let watchC = root.appending(path: "phone-c")
+phone.watchDirectoryURL = nil
+phone.receivedApplicationContext = WatchRequest(pairing: "d").message
+sender.session(phone, didReceiveApplicationContext: WatchRequest(pairing: "d").message)
+await settle()
+phone.watchDirectoryURL = watchC
+steps = [paired(watchC)]
+NotificationCenter.default.post(name: UIApplication.protectedDataDidBecomeAvailableNotification, object: nil)
+await settle()
+steps += [paired(watchC)]
+line("unlock", steps)
+
 let watch = WCSession()
 WCSession.default = watch
 let receiver = WatchReceiver.shared
@@ -468,6 +483,9 @@ test.skipIf(!swiftc)(
         // A clear the session refused is kept and sent once, at the next
         // activation or ask from the cleared pairing.
         'refused|none|0|1|a cleared|none|2|c cleared',
+        // An ask that comes before the phone's first unlock, when the
+        // session has no folder for the Watch yet, is heard at the unlock.
+        'unlock|none|d',
         // An ask waiting for activation belongs to its pairing: a clear
         // that arrives first ends both, so nothing is sent without another
         // Show picks.
