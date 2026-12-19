@@ -130,6 +130,31 @@ test('ports packing a card for a different kind or rate stay apart', () => {
   ).not.toBe(portGroupKey(picks))
 })
 
+test('excursions booked in port: a mixed cruise ranks the U.S., a U.S. one skips the no-fee filter', () => {
+  const excursion = (w: typeof wallet | null, ports: string[]) =>
+    cruisePlan(catalog, {
+      wallet: w,
+      line: null,
+      from: 'US',
+      ports,
+      dates,
+      today,
+    }).excursions.port
+  const feeWallet = WalletSchema.parse({
+    cards: [
+      { id: 'chase-freedom-flex' },
+      { id: 'citi-double-cash' },
+      { id: 'chase-sapphire-preferred' },
+    ],
+  })
+  expect(excursion(feeWallet, ['US', 'CA'])?.cardId).toBe(
+    excursion(feeWallet, ['US'])?.cardId,
+  )
+  expect(excursion(feeWallet, ['CA'])?.foreignFee).toBe(0)
+  expect(excursion(null, ['US'])?.foreignFee).toBeGreaterThan(0)
+  expect(excursion(null, ['US', 'CA'])?.foreignFee).toBe(0)
+})
+
 test('every card: no-fee picks, and booking with the line when it beats the sites', () => {
   const p = cruisePlan(catalog, {
     wallet: null,

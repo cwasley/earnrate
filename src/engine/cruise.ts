@@ -155,9 +155,16 @@ export function cruisePlan(
     nameOf: request.nameOf ?? null,
   })
 
-  const rank = (category: string, country: string): Ranking =>
+  const rank = (
+    category: string,
+    country: string,
+    noForeignFee = true,
+  ): Ranking =>
     wallet === null
-      ? everyRanking(catalog, category, country, date, NO_FEE)
+      ? everyRanking(catalog, category, country, date, {
+          ...NO_FEE,
+          noForeignFee,
+        })
       : heldRanking(catalog, wallet, category, country, date, today)
   const top = (ranking: Ranking): TripCard | null => {
     const [first] = ranking.ranked
@@ -298,7 +305,14 @@ export function cruisePlan(
     }
   })
 
-  const excursionPort = top(rank(EXCURSION, away ?? 'US'))
+  // A mixed cruise's excursions may be booked in a U.S. port.
+  const excursionPort = top(
+    rank(
+      EXCURSION,
+      away === null || cruiseMixed(places) ? 'US' : away,
+      away !== null,
+    ),
+  )
   const assumptions = [
     CRUISE_TEXT.onboardAbroad,
     ...plan.assumptions,
