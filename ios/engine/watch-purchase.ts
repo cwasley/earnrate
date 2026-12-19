@@ -338,7 +338,7 @@ export function countWatchHeld(
     typeof route !== 'object' ||
     typeof route.cardId !== 'string' ||
     typeof route.query !== 'string' ||
-    route.abroad !== false
+    route.abroad
   )
     return { ok: false, reason: 'route' }
   const why = unbookable(catalog, deps, {
