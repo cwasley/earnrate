@@ -142,6 +142,17 @@ describe('Watch purchases on the phone', () => {
     expect(menu).toMatch(/if ApplePayLog\.countable\(entry\),/)
   })
 
+  test('a reason only Discard settles reads as final', async () => {
+    const reason = body(
+      await source('WatchPurchasesView.swift'),
+      'static func reason(',
+    )
+    expect(reason).toContain('case "day": "Wrong date"')
+    expect(reason).toContain('case "route": "Store changed"')
+    expect(reason).toContain('case "used": "Already handled on iPhone"')
+    expect(reason).not.toMatch(/Check the date|Store needs a look/)
+  })
+
   test('an edited amount past what the log takes asks for the amount, never traps', async () => {
     const view = await source('WatchPurchasesView.swift')
     expect(view).not.toMatch(/Int\(\(value \* 100\)\.rounded\(\)\)/)
