@@ -1682,7 +1682,7 @@ struct BillRequest: Equatable {
     // The saved trip and where location found the phone change the page.
     private var travelKey: String {
         let trip = TripStore.shared.trip
-        return ["travel", trip.map { "\($0.country) \($0.from) \($0.to) \($0.remind)" } ?? "", AbroadMode.shared.found ?? "", Day.text(.now)].joined(separator: "|")
+        return ["travel", trip?.cacheKey ?? "", AbroadMode.shared.found ?? "", Day.text(.now)].joined(separator: "|")
     }
 
     // The trip sheet's Done or Remove: saved on this phone, then My wallet's

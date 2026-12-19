@@ -1816,6 +1816,7 @@ struct Trip: Decodable {
         let removeAsk: String
         let common: [Country]
         let all: [Country]
+        let cruise: CruiseSheet
     }
 
     let title: String
@@ -1829,6 +1830,8 @@ struct Trip: Decodable {
     let sheet: Sheet
     let abroad: TripState
     let us: TripState
+    // A saved cruise: the page in cruise mode.
+    let cruise: Cruise?
 }
 
 struct TripState: Decodable {
