@@ -309,6 +309,7 @@ struct BillRequest: Equatable {
             try easy.reset(notice: nil)
             try dayOne.reset()
             WatchSender.shared.walletReplaced()
+            StoreNudges.shared.forgetHere()
         },
         landed: { ShoppingSession.shared.invalidateTable() }
     )
@@ -3446,7 +3447,9 @@ struct BillRequest: Equatable {
 
     // The paired Watch's picks, the newest only, for a Watch that asked.
     // Never worked out from a wallet the phone can't read yet: an
-    // unreadable file isn't an empty wallet.
+    // unreadable file isn't an empty wallet. Here is the one fresh stop
+    // store nudges took (StoreNudges' `watchStore`), and `live` says until
+    // when the trip's Lock Screen pick shows a store.
     func updateWatch() {
         watching?.cancel()
         watching = Task { [weak self] in await self?.sendWatch() }
@@ -3463,16 +3466,21 @@ struct BillRequest: Equatable {
             return
         }
         let now = Date.now
+        let nudges = StoreNudges.shared
         let fields: [String: Any] = [
             "today": Day.text(now),
             "now": Int64(now.timeIntervalSince1970 * 1000),
             "abroad": AbroadMode.shared.on,
+            "store": nudges.watchStore(at: now) ?? NSNull(),
         ]
         guard let data = try? await raw("watch", fields, wallet: true, worker: isReady, sent: Sent(wallet: saved, spending: [:])),
               !Task.isCancelled, (try? wallet.read()) == saved,
-              let compact = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["compact"],
-              let tables = try? JSONSerialization.data(withJSONObject: compact)
+              var compact = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["compact"] as? [String: Any]
         else { return }
+        if let live = nudges.watchLive(at: now) {
+            compact["live"] = Int64(live.timeIntervalSince1970 * 1000)
+        }
+        guard let tables = try? JSONSerialization.data(withJSONObject: compact) else { return }
         let catalog = isReady ? dataVersion : ((try? await purchaseEngine().info().version) ?? "")
         guard !Task.isCancelled else { return }
         sender.send(tables, catalog: catalog, generation: generation)
