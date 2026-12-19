@@ -437,10 +437,14 @@ struct TripDatesSheet: View {
     }
 
     // On, a trip already headed abroad starts as a cruise stopping there.
+    // Off, a cruise's U.S. territory isn't a trip's place: it's unpicked.
     private func setCruise(_ on: Bool) {
         cruise = on
         if on, ports.isEmpty, let country, country != "US", sheet.cruise.portAll.contains(where: { $0.code == country }) {
             ports = [country]
+        }
+        if !on, let country, !(sheet.common + sheet.all).contains(where: { $0.code == country }) {
+            self.country = nil
         }
     }
 

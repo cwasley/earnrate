@@ -79,6 +79,15 @@ describe('the saved cruise', () => {
     ])
   })
 
+  test('a territory is a cruise place only: off a cruise it is no trip, and the sheet lists it nowhere else', () => {
+    const { cruise: _, ...plain } = CRUISE
+    expect(savedTrip({ ...plain, country: 'PR' }, today)).toBeNull()
+    const sheet = travel({ wallet: SAMPLE, today }).trip.sheet
+    const tripCodes = [...sheet.common, ...sheet.all].map((c) => c.code)
+    expect(tripCodes).not.toContain('PR')
+    expect(sheet.cruise.portAll.map((c) => c.code)).toContain('PR')
+  })
+
   test('the Plans tile names the line, or says Cruise', () => {
     const tile = (cruise: {
       line: string | null
