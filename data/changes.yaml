@@ -3,6 +3,13 @@
 # changed a term after earnrate had recorded the old value correctly; see
 # src/schema/changes.ts for the fields.
 
+- version: '2026.12.18.2'
+  date: 2026-12-18
+  changes:
+    - cause: addition
+      merchants: [royal-caribbean, celebrity-cruises, silversea, carnival]
+      summary: "Royal ONE points from Bank of America's Royal ONE card can be spent only at Royal Caribbean, Celebrity Cruises and Silversea, and Carnival Rewards points from Barclays' Carnival Rewards Mastercard only at Carnival, each quoted from its bank's or cruise line's pages. Neither card is listed yet, so no answer changes until they are."
+
 - version: '2026.12.18.1'
   date: 2026-12-18
   changes:

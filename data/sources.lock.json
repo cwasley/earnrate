@@ -3265,6 +3265,39 @@
         "c83be071e8db28c0",
         "e768074ef925be79"
       ]
+    },
+    "https://www.bankofamerica.com/credit-cards/products/royal-one-credit-card/": {
+      "checked": "2026-12-18",
+      "lines": [
+        "7718c3073ffc3542",
+        "f6a4caecae291bcd",
+        "febba290430cc989"
+      ]
+    },
+    "https://www.royalcaribbean.com/royalone": {
+      "checked": "2026-12-18",
+      "lines": [
+        "08f3d3ca0986d78e"
+      ]
+    },
+    "https://cards.barclaycardus.com/banking/cards/carnival-rewards-mastercard/": {
+      "checked": "2026-12-18",
+      "lines": [
+        "0e7b6f7c42190e4e",
+        "3419260afdd40ef2",
+        "61661c91148fa258",
+        "749128751b4a132b"
+      ]
+    },
+    "https://www.barclaycardus.com/applycontent/TnCs.jsp?tc48594": {
+      "checked": "2026-12-18",
+      "lines": [
+        "13d094d1a5131797",
+        "178db1c2e1019edd",
+        "181cd25987d30b34",
+        "749128751b4a132b",
+        "c83be071e8db28c0"
+      ]
     }
   }
 }
