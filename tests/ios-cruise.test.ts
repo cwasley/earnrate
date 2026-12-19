@@ -304,6 +304,17 @@ describe('the onboard account', () => {
     expect(onboard('msc-cruises', 'GB', ['NO'])?.sources).toEqual([])
   })
 
+  test("no tile for a bill in the ship's own currency, but its words are kept", () => {
+    const o = onboard('carnival', 'US', ['BS'])
+    expect(o?.facts).toEqual([])
+    expect(o?.sources.map((x) => x.title)).toEqual([
+      "Where the bill's currency comes from",
+    ])
+    expect(o?.sources[0]?.lines[0]).toContain(
+      'functional currency of the Vessel',
+    )
+  })
+
   test('no tiles for a line with nothing on file, or another line', () => {
     expect(onboard('cunard', 'GB', ['FR'])?.facts).toEqual([])
     expect(onboard(null, 'US', ['BS'])?.facts).toEqual([])

@@ -8050,7 +8050,6 @@ const CRUISE = {
   firstHold: 'First hold',
   atEnd: 'Once, at the end',
   asYouGo: 'As you go',
-  shipCurrency: "The ship's currency",
   holdUpTo: (amount: string) => `Up to ${amount}`,
   holdPerDay: (amount: string) => `${amount} a person a day`,
   billFrom: "Where the bill's currency comes from",
@@ -8698,14 +8697,11 @@ function accountView(
     bill?.currency == null
       ? null
       : (c.countryCurrencies?.names[bill.currency]?.plural ?? null)
-  if (bill !== null && (bill.currency === null || plural !== null))
+  if (bill !== null && bill.currency !== null && plural !== null)
     facts.push({
       id: 'billed',
       label: CRUISE.billedIn,
-      value:
-        bill.currency === null || plural === null
-          ? CRUISE.shipCurrency
-          : capitalize(plural),
+      value: capitalize(plural),
       currency: bill.currency,
     })
   if (account.charged !== null)
@@ -8742,7 +8738,9 @@ function accountView(
   return {
     facts,
     sources: [
-      ...(shown('billed') && bill !== null && bill.sources.length > 0
+      ...(bill !== null &&
+      bill.sources.length > 0 &&
+      (shown('billed') || bill.currency === null)
         ? [{ title: CRUISE.billFrom, lines: lines(bill.sources) }]
         : []),
       ...(charge.length + held.length > 0
