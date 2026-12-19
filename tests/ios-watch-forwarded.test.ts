@@ -96,6 +96,15 @@ line([
     NudgeDeliveries.waiting(opening).map(\\.id).joined(separator: ","),
 ])
 
+// Recorded from the sheet, it's settled; Undo puts it back to wait.
+line([
+    "\\(NudgeDeliveries.settle(&opening, "o-1"))",
+    "\\(NudgeDeliveries.requeue(&opening, "o-1"))",
+    "\\(NudgeDeliveries.requeue(&opening, "o-1"))",
+    "\\(NudgeDeliveries.requeue(&opening, "o-2"))",
+    NudgeDeliveries.waiting(opening).map(\\.id).joined(separator: ","),
+])
+
 // A Watch purchase that was checked takes it: only that event books it
 // again, and the phone can't take it.
 var watched = [delivery("w-1", at: now), delivery("w-2", at: now)]
@@ -240,10 +249,11 @@ describe.skipIf(!swiftc)('a store nudge’s I used it', () => {
           'none',
           'none',
           'd-3,d-1',
-          'false:true:false',
+          'true:true:false',
           'd-3',
         ].join('|'),
         'true|false|false|phone|',
+        'true|true|false|false|o-1',
         'true|true|false|false|e-1|none|none|w-2',
         'wait|new',
         'split|false|true',
@@ -372,8 +382,8 @@ describe('the notification’s actions', () => {
     expect(open).toMatch(
       /guard StoreNudges\.shared\.opened\(use\.delivery\) else \{ return \}\s*recording = Recording\(/,
     )
-    expect(screen).toContain(
-      'if let delivery = booking.delivery { StoreNudges.shared.settle(delivery) }',
+    expect(screen).toMatch(
+      /\{ kept in[^}]*if kept, let delivery = booking\.delivery \{ StoreNudges\.shared\.settle\(delivery\) \}\s*\} undone: \{\s*if let delivery = booking\.delivery \{ StoreNudges\.shared\.requeue\(delivery\) \}/,
     )
     const sheet = source('earnrate/AnswerOptions.swift')
     expect(sheet).toContain('let date = purchaseDate ?? paid ?? .now')

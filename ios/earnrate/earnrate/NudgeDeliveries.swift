@@ -96,10 +96,21 @@ nonisolated enum NudgeDeliveries {
         return true
     }
 
-    // Recorded or discarded from Watch purchases.
+    // Recorded from its sheet, or discarded from Watch purchases.
     static func settle(_ list: inout [NudgeDelivery], _ id: String) -> Bool {
-        guard let i = list.firstIndex(where: { $0.id == id }), list[i].waiting else { return false }
+        guard let i = list.firstIndex(where: { $0.id == id }),
+              list[i].waiting || list[i].use == NudgeDelivery.phone
+        else { return false }
         list[i].use = NudgeDelivery.settled
+        return true
+    }
+
+    // Its purchase undone from the sheet: waiting in Watch purchases again.
+    static func requeue(_ list: inout [NudgeDelivery], _ id: String) -> Bool {
+        guard let i = list.firstIndex(where: { $0.id == id }),
+              list[i].use == NudgeDelivery.phone || list[i].use == NudgeDelivery.settled
+        else { return false }
+        list[i].use = NudgeDelivery.queued
         return true
     }
 

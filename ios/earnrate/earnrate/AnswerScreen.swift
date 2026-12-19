@@ -180,7 +180,9 @@ struct AnswerScreen: View {
                         kind: booking.kind, kindFrom: booking.kindFrom, abroad: booking.abroad,
                         payment: booking.payment, whole: whole, paid: booking.paid) { kept in
                 recordedOverEveryday = kept && booking.target.beatsEveryday
-                if let delivery = booking.delivery { StoreNudges.shared.settle(delivery) }
+                if kept, let delivery = booking.delivery { StoreNudges.shared.settle(delivery) }
+            } undone: {
+                if let delivery = booking.delivery { StoreNudges.shared.requeue(delivery) }
             }
         }
         // Leaving an answer whose pick beat the everyday card.

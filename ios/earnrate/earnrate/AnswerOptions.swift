@@ -175,6 +175,8 @@ struct RecordSheet: View {
     var paid: Date?
     // Whether a purchase stays recorded (Undo takes it back out).
     var kept: (Bool) -> Void = { _ in }
+    // Undo, beside `kept(false)`, which a purchase held for a match also gets.
+    var undone: () -> Void = {}
 
     @State private var text = ""
     @State private var purchaseID = UUID()
@@ -374,6 +376,7 @@ struct RecordSheet: View {
             undoneHere = true
             failure = nil
             kept(false)
+            undone()
         } catch SpendFailure.conflict {
             failure = "Your wallet changed. This purchase can't be undone."
         } catch {

@@ -1443,9 +1443,14 @@ nonisolated struct NudgeWatchRows: Decodable {
         changeDeliveries { NudgeDeliveries.opened(&$0, id) } == true
     }
 
-    // Recorded or discarded from Watch purchases.
+    // Recorded from its sheet, or discarded from Watch purchases.
     func settle(_ id: String) {
         _ = changeDeliveries { NudgeDeliveries.settle(&$0, id) }
+    }
+
+    // Undone from its sheet: it waits in Watch purchases again.
+    func requeue(_ id: String) {
+        _ = changeDeliveries { NudgeDeliveries.requeue(&$0, id) }
     }
 
     #if DEBUG
