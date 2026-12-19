@@ -20,6 +20,8 @@ nonisolated struct PurchaseOutbox {
     private static let lock = NSLock()
 
     let file: URL
+    // `resend`, shorter only in tests.
+    var wait: TimeInterval = PurchaseOutbox.resend
 
     struct Entry: Codable, Equatable {
         enum State: String, Codable {
@@ -96,7 +98,7 @@ nonisolated struct PurchaseOutbox {
     func due(outstanding: Set<String>, now: Date = .now) throws -> [Outgoing] {
         try change { entries in
             let ms = Self.ms(now)
-            let wait = Int64(Self.resend * 1000)
+            let wait = Int64(self.wait * 1000)
             var out: [Outgoing] = []
             var expired = false
             for at in entries.indices {
@@ -130,6 +132,25 @@ nonisolated struct PurchaseOutbox {
             entries.removeAll { $0.state != .queued && $0.canceling == nil && ms - $0.changed > limit }
             return (out, !out.isEmpty || expired || entries.count != before)
         }
+    }
+
+    // When a purchase or cancel not in the session's queue next goes again:
+    // a transfer can finish without the phone answering (it couldn't write
+    // it), and nothing else would send it.
+    func next(outstanding: Set<String>) throws -> Date? {
+        let wait = Int64(self.wait * 1000)
+        let times = try entries().flatMap { entry -> [Int64] in
+            var times: [Int64] = []
+            if entry.state == .queued, entry.purchase != nil, let sent = entry.sent,
+               !outstanding.contains(WatchPurchase.key + ":" + entry.event) {
+                times.append(sent + wait)
+            }
+            if let last = entry.canceling, !outstanding.contains(WatchPurchaseCancel.key + ":" + entry.event) {
+                times.append(last + wait)
+            }
+            return times
+        }
+        return times.min().map { Date(timeIntervalSince1970: Double($0) / 1000) }
     }
 
     // A purchase never handed to the session is canceled here. One that may

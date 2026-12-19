@@ -124,8 +124,14 @@ extension WatchPairing {
     static func shared() -> WatchPairing? { WatchPairing(file: root.appending(path: "watch/pairing.json")) }
 }
 
+// How long the Watch app's outbox waits before sending again; a test sets
+// it before the app first reads its outbox.
+nonisolated(unsafe) var outboxWait = PurchaseOutbox.resend
+
 extension PurchaseOutbox {
-    nonisolated static func shared() -> PurchaseOutbox? { PurchaseOutbox(file: root.appending(path: "watch/outbox.json")) }
+    nonisolated static func shared() -> PurchaseOutbox? {
+        PurchaseOutbox(file: root.appending(path: "watch/outbox.json"), wait: outboxWait)
+    }
 }
 
 extension WatchInbox {

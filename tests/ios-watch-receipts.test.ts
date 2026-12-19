@@ -57,9 +57,10 @@ steps += [(try? outbox.queue(purchase("bad", cents: 0))) == nil ? "invalid" : "q
 line("queue", steps)
 
 // Sent once; not again while in the session's queue or within a minute of
-// being handed over; then again under the same id.
+// being handed over, when the next try is due; then again under the same id.
 let first = send(at(1))
-steps = ["\\(first.count)", "\\(send(at(2), outstanding: ["purchase:e1"]).count)", "\\(send(at(30)).count)"]
+steps = ["\\(first.count)", "\\(try outbox.next(outstanding: []) == at(61))", "\\(try outbox.next(outstanding: ["purchase:e1"]) == nil)"]
+steps += ["\\(send(at(2), outstanding: ["purchase:e1"]).count)", "\\(send(at(30)).count)"]
 let again = send(at(62))
 steps += ["\\(again.count)", WatchMessages.event(again[0]) ?? "none", "\\((again[0]["purchase"] as? Data) == (first[0]["purchase"] as? Data))"]
 line("retry", steps)
@@ -165,6 +166,7 @@ import WidgetKit
 func settle() async { try? await Task.sleep(for: .milliseconds(30)) }
 func line(_ name: String, _ steps: [String]) { print(([name] + steps).joined(separator: "|")) }
 
+outboxWait = 0.5
 let phone = WCSession()
 phone.activationState = .activated
 phone.watchDirectoryURL = root.appending(path: "phone-a")
@@ -207,6 +209,36 @@ receiver.session(watch, didReceiveUserInfo: phone.deliver()!)
 receiver.session(watch, didReceiveUserInfo: phone.deliver()!)
 steps += [state(), "\\(try outbox.entries().first?.purchase == nil)"]
 line("answered", steps)
+
+// No receipt back: a transfer that finished, one that failed within its
+// wait, and one lost before a snapshot came. None goes again at once; each
+// goes once its wait is up, and nothing more once the phone answers.
+func waiting() -> Int { watch.outstandingUserInfoTransfers.count }
+func waited(_ count: Int) async -> Int {
+    var tries = 0
+    while waiting() != count, tries < 150 {
+        tries += 1
+        try? await Task.sleep(for: .milliseconds(20))
+    }
+    try? await Task.sleep(for: .milliseconds(50))
+    return waiting()
+}
+let second = WatchPurchase(format: 1, pairing: "pair-1", generation: 1, event: "w2", delivery: nil, token: "tok",
+                           cardId: "chase-sapphire-preferred", instant: now, day: "2026-12-06",
+                           zone: "America/Los_Angeles", cents: 500, amount: .exact)
+steps = ["\\(receiver.queue(second))", "\\(waiting())"]
+receiver.session(watch, didFinish: WCSessionUserInfoTransfer(watch.deliver()!), error: nil)
+steps += ["\\(waiting())", "\\(await waited(1))"]
+receiver.session(watch, didFinish: WCSessionUserInfoTransfer(watch.deliver()!), error: NSError(domain: "WCErrorDomain", code: 7014))
+steps += ["\\(waiting())", "\\(await waited(1))"]
+_ = watch.deliver()
+receiver.session(watch, didReceiveApplicationContext: [:])
+steps += ["\\(waiting())", "\\(await waited(1))"]
+sender.session(phone, didReceiveUserInfo: watch.deliver()!)
+receiver.session(watch, didReceiveUserInfo: phone.deliver()!)
+try? await Task.sleep(for: .milliseconds(800))
+steps += [(try? outbox.entries().first { $0.event == "w2" }?.state.rawValue) ?? "missing", "\\(waiting())"]
+line("unanswered", steps)
 `
 
 test.skipIf(!swiftc)(
@@ -222,7 +254,7 @@ test.skipIf(!swiftc)(
         .split('\n')
       expect(lines.slice(0, -1)).toEqual([
         'queue|queued|true|queued|1|queued+amount|invalid',
-        'retry|1|0|0|1|purchase:e1|true',
+        'retry|1|true|true|0|0|1|purchase:e1|true',
         'failing|unreadable|pending@1|locked|queued+amount|1',
         'receipt|pending@1|true|1|applied|pending|ignored|0',
         'outcome|review@2|applied|review|ignored',
@@ -268,6 +300,7 @@ test.skipIf(!swiftc)(
       ).toEqual([
         'locked|true|queued|1|1|0|queued',
         'answered|1|1|1|2|1|pending|true',
+        'unanswered|true|1|0|1|0|1|0|1|pending|0',
       ])
     } finally {
       await rm(dir, { recursive: true, force: true })
