@@ -108,6 +108,19 @@ describe('Watch purchases on the phone', () => {
     )
   })
 
+  test('an undone Watch purchase is never counted again from the purchase log', async () => {
+    const count = body(
+      await source('ApplePayLog.swift'),
+      'func count(_ entry: PurchaseEntry',
+    )
+    expect(count).toMatch(/guard entry\.watch == nil,/)
+    const menu = body(
+      await source('ApplePayViews.swift'),
+      'private func countMenu(',
+    )
+    expect(menu).toMatch(/if entry\.watch == nil,/)
+  })
+
   test('pending estimates and kept routes expire with the inbox’s 30 days', async () => {
     const booking = await source('WatchBooking.swift')
     const tidy = body(booking, 'func tidy(')

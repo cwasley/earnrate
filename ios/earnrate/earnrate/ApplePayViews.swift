@@ -367,7 +367,8 @@ struct PurchaseLogView: View {
     }
 
     @ViewBuilder private func countMenu(_ entry: PurchaseEntry, text: ApplePayText.List) -> some View {
-        if ApplePayLog.shared.canEdit(entry), model.walletCards.contains(where: { entry.state != .nothing || $0.id != entry.cardId }) {
+        if entry.watch == nil, ApplePayLog.shared.canEdit(entry),
+           model.walletCards.contains(where: { entry.state != .nothing || $0.id != entry.cardId }) {
             cardMenu(entry, text: text, label: text.countOn, first: [], notMine: nil) { id in
                 await run { try await ApplePayLog.shared.count(entry, on: id) }
             }

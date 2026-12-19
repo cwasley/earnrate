@@ -6,7 +6,7 @@ import Foundation
 // app's: a purchase from a disconnected Watch counted from its kept route,
 // one the engine's checks still hold kept for review, an estimate it won't
 // settle held with its reason, one from before a clear discarded, estimates and kept routes let go with
-// the inbox's 30 days, and an Undo in the log reaching the inbox.
+// the inbox's 30 days, and an Undo in the log reaching the inbox, final.
 enum WatchReviewChecks {
     static let card = "wells-fargo-active-cash"
     static let row = "category:grocery.supermarket"
@@ -135,6 +135,13 @@ enum WatchReviewChecks {
         let owed = WatchBooking.follow(undone, inbox: inbox)
         let undoneState = try state("estimate")
         precondition(owed && undoneState == .canceled, "an Undo didn't reach the inbox")
+        // An Undo is final: the purchase log won't count the row again.
+        guard let undoneRow = undone.entries.first(where: { $0.watch == "estimate" }) else {
+            preconditionFailure("the undone row is gone")
+        }
+        let recounted = (try? await log.count(undoneRow, on: card)) != nil
+        let noneCounted = try rows("estimate").filter(\.active).isEmpty
+        precondition(!recounted && noneCounted, "an undone Watch purchase was counted again")
 
         // Estimates and kept routes go with the inbox's 30 days.
         _ = try await writer.access { _ in try booking.reset(inbox: inbox) }
