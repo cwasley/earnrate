@@ -631,6 +631,17 @@ import {
   watchTables,
   type WatchStore,
 } from './watch-tables.ts'
+import {
+  settleWatchEstimate,
+  watchPurchase as checkWatchPurchase,
+  watchRoutes,
+  watchWalletSaved,
+  type WatchPending,
+  type WatchRouteDeps,
+  type WatchSettle,
+  type WatchToken,
+  type WatchWalletState,
+} from './watch-purchase.ts'
 import { installURL } from './url.ts'
 
 installURL()
@@ -13950,6 +13961,9 @@ const engine = {
   widgets: call(widgets),
   bonusWidget: call(bonusWidget),
   watch: call(watch),
+  watchPurchase: call(watchPurchase),
+  watchSettle: call(watchSettle),
+  watchSaved: call(watchSaved),
   lockPick: call(lockPick),
   shoppingStore: call(shoppingStore),
   shoppingTable: call(shoppingTable),
@@ -14027,10 +14041,115 @@ export function watch(request: {
         ),
     },
   )
+  const compact = watchCompact(table, places, abroad, now)
   return {
     ...table,
     ...places,
-    compact: watchCompact(table, places, abroad, now),
+    compact,
+    routes: watchRoutes(
+      c,
+      request.wallet ?? null,
+      { ...table, ...places, abroad, compact },
+      request.store,
+      [...kinds.quick, ...kinds.more],
+      { version: dataVersion, now },
+    ),
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Apple Watch purchases
+
+// A purchase the Watch sent, checked against the route the phone kept
+// under its row's token: a booking request, a pending estimate, review, a
+// duplicate or a refusal. Records nothing.
+export function watchPurchase(request: {
+  event: unknown
+  token?: WatchToken | null
+  // `generation`: the wallet's, from the last watchSaved
+  session: { pairing: string; generation: number }
+  wallet?: unknown
+  today?: string
+  now?: number // ms
+  seen?: string[]
+}) {
+  const c = loaded()
+  return checkWatchPurchase(
+    c,
+    {
+      event: request.event,
+      token: request.token ?? null,
+      session: request.session,
+      version: dataVersion,
+      wallet: request.wallet ?? null,
+      today: request.today ?? localToday(),
+      now: request.now ?? Date.now(),
+      seen: request.seen ?? [],
+    },
+    watchRouteDeps(c),
+  )
+}
+
+// A pending estimate confirmed on the phone or matched to an exact
+// purchase: the one booking it becomes.
+export function watchSettle(request: {
+  pending: WatchPending
+  settle: WatchSettle
+  generation: number // the wallet's, from the last watchSaved
+  wallet?: unknown
+  today?: string
+}) {
+  const c = loaded()
+  return settleWatchEstimate(
+    c,
+    {
+      pending: request.pending,
+      settle: request.settle,
+      generation: request.generation,
+      version: dataVersion,
+      wallet: request.wallet ?? null,
+      today: request.today ?? localToday(),
+    },
+    watchRouteDeps(c),
+  )
+}
+
+// After every wallet save: the wallet generation, the Watch tokens issued
+// under it and the pending estimates, those from an older one marked stale.
+export function watchSaved(request: {
+  wallet?: unknown
+  state?: WatchWalletState | null // the last call's
+  tokens?: WatchToken[]
+  pending?: WatchPending[]
+}) {
+  return watchWalletSaved({
+    wallet: request.wallet ?? null,
+    state: request.state ?? null,
+    tokens: request.tokens ?? [],
+    pending: request.pending ?? [],
+  })
+}
+
+function watchRouteDeps(c: Catalog): WatchRouteDeps {
+  return {
+    route: (wallet, route, day) => {
+      const prepared = preparePhonePurchase(
+        c,
+        {
+          query: route.query,
+          kind: route.kind,
+          kindFrom: route.kindFrom,
+          whole: route.whole,
+          counter: true,
+          today: day,
+        },
+        day,
+      )
+      return {
+        rec: personalRanking(c, wallet, prepared),
+        paid: prepared.paid,
+      }
+    },
   }
 }
 
