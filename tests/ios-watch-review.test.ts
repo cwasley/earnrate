@@ -186,10 +186,12 @@ describe('Watch purchases on the phone', () => {
     )
     const shown = [...reasons.matchAll(/: "([^"]+)"/g)].map((m) => m[1] ?? '')
     expect(shown.length).toBeGreaterThan(10)
+    for (const code of ['route', 'period', 'day', 'conditions'])
+      expect(reasons).toContain(`case "${code}": "`)
     for (const line of shown) {
       expect(line).toMatch(/^[A-Z]/)
       expect(line).not.toMatch(/[-_]/)
-      expect(line.length).toBeLessThanOrEqual(36)
+      expect(line.length).toBeLessThanOrEqual(32)
     }
   })
 })

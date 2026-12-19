@@ -45,7 +45,7 @@ struct WatchPurchasesView: View {
                         row(item)
                     }
                 } footer: {
-                    Text("Only confirmed purchases count. Your iCloud copy can include updated totals. The purchase log stays on iPhone.")
+                    Text("Only purchases you confirm count. Totals sync to iCloud; the list stays on this iPhone.")
                         .foregroundStyle(Color.inkSecondary)
                 }
                 .surfaceRows()
@@ -259,13 +259,14 @@ struct WatchPurchasesView: View {
         case .held(let code):
             switch code {
             case "late": "Reached iPhone after a week"
-            case "stale": "Your cards changed since"
+            case "stale": "Your cards changed"
             case "wallet": "Couldn't read your cards then"
-            case "no-ticket": "No typical amount here"
+            case "no-ticket": "No typical amount"
             case "ticket": "Typical amount changed"
-            case "day": "The date needs a look"
-            case "period": "A card period ended since"
-            case "conditions": "This card has a condition here"
+            case "day": "Check the date"
+            case "period": "Paid in an earlier period"
+            case "conditions": "Has a condition to check"
+            case "route": "Store needs a look"
             case "refused": "Couldn't be counted"
             case "capacity": "Purchase list is full"
             case "cleared": "From before you cleared spending"
