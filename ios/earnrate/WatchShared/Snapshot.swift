@@ -189,6 +189,17 @@ nonisolated struct WatchRow: Codable, Equatable {
     var rule: Int? = nil
     // With no pick: a few words the lists show in the reason's place.
     var tag: String? = nil
+    // The phone's token for a purchase from this row and the wallet
+    // generation it was issued under; nil when none was issued.
+    var token: String? = nil
+    var tokenGeneration: Int? = nil
+
+    // What a purchase from this row sends back: its token, and the token's
+    // generation as the purchase's `generation`, never the snapshot's.
+    var purchaseToken: (token: String, generation: Int)? {
+        guard let token, let tokenGeneration else { return nil }
+        return (token, tokenGeneration)
+    }
 
     func fresh(at now: Date) -> Bool {
         guard let expires else { return true }
