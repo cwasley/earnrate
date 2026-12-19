@@ -218,6 +218,12 @@ describe('the trip table is made at the start and dropped on every change', () =
     expect(nudges).toMatch(
       /func stopped\(at location: CLLocation[\s\S]*?await self\.arrived\(at: near/,
     )
+    // The visit holds time from before its wait and look until its arrival is through.
+    const stopped = body(nudges, 'func stopped(at location: CLLocation')
+    const visit = stopped.indexOf('let time = BackgroundTime("store visit")')
+    expect(visit).toBeGreaterThan(-1)
+    expect(visit).toBeLessThan(stopped.indexOf('for _ in 0..<50 where looking'))
+    expect(stopped).toContain('defer { time.end() }')
   })
 
   test('a place renamed under the same id loses its row', async () => {

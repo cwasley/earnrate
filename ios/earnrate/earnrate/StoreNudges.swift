@@ -659,6 +659,10 @@ nonisolated struct NudgeWatchRows: Decodable {
     // reach of the stop, through the same quiet rules as a circle's.
     func stopped(at location: CLLocation, arrived: Date) async {
         guard accepting(), mode == .auto, Date.now.timeIntervalSince(arrived) < Self.late else { return }
+        // A visit's wake is short: held through the look and the arrival
+        // (whose table rebuild takes its own), so neither is cut off between.
+        let time = BackgroundTime("store visit")
+        defer { time.end() }
         let begun = epoch
         for _ in 0..<50 where looking {
             try? await Task.sleep(for: .milliseconds(200))
