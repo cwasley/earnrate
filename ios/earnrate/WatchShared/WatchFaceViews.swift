@@ -55,7 +55,8 @@ struct CardSwatch: View {
 
 // The rectangular complication: the chosen everyday purchase, its card
 // beside its swatch, and the rate with how many conditions come with it
-// (a tap opens them all).
+// (a tap opens them all). On a narrow face the rate is cut first, so a
+// pick with conditions never reads as one without.
 struct EverydayRectangle: View {
     let face: WatchFace
     let row: String?
@@ -73,8 +74,15 @@ struct EverydayRectangle: View {
                         CardSwatch(color: pick.color)
                         Text(pick.name)
                     }
-                    Text(Self.rate(pick))
-                        .foregroundStyle(.secondary)
+                    HStack(spacing: 0) {
+                        Text(pick.rate)
+                        if let marker = Self.marker(pick) {
+                            Text(marker)
+                                .fixedSize()
+                                .layoutPriority(1)
+                        }
+                    }
+                    .foregroundStyle(.secondary)
                 }
                 .font(.footnote)
                 .privacySensitive()
@@ -93,12 +101,8 @@ struct EverydayRectangle: View {
         .accessibilityElement(children: .combine)
     }
 
-    static func rate(_ pick: WatchFace.Row) -> String {
-        switch pick.conditions.count {
-        case 0: pick.rate
-        case 1: "\(pick.rate) · 1 condition"
-        case let n: "\(pick.rate) · \(n) conditions"
-        }
+    static func marker(_ pick: WatchFace.Row) -> String? {
+        WatchWords.conditions(pick.conditions.count).map { " · \($0)" }
     }
 
     // A chosen purchase with no pick today says so; the face's own message

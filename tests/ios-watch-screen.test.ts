@@ -376,3 +376,13 @@ test('the Watch screens keep picks private, spoken whole and one tap from their 
   expect(views).not.toMatch(/\u2212/)
 })
 
+test('the face keeps the condition count on a narrow face', () => {
+  const face = readFileSync(
+    path.join(SWIFT, 'WatchShared/WatchFaceViews.swift'),
+    'utf8',
+  )
+  // The rate is cut before the count.
+  expect(face).toMatch(
+    /Text\(pick\.rate\)\s*if let marker = Self\.marker\(pick\) \{\s*Text\(marker\)\s*\.fixedSize\(\)\s*\.layoutPriority\(1\)/,
+  )
+})

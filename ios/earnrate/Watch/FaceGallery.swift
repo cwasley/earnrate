@@ -15,6 +15,14 @@ struct FaceGallery: View {
                     BonusRing(bonus: nil)
                 }
                 .frame(height: 50)
+                rectangle("category:grocery.supermarket")
+                // A narrow face: the rate is cut before the condition count.
+                HStack(spacing: 10) {
+                    rectangle("merchant:costco")
+                        .frame(width: 130)
+                    EverydaySymbol(row: "merchant:costco", label: "Costco")
+                        .frame(height: 50)
+                }
                 HStack(spacing: 10) {
                     BonusRing(bonus: face.bonus.map {
                         WatchFace.Bonus(name: $0.name, figure: "$200", of: "spent", fraction: nil, days: nil, color: $0.color)
@@ -25,15 +33,19 @@ struct FaceGallery: View {
                     EverydaySymbol(row: "category:dining", label: "Dining")
                 }
                 .frame(height: 50)
-                ForEach(["category:grocery.supermarket", "category:other", "category:dining"], id: \.self) { row in
-                    EverydayRectangle(face: face, row: row, label: "Dining")
-                        .frame(height: 50)
-                        .padding(8)
-                        .background(.white.opacity(0.08), in: .rect(cornerRadius: 10))
+                ForEach(["category:other", "category:dining"], id: \.self) { row in
+                    rectangle(row)
                 }
             }
             .frame(maxWidth: .infinity)
         }
+    }
+
+    private func rectangle(_ row: String) -> some View {
+        EverydayRectangle(face: face, row: row, label: "Dining")
+            .frame(height: 50)
+            .padding(8)
+            .background(.white.opacity(0.08), in: .rect(cornerRadius: 10))
     }
 }
 #endif
