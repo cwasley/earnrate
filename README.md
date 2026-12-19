@@ -230,7 +230,7 @@ On earnrate.dev, the [statement check](https://earnrate.dev/statement) runs the 
 
 ## Supported cards
 
-144 cards, each modeled from the issuer's own terms and checked weekly against them:
+148 cards, each modeled from the issuer's own terms and checked weekly against them:
 
 - **American Express:** Gold, Platinum, Blue Cash Preferred, Blue Cash Everyday, Business Gold, Business Platinum, Blue Business Plus, Blue Business Cash
 - **American Express airline and hotel:** Delta SkyMiles Blue, Gold, Platinum, Reserve, Gold Business, Platinum Business, Reserve Business; Hilton Honors, Surpass, Aspire, Business; Marriott Bonvoy Brilliant, Bevy, Business
@@ -240,6 +240,7 @@ On earnrate.dev, the [statement check](https://earnrate.dev/statement) runs the 
 - **Capital One:** Venture X, Venture, VentureOne, Savor, Quicksilver, QuicksilverOne, Venture X Business, Spark Cash Plus, Spark Cash, Kohl's Card, Kohl's Rewards Visa, REI Co-op Mastercard
 - **Wells Fargo:** Active Cash, Autograph, Autograph Journey
 - **Bank of America:** Customized Cash Rewards, Unlimited Cash Rewards, Travel Rewards, Premium Rewards; Atmos Rewards Ascent, Summit, Business
+- **Cruise lines:** Royal ONE Visa Signature and Norwegian Cruise Line World Mastercard (Bank of America); Carnival Rewards Mastercard and Princess Rewards Visa (Barclays)
 - **TD Bank:** Target Circle Card, Nordstrom card, Nordstrom Visa
 - **U.S. Bank:** Cash+, Altitude Go, Altitude Connect, Smartly Visa Signature, Amazon Business World Elite Mastercard, Prime Business World Elite Mastercard
 - **PNC:** Cash Rewards Visa
@@ -249,7 +250,7 @@ On earnrate.dev, the [statement check](https://earnrate.dev/statement) runs the 
 - **Credit unions:** Navy Federal cashRewards, cashRewards Plus, More Rewards American Express; PenFed Power Cash Rewards; Caltech EFCU Platinum Mastercard; Alliant Cashback Visa Signature
 - **Others:** Apple Card (Goldman Sachs), Discover it Cash Back, Discover it Miles, Discover it Chrome, SoFi Unlimited 2%, JetBlue Plus, Wyndham Rewards Earner, Gap Encore Credit Card and Gap Encore Mastercard (Barclays), Robinhood Gold Card, PayPal Cashback Mastercard, Sam's Club Mastercard, Venmo Credit Card, Verizon Visa Card, Amazon Store Card, MyLowe's Rewards Credit Card, TJX Rewards Credit Card, TJX Rewards Platinum Mastercard and OnePay CashRewards Mastercard (Synchrony), Fidelity Rewards Visa Signature (Elan), Bread Cashback American Express (Bread Financial)
 
-Store cards (Target, Kohl's, Nordstrom, Amazon, Lowe's, TJX, Gap) only come up at their own stores. Airline and hotel cards count only what the card itself earns, not the points a program gives members however they pay, and their perks (bags, lounges) aren't counted; a yearly free night counts only as described under [Free nights](#free-nights).
+Store cards (Target, Kohl's, Nordstrom, Amazon, Lowe's, TJX, Gap) only come up at their own stores. Airline, hotel and cruise line cards count only what the card itself earns, not the points a program gives members however they pay, and their perks (bags, lounges) aren't counted; a yearly free night counts only as described under [Free nights](#free-nights).
 
 Something the format can't express yet (Bilt's rent earning, Citi Nights) is listed as a `todo:` in that card's file rather than guessed.
 
