@@ -305,14 +305,8 @@ export function cruisePlan(
     }
   })
 
-  // A mixed cruise's excursions may be booked in a U.S. port.
-  const excursionPort = top(
-    rank(
-      EXCURSION,
-      away === null || cruiseMixed(places) ? 'US' : away,
-      away !== null,
-    ),
-  )
+  // A mixed cruise's excursions may be paid abroad, so it keeps the no-fee filter.
+  const excursionPort = top(rank(EXCURSION, away ?? 'US', away !== null))
   const assumptions = [
     CRUISE_TEXT.onboardAbroad,
     ...plan.assumptions,
