@@ -1,6 +1,16 @@
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { describe, expect, test } from 'vitest'
+import {
+  recordPurchase,
+  useCatalog,
+  watch,
+  watchPurchase,
+  watchSaved,
+  watchSettle,
+} from '../ios/engine/entry.ts'
+import type { WatchToken } from '../ios/engine/watch-purchase.ts'
+import { loadCatalog } from '../src/data/load.ts'
 import { ROOT } from './helpers.ts'
 
 const APP = path.join(ROOT, 'ios/earnrate')
@@ -51,4 +61,258 @@ test('after a Lock Screen stop is decided, the Watch hears whether the live pick
   expect(body(nudges, 'private func hereChanged(')).toMatch(
     /guard changed \|\| live != liveSent else \{ return \}/,
   )
+})
+
+const catalog = await loadCatalog()
+useCatalog(catalog)
+const TODAY = '2026-12-06'
+const NOW = Date.parse('2026-12-06T18:00:00Z')
+const PAIRING = 'pair-1'
+const ROW = 'category:grocery.supermarket'
+const flat = { cards: [{ id: 'wells-fargo-active-cash', added: '2026-11-01' }] }
+
+type Kept = ReturnType<typeof watchSaved>
+
+// The phone's steps, as WatchBooking.swift takes them: watchSaved on the
+// wallet, then tokens stamped with its generation, then the check with that
+// generation as the session's.
+const saved = (wallet: unknown, kept: Kept | null, replaced = false): Kept =>
+  watchSaved({
+    wallet,
+    state: kept?.state ?? null,
+    tokens: kept?.tokens ?? [],
+    pending: kept?.pending ?? [],
+    replaced,
+  })
+
+const issue = (wallet: unknown, kept: Kept): Kept => {
+  const routes = watch({ wallet, today: TODAY, now: NOW }).routes
+  const tokens: WatchToken[] = routes.map((route) => ({
+    ...route,
+    token: `tok-${route.rowId}-${kept.state.generation}`,
+    pairing: PAIRING,
+    generation: kept.state.generation,
+    expires: NOW + 60 * 60 * 1000,
+  }))
+  return { ...kept, tokens: [...kept.tokens, ...tokens] }
+}
+
+const event = (
+  token: string,
+  generation: number,
+  extra: Record<string, unknown> = {},
+) => ({
+  format: 1,
+  pairing: PAIRING,
+  generation,
+  event: 'e1',
+  delivery: null,
+  token,
+  cardId: 'wells-fargo-active-cash',
+  instant: NOW,
+  day: TODAY,
+  zone: 'America/Los_Angeles',
+  cents: 1234,
+  amount: 'exact',
+  ...extra,
+})
+
+const check = (wallet: unknown, kept: Kept, e: ReturnType<typeof event>) =>
+  watchPurchase({
+    event: e,
+    token: kept.tokens.find((t) => t.token === e.token) ?? null,
+    session: { pairing: PAIRING, generation: kept.state.generation },
+    wallet,
+    today: TODAY,
+    now: NOW,
+    seen: [],
+  })
+
+describe('one booking path', () => {
+  test('an exact Watch purchase is the manual request phone purchases book, with no wallet delta here', () => {
+    const kept = issue(flat, saved(flat, null))
+    const token = `tok-${ROW}-${kept.state.generation}`
+    const result = check(flat, kept, event(token, kept.state.generation))
+    if (result.outcome !== 'exact') throw new Error(result.outcome)
+    const booked = recordPurchase({ ...result.request, wallet: flat })
+    expect(booked).toMatchObject({ ok: true, recorded: false })
+    expect(booked.ok && booked.tally).toBeTruthy()
+  })
+
+  test('an estimate books only once confirmed, through the same request', () => {
+    const kept = issue(flat, saved(flat, null))
+    const token = kept.tokens.find((t) => t.rowId === ROW)
+    if (!token?.ticket) throw new Error('no ticket')
+    const result = check(
+      flat,
+      kept,
+      event(token.token, kept.state.generation, {
+        amount: 'estimate',
+        cents: token.ticket,
+      }),
+    )
+    if (result.outcome !== 'estimate') throw new Error(result.outcome)
+    const settled = watchSettle({
+      pending: result.pending,
+      settle: { by: 'confirmed', cents: 5432 },
+      generation: kept.state.generation,
+      wallet: flat,
+      today: TODAY,
+    })
+    expect(settled).toMatchObject({ ok: true, cents: 5432 })
+    expect(settled.ok && settled.request.amount).toBe(54.32)
+  })
+
+  test('a replacing save moves the generation on: its tokens go and a purchase on one is reviewed', () => {
+    const before = issue(flat, saved(flat, null))
+    const token = `tok-${ROW}-${before.state.generation}`
+    const after = saved(flat, before, true)
+    expect(after.state.generation).toBe(before.state.generation + 1)
+    expect(after.tokens).toEqual([])
+    expect(
+      check(flat, after, event(token, before.state.generation)),
+    ).toMatchObject({ outcome: 'review', reason: 'stale' })
+  })
+
+  test('a reset keeps the generation, so a token from before never matches again', () => {
+    const first = issue(flat, saved(flat, null))
+    const gone = saved(flat, first, true)
+    const token = first.tokens.find((t) => t.rowId === ROW)
+    if (!token) throw new Error('no token')
+    const reset = { ...gone, tokens: [], pending: [] }
+    const stale = { ...reset, tokens: [token] }
+    expect(
+      check(flat, stale, event(token.token, token.generation)),
+    ).toMatchObject({ outcome: 'review', reason: 'stale' })
+    const restarted = { ...saved(flat, null), tokens: [token] }
+    expect(
+      check(flat, restarted, event(token.token, token.generation)).outcome,
+    ).toBe('exact')
+  })
+})
+
+describe('the phone books Watch purchases through Spending’s one writer', () => {
+  test('watchSaved runs after every wallet save and when a replacing move or restore commits', async () => {
+    const commit = await source('earnrate/PurchaseCommit.swift')
+    expect(body(commit, 'func access<T>(')).toMatch(
+      /let result = try await body\(current\)\s*let after: Data\?\s*do \{ after = try wallet\.read\(\) \} catch \{ return result \}\s*await saved\(after, after != current\)\s*return result/,
+    )
+    const app = await source('earnrate/AppModel.swift')
+    expect(app).toMatch(
+      /if WatchBooking\.enabled \{ try\? WatchBooking\.shared\.replaced\(\) \}\s*WatchSender\.shared\.walletReplaced\(\)/,
+    )
+    expect(app).toMatch(
+      /saved: \{ \[unowned self\] wallet, changed in\s*guard WatchBooking\.enabled, changed \|\| WatchBooking\.shared\.replacing,[\s\S]+?WatchBooking\.shared\.saved\(wallet, engine: engine\)/,
+    )
+    const booking = await source('earnrate/WatchBooking.swift')
+    const save = body(booking, 'func saved(')
+    expect(save).toContain('"state": kept.state ?? NSNull()')
+    expect(save).toContain('"replaced": kept.replaced')
+    expect(save).toMatch(
+      /kept\.state = state[\s\S]+kept\.replaced = false\s*try write\(kept\)/,
+    )
+    expect(body(booking, 'func reset(')).not.toContain('state')
+  })
+
+  test('tokens carry the generation the saved wallet has, and the check passes it as the session’s', async () => {
+    const booking = await source('earnrate/WatchBooking.swift')
+    const issue = body(booking, 'func issue(')
+    expect(issue).toMatch(
+      /guard current == wallet else \{ throw SpendFailure\.conflict \}\s*let generation = try await saved\(current, engine: engine\)/,
+    )
+    expect(issue).toContain('token["generation"] = generation')
+    const check = body(booking, 'private func check(')
+    expect(check).toMatch(
+      /let generation = try await saved\(draft\.wallet, engine: engine\)/,
+    )
+    expect(check).toContain(
+      '"session": ["pairing": pairing, "generation": generation]',
+    )
+    const send = body(
+      await source('earnrate/AppModel.swift'),
+      'private func sendWatch(',
+    )
+    expect(send).toMatch(
+      /WatchBooking\.shared\.issue\(routes, wallet: saved, pairing: pairing,[\s\S]+compact = WatchBooking\.stamped\(compact, tokens\)/,
+    )
+  })
+
+  test('each outcome resolves the inbox, and the engine sees every other event as seen', async () => {
+    const booking = await source('earnrate/WatchBooking.swift')
+    expect(body(booking, 'private func check(')).toContain(
+      'let seen = try inbox.entries().filter { $0.event != entry.event }.flatMap { [$0.event] + ($0.delivery.map { [$0] } ?? []) }',
+    )
+    const book = body(booking, 'func book(')
+    for (const outcome of [
+      'to: Self.state(of: row)',
+      'to: .review)',
+      'to: .review, reason: reason)',
+      'to: .rejected)',
+    ])
+      expect(book).toContain(`inbox.resolve(entry.event, ${outcome}`)
+    expect(book).toContain('try? inbox.release(entry.event)')
+    const inbox = await source('earnrate/WatchInbox.swift')
+    expect(body(inbox, 'func cancel(')).toContain('entries[at].claimed != true')
+  })
+
+  test('a booking writes only through ApplePayLog’s manual path, and invalidates the trip’s table first', async () => {
+    const booking = await source('earnrate/WatchBooking.swift')
+    expect(booking).not.toMatch(
+      /WalletFile|wallet\.save|files\.replace|\.change\(engine|recordPurchase|logPurchase/,
+    )
+    expect(body(booking, 'func book(')).toContain('log().bookWatch(')
+    const log = await source('earnrate/ApplePayLog.swift')
+    const watch = body(log, 'func bookWatch(')
+    expect(watch).toMatch(
+      /let purchase = try await check\(draft\)[\s\S]+ShoppingSession\.shared\.invalidateTable\(\)\s*return purchase/,
+    )
+    expect(body(log, 'func manual(id:')).toContain(
+      'try await manual(id, engine:',
+    )
+    expect(body(log, 'private func manual(_ id:')).toContain(
+      'try await enter(try await purchase(draft), draft: draft)',
+    )
+    expect(body(log, 'private func pair(')).toContain(
+      'joined.watch = manual.watch',
+    )
+  })
+
+  test('a log saved before Watch purchases still reads', async () => {
+    const log = await source('earnrate/ApplePayLog.swift')
+    const entry = body(log, 'struct PurchaseEntry:')
+    expect(entry).toContain('var watch: String?')
+    expect(entry).not.toContain('CodingKeys')
+  })
+
+  test('reset and retire clear what the phone and the Watch keep for a pairing', async () => {
+    const booking = await source('earnrate/WatchBooking.swift')
+    expect(body(booking, 'func reset(')).toContain('try inbox.clear()')
+    const sender = await source('earnrate/WatchSender.swift')
+    expect(body(sender, 'func disconnect(')).toContain(
+      'AppModel.shared.retireWatch(pairing)',
+    )
+    expect(
+      body(await source('earnrate/AppModel.swift'), 'func retireWatch('),
+    ).toContain('WatchBooking.shared.retire(pairing)')
+    const receiver = await source('Watch/WatchReceiver.swift')
+    expect(body(receiver, 'nonisolated private func save(')).toMatch(
+      /if received == \.cleared, let ended \{\s*_ = try\? outbox\?\.retire\(ended\)/,
+    )
+  })
+
+  test('booking and its checks stay Debug-gated', async () => {
+    const booking = await source('earnrate/WatchBooking.swift')
+    expect(booking).toMatch(
+      /#if DEBUG\s*\/\/ `-EarnrateWatchBooking YES`\s*static var enabled: Bool \{ UserDefaults\.standard\.bool\(forKey: "EarnrateWatchBooking"\) \}\s*#else\s*static let enabled = false\s*#endif/,
+    )
+    expect(
+      body(await source('earnrate/AppModel.swift'), 'func bookWatch('),
+    ).toMatch(/^func bookWatch\(\) \{\s*guard WatchBooking\.enabled else/)
+    const fixtures = await source('earnrate/WatchReceiptFixtures.swift')
+    expect(fixtures.trim()).toMatch(/^#if DEBUG\b[\s\S]+#endif$/)
+    expect(fixtures).toContain('enum WatchBookingChecks')
+    expect(await source('earnrate/AppModel.swift')).toMatch(
+      /"EarnrateWatchBookingChecks"\) \{\s*do \{\s*try await WatchBookingChecks\.run\(engine\)/,
+    )
+  })
 })

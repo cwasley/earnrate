@@ -68,4 +68,177 @@ enum WatchReceiptChecks {
         precondition(outcome?["outcome"] as? String == "review", "the engine didn't read the Watch's purchase")
     }
 }
+
+// `-EarnrateWatchBookingChecks YES`: Watch purchases booked through
+// Spending's writer and log in a folder of their own, never the app's: an
+// exact one booked once with no wallet delta, retried after a write that
+// failed between steps, an estimate kept until it's confirmed, Undo, a
+// replaced wallet sending what's queued to review, a cancel waiting on a
+// booking, both orders of a matching Wallet tap, and a log row saved
+// before Watch rows decoding.
+enum WatchBookingChecks {
+    static let card = "wells-fargo-active-cash"
+    static let row = "category:grocery.supermarket"
+
+    static func run(_ engine: Engine) async throws {
+        let manager = FileManager.default
+        let root = manager.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+        defer { try? manager.removeItem(at: root) }
+        let files = SpendFiles(directory: root)
+        let writer = PurchaseCommit(files: files, unlocked: { true },
+                                    settings: { PurchaseCommit.Settings(spending: [:], bills: [], against: nil) },
+                                    apply: { _ in }, publish: { _, _ in })
+        let log = ApplePayLog(writer: writer) { _, _ in true }
+        let booking = WatchBooking(file: root.appending(path: WatchBooking.fileName), log: { log }, commit: { writer })
+        let inbox = WatchInbox(file: root.appending(path: WatchInbox.fileName))
+        let wallet = Data(#"{"cards":[{"added":"2026-11-01","id":"wells-fargo-active-cash"}]}"#.utf8)
+        try writer.wallet.save(wallet)
+        let now = Date.now
+        let today = Day.text(now)
+        let ms = Int64((now.timeIntervalSince1970 * 1000).rounded(.down))
+        _ = try await SpendStore(files: files, engine: engine, unlocked: { true }).prepare(today: today)
+
+        let request = String(decoding: try JSONSerialization.data(withJSONObject: [
+            "wallet": try JSONSerialization.jsonObject(with: wallet), "today": today, "now": ms,
+        ]), as: UTF8.self)
+        let watch = try JSONSerialization.jsonObject(with: try await engine.call("watch", request)) as? [String: Any]
+        let routes = watch?["routes"] as? [[String: Any]] ?? []
+        precondition(routes.contains { $0["rowId"] as? String == row }, "no route for the fixture row")
+        let pairing = WatchReceiptFixtures.pairing
+        let tokens = try await booking.issue(routes, wallet: wallet, pairing: pairing, expires: { _ in ms + 3_600_000 },
+                                             engine: engine, now: now)
+        let again = try await booking.issue(routes, wallet: wallet, pairing: pairing, expires: { _ in ms + 3_600_000 },
+                                            engine: engine, now: now)
+        precondition(again == tokens, "the same route got a second token")
+        let issued = try booking.read()
+        let generation = (issued.state?["generation"] as? NSNumber)?.intValue ?? 0
+        precondition(generation > 0 && issued.tokens.allSatisfy { ($0["generation"] as? NSNumber)?.intValue == generation },
+                     "tokens aren't stamped with the wallet's generation")
+        #if !targetEnvironment(simulator)
+        let protection = try booking.file.resourceValues(forKeys: [.fileProtectionKey]).fileProtection
+        precondition(protection == .complete, "the booking file isn't fully protected")
+        #endif
+        let excluded = try booking.file.resourceValues(forKeys: [.isExcludedFromBackupKey]).isExcludedFromBackup
+        precondition(excluded == true, "the booking file is in backups")
+
+        func purchase(_ event: String, cents: Int = 1234, amount: WatchPurchase.Amount = .exact,
+                      token: String? = nil, at instant: Int64 = ms) -> [String: Any] {
+            WatchPurchase(format: WatchPurchase.format, pairing: pairing, generation: generation, event: event,
+                          delivery: nil, token: token ?? tokens[row] ?? "", cardId: card, instant: instant, day: today,
+                          zone: TimeZone.current.identifier, cents: cents, amount: amount).userInfo ?? [:]
+        }
+        func state(_ event: String) throws -> WatchReceipt.State? {
+            try inbox.entries().first { $0.event == event }?.state
+        }
+        func rows(_ event: String) throws -> [PurchaseEntry] {
+            try SpendStore(files: files, engine: engine, unlocked: { true }).read().saved.entries.filter { $0.watch == event }
+        }
+
+        func book() async -> Bool { await booking.book(pairing: pairing, inbox: inbox, engine: engine) }
+
+        // Exact: booked once, as a manual row with its spending, no wallet delta.
+        _ = try inbox.take(purchase("exact"), retired: [])
+        var owed = await book()
+        let exact = try rows("exact")
+        let exactState = try state("exact")
+        precondition(owed && exactState == .recorded && exact.count == 1, "an exact purchase wasn't recorded once")
+        precondition(exact[0].id == WatchBooking.entryID(pairing: pairing, event: "exact") && exact[0].walletCard.isEmpty
+                     && exact[0].spending?.source == .manual && exact[0].spending?.contribution != nil
+                     && exact[0].state == .nothing && exact[0].spending?.capturedDay == today)
+        let unchanged = try writer.wallet.read()
+        precondition(unchanged == wallet, "an exact purchase with nothing to track changed the wallet")
+        owed = await book()
+        let once = try rows("exact").count
+        precondition(!owed && once == 1)
+
+        // A write that fails after the log: tried again, recovered, still once.
+        _ = try inbox.take(purchase("retried", cents: 2222), retired: [])
+        writer.interrupt = { step, after in if step == .cleanup && !after { throw SpendFailure.failed } }
+        owed = await book()
+        let interrupted = try inbox.entries().first { $0.event == "retried" }
+        precondition(!owed && interrupted?.state == .pending && interrupted?.claimed == nil)
+        writer.interrupt = nil
+        owed = await book()
+        let retriedState = try state("retried")
+        let retried = try rows("retried")
+        precondition(owed && retriedState == .recorded && retried.count == 1, "a retried purchase was booked twice")
+
+        // An estimate waits, counted nowhere, until it's confirmed; Undo takes it back out.
+        let ticket = (routes.first { $0["rowId"] as? String == row }?["ticket"] as? NSNumber)?.intValue ?? 0
+        _ = try inbox.take(purchase("estimate", cents: ticket, amount: .estimate), retired: [])
+        owed = await book()
+        let waitingState = try state("estimate")
+        let waitingRows = try rows("estimate")
+        let waitingPending = try booking.read().pending.contains { $0["event"] as? String == "estimate" }
+        precondition(owed && waitingState == .review && waitingRows.isEmpty && waitingPending, "an estimate was counted")
+        let confirmed = try await booking.confirm("estimate", cents: 5432, inbox: inbox, engine: engine)
+        let estimate = try rows("estimate")
+        let stillPending = try booking.read().pending.contains { $0["event"] as? String == "estimate" }
+        precondition(confirmed?.state == .recorded && estimate.count == 1 && estimate[0].amount == 54.32 && !stillPending)
+        try await log.undo(estimate[0])
+        let undone = try rows("estimate").first?.state
+        precondition(undone == .undone, "Undo didn't take a Watch purchase back")
+
+        // A cancel waits while the purchase is being booked.
+        _ = try inbox.take(purchase("claimed", cents: 3333), retired: [])
+        let claimed = try inbox.claim("claimed")
+        let cancel = WatchPurchaseCancel(pairing: pairing, event: "claimed")
+        let early = try inbox.cancel(cancel)
+        precondition(claimed && early == nil, "a cancel went ahead of a booking")
+        try inbox.release("claimed")
+        let late = try inbox.cancel(cancel)
+        precondition(late?.state == .canceled)
+
+        // A Wallet tap at the same amount: held for the person in either
+        // order, then one purchase.
+        _ = try inbox.take(purchase("watch-first", cents: 4444), retired: [])
+        _ = await book()
+        _ = await log.receive(merchant: "Kroger", amount: 44.44, card: "Active Cash")
+        _ = await log.receive(merchant: "Kroger", amount: 55.55, card: "Active Cash")
+        _ = try inbox.take(purchase("tap-first", cents: 5555), retired: [])
+        _ = await book()
+        let tapFirst = try state("tap-first")
+        precondition(tapFirst == .review, "a Watch purchase matching a tap wasn't held")
+        for event in ["watch-first", "tap-first"] {
+            let id = WatchBooking.entryID(pairing: pairing, event: event)
+            let saved = try SpendStore(files: files, engine: engine, unlocked: { true }).read().saved
+            guard let held = saved.entries.first(where: {
+                $0.state == .needsMatch && ($0.watch == event || $0.matchIDs?.contains(id) == true)
+            }), let other = saved.entries.first(where: { held.matchIDs?.contains($0.id) == true })
+            else { preconditionFailure("no match held for \(event)") }
+            let checkout: SpendEvidence.Source? = PurchaseMatch.needsCheckoutChoice(held, other) ? .manual : nil
+            try await log.resolve(held, sameAs: other, checkout: checkout)
+            let joined = try rows(event)
+            precondition(joined.count == 1 && joined[0].id == id && joined[0].spending?.pairedID != nil
+                         && (joined[0].state == .recorded || joined[0].state == .nothing), "\(event) didn't become one purchase")
+        }
+
+        // A replaced wallet: the generation moves on, its tokens go, and a
+        // purchase from before goes to review.
+        let old = tokens[row]
+        _ = try await writer.access { current in
+            try booking.replaced()
+            return try await booking.saved(current, engine: engine)
+        }
+        let dropped = try booking.read().tokens.isEmpty
+        precondition(dropped, "a replaced wallet kept its tokens")
+        _ = try inbox.take(purchase("replaced", token: old), retired: [])
+        owed = await book()
+        let replaced = try inbox.entries().first { $0.event == "replaced" }
+        let replacedRows = try rows("replaced")
+        precondition(owed && replaced?.state == .review && replaced?.review == "stale" && replacedRows.isEmpty)
+
+        // Reset keeps the generation.
+        try booking.reset(inbox: inbox)
+        let kept = (try booking.read().state?["generation"] as? NSNumber)?.intValue
+        let cleared = try inbox.entries().isEmpty
+        precondition(kept == generation + 1 && cleared, "a reset lost the generation or kept purchases")
+
+        // A log row saved before Watch purchases still reads.
+        var legacy = try JSONSerialization.jsonObject(with: JSONEncoder().encode(exact[0])) as? [String: Any] ?? [:]
+        legacy["watch"] = nil
+        let decoded = try JSONDecoder().decode(PurchaseEntry.self, from: JSONSerialization.data(withJSONObject: legacy))
+        precondition(decoded.watch == nil && decoded.id == exact[0].id)
+    }
+}
 #endif
