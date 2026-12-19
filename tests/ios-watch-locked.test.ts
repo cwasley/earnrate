@@ -327,8 +327,46 @@ test('every change a trip’s table is dropped for drops the Watch’s too, and 
   expect(body(nudges, 'private func dropNearby(')).toMatch(
     /let watched = watchPlaces\(\)\n\s*places = picked\n\s*state\.places = places\n\s*state\.autoNudges = nil\n\s*let moved = dropPrepared\(since: watched\)[\s\S]*if moved \{ AppModel\.shared\.updateWatch\(\) \}/,
   )
+  // Unlocked, a place change drops the table, made again at once. Locked,
+  // it can't be made again: it stays for the places that didn't change
+  // (`shown` checks each Here's place against it) and goes at the unlock.
   expect(body(nudges, 'private func dropPrepared(')).toMatch(
-    /guard !WatchPrepared\.samePlaces\(watched, watchPlaces\(\)\) else \{ return false \}\n\s*WatchHereTable\.shared\.invalidate\(\)/,
+    /guard !WatchPrepared\.samePlaces\(watched, watchPlaces\(\)\) else \{ return false \}\n\s*if UIApplication\.shared\.isProtectedDataAvailable \{\s*preparedOwed = false\s*WatchHereTable\.shared\.invalidate\(\)\s*\} else \{\s*preparedOwed = true\s*\}\s*return true/,
+  )
+  expect(body(nudges, 'func unlockedIfOwed(')).toMatch(
+    /guard preparedOwed else \{ return \}\s*preparedOwed = false\s*WatchHereTable\.shared\.invalidate\(\)/,
+  )
+  // A wallet read for the Watch settles what's owed before it prepares,
+  // in case the unlock's notification never came.
+  const send = body(
+    await source('earnrate/AppModel.swift'),
+    'private func sendWatch(',
+  )
+  expect(send).toMatch(
+    /\} catch \{\s*sender\.owe\(\)\s*return\s*\}\s*StoreNudges\.shared\.unlockedIfOwed\(\)/,
+  )
+  expect(send.indexOf('StoreNudges.shared.unlockedIfOwed()')).toBeLessThan(
+    send.indexOf('await prepareWatch('),
+  )
+  // Synchronous in the unlock's own notification, so before WatchSender's
+  // work there, which runs in a Task and asks for a table only once none
+  // is current.
+  const unlock = nudges.indexOf(
+    'MainActor.assumeIsolated { StoreNudges.shared.unlockedIfOwed() }',
+  )
+  expect(unlock).toBeGreaterThan(-1)
+  expect(unlock).toBeLessThan(
+    nudges.indexOf(
+      'Task { @MainActor in await StoreNudges.shared.prepareTableIfWanted() }',
+    ),
+  )
+  const start = await source('earnrate/Reminders.swift')
+  expect(start).toMatch(
+    /StoreNudges\.shared\.launch\(\)\s*WatchSender\.shared\.start\(\)/,
+  )
+  // The places read late (before the first unlock) aren't those a table was made for.
+  expect(body(nudges, 'private func reread(')).toMatch(
+    /places = state\.places[\s\S]*WatchHereTable\.shared\.invalidate\(\)\n\s*\}$/,
   )
   expect(body(nudges, 'func watchHere(')).toContain('WatchArrival.offered')
   expect(body(nudges, 'func watchPlaces(')).toContain('!$0.muted')

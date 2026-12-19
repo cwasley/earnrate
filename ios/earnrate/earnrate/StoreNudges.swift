@@ -67,10 +67,48 @@ nonisolated struct WatchedPlace: Codable, Identifiable, Hashable {
     // Picked before names were checked; adding it again checks its name.
     var unchecked: Bool { picked && !muted && exact == nil }
 
+    // One Add stores can make a Lock Screen pick: a kind of place never can.
+    var readdable: Bool { unchecked && kind == nil }
+
+    // A store as Apple Maps names it now can be a Lock Screen pick: its
+    // own name, not a part of it or only its kind.
+    static func lockable(exact: Bool?, kind: String?) -> Bool {
+        exact == true && kind == nil
+    }
+
+    // Whether the store picker shows a watched place as added: with Lock
+    // Screen, only one that can be its pick, so the rest can be added again.
+    static func added(_ place: WatchedPlace?, lock: Bool) -> Bool {
+        guard let place else { return false }
+        return !lock || lockable(exact: place.exact, kind: place.kind)
+    }
+
+    // A store picker row's mark: added, a plus, a gray plus the Lock Screen
+    // can't take, or nothing for a watched place it can't show.
+    enum Mark { case added, add, unavailable, none }
+
+    static func mark(_ place: WatchedPlace?, exact: Bool?, kind: String?, lock: Bool) -> Mark {
+        if added(place, lock: lock) { return .added }
+        if !lock || lockable(exact: exact, kind: kind) { return .add }
+        return place == nil ? .unavailable : .none
+    }
+
     // A later look can keep a place's id for a department of the store, so
     // a pick decided for it is sent only while it's still named exactly.
     static func pickable(_ id: String, in places: [WatchedPlace]) -> Bool {
         places.contains { $0.id == id && !$0.muted && $0.exact == true }
+    }
+
+    // A picked place added again from Apple Maps as it is now: one whose
+    // name was never checked, or checked otherwise, takes the result's name,
+    // check and place, so its circle sits where the store is. Nil when
+    // nothing changes.
+    func rechecked(name: String, latitude: Double, longitude: Double, exact: Bool?) -> WatchedPlace? {
+        guard picked, let exact, exact != self.exact else { return nil }
+        return WatchedPlace(
+            id: id, name: name, query: query, kind: kind, latitude: latitude, longitude: longitude,
+            muted: muted, auto: auto, exact: exact
+        )
     }
 
     // The ids a later look kept whose name went from the store's own to a
@@ -234,9 +272,12 @@ nonisolated struct NudgeWatchRows: Decodable {
     // Visit departures, each for the places near where it was: a stop at
     // one of them it doesn't come before was left while its Maps search ran.
     @ObservationIgnored private var departures = Departures()
+    @ObservationIgnored private var departuresDue: Task<Void, Never>?
     // A place added while the phone is at it starts as arrived, so adding
     // it doesn't nudge then and there.
     @ObservationIgnored private var assumed: [String: CLMonitor.Event.State] = [:]
+    // Places moved under the same id, whose circles go before they're added again.
+    @ObservationIgnored private var recentered: Set<String> = []
     @ObservationIgnored private var readings = CircleReadings()
     // The paired Watch's Here, from the same arrivals and exits.
     @ObservationIgnored private var here = WatchArrival()
@@ -244,6 +285,8 @@ nonisolated struct NudgeWatchRows: Decodable {
     // The Lock Screen pick's end the Watch was last sent (`watchLive`), so a
     // pick that stops showing reaches the Watch even when Here didn't change.
     @ObservationIgnored private var liveSent: Date?
+    // The places changed while locked: the Watch's prepared table goes at the unlock.
+    @ObservationIgnored private var preparedOwed = false
 
     // A store's circle. Around 100 m is what region monitoring resolves
     // reliably; the store's own door is usually well inside it.
@@ -311,7 +354,12 @@ nonisolated struct NudgeWatchRows: Decodable {
             }
         }
         NotificationCenter.default.addObserver(forName: UIApplication.protectedDataDidBecomeAvailableNotification, object: nil, queue: .main) { _ in
+            // Synchronous, so before WatchSender's unlock work, which runs in a Task.
+            MainActor.assumeIsolated { StoreNudges.shared.unlockedIfOwed() }
             Task { @MainActor in await StoreNudges.shared.prepareTableIfWanted() }
+        }
+        NotificationCenter.default.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { _ in
+            MainActor.assumeIsolated { StoreNudges.shared.backgrounded() }
         }
         registerCategory()
         accessWatcher = AccessWatcher { [weak self] in
@@ -427,6 +475,7 @@ nonisolated struct NudgeWatchRows: Decodable {
     private func tripChanged() {
         epoch += 1
         gather = ArrivalGather(epoch: epoch)
+        departures.clear()
         hereChanged(here.clear())
         if ShoppingSession.shared.running {
             state.looked = nil
@@ -497,8 +546,14 @@ nonisolated struct NudgeWatchRows: Decodable {
     func add(_ spot: Spot, query: String, kind: String?, exact: Bool? = nil, max: Int) -> Bool {
         if let place = watched(query: query, kind: kind, near: spot) {
             if place.picked {
-                if place.exact == nil, exact != nil, let i = places.firstIndex(where: { $0.id == place.id }) {
-                    places[i].exact = exact
+                if let next = place.rechecked(name: spot.name, latitude: spot.latitude, longitude: spot.longitude, exact: exact),
+                   let i = places.firstIndex(where: { $0.id == place.id }) {
+                    if next.latitude != place.latitude || next.longitude != place.longitude {
+                        recentered.insert(place.id)
+                        if spot.meters <= Self.radius { assumed[place.id] = .satisfied }
+                    }
+                    places[i] = next
+                    ShoppingSession.shared.forget(places: [place.id])
                     changed()
                 }
                 return true
@@ -601,11 +656,27 @@ nonisolated struct NudgeWatchRows: Decodable {
     }
 
     // The Watch's prepared Here is for the places as they were watched.
+    // While locked it can't be made again, so it stays for the places that
+    // didn't change: `WatchPrepared.shown` checks Here's place against the
+    // table, so a place changed or added since shows no Here and waits for
+    // the unlock, which drops the table then (`unlockedIfOwed`).
     @discardableResult
     private func dropPrepared(since watched: [WatchPrepared.Watched]) -> Bool {
         guard !WatchPrepared.samePlaces(watched, watchPlaces()) else { return false }
-        WatchHereTable.shared.invalidate()
+        if UIApplication.shared.isProtectedDataAvailable {
+            preparedOwed = false
+            WatchHereTable.shared.invalidate()
+        } else {
+            preparedOwed = true
+        }
         return true
+    }
+
+    // At the unlock, and whenever the wallet reads again first.
+    func unlockedIfOwed() {
+        guard preparedOwed else { return }
+        preparedOwed = false
+        WatchHereTable.shared.invalidate()
     }
 
     // MARK: Looking near the phone (automatic)
@@ -629,14 +700,17 @@ nonisolated struct NudgeWatchRows: Decodable {
         moves?.start()
     }
 
+    // Visits stop coming, so the departures they left go too.
     private func stopMoves() {
         moves?.stop()
         moves = nil
+        departures.clear()
     }
 
     // A significant change: the phone has moved several hundred meters or
     // more. A look, if it's far enough from the last one.
     private func moved(to location: CLLocation) async {
+        pruneDepartures()
         await look(near: location, fresh: Self.usable(location))
     }
 
@@ -655,7 +729,12 @@ nonisolated struct NudgeWatchRows: Decodable {
     // store: a look here now, then one arrival at the watched places within
     // reach of the stop, through the same quiet rules as a circle's.
     func stopped(at location: CLLocation, arrived: Date) async {
+        pruneDepartures()
         guard accepting(), mode == .auto, Date.now.timeIntervalSince(arrived) < Self.late else { return }
+        // A visit's wake is short: held through the look and the arrival
+        // (whose table rebuild takes its own), so neither is cut off between.
+        let time = BackgroundTime("store visit")
+        defer { time.end() }
         let begun = epoch
         for _ in 0..<50 where looking {
             try? await Task.sleep(for: .milliseconds(200))
@@ -675,6 +754,29 @@ nonisolated struct NudgeWatchRows: Decodable {
         (AppModel.shared.home?.nudges.auto.visit).map { CLLocationDistance($0) } ?? Self.visitNear
     }
 
+    private func pruneDepartures() {
+        departures.prune()
+        departuresDueAgain()
+    }
+
+    private func departuresDueAgain() {
+        departuresDue?.cancel()
+        guard let due = departures.expires else {
+            departuresDue = nil
+            return
+        }
+        departuresDue = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(max(0, due.timeIntervalSinceNow)))
+            guard !Task.isCancelled else { return }
+            self?.pruneDepartures()
+        }
+    }
+
+    private func backgrounded() {
+        departures.background(trip: ShoppingSession.shared.running, near: places.map(\.location), within: visitReach)
+        departuresDueAgain()
+    }
+
     static func left(_ departed: Date?, since arrived: Date) -> Bool {
         departed.map { $0 >= arrived } ?? false
     }
@@ -683,8 +785,10 @@ nonisolated struct NudgeWatchRows: Decodable {
     // relied on: a stop also ends with its time or the next store. Like an
     // arrival, it checks the trip first.
     private func left(_ location: CLLocation, on date: Date) async {
+        pruneDepartures()
         guard accepting() else { return }
         departures.record(location, on: date)
+        departuresDueAgain()
         let reach = visitReach
         let near = places.filter { $0.location.distance(from: location) <= reach }.map(\.id)
         guard !near.isEmpty else { return }
@@ -920,6 +1024,7 @@ nonisolated struct NudgeWatchRows: Decodable {
         targets = NudgeTargets.read(state.targets)
         mutedNearby = state.mutedNearby ?? []
         looked = state.looked
+        WatchHereTable.shared.invalidate()
     }
 
     // The monitor's circles: one for each place that isn't muted, while on.
@@ -931,7 +1036,9 @@ nonisolated struct NudgeWatchRows: Decodable {
         guard let monitor else { return }
         let wanted = monitoring ? places.filter { !$0.muted } : []
         let ids = Set(wanted.map(\.id))
-        for id in await monitor.identifiers where !ids.contains(id) {
+        let moved = recentered
+        recentered = []
+        for id in await monitor.identifiers where !ids.contains(id) || moved.contains(id) {
             await monitor.remove(id)
             readings.removed(id)
         }
@@ -952,6 +1059,7 @@ nonisolated struct NudgeWatchRows: Decodable {
     // arrival can satisfy several: they're gathered for a moment and make one
     // notification, and the log's stop rule keeps a later one there quiet.
     private func arrived(_ event: CLMonitor.Event) async {
+        pruneDepartures()
         let exited = readings.read(event.identifier, event.state)
         guard let place = places.first(where: { $0.id == event.identifier }) else { return }
         if event.state == .unsatisfied {
@@ -1643,20 +1751,46 @@ struct ArrivalGather {
 // Where and when the phone last left somewhere, from visits' ends, so a
 // departure applies to the places near it, as `left(_:on:)` retires them,
 // and to a place a look finds there meanwhile. In memory only, and only for
-// as long as an arrival can be late.
+// as long as an arrival can be late: the privacy page promises at most 20
+// places and 30 minutes, so every location event and every read drops
+// what's older, a timer drops the oldest when it's due, and a trip's end
+// drops them all.
 struct Departures {
     private var seen: [(at: CLLocation, on: Date)] = []
     private static let kept = 20
     private static let held: TimeInterval = 30 * 60 // StoreNudges.late
 
-    mutating func record(_ location: CLLocation, on date: Date) {
-        let newest = max(seen.map(\.on).max() ?? date, date)
-        seen = Array((seen + [(location, date)]).filter { newest.timeIntervalSince($0.on) < Self.held }.suffix(Self.kept))
+    var count: Int { seen.count }
+
+    // When the oldest is due to go.
+    var expires: Date? { seen.map(\.on).min().map { $0.addingTimeInterval(Self.held) } }
+
+    mutating func record(_ location: CLLocation, on date: Date, now: Date = .now) {
+        seen.append((location, date))
+        prune(now: now)
     }
 
     // The latest departure within `reach` of this place.
-    func last(near place: CLLocation, within reach: CLLocationDistance) -> Date? {
-        seen.filter { $0.at.distance(from: place) <= reach }.map(\.on).max()
+    mutating func last(near place: CLLocation, within reach: CLLocationDistance, now: Date = .now) -> Date? {
+        prune(now: now)
+        return seen.filter { $0.at.distance(from: place) <= reach }.map(\.on).max()
+    }
+
+    // Going to the background, where a suspended app runs no timer: with
+    // no trip and no watched place near any of them, none can matter.
+    mutating func background(trip: Bool, near places: [CLLocation], within reach: CLLocationDistance, now: Date = .now) {
+        prune(now: now)
+        guard !trip, !seen.contains(where: { left in places.contains { $0.distance(from: left.at) <= reach } }) else { return }
+        clear()
+    }
+
+    mutating func clear() {
+        seen = []
+    }
+
+    mutating func prune(now: Date = .now) {
+        let newest = max(seen.map(\.on).max() ?? now, now)
+        seen = Array(seen.filter { newest.timeIntervalSince($0.on) < Self.held }.suffix(Self.kept))
     }
 }
 

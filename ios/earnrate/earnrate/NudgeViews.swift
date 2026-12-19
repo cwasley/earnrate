@@ -304,7 +304,10 @@ struct StoreNudgesSection: View {
                     Text(text.full)
                         .font(.subheadline)
                         .foregroundStyle(Color.inkSecondary)
-                } else {
+                }
+                // At the limit too while a store picked before names were
+                // checked waits to be added again for the Lock Screen.
+                if nudges.picked.count < text.max || (lock && nudges.picked.contains(where: \.readdable)) {
                     NavigationLink {
                         AddStoresView(text: text)
                     } label: {
@@ -319,7 +322,11 @@ struct StoreNudgesSection: View {
             } header: {
                 Text(text.picked).foregroundStyle(Color.inkSecondary)
             } footer: {
-                SettingFooter(privacy: text.privacy, more: auto ? text.autoFooter : text.footer)
+                // With Lock Screen, the trip's footer above says what a trip sends.
+                SettingFooter(
+                    privacy: text.privacy,
+                    more: lock ? ShoppingCopy.addMaps : (auto ? text.autoFooter : text.footer)
+                )
             }
         }
     }
@@ -439,6 +446,7 @@ struct AddStoresView: View {
         case .rows(let stores, _) where stores.everyday.isEmpty && stores.other.isEmpty:
             Notice(notice: Here.Notice(title: near.empty.title, text: near.empty.text, button: nil), symbol: "mappin.slash", action: nil)
         case .rows(let stores, let found):
+            let footer = grayed(stores, found) ? ShoppingCopy.grayed : near.footer
             List {
                 if !stores.everyday.isEmpty {
                     Section {
@@ -454,16 +462,27 @@ struct AddStoresView: View {
                     } header: {
                         Text(near.other).foregroundStyle(Color.inkSecondary)
                     } footer: {
-                        Text(near.footer).foregroundStyle(Color.inkSecondary)
+                        Text(footer).foregroundStyle(Color.inkSecondary)
                     }
                     .surfaceRows()
                     .gapOnPixel(headed: true, !stores.everyday.isEmpty)
                 }
                 if stores.other.isEmpty {
-                    Section {} footer: { Text(near.footer).foregroundStyle(Color.inkSecondary) }
+                    Section {} footer: { Text(footer).foregroundStyle(Color.inkSecondary) }
                 }
             }
             .refreshable { await find() }
+        }
+    }
+
+    // With Lock Screen, whether any row can't be added.
+    private func grayed(_ stores: NudgeStores, _ found: [FoundPlace]) -> Bool {
+        let nudges = StoreNudges.shared
+        guard nudges.delivery == .lockScreen else { return false }
+        return (stores.everyday + stores.other).contains { row in
+            let place = Spot(row.title, place: row.place, in: found).flatMap { nudges.watched(query: row.query, kind: row.kind, near: $0) }
+            let mark = WatchedPlace.mark(place, exact: row.exact, kind: row.kind, lock: true)
+            return mark == .unavailable || mark == .none
         }
     }
 
@@ -505,12 +524,16 @@ struct AddStoresView: View {
         var body: some View {
             let nudges = StoreNudges.shared
             let spot = Spot(row.title, place: row.place, in: found)
-            // With Lock Screen, a store picked before names were checked is
-            // offered again: adding it checks its name.
-            let watched = spot.flatMap { nudges.watched(query: row.query, kind: row.kind, near: $0) }
-                .map { !(nudges.delivery == .lockScreen && $0.unchecked) } ?? false
+            // With Lock Screen, a store it can't show is neither added nor
+            // offered; one picked before names were checked is offered again,
+            // and adding it checks its name and place.
+            let lock = nudges.delivery == .lockScreen
+            let place = spot.flatMap { nudges.watched(query: row.query, kind: row.kind, near: $0) }
+            let mark = WatchedPlace.mark(place, exact: row.exact, kind: row.kind, lock: lock)
+            let watched = mark == .added
+            let offered = watched || mark == .add
             Button {
-                guard let spot, !watched else { return }
+                guard let spot, !watched, offered else { return }
                 full = !nudges.add(spot, query: row.query, kind: row.kind, exact: row.exact, max: text.max)
             } label: {
                 HStack(spacing: 12) {
@@ -528,16 +551,17 @@ struct AddStoresView: View {
                             .labelStyle(.iconOnly)
                             .font(.title2)
                             .foregroundStyle(.tint)
-                    } else {
+                    } else if mark != .none {
                         Image(systemName: "plus.circle")
                             .font(.title2)
-                            .foregroundStyle(.tint)
+                            .foregroundStyle(offered ? AnyShapeStyle(.tint) : AnyShapeStyle(Color.inkSecondary))
                             .accessibilityHidden(true)
                     }
                 }
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .disabled(!offered)
             .accessibilityValue(watched ? text.near.added : "")
             .sensoryFeedback(.success, trigger: watched) { _, now in now }
         }
@@ -602,7 +626,7 @@ extension TripPanel {
             offered: NudgePreference.offered, on: nudges.on, delivery: nudges.delivery,
             deadline: session.trip?.deadline, waiting: session.stop == nil, hasCards: hasCards,
             picked: nudges.mode == .picked, watchable: nudges.places.contains(where: \.lockReady),
-            unchecked: nudges.places.contains(where: \.unchecked),
+            unchecked: nudges.places.contains(where: \.readdable),
             access: nudges.access, activitiesOff: nudges.activitiesOff, failed: failed
         )
         #if DEBUG
