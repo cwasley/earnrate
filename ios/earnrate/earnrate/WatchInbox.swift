@@ -14,6 +14,9 @@ nonisolated struct WatchInbox {
     // WATCH_RECEIPT_MS: an older purchase may be one already handled and
     // forgotten, so it's refused; a pending one's details go after this.
     static let kept: TimeInterval = 30 * 24 * 60 * 60
+    // One from a pairing its Watch retired waits for review this long from
+    // when it arrived, then expires as any other.
+    static let retiredKept: TimeInterval = 90 * 24 * 60 * 60
     // WATCH_SKEW_MS
     static let skew: TimeInterval = 5 * 60
     // Every read, change and write of the file, one at a time.
@@ -49,7 +52,7 @@ nonisolated struct WatchInbox {
         // or `WatchPhoneReview`).
         var review: String?
         // Its Watch was disconnected before it was finished: never booked
-        // without the person, and never expired, so it waits for review.
+        // without the person, and waits for review for `retiredKept`.
         var retired: Bool?
 
         var receipt: WatchReceipt {
@@ -245,7 +248,8 @@ nonisolated struct WatchInbox {
     // finished ones are forgotten 30 days after their last change. One with
     // a row in Spending's log (`logged`, nil when it can't be read) was
     // recorded or is held there for the person, so it never expires. One
-    // from a pairing its Watch retired stays for review. The outcomes owed
+    // from a pairing its Watch retired stays for review for 90 days
+    // (`retiredKept`). The outcomes owed
     // to `pairing`, the active Watch's, every time until one is delivered;
     // another Watch's wait until it's active, and a pairing it retired gets
     // none.
@@ -254,6 +258,7 @@ nonisolated struct WatchInbox {
         try change { entries in
             let ms = Self.ms(now)
             let limit = Int64(Self.kept * 1000)
+            let retiredLimit = Int64(Self.retiredKept * 1000)
             var changed = false
             for at in entries.indices where [.pending, .review].contains(entries[at].state)
                 && retired.contains(entries[at].pairing) && entries[at].retired != true
@@ -266,8 +271,8 @@ nonisolated struct WatchInbox {
                 changed = true
             }
             for at in entries.indices where [.pending, .review].contains(entries[at].state)
-                && entries[at].claimedBy != launch && entries[at].retired != true
-                && ms - entries[at].received > limit {
+                && entries[at].claimedBy != launch
+                && ms - entries[at].received > (entries[at].retired == true ? retiredLimit : limit) {
                 guard let logged, !logged.contains(entries[at].event) else { continue }
                 Self.move(&entries[at], to: .expired, at: ms)
                 entries[at].owed = true

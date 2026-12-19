@@ -157,11 +157,13 @@ describe('Watch purchases on the phone', () => {
     )
   })
 
-  test('pending estimates and kept routes expire with the inbox’s 30 days', async () => {
+  test('pending estimates and kept routes expire with the inbox’s 30 days, a disconnected Watch’s 90', async () => {
     const booking = await source('WatchBooking.swift')
     const tidy = body(booking, 'func tidy(')
     expect(tidy).toContain('let window = WatchInbox.kept * 1000')
-    expect(tidy).toContain('return entry.retired == true ||')
+    expect(tidy).toContain(
+      'let limit = entry.retired == true ? WatchInbox.retiredKept * 1000 : window',
+    )
     expect(body(booking, 'func book(')).toContain('self.tidy(inbox: inbox')
     expect(body(booking, 'func reset(')).toContain('kept.held = []')
   })

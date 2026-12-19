@@ -269,7 +269,7 @@ struct WatchPurchasesView: View {
         switch kind {
         case .estimate: nil
         case .match: "May match an Apple Pay purchase"
-        case .expired: "Waited over 30 days"
+        case .expired: "Too old to count"
         case .held(let code):
             switch code {
             case "late": "Reached iPhone after a week"

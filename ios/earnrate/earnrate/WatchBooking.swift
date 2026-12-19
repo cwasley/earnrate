@@ -577,9 +577,9 @@ import Foundation
 
     // Estimates and kept routes go with their purchase: once it's settled,
     // or past the inbox's 30 days (`WatchInbox.kept`), when the inbox lets
-    // its details go, unless its Watch was disconnected first: that one
-    // waits for review. With the inbox unreadable, by age alone. The caller
-    // holds Spending's writer.
+    // its details go, or 90 days (`WatchInbox.retiredKept`) for one whose
+    // Watch was disconnected first. With the inbox unreadable, by age
+    // alone. The caller holds Spending's writer.
     func tidy(inbox: WatchInbox, now: Date = .now) throws {
         var kept = try read()
         let entries = try? inbox.entries()
@@ -590,7 +590,8 @@ import Foundation
             guard let entries else { return young }
             guard let entry = entries.first(where: { $0.event == event }) else { return young }
             guard [.pending, .review].contains(entry.state), entry.purchase != nil else { return false }
-            return entry.retired == true || ms - Double(entry.received) <= window
+            let limit = entry.retired == true ? WatchInbox.retiredKept * 1000 : window
+            return ms - Double(entry.received) <= limit
         }
         let pending = kept.pending.filter {
             stays($0["event"] as? String, since: Day.date($0["day"] as? String).map { $0.timeIntervalSince1970 * 1000 })
