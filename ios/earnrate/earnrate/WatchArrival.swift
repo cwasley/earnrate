@@ -32,7 +32,7 @@ nonisolated struct WatchArrival: Equatable {
     #endif
 
     private(set) var store: Store?
-    // The newest stop taken: a callback older than it never replaces it.
+    // The newest time reported: a callback older than it never replaces Here.
     private var latest: Date?
     // Each place's last exit, so a late callback from before it is let go;
     // kept only as long as an arrival could still show.
@@ -55,8 +55,8 @@ nonisolated struct WatchArrival: Equatable {
                 && latest.map { entry.date >= $0 } ?? true
                 && exits[entry.place].map { entry.date > $0 } ?? true
         }
-        guard let date = current.map(\.date).min() else { return false }
-        latest = max(latest ?? date, date)
+        guard let date = current.map(\.date).min(), let newest = current.map(\.date).max() else { return false }
+        latest = max(latest ?? newest, newest)
         let places = Set(current.map(\.place))
         guard places.count == 1, let entry = current.first else { return clear() }
         if let shown = self.store(at: now), shown.place == entry.place { return false }

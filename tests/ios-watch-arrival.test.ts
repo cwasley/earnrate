@@ -69,6 +69,10 @@ c = ahead.arrived([e("a", 61)], now: at(0)); line("too far ahead", ahead, c, at(
 c = ahead.arrived([e("a", 60)], now: at(0)); line("within the skew", ahead, c, at(0))
 print("ahead field seen: \\(ahead.field(at: at(0))!["seen"]!)")
 
+var mixed = WatchArrival()
+c = mixed.arrived([e("a", 0), e("b", 5)], now: at(6)); line("ambiguous batch", mixed, c, at(6))
+c = mixed.arrived([e("a", 3)], now: at(7)); line("older single place after it", mixed, c, at(7))
+
 var r = WatchArrival()
 _ = r.arrived([e("a", 0)], now: at(0))
 c = r.arrived([e("b", 10)], now: at(10)); line("replaced", r, c, at(10))
@@ -147,8 +151,15 @@ describe.skipIf(!swiftc)('the Watch’s Here follows one stop', () => {
     ])
   })
 
+  test('a callback older than the newest of an ambiguous batch can’t restore Here', () => {
+    expect(lines.slice(18, 20)).toEqual([
+      'ambiguous batch: false none',
+      'older single place after it: false none',
+    ])
+  })
+
   test('replacement, mute, removal and clearing; only name, kind and time leave', () => {
-    expect(lines.slice(18, 25)).toEqual([
+    expect(lines.slice(20, 27)).toEqual([
       'replaced: true b@10',
       'still watched: false b@10',
       'muted or removed: true none',
@@ -160,7 +171,7 @@ describe.skipIf(!swiftc)('the Watch’s Here follows one stop', () => {
   })
 
   test('a reset lets go of arrivals from before it, even queued ones', () => {
-    expect(lines.slice(25)).toEqual([
+    expect(lines.slice(27)).toEqual([
       'reset: true none',
       'queued from before the reset: false none',
       'after the reset: true b@12',
