@@ -132,7 +132,8 @@ let leftOver = phone.context
 let renewed = try watch.ask()
 steps += [
     renewed["pairing"] as? String == first["pairing"] as? String ? "same" : "new",
-    try phone.hear(renewed), try watch.receive(leftOver), watch.face, try phone.send(), try watch.receive(phone.context), watch.face,
+    try phone.hear(renewed), phone.link.retired.contains(first["pairing"] as! String) ? "retired" : "active",
+    try watch.receive(leftOver), watch.face, try phone.send(), try watch.receive(phone.context), watch.face,
 ]
 line("restore", steps)
 
@@ -254,8 +255,9 @@ test.skipIf(!swiftc)(
         'generation|none|sent|saved|add-cards|late',
         // A phone that lost its link waits for an ask, and its counts start
         // from the Watch's; a wiped Watch asks with a new pairing and
-        // ignores the old one's snapshot.
-        'restore|none|granted|sent|saved|picks|new|granted|ignored|open-phone|sent|saved|picks',
+        // ignores the old one's snapshot,
+        // and the old pairing is retired: what it sent waits for review.
+        'restore|none|granted|sent|saved|picks|new|granted|retired|ignored|open-phone|sent|saved|picks',
         // Each Watch has its own link and ignores the other's snapshots.
         'second|none|granted|sent|saved|picks|ignored|sent|saved|add-cards|ignored|picks',
         // A clear made while the Watch was away is what it gets back; the
@@ -381,6 +383,18 @@ await settle()
 steps += ["\\(AppModel.shared.updates - updates)"]
 line("reread", steps)
 
+phone.watchDirectoryURL = watchB
+let before = AppModel.shared.retired.count
+sender.session(phone, didReceiveApplicationContext: WatchRequest(pairing: "b1").message)
+await settle()
+sender.session(phone, didReceiveApplicationContext: WatchRequest(pairing: "b2").message)
+await settle()
+steps = [paired(watchB), AppModel.shared.retired.dropFirst(before).joined(separator: ",")]
+sender.session(phone, didReceiveApplicationContext: WatchRequest(pairing: "b1").message)
+await settle()
+steps += [paired(watchB), "\\(AppModel.shared.retired.count - before)"]
+line("replaced", steps)
+
 let watch = WCSession()
 WCSession.default = watch
 let receiver = WatchReceiver.shared
@@ -499,6 +513,9 @@ test.skipIf(!swiftc)(
         // A wallet that can't be read again once the picks are worked out
         // owes the update to the next unlock.
         'reread|true|false|false|0|1',
+        // A new pairing from the same Watch retires the one before, which
+        // can't ask again.
+        'replaced|b2|b1|b2|1',
         // An ask waiting for activation belongs to its pairing: a clear
         // that arrives first ends both, so nothing is sent without another
         // Show picks.

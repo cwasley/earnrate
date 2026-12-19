@@ -60,6 +60,12 @@ final class WatchSender: NSObject, WCSessionDelegate {
         load()?.link.pairing
     }
 
+    // The pairings ended on the active Watch, by Disconnect or by a new
+    // pairing from it (`WatchLink.hear`), whose purchases wait for review.
+    func retired() -> [String] {
+        load()?.link.retired ?? []
+    }
+
     // Owed until the phone can read the wallet.
     func owe() {
         owed = true
@@ -145,10 +151,20 @@ final class WatchSender: NSObject, WCSessionDelegate {
         guard let watch else { return noFolder() }
         guard let (url, saved) = load(from: watch) else { return }
         var link = saved
+        let before = link.pairing
         let heard = link.hear(request)
         sendClear(&link, at: url)
         guard heard != .refused, (try? link.save(url)) != nil else { return }
+        replaced(before, by: link)
         AppModel.shared.updateWatch()
+    }
+
+    // A new pairing from the same Watch retired `before`: its tokens go,
+    // and what it sent waits for review, as after Disconnect.
+    private func replaced(_ before: String?, by link: WatchLink) {
+        guard let before, before != link.pairing, link.retired.contains(before) else { return }
+        AppModel.shared.retireWatch(before)
+        if let session { prune(session, for: link) }
     }
 
     // On launch, and after switching to another paired Watch, which has its
@@ -157,11 +173,14 @@ final class WatchSender: NSObject, WCSessionDelegate {
         guard let watch else { return noFolder() }
         guard let (url, saved) = load(from: watch) else { return }
         var link = saved
+        let before = link.pairing
         if let request { _ = link.hear(request) }
         sendClear(&link, at: url)
         if let session { prune(session, for: link) }
         link.resend()
-        guard (try? link.save(url)) != nil, link.pairing != nil else { return }
+        guard (try? link.save(url)) != nil else { return }
+        replaced(before, by: link)
+        guard link.pairing != nil else { return }
         AppModel.shared.bookWatch()
         AppModel.shared.updateWatch()
     }

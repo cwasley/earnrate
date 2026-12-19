@@ -298,6 +298,10 @@ struct BillRequest: Equatable {
         apply: { [unowned self] settings in try restoreCopy(settings) },
         publish: { [unowned self] saved, changed in
             ApplePayLog.shared.publish(saved)
+            // A Watch purchase settled here (booked, matched, undone): its Watch hears.
+            if WatchBooking.enabled, let inbox = WatchInbox.shared(), WatchBooking.follow(saved, inbox: inbox) {
+                WatchSender.shared.sendOwed()
+            }
             spendingEvidenceRevision += 1
             if changed {
                 ShoppingSession.shared.invalidateTable()
@@ -501,6 +505,15 @@ struct BillRequest: Equatable {
                     print("WatchBookingChecks passed")
                 } catch {
                     preconditionFailure("WatchBookingChecks failed: \(error)")
+                }
+                return
+            }
+            if UserDefaults.standard.bool(forKey: "EarnrateWatchReviewChecks") {
+                do {
+                    try await WatchReviewChecks.run(engine)
+                    print("WatchReviewChecks passed")
+                } catch {
+                    preconditionFailure("WatchReviewChecks failed: \(error)")
                 }
                 return
             }
@@ -3670,10 +3683,10 @@ struct BillRequest: Equatable {
         WatchBooking.logged(purchases.files)
     }
 
-    // The pairing Disconnect ended: its tokens go.
+    // The pairing Disconnect ended: its tokens go, and what it sent waits for review.
     func retireWatch(_ pairing: String) {
         guard WatchBooking.enabled else { return }
-        Task { try? await purchases.access { _ in try WatchBooking.shared.retire(pairing) } }
+        Task { try? await purchases.access { _ in try WatchBooking.shared.retire(pairing, inbox: WatchInbox.shared()) } }
     }
 
     private func writeWidgets() async {

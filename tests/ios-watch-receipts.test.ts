@@ -89,6 +89,10 @@ line("receipt", steps)
 // Outcomes are applied in order; a late one is ignored.
 let review = try inbox.resolve("e1", to: .review, now: at(500))
 steps = [review.map { "\\($0.state.rawValue)@\\($0.step)" } ?? "none", apply(review), state("e1"), apply(lost)]
+// Held again for another reason: the reason changes, and its Watch has nothing new.
+let again2 = try inbox.resolve("e1", to: .review, reason: "period", now: at(550))
+let held = try inbox.entries().first { $0.event == "e1" }
+steps += ["\\(again2 == nil)", "\\(held?.review ?? "none")@\\(held?.step ?? 0)"]
 line("outcome", steps)
 
 // A cancel the phone answers: canceled stays canceled on both sides.
@@ -197,13 +201,18 @@ steps += [try entry("e23"), try entry("e24")]
 line("logged", steps)
 
 // A purchase the phone had from a pairing its Watch retired waits for
-// review: not booked, not expired, even once that pairing leaves the list.
+// review: not booked, and not expired for 90 days, even once that pairing
+// leaves the list; then it expires.
 func retired(_ event: String) throws -> String {
     try entry(event) + ":\\(try inbox.entries().first { $0.event == event }?.retired == true)"
 }
-steps = [try retired("e17")]
-_ = try inbox.prune(for: "pair-b", now: at(300 * day))
-steps += [try retired("e17")]
+_ = take(purchase("e25", at: at(300 * day), pairing: "old-c").userInfo!, now: at(300 * day))
+_ = try inbox.prune(for: "pair-b", retired: ["old-c"], now: at(300 * day))
+steps = [try retired("e25")]
+_ = try inbox.prune(for: "pair-b", now: at(389 * day))
+steps += [try retired("e25")]
+_ = try inbox.prune(for: "pair-b", now: at(391 * day))
+steps += [try retired("e25")]
 line("retired", steps)
 
 // Files this app can't read are never written over.
@@ -382,7 +391,7 @@ test.skipIf(!swiftc)(
         'retry|1|true|true|0|0|1|purchase:e1|true',
         'failing|unreadable|pending@1|locked|queued+amount|1',
         'receipt|pending@1|true|1|applied|pending|ignored|0',
-        'outcome|review@2|applied|review|ignored',
+        'outcome|review@2|applied|review|ignored|true|period@2',
         'cancel|review|review+canceling|1|cancel:e1|canceled@3|applied|canceled|0|true|ignored|canceled|canceled@3',
         'unsent|canceled|canceled|0',
         'tombstone|canceled@1|canceled@1',
@@ -393,7 +402,7 @@ test.skipIf(!swiftc)(
         'two-watches|e16:expired|e16:expired||e15:expired|e15:expired||',
         'claims|true|canceled@2|true|none|pending:-:true|expired:-:false',
         'logged|review:-:true|pending:-:true|review:-:true|expired:-:false',
-        'retired|review:retired:true:true|review:retired:true:true',
+        'retired|review:retired:true:true|review:retired:true:true|expired:retired:false:true',
         'inbox|newer|true|unreadable|true',
         'outbox|refused|0|true|refused|0|true',
       ])

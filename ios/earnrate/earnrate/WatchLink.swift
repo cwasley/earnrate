@@ -44,6 +44,9 @@ nonisolated struct WatchLink: Codable, Equatable {
         generation = max(generation, request.generation)
         revision = max(revision, request.revision)
         if request.pairing == pairing { return .again }
+        // A new pairing from this Watch ends the one before, as Disconnect
+        // does: what that one sent waits for review, and it can't ask again.
+        if let pairing { retired = Array((retired + [pairing]).suffix(Self.retiredKept)) }
         pairing = request.pairing
         clearing = nil
         return .granted
