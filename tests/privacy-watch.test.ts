@@ -21,7 +21,7 @@ test('the Watch gets picks only once asked, and only from the paired iPhone', ()
     'If the app (version 1.8 or later) comes with an Apple Watch app',
     'your iPhone sends your Watch nothing until you tap Show picks there',
     'picks from your saved cards only',
-    "the card's name, rate and conditions, the rule it matched and how sure that is, and each card's color",
+    "the card's name, rate and conditions (which can include what's left of a credit or cap), the rule it matched and how sure that is, and each card's color",
     "how much you've spent of what each takes, the days left and your pace",
     'Not the names you gave your cards, your purchases or your monthly totals',
     "through Apple's WatchConnectivity, never through earnrate",
@@ -48,23 +48,10 @@ test('what the Watch and phone keep stays protected, out of backups and hidden w
     "its complications get only the everyday picks, their colors and your first bonus's progress",
     'These files are protected, kept out of backups and never put in iCloud',
     'When the Watch is locked or its screen dims, it hides card names, rates, bonus progress and the store',
-    'the phone keeps only a random id for each Watch and a fingerprint of what it last sent',
+    'the phone keeps random ids for each Watch and a fingerprint of what it last sent, also out of backups',
+    'Deleting earnrate from the Watch deletes its copy, and the phone stops sending',
   ])
     expect(storage).toContain(claim)
-})
-
-test('a Watch purchase goes to the phone, with its retention, and never to earnrate', () => {
-  const purchases = paragraph('watch-purchases')
-  for (const claim of [
-    "the amount and whether it's exact or a typical estimate, the card, when you paid, your time zone",
-    'The Watch tries to send it for up to 7 days, keeps only its status once the phone has it, and forgets it 30 days after its last change',
-    "an estimate counts nothing until it's confirmed on the phone or matched to an exact purchase",
-    'its details go after 30 days',
-    'until 7 days after the pick ends',
-    'which the iCloud copy of your wallet includes',
-    'Nothing about it is sent to earnrate',
-  ])
-    expect(purchases).toContain(claim)
 })
 
 test('the app still sends nothing else, and the Changes line names the Watch', () => {
@@ -72,9 +59,10 @@ test('the app still sends nothing else, and the Changes line names the Watch', (
     'and what it sends your own Apple Watch (below), the app sends nothing else',
   )
   expect(page).toContain(
-    'where the iPhone app (version 1.8 or later) comes with an Apple Watch app',
+    "Also December 18: where the iPhone app (version 1.8 or later) comes with an Apple Watch app, it sends the Watch your picks, bonus progress and, for five minutes, the store you've just arrived at, once you tap Show picks there, through Apple's WatchConnectivity and never to earnrate.",
   )
+  expect(page).not.toContain('watch-purchases')
   expect(page).toContain(
-    'purchases you record on the Watch go to the phone and are kept there',
+    "are kept on the phone (a paired Apple Watch can get a store's name for five minutes: below), in the app's own storage",
   )
 })

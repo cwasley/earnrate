@@ -37,7 +37,7 @@ test('the pick says what the Live Activity shows, to whom, and what it holds', (
     "the store, the card's name and drawing, and the rate or what's left of a credit or cap, sometimes with a limit",
     'anyone who sees your Lock Screen or linked displays may see the store, card and rewards',
     'it shows Unlock to see the card instead',
-    'On a paired Apple Watch or in CarPlay, it says only Card for here',
+    'On a paired Apple Watch or in CarPlay, the Live Activity says only Card for here (for the earnrate Watch app, see below)',
     'no ids, location, amounts spent or wallet',
     "logged with them on the phone, as above: the store's nudge, when it showed and where the store is",
     "kept only in the app's memory",

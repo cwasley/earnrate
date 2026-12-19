@@ -882,8 +882,9 @@
           give one nudge, which names the others. A store stays quiet once the
           same nudge has shown there twice, until the answer changes, and there
           are at most 3 nudges a day. The stores, where they are, what each
-          nudge says and the nudges you were shown are kept only on the phone,
-          in the app's own storage, readable after the phone's first unlock so a
+          nudge says and the nudges you were shown are kept on the phone (a
+          paired Apple Watch can get a store's name for five minutes: below), in
+          the app's own storage, readable after the phone's first unlock so a
           nudge can come while it's locked. Your location, the stores and your
           arrivals are never sent to earnrate; your location goes only to Apple
           Maps, as above, and how Apple handles those searches is up to Apple.
@@ -917,33 +918,35 @@
           Dynamic Island, and anyone who sees your Lock Screen or linked
           displays may see the store, card and rewards. When iOS hides private
           content, it shows Unlock to see the card instead. On a paired Apple
-          Watch or in CarPlay, it says only Card for here. Besides that, the
-          Live Activity holds only when the trip started and a random link for
-          the stop, which opens the store's answer in the app: no ids, location,
-          amounts spent or wallet. A stop counts toward store nudges' 3 a day
-          and is logged with them on the phone, as above: the store's nudge,
-          when it showed and where the store is. The trip's picks are made from
-          your wallet and kept only in the app's memory. The trip ends after an
-          hour, when you tap End shopping or when you swipe it away, and the app
-          forgets its picks; the stop log stays on the phone. Your choice of
-          Notification or Lock Screen is saved on the phone, not in your wallet
-          or its iCloud copy.
+          Watch or in CarPlay, the Live Activity says only Card for here (for
+          the earnrate Watch app, see below). Besides that, the Live Activity
+          holds only when the trip started and a random link for the stop, which
+          opens the store's answer in the app: no ids, location, amounts spent
+          or wallet. A stop counts toward store nudges' 3 a day and is logged
+          with them on the phone, as above: the store's nudge, when it showed
+          and where the store is. The trip's picks are made from your wallet and
+          kept only in the app's memory. The trip ends after an hour, when you
+          tap End shopping or when you swipe it away, and the app forgets its
+          picks; the stop log stays on the phone. Your choice of Notification or
+          Lock Screen is saved on the phone, not in your wallet or its iCloud
+          copy.
         </p>
         <h3 id="watch">Apple Watch</h3>
         <p id="watch-picks">
           If the app (version 1.8 or later) comes with an Apple Watch app, your
           iPhone sends your Watch nothing until you tap Show picks there. Then
           it sends picks from your saved cards only: for each everyday purchase
-          and a few kinds of place, the card's name, rate and conditions, the
-          rule it matched and how sure that is, and each card's color; plus the
-          welcome bonuses you're working on, with how much you've spent of what
-          each takes, the days left and your pace. It also sends the day, your
-          time zone, whether abroad mode is on and, during a Lock Screen trip,
-          when its pick ends. Not the names you gave your cards, your purchases
-          or your monthly totals. Each update replaces the last, and goes from
-          your iPhone to your Watch through Apple's WatchConnectivity, never
-          through earnrate. The Watch app makes no internet requests and doesn't
-          use your location.
+          and a few kinds of place, the card's name, rate and conditions (which
+          can include what's left of a credit or cap), the rule it matched and
+          how sure that is, and each card's color; plus the welcome bonuses
+          you're working on, with how much you've spent of what each takes, the
+          days left and your pace. It also sends the day, your time zone,
+          whether abroad mode is on and, during a Lock Screen trip, when its
+          pick ends. Not the names you gave your cards, your purchases or your
+          monthly totals. Each update replaces the last, and goes from your
+          iPhone to your Watch through Apple's WatchConnectivity, never through
+          earnrate. The Watch app makes no internet requests and doesn't use
+          your location.
         </p>
         <p id="watch-here">
           When store nudges or a Lock Screen trip find you've arrived at a
@@ -961,26 +964,9 @@
           never put in iCloud. A day's picks stop showing when the day ends.
           When the Watch is locked or its screen dims, it hides card names,
           rates, bonus progress and the store. To send picks, the phone keeps
-          only a random id for each Watch and a fingerprint of what it last
-          sent, also out of backups. Deleting earnrate from the Watch deletes
-          its copy.
-        </p>
-        <p id="watch-purchases">
-          Where the Watch app offers it, you can record a purchase there. It
-          sends the phone the amount and whether it's exact or a typical
-          estimate, the card, when you paid, your time zone and random ids so it
-          counts once. The Watch tries to send it for up to 7 days, keeps only
-          its status once the phone has it, and forgets it 30 days after its
-          last change. The phone records it in Purchases like one you enter
-          there, and an estimate counts nothing until it's confirmed on the
-          phone or matched to an exact purchase. While a purchase waits on the
-          phone, it's kept in a protected file out of backups, and its details
-          go after 30 days. So it can tell what a purchase was for, the phone
-          also keeps what each pick it sent stood for, until 7 days after the
-          pick ends, in the same kind of file. A recorded purchase counts toward
-          your caps and bonuses, which the
-          <a href="#icloud">iCloud copy</a> of your wallet includes. Nothing
-          about it is sent to earnrate.
+          random ids for each Watch and a fingerprint of what it last sent, also
+          out of backups. Deleting earnrate from the Watch deletes its copy, and
+          the phone stops sending.
         </p>
       </section>
 
@@ -1153,9 +1139,8 @@
           earnrate. Also December 18: where the iPhone app (version 1.8 or
           later) comes with an Apple Watch app, it sends the Watch your picks,
           bonus progress and, for five minutes, the store you've just arrived
-          at, only once you tap Show picks there, through Apple's
-          WatchConnectivity and never to earnrate; purchases you record on the
-          Watch go to the phone and are kept there.
+          at, once you tap Show picks there, through Apple's WatchConnectivity
+          and never to earnrate.
         </p>
       </section>
 
