@@ -55,6 +55,23 @@ test('what the Watch and phone keep stays protected, out of backups and hidden w
     expect(storage).toContain(claim)
 })
 
+test('a purchase recorded on the Watch goes only to the iPhone, and an estimate counts nothing until confirmed', () => {
+  const purchases = paragraph('watch-purchases')
+  for (const claim of [
+    'Where the Watch app offers it, you can record a purchase there',
+    "The Watch sends your iPhone that amount (or that it's the typical estimate), the card it showed, when you paid and your time zone, with random ids for the purchase, the pick and your Watch and a number for your wallet's version, through WatchConnectivity and never to earnrate",
+    "The iPhone answers with each purchase's status",
+    'the Watch keeps it in a protected file, out of backups, and sends it again for up to 7 days; once the phone has it, the Watch keeps only its status',
+    'The Watch forgets a purchase 30 days after its last change, and one your iPhone never answered keeps its amount until then',
+    'Your iPhone keeps what it receives in protected files, out of backups and the iCloud copy, and records it in Purchases like one you enter on the phone',
+    'A typical estimate counts toward nothing until you confirm it on the phone',
+    'A purchase still waiting there loses its details after 30 days, or 90 for a Watch you disconnected',
+    'A recorded purchase counts toward your caps and welcome bonuses in your wallet, which its iCloud copy includes',
+    'When the Watch is locked or its screen dims, it hides amounts and card names',
+  ])
+    expect(purchases).toContain(claim)
+})
+
 test('the app still sends nothing else, and the Changes line names the Watch', () => {
   expect(page).toContain(
     'and what it sends your own Apple Watch (below), the app sends nothing else',
@@ -66,7 +83,9 @@ test('the app still sends nothing else, and the Changes line names the Watch', (
     "Also December 18: watchOS may suggest the Watch app's Smart Stack card near a kind of place, deciding that on the Watch and never telling earnrate.",
   )
   expect(page).not.toContain("doesn't use your location")
-  expect(page).not.toContain('watch-purchases')
+  expect(page).toContain(
+    'Also December 18: where the Watch app offers it, a purchase you record there goes to your iPhone, which records it like one you enter on the phone; never to earnrate.',
+  )
   expect(page).toContain(
     "are kept on the phone (a paired Apple Watch can get a store's name for five minutes: below), in the app's own storage",
   )
