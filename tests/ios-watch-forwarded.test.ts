@@ -155,6 +155,18 @@ let purchase = WatchPurchase.entered(pairing: "pair-1", token: record.token, gen
 let plain = WatchPurchase.entered(pairing: "pair-1", token: record.token, generation: record.generation, cardId: record.cardId,
                                   event: "e-2", cents: 1234, amount: .exact, now: now, zone: zone)!
 line([purchase.delivery ?? "nil", "\\(purchase.valid)", plain.delivery ?? "nil"])
+
+// Deliveries keep to their own file, out of backups; a later app's file is
+// left as it is, and a damaged one starts over.
+let file = NudgeDeliveryFile(url: URL(fileURLWithPath: CommandLine.arguments[2]).appending(path: "nudge-deliveries.json"))
+func count(_ list: [NudgeDelivery]?) -> String { list.map { "\\($0.count)" } ?? "nil" }
+var filed = [count(file.read()), "\\(file.write([delivery("f-1", at: now)]))", file.read()?.map(\\.id).joined() ?? "nil"]
+filed.append("\\((try? file.url.resourceValues(forKeys: [.isExcludedFromBackupKey]))?.isExcludedFromBackup ?? false)")
+try! Data(#"{"format":2,"deliveries":[]}"#.utf8).write(to: file.url)
+filed.append(count(file.read()))
+try! Data("{".utf8).write(to: file.url)
+filed.append(count(file.read()))
+line(filed)
 `
 
 describe.skipIf(!swiftc)('a store nudge’s I used it', () => {
@@ -181,7 +193,7 @@ describe.skipIf(!swiftc)('a store nudge’s I used it', () => {
         { timeout: 180_000 },
       )
       const lines = (
-        await run(path.join(dir, 'forwarded'), [String(NOW)])
+        await run(path.join(dir, 'forwarded'), [String(NOW), dir])
       ).stdout
         .trim()
         .split('\n')
@@ -219,6 +231,7 @@ describe.skipIf(!swiftc)('a store nudge’s I used it', () => {
         ].join('|'),
         'true|false|true',
         'd-1|true|nil',
+        '0|true|f-1|true|nil|0',
       ])
     } finally {
       await rm(dir, { recursive: true, force: true })
@@ -250,7 +263,11 @@ describe('the notification’s actions', () => {
     expect(decide.match(/Notices\.ask/g)).toHaveLength(1)
     const issue = body(nudges, 'private func issue(for place: String')
     expect(issue).toMatch(
-      /guard saved\(\) else \{\s*state\.deliveries = before\s*return nil\s*\}/,
+      /let kept = changeDeliveries \{[\s\S]+return kept == true \? delivery : nil/,
+    )
+    const change = body(nudges, 'private func changeDeliveries(')
+    expect(change).toMatch(
+      /guard var list = file\.read\(\) else \{ return nil \}[\s\S]+guard file\.write\(list\) else \{ return nil \}/,
     )
     const post = body(nudges, 'private func post(title: String')
     expect(post).toContain(

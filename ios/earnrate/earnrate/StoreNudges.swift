@@ -98,7 +98,6 @@ nonisolated struct NudgeState: Codable {
     var autoNudges: [String: [Arrival?]]? // by place, one for each of the targets' periods
     var mutedNearby: [WatchedPlace]? // automatic places muted, kept out of later looks
     var useLabel: String? // the notification's I used it, in the engine's words
-    var deliveries: [NudgeDelivery]? // nudges posted with I used it (NudgeDeliveries)
 }
 
 // What the engine worked out for automatic nudges: the part Swift reads.
@@ -170,7 +169,7 @@ nonisolated struct NudgeWatchRows: Decodable {
     private(set) var targets: NudgeTargets?
     private(set) var mutedNearby: [WatchedPlace]
     private(set) var looked: Date?
-    // Nudges posted with I used it, as the file has them.
+    // Nudges posted with I used it, as their file last read.
     private(set) var deliveries: [NudgeDelivery]
     // The state file isn't observed: bumped when its nudges change, so the
     // setting's rows show a store's nudge once it's worked out.
@@ -279,7 +278,7 @@ nonisolated struct NudgeWatchRows: Decodable {
         targets = NudgeTargets.read(state.targets)
         mutedNearby = state.mutedNearby ?? []
         looked = state.looked
-        deliveries = state.deliveries ?? []
+        deliveries = NudgeDeliveryFile.shared.read() ?? []
         on = preference.on
         delivery = preference.delivery
         mode = Mode(rawValue: UserDefaults.standard.string(forKey: Self.modeKey) ?? "") ?? .auto
@@ -919,7 +918,6 @@ nonisolated struct NudgeWatchRows: Decodable {
         targets = NudgeTargets.read(state.targets)
         mutedNearby = state.mutedNearby ?? []
         looked = state.looked
-        deliveries = state.deliveries ?? []
     }
 
     // The monitor's circles: one for each place that isn't muted, while on.
@@ -1383,14 +1381,30 @@ nonisolated struct NudgeWatchRows: Decodable {
         guard Self.offersUse, state.useLabel != nil, let found = places.first(where: { $0.id == place }) else { return nil }
         let delivery = NudgeDelivery(id: UUID().uuidString, place: place, query: found.query, kind: found.kind,
                                      merchantId: merchantId, cardId: cardId, day: day, at: .now)
-        let before = state.deliveries
-        state.deliveries = NudgeDeliveries.tidy((before ?? []) + [delivery], now: .now)
-        guard saved() else {
-            state.deliveries = before
-            return nil
+        let kept = changeDeliveries { list in
+            list = NudgeDeliveries.tidy(list + [delivery], now: .now)
+            return true
         }
-        deliveries = state.deliveries ?? []
-        return delivery
+        return kept == true ? delivery : nil
+    }
+
+    // Read, changed and written in one go: nil when the file can't be read
+    // or written, false when `change` changed nothing (nothing is written).
+    private func changeDeliveries(_ change: (inout [NudgeDelivery]) -> Bool) -> Bool? {
+        let file = NudgeDeliveryFile.shared
+        guard var list = file.read() else { return nil }
+        guard change(&list) else {
+            deliveries = list
+            return false
+        }
+        guard file.write(list) else { return nil }
+        deliveries = list
+        return true
+    }
+
+    // Again from the file, as a Watch booking may have changed it.
+    func reloadDeliveries() {
+        if let list = NudgeDeliveryFile.shared.read() { deliveries = list }
     }
 
     func delivery(_ id: String) -> NudgeDelivery? {
@@ -1399,8 +1413,7 @@ nonisolated struct NudgeWatchRows: Decodable {
 
     // The store and card a Watch purchase with this delivery may book.
     func bookable(_ id: String) -> [String: String]? {
-        reread()
-        return NudgeDeliveries.bookable(deliveries, id)
+        NudgeDeliveryFile.shared.read().flatMap { NudgeDeliveries.bookable($0, id) }
     }
 
     // I used it on the phone or from a Watch: `opens` when it was tapped
@@ -1408,19 +1421,8 @@ nonisolated struct NudgeWatchRows: Decodable {
     // otherwise it waits in Watch purchases. Taken once; a tap after that,
     // or one this phone can't keep, opens the store's answer as the body does.
     func used(_ id: String, place: String?, opens: Bool) {
-        reread()
-        var list = state.deliveries ?? []
-        var taken = NudgeDeliveries.take(&list, id, how: opens ? NudgeDelivery.phone : NudgeDelivery.queued, now: .now) != nil
-        if taken {
-            let before = state.deliveries
-            state.deliveries = list
-            if saved() {
-                deliveries = list
-            } else {
-                state.deliveries = before
-                taken = false
-            }
-        }
+        let how = opens ? NudgeDelivery.phone : NudgeDelivery.queued
+        let taken = changeDeliveries { NudgeDeliveries.take(&$0, id, how: how, now: .now) != nil } == true
         guard opens else { return }
         if taken {
             AppModel.shared.go(.used(id))
@@ -1431,12 +1433,7 @@ nonisolated struct NudgeWatchRows: Decodable {
 
     // Recorded or discarded from Watch purchases.
     func settle(_ id: String) {
-        reread()
-        var list = state.deliveries ?? []
-        guard NudgeDeliveries.settle(&list, id) else { return }
-        state.deliveries = list
-        save()
-        deliveries = list
+        _ = changeDeliveries { NudgeDeliveries.settle(&$0, id) }
     }
 
     #if DEBUG
@@ -1474,14 +1471,10 @@ nonisolated struct NudgeWatchRows: Decodable {
     // Readable after the phone's first unlock, as the widgets' cheat sheet
     // is, since an arrival or a move can come while it's locked.
     private func save() {
-        _ = saved()
-    }
-
-    private func saved() -> Bool {
         reread()
-        guard stateRead, let data = try? JSONEncoder().encode(state) else { return false }
+        guard stateRead, let data = try? JSONEncoder().encode(state) else { return }
         try? FileManager.default.createDirectory(at: URL.applicationSupportDirectory, withIntermediateDirectories: true)
-        return (try? data.write(to: Self.url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])) != nil
+        try? data.write(to: Self.url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
     }
 
     static func access(_ status: CLAuthorizationStatus) -> Access {

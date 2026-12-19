@@ -1,9 +1,8 @@
 import Foundation
 
-// What a store nudge with I used it was posted for, kept in the nudges'
-// file (readable after first unlock, as an arrival can come while locked):
-// the place, the store and card the stop named by earnrate's ids, and how
-// its I used it was taken. A Watch purchase sent with its id books only at
+// What a store nudge with I used it was posted for, kept in its own file
+// (`NudgeDeliveryFile`): the place, the store and card the stop named by
+// earnrate's ids, and how its I used it was taken. A Watch purchase sent with its id books only at
 // that store with that card (the engine's `WatchDelivery`); one that
 // reached the phone without an amount waits in Watch purchases.
 nonisolated struct NudgeDelivery: Codable, Equatable, Identifiable {
@@ -84,5 +83,59 @@ nonisolated enum NudgeDeliveries {
               let card = identity["cardId"] as? String, !card.isEmpty
         else { return nil }
         return (merchant, card)
+    }
+}
+
+// Where and when the person was at a store, so out of backups and never in
+// the nudges' file. Readable after the first unlock, not only while
+// unlocked: a nudge is posted on arrival, usually with the phone locked,
+// and its delivery must be saved before it posts.
+nonisolated struct NudgeDeliveryFile {
+    static let format = 1
+    let url: URL
+
+    static var shared: NudgeDeliveryFile {
+        NudgeDeliveryFile(url: URL.applicationSupportDirectory.appending(path: "nudge-deliveries.json"))
+    }
+
+    private struct Saved: Codable {
+        var format: Int
+        var deliveries: [NudgeDelivery]
+    }
+
+    // None yet, or a damaged file, reads as empty; nil while it can't be
+    // read (before the first unlock) or a later app wrote it, and then
+    // nothing is written over it.
+    func read() -> [NudgeDelivery]? {
+        let data: Data
+        do {
+            data = try Data(contentsOf: url)
+        } catch CocoaError.fileReadNoSuchFile {
+            return []
+        } catch {
+            return nil
+        }
+        struct Format: Decodable { let format: Int }
+        if let format = try? JSONDecoder().decode(Format.self, from: data), format.format > Self.format { return nil }
+        return (try? JSONDecoder().decode(Saved.self, from: data))?.deliveries ?? []
+    }
+
+    func write(_ list: [NudgeDelivery]) -> Bool {
+        guard let data = try? JSONEncoder().encode(Saved(format: Self.format, deliveries: list)) else { return false }
+        do {
+            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            #if os(iOS)
+            try data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+            #else
+            try data.write(to: url, options: .atomic)
+            #endif
+            var values = URLResourceValues()
+            values.isExcludedFromBackup = true
+            var excluded = url
+            try excluded.setResourceValues(values)
+            return true
+        } catch {
+            return false
+        }
     }
 }

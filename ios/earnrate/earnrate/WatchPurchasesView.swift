@@ -357,6 +357,7 @@ struct WatchPurchasesView: View {
         }
         #endif
         paired = WatchSender.shared.pairing() != nil
+        StoreNudges.shared.reloadDeliveries()
         // Expires what's waited too long and marks a disconnected Watch's first.
         WatchSender.shared.sendOwed()
         do {
