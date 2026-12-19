@@ -33,8 +33,9 @@ nonisolated struct WatchInbox {
         // The purchase as the Watch sent it, for booking or review; gone once
         // it's finished or expired.
         var purchase: Data?
-        // An expiry its Watch hasn't been sent: that Watch may not be the
-        // active one when it expires.
+        // An outcome its Watch hasn't had: kept until a transfer of it
+        // finishes without an error (`delivered`), since that Watch may not be
+        // the active one, and a transfer can fail.
         var owed: Bool?
 
         var receipt: WatchReceipt {
@@ -168,22 +169,38 @@ nonisolated struct WatchInbox {
         }
     }
 
-    // An outcome from booking or review. Nil when the event is unknown or
-    // already rejected or canceled: nothing moves on from those.
+    // An outcome from booking or review, owed to its Watch until delivered.
+    // Nil when the event is unknown or already rejected or canceled: nothing
+    // moves on from those.
     func resolve(_ event: String, to state: WatchReceipt.State, now: Date = .now) throws -> WatchReceipt? {
         try change { entries in
             guard let at = entries.firstIndex(where: { $0.event == event }),
                   !entries[at].state.final, entries[at].state != state
             else { return (nil, false) }
             Self.move(&entries[at], to: state, at: Self.ms(now))
+            entries[at].owed = true
             return (entries[at].receipt, true)
+        }
+    }
+
+    // A transfer of `receipt` finished without an error: its Watch has it,
+    // unless a later outcome is owed since.
+    func delivered(_ receipt: WatchReceipt) throws {
+        try change { entries in
+            guard let at = entries.firstIndex(where: { $0.event == receipt.event }),
+                  entries[at].pairing == receipt.pairing, entries[at].step == receipt.step,
+                  entries[at].owed == true
+            else { return ((), false) }
+            entries[at].owed = nil
+            return ((), true)
         }
     }
 
     // Pending purchases past their 30 days expire, keeping only the id;
     // finished ones are forgotten 30 days after their last change. The
-    // expiry receipts for `pairing`, the active Watch's, each once; another
-    // Watch's wait until it's active, and a pairing it retired gets none.
+    // outcomes owed to `pairing`, the active Watch's, every time until one
+    // is delivered; another Watch's wait until it's active, and a pairing it
+    // retired gets none.
     func prune(for pairing: String?, retired: [String] = [], now: Date = .now) throws -> [WatchReceipt] {
         try change { entries in
             let ms = Self.ms(now)
@@ -196,14 +213,20 @@ nonisolated struct WatchInbox {
                 changed = true
             }
             var receipts: [WatchReceipt] = []
-            for at in entries.indices where entries[at].owed == true
-                && (entries[at].pairing == pairing || retired.contains(entries[at].pairing)) {
-                if entries[at].pairing == pairing { receipts.append(entries[at].receipt) }
-                entries[at].owed = nil
-                changed = true
+            for at in entries.indices where entries[at].owed == true {
+                if entries[at].pairing == pairing {
+                    receipts.append(entries[at].receipt)
+                } else if retired.contains(entries[at].pairing) {
+                    entries[at].owed = nil
+                    changed = true
+                }
             }
             let before = entries.count
-            entries.removeAll { $0.state != .pending && $0.state != .review && $0.purchase == nil && ms - $0.changed > limit }
+            // One still owed waits another 30 days for a Watch that may be gone.
+            entries.removeAll {
+                $0.state != .pending && $0.state != .review && $0.purchase == nil
+                    && ms - $0.changed > ($0.owed == true ? 2 * limit : limit)
+            }
             return (receipts, changed || entries.count != before)
         }
     }

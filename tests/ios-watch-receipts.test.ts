@@ -144,6 +144,9 @@ steps = [pending, pruned.filter { $0.event == "e13" }.map { "\\($0.event):\\($0.
          "\\(try inbox.entries().first { $0.event == "e13" }?.purchase == nil)"]
 _ = try inbox.prune(for: "pair-1", now: at(62 * day))
 steps += ["\\(try inbox.entries().contains { $0.event == "e13" })"]
+try inbox.delivered(pruned.first { $0.event == "e13" }!)
+_ = try inbox.prune(for: "pair-1", now: at(62 * day))
+steps += ["\\(try inbox.entries().contains { $0.event == "e13" })"]
 line("prune", steps)
 
 // Two Watches: expired while Watch B is active, Watch A's receipt waits for
@@ -154,8 +157,15 @@ func expiries(_ pairing: String, retired: [String] = [], _ seconds: Double) thro
 for (event, pairing) in [("e15", "pair-a"), ("e16", "pair-b"), ("e17", "old-b")] {
     _ = take(purchase(event, at: at(63 * day), pairing: pairing).userInfo!, now: at(63 * day))
 }
+func deliver(_ event: String) throws {
+    try inbox.delivered(try inbox.entries().first { $0.event == event }!.receipt)
+}
 steps = [try expiries("pair-b", retired: ["old-b"], 94 * day), try expiries("pair-b", retired: ["old-b"], 94 * day + 1)]
-steps += [try expiries("pair-a", 94 * day + 2), try expiries("pair-a", 94 * day + 3), try expiries("old-b", 94 * day + 4)]
+try deliver("e16")
+steps += [try expiries("pair-b", retired: ["old-b"], 94 * day + 2)]
+steps += [try expiries("pair-a", 94 * day + 3), try expiries("pair-a", 94 * day + 4)]
+try deliver("e15")
+steps += [try expiries("pair-a", 94 * day + 5), try expiries("old-b", 94 * day + 6)]
 line("two-watches", steps)
 
 // Files this app can't read are never written over.
@@ -261,6 +271,28 @@ receiver.session(watch, didReceiveUserInfo: phone.deliver()!)
 try? await Task.sleep(for: .milliseconds(800))
 steps += [(try? outbox.entries().first { $0.event == "w2" }?.state.rawValue) ?? "missing", "\\(waiting())"]
 line("unanswered", steps)
+
+// An outcome goes to its Watch until a transfer of it finishes: one still
+// queued isn't queued twice, and a failed one goes again.
+WCSession.default = phone
+sender.session(phone, didReceiveApplicationContext: WatchRequest(pairing: "pair-1").message)
+await settle()
+func receipts() -> Int { phone.outstandingUserInfoTransfers.filter { WatchSender.receipt($0.userInfo) != nil }.count }
+_ = try inbox.resolve("w1", to: .recorded)
+sender.sendOwed()
+steps = ["\\(receipts())"]
+sender.sendOwed()
+steps += ["\\(receipts())"]
+sender.session(phone, didFinish: WCSessionUserInfoTransfer(phone.deliver()!), error: NSError(domain: "WCErrorDomain", code: 7014))
+sender.sendOwed()
+steps += ["\\(receipts())"]
+let delivered = phone.deliver()!
+receiver.session(watch, didReceiveUserInfo: delivered)
+sender.session(phone, didFinish: WCSessionUserInfoTransfer(delivered), error: nil)
+sender.sendOwed()
+steps += ["\\(receipts())", state()]
+WCSession.default = watch
+line("owed", steps)
 `
 
 test.skipIf(!swiftc)(
@@ -286,8 +318,8 @@ test.skipIf(!swiftc)(
         'refused|pending@1|rejected@1|rejected@1|rejected@1|rejected@1|rejected@1|none|none|none|true',
         'expired|0|expired+amount|0',
         'unconfirmed|1|queued|1|2|0|expired+amount+canceling|0|unconfirmed|0|missing',
-        'prune|pending@1|e13:expired@2|true|false',
-        'two-watches|e16:expired||e15:expired||',
+        'prune|pending@1|e13:expired@2|true|true|false',
+        'two-watches|e16:expired|e16:expired||e15:expired|e15:expired||',
         'inbox|newer|true|unreadable|true',
         'outbox|refused|0|true|refused|0|true',
       ])
@@ -325,6 +357,7 @@ test.skipIf(!swiftc)(
         'locked|true|queued|1|1|0|queued',
         'answered|1|1|1|2|1|pending|true',
         'unanswered|true|1|0|1|0|1|0|1|pending|0',
+        'owed|1|1|1|0|recorded',
       ])
     } finally {
       await rm(dir, { recursive: true, force: true })

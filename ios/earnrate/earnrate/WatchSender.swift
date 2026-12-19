@@ -210,14 +210,32 @@ final class WatchSender: NSObject, WCSessionDelegate {
         if let message = receipt?.userInfo { session.transferUserInfo(message) }
     }
 
-    // Purchases pending past their 30 days expire, and the Watch they came
-    // from hears so the next time it's the active one.
+    // Outcomes the active Watch is owed, after booking or review.
+    func sendOwed() {
+        guard let session, let (_, link) = load() else { return }
+        prune(session, for: link)
+    }
+
+    // Purchases pending past their 30 days expire. Each outcome goes to the
+    // Watch it came from, the next time that's the active one, until a
+    // transfer of it finishes; one already in the session's queue isn't
+    // queued twice.
     private func prune(_ session: WCSession, for link: WatchLink) {
         guard let receipts = try? WatchInbox.shared()?.prune(for: link.pairing, retired: link.retired) else { return }
-        for receipt in receipts {
+        let queued = session.outstandingUserInfoTransfers.compactMap { Self.receipt($0.userInfo) }
+        for receipt in receipts where !queued.contains(receipt) {
             if let message = receipt.userInfo { session.transferUserInfo(message) }
         }
     }
 
-    nonisolated func session(_ session: WCSession, didFinish userInfoTransfer: WCSessionUserInfoTransfer, error: Error?) {}
+    nonisolated static func receipt(_ userInfo: [String: Any]) -> WatchReceipt? {
+        (userInfo[WatchReceipt.key] as? Data).flatMap { try? WatchReceipt.decode($0) }
+    }
+
+    // A receipt that failed stays owed, and goes again at the next
+    // activation or outcome.
+    nonisolated func session(_ session: WCSession, didFinish userInfoTransfer: WCSessionUserInfoTransfer, error: Error?) {
+        guard error == nil, let receipt = Self.receipt(userInfoTransfer.userInfo) else { return }
+        try? WatchInbox.shared()?.delivered(receipt)
+    }
 }
