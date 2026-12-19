@@ -79,6 +79,12 @@ let field = r.field(at: at(20))!
 print("field: " + field.keys.sorted().map { "\\($0)=\\(field[$0]!)" }.joined(separator: " "))
 print("expired field: \\(r.field(at: at(320)) == nil)")
 c = r.clear(); line("clear", r, c, at(20))
+
+var reset = WatchArrival()
+_ = reset.arrived([e("a", 0)], now: at(0))
+c = reset.reset(now: at(10)); line("reset", reset, c, at(10))
+c = reset.arrived([e("b", 9)], now: at(11)); line("queued from before the reset", reset, c, at(11))
+c = reset.arrived([e("b", 12)], now: at(12)); line("after the reset", reset, c, at(12))
 `
 
 describe.skipIf(!swiftc)('the Watch’s Here follows one stop', () => {
@@ -140,7 +146,7 @@ describe.skipIf(!swiftc)('the Watch’s Here follows one stop', () => {
   })
 
   test('replacement, mute, removal and clearing; only name, kind and time leave', () => {
-    expect(lines.slice(17)).toEqual([
+    expect(lines.slice(17, 24)).toEqual([
       'replaced: true b@10',
       'still watched: false b@10',
       'muted or removed: true none',
@@ -148,6 +154,14 @@ describe.skipIf(!swiftc)('the Watch’s Here follows one stop', () => {
       'field: kind=dining query=k query seen=1000020000',
       'expired field: true',
       'clear: true none',
+    ])
+  })
+
+  test('a reset lets go of arrivals from before it, even queued ones', () => {
+    expect(lines.slice(24)).toEqual([
+      'reset: true none',
+      'queued from before the reset: false none',
+      'after the reset: true b@12',
     ])
   })
 })
@@ -249,13 +263,18 @@ describe('the app feeds Here from the arrivals store nudges take', () => {
       'func setDelivery(',
       'private func tripChanged(',
       'func setMode(',
-      'func refreshAccess(',
       'private func start(',
     ]) {
       expect(body(nudges, head)).toContain('hereChanged(here.clear())')
     }
     expect(body(nudges, 'func refreshAccess(')).toMatch(
-      /if access != \.always \{\s*ShoppingSession\.shared\.end\(\)\s*hereChanged\(here\.clear\(\)\)/,
+      /if access != \.always \{\s*ShoppingSession\.shared\.end\(\)\s*hereChanged\(here\.reset\(now: \.now\)\)/,
+    )
+    expect(body(nudges, 'func forgetHere(')).toContain(
+      'hereChanged(here.reset(now: .now))',
+    )
+    expect(body(nudges, 'private func hereArrived(')).toMatch(
+      /^[^\n]*\{\s*guard Self\.access\(CLLocationManager\(\)\.authorizationStatus\) == \.always else \{ return \}/,
     )
     expect(body(nudges, 'private func start(')).toMatch(
       /\} else \{\s*session\?\.invalidate\(\)\s*session = nil\s*hereChanged\(here\.clear\(\)\)/,

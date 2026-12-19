@@ -460,7 +460,7 @@ nonisolated struct NudgeWatchRows: Decodable {
         activitiesOff = !ShoppingSession.shared.activities.enabled
         if access != .always {
             ShoppingSession.shared.end()
-            hereChanged(here.clear())
+            hereChanged(here.reset(now: .now))
         }
         if on { start() }
     }
@@ -1007,13 +1007,15 @@ nonisolated struct NudgeWatchRows: Decodable {
 
     // A replaced wallet starts a new Watch generation.
     func forgetHere() {
-        hereChanged(here.clear())
+        hereChanged(here.reset(now: .now))
     }
 
     // Before the arrival is decided, so a quiet stop, or one past the day's
-    // limits, is still Here. A place muted or removed since is let go, and
-    // in a Lock Screen trip so is a stop from before the trip.
+    // limits, is still Here. Only while Always is still given; a place muted
+    // or removed since is let go, and in a Lock Screen trip so is a stop
+    // from before the trip.
     private func hereArrived(_ batch: [ArrivalGather.Entry]) {
+        guard Self.access(CLLocationManager().authorizationStatus) == .always else { return }
         let since = delivery == .lockScreen ? ShoppingSession.shared.trip?.started : nil
         let entries = batch.compactMap { entry -> WatchArrival.Entry? in
             guard let place = places.first(where: { $0.id == entry.place.id && !$0.muted }),

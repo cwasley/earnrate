@@ -82,8 +82,15 @@ nonisolated struct WatchArrival: Equatable {
         return clear()
     }
 
-    // Monitoring off, a trip started or ended, the delivery or mode changed,
-    // location access lost, or the wallet replaced.
+    // Location access lost or the wallet replaced: as `clear`, and an
+    // arrival from before now, even one already queued, is let go.
+    mutating func reset(now: Date) -> Bool {
+        latest = max(latest ?? now, now)
+        return clear()
+    }
+
+    // Monitoring off, a trip started or ended, or the delivery or mode
+    // changed.
     mutating func clear() -> Bool {
         guard store != nil else { return false }
         store = nil
