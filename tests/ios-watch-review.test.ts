@@ -126,17 +126,20 @@ describe('Watch purchases on the phone', () => {
     )
   })
 
-  test('an undone Watch purchase is never counted again from the purchase log', async () => {
-    const count = body(
-      await source('ApplePayLog.swift'),
-      'func count(_ entry: PurchaseEntry',
+  test('an undone Watch purchase is never counted again from the purchase log, but one with nothing to track can go on another card', async () => {
+    const log = await source('ApplePayLog.swift')
+    const count = body(log, 'func count(_ entry: PurchaseEntry')
+    expect(count).toMatch(
+      /guard Self\.countable\(entry\), \[\.nothing, \.undone, \.notMine, \.failed\]\.contains\(entry\.state\),/,
     )
-    expect(count).toMatch(/guard entry\.watch == nil,/)
+    expect(body(log, 'static func countable(')).toMatch(
+      /entry\.watch == nil \|\| entry\.state == \.nothing\s*\}$/,
+    )
     const menu = body(
       await source('ApplePayViews.swift'),
       'private func countMenu(',
     )
-    expect(menu).toMatch(/if entry\.watch == nil,/)
+    expect(menu).toMatch(/if ApplePayLog\.countable\(entry\),/)
   })
 
   test('an edited amount past what the log takes asks for the amount, never traps', async () => {

@@ -890,11 +890,12 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
         }
     }
 
-    // A Watch purchase's row is never counted again here: its Watch has
-    // already heard it was canceled.
+    // A Watch purchase's row that was undone or refused is never counted
+    // again here: its Watch has already heard it was canceled. One still
+    // counted with nothing to track may go on another card.
     func count(_ entry: PurchaseEntry, on cardId: String) async throws {
         try await change(entry) { draft in
-            guard entry.watch == nil, [.nothing, .undone, .notMine, .failed].contains(entry.state),
+            guard Self.countable(entry), [.nothing, .undone, .notMine, .failed].contains(entry.state),
                   entry.undo == nil, entry.state != .nothing || entry.cardId != cardId else { throw SpendFailure.conflict }
             let before = draft.wallet
             let next = try await record(entry, on: cardId, kind: entry.retryKind, draft: draft)
@@ -903,6 +904,10 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
                 try draft.replace(next)
             }
         }
+    }
+
+    static func countable(_ entry: PurchaseEntry) -> Bool {
+        entry.watch == nil || entry.state == .nothing
     }
 
     func undo(_ receipt: PurchaseEntry) async throws {
