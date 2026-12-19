@@ -132,10 +132,14 @@ private struct CruiseOnboardSection: View {
                     }
                 }
             }
+            if !onboard.facts.isEmpty {
+                AccountFactTiles(facts: onboard.facts)
+            }
             DisclosureGroup(isExpanded: $how) {
                 VStack(alignment: .leading, spacing: 10) {
                     if let rule = onboard.rule { fact(rule.title, [rule.text]) }
                     fact(onboard.assumes.title, onboard.assumes.lines)
+                    ForEach(onboard.sources, id: \.title) { fact($0.title, $0.lines) }
                     if let confidence = onboard.confidence { fact(confidence.title, [confidence.text]) }
                 }
                 .padding(.vertical, 4)
@@ -161,6 +165,63 @@ private struct CruiseOnboardSection: View {
                 Text($0)
                     .font(.footnote)
                     .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+}
+
+// The onboard account's facts, a tile each side by side; at the
+// accessibility sizes one under another, so a value never squeezes.
+private struct AccountFactTiles: View {
+    let facts: [Trip.Cruise.AccountFact]
+    @Environment(\.dynamicTypeSize) private var size
+
+    var body: some View {
+        let layout = size.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: 8))
+        layout {
+            ForEach(facts) { fact in
+                VStack(alignment: .leading, spacing: 2) {
+                    if !size.isAccessibilitySize {
+                        Image(systemName: symbol(fact))
+                            .font(.title3.weight(.semibold))
+                            .foregroundStyle(.tint)
+                            .padding(.bottom, 4)
+                            .accessibilityHidden(true)
+                    }
+                    Text(fact.label)
+                        .font(.caption)
+                        .foregroundStyle(Color.inkSecondary)
+                    Text(fact.value)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(Color.primary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .frame(maxWidth: .infinity, maxHeight: size.isAccessibilitySize ? nil : .infinity, alignment: .topLeading)
+                .padding(10)
+                .background(.fill.tertiary, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .accessibilityElement(children: .combine)
+            }
+            // One fact keeps a tile's width, as two do.
+            if facts.count == 1 && !size.isAccessibilitySize {
+                Color.clear.frame(maxWidth: .infinity, maxHeight: 0)
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func symbol(_ fact: Trip.Cruise.AccountFact) -> String {
+        switch fact.id {
+        case "charged": "receipt"
+        case "hold": "lock"
+        default:
+            switch fact.currency {
+            case "USD": "dollarsign"
+            case "EUR": "eurosign"
+            case "GBP": "sterlingsign"
+            case "AUD": "australiandollarsign"
+            default: "banknote"
             }
         }
     }
@@ -201,6 +262,13 @@ private struct CruisePortSections: View {
                 VStack(alignment: .leading, spacing: 6) {
                     if i == 0 {
                         TitleWithNote(title: port.title, note: port.flags.isEmpty ? nil : port.flags)
+                        if let stay = port.stay {
+                            Text(stay)
+                                .font(.footnote)
+                                .foregroundStyle(Color.inkSecondary)
+                                .textCase(nil)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
                     }
                     if let title = group.title {
                         GroupLine(flags: group.flags, title: title, note: group.note)

@@ -1846,6 +1846,10 @@ struct Trip: Decodable {
         let ports: String
         let portsNote: String
         let leave: String
+        let nightsFirst: String
+        let nightsAfter: String
+        let nightsNone: String
+        let nightsMore: String
         let lines: [Line]
         let fromCommon: [Country]
         let portCommon: [Country]
@@ -1881,14 +1885,24 @@ struct Trip: Decodable {
             let lines: [String]
         }
 
+        // A fact the line's own pages state: Billed in, Charged or Hold.
+        struct AccountFact: Decodable, Identifiable {
+            let id: String // "billed", "charged" or "hold"
+            let label: String
+            let value: String
+            let currency: String? // the bill's code, for its symbol
+        }
+
         struct Onboard: Decodable {
             let title: String
             let note: String?
             let label: String
             let pick: CardPick?
+            let facts: [AccountFact]
             let howTitle: String
             let rule: Fact?
             let assumes: Assumes
+            let sources: [Assumes]
             let confidence: Fact?
         }
 
@@ -1912,6 +1926,7 @@ struct Trip: Decodable {
         struct Port: Decodable {
             let title: String
             let flags: String
+            let stay: String? // "And in Italy before you sail."
             let groups: [Group]
         }
 
