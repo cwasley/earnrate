@@ -241,6 +241,7 @@ struct PurchaseStatusView: View {
     static func symbol(_ entry: PurchaseOutbox.Entry?) -> String {
         guard let entry else { return "iphone" }
         if entry.status == PurchaseOutbox.Entry.cancelingText { return "clock" }
+        if entry.notSent { return "xmark.circle" }
         return switch entry.state {
         case .queued, .pending: "clock"
         case .recorded: "checkmark.circle"

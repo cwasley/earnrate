@@ -165,16 +165,17 @@ nonisolated struct PurchaseOutbox {
         return times.min().map { Date(timeIntervalSince1970: Double($0) / 1000) }
     }
 
-    // A purchase never handed to the session is canceled here. One that may
-    // have reached the phone stays as it is until the phone answers the
-    // cancel: it may already be recorded there.
+    // A purchase never handed to the session, or that expired here
+    // unanswered, is canceled here. One that may have reached the phone
+    // stays as it is until the phone answers the cancel: it may already be
+    // recorded there.
     @discardableResult
     func cancel(_ event: String, now: Date = .now) throws -> Entry.State? {
         try change { entries in
             guard let at = entries.firstIndex(where: { $0.event == event }) else { return (nil, false) }
             let entry = entries[at]
             switch entry.state {
-            case .queued where entry.sent == nil:
+            case .queued where entry.sent == nil, .expired where entry.notSent && entry.canceling == nil:
                 entries[at].state = .canceled
                 entries[at].purchase = nil
                 entries[at].changed = Self.ms(now)
@@ -281,9 +282,14 @@ nonisolated struct PurchaseOutbox {
 // settles on the phone says Check on iPhone.
 nonisolated extension PurchaseOutbox.Entry {
     static let cancelingText = "Canceling"
+    static let notSentText = "Not sent"
+
+    // Expired here, unanswered: the phone never had it.
+    var notSent: Bool { state == .expired && purchase != nil }
 
     var status: String {
         if canceling != nil, cancelable(ignoring: true) { return Self.cancelingText }
+        if notSent { return Self.notSentText }
         return switch state {
         case .queued: "Waiting for iPhone"
         case .pending: "Sent to iPhone"

@@ -109,6 +109,12 @@ let rejected = entered(500, .exact)!
 _ = try outbox.queue(rejected, now: now)
 _ = try outbox.apply(WatchReceipt(pairing: "pair-1", event: rejected.event, step: 1, state: .rejected))
 said.append(words(rejected.event))
+let stale = entered(700, .exact)!
+_ = try outbox.queue(stale, now: now)
+_ = try outbox.due(outstanding: [], now: now.addingTimeInterval(8 * 24 * 60 * 60))
+said.append(words(stale.event))
+_ = try outbox.cancel(stale.event, now: now)
+said.append(words(stale.event))
 line(said)
 print(WatchWords.money(6000) + "|" + WatchWords.money(8450) + "|" + WatchWords.money(123456))
 `
@@ -164,6 +170,9 @@ test.skipIf(!swiftc)(
           'Canceling:false',
           'Canceled:false',
           'Not recorded:false',
+          // Expired here unanswered: never sent, so Cancel is local.
+          'Not sent:true',
+          'Canceled:false',
         ].join('|'),
         '$60|$84.50|$1,234.56',
       ])
@@ -276,6 +285,7 @@ test('a purchase is recorded only from its own controls, gated like the phone’
     amount.match(/redaction\.contains\(\.privacy\) \? "Purchase"/g),
   ).toHaveLength(2)
   expect(amount).toMatch(/redaction\.contains\(\.privacy\) \? "" : /)
+  expect(amount).toMatch(/if entry\.notSent \{ return "xmark\.circle" \}/)
   // Few words: the rest is on iPhone.
   expect(amount).not.toMatch(/Watch purchases on iPhone|Confirm the amount/)
   expect(watchFiles.join('\n')).not.toMatch(/\u2212|lineLimit/)
