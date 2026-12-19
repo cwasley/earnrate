@@ -194,13 +194,16 @@ final class WatchSender: NSObject, WCSessionDelegate {
     // sends it again. Nothing is booked here.
     nonisolated func session(_ session: WCSession, didReceiveUserInfo userInfo: [String: Any]) {
         guard let inbox = WatchInbox.shared() else { return }
-        let retired = session.watchDirectoryURL.flatMap { folder -> [String]? in
-            guard case .link(let link) = WatchLink.load(folder.appending(path: WatchLink.fileName)) else { return nil }
-            return link.retired
-        } ?? []
+        // Without the Watch's link its retired pairings are unknown, not none.
+        guard let folder = session.watchDirectoryURL,
+              case .link(let link) = WatchLink.load(folder.appending(path: WatchLink.fileName))
+        else {
+            Task { @MainActor in WatchSender.shared.owe() }
+            return
+        }
         let receipt: WatchReceipt?
         do {
-            receipt = try inbox.take(userInfo, retired: retired)
+            receipt = try inbox.take(userInfo, retired: link.retired)
         } catch {
             // At the first unlock the Watch gets its picks again, which
             // wakes it to send what it's waiting on.

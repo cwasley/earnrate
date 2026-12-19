@@ -221,6 +221,20 @@ steps += ["\\(watch.outstandingUserInfoTransfers.count)"]
 // Before the phone's first unlock its inbox can't be read: no receipt.
 let sender = WatchSender.shared
 let sent = watch.deliver()!
+
+// Without the Watch's folder, or with its link unreadable, the phone can't
+// tell a retired pairing: no receipt, nothing written.
+phone.watchDirectoryURL = nil
+sender.session(phone, didReceiveUserInfo: sent)
+var unknown = ["\\(phone.outstandingUserInfoTransfers.count)", "\\(FileManager.default.fileExists(atPath: inbox.file.path))"]
+phone.watchDirectoryURL = root.appending(path: "phone-a")
+let linkFile = root.appending(path: "phone-a/" + WatchLink.fileName)
+try WatchLink().save(linkFile)
+try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: linkFile.path)
+sender.session(phone, didReceiveUserInfo: sent)
+unknown += ["\\(phone.outstandingUserInfoTransfers.count)", "\\(FileManager.default.fileExists(atPath: inbox.file.path))"]
+try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: linkFile.path)
+line("no-link", unknown)
 try FileManager.default.createDirectory(at: inbox.file.deletingLastPathComponent(), withIntermediateDirectories: true)
 try Data(#"{"format":1,"entries":[]}"#.utf8).write(to: inbox.file)
 try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: inbox.file.path)
@@ -354,6 +368,7 @@ test.skipIf(!swiftc)(
       expect(
         execFileSync(apps, [dir], { encoding: 'utf8' }).trim().split('\n'),
       ).toEqual([
+        'no-link|0|false|0|false',
         'locked|true|queued|1|1|0|queued',
         'answered|1|1|1|2|1|pending|true',
         'unanswered|true|1|0|1|0|1|0|1|pending|0',
