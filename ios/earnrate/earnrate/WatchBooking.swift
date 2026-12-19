@@ -289,12 +289,17 @@ import Foundation
         }
         // After the commit, so a crash before this leaves it to confirm again,
         // which finds the row already booked.
-        try await commit().access { _ in
-            var kept = try self.read()
-            kept.pending.removeAll { $0["event"] as? String == event }
-            try self.write(kept)
+        do {
+            try await commit().access { _ in
+                var kept = try self.read()
+                kept.pending.removeAll { $0["event"] as? String == event }
+                try self.write(kept)
+            }
+            return try inbox.resolve(event, to: Self.state(of: row))
+        } catch {
+            try? inbox.release(event)
+            throw error
         }
-        return try inbox.resolve(event, to: Self.state(of: row))
     }
 
     private func confirmed(_ entry: WatchInbox.Entry, id: UUID, cents: Int, engine: Engine) async throws -> PurchaseEntry {

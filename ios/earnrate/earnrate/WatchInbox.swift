@@ -18,8 +18,12 @@ nonisolated struct WatchInbox {
     static let skew: TimeInterval = 5 * 60
     // Every read, change and write of the file, one at a time.
     private static let lock = NSLock()
+    // This launch's: a claim from another launch was cut off by a crash or
+    // kill, and holds nothing back.
+    static let launch = UUID().uuidString
 
     let file: URL
+    var launch = WatchInbox.launch
 
     struct Entry: Codable, Equatable {
         let event: String
@@ -37,10 +41,12 @@ nonisolated struct WatchInbox {
         // finishes without an error (`delivered`), since that Watch may not be
         // the active one, and a transfer can fail.
         var owed: Bool?
-        // Being booked: a cancel waits for the outcome. Released when booking
-        // fails, so the next try or the cancel goes ahead.
-        var claimed: Bool?
-        // Why the phone holds it for the person (the engine's `WatchReview`).
+        // Being booked, by the launch named: a cancel waits for the outcome.
+        // Released when booking fails, so the next try or the cancel goes
+        // ahead.
+        var claimedBy: String?
+        // Why the phone holds it for the person (the engine's `WatchReview`
+        // or `WatchPhoneReview`).
         var review: String?
 
         var receipt: WatchReceipt {
@@ -163,7 +169,7 @@ nonisolated struct WatchInbox {
                 entries.append(entry)
                 return (entry.receipt, true)
             }
-            guard entries[at].pairing == cancel.pairing, entries[at].claimed != true else { return (nil, false) }
+            guard entries[at].pairing == cancel.pairing, entries[at].claimedBy != launch else { return (nil, false) }
             switch entries[at].state {
             case .recorded, .rejected, .canceled:
                 return (entries[at].receipt, false)
@@ -181,8 +187,8 @@ nonisolated struct WatchInbox {
                  now: Date = .now) throws -> WatchReceipt? {
         try change { entries in
             guard let at = entries.firstIndex(where: { $0.event == event }) else { return (nil, false) }
-            let claimed = entries[at].claimed == true
-            entries[at].claimed = nil
+            let claimed = entries[at].claimedBy != nil
+            entries[at].claimedBy = nil
             guard !entries[at].state.final, entries[at].state != state else { return (nil, claimed) }
             Self.move(&entries[at], to: state, at: Self.ms(now))
             entries[at].owed = true
@@ -197,17 +203,17 @@ nonisolated struct WatchInbox {
             guard let at = entries.firstIndex(where: { $0.event == event }),
                   entries[at].state == .pending || entries[at].state == .review, entries[at].purchase != nil
             else { return (false, false) }
-            entries[at].claimed = true
+            entries[at].claimedBy = launch
             return (true, true)
         }
     }
 
     func release(_ event: String) throws {
         try change { entries in
-            guard let at = entries.firstIndex(where: { $0.event == event }), entries[at].claimed == true else {
+            guard let at = entries.firstIndex(where: { $0.event == event }), entries[at].claimedBy != nil else {
                 return ((), false)
             }
-            entries[at].claimed = nil
+            entries[at].claimedBy = nil
             return ((), true)
         }
     }
@@ -236,7 +242,7 @@ nonisolated struct WatchInbox {
             let limit = Int64(Self.kept * 1000)
             var changed = false
             for at in entries.indices where [.pending, .review].contains(entries[at].state)
-                && entries[at].claimed != true && ms - entries[at].received > limit {
+                && entries[at].claimedBy != launch && ms - entries[at].received > limit {
                 Self.move(&entries[at], to: .expired, at: ms)
                 entries[at].owed = true
                 changed = true

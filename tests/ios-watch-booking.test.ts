@@ -279,7 +279,9 @@ describe('the phone books Watch purchases through Spending’s one writer', () =
       expect(book).toContain(`inbox.resolve(entry.event, ${outcome}`)
     expect(book).toContain('try? inbox.release(entry.event)')
     const inbox = await source('earnrate/WatchInbox.swift')
-    expect(body(inbox, 'func cancel(')).toContain('entries[at].claimed != true')
+    expect(body(inbox, 'func cancel(')).toContain(
+      'entries[at].claimedBy != launch',
+    )
   })
 
   test('a refusal trying again wouldn’t change goes to review, and a background booking never flags a full log', async () => {
@@ -306,6 +308,24 @@ describe('the phone books Watch purchases through Spending’s one writer', () =
       'guard let generation = draft.saved.generation else { throw Refusal.cleared }',
     )
     expect(enter).toMatch(/<= Double\(boundary\) \{ throw Refusal\.cleared \}/)
+  })
+
+  test('a claim is this launch’s, and confirming lets it go when the cleanup fails', async () => {
+    const inbox = await source('earnrate/WatchInbox.swift')
+    expect(inbox).toContain('static let launch = UUID().uuidString')
+    expect(body(inbox, 'func claim(')).toContain(
+      'entries[at].claimedBy = launch',
+    )
+    expect(body(inbox, 'func prune(')).toContain(
+      'entries[at].claimedBy != launch',
+    )
+    const confirm = body(
+      await source('earnrate/WatchBooking.swift'),
+      'func confirm(',
+    )
+    expect(confirm).toMatch(
+      /kept\.pending\.removeAll[\s\S]+return try inbox\.resolve\(event, to: Self\.state\(of: row\)\)\s*\} catch \{\s*try\? inbox\.release\(event\)\s*throw error/,
+    )
   })
 
   test('a booking writes only through ApplePayLog’s manual path, and invalidates the trip’s table first', async () => {

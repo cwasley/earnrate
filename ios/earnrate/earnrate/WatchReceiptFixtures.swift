@@ -173,7 +173,7 @@ enum WatchBookingChecks {
         let clearedEntry = try inbox.entries().first { $0.event == "cleared" }
         let clearedRows = try rows("cleared")
         precondition(owed && clearedEntry?.state == .review && clearedEntry?.review == "cleared"
-                     && clearedEntry?.claimed == nil && clearedRows.isEmpty && !log.atCapacity,
+                     && clearedEntry?.claimedBy == nil && clearedRows.isEmpty && !log.atCapacity,
                      "a purchase from before a clear wasn't held for review")
         owed = await book()
         precondition(!owed)
@@ -183,7 +183,7 @@ enum WatchBookingChecks {
         writer.interrupt = { step, after in if step == .cleanup && !after { throw SpendFailure.failed } }
         owed = await book()
         let interrupted = try inbox.entries().first { $0.event == "retried" }
-        precondition(!owed && interrupted?.state == .pending && interrupted?.claimed == nil)
+        precondition(!owed && interrupted?.state == .pending && interrupted?.claimedBy == nil)
         writer.interrupt = nil
         owed = await book()
         let retriedState = try state("retried")

@@ -168,6 +168,24 @@ try deliver("e15")
 steps += [try expiries("pair-a", 94 * day + 5), try expiries("old-b", 94 * day + 6)]
 line("two-watches", steps)
 
+func entry(_ event: String) throws -> String {
+    guard let found = try inbox.entries().first(where: { $0.event == event }) else { return "missing" }
+    return [found.state.rawValue, found.review ?? "-", "\\(found.purchase != nil)"].joined(separator: ":")
+}
+
+// A claim left by another launch (killed mid-booking) holds nothing back;
+// this launch's own holds a cancel and expiry until it's released.
+for event in ["e21", "e22"] { _ = take(purchase(event, at: at(201 * day)).userInfo!, now: at(201 * day)) }
+let crashed = WatchInbox(file: inbox.file, launch: "crashed")
+steps = ["\\(try crashed.claim("e21"))", take(WatchPurchaseCancel(pairing: "pair-1", event: "e21").userInfo!, now: at(201 * day))]
+steps += ["\\(try inbox.claim("e22"))", take(WatchPurchaseCancel(pairing: "pair-1", event: "e22").userInfo!, now: at(201 * day))]
+_ = try inbox.prune(for: "pair-1", now: at(232 * day))
+steps += [try entry("e22")]
+try inbox.release("e22")
+_ = try inbox.prune(for: "pair-1", now: at(232 * day))
+steps += [try entry("e22")]
+line("claims", steps)
+
 // Files this app can't read are never written over.
 for (name, file) in [("inbox", inbox.file), ("outbox", outbox.file)] {
     let saved = try Data(contentsOf: file)
@@ -353,6 +371,7 @@ test.skipIf(!swiftc)(
         'unconfirmed|1|queued|1|2|0|expired+amount+canceling|0|unconfirmed|0|missing',
         'prune|pending@1|e13:expired@2|true|true|false',
         'two-watches|e16:expired|e16:expired||e15:expired|e15:expired||',
+        'claims|true|canceled@2|true|none|pending:-:true|expired:-:false',
         'inbox|newer|true|unreadable|true',
         'outbox|refused|0|true|refused|0|true',
       ])
