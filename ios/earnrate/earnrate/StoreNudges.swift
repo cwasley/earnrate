@@ -1053,7 +1053,9 @@ nonisolated struct NudgeWatchRows: Decodable {
         // relied on, since the Watch expires it on its own.
         hereExpiry = Task { [weak self] in
             try? await Task.sleep(for: .seconds(max(0, expires.timeIntervalSinceNow) + 1))
-            guard !Task.isCancelled, self?.here.store?.expires == expires else { return }
+            guard !Task.isCancelled, let self, self.here.store?.expires == expires,
+                  self.here.expire(now: .now)
+            else { return }
             AppModel.shared.updateWatch()
         }
     }

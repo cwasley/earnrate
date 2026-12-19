@@ -83,6 +83,13 @@ nonisolated struct WatchArrival: Equatable {
         return clear()
     }
 
+    // Here's five minutes are up: the store goes, and what orders later
+    // callbacks stays.
+    mutating func expire(now: Date) -> Bool {
+        guard let store, now >= store.expires else { return false }
+        return clear()
+    }
+
     // Location access lost or the wallet replaced: as `clear`, and an
     // arrival from before now, even one already queued, is let go.
     mutating func reset(now: Date) -> Bool {

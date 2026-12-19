@@ -73,6 +73,14 @@ var mixed = WatchArrival()
 c = mixed.arrived([e("a", 0), e("b", 5)], now: at(6)); line("ambiguous batch", mixed, c, at(6))
 c = mixed.arrived([e("a", 3)], now: at(7)); line("older single place after it", mixed, c, at(7))
 
+var old = WatchArrival()
+_ = old.arrived([e("a", 0)], now: at(0))
+_ = old.arrived([e("a", 200)], now: at(200))
+c = old.expire(now: at(299)); line("expire early", old, c, at(299))
+c = old.expire(now: at(300)); line("expire", old, c, at(300))
+print("store kept: \\(old.store != nil)")
+c = old.arrived([e("b", 150)], now: at(301)); line("late callback after expiry", old, c, at(301))
+
 var r = WatchArrival()
 _ = r.arrived([e("a", 0)], now: at(0))
 c = r.arrived([e("b", 10)], now: at(10)); line("replaced", r, c, at(10))
@@ -158,8 +166,17 @@ describe.skipIf(!swiftc)('the Watch’s Here follows one stop', () => {
     ])
   })
 
+  test('an expired Here lets its store go and still rejects late callbacks', () => {
+    expect(lines.slice(20, 24)).toEqual([
+      'expire early: false a@0',
+      'expire: true none',
+      'store kept: false',
+      'late callback after expiry: false none',
+    ])
+  })
+
   test('replacement, mute, removal and clearing; only name, kind and time leave', () => {
-    expect(lines.slice(20, 27)).toEqual([
+    expect(lines.slice(24, 31)).toEqual([
       'replaced: true b@10',
       'still watched: false b@10',
       'muted or removed: true none',
@@ -171,7 +188,7 @@ describe.skipIf(!swiftc)('the Watch’s Here follows one stop', () => {
   })
 
   test('a reset lets go of arrivals from before it, even queued ones', () => {
-    expect(lines.slice(27)).toEqual([
+    expect(lines.slice(31)).toEqual([
       'reset: true none',
       'queued from before the reset: false none',
       'after the reset: true b@12',
@@ -297,6 +314,9 @@ describe('the app feeds Here from the arrivals store nudges take', () => {
     )
     const live = body(nudges, 'private func live(')
     expect(live).toMatch(/save\(\)\s*hereChanged\(true\)\s*\}$/)
+    expect(body(nudges, 'private func hereChanged(')).toMatch(
+      /self\.here\.store\?\.expires == expires,\s*self\.here\.expire\(now: \.now\)\s*else \{ return \}\s*AppModel\.shared\.updateWatch\(\)/,
+    )
     expect(body(nudges, 'private func hereChanged(')).toMatch(
       /let live = watchLive\(at: \.now\)\s*guard changed \|\| live != liveSent else \{ return \}\s*liveSent = live\s*AppModel\.shared\.updateWatch\(\)/,
     )
