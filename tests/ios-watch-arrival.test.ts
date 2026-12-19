@@ -229,7 +229,7 @@ describe('the app feeds Here from the arrivals store nudges take', () => {
   test('captured before the delivery decides, with no alert or count', async () => {
     const nudges = await source('earnrate/StoreNudges.swift')
     const arrived = body(nudges, 'private func arrived(at batch:')
-    const capture = arrived.indexOf('self.hereArrived(batch)')
+    const capture = arrived.indexOf('self.hereArrived(batch, epoch: begun)')
     expect(capture).toBeGreaterThan(
       arrived.indexOf('guard self.epoch == begun, self.on else { return }'),
     )
@@ -244,6 +244,9 @@ describe('the app feeds Here from the arrivals store nudges take', () => {
       )
     }
     expect(body(nudges, 'private func hereArrived(')).toMatch(/!\$0\.muted/)
+    expect(body(nudges, 'private func hereArrived(')).toContain(
+      '!gather.left(place.id, since: entry.date, epoch: begun, departed: departures.last(near: place.location, within: reach))',
+    )
   })
 
   test('exits, mute, removal, off, trip changes and access loss clear it', async () => {

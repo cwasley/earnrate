@@ -972,7 +972,7 @@ nonisolated struct NudgeWatchRows: Decodable {
         let begun = received ?? epoch
         await serially {
             guard self.epoch == begun, self.on else { return }
-            self.hereArrived(batch)
+            self.hereArrived(batch, epoch: begun)
             switch self.delivery {
             case .lockScreen: await self.live(batch, epoch: begun)
             case .notification: await self.decide(batch.map(\.place), near: here, after: delay, again: again, epoch: begun)
@@ -1013,13 +1013,16 @@ nonisolated struct NudgeWatchRows: Decodable {
     // Before the arrival is decided, so a quiet stop, or one past the day's
     // limits, is still Here. Only while Always is still given; a place muted
     // or removed since is let go, and in a Lock Screen trip so is a stop
-    // from before the trip.
-    private func hereArrived(_ batch: [ArrivalGather.Entry]) {
+    // from before the trip. An exit or departure recorded while the batch
+    // waited lets its place go, as `live` checks before its pick.
+    private func hereArrived(_ batch: [ArrivalGather.Entry], epoch begun: Int) {
         guard Self.access(CLLocationManager().authorizationStatus) == .always else { return }
         let since = delivery == .lockScreen ? ShoppingSession.shared.trip?.started : nil
+        let reach = visitReach
         let entries = batch.compactMap { entry -> WatchArrival.Entry? in
             guard let place = places.first(where: { $0.id == entry.place.id && !$0.muted }),
-                  since.map({ entry.date >= $0 }) ?? true
+                  since.map({ entry.date >= $0 }) ?? true,
+                  !gather.left(place.id, since: entry.date, epoch: begun, departed: departures.last(near: place.location, within: reach))
             else { return nil }
             return (place.id, place.query, place.kind, entry.date)
         }
