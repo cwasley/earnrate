@@ -32,7 +32,7 @@ import { cardText } from '../../src/format/card-text.ts'
 import type { Catalog } from '../../src/schema/catalog.ts'
 import { IsoDate } from '../../src/schema/common.ts'
 import { WalletSchema, type Wallet } from '../../src/schema/wallet.ts'
-import type { PlaceKind } from '../../site/app/place-kinds.ts'
+import { kindCategory, type PlaceKind } from '../../site/app/place-kinds.ts'
 import type { Card } from '../../src/schema/card.ts'
 import { bonusWidgetDays, type BonusWidgetRow } from './bonus-widget.ts'
 import {
@@ -256,6 +256,9 @@ export type WatchPlaceRow = {
   open: 'choice' | 'phone' | null
   reason: string | null
   tag: string | null
+  // A kind's Apple Maps kinds of place, for the Watch's Smart Stack to
+  // suggest it near one; each goes to one kind only. A kind names no chain.
+  poi?: string[]
   detail: WatchEverydayRow['detail'] & {
     credit: { id: string; left: number; until: string } | null
   }
@@ -278,6 +281,8 @@ export type WatchPlaces = { kinds: WatchPlaceRow[]; here: WatchHere | null }
 
 export type WatchPlaceDeps = {
   kinds: readonly PlaceKind[]
+  // Apple Maps' kind of place to category id (data/apple-poi.yaml).
+  poi?: Readonly<Record<string, string>>
   // The ranking the phone's answer shows from the person's own cards.
   personal: (wallet: Wallet, request: PhonePurchaseRequest) => Recommendation
 }
@@ -344,7 +349,7 @@ export function watchPlacesEach(
     ]
   })
   return {
-    kinds,
+    kinds: withPoi(kinds, deps.poi ?? {}),
     heres: request.stores.map((store) =>
       abroad
         ? null
@@ -464,6 +469,33 @@ function emptyDetail(
 
 // A store's or a kind's row from the phone's own ranking, the credit that
 // leads it included. Anything it can't say for sure opens the phone.
+// Each Apple Maps kind of place goes to one kind row of its category: the
+// one named for a place ("Coffee shop" for cafes) when its category names
+// exactly one, otherwise the category's own.
+function withPoi(
+  kinds: WatchPlaceRow[],
+  poi: Readonly<Record<string, string>>,
+): WatchPlaceRow[] {
+  const owner = (category: string) => {
+    const same = kinds.filter((k) => kindCategory(kindKey(k.id)) === category)
+    const named = same.filter((k) => kindKey(k.id).includes('|'))
+    return named.length === 1
+      ? named[0]
+      : (same.find((k) => !kindKey(k.id).includes('|')) ?? same[0])
+  }
+  const found = new Map<string, string[]>()
+  for (const [apple, category] of Object.entries(poi)) {
+    const kind = owner(category)
+    if (kind) found.set(kind.id, [...(found.get(kind.id) ?? []), apple])
+  }
+  return kinds.map((k) => {
+    const apple = found.get(k.id)
+    return apple ? { ...k, poi: apple } : k
+  })
+}
+
+const kindKey = (id: string) => id.slice('kind:'.length)
+
 function placeRow(
   catalog: Catalog,
   names: ReturnType<typeof cardText>,
@@ -667,6 +699,7 @@ export type WatchCompactRow = {
   open: 'choice' | 'phone' | null
   reason: string | null
   tag: string | null
+  poi?: string[]
 }
 
 export type WatchRule = { rule: string; confidence: string }
@@ -715,6 +748,7 @@ function compactRows() {
     open: row.open,
     reason: row.reason,
     tag: row.tag,
+    ...('poi' in row ? { poi: row.poi } : {}),
   })
   return { rules, row }
 }

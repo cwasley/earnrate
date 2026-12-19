@@ -125,6 +125,68 @@ struct EverydayRectangle: View {
     }
 }
 
+// The Smart Stack card: a kind of place near one, or Here's store, with its
+// card beside its swatch and the rate with how many conditions come with it
+// (a tap opens them all). While private it says only "Here" or the kind,
+// never the store, card or rate. With no pick any more, the face's message.
+struct StackCard: View {
+    let face: WatchFace
+    let place: WatchFace.Place?
+    @Environment(\.redactionReasons) private var redaction
+
+    var body: some View {
+        let privately = redaction.contains(.privacy)
+        VStack(alignment: .leading, spacing: 1) {
+            if let place {
+                Text(privately && place.here ? "Here" : place.label)
+                    .font(.headline)
+                    .foregroundStyle(WatchStyle.accent)
+                    .widgetAccentable()
+                Group {
+                    HStack(spacing: 4) {
+                        CardSwatch(color: place.color)
+                        Text(place.name)
+                    }
+                    HStack(spacing: 0) {
+                        Text(place.rate)
+                        if let marker = Self.marker(place) {
+                            Text(marker)
+                                .fixedSize()
+                                .layoutPriority(1)
+                        }
+                    }
+                    .foregroundStyle(.secondary)
+                }
+                .font(.footnote)
+                .privacySensitive()
+            } else {
+                Text("earnrate")
+                    .font(.headline)
+                    .foregroundStyle(WatchStyle.accent)
+                    .widgetAccentable()
+                Text(EverydayRectangle.message(face, chosen: true))
+                    .font(.footnote)
+            }
+        }
+        .lineLimit(1)
+        .minimumScaleFactor(0.75)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Self.spoken(face, place: place, privately: privately))
+    }
+
+    static func marker(_ place: WatchFace.Place) -> String? {
+        WatchWords.conditions(place.conditions.count).map { " · \($0)" }
+    }
+
+    static func spoken(_ face: WatchFace, place: WatchFace.Place?, privately: Bool) -> String {
+        guard let place else { return "earnrate, \(EverydayRectangle.message(face, chosen: true))" }
+        if privately { return place.here ? "Here" : place.label }
+        let conditions = WatchWords.conditions(place.conditions.count).map { ", \($0)" } ?? ""
+        return "\(place.label), \(place.name), \(place.rate)\(conditions)"
+    }
+}
+
 // The circular complication: the chosen purchase's symbol, which opens its
 // row. No card or rate, so it never needs hiding.
 struct EverydaySymbol: View {

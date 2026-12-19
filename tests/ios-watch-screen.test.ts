@@ -125,6 +125,8 @@ let links = [
 ].map { text -> String in
     switch WatchRoute(URL(string: text)!) {
     case .row(let id): "row " + id
+    case .place(let id): "place " + id
+    case .here: "here"
     case .bonuses: "bonuses"
     case nil: "nil"
     }
