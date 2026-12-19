@@ -7427,14 +7427,30 @@ const PLANS = {
   soon: (days: number) => (days === 1 ? 'tomorrow' : `in ${String(days)} days`),
 } as const
 
+// The longest place name the trip tile shows ("Caribbean Netherlands"):
+// a cruise line's name longer than that says "Cruise".
+const TILE_NAME_ROOM = 21
+
 // "Japan · in 10 days" before it leaves, "Japan · through Mar 22" during
-// it: the place's short name, and the when kept on one line.
-function tripTileValue(trip: SavedTrip, today: string): string {
+// it: the place's short name (a cruise's line), and the when kept on one
+// line.
+function tripTileValue(c: Catalog, trip: SavedTrip, today: string): string {
   const when =
     trip.from > today
       ? PLANS.soon(daysBetween(today, trip.from))
       : TRIP.through(monthDay(trip.to))
-  return `${shortPlace(trip.country).name} ·\u00a0${when.replace(/ /g, '\u00a0')}`
+  const cruise = trip.cruise
+  const line =
+    cruise === null
+      ? null
+      : (cruiseLines(c).find((l) => l.id === cruise.line)?.name ?? null)
+  const name =
+    cruise === null
+      ? shortPlace(trip.country).name
+      : line !== null && line.length <= TILE_NAME_ROOM
+        ? line
+        : CRUISE.cruise
+  return `${name} ·\u00a0${when.replace(/ /g, '\u00a0')}`
 }
 
 function planTiles(
@@ -7451,7 +7467,7 @@ function planTiles(
     return best ? narrowName(c, best.cardId) : SITUATIONS.noneYours
   }
   const tripValue = (): string | null => {
-    if (trip !== null) return tripTileValue(trip, today)
+    if (trip !== null) return tripTileValue(c, trip, today)
     if (!own) return null
     const [abroad] = heldAbroad(c, wallet, today)
     return abroad ? abroadName(c, abroad) : null

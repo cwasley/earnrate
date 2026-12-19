@@ -5,6 +5,7 @@ import {
   savedTrip,
   travel,
   useCatalog,
+  walletHome,
 } from '../ios/engine/entry.ts'
 
 const today = '2026-12-18'
@@ -76,6 +77,26 @@ describe('the saved cruise', () => {
       'Puerto Rico',
       'U.S. Virgin Islands',
     ])
+  })
+
+  test('the Plans tile names the line, or says Cruise', () => {
+    const tile = (cruise: {
+      line: string | null
+      from: string
+      ports: string[]
+    }) =>
+      walletHome({
+        wallet: SAMPLE,
+        today,
+        trip: { ...CRUISE, cruise },
+      }).plans.tiles.find((t) => t.id === 'trip')?.value
+    expect(tile(CRUISE.cruise)).toBe(
+      'Royal Caribbean ·\u00a0in\u00a045\u00a0days',
+    )
+    expect(tile({ ...CRUISE.cruise, line: null })).toMatch(/^Cruise ·/)
+    expect(tile({ ...CRUISE.cruise, line: 'regent-seven-seas' })).toMatch(
+      /^Cruise ·/,
+    )
   })
 })
 
