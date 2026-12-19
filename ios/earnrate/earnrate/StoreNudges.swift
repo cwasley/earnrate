@@ -1429,7 +1429,10 @@ nonisolated struct NudgeWatchRows: Decodable {
     // keep, opens the store's answer as the body does.
     func used(_ id: String, place: String?, opens: Bool) {
         let taken = changeDeliveries { NudgeDeliveries.take(&$0, id, how: NudgeDelivery.queued, now: .now) != nil } == true
-        guard opens else { return }
+        guard opens else {
+            if taken { AppModel.shared.useWaits() }
+            return
+        }
         if taken {
             AppModel.shared.go(.used(id))
         } else if let place {

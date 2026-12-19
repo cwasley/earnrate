@@ -51,10 +51,10 @@ final class WatchSender: NSObject, WCSessionDelegate {
 
     // The category a nudge with I used it is posted in: where the tap can
     // open an amount (this phone, or a paired Watch with the app) or not (a
-    // paired Watch without it). Before the session is up it can't be told,
-    // so I used it waits on the phone.
+    // paired Watch without it). Before the session is up it opens on the
+    // phone, as it does with no Watch, so the tap never does nothing.
     func nudgeUse() -> String {
-        guard let session, session.activationState == .activated else { return NudgeUse.queue }
+        guard let session, session.activationState == .activated else { return NudgeUse.open }
         return NudgeUse.category(paired: session.isPaired, watchApp: session.isWatchAppInstalled)
     }
 

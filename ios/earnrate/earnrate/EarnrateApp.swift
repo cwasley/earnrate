@@ -99,6 +99,7 @@ struct RootView: View {
                 TripStore.shared.dropIfOver()
                 AbroadMode.shared.followTrip()
                 model.noteOpened()
+                model.showWaitingUse()
                 model.refreshElsewhereIfNewDay()
                 model.powerChanged()
                 Task {

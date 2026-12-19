@@ -327,7 +327,7 @@ describe('the notification’s actions', () => {
       nudges,
       'func used(_ id: String, place: String?, opens: Bool)',
     )
-    expect(used).toMatch(/guard opens else \{ return \}/)
+    expect(used).toMatch(/guard opens else \{/)
     // Waiting in Watch purchases until the sheet really opens.
     expect(used).toContain('how: NudgeDelivery.queued')
     expect(used).not.toContain('NudgeDelivery.phone')
@@ -354,7 +354,31 @@ describe('the notification’s actions', () => {
       /^[^]*?if let used = WatchNudgeUsed\.decode\(userInfo\) \{\s*Task \{ @MainActor in StoreNudges\.shared\.used\(used\.delivery, place: nil, opens: false\) \}\s*return\s*\}\s*guard let inbox = WatchInbox\.shared\(\)/,
     )
     expect(body(sender, 'func nudgeUse() -> String')).toMatch(
-      /guard let session, session\.activationState == \.activated else \{ return NudgeUse\.queue \}/,
+      /guard let session, session\.activationState == \.activated else \{ return NudgeUse\.open \}/,
+    )
+  })
+
+  test('I used it that waits on the phone is counted and opens Watch purchases once', () => {
+    const used = body(
+      nudges,
+      'func used(_ id: String, place: String?, opens: Bool)',
+    )
+    expect(used).toMatch(
+      /guard opens else \{\s*if taken \{ AppModel\.shared\.useWaits\(\) \}\s*return\s*\}/,
+    )
+    const model = source('earnrate/AppModel.swift')
+    expect(body(model, 'func showWaitingUse()')).toMatch(
+      /guard UserDefaults\.standard\.bool\(forKey: Self\.useWaitsKey\) else \{ return \}\s*UserDefaults\.standard\.removeObject\(forKey: Self\.useWaitsKey\)[\s\S]+guard WatchBooking\.shown, !NudgeDeliveries\.waiting\(StoreNudges\.shared\.deliveries\)\.isEmpty else \{ return \}\s*go\(\.watchPurchases\)/,
+    )
+    expect(source('earnrate/EarnrateApp.swift')).toMatch(
+      /if scenePhase == \.active \{[\s\S]{0,300}model\.showWaitingUse\(\)/,
+    )
+    const settings = source('earnrate/WalletSettingsSheet.swift')
+    expect(settings).toContain(
+      'watchWaiting = waiting.count + NudgeDeliveries.waiting(StoreNudges.shared.deliveries).count',
+    )
+    expect(settings).toMatch(
+      /guard model\.openWatchPurchases else \{ return \}\s*model\.openWatchPurchases = false\s*guard WatchBooking\.shown else \{ return \}[\s\S]+?path = \[\.watchPurchases\]/,
     )
   })
 
