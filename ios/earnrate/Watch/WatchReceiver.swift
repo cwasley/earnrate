@@ -21,6 +21,7 @@ import WidgetKit
     private(set) var nearby = true
     @ObservationIgnored private let store = SnapshotStore.shared()
     @ObservationIgnored private let pairing = WatchPairing.shared()
+    @ObservationIgnored private let outbox = PurchaseOutbox.shared()
     @ObservationIgnored private let deliveries = Deliveries()
     @ObservationIgnored private var boundary: Task<Void, Never>?
     // The pairing whose ask waits for activation; a clear that ends it
@@ -53,10 +54,36 @@ import WidgetKit
         }
     }
 
+    // A purchase the person entered, written before this returns true, so
+    // the Watch says Queued only for one it keeps. It goes once the session
+    // is up.
+    func queue(_ purchase: WatchPurchase) -> Bool {
+        guard let outbox, (try? outbox.queue(purchase)) != nil else { return false }
+        flush()
+        return true
+    }
+
+    func cancel(_ event: String) {
+        _ = try? outbox?.cancel(event)
+        flush()
+    }
+
+    // What the phone hasn't answered, on an activated session only, leaving
+    // what's still in the session's queue.
+    nonisolated func flush() {
+        guard let outbox, WCSession.isSupported() else { return }
+        let session = WCSession.default
+        guard session.activationState == .activated else { return }
+        let outstanding = Set(session.outstandingUserInfoTransfers.compactMap { WatchMessages.event($0.userInfo) })
+        guard let due = try? outbox.due(outstanding: outstanding) else { return }
+        for out in due { session.transferUserInfo(out.message) }
+    }
+
     // At launch, back in front, after a zone change and when Here or the
     // day's picks expire: the picks as of now, and a fresh ask when they're
     // missing or out of date.
     func refresh() {
+        flush()
         deliveries.add { [self] in
             try? store?.refreshFace(for: pairing?.current)
             WidgetCenter.shared.reloadAllTimelines()
@@ -130,6 +157,7 @@ import WidgetKit
     nonisolated func session(_ session: WCSession, activationDidCompleteWith state: WCSessionActivationState, error: Error?) {
         guard state == .activated else { return }
         let data = session.receivedApplicationContext[WatchSnapshot.key] as? Data
+        flush()
         deliveries.add { [self] in
             save(data)
             await MainActor.run {
@@ -150,12 +178,24 @@ import WidgetKit
         Task { @MainActor in self.reach() }
     }
 
+    // The phone is up: anything still waiting goes too.
     nonisolated func session(_ session: WCSession, didReceiveApplicationContext context: [String: Any]) {
         let data = context[WatchSnapshot.key] as? Data
+        flush()
         deliveries.add { [self] in
             save(data)
             await MainActor.run { self.show() }
         }
+    }
+
+    // The phone's receipt or outcome for a purchase.
+    nonisolated func session(_ session: WCSession, didReceiveUserInfo userInfo: [String: Any]) {
+        guard let data = userInfo[WatchReceipt.key] as? Data, let receipt = try? WatchReceipt.decode(data) else { return }
+        _ = try? outbox?.apply(receipt)
+    }
+
+    nonisolated func session(_ session: WCSession, didFinish userInfoTransfer: WCSessionUserInfoTransfer, error: Error?) {
+        if error != nil { flush() }
     }
 }
 

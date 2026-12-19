@@ -1,0 +1,277 @@
+import { execFileSync } from 'node:child_process'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+import { expect, test } from 'vitest'
+import { useCatalog, watchPurchase } from '../ios/engine/entry.ts'
+import { loadCatalog } from '../src/data/load.ts'
+import { buildWatchApps, swiftc } from './ios-watch-swift.ts'
+
+const NOW = Date.parse('2026-12-06T18:00:00Z')
+
+// The Watch's outbox and the phone's inbox, passing purchases, cancels and
+// receipts through a fake transport that can drop, repeat or hold each one.
+const PARTS = `import Foundation
+import UIKit
+import WatchConnectivity
+
+func line(_ name: String, _ steps: [String]) { print(([name] + steps).joined(separator: "|")) }
+func at(_ seconds: Double) -> Date { Date(timeIntervalSince1970: Double(CommandLine.arguments[2])! / 1000 + seconds) }
+let day: TimeInterval = 24 * 60 * 60
+
+func purchase(_ event: String, at instant: Date = at(0), pairing: String = "pair-1", delivery: String? = nil,
+              cents: Int = 1234, format: Int = WatchPurchase.format) -> WatchPurchase {
+    WatchPurchase(format: format, pairing: pairing, generation: 3, event: event, delivery: delivery, token: "tok-kind:gas",
+                  cardId: "chase-sapphire-preferred", instant: Int64(instant.timeIntervalSince1970 * 1000),
+                  day: "2026-12-06", zone: "America/Los_Angeles", cents: cents, amount: .exact)
+}
+
+let outbox = PurchaseOutbox(file: root.appending(path: "parts/watch/outbox.json"))
+let inboxDir = root.appending(path: "parts/phone")
+let inbox = WatchInbox(file: inboxDir.appending(path: WatchInbox.fileName))
+func state(_ event: String) -> String {
+    guard let entry = (try? outbox.entries())?.first(where: { $0.event == event }) else { return "missing" }
+    return entry.state.rawValue + (entry.purchase == nil ? "" : "+amount") + (entry.canceling == nil ? "" : "+canceling")
+}
+func send(_ now: Date, outstanding: Set<String> = []) -> [[String: Any]] {
+    ((try? outbox.due(outstanding: outstanding, now: now)) ?? []).map { $0.message }
+}
+func take(_ message: [String: Any], retired: [String] = [], now: Date = at(1)) -> String {
+    do {
+        guard let receipt = try inbox.take(message, retired: retired, now: now) else { return "none" }
+        return "\\(receipt.state.rawValue)@\\(receipt.step)"
+    } catch {
+        return "\\(error)"
+    }
+}
+func answer(_ message: [String: Any], now: Date = at(1)) -> WatchReceipt? { try? inbox.take(message, retired: [], now: now) }
+func apply(_ receipt: WatchReceipt?) -> String {
+    guard let receipt else { return "no-receipt" }
+    return (try? outbox.apply(receipt)) == true ? "applied" : "ignored"
+}
+
+// Persisted before Queued, once per event.
+var steps = ["\\(try outbox.queue(purchase("e1"), now: at(0)))", "\\(FileManager.default.fileExists(atPath: outbox.file.path))"]
+steps += ["\\(try outbox.queue(purchase("e1"), now: at(0)))", "\\(try outbox.entries().count)", state("e1")]
+steps += [(try? outbox.queue(purchase("bad", cents: 0))) == nil ? "invalid" : "queued"]
+line("queue", steps)
+
+// Sent once; not again while in the session's queue or within a minute of
+// being handed over; then again under the same id.
+let first = send(at(1))
+steps = ["\\(first.count)", "\\(send(at(2), outstanding: ["purchase:e1"]).count)", "\\(send(at(30)).count)"]
+let again = send(at(62))
+steps += ["\\(again.count)", WatchMessages.event(again[0]) ?? "none", "\\((again[0]["purchase"] as? Data) == (first[0]["purchase"] as? Data))"]
+line("retry", steps)
+
+// The phone can't write or read its inbox: no receipt, and the Watch keeps
+// sending.
+try FileManager.default.createDirectory(at: inboxDir.deletingLastPathComponent(), withIntermediateDirectories: true)
+try Data("x".utf8).write(to: inboxDir)
+steps = [take(first[0])]
+try FileManager.default.removeItem(at: inboxDir)
+steps += [take(first[0])]
+try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: inbox.file.path)
+steps += [take(first[0])]
+try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: inbox.file.path)
+steps += [state("e1"), "\\(send(at(124)).count)"]
+line("failing", steps)
+
+// A receipt lost after the phone wrote it: the repeat gets the same one, and
+// nothing is taken twice.
+let lost = answer(again[0])
+let repeated = answer(send(at(186))[0])
+steps = [lost.map { "\\($0.state.rawValue)@\\($0.step)" } ?? "none", "\\(repeated == lost)", "\\(try inbox.entries().count)"]
+steps += [apply(repeated), state("e1"), apply(repeated), "\\(send(at(400)).count)"]
+line("receipt", steps)
+
+// Outcomes are applied in order; a late one is ignored.
+let review = try inbox.resolve("e1", to: .review, now: at(500))
+steps = [review.map { "\\($0.state.rawValue)@\\($0.step)" } ?? "none", apply(review), state("e1"), apply(lost)]
+line("outcome", steps)
+
+// A cancel the phone answers: canceled stays canceled on both sides.
+steps = [try outbox.cancel("e1", now: at(600))?.rawValue ?? "none", state("e1")]
+let cancels = send(at(601))
+steps += ["\\(cancels.count)", WatchMessages.event(cancels[0]) ?? "none"]
+let canceled = answer(cancels[0])
+steps += [canceled.map { "\\($0.state.rawValue)@\\($0.step)" } ?? "none", apply(canceled), state("e1"), "\\(send(at(700)).count)"]
+steps += ["\\(try inbox.resolve("e1", to: .recorded) == nil)", apply(WatchReceipt(pairing: "pair-1", event: "e1", step: 9, state: .recorded)), state("e1")]
+steps += [take(again[0])]
+line("cancel", steps)
+
+// Canceled before it was ever handed over: nothing goes to the phone.
+try outbox.queue(purchase("e2"), now: at(800))
+steps = [try outbox.cancel("e2", now: at(801))?.rawValue ?? "none", state("e2"), "\\(send(at(802)).count)"]
+line("unsent", steps)
+
+// A cancel that reaches the phone before its purchase.
+steps = [take(WatchPurchaseCancel(pairing: "pair-1", event: "e3").userInfo!), take(purchase("e3").userInfo!)]
+line("tombstone", steps)
+
+// A delivery id is used once; retired pairings, late and future purchases,
+// and ones the phone can't read are refused; a newer one waits.
+steps = [take(purchase("e4", delivery: "d1").userInfo!), take(purchase("e5", delivery: "d1").userInfo!)]
+steps += [take(purchase("e6", pairing: "old").userInfo!, retired: ["old"])]
+steps += [take(purchase("e7", at: at(-31 * day)).userInfo!), take(purchase("e8", at: at(600)).userInfo!)]
+steps += [take(["purchase": Data(#"{"format":1,"pairing":"pair-1","event":"e9","cents":-5}"#.utf8)])]
+steps += [take(["purchase": Data(#"{"cents":5}"#.utf8)]), take(purchase("e10", format: 2).userInfo!)]
+steps += [take(["purchase": Data(#"{"format":2,"pairing":"pair-1","event":"e11"}"#.utf8)])]
+steps += ["\\(try inbox.seen().contains("d1"))"]
+line("refused", steps)
+
+// Unanswered for seven days on the Watch: expired, never sent again.
+try outbox.queue(purchase("e12", at: at(-8 * day)), now: at(-8 * day))
+steps = ["\\(send(at(900)).count)", state("e12"), "\\(send(at(1000)).count)"]
+line("expired", steps)
+
+// Pending on the phone past 30 days: expired with its details dropped, and
+// forgotten 30 days after that.
+let pending = take(purchase("e13").userInfo!, now: at(2))
+let pruned = try inbox.prune(now: at(31 * day))
+steps = [pending, pruned.filter { $0.event == "e13" }.map { "\\($0.event):\\($0.state.rawValue)@\\($0.step)" }.joined(separator: ","),
+         "\\(try inbox.entries().first { $0.event == "e13" }?.purchase == nil)"]
+_ = try inbox.prune(now: at(62 * day))
+steps += ["\\(try inbox.entries().contains { $0.event == "e13" })"]
+line("prune", steps)
+
+// Files this app can't read are never written over.
+for (name, file) in [("inbox", inbox.file), ("outbox", outbox.file)] {
+    let saved = try Data(contentsOf: file)
+    var steps: [String] = []
+    for bad in [#"{"format":2,"entries":[]}"#, "{"] {
+        try Data(bad.utf8).write(to: file)
+        if name == "inbox" {
+            steps += [take(purchase("e20").userInfo!)]
+        } else {
+            steps += [(try? outbox.queue(purchase("e20"))) == nil ? "refused" : "queued", "\\(send(at(2000)).count)"]
+        }
+        steps += ["\\(try Data(contentsOf: file) == Data(bad.utf8))"]
+    }
+    try saved.write(to: file)
+    line(name, steps)
+}
+
+print(String(decoding: purchase("e1").userInfo!["purchase"] as! Data, as: UTF8.self))
+`
+
+// The same, through WatchSender and WatchReceiver on a fake WCSession: the
+// Watch app queues, the phone app writes and answers, the Watch applies.
+const APPS = `import Foundation
+import UIKit
+import WatchConnectivity
+import WidgetKit
+
+func settle() async { try? await Task.sleep(for: .milliseconds(30)) }
+func line(_ name: String, _ steps: [String]) { print(([name] + steps).joined(separator: "|")) }
+
+let phone = WCSession()
+phone.activationState = .activated
+phone.watchDirectoryURL = root.appending(path: "phone-a")
+let watch = WCSession()
+watch.activationState = .activated
+let outbox = PurchaseOutbox.shared()!
+let inbox = WatchInbox.shared()!
+func state() -> String { (try? outbox.entries().first?.state.rawValue) ?? "missing" }
+
+WCSession.default = watch
+let receiver = WatchReceiver.shared
+let now = Int64(Date.now.timeIntervalSince1970 * 1000)
+let purchase = WatchPurchase(format: 1, pairing: "pair-1", generation: 1, event: "w1", delivery: nil, token: "tok",
+                             cardId: "chase-sapphire-preferred", instant: now, day: "2026-12-06",
+                             zone: "America/Los_Angeles", cents: 1234, amount: .exact)
+var steps = ["\\(receiver.queue(purchase))", state(), "\\(watch.outstandingUserInfoTransfers.count)"]
+receiver.flush()
+steps += ["\\(watch.outstandingUserInfoTransfers.count)"]
+
+// Before the phone's first unlock its inbox can't be read: no receipt.
+let sender = WatchSender.shared
+let sent = watch.deliver()!
+try FileManager.default.createDirectory(at: inbox.file.deletingLastPathComponent(), withIntermediateDirectories: true)
+try Data(#"{"format":1,"entries":[]}"#.utf8).write(to: inbox.file)
+try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: inbox.file.path)
+sender.session(phone, didReceiveUserInfo: sent)
+steps += ["\\(phone.outstandingUserInfoTransfers.count)", state()]
+try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: inbox.file.path)
+line("locked", steps)
+
+// Sent again a minute later without an answer, then written and answered,
+// once however often it comes.
+let resend = try outbox.due(outstanding: [], now: Date.now.addingTimeInterval(61))
+steps = ["\\(resend.count)"]
+sender.session(phone, didReceiveUserInfo: resend[0].message)
+steps += ["\\(phone.outstandingUserInfoTransfers.count)", "\\(try inbox.entries().count)"]
+sender.session(phone, didReceiveUserInfo: resend[0].message)
+steps += ["\\(phone.outstandingUserInfoTransfers.count)", "\\(try inbox.entries().count)"]
+receiver.session(watch, didReceiveUserInfo: phone.deliver()!)
+receiver.session(watch, didReceiveUserInfo: phone.deliver()!)
+steps += [state(), "\\(try outbox.entries().first?.purchase == nil)"]
+line("answered", steps)
+`
+
+test.skipIf(!swiftc)(
+  'a Watch purchase is written on both sides before it is acknowledged, sent again until answered, and taken once',
+  async () => {
+    const dir = await mkdtemp(path.join(tmpdir(), 'earnrate-watch-receipts-'))
+    try {
+      const parts = await buildWatchApps(path.join(dir, 'parts'), PARTS)
+      const lines = execFileSync(parts, [dir, String(NOW)], {
+        encoding: 'utf8',
+      })
+        .trim()
+        .split('\n')
+      expect(lines.slice(0, -1)).toEqual([
+        'queue|queued|true|queued|1|queued+amount|invalid',
+        'retry|1|0|0|1|purchase:e1|true',
+        'failing|unreadable|pending@1|locked|queued+amount|1',
+        'receipt|pending@1|true|1|applied|pending|ignored|0',
+        'outcome|review@2|applied|review|ignored',
+        'cancel|review|review+canceling|1|cancel:e1|canceled@3|applied|canceled|0|true|ignored|canceled|canceled@3',
+        'unsent|canceled|canceled|0',
+        'tombstone|canceled@1|canceled@1',
+        'refused|pending@1|rejected@1|rejected@1|rejected@1|rejected@1|rejected@1|none|none|none|true',
+        'expired|0|expired+amount|0',
+        'prune|pending@1|e13:expired@2|true|false',
+        'inbox|newer|true|unreadable|true',
+        'outbox|refused|0|true|refused|0|true',
+      ])
+
+      // The engine reads a purchase as the Watch encodes it.
+      const event = JSON.parse(lines.at(-1) ?? '') as Record<string, unknown>
+      expect(Object.keys(event).sort()).toEqual([
+        'amount',
+        'cardId',
+        'cents',
+        'day',
+        'event',
+        'format',
+        'generation',
+        'instant',
+        'pairing',
+        'token',
+        'zone',
+      ])
+      useCatalog(await loadCatalog())
+      expect(
+        watchPurchase({
+          event,
+          token: null,
+          session: { pairing: 'pair-1', generation: 3 },
+          now: NOW,
+          today: '2026-12-06',
+        }),
+      ).toMatchObject({ outcome: 'review', reason: 'stale', cents: 1234 })
+
+      const apps = await buildWatchApps(path.join(dir, 'apps'), APPS)
+      expect(
+        execFileSync(apps, [dir], { encoding: 'utf8' }).trim().split('\n'),
+      ).toEqual([
+        'locked|true|queued|1|1|0|queued',
+        'answered|1|1|1|2|1|pending|true',
+      ])
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  },
+  240_000,
+)

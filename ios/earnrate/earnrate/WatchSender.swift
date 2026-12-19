@@ -126,6 +126,7 @@ final class WatchSender: NSObject, WCSessionDelegate {
         var link = saved
         if let request { _ = link.hear(request) }
         sendClear(&link, at: url)
+        if let session { prune(session) }
         link.resend()
         guard (try? link.save(url)) != nil, link.pairing != nil else { return }
         AppModel.shared.updateWatch()
@@ -164,4 +165,35 @@ final class WatchSender: NSObject, WCSessionDelegate {
         let watch = session.watchDirectoryURL
         Task { @MainActor in self.hear(request, from: watch) }
     }
+
+    // A purchase or cancel from the Watch, written before its receipt goes
+    // back. One the phone can't write yet gets no answer, and the Watch
+    // sends it again. Nothing is booked here.
+    nonisolated func session(_ session: WCSession, didReceiveUserInfo userInfo: [String: Any]) {
+        guard let inbox = WatchInbox.shared() else { return }
+        let retired = session.watchDirectoryURL.flatMap { folder -> [String]? in
+            guard case .link(let link) = WatchLink.load(folder.appending(path: WatchLink.fileName)) else { return nil }
+            return link.retired
+        } ?? []
+        let receipt: WatchReceipt?
+        do {
+            receipt = try inbox.take(userInfo, retired: retired)
+        } catch {
+            // At the first unlock the Watch gets its picks again, which
+            // wakes it to send what it's waiting on.
+            Task { @MainActor in WatchSender.shared.owe() }
+            return
+        }
+        if let message = receipt?.userInfo { session.transferUserInfo(message) }
+    }
+
+    // Purchases pending past their 30 days expire, and the Watch hears so.
+    private func prune(_ session: WCSession) {
+        guard let receipts = try? WatchInbox.shared()?.prune() else { return }
+        for receipt in receipts {
+            if let message = receipt.userInfo { session.transferUserInfo(message) }
+        }
+    }
+
+    nonisolated func session(_ session: WCSession, didFinish userInfoTransfer: WCSessionUserInfoTransfer, error: Error?) {}
 }
