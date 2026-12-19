@@ -7,6 +7,7 @@ import {
   cruisePlaces,
   cruisePlan,
   cruiseReminder,
+  portGroupKey,
 } from '../src/engine/cruise.ts'
 import type { Catalog } from '../src/schema/catalog.ts'
 import { WalletSchema } from '../src/schema/wallet.ts'
@@ -98,6 +99,35 @@ test('Alaska: U.S. ports get the usual cards, Canada its own list', () => {
   expect(p.inPort[1]?.localCurrency).toBe(
     'If a card machine offers U.S. dollars, choose Canadian dollars.',
   )
+})
+
+test('ports packing a card for a different kind or rate stay apart', () => {
+  const p = cruisePlan(catalog, {
+    wallet,
+    line: null,
+    from: 'US',
+    ports: ['BS'],
+    dates,
+    today,
+  })
+  const picks = p.inPort[0]?.picks
+  const row = picks?.alsoPack.find((r) => r.kinds.length > 0)
+  const [kind] = row?.kinds ?? []
+  expect(kind).toBeDefined()
+  if (picks === undefined || row === undefined || kind === undefined) return
+  const other = (k: Partial<typeof kind>) => ({
+    ...picks,
+    alsoPack: picks.alsoPack.map((r) =>
+      r === row ? { ...r, kinds: [{ ...kind, ...k }, ...r.kinds.slice(1)] } : r,
+    ),
+  })
+  expect(portGroupKey(other({}))).toBe(portGroupKey(picks))
+  expect(
+    portGroupKey(other({ category: 'travel.flights', text: 'Flights 4%' })),
+  ).not.toBe(portGroupKey(picks))
+  expect(
+    portGroupKey(other({ effectiveReturnPct: 9, text: `${kind.label} 9%` })),
+  ).not.toBe(portGroupKey(picks))
 })
 
 test('every card: no-fee picks, and booking with the line when it beats the sites', () => {

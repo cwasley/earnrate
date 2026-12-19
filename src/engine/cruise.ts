@@ -262,14 +262,7 @@ export function cruisePlan(
       code === away
         ? abroadPicksOf(plan)
         : abroadPicks(catalog, wallet, name, code, date, today)
-    const key = JSON.stringify([
-      picks.best?.cardId,
-      picks.best?.rate,
-      picks.second?.cardId,
-      picks.alsoPack.map((r) => [r.card.cardId, r.kinds.length, r.backup]),
-      picks.allCharge,
-      picks.noBackup,
-    ])
+    const key = portGroupKey(picks)
     const currency = portCurrency(catalog, code)
     const same = groups.find((g) => g.key === key)
     if (same) {
@@ -328,6 +321,22 @@ export function cruisePlan(
     assumptions,
   }
 }
+
+// Ports group only when every line they'd show is the same: each packed
+// card's kinds and rates too, since a group shows its first port's.
+export const portGroupKey = (picks: AbroadPicks): string =>
+  JSON.stringify([
+    picks.best?.cardId,
+    picks.best?.rate,
+    picks.second?.cardId,
+    picks.alsoPack.map((r) => [
+      r.card.cardId,
+      r.kinds.map((k) => [k.category, k.text]),
+      r.backup,
+    ]),
+    picks.allCharge,
+    picks.noBackup,
+  ])
 
 function abroadPicksOf(plan: TripPlan | null): AbroadPicks {
   return {
