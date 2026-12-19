@@ -427,6 +427,7 @@ nonisolated struct NudgeWatchRows: Decodable {
     private func tripChanged() {
         epoch += 1
         gather = ArrivalGather(epoch: epoch)
+        departures.clear()
         hereChanged(here.clear())
         if ShoppingSession.shared.running {
             state.looked = nil
@@ -629,9 +630,11 @@ nonisolated struct NudgeWatchRows: Decodable {
         moves?.start()
     }
 
+    // Visits stop coming, so the departures they left go too.
     private func stopMoves() {
         moves?.stop()
         moves = nil
+        departures.clear()
     }
 
     // A significant change: the phone has moved several hundred meters or
@@ -1642,20 +1645,34 @@ struct ArrivalGather {
 // Where and when the phone last left somewhere, from visits' ends, so a
 // departure applies to the places near it, as `left(_:on:)` retires them,
 // and to a place a look finds there meanwhile. In memory only, and only for
-// as long as an arrival can be late.
+// as long as an arrival can be late: the privacy page promises at most 20
+// places and 30 minutes, so every read drops what's older and a trip's end
+// drops them all.
 struct Departures {
     private var seen: [(at: CLLocation, on: Date)] = []
     private static let kept = 20
     private static let held: TimeInterval = 30 * 60 // StoreNudges.late
 
-    mutating func record(_ location: CLLocation, on date: Date) {
-        let newest = max(seen.map(\.on).max() ?? date, date)
-        seen = Array((seen + [(location, date)]).filter { newest.timeIntervalSince($0.on) < Self.held }.suffix(Self.kept))
+    var count: Int { seen.count }
+
+    mutating func record(_ location: CLLocation, on date: Date, now: Date = .now) {
+        seen.append((location, date))
+        prune(now)
     }
 
     // The latest departure within `reach` of this place.
-    func last(near place: CLLocation, within reach: CLLocationDistance) -> Date? {
-        seen.filter { $0.at.distance(from: place) <= reach }.map(\.on).max()
+    mutating func last(near place: CLLocation, within reach: CLLocationDistance, now: Date = .now) -> Date? {
+        prune(now)
+        return seen.filter { $0.at.distance(from: place) <= reach }.map(\.on).max()
+    }
+
+    mutating func clear() {
+        seen = []
+    }
+
+    private mutating func prune(_ now: Date) {
+        let newest = max(seen.map(\.on).max() ?? now, now)
+        seen = Array(seen.filter { newest.timeIntervalSince($0.on) < Self.held }.suffix(Self.kept))
     }
 }
 

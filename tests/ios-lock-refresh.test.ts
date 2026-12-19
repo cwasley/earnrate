@@ -485,16 +485,29 @@ let t = Date(timeIntervalSince1970: 1_000_000)
 let here = CLLocation(latitude: 40, longitude: -74)
 let across = CLLocation(latitude: 40.003, longitude: -74) // about 330 m north
 var departures = Departures()
-line("none yet", departures.last(near: here, within: 150) != nil)
-departures.record(here, on: t.addingTimeInterval(30))
+line("none yet", departures.last(near: here, within: 150, now: t) != nil)
+departures.record(here, on: t.addingTimeInterval(30), now: t.addingTimeInterval(30))
 let gather = ArrivalGather(epoch: 1)
-line("left here", gather.left("a", since: t, epoch: 1, departed: departures.last(near: here, within: 150)))
-line("left across the lot", gather.left("b", since: t, epoch: 1, departed: departures.last(near: across, within: 150)))
-line("left before arriving", gather.left("a", since: t.addingTimeInterval(60), epoch: 1, departed: departures.last(near: here, within: 150)))
-departures.record(across, on: t.addingTimeInterval(10))
-line("latest near here", departures.last(near: here, within: 150) == t.addingTimeInterval(30))
-departures.record(across, on: t.addingTimeInterval(31 * 60))
-line("kept past late", departures.last(near: here, within: 150) != nil)
+line("left here", gather.left("a", since: t, epoch: 1, departed: departures.last(near: here, within: 150, now: t.addingTimeInterval(40))))
+line("left across the lot", gather.left("b", since: t, epoch: 1, departed: departures.last(near: across, within: 150, now: t.addingTimeInterval(40))))
+line("left before arriving", gather.left("a", since: t.addingTimeInterval(60), epoch: 1, departed: departures.last(near: here, within: 150, now: t.addingTimeInterval(60))))
+departures.record(across, on: t.addingTimeInterval(10), now: t.addingTimeInterval(60))
+line("latest near here", departures.last(near: here, within: 150, now: t.addingTimeInterval(60)) == t.addingTimeInterval(30))
+departures.record(across, on: t.addingTimeInterval(31 * 60), now: t.addingTimeInterval(31 * 60))
+line("kept past late", departures.last(near: here, within: 150, now: t.addingTimeInterval(31 * 60)) != nil)
+
+// Read with no departure since, a stale one still goes.
+var quiet = Departures()
+quiet.record(here, on: t, now: t)
+line("read in time", quiet.last(near: here, within: 150, now: t.addingTimeInterval(29 * 60)) == t)
+line("read past late", quiet.last(near: here, within: 150, now: t.addingTimeInterval(30 * 60)) != nil)
+line("past late dropped", quiet.count == 0)
+quiet.record(here, on: t.addingTimeInterval(-31 * 60), now: t)
+line("late on arrival dropped", quiet.count == 0)
+for i in 0..<25 { quiet.record(across, on: t.addingTimeInterval(Double(i)), now: t.addingTimeInterval(30)) }
+line("at most twenty", quiet.count == 20)
+quiet.clear()
+line("cleared", quiet.count == 0 && quiet.last(near: across, within: 150, now: t.addingTimeInterval(30)) == nil)
 
 // Background time is given back once, whoever gives it back first.
 let cut = BackgroundTime("store stop")
@@ -648,5 +661,27 @@ describe.skipIf(!swiftc)('the app keeps the trip table current', () => {
     expect(said('left before arriving')).toBe('false')
     expect(said('latest near here')).toBe('true')
     expect(said('kept past late')).toBe('false')
+  })
+
+  test('departures are kept at most 20 and 30 minutes, read or not, and go when cleared', () => {
+    expect(said('read in time')).toBe('true')
+    expect(said('read past late')).toBe('false')
+    expect(said('past late dropped')).toBe('true')
+    expect(said('late on arrival dropped')).toBe('true')
+    expect(said('at most twenty')).toBe('true')
+    expect(said('cleared')).toBe('true')
+  })
+
+  test('a trip starting or ending, or visits stopping, clears the departures', async () => {
+    const nudges = await swift('earnrate/StoreNudges.swift')
+    expect(body(nudges, 'private func tripChanged(')).toContain(
+      'departures.clear()',
+    )
+    expect(body(nudges, 'private func stopMoves(')).toContain(
+      'departures.clear()',
+    )
+    expect(declaration(nudges, 'struct Departures')).toMatch(
+      /mutating func last\(near place: CLLocation, within reach: CLLocationDistance, now: Date = \.now\) -> Date\? \{\s*prune\(now\)/,
+    )
   })
 })
