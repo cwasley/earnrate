@@ -630,6 +630,7 @@ import {
   watchPlaces,
   watchPlacesEach,
   watchTables,
+  type WatchCompact,
   type WatchStore,
 } from './watch-tables.ts'
 import {
@@ -638,6 +639,7 @@ import {
   watchRoutes,
   watchWalletSaved,
   type WatchPending,
+  type WatchRoute,
   type WatchRouteDeps,
   type WatchSettle,
   type WatchToken,
@@ -14116,11 +14118,17 @@ export function watchPrepared(request: {
   const color = (id: string) => cardColor(c, id)
   const issue = { version: dataVersion, now }
   const compact = watchCompact(table, { kinds, here: null }, abroad, now, color)
-  const places = asked.map((place, i) => {
+  const places: Record<
+    string,
+    { compact: WatchCompact | null; route: WatchRoute | null }
+  > = {}
+  asked.forEach((place, i) => {
     const here = heres[i] ?? null
     const shown = watchCompact(table, { kinds, here }, abroad, now, color)
-    if (here === null || shown.here === null)
-      return [place.id, { compact: null, route: null }] as const
+    if (here === null || shown.here === null) {
+      places[place.id] = { compact: null, route: null }
+      return
+    }
     const route =
       watchRoutes(
         c,
@@ -14130,7 +14138,7 @@ export function watchPrepared(request: {
         deps.kinds,
         issue,
       ).find((r) => r.rowId === 'here') ?? null
-    return [place.id, { compact: shown, route }] as const
+    places[place.id] = { compact: shown, route }
   })
   return {
     compact,
@@ -14142,7 +14150,7 @@ export function watchPrepared(request: {
       deps.kinds,
       issue,
     ),
-    places: Object.fromEntries(places),
+    places,
   }
 }
 
