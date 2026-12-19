@@ -257,6 +257,9 @@ export type WatchStore = {
   kind?: string | null
   kindFrom?: PhonePurchaseRequest['kindFrom']
   merchantId?: string | null // the store the phone matched, when it knows
+  // false: Apple Maps' name for the place is only part of the store's
+  // ("Target Optical" watched as Target), so it opens a choice.
+  exact?: boolean | undefined
   seen: number // when the phone saw the person there, in ms
 }
 
@@ -311,9 +314,9 @@ export function watchPlaces(
 }
 
 // One fresh store the phone placed the person at, answered as Card for here
-// answers it. A store matched only by the start of its name, one the phone
-// matched to another store, or a checkout that's online opens a choice or
-// the phone instead.
+// answers it. A store matched only by the start of its name or watched
+// from a place not named exactly, one the phone matched to another store,
+// or a checkout that's online opens a choice or the phone instead.
 function hereRow(
   catalog: Catalog,
   names: ReturnType<typeof cardText>,
@@ -350,6 +353,7 @@ function hereRow(
     (merchant.source !== 'seed' && merchant.source !== 'override')
   )
     return unsure('choice')
+  if (store.exact === false) return unsure('choice')
   if (store.merchantId !== undefined && store.merchantId !== null)
     return store.merchantId === id ? row() : unsure('phone')
   return namedExactly(catalog, store.query, id) ? row() : unsure('choice')

@@ -58,6 +58,7 @@ import WidgetKit
     // missing or out of date.
     func refresh() {
         deliveries.add { [self] in
+            try? store?.dropExpiredHere()
             try? store?.refreshFace(for: pairing?.current)
             WidgetCenter.shared.reloadAllTimelines()
             await MainActor.run {
