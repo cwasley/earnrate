@@ -151,16 +151,23 @@ struct WalletSettingsSheet: View {
             }
             #if DEBUG
             // `-EarnrateOpen settings:icloud` opens at full height, scrolled
-            // to the iCloud switch.
+            // to the iCloud switch; `settings:lock` and `settings:lock-trip`
+            // to Store alerts (TripPanel.screenshot).
             .task {
-                guard model.screenshotDetail == "icloud" else { return }
+                guard let detail = model.screenshotDetail, detail == "icloud" || detail.hasPrefix("lock") else { return }
                 detent = .large
                 while settings == nil {
                     try? await Task.sleep(for: .milliseconds(300))
                     if Task.isCancelled { return }
                 }
                 try? await Task.sleep(for: .seconds(1))
-                withAnimation { proxy.scrollTo(Self.icloudAnchor, anchor: .center) }
+                withAnimation {
+                    if detail == "icloud" {
+                        proxy.scrollTo(Self.icloudAnchor, anchor: .center)
+                    } else {
+                        proxy.scrollTo(StoreNudgesSection.anchor, anchor: .top)
+                    }
+                }
             }
             #endif
             }
@@ -215,7 +222,10 @@ struct WalletSettingsSheet: View {
             // Back from the Settings app with the sheet still open.
             .onChange(of: scenePhase) { _, phase in
                 guard phase == .active else { return }
-                Task { await model.checkNotifications() }
+                Task {
+                    await model.checkNotifications()
+                    await StoreNudges.shared.refreshAccess()
+                }
             }
             .navigationDestination(for: Page.self) { page in
                 switch page {

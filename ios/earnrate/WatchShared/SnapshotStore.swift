@@ -35,11 +35,14 @@ nonisolated struct SnapshotStore {
     }
     #endif
 
-    func read() -> Read {
+    // Only the Watch's delivery queue deletes a damaged cache: a read from
+    // anywhere else (`keep`) could delete a snapshot saved since it looked.
+    func read(keep: Bool = false) -> Read {
         guard let data = try? Data(contentsOf: file) else {
-            return FileManager.default.fileExists(atPath: file.path) ? discard() : .missing
+            guard FileManager.default.fileExists(atPath: file.path) else { return .missing }
+            return keep ? .discarded : discard()
         }
-        guard let snapshot = try? WatchSnapshot.decode(data) else { return discard() }
+        guard let snapshot = try? WatchSnapshot.decode(data) else { return keep ? .discarded : discard() }
         return .snapshot(snapshot)
     }
 
@@ -62,9 +65,14 @@ nonisolated struct SnapshotStore {
         return .saved
     }
 
-    // The face as of `now`: the day's picks expire without a new snapshot.
-    func refreshFace(now: Date = Date(), zone: TimeZone = .current) throws {
-        guard case .snapshot(let snapshot) = read() else { return }
+    // The face as of `now`: the day's picks expire without a new snapshot,
+    // and a face left behind by a snapshot that's gone, or that isn't for
+    // `pairing`, goes neutral.
+    func refreshFace(for pairing: String?, now: Date = Date(), zone: TimeZone = .current) throws {
+        guard case .snapshot(let snapshot) = read(), snapshot.pairing == pairing else {
+            try saveFace(.none)
+            return
+        }
         try saveFace(WatchFace(snapshot, now: now, zone: zone))
     }
 

@@ -300,6 +300,7 @@ struct BillRequest: Equatable {
             ApplePayLog.shared.publish(saved)
             spendingEvidenceRevision += 1
             if changed {
+                ShoppingSession.shared.invalidateTable()
                 walletCopyChanged()
                 if isReady { try? await refreshWallet() }
             }
@@ -307,7 +308,9 @@ struct BillRequest: Equatable {
         replaced: { [unowned self] in
             try easy.reset(notice: nil)
             try dayOne.reset()
-        }
+            WatchSender.shared.walletReplaced()
+        },
+        landed: { ShoppingSession.shared.invalidateTable() }
     )
 
     func purchaseEngine() async throws -> Engine {
@@ -345,6 +348,7 @@ struct BillRequest: Equatable {
     @ObservationIgnored private var elsewhere: Task<Void, Never>?
     @ObservationIgnored private var elsewhereDay = ""
     @ObservationIgnored private var nudging: Task<Void, Never>?
+    @ObservationIgnored private var watching: Task<Void, Never>?
     private static let recentsKey = "recentSearches"
     private static let welcomedKey = "welcomed"
     private static let nudgeKey = "addCardsNudgeDismissed"
@@ -367,6 +371,10 @@ struct BillRequest: Equatable {
     }
 
     var hasCards: Bool { !walletCards.isEmpty }
+
+    // A purchase queued to be recorded, a queue that can't be read, or a
+    // wallet write not yet committed: the wallet isn't settled yet.
+    var writesWaiting: Bool { (try? purchases.waiting().isEmpty) != true || purchases.committing }
 
     // Not until the saved wallet has loaded, or it flashes for people with cards.
     var showsNudge: Bool { walletLoaded && !hasCards && !nudgeDismissed }
@@ -549,6 +557,9 @@ struct BillRequest: Equatable {
             if let taps = UserDefaults.standard.string(forKey: "EarnrateLogPurchase") {
                 Task { await debugLogPurchases(taps) }
             }
+            if let demo = UserDefaults.standard.string(forKey: "EarnrateShoppingDemo") {
+                SystemShoppingActivities.demo(demo)
+            }
             // `-EarnrateNewsOn YES`: announcements on, as the switch turns them on.
             if UserDefaults.standard.bool(forKey: "EarnrateNewsOn") {
                 Task { await setAnnouncements(true) }
@@ -593,12 +604,17 @@ struct BillRequest: Equatable {
     var screenshotDetail: String?
     var screenshotBrief: Brief?
     // `widgets:easy`: the Lock Screen widgets with Easy mode's field.
+    // `widgets:shopping` (waiting, a credit and a cap), `widgets:shopping-more`
+    // (a rate, past its time, hidden and ended) and `widgets:shopping-island`
+    // (the Island and the Watch's sizes): the trip's Live Activity layouts
+    // with fixtures, drawn in the app, without a trip or location.
     var screenshotEasyWidgets: WidgetSnapshot?
     var screenshotSpending = false
 
-    // `who-pays:<share|code|details|keep|friend|same|empty|invalid|partner|link|bad-link>[:<purchase>[:<amount>[:<friend's name>]]]`.
-    // `share` is the sheet as Plans opens it (`code` with the code shown,
-    // `details` with Partner's cards open); `keep` opens Keep's review;
+    // `who-pays:<plans|share|code|details|keep|friend|same|empty|invalid|partner|link|bad-link>[:<purchase>[:<amount>[:<friend's name>]]]`.
+    // `plans` is the sheet as Plans opens it; `share` starts on sharing
+    // (`code` with the code shown, `details` with Partner's cards open);
+    // `keep` asks to replace a kept partner, the name filling Keep's field;
     // `empty` is the sheet with nobody's cards yet; `link` previews a link's
     // two cards and `bad-link` one that can't be read.
     private func openWhoPays(_ detail: String?) {
@@ -606,6 +622,7 @@ struct BillRequest: Equatable {
         let held = walletCards.map(\.id)
         var guest: WhoPaysGuest
         switch parts.first ?? "" {
+        case "plans": guest = .opening(partner: partner.cards)
         case "share": guest = WhoPaysGuest(cards: [], share: true)
         case "code": guest = WhoPaysGuest(cards: [], share: true, showCode: true)
         case "details": guest = WhoPaysGuest(cards: [], share: true, details: true)
@@ -930,6 +947,7 @@ struct BillRequest: Equatable {
             return
         }
         guard case .ready = phase else { return }
+        ShoppingSession.shared.invalidateTable()
         source = CardData.Source(catalog: stored, downloaded: true)
         worker = nil
         phase = .ready(fresh)
@@ -1796,18 +1814,16 @@ struct BillRequest: Equatable {
 
     // MARK: Who pays?
 
-    @ObservationIgnored private var whoPaysText: (names: [String?], text: WhoPaysScreenText)?
+    @ObservationIgnored private var whoPaysText: (name: String?, text: WhoPaysScreenText)?
 
-    // The sheet's words, with the kept partner's name and the sheet's
-    // friend's where they were given.
-    func whoPaysScreen(friend: String? = nil) async throws -> WhoPaysScreenText {
-        let names = [partner.name, friend]
-        if let whoPaysText, whoPaysText.names == names { return whoPaysText.text }
+    // The sheet's words, with the kept partner's name where it was given.
+    func whoPaysScreen() async throws -> WhoPaysScreenText {
+        let name = partner.name
+        if let whoPaysText, whoPaysText.name == name { return whoPaysText.text }
         var fields: [String: Any] = [:]
-        if let name = partner.name { fields["partner"] = name }
-        if let friend { fields["friend"] = friend }
+        if let name { fields["partner"] = name }
         let text: WhoPaysScreenText = try await request("whoPaysScreen", fields)
-        whoPaysText = (names, text)
+        whoPaysText = (name, text)
         return text
     }
 
@@ -1952,9 +1968,9 @@ struct BillRequest: Equatable {
         return true
     }
 
-    // Plans' Who pays?: sharing this phone's cards first.
+    // Plans' Who pays?: the kept partner's comparison, or an empty one.
     func openWhoPays() {
-        incoming = .whoPays(WhoPaysGuest(cards: [], share: true))
+        incoming = .whoPays(.opening(partner: partner.cards))
     }
 
     // The one URL the code and Send link both carry, for the cards ticked.
@@ -1974,7 +1990,7 @@ struct BillRequest: Equatable {
         ]
         if let amount { fields["amount"] = amount }
         if let local = guest.localCards { fields["localCards"] = local }
-        if let name = guest.role == .saved ? partner.name : guest.name { fields["name"] = name }
+        if guest.role == .saved, let name = partner.name { fields["name"] = name }
         return try await request("whoPays", fields, wallet: guest.localCards == nil)
     }
 
@@ -2602,6 +2618,7 @@ struct BillRequest: Equatable {
     }
 
     private func refreshWallet() async throws {
+        ShoppingSession.shared.invalidateTable()
         let listed: WalletCards = try await request("walletCards", [:], wallet: true)
         if !kindChosen && filters.kind != listed.kind {
             defaultingKind = true
@@ -2882,6 +2899,13 @@ struct BillRequest: Equatable {
         try await raw(name, fields, wallet: withWallet, worker: onWorker, sent: nil)
     }
 
+    // The wallet read before any wait, and a throw when it can't be read:
+    // a file locked meanwhile would otherwise go to the engine as empty.
+    func rawReadableWallet(_ name: String, _ fields: [String: Any], worker onWorker: Bool) async throws -> Data {
+        let sent = Sent(wallet: try wallet.read(), spending: spending)
+        return try await raw(name, fields, wallet: true, worker: onWorker, sent: sent)
+    }
+
     private func raw(_ name: String, _ fields: [String: Any], wallet withWallet: Bool, worker onWorker: Bool, sent: Sent?) async throws -> Data {
         let main: Engine
         if case .ready(let ready) = phase {
@@ -2959,10 +2983,17 @@ struct BillRequest: Equatable {
                 tab = .cards
                 cardsPath = [.offer(id)]
             }
-        case .here:
-            tab = .store
-            storePath = [.here]
-            hereRequests += 1
+        case .here, .link(.here):
+            openHere()
+        case .link(.pick(let link)):
+            // Worked out again from the wallet as it is now; a stop that's
+            // no longer the one showing opens Card for here, never its card.
+            if let stop = ShoppingSession.shared.reopen(link),
+               let place = StoreNudges.shared.places.first(where: { $0.id == stop.place && !$0.muted }) {
+                openPlace(place, shown: stop.card, tap: UUID().uuidString)
+            } else {
+                openHere()
+            }
         case .keep(let id):
             tab = .wallet
             setWalletPath(walletCards.contains { $0.id == id } ? [.keep(id)] : [])
@@ -2993,15 +3024,27 @@ struct BillRequest: Equatable {
             setWalletPath(walletCards.contains { $0.id == id } ? [.dayOne(id, preview: false)] : [])
         case .watched(let id):
             guard let place = StoreNudges.shared.places.first(where: { $0.id == id }) else { return }
-            let picked = place.kind != nil && PlaceKinds.shared.kind(name: place.name, mapID: nil, at: place.location) == place.kind
-            let route = Route.place(place.query, kind: place.kind, from: picked ? "picked" : nil, at: Spot(place))
-            if hasCards {
-                tab = .wallet
-                setWalletPath([route])
-            } else {
-                tab = .store
-                storePath = [route]
-            }
+            openPlace(place)
+        }
+    }
+
+    private func openHere() {
+        tab = .store
+        storePath = [.here]
+        hereRequests += 1
+    }
+
+    // A watched place's answer; `shown` is the card the trip's Lock Screen
+    // showed there, for the answer to say when its pick has changed.
+    private func openPlace(_ place: WatchedPlace, shown: String? = nil, tap: String? = nil) {
+        let picked = place.kind != nil && PlaceKinds.shared.kind(name: place.name, mapID: nil, at: place.location) == place.kind
+        let route = Route.place(place.query, kind: place.kind, from: picked ? "picked" : nil, at: Spot(place), shown: shown, tap: tap)
+        if hasCards {
+            tab = .wallet
+            setWalletPath([route])
+        } else {
+            tab = .store
+            storePath = [route]
         }
     }
 
@@ -3300,6 +3343,7 @@ struct BillRequest: Equatable {
     // second engine after every change to the wallet or the card data.
     private func updateElsewhere() {
         elsewhereDay = Day.text(.now)
+        updateWatch()
         elsewhere?.cancel()
         elsewhere = Task { [weak self] in
             guard let self else { return }
@@ -3314,9 +3358,13 @@ struct BillRequest: Equatable {
     }
 
     // Each watched store's nudge, worked out again when the places change.
+    // Abroad mode calls it too: a trip's pick made for the other country
+    // goes at once, not after the rebuild.
     func updateNudges() {
+        ShoppingSession.shared.refresh(basis: StoreNudges.tableBasis())
         nudging?.cancel()
         nudging = Task { [weak self] in await self?.workOutNudges() }
+        updateWatch()
     }
 
     // What each watched store's arrival says this quarter and the next, kept
@@ -3326,6 +3374,8 @@ struct BillRequest: Equatable {
     // Right away, for a look that just found the phone in or back from
     // another country.
     func workOutNudgesNow() async {
+        ShoppingSession.shared.refresh(basis: StoreNudges.tableBasis())
+        updateWatch()
         nudging?.cancel()
         let task = Task<Void, Never> { [weak self] in await self?.workOutNudges() }
         nudging = task
@@ -3348,6 +3398,7 @@ struct BillRequest: Equatable {
               !Task.isCancelled
         else { return }
         nudges.useNudges(found.periods)
+        await nudges.prepareTable()
         #if DEBUG
         await debugNudges(nudges)
         #endif
@@ -3392,6 +3443,40 @@ struct BillRequest: Equatable {
         }
     }
     #endif
+
+    // The paired Watch's picks, the newest only, for a Watch that asked.
+    // Never worked out from a wallet the phone can't read yet: an
+    // unreadable file isn't an empty wallet.
+    func updateWatch() {
+        watching?.cancel()
+        watching = Task { [weak self] in await self?.sendWatch() }
+    }
+
+    private func sendWatch() async {
+        let sender = WatchSender.shared
+        guard let generation = sender.asked() else { return }
+        let saved: Data?
+        do {
+            saved = try wallet.read()
+        } catch {
+            sender.owe()
+            return
+        }
+        let now = Date.now
+        let fields: [String: Any] = [
+            "today": Day.text(now),
+            "now": Int64(now.timeIntervalSince1970 * 1000),
+            "abroad": AbroadMode.shared.on,
+        ]
+        guard let data = try? await raw("watch", fields, wallet: true, worker: isReady, sent: Sent(wallet: saved, spending: [:])),
+              !Task.isCancelled, (try? wallet.read()) == saved,
+              let compact = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["compact"],
+              let tables = try? JSONSerialization.data(withJSONObject: compact)
+        else { return }
+        let catalog = isReady ? dataVersion : ((try? await purchaseEngine().info().version) ?? "")
+        guard !Task.isCancelled else { return }
+        sender.send(tables, catalog: catalog, generation: generation)
+    }
 
     private func writeWidgets() async {
         guard let data = try? await raw("widgets", [:], wallet: true, worker: true) else { return }

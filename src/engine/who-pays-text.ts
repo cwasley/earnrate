@@ -112,7 +112,7 @@ type Flip = { flips?: 'local' | 'other' | 'either'; shared?: true }
 function conditionText(
   catalog: Catalog,
   c: SettlementCondition & Flip,
-  other = 'Partner',
+  other = DEFAULT_NAMES.saved as string,
 ) {
   const card = catalog.cards.find((x) => x.id === c.cardId)
   const name = product(catalog, c.cardId)

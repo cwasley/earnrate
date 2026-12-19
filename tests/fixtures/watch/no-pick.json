@@ -10,6 +10,7 @@
       "name": null,
       "rate": null,
       "conditions": [],
+      "rule": null,
       "open": null,
       "reason": "None of your cards earns rewards you can spend here."
     },
@@ -20,6 +21,7 @@
       "name": null,
       "rate": null,
       "conditions": [],
+      "rule": null,
       "open": null,
       "reason": "None of your cards earns rewards you can spend here."
     },
@@ -30,6 +32,7 @@
       "name": null,
       "rate": null,
       "conditions": [],
+      "rule": null,
       "open": null,
       "reason": "None of your cards earns rewards you can spend here."
     },
@@ -40,6 +43,7 @@
       "name": null,
       "rate": null,
       "conditions": [],
+      "rule": null,
       "open": null,
       "reason": "None of your cards earns rewards you can spend here."
     },
@@ -50,6 +54,7 @@
       "name": null,
       "rate": null,
       "conditions": [],
+      "rule": null,
       "open": null,
       "reason": "Visa only in-store."
     },
@@ -60,6 +65,7 @@
       "name": null,
       "rate": null,
       "conditions": [],
+      "rule": null,
       "open": null,
       "reason": "None of your cards earns rewards you can spend here."
     },
@@ -70,6 +76,7 @@
       "name": null,
       "rate": null,
       "conditions": [],
+      "rule": null,
       "open": null,
       "reason": "None of your cards earns rewards you can spend here."
     },
@@ -80,6 +87,7 @@
       "name": null,
       "rate": null,
       "conditions": [],
+      "rule": null,
       "open": null,
       "reason": "None of your cards earns rewards you can spend here."
     },
@@ -90,6 +98,7 @@
       "name": null,
       "rate": null,
       "conditions": [],
+      "rule": null,
       "open": null,
       "reason": "None of your cards earns rewards you can spend here."
     },
@@ -100,6 +109,7 @@
       "name": null,
       "rate": null,
       "conditions": [],
+      "rule": null,
       "open": null,
       "reason": "None of your cards earns rewards you can spend here."
     },
@@ -110,6 +120,7 @@
       "name": null,
       "rate": null,
       "conditions": [],
+      "rule": null,
       "open": null,
       "reason": "None of your cards earns rewards you can spend here."
     }
@@ -122,6 +133,7 @@
       "name": null,
       "rate": null,
       "conditions": [],
+      "rule": null,
       "open": null,
       "reason": "None of your cards earns rewards you can spend here."
     },
@@ -132,6 +144,7 @@
       "name": null,
       "rate": null,
       "conditions": [],
+      "rule": null,
       "open": null,
       "reason": "None of your cards earns rewards you can spend here."
     },
@@ -142,6 +155,7 @@
       "name": null,
       "rate": null,
       "conditions": [],
+      "rule": null,
       "open": null,
       "reason": "None of your cards earns rewards you can spend here."
     },
@@ -152,6 +166,7 @@
       "name": null,
       "rate": null,
       "conditions": [],
+      "rule": null,
       "open": null,
       "reason": "None of your cards earns rewards you can spend here."
     },
@@ -162,6 +177,7 @@
       "name": null,
       "rate": null,
       "conditions": [],
+      "rule": null,
       "open": null,
       "reason": "None of your cards earns rewards you can spend here."
     },
@@ -172,6 +188,7 @@
       "name": null,
       "rate": null,
       "conditions": [],
+      "rule": null,
       "open": null,
       "reason": "None of your cards earns rewards you can spend here."
     },
@@ -182,10 +199,12 @@
       "name": null,
       "rate": null,
       "conditions": [],
+      "rule": null,
       "open": null,
       "reason": "None of your cards earns rewards you can spend here."
     }
   ],
   "here": null,
-  "bonuses": []
+  "bonuses": [],
+  "rules": []
 }

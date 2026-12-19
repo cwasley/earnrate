@@ -292,7 +292,7 @@ describe('the Notify me switches', () => {
       /\.task\(id: "\\\(model\.revision\)\|\\\(attempt\)"\) \{\s*await model\.checkNotifications\(\)\s*do \{\s*settings = try await model\.walletSettings\(\)/,
     )
     expect(sheet).toMatch(
-      /\.onChange\(of: scenePhase\) \{ _, phase in\s*guard phase == \.active else \{ return \}\s*Task \{ await model\.checkNotifications\(\) \}/,
+      /\.onChange\(of: scenePhase\) \{ _, phase in\s*guard phase == \.active else \{ return \}\s*Task \{\s*await model\.checkNotifications\(\)\s*await StoreNudges\.shared\.refreshAccess\(\)\s*\}/,
     )
   })
 })

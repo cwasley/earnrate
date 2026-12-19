@@ -117,6 +117,25 @@ const PARTNER = [
   '-EarnratePartner',
   'capital-one-savor,capital-one-quicksilver',
 ]
+// The Who pays? mockups' Joe: Savor wins dining against no one in the smoke
+// wallet, and the Costco Visa wins gas against the mockups' three cards.
+const JOE = [
+  '-EarnratePartner',
+  'capital-one-savor,citi-costco-anywhere-visa',
+  '-EarnratePartnerName',
+  'Joe',
+]
+
+// Lock Screen chosen with store alerts on, for this launch only (the
+// argument domain): the trip's controls in Settings and Card for here.
+const LOCK_SCREEN = [
+  '-storeNudgesOn',
+  'NO',
+  '-storeNudgesDelivery',
+  'lock',
+  '-storeNudgesLockOn',
+  'YES',
+]
 
 // Every screen `-EarnrateOpen` reaches (AppModel.openForScreenshot), with
 // the welcome a fresh install shows.
@@ -138,8 +157,33 @@ export const SCREENS: Screen[] = [
     wait: 6,
   },
   { name: 'settings-icloud', open: 'settings:icloud', wait: 6 },
+  {
+    name: 'settings-lock',
+    open: 'settings:lock',
+    wait: 6,
+    args: LOCK_SCREEN,
+  },
+  {
+    name: 'settings-lock-trip',
+    open: 'settings:lock-trip',
+    wait: 6,
+    args: LOCK_SCREEN,
+  },
   { name: 'my-spending', open: 'my-spending', wait: 10 },
   { name: 'my-spending-logged', open: 'my-spending:logged', wait: 10 },
+  { name: 'who-pays-plans', open: 'who-pays:plans', wait: 6 },
+  {
+    name: 'who-pays-plans-partner',
+    open: 'who-pays:plans:Dining:80',
+    wait: 8,
+    args: JOE,
+  },
+  {
+    name: 'who-pays-plans-partner-gas',
+    open: 'who-pays:plans:Gas:50',
+    wait: 8,
+    args: JOE,
+  },
   { name: 'who-pays-share', open: 'who-pays:share', wait: 6 },
   { name: 'who-pays-code', open: 'who-pays:code', wait: 6 },
   {
@@ -186,7 +230,7 @@ export const SCREENS: Screen[] = [
   },
   {
     name: 'who-pays-keep-named',
-    open: 'who-pays:keep:Dining:80:Alex',
+    open: 'who-pays:keep:Dining:80:Joe',
     wait: 8,
   },
   {
@@ -346,11 +390,15 @@ export const SCREENS: Screen[] = [
   { name: 'cards', open: 'cards' },
   { name: 'store', open: 'store' },
   { name: 'here', open: 'here' },
+  { name: 'here-lock-trip', open: 'here:lock-trip', args: LOCK_SCREEN },
   { name: 'widgets-lock', open: 'widgets:lock' },
   { name: 'widgets-home', open: 'widgets:home' },
   { name: 'widgets-easy', open: 'widgets:easy', wait: 10 },
   { name: 'widgets-bonus', open: 'widgets:bonus' },
   { name: 'widgets-bonus-home', open: 'widgets:bonus-home' },
+  { name: 'widgets-shopping', open: 'widgets:shopping' },
+  { name: 'widgets-shopping-more', open: 'widgets:shopping-more' },
+  { name: 'widgets-shopping-island', open: 'widgets:shopping-island' },
   { name: 'badges', open: 'debug:badges' },
   { name: 'score', open: 'debug:score' },
   { name: 'score-credits', open: 'debug:score-credits' },

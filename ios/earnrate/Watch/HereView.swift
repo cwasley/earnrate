@@ -1,0 +1,68 @@
+import SwiftUI
+
+// One row's answer: Here's store, or the tapped category. The card, its rate
+// and every condition stay together; the rest is under How this is worked out.
+struct AnswerView: View {
+    let row: WatchScreen.Row
+    var nearby = true
+    let updated: Date
+    let explain: () -> Void
+    @Environment(\.redactionReasons) private var redaction
+
+    var body: some View {
+        ScrollView {
+            if !nearby {
+                NotNearby(updated: updated)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.bottom, 6)
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                Text(row.label)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .privacySensitive(row.here)
+                if let pick = row.pick {
+                    Group {
+                        Text(pick.name)
+                            .font(.title3.weight(.semibold))
+                        Text(pick.rate)
+                            .font(.headline)
+                            .foregroundStyle(.tint)
+                        ForEach(pick.conditions, id: \.self) {
+                            Text($0)
+                                .font(.footnote)
+                        }
+                    }
+                    .privacySensitive()
+                } else {
+                    NoPick(row: row)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(redaction.contains(.privacy) ? row.spokenPrivately : row.spoken)
+            if row.pick != nil {
+                Button("How this is worked out", action: explain)
+                    .padding(.top, 8)
+            }
+        }
+        .navigationTitle("Everyday")
+    }
+}
+
+struct NoPick: View {
+    let row: WatchScreen.Row
+
+    var body: some View {
+        if let reason = row.reason {
+            Text(reason)
+                .font(.headline)
+                .privacySensitive()
+        }
+        if row.onPhone {
+            Label(WatchScreen.checkPhone, systemImage: "iphone")
+                .font(.headline)
+                .foregroundStyle(.tint)
+        }
+    }
+}

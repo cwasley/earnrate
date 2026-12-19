@@ -203,11 +203,15 @@ nonisolated enum SharedSheet {
 }
 
 // Links into the app from its widgets: a purchase's answer, the cheat
-// sheet itself, or Easy mode's saved rules. No link carries a card or rule.
+// sheet itself, Easy mode's saved rules, Card for here, or the store a
+// shopping trip's Live Activity shows, by the random link the app made for
+// that stop. No link carries a card, rule, place or amount.
 nonisolated enum AppLink: Equatable {
     case answer(String)
     case sheet
     case easy
+    case here
+    case pick(String)
 
     private static let scheme = "earnrate"
 
@@ -222,6 +226,11 @@ nonisolated enum AppLink: Equatable {
             parts.host = "sheet"
         case .easy:
             parts.host = "easy"
+        case .here:
+            parts.host = "here"
+        case .pick(let link):
+            parts.host = "pick"
+            parts.queryItems = [URLQueryItem(name: "k", value: link)]
         }
         return parts.url ?? URL(string: "\(Self.scheme)://sheet")!
     }
@@ -236,6 +245,11 @@ nonisolated enum AppLink: Equatable {
             self = .sheet
         case "easy":
             self = .easy
+        case "here":
+            self = .here
+        case "pick":
+            guard let link = parts.queryItems?.first(where: { $0.name == "k" })?.value.flatMap(UUID.init(uuidString:)) else { return nil }
+            self = .pick(link.uuidString)
         default:
             return nil
         }

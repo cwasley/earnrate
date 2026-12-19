@@ -2,8 +2,8 @@ import Foundation
 
 // One Lock Screen pick, as the engine's shoppingTable made it: what the
 // trip may show (store, card, one rule or limit) and the ids it was checked
-// against. Lives in memory only: never in a file, the wallet, its iCloud
-// copy or the activity.
+// against. Lives in memory only: never in a file, the wallet or its iCloud
+// copy, and the activity gets only what it shows (`shown`), never the ids.
 nonisolated struct ShoppingRow: Codable, Hashable {
     struct Keys: Codable, Hashable {
         let day: String
@@ -22,6 +22,11 @@ nonisolated struct ShoppingRow: Codable, Hashable {
     let line: String
     let limit: String?
     let keys: Keys
+
+    // What the trip's Live Activity shows: the row without its keys.
+    var shown: ShoppingAttributes.Pick {
+        ShoppingAttributes.Pick(store: store, name: name, art: art, line: line, limit: limit)
+    }
 }
 
 // The picks for one trip on one day, made when the trip starts with the
@@ -43,12 +48,16 @@ nonisolated struct ShoppingTable: Equatable {
 
     let generation: Int
     let day: String
-    private let places: [String: String]
+    // What else it was made for besides the wallet (`basis(...)`): one made
+    // for another day, time zone, country or card data is never used.
+    let basis: String
+    private var places: [String: String]
     private let stores: [String: ShoppingRow]
 
-    init?(_ json: Data, generation: Int) {
+    init?(_ json: Data, generation: Int, basis: String = "") {
         guard let rows = try? JSONDecoder().decode(Rows.self, from: json) else { return nil }
         self.generation = generation
+        self.basis = basis
         day = rows.day
         var places: [String: String] = [:]
         for place in rows.places where rows.stores[place.merchantId] != nil {
@@ -59,6 +68,16 @@ nonisolated struct ShoppingTable: Equatable {
     }
 
     var isEmpty: Bool { stores.isEmpty }
+
+    static func basis(day: String, zone: String, country: String?, data: String) -> String {
+        [day, zone, country ?? "US", data].joined(separator: "|")
+    }
+
+    // Places whose name changed since the table was made: their rows go.
+    // A place still named exactly finds its store's row again by name.
+    mutating func forget(_ ids: Set<String>) {
+        for id in ids { places[id] = nil }
+    }
 
     func row(place: String, on day: String, generation: Int) -> ShoppingRow? {
         places[place].flatMap { row(store: $0, on: day, generation: generation) }
@@ -99,3 +118,16 @@ nonisolated struct ShoppingTable: Equatable {
         return fields
     }
 }
+
+#if DEBUG
+extension ShoppingRow {
+    // A row that shows one of the layouts' fixtures, for the Debug probe
+    // and ShoppingChecks.
+    init(fixture pick: ShoppingAttributes.Pick, day: String = "") {
+        self.init(
+            store: pick.store, name: pick.name, art: pick.art, line: pick.line, limit: pick.limit,
+            keys: Keys(day: day, merchantId: "fixture", cardId: "fixture", ruleId: nil, creditId: nil, capId: nil, period: nil, until: nil)
+        )
+    }
+}
+#endif

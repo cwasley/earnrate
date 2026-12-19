@@ -116,11 +116,13 @@ enum ReminderSchedule {
 // the fee is worth it), a tapped nudge the store's answer, a tapped card
 // change What changed, and a tapped announcement its card or page.
 // Store nudges start watching here, at every launch, so an arrival that
-// launched the app in the background reaches them.
+// launched the app in the background reaches them; so does the Watch link,
+// for an ask from the Watch.
 final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         UNUserNotificationCenter.current().delegate = self
         StoreNudges.shared.launch()
+        WatchSender.shared.start()
         return true
     }
 

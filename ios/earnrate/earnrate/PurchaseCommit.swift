@@ -97,6 +97,9 @@ import Foundation
     private let apply: (Settings) throws -> Void
     private let publish: (Saved, Bool) async -> Void
     private let replaced: () throws -> Void
+    // As the wallet file changes, before the journal finishes: whatever was
+    // worked out from the old wallet goes even if finishing fails.
+    private let landed: () -> Void
     private var busy = false
     private var pending: [CheckedContinuation<Void, Never>] = []
     private var deferredSettings: [() -> Void] = []
@@ -105,7 +108,7 @@ import Foundation
 
     init(files: SpendFiles, unlocked: @escaping () -> Bool, settings: @escaping () -> Settings,
          apply: @escaping (Settings) throws -> Void, publish: @escaping (Saved, Bool) async -> Void,
-         replaced: @escaping () throws -> Void = {}) {
+         replaced: @escaping () throws -> Void = {}, landed: @escaping () -> Void = {}) {
         self.files = files
         wallet = WalletFile(directory: files.directory)
         self.unlocked = unlocked
@@ -113,6 +116,7 @@ import Foundation
         self.apply = apply
         self.publish = publish
         self.replaced = replaced
+        self.landed = landed
     }
 
     // Main actor isolation alone permits another writer while the engine is suspended.
@@ -242,10 +246,15 @@ import Foundation
     private func writeWallet(_ next: Data?, over before: Data?) throws {
         try write(.wallet) {
             guard try wallet.read() == before else { throw SpendFailure.conflict }
+            defer { landed() }
             if let next { try wallet.save(next) } else { try wallet.clear() }
             guard try wallet.read() == next else { throw SpendFailure.failed }
         }
     }
+
+    // A journal not yet finished: the wallet file may hold a write that
+    // isn't committed, so nothing is worked out from it until it is.
+    var committing: Bool { FileManager.default.fileExists(atPath: files.url(.journal).path) }
 
     // A locked intake may append while a writer awaits the engine. Acknowledgment
     // rereads this file synchronously and removes only the committed identities.

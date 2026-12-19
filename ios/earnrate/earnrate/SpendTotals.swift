@@ -369,6 +369,12 @@ struct SpendFiles {
         var protection: FileProtectionType {
             self == .waiting ? .completeUntilFirstUserAuthentication : .complete
         }
+
+        // Resource values name the class with other raw values
+        // ("NSURLFileProtectionComplete"), so compare the typed values.
+        func holds(_ found: URLFileProtection?) -> Bool {
+            found == (self == .waiting ? .completeUntilFirstUserAuthentication : .complete)
+        }
     }
 
     let directory: URL
@@ -386,7 +392,7 @@ struct SpendFiles {
         #endif
         let current = try target.resourceValues(forKeys: keys)
         #if !targetEnvironment(simulator)
-        if current.fileProtection?.rawValue != file.protection.rawValue {
+        if !file.holds(current.fileProtection) {
             try FileManager.default.setAttributes([.protectionKey: file.protection], ofItemAtPath: url.path)
         }
         #endif
@@ -399,7 +405,7 @@ struct SpendFiles {
         let verified = try target.resourceValues(forKeys: keys)
         guard verified.isExcludedFromBackup == true else { throw SpendFailure.failed }
         #if !targetEnvironment(simulator)
-        guard verified.fileProtection?.rawValue == file.protection.rawValue else { throw SpendFailure.failed }
+        guard file.holds(verified.fileProtection) else { throw SpendFailure.failed }
         #endif
     }
 

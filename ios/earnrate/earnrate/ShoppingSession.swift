@@ -10,7 +10,9 @@ protocol ShoppingActivities: AnyObject {
     var ids: [String] { get }
     func state(_ id: String) -> ActivityState?
     func request(_ attributes: ShoppingAttributes, stale: Date) throws -> String
-    func update(_ id: String, _ state: ShoppingAttributes.ContentState, stale: Date?) async
+    // False when there was no running activity to update.
+    @discardableResult
+    func update(_ id: String, _ state: ShoppingAttributes.ContentState, stale: Date?) async -> Bool
     func end(_ id: String) async
     func watch(_ changed: @escaping () -> Void)
     func observe(_ id: String, _ changed: @escaping () -> Void)
@@ -34,8 +36,10 @@ final class SystemShoppingActivities: ShoppingActivities {
         ).id
     }
 
-    func update(_ id: String, _ state: ShoppingAttributes.ContentState, stale: Date?) async {
-        await find(id)?.update(ActivityContent(state: state, staleDate: stale))
+    func update(_ id: String, _ state: ShoppingAttributes.ContentState, stale: Date?) async -> Bool {
+        guard let trip = find(id), trip.activityState == .active || trip.activityState == .stale else { return false }
+        await trip.update(ActivityContent(state: state, staleDate: stale))
+        return true
     }
 
     func end(_ id: String) async {
@@ -64,6 +68,20 @@ final class SystemShoppingActivities: ShoppingActivities {
             }
         }
     }
+
+    #if DEBUG
+    // `-EarnrateShoppingDemo waiting|credit|cap|rate|expired|over`: a trip's
+    // Live Activity showing that fixture, for the system's own layouts on
+    // the Lock Screen, in the Island and on a paired Watch. No session,
+    // location, table or nudge log: the next launch ends it, as it ends
+    // any trip it didn't start. A hidden view is the system's to show.
+    static func demo(_ name: String, now: Date = .now) {
+        guard let fixture = ShoppingFixture(rawValue: name), fixture != .hidden else { return }
+        let attributes = ShoppingAttributes(started: now)
+        let stale = fixture.stale ? now.addingTimeInterval(5) : attributes.deadline
+        _ = try? Trip.request(attributes: attributes, content: ActivityContent(state: fixture.state, staleDate: stale), pushType: nil)
+    }
+    #endif
 }
 
 // The one owner of the shopping trip: started by a tap in the app, for an
@@ -86,6 +104,8 @@ final class SystemShoppingActivities: ShoppingActivities {
         let place: String
         let arrived: Date
         let expires: Date
+        let row: ShoppingRow // the pick it shows
+        let link: String // random, made for this stop alone
     }
 
     // An arrival accepted and not yet shown. Anything that changes the trip
@@ -93,6 +113,7 @@ final class SystemShoppingActivities: ShoppingActivities {
     struct Pending: Equatable {
         let trip: String
         let generation: Int
+        let table: Int
         let place: String
         let arrived: Date
         let expires: Date
@@ -113,21 +134,30 @@ final class SystemShoppingActivities: ShoppingActivities {
     private(set) var stop: Stop?
     private(set) var failed = false
     private(set) var generation = 0
+    // Bumped at each start and end.
+    private(set) var tripGeneration = 0
+    // Bumped at each start and end, and whenever something a pick is made
+    // from changes: a table made before is refused, and an arrival taken
+    // before isn't shown.
+    @ObservationIgnored private(set) var tableGeneration = 0
     #if DEBUG
     private(set) var times: [String] = []
     #endif
 
     @ObservationIgnored let activities: ShoppingActivities
     @ObservationIgnored private let now: () -> Date
-    @ObservationIgnored private var sequence = 0
+    @ObservationIgnored private let newLink: () -> String
     @ObservationIgnored private var latest: Date?
     @ObservationIgnored private var sending: Task<Void, Never>?
+    // The trip's picks, made from the unlocked wallet; in memory only.
+    @ObservationIgnored private var table: ShoppingTable?
     // StoreNudges watches only during a trip in Lock Screen mode.
     @ObservationIgnored var changed: (() -> Void)?
 
-    init(activities: ShoppingActivities, now: @escaping () -> Date = { .now }) {
+    init(activities: ShoppingActivities, now: @escaping () -> Date = { .now }, link: @escaping () -> String = { UUID().uuidString }) {
         self.activities = activities
         self.now = now
+        newLink = link
     }
 
     var running: Bool { trip != nil }
@@ -153,9 +183,10 @@ final class SystemShoppingActivities: ShoppingActivities {
             trip = Trip(id: id, started: attributes.started)
             stop = nil
             latest = nil
-            sequence = 0
             failed = false
             generation += 1
+            tripGeneration += 1
+            invalidateTable()
             #if DEBUG
             times = []
             #endif
@@ -180,6 +211,50 @@ final class SystemShoppingActivities: ShoppingActivities {
         }
         if let stop, stop.expires <= now() { retire() }
         return true
+    }
+
+    // The table for this trip, made with the `tableGeneration` read when
+    // its making began: refused if anything was invalidated since.
+    @discardableResult
+    func use(_ table: ShoppingTable) -> Bool {
+        guard trip != nil, table.generation == tableGeneration else { return false }
+        self.table = table
+        return true
+    }
+
+    // Before the wallet, its usage or the card data change, and when a
+    // purchase is queued: no store shows until a table made after it is in.
+    // A store shown goes back to waiting, so its place can be decided again.
+    func invalidateTable() {
+        tableGeneration += 1
+        table = nil
+        retire()
+    }
+
+    var tableWanted: Bool { trip != nil && table == nil }
+
+    // A table made for another day, time zone, country or card data goes.
+    // True when the trip needs a table made.
+    @discardableResult
+    func refresh(basis: String) -> Bool {
+        if let table, table.basis != basis { invalidateTable() }
+        return tableWanted
+    }
+
+    // Places Apple Maps now names differently under the same id: their rows
+    // go, and a store shown at one stops showing.
+    func forget(places ids: Set<String>) {
+        guard !ids.isEmpty else { return }
+        table?.forget(ids)
+        if let stop, ids.contains(stop.place) { retire() }
+    }
+
+    func row(place: String, on day: String) -> ShoppingRow? {
+        table?.row(place: place, on: day, generation: tableGeneration)
+    }
+
+    func row(store: String, on day: String) -> ShoppingRow? {
+        table?.row(store: store, on: day, generation: tableGeneration)
     }
 
     func arriving(at places: [String], on date: Date) -> Pending? {
@@ -216,24 +291,49 @@ final class SystemShoppingActivities: ShoppingActivities {
         #if DEBUG
         mark("Callback", at: time)
         #endif
-        return Pending(trip: trip.id, generation: generation, place: place, arrived: date, expires: expires)
+        return Pending(trip: trip.id, generation: generation, table: tableGeneration, place: place, arrived: date, expires: expires)
     }
 
+    // True once the system took the update for this trip and stop: then,
+    // and only then, the stop counts in the nudge log, even if it's left
+    // right after. `still` is the caller's own check (the place still
+    // watched, not muted), made again as the update goes, behind any sent
+    // before it. A stop shows only with its pick: nothing else reaches the
+    // Lock Screen.
     @discardableResult
-    func show(_ pending: Pending) async -> Bool {
-        guard reconcile(), let trip, trip.id == pending.trip, generation == pending.generation,
-              pending.expires > now()
-        else { return false }
-        sequence += 1
-        let marker = sequence
-        stop = Stop(place: pending.place, arrived: pending.arrived, expires: pending.expires)
-        send { await $0.update(trip.id, .arrived(marker), stale: pending.expires) }
+    func show(_ pending: Pending, row: ShoppingRow, still: @escaping () -> Bool = { true }) async -> Bool {
+        guard reconcile(), let trip, stands(pending, on: trip.id) else { return false }
+        let shown = Stop(place: pending.place, arrived: pending.arrived, expires: pending.expires, row: row, link: newLink())
+        stop = shown
+        var sent = false
+        send { [weak self] activities in
+            guard let self, self.stands(pending, on: trip.id), self.stop == shown, still() else { return }
+            sent = await activities.update(trip.id, .arrived(row.shown, link: shown.link), stale: pending.expires)
+        }
         await settled()
-        guard self.trip?.id == trip.id, stop?.place == pending.place else { return false }
+        if !sent, stop == shown { stop = nil }
         #if DEBUG
-        mark("Update", at: now())
+        if sent { mark("Update", at: now()) }
         #endif
-        return true
+        return sent
+    }
+
+    // The trip and this arrival are still current, and so is the table it
+    // was taken with.
+    private func stands(_ pending: Pending, on id: String) -> Bool {
+        let time = now()
+        guard let trip, trip.id == id, trip.id == pending.trip, time < trip.deadline else { return false }
+        return generation == pending.generation && pending.table == tableGeneration && pending.expires > time
+    }
+
+    // A tap on the trip's pick: the place it was for and the card it showed,
+    // while that stop is still the one showing, in this trip and within its
+    // time. Anything else (another stop since, the trip over, a launch since
+    // the tap's activity) finds nothing, so the tap opens Card for here and
+    // never the card it showed. Never changes the wallet.
+    func reopen(_ link: String) -> (place: String, card: String)? {
+        guard reconcile(), let stop, stop.link == link, stop.expires > now() else { return nil }
+        return (stop.place, stop.row.keys.cardId)
     }
 
     // The phone left a place: its store stops showing. An exit from before
@@ -257,6 +357,8 @@ final class SystemShoppingActivities: ShoppingActivities {
         stop = nil
         latest = nil
         generation += 1
+        tripGeneration += 1
+        invalidateTable()
         let id = trip.id
         send { await $0.end(id) }
         changed?()
@@ -354,29 +456,36 @@ struct NudgePreference {
     }
 }
 
-// The Lock Screen choice's words, until the settings that show them move
-// them into the engine's text.
+// The Lock Screen choice's words: the settings, Card for here and the
+// first-use sheet. The activity's own words are `ShoppingWords`, which the
+// widget shares.
 enum ShoppingCopy {
+    static let title = "Store alerts"
+    static let watchStores = "Watch stores"
     static let notification = "Notification"
-    static let notificationDetail = "A banner as you walk in"
+    static let notificationDetail = "Get a notification at eligible stores. You don’t need to start a trip."
     static let lockScreen = "Lock Screen"
-    static let lockScreenDetail = "On your Lock Screen while you shop"
-    static let between = "No store alerts between trips"
-    static let lockVisible = "Anyone who sees your Lock Screen sees the card."
+    static let lockDetail = "Start here or in Card for here. No store alerts between trips."
+    static let between = "No store alerts between trips."
+    static let lockHow = "Tap Start shopping before you go. No store alerts between trips."
+    static let lockVisible = "Anyone who sees your Lock Screen or linked displays may see the store, card and rewards."
+    static let autoMaps = "During a trip, automatic searches send your location and search terms to Apple Maps. earnrate never gets your location."
+    static let pickedMaps = "During a trip, your iPhone watches only the stores you pick, with no searches in the background. earnrate never gets your location."
+    static let lockNeeds = "Needs location set to Always, and Live Activities."
     static let start = "Start shopping for 1 hour"
     static let end = "End shopping"
-    static let waiting = "Watching for stores"
+    static let waiting = ShoppingWords.waiting
     static let notStarted = "Your trip didn’t start."
     static let tryAgain = "Try again"
-    static let needsAlways = "Allow location Always for earnrate in Settings."
-    static let needsActivities = "Turn on Live Activities for earnrate in Settings."
+    static let activitiesOff = "Not watching: Live Activities for earnrate are off."
     static let needsCards = "Store alerts need your saved cards."
     static let addCards = "Add my cards"
     static let needsStores = "Pick a store to watch first."
+    static let readdStores = "Add your stores again for the Lock Screen."
     static let addStores = "Add stores near me"
-    static let openSettings = "Open Settings"
+    static let changed = "Changed since your Lock Screen"
 
     static func until(_ deadline: Date) -> String {
-        "Shopping until \(deadline.formatted(date: .omitted, time: .shortened))"
+        ShoppingWords.until(deadline)
     }
 }

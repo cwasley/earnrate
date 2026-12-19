@@ -132,6 +132,7 @@ test('a Here row too long to fit points to the phone, and the payload still fits
     name: null,
     rate: null,
     conditions: [],
+    rule: null,
     open: 'phone',
     reason: null,
     expires: NOW + 60_000,
@@ -190,9 +191,15 @@ for state in WatchFixtures.State.allCases {
     let s = store("inject-" + state.rawValue)
     try WatchFixtures.inject(state, into: s, tables: tables, now: now)
     let found = read(s)
-    try? s.refreshFace(now: now, zone: zone)
+    try? s.refreshFace(for: WatchFixtures.pairing, now: now, zone: zone)
     print([state.rawValue, found, face(s)].joined(separator: "|"))
 }
+
+let damaged = store("damaged")
+try WatchFixtures.inject(.corrupt, into: damaged, tables: tables, now: now)
+let looked = damaged.read(keep: true) == .discarded
+let kept = FileManager.default.fileExists(atPath: damaged.file.path)
+print(["\\(looked)", "\\(kept)", read(damaged), "\\(FileManager.default.fileExists(atPath: damaged.file.path))"].joined(separator: "|"))
 
 let s = store("order")
 var steps = [try send(s, tables)]
@@ -242,8 +249,30 @@ print([
     face(late, in: TimeZone(identifier: "America/New_York")!),
 ].joined(separator: "|"))
 let file = String(decoding: try Data(contentsOf: late.face), as: UTF8.self)
-try late.refreshFace(now: now, zone: TimeZone(identifier: "America/New_York")!)
+try late.refreshFace(for: WatchFixtures.pairing, now: now, zone: TimeZone(identifier: "America/New_York")!)
 print(face(late))
+
+let gone = store("gone")
+_ = try send(gone, tables)
+try FileManager.default.removeItem(at: gone.file)
+let left = face(gone)
+try gone.refreshFace(for: WatchFixtures.pairing, now: now, zone: zone)
+print([left, read(gone), face(gone)].joined(separator: "|"))
+
+let unpaired = store("unpaired")
+_ = try send(unpaired, tables)
+var faces: [String] = []
+for pairing in [nil, "other-pairing", WatchFixtures.pairing] {
+    try unpaired.refreshFace(for: pairing, now: now, zone: zone)
+    faces.append(face(unpaired))
+}
+print(faces.joined(separator: "|"))
+
+let days = store("days")
+print(try ["2026-02-30", "2026-04-31", "2027-02-29", "2028-02-29"].map { day in
+    let t = WatchTables(day: day, state: nine.state, abroad: nine.abroad, everyday: nine.everyday, kinds: nine.kinds, here: nine.here, bonuses: nine.bonuses)
+    return try send(days, JSONEncoder().encode(t))
+}.joined(separator: "|"))
 print(file)
 `
 
@@ -275,6 +304,7 @@ test.skipIf(!swiftc)(
           path.join(swift, 'WatchShared/Snapshot.swift'),
           path.join(swift, 'WatchShared/SnapshotStore.swift'),
           path.join(swift, 'Watch/WatchFixtures.swift'),
+          path.join(swift, 'Watch/WatchScreen.swift'),
           path.join(dir, 'main.swift'),
         ],
         { timeout: 120_000 },
@@ -319,6 +349,8 @@ test.skipIf(!swiftc)(
         'future|discarded|open-phone',
         'stale|snapshot ready|open-phone',
         'cleared|snapshot cleared|open-phone',
+        // A look from the app leaves a damaged cache for the delivery queue.
+        'true|true|discarded|false',
         [
           'saved',
           'late',
@@ -337,6 +369,9 @@ test.skipIf(!swiftc)(
         `${String(Date.parse('2026-03-09T04:00:00Z'))}|true|false`,
         `${nineFace}|open-phone|open-phone`,
         'open-phone',
+        `${nineFace}|missing|open-phone`,
+        `open-phone|open-phone|${nineFace}`,
+        'unreadable|unreadable|unreadable|saved',
         expect.any(String),
       ])
 
@@ -352,7 +387,16 @@ test.skipIf(!swiftc)(
             conditions,
           })),
       )
-      for (const word of ['cardId', 'reason', 'Whole Foods', '"here"', 'kind:'])
+      for (const word of [
+        'cardId',
+        'reason',
+        'Whole Foods',
+        '"here"',
+        'kind:',
+        '"rule',
+        'confidence',
+        'sure answer',
+      ])
         expect(file).not.toContain(word)
     } finally {
       await rm(dir, { recursive: true, force: true })
