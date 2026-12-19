@@ -44,6 +44,6 @@ describe('the privacy page on Day one', () => {
   test('the changelog dates it', async () => {
     const page = flat(await read('site/privacy.html'))
     expect(page).toContain("Also the iPhone app's Day one")
-    expect(page).toContain('Updated December 17, 2026.')
+    expect(page).toContain('Updated December 18, 2026.')
   })
 })
