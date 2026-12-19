@@ -283,7 +283,10 @@ describe('the app feeds Here from the arrivals store nudges take', () => {
       /\} else \{\s*session\?\.invalidate\(\)\s*session = nil\s*hereChanged\(here\.clear\(\)\)/,
     )
     const live = body(nudges, 'private func live(')
-    expect(live).toMatch(/save\(\)\s*AppModel\.shared\.updateWatch\(\)\s*\}$/)
+    expect(live).toMatch(/save\(\)\s*hereChanged\(true\)\s*\}$/)
+    expect(body(nudges, 'private func hereChanged(')).toMatch(
+      /let live = watchLive\(at: \.now\)\s*guard changed \|\| live != liveSent else \{ return \}\s*liveSent = live\s*AppModel\.shared\.updateWatch\(\)/,
+    )
   })
 
   test('the phone sends Here and the live flag, and a replaced wallet forgets Here', async () => {

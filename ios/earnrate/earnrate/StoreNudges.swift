@@ -236,6 +236,9 @@ nonisolated struct NudgeWatchRows: Decodable {
     // The paired Watch's Here, from the same arrivals and exits.
     @ObservationIgnored private var here = WatchArrival()
     @ObservationIgnored private var hereExpiry: Task<Void, Never>?
+    // The Lock Screen pick's end the Watch was last sent (`watchLive`), so a
+    // pick that stops showing reaches the Watch even when Here didn't change.
+    @ObservationIgnored private var liveSent: Date?
 
     // A store's circle. Around 100 m is what region monitoring resolves
     // reliably; the store's own door is usually well inside it.
@@ -1040,7 +1043,9 @@ nonisolated struct NudgeWatchRows: Decodable {
     }
 
     private func hereChanged(_ changed: Bool) {
-        guard changed else { return }
+        let live = watchLive(at: .now)
+        guard changed || live != liveSent else { return }
+        liveSent = live
         AppModel.shared.updateWatch()
         hereExpiry?.cancel()
         guard let expires = here.store?.expires else { return }
@@ -1111,7 +1116,7 @@ nonisolated struct NudgeWatchRows: Decodable {
         guard await session.show(pending, row: shown, still: stands) else { return }
         state.log = String(decoding: log, as: UTF8.self)
         save()
-        AppModel.shared.updateWatch()
+        hereChanged(true)
     }
 
     // The trip's picks, made again from the wallet as it is now: at the
