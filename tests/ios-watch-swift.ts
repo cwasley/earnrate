@@ -133,7 +133,6 @@ extension WatchInbox {
 }
 `
 
-
 // The phone's and the Watch's link files, compiled with the stand-ins and
 // a test's own main.swift into one program, `dir`/apps.
 export async function buildWatchApps(dir: string, main: string) {

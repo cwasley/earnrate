@@ -11,7 +11,6 @@ const NOW = Date.parse('2026-12-06T18:00:00Z')
 const fixture = (name: string) =>
   readFileSync(path.join(ROOT, `tests/fixtures/watch/${name}.json`), 'utf8')
 
-
 // The phone's link and the Watch's pairing, compiled on their own, talking
 // through a fake WCSession: each phone keeps one application context per
 // Watch, replaced by each send, and a Watch reads it only when it's back.

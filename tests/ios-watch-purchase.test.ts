@@ -871,14 +871,10 @@ test('a credit ending or a milestone starting after the purchase day sends it to
     at((c) => c.credits.push({ ...credit, valid_to: '2026-12-02' } as never)),
   ).toBe('period')
   expect(
-    at((c) =>
-      c.milestones.push({ ...milestone, valid_from: '2026-12-01' } as never),
-    ),
+    at((c) => c.milestones.push({ ...milestone, valid_from: '2026-12-01' })),
   ).toBe('exact')
   expect(
-    at((c) =>
-      c.milestones.push({ ...milestone, valid_from: '2026-12-03' } as never),
-    ),
+    at((c) => c.milestones.push({ ...milestone, valid_from: '2026-12-03' })),
   ).toBe('period')
 })
 
