@@ -88,6 +88,18 @@ describe('the saved cruise', () => {
     expect(sheet.cruise.portAll.map((c) => c.code)).toContain('PR')
   })
 
+  test('a cruise can sail from San Juan', () => {
+    const trip = {
+      ...CRUISE,
+      country: 'BB',
+      cruise: { line: null, from: 'PR', ports: ['BB', 'AG'] },
+    }
+    expect(savedTrip(trip, today)?.cruise?.from.code).toBe('PR')
+    expect(travel({ wallet: SAMPLE, today, trip }).trip.cruise?.flags).toBe(
+      '🇵🇷🇧🇧🇦🇬',
+    )
+  })
+
   test('the Plans tile names the line, or says Cruise', () => {
     const tile = (cruise: {
       line: string | null

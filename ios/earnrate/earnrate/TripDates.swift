@@ -368,7 +368,7 @@ struct TripDatesSheet: View {
                 TripCountryList(places: sheet.all, title: sheet.moreTitle, find: sheet.find, isPicked: { $0 == country }, pick: { country = $0 }) { all = false }
             }
             .navigationDestination(isPresented: $allFrom) {
-                TripCountryList(places: sheet.all, title: sheet.cruise.from, find: sheet.find, isPicked: { $0 == sails }, pick: { sails = $0 }) { allFrom = false }
+                TripCountryList(places: sheet.cruise.portAll, title: sheet.cruise.from, find: sheet.find, isPicked: { $0 == sails }, pick: { sails = $0 }) { allFrom = false }
             }
             .navigationDestination(isPresented: $allPorts) {
                 TripCountryList(places: sheet.cruise.portAll, title: sheet.cruise.ports, find: sheet.find, isPicked: { ports.contains($0) }, pick: { code in
@@ -417,7 +417,7 @@ struct TripDatesSheet: View {
     // The common places to sail from, and one picked from More.
     private var fromChips: [Trip.Country] {
         var list = sheet.cruise.fromCommon
-        if !list.contains(where: { $0.code == sails }), let picked = sheet.all.first(where: { $0.code == sails }) {
+        if !list.contains(where: { $0.code == sails }), let picked = sheet.cruise.portAll.first(where: { $0.code == sails }) {
             list.append(picked)
         }
         return list
