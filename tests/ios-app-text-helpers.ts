@@ -303,6 +303,11 @@ export function screens(wallet: Wallets[string]): [string, unknown][] {
     to: addDays(today, 8),
     remind: true,
   }
+  const CRUISE = {
+    ...TRIP,
+    country: 'BS',
+    cruise: { line: 'royal-caribbean', from: 'US', ports: ['BS', 'MX'] },
+  }
   const held = wallet?.cards.map((c) => c.id) ?? []
   const request = { ...novemberHistory, wallet, spending: { Groceries: 0 } }
   const review = preview(request)
@@ -409,6 +414,20 @@ export function screens(wallet: Wallets[string]): [string, unknown][] {
       'travel, a U.S. trip',
       travel({ wallet, today, trip: { ...TRIP, country: 'US' } }),
     ],
+    ['travel, a cruise', travel({ wallet, today, trip: CRUISE })],
+    [
+      'travel, an Alaska cruise under way',
+      travel({
+        wallet,
+        today,
+        trip: {
+          ...CRUISE,
+          from: today,
+          cruise: { line: null, from: 'US', ports: ['US', 'CA', 'PR'] },
+        },
+      }),
+    ],
+    ['reminders, a cruise', reminders({ wallet, today, trip: CRUISE })],
     ['wallet, a trip', walletHome({ wallet, today, trip: TRIP })],
     ['reminders, a trip', reminders({ wallet, today, trip: TRIP })],
     [

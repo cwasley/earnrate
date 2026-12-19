@@ -28,7 +28,7 @@ struct TripSections: View {
 }
 
 // A section's title with a quiet note at its end ("Every card").
-private struct TitleWithNote: View {
+struct TitleWithNote: View {
     let title: String
     let note: String?
     @Environment(\.dynamicTypeSize) private var size
@@ -60,7 +60,7 @@ private struct TitleWithNote: View {
 }
 
 // A small chip: gray, or the accent's tint for the backup.
-private struct TripChip: View {
+struct TripChip: View {
     let text: String
     var tone: Tone = .plain
 
@@ -98,7 +98,7 @@ private struct TripChip: View {
 }
 
 // Side by side, or one above the other at the accessibility sizes.
-private struct Pairs<Content: View>: View {
+struct Pairs<Content: View>: View {
     @Environment(\.dynamicTypeSize) private var size
     @ViewBuilder let content: Content
 
@@ -113,7 +113,7 @@ private struct Pairs<Content: View>: View {
 // A tile that opens a screen. Tiles share a list row, and a row fires every
 // NavigationLink in it, so each is a borderless button that pushes its one
 // route onto the showing tab's path.
-private struct TileButton<Label: View>: View {
+struct TileButton<Label: View>: View {
     let route: Route
     let open: (Route) -> Void
     @ViewBuilder let label: Label
@@ -131,7 +131,7 @@ private struct TileButton<Label: View>: View {
 }
 
 // A tile on the backdrop: the surface, rounded, as the list's rows are.
-private extension View {
+extension View {
     func tile() -> some View {
         padding(14)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -227,12 +227,22 @@ private struct TripPackSection: View {
 
 // A card's row: its picture, its name and what's under it, and a figure at
 // the end; at the accessibility sizes the figure goes under the name.
-private struct TripCardLine<Below: View>: View {
+struct TripCardLine<Below: View>: View {
     let card: CardRow
     let rate: String
     var title: String?
+    // Small, over the name: "Put on the account".
+    var label: String?
     @ViewBuilder let below: Below
     @Environment(\.dynamicTypeSize) private var size
+
+    @ViewBuilder private var over: some View {
+        if let label {
+            Text(label)
+                .font(.footnote)
+                .foregroundStyle(Color.inkSecondary)
+        }
+    }
 
     private var name: some View {
         WholeWords(card.narrowName)
@@ -254,6 +264,7 @@ private struct TripCardLine<Below: View>: View {
                 if let title {
                     Text(title).font(.body.weight(.semibold))
                 }
+                over
                 name
                 figure
                 below
@@ -267,6 +278,7 @@ private struct TripCardLine<Below: View>: View {
                     if let title {
                         Text(title).font(.body.weight(.semibold))
                     }
+                    over
                     name
                     below
                 }
@@ -415,7 +427,7 @@ private struct TripIcon: View {
 // A booking tile: the kind, the card, its rate, the site it needs and its
 // unused credit. At the accessibility sizes the icon and card picture give
 // their room to the words.
-private struct TripBookTile: View {
+struct TripBookTile: View {
     let book: TripState.Book
     let open: (Route) -> Void
     @Environment(\.dynamicTypeSize) private var size
