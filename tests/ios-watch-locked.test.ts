@@ -43,7 +43,7 @@ let dir = URL(fileURLWithPath: CommandLine.arguments[1])
 let seen = Date(timeIntervalSince1970: Double(CommandLine.arguments[2])! / 1000)
 let result = try JSONSerialization.jsonObject(with: Data(contentsOf: dir.appending(path: "prepared.json"))) as! [String: Any]
 let given = try JSONSerialization.jsonObject(with: Data(contentsOf: dir.appending(path: "tokens.json"))) as! [String: [String: Any]]
-let tokens = given.mapValues { WatchPrepared.Token(token: $0["token"] as! String, generation: $0["generation"] as! Int, cardId: $0["cardId"] as! String) }
+let tokens = given.mapValues { WatchPrepared.Token(token: $0["token"] as! String, generation: $0["generation"] as! Int, cardId: $0["cardId"] as! String, ticket: $0["ticket"] as? Int) }
 let asked: [(id: String, query: String, kind: String?, exact: Bool)] = [
     (id: "a", query: "Whole Foods Market", kind: nil, exact: true),
     (id: "c", query: "Target Optical", kind: nil, exact: false),
@@ -94,6 +94,8 @@ let same = asked.map { (id: $0.id, query: $0.query, kind: $0.kind, exact: $0.exa
 print("places|\\(WatchPrepared.samePlaces(asked, Array(same.reversed())))|\\(WatchPrepared.samePlaces(asked, [asked[0]]))|\\(WatchPrepared.samePlaces(asked, [asked[0], (id: "d", query: "Target Optical", kind: nil, exact: false)]))|\\(WatchPrepared.samePlaces(asked, [asked[0], (id: "c", query: "Target", kind: nil, exact: false)]))|\\(WatchPrepared.samePlaces(asked, [asked[0], (id: "c", query: "Target Optical", kind: "optical", exact: false)]))|\\(WatchPrepared.samePlaces(asked, [asked[0], (id: "c", query: "Target Optical", kind: nil, exact: true)]))")
 table.invalidate()
 print("invalidated|\\(table.current(basis: "b", link: 1, pairing: "p") == nil)|\\(table.use(prepared))")
+let ticket = prepared.shown(a).tokens["category:grocery.supermarket"]?.ticket
+print("ticket|\\(ticket.map(String.init) ?? "-")|\\((route["ticket"] as? Int).map(String.init) ?? "-")")
 `
 
 describe.skipIf(!swiftc)(
@@ -109,6 +111,9 @@ describe.skipIf(!swiftc)(
     })
     const grocery = prepared.compact.everyday.find(
       (r) => r.id === 'category:grocery.supermarket',
+    )
+    const groceryRoute = prepared.routes.find(
+      (r) => r.rowId === 'category:grocery.supermarket',
     )
     beforeAll(async () => {
       dir = await mkdtemp(path.join(tmpdir(), 'earnrate-watch-locked-'))
@@ -128,6 +133,7 @@ describe.skipIf(!swiftc)(
               token: 't-grocery',
               generation: 4,
               cardId: grocery?.cardId,
+              ticket: groceryRoute?.ticket,
             },
             'category:dining': {
               token: 't-stale',
@@ -198,6 +204,15 @@ describe.skipIf(!swiftc)(
       expect(lines[15]).toBe('invalidated|true|false')
     })
 
+    test('the locked table’s tokens and Here’s route keep the typical ticket', () => {
+      const here = prepared.places.a?.route?.ticket
+      expect(groceryRoute?.ticket).toBeGreaterThan(0)
+      expect(here).toBeGreaterThan(0)
+      expect(lines[16]).toBe(
+        `ticket|${String(groceryRoute?.ticket)}|${String(here)}`,
+      )
+    })
+
     test('the watched places count as changed for any place, name, kind or exactness', () => {
       expect(lines[14]).toBe('places|true|false|false|false|false|false')
     })
@@ -236,6 +251,16 @@ test('the app prepares while the wallet can be read and sends it only while lock
     /let link = sender\.asked\(\),\s*WatchHereTable\.shared\.current\(basis: StoreNudges\.tableBasis\(\), link: link, pairing: sender\.pairing\(\)\) == nil/,
   )
   expect(locked).toContain('table.held.issue(')
+  // Rows and Here sent while locked carry the typical estimate too.
+  expect(prepare).toContain(
+    'cardId: card, ticket: token.ticket)',
+  )
+  expect(locked).toContain(
+    'WatchBooking.Issued(token: $0.token, generation: $0.generation, ticket: $0.ticket)',
+  )
+  expect(locked).toContain(
+    'WatchBooking.Issued(token: token, generation: booking, ticket: WatchBooking.ticket(route))',
+  )
   expect(locked).toContain('compact = WatchBooking.stamped(compact, tokens)')
   expect(locked).toContain('nudges.watchLive(at: now)')
   // A Here the table wasn't made for stays owed to the unlock.
