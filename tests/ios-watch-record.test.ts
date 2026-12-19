@@ -278,6 +278,8 @@ test('a purchase is recorded only from its own controls, gated like the phone’
   expect(amount).toMatch(
     /ToolbarItem\(placement: \.topBarLeading\) \{\s*Button\(action: close\)[\s\S]*?\.accessibilityLabel\("Cancel"\)/,
   )
+  // Short enough for one line on a 42 mm Watch.
+  expect(amount).toContain('Button("Estimate · \\(WatchWords.money(ticket))")')
   // Cancel purchase asks first.
   expect(amount).toContain('Button("Cancel purchase", role: .destructive) { confirming = true }')
   expect(amount).toMatch(

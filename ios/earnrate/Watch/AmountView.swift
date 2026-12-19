@@ -112,7 +112,7 @@ struct AmountView: View {
                 .buttonStyle(.borderedProminent)
                 .disabled(total == 0 || done)
                 if let ticket = record.ticket {
-                    Button("Typical estimate · \(WatchWords.money(ticket))") { send(ticket, .estimate) }
+                    Button("Estimate · \(WatchWords.money(ticket))") { send(ticket, .estimate) }
                         .disabled(done)
                         .privacySensitive()
                         .accessibilityLabel(redaction.contains(.privacy)
