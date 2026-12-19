@@ -8331,11 +8331,13 @@ function cruiseGroupRows(
   held: Set<string>,
 ): CruiseCardView[] {
   if (g.home) {
+    // Rows merge only where the card earns the same: the row shows one rate.
     const byCard = new Map<string, { card: TripCard; labels: string[] }>()
     for (const u of g.usual) {
-      const row = byCard.get(u.card.cardId) ?? { card: u.card, labels: [] }
+      const key = `${u.card.cardId} ${u.card.rate}`
+      const row = byCard.get(key) ?? { card: u.card, labels: [] }
       row.labels.push(u.label)
-      byCard.set(u.card.cardId, row)
+      byCard.set(key, row)
     }
     return [...byCard.values()].map((r) =>
       cruiseCard(

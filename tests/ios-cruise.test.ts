@@ -163,6 +163,28 @@ describe('the trip page in cruise mode', () => {
     expect(c?.port.groups[1]?.local?.local).toBe('Canadian dollars')
   })
 
+  test('U.S. ports: a card that earns different rates gets a row for each rate', () => {
+    const one = { cards: [{ id: 'chase-sapphire-preferred' }] }
+    const usRows = (ports: string[], country: string) => {
+      const c = travel({
+        wallet: one,
+        today,
+        trip: { ...CRUISE, country, cruise: { line: null, from: 'US', ports } },
+      }).trip.cruise
+      const group = c?.port.groups.find((g) => g.title !== 'Canada')
+      return (group?.rows ?? []).map((r) => [
+        r.rate,
+        r.chips.map((x) => x.text),
+      ])
+    }
+    const mixed = usRows(['US', 'CA'], 'CA')
+    expect(mixed).toContainEqual(['1%', ['Everything else']])
+    expect(mixed.find(([rate]) => rate === '3%')?.[1]).not.toContain(
+      'Everything else',
+    )
+    expect(usRows(['US'], 'US')).toEqual(mixed)
+  })
+
   test('with no cards: every card, and a way to add them', () => {
     const c = travel({ today, trip: CRUISE }).trip.cruise
     expect(c?.order.at(-1)).toBe('addCards')
