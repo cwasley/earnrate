@@ -271,6 +271,8 @@ nonisolated struct NudgeWatchRows: Decodable {
     // The Lock Screen pick's end the Watch was last sent (`watchLive`), so a
     // pick that stops showing reaches the Watch even when Here didn't change.
     @ObservationIgnored private var liveSent: Date?
+    // The places changed while locked: the Watch's prepared table goes at the unlock.
+    @ObservationIgnored private var preparedOwed = false
 
     // A store's circle. Around 100 m is what region monitoring resolves
     // reliably; the store's own door is usually well inside it.
@@ -338,6 +340,8 @@ nonisolated struct NudgeWatchRows: Decodable {
             }
         }
         NotificationCenter.default.addObserver(forName: UIApplication.protectedDataDidBecomeAvailableNotification, object: nil, queue: .main) { _ in
+            // Now, before the Watch's own unlock work (WatchSender, observing after this) asks for a table.
+            MainActor.assumeIsolated { StoreNudges.shared.unlocked() }
             Task { @MainActor in await StoreNudges.shared.prepareTableIfWanted() }
         }
         registerCategory()
@@ -635,11 +639,25 @@ nonisolated struct NudgeWatchRows: Decodable {
     }
 
     // The Watch's prepared Here is for the places as they were watched.
+    // While locked it can't be made again, so it stays for the places that
+    // didn't change: `WatchPrepared.shown` checks Here's place against the
+    // table, so a place changed or added since shows no Here and waits for
+    // the unlock, which drops the table then (`unlocked`).
     @discardableResult
     private func dropPrepared(since watched: [WatchPrepared.Watched]) -> Bool {
         guard !WatchPrepared.samePlaces(watched, watchPlaces()) else { return false }
-        WatchHereTable.shared.invalidate()
+        if UIApplication.shared.isProtectedDataAvailable {
+            WatchHereTable.shared.invalidate()
+        } else {
+            preparedOwed = true
+        }
         return true
+    }
+
+    private func unlocked() {
+        guard preparedOwed else { return }
+        preparedOwed = false
+        WatchHereTable.shared.invalidate()
     }
 
     // MARK: Looking near the phone (automatic)
@@ -960,6 +978,7 @@ nonisolated struct NudgeWatchRows: Decodable {
         targets = NudgeTargets.read(state.targets)
         mutedNearby = state.mutedNearby ?? []
         looked = state.looked
+        WatchHereTable.shared.invalidate()
     }
 
     // The monitor's circles: one for each place that isn't muted, while on.
