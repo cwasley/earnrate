@@ -1,0 +1,139 @@
+import { readFile } from 'node:fs/promises'
+import path from 'node:path'
+import { describe, expect, test } from 'vitest'
+import { SCREENS } from '../scripts/ios-sim.ts'
+import { ROOT } from './helpers.ts'
+
+const APP = path.join(ROOT, 'ios/earnrate/earnrate')
+const source = (file: string) => readFile(path.join(APP, file), 'utf8')
+
+// A declaration's body, from its head to its closing brace.
+const body = (text: string, head: string) => {
+  const start = text.indexOf(head)
+  if (start < 0) throw new Error(`${head} not found`)
+  let depth = 0
+  for (let i = text.indexOf('{', start); i < text.length; i++) {
+    if (text[i] === '{') depth++
+    else if (text[i] === '}' && --depth === 0) return text.slice(start, i + 1)
+  }
+  throw new Error(`${head} has no end`)
+}
+
+describe('Watch purchases on the phone', () => {
+  test('shows only with Watch booking and the Watch store on', async () => {
+    const booking = await source('WatchBooking.swift')
+    expect(booking).toContain(
+      'static var shown: Bool { enabled && WatchArrival.offered }',
+    )
+    const settings = await source('WalletSettingsSheet.swift')
+    expect(settings).toMatch(
+      /if WatchBooking\.shown \{\s*Section \{\s*NavigationLink\(value: Page\.watchPurchases\)/,
+    )
+    const view = await source('WatchPurchasesView.swift')
+    for (const head of [
+      'func watchReview(',
+      'func confirmWatch(',
+      'func discardWatch(',
+    ])
+      expect(body(view, head)).toContain('guard WatchBooking.shown')
+  })
+
+  test('Disconnect ends the pairing through the Watch link', async () => {
+    const view = await source('WatchPurchasesView.swift')
+    expect(view).toContain('if !fixture { WatchSender.shared.disconnect() }')
+    const sender = await source('WatchSender.swift')
+    expect(body(sender, 'func disconnect(')).toContain(
+      'AppModel.shared.retireWatch(pairing)',
+    )
+  })
+
+  test('a retired pairing keeps each unfinished purchase’s route before its tokens go', async () => {
+    const retire = body(await source('WatchBooking.swift'), 'func retire(')
+    expect(retire.indexOf('Self.hold(entry')).toBeGreaterThan(0)
+    expect(retire.indexOf('Self.hold(entry')).toBeLessThan(
+      retire.indexOf('kept.tokens.removeAll'),
+    )
+  })
+
+  test('a purchase held for review is counted without an estimate', async () => {
+    const booking = await source('WatchBooking.swift')
+    const count = body(booking, 'func count(')
+    expect(count).toContain('log().bookWatch(id, engine: engine)')
+    expect(count).toContain('Self.route(for: entry')
+    expect(count).not.toContain('kept.pending.first')
+    expect(count).toContain('try? inbox.release(event)')
+    // An estimate the engine won't settle falls back to counting it.
+    const confirm = body(
+      await source('WatchPurchasesView.swift'),
+      'func confirmWatch(',
+    )
+    expect(confirm).toMatch(
+      /catch WatchBooking\.NotBooked\.review \{\s*_ = try await booking\.count\(/,
+    )
+    expect(confirm).toContain('WatchSender.shared.sendOwed()')
+  })
+
+  test('every settled Watch row moves its inbox entry on, and the Watch hears', async () => {
+    const app = await source('AppModel.swift')
+    expect(app).toMatch(
+      /ApplePayLog\.shared\.publish\(saved\)\s*(\/\/[^\n]*\s*)?if WatchBooking\.enabled, let inbox = WatchInbox\.shared\(\), WatchBooking\.follow\(saved, inbox: inbox\) \{\s*WatchSender\.shared\.sendOwed\(\)/,
+    )
+    const followed = body(
+      await source('WatchBooking.swift'),
+      'static func followed(',
+    )
+    expect(followed).toContain(
+      'return row.active && !row.needsTap ? .recorded : .review',
+    )
+    expect(followed).toContain(
+      'return [.undone, .notMine, .failed].contains(row.state) ? .canceled : nil',
+    )
+  })
+
+  test('pending estimates and kept routes expire with the inbox’s 30 days', async () => {
+    const booking = await source('WatchBooking.swift')
+    const tidy = body(booking, 'func tidy(')
+    expect(tidy).toContain('let window = WatchInbox.kept * 1000')
+    expect(tidy).toContain('return entry.retired == true ||')
+    expect(body(booking, 'func book(')).toContain('self.tidy(inbox: inbox')
+    expect(body(booking, 'func reset(')).toContain('kept.held = []')
+  })
+
+  test('the review checks run only in Debug builds', async () => {
+    const checks = await source('WatchReviewChecks.swift')
+    expect(checks.trim()).toMatch(/^#if DEBUG\b[\s\S]+#endif$/)
+    expect(await source('AppModel.swift')).toMatch(
+      /"EarnrateWatchReviewChecks"\) \{\s*do \{\s*try await WatchReviewChecks\.run\(engine\)/,
+    )
+    const view = await source('WatchPurchasesView.swift')
+    const fixtures = view.slice(view.indexOf('enum WatchReviewFixtures'))
+    expect(view.slice(0, view.indexOf('enum WatchReviewFixtures'))).toMatch(
+      /#if DEBUG\s*\/\/[^\n]*\n(\/\/[^\n]*\n)*$/,
+    )
+    expect(fixtures.trim()).toMatch(/#endif$/)
+  })
+
+  test('the smoke run opens the review with Watch booking on', () => {
+    for (const open of [
+      'settings:watch-purchases',
+      'settings:watch-purchases-end',
+    ]) {
+      const screen = SCREENS.find((s) => s.open === open)
+      expect(screen?.args).toEqual(['-EarnrateWatchBooking', 'YES'])
+    }
+  })
+
+  test('the reasons are plain words, never a code or a minus sign', async () => {
+    const reasons = body(
+      await source('WatchPurchasesView.swift'),
+      'static func reason(',
+    )
+    const shown = [...reasons.matchAll(/: "([^"]+)"/g)].map((m) => m[1] ?? '')
+    expect(shown.length).toBeGreaterThan(10)
+    for (const line of shown) {
+      expect(line).toMatch(/^[A-Z]/)
+      expect(line).not.toMatch(/[-_]/)
+      expect(line.length).toBeLessThanOrEqual(36)
+    }
+  })
+})
