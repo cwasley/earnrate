@@ -3627,6 +3627,7 @@ struct BillRequest: Equatable {
         }
         guard let tables = try? JSONSerialization.data(withJSONObject: compact) else { return false }
         sender.send(tables, catalog: prepared.catalog, generation: generation)
+        if shown.stale { sender.owe() }
         return true
     }
 

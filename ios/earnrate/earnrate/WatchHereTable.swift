@@ -71,17 +71,24 @@ nonisolated struct WatchPrepared {
     // What the Watch is sent for Here now: that place's table with Here's
     // time moved to the stop's, while the place is watched as it was when
     // the table was made; otherwise, or with no Here, the table with no
-    // Here. The tokens go only on rows that still pick their card.
-    func shown(_ here: Here?) -> (compact: [String: Any], route: [String: Any]?, tokens: [String: Token]) {
+    // Here. The tokens go only on rows that still pick their card. `stale`:
+    // a Here the table wasn't made for, which the unlock still owes.
+    func shown(_ here: Here?) -> (compact: [String: Any], route: [String: Any]?, tokens: [String: Token], stale: Bool) {
         var compact = base
         var route: [String: Any]?
-        if let here, let place = places[here.place], place.query == here.query, place.kind == here.kind,
-           place.exact == here.exact, var table = place.compact, var row = table["here"] as? [String: Any] {
-            // WATCH_HERE_MS after the stop, as the engine's `hereRow` has it.
-            row["expires"] = NSNumber(value: Self.ms(here.seen) + Int64(WatchArrival.lasts * 1000))
-            table["here"] = row
-            compact = table
-            route = place.route
+        var stale = false
+        if let here {
+            if let place = places[here.place], place.query == here.query, place.kind == here.kind, place.exact == here.exact {
+                if var table = place.compact, var row = table["here"] as? [String: Any] {
+                    // WATCH_HERE_MS after the stop, as the engine's `hereRow` has it.
+                    row["expires"] = NSNumber(value: Self.ms(here.seen) + Int64(WatchArrival.lasts * 1000))
+                    table["here"] = row
+                    compact = table
+                    route = place.route
+                }
+            } else {
+                stale = true
+            }
         }
         var cards: [String: String] = [:]
         for list in ["everyday", "kinds"] {
@@ -89,7 +96,7 @@ nonisolated struct WatchPrepared {
                 if let id = row["id"] as? String, let card = row["cardId"] as? String { cards[id] = card }
             }
         }
-        return (compact, route, tokens.filter { cards[$0.key] == $0.value.cardId })
+        return (compact, route, tokens.filter { cards[$0.key] == $0.value.cardId }, stale)
     }
 
     typealias Watched = (id: String, query: String, kind: String?, exact: Bool)
