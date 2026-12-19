@@ -449,5 +449,10 @@ describe('the notification’s actions', () => {
     )
     const sheet = source('earnrate/AnswerOptions.swift')
     expect(sheet).toContain('let date = purchaseDate ?? paid ?? .now')
+    // A day that isn't today shows beside the store.
+    expect(body(sheet, 'private var storeLine: String')).toMatch(
+      /guard let paid, !Calendar\.current\.isDateInToday\(paid\) else \{ return store \}\s*return "\\\(store\) · \\\(paid\.formatted\(\.dateTime\.month\(\.abbreviated\)\.day\(\)\)\)"/,
+    )
+    expect(sheet).toContain('Text(storeLine)')
   })
 })

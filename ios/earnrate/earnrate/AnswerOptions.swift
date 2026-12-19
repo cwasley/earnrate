@@ -230,7 +230,7 @@ struct RecordSheet: View {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(target.name)
                                 .font(.body.weight(.semibold))
-                            Text(store)
+                            Text(storeLine)
                                 .font(.subheadline)
                                 .foregroundStyle(Color.inkSecondary)
                         }
@@ -336,6 +336,13 @@ struct RecordSheet: View {
                 focused = true
             }
         }
+    }
+
+    // The day it's recorded for, beside the store, when that isn't today:
+    // what it counts toward then (`short`) is worked out for that day.
+    private var storeLine: String {
+        guard let paid, !Calendar.current.isDateInToday(paid) else { return store }
+        return "\(store) · \(paid.formatted(.dateTime.month(.abbreviated).day()))"
     }
 
     private func record() async {
