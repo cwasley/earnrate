@@ -106,14 +106,15 @@ nonisolated struct WatchScreen: Equatable {
         case answer(String)
         case explain(String)
         case bonuses
-        // Amount entry for a row, bound to the token it showed.
-        case record(String, token: String)
+        // Amount entry for a row, bound to the token it showed; `delivery`,
+        // the nudge whose I used it opened it.
+        case record(String, token: String, delivery: String? = nil)
         case purchases
         case purchase(Shown)
 
         var key: String {
             switch self {
-            case .answer(let key), .explain(let key), .record(let key, _): key
+            case .answer(let key), .explain(let key), .record(let key, _, _): key
             case .bonuses: "bonuses"
             case .purchases: "purchases"
             case .purchase(let shown): "purchase|" + shown.event
@@ -187,7 +188,7 @@ nonisolated struct WatchScreen: Equatable {
     func shows(_ route: Route) -> Bool {
         switch route {
         case .bonuses, .purchases, .purchase: return message == nil
-        case .record(let key, let token): return row(key)?.record?.token == token
+        case .record(let key, let token, _): return row(key)?.record?.token == token
         case .answer, .explain: break
         }
         guard let row = row(route.key) else { return false }

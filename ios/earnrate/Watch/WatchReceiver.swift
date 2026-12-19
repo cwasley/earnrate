@@ -22,6 +22,10 @@ import WidgetKit
     private(set) var nearby = true
     // The purchases entered here, as the outbox has them.
     private(set) var purchases: [PurchaseOutbox.Entry] = []
+    // A nudge's I used it tapped here, until the screen takes it.
+    var used: NudgeUse.Asked?
+    // I used it handed to the phone before the session was up.
+    @ObservationIgnored private var handing: [String] = []
     @ObservationIgnored private let store = SnapshotStore.shared { WatchReceiver.wake(at: $0) }
     @ObservationIgnored private let pairing = WatchPairing.shared()
     @ObservationIgnored private let outbox = PurchaseOutbox.shared()
@@ -73,6 +77,23 @@ import WidgetKit
         _ = try? outbox?.cancel(event)
         flush()
         reload()
+    }
+
+    // A nudge's I used it this Watch can't open an amount for: the phone
+    // keeps it in Watch purchases. Queued by WCSession, which keeps it
+    // through a relaunch, once the session is up.
+    func handOff(_ delivery: String) {
+        guard let session, session.activationState == .activated else {
+            if !handing.contains(delivery) { handing.append(delivery) }
+            return
+        }
+        if let message = WatchNudgeUsed(delivery: delivery).userInfo { session.transferUserInfo(message) }
+    }
+
+    private func handOver() {
+        let waiting = handing
+        handing = []
+        for delivery in waiting { handOff(delivery) }
     }
 
     // The pairing a purchase entered now goes with.
@@ -228,6 +249,7 @@ import WidgetKit
             await MainActor.run {
                 self.reach()
                 self.show()
+                self.handOver()
                 let waiting = self.askOnActivation
                 self.askOnActivation = nil
                 if let waiting, waiting == self.pairing?.current {

@@ -53,7 +53,7 @@ nonisolated struct WatchPurchase: Codable, Equatable {
     // the row showed: paid today in this zone. An estimate's cents are the
     // row's ticket. Nil when it couldn't be sent as is.
     static func entered(
-        pairing: String, token: String, generation: Int, cardId: String, event: String,
+        pairing: String, token: String, generation: Int, cardId: String, event: String, delivery: String? = nil,
         cents: Int, amount: Amount, now: Date, zone: TimeZone
     ) -> WatchPurchase? {
         var calendar = Calendar(identifier: .gregorian)
@@ -61,7 +61,7 @@ nonisolated struct WatchPurchase: Codable, Equatable {
         let parts = calendar.dateComponents([.year, .month, .day], from: now)
         guard let year = parts.year, let month = parts.month, let day = parts.day else { return nil }
         let purchase = WatchPurchase(
-            format: format, pairing: pairing, generation: generation, event: event, delivery: nil, token: token,
+            format: format, pairing: pairing, generation: generation, event: event, delivery: delivery, token: token,
             cardId: cardId, instant: Int64((now.timeIntervalSince1970 * 1000).rounded(.down)),
             day: String(format: "%04d-%02d-%02d", year, month, day), zone: zone.identifier, cents: cents, amount: amount
         )
