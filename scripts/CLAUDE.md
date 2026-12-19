@@ -24,6 +24,15 @@
 
 A data release (any change under `data/`) also needs the site, the hosted server and the pass signer redeployed: see `data/CLAUDE.md`.
 
+### iPhone archives (`scripts/ios-archive.ts`, `tests/ios-archive.test.ts`)
+
+Separate builds (Collin, 2026-12-19): previews (`PreviewFeatures`, `ios/CLAUDE.md`) are compiled in or out, so each version can have a preview build for TestFlight and an App Store build, each with its own build number.
+
+- `yarn ios:archive --out <dir>` makes the App Store archive (previews off); `yarn ios:archive --out <dir> --preview` makes a preview archive, passing `SWIFT_ACTIVE_COMPILATION_CONDITIONS='$(inherited) EARNRATE_PREVIEW'` on the command line so the app, widgets, Watch and Watch widgets all get it. Both run `yarn ios:engine` first, write `archive.log`, name the archive `earnrate-<version>-<build>[-preview].xcarchive`, check its binary is the kind asked for, and write `build.txt` saying which kind it is. Never put `EARNRATE_PREVIEW` in the project's Release configuration (the test fails on it).
+- `yarn ios:archive kind <archive>` says which kind an archive is: a preview binary carries `PreviewFeatures.label` ("Preview build for TestFlight", also the last line of a preview build's Settings).
+- `yarn ios:archive upload <archive>` exports and uploads to App Store Connect (`upload.log` beside the archive). A preview archive refuses without `--testflight-only`, and then uploads with `testFlightInternalTestingOnly`, which App Store Connect won't let anyone submit for App Review or external testing.
+- Before Submit for Review: the build chosen must be one archived without `--preview` (`yarn ios:archive kind` says App Store build, and its Settings has no Preview build line).
+
 ## Deploying
 
 - `yarn deploy [remote] [site] [pass]` (`scripts/deploy.ts`; no names means all three, always in that order) is how the hosted server, the site and the pass signer go out. It runs `yarn remote:deploy`, `yarn site:deploy` and `yarn pass:deploy`, which still work alone but check nothing: use one directly only when the preflight itself is what's broken. `monitor/` isn't part of it (`yarn monitor:deploy`).
