@@ -200,7 +200,25 @@ describe('the trip controls', () => {
     )
     const row = declaration(views, 'private struct StoreRow')
     expect(row).toContain(
-      '.map { !(nudges.delivery == .lockScreen && $0.unchecked) } ?? false',
+      'let watched = WatchedPlace.added(spot.flatMap { nudges.watched(query: row.query, kind: row.kind, near: $0) }, lock: lock)',
+    )
+    expect(row).toContain(
+      'let offered = watched || !lock || WatchedPlace.lockable(exact: row.exact, kind: row.kind)',
+    )
+    expect(row).toContain('guard let spot, !watched, offered else { return }')
+    expect(row).toMatch(/\.buttonStyle\(\.plain\)\s*\.disabled\(!offered\)/)
+  })
+
+  test('Settings keeps Add stores at the limit while a pick waits to be added again, and says what a trip sends', async () => {
+    const section = declaration(
+      await swift('NudgeViews.swift'),
+      'struct StoreNudgesSection',
+    )
+    expect(section).toMatch(
+      /if nudges\.picked\.count >= text\.max \{\s*Text\(text\.full\)[^}]*\}\s*(?:\/\/[^\n]*\n\s*)*if nudges\.picked\.count < text\.max \|\| \(lock && nudges\.picked\.contains\(where: \\\.unchecked\)\) \{\s*NavigationLink \{\s*AddStoresView\(text: text\)/,
+    )
+    expect(section).toContain(
+      'more: lock ? (auto ? ShoppingCopy.autoMaps : ShoppingCopy.pickedMaps) : (auto ? text.autoFooter : text.footer)',
     )
   })
 
@@ -418,6 +436,19 @@ moved("recheck same", place(exact: true), exact: true)
 moved("recheck no answer", place(exact: nil), exact: nil)
 moved("recheck muted", place(exact: nil, muted: true), exact: true)
 moved("recheck automatic", place(exact: nil, auto: true), exact: true)
+func shown(_ label: String, _ place: WatchedPlace?) {
+    print("\\(label) \\(WatchedPlace.added(place, lock: false)) \\(WatchedPlace.added(place, lock: true))")
+}
+func kindOnly() -> WatchedPlace {
+    WatchedPlace(id: "k", name: "Gas station", query: "Gas station", kind: "gas", latitude: 0, longitude: 0, muted: false, exact: false)
+}
+shown("added exact", place(exact: true))
+shown("added part", place(exact: false))
+shown("added unchecked", place(exact: nil))
+shown("added muted exact", place(exact: true, muted: true))
+shown("added kind only", kindOnly())
+shown("added none", nil)
+print("lockable \\(WatchedPlace.lockable(exact: true, kind: nil)) \\(WatchedPlace.lockable(exact: false, kind: nil)) \\(WatchedPlace.lockable(exact: nil, kind: nil)) \\(WatchedPlace.lockable(exact: true, kind: "gas"))")
 say("automatic", panel(picked: false, watchable: false))
 say("unasked", panel(access: .unasked, activitiesOff: true))
 say("while using", panel(access: .whileUsing))
@@ -534,6 +565,16 @@ describe.skipIf(!swiftc)('what the trip controls show', () => {
       'a Target Downtown 1.0,2.0 true true false',
     )
     expect(said('recheck automatic')).toBe('nil')
+  })
+
+  test('with Lock Screen, the picker shows as added only a store it can show', () => {
+    expect(said('added exact')).toBe('true true')
+    expect(said('added part')).toBe('true false')
+    expect(said('added unchecked')).toBe('true false')
+    expect(said('added muted exact')).toBe('true true')
+    expect(said('added kind only')).toBe('true false')
+    expect(said('added none')).toBe('false false')
+    expect(said('lockable')).toBe('true false false false')
   })
 
   test('a start that failed stays on Lock Screen with Try again', () => {

@@ -67,6 +67,19 @@ nonisolated struct WatchedPlace: Codable, Identifiable, Hashable {
     // Picked before names were checked; adding it again checks its name.
     var unchecked: Bool { picked && !muted && exact == nil }
 
+    // A store as Apple Maps names it now can be a Lock Screen pick: its
+    // own name, not a part of it or only its kind.
+    static func lockable(exact: Bool?, kind: String?) -> Bool {
+        exact == true && kind == nil
+    }
+
+    // Whether the store picker shows a watched place as added: with Lock
+    // Screen, only one that can be its pick, so the rest can be added again.
+    static func added(_ place: WatchedPlace?, lock: Bool) -> Bool {
+        guard let place else { return false }
+        return !lock || lockable(exact: place.exact, kind: place.kind)
+    }
+
     // A later look can keep a place's id for a department of the store, so
     // a pick decided for it is sent only while it's still named exactly.
     static func pickable(_ id: String, in places: [WatchedPlace]) -> Bool {

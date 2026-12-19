@@ -304,7 +304,10 @@ struct StoreNudgesSection: View {
                     Text(text.full)
                         .font(.subheadline)
                         .foregroundStyle(Color.inkSecondary)
-                } else {
+                }
+                // At the limit too while a store picked before names were
+                // checked waits to be added again for the Lock Screen.
+                if nudges.picked.count < text.max || (lock && nudges.picked.contains(where: \.unchecked)) {
                     NavigationLink {
                         AddStoresView(text: text)
                     } label: {
@@ -319,7 +322,10 @@ struct StoreNudgesSection: View {
             } header: {
                 Text(text.picked).foregroundStyle(Color.inkSecondary)
             } footer: {
-                SettingFooter(privacy: text.privacy, more: auto ? text.autoFooter : text.footer)
+                SettingFooter(
+                    privacy: text.privacy,
+                    more: lock ? (auto ? ShoppingCopy.autoMaps : ShoppingCopy.pickedMaps) : (auto ? text.autoFooter : text.footer)
+                )
             }
         }
     }
@@ -505,12 +511,14 @@ struct AddStoresView: View {
         var body: some View {
             let nudges = StoreNudges.shared
             let spot = Spot(row.title, place: row.place, in: found)
-            // With Lock Screen, a store picked before names were checked is
-            // offered again: adding it checks its name.
-            let watched = spot.flatMap { nudges.watched(query: row.query, kind: row.kind, near: $0) }
-                .map { !(nudges.delivery == .lockScreen && $0.unchecked) } ?? false
+            // With Lock Screen, a store it can't show is neither added nor
+            // offered; one picked before names were checked is offered again,
+            // and adding it checks its name and place.
+            let lock = nudges.delivery == .lockScreen
+            let watched = WatchedPlace.added(spot.flatMap { nudges.watched(query: row.query, kind: row.kind, near: $0) }, lock: lock)
+            let offered = watched || !lock || WatchedPlace.lockable(exact: row.exact, kind: row.kind)
             Button {
-                guard let spot, !watched else { return }
+                guard let spot, !watched, offered else { return }
                 full = !nudges.add(spot, query: row.query, kind: row.kind, exact: row.exact, max: text.max)
             } label: {
                 HStack(spacing: 12) {
@@ -531,13 +539,14 @@ struct AddStoresView: View {
                     } else {
                         Image(systemName: "plus.circle")
                             .font(.title2)
-                            .foregroundStyle(.tint)
+                            .foregroundStyle(offered ? AnyShapeStyle(.tint) : AnyShapeStyle(Color.inkSecondary))
                             .accessibilityHidden(true)
                     }
                 }
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .disabled(!offered)
             .accessibilityValue(watched ? text.near.added : "")
             .sensoryFeedback(.success, trigger: watched) { _, now in now }
         }
