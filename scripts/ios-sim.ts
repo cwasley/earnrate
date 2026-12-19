@@ -95,6 +95,18 @@ function tripArgs(country: string, from: number, to: number): string[] {
   return ['-EarnrateTrip', `${country}:${day(from)}:${day(to)}:remind`]
 }
 
+// A cruise saved for one launch: its line (`-` for another), where it
+// sails from and its ports (`+` between them).
+function cruiseArgs(
+  country: string,
+  from: number,
+  to: number,
+  cruise: string,
+): string[] {
+  const [flag = '', trip = ''] = tripArgs(country, from, to)
+  return [flag, `${trip}:cruise=${cruise}`]
+}
+
 // A trip saved before this launch whose back day was yesterday, as
 // `TripStore` stores it (`savedTrip`, a launch argument as plist data), so
 // the launch forgets it the way a phone does the day after a trip.
@@ -335,6 +347,44 @@ export const SCREENS: Screen[] = [
   { name: 'trip-none', open: 'travel', wallet: 'empty', wait: 12 },
   { name: 'trip-none-us', open: 'travel:us', wallet: 'empty', wait: 12 },
   { name: 'trip-dates', open: 'travel:dates', wallet: 'trip', wait: 8 },
+  ...(
+    [
+      ['trip-cruise', 'travel'],
+      ['trip-cruise-onboard', 'travel:cruise#onboard'],
+      ['trip-cruise-port', 'travel:cruise#port'],
+      ['trip-cruise-excursions', 'travel:cruise#excursions'],
+      ['trip-cruise-book', 'travel:cruise#book'],
+      ['trip-cruise-dates', 'travel:dates'],
+      ['trip-cruise-line', 'travel:dates-line'],
+    ] as const
+  ).map(([name, open]) => ({
+    name,
+    open,
+    wallet: 'trip' as const,
+    wait: 8,
+    args: cruiseArgs('BS', 10, 17, 'royal-caribbean/US/BS+MX'),
+  })),
+  {
+    name: 'trip-cruise-alaska',
+    open: 'travel:cruise#port',
+    wallet: 'trip',
+    wait: 8,
+    args: cruiseArgs('CA', 10, 17, 'royal-caribbean/US/US+CA'),
+  },
+  {
+    name: 'trip-cruise-there',
+    open: 'travel',
+    wallet: 'trip',
+    wait: 8,
+    args: cruiseArgs('IT', -2, 5, 'msc-cruises/IT/ES+FR'),
+  },
+  {
+    name: 'trip-cruise-none',
+    open: 'travel',
+    wallet: 'empty',
+    wait: 12,
+    args: cruiseArgs('BS', 10, 17, '-/US/BS+MX'),
+  },
   {
     name: 'trip-dates-filled',
     open: 'travel:dates',
