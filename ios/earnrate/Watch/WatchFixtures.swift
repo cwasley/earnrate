@@ -79,6 +79,12 @@ nonisolated enum WatchFixtures {
         argument("-EarnrateWatchFace", arguments).flatMap(Screen.init(rawValue:)).map { face($0, now: now) }
     }
 
+    // `-EarnrateWatchPrivate YES`: the fixture screen or face as a locked
+    // Watch draws it.
+    static func launchPrivate(_ arguments: [String] = ProcessInfo.processInfo.arguments) -> Bool {
+        argument("-EarnrateWatchPrivate", arguments) == "YES"
+    }
+
     static func face(_ screen: Screen, now: Date) -> WatchFace {
         WatchFace(snapshot(screen, now: now), now: now, zone: TimeZone(identifier: zone)!)
     }

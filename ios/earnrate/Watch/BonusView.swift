@@ -30,6 +30,7 @@ struct BonusView: View {
 
 struct BonusPanel: View {
     let bonus: WatchScreen.Bonus
+    @Environment(\.redactionReasons) private var redaction
     @ScaledMetric(relativeTo: .title3) private var size: CGFloat = 112
     @ScaledMetric(relativeTo: .headline) private var swatch: CGFloat = 12
 
@@ -41,7 +42,8 @@ struct BonusPanel: View {
                         Circle()
                             .stroke(WatchStyle.accent.opacity(0.25), lineWidth: 8)
                         Circle()
-                            .trim(from: 0, to: min(max(fraction, 0), 1))
+                            // Progress tells which bonus it is: none drawn while private.
+                            .trim(from: 0, to: redaction.contains(.privacy) ? 0 : min(max(fraction, 0), 1))
                             .stroke(WatchStyle.accent, style: StrokeStyle(lineWidth: 8, lineCap: .round))
                             .rotationEffect(.degrees(-90))
                         figure

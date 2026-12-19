@@ -26,23 +26,26 @@ extension Color {
 
 // The card's plain swatch beside its name: earnrate's drawing of a card in
 // the card's color with its chip, never the issuer's art. Nothing when the
-// phone sent no color.
+// phone sent no color; a plain gray card while private, since the color
+// tells which card it is.
 struct CardSwatch: View {
     let color: String?
     var height: CGFloat = 11
+    @Environment(\.redactionReasons) private var redaction
 
     var body: some View {
         if let color {
             let width = height * 86 / 54
+            let hidden = redaction.contains(.privacy)
             RoundedRectangle(cornerRadius: height * 0.16)
-                .fill(Color(watchHex: color))
+                .fill(hidden ? Color.gray.opacity(0.4) : Color(watchHex: color))
                 .overlay {
                     RoundedRectangle(cornerRadius: height * 0.16)
                         .strokeBorder(.white.opacity(0.22), lineWidth: 0.5)
                 }
                 .overlay(alignment: .leading) {
                     RoundedRectangle(cornerRadius: height * 0.06)
-                        .fill(WatchStyle.chip)
+                        .fill(hidden ? Color.clear : WatchStyle.chip)
                         .frame(width: width * 0.16, height: height * 0.2)
                         .padding(.leading, width * 0.12)
                 }
@@ -61,6 +64,7 @@ struct EverydayRectangle: View {
     let face: WatchFace
     let row: String?
     let label: String?
+    @Environment(\.redactionReasons) private var redaction
 
     var body: some View {
         VStack(alignment: .leading, spacing: 1) {
@@ -98,11 +102,20 @@ struct EverydayRectangle: View {
         .lineLimit(1)
         .minimumScaleFactor(0.75)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Self.spoken(face, row: row, label: label, privately: redaction.contains(.privacy)))
     }
 
     static func marker(_ pick: WatchFace.Row) -> String? {
         WatchWords.conditions(pick.conditions.count).map { " · \($0)" }
+    }
+
+    // While private, a pick says only its purchase, as the list's rows do.
+    static func spoken(_ face: WatchFace, row: String?, label: String?, privately: Bool) -> String {
+        guard let pick = face.row(row) else { return "\(label ?? "earnrate"), \(message(face, chosen: row != nil))" }
+        if privately { return pick.label }
+        let conditions = WatchWords.conditions(pick.conditions.count).map { ", \($0)" } ?? ""
+        return "\(pick.label), \(pick.name), \(pick.rate)\(conditions)"
     }
 
     // A chosen purchase with no pick today says so; the face's own message
@@ -151,9 +164,14 @@ struct EverydaySymbol: View {
 // progress at all when none is tracked.
 struct BonusRing: View {
     let bonus: WatchFace.Bonus?
+    @Environment(\.redactionReasons) private var redaction
 
     var body: some View {
-        if let bonus, let fraction = bonus.fraction {
+        // While private, a tracked bonus draws as none does: its progress
+        // and amount tell which one it is.
+        if redaction.contains(.privacy) {
+            gift
+        } else if let bonus, let fraction = bonus.fraction {
             Gauge(value: min(max(fraction, 0), 1)) {
                 Text("Bonus")
             } currentValueLabel: {
@@ -188,15 +206,19 @@ struct BonusRing: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Self.spoken(bonus))
         } else {
-            ZStack {
-                AccessoryWidgetBackground()
-                Image(systemName: "gift")
-                    .font(.title3)
-                    .widgetAccentable()
-            }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Bonus")
+            gift
         }
+    }
+
+    private var gift: some View {
+        ZStack {
+            AccessoryWidgetBackground()
+            Image(systemName: "gift")
+                .font(.title3)
+                .widgetAccentable()
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Bonus")
     }
 
     static func percent(_ fraction: Double) -> String {
