@@ -26,6 +26,10 @@ import Foundation
     static let enabled = false
     #endif
 
+    // Watch purchases' review on the phone: with booking, and only where a
+    // Watch may be sent a store.
+    static var shown: Bool { enabled && WatchArrival.offered }
+
     let file: URL
     // Spending's one writer and its log: the app's own, or a check's.
     private let log: () -> ApplePayLog
@@ -47,6 +51,10 @@ import Foundation
         var state: [String: Any]?
         var tokens: [[String: Any]] = []
         var pending: [[String: Any]] = []
+        // The route each purchase held for review was sent with (`event`,
+        // `route`, `at` ms), so the person can still count it once its token
+        // is gone. Tidied with the inbox (`tidy`).
+        var held: [[String: Any]] = []
         // A replacing move or restore committed, not yet passed to watchSaved.
         var replaced = false
     }
@@ -216,6 +224,7 @@ import Foundation
     // estimate waits for the person, and anything else goes to review or is
     // refused. True when an outcome is owed to the Watch.
     func book(pairing: String, inbox: WatchInbox, engine: Engine, now: Date = .now) async -> Bool {
+        _ = try? await commit().access { _ in try self.tidy(inbox: inbox, now: now) }
         guard let waiting = try? inbox.entries().filter({
             $0.state == .pending && $0.pairing == pairing && $0.purchase != nil && $0.retired != true
         }) else { return false }
@@ -231,11 +240,13 @@ import Foundation
             } catch NotBooked.estimate {
                 owed = (try? inbox.resolve(entry.event, to: .review)) != nil || owed
             } catch NotBooked.review(let reason) {
+                await keepRoute(entry, now: now)
                 owed = (try? inbox.resolve(entry.event, to: .review, reason: reason)) != nil || owed
             } catch NotBooked.rejected {
                 owed = (try? inbox.resolve(entry.event, to: .rejected)) != nil || owed
             } catch let refusal as ApplePayLog.Refusal {
                 // Trying again wouldn't book it: the person decides.
+                await keepRoute(entry, now: now)
                 owed = (try? inbox.resolve(entry.event, to: .review, reason: Self.reason(refusal))) != nil || owed
             } catch {
                 // Locked, a failed read or write, or a booking file this app
@@ -376,12 +387,231 @@ import Foundation
         )
     }
 
+    // MARK: Review on the phone
+
+    // A Watch purchase waiting on the person, as Watch purchases lists it.
+    struct Review: Identifiable, Equatable {
+        enum Kind: Equatable {
+            case estimate // a typical amount, kept apart until confirmed
+            case held(String) // held back, and why (`WatchReview`, `WatchPhoneReview`)
+            case match // might be an Apple Pay tap: settled in the purchase log
+            case expired // waited past the inbox's 30 days: its details are gone
+        }
+
+        let event: String
+        let kind: Kind
+        let date: Date
+        var store: String?
+        var cardId: String?
+        var cents: Int?
+        // The Watch sent its typical estimate, not an amount paid.
+        var estimate = false
+        // Confirm can book it: there's a route for it, and it's not abroad
+        // or from before spending was cleared.
+        var countable = false
+
+        var id: String { event }
+    }
+
+    // What waits on the person, newest first: estimates, purchases held for
+    // review (a disconnected Watch's included) and possible matches with an
+    // Apple Pay tap, from `log`, Spending's rows. Takes the writer.
+    func review(inbox: WatchInbox, retired: [String], log: [PurchaseEntry], now: Date = .now) async throws -> [Review] {
+        try await commit().access { _ in
+            try self.tidy(inbox: inbox, now: now)
+            let kept = try self.read()
+            var rows: [String: PurchaseEntry] = [:]
+            for row in log { if let event = row.watch, rows[event] == nil { rows[event] = row } }
+            var queue: [Review] = []
+            for entry in try inbox.entries() {
+                let date = Date(timeIntervalSince1970: Double(entry.instant) / 1000)
+                if entry.state == .expired {
+                    queue.append(Review(event: entry.event, kind: .expired, date: date))
+                    continue
+                }
+                let retired = entry.retired == true || retired.contains(entry.pairing)
+                guard entry.state == .review || (entry.state == .pending && retired),
+                      let data = entry.purchase else { continue }
+                if let row = rows[entry.event] {
+                    guard row.needsTap else { continue }
+                    queue.append(Review(event: entry.event, kind: .match, date: date, store: row.store, cardId: row.cardId,
+                                        cents: Int((row.amount * 100).rounded())))
+                    continue
+                }
+                let purchase = try? WatchPurchase.decode(data)
+                let pending = kept.pending.first { $0["event"] as? String == entry.event }
+                let route = Self.route(for: entry, purchase: purchase, in: kept)
+                let kind: Review.Kind
+                if pending != nil, entry.review == nil, !retired {
+                    kind = .estimate
+                } else {
+                    kind = .held(entry.review ?? (retired ? "retired" : "stale"))
+                }
+                let cents = (pending?["cents"] as? NSNumber)?.intValue ?? purchase?.cents
+                queue.append(Review(
+                    event: entry.event, kind: kind, date: date, store: route?["query"] as? String,
+                    cardId: route?["cardId"] as? String ?? purchase?.cardId, cents: cents,
+                    estimate: purchase?.amount == .estimate,
+                    countable: route != nil && route?["abroad"] as? Bool != true && kind != .held("cleared") && cents != nil
+                ))
+            }
+            return queue.sorted { $0.date > $1.date }
+        }
+    }
+
+    // A purchase held for review, counted as the person confirms it on the
+    // phone, at its own amount or one they enter: booked from the route its
+    // row was sent with, as a purchase entered on the phone, on the day it
+    // was paid, in one transaction. Its estimate and kept route go once
+    // it's booked. Throws Spending's refusal, which leaves it for review.
+    func count(_ event: String, cents: Int, inbox: WatchInbox, engine: Engine) async throws -> WatchReceipt? {
+        guard cents > 0, let entry = try inbox.entries().first(where: { $0.event == event }),
+              entry.state == .review || entry.state == .pending, let data = entry.purchase,
+              let purchase = try? WatchPurchase.decode(data), try inbox.claim(event) else { throw SpendFailure.conflict }
+        let id = Self.entryID(pairing: entry.pairing, event: event)
+        let row: PurchaseEntry
+        do {
+            row = try await log().bookWatch(id, engine: engine) { _ in
+                guard let route = Self.route(for: entry, purchase: purchase, in: try self.read()),
+                      route["abroad"] as? Bool != true, route["cardId"] as? String == purchase.cardId
+                else { throw NotBooked.review("route") }
+                var request = route
+                request["amount"] = Double(cents) / 100
+                request["capturedDay"] = purchase.day
+                request["counter"] = true
+                return try Self.manual(request, id: id, event: event, instant: entry.instant)
+            }
+        } catch {
+            try? inbox.release(event)
+            throw error
+        }
+        return try await settled(event, to: Self.state(of: row), inbox: inbox)
+    }
+
+    // Discarded on the phone: canceled, so it never counts, and its Watch
+    // hears so. Not one with a row in Spending's log: that one's Undo is there.
+    func dismiss(_ event: String, inbox: WatchInbox) async throws -> WatchReceipt? {
+        guard try inbox.entries().contains(where: { $0.event == event && [.pending, .review, .expired].contains($0.state) }),
+              WatchBooking.logged(commit().files)?.contains(event) == false else { throw SpendFailure.conflict }
+        return try await settled(event, to: .canceled, inbox: inbox)
+    }
+
+    private func settled(_ event: String, to state: WatchReceipt.State, inbox: WatchInbox) async throws -> WatchReceipt? {
+        do {
+            try await commit().access { _ in
+                var kept = try self.read()
+                kept.pending.removeAll { $0["event"] as? String == event }
+                kept.held.removeAll { $0["event"] as? String == event }
+                try self.write(kept)
+            }
+            return try inbox.resolve(event, to: state)
+        } catch {
+            try? inbox.release(event)
+            throw error
+        }
+    }
+
+    // The route to book a held purchase on: its estimate's, the one kept for
+    // it, or its row's token while that lasts.
+    private static func route(for entry: WatchInbox.Entry, purchase: WatchPurchase?, in kept: Kept) -> [String: Any]? {
+        if let pending = kept.pending.first(where: { $0["event"] as? String == entry.event }),
+           let route = pending["route"] as? [String: Any] { return route }
+        if let held = kept.held.first(where: { $0["event"] as? String == entry.event }),
+           let route = held["route"] as? [String: Any] { return route }
+        guard let name = purchase?.token,
+              let token = kept.tokens.first(where: { $0["token"] as? String == name }) else { return nil }
+        return routeOf(token)
+    }
+
+    // A token without what makes it one: the route alone can't book from a Watch.
+    private static func routeOf(_ token: [String: Any]) -> [String: Any] {
+        token.filter { !["token", "pairing", "generation", "expires"].contains($0.key) }
+    }
+
+    // The route of a purchase going to review, kept while its token lasts.
+    private func keepRoute(_ entry: WatchInbox.Entry, now: Date) async {
+        _ = try? await commit().access { _ in
+            var kept = try self.read()
+            guard Self.hold(entry, in: &kept, now: now) else { return }
+            try self.write(kept)
+        }
+    }
+
+    @discardableResult
+    private static func hold(_ entry: WatchInbox.Entry, in kept: inout Kept, now: Date) -> Bool {
+        guard entry.state == .pending || entry.state == .review, let data = entry.purchase,
+              !kept.held.contains(where: { $0["event"] as? String == entry.event }),
+              let name = (try? WatchPurchase.decode(data))?.token,
+              let token = kept.tokens.first(where: { $0["token"] as? String == name }) else { return false }
+        kept.held.append(["event": entry.event, "route": routeOf(token),
+                          "at": NSNumber(value: Int64((now.timeIntervalSince1970 * 1000).rounded(.down)))])
+        return true
+    }
+
+    // Estimates and kept routes go with their purchase: once it's settled,
+    // or past the inbox's 30 days (`WatchInbox.kept`), when the inbox lets
+    // its details go, unless its Watch was disconnected first: that one
+    // waits for review. With the inbox unreadable, by age alone. The caller
+    // holds Spending's writer.
+    func tidy(inbox: WatchInbox, now: Date = .now) throws {
+        var kept = try read()
+        let entries = try? inbox.entries()
+        let window = WatchInbox.kept * 1000
+        let ms = (now.timeIntervalSince1970 * 1000).rounded(.down)
+        func stays(_ event: String?, since: Double?) -> Bool {
+            let young = since.map { ms - $0 <= window } ?? false
+            guard let entries else { return young }
+            guard let entry = entries.first(where: { $0.event == event }) else { return young }
+            guard [.pending, .review].contains(entry.state), entry.purchase != nil else { return false }
+            return entry.retired == true || ms - Double(entry.received) <= window
+        }
+        let pending = kept.pending.filter {
+            stays($0["event"] as? String, since: Day.date($0["day"] as? String).map { $0.timeIntervalSince1970 * 1000 })
+        }
+        let held = kept.held.filter { stays($0["event"] as? String, since: ($0["at"] as? NSNumber)?.doubleValue) }
+        guard pending.count != kept.pending.count || held.count != kept.held.count else { return }
+        kept.pending = pending
+        kept.held = held
+        try write(kept)
+    }
+
+    // Spending's log after a commit: each Watch purchase with a row there
+    // moves on to what the row says, however it was settled (booked,
+    // matched with an Apple Pay tap, undone). Runs inside the writer, so it
+    // touches only the inbox. True when an outcome is owed to a Watch.
+    static func follow(_ saved: ApplePayLog.Saved, inbox: WatchInbox) -> Bool {
+        guard let entries = try? inbox.entries() else { return false }
+        var owed = false
+        for row in saved.entries {
+            guard let event = row.watch, let entry = entries.first(where: { $0.event == event }),
+                  let next = followed(row, from: entry.state), next != entry.state else { continue }
+            owed = (try? inbox.resolve(event, to: next, reason: entry.review)) != nil || owed
+        }
+        return owed
+    }
+
+    static func followed(_ row: PurchaseEntry, from state: WatchReceipt.State) -> WatchReceipt.State? {
+        switch state {
+        case .pending, .review:
+            if [.undone, .notMine, .failed].contains(row.state) { return .canceled }
+            return row.active && !row.needsTap ? .recorded : .review
+        case .recorded:
+            return [.undone, .notMine, .failed].contains(row.state) ? .canceled : nil
+        case .rejected, .canceled, .expired:
+            return nil
+        }
+    }
+
     // MARK: Reset
 
-    // The pairing ended: its tokens go. Its purchases stay in the inbox. The
-    // caller holds Spending's writer.
-    func retire(_ pairing: String) throws {
+    // The pairing ended: its tokens go. Its purchases stay in the inbox for
+    // review, each with the route its token held. The caller holds
+    // Spending's writer.
+    func retire(_ pairing: String, inbox: WatchInbox?, now: Date = .now) throws {
         var kept = try read()
+        for entry in (try? inbox?.entries()) ?? [] where entry.pairing == pairing {
+            Self.hold(entry, in: &kept, now: now)
+        }
         kept.tokens.removeAll { $0["pairing"] as? String == pairing }
         try write(kept)
         WatchHereTable.shared.invalidate()
@@ -395,6 +625,7 @@ import Foundation
         var kept = try read()
         kept.tokens = []
         kept.pending = []
+        kept.held = []
         try write(kept)
         WatchHereTable.shared.invalidate()
     }
@@ -426,12 +657,13 @@ import Foundation
         guard format == Self.format, let tokens = saved["tokens"] as? [[String: Any]],
               let pending = saved["pending"] as? [[String: Any]] else { throw Problem.unreadable }
         return Kept(state: saved["state"] as? [String: Any], tokens: tokens, pending: pending,
-                    replaced: saved["replaced"] as? Bool == true)
+                    held: saved["held"] as? [[String: Any]] ?? [], replaced: saved["replaced"] as? Bool == true)
     }
 
     private func write(_ kept: Kept) throws {
         var saved: [String: Any] = ["format": Self.format, "tokens": kept.tokens, "pending": kept.pending]
         if let state = kept.state { saved["state"] = state }
+        if !kept.held.isEmpty { saved["held"] = kept.held }
         if kept.replaced { saved["replaced"] = true }
         let data = try JSONSerialization.data(withJSONObject: saved, options: [.sortedKeys])
         try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)

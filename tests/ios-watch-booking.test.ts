@@ -385,7 +385,9 @@ describe('the phone books Watch purchases through Spending’s one writer', () =
     )
     expect(
       body(await source('earnrate/AppModel.swift'), 'func retireWatch('),
-    ).toContain('WatchBooking.shared.retire(pairing)')
+    ).toContain(
+      'WatchBooking.shared.retire(pairing, inbox: WatchInbox.shared())',
+    )
     const receiver = await source('Watch/WatchReceiver.swift')
     expect(body(receiver, 'nonisolated private func save(')).toMatch(
       /if received == \.cleared, let ended \{\s*_ = try\? outbox\?\.retire\(ended\)/,

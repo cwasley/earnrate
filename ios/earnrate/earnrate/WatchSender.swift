@@ -60,6 +60,12 @@ final class WatchSender: NSObject, WCSessionDelegate {
         load()?.link.pairing
     }
 
+    // The pairings Disconnect or a new Show picks ended on the active
+    // Watch, whose purchases wait for review.
+    func retired() -> [String] {
+        load()?.link.retired ?? []
+    }
+
     // Owed until the phone can read the wallet.
     func owe() {
         owed = true
