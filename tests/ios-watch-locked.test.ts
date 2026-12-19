@@ -87,9 +87,10 @@ _ = held.issue(route, pairing: "q", generation: 6, expires: ms, now: seen, name:
 held.putBack(taken)
 print("back|\\(held.tokens.map { $0["token"] as! String }.joined(separator: ","))")
 
-print("use|\\(table.use(prepared))|\\(table.current(basis: "b") != nil)|\\(table.current(basis: "other") == nil)")
+print("use|\\(table.use(prepared))|\\(table.current(basis: "b", link: 1, pairing: "p") != nil)|\\(table.current(basis: "other", link: 1, pairing: "p") == nil)")
+print("link|\\(table.current(basis: "b", link: 2, pairing: "p") == nil)|\\(table.current(basis: "b", link: 1, pairing: "q") == nil)|\\(table.current(basis: "b", link: 1, pairing: nil) == nil)")
 table.invalidate()
-print("invalidated|\\(table.current(basis: "b") == nil)|\\(table.use(prepared))")
+print("invalidated|\\(table.current(basis: "b", link: 1, pairing: "p") == nil)|\\(table.use(prepared))")
 `
 
 describe.skipIf(!swiftc)(
@@ -184,7 +185,11 @@ describe.skipIf(!swiftc)(
 
     test('a table is refused after a change and for another day, zone, country or card data', () => {
       expect(lines[11]).toBe('use|true|true|true')
-      expect(lines[12]).toBe('invalidated|true|false')
+      expect(lines[13]).toBe('invalidated|true|false')
+    })
+
+    test('a table is refused for another Watch link generation or pairing', () => {
+      expect(lines[12]).toBe('link|true|true|true')
     })
   },
 )
@@ -208,7 +213,13 @@ test('the app prepares while the wallet can be read and sends it only while lock
   expect(prepare).not.toMatch(/write\(|save\(|UserDefaults/)
   const locked = body(app, 'private func sendPrepared(')
   expect(locked).toMatch(
-    /guard WatchArrival\.offered, let prepared = table\.current\(basis: StoreNudges\.tableBasis\(\)\),\s*prepared\.link == generation, prepared\.pairing == sender\.pairing\(\)/,
+    /guard WatchArrival\.offered,\s*let prepared = table\.current\(basis: StoreNudges\.tableBasis\(\), link: generation, pairing: sender\.pairing\(\)\)/,
+  )
+  expect(prepare).toContain(
+    'table.current(basis: basis, link: link, pairing: sender.pairing()) == nil',
+  )
+  expect(body(app, 'func prepareWatchIfWanted(')).toMatch(
+    /let link = sender\.asked\(\),\s*WatchHereTable\.shared\.current\(basis: StoreNudges\.tableBasis\(\), link: link, pairing: sender\.pairing\(\)\) == nil/,
   )
   expect(locked).toContain('table.held.issue(')
   expect(locked).toContain('compact = WatchBooking.stamped(compact, tokens)')

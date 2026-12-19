@@ -3550,7 +3550,10 @@ struct BillRequest: Equatable {
         let nudges = StoreNudges.shared
         let basis = StoreNudges.tableBasis()
         let places = nudges.watchPlaces()
-        guard WatchArrival.offered, nudges.on, !places.isEmpty, table.current(basis: basis) == nil, !writesWaiting else { return }
+        let sender = WatchSender.shared
+        guard WatchArrival.offered, nudges.on, !places.isEmpty, !writesWaiting,
+              table.current(basis: basis, link: link, pairing: sender.pairing()) == nil
+        else { return }
         let started = table.generation
         let now = Date.now
         let fields: [String: Any] = [
@@ -3559,7 +3562,6 @@ struct BillRequest: Equatable {
             "abroad": AbroadMode.shared.on,
             "places": places.map { ["id": $0.id, "query": $0.query, "kind": orNull($0.kind), "exact": $0.exact] as [String: Any] },
         ]
-        let sender = WatchSender.shared
         guard let data = try? await raw("watchPrepared", fields, wallet: true, worker: isReady, sent: Sent(wallet: saved, spending: [:])),
               !Task.isCancelled, table.generation == started, basis == StoreNudges.tableBasis(),
               sender.unchanged(since: saved, read: { try wallet.read() }),
@@ -3593,8 +3595,10 @@ struct BillRequest: Equatable {
     // At unlock: picks dropped or out of date while the phone was locked
     // are worked out again, with the Watch's.
     func prepareWatchIfWanted() {
+        let sender = WatchSender.shared
         guard WatchArrival.offered, StoreNudges.shared.on, !StoreNudges.shared.watchPlaces().isEmpty,
-              WatchHereTable.shared.current(basis: StoreNudges.tableBasis()) == nil
+              let link = sender.asked(),
+              WatchHereTable.shared.current(basis: StoreNudges.tableBasis(), link: link, pairing: sender.pairing()) == nil
         else { return }
         updateWatch()
     }
@@ -3604,8 +3608,8 @@ struct BillRequest: Equatable {
     // Here's token waits in memory until the booking file can be written.
     private func sendPrepared(_ sender: WatchSender, generation: Int) -> Bool {
         let table = WatchHereTable.shared
-        guard WatchArrival.offered, let prepared = table.current(basis: StoreNudges.tableBasis()),
-              prepared.link == generation, prepared.pairing == sender.pairing()
+        guard WatchArrival.offered,
+              let prepared = table.current(basis: StoreNudges.tableBasis(), link: generation, pairing: sender.pairing())
         else { return false }
         let now = Date.now
         let nudges = StoreNudges.shared

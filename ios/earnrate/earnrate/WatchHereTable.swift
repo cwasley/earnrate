@@ -175,10 +175,12 @@ final class WatchHereTable {
         return true
     }
 
-    // The table for this day, zone, country and card data; nil when one
-    // must be made first.
-    func current(basis: String) -> WatchPrepared? {
-        guard let prepared, prepared.generation == generation, prepared.basis == basis else { return nil }
+    // The table for this day, zone, country and card data, and this Watch
+    // link and pairing; nil when one must be made first.
+    func current(basis: String, link: Int, pairing: String?) -> WatchPrepared? {
+        guard let prepared, prepared.generation == generation, prepared.basis == basis,
+              prepared.link == link, prepared.pairing == pairing
+        else { return nil }
         return prepared
     }
 }
