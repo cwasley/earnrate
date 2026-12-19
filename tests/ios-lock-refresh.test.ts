@@ -172,7 +172,7 @@ describe('the trip table is made at the start and dropped on every change', () =
     )
     const app = await swift('earnrate/AppModel.swift')
     expect(app).toMatch(
-      /landed: \{ ShoppingSession\.shared\.invalidateTable\(\) \}\n {4}\)/,
+      /landed: \{ ShoppingSession\.shared\.invalidateTable\(\) \},?\n/,
     )
     expect(app).toMatch(
       /var writesWaiting: Bool \{ \(try\? purchases\.waiting\(\)\.isEmpty\) != true \|\| purchases\.committing \}/,

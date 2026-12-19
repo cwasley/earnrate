@@ -100,6 +100,9 @@ import Foundation
     // As the wallet file changes, before the journal finishes: whatever was
     // worked out from the old wallet goes even if finishing fails.
     private let landed: () -> Void
+    // Before the writer is let go, with the wallet as it is then and whether
+    // this access changed it.
+    private let saved: (Data?, Bool) async -> Void
     private var busy = false
     private var pending: [CheckedContinuation<Void, Never>] = []
     private var deferredSettings: [() -> Void] = []
@@ -108,7 +111,8 @@ import Foundation
 
     init(files: SpendFiles, unlocked: @escaping () -> Bool, settings: @escaping () -> Settings,
          apply: @escaping (Settings) throws -> Void, publish: @escaping (Saved, Bool) async -> Void,
-         replaced: @escaping () throws -> Void = {}, landed: @escaping () -> Void = {}) {
+         replaced: @escaping () throws -> Void = {}, landed: @escaping () -> Void = {},
+         saved: @escaping (Data?, Bool) async -> Void = { _, _ in }) {
         self.files = files
         wallet = WalletFile(directory: files.directory)
         self.unlocked = unlocked
@@ -117,6 +121,7 @@ import Foundation
         self.publish = publish
         self.replaced = replaced
         self.landed = landed
+        self.saved = saved
     }
 
     // Main actor isolation alone permits another writer while the engine is suspended.
@@ -139,7 +144,11 @@ import Foundation
         let edits = deferredSettings
         deferredSettings.removeAll()
         for edit in edits { edit() }
-        return try await body(current)
+        let result = try await body(current)
+        let after: Data?
+        do { after = try wallet.read() } catch { return result }
+        await saved(after, after != current)
+        return result
     }
 
     func classifyInstall(opened: Bool, note: (Bool) -> Void) async throws {

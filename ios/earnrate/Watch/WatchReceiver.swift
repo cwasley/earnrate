@@ -165,20 +165,31 @@ import WidgetKit
         }
     }
 
-    // Off the main actor, in the order the session handed them over.
-    nonisolated private func save(_ data: Data?) {
+    // Off the main actor, in the order the session handed them over. A clear
+    // ends the pairing: its purchases go from the outbox and its retry
+    // stops before anything else is sent. True for a clear.
+    nonisolated private func save(_ data: Data?) async -> Bool {
+        let ended = pairing?.current
         guard let data, let store, let received = try? pairing?.receive(data, into: store),
               received == .saved || received == .cleared
-        else { return }
+        else { return false }
+        if received == .cleared, let ended {
+            _ = try? outbox?.retire(ended)
+            await MainActor.run {
+                self.retry?.cancel()
+                self.retry = nil
+            }
+        }
         WidgetCenter.shared.reloadAllTimelines()
+        return received == .cleared
     }
 
     nonisolated func session(_ session: WCSession, activationDidCompleteWith state: WCSessionActivationState, error: Error?) {
         guard state == .activated else { return }
         let data = session.receivedApplicationContext[WatchSnapshot.key] as? Data
-        flush()
         deliveries.add { [self] in
-            save(data)
+            _ = await save(data)
+            flush()
             await MainActor.run {
                 self.reach()
                 self.show()
@@ -197,12 +208,13 @@ import WidgetKit
         Task { @MainActor in self.reach() }
     }
 
-    // The phone is up: anything still waiting goes too.
+    // The phone is up: anything still waiting goes too, once the snapshot
+    // is in, so a clear's pairing sends nothing more.
     nonisolated func session(_ session: WCSession, didReceiveApplicationContext context: [String: Any]) {
         let data = context[WatchSnapshot.key] as? Data
-        flush()
         deliveries.add { [self] in
-            save(data)
+            _ = await save(data)
+            flush()
             await MainActor.run { self.show() }
         }
     }

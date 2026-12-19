@@ -18,8 +18,12 @@ nonisolated struct WatchInbox {
     static let skew: TimeInterval = 5 * 60
     // Every read, change and write of the file, one at a time.
     private static let lock = NSLock()
+    // This launch's: a claim from another launch was cut off by a crash or
+    // kill, and holds nothing back.
+    static let launch = UUID().uuidString
 
     let file: URL
+    var launch = WatchInbox.launch
 
     struct Entry: Codable, Equatable {
         let event: String
@@ -33,9 +37,20 @@ nonisolated struct WatchInbox {
         // The purchase as the Watch sent it, for booking or review; gone once
         // it's finished or expired.
         var purchase: Data?
-        // An expiry its Watch hasn't been sent: that Watch may not be the
-        // active one when it expires.
+        // An outcome its Watch hasn't had: kept until a transfer of it
+        // finishes without an error (`delivered`), since that Watch may not be
+        // the active one, and a transfer can fail.
         var owed: Bool?
+        // Being booked, by the launch named: a cancel waits for the outcome.
+        // Released when booking fails, so the next try or the cancel goes
+        // ahead.
+        var claimedBy: String?
+        // Why the phone holds it for the person (the engine's `WatchReview`
+        // or `WatchPhoneReview`).
+        var review: String?
+        // Its Watch was disconnected before it was finished: never booked
+        // without the person, and never expired, so it waits for review.
+        var retired: Bool?
 
         var receipt: WatchReceipt {
             WatchReceipt(pairing: pairing, event: event, step: step, state: state)
@@ -157,7 +172,7 @@ nonisolated struct WatchInbox {
                 entries.append(entry)
                 return (entry.receipt, true)
             }
-            guard entries[at].pairing == cancel.pairing else { return (nil, false) }
+            guard entries[at].pairing == cancel.pairing, entries[at].claimedBy != launch else { return (nil, false) }
             switch entries[at].state {
             case .recorded, .rejected, .canceled:
                 return (entries[at].receipt, false)
@@ -168,42 +183,104 @@ nonisolated struct WatchInbox {
         }
     }
 
-    // An outcome from booking or review. Nil when the event is unknown or
-    // already rejected or canceled: nothing moves on from those.
-    func resolve(_ event: String, to state: WatchReceipt.State, now: Date = .now) throws -> WatchReceipt? {
+    // An outcome from booking or review, owed to its Watch until delivered.
+    // Nil when the event is unknown or already rejected or canceled: nothing
+    // moves on from those.
+    func resolve(_ event: String, to state: WatchReceipt.State, reason: String? = nil,
+                 now: Date = .now) throws -> WatchReceipt? {
         try change { entries in
-            guard let at = entries.firstIndex(where: { $0.event == event }),
-                  !entries[at].state.final, entries[at].state != state
-            else { return (nil, false) }
+            guard let at = entries.firstIndex(where: { $0.event == event }) else { return (nil, false) }
+            let claimed = entries[at].claimedBy != nil
+            entries[at].claimedBy = nil
+            guard !entries[at].state.final, entries[at].state != state else { return (nil, claimed) }
             Self.move(&entries[at], to: state, at: Self.ms(now))
+            entries[at].owed = true
+            entries[at].review = state == .review ? reason : nil
             return (entries[at].receipt, true)
         }
     }
 
+    // Taken for booking, while it's pending or in review with its details.
+    func claim(_ event: String) throws -> Bool {
+        try change { entries in
+            guard let at = entries.firstIndex(where: { $0.event == event }),
+                  entries[at].state == .pending || entries[at].state == .review, entries[at].purchase != nil
+            else { return (false, false) }
+            entries[at].claimedBy = launch
+            return (true, true)
+        }
+    }
+
+    func release(_ event: String) throws {
+        try change { entries in
+            guard let at = entries.firstIndex(where: { $0.event == event }), entries[at].claimedBy != nil else {
+                return ((), false)
+            }
+            entries[at].claimedBy = nil
+            return ((), true)
+        }
+    }
+
+    // A transfer of `receipt` finished without an error: its Watch has it,
+    // unless a later outcome is owed since.
+    func delivered(_ receipt: WatchReceipt) throws {
+        try change { entries in
+            guard let at = entries.firstIndex(where: { $0.event == receipt.event }),
+                  entries[at].pairing == receipt.pairing, entries[at].step == receipt.step,
+                  entries[at].owed == true
+            else { return ((), false) }
+            entries[at].owed = nil
+            return ((), true)
+        }
+    }
+
     // Pending purchases past their 30 days expire, keeping only the id;
-    // finished ones are forgotten 30 days after their last change. The
-    // expiry receipts for `pairing`, the active Watch's, each once; another
-    // Watch's wait until it's active, and a pairing it retired gets none.
-    func prune(for pairing: String?, retired: [String] = [], now: Date = .now) throws -> [WatchReceipt] {
+    // finished ones are forgotten 30 days after their last change. One with
+    // a row in Spending's log (`logged`, nil when it can't be read) was
+    // recorded or is held there for the person, so it never expires. One
+    // from a pairing its Watch retired stays for review. The outcomes owed
+    // to `pairing`, the active Watch's, every time until one is delivered;
+    // another Watch's wait until it's active, and a pairing it retired gets
+    // none.
+    func prune(for pairing: String?, retired: [String] = [], logged: Set<String>? = [],
+               now: Date = .now) throws -> [WatchReceipt] {
         try change { entries in
             let ms = Self.ms(now)
             let limit = Int64(Self.kept * 1000)
             var changed = false
             for at in entries.indices where [.pending, .review].contains(entries[at].state)
+                && retired.contains(entries[at].pairing) && entries[at].retired != true
+                && entries[at].claimedBy != launch && entries[at].purchase != nil {
+                if entries[at].state == .pending {
+                    Self.move(&entries[at], to: .review, at: ms)
+                    entries[at].review = "retired"
+                }
+                entries[at].retired = true
+                changed = true
+            }
+            for at in entries.indices where [.pending, .review].contains(entries[at].state)
+                && entries[at].claimedBy != launch && entries[at].retired != true
                 && ms - entries[at].received > limit {
+                guard let logged, !logged.contains(entries[at].event) else { continue }
                 Self.move(&entries[at], to: .expired, at: ms)
                 entries[at].owed = true
                 changed = true
             }
             var receipts: [WatchReceipt] = []
-            for at in entries.indices where entries[at].owed == true
-                && (entries[at].pairing == pairing || retired.contains(entries[at].pairing)) {
-                if entries[at].pairing == pairing { receipts.append(entries[at].receipt) }
-                entries[at].owed = nil
-                changed = true
+            for at in entries.indices where entries[at].owed == true {
+                if entries[at].pairing == pairing {
+                    receipts.append(entries[at].receipt)
+                } else if retired.contains(entries[at].pairing) {
+                    entries[at].owed = nil
+                    changed = true
+                }
             }
             let before = entries.count
-            entries.removeAll { $0.state != .pending && $0.state != .review && $0.purchase == nil && ms - $0.changed > limit }
+            // One still owed waits another 30 days for a Watch that may be gone.
+            entries.removeAll {
+                $0.state != .pending && $0.state != .review && $0.purchase == nil
+                    && ms - $0.changed > ($0.owed == true ? 2 * limit : limit)
+            }
             return (receipts, changed || entries.count != before)
         }
     }
