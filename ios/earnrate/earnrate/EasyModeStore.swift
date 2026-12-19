@@ -39,6 +39,8 @@ nonisolated enum EasyState: Equatable {
 
 nonisolated struct EasyModeFile {
     static let protection: FileProtectionType = .complete
+    // The same class as resource values name it: its raw value differs.
+    static let held: URLFileProtection = .complete
 
     var directory: URL = .applicationSupportDirectory
     // Day one's add records use the same protected file under their own name.
@@ -115,7 +117,7 @@ nonisolated struct EasyModeFile {
         #endif
         let current = try target.resourceValues(forKeys: keys)
         #if !targetEnvironment(simulator)
-        if current.fileProtection?.rawValue != Self.protection.rawValue {
+        if current.fileProtection != Self.held {
             try FileManager.default.setAttributes([.protectionKey: Self.protection], ofItemAtPath: path.path)
         }
         #endif
@@ -128,7 +130,7 @@ nonisolated struct EasyModeFile {
         let verified = try target.resourceValues(forKeys: keys)
         guard verified.isExcludedFromBackup == true else { throw EasyFailure.failed }
         #if !targetEnvironment(simulator)
-        guard verified.fileProtection?.rawValue == Self.protection.rawValue else { throw EasyFailure.failed }
+        guard verified.fileProtection == Self.held else { throw EasyFailure.failed }
         #endif
     }
 }
