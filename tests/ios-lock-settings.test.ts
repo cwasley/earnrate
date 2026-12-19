@@ -200,10 +200,17 @@ describe('the trip controls', () => {
     )
     const row = declaration(views, 'private struct StoreRow')
     expect(row).toContain(
-      'let watched = WatchedPlace.added(spot.flatMap { nudges.watched(query: row.query, kind: row.kind, near: $0) }, lock: lock)',
+      'let mark = WatchedPlace.mark(place, exact: row.exact, kind: row.kind, lock: lock)',
     )
-    expect(row).toContain(
-      'let offered = watched || !lock || WatchedPlace.lockable(exact: row.exact, kind: row.kind)',
+    expect(row).toContain('let offered = watched || mark == .add')
+    expect(row).toContain('} else if mark != .none {')
+    const picker = declaration(views, 'struct AddStoresView')
+    expect(picker).toContain(
+      'let footer = grayed(stores, found) ? ShoppingCopy.grayed : near.footer',
+    )
+    expect(picker).not.toContain('Text(near.footer)')
+    expect(declaration(picker, 'private func grayed(')).toMatch(
+      /guard nudges\.delivery == \.lockScreen else \{ return false \}[\s\S]*mark == \.unavailable \|\| mark == \.none/,
     )
     expect(row).toContain('guard let spot, !watched, offered else { return }')
     expect(row).toMatch(/\.buttonStyle\(\.plain\)\s*\.disabled\(!offered\)/)
@@ -322,6 +329,7 @@ describe('the words', () => {
       'needsStores',
       'readdStores',
       'addMaps',
+      'grayed',
     ]) {
       const line = read(name)
       expect(line.length).toBeLessThanOrEqual(140)
@@ -333,6 +341,17 @@ describe('the words', () => {
     expect(read('addMaps')).toBe(
       'Adding stores sends your location to Apple Maps.',
     )
+    // Said in place of the picker's footer, so no longer than it.
+    const engine = await readFile(
+      path.join(ROOT, 'ios/engine/entry.ts'),
+      'utf8',
+    )
+    const footer = /'(Your location goes only to Apple Maps[^']*)'/.exec(
+      engine,
+    )?.[1]
+    expect(footer).toBeDefined()
+    expect(read('grayed').length).toBeLessThanOrEqual(footer?.length ?? 0)
+    expect(read('grayed')).toContain('Apple Maps')
     // The (i) under the picks says only what the trip's footer above doesn't.
     expect(read('addMaps').length).toBeLessThan(read('autoMaps').length)
     expect(read('addMaps').length).toBeLessThan(read('pickedMaps').length)
@@ -457,6 +476,15 @@ shown("added unchecked", place(exact: nil))
 shown("added muted exact", place(exact: true, muted: true))
 shown("added kind only", kindOnly())
 shown("added none", nil)
+func marked(_ label: String, _ place: WatchedPlace?, exact: Bool?, kind: String? = nil) {
+    print("\\(label) \\(WatchedPlace.mark(place, exact: exact, kind: kind, lock: false)) \\(WatchedPlace.mark(place, exact: exact, kind: kind, lock: true))")
+}
+marked("mark new exact", nil, exact: true)
+marked("mark new part", nil, exact: false)
+marked("mark kind picked", kindOnly(), exact: false, kind: "gas")
+marked("mark part picked, still a part", place(exact: false), exact: false)
+marked("mark unchecked, now exact", place(exact: nil), exact: true)
+marked("mark exact picked", place(exact: true), exact: true)
 print("lockable \\(WatchedPlace.lockable(exact: true, kind: nil)) \\(WatchedPlace.lockable(exact: false, kind: nil)) \\(WatchedPlace.lockable(exact: nil, kind: nil)) \\(WatchedPlace.lockable(exact: true, kind: "gas"))")
 say("automatic", panel(picked: false, watchable: false))
 say("unasked", panel(access: .unasked, activitiesOff: true))
@@ -588,6 +616,15 @@ describe.skipIf(!swiftc)('what the trip controls show', () => {
     expect(said('added kind only')).toBe('true false')
     expect(said('added none')).toBe('false false')
     expect(said('lockable')).toBe('true false false false')
+  })
+
+  test('with Lock Screen, a watched place it can’t show has no mark, and a store it can’t take a gray plus', () => {
+    expect(said('mark new exact')).toBe('add add')
+    expect(said('mark new part')).toBe('add unavailable')
+    expect(said('mark kind picked')).toBe('added none')
+    expect(said('mark part picked, still a part')).toBe('added none')
+    expect(said('mark unchecked, now exact')).toBe('added add')
+    expect(said('mark exact picked')).toBe('added added')
   })
 
   test('a start that failed stays on Lock Screen with Try again', () => {

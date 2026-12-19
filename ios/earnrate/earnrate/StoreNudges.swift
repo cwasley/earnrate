@@ -83,6 +83,16 @@ nonisolated struct WatchedPlace: Codable, Identifiable, Hashable {
         return !lock || lockable(exact: place.exact, kind: place.kind)
     }
 
+    // A store picker row's mark: added, a plus, a gray plus the Lock Screen
+    // can't take, or nothing for a watched place it can't show.
+    enum Mark { case added, add, unavailable, none }
+
+    static func mark(_ place: WatchedPlace?, exact: Bool?, kind: String?, lock: Bool) -> Mark {
+        if added(place, lock: lock) { return .added }
+        if !lock || lockable(exact: exact, kind: kind) { return .add }
+        return place == nil ? .unavailable : .none
+    }
+
     // A later look can keep a place's id for a department of the store, so
     // a pick decided for it is sent only while it's still named exactly.
     static func pickable(_ id: String, in places: [WatchedPlace]) -> Bool {

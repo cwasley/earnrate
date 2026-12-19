@@ -472,6 +472,7 @@ enum ShoppingCopy {
     static let autoMaps = "During a trip, automatic searches send your location and search terms to Apple Maps. earnrate never gets your location."
     static let pickedMaps = "During a trip, your iPhone watches only the stores you pick, with no searches in the background. earnrate never gets your location."
     static let addMaps = "Adding stores sends your location to Apple Maps."
+    static let grayed = "Grayed stores can’t show on the Lock Screen. Only Apple Maps gets your location."
     static let lockNeeds = "Needs location set to Always, and Live Activities."
     static let start = "Start shopping for 1 hour"
     static let end = "End shopping"

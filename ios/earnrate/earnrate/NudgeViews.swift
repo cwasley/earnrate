@@ -446,6 +446,7 @@ struct AddStoresView: View {
         case .rows(let stores, _) where stores.everyday.isEmpty && stores.other.isEmpty:
             Notice(notice: Here.Notice(title: near.empty.title, text: near.empty.text, button: nil), symbol: "mappin.slash", action: nil)
         case .rows(let stores, let found):
+            let footer = grayed(stores, found) ? ShoppingCopy.grayed : near.footer
             List {
                 if !stores.everyday.isEmpty {
                     Section {
@@ -461,16 +462,27 @@ struct AddStoresView: View {
                     } header: {
                         Text(near.other).foregroundStyle(Color.inkSecondary)
                     } footer: {
-                        Text(near.footer).foregroundStyle(Color.inkSecondary)
+                        Text(footer).foregroundStyle(Color.inkSecondary)
                     }
                     .surfaceRows()
                     .gapOnPixel(headed: true, !stores.everyday.isEmpty)
                 }
                 if stores.other.isEmpty {
-                    Section {} footer: { Text(near.footer).foregroundStyle(Color.inkSecondary) }
+                    Section {} footer: { Text(footer).foregroundStyle(Color.inkSecondary) }
                 }
             }
             .refreshable { await find() }
+        }
+    }
+
+    // With Lock Screen, whether any row can't be added.
+    private func grayed(_ stores: NudgeStores, _ found: [FoundPlace]) -> Bool {
+        let nudges = StoreNudges.shared
+        guard nudges.delivery == .lockScreen else { return false }
+        return (stores.everyday + stores.other).contains { row in
+            let place = Spot(row.title, place: row.place, in: found).flatMap { nudges.watched(query: row.query, kind: row.kind, near: $0) }
+            let mark = WatchedPlace.mark(place, exact: row.exact, kind: row.kind, lock: true)
+            return mark == .unavailable || mark == .none
         }
     }
 
@@ -516,8 +528,10 @@ struct AddStoresView: View {
             // offered; one picked before names were checked is offered again,
             // and adding it checks its name and place.
             let lock = nudges.delivery == .lockScreen
-            let watched = WatchedPlace.added(spot.flatMap { nudges.watched(query: row.query, kind: row.kind, near: $0) }, lock: lock)
-            let offered = watched || !lock || WatchedPlace.lockable(exact: row.exact, kind: row.kind)
+            let place = spot.flatMap { nudges.watched(query: row.query, kind: row.kind, near: $0) }
+            let mark = WatchedPlace.mark(place, exact: row.exact, kind: row.kind, lock: lock)
+            let watched = mark == .added
+            let offered = watched || mark == .add
             Button {
                 guard let spot, !watched, offered else { return }
                 full = !nudges.add(spot, query: row.query, kind: row.kind, exact: row.exact, max: text.max)
@@ -537,7 +551,7 @@ struct AddStoresView: View {
                             .labelStyle(.iconOnly)
                             .font(.title2)
                             .foregroundStyle(.tint)
-                    } else {
+                    } else if mark != .none {
                         Image(systemName: "plus.circle")
                             .font(.title2)
                             .foregroundStyle(offered ? AnyShapeStyle(.tint) : AnyShapeStyle(Color.inkSecondary))
