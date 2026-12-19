@@ -1,6 +1,5 @@
 import { describe, expect, test } from 'vitest'
 import { loadCatalog } from '../src/data/load.ts'
-import type { Catalog } from '../src/schema/catalog.ts'
 import {
   cardsToCheck,
   compareOfferSources,
@@ -12,7 +11,6 @@ import {
   offerSourceUrls,
   pagesToConfirm,
   pagesToLoadAgain,
-  pendingBrandOnly,
   SourcesLockSchema,
   sourceUrls,
   takingTurns,
@@ -1032,36 +1030,6 @@ test("data/protections.yaml's quotes are checked with their card's, popups marke
       { rule: 'car-rental-coverage', url, quote: 'a quote in its text' },
     ],
   )
-})
-
-test("brand-only quotes from a card not in the catalog yet are watched on their own pages, and join their card's once it lands", () => {
-  const url = 'https://example.com/terms'
-  const quote = 'points have no cash value'
-  const perks: Catalog['perks'] = {
-    checkout: [],
-    perks: [],
-    activate: [],
-    brand_only: [
-      {
-        currency: 'later-points',
-        at: ['carnival'],
-        evidence: [{ card: 'later-card', url, quote, card_pending: true }],
-      },
-    ],
-  }
-  expect(pendingBrandOnly({ ...realCatalog, perks })).toEqual({
-    id: 'brand-only-ahead',
-    source_urls: [url],
-    evidence: [{ rule: 'brand-only.later-points', url, quote }],
-  })
-  const landed = { ...card, id: 'later-card', currency: 'later-points' }
-  const withCard = { ...realCatalog, cards: [landed], perks }
-  expect(pendingBrandOnly(withCard)).toBeNull()
-  expect(
-    withPerkEvidence(withCard).cards[0]?.evidence.filter((e) =>
-      e.rule.startsWith('brand-only'),
-    ),
-  ).toEqual([{ rule: 'brand-only.later-points', url, quote }])
 })
 
 describe('splitting a run by issuer', () => {

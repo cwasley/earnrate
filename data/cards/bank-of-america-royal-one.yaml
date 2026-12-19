@@ -1,0 +1,95 @@
+id: bank-of-america-royal-one
+name: Royal ONE Visa Signature Credit Card
+short_name: Royal ONE Visa Signature
+color: '#123a7a'
+issuer: bank-of-america
+network: visa
+currency: royal-one-points
+last_verified: 2026-12-20
+verified_by: codex
+source_urls:
+  - https://www.bankofamerica.com/credit-cards/products/royal-one-credit-card/
+  - https://www.bankofamerica.com/credit-cards/terms-and-conditions/?campaignid=4081180&productoffercode=E3&locale=en_US
+  # Royal Caribbean Group's Royal ONE program terms (a PDF): what points redeem for.
+  - https://www.royalcaribbean.com/royalone
+base_rate: 1
+annual_fee: 0
+foreign_transaction_fee: 0
+welcome_offer:
+  points: 30000
+  spend: 1500
+  months: 3
+  note: Online offer; the window is 90 days from account opening. One bonus per new account, and not for converting an existing card. The offer may not be available elsewhere after leaving the page.
+rules:
+  - id: royal-caribbean-group
+    match: { merchants: [royal-caribbean, celebrity-cruises, silversea] }
+    rate: 3
+    note: Charges that show Royal Caribbean, Celebrity Cruises, Silversea or one of their ships' names on the statement, onboard purchases included. Not cruises booked through a travel agency or another site.
+  - id: grocery
+    match: { categories: [grocery.supermarket, bakery] }
+    exclude: { categories: [superstore, warehouse_club] }
+    rate: 2
+    note: Grocery stores and supermarkets, meat, seafood, candy, dairy and bakery shops, by category code. Superstores and smaller stores that also sell groceries, like drugstores, don't count.
+  - id: gas-and-ev-charging
+    match: { categories: [gas, ev_charging] }
+    rate: 2
+    note: Gas stations and fuel dispensers, EV charging, marinas and fuel dealers, by category code.
+milestones:
+  - id: spend-10k
+    spend: 10000
+    period: cardmember_year
+    rewards:
+      - a $100 cruise discount
+    note: Spending in the 365 days before each account anniversary counts; the discount posts 4-6 weeks after it. It's for a future cruise booked directly with Royal Caribbean, Celebrity Cruises or Silversea, and must be used before the next anniversary.
+evidence:
+  - rule: base_rate
+    url: https://www.bankofamerica.com/credit-cards/products/royal-one-credit-card/
+    quote: '1 point per dollar spent on all other purchases'
+  - rule: base_rate
+    url: https://www.bankofamerica.com/credit-cards/terms-and-conditions/?campaignid=4081180&productoffercode=E3&locale=en_US
+    quote: 'Earn 1 point (base point) for every $1 of Net Purchases'
+  - rule: royal-caribbean-group
+    url: https://www.bankofamerica.com/credit-cards/products/royal-one-credit-card/
+    quote: '3 points per dollar spent on eligible Royal Caribbean®, Celebrity Cruises® and Silversea® purchases'
+  - rule: royal-caribbean-group
+    url: https://www.bankofamerica.com/credit-cards/terms-and-conditions/?campaignid=4081180&productoffercode=E3&locale=en_US
+    quote: 'is identified as the merchant and appears as such on your monthly credit card statement'
+  - rule: grocery
+    url: https://www.bankofamerica.com/credit-cards/products/royal-one-credit-card/
+    quote: '2 points per dollar spent on eligible grocery, gas and EV charging station purchases'
+  - rule: grocery
+    url: https://www.bankofamerica.com/credit-cards/terms-and-conditions/?campaignid=4081180&productoffercode=E3&locale=en_US
+    quote: 'Grocery stores, supermarkets, meat and seafood stores, candy, nut or confection stores, dairy stores, and bakeries.'
+  - rule: grocery
+    url: https://www.bankofamerica.com/credit-cards/terms-and-conditions/?campaignid=4081180&productoffercode=E3&locale=en_US
+    quote: 'Excluded from this Bonus Category are superstores and smaller stores (like drug stores) that sell groceries'
+  - rule: gas-and-ev-charging
+    url: https://www.bankofamerica.com/credit-cards/products/royal-one-credit-card/
+    quote: '2 points per dollar spent on eligible grocery, gas and EV charging station purchases'
+  - rule: gas-and-ev-charging
+    url: https://www.bankofamerica.com/credit-cards/terms-and-conditions/?campaignid=4081180&productoffercode=E3&locale=en_US
+    quote: 'Service Stations (With or without Ancillary Services); Automated Fuel Dispensers; Electric Vehicle charging'
+  - rule: annual_fee
+    url: https://www.bankofamerica.com/credit-cards/terms-and-conditions/?campaignid=4081180&productoffercode=E3&locale=en_US
+    quote: 'Annual Fee None'
+  - rule: foreign_transaction_fee
+    url: https://www.bankofamerica.com/credit-cards/terms-and-conditions/?campaignid=4081180&productoffercode=E3&locale=en_US
+    quote: 'Foreign Transaction None'
+  - rule: welcome_offer
+    url: https://www.bankofamerica.com/credit-cards/products/royal-one-credit-card/
+    quote: 'after spending $1,500 on purchases within the first 90 days of account opening'
+  - rule: welcome_offer
+    url: https://www.bankofamerica.com/credit-cards/products/royal-one-credit-card/
+    quote: 'Online Offer: 30,000 bonus points'
+  - rule: welcome_offer
+    url: https://www.bankofamerica.com/credit-cards/terms-and-conditions/?campaignid=4081180&productoffercode=E3&locale=en_US
+    quote: 'You will qualify for 30,000 bonus points if you use your new credit card account'
+  - rule: spend-10k
+    url: https://www.bankofamerica.com/credit-cards/terms-and-conditions/?campaignid=4081180&productoffercode=E3&locale=en_US
+    quote: 'You are eligible to earn a $100 cruise discount on each anniversary'
+  - rule: spend-10k
+    url: https://www.bankofamerica.com/credit-cards/terms-and-conditions/?campaignid=4081180&productoffercode=E3&locale=en_US
+    quote: 'spend a minimum of $10,000 on Net Purchases (excluding any fees) within the 365 day period'
+todo:
+  - 'Bank of America''s list of cards not eligible for the BofA Rewards bonus names "Royal Caribbean International®" and "Celebrity Cruises®", not Royal ONE, and the Royal ONE pages don''t offer the bonus, so no BofA Rewards bonus is modeled.'
+  - Not modeled (perks, not points per dollar) the Royal ONE priority boarding lane and cardholder events.
