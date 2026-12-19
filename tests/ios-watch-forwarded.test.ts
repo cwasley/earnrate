@@ -398,7 +398,9 @@ describe('the notification’s actions', () => {
       /guard opens else \{\s*if taken \{ AppModel\.shared\.useWaits\(\) \}[\s\S]*?if change == nil, !held\.contains\(id\) \{ held\.append\(id\) \}\s*return\s*\}/,
     )
     // Held hand-offs go again at the first unlock and each foreground.
-    expect(body(source('earnrate/AppModel.swift'), 'func showWaitingUse()')).toMatch(
+    expect(
+      body(source('earnrate/AppModel.swift'), 'func showWaitingUse()'),
+    ).toMatch(
       /^func showWaitingUse\(\) \{\s*StoreNudges\.shared\.retryHeld\(\)/,
     )
     expect(source('earnrate/WatchSender.swift')).toMatch(

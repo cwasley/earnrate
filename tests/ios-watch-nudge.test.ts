@@ -272,7 +272,10 @@ describe('the Watch’s Here and its purchase go by the same store', () => {
       cardId: null,
       open: 'phone',
     })
-    expect(here('costco').compact.here, 'no store without a pick').not.toHaveProperty('store')
+    expect(
+      here('costco').compact.here,
+      'no store without a pick',
+    ).not.toHaveProperty('store')
     expect(
       here('whole-foods').compact,
       'nothing more goes to the Watch',
