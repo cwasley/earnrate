@@ -1411,7 +1411,8 @@ nonisolated struct NudgeWatchRows: Decodable {
     }
 
     func delivery(_ id: String) -> NudgeDelivery? {
-        deliveries.first { $0.id == id }
+        reloadDeliveries()
+        return deliveries.first { $0.id == id }
     }
 
     // The store and card a Watch purchase with this delivery may book.
