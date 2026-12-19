@@ -97,10 +97,37 @@ test('golden: the approved tickets, in whole dollars', () => {
     'dining.fast_food': 15,
     'dining.fast_food|Coffee shop': 10,
     gas: 25,
+    'gas.superstore': 25,
+    'gas.grocery_store': 25,
     drugstore: 25,
     'merchant:costco': 100,
+    'merchant:starbucks': 10,
+    'merchant:dunkin': 10,
+    'merchant:dutch-bros': 10,
+    'merchant:tim-hortons': 10,
+    'merchant:peets-coffee': 10,
+    'merchant:caribou-coffee': 10,
+    'merchant:scooters-coffee': 10,
+    'merchant:biggby-coffee': 10,
+    'merchant:coffee-bean-and-tea-leaf': 10,
+    'merchant:philz-coffee': 10,
   })
   expect(watchEstimateText(6000)).toBe('Typical estimate · $60')
+  const ids = new Set(
+    [...catalog.merchants.seed, ...catalog.merchants.overrides].map(
+      (m) => m.id,
+    ),
+  )
+  const categories = new Set(catalog.categories.map((c) => c.id))
+  for (const key of Object.keys(WATCH_TICKETS)) {
+    const [id = ''] = key.split('|')
+    expect([
+      key,
+      id.startsWith('merchant:')
+        ? ids.has(id.slice('merchant:'.length))
+        : categories.has(id),
+    ]).toEqual([key, true])
+  }
 })
 
 test('each row gets its approved ticket, and the rest none', () => {
@@ -124,7 +151,7 @@ test('each row gets its approved ticket, and the rest none', () => {
     'kind:dining.bars': [null, null],
     'kind:gas': [2500, 'Typical estimate · $25'],
     'kind:drugstore': [2500, 'Typical estimate · $25'],
-    here: [1500, 'Typical estimate · $15'],
+    here: [1000, 'Typical estimate · $10'],
   })
   for (const category of ['travel.flights', 'travel.hotels', 'other'])
     expect(
@@ -140,7 +167,7 @@ test('each row gets its approved ticket, and the rest none', () => {
   ).toBeNull()
 })
 
-test('a Here store uses its category ticket, or its kind when one was picked', () => {
+test('a Here store uses its own ticket, else its category ticket', () => {
   const here = (query: string, extra: object = {}) =>
     watch({
       wallet: flat,
@@ -156,16 +183,22 @@ test('a Here store uses its category ticket, or its kind when one was picked', (
   expect(here('Costco')?.ticket).toBe(10000)
   expect(here('Shell')?.ticket).toBe(2500)
   expect(here('CVS')?.ticket).toBe(2500)
-  expect(here('Starbucks')?.ticket).toBe(1500)
-  // Costco's gas station is another store, in no approved category.
+  expect(here('Starbucks')?.ticket).toBe(1000)
+  expect(here("Dunkin'")?.ticket).toBe(1000)
+  expect(here('McDonalds')?.ticket).toBe(1500)
+  expect(here('Costco Gas')).toMatchObject({
+    merchantId: 'costco-gas',
+    category: 'gas.superstore',
+    ticket: 2500,
+  })
   expect(
     watchTicket({
       kind: null,
-      category: 'gas.superstore',
-      merchantId: 'costco-gas',
+      category: 'gas.grocery_store',
+      merchantId: null,
       abroad: false,
     }),
-  ).toBeNull()
+  ).toBe(2500)
 })
 
 test('only rows the Watch shows a pick on get a route, for the card shown', () => {

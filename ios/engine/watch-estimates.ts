@@ -1,5 +1,21 @@
 import { money } from '../../src/engine/text.ts'
 
+const GAS = 25
+const COFFEE = 10
+// Coffee chains file under fast food, so they'd get its ticket without this.
+const COFFEE_SHOPS = [
+  'starbucks',
+  'dunkin',
+  'dutch-bros',
+  'tim-hortons',
+  'peets-coffee',
+  'caribou-coffee',
+  'scooters-coffee',
+  'biggby-coffee',
+  'coffee-bean-and-tea-leaf',
+  'philz-coffee',
+]
+
 // One typical purchase, in whole dollars, that the Watch offers as
 // "Typical estimate · $X" in place of the exact amount: a single ticket,
 // never a monthly budget, and counted only once the phone confirms it or
@@ -14,13 +30,16 @@ export const WATCH_TICKETS: Readonly<Record<string, number>> = {
   // McDonald's card average $10.92 (Advan, May 2021), raised for prices.
   'dining.fast_food': 15,
   // Starbucks $12.78 (Advan, May 2021) rounded down: it includes food.
-  'dining.fast_food|Coffee shop': 10,
+  'dining.fast_food|Coffee shop': COFFEE,
   // NACS 2025: 8.4 gallons at $3.10; Shell $24.53 (Advan, May 2021).
-  gas: 25,
+  gas: GAS,
+  'gas.superstore': GAS,
+  'gas.grocery_store': GAS,
   // CVS $28.12 and Walgreens $28.86 (Advan, May 2021), rounded down.
   drugstore: 25,
   // Numerator 2025: about $3,213 over 33 trips.
   'merchant:costco': 100,
+  ...Object.fromEntries(COFFEE_SHOPS.map((id) => [`merchant:${id}`, COFFEE])),
 }
 
 export type TicketRoute = {
