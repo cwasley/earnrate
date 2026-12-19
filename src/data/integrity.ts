@@ -564,13 +564,21 @@ function quoteProblems(
   for (const e of quotes) {
     if (!pages.has(e.url.split('#')[0]))
       problems.push(`${where}: ${e.url} isn't in ${cardId}'s source_urls`)
-    const words = e.quote.trim().split(/\s+/).length
-    if (words < 3 || words > 20)
-      problems.push(
-        `${where}: quote should be 3-20 words, not ${String(words)}`,
-      )
+    problems.push(...quoteLengthProblems(where, [e]))
   }
   return problems
+}
+
+function quoteLengthProblems(
+  where: string,
+  quotes: { quote: string }[],
+): string[] {
+  return quotes.flatMap((e) => {
+    const words = e.quote.trim().split(/\s+/).length
+    return words < 3 || words > 20
+      ? [`${where}: quote should be 3-20 words, not ${String(words)}`]
+      : []
+  })
 }
 
 // data/protections.yaml: each card listed once per protection, its quotes
@@ -905,12 +913,23 @@ function perksProblems(
       problems.push(`${where}: cash back is spendable anywhere`)
       continue
     }
-    if (!catalog.currencies.some((c) => c.id === b.currency))
+    if (
+      b.evidence.some((e) => e.card_pending !== true) &&
+      !catalog.currencies.some((c) => c.id === b.currency)
+    )
       problems.push(`${where}: '${b.currency}' is not a currency`)
     for (const m of b.at)
       if (!merchantIds.has(m))
         problems.push(`${where}: '${m}' is not a merchant`)
-    for (const e of b.evidence) evidence(where, e.card, [e])
+    for (const e of b.evidence) {
+      const inCatalog = catalog.cards.some((c) => c.id === e.card)
+      if (e.card_pending !== true || inCatalog) evidence(where, e.card, [e])
+      else problems.push(...quoteLengthProblems(where, [e]))
+      if (e.card_pending === true && inCatalog)
+        problems.push(
+          `${where}: ${e.card} is in the catalog: drop card_pending`,
+        )
+    }
     for (const card of catalog.cards)
       if (
         card.currency === b.currency &&
