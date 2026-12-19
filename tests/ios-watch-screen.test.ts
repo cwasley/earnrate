@@ -107,6 +107,38 @@ for case_ in WatchFixtures.Screen.allCases {
     fixtures.append(case_.rawValue + " " + shape(WatchFixtures.screen(case_, now: now)))
 }
 line("fixtures", fixtures)
+let tracked = WatchFixtures.screen(.bonus, now: now)
+line("bonuses", tracked.bonuses.map { "\\($0.id):\\($0.fraction.map { "\\($0)" } ?? "none"):\\($0.color ?? "none")" } + [
+    "\\(tracked.shows(.bonuses))", "\\(try screen("empty").shows(.bonuses))", "\\(nine.bonuses.count)",
+    tracked.bonuses[1].spoken,
+])
+line("colors", [groceries.pick?.color ?? "none", costco.pick?.color ?? "none", dining.pick?.color ?? "none"])
+let links = [
+    WatchRoute.row("category:grocery.supermarket").url.absoluteString,
+    WatchRoute.bonuses.url.absoluteString,
+] + [
+    "earnrate-watch://row?id=category:dining", "earnrate-watch://row?id=merchant:costco", "earnrate-watch://row?id=abroad",
+    "earnrate-watch://bonuses", "earnrate-watch://row?id=here", "earnrate-watch://row?id=kind:gas",
+    "earnrate-watch://row?id=category:Dining", "earnrate-watch://row?id=category:", "earnrate-watch://row",
+    "earnrate-watch://row?id=category:gas&amount=12", "earnrate-watch://bonuses?card=amex-gold", "earnrate-watch://row/x?id=abroad",
+    "https://www.earnrate.dev/row?id=abroad", "earnrate-watch://store?id=category:gas",
+].map { text -> String in
+    switch WatchRoute(URL(string: text)!) {
+    case .row(let id): "row " + id
+    case .bonuses: "bonuses"
+    case nil: "nil"
+    }
+}
+line("links", links + [
+    WatchFixtures.launchLink(["watch", "-EarnrateWatchOpen", "earnrate-watch://bonuses"]).flatMap(WatchRoute.init) == .bonuses ? "open" : "none",
+    WatchFixtures.launchLink(["watch"]) == nil ? "nil" : "route",
+    // A row that left the list after the face was drawn opens the list.
+    nine.everydayRow("category:grocery.supermarket")?.label ?? "none",
+    nine.everydayRow("kind:gas")?.label ?? "none",
+    try screen("abroad").everydayRow("category:grocery.supermarket")?.label ?? "none",
+])
+let face = WatchFixtures.face(.bonus, now: now)
+line("face", [face.bonus?.name ?? "none", face.rows.first?.color ?? "none", WatchFixtures.face(.picks, now: now).bonus?.name ?? "none"])
 line("fixture-rules", WatchFixtures.Screen.allCases.map { case_ in
     let s = WatchFixtures.screen(case_, now: now)
     return "\\(([s.here].compactMap { $0 } + s.everyday + s.places).allSatisfy { $0.pick == nil || $0.pick?.rule != nil })"
@@ -142,6 +174,7 @@ test.skipIf(!swiftc)(
           path.join(dir, 'screen'),
           path.join(SWIFT, 'WatchShared/Snapshot.swift'),
           path.join(SWIFT, 'WatchShared/SnapshotStore.swift'),
+          path.join(SWIFT, 'WatchShared/WatchRoute.swift'),
           path.join(SWIFT, 'Watch/WatchFixtures.swift'),
           path.join(SWIFT, 'Watch/WatchScreen.swift'),
           path.join(dir, 'main.swift'),
@@ -204,8 +237,49 @@ test.skipIf(!swiftc)(
           'empty Add cards on iPhone',
           'invalid Open earnrate on iPhone',
           'expired Open earnrate on iPhone',
+          'bonus 6 everyday, 3 places, 7 picks, here none',
         ].join('|'),
-        `fixture-rules|${Array(9).fill('true').join('|')}`,
+        // Every tracked bonus in the engine's order, with its card's color;
+        // the bonuses show beside the picks, never over a message.
+        [
+          'bonuses',
+          'amex-gold:0.31:#d4af6a',
+          'chase-freedom-flex:none:#22314f',
+          'chase-sapphire-preferred:1.0:#1f4f9c',
+          'true',
+          'false',
+          '0',
+          'Freedom Flex. $200 spent. 62 days left',
+        ].join('|'),
+        'colors|#1d3f7a|#1f4f9c|none',
+        // A complication opens an everyday row or the bonuses, and nothing
+        // else: no store, card or amount, and no other shape of link.
+        [
+          'links',
+          'earnrate-watch://row?id=category:grocery.supermarket',
+          'earnrate-watch://bonuses',
+          'row category:dining',
+          'row merchant:costco',
+          'row abroad',
+          'bonuses',
+          'nil',
+          'nil',
+          'nil',
+          'nil',
+          'nil',
+          'nil',
+          'nil',
+          'nil',
+          'nil',
+          'nil',
+          'open',
+          'nil',
+          'Groceries',
+          'none',
+          'none',
+        ].join('|'),
+        'face|Amex Gold|#1d3f7a|none',
+        `fixture-rules|${Array(10).fill('true').join('|')}`,
       ])
     } finally {
       await rm(dir, { recursive: true, force: true })

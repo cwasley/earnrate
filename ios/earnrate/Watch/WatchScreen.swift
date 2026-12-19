@@ -17,6 +17,25 @@ nonisolated struct WatchScreen: Equatable {
         let rate: String
         let conditions: [String]
         let rule: WatchRule?
+        var color: String? = nil
+    }
+
+    // A tracked welcome bonus, in the engine's order, as recorded.
+    struct Bonus: Equatable, Identifiable {
+        let id: String
+        let name: String
+        let fullName: String
+        let figure: String
+        let of: String?
+        let fraction: Double?
+        let days: String?
+        let posts: String?
+        let color: String?
+
+        var spoken: String {
+            ([fullName, [figure, of].compactMap { $0 }.joined(separator: " ")] + [days, posts].compactMap { $0 })
+                .joined(separator: ". ")
+        }
     }
 
     struct Row: Equatable, Identifiable {
@@ -56,10 +75,12 @@ nonisolated struct WatchScreen: Equatable {
     enum Route: Hashable {
         case answer(String)
         case explain(String)
+        case bonuses
 
         var key: String {
             switch self {
             case .answer(let key), .explain(let key): key
+            case .bonuses: "bonuses"
             }
         }
     }
@@ -71,6 +92,7 @@ nonisolated struct WatchScreen: Equatable {
     let here: Row?
     let everyday: [Row]
     let places: [Row]
+    let bonuses: [Bonus]
     let updated: Date
     // When this changes with no new snapshot: Here expires, or the day's
     // picks do.
@@ -85,14 +107,24 @@ nonisolated struct WatchScreen: Equatable {
             here = nil
             everyday = []
             places = []
+            bonuses = []
             next = nil
             return
         }
         message = nil
         let rules = tables.rules ?? []
-        everyday = tables.everyday.map { Self.row($0, rules: rules) }
-        places = tables.kinds.map { Self.row($0, rules: rules) }
-        here = tables.here.flatMap { $0.fresh(at: now) ? Self.row($0, rules: rules) : nil }
+        let colors = tables.cards ?? [:]
+        everyday = tables.everyday.map { Self.row($0, rules: rules, colors: colors) }
+        places = tables.kinds.map { Self.row($0, rules: rules, colors: colors) }
+        here = tables.here.flatMap { $0.fresh(at: now) ? Self.row($0, rules: rules, colors: colors) : nil }
+        var seen = Set<String>()
+        bonuses = tables.bonuses.compactMap { bonus in
+            guard seen.insert(bonus.cardId).inserted else { return nil }
+            return Bonus(
+                id: bonus.cardId, name: bonus.name, fullName: bonus.fullName, figure: bonus.figure, of: bonus.of,
+                fraction: bonus.fraction, days: bonus.days, posts: bonus.posts, color: colors[bonus.cardId]
+            )
+        }
         next = [here?.expires, snapshot.until].compactMap { $0 }.min()
     }
 
@@ -101,17 +133,23 @@ nonisolated struct WatchScreen: Equatable {
     }
 
     // Whether a pushed screen still has something to show: its row, and for
-    // an explanation, the row's pick.
+    // an explanation, the row's pick. The bonuses show while the picks do.
     func shows(_ route: Route) -> Bool {
+        if route == .bonuses { return message == nil }
         guard let row = row(route.key) else { return false }
         if case .explain = route { return row.pick != nil }
         return true
     }
 
-    private static func row(_ row: WatchRow, rules: [WatchRule]) -> Row {
+    // The everyday row a complication opens, while it's still on the list.
+    func everydayRow(_ id: String) -> Row? {
+        everyday.first { $0.id == id }
+    }
+
+    private static func row(_ row: WatchRow, rules: [WatchRule], colors: [String: String]) -> Row {
         let rule = row.rule.flatMap { rules.indices.contains($0) ? rules[$0] : nil }
-        let pick: Pick? = if row.cardId != nil, let name = row.name, let rate = row.rate {
-            Pick(name: name, rate: rate, conditions: row.conditions, rule: rule)
+        let pick: Pick? = if let card = row.cardId, let name = row.name, let rate = row.rate {
+            Pick(name: name, rate: rate, conditions: row.conditions, rule: rule, color: colors[card])
         } else {
             nil
         }

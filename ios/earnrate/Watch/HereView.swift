@@ -8,6 +8,7 @@ struct AnswerView: View {
     let updated: Date
     let explain: () -> Void
     @Environment(\.redactionReasons) private var redaction
+    @ScaledMetric(relativeTo: .title3) private var swatch: CGFloat = 13
 
     var body: some View {
         ScrollView {
@@ -23,8 +24,11 @@ struct AnswerView: View {
                     .privacySensitive(row.here)
                 if let pick = row.pick {
                     Group {
-                        Text(pick.name)
-                            .font(.title3.weight(.semibold))
+                        HStack(spacing: 6) {
+                            CardSwatch(color: pick.color, height: swatch)
+                            Text(pick.name)
+                        }
+                        .font(.title3.weight(.semibold))
                         Text(pick.rate)
                             .font(.headline)
                             .foregroundStyle(.tint)

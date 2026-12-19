@@ -20,6 +20,13 @@ struct EverydayView: View {
             Section {
                 ForEach(screen.everyday) { line($0) }
             }
+            if !screen.bonuses.isEmpty {
+                Button {
+                    open(.bonuses)
+                } label: {
+                    Label("Bonus progress", systemImage: "gift")
+                }
+            }
             if !screen.places.isEmpty {
                 if more {
                     Section("In store") {
@@ -67,6 +74,7 @@ struct NotNearby: View {
 
 struct RowLine: View {
     let row: WatchScreen.Row
+    @ScaledMetric(relativeTo: .footnote) private var swatch: CGFloat = 10
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
@@ -75,7 +83,10 @@ struct RowLine: View {
                 .privacySensitive(row.here)
             if let pick = row.pick {
                 Group {
-                    Text(pick.name)
+                    HStack(spacing: 4) {
+                        CardSwatch(color: pick.color, height: swatch)
+                        Text(pick.name)
+                    }
                     Text(pick.rate)
                         .foregroundStyle(.tint)
                 }
