@@ -89,8 +89,12 @@ struct WatchPurchasesView: View {
             TextField("Amount", text: $typed)
                 .keyboardType(.decimalPad)
             Button("Confirm") {
-                guard let item = editing, let value = DollarField.number(typed), value > 0 else { return }
-                Task { await confirm(item, cents: Int((value * 100).rounded())) }
+                guard let item = editing else { return }
+                guard let cents = Self.cents(typed) else {
+                    Task { refusal = "Enter the amount you paid." }
+                    return
+                }
+                Task { await confirm(item, cents: cents) }
             }
             Button("Cancel", role: .cancel) {}
         }
@@ -230,6 +234,15 @@ struct WatchPurchasesView: View {
             .buttonStyle(.borderless)
         }
         .padding(.vertical, 2)
+    }
+
+    // A typed amount in cents, within what Spending's log takes
+    // (`ApplePayLog.checkAmount`); nil for anything else.
+    static func cents(_ text: String) -> Int? {
+        guard let value = DollarField.number(text) else { return nil }
+        let cents = (value * 100).rounded()
+        guard cents >= 1, cents <= 9_007_199_254_740_991 else { return nil }
+        return Int(cents)
     }
 
     // The reason in a few plain words, under the card and date.

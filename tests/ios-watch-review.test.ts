@@ -121,6 +121,21 @@ describe('Watch purchases on the phone', () => {
     expect(menu).toMatch(/if entry\.watch == nil,/)
   })
 
+  test('an edited amount past what the log takes asks for the amount, never traps', async () => {
+    const view = await source('WatchPurchasesView.swift')
+    expect(view).not.toMatch(/Int\(\(value \* 100\)\.rounded\(\)\)/)
+    const cents = body(view, 'static func cents(')
+    expect(cents).toContain(
+      'guard cents >= 1, cents <= 9_007_199_254_740_991 else { return nil }',
+    )
+    expect(cents.indexOf('guard cents >= 1')).toBeLessThan(
+      cents.indexOf('Int(cents)'),
+    )
+    expect(view).toMatch(
+      /guard let cents = Self\.cents\(typed\) else \{\s*Task \{ refusal = "Enter the amount you paid\." \}/,
+    )
+  })
+
   test('pending estimates and kept routes expire with the inbox’s 30 days', async () => {
     const booking = await source('WatchBooking.swift')
     const tidy = body(booking, 'func tidy(')
