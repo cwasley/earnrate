@@ -88,7 +88,14 @@ describe('Watch purchases on the phone', () => {
     expect(count).toMatch(
       /entry\.state == \.review \|\| entry\.state == \.pending,\s*Self\.countable\.contains\(entry\.review \?\? \(entry\.state == \.pending \? "retired" : "stale"\)\),/,
     )
-    for (const held of ['period', 'day', 'route', 'conditions', 'refused', 'used'])
+    for (const held of [
+      'period',
+      'day',
+      'route',
+      'conditions',
+      'refused',
+      'used',
+    ])
       expect(booking).not.toMatch(
         new RegExp(`static let countable[^\\n]*"${held}"`),
       )

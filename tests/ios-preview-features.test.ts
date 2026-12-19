@@ -163,7 +163,9 @@ describe('what the preview gate turns on', () => {
 
   test('the Lock Screen trip is registered in every build', () => {
     const widgets = source('earnrateWidgets/EarnrateWidgets.swift')
-    expect(widgets).toMatch(/BonusWidget\(\)\s*ShoppingActivity\(\)\s*CardForHereControl\(\)/)
+    expect(widgets).toMatch(
+      /BonusWidget\(\)\s*ShoppingActivity\(\)\s*CardForHereControl\(\)/,
+    )
     expect(source('earnrateWidgets/ShoppingActivity.swift')).not.toContain(
       '#if DEBUG',
     )

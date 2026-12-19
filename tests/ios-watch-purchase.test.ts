@@ -323,9 +323,7 @@ test('a purchase whose nudge the phone already took is held as used, which confi
   )
   expect(stale.outcome === 'review' && stale.reason).toBe('used')
   // Without a delivery, the phone's word on one is beside the point.
-  expect(check(here, eventOf(here), { delivery: 'used' }).outcome).toBe(
-    'exact',
-  )
+  expect(check(here, eventOf(here), { delivery: 'used' }).outcome).toBe('exact')
 })
 
 test('an estimate waits as pending and counts nothing', () => {

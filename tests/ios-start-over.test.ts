@@ -36,7 +36,14 @@ test('nothing gates Start over to a kind of build, and only the score screen sta
   const callers: string[] = []
   for (const file of files) {
     const source = await swift(file)
-    expect(source).not.toMatch(/TestBuild|AppTransaction/)
+    // The one build check is the preview gate, which Start over never reads.
+    if (file !== 'PreviewFeatures.swift')
+      expect(source).not.toMatch(/TestBuild|AppTransaction/)
+    if (source.includes('func startScoreOver()')) {
+      const start = source.indexOf('func startScoreOver()')
+      const body = source.slice(start, source.indexOf('\n    }\n', start))
+      expect(body).not.toMatch(/PreviewFeatures|WatchBooking\.enabled/)
+    }
     if (
       source.includes('startScoreOver()') &&
       !source.includes('func startScoreOver()')
