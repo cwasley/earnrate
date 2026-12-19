@@ -179,6 +179,7 @@ test('a Here row too long to fit points to the phone, and the payload still fits
     rule: null,
     open: 'phone',
     reason: null,
+    tag: null,
     expires: NOW + 60_000,
   })
   expect(JSON.stringify(fit)).not.toContain('Very Long')

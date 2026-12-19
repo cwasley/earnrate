@@ -45,8 +45,10 @@ nonisolated struct WatchScreen: Equatable {
         let key: String
         let label: String
         let pick: Pick?
-        // With no pick: the phone's reason, when it sent one.
+        // With no pick: the phone's reason, when it sent one, and the few
+        // words the list shows for it.
         let reason: String?
+        let tag: String?
         // With no pick: the answer needs the phone (a condition the Watch
         // can't carry, or a store it isn't sure of).
         let onPhone: Bool
@@ -54,8 +56,15 @@ nonisolated struct WatchScreen: Equatable {
 
         var here: Bool { id == WatchScreen.hereId }
 
-        // The list shows one condition; the rest are a tap away.
-        var more: Int { max(0, (pick?.conditions.count ?? 0) - 1) }
+        // The list's one short line beside the rate or under the label: how
+        // many conditions come with the pick, or a few words in place of
+        // one. The row's own screen says them all.
+        var marker: String? {
+            if let pick { return WatchWords.conditions(pick.conditions.count) }
+            if let tag { return tag }
+            if let reason, reason.count <= WatchScreen.shortReason { return reason }
+            return onPhone ? nil : "No pick"
+        }
 
         // VoiceOver reads the card, what it's for and every condition together.
         var spoken: String {
@@ -87,6 +96,8 @@ nonisolated struct WatchScreen: Equatable {
 
     static let hereId = "here"
     static let checkPhone = "Check on iPhone"
+    // A reason this short ("Requires Amazon Prime.") shows on the list as it is.
+    static let shortReason = 30
 
     let message: Message?
     let here: Row?
@@ -159,6 +170,7 @@ nonisolated struct WatchScreen: Equatable {
             label: row.label,
             pick: pick,
             reason: pick == nil ? row.reason : nil,
+            tag: pick == nil ? row.tag : nil,
             onPhone: pick == nil && (row.open != nil || row.reason == nil),
             expires: row.expires.map { Date(timeIntervalSince1970: Double($0) / 1000) }
         )

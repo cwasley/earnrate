@@ -12,7 +12,8 @@
       "conditions": [],
       "rule": 0,
       "open": null,
-      "reason": null
+      "reason": null,
+      "tag": null
     }
   ],
   "kinds": [
@@ -25,7 +26,8 @@
       "conditions": [],
       "rule": null,
       "open": "phone",
-      "reason": "Activate Freedom Flex's bonus by Dec 14 to earn 5% here."
+      "reason": "Activate Freedom Flex's bonus by Dec 14 to earn 5% here.",
+      "tag": "Activate first"
     },
     {
       "id": "kind:dining",
@@ -36,7 +38,8 @@
       "conditions": [],
       "rule": null,
       "open": "phone",
-      "reason": "Activate Freedom Flex's bonus by Dec 14 to earn 7% here."
+      "reason": "Activate Freedom Flex's bonus by Dec 14 to earn 7% here.",
+      "tag": "Activate first"
     },
     {
       "id": "kind:dining.fast_food",
@@ -47,7 +50,8 @@
       "conditions": [],
       "rule": null,
       "open": "phone",
-      "reason": "Activate Freedom Flex's bonus by Dec 14 to earn 7% here."
+      "reason": "Activate Freedom Flex's bonus by Dec 14 to earn 7% here.",
+      "tag": "Activate first"
     },
     {
       "id": "kind:dining.fast_food|Coffee shop",
@@ -58,7 +62,8 @@
       "conditions": [],
       "rule": null,
       "open": "phone",
-      "reason": "Activate Freedom Flex's bonus by Dec 14 to earn 7% here."
+      "reason": "Activate Freedom Flex's bonus by Dec 14 to earn 7% here.",
+      "tag": "Activate first"
     },
     {
       "id": "kind:dining.bars",
@@ -69,7 +74,8 @@
       "conditions": [],
       "rule": null,
       "open": "phone",
-      "reason": null
+      "reason": null,
+      "tag": null
     },
     {
       "id": "kind:gas",
@@ -80,7 +86,8 @@
       "conditions": [],
       "rule": 1,
       "open": null,
-      "reason": null
+      "reason": null,
+      "tag": null
     },
     {
       "id": "kind:drugstore",
@@ -91,7 +98,8 @@
       "conditions": [],
       "rule": 2,
       "open": null,
-      "reason": null
+      "reason": null,
+      "tag": null
     }
   ],
   "here": null,

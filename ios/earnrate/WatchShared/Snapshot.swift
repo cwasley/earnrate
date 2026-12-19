@@ -187,6 +187,8 @@ nonisolated struct WatchRow: Codable, Equatable {
     let reason: String?
     let expires: Int64? // ms; Here only
     var rule: Int? = nil
+    // With no pick: a few words the lists show in the reason's place.
+    var tag: String? = nil
 
     func fresh(at now: Date) -> Bool {
         guard let expires else { return true }
@@ -300,5 +302,18 @@ nonisolated struct WatchFace: Codable, Equatable {
     // What the face says in place of a pick.
     var message: String {
         status == .addCards ? "Add cards on iPhone" : "Open earnrate on iPhone"
+    }
+}
+
+// Words the Watch app and its face share.
+nonisolated enum WatchWords {
+    // How many conditions come with a pick, where only the count shows: the
+    // row's own screen lists them.
+    static func conditions(_ count: Int) -> String? {
+        switch count {
+        case 0: nil
+        case 1: "1 condition"
+        default: "\(count) conditions"
+        }
     }
 }

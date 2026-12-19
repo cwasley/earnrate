@@ -373,6 +373,25 @@ test('a row with no pick keeps its reason on the Watch', () => {
     if (row.cardId === null) expect(row.open ?? row.reason).not.toBeNull()
 })
 
+test("the lists' tag says another card's bonus comes first, and only that", () => {
+  const w = watch({ wallet: nine, today: TODAY, now: NOW })
+  const rows = [...w.compact.everyday, ...w.compact.kinds]
+  const dining = w.compact.everyday.find((r) => r.id === 'category:dining')
+  expect(dining).toMatchObject({
+    cardId: null,
+    open: 'phone',
+    reason: "Activate Freedom Flex's bonus by Dec 14 to earn 7% here.",
+    tag: 'Activate first',
+  })
+  for (const row of rows) {
+    if (row.tag !== null) expect(row.reason).toMatch(/^Activate /)
+    if (row.cardId !== null) expect(row.tag).toBeNull()
+  }
+  expect(
+    w.compact.everyday.find((r) => r.id === 'merchant:amazon'),
+  ).toMatchObject({ reason: 'Requires Amazon Prime.', tag: null })
+})
+
 test('a store where the card it takes earns nothing spendable says that, not why the other is turned away', () => {
   const wallet = {
     cards: [{ id: 'amex-gold' }, { id: 'td-bank-nordstrom-visa' }],

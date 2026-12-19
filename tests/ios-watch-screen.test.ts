@@ -60,9 +60,9 @@ let dining = nine.row("category:dining")!
 let costco = nine.row("merchant:costco")!
 let netflix = nine.row("merchant:netflix")!
 line("rows", [
-    groceries.spoken, "\\(groceries.more)",
+    groceries.spoken, groceries.marker ?? "none",
     dining.spoken, "\\(dining.onPhone)",
-    costco.spoken, "\\(costco.more)",
+    costco.spoken, costco.marker ?? "none",
     netflix.spoken,
     nine.row(nine.here!.key)?.label ?? "none", "\\(nine.row(nine.here!.key)!.here)", nine.row("here")?.label ?? "none",
     nine.row("kind:gas")?.label ?? "none",
@@ -139,6 +139,11 @@ line("links", links + [
 ])
 let face = WatchFixtures.face(.bonus, now: now)
 line("face", [face.bonus?.name ?? "none", face.rows.first?.color ?? "none", WatchFixtures.face(.picks, now: now).bonus?.name ?? "none"])
+let amazon = nine.row("merchant:amazon")!
+line("markers", [
+    dining.marker ?? "none", amazon.marker ?? "none", netflix.marker ?? "none", none.marker ?? "none",
+    nine.row("category:gas")!.marker ?? "none", unsure.marker ?? "none",
+] + WatchFixtures.screen(.picks, now: now).everyday.map { $0.marker ?? "none" })
 line("fixture-rules", WatchFixtures.Screen.allCases.map { case_ in
     let s = WatchFixtures.screen(case_, now: now)
     return "\\(([s.here].compactMap { $0 } + s.everyday + s.places).allSatisfy { $0.pick == nil || $0.pick?.rule != nil })"
@@ -201,11 +206,11 @@ test.skipIf(!swiftc)(
         [
           'rows',
           'Groceries. Amex Blue Cash Preferred, 6% cash back. U.S. purchases only. Up to $6,000 of spending a calendar year. Superstores, convenience stores, warehouse clubs and meal-kit delivery services are not supermarkets',
-          '2',
+          '3 conditions',
           "Dining. Activate Freedom Flex's bonus by Dec 14 to earn 7% here. Check on iPhone",
           'true',
           'Costco. Chase Sapphire Preferred, 1x Chase Ultimate Rewards. Visa only in-store. Assumes an in-store purchase',
-          '1',
+          '2 conditions',
           'Streaming (Netflix). Check on iPhone',
           'Whole Foods Market',
           'true',
@@ -279,6 +284,23 @@ test.skipIf(!swiftc)(
           'none',
         ].join('|'),
         'face|Amex Gold|#1d3f7a|none',
+        // The lists show a count, a tag or a short reason, never a sentence:
+        // the row's own screen has them whole.
+        [
+          'markers',
+          'Activate first',
+          'Requires Amazon Prime.',
+          'none',
+          'No pick',
+          'none',
+          'none',
+          '3 conditions',
+          'Activate first',
+          'none',
+          '2 conditions',
+          'none',
+          'none',
+        ].join('|'),
         `fixture-rules|${Array(10).fill('true').join('|')}`,
       ])
     } finally {
@@ -307,18 +329,21 @@ test('the Watch screens keep picks private, spoken whole and one tap from their 
   expect(explain).not.toMatch(
     /Text\(pick\.(name|rate)\)|Based on your saved cards/,
   )
-  // A reason with no pick can name a card and its offer, so it's hidden too.
-  for (const view of [list, answer])
-    expect(view).toMatch(/Text\(reason\)[^}]*?\.privacySensitive\(\)/)
+  // A reason with no pick can name a card and its offer, so it's hidden
+  // too, and so is the list's few words in its place.
+  expect(answer).toMatch(/Text\(reason\)[^}]*?\.privacySensitive\(\)/)
+  expect(list).toMatch(/Text\(marker\)[^}]*?\.privacySensitive\(\)/)
   // Each row and answer is read as one: card, what it's for, every
   // condition, and only what it's for while private text is hidden.
   for (const view of [list, answer])
     expect(view).toMatch(
       /\.accessibilityLabel\(redaction\.contains\(\.privacy\) \? row\.spokenPrivately : row\.spoken\)/,
     )
-  // Every condition shows on the answer; the list shows one and a count.
+  // Every condition shows on the answer; the list shows only a count, or a
+  // few words in a reason's place.
   expect(answer).toMatch(/ForEach\(pick\.conditions/)
-  expect(list).toMatch(/row\.more > 0/)
+  expect(list).toMatch(/row\.marker/)
+  expect(list).not.toMatch(/pick\.conditions|Text\(reason\)/)
   // The explanation is its own button, only under a pick.
   expect(answer).toMatch(
     /if row\.pick != nil \{\s*Button\("How this is worked out"/,
@@ -350,3 +375,4 @@ test('the Watch screens keep picks private, spoken whole and one tap from their 
   expect(views).not.toMatch(/cardId|lineLimit/)
   expect(views).not.toMatch(/\u2212/)
 })
+

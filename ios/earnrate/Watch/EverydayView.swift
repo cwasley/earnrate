@@ -72,6 +72,8 @@ struct NotNearby: View {
     }
 }
 
+// A quick reference: what it's for, the card and its rate, and at most a
+// few words more. Conditions and reasons in full are one tap away.
 struct RowLine: View {
     let row: WatchScreen.Row
     @ScaledMetric(relativeTo: .footnote) private var swatch: CGFloat = 10
@@ -92,24 +94,16 @@ struct RowLine: View {
                 }
                 .font(.footnote)
                 .privacySensitive()
-                if let first = pick.conditions.first {
-                    Text(row.more > 0 ? "\(first) +\(row.more) more" : first)
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                        .privacySensitive()
-                }
-            } else {
-                if let reason = row.reason {
-                    Text(reason)
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                        .privacySensitive()
-                }
-                if row.onPhone {
-                    Label(WatchScreen.checkPhone, systemImage: "iphone")
-                        .font(.footnote)
-                        .foregroundStyle(.tint)
-                }
+            }
+            if let marker = row.marker {
+                Text(marker)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .privacySensitive()
+            } else if row.onPhone {
+                Label(WatchScreen.checkPhone, systemImage: "iphone")
+                    .font(.footnote)
+                    .foregroundStyle(.tint)
             }
         }
         .padding(.vertical, 2)

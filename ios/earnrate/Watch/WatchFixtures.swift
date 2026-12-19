@@ -209,17 +209,17 @@ nonisolated enum WatchFixtures {
     ], "6% cash back at supermarkets", card: "amex-blue-cash-preferred")
     private static let gas = Pick("Chase Sapphire Preferred", "3x Chase Ultimate Rewards", [], "3x Chase Ultimate Rewards at gas stations and EV charging", card: "chase-sapphire-preferred")
 
-    private static func row(_ id: String, _ label: String, _ pick: Pick?, open: WatchRow.Open? = nil, reason: String? = nil, expires: Int64? = nil) -> WatchRow {
+    private static func row(_ id: String, _ label: String, _ pick: Pick?, open: WatchRow.Open? = nil, reason: String? = nil, tag: String? = nil, expires: Int64? = nil) -> WatchRow {
         WatchRow(
             id: id, label: label, cardId: pick?.card, name: pick?.name, rate: pick?.rate,
             conditions: pick?.conditions ?? [], open: open, reason: reason, expires: expires,
-            rule: pick.flatMap { ruleLines.firstIndex(of: $0.rule) }
+            rule: pick.flatMap { ruleLines.firstIndex(of: $0.rule) }, tag: tag
         )
     }
 
     private static let rows = [
         row("category:grocery.supermarket", "Groceries", grocery),
-        row("category:dining", "Dining", nil, open: .phone, reason: "Activate Freedom Flex's bonus by Dec 14 to earn 7% here."),
+        row("category:dining", "Dining", nil, open: .phone, reason: "Activate Freedom Flex's bonus by Dec 14 to earn 7% here.", tag: "Activate first"),
         row("category:gas", "Gas", gas),
         row("merchant:costco", "Costco", Pick("Chase Sapphire Preferred", "1x Chase Ultimate Rewards", ["Visa only in-store.", "Assumes an in-store purchase."], "1x Chase Ultimate Rewards on everything else", card: "chase-sapphire-preferred")),
         row("merchant:netflix", "Streaming (Netflix)", nil, open: .phone),
