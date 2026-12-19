@@ -218,7 +218,7 @@ describe('the trip controls', () => {
       /if nudges\.picked\.count >= text\.max \{\s*Text\(text\.full\)[^}]*\}\s*(?:\/\/[^\n]*\n\s*)*if nudges\.picked\.count < text\.max \|\| \(lock && nudges\.picked\.contains\(where: \\\.unchecked\)\) \{\s*NavigationLink \{\s*AddStoresView\(text: text\)/,
     )
     expect(section).toContain(
-      'more: lock ? (auto ? ShoppingCopy.autoMaps : ShoppingCopy.pickedMaps) : (auto ? text.autoFooter : text.footer)',
+      'more: lock ? ShoppingCopy.addMaps : (auto ? text.autoFooter : text.footer)',
     )
   })
 
@@ -321,6 +321,7 @@ describe('the words', () => {
       'needsCards',
       'needsStores',
       'readdStores',
+      'addMaps',
     ]) {
       const line = read(name)
       expect(line.length).toBeLessThanOrEqual(140)
@@ -329,6 +330,12 @@ describe('the words', () => {
     expect(read('autoMaps')).toContain('Apple Maps')
     expect(read('autoMaps')).toContain('earnrate never gets your location')
     expect(read('pickedMaps')).toContain('no searches in the background')
+    expect(read('addMaps')).toBe(
+      'Adding stores sends your location to Apple Maps.',
+    )
+    // The (i) under the picks says only what the trip's footer above doesn't.
+    expect(read('addMaps').length).toBeLessThan(read('autoMaps').length)
+    expect(read('addMaps').length).toBeLessThan(read('pickedMaps').length)
   })
 })
 

@@ -322,9 +322,10 @@ struct StoreNudgesSection: View {
             } header: {
                 Text(text.picked).foregroundStyle(Color.inkSecondary)
             } footer: {
+                // With Lock Screen, the trip's footer above says what a trip sends.
                 SettingFooter(
                     privacy: text.privacy,
-                    more: lock ? (auto ? ShoppingCopy.autoMaps : ShoppingCopy.pickedMaps) : (auto ? text.autoFooter : text.footer)
+                    more: lock ? ShoppingCopy.addMaps : (auto ? text.autoFooter : text.footer)
                 )
             }
         }
