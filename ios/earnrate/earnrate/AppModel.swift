@@ -3474,7 +3474,7 @@ struct BillRequest: Equatable {
             "store": nudges.watchStore(at: now) ?? NSNull(),
         ]
         guard let data = try? await raw("watch", fields, wallet: true, worker: isReady, sent: Sent(wallet: saved, spending: [:])),
-              !Task.isCancelled, (try? wallet.read()) == saved,
+              !Task.isCancelled, sender.unchanged(since: saved, read: { try wallet.read() }),
               var compact = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["compact"] as? [String: Any]
         else { return }
         if let live = nudges.watchLive(at: now) {

@@ -1,0 +1,32 @@
+import { readFile } from 'node:fs/promises'
+import path from 'node:path'
+import { describe, expect, test } from 'vitest'
+import { ROOT } from './helpers.ts'
+
+const APP = path.join(ROOT, 'ios/earnrate')
+const source = (file: string) => readFile(path.join(APP, file), 'utf8')
+
+// A declaration's body, from its head to its closing brace.
+const body = (text: string, head: string) => {
+  const start = text.indexOf(head)
+  if (start < 0) throw new Error(`${head} not found`)
+  let depth = 0
+  for (let i = text.indexOf('{', start); i < text.length; i++) {
+    if (text[i] === '{') depth++
+    else if (text[i] === '}' && --depth === 0) return text.slice(start, i + 1)
+  }
+  throw new Error(`${head} has no end`)
+}
+
+describe('the phone sends the Watch only picks from the wallet it read', () => {
+  test('a wallet that turns unreadable before the send owes the update', async () => {
+    const send = body(
+      await source('earnrate/AppModel.swift'),
+      'private func sendWatch(',
+    )
+    expect(send).toContain(
+      'sender.unchanged(since: saved, read: { try wallet.read() }),',
+    )
+    expect(send).not.toContain('(try? wallet.read()) == saved')
+  })
+})
