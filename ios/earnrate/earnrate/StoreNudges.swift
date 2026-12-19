@@ -977,7 +977,10 @@ nonisolated struct NudgeWatchRows: Decodable {
             guard self.epoch == begun, self.on else { return }
             self.hereArrived(batch, epoch: begun)
             switch self.delivery {
-            case .lockScreen: await self.live(batch, epoch: begun)
+            case .lockScreen:
+                await self.live(batch, epoch: begun)
+                // `arriving` may have retired the stop shown, with no new one.
+                self.hereChanged(false)
             case .notification: await self.decide(batch.map(\.place), near: here, after: delay, again: again, epoch: begun)
             case nil: return
             }

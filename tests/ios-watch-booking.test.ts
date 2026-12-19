@@ -42,3 +42,13 @@ test('-EarnrateWatchReceiptChecks runs the inbox checks beside the partner check
   )
   expect(checks).not.toContain('#endif')
 })
+
+test('after a Lock Screen stop is decided, the Watch hears whether the live pick still shows', async () => {
+  const nudges = await source('earnrate/StoreNudges.swift')
+  expect(body(nudges, 'private func arrived(at batch:')).toMatch(
+    /case \.lockScreen:\s*await self\.live\(batch, epoch: begun\)\s*(\/\/[^\n]*\s*)?self\.hereChanged\(false\)/,
+  )
+  expect(body(nudges, 'private func hereChanged(')).toMatch(
+    /guard changed \|\| live != liveSent else \{ return \}/,
+  )
+})
