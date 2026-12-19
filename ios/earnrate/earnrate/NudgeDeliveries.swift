@@ -15,17 +15,26 @@ nonisolated struct NudgeDelivery: Codable, Equatable, Identifiable {
     let day: String
     let at: Date
     // nil until I used it is taken: `phone` (its amount opened there),
-    // `queued` (waiting in Watch purchases) or `settled` (recorded or
-    // discarded from there). Read as a string so a later value never makes
+    // `queued` (waiting in Watch purchases), `settled` (recorded or
+    // discarded from there) or `watch` (a Watch purchase carrying it was
+    // checked, by `event`). Read as a string so a later value never makes
     // the file unreadable.
     var use: String?
     var usedAt: Date?
+    var event: String?
 
     static let phone = "phone"
     static let queued = "queued"
     static let settled = "settled"
+    static let watch = "watch"
 
     var waiting: Bool { use == Self.queued }
+
+    // Untaken, or taken by this Watch purchase (checked again after a write
+    // that failed).
+    func open(to event: String) -> Bool {
+        use == nil || (use == Self.watch && self.event == event)
+    }
 }
 
 // Where an answer opened from a nudge's I used it records: the card it
@@ -48,11 +57,25 @@ nonisolated enum NudgeDeliveries {
         return Array(current.suffix(most))
     }
 
-    // The identity the engine books against: only for one whose I used it
-    // hasn't gone another way (opened on the phone, or waiting there).
-    static func bookable(_ list: [NudgeDelivery], _ id: String) -> [String: String]? {
-        guard let found = list.first(where: { $0.id == id }), found.use == nil else { return nil }
+    // The identity the engine books `event` against: only for one whose I
+    // used it hasn't gone another way (opened on the phone, waiting there,
+    // or another Watch purchase).
+    static func bookable(_ list: [NudgeDelivery], _ id: String, event: String) -> [String: String]? {
+        guard let found = list.first(where: { $0.id == id }), found.open(to: event) else { return nil }
         return ["merchantId": found.merchantId, "cardId": found.cardId, "day": found.day]
+    }
+
+    // A Watch purchase carrying it was checked: taken by that event, so the
+    // phone never opens a second sheet for the same visit. False when it
+    // went another way first.
+    static func watched(_ list: inout [NudgeDelivery], _ id: String, event: String, now: Date) -> Bool {
+        guard let i = list.firstIndex(where: { $0.id == id }), list[i].open(to: event) else { return false }
+        if list[i].use == nil {
+            list[i].use = NudgeDelivery.watch
+            list[i].event = event
+            list[i].usedAt = now
+        }
+        return true
     }
 
     // I used it taken once: `how` is phone or queued. A second tap, or one

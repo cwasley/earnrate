@@ -1412,8 +1412,14 @@ nonisolated struct NudgeWatchRows: Decodable {
     }
 
     // The store and card a Watch purchase with this delivery may book.
-    func bookable(_ id: String) -> [String: String]? {
-        NudgeDeliveryFile.shared.read().flatMap { NudgeDeliveries.bookable($0, id) }
+    func bookable(_ id: String, event: String) -> [String: String]? {
+        NudgeDeliveryFile.shared.read().flatMap { NudgeDeliveries.bookable($0, id, event: event) }
+    }
+
+    // Taken by a Watch purchase once checked: nil when it couldn't be
+    // saved, false when it went another way first.
+    func watchTook(_ id: String, event: String) -> Bool? {
+        changeDeliveries { NudgeDeliveries.watched(&$0, id, event: event, now: .now) }
     }
 
     // I used it on the phone or from a Watch: `opens` when it was tapped

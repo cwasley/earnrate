@@ -71,7 +71,7 @@ func delivery(_ id: String, at: Date, card: String = "amex-gold") -> NudgeDelive
 }
 var list = [delivery("d-1", at: now), delivery("d-2", at: now), delivery("d-3", at: now.addingTimeInterval(-60))]
 func book(_ id: String) -> String {
-    NudgeDeliveries.bookable(list, id).map { "\\($0["merchantId"]!)/\\($0["cardId"]!)/\\($0["day"]!)" } ?? "none"
+    NudgeDeliveries.bookable(list, id, event: "e-1").map { "\\($0["merchantId"]!)/\\($0["cardId"]!)/\\($0["day"]!)" } ?? "none"
 }
 var said = [book("d-1"), book("d-9")]
 said.append(NudgeDeliveries.take(&list, "d-1", how: NudgeDelivery.queued, now: now)?.use ?? "none")
@@ -85,6 +85,21 @@ said.append("\\(NudgeDeliveries.settle(&list, "d-2")):\\(NudgeDeliveries.settle(
 said.append(NudgeDeliveries.waiting(list).map(\\.id).joined(separator: ","))
 line(said)
 
+// A Watch purchase that was checked takes it: only that event books it
+// again, and the phone can't take it.
+var watched = [delivery("w-1", at: now), delivery("w-2", at: now)]
+_ = NudgeDeliveries.take(&watched, "w-2", how: NudgeDelivery.queued, now: now)
+line([
+    "\\(NudgeDeliveries.watched(&watched, "w-1", event: "e-1", now: now))",
+    "\\(NudgeDeliveries.watched(&watched, "w-1", event: "e-1", now: now))",
+    "\\(NudgeDeliveries.watched(&watched, "w-1", event: "e-2", now: now))",
+    "\\(NudgeDeliveries.watched(&watched, "w-2", event: "e-1", now: now))",
+    NudgeDeliveries.bookable(watched, "w-1", event: "e-1") == nil ? "none" : "e-1",
+    NudgeDeliveries.bookable(watched, "w-1", event: "e-2") == nil ? "none" : "e-2",
+    NudgeDeliveries.take(&watched, "w-1", how: NudgeDelivery.phone, now: now)?.use ?? "none",
+    NudgeDeliveries.waiting(watched).map(\\.id).joined(separator: ","),
+])
+
 // Kept a week, or 30 days while one waits for an amount.
 var old = [delivery("week", at: now.addingTimeInterval(-8 * day)), delivery("wait", at: now.addingTimeInterval(-20 * day)),
            delivery("gone", at: now.addingTimeInterval(-31 * day)), delivery("new", at: now)]
@@ -95,7 +110,7 @@ line(NudgeDeliveries.tidy(old, now: now).map(\\.id))
 // A file from a later app with a use this one doesn't know still reads.
 let later = #"{"id":"d","place":"p","query":"Kroger","merchantId":"kroger","cardId":"amex-gold","day":"2026-12-06","at":0,"use":"split"}"#
 let read = try! JSONDecoder().decode(NudgeDelivery.self, from: Data(later.utf8))
-line([read.use ?? "nil", "\\(read.waiting)", "\\(NudgeDeliveries.bookable([read], "d") == nil)"])
+line([read.use ?? "nil", "\\(read.waiting)", "\\(NudgeDeliveries.bookable([read], "d", event: "e") == nil)"])
 
 // The stop's identity only when the engine gave both ids.
 line([
@@ -217,6 +232,7 @@ describe.skipIf(!swiftc)('a store nudge’s I used it', () => {
           'false:true:false',
           'd-3',
         ].join('|'),
+        'true|true|false|false|e-1|none|none|w-2',
         'wait|new',
         'split|false|true',
         'kroger/amex-gold|none|none',
@@ -320,9 +336,13 @@ describe('the notification’s actions', () => {
   test('a Watch purchase from I used it is checked against the nudge the phone kept', () => {
     const booking = source('earnrate/WatchBooking.swift')
     expect(booking).toContain(
-      'let delivery = (event["delivery"] as? String).flatMap { StoreNudges.shared.bookable($0) }',
+      'let delivery = used.flatMap { StoreNudges.shared.bookable($0, event: entry.event) }',
     )
     expect(booking).toContain('"delivery": delivery ?? NSNull(),')
+    // Taken under the writer once checked; unsaved, tried again.
+    expect(body(booking, 'private func check(')).toMatch(
+      /"seen": seen,\s*\]\)[\s\S]*?if let used, delivery != nil \{\s*switch StoreNudges\.shared\.watchTook\(used, event: entry\.event\) \{\s*case true\?: break\s*case false\?: throw NotBooked\.review\("stale"\)\s*case nil: throw CocoaError\(\.fileWriteUnknown\)\s*\}\s*\}\s*switch result\["outcome"\]/,
+    )
   })
 
   test('an answer opened by I used it records only the card the nudge named, once, dated when it was tapped', () => {

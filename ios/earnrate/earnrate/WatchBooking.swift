@@ -304,7 +304,8 @@ import Foundation
         let token = kept.tokens.first { $0["token"] as? String == named }
         let seen = try inbox.entries().filter { $0.event != entry.event }.flatMap { [$0.event] + ($0.delivery.map { [$0] } ?? []) }
         // From a nudge's I used it: the store and card that nudge named.
-        let delivery = (event["delivery"] as? String).flatMap { StoreNudges.shared.bookable($0) }
+        let used = event["delivery"] as? String
+        let delivery = used.flatMap { StoreNudges.shared.bookable($0, event: entry.event) }
         let result = try await call(engine, "watchPurchase", [
             "delivery": delivery ?? NSNull(),
             "event": event,
@@ -315,6 +316,15 @@ import Foundation
             "now": Int64((now.timeIntervalSince1970 * 1000).rounded(.down)),
             "seen": seen,
         ])
+        // Checked under the writer: taken by this event, so the phone can't
+        // open it too. Unsaved, it's tried again; taken meanwhile, held.
+        if let used, delivery != nil {
+            switch StoreNudges.shared.watchTook(used, event: entry.event) {
+            case true?: break
+            case false?: throw NotBooked.review("stale")
+            case nil: throw CocoaError(.fileWriteUnknown)
+            }
+        }
         switch result["outcome"] as? String {
         case "exact":
             guard let request = result["request"] as? [String: Any] else { throw NotBooked.rejected }
