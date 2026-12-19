@@ -345,7 +345,7 @@ describe('the app feeds Here from the arrivals store nudges take', () => {
     )
     const store = await source('WatchShared/SnapshotStore.swift')
     expect(body(store, 'func refreshFace(')).toMatch(
-      /throws \{\s*try dropExpiredHere\(now: now\)/,
+      /throws \{\s*try\? dropExpiredHere\(now: now\)/,
     )
   })
 })
