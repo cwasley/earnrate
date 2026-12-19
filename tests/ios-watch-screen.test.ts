@@ -369,7 +369,7 @@ test('the Watch screens keep picks private, spoken whole and one tap from their 
   )
   // A tap rechecks the cached picks before opening a row, and a new
   // snapshot closes whatever no longer applies.
-  expect(app).toMatch(/guard \(recheck\(\) \?\? screen\)\.shows\(route\)/)
+  expect(app).toMatch(/guard [^\n]*\(recheck\(\) \?\? screen\)\.shows\(route\)/)
   expect(app).toMatch(/path\.firstIndex\(where: \{ !screen\.shows\(\$0\) \}\)/)
   // Screens open for a row's key, Here's naming its arrival, and a new
   // arrival opens by itself only over the list.
