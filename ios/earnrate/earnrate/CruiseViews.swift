@@ -189,12 +189,13 @@ private struct AccountFactTiles: View {
         layout {
             ForEach(facts) { fact in
                 VStack(alignment: .leading, spacing: 2) {
-                    Image(systemName: symbol(fact))
-                        .font(.title3.weight(.semibold))
-                        .foregroundStyle(.tint)
-                        .frame(height: 24)
-                        .padding(.bottom, 4)
-                        .accessibilityHidden(true)
+                    if !size.isAccessibilitySize {
+                        Image(systemName: symbol(fact))
+                            .font(.title3.weight(.semibold))
+                            .foregroundStyle(.tint)
+                            .padding(.bottom, 4)
+                            .accessibilityHidden(true)
+                    }
                     Text(fact.label)
                         .font(.caption)
                         .foregroundStyle(Color.inkSecondary)
@@ -207,6 +208,10 @@ private struct AccountFactTiles: View {
                 .padding(10)
                 .background(.fill.tertiary, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                 .accessibilityElement(children: .combine)
+            }
+            // One fact keeps a tile's width, as two do.
+            if facts.count == 1 && !size.isAccessibilitySize {
+                Color.clear.frame(maxWidth: .infinity, maxHeight: 0)
             }
         }
         .fixedSize(horizontal: false, vertical: true)

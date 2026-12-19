@@ -112,7 +112,10 @@ describe("the bill's currency for a trip", () => {
         },
       ],
     })
-    expect(bill('carnival', 'US', ['BS'])).toBe('ship')
+    expect(onboardBill(catalog, 'carnival', 'US', ['BS'])?.currency).toBeNull()
+    expect(
+      onboardBill(catalog, 'carnival', 'US', ['BS'])?.sources,
+    ).toHaveLength(1)
     expect(bill('cunard', 'GB', ['FR'])).toBeNull()
   })
 

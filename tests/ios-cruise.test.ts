@@ -350,7 +350,9 @@ describe('nights on land before and after the cruise', () => {
 
   test('the page: the stay under the header, booking first, the hotel nights and In port', () => {
     const c = travel({ wallet: SAMPLE, today, trip: ROME }).trip.cruise
-    expect(c?.when).toBe('Mar 1 to 11, 2027 · 3 nights in Italy first')
+    expect(c?.when).toBe(
+      'Mar 1 to 11, 2027\u00a0· 3\u00a0nights in Italy first',
+    )
     expect(c?.modeAuto).toBe(
       'Comes on by itself for the trip, Mar 1 to 11, 2027.',
     )
@@ -366,7 +368,7 @@ describe('nights on land before and after the cruise', () => {
       trip: { ...ROME, cruise: { ...ROME.cruise, nightsAfter: 2 } },
     }).trip.cruise
     expect(both?.when).toBe(
-      'Mar 1 to 11, 2027 · 3 nights in Italy first, 2 after',
+      'Mar 1 to 11, 2027\u00a0· 3\u00a0nights in Italy first, 2 after',
     )
     expect(both?.port.stay).toBe('And in Italy before and after the cruise.')
     expect(both?.state.tiles.map((t) => t.label)).toContain('Hotels · 5 nights')

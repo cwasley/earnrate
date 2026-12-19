@@ -8580,7 +8580,8 @@ function tripCruise(
     when:
       stay === null
         ? tripWhen(trip.from, trip.to, today)
-        : `${tripWhen(trip.from, trip.to, today)} · ${CRUISE.stay(stay.before, stay.after, stay.place)}`,
+        : // The count stays with "nights" when the line wraps.
+          `${tripWhen(trip.from, trip.to, today)}\u00a0· ${CRUISE.stay(stay.before, stay.after, stay.place).replace(/^(\d+) /, '$1\u00a0')}`,
     modeAuto: now
       ? null
       : p.mixed
@@ -8697,18 +8698,18 @@ function accountView(
   const facts: TripCruiseView['onboard']['facts'] = []
   const bill = account.bill
   const plural =
-    bill === null || bill.currency === 'ship'
+    bill?.currency == null
       ? null
       : (c.countryCurrencies?.names[bill.currency]?.plural ?? null)
-  if (bill !== null && (bill.currency === 'ship' || plural !== null))
+  if (bill !== null && (bill.currency === null || plural !== null))
     facts.push({
       id: 'billed',
       label: CRUISE.billedIn,
       value:
-        bill.currency === 'ship' || plural === null
+        bill.currency === null || plural === null
           ? CRUISE.shipCurrency
           : capitalize(plural),
-      currency: bill.currency === 'ship' ? null : bill.currency,
+      currency: bill.currency,
     })
   if (account.charged !== null)
     facts.push({
@@ -8741,7 +8742,7 @@ function accountView(
     facts,
     factNote:
       bill !== null &&
-      bill.currency !== 'ship' &&
+      bill.currency !== null &&
       bill.currency !== 'USD' &&
       plural !== null
         ? CRUISE.billNote(plural)

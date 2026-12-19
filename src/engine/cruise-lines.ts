@@ -80,11 +80,11 @@ function billingOf(entry: CruiseLine): OnboardBilling | null {
 }
 
 // The currency a cruise's bill is in, for where it sails from and its
-// ports, with the line's words for it; `ship` when the line bills in each
-// ship's own. Null when the line states none, or bills by itinerary and
+// ports, with the line's words for it; `currency: null` when the line bills
+// in each ship's own. Null when the line states none, or bills by itinerary and
 // the trip's places don't settle which: never a guess.
 export type OnboardBill = {
-  currency: string | 'ship'
+  currency: string | null
   sources: CruiseSource[]
 }
 
@@ -99,7 +99,7 @@ export function onboardBill(
   if (entry === undefined || billing === null) return null
   if (billing.kind === 'ship')
     return {
-      currency: 'ship',
+      currency: null,
       sources: sourcesOf(entry, (rule) => rule === 'ship_currency'),
     }
   const currency =
