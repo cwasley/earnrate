@@ -15,7 +15,7 @@ nonisolated struct WatchSnapshot: Codable, Equatable {
     let catalog: String
     let generated: Int64 // ms
     let zone: String
-    let tables: WatchTables?
+    var tables: WatchTables?
 
     enum Problem: Error {
         case unreadable
@@ -74,6 +74,16 @@ nonisolated struct WatchSnapshot: Codable, Equatable {
         guard tables != nil, here.identifier == zone else { return false }
         let made = Date(timeIntervalSince1970: Double(generated) / 1000)
         return now >= made.addingTimeInterval(-5 * 60) && now < until
+    }
+
+    // This snapshot without Here once Here's time is up, so the store's name
+    // is kept only while it can show; nil when there's nothing to take out.
+    func withoutExpiredHere(at now: Date) -> WatchSnapshot? {
+        guard var tables, let here = tables.here, !here.fresh(at: now) else { return nil }
+        tables.here = nil
+        var snapshot = self
+        snapshot.tables = tables
+        return snapshot
     }
 
     // Foundation turns 2026-02-30 into March 2, so a day must come back as
@@ -144,11 +154,14 @@ nonisolated struct WatchTables: Codable, Equatable {
     let abroad: Bool
     let everyday: [WatchRow]
     let kinds: [WatchRow]
-    let here: WatchRow?
+    var here: WatchRow?
     let bonuses: [WatchBonus]
     // Each pick's rule and confidence, by its row's `rule`; nil from a phone
     // that sent none.
     var rules: [WatchRule]? = nil
+    // ms: until when the trip's Lock Screen pick shows a store, which the
+    // Watch shows as a Live Activity; nil when none is known to show.
+    var live: Int64? = nil
 }
 
 nonisolated struct WatchRule: Codable, Equatable {

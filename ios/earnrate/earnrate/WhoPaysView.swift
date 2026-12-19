@@ -174,13 +174,15 @@ struct WhoPaysView: View {
                             .listRowBackground(Color.clear)
                     }
                     if canKeep { keep(text) }
-                    Text(guest.role == .saved ? text.privacyKept : text.privacy)
-                        .font(.footnote)
-                        .foregroundStyle(Color.inkSecondary)
-                        .multilineTextAlignment(.center)
-                        .frame(maxWidth: .infinity)
-                        .listRowBackground(Color.clear)
-                        .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 12, trailing: 20))
+                    if !keepsFirst {
+                        Text(guest.role == .saved ? text.privacyKept : text.privacy)
+                            .font(.footnote)
+                            .foregroundStyle(Color.inkSecondary)
+                            .multilineTextAlignment(.center)
+                            .frame(maxWidth: .infinity)
+                            .listRowBackground(Color.clear)
+                            .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 12, trailing: 20))
+                    }
                 }
             }
             .listSectionSpacing(16)
@@ -326,6 +328,10 @@ struct WhoPaysView: View {
         guest.role == .guest && !guest.cards.isEmpty && model.partner.cards != guest.cards
     }
 
+    // The first Keep saves at once, so its note stands in for the privacy
+    // line, which says nothing is saved.
+    private var keepsFirst: Bool { canKeep && model.partner.state == .missing }
+
     // Keep for next time: a name (Partner when left empty) and Keep, which
     // replaces a partner already kept only after asking.
     private func keep(_ text: WhoPaysScreenText) -> some View {
@@ -361,10 +367,13 @@ struct WhoPaysView: View {
             .onChange(of: keepName) {
                 if keepName.count > PersonName.limit { keepName = String(keepName.prefix(PersonName.limit)) }
             }
+        } footer: {
+            if keepsFirst { Text(text.partner.keepNote).foregroundStyle(Color.inkSecondary) }
         }
         .surfaceRows()
     }
 
+    // A person picked or changed while the save runs stays on the sheet.
     private func save() {
         let cards = guest.cards
         saving = true
@@ -372,6 +381,7 @@ struct WhoPaysView: View {
             let ok = await model.keepPartner(cards, name: keepName)
             saving = false
             if ok {
+                guard draft.role == .guest, draft.cards == cards else { return }
                 keepName = ""
                 draft.role = .saved
             } else {

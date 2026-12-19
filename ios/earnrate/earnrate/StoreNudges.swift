@@ -233,6 +233,12 @@ nonisolated struct NudgeWatchRows: Decodable {
     // it doesn't nudge then and there.
     @ObservationIgnored private var assumed: [String: CLMonitor.Event.State] = [:]
     @ObservationIgnored private var readings = CircleReadings()
+    // The paired Watch's Here, from the same arrivals and exits.
+    @ObservationIgnored private var here = WatchArrival()
+    @ObservationIgnored private var hereExpiry: Task<Void, Never>?
+    // The Lock Screen pick's end the Watch was last sent (`watchLive`), so a
+    // pick that stops showing reaches the Watch even when Here didn't change.
+    @ObservationIgnored private var liveSent: Date?
 
     // A store's circle. Around 100 m is what region monitoring resolves
     // reliably; the store's own door is usually well inside it.
@@ -342,6 +348,7 @@ nonisolated struct NudgeWatchRows: Decodable {
         epoch += 1
         ShoppingSession.shared.end()
         on = false
+        hereChanged(here.clear())
         preference.save(on: false, delivery: delivery)
         stopMoves()
         dropNearby()
@@ -357,6 +364,7 @@ nonisolated struct NudgeWatchRows: Decodable {
         guard next != delivery else { return }
         epoch += 1
         ShoppingSession.shared.end()
+        hereChanged(here.clear())
         delivery = next
         preference.save(on: on, delivery: next)
         if next == .notification {
@@ -412,6 +420,7 @@ nonisolated struct NudgeWatchRows: Decodable {
     private func tripChanged() {
         epoch += 1
         gather = ArrivalGather(epoch: epoch)
+        hereChanged(here.clear())
         if ShoppingSession.shared.running {
             state.looked = nil
             state.lookedAt = nil
@@ -425,6 +434,7 @@ nonisolated struct NudgeWatchRows: Decodable {
     func setMode(_ mode: Mode) {
         guard mode != self.mode else { return }
         epoch += 1
+        hereChanged(here.clear())
         self.mode = mode
         UserDefaults.standard.set(mode.rawValue, forKey: Self.modeKey)
         if mode == .auto {
@@ -451,7 +461,10 @@ nonisolated struct NudgeWatchRows: Decodable {
         access = Self.access(CLLocationManager().authorizationStatus)
         notificationsDenied = await ReminderSchedule.denied()
         activitiesOff = !ShoppingSession.shared.activities.enabled
-        if access != .always { ShoppingSession.shared.end() }
+        if access != .always {
+            ShoppingSession.shared.end()
+            hereChanged(here.reset(now: .now))
+        }
         if on { start() }
     }
 
@@ -526,7 +539,9 @@ nonisolated struct NudgeWatchRows: Decodable {
     }
 
     private func keepStop() {
-        ShoppingSession.shared.keep(Set(places.filter { !$0.muted }.map(\.id)))
+        let kept = Set(places.filter { !$0.muted }.map(\.id))
+        ShoppingSession.shared.keep(kept)
+        hereChanged(here.keep(kept))
     }
 
     // What each place's arrival says, from the engine (AppModel).
@@ -651,7 +666,11 @@ nonisolated struct NudgeWatchRows: Decodable {
         let reach = visitReach
         let near = places.filter { $0.location.distance(from: location) <= reach }.map(\.id)
         guard !near.isEmpty else { return }
-        await serially { for id in near { ShoppingSession.shared.left(id, on: date) } }
+        await serially {
+            let shown = ShoppingSession.shared.stop
+            for id in near { ShoppingSession.shared.left(id, on: date) }
+            self.hereLeft(near, on: date, shown: shown)
+        }
     }
 
     // The stores near the phone to watch: one Apple Maps search for the
@@ -823,6 +842,7 @@ nonisolated struct NudgeWatchRows: Decodable {
         } else {
             session?.invalidate()
             session = nil
+            hereChanged(here.clear())
         }
         if watching == nil {
             if access != .unasked {
@@ -913,7 +933,11 @@ nonisolated struct NudgeWatchRows: Decodable {
         if event.state == .unsatisfied {
             guard exited, accepting() else { return }
             gather.leave(place.id, on: event.date, epoch: epoch)
-            await serially { ShoppingSession.shared.left(place.id, on: event.date) }
+            await serially {
+                let shown = ShoppingSession.shared.stop
+                ShoppingSession.shared.left(place.id, on: event.date)
+                self.hereLeft([place.id], on: event.date, shown: shown)
+            }
             return
         }
         guard event.state == .satisfied, accepting(), Date.now.timeIntervalSince(event.date) < Self.late else { return }
@@ -951,6 +975,7 @@ nonisolated struct NudgeWatchRows: Decodable {
         let begun = received ?? epoch
         await serially {
             guard self.epoch == begun, self.on else { return }
+            self.hereArrived(batch, epoch: begun)
             switch self.delivery {
             case .lockScreen: await self.live(batch, epoch: begun)
             case .notification: await self.decide(batch.map(\.place), near: here, after: delay, again: again, epoch: begun)
@@ -962,6 +987,77 @@ nonisolated struct NudgeWatchRows: Decodable {
     // Arrivals and exits are handled one at a time, in the order they came.
     private func serially(_ work: @escaping () async -> Void) async {
         await deciding.run(work)
+    }
+
+    // MARK: The Watch's Here
+
+    // The engine's `WatchStore` for the paired Watch, while a stop is fresh.
+    // A place not named exactly as it's watched now opens a choice.
+    func watchStore(at now: Date) -> [String: Any]? {
+        guard WatchArrival.offered, var field = here.field(at: now), let store = here.store(at: now) else { return nil }
+        field["exact"] = WatchedPlace.pickable(store.place, in: places)
+        return field
+    }
+
+    // When the trip's Lock Screen pick stops showing its store, while it
+    // shows one: the Watch's Smart Stack promotes nothing beside it.
+    func watchLive(at now: Date) -> Date? {
+        guard WatchArrival.offered, delivery == .lockScreen,
+              let stop = ShoppingSession.shared.stop, stop.expires > now
+        else { return nil }
+        return stop.expires
+    }
+
+    // A replaced wallet starts a new Watch generation.
+    func forgetHere() {
+        hereChanged(here.reset(now: .now))
+    }
+
+    // Before the arrival is decided, so a quiet stop, or one past the day's
+    // limits, is still Here. Only while Always is still given; a place muted
+    // or removed since is let go, and in a Lock Screen trip so is a stop
+    // from before the trip. An exit or departure recorded while the batch
+    // waited lets its place go, as `live` checks before its pick.
+    private func hereArrived(_ batch: [ArrivalGather.Entry], epoch begun: Int) {
+        guard Self.access(CLLocationManager().authorizationStatus) == .always else { return }
+        let since = delivery == .lockScreen ? ShoppingSession.shared.trip?.started : nil
+        let reach = visitReach
+        let entries = batch.compactMap { entry -> WatchArrival.Entry? in
+            guard let place = places.first(where: { $0.id == entry.place.id && !$0.muted }),
+                  since.map({ entry.date >= $0 }) ?? true,
+                  !gather.left(place.id, since: entry.date, epoch: begun, departed: departures.last(near: place.location, within: reach))
+            else { return nil }
+            return (place.id, place.query, place.kind, entry.date)
+        }
+        hereChanged(here.arrived(entries, now: .now))
+    }
+
+    // `shown` is the trip's store before the exit: the Watch hears when it
+    // stops showing.
+    private func hereLeft(_ ids: [String], on date: Date, shown: ShoppingSession.Stop?) {
+        var changed = ShoppingSession.shared.stop != shown
+        for id in ids {
+            if here.left(id, on: date, now: .now) { changed = true }
+        }
+        hereChanged(changed)
+    }
+
+    private func hereChanged(_ changed: Bool) {
+        let live = watchLive(at: .now)
+        guard changed || live != liveSent else { return }
+        liveSent = live
+        AppModel.shared.updateWatch()
+        hereExpiry?.cancel()
+        guard let expires = here.store?.expires else { return }
+        // Takes Here out of the Watch's payload while the app runs; never
+        // relied on, since the Watch expires it on its own.
+        hereExpiry = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(max(0, expires.timeIntervalSinceNow) + 1))
+            guard !Task.isCancelled, let self, self.here.store?.expires == expires,
+                  self.here.expire(now: .now)
+            else { return }
+            AppModel.shared.updateWatch()
+        }
     }
 
     // During a trip a store shows on its Live Activity, never as a banner,
@@ -1022,6 +1118,7 @@ nonisolated struct NudgeWatchRows: Decodable {
         guard await session.show(pending, row: shown, still: stands) else { return }
         state.log = String(decoding: log, as: UTF8.self)
         save()
+        hereChanged(true)
     }
 
     // The trip's picks, made again from the wallet as it is now: at the

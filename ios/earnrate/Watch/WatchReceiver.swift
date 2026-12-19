@@ -103,6 +103,7 @@ import WidgetKit
     func refresh() {
         flush()
         deliveries.add { [self] in
+            try? store?.dropExpiredHere()
             try? store?.refreshFace(for: pairing?.current)
             WidgetCenter.shared.reloadAllTimelines()
             await MainActor.run {
