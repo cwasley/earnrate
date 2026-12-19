@@ -147,10 +147,27 @@ export function exportOptions(internalOnly: boolean): string {
   <key>signingStyle</key>
   <string>automatic</string>
   <key>teamID</key>
-  <string>${TEAM}</string>${internal}
+  <string>${TEAM}</string>
+  <key>manageAppVersionAndBuildNumber</key>
+  <false/>${internal}
 </dict>
 </plist>
 `
+}
+
+// EARNRATE_CHECKS swaps or drops the checked dates `yarn ios:engine`
+// bundles, so an App Store archive refuses it and a preview one warns.
+export function checksEnvPlan(
+  kind: Kind,
+  value: string | undefined,
+): { warning: string | null } | string {
+  if (value === undefined) return { warning: null }
+  const what = `EARNRATE_CHECKS is set (${value === '' ? 'empty' : value}), so the app wouldn't bundle origin's checked dates.`
+  if (kind === 'app-store')
+    return `${what} Unset it to archive for the App Store.`
+  return {
+    warning: `${what} Fine for a TestFlight preview, never for App Review.`,
+  }
 }
 
 export function archiveKind(archive: string): Kind {
@@ -168,6 +185,8 @@ function xcodebuild(args: string[], log: string): void {
     encoding: 'utf8',
     maxBuffer: 1 << 30,
   })
+  if (result.error !== undefined)
+    throw new Error(`xcodebuild couldn't start: ${result.error.message}`)
   writeFileSync(log, `${result.stdout}${result.stderr}`)
   if (result.status !== 0)
     throw new Error(
@@ -177,16 +196,24 @@ function xcodebuild(args: string[], log: string): void {
 
 function archive(out: string, preview: boolean): void {
   const dir = path.resolve(out)
+  const kind: Kind = preview ? 'preview' : 'app-store'
+  const checks = checksEnvPlan(kind, process.env.EARNRATE_CHECKS)
+  if (typeof checks === 'string') throw new Error(checks)
+  if (checks.warning !== null) process.stderr.write(`${checks.warning}\n`)
+  const { version, build } = projectVersion(
+    readFileSync(path.join(PROJECT, 'project.xcproj'), 'utf8'),
+  )
+  const name = archiveName(version, build, kind)
+  const final = path.join(dir, name)
+  if (existsSync(final))
+    throw new Error(
+      `${final} already exists: bump the build number, or move the old archive away.`,
+    )
   mkdirSync(dir, { recursive: true })
   execFileSync('node', [path.join(ROOT, 'scripts/build-ios-engine.ts')], {
     cwd: ROOT,
     stdio: 'inherit',
   })
-  const kind: Kind = preview ? 'preview' : 'app-store'
-  const { version, build } = projectVersion(
-    readFileSync(path.join(PROJECT, 'project.xcproj'), 'utf8'),
-  )
-  const name = archiveName(version, build, kind)
   const working = path.join(dir, `building-${name}`)
   xcodebuild(archiveArgs(working, preview), path.join(dir, 'archive.log'))
   const built = archiveKind(working)
@@ -194,7 +221,6 @@ function archive(out: string, preview: boolean): void {
     throw new Error(
       `Asked for ${kindText(kind)} but the binary is ${kindText(built)}; left at ${working}`,
     )
-  const final = path.join(dir, name)
   renameSync(working, final)
   const note = `earnrate ${version} (${build}): ${kindText(kind)}\n${final}\n`
   writeFileSync(path.join(dir, 'build.txt'), note)
