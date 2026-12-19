@@ -765,3 +765,63 @@ test('a named Here store keeps its own ticket whatever kind it was hinted as', (
     }).outcome,
   ).toBe('estimate')
 })
+
+test('a committed wallet replacement is a new generation, even with the same cards', () => {
+  const wallet = flat
+  const first = watchSaved({ wallet })
+  const gen = { ...session, generation: first.state.generation }
+  const token = {
+    ...tokenOf(routeOf(wallet, 'kind:grocery.supermarket')),
+    generation: gen.generation,
+  }
+  const estimate = watchPurchase({
+    event: eventOf(token, {
+      generation: gen.generation,
+      amount: 'estimate',
+      cents: 6000,
+    }),
+    token,
+    session: gen,
+    wallet,
+    today: TODAY,
+    now: NOW,
+  })
+  if (estimate.outcome !== 'estimate') throw new Error(estimate.outcome)
+  const held = { tokens: [token], pending: [estimate.pending] }
+
+  const saved = watchSaved({ wallet, state: first.state, ...held })
+  expect(saved.state).toEqual(first.state)
+  const replaced = watchSaved({
+    wallet,
+    state: first.state,
+    ...held,
+    replaced: true,
+  })
+  expect(replaced.state).toEqual({
+    generation: first.state.generation + 1,
+    holdings: first.state.holdings,
+  })
+  expect(replaced.tokens).toEqual([])
+  expect(replaced.pending).toEqual([{ ...estimate.pending, stale: true }])
+
+  const now = { ...gen, generation: replaced.state.generation }
+  expect(
+    watchPurchase({
+      event: eventOf(token, { generation: gen.generation, event: 'event-2' }),
+      token,
+      session: now,
+      wallet,
+      today: TODAY,
+      now: NOW,
+    }),
+  ).toMatchObject({ outcome: 'review', reason: 'stale' })
+  expect(
+    watchSettle({
+      pending: estimate.pending,
+      settle: { by: 'confirmed', cents: 6000 },
+      generation: now.generation,
+      wallet,
+      today: TODAY,
+    }),
+  ).toEqual({ ok: false, reason: 'stale' })
+})

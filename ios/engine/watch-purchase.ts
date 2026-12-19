@@ -302,12 +302,15 @@ export function settleWatchEstimate(
 // Run on every wallet save. The wallet generation moves on when anything
 // but tracked spending changed; tokens from an older one are dropped (a
 // purchase on one goes to review), and pending estimates from one are
-// marked stale. An unreadable wallet moves it on too.
+// marked stale. An unreadable wallet moves it on too, and so does a
+// committed move or restore that replaced the wallet (`replaced`), even
+// with the same cards: what was queued before belongs to the old wallet.
 export function watchWalletSaved(input: {
   wallet: unknown
   state: WatchWalletState | null
   tokens: readonly WatchToken[]
   pending: readonly WatchPending[]
+  replaced?: boolean
 }): {
   state: WatchWalletState
   tokens: WatchToken[]
@@ -319,7 +322,7 @@ export function watchWalletSaved(input: {
   const generation =
     last === null
       ? 1
-      : holdings !== '' && holdings === last.holdings
+      : !input.replaced && holdings !== '' && holdings === last.holdings
         ? last.generation
         : last.generation + 1
   return {
