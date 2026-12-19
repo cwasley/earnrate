@@ -3,6 +3,7 @@ import { expect, onTestFinished, test } from 'vitest'
 import {
   answer,
   recordPurchase,
+  useApplePoi,
   useCatalog,
   watch,
 } from '../ios/engine/entry.ts'
@@ -15,12 +16,17 @@ import {
 } from '../ios/engine/watch-tables.ts'
 import { shortLine } from '../ios/engine/pick-terms.ts'
 import type { Recommendation } from '../src/engine/types.ts'
-import { loadCatalog, loadWallet } from '../src/data/load.ts'
+import {
+  loadApplePoi,
+  loadCatalog,
+  loadWallet,
+} from '../src/data/load.ts'
 import { placeKinds } from '../site/app/place-kinds.ts'
 import { EXAMPLE_WALLET, withoutRuleNotes } from './helpers.ts'
 
 const catalog = await loadCatalog()
 useCatalog(catalog)
+useApplePoi(await loadApplePoi(undefined, catalog))
 const nine = await loadWallet(EXAMPLE_WALLET)
 const TODAY = '2026-12-06'
 const NOW = Date.parse('2026-12-06T18:00:00Z')
@@ -710,6 +716,27 @@ test('the compact projection carries no place name the phone searched, place ids
       store: at('Target'),
     }).compact.here,
   ).toBeNull()
+})
+
+test('each kind carries the Apple Maps kinds of place it stands for, each one once', () => {
+  const { kinds, compact } = watch({ wallet: nine, today: TODAY, now: NOW })
+  const poi = kinds.map((k) => [k.id, k.poi ?? []])
+  expect(poi).toEqual([
+    ['kind:grocery.supermarket', ['MKPOICategoryFoodMarket']],
+    ['kind:dining', ['MKPOICategoryRestaurant']],
+    ['kind:dining.fast_food', []],
+    ['kind:dining.fast_food|Coffee shop', ['MKPOICategoryCafe']],
+    ['kind:dining.bars', ['MKPOICategoryNightlife']],
+    ['kind:gas', ['MKPOICategoryGasStation']],
+    ['kind:drugstore', ['MKPOICategoryPharmacy']],
+  ])
+  expect(compact.kinds.map((k) => [k.id, k.poi ?? []])).toEqual(poi)
+  expect(compact.here?.poi).toBeUndefined()
+  expect(
+    watch({ wallet: nine, today: TODAY, now: NOW, abroad: true }).compact.kinds.map(
+      (k) => [k.id, k.poi ?? []],
+    ),
+  ).toEqual(poi)
 })
 
 test('the full and compact encodings stay small for the nine-card and every-card wallets', () => {

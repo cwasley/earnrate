@@ -155,7 +155,8 @@
       "rule": 0,
       "open": null,
       "reason": null,
-      "tag": null
+      "tag": null,
+      "poi": ["MKPOICategoryFoodMarket"]
     },
     {
       "id": "kind:dining",
@@ -167,7 +168,8 @@
       "rule": null,
       "open": "phone",
       "reason": "Activate Freedom Flex's bonus by Dec 14 to earn 7% here.",
-      "tag": "Activate first"
+      "tag": "Activate first",
+      "poi": ["MKPOICategoryRestaurant"]
     },
     {
       "id": "kind:dining.fast_food",
@@ -191,7 +193,8 @@
       "rule": null,
       "open": "phone",
       "reason": "Activate Freedom Flex's bonus by Dec 14 to earn 7% here.",
-      "tag": "Activate first"
+      "tag": "Activate first",
+      "poi": ["MKPOICategoryCafe"]
     },
     {
       "id": "kind:dining.bars",
@@ -203,7 +206,8 @@
       "rule": null,
       "open": "phone",
       "reason": null,
-      "tag": null
+      "tag": null,
+      "poi": ["MKPOICategoryNightlife"]
     },
     {
       "id": "kind:gas",
@@ -215,7 +219,8 @@
       "rule": 1,
       "open": null,
       "reason": null,
-      "tag": null
+      "tag": null,
+      "poi": ["MKPOICategoryGasStation"]
     },
     {
       "id": "kind:drugstore",
@@ -227,7 +232,8 @@
       "rule": 3,
       "open": null,
       "reason": null,
-      "tag": null
+      "tag": null,
+      "poi": ["MKPOICategoryPharmacy"]
     }
   ],
   "here": {

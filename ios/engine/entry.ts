@@ -14059,6 +14059,7 @@ function watchPlaceDeps(c: Catalog, day: string) {
   const kinds = placeKinds(c)
   return {
     kinds: [...kinds.quick, ...kinds.more],
+    poi: applePoi,
     personal: (wallet: Wallet, asked: PhonePurchaseRequest) =>
       personalRanking(
         c,
