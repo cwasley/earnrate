@@ -657,6 +657,22 @@ test('their tile switches people, and Keep saves inline with a replace ask', () 
   expect(swift('PartnerView.swift')).not.toContain('PartnerKeepView')
 })
 
+test('the first Keep shows what keeping does, and a slow save keeps a newer pick', () => {
+  const view = swift('WhoPaysView.swift')
+  expect(whoPaysScreen().partner.keepNote).toMatch(
+    /^Future store answers use both/,
+  )
+  expect(view).toMatch(
+    /\} footer: \{\s+if keepsFirst \{ Text\(text\.partner\.keepNote\)/,
+  )
+  expect(view).toMatch(
+    /if !keepsFirst \{\s+Text\(guest\.role == \.saved \? text\.privacyKept : text\.privacy\)/,
+  )
+  expect(view).toMatch(
+    /if ok \{\s+guard draft\.role == \.guest, draft\.cards == cards else \{ return \}\s+keepName = ""\s+draft\.role = \.saved/,
+  )
+})
+
 test('sharing has Back to the comparison', () => {
   const view = swift('WhoPaysView.swift')
   expect(whoPaysScreen().back).toBe('Back')
