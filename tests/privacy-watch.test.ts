@@ -25,7 +25,8 @@ test('the Watch gets picks only once asked, and only from the paired iPhone', ()
     "how much you've spent of what each takes, the days left and your pace",
     'Not the names you gave your cards, your purchases or your monthly totals',
     "through Apple's WatchConnectivity, never through earnrate",
-    "The Watch app makes no internet requests and doesn't use your location",
+    'The Watch app makes no internet requests and never asks for your location',
+    "watchOS may suggest its Smart Stack card when you're near a kind of place, such as a gas station; it decides that on the Watch and never tells earnrate where you are",
   ])
     expect(picks).toContain(claim)
 })
@@ -45,7 +46,7 @@ test('the store on the Watch is a name for five minutes, never a place', () => {
 test('what the Watch and phone keep stays protected, out of backups and hidden when locked', () => {
   const storage = paragraph('watch-storage')
   for (const claim of [
-    "its complications get only the everyday picks, their colors and your first bonus's progress",
+    "Its complications and Smart Stack card get only the everyday and kind-of-place picks, their colors, your first bonus's progress, when a Lock Screen trip's pick ends and, for its five minutes, the store it's showing with its pick, which the Watch deletes soon after",
     'These files are protected, kept out of backups and never put in iCloud',
     'When the Watch is locked or its screen dims, it hides card names, rates, bonus progress and the store',
     'the phone keeps random ids for each Watch and a fingerprint of what it last sent, also out of backups',
@@ -61,6 +62,10 @@ test('the app still sends nothing else, and the Changes line names the Watch', (
   expect(page).toContain(
     "Also December 18: where the iPhone app (version 1.8 or later) comes with an Apple Watch app, it sends the Watch your picks, bonus progress and, for five minutes, the store you've just arrived at, once you tap Show picks there, through Apple's WatchConnectivity and never to earnrate.",
   )
+  expect(page).toContain(
+    "Also December 18: watchOS may suggest the Watch app's Smart Stack card near a kind of place, deciding that on the Watch and never telling earnrate.",
+  )
+  expect(page).not.toContain("doesn't use your location")
   expect(page).not.toContain('watch-purchases')
   expect(page).toContain(
     "are kept on the phone (a paired Apple Watch can get a store's name for five minutes: below), in the app's own storage",
