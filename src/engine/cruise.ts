@@ -337,6 +337,7 @@ export const portGroupKey = (picks: AbroadPicks): string =>
     picks.best?.cardId,
     picks.best?.rate,
     picks.second?.cardId,
+    picks.second?.rate,
     picks.alsoPack.map((r) => [
       r.card.cardId,
       r.kinds.map((k) => [k.category, k.text]),

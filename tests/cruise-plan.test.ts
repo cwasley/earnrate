@@ -128,6 +128,12 @@ test('ports packing a card for a different kind or rate stay apart', () => {
   expect(
     portGroupKey(other({ effectiveReturnPct: 9, text: `${kind.label} 9%` })),
   ).not.toBe(portGroupKey(picks))
+  const second = picks.second ?? picks.best
+  expect(second).not.toBeNull()
+  if (second === null) return
+  expect(
+    portGroupKey({ ...picks, second: { ...second, rate: '9%' } }),
+  ).not.toBe(portGroupKey({ ...picks, second }))
 })
 
 test('excursions booked in port: a mixed cruise keeps the no-fee filter, a U.S. one skips the no-fee filter', () => {
