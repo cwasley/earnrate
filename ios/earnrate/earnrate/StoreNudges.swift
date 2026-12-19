@@ -259,6 +259,7 @@ nonisolated struct NudgeWatchRows: Decodable {
     // Visit departures, each for the places near where it was: a stop at
     // one of them it doesn't come before was left while its Maps search ran.
     @ObservationIgnored private var departures = Departures()
+    @ObservationIgnored private var departuresDue: Task<Void, Never>?
     // A place added while the phone is at it starts as arrived, so adding
     // it doesn't nudge then and there.
     @ObservationIgnored private var assumed: [String: CLMonitor.Event.State] = [:]
@@ -343,6 +344,9 @@ nonisolated struct NudgeWatchRows: Decodable {
             // Now, before the Watch's own unlock work (WatchSender, observing after this) asks for a table.
             MainActor.assumeIsolated { StoreNudges.shared.unlocked() }
             Task { @MainActor in await StoreNudges.shared.prepareTableIfWanted() }
+        }
+        NotificationCenter.default.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { _ in
+            MainActor.assumeIsolated { StoreNudges.shared.backgrounded() }
         }
         registerCategory()
         accessWatcher = AccessWatcher { [weak self] in
@@ -691,6 +695,7 @@ nonisolated struct NudgeWatchRows: Decodable {
     // A significant change: the phone has moved several hundred meters or
     // more. A look, if it's far enough from the last one.
     private func moved(to location: CLLocation) async {
+        pruneDepartures()
         await look(near: location, fresh: Self.usable(location))
     }
 
@@ -709,6 +714,7 @@ nonisolated struct NudgeWatchRows: Decodable {
     // store: a look here now, then one arrival at the watched places within
     // reach of the stop, through the same quiet rules as a circle's.
     func stopped(at location: CLLocation, arrived: Date) async {
+        pruneDepartures()
         guard accepting(), mode == .auto, Date.now.timeIntervalSince(arrived) < Self.late else { return }
         // A visit's wake is short: held through the look and the arrival
         // (whose table rebuild takes its own), so neither is cut off between.
@@ -733,6 +739,29 @@ nonisolated struct NudgeWatchRows: Decodable {
         (AppModel.shared.home?.nudges.auto.visit).map { CLLocationDistance($0) } ?? Self.visitNear
     }
 
+    private func pruneDepartures() {
+        departures.prune()
+        departuresDueAgain()
+    }
+
+    private func departuresDueAgain() {
+        departuresDue?.cancel()
+        guard let due = departures.expires else {
+            departuresDue = nil
+            return
+        }
+        departuresDue = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(max(0, due.timeIntervalSinceNow)))
+            guard !Task.isCancelled else { return }
+            self?.pruneDepartures()
+        }
+    }
+
+    private func backgrounded() {
+        departures.background(trip: ShoppingSession.shared.running, near: places.map(\.location), within: visitReach)
+        departuresDueAgain()
+    }
+
     static func left(_ departed: Date?, since arrived: Date) -> Bool {
         departed.map { $0 >= arrived } ?? false
     }
@@ -741,8 +770,10 @@ nonisolated struct NudgeWatchRows: Decodable {
     // relied on: a stop also ends with its time or the next store. Like an
     // arrival, it checks the trip first.
     private func left(_ location: CLLocation, on date: Date) async {
+        pruneDepartures()
         guard accepting() else { return }
         departures.record(location, on: date)
+        departuresDueAgain()
         let reach = visitReach
         let near = places.filter { $0.location.distance(from: location) <= reach }.map(\.id)
         guard !near.isEmpty else { return }
@@ -1013,6 +1044,7 @@ nonisolated struct NudgeWatchRows: Decodable {
     // arrival can satisfy several: they're gathered for a moment and make one
     // notification, and the log's stop rule keeps a later one there quiet.
     private func arrived(_ event: CLMonitor.Event) async {
+        pruneDepartures()
         let exited = readings.read(event.identifier, event.state)
         guard let place = places.first(where: { $0.id == event.identifier }) else { return }
         if event.state == .unsatisfied {
@@ -1704,7 +1736,8 @@ struct ArrivalGather {
 // departure applies to the places near it, as `left(_:on:)` retires them,
 // and to a place a look finds there meanwhile. In memory only, and only for
 // as long as an arrival can be late: the privacy page promises at most 20
-// places and 30 minutes, so every read drops what's older and a trip's end
+// places and 30 minutes, so every location event and every read drops
+// what's older, a timer drops the oldest when it's due, and a trip's end
 // drops them all.
 struct Departures {
     private var seen: [(at: CLLocation, on: Date)] = []
@@ -1713,22 +1746,33 @@ struct Departures {
 
     var count: Int { seen.count }
 
+    // When the oldest is due to go.
+    var expires: Date? { seen.map(\.on).min().map { $0.addingTimeInterval(Self.held) } }
+
     mutating func record(_ location: CLLocation, on date: Date, now: Date = .now) {
         seen.append((location, date))
-        prune(now)
+        prune(now: now)
     }
 
     // The latest departure within `reach` of this place.
     mutating func last(near place: CLLocation, within reach: CLLocationDistance, now: Date = .now) -> Date? {
-        prune(now)
+        prune(now: now)
         return seen.filter { $0.at.distance(from: place) <= reach }.map(\.on).max()
+    }
+
+    // Going to the background, where a suspended app runs no timer: with
+    // no trip and no watched place near any of them, none can matter.
+    mutating func background(trip: Bool, near places: [CLLocation], within reach: CLLocationDistance, now: Date = .now) {
+        prune(now: now)
+        guard !trip, !seen.contains(where: { left in places.contains { $0.distance(from: left.at) <= reach } }) else { return }
+        clear()
     }
 
     mutating func clear() {
         seen = []
     }
 
-    private mutating func prune(_ now: Date) {
+    mutating func prune(now: Date = .now) {
         let newest = max(seen.map(\.on).max() ?? now, now)
         seen = Array(seen.filter { newest.timeIntervalSince($0.on) < Self.held }.suffix(Self.kept))
     }

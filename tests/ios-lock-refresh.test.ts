@@ -515,6 +515,24 @@ line("at most twenty", quiet.count == 20)
 quiet.clear()
 line("cleared", quiet.count == 0 && quiet.last(near: across, within: 150, now: t.addingTimeInterval(30)) == nil)
 
+// Dropped on time with no read, as a stop far from every watched place makes none.
+var unread = Departures()
+unread.record(here, on: t, now: t)
+line("due at late", unread.expires == t.addingTimeInterval(30 * 60))
+unread.prune(now: t.addingTimeInterval(31 * 60))
+line("unread past late dropped", unread.count == 0 && unread.expires == nil)
+
+// Going to the background keeps only what a trip or a watched place nearby can use.
+let far = CLLocation(latitude: 41, longitude: -74)
+var away = Departures()
+away.record(here, on: t, now: t)
+away.background(trip: true, near: [far], within: 150, now: t.addingTimeInterval(60))
+line("background on a trip kept", away.count == 1)
+away.background(trip: false, near: [far, here], within: 150, now: t.addingTimeInterval(60))
+line("background near a watched place kept", away.count == 1)
+away.background(trip: false, near: [far], within: 150, now: t.addingTimeInterval(60))
+line("background far from every place dropped", away.count == 0)
+
 // Background time is given back once, whoever gives it back first.
 let cut = BackgroundTime("store stop")
 UIApplication.shared.expire(1)
@@ -678,6 +696,37 @@ describe.skipIf(!swiftc)('the app keeps the trip table current', () => {
     expect(said('cleared')).toBe('true')
   })
 
+  test('an old departure goes with no read, and going to the background drops what nothing can use', () => {
+    expect(said('due at late')).toBe('true')
+    expect(said('unread past late dropped')).toBe('true')
+    expect(said('background on a trip kept')).toBe('true')
+    expect(said('background near a watched place kept')).toBe('true')
+    expect(said('background far from every place dropped')).toBe('true')
+  })
+
+  test('every location event, the timer and the background drop old departures first', async () => {
+    const nudges = await swift('earnrate/StoreNudges.swift')
+    for (const head of [
+      'private func moved(to location: CLLocation)',
+      'func stopped(at location: CLLocation, arrived: Date)',
+      'private func left(_ location: CLLocation, on date: Date)',
+      'private func arrived(_ event: CLMonitor.Event)',
+    ])
+      expect(body(nudges, head)).toMatch(/\) async \{\n\s*pruneDepartures\(\)\n/)
+    expect(body(nudges, 'private func left(_ location: CLLocation')).toMatch(
+      /departures\.record\(location, on: date\)\n\s*departuresDueAgain\(\)/,
+    )
+    expect(body(nudges, 'private func departuresDueAgain(')).toMatch(
+      /departuresDue\?\.cancel\(\)[\s\S]*departures\.expires[\s\S]*Task\.sleep[\s\S]*self\?\.pruneDepartures\(\)/,
+    )
+    expect(nudges).toMatch(
+      /didEnterBackgroundNotification, object: nil, queue: \.main\) \{ _ in\s*MainActor\.assumeIsolated \{ StoreNudges\.shared\.backgrounded\(\) \}/,
+    )
+    expect(body(nudges, 'private func backgrounded(')).toContain(
+      'departures.background(trip: ShoppingSession.shared.running, near: places.map(\\.location), within: visitReach)',
+    )
+  })
+
   test('a trip starting or ending, or visits stopping, clears the departures', async () => {
     const nudges = await swift('earnrate/StoreNudges.swift')
     expect(body(nudges, 'private func tripChanged(')).toContain(
@@ -687,7 +736,7 @@ describe.skipIf(!swiftc)('the app keeps the trip table current', () => {
       'departures.clear()',
     )
     expect(declaration(nudges, 'struct Departures')).toMatch(
-      /mutating func last\(near place: CLLocation, within reach: CLLocationDistance, now: Date = \.now\) -> Date\? \{\s*prune\(now\)/,
+      /mutating func last\(near place: CLLocation, within reach: CLLocationDistance, now: Date = \.now\) -> Date\? \{\s*prune\(now: now\)/,
     )
   })
 })
