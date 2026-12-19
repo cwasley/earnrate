@@ -322,4 +322,13 @@ nonisolated enum WatchWords {
         default: "\(count) conditions"
         }
     }
+
+    // Whole percent toward a bonus, rounded down so a bonus a dollar short
+    // never reads 100%. $1,160 of $4,000 is 0.29, which times 100 is just
+    // under 29 in floating point, so the nudge keeps it 29%.
+    static func percent(_ fraction: Double) -> String {
+        let clamped = min(max(fraction, 0), 1)
+        let whole = Int((clamped * 100 + 1e-6).rounded(.down))
+        return "\(clamped < 1 ? min(whole, 99) : 100)%"
+    }
 }

@@ -199,9 +199,8 @@ struct BonusRing: View {
         }
     }
 
-    // Rounded down, so a bonus a dollar short never reads 100%.
     static func percent(_ fraction: Double) -> String {
-        "\(Int((min(max(fraction, 0), 1) * 100).rounded(.down)))%"
+        WatchWords.percent(fraction)
     }
 
     static func spoken(_ bonus: WatchFace.Bonus) -> String {

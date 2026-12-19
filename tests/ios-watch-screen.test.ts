@@ -144,6 +144,7 @@ line("markers", [
     dining.marker ?? "none", amazon.marker ?? "none", netflix.marker ?? "none", none.marker ?? "none",
     nine.row("category:gas")!.marker ?? "none", unsure.marker ?? "none",
 ] + WatchFixtures.screen(.picks, now: now).everyday.map { $0.marker ?? "none" })
+line("percent", [0, 0.29, 1160.0 / 4000, 0.31, 0.57, 3999.0 / 4000, 0.9999999, 1, 1.4, -0.2].map(WatchWords.percent))
 line("fixture-rules", WatchFixtures.Screen.allCases.map { case_ in
     let s = WatchFixtures.screen(case_, now: now)
     return "\\(([s.here].compactMap { $0 } + s.everyday + s.places).allSatisfy { $0.pick == nil || $0.pick?.rule != nil })"
@@ -301,6 +302,8 @@ test.skipIf(!swiftc)(
           'none',
           'none',
         ].join('|'),
+        // Whole percents stay whole, and only a met bonus reads 100%.
+        'percent|0%|29%|29%|31%|57%|99%|99%|100%|100%|0%',
         `fixture-rules|${Array(10).fill('true').join('|')}`,
       ])
     } finally {
@@ -385,4 +388,5 @@ test('the face keeps the condition count on a narrow face', () => {
   expect(face).toMatch(
     /Text\(pick\.rate\)\s*if let marker = Self\.marker\(pick\) \{\s*Text\(marker\)\s*\.fixedSize\(\)\s*\.layoutPriority\(1\)/,
   )
+  expect(face).toMatch(/WatchWords\.percent\(fraction\)/)
 })
