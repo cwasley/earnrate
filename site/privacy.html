@@ -675,13 +675,13 @@
           before using. Those requests carry nothing about you, your cards or
           your searches, and no cookies. Cloudflare handles your IP address to
           serve them, as for any download, and earnrate.dev keeps no log of
-          them. Apart from Add to Apple Wallet and Card for here and store
-          nudges' searches of Apple Maps (below), the app sends nothing else.
-          Its links to banks' pages open in Safari, and earnrate.dev pages it
-          has no screen for open inside the app, as an ordinary visit to
-          earnrate.dev. Share at the bottom of such a page shares its address,
-          including any part after the #, such as a search, and it goes only
-          where you send it.
+          them. Apart from Add to Apple Wallet, Card for here and store nudges'
+          searches of Apple Maps, and what it sends your own Apple Watch
+          (below), the app sends nothing else. Its links to banks' pages open in
+          Safari, and earnrate.dev pages it has no screen for open inside the
+          app, as an ordinary visit to earnrate.dev. Share at the bottom of such
+          a page shares its address, including any part after the #, such as a
+          search, and it goes only where you send it.
         </p>
         <p>
           With the app installed, earnrate.dev links to a store, a card, a sent
@@ -882,8 +882,9 @@
           give one nudge, which names the others. A store stays quiet once the
           same nudge has shown there twice, until the answer changes, and there
           are at most 3 nudges a day. The stores, where they are, what each
-          nudge says and the nudges you were shown are kept only on the phone,
-          in the app's own storage, readable after the phone's first unlock so a
+          nudge says and the nudges you were shown are kept on the phone (a
+          paired Apple Watch can get a store's name for five minutes: below), in
+          the app's own storage, readable after the phone's first unlock so a
           nudge can come while it's locked. Your location, the stores and your
           arrivals are never sent to earnrate; your location goes only to Apple
           Maps, as above, and how Apple handles those searches is up to Apple.
@@ -917,17 +918,55 @@
           Dynamic Island, and anyone who sees your Lock Screen or linked
           displays may see the store, card and rewards. When iOS hides private
           content, it shows Unlock to see the card instead. On a paired Apple
-          Watch or in CarPlay, it says only Card for here. Besides that, the
-          Live Activity holds only when the trip started and a random link for
-          the stop, which opens the store's answer in the app: no ids, location,
-          amounts spent or wallet. A stop counts toward store nudges' 3 a day
-          and is logged with them on the phone, as above: the store's nudge,
-          when it showed and where the store is. The trip's picks are made from
-          your wallet and kept only in the app's memory. The trip ends after an
-          hour, when you tap End shopping or when you swipe it away, and the app
-          forgets its picks; the stop log stays on the phone. Your choice of
-          Notification or Lock Screen is saved on the phone, not in your wallet
-          or its iCloud copy.
+          Watch or in CarPlay, the Live Activity says only Card for here (for
+          the earnrate Watch app, see below). Besides that, the Live Activity
+          holds only when the trip started and a random link for the stop, which
+          opens the store's answer in the app: no ids, location, amounts spent
+          or wallet. A stop counts toward store nudges' 3 a day and is logged
+          with them on the phone, as above: the store's nudge, when it showed
+          and where the store is. The trip's picks are made from your wallet and
+          kept only in the app's memory. The trip ends after an hour, when you
+          tap End shopping or when you swipe it away, and the app forgets its
+          picks; the stop log stays on the phone. Your choice of Notification or
+          Lock Screen is saved on the phone, not in your wallet or its iCloud
+          copy.
+        </p>
+        <h3 id="watch">Apple Watch</h3>
+        <p id="watch-picks">
+          If the app (version 1.8 or later) comes with an Apple Watch app, your
+          iPhone sends your Watch nothing until you tap Show picks there. Then
+          it sends picks from your saved cards only: for each everyday purchase
+          and a few kinds of place, the card's name, rate and conditions (which
+          can include what's left of a credit or cap), the rule it matched and
+          how sure that is, and each card's color; plus the welcome bonuses
+          you're working on, with how much you've spent of what each takes, the
+          days left and your pace. It also sends the day, your time zone,
+          whether abroad mode is on and, during a Lock Screen trip, when its
+          pick ends. Not the names you gave your cards, your purchases or your
+          monthly totals. Each update replaces the last, and goes from your
+          iPhone to your Watch through Apple's WatchConnectivity, never through
+          earnrate. The Watch app makes no internet requests and doesn't use
+          your location.
+        </p>
+        <p id="watch-here">
+          When store nudges or a Lock Screen trip find you've arrived at a
+          store, the Watch can show that store with its pick, for five minutes
+          at most. It uses the same arrival, with no extra location check or
+          Apple Maps search. Only earnrate's name for the store goes to the
+          Watch, or This place when the match isn't sure: never Apple Maps' name
+          for it, where it is or your location. The phone holds that arrival in
+          memory only.
+        </p>
+        <p id="watch-storage">
+          The Watch keeps the latest picks in its app's own storage, and its
+          complications get only the everyday picks, their colors and your first
+          bonus's progress. These files are protected, kept out of backups and
+          never put in iCloud. A day's picks stop showing when the day ends.
+          When the Watch is locked or its screen dims, it hides card names,
+          rates, bonus progress and the store. To send picks, the phone keeps
+          random ids for each Watch and a fingerprint of what it last sent, also
+          out of backups. Deleting earnrate from the Watch deletes its copy, and
+          the phone stops sending.
         </p>
       </section>
 
@@ -1097,7 +1136,11 @@
           on the Lock Screen during a shopping trip you start, as a Live
           Activity updated on the phone, with the trip's picks kept in memory
           only, stops logged on the phone like other nudges, and nothing sent to
-          earnrate.
+          earnrate. Also December 18: where the iPhone app (version 1.8 or
+          later) comes with an Apple Watch app, it sends the Watch your picks,
+          bonus progress and, for five minutes, the store you've just arrived
+          at, once you tap Show picks there, through Apple's WatchConnectivity
+          and never to earnrate.
         </p>
       </section>
 
