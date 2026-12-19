@@ -252,9 +252,7 @@ test('the app prepares while the wallet can be read and sends it only while lock
   )
   expect(locked).toContain('table.held.issue(')
   // Rows and Here sent while locked carry the typical estimate too.
-  expect(prepare).toContain(
-    'cardId: card, ticket: token.ticket)',
-  )
+  expect(prepare).toContain('cardId: card, ticket: token.ticket)')
   expect(locked).toContain(
     'WatchBooking.Issued(token: $0.token, generation: $0.generation, ticket: $0.ticket)',
   )

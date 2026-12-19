@@ -281,7 +281,9 @@ test('a purchase is recorded only from its own controls, gated like the phone’
   // Short enough for one line on a 42 mm Watch.
   expect(amount).toContain('Button("Estimate · \\(WatchWords.money(ticket))")')
   // Cancel purchase asks first.
-  expect(amount).toContain('Button("Cancel purchase", role: .destructive) { confirming = true }')
+  expect(amount).toContain(
+    'Button("Cancel purchase", role: .destructive) { confirming = true }',
+  )
   expect(amount).toMatch(
     /\.confirmationDialog\("Cancel this purchase\?", isPresented: \$confirming, titleVisibility: \.visible\) \{\s*Button\("Cancel purchase", role: \.destructive\) \{ desk\.cancel\(shown\.event\) \}/,
   )
