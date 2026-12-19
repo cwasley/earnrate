@@ -129,12 +129,24 @@ line("expired", steps)
 // Pending on the phone past 30 days: expired with its details dropped, and
 // forgotten 30 days after that.
 let pending = take(purchase("e13").userInfo!, now: at(2))
-let pruned = try inbox.prune(now: at(31 * day))
+let pruned = try inbox.prune(for: "pair-1", now: at(31 * day))
 steps = [pending, pruned.filter { $0.event == "e13" }.map { "\\($0.event):\\($0.state.rawValue)@\\($0.step)" }.joined(separator: ","),
          "\\(try inbox.entries().first { $0.event == "e13" }?.purchase == nil)"]
-_ = try inbox.prune(now: at(62 * day))
+_ = try inbox.prune(for: "pair-1", now: at(62 * day))
 steps += ["\\(try inbox.entries().contains { $0.event == "e13" })"]
 line("prune", steps)
+
+// Two Watches: expired while Watch B is active, Watch A's receipt waits for
+// Watch A, once; one for a pairing B retired goes to no one.
+func expiries(_ pairing: String, retired: [String] = [], _ seconds: Double) throws -> String {
+    try inbox.prune(for: pairing, retired: retired, now: at(seconds)).map { "\\($0.event):\\($0.state.rawValue)" }.joined(separator: ",")
+}
+for (event, pairing) in [("e15", "pair-a"), ("e16", "pair-b"), ("e17", "old-b")] {
+    _ = take(purchase(event, at: at(63 * day), pairing: pairing).userInfo!, now: at(63 * day))
+}
+steps = [try expiries("pair-b", retired: ["old-b"], 94 * day), try expiries("pair-b", retired: ["old-b"], 94 * day + 1)]
+steps += [try expiries("pair-a", 94 * day + 2), try expiries("pair-a", 94 * day + 3), try expiries("old-b", 94 * day + 4)]
+line("two-watches", steps)
 
 // Files this app can't read are never written over.
 for (name, file) in [("inbox", inbox.file), ("outbox", outbox.file)] {
@@ -264,6 +276,7 @@ test.skipIf(!swiftc)(
         'refused|pending@1|rejected@1|rejected@1|rejected@1|rejected@1|rejected@1|none|none|none|true',
         'expired|0|expired+amount|0',
         'prune|pending@1|e13:expired@2|true|false',
+        'two-watches|e16:expired||e15:expired||',
         'inbox|newer|true|unreadable|true',
         'outbox|refused|0|true|refused|0|true',
       ])

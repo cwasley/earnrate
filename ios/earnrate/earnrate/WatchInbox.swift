@@ -33,6 +33,9 @@ nonisolated struct WatchInbox {
         // The purchase as the Watch sent it, for booking or review; gone once
         // it's finished or expired.
         var purchase: Data?
+        // An expiry its Watch hasn't been sent: that Watch may not be the
+        // active one when it expires.
+        var owed: Bool?
 
         var receipt: WatchReceipt {
             WatchReceipt(pairing: pairing, event: event, step: step, state: state)
@@ -179,20 +182,29 @@ nonisolated struct WatchInbox {
 
     // Pending purchases past their 30 days expire, keeping only the id;
     // finished ones are forgotten 30 days after their last change. The
-    // receipts to send for those that expired.
-    func prune(now: Date = .now) throws -> [WatchReceipt] {
+    // expiry receipts for `pairing`, the active Watch's, each once; another
+    // Watch's wait until it's active, and a pairing it retired gets none.
+    func prune(for pairing: String?, retired: [String] = [], now: Date = .now) throws -> [WatchReceipt] {
         try change { entries in
             let ms = Self.ms(now)
             let limit = Int64(Self.kept * 1000)
-            var expired: [WatchReceipt] = []
+            var changed = false
             for at in entries.indices where [.pending, .review].contains(entries[at].state)
                 && ms - entries[at].received > limit {
                 Self.move(&entries[at], to: .expired, at: ms)
-                expired.append(entries[at].receipt)
+                entries[at].owed = true
+                changed = true
+            }
+            var receipts: [WatchReceipt] = []
+            for at in entries.indices where entries[at].owed == true
+                && (entries[at].pairing == pairing || retired.contains(entries[at].pairing)) {
+                if entries[at].pairing == pairing { receipts.append(entries[at].receipt) }
+                entries[at].owed = nil
+                changed = true
             }
             let before = entries.count
             entries.removeAll { $0.state != .pending && $0.state != .review && $0.purchase == nil && ms - $0.changed > limit }
-            return (expired, !expired.isEmpty || entries.count != before)
+            return (receipts, changed || entries.count != before)
         }
     }
 

@@ -149,7 +149,7 @@ final class WatchSender: NSObject, WCSessionDelegate {
         var link = saved
         if let request { _ = link.hear(request) }
         sendClear(&link, at: url)
-        if let session { prune(session) }
+        if let session { prune(session, for: link) }
         link.resend()
         guard (try? link.save(url)) != nil, link.pairing != nil else { return }
         AppModel.shared.updateWatch()
@@ -210,9 +210,10 @@ final class WatchSender: NSObject, WCSessionDelegate {
         if let message = receipt?.userInfo { session.transferUserInfo(message) }
     }
 
-    // Purchases pending past their 30 days expire, and the Watch hears so.
-    private func prune(_ session: WCSession) {
-        guard let receipts = try? WatchInbox.shared()?.prune() else { return }
+    // Purchases pending past their 30 days expire, and the Watch they came
+    // from hears so the next time it's the active one.
+    private func prune(_ session: WCSession, for link: WatchLink) {
+        guard let receipts = try? WatchInbox.shared()?.prune(for: link.pairing, retired: link.retired) else { return }
         for receipt in receipts {
             if let message = receipt.userInfo { session.transferUserInfo(message) }
         }
