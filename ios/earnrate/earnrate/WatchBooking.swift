@@ -27,7 +27,7 @@ import Foundation
     #endif
 
     let file: URL
-    // Spending's one writer and its log, the phone's own outside checks.
+    // Spending's one writer and its log: the app's own, or a check's.
     private let log: () -> ApplePayLog
     private let commit: () -> PurchaseCommit
 
