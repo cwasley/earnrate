@@ -1,0 +1,212 @@
+import { beforeAll, describe, expect, test } from 'vitest'
+import { loadCatalog } from '../src/data/load.ts'
+import {
+  reminders,
+  savedTrip,
+  travel,
+  useCatalog,
+} from '../ios/engine/entry.ts'
+
+const today = '2026-12-18'
+const SAMPLE = {
+  cards: [
+    { id: 'sofi-unlimited-2' },
+    { id: 'amex-gold' },
+    { id: 'chase-sapphire-preferred' },
+    { id: 'chase-freedom-flex' },
+  ],
+}
+const CRUISE = {
+  country: 'BS',
+  from: '2027-02-01',
+  to: '2027-02-08',
+  remind: true,
+  cruise: { line: 'royal-caribbean', from: 'US', ports: ['BS', 'MX'] },
+}
+
+beforeAll(async () => {
+  useCatalog(await loadCatalog())
+})
+
+describe('the saved cruise', () => {
+  test('keeps the line, where it sails from and the ports', () => {
+    const t = savedTrip(CRUISE, today)
+    expect(t?.cruise?.line).toBe('royal-caribbean')
+    expect(t?.cruise?.from.code).toBe('US')
+    expect(t?.cruise?.ports.map((p) => p.code)).toEqual(['BS', 'MX'])
+  })
+
+  test('a line no longer listed reads as another line, a port it doesnt know as no cruise', () => {
+    expect(
+      savedTrip(
+        { ...CRUISE, cruise: { ...CRUISE.cruise, line: 'not-a-line' } },
+        today,
+      )?.cruise?.line,
+    ).toBeNull()
+    const t = savedTrip(
+      { ...CRUISE, cruise: { ...CRUISE.cruise, ports: ['XX'] } },
+      today,
+    )
+    expect(t?.country.code).toBe('BS')
+    expect(t?.cruise).toBeNull()
+    expect(
+      savedTrip({ ...CRUISE, cruise: { ...CRUISE.cruise, ports: [] } }, today)
+        ?.cruise,
+    ).toBeNull()
+  })
+
+  test('a trip saved before cruises reads as before', () => {
+    const { cruise: _, ...plain } = CRUISE
+    expect(savedTrip(plain, today)?.cruise).toBeNull()
+    expect(
+      travel({ wallet: SAMPLE, today, trip: plain }).trip.cruise,
+    ).toBeNull()
+  })
+
+  test('a port in Puerto Rico is a place a cruise can stop', () => {
+    const t = savedTrip(
+      {
+        ...CRUISE,
+        country: 'PR',
+        cruise: { ...CRUISE.cruise, ports: ['PR', 'VI'] },
+      },
+      today,
+    )
+    expect(t?.cruise?.ports.map((p) => p.name)).toEqual([
+      'Puerto Rico',
+      'U.S. Virgin Islands',
+    ])
+  })
+})
+
+describe('the trip page in cruise mode', () => {
+  test('header, then book the cruise, onboard, in port, excursions and getting to the ship', () => {
+    const c = travel({ wallet: SAMPLE, today, trip: CRUISE }).trip.cruise
+    expect(c).not.toBeNull()
+    if (c === null) return
+    expect([c.line, c.flags, c.places, c.when]).toEqual([
+      'Royal Caribbean',
+      '🇧🇸🇲🇽',
+      'Bahamas and Mexico',
+      'Feb 1 to 8, 2027',
+    ])
+    expect(c.modeAuto).toBe(
+      'Comes on by itself for the cruise, Feb 1 to 8, 2027.',
+    )
+    expect(c.order).toEqual([
+      'cruise',
+      'onboard',
+      'port',
+      'excursions',
+      'book',
+      'coverage',
+      'credits',
+    ])
+    expect(
+      c.book.tiles.map((t) => [t.label, t.card?.id, t.rate, t.via]),
+    ).toEqual([
+      ['Cruise', 'chase-freedom-flex', '5%', 'via Chase Travel'],
+      ['With Royal Caribbean', 'chase-sapphire-preferred', '2%', null],
+    ])
+    expect(c.onboard.pick?.card.id).toBe('sofi-unlimited-2')
+    expect(c.onboard.pick?.chips.map((x) => x.text)).toEqual([
+      'No foreign fee',
+      'Mastercard',
+    ])
+    expect(c.port.groups).toHaveLength(1)
+    expect(c.port.groups[0]?.rows.map((r) => r.card.id)).toEqual([
+      'sofi-unlimited-2',
+      'amex-gold',
+      'chase-sapphire-preferred',
+    ])
+    expect(c.port.groups[0]?.local?.local).toBe('Local currency')
+    expect(c.excursions.rows.map((r) => [r.title, r.card?.id])).toEqual([
+      ['Booked with Royal Caribbean', 'sofi-unlimited-2'],
+      ['Booked in port', 'sofi-unlimited-2'],
+    ])
+    expect([c.state.bookTitle, c.state.bookNote]).toEqual([
+      'Book with',
+      'Getting to the ship',
+    ])
+    expect(c.state.tiles.map((t) => t.label)).toEqual(['Flights', 'Hotels'])
+    expect(c.state.rental).toBeNull()
+  })
+
+  test('during the cruise, onboard and in port come first and the switch says until when', () => {
+    const c = travel({
+      wallet: SAMPLE,
+      today: '2027-02-03',
+      trip: CRUISE,
+    }).trip.cruise
+    expect(c?.order.slice(0, 2)).toEqual(['onboard', 'port'])
+    expect(c?.modeAuto).toBeNull()
+    expect(c?.modeOn).toBe('On for the cruise, through Feb 8.')
+  })
+
+  test('Alaska: U.S. ports and Canada apart, and the switch goes by the phone', () => {
+    const c = travel({
+      wallet: SAMPLE,
+      today,
+      trip: {
+        ...CRUISE,
+        country: 'CA',
+        cruise: { line: null, from: 'US', ports: ['US', 'CA'] },
+      },
+    }).trip.cruise
+    expect(c?.line).toBe('Cruise')
+    expect(c?.places).toBe('U.S. and Canada')
+    expect(c?.modeAuto).toBe('Comes on by itself when your phone is in Canada.')
+    expect(c?.port.groups.map((g) => [g.title, g.note])).toEqual([
+      ['U.S. ports', 'Your usual cards'],
+      ['Canada', 'No foreign fee'],
+    ])
+    expect(c?.port.groups[1]?.local?.local).toBe('Canadian dollars')
+  })
+
+  test('with no cards: every card, and a way to add them', () => {
+    const c = travel({ today, trip: CRUISE }).trip.cruise
+    expect(c?.order.at(-1)).toBe('addCards')
+    expect(c?.port.groups[0]?.rows).toHaveLength(2)
+  })
+
+  test('the sheet lists the lines, the common places to sail from and port countries', () => {
+    const s = travel({ wallet: SAMPLE, today }).trip.sheet.cruise
+    expect(s.lines.map((l) => l.id)).toContain('royal-caribbean')
+    expect(s.fromCommon.map((c) => c.code)).toEqual(['US', 'CA', 'GB', 'IT'])
+    expect(s.portCommon[0]?.code).toBe('BS')
+    expect(s.portCommon.at(-1)?.code).toBe('US')
+    expect(s.portAll.map((c) => c.code)).toEqual(
+      expect.arrayContaining(['US', 'PR', 'VI', 'MX']),
+    )
+  })
+})
+
+describe('the morning before a cruise', () => {
+  test('the onboard card, port, backup and the currency line', () => {
+    const [m] = reminders({
+      wallet: SAMPLE,
+      today: '2027-01-30',
+      trip: CRUISE,
+      deadlines: false,
+    }).mornings
+    expect(m).toMatchObject({
+      id: 'trip-BS-2027-02-01',
+      on: '2027-01-31',
+      title: 'Royal Caribbean tomorrow',
+      body: 'Put SoFi Unlimited 2% on the onboard account and use it in port. Sapphire Preferred is your backup. If a card machine offers dollars, choose the local currency.',
+    })
+  })
+
+  test('a long line name says the cruise instead', () => {
+    const [m] = reminders({
+      wallet: SAMPLE,
+      today: '2027-01-30',
+      trip: {
+        ...CRUISE,
+        cruise: { ...CRUISE.cruise, line: 'regent-seven-seas' },
+      },
+      deadlines: false,
+    }).mornings
+    expect(m?.title).toBe('Your cruise tomorrow')
+  })
+})

@@ -133,6 +133,7 @@ import {
   tripDay,
   tripReminder,
   type TripBooking,
+  type TripReminder,
   type TripCard,
   type TripCoverage,
   type TripCreditRow,
@@ -553,9 +554,18 @@ import {
   flagOf,
   placeWords as tripPlaceWords,
   shortPlace,
+  US_TERRITORIES,
   US_TRIP,
   type Country,
 } from '../../src/engine/countries.ts'
+import {
+  CRUISE_TEXT,
+  cruiseLines,
+  cruisePlaces,
+  cruisePlan,
+  cruiseReminder,
+  type CruisePortGroup,
+} from '../../src/engine/cruise.ts'
 import {
   recordedText,
   subscriptionCredit,
@@ -7819,6 +7829,71 @@ export type TripScreen = {
   sheet: TripSheet
   abroad: TripState
   us: TripState
+  // A saved cruise: the page in cruise mode, in place of the two ways.
+  cruise: TripCruiseView | null
+}
+
+export type CruiseSectionId =
+  'cruise' | 'onboard' | 'port' | 'excursions' | TripSectionId
+
+// A chip under a card: plain, the accent's tint, or the positive green.
+export type TripChipView = {
+  text: string
+  tone: 'plain' | 'accent' | 'positive'
+}
+
+export type CruiseCardView = {
+  card: CardRow
+  rate: string
+  chips: TripChipView[]
+}
+
+export type TripCruiseView = {
+  line: string // "Royal Caribbean", or "Cruise" for another line
+  flags: string
+  places: string // "Bahamas and Mexico"
+  when: string | null // "Feb 1 to 8"
+  modeAuto: string | null
+  modeOn: string | null
+  order: CruiseSectionId[]
+  book: { title: string; tiles: TripBookView[]; note: string | null }
+  onboard: {
+    title: string
+    note: string | null // the line's name
+    label: string // "Put on the account"
+    pick: CruiseCardView | null
+    howTitle: string
+    rule: { title: string; text: string } | null
+    assumes: { title: string; lines: string[] }
+    confidence: { title: string; text: string } | null
+  }
+  port: {
+    title: string
+    flags: string
+    groups: {
+      id: string
+      title: string | null // "Canada", "U.S. ports"; null when one
+      flags: string
+      note: string | null // "No foreign fee", "Your usual cards"
+      rows: CruiseCardView[]
+      noBackup: string | null
+      allCharge: string | null
+      local: { line: string; dollars: string; local: string } | null
+    }[]
+  }
+  excursions: {
+    title: string
+    rows: {
+      id: 'line' | 'port'
+      title: string
+      line: string
+      card: CardRow | null
+      rate: string | null
+    }[]
+  }
+  // Getting to the ship: flights and hotels, coverage and credits.
+  state: TripState
+  how: string[]
 }
 
 export type TripSavedView = {
@@ -7854,6 +7929,21 @@ export type TripSheet = {
   removeAsk: string
   common: TripCountryView[] // the U.S. first
   all: TripCountryView[] // every other place, by name
+  cruise: {
+    label: string
+    line: string
+    lineTitle: string
+    findLine: string
+    another: string
+    from: string
+    ports: string
+    portsNote: string
+    leave: string
+    lines: { id: string; name: string }[]
+    fromCommon: TripCountryView[]
+    portCommon: TripCountryView[]
+    portAll: TripCountryView[] // the U.S. and its territories too
+  }
 }
 
 const TRIP = {
@@ -7907,6 +7997,51 @@ const TRIP = {
   primary: 'Primary',
   secondary: 'Secondary',
 } as const
+
+const CRUISE = {
+  cruise: 'Cruise',
+  bookTitle: 'Book the cruise',
+  site: 'Cruise',
+  withLine: (line: string) => `With ${line}`,
+  withAnyLine: 'With the line',
+  onboardTitle: 'Onboard account',
+  putOn: 'Put on the account',
+  rule: 'The rule',
+  assumes: 'Assumes',
+  confidence: 'Confidence',
+  portTitle: 'In port',
+  usPorts: 'U.S. ports',
+  usual: 'Your usual cards',
+  noFee: 'No foreign fee',
+  dollars: 'U.S. dollars',
+  localCurrency: 'Local currency',
+  excursionsTitle: 'Excursions',
+  bookedWith: (line: string) => `Booked with ${line}`,
+  bookedWithAny: 'Booked with the line',
+  onAccount: 'Goes on the onboard account',
+  bookedInPort: 'Booked in port',
+  payThere: 'Pay like anything else there',
+  bookWith: 'Book with',
+  toShip: 'Getting to the ship',
+  modeAuto: (when: string) => `Comes on by itself for the cruise, ${when}.`,
+  modeMixed: (places: string) =>
+    `Comes on by itself when your phone is in ${places}.`,
+  modeOn: (day: string) => `On for the cruise, through ${day}.`,
+  sheet: {
+    label: 'Cruise',
+    line: "Adds the ship's bill and the ports",
+    lineTitle: 'Cruise line',
+    findLine: 'Find a line',
+    another: 'Another line',
+    from: 'Sails from',
+    ports: 'Port stops',
+    portsNote: 'Tap each country',
+    leave: 'Sails',
+  },
+} as const
+
+const CRUISE_FROM = ['US', 'CA', 'GB', 'IT'] as const
+const PORT_CHIPS = 6
 
 function tripBook(b: TripBooking, held: Set<string>): TripBookView {
   const p = b.pick
@@ -8159,9 +8294,273 @@ function tripScreen(
     // one turned off by hand stays off.
     modeAuto:
       away && !now ? TRIP.modeAuto(`in ${tripPlaceWords(trip.country)}`) : null,
-    sheet: tripSheet(),
+    sheet: tripSheet(c),
     abroad: tripState(abroadPlan, held, []),
     us: tripState(usPlan, held, [TRAVEL.values]),
+    cruise:
+      trip?.cruise == null
+        ? null
+        : tripCruise(c, wallet, held, today, trip, trip.cruise),
+  }
+}
+
+const flagsOf = (codes: string[]) => codes.map(flagOf).join('')
+
+const placesText = (codes: string[]) =>
+  listed(
+    codes.map((code) => {
+      const place = cruiseCountry(code)
+      return place === null ? code : shortPlace(place).name
+    }),
+  )
+
+const feeChip = (card: TripCard): TripChipView[] =>
+  card.foreignFee === 0 ? [{ text: CRUISE.noFee, tone: 'positive' }] : []
+
+function cruiseCard(
+  card: TripCard,
+  held: Set<string>,
+  chips: TripChipView[],
+): CruiseCardView {
+  return { card: cardRow(card.cardId, held), rate: card.rate, chips }
+}
+
+function cruiseGroupRows(
+  g: CruisePortGroup,
+  held: Set<string>,
+): CruiseCardView[] {
+  if (g.home) {
+    const byCard = new Map<string, { card: TripCard; labels: string[] }>()
+    for (const u of g.usual) {
+      const row = byCard.get(u.card.cardId) ?? { card: u.card, labels: [] }
+      row.labels.push(u.label)
+      byCard.set(u.card.cardId, row)
+    }
+    return [...byCard.values()].map((r) =>
+      cruiseCard(
+        r.card,
+        held,
+        r.labels.map((text) => ({ text, tone: 'plain' as const })),
+      ),
+    )
+  }
+  const { best, second, alsoPack } = g.picks
+  if (best === null) return []
+  const network = (card: TripCard): TripChipView => ({
+    text: NETWORK_SHORT[card.network] ?? card.network,
+    tone: 'plain',
+  })
+  return [
+    cruiseCard(best, held, [
+      ...feeChip(best),
+      ...(second ? [network(best)] : []),
+    ]),
+    ...(second
+      ? [cruiseCard(second, held, [...feeChip(second), network(second)])]
+      : []),
+    ...alsoPack.map((row) => {
+      const view = tripPack(row, held)
+      return {
+        card: view.card,
+        rate: view.rate,
+        chips: [
+          ...(view.kind ? [{ text: view.kind, tone: 'plain' as const }] : []),
+          ...(view.backup
+            ? [{ text: view.backup, tone: 'accent' as const }]
+            : []),
+          ...(view.network
+            ? [{ text: view.network, tone: 'plain' as const }]
+            : []),
+        ],
+      }
+    }),
+  ]
+}
+
+function tripCruise(
+  c: Catalog,
+  wallet: Wallet | null,
+  held: Set<string>,
+  today: string,
+  trip: SavedTrip,
+  cruise: SavedCruise,
+): TripCruiseView {
+  const ports = cruise.ports.map((p) => p.code)
+  const places = cruisePlaces(cruise.from.code, ports)
+  const away = places.find((code) => code !== 'US')
+  const awayPlace = away === undefined ? null : cruiseCountry(away)
+  const p = cruisePlan(c, {
+    wallet,
+    line: cruise.line,
+    from: cruise.from.code,
+    ports,
+    dates: { from: trip.from, to: trip.to },
+    place:
+      awayPlace === null ? null : { name: awayPlace.name, the: awayPlace.the },
+    today,
+    nameOf: (id) => narrowName(c, id),
+  })
+  const lineName = p.line?.name ?? null
+  const now = trip.from <= today && today <= trip.to
+  const site = p.site?.pick ?? null
+  const tiles: TripBookView[] = [
+    ...(p.site && site
+      ? [{ ...tripBook(p.site, held), label: CRUISE.site }]
+      : []),
+    {
+      key: 'travel.cruise.line',
+      label: lineName ? CRUISE.withLine(lineName) : CRUISE.withAnyLine,
+      card: p.direct ? cardRow(p.direct.cardId, held) : null,
+      rate: p.direct?.rate ?? null,
+      via: null,
+      credit: null,
+      creditTerms: null,
+    },
+  ]
+  const onboard = p.onboard
+  const every = p.scope === 'every card'
+  const groups = p.inPort.map((g, i) => {
+    const one = p.inPort.length === 1
+    const best = g.picks.best
+    const [only] = g.currencies
+    return {
+      id: `${String(i)}-${g.countries.join('-')}`,
+      title: one ? null : g.home ? CRUISE.usPorts : placesText(g.countries),
+      flags: flagsOf(g.countries),
+      note: g.home
+        ? one || every
+          ? null
+          : CRUISE.usual
+        : !one && best?.foreignFee === 0
+          ? CRUISE.noFee
+          : null,
+      rows: cruiseGroupRows(g, held),
+      noBackup: g.picks.noBackup,
+      allCharge: g.picks.allCharge,
+      local:
+        g.localCurrency === null
+          ? null
+          : {
+              line: g.localCurrency,
+              dollars: CRUISE.dollars,
+              local:
+                g.currencies.length === 1 && only
+                  ? capitalize(only.plural)
+                  : CRUISE.localCurrency,
+            },
+    }
+  })
+  const state = tripState(p.plan, held, [])
+  const getting = state.tiles.filter(
+    (b) => b.key === 'travel.flights' || b.key === 'travel.hotels',
+  )
+  const sections: CruiseSectionId[] = [
+    'cruise',
+    'onboard',
+    'port',
+    'excursions',
+    'book',
+    'coverage',
+    'credits',
+  ]
+  const during: CruiseSectionId[] = [
+    'onboard',
+    'port',
+    'excursions',
+    'coverage',
+    'credits',
+    'cruise',
+    'book',
+  ]
+  const awayWords = p.inPort.filter((g) => !g.home).flatMap((g) => g.countries)
+  return {
+    line: lineName ?? CRUISE.cruise,
+    flags: flagsOf(p.places),
+    places: placesText(p.places),
+    when: tripWhen(trip.from, trip.to, today),
+    modeAuto: now
+      ? null
+      : p.mixed
+        ? CRUISE.modeMixed(placesText(awayWords))
+        : p.abroad
+          ? CRUISE.modeAuto(tripWhen(trip.from, trip.to, today))
+          : null,
+    modeOn:
+      now && p.abroad && !p.mixed ? CRUISE.modeOn(monthDay(trip.to)) : null,
+    order: [
+      ...(now ? during : sections),
+      ...(every ? (['addCards'] as const) : []),
+    ],
+    book: {
+      title: CRUISE.bookTitle,
+      tiles,
+      note: site?.reminder ?? null,
+    },
+    onboard: {
+      title: CRUISE.onboardTitle,
+      note: lineName,
+      label: CRUISE.putOn,
+      pick: onboard
+        ? cruiseCard(onboard, held, [
+            ...feeChip(onboard),
+            {
+              text: NETWORK_SHORT[onboard.network] ?? onboard.network,
+              tone: 'plain',
+            },
+          ])
+        : null,
+      howTitle: HOW_CALCULATED,
+      rule: onboard
+        ? { title: CRUISE.rule, text: closed(capitalize(onboard.reason)) }
+        : null,
+      assumes: {
+        title: CRUISE.assumes,
+        lines: [CRUISE_TEXT.onboardAbroad],
+      },
+      confidence: onboard
+        ? { title: CRUISE.confidence, text: capitalize(onboard.confidence) }
+        : null,
+    },
+    port: {
+      title: CRUISE.portTitle,
+      flags: p.inPort.length === 1 ? flagsOf(p.inPort[0]?.countries ?? []) : '',
+      groups,
+    },
+    excursions: {
+      title: CRUISE.excursionsTitle,
+      rows: [
+        {
+          id: 'line',
+          title: lineName ? CRUISE.bookedWith(lineName) : CRUISE.bookedWithAny,
+          line: CRUISE.onAccount,
+          card: p.excursions.line
+            ? cardRow(p.excursions.line.cardId, held)
+            : null,
+          rate: p.excursions.line?.rate ?? null,
+        },
+        {
+          id: 'port',
+          title: CRUISE.bookedInPort,
+          line: CRUISE.payThere,
+          card: p.excursions.port
+            ? cardRow(p.excursions.port.cardId, held)
+            : null,
+          rate: p.excursions.port?.rate ?? null,
+        },
+      ],
+    },
+    state: {
+      ...state,
+      bookTitle: CRUISE.bookWith,
+      bookNote: CRUISE.toShip,
+      tiles: getting,
+      rental: null,
+      fee: null,
+      notes: state.notes.filter(
+        (n) => n.key === 'travel.flights' || n.key === 'travel.hotels',
+      ),
+    },
+    how: [...TRAVEL.how, TRAVEL.values, ...p.assumptions],
   }
 }
 
@@ -8174,13 +8573,53 @@ export type TripInput = {
   from: string // YYYY-MM-DD, the day it leaves
   to: string // YYYY-MM-DD, the day it's back
   remind: boolean
+  // A cruise: its line (a merchant id, or null for another), where it sails
+  // from and the countries it stops in.
+  cruise?: { line: string | null; from: string; ports: string[] } | null
 }
+
+type SavedCruise = { line: string | null; from: Country; ports: Country[] }
 
 type SavedTrip = {
   country: Country
   from: string
   to: string
   remind: boolean
+  cruise: SavedCruise | null
+}
+
+// A place a cruise sails from or stops in: a trip's place, or a U.S.
+// territory a cruise calls at.
+function cruiseCountry(code: string): Country | null {
+  const upper = code.toUpperCase()
+  const territory = US_TERRITORIES[upper]
+  if (territory !== undefined)
+    return { code: upper, name: territory, the: /Islands$/.test(territory) }
+  return tripCountry(upper)
+}
+
+// A cruise as saved, or null when it names no port or a place earnrate
+// doesn't know; a line no longer listed reads as another line.
+function savedCruise(c: Catalog, raw: unknown): SavedCruise | null {
+  if (typeof raw !== 'object' || raw === null) return null
+  const t = raw as Partial<NonNullable<TripInput['cruise']>>
+  if (typeof t.from !== 'string' || !Array.isArray(t.ports)) return null
+  const from = cruiseCountry(t.from)
+  const ports = t.ports.map((p) =>
+    typeof p === 'string' ? cruiseCountry(p) : null,
+  )
+  if (from === null || ports.length === 0 || ports.some((p) => p === null))
+    return null
+  const unique = [
+    ...new Map(
+      ports.flatMap((p) => (p === null ? [] : [[p.code, p] as const])),
+    ).values(),
+  ]
+  const line =
+    typeof t.line === 'string' && cruiseLines(c).some((l) => l.id === t.line)
+      ? t.line
+      : null
+  return { line, from, ports: unique }
 }
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/
@@ -8213,9 +8652,15 @@ export function savedTrip(raw: unknown, today: string): SavedTrip | null {
     t.to < today
   )
     return null
-  const country = tripCountry(t.country)
+  const country = tripCountry(t.country) ?? cruiseCountry(t.country)
   if (country === null) return null
-  return { country, from: t.from, to: t.to, remind: t.remind === true }
+  return {
+    country,
+    from: t.from,
+    to: t.to,
+    remind: t.remind === true,
+    cruise: catalog === null ? null : savedCruise(catalog, t.cruise),
+  }
 }
 
 const MONTHS = [
@@ -8259,7 +8704,10 @@ const countryView = (c: Country): TripCountryView => ({
   flag: flagOf(c.code),
 })
 
-function tripSheet(): TripSheet {
+function tripSheet(c: Catalog): TripSheet {
+  const portCountries = [
+    ...new Set((c.ports ?? []).map((p) => p.country)),
+  ].filter((code) => code !== 'US')
   return {
     ...TRIP.sheet,
     common: [
@@ -8267,6 +8715,28 @@ function tripSheet(): TripSheet {
       ...COMMON_TRIPS.flatMap((code) => tripCountry(code) ?? []),
     ].map(countryView),
     all: COUNTRIES.map(countryView),
+    cruise: {
+      ...CRUISE.sheet,
+      lines: cruiseLines(c),
+      fromCommon: CRUISE_FROM.flatMap((code) => tripCountry(code) ?? []).map(
+        countryView,
+      ),
+      portCommon: [
+        ...portCountries
+          .slice(0, PORT_CHIPS)
+          .flatMap((code) => cruiseCountry(code) ?? []),
+        US_TRIP,
+      ].map(countryView),
+      portAll: [
+        US_TRIP,
+        ...Object.keys(US_TERRITORIES).flatMap(
+          (code) => cruiseCountry(code) ?? [],
+        ),
+        ...COUNTRIES,
+      ]
+        .sort((a, b) => a.name.localeCompare(b.name, 'en'))
+        .map(countryView),
+    },
   }
 }
 
@@ -8284,23 +8754,10 @@ function tripMorning(
   if (trip === null || !trip.remind) return null
   const on = addDays(trip.from, -1)
   if (on < today) return null
-  const plan = tripPlan(c, {
-    wallet,
-    country: trip.country.code,
-    dates: { from: trip.from, to: trip.to },
-    place: { name: trip.country.name, the: trip.country.the },
-    today,
-    nameOf: (id) => narrowName(c, id),
-  })
-  const full = tripReminder(plan)
-  // A place too long for the title goes by its shorter name there.
   const words =
-    full !== null && full.title.length > REMINDER_TITLE_ROOM
-      ? tripReminder({
-          ...plan,
-          where: `in ${tripPlaceWords(shortPlace(trip.country))}`,
-        })
-      : full
+    trip.cruise === null
+      ? tripWords(c, wallet, trip, today)
+      : cruiseWords(c, wallet, trip, trip.cruise, today)
   if (words === null) return null
   const id = `trip-${trip.country.code}-${trip.from}`
   return {
@@ -8315,6 +8772,53 @@ function tripMorning(
     opens: 'trip',
     line: words.line,
   }
+}
+
+function cruiseWords(
+  c: Catalog,
+  wallet: Wallet,
+  trip: SavedTrip,
+  cruise: SavedCruise,
+  today: string,
+): TripReminder | null {
+  const plan = cruisePlan(c, {
+    wallet,
+    line: cruise.line,
+    from: cruise.from.code,
+    ports: cruise.ports.map((p) => p.code),
+    dates: { from: trip.from, to: trip.to },
+    today,
+    nameOf: (id) => narrowName(c, id),
+  })
+  const full = cruiseReminder(plan)
+  // A line's name too long for the title says it's the cruise instead.
+  return full !== null && full.title.length > REMINDER_TITLE_ROOM
+    ? cruiseReminder(plan, CRUISE_TEXT.cruiseTomorrow)
+    : full
+}
+
+function tripWords(
+  c: Catalog,
+  wallet: Wallet,
+  trip: SavedTrip,
+  today: string,
+): TripReminder | null {
+  const plan = tripPlan(c, {
+    wallet,
+    country: trip.country.code,
+    dates: { from: trip.from, to: trip.to },
+    place: { name: trip.country.name, the: trip.country.the },
+    today,
+    nameOf: (id) => narrowName(c, id),
+  })
+  const full = tripReminder(plan)
+  // A place too long for the title goes by its shorter name there.
+  return full !== null && full.title.length > REMINDER_TITLE_ROOM
+    ? tripReminder({
+        ...plan,
+        where: `in ${tripPlaceWords(shortPlace(trip.country))}`,
+      })
+    : full
 }
 
 function withTrip(
