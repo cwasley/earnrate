@@ -7889,8 +7889,6 @@ export type TripCruiseView = {
       value: string
       currency: string | null
     }[]
-    // Under the tiles, for a bill in another currency.
-    factNote: string | null
     howTitle: string
     rule: { title: string; text: string } | null
     assumes: { title: string; lines: string[] }
@@ -8055,8 +8053,6 @@ const CRUISE = {
   shipCurrency: "The ship's currency",
   holdUpTo: (amount: string) => `Up to ${amount}`,
   holdPerDay: (amount: string) => `${amount} a person a day`,
-  billNote: (plural: string) =>
-    `In ${plural}, so a foreign fee would land on the whole bill.`,
   billFrom: "Where the bill's currency comes from",
   chargeFrom: (charged: boolean, hold: boolean) =>
     charged && hold
@@ -8689,13 +8685,13 @@ function holdAmount(c: Catalog, amount: number, currency: string): string {
   return `${num(amount)} ${plural}`
 }
 
-// The onboard account's tiles, the line under them and where each fact
-// comes from: only what the line's pages state for this trip.
+// The onboard account's tiles and where each fact comes from: only what
+// the line's pages state for this trip.
 function accountView(
   c: Catalog,
   account: CruiseAccount | null,
-): Pick<TripCruiseView['onboard'], 'facts' | 'factNote' | 'sources'> {
-  if (account === null) return { facts: [], factNote: null, sources: [] }
+): Pick<TripCruiseView['onboard'], 'facts' | 'sources'> {
+  if (account === null) return { facts: [], sources: [] }
   const facts: TripCruiseView['onboard']['facts'] = []
   const bill = account.bill
   const plural =
@@ -8745,13 +8741,6 @@ function accountView(
     list.map((x) => CRUISE.source(x.quote, x.url))
   return {
     facts,
-    factNote:
-      bill !== null &&
-      bill.currency !== null &&
-      bill.currency !== 'USD' &&
-      plural !== null
-        ? CRUISE.billNote(plural)
-        : null,
     sources: [
       ...(shown('billed') && bill !== null && bill.sources.length > 0
         ? [{ title: CRUISE.billFrom, lines: lines(bill.sources) }]

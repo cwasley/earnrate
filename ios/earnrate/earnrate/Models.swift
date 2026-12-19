@@ -1898,7 +1898,6 @@ struct Trip: Decodable {
             let label: String
             let pick: CardPick?
             let facts: [AccountFact]
-            let factNote: String?
             let howTitle: String
             let rule: Fact?
             let assumes: Assumes

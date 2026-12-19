@@ -264,7 +264,6 @@ describe('the onboard account', () => {
       ['Charged', 'Once, at the end'],
       ['First hold', 'Up to $300'],
     ])
-    expect(o?.factNote).toBeNull()
     expect(o?.sources.map((x) => x.title)).toEqual([
       "Where the bill's currency comes from",
       'Where the charge and hold come from',
@@ -300,9 +299,7 @@ describe('the onboard account', () => {
     expect(med?.facts.map((f) => [f.value, f.currency])).toEqual([
       ['Euros', 'EUR'],
     ])
-    expect(med?.factNote).toBe(
-      'In euros, so a foreign fee would land on the whole bill.',
-    )
+    expect(med).not.toHaveProperty('factNote')
     expect(onboard('msc-cruises', 'GB', ['NO'])?.facts).toEqual([])
     expect(onboard('msc-cruises', 'GB', ['NO'])?.sources).toEqual([])
   })

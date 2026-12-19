@@ -135,12 +135,6 @@ private struct CruiseOnboardSection: View {
             if !onboard.facts.isEmpty {
                 AccountFactTiles(facts: onboard.facts)
             }
-            if let note = onboard.factNote {
-                Text(note)
-                    .font(.subheadline)
-                    .foregroundStyle(Color.inkSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
             DisclosureGroup(isExpanded: $how) {
                 VStack(alignment: .leading, spacing: 10) {
                     if let rule = onboard.rule { fact(rule.title, [rule.text]) }
