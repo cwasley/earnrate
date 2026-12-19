@@ -5,18 +5,22 @@ import Foundation
 // trip decide, whether or not that stop nudged, and never counted or
 // alerted. In memory only, for five minutes from when the phone got there
 // at most; the place's id and where it is stay on the phone, and only its
-// name and kind go to the engine's `watch`.
+// name, kind and the store its nudge is about (earnrate's id) go to the
+// engine's `watch`.
 nonisolated struct WatchArrival: Equatable {
     struct Store: Equatable {
         let place: String // the watched place's id
         let query: String
         let kind: String?
+        // The store its nudge is about, when that names one (`Arrival`):
+        // the same store the stop's nudge and Lock Screen pick name.
+        let merchantId: String?
         let seen: Date
 
         var expires: Date { seen.addingTimeInterval(WatchArrival.lasts) }
     }
 
-    typealias Entry = (place: String, query: String, kind: String?, date: Date)
+    typealias Entry = (place: String, query: String, kind: String?, merchantId: String?, date: Date)
 
     // WATCH_HERE_MS in ios/engine/watch-tables.ts.
     static let lasts: TimeInterval = 5 * 60
@@ -61,7 +65,8 @@ nonisolated struct WatchArrival: Equatable {
         guard places.count == 1, let entry = current.first else { return clear() }
         if let shown = self.store(at: now), shown.place == entry.place { return false }
         // The engine's `hereRow` takes no stop later than its `now`.
-        let next = Store(place: entry.place, query: entry.query, kind: entry.kind, seen: min(date, now))
+        let next = Store(place: entry.place, query: entry.query, kind: entry.kind, merchantId: entry.merchantId,
+                         seen: min(date, now))
         let changed = store != next
         store = next
         return changed
@@ -119,6 +124,7 @@ nonisolated struct WatchArrival: Equatable {
             "seen": Int64((store.seen.timeIntervalSince1970 * 1000).rounded(.down)),
         ]
         if let kind = store.kind { field["kind"] = kind }
+        if let merchantId = store.merchantId { field["merchantId"] = merchantId }
         return field
     }
 
