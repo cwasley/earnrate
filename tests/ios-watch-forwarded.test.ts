@@ -268,11 +268,16 @@ describe('the notification’s actions', () => {
     expect(app).toMatch(
       /\} else if let use \{\s*StoreNudges\.shared\.used\(use\.delivery, place: place, opens: category == NudgeUse\.open\)\s*\} else \{\s*AppModel\.shared\.go\(\.watched\(place\)\)/,
     )
-    const used = body(nudges, 'func used(_ id: String, place: String?, opens: Bool)')
+    const used = body(
+      nudges,
+      'func used(_ id: String, place: String?, opens: Bool)',
+    )
     expect(used).toMatch(/guard opens else \{ return \}/)
     expect(used).not.toMatch(/record|ApplePayLog|book/)
     const watch = source('Watch/StoreNotification.swift')
-    expect(watch).toContain('if let asked { WatchReceiver.shared.used = asked }')
+    expect(watch).toContain(
+      'if let asked { WatchReceiver.shared.used = asked }',
+    )
     expect(watch).not.toMatch(/queue\(|record\(|transferUserInfo/)
   })
 
@@ -305,7 +310,10 @@ describe('the notification’s actions', () => {
 
   test('an answer opened by I used it records only the card the nudge named, once, dated when it was tapped', () => {
     const screen = source('earnrate/AnswerScreen.swift')
-    const open = body(screen, 'private func openUsed(_ answer: Answer, key: Key)')
+    const open = body(
+      screen,
+      'private func openUsed(_ answer: Answer, key: Key)',
+    )
     expect(open).toMatch(
       /guard let use, !usedOpened else \{ return \}\s*usedOpened = true\s*guard let ask = answer\.record, !pairing, ask\.cards\.contains\(use\.cardId\) else \{ return \}/,
     )
