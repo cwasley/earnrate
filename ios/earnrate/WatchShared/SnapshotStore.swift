@@ -96,8 +96,10 @@ nonisolated struct SnapshotStore {
     // and a face left behind by a snapshot that's gone, or that isn't for
     // `pairing`, goes neutral. An expired Here leaves the snapshot first, so
     // its store goes from both files together.
+    // A snapshot that can't be written doesn't stop the face's rewrite: the
+    // face drops an expired Here's store on its own.
     func refreshFace(for pairing: String?, now: Date = Date(), zone: TimeZone = .current) throws {
-        try dropExpiredHere(now: now)
+        try? dropExpiredHere(now: now)
         guard case .snapshot(let snapshot) = read(), snapshot.pairing == pairing else {
             try saveFace(.none, next: nil)
             return

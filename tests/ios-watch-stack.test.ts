@@ -139,6 +139,16 @@ let ends = SnapshotStore.readFace(woken.face, now: later, zone: zone).until
 try woken.refreshFace(for: WatchFixtures.pairing, now: Date(timeIntervalSince1970: Double(ends) / 1000), zone: zone)
 let cached = String(decoding: try Data(contentsOf: woken.file), as: UTF8.self)
 line("wake", written.wakes.map { $0 == ends ? "until" : "\\($0)" } + [cached.contains("Whole Foods") ? "kept" : "gone"])
+
+let stuck = try saved("nine")
+let folder = stuck.file.deletingLastPathComponent().path
+try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: folder)
+let refused = (try? stuck.refreshFace(for: WatchFixtures.pairing, now: later, zone: zone)) == nil
+try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: folder)
+let stuckFace = String(decoding: try Data(contentsOf: stuck.face), as: UTF8.self)
+let stuckCache = String(decoding: try Data(contentsOf: stuck.file), as: UTF8.self)
+line("unwritable", [refused ? "threw" : "written", stuckFace.contains("Whole Foods") ? "named" : "unnamed",
+                    stuckCache.contains("Whole Foods") ? "cached" : "dropped"])
 print(String(decoding: try Data(contentsOf: nine.face), as: UTF8.self))
 print(String(decoding: try Data(contentsOf: refreshed.face), as: UTF8.self))
 
@@ -250,6 +260,9 @@ test.skipIf(!swiftc)(
         // Woken when Here's time is up, the Lock Screen's store goes or the
         // day ends, and not after; an expired Here leaves the snapshot too.
         `wake|${String(HERE_ENDS)}|${String(NOW + 2 * 60 * 1000)}|until|gone`,
+        // A snapshot that can't be written still leaves the face without an
+        // expired Here's store.
+        'unwritable|written|unnamed|cached',
         [
           'links',
           'here',
