@@ -44,6 +44,8 @@ nonisolated struct NudgeRecord: Hashable {
     let delivery: String
     let cardId: String
     let paid: Date
+    // Opened from Watch purchases' Enter amount, not the nudge itself.
+    var fromReview = false
 }
 
 nonisolated enum NudgeDeliveries {

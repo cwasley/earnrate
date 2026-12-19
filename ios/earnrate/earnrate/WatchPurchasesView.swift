@@ -253,7 +253,7 @@ struct WatchPurchasesView: View {
     }
 
     @ViewBuilder private func usedActions(_ delivery: NudgeDelivery) -> some View {
-        Button("Enter amount") { model.go(.used(delivery.id)) }
+        Button("Enter amount") { model.go(.used(delivery.id, fromReview: true)) }
             .buttonStyle(AccentButtonStyle())
             .frame(minHeight: 44)
         Button("Discard") { StoreNudges.shared.settle(delivery.id) }

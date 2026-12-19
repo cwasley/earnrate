@@ -463,12 +463,21 @@ describe('the notification’s actions', () => {
       'private func openUsed(_ answer: Answer, key: Key)',
     )
     expect(open).toMatch(
-      /guard let use, !usedOpened else \{ return \}\s*usedOpened = true\s*guard let ask = answer\.record, !pairing, ask\.cards\.contains\(use\.cardId\) else \{\s*model\.useWaits\(now: false\)\s*return\s*\}/,
+      /guard let use, !usedOpened else \{ return \}\s*usedOpened = true\s*guard let ask = answer\.record, !pairing, ask\.cards\.contains\(use\.cardId\) else \{\s*leaveWaiting\(use\)\s*return\s*\}/,
     )
     // An answer that can't record the card leaves it waiting, and Watch
     // purchases opens at the next foreground rather than over this answer.
     expect(open).toMatch(
-      /target = RecordTarget\(cardId: row\.card\.id[^\n]+\n\s*\} else \{\s*model\.useWaits\(now: false\)\s*return\s*\}/,
+      /target = RecordTarget\(cardId: row\.card\.id[^\n]+\n\s*\} else \{\s*leaveWaiting\(use\)\s*return\s*\}/,
+    )
+    expect(body(screen, 'private func leaveWaiting(_ use: NudgeRecord)')).toMatch(
+      /NudgeRecord\) \{\s*if !use\.fromReview \{ model\.useWaits\(now: false\) \}\s*\}$/,
+    )
+    expect(source('earnrate/WatchPurchasesView.swift')).toContain(
+      'Button("Enter amount") { model.go(.used(delivery.id, fromReview: true)) }',
+    )
+    expect(source('earnrate/StoreNudges.swift')).toContain(
+      'AppModel.shared.go(.used(id))',
     )
     expect(body(source('earnrate/AppModel.swift'), 'func useWaits(')).toMatch(
       /UserDefaults\.standard\.set\(true, forKey: Self\.useWaitsKey\)\s*if now, UIApplication\.shared\.applicationState == \.active \{ showWaitingUse\(\) \}/,
@@ -494,7 +503,7 @@ describe('the notification’s actions', () => {
       /guard let delivery = unrecorded else \{ return \}\s*unrecorded = nil\s*StoreNudges\.shared\.requeue\(delivery\)/,
     )
     expect(source('earnrate/AppModel.swift')).toContain(
-      'let use = NudgeRecord(delivery: delivery.id, cardId: delivery.cardId, paid: NudgeDeliveries.paid(delivery))',
+      'let use = NudgeRecord(delivery: delivery.id, cardId: delivery.cardId, paid: NudgeDeliveries.paid(delivery),\n                              fromReview: fromReview)',
     )
     const sheet = source('earnrate/AnswerOptions.swift')
     expect(sheet).toContain('let date = purchaseDate ?? paid ?? .now')

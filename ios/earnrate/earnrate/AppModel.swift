@@ -168,7 +168,7 @@ struct BillRequest: Equatable {
         case web(URL) // an earnrate.dev link (Universal Links)
         case newsCard(String, URL) // an announcement's card, or its page on the site when the phone's data hasn't the card
         case watched(String) // a store nudge, by its place's id
-        case used(String) // a store nudge's I used it, by its delivery: the record sheet
+        case used(String, fromReview: Bool = false) // a store nudge's I used it, by its delivery: the record sheet
         case watchPurchases // Settings, at Watch purchases
         case purchases // the Apple Pay purchases logged
         case changes // What changed on the saved cards
@@ -3077,8 +3077,8 @@ struct BillRequest: Equatable {
         case .watched(let id):
             guard let place = StoreNudges.shared.places.first(where: { $0.id == id }) else { return }
             openPlace(place)
-        case .used(let id):
-            openUsed(id)
+        case .used(let id, let fromReview):
+            openUsed(id, fromReview: fromReview)
         case .watchPurchases:
             tab = .wallet
             setWalletPath([])
@@ -3135,11 +3135,12 @@ struct BillRequest: Equatable {
     // The answer for a nudge's store, from the place's own name, with the
     // record sheet open for the card the nudge named, dated when I used it
     // was tapped. A place since removed is found by its name alone.
-    private func openUsed(_ id: String) {
+    private func openUsed(_ id: String, fromReview: Bool) {
         guard let delivery = StoreNudges.shared.delivery(id) else { return }
         let place = StoreNudges.shared.places.first { $0.id == delivery.place }
         let picked = place.map { p in p.kind != nil && PlaceKinds.shared.kind(name: p.name, mapID: nil, at: p.location) == p.kind } ?? false
-        let use = NudgeRecord(delivery: delivery.id, cardId: delivery.cardId, paid: NudgeDeliveries.paid(delivery))
+        let use = NudgeRecord(delivery: delivery.id, cardId: delivery.cardId, paid: NudgeDeliveries.paid(delivery),
+                              fromReview: fromReview)
         let route = Route.place(delivery.query, kind: delivery.kind, from: picked ? "picked" : nil, at: place.map { Spot($0) },
                                 shown: delivery.cardId, tap: UUID().uuidString, use: use)
         if hasCards {
