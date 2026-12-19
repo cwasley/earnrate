@@ -245,6 +245,185 @@ describe('the trip page in cruise mode', () => {
   })
 })
 
+describe('the onboard account', () => {
+  const onboard = (line: string | null, from: string, ports: string[]) =>
+    travel({
+      wallet: SAMPLE,
+      today,
+      trip: {
+        ...CRUISE,
+        country: [from, ...ports].find((c) => c !== 'US') ?? 'US',
+        cruise: { line, from, ports },
+      },
+    }).trip.cruise?.onboard
+
+  test('a tile for each fact the line states, and where each comes from', () => {
+    const o = onboard('norwegian-cruise-line', 'US', ['BS'])
+    expect(o?.facts.map((f) => [f.label, f.value])).toEqual([
+      ['Billed in', 'U.S. dollars'],
+      ['Charged', 'At the end'],
+      ['First hold', 'Up to $300'],
+    ])
+    expect(o?.sources.map((x) => x.title)).toEqual([
+      "Where the bill's currency comes from",
+      'Where the charge and hold come from',
+    ])
+    expect(o?.sources[0]?.lines).toEqual([
+      '“The currency used on board our ships is the U.S. dollar.” ncl.com',
+    ])
+  })
+
+  test('a hold per person a day, charged as you go, a hold in pounds', () => {
+    expect(onboard('holland-america', 'US', ['CA'])?.facts.at(-1)?.value).toBe(
+      '$30 a person a day',
+    )
+    expect(
+      onboard('disney-cruise-line', 'US', ['BS'])?.facts.map((f) => f.value),
+    ).toEqual(['U.S. dollars', 'As you go'])
+    expect(
+      onboard('po-cruises', 'GB', ['ES'])?.facts.map((f) => f.value),
+    ).toEqual(['Pounds', '£50'])
+  })
+
+  test('a hold is the first one only where the line says it is initial', () => {
+    const label = (line: string, from: string, ports: string[]) =>
+      onboard(line, from, ports)?.facts.find((f) => f.id === 'hold')?.label
+    expect(label('celebrity-cruises', 'US', ['BS'])).toBe('First hold')
+    expect(label('holland-america', 'US', ['CA'])).toBe('First hold')
+    expect(label('virgin-voyages', 'US', ['BS'])).toBe('First hold')
+    expect(label('po-cruises', 'GB', ['ES'])).toBe('Hold')
+  })
+
+  test('billed by itinerary: euros in the Mediterranean, nothing when the ports leave it open', () => {
+    const med = onboard('msc-cruises', 'IT', ['ES', 'FR'])
+    expect(med?.facts.map((f) => [f.value, f.currency])).toEqual([
+      ['Euros', 'EUR'],
+    ])
+    expect(med).not.toHaveProperty('factNote')
+    expect(onboard('msc-cruises', 'GB', ['NO'])?.facts).toEqual([])
+    expect(onboard('msc-cruises', 'GB', ['NO'])?.sources).toEqual([])
+  })
+
+  test("no tile for a bill in the ship's own currency, but its words are kept", () => {
+    const o = onboard('carnival', 'US', ['BS'])
+    expect(o?.facts).toEqual([])
+    expect(o?.sources.map((x) => x.title)).toEqual([
+      "Where the bill's currency comes from",
+    ])
+    expect(o?.sources[0]?.lines[0]).toContain(
+      'functional currency of the Vessel',
+    )
+  })
+
+  test('no tiles for a line with nothing on file, or another line', () => {
+    expect(onboard('cunard', 'GB', ['FR'])?.facts).toEqual([])
+    expect(onboard(null, 'US', ['BS'])?.facts).toEqual([])
+  })
+})
+
+describe('nights on land before and after the cruise', () => {
+  const ROME = {
+    country: 'IT',
+    from: '2027-03-01',
+    to: '2027-03-11',
+    remind: true,
+    cruise: {
+      line: 'msc-cruises',
+      from: 'IT',
+      ports: ['ES', 'FR'],
+      nightsBefore: 3,
+    },
+  }
+
+  test('are kept with the cruise, and an older cruise has none', () => {
+    expect(savedTrip(ROME, today)?.cruise).toMatchObject({
+      before: 3,
+      after: 0,
+    })
+    expect(savedTrip(CRUISE, today)?.cruise).toMatchObject({
+      before: 0,
+      after: 0,
+    })
+  })
+
+  test('none from the U.S., and none that leave no night aboard', () => {
+    const from = (cruise: object) =>
+      savedTrip({ ...ROME, cruise: { ...ROME.cruise, ...cruise } }, today)
+        ?.cruise
+    expect(from({ from: 'US' })?.before).toBe(0)
+    expect(from({ nightsBefore: 5, nightsAfter: 5 })).toMatchObject({
+      before: 0,
+      after: 0,
+    })
+    expect(from({ nightsBefore: 5, nightsAfter: 4 })).toMatchObject({
+      before: 5,
+      after: 4,
+    })
+    expect(from({ nightsBefore: -1, nightsAfter: 1.5 })).toMatchObject({
+      before: 0,
+      after: 0,
+    })
+  })
+
+  test('the page: the stay under the header, booking first, the hotel nights and In port', () => {
+    const c = travel({ wallet: SAMPLE, today, trip: ROME }).trip.cruise
+    expect(c?.when).toBe(
+      'Mar 1 to 11, 2027\u00a0· 3\u00a0nights in Italy first',
+    )
+    expect(c?.modeAuto).toBe(
+      'Comes on by itself for the trip, Mar 1 to 11, 2027.',
+    )
+    expect(c?.order.slice(0, 3)).toEqual(['book', 'cruise', 'onboard'])
+    expect(c?.state.tiles.map((t) => t.label)).toEqual([
+      'Flights',
+      'Hotels · 3 nights',
+    ])
+    expect(c?.port.stay).toBe('And in Italy before you sail.')
+    const both = travel({
+      wallet: SAMPLE,
+      today,
+      trip: { ...ROME, cruise: { ...ROME.cruise, nightsAfter: 2 } },
+    }).trip.cruise
+    expect(both?.when).toBe(
+      'Mar 1 to 11, 2027\u00a0· 3\u00a0nights in Italy first, 2 after',
+    )
+    expect(both?.port.stay).toBe('And in Italy before and after the cruise.')
+    expect(both?.state.tiles.map((t) => t.label)).toContain('Hotels · 5 nights')
+  })
+
+  test('in Rome before it sails, In port leads; aboard, the onboard account does', () => {
+    const at = (day: string) =>
+      travel({ wallet: SAMPLE, today: day, trip: ROME }).trip.cruise
+    expect(at('2027-03-02')?.order.slice(0, 2)).toEqual(['port', 'onboard'])
+    expect(at('2027-03-02')?.modeOn).toBe('On for the trip, through Mar 11.')
+    expect(at('2027-03-04')?.order.slice(0, 2)).toEqual(['onboard', 'port'])
+    expect(
+      travel({
+        wallet: SAMPLE,
+        today: '2027-03-10',
+        trip: { ...ROME, cruise: { ...ROME.cruise, nightsAfter: 2 } },
+      }).trip.cruise?.order.slice(0, 2),
+    ).toEqual(['port', 'onboard'])
+  })
+
+  test('the morning before names the place it flies to', () => {
+    const [m] = reminders({
+      wallet: SAMPLE,
+      today: '2027-02-27',
+      trip: ROME,
+      deadlines: false,
+    }).mornings
+    expect(m).toMatchObject({
+      id: 'trip-IT-2027-03-01',
+      on: '2027-02-28',
+      title: 'Italy tomorrow',
+    })
+    expect(m?.body).toContain(
+      'on the onboard account and use it in Italy and in port.',
+    )
+  })
+})
+
 describe('the morning before a cruise', () => {
   test('the onboard card, port, backup and the currency line', () => {
     const [m] = reminders({

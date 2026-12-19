@@ -128,6 +128,12 @@ test('ports packing a card for a different kind or rate stay apart', () => {
   expect(
     portGroupKey(other({ effectiveReturnPct: 9, text: `${kind.label} 9%` })),
   ).not.toBe(portGroupKey(picks))
+  const second = picks.second ?? picks.best
+  expect(second).not.toBeNull()
+  if (second === null) return
+  expect(
+    portGroupKey({ ...picks, second: { ...second, rate: '9%' } }),
+  ).not.toBe(portGroupKey({ ...picks, second }))
 })
 
 test('excursions booked in port: a mixed cruise keeps the no-fee filter, a U.S. one skips the no-fee filter', () => {
@@ -205,6 +211,35 @@ test('the morning before: the onboard card, port, backup and currency', () => {
   expect(cruiseReminder(p, CRUISE_TEXT.cruiseTomorrow)?.title).toBe(
     'Your cruise tomorrow',
   )
+})
+
+test('nights on land where it sails from: the stay, and the morning before says the place', () => {
+  const rome = (stay: { before: number; after: number }, from = 'IT') =>
+    cruisePlan(catalog, {
+      wallet,
+      line: 'msc-cruises',
+      from,
+      ports: ['ES', 'FR'],
+      dates: { from: '2027-03-01', to: '2027-03-11' },
+      stay,
+      today,
+    })
+  const first = rome({ before: 3, after: 0 })
+  expect(first.stay).toEqual({
+    country: 'IT',
+    place: 'Italy',
+    before: 3,
+    after: 0,
+  })
+  expect(cruiseReminder(first)).toMatchObject({
+    title: 'Italy tomorrow',
+    body: expect.stringContaining('use it in Italy and in port.') as string,
+  })
+  const after = cruiseReminder(rome({ before: 0, after: 2 }))
+  expect(after?.title).toBe('MSC Cruises tomorrow')
+  expect(after?.body).toContain('in Italy and in port.')
+  expect(rome({ before: 0, after: 0 }).stay).toBeNull()
+  expect(rome({ before: 3, after: 0 }, 'US').stay).toBeNull()
 })
 
 test('a cruise needs a port', () => {

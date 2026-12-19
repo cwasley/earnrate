@@ -12,11 +12,18 @@ import {
 import type { Catalog } from '../schema/catalog.ts'
 import type { Wallet } from '../schema/wallet.ts'
 import { EPSILON } from './compare.ts'
+import {
+  onboardAccount,
+  onboardBill,
+  type CruiseSource,
+  type OnboardAccount,
+  type OnboardBill,
+} from './cruise-lines.ts'
 import { isUsTerritory } from './countries.ts'
 import { ALL_PERSONAL_CARDS, exploreCards } from './explore.ts'
 import { PORT_TEXT, portCurrency, type PortCurrency } from './ports.ts'
 import { ABROAD, recommend } from './recommend.ts'
-import { TERRITORY_FEES } from './text.ts'
+import { capitalize, TERRITORY_FEES } from './text.ts'
 import {
   abroadPicks,
   everyRanking,
@@ -43,10 +50,13 @@ export const CRUISE_TEXT = {
     'If a card machine offers dollars, choose the local currency.',
   tomorrow: (line: string) => `${line} tomorrow`,
   cruiseTomorrow: 'Your cruise tomorrow',
-  onboardAndPort: (card: string) =>
-    `Put ${card} on the onboard account and use it in port.`,
+  onboardAndPort: (card: string, where: string | null = null) =>
+    `Put ${card} on the onboard account and use it ${where === null ? '' : `${where} and `}in port.`,
   onboard: (card: string) => `Put ${card} on the onboard account.`,
-  inPort: (card: string) => `Use ${card} in port.`,
+  inPort: (card: string, where: string | null = null) =>
+    `Use ${card} ${where === null ? '' : `${where} and `}in port.`,
+  placeTomorrow: (place: string) => `${capitalize(place)} tomorrow`,
+  tripTomorrow: 'Your trip tomorrow',
   backupIs: (card: string) => `${card} is your backup.`,
 } as const
 
@@ -66,6 +76,9 @@ export type CruiseRequest = {
   // The first place abroad as the caller names it, for the trip page's
   // bookings and coverage there.
   place?: TripRequest['place']
+  // Nights on land where it sails from, before and after the cruise, within
+  // the trip's dates; none when it sails from the U.S.
+  stay?: { before: number; after: number } | null
   today: string
   nameOf?: TripRequest['nameOf']
 }
@@ -83,6 +96,21 @@ export type CruisePortGroup = {
   localCurrency: string | null
 }
 
+export type CruiseStay = {
+  country: string
+  place: string // "Italy", "the Bahamas"
+  before: number
+  after: number
+}
+
+export type CruiseAccount = {
+  bill: OnboardBill | null
+  charged: NonNullable<OnboardAccount['charged']> | null
+  chargedSources: CruiseSource[]
+  hold: NonNullable<OnboardAccount['hold']> | null
+  holdSources: CruiseSource[]
+}
+
 export type CruisePlan = {
   scope: 'wallet' | 'every card'
   line: { id: string; name: string } | null
@@ -92,10 +120,15 @@ export type CruisePlan = {
   mixed: boolean
   abroad: boolean
   dates: TripPlan['dates']
+  // Nights on land where it sails from: the trip's first place abroad.
+  stay: CruiseStay | null
   // Booked through a travel site, when that earns more than booking direct.
   site: TripBooking | null
   direct: TripCard | null
   onboard: TripCard | null
+  // What the line's own pages say about its onboard account, for this
+  // trip: only facts on file, each with its source.
+  account: CruiseAccount | null
   inPort: CruisePortGroup[]
   excursions: { line: TripCard | null; port: TripCard | null }
   // The trip page's plan for the first place abroad (or the U.S.): its
@@ -320,9 +353,11 @@ export function cruisePlan(
     mixed: cruiseMixed(places),
     abroad: away !== null,
     dates: plan.dates,
+    stay: cruiseStay(request, plan),
     site,
     direct,
     onboard,
+    account: line === null ? null : cruiseAccount(catalog, line.id, request),
     inPort,
     excursions: { line: onboard, port: excursionPort },
     plan,
@@ -337,6 +372,7 @@ export const portGroupKey = (picks: AbroadPicks): string =>
     picks.best?.cardId,
     picks.best?.rate,
     picks.second?.cardId,
+    picks.second?.rate,
     picks.alsoPack.map((r) => [
       r.card.cardId,
       r.kinds.map((k) => [k.category, k.text]),
@@ -345,6 +381,38 @@ export const portGroupKey = (picks: AbroadPicks): string =>
     picks.allCharge,
     picks.noBackup,
   ])
+
+function cruiseAccount(
+  catalog: Catalog,
+  line: string,
+  request: CruiseRequest,
+): CruiseAccount | null {
+  const account = onboardAccount(catalog, line)
+  if (account === null) return null
+  const bill = onboardBill(catalog, line, request.from, request.ports)
+  if (bill === null && account.charged === null && account.hold === null)
+    return null
+  return {
+    bill,
+    charged: account.charged,
+    chargedSources: account.chargedSources,
+    hold: account.hold,
+    holdSources: account.holdSources,
+  }
+}
+
+function cruiseStay(request: CruiseRequest, plan: TripPlan): CruiseStay | null {
+  const before = request.stay?.before ?? 0
+  const after = request.stay?.after ?? 0
+  const from = request.from.toUpperCase()
+  if (from === 'US' || before + after <= 0 || plan.country !== from) return null
+  return {
+    country: from,
+    place: plan.where.replace(/^in /, ''),
+    before,
+    after,
+  }
+}
 
 function abroadPicksOf(plan: TripPlan | null): AbroadPicks {
   return {
@@ -365,19 +433,28 @@ export function cruiseReminder(
   plan: CruisePlan,
   title: string | null = null,
 ): TripReminder | null {
+  // Flying out to stay first, the trip starts somewhere, not on the ship.
+  const stay = plan.stay
   const heading =
     title ??
-    (plan.line
-      ? CRUISE_TEXT.tomorrow(plan.line.name)
-      : CRUISE_TEXT.cruiseTomorrow)
+    (stay !== null && stay.before > 0
+      ? CRUISE_TEXT.placeTomorrow(stay.place)
+      : plan.line
+        ? CRUISE_TEXT.tomorrow(plan.line.name)
+        : CRUISE_TEXT.cruiseTomorrow)
   const port = plan.inPort.find((g) => !g.home)
   const best = port?.picks.best ?? null
+  // The stay's country is in the first group of ports abroad.
+  const where =
+    stay !== null && port?.countries.includes(stay.country)
+      ? `in ${stay.place}`
+      : null
   const parts: string[] = []
   if (plan.onboard && best && best.cardId === plan.onboard.cardId)
-    parts.push(CRUISE_TEXT.onboardAndPort(plan.onboard.name))
+    parts.push(CRUISE_TEXT.onboardAndPort(plan.onboard.name, where))
   else {
     if (plan.onboard) parts.push(CRUISE_TEXT.onboard(plan.onboard.name))
-    if (best) parts.push(CRUISE_TEXT.inPort(best.name))
+    if (best) parts.push(CRUISE_TEXT.inPort(best.name, where))
   }
   const backup = port?.picks.backup ?? null
   if (backup) parts.push(CRUISE_TEXT.backupIs(backup.name))
