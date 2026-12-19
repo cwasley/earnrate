@@ -3990,6 +3990,8 @@ describe('store nudges', () => {
       title: 'Whole Foods Market',
       body: 'Use Amex Gold: 4% back, 4x at supermarkets.',
       card: 'Amex Gold',
+      merchantId: 'whole-foods',
+      cardId: 'amex-gold',
     })
     expect(
       arrival({
@@ -4009,6 +4011,8 @@ describe('store nudges', () => {
       title: "Rosa's Corner Market",
       body: 'Use Amex Gold: 4% back, 4x at supermarkets.',
       card: 'Amex Gold',
+
+      cardId: 'amex-gold',
     })
   })
 
@@ -4053,6 +4057,8 @@ describe('store nudges', () => {
       title: 'Costco',
       body: 'Use Sapphire Preferred. Costco takes only Visa in-store.',
       card: 'Sapphire Preferred',
+      merchantId: 'costco',
+      cardId: 'chase-sapphire-preferred',
     })
     expect(arrival({ query: 'Costco', wallet: gold(), today })?.body).toBe(
       'None of your cards work here. Costco takes only Visa in-store.',
@@ -4235,6 +4241,7 @@ describe('automatic store nudges', () => {
     expect(visaless.periods[0]?.stores.costco).toEqual({
       title: 'Costco',
       body: 'None of your cards work here. Costco takes only Visa in-store.',
+      merchantId: 'costco',
     })
     const doubleCash = targetsFor(['citi-double-cash'])
     expect(doubleCash.kinds).toEqual([])
@@ -4327,6 +4334,8 @@ describe('automatic store nudges', () => {
       title: 'Whole Foods Market',
       body: 'Use Amex Gold: 4% back, 4x at supermarkets.',
       card: 'Amex Gold',
+      merchantId: 'whole-foods',
+      cardId: 'amex-gold',
     })
     expect(t.periods[0]?.stores.walmart).toBeUndefined()
   })
@@ -4398,6 +4407,8 @@ describe('automatic store nudges', () => {
       title: 'Whole Foods Market',
       body: 'Use Amex Gold: 4% back, 4x at supermarkets.',
       card: 'Amex Gold',
+      merchantId: 'whole-foods',
+      cardId: 'amex-gold',
     })
     expect(rows[2]?.nudges[0]?.body).toBe(
       'Use Sapphire Preferred. Costco takes only Visa in-store.',
@@ -5222,6 +5233,7 @@ describe('a credit to use', () => {
       title: "Dunkin'",
       body: dunkin,
       card: 'Amex Gold',
+      cardId: 'amex-gold',
       credit: {
         key: 'amex-gold|dunkin|2026-12',
         until: '2026-12-31',
@@ -5229,8 +5241,10 @@ describe('a credit to use', () => {
         without: {
           body: 'Use Amex Gold: 4% back, 4x at restaurants.',
           card: 'Amex Gold',
+          cardId: 'amex-gold',
         },
       },
+      merchantId: 'dunkin',
     })
     const plain = arrival({
       query: "Dunkin'",
@@ -5283,6 +5297,7 @@ describe('a credit to use', () => {
     expect(n?.credit?.without).toEqual({
       body: 'Use Amex Gold: 4% back, 4x at restaurants.',
       card: 'Amex Gold',
+      cardId: 'amex-gold',
     })
     expect(
       nudgeTargets({ wallet, today: day }).credits,
@@ -5498,6 +5513,7 @@ describe('rental counters', () => {
       title: 'Hertz',
       body: `Use Sapphire Preferred for its primary rental car coverage. ${needs}`,
       card: 'Sapphire Preferred',
+      merchantId: 'hertz',
     })
     expect(
       at(['amex-gold', 'chase-sapphire-preferred'], 'Enterprise')?.card,
