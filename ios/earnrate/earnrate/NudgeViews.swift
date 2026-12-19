@@ -307,7 +307,7 @@ struct StoreNudgesSection: View {
                 }
                 // At the limit too while a store picked before names were
                 // checked waits to be added again for the Lock Screen.
-                if nudges.picked.count < text.max || (lock && nudges.picked.contains(where: \.unchecked)) {
+                if nudges.picked.count < text.max || (lock && nudges.picked.contains(where: \.readdable)) {
                     NavigationLink {
                         AddStoresView(text: text)
                     } label: {
@@ -612,7 +612,7 @@ extension TripPanel {
             offered: NudgePreference.offered, on: nudges.on, delivery: nudges.delivery,
             deadline: session.trip?.deadline, waiting: session.stop == nil, hasCards: hasCards,
             picked: nudges.mode == .picked, watchable: nudges.places.contains(where: \.lockReady),
-            unchecked: nudges.places.contains(where: \.unchecked),
+            unchecked: nudges.places.contains(where: \.readdable),
             access: nudges.access, activitiesOff: nudges.activitiesOff, failed: failed
         )
         #if DEBUG

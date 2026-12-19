@@ -183,7 +183,7 @@ describe('the trip controls', () => {
       'watchable: nudges.places.contains(where: \\.lockReady)',
     )
     expect(current).toContain(
-      'unchecked: nudges.places.contains(where: \\.unchecked)',
+      'unchecked: nudges.places.contains(where: \\.readdable)',
     )
     // Adding an unchecked store again checks its name and moves its circle
     // to where Apple Maps has the store now.
@@ -215,7 +215,7 @@ describe('the trip controls', () => {
       'struct StoreNudgesSection',
     )
     expect(section).toMatch(
-      /if nudges\.picked\.count >= text\.max \{\s*Text\(text\.full\)[^}]*\}\s*(?:\/\/[^\n]*\n\s*)*if nudges\.picked\.count < text\.max \|\| \(lock && nudges\.picked\.contains\(where: \\\.unchecked\)\) \{\s*NavigationLink \{\s*AddStoresView\(text: text\)/,
+      /if nudges\.picked\.count >= text\.max \{\s*Text\(text\.full\)[^}]*\}\s*(?:\/\/[^\n]*\n\s*)*if nudges\.picked\.count < text\.max \|\| \(lock && nudges\.picked\.contains\(where: \\\.readdable\)\) \{\s*NavigationLink \{\s*AddStoresView\(text: text\)/,
     )
     expect(section).toContain(
       'more: lock ? ShoppingCopy.addMaps : (auto ? text.autoFooter : text.footer)',
@@ -432,6 +432,8 @@ store("store muted", place(exact: true, muted: true))
 store("store muted unchecked", place(exact: nil, muted: true))
 store("store automatic", place(exact: true, auto: true))
 store("store automatic unchecked", place(exact: nil, auto: true))
+let kindUnchecked = WatchedPlace(id: "k", name: "Gas station", query: "Gas station", kind: "gas", latitude: 0, longitude: 0, muted: false, exact: nil)
+print("readdable \\(place(exact: nil).readdable) \\(kindUnchecked.readdable) \\(place(exact: false).readdable)")
 func moved(_ label: String, _ place: WatchedPlace, exact: Bool?) {
     let next = place.rechecked(name: "Target Downtown", latitude: 1, longitude: 2, exact: exact)
     print("\\(label) \\(next.map { "\\($0.id) \\($0.name) \\($0.latitude),\\($0.longitude) \\($0.exact.map(String.init) ?? "nil") \\($0.muted) \\($0.lockReady)" } ?? "nil")")
@@ -554,6 +556,10 @@ describe.skipIf(!swiftc)('what the trip controls show', () => {
     expect(said('store automatic unchecked')).toBe('false false')
     expect(said('picked unchecked')).toBe('needsStores(again: true)')
     expect(said('picked unchecked and ready')).toBe('ready(failed: false)')
+  })
+
+  test('a kind picked before names were checked never waits to be added again', () => {
+    expect(said('readdable')).toBe('true false false')
   })
 
   test('a picked store added again takes the store’s name, place and check as Apple Maps has them now', () => {
