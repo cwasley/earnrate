@@ -73,15 +73,22 @@ describe('Watch purchases on the phone', () => {
       expect(booking).not.toMatch(
         new RegExp(`static let countable[^\\n]*"${held}"`),
       )
-    // An estimate the engine won't settle falls back to counting it.
+  })
+
+  test('an estimate the engine won’t settle is held with its reason, never counted', async () => {
     const confirm = body(
       await source('WatchPurchasesView.swift'),
       'func confirmWatch(',
     )
+    expect(confirm).not.toMatch(/catch WatchBooking\.NotBooked/)
     expect(confirm).toMatch(
-      /catch WatchBooking\.NotBooked\.review \{\s*_ = try await booking\.count\(/,
+      /if item\.kind == \.estimate \{\s*_ = try await booking\.confirm\([^\n]*\n\s*\} else \{\s*_ = try await booking\.count\(/,
     )
-    expect(confirm).toContain('WatchSender.shared.sendOwed()')
+    expect(confirm).toContain('defer { WatchSender.shared.sendOwed() }')
+    const settle = body(await source('WatchBooking.swift'), 'func confirm(')
+    expect(settle).toMatch(
+      /catch NotBooked\.review\(let reason\) where reason != "amount" \{\s*Self\.heldAgain\(event, reason: reason, inbox: inbox\)\s*throw NotBooked\.review\(reason\)/,
+    )
   })
 
   test('every settled Watch row moves its inbox entry on, and the Watch hears', async () => {

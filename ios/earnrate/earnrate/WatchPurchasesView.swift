@@ -333,8 +333,8 @@ struct WatchPurchasesView: View {
             refusal = "This is from before you cleared your spending."
         } catch SpendFailure.conflict where undo {
             refusal = "Your wallet changed. This purchase can't be undone."
-        } catch WatchBooking.NotBooked.review {
-            refusal = "This one can't be counted from here."
+        } catch WatchBooking.NotBooked.review(let reason) {
+            refusal = Self.reason(.held(reason)).map { "\($0)." } ?? "Couldn't be counted."
         } catch {
             refusal = "Couldn't save this change. Try again."
         }
@@ -367,22 +367,19 @@ extension AppModel {
     }
 
     // Confirmed on the phone: an estimate is settled as the engine checks it,
-    // and one it won't settle, or a purchase held for review, is counted as a
-    // purchase entered here. Its Watch hears.
+    // and a purchase held for review is counted as a purchase entered here,
+    // past the same checks. One they still hold stays listed with why. Its
+    // Watch hears.
     func confirmWatch(_ item: WatchBooking.Review, cents: Int) async throws {
         guard WatchBooking.shown, let inbox = WatchInbox.shared() else { throw SpendFailure.failed }
         let engine = try await purchaseEngine()
         let booking = WatchBooking.shared
+        defer { WatchSender.shared.sendOwed() }
         if item.kind == .estimate {
-            do {
-                _ = try await booking.confirm(item.event, cents: cents, inbox: inbox, engine: engine)
-            } catch WatchBooking.NotBooked.review {
-                _ = try await booking.count(item.event, cents: cents, inbox: inbox, engine: engine)
-            }
+            _ = try await booking.confirm(item.event, cents: cents, inbox: inbox, engine: engine)
         } else {
             _ = try await booking.count(item.event, cents: cents, inbox: inbox, engine: engine)
         }
-        WatchSender.shared.sendOwed()
     }
 
     func discardWatch(_ item: WatchBooking.Review) async throws {

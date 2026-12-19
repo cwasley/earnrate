@@ -324,8 +324,9 @@ import Foundation
 
     // A pending estimate the person confirmed on the phone, as is or edited:
     // booked as an exact purchase would be, in the transaction that settles
-    // it (`watchSettle`). Throws the engine's reason when it can't be;
-    // the estimate stays for review.
+    // it (`watchSettle`). Throws the engine's reason when it can't be: it
+    // then stays in review as a held purchase with that reason, its route
+    // kept with its estimate.
     func confirm(_ event: String, cents: Int, inbox: WatchInbox, engine: Engine) async throws -> WatchReceipt? {
         guard let entry = try inbox.entries().first(where: { $0.event == event }),
               try inbox.claim(event) else { throw SpendFailure.conflict }
@@ -333,6 +334,9 @@ import Foundation
         let row: PurchaseEntry
         do {
             row = try await confirmed(entry, id: id, cents: cents, engine: engine)
+        } catch NotBooked.review(let reason) where reason != "amount" {
+            Self.heldAgain(event, reason: reason, inbox: inbox)
+            throw NotBooked.review(reason)
         } catch {
             try? inbox.release(event)
             throw error

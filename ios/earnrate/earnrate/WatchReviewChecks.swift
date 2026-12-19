@@ -4,8 +4,8 @@ import Foundation
 // `-EarnrateWatchReviewChecks YES`: Watch purchases' review on the phone,
 // through Spending's writer and log in a folder of their own, never the
 // app's: a purchase from a disconnected Watch counted from its kept route,
-// one the engine's checks still hold kept for review, one from before a
-// clear discarded, estimates and kept routes let go with
+// one the engine's checks still hold kept for review, an estimate it won't
+// settle held with its reason, one from before a clear discarded, estimates and kept routes let go with
 // the inbox's 30 days, and an Undo in the log reaching the inbox.
 enum WatchReviewChecks {
     static let card = "wells-fargo-active-cash"
@@ -150,6 +150,26 @@ enum WatchReviewChecks {
         _ = try await writer.access { _ in try booking.tidy(inbox: inbox, now: now.addingTimeInterval(31 * 24 * 60 * 60)) }
         let past = try booking.read().pending.count
         precondition(waiting == 1 && within == 1 && past == 0, "a pending estimate didn't expire with the inbox")
+
+        // An estimate the engine won't settle once the cards changed is held
+        // with that reason, not counted; counting it then runs the checks.
+        _ = try inbox.take(purchase("changed", cents: ticket, amount: .estimate), retired: [])
+        _ = await booking.book(pairing: pairing, inbox: inbox, engine: engine)
+        try writer.wallet.save(Data(#"{"cards":[{"added":"2026-10-01","id":"wells-fargo-active-cash"}]}"#.utf8))
+        let settled: String?
+        do {
+            _ = try await booking.confirm("changed", cents: ticket, inbox: inbox, engine: engine)
+            settled = nil
+        } catch WatchBooking.NotBooked.review(let reason) {
+            settled = reason
+        }
+        let changedItem = try await queue().first { $0.event == "changed" }
+        let changedRows = try rows("changed")
+        precondition(settled == "stale" && changedItem?.kind == .held("stale") && changedItem?.countable == true
+                     && changedItem?.estimate == true && changedRows.isEmpty, "a stale estimate was counted unchecked")
+        let changedCount = try await booking.count("changed", cents: ticket, inbox: inbox, engine: engine)
+        let changedBooked = try rows("changed").count
+        precondition(changedCount?.state == .recorded && changedBooked == 1, "a held estimate wasn't counted")
     }
 }
 #endif
