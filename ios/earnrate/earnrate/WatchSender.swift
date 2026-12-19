@@ -110,6 +110,8 @@ final class WatchSender: NSObject, WCSessionDelegate {
         guard link.clear(now: .now, zone: .current) != nil, (try? link.save(url)) != nil else { return }
         AppModel.shared.retireWatch(pairing)
         sendClear(&link, at: url)
+        // Its purchases the phone has but hasn't finished wait for review.
+        if let session { prune(session, for: link) }
     }
 
     // A clear the session refuses stays with the link, and goes at the next

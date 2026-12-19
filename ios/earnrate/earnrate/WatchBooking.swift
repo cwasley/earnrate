@@ -190,7 +190,7 @@ import Foundation
     // refused. True when an outcome is owed to the Watch.
     func book(pairing: String, inbox: WatchInbox, engine: Engine, now: Date = .now) async -> Bool {
         guard let waiting = try? inbox.entries().filter({
-            $0.state == .pending && $0.pairing == pairing && $0.purchase != nil
+            $0.state == .pending && $0.pairing == pairing && $0.purchase != nil && $0.retired != true
         }) else { return false }
         var owed = false
         for entry in waiting {

@@ -196,6 +196,16 @@ _ = try inbox.prune(for: "pair-1", logged: ["e23"], now: at(264 * day))
 steps += [try entry("e23"), try entry("e24")]
 line("logged", steps)
 
+// A purchase the phone had from a pairing its Watch retired waits for
+// review: not booked, not expired, even once that pairing leaves the list.
+func retired(_ event: String) throws -> String {
+    try entry(event) + ":\\(try inbox.entries().first { $0.event == event }?.retired == true)"
+}
+steps = [try retired("e17")]
+_ = try inbox.prune(for: "pair-b", now: at(300 * day))
+steps += [try retired("e17")]
+line("retired", steps)
+
 // Files this app can't read are never written over.
 for (name, file) in [("inbox", inbox.file), ("outbox", outbox.file)] {
     let saved = try Data(contentsOf: file)
@@ -383,6 +393,7 @@ test.skipIf(!swiftc)(
         'two-watches|e16:expired|e16:expired||e15:expired|e15:expired||',
         'claims|true|canceled@2|true|none|pending:-:true|expired:-:false',
         'logged|review:-:true|pending:-:true|review:-:true|expired:-:false',
+        'retired|review:retired:true:true|review:retired:true:true',
         'inbox|newer|true|unreadable|true',
         'outbox|refused|0|true|refused|0|true',
       ])

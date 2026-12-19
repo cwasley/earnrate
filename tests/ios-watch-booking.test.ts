@@ -338,6 +338,15 @@ describe('the phone books Watch purchases through Spending’s one writer', () =
     ).toContain('entries.compactMap(\\.watch)')
   })
 
+  test('a disconnected Watch’s purchases the phone has wait for review, never booked', async () => {
+    const sender = await source('earnrate/WatchSender.swift')
+    expect(body(sender, 'func disconnect(')).toMatch(
+      /AppModel\.shared\.retireWatch\(pairing\)[\s\S]+prune\(session, for: link\)/,
+    )
+    const booking = await source('earnrate/WatchBooking.swift')
+    expect(body(booking, 'func book(')).toContain('$0.retired != true')
+  })
+
   test('a booking writes only through ApplePayLog’s manual path, and invalidates the trip’s table first', async () => {
     const booking = await source('earnrate/WatchBooking.swift')
     expect(booking).not.toMatch(
