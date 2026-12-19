@@ -136,6 +136,8 @@ describe('yarn ios:archive', () => {
       'Unset it to archive for the App Store',
     )
     const preview = checksEnvPlan('preview', '/tmp/s.json')
-    expect(preview).toEqual({ warning: expect.stringContaining('/tmp/s.json') })
+    if (typeof preview === 'string') throw new Error(preview)
+    expect(preview.warning).toContain('/tmp/s.json')
+    expect(preview.warning).toContain('never for App Review')
   })
 })
