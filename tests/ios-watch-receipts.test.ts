@@ -126,6 +126,16 @@ try outbox.queue(purchase("e12", at: at(-8 * day)), now: at(-8 * day))
 steps = ["\\(send(at(900)).count)", state("e12"), "\\(send(at(1000)).count)"]
 line("expired", steps)
 
+// A cancel the phone never answers: sent again for seven days, then
+// unconfirmed without its amount, and forgotten 30 days after that.
+try outbox.queue(purchase("e14", at: at(3000)), now: at(3000))
+steps = ["\\(send(at(3001)).count)", try outbox.cancel("e14", now: at(3002))?.rawValue ?? "none", "\\(send(at(3003)).count)"]
+steps += ["\\(send(at(3000 + 6 * day)).count)", "\\(send(at(3001 + 7 * day)).count)", state("e14")]
+steps += ["\\(send(at(3003 + 7 * day)).count)", state("e14"), "\\(send(at(3000 + 8 * day)).count)"]
+_ = send(at(3004 + 37 * day))
+steps += [state("e14")]
+line("unconfirmed", steps)
+
 // Pending on the phone past 30 days: expired with its details dropped, and
 // forgotten 30 days after that.
 let pending = take(purchase("e13").userInfo!, now: at(2))
@@ -275,6 +285,7 @@ test.skipIf(!swiftc)(
         'tombstone|canceled@1|canceled@1',
         'refused|pending@1|rejected@1|rejected@1|rejected@1|rejected@1|rejected@1|none|none|none|true',
         'expired|0|expired+amount|0',
+        'unconfirmed|1|queued|1|2|0|expired+amount+canceling|0|unconfirmed|0|missing',
         'prune|pending@1|e13:expired@2|true|false',
         'two-watches|e16:expired||e15:expired||',
         'inbox|newer|true|unreadable|true',

@@ -5,7 +5,8 @@ import Foundation
 // the same event id until the phone answers. The phone's receipt means it
 // has the purchase: the amount is dropped here then, keeping only its
 // state. Unanswered for seven days, a purchase expires and is never sent
-// again; the person enters it on the phone.
+// again; the person enters it on the phone. A cancel unanswered for seven
+// days stops too, unconfirmed: it may still be on the phone.
 nonisolated struct PurchaseOutbox {
     // Raise when an older Watch app would misread the file; it then leaves a
     // newer one as it is.
@@ -27,6 +28,7 @@ nonisolated struct PurchaseOutbox {
         enum State: String, Codable {
             case queued // here only, or sent without an answer yet
             case pending, review, recorded, rejected, canceled, expired
+            case unconfirmed // a cancel the phone never answered
         }
 
         let event: String
@@ -40,6 +42,7 @@ nonisolated struct PurchaseOutbox {
         var sent: Int64? // when the purchase was last handed to the session
         // A cancel the phone hasn't answered, and when it last went.
         var canceling: Int64?
+        var cancelAsked: Int64?
     }
 
     enum Problem: Error, Equatable {
@@ -103,6 +106,15 @@ nonisolated struct PurchaseOutbox {
             var expired = false
             for at in entries.indices {
                 let entry = entries[at]
+                if entry.canceling != nil, Double(ms - (entry.cancelAsked ?? entry.changed)) > Self.retry * 1000 {
+                    entries[at].state = .unconfirmed
+                    entries[at].canceling = nil
+                    entries[at].purchase = nil
+                    entries[at].sent = nil
+                    entries[at].changed = ms
+                    expired = true
+                    continue
+                }
                 if entry.state == .queued, let purchase = entry.purchase {
                     if Double(ms - entry.instant) > Self.retry * 1000 {
                         entries[at].state = .expired
@@ -112,19 +124,19 @@ nonisolated struct PurchaseOutbox {
                         continue
                     }
                     let id = WatchPurchase.key + ":" + entry.event
-                    guard !outstanding.contains(id), entry.sent.map({ ms - $0 >= wait }) ?? true,
-                          let message = purchase.userInfo
-                    else { continue }
-                    entries[at].sent = ms
-                    out.append(Outgoing(id: id, message: message))
+                    if !outstanding.contains(id), entry.sent.map({ ms - $0 >= wait }) ?? true,
+                       let message = purchase.userInfo {
+                        entries[at].sent = ms
+                        out.append(Outgoing(id: id, message: message))
+                    }
                 }
                 if let last = entry.canceling {
                     let id = WatchPurchaseCancel.key + ":" + entry.event
-                    guard !outstanding.contains(id), ms - last >= wait || last == 0,
-                          let message = WatchPurchaseCancel(pairing: entry.pairing, event: entry.event).userInfo
-                    else { continue }
-                    entries[at].canceling = ms
-                    out.append(Outgoing(id: id, message: message))
+                    if !outstanding.contains(id), ms - last >= wait || last == 0,
+                       let message = WatchPurchaseCancel(pairing: entry.pairing, event: entry.event).userInfo {
+                        entries[at].canceling = ms
+                        out.append(Outgoing(id: id, message: message))
+                    }
                 }
             }
             let before = entries.count
@@ -169,7 +181,8 @@ nonisolated struct PurchaseOutbox {
             case .queued, .pending, .review, .expired:
                 guard entry.canceling == nil else { return (entry.state, false) }
                 entries[at].canceling = 0
-            case .recorded, .rejected, .canceled:
+                entries[at].cancelAsked = Self.ms(now)
+            case .recorded, .rejected, .canceled, .unconfirmed:
                 return (entry.state, false)
             }
             return (entries[at].state, true)
