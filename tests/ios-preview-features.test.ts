@@ -139,11 +139,15 @@ describe('what the preview gate turns on', () => {
 
   test('reads nothing at run time: no StoreKit, no saved answer, never in the Release configuration', () => {
     const gate = source('earnrate/PreviewFeatures.swift')
-    expect(gate).not.toMatch(/StoreKit|AppTransaction|UserDefaults\.standard\.(set|string|bool)/)
+    expect(gate).not.toMatch(
+      /StoreKit|AppTransaction|UserDefaults\.standard\.(set|string|bool)/,
+    )
     expect(gate).toMatch(
       /#if DEBUG \|\| EARNRATE_PREVIEW\s*static let on = true\s*#else\s*static let on = false\s*#endif/,
     )
-    expect(source('earnrate/EarnrateApp.swift')).not.toContain('PreviewFeatures')
+    expect(source('earnrate/EarnrateApp.swift')).not.toContain(
+      'PreviewFeatures',
+    )
     expect(source('earnrate/Reminders.swift')).toMatch(
       /didFinishLaunchingWithOptions[^\n]*\{\n[^}]*PreviewFeatures\.forgetRetired\(\)/,
     )

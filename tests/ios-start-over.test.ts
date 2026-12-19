@@ -40,7 +40,9 @@ test('nothing gates Start over to a kind of build, and only the score screen sta
     if (source.includes('func startScoreOver()')) {
       const start = source.indexOf('func startScoreOver()')
       const body = source.slice(start, source.indexOf('\n    }\n', start))
-      expect(body).not.toMatch(/PreviewFeatures|WatchBooking\.enabled|EARNRATE_PREVIEW/)
+      expect(body).not.toMatch(
+        /PreviewFeatures|WatchBooking\.enabled|EARNRATE_PREVIEW/,
+      )
     }
     if (
       source.includes('startScoreOver()') &&

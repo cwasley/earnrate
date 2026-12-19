@@ -470,7 +470,9 @@ describe('the notification’s actions', () => {
     expect(open).toMatch(
       /target = RecordTarget\(cardId: row\.card\.id[^\n]+\n\s*\} else \{\s*leaveWaiting\(use\)\s*return\s*\}/,
     )
-    expect(body(screen, 'private func leaveWaiting(_ use: NudgeRecord)')).toMatch(
+    expect(
+      body(screen, 'private func leaveWaiting(_ use: NudgeRecord)'),
+    ).toMatch(
       /NudgeRecord\) \{\s*if !use\.fromReview \{ model\.useWaits\(now: false\) \}\s*\}$/,
     )
     expect(source('earnrate/WatchPurchasesView.swift')).toContain(

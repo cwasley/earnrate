@@ -46,7 +46,11 @@ describe('yarn ios:archive', () => {
     })
     expect(
       parseArchiveArgs(['upload', 'a.xcarchive', '--testflight-only']),
-    ).toEqual({ command: 'upload', archive: 'a.xcarchive', testflightOnly: true })
+    ).toEqual({
+      command: 'upload',
+      archive: 'a.xcarchive',
+      testflightOnly: true,
+    })
     expect(parseArchiveArgs(['upload', 'a.xcarchive', '--preview'])).toContain(
       'goes with archiving',
     )
@@ -95,7 +99,9 @@ describe('yarn ios:archive', () => {
     )
     const holders = readdirSync(SWIFT, { recursive: true })
       .map(String)
-      .filter((file) => file.endsWith('.swift') && !file.includes('DerivedData'))
+      .filter(
+        (file) => file.endsWith('.swift') && !file.includes('DerivedData'),
+      )
       .filter((file) => source(file).includes(PREVIEW_MARKER))
     expect(holders).toEqual(['earnrate/PreviewFeatures.swift'])
   })

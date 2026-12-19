@@ -97,11 +97,17 @@ export function projectVersion(project: string): {
   const version = /"MARKETING_VERSION": "([^"]+)"/.exec(project)?.[1]
   const build = /"CURRENT_PROJECT_VERSION": "([^"]+)"/.exec(project)?.[1]
   if (version === undefined || build === undefined)
-    throw new Error('No MARKETING_VERSION or CURRENT_PROJECT_VERSION in the project')
+    throw new Error(
+      'No MARKETING_VERSION or CURRENT_PROJECT_VERSION in the project',
+    )
   return { version, build }
 }
 
-export function archiveName(version: string, build: string, kind: Kind): string {
+export function archiveName(
+  version: string,
+  build: string,
+  kind: Kind,
+): string {
   return `earnrate-${version}-${build}${kind === 'preview' ? '-preview' : ''}.xcarchive`
 }
 
@@ -162,9 +168,11 @@ function xcodebuild(args: string[], log: string): void {
     encoding: 'utf8',
     maxBuffer: 1 << 30,
   })
-  writeFileSync(log, `${result.stdout ?? ''}${result.stderr ?? ''}`)
+  writeFileSync(log, `${result.stdout}${result.stderr}`)
   if (result.status !== 0)
-    throw new Error(`xcodebuild failed (exit ${result.status}); log: ${log}`)
+    throw new Error(
+      `xcodebuild failed (exit ${String(result.status)}); log: ${log}`,
+    )
 }
 
 function archive(out: string, preview: boolean): void {
