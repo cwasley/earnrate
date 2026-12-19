@@ -989,8 +989,11 @@ nonisolated struct NudgeWatchRows: Decodable {
     // MARK: The Watch's Here
 
     // The engine's `WatchStore` for the paired Watch, while a stop is fresh.
+    // A place not named exactly as it's watched now opens a choice.
     func watchStore(at now: Date) -> [String: Any]? {
-        WatchArrival.offered ? here.field(at: now) : nil
+        guard WatchArrival.offered, var field = here.field(at: now), let store = here.store(at: now) else { return nil }
+        field["exact"] = WatchedPlace.pickable(store.place, in: places)
+        return field
     }
 
     // When the trip's Lock Screen pick stops showing its store, while it

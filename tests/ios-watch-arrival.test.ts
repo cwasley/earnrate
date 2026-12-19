@@ -183,6 +183,34 @@ test('the engine answers the store the phone sends as Here, and nothing once it 
   expect(JSON.stringify(here.compact)).not.toMatch(/latitude|longitude/)
 })
 
+test('a place not named exactly is never a pick: Target Optical watched as Target opens a choice', async () => {
+  const wallet = { cards: [{ id: 'amex-gold' }, { id: 'citi-double-cash' }] }
+  const seen = NOW - 60_000
+  const here = (exact?: boolean) =>
+    watch({
+      wallet,
+      today: TODAY,
+      now: NOW,
+      store: {
+        query: 'Target',
+        seen,
+        ...(exact === undefined ? {} : { exact }),
+      },
+    }).compact.here
+  expect(here(true)).toMatchObject({ label: 'Target', open: null })
+  expect(here(true)?.cardId).not.toBeNull()
+  expect(here(false)).toMatchObject({
+    label: 'This place',
+    cardId: null,
+    open: 'choice',
+    expires: seen + WATCH_HERE_MS,
+  })
+  const nudges = await source('earnrate/StoreNudges.swift')
+  expect(body(nudges, 'func watchStore(')).toMatch(
+    /field\["exact"\] = WatchedPlace\.pickable\(store\.place, in: places\)/,
+  )
+})
+
 describe('the app feeds Here from the arrivals store nudges take', () => {
   test('captured before the delivery decides, with no alert or count', async () => {
     const nudges = await source('earnrate/StoreNudges.swift')
