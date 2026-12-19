@@ -57,7 +57,6 @@ struct BonusPanel: View {
                         .font(.headline)
                 }
             }
-            .privacySensitive()
             if let days = bonus.days {
                 Text(days)
                     .font(.footnote)
@@ -70,6 +69,8 @@ struct BonusPanel: View {
                     .multilineTextAlignment(.center)
             }
         }
+        // The deadline and posting month too: they tell which bonus it is.
+        .privacySensitive()
     }
 
     private var figure: some View {

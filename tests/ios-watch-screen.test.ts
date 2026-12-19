@@ -379,14 +379,20 @@ test('the Watch screens keep picks private, spoken whole and one tap from their 
   expect(views).not.toMatch(/\u2212/)
 })
 
-test('the face keeps the condition count on a narrow face', () => {
+test('the face keeps the condition count on a narrow face, and the bonus screen hides its dates with its figures', () => {
   const face = readFileSync(
     path.join(SWIFT, 'WatchShared/WatchFaceViews.swift'),
     'utf8',
   )
+  const bonus = source('BonusView.swift')
   // The rate is cut before the count.
   expect(face).toMatch(
     /Text\(pick\.rate\)\s*if let marker = Self\.marker\(pick\) \{\s*Text\(marker\)\s*\.fixedSize\(\)\s*\.layoutPriority\(1\)/,
   )
   expect(face).toMatch(/WatchWords\.percent\(fraction\)/)
+  // One modifier over the whole panel, after the deadline and posting month.
+  expect(bonus).toMatch(
+    /Text\(posts\)[\s\S]*?\}\s*\}\s*(\/\/[^\n]*\n\s*)?\.privacySensitive\(\)\s*\}\s*private var figure/,
+  )
+  expect(bonus.match(/\.privacySensitive\(\)/g)).toHaveLength(1)
 })
