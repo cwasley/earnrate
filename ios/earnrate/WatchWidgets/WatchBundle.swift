@@ -6,6 +6,7 @@ struct WatchBundle: WidgetBundle {
     var body: some Widget {
         WatchGlance()
         BonusRingWidget()
+        StackWidget()
     }
 }
 

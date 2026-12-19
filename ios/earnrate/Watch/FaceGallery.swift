@@ -48,4 +48,29 @@ struct FaceGallery: View {
             .background(.white.opacity(0.08), in: .rect(cornerRadius: 10))
     }
 }
+
+// The Smart Stack cards the face asks to be suggested now, as the stack
+// draws them, for screenshots: `-EarnrateWatchStack <screen>`. Here's card
+// alone while it's fresh, otherwise each kind of place's; then a card whose
+// pick has gone.
+struct StackGallery: View {
+    let face: WatchFace
+
+    var body: some View {
+        let now = Date.now
+        let stack = face.stack(at: now)
+        let ids = (stack.here == nil ? [] : [WatchFace.Place.hereId]) + stack.kinds.map(\.id)
+        ScrollView {
+            VStack(spacing: 10) {
+                ForEach(ids + ["kind:gone"], id: \.self) { id in
+                    StackCard(face: face, place: face.place(id, at: now))
+                        .frame(height: 50)
+                        .padding(8)
+                        .background(.white.opacity(0.08), in: .rect(cornerRadius: 10))
+                }
+            }
+            .frame(maxWidth: .infinity)
+        }
+    }
+}
 #endif

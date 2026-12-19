@@ -17,6 +17,9 @@ struct WatchApp: App {
                 if let face = WatchFixtures.launchFace() {
                     FaceGallery(face: face)
                         .redacted(reason: WatchFixtures.launchPrivate() ? .privacy : [])
+                } else if let face = WatchFixtures.launchStack() {
+                    StackGallery(face: face)
+                        .redacted(reason: WatchFixtures.launchPrivate() ? .privacy : [])
                 } else if let screen = WatchFixtures.launchScreen() {
                     WatchScreenView(screen: screen, recheck: { screen }, retry: {}, opened: $opened)
                         .redacted(reason: WatchFixtures.launchPrivate() ? .privacy : [])
@@ -159,8 +162,9 @@ struct WatchScreenView: View {
         }
     }
 
-    // A complication's tap: its row while it's still on the list, the
-    // bonuses, or the list when the row has gone since the face was drawn.
+    // A complication's or Smart Stack card's tap: its row while it's still
+    // there (Here while it's fresh), the bonuses, or the list when the row
+    // has gone since the card was drawn.
     private func go() {
         guard let route = opened else { return }
         opened = nil
@@ -170,6 +174,11 @@ struct WatchScreenView: View {
             path = current.shows(.bonuses) ? [.bonuses] : []
         case .row(let id):
             path = current.everydayRow(id).map { [.answer($0.key)] } ?? []
+        case .place(let id):
+            path = current.places.first { $0.id == id }.map { [.answer($0.key)] } ?? []
+        case .here:
+            openedHere = current.here?.expires ?? openedHere
+            path = current.here.map { [.answer($0.key)] } ?? []
         }
     }
 

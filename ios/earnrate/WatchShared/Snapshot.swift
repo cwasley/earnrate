@@ -193,6 +193,9 @@ nonisolated struct WatchRow: Codable, Equatable {
     // generation it was issued under; nil when none was issued.
     var token: String? = nil
     var tokenGeneration: Int? = nil
+    // A kind of place's Apple Maps kinds of place (MKPointOfInterestCategory
+    // raw values), for the Smart Stack; nil on every other row.
+    var poi: [String]? = nil
 
     // What a purchase from this row sends back: its token, and the token's
     // generation as the purchase's `generation`, never the snapshot's.
@@ -227,8 +230,9 @@ nonisolated struct WatchBonus: Codable, Equatable {
 }
 
 // What the face and Smart Stack may read, in the group the widgets share:
-// the everyday rows' cards, colors, rates and conditions, and the first
-// tracked bonus's progress, nothing else.
+// the everyday rows' and kinds of place's cards, colors, rates and
+// conditions, the first tracked bonus's progress, Here's pick while it's
+// fresh and until when the Lock Screen shows a store, nothing else.
 nonisolated struct WatchFace: Codable, Equatable {
     enum Status: String, Codable {
         case picks
@@ -256,11 +260,36 @@ nonisolated struct WatchFace: Codable, Equatable {
         var color: String? = nil
     }
 
+    // A pick the Smart Stack may suggest: a kind of place near one of its
+    // Apple Maps kinds (`poi`), or Here's store until `expires` (ms).
+    struct Place: Codable, Equatable {
+        let id: String
+        let label: String
+        let name: String
+        let rate: String
+        let conditions: [String]
+        var color: String? = nil
+        var poi: [String] = []
+        var expires: Int64? = nil
+
+        static let hereId = "here"
+
+        var here: Bool { id == Self.hereId }
+
+        func fresh(at now: Date) -> Bool {
+            guard let expires else { return true }
+            return now < Date(timeIntervalSince1970: Double(expires) / 1000)
+        }
+    }
+
     let status: Status
     let rows: [Row]
     let until: Int64 // ms
     let zone: String // the snapshot's
     var bonus: Bonus? = nil
+    var places: [Place]? = nil
+    var here: Place? = nil
+    var live: Int64? = nil // ms
 
     static let none = WatchFace(status: .openPhone, rows: [], until: 0, zone: "")
 
@@ -295,6 +324,16 @@ nonisolated struct WatchFace: Codable, Equatable {
             Bonus(name: $0.name, figure: $0.figure, of: $0.of, fraction: $0.fraction, days: $0.days, color: colors[$0.cardId])
         }
         self.init(status: rows.isEmpty ? .openPhone : .picks, rows: rows, until: until, zone: snapshot.zone, bonus: bonus)
+        let place = { (row: WatchRow) -> Place? in
+            guard let name = row.name, let rate = row.rate, let card = row.cardId else { return nil }
+            return Place(
+                id: row.id, label: row.label, name: name, rate: rate, conditions: row.conditions,
+                color: colors[card], poi: row.poi ?? [], expires: row.expires
+            )
+        }
+        places = tables.kinds.compactMap(place)
+        here = tables.here.flatMap { $0.fresh(at: now) && $0.expires != nil ? place($0) : nil }
+        live = tables.live
     }
 
     // A zone change means the day may be a different one.
@@ -320,6 +359,55 @@ nonisolated struct WatchFace: Codable, Equatable {
     var message: String {
         status == .addCards ? "Add cards on iPhone" : "Open earnrate on iPhone"
     }
+
+    // A Smart Stack card's pick as of `now`: Here's while it's fresh, or a
+    // kind of place's while the picks show.
+    func place(_ id: String, at now: Date) -> Place? {
+        guard status == .picks else { return nil }
+        if id == Place.hereId { return here.flatMap { $0.fresh(at: now) ? $0 : nil } }
+        return (places ?? []).first { $0.id == id }
+    }
+
+    // What the Smart Stack is asked to suggest as of `now`, from a face
+    // already `shown(at:)`. Nothing while the Lock Screen shows a store, so
+    // the Watch never puts a second one beside it, and Here is suggested
+    // only for what's left of its five minutes after that. A fresh Here
+    // stands in for every kind of place: one place, one suggestion. A kind
+    // goes by its Apple Maps kinds, each once, and names no chain, so it's
+    // suggested whether or not store nudges are on.
+    func stack(at now: Date) -> Stack {
+        guard status == .picks else { return Stack() }
+        let ms = Int64(now.timeIntervalSince1970 * 1000)
+        if let here, let expires = here.expires, ms < expires {
+            let from = max(ms, live ?? 0)
+            guard from < expires else { return Stack() }
+            return Stack(here: DateInterval(
+                start: Date(timeIntervalSince1970: Double(from) / 1000),
+                end: Date(timeIntervalSince1970: Double(expires) / 1000)
+            ))
+        }
+        if let live, ms < live { return Stack() }
+        var seen = Set<String>()
+        let kinds = (places ?? []).compactMap { place -> (id: String, poi: [String])? in
+            let poi = place.poi.filter { seen.insert($0).inserted }
+            return poi.isEmpty ? nil : (place.id, poi)
+        }
+        return Stack(kinds: kinds)
+    }
+
+    struct Stack {
+        // When Here's card is suggested.
+        var here: DateInterval? = nil
+        // Each kind of place by row id, with the Apple Maps kinds near which
+        // it's suggested.
+        var kinds: [(id: String, poi: [String])] = []
+    }
+}
+
+// The Smart Stack card's widget kind, which the app asks to be suggested
+// again after each face write.
+nonisolated enum WatchStack {
+    static let kind = "WatchStore"
 }
 
 // Words the Watch app and its face share.

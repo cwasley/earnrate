@@ -466,12 +466,11 @@ test.skipIf(!swiftc)(
             color: compact('nine').cards[cardId ?? ''],
           })),
       )
+      // Here's store and the kinds of place are the Smart Stack's
+      // (ios-watch-stack.test.ts).
       for (const word of [
         'cardId',
         'reason',
-        'Whole Foods',
-        '"here"',
-        'kind:',
         '"rule',
         'confidence',
         'sure answer',

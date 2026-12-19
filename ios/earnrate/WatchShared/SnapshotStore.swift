@@ -13,6 +13,10 @@ nonisolated struct SnapshotStore {
     // Called after a face write changes the purchases the face editor
     // offers, whether or not the app is on screen.
     var choicesChanged: @Sendable () -> Void = {}
+    // Called after every face write: what the Smart Stack is asked to
+    // suggest turns on the time as well as the face (Here's five minutes,
+    // the Lock Screen's store), so it's asked again each time.
+    var faceWritten: @Sendable () -> Void = {}
 
     enum Read: Equatable {
         case missing
@@ -33,9 +37,11 @@ nonisolated struct SnapshotStore {
             for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true
         ) else { return nil }
         return faceFile().map {
-            SnapshotStore(file: support.appending(path: "watch-snapshot.json"), face: $0) {
-                WidgetCenter.shared.invalidateConfigurationRecommendations()
-            }
+            SnapshotStore(
+                file: support.appending(path: "watch-snapshot.json"), face: $0,
+                choicesChanged: { WidgetCenter.shared.invalidateConfigurationRecommendations() },
+                faceWritten: { WidgetCenter.shared.invalidateRelevance(ofKind: WatchStack.kind) }
+            )
         }
     }
 
@@ -110,6 +116,7 @@ nonisolated struct SnapshotStore {
         let before = (try? Data(contentsOf: face)).flatMap { try? JSONDecoder().decode(WatchFace.self, from: $0) }
         try save(JSONEncoder().encode(value), to: face)
         if (before?.choices ?? []) != value.choices { choicesChanged() }
+        faceWritten()
     }
 
     private func save(_ data: Data, to url: URL) throws {

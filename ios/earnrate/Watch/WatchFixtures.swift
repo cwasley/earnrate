@@ -79,6 +79,12 @@ nonisolated enum WatchFixtures {
         argument("-EarnrateWatchFace", arguments).flatMap(Screen.init(rawValue:)).map { face($0, now: now) }
     }
 
+    // `-EarnrateWatchStack <screen>`: the Smart Stack cards drawn from that
+    // screen's face, never written to the widgets' file.
+    static func launchStack(_ arguments: [String] = ProcessInfo.processInfo.arguments, now: Date = Date()) -> WatchFace? {
+        argument("-EarnrateWatchStack", arguments).flatMap(Screen.init(rawValue:)).map { face($0, now: now) }
+    }
+
     // `-EarnrateWatchPrivate YES`: the fixture screen or face as a locked
     // Watch draws it.
     static func launchPrivate(_ arguments: [String] = ProcessInfo.processInfo.arguments) -> Bool {
@@ -215,11 +221,11 @@ nonisolated enum WatchFixtures {
     ], "6% cash back at supermarkets", card: "amex-blue-cash-preferred")
     private static let gas = Pick("Chase Sapphire Preferred", "3x Chase Ultimate Rewards", [], "3x Chase Ultimate Rewards at gas stations and EV charging", card: "chase-sapphire-preferred")
 
-    private static func row(_ id: String, _ label: String, _ pick: Pick?, open: WatchRow.Open? = nil, reason: String? = nil, tag: String? = nil, expires: Int64? = nil) -> WatchRow {
+    private static func row(_ id: String, _ label: String, _ pick: Pick?, open: WatchRow.Open? = nil, reason: String? = nil, tag: String? = nil, expires: Int64? = nil, poi: [String]? = nil) -> WatchRow {
         WatchRow(
             id: id, label: label, cardId: pick?.card, name: pick?.name, rate: pick?.rate,
             conditions: pick?.conditions ?? [], open: open, reason: reason, expires: expires,
-            rule: pick.flatMap { ruleLines.firstIndex(of: $0.rule) }, tag: tag
+            rule: pick.flatMap { ruleLines.firstIndex(of: $0.rule) }, tag: tag, poi: poi
         )
     }
 
@@ -233,9 +239,9 @@ nonisolated enum WatchFixtures {
     ]
 
     private static let places = [
-        row("kind:grocery.supermarket", "Supermarket", grocery),
-        row("kind:gas", "Gas station", gas),
-        row("kind:drugstore", "Drugstore", Pick("Chase Freedom Flex", "3x Chase Ultimate Rewards", [], "3x Chase Ultimate Rewards at drugstores and pharmacies", card: "chase-freedom-flex")),
+        row("kind:grocery.supermarket", "Supermarket", grocery, poi: ["MKPOICategoryFoodMarket"]),
+        row("kind:gas", "Gas station", gas, poi: ["MKPOICategoryGasStation"]),
+        row("kind:drugstore", "Drugstore", Pick("Chase Freedom Flex", "3x Chase Ultimate Rewards", [], "3x Chase Ultimate Rewards at drugstores and pharmacies", card: "chase-freedom-flex"), poi: ["MKPOICategoryPharmacy"]),
     ]
 }
 #endif
