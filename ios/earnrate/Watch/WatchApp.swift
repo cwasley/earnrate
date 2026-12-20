@@ -188,16 +188,10 @@ struct WatchScreenView: View {
                             PurchasesView(desk: desk, names: screen.names, open: open)
                         case .purchase(let shown):
                             PurchaseStatusView(shown: shown, desk: desk)
-                        case .answer, .explain:
+                        case .answer:
                             if screen.shows(route), let row = screen.row(route.key) {
-                                if case .answer = route {
-                                    AnswerView(row: row, nearby: nearby, updated: screen.updated, recording: WatchRecording.enabled(screen)) {
-                                        open(.explain(row.key))
-                                    } use: {
-                                        open(.record(row.key, token: $0.token))
-                                    }
-                                } else {
-                                    ExplanationView(row: row, updated: screen.updated)
+                                AnswerView(row: row, nearby: nearby, updated: screen.updated, recording: WatchRecording.enabled(screen)) {
+                                    open(.record(row.key, token: $0.token))
                                 }
                             } else {
                                 WatchMessage(text: WatchScreen.Message.openPhone.text, symbol: "iphone")

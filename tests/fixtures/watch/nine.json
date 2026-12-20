@@ -14,7 +14,6 @@
         "Up to $6,000 of spending a calendar year.",
         "Superstores, convenience stores, warehouse clubs and meal-kit delivery services are not supermarkets."
       ],
-      "rule": 0,
       "open": null,
       "reason": null,
       "tag": null
@@ -26,7 +25,6 @@
       "name": null,
       "rate": null,
       "conditions": [],
-      "rule": null,
       "open": "phone",
       "reason": "Activate Freedom Flex's bonus by Dec 14 to earn 7% here.",
       "tag": "Activate first"
@@ -38,7 +36,6 @@
       "name": "Chase Sapphire Preferred",
       "rate": "3x Chase Ultimate Rewards",
       "conditions": [],
-      "rule": 1,
       "open": null,
       "reason": null,
       "tag": null
@@ -50,7 +47,6 @@
       "name": null,
       "rate": null,
       "conditions": [],
-      "rule": null,
       "open": "phone",
       "reason": "Requires Amazon Prime.",
       "tag": null
@@ -62,7 +58,6 @@
       "name": "Chase Sapphire Preferred",
       "rate": "1x Chase Ultimate Rewards",
       "conditions": ["Visa only in-store.", "Assumes an in-store purchase."],
-      "rule": 2,
       "open": null,
       "reason": null,
       "tag": null
@@ -74,7 +69,6 @@
       "name": null,
       "rate": null,
       "conditions": [],
-      "rule": null,
       "open": "phone",
       "reason": "Only for prepaid flights booked through Chase Travel.",
       "tag": null
@@ -86,7 +80,6 @@
       "name": null,
       "rate": null,
       "conditions": [],
-      "rule": null,
       "open": "phone",
       "reason": "Only for prepaid hotels booked through Chase Travel.",
       "tag": null
@@ -98,7 +91,6 @@
       "name": null,
       "rate": null,
       "conditions": [],
-      "rule": null,
       "open": "phone",
       "reason": "Terms apply",
       "tag": null
@@ -110,7 +102,6 @@
       "name": "Chase Freedom Flex",
       "rate": "3x Chase Ultimate Rewards",
       "conditions": [],
-      "rule": 3,
       "open": null,
       "reason": null,
       "tag": null
@@ -122,7 +113,6 @@
       "name": "Citi Double Cash",
       "rate": "2% cash back",
       "conditions": [],
-      "rule": 4,
       "open": null,
       "reason": null,
       "tag": null
@@ -134,7 +124,6 @@
       "name": "SoFi Unlimited 2%",
       "rate": "2x SoFi Member Rewards",
       "conditions": [],
-      "rule": 5,
       "open": null,
       "reason": null,
       "tag": null
@@ -152,7 +141,6 @@
         "Up to $6,000 of spending a calendar year.",
         "Superstores, convenience stores, warehouse clubs and meal-kit delivery services are not supermarkets."
       ],
-      "rule": 0,
       "open": null,
       "reason": null,
       "tag": null,
@@ -165,7 +153,6 @@
       "name": null,
       "rate": null,
       "conditions": [],
-      "rule": null,
       "open": "phone",
       "reason": "Activate Freedom Flex's bonus by Dec 14 to earn 7% here.",
       "tag": "Activate first",
@@ -178,7 +165,6 @@
       "name": null,
       "rate": null,
       "conditions": [],
-      "rule": null,
       "open": "phone",
       "reason": "Activate Freedom Flex's bonus by Dec 14 to earn 7% here.",
       "tag": "Activate first"
@@ -190,7 +176,6 @@
       "name": null,
       "rate": null,
       "conditions": [],
-      "rule": null,
       "open": "phone",
       "reason": "Activate Freedom Flex's bonus by Dec 14 to earn 7% here.",
       "tag": "Activate first",
@@ -203,7 +188,6 @@
       "name": null,
       "rate": null,
       "conditions": [],
-      "rule": null,
       "open": "phone",
       "reason": null,
       "tag": null,
@@ -216,7 +200,6 @@
       "name": "Chase Sapphire Preferred",
       "rate": "3x Chase Ultimate Rewards",
       "conditions": [],
-      "rule": 1,
       "open": null,
       "reason": null,
       "tag": null,
@@ -229,7 +212,6 @@
       "name": "Chase Freedom Flex",
       "rate": "3x Chase Ultimate Rewards",
       "conditions": [],
-      "rule": 3,
       "open": null,
       "reason": null,
       "tag": null,
@@ -247,7 +229,6 @@
       "Up to $6,000 of spending a calendar year.",
       "Superstores, convenience stores, warehouse clubs and meal-kit delivery services are not supermarkets."
     ],
-    "rule": 0,
     "open": null,
     "reason": null,
     "tag": null,
@@ -255,32 +236,6 @@
     "store": "whole-foods"
   },
   "bonuses": [],
-  "rules": [
-    {
-      "rule": "6% cash back at supermarkets",
-      "confidence": "This is a sure answer."
-    },
-    {
-      "rule": "3x Chase Ultimate Rewards at gas stations and EV charging",
-      "confidence": "This is a sure answer."
-    },
-    {
-      "rule": "1x Chase Ultimate Rewards on everything else",
-      "confidence": "This is a sure answer."
-    },
-    {
-      "rule": "3x Chase Ultimate Rewards at drugstores and pharmacies",
-      "confidence": "This is a sure answer."
-    },
-    {
-      "rule": "2% cash back on everything else",
-      "confidence": "This is a sure answer."
-    },
-    {
-      "rule": "2x SoFi Member Rewards on everything",
-      "confidence": "This is a sure answer."
-    }
-  ],
   "cards": {
     "amex-blue-cash-preferred": "#1d3f7a",
     "chase-sapphire-preferred": "#1f4f9c",

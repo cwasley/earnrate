@@ -252,7 +252,6 @@ test('a purchase is recorded only from its own controls, gated like the phone’
     'HereView.swift',
     'EverydayView.swift',
     'AmountView.swift',
-    'ExplanationView.swift',
     'BonusView.swift',
   ].map(source)
 

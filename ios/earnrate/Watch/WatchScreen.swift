@@ -16,7 +16,6 @@ nonisolated struct WatchScreen: Equatable {
         let name: String
         let rate: String
         let conditions: [String]
-        let rule: WatchRule?
         var color: String? = nil
     }
 
@@ -106,7 +105,6 @@ nonisolated struct WatchScreen: Equatable {
 
     enum Route: Hashable {
         case answer(String)
-        case explain(String)
         case bonuses
         // Amount entry for a row, bound to the token it showed; `delivery`,
         // the nudge whose I used it opened it.
@@ -116,7 +114,7 @@ nonisolated struct WatchScreen: Equatable {
 
         var key: String {
             switch self {
-            case .answer(let key), .explain(let key), .record(let key, _, _): key
+            case .answer(let key), .record(let key, _, _): key
             case .bonuses: "bonuses"
             case .purchases: "purchases"
             case .purchase(let shown): "purchase|" + shown.event
@@ -166,11 +164,10 @@ nonisolated struct WatchScreen: Equatable {
             return
         }
         message = nil
-        let rules = tables.rules ?? []
         let colors = tables.cards ?? [:]
-        everyday = tables.everyday.map { Self.row($0, rules: rules, colors: colors) }
-        places = tables.kinds.map { Self.row($0, rules: rules, colors: colors) }
-        here = tables.here.flatMap { $0.fresh(at: now) ? Self.row($0, rules: rules, colors: colors) : nil }
+        everyday = tables.everyday.map { Self.row($0, colors: colors) }
+        places = tables.kinds.map { Self.row($0, colors: colors) }
+        here = tables.here.flatMap { $0.fresh(at: now) ? Self.row($0, colors: colors) : nil }
         hereStore = here == nil ? nil : tables.here?.store
         var names: [String: String] = [:]
         for row in tables.everyday + tables.kinds + [tables.here].compactMap({ $0 }) {
@@ -192,17 +189,12 @@ nonisolated struct WatchScreen: Equatable {
         ([here].compactMap { $0 } + everyday + places).first { $0.key == key }
     }
 
-    // Whether a pushed screen still has something to show: its row, and for
-    // an explanation, the row's pick. The bonuses show while the picks do.
     func shows(_ route: Route) -> Bool {
         switch route {
         case .bonuses, .purchases, .purchase: return message == nil
         case .record(let key, let token, _): return row(key)?.record?.token == token
-        case .answer, .explain: break
+        case .answer(let key): return row(key) != nil
         }
-        guard let row = row(route.key) else { return false }
-        if case .explain = route { return row.pick != nil }
-        return true
     }
 
     // The everyday row a complication opens, while it's still on the list.
@@ -210,10 +202,9 @@ nonisolated struct WatchScreen: Equatable {
         everyday.first { $0.id == id }
     }
 
-    private static func row(_ row: WatchRow, rules: [WatchRule], colors: [String: String]) -> Row {
-        let rule = row.rule.flatMap { rules.indices.contains($0) ? rules[$0] : nil }
+    private static func row(_ row: WatchRow, colors: [String: String]) -> Row {
         let pick: Pick? = if let card = row.cardId, let name = row.name, let rate = row.rate {
-            Pick(name: name, rate: rate, conditions: row.conditions, rule: rule, color: colors[card])
+            Pick(name: name, rate: rate, conditions: row.conditions, color: colors[card])
         } else {
             nil
         }

@@ -72,15 +72,11 @@ let none = try screen("no-pick").row("category:gas")!
 let choice = try screen("choice")
 let unsure = choice.here!
 line("delivery", [choice.row("category:dining")!.spoken])
-line("explain", [
-    groceries.pick?.rule?.rule ?? "none", groceries.pick?.rule?.confidence ?? "none",
-    costco.pick?.rule?.rule ?? "none", nine.here?.pick?.rule?.rule ?? "none",
-])
 line("no-pick", [none.spoken, "\\(none.onPhone)", unsure.spoken, "\\(unsure.onPhone)"])
 line("routes", [
-    nine.shows(.answer(groceries.id)), nine.shows(.explain(groceries.id)),
-    nine.shows(.answer(dining.id)), nine.shows(.explain(dining.id)),
-    nine.shows(.explain("category:nothing")),
+    nine.shows(.answer(groceries.id)),
+    nine.shows(.answer(dining.id)),
+    nine.shows(.answer("category:nothing")),
 ].map { "\\($0)" })
 // Another arrival, at another store or at the same one again, never opens
 // under a screen opened for the first; the same arrival in a newer snapshot
@@ -98,7 +94,7 @@ let opened = nine.here!.key
 line("arrival", try [
     screen("nine", made: now.addingTimeInterval(-60)), arrival("Target", later: 60_000),
     arrival("Whole Foods Market", later: 60_000), arrival("Target", later: 0),
-].flatMap { [$0.shows(.answer(opened)), $0.shows(.explain(opened))] }.map { "\\($0)" })
+].map { $0.shows(.answer(opened)) }.map { "\\($0)" })
 line("private", [dining.spokenPrivately, groceries.spokenPrivately, nine.here!.spokenPrivately, unsure.spokenPrivately])
 
 var fixtures = [WatchFixtures.launchScreen(["watch", "-EarnrateWatch", "here"], now: now)?.here?.label ?? "none"]
@@ -149,10 +145,6 @@ line("markers", [
     nine.row("category:gas")!.marker ?? "none", unsure.marker ?? "none",
 ] + WatchFixtures.screen(.picks, now: now).everyday.map { $0.marker ?? "none" })
 line("percent", [0, 0.29, 1160.0 / 4000, 0.31, 0.57, 3999.0 / 4000, 0.9999999, 1, 1.4, -0.2].map(WatchWords.percent))
-line("fixture-rules", WatchFixtures.Screen.allCases.map { case_ in
-    let s = WatchFixtures.screen(case_, now: now)
-    return "\\(([s.here].compactMap { $0 } + s.everyday + s.places).allSatisfy { $0.pick == nil || $0.pick?.rule != nil })"
-})
 `
 
 test.skipIf(!swiftc)(
@@ -223,13 +215,10 @@ test.skipIf(!swiftc)(
           'Gas station',
           'none',
         ].join('|'),
-        // How this is worked out: the matched rule and how sure it is.
         'delivery|Dining. Delivery terms: check on iPhone',
-        'explain|6% cash back at supermarkets|This is a sure answer.|1x Chase Ultimate Rewards on everything else|6% cash back at supermarkets',
         'no-pick|Gas. None of your cards earns rewards you can spend here|false|This place. Check on iPhone|true',
-        // An explanation goes with its row's pick.
-        'routes|true|true|true|false|false',
-        'arrival|true|true|false|false|false|false|false|false',
+        'routes|true|true|false',
+        'arrival|true|false|false|false',
         // Locked or Always On, VoiceOver says what a row is for and nothing
         // that names a store, card, rate or offer.
         'private|Dining|Groceries|Here|Here',
@@ -309,7 +298,6 @@ test.skipIf(!swiftc)(
         ].join('|'),
         // Whole percents stay whole, and only a met bonus reads 100%.
         'percent|0%|29%|29%|31%|57%|99%|99%|100%|100%|0%',
-        `fixture-rules|${Array(10).fill('true').join('|')}`,
       ])
     } finally {
       await rm(dir, { recursive: true, force: true })
@@ -318,25 +306,15 @@ test.skipIf(!swiftc)(
   120_000,
 )
 
-test('the Watch screens keep picks private, spoken whole and one tap from their reasons', () => {
+test('the Watch screens keep picks private, spoken whole and one tap from their conditions', () => {
   const app = source('WatchApp.swift')
   const list = source('EverydayView.swift')
   const answer = source('HereView.swift')
-  const explain = source('ExplanationView.swift')
-  const views = [app, list, answer, explain].join('\n')
+  const views = [app, list, answer].join('\n')
 
   // Card names and rates are hidden when the Watch is locked or dimmed.
   for (const view of [list, answer])
     expect(view).toMatch(/Text\(pick\.name\)[\s\S]*?\.privacySensitive\(\)/)
-  // How this is worked out gives the matched rule and how sure it is, not
-  // the card and rate again, and points to iPhone for the assumptions.
-  expect(explain).toMatch(
-    /Text\(rule\.rule\)\s*Text\(rule\.confidence\)[\s\S]*?\.privacySensitive\(\)/,
-  )
-  expect(explain).toMatch(/"See the assumptions on iPhone"/)
-  expect(explain).not.toMatch(
-    /Text\(pick\.(name|rate)\)|Based on your saved cards/,
-  )
   // A reason with no pick can name a card and its offer, so it's hidden
   // too, and so is the list's few words in its place.
   expect(answer).toMatch(/Text\(reason\)[^}]*?\.privacySensitive\(\)/)
@@ -349,12 +327,9 @@ test('the Watch screens keep picks private, spoken whole and one tap from their 
     )
   // Every condition shows on the answer.
   expect(answer).toMatch(/ForEach\(pick\.conditions/)
+  expect(views).not.toContain('How this is worked out')
   expect(list).toMatch(/row\.marker/)
   expect(list).not.toMatch(/pick\.conditions|Text\(reason\)/)
-  // The explanation is its own button, only under a pick.
-  expect(answer).toMatch(
-    /if row\.pick != nil \{\s*Button\("How this is worked out"/,
-  )
   // Out of iPhone's reach, the picks show with when they were worked out.
   expect(app).toMatch(/nearby: receiver\.nearby/)
   // The list and every open answer, a cached Here that opened by itself
@@ -376,7 +351,6 @@ test('the Watch screens keep picks private, spoken whole and one tap from their 
   // Screens open for a row's key, Here's naming its arrival, and a new
   // arrival opens by itself only over the list.
   expect(list).toMatch(/open\(\.answer\(row\.key\)\)/)
-  expect(app).toMatch(/open\(\.explain\(row\.key\)\)/)
   expect(app).toMatch(/if onList \{ path = \[\.answer\(here\.key\)\] \}/)
   // No card id on screen, and no text cut short at large sizes.
   expect(views).not.toMatch(/cardId|lineLimit/)

@@ -10,7 +10,6 @@
       "name": "SoFi Unlimited 2%",
       "rate": "2x SoFi Member Rewards",
       "conditions": [],
-      "rule": 0,
       "open": null,
       "reason": null,
       "tag": null
@@ -24,7 +23,6 @@
       "name": null,
       "rate": null,
       "conditions": [],
-      "rule": null,
       "open": "phone",
       "reason": "Activate Freedom Flex's bonus by Dec 14 to earn 5% here.",
       "tag": "Activate first",
@@ -37,7 +35,6 @@
       "name": null,
       "rate": null,
       "conditions": [],
-      "rule": null,
       "open": "phone",
       "reason": "Activate Freedom Flex's bonus by Dec 14 to earn 7% here.",
       "tag": "Activate first",
@@ -50,7 +47,6 @@
       "name": null,
       "rate": null,
       "conditions": [],
-      "rule": null,
       "open": "phone",
       "reason": "Activate Freedom Flex's bonus by Dec 14 to earn 7% here.",
       "tag": "Activate first"
@@ -62,7 +58,6 @@
       "name": null,
       "rate": null,
       "conditions": [],
-      "rule": null,
       "open": "phone",
       "reason": "Activate Freedom Flex's bonus by Dec 14 to earn 7% here.",
       "tag": "Activate first",
@@ -75,7 +70,6 @@
       "name": null,
       "rate": null,
       "conditions": [],
-      "rule": null,
       "open": "phone",
       "reason": null,
       "tag": null,
@@ -88,7 +82,6 @@
       "name": "Chase Sapphire Preferred",
       "rate": "3x Chase Ultimate Rewards",
       "conditions": [],
-      "rule": 1,
       "open": null,
       "reason": null,
       "tag": null,
@@ -101,7 +94,6 @@
       "name": "Chase Freedom Flex",
       "rate": "3x Chase Ultimate Rewards",
       "conditions": [],
-      "rule": 2,
       "open": null,
       "reason": null,
       "tag": null,
@@ -110,20 +102,6 @@
   ],
   "here": null,
   "bonuses": [],
-  "rules": [
-    {
-      "rule": "2x SoFi Member Rewards on everything",
-      "confidence": "This is a sure answer."
-    },
-    {
-      "rule": "3x Chase Ultimate Rewards at gas stations and EV charging",
-      "confidence": "This is a sure answer."
-    },
-    {
-      "rule": "3x Chase Ultimate Rewards at drugstores and pharmacies",
-      "confidence": "This is a sure answer."
-    }
-  ],
   "cards": {
     "sofi-unlimited-2": "#2d2f36",
     "chase-sapphire-preferred": "#1f4f9c",
