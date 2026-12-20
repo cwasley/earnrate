@@ -715,6 +715,7 @@ export function watchRoutes(
       : []),
   ]
   return rows.flatMap(({ row, at }): WatchRoute[] => {
+    if (at.abroad || row.detail.channel === 'online') return []
     const pick = row.open === null ? row.pick : null
     const sent = compact.find((r) => r.id === row.id)
     if (!pick || !held.has(pick.cardId) || sent?.cardId !== pick.cardId)
