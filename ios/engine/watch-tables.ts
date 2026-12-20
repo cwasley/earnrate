@@ -19,6 +19,7 @@ import {
   earnText,
   FOR_WELCOME_BONUS,
   NONE_OF_YOURS,
+  onlyNetworksText,
   rankedFigure,
 } from '../../src/engine/text.ts'
 import type {
@@ -589,6 +590,9 @@ function placeRow(
       ...(terms?.terms ? [terms.terms] : []),
       ...(lead?.after ? [lead.after] : []),
       ...(rec.categoryNote ? [rec.categoryNote] : []),
+      ...(merchant.accepts && rec.excluded.length > 0
+        ? [`${onlyNetworksText(merchant.accepts, merchant.channel)}.`]
+        : []),
       ...winner.warnings,
       ...placeConditions(rule, winner, merchant.channel),
       ...why.conditions.filter((l) => !lead || !winner.reasoning.includes(l)),

@@ -63,9 +63,7 @@ enum ShoppingFace: Equatable {
     }
 }
 
-// The Lock Screen and StandBy, and the expanded Island (`island`, on
-// black). When the whole pick won't fit in `height`, the store shows with
-// a tap to open it rather than a card without its rule or limit.
+// The Lock Screen and StandBy, and the expanded Island (`island`, on black).
 struct ShoppingLockView: View {
     let face: ShoppingFace
     var island = false
@@ -88,6 +86,12 @@ struct ShoppingLockView: View {
                 HeightBudget(height: height) {
                     ViewThatFits(in: .vertical) {
                         whole(pick)
+                        if island {
+                            status(glyph: "creditcard.fill", title: pick.name, detail: pick.store, sensitive: true)
+                        }
+                        if island {
+                            status(glyph: "creditcard.fill", title: pick.name, detail: nil, sensitive: true)
+                        }
                         status(glyph: "creditcard.fill", title: pick.store, detail: ShoppingWords.tap, sensitive: true)
                     }
                 }

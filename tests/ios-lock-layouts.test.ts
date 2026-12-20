@@ -163,7 +163,10 @@ describe('what the layouts may show', () => {
       /\.privacySensitive\(\)\s*\.accessibilityElement\(children: \.ignore\)\s*\.accessibilityLabel\(pick\.spoken\)\s*\.accessibilityHint\(ShoppingWords\.opens\)/,
     )
     expect(lock).toMatch(
-      /HeightBudget\(height: height\) \{\s*ViewThatFits\(in: \.vertical\) \{\s*whole\(pick\)\s*status\(glyph: "creditcard\.fill", title: pick\.store, detail: ShoppingWords\.tap, sensitive: true\)/,
+      /HeightBudget\(height: height\) \{\s*ViewThatFits\(in: \.vertical\) \{\s*whole\(pick\)/,
+    )
+    expect(lock).toContain(
+      'title: pick.store, detail: ShoppingWords.tap, sensitive: true',
     )
     expect(lock).toMatch(
       /static let lockPadding: CGFloat = 16\s*static let lockHeight: CGFloat = 160 - 2 \* lockPadding/,
@@ -194,6 +197,9 @@ describe('what the layouts may show', () => {
     const views = await swift('Shared/ShoppingViews.swift')
     expect(views).toMatch(
       /static let islandHeight: CGFloat = 160 - 37 - lockPadding/,
+    )
+    expect(views).toMatch(
+      /whole\(pick\)\s*if island \{\s*status\([^\n]*title: pick.name, detail: pick.store, sensitive: true\)\s*\}\s*if island \{\s*status\([^\n]*title: pick.name, detail: nil, sensitive: true\)/,
     )
     const activity = await swift('earnrateWidgets/ShoppingActivity.swift')
     const island = declaration(activity, 'dynamicIsland: { context in')

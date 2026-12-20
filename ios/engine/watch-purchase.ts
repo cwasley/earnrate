@@ -6,7 +6,6 @@ import { z } from 'zod'
 import { walletProblems } from '../../src/data/integrity.ts'
 import { bonusTerms, countsTowardBonus } from '../../src/engine/bonus.ts'
 import { addDays } from '../../src/engine/periods.ts'
-import { plainRuleNote } from '../../src/engine/plain-notes.ts'
 import type { Channel, Recommendation } from '../../src/engine/types.ts'
 import { findMerchant } from '../../src/merchants/resolve.ts'
 import type { Catalog } from '../../src/schema/catalog.ts'
@@ -716,14 +715,11 @@ export function watchRoutes(
       : []),
   ]
   return rows.flatMap(({ row, at }): WatchRoute[] => {
+    if (at.abroad || row.detail.channel === 'online') return []
     const pick = row.open === null ? row.pick : null
     const sent = compact.find((r) => r.id === row.id)
     if (!pick || !held.has(pick.cardId) || sent?.cardId !== pick.cardId)
       return []
-    const rule = catalog.cards
-      .find((card) => card.id === pick.cardId)
-      ?.rules.find((r) => r.id === row.detail.ruleId)
-    if (rule?.note && !plainRuleNote(catalog, pick.cardId, rule)) return []
     const route = {
       ...at,
       rowId: row.id,
