@@ -14622,7 +14622,7 @@ export function dayOneInvitation(request: {
     title:
       cards.length === 1
         ? `${only.card.shortName} added`
-        : `${String(cards.length)} cards added`,
+        : `${String(cards.length)} to set up`,
     cards,
     ...INVITE,
   }

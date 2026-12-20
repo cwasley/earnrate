@@ -163,11 +163,22 @@ describe('the invitation after adding cards', () => {
       ids: ['amex-gold', 'amex-platinum'],
       today,
     })
-    expect(invite?.title).toBe('2 cards added')
+    expect(invite?.title).toBe('2 to set up')
     expect(invite?.cards.map((c) => c.card.id)).toEqual([
       'amex-gold',
       'amex-platinum',
     ])
+  })
+
+  test('the title counts only the added cards that have setup steps', () => {
+    const ids = ['amex-gold', 'chase-freedom-unlimited', 'citi-custom-cash']
+    const invite = dayOneInvitation({
+      wallet: { cards: ids.map((id) => ({ id, added: today })) },
+      ids,
+      today,
+    })
+    expect(invite?.title).toBe('2 to set up')
+    expect(invite?.cards).toHaveLength(2)
   })
 
   test('nothing to set up, nothing held or nothing added offers nothing', () => {
