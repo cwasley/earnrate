@@ -1,0 +1,102 @@
+id: barclays-carnival-rewards-mastercard
+name: Carnival Rewards Mastercard
+short_name: Carnival Rewards
+color: '#0b3c8c'
+issuer: barclays
+network: mastercard
+currency: carnival-rewards-points
+last_verified: 2026-12-20
+verified_by: codex
+source_urls:
+  - https://cards.barclaycardus.com/banking/cards/carnival-rewards-mastercard/
+  # The Barclays page Carnival's own card page links to, with a larger offer
+  # than the card page above, and its Terms and Conditions link.
+  - https://cards.barclaycardus.com/banking/credit-card/carnival-cruise-line/co_brand_partner_site/prequal/df3ac2df-4240-4bbc-9124-48efd39b6819/
+  - https://www.barclaycardus.com/applycontent/TnCs.jsp?tc48594
+base_rate: 1
+annual_fee: 0
+foreign_transaction_fee: 0
+welcome_offer:
+  points: 50000
+  spend: 1000
+  months: 3
+  repeat: { may: true }
+  note: Limited-time offer through Carnival's card page; the window is 90 days from account opening. Barclays' own card page shows a smaller offer (20,000 points). Not for current or previous Carnival Rewards Mastercard cardmembers; Barclays may also decline for suspected abusive or gaming activity.
+rules:
+  - id: carnival
+    match: { merchants: [carnival] }
+    rate: 3
+    note: Card points only, on charges billed directly by Carnival Cruise Line; the up to 3x more Carnival Rewards gives members on its own isn't a card earning. Not cruises booked through a travel agency or another site. Paying with a mobile or digital wallet, a third-party payment account or a seller's mobile card reader may not earn the bonus.
+  - id: restaurants
+    match: { categories: [dining] }
+    exclude: { categories: [dining.bars] }
+    rate: 2
+    note: Restaurants and fast food, by category code. Paying with a mobile or digital wallet, a third-party payment account or a seller's mobile card reader may not earn the bonus.
+  - id: grocery
+    match: { categories: [grocery.supermarket] }
+    exclude: { categories: [superstore, warehouse_club] }
+    rate: 2
+    note: Grocery stores, by category code, except Target and Walmart. Warehouse clubs, drugstores, discount stores and stores selling a few grocery items generally don't count.
+    named:
+      not_earning: [target, walmart]
+milestones:
+  - id: spend-2k
+    spend: 2000
+    period: cardmember_year
+    points: 2500
+    note: Spending in each card membership year counts; the points post 4-6 weeks after the account anniversary, while the account is open and in good standing.
+evidence:
+  - rule: base_rate
+    url: https://cards.barclaycardus.com/banking/cards/carnival-rewards-mastercard/
+    quote: 'Earn 1x points for every dollar spent on all other purchases.'
+  - rule: base_rate
+    url: https://www.barclaycardus.com/applycontent/TnCs.jsp?tc48594
+    quote: 'You earn 1 Carnival Rewards Point for every $1 spent on all other eligible Net Purchases'
+  - rule: carnival
+    url: https://cards.barclaycardus.com/banking/cards/carnival-rewards-mastercard/
+    quote: 'Earn 3x points from your card, plus up to 3x points through Carnival Rewards.'
+  - rule: carnival
+    url: https://www.barclaycardus.com/applycontent/TnCs.jsp?tc48594
+    quote: 'You earn 3 Carnival Rewards Points for every $1 spent on eligible Net Purchases'
+  - rule: carnival
+    url: https://www.barclaycardus.com/applycontent/TnCs.jsp?tc48594
+    quote: 'Eligible Carnival Cruise Line purchases are items billed directly from Carnival Cruise Line'
+  - rule: restaurants
+    url: https://cards.barclaycardus.com/banking/cards/carnival-rewards-mastercard/
+    quote: 'Earn 2x points for every dollar spent at eligible restaurants and grocery stores'
+  - rule: restaurants
+    url: https://www.barclaycardus.com/applycontent/TnCs.jsp?tc48594
+    quote: 'Eligible restaurant purchases are defined as restaurants and fast food restaurants'
+  - rule: grocery
+    url: https://cards.barclaycardus.com/banking/cards/carnival-rewards-mastercard/
+    quote: 'Earn 2x points for every dollar spent at eligible restaurants and grocery stores'
+  - rule: grocery
+    url: https://www.barclaycardus.com/applycontent/TnCs.jsp?tc48594
+    quote: 'Eligible grocery store purchases are defined as grocery stores, as identified by the merchant category code.'
+  - rule: grocery
+    url: https://www.barclaycardus.com/applycontent/TnCs.jsp?tc48594
+    quote: 'such as warehouse clubs, drug stores, discount stores and merchants that sell a limited number of grocery items'
+  - rule: grocery.not_earning
+    url: https://cards.barclaycardus.com/banking/cards/carnival-rewards-mastercard/
+    quote: 'eligible restaurants and grocery stores (excluding Target and Walmart).'
+  - rule: annual_fee
+    url: https://cards.barclaycardus.com/banking/cards/carnival-rewards-mastercard/
+    quote: 'Annual Fee is $0.'
+  - rule: foreign_transaction_fee
+    url: https://www.barclaycardus.com/applycontent/TnCs.jsp?tc48594
+    quote: 'Foreign Transaction 0% of each transaction in U.S. dollars.'
+  - rule: welcome_offer
+    url: https://www.barclaycardus.com/applycontent/TnCs.jsp?tc48594
+    quote: 'Earn 50,000 bonus Points after spending $1,000 on purchases, less credits, returns, and adjustments, within the first 90 days'
+  - rule: welcome_offer
+    url: https://cards.barclaycardus.com/banking/credit-card/carnival-cruise-line/co_brand_partner_site/prequal/df3ac2df-4240-4bbc-9124-48efd39b6819/
+    quote: 'after spending $1,000 on purchases in the first 90 days'
+  - rule: repeat
+    url: https://cards.barclaycardus.com/banking/cards/carnival-rewards-mastercard/
+    quote: 'if you currently have or previously had an account with us in this program'
+  - rule: spend-2k
+    url: https://www.barclaycardus.com/applycontent/TnCs.jsp?tc48594
+    quote: 'you will be eligible to earn 2,500 bonus Carnival Rewards Points provided that $2,000 or more'
+todo:
+  - 'Carnival publishes no fixed value for Carnival Rewards points: Barclays'' terms say card points "have no cash value", and what a reward costs in points is set by Carnival. They''re valued at 1¢, a default, until Carnival states a value.'
+  - Status Qualifying Stars (1 per $1 on the card) and the 0% promotional APR on Carnival cruise bookings aren't modeled.
