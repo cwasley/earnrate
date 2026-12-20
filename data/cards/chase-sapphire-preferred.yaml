@@ -45,6 +45,8 @@ rules:
     match: { merchants: [peloton] }
     rate: 5
     geography: us_only
+    # Chase says "over $150"; min_amount means at least.
+    min_amount: 150.01
     valid_from: 2025-04-01
     valid_to: 2027-12-31
     note: Peloton equipment and accessory purchases over $150 bought directly from Peloton, on up to $5,000 in total purchases over the whole offer. Not apparel or gift cards.
@@ -169,6 +171,12 @@ evidence:
   - rule: peloton
     url: https://creditcards.chase.com/rewards-credit-cards/sapphire/preferred
     quote: 'or 5 (Sapphire Preferred) points for each $1 spent on up to $5,000 in total purchases'
+  - rule: peloton
+    url: https://creditcards.chase.com/rewards-credit-cards/sapphire/preferred
+    quote: 'Peloton equipment and accessory purchases over $150 through Peloton from 4/1/2025 through 12/31/2027'
+  - rule: peloton
+    url: https://creditcards.chase.com/rewards-credit-cards/sapphire/preferred
+    quote: 'Only purchases made directly through Peloton'
   - rule: annual_fee
     url: https://creditcards.chase.com/rewards-credit-cards/sapphire/preferred
     quote: '$95 annual fee'
@@ -194,5 +202,5 @@ evidence:
     url: https://www.chase.com/personal/credit-cards/rewards-category-faq
     quote: 'Bakeries, caterers, meal kit delivery services, and gift card merchants are not included in the category.'
 todo:
-  - "peloton: the $5,000 limit runs across the whole offer (4/1/2025 to 12/31/2027), which no cap period can express, and the $150 minimum per purchase isn't modeled."
+  - 'peloton: the $5,000 limit runs across the whole offer (4/1/2025 to 12/31/2027), which no cap period can express.'
   - "The issuer's terms don't say whether purchases a credit pays for earn rewards. Its credits are modeled as earning the card's rate on the whole purchase, with the credit on top."

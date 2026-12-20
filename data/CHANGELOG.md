@@ -2,6 +2,10 @@
 
 Every change to card rules, merchants, categories or currencies under `data/`. Bump `data/VERSION` (`YYYY.MM.DD`, plus `.N` for a second release on the same day) and add a section here in the same commit, with the same release's entries in `data/changes.yaml` (the structured record, each change tagged by cause). Each row cites the issuer page the new value came from.
 
+## 2026.12.19.2
+
+- Chase Sapphire Reserve (10x) and Sapphire Preferred (5x) at Peloton: the bonus now needs a purchase over $150, as Chase's terms say ("Peloton equipment and accessory purchases over $150 through Peloton"), so a smaller purchase earns 1x, and an answer with no amount ranks them at 1x and says what a larger purchase earns. The $5,000 limit across the whole offer still isn't modeled and stays in the note. [Sapphire Reserve](https://creditcards.chase.com/rewards-credit-cards/sapphire/reserve), [Sapphire Preferred](https://creditcards.chase.com/rewards-credit-cards/sapphire/preferred)
+
 ## 2026.12.19.1
 
 - Carnival, Viking and Royal Caribbean count only as a whole name: a store whose name starts with one ("Viking Pizza", "Carnival Grill", "Royal Caribbean Bakery") is no longer taken for the cruise line. The longer names the lines' charges show resolve as before, and a few more are listed: "carnival cruise" (a cut-off "CARNIVAL CRUISE LINE") for Carnival, "royal caribbean cruises" and "royal caribbean intl" for Royal Caribbean.

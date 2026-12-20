@@ -7234,3 +7234,54 @@ describe('#65 USAA live entertainment leaves out tourist attractions', () => {
     expect(rateAt(merchant, cardId)).toBeCloseTo(pct)
   })
 })
+
+describe('#66 Sapphire Peloton bonus needs a purchase over $150', () => {
+  const wallet = WalletSchema.parse({
+    cards: [
+      { id: 'chase-sapphire-reserve' },
+      { id: 'chase-sapphire-preferred' },
+    ],
+  })
+  const at = (amount: number | null) =>
+    recommend(
+      catalog,
+      wallet,
+      purchase('Peloton', { amount }),
+      resolvePlace(catalog, 'Peloton', null),
+    )
+
+  goldenTest.each([
+    ['chase-sapphire-reserve', 10],
+    ['chase-sapphire-preferred', 5],
+  ])('#66a %s earns %dx on a $200 Peloton bike', (cardId, rate) => {
+    const card = entry(at(200), cardId)
+    expect(card.matchedRule).toBe('peloton')
+    expect(card.rate).toBe(rate)
+  })
+
+  goldenTest.each([40, 150])(
+    '#66b a $%d Peloton accessory earns no Peloton bonus',
+    (amount) => {
+      for (const cardId of [
+        'chase-sapphire-reserve',
+        'chase-sapphire-preferred',
+      ]) {
+        const card = entry(at(amount), cardId)
+        expect(card.matchedRule).not.toBe('peloton')
+        expect(card.rate).toBe(1)
+      }
+    },
+  )
+
+  goldenTest(
+    '#66c with no amount, it says what a larger purchase earns',
+    () => {
+      const rec = at(null)
+      expect(entry(rec, 'chase-sapphire-reserve').rate).toBe(1)
+      expectSome(
+        rec.assumptions,
+        /\$150 or more, Chase Sapphire Reserve would earn 10x/,
+      )
+    },
+  )
+})
