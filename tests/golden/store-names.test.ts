@@ -318,6 +318,10 @@ describe('cruise merchants', () => {
   test.each([
     ['Royal Caribbean booking', 'royal-caribbean', 'travel.cruise'],
     ['Royal Caribbean booking online', 'royal-caribbean', 'travel.cruise'],
+    ['Carnival sailing', 'carnival', 'travel.cruise'],
+    ['Carnival sailings', 'carnival', 'travel.cruise'],
+    ['Carnival cabin reservation', 'carnival', 'travel.cruise'],
+    ['Viking booking a voyage', 'viking-cruises', 'travel.cruise'],
     ['Viking cruise', 'viking-cruises', 'travel.cruise'],
     ['Viking river cruise', 'viking-cruises', 'travel.cruise'],
     ['Royal Caribbean drinks onboard', 'royal-caribbean', 'cruise_onboard'],
@@ -416,6 +420,13 @@ describe('cruise merchants', () => {
     'CARNIVAL MARKET',
     'Royal Caribbean Bakery',
     'Royal Caribbean. Bakery',
+    'Viking Cabins',
+    'Carnival Cabins',
+    'Royal Caribbean Cabin Rentals',
+    'Viking Sailing Club',
+    'Viking Sailing School',
+    'Viking Voyages Travel',
+    'Carnival Voyage Diner',
   ])('%s is a store, not the cruise line its name starts with', (input) => {
     expect(resolvePlace(catalog, input, null).category).not.toBe(
       'travel.cruise',

@@ -64,13 +64,16 @@ function lookup(
     const key = query.slice(0, end)
     const normalized = withoutFinalPeriods(key)
     const merchant = index.get(normalized)
+    const remainder = query.slice(end + 1)
     if (
       merchant &&
       (merchant.category !== CRUISE ||
         (allowCruise ??
           (!AMBIGUOUS_CRUISE_NAMES.has(normalized) ||
             CRUISE_WORD.test(query) ||
-            BARE_CRUISE_PURCHASE.test(query.slice(end + 1)))))
+            BARE_CRUISE_PURCHASE.test(remainder) ||
+            CRUISE_BOOKING.test(remainder) ||
+            BOOKING_A_CRUISE.test(remainder))))
     )
       return { key, merchant }
     end = query.lastIndexOf(' ', end - 1)
@@ -96,9 +99,9 @@ const AMBIGUOUS_CRUISE_NAMES = new Set([
   'royal caribbean',
   'viking',
 ])
-const CRUISE_WORD = /\b(?:cruise|cabin|sailing|voyage)s?\b/
+const CRUISE_WORD = /\bcruises?\b/
 const BARE_CRUISE_PURCHASE =
-  /^(?:bookings?(?: online)?|(?:reservation|fare|deposit|ticket)s?)$/
+  /^(?:bookings?(?: online)?|(?:reservation|fare|deposit|ticket|sailing)s?)$/
 
 // Gas stations run by stores code differently from regular gas stations, and
 // issuers treat them differently, so "kroger gas" must not resolve to Kroger.
