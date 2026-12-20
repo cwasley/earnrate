@@ -58,10 +58,10 @@ A choice option is a list of categories, a list of merchants, or "any online pur
 
 - `citi-strata-elite`: Citi Nights 6x at restaurants depends on the authorization time. Modeled at 3x.
 
-### Offer-wide caps and minimum purchases
+### Offer-wide caps
 
-- `chase-sapphire-reserve`: the Peloton $5,000 limit runs across the whole offer (2025-04-01 to 2027-12-31), and each purchase must be at least $150.
-- `chase-sapphire-preferred`: the same Peloton offer and limits.
+- `chase-sapphire-reserve`: the Peloton $5,000 limit runs across the whole offer (2025-04-01 to 2027-12-31).
+- `chase-sapphire-preferred`: the same Peloton offer and limit.
 
 ### Payment-method exclusions
 

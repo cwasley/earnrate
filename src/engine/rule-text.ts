@@ -9,10 +9,10 @@ import {
   earnText,
   introPeriod,
   listed,
+  money,
   num,
   PAYMENT_PHRASES,
   choicePhrase,
-  wholeDollars,
   words,
 } from './text.ts'
 
@@ -81,7 +81,7 @@ export function ruleParts(
       rule.geography === 'foreign_only'
         ? 'purchases outside the U.S.'
         : rule.min_amount !== undefined
-          ? `purchases of ${wholeDollars(rule.min_amount)} or more`
+          ? `purchases of ${money(rule.min_amount)} or more`
           : rule.requires?.payment !== undefined
             ? 'purchases'
             : card?.rules.every((r) => r.match.any)
@@ -267,7 +267,7 @@ export function ruleWhat(
   const what =
     rule.min_amount === undefined || rule.match.any
       ? parts
-      : `${parts}, on purchases of ${wholeDollars(rule.min_amount)} or more`
+      : `${parts}, on purchases of ${money(rule.min_amount)} or more`
   return payment === undefined ? what : `${what} ${PAYMENT_PHRASES[payment]}`
 }
 

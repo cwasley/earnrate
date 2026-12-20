@@ -136,6 +136,15 @@ describe('output', () => {
     expect(rec.ranked).toHaveLength(9)
   })
 
+  test('Viking Ocean Cruise names the cruise line', async () => {
+    const { code, stdout } = await cli(['Viking Ocean Cruise', '--json'])
+    expect(code).toBe(0)
+    expect((JSON.parse(stdout) as Recommendation).merchant).toMatchObject({
+      category: 'travel.cruise',
+      merchantId: 'viking-cruises',
+    })
+  })
+
   test('a place it did not use names the --country option', async () => {
     const said =
       "Didn't use \"in paris\": ranked this as a U.S. purchase. If you're paying outside the U.S., add --country with the country's two-letter code (like --country FR) and foreign fees are counted."

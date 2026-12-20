@@ -12,6 +12,7 @@ struct Spot: Hashable {
     let longitude: Double
     let meters: Double
     var mapID: String? = nil
+    var appleKind: String? = nil
     // Apple Maps' name for it is its store's own (the engine's `exact`),
     // kept by a place watched from here.
     var exact: Bool? = nil
@@ -24,6 +25,7 @@ struct Spot: Hashable {
         longitude = found.coordinate.longitude
         meters = found.meters
         mapID = found.mapID
+        appleKind = found.category
         self.exact = exact
     }
 
