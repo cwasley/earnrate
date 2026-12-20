@@ -230,6 +230,11 @@ final class WatchSender: NSObject, WCSessionDelegate {
         Task { @MainActor in self.hear(request, from: watch) }
     }
 
+    nonisolated func session(_ session: WCSession, didReceiveMessage message: [String: Any],
+                             replyHandler: @escaping ([String: Any]) -> Void) {
+        replyHandler(receivePurchase(message, from: session)?.userInfo ?? [:])
+    }
+
     // A purchase or cancel from the Watch, written before its receipt goes
     // back. One the phone can't write yet gets no answer, and the Watch
     // sends it again. Nothing is booked here.
@@ -241,25 +246,33 @@ final class WatchSender: NSObject, WCSessionDelegate {
             Self.waitOnMain { StoreNudges.shared.used(used.delivery, place: nil, opens: false) }
             return
         }
-        guard let inbox = WatchInbox.shared() else { return }
-        // Without the Watch's link its retired pairings are unknown, not none.
+        if let receipt = receivePurchase(userInfo, from: session), let message = receipt.userInfo {
+            session.transferUserInfo(message)
+        }
+    }
+
+    nonisolated private func receivePurchase(_ message: [String: Any], from session: WCSession) -> WatchReceipt? {
+        guard let inbox = WatchInbox.shared() else { return nil }
         guard let folder = session.watchDirectoryURL,
               case .link(let link) = WatchLink.load(folder.appending(path: WatchLink.fileName))
         else {
             Task { @MainActor in WatchSender.shared.owe() }
-            return
+            return nil
         }
         let receipt: WatchReceipt?
         do {
-            receipt = try inbox.take(userInfo, retired: link.retired)
+            receipt = try inbox.take(message, retired: link.retired)
         } catch {
-            // At the first unlock the Watch gets its picks again, which
-            // wakes it to send what it's waiting on.
             Task { @MainActor in WatchSender.shared.owe() }
-            return
+            return nil
         }
-        if let message = receipt?.userInfo { session.transferUserInfo(message) }
-        if receipt?.state == .pending { Task { @MainActor in AppModel.shared.bookWatch() } }
+        if let receipt {
+            Task { @MainActor in
+                AppModel.shared.refreshWatchPurchaseReview()
+                if receipt.state == .pending { AppModel.shared.bookWatch() }
+            }
+        }
+        return receipt
     }
 
     // Runs `work` on the main actor and returns once it has: WCSession calls
@@ -279,6 +292,7 @@ final class WatchSender: NSObject, WCSessionDelegate {
 
     // Outcomes the active Watch is owed, after booking or review.
     func sendOwed() {
+        defer { AppModel.shared.refreshWatchPurchaseReview() }
         guard let session, let (_, link) = load() else { return }
         prune(session, for: link)
     }
@@ -291,6 +305,7 @@ final class WatchSender: NSObject, WCSessionDelegate {
         guard let receipts = try? WatchInbox.shared()?.prune(for: link.pairing, retired: link.retired,
                                                              logged: AppModel.shared.watchLogged())
         else { return }
+        AppModel.shared.refreshWatchPurchaseReview()
         let queued = session.outstandingUserInfoTransfers.compactMap { Self.receipt($0.userInfo) }
         for receipt in receipts where !queued.contains(receipt) {
             if let message = receipt.userInfo { session.transferUserInfo(message) }

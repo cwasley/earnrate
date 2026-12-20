@@ -167,20 +167,12 @@ nonisolated struct WatchTables: Codable, Equatable {
     let kinds: [WatchRow]
     var here: WatchRow?
     let bonuses: [WatchBonus]
-    // Each pick's rule and confidence, by its row's `rule`; nil from a phone
-    // that sent none.
-    var rules: [WatchRule]? = nil
     // ms: until when the trip's Lock Screen pick shows a store, which the
     // Watch shows as a Live Activity; nil when none is known to show.
     var live: Int64? = nil
     // Card id to its color, once for each card a row or bonus names; nil
     // from a phone that sent none, and then no swatch shows.
     var cards: [String: String]? = nil
-}
-
-nonisolated struct WatchRule: Codable, Equatable {
-    let rule: String
-    let confidence: String
 }
 
 nonisolated struct WatchRow: Codable, Equatable {
@@ -197,7 +189,6 @@ nonisolated struct WatchRow: Codable, Equatable {
     let open: Open?
     let reason: String?
     let expires: Int64? // ms; Here only
-    var rule: Int? = nil
     // With no pick: a few words the lists show in the reason's place.
     var tag: String? = nil
     // The phone's token for a purchase from this row and the wallet

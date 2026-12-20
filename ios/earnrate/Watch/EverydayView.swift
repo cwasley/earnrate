@@ -60,6 +60,7 @@ struct EverydayView: View {
         } label: {
             RowLine(row: row)
         }
+        .listRowInsets(EdgeInsets(top: 10, leading: 14, bottom: 10, trailing: 14))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(redaction.contains(.privacy) ? row.spokenPrivately : row.spoken)
         .accessibilityAddTraits(.isButton)
@@ -81,20 +82,18 @@ struct NotNearby: View {
     }
 }
 
-// A quick reference: what it's for, the card and its rate, and at most a
-// few words more. Conditions and reasons in full are one tap away.
 struct RowLine: View {
     let row: WatchScreen.Row
     @ScaledMetric(relativeTo: .footnote) private var swatch: CGFloat = 10
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
+        VStack(alignment: .leading, spacing: 3) {
             Text(row.label)
                 .font(.headline)
                 .privacySensitive(row.here)
             if let pick = row.pick {
                 Group {
-                    HStack(spacing: 4) {
+                    HStack(spacing: 7) {
                         CardSwatch(color: pick.color, height: swatch)
                         Text(pick.name)
                     }
@@ -115,6 +114,5 @@ struct RowLine: View {
                     .foregroundStyle(.tint)
             }
         }
-        .padding(.vertical, 2)
     }
 }

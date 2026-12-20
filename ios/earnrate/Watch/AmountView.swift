@@ -14,12 +14,12 @@ struct PurchaseDesk {
 
     // Written before it returns true. The same event again changes nothing,
     // so a second tap never sends a second purchase.
-    func record(_ record: WatchScreen.Record, cents: Int, amount: WatchPurchase.Amount, event: String,
+    func record(_ record: WatchScreen.Record, cents: Int, event: String,
                 delivery: String? = nil, now: Date = .now) -> Bool {
         guard let pairing,
               let purchase = WatchPurchase.entered(
                   pairing: pairing, token: record.token, generation: record.generation, cardId: record.cardId,
-                  event: event, delivery: delivery, cents: cents, amount: amount, now: now, zone: .current
+                  event: event, delivery: delivery, cents: cents, amount: .exact, now: now, zone: .current
               )
         else { return false }
         return queue(purchase)
@@ -33,8 +33,7 @@ extension WatchReceiver {
 }
 
 // Amount for the card the row showed: the Crown turns dollars, a tap on the
-// cents turns those. Nothing is sent until Send to iPhone or the typical
-// estimate is tapped; Cancel writes nothing.
+// cents turns those.
 struct AmountView: View {
     enum Part { case dollars, cents }
 
@@ -42,7 +41,7 @@ struct AmountView: View {
     let desk: PurchaseDesk
     // A nudge's I used it, which the phone books only at the store it named.
     var delivery: String?
-    let sent: (WatchScreen.Shown) -> Void
+    let sent: (WatchScreen.Sent) -> Void
     let close: () -> Void
     @State private var dollars: Double
     @State private var cents: Double
@@ -55,7 +54,7 @@ struct AmountView: View {
     static let most = 99_999.0
 
     init(record: WatchScreen.Record, desk: PurchaseDesk, delivery: String? = nil,
-         sent: @escaping (WatchScreen.Shown) -> Void, close: @escaping () -> Void) {
+         sent: @escaping (WatchScreen.Sent) -> Void, close: @escaping () -> Void) {
         self.record = record
         self.desk = desk
         self.delivery = delivery
@@ -89,7 +88,7 @@ struct AmountView: View {
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
                 Button {
-                    send(total, .exact)
+                    send(total)
                 } label: {
                     Text("Send to iPhone")
                         .foregroundStyle(.black)
@@ -97,7 +96,7 @@ struct AmountView: View {
                 .buttonStyle(.borderedProminent)
                 .disabled(total == 0 || done)
                 if let ticket = record.ticket {
-                    Button("Estimate · \(WatchWords.money(ticket))") { send(ticket, .estimate) }
+                    Button("Estimate · \(WatchWords.money(ticket))") { fill(ticket) }
                         .disabled(done)
                         .privacySensitive()
                         .accessibilityLabel(redaction.contains(.privacy)
@@ -132,7 +131,7 @@ struct AmountView: View {
                 .foregroundStyle(part == .cents ? AnyShapeStyle(.primary) : AnyShapeStyle(.tint))
                 .focusable()
                 .focused($part, equals: .dollars)
-                .digitalCrownRotation($dollars, from: 0, through: Self.most, by: 1, sensitivity: .high,
+                .digitalCrownRotation($dollars, from: 0, through: Self.most, by: 1, sensitivity: .medium,
                                       isContinuous: false, isHapticFeedbackEnabled: true)
                 .onTapGesture { part = .dollars }
                 .accessibilityLabel("Dollars")
@@ -164,14 +163,76 @@ struct AmountView: View {
         }
     }
 
-    private func send(_ cents: Int, _ amount: WatchPurchase.Amount) {
+    private func fill(_ ticket: Int) {
+        dollars = min(Double(ticket / 100), Self.most)
+        cents = Double(ticket % 100)
+        part = .dollars
+    }
+
+    private func send(_ cents: Int) {
         guard !done else { return }
-        if desk.record(record, cents: cents, amount: amount, event: event, delivery: delivery) {
+        if desk.record(record, cents: cents, event: event, delivery: delivery) {
             done = true
             failed = false
-            sent(WatchScreen.Shown(event: event, cents: cents, estimate: amount == .estimate, name: record.name))
+            sent(WatchScreen.Sent(cents: cents, name: record.name))
         } else {
             failed = true
+        }
+    }
+}
+
+struct SentView: View {
+    let sent: WatchScreen.Sent
+    let done: () -> Void
+    @Environment(\.dynamicTypeSize) private var textSize
+
+    private var headingLayout: AnyLayout {
+        textSize >= .xxLarge
+            ? AnyLayout(HStackLayout(spacing: 6))
+            : AnyLayout(VStackLayout(spacing: 4))
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 4) {
+                headingLayout {
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.title2)
+                        .foregroundStyle(.tint)
+                        .accessibilityHidden(true)
+                    Text("Sent")
+                        .font(.title3.weight(.semibold))
+                        .accessibilityAddTraits(.isHeader)
+                }
+                Text(WatchWords.money(sent.cents))
+                    .font(.headline)
+                    .privacySensitive()
+                Text(sent.name)
+                    .privacySensitive()
+                    .foregroundStyle(.secondary)
+                Text("It may take a moment to show on your iPhone.")
+                    .foregroundStyle(.secondary)
+                    .padding(.top, 4)
+            }
+            .font(.footnote)
+            .multilineTextAlignment(.center)
+            .frame(maxWidth: .infinity)
+        }
+        .navigationBarBackButtonHidden()
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button(action: done) {
+                    Text("Done")
+                        .font(.footnote)
+                        .foregroundStyle(.black)
+                }
+            }
+        }
+        .task {
+            do {
+                try await Task.sleep(for: .seconds(3))
+                done()
+            } catch {}
         }
     }
 }

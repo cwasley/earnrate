@@ -11345,7 +11345,7 @@ function storeNudges(): StoreNudges {
       pickedPrivacy:
         'You pick the stores, with no searches in the background. earnrate never gets your location.',
       always: 'Needs location set to Always, and notifications.',
-      on: 'Turn on nudges',
+      on: 'Turn on store alerts',
       later: 'Not now',
     },
     near: {

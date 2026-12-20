@@ -122,6 +122,37 @@ enum Notices {
         try? await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: id, content: content, trigger: trigger))
     }
 
+    nonisolated static let watchPurchasesID = "watch-purchases"
+
+    static func watchPurchasesBody(_ count: Int) -> String {
+        count == 1 ? "A purchase from your Watch needs a look." : "\(count) purchases from your Watch need a look."
+    }
+
+    static func watchPurchases(count: @escaping @MainActor () -> Int, engine: Engine) async {
+        let center = UNUserNotificationCenter.current()
+        let status = await center.notificationSettings().authorizationStatus
+        guard status == .authorized || status == .provisional else { return }
+        _ = await ask(.question, id: watchPurchasesID, engine: engine, submit: {
+            let waiting = count()
+            guard waiting > 0 else { return false }
+            let content = UNMutableNotificationContent()
+            content.title = "earnrate"
+            content.body = watchPurchasesBody(waiting)
+            center.removeDeliveredNotifications(withIdentifiers: [watchPurchasesID])
+            let request = UNNotificationRequest(identifier: watchPurchasesID, content: content, trigger: nil)
+            do {
+                try await center.add(request)
+                return true
+            } catch {
+                return false
+            }
+        })
+    }
+
+    static func clearWatchPurchases() {
+        UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: [watchPurchasesID])
+    }
+
     private struct Decision: Decodable {
         let send: String
         let on: String?

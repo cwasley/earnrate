@@ -188,16 +188,14 @@ struct WatchScreenView: View {
                             PurchasesView(desk: desk, names: screen.names, open: open)
                         case .purchase(let shown):
                             PurchaseStatusView(shown: shown, desk: desk)
-                        case .answer, .explain:
+                        case .sent(let sent):
+                            SentView(sent: sent) {
+                                if path.last == route { path.removeAll() }
+                            }
+                        case .answer:
                             if screen.shows(route), let row = screen.row(route.key) {
-                                if case .answer = route {
-                                    AnswerView(row: row, nearby: nearby, updated: screen.updated, recording: WatchRecording.enabled(screen)) {
-                                        open(.explain(row.key))
-                                    } use: {
-                                        open(.record(row.key, token: $0.token))
-                                    }
-                                } else {
-                                    ExplanationView(row: row, updated: screen.updated)
+                                AnswerView(row: row, nearby: nearby, updated: screen.updated, recording: WatchRecording.enabled(screen)) {
+                                    open(.record(row.key, token: $0.token))
                                 }
                             } else {
                                 WatchMessage(text: WatchScreen.Message.openPhone.text, symbol: "iphone")
@@ -257,10 +255,9 @@ struct WatchScreenView: View {
         path.append(route)
     }
 
-    // A purchase just written: its screen takes the amount's place.
-    private func sent(_ shown: WatchScreen.Shown) {
-        if case .record = path.last { path.removeLast() }
-        path.append(.purchase(shown))
+    private func sent(_ sent: WatchScreen.Sent) {
+        guard path.last?.isRecord == true else { return }
+        path[path.count - 1] = .sent(sent)
     }
 
     private func pop(_ route: Route) {

@@ -80,7 +80,12 @@ public final class WCSession: NSObject, @unchecked Sendable {
         return outstandingUserInfoTransfers.removeFirst().userInfo
     }
 
-    public func sendMessage(_ message: [String: Any], replyHandler: (([String: Any]) -> Void)?, errorHandler: ((Error) -> Void)?) {}
+    public var messageReply: (([String: Any]) throws -> [String: Any])?
+    public func sendMessage(_ message: [String: Any], replyHandler: (([String: Any]) -> Void)?, errorHandler: ((Error) -> Void)?) {
+        guard let messageReply else { return }
+        do { replyHandler?(try messageReply(message)) }
+        catch { errorHandler?(error) }
+    }
 }
 `,
   UIKit: `import Foundation
@@ -130,6 +135,7 @@ final class AppModel {
     func updateWatch() { updates += 1 }
     func watchLogged() -> Set<String>? { logged }
     func bookWatch() { bookings += 1 }
+    func refreshWatchPurchaseReview() {}
     func prepareWatchIfWanted() {}
     func retireWatch(_ pairing: String) { retired.append(pairing) }
 }

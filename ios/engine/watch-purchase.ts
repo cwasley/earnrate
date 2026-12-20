@@ -228,12 +228,16 @@ export function watchPurchase(
   if (age > WATCH_RETRY_MS) return review('late')
   if (e.day !== civilDay(e.instant, e.zone)) return review('day')
   const token = input.token
-  if (!issueStands(token, e, input.session.generation, input.version))
-    return review('stale')
+  if (!issueStands(token, e, input.session.generation)) return review('stale')
   const delivery = input.delivery === 'used' ? null : (input.delivery ?? null)
   if (e.delivery != null && !deliveryStands(delivery, token, e))
     return review('stale')
   if (e.amount === 'estimate') {
+    if (
+      token.generation !== input.session.generation ||
+      token.catalog !== input.version
+    )
+      return review('stale')
     if (token.ticket === null) return review('no-ticket')
     if (e.cents !== token.ticket || ticketOf(token) !== token.ticket)
       return review('ticket')
@@ -365,12 +369,8 @@ export function countWatchHeld(
   return { ok: true, cents, request: booking(route, cents, day, input.today) }
 }
 
-// Run on every wallet save. The wallet generation moves on when anything
-// but tracked spending changed; tokens from an older one are dropped (a
-// purchase on one goes to review), and pending estimates from one are
-// marked stale. An unreadable wallet moves it on too, and so does a
-// committed move or restore that replaced the wallet (`replaced`), even
-// with the same cards: what was queued before belongs to the old wallet.
+// Keep a row's token while its card is held so purchases can be checked
+// against the wallet as it is now. A replacement belongs to another wallet.
 export function watchWalletSaved(input: {
   wallet: unknown
   state: WatchWalletState | null
@@ -391,9 +391,14 @@ export function watchWalletSaved(input: {
       : !input.replaced && holdings !== '' && holdings === last.holdings
         ? last.generation
         : last.generation + 1
+  const held = new Set(parsed.success ? parsed.data.cards.map((c) => c.id) : [])
   return {
     state: { generation, holdings },
-    tokens: input.tokens.filter((t) => t.generation === generation),
+    tokens: input.replaced
+      ? []
+      : input.tokens.filter(
+          (t) => t.generation <= generation && held.has(t.cardId),
+        ),
     pending: input.pending.map((p) =>
       p.stale || p.generation === generation ? p : { ...p, stale: true },
     ),
@@ -434,25 +439,17 @@ function holdingsKey(wallet: Wallet): string {
   return `${hex(a)}${hex(b)}`
 }
 
-// The one rule for booking a Watch purchase without the person: its row's
-// token is the one the purchase names, for the same card and day, issued
-// under the wallet generation the purchase echoes, which must still be the
-// phone's (`generation`), and the card data still in use, and the purchase
-// fell between the token's issue and expiry (give or take clock skew).
-// Anything else goes to the phone as a review.
 function issueStands(
   token: WatchToken | null,
   e: WatchPurchaseEvent,
   generation: number,
-  version: string,
 ): token is WatchToken {
   return (
     token !== null &&
     token.token === e.token &&
     token.pairing === e.pairing &&
     token.generation === e.generation &&
-    token.generation === generation &&
-    token.catalog === version &&
+    token.generation <= generation &&
     token.cardId === e.cardId &&
     token.day === e.day &&
     e.instant >= token.issued - WATCH_SKEW_MS &&

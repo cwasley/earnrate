@@ -27,7 +27,6 @@ import type {
   Recommendation,
 } from '../../src/engine/types.ts'
 import { supportingQuote } from '../../src/engine/quotes.ts'
-import { shortReason } from '../../src/engine/short-reason.ts'
 import { cardText } from '../../src/format/card-text.ts'
 import type { Catalog } from '../../src/schema/catalog.ts'
 import { IsoDate } from '../../src/schema/common.ts'
@@ -59,8 +58,6 @@ export type WatchEverydayRow = {
     name: string
     rate: string
     conditions: string[]
-    rule: string | null // the matched rule in a few words
-    confidence: string | null
   } | null
   detail: {
     country: string
@@ -186,8 +183,6 @@ export function watchTables(
                     ? rankedFigure(winner.effectiveReturnPct, winner.brandOnly)
                     : earnText(catalog, winner.rate, winner.currency),
                 conditions,
-                rule: card ? shortReason(catalog, card, winner, day) : null,
-                confidence: watchConfidence(catalog, merchant, day, card, rule),
               }
             : null,
         detail: {
@@ -614,10 +609,6 @@ function placeRow(
               ? rankedFigure(winner.effectiveReturnPct, winner.brandOnly)
               : earnText(catalog, winner.rate, winner.currency),
       conditions,
-      rule:
-        (creditLines && shortLine(creditLines[0])) ??
-        shortReason(catalog, card, winner, day),
-      confidence: watchConfidence(catalog, merchant, day, card, rule),
     },
     open: null,
     reason: null,
@@ -656,23 +647,6 @@ export function watchTag(
     : null
 }
 
-// The phone's confidence line without the store's name, which a Here row
-// keeps only in its label.
-function watchConfidence(
-  catalog: Catalog,
-  merchant: Recommendation['merchant'],
-  day: string,
-  card: Card | undefined,
-  rule: Card['rules'][number] | undefined,
-): string | null {
-  return card
-    ? confidenceText(ruleConfidence(catalog, merchant, day, card, rule), {
-        source: 'category',
-        resolvedName: merchant.resolvedName,
-      })
-    : null
-}
-
 function placeConditions(
   rule: Card['rules'][number] | undefined,
   winner: RankedCard,
@@ -696,20 +670,14 @@ export type WatchCompactRow = {
   name: string | null
   rate: string | null
   conditions: string[]
-  rule: number | null // the pick's line in `rules`
   open: 'choice' | 'phone' | null
   reason: string | null
   tag: string | null
   poi?: string[]
 }
 
-export type WatchRule = { rule: string; confidence: string }
-
-// What the Watch keeps: each row's card and rate with what it takes to use
-// it, the rule it matched and how sure that is (each distinct pair once, in
-// `rules`), each named card's color once (`cards`, for its plain swatch),
-// and at most one fresh store. The rest of the explanation stays on the
-// phone.
+// The Watch keeps each row's card, rate and conditions, card colors, and at
+// most one fresh store.
 // Abroad, only the Abroad row: the others are priced for U.S. purchases.
 export type WatchCompact = {
   day: string
@@ -721,39 +689,24 @@ export type WatchCompact = {
   // used it opens Amount only at the store it named.
   here: (WatchCompactRow & { expires: number; store?: string }) | null
   bonuses: WatchTables['bonuses']
-  rules: WatchRule[]
   // Card id to its color (src/format/card-art.ts), for the cards the kept
   // rows and bonuses name.
   cards: Record<string, string>
 }
 
-// Rows are compacted everyday, then kinds, then Here, the order the fit
-// trims from the end, so a kept row's `rule` never changes.
-function compactRows() {
-  const rules: WatchRule[] = []
-  const ruleOf = ({ rule, confidence }: WatchRule) => {
-    const i = rules.findIndex(
-      (r) => r.rule === rule && r.confidence === confidence,
-    )
-    return i >= 0 ? i : rules.push({ rule, confidence }) - 1
-  }
-  const row = (row: WatchEverydayRow | WatchPlaceRow): WatchCompactRow => ({
+function compactRow(row: WatchEverydayRow | WatchPlaceRow): WatchCompactRow {
+  return {
     id: row.id,
     label: row.label,
     cardId: row.pick?.cardId ?? null,
     name: row.pick?.name ?? null,
     rate: row.pick?.rate ?? null,
     conditions: row.pick?.conditions ?? [],
-    rule:
-      row.pick?.rule && row.pick.confidence
-        ? ruleOf({ rule: row.pick.rule, confidence: row.pick.confidence })
-        : null,
     open: row.open,
     reason: row.reason,
     tag: row.tag,
     ...('poi' in row ? { poi: row.poi } : {}),
-  })
-  return { rules, row }
+  }
 }
 
 export function watchCompact(
@@ -764,15 +717,14 @@ export function watchCompact(
   color: (cardId: string) => string,
 ): WatchCompact {
   const here = places.here
-  const compact = compactRows()
   const everyday = table.everyday
     .filter((row) => !abroad || row.detail.country !== 'US')
-    .map(compact.row)
-  const kinds = places.kinds.map(compact.row)
+    .map(compactRow)
+  const kinds = places.kinds.map(compactRow)
   const fresh =
     here && now < here.expires
       ? {
-          ...compact.row(here),
+          ...compactRow(here),
           expires: here.expires,
           ...(here.pick === null || here.detail.merchantId === null
             ? {}
@@ -793,7 +745,6 @@ export function watchCompact(
     kinds,
     here: fresh,
     bonuses: table.bonuses,
-    rules: compact.rules,
     cards: Object.fromEntries(named.map((id) => [id, color(id)])),
   })
 }
@@ -810,7 +761,6 @@ const withoutPick = (row: WatchCompactRow): WatchCompactRow => ({
   name: null,
   rate: null,
   conditions: [],
-  rule: null,
   open: 'phone',
   reason: null,
   tag: null,
@@ -847,24 +797,18 @@ function trimCompact(compact: WatchCompact): WatchCompact {
   return withState(fit)
 }
 
-// Also drops the rule lines only trimmed rows had, from the end, and the
-// colors of cards no kept row or bonus names.
 function withState(compact: WatchCompact): WatchCompact {
   const rows = [
     ...compact.everyday,
     ...compact.kinds,
     ...(compact.here ? [compact.here] : []),
   ]
-  const rules = compact.rules.slice(
-    0,
-    Math.max(-1, ...rows.map((row) => row.rule ?? -1)) + 1,
-  )
   const named = new Set([...rows, ...compact.bonuses].map((row) => row.cardId))
   const cards = Object.fromEntries(
     Object.entries(compact.cards).filter(([id]) => named.has(id)),
   )
   if (compact.state === 'empty' || compact.state === 'invalid')
-    return { ...compact, rules, cards }
+    return { ...compact, cards }
   const picked = rows.some((row) => row.cardId !== null)
-  return { ...compact, rules, cards, state: picked ? 'ready' : 'no-pick' }
+  return { ...compact, cards, state: picked ? 'ready' : 'no-pick' }
 }

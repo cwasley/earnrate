@@ -23,7 +23,7 @@ struct WatchPurchasesView: View {
 
     private var fixture: Bool {
         #if DEBUG
-        model.screenshotDetail?.hasPrefix("watch-purchases") == true
+        model.screenshotDetail?.hasPrefix("watch-purchases") == true || UserDefaults.standard.bool(forKey: "EarnrateWatchToDo")
         #else
         false
         #endif
@@ -50,7 +50,7 @@ struct WatchPurchasesView: View {
                         row(item)
                     }
                 } footer: {
-                    Text("Only purchases you confirm count. Totals sync to iCloud; the list stays on this iPhone.")
+                    Text("Totals sync to iCloud. The list stays on this iPhone.")
                         .foregroundStyle(Color.inkSecondary)
                 }
                 .surfaceRows()

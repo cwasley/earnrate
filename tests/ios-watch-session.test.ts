@@ -113,9 +113,6 @@ _ = try phone.send(empty)
 let older = phone.context
 _ = try phone.send(nine)
 line("newest", [try watch.receive(phone.context), watch.face, try watch.receive(older), watch.face])
-if case .snapshot(let kept) = watch.store.read() {
-    line("rules", [kept.tables?.rules?.first?.rule ?? "none", "\\(kept.tables?.everyday.first?.rule ?? -1)"])
-}
 
 let before = phone.link.generation
 try phone.change { $0.replaced() }
@@ -248,8 +245,6 @@ test.skipIf(!swiftc)(
         'ask|none|granted|sent|saved|picks|none|same|true|again|sent|saved|sent|saved',
         // Only the newest context reaches a Watch that was away.
         'newest|saved|picks|late|picks',
-        // The phone passes each pick's rule line through to the Watch.
-        'rules|6% cash back at supermarkets|0',
         // Work started for a replaced wallet is dropped, and the Watch
         // refuses the old generation.
         'generation|none|sent|saved|add-cards|late',

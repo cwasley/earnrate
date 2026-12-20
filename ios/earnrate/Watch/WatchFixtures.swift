@@ -127,7 +127,7 @@ nonisolated enum WatchFixtures {
             here = row("here", "Whole Foods Market", grocery, expires: soon)
         case .long:
             state = .ready
-            let long = Pick("Credit One Bank Platinum Rewards Visa with No Annual Fee", "1% cash back", ["Purchases through PayPal earn nothing."], "1% cash back on everything", card: "credit-one-platinum-rewards-no-fee")
+            let long = Pick("Credit One Bank Platinum Rewards Visa with No Annual Fee", "1% cash back", ["Purchases through PayPal earn nothing."], card: "credit-one-platinum-rewards-no-fee")
             here = row("here", "Whole Foods Market Columbus Circle", long, expires: soon)
             everyday[0] = row("category:grocery.supermarket", "Groceries", long)
         case .choice:
@@ -136,7 +136,7 @@ nonisolated enum WatchFixtures {
         case .abroad:
             state = .ready
             abroad = true
-            everyday = [row("abroad", "Abroad", Pick("SoFi Unlimited 2%", "2x SoFi Member Rewards", [], "2x SoFi Member Rewards on everything", card: "sofi-unlimited-2"))]
+            everyday = [row("abroad", "Abroad", Pick("SoFi Unlimited 2%", "2x SoFi Member Rewards", [], card: "sofi-unlimited-2"))]
         case .noPick:
             state = .noPick
             let none = "None of your cards earns rewards you can spend here."
@@ -150,7 +150,6 @@ nonisolated enum WatchFixtures {
         let named = Set(([here].compactMap { $0 } + everyday + kinds).compactMap(\.cardId) + tracked.map(\.cardId))
         let tables = WatchTables(
             day: day, state: state, abroad: abroad, everyday: everyday, kinds: kinds, here: here, bonuses: tracked,
-            rules: ruleLines.map { WatchRule(rule: $0, confidence: "This is a sure answer.") },
             cards: colors.filter { named.contains($0.key) }
         )
         let made = screen == .expired ? now.addingTimeInterval(-25 * 60 * 60) : now.addingTimeInterval(-60)
@@ -164,14 +163,12 @@ nonisolated enum WatchFixtures {
         let name: String
         let rate: String
         let conditions: [String]
-        let rule: String
         let card: String
 
-        init(_ name: String, _ rate: String, _ conditions: [String], _ rule: String, card: String) {
+        init(_ name: String, _ rate: String, _ conditions: [String], card: String) {
             self.name = name
             self.rate = rate
             self.conditions = conditions
-            self.rule = rule
             self.card = card
         }
     }
@@ -204,22 +201,12 @@ nonisolated enum WatchFixtures {
         ),
     ]
 
-    private static let ruleLines = [
-        "6% cash back at supermarkets",
-        "3x Chase Ultimate Rewards at gas stations and EV charging",
-        "1x Chase Ultimate Rewards on everything else",
-        "2% cash back on everything",
-        "3x Chase Ultimate Rewards at drugstores and pharmacies",
-        "1% cash back on everything",
-        "2x SoFi Member Rewards on everything",
-    ]
-
     private static let grocery = Pick("Amex Blue Cash Preferred", "6% cash back", [
         "U.S. purchases only.",
         "Up to $6,000 of spending a calendar year.",
         "Superstores, convenience stores, warehouse clubs and meal-kit delivery services are not supermarkets.",
-    ], "6% cash back at supermarkets", card: "amex-blue-cash-preferred")
-    private static let gas = Pick("Chase Sapphire Preferred", "3x Chase Ultimate Rewards", [], "3x Chase Ultimate Rewards at gas stations and EV charging", card: "chase-sapphire-preferred")
+    ], card: "amex-blue-cash-preferred")
+    private static let gas = Pick("Chase Sapphire Preferred", "3x Chase Ultimate Rewards", [], card: "chase-sapphire-preferred")
 
     // A row with a pick has a purchase token, as the phone stamps one while
     // booking is on, and the typical ticket where earnrate has one.
@@ -227,7 +214,7 @@ nonisolated enum WatchFixtures {
         var row = WatchRow(
             id: id, label: label, cardId: pick?.card, name: pick?.name, rate: pick?.rate,
             conditions: pick?.conditions ?? [], open: open, reason: reason, expires: expires,
-            rule: pick.flatMap { ruleLines.firstIndex(of: $0.rule) }, tag: tag, poi: poi
+            tag: tag, poi: poi
         )
         if pick != nil {
             row.token = "fixture-token-\(id)"
@@ -247,15 +234,15 @@ nonisolated enum WatchFixtures {
         row("category:grocery.supermarket", "Groceries", grocery),
         row("category:dining", "Dining", nil, open: .phone, reason: "Activate Freedom Flex's bonus by Dec 14 to earn 7% here.", tag: "Activate first"),
         row("category:gas", "Gas", gas),
-        row("merchant:costco", "Costco", Pick("Chase Sapphire Preferred", "1x Chase Ultimate Rewards", ["Visa only in-store.", "Assumes an in-store purchase."], "1x Chase Ultimate Rewards on everything else", card: "chase-sapphire-preferred")),
+        row("merchant:costco", "Costco", Pick("Chase Sapphire Preferred", "1x Chase Ultimate Rewards", ["Visa only in-store.", "Assumes an in-store purchase."], card: "chase-sapphire-preferred")),
         row("merchant:netflix", "Streaming (Netflix)", nil, open: .phone),
-        row("category:other", "Everything else", Pick("Citi Double Cash", "2% cash back", [], "2% cash back on everything", card: "citi-double-cash")),
+        row("category:other", "Everything else", Pick("Citi Double Cash", "2% cash back", [], card: "citi-double-cash")),
     ]
 
     private static let places = [
         row("kind:grocery.supermarket", "Supermarket", grocery, poi: ["MKPOICategoryFoodMarket"]),
         row("kind:gas", "Gas station", gas, poi: ["MKPOICategoryGasStation"]),
-        row("kind:drugstore", "Drugstore", Pick("Chase Freedom Flex", "3x Chase Ultimate Rewards", [], "3x Chase Ultimate Rewards at drugstores and pharmacies", card: "chase-freedom-flex"), poi: ["MKPOICategoryPharmacy"]),
+        row("kind:drugstore", "Drugstore", Pick("Chase Freedom Flex", "3x Chase Ultimate Rewards", [], card: "chase-freedom-flex"), poi: ["MKPOICategoryPharmacy"]),
     ]
 }
 #endif
