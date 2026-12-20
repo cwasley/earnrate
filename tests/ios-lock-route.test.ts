@@ -138,9 +138,9 @@ func line(_ label: String, _ value: Any) { print("\\(label) \\(value)") }
 
 let clock = Clock()
 let day = Day.text(clock.now)
-func row(_ card: String) -> ShoppingRow {
+func row(_ card: String, _ store: String = "Costco", _ rate: String = "2% cash back") -> ShoppingRow {
     try! JSONDecoder().decode(ShoppingRow.self, from: Data("""
-    {"store":"Costco","name":"Card","art":{"color":"#000000","chip":"#ffffff","light":false},"line":"2% cash back","limit":null,"keys":{"day":"\\(day)","merchantId":"costco","cardId":"\\(card)","ruleId":null,"creditId":null,"capId":null,"period":null,"until":null}}
+    {"store":"\\(store)","name":"Card","art":{"color":"#000000","chip":"#ffffff","light":false},"line":"\\(rate)","limit":null,"keys":{"day":"\\(day)","merchantId":"costco","cardId":"\\(card)","ruleId":null,"creditId":null,"capId":null,"period":null,"until":null}}
     """.utf8))
 }
 
@@ -211,6 +211,22 @@ _ = await session.show(session.arriving(at: ["e"], on: clock.now)!, row: row("go
 let fifth = session.stop!.link
 fake.states = fake.states.mapValues { _ in .dismissed }
 line("dismissed", session.reopen(fifth) == nil)
+
+_ = session.start(foreground: true)
+if let overlap = session.arriving(at: ["a", "b"], on: clock.now) {
+    let firstRow = row("gold")
+    let same = overlap.pick([firstRow, row("gold", "Target")])
+    line("matching", same?.store ?? "none")
+    line("long", overlap.pick([firstRow, row("gold", "A very long name for a supermarket")])?.store ?? "none")
+    line("different cards", overlap.pick([firstRow, row("cash")]) == nil)
+    line("different rates", overlap.pick([firstRow, row("gold", "Target", "3% cash back")]) == nil)
+    line("missing", overlap.pick([firstRow]) == nil)
+    if let same, await session.show(overlap, row: same), let stop = session.stop {
+        line("no guessed store", session.reopen(stop.link) == nil)
+        session.left("b", on: clock.now)
+        line("either exit", session.stop == nil)
+    }
+}
 
 // A launch since the tap: a new session never knows the old stop.
 let relaunched = ShoppingSession(activities: Fake(), now: { clock.now })
@@ -284,6 +300,16 @@ describe.skipIf(!swiftc)('the trip link opens only the stop showing', () => {
     if (found === undefined) throw new Error(`${label} not printed`)
     return found.slice(label.length + 1)
   }
+
+  test('overlapping stores show only a shared card and rate without guessing a store', () => {
+    expect(said('matching')).toBe('Costco, Target')
+    expect(said('long')).toBe('2 stores nearby')
+    expect(said('different cards')).toBe('true')
+    expect(said('different rates')).toBe('true')
+    expect(said('missing')).toBe('true')
+    expect(said('no guessed store')).toBe('true')
+    expect(said('either exit')).toBe('true')
+  })
 
   test('a link carries only a random id, read back only as one', () => {
     expect(said('pick url')).toBe('true')

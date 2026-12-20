@@ -136,7 +136,7 @@ describe('the trip table is made at the start and dropped on every change', () =
       /await session\.show\(pending, row: row, still: stands\)/,
     )
     expect(live).toMatch(
-      /let stands = \{\s*self\.epoch == begun && !time\.expired && basis == Self\.tableBasis\(\)\s*&& WatchedPlace\.pickable\(place\.id, in: self\.places\)\s*&& !self\.gather\.left\(place\.id, since: pending\.arrived, epoch: begun, departed: self\.departures\.last\(near: place\.location, within: reach\)\)/,
+      /let stands = \{\s*self\.epoch == begun && !time\.expired && basis == Self\.tableBasis\(\)\s*&& candidates\.allSatisfy \{ place in\s*WatchedPlace\.pickable\(place\.id, in: self\.places\)\s*&& !self\.gather\.left\(place\.id, since: pending\.arrived, epoch: begun, departed: self\.departures\.last\(near: place\.location, within: reach\)\)/,
     )
     expect(nudges).not.toMatch(/\bdeparted = max\(/)
   })

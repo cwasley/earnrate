@@ -152,7 +152,7 @@ enum ShoppingChecks {
         let arrival = clock.now.addingTimeInterval(-30)
         guard let first = session.arriving(at: ["a"], on: arrival) else { return check(false, "a fresh arrival didn't count") }
         check(await session.show(first, row: pick("a")), "a fresh arrival didn't show")
-        check(session.stop?.place == "a", "the stop isn't a")
+        check(session.stop?.places == ["a"], "the stop isn't a")
         check(fake.sent.last == .init(id: "trip-1", state: .arrived(pick("a").shown, link: session.stop?.link ?? ""), stale: arrival.addingTimeInterval(600)), "the stop isn't stale ten minutes after arriving")
 
         let count = fake.sent.count
@@ -174,14 +174,14 @@ enum ShoppingChecks {
         clock.advance(1)
         guard let fresh = session.arriving(at: ["d"], on: clock.now) else { return check(false, "d didn't count") }
         check(!(await session.show(stale, row: pick())), "an overtaken arrival showed")
-        check(await session.show(fresh, row: pick()) && session.stop?.place == "d", "the later arrival didn't show")
+        check(await session.show(fresh, row: pick()) && session.stop?.places == ["d"], "the later arrival didn't show")
 
         // Exits: another place's, or one from before this visit, change nothing.
         let shown = fake.sent.count
         session.left("a", on: clock.now)
         session.left("d", on: clock.now.addingTimeInterval(-60))
         await session.settled()
-        check(session.stop?.place == "d" && fake.sent.count == shown, "an unrelated exit cleared the stop")
+        check(session.stop?.places == ["d"] && fake.sent.count == shown, "an unrelated exit cleared the stop")
         session.left("d", on: clock.now)
         await session.settled()
         check(session.stop == nil && fake.sent.last?.state == .waiting, "leaving didn't clear the stop")
@@ -192,15 +192,14 @@ enum ShoppingChecks {
         guard let fresher = session.arriving([("old", clock.now.addingTimeInterval(-601)), ("new", clock.now.addingTimeInterval(-2))]) else {
             return check(false, "an old entry made a fresh one look old")
         }
-        check(fresher.place == "new" && fresher.arrived == clock.now.addingTimeInterval(-2), "a fresh entry didn't keep its own time")
+        check(fresher.places == ["new"] && fresher.arrived == clock.now.addingTimeInterval(-2), "a fresh entry didn't keep its own time")
         check(session.arriving([("old", clock.now.addingTimeInterval(-601))]) == nil, "an old entry counted")
 
-        // Several places at once: nothing shows until one stands out.
         clock.advance(5)
         guard let again = session.arriving(at: ["e"], on: clock.now) else { return check(false, "e didn't count") }
         await session.show(again, row: pick())
         clock.advance(5)
-        check(session.arriving(at: ["f", "g"], on: clock.now) == nil, "two places at once showed one")
+        check(session.arriving(at: ["f", "g"], on: clock.now)?.places == ["f", "g"], "lost an overlapping place")
         await session.settled()
         check(session.stop == nil && fake.sent.last?.state == .waiting, "two places at once kept the old stop")
 
@@ -209,7 +208,7 @@ enum ShoppingChecks {
         guard let kept = session.arriving(at: ["h"], on: clock.now) else { return check(false, "h didn't count") }
         await session.show(kept, row: pick())
         session.keep(["h", "i"])
-        check(session.stop?.place == "h", "keeping the place cleared it")
+        check(session.stop?.places == ["h"], "keeping the place cleared it")
         session.keep(["i"])
         check(session.stop == nil, "a place no longer watched kept showing")
     }
@@ -395,7 +394,7 @@ enum ShoppingChecks {
         _ = lateTrip.start(foreground: true)
         lateClock.now = midnight.addingTimeInterval(180)
         let crossed = lateTrip.arriving([("before", midnight.addingTimeInterval(-120)), ("after", midnight.addingTimeInterval(120))])
-        check(crossed?.place == "after" && crossed?.expires == midnight.addingTimeInterval(720), "an entry expired at midnight hid one after it")
+        check(crossed?.places == ["after"] && crossed?.expires == midnight.addingTimeInterval(720), "an entry expired at midnight hid one after it")
     }
 
     private static func dismissal() async {

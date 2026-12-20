@@ -101,7 +101,7 @@ final class SystemShoppingActivities: ShoppingActivities {
     }
 
     struct Stop: Equatable {
-        let place: String
+        let places: Set<String>
         let arrived: Date
         let expires: Date
         let row: ShoppingRow // the pick it shows
@@ -114,9 +114,20 @@ final class SystemShoppingActivities: ShoppingActivities {
         let trip: String
         let generation: Int
         let table: Int
-        let place: String
+        let places: [String]
         let arrived: Date
         let expires: Date
+
+        func pick(_ rows: [ShoppingRow]) -> ShoppingRow? {
+            guard rows.count == places.count, let first = rows.first else { return nil }
+            guard rows.count > 1 else { return first }
+            guard rows.allSatisfy({
+                $0.keys.cardId == first.keys.cardId && $0.line == first.line && $0.limit == first.limit
+            }) else { return nil }
+            let names = rows.map(\.store).joined(separator: ", ")
+            let title = names.count <= 30 ? names : "\(rows.count) stores nearby"
+            return ShoppingRow(store: title, name: first.name, art: first.art, line: first.line, limit: first.limit, keys: first.keys)
+        }
     }
 
     enum Start: Equatable {
@@ -245,7 +256,7 @@ final class SystemShoppingActivities: ShoppingActivities {
     func forget(places ids: Set<String>) {
         guard !ids.isEmpty else { return }
         table?.forget(ids)
-        if let stop, ids.contains(stop.place) { retire() }
+        if let stop, !ids.isDisjoint(with: stop.places) { retire() }
     }
 
     func row(place: String, on day: String) -> ShoppingRow? {
@@ -263,8 +274,7 @@ final class SystemShoppingActivities: ShoppingActivities {
     // An arrival at the watched places iOS reported together, each at the
     // time it says the phone got there; one already expired (ten minutes,
     // the hour or midnight) or out of order is let go first, so it can't
-    // make the others look old or hide them. Only one place can show:
-    // several at once clear the store shown until one stands out.
+    // make the others look old or hide them.
     func arriving(_ entries: [(place: String, date: Date)]) -> Pending? {
         guard reconcile(), let trip else { return nil }
         let time = now()
@@ -275,14 +285,7 @@ final class SystemShoppingActivities: ShoppingActivities {
         }
         guard let date = current.map(\.date).min() else { return nil }
         let places = current.map(\.place)
-        guard places.count == 1, let place = places.first else {
-            if !places.isEmpty {
-                latest = date
-                retire()
-            }
-            return nil
-        }
-        if stop?.place == place { return nil }
+        if stop?.places == Set(places) { return nil }
         let expires = trip.attributes.expiration(for: date)
         latest = date
         if stop != nil { retire() }
@@ -290,7 +293,7 @@ final class SystemShoppingActivities: ShoppingActivities {
         #if DEBUG
         mark("Callback", at: time)
         #endif
-        return Pending(trip: trip.id, generation: generation, table: tableGeneration, place: place, arrived: date, expires: expires)
+        return Pending(trip: trip.id, generation: generation, table: tableGeneration, places: places, arrived: date, expires: expires)
     }
 
     // `still` is checked again when the update goes, behind any sent
@@ -299,7 +302,7 @@ final class SystemShoppingActivities: ShoppingActivities {
     @discardableResult
     func show(_ pending: Pending, row: ShoppingRow, still: @escaping () -> Bool = { true }) async -> Bool {
         guard reconcile(), let trip, stands(pending, on: trip.id) else { return false }
-        let shown = Stop(place: pending.place, arrived: pending.arrived, expires: pending.expires, row: row, link: newLink())
+        let shown = Stop(places: Set(pending.places), arrived: pending.arrived, expires: pending.expires, row: row, link: newLink())
         stop = shown
         var sent = false
         send { [weak self] activities in
@@ -329,21 +332,22 @@ final class SystemShoppingActivities: ShoppingActivities {
     // never the card it showed. Never changes the wallet.
     func reopen(_ link: String) -> (place: String, card: String)? {
         guard reconcile(), let stop, stop.link == link, stop.expires > now() else { return nil }
-        return (stop.place, stop.row.keys.cardId)
+        guard stop.places.count == 1, let place = stop.places.first else { return nil }
+        return (place, stop.row.keys.cardId)
     }
 
     // The phone left a place: its store stops showing. An exit from before
     // the store's arrival belongs to an earlier visit. A trip found over
     // ends here, as at an arrival.
     func left(_ place: String, on date: Date) {
-        guard reconcile(), let stop, stop.place == place, date >= stop.arrived else { return }
+        guard reconcile(), let stop, stop.places.contains(place), date >= stop.arrived else { return }
         retire()
     }
 
     // The places still watched and not muted; a store no longer among them
     // stops showing.
     func keep(_ places: Set<String>) {
-        guard let stop, !places.contains(stop.place) else { return }
+        guard let stop, !stop.places.isSubset(of: places) else { return }
         retire()
     }
 

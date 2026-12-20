@@ -123,7 +123,7 @@ describe('the app commits a Lock Screen stop once, at dispatch', () => {
     expect(stands.slice(0, stands.indexOf('\n    }\n'))).toMatch(
       /guard let trip, trip\.id == id, trip\.id == pending\.trip, time < trip\.deadline else \{ return false \}\s*return generation == pending\.generation && pending\.table == tableGeneration && pending\.expires > time/,
     )
-    expect(source).toMatch(/if stop\?\.place == place \{ return nil \}/)
+    expect(source).toMatch(/if stop\?\.places == Set\(places\) \{ return nil \}/)
   })
 
   test('a stop counts as shown only when the system took its update', async () => {

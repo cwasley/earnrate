@@ -1212,17 +1212,24 @@ nonisolated struct NudgeWatchRows: Decodable {
         let basis = Self.tableBasis()
         guard epoch == begun, !time.expired else { return }
         let current = batch.filter { entry in places.contains { $0.id == entry.place.id && !$0.muted } }
-        guard stateRead, let pending = session.arriving(current.map { ($0.place.id, $0.date) }),
-              let place = places.first(where: { $0.id == pending.place })
+        guard stateRead, let pending = session.arriving(current.map { ($0.place.id, $0.date) })
         else { return }
         let day = Day.text(.now)
         let reach = visitReach
+        let candidates = places.filter { pending.places.contains($0.id) }
         let stands = {
             self.epoch == begun && !time.expired && basis == Self.tableBasis()
-                && WatchedPlace.pickable(place.id, in: self.places)
-                && !self.gather.left(place.id, since: pending.arrived, epoch: begun, departed: self.departures.last(near: place.location, within: reach))
+                && candidates.allSatisfy { place in
+                    WatchedPlace.pickable(place.id, in: self.places)
+                        && !self.gather.left(place.id, since: pending.arrived, epoch: begun, departed: self.departures.last(near: place.location, within: reach))
+                }
         }
-        guard let row = await tripRow(for: place, on: day), stands(),
+        var rows: [ShoppingRow] = []
+        for place in candidates {
+            guard let pick = await tripRow(for: place, on: day) else { return }
+            rows.append(pick)
+        }
+        guard let row = pending.pick(rows), stands(),
               await session.show(pending, row: row, still: stands)
         else { return }
         hereChanged(true)
