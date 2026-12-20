@@ -104,10 +104,26 @@ test('reduced accuracy blocks starting and is checked again on return', async ()
   )
   const views = await swift('NudgeViews.swift')
   expect(declaration(views, 'struct ShoppingControls')).toMatch(
-    /case \.needsPrecise:\s*StoreNudgesSection\.Problem\(text: ShoppingCopy\.precise, button: text\.denied\.open\) \{\s*openSettings\(\)/,
+    /case \.needsPrecise:\s*PreciseLocationProblem\(/,
   )
   expect(await swift('ShoppingSession.swift')).toContain(
     'Turn on Precise Location to find stores.',
+  )
+})
+
+test('the Precise Location problem keeps the notifications warning below it', async () => {
+  const views = await swift('NudgeViews.swift')
+  const settings = declaration(views, 'struct StoreNudgesSection')
+  const shopping = declaration(views, 'struct ShoppingControls')
+  expect(settings).toMatch(
+    /else if nudges\.access == \.reduced[\s\S]*PreciseLocationProblem/,
+  )
+  expect(shopping).toContain(
+    'showNotifications: inSettings && nudges.on && nudges.notificationsDenied',
+  )
+  const precise = declaration(views, 'struct PreciseLocationProblem')
+  expect(precise).toMatch(
+    /ShoppingCopy\.precise[\s\S]*showNotifications \? text\.denied\.notificationsOff/,
   )
 })
 

@@ -182,9 +182,6 @@ struct StoreNudgesSection: View {
     // What stops nudges, once location has been asked: one line, one button.
     private var offText: String? {
         let nudges = StoreNudges.shared
-        if nudges.access == .reduced {
-            return PreviewFeatures.on(.lockScreen) ? nil : ShoppingCopy.precise
-        }
         let location = nudges.access != .always
         switch (location, nudges.notificationsDenied) {
         case (true, true): return text.denied.bothOff
@@ -225,6 +222,10 @@ struct StoreNudgesSection: View {
                 if nudges.access == .unasked {
                     Problem(text: text.denied.unasked, button: text.denied.ask) {
                         Task { await nudges.askLocation() }
+                    }
+                } else if nudges.access == .reduced {
+                    if !PreviewFeatures.on(.lockScreen) {
+                        PreciseLocationProblem(text: text, showNotifications: nudges.notificationsDenied)
                     }
                 } else if let off = offText {
                     // The app's own page in Settings holds both switches.
@@ -349,16 +350,36 @@ struct StoreNudgesSection: View {
     fileprivate struct Problem: View {
         let text: String
         let button: String
+        var detail: String? = nil
         let action: () -> Void
 
         var body: some View {
             VStack(alignment: .leading, spacing: 6) {
                 Text(text)
                     .foregroundStyle(Color.caution)
+                if let detail {
+                    Text(detail).foregroundStyle(Color.caution)
+                }
                 Button(button, action: action)
                     .buttonStyle(.borderless)
             }
         }
+    }
+}
+
+private struct PreciseLocationProblem: View {
+    @Environment(\.openURL) private var openURL
+    let text: NudgeText
+    let showNotifications: Bool
+
+    var body: some View {
+        StoreNudgesSection.Problem(
+            text: ShoppingCopy.precise, button: text.denied.open,
+            detail: showNotifications ? text.denied.notificationsOff : nil
+        ) {
+            if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+        }
+        .multilineTextAlignment(.leading)
     }
 }
 
@@ -634,9 +655,9 @@ struct ShoppingControls: View {
                 .foregroundStyle(Color.inkSecondary)
             NavigationLink(ShoppingCopy.addStores) { AddStoresView(text: text) }
         case .needsPrecise:
-            StoreNudgesSection.Problem(text: ShoppingCopy.precise, button: text.denied.open) {
-                openSettings()
-            }
+            PreciseLocationProblem(
+                text: text, showNotifications: inSettings && nudges.on && nudges.notificationsDenied
+            )
             .id(ShoppingSection.anchor)
         case .needsActivities:
             StoreNudgesSection.Problem(text: ShoppingCopy.activitiesOff, button: text.denied.open) {
