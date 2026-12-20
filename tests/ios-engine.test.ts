@@ -3398,6 +3398,16 @@ describe('a rotating or promotional rate says when it ends', () => {
 })
 
 describe('answers say why where the pick is', () => {
+  test('Carnival onboard picks the onboard card with a cruise kind', () => {
+    const a = answer({
+      query: 'Carnival onboard',
+      kind: 'travel.cruise',
+      wallet: walletWith(['citi-double-cash', 'usbank-altitude-connect']),
+      today,
+    })
+    expect(a.pick?.cardId).toBe('citi-double-cash')
+  })
+
   test('a welcome bonus pick carries its reason, not the notes', () => {
     const id = 'chase-sapphire-preferred'
     const wallet = ok(

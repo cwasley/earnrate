@@ -451,7 +451,7 @@ export function resolveMerchant(
 ): MerchantResolution {
   const allowCruise =
     placeKind === null ? undefined : CRUISE_PLACE_KINDS.has(placeKind)
-  const onboard = placeKind === null ? ONBOARD_WORD.exec(input) : null
+  const onboard = allowCruise === false ? null : ONBOARD_WORD.exec(input)
   if (onboard) {
     const cruise = onboardCruise(catalog, input, onboard, channel)
     if (cruise) return cruise

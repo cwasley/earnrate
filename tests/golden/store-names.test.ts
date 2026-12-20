@@ -485,6 +485,18 @@ describe('cruise merchants', () => {
     })
   })
 
+  test.each(['travel', 'travel.cruise', 'marina', 'port'])(
+    'NCL BLISS ONBOARD is an onboard charge at a %s place',
+    (kind) => {
+      expect(
+        resolvePlace(catalog, 'NCL BLISS ONBOARD', null, kind),
+      ).toMatchObject({
+        category: 'cruise_onboard',
+        merchantId: 'norwegian-cruise-line',
+      })
+    },
+  )
+
   test("SeaPass is Royal Caribbean's account, not every line's", () => {
     expect(resolve('Silversea SeaPass').category).not.toBe('cruise_onboard')
   })
