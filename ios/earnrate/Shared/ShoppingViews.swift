@@ -265,7 +265,7 @@ struct ShoppingSmallView: View {
 
     private var detail: String? {
         switch face {
-        case .waiting(let deadline): ShoppingWords.until(deadline)
+        case .waiting(let deadline): "Until \(deadline.formatted(date: .omitted, time: .shortened))"
         case .over: nil
         case .pick, .expired, .hidden: ShoppingWords.onPhone
         }
