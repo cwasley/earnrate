@@ -141,7 +141,7 @@ describe('the invitation after adding cards', () => {
     expect(
       dayOneInvitation({ wallet: two, ids: ['amex-gold'], today }),
     ).toMatchObject({
-      title: 'Amex Gold added',
+      title: '1 to set up',
       setUp: 'Set it up',
       later: 'Later',
       cards: [
@@ -179,6 +179,17 @@ describe('the invitation after adding cards', () => {
     })
     expect(invite?.title).toBe('2 to set up')
     expect(invite?.cards).toHaveLength(2)
+  })
+
+  test('one of three added cards needs setup', () => {
+    const ids = ['amex-gold', 'apple-card', 'citi-custom-cash']
+    const invite = dayOneInvitation({
+      wallet: { cards: ids.map((id) => ({ id, added: today })) },
+      ids,
+      today,
+    })
+    expect(invite?.title).toBe('1 to set up')
+    expect(invite?.cards.map((c) => c.card.id)).toEqual(['amex-gold'])
   })
 
   test('nothing to set up, nothing held or nothing added offers nothing', () => {
