@@ -304,17 +304,19 @@ describe("the iPhone app's card data download", () => {
         await readFile(path.join(out, catalogFilePath(file.version)), 'utf8'),
       ) as unknown
       expect(written).toEqual(JSON.parse(JSON.stringify(file)))
-      expect(
-        JSON.parse(
-          await readFile(path.join(ROOT, 'site/app-off.json'), 'utf8'),
-        ),
-      ).toEqual([])
+      const configured = JSON.parse(
+        await readFile(path.join(ROOT, 'site/app-off.json'), 'utf8'),
+      ) as string[]
       const version = parseCatalogVersion(
         JSON.parse(
           await readFile(path.join(out, CATALOG_VERSION_FILE), 'utf8'),
         ),
       )
-      expect(version).toEqual({ format: file.format, version: file.version })
+      expect(version).toEqual({
+        format: file.format,
+        version: file.version,
+        ...(configured.length > 0 ? { off: configured } : {}),
+      })
     } finally {
       await rm(out, { recursive: true, force: true })
     }
@@ -340,11 +342,16 @@ describe("the iPhone app's card data download", () => {
       })
     try {
       await writeFile(news, '[]\n')
+      const readVersion = async () =>
+        JSON.parse(
+          await readFile(path.join(out, CATALOG_VERSION_FILE), 'utf8'),
+        ) as Record<string, unknown>
+      await writeFile(off, '[]\n')
+      await build()
+      expect(await readVersion()).not.toHaveProperty('off')
       await writeFile(off, '["watchHere"]\n')
       await build()
-      const written = JSON.parse(
-        await readFile(path.join(out, CATALOG_VERSION_FILE), 'utf8'),
-      ) as Record<string, unknown>
+      const written = await readVersion()
       expect(written.off).toEqual(['watchHere'])
       expect(parseCatalogVersion({ ...written, future: 1 }).off).toEqual([
         'watchHere',
