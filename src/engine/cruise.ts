@@ -412,8 +412,7 @@ function cruiseAccount(
 }
 
 function cruiseStay(request: CruiseRequest, plan: TripPlan): CruiseStay | null {
-  const nights = (n = 0) =>
-    Number.isFinite(n) ? Math.max(0, Math.trunc(n)) : 0
+  const nights = (n = 0) => (Number.isInteger(n) && n > 0 ? n : 0)
   const before = nights(request.stay?.before)
   const after = nights(request.stay?.after)
   const from = request.from.toUpperCase()
