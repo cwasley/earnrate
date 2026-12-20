@@ -773,26 +773,26 @@
     },
     "chase-sapphire-preferred": {
       "offers": {
-        "passed": "2026-12-17",
+        "passed": "2026-12-20",
         "hash": "8adbd78a514a2b85",
-        "by": "automatic"
+        "by": "hand"
       },
       "full": {
-        "passed": "2026-12-17",
-        "hash": "8f4a8b60770d59e8",
+        "passed": "2026-12-20",
+        "hash": "f333689dfb492cc3",
         "by": "hand"
       }
     },
     "chase-sapphire-reserve": {
       "offers": {
-        "passed": "2026-12-17",
-        "hash": "42ab5392cf644e08",
-        "by": "automatic"
+        "passed": "2026-12-20",
+        "hash": "d0e07b760572187b",
+        "by": "hand"
       },
       "full": {
-        "passed": "2026-12-14",
-        "hash": "65208500585711a2",
-        "by": "automatic"
+        "passed": "2026-12-20",
+        "hash": "e078febc6eb1d932",
+        "by": "hand"
       }
     },
     "chase-southwest-performance-business": {
