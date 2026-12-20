@@ -24,6 +24,10 @@
 
 A data release (any change under `data/`) also needs the site, the hosted server and the pass signer redeployed: see `data/CLAUDE.md`.
 
+## Claude plugin
+
+- `plugin/` is the Claude plugin (Claude Code and Cowork). Its `.mcp.json` connects to the hosted server at `https://mcp.earnrate.dev`; it installs and runs nothing locally. `.claude-plugin/marketplace.json` lets people install it from this repo. Check it with `claude plugin validate --strict ./plugin`. Its README must say everything the plugin runs, sends, stores or fetches. It must not tell anyone to install or add a server the plugin doesn't declare (no `npm install`, `.mcpb` or other local-server steps, and not even "add `https://mcp.earnrate.dev` as a custom connector"): the plugin directory refuses that text.
+
 ## Deploying
 
 - `yarn deploy [remote] [site] [pass]` (`scripts/deploy.ts`; no names means all three, always in that order) is how the hosted server, the site and the pass signer go out. It runs `yarn remote:deploy`, `yarn site:deploy` and `yarn pass:deploy`, which still work alone but check nothing: use one directly only when the preflight itself is what's broken. `monitor/` isn't part of it (`yarn monitor:deploy`).
