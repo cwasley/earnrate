@@ -125,7 +125,7 @@ enum Notices {
     nonisolated static let watchPurchasesID = "watch-purchases"
 
     static func watchPurchasesBody(_ count: Int) -> String {
-        count == 1 ? "A purchase from your Watch needs a look." : "\(count) purchases from your Watch need a look"
+        count == 1 ? "A purchase from your Watch needs a look." : "\(count) purchases from your Watch need a look."
     }
 
     static func watchPurchases(count: @escaping @MainActor () -> Int, engine: Engine) async {

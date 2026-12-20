@@ -207,6 +207,13 @@ describe('Watch purchases on the phone', () => {
     expect(body(booking, 'func reset(')).toContain('kept.held = []')
   })
 
+  test('the plural Watch review notice ends with a period', async () => {
+    const notices = await source('Notices.swift')
+    expect(body(notices, 'static func watchPurchasesBody(')).toContain(
+      'purchases from your Watch need a look."',
+    )
+  })
+
   test('the review checks run only in Debug builds', async () => {
     const checks = await source('WatchReviewChecks.swift')
     expect(checks.trim()).toMatch(/^#if DEBUG\b[\s\S]+#endif$/)
