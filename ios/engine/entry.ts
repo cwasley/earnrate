@@ -9359,9 +9359,7 @@ function here(): Here {
     },
     footer:
       'Your location goes only to Apple Maps, to find these places. earnrate never gets it.',
-    searches: [[...rest, APPLE_STORE, APPLE_MARINA], dining].filter(
-      (s) => s.length > 0,
-    ),
+    searches: [[...rest, APPLE_STORE], dining].filter((s) => s.length > 0),
   }
 }
 

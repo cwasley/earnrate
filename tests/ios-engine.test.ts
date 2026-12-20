@@ -3923,6 +3923,7 @@ describe('Card for here', () => {
       expect.arrayContaining(['MKPOICategoryRestaurant', 'MKPOICategoryCafe']),
     )
     expect([...rest, ...dining]).not.toContain('MKPOICategoryPark')
+    expect([...rest, ...dining]).not.toContain('MKPOICategoryMarina')
   })
 
   test("a store's places make one row, at the nearest, by the store's name", () => {
