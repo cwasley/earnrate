@@ -32,6 +32,8 @@ A data release (any change under `data/`) also needs the site, the hosted server
 - The decisions are pure functions in `scripts/deploy-preflight.ts` over what git, `gh` and the guard said, and `deploy()` takes its command runner as an argument. `tests/deploy.test.ts` fakes them: a new check goes in with a test there, and no test shells out.
 - What is live: `yarn remote:build` stamps the bundle with the short commit and the data version (`scripts/build-stamp.ts`; `-dirty` follows the commit when the tree had uncommitted changes, which `yarn deploy` never allows), and the hosted server's `list_wallet` says "Running earnrate 0.2.45 (a1b2c3d, data 2026.12.12.2)" (`runningText` in `src/mcp/running.ts`). The CLI and local MCP server have no commit to name, so they say only the version. The site's static pages already name the card data version in their footer, and the built `site-dist/app/catalog-version.json` carries it for the iPhone app; nothing else on the site or the pass names a build.
 
+- For an iPhone feature outage, add its key to `site/app-off.json` and run `yarn deploy site` from updated main after CI passes. Remove it and redeploy to restore it. `build-app-catalog.ts` rejects unknown keys and omits `off` from `app/catalog-version.json` when the list is empty.
+
 ## Other scripts
 
 - `benchmark/` (`yarn benchmark`): chatbots asked which card to use, alone and with earnrate's tools, graded against the engine (`docs/benchmark-chatbots.md`). It never states a rate in a question or types an expected answer, and a paid provider runs only with `--live --max-new <n>`.

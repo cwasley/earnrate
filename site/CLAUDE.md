@@ -14,6 +14,8 @@ The root `CLAUDE.md`'s hard rules apply here too. The static pages built by `scr
 - Cards are drawn, never shown with issuer card art: `src/format/card-art.ts` draws a plain card in the card's `color` (or its issuer's), used by the app (`CardArt.tsx`) and the static pages.
 - The service worker (`site/public/sw.js`) serves the manifest and icons network-first; bump its `CACHE` name when changing what it pre-caches, and the `?v=N` on icon links when the icons change.
 
+- To turn off an iPhone 1.8 feature, add its key to `site/app-off.json` and run `yarn deploy site` after the change lands on main. Remove the key and redeploy to restore it. The keys are `lockScreen`, `watchHere`, `watchPurchases` and `nudgeUsed`. Use the list only for features shipped in the app.
+
 ## Nothing the visitor types leaves the browser
 
 - Nothing the visitor types may leave the browser: no fetches, and searches go in the URL fragment only.

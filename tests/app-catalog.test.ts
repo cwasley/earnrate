@@ -304,6 +304,11 @@ describe("the iPhone app's card data download", () => {
         await readFile(path.join(out, catalogFilePath(file.version)), 'utf8'),
       ) as unknown
       expect(written).toEqual(JSON.parse(JSON.stringify(file)))
+      expect(
+        JSON.parse(
+          await readFile(path.join(ROOT, 'site/app-off.json'), 'utf8'),
+        ),
+      ).toEqual([])
       const version = parseCatalogVersion(
         JSON.parse(
           await readFile(path.join(out, CATALOG_VERSION_FILE), 'utf8'),
@@ -317,6 +322,40 @@ describe("the iPhone app's card data download", () => {
     expect(pkg).toMatch(
       /"site:build": "[^"]*node scripts\/build-app-catalog\.ts/,
     )
+  })
+
+  test('publishes the configured off list and rejects unknown keys', async () => {
+    const out = await mkdtemp(path.join(tmpdir(), 'earnrate-app-off-'))
+    const news = path.join(out, 'no-news.yaml')
+    const off = path.join(out, 'off.json')
+    const build = () =>
+      run(process.execPath, ['scripts/build-app-catalog.ts'], {
+        cwd: ROOT,
+        env: {
+          ...process.env,
+          EARNRATE_PAGES_OUT: out,
+          EARNRATE_APP_NEWS: news,
+          EARNRATE_APP_OFF: off,
+        },
+      })
+    try {
+      await writeFile(news, '[]\n')
+      await writeFile(off, '["watchHere"]\n')
+      await build()
+      const written = JSON.parse(
+        await readFile(path.join(out, CATALOG_VERSION_FILE), 'utf8'),
+      ) as Record<string, unknown>
+      expect(written.off).toEqual(['watchHere'])
+      expect(parseCatalogVersion({ ...written, future: 1 }).off).toEqual([
+        'watchHere',
+      ])
+      await writeFile(off, '["watchHree"]\n')
+      await expect(build()).rejects.toThrow(
+        /lockScreen.*watchHere.*watchPurchases.*nudgeUsed/,
+      )
+    } finally {
+      await rm(out, { recursive: true, force: true })
+    }
   })
 
   test('the version file is cached briefly, each release for good', async () => {
