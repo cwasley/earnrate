@@ -56,8 +56,12 @@ nonisolated enum NudgeDeliveries {
     static let most = 100
 
     static func tidy(_ list: [NudgeDelivery], now: Date) -> [NudgeDelivery] {
-        let current = list.filter { now.timeIntervalSince($0.at) < ($0.waiting ? waitKept : kept) }
+        let current = list.filter { isCurrent($0, now: now) }
         return Array(current.suffix(most))
+    }
+
+    private static func isCurrent(_ delivery: NudgeDelivery, now: Date) -> Bool {
+        now.timeIntervalSince(delivery.at) < (delivery.waiting ? waitKept : kept)
     }
 
     // The identity the engine books `event` against: only for one whose I
@@ -139,8 +143,9 @@ nonisolated enum NudgeDeliveries {
     }
 
     // Newest first.
-    static func waiting(_ list: [NudgeDelivery]) -> [NudgeDelivery] {
-        list.filter(\.waiting).sorted { ($0.usedAt ?? $0.at) > ($1.usedAt ?? $1.at) }
+    static func waiting(_ list: [NudgeDelivery], now: Date = .now) -> [NudgeDelivery] {
+        list.filter { $0.waiting && isCurrent($0, now: now) }
+            .sorted { ($0.usedAt ?? $0.at) > ($1.usedAt ?? $1.at) }
     }
 
     // The stop's identity (`nudgeStop`'s), as the engine gave it.
@@ -173,7 +178,7 @@ nonisolated struct NudgeDeliveryFile {
     // None yet, or a damaged file, reads as empty; nil while it can't be
     // read (before the first unlock) or a later app wrote it, and then
     // nothing is written over it.
-    func read() -> [NudgeDelivery]? {
+    func read(now: Date = .now) -> [NudgeDelivery]? {
         let data: Data
         do {
             data = try Data(contentsOf: url)
@@ -184,7 +189,10 @@ nonisolated struct NudgeDeliveryFile {
         }
         struct Format: Decodable { let format: Int }
         if let format = try? JSONDecoder().decode(Format.self, from: data), format.format > Self.format { return nil }
-        return (try? JSONDecoder().decode(Saved.self, from: data))?.deliveries ?? []
+        let list = (try? JSONDecoder().decode(Saved.self, from: data))?.deliveries ?? []
+        let current = NudgeDeliveries.tidy(list, now: now)
+        if current != list { _ = write(current) }
+        return current
     }
 
     func write(_ list: [NudgeDelivery]) -> Bool {

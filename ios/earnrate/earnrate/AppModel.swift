@@ -3105,9 +3105,9 @@ struct BillRequest: Equatable {
 
     func showWaitingUse() {
         StoreNudges.shared.retryHeld()
+        StoreNudges.shared.reloadDeliveries()
         guard UserDefaults.standard.bool(forKey: Self.useWaitsKey) else { return }
         UserDefaults.standard.removeObject(forKey: Self.useWaitsKey)
-        StoreNudges.shared.reloadDeliveries()
         guard WatchBooking.shown, !NudgeDeliveries.waiting(StoreNudges.shared.deliveries).isEmpty else { return }
         go(.watchPurchases)
     }

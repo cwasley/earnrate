@@ -1493,7 +1493,7 @@ nonisolated struct NudgeWatchRows: Decodable {
         let delivery = NudgeDelivery(id: UUID().uuidString, place: place, query: found.query, kind: found.kind,
                                      merchantId: merchantId, cardId: cardId, day: day, at: .now)
         let kept = changeDeliveries { list in
-            list = NudgeDeliveries.tidy(list + [delivery], now: .now)
+            list.append(delivery)
             return true
         }
         return kept == true ? delivery : nil
@@ -1508,8 +1508,9 @@ nonisolated struct NudgeWatchRows: Decodable {
             deliveries = list
             return false
         }
-        guard file.write(list) else { return nil }
-        deliveries = list
+        let current = NudgeDeliveries.tidy(list, now: .now)
+        guard file.write(current) else { return nil }
+        deliveries = current
         return true
     }
 
