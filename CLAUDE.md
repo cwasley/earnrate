@@ -25,6 +25,7 @@ The maintainer's full spec (data model, golden tests, milestones, competitive la
 - While iterating, `yarn check:fast` checks the files changed since `main`: incremental typecheck, cached lint and format check on them, and the tests that import them (every test after a `data/` edit). Its caches can miss a type-driven lint change, so the full `yarn validate` stays the gate.
 - Tests use half the cores locally (`vitest.config.ts`); `EARNRATE_TEST_WORKERS` sets the count (CI keeps Vitest's default). Parallel agents run `EARNRATE_TEST_WORKERS=4 yarn validate:queued`: the same `yarn validate`, started once one of two shared slots is free (`scripts/validate-slot.ts`; a killed run's slot is reclaimed). Agents share one scratchpad folder, so an agent that saves a check's output names the log for its worktree (`validate-$(basename "$PWD").log`), never a fixed name: two runs writing one file read each other's results.
 - Tests: vitest, in `tests/` (golden cases in `tests/golden/`) or next to the source as `*.test.ts`. `tests/catalog-cache.ts` parses `data/` once per test file and hands each `loadCatalog()` caller its own deep copy.
+- `plugin/` is the Claude plugin (Claude Code and Cowork). Its `.mcp.json` connects to the hosted server at `https://mcp.earnrate.dev`; it installs and runs nothing locally. `.claude-plugin/marketplace.json` lets people install it from this repo. Check it with `claude plugin validate --strict ./plugin`. Its README must say everything the plugin runs, sends, stores or fetches. It must not tell anyone to install or add a server the plugin doesn't declare (no `npm install`, `.mcpb` or other local-server steps, and not even "add `https://mcp.earnrate.dev` as a custom connector"): the plugin directory refuses that text.
 
 ## Where the rest lives
 
@@ -38,7 +39,7 @@ Each area's rules sit in a `CLAUDE.md` in its folder, which Claude Code loads wh
 - `src/sources/CLAUDE.md`: the source checker (points to `data/CLAUDE.md`).
 - `src/mcp/CLAUDE.md`: the MCP server, `strictInput`, stdio, and the tool and prompt lists in `mcpb/manifest.json` (also `mcpb/CLAUDE.md`). `chatgpt/CLAUDE.md`: the ChatGPT package.
 - `site/CLAUDE.md`: earnrate.dev: what may leave the browser and its four exceptions (Apple Wallet form, usage counting, wallet sync, report links), `/statement`, `/rate`, `/sheet`, selector privacy, preview, service worker, card art.
-- `scripts/CLAUDE.md`: the static pages (`scripts/build-pages.ts`, `scripts/pages/`): indexing, titles, `lastmod`, IndexNow, preview images, comparisons. Also releasing, deploying and Claude plugin packaging.
+- `scripts/CLAUDE.md`: the static pages (`scripts/build-pages.ts`, `scripts/pages/`): indexing, titles, `lastmod`, IndexNow, preview images, comparisons. Also releasing and deploying.
 - `remote/CLAUDE.md`: the hosted server: sign-in, vaults, the synced-wallet API, logs and counts, rate limits, the live check. `monitor/CLAUDE.md`: the check dispatcher.
 - `ios/CLAUDE.md`: iPhone card data, the JavaScriptCore `URL` shim, Watch recommendations.
 - `pass/CLAUDE.md`: the Apple Wallet pass signer at `pass.earnrate.dev`.
