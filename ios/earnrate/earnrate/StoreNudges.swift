@@ -1100,7 +1100,7 @@ nonisolated struct NudgeWatchRows: Decodable {
                 // `arriving` may have retired the stop shown, with no new one.
                 self.hereChanged(false)
                 guard let fallback, self.on else { return }
-                stores = [fallback]
+                stores = fallback
             }
             await self.decide(stores, near: here, after: delay, again: again, epoch: begun)
         }
@@ -1213,7 +1213,7 @@ nonisolated struct NudgeWatchRows: Decodable {
         }
     }
 
-    private func live(_ batch: [ArrivalGather.Entry], epoch begun: Int) async -> WatchedPlace? {
+    private func live(_ batch: [ArrivalGather.Entry], epoch begun: Int) async -> [WatchedPlace]? {
         let session = ShoppingSession.shared
         // Before the table's rebuild, which a visit's wake can be cut short in.
         let time = BackgroundTime("store stop")
@@ -1227,7 +1227,6 @@ nonisolated struct NudgeWatchRows: Decodable {
         let day = Day.text(.now)
         let reach = visitReach
         let candidates = places.filter { pending.places.contains($0.id) }
-        let fallback = pending.places.count == 1 ? candidates.first : nil
         let stands = {
             self.epoch == begun && !time.expired && basis == Self.tableBasis()
                 && candidates.allSatisfy { place in
@@ -1237,13 +1236,14 @@ nonisolated struct NudgeWatchRows: Decodable {
         }
         var rows: [ShoppingRow] = []
         for place in candidates {
-            guard WatchedPlace.pickable(place.id, in: places) else { return fallback }
-            guard let pick = await tripRow(for: place, on: day) else { return fallback }
+            guard WatchedPlace.pickable(place.id, in: places) else { return candidates }
+            guard let pick = await tripRow(for: place, on: day) else { return candidates }
             rows.append(pick)
         }
-        guard let row = pending.pick(rows), stands() else { return nil }
+        guard stands() else { return nil }
+        guard let row = pending.pick(rows) else { return candidates }
         guard await session.show(pending, row: row, still: stands)
-        else { return stands() ? fallback : nil }
+        else { return stands() ? candidates : nil }
         hereChanged(true)
         return nil
     }

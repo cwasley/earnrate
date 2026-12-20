@@ -29,18 +29,20 @@ const GOLD = {
 const SWIFT = path.join(ROOT, 'ios/earnrate/earnrate')
 const swift = (file: string) => readFile(path.join(SWIFT, file), 'utf8')
 
-test('only an unshown single shopping arrival can fall back to a banner', async () => {
+test('an unshown shopping batch reaches the banner decision together', async () => {
   const source = await swift('StoreNudges.swift')
   const live = declaration(source, 'private func live(')
   expect(live).toContain('await session.show(pending, row: row, still: stands)')
   expect(live).not.toMatch(/Notices\.|nudgeStop|state\.log|post\(/)
   const arrival = declaration(source, 'private func arrived(at batch:')
   expect(arrival).toMatch(
-    /let fallback = await self\.live[\s\S]*guard let fallback, self\.on else \{ return \}\s*stores = \[fallback\][\s\S]*await self\.decide\(stores,/,
+    /let fallback = await self\.live[\s\S]*guard let fallback, self\.on else \{ return \}\s*stores = fallback[\s\S]*await self\.decide\(stores,/,
   )
-  expect(live).toContain('pending.places.count == 1 ? candidates.first : nil')
   expect(live).toMatch(
-    /guard let pick = await tripRow.*else \{ return fallback \}/,
+    /guard let pick = await tripRow.*else \{ return candidates \}/,
+  )
+  expect(live).toMatch(
+    /guard let row = pending\.pick\(rows\) else \{ return candidates \}/,
   )
   expect(live).toMatch(
     /await session\.show[\s\S]*hereChanged\(true\)\s*return nil/,
