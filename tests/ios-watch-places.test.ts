@@ -5,6 +5,7 @@ import {
   recordPurchase,
   useApplePoi,
   useCatalog,
+  walletHome,
   watch,
 } from '../ios/engine/entry.ts'
 import {
@@ -92,7 +93,63 @@ test('golden: the nine-card wallet at Whole Foods and each kind of place', () =>
   expect(w.here?.detail.evidence?.url).toMatch(/^https:/)
 })
 
-test('Amex Gold dining shows a delivery reason and keeps the pick on iPhone', () => {
+test('the listing wallet shows the iPhone’s Freedom Flex picks for groceries and dining', () => {
+  const wallet = {
+    version: 1,
+    cards: [
+      {
+        id: 'amex-gold',
+        enrolled: ['uber-cash', 'dining', 'resy'],
+        skipped_credits: ['dunkin'],
+      },
+      {
+        id: 'chase-sapphire-preferred',
+        enrolled: ['chase-travel-hotels'],
+        skipped_credits: ['doordash-non-restaurant'],
+      },
+      {
+        id: 'chase-freedom-flex',
+        activated: ['q4-2026-grocery'],
+        skipped_credits: ['doordash-non-restaurant'],
+      },
+      { id: 'citi-double-cash' },
+    ],
+  }
+  const today = '2026-12-19'
+  const phone = walletHome({ wallet, today }).sheet?.rows
+  const { compact, routes } = watch({
+    wallet,
+    today,
+    now: Date.parse(`${today}T18:00:00Z`),
+  })
+  for (const [label, rate] of [
+    ['Groceries', '5%'],
+    ['Dining', '7%'],
+  ] as const) {
+    const cardId = 'chase-freedom-flex'
+    const earn = `${rate.replace('%', 'x')} Chase Ultimate Rewards`
+    expect(phone?.find((r) => r.label === label)).toMatchObject({
+      cardId,
+      rate,
+    })
+    expect(answer({ query: label, wallet, today }).pick?.reason).toContain(earn)
+    expect(compact.everyday.find((r) => r.label === label)).toMatchObject({
+      cardId,
+      name: 'Chase Freedom Flex',
+      rate: earn,
+      open: null,
+      reason: null,
+      tag: null,
+    })
+  }
+  expect(
+    routes.some((r) =>
+      ['category:grocery.supermarket', 'category:dining'].includes(r.rowId),
+    ),
+  ).toBe(false)
+})
+
+test('Amex Gold dining shows 4x on Everyday and More picks with delivery terms in the detail', () => {
   const w = watch({
     wallet: nine,
     today: '2026-12-19',
@@ -103,12 +160,17 @@ test('Amex Gold dining shows a delivery reason and keeps the pick on iPhone', ()
     w.compact.kinds.find((r) => r.id === 'kind:dining'),
     w.compact.kinds.find((r) => r.id === 'kind:dining.fast_food'),
   ]
-  for (const row of rows)
+  for (const row of rows) {
     expect(row).toMatchObject({
-      open: 'phone',
-      reason: 'Delivery terms: check on iPhone',
-      tag: 'Delivery terms',
+      cardId: 'amex-gold',
+      name: 'Amex Gold',
+      rate: '4x Amex Membership Rewards',
+      open: null,
+      reason: null,
+      tag: null,
     })
+    expect(row?.conditions.join(' ')).toMatch(/third-party delivery/i)
+  }
 })
 
 test('Amex Gold hotels keeps the Amex Travel booking condition', () => {
@@ -270,7 +332,7 @@ test("a credit-led pick cites the credit's own source, or opens on iPhone withou
   }
 })
 
-test("a store's own rule with terms of its own opens on iPhone, as at Lowe's", () => {
+test("a store's own rule keeps its terms in detail, as at Lowe's", () => {
   const w = watch({
     wallet: {
       cards: [
@@ -282,8 +344,14 @@ test("a store's own rule with terms of its own opens on iPhone, as at Lowe's", (
     now: NOW,
     store: at("Lowe's"),
   })
-  expect(w.here).toMatchObject({ pick: null, open: 'phone' })
-  expect(w.compact.here).toMatchObject({ cardId: null, open: 'phone' })
+  expect(w.here?.detail.conditions.join(' ')).toContain('special financing')
+  expect(w.compact.here).toMatchObject({
+    cardId: 'mylowes-rewards-credit-card',
+    rate: '5% cash back',
+    open: null,
+    reason: null,
+  })
+  expect(w.routes.some((r) => r.rowId === 'here')).toBe(false)
 })
 
 test('a welcome bonus that picks a card earning less opens on iPhone with why', () => {
@@ -320,7 +388,7 @@ test('a welcome bonus that picks a card earning less opens on iPhone with why', 
   expect(row('category:other')?.conditions).toContain('For its welcome bonus.')
 })
 
-test("a rule's note that may qualify the purchase opens on iPhone, as on the Netflix row", () => {
+test('the Netflix rule note stays in detail and the row shows the pick', () => {
   const w = watch({
     wallet: {
       cards: [{ id: 'wells-fargo-autograph' }, { id: 'citi-double-cash' }],
@@ -331,8 +399,9 @@ test("a rule's note that may qualify the purchase opens on iPhone, as on the Net
   expect(
     w.compact.everyday.find((r) => r.id === 'merchant:netflix'),
   ).toMatchObject({
-    cardId: null,
-    open: 'phone',
+    cardId: 'wells-fargo-autograph',
+    open: null,
+    reason: null,
   })
 })
 

@@ -123,6 +123,11 @@ line("spoken", [
     StackCard.spoken(face, place: gas, privately: true),
     StackCard.spoken(face, place: nil, privately: false),
 ])
+line("rates", [
+    "1x Chase Ultimate Rewards", "4x Hilton Honors points", "1.5x Capital One Miles",
+    "2x Disney Rewards Dollars",
+    "5% cash back", "1% · Gap only", "Nets about $12.50 after the IRS fee",
+].map(WatchWords.stackRate))
 
 let before = written.n
 let refreshed = try saved("nine")
@@ -217,6 +222,10 @@ test.skipIf(!swiftc)(
         'kind:grocery.supermarket=MKPOICategoryFoodMarket,kind:gas=MKPOICategoryGasStation,kind:drugstore=MKPOICategoryPharmacy'
       const abroad =
         'kind:gas=MKPOICategoryGasStation,kind:drugstore=MKPOICategoryPharmacy'
+      const gold = kinds.replace(
+        'kind:gas',
+        'kind:dining=MKPOICategoryRestaurant,kind:dining.fast_food|Coffee shop=MKPOICategoryCafe,kind:dining.bars=MKPOICategoryNightlife,kind:gas',
+      )
       const here = `here ${String(NOW)}-${String(HERE_ENDS)}`
       const [nineFace, refreshedFace] = lines.slice(-3, -1)
       expect([...lines.slice(0, -3), lines.at(-1)]).toEqual([
@@ -228,7 +237,7 @@ test.skipIf(!swiftc)(
         `nine|${here}|${kinds}`,
         // Abroad, U.S.-only picks aren't sent.
         `abroad|${abroad}|${abroad}`,
-        `choice|${kinds.replace('kind:gas', 'kind:dining.bars=MKPOICategoryNightlife,kind:gas')}|${kinds.replace('kind:gas', 'kind:dining.bars=MKPOICategoryNightlife,kind:gas')}`,
+        `choice|${gold}|${gold}`,
         // Out of date or in another zone, nothing.
         `times||${kinds}|0`,
         // While the Lock Screen shows a store, nothing; Here only for what's
@@ -239,10 +248,7 @@ test.skipIf(!swiftc)(
           `here ${String(NOW + 2 * 60 * 1000)}-${String(HERE_ENDS)}`,
           here,
           '',
-          kinds.replace(
-            'kind:gas',
-            'kind:dining.bars=MKPOICategoryNightlife,kind:gas',
-          ),
+          gold,
         ].join('|'),
         `no pick||${kinds}||${kinds}|unnamed`,
         'places|Whole Foods Market|none|Chase Sapphire Preferred|none|none|none',
@@ -250,11 +256,12 @@ test.skipIf(!swiftc)(
         `once|kind:grocery.supermarket=MKPOICategoryFoodMarket,kind:gas=MKPOICategoryGasStation,kind:drugstore=MKPOICategoryPharmacy`,
         [
           'spoken',
-          'Whole Foods Market, Amex Blue Cash Preferred, 6% cash back, 3 conditions',
+          'Whole Foods Market, Amex Blue Cash Preferred, 6% cash back',
           'Here',
           'Gas station',
           'earnrate, Check on iPhone',
         ].join('|'),
+        'rates|1x|4x points|1.5x miles|2x|5%|1% · Gap only|Nets about $12.50 after the IRS fee',
         // Asked again after every face write, changed or not.
         'written|3',
         // Woken when Here's time is up, the Lock Screen's store goes or the

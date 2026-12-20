@@ -21,13 +21,16 @@
     {
       "id": "category:dining",
       "label": "Dining",
-      "cardId": null,
-      "name": null,
-      "rate": null,
-      "conditions": [],
-      "open": "phone",
-      "reason": "Delivery terms: check on iPhone",
-      "tag": "Delivery terms"
+      "cardId": "amex-gold",
+      "name": "Amex Gold",
+      "rate": "4x Amex Membership Rewards",
+      "conditions": [
+        "Up to $50,000 of spending a calendar year.",
+        "Worldwide, fast food included. Not at restaurants inside hotels, casinos or event venues, at events or for event tickets, or at bars, nightclubs, breweries, bakeries, cafeterias, caterers, theater clubs or meeting venues. Third-party delivery counts only in the U.S."
+      ],
+      "open": null,
+      "reason": null,
+      "tag": null
     },
     {
       "id": "category:gas",
@@ -149,36 +152,45 @@
     {
       "id": "kind:dining",
       "label": "Restaurant",
-      "cardId": null,
-      "name": null,
-      "rate": null,
-      "conditions": [],
-      "open": "phone",
-      "reason": "Delivery terms: check on iPhone",
-      "tag": "Delivery terms",
+      "cardId": "amex-gold",
+      "name": "Amex Gold",
+      "rate": "4x Amex Membership Rewards",
+      "conditions": [
+        "Up to $50,000 of spending a calendar year.",
+        "Worldwide, fast food included. Not at restaurants inside hotels, casinos or event venues, at events or for event tickets, or at bars, nightclubs, breweries, bakeries, cafeterias, caterers, theater clubs or meeting venues. Third-party delivery counts only in the U.S."
+      ],
+      "open": null,
+      "reason": null,
+      "tag": null,
       "poi": ["MKPOICategoryRestaurant"]
     },
     {
       "id": "kind:dining.fast_food",
       "label": "Fast food",
-      "cardId": null,
-      "name": null,
-      "rate": null,
-      "conditions": [],
-      "open": "phone",
-      "reason": "Delivery terms: check on iPhone",
-      "tag": "Delivery terms"
+      "cardId": "amex-gold",
+      "name": "Amex Gold",
+      "rate": "4x Amex Membership Rewards",
+      "conditions": [
+        "Up to $50,000 of spending a calendar year.",
+        "Worldwide, fast food included. Not at restaurants inside hotels, casinos or event venues, at events or for event tickets, or at bars, nightclubs, breweries, bakeries, cafeterias, caterers, theater clubs or meeting venues. Third-party delivery counts only in the U.S."
+      ],
+      "open": null,
+      "reason": null,
+      "tag": null
     },
     {
       "id": "kind:dining.fast_food|Coffee shop",
       "label": "Coffee shop",
-      "cardId": null,
-      "name": null,
-      "rate": null,
-      "conditions": [],
-      "open": "phone",
-      "reason": "Delivery terms: check on iPhone",
-      "tag": "Delivery terms",
+      "cardId": "amex-gold",
+      "name": "Amex Gold",
+      "rate": "4x Amex Membership Rewards",
+      "conditions": [
+        "Up to $50,000 of spending a calendar year.",
+        "Worldwide, fast food included. Not at restaurants inside hotels, casinos or event venues, at events or for event tickets, or at bars, nightclubs, breweries, bakeries, cafeterias, caterers, theater clubs or meeting venues. Third-party delivery counts only in the U.S."
+      ],
+      "open": null,
+      "reason": null,
+      "tag": null,
       "poi": ["MKPOICategoryCafe"]
     },
     {

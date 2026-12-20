@@ -125,10 +125,7 @@ struct EverydayRectangle: View {
     }
 }
 
-// The Smart Stack card: a kind of place near one, or Here's store, with its
-// card beside its swatch and the rate with how many conditions come with it
-// (a tap opens them all). While private it says only "Here" or the kind,
-// never the store, card or rate. With no pick any more, the face's message.
+// While private the Smart Stack card says only "Here" or the kind of place.
 struct StackCard: View {
     let face: WatchFace
     let place: WatchFace.Place?
@@ -147,13 +144,10 @@ struct StackCard: View {
                         CardSwatch(color: place.color)
                         Text(place.name)
                     }
-                    HStack(spacing: 0) {
+                    ViewThatFits(in: .horizontal) {
                         Text(place.rate)
-                        if let marker = Self.marker(place) {
-                            Text(marker)
-                                .fixedSize()
-                                .layoutPriority(1)
-                        }
+                            .fixedSize(horizontal: true, vertical: false)
+                        Text(WatchWords.stackRate(place.rate))
                     }
                     .foregroundStyle(.secondary)
                 }
@@ -175,15 +169,10 @@ struct StackCard: View {
         .accessibilityLabel(Self.spoken(face, place: place, privately: privately))
     }
 
-    static func marker(_ place: WatchFace.Place) -> String? {
-        WatchWords.conditions(place.conditions.count).map { " · \($0)" }
-    }
-
     static func spoken(_ face: WatchFace, place: WatchFace.Place?, privately: Bool) -> String {
         guard let place else { return "earnrate, \(EverydayRectangle.message(face, chosen: true))" }
         if privately { return place.here ? "Here" : place.label }
-        let conditions = WatchWords.conditions(place.conditions.count).map { ", \($0)" } ?? ""
-        return "\(place.label), \(place.name), \(place.rate)\(conditions)"
+        return "\(place.label), \(place.name), \(place.rate)"
     }
 }
 

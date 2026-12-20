@@ -220,7 +220,7 @@ test('a Here token keeps earnrate’s name for the store, never the place’s na
   }
 })
 
-test('only rows the Watch shows a pick on get a route, for the card shown', () => {
+test('routes name the shown card and leave out picks with unapproved rule notes', () => {
   const w = watch({
     wallet: nine,
     today: TODAY,
@@ -230,7 +230,13 @@ test('only rows the Watch shows a pick on get a route, for the card shown', () =
   const picked = [...w.compact.everyday, ...w.compact.kinds, w.compact.here]
     .filter((r) => r !== null && r.cardId !== null)
     .map((r) => [r?.id, r?.cardId])
-  expect(w.routes.map((r) => [r.rowId, r.cardId])).toEqual(picked)
+  expect(picked).toContainEqual([
+    'merchant:netflix',
+    'amex-blue-cash-preferred',
+  ])
+  expect(w.routes.map((r) => [r.rowId, r.cardId])).toEqual(
+    picked.filter(([id]) => id !== 'merchant:netflix'),
+  )
   expect(w.routes.map((r) => r.rowId)).not.toContain('kind:dining')
   expect(JSON.stringify(w.compact)).not.toContain('ticket')
 })

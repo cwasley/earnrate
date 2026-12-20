@@ -43,7 +43,7 @@ struct AnswerView: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(redaction.contains(.privacy) ? row.spokenPrivately : row.spoken)
+            .accessibilityLabel(redaction.contains(.privacy) ? row.spokenPrivately : row.spokenDetail)
             if recording, let record = row.record {
                 Button("I used it") { use(record) }
                     .padding(.top, 8)

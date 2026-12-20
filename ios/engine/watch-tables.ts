@@ -36,7 +36,6 @@ import type { Card } from '../../src/schema/card.ts'
 import { bonusWidgetDays, type BonusWidgetRow } from './bonus-widget.ts'
 import {
   creditTerms,
-  DELIVERY_TERMS,
   pickBlocked,
   shortLine,
   type Blocked,
@@ -140,6 +139,7 @@ export function watchTables(
             rec: recommendation,
             winner,
             counter: false,
+            allowRuleNote: true,
             shown: { bonus: true, foreignFee: country === ABROAD },
           })
         : null
@@ -162,7 +162,7 @@ export function watchTables(
     ]
     const noPick = recommendation.noneSpendable ?? null
     const reason = blocked
-      ? (blocked.reason ?? shortLine(row.note) ?? blocked.fallback ?? null)
+      ? (blocked.reason ?? shortLine(row.note))
       : winner
         ? null
         : shortLine(noPick ?? conditions[0])
@@ -556,10 +556,10 @@ function placeRow(
     rec,
     winner,
     counter: true,
+    allowRuleNote: true,
     shown: { taxNet: true, bonus: true, foreignFee: country === ABROAD },
   })
-  if (blocked)
-    return open('phone', blocked.reason ?? blocked.fallback ?? null, blocked)
+  if (blocked) return open('phone', blocked.reason, blocked)
   const lead = rec.creditLead?.cardId === winner.cardId ? rec.creditLead : null
   const credit =
     lead && winner.credit?.id === lead.creditId && winner.credit.until !== null
@@ -638,7 +638,6 @@ export function watchTag(
   reason: string | null,
   blocked: Blocked | null,
 ): string | null {
-  if (reason === DELIVERY_TERMS) return 'Delivery terms'
   return reason !== null &&
     rec.activateFirst &&
     blocked?.first === rec.activateFirst.text &&

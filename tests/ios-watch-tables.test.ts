@@ -82,7 +82,7 @@ test('everyday rows that need a travel site or booking direct open on iPhone, th
   ).toBe('2x Capital One miles')
 })
 
-test("a store's own rule with terms of its own opens on iPhone, never as a requirement it doesn't have", () => {
+test("Costco's rule note stays in the detail alongside the in-store assumption", () => {
   const { everyday } = watchTables(
     catalog,
     { cards: [{ id: 'citi-costco-anywhere-visa' }] },
@@ -90,10 +90,11 @@ test("a store's own rule with terms of its own opens on iPhone, never as a requi
   )
   const costco = everyday.find((row) => row.id === 'merchant:costco')
   expect(costco).toMatchObject({
-    pick: null,
-    open: 'phone',
+    pick: { cardId: 'citi-costco-anywhere-visa', rate: '2% cash back' },
+    open: null,
     detail: { channel: 'in_store', ruleId: 'costco' },
   })
+  expect(costco?.detail.conditions).toContain('Assumes an in-store purchase.')
   expect(costco?.detail.conditions).not.toContain('Only in-store.')
 })
 
