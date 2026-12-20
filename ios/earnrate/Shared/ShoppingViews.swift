@@ -250,7 +250,7 @@ struct ShoppingSmallView: View {
 
     private var title: String {
         switch face {
-        case .waiting: ShoppingWords.waiting
+        case .waiting: "Watching"
         case .over: ShoppingWords.over
         case .pick, .expired, .hidden: ShoppingWords.cardForHere
         }
