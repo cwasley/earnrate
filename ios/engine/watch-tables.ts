@@ -165,7 +165,7 @@ export function watchTables(
     ]
     const noPick = recommendation.noneSpendable ?? null
     const reason = blocked
-      ? (blocked.reason ?? shortLine(row.note))
+      ? (blocked.reason ?? shortLine(row.note) ?? blocked.fallback ?? null)
       : winner
         ? null
         : shortLine(noPick ?? conditions[0])
@@ -563,7 +563,8 @@ function placeRow(
     counter: true,
     shown: { taxNet: true, bonus: true, foreignFee: country === ABROAD },
   })
-  if (blocked) return open('phone', blocked.reason, blocked)
+  if (blocked)
+    return open('phone', blocked.reason ?? blocked.fallback ?? null, blocked)
   const lead = rec.creditLead?.cardId === winner.cardId ? rec.creditLead : null
   const credit =
     lead && winner.credit?.id === lead.creditId && winner.credit.until !== null

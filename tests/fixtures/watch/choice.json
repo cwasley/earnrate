@@ -88,7 +88,7 @@
       "conditions": [],
       "rule": null,
       "open": "phone",
-      "reason": "Prepaid hotels only.",
+      "reason": "Only for prepaid hotels booked through Amex Travel.",
       "tag": null
     },
     {

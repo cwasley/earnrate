@@ -63,7 +63,7 @@ test('golden: the nine-card wallet at Whole Foods and each kind of place', () =>
     ['kind:dining', 'phone', activate, null],
     ['kind:dining.fast_food', 'phone', activate, null],
     ['kind:dining.fast_food|Coffee shop', 'phone', activate, null],
-    ['kind:dining.bars', 'phone', 'Terms apply', null],
+    ['kind:dining.bars', 'phone', null, null],
     [
       'kind:gas',
       'chase-sapphire-preferred',
@@ -109,6 +109,18 @@ test('Amex Gold dining shows a delivery reason and keeps the pick on iPhone', ()
       reason: 'Delivery terms: check on iPhone',
       tag: 'Delivery terms',
     })
+})
+
+test('Amex Gold hotels keeps the Amex Travel booking condition', () => {
+  const w = watch({
+    wallet: { cards: [{ id: 'amex-gold' }] },
+    today: TODAY,
+    now: NOW,
+  })
+  expect(w.compact.everyday.find((r) => r.label === 'Hotels')).toMatchObject({
+    open: 'phone',
+    reason: 'Only for prepaid hotels booked through Amex Travel.',
+  })
 })
 
 test("every kind and named store picks the phone answer's card or opens on iPhone", () => {
