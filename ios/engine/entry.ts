@@ -15313,6 +15313,11 @@ export function shoppingTable(request: {
       if (name === undefined) return null
       const resolved = resolvePlace(c, name, null)
       if (resolved.merchantId !== id) return null
+      if (
+        protectionFor(resolved.category) === 'car_rental' &&
+        arrivalAt(c, wallet, null, name, resolved, today).coverage
+      )
+        return null
       const { pick } = lockPickIn(c, wallet, today, {
         query: name,
         merchantId: id,

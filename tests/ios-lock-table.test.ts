@@ -3,7 +3,7 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { promisify } from 'node:util'
-import { afterAll, beforeAll, describe, expect, test } from 'vitest'
+import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest'
 import {
   arrival,
   lockPick,
@@ -16,6 +16,7 @@ import {
   useCatalog,
   usePlaceWords,
 } from '../ios/engine/entry.ts'
+import * as lock from '../ios/engine/lock-pick.ts'
 import { LOCK_LINE_MAX, shoppingTableFor } from '../ios/engine/lock-pick.ts'
 import {
   loadApplePoi,
@@ -232,6 +233,26 @@ test('a place Apple Maps names as part of a store gets no row, by either way it 
   expect(
     shoppingStore({ query: 'Whole Foods Market Pharmacy' }).merchantId,
   ).toBeNull()
+})
+
+test('primary rental coverage skips rate picks for watched and targeted counters', () => {
+  const wallet = {
+    cards: [{ id: 'chase-sapphire-preferred' }, { id: 'citi-double-cash' }],
+  }
+  const targets = nudgeTargets({ wallet, today: TODAY })
+  expect(targets.periods[0]?.stores.avis?.body).toContain(
+    'primary rental car coverage',
+  )
+  const picks = vi.spyOn(lock, 'lockPickFor')
+  try {
+    expect(table(wallet, [], { targets }).stores.avis).toBeUndefined()
+    expect(table(wallet, ['Avis']).places).toEqual([])
+    expect(
+      picks.mock.calls.some(([input]) => input.candidate.merchantId === 'avis'),
+    ).toBe(false)
+  } finally {
+    picks.mockRestore()
+  }
 })
 
 test('a rental counter gets a row when its nudge is about the rate, not coverage', () => {
