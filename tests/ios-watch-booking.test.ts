@@ -56,7 +56,7 @@ test('-EarnrateWatchReceiptChecks runs the inbox checks beside the partner check
 test('after a Lock Screen stop is decided, the Watch hears whether the live pick still shows', async () => {
   const nudges = await source('earnrate/StoreNudges.swift')
   expect(body(nudges, 'private func arrived(at batch:')).toMatch(
-    /if ShoppingSession\.shared\.running \{\s*await self\.live\(batch, epoch: begun\)\s*(\/\/[^\n]*\s*)?self\.hereChanged\(false\)/,
+    /if ShoppingSession\.shared\.running \{\s*let fallback = await self\.live\(batch, epoch: begun\)\s*(\/\/[^\n]*\s*)?self\.hereChanged\(false\)/,
   )
   expect(body(nudges, 'private func hereChanged(')).toMatch(
     /guard changed \|\| live != liveSent else \{ return \}/,
