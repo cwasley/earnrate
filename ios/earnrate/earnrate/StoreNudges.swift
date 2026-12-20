@@ -651,7 +651,6 @@ nonisolated struct NudgeWatchRows: Decodable {
             looked = nil
         }
         targets = next
-        if !AppModel.shared.hasCards { ShoppingSession.shared.end() }
         if next?.empty ?? true { dropNearby() }
         save()
     }

@@ -288,7 +288,7 @@ struct BillRequest: Equatable {
     private(set) var sheetCloses = 0
     @ObservationIgnored private var sheetsClosedAt: ContinuousClock.Instant?
 
-    private let wallet = WalletFile()
+    @ObservationIgnored private var wallet = WalletFile()
     // A kept Who pays? partner: this iPhone only, never in the wallet.
     let partner = PartnerStore(unlocked: { UIApplication.shared.isProtectedDataAvailable })
     // Easy mode's saved rules: this iPhone only, never in the wallet.
@@ -417,6 +417,8 @@ struct BillRequest: Equatable {
     }
 
     @ObservationIgnored private var retryAfterUnlock = false
+    @ObservationIgnored private var walletRefreshOwed = false
+    @ObservationIgnored private var walletRefreshGeneration = 0
 
     private init() {
         recents = UserDefaults.standard.stringArray(forKey: Self.recentsKey) ?? []
@@ -441,10 +443,14 @@ struct BillRequest: Equatable {
                     if model.partner.state == .locked, model.isReady { await model.loadPartner() }
                     if model.easy.state == .locked, model.isReady { model.loadEasy() }
                     if model.dayOne.locked, model.isReady { model.dayOne.load() }
-                    guard model.retryAfterUnlock, UIApplication.shared.isProtectedDataAvailable else { return }
-                    model.retryAfterUnlock = false
-                    model.phase = .loading
-                    await model.start()
+                    guard UIApplication.shared.isProtectedDataAvailable else { return }
+                    if model.retryAfterUnlock {
+                        model.retryAfterUnlock = false
+                        model.phase = .loading
+                        await model.start()
+                    } else if model.isReady {
+                        await model.retryWalletRefresh()
+                    }
                 }
             }
         }
@@ -494,6 +500,15 @@ struct BillRequest: Equatable {
             elsewhereDay = Day.text(.now)
             phase = .ready(engine)
             #if DEBUG
+            if UserDefaults.standard.bool(forKey: "EarnrateWalletReadChecks") {
+                do {
+                    try await checkWalletReads()
+                    print("WalletReadChecks passed")
+                } catch {
+                    preconditionFailure("WalletReadChecks failed: \(error)")
+                }
+                return
+            }
             if UserDefaults.standard.bool(forKey: "EarnratePartnerChecks") {
                 do {
                     try await PartnerStoreChecks.run(engine)
@@ -565,7 +580,12 @@ struct BillRequest: Equatable {
             home = try await request("home", Self.homeFields)
             if let home { StoreNudges.shared.useText(home.nudges) }
             dayOne.load()
-            try await refreshWallet()
+            do {
+                try await refreshWallet()
+            } catch {
+                if walletRefreshOwed { retryAfterUnlock = true }
+                throw error
+            }
             walletLoaded = true
             #if DEBUG
             // `-EarnratePartner capital-one-savor,capital-one-quicksilver`:
@@ -2354,6 +2374,15 @@ struct BillRequest: Equatable {
 
     private func sending() -> Sent { Sent(wallet: wallet.load(), spending: spending) }
 
+    private func readableWallet() throws -> Sent {
+        do {
+            return Sent(wallet: try wallet.read(), spending: spending)
+        } catch {
+            walletRefreshOwed = true
+            throw error
+        }
+    }
+
     // A slow answer, from the second engine, kept until the wallet or the
     // card data changes; asked twice at once, it's worked out once. A key
     // built from the wallet comes with the `sent` it was built from.
@@ -2397,8 +2426,8 @@ struct BillRequest: Equatable {
 
     // After a change to the wallet or the spending. Next card and Best
     // setups stay for a wallet that differs only in its credit answers.
-    private func forgetAnswers() {
-        unmarked = unmarkedKey()
+    private func forgetAnswers(_ sent: Sent? = nil) {
+        unmarked = unmarkedKey(sent)
         let kept = { (key: String) in
             Self.ownKey(key) && (key.hasPrefix("score") || key.contains("|\(self.unmarked)|"))
         }
@@ -2676,16 +2705,34 @@ struct BillRequest: Equatable {
 
     private func currentWalletHome() async throws -> WalletHome? {
         let at = spendingRevision
-        let sent = sending()
+        let sent = try readableWallet()
+        let home = try await walletHome(for: sent)
+        guard at == spendingRevision, sent.wallet == (try readableWallet().wallet) else { return nil }
+        return home
+    }
+
+    private func walletHome(for sent: Sent) async throws -> WalletHome {
         let data = try await raw("walletHome", ["trip": TripStore.shared.field, "adds": dayOne.fields], wallet: true, worker: false, sent: sent)
-        guard at == spendingRevision, sent.wallet == wallet.load() else { return nil }
         return try JSONDecoder().decode(WalletHome.self, from: data)
     }
 
+    private func retryWalletRefresh() async {
+        guard walletRefreshOwed else { return }
+        try? await refreshWallet()
+    }
+
     private func refreshWallet() async throws {
+        walletRefreshGeneration += 1
+        let generation = walletRefreshGeneration
+        let sent = try readableWallet()
+        walletRefreshOwed = false
+        let spendingAtRead = spendingRevision
         ShoppingSession.shared.invalidateTable()
         WatchHereTable.shared.invalidate()
-        let listed: WalletCards = try await request("walletCards", [:], wallet: true)
+        let data = try await raw("walletCards", [:], wallet: true, worker: false, sent: sent)
+        let listed = try JSONDecoder().decode(WalletCards.self, from: data)
+        let home = try await walletHome(for: sent)
+        guard generation == walletRefreshGeneration else { return }
         if !kindChosen && filters.kind != listed.kind {
             defaultingKind = true
             filters.kind = listed.kind
@@ -2693,20 +2740,73 @@ struct BillRequest: Equatable {
         }
         walletCards = listed.cards
         walletProblems = listed.problems
-        if let home = try await currentWalletHome() { walletHome = home }
-        CardChanges.remember(wallet: wallet.load())
+        if spendingAtRead == spendingRevision {
+            walletHome = home
+            walletHomeStale = false
+        }
+        CardChanges.remember(wallet: sent.wallet)
         revision += 1
-        forgetAnswers()
+        let current = Sent(wallet: sent.wallet, spending: spending)
+        forgetAnswers(current)
         if hasCards {
-            scoreStale = !scoreShown(scoreKey())
+            scoreStale = !scoreShown(scoreKey(current))
             scoreFailed = false
         } else {
+            ShoppingSession.shared.end()
             forgetScore()
         }
         updateElsewhere()
         warmUp()
         if easy.choice != nil { Task { await checkEasy() } }
     }
+
+    #if DEBUG
+    private func checkWalletReads() async throws {
+        let files = FileManager.default
+        let directory = files.temporaryDirectory.appending(path: UUID().uuidString)
+        let original = wallet
+        wallet = WalletFile(directory: directory)
+        defer {
+            elsewhere?.cancel()
+            warming?.cancel()
+            wallet = original
+            try? files.removeItem(at: directory)
+        }
+
+        let saved = Data(#"{"cards":[{"id":"apple-card"}]}"#.utf8)
+        try wallet.save(saved)
+        try await refreshWallet()
+        precondition(walletCards.map(\.id) == ["apple-card"] && walletHome.cards.map(\.id) == ["apple-card"])
+        let published = revision
+        let file = directory.appending(path: "wallet.json").path
+        try files.setAttributes([.posixPermissions: 0o000], ofItemAtPath: file)
+        do {
+            try await refreshWallet()
+            preconditionFailure("The unreadable wallet refreshed")
+        } catch SpendFailure.locked {}
+        do {
+            _ = try await currentWalletHome()
+            preconditionFailure("The unreadable wallet produced a home")
+        } catch SpendFailure.locked {}
+        do {
+            _ = try await rawReadableWallet("shoppingTable", [:], worker: true)
+            preconditionFailure("The unreadable wallet produced a shopping table")
+        } catch SpendFailure.locked {}
+        precondition(walletRefreshOwed && revision == published)
+        precondition(walletCards.map(\.id) == ["apple-card"] && walletHome.cards.map(\.id) == ["apple-card"])
+
+        try files.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file)
+        let recovered = try wallet.read()
+        precondition(recovered == saved)
+        await retryWalletRefresh()
+        precondition(!walletRefreshOwed && revision == published + 1)
+        precondition(walletCards.map(\.id) == ["apple-card"] && walletHome.cards.map(\.id) == ["apple-card"])
+
+        try wallet.clear()
+        try await refreshWallet()
+        precondition(walletCards.isEmpty && walletHome.cards.isEmpty && !walletRefreshOwed)
+    }
+    #endif
 
     // MARK: The wallet's copy in iCloud
 
@@ -2968,7 +3068,7 @@ struct BillRequest: Equatable {
     // The wallet read before any wait, and a throw when it can't be read:
     // a file locked meanwhile would otherwise go to the engine as empty.
     func rawReadableWallet(_ name: String, _ fields: [String: Any], worker onWorker: Bool) async throws -> Data {
-        let sent = Sent(wallet: try wallet.read(), spending: spending)
+        let sent = try readableWallet()
         return try await raw(name, fields, wallet: true, worker: onWorker, sent: sent)
     }
 
@@ -3457,7 +3557,7 @@ struct BillRequest: Equatable {
             do {
                 try await refreshWallet()
             } catch {
-                updateElsewhere()
+                if !walletRefreshOwed { updateElsewhere() }
             }
         }
     }
@@ -3507,16 +3607,16 @@ struct BillRequest: Equatable {
 
     private func workOutNudges() async {
         let nudges = StoreNudges.shared
-        guard nudges.on else { return }
+        guard nudges.on, let sent = try? readableWallet() else { return }
         let abroad = AbroadMode.shared.on
         // Rental counters' coverage differs by country: abroad, the engine
         // names a card's only for the country found.
         let country: Any = abroad ? orNull(AbroadMode.shared.country) : NSNull()
-        if let data = try? await raw("nudgeTargets", ["picked": PlaceKinds.shared.kinds, "abroad": abroad, "country": country], wallet: true, worker: true), !Task.isCancelled {
+        if let data = try? await raw("nudgeTargets", ["picked": PlaceKinds.shared.kinds, "abroad": abroad, "country": country], wallet: true, worker: true, sent: sent), !Task.isCancelled {
             nudges.useTargets(String(decoding: data, as: UTF8.self))
         }
         let places: [[String: Any]] = nudges.places.map { ["id": $0.id, "query": $0.query, "kind": orNull($0.kind)] }
-        guard let data = try? await raw("arrivals", ["places": places, "abroad": abroad, "country": country], wallet: true, worker: true),
+        guard let data = try? await raw("arrivals", ["places": places, "abroad": abroad, "country": country], wallet: true, worker: true, sent: sent),
               let found = try? JSONDecoder().decode(ArrivalPeriods.self, from: data),
               !Task.isCancelled
         else { return }
