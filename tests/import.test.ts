@@ -9,6 +9,7 @@ import { mapAmexCategory } from '../src/import/amex.ts'
 import { analyzeStatement, resolveLine } from '../src/import/analyze.ts'
 import { mapChaseCategory } from '../src/import/chase.ts'
 import { withCallerCategory } from '../src/merchants/resolve.ts'
+import { WalletSchema } from '../src/schema/wallet.ts'
 import { parseCsv } from '../src/import/csv.ts'
 import {
   cleanDescriptor,
@@ -307,6 +308,29 @@ test.each([
 })
 
 describe('analyzeStatement', () => {
+  test('only purchases outside REI count toward its welcome bonus', async () => {
+    const cardId = 'capital-one-rei-co-op-mastercard'
+    const wallet = WalletSchema.parse({
+      cards: [{ id: cardId, bonus: { opened: '2026-10-01' } }],
+    })
+    const { lines } = parseStatement(
+      [
+        HEADER,
+        row('10/02/2026', 'REI #123', '15.00', ''),
+        row('10/03/2026', 'SHELL', '1.25', ''),
+      ].join('\r\n'),
+    )
+    const result = analyzeStatement(
+      await loadCatalog(),
+      wallet,
+      lines.map((line) => ({ cardId, line })),
+      TODAY,
+    )
+    expect(result.bonuses).toEqual([
+      expect.objectContaining({ cardId, after: 1.25, met: '2026-10' }),
+    ])
+  })
+
   async function analyze() {
     const { wallet } = await setup()
     return analyzeStatement(

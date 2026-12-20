@@ -3,7 +3,13 @@
 import type { Card } from '../schema/card.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import type { Wallet, WalletCard } from '../schema/wallet.ts'
-import { behindPace, bonusStatus, onPace, type BonusStatus } from './bonus.ts'
+import {
+  behindPace,
+  bonusStatus,
+  firstPurchaseBonus,
+  onPace,
+  type BonusStatus,
+} from './bonus.ts'
 import type { CreditChoice, CreditState, NightState } from './credits.ts'
 import { activationGroup } from './evaluate.ts'
 import { effectiveMemberships, pickRate } from './memberships.ts'
@@ -116,6 +122,8 @@ export function bonusLine(
   if (!status) return null
   if (status.state === 'met') return 'Welcome bonus: met'
   if (status.state === 'expired') return 'Welcome bonus: deadline passed'
+  if (firstPurchaseBonus(status))
+    return 'Welcome bonus: qualifying purchase pending'
   if (status.spend === null) return 'Welcome bonus: tracking'
   const days =
     status.daysLeft === null ? '' : ` · ${String(status.daysLeft)} days left`

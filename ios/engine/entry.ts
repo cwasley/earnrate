@@ -179,7 +179,7 @@ import {
   walletCreditsAt,
   type CreditChoice,
 } from '../../src/engine/credits.ts'
-import { bonusStatus } from '../../src/engine/bonus.ts'
+import { bonusStatus, firstPurchaseBonus } from '../../src/engine/bonus.ts'
 import {
   activationGroup,
   categoryMatches,
@@ -190,6 +190,7 @@ import {
   exploreCards,
   type CardFilters,
   membersOnlyLines,
+  shownCategoryNote,
   topOf,
   type ExploreEntry,
   type Exploration,
@@ -2348,6 +2349,7 @@ function preparedAnswer(
   ]
   const leftOut = leftOutLines(r.excluded)
   const shown = request.all === true ? r : topOf(r, TOP)
+  const categoryNote = shownCategoryNote(c, r, shown.ranked)
   const first = r.ranked[0]
   const creditSaid = siteCreditSaid(c, first, today, purchase.country)
   const notes = r.notes ?? []
@@ -2401,8 +2403,8 @@ function preparedAnswer(
       ...leftOut,
       ...(first !== undefined && r.taxNet
         ? [r.taxNet.note]
-        : r.categoryNote
-          ? [r.categoryNote]
+        : categoryNote
+          ? [categoryNote]
           : []),
       ...tapInstead(r.merchant, r.warnings),
       ...notes.filter(
@@ -5164,7 +5166,9 @@ export function cardSettings(request: {
               const status = bonusStatus(c, wallet, h, today)
               if (status?.state === 'met' && status.spend !== null)
                 return {
-                  text: `You've spent the ${money(status.spend)} this bonus needs.`,
+                  text: firstPurchaseBonus(status)
+                    ? 'Qualifying purchase recorded.'
+                    : `You've spent the ${money(status.spend)} this bonus needs.`,
                   behind: false,
                 }
               const pace = paceOf(c, wallet, card.id, today)

@@ -913,23 +913,12 @@ function perksProblems(
       problems.push(`${where}: cash back is spendable anywhere`)
       continue
     }
-    if (
-      b.evidence.some((e) => e.card_pending !== true) &&
-      !catalog.currencies.some((c) => c.id === b.currency)
-    )
+    if (!catalog.currencies.some((c) => c.id === b.currency))
       problems.push(`${where}: '${b.currency}' is not a currency`)
     for (const m of b.at)
       if (!merchantIds.has(m))
         problems.push(`${where}: '${m}' is not a merchant`)
-    for (const e of b.evidence) {
-      const inCatalog = catalog.cards.some((c) => c.id === e.card)
-      if (e.card_pending !== true || inCatalog) evidence(where, e.card, [e])
-      else problems.push(...quoteLengthProblems(where, [e]))
-      if (e.card_pending === true && inCatalog)
-        problems.push(
-          `${where}: ${e.card} is in the catalog: drop card_pending`,
-        )
-    }
+    for (const e of b.evidence) evidence(where, e.card, [e])
     for (const card of catalog.cards)
       if (
         card.currency === b.currency &&

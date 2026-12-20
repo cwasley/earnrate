@@ -3,10 +3,10 @@ import { parse } from 'yaml'
 import { catalogProblems, walletProblems } from '../src/data/integrity.ts'
 import { loadCatalog } from '../src/data/load.ts'
 import { plainRuleNote } from '../src/engine/plain-notes.ts'
+import { categoryNote } from '../src/engine/text.ts'
 import { CardSchema } from '../src/schema/card.ts'
 import type { Catalog } from '../src/schema/catalog.ts'
 import { noteHash } from '../src/schema/checks.ts'
-import type { BrandOnly } from '../src/schema/perks.ts'
 import { CategoriesFileSchema } from '../src/schema/category.ts'
 import { CurrenciesFileSchema } from '../src/schema/currency.ts'
 import { MerchantsFileSchema } from '../src/schema/merchant.ts'
@@ -78,6 +78,19 @@ function catalog(cardYaml = cashPlusYaml): Catalog {
 }
 
 const wallet = (yaml: string) => WalletSchema.parse(parse(yaml))
+
+test('category notes that name an issuer are scoped to its ranked cards', async () => {
+  const loaded = await loadCatalog()
+  for (const { id, note, unranked } of loaded.categories) {
+    if (note === undefined || unranked) continue
+    for (const { id: issuer, name } of loaded.issuers) {
+      const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+      if (!new RegExp(`\\b${escaped}\\b`).test(note)) continue
+      expect(categoryNote(loaded, id, []), id).toBeNull()
+      expect(categoryNote(loaded, id, [{ issuer }]), id).toBe(note)
+    }
+  }
+})
 
 describe('catalogProblems', () => {
   test('a consistent catalog has no problems', () => {
@@ -855,47 +868,6 @@ test('brand-only rewards name a real currency and stores, and every card earning
     'perks brand_only kohls-rewards: no quote from capital-one-kohls-card, which earns it',
     'perks brand_only cash: cash back is spendable anywhere',
   ])
-})
-
-test('brand-only rewards may name a card not in the catalog yet, quoted from its own page, until the card lands', async () => {
-  const real = await loadCatalog()
-  const perks = real.perks ?? { checkout: [], perks: [], activate: [] }
-  const [rei] = perks.brand_only ?? []
-  if (!rei) throw new Error('brand_only')
-  const problems = (...brandOnly: BrandOnly[]) =>
-    catalogProblems({
-      ...real,
-      perks: { ...perks, brand_only: brandOnly },
-    }).filter((p) => p.startsWith('perks brand_only'))
-  const url = 'https://example.com/terms'
-  const later = (quote: string, card_pending?: true) => ({
-    currency: 'later-points',
-    at: ['carnival'],
-    evidence: [{ card: 'later-card', url, quote, card_pending }],
-  })
-  expect(problems(later('points have no cash value', true))).toEqual([])
-  expect(problems(later('no cash', true))).toEqual([
-    'perks brand_only later-points: quote should be 3-20 words, not 2',
-  ])
-  expect(problems(later('points have no cash value'))).toEqual([
-    "perks brand_only later-points: 'later-points' is not a currency",
-    "perks brand_only later-points: card 'later-card' is not in the catalog",
-  ])
-  const reiCard = rei.evidence[0]?.card ?? ''
-  const landed = problems({
-    ...rei,
-    evidence: rei.evidence.map((e) => ({
-      ...e,
-      url,
-      card_pending: true as const,
-    })),
-  })
-  expect(landed).toContain(
-    `perks brand_only rei-rewards: ${url} isn't in ${reiCard}'s source_urls`,
-  )
-  expect(landed).toContain(
-    `perks brand_only rei-rewards: ${reiCard} is in the catalog: drop card_pending`,
-  )
 })
 
 test("a rental coverage's U.S.-only terms and the countries it leaves out are backed by its quotes", async () => {

@@ -3664,6 +3664,59 @@ describe('#41 online stores', () => {
   const two = WalletSchema.parse({
     cards: [{ id: 'amex-blue-cash-everyday' }, { id: 'citi-double-cash' }],
   })
+  const onlineSpend = (spent: number) =>
+    WalletSchema.parse({
+      cards: [
+        {
+          id: 'amex-blue-cash-everyday',
+          cap_usage: {
+            'us-online-retail': { period: TODAY.slice(0, 4), spent },
+          },
+        },
+      ],
+    })
+
+  goldenTest.each([
+    ['Target', 'target.com', 0, '3%'],
+    ['Target', 'target.com', 5950, '2%'],
+    ['Walmart', 'walmart.com', 0, '3%'],
+  ])(
+    '%s names a better rate on %s after $%d of online spend',
+    (store, domain, spent, rate) => {
+      const rec = recommend(
+        catalog,
+        onlineSpend(spent),
+        purchase(store, { amount: 100 }),
+      )
+      expect(rec.ranked[0]?.rate).toBe(1)
+      expect(rec.ranked[0]?.reasoning[0]).toBe(
+        `1% cash back. 3% at supermarkets doesn't count ${store}; ${domain} earns ${rate}.`,
+      )
+    },
+  )
+
+  goldenTest('Target omits the online rate when it cannot earn more', () => {
+    for (const rec of [
+      recommend(catalog, onlineSpend(6000), purchase('Target')),
+      recommend(catalog, two, purchase('Target', { country: 'CA' })),
+    ]) {
+      expect(entry(rec, 'amex-blue-cash-everyday').reasoning[0]).not.toContain(
+        'target.com',
+      )
+    }
+  })
+
+  goldenTest(
+    'Target omits the online rate for an explicit in-store purchase',
+    () => {
+      const rec = recommend(
+        catalog,
+        onlineSpend(0),
+        purchase('Target', { channel: 'in_store' }),
+      )
+      expect(rec.ranked[0]?.reasoning[0]).not.toContain('target.com')
+    },
+  )
 
   goldenTest(
     '#41a Amazon with no channel is an online purchase: Blue Cash Everyday 3%, capped',
@@ -5111,7 +5164,7 @@ describe('#47 a store that may count as another category', () => {
       wallet(['amex-blue-cash-preferred', 'chase-sapphire-preferred']),
       on('Kroger gas'),
     )
-    expectSome(rec.warnings, /^Kroger gas may count as a supermarket instead: /)
+    expectSome(rec.warnings, /^Kroger Gas may count as a supermarket instead: /)
     expectSome(
       rec.warnings,
       /^If it counts as a supermarket, Amex Blue Cash Preferred wins \(6%\)\.$/,

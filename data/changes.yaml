@@ -53,6 +53,32 @@
       field: rules
       summary: The Lock Screen holds picks whose rule notes qualify earnings by how you pay, including mobile wallets and financing.
 
+- version: '2026.12.20.1'
+  date: 2026-12-20
+  changes:
+    - cause: addition
+      cards: [bank-of-america-royal-one, barclays-carnival-rewards-mastercard]
+      summary: "Two more cruise line cards are new, each from its bank's own pages: Bank of America's Royal ONE Visa Signature (Royal Caribbean, Celebrity and Silversea) and Barclays' Carnival Rewards Mastercard. Answers at those lines, for their fares and onboard charges, can now name each line's card, and the weekly source check reads their pages."
+    - cause: addition
+      currencies: [royal-one-points, carnival-rewards-points]
+      summary: Two rewards currencies are new, each counted at 1 cent a point. Royal ONE points at the value Bank of America states for onboard credit or cruise discounts; Carnival Rewards points as a default, since Carnival publishes no fixed value. Both redeem only with their own cruise lines, so they count only on purchases there.
+
+- version: '2026.12.19.4'
+  date: 2026-12-19
+  changes:
+    - cause: addition
+      categories: [travel.cruise]
+      summary: Added Port Canaveral, Miami, Galveston, Seattle, Sydney and Tórshavn to port search and Port by port, with U.S. dollars, Australian dollars and kroner where applicable.
+      source: https://www.portoftorshavn.com/cruise-ships
+
+- version: '2026.12.19.3'
+  date: 2026-12-19
+  changes:
+    - cause: correction
+      card: capital-one-rei-co-op-mastercard
+      summary: REI Co-op Mastercard welcome bonus tracking now counts the first purchase outside REI within 60 days of opening.
+      source: https://www.capitalone.com/credit-cards/rei/
+
 - version: '2026.12.19.2'
   date: 2026-12-19
   changes:

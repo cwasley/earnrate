@@ -5,6 +5,8 @@ import { describe, expect, test } from 'vitest'
 import { loadCatalog } from '../src/data/load.ts'
 import { writeProgress } from '../src/data/wallet-edit.ts'
 import { addMonths, bonusStatus } from '../src/engine/bonus.ts'
+import { purchaseUndo, undoPurchase } from '../src/engine/purchase-undo.ts'
+import { bookPurchase } from '../src/engine/record.ts'
 import { answerWording, recommend } from '../src/engine/recommend.ts'
 import { CardSchema } from '../src/schema/card.ts'
 import type { Catalog } from '../src/schema/catalog.ts'
@@ -66,6 +68,40 @@ test.each([
 })
 
 describe('bonusStatus', () => {
+  test('REI progress needs a purchase outside REI within 60 days', () => {
+    const id = 'capital-one-rei-co-op-mastercard'
+    const w = WalletSchema.parse({
+      cards: [{ id, bonus: { opened: '2026-10-01' } }],
+    })
+    const record = (merchant: string, date: string) =>
+      bookPurchase(catalog, w, {
+        cardId: id,
+        merchant,
+        amount: 0.01,
+        date,
+        channel: null,
+      })
+    expect(status(w, id)?.state).toBe('open')
+    for (const merchant of ['REI', 'rei.com', 'REI #123']) {
+      const booked = record(merchant, '2026-11-30')
+      expect(booked.bonus).toBeNull()
+      expect(booked.wallet).toEqual(w)
+    }
+    expect(record('Shell', '2026-09-30').bonus).toBeNull()
+    expect(record('Shell', '2026-12-01').bonus).toBeNull()
+    const booked = record('Shell', '2026-11-30')
+    expect(booked.bonus).toMatchObject({ after: 0.01, met: '2026-11' })
+    expect(status(booked.wallet, id, '2026-11-30')?.state).toBe('met')
+    const undone = undoPurchase(
+      catalog,
+      booked.wallet,
+      purchaseUndo(id, booked, null),
+    )
+    expect(undone.cards[0]?.bonus).toEqual(w.cards[0]?.bonus)
+    expect(status(undone, id, '2026-11-30')?.state).toBe('open')
+    expect(status(w, id, '2026-12-01')?.state).toBe('expired')
+  })
+
   test('fills the terms in from the published offer', () => {
     expect(status(wallet({ opened: '2026-10-01', spent: 1000 }))).toEqual({
       cardId: 'test-offer',

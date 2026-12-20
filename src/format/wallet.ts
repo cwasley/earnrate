@@ -1,3 +1,4 @@
+import { firstPurchaseBonus } from '../engine/bonus.ts'
 import type { ChecklistItem } from '../engine/checklist.ts'
 import type {
   BonusBooking,
@@ -156,9 +157,11 @@ export function formatWalletSummary(
       const saved = wallet?.cards.find((held) => held.id === c.cardId)?.bonus
       const reward = saved ? ` ${savedReward(saved, c.currencyName)}.` : ''
       const progress =
-        b.state === 'open' && b.spend !== null && b.deadline !== null
-          ? `${money(b.spent)} of ${money(b.spend)} spent, due ${shortDate(b.deadline)}`
-          : b.state
+        b.state !== 'open' || b.deadline === null || b.spend === null
+          ? b.state
+          : firstPurchaseBonus(b)
+            ? `qualifying purchase due ${shortDate(b.deadline)}`
+            : `${money(b.spent)} of ${money(b.spend)} spent, due ${shortDate(b.deadline)}`
       lines.push(`  Welcome bonus: ${progress}.${reward}`)
     }
     const ids = idsLine([
@@ -238,7 +241,9 @@ export function formatBooking(
       `Recorded ${money(amount)} on ${name} toward ${capNamed('its', capLabel ?? cap.capKey)}: ${money(Math.min(cap.before, cap.capAmount))} → ${money(Math.min(cap.after, cap.capAmount))} of ${money(cap.capAmount)} ${periodPhrase(cap.periodKind, cap.period)}, ${money(left)} left${cap.after > cap.capAmount ? `; the ${money(cap.after - Math.max(cap.before, cap.capAmount))} past the cap earns ${afterCap ?? "the card's rate after it"}` : ''}.`,
     )
   }
-  if (bonus) {
+  if (bonus?.spend === 0) {
+    messages.push(`Welcome bonus on ${name}: qualifying purchase recorded.`)
+  } else if (bonus) {
     const left = Math.max(0, bonus.spend - bonus.after)
     messages.push(
       left === 0

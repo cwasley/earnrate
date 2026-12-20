@@ -2,7 +2,11 @@
 // the engine: each tracked bonus as it will stand on each of the next 31
 // mornings if nothing more is recorded, as the reminders say a pace.
 // Node-free, like the rest of the iPhone engine.
-import { bonusStatus, type BonusStatus } from '../../src/engine/bonus.ts'
+import {
+  bonusStatus,
+  firstPurchaseBonus,
+  type BonusStatus,
+} from '../../src/engine/bonus.ts'
 import { bonusPace } from '../../src/engine/held-text.ts'
 import { addDays } from '../../src/engine/periods.ts'
 import { capitalize, shortMonth, wholeDollars } from '../../src/engine/text.ts'
@@ -65,12 +69,20 @@ function row<Art>(
 ): BonusWidgetRow<Art> {
   const pace = bonusPace(status, day)
   const done = status.state === 'met'
-  const figure = done ? 'Spend met' : wholeDollars(status.spent)
-  const of = done
-    ? null
-    : status.spend === null
-      ? 'spent'
-      : `of ${wholeDollars(status.spend)}`
+  const firstPurchase = firstPurchaseBonus(status)
+  const figure = firstPurchase
+    ? done
+      ? 'Purchase recorded'
+      : 'Purchase pending'
+    : done
+      ? 'Spend met'
+      : wholeDollars(status.spent)
+  const of =
+    done || firstPurchase
+      ? null
+      : status.spend === null
+        ? 'spent'
+        : `of ${wholeDollars(status.spend)}`
   return {
     cardId: status.cardId,
     ...look,

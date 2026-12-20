@@ -19,6 +19,7 @@ import {
   stateOfficeTitle,
 } from '../merchants/resolve.ts'
 import { HALF_CENT } from './compare.ts'
+import { isUsTerritory } from './countries.ts'
 import { singleMcc } from './evaluate.ts'
 import { currentPeriodEnd, daysBetween, periodKey } from './periods.ts'
 import type {
@@ -629,11 +630,27 @@ export function categoryReadsOn(catalog: Catalog, id: string): boolean {
   return dot !== -1 && categoryReadsOn(catalog, id.slice(0, dot))
 }
 
-export function categoryNote(catalog: Catalog, id: string): string | null {
+const CATEGORY_NOTE_ISSUERS: Partial<Record<string, string>> = {
+  'travel.cruise': 'chase',
+  cruise_onboard: 'chase',
+}
+
+export function categoryNote(
+  catalog: Catalog,
+  id: string,
+  ranked?: readonly { issuer: string }[],
+): string | null {
   const note = catalog.categories.find((c) => c.id === id)?.note
-  if (note !== undefined) return note
+  if (note !== undefined) {
+    const issuer = CATEGORY_NOTE_ISSUERS[id]
+    return issuer !== undefined &&
+      ranked !== undefined &&
+      !ranked.some((card) => card.issuer === issuer)
+      ? null
+      : note
+  }
   const dot = id.lastIndexOf('.')
-  return dot === -1 ? null : categoryNote(catalog, id.slice(0, dot))
+  return dot === -1 ? null : categoryNote(catalog, id.slice(0, dot), ranked)
 }
 
 // Kinds of bill whose billers commonly add a fee for paying by card:
@@ -894,6 +911,13 @@ export function placeAssumption(
 // The reason an online store's purchases count as online ones, for answers
 // and the store's page: "since Chewy sells online".
 export const sellsOnline = (name: string) => `since ${name} sells online`
+
+export const onlineAlternativeText = (
+  excludedRate: string,
+  merchant: string,
+  online: { rate: string; domain: string },
+) =>
+  `${excludedRate} doesn't count ${merchant}; ${online.domain} earns ${online.rate}.`
 
 // "Assumes Vons counts as a supermarket; for Amex Gold, American Express
 // names it as one." `namedBy` is the issuers whose own lists name the store
@@ -1171,6 +1195,12 @@ export const NETWORK_NAMES: Record<string, string> = {
 
 export const TERRITORY_FEES =
   'In U.S. territories, foreign fees are counted in case a bank charges them.'
+
+export const FOREIGN_ASSUMPTION =
+  'Treats this as a purchase outside the U.S.: each card is ranked after its foreign transaction fee.'
+
+export const foreignFeeAssumption = (country: string): string =>
+  isUsTerritory(country) ? TERRITORY_FEES : FOREIGN_ASSUMPTION
 
 // The fee as a fee, never beside a card's name where it reads as a rate:
 // "Citi Double Cash charges a 3% foreign transaction fee here"; with

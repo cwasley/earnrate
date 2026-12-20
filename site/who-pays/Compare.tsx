@@ -2,7 +2,10 @@ import { useState } from 'preact/hooks'
 import { catalog } from 'virtual:catalog'
 import { shortDate, rankedFigure, rowDollars } from '../../src/engine/text.ts'
 import type { whoPaysAnswer } from '../../src/engine/who-pays-bill.ts'
-import { membersOnlyLines } from '../../src/engine/explore.ts'
+import {
+  membersOnlyLines,
+  shownCategoryNote,
+} from '../../src/engine/explore.ts'
 import { cards, requirementLines, feeLabel } from '../app/format.ts'
 import { answerReason } from '../app/answer-page.ts'
 
@@ -26,6 +29,8 @@ function Every({
 }) {
   const [expanded, setExpanded] = useState(false)
   const [count, setCount] = useState(3)
+  const shown = every.ranked.slice(0, count)
+  const categoryNote = shownCategoryNote(catalog, every, shown)
   return (
     <details
       class="panel every"
@@ -35,20 +40,17 @@ function Every({
       {expanded && (
         <>
           <Lines
-            lines={[
-              ...(every.categoryNote ? [every.categoryNote] : []),
-              ...every.warnings,
-            ]}
+            lines={[...(categoryNote ? [categoryNote] : []), ...every.warnings]}
           />
           {every.credits.map((credit) => (
             <p key={credit.cardId + credit.creditId}>
               <strong>{credit.cardName}</strong> · {credit.text}
             </p>
           ))}
-          {!every.ranked.length && !every.categoryNote && (
+          {!every.ranked.length && !categoryNote && (
             <p>No eligible card for this purchase.</p>
           )}
-          {every.ranked.slice(0, count).map((entry, index) => {
+          {shown.map((entry, index) => {
             const card = cards.get(entry.cardId)
             const end = card?.rules.find(
               (r) => r.id === entry.matchedRule,

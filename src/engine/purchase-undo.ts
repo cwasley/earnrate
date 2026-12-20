@@ -104,7 +104,7 @@ export function undoPurchase(
       const unmet =
         goal === undefined
           ? undo.bonus.met !== null && met === undo.bonus.met
-          : spent < goal
+          : spent < goal || (goal === 0 && spent === 0)
       next = {
         ...next,
         bonus: {

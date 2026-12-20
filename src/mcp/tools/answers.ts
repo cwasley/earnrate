@@ -8,7 +8,12 @@ import {
   type CardDetails,
 } from '../../engine/card-details.ts'
 import { catalogCheatSheet, cheatSheet } from '../../engine/cheat-sheet.ts'
-import { exploreCards, narrowsCards, topOf } from '../../engine/explore.ts'
+import {
+  exploreCards,
+  narrowsCards,
+  shownCategoryNote,
+  topOf,
+} from '../../engine/explore.ts'
 import { effectiveMemberships, placedAmong } from '../../engine/memberships.ts'
 import { compareOffers, offerOrder } from '../../engine/offers.ts'
 import { withValuationProfile } from '../../engine/profiles.ts'
@@ -265,7 +270,11 @@ export function registerAnswerTools(
           },
           resolved.merchant,
         )
-        const allCards = topOf(explored, TOP)
+        const top = topOf(explored, TOP)
+        const allCards = {
+          ...top,
+          categoryNote: shownCategoryNote(catalog, top, top.ranked),
+        }
         const empty = recommend(
           catalog,
           EMPTY_WALLET,
@@ -607,6 +616,7 @@ export function registerAnswerTools(
       const top = topOf(result, TOP)
       const trimmed = {
         ...top,
+        categoryNote: shownCategoryNote(catalog, top, top.ranked),
         notes: [
           ...(top.notes ?? []),
           everyCardNote(
