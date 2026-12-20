@@ -58,7 +58,12 @@ import {
   shortDate,
 } from './text.ts'
 import { travelSiteOf } from './travel-sites.ts'
-import type { Confidence, RankedCard, TravelSiteBooking } from './types.ts'
+import type {
+  Confidence,
+  MerchantResolution,
+  RankedCard,
+  TravelSiteBooking,
+} from './types.ts'
 
 type Network = Card['network']
 
@@ -343,13 +348,14 @@ export function tripCard(
 export function heldRanking(
   catalog: Catalog,
   wallet: Wallet,
-  category: string,
+  place: string | MerchantResolution,
   country: string,
   date: string,
   today: string,
   travelSites = false,
 ): Ranking {
-  const merchant = categoryResolution(catalog, category, null)
+  const merchant =
+    typeof place === 'string' ? categoryResolution(catalog, place, null) : place
   const rec = recommend(
     catalog,
     wallet,
@@ -369,16 +375,26 @@ export function heldRanking(
 // Every personal card for one kind of purchase, narrowed by `filters`.
 export function everyRanking(
   catalog: Catalog,
-  category: string,
+  place: string | MerchantResolution,
   country: string,
   date: string,
   filters: CardFilters,
   travelSites = false,
 ): Ranking {
+  const merchant =
+    typeof place === 'string' ? categoryResolution(catalog, place, null) : place
   const e = exploreCards(
     catalog,
-    { merchant: null, category, amount: null, channel: null, date, country },
+    {
+      merchant: merchant.input,
+      category: merchant.category,
+      amount: null,
+      channel: null,
+      date,
+      country,
+    },
     { filters, memberships: [], valuations: {}, travelSites },
+    merchant,
   )
   return {
     ranked: e.ranked,

@@ -7,6 +7,7 @@
 // bundle.
 import {
   categoryResolution,
+  resolveMerchant,
   resolveMerchantById,
 } from '../merchants/resolve.ts'
 import type { Catalog } from '../schema/catalog.ts'
@@ -24,6 +25,7 @@ import { ALL_PERSONAL_CARDS, exploreCards } from './explore.ts'
 import { PORT_TEXT, portCurrency, type PortCurrency } from './ports.ts'
 import { ABROAD, recommend } from './recommend.ts'
 import { capitalize, TERRITORY_FEES } from './text.ts'
+import type { MerchantResolution } from './types.ts'
 import {
   abroadPicks,
   everyRanking,
@@ -189,16 +191,16 @@ export function cruisePlan(
   })
 
   const rank = (
-    category: string,
+    place: string | MerchantResolution,
     country: string,
     noForeignFee = true,
   ): Ranking =>
     wallet === null
-      ? everyRanking(catalog, category, country, date, {
+      ? everyRanking(catalog, place, country, date, {
           ...NO_FEE,
           noForeignFee,
         })
-      : heldRanking(catalog, wallet, category, country, date, today)
+      : heldRanking(catalog, wallet, place, country, date, today)
   const top = (ranking: Ranking): TripCard | null => {
     const [first] = ranking.ranked
     return first ? tripCard(catalog, name, first, ranking, date) : null
@@ -274,7 +276,15 @@ export function cruisePlan(
       ? booked
       : null
 
-  const onboard = top(rank(ONBOARD, ABROAD))
+  const onboardMerchant = line
+    ? resolveMerchant(catalog, `${line.name} onboard`, null)
+    : null
+  const onboard = top(
+    rank(
+      onboardMerchant?.category === ONBOARD ? onboardMerchant : ONBOARD,
+      ABROAD,
+    ),
+  )
 
   const groups: (CruisePortGroup & { key: string })[] = []
   let home: TripPlan | null = null
