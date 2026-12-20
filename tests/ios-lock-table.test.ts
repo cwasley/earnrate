@@ -357,6 +357,12 @@ test('restaurant discovery is limited to shopping and prepares the everyday card
   expect(t.stores['chick-fil-a']?.keys.cardId).toBe('citi-double-cash')
 })
 
+test('a restaurant is prepared before the wallet locks whichever card wins there', () => {
+  const targets = nudgeTargets({ wallet: GOLD, today: TODAY })
+  const t = table(GOLD, [], { targets })
+  expect(t.stores['chick-fil-a']?.keys.cardId).toBe('amex-gold')
+})
+
 describe('lookups', () => {
   const targets = nudgeTargets({ wallet: GOLD, today: TODAY })
   const t = table(GOLD, [], { targets })

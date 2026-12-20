@@ -15317,7 +15317,6 @@ export function shoppingTable(request: {
       added(merchant.in_store?.category ?? merchant.category),
     )
     .map((merchant) => merchant.id)
-  const usual = hourIds.length === 0 ? null : everydayCard(c, wallet, today)
   return shoppingTableFor({
     day: today,
     places: request.places,
@@ -15340,11 +15339,7 @@ export function shoppingTable(request: {
         query: name,
         merchantId: id,
       })
-      if (
-        pick === null ||
-        (hourOnly && (pick.cardId !== usual || pick.keys.creditId !== null))
-      )
-        return null
+      if (pick === null) return null
       const { cardId } = pick.keys
       const { keys, store, line, limit } = pick
       return { store, name: pick.name, art: artOf(cardId), line, limit, keys }
