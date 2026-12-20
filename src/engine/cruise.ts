@@ -412,8 +412,9 @@ function cruiseAccount(
 }
 
 function cruiseStay(request: CruiseRequest, plan: TripPlan): CruiseStay | null {
-  const before = request.stay?.before ?? 0
-  const after = request.stay?.after ?? 0
+  const nights = (n = 0) => (Number.isInteger(n) && n > 0 ? n : 0)
+  const before = nights(request.stay?.before)
+  const after = nights(request.stay?.after)
   const from = request.from.toUpperCase()
   if (from === 'US' || before + after <= 0 || plan.country !== from) return null
   return {

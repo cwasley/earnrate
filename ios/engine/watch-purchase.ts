@@ -554,7 +554,8 @@ function unbookable(
   if (periodTurned(catalog, held, day, today)) return 'period'
   // Abroad the Watch's dollars may be another currency's.
   if (route.abroad) return 'route'
-  const { rec, paid } = deps.route(wallet, route, day, input.cents / 100)
+  const amount = input.cents / 100
+  const { rec, paid } = deps.route(wallet, route, day, amount)
   const { merchant } = rec
   // The store the Watch showed, never another its name reads as now.
   if (route.merchantId !== null && merchant.merchantId !== route.merchantId)
@@ -586,6 +587,7 @@ function unbookable(
     winner: ranked,
     counter: true,
     shown: { taxNet: true, bonus: true },
+    allowRuleNote: true,
   })
   return blocked ? 'conditions' : null
 }
