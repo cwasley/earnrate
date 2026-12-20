@@ -2,7 +2,7 @@ import SwiftUI
 import WidgetKit
 
 // Settings → Widgets, Control Center and Siri: the widgets drawn by their
-// own views from the files they read, the Card for Here control, and a few
+// own views from the files they read, the Card for here control, and a few
 // of the Siri phrases, each with one line on adding it. It reads only what
 // the widgets read and asks for nothing.
 struct OutsideAppView: View {

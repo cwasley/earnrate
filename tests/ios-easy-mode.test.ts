@@ -5,6 +5,7 @@ import {
   easyModeScreen as bridge,
   easyWallet,
   useCatalog,
+  useChecks,
   walletHome,
 } from '../ios/engine/entry.ts'
 import { easyMode } from '../src/engine/easy-mode.ts'
@@ -491,6 +492,34 @@ describe('the bridge the app calls', () => {
       prior: JSON.parse(first.prior) as unknown,
     })
     expect(parsed).toMatchObject({ kind: 'partial', done: first.done })
+  })
+
+  test('resumes the no-card preview after a source-check refresh', () => {
+    const version = '2026.12.19.1'
+    const request = { today: '2026-12-17' }
+    useCatalog(catalog, version)
+    try {
+      let result = bridge(request)
+      if (result.kind !== 'partial') throw new Error(result.kind)
+      useChecks(
+        JSON.stringify({
+          offers: { version, days: { 'amex-gold': request.today } },
+        }),
+      )
+      while (result.kind === 'partial') {
+        const { prior } = JSON.parse(JSON.stringify(result)) as {
+          prior: string
+        }
+        result = bridge(
+          JSON.parse(JSON.stringify({ ...request, prior })) as typeof request,
+        )
+      }
+      if (result.kind !== 'catalog') throw new Error(JSON.stringify(result))
+      expect(result.action).toBe('Add my cards')
+    } finally {
+      useChecks('{}')
+      useCatalog(catalog)
+    }
   })
 
   const preview = (request: Parameters<typeof bridge>[0]) => {

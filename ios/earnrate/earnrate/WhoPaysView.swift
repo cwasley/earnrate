@@ -267,13 +267,36 @@ struct WhoPaysView: View {
                 linkFailure = error.localizedDescription
             }
         }
-        .confirmationDialog(text?.partner.replaceTitle ?? "", isPresented: $replacing, titleVisibility: .visible) {
+        .confirmationDialog(text?.partner.replaceTitle ?? "", isPresented: replacePresentation(accessible: false), titleVisibility: .visible) {
             if let text {
                 Button(text.partner.replace) { save() }
                 Button(text.partner.cancel, role: .cancel) {}
             }
         } message: {
             if let text { Text(text.partner.keepNote) }
+        }
+        .closedFromOutside($replacing)
+        .sheet(isPresented: replacePresentation(accessible: true)) {
+            if let partner = text?.partner {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 16) {
+                        WholeWords(partner.replaceTitle)
+                            .font(.title2.bold())
+                            .accessibilityAddTraits(.isHeader)
+                        WholeWords(partner.keepNote)
+                        Button {
+                            replacing = false
+                            save()
+                        } label: {
+                            Text(partner.replace).frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(AccentButtonStyle())
+                        Button(partner.cancel, role: .cancel) { replacing = false }
+                            .frame(maxWidth: .infinity, minHeight: 44)
+                    }
+                    .padding(24)
+                }
+            }
         }
         .alert(text?.partner.failed ?? "", isPresented: $keepFailed) {}
         .closedFromOutside($picking)
@@ -295,6 +318,13 @@ struct WhoPaysView: View {
                 }
             }
         }
+    }
+
+    private func replacePresentation(accessible: Bool) -> Binding<Bool> {
+        Binding(
+            get: { replacing && size.isAccessibilitySize == accessible },
+            set: { replacing = $0 }
+        )
     }
 
     private func pickerTitle(_ side: Side, _ text: WhoPaysScreenText) -> String {

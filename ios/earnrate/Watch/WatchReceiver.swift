@@ -41,6 +41,7 @@ import WidgetKit
     private var session: WCSession? { WCSession.isSupported() ? .default : nil }
 
     func start() {
+        _ = try? handoffs?.owed(now: .now)
         show()
         reload()
         NotificationCenter.default.addObserver(forName: .NSSystemTimeZoneDidChange, object: nil, queue: .main) { _ in

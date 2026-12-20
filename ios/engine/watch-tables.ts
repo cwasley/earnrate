@@ -37,6 +37,7 @@ import type { Card } from '../../src/schema/card.ts'
 import { bonusWidgetDays, type BonusWidgetRow } from './bonus-widget.ts'
 import {
   creditTerms,
+  DELIVERY_TERMS,
   pickBlocked,
   shortLine,
   type Blocked,
@@ -164,7 +165,7 @@ export function watchTables(
     ]
     const noPick = recommendation.noneSpendable ?? null
     const reason = blocked
-      ? (blocked.reason ?? shortLine(row.note))
+      ? (blocked.reason ?? shortLine(row.note) ?? blocked.fallback ?? null)
       : winner
         ? null
         : shortLine(noPick ?? conditions[0])
@@ -562,7 +563,8 @@ function placeRow(
     counter: true,
     shown: { taxNet: true, bonus: true, foreignFee: country === ABROAD },
   })
-  if (blocked) return open('phone', blocked.reason, blocked)
+  if (blocked)
+    return open('phone', blocked.reason ?? blocked.fallback ?? null, blocked)
   const lead = rec.creditLead?.cardId === winner.cardId ? rec.creditLead : null
   const credit =
     lead && winner.credit?.id === lead.creditId && winner.credit.until !== null
@@ -639,14 +641,13 @@ function placeRow(
   }
 }
 
-// Only the one reason a tag says whole: another card's bonus to activate,
-// when that's the first thing holding the pick on the phone. A hold before
-// it that can't be said in a few words isn't the activation.
+// A hold before activation that can't be said in a few words isn't the activation.
 export function watchTag(
   rec: Recommendation,
   reason: string | null,
   blocked: Blocked | null,
 ): string | null {
+  if (reason === DELIVERY_TERMS) return 'Delivery terms'
   return reason !== null &&
     rec.activateFirst &&
     blocked?.first === rec.activateFirst.text &&

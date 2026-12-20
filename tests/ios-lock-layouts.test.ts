@@ -147,7 +147,7 @@ describe('what the layouts may show', () => {
     )
     const island = declaration(activity, 'dynamicIsland: { context in')
     expect(island).toMatch(
-      /compactTrailing: \{\s*ShoppingFaceReader\(context: context\) \{ ShoppingGlyph\(face: \$0\) \}\s*\} minimal: \{\s*ShoppingFaceReader\(context: context\) \{ ShoppingGlyph\(face: \$0\) \}/,
+      /compactTrailing: \{\s*ShoppingFaceReader\(context: context\) \{ ShoppingGlyph\(face: \$0\)\.font\(ShoppingGlyph\.islandFont\) \}\s*\} minimal: \{\s*ShoppingFaceReader\(context: context\) \{ ShoppingGlyph\(face: \$0\)\.font\(ShoppingGlyph\.islandFont\) \}/,
     )
     expect(island).toMatch(
       /compactLeading: \{\s*Image\(systemName: "bag\.fill"\)/,
@@ -230,6 +230,13 @@ describe('what the layouts may show', () => {
       )
       expect(over).not.toContain(`ShoppingWords.${String(name)}`)
     }
+  })
+
+  test('the compact waiting title comes from ShoppingWords', async () => {
+    const views = await swift('Shared/ShoppingViews.swift')
+    const words = declaration(views, 'enum ShoppingWords')
+    expect(words).toContain('static let watching = "Watching"')
+    expect(views).toContain('case .waiting: ShoppingWords.watching')
   })
 
   test('the words are short, plain and shared with the settings', async () => {

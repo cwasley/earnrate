@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, test } from 'vitest'
 import { loadCatalog } from '../src/data/load.ts'
 import {
+  answer,
   reminders,
   savedTrip,
   travel,
@@ -256,6 +257,23 @@ describe('the onboard account', () => {
         cruise: { line, from, ports },
       },
     }).trip.cruise?.onboard
+
+  test('the trip and answer agree on a Norwegian onboard charge', () => {
+    const wallet = {
+      cards: [
+        { id: 'bank-of-america-norwegian-cruise-line' },
+        { id: 'chase-sapphire-preferred' },
+      ],
+    }
+    const trip = {
+      ...CRUISE,
+      cruise: { ...CRUISE.cruise, line: 'norwegian-cruise-line' },
+    }
+    const plan = travel({ wallet, today, trip }).trip.cruise
+    const asked = answer({ wallet, today, query: 'NCL BLISS ONBOARD' })
+    expect(asked.pick?.cardId).toBe('bank-of-america-norwegian-cruise-line')
+    expect(plan?.onboard.pick?.card.id).toBe(asked.pick?.cardId)
+  })
 
   test('a tile for each fact the line states, and where each comes from', () => {
     const o = onboard('norwegian-cruise-line', 'US', ['BS'])

@@ -168,7 +168,10 @@ struct DayOneView: View {
                     .font(.footnote.weight(.semibold))
                     .foregroundStyle(.tint)
             }
-            HStack(spacing: 14) {
+            let layout = size.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+                : AnyLayout(HStackLayout(spacing: 14))
+            layout {
                 if let card = screen.card {
                     CardArtView(art: card.art, width: 64)
                 }

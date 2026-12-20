@@ -439,7 +439,10 @@ private struct EasyPurchaseView: View {
                     ViewThatFits(in: .horizontal) {
                         Text(row.name).fixedSize(horizontal: true, vertical: false)
                         Text(row.short).fixedSize(horizontal: true, vertical: false)
-                        Text(prompt.text).lineLimit(1).minimumScaleFactor(0.8)
+                        Text(row.short)
+                            .dynamicTypeSize(...DynamicTypeSize.large)
+                            .fixedSize(horizontal: true, vertical: false)
+                        Text(prompt.short).lineLimit(1).minimumScaleFactor(0.8)
                     }
                     .font(.body)
                     .privacySensitive()

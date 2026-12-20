@@ -34,7 +34,7 @@ struct AnswerScreen: View {
     @State private var usedOpened = false
     // The nudge whose sheet is open with nothing recorded yet: closed so,
     // it waits in Watch purchases again.
-    @State private var unrecorded: String?
+    @State private var unrecorded: NudgeDelivery?
     @State private var both: Bool?
     @State private var pair: AnswerPair?
 
@@ -82,7 +82,7 @@ struct AnswerScreen: View {
         let abroad: Bool
         let payment: String?
         var paid: Date?
-        var delivery: String?
+        var delivery: NudgeDelivery?
         var id: String { target.id }
     }
 
@@ -184,8 +184,10 @@ struct AnswerScreen: View {
                         kind: booking.kind, kindFrom: booking.kindFrom, abroad: booking.abroad,
                         payment: booking.payment, whole: whole, paid: booking.paid) { kept in
                 recordedOverEveryday = kept && booking.target.beatsEveryday
-                unrecorded = nil
-                if kept, let delivery = booking.delivery { StoreNudges.shared.settle(delivery) }
+                if kept, let delivery = booking.delivery {
+                    unrecorded = nil
+                    StoreNudges.shared.settle(delivery.id)
+                }
             } undone: {
                 unrecorded = nil
                 if let delivery = booking.delivery { StoreNudges.shared.requeue(delivery) }
@@ -261,10 +263,10 @@ struct AnswerScreen: View {
             leaveWaiting(use)
             return
         }
-        guard StoreNudges.shared.opened(use.delivery) else { return }
-        unrecorded = use.delivery
+        guard let queued = StoreNudges.shared.opened(use.delivery) else { return }
+        unrecorded = queued
         recording = Recording(target: target, ask: ask, store: answer.title, kind: key.kind, kindFrom: key.kindFrom,
-                              abroad: key.abroad, payment: key.payment, paid: use.paid, delivery: use.delivery)
+                              abroad: key.abroad, payment: key.payment, paid: use.paid, delivery: queued)
     }
 
     // Watch purchases opens at the next foreground (not now: its Enter

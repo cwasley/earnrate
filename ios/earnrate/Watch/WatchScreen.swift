@@ -83,9 +83,14 @@ nonisolated struct WatchScreen: Equatable {
             let parts = if let pick {
                 [label, "\(pick.name), \(pick.rate)"] + pick.conditions
             } else {
-                [label] + [reason].compactMap { $0 } + (onPhone ? [WatchScreen.checkPhone] : [])
+                [label] + [reason].compactMap { $0 } + (needsPhonePrompt ? [WatchScreen.checkPhone] : [])
             }
             return parts.map { $0.hasSuffix(".") ? String($0.dropLast()) : $0 }.joined(separator: ". ")
+        }
+
+        private var needsPhonePrompt: Bool {
+            let ending = reason?.trimmingCharacters(in: CharacterSet(charactersIn: ".")).lowercased()
+            return onPhone && ending?.hasSuffix(WatchScreen.checkPhone.lowercased()) != true
         }
 
         // While the Watch hides private text (locked, Always On): what the

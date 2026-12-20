@@ -92,6 +92,37 @@ test('golden: the nine-card wallet at Whole Foods and each kind of place', () =>
   expect(w.here?.detail.evidence?.url).toMatch(/^https:/)
 })
 
+test('Amex Gold dining shows a delivery reason and keeps the pick on iPhone', () => {
+  const w = watch({
+    wallet: nine,
+    today: '2026-12-19',
+    now: Date.parse('2026-12-19T18:00:00Z'),
+  })
+  const rows = [
+    w.compact.everyday.find((r) => r.label === 'Dining'),
+    w.compact.kinds.find((r) => r.id === 'kind:dining'),
+    w.compact.kinds.find((r) => r.id === 'kind:dining.fast_food'),
+  ]
+  for (const row of rows)
+    expect(row).toMatchObject({
+      open: 'phone',
+      reason: 'Delivery terms: check on iPhone',
+      tag: 'Delivery terms',
+    })
+})
+
+test('Amex Gold hotels keeps the Amex Travel booking condition', () => {
+  const w = watch({
+    wallet: { cards: [{ id: 'amex-gold' }] },
+    today: TODAY,
+    now: NOW,
+  })
+  expect(w.compact.everyday.find((r) => r.label === 'Hotels')).toMatchObject({
+    open: 'phone',
+    reason: 'Only for prepaid hotels booked through Amex Travel.',
+  })
+})
+
 test("every kind and named store picks the phone answer's card or opens on iPhone", () => {
   const wallets = [
     nine,

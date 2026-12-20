@@ -39,12 +39,12 @@ nonisolated struct NudgeHandoffs {
 
     // Still owed to the phone, oldest first.
     func owed(now: Date) throws -> [String] {
-        try Self.lock.withLock { try read().filter { current($0, now: now) }.map(\.delivery) }
+        try Self.lock.withLock { try read(now: now).map(\.delivery) }
     }
 
     func add(_ delivery: String, now: Date) throws {
         try Self.lock.withLock {
-            var entries = try read().filter { current($0, now: now) }
+            var entries = try read(now: now)
             guard !entries.contains(where: { $0.delivery == delivery }) else { return }
             entries.append(Entry(delivery: delivery, at: now))
             try write(Array(entries.suffix(Self.most)))
@@ -52,21 +52,17 @@ nonisolated struct NudgeHandoffs {
     }
 
     // A transfer of it finished.
-    func remove(_ delivery: String) throws {
+    func remove(_ delivery: String, now: Date = .now) throws {
         try Self.lock.withLock {
-            let entries = try read()
+            let entries = try read(now: now)
             guard entries.contains(where: { $0.delivery == delivery }) else { return }
             try write(entries.filter { $0.delivery != delivery })
         }
     }
 
-    private func current(_ entry: Entry, now: Date) -> Bool {
-        now.timeIntervalSince(entry.at) < Self.kept
-    }
-
     // None yet, or a damaged file, reads as empty; one a later app wrote is
     // left as it is.
-    private func read() throws -> [Entry] {
+    private func read(now: Date) throws -> [Entry] {
         let data: Data
         do {
             data = try Data(contentsOf: file)
@@ -79,7 +75,10 @@ nonisolated struct NudgeHandoffs {
         if let format = try? JSONDecoder().decode(Format.self, from: data), format.format > Self.format {
             throw Problem.newer
         }
-        return (try? JSONDecoder().decode(Saved.self, from: data))?.entries ?? []
+        let entries = (try? JSONDecoder().decode(Saved.self, from: data))?.entries ?? []
+        let current = entries.filter { now.timeIntervalSince($0.at) < Self.kept }
+        if current != entries { try? write(current) }
+        return current
     }
 
     private func write(_ entries: [Entry]) throws {

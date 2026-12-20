@@ -46,11 +46,16 @@ import type { Catalog } from '../../src/schema/catalog.ts'
 // A line longer than this won't fit beside the card on the Lock Screen or
 // in a Watch row.
 export const PICK_LINE_MAX = 80
+export const DELIVERY_TERMS = 'Delivery terms: check on iPhone'
 
 // The first line the answer says about what keeps the pick off, when one
 // fits; with none, the row opens on iPhone with no reason.
 // `first`: the first hold's own line, whole; null when it has none.
-export type Blocked = { reason: string | null; first: string | null }
+export type Blocked = {
+  reason: string | null
+  first: string | null
+  fallback?: string | undefined
+}
 
 // The parts of the pick the surface shows itself, so the answer's line
 // about them isn't a condition there.
@@ -285,16 +290,24 @@ export function pickBlocked(input: {
   // A rule's note keeps the pick on the phone unless `plain_rule_notes`
   // approves that exact note (`plainRuleNote`): the app downloads rules but
   // bundles the list, so a changed note hands off until it's reviewed again.
-  // It's the reason only when nothing else is, and only whole: a first
-  // sentence can leave out the very terms that keep the pick on the phone.
-  if (rule?.note && !plainRuleNote(catalog, card.id, rule))
-    why.push(
-      why.length === 0 && rule.note.length <= PICK_LINE_MAX ? rule.note : null,
-    )
+  // A first sentence can leave out the terms that keep the pick on the phone.
+  let fallback: string | undefined
+  if (
+    rule?.note &&
+    why.length === 0 &&
+    !plainRuleNote(catalog, card.id, rule)
+  ) {
+    if (rule.note.length <= PICK_LINE_MAX) why.push(rule.note)
+    else
+      fallback = /\bthird-party delivery\b/i.test(rule.note)
+        ? DELIVERY_TERMS
+        : 'Terms apply'
+  }
 
-  if (why.length === 0) return null
+  if (why.length === 0 && !fallback) return null
   return {
     reason: why.map(shortLine).find((l) => l !== null) ?? null,
+    fallback,
     first: why[0] ?? null,
   }
 

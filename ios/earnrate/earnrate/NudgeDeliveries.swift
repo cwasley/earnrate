@@ -14,12 +14,8 @@ nonisolated struct NudgeDelivery: Codable, Equatable, Identifiable {
     let cardId: String
     let day: String
     let at: Date
-    // nil until I used it is taken: `queued` (waiting in Watch purchases,
-    // also while a tap on the phone opens its sheet), `phone` (the sheet
-    // opened), `settled` (recorded or
-    // discarded from there) or `watch` (a Watch purchase carrying it was
-    // checked, by `event`). Read as a string so a later value never makes
-    // the file unreadable.
+    // Read as a string so a later value never makes the file unreadable.
+    // Older files can still have `phone` for a sheet that opened.
     var use: String?
     var usedAt: Date?
     var event: String?
@@ -56,8 +52,12 @@ nonisolated enum NudgeDeliveries {
     static let most = 100
 
     static func tidy(_ list: [NudgeDelivery], now: Date) -> [NudgeDelivery] {
-        let current = list.filter { now.timeIntervalSince($0.at) < ($0.waiting ? waitKept : kept) }
+        let current = list.filter { isCurrent($0, now: now) }
         return Array(current.suffix(most))
+    }
+
+    private static func isCurrent(_ delivery: NudgeDelivery, now: Date) -> Bool {
+        now.timeIntervalSince(delivery.at) < (delivery.waiting ? waitKept : kept)
     }
 
     // The identity the engine books `event` against: only for one whose I
@@ -100,12 +100,11 @@ nonisolated enum NudgeDeliveries {
         return list[i]
     }
 
-    // The record sheet opened for one taken on the phone or waiting there:
-    // it's the phone's from then on. False for any other.
-    static func opened(_ list: inout [NudgeDelivery], _ id: String) -> Bool {
-        guard let i = list.firstIndex(where: { $0.id == id }), list[i].waiting else { return false }
-        list[i].use = NudgeDelivery.phone
-        return true
+    static func opened(_ list: [NudgeDelivery], _ id: String, opening: inout Set<String>) -> NudgeDelivery? {
+        guard let queued = list.first(where: { $0.id == id && $0.waiting }),
+              opening.insert(id).inserted
+        else { return nil }
+        return queued
     }
 
     // Recorded from its sheet, or discarded from Watch purchases.
@@ -117,12 +116,16 @@ nonisolated enum NudgeDeliveries {
         return true
     }
 
-    // Its purchase undone from the sheet: waiting in Watch purchases again.
-    static func requeue(_ list: inout [NudgeDelivery], _ id: String) -> Bool {
-        guard let i = list.firstIndex(where: { $0.id == id }),
-              list[i].use == NudgeDelivery.phone || list[i].use == NudgeDelivery.settled
-        else { return false }
-        list[i].use = NudgeDelivery.queued
+    // Undo can restore a settled delivery pruned after seven days.
+    static func requeue(_ list: inout [NudgeDelivery], _ queued: NudgeDelivery, now: Date) -> Bool {
+        guard queued.waiting, isCurrent(queued, now: now) else { return false }
+        if let i = list.firstIndex(where: { $0.id == queued.id }) {
+            guard list[i].use == NudgeDelivery.phone || list[i].use == NudgeDelivery.settled else { return false }
+            list[i].use = NudgeDelivery.queued
+        } else {
+            guard now.timeIntervalSince(queued.at) >= kept else { return false }
+            list.insert(queued, at: list.firstIndex { $0.at > queued.at } ?? list.endIndex)
+        }
         return true
     }
 
@@ -139,8 +142,9 @@ nonisolated enum NudgeDeliveries {
     }
 
     // Newest first.
-    static func waiting(_ list: [NudgeDelivery]) -> [NudgeDelivery] {
-        list.filter(\.waiting).sorted { ($0.usedAt ?? $0.at) > ($1.usedAt ?? $1.at) }
+    static func waiting(_ list: [NudgeDelivery], now: Date = .now) -> [NudgeDelivery] {
+        list.filter { $0.waiting && isCurrent($0, now: now) }
+            .sorted { ($0.usedAt ?? $0.at) > ($1.usedAt ?? $1.at) }
     }
 
     // The stop's identity (`nudgeStop`'s), as the engine gave it.
@@ -173,7 +177,7 @@ nonisolated struct NudgeDeliveryFile {
     // None yet, or a damaged file, reads as empty; nil while it can't be
     // read (before the first unlock) or a later app wrote it, and then
     // nothing is written over it.
-    func read() -> [NudgeDelivery]? {
+    func read(now: Date = .now) -> [NudgeDelivery]? {
         let data: Data
         do {
             data = try Data(contentsOf: url)
@@ -184,7 +188,10 @@ nonisolated struct NudgeDeliveryFile {
         }
         struct Format: Decodable { let format: Int }
         if let format = try? JSONDecoder().decode(Format.self, from: data), format.format > Self.format { return nil }
-        return (try? JSONDecoder().decode(Saved.self, from: data))?.deliveries ?? []
+        let list = (try? JSONDecoder().decode(Saved.self, from: data))?.deliveries ?? []
+        let current = NudgeDeliveries.tidy(list, now: now)
+        if current != list { _ = write(current) }
+        return current
     }
 
     func write(_ list: [NudgeDelivery]) -> Bool {

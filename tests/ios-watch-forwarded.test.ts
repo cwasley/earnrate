@@ -80,29 +80,31 @@ said.append(NudgeDeliveries.take(&list, "d-9", how: NudgeDelivery.queued, now: n
 said.append(NudgeDeliveries.take(&list, "d-3", how: NudgeDelivery.queued, now: now.addingTimeInterval(60))?.use ?? "none")
 said.append(NudgeDeliveries.take(&list, "d-2", how: NudgeDelivery.phone, now: now)?.use ?? "none")
 said += [book("d-1"), book("d-2")]
-said.append(NudgeDeliveries.waiting(list).map(\\.id).joined(separator: ","))
+said.append(NudgeDeliveries.waiting(list, now: now).map(\\.id).joined(separator: ","))
 said.append("\\(NudgeDeliveries.settle(&list, "d-2")):\\(NudgeDeliveries.settle(&list, "d-1")):\\(NudgeDeliveries.settle(&list, "d-1"))")
-said.append(NudgeDeliveries.waiting(list).map(\\.id).joined(separator: ","))
+said.append(NudgeDeliveries.waiting(list, now: now).map(\\.id).joined(separator: ","))
 line(said)
 
 // A tap on the phone waits until its sheet opens, once.
 var opening = [delivery("o-1", at: now), delivery("o-2", at: now)]
 _ = NudgeDeliveries.take(&opening, "o-1", how: NudgeDelivery.queued, now: now)
+var openIDs: Set<String> = []
+let opened = NudgeDeliveries.opened(opening, "o-1", opening: &openIDs)
 line([
-    "\\(NudgeDeliveries.opened(&opening, "o-1"))",
-    "\\(NudgeDeliveries.opened(&opening, "o-1"))",
-    "\\(NudgeDeliveries.opened(&opening, "o-2"))",
+    "\\(opened != nil)",
+    "\\(NudgeDeliveries.opened(opening, "o-1", opening: &openIDs) != nil)",
+    "\\(NudgeDeliveries.opened(opening, "o-2", opening: &openIDs) != nil)",
     opening[0].use ?? "nil",
-    NudgeDeliveries.waiting(opening).map(\\.id).joined(separator: ","),
+    NudgeDeliveries.waiting(opening, now: now).map(\\.id).joined(separator: ","),
 ])
 
 // Recorded from the sheet, it's settled; Undo puts it back to wait.
 line([
     "\\(NudgeDeliveries.settle(&opening, "o-1"))",
-    "\\(NudgeDeliveries.requeue(&opening, "o-1"))",
-    "\\(NudgeDeliveries.requeue(&opening, "o-1"))",
-    "\\(NudgeDeliveries.requeue(&opening, "o-2"))",
-    NudgeDeliveries.waiting(opening).map(\\.id).joined(separator: ","),
+    "\\(NudgeDeliveries.requeue(&opening, opened!, now: now))",
+    "\\(NudgeDeliveries.requeue(&opening, opened!, now: now))",
+    "\\(NudgeDeliveries.requeue(&opening, delivery("o-2", at: now), now: now))",
+    NudgeDeliveries.waiting(opening, now: now).map(\\.id).joined(separator: ","),
 ])
 
 // A Watch purchase that was checked takes it: only that event books it
@@ -117,7 +119,7 @@ line([
     NudgeDeliveries.bookable(watched, "w-1", event: "e-1") == nil ? "none" : "e-1",
     NudgeDeliveries.bookable(watched, "w-1", event: "e-2") == nil ? "none" : "e-2",
     NudgeDeliveries.take(&watched, "w-1", how: NudgeDelivery.phone, now: now)?.use ?? "none",
-    NudgeDeliveries.waiting(watched).map(\\.id).joined(separator: ","),
+    NudgeDeliveries.waiting(watched, now: now).map(\\.id).joined(separator: ","),
 ])
 
 // What the engine is told: the identity, used once it went another way,
@@ -141,11 +143,12 @@ _ = NudgeDeliveries.take(&dated, "p-2", how: NudgeDelivery.queued, now: visit.ad
 line(dated.map { "\\(Int(NudgeDeliveries.paid($0, zone: la).timeIntervalSince(visit)))" })
 
 // Kept a week, or 30 days while one waits for an amount.
-var old = [delivery("week", at: now.addingTimeInterval(-8 * day)), delivery("wait", at: now.addingTimeInterval(-20 * day)),
-           delivery("gone", at: now.addingTimeInterval(-31 * day)), delivery("new", at: now)]
+var old = [delivery("week", at: now.addingTimeInterval(-7 * day)), delivery("wait", at: now.addingTimeInterval(-20 * day)),
+           delivery("gone", at: now.addingTimeInterval(-30 * day)), delivery("new", at: now)]
 _ = NudgeDeliveries.take(&old, "wait", how: NudgeDelivery.queued, now: now)
 _ = NudgeDeliveries.take(&old, "gone", how: NudgeDelivery.queued, now: now)
 line(NudgeDeliveries.tidy(old, now: now).map(\\.id))
+line(NudgeDeliveries.waiting(old, now: now).map(\\.id))
 
 // A file from a later app with a use this one doesn't know still reads.
 let later = #"{"id":"d","place":"p","query":"Kroger","merchantId":"kroger","cardId":"amex-gold","day":"2026-12-06","at":0,"use":"split"}"#
@@ -225,23 +228,45 @@ line([purchase.delivery ?? "nil", "\\(purchase.valid)", plain.delivery ?? "nil"]
 // left as it is, and a damaged one starts over.
 let file = NudgeDeliveryFile(url: URL(fileURLWithPath: CommandLine.arguments[2]).appending(path: "nudge-deliveries.json"))
 func count(_ list: [NudgeDelivery]?) -> String { list.map { "\\($0.count)" } ?? "nil" }
-var filed = [count(file.read()), "\\(file.write([delivery("f-1", at: now)]))", file.read()?.map(\\.id).joined() ?? "nil"]
+var filed = [count(file.read(now: now)), "\\(file.write([delivery("f-1", at: now)]))", file.read(now: now)?.map(\\.id).joined() ?? "nil"]
 filed.append("\\((try? file.url.resourceValues(forKeys: [.isExcludedFromBackupKey]))?.isExcludedFromBackup ?? false)")
 try! Data(#"{"format":2,"deliveries":[]}"#.utf8).write(to: file.url)
-filed.append(count(file.read()))
+filed.append(count(file.read(now: now)))
 try! Data("{".utf8).write(to: file.url)
-filed.append(count(file.read()))
+filed.append(count(file.read(now: now)))
 line(filed)
+_ = file.write(old)
+line(file.read(now: now)?.map(\\.id) ?? [])
+line(file.read(now: now.addingTimeInterval(-day))?.map(\\.id) ?? [])
+
+var review = [delivery("late", at: now.addingTimeInterval(-8 * day))]
+_ = NudgeDeliveries.take(&review, "late", how: NudgeDelivery.queued, now: now)
+var beforeRestart: Set<String> = []
+_ = NudgeDeliveries.opened(review, "late", opening: &beforeRestart)!
+_ = file.write(NudgeDeliveries.tidy(review, now: now))
+review = file.read(now: now)!
+let storedUse = review.first?.use ?? "missing"
+var afterRestart: Set<String> = []
+let recorded = NudgeDeliveries.opened(review, "late", opening: &afterRestart)!
+let settled = NudgeDeliveries.settle(&review, "late")
+review = NudgeDeliveries.tidy(review, now: now)
+let undoneBack = NudgeDeliveries.requeue(&review, recorded, now: now)
+let deadline = now.addingTimeInterval(22 * day)
+var expiredReview = NudgeDeliveries.tidy(review, now: deadline)
+let expired = NudgeDeliveries.requeue(&expiredReview, recorded, now: deadline)
+line(["\\(storedUse)", "\\(settled)", "\\(undoneBack)", "\\(expired)", NudgeDeliveries.waiting(review, now: now).map(\\.id).joined()])
 
 // The Watch keeps a hand-off until it's delivered, a week at most, out of
 // backups, each once; a later app's file is left as it is.
 let hand = NudgeHandoffs(file: URL(fileURLWithPath: CommandLine.arguments[2]).appending(path: "handoffs.json"))
-try! hand.add("h-1", now: now.addingTimeInterval(-8 * day))
-try! hand.add("h-2", now: now)
-try! hand.add("h-2", now: now)
+let weekAgo = now.addingTimeInterval(-7 * day)
+try! hand.add("h-1", now: weekAgo)
+try! hand.add("h-2", now: weekAgo.addingTimeInterval(1))
+try! hand.add("h-2", now: weekAgo.addingTimeInterval(1))
 var handoff = [try! hand.owed(now: now).joined(separator: ",")]
 handoff.append("\\((try? hand.file.resourceValues(forKeys: [.isExcludedFromBackupKey]))?.isExcludedFromBackup ?? false)")
-try! hand.remove("h-2")
+handoff.append(try! hand.owed(now: weekAgo).joined(separator: ","))
+try! hand.remove("h-2", now: now)
 handoff.append(try! hand.owed(now: now).joined(separator: ","))
 try! Data(#"{"format":2,"entries":[]}"#.utf8).write(to: hand.file)
 handoff.append((try? hand.owed(now: now)) == nil ? "newer-left" : "read")
@@ -297,12 +322,13 @@ describe.skipIf(!swiftc)('a store nudge’s I used it', () => {
           'true:true:false',
           'd-3',
         ].join('|'),
-        'true|false|false|phone|',
+        'true|false|false|queued|o-1',
         'true|true|false|false|o-1',
         'true|true|false|false|e-1|none|none|w-2',
         'kroger|used|used|nil',
         '3600|0|0',
         'wait|new',
+        'wait',
         'split|false|true',
         'kroger/amex-gold|none|none',
         [
@@ -321,7 +347,10 @@ describe.skipIf(!swiftc)('a store nudge’s I used it', () => {
         'true|false|true',
         'd-1|true|nil',
         '0|true|f-1|true|nil|0',
-        'h-2|true||newer-left',
+        'wait|new',
+        'wait|new',
+        'queued|true|true|false|late',
+        'h-2|true|h-2||newer-left',
       ])
     } finally {
       await rm(dir, { recursive: true, force: true })
@@ -357,7 +386,7 @@ describe('the notification’s actions', () => {
     )
     const change = body(nudges, 'private func changeDeliveries(')
     expect(change).toMatch(
-      /guard var list = file\.read\(\) else \{ return nil \}[\s\S]+guard file\.write\(list\) else \{ return nil \}/,
+      /guard var list = file\.read\(\) else \{ return nil \}[\s\S]+guard file\.write\(current\) else \{ return nil \}/,
     )
     const post = body(nudges, 'private func post(title: String')
     expect(post).toContain(
@@ -485,10 +514,10 @@ describe('the notification’s actions', () => {
       /UserDefaults\.standard\.set\(true, forKey: Self\.useWaitsKey\)\s*if now, UIApplication\.shared\.applicationState == \.active \{ showWaitingUse\(\) \}/,
     )
     expect(open).toMatch(
-      /guard StoreNudges\.shared\.opened\(use\.delivery\) else \{ return \}\s*unrecorded = use\.delivery\s*recording = Recording\(/,
+      /guard let queued = StoreNudges\.shared\.opened\(use\.delivery\) else \{ return \}\s*unrecorded = queued\s*recording = Recording\(/,
     )
     expect(screen).toMatch(
-      /\{ kept in[^}]*unrecorded = nil\s*if kept, let delivery = booking\.delivery \{ StoreNudges\.shared\.settle\(delivery\) \}\s*\} undone: \{\s*unrecorded = nil\s*if let delivery = booking\.delivery \{ StoreNudges\.shared\.requeue\(delivery\) \}/,
+      /\{ kept in[^}]*if kept, let delivery = booking\.delivery \{\s*unrecorded = nil\s*StoreNudges\.shared\.settle\(delivery\.id\)\s*\}\s*\} undone: \{\s*unrecorded = nil\s*if let delivery = booking\.delivery \{ StoreNudges\.shared\.requeue\(delivery\) \}/,
     )
   })
 

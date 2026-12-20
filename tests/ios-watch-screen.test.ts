@@ -69,7 +69,9 @@ line("rows", [
     nine.row("category:nothing")?.label ?? "none",
 ])
 let none = try screen("no-pick").row("category:gas")!
-let unsure = try screen("choice").here!
+let choice = try screen("choice")
+let unsure = choice.here!
+line("delivery", [choice.row("category:dining")!.spoken])
 line("explain", [
     groceries.pick?.rule?.rule ?? "none", groceries.pick?.rule?.confidence ?? "none",
     costco.pick?.rule?.rule ?? "none", nine.here?.pick?.rule?.rule ?? "none",
@@ -214,7 +216,7 @@ test.skipIf(!swiftc)(
           'true',
           'Costco. Chase Sapphire Preferred, 1x Chase Ultimate Rewards. Visa only in-store. Assumes an in-store purchase',
           '2 conditions',
-          'Streaming (Netflix). Check on iPhone',
+          'Streaming (Netflix). Terms apply. Check on iPhone',
           'Whole Foods Market',
           'true',
           'none',
@@ -222,6 +224,7 @@ test.skipIf(!swiftc)(
           'none',
         ].join('|'),
         // How this is worked out: the matched rule and how sure it is.
+        'delivery|Dining. Delivery terms: check on iPhone',
         'explain|6% cash back at supermarkets|This is a sure answer.|1x Chase Ultimate Rewards on everything else|6% cash back at supermarkets',
         'no-pick|Gas. None of your cards earns rewards you can spend here|false|This place. Check on iPhone|true',
         // An explanation goes with its row's pick.
@@ -293,7 +296,7 @@ test.skipIf(!swiftc)(
           'markers',
           'Activate first',
           'Requires Amazon Prime.',
-          'none',
+          'Terms apply',
           'No pick',
           'none',
           'none',

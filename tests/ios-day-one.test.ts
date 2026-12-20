@@ -88,7 +88,7 @@ describe('the Day one screen', () => {
     ])
     expect(s.pending.find((c) => c.id === 'resy')).toMatchObject({
       yes: "I've enrolled",
-      no: 'I skip this credit',
+      no: 'Skip this credit',
       later: 'Decide later',
       undo: null,
       setup: 'Enroll with American Express first',

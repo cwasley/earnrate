@@ -4,6 +4,7 @@ import WidgetKit
 // The words the trip's Live Activity and its settings share.
 enum ShoppingWords {
     static let waiting = "Watching for stores"
+    static let watching = "Watching"
     static let over = "Shopping ended"
     static let tap = "Tap for the card here"
     static let hidden = "Unlock to see the card"
@@ -206,6 +207,8 @@ struct HeightBudget: Layout {
 // CarPlay (`.small`): a glyph and at most a word or two, never the store
 // or card.
 struct ShoppingGlyph: View {
+    static let islandFont = Font.system(size: 14, weight: .semibold)
+
     let face: ShoppingFace
 
     var body: some View {
@@ -250,7 +253,7 @@ struct ShoppingSmallView: View {
 
     private var title: String {
         switch face {
-        case .waiting: ShoppingWords.waiting
+        case .waiting: ShoppingWords.watching
         case .over: ShoppingWords.over
         case .pick, .expired, .hidden: ShoppingWords.cardForHere
         }

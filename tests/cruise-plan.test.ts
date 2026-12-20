@@ -81,6 +81,50 @@ test('Royal Caribbean to the Bahamas and Mexico, with cards', () => {
   expect(p.assumptions[0]).toBe(CRUISE_TEXT.onboardAbroad)
 })
 
+test.each([
+  [
+    'norwegian-cruise-line',
+    'bank-of-america-norwegian-cruise-line',
+    'chase-sapphire-preferred',
+    '3%',
+  ],
+  [
+    'princess-cruises',
+    'barclays-princess-rewards-visa',
+    'bank-of-america-norwegian-cruise-line',
+    '2%',
+  ],
+])(
+  '%s uses the line’s card onboard and for its excursions',
+  (line, cardId, other, rate) => {
+    const p = cruisePlan(catalog, {
+      wallet: WalletSchema.parse({ cards: [{ id: cardId }, { id: other }] }),
+      line,
+      from: 'US',
+      ports: ['BS', 'MX'],
+      dates,
+      today,
+    })
+    expect(p.onboard).toMatchObject({ cardId, rate })
+    expect(p.excursions.line).toMatchObject({ cardId, rate })
+  },
+)
+
+test('Norwegian’s card is also considered with no wallet', () => {
+  const p = cruisePlan(catalog, {
+    wallet: null,
+    line: 'norwegian-cruise-line',
+    from: 'US',
+    ports: ['BS', 'MX'],
+    dates,
+    today,
+  })
+  expect(p.onboard).toMatchObject({
+    cardId: 'bank-of-america-norwegian-cruise-line',
+    rate: '3%',
+  })
+})
+
 test('Alaska: U.S. ports get the usual cards, Canada its own list', () => {
   const p = cruisePlan(catalog, {
     wallet,

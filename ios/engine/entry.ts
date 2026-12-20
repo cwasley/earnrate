@@ -898,7 +898,7 @@ const OUTSIDE_TEXT: OutsideText = {
   },
   control: {
     title: 'Control Center',
-    name: 'Card for Here',
+    name: 'Card for here',
     how: 'In Control Center, tap +, then Add a Control, and search for earnrate.',
   },
   siri: {
@@ -1130,8 +1130,8 @@ const fold = (s: string) =>
     .trim()
 
 // Stores and kinds of places that match what's typed so far, as the site's
-// search box suggests them: names first, then a word in a name, then an
-// alias, then a word in an alias. Never inside a word ("irs" isn't First
+// search box suggests them. An exact store alias precedes a partial name;
+// otherwise names come before aliases. Never inside a word ("irs" isn't First
 // Watch).
 export function suggest(request: { query: string; limit?: number }): {
   suggestions: Suggestion[]
@@ -1160,8 +1160,13 @@ export function suggest(request: { query: string; limit?: number }): {
     })),
   ]
   const atWord = (t: string) => t.startsWith(asked) || t.includes(` ${asked}`)
-  const score = (terms: string[]): number | null => {
+  const score = ({
+    kind,
+    terms,
+  }: (typeof candidates)[number]): number | null => {
     const [name = '', ...aliases] = terms.map(fold)
+    if (name === asked) return -2
+    if (kind === 'store' && aliases.includes(asked)) return -1
     if (name.startsWith(asked)) return 0
     if (atWord(name)) return 1
     if (aliases.some((a) => a.startsWith(asked))) return 2
@@ -1171,7 +1176,7 @@ export function suggest(request: { query: string; limit?: number }): {
   const seen = new Set<string>()
   const scored = candidates
     .flatMap((s) => {
-      const n = score(s.terms)
+      const n = score(s)
       return n === null ? [] : [{ ...s, n }]
     })
     .sort(
@@ -14622,7 +14627,7 @@ export function dayOneInvitation(request: {
     title:
       cards.length === 1
         ? `${only.card.shortName} added`
-        : `${String(cards.length)} cards added`,
+        : `${String(cards.length)} to set up`,
     cards,
     ...INVITE,
   }

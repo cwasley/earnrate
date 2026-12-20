@@ -179,6 +179,14 @@ describe('the iPhone app bridge', () => {
     expect(texts('foods mar')).toContain('Whole Foods Market')
   })
 
+  test('an exact store alias ranks above other stores with that prefix', () => {
+    const texts = (query: string) =>
+      suggest({ query }).suggestions.map((s) => s.text)
+    expect(texts('Delta')[0]).toBe('Delta Air Lines')
+    expect(texts('Delta Stays')[0]).toBe('Delta Stays')
+    expect(texts('Delta Hotels')[0]).toBe('Delta Hotels')
+  })
+
   test('text that matches nothing still gets a row, which asks it as typed', () => {
     expect(suggest({ query: ' zzyzx hardware ' }).suggestions).toEqual([
       {

@@ -382,6 +382,8 @@ private struct WalletList: View {
         case "sheet":
             try? await Task.sleep(for: .milliseconds(400))
             proxy.scrollTo(Self.sheetId, anchor: .top)
+        case "nudge-intro":
+            explainingNudges = true
         case "wallet":
             // `easy:wallet`: once the rules are on, the row and the sheet.
             try? await Task.sleep(for: .seconds(3))
