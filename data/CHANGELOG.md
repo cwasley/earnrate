@@ -2,6 +2,10 @@
 
 Every change to card rules, merchants, categories or currencies under `data/`. Bump `data/VERSION` (`YYYY.MM.DD`, plus `.N` for a second release on the same day) and add a section here in the same commit, with the same release's entries in `data/changes.yaml` (the structured record, each change tagged by cause). Each row cites the issuer page the new value came from.
 
+## 2026.12.20.2
+
+- The Lock Screen holds picks whose rule notes qualify earnings by how you pay, including mobile wallets and financing.
+
 ## 2026.12.19.2
 
 - Chase Sapphire Reserve (10x) and Sapphire Preferred (5x) at Peloton: the bonus now needs a purchase over $150, as Chase's terms say ("Peloton equipment and accessory purchases over $150 through Peloton"), so a smaller purchase earns 1x, and an answer with no amount ranks them at 1x and says what a larger purchase earns. The $5,000 limit across the whole offer still isn't modeled and stays in the note. [Sapphire Reserve](https://creditcards.chase.com/rewards-credit-cards/sapphire/reserve), [Sapphire Preferred](https://creditcards.chase.com/rewards-credit-cards/sapphire/preferred)
