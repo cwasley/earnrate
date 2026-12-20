@@ -132,7 +132,7 @@ struct AmountView: View {
                 .foregroundStyle(part == .cents ? AnyShapeStyle(.primary) : AnyShapeStyle(.tint))
                 .focusable()
                 .focused($part, equals: .dollars)
-                .digitalCrownRotation($dollars, from: 0, through: Self.most, by: 1, sensitivity: .high,
+                .digitalCrownRotation($dollars, from: 0, through: Self.most, by: 1, sensitivity: .medium,
                                       isContinuous: false, isHapticFeedbackEnabled: true)
                 .onTapGesture { part = .dollars }
                 .accessibilityLabel("Dollars")
