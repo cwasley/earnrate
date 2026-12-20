@@ -103,6 +103,11 @@ nonisolated struct WatchScreen: Equatable {
         let name: String?
     }
 
+    struct Sent: Hashable {
+        let cents: Int
+        let name: String
+    }
+
     enum Route: Hashable {
         case answer(String)
         case bonuses
@@ -111,6 +116,7 @@ nonisolated struct WatchScreen: Equatable {
         case record(String, token: String, delivery: String? = nil)
         case purchases
         case purchase(Shown)
+        case sent(Sent)
 
         var key: String {
             switch self {
@@ -118,6 +124,7 @@ nonisolated struct WatchScreen: Equatable {
             case .bonuses: "bonuses"
             case .purchases: "purchases"
             case .purchase(let shown): "purchase|" + shown.event
+            case .sent: "sent"
             }
         }
 
@@ -191,7 +198,7 @@ nonisolated struct WatchScreen: Equatable {
 
     func shows(_ route: Route) -> Bool {
         switch route {
-        case .bonuses, .purchases, .purchase: return message == nil
+        case .bonuses, .purchases, .purchase, .sent: return message == nil
         case .record(let key, let token, _): return row(key)?.record?.token == token
         case .answer(let key): return row(key) != nil
         }

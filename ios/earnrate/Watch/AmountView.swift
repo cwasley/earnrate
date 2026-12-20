@@ -41,7 +41,7 @@ struct AmountView: View {
     let desk: PurchaseDesk
     // A nudge's I used it, which the phone books only at the store it named.
     var delivery: String?
-    let sent: (WatchScreen.Shown) -> Void
+    let sent: (WatchScreen.Sent) -> Void
     let close: () -> Void
     @State private var dollars: Double
     @State private var cents: Double
@@ -54,7 +54,7 @@ struct AmountView: View {
     static let most = 99_999.0
 
     init(record: WatchScreen.Record, desk: PurchaseDesk, delivery: String? = nil,
-         sent: @escaping (WatchScreen.Shown) -> Void, close: @escaping () -> Void) {
+         sent: @escaping (WatchScreen.Sent) -> Void, close: @escaping () -> Void) {
         self.record = record
         self.desk = desk
         self.delivery = delivery
@@ -174,9 +174,65 @@ struct AmountView: View {
         if desk.record(record, cents: cents, event: event, delivery: delivery) {
             done = true
             failed = false
-            sent(WatchScreen.Shown(event: event, cents: cents, estimate: false, name: record.name))
+            sent(WatchScreen.Sent(cents: cents, name: record.name))
         } else {
             failed = true
+        }
+    }
+}
+
+struct SentView: View {
+    let sent: WatchScreen.Sent
+    let done: () -> Void
+    @Environment(\.dynamicTypeSize) private var textSize
+
+    private var headingLayout: AnyLayout {
+        textSize >= .xxLarge
+            ? AnyLayout(HStackLayout(spacing: 6))
+            : AnyLayout(VStackLayout(spacing: 4))
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 4) {
+                headingLayout {
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.title2)
+                        .foregroundStyle(.tint)
+                        .accessibilityHidden(true)
+                    Text("Sent")
+                        .font(.title3.weight(.semibold))
+                        .accessibilityAddTraits(.isHeader)
+                }
+                Text(WatchWords.money(sent.cents))
+                    .font(.headline)
+                    .privacySensitive()
+                Text(sent.name)
+                    .privacySensitive()
+                    .foregroundStyle(.secondary)
+                Text("It may take a moment to show on your iPhone.")
+                    .foregroundStyle(.secondary)
+                    .padding(.top, 4)
+            }
+            .font(.footnote)
+            .multilineTextAlignment(.center)
+            .frame(maxWidth: .infinity)
+        }
+        .navigationBarBackButtonHidden()
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button(action: done) {
+                    Text("Done")
+                        .font(.footnote)
+                        .foregroundStyle(.black)
+                }
+            }
+        }
+        .task {
+            do {
+                try await Task.sleep(for: .seconds(3))
+                done()
+            } catch {}
         }
     }
 }

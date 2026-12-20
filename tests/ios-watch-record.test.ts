@@ -277,9 +277,12 @@ test('a purchase is recorded only from its own controls, gated like the phone’
   // Amount entry is bound to the token it opened with, and opens from I
   // used it; sending replaces it with the purchase's screen.
   expect(app).toMatch(/\{\s*open\(\.record\(row\.key, token: \$0\.token\)\)/)
+  expect(app).toMatch(/path\[path\.count - 1\] = \.sent\(sent\)/)
   expect(app).toMatch(
-    /if case \.record = path\.last \{ path\.removeLast\(\) \}\s*path\.append\(\.purchase\(shown\)\)/,
+    /SentView\(sent: sent\) \{\s*if path\.last == route \{ path\.removeAll\(\) \}/,
   )
+  expect(amount).toMatch(/Button\(action: done\) \{\s*Text\("Done"\)/)
+  expect(amount).toMatch(/Task\.sleep\(for: \.seconds\(3\)\)\s*done\(\)/)
   // A double tap on I used it opens one Amount screen.
   expect(app).toMatch(
     /private func open\(_ route: Route\) \{\s*guard path\.last != route, !path\.contains\(where: \\\.isRecord\)/,
