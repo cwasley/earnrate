@@ -149,6 +149,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         let use = NudgeUse.asked(info, category: category, action: response.actionIdentifier)
         let changes = info["changes"] != nil
         let applePay = info["applePay"] != nil
+        let watchPurchases = response.notification.request.identifier == Notices.watchPurchasesID
         let offer = info["offer"] as? String
         let news = info["news"] as? [String: String]
         let cardId = info["cardId"] as? String
@@ -168,6 +169,8 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
                 }
             } else if changes {
                 AppModel.shared.go(.changes)
+            } else if watchPurchases {
+                AppModel.shared.go(.watchPurchases)
             } else if applePay {
                 AppModel.shared.go(.purchases)
             } else if let offer {

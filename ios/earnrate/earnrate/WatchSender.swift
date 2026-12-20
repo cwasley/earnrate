@@ -266,7 +266,12 @@ final class WatchSender: NSObject, WCSessionDelegate {
             Task { @MainActor in WatchSender.shared.owe() }
             return nil
         }
-        if receipt?.state == .pending { Task { @MainActor in AppModel.shared.bookWatch() } }
+        if let receipt {
+            Task { @MainActor in
+                AppModel.shared.refreshWatchPurchaseReview()
+                if receipt.state == .pending { AppModel.shared.bookWatch() }
+            }
+        }
         return receipt
     }
 
@@ -287,6 +292,7 @@ final class WatchSender: NSObject, WCSessionDelegate {
 
     // Outcomes the active Watch is owed, after booking or review.
     func sendOwed() {
+        defer { AppModel.shared.refreshWatchPurchaseReview() }
         guard let session, let (_, link) = load() else { return }
         prune(session, for: link)
     }
@@ -299,6 +305,7 @@ final class WatchSender: NSObject, WCSessionDelegate {
         guard let receipts = try? WatchInbox.shared()?.prune(for: link.pairing, retired: link.retired,
                                                              logged: AppModel.shared.watchLogged())
         else { return }
+        AppModel.shared.refreshWatchPurchaseReview()
         let queued = session.outstandingUserInfoTransfers.compactMap { Self.receipt($0.userInfo) }
         for receipt in receipts where !queued.contains(receipt) {
             if let message = receipt.userInfo { session.transferUserInfo(message) }

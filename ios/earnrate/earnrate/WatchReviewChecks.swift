@@ -12,6 +12,8 @@ enum WatchReviewChecks {
     static let row = "category:grocery.supermarket"
 
     static func run(_ engine: Engine) async throws {
+        precondition(Notices.watchPurchasesBody(1) == "A purchase from your Watch needs a look.")
+        precondition(Notices.watchPurchasesBody(2) == "2 purchases from your Watch need a look")
         let manager = FileManager.default
         let root = manager.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
         defer { try? manager.removeItem(at: root) }

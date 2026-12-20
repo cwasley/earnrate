@@ -290,7 +290,7 @@ test('the app prepares while the wallet can be read and sends it only while lock
   )
   // Held tokens are saved at unlock before any purchase is booked.
   expect(body(app, 'func bookWatch(')).toMatch(
-    /await self\.keepHeldTokens\(pairing: pairing, engine: engine\)\s*if await WatchBooking\.shared\.book\(/,
+    /await self\.keepHeldTokens\(pairing: pairing, engine: engine\)\s*let before = try\? inbox\.reviewEvents\(\)\s*if await WatchBooking\.shared\.book\(/,
   )
   expect(body(app, 'private func keepHeldTokens(')).toMatch(
     /catch SpendFailure\.locked \{\s*WatchHereTable\.shared\.held\.putBack\(held\)/,

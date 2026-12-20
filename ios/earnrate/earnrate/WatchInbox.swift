@@ -89,6 +89,10 @@ nonisolated struct WatchInbox {
         try Self.lock.withLock { try read() }
     }
 
+    func reviewEvents() throws -> Set<String> {
+        Set(try entries().filter { $0.state == .review && $0.purchase != nil }.map(\.event))
+    }
+
     // Event and delivery ids already taken, for the engine's `seen`.
     func seen() throws -> [String] {
         try entries().flatMap { [$0.event] + ($0.delivery.map { [$0] } ?? []) }

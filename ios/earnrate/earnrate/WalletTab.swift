@@ -69,6 +69,10 @@ private struct EmptyWallet: View {
                 Section { EasyWalletRow(text: easy.row) }
                     .surfaceRows()
             }
+            if WatchPurchaseTodo.count(in: model) > 0 {
+                Section(model.walletHome.todoTitle) { WatchPurchaseTodo() }
+                    .surfaceRows()
+            }
             if !model.walletHome.plans.tiles.isEmpty {
                 PlanSection(plans: model.walletHome.plans)
             }
@@ -83,6 +87,28 @@ private struct EmptyWallet: View {
         }
         .cardBackdrop(model.home?.welcome.art ?? [])
         .task(id: "\(model.revision)|\(model.dataVersion)") { easy = try? await model.easyWallet() }
+    }
+}
+
+private struct WatchPurchaseTodo: View {
+    @Environment(AppModel.self) private var model
+
+    static func count(in model: AppModel) -> Int {
+        #if DEBUG
+        if WatchBooking.shown, UserDefaults.standard.bool(forKey: "EarnrateWatchToDo") {
+            return WatchReviewFixtures.queue(now: .now).count
+        }
+        #endif
+        return model.watchPurchaseReviewCount
+    }
+
+    var body: some View {
+        Button {
+            model.go(.watchPurchases)
+        } label: {
+            WatchPurchasesRow(count: Self.count(in: model))
+        }
+        .foregroundStyle(Color.primary)
     }
 }
 
@@ -152,7 +178,7 @@ private struct WalletList: View {
                         guard home.sheet != nil else { return }
                         allSheet = true
                     case .todo:
-                        guard !home.todo.isEmpty else { return }
+                        guard !home.todo.isEmpty || WatchPurchaseTodo.count(in: model) > 0 else { return }
                     }
                     // On a cold launch the rows above grow after the first scroll.
                     for pause in [400, 800] {
@@ -308,8 +334,9 @@ private struct WalletList: View {
                 }
             }
 
-            if !home.todo.isEmpty || !home.notes.isEmpty {
+            if !home.todo.isEmpty || !home.notes.isEmpty || WatchPurchaseTodo.count(in: model) > 0 {
                 Section {
+                    if WatchPurchaseTodo.count(in: model) > 0 { WatchPurchaseTodo() }
                     ForEach(allTodo ? home.todo : Array(home.todo.prefix(home.todoShown))) { item in
                         TodoRow(item: item, open: open)
                             .id(item.id)

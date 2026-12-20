@@ -3705,6 +3705,16 @@ struct BillRequest: Equatable {
         return true
     }
 
+    private(set) var watchPurchaseReviewCount = 0
+
+    func refreshWatchPurchaseReview() {
+        guard WatchBooking.shown, let inbox = WatchInbox.shared(), let review = try? inbox.reviewEvents() else { return }
+        if watchPurchaseReviewCount > 0, review.isEmpty {
+            Notices.clearWatchPurchases()
+        }
+        watchPurchaseReviewCount = review.count
+    }
+
     // Watch purchases waiting on this phone, booked one at a time once the
     // wallet can be read, for the active Watch; each outcome goes back to it.
     func bookWatch() {
@@ -3713,6 +3723,7 @@ struct BillRequest: Equatable {
         booking = Task { [weak self] in
             await previous?.value
             guard let self, UIApplication.shared.isProtectedDataAvailable else { return }
+            self.refreshWatchPurchaseReview()
             // A retire made while locked, also after Disconnect left no pairing.
             let retired = WatchSender.shared.retired()
             if !retired.isEmpty {
@@ -3723,8 +3734,15 @@ struct BillRequest: Equatable {
             else { return }
             // Before booking: a purchase from a Here sent while locked names one.
             await self.keepHeldTokens(pairing: pairing, engine: engine)
+            let before = try? inbox.reviewEvents()
             if await WatchBooking.shared.book(pairing: pairing, inbox: inbox, engine: engine) {
                 WatchSender.shared.sendOwed()
+            }
+            self.refreshWatchPurchaseReview()
+            if let before, let after = try? inbox.reviewEvents(), !after.isSubset(of: before) {
+                await Notices.watchPurchases(count: {
+                    (try? inbox.reviewEvents().count) ?? 0
+                }, engine: engine)
             }
         }
     }
