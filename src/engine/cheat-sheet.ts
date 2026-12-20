@@ -450,7 +450,7 @@ function walletSheet(
   })
   const bonuses = wallet.cards.flatMap((held) => {
     const status = bonusStatus(catalog, wallet, held, date)
-    if (status?.state !== 'open') return []
+    if (status?.state !== 'open' || status.remaining === null) return []
     const name = heldName(catalog, held)
     // Rows that name the bonus card, where it matches the row's card, or
     // where it's close to it (as single answers mention it).
@@ -489,7 +489,7 @@ function walletSheet(
         : []),
     ]
     return [
-      `Working on ${possessive(name)} welcome bonus: ${money(status.remaining ?? 0)} more by ${shortDate(status.deadline ?? date)}. ${
+      `Working on ${possessive(name)} welcome bonus: ${money(status.remaining)} more by ${shortDate(status.deadline ?? date)}. ${
         where.length > 0
           ? `It ${where.join(' and ')}, so ${useIt}.`
           : 'It trails the listed cards everywhere, so use it on everyday spending only as needed to reach the bonus.'

@@ -148,7 +148,7 @@ import {
   walletCreditsAt,
   type CreditChoice,
 } from '../../src/engine/credits.ts'
-import { bonusStatus } from '../../src/engine/bonus.ts'
+import { bonusStatus, firstPurchaseBonus } from '../../src/engine/bonus.ts'
 import {
   activationGroup,
   categoryMatches,
@@ -4462,7 +4462,9 @@ export function cardSettings(request: {
               const status = bonusStatus(c, wallet, h, today)
               if (status?.state === 'met' && status.spend !== null)
                 return {
-                  text: `You've spent the ${money(status.spend)} this bonus needs.`,
+                  text: firstPurchaseBonus(status)
+                    ? 'Qualifying purchase recorded.'
+                    : `You've spent the ${money(status.spend)} this bonus needs.`,
                   behind: false,
                 }
               const pace = paceOf(c, wallet, card.id, today)

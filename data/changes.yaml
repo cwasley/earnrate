@@ -3,6 +3,14 @@
 # changed a term after earnrate had recorded the old value correctly; see
 # src/schema/changes.ts for the fields.
 
+- version: '2026.12.19.3'
+  date: 2026-12-19
+  changes:
+    - cause: correction
+      card: capital-one-rei-co-op-mastercard
+      summary: REI Co-op Mastercard welcome bonus tracking now counts the first purchase outside REI within 60 days of opening.
+      source: https://www.capitalone.com/credit-cards/rei/
+
 - version: '2026.12.19.2'
   date: 2026-12-19
   changes:

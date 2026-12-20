@@ -2631,11 +2631,16 @@ function bonusPick(
   } | null = null
   for (const entry of entries) {
     const status = bonusStatus(catalog, wallet, entry.held, date)
-    if (status?.state !== 'open' || date < status.opened) continue
+    if (
+      status?.state !== 'open' ||
+      status.remaining === null ||
+      date < status.opened
+    )
+      continue
     const cost = costOf(entry)
     if (status.value !== null && cost !== null && status.value <= cost) continue
     const behind = behindPace(status, date)
-    const pace = (status.remaining ?? 0) / Math.max(1, status.daysLeft ?? 1)
+    const pace = status.remaining / Math.max(1, status.daysLeft ?? 1)
     if (
       !pick ||
       (behind && !pick.behind) ||
