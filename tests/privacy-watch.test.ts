@@ -84,7 +84,7 @@ test('the app still sends nothing else, and the Changes line names the Watch', (
   )
   expect(page).not.toContain("doesn't use your location")
   expect(page).toContain(
-    'Also December 18: where the Watch app offers it, a purchase you record there goes to your iPhone, which records it like one you enter on the phone; never to earnrate.',
+    'Also December 18: where the Watch app offers it, a purchase recorded there goes to your iPhone, which records it like one you enter on the phone; never to earnrate.',
   )
   expect(page).toContain(
     "are kept on the phone (a paired Apple Watch can get a store's name for five minutes: below), in the app's own storage",
