@@ -209,11 +209,11 @@ struct StoreNudgesSection: View {
                 Text(text.needsCards)
                     .foregroundStyle(Color.inkSecondary)
             }
+            Picker(text.modes.title, selection: Binding(get: { nudges.mode }, set: { nudges.setMode($0) })) {
+                Text(text.modes.auto).tag(StoreNudges.Mode.auto)
+                Text(text.modes.picked).tag(StoreNudges.Mode.picked)
+            }
             if nudges.on {
-                Picker(text.modes.title, selection: Binding(get: { nudges.mode }, set: { nudges.setMode($0) })) {
-                    Text(text.modes.auto).tag(StoreNudges.Mode.auto)
-                    Text(text.modes.picked).tag(StoreNudges.Mode.picked)
-                }
                 if auto, !blocked, let targets = nudges.targets {
                     Text(targets.watching ?? text.nothing)
                         .font(.subheadline)

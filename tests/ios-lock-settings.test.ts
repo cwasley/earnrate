@@ -37,6 +37,17 @@ test('Settings and Card for here gate shopping on the remote switch', async () =
   )
 })
 
+test('store selection stays available with banners off', async () => {
+  const settings = declaration(
+    await swift('NudgeViews.swift'),
+    'struct StoreNudgesSection',
+  )
+  expect(settings).toContain('Picker(text.modes.title')
+  expect(settings.indexOf('Picker(text.modes.title')).toBeLessThan(
+    settings.indexOf('if nudges.on {'),
+  )
+})
+
 test('the Watch stores sheet explains shopping and turns on banners', async () => {
   const explainer = declaration(
     await swift('NudgeViews.swift'),
