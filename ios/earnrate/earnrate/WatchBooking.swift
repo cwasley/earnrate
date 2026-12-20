@@ -89,10 +89,8 @@ import Foundation
 
     var replacing: Bool { (try? read().replaced) == true }
 
-    // `watchSaved` for the wallet as saved: tokens from an older generation
-    // go, and estimates from one are marked stale. Never resets the
-    // generation, so a token from before can't match again. The caller
-    // holds Spending's writer.
+    // The caller holds Spending's writer. A replacement drops all tokens,
+    // even when the new wallet holds the same cards.
     @discardableResult
     func saved(_ wallet: Data?, engine: Engine) async throws -> Int {
         var kept = try read()

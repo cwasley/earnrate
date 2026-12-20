@@ -163,6 +163,18 @@ describe('one booking path', () => {
     expect(settled.ok && settled.request.amount).toBe(54.32)
   })
 
+  test('an older row still books after an unrelated card is added', () => {
+    const before = issue(flat, saved(flat, null))
+    const token = before.tokens.find((t) => t.rowId === ROW)
+    if (!token) throw new Error('no token')
+    const wallet = { cards: [...flat.cards, { id: 'apple-card' }] }
+    const after = saved(wallet, before)
+    expect(after.state.generation).toBe(before.state.generation + 1)
+    expect(
+      check(wallet, after, event(token.token, token.generation)).outcome,
+    ).toBe('exact')
+  })
+
   test('a replacing save moves the generation on: its tokens go and a purchase on one is reviewed', () => {
     const before = issue(flat, saved(flat, null))
     const token = `tok-${ROW}-${String(before.state.generation)}`
@@ -192,14 +204,9 @@ describe('one booking path', () => {
     const token = first.tokens.find((t) => t.rowId === ROW)
     if (!token) throw new Error('no token')
     const reset = { ...gone, tokens: [], pending: [] }
-    const stale = { ...reset, tokens: [token] }
     expect(
-      check(flat, stale, event(token.token, token.generation)),
+      check(flat, reset, event(token.token, token.generation)),
     ).toMatchObject({ outcome: 'review', reason: 'stale' })
-    const restarted = { ...saved(flat, null), tokens: [token] }
-    expect(
-      check(flat, restarted, event(token.token, token.generation)).outcome,
-    ).toBe('exact')
   })
 })
 

@@ -527,7 +527,7 @@ test('a row that no longer stands, a turned period or another route goes to revi
     [{ ...token, token: 'other' }, eventOf(token), {}],
     [token, eventOf(token, { cardId: 'chase-freedom-flex' }), {}],
     [token, eventOf(token, { generation: 2 }), {}],
-    [token, eventOf(token), { session: { ...session, generation: 4 } }],
+    [token, eventOf(token), { session: { ...session, generation: 2 } }],
     [
       token,
       eventOf(token, { day: '2026-12-05', instant: NOW - 24 * HOUR }),
@@ -674,7 +674,14 @@ test('a card removed and added back the same day is a new wallet generation', ()
     pending: [estimate.pending],
   })
 
+  const second = purchase({ event: 'second-exact' }, booked.wallet)
+  if (second.outcome !== 'exact') throw new Error(second.outcome)
+  const next = recordPurchase({ wallet: booked.wallet, ...second.request })
+  if (!next.ok) throw new Error(next.error)
+  expect(capSpent(next.wallet, token.cardId)).toBe(24.68)
+
   const removed = watchSaved({ wallet: { cards: [] }, ...kept })
+  expect(removed.tokens).toEqual([])
   const readded = watchSaved({ wallet, ...removed })
   expect([removed.state.generation, readded.state.generation]).toEqual([2, 3])
   expect(readded.tokens).toEqual([])
@@ -683,7 +690,7 @@ test('a card removed and added back the same day is a new wallet generation', ()
   expect(
     watchPurchase({
       event: eventOf(token, { generation: gen.generation, event: 'event-3' }),
-      token,
+      token: readded.tokens[0] ?? null,
       session: now,
       wallet,
       today: TODAY,
@@ -726,7 +733,7 @@ test('an unknown zone, or a day that is not the instant day in its zone, goes to
   expect(outcome('Mars/Olympus_Mons')).toBe('review:day')
 })
 
-test('new card data sends a row issued under the old to review, as when a store changed category', () => {
+test('an exact purchase is checked with new card data while a legacy estimate is held', () => {
   const token = tokenOf(routeOf(nine, 'here'))
   expect(token).toMatchObject({
     merchantId: 'kroger',
@@ -744,8 +751,8 @@ test('new card data sends a row issued under the old to review, as when a store 
   useCatalog(updated, '2026.12.19')
   try {
     expect(check(token, eventOf(token))).toMatchObject({
-      outcome: 'review',
-      reason: 'stale',
+      outcome: 'exact',
+      request: { merchantId: 'kroger', amount: 12.34 },
     })
     expect(
       watchSettle({
@@ -865,7 +872,7 @@ test('a committed wallet replacement is a new generation, even with the same car
   expect(
     watchPurchase({
       event: eventOf(token, { generation: gen.generation, event: 'event-2' }),
-      token,
+      token: replaced.tokens[0] ?? null,
       session: now,
       wallet,
       today: TODAY,
