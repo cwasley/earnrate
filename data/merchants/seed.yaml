@@ -2107,14 +2107,21 @@
 - {
     id: carnival,
     name: Carnival Cruise Line,
-    aliases: [carnival, carnival cruises],
+    aliases: [carnival, carnival cruises, carnival cruise],
     domains: [carnival.com],
     category: travel.cruise,
   }
 - {
     id: royal-caribbean,
     name: Royal Caribbean,
-    aliases: [royal caribbean international, rccl, royal caribbean cruise],
+    aliases:
+      [
+        royal caribbean international,
+        royal caribbean intl,
+        rccl,
+        royal caribbean cruise,
+        royal caribbean cruises,
+      ],
     domains: [royalcaribbean.com],
     category: travel.cruise,
   }

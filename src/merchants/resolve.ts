@@ -49,15 +49,26 @@ type Found = { key: string; merchant: Merchant }
 
 // Exact match first, then the longest known name the input starts with, so
 // "whole foods market santa monica" still finds Whole Foods.
-function lookup(index: Map<string, Merchant>, query: string): Found | null {
+function lookup(
+  index: Map<string, Merchant>,
+  query: string,
+  explicitCruise = false,
+): Found | null {
   const exact = index.get(query)
   if (exact) return { key: query, merchant: exact }
   // Each word-boundary prefix of the query, longest first: a key never ends
   // in a space, so these are the only keys it can start with.
   for (let end = query.lastIndexOf(' '); end > 0;) {
     const key = query.slice(0, end)
-    const merchant = index.get(withoutFinalPeriods(key))
-    if (merchant) return { key, merchant }
+    const normalized = withoutFinalPeriods(key)
+    const merchant = index.get(normalized)
+    if (
+      merchant &&
+      (!WHOLE_ONLY.has(normalized) ||
+        (merchant.category === 'travel.cruise' &&
+          (explicitCruise || cruiseBooking(query.slice(end + 1)))))
+    )
+      return { key, merchant }
     end = query.lastIndexOf(' ', end - 1)
   }
   return null
@@ -73,6 +84,11 @@ const WHOLE_NAMES: Record<string, string> = {
   national: 'national-car-rental',
   youtube: 'youtube-premium',
 }
+
+// Names in data/merchants that start other stores' names ("Viking Pizza",
+// "Carnival Grill", "Royal Caribbean Bakery"): they count typed whole or
+// with explicit cruise purchase terms.
+const WHOLE_ONLY = new Set(['carnival', 'royal caribbean', 'viking'])
 
 // Gas stations run by stores code differently from regular gas stations, and
 // issuers treat them differently, so "kroger gas" must not resolve to Kroger.
@@ -438,12 +454,30 @@ export function resolveMerchant(
 }
 
 const ONBOARD_CRUISE = 'cruise_onboard'
-const ONBOARD_WORD = /(?:^|[\s(])on(?:[-\s]+)?board(?=$|[\s),.!?])/i
+const ONBOARD_WORD =
+  /(?:^|[\s(*-])(on(?:[-\s]+)?board|seapass)(?=$|[\s),.!?*-])/i
+// A line's own name for its onboard account, which means onboard only there:
+// SeaPass is Royal Caribbean's (data/cruise-lines.yaml cites its FAQ).
+const ONBOARD_ACCOUNTS: Record<string, string> = {
+  seapass: 'royal-caribbean',
+}
 const BARE_BOOKING = /^(?:booking|reservation|sailing)s?$/
+const BARE_CRUISE_PURCHASE = /^(?:fares?|deposits?|tickets?)$/
+const EXPLICIT_CRUISE_BOOKING = /^(?:(?:river )?cruises?|bookings? online)$/
 const CRUISE_BOOKING =
   /\b(?:cruise|cabin|sailing|voyage)s? (?:was |were )?(?:bookings?|booked|reservations?|reserved|fares?|deposits?|tickets?|paid|purchased)\b/
 const BOOKING_A_CRUISE =
   /(?:\b(?:book|booking|booked|reserve|reserving|reserved)|^(?:bookings?|reservations?|deposits?|fares?|tickets?) (?:for|of)) (?:(?:a|an|the|my|our|your) )?(?:(?:next|future|upcoming) )?(?:cruise|cabin|sailing|voyage)s?(?: tickets?)?(?=$| (?:for|from|to|with|in|on|at|next|this)\b)/
+
+function cruiseBooking(words: string): boolean {
+  return (
+    BARE_BOOKING.test(words) ||
+    BARE_CRUISE_PURCHASE.test(words) ||
+    EXPLICIT_CRUISE_BOOKING.test(words) ||
+    CRUISE_BOOKING.test(words) ||
+    BOOKING_A_CRUISE.test(words)
+  )
+}
 
 function onboardCruise(
   catalog: Catalog,
@@ -455,7 +489,7 @@ function onboardCruise(
   const overrides = buildIndex(catalog.merchants.overrides)
   const seeds = buildIndex(catalog.merchants.seed)
   const find = (words: string) =>
-    lookup(overrides, words) ?? lookup(seeds, words)
+    lookup(overrides, words, true) ?? lookup(seeds, words, true)
   const before = normalizeMerchantName(input.slice(0, onboard.index))
   const after = normalizeMerchantName(
     input.slice(onboard.index + onboard[0].length),
@@ -464,14 +498,17 @@ function onboardCruise(
   const match = first ?? find(after)
   if (match?.merchant.category !== 'travel.cruise') return null
   const merchant = match.merchant
+  const account = ONBOARD_ACCOUNTS[(onboard[1] ?? '').toLowerCase()]
+  if (account !== undefined && account !== merchant.id) return null
   const query = normalizeMerchantName(input)
   const exact = overrides.get(query) ?? seeds.get(query)
   if (exact && exact.id !== merchant.id) return null
 
-  const details = first
-    ? [before.slice(first.key.length).trim(), after]
-    : [before, after.slice(match.key.length).trim()]
+  const remainder = (first ? before : after).slice(match.key.length).trim()
+  const details = [remainder, first ? after : before]
+  const cruiseNoun = /\bcruises?$/.exec(withoutFinalPeriods(match.key))?.[0]
   if (
+    (cruiseNoun && CRUISE_BOOKING.test(`${cruiseNoun} ${remainder}`)) ||
     details.some(
       (words) =>
         BARE_BOOKING.test(words) ||
@@ -479,7 +516,7 @@ function onboardCruise(
         BOOKING_A_CRUISE.test(words),
     )
   )
-    return first ? null : resolveQuery(catalog, after, input, channel)
+    return resolveQuery(catalog, first ? query : after, input, channel, true)
 
   const source = catalog.merchants.overrides.includes(merchant)
     ? 'override'
@@ -498,6 +535,7 @@ function resolveQuery(
   query: string,
   input: string,
   channel: Channel | null,
+  explicitCruise = false,
 ): MerchantResolution {
   const overrides = buildIndex(catalog.merchants.overrides)
   const seeds = buildIndex(catalog.merchants.seed)
@@ -524,8 +562,8 @@ function resolveQuery(
       : 'seed'
     return fromMerchant(catalog, booking, source, input, channel, false)
   }
-  const override = lookup(overrides, query)
-  const match = override ?? lookup(seeds, query)
+  const override = lookup(overrides, query, explicitCruise)
+  const match = override ?? lookup(seeds, query, explicitCruise)
   const whole =
     match === null && Object.hasOwn(WHOLE_NAMES, query)
       ? findMerchant(catalog, WHOLE_NAMES[query] ?? '')
