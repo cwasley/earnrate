@@ -4,6 +4,7 @@ import WidgetKit
 // The words the trip's Live Activity and its settings share.
 enum ShoppingWords {
     static let waiting = "Watching for stores"
+    static let watching = "Watching"
     static let over = "Shopping ended"
     static let tap = "Tap for the card here"
     static let hidden = "Unlock to see the card"
@@ -252,7 +253,7 @@ struct ShoppingSmallView: View {
 
     private var title: String {
         switch face {
-        case .waiting: "Watching"
+        case .waiting: ShoppingWords.watching
         case .over: ShoppingWords.over
         case .pick, .expired, .hidden: ShoppingWords.cardForHere
         }

@@ -232,6 +232,13 @@ describe('what the layouts may show', () => {
     }
   })
 
+  test('the compact waiting title comes from ShoppingWords', async () => {
+    const views = await swift('Shared/ShoppingViews.swift')
+    const words = declaration(views, 'enum ShoppingWords')
+    expect(words).toContain('static let watching = "Watching"')
+    expect(views).toContain('case .waiting: ShoppingWords.watching')
+  })
+
   test('the words are short, plain and shared with the settings', async () => {
     const views = await swift('Shared/ShoppingViews.swift')
     const words = declaration(views, 'enum ShoppingWords')
