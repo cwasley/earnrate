@@ -5,7 +5,6 @@
 import { z } from 'zod'
 import { walletProblems } from '../../src/data/integrity.ts'
 import { bonusTerms, countsTowardBonus } from '../../src/engine/bonus.ts'
-import { evaluateCard, purchaseContext } from '../../src/engine/evaluate.ts'
 import { addDays } from '../../src/engine/periods.ts'
 import type { Channel, Recommendation } from '../../src/engine/types.ts'
 import { findMerchant } from '../../src/merchants/resolve.ts'
@@ -590,34 +589,7 @@ function unbookable(
     shown: { taxNet: true, bonus: true },
     allowRuleNote: true,
   })
-  if (blocked) return 'conditions'
-
-  // A store's bonus can fall back to the same base rule in both rankings.
-  const card = catalog.cards.find((c) => c.id === route.cardId)
-  const belowStoreMinimum =
-    card &&
-    card.rules.some((rule) => {
-      const minimum = rule.min_amount
-      if (
-        !rule.match.merchants?.length ||
-        minimum === undefined ||
-        amount >= minimum
-      )
-        return false
-      const ctx = purchaseContext(
-        catalog,
-        wallet,
-        merchant,
-        merchant.category,
-        {
-          amount: minimum,
-          date: day,
-          country: 'US',
-        },
-      )
-      return evaluateCard(card, held, ctx).best.rule?.id === rule.id
-    })
-  return belowStoreMinimum ? 'conditions' : null
+  return blocked ? 'conditions' : null
 }
 
 // Recorded on the phone's today, a purchase from an earlier day would count

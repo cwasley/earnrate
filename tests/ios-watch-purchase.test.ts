@@ -288,7 +288,7 @@ test('a JetBlue Plus dining purchase with only a rule note books once', () => {
   ).toEqual({ outcome: 'duplicate', event: result.event })
 })
 
-test('a Peloton purchase below the structured $150.01 minimum goes to review', () => {
+test('a Peloton purchase books below the minimum and goes to review when the rule changes', () => {
   const wallet = { cards: [{ id: 'chase-sapphire-preferred' }] }
   const updated = structuredClone(catalog)
   const rule = updated.cards
@@ -302,10 +302,18 @@ test('a Peloton purchase below the structured $150.01 minimum goes to review', (
     expect(
       check(token, eventOf(token, { cents: 15000 }), { wallet }),
     ).toMatchObject({
-      outcome: 'review',
-      reason: 'conditions',
+      outcome: 'exact',
       cents: 15000,
     })
+    for (const cents of [15001, 16000]) {
+      expect(check(token, eventOf(token, { cents }), { wallet })).toMatchObject(
+        {
+          outcome: 'review',
+          reason: 'conditions',
+          cents,
+        },
+      )
+    }
   } finally {
     useCatalog(catalog)
   }
