@@ -132,7 +132,7 @@ export const parseCatalogVersion = (raw: unknown): VersionFile =>
   parsePart(
     'catalog version',
     raw,
-    VersionSchema.strip().extend({
+    VersionSchema.extend({
       checks: z
         .record(
           z.string(),
@@ -146,7 +146,7 @@ export const parseCatalogVersion = (raw: unknown): VersionFile =>
         )
         .optional(),
       news: AppNewsSchema.optional(),
-      off: z.array(z.string()).optional().catch(undefined),
+      off: AppOffSchema.optional(),
     }),
   )
 

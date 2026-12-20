@@ -353,9 +353,10 @@ describe("the iPhone app's card data download", () => {
       await build()
       const written = await readVersion()
       expect(written.off).toEqual(['watchHere'])
-      expect(parseCatalogVersion({ ...written, future: 1 }).off).toEqual([
-        'watchHere',
-      ])
+      expect(parseCatalogVersion(written).off).toEqual(['watchHere'])
+      expect(() => parseCatalogVersion({ ...written, future: 1 })).toThrow(
+        /future/,
+      )
       await writeFile(off, '["watchHree"]\n')
       await expect(build()).rejects.toThrow(
         /lockScreen.*watchHere.*watchPurchases.*nudgeUsed/,
