@@ -40,6 +40,21 @@ test('Start shopping asks for location without a notification prompt', async () 
   expect(start).not.toContain('ReminderSchedule')
 })
 
+test('a first shopping tap waits through the upgrade and foreground before starting', async () => {
+  const source = await readFile(
+    path.join(ROOT, 'ios/earnrate/earnrate/StoreNudges.swift'),
+    'utf8',
+  )
+  const start = body(source, 'func startTrip()')
+  expect(start).toMatch(
+    /let firstAsk = access == \.unasked[\s\S]*await askLocation\(\)[\s\S]*if firstAsk[\s\S]*await locationAsk\.waitForUpgrade\(\)\s*await refreshAccess\(\)[\s\S]*Self\.blocker/,
+  )
+  const wait = body(source, 'func waitForUpgrade()')
+  expect(wait).toContain('manager.authorizationStatus != .authorizedWhenInUse')
+  expect(wait).toContain('UIApplication.shared.applicationState == .active')
+  expect(wait).toContain('await Task.sleep')
+})
+
 test('with banners off and no shopping hour, nothing watches, looks or searches', async () => {
   const source = await readFile(
     path.join(ROOT, 'ios/earnrate/earnrate/StoreNudges.swift'),

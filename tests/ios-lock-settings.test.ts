@@ -75,7 +75,7 @@ test('the Start shopping tap requests location directly', async () => {
     'func startTrip()',
   )
   expect(nudges).toMatch(
-    /if access == \.unasked \|\| access == \.whileUsing \{ await askLocation\(\) \}/,
+    /if firstAsk \|\| access == \.whileUsing \{ await askLocation\(\) \}/,
   )
   expect(nudges.indexOf('await askLocation()')).toBeLessThan(
     nudges.indexOf('ShoppingSession.shared.start('),

@@ -398,7 +398,12 @@ nonisolated struct NudgeWatchRows: Decodable {
     func startTrip() async -> TripStart {
         guard PreviewFeatures.on(.lockScreen) else { return .failed }
         access = Self.access(CLLocationManager().authorizationStatus)
-        if access == .unasked || access == .whileUsing { await askLocation() }
+        let firstAsk = access == .unasked
+        if firstAsk || access == .whileUsing { await askLocation() }
+        if firstAsk, access == .whileUsing || access == .always {
+            await locationAsk.waitForUpgrade()
+            await refreshAccess()
+        }
         guard PreviewFeatures.on(.lockScreen) else { return .failed }
         let watchable = places.contains(where: \.lockReady)
         if let blocker = Self.blocker(access: access, hasCards: AppModel.shared.hasCards, mode: mode, watchable: watchable) {
@@ -1837,16 +1842,32 @@ private final class LocationAsk {
             manager.requestWhenInUseAuthorization()
             // Any answer changes this, so wait for it (up to two minutes)
             // before Always.
-            for _ in 0..<1200 where manager.authorizationStatus == .notDetermined {
+            for _ in 0..<1200 {
+                if manager.authorizationStatus != .notDetermined, UIApplication.shared.applicationState == .active { break }
                 try? await Task.sleep(for: .milliseconds(100))
             }
         }
-        // Not waited for: Keep Only While Using changes nothing, and the
-        // prompt doesn't reliably make the app inactive, so there's no
-        // telling when it has gone. AccessWatcher reports Always if given.
         if manager.authorizationStatus == .authorizedWhenInUse {
             manager.requestAlwaysAuthorization()
         }
         return StoreNudges.access(manager.authorizationStatus)
+    }
+
+    // Keep Only While Using leaves authorization unchanged. Bound the wait
+    // even when iOS never makes the app inactive for the prompt.
+    func waitForUpgrade() async {
+        var inactive = false
+        for _ in 0..<1200 {
+            if UIApplication.shared.applicationState == .active {
+                if manager.authorizationStatus != .authorizedWhenInUse { return }
+                if inactive {
+                    try? await Task.sleep(for: .milliseconds(500))
+                    if UIApplication.shared.applicationState == .active { return }
+                }
+            } else {
+                inactive = true
+            }
+            try? await Task.sleep(for: .milliseconds(100))
+        }
     }
 }
