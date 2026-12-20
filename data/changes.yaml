@@ -13,6 +13,52 @@
       now: 150.01
       summary: "The Sapphire Reserve's 10x and Sapphire Preferred's 5x at Peloton now apply only to a purchase over $150, as Chase's terms say, so a smaller purchase earns 1x. With no amount given, answers rank them at 1x and say what a purchase over $150 earns."
       source: https://creditcards.chase.com/rewards-credit-cards/sapphire/reserve
+    - cause: issuer
+      card: chase-sapphire-reserve
+      field: milestones.spend-75k
+      was:
+        {
+          spend: 75000,
+          period: calendar_year,
+          rewards:
+            [
+              IHG One Rewards Diamond Elite status,
+              Southwest A-List status,
+              World of Hyatt Explorist status,
+              up to $500 in Southwest credits on Chase Travel,
+              up to $250 in credits at The Shops at Chase,
+            ],
+        }
+      now:
+        {
+          spend: 75000,
+          period: calendar_year,
+          rewards:
+            [
+              IHG One Rewards Diamond Elite status,
+              World of Hyatt Explorist status,
+              up to $500 in Southwest credits on Chase Travel,
+              up to $250 in credits at The Shops at Chase,
+            ],
+        }
+      source: https://creditcards.chase.com/rewards-credit-cards/sapphire/reserve
+      detected: 2026-12-19
+    - cause: wording
+      card: chase-sapphire-preferred
+      field: annual_fee
+      summary: "Chase's Sapphire Preferred page no longer offers a year of Apple TV, so the annual-fee section stops naming it among the card's perks. It was never counted toward the fee."
+    - cause: quote
+      card: chase-sapphire-reserve
+      field: welcome_offer
+      summary: 'The offer is quoted in two parts, "Earn 100,000 points after you spend $6,000" and "purchases in the first 3 months from account opening", which both versions of the card page show: one says "in purchases", the other "on purchases". The offer itself is unchanged.'
+    - cause: quote
+      card: chase-sapphire-reserve
+      field: credits.exclusive-tables
+      summary: 'The dining credit is quoted as "when you dine at restaurants that are part of the Sapphire Reserve Exclusive Tables program on OpenTable", as the card page now says. The credit is unchanged.'
+    - cause: review
+      card: chase-sapphire-reserve
+      field: offer_checked
+      summary: The welcome offer was re-read on Chase's card page on Dec 19, 2026, after the source check found its old quote on only some loads.
 
 - version: '2026.12.19.1'
   date: 2026-12-19

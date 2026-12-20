@@ -6,6 +6,7 @@ network: visa
 currency: UR
 last_verified: 2026-11-01
 verified_by: claude
+offer_checked: 2026-12-19
 source_urls:
   - https://creditcards.chase.com/rewards-credit-cards/sapphire/reserve
   - https://www.chase.com/personal/credit-cards/rewards-category-faq
@@ -57,11 +58,10 @@ milestones:
     period: calendar_year
     rewards:
       - IHG One Rewards Diamond Elite status
-      - Southwest A-List status
       - World of Hyatt Explorist status
       - up to $500 in Southwest credits on Chase Travel
       - up to $250 in credits at The Shops at Chase
-    note: 'For the primary cardmember. Each lasts the rest of that calendar year and all of the next (Explorist through the following February). A-List needs your Rapid Rewards number linked on Chase.com.'
+    note: 'For the primary cardmember. Each lasts the rest of that calendar year and all of the next (Explorist through the following February).'
 # Merchant statement credits, on top of what the purchase earns.
 credits:
   - id: travel
@@ -188,7 +188,10 @@ evidence:
     quote: 'Annual Membership Fee $795; each authorized user: $195 per year.'
   - rule: welcome_offer
     url: https://creditcards.chase.com/rewards-credit-cards/sapphire/reserve
-    quote: 'Earn 100,000 points after you spend $6,000 in purchases in the first 3 months from account opening'
+    quote: 'Earn 100,000 points after you spend $6,000'
+  - rule: welcome_offer
+    url: https://creditcards.chase.com/rewards-credit-cards/sapphire/reserve
+    quote: 'purchases in the first 3 months from account opening'
   - rule: repeat
     url: https://creditcards.chase.com/rewards-credit-cards/sapphire/reserve
     quote: 'The new cardmember bonus may not be available to you if you previously held this card'
@@ -202,9 +205,6 @@ evidence:
   - rule: spend-75k
     url: https://creditcards.chase.com/rewards-credit-cards/sapphire/reserve
     quote: '$75,000 Spend Benefit – IHG One Rewards Diamond Elite Status'
-  - rule: spend-75k
-    url: https://creditcards.chase.com/rewards-credit-cards/sapphire/reserve
-    quote: '$75,000 Spend Benefit – Southwest Airlines Rapid Rewards A-List Status'
   - rule: spend-75k
     url: https://creditcards.chase.com/rewards-credit-cards/sapphire/reserve
     quote: '$75,000 Spend Benefit – World of Hyatt Explorist Status'
@@ -234,7 +234,7 @@ evidence:
     quote: 'Get up to $150 in statement credits from January through June and again from July through December'
   - rule: exclusive-tables
     url: https://creditcards.chase.com/rewards-credit-cards/sapphire/reserve
-    quote: 'when you dine at restaurants part of the Sapphire Reserve Exclusive Tables program on OpenTable'
+    quote: 'when you dine at restaurants that are part of the Sapphire Reserve Exclusive Tables program on OpenTable'
   - rule: exclusive-tables
     url: https://creditcards.chase.com/rewards-credit-cards/sapphire/reserve
     quote: 'A statement credit will be automatically applied to your account for dining purchases at select restaurants'

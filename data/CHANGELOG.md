@@ -5,6 +5,10 @@ Every change to card rules, merchants, categories or currencies under `data/`. B
 ## 2026.12.19.2
 
 - Chase Sapphire Reserve (10x) and Sapphire Preferred (5x) at Peloton: the bonus now needs a purchase over $150, as Chase's terms say ("Peloton equipment and accessory purchases over $150 through Peloton"), so a smaller purchase earns 1x, and an answer with no amount ranks them at 1x and says what a larger purchase earns. The $5,000 limit across the whole offer still isn't modeled and stays in the note. [Sapphire Reserve](https://creditcards.chase.com/rewards-credit-cards/sapphire/reserve), [Sapphire Preferred](https://creditcards.chase.com/rewards-credit-cards/sapphire/preferred)
+- Chase Sapphire Reserve's $75,000 spend benefits no longer include Southwest A-List status: the card page lists World of Hyatt Explorist, IHG One Rewards Diamond Elite, a $250 credit for The Shops at Chase and a $500 Southwest Airlines Chase Travel credit, and its offer details have no A-List term. The note's line on linking a Rapid Rewards number goes with it. [Sapphire Reserve](https://creditcards.chase.com/rewards-credit-cards/sapphire/reserve)
+- Chase Sapphire Preferred: the card page and its offer details no longer mention a year of complimentary Apple TV, so the annual-fee section stops naming it. It was a named perk only, never counted toward the fee. [Sapphire Preferred](https://creditcards.chase.com/rewards-credit-cards/sapphire/preferred)
+- Chase Sapphire Reserve's welcome offer (100,000 points after $6,000 in 3 months, unchanged) is quoted in two parts that both versions of Chase's card page show ("in purchases" on one, "on purchases" on the other), and its offer is dated Dec 19, 2026, when it was re-read. [Sapphire Reserve](https://creditcards.chase.com/rewards-credit-cards/sapphire/reserve)
+- Chase Sapphire Reserve's $300 Exclusive Tables dining credit (unchanged) is quoted as the card page now words it: "when you dine at restaurants that are part of the Sapphire Reserve Exclusive Tables program on OpenTable". [Sapphire Reserve](https://creditcards.chase.com/rewards-credit-cards/sapphire/reserve)
 
 ## 2026.12.19.1
 
