@@ -12,6 +12,7 @@ struct Spot: Hashable {
     let longitude: Double
     let meters: Double
     var mapID: String? = nil
+    var appleKind: String? = nil
 
     init?(_ name: String, place: Int, in found: [FoundPlace]) {
         guard found.indices.contains(place) else { return nil }
@@ -21,6 +22,7 @@ struct Spot: Hashable {
         longitude = found.coordinate.longitude
         meters = found.meters
         mapID = found.mapID
+        appleKind = found.category
     }
 
     init(_ place: WatchedPlace) {

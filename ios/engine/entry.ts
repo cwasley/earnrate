@@ -1767,6 +1767,7 @@ export function answer(request: {
   whole?: boolean
   // Where `kind` came from, for a place Card for here found.
   kindFrom?: KindFrom | null
+  appleKind?: string | null
   // The amount chip's: in place of one typed with the store; 0 for none.
   amount?: number | null
 }): Answer {
@@ -1799,7 +1800,13 @@ export function answer(request: {
       ? null
       : ([...kinds.quick, ...kinds.more].find((k) => k.key === kindKey)
           ?.category ?? null)
-  const byName = resolvePlace(c, asked.merchant, null)
+  const appleKind = request.appleKind ?? null
+  const byName = resolvePlace(
+    c,
+    asked.merchant,
+    null,
+    kindCategory ?? applePlaceKind(appleKind, appleCategory(c, appleKind)),
+  )
   const asKind = withCallerCategory(byName, kindCategory, c)
   // The kind took the place of how the name reads: an unknown name, or a
   // word for another kind of place ("Cafe" picked as a supermarket).
@@ -2270,7 +2277,7 @@ function recordInto(request: {
         : ([...kinds.quick, ...kinds.more].find((k) => k.key === request.kind)
             ?.category ?? null)
   const merchant = withCallerCategory(
-    resolvePlace(c, asked.merchant, null),
+    resolvePlace(c, asked.merchant, null, kindCategory),
     kindCategory,
     c,
   )
@@ -9322,6 +9329,7 @@ function placeKinds(c: Catalog): { quick: PlaceKind[]; more: PlaceKind[] } {
 
 const APPLE_STORE = 'MKPOICategoryStore'
 const APPLE_FOOD_MARKET = 'MKPOICategoryFoodMarket'
+const APPLE_MARINA = 'MKPOICategoryMarina'
 const DINING = 'dining'
 
 const within = (id: string, parent: string) =>
@@ -9436,6 +9444,9 @@ function appleCategory(c: Catalog, kind: string | null): string | null {
     : null
 }
 
+const applePlaceKind = (kind: string | null, mapped: string | null) =>
+  mapped ?? (kind === APPLE_MARINA ? 'marina' : null)
+
 // A place by its name first, with the query its answer opens with. A store's
 // place of another kind is that store ("Costco Pharmacy" is Costco: how its
 // counter rings up isn't known), unless earnrate's merchant data has that
@@ -9444,8 +9455,9 @@ function placeByName(
   c: Catalog,
   name: string,
   mapped: string | null,
+  placeKind: string | null,
 ): { resolved: MerchantResolution; query: string } {
-  const byName = resolvePlace(c, name, null)
+  const byName = resolvePlace(c, name, null, placeKind)
   if (byName.source === 'none' || byName.source === 'category')
     return { resolved: byName, query: name }
   const asStore = { resolved: byName, query: byName.resolvedName }
@@ -9453,7 +9465,12 @@ function placeByName(
   if (cat === undefined || within(byName.category, cat.id)) return asStore
   const [word] = cat.aliases
   if (word === undefined) return asStore
-  const part = resolvePlace(c, `${byName.resolvedName} ${word}`, null)
+  const part = resolvePlace(
+    c,
+    `${byName.resolvedName} ${word}`,
+    null,
+    placeKind,
+  )
   return part.source !== 'none' && within(part.category, cat.id)
     ? { resolved: part, query: part.resolvedName }
     : asStore
@@ -9495,8 +9512,6 @@ function matchedPlaces(
   for (const { place, index } of sorted) {
     const name = place.name.trim()
     const mapped = appleCategory(c, place.category)
-    const { resolved: byName, query } = placeByName(c, name, mapped)
-    const known = byName.source !== 'none'
     const storeKind = place.category === null || place.category === APPLE_STORE
     const picked =
       place.picked !== undefined &&
@@ -9504,6 +9519,12 @@ function matchedPlaces(
       kindKeys.has(place.picked)
         ? place.picked
         : null
+    const placeKind =
+      picked === null
+        ? applePlaceKind(place.category, mapped)
+        : kindCategoryOf(picked)
+    const { resolved: byName, query } = placeByName(c, name, mapped, placeKind)
+    const known = byName.source !== 'none'
     const apple = mapped !== null && kindKeys.has(mapped) ? mapped : null
     const foodMarket = place.category === APPLE_FOOD_MARKET
     const nameKind =
@@ -10055,7 +10076,7 @@ function arrivalFor(
           ?.category ?? null)
   const merchant = query.trim()
   const resolved = withCallerCategory(
-    resolvePlace(c, merchant, null),
+    resolvePlace(c, merchant, null, kindCategory),
     kindCategory,
     c,
   )

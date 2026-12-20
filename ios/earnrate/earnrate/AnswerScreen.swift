@@ -115,7 +115,7 @@ struct AnswerScreen: View {
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .task(id: key) {
             do {
-                let result = try await model.answer(query, scope: key.scope, kind: key.kind, kindFrom: key.kindFrom, all: key.all, payment: key.payment, abroad: key.abroad, whole: whole, amount: key.amount)
+                let result = try await model.answer(query, scope: key.scope, kind: key.kind, kindFrom: key.kindFrom, appleKind: at?.appleKind, all: key.all, payment: key.payment, abroad: key.abroad, whole: whole, amount: key.amount)
                 guard !Task.isCancelled else { return }
                 displayed = (result, key)
                 failure = nil

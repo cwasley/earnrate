@@ -3398,6 +3398,16 @@ describe('a rotating or promotional rate says when it ends', () => {
 })
 
 describe('answers say why where the pick is', () => {
+  test('Carnival onboard picks the onboard card with a cruise kind', () => {
+    const a = answer({
+      query: 'Carnival onboard',
+      kind: 'travel.cruise',
+      wallet: walletWith(['citi-double-cash', 'usbank-altitude-connect']),
+      today,
+    })
+    expect(a.pick?.cardId).toBe('citi-double-cash')
+  })
+
   test('a welcome bonus pick carries its reason, not the notes', () => {
     const id = 'chase-sapphire-preferred'
     const wallet = ok(
@@ -3676,6 +3686,71 @@ describe('Card for here', () => {
     { name: 'Little Shop', category: 'MKPOICategoryStore', meters: 30 },
   ]
 
+  test('the Maps kind decides whether a name belongs to a cruise line', () => {
+    const rows = nearby({
+      places: [
+        {
+          name: 'Carnival Grill',
+          category: 'MKPOICategoryRestaurant',
+          meters: 10,
+        },
+        {
+          name: 'Carnival Cruise Line Grill',
+          category: 'MKPOICategoryRestaurant',
+          meters: 20,
+        },
+        { name: 'Viking', category: 'MKPOICategoryFoodMarket', meters: 30 },
+        {
+          name: 'Royal Caribbean Cruise Terminal',
+          category: 'MKPOICategoryStore',
+          meters: 40,
+        },
+        { name: 'Carnival', category: 'MKPOICategoryMarina', meters: 50 },
+      ],
+      today,
+    }).rows
+    expect(rows.map(({ query, kind }) => [query, kind])).toEqual([
+      ['Carnival Grill', 'dining'],
+      ['Carnival Cruise Line Grill', 'dining'],
+      ['Viking', 'grocery.supermarket'],
+      ['Royal Caribbean', null],
+      ['Carnival Cruise Line', null],
+    ])
+    const opened = answer({
+      query: 'Viking',
+      kind: 'grocery.supermarket',
+      kindFrom: 'apple',
+      whole: true,
+      today,
+    })
+    expect(opened.kinds?.lead).toBeDefined()
+    expect(
+      nudgeStores({
+        places: [
+          { name: 'Viking', category: 'MKPOICategoryFoodMarket', meters: 30 },
+        ],
+      }).everyday,
+    ).toMatchObject([{ query: 'Viking', kind: 'grocery.supermarket' }])
+  })
+
+  test.each([
+    'MKPOICategoryStore',
+    'MKPOICategoryLandmark',
+    'MKPOICategoryAirport',
+  ])(
+    'an unmapped Maps kind (%s) leaves a cruise name recognizable',
+    (appleKind) => {
+      const opened = answer({
+        query: 'Royal Caribbean Cruise Terminal',
+        appleKind,
+        whole: true,
+        today,
+      })
+      expect(opened.title).toBe('Royal Caribbean')
+      expect(opened.kinds).toBeNull()
+    },
+  )
+
   test('places come nearest first: by name, by Apple kind, or asking', () => {
     const rows = nearby({ places, today }).rows
     expect(rows.map((r) => r.title)).toEqual([
@@ -3848,6 +3923,7 @@ describe('Card for here', () => {
       expect.arrayContaining(['MKPOICategoryRestaurant', 'MKPOICategoryCafe']),
     )
     expect([...rest, ...dining]).not.toContain('MKPOICategoryPark')
+    expect([...rest, ...dining]).not.toContain('MKPOICategoryMarina')
   })
 
   test("a store's places make one row, at the nearest, by the store's name", () => {
