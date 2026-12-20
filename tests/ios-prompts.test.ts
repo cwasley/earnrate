@@ -28,54 +28,25 @@ test('turning on store nudges asks one thing at a time, the Always prompt last',
   expect(always.slice(upgrade)).not.toMatch(/await|sleep/)
 })
 
-test('Lock Screen asks only for location, and switching back asks for notifications only when never asked', async () => {
-  const read = (file: string) =>
-    readFile(path.join(ROOT, 'ios/earnrate/earnrate', file), 'utf8')
-  const source = await read('StoreNudges.swift')
-  const turnOn = body(source, 'func turnOn(')
-  const gate = turnOn.indexOf('if delivery == .notification {')
-  const notifications = turnOn.indexOf('ReminderSchedule.allow()')
-  expect(gate).toBeGreaterThan(-1)
-  expect(notifications).toBeGreaterThan(gate)
-  expect(turnOn.indexOf('ReminderSchedule.allow()', notifications + 1)).toBe(-1)
-
-  const setDelivery = body(source, 'func setDelivery(')
-  const end = setDelivery.indexOf('ShoppingSession.shared.end()')
-  const save = setDelivery.indexOf('preference.save(')
-  const back = setDelivery.indexOf('if next == .notification {')
-  expect(end).toBeGreaterThan(-1)
-  expect(save).toBeGreaterThan(end)
-  expect(setDelivery.indexOf('ReminderSchedule.allow()')).toBeGreaterThan(back)
-  expect(setDelivery).not.toMatch(/locationAsk|startTrip|\.start\(foreground/)
-
-  const allow = body(
-    await read('Reminders.swift'),
-    'static func allow() async -> Bool',
-  )
-  const asked = allow.indexOf('requestAuthorization(')
-  expect(allow.lastIndexOf('case ', asked)).toBe(
-    allow.indexOf('case .notDetermined:'),
-  )
-})
-
-test('a Lock Screen choice writes the banner switch off before anything an older app could misread', async () => {
-  const source = await readFile(
-    path.join(ROOT, 'ios/earnrate/earnrate/ShoppingSession.swift'),
-    'utf8',
-  )
-  const save = body(source, 'func save(on: Bool, delivery: StoreDelivery?)')
-  const lock = save.slice(save.indexOf('case .lockScreen:'))
-  const off = lock.indexOf('defaults.set(false, forKey: Self.onKey)')
-  expect(off).toBeGreaterThan(-1)
-  expect(lock.indexOf('Self.deliveryKey')).toBeGreaterThan(off)
-  expect(lock.indexOf('Self.lockOnKey')).toBeGreaterThan(off)
-  expect(source).toContain('static let onKey = "storeNudgesOn"')
-})
-
-test('between Lock Screen trips nothing watches, looks or searches for stores', async () => {
+test('Start shopping asks for location without a notification prompt', async () => {
   const source = await readFile(
     path.join(ROOT, 'ios/earnrate/earnrate/StoreNudges.swift'),
     'utf8',
+  )
+  const start = body(source, 'func startTrip()')
+  expect(start.indexOf('await askLocation()')).toBeLessThan(
+    start.indexOf('ShoppingSession.shared.start('),
+  )
+  expect(start).not.toContain('ReminderSchedule')
+})
+
+test('with banners off and no shopping hour, nothing watches, looks or searches', async () => {
+  const source = await readFile(
+    path.join(ROOT, 'ios/earnrate/earnrate/StoreNudges.swift'),
+    'utf8',
+  )
+  expect(source).toContain(
+    'var monitoring: Bool { on || ShoppingSession.shared.running }',
   )
   expect(source).toMatch(
     /private var lookingAllowed: Bool \{ monitoring && mode == \.auto/,
@@ -96,7 +67,7 @@ test('between Lock Screen trips nothing watches, looks or searches for stores', 
   )
   const decide = body(source, 'private func decide(')
   const recheck = decide.indexOf(
-    'epoch == begun, on, delivery == .notification',
+    'epoch == begun, on, !ShoppingSession.shared.running',
   )
   expect(recheck).toBeGreaterThan(decide.indexOf('AppModel.shared.raw('))
   expect(
@@ -173,7 +144,7 @@ test('a banner is checked again and posted inside the notice limit', async () =>
   expect(decide.lastIndexOf('keepLog()')).toBeGreaterThan(ask)
   expect(decide.indexOf('await self.post(')).toBeGreaterThan(ask)
   expect(decide).toMatch(
-    /let still: @MainActor \(\) -> Bool = \{ self\.places\.contains \{ \$0\.id == id && !\$0\.muted \} && self\.epoch == begun && self\.on && self\.delivery == \.notification \}/,
+    /let still: @MainActor \(\) -> Bool = \{ self\.places\.contains \{ \$0\.id == id && !\$0\.muted \} && self\.epoch == begun && self\.on && !ShoppingSession\.shared\.running \}/,
   )
 })
 

@@ -4409,6 +4409,11 @@ describe('automatic store nudges', () => {
       watching: null,
       periods: [],
       picks: [],
+      shoppingKinds: [
+        'MKPOICategoryRestaurant',
+        'MKPOICategoryCafe',
+        'MKPOICategoryNightlife',
+      ],
     })
     expect(nudgeTargets({ today }).watching).toBeNull()
   })

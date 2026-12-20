@@ -84,7 +84,6 @@ enum ShoppingChecks {
         await relaunch()
         preferences()
         blockers()
-        gates()
         await callbacks()
         gathering()
         readings()
@@ -430,52 +429,31 @@ enum ShoppingChecks {
         guard let defaults = UserDefaults(suiteName: name) else { return check(false, "no defaults") }
         defer { defaults.removePersistentDomain(forName: name) }
         let current = NudgePreference(defaults: defaults)
-        var older = NudgePreference(defaults: defaults)
-        older.offered = false
-
-        check(current.delivery == .notification && !current.on, "a fresh install isn't Notification and off")
+        current.migrate()
+        check(!current.on, "a fresh install has alerts on")
         defaults.set(true, forKey: NudgePreference.onKey)
-        check(current.delivery == .notification && current.on, "an upgrade with nudges on didn't keep them")
+        defaults.set("notification", forKey: "storeNudgesDelivery")
+        current.migrate()
+        check(current.on, "Notification lost its banner switch")
 
-        current.save(on: true, delivery: .lockScreen)
-        check(current.delivery == .lockScreen && current.on, "Lock Screen didn't save")
-        check(!defaults.bool(forKey: NudgePreference.onKey), "Lock Screen left the banner switch on")
-        check(older.delivery == .notification && !older.on, "an app without Lock Screen would post banners")
-
-        current.save(on: false, delivery: .lockScreen)
-        check(current.delivery == .lockScreen && !current.on, "Lock Screen off didn't save")
-
-        current.save(on: true, delivery: .notification)
-        check(current.delivery == .notification && current.on, "switching back didn't turn banners on")
-        check(!defaults.bool(forKey: NudgePreference.lockOnKey), "switching back left Lock Screen on")
-
-        defaults.set("watch", forKey: NudgePreference.deliveryKey)
-        check(current.delivery == nil && !current.on, "an unknown choice didn't fail closed")
-        current.save(on: false, delivery: nil)
-        check(!defaults.bool(forKey: NudgePreference.onKey) && defaults.string(forKey: NudgePreference.deliveryKey) == "watch", "turning off overwrote a later app's choice")
+        defaults.set("lock", forKey: "storeNudgesDelivery")
+        defaults.set(true, forKey: "storeNudgesLockOn")
+        current.migrate()
+        check(!current.on, "Lock Screen migrated to banners")
+        current.save(on: true)
+        current.migrate()
+        check(current.on, "migration ran again after enabling banners")
     }
 
     private static func blockers() {
         let ok = { (access: StoreNudges.Access, cards: Bool, mode: StoreNudges.Mode, watchable: Bool) in
-            StoreNudges.blocker(on: true, delivery: .lockScreen, access: access, hasCards: cards, mode: mode, watchable: watchable)
+            StoreNudges.blocker(access: access, hasCards: cards, mode: mode, watchable: watchable)
         }
-        check(StoreNudges.blocker(on: true, delivery: .notification, access: .always, hasCards: true, mode: .auto, watchable: true) == .failed, "a trip started for Notification")
-        check(StoreNudges.blocker(on: false, delivery: .lockScreen, access: .always, hasCards: true, mode: .auto, watchable: true) == .failed, "a trip started with alerts off")
-        check(ok(.whileUsing, true, .auto, true) == .needsAlways, "a trip started without Always")
-        check(ok(.always, false, .auto, true) == .needsCards, "a trip started without cards")
-        check(ok(.always, true, .picked, false) == .needsStores, "a picked trip started without stores")
-        check(ok(.always, true, .auto, false) == nil, "an automatic trip needed picked stores")
-        check(ok(.always, true, .picked, true) == nil, "a ready trip was blocked")
-    }
-
-    // Between trips Lock Screen watches nothing; Notification is as before.
-    private static func gates() {
-        check(StoreNudges.monitors(on: true, delivery: .notification, trip: false), "Notification stopped watching")
-        check(!StoreNudges.monitors(on: false, delivery: .notification, trip: false), "watching while off")
-        check(!StoreNudges.monitors(on: true, delivery: .lockScreen, trip: false), "Lock Screen watched between trips")
-        check(StoreNudges.monitors(on: true, delivery: .lockScreen, trip: true), "Lock Screen didn't watch during a trip")
-        check(!StoreNudges.monitors(on: false, delivery: .lockScreen, trip: true), "a trip watched with alerts off")
-        check(!StoreNudges.monitors(on: true, delivery: nil, trip: true), "an unknown choice watched")
+        check(ok(.whileUsing, true, .auto, true) == .needsAlways, "shopping started without Always")
+        check(ok(.always, false, .auto, true) == .needsCards, "shopping started without cards")
+        check(ok(.always, true, .picked, false) == .needsStores, "shopping started without picked stores")
+        check(ok(.always, true, .auto, false) == nil, "automatic shopping needed picked stores")
+        check(ok(.always, true, .picked, true) == nil, "a ready shopping hour was blocked")
     }
 
     // A location callback that comes before ActivityKit says the trip is
@@ -486,10 +464,10 @@ enum ShoppingChecks {
         let session = ShoppingSession(activities: fake, now: { clock.now })
         var changes = 0
         session.changed = { changes += 1 }
-        let accepts = { StoreNudges.accepts(on: true, delivery: .lockScreen, session: session) }
+        let accepts = { StoreNudges.accepts(on: false, session: session) }
 
         check(!accepts(), "a callback between trips was taken")
-        check(StoreNudges.accepts(on: true, delivery: .notification, session: session), "Notification needed a trip")
+        check(StoreNudges.accepts(on: true, session: session), "Notification needed a trip")
         _ = session.start(foreground: true)
         check(accepts(), "a callback during the trip wasn't taken")
 

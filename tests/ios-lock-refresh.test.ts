@@ -46,7 +46,7 @@ describe('the trip table is made at the start and dropped on every change', () =
     const nudges = await swift('earnrate/StoreNudges.swift')
     const changed = body(nudges, 'private func tripChanged(')
     expect(changed).toMatch(
-      /if ShoppingSession\.shared\.running \{[\s\S]*Task \{ await prepareTable\(\) \}/,
+      /if ShoppingSession\.shared\.running \{[\s\S]*Task \{\s*await AppModel\.shared\.workOutNudgesNow\(\)/,
     )
     const app = await swift('earnrate/AppModel.swift')
     const work = body(app, 'private func workOutNudges(')
@@ -65,7 +65,7 @@ describe('the trip table is made at the start and dropped on every change', () =
     const nudges = await swift('earnrate/StoreNudges.swift')
     const prepare = body(nudges, 'func prepareTable(')
     expect(prepare).toMatch(
-      /guard on, delivery == \.lockScreen, stateRead, session\.running,\s*UIApplication\.shared\.isProtectedDataAvailable, AppModel\.shared\.isReady, !AppModel\.shared\.writesWaiting/,
+      /guard stateRead, session\.running,\s*UIApplication\.shared\.isProtectedDataAvailable, AppModel\.shared\.isReady, !AppModel\.shared\.writesWaiting/,
     )
     const generation = prepare.indexOf(
       'let generation = session.tableGeneration',
@@ -133,10 +133,10 @@ describe('the trip table is made at the start and dropped on every change', () =
       live.indexOf('session.arriving('),
     )
     expect(live).toMatch(
-      /await session\.show\(pending, row: shown, still: stands\)/,
+      /await session\.show\(pending, row: row, still: stands\)/,
     )
     expect(live).toMatch(
-      /let stands = \{\s*still\(\) && !time\.expired && basis == Self\.tableBasis\(\)\s*&& !self\.gather\.left\(place\.id, since: pending\.arrived, epoch: begun, departed: self\.departures\.last\(near: place\.location, within: reach\)\)/,
+      /let stands = \{\s*self\.epoch == begun && !time\.expired && basis == Self\.tableBasis\(\)\s*&& WatchedPlace\.pickable\(place\.id, in: self\.places\)\s*&& !self\.gather\.left\(place\.id, since: pending\.arrived, epoch: begun, departed: self\.departures\.last\(near: place\.location, within: reach\)\)/,
     )
     expect(nudges).not.toMatch(/\bdeparted = max\(/)
   })
@@ -152,11 +152,11 @@ describe('the trip table is made at the start and dropped on every change', () =
     )
     const stands = live.slice(
       live.indexOf('let stands = {'),
-      live.indexOf('guard let data'),
+      live.indexOf('guard let row'),
     )
     expect(stands).toMatch(/basis == Self\.tableBasis\(\)/)
     expect(live).toMatch(
-      /await session\.show\(pending, row: shown, still: stands\)/,
+      /await session\.show\(pending, row: row, still: stands\)/,
     )
   })
 
@@ -216,7 +216,7 @@ describe('the trip table is made at the start and dropped on every change', () =
     )
     const stands = live.slice(
       live.indexOf('let stands = {'),
-      live.indexOf('guard let data'),
+      live.indexOf('guard let row'),
     )
     expect(stands).toContain('!time.expired')
     expect(nudges).toMatch(
