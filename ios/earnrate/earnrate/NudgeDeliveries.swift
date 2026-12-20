@@ -106,10 +106,11 @@ nonisolated enum NudgeDeliveries {
 
     // The record sheet opened for one taken on the phone or waiting there:
     // it's the phone's from then on. False for any other.
-    static func opened(_ list: inout [NudgeDelivery], _ id: String) -> Bool {
-        guard let i = list.firstIndex(where: { $0.id == id }), list[i].waiting else { return false }
+    static func opened(_ list: inout [NudgeDelivery], _ id: String) -> NudgeDelivery? {
+        guard let i = list.firstIndex(where: { $0.id == id }), list[i].waiting else { return nil }
+        let queued = list[i]
         list[i].use = NudgeDelivery.phone
-        return true
+        return queued
     }
 
     // Recorded from its sheet, or discarded from Watch purchases.
@@ -121,12 +122,16 @@ nonisolated enum NudgeDeliveries {
         return true
     }
 
-    // Its purchase undone from the sheet: waiting in Watch purchases again.
-    static func requeue(_ list: inout [NudgeDelivery], _ id: String) -> Bool {
-        guard let i = list.firstIndex(where: { $0.id == id }),
-              list[i].use == NudgeDelivery.phone || list[i].use == NudgeDelivery.settled
-        else { return false }
-        list[i].use = NudgeDelivery.queued
+    // The open sheet can put back its own queued copy after the file forgets it at seven days.
+    static func requeue(_ list: inout [NudgeDelivery], _ queued: NudgeDelivery, now: Date) -> Bool {
+        guard queued.waiting, isCurrent(queued, now: now) else { return false }
+        if let i = list.firstIndex(where: { $0.id == queued.id }) {
+            guard list[i].use == NudgeDelivery.phone || list[i].use == NudgeDelivery.settled else { return false }
+            list[i].use = NudgeDelivery.queued
+        } else {
+            guard now.timeIntervalSince(queued.at) >= kept else { return false }
+            list.insert(queued, at: list.firstIndex { $0.at > queued.at } ?? list.endIndex)
+        }
         return true
     }
 

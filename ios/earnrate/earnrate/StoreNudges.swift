@@ -1564,10 +1564,14 @@ nonisolated struct NudgeWatchRows: Decodable {
         for id in waiting { used(id, place: nil, opens: false) }
     }
 
-    // The record sheet is opening for it: false when it's no longer waiting
-    // or this can't be saved, and the sheet stays shut.
-    func opened(_ id: String) -> Bool {
-        changeDeliveries { NudgeDeliveries.opened(&$0, id) } == true
+    // The sheet owns the queued copy so Cancel or Undo can put it back even after seven days.
+    func opened(_ id: String) -> NudgeDelivery? {
+        var queued: NudgeDelivery?
+        let changed = changeDeliveries {
+            queued = NudgeDeliveries.opened(&$0, id)
+            return queued != nil
+        }
+        return changed == true ? queued : nil
     }
 
     // Recorded from its sheet, or discarded from Watch purchases.
@@ -1576,8 +1580,8 @@ nonisolated struct NudgeWatchRows: Decodable {
     }
 
     // Undone from its sheet: it waits in Watch purchases again.
-    func requeue(_ id: String) {
-        _ = changeDeliveries { NudgeDeliveries.requeue(&$0, id) }
+    func requeue(_ queued: NudgeDelivery) {
+        _ = changeDeliveries { NudgeDeliveries.requeue(&$0, queued, now: .now) }
     }
 
     #if DEBUG
