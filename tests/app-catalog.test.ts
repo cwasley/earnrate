@@ -366,6 +366,19 @@ describe("the iPhone app's card data download", () => {
     }
   })
 
+  test.each(['site/CLAUDE.md', 'scripts/CLAUDE.md'])(
+    '%s documents the off list limits and rollout timing',
+    async (file) => {
+      const docs = await readFile(path.join(ROOT, file), 'utf8')
+      const instructions = docs
+        .split('\n')
+        .find((line) => line.includes('site/app-off.json'))
+      expect(instructions).toMatch(/can only turn features off/)
+      expect(instructions).toMatch(/when opened, at most once every 24 hours/)
+      expect(instructions).toMatch(/cached for 5 minutes/)
+    },
+  )
+
   test('the version file is cached briefly, each release for good', async () => {
     const text = await readFile(path.join(ROOT, 'site/public/_headers'), 'utf8')
     const blocks = new Map<string, string[]>()
