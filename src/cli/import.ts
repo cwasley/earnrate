@@ -205,7 +205,9 @@ function formatAnalysis(
   }
   for (const b of a.bonuses) {
     out.push(
-      `Welcome bonus on ${labelOf(b.cardId)}: ${dollarsAndCents(b.before)} → ${dollarsAndCents(b.after)} of ${dollarsAndCents(b.spend)}${b.deadline ? ` by ${shortDate(b.deadline)}` : ''}.`,
+      b.firstPurchase
+        ? `Welcome bonus on ${labelOf(b.cardId)}: qualifying purchase found.`
+        : `Welcome bonus on ${labelOf(b.cardId)}: ${dollarsAndCents(b.before)} → ${dollarsAndCents(b.after)} of ${dollarsAndCents(b.spend)}${b.deadline ? ` by ${shortDate(b.deadline)}` : ''}.`,
     )
   }
   for (const m of a.milestones) {

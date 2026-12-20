@@ -1,4 +1,9 @@
-import { bonusStatus, countsTowardBonus } from '../engine/bonus.ts'
+import {
+  bonusMerchantQualifies,
+  bonusStatus,
+  countsTowardBonus,
+  firstPurchaseBonus,
+} from '../engine/bonus.ts'
 import { HALF_CENT } from '../engine/compare.ts'
 import { capByKey, categoryMatches, usableAt } from '../engine/evaluate.ts'
 import { milestoneProgress } from '../engine/milestones.ts'
@@ -71,6 +76,8 @@ export type BonusProgress = {
   spend: number
   deadline: string | null
   entries: CardLine[] // purchases and refunds counted toward it
+  firstPurchase?: true
+  met?: string
 }
 
 // Every purchase on a card counts toward each of its spend milestones in the
@@ -252,6 +259,7 @@ export function analyzeStatement(
         spend: status.spend,
         deadline: status.deadline,
         entries: [],
+        ...(firstPurchaseBonus(status) ? { firstPurchase: true } : {}),
       })
   }
 
@@ -291,16 +299,19 @@ export function analyzeStatement(
         m.entries.push(entry)
       }
     }
+    const { name, merchant, known } = resolveLine(catalog, line)
     const progress = bonuses.get(cardId)
     if (
       progress &&
+      (!progress.firstPurchase || (progress.after === 0 && line.amount > 0)) &&
       countsTowardBonus(progress, line.date) &&
+      bonusMerchantQualifies(catalog, cardId, merchant.merchantId) &&
       !alreadyRecorded(entry, 'bonus')
     ) {
       progress.after = roundCents(Math.max(0, progress.after + line.amount))
       progress.entries.push(entry)
+      if (progress.firstPurchase) progress.met = line.date.slice(0, 7)
     }
-    const { name, merchant, known } = resolveLine(catalog, line)
     const recorded = {
       cardId,
       merchant: line.description,

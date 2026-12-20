@@ -2,7 +2,11 @@ import { resolveMerchant } from '../merchants/resolve.ts'
 import type { Cap, Card, Credit, Milestone } from '../schema/card.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import type { Wallet, WalletCard } from '../schema/wallet.ts'
-import { bonusStatus, countsTowardBonus } from './bonus.ts'
+import {
+  bonusMerchantQualifies,
+  bonusStatus,
+  countsTowardBonus,
+} from './bonus.ts'
 import {
   evaluateCard,
   purchaseContext,
@@ -130,14 +134,16 @@ function bonusBooking(
   catalog: Catalog,
   wallet: Wallet,
   purchase: RecordedPurchase,
+  merchant: MerchantResolution,
 ): BonusBooking | null {
   const held = wallet.cards.find((c) => c.id === purchase.cardId)
   const status = held ? bonusStatus(catalog, wallet, held, purchase.date) : null
   if (
     !status ||
     status.spend === null ||
-    (status.remaining ?? 0) <= 0 ||
-    !countsTowardBonus(status, purchase.date)
+    status.state !== 'open' ||
+    !countsTowardBonus(status, purchase.date) ||
+    !bonusMerchantQualifies(catalog, status.cardId, merchant.merchantId)
   )
     return null
   return {
@@ -401,7 +407,7 @@ export function bookPurchase(
   catalog: Catalog,
   wallet: Wallet,
   purchase: RecordedPurchase,
-  merchant?: MerchantResolution,
+  merchant = resolveMerchant(catalog, purchase.merchant, purchase.channel),
   country = 'US',
 ): BookedPurchase {
   const allCredits = creditBookings(
@@ -424,7 +430,7 @@ export function bookPurchase(
   const anyCap =
     charged.amount > 0 ? capBooking(catalog, wallet, charged, merchant) : null
   const bonus =
-    charged.amount > 0 ? bonusBooking(catalog, wallet, charged) : null
+    charged.amount > 0 ? bonusBooking(catalog, wallet, charged, merchant) : null
   const allMilestones =
     charged.amount > 0 ? milestoneBookings(catalog, wallet, charged) : []
   const heldOf = (id: string) => wallet.cards.find((c) => c.id === id)

@@ -74,13 +74,15 @@ export function offerOutside(
   cardId: string,
   offer: OfferKey,
 ): string[] | undefined {
+  const outside = offerDaysEntry(catalog, cardId, offer)?.outside
+  if (!outside) return undefined
   const quotes = (
     catalog.cards.find((c) => c.id === cardId)?.evidence ?? []
   ).filter((e) => e.rule === 'welcome_offer')
-  const still = offerDaysEntry(catalog, cardId, offer)?.outside?.filter((m) =>
+  const still = outside.filter((m) =>
     quotes.some((e) => saysOutside(catalog, m, e.quote)),
   )
-  return still === undefined || still.length === 0 ? undefined : still
+  return still.length === 0 ? undefined : still
 }
 
 // "outside of REI", "outside REI" or "non-REI", by the store's name or an
@@ -182,17 +184,29 @@ export function bonusStatus(
       state: 'incomplete',
     }
   }
-  const remaining = roundCents(Math.max(0, spend - bonus.spent))
+  const firstPurchase =
+    spend === 0 && offer && offerOutside(catalog, card.id, offer)
+  const remaining = firstPurchase
+    ? null
+    : roundCents(Math.max(0, spend - bonus.spent))
+  const met = firstPurchase ? bonus.spent > 0 : remaining === 0
   const daysLeft = daysBetween(today, deadline)
   return {
     ...base,
     remaining,
     daysLeft,
-    state: remaining === 0 ? 'met' : daysLeft < 0 ? 'expired' : 'open',
+    state: met ? 'met' : daysLeft < 0 ? 'expired' : 'open',
   }
 }
 
-// Whether a purchase on this date counts toward the bonus.
+export function firstPurchaseBonus(status: BonusStatus): boolean {
+  return (
+    status.spend === 0 &&
+    status.remaining === null &&
+    status.state !== 'incomplete'
+  )
+}
+
 export function countsTowardBonus(
   window: Pick<BonusStatus, 'opened' | 'deadline'>,
   date: string,
@@ -200,6 +214,19 @@ export function countsTowardBonus(
   return (
     date >= window.opened &&
     (window.deadline === null || date <= window.deadline)
+  )
+}
+
+export function bonusMerchantQualifies(
+  catalog: Catalog,
+  cardId: string,
+  merchantId: string | null,
+): boolean {
+  if (merchantId === null) return true
+  const offer = catalog.cards.find((card) => card.id === cardId)?.welcome_offer
+  return (
+    offer === undefined ||
+    offerOutside(catalog, cardId, offer)?.includes(merchantId) !== true
   )
 }
 

@@ -5111,7 +5111,7 @@ describe('#47 a store that may count as another category', () => {
       wallet(['amex-blue-cash-preferred', 'chase-sapphire-preferred']),
       on('Kroger gas'),
     )
-    expectSome(rec.warnings, /^Kroger gas may count as a supermarket instead: /)
+    expectSome(rec.warnings, /^Kroger Gas may count as a supermarket instead: /)
     expectSome(
       rec.warnings,
       /^If it counts as a supermarket, Amex Blue Cash Preferred wins \(6%\)\.$/,

@@ -3,6 +3,22 @@
 # changed a term after earnrate had recorded the old value correctly; see
 # src/schema/changes.ts for the fields.
 
+- version: '2026.12.19.4'
+  date: 2026-12-19
+  changes:
+    - cause: addition
+      categories: [travel.cruise]
+      summary: Added Port Canaveral, Miami, Galveston, Seattle, Sydney and Tórshavn to port search and Port by port, with U.S. dollars, Australian dollars and kroner where applicable.
+      source: https://www.portoftorshavn.com/cruise-ships
+
+- version: '2026.12.19.3'
+  date: 2026-12-19
+  changes:
+    - cause: correction
+      card: capital-one-rei-co-op-mastercard
+      summary: REI Co-op Mastercard welcome bonus tracking now counts the first purchase outside REI within 60 days of opening.
+      source: https://www.capitalone.com/credit-cards/rei/
+
 - version: '2026.12.19.2'
   date: 2026-12-19
   changes:

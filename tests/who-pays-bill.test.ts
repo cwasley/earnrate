@@ -29,6 +29,22 @@ function bill(query: string, options: Omit<WhoPaysBillRequest, 'query'> = {}) {
   return result
 }
 
+test('Who pays does not use the REI welcome bonus to break a tie at REI', () => {
+  const id = 'capital-one-rei-co-op-mastercard'
+  const wallet = WalletSchema.parse({
+    cards: [{ id, bonus: { opened: '2026-11-01' } }],
+  })
+  const result = whoPays(
+    catalog,
+    bill('REI', { amount: 80 }),
+    wallet,
+    [id],
+    today,
+  )
+  expect(result.personal).toBeNull()
+  expect(result.outcome).toBe('either')
+})
+
 test('no purchase until a query or quick pick, no assumed amount', () => {
   expect(whoPaysBill(catalog, { query: ' ', amount: 80 }, today)).toBeNull()
   expect(WHO_PAYS_QUICK).toEqual(['Dining', 'Groceries', 'Gas'])

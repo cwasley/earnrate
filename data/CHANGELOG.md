@@ -2,6 +2,15 @@
 
 Every change to card rules, merchants, categories or currencies under `data/`. Bump `data/VERSION` (`YYYY.MM.DD`, plus `.N` for a second release on the same day) and add a section here in the same commit, with the same release's entries in `data/changes.yaml` (the structured record, each change tagged by cause). Each row cites the issuer page the new value came from.
 
+## 2026.12.19.4
+
+- Port search and Port by port now include Port Canaveral, Miami, Galveston and Seattle in the U.S. [Holland America](https://www.hollandamerica.com/en/us/cruise-destinations/caribbean-cruises/caribbean-ports/port-canaveral-florida-us-pcv), [PortMiami](https://www.miamidade.gov/portmiami/home.page), [Port of Galveston](https://www.portofgalveston.com/cruise-parking/explore-the-port/), [Port of Seattle](https://www.portseattle.org/places/smith-cove-cruise-terminal-pier-91)
+- Sydney uses Australian dollars (AUD). Tórshavn uses Danish kroner (DKK). [Princess Cruises](https://www.princess.com/en-au/blog/sydney-cruise-port), [Tourism Australia](https://www.australia.com/en-gb/facts-and-planning/about-australia/useful-tips.html), [Port of Tórshavn](https://www.portoftorshavn.com/cruise-ships), [Visit Faroe Islands](https://visitfaroeislands.com/en/plan-your-stay/get-ready-for-your-trip/general-facts/money)
+
+## 2026.12.19.3
+
+- REI Co-op Mastercard welcome bonus tracking now counts the first purchase outside REI within 60 days of opening. [Capital One](https://www.capitalone.com/credit-cards/rei/)
+
 ## 2026.12.19.2
 
 - Chase Sapphire Reserve (10x) and Sapphire Preferred (5x) at Peloton: the bonus now needs a purchase over $150, as Chase's terms say ("Peloton equipment and accessory purchases over $150 through Peloton"), so a smaller purchase earns 1x, and an answer with no amount ranks them at 1x and says what a larger purchase earns. The $5,000 limit across the whole offer still isn't modeled and stays in the note. [Sapphire Reserve](https://creditcards.chase.com/rewards-credit-cards/sapphire/reserve), [Sapphire Preferred](https://creditcards.chase.com/rewards-credit-cards/sapphire/preferred)
