@@ -2,7 +2,7 @@
 
 Every change to card rules, merchants, categories or currencies under `data/`. Bump `data/VERSION` (`YYYY.MM.DD`, plus `.N` for a second release on the same day) and add a section here in the same commit, with the same release's entries in `data/changes.yaml` (the structured record, each change tagged by cause). Each row cites the issuer page the new value came from.
 
-## 2026.12.20.1
+## 2026.12.20.2
 
 - The Lock Screen holds picks whose rule notes qualify earnings by how you pay, including mobile wallets and financing.
 

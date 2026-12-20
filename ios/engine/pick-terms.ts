@@ -293,11 +293,11 @@ export function pickBlocked(input: {
     const payment = catalog.perks?.payment_rule_notes?.find(
       (entry) => entry.card === card.id && entry.rule === rule.id,
     )
-    // Rules can update before the app's bundled payment list does.
+    // Rules can update before the app's bundled payment list does, so a
+    // payment keyword holds a note the list doesn't know yet.
     if (
-      payment &&
-      (payment.note_hash === noteHash(rule.note) ||
-        PAYMENT_NOTE.some((keyword) => keyword.test(rule.note ?? '')))
+      payment?.note_hash === noteHash(rule.note) ||
+      PAYMENT_NOTE.some((keyword) => keyword.test(rule.note ?? ''))
     )
       block(rule.note.length <= PICK_LINE_MAX ? rule.note : null)
   }
