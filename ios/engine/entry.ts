@@ -12119,9 +12119,6 @@ export function nudgeTargets(request: {
     picks: [],
   }
   if (wallet === null || wallet.cards.length === 0) return none
-  const shoppingKinds = Object.entries(applePoi)
-    .filter(([, id]) => within(id, DINING))
-    .map(([kind]) => kind)
   const { quick, more } = placeKinds(c)
   const kindKeys = new Set([...quick, ...more].map((k) => k.key))
   const usable = (id: string) =>
@@ -12281,6 +12278,9 @@ export function nudgeTargets(request: {
   const saidNames = pickedCategories
     .filter((id) => said.has(id))
     .map((id) => categoryPhrase(c, id))
+  const shoppingKinds = Object.entries(applePoi)
+    .filter(([, id]) => !watched.has(id) && (within(id, DINING) || usable(id)))
+    .map(([kind]) => kind)
   if (names.length === 0 && picks.length === 0)
     return { ...none, shoppingKinds }
   const places =
@@ -12352,9 +12352,8 @@ export function nudgeWatch(request: {
     const credit = store && kind === null && id !== null && credited.has(id)
     if (place.market) continue
     const exact = exactPlace(c, place)
-    const dining =
-      request.shopping === true && exact && within(resolved.category, DINING)
-    if (resolved.source === 'none' || !autoPlace(c, place, credit, dining))
+    const shopping = request.shopping === true && exact && walkIn(c, resolved)
+    if (resolved.source === 'none' || !autoPlace(c, place, credit, shopping))
       continue
     // A kind's nudge at a rental counter is about its coverage.
     if (
@@ -12375,7 +12374,7 @@ export function nudgeWatch(request: {
           ? periods.map((p) => p.stores[id] ?? null)
           : []
     const shoppingOnly = nudges.every((n) => n === null)
-    if (shoppingOnly && !dining) continue
+    if (shoppingOnly && !shopping) continue
     const byApple = from === 'apple'
     const key = byApple
       ? `kind|${kind ?? ''}`

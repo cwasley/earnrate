@@ -299,6 +299,24 @@ test('stores with nudges precede at most nine hour-only places', () => {
   expect(rows.filter((row) => row.shoppingOnly)).toHaveLength(9)
 })
 
+test('an exact store found during shopping can show the usual card without a nudge', () => {
+  const wallet = { cards: [{ id: 'citi-double-cash' }] }
+  const targets = nudgeTargets({ wallet, today: TODAY })
+  expect(targets.shoppingKinds).toContain('MKPOICategoryFoodMarket')
+  const places = ['Whole Foods Market', 'Whole Foods Market Pharmacy'].map(
+    (name, meters) => ({ name, meters, category: 'MKPOICategoryFoodMarket' }),
+  )
+  expect(nudgeWatch({ places, targets }).rows).toEqual([])
+  const { rows } = nudgeWatch({ places, targets, shopping: true })
+  expect(rows).toMatchObject([{ place: 0, exact: true, shoppingOnly: true }])
+  const t = table(
+    wallet,
+    rows.map((row) => row.query),
+    { targets },
+  )
+  expect(t.stores['whole-foods']?.keys.cardId).toBe('citi-double-cash')
+})
+
 test('restaurant discovery is limited to shopping and prepares the everyday card', () => {
   const wallet = { cards: [{ id: 'citi-double-cash' }] }
   const targets = nudgeTargets({ wallet, today: TODAY })
