@@ -386,6 +386,23 @@ describe('cruise merchants', () => {
     })
   })
 
+  test.each([
+    ['PRINCESS CRUISES-ONBOARD', 'princess-cruises'],
+    ['DISNEY CRUISE LINE-ONBOARD', 'disney-cruise-line'],
+    ['NCL BLISS ONBOARD', 'norwegian-cruise-line'],
+    ['ROYAL CARIBBEAN SEAPASS', 'royal-caribbean'],
+    ['RCCL*SEAPASS', 'royal-caribbean'],
+  ])('%s is an onboard charge', (input, merchantId) => {
+    expect(resolve(input)).toMatchObject({
+      category: 'cruise_onboard',
+      merchantId,
+    })
+  })
+
+  test("SeaPass is Royal Caribbean's account, not every line's", () => {
+    expect(resolve('Silversea SeaPass').category).not.toBe('cruise_onboard')
+  })
+
   test.each(['Windstar Lines', 'Lindblad Construction'])(
     '%s is not classified as a cruise merchant',
     (input) => {

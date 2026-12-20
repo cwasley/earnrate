@@ -445,7 +445,12 @@ export function resolveMerchant(
 }
 
 const ONBOARD_CRUISE = 'cruise_onboard'
-const ONBOARD_WORD = /(?:^|[\s(])on(?:[-\s]+)?board(?=$|[\s),.!?])/i
+const ONBOARD_WORD = /(?:^|[\s(*-])(on(?:[-\s]+)?board|seapass)(?=$|[\s),.!?])/i
+// A line's own name for its onboard account, which means onboard only there:
+// SeaPass is Royal Caribbean's (data/cruise-lines.yaml cites its FAQ).
+const ONBOARD_ACCOUNTS: Record<string, string> = {
+  seapass: 'royal-caribbean',
+}
 const BARE_BOOKING = /^(?:booking|reservation|sailing)s?$/
 const CRUISE_BOOKING =
   /\b(?:cruise|cabin|sailing|voyage)s? (?:was |were )?(?:bookings?|booked|reservations?|reserved|fares?|deposits?|tickets?|paid|purchased)\b/
@@ -471,6 +476,8 @@ function onboardCruise(
   const match = first ?? find(after)
   if (match?.merchant.category !== 'travel.cruise') return null
   const merchant = match.merchant
+  const account = ONBOARD_ACCOUNTS[(onboard[1] ?? '').toLowerCase()]
+  if (account !== undefined && account !== merchant.id) return null
   const query = normalizeMerchantName(input)
   const exact = overrides.get(query) ?? seeds.get(query)
   if (exact && exact.id !== merchant.id) return null
