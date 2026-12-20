@@ -3690,7 +3690,7 @@ describe('#41 online stores', () => {
       )
       expect(rec.ranked[0]?.rate).toBe(1)
       expect(rec.ranked[0]?.reasoning[0]).toBe(
-        `1% cash back. 3% at supermarkets excludes ${store}. ${rate} on ${domain}.`,
+        `1% cash back. 3% at supermarkets doesn't count ${store}; ${domain} earns ${rate}.`,
       )
     },
   )
