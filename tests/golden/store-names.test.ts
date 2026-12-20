@@ -318,6 +318,10 @@ describe('cruise merchants', () => {
   test.each([
     ['Royal Caribbean booking', 'royal-caribbean', 'travel.cruise'],
     ['Royal Caribbean booking online', 'royal-caribbean', 'travel.cruise'],
+    ['Carnival sailing', 'carnival', 'travel.cruise'],
+    ['Carnival sailings', 'carnival', 'travel.cruise'],
+    ['Carnival cabin reservation', 'carnival', 'travel.cruise'],
+    ['Viking booking a voyage', 'viking-cruises', 'travel.cruise'],
     ['Viking cruise', 'viking-cruises', 'travel.cruise'],
     ['Viking river cruise', 'viking-cruises', 'travel.cruise'],
     ['Royal Caribbean drinks onboard', 'royal-caribbean', 'cruise_onboard'],
@@ -343,6 +347,18 @@ describe('cruise merchants', () => {
     expect(resolve('Viking river cruise through Expedia')).toMatchObject({
       merchantId: 'expedia',
       bookedThrough: { site: 'Expedia' },
+    })
+  })
+
+  test.each([
+    'Carnival booking onboard through Chase Travel',
+    'Carnival onboard booking through Chase Travel',
+    'Carnival fare onboard through Chase Travel',
+    'Carnival onboard fare through Chase Travel',
+  ])('%s keeps its booking portal', (input) => {
+    expect(resolve(input)).toMatchObject({
+      merchantId: 'chase-travel',
+      bookedThrough: { brand: 'Carnival Cruise Line', site: 'Chase Travel' },
     })
   })
 
@@ -404,6 +420,13 @@ describe('cruise merchants', () => {
     'CARNIVAL MARKET',
     'Royal Caribbean Bakery',
     'Royal Caribbean. Bakery',
+    'Viking Cabins',
+    'Carnival Cabins',
+    'Royal Caribbean Cabin Rentals',
+    'Viking Sailing Club',
+    'Viking Sailing School',
+    'Viking Voyages Travel',
+    'Carnival Voyage Diner',
   ])('%s is a store, not the cruise line its name starts with', (input) => {
     expect(resolvePlace(catalog, input, null).category).not.toBe(
       'travel.cruise',
@@ -418,6 +441,8 @@ describe('cruise merchants', () => {
     ['VIKING CRUISES', 'viking-cruises'],
     ['VIKING OCEAN CRUISES', 'viking-cruises'],
     ['VIKING RIVER CRUISES', 'viking-cruises'],
+    ['Viking Ocean Cruise', 'viking-cruises'],
+    ['Viking river cruise on the Rhine', 'viking-cruises'],
     ['Viking', 'viking-cruises'],
     ['Royal Caribbean', 'royal-caribbean'],
     ['ROYAL CARIBBEAN CRUISES', 'royal-caribbean'],
@@ -432,6 +457,30 @@ describe('cruise merchants', () => {
   })
 
   test.each([
+    ['Carnival Grill', 'dining'],
+    ['Carnival Cruise Line Grill', 'dining'],
+    ['Viking', 'grocery.supermarket'],
+    ['Royal Caribbean SeaPass', 'gas'],
+    ['Norwegian Cruise Line', 'travel.hotels'],
+  ])('%s does not match a cruise line at a %s place', (input, kind) => {
+    expect(resolvePlace(catalog, input, null, kind).merchantId).toBeNull()
+  })
+
+  test.each([
+    ['Carnival', 'marina'],
+    ['Carnival Terminal', 'port'],
+    ['Carnival Office', 'travel'],
+    ['Carnival Terminal', 'travel.cruise'],
+  ])('%s matches Carnival at a %s place', (input, kind) => {
+    expect(resolvePlace(catalog, input, null, kind)).toMatchObject({
+      category: 'travel.cruise',
+      merchantId: 'carnival',
+    })
+  })
+
+  test.each([
+    ['Carnival drinks onboard through Chase Travel', 'carnival'],
+    ['Carnival onboard tickets at guest services', 'carnival'],
     ['PRINCESS CRUISES-ONBOARD', 'princess-cruises'],
     ['PRINCESS CRUISES-ONBOARD*1234', 'princess-cruises'],
     ['DISNEY CRUISE LINE-ONBOARD', 'disney-cruise-line'],
@@ -446,6 +495,18 @@ describe('cruise merchants', () => {
       merchantId,
     })
   })
+
+  test.each(['travel', 'travel.cruise', 'marina', 'port'])(
+    'NCL BLISS ONBOARD is an onboard charge at a %s place',
+    (kind) => {
+      expect(
+        resolvePlace(catalog, 'NCL BLISS ONBOARD', null, kind),
+      ).toMatchObject({
+        category: 'cruise_onboard',
+        merchantId: 'norwegian-cruise-line',
+      })
+    },
+  )
 
   test("SeaPass is Royal Caribbean's account, not every line's", () => {
     expect(resolve('Silversea SeaPass').category).not.toBe('cruise_onboard')

@@ -438,12 +438,6 @@ card_perks:
             quote: 'Global Entry or TSA PreCheck or NEXUS Application Fee Credit'
           - url: https://creditcards.chase.com/rewards-credit-cards/sapphire/preferred
             quote: 'Receive one statement credit of up to $120 every four years'
-      - kind: subscription
-        order: 3
-        with: Apple TV
-        evidence:
-          - url: https://creditcards.chase.com/rewards-credit-cards/sapphire/preferred
-            quote: 'Get a year of complimentary Apple TV when activated by December 31, 2026'
   - card: chase-sapphire-reserve
     perks:
       - kind: lounge

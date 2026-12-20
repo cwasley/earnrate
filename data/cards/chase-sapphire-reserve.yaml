@@ -6,6 +6,7 @@ network: visa
 currency: UR
 last_verified: 2026-11-01
 verified_by: claude
+offer_checked: 2026-12-19
 source_urls:
   - https://creditcards.chase.com/rewards-credit-cards/sapphire/reserve
   - https://www.chase.com/personal/credit-cards/rewards-category-faq
@@ -46,6 +47,8 @@ rules:
     match: { merchants: [peloton] }
     rate: 10
     geography: us_only
+    # Chase says "over $150"; min_amount means at least.
+    min_amount: 150.01
     valid_from: 2025-04-01
     valid_to: 2027-12-31
     note: Peloton equipment and accessory purchases over $150 bought directly from Peloton, on up to $5,000 in total purchases over the whole offer. Not memberships, apparel or gift cards.
@@ -55,11 +58,10 @@ milestones:
     period: calendar_year
     rewards:
       - IHG One Rewards Diamond Elite status
-      - Southwest A-List status
       - World of Hyatt Explorist status
       - up to $500 in Southwest credits on Chase Travel
       - up to $250 in credits at The Shops at Chase
-    note: 'For the primary cardmember. Each lasts the rest of that calendar year and all of the next (Explorist through the following February). A-List needs your Rapid Rewards number linked on Chase.com.'
+    note: 'For the primary cardmember. Each lasts the rest of that calendar year and all of the next (Explorist through the following February).'
 # Merchant statement credits, on top of what the purchase earns.
 credits:
   - id: travel
@@ -172,6 +174,12 @@ evidence:
   - rule: peloton
     url: https://creditcards.chase.com/rewards-credit-cards/sapphire/reserve
     quote: 'Purchases made outside the U.S. are not eligible. Gift cards and apparel are not eligible.'
+  - rule: peloton
+    url: https://creditcards.chase.com/rewards-credit-cards/sapphire/reserve
+    quote: 'Peloton equipment and accessory purchases over $150 through Peloton from 4/1/2025 through 12/31/2027'
+  - rule: peloton
+    url: https://creditcards.chase.com/rewards-credit-cards/sapphire/reserve
+    quote: 'Only purchases made directly through Peloton'
   - rule: annual_fee
     url: https://creditcards.chase.com/rewards-credit-cards/sapphire/reserve
     quote: '$795 annual fee'
@@ -180,7 +188,10 @@ evidence:
     quote: 'Annual Membership Fee $795; each authorized user: $195 per year.'
   - rule: welcome_offer
     url: https://creditcards.chase.com/rewards-credit-cards/sapphire/reserve
-    quote: 'Earn 100,000 points after you spend $6,000 in purchases in the first 3 months from account opening'
+    quote: 'Earn 100,000 points after you spend $6,000'
+  - rule: welcome_offer
+    url: https://creditcards.chase.com/rewards-credit-cards/sapphire/reserve
+    quote: 'purchases in the first 3 months from account opening'
   - rule: repeat
     url: https://creditcards.chase.com/rewards-credit-cards/sapphire/reserve
     quote: 'The new cardmember bonus may not be available to you if you previously held this card'
@@ -194,9 +205,6 @@ evidence:
   - rule: spend-75k
     url: https://creditcards.chase.com/rewards-credit-cards/sapphire/reserve
     quote: '$75,000 Spend Benefit – IHG One Rewards Diamond Elite Status'
-  - rule: spend-75k
-    url: https://creditcards.chase.com/rewards-credit-cards/sapphire/reserve
-    quote: '$75,000 Spend Benefit – Southwest Airlines Rapid Rewards A-List Status'
   - rule: spend-75k
     url: https://creditcards.chase.com/rewards-credit-cards/sapphire/reserve
     quote: '$75,000 Spend Benefit – World of Hyatt Explorist Status'
@@ -226,7 +234,7 @@ evidence:
     quote: 'Get up to $150 in statement credits from January through June and again from July through December'
   - rule: exclusive-tables
     url: https://creditcards.chase.com/rewards-credit-cards/sapphire/reserve
-    quote: 'when you dine at restaurants part of the Sapphire Reserve Exclusive Tables program on OpenTable'
+    quote: 'when you dine at restaurants that are part of the Sapphire Reserve Exclusive Tables program on OpenTable'
   - rule: exclusive-tables
     url: https://creditcards.chase.com/rewards-credit-cards/sapphire/reserve
     quote: 'A statement credit will be automatically applied to your account for dining purchases at select restaurants'
@@ -234,5 +242,5 @@ evidence:
     url: https://www.chase.com/personal/credit-cards/rewards-category-faq
     quote: 'Bakeries, caterers, meal kit delivery services, and gift card merchants are not included in the category.'
 todo:
-  - "peloton: the $5,000 limit runs across the whole offer (4/1/2025 to 12/31/2027), which no cap period can express, and the $150 minimum per purchase isn't modeled."
+  - 'peloton: the $5,000 limit runs across the whole offer (4/1/2025 to 12/31/2027), which no cap period can express.'
   - "Chase's terms say purchases the $300 travel credit covers earn no points, but earnrate counts the card's rate on the whole purchase with the credit on top (an engine gap). For its other credits the terms don't say, and they're modeled the same way."
