@@ -462,6 +462,7 @@ const ONBOARD_ACCOUNTS: Record<string, string> = {
 }
 const BARE_BOOKING = /^(?:booking|reservation|sailing)s?$/
 const BARE_CRUISE_PURCHASE = /^(?:fares?|deposits?|tickets?)$/
+const EXPLICIT_CRUISE_BOOKING = /^(?:(?:river )?cruises?|bookings? online)$/
 const CRUISE_BOOKING =
   /\b(?:cruise|cabin|sailing|voyage)s? (?:was |were )?(?:bookings?|booked|reservations?|reserved|fares?|deposits?|tickets?|paid|purchased)\b/
 const BOOKING_A_CRUISE =
@@ -471,6 +472,7 @@ function cruiseBooking(words: string): boolean {
   return (
     BARE_BOOKING.test(words) ||
     BARE_CRUISE_PURCHASE.test(words) ||
+    EXPLICIT_CRUISE_BOOKING.test(words) ||
     CRUISE_BOOKING.test(words) ||
     BOOKING_A_CRUISE.test(words)
   )

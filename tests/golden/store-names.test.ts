@@ -317,6 +317,9 @@ describe('cruise merchants', () => {
 
   test.each([
     ['Royal Caribbean booking', 'royal-caribbean', 'travel.cruise'],
+    ['Royal Caribbean booking online', 'royal-caribbean', 'travel.cruise'],
+    ['Viking cruise', 'viking-cruises', 'travel.cruise'],
+    ['Viking river cruise', 'viking-cruises', 'travel.cruise'],
     ['Royal Caribbean drinks onboard', 'royal-caribbean', 'cruise_onboard'],
     ['Carnival onboard cruise deposit', 'carnival', 'travel.cruise'],
     ['Viking spa on board', 'viking-cruises', 'cruise_onboard'],
@@ -333,6 +336,13 @@ describe('cruise merchants', () => {
     ).toEqual({
       brand: 'Royal Caribbean',
       site: 'Expedia',
+    })
+  })
+
+  test('Viking river cruise through Expedia keeps its travel agency', () => {
+    expect(resolve('Viking river cruise through Expedia')).toMatchObject({
+      merchantId: 'expedia',
+      bookedThrough: { site: 'Expedia' },
     })
   })
 
