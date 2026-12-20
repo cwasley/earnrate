@@ -212,7 +212,7 @@ describe('the trip table is made at the start and dropped on every change', () =
     expect(live).toContain('defer { time.end() }')
     expect(live).not.toContain('beginBackgroundTask')
     expect(live).toMatch(
-      /await prepareTableIfWanted\(\)\s*let basis = Self\.tableBasis\(\)\s*guard epoch == begun, !time\.expired else \{ return \}/,
+      /await prepareTableIfWanted\(\)\s*let basis = Self\.tableBasis\(\)\s*guard epoch == begun, !time\.expired else \{ return nil \}/,
     )
     const stands = live.slice(
       live.indexOf('let stands = {'),

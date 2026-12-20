@@ -66,9 +66,7 @@ test('with banners off and no shopping hour, nothing watches, looks or searches'
     /async \{\n\s+pruneDepartures\(\)\n\s+guard accepting\(\) else \{ return \}/,
   )
   const decide = body(source, 'private func decide(')
-  const recheck = decide.indexOf(
-    'epoch == begun, on, !ShoppingSession.shared.running',
-  )
+  const recheck = decide.indexOf('epoch == begun, on,')
   expect(recheck).toBeGreaterThan(decide.indexOf('AppModel.shared.raw('))
   expect(
     decide.indexOf('Notices.ask(.nudge, still: still, submit:'),
@@ -154,7 +152,7 @@ test('a banner is checked again and posted inside the notice limit', async () =>
   expect(decide.lastIndexOf('keepLog()')).toBeGreaterThan(ask)
   expect(decide.indexOf('await self.post(')).toBeGreaterThan(ask)
   expect(decide).toMatch(
-    /let still: @MainActor \(\) -> Bool = \{ self\.places\.contains \{ \$0\.id == id && !\$0\.muted \} && self\.epoch == begun && self\.on && !ShoppingSession\.shared\.running \}/,
+    /let still: @MainActor \(\) -> Bool = \{ self\.places\.contains \{ \$0\.id == id && !\$0\.muted \} && self\.epoch == begun && self\.on \}/,
   )
 })
 

@@ -29,17 +29,25 @@ const GOLD = {
 const SWIFT = path.join(ROOT, 'ios/earnrate/earnrate')
 const swift = (file: string) => readFile(path.join(SWIFT, file), 'utf8')
 
-// Far enough apart that the stop rule's 250 m never joins two of them.
-test('a shopping arrival bypasses the banner decision and budget', async () => {
+test('only an unshown single shopping arrival can fall back to a banner', async () => {
   const source = await swift('StoreNudges.swift')
   const live = declaration(source, 'private func live(')
   expect(live).toContain('await session.show(pending, row: row, still: stands)')
   expect(live).not.toMatch(/Notices\.|nudgeStop|state\.log|post\(/)
   const arrival = declaration(source, 'private func arrived(at batch:')
   expect(arrival).toMatch(
-    /if ShoppingSession\.shared\.running \{\s*await self\.live/,
+    /let fallback = await self\.live[\s\S]*guard let fallback, self\.on else \{ return \}\s*stores = \[fallback\][\s\S]*await self\.decide\(stores,/,
   )
-  expect(arrival).toMatch(/\} else \{\s*await self\.decide/)
+  expect(live).toContain('pending.places.count == 1 ? candidates.first : nil')
+  expect(live).toMatch(
+    /guard let pick = await tripRow.*else \{ return fallback \}/,
+  )
+  expect(live).toMatch(
+    /await session\.show[\s\S]*hereChanged\(true\)\s*return nil/,
+  )
+  expect(declaration(source, 'private func decide(')).not.toContain(
+    '!ShoppingSession.shared.running',
+  )
 })
 
 describe('Nudge me from Card for here keeps the exact name', () => {
@@ -123,7 +131,9 @@ describe('the app commits a Lock Screen stop once, at dispatch', () => {
     expect(stands.slice(0, stands.indexOf('\n    }\n'))).toMatch(
       /guard let trip, trip\.id == id, trip\.id == pending\.trip, time < trip\.deadline else \{ return false \}\s*return generation == pending\.generation && pending\.table == tableGeneration && pending\.expires > time/,
     )
-    expect(source).toMatch(/if stop\?\.places == Set\(places\) \{ return nil \}/)
+    expect(source).toMatch(
+      /if stop\?\.places == Set\(places\) \{ return nil \}/,
+    )
   })
 
   test('a stop counts as shown only when the system took its update', async () => {

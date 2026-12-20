@@ -1086,13 +1086,15 @@ nonisolated struct NudgeWatchRows: Decodable {
         await serially {
             guard self.accepting(), self.epoch == begun else { return }
             self.hereArrived(batch, epoch: begun)
+            var stores = batch.map(\.place)
             if ShoppingSession.shared.running {
-                await self.live(batch, epoch: begun)
+                let fallback = await self.live(batch, epoch: begun)
                 // `arriving` may have retired the stop shown, with no new one.
                 self.hereChanged(false)
-            } else {
-                await self.decide(batch.map(\.place), near: here, after: delay, again: again, epoch: begun)
+                guard let fallback, self.on else { return }
+                stores = [fallback]
             }
+            await self.decide(stores, near: here, after: delay, again: again, epoch: begun)
         }
     }
 
@@ -1203,20 +1205,21 @@ nonisolated struct NudgeWatchRows: Decodable {
         }
     }
 
-    private func live(_ batch: [ArrivalGather.Entry], epoch begun: Int) async {
+    private func live(_ batch: [ArrivalGather.Entry], epoch begun: Int) async -> WatchedPlace? {
         let session = ShoppingSession.shared
         // Before the table's rebuild, which a visit's wake can be cut short in.
         let time = BackgroundTime("store stop")
         defer { time.end() }
         await prepareTableIfWanted()
         let basis = Self.tableBasis()
-        guard epoch == begun, !time.expired else { return }
+        guard epoch == begun, !time.expired else { return nil }
         let current = batch.filter { entry in places.contains { $0.id == entry.place.id && !$0.muted } }
         guard stateRead, let pending = session.arriving(current.map { ($0.place.id, $0.date) })
-        else { return }
+        else { return nil }
         let day = Day.text(.now)
         let reach = visitReach
         let candidates = places.filter { pending.places.contains($0.id) }
+        let fallback = pending.places.count == 1 ? candidates.first : nil
         let stands = {
             self.epoch == begun && !time.expired && basis == Self.tableBasis()
                 && candidates.allSatisfy { place in
@@ -1226,13 +1229,15 @@ nonisolated struct NudgeWatchRows: Decodable {
         }
         var rows: [ShoppingRow] = []
         for place in candidates {
-            guard let pick = await tripRow(for: place, on: day) else { return }
+            guard WatchedPlace.pickable(place.id, in: places) else { return fallback }
+            guard let pick = await tripRow(for: place, on: day) else { return fallback }
             rows.append(pick)
         }
-        guard let row = pending.pick(rows), stands(),
-              await session.show(pending, row: row, still: stands)
-        else { return }
+        guard let row = pending.pick(rows), stands() else { return nil }
+        guard await session.show(pending, row: row, still: stands)
+        else { return stands() ? fallback : nil }
         hereChanged(true)
+        return nil
     }
 
     // The trip's picks, made again from the wallet as it is now: at the
@@ -1322,7 +1327,7 @@ nonisolated struct NudgeWatchRows: Decodable {
             fields["log"] = parsed
         }
         guard let data = try? await AppModel.shared.raw("nudgeStop", fields, wallet: false),
-              epoch == begun, on, !ShoppingSession.shared.running,
+              epoch == begun, on,
               let stop = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let show = stop["show"] as? Bool
         else { return }
@@ -1344,7 +1349,7 @@ nonisolated struct NudgeWatchRows: Decodable {
         // the places aren't counted as nudged. Checked again as the limit
         // counts it, which can wait behind other notices, and posted in
         // the same turn: both logs are saved only once it's posted.
-        let still: @MainActor () -> Bool = { self.places.contains { $0.id == id && !$0.muted } && self.epoch == begun && self.on && !ShoppingSession.shared.running }
+        let still: @MainActor () -> Bool = { self.places.contains { $0.id == id && !$0.muted } && self.epoch == begun && self.on }
         guard still() else { return }
         let identity = NudgeDeliveries.identity(stop)
         _ = await Notices.ask(.nudge, still: still, submit: {
