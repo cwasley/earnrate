@@ -85,9 +85,14 @@ export type AppChecks = Record<string, string | OfferChecks>
 // (tests/ios-version-file.test.ts). `news` (site/app-news.yaml) sits beside
 // `checks`, never inside it, and only when there's an announcement to send,
 // so the file and its ETag don't change without one.
+export const AppOffSchema = z.array(
+  z.enum(['lockScreen', 'watchHere', 'watchPurchases', 'nudgeUsed']),
+)
+
 export type VersionFile = CatalogVersion & {
   checks?: AppChecks | undefined
   news?: AppNews | undefined
+  off?: string[] | undefined
 }
 export type CatalogFile = CatalogVersion & { data: CatalogSource }
 
@@ -141,6 +146,7 @@ export const parseCatalogVersion = (raw: unknown): VersionFile =>
         )
         .optional(),
       news: AppNewsSchema.optional(),
+      off: AppOffSchema.optional(),
     }),
   )
 
@@ -172,6 +178,7 @@ export function versionFile(
   version: CatalogVersion,
   catalog: Catalog,
   news: AppNews = [],
+  off: z.output<typeof AppOffSchema> = [],
 ): VersionFile {
   if (catalog.cards.some((c) => c.id === OFFER_CHECKS_KEY))
     throw new Error(`A card id can't be "${OFFER_CHECKS_KEY}".`)
@@ -190,6 +197,7 @@ export function versionFile(
     version: version.version,
     ...(Object.keys(checks).length > 0 ? { checks } : {}),
     ...(news.length > 0 ? { news } : {}),
+    ...(off.length > 0 ? { off } : {}),
   }
 }
 
