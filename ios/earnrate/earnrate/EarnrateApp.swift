@@ -502,9 +502,12 @@ private struct ShoppingMock: View {
         VStack(spacing: 12) {
             ForEach([ShoppingFixture.waiting, .rate], id: \.self) { fixture in
                 HStack {
-                    Image(systemName: "bag.fill").foregroundStyle(Color("AccentColor"))
+                    Image(systemName: "bag.fill")
+                        .font(ShoppingGlyph.islandFont)
+                        .foregroundStyle(Color("AccentColor"))
                     Spacer()
                     ShoppingGlyph(face: fixture.face(deadline: deadline))
+                        .font(ShoppingGlyph.islandFont)
                 }
                 .padding(.horizontal, 14)
                 .frame(width: 250, height: 37)
@@ -513,6 +516,7 @@ private struct ShoppingMock: View {
             HStack(spacing: 12) {
                 ForEach([ShoppingFixture.waiting, .rate], id: \.self) { fixture in
                     ShoppingGlyph(face: fixture.face(deadline: deadline))
+                        .font(ShoppingGlyph.islandFont)
                         .frame(width: 37, height: 37)
                         .background(.black, in: Circle())
                 }

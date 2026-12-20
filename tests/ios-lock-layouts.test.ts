@@ -147,7 +147,7 @@ describe('what the layouts may show', () => {
     )
     const island = declaration(activity, 'dynamicIsland: { context in')
     expect(island).toMatch(
-      /compactTrailing: \{\s*ShoppingFaceReader\(context: context\) \{ ShoppingGlyph\(face: \$0\) \}\s*\} minimal: \{\s*ShoppingFaceReader\(context: context\) \{ ShoppingGlyph\(face: \$0\) \}/,
+      /compactTrailing: \{\s*ShoppingFaceReader\(context: context\) \{ ShoppingGlyph\(face: \$0\)\.font\(ShoppingGlyph\.islandFont\) \}\s*\} minimal: \{\s*ShoppingFaceReader\(context: context\) \{ ShoppingGlyph\(face: \$0\)\.font\(ShoppingGlyph\.islandFont\) \}/,
     )
     expect(island).toMatch(
       /compactLeading: \{\s*Image\(systemName: "bag\.fill"\)/,

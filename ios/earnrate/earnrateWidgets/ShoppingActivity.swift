@@ -22,12 +22,13 @@ struct ShoppingActivity: Widget {
                 }
             } compactLeading: {
                 Image(systemName: "bag.fill")
+                    .font(ShoppingGlyph.islandFont)
                     .foregroundStyle(Color("AccentColor"))
                     .accessibilityHidden(true)
             } compactTrailing: {
-                ShoppingFaceReader(context: context) { ShoppingGlyph(face: $0) }
+                ShoppingFaceReader(context: context) { ShoppingGlyph(face: $0).font(ShoppingGlyph.islandFont) }
             } minimal: {
-                ShoppingFaceReader(context: context) { ShoppingGlyph(face: $0) }
+                ShoppingFaceReader(context: context) { ShoppingGlyph(face: $0).font(ShoppingGlyph.islandFont) }
             }
             .widgetURL(link(context))
             .keylineTint(Color("AccentColor"))

@@ -206,6 +206,8 @@ struct HeightBudget: Layout {
 // CarPlay (`.small`): a glyph and at most a word or two, never the store
 // or card.
 struct ShoppingGlyph: View {
+    static let islandFont = Font.system(size: 14, weight: .semibold)
+
     let face: ShoppingFace
 
     var body: some View {
