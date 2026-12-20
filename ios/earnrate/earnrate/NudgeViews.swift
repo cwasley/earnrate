@@ -350,16 +350,12 @@ struct StoreNudgesSection: View {
     fileprivate struct Problem: View {
         let text: String
         let button: String
-        var detail: String? = nil
         let action: () -> Void
 
         var body: some View {
             VStack(alignment: .leading, spacing: 6) {
                 Text(text)
                     .foregroundStyle(Color.caution)
-                if let detail {
-                    Text(detail).foregroundStyle(Color.caution)
-                }
                 Button(button, action: action)
                     .buttonStyle(.borderless)
             }
@@ -373,13 +369,22 @@ private struct PreciseLocationProblem: View {
     let showNotifications: Bool
 
     var body: some View {
-        StoreNudgesSection.Problem(
-            text: ShoppingCopy.precise, button: text.denied.open,
-            detail: showNotifications ? text.denied.notificationsOff : nil
-        ) {
-            if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+        VStack(alignment: .leading, spacing: 6) {
+            Text(ShoppingCopy.precise)
+                .foregroundStyle(Color.caution)
+            if showNotifications {
+                Text(text.denied.notificationsOff)
+                    .foregroundStyle(Color.caution)
+            }
+            Button {
+                if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+            } label: {
+                Text(text.denied.open)
+                    .multilineTextAlignment(.leading)
+                    .foregroundStyle(Color("AccentColor"))
+            }
+            .buttonStyle(.plain)
         }
-        .multilineTextAlignment(.leading)
     }
 }
 

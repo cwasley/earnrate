@@ -123,8 +123,17 @@ test('the Precise Location problem keeps the notifications warning below it', as
   )
   const precise = declaration(views, 'struct PreciseLocationProblem')
   expect(precise).toMatch(
-    /ShoppingCopy\.precise[\s\S]*showNotifications \? text\.denied\.notificationsOff/,
+    /Text\(ShoppingCopy\.precise\)[\s\S]*if showNotifications \{\s*Text\(text\.denied\.notificationsOff\)/,
   )
+})
+
+test('the Precise Location button leads both lines when it wraps', async () => {
+  const views = await swift('NudgeViews.swift')
+  const precise = declaration(views, 'struct PreciseLocationProblem')
+  expect(precise).toMatch(
+    /label: \{\s*Text\(text\.denied\.open\)\s*\.multilineTextAlignment\(\.leading\)/,
+  )
+  expect(precise).toContain('.buttonStyle(.plain)')
 })
 
 test('the screenshot sweep reaches both states of Watch stores and a running hour', () => {
