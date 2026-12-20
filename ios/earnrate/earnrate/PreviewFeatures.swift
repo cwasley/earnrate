@@ -1,16 +1,26 @@
 import Foundation
+import Observation
 
-// Features still in preview (the Lock Screen pick, Here on a Watch, Watch
-// purchases and a nudge's I used it): on in Debug builds and in preview
-// archives (`yarn ios:archive --preview`, TestFlight internal testing only),
-// off in every App Store archive. Fixed when the app is built, never at run
-// time, so an App Store install can't turn them on.
-nonisolated enum PreviewFeatures {
-    #if DEBUG || EARNRATE_PREVIEW
+@MainActor @Observable final class PreviewFeatures {
+    enum Feature: String, CaseIterable {
+        case lockScreen, watchHere, watchPurchases, nudgeUsed
+    }
+
     static let on = true
-    #else
-    static let on = false
-    #endif
+    private static let shared = PreviewFeatures()
+    private var off: Set<Feature> = []
+
+    static func on(_ feature: Feature) -> Bool {
+        on && !shared.off.contains(feature)
+    }
+
+    @discardableResult
+    static func use(_ keys: [String]) -> Bool {
+        let off = Set(keys.compactMap(Feature.init(rawValue:)))
+        guard off != shared.off else { return false }
+        shared.off = off
+        return true
+    }
 
     #if EARNRATE_PREVIEW
     // Settings' last line. `yarn ios:archive` finds it in the binary to tell

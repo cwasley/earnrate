@@ -303,7 +303,7 @@ struct BillRequest: Equatable {
         publish: { [unowned self] saved, changed in
             ApplePayLog.shared.publish(saved)
             // A Watch purchase settled here (booked, matched, undone): its Watch hears.
-            if WatchBooking.enabled, let inbox = WatchInbox.shared(), WatchBooking.follow(saved, inbox: inbox) {
+            if let inbox = WatchInbox.shared(), WatchBooking.follow(saved, inbox: inbox) {
                 WatchSender.shared.sendOwed()
             }
             spendingEvidenceRevision += 1
@@ -318,7 +318,7 @@ struct BillRequest: Equatable {
             try easy.reset(notice: nil)
             try dayOne.reset()
             // A booking file this app can't read books nothing, so it never holds up the journal.
-            if WatchBooking.enabled { try? WatchBooking.shared.replaced() }
+            try? WatchBooking.shared.replaced()
             WatchSender.shared.walletReplaced()
             StoreNudges.shared.forgetHere()
         },
@@ -329,7 +329,7 @@ struct BillRequest: Equatable {
         // Every wallet save, and a committed replacement: the Watch's wallet
         // generation. Missed (a crash), the next check or token catches up.
         saved: { [unowned self] wallet, changed in
-            guard WatchBooking.enabled, changed || WatchBooking.shared.replacing,
+            guard changed || WatchBooking.shared.replacing,
                   let engine = try? await purchaseEngine() else { return }
             _ = try? await WatchBooking.shared.saved(wallet, engine: engine)
         }
@@ -1053,6 +1053,7 @@ struct BillRequest: Equatable {
         let base = dataBase
         let defaults = UserDefaults.standard
         if base == CardDataFetcher.site,
+           defaults.stringArray(forKey: CardData.featureOffKey) != nil,
            let last = defaults.object(forKey: dataCheckedKey) as? Date,
            Date.now.timeIntervalSince(last) < 24 * 60 * 60 {
             return nil
@@ -1060,12 +1061,14 @@ struct BillRequest: Equatable {
         do {
             let current = try await engine.info()
             let fetcher = CardDataFetcher(base: base)
-            let sent = defaults.bool(forKey: CardData.newsSavedKey) ? defaults.string(forKey: CardData.etagKey) : nil
+            let hasMetadata = defaults.bool(forKey: CardData.newsSavedKey) && defaults.stringArray(forKey: CardData.featureOffKey) != nil
+            let sent = hasMetadata ? defaults.string(forKey: CardData.etagKey) : nil
             let latest = try await fetcher.latest(etag: sent)
             defaults.set(Date.now, forKey: dataCheckedKey)
-            guard case .version(let release, let etag, let checks, let news) = latest else { return nil }
+            guard case .version(let release, let etag, let checks, let news, let off) = latest else { return nil }
             CardData.saveChecks(checks)
             CardData.saveNews(news)
+            await useFeatureOff(off)
             // The ETag is kept once this release is dealt with, so a check
             // that fails partway is tried again. A release this engine
             // refused once isn't downloaded again.
@@ -1111,6 +1114,16 @@ struct BillRequest: Equatable {
             #endif
             return nil
         }
+    }
+
+    private static func useFeatureOff(_ off: [String]) {
+        CardData.saveFeatureOff(off)
+        let hadLockScreen = NudgePreference.offered
+        let hadWatchPurchases = WatchBooking.enabled
+        guard PreviewFeatures.use(off) else { return }
+        if !hadWatchPurchases && WatchBooking.enabled { WatchHereTable.shared.invalidate() }
+        StoreNudges.shared.featureOffChanged(lockChanged: hadLockScreen != NudgePreference.offered)
+        shared.updateWatch()
     }
 
     // Debug builds can point at another copy of the site, such as
@@ -3108,8 +3121,13 @@ struct BillRequest: Equatable {
         StoreNudges.shared.reloadDeliveries()
         guard UserDefaults.standard.bool(forKey: Self.useWaitsKey) else { return }
         UserDefaults.standard.removeObject(forKey: Self.useWaitsKey)
-        guard WatchBooking.shown, !NudgeDeliveries.waiting(StoreNudges.shared.deliveries).isEmpty else { return }
-        go(.watchPurchases)
+        let waiting = NudgeDeliveries.waiting(StoreNudges.shared.deliveries)
+        guard let first = waiting.first else { return }
+        if WatchBooking.shown {
+            go(.watchPurchases)
+        } else if PreviewFeatures.on(.nudgeUsed) {
+            go(.used(first.id, fromReview: true))
+        }
     }
 
     private func openHere() {
@@ -3602,6 +3620,7 @@ struct BillRequest: Equatable {
         if let live = nudges.watchLive(at: now) {
             compact["live"] = Int64(live.timeIntervalSince1970 * 1000)
         }
+        if !StoreNudges.offersUse { compact["nudgeUsedOff"] = true }
         guard let tables = try? JSONSerialization.data(withJSONObject: compact) else { return }
         let catalog = isReady ? dataVersion : ((try? await purchaseEngine().info().version) ?? "")
         guard !Task.isCancelled else { return }
@@ -3682,14 +3701,15 @@ struct BillRequest: Equatable {
     // Here's token waits in memory until the booking file can be written.
     private func sendPrepared(_ sender: WatchSender, generation: Int) -> Bool {
         let table = WatchHereTable.shared
-        guard WatchArrival.offered,
-              let prepared = table.current(basis: StoreNudges.tableBasis(), link: generation, pairing: sender.pairing())
+        guard let prepared = table.current(basis: StoreNudges.tableBasis(), link: generation, pairing: sender.pairing())
         else { return false }
         let now = Date.now
         let nudges = StoreNudges.shared
         let shown = prepared.shown(nudges.watchHere(at: now))
         var compact = shown.compact
-        var tokens = shown.tokens.mapValues { WatchBooking.Issued(token: $0.token, generation: $0.generation, ticket: $0.ticket) }
+        var tokens = WatchBooking.enabled
+            ? shown.tokens.mapValues { WatchBooking.Issued(token: $0.token, generation: $0.generation, ticket: $0.ticket) }
+            : [:]
         if WatchBooking.enabled, let route = shown.route, let booking = prepared.booking, let pairing = prepared.pairing,
            let expires = ((compact["here"] as? [String: Any])?["expires"] as? NSNumber)?.int64Value {
             let token = table.held.issue(route, pairing: pairing, generation: booking, expires: expires, now: now)
@@ -3699,6 +3719,7 @@ struct BillRequest: Equatable {
         if let live = nudges.watchLive(at: now) {
             compact["live"] = Int64(live.timeIntervalSince1970 * 1000)
         }
+        if !StoreNudges.offersUse { compact["nudgeUsedOff"] = true }
         guard let tables = try? JSONSerialization.data(withJSONObject: compact) else { return false }
         sender.send(tables, catalog: prepared.catalog, generation: generation, recording: WatchBooking.enabled)
         if shown.stale { sender.owe() }
@@ -3718,7 +3739,6 @@ struct BillRequest: Equatable {
     // Watch purchases waiting on this phone, booked one at a time once the
     // wallet can be read, for the active Watch; each outcome goes back to it.
     func bookWatch() {
-        guard WatchBooking.enabled else { return }
         let previous = booking
         booking = Task { [weak self] in
             await previous?.value
@@ -3772,7 +3792,6 @@ struct BillRequest: Equatable {
 
     // The pairing Disconnect ended: its tokens go, and what it sent waits for review.
     func retireWatch(_ pairing: String) {
-        guard WatchBooking.enabled else { return }
         Task { try? await purchases.access { _ in try WatchBooking.shared.retire(pairing, inbox: WatchInbox.shared()) } }
     }
 

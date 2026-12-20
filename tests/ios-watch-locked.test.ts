@@ -265,7 +265,7 @@ test('the app prepares while the wallet can be read and sends it only while lock
   expect(prepare).not.toMatch(/write\(|save\(|UserDefaults/)
   const locked = body(app, 'private func sendPrepared(')
   expect(locked).toMatch(
-    /guard WatchArrival\.offered,\s*let prepared = table\.current\(basis: StoreNudges\.tableBasis\(\), link: generation, pairing: sender\.pairing\(\)\)/,
+    /guard let prepared = table\.current\(basis: StoreNudges\.tableBasis\(\), link: generation, pairing: sender\.pairing\(\)\)/,
   )
   expect(prepare).toContain(
     'table.current(basis: basis, link: link, pairing: sender.pairing()) == nil',

@@ -35,14 +35,14 @@ const copy = async () => {
   return read
 }
 
-describe('Lock Screen stays out of the App Store until its gates pass', () => {
-  test('only a preview build (Debug or TestFlight) offers the choice', async () => {
+describe('Lock Screen controls follow the remote off switch', () => {
+  test('the delivery choice reads the Lock Screen switch', async () => {
     const preference = declaration(
       await swift('ShoppingSession.swift'),
       'struct NudgePreference',
     )
     expect(preference).toContain(
-      'static var offered: Bool { PreviewFeatures.on }',
+      'static var offered: Bool { PreviewFeatures.on(.lockScreen) }',
     )
   })
 

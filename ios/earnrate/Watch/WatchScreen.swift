@@ -153,10 +153,12 @@ nonisolated struct WatchScreen: Equatable {
     let next: Date?
     // The phone books Watch purchases.
     let recording: Bool
+    let nudgeUsedOff: Bool
 
     init(_ snapshot: WatchSnapshot, now: Date, zone: TimeZone = .current) {
         updated = Date(timeIntervalSince1970: Double(snapshot.generated) / 1000)
         recording = snapshot.recording == true
+        nudgeUsedOff = snapshot.tables?.nudgeUsedOff == true
         guard let tables = snapshot.tables, tables.state != .empty, tables.state != .invalid,
               snapshot.current(at: now, zone: zone)
         else {

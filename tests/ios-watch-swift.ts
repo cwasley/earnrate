@@ -180,7 +180,7 @@ extension WatchInbox {
 
 // The phone's and the Watch's link files, compiled with the stand-ins and
 // a test's own main.swift into one program, `dir`/apps.
-export async function buildWatchApps(dir: string, main: string) {
+export async function buildWatchApps(dir: string, main: string, debug = false) {
   const swift = path.join(ROOT, 'ios/earnrate')
   await mkdir(dir, { recursive: true })
   await Promise.all([
@@ -217,6 +217,7 @@ export async function buildWatchApps(dir: string, main: string) {
       'swiftc',
       '-swift-version',
       '5',
+      ...(debug ? ['-D', 'DEBUG'] : []),
       '-default-isolation',
       'MainActor',
       '-I',
@@ -245,6 +246,7 @@ export const WATCH_APP_FILES = [
   'earnrate/WatchInbox.swift',
   'Watch/WatchPairing.swift',
   'Watch/WatchReceiver.swift',
+  'Watch/WatchRecording.swift',
   'Watch/WatchScreen.swift',
   'Watch/PurchaseOutbox.swift',
   'Watch/NudgeHandoffs.swift',

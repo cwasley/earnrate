@@ -162,6 +162,7 @@ nonisolated struct WatchTables: Codable, Equatable {
     let day: String
     let state: State
     let abroad: Bool
+    var nudgeUsedOff: Bool? = nil
     let everyday: [WatchRow]
     let kinds: [WatchRow]
     var here: WatchRow?

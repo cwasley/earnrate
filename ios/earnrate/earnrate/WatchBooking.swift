@@ -8,8 +8,7 @@ import Foundation
 // excluded from backup; a file this app can't read is never written over.
 // A purchase is booked through ApplePayLog's manual path, in the same
 // transaction that checked it, so a Watch purchase pairs with a Wallet tap,
-// undoes and recovers as a phone one does. A preview until the Watch's
-// review and purchase screens ship (`enabled`).
+// undoes and recovers as a phone one does.
 @MainActor final class WatchBooking {
     static let shared: WatchBooking = WatchBooking(file: URL.applicationSupportDirectory.appending(path: fileName),
                                      log: { .shared }, commit: { AppModel.shared.purchases })
@@ -19,17 +18,8 @@ import Foundation
     // WATCH_RETRY_MS: a token outlives its row by the Watch's retry window.
     static let retry: TimeInterval = 7 * 24 * 60 * 60
 
-    // Debug builds book only with `-EarnrateWatchBooking YES`; other builds
-    // book only when archived as a preview, never from the App Store.
-    #if DEBUG
-    static var enabled: Bool { UserDefaults.standard.bool(forKey: "EarnrateWatchBooking") }
-    #else
-    static var enabled: Bool { PreviewFeatures.on }
-    #endif
-
-    // Watch purchases' review on the phone: with booking, and only where a
-    // Watch may be sent a store.
-    static var shown: Bool { enabled && WatchArrival.offered }
+    static var enabled: Bool { PreviewFeatures.on(.watchPurchases) }
+    static var shown: Bool { enabled }
 
     let file: URL
     // Spending's one writer and its log: the app's own, or a check's.

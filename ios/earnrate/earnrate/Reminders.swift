@@ -123,6 +123,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         UNUserNotificationCenter.current().delegate = self
         PreviewFeatures.forgetRetired()
+        PreviewFeatures.use(CardData.featureOff())
         StoreNudges.shared.launch()
         WatchSender.shared.start()
         return true

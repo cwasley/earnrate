@@ -20,11 +20,9 @@ const body = (text: string, head: string) => {
 }
 
 describe('Watch purchases on the phone', () => {
-  test('shows only with Watch booking and the Watch store on', async () => {
+  test('shows while Watch purchases are on', async () => {
     const booking = await source('WatchBooking.swift')
-    expect(booking).toContain(
-      'static var shown: Bool { enabled && WatchArrival.offered }',
-    )
+    expect(booking).toContain('static var shown: Bool { enabled }')
     const settings = await source('WalletSettingsSheet.swift')
     expect(settings).toMatch(
       /if WatchBooking\.shown \{\s*Section \{\s*NavigationLink\(value: Page\.watchPurchases\)/,
@@ -119,7 +117,7 @@ describe('Watch purchases on the phone', () => {
   test('every settled Watch row moves its inbox entry on, and the Watch hears', async () => {
     const app = await source('AppModel.swift')
     expect(app).toMatch(
-      /ApplePayLog\.shared\.publish\(saved\)\s*(\/\/[^\n]*\s*)?if WatchBooking\.enabled, let inbox = WatchInbox\.shared\(\), WatchBooking\.follow\(saved, inbox: inbox\) \{\s*WatchSender\.shared\.sendOwed\(\)/,
+      /ApplePayLog\.shared\.publish\(saved\)\s*(\/\/[^\n]*\s*)?if let inbox = WatchInbox\.shared\(\), WatchBooking\.follow\(saved, inbox: inbox\) \{\s*WatchSender\.shared\.sendOwed\(\)/,
     )
     const followed = body(
       await source('WatchBooking.swift'),
