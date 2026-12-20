@@ -5,6 +5,9 @@ source_urls:
   - https://www.trade.gov/country-commercial-guides/panama-business-travel
   # SV: State Department guidance on using the dollar in El Salvador.
   - https://travel.state.gov/en/international-travel/travel-advisories/el-salvador.html
+  # AU and FO: currency guidance from their tourism boards.
+  - https://www.australia.com/en-gb/facts-and-planning/about-australia/useful-tips.html
+  - https://visitfaroeislands.com/en/plan-your-stay/get-ready-for-your-trip/general-facts/money
   # dollars_taken and pegs, quoted under evidence.
   - https://www.trade.gov/country-commercial-guides/bahamas-business-travel
   - https://www.trade.gov/country-commercial-guides/barbados-business-travel
@@ -14,6 +17,7 @@ source_urls:
 currencies:
   AG: XCD
   AS: USD
+  AU: AUD
   AW: AWG
   BB: BBD
   BM: BMD
@@ -31,6 +35,7 @@ currencies:
   ES: EUR
   FI: EUR
   FM: USD
+  FO: DKK
   FR: EUR
   GB: GBP
   GD: XCD

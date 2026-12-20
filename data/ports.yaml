@@ -7,6 +7,19 @@
 # line's island with no such page is `maybe-cruise-account`.
 # Schema: src/schema/ports.ts.
 
+# U.S. Gulf and Atlantic coasts
+- id: port-canaveral
+  name: Port Canaveral
+  country: US
+- id: miami
+  name: Miami
+  country: US
+  aliases: [portmiami, port of miami]
+- id: galveston
+  name: Galveston
+  country: US
+  aliases: [port of galveston]
+
 # The Bahamas
 - id: nassau
   name: Nassau
@@ -168,7 +181,11 @@
   country: BM
   aliases: [bermuda, royal naval dockyard, dockyard]
 
-# Alaska and British Columbia
+# Pacific Northwest and Alaska
+- id: seattle
+  name: Seattle
+  country: US
+  aliases: [port of seattle]
 - id: juneau
   name: Juneau
   country: US
@@ -284,3 +301,11 @@
   name: Reykjavík
   country: IS
   aliases: [reykjavik]
+- id: torshavn
+  name: Tórshavn
+  country: FO
+
+# Australia
+- id: sydney
+  name: Sydney
+  country: AU
