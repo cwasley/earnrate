@@ -1,6 +1,10 @@
 import { describe, expect, test } from 'vitest'
 import { loadCatalog } from '../../src/data/load.ts'
-import { findCategory, resolveMerchant } from '../../src/merchants/resolve.ts'
+import {
+  findCategory,
+  resolveMerchant,
+  resolvePlace,
+} from '../../src/merchants/resolve.ts'
 
 const catalog = await loadCatalog()
 const resolve = (name: string) => resolveMerchant(catalog, name, null)
@@ -312,6 +316,49 @@ describe('cruise merchants', () => {
   })
 
   test.each([
+    ['Royal Caribbean booking', 'royal-caribbean', 'travel.cruise'],
+    ['Royal Caribbean booking online', 'royal-caribbean', 'travel.cruise'],
+    ['Viking cruise', 'viking-cruises', 'travel.cruise'],
+    ['Viking river cruise', 'viking-cruises', 'travel.cruise'],
+    ['Royal Caribbean drinks onboard', 'royal-caribbean', 'cruise_onboard'],
+    ['Carnival onboard cruise deposit', 'carnival', 'travel.cruise'],
+    ['Viking spa on board', 'viking-cruises', 'cruise_onboard'],
+  ])(
+    '%s resolves by its explicit cruise purchase',
+    (input, merchantId, category) => {
+      expect(resolve(input)).toMatchObject({ category, merchantId })
+    },
+  )
+
+  test('Royal Caribbean fare through Expedia keeps its travel agency', () => {
+    expect(
+      resolve('Royal Caribbean fare through Expedia').bookedThrough,
+    ).toEqual({
+      brand: 'Royal Caribbean',
+      site: 'Expedia',
+    })
+  })
+
+  test('Viking river cruise through Expedia keeps its travel agency', () => {
+    expect(resolve('Viking river cruise through Expedia')).toMatchObject({
+      merchantId: 'expedia',
+      bookedThrough: { site: 'Expedia' },
+    })
+  })
+
+  test.each([
+    ['Carnival cruise deposit onboard', 'carnival'],
+    ['Carnival cruise fares onboard', 'carnival'],
+    ['Carnival cruise tickets paid onboard', 'carnival'],
+    ['Paid onboard Royal Caribbean cruises fares', 'royal-caribbean'],
+  ])('%s keeps the fare named across the cruise alias', (input, merchantId) => {
+    expect(resolve(input)).toMatchObject({
+      category: 'travel.cruise',
+      merchantId,
+    })
+  })
+
+  test.each([
     'Silversea onboard cruise ticket through Chase Travel',
     'Buy a cruise ticket onboard Silversea through Chase Travel',
   ])('%s uses the booking portal', (input) => {
@@ -342,6 +389,66 @@ describe('cruise merchants', () => {
     'MSC Mediterranean Shipping Company',
   ])('%s is not classified as MSC Cruises', (input) => {
     expect(resolve(input).category).not.toBe('travel.cruise')
+  })
+
+  test.each([
+    'Viking Pizza',
+    'Viking. Pizza',
+    'Viking Gas',
+    'Viking Supermarket',
+    'Viking Range',
+    'SQ *VIKING LANES',
+    'Carnival Grill',
+    'Carnival Supermarket',
+    'Carnival Foods',
+    'CARNIVAL MARKET',
+    'Royal Caribbean Bakery',
+    'Royal Caribbean. Bakery',
+  ])('%s is a store, not the cruise line its name starts with', (input) => {
+    expect(resolvePlace(catalog, input, null).category).not.toBe(
+      'travel.cruise',
+    )
+  })
+
+  test.each([
+    ['CARNIVAL CRUISE LINE', 'carnival'],
+    ['CARNIVAL CRUISES', 'carnival'],
+    ['CARNIVAL CRUISE LIN', 'carnival'],
+    ['Carnival', 'carnival'],
+    ['VIKING CRUISES', 'viking-cruises'],
+    ['VIKING OCEAN CRUISES', 'viking-cruises'],
+    ['VIKING RIVER CRUISES', 'viking-cruises'],
+    ['Viking', 'viking-cruises'],
+    ['Royal Caribbean', 'royal-caribbean'],
+    ['ROYAL CARIBBEAN CRUISES', 'royal-caribbean'],
+    ['ROYAL CARIBBEAN INTL', 'royal-caribbean'],
+    ['NCL*BLISS', 'norwegian-cruise-line'],
+    ['NORWEGIAN CRUISE LINE', 'norwegian-cruise-line'],
+  ])('%s is still the cruise line', (input, merchantId) => {
+    expect(resolvePlace(catalog, input, null)).toMatchObject({
+      category: 'travel.cruise',
+      merchantId,
+    })
+  })
+
+  test.each([
+    ['PRINCESS CRUISES-ONBOARD', 'princess-cruises'],
+    ['PRINCESS CRUISES-ONBOARD*1234', 'princess-cruises'],
+    ['DISNEY CRUISE LINE-ONBOARD', 'disney-cruise-line'],
+    ['NCL BLISS ONBOARD', 'norwegian-cruise-line'],
+    ['ROYAL CARIBBEAN SEAPASS', 'royal-caribbean'],
+    ['ROYAL CARIBBEAN*SEAPASS*1234', 'royal-caribbean'],
+    ['RCCL*SEAPASS', 'royal-caribbean'],
+    ['RCCL*SEAPASS-1234', 'royal-caribbean'],
+  ])('%s is an onboard charge', (input, merchantId) => {
+    expect(resolve(input)).toMatchObject({
+      category: 'cruise_onboard',
+      merchantId,
+    })
+  })
+
+  test("SeaPass is Royal Caribbean's account, not every line's", () => {
+    expect(resolve('Silversea SeaPass').category).not.toBe('cruise_onboard')
   })
 
   test.each(['Windstar Lines', 'Lindblad Construction'])(

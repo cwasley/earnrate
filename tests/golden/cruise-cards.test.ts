@@ -73,3 +73,21 @@ describe("each cruise line's card earns its bonus on that line's fares and onboa
     },
   )
 })
+
+describe('onboard charges earn as onboard, not as a cruise fare', () => {
+  goldenTest.each([
+    'PRINCESS CRUISES-ONBOARD',
+    'DISNEY CRUISE LINE-ONBOARD',
+    'ROYAL CARIBBEAN SEAPASS',
+    'RCCL*SEAPASS',
+  ])('Chase Sapphire Preferred at %s: 1x', (merchant) => {
+    const row = pick('chase-sapphire-preferred', merchant).ranked.find(
+      (r) => r.cardId === 'chase-sapphire-preferred',
+    )
+    expect(row?.effectiveReturnPct).toBeCloseTo(
+      pick('chase-sapphire-preferred', 'Hardware store').ranked.find(
+        (r) => r.cardId === 'chase-sapphire-preferred',
+      )?.effectiveReturnPct ?? 0,
+    )
+  })
+})

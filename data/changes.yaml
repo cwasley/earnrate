@@ -3,6 +3,18 @@
 # changed a term after earnrate had recorded the old value correctly; see
 # src/schema/changes.ts for the fields.
 
+- version: '2026.12.19.1'
+  date: 2026-12-19
+  changes:
+    - cause: addition
+      merchants: [carnival]
+      field: aliases
+      summary: A cut-off CARNIVAL CRUISE LIN resolves to Carnival Cruise Line.
+    - cause: addition
+      merchants: [royal-caribbean]
+      field: aliases
+      summary: ROYAL CARIBBEAN CRUISES and ROYAL CARIBBEAN INTL resolve to Royal Caribbean.
+
 - version: '2026.12.18.3'
   date: 2026-12-18
   changes:
