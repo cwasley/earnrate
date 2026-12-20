@@ -328,7 +328,9 @@ test('restaurant discovery is limited to shopping and prepares the everyday card
   expect(nudgeWatch({ places, targets, shopping: true }).rows).toMatchObject([
     { query: 'Chick-fil-A', exact: true, shoppingOnly: true },
   ])
-  const t = table(wallet, [], { targets })
+  expect(table(wallet, [], { targets }).stores).toEqual({})
+  const t = table(wallet, ['Chick-fil-A'], { targets })
+  expect(Object.keys(t.stores)).toEqual(['chick-fil-a'])
   expect(t.stores['chick-fil-a']?.keys.cardId).toBe('citi-double-cash')
 })
 

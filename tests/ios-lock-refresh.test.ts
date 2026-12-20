@@ -230,6 +230,16 @@ describe('the trip table is made at the start and dropped on every change', () =
     expect(stopped).toContain('defer { time.end() }')
   })
 
+  test('a shopping visit waits for the newly found stores before arrival', async () => {
+    const look = body(
+      await swift('earnrate/StoreNudges.swift'),
+      'private func replaceNearby(',
+    )
+    expect(look).toMatch(
+      /if stop != nil && ShoppingSession\.shared\.running \{\s*await AppModel\.shared\.workOutNudgesNow\(\)/,
+    )
+  })
+
   test('a place renamed under the same id loses its row', async () => {
     const nudges = await swift('earnrate/StoreNudges.swift')
     const replace = body(nudges, 'private func replaceNearby(')

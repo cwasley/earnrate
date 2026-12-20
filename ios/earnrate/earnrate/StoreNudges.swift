@@ -824,7 +824,7 @@ nonisolated struct NudgeWatchRows: Decodable {
               let rows = try? JSONDecoder().decode(NudgeWatchRows.self, from: data).rows,
               current()
         else { return }
-        replaceNearby(rows, found: found, max: text?.max ?? 19, stoppedAt: stop ? location : nil)
+        await replaceNearby(rows, found: found, max: text?.max ?? 19, stoppedAt: stop ? location : nil)
     }
 
     // Places the person said the kind of, of a kind that nudges, that the
@@ -894,7 +894,7 @@ nonisolated struct NudgeWatchRows: Decodable {
     // look starts as arrived when the stop is inside its circle: the stop
     // nudges for the places there itself, and a circle added around the
     // phone would otherwise report an arrival at once, one for each.
-    private func replaceNearby(_ rows: [NudgeWatchRow], found: [FoundPlace], max: Int, stoppedAt stop: CLLocation? = nil) {
+    private func replaceNearby(_ rows: [NudgeWatchRow], found: [FoundPlace], max: Int, stoppedAt stop: CLLocation? = nil) async {
         let before = nearby
         let watched = watchPlaces()
         var kept: [WatchedPlace] = []
@@ -929,7 +929,11 @@ nonisolated struct NudgeWatchRows: Decodable {
         keepStop()
         save()
         Task { await sync() }
-        AppModel.shared.updateNudges()
+        if stop != nil && ShoppingSession.shared.running {
+            await AppModel.shared.workOutNudgesNow()
+        } else {
+            AppModel.shared.updateNudges()
+        }
     }
 
     // MARK: Watching

@@ -15291,8 +15291,6 @@ export function shoppingStore(request: {
   }
 }
 
-// Prepare named stores before the wallet locks, including dining stops
-// that Maps may find only after the shopping hour begins.
 export function shoppingTable(request: {
   places?: unknown // { id, query, kind?, muted?, exact? }[]
   targets?: unknown // NudgeTargets as the app saved them
@@ -15305,20 +15303,10 @@ export function shoppingTable(request: {
   const wallet = lockWallet(c, request.wallet)
   if (wallet === null || request.abroad === true)
     return { day: today, places: [], stores: {} }
-  const dining = [...c.merchants.overrides, ...c.merchants.seed]
-    .filter((merchant) => {
-      const resolved = resolvePlace(c, merchant.name, null)
-      return (
-        resolved.merchantId === merchant.id &&
-        within(resolved.category, DINING) &&
-        walkIn(c, resolved)
-      )
-    })
-    .map((merchant) => merchant.id)
   return shoppingTableFor({
     day: today,
     places: request.places,
-    stores: [...targetStores(request.targets, today), ...dining],
+    stores: targetStores(request.targets, today),
     named: (query) => namedStore(c, query),
     row: (id) => {
       const name = findMerchant(c, id)?.name
