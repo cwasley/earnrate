@@ -414,9 +414,7 @@ struct NudgePreference {
     static let deliveryKey = "storeNudgesDelivery"
     static let lockOnKey = "storeNudgesLockOn"
 
-    // Off from the App Store until the Lock Screen choice ships: a choice
-    // saved by a preview build then reads as an older app reads it.
-    static var offered: Bool { PreviewFeatures.on }
+    static var offered: Bool { PreviewFeatures.on(.lockScreen) }
 
     let defaults: UserDefaults
     var offered = NudgePreference.offered

@@ -243,6 +243,9 @@ struct WalletSettingsSheet: View {
                 }
                 await StoreNudges.shared.refreshAccess()
             }
+            .onChange(of: WatchBooking.shown) { _, shown in
+                if !shown { path.removeAll { $0 == .watchPurchases } }
+            }
             // Again on the way back from Watch purchases: its review and the
             // nudges' I used it waiting there.
             .task(id: path) {
@@ -260,7 +263,7 @@ struct WalletSettingsSheet: View {
                     try? await Task.sleep(for: .milliseconds(300))
                     if Task.isCancelled { return }
                 }
-                path = [.watchPurchases]
+                if WatchBooking.shown { path = [.watchPurchases] }
             }
             // Back from the Settings app with the sheet still open.
             .onChange(of: scenePhase) { _, phase in

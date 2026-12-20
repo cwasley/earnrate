@@ -14,12 +14,23 @@ const source = (file: string) => readFileSync(path.join(SWIFT, file), 'utf8')
 
 const GATE = `import Foundation
 
-let name = "earnrate-preview-\\(ProcessInfo.processInfo.processIdentifier)"
-let defaults = UserDefaults(suiteName: name)!
-defaults.set("80 sandbox", forKey: PreviewFeatures.retiredKey)
-PreviewFeatures.forgetRetired(defaults)
-print("\\(PreviewFeatures.on)|\\(defaults.object(forKey: PreviewFeatures.retiredKey) == nil)")
-defaults.removePersistentDomain(forName: name)
+MainActor.assumeIsolated {
+    let name = "earnrate-preview-\\(ProcessInfo.processInfo.processIdentifier)"
+    let defaults = UserDefaults(suiteName: name)!
+    defaults.set("80 sandbox", forKey: PreviewFeatures.retiredKey)
+    PreviewFeatures.forgetRetired(defaults)
+    print("\\(PreviewFeatures.on)|\\(defaults.object(forKey: PreviewFeatures.retiredKey) == nil)")
+    defaults.removePersistentDomain(forName: name)
+    for feature in PreviewFeatures.Feature.allCases {
+        PreviewFeatures.use([feature.rawValue, "future"])
+        print(PreviewFeatures.Feature.allCases.filter { !PreviewFeatures.on($0) }.map(\\.rawValue).joined(separator: ","))
+    }
+    PreviewFeatures.use(["future"])
+    print(PreviewFeatures.Feature.allCases.allSatisfy { PreviewFeatures.on($0) })
+    PreviewFeatures.use(["nudgeUsed"])
+    PreviewFeatures.use([])
+    print(PreviewFeatures.Feature.allCases.allSatisfy { PreviewFeatures.on($0) })
+}
 `
 
 const WATCH = `import Foundation
@@ -45,10 +56,22 @@ out.append(link.snapshot(nine, catalog: "fixture", generation: link.generation, 
            ? "unchanged" : "sent again")
 line(out)
 line([WatchRecording.enabled(nil, launched: false), WatchRecording.enabled(nil, launched: true)])
+
+var compact = try JSONSerialization.jsonObject(with: nine) as! [String: Any]
+compact["nudgeUsedOff"] = true
+let changed = try JSONSerialization.data(withJSONObject: compact)
+guard let (data, digest) = link.snapshot(changed, catalog: "fixture", generation: link.generation, now: now, zone: zone,
+                                         recording: true) else { fatalError("the Watch needs a new snapshot") }
+link.delivered(digest)
+let paused = WatchScreen(try WatchSnapshot.decode(data), now: now, zone: zone)
+guard let (resumed, _) = link.snapshot(nine, catalog: "fixture", generation: link.generation, now: now, zone: zone,
+                                      recording: true) else { fatalError("the Watch needs a new snapshot") }
+let restored = WatchScreen(try WatchSnapshot.decode(resumed), now: now, zone: zone)
+line([paused.recording, paused.nudgeUsedOff, restored.recording, restored.nudgeUsedOff])
 `
 
 describe.skipIf(!swiftc)('the preview gate', () => {
-  test('is fixed when the app is built: on in Debug and preview archives, off in a plain Release', async () => {
+  test('ships on in Release, Debug and preview, with one off switch per feature', async () => {
     const dir = await mkdtemp(path.join(tmpdir(), 'earnrate-preview-'))
     try {
       await writeFile(path.join(dir, 'main.swift'), GATE)
@@ -75,7 +98,19 @@ describe.skipIf(!swiftc)('the preview gate', () => {
           built('debug', ['DEBUG']),
           built('preview', ['EARNRATE_PREVIEW']),
         ]),
-      ).toEqual(['false|true', 'true|true', 'true|true'])
+      ).toEqual(
+        Array<string>(3).fill(
+          [
+            'true|true',
+            'lockScreen',
+            'watchHere',
+            'watchPurchases',
+            'nudgeUsed',
+            'true',
+            'true',
+          ].join('\n'),
+        ),
+      )
     } finally {
       await rm(dir, { recursive: true, force: true })
     }
@@ -114,6 +149,7 @@ describe.skipIf(!swiftc)('the preview gate', () => {
       expect(lines).toEqual([
         'absent:false:false|1:true:true|unchanged',
         'false|true',
+        'true|true|true|false',
       ])
     } finally {
       await rm(dir, { recursive: true, force: true })
@@ -122,34 +158,24 @@ describe.skipIf(!swiftc)('the preview gate', () => {
 })
 
 describe('what the preview gate turns on', () => {
-  test('the Lock Screen pick, Here on a Watch and Watch purchases read it', () => {
+  test('each of the four features reads its own switch', () => {
     expect(source('earnrate/ShoppingSession.swift')).toContain(
-      'static var offered: Bool { PreviewFeatures.on }',
+      'static var offered: Bool { PreviewFeatures.on(.lockScreen) }',
     )
     expect(source('earnrate/WatchArrival.swift')).toContain(
-      'static var offered: Bool { PreviewFeatures.on }',
-    )
-    expect(source('earnrate/WatchBooking.swift')).toMatch(
-      /#if DEBUG\s*static var enabled: Bool \{ UserDefaults\.standard\.bool\(forKey: "EarnrateWatchBooking"\) \}\s*#else\s*static var enabled: Bool \{ PreviewFeatures\.on \}\s*#endif/,
+      'static var offered: Bool { PreviewFeatures.on(.watchHere) }',
     )
     expect(source('earnrate/WatchBooking.swift')).toContain(
-      'static var shown: Bool { enabled && WatchArrival.offered }',
+      'static var enabled: Bool { PreviewFeatures.on(.watchPurchases) }',
+    )
+    expect(source('earnrate/StoreNudges.swift')).toContain(
+      'static var offersUse: Bool { PreviewFeatures.on(.nudgeUsed) }',
     )
   })
 
-  test('reads nothing at run time: no StoreKit, no saved answer, never in the Release configuration', () => {
-    const gate = source('earnrate/PreviewFeatures.swift')
-    expect(gate).not.toMatch(
-      /StoreKit|AppTransaction|UserDefaults\.standard\.(set|string|bool)/,
-    )
-    expect(gate).toMatch(
-      /#if DEBUG \|\| EARNRATE_PREVIEW\s*static let on = true\s*#else\s*static let on = false\s*#endif/,
-    )
-    expect(source('earnrate/EarnrateApp.swift')).not.toContain(
-      'PreviewFeatures',
-    )
+  test('loads the last list before nudges start and leaves Release without the preview label', () => {
     expect(source('earnrate/Reminders.swift')).toMatch(
-      /didFinishLaunchingWithOptions[^\n]*\{\n[^}]*PreviewFeatures\.forgetRetired\(\)/,
+      /PreviewFeatures\.use\(CardData\.featureOff\(\)\)\s*StoreNudges\.shared\.launch\(\)/,
     )
     expect(source('earnrate.xcodeproj/project.xcproj')).not.toContain(
       'EARNRATE_PREVIEW',
@@ -158,6 +184,34 @@ describe('what the preview gate turns on', () => {
     expect(
       model.match(/sender\.send\([^\n]+recording: WatchBooking\.enabled\)/g),
     ).toHaveLength(2)
+  })
+
+  test('switching Lock Screen off ends the active shopping trip', () => {
+    const model = source('earnrate/AppModel.swift')
+    expect(model).toContain('let hadLockScreen = NudgePreference.offered')
+    expect(model).toMatch(
+      /guard PreviewFeatures\.use\(off\) else \{ return \}[\s\S]+?StoreNudges\.shared\.featureOffChanged\(lockChanged: hadLockScreen != NudgePreference\.offered\)/,
+    )
+    expect(source('earnrate/StoreNudges.swift')).toMatch(
+      /func featureOffChanged\(lockChanged: Bool\) \{[^]*?guard lockChanged else \{ return \}[^]*?if !NudgePreference\.offered \{ ShoppingSession\.shared\.end\(\) \}\s*start\(\)/,
+    )
+  })
+
+  test('bypasses the daily throttle and ETag until the off list has been saved', () => {
+    const model = source('earnrate/AppModel.swift')
+    expect(model).toMatch(
+      /if base == CardDataFetcher\.site,\s*defaults\.stringArray\(forKey: CardData\.featureOffKey\) != nil,\s*let last = defaults\.object\(forKey: dataCheckedKey\) as\? Date,\s*Date\.now\.timeIntervalSince\(last\) < 24 \* 60 \* 60 \{\s*return nil/,
+    )
+    expect(model).toMatch(
+      /let hasMetadata = defaults\.bool\(forKey: CardData\.newsSavedKey\) && defaults\.stringArray\(forKey: CardData\.featureOffKey\) != nil\s*let sent = hasMetadata \? defaults\.string\(forKey: CardData\.etagKey\) : nil\s*let latest = try await fetcher\.latest\(etag: sent\)/,
+    )
+  })
+
+  test('restoring Watch purchases rebuilds tables prepared with no tokens', () => {
+    const model = source('earnrate/AppModel.swift')
+    expect(model).toMatch(
+      /let hadWatchPurchases = WatchBooking\.enabled\s*guard PreviewFeatures\.use\(off\) else \{ return \}\s*if !hadWatchPurchases && WatchBooking\.enabled \{ WatchHereTable\.shared\.invalidate\(\) \}/,
+    )
   })
 
   test('the Lock Screen trip is registered in every build', () => {

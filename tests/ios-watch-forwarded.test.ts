@@ -370,7 +370,7 @@ describe('the notification’s actions', () => {
       /if Self\.offersUse, let used = state\.useLabel \{[\s\S]+identifier: NudgeUse\.action, title: used, options: \[\.foreground\]\)[\s\S]+identifier: NudgeUse\.action, title: used, options: \[\]\)[\s\S]+NudgeUse\.open, actions: \[open, action\][\s\S]+NudgeUse\.queue, actions: \[queue, action\]/,
     )
     expect(nudges).toContain(
-      'static var offersUse: Bool { WatchBooking.shown }',
+      'static var offersUse: Bool { PreviewFeatures.on(.nudgeUsed) }',
     )
   })
 
@@ -416,7 +416,7 @@ describe('the notification’s actions', () => {
     expect(used).not.toMatch(/record|ApplePayLog|book/)
     const watch = source('Watch/StoreNotification.swift')
     expect(watch).toContain(
-      'if let asked { WatchReceiver.shared.used = asked }',
+      'if let asked, WatchReceiver.shared.recheck()?.nudgeUsedOff != true',
     )
     expect(watch).not.toMatch(/queue\(|record\(|transferUserInfo/)
   })
@@ -440,6 +440,16 @@ describe('the notification’s actions', () => {
     )
   })
 
+  test('opens the first waiting amount once when Watch purchases are off', () => {
+    const show = body(
+      source('earnrate/AppModel.swift'),
+      'func showWaitingUse()',
+    )
+    expect(show).toMatch(
+      /else if PreviewFeatures\.on\(\.nudgeUsed\) \{\s*go\(\.used\(first\.id, fromReview: true\)\)\s*\}/,
+    )
+  })
+
   test('I used it that waits on the phone is counted and opens Watch purchases once', () => {
     const used = body(
       nudges,
@@ -459,7 +469,7 @@ describe('the notification’s actions', () => {
     )
     const model = source('earnrate/AppModel.swift')
     expect(body(model, 'func showWaitingUse()')).toMatch(
-      /guard UserDefaults\.standard\.bool\(forKey: Self\.useWaitsKey\) else \{ return \}\s*UserDefaults\.standard\.removeObject\(forKey: Self\.useWaitsKey\)[\s\S]+guard WatchBooking\.shown, !NudgeDeliveries\.waiting\(StoreNudges\.shared\.deliveries\)\.isEmpty else \{ return \}\s*go\(\.watchPurchases\)/,
+      /guard UserDefaults\.standard\.bool\(forKey: Self\.useWaitsKey\) else \{ return \}\s*UserDefaults\.standard\.removeObject\(forKey: Self\.useWaitsKey\)[\s\S]+let waiting = NudgeDeliveries\.waiting\(StoreNudges\.shared\.deliveries\)\s*guard let first = waiting\.first else \{ return \}\s*if WatchBooking\.shown \{\s*go\(\.watchPurchases\)\s*\} else if PreviewFeatures\.on\(\.nudgeUsed\)/,
     )
     expect(source('earnrate/EarnrateApp.swift')).toMatch(
       /if scenePhase == \.active \{[\s\S]{0,300}model\.showWaitingUse\(\)/,

@@ -5,6 +5,7 @@ import path from 'node:path'
 import { expect, test } from 'vitest'
 import { useCatalog, watchPurchase } from '../ios/engine/entry.ts'
 import { loadCatalog } from '../src/data/load.ts'
+import { ROOT } from './helpers.ts'
 import { buildWatchApps, swiftc } from './ios-watch-swift.ts'
 
 const NOW = Date.parse('2026-12-06T18:00:00Z')
@@ -444,6 +445,52 @@ test.skipIf(!swiftc)(
         'owed|1|1|1|0|recorded',
         'cleared|true|0|0|false|true|true',
       ])
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  },
+  240_000,
+)
+
+const PAUSED = `import Foundation
+import WatchConnectivity
+
+let watch = WCSession.default
+watch.activationState = .activated
+let receiver = WatchReceiver.shared
+receiver.ask()
+let pairing = WatchPairing.shared()!.current!
+let data = try Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[2]))
+let tables = try JSONDecoder().decode(WatchTables.self, from: data)
+let now = Int64(Date.now.timeIntervalSince1970 * 1000)
+let zone = "America/Los_Angeles"
+let snapshot = WatchSnapshot(format: 1, pairing: pairing, generation: 1, revision: 1, catalog: "fixture",
+                             generated: now, zone: zone, tables: tables, recording: false)
+receiver.session(watch, didReceiveApplicationContext: [WatchSnapshot.key: try JSONEncoder().encode(snapshot)])
+await receiver.settle()
+guard case .screen(let screen) = receiver.status, !screen.recording else { fatalError("expected a paused snapshot") }
+
+let purchase = WatchPurchase(format: 1, pairing: pairing, generation: 1, event: "paused", delivery: nil, token: "tok",
+                             cardId: "chase-sapphire-preferred", instant: now, day: "2026-12-06",
+                             zone: zone, cents: 1234, amount: .exact)
+let queued = receiver.queue(purchase)
+let count = try PurchaseOutbox.shared()!.entries().count
+print("\\(queued)|\\(count)")
+`
+
+test.skipIf(!swiftc)(
+  'a paused phone blocks the Watch outbox unless Debug fixtures enable recording',
+  async () => {
+    const dir = await mkdtemp(path.join(tmpdir(), 'earnrate-watch-paused-'))
+    try {
+      const apps = await buildWatchApps(dir, PAUSED, true)
+      const fixture = path.join(ROOT, 'tests/fixtures/watch/nine.json')
+      const queue = (name: string, flags: string[] = []) =>
+        execFileSync(apps, [path.join(dir, name), fixture, ...flags], {
+          encoding: 'utf8',
+        }).trim()
+      expect(queue('paused')).toBe('false|0')
+      expect(queue('debug', ['-EarnrateWatchBooking', 'YES'])).toBe('true|1')
     } finally {
       await rm(dir, { recursive: true, force: true })
     }

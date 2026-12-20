@@ -211,10 +211,10 @@ describe('the phone books Watch purchases through Spending’s one writer', () =
     )
     const app = await source('earnrate/AppModel.swift')
     expect(app).toMatch(
-      /if WatchBooking\.enabled \{ try\? WatchBooking\.shared\.replaced\(\) \}\s*WatchSender\.shared\.walletReplaced\(\)/,
+      /try\? WatchBooking\.shared\.replaced\(\)\s*WatchSender\.shared\.walletReplaced\(\)/,
     )
     expect(app).toMatch(
-      /saved: \{ \[unowned self\] wallet, changed in\s*guard WatchBooking\.enabled, changed \|\| WatchBooking\.shared\.replacing,[\s\S]+?WatchBooking\.shared\.saved\(wallet, engine: engine\)/,
+      /saved: \{ \[unowned self\] wallet, changed in\s*guard changed \|\| WatchBooking\.shared\.replacing,[\s\S]+?WatchBooking\.shared\.saved\(wallet, engine: engine\)/,
     )
     const booking = await source('earnrate/WatchBooking.swift')
     const save = body(booking, 'func saved(')
@@ -394,14 +394,19 @@ describe('the phone books Watch purchases through Spending’s one writer', () =
     )
   })
 
-  test('booking is behind the preview gate, and its checks stay Debug-gated', async () => {
+  test('issuing picks can be paused while sent purchases settle, and checks stay Debug-gated', async () => {
     const booking = await source('earnrate/WatchBooking.swift')
-    expect(booking).toMatch(
-      /#if DEBUG\s*static var enabled: Bool \{ UserDefaults\.standard\.bool\(forKey: "EarnrateWatchBooking"\) \}\s*#else\s*static var enabled: Bool \{ PreviewFeatures\.on \}\s*#endif/,
+    expect(booking).toContain(
+      'static var enabled: Bool { PreviewFeatures.on(.watchPurchases) }',
     )
-    expect(
-      body(await source('earnrate/AppModel.swift'), 'func bookWatch('),
-    ).toMatch(/^func bookWatch\(\) \{\s*guard WatchBooking\.enabled else/)
+    const model = await source('earnrate/AppModel.swift')
+    expect(body(model, 'func bookWatch(')).toContain(
+      'WatchBooking.shared.book(',
+    )
+    expect(body(model, 'func bookWatch(')).not.toContain('WatchBooking.enabled')
+    expect(body(model, 'private func sendWatch(')).toContain(
+      'recording: WatchBooking.enabled',
+    )
     const fixtures = await source('earnrate/WatchReceiptFixtures.swift')
     expect(fixtures.trim()).toMatch(/^#if DEBUG\b[\s\S]+#endif$/)
     expect(fixtures).toContain('enum WatchBookingChecks')

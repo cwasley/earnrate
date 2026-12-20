@@ -248,7 +248,7 @@ nonisolated struct NudgeWatchRows: Decodable {
     }
 
     @ObservationIgnored private var state: NudgeState
-    @ObservationIgnored private let preference = NudgePreference(defaults: .standard)
+    @ObservationIgnored private var preference: NudgePreference { NudgePreference(defaults: .standard) }
     // False while the file exists but can't be read yet (before the phone's
     // first unlock): nothing is saved over it until it's read.
     @ObservationIgnored private var stateRead: Bool
@@ -328,6 +328,7 @@ nonisolated struct NudgeWatchRows: Decodable {
         mutedNearby = state.mutedNearby ?? []
         looked = state.looked
         storedDeliveries = NudgeDeliveryFile.shared.read() ?? []
+        let preference = NudgePreference(defaults: .standard)
         on = preference.on
         delivery = preference.delivery
         mode = Mode(rawValue: UserDefaults.standard.string(forKey: Self.modeKey) ?? "") ?? .auto
@@ -349,6 +350,8 @@ nonisolated struct NudgeWatchRows: Decodable {
         }
         #endif
         ShoppingSession.shared.changed = { [weak self] in self?.tripChanged() }
+        on = preference.on
+        delivery = preference.delivery
         ShoppingSession.shared.launch()
         NotificationCenter.default.addObserver(forName: .NSSystemTimeZoneDidChange, object: nil, queue: .main) { _ in
             Task { @MainActor in
@@ -372,6 +375,17 @@ nonisolated struct NudgeWatchRows: Decodable {
         if on { start() }
     }
 
+    func featureOffChanged(lockChanged: Bool) {
+        registerCategory()
+        guard lockChanged else { return }
+        let preference = preference
+        guard delivery != preference.delivery else { return }
+        delivery = preference.delivery
+        on = preference.on
+        if !NudgePreference.offered { ShoppingSession.shared.end() }
+        start()
+    }
+
     // MARK: Turning on and off
 
     // The explainer's button: notifications, then location, one prompt at a
@@ -383,10 +397,12 @@ nonisolated struct NudgeWatchRows: Decodable {
     // until it's given.
     func turnOn(mode: Mode? = nil, delivery chosen: StoreDelivery? = nil) async {
         let delivery = chosen ?? self.delivery ?? .notification
+        guard delivery != .lockScreen || NudgePreference.offered else { return }
         if delivery == .notification {
             notificationsDenied = !(await ReminderSchedule.allow())
         }
         access = await locationAsk.always()
+        guard delivery != .lockScreen || NudgePreference.offered else { return }
         if delivery == .lockScreen {
             activitiesOff = !ShoppingSession.shared.activities.enabled
         }
@@ -420,7 +436,7 @@ nonisolated struct NudgeWatchRows: Decodable {
     // notifications only if never asked; a refusal shows the way to Settings.
     // Lock Screen starts nothing: a trip waits for its own tap.
     func setDelivery(_ next: StoreDelivery) async {
-        guard next != delivery else { return }
+        guard next != delivery, next != .lockScreen || NudgePreference.offered else { return }
         epoch += 1
         ShoppingSession.shared.end()
         hereChanged(here.clear())
@@ -454,6 +470,7 @@ nonisolated struct NudgeWatchRows: Decodable {
 
     // A tap in the app, never an arrival, starts a trip.
     func startTrip() -> TripStart {
+        guard NudgePreference.offered else { return .failed }
         let watchable = places.contains(where: \.lockReady)
         if let blocker = Self.blocker(on: on, delivery: delivery, access: access, hasCards: AppModel.shared.hasCards, mode: mode, watchable: watchable) {
             return blocker
@@ -1471,8 +1488,7 @@ nonisolated struct NudgeWatchRows: Decodable {
         return (try? await UNUserNotificationCenter.current().add(request)) != nil
     }
 
-    // I used it comes first, so a Watch's Double Tap takes it, never Mute
-    // here. Only with Watch booking on (Debug), as nothing else offers it.
+    // The Watch's Double Tap takes the first action.
     private func registerCategory() {
         guard let mute = state.mute else { return }
         let action = UNNotificationAction(identifier: Self.muteAction, title: mute, options: [])
@@ -1486,7 +1502,7 @@ nonisolated struct NudgeWatchRows: Decodable {
         UNUserNotificationCenter.current().setNotificationCategories(Set(categories))
     }
 
-    static var offersUse: Bool { WatchBooking.shown }
+    static var offersUse: Bool { PreviewFeatures.on(.nudgeUsed) }
 
     // MARK: I used it
 
@@ -1546,6 +1562,10 @@ nonisolated struct NudgeWatchRows: Decodable {
     // (`opened`). Taken once; a tap after that, or one this phone can't
     // keep, opens the store's answer as the body does.
     func used(_ id: String, place: String?, opens: Bool) {
+        guard Self.offersUse else {
+            if opens, let place { AppModel.shared.go(.watched(place)) }
+            return
+        }
         let change = changeDeliveries { NudgeDeliveries.take(&$0, id, how: NudgeDelivery.queued, now: .now) != nil }
         let taken = change == true
         guard opens else {
