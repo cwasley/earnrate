@@ -211,11 +211,11 @@ test.skipIf(!swiftc)(
         [
           'rows',
           'Groceries. Amex Blue Cash Preferred, 6% cash back. U.S. purchases only. Up to $6,000 of spending a calendar year. Superstores, convenience stores, warehouse clubs and meal-kit delivery services are not supermarkets',
-          '3 conditions',
+          'none',
           "Dining. Activate Freedom Flex's bonus by Dec 14 to earn 7% here. Check on iPhone",
           'true',
           'Costco. Chase Sapphire Preferred, 1x Chase Ultimate Rewards. Visa only in-store. Assumes an in-store purchase',
-          '2 conditions',
+          'none',
           'Streaming (Netflix). Terms apply. Check on iPhone',
           'Whole Foods Market',
           'true',
@@ -290,7 +290,7 @@ test.skipIf(!swiftc)(
           'none',
         ].join('|'),
         'face|Amex Gold|#1d3f7a|none',
-        // The lists show a count, a tag or a short reason, never a sentence:
+        // Rows without a pick can show a tag or short reason.
         // the row's own screen has them whole.
         [
           'markers',
@@ -300,10 +300,10 @@ test.skipIf(!swiftc)(
           'No pick',
           'none',
           'none',
-          '3 conditions',
+          'none',
           'Activate first',
           'none',
-          '2 conditions',
+          'none',
           'none',
           'none',
         ].join('|'),
@@ -347,8 +347,7 @@ test('the Watch screens keep picks private, spoken whole and one tap from their 
     expect(view).toMatch(
       /\.accessibilityLabel\(redaction\.contains\(\.privacy\) \? row\.spokenPrivately : row\.spoken\)/,
     )
-  // Every condition shows on the answer; the list shows only a count, or a
-  // few words in a reason's place.
+  // Every condition shows on the answer.
   expect(answer).toMatch(/ForEach\(pick\.conditions/)
   expect(list).toMatch(/row\.marker/)
   expect(list).not.toMatch(/pick\.conditions|Text\(reason\)/)

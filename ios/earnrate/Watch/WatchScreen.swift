@@ -68,11 +68,8 @@ nonisolated struct WatchScreen: Equatable {
 
         var here: Bool { id == WatchScreen.hereId }
 
-        // The list's one short line beside the rate or under the label: how
-        // many conditions come with the pick, or a few words in place of
-        // one. The row's own screen says them all.
         var marker: String? {
-            if let pick { return WatchWords.conditions(pick.conditions.count) }
+            if pick != nil { return nil }
             if let tag { return tag }
             if let reason, reason.count <= WatchScreen.shortReason { return reason }
             return onPhone ? nil : "No pick"
