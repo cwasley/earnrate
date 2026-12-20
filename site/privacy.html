@@ -90,7 +90,7 @@
           encrypted so that only your recovery code or the apps you connect can
           open it. Here's where your data goes, and where it doesn't.
         </p>
-        <p class="updated">Updated December 18, 2026.</p>
+        <p class="updated">Updated December 19, 2026.</p>
       </header>
 
       <section aria-labelledby="leaves">
@@ -955,9 +955,9 @@
           store, the Watch can show that store with its pick, for five minutes
           at most. It uses the same arrival, with no extra location check or
           Apple Maps search. Only earnrate's name for the store goes to the
-          Watch, or This place when the match isn't sure: never Apple Maps' name
-          for it, where it is or your location. The phone holds that arrival in
-          memory only.
+          Watch, with earnrate's id for it when there's a pick, or This place
+          when the match isn't sure: never Apple Maps' name for it, where it is
+          or your location. The phone holds that arrival in memory only.
         </p>
         <p id="watch-storage">
           The Watch keeps the latest picks in its app's own storage. Its
@@ -993,6 +993,24 @@
           caps and welcome bonuses in your wallet, which its iCloud copy
           includes. When the Watch is locked or its screen dims, it hides
           amounts and card names.
+        </p>
+        <p id="watch-nudges">
+          Where the app offers it, a store nudge has an I used it button, and
+          iOS may show the nudge on your Watch too. Besides its words, the nudge
+          carries a random id, the card it named, earnrate's id for the store
+          and the app's random id for the place. The button never records
+          anything by itself. On the Watch, it opens the amount only when the
+          Watch is showing that store with that card; otherwise the Watch sends
+          your iPhone the nudge's id through WatchConnectivity, keeping it in a
+          protected file, out of backups, and sending it again for up to 7 days.
+          A purchase recorded from the nudge carries its id too, and your iPhone
+          counts it only for that store and card on that day; anything else
+          waits in Watch purchases for you to check. Your iPhone keeps what each
+          such nudge named, when it came and when you tapped I used it in a
+          protected file, out of backups and the iCloud copy. It clears one out
+          when a later nudge comes, once it's 7 days old, or 30 if it's still
+          waiting in Watch purchases for an amount. None of this goes to
+          earnrate.
         </p>
       </section>
 
@@ -1171,6 +1189,10 @@
           Watch and never telling earnrate. Also December 18: where the Watch
           app offers it, a purchase recorded there goes to your iPhone, which
           records it like one you enter on the phone; never to earnrate.
+          December 19, 2026: where the app offers it, a store nudge can have I
+          used it, on your iPhone or a Watch it's shown on, which opens an
+          amount or waits in Watch purchases; what it names stays on your
+          devices, never sent to earnrate.
         </p>
       </section>
 

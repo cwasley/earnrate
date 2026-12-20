@@ -36,7 +36,7 @@ test('the store on the Watch is a name for five minutes, never a place', () => {
   for (const claim of [
     'for five minutes at most',
     'with no extra location check or Apple Maps search',
-    "Only earnrate's name for the store goes to the Watch, or This place when the match isn't sure",
+    "Only earnrate's name for the store goes to the Watch, with earnrate's id for it when there's a pick, or This place when the match isn't sure",
     "never Apple Maps' name for it, where it is or your location",
     'The phone holds that arrival in memory only',
   ])
@@ -72,6 +72,22 @@ test('a purchase recorded on the Watch goes only to the iPhone, and an estimate 
     expect(purchases).toContain(claim)
 })
 
+test("a store nudge's I used it stays on your devices and never records by itself", () => {
+  const nudges = paragraph('watch-nudges')
+  for (const claim of [
+    'Where the app offers it, a store nudge has an I used it button, and iOS may show the nudge on your Watch too',
+    "the nudge carries a random id, the card it named, earnrate's id for the store and the app's random id for the place",
+    'The button never records anything by itself',
+    'it opens the amount only when the Watch is showing that store with that card',
+    "otherwise the Watch sends your iPhone the nudge's id through WatchConnectivity, keeping it in a protected file, out of backups, and sending it again for up to 7 days",
+    'A purchase recorded from the nudge carries its id too, and your iPhone counts it only for that store and card on that day; anything else waits in Watch purchases for you to check',
+    'Your iPhone keeps what each such nudge named, when it came and when you tapped I used it in a protected file, out of backups and the iCloud copy',
+    "It clears one out when a later nudge comes, once it's 7 days old, or 30 if it's still waiting in Watch purchases for an amount",
+    'None of this goes to earnrate',
+  ])
+    expect(nudges).toContain(claim)
+})
+
 test('the app still sends nothing else, and the Changes line names the Watch', () => {
   expect(page).toContain(
     'and what it sends your own Apple Watch (below), the app sends nothing else',
@@ -85,6 +101,9 @@ test('the app still sends nothing else, and the Changes line names the Watch', (
   expect(page).not.toContain("doesn't use your location")
   expect(page).toContain(
     'Also December 18: where the Watch app offers it, a purchase recorded there goes to your iPhone, which records it like one you enter on the phone; never to earnrate.',
+  )
+  expect(page).toContain(
+    "December 19, 2026: where the app offers it, a store nudge can have I used it, on your iPhone or a Watch it's shown on, which opens an amount or waits in Watch purchases; what it names stays on your devices, never sent to earnrate.",
   )
   expect(page).toContain(
     "are kept on the phone (a paired Apple Watch can get a store's name for five minutes: below), in the app's own storage",
