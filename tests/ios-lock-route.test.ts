@@ -147,7 +147,7 @@ func row(_ card: String, _ store: String = "Costco", _ rate: String = "2% cash b
 }
 
 func show(_ session: ShoppingSession, _ pending: ShoppingSession.Pending, row: ShoppingRow, still: @escaping () -> Bool = { true }) async -> Bool {
-    await session.show(pending, stores: [.init(place: pending.places[0], row: row, meters: nil)], still: still)
+    await session.show(pending, stores: [.init(place: pending.places.first!, row: row, meters: nil)], still: still)
 }
 
 // Links
@@ -244,6 +244,17 @@ _ = await session.show(rates, stores: [same[0], .init(place: "b", row: row("gold
 if case .arrived(let first, _, let second, _) = fake.sent.last {
     line("same card different rates", first.line == "2% cash back" && second?.line == "3% cash back")
 }
+
+session.left("b", on: clock.now)
+clock.advance(30)
+let split = session.arriving([("a", clock.now.addingTimeInterval(-20)), ("b", clock.now)])!
+_ = await session.show(split, stores: same)
+line("split expires from earliest", session.stop?.expires == clock.now.addingTimeInterval(580))
+session.left("b", on: clock.now.addingTimeInterval(-10))
+line("old exit kept both stores", session.stop?.places == ["a", "b"])
+session.left("b", on: clock.now)
+await session.settled()
+line("current exit removed its store", session.stop?.places == ["a"])
 
 func showArrivals(_ file: String, _ arrivals: [(place: String, meters: Double?)]) async -> ShoppingAttributes.ContentState? {
     clock.advance(30)
@@ -404,6 +415,9 @@ describe.skipIf(!swiftc)('the trip link opens only the stop showing', () => {
     expect(said('old overlap still opens Here')).toBe('true')
     expect(said('remaining store link')).toBe('a')
     expect(said('same card different rates')).toBe('true')
+    expect(said('split expires from earliest')).toBe('true')
+    expect(said('old exit kept both stores')).toBe('true')
+    expect(said('current exit removed its store')).toBe('true')
   })
 
   test('two different picks show nearest first and an exit keeps the other pick and expiry', () => {

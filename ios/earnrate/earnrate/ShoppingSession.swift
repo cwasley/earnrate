@@ -107,11 +107,12 @@ final class SystemShoppingActivities: ShoppingActivities {
             let meters: Double?
         }
 
-        var places: Set<String>
-        let arrived: Date
+        var arrivals: [String: Date]
         let expires: Date
         var stores: [Store]
         var link: String // random, made for this version of the stop
+
+        var places: Set<String> { Set(arrivals.keys) }
 
         var state: ShoppingAttributes.ContentState {
             guard let first = stores.first?.row else { return .waiting }
@@ -137,9 +138,10 @@ final class SystemShoppingActivities: ShoppingActivities {
         let trip: String
         let generation: Int
         let table: Int
-        let places: [String]
-        let arrived: Date
+        let arrivals: [String: Date]
         let expires: Date
+
+        var places: Set<String> { Set(arrivals.keys) }
     }
 
     enum Start: Equatable {
@@ -296,8 +298,8 @@ final class SystemShoppingActivities: ShoppingActivities {
                 && latest.map { entry.date >= $0 } ?? true
         }
         guard let date = current.map(\.date).min() else { return nil }
-        let places = current.map(\.place)
-        if stop?.places == Set(places) { return nil }
+        let arrivals = Dictionary(current.map { ($0.place, $0.date) }, uniquingKeysWith: max)
+        if stop?.places == Set(arrivals.keys) { return nil }
         let expires = trip.attributes.expiration(for: date)
         latest = date
         if stop != nil { retire() }
@@ -305,7 +307,7 @@ final class SystemShoppingActivities: ShoppingActivities {
         #if DEBUG
         mark("Callback", at: time)
         #endif
-        return Pending(trip: trip.id, generation: generation, table: tableGeneration, places: places, arrived: date, expires: expires)
+        return Pending(trip: trip.id, generation: generation, table: tableGeneration, arrivals: arrivals, expires: expires)
     }
 
     // `still` is checked again when the update goes, behind any sent
@@ -314,7 +316,7 @@ final class SystemShoppingActivities: ShoppingActivities {
     func show(_ pending: Pending, stores: [Stop.Store], still: @escaping () -> Bool = { true }) async -> Bool {
         guard !stores.isEmpty, reconcile(), let trip, stands(pending, on: trip.id) else { return false }
         let ordered = stores.sorted { ($0.meters ?? .infinity) < ($1.meters ?? .infinity) }
-        let shown = Stop(places: Set(pending.places), arrived: pending.arrived, expires: pending.expires, stores: ordered, link: newLink())
+        let shown = Stop(arrivals: pending.arrivals, expires: pending.expires, stores: ordered, link: newLink())
         stop = shown
         var sent = false
         send { [weak self] activities in
@@ -352,7 +354,8 @@ final class SystemShoppingActivities: ShoppingActivities {
     // the store's arrival belongs to an earlier visit. A trip found over
     // ends here, as at an arrival.
     func left(_ place: String, on date: Date) {
-        guard reconcile(), var stop, let trip, date >= stop.arrived, stop.places.remove(place) != nil else { return }
+        guard reconcile(), var stop, let trip, let arrived = stop.arrivals[place], date >= arrived else { return }
+        stop.arrivals.removeValue(forKey: place)
         stop.stores.removeAll { $0.place == place }
         guard !stop.stores.isEmpty else { return retire() }
         stop.link = newLink()

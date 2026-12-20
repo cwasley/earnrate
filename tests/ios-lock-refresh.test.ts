@@ -384,7 +384,7 @@ let pick = try! JSONDecoder().decode(ShoppingRow.self, from: Data("""
 """.utf8))
 
 func show(_ session: ShoppingSession, _ pending: ShoppingSession.Pending, row: ShoppingRow, still: @escaping () -> Bool = { true }) async -> Bool {
-    await session.show(pending, stores: [.init(place: pending.places[0], row: row, meters: nil)], still: still)
+    await session.show(pending, stores: [.init(place: pending.places.first!, row: row, meters: nil)], still: still)
 }
 
 // Invalidation

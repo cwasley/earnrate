@@ -74,7 +74,7 @@ enum ShoppingChecks {
 
     @discardableResult
     private static func show(_ session: ShoppingSession, _ pending: ShoppingSession.Pending, row: ShoppingRow, still: @escaping () -> Bool = { true }) async -> Bool {
-        await session.show(pending, stores: [.init(place: pending.places[0], row: row, meters: nil)], still: still)
+        await session.show(pending, stores: [.init(place: pending.places.first!, row: row, meters: nil)], still: still)
     }
 
     static func run() async {
@@ -197,7 +197,7 @@ enum ShoppingChecks {
         guard let fresher = session.arriving([("old", clock.now.addingTimeInterval(-601)), ("new", clock.now.addingTimeInterval(-2))]) else {
             return check(false, "an old entry made a fresh one look old")
         }
-        check(fresher.places == ["new"] && fresher.arrived == clock.now.addingTimeInterval(-2), "a fresh entry didn't keep its own time")
+        check(fresher.places == ["new"] && fresher.arrivals["new"] == clock.now.addingTimeInterval(-2), "a fresh entry didn't keep its own time")
         check(session.arriving([("old", clock.now.addingTimeInterval(-601))]) == nil, "an old entry counted")
 
         clock.advance(5)

@@ -1226,12 +1226,13 @@ nonisolated struct NudgeWatchRows: Decodable {
         else { return nil }
         let day = Day.text(.now)
         let reach = visitReach
-        let candidates = places.filter { pending.places.contains($0.id) }
+        let candidates = places.filter { pending.arrivals[$0.id] != nil }
         let currentBasis = {
             self.epoch == begun && !time.expired && basis == Self.tableBasis()
         }
-        let hasLeft = { (place: WatchedPlace) in
-            self.gather.left(place.id, since: pending.arrived, epoch: begun, departed: self.departures.last(near: place.location, within: reach))
+        let hasLeft = { (place: WatchedPlace) -> Bool in
+            guard let arrived = pending.arrivals[place.id] else { return true }
+            return self.gather.left(place.id, since: arrived, epoch: begun, departed: self.departures.last(near: place.location, within: reach))
         }
         var stores: [ShoppingSession.Stop.Store] = []
         var picked: [WatchedPlace] = []

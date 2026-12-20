@@ -133,7 +133,7 @@ describe('the app commits a Lock Screen stop once, at dispatch', () => {
       /guard let trip, trip\.id == id, trip\.id == pending\.trip, time < trip\.deadline else \{ return false \}\s*return generation == pending\.generation && pending\.table == tableGeneration && pending\.expires > time/,
     )
     expect(source).toMatch(
-      /if stop\?\.places == Set\(places\) \{ return nil \}/,
+      /if stop\?\.places == Set\(arrivals\.keys\) \{ return nil \}/,
     )
   })
 
@@ -165,8 +165,9 @@ describe('a stop left while its pick was decided is not sent', () => {
     const source = await swift('StoreNudges.swift')
     const start = source.indexOf('private func live(')
     const body = source.slice(start, source.indexOf('\n    }\n', start))
+    expect(body).toContain('let arrived = pending.arrivals[place.id]')
     expect(body).toMatch(
-      /self\.gather\.left\(place\.id, since: pending\.arrived, epoch: begun, departed: self\.departures\.last\(near: place\.location, within: reach\)\)/,
+      /self\.gather\.left\(place\.id, since: arrived, epoch: begun, departed: self\.departures\.last\(near: place\.location, within: reach\)\)/,
     )
     const check = body.indexOf('stands()')
     expect(check).toBeGreaterThan(body.indexOf('await tripRow('))
