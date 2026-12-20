@@ -1,6 +1,10 @@
 import { describe, expect, test } from 'vitest'
 import { loadCatalog } from '../../src/data/load.ts'
-import { findCategory, resolveMerchant } from '../../src/merchants/resolve.ts'
+import {
+  findCategory,
+  resolveMerchant,
+  resolvePlace,
+} from '../../src/merchants/resolve.ts'
 
 const catalog = await loadCatalog()
 const resolve = (name: string) => resolveMerchant(catalog, name, null)
@@ -342,6 +346,44 @@ describe('cruise merchants', () => {
     'MSC Mediterranean Shipping Company',
   ])('%s is not classified as MSC Cruises', (input) => {
     expect(resolve(input).category).not.toBe('travel.cruise')
+  })
+
+  test.each([
+    'Viking Pizza',
+    'Viking Gas',
+    'Viking Supermarket',
+    'Viking Range',
+    'SQ *VIKING LANES',
+    'Carnival Grill',
+    'Carnival Supermarket',
+    'Carnival Foods',
+    'CARNIVAL MARKET',
+    'Royal Caribbean Bakery',
+  ])('%s is a store, not the cruise line its name starts with', (input) => {
+    expect(resolvePlace(catalog, input, null).category).not.toBe(
+      'travel.cruise',
+    )
+  })
+
+  test.each([
+    ['CARNIVAL CRUISE LINE', 'carnival'],
+    ['CARNIVAL CRUISES', 'carnival'],
+    ['CARNIVAL CRUISE LIN', 'carnival'],
+    ['Carnival', 'carnival'],
+    ['VIKING CRUISES', 'viking-cruises'],
+    ['VIKING OCEAN CRUISES', 'viking-cruises'],
+    ['VIKING RIVER CRUISES', 'viking-cruises'],
+    ['Viking', 'viking-cruises'],
+    ['Royal Caribbean', 'royal-caribbean'],
+    ['ROYAL CARIBBEAN CRUISES', 'royal-caribbean'],
+    ['ROYAL CARIBBEAN INTL', 'royal-caribbean'],
+    ['NCL*BLISS', 'norwegian-cruise-line'],
+    ['NORWEGIAN CRUISE LINE', 'norwegian-cruise-line'],
+  ])('%s is still the cruise line', (input, merchantId) => {
+    expect(resolvePlace(catalog, input, null)).toMatchObject({
+      category: 'travel.cruise',
+      merchantId,
+    })
   })
 
   test.each(['Windstar Lines', 'Lindblad Construction'])(

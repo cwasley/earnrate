@@ -56,7 +56,9 @@ function lookup(index: Map<string, Merchant>, query: string): Found | null {
   // in a space, so these are the only keys it can start with.
   for (let end = query.lastIndexOf(' '); end > 0;) {
     const key = query.slice(0, end)
-    const merchant = index.get(withoutFinalPeriods(key))
+    const merchant = WHOLE_ONLY.has(key)
+      ? undefined
+      : index.get(withoutFinalPeriods(key))
     if (merchant) return { key, merchant }
     end = query.lastIndexOf(' ', end - 1)
   }
@@ -73,6 +75,11 @@ const WHOLE_NAMES: Record<string, string> = {
   national: 'national-car-rental',
   youtube: 'youtube-premium',
 }
+
+// Names in data/merchants that start other stores' names ("Viking Pizza",
+// "Carnival Grill", "Royal Caribbean Bakery"): they count only typed whole.
+// The longer names the line itself uses are its aliases.
+const WHOLE_ONLY = new Set(['carnival', 'royal caribbean', 'viking'])
 
 // Gas stations run by stores code differently from regular gas stations, and
 // issuers treat them differently, so "kroger gas" must not resolve to Kroger.
