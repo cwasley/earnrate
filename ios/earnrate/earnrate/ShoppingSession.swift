@@ -111,7 +111,7 @@ final class SystemShoppingActivities: ShoppingActivities {
         let arrived: Date
         let expires: Date
         var stores: [Store]
-        let link: String // random, made for this stop alone
+        var link: String // random, made for this version of the stop
 
         var state: ShoppingAttributes.ContentState {
             guard let first = stores.first?.row else { return .waiting }
@@ -355,6 +355,7 @@ final class SystemShoppingActivities: ShoppingActivities {
         guard reconcile(), var stop, let trip, date >= stop.arrived, stop.places.remove(place) != nil else { return }
         stop.stores.removeAll { $0.place == place }
         guard !stop.stores.isEmpty else { return retire() }
+        stop.link = newLink()
         self.stop = stop
         let remaining = stop
         generation += 1

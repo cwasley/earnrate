@@ -226,10 +226,13 @@ let same: [ShoppingSession.Stop.Store] = [
 ]
 _ = await session.show(overlap, stores: same)
 line("matching", fake.sent.last?.pick?.store ?? "none")
-line("no guessed store", session.reopen(session.stop!.link) == nil)
+let overlapLink = session.stop!.link
+line("no guessed store", session.reopen(overlapLink) == nil)
 session.left("b", on: clock.now)
 await session.settled()
 line("remaining store", fake.sent.last?.pick?.store ?? "none")
+line("old overlap still opens Here", session.reopen(overlapLink) == nil)
+line("remaining store link", session.reopen(session.stop!.link)?.place ?? "none")
 let long = session.arriving(at: ["a", "b"], on: clock.now)!
 _ = await session.show(long, stores: [same[0], .init(place: "b", row: row("gold", "A very long name for a supermarket"), meters: nil)])
 line("long", fake.sent.last?.pick?.store ?? "none")
@@ -398,6 +401,8 @@ describe.skipIf(!swiftc)('the trip link opens only the stop showing', () => {
     expect(said('long')).toBe('2 stores nearby')
     expect(said('no guessed store')).toBe('true')
     expect(said('remaining store')).toBe('Costco')
+    expect(said('old overlap still opens Here')).toBe('true')
+    expect(said('remaining store link')).toBe('a')
     expect(said('same card different rates')).toBe('true')
   })
 
