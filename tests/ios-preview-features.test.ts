@@ -186,6 +186,27 @@ describe('what the preview gate turns on', () => {
     ).toHaveLength(2)
   })
 
+  test('switching Lock Screen off ends the active shopping trip', () => {
+    const model = source('earnrate/AppModel.swift')
+    expect(model).toContain('let hadLockScreen = NudgePreference.offered')
+    expect(model).toMatch(
+      /guard PreviewFeatures\.use\(off\) else \{ return \}[\s\S]+?StoreNudges\.shared\.featureOffChanged\(lockChanged: hadLockScreen != NudgePreference\.offered\)/,
+    )
+    expect(source('earnrate/StoreNudges.swift')).toMatch(
+      /func featureOffChanged\(lockChanged: Bool\) \{[^]*?guard lockChanged else \{ return \}[^]*?if !NudgePreference\.offered \{ ShoppingSession\.shared\.end\(\) \}\s*start\(\)/,
+    )
+  })
+
+  test('bypasses the daily throttle and ETag until the off list has been saved', () => {
+    const model = source('earnrate/AppModel.swift')
+    expect(model).toMatch(
+      /if base == CardDataFetcher\.site,\s*defaults\.stringArray\(forKey: CardData\.featureOffKey\) != nil,\s*let last = defaults\.object\(forKey: dataCheckedKey\) as\? Date,\s*Date\.now\.timeIntervalSince\(last\) < 24 \* 60 \* 60 \{\s*return nil/,
+    )
+    expect(model).toMatch(
+      /let hasMetadata = defaults\.bool\(forKey: CardData\.newsSavedKey\) && defaults\.stringArray\(forKey: CardData\.featureOffKey\) != nil\s*let sent = hasMetadata \? defaults\.string\(forKey: CardData\.etagKey\) : nil\s*let latest = try await fetcher\.latest\(etag: sent\)/,
+    )
+  })
+
   test('restoring Watch purchases rebuilds tables prepared with no tokens', () => {
     const model = source('earnrate/AppModel.swift')
     expect(model).toMatch(

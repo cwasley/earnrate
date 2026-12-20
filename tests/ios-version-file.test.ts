@@ -269,7 +269,8 @@ describe.skipIf(!swiftc)("the app's card data check", () => {
 // useChecks as builds 49 (1.4) through 1.5.1 shipped it: the offer days
 // under `checks.offers` aren't a string, so those engines drop them and keep
 // every card's day as before.
-const SHIPPED = ['fba6000e', '0e8af311', '35433ff5']
+const BEFORE_NEWS = ['fba6000e', '0e8af311', '35433ff5']
+const SHIPPED = [...BEFORE_NEWS, 'f7da57ba', 'e342c93d', '112710d8']
 const shipped = SHIPPED.every(
   (c) =>
     spawnSync('git', ['cat-file', '-e', `${c}:ios/engine/entry.ts`], {
@@ -286,31 +287,34 @@ if (!shipped) {
 }
 
 describe.skipIf(!shipped)('engines already shipped', () => {
-  test.each(SHIPPED)("%s's useChecks drops the offer days", async (commit) => {
-    const source = (
-      await run('git', ['show', `${commit}:ios/engine/entry.ts`], {
-        cwd: ROOT,
-        maxBuffer: 64 * 1024 * 1024,
-      })
-    ).stdout
-    const fn = /^export function useChecks[\s\S]*?^}$/m.exec(source)?.[0]
-    expect(fn).toBeDefined()
-    const { code } = await transform(
-      `let pageChecks = {}\n${(fn ?? '').replace(/^export /, '')}\nglobalThis.result = [useChecks(input), pageChecks]`,
-      { loader: 'ts' },
-    )
-    const context = createContext({ input: JSON.stringify(built.checks) })
-    runInContext(code, context)
-    const [count, kept] = context.result as [number, Record<string, string>]
-    expect(count).toBe(3)
-    expect(kept).toEqual(
-      Object.fromEntries(
-        catalog.cards
-          .filter((c) => CHECKED_CARDS.includes(c.id))
-          .map((c) => [c.id, '2099-01-01']),
-      ),
-    )
-  })
+  test.each(BEFORE_NEWS)(
+    "%s's useChecks drops the offer days",
+    async (commit) => {
+      const source = (
+        await run('git', ['show', `${commit}:ios/engine/entry.ts`], {
+          cwd: ROOT,
+          maxBuffer: 64 * 1024 * 1024,
+        })
+      ).stdout
+      const fn = /^export function useChecks[\s\S]*?^}$/m.exec(source)?.[0]
+      expect(fn).toBeDefined()
+      const { code } = await transform(
+        `let pageChecks = {}\n${(fn ?? '').replace(/^export /, '')}\nglobalThis.result = [useChecks(input), pageChecks]`,
+        { loader: 'ts' },
+      )
+      const context = createContext({ input: JSON.stringify(built.checks) })
+      runInContext(code, context)
+      const [count, kept] = context.result as [number, Record<string, string>]
+      expect(count).toBe(3)
+      expect(kept).toEqual(
+        Object.fromEntries(
+          catalog.cards
+            .filter((c) => CHECKED_CARDS.includes(c.id))
+            .map((c) => [c.id, '2099-01-01']),
+        ),
+      )
+    },
+  )
 })
 
 const shippedFile = async (commit: string, file: string) =>
@@ -332,7 +336,10 @@ describe.skipIf(!shipped || !swiftc)('apps already shipped', () => {
       const files = await Promise.all(
         ['CardData.swift', 'Engine.swift'].map((f) => shippedFile(commit, f)),
       )
-      const pair = files.join('\u0000')
+      const main = BEFORE_NEWS.includes(commit)
+        ? SHIPPED_HARNESS
+        : harness(true)
+      const pair = [...files, main].join('\u0000')
       const done = byPair.get(pair)
       if (done !== undefined) {
         shippedFetcher.set(commit, done)
@@ -342,7 +349,7 @@ describe.skipIf(!shipped || !swiftc)('apps already shipped', () => {
       await mkdir(src)
       await writeFile(path.join(src, 'CardData.swift'), files[0] ?? '')
       await writeFile(path.join(src, 'Engine.swift'), files[1] ?? '')
-      await writeFile(path.join(src, 'main.swift'), SHIPPED_HARNESS)
+      await writeFile(path.join(src, 'main.swift'), main)
       const name = `fetch-${commit}`
       await run(
         'xcrun',
@@ -363,12 +370,23 @@ describe.skipIf(!shipped || !swiftc)('apps already shipped', () => {
     }
   }, 360_000)
 
-  test.each(SHIPPED)(
+  test.each(BEFORE_NEWS)(
     "%s's CardData.swift reads a version file with news as it reads one without",
     async (commit) => {
       expect(await fetchVersion('news', shippedFetcher.get(commit) ?? '')).toBe(
         shippedRead(),
       )
+    },
+  )
+
+  test.each(SHIPPED)(
+    "%s's CardData.swift ignores the off list",
+    async (commit) => {
+      const fetcher = shippedFetcher.get(commit) ?? ''
+      const expected = BEFORE_NEWS.includes(commit)
+        ? shippedRead()
+        : builtRead(JSON.stringify(sorted(withNews.news ?? [])))
+      expect(await fetchVersion('off', fetcher)).toBe(expected)
     },
   )
 })
