@@ -4402,20 +4402,25 @@ describe('automatic store nudges', () => {
   })
 
   test('nothing to watch when the usual card is the best at every kind', () => {
-    expect(targetsFor(['wells-fargo-active-cash'])).toEqual({
+    const { shoppingKinds, ...targets } = targetsFor([
+      'wells-fargo-active-cash',
+    ])
+    expect(targets).toEqual({
       kinds: [],
       search: null,
       credits: [],
       watching: null,
       periods: [],
       picks: [],
-      shoppingKinds: expect.arrayContaining([
+    })
+    expect(shoppingKinds).toEqual(
+      expect.arrayContaining([
         'MKPOICategoryRestaurant',
         'MKPOICategoryCafe',
         'MKPOICategoryNightlife',
         'MKPOICategoryFoodMarket',
       ]),
-    })
+    )
     expect(nudgeTargets({ today }).watching).toBeNull()
   })
 
