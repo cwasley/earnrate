@@ -454,7 +454,8 @@ export function resolveMerchant(
 }
 
 const ONBOARD_CRUISE = 'cruise_onboard'
-const ONBOARD_WORD = /(?:^|[\s(*-])(on(?:[-\s]+)?board|seapass)(?=$|[\s),.!?])/i
+const ONBOARD_WORD =
+  /(?:^|[\s(*-])(on(?:[-\s]+)?board|seapass)(?=$|[\s),.!?*-])/i
 // A line's own name for its onboard account, which means onboard only there:
 // SeaPass is Royal Caribbean's (data/cruise-lines.yaml cites its FAQ).
 const ONBOARD_ACCOUNTS: Record<string, string> = {

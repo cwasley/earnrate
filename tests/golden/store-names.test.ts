@@ -433,10 +433,13 @@ describe('cruise merchants', () => {
 
   test.each([
     ['PRINCESS CRUISES-ONBOARD', 'princess-cruises'],
+    ['PRINCESS CRUISES-ONBOARD*1234', 'princess-cruises'],
     ['DISNEY CRUISE LINE-ONBOARD', 'disney-cruise-line'],
     ['NCL BLISS ONBOARD', 'norwegian-cruise-line'],
     ['ROYAL CARIBBEAN SEAPASS', 'royal-caribbean'],
+    ['ROYAL CARIBBEAN*SEAPASS*1234', 'royal-caribbean'],
     ['RCCL*SEAPASS', 'royal-caribbean'],
+    ['RCCL*SEAPASS-1234', 'royal-caribbean'],
   ])('%s is an onboard charge', (input, merchantId) => {
     expect(resolve(input)).toMatchObject({
       category: 'cruise_onboard',
