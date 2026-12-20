@@ -32,16 +32,16 @@ The maintainer's full spec (data model, golden tests, milestones, competitive la
 
 Each area's rules sit in a `CLAUDE.md` in its folder, which Claude Code loads when a session reads or edits files there. Read the one for an area before changing it from somewhere else (a script, a test).
 
-- `data/CLAUDE.md`: card verification, `source_urls`, evidence and offer quotes, `yarn check-sources`, data releases (`data/VERSION`, `CHANGELOG.md`, `changes.yaml` causes) and redeploying after them, `perks.yaml`, `listed` credits, `month_amounts`, rotating caps, repeat-bonus data, feature-gap TODOs.
-- `src/engine/CLAUDE.md`: staying free of Node imports, shared wording and math, ranking rules (spend milestones, credit lead, memberships, abroad), repeat-bonus eligibility, the typical month, wallet-change rules.
+- `data/CLAUDE.md`: card verification, `yarn check-sources`, data releases and field rules.
+- `src/engine/CLAUDE.md`: Node-free engine, shared wording and math, ranking and wallet rules.
 - `src/data/CLAUDE.md`: wallet file edits and `WalletStore`. `src/cli/CLAUDE.md`: CLI and snapshots, with a pointer to `src/import/CLAUDE.md` (`earnrate import`, statement privacy).
 - `src/merchants/CLAUDE.md`: Claude merchant fallback tests.
 - `src/schema/CLAUDE.md`: why a new card field breaks installed iPhone apps.
 - `src/sources/CLAUDE.md`: the source checker (points to `data/CLAUDE.md`).
 - `src/mcp/CLAUDE.md`: the MCP server, `strictInput`, stdio, and the tool and prompt lists in `mcpb/manifest.json` (also `mcpb/CLAUDE.md`). `chatgpt/CLAUDE.md`: the ChatGPT package.
-- `site/CLAUDE.md`: earnrate.dev: what may leave the browser and its four exceptions (Apple Wallet form, usage counting, wallet sync, report links), `/statement`, `/rate`, `/sheet`, selector privacy, preview, service worker, card art.
-- `scripts/CLAUDE.md`: the static pages (`scripts/build-pages.ts`, `scripts/pages/`): indexing, titles, `lastmod`, IndexNow, preview images, comparisons. Also releasing and deploying.
-- `remote/CLAUDE.md`: the hosted server: sign-in, vaults, the synced-wallet API, logs and counts, rate limits, the live check. `monitor/CLAUDE.md`: the check dispatcher.
+- `site/CLAUDE.md`: browser privacy, site features and service worker.
+- `scripts/CLAUDE.md`: static pages, previews, releasing and deploying.
+- `remote/CLAUDE.md`: hosted server and live check. `monitor/CLAUDE.md`: check dispatcher.
 - `ios/CLAUDE.md`: iPhone card data, the JavaScriptCore `URL` shim, Watch recommendations.
 - `pass/CLAUDE.md`: the Apple Wallet pass signer at `pass.earnrate.dev`.
 
