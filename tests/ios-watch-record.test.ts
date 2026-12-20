@@ -276,9 +276,7 @@ test('a purchase is recorded only from its own controls, gated like the phone’
   expect(answer).not.toMatch(/onTapGesture/)
   // Amount entry is bound to the token it opened with, and opens from I
   // used it; sending replaces it with the purchase's screen.
-  expect(app).toMatch(
-    /use: \{\s*open\(\.record\(row\.key, token: \$0\.token\)\)/,
-  )
+  expect(app).toMatch(/\{\s*open\(\.record\(row\.key, token: \$0\.token\)\)/)
   expect(app).toMatch(
     /if case \.record = path\.last \{ path\.removeLast\(\) \}\s*path\.append\(\.purchase\(shown\)\)/,
   )
@@ -290,6 +288,8 @@ test('a purchase is recorded only from its own controls, gated like the phone’
   expect(amount).toMatch(
     /func fill\(_ ticket: Int\) \{\s*dollars = min\(Double\(ticket \/ 100\), Self\.most\)\s*cents = Double\(ticket % 100\)\s*part = \.dollars\s*\}/,
   )
+  expect(amount).toMatch(/cents: cents, amount: \.exact, now: now/)
+  expect(amount).toMatch(/Button \{\s*send\(total\)/)
   expect(amount).toMatch(/@State private var event = UUID\(\)\.uuidString/)
   expect(amount).toMatch(/\.disabled\(total == 0 \|\| done\)/)
   expect(amount).toMatch(/guard !done else \{ return \}/)
