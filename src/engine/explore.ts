@@ -35,7 +35,6 @@ import {
 } from './memberships.ts'
 import { choicePeriod, periodKey } from './periods.ts'
 import {
-  FOREIGN_ASSUMPTION,
   foreignFeeFor,
   isForeign,
   placedPurchase,
@@ -79,9 +78,8 @@ import {
   TRAVEL_SITES_ASSUMPTION,
   unknownStoreExploreWarning,
   placeAssumption,
-  TERRITORY_FEES,
+  foreignFeeAssumption,
 } from './text.ts'
-import { isUsTerritory } from './countries.ts'
 import type {
   Channel,
   ExcludedCard,
@@ -712,7 +710,8 @@ export function exploreCards(
   return {
     merchant,
     filtered: narrowsCards(options.filters),
-    categoryNote: taxFee?.note ?? categoryNote(catalog, merchant.category),
+    categoryNote:
+      taxFee?.note ?? categoryNote(catalog, merchant.category, open),
     taxNet: taxFee?.net ?? null,
     credits: creditPicks(catalog, merchant, open, query.date, purchase.country),
     perks: storePerks(catalog, merchant, open, query.date),
@@ -941,6 +940,16 @@ export function topOf(r: Exploration, n: number, beats = false): Exploration {
   }
 }
 
+export function shownCategoryNote(
+  catalog: Catalog,
+  result: Exploration,
+  shown: readonly ExploreEntry[],
+): string | null {
+  return result.taxNet !== null || result.categoryNote === null
+    ? result.categoryNote
+    : categoryNote(catalog, result.merchant.category, shown)
+}
+
 // "With a Verizon wireless or Fios account, Verizon Visa Card earns 4%."
 export function membersOnlyLines(
   catalog: Catalog,
@@ -1147,8 +1156,8 @@ function exploreAssumptions(
   const place = placeAssumption(merchant, isForeign(purchase))
   if (place !== null) assumptions.push(place)
   assumptions.push(...bookedThroughAssumptions(catalog, merchant))
-  if (isForeign(purchase)) assumptions.push(FOREIGN_ASSUMPTION)
-  if (isUsTerritory(purchase.country)) assumptions.push(TERRITORY_FEES)
+  if (isForeign(purchase))
+    assumptions.push(foreignFeeAssumption(purchase.country))
   if (ranked.slice(0, SHOWN).some((e) => e.through !== undefined))
     assumptions.push(TRAVEL_SITES_ASSUMPTION)
   if (purchase.payment) assumptions.push(paidText(purchase.payment))

@@ -1,7 +1,8 @@
 import { describe, expect, test } from 'vitest'
 import { loadCatalog } from '../src/data/load.ts'
 import { ALL_PERSONAL_CARDS, exploreCards } from '../src/engine/explore.ts'
-import { FOREIGN_ASSUMPTION, recommend } from '../src/engine/recommend.ts'
+import { recommend } from '../src/engine/recommend.ts'
+import { FOREIGN_ASSUMPTION, TERRITORY_FEES } from '../src/engine/text.ts'
 import { resolvePlace } from '../src/merchants/resolve.ts'
 
 const catalog = await loadCatalog()
@@ -198,6 +199,29 @@ describe('where a purchase is paid, typed after what is bought', () => {
     expect(e.merchant.category).toBe('dining')
     expect(e.assumptions).toContain(FOREIGN_ASSUMPTION)
   })
+
+  test.each(['PR', 'GU', 'VI', 'AS', 'MP'])(
+    'answers for %s explain possible foreign fees once',
+    (country) => {
+      const held = ask('restaurants', country)
+      const every = exploreCards(
+        catalog,
+        {
+          merchant: 'restaurants',
+          category: null,
+          amount: null,
+          channel: null,
+          date: '2026-12-08',
+          country,
+        },
+        { filters: ALL_PERSONAL_CARDS, memberships: [], valuations: {} },
+      )
+      for (const answer of [held, every]) {
+        expect(answer.assumptions).toContain(TERRITORY_FEES)
+        expect(answer.assumptions).not.toContain(FOREIGN_ASSUMPTION)
+      }
+    },
+  )
 
   test('stores with "in" or "at" in their names resolve as before', () => {
     for (const [text, id] of [

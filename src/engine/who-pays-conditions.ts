@@ -225,13 +225,12 @@ function benefitAt(
   // without deciding the personal recommendation.
   const welcome =
     offer?.state === 'open' &&
+    offer.remaining !== null &&
     offer.opened <= purchase.date &&
     (pick.charged === null || pick.charged > 0) &&
     (rec.bonus !== null ||
       ordinary === 'either' ||
-      (offer.remaining !== null &&
-        pick.charged !== null &&
-        pick.charged >= offer.remaining))
+      (pick.charged !== null && pick.charged >= offer.remaining))
   if (welcome) benefits.push('welcome')
   if (!benefits.length) return null
   const changesCard = pick.cardId !== local?.cardId

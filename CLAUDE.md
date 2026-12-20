@@ -8,10 +8,11 @@ The maintainer's full spec (data model, golden tests, milestones, competitive la
 
 - Never store or handle card numbers, CVVs, expiry dates or bank logins. Cards are product IDs only (`amex-gold`).
 - No Plaid, no payments, no checkout automation, no browser extension in v1.
-- Card earn rates live in data files with `last_verified` and `source_urls`. Never hardcode a rate in engine code. Facts shared across cards live in data too: memberships (names, the Costco fee and the stores that imply it, BofA tiers as a group) in `data/memberships.yaml`, issuer names and search words in `data/issuers.yaml`, travel sites as merchant `kind`, and "on"/"at" wording as category `preposition`. A category bought only on a website or app says so (`channel: online`, on `online_retail`): a purchase there counts as an online one unless the person says it's in store, and the answer says it assumed so.
+- Card earn rates live in data files with `last_verified` and `source_urls`. Never hardcode a rate in engine code. Facts shared across cards live in data too (see `data/CLAUDE.md`).
+- A category bought only on a website or app says so (`channel: online`): a purchase there counts as online unless the person says it's in store, and the answer says it assumed so.
 - Don't invent rates. If a rule is ambiguous, leave a TODO and ask. Wrong rates are worse than missing ones.
 - Matching and math are pure and deterministic. The LLM is only a cached, labeled fallback for merchant → category.
-- Every recommendation states its matched rule, assumptions and confidence. The Apple Watch is the one exception (Collin, 2026-12-19): a quick reference that shows the card and rate without stating reasons, which stay on the iPhone answer. It still never shows a wrong card or rate.
+- Every recommendation states its matched rule, assumptions and confidence. The Apple Watch is the one exception (see `ios/CLAUDE.md`). It still never shows a wrong card or rate.
 - Any picture earnrate makes to share or save follows the person's light or dark mode at the moment it's made (Collin, 2026-12-10).
 - Cards are optional. No command, MCP tool or page may require the user to enter any: with no cards, answer from every card earnrate knows; with cards named for one answer (`--cards`, the MCP `cards` input), use only those; a saved wallet adds tracking. The hosted connector signs in once when it's added, to an anonymous wallet that may stay empty (Collin's call, 2026-10-31); the CLI, local MCP server and earnrate.dev need no sign-in. Spending is optional too (typical amounts, said so). A statement is read only on the person's device: by the CLI, or by earnrate.dev's `/statement` page, which can't send it anywhere (below). Never by the hosted server, a Claude or ChatGPT tool, or any page that can make a request.
 
@@ -24,9 +25,6 @@ The maintainer's full spec (data model, golden tests, milestones, competitive la
 - `yarn validate` runs typecheck, lint and format check side by side (`scripts/static-checks.ts`: incremental typecheck and cached format check, kept per checkout in `.check-fast/`; lint has no cache), then tests. It gates every change: CI runs it on every PR, and "Shipping a change" says who also runs it locally.
 - While iterating, `yarn check:fast` checks the files changed since `main`: incremental typecheck, cached lint and format check on them, and the tests that import them (every test after a `data/` edit). Its caches can miss a type-driven lint change, so the full `yarn validate` stays the gate.
 - Tests use half the cores locally (`vitest.config.ts`); `EARNRATE_TEST_WORKERS` sets the count (CI keeps Vitest's default). Parallel agents run `EARNRATE_TEST_WORKERS=4 yarn validate:queued`: the same `yarn validate`, started once one of two shared slots is free (`scripts/validate-slot.ts`; a killed run's slot is reclaimed). Agents share one scratchpad folder, so an agent that saves a check's output names the log for its worktree (`validate-$(basename "$PWD").log`), never a fixed name: two runs writing one file read each other's results.
-- `yarn earnrate <merchant> [amount]` runs the CLI (`src/cli/bin.ts`) against `$EARNRATE_WALLET` or `~/.earnrate/wallet.yaml`. CLI output is snapshot-tested against `wallet.example.yaml`, so a data or wording change shows up as a snapshot diff: review it, then `yarn vitest run -u`.
-- The Claude merchant fallback is tested only with fake classifiers (`tests/llm.test.ts`). Never call the real API from tests.
-- Shared wording and math live in one place: `src/engine/text.ts` (money, dates, period words, lists), `src/engine/compare.ts` (EPSILON, the "close to the best card" rule), `src/engine/offers.ts` (offer terms), `src/engine/memberships.ts`, and `EVERYDAY_PURCHASES` in `src/engine/cheat-sheet.ts`. Use them rather than formatting inline.
 - Tests: vitest, in `tests/` (golden cases in `tests/golden/`) or next to the source as `*.test.ts`. `tests/catalog-cache.ts` parses `data/` once per test file and hands each `loadCatalog()` caller its own deep copy.
 - `plugin/` is the Claude plugin (Claude Code and Cowork). Its `.mcp.json` connects to the hosted server at `https://mcp.earnrate.dev`; it installs and runs nothing locally. `.claude-plugin/marketplace.json` lets people install it from this repo. Check it with `claude plugin validate --strict ./plugin`. Its README must say everything the plugin runs, sends, stores or fetches. It must not tell anyone to install or add a server the plugin doesn't declare (no `npm install`, `.mcpb` or other local-server steps, and not even "add `https://mcp.earnrate.dev` as a custom connector"): the plugin directory refuses that text.
 
@@ -34,16 +32,17 @@ The maintainer's full spec (data model, golden tests, milestones, competitive la
 
 Each area's rules sit in a `CLAUDE.md` in its folder, which Claude Code loads when a session reads or edits files there. Read the one for an area before changing it from somewhere else (a script, a test).
 
-- `data/CLAUDE.md`: card verification, `source_urls`, evidence and offer quotes, `yarn check-sources`, data releases (`data/VERSION`, `CHANGELOG.md`, `changes.yaml` causes) and redeploying after them, `perks.yaml`, `listed` credits, `month_amounts`, rotating caps, repeat-bonus data, feature-gap TODOs.
-- `src/engine/CLAUDE.md`: staying free of Node imports, ranking rules (spend milestones, credit lead, memberships, abroad), repeat-bonus eligibility, the typical month, wallet-change rules.
-- `src/data/CLAUDE.md`: wallet file edits and `WalletStore`. `src/cli/CLAUDE.md` points to it and to `src/import/CLAUDE.md` (`earnrate import`, statement privacy).
+- `data/CLAUDE.md`: card verification, `yarn check-sources`, data releases and field rules.
+- `src/engine/CLAUDE.md`: Node-free engine, shared wording and math, ranking and wallet rules.
+- `src/data/CLAUDE.md`: wallet file edits and `WalletStore`. `src/cli/CLAUDE.md`: CLI and snapshots, with a pointer to `src/import/CLAUDE.md` (`earnrate import`, statement privacy).
+- `src/merchants/CLAUDE.md`: Claude merchant fallback tests.
 - `src/schema/CLAUDE.md`: why a new card field breaks installed iPhone apps.
 - `src/sources/CLAUDE.md`: the source checker (points to `data/CLAUDE.md`).
 - `src/mcp/CLAUDE.md`: the MCP server, `strictInput`, stdio, and the tool and prompt lists in `mcpb/manifest.json` (also `mcpb/CLAUDE.md`). `chatgpt/CLAUDE.md`: the ChatGPT package.
-- `site/CLAUDE.md`: earnrate.dev: what may leave the browser and its four exceptions (Apple Wallet form, usage counting, wallet sync, report links), `/statement`, `/rate`, `/sheet`, selector privacy, preview, service worker, card art.
-- `scripts/CLAUDE.md`: the static pages (`scripts/build-pages.ts`, `scripts/pages/`): indexing, titles, `lastmod`, IndexNow, preview images, comparisons. Also releasing and deploying.
-- `remote/CLAUDE.md`: the hosted server: sign-in, vaults, the synced-wallet API, logs and counts, rate limits, the live check. `monitor/CLAUDE.md`: the check dispatcher.
-- `ios/CLAUDE.md`: how the iPhone app gets card data, the JavaScriptCore `URL` shim.
+- `site/CLAUDE.md`: browser privacy, site features and service worker.
+- `scripts/CLAUDE.md`: static pages, previews, releasing and deploying.
+- `remote/CLAUDE.md`: hosted server and live check. `monitor/CLAUDE.md`: check dispatcher.
+- `ios/CLAUDE.md`: iPhone card data, the JavaScriptCore `URL` shim, Watch recommendations.
 - `pass/CLAUDE.md`: the Apple Wallet pass signer at `pass.earnrate.dev`.
 
 ## Releasing

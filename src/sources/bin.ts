@@ -17,7 +17,6 @@ import {
   formatReport,
   offerSourceUrls,
   pagesForBrowser,
-  pendingBrandOnly,
   pagesToConfirm,
   pagesToLoadAgain,
   withBrowserReads,
@@ -119,7 +118,6 @@ const prices = catalog.billPrices
 const brandPrices = catalog.perks?.brand_prices
 const currencies = catalog.countryCurrencies
 const costcoTravel = catalog.costcoTravel
-const pendingBrands = pendingBrandOnly(catalog)
 const portQuotes = (catalog.ports ?? []).flatMap((p) =>
   (p.evidence ?? []).map((e) => ({ rule: `paid_on.${p.id}`, ...e })),
 )
@@ -141,7 +139,6 @@ const others: OtherSource[] = [
       ]
     : []),
   ...(costcoTravel ? [{ id: 'costco-travel', ...costcoTravel }] : []),
-  ...(pendingBrands ? [pendingBrands] : []),
   ...(portQuotes.length > 0
     ? [
         {

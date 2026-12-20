@@ -270,11 +270,6 @@ export const BrandOnlySchema = z.strictObject({
         card: KebabId,
         url: z.url(),
         quote: z.string().min(1),
-        // The card isn't in the catalog yet: the iPhone app bundles this
-        // file but downloads cards, so the rule ships in an app update
-        // before them. Its url is then its own source, checked as
-        // `brand-only-ahead`; once the card lands the flag must go.
-        card_pending: z.literal(true).optional(),
       }),
     )
     .min(1),

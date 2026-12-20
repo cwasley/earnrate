@@ -6,6 +6,24 @@ Every change to card rules, merchants, categories or currencies under `data/`. B
 
 - The Lock Screen holds picks whose rule notes qualify earnings by how you pay, including mobile wallets and financing.
 
+## 2026.12.20.1
+
+Two more cruise line cards, bringing the catalog to 148 cards, each from its bank's own pages and the cruise line's card page, read 2026-12-20. Bank of America replaced the Royal Caribbean Visa Signature with Royal ONE in 2026, and Barclays replaced the Carnival World Mastercard (FunPoints) with the Carnival Rewards Mastercard on Sep 1, 2026. "Best card for Carnival" and the Royal Caribbean Group lines' fares and onboard charges now name each line's card.
+
+- Royal ONE Visa Signature (`bank-of-america-royal-one`, Bank of America): 3x on Royal Caribbean, Celebrity Cruises and Silversea ("where a Royal Caribbean®, Celebrity Cruises® or Silversea® ship name or Royal Caribbean®, Celebrity Cruises® or Silversea® is identified as the merchant"), 2x on grocery stores (not superstores or drugstores) and gas and EV charging, 1x everything else. No annual fee, no foreign transaction fee. 30,000 points after $1,500 in 90 days. A $100 cruise discount each anniversary after $10,000 in the year. [Card page](https://www.bankofamerica.com/credit-cards/products/royal-one-credit-card/), [terms](https://www.bankofamerica.com/credit-cards/terms-and-conditions/?campaignid=4081180&productoffercode=E3&locale=en_US)
+- Carnival Rewards Mastercard (`barclays-carnival-rewards-mastercard`, Barclays): 3x on purchases "billed directly from Carnival Cruise Line" (card points only; the up to 3x more Carnival Rewards gives members on its own isn't counted), 2x at restaurants and fast food and at grocery stores except Target and Walmart, 1x everything else. No annual fee, no foreign transaction fee. 50,000 points after $1,000 in 90 days, the limited-time offer on the Barclays page Carnival's card page links to (Barclays' own card page shows 20,000). 2,500 points each anniversary after $2,000 in the year. [Card page](https://cards.barclaycardus.com/banking/cards/carnival-rewards-mastercard/), [offer page](https://cards.barclaycardus.com/banking/credit-card/carnival-cruise-line/co_brand_partner_site/prequal/df3ac2df-4240-4bbc-9124-48efd39b6819/), [terms](https://www.barclaycardus.com/applycontent/TnCs.jsp?tc48594)
+- New currencies, each at 1¢: Royal ONE Rewards points ("30,000 bonus points, redeemable for $300 in onboard credit or cruise discounts") and Carnival Rewards points (a default: Carnival publishes no fixed value). Both redeem only with their cruise lines, so they're listed in `brand_only` in `data/perks.yaml` and count only on purchases there.
+- `offer_days` in `data/perks.yaml`: both offers are within 90 days.
+
+## 2026.12.19.4
+
+- Port search and Port by port now include Port Canaveral, Miami, Galveston and Seattle in the U.S. [Holland America](https://www.hollandamerica.com/en/us/cruise-destinations/caribbean-cruises/caribbean-ports/port-canaveral-florida-us-pcv), [PortMiami](https://www.miamidade.gov/portmiami/home.page), [Port of Galveston](https://www.portofgalveston.com/cruise-parking/explore-the-port/), [Port of Seattle](https://www.portseattle.org/places/smith-cove-cruise-terminal-pier-91)
+- Sydney uses Australian dollars (AUD). Tórshavn uses Danish kroner (DKK). [Princess Cruises](https://www.princess.com/en-au/blog/sydney-cruise-port), [Tourism Australia](https://www.australia.com/en-gb/facts-and-planning/about-australia/useful-tips.html), [Port of Tórshavn](https://www.portoftorshavn.com/cruise-ships), [Visit Faroe Islands](https://visitfaroeislands.com/en/plan-your-stay/get-ready-for-your-trip/general-facts/money)
+
+## 2026.12.19.3
+
+- REI Co-op Mastercard welcome bonus tracking now counts the first purchase outside REI within 60 days of opening. [Capital One](https://www.capitalone.com/credit-cards/rei/)
+
 ## 2026.12.19.2
 
 - Chase Sapphire Reserve (10x) and Sapphire Preferred (5x) at Peloton: the bonus now needs a purchase over $150, as Chase's terms say ("Peloton equipment and accessory purchases over $150 through Peloton"), so a smaller purchase earns 1x, and an answer with no amount ranks them at 1x and says what a larger purchase earns. The $5,000 limit across the whole offer still isn't modeled and stays in the note. [Sapphire Reserve](https://creditcards.chase.com/rewards-credit-cards/sapphire/reserve), [Sapphire Preferred](https://creditcards.chase.com/rewards-credit-cards/sapphire/preferred)

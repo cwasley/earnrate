@@ -261,6 +261,20 @@ describe('port by port', () => {
 describe('port search', () => {
   const names = (q: string) => searchPorts(catalog, q).map((p) => p.id)
 
+  test.each([
+    ['Port Canaveral', 'port-canaveral', 'US', 'USD'],
+    ['Miami', 'miami', 'US', 'USD'],
+    ['Galveston', 'galveston', 'US', 'USD'],
+    ['Seattle', 'seattle', 'US', 'USD'],
+    ['Sydney', 'sydney', 'AU', 'AUD'],
+    ['Tórshavn', 'torshavn', 'FO', 'DKK'],
+    ['Torshavn', 'torshavn', 'FO', 'DKK'],
+  ])('finds %s and uses its local currency', (query, id, country, code) => {
+    expect(findPort(catalog, query)).toMatchObject({ id, country })
+    expect(names(query)[0]).toBe(id)
+    expect(run(wallet(HER_CARDS), [id]).stops[0]?.currency?.code).toBe(code)
+  })
+
   test('by name, start of a name, a word, or the country', () => {
     expect(names('Cozumel')[0]).toBe('cozumel')
     expect(names('coz')[0]).toBe('cozumel')

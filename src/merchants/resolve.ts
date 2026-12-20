@@ -620,7 +620,7 @@ function resolveQuery(
     return {
       input,
       merchantId: null,
-      resolvedName: `${found.name} gas`,
+      resolvedName: `${found.name} Gas`,
       category: storeGas,
       likelyMcc: null,
       accepts: found.in_store?.accepts ?? found.accepts ?? [...Network.options],
