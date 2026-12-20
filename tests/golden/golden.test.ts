@@ -7280,7 +7280,7 @@ describe('#66 Sapphire Peloton bonus needs a purchase over $150', () => {
       expect(entry(rec, 'chase-sapphire-reserve').rate).toBe(1)
       expectSome(
         rec.assumptions,
-        /\$150 or more, Chase Sapphire Reserve would earn 10x/,
+        /\$150\.01 or more, Chase Sapphire Reserve would earn 10x/,
       )
     },
   )
