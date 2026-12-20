@@ -28,6 +28,7 @@ struct EasyWalletRow: View {
                                 .font(.subheadline)
                                 .foregroundStyle(Color.inkSecondary)
                         }
+                        .multilineTextAlignment(.leading)
                         .fixedSize(horizontal: false, vertical: true)
                         Spacer(minLength: 4)
                         if text.turnOff == nil { RowChevron() }
