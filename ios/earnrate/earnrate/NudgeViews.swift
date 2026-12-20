@@ -570,6 +570,7 @@ struct ShoppingSection: View {
             default:
                 EmptyView()
             }
+            Text(text.explainer.privacy).foregroundStyle(Color.inkSecondary)
         }
         .surfaceRows()
     }

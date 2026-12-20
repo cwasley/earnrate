@@ -48,6 +48,16 @@ test('store selection stays available with banners off', async () => {
   )
 })
 
+test('shopping keeps the Maps privacy line below the Lock Screen footer', async () => {
+  const section = declaration(
+    await swift('NudgeViews.swift'),
+    'struct ShoppingSection',
+  )
+  expect(section).toMatch(
+    /ShoppingCopy\.lockVisible[\s\S]*\}\s*Text\(text\.explainer\.privacy\)/,
+  )
+})
+
 test('the Watch stores sheet explains shopping and turns on banners', async () => {
   const explainer = declaration(
     await swift('NudgeViews.swift'),
