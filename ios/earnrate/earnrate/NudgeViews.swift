@@ -20,13 +20,13 @@ struct NudgeExplainer: View {
         let lock = NudgePreference.offered && delivery == .lockScreen
         VStack(spacing: 0) {
             ScrollView {
-                VStack(spacing: 22) {
+                VStack(spacing: lock ? 16 : 22) {
                     Image(systemName: "bell.badge.fill")
                         .font(.system(size: 44, weight: .semibold))
                         .foregroundStyle(Color.onAccent)
                         .frame(width: 92, height: 92)
                         .background(Color("AccentColor"), in: Circle())
-                        .padding(.top, 44)
+                        .padding(.top, lock ? 18 : 44)
                         .accessibilityHidden(true)
                     Text(NudgePreference.offered ? ShoppingCopy.title : explainer.title)
                         .font(.largeTitle.bold())
@@ -58,6 +58,14 @@ struct NudgeExplainer: View {
                 // Shown from an answer's header, whose quieter ink it would take.
                 .foregroundStyle(Color.primary)
             }
+            .scrollIndicatorsFlash(trigger: delivery)
+            #if DEBUG
+            .onAppear {
+                if UserDefaults.standard.string(forKey: "EarnrateOpen") == "wallet:nudge-intro" {
+                    delivery = .lockScreen
+                }
+            }
+            #endif
             VStack(spacing: 12) {
                 Button {
                     asking = true
