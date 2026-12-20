@@ -5,6 +5,7 @@
 import { z } from 'zod'
 import { walletProblems } from '../../src/data/integrity.ts'
 import { bonusTerms, countsTowardBonus } from '../../src/engine/bonus.ts'
+import { evaluateCard, purchaseContext } from '../../src/engine/evaluate.ts'
 import { addDays } from '../../src/engine/periods.ts'
 import type { Channel, Recommendation } from '../../src/engine/types.ts'
 import { findMerchant } from '../../src/merchants/resolve.ts'
@@ -554,7 +555,8 @@ function unbookable(
   if (periodTurned(catalog, held, day, today)) return 'period'
   // Abroad the Watch's dollars may be another currency's.
   if (route.abroad) return 'route'
-  const { rec, paid } = deps.route(wallet, route, day, input.cents / 100)
+  const amount = input.cents / 100
+  const { rec, paid } = deps.route(wallet, route, day, amount)
   const { merchant } = rec
   // The store the Watch showed, never another its name reads as now.
   if (route.merchantId !== null && merchant.merchantId !== route.merchantId)
@@ -586,8 +588,36 @@ function unbookable(
     winner: ranked,
     counter: true,
     shown: { taxNet: true, bonus: true },
+    allowRuleNote: true,
   })
-  return blocked ? 'conditions' : null
+  if (blocked) return 'conditions'
+
+  // A store's bonus can fall back to the same base rule in both rankings.
+  const card = catalog.cards.find((c) => c.id === route.cardId)
+  const belowStoreMinimum =
+    card &&
+    card.rules.some((rule) => {
+      const minimum = rule.min_amount
+      if (
+        !rule.match.merchants?.length ||
+        minimum === undefined ||
+        amount >= minimum
+      )
+        return false
+      const ctx = purchaseContext(
+        catalog,
+        wallet,
+        merchant,
+        merchant.category,
+        {
+          amount: minimum,
+          date: day,
+          country: 'US',
+        },
+      )
+      return evaluateCard(card, held, ctx).best.rule?.id === rule.id
+    })
+  return belowStoreMinimum ? 'conditions' : null
 }
 
 // Recorded on the phone's today, a purchase from an earlier day would count

@@ -259,12 +259,66 @@ test('abroad mode still shows picks without issuing purchase routes', () => {
   expect(w.routes).toEqual([])
 })
 
-test('a shown pick with an unapproved rule note can be sent and goes to review', () => {
-  const wallet = { cards: [{ id: 'amex-gold' }] }
+test('a JetBlue Plus dining purchase with only a rule note books once', () => {
+  const wallet = {
+    cards: [
+      {
+        id: 'barclays-jetblue-plus',
+        bonus: { opened: '2026-11-20', spent: 100 },
+      },
+    ],
+  }
   const token = tokenOf(routeOf(wallet, 'here', 'Olive Garden'))
-  expect(check(token, eventOf(token), { wallet })).toMatchObject({
+  const event = eventOf(token)
+  const result = check(token, event, { wallet })
+  expect(result).toMatchObject({
+    outcome: 'exact',
+    request: { cardId: 'barclays-jetblue-plus', amount: 12.34 },
+  })
+  if (result.outcome !== 'exact') throw new Error(result.outcome)
+  const booked = recordPurchase({ wallet, ...result.request })
+  expect(booked).toMatchObject({
+    ok: true,
+    recorded: true,
+    wallet: { cards: [{ bonus: { spent: 112.34 } }] },
+  })
+  if (!booked.ok) throw new Error('purchase did not book')
+  expect(
+    check(token, event, { wallet: booked.wallet, seen: [result.event] }),
+  ).toEqual({ outcome: 'duplicate', event: result.event })
+})
+
+test('a Peloton purchase below the structured $150.01 minimum goes to review', () => {
+  const wallet = { cards: [{ id: 'chase-sapphire-preferred' }] }
+  const updated = structuredClone(catalog)
+  const rule = updated.cards
+    .find((card) => card.id === 'chase-sapphire-preferred')
+    ?.rules.find((rule) => rule.id === 'peloton')
+  if (!rule) throw new Error('missing Peloton rule')
+  rule.min_amount = 150.01
+  useCatalog(updated)
+  try {
+    const token = tokenOf(routeOf(wallet, 'here', 'Peloton'))
+    expect(
+      check(token, eventOf(token, { cents: 15000 }), { wallet }),
+    ).toMatchObject({
+      outcome: 'review',
+      reason: 'conditions',
+      cents: 15000,
+    })
+  } finally {
+    useCatalog(catalog)
+  }
+})
+
+test('a Watch purchase that still needs activation goes to review', () => {
+  const card = { id: 'chase-freedom-flex' }
+  const active = { cards: [{ ...card, activated: ['q4-2026-dining'] }] }
+  const token = tokenOf(routeOf(active, 'here', 'Olive Garden'))
+  expect(
+    check(token, eventOf(token), { wallet: { cards: [card] } }),
+  ).toMatchObject({
     outcome: 'review',
-    cardId: 'amex-gold',
     reason: 'conditions',
   })
 })
