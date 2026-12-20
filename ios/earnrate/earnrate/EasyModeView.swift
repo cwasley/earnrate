@@ -8,6 +8,7 @@ import SwiftUI
 struct EasyModeView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var size
     @State private var result: EasyResult?
     // The key `result` was worked out for. Until it matches again, the old
     // estimate stays on screen but its details and Turn on wait.
@@ -128,8 +129,11 @@ struct EasyModeView: View {
             }
             .surfaceRows()
             Section {
+                let layout = size.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+                    : AnyLayout(HStackLayout(spacing: 14))
                 ForEach(plan.rules, id: \.self) { rule in
-                    HStack(spacing: 14) {
+                    layout {
                         CardArtView(art: rule.art)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(rule.purchase).font(.headline)

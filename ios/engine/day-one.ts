@@ -516,7 +516,7 @@ export const DAY_ONE_OFFER = {
   cancel: 'Cancel',
   opened: 'Opened',
   ifOpened: 'If opened',
-  spend: 'Spend required',
+  spend: 'Spend goal',
   by: 'Spend by',
   spent: 'Spent so far',
   all: 'All eligible purchases',
