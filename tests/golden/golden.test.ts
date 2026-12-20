@@ -3707,6 +3707,18 @@ describe('#41 online stores', () => {
   })
 
   goldenTest(
+    'Target omits the online rate for an explicit in-store purchase',
+    () => {
+      const rec = recommend(
+        catalog,
+        onlineSpend(0),
+        purchase('Target', { channel: 'in_store' }),
+      )
+      expect(rec.ranked[0]?.reasoning[0]).not.toContain('target.com')
+    },
+  )
+
+  goldenTest(
     '#41a Amazon with no channel is an online purchase: Blue Cash Everyday 3%, capped',
     () => {
       const rec = recommend(catalog, two, purchase('Amazon', { amount: 100 }))

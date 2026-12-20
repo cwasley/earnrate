@@ -851,6 +851,7 @@ function onlineRetailAlternative(
 ): { rate: string; domain: string } | null {
   if (
     purchase.payment != null ||
+    purchase.channel === 'in_store' ||
     merchant.channel === 'online' ||
     merchant.merchantId === null
   )
