@@ -129,8 +129,10 @@ describe.skipIf(!swiftc)('shopping preferences and controls', () => {
     const session = await swift('ShoppingSession.swift')
     const views = await swift('NudgeViews.swift')
     const places = await swift('StoreNudges.swift')
-    const panel =
-      declaration(views, 'enum ShoppingPanel').split('    @MainActor')[0] + '}'
+    const panel = declaration(views, 'enum ShoppingPanel').replace(
+      /^ {4}@MainActor[\s\S]*$/m,
+      '}',
+    )
     const files = {
       'Preference.swift': `import Foundation\n\n${declaration(session, 'struct NudgePreference')}`,
       'Panel.swift': `import Foundation\n\n${panel}`,

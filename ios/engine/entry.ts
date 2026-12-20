@@ -15265,7 +15265,6 @@ import { findMerchant } from '../../src/merchants/resolve.ts'
 import {
   shoppingTableFor,
   targetStores,
-  type ShoppingRow,
   type ShoppingTable,
 } from './lock-pick.ts'
 
