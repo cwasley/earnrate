@@ -316,6 +316,27 @@ describe('cruise merchants', () => {
   })
 
   test.each([
+    ['Royal Caribbean booking', 'royal-caribbean', 'travel.cruise'],
+    ['Royal Caribbean drinks onboard', 'royal-caribbean', 'cruise_onboard'],
+    ['Carnival onboard cruise deposit', 'carnival', 'travel.cruise'],
+    ['Viking spa on board', 'viking-cruises', 'cruise_onboard'],
+  ])(
+    '%s resolves by its explicit cruise purchase',
+    (input, merchantId, category) => {
+      expect(resolve(input)).toMatchObject({ category, merchantId })
+    },
+  )
+
+  test('Royal Caribbean fare through Expedia keeps its travel agency', () => {
+    expect(
+      resolve('Royal Caribbean fare through Expedia').bookedThrough,
+    ).toEqual({
+      brand: 'Royal Caribbean',
+      site: 'Expedia',
+    })
+  })
+
+  test.each([
     'Silversea onboard cruise ticket through Chase Travel',
     'Buy a cruise ticket onboard Silversea through Chase Travel',
   ])('%s uses the booking portal', (input) => {
