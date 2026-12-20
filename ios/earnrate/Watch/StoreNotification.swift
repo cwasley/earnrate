@@ -18,7 +18,9 @@ final class StoreNotification: NSObject, UNUserNotificationCenterDelegate {
                                    category: response.notification.request.content.categoryIdentifier,
                                    action: response.actionIdentifier)
         Task { @MainActor in
-            if let asked { WatchReceiver.shared.used = asked }
+            if let asked, WatchReceiver.shared.recheck()?.nudgeUsedOff != true {
+                WatchReceiver.shared.used = asked
+            }
             completionHandler()
         }
     }

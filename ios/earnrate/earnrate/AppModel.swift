@@ -1119,7 +1119,9 @@ struct BillRequest: Equatable {
     private static func useFeatureOff(_ off: [String]) {
         CardData.saveFeatureOff(off)
         let hadLockScreen = NudgePreference.offered
+        let hadWatchPurchases = WatchBooking.enabled
         guard PreviewFeatures.use(off) else { return }
+        if !hadWatchPurchases && WatchBooking.enabled { WatchHereTable.shared.invalidate() }
         StoreNudges.shared.featureOffChanged(lockChanged: hadLockScreen != NudgePreference.offered)
         shared.updateWatch()
     }
@@ -3619,6 +3621,7 @@ struct BillRequest: Equatable {
         if let live = nudges.watchLive(at: now) {
             compact["live"] = Int64(live.timeIntervalSince1970 * 1000)
         }
+        if !StoreNudges.offersUse { compact["nudgeUsedOff"] = true }
         guard let tables = try? JSONSerialization.data(withJSONObject: compact) else { return }
         let catalog = isReady ? dataVersion : ((try? await purchaseEngine().info().version) ?? "")
         guard !Task.isCancelled else { return }
@@ -3717,6 +3720,7 @@ struct BillRequest: Equatable {
         if let live = nudges.watchLive(at: now) {
             compact["live"] = Int64(live.timeIntervalSince1970 * 1000)
         }
+        if !StoreNudges.offersUse { compact["nudgeUsedOff"] = true }
         guard let tables = try? JSONSerialization.data(withJSONObject: compact) else { return false }
         sender.send(tables, catalog: prepared.catalog, generation: generation, recording: WatchBooking.enabled)
         if shown.stale { sender.owe() }

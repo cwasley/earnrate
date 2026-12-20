@@ -416,7 +416,7 @@ describe('the notification’s actions', () => {
     expect(used).not.toMatch(/record|ApplePayLog|book/)
     const watch = source('Watch/StoreNotification.swift')
     expect(watch).toContain(
-      'if let asked { WatchReceiver.shared.used = asked }',
+      'if let asked, WatchReceiver.shared.recheck()?.nudgeUsedOff != true',
     )
     expect(watch).not.toMatch(/queue\(|record\(|transferUserInfo/)
   })

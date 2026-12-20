@@ -56,6 +56,18 @@ out.append(link.snapshot(nine, catalog: "fixture", generation: link.generation, 
            ? "unchanged" : "sent again")
 line(out)
 line([WatchRecording.enabled(nil, launched: false), WatchRecording.enabled(nil, launched: true)])
+
+var compact = try JSONSerialization.jsonObject(with: nine) as! [String: Any]
+compact["nudgeUsedOff"] = true
+let changed = try JSONSerialization.data(withJSONObject: compact)
+guard let (data, digest) = link.snapshot(changed, catalog: "fixture", generation: link.generation, now: now, zone: zone,
+                                         recording: true) else { fatalError("the Watch needs a new snapshot") }
+link.delivered(digest)
+let paused = WatchScreen(try WatchSnapshot.decode(data), now: now, zone: zone)
+guard let (resumed, _) = link.snapshot(nine, catalog: "fixture", generation: link.generation, now: now, zone: zone,
+                                      recording: true) else { fatalError("the Watch needs a new snapshot") }
+let restored = WatchScreen(try WatchSnapshot.decode(resumed), now: now, zone: zone)
+line([paused.recording, paused.nudgeUsedOff, restored.recording, restored.nudgeUsedOff])
 `
 
 describe.skipIf(!swiftc)('the preview gate', () => {
@@ -137,6 +149,7 @@ describe.skipIf(!swiftc)('the preview gate', () => {
       expect(lines).toEqual([
         'absent:false:false|1:true:true|unchanged',
         'false|true',
+        'true|true|true|false',
       ])
     } finally {
       await rm(dir, { recursive: true, force: true })
@@ -171,6 +184,13 @@ describe('what the preview gate turns on', () => {
     expect(
       model.match(/sender\.send\([^\n]+recording: WatchBooking\.enabled\)/g),
     ).toHaveLength(2)
+  })
+
+  test('restoring Watch purchases rebuilds tables prepared with no tokens', () => {
+    const model = source('earnrate/AppModel.swift')
+    expect(model).toMatch(
+      /let hadWatchPurchases = WatchBooking\.enabled\s*guard PreviewFeatures\.use\(off\) else \{ return \}\s*if !hadWatchPurchases && WatchBooking\.enabled \{ WatchHereTable\.shared\.invalidate\(\) \}/,
+    )
   })
 
   test('the Lock Screen trip is registered in every build', () => {
