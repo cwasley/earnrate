@@ -22,6 +22,7 @@ struct DayOneOfferView: View {
     @State private var spendUnreadable = false
     @State private var spentUnreadable = false
     @AccessibilityFocusState private var failureFocused: Bool
+    @FocusState private var rewardFocused: Bool
 
     private enum Field: String, Identifiable {
         case opened, by
@@ -53,18 +54,21 @@ struct DayOneOfferView: View {
                         }
                         .pickerStyle(.segmented)
                     }
-                    HStack {
+                    HStack(spacing: 8) {
                         Text(unitLabel).accessibilityHidden(true)
-                        Spacer(minLength: 8)
                         if draft.unit != .points {
+                            Spacer(minLength: 0)
                             Text("$").accessibilityHidden(true)
                         }
-                        TextField("", text: $rewardText, prompt: Text("0").foregroundStyle(Color.inkSecondary.opacity(0.75)))
+                        TextField("", text: $rewardText)
                             .keyboardType(draft.unit == .points ? .numberPad : .decimalPad)
                             .multilineTextAlignment(.trailing)
-                            .fixedSize()
+                            .frame(minWidth: 44, minHeight: 44)
+                            .focused($rewardFocused)
                             .accessibilityLabel(unitLabel)
                     }
+                    .contentShape(Rectangle())
+                    .onTapGesture { rewardFocused = true }
                     DollarField(label: start.labels.spend, value: draft.spend, live: true, unreadable: $spendUnreadable) { draft.spend = $0 }
                     dayRow(start.labels.by, draft.by, .by)
                     DollarField(label: start.labels.spent, value: draft.spent, live: true, unreadable: $spentUnreadable) { draft.spent = $0 ?? 0 }
