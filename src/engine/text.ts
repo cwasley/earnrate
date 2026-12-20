@@ -916,7 +916,8 @@ export const onlineAlternativeText = (
   excludedRate: string,
   merchant: string,
   online: { rate: string; domain: string },
-) => `${excludedRate} doesn't count ${merchant}; ${online.domain} earns ${online.rate}.`
+) =>
+  `${excludedRate} doesn't count ${merchant}; ${online.domain} earns ${online.rate}.`
 
 // "Assumes Vons counts as a supermarket; for Amex Gold, American Express
 // names it as one." `namedBy` is the issuers whose own lists name the store
