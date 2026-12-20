@@ -513,6 +513,20 @@ test('the tag says Activate first only when the activation is the first hold', (
   expect(watchTag(rec, reason, null)).toBeNull()
 })
 
+test('Here carries the same network restriction as the everyday store row', () => {
+  const wallet = {
+    cards: [{ id: 'chase-sapphire-preferred' }, { id: 'citi-double-cash' }],
+  }
+  const w = watch({ wallet, today: TODAY, now: NOW, store: at('Costco') })
+  const everyday = w.compact.everyday.find((r) => r.id === 'merchant:costco')
+  expect(everyday?.conditions).toContain('Visa only in-store.')
+  expect(w.here?.detail.conditions).toContain('Visa only in-store.')
+  expect(w.compact.here).toMatchObject({
+    cardId: 'chase-sapphire-preferred',
+    conditions: everyday?.conditions,
+  })
+})
+
 test('a store where the card it takes earns nothing spendable says that, not why the other is turned away', () => {
   const wallet = {
     cards: [{ id: 'amex-gold' }, { id: 'td-bank-nordstrom-visa' }],
