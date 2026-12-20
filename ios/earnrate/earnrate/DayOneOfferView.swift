@@ -67,7 +67,7 @@ struct DayOneOfferView: View {
                             if draft.unit != .points {
                                 Text("$").accessibilityHidden(true)
                             }
-                            TextField("", text: $rewardText)
+                            TextField("", text: $rewardText, prompt: Text("0").foregroundStyle(Color.inkSecondary.opacity(0.75)))
                                 .keyboardType(draft.unit == .points ? .numberPad : .decimalPad)
                                 .multilineTextAlignment(.trailing)
                                 .fixedSize(horizontal: true, vertical: false)

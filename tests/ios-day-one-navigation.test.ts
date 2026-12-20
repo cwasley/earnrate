@@ -89,6 +89,16 @@ describe('the welcome bonus screens', () => {
     expect(editor).toContain('savedBonus: start.savedBonus')
   })
 
+  test('the empty reward field shows a zero prompt and keeps its row tap target', () => {
+    const editor = swift('DayOneOfferView.swift')
+    expect(editor).toContain(
+      'text: $rewardText, prompt: Text("0").foregroundStyle(Color.inkSecondary.opacity(0.75))',
+    )
+    expect(editor).toContain('start.draft.reward.map { Self.plain($0) } ?? ""')
+    expect(editor).toContain('.frame(minWidth: 44, minHeight: 44')
+    expect(editor).toContain('.onTapGesture { rewardFocused = true }')
+  })
+
   test("spending the editor can't read is refused, not saved as its last figure", () => {
     const editor = swift('DayOneOfferView.swift')
     expect(editor).toContain('unreadable: $spendUnreadable')
