@@ -4222,25 +4222,6 @@ describe('automatic store nudges', () => {
     'MKPOICategoryNightlife',
   ]
 
-  test('a restaurant credit watches walk-in partners instead of delivery apps', () => {
-    const targets = nudgeTargets({
-      wallet: { cards: [{ id: 'amex-gold', enrolled: ['dining'] }] },
-      today,
-    })
-    expect(targets.credits).toContain('Wonder')
-    expect(targets.watching).toContain('Wonder')
-    expect(targets.watching).not.toContain('Grubhub')
-    expect(targets.periods[0]?.stores.grubhub).toBeUndefined()
-    const { other } = nudgeStores({
-      places: ['Seamless', 'DoorDash', 'Wonder'].map((name) => ({
-        name,
-        category: 'MKPOICategoryRestaurant',
-        meters: 15,
-      })),
-    })
-    expect(other.map((row) => row.title)).toEqual(['Wonder'])
-  })
-
   test('a card that pays more at supermarkets watches supermarkets, not dining', () => {
     const t = targetsFor(['amex-gold', 'citi-double-cash'])
     expect(t.kinds).toEqual(['MKPOICategoryFoodMarket'])
@@ -5355,8 +5336,7 @@ describe('a credit to use', () => {
       'Buffalo Wild Wings',
       "Dunkin'",
       'Five Guys',
-      'The Cheesecake Factory',
-      'Wonder',
+      'Grubhub',
     ])
     expect(
       nudgeTargets({ wallet: gold({ enrolled: [] }), today: day }).credits,

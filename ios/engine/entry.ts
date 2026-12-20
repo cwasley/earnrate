@@ -11395,23 +11395,10 @@ const exactPlace = (c: Catalog, place: MatchedPlace) =>
   place.resolved.merchantId !== null &&
   namedExactly(c, place.name, place.resolved.merchantId)
 
-const DELIVERY_PLATFORMS = new Set([
-  'caviar',
-  'delivery-com',
-  'doordash',
-  'freshdirect',
-  'grubhub',
-  'instacart',
-  'postmates',
-  'uber-eats',
-])
-
-// Delivery platforms can share categories with walk-in stores.
+// A store you walk into: not an airline's office or a store bought only
+// online.
 const walkIn = (c: Catalog, m: MerchantResolution) =>
-  m.channel !== 'online' &&
-  !within(m.category, 'travel.flights') &&
-  (m.merchantId === null || !DELIVERY_PLATFORMS.has(m.merchantId)) &&
-  onlineAssumption(c, m, null) === null
+  !within(m.category, 'travel.flights') && onlineAssumption(c, m, null) === null
 
 // The stores to offer when adding stores near you, nearest first: the
 // everyday kinds (groceries, gas, warehouse clubs, drugstores), stores
@@ -12016,7 +12003,7 @@ export type NudgeTargets = {
 
 // Stores searched for by name for a credit, at most: each is its own
 // search to Apple Maps on every look.
-const NUDGE_CREDIT_SEARCHES = 5
+const NUDGE_CREDIT_SEARCHES = 4
 
 // The merchants the saved cards' credits name, and their brands.
 function creditMerchants(c: Catalog, wallet: Wallet, date: string) {
@@ -12331,12 +12318,7 @@ export function nudgeWatch(request: {
     const id = resolved.merchantId
     const credit = store && kind === null && id !== null && credited.has(id)
     if (place.market) continue
-    if (
-      resolved.source === 'none' ||
-      !walkIn(c, resolved) ||
-      !autoPlace(c, place, credit)
-    )
-      continue
+    if (resolved.source === 'none' || !autoPlace(c, place, credit)) continue
     // A kind's nudge at a rental counter is about its coverage.
     if (
       protectionFor(resolved.category) === 'car_rental' &&
