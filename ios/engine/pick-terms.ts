@@ -46,6 +46,7 @@ import type { Catalog } from '../../src/schema/catalog.ts'
 // A line longer than this won't fit beside the card on the Lock Screen or
 // in a Watch row.
 export const PICK_LINE_MAX = 80
+export const DELIVERY_TERMS = 'Delivery terms: check on iPhone'
 
 // The first line the answer says about what keeps the pick off, when one
 // fits; with none, the row opens on iPhone with no reason.
@@ -285,11 +286,14 @@ export function pickBlocked(input: {
   // A rule's note keeps the pick on the phone unless `plain_rule_notes`
   // approves that exact note (`plainRuleNote`): the app downloads rules but
   // bundles the list, so a changed note hands off until it's reviewed again.
-  // It's the reason only when nothing else is, and only whole: a first
-  // sentence can leave out the very terms that keep the pick on the phone.
+  // A first sentence can leave out the terms that keep the pick on the phone.
   if (rule?.note && !plainRuleNote(catalog, card.id, rule))
     why.push(
-      why.length === 0 && rule.note.length <= PICK_LINE_MAX ? rule.note : null,
+      rule.note.length <= PICK_LINE_MAX
+        ? rule.note
+        : /\bthird-party delivery\b/i.test(rule.note)
+          ? DELIVERY_TERMS
+          : 'Terms apply',
     )
 
   if (why.length === 0) return null

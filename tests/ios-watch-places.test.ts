@@ -63,7 +63,7 @@ test('golden: the nine-card wallet at Whole Foods and each kind of place', () =>
     ['kind:dining', 'phone', activate, null],
     ['kind:dining.fast_food', 'phone', activate, null],
     ['kind:dining.fast_food|Coffee shop', 'phone', activate, null],
-    ['kind:dining.bars', 'phone', null, null],
+    ['kind:dining.bars', 'phone', 'Terms apply', null],
     [
       'kind:gas',
       'chase-sapphire-preferred',
@@ -90,6 +90,25 @@ test('golden: the nine-card wallet at Whole Foods and each kind of place', () =>
     'Up to $6,000 of spending a calendar year.',
   )
   expect(w.here?.detail.evidence?.url).toMatch(/^https:/)
+})
+
+test('Amex Gold dining shows a delivery reason and keeps the pick on iPhone', () => {
+  const w = watch({
+    wallet: nine,
+    today: '2026-12-19',
+    now: Date.parse('2026-12-19T18:00:00Z'),
+  })
+  const rows = [
+    w.compact.everyday.find((r) => r.label === 'Dining'),
+    w.compact.kinds.find((r) => r.id === 'kind:dining'),
+    w.compact.kinds.find((r) => r.id === 'kind:dining.fast_food'),
+  ]
+  for (const row of rows)
+    expect(row).toMatchObject({
+      open: 'phone',
+      reason: 'Delivery terms: check on iPhone',
+      tag: 'Delivery terms',
+    })
 })
 
 test("every kind and named store picks the phone answer's card or opens on iPhone", () => {

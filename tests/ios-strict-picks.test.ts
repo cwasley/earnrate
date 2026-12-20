@@ -215,7 +215,11 @@ test('a rule note too long to say whole is never cut to a reason that leaves out
     watch({ wallet: gold, today: TODAY, now: NOW }).kinds.find(
       (r) => r.id === 'kind:dining',
     )
-  expect(dining()).toMatchObject({ pick: null, open: 'phone', reason: null })
+  expect(dining()).toMatchObject({
+    pick: null,
+    open: 'phone',
+    reason: 'Delivery terms: check on iPhone',
+  })
 
   const short = 'Paid in the app only.'
   useCatalog({

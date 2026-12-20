@@ -77,7 +77,7 @@
       "conditions": [],
       "rule": null,
       "open": "phone",
-      "reason": null,
+      "reason": "Terms apply",
       "tag": null,
       "poi": ["MKPOICategoryNightlife"]
     },

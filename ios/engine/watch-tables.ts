@@ -37,6 +37,7 @@ import type { Card } from '../../src/schema/card.ts'
 import { bonusWidgetDays, type BonusWidgetRow } from './bonus-widget.ts'
 import {
   creditTerms,
+  DELIVERY_TERMS,
   pickBlocked,
   shortLine,
   type Blocked,
@@ -639,14 +640,13 @@ function placeRow(
   }
 }
 
-// Only the one reason a tag says whole: another card's bonus to activate,
-// when that's the first thing holding the pick on the phone. A hold before
-// it that can't be said in a few words isn't the activation.
+// A hold before activation that can't be said in a few words isn't the activation.
 export function watchTag(
   rec: Recommendation,
   reason: string | null,
   blocked: Blocked | null,
 ): string | null {
+  if (reason === DELIVERY_TERMS) return 'Delivery terms'
   return reason !== null &&
     rec.activateFirst &&
     blocked?.first === rec.activateFirst.text &&

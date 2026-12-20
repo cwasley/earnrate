@@ -28,8 +28,8 @@
       "conditions": [],
       "rule": null,
       "open": "phone",
-      "reason": null,
-      "tag": null
+      "reason": "Delivery terms: check on iPhone",
+      "tag": "Delivery terms"
     },
     {
       "id": "category:gas",
@@ -88,7 +88,7 @@
       "conditions": [],
       "rule": null,
       "open": "phone",
-      "reason": "Only for prepaid hotels booked through Amex Travel.",
+      "reason": "Prepaid hotels only.",
       "tag": null
     },
     {
@@ -167,8 +167,8 @@
       "conditions": [],
       "rule": null,
       "open": "phone",
-      "reason": null,
-      "tag": null,
+      "reason": "Delivery terms: check on iPhone",
+      "tag": "Delivery terms",
       "poi": ["MKPOICategoryRestaurant"]
     },
     {
@@ -180,8 +180,8 @@
       "conditions": [],
       "rule": null,
       "open": "phone",
-      "reason": null,
-      "tag": null
+      "reason": "Delivery terms: check on iPhone",
+      "tag": "Delivery terms"
     },
     {
       "id": "kind:dining.fast_food|Coffee shop",
@@ -192,8 +192,8 @@
       "conditions": [],
       "rule": null,
       "open": "phone",
-      "reason": null,
-      "tag": null,
+      "reason": "Delivery terms: check on iPhone",
+      "tag": "Delivery terms",
       "poi": ["MKPOICategoryCafe"]
     },
     {
