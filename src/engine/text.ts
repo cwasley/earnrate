@@ -220,13 +220,16 @@ const upToCents = (n: number) =>
 export const dollarsAndCents = (n: number) =>
   `${n < 0 ? '−' : ''}$${withCents(Math.abs(n))}`
 
-// Rounded to whole dollars ($2,800), for fees, caps and yearly totals.
-export const wholeDollars = (n: number) => money(Math.round(n))
-
 // Whole dollars stay whole ($2,800); anything else shows cents ($0.40). A
 // loss reads −$618.
-export const money = (n: number) =>
-  `${n < 0 ? '−' : ''}$${Number.isInteger(n) ? upToCents(Math.abs(n)) : withCents(Math.abs(n))}`
+export const money = (n: number, precision: 'cents' | 'whole' = 'cents') => {
+  const amount = precision === 'whole' ? Math.round(n) : n
+  const abs = Math.abs(amount)
+  return `${amount < 0 ? '−' : ''}$${Number.isInteger(amount) ? upToCents(abs) : withCents(abs)}`
+}
+
+// Rounded to whole dollars ($2,800), for fees, caps and yearly totals.
+export const wholeDollars = (n: number) => money(n, 'whole')
 
 // "a $95 fee", "an $895 fee": the article for the amount as it's said, so
 // $11,000 takes "an" and $1,100 ("one thousand one hundred") takes "a".
@@ -1263,7 +1266,7 @@ export const amountUnknownText = (
   earn: string,
   standard: string,
 ) =>
-  `On a purchase of ${wholeDollars(amount)} or more, ${name} would earn ${earn} here, instead of the ${standard} it's ranked at. Give the amount to count it.`
+  `On a purchase of ${money(amount)} or more, ${name} would earn ${earn} here, instead of the ${standard} it's ranked at. Give the amount to count it.`
 
 // For answers that never ask how each purchase is paid (cheat sheets and
 // simulations): which cards' rates that need a way of paying are left out.
@@ -1748,8 +1751,7 @@ export const creditBack = (
   return inParens ? `${back}, ${listed(months)}` : `${back} (${listed(months)})`
 }
 
-const minPurchase = (amount: number) =>
-  `a purchase of ${wholeDollars(amount)} or more`
+const minPurchase = (amount: number) => `a purchase of ${money(amount)} or more`
 
 // " on a purchase of $500 or more", " through Sep 30, 2027": the limits a
 // credit's issuer sets beyond its amount and period.

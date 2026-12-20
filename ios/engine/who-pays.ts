@@ -22,6 +22,7 @@ export type PhonePurchaseRequest = {
   counter?: boolean
   // Where `kind` came from, for a place Card for here found.
   kindFrom?: 'apple' | 'picked' | 'guess' | null
+  appleKind?: string | null
   // The amount chip's: in place of one typed with the store; 0 for none.
   amount?: number | null
   channel?: Channel | null

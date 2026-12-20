@@ -49,24 +49,31 @@ type Found = { key: string; merchant: Merchant }
 
 // Exact match first, then the longest known name the input starts with, so
 // "whole foods market santa monica" still finds Whole Foods.
+// When allowCruise is unset, only ambiguous cruise prefixes need a cue.
 function lookup(
   index: Map<string, Merchant>,
   query: string,
-  explicitCruise = false,
+  allowCruise?: boolean,
 ): Found | null {
   const exact = index.get(query)
-  if (exact) return { key: query, merchant: exact }
+  if (exact && (exact.category !== CRUISE || allowCruise !== false))
+    return { key: query, merchant: exact }
   // Each word-boundary prefix of the query, longest first: a key never ends
   // in a space, so these are the only keys it can start with.
   for (let end = query.lastIndexOf(' '); end > 0;) {
     const key = query.slice(0, end)
     const normalized = withoutFinalPeriods(key)
     const merchant = index.get(normalized)
+    const remainder = query.slice(end + 1)
     if (
       merchant &&
-      (!WHOLE_ONLY.has(normalized) ||
-        (merchant.category === 'travel.cruise' &&
-          (explicitCruise || cruiseBooking(query.slice(end + 1)))))
+      (merchant.category !== CRUISE ||
+        (allowCruise ??
+          (!AMBIGUOUS_CRUISE_NAMES.has(normalized) ||
+            CRUISE_WORD.test(query) ||
+            BARE_CRUISE_PURCHASE.test(remainder) ||
+            CRUISE_BOOKING.test(remainder) ||
+            BOOKING_A_CRUISE.test(remainder))))
     )
       return { key, merchant }
     end = query.lastIndexOf(' ', end - 1)
@@ -85,10 +92,16 @@ const WHOLE_NAMES: Record<string, string> = {
   youtube: 'youtube-premium',
 }
 
-// Names in data/merchants that start other stores' names ("Viking Pizza",
-// "Carnival Grill", "Royal Caribbean Bakery"): they count typed whole or
-// with explicit cruise purchase terms.
-const WHOLE_ONLY = new Set(['carnival', 'royal caribbean', 'viking'])
+const CRUISE = 'travel.cruise'
+const CRUISE_PLACE_KINDS = new Set(['travel', CRUISE, 'marina', 'port'])
+const AMBIGUOUS_CRUISE_NAMES = new Set([
+  'carnival',
+  'royal caribbean',
+  'viking',
+])
+const CRUISE_WORD = /\bcruises?\b/
+const BARE_CRUISE_PURCHASE =
+  /^(?:bookings?(?: online)?|(?:reservation|fare|deposit|ticket|sailing)s?)$/
 
 // Gas stations run by stores code differently from regular gas stations, and
 // issuers treat them differently, so "kroger gas" must not resolve to Kroger.
@@ -300,6 +313,7 @@ type Booked =
 function siteBooking(
   catalog: Catalog,
   query: string,
+  allowCruise: boolean | undefined,
 ): Merchant | Booked | { through: string } | undefined {
   const { sites, kinds, kindOf, covers, booked, kindIn, siteIds } =
     siteBookings(catalog)
@@ -334,7 +348,9 @@ function siteBooking(
   }
   const brandIn = (words: string) => {
     const thing = bookingThing(words)
-    const found = (lookup(overrides, thing) ?? lookup(seeds, thing))?.merchant
+    const found = (
+      lookup(overrides, thing, allowCruise) ?? lookup(seeds, thing, allowCruise)
+    )?.merchant
     return found?.kind === undefined &&
       !siteIds.has(found?.id ?? '') &&
       (kindIn.has(found?.category ?? '') || found?.category === TRAVEL)
@@ -404,7 +420,8 @@ function siteBooking(
   }
   if (best) return best.found
   if (through !== undefined) return { through }
-  const named = lookup(overrides, bare) ?? lookup(seeds, bare)
+  const named =
+    lookup(overrides, bare, allowCruise) ?? lookup(seeds, bare, allowCruise)
   const agency = named && agencyNamed(withoutFinalPeriods(named.key))
   return agency && bare.length > named.key.length
     ? atAgency(agency, bare.slice(named.key.length + 1))
@@ -433,8 +450,11 @@ export function resolveMerchant(
   catalog: Catalog,
   input: string,
   channel: Channel | null,
+  placeKind: string | null = null,
 ): MerchantResolution {
-  const onboard = ONBOARD_WORD.exec(input)
+  const allowCruise =
+    placeKind === null ? undefined : CRUISE_PLACE_KINDS.has(placeKind)
+  const onboard = allowCruise === false ? null : ONBOARD_WORD.exec(input)
   if (onboard) {
     const cruise = onboardCruise(catalog, input, onboard, channel)
     if (cruise) return cruise
@@ -447,10 +467,17 @@ export function resolveMerchant(
       normalizeMerchantName(original),
       input,
       channel,
+      allowCruise,
     )
     if (named.merchantId !== null) return named
   }
-  return resolveQuery(catalog, normalizeMerchantName(input), input, channel)
+  return resolveQuery(
+    catalog,
+    normalizeMerchantName(input),
+    input,
+    channel,
+    allowCruise,
+  )
 }
 
 const ONBOARD_CRUISE = 'cruise_onboard'
@@ -462,22 +489,10 @@ const ONBOARD_ACCOUNTS: Record<string, string> = {
   seapass: 'royal-caribbean',
 }
 const BARE_BOOKING = /^(?:booking|reservation|sailing)s?$/
-const BARE_CRUISE_PURCHASE = /^(?:fares?|deposits?|tickets?)$/
-const EXPLICIT_CRUISE_BOOKING = /^(?:(?:river )?cruises?|bookings? online)$/
 const CRUISE_BOOKING =
   /\b(?:cruise|cabin|sailing|voyage)s? (?:was |were )?(?:bookings?|booked|reservations?|reserved|fares?|deposits?|tickets?|paid|purchased)\b/
 const BOOKING_A_CRUISE =
   /(?:\b(?:book|booking|booked|reserve|reserving|reserved)|^(?:bookings?|reservations?|deposits?|fares?|tickets?) (?:for|of)) (?:(?:a|an|the|my|our|your) )?(?:(?:next|future|upcoming) )?(?:cruise|cabin|sailing|voyage)s?(?: tickets?)?(?=$| (?:for|from|to|with|in|on|at|next|this)\b)/
-
-function cruiseBooking(words: string): boolean {
-  return (
-    BARE_BOOKING.test(words) ||
-    BARE_CRUISE_PURCHASE.test(words) ||
-    EXPLICIT_CRUISE_BOOKING.test(words) ||
-    CRUISE_BOOKING.test(words) ||
-    BOOKING_A_CRUISE.test(words)
-  )
-}
 
 function onboardCruise(
   catalog: Catalog,
@@ -496,7 +511,7 @@ function onboardCruise(
   ).replace(/^the /, '')
   const first = find(before)
   const match = first ?? find(after)
-  if (match?.merchant.category !== 'travel.cruise') return null
+  if (match?.merchant.category !== CRUISE) return null
   const merchant = match.merchant
   const account = ONBOARD_ACCOUNTS[(onboard[1] ?? '').toLowerCase()]
   if (account !== undefined && account !== merchant.id) return null
@@ -507,16 +522,35 @@ function onboardCruise(
   const remainder = (first ? before : after).slice(match.key.length).trim()
   const details = [remainder, first ? after : before]
   const cruiseNoun = /\bcruises?$/.exec(withoutFinalPeriods(match.key))?.[0]
-  if (
-    (cruiseNoun && CRUISE_BOOKING.test(`${cruiseNoun} ${remainder}`)) ||
+  const fare =
+    (cruiseNoun !== undefined &&
+      CRUISE_BOOKING.test(`${cruiseNoun} ${remainder}`)) ||
     details.some(
       (words) =>
         BARE_BOOKING.test(words) ||
         CRUISE_BOOKING.test(words) ||
         BOOKING_A_CRUISE.test(words),
     )
-  )
-    return resolveQuery(catalog, first ? query : after, input, channel, true)
+  const purchase = first ? `${remainder} ${after}`.trim() : remainder
+  const throughSite = THING_THEN_SITE.exec(purchase)?.[1]
+  if (
+    fare ||
+    (throughSite !== undefined && BARE_CRUISE_PURCHASE.test(throughSite))
+  ) {
+    const booking = resolveQuery(
+      catalog,
+      first ? `${before} ${after}`.trimEnd() : after,
+      input,
+      channel,
+      true,
+    )
+    if (
+      fare ||
+      booking.bookedThrough !== undefined ||
+      booking.source === 'none'
+    )
+      return booking
+  }
 
   const source = catalog.merchants.overrides.includes(merchant)
     ? 'override'
@@ -535,16 +569,16 @@ function resolveQuery(
   query: string,
   input: string,
   channel: Channel | null,
-  explicitCruise = false,
+  allowCruise?: boolean,
 ): MerchantResolution {
   const overrides = buildIndex(catalog.merchants.overrides)
   const seeds = buildIndex(catalog.merchants.seed)
   const booking =
     overrides.has(query) || seeds.has(query)
       ? undefined
-      : siteBooking(catalog, query)
+      : siteBooking(catalog, query, allowCruise)
   if (booking && 'through' in booking)
-    return resolveQuery(catalog, booking.through, input, channel)
+    return resolveQuery(catalog, booking.through, input, channel, allowCruise)
   if (booking && 'none' in booking) return unknownPlace(input, channel)
   if (booking && 'booked' in booking) {
     const source = catalog.merchants.overrides.includes(booking.booked)
@@ -562,8 +596,8 @@ function resolveQuery(
       : 'seed'
     return fromMerchant(catalog, booking, source, input, channel, false)
   }
-  const override = lookup(overrides, query, explicitCruise)
-  const match = override ?? lookup(seeds, query, explicitCruise)
+  const override = lookup(overrides, query, allowCruise)
+  const match = override ?? lookup(seeds, query, allowCruise)
   const whole =
     match === null && Object.hasOwn(WHOLE_NAMES, query)
       ? findMerchant(catalog, WHOLE_NAMES[query] ?? '')
@@ -918,8 +952,9 @@ export function resolvePlace(
   catalog: Catalog,
   text: string,
   channel: Channel | null,
+  placeKind: string | null = null,
 ): MerchantResolution {
-  const asGiven = resolveWords(catalog, text, channel)
+  const asGiven = resolveWords(catalog, text, channel, placeKind)
   const how = CHANNEL_AT_END.exec(text.trim())
   if (how) {
     const name = normalizeMerchantName(text)
@@ -933,6 +968,7 @@ export function resolvePlace(
       catalog,
       head,
       channel ?? (/app/i.test(words) ? 'online' : 'in_store'),
+      placeKind,
     )
     // A store whose own name ends in such words stays itself.
     if (
@@ -946,14 +982,14 @@ export function resolvePlace(
   const [, head = '', words = ''] =
     abroad ?? PLACE_AT_END.exec(text.trim()) ?? []
   if (head === '') return asGiven
-  const found = resolveWords(catalog, head, channel)
+  const found = resolveWords(catalog, head, channel, placeKind)
   // "at" follows a store's name only: "Car Rental at Van Buren" is a
   // business's name, and "gas at costco" names a store, not a place.
   const at = /^at\s+(.*)$/i.exec(words)?.[1]
   if (
     at !== undefined &&
     (found.source === 'category' ||
-      resolveWords(catalog, at, channel).source !== 'none')
+      resolveWords(catalog, at, channel, placeKind).source !== 'none')
   )
     return asGiven
   // A store whose own name has "in" or "at" in it (Jack in the Box). A
@@ -969,7 +1005,7 @@ export function resolvePlace(
   )
     return asGiven
   const qualified = CHANNEL_AT_END.test(head)
-    ? resolvePlace(catalog, head, channel)
+    ? resolvePlace(catalog, head, channel, placeKind)
     : null
   const resolved =
     qualified?.channelWords &&
@@ -986,9 +1022,10 @@ function resolveWords(
   catalog: Catalog,
   text: string,
   channel: Channel | null,
+  placeKind: string | null,
 ): MerchantResolution {
   const attempt = (t: string) => {
-    const known = resolveMerchant(catalog, t, channel)
+    const known = resolveMerchant(catalog, t, channel, placeKind)
     if (known.source !== 'none') return known
     const category = findCategory(catalog, t)
     return category === null
