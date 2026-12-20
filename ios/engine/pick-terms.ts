@@ -54,7 +54,7 @@ export const DELIVERY_TERMS = 'Delivery terms: check on iPhone'
 export type Blocked = {
   reason: string | null
   first: string | null
-  fallback?: string
+  fallback?: string | undefined
 }
 
 // The parts of the pick the surface shows itself, so the answer's line
