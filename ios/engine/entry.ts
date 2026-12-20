@@ -14621,9 +14621,13 @@ export function dayOneInvitation(request: {
       },
     ]
   })
-  if (cards.length === 0) return null
+  const [first] = cards
+  if (!first) return null
   return {
-    title: `${String(cards.length)} to set up`,
+    title:
+      ids.length === 1 && cards.length === 1
+        ? `${first.card.shortName} added`
+        : `${String(cards.length)} to set up`,
     cards,
     ...INVITE,
   }

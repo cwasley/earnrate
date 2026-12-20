@@ -141,7 +141,7 @@ describe('the invitation after adding cards', () => {
     expect(
       dayOneInvitation({ wallet: two, ids: ['amex-gold'], today }),
     ).toMatchObject({
-      title: '1 to set up',
+      title: 'Amex Gold added',
       setUp: 'Set it up',
       later: 'Later',
       cards: [
