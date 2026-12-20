@@ -81,6 +81,7 @@ import Foundation
     // In PurchaseCommit's `replaced`, as the journal that replaced the wallet
     // commits: the next watchSaved moves the generation on, whatever the cards.
     func replaced() throws {
+        WatchHereTable.shared.held = WatchHeldTokens()
         var kept = try read()
         guard !kept.replaced else { return }
         kept.replaced = true
@@ -92,12 +93,12 @@ import Foundation
     // The caller holds Spending's writer. A replacement drops all tokens,
     // even when the new wallet holds the same cards.
     @discardableResult
-    func saved(_ wallet: Data?, engine: Engine) async throws -> Int {
+    func saved(_ wallet: Data?, engine: Engine, adopting adopted: [[String: Any]] = []) async throws -> Int {
         var kept = try read()
         let result = try await call(engine, "watchSaved", [
             "wallet": try wallet.map { try JSONSerialization.jsonObject(with: $0) } ?? NSNull(),
             "state": kept.state ?? NSNull(),
-            "tokens": kept.tokens,
+            "tokens": kept.tokens + adopted,
             "pending": kept.pending,
             "replaced": kept.replaced,
         ])
@@ -172,25 +173,22 @@ import Foundation
         }
     }
 
-    // Here tokens issued while this file couldn't be read (`WatchHeldTokens`),
-    // saved now: only the pairing's, under the generation the saved wallet
-    // has, and not past their retry window; a purchase on a row sent with
-    // any other goes to review.
-    func adopt(_ held: [[String: Any]], pairing: String, engine: Engine, now: Date = .now) async throws {
+    // Take the locked Here tokens under the writer so a wallet replacement
+    // can discard them before they reach the booking file.
+    func adopt(_ takeHeld: () -> [[String: Any]], pairing: String, engine: Engine, now: Date = .now) async throws {
         try await commit().access { current in
-            let generation = try await saved(current, engine: engine)
-            var kept = try read()
+            let held = takeHeld()
+            guard !held.isEmpty else { return }
+            let kept = try read()
             let ms = Int64((now.timeIntervalSince1970 * 1000).rounded(.down))
             let keep = Int64(Self.retry * 1000)
             let names = Set(kept.tokens.compactMap { $0["token"] as? String })
             let adopted = held.filter {
-                $0["pairing"] as? String == pairing && ($0["generation"] as? NSNumber)?.intValue == generation
+                $0["pairing"] as? String == pairing && $0["generation"] is NSNumber
                     && (($0["expires"] as? NSNumber)?.int64Value ?? 0) + keep >= ms
                     && ($0["token"] as? String).map { !names.contains($0) } == true
             }
-            guard !adopted.isEmpty else { return }
-            kept.tokens.append(contentsOf: adopted)
-            try write(kept)
+            _ = try await saved(current, engine: engine, adopting: adopted)
         }
     }
 
@@ -688,6 +686,7 @@ import Foundation
         kept.pending = []
         kept.held = []
         try write(kept)
+        WatchHereTable.shared.held = WatchHeldTokens()
         WatchHereTable.shared.invalidate()
     }
 

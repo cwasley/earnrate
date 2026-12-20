@@ -3751,10 +3751,13 @@ struct BillRequest: Equatable {
     // unlocked; ones it can't save yet wait for the next unlock. The Watch
     // then gets its picks again, with a saved token in place of any dropped.
     private func keepHeldTokens(pairing: String, engine: Engine) async {
-        let held = WatchHereTable.shared.held.take()
-        guard !held.isEmpty else { return }
+        guard !WatchHereTable.shared.held.tokens.isEmpty else { return }
+        var held: [[String: Any]] = []
         do {
-            try await WatchBooking.shared.adopt(held, pairing: pairing, engine: engine)
+            try await WatchBooking.shared.adopt({
+                held = WatchHereTable.shared.held.take()
+                return held
+            }, pairing: pairing, engine: engine)
         } catch SpendFailure.locked {
             WatchHereTable.shared.held.putBack(held)
             return

@@ -378,14 +378,25 @@ test('every change a trip’s table is dropped for drops the Watch’s too, and 
     /static let retry: TimeInterval = 7 \* 24 \* 60 \* 60/,
   )
   // The locked table's tokens go with the file's.
-  for (const head of ['func retire(', 'func reset(']) {
-    expect(body(booking, head)).toMatch(
-      /try write\(kept\)\n\s*WatchHereTable\.shared\.invalidate\(\)\n\s*\}$/,
-    )
-  }
-  const adopt = body(booking, 'func adopt(')
-  expect(adopt).toMatch(
-    /let generation = try await saved\(current, engine: engine\)/,
+  expect(body(booking, 'func retire(')).toMatch(
+    /try write\(kept\)\n\s*WatchHereTable\.shared\.invalidate\(\)\n\s*\}$/,
   )
+  expect(body(booking, 'func reset(')).toMatch(
+    /WatchHereTable\.shared\.held = WatchHeldTokens\(\)\n\s*WatchHereTable\.shared\.invalidate\(\)/,
+  )
+  expect(body(booking, 'func replaced(')).toContain(
+    'WatchHereTable.shared.held = WatchHeldTokens()',
+  )
+  const adopt = body(booking, 'func adopt(')
   expect(adopt).toContain('$0["pairing"] as? String == pairing')
+})
+
+test('locked Here tokens are checked with the saved tokens against the current wallet', async () => {
+  const booking = await source('earnrate/WatchBooking.swift')
+  expect(body(booking, 'func adopt(')).toContain(
+    'saved(current, engine: engine, adopting: adopted)',
+  )
+  expect(body(booking, 'func saved(')).toContain(
+    '"tokens": kept.tokens + adopted',
+  )
 })

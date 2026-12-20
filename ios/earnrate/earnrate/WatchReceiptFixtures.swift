@@ -107,6 +107,7 @@ enum WatchBookingChecks {
 
         let request = String(decoding: try JSONSerialization.data(withJSONObject: [
             "wallet": try JSONSerialization.jsonObject(with: wallet), "today": today, "now": ms,
+            "store": ["query": "Kroger", "merchantId": "kroger", "exact": true, "seen": ms],
         ]), as: UTF8.self)
         let watch = try JSONSerialization.jsonObject(with: try await engine.call("watch", request)) as? [String: Any]
         let routes = watch?["routes"] as? [[String: Any]] ?? []
@@ -250,6 +251,22 @@ enum WatchBookingChecks {
         let linkedRows = try rows("link-generation")
         precondition(owed && linked?.review == "stale" && linkedRows.isEmpty, "a mismatched generation was booked")
 
+        guard let route = routes.first(where: { $0["rowId"] as? String == "here" })
+        else { preconditionFailure("no Here route for the fixture store") }
+        var locked = WatchHeldTokens()
+        let here = locked.issue(route, pairing: pairing, generation: generation, expires: ms + 3_600_000, now: now)
+        let edited = Data(#"{"cards":[{"added":"2026-11-01","id":"wells-fargo-active-cash"},{"added":"2026-11-01","id":"apple-card"}]}"#.utf8)
+        try writer.wallet.save(edited)
+        let editedGeneration = try await booking.generation(wallet: edited, engine: engine)
+        precondition(editedGeneration > generation)
+        try await booking.adopt({ locked.take() }, pairing: pairing, engine: engine, now: now)
+        _ = try inbox.take(purchase("locked-here", cents: 6789, token: here), retired: [])
+        owed = await book()
+        let hereState = try state("locked-here")
+        let hereRows = try rows("locked-here")
+        precondition(owed && hereState == .recorded && hereRows.count == 1,
+                     "a locked Here purchase for a card still held wasn't booked after a wallet edit")
+
         // A replaced wallet: the generation moves on, its tokens go, and a
         // purchase from before goes to review.
         let old = shown
@@ -279,7 +296,7 @@ enum WatchBookingChecks {
         try booking.reset(inbox: inbox)
         let kept = (try booking.read().state?["generation"] as? NSNumber)?.intValue
         let cleared = try inbox.entries().isEmpty
-        precondition(kept == generation + 1 && cleared, "a reset lost the generation or kept purchases")
+        precondition(kept == editedGeneration + 1 && cleared, "a reset lost the generation or kept purchases")
 
         // A log row saved before Watch purchases still reads.
         var legacy = try JSONSerialization.jsonObject(with: JSONEncoder().encode(exact[0])) as? [String: Any] ?? [:]
