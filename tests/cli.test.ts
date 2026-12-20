@@ -119,13 +119,36 @@ describe('output', () => {
       expect(ordinary.stdout).toContain(rate)
       expect(ordinary.stdout).toContain('$100')
       expect(ordinary.stdout.split(warning)).toHaveLength(count + 1)
-      const every = await cli(['best', purchase, '100'])
+      const every = await cli(['best', purchase, '100', '--all'])
       expect(every.code).toBe(0)
       expect(every.stdout).toContain(`1. ${best}`)
       expect(every.stdout).toMatch(/\$[1-9]\d*\.\d{2}/)
       expect(every.stdout.split(warning)).toHaveLength(count + 1)
     },
   )
+
+  test('an onboard answer without Chase omits the Chase caveat', async () => {
+    const { code, stdout } = await cli([
+      'Norwegian Cruise Line onboard',
+      '--cards',
+      'bank-of-america-norwegian-cruise-line,citi-double-cash',
+    ])
+    expect(code).toBe(0)
+    expect(stdout).toContain('Norwegian Cruise Line')
+    expect(stdout).toContain('Citi Double Cash')
+    expect(stdout).not.toContain('Chase excludes onboard')
+  })
+
+  test('an onboard top ten without Chase omits the Chase caveat', async () => {
+    const { code, stdout } = await cli([
+      'best',
+      'Norwegian Cruise Line onboard',
+      '100',
+    ])
+    expect(code).toBe(0)
+    expect(stdout).toContain('1. Norwegian Cruise Line World Mastercard')
+    expect(stdout).not.toContain('Chase')
+  })
 
   test('--json prints the full recommendation', async () => {
     const { code, stdout } = await cli(['whole foods', '80', '--json'])

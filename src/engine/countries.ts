@@ -11,9 +11,11 @@ export type Country = {
 
 export const US_TRIP: Country = { code: 'US', name: 'U.S.', the: true }
 
-// U.S. territories a cruise stops in. Whether a bank's foreign fee applies
-// there isn't on file, so a fee there is only ever "may".
+// Whether a bank's foreign fee applies in a U.S. territory isn't on file.
 export const US_TERRITORIES: Record<string, string> = {
+  AS: 'American Samoa',
+  GU: 'Guam',
+  MP: 'Northern Mariana Islands',
   PR: 'Puerto Rico',
   VI: 'U.S. Virgin Islands',
 }

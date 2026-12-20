@@ -159,6 +159,7 @@ import {
   exploreCards,
   type CardFilters,
   membersOnlyLines,
+  shownCategoryNote,
   topOf,
   type ExploreEntry,
 } from '../../src/engine/explore.ts'
@@ -2074,6 +2075,7 @@ export function answer(request: {
   const only = noteOnly(r)
   const leftOut = leftOutLines(r.excluded)
   const shown = request.all === true ? r : topOf(r, TOP)
+  const categoryNote = shownCategoryNote(c, r, shown.ranked)
   const first = r.ranked[0]
   const creditSaid = siteCreditSaid(c, first, today, purchase.country)
   const notes = r.notes ?? []
@@ -2126,8 +2128,8 @@ export function answer(request: {
       ...leftOut,
       ...(first !== undefined && r.taxNet
         ? [r.taxNet.note]
-        : r.categoryNote
-          ? [r.categoryNote]
+        : categoryNote
+          ? [categoryNote]
           : []),
       ...tapInstead(r.merchant, r.warnings),
       ...notes.filter(

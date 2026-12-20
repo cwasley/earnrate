@@ -3,6 +3,7 @@ import { parse } from 'yaml'
 import { catalogProblems, walletProblems } from '../src/data/integrity.ts'
 import { loadCatalog } from '../src/data/load.ts'
 import { plainRuleNote } from '../src/engine/plain-notes.ts'
+import { categoryNote } from '../src/engine/text.ts'
 import { CardSchema } from '../src/schema/card.ts'
 import type { Catalog } from '../src/schema/catalog.ts'
 import { noteHash } from '../src/schema/checks.ts'
@@ -78,6 +79,19 @@ function catalog(cardYaml = cashPlusYaml): Catalog {
 }
 
 const wallet = (yaml: string) => WalletSchema.parse(parse(yaml))
+
+test('category notes that name an issuer are scoped to its ranked cards', async () => {
+  const loaded = await loadCatalog()
+  for (const { id, note, unranked } of loaded.categories) {
+    if (note === undefined || unranked) continue
+    for (const { id: issuer, name } of loaded.issuers) {
+      const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+      if (!new RegExp(`\\b${escaped}\\b`).test(note)) continue
+      expect(categoryNote(loaded, id, []), id).toBeNull()
+      expect(categoryNote(loaded, id, [{ issuer }]), id).toBe(note)
+    }
+  }
+})
 
 describe('catalogProblems', () => {
   test('a consistent catalog has no problems', () => {
