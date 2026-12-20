@@ -562,6 +562,7 @@ struct ShoppingSection: View {
 
     var body: some View {
         let panel = ShoppingPanel.current(model)
+        let picked = StoreNudges.shared.mode == .picked
         Section {
             ShoppingControls(text: text, panel: panel, inSettings: inSettings)
         } header: {
@@ -577,7 +578,8 @@ struct ShoppingSection: View {
             default:
                 EmptyView()
             }
-            Text(text.explainer.privacy).foregroundStyle(Color.inkSecondary)
+            Text(picked ? text.explainer.pickedPrivacy : text.explainer.privacy)
+                .foregroundStyle(Color.inkSecondary)
         }
         .surfaceRows()
     }

@@ -48,13 +48,14 @@ test('store selection stays available with banners off', async () => {
   )
 })
 
-test('shopping keeps the Maps privacy line below the Lock Screen footer', async () => {
+test('shopping privacy follows the store selection mode below the Lock Screen footer', async () => {
   const section = declaration(
     await swift('NudgeViews.swift'),
     'struct ShoppingSection',
   )
+  expect(section).toContain('let picked = StoreNudges.shared.mode == .picked')
   expect(section).toMatch(
-    /ShoppingCopy\.lockVisible[\s\S]*\}\s*Text\(text\.explainer\.privacy\)/,
+    /ShoppingCopy\.lockVisible[\s\S]*Text\(picked \? text\.explainer\.pickedPrivacy : text\.explainer\.privacy\)/,
   )
 })
 
