@@ -2256,6 +2256,14 @@ payment_rule_notes:
     rule: travel-dining
     note_hash: 2261cb0877872d85
     quote: purchases through third-party payment accounts, mobile card readers or unsupported digital wallets
+  - card: barclays-carnival-rewards-mastercard
+    rule: carnival
+    note_hash: ed6c6e1fa0672100
+    quote: Paying with a mobile or digital wallet, a third-party payment account or a seller's mobile card reader may not earn the bonus.
+  - card: barclays-carnival-rewards-mastercard
+    rule: restaurants
+    note_hash: faccd301442c09d5
+    quote: Paying with a mobile or digital wallet, a third-party payment account or a seller's mobile card reader may not earn the bonus.
   - card: barclays-jetblue-plus
     rule: jetblue
     note_hash: 49eab92c07ec3c9d
