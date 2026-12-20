@@ -4190,6 +4190,7 @@ describe('store nudges', () => {
     expect(nudges.footer).toContain('no searches in the background')
     for (const words of [nudges.footer, nudges.autoFooter])
       expect(words).toContain('Apple Maps')
+    expect(nudges.explainer.on).toBe('Turn on store alerts')
     expect(nudges.explainer.quiet).toContain('3 times a day')
     expect(nudges.explainer.pickedPrivacy).toContain('no searches')
     expect(nudges.explainer.pickedPrivacy).not.toContain('Apple Maps finds')
