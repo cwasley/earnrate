@@ -327,10 +327,12 @@ export function easyPreview(
     (prior ? prior.next !== from || prior.total !== total : from !== 0)
   )
     return unavailable('invalid-batch')
+  // Source-check dates can refresh between batches without changing rates.
+  const { checks: _checks, ...catalogRules } = p.catalog
   const input =
     prior || to < total
       ? checksum([
-          p.catalog,
+          catalogRules,
           p.wallet,
           context.savedMemberships,
           p.start,
