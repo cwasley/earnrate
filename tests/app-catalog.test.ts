@@ -304,12 +304,19 @@ describe("the iPhone app's card data download", () => {
         await readFile(path.join(out, catalogFilePath(file.version)), 'utf8'),
       ) as unknown
       expect(written).toEqual(JSON.parse(JSON.stringify(file)))
+      const configured = JSON.parse(
+        await readFile(path.join(ROOT, 'site/app-off.json'), 'utf8'),
+      ) as string[]
       const version = parseCatalogVersion(
         JSON.parse(
           await readFile(path.join(out, CATALOG_VERSION_FILE), 'utf8'),
         ),
       )
-      expect(version).toEqual({ format: file.format, version: file.version })
+      expect(version).toEqual({
+        format: file.format,
+        version: file.version,
+        ...(configured.length > 0 ? { off: configured } : {}),
+      })
     } finally {
       await rm(out, { recursive: true, force: true })
     }
@@ -318,6 +325,59 @@ describe("the iPhone app's card data download", () => {
       /"site:build": "[^"]*node scripts\/build-app-catalog\.ts/,
     )
   })
+
+  test('publishes the configured off list and rejects unknown keys', async () => {
+    const out = await mkdtemp(path.join(tmpdir(), 'earnrate-app-off-'))
+    const news = path.join(out, 'no-news.yaml')
+    const off = path.join(out, 'off.json')
+    const build = () =>
+      run(process.execPath, ['scripts/build-app-catalog.ts'], {
+        cwd: ROOT,
+        env: {
+          ...process.env,
+          EARNRATE_PAGES_OUT: out,
+          EARNRATE_APP_NEWS: news,
+          EARNRATE_APP_OFF: off,
+        },
+      })
+    try {
+      await writeFile(news, '[]\n')
+      const readVersion = async () =>
+        JSON.parse(
+          await readFile(path.join(out, CATALOG_VERSION_FILE), 'utf8'),
+        ) as Record<string, unknown>
+      await writeFile(off, '[]\n')
+      await build()
+      expect(await readVersion()).not.toHaveProperty('off')
+      await writeFile(off, '["watchHere"]\n')
+      await build()
+      const written = await readVersion()
+      expect(written.off).toEqual(['watchHere'])
+      expect(parseCatalogVersion(written).off).toEqual(['watchHere'])
+      expect(() => parseCatalogVersion({ ...written, future: 1 })).toThrow(
+        /future/,
+      )
+      await writeFile(off, '["watchHree"]\n')
+      await expect(build()).rejects.toThrow(
+        /lockScreen.*watchHere.*watchPurchases.*nudgeUsed/,
+      )
+    } finally {
+      await rm(out, { recursive: true, force: true })
+    }
+  })
+
+  test.each(['site/CLAUDE.md', 'scripts/CLAUDE.md'])(
+    '%s documents the off list limits and rollout timing',
+    async (file) => {
+      const docs = await readFile(path.join(ROOT, file), 'utf8')
+      const instructions = docs
+        .split('\n')
+        .find((line) => line.includes('site/app-off.json'))
+      expect(instructions).toMatch(/can only turn features off/)
+      expect(instructions).toMatch(/when opened, at most once every 24 hours/)
+      expect(instructions).toMatch(/cached for 5 minutes/)
+    },
+  )
 
   test('the version file is cached briefly, each release for good', async () => {
     const text = await readFile(path.join(ROOT, 'site/public/_headers'), 'utf8')

@@ -4,12 +4,14 @@
 // site/public/_headers sets how long each is cached), with the announcements
 // still to show from site/app-news.yaml (scripts/app-news.ts). `yarn
 // site:build` runs it after the pages, which an announcement's path must name.
-import { mkdir, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
+  AppOffSchema,
   CATALOG_VERSION_FILE,
   catalogFilePath,
+  parsePart,
   versionFile,
 } from '../src/data/catalog-file.ts'
 import { catalogFile, loadCatalog } from '../src/data/load.ts'
@@ -18,11 +20,15 @@ import { newsToSend, readAppNews } from './app-news.ts'
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
 const OUT = process.env.EARNRATE_PAGES_OUT ?? path.join(ROOT, 'site-dist')
-const [file, catalog, news] = await Promise.all([
+const offFile =
+  process.env.EARNRATE_APP_OFF ?? path.join(ROOT, 'site/app-off.json')
+const [file, catalog, news, offText] = await Promise.all([
   catalogFile(),
   loadCatalog(),
   readAppNews(),
+  readFile(offFile, 'utf8'),
 ])
+const off = parsePart(offFile, JSON.parse(offText), AppOffSchema)
 const sent = newsToSend(news, catalog, OUT, localToday())
 const write = async (name: string, value: unknown) => {
   const text = JSON.stringify(value)
@@ -31,4 +37,4 @@ const write = async (name: string, value: unknown) => {
   console.log(`Wrote ${name} (${String(Buffer.byteLength(text))} bytes).`)
 }
 await write(catalogFilePath(file.version), file)
-await write(CATALOG_VERSION_FILE, versionFile(file, catalog, sent))
+await write(CATALOG_VERSION_FILE, versionFile(file, catalog, sent, off))
