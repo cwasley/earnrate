@@ -208,7 +208,11 @@ nonisolated struct NudgeWatchRows: Decodable {
     private(set) var mutedNearby: [WatchedPlace]
     private(set) var looked: Date?
     // Nudges posted with I used it, as their file last read.
-    private(set) var deliveries: [NudgeDelivery]
+    private var storedDeliveries: [NudgeDelivery]
+    private var openingDeliveries: Set<String> = []
+    var deliveries: [NudgeDelivery] {
+        storedDeliveries.filter { !openingDeliveries.contains($0.id) }
+    }
     // I used it with no amount that couldn't be saved yet (`used`).
     @ObservationIgnored private var held: [String] = []
     // The state file isn't observed: bumped when its nudges change, so the
@@ -323,7 +327,7 @@ nonisolated struct NudgeWatchRows: Decodable {
         targets = NudgeTargets.read(state.targets)
         mutedNearby = state.mutedNearby ?? []
         looked = state.looked
-        deliveries = NudgeDeliveryFile.shared.read() ?? []
+        storedDeliveries = NudgeDeliveryFile.shared.read() ?? []
         on = preference.on
         delivery = preference.delivery
         mode = Mode(rawValue: UserDefaults.standard.string(forKey: Self.modeKey) ?? "") ?? .auto
@@ -1505,18 +1509,18 @@ nonisolated struct NudgeWatchRows: Decodable {
         let file = NudgeDeliveryFile.shared
         guard var list = file.read() else { return nil }
         guard change(&list) else {
-            deliveries = list
+            storedDeliveries = list
             return false
         }
         let current = NudgeDeliveries.tidy(list, now: .now)
         guard file.write(current) else { return nil }
-        deliveries = current
+        storedDeliveries = current
         return true
     }
 
     // Again from the file, as a Watch booking may have changed it.
     func reloadDeliveries() {
-        if let list = NudgeDeliveryFile.shared.read() { deliveries = list }
+        if let list = NudgeDeliveryFile.shared.read() { storedDeliveries = list }
     }
 
     func delivery(_ id: String) -> NudgeDelivery? {
@@ -1564,23 +1568,21 @@ nonisolated struct NudgeWatchRows: Decodable {
         for id in waiting { used(id, place: nil, opens: false) }
     }
 
-    // The sheet owns the queued copy so Cancel or Undo can put it back even after seven days.
     func opened(_ id: String) -> NudgeDelivery? {
-        var queued: NudgeDelivery?
-        let changed = changeDeliveries {
-            queued = NudgeDeliveries.opened(&$0, id)
-            return queued != nil
-        }
-        return changed == true ? queued : nil
+        guard let list = NudgeDeliveryFile.shared.read() else { return nil }
+        storedDeliveries = list
+        return NudgeDeliveries.opened(list, id, opening: &openingDeliveries)
     }
 
     // Recorded from its sheet, or discarded from Watch purchases.
     func settle(_ id: String) {
+        openingDeliveries.remove(id)
         _ = changeDeliveries { NudgeDeliveries.settle(&$0, id) }
     }
 
     // Undone from its sheet: it waits in Watch purchases again.
     func requeue(_ queued: NudgeDelivery) {
+        openingDeliveries.remove(queued.id)
         _ = changeDeliveries { NudgeDeliveries.requeue(&$0, queued, now: .now) }
     }
 

@@ -88,11 +88,12 @@ line(said)
 // A tap on the phone waits until its sheet opens, once.
 var opening = [delivery("o-1", at: now), delivery("o-2", at: now)]
 _ = NudgeDeliveries.take(&opening, "o-1", how: NudgeDelivery.queued, now: now)
-let opened = NudgeDeliveries.opened(&opening, "o-1")
+var openIDs: Set<String> = []
+let opened = NudgeDeliveries.opened(opening, "o-1", opening: &openIDs)
 line([
     "\\(opened != nil)",
-    "\\(NudgeDeliveries.opened(&opening, "o-1") != nil)",
-    "\\(NudgeDeliveries.opened(&opening, "o-2") != nil)",
+    "\\(NudgeDeliveries.opened(opening, "o-1", opening: &openIDs) != nil)",
+    "\\(NudgeDeliveries.opened(opening, "o-2", opening: &openIDs) != nil)",
     opening[0].use ?? "nil",
     NudgeDeliveries.waiting(opening, now: now).map(\\.id).joined(separator: ","),
 ])
@@ -240,20 +241,20 @@ line(file.read(now: now.addingTimeInterval(-day))?.map(\\.id) ?? [])
 
 var review = [delivery("late", at: now.addingTimeInterval(-8 * day))]
 _ = NudgeDeliveries.take(&review, "late", how: NudgeDelivery.queued, now: now)
-let canceled = NudgeDeliveries.opened(&review, "late")!
-review = NudgeDeliveries.tidy(review, now: now)
-_ = file.write(review)
+var beforeRestart: Set<String> = []
+_ = NudgeDeliveries.opened(review, "late", opening: &beforeRestart)!
+_ = file.write(NudgeDeliveries.tidy(review, now: now))
 review = file.read(now: now)!
-let noLongerStored = review.isEmpty
-let canceledBack = NudgeDeliveries.requeue(&review, canceled, now: now)
-let recorded = NudgeDeliveries.opened(&review, "late")!
+let storedUse = review.first?.use ?? "missing"
+var afterRestart: Set<String> = []
+let recorded = NudgeDeliveries.opened(review, "late", opening: &afterRestart)!
+let settled = NudgeDeliveries.settle(&review, "late")
 review = NudgeDeliveries.tidy(review, now: now)
-_ = NudgeDeliveries.settle(&review, "late")
 let undoneBack = NudgeDeliveries.requeue(&review, recorded, now: now)
 let deadline = now.addingTimeInterval(22 * day)
 var expiredReview = NudgeDeliveries.tidy(review, now: deadline)
 let expired = NudgeDeliveries.requeue(&expiredReview, recorded, now: deadline)
-line(["\\(noLongerStored)", "\\(canceledBack)", "\\(undoneBack)", "\\(expired)", NudgeDeliveries.waiting(review, now: now).map(\\.id).joined()])
+line(["\\(storedUse)", "\\(settled)", "\\(undoneBack)", "\\(expired)", NudgeDeliveries.waiting(review, now: now).map(\\.id).joined()])
 
 // The Watch keeps a hand-off until it's delivered, a week at most, out of
 // backups, each once; a later app's file is left as it is.
@@ -321,7 +322,7 @@ describe.skipIf(!swiftc)('a store nudge’s I used it', () => {
           'true:true:false',
           'd-3',
         ].join('|'),
-        'true|false|false|phone|',
+        'true|false|false|queued|o-1',
         'true|true|false|false|o-1',
         'true|true|false|false|e-1|none|none|w-2',
         'kroger|used|used|nil',
@@ -348,7 +349,7 @@ describe.skipIf(!swiftc)('a store nudge’s I used it', () => {
         '0|true|f-1|true|nil|0',
         'wait|new',
         'wait|new',
-        'true|true|true|false|late',
+        'queued|true|true|false|late',
         'h-2|true|h-2||newer-left',
       ])
     } finally {
@@ -516,7 +517,7 @@ describe('the notification’s actions', () => {
       /guard let queued = StoreNudges\.shared\.opened\(use\.delivery\) else \{ return \}\s*unrecorded = queued\s*recording = Recording\(/,
     )
     expect(screen).toMatch(
-      /\{ kept in[^}]*unrecorded = nil\s*if kept, let delivery = booking\.delivery \{ StoreNudges\.shared\.settle\(delivery\.id\) \}\s*\} undone: \{\s*unrecorded = nil\s*if let delivery = booking\.delivery \{ StoreNudges\.shared\.requeue\(delivery\) \}/,
+      /\{ kept in[^}]*if kept, let delivery = booking\.delivery \{\s*unrecorded = nil\s*StoreNudges\.shared\.settle\(delivery\.id\)\s*\}\s*\} undone: \{\s*unrecorded = nil\s*if let delivery = booking\.delivery \{ StoreNudges\.shared\.requeue\(delivery\) \}/,
     )
   })
 

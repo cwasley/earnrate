@@ -184,8 +184,10 @@ struct AnswerScreen: View {
                         kind: booking.kind, kindFrom: booking.kindFrom, abroad: booking.abroad,
                         payment: booking.payment, whole: whole, paid: booking.paid) { kept in
                 recordedOverEveryday = kept && booking.target.beatsEveryday
-                unrecorded = nil
-                if kept, let delivery = booking.delivery { StoreNudges.shared.settle(delivery.id) }
+                if kept, let delivery = booking.delivery {
+                    unrecorded = nil
+                    StoreNudges.shared.settle(delivery.id)
+                }
             } undone: {
                 unrecorded = nil
                 if let delivery = booking.delivery { StoreNudges.shared.requeue(delivery) }

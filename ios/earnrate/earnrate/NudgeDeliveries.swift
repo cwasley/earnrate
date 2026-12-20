@@ -14,12 +14,8 @@ nonisolated struct NudgeDelivery: Codable, Equatable, Identifiable {
     let cardId: String
     let day: String
     let at: Date
-    // nil until I used it is taken: `queued` (waiting in Watch purchases,
-    // also while a tap on the phone opens its sheet), `phone` (the sheet
-    // opened), `settled` (recorded or
-    // discarded from there) or `watch` (a Watch purchase carrying it was
-    // checked, by `event`). Read as a string so a later value never makes
-    // the file unreadable.
+    // Read as a string so a later value never makes the file unreadable.
+    // Older files can still have `phone` for a sheet that opened.
     var use: String?
     var usedAt: Date?
     var event: String?
@@ -104,12 +100,10 @@ nonisolated enum NudgeDeliveries {
         return list[i]
     }
 
-    // The record sheet opened for one taken on the phone or waiting there:
-    // it's the phone's from then on. False for any other.
-    static func opened(_ list: inout [NudgeDelivery], _ id: String) -> NudgeDelivery? {
-        guard let i = list.firstIndex(where: { $0.id == id }), list[i].waiting else { return nil }
-        let queued = list[i]
-        list[i].use = NudgeDelivery.phone
+    static func opened(_ list: [NudgeDelivery], _ id: String, opening: inout Set<String>) -> NudgeDelivery? {
+        guard let queued = list.first(where: { $0.id == id && $0.waiting }),
+              opening.insert(id).inserted
+        else { return nil }
         return queued
     }
 
@@ -122,7 +116,7 @@ nonisolated enum NudgeDeliveries {
         return true
     }
 
-    // The open sheet can put back its own queued copy after the file forgets it at seven days.
+    // Undo can restore a settled delivery pruned after seven days.
     static func requeue(_ list: inout [NudgeDelivery], _ queued: NudgeDelivery, now: Date) -> Bool {
         guard queued.waiting, isCurrent(queued, now: now) else { return false }
         if let i = list.firstIndex(where: { $0.id == queued.id }) {
