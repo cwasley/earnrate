@@ -90,7 +90,10 @@ describe('the trip table is made at the start and dropped on every change', () =
     expect(prepare).not.toMatch(/AppModel\.shared\.raw\(/)
     const app = await swift('earnrate/AppModel.swift')
     const readable = body(app, 'func rawReadableWallet(')
-    const read = readable.indexOf('try wallet.read()')
+    expect(body(app, 'private func readableWallet(')).toContain(
+      'try wallet.read()',
+    )
+    const read = readable.indexOf('try readableWallet()')
     expect(read).toBeGreaterThan(-1)
     expect(read).toBeLessThan(readable.indexOf('await'))
     expect(readable).toMatch(/wallet: true, worker: onWorker, sent: sent\)/)
@@ -98,9 +101,10 @@ describe('the trip table is made at the start and dropped on every change', () =
 
   test('a wallet, usage or card data change drops it before anything is worked out', async () => {
     const app = await swift('earnrate/AppModel.swift')
-    expect(body(app, 'private func refreshWallet(')).toMatch(
-      /^private func refreshWallet\(\) async throws \{\s*ShoppingSession\.shared\.invalidateTable\(\)/,
-    )
+    const refresh = body(app, 'private func refreshWallet(')
+    const drop = refresh.indexOf('ShoppingSession.shared.invalidateTable()')
+    expect(drop).toBeGreaterThan(-1)
+    expect(drop).toBeLessThan(refresh.indexOf('await raw("walletCards"'))
     expect(app).toMatch(
       /if changed \{\s*ShoppingSession\.shared\.invalidateTable\(\)\s*WatchHereTable\.shared\.invalidate\(\)\s*walletCopyChanged\(\)/,
     )
