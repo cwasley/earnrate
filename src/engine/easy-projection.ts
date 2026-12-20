@@ -1,7 +1,12 @@
 import type { Catalog } from '../schema/catalog.ts'
 import type { Wallet, WalletCard } from '../schema/wallet.ts'
 import { addMonths } from './bonus.ts'
-import { easyGroups, easySupports, supportsException } from './easy-groups.ts'
+import {
+  canDefault,
+  easyGroups,
+  easySupports,
+  supportsException,
+} from './easy-groups.ts'
 import { categoryMatches } from './evaluate.ts'
 import { ALL_PERSONAL_CARDS, matchesFilters } from './explore.ts'
 import {
@@ -17,7 +22,7 @@ import {
   type ResolvedLine,
   type SimulationAllocation,
 } from './simulate.ts'
-import { cardValuation, countsAt } from './valuation.ts'
+import { cardValuation } from './valuation.ts'
 
 type Options = { start: string; lines: ResolvedLine[]; ids?: readonly string[] }
 
@@ -86,11 +91,15 @@ export function easyProjection(
             .filter((g) => g !== null),
         ),
       ]
-      const canDefault =
-        !card.only_at &&
-        card.network !== 'store' &&
-        countsAt(catalog, card.currency, [])
-      return [{ card, holding, assumedAnniversary, rotationGaps, canDefault }]
+      return [
+        {
+          card,
+          holding,
+          assumedAnniversary,
+          rotationGaps,
+          canDefault: canDefault(catalog, card),
+        },
+      ]
     })
     .sort((a, b) => a.card.id.localeCompare(b.card.id))
   const wallet: Wallet = {

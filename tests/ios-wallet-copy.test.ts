@@ -3,7 +3,11 @@ import path from 'node:path'
 import { beforeAll, describe, expect, test } from 'vitest'
 import { loadCatalog, loadWallet } from '../src/data/load.ts'
 import {
+  applyLogged,
   applyRestore,
+  preview,
+  reminders,
+  walletHome,
   restoreOffer,
   useCatalog,
   WALLET_COPY_FORMAT,
@@ -14,6 +18,7 @@ import { TYPICAL_MONTHLY_SPEND } from '../src/engine/simulate.ts'
 import { addToWallet } from '../src/engine/wallet-change.ts'
 import type { Catalog } from '../src/schema/catalog.ts'
 import type { Wallet } from '../src/schema/wallet.ts'
+import { novemberHistory } from './ios-app-text-helpers.ts'
 import { ROOT } from './helpers.ts'
 
 const today = '2026-12-13'
@@ -136,6 +141,43 @@ const manyBills = Array.from({ length: 40 }, (_, i) => ({
   key: `bill-${String(i)}`,
   monthly: 123.45,
 }))
+
+test('adopted monthly amounts restore like manual amounts without local history', () => {
+  const wallet = ids('amex-gold', 'chase-freedom-flex')
+  sure(wallet.cards[0]).anniversary = '01-08'
+  sure(wallet.cards[0]).opened = '2024-01-08'
+  const request = { ...novemberHistory, wallet, spending: { Dining: 0 } }
+  const result = applyLogged({
+    ...request,
+    selected: ['Groceries'],
+    revision: preview(request).revision,
+  })
+  expect(result.status).toBe('applied')
+  expect(result.evidence.Groceries?.months).toHaveLength(1)
+  const manual = { wallet, today, spending: { Groceries: 650, Dining: 0 } }
+  const adopted = {
+    ...request,
+    today,
+    spending: result.overrides,
+    evidence: result.evidence,
+    revision: result.preview.revision,
+  }
+  const copy = written(adopted)
+  expect(JSON.parse(copy)).toEqual(JSON.parse(written(manual)))
+  const restored = applyRestore({ copy, mode: 'restore', today })
+  if (!restored.ok) throw new Error(restored.error)
+  expect(restored.spending).toEqual(manual.spending)
+  expect(restored).not.toHaveProperty('evidence')
+  expect(restored).not.toHaveProperty('totals')
+  const home = walletHome(manual)
+  const scheduled = reminders(manual)
+  expect(home.todo.some((r) => r.opens === 'keep')).toBe(true)
+  expect(scheduled.reminders.some((r) => r.opens === 'keep')).toBe(true)
+  for (const spending of [result.overrides, restored.spending]) {
+    expect(walletHome({ wallet, today, spending })).toEqual(home)
+    expect(reminders({ wallet, today, spending })).toEqual(scheduled)
+  }
+})
 
 describe('the copy written to iCloud', () => {
   test('holds the wallet, My spending, Bills picks and "Compared with", and nothing else given', () => {
@@ -836,5 +878,51 @@ describe('the app', () => {
       'FeeCheckAgainst(against: choice, selected: Binding(get: { choice.selected }',
     )
     expect(rows).not.toContain('model.feeAgainst ?? choice.selected')
+  })
+})
+
+describe("Easy mode's saved rules", () => {
+  test('stay out of the copy, whatever the app hands the engine', () => {
+    const text = written({
+      wallet: example,
+      easy: { defaultId: 'citi-double-cash' },
+      easyMode: { format: 1, defaultId: 'citi-double-cash', saved: today },
+    } as Parameters<typeof walletCopy>[0])
+    expect(text).not.toMatch(/easy|defaultId/i)
+  })
+
+  test('the app never sends them with the copy or keeps them in the wallet', async () => {
+    const app = await swift('AppModel.swift')
+    expect(block(app, 'private func copyFields(')).not.toMatch(/easy/i)
+    expect(block(app, 'private var copySettings')).not.toMatch(/easy/i)
+    expect(await swift('WalletCopy.swift')).not.toMatch(/easy/i)
+    const store = await swift('EasyModeStore.swift')
+    expect(store).toContain('"easy-mode.json"')
+    expect(store).toContain('isExcludedFromBackup = true')
+    expect(store).not.toMatch(
+      /WalletFile|NSUbiquitousKeyValueStore|groupContainer/,
+    )
+  })
+
+  test('a replacing restore or move turns them off; adding cards checks them', async () => {
+    const app = await swift('AppModel.swift')
+    expect(block(app, 'func restoreCopy(_ copy')).toContain(
+      'draft.replaces = mode != "add"',
+    )
+    expect(block(app, 'func applyMove(')).toContain('replaces: replace)')
+    expect(app).toMatch(
+      /replaced: \{ \[unowned self\] in\s*try easy\.reset\(notice: nil\)/,
+    )
+    const commit = await swift('PurchaseCommit.swift')
+    const finish = block(commit, 'private func finish(')
+    expect(finish.indexOf('try replaced()')).toBeLessThan(
+      finish.indexOf('try cleanup()'),
+    )
+    expect(block(app, 'private func refreshWallet(')).toContain(
+      'await checkEasy()',
+    )
+    const load = block(app, 'func loadEasy(')
+    expect(load).toContain('easy.load(hasCards: hasCards)')
+    expect(load).toContain('await checkEasy()')
   })
 })

@@ -95,6 +95,18 @@ function tripArgs(country: string, from: number, to: number): string[] {
   return ['-EarnrateTrip', `${country}:${day(from)}:${day(to)}:remind`]
 }
 
+// A cruise saved for one launch: its line (`-` for another), where it
+// sails from and its ports (`+` between them).
+function cruiseArgs(
+  country: string,
+  from: number,
+  to: number,
+  cruise: string,
+): string[] {
+  const [flag = '', trip = ''] = tripArgs(country, from, to)
+  return [flag, `${trip}:cruise=${cruise}`]
+}
+
 // A trip saved before this launch whose back day was yesterday, as
 // `TripStore` stores it (`savedTrip`, a launch argument as plist data), so
 // the launch forgets it the way a phone does the day after a trip.
@@ -111,6 +123,34 @@ function endedTripArgs(): string[] {
 }
 
 type WalletName = 'empty' | 'one' | 'nine' | 'smoke' | 'trip'
+
+// Partner's cards kept for one launch (`-EarnratePartner`).
+const PARTNER = [
+  '-EarnratePartner',
+  'capital-one-savor,capital-one-quicksilver',
+]
+// The Who pays? mockups' Joe: Savor wins dining against no one in the smoke
+// wallet, and the Costco Visa wins gas against the mockups' three cards.
+const JOE = [
+  '-EarnratePartner',
+  'capital-one-savor,citi-costco-anywhere-visa',
+  '-EarnratePartnerName',
+  'Joe',
+]
+
+// Lock Screen chosen with store alerts on, for this launch only (the
+// argument domain): the trip's controls in Settings and Card for here.
+const LOCK_SCREEN = [
+  '-storeNudgesOn',
+  'NO',
+  '-storeNudgesDelivery',
+  'lock',
+  '-storeNudgesLockOn',
+  'YES',
+]
+
+// Watch booking on, for Watch purchases' review on the phone.
+const WATCH_BOOKING = ['-EarnrateWatchBooking', 'YES']
 
 // Every screen `-EarnrateOpen` reaches (AppModel.openForScreenshot), with
 // the welcome a fresh install shows.
@@ -132,7 +172,140 @@ export const SCREENS: Screen[] = [
     wait: 6,
   },
   { name: 'settings-icloud', open: 'settings:icloud', wait: 6 },
+  {
+    name: 'settings-watch-purchases',
+    open: 'settings:watch-purchases',
+    wait: 6,
+    args: WATCH_BOOKING,
+  },
+  {
+    name: 'settings-watch-purchases-end',
+    open: 'settings:watch-purchases-end',
+    wait: 6,
+    args: WATCH_BOOKING,
+  },
+  {
+    name: 'settings-lock',
+    open: 'settings:lock',
+    wait: 6,
+    args: LOCK_SCREEN,
+  },
+  {
+    name: 'settings-lock-trip',
+    open: 'settings:lock-trip',
+    wait: 6,
+    args: LOCK_SCREEN,
+  },
   { name: 'my-spending', open: 'my-spending', wait: 10 },
+  { name: 'my-spending-logged', open: 'my-spending:logged', wait: 10 },
+  { name: 'who-pays-plans', open: 'who-pays:plans', wait: 6 },
+  {
+    name: 'who-pays-plans-partner',
+    open: 'who-pays:plans:Dining:80',
+    wait: 8,
+    args: JOE,
+  },
+  {
+    name: 'who-pays-plans-partner-gas',
+    open: 'who-pays:plans:Gas:50',
+    wait: 8,
+    args: JOE,
+  },
+  { name: 'who-pays-share', open: 'who-pays:share', wait: 6 },
+  { name: 'who-pays-code', open: 'who-pays:code', wait: 6 },
+  {
+    name: 'who-pays-partner-kept',
+    open: 'who-pays:share',
+    wait: 6,
+    args: PARTNER,
+  },
+  {
+    name: 'who-pays-partner-details',
+    open: 'who-pays:details',
+    wait: 6,
+    args: PARTNER,
+  },
+  { name: 'who-pays-keep', open: 'who-pays:keep:Dining:80', wait: 8 },
+  {
+    name: 'who-pays-replace',
+    open: 'who-pays:keep:Dining:80',
+    wait: 8,
+    args: ['-EarnratePartner', 'chase-sapphire-preferred,amex-gold'],
+  },
+  { name: 'who-pays', open: 'who-pays:friend', wait: 6 },
+  { name: 'who-pays-dining', open: 'who-pays:friend:Dining:80', wait: 8 },
+  { name: 'who-pays-same', open: 'who-pays:same:Groceries:120', wait: 8 },
+  { name: 'who-pays-empty', open: 'who-pays:empty:Gas:40', wait: 8 },
+  { name: 'who-pays-invalid', open: 'who-pays:invalid:Dining', wait: 8 },
+  {
+    name: 'who-pays-partner',
+    open: 'who-pays:partner:Costco:200',
+    wait: 8,
+    args: PARTNER,
+  },
+  {
+    name: 'who-pays-partner-named',
+    open: 'who-pays:partner:Dining:80',
+    wait: 20,
+    args: [...PARTNER, '-EarnratePartnerName', 'Sam'],
+  },
+  {
+    name: 'who-pays-partner-details-named',
+    open: 'who-pays:details',
+    wait: 6,
+    args: [...PARTNER, '-EarnratePartnerName', 'Sam'],
+  },
+  {
+    name: 'who-pays-keep-named',
+    open: 'who-pays:keep:Dining:80:Joe',
+    wait: 8,
+  },
+  {
+    name: 'who-pays-friend-named',
+    open: 'who-pays:friend:Dining:80:Alex',
+    wait: 8,
+  },
+  { name: 'who-pays-link', open: 'who-pays:link', wait: 6 },
+  { name: 'who-pays-bad-link', open: 'who-pays:bad-link', wait: 6 },
+  { name: 'easy', open: 'easy', wait: 8 },
+  { name: 'easy-details', open: 'easy:details', wait: 8 },
+  { name: 'easy-spending', open: 'easy:spending', wait: 10 },
+  { name: 'easy-on', open: 'easy:on', wait: 10 },
+  { name: 'easy-no-cards', open: 'easy', wallet: 'empty', wait: 20 },
+  { name: 'easy-add', open: 'easy:add', wallet: 'empty', wait: 24 },
+  { name: 'wallet-easy', open: 'easy:wallet', wait: 10 },
+  { name: 'easy-full-sheet', open: 'easy:full', wait: 10 },
+  { name: 'day-one', open: 'day-one:amex-gold', wallet: 'one', wait: 10 },
+  {
+    name: 'day-one-credit',
+    open: 'day-one:amex-gold#credit=resy',
+    wallet: 'one',
+    wait: 6,
+  },
+  {
+    name: 'day-one-preview',
+    open: 'day-one:chase-sapphire-preferred#preview',
+    wallet: 'one',
+    wait: 6,
+  },
+  {
+    name: 'day-one-offer',
+    open: 'day-one:amex-gold#offer',
+    wallet: 'one',
+    wait: 8,
+  },
+  {
+    name: 'day-one-editor',
+    open: 'day-one:amex-gold#editor',
+    wallet: 'one',
+    wait: 8,
+  },
+  {
+    name: 'day-one-invite',
+    open: 'day-one-invite:amex-gold',
+    wallet: 'one',
+    wait: 6,
+  },
   { name: 'welcome-back', open: 'welcome-back', wait: 6 },
   { name: 'welcome-back-add', open: 'welcome-back:add', wait: 6 },
   { name: 'welcome-back-same', open: 'welcome-back:same', wait: 6 },
@@ -160,6 +333,19 @@ export const SCREENS: Screen[] = [
   },
   { name: 'answer-hertz-300', open: 'answer:Hertz 300' },
   { name: 'answer-restaurants', open: 'answer:Restaurants' },
+  {
+    name: 'answer-both',
+    open: 'answer:Restaurants',
+    wait: 8,
+    args: PARTNER,
+  },
+  {
+    name: 'answer-both-no-cards',
+    open: 'answer:Gas',
+    wallet: 'empty',
+    wait: 8,
+    args: PARTNER,
+  },
   { name: 'answer-taxes-5000', open: 'answer:taxes 5000' },
   { name: 'answer-whole-foods', open: 'answer:Whole Foods' },
   { name: 'brief-whole-foods', open: 'brief:Whole Foods' },
@@ -176,6 +362,69 @@ export const SCREENS: Screen[] = [
   { name: 'trip-none', open: 'travel', wallet: 'empty', wait: 12 },
   { name: 'trip-none-us', open: 'travel:us', wallet: 'empty', wait: 12 },
   { name: 'trip-dates', open: 'travel:dates', wallet: 'trip', wait: 8 },
+  ...(
+    [
+      ['trip-cruise', 'travel'],
+      ['trip-cruise-onboard', 'travel:cruise#onboard'],
+      ['trip-cruise-port', 'travel:cruise#port'],
+      ['trip-cruise-excursions', 'travel:cruise#excursions'],
+      ['trip-cruise-book', 'travel:cruise#book'],
+      ['trip-cruise-dates', 'travel:dates'],
+      ['trip-cruise-line', 'travel:dates-line'],
+    ] as const
+  ).map(([name, open]) => ({
+    name,
+    open,
+    wallet: 'trip' as const,
+    wait: 8,
+    args: cruiseArgs('BS', 10, 17, 'royal-caribbean/US/BS+MX'),
+  })),
+  {
+    name: 'trip-cruise-alaska',
+    open: 'travel:cruise#port',
+    wallet: 'trip',
+    wait: 8,
+    args: cruiseArgs('CA', 10, 17, 'royal-caribbean/US/US+CA'),
+  },
+  {
+    name: 'trip-cruise-there',
+    open: 'travel',
+    wallet: 'trip',
+    wait: 8,
+    args: cruiseArgs('IT', -2, 5, 'msc-cruises/IT/ES+FR'),
+  },
+  ...(
+    [
+      ['trip-cruise-onboard-ncl', 'norwegian-cruise-line/US/BS+MX', 'BS'],
+      ['trip-cruise-onboard-msc', 'msc-cruises/IT/ES+FR', 'IT'],
+    ] as const
+  ).map(([name, cruise, country]) => ({
+    name,
+    open: 'travel:cruise#onboard',
+    wallet: 'trip' as const,
+    wait: 8,
+    args: cruiseArgs(country, 10, 17, cruise),
+  })),
+  ...(
+    [
+      ['trip-cruise-mixed', 'travel', 10, 20],
+      ['trip-cruise-mixed-dates', 'travel:dates', 10, 20],
+      ['trip-cruise-mixed-there', 'travel', -1, 9],
+    ] as const
+  ).map(([name, open, from, to]) => ({
+    name,
+    open,
+    wallet: 'trip' as const,
+    wait: 8,
+    args: cruiseArgs('IT', from, to, 'msc-cruises/IT/ES+FR/3'),
+  })),
+  {
+    name: 'trip-cruise-none',
+    open: 'travel',
+    wallet: 'empty',
+    wait: 12,
+    args: cruiseArgs('BS', 10, 17, '-/US/BS+MX'),
+  },
   {
     name: 'trip-dates-filled',
     open: 'travel:dates',
@@ -212,6 +461,13 @@ export const SCREENS: Screen[] = [
     args: tripArgs('JP', 10, 20),
   },
   {
+    name: 'wallet-trip-tile-cruise',
+    open: 'wallet:plans',
+    wallet: 'trip',
+    wait: 8,
+    args: cruiseArgs('BS', 10, 17, 'royal-caribbean/US/BS+MX'),
+  },
+  {
     name: 'wallet-trip-tile-now',
     open: 'wallet:plans',
     wallet: 'trip',
@@ -231,10 +487,15 @@ export const SCREENS: Screen[] = [
   { name: 'cards', open: 'cards' },
   { name: 'store', open: 'store' },
   { name: 'here', open: 'here' },
+  { name: 'here-lock-trip', open: 'here:lock-trip', args: LOCK_SCREEN },
   { name: 'widgets-lock', open: 'widgets:lock' },
   { name: 'widgets-home', open: 'widgets:home' },
+  { name: 'widgets-easy', open: 'widgets:easy', wait: 10 },
   { name: 'widgets-bonus', open: 'widgets:bonus' },
   { name: 'widgets-bonus-home', open: 'widgets:bonus-home' },
+  { name: 'widgets-shopping', open: 'widgets:shopping' },
+  { name: 'widgets-shopping-more', open: 'widgets:shopping-more' },
+  { name: 'widgets-shopping-island', open: 'widgets:shopping-island' },
   { name: 'badges', open: 'debug:badges' },
   { name: 'score', open: 'debug:score' },
   { name: 'score-credits', open: 'debug:score-credits' },
@@ -358,7 +619,7 @@ export function buildInput(file: string): boolean {
 }
 
 // Without Metadata.appintents the system knows none of the bundle's intents:
-// the Card for Here control does nothing and the Lock Screen widget stays a
+// the Card for here control does nothing and the Lock Screen widget stays a
 // placeholder.
 export function missingIntents(app: string): string[] {
   return [app, path.join(app, WIDGETS)]
@@ -403,7 +664,7 @@ export function build(force = false): void {
     const still = missingIntents(APP)
     if (still.length > 0)
       throw new Error(
-        `A clean Debug build still has no App Intents metadata (Metadata.appintents) in ${still.join(' or ')}, so the Card for Here control and the Lock Screen widget won't work (log: ${log})`,
+        `A clean Debug build still has no App Intents metadata (Metadata.appintents) in ${still.join(' or ')}, so the Card for here control and the Lock Screen widget won't work (log: ${log})`,
       )
   }
   writeFileSync(STAMP, `${began.toISOString()}\n`)
@@ -668,11 +929,25 @@ export async function wallet(name: string): Promise<Wallet | null> {
 // the wallet before every launch.
 const dataPaths = new Map<string, string>()
 
-async function putWallet(udid: string, w: Wallet | null): Promise<void> {
+async function putWallet(
+  udid: string,
+  w: Wallet | null,
+  resetKept: boolean,
+): Promise<void> {
   const data = dataPaths.get(udid) ?? (await container(udid, 'data'))
   if (!data) throw new Error('earnrate is not installed on this simulator.')
   dataPaths.set(udid, data)
-  const support = path.join(data, 'Library/Application Support')
+  writeWallet(path.join(data, 'Library/Application Support'), w, resetKept)
+}
+
+export function writeWallet(
+  support: string,
+  w: Wallet | null,
+  resetKept: boolean,
+): void {
+  if (resetKept)
+    for (const kept of ['partner.json', 'easy-mode.json'])
+      rmSync(path.join(support, kept), { force: true })
   const file = path.join(support, 'wallet.json')
   if (w === null) {
     rmSync(file, { force: true })
@@ -694,8 +969,9 @@ export async function open(
   screen: string | null,
   w?: Wallet | null,
   args: string[] = [],
+  resetKept = false,
 ): Promise<Opened> {
-  if (w !== undefined) await putWallet(udid, w)
+  if (w !== undefined) await putWallet(udid, w, resetKept)
   try {
     const out = await simctl(
       [
@@ -1083,6 +1359,7 @@ async function smokePhone(
         s.open,
         wallets.get(s.wallet ?? 'smoke') ?? null,
         s.args ?? [],
+        true,
       )
       let ok = opened.error === null
       let note = opened.error ?? ''
@@ -1396,6 +1673,7 @@ async function main(): Promise<number> {
             known ? known.open : screen,
             known?.wallet ? await wallet(known.wallet) : w,
             known?.args ?? [],
+            true,
           )
           if (opened.error) throw new Error(opened.error)
           await pause(Number(f.get('wait') ?? known?.wait ?? 4))

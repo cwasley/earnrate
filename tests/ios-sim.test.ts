@@ -1,4 +1,11 @@
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { deflateSync } from 'node:zlib'
@@ -11,7 +18,18 @@ import {
   knownScreen,
   missingIntents,
   PHONES,
+  SCREENS,
+  writeWallet,
 } from '../scripts/ios-sim.ts'
+
+test('the simulator uses the Card for here name', () => {
+  const script = readFileSync(
+    new URL('../scripts/ios-sim.ts', import.meta.url),
+    'utf8',
+  )
+  expect(script).toContain('Card for here control')
+  expect(script).not.toContain('Card for Here')
+})
 
 function png(
   width: number,
@@ -124,5 +142,84 @@ test('a build without App Intents metadata in the app or the widget is caught', 
     expect(missingIntents(app)).toEqual(['earnrateWidgets.appex'])
   } finally {
     rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('smoke launches clear the previous partner even with an empty wallet', () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'ios-sim-partner-'))
+  const file = path.join(dir, 'partner.json')
+  try {
+    writeFileSync(file, 'kept')
+    writeWallet(dir, null, false)
+    expect(existsSync(file)).toBe(true)
+    writeWallet(dir, null, true)
+    expect(existsSync(file)).toBe(false)
+    expect(knownScreen('who-pays-keep')?.args).toBeUndefined()
+    for (const name of [
+      'who-pays-replace',
+      'who-pays-partner',
+      'who-pays-plans-partner',
+      'answer-both',
+    ])
+      expect(knownScreen(name)?.args).toContain('-EarnratePartner')
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('each managed launch starts with Easy mode off', () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'ios-sim-easy-'))
+  const file = path.join(dir, 'easy-mode.json')
+  try {
+    writeFileSync(file, 'kept')
+    writeWallet(dir, null, false)
+    expect(existsSync(file)).toBe(true)
+    writeWallet(dir, null, true)
+    expect(existsSync(file)).toBe(false)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('empty-wallet screens open without the welcome over them', () => {
+  const app = readFileSync(
+    new URL('../ios/earnrate/earnrate/AppModel.swift', import.meta.url),
+    'utf8',
+  )
+  const exempt = /if (screen\.[^\n]*) \{\n\s*welcome = false/.exec(app)?.[1]
+  if (!exempt) throw new Error('No welcome exemption in AppModel.swift')
+  const prefixes = [...exempt.matchAll(/hasPrefix\("([^"]+)"\)/g)].map(
+    (m) => m[1] ?? '',
+  )
+  const exact = [...exempt.matchAll(/screen == "([^"]+)"/g)].map(
+    (m) => m[1] ?? '',
+  )
+  const shown = SCREENS.filter((s) => s.wallet === 'empty' && s.open)
+    .map((s) => s.open ?? '')
+    .filter((o) => !exact.includes(o) && !prefixes.some((p) => o.startsWith(p)))
+  expect(shown).toEqual([])
+})
+
+test('every Day one screen the smoke run opens is one the app routes', () => {
+  const app = readFileSync(
+    new URL('../ios/earnrate/earnrate/AppModel.swift', import.meta.url),
+    'utf8',
+  )
+  const dayOne = SCREENS.filter((s) => s.open?.startsWith('day-one'))
+  expect(dayOne.map((s) => s.name)).toEqual([
+    'day-one',
+    'day-one-credit',
+    'day-one-preview',
+    'day-one-offer',
+    'day-one-editor',
+    'day-one-invite',
+  ])
+  for (const s of dayOne) {
+    const [kind] = (s.open ?? '').split(':')
+    expect(app).toContain(`case "${String(kind)}" where parts.count == 2:`)
+    for (const part of (s.open ?? '').split('#').slice(1))
+      expect(
+        app.includes(`contains("${part}")`) || part.startsWith('credit='),
+      ).toBe(true)
   }
 })

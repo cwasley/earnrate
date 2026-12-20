@@ -1,0 +1,250 @@
+{
+  "day": "2026-12-06",
+  "state": "ready",
+  "abroad": false,
+  "everyday": [
+    {
+      "id": "category:grocery.supermarket",
+      "label": "Groceries",
+      "cardId": "amex-blue-cash-preferred",
+      "name": "Amex Blue Cash Preferred",
+      "rate": "6% cash back",
+      "conditions": [
+        "U.S. purchases only.",
+        "Up to $6,000 of spending a calendar year.",
+        "Superstores, convenience stores, warehouse clubs and meal-kit delivery services are not supermarkets."
+      ],
+      "open": null,
+      "reason": null,
+      "tag": null
+    },
+    {
+      "id": "category:dining",
+      "label": "Dining",
+      "cardId": null,
+      "name": null,
+      "rate": null,
+      "conditions": [],
+      "open": "phone",
+      "reason": "Activate Freedom Flex's bonus by Dec 14 to earn 7% here.",
+      "tag": "Activate first"
+    },
+    {
+      "id": "category:gas",
+      "label": "Gas",
+      "cardId": "chase-sapphire-preferred",
+      "name": "Chase Sapphire Preferred",
+      "rate": "3x Chase Ultimate Rewards",
+      "conditions": [],
+      "open": null,
+      "reason": null,
+      "tag": null
+    },
+    {
+      "id": "merchant:amazon",
+      "label": "Amazon",
+      "cardId": null,
+      "name": null,
+      "rate": null,
+      "conditions": [],
+      "open": "phone",
+      "reason": "Requires Amazon Prime.",
+      "tag": null
+    },
+    {
+      "id": "merchant:costco",
+      "label": "Costco",
+      "cardId": "chase-sapphire-preferred",
+      "name": "Chase Sapphire Preferred",
+      "rate": "1x Chase Ultimate Rewards",
+      "conditions": ["Visa only in-store.", "Assumes an in-store purchase."],
+      "open": null,
+      "reason": null,
+      "tag": null
+    },
+    {
+      "id": "category:travel.flights",
+      "label": "Flights & travel",
+      "cardId": null,
+      "name": null,
+      "rate": null,
+      "conditions": [],
+      "open": "phone",
+      "reason": "Only for prepaid flights booked through Chase Travel.",
+      "tag": null
+    },
+    {
+      "id": "category:travel.hotels",
+      "label": "Hotels",
+      "cardId": null,
+      "name": null,
+      "rate": null,
+      "conditions": [],
+      "open": "phone",
+      "reason": "Only for prepaid hotels booked through Chase Travel.",
+      "tag": null
+    },
+    {
+      "id": "merchant:netflix",
+      "label": "Streaming (Netflix)",
+      "cardId": "amex-blue-cash-preferred",
+      "name": "Amex Blue Cash Preferred",
+      "rate": "6% cash back",
+      "conditions": [
+        "Assumes an online purchase.",
+        "U.S. purchases only.",
+        "Only the services on Amex's Select U.S. Streaming list, like Netflix, Hulu, Disney+, Spotify and Audible. Subscriptions bundled with or billed by another company (cable, phone, a car maker) may not count."
+      ],
+      "open": null,
+      "reason": null,
+      "tag": null
+    },
+    {
+      "id": "category:drugstore",
+      "label": "Drugstores",
+      "cardId": "chase-freedom-flex",
+      "name": "Chase Freedom Flex",
+      "rate": "3x Chase Ultimate Rewards",
+      "conditions": [],
+      "open": null,
+      "reason": null,
+      "tag": null
+    },
+    {
+      "id": "category:other",
+      "label": "Everything else",
+      "cardId": "citi-double-cash",
+      "name": "Citi Double Cash",
+      "rate": "2% cash back",
+      "conditions": [],
+      "open": null,
+      "reason": null,
+      "tag": null
+    },
+    {
+      "id": "abroad",
+      "label": "Abroad",
+      "cardId": "sofi-unlimited-2",
+      "name": "SoFi Unlimited 2%",
+      "rate": "2x SoFi Member Rewards",
+      "conditions": [],
+      "open": null,
+      "reason": null,
+      "tag": null
+    }
+  ],
+  "kinds": [
+    {
+      "id": "kind:grocery.supermarket",
+      "label": "Supermarket",
+      "cardId": "amex-blue-cash-preferred",
+      "name": "Amex Blue Cash Preferred",
+      "rate": "6% cash back",
+      "conditions": [
+        "U.S. purchases only.",
+        "Up to $6,000 of spending a calendar year.",
+        "Superstores, convenience stores, warehouse clubs and meal-kit delivery services are not supermarkets."
+      ],
+      "open": null,
+      "reason": null,
+      "tag": null,
+      "poi": ["MKPOICategoryFoodMarket"]
+    },
+    {
+      "id": "kind:dining",
+      "label": "Restaurant",
+      "cardId": null,
+      "name": null,
+      "rate": null,
+      "conditions": [],
+      "open": "phone",
+      "reason": "Activate Freedom Flex's bonus by Dec 14 to earn 7% here.",
+      "tag": "Activate first",
+      "poi": ["MKPOICategoryRestaurant"]
+    },
+    {
+      "id": "kind:dining.fast_food",
+      "label": "Fast food",
+      "cardId": null,
+      "name": null,
+      "rate": null,
+      "conditions": [],
+      "open": "phone",
+      "reason": "Activate Freedom Flex's bonus by Dec 14 to earn 7% here.",
+      "tag": "Activate first"
+    },
+    {
+      "id": "kind:dining.fast_food|Coffee shop",
+      "label": "Coffee shop",
+      "cardId": null,
+      "name": null,
+      "rate": null,
+      "conditions": [],
+      "open": "phone",
+      "reason": "Activate Freedom Flex's bonus by Dec 14 to earn 7% here.",
+      "tag": "Activate first",
+      "poi": ["MKPOICategoryCafe"]
+    },
+    {
+      "id": "kind:dining.bars",
+      "label": "Bar",
+      "cardId": null,
+      "name": null,
+      "rate": null,
+      "conditions": [],
+      "open": "phone",
+      "reason": null,
+      "tag": null,
+      "poi": ["MKPOICategoryNightlife"]
+    },
+    {
+      "id": "kind:gas",
+      "label": "Gas station",
+      "cardId": "chase-sapphire-preferred",
+      "name": "Chase Sapphire Preferred",
+      "rate": "3x Chase Ultimate Rewards",
+      "conditions": [],
+      "open": null,
+      "reason": null,
+      "tag": null,
+      "poi": ["MKPOICategoryGasStation"]
+    },
+    {
+      "id": "kind:drugstore",
+      "label": "Drugstore",
+      "cardId": "chase-freedom-flex",
+      "name": "Chase Freedom Flex",
+      "rate": "3x Chase Ultimate Rewards",
+      "conditions": [],
+      "open": null,
+      "reason": null,
+      "tag": null,
+      "poi": ["MKPOICategoryPharmacy"]
+    }
+  ],
+  "here": {
+    "id": "here",
+    "label": "Whole Foods Market",
+    "cardId": "amex-blue-cash-preferred",
+    "name": "Amex Blue Cash Preferred",
+    "rate": "6% cash back",
+    "conditions": [
+      "U.S. purchases only.",
+      "Up to $6,000 of spending a calendar year.",
+      "Superstores, convenience stores, warehouse clubs and meal-kit delivery services are not supermarkets."
+    ],
+    "open": null,
+    "reason": null,
+    "tag": null,
+    "expires": 1796580240000,
+    "store": "whole-foods"
+  },
+  "bonuses": [],
+  "cards": {
+    "amex-blue-cash-preferred": "#1d3f7a",
+    "chase-sapphire-preferred": "#1f4f9c",
+    "chase-freedom-flex": "#22314f",
+    "citi-double-cash": "#6aa7a8",
+    "sofi-unlimited-2": "#2d2f36"
+  }
+}

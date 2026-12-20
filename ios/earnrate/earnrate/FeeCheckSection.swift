@@ -1,71 +1,31 @@
 import SwiftUI
 
-// "Is the fee worth it?" on a card page, as `src/engine/fee-check.ts` says
-// it: what covers the fee, what it earns over its fee as two bars on
-// one scale, how far ahead or short, then the taps and what's folded away.
-// Every word is the engine's.
-
-// "Covers $95 of its $229 fee", or "Your cards already cover it".
 struct FeeCheckHeadline: View {
     let view: FeeCheckScreen
 
     var body: some View {
-        Text(view.headline)
-            .font(.figure(.title2))
-            .fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .accessibilityAddTraits(.isHeader)
-    }
-}
-
-// The two bars and their legend, then "$136 ahead next to a no-fee 2%
-// card" (or, when the person's cards already cover it, why its fee adds
-// nothing) and what a held card's credits not yet marked would make it,
-// then the point value that would cover the fee.
-struct FeeCheckSummary: View {
-    let view: FeeCheckScreen
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            VStack(alignment: .leading, spacing: 12) {
-                FeeCheckBars(view: view)
-                if !view.legend.isEmpty {
-                    FeeCheckLegend(legend: view.legend)
-                }
+        VStack(alignment: .leading, spacing: 4) {
+            Text(view.zero?.line ?? view.result)
+                .font(.figure(.title2))
+                .foregroundStyle(view.zero == nil ? Self.color(view.kind) : Color.primary)
+                .accessibilityAddTraits(.isHeader)
+            if view.against == nil {
+                Text(view.resultNote)
+                    .font(.subheadline)
+                    .foregroundStyle(Color.inkSecondary)
             }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(view.spoken)
-            VStack(alignment: .leading, spacing: 4) {
-                if let zero = view.zero {
-                    Text(zero.note)
-                        .font(.body)
-                        .foregroundStyle(Color.inkSecondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                } else {
-                    Text("\(Text(view.result).font(.figure(.title3)).foregroundStyle(Self.color(view.kind))) \(Text(view.resultNote).foregroundStyle(Color.inkSecondary))")
-                        .font(.body)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                if let line = view.ifMarkedLine {
-                    Text(line)
-                        .font(.subheadline)
-                        .foregroundStyle(Color.inkSecondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
+            if let note = view.zero?.note {
+                Text(note).font(.subheadline)
             }
-            if let line = view.breakEven {
-                // Not a Label: in a list row a Label moves the row's
-                // separator in to its text.
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Image(systemName: "centsign.circle")
-                        .accessibilityHidden(true)
-                    Text(line)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .font(.subheadline)
-                .foregroundStyle(Color.inkSecondary)
+            if let basis = view.display.basis {
+                Text(basis).font(.subheadline).foregroundStyle(Color.inkSecondary)
+            }
+            ForEach(view.display.warnings, id: \.self) { warning in
+                Text(warning).font(.subheadline)
             }
         }
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     static func color(_ kind: String) -> Color {
@@ -77,6 +37,30 @@ struct FeeCheckSummary: View {
     }
 }
 
+struct FeeCheckSummary: View {
+    let view: FeeCheckScreen
+
+    var body: some View {
+        let parts = view.legend.filter { $0.kind != "potential" }
+        VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 12) {
+                FeeCheckBars(view: view, parts: parts)
+                if parts.count > 1 {
+                    FeeCheckLegend(legend: parts)
+                }
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(view.spoken)
+            if let scenario = view.display.scenario, let spoken = view.ifMarkedLine {
+                Text(scenario)
+                    .font(.subheadline)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityLabel(spoken)
+            }
+        }
+    }
+}
+
 // "Earns" over what covers the fee in four colors from the left, then
 // a held card's credits not marked used as a dashed stretch; under it
 // "Fee" over one plain bar. Both bars share one scale, the longer filling
@@ -84,13 +68,18 @@ struct FeeCheckSummary: View {
 // line is full.
 struct FeeCheckBars: View {
     let view: FeeCheckScreen
+    let parts: [FeeCheckScreen.Legend]
 
     var body: some View {
         let potential = view.potential?.value ?? 0
         let top = max(view.covered + potential, view.fee, 1)
         VStack(alignment: .leading, spacing: 12) {
             VStack(alignment: .leading, spacing: 6) {
-                head(view.earns)
+                if parts.count == 1, let single = parts.first {
+                    head(.init(label: single.label, value: view.earns.value))
+                } else {
+                    head(view.earns)
+                }
                 FeeCheckBar(top: top) { x in
                     HStack(spacing: 0) {
                         ForEach(view.parts, id: \.self) { part in

@@ -54,8 +54,11 @@ test("an earnrate.dev answer link opens on At a store; a widget's answer still o
     go.indexOf('case .link(.sheet):'),
   )
   expect(link).toContain('setWalletPath([.answer(query)])')
-  const here = go.slice(go.indexOf('case .here:'), go.indexOf('case .keep('))
-  expect(here).toContain('storePath = [.here]')
+  expect(go).toContain('case .here, .link(.here):\n            openHere()')
+  const here = go.slice(go.indexOf('private func openHere()'))
+  expect(here.slice(0, here.indexOf('\n    }\n'))).toContain(
+    'storePath = [.here]',
+  )
 })
 
 test('removing a card from its page or its settings returns to My wallet', async () => {
@@ -89,5 +92,15 @@ test('the wallet consumes each widget or reminder scroll once and honors cancell
   expect(wallet).toContain('model.takeWalletScroll(for: route)')
   expect(wallet).toMatch(
     /guard !Task.isCancelled, route == model.routes else \{ return \}[^]*?withAnimation \{ proxy.scrollTo\(target,/,
+  )
+})
+
+test('My wallet cheat sheet opens Your cards while store searches still default to Both', async () => {
+  const wallet = await readFile(path.join(SWIFT, 'WalletTab.swift'), 'utf8')
+  const app = await readFile(path.join(SWIFT, 'EarnrateApp.swift'), 'utf8')
+  expect(wallet).toMatch(/PocketCard\(sheet:.*\.answer\(\$0, personal: true\)/)
+  expect(app).toContain('case answer(String, personal: Bool = false)')
+  expect(app).toContain(
+    'AnswerScreen(query: asked, personal: personal).id(route)',
   )
 })

@@ -41,6 +41,7 @@ struct WalletTab: View {
 
 private struct EmptyWallet: View {
     @Environment(AppModel.self) private var model
+    @State private var easy: EasyWallet?
 
     var body: some View {
         List {
@@ -64,6 +65,14 @@ private struct EmptyWallet: View {
                 .frame(maxWidth: .infinity)
             }
             .listRowBackground(Color.clear)
+            if let easy {
+                Section { EasyWalletRow(text: easy.row) }
+                    .surfaceRows()
+            }
+            if WatchPurchaseTodo.count(in: model) > 0 {
+                Section(model.walletHome.todoTitle) { WatchPurchaseTodo() }
+                    .surfaceRows()
+            }
             if !model.walletHome.plans.tiles.isEmpty {
                 PlanSection(plans: model.walletHome.plans)
             }
@@ -77,6 +86,29 @@ private struct EmptyWallet: View {
             }
         }
         .cardBackdrop(model.home?.welcome.art ?? [])
+        .task(id: "\(model.revision)|\(model.dataVersion)") { easy = try? await model.easyWallet() }
+    }
+}
+
+private struct WatchPurchaseTodo: View {
+    @Environment(AppModel.self) private var model
+
+    static func count(in model: AppModel) -> Int {
+        #if DEBUG
+        if WatchBooking.shown, UserDefaults.standard.bool(forKey: "EarnrateWatchToDo") {
+            return WatchReviewFixtures.queue(now: .now).count
+        }
+        #endif
+        return model.watchPurchaseReviewCount
+    }
+
+    var body: some View {
+        Button {
+            model.go(.watchPurchases)
+        } label: {
+            WatchPurchasesRow(count: Self.count(in: model))
+        }
+        .foregroundStyle(Color.primary)
     }
 }
 
@@ -95,6 +127,9 @@ private struct WalletList: View {
     @State private var allCards = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var worth: WalletWorth?
+    @State private var worthRevision = 0
+    @State private var easy: EasyWallet?
+    @AccessibilityFocusState private var easyFocused: Bool
 
     private var frontCard: WalletHome.Held? {
         home.cards.first { $0.id == front } ?? home.cards.first
@@ -120,8 +155,19 @@ private struct WalletList: View {
                     // The dollars first: the score takes the engine for
                     // seconds. Only a stale score, and only with My wallet
                     // itself on top: see ScoreView.
-                    worth = try? await model.walletWorth()
+                    let at = model.spendingRevision
+                    let result = try? await model.walletWorth()
+                    guard !Task.isCancelled, at == model.spendingRevision else { return }
+                    worth = result
+                    worthRevision = at
                     if asks && model.scoreStale { _ = try? await model.walletScore() }
+                }
+                .task(id: "\(model.revision)|\(model.easy.revision)|\(model.dataVersion)") {
+                    let before = easy?.row.on
+                    guard let next = try? await model.easyWallet(), !Task.isCancelled else { return }
+                    easy = next
+                    // Back from turning it on: VoiceOver lands on the review button.
+                    if next.row.on, before == false { easyFocused = true }
                 }
                 .task(id: model.routes) { [route = model.routes] in
                     guard !Task.isCancelled, let scroll = model.takeWalletScroll(for: route) else { return }
@@ -132,7 +178,7 @@ private struct WalletList: View {
                         guard home.sheet != nil else { return }
                         allSheet = true
                     case .todo:
-                        guard !home.todo.isEmpty else { return }
+                        guard !home.todo.isEmpty || WatchPurchaseTodo.count(in: model) > 0 else { return }
                     }
                     // On a cold launch the rows above grow after the first scroll.
                     for pause in [400, 800] {
@@ -159,7 +205,7 @@ private struct WalletList: View {
             if let item = picking {
                 ForEach(item.cards, id: \.cardId) { card in
                     Button(card.name) {
-                        model.walletPath.append(settings(item, card.cardId))
+                        model.walletPath.append(item.opens == .dayOne ? .dayOne(card.cardId, preview: false) : settings(item, card.cardId))
                     }
                 }
             }
@@ -246,9 +292,17 @@ private struct WalletList: View {
                 .surfaceRows()
             }
 
+            if let easy {
+                Section {
+                    EasyWalletRow(text: easy.row, focus: $easyFocused)
+                        .id(Self.easyId)
+                }
+                .surfaceRows()
+            }
+
             if let worth, !home.cards.isEmpty {
                 Section {
-                    WorthTile(worth: worth, score: currentScore()) { model.walletPath.append($0) }
+                    WorthTile(worth: worth, worthRevision: worthRevision, score: currentScore()) { model.walletPath.append($0) }
                         .id(Self.worthId)
                         .listRowBackground(Color.clear)
                         .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
@@ -256,9 +310,17 @@ private struct WalletList: View {
                 }
             }
 
-            if let sheet = home.sheet {
+            if let sheet = easy?.sheet {
                 Section {
-                    PocketCard(sheet: sheet, all: allSheet, open: { model.walletPath.append(.answer($0)) }, travel: { model.walletPath.append(.travel) }) {
+                    EasySheetCard(sheet: sheet)
+                        .listRowBackground(Color.clear)
+                        .listRowInsets(EdgeInsets(top: 8, leading: 0, bottom: 8, trailing: 0))
+                        .listRowSeparator(.hidden)
+                        .id(Self.sheetId)
+                }
+            } else if let sheet = home.sheet {
+                Section {
+                    PocketCard(sheet: sheet, all: allSheet, open: { model.walletPath.append(.answer($0, personal: true)) }, travel: { model.walletPath.append(.travel) }) {
                         withAnimation(reduceMotion ? nil : .default) { allSheet.toggle() }
                     }
                         .listRowBackground(Color.clear)
@@ -272,8 +334,9 @@ private struct WalletList: View {
                 }
             }
 
-            if !home.todo.isEmpty || !home.notes.isEmpty {
+            if !home.todo.isEmpty || !home.notes.isEmpty || WatchPurchaseTodo.count(in: model) > 0 {
                 Section {
+                    if WatchPurchaseTodo.count(in: model) > 0 { WatchPurchaseTodo() }
                     ForEach(allTodo ? home.todo : Array(home.todo.prefix(home.todoShown))) { item in
                         TodoRow(item: item, open: open)
                             .id(item.id)
@@ -330,6 +393,7 @@ private struct WalletList: View {
     private static let sheetId = "sheet"
     private static let todoId = "todo"
     private static let worthId = "worth"
+    private static let easyId = "easy"
     private static let newsOfferId = "news-offer"
 
     private func currentScore() -> WalletScore? {
@@ -345,6 +409,12 @@ private struct WalletList: View {
         case "sheet":
             try? await Task.sleep(for: .milliseconds(400))
             proxy.scrollTo(Self.sheetId, anchor: .top)
+        case "nudge-intro":
+            explainingNudges = true
+        case "wallet":
+            // `easy:wallet`: once the rules are on, the row and the sheet.
+            try? await Task.sleep(for: .seconds(3))
+            proxy.scrollTo(Self.easyId, anchor: .top)
         case "sheet-all":
             try? await Task.sleep(for: .milliseconds(400))
             allSheet = true
@@ -388,6 +458,8 @@ private struct WalletList: View {
     private func open(_ item: WalletHome.Todo) {
         if item.cards.count > 1 {
             picking = item
+        } else if item.opens == .dayOne {
+            model.walletPath.append(.dayOne(item.cardId, preview: false))
         } else if let url = item.url.flatMap(URL.init(string:)) {
             openURL(url)
         } else if item.opens == .keep {
@@ -423,13 +495,29 @@ private struct WalletList: View {
 }
 
 private struct PlanSection: View {
+    @Environment(AppModel.self) private var model
     let plans: WalletHome.Plans
 
     var body: some View {
         Section {
             ForEach(plans.tiles) { tile in
-                RowLink(value: Self.route(tile)) {
-                    PlanRow(tile: tile)
+                Group {
+                    if tile.id == "who-pays" {
+                        // A sheet, as a Who pays? link opens, not a page.
+                        Button { model.openWhoPays() } label: {
+                            HStack(spacing: 8) {
+                                PlanRow(tile: tile)
+                                Spacer(minLength: 0)
+                                RowChevron()
+                            }
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                    } else {
+                        RowLink(value: Self.route(tile)) {
+                            PlanRow(tile: tile)
+                        }
+                    }
                 }
                 .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
             }
@@ -458,6 +546,7 @@ private struct PlanRow: View {
 
     private var symbol: String {
         switch tile.id {
+        case "who-pays": "person.2"
         case "phone": "iphone"
         case "rental": "car"
         case "bills": "calendar"
@@ -513,13 +602,17 @@ private struct PlanRow: View {
 // never the score); a tap opens the score.
 private struct WorthTile: View {
     let worth: WalletWorth
+    let worthRevision: Int
     let score: WalletScore?
     let open: (Route) -> Void
     @State private var assumes = false
+    @State private var basisRevision: Int?
+    @State private var basisLines: [String] = []
+    private var spending: [String] {
+        worthRevision == model.spendingRevision && basisRevision == worthRevision ? basisLines : []
+    }
     @Environment(\.dynamicTypeSize) private var size
-    #if DEBUG
     @Environment(AppModel.self) private var model
-    #endif
 
     private var route: Route? {
         score?.rank == nil ? nil : .score
@@ -545,7 +638,7 @@ private struct WorthTile: View {
                     }
                     .buttonStyle(.borderless)
                     .accessibilityLabel(worth.title)
-                    .infoPopover(isPresented: $assumes, title: worth.title, lines: worth.assumes)
+                    .infoPopover(isPresented: $assumes, title: worth.title, lines: worth.assumes + spending)
                 }
                 Text(worth.label)
                     .font(.caption)
@@ -573,6 +666,13 @@ private struct WorthTile: View {
         .accessibilityAddTraits(route == nil ? [] : .isButton)
         .accessibilityAction { if let route { open(route) } }
         .accessibilityAction(named: worth.title) { assumes = true }
+        .task(id: "\(model.spendingRevision)|\(model.spendingEvidenceRevision)") {
+            let at = model.spendingRevision
+            let lines = await model.savedSpendingBasis()?.lines ?? []
+            guard !Task.isCancelled, at == model.spendingRevision else { return }
+            basisLines = lines
+            basisRevision = at
+        }
         #if DEBUG
         .task {
             guard model.screenshotDetail == "worth" else { return }

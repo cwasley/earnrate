@@ -15,6 +15,7 @@ struct WalletSettingsSheet: View {
     @State private var explainingNudges = false
     @State private var path: [Page] = []
     @State private var detent = PresentationDetent.medium
+    @State private var watchWaiting = 0
     private static let icloudAnchor = "icloud"
 
     // Counted in `model.savingCredits` from the tap, so the score under the
@@ -85,6 +86,15 @@ struct WalletSettingsSheet: View {
                         }
                         .surfaceRows()
                     }
+                    if WatchBooking.shown {
+                        Section {
+                            NavigationLink(value: Page.watchPurchases) {
+                                WatchPurchasesRow(count: watchWaiting)
+                            }
+                            .navigationLinkIndicatorVisibility(.hidden)
+                        }
+                        .surfaceRows()
+                    }
                     Section {
                         MembershipControls(toggles: settings.toggles, menus: settings.menus, refusal: $refusal)
                         if !settings.otherToggles.isEmpty || !settings.otherMenus.isEmpty {
@@ -146,21 +156,32 @@ struct WalletSettingsSheet: View {
                         RowLinkTo(title: outside.row) { OutsideAppView(text: outside) }
                     }
                     RowLinkTo(title: "About earnrate") { AboutView() }
+                } footer: {
+                    #if EARNRATE_PREVIEW
+                    Text(verbatim: PreviewFeatures.label).foregroundStyle(Color.inkSecondary)
+                    #endif
                 }
                 .surfaceRows()
             }
             #if DEBUG
             // `-EarnrateOpen settings:icloud` opens at full height, scrolled
-            // to the iCloud switch.
+            // to the iCloud switch; `settings:lock` and `settings:lock-trip`
+            // to Store alerts (TripPanel.screenshot).
             .task {
-                guard model.screenshotDetail == "icloud" else { return }
+                guard let detail = model.screenshotDetail, detail == "icloud" || detail.hasPrefix("lock") else { return }
                 detent = .large
                 while settings == nil {
                     try? await Task.sleep(for: .milliseconds(300))
                     if Task.isCancelled { return }
                 }
                 try? await Task.sleep(for: .seconds(1))
-                withAnimation { proxy.scrollTo(Self.icloudAnchor, anchor: .center) }
+                withAnimation {
+                    if detail == "icloud" {
+                        proxy.scrollTo(Self.icloudAnchor, anchor: .center)
+                    } else {
+                        proxy.scrollTo(StoreNudgesSection.anchor, anchor: .top)
+                    }
+                }
             }
             #endif
             }
@@ -176,6 +197,16 @@ struct WalletSettingsSheet: View {
                         if Task.isCancelled { return }
                     }
                     path = [.applePay]
+                }
+                // `settings:watch-purchases` (`-end`) opens Watch purchases
+                // from fixtures, with `-EarnrateWatchBooking YES`.
+                if detail.hasPrefix("watch-purchases"), WatchBooking.shown {
+                    detent = .large
+                    while settings == nil {
+                        try? await Task.sleep(for: .milliseconds(300))
+                        if Task.isCancelled { return }
+                    }
+                    path = [.watchPurchases]
                 }
                 // `settings:news` and `settings:notify-off` open at full
                 // height, `settings:news-on` and `settings:news-off` then turn
@@ -212,16 +243,42 @@ struct WalletSettingsSheet: View {
                 }
                 await StoreNudges.shared.refreshAccess()
             }
+            .onChange(of: WatchBooking.shown) { _, shown in
+                if !shown { path.removeAll { $0 == .watchPurchases } }
+            }
+            // Again on the way back from Watch purchases: its review and the
+            // nudges' I used it waiting there.
+            .task(id: path) {
+                guard WatchBooking.shown, path.isEmpty, let waiting = try? await model.watchReview() else { return }
+                StoreNudges.shared.reloadDeliveries()
+                watchWaiting = waiting.count + NudgeDeliveries.waiting(StoreNudges.shared.deliveries).count
+            }
+            // Watch purchases, when a nudge's I used it waits there.
+            .task {
+                guard model.openWatchPurchases else { return }
+                model.openWatchPurchases = false
+                guard WatchBooking.shown else { return }
+                detent = .large
+                while settings == nil && failure == nil {
+                    try? await Task.sleep(for: .milliseconds(300))
+                    if Task.isCancelled { return }
+                }
+                if WatchBooking.shown { path = [.watchPurchases] }
+            }
             // Back from the Settings app with the sheet still open.
             .onChange(of: scenePhase) { _, phase in
                 guard phase == .active else { return }
-                Task { await model.checkNotifications() }
+                Task {
+                    await model.checkNotifications()
+                    await StoreNudges.shared.refreshAccess()
+                }
             }
             .navigationDestination(for: Page.self) { page in
                 switch page {
                 case .spending: MySpendingView()
                 case .applePay:
                     if let applePay = model.home?.applePay { ApplePaySetupView(text: applePay) }
+                case .watchPurchases: WatchPurchasesView()
                 }
             }
             #if DEBUG
@@ -271,6 +328,7 @@ private struct NotifyLabel: View {
 private enum Page: Hashable {
     case spending
     case applePay // only from `-EarnrateOpen settings:apple-pay`; the row is a link
+    case watchPurchases
 }
 
 // "My spending" with "Typical" or "$2,340/mo" beside it, under it at the

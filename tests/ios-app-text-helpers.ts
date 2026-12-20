@@ -13,8 +13,13 @@ import {
   cardIndex,
   cardPage,
   cards,
+  easyModeScreen,
+  easyWallet,
+  easyWidget,
   cardSettings,
   compareCards,
+  dayOneOffer,
+  dayOneScreen,
   comparePicker,
   logPurchase,
   nearby,
@@ -35,21 +40,32 @@ import {
   restoreOffer,
   walletCopy,
   mySpending,
+  applyLogged,
+  preview,
+  spendingBasis,
   walletWorth,
   walletScore,
   editCard,
   whatChanged,
   widgets,
+  watch,
+  lockPick,
+  nudgeTargets,
+  shoppingTable,
+  whoPaysForPurchase,
 } from '../ios/engine/entry.ts'
+import { whoPaysQuick } from '../ios/engine/who-pays.ts'
 import {
   loadApplePoi,
   loadCatalog,
   loadPlaceWords,
   loadWallet,
 } from '../src/data/load.ts'
+import { EVERYDAY_PURCHASES } from '../src/engine/cheat-sheet.ts'
 import { LIFE_EVENTS } from '../src/engine/life-events.ts'
 import { addDays } from '../src/engine/periods.ts'
 import type { Catalog } from '../src/schema/catalog.ts'
+import { WalletSchema } from '../src/schema/wallet.ts'
 import { EXAMPLE_WALLET } from './helpers.ts'
 import {
   scan,
@@ -85,7 +101,7 @@ collect(catalog)
 // Fields the app acts on and never shows; and fields that hold either an
 // id to act on or a line of text, checked only when they're text.
 const KEY_FIELD =
-  /^(id|ids|code|key|storeKey|kind|choice|cards|renewals|activations|picked|slug|route|field|rule)$|Id$|Ids$/
+  /^(id|ids|code|key|storeKey|kind|choice|cards|renewals|activations|picked|slug|route|field|rule|channel)$|Id$|Ids$/
 const ID_OR_TEXT = /^(credit|card|best|a|b|category|merchant|event)$/
 
 // Text the app fills in itself (Abroad.swift), and lines waiting on a fix
@@ -232,6 +248,53 @@ function creditsUsed(
 // Each screen the app draws from the wallet, with what it shows per card.
 const OWN_SPENDING = { Groceries: 0, Dining: 400 }
 
+export const novemberHistory = {
+  today: '2026-12-14',
+  copyOn: true,
+  totals: {
+    version: 2,
+    generation: 0,
+    coverageStart: '2026-10-12',
+    migrationComplete: true,
+    clearedAtMs: null,
+    retentionMonth: '2026-12',
+    daily: [
+      {
+        day: '2026-11-15',
+        cardId: 'amex-gold',
+        count: 38,
+        earnedCents: 0,
+        unavailable: 38,
+      },
+    ],
+    monthly: [
+      ['grocery.supermarket', 20, 65000],
+      ['dining', 13, 32500],
+      ['gas', 5, 12500],
+    ].map(([kind, count, spentCents]) => ({
+      month: '2026-11',
+      cardId: 'amex-gold',
+      kind,
+      count,
+      spentCents,
+      earnedCents: 0,
+      bestCents: 0,
+      unavailable: count,
+      skipped: { unknown: count },
+      credits: {},
+      subscriptions: [],
+    })),
+  },
+}
+
+// Easy mode with no saved cards answers a batch of the card data at a time.
+function easyAll(request: Parameters<typeof easyModeScreen>[0]) {
+  let result = easyModeScreen(request)
+  while (result.kind === 'partial')
+    result = easyModeScreen({ ...request, prior: result.prior })
+  return result
+}
+
 export function screens(wallet: Wallets[string]): [string, unknown][] {
   const today = TODAY
   const TRIP = {
@@ -240,7 +303,20 @@ export function screens(wallet: Wallets[string]): [string, unknown][] {
     to: addDays(today, 8),
     remind: true,
   }
+  const CRUISE = {
+    ...TRIP,
+    country: 'BS',
+    cruise: { line: 'royal-caribbean', from: 'US', ports: ['BS', 'MX'] },
+  }
   const held = wallet?.cards.map((c) => c.id) ?? []
+  const request = { ...novemberHistory, wallet, spending: { Groceries: 0 } }
+  const review = preview(request)
+  const applied = applyLogged({
+    ...request,
+    revision: review.revision,
+    selected: review.all.map((r) => r.key),
+    policy: 'replace',
+  })
   const shown: [string, unknown][] = [
     ['wallet', walletHome({ wallet, today })],
     ['worth', walletWorth({ wallet, today })],
@@ -292,6 +368,24 @@ export function screens(wallet: Wallets[string]): [string, unknown][] {
       }),
     ],
     ['my spending', mySpending({})],
+    [
+      'logged spending review',
+      [
+        review.privacy,
+        preview({ ...request, copyOn: false }).privacy,
+        review.copy,
+        review.all,
+        applied.choices.map((c) => c.label),
+      ],
+    ],
+    [
+      'logged spending details',
+      spendingBasis({
+        ...request,
+        spending: applied.overrides,
+        evidence: applied.evidence,
+      }),
+    ],
     ['my spending, changed', mySpending({ spending: OWN_SPENDING })],
     [
       'worth, own spending',
@@ -320,6 +414,20 @@ export function screens(wallet: Wallets[string]): [string, unknown][] {
       'travel, a U.S. trip',
       travel({ wallet, today, trip: { ...TRIP, country: 'US' } }),
     ],
+    ['travel, a cruise', travel({ wallet, today, trip: CRUISE })],
+    [
+      'travel, an Alaska cruise under way',
+      travel({
+        wallet,
+        today,
+        trip: {
+          ...CRUISE,
+          from: today,
+          cruise: { line: null, from: 'US', ports: ['US', 'CA', 'PR'] },
+        },
+      }),
+    ],
+    ['reminders, a cruise', reminders({ wallet, today, trip: CRUISE })],
     ['wallet, a trip', walletHome({ wallet, today, trip: TRIP })],
     ['reminders, a trip', reminders({ wallet, today, trip: TRIP })],
     [
@@ -333,7 +441,52 @@ export function screens(wallet: Wallets[string]): [string, unknown][] {
     ['bonus rules', bonusRulesScreen({ wallet, today })],
     ['widgets', widgets({ wallet, today })],
     ['bonus widget', bonusWidget({ wallet, today })],
+    [
+      'watch',
+      watch({
+        wallet,
+        today,
+        now: Date.parse(`${today}T18:00:00Z`),
+        store: {
+          query: 'Lululemon',
+          seen: Date.parse(`${today}T18:00:00Z`),
+        },
+      }),
+    ],
+    ['watch abroad', watch({ wallet, today, abroad: true })],
+    ...['Whole Foods Market', 'Dunkin', 'Lululemon', 'Shell'].map(
+      (query): [string, unknown] => [
+        `lock pick, ${query}`,
+        lockPick({ query, wallet, today }),
+      ],
+    ),
+    [
+      'shopping table',
+      shoppingTable({
+        wallet,
+        today,
+        targets: nudgeTargets({ wallet, today }),
+        places: ['Whole Foods Market', 'Dunkin', 'Lululemon', 'Lyft'].map(
+          (query, i) => ({ id: `place-${String(i)}`, query }),
+        ),
+      }),
+    ],
     ['reminders', reminders({ wallet, today })],
+    [
+      'reminders, picker adds',
+      reminders({
+        wallet,
+        today,
+        adds: held.map((cardId) => ({ cardId, added: addDays(today, -1) })),
+      }),
+    ],
+    ...held.flatMap((id): [string, unknown][] => [
+      [`day one ${id}`, dayOneScreen({ wallet, id, today })],
+      [
+        `day one offer ${id}`,
+        dayOneOffer({ wallet, id, today, opened: today }),
+      ],
+    ]),
     [
       'wallet pass',
       { ...walletPass({ wallet, today }), url: null, fields: null },
@@ -386,6 +539,51 @@ export function screens(wallet: Wallets[string]): [string, unknown][] {
     'abroad answer',
     answer({ query: 'Restaurants', wallet, abroad: true, today }),
   ])
+  for (const [where, spending] of [
+    ['easy mode', undefined],
+    ['easy mode, own spending', OWN_SPENDING],
+  ] as const) {
+    const easy = easyAll({ wallet, today, spending })
+    shown.push([where, easy])
+    shown.push([`${where}, wallet row`, easyWallet({ wallet })])
+    if (easy.kind === 'held') {
+      shown.push([
+        `${where}, wallet with rules on`,
+        easyWallet({ wallet, accepted: easy.mapping }),
+      ])
+      shown.push([
+        `${where}, widget`,
+        easyWidget({
+          accepted: easy.mapping,
+          labels: EVERYDAY_PURCHASES.map((p) => p.label),
+          until: today,
+        }),
+      ])
+      shown.push([
+        `${where}, saved rules`,
+        easyModeScreen({ wallet, today, spending, accepted: easy.mapping }),
+      ])
+      shown.push([
+        `${where}, saved rules gone`,
+        easyModeScreen({
+          wallet,
+          today,
+          spending,
+          accepted: { defaultId: 'a-card-no-longer-offered' },
+        }),
+      ])
+    }
+  }
+  shown.push(['Who pays quick purchases', whoPaysQuick()])
+  for (const query of ['Dining 80', 'Groceries 80', 'Costco', 'Hotels 200']) {
+    const { view, every } = whoPaysForPurchase({
+      query,
+      today,
+      wallet: wallet === undefined ? null : WalletSchema.parse(wallet),
+      otherCards: ['wells-fargo-active-cash'],
+    })
+    shown.push([`Who pays ${query}`, { view, every }])
+  }
   for (const cat of catalog.categories)
     shown.push([`answer ${cat.id}`, answer({ query: cat.name, wallet, today })])
   for (const id of held) {

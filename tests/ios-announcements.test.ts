@@ -249,7 +249,7 @@ describe('keeping the news', () => {
       'private static func downloadNewer(',
     )
     expect(download).toContain(
-      'let sent = defaults.bool(forKey: CardData.newsSavedKey) ? defaults.string(forKey: CardData.etagKey) : nil',
+      'let hasMetadata = defaults.bool(forKey: CardData.newsSavedKey) && defaults.stringArray(forKey: CardData.featureOffKey) != nil',
     )
     expect(download).toContain('fetcher.latest(etag: sent)')
     expect(download.match(/fetcher\.latest\(/g)).toHaveLength(1)

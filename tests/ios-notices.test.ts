@@ -70,14 +70,41 @@ describe('a notification the daily limit drops leaves no trace', () => {
   test('the app saves a store nudge log only once the limit lets it post', async () => {
     const source = await swift('StoreNudges.swift')
     const decide = source.slice(source.indexOf('private func decide('))
-    const ask = decide.indexOf('await Notices.ask(.nudge) == .now')
+    const ask = decide.indexOf(
+      'await Notices.ask(.nudge, still: still, submit: {',
+    )
     expect(ask).toBeGreaterThan(0)
-    const after = decide.slice(ask)
-    expect(after.indexOf('keepLog()')).toBeLessThan(
-      after.indexOf('await post('),
+    const submit = decide.slice(ask, decide.indexOf('\n        })', ask))
+    expect(submit).toMatch(
+      /guard await self\.post\([^)]*\) else \{ return false \}\s*keepLog\(\)\s*return true/,
     )
     expect(decide.slice(0, ask).match(/keepLog\(\)/g)).toHaveLength(1)
     expect(decide.slice(0, ask)).toMatch(/else \{\s*keepLog\(\)\s*return/)
+    expect(decide.slice(0, ask)).not.toMatch(/await post\(/)
+  })
+
+  test('a store nudge canceled while the limit decides is never counted or posted', async () => {
+    const notices = await swift('Notices.swift')
+    const ask = notices.slice(
+      notices.indexOf('static func ask('),
+      notices.indexOf('static func book('),
+    )
+    expect(ask).toMatch(/if let still, !still\(\) \{ return \.drop \}/)
+    expect(ask).toMatch(
+      /let send = await settle\(decision\(data\), still: still, submit: submit\)\s*settled = send\s*return send != \.drop/,
+    )
+    expect(ask).toMatch(/call\("notice", fields, engine: engine, use: use\)/)
+    const settle = notices.slice(
+      notices.indexOf('static func settle('),
+      notices.indexOf('static func book('),
+    )
+    expect(settle).toMatch(
+      /if let still, !still\(\) \{ return \.drop \}\s*guard send == \.now, let submit else \{ return send \}\s*return await submit\(\) \? \.now : \.drop/,
+    )
+    const call = notices.slice(notices.indexOf('private static func call('))
+    expect(call.indexOf('!(await use(data))')).toBeLessThan(
+      call.indexOf('defaults.set('),
+    )
   })
 
   test('the app marks a store noted only once its better-card note posts', async () => {
@@ -265,7 +292,7 @@ describe('the Notify me switches', () => {
       /\.task\(id: "\\\(model\.revision\)\|\\\(attempt\)"\) \{\s*await model\.checkNotifications\(\)\s*do \{\s*settings = try await model\.walletSettings\(\)/,
     )
     expect(sheet).toMatch(
-      /\.onChange\(of: scenePhase\) \{ _, phase in\s*guard phase == \.active else \{ return \}\s*Task \{ await model\.checkNotifications\(\) \}/,
+      /\.onChange\(of: scenePhase\) \{ _, phase in\s*guard phase == \.active else \{ return \}\s*Task \{\s*await model\.checkNotifications\(\)\s*await StoreNudges\.shared\.refreshAccess\(\)\s*\}/,
     )
   })
 })

@@ -32,26 +32,58 @@ enum Notices {
 
     // Whether to post now, at a later day's morning, or not at all. `id` is
     // the notification's identifier, so a waiting one posted again replaces
-    // it. With no engine to ask, it goes now.
-    static func ask(_ kind: Kind, id: String? = nil, engine: Engine? = nil) async -> Send {
+    // it. With no engine to ask, it goes now. `still` is checked in line,
+    // as the log is about to be saved: false drops it, uncounted. `submit`
+    // posts one that goes now right after that check, in line too: the log
+    // is saved only when it returns true.
+    static func ask(_ kind: Kind, id: String? = nil, engine: Engine? = nil, still: (@MainActor () -> Bool)? = nil, submit: (@MainActor () async -> Bool)? = nil) async -> Send {
         await serially {
+            if let still, !still() { return .drop }
             var fields: [String: Any] = ["today": Day.text(.now), "kind": kind.rawValue]
             if let id { fields["id"] = id }
-            guard let data = await call("notice", fields, engine: engine),
-                  let result = try? JSONDecoder().decode(Decision.self, from: data)
-            else { return .now }
-            switch result.send {
-            case "drop":
-                return .drop
-            case "wait":
-                guard let on = result.on, let day = Day.date(on) else { return .drop }
-                var when = Calendar.current.dateComponents([.year, .month, .day], from: day)
-                when.hour = waitHour
-                return .wait(when)
-            default:
-                return .now
+            var settled: Send?
+            var use: (@MainActor (Data) async -> Bool)?
+            if still != nil || submit != nil {
+                use = { data in
+                    let send = await settle(decision(data), still: still, submit: submit)
+                    settled = send
+                    return send != .drop
+                }
             }
+            let data = await call("notice", fields, engine: engine, use: use)
+            if let settled { return settled }
+            return await settle(decision(data), still: still, submit: submit)
         }
+    }
+
+    private static func decision(_ data: Data?) -> Send {
+        guard let data, let result = try? JSONDecoder().decode(Decision.self, from: data)
+        else { return .now }
+        switch result.send {
+        case "drop":
+            return .drop
+        case "wait":
+            guard let on = result.on, let day = Day.date(on) else { return .drop }
+            var when = Calendar.current.dateComponents([.year, .month, .day], from: day)
+            when.hour = waitHour
+            return .wait(when)
+        default:
+            return .now
+        }
+    }
+
+    // The last look and the post, with no wait between them.
+    static func settle(_ send: Send, still: (@MainActor () -> Bool)?, submit: (@MainActor () async -> Bool)?) async -> Send {
+        if let still, !still() { return .drop }
+        guard send == .now, let submit else { return send }
+        return await submit() ? .now : .drop
+    }
+
+    // The log as saved, read in line with every decision: reminders leave
+    // a setup morning out of a day it would push past the limit.
+    static func savedLog() async -> Any? {
+        let saved = await serially { UserDefaults.standard.string(forKey: key) }
+        return saved.flatMap { try? JSONSerialization.jsonObject(with: Data($0.utf8)) }
     }
 
     // The reminder mornings now set, each holding its place on its day.
@@ -88,6 +120,37 @@ enum Notices {
             trigger = UNCalendarNotificationTrigger(dateMatching: when, repeats: false)
         }
         try? await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: id, content: content, trigger: trigger))
+    }
+
+    nonisolated static let watchPurchasesID = "watch-purchases"
+
+    static func watchPurchasesBody(_ count: Int) -> String {
+        count == 1 ? "A purchase from your Watch needs a look." : "\(count) purchases from your Watch need a look."
+    }
+
+    static func watchPurchases(count: @escaping @MainActor () -> Int, engine: Engine) async {
+        let center = UNUserNotificationCenter.current()
+        let status = await center.notificationSettings().authorizationStatus
+        guard status == .authorized || status == .provisional else { return }
+        _ = await ask(.question, id: watchPurchasesID, engine: engine, submit: {
+            let waiting = count()
+            guard waiting > 0 else { return false }
+            let content = UNMutableNotificationContent()
+            content.title = "earnrate"
+            content.body = watchPurchasesBody(waiting)
+            center.removeDeliveredNotifications(withIdentifiers: [watchPurchasesID])
+            let request = UNNotificationRequest(identifier: watchPurchasesID, content: content, trigger: nil)
+            do {
+                try await center.add(request)
+                return true
+            } catch {
+                return false
+            }
+        })
+    }
+
+    static func clearWatchPurchases() {
+        UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: [watchPurchasesID])
     }
 
     private struct Decision: Decodable {

@@ -223,7 +223,7 @@ struct CardSettingsView: View {
             }
 
             if let bonus = s.bonus {
-                BonusSection(bonus: bonus, hasIntro: s.intro != nil, save: save)
+                BonusSection(id: id, bonus: bonus, hasIntro: s.intro != nil, save: save)
                     .id(SettingsFocus.bonus)
                     .surfaceRows()
                     .gapOnPixel(headed: true)
@@ -786,10 +786,13 @@ private struct DaySheet: View {
 // one saved already, or the one the calendar asks for when it's turned on.
 // Canceled, the switch stays off.
 private struct BonusSection: View {
+    let id: String
     let bonus: CardSettings.Bonus
     let hasIntro: Bool
     let save: ([String: Any]) -> Void
+    @Environment(AppModel.self) private var model
     @State private var asking = false
+    @State private var editing: DayOneOffer.Editor?
 
     var body: some View {
         Section {
@@ -821,6 +824,23 @@ private struct BonusSection: View {
                     Text(pace.text)
                         .font(.subheadline)
                         .foregroundStyle(pace.behind ? AnyShapeStyle(Color.caution) : AnyShapeStyle(Color.inkSecondary))
+                }
+            }
+            if let edit = bonus.edit {
+                Button {
+                    Task { editing = try? await model.dayOneOffer(id, preview: false).editor }
+                } label: {
+                    HStack(spacing: 8) {
+                        Text(edit)
+                        Spacer(minLength: 0)
+                        RowChevron()
+                    }
+                }
+                .foregroundStyle(Color.primary)
+                .closedFromOutside($editing)
+                .sheet(item: Binding(get: { editing.map(EditorItem.init) }, set: { if $0 == nil { editing = nil } })) { item in
+                    DayOneOfferView(id: id, start: item.editor) { editing = nil }
+                        .tint(Color("AccentColor"))
                 }
             }
         } header: {

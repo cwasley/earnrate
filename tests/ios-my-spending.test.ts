@@ -1,3 +1,4 @@
+import { novemberHistory } from './ios-app-text-helpers.ts'
 import { beforeAll, describe, expect, test } from 'vitest'
 import { loadCatalog } from '../src/data/load.ts'
 import { TYPICAL_MONTHLY_SPEND } from '../src/engine/simulate.ts'
@@ -7,6 +8,9 @@ import {
   compareCards,
   feeCheckView,
   mySpending,
+  preview,
+  applyLogged,
+  spendingBasis,
   nextCard,
   useCatalog,
   walletHome,
@@ -210,4 +214,192 @@ describe('My spending', () => {
       `$${(TYPICAL_TOTAL + 2500).toLocaleString('en-US')}/mo`,
     )
   })
+})
+
+const logged = { ...novemberHistory, wallet }
+
+test('reviews 38 November purchases and applies just the selected editor rows', () => {
+  const review = preview(logged)
+  expect(review).toMatchObject({
+    before: 1990,
+    after: 2190,
+    bulk: true,
+    heading: '3 suggestions',
+    withAll: '$2,190/mo with all 3',
+    showAll: null,
+  })
+  expect(review.copy.useAll).toBe("Use what I've logged")
+  expect(review.first.map((r) => r.amount)).toEqual([650, 325, 125])
+  const request = {
+    ...logged,
+    selected: ['Groceries'],
+    revision: review.revision,
+  }
+  const applied = applyLogged(request)
+  expect(applied.overrides).toEqual({ Groceries: 650 })
+  expect(applied.evidence.Groceries?.months[0]?.count).toBe(20)
+  expect(
+    spendingBasis({
+      ...logged,
+      spending: applied.overrides,
+      evidence: applied.evidence,
+      keys: ['Groceries'],
+    }).lines.join(' '),
+  ).toContain('Nov 2026')
+  expect(applyLogged({ ...request, spending: { Groceries: 0 } }).status).toBe(
+    'review',
+  )
+  const edited = { ...logged, spending: { Groceries: 0 } }
+  const conflict = {
+    ...edited,
+    selected: ['Groceries'],
+    revision: preview(edited).revision,
+  }
+  expect(applyLogged(conflict)).toMatchObject({
+    status: 'conflict',
+    changes: ['Supermarkets: $0 to $650'],
+  })
+  expect(applyLogged(conflict).choices.map((c) => c.text)).toEqual([
+    'Replace · $2,140/mo',
+    'Cancel · $1,490/mo',
+  ])
+  expect(applyLogged({ ...conflict, policy: 'replace' }).overrides).toEqual({
+    Groceries: 650,
+  })
+  expect(preview({ ...logged, wallet: { cards: [] } }).all).toEqual([])
+})
+
+test('expanded bulk review preserves edits and explains only effective rows', () => {
+  const gas = logged.totals.monthly.find((r) => r.kind === 'gas')
+  const day = logged.totals.daily[0]
+  if (!gas || !day) throw Error('Missing November fixture')
+  const totals = {
+    ...logged.totals,
+    coverageStart: '2026-09-01',
+    monthly: [
+      ...logged.totals.monthly,
+      { ...gas, kind: 'streaming', month: '2026-10', spentCents: 8100 },
+    ],
+    daily: [
+      ...logged.totals.daily,
+      {
+        ...day,
+        day: '2026-10-14',
+        count: 5,
+        unavailable: 5,
+      },
+    ],
+  }
+  const request = { ...logged, totals, spending: { Groceries: 0, Dining: 325 } }
+  const fresh = preview({ ...logged, totals })
+  const all = {
+    ...logged,
+    totals,
+    selected: fresh.all.map((r) => r.key),
+    revision: fresh.revision,
+  }
+  expect(fresh.first).toHaveLength(3)
+  expect(fresh.showAll).toBe(`Show all ${String(fresh.all.length)}`)
+  expect(applyLogged(all).status).toBe('review')
+  const result = applyLogged({ ...all, expanded: true })
+  const basis = spendingBasis({
+    ...all,
+    spending: result.overrides,
+    evidence: result.evidence,
+  })
+  expect(basis.lines.join(' ')).toMatch(/Oct 2026/)
+  expect(basis.lines.join(' ')).toMatch(/Rounded from/)
+  const review = preview(request)
+  const selected = {
+    ...request,
+    revision: review.revision,
+    selected: review.all.map((r) => r.key),
+    expanded: true,
+  }
+  expect(applyLogged(selected).choices.map((c) => c.policy)).toEqual([
+    'keep',
+    'replace',
+    'cancel',
+  ])
+  const kept = applyLogged({ ...selected, policy: 'keep' })
+  expect(kept.overrides).toMatchObject({ Groceries: 0, Dining: 325, Gas: 125 })
+  expect(kept.evidence.Groceries).toBeUndefined()
+  const missing = spendingBasis({
+    ...logged,
+    totals: null,
+    spending: kept.overrides,
+    evidence: kept.evidence,
+    keys: ['Groceries', 'Gas'],
+  })
+  expect(missing.lines).toHaveLength(2)
+  expect(missing.lines.join(' ')).toMatch(/Excluded/)
+  expect(missing.lines.join(' ')).toMatch(/edited/)
+  expect(spendingBasis({ ...logged, spending: allZero }).lines).toEqual([
+    `All ${String(TYPICAL_MONTHLY_SPEND.length)} amounts are typical.`,
+  ])
+  expect(
+    spendingBasis({ ...logged, spending: { Groceries: 0 } }).lines,
+  ).toEqual([
+    'Supermarkets · $0 a month. Excluded from this estimate.',
+    `The other ${String(TYPICAL_MONTHLY_SPEND.length - 1)} amounts are typical.`,
+  ])
+  expect(preview({ ...logged, totals: null, copyOn: false })).toMatchObject({
+    bulk: false,
+    withAll: null,
+    all: [],
+    privacy: 'Your log and saved amounts stay on this iPhone.',
+  })
+})
+
+test('restored typical overrides require review while absent amounts can be applied', () => {
+  for (const [spending, status] of [
+    [{ Groceries: 500 }, 'conflict'],
+    [{}, 'applied'],
+  ] as const) {
+    const request = { ...logged, spending }
+    expect(
+      applyLogged({
+        ...request,
+        revision: preview(request).revision,
+        selected: ['Groceries'],
+      }).status,
+    ).toBe(status)
+  }
+})
+
+test('the disclosure separates partial tracking from an empty tracked month', () => {
+  const request = {
+    ...logged,
+    totals: { ...logged.totals, coverageStart: '2026-09-12' },
+  }
+  const applied = applyLogged({
+    ...request,
+    revision: preview(request).revision,
+    selected: ['Gas'],
+  })
+  const gas = spendingBasis({
+    ...request,
+    spending: applied.overrides,
+    evidence: applied.evidence,
+    keys: ['Gas'],
+  }).lines.join(' ')
+  expect(gas).toContain('Tracking was incomplete for Sep 2026.')
+  expect(gas).toContain('No qualifying purchases for this row in Oct 2026.')
+})
+
+test('fresh and partial tracking explain when a complete month can be used', () => {
+  const totals = {
+    ...logged.totals,
+    coverageStart: null,
+    monthly: [],
+    daily: [],
+  }
+  expect(spendingBasis({ ...logged, totals })).toMatchObject({
+    expanded: false,
+    history: 'Suggestions need a full calendar month of tracking.',
+  })
+  const partial = { ...totals, coverageStart: '2026-12-12' }
+  expect(spendingBasis({ ...logged, totals: partial }).history).toContain(
+    'Jan 2027 can first be used in Feb 2027.',
+  )
 })

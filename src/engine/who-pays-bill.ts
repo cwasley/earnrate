@@ -92,7 +92,12 @@ export function whoPaysEvery(
 type Context = LocalContext &
   (
     | { shared: ReturnType<typeof decodeWhoPays> }
-    | { other?: readonly string[]; role?: 'guest' | 'saved' }
+    | {
+        other?: readonly string[]
+        role?: 'guest' | 'saved'
+        // The other side's name, for this answer's words only.
+        name?: string | null
+      }
   )
 
 export function whoPaysAnswer(
@@ -117,15 +122,28 @@ export function whoPaysAnswer(
     local: mine.status,
     other: other.ok ? theirs.status : ('invalid' as const),
     linkError: other.ok ? null : other.reason,
+    outcome: comparison.outcome,
     repairWallet: mine.status === 'invalid' && !Array.isArray(context.local),
     needsCategory: bill.merchant.source === 'none',
     view:
       mine.status === 'ranked' || theirs.status === 'ranked'
-        ? whoPaysView(catalog, bill, comparison, role)
+        ? whoPaysView(
+            catalog,
+            bill,
+            comparison,
+            role,
+            'shared' in context ? null : context.name,
+          )
         : null,
     every:
       mine.status === 'empty' || mine.status === 'invalid'
         ? whoPaysEvery(catalog, bill, context)
         : null,
+    // Each side's card, for drawing it beside the view's rows (which name
+    // their owner, never an id).
+    picks: {
+      local: mine.pick?.cardId ?? null,
+      other: theirs.pick?.cardId ?? null,
+    },
   }
 }

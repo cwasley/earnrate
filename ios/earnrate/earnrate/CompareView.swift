@@ -145,6 +145,12 @@ struct CompareView: View {
                 } footer: {
                     Notes(lines: [s.basis] + s.year.notes)
                 }
+                if !model.spending.isEmpty {
+                    Section {
+                        FigureDetails(onlyYours: true)
+                    }
+                    .surfaceRows()
+                }
 
                 if let together = s.together {
                     Section {

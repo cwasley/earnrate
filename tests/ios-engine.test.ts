@@ -179,6 +179,14 @@ describe('the iPhone app bridge', () => {
     expect(texts('foods mar')).toContain('Whole Foods Market')
   })
 
+  test('an exact store alias ranks above other stores with that prefix', () => {
+    const texts = (query: string) =>
+      suggest({ query }).suggestions.map((s) => s.text)
+    expect(texts('Delta')[0]).toBe('Delta Air Lines')
+    expect(texts('Delta Stays')[0]).toBe('Delta Stays')
+    expect(texts('Delta Hotels')[0]).toBe('Delta Hotels')
+  })
+
   test('text that matches nothing still gets a row, which asks it as typed', () => {
     expect(suggest({ query: ' zzyzx hardware ' }).suggestions).toEqual([
       {
@@ -2315,7 +2323,7 @@ describe('phase 2: widgets, Siri, Spotlight and reminders', () => {
     const none = walletWith(['citi-double-cash'])
     expect(walletHome({ wallet: none, today }).reminderOffer).toBeNull()
     expect(walletSettings({ wallet: none }).reminders.label).toBe(
-      'Before deadlines',
+      'Deadlines and credit setup',
     )
   })
 })
@@ -2874,7 +2882,7 @@ describe('reminders day by day, as the phone keeps them', () => {
 
   test('the settings footer is true of activations before a quarter and by a deadline', () => {
     expect(walletSettings({ wallet: four }).reminders.footer).toBe(
-      "earnrate reminds you a few days before you need to activate a bonus, choose categories at your bank or use a credit, two weeks before a welcome bonus's spending deadline, and a month before a card's annual fee.",
+      "earnrate reminds you a few days before you need to activate a bonus, choose categories at your bank or use a credit, two weeks before a welcome bonus's spending deadline, and a month before a card's annual fee. After you add a card, it checks the next morning that its credits are set up, and once a year for yearly ones you haven't answered.",
     )
   })
 
@@ -3283,7 +3291,9 @@ describe('the answer options and the wallet extras', () => {
     const costco = sheet?.rows.find((r) => r.label === 'Costco')
     expect(costco).toMatchObject({ name: 'None of your cards', rate: '' })
     expect(sheet?.pass.label).toBe('Add to Apple Wallet')
-    expect(sheet?.pass.note).toMatch(/no amounts/)
+    expect(sheet?.pass.note).toBe(
+      "Pass expires at quarter's end. To make it, earnrate's server receives your cards, picks, activations, checkout names, memberships and today's date. It receives no amounts and keeps nothing.",
+    )
   })
 
   test("the share picture's rows keep their conditions, never the wallet's own reminders", () => {
@@ -3317,7 +3327,7 @@ describe('the answer options and the wallet extras', () => {
       walletHome({ wallet: { version: 1, valuations, cards }, today }).sheet
         ?.pass.values
     expect(at({ MR: 1.7 })).toBe(
-      "The pass counts points at earnrate's usual values, not this sheet's, so some rows may differ.",
+      "The pass uses earnrate's default point values, so results may differ.",
     )
     expect(at({})).toBeNull()
     expect(at({ MR: 1 })).toBeNull()
@@ -3574,6 +3584,57 @@ describe('answers say why where the pick is', () => {
       month: 11,
       day: 1,
       clearable: false,
+    })
+  })
+
+  test('correcting the opening day keeps the offer saved in My offer', () => {
+    const id = 'barclays-jetblue-plus'
+    const own = { by: '2027-03-01', spent: 0, points: 90_000, spend: 3000 }
+    const added = WalletSchema.parse(walletWith([id]))
+    const wallet = {
+      ...added,
+      cards: added.cards.map((c) => ({
+        ...c,
+        bonus: { opened: '2026-11-01', ...own },
+      })),
+    }
+    const fixed = WalletSchema.parse(
+      ok(
+        editCard({
+          wallet,
+          id,
+          edit: { opened: { date: '2026-11-02', tracking: true } },
+          today,
+        }),
+      ),
+    )
+    expect(fixed.cards[0]?.bonus).toEqual({ opened: '2026-11-02', ...own })
+  })
+
+  test('correcting the opening day keeps an imported reward entry would refuse', () => {
+    const id = 'amex-gold'
+    const imported = { spent: 0, spend: 6000, points: 60_000, dollars: 100.125 }
+    const added = WalletSchema.parse(walletWith([id]))
+    const wallet = {
+      ...added,
+      cards: added.cards.map((c) => ({
+        ...c,
+        bonus: { opened: '2026-11-01', ...imported },
+      })),
+    }
+    const fixed = WalletSchema.parse(
+      ok(
+        editCard({
+          wallet,
+          id,
+          edit: { opened: { date: '2026-11-02', tracking: true } },
+          today,
+        }),
+      ),
+    )
+    expect(fixed.cards[0]?.bonus).toMatchObject({
+      opened: '2026-11-02',
+      ...imported,
     })
   })
 
@@ -4025,6 +4086,8 @@ describe('store nudges', () => {
       title: 'Whole Foods Market',
       body: 'Use Amex Gold: 4% back, 4x at supermarkets.',
       card: 'Amex Gold',
+      merchantId: 'whole-foods',
+      cardId: 'amex-gold',
     })
     expect(
       arrival({
@@ -4044,6 +4107,8 @@ describe('store nudges', () => {
       title: "Rosa's Corner Market",
       body: 'Use Amex Gold: 4% back, 4x at supermarkets.',
       card: 'Amex Gold',
+
+      cardId: 'amex-gold',
     })
   })
 
@@ -4088,6 +4153,8 @@ describe('store nudges', () => {
       title: 'Costco',
       body: 'Use Sapphire Preferred. Costco takes only Visa in-store.',
       card: 'Sapphire Preferred',
+      merchantId: 'costco',
+      cardId: 'chase-sapphire-preferred',
     })
     expect(arrival({ query: 'Costco', wallet: gold(), today })?.body).toBe(
       'None of your cards work here. Costco takes only Visa in-store.',
@@ -4211,6 +4278,7 @@ describe('store nudges', () => {
     expect(nudges.footer).toContain('no searches in the background')
     for (const words of [nudges.footer, nudges.autoFooter])
       expect(words).toContain('Apple Maps')
+    expect(nudges.explainer.on).toBe('Turn on store alerts')
     expect(nudges.explainer.quiet).toContain('3 times a day')
     expect(nudges.explainer.pickedPrivacy).toContain('no searches')
     expect(nudges.explainer.pickedPrivacy).not.toContain('Apple Maps finds')
@@ -4270,6 +4338,7 @@ describe('automatic store nudges', () => {
     expect(visaless.periods[0]?.stores.costco).toEqual({
       title: 'Costco',
       body: 'None of your cards work here. Costco takes only Visa in-store.',
+      merchantId: 'costco',
     })
     const doubleCash = targetsFor(['citi-double-cash'])
     expect(doubleCash.kinds).toEqual([])
@@ -4362,6 +4431,8 @@ describe('automatic store nudges', () => {
       title: 'Whole Foods Market',
       body: 'Use Amex Gold: 4% back, 4x at supermarkets.',
       card: 'Amex Gold',
+      merchantId: 'whole-foods',
+      cardId: 'amex-gold',
     })
     expect(t.periods[0]?.stores.walmart).toBeUndefined()
   })
@@ -4433,6 +4504,8 @@ describe('automatic store nudges', () => {
       title: 'Whole Foods Market',
       body: 'Use Amex Gold: 4% back, 4x at supermarkets.',
       card: 'Amex Gold',
+      merchantId: 'whole-foods',
+      cardId: 'amex-gold',
     })
     expect(rows[2]?.nudges[0]?.body).toBe(
       'Use Sapphire Preferred. Costco takes only Visa in-store.',
@@ -5257,6 +5330,7 @@ describe('a credit to use', () => {
       title: "Dunkin'",
       body: dunkin,
       card: 'Amex Gold',
+      cardId: 'amex-gold',
       credit: {
         key: 'amex-gold|dunkin|2026-12',
         until: '2026-12-31',
@@ -5264,8 +5338,10 @@ describe('a credit to use', () => {
         without: {
           body: 'Use Amex Gold: 4% back, 4x at restaurants.',
           card: 'Amex Gold',
+          cardId: 'amex-gold',
         },
       },
+      merchantId: 'dunkin',
     })
     const plain = arrival({
       query: "Dunkin'",
@@ -5318,6 +5394,7 @@ describe('a credit to use', () => {
     expect(n?.credit?.without).toEqual({
       body: 'Use Amex Gold: 4% back, 4x at restaurants.',
       card: 'Amex Gold',
+      cardId: 'amex-gold',
     })
     expect(
       nudgeTargets({ wallet, today: day }).credits,
@@ -5533,6 +5610,7 @@ describe('rental counters', () => {
       title: 'Hertz',
       body: `Use Sapphire Preferred for its primary rental car coverage. ${needs}`,
       card: 'Sapphire Preferred',
+      merchantId: 'hertz',
     })
     expect(
       at(['amex-gold', 'chase-sapphire-preferred'], 'Enterprise')?.card,
@@ -6557,10 +6635,11 @@ describe('Next card situations', () => {
     expect(nextCard({ today }).bigPurchase.title).toBe('Big purchase')
   })
 
-  test("My wallet's Plans: a trip, phone, rental car and bills, each with the person's own card", () => {
+  test("My wallet's Plans: Who pays? first, then a trip, phone, rental car and bills, each with the person's own card", () => {
     const plans = walletHome({ wallet: casual(), today }).plans
     expect(plans.title).toBe('Plans')
     expect(plans.tiles.map((t) => [t.id, t.title])).toEqual([
+      ['who-pays', 'Who pays?'],
       ['trip', 'Trip planner'],
       ['phone', 'Phone protection'],
       ['rental', 'Rental car coverage'],

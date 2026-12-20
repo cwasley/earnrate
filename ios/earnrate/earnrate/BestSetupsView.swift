@@ -131,13 +131,7 @@ struct BestSetupsView: View {
             }
 
             Section {
-                DisclosureGroup(s.howTitle) {
-                    ForEach(s.how, id: \.self) {
-                        Text($0)
-                            .font(.footnote)
-                            .foregroundStyle(Color.inkSecondary)
-                    }
-                }
+                FigureDetails(title: s.howTitle, lines: s.how)
             }
             .surfaceRows()
         }

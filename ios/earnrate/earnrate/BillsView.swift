@@ -18,11 +18,8 @@ struct BillsView: View {
     @State private var openGroups: Set<String> = []
     @State private var open: Set<String> = []
 
-    private struct Key: Equatable {
-        let picks: [BillPick]
-        let scope: Scope?
-        let revision: Int
-        let attempt: Int
+    private var request: BillRequest {
+        BillRequest(picks: model.billPicks, scope: scope, revision: model.revision, attempt: attempt)
     }
 
     var body: some View {
@@ -48,21 +45,26 @@ struct BillsView: View {
                 model.setBillPicks(model.billPicks + [BillPick(key: add, monthly: nil)])
             }
         }
-        .task(id: Key(picks: model.billPicks, scope: scope, revision: model.revision, attempt: attempt)) {
-            if let ready = model.cachedBills(scope) {
+        .task(id: request) { [request] in
+            guard !Task.isCancelled, request == self.request else { return }
+            if let ready = model.cachedBills(request) {
+                working = false
                 screen = ready
+                failure = nil
                 return
             }
             working = true
-            defer { working = false }
-            do {
-                let next = try await model.bills(scope)
-                screen = next
-                failure = nil
-                // Bills the picker no longer offers drop out of what's kept.
-                if next.picked != model.billPicks { model.setBillPicks(next.picked) }
-            } catch {
-                failure = error.localizedDescription
+            await request.load(current: { self.request }, calculate: { try await model.bills(request) }) { result in
+                working = false
+                switch result {
+                case .success(let next):
+                    screen = next
+                    failure = nil
+                    // Bills the picker no longer offers drop out of what's kept.
+                    if next.picked != model.billPicks { model.setBillPicks(next.picked) }
+                case .failure(let error):
+                    failure = error.localizedDescription
+                }
             }
         }
         .sensoryFeedback(.selection, trigger: model.billPicks)

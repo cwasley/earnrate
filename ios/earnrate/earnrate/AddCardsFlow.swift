@@ -34,7 +34,7 @@ struct AddCardsFlow: View {
                     // them, without the details step.
                     ToolbarItem(placement: .cancellationAction) {
                         Button("Close", systemImage: "xmark") {
-                            if added.isEmpty { dismiss() } else { done() }
+                            if added.isEmpty { dismiss() } else { done(invite: false) }
                         }
                     }
                     ToolbarItem(placement: .confirmationAction) {
@@ -48,9 +48,9 @@ struct AddCardsFlow: View {
                         }
                     }
                 }
-                .finishBar(added.isEmpty || leadsOn ? nil : finishLabel, working: closing || creditsChecking) { next() }
+                .finishBar(added.isEmpty || leadsOn ? nil : finishLabel, working: closing) { next() }
                 .navigationDestination(isPresented: $asking) {
-                    SetupView(ids: added, finish: finishLabel, working: closing || creditsChecking) { done() }
+                    SetupView(ids: added, finish: finishLabel, working: closing) { done() }
                 }
         }
         .presentationBackground(Color.canvas)
@@ -76,7 +76,9 @@ struct AddCardsFlow: View {
         if setup?.asksAnything == true { asking = true } else { done() }
     }
 
-    private func done() {
+    // Done offers Day one once for the cards just added, in place of the
+    // score's credits step; Close keeps the cards and offers nothing.
+    private func done(invite: Bool = true) {
         guard !closing else { return }
         finished += 1
         closing = true
@@ -86,8 +88,21 @@ struct AddCardsFlow: View {
             let closes = model.sheetCloses
             if wordsFirst { await firstScore() }
             guard model.sheetCloses == closes else { return }
-            await land(added, before, unanswered)
+            for _ in 0..<100 where model.savingCredits > 0 {
+                try? await Task.sleep(for: .milliseconds(50))
+            }
+            let batch = Self.batch(added, held: model.walletCards.map(\.id), before: before)
+            let invitation = invite && !model.addingCardsInPlace
+                ? await model.dayOneInvitation(batch)
+                : nil
+            guard model.sheetCloses == closes else { return }
+            await land(batch, before, unanswered, credits: invitation == nil)
             dismiss()
+            guard let invitation else { return }
+            let routes = model.routes
+            try? await Task.sleep(for: .milliseconds(600))
+            guard model.routes == routes, model.sheetCloses == closes, model.tab == .wallet else { return }
+            model.dayOneInvite = invitation
         }
     }
 
@@ -120,8 +135,7 @@ struct AddCardsFlow: View {
                 try? await Task.sleep(for: .milliseconds(50))
             }
             guard model.tab == tab, model.sheetCloses == closes else { return }
-            let held = model.walletCards.map(\.id).filter { !before.contains($0) }
-            let now = added.filter(held.contains) + held.filter { !added.contains($0) }
+            let now = Self.batch(added, held: model.walletCards.map(\.id), before: before)
             guard !now.isEmpty else { return }
             await land(now, before, unanswered)
         }
@@ -130,7 +144,8 @@ struct AddCardsFlow: View {
     // My wallet, the score or its credits step; opened from an answer, back
     // to it. Taken as the sheet stood, since a swipe down lands after the
     // sheet has gone.
-    private func land(_ added: [String], _ before: Set<String>, _ known: Unanswered) async {
+    // `credits` false: Day one takes the credits step's place.
+    private func land(_ added: [String], _ before: Set<String>, _ known: Unanswered, credits: Bool = true) async {
         guard !model.addingCardsInPlace else { return }
         let (tab, closes) = (model.tab, model.sheetCloses)
         var unanswered = known
@@ -140,7 +155,14 @@ struct AddCardsFlow: View {
             guard model.tab == tab, model.sheetCloses == closes else { return }
         }
         model.tab = .wallet
-        if let landing = landing(added, before, unanswered) { model.walletPath = landing }
+        if let landing = landing(added, before, unanswered, credits: credits) { model.walletPath = landing }
+    }
+
+    // The cards this sheet added, once every save has ended: a card still
+    // saving at Done or a swipe isn't in `added` yet.
+    static func batch(_ added: [String], held: [String], before: Set<String>) -> [String] {
+        let new = held.filter { !before.contains($0) }
+        return added.filter(new.contains) + new.filter { !added.contains($0) }
     }
 
     private func creditsToAnswer(_ ids: [String]) async -> [String] {
@@ -155,8 +177,8 @@ struct AddCardsFlow: View {
     private var firstCards: Bool { before.isEmpty && !model.addingCardsInPlace }
 
     // The last button's words when the wallet goes from no cards to some:
-    // the score's only on the step just before it.
-    private var finishLabel: String? { firstCards ? (creditsNext ? "Next" : scoreOpen()) : nil }
+    // Done lands on the score, with Day one in the credits step's place.
+    private var finishLabel: String? { firstCards ? scoreOpen() : nil }
 
     // The first cards land on the credits step before the score.
     private var creditsNext: Bool {
@@ -165,20 +187,14 @@ struct AddCardsFlow: View {
         return (cardsToAnswer(added, unanswered) ?? []).contains(where: held.contains)
     }
 
-    // The first cards' credits are still being checked, so the last button
-    // can't yet tell Next from the score: it waits, busy, until it can.
-    private var creditsChecking: Bool {
-        firstCards && scoreOpen() != nil && cardsToAnswer(added, unanswered) == nil
-    }
-
     // Another step follows this one.
-    private var leadsOn: Bool { setup?.asksAnything == true || creditsNext }
+    private var leadsOn: Bool { setup?.asksAnything == true }
 
     // The credits step sits on the score, so Back lands where Done does: on
     // the score, which mints a first score there.
-    private func landing(_ added: [String], _ before: Set<String>, _ unanswered: Unanswered) -> [Route]? {
+    private func landing(_ added: [String], _ before: Set<String>, _ unanswered: Unanswered, credits: Bool) -> [Route]? {
         let held = Set(model.walletCards.map(\.id))
-        let toAnswer = (cardsToAnswer(added, unanswered) ?? []).filter(held.contains)
+        let toAnswer = credits ? (cardsToAnswer(added, unanswered) ?? []).filter(held.contains) : []
         if before.isEmpty, !held.isEmpty, scoreOpen() != nil {
             return toAnswer.isEmpty ? [.score] : [.score, .scoreCredits]
         }
@@ -275,7 +291,7 @@ private struct CardPicker: View {
                 refusal = await model.remove(id)
                 if refusal == nil { added.removeAll { $0 == id } }
             } else {
-                refusal = await model.add(id)
+                refusal = await model.add(id, fromPicker: true)
                 if refusal == nil && !added.contains(id) { added.append(id) }
             }
         }

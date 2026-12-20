@@ -112,7 +112,60 @@ struct TravelView: View {
         }
     }
 
-    private func page(_ t: Travel, trip: Trip, away: Bool, state: TripState) -> some View {
+    @ViewBuilder private func page(_ t: Travel, trip: Trip, away: Bool, state: TripState) -> some View {
+        if let cruise = trip.cruise {
+            cruisePage(t, cruise: cruise)
+        } else {
+            tripPage(t, trip: trip, away: away, state: state)
+        }
+    }
+
+    // Cruise mode: no Abroad or In the U.S.; the switch comes on by itself
+    // for the cruise, and In port takes the best card abroad's place.
+    private func cruisePage(_ t: Travel, cruise: Trip.Cruise) -> some View {
+        List {
+            Section {
+                CruiseHeader(cruise: cruise, edit: t.trip.edit) { editing = true }
+            }
+            .surfaceRows()
+
+            Section {
+                Toggle(isOn: abroad) {
+                    Label {
+                        Text(t.modeLabel)
+                    } icon: {
+                        if let flag = AbroadMode.shared.on ? AbroadMode.shared.flag : nil {
+                            Text(flag)
+                        } else {
+                            Image(systemName: "globe")
+                                .foregroundStyle(.tint)
+                        }
+                    }
+                }
+            } footer: {
+                Text(AbroadMode.shared.on ? cruise.modeOn ?? t.modeLineOn : cruise.modeAuto ?? t.modeLine)
+                    .foregroundStyle(Color.inkSecondary)
+            }
+            .surfaceRows()
+
+            CruiseSections(cruise: cruise, open: push)
+
+            Section {
+                DisclosureGroup(t.howTitle) {
+                    ForEach(cruise.how, id: \.self) {
+                        Text($0)
+                            .font(.footnote)
+                            .foregroundStyle(Color.inkSecondary)
+                    }
+                }
+            }
+            .surfaceRows()
+        }
+        .listSectionSpacing(.compact)
+        .cardBackdrop(cruise.onboard.pick.map { [$0.card.art] } ?? [])
+    }
+
+    private func tripPage(_ t: Travel, trip: Trip, away: Bool, state: TripState) -> some View {
         List {
             if there {
                 Section {
@@ -154,26 +207,27 @@ struct TravelView: View {
             }
 
             if away {
-                if let best = t.best {
+                if t.best != nil || t.noneAbroad != nil {
                     Section {
-                        BestAbroad(row: best, expanded: open.contains(best.id)) { toggle(best.id) }
-                        if let allCharge = t.allCharge {
-                            Warning(text: allCharge)
+                        if let best = t.best {
+                            BestAbroad(row: best, expanded: open.contains(best.id)) { toggle(best.id) }
+                            if let allCharge = t.allCharge {
+                                Warning(text: allCharge)
+                            }
+                        } else if let none = t.noneAbroad {
+                            Text(none)
+                                .foregroundStyle(Color.inkSecondary)
                         }
                     } header: {
                         SectionTitle(there ? trip.there.bestTitle : t.bestTitle)
-                    }
-                    .surfaceRows()
-                } else if let none = t.noneAbroad {
-                    Section {
-                        Text(none)
-                            .foregroundStyle(Color.inkSecondary)
-                    } header: {
-                        SectionTitle(there ? trip.there.bestTitle : t.bestTitle)
+                    } footer: {
+                        if let tip = state.localCurrency {
+                            Text(tip).foregroundStyle(Color.inkSecondary)
+                        }
                     }
                     .surfaceRows()
                 } else if let pair = state.pair {
-                    TripPairSection(pair: pair, open: push)
+                    TripPairSection(pair: pair, localCurrency: state.localCurrency, open: push)
                 }
                 mode(t)
             }
@@ -334,7 +388,7 @@ private struct BestAbroad: View {
                     VStack(alignment: .leading, spacing: 8) {
                         art
                         VStack(alignment: .leading, spacing: 4) {
-                            name
+                            name.fixedSize(horizontal: false, vertical: true)
                             figures(wraps: true)
                         }
                     }

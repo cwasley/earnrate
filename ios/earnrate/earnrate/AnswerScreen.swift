@@ -23,13 +23,45 @@ struct AnswerScreen: View {
     @State private var all = false
     @State private var placed = false
     @State private var width: CGFloat = 390
+    // With Partner's cards kept, Both (theirs beside yours) leads unless the
+    // route asked for the person's own answer; nil until a scope is tapped,
+    // and kept through amount and purchase changes.
+    private let personal: Bool
+    // The card the trip's Lock Screen showed for this place.
+    private let shown: String?
+    // A nudge's I used it: the record sheet opens once for its card.
+    private let use: NudgeRecord?
+    @State private var usedOpened = false
+    // The nudge whose sheet is open with nothing recorded yet: closed so,
+    // it waits in Watch purchases again.
+    @State private var unrecorded: NudgeDelivery?
+    @State private var both: Bool?
+    @State private var pair: AnswerPair?
 
-    init(query: String, kind: String? = nil, kindFrom: String? = nil, whole: Bool = false, at: Spot? = nil) {
+    init(query: String, kind: String? = nil, kindFrom: String? = nil, whole: Bool = false, at: Spot? = nil,
+         personal: Bool = false, shown: String? = nil, use: NudgeRecord? = nil) {
         self.query = query
         self.whole = whole
         self.at = at
+        self.personal = personal
+        self.shown = shown
+        self.use = use
         _kind = State(initialValue: kind)
         _kindFrom = State(initialValue: kind == nil ? nil : kindFrom)
+    }
+
+    private var pairing: Bool { model.partner.cards != nil && (both ?? !personal) }
+
+    private var bothBinding: Binding<Bool>? {
+        guard model.partner.cards != nil else { return nil }
+        return Binding(get: { pairing }, set: { both = $0 })
+    }
+
+    private struct PairKey: Equatable {
+        let answer: Key
+        let partner: [String]?
+        let revision: Int
+        let on: Bool
     }
     // How this purchase is paid, for this answer only: never saved.
     @State private var payment: String?
@@ -46,7 +78,11 @@ struct AnswerScreen: View {
         let ask: RecordAsk
         let store: String
         let kind: String?
+        let kindFrom: String?
         let abroad: Bool
+        let payment: String?
+        var paid: Date?
+        var delivery: NudgeDelivery?
         var id: String { target.id }
     }
 
@@ -79,6 +115,8 @@ struct AnswerScreen: View {
                 AnswerList(
                     answer: answer,
                     scope: scopeBinding(answer),
+                    both: bothBinding,
+                    pair: pair,
                     kind: kindBinding,
                     all: $all,
                     payment: $payment,
@@ -87,11 +125,13 @@ struct AnswerScreen: View {
                     used: { target in
                         guard let ask = answer.record else { return }
                         recording = Recording(target: target, ask: ask, store: answer.title,
-                                              kind: displayed.key.kind, abroad: displayed.key.abroad)
+                                              kind: displayed.key.kind, kindFrom: displayed.key.kindFrom, abroad: displayed.key.abroad,
+                                              payment: displayed.key.payment)
                     },
                     confirm: { pick(kind) },
                     // A guess from the name never makes a nudge.
-                    watch: at.flatMap { spot in model.hasCards && kindFrom != "guess" ? (spot, query) : nil }
+                    watch: at.flatMap { spot in model.hasCards && kindFrom != "guess" ? (spot, query) : nil },
+                    shown: shown
                 )
             } else if let failure {
                 LoadFailed(title: model.home?.failed.answer ?? "", message: failure) {
@@ -119,25 +159,41 @@ struct AnswerScreen: View {
                 guard !Task.isCancelled else { return }
                 displayed = (result, key)
                 failure = nil
+                openUsed(result, key: key)
             } catch {
                 guard !Task.isCancelled else { return }
                 failure = error.localizedDescription
             }
         }
+        .task(id: PairKey(answer: key, partner: model.partner.cards, revision: model.partner.revision, on: pairing)) {
+            await comparePartner(key)
+        }
         .sensoryFeedback(.selection, trigger: kind)
         .sensoryFeedback(.selection, trigger: scope)
+        .sensoryFeedback(.selection, trigger: both)
         .sensoryFeedback(.selection, trigger: payment)
         .sensoryFeedback(.selection, trigger: abroad)
         .closedFromOutside($recording)
         .sheet(item: $recording, onDismiss: {
+            releaseUsed()
             guard recordedOverEveryday else { return }
             recordedOverEveryday = false
             Task { await model.answerPaidOff() }
         }) { booking in
             RecordSheet(target: booking.target, ask: booking.ask, store: booking.store, query: query,
-                        kind: booking.kind, abroad: booking.abroad, whole: whole) { kept in
+                        kind: booking.kind, kindFrom: booking.kindFrom, abroad: booking.abroad,
+                        payment: booking.payment, whole: whole, paid: booking.paid) { kept in
                 recordedOverEveryday = kept && booking.target.beatsEveryday
+                if kept, let delivery = booking.delivery {
+                    unrecorded = nil
+                    StoreNudges.shared.settle(delivery.id)
+                }
+            } undone: {
+                unrecorded = nil
+                if let delivery = booking.delivery { StoreNudges.shared.requeue(delivery) }
             }
+            // Also when the screen goes with it (Watch purchases opening).
+            .onDisappear { releaseUsed() }
         }
         // Leaving an answer whose pick beat the everyday card.
         .onDisappear {
@@ -147,7 +203,33 @@ struct AnswerScreen: View {
     }
 
     private func scopeBinding(_ answer: Answer) -> Binding<Scope> {
-        Binding(get: { answer.scope }, set: { scope = $0; all = false })
+        Binding(get: { answer.scope }, set: { scope = $0; all = false; both = false })
+    }
+
+    // Both: this purchase, as asked here, for the person's cards and the
+    // kept partner's. Read-only; a newer ask or a change to the partner
+    // drops an older one.
+    private func comparePartner(_ key: Key) async {
+        guard let partner = model.partner.cards else {
+            pair = nil
+            return
+        }
+        do {
+            let text = try await model.whoPaysScreen()
+            pair = AnswerPair(text: text, comparison: nil, failure: nil, retry: { attempt += 1 })
+            guard pairing else { return }
+            let comparison = try await model.whoPaysAnswer(query, partner: partner, kind: key.kind, kindFrom: key.kindFrom,
+                                                         payment: key.payment, abroad: key.abroad, whole: whole, amount: key.amount)
+            guard !Task.isCancelled else { return }
+            pair = AnswerPair(text: text, comparison: comparison, failure: nil, retry: { attempt += 1 })
+            if let view = comparison.view {
+                AccessibilityNotification.Announcement([view.headline, view.difference].compactMap { $0 }.joined(separator: ", ")).post()
+            }
+        } catch is CancellationError {
+        } catch {
+            guard !Task.isCancelled, let text = pair?.text else { return }
+            pair = AnswerPair(text: text, comparison: nil, failure: error.localizedDescription, retry: { attempt += 1 })
+        }
     }
 
     // A kind tapped is the person's pick for this place, kept on the phone
@@ -158,9 +240,46 @@ struct AnswerScreen: View {
 
     private func pick(_ next: String?) {
         kind = next
-        guard let at else { return }
         kindFrom = next == nil ? nil : "picked"
-        PlaceKinds.shared.set(next, for: at)
+        if let at { PlaceKinds.shared.set(next, for: at) }
+    }
+
+    // Once, on the first answer: only for the nudge's own card, when this
+    // answer can record it and the nudge still waits. Otherwise the answer
+    // shows as a tap opens it, and the nudge waits in Watch purchases.
+    private func openUsed(_ answer: Answer, key: Key) {
+        guard let use, !usedOpened else { return }
+        usedOpened = true
+        guard let ask = answer.record, !pairing, ask.cards.contains(use.cardId) else {
+            leaveWaiting(use)
+            return
+        }
+        let target: RecordTarget
+        if let pick = answer.pick, pick.cardId == use.cardId {
+            target = RecordTarget(cardId: pick.cardId, name: pick.name, art: pick.art, beatsEveryday: pick.beatsEveryday)
+        } else if let row = answer.rows.first(where: { $0.card.id == use.cardId }) {
+            target = RecordTarget(cardId: row.card.id, name: row.card.shortName, art: row.card.art)
+        } else {
+            leaveWaiting(use)
+            return
+        }
+        guard let queued = StoreNudges.shared.opened(use.delivery) else { return }
+        unrecorded = queued
+        recording = Recording(target: target, ask: ask, store: answer.title, kind: key.kind, kindFrom: key.kindFrom,
+                              abroad: key.abroad, payment: key.payment, paid: use.paid, delivery: queued)
+    }
+
+    // Watch purchases opens at the next foreground (not now: its Enter
+    // amount leads here), and never for an answer opened from there, which
+    // would reopen it at every foreground.
+    private func leaveWaiting(_ use: NudgeRecord) {
+        if !use.fromReview { model.useWaits(now: false) }
+    }
+
+    private func releaseUsed() {
+        guard let delivery = unrecorded else { return }
+        unrecorded = nil
+        StoreNudges.shared.requeue(delivery)
     }
 }
 
@@ -192,9 +311,22 @@ private struct WhenPlaced: UIViewRepresentable {
     }
 }
 
+// Both's comparison for an answer, with the sheet's words.
+struct AnswerPair {
+    let text: WhoPaysScreenText
+    let comparison: WhoPaysComparison?
+    let failure: String?
+    let retry: () -> Void
+}
+
 private struct AnswerList: View {
+    private enum Choice: Hashable { case both, yours, every }
+
     let answer: Answer
     @Binding var scope: Scope
+    // Set with Partner's cards kept: Both is offered beside the scopes.
+    let both: Binding<Bool>?
+    let pair: AnswerPair?
     @Binding var kind: String?
     @Binding var all: Bool
     @Binding var payment: String?
@@ -204,6 +336,7 @@ private struct AnswerList: View {
     let confirm: () -> Void
     // A place from Card for here, and its query: offers store nudges.
     let watch: (Spot, String)?
+    let shown: String?
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var size
     @State private var open: Set<String> = []
@@ -213,8 +346,23 @@ private struct AnswerList: View {
         [answer.pick?.art, answer.rows.first?.card.art].compactMap { $0 }
     }
 
+    private var pairing: Bool { both?.wrappedValue == true }
+
+    private var choice: Binding<Choice> {
+        Binding(get: {
+            if pairing { return .both }
+            return answer.scope == .yours ? .yours : .every
+        }, set: { next in
+            switch next {
+            case .both: both?.wrappedValue = true
+            case .yours: scope = .yours
+            case .every: scope = .every
+            }
+        })
+    }
+
     private func canRecord(_ id: String) -> Bool {
-        answer.record?.cards.contains(id) == true
+        !pairing && answer.record?.cards.contains(id) == true
     }
 
     private func linked(_ note: String, _ part: String) -> AttributedString {
@@ -229,20 +377,15 @@ private struct AnswerList: View {
     var body: some View {
         List {
             Section {
-                if answer.canChooseScope {
-                    Picker("Which cards", selection: $scope) {
-                        Text(answer.labels.yours).tag(Scope.yours)
-                        Text(answer.labels.every).tag(Scope.every)
-                    }
-                    .pickerStyle(.segmented)
-                    .listRowBackground(Color.clear)
-                    .listRowInsets(EdgeInsets(top: 4, leading: 20, bottom: 4, trailing: 20))
+                if !pairing, let explanation = answer.pick?.compact?.explanation {
+                    AnswerExplanation(explanation: explanation, assumptions: answer.assumes)
                 }
             } header: {
                 VStack(alignment: .center, spacing: 16) {
                     if abroad {
                         AbroadBanner()
                     }
+                    scopePicker
                     FlowLayout(spacing: 8) {
                         AmountChip(shown: answer.amount, ask: answer.amountAsk, amount: $amount)
                         if let chip = answer.scopeChip {
@@ -256,13 +399,22 @@ private struct AnswerList: View {
                     if let kinds = answer.kinds {
                         KindsAsk(kinds: kinds, kind: $kind, confirm: confirm)
                     }
-                    if let pick = answer.pick {
+                    if pairing {
+                        EmptyView()
+                    } else if let pick = answer.pick {
                         // At the accessibility sizes the stack fills the
                         // screen, so the pick's words come first.
                         if !size.isAccessibilitySize {
                             AnswerHero(pick: pick, behind: Array(answer.rows.prefix(3)))
                         }
                         PickText(pick: pick)
+                        // Your cards' pick, no longer the one the Lock
+                        // Screen showed: "How this is worked out" says why.
+                        if let shown, shown != pick.cardId, answer.scope == .yours {
+                            Label(ShoppingCopy.changed, systemImage: "arrow.triangle.2.circlepath")
+                                .font(.footnote)
+                                .foregroundStyle(Color.inkSecondary)
+                        }
                         if let ask = answer.record, canRecord(pick.cardId) {
                             UsedButton(label: ask.label, name: pick.name) {
                                 used(RecordTarget(cardId: pick.cardId, name: pick.name, art: pick.art, beatsEveryday: pick.beatsEveryday))
@@ -281,7 +433,7 @@ private struct AnswerList: View {
                 .textCase(nil)
                 .padding(.bottom, 8)
             } footer: {
-                if let note = answer.scopeNote {
+                if !pairing, let note = answer.scopeNote {
                     if let add = answer.scopeAdd {
                         // The whole sentence is the link, as on the site.
                         Button {
@@ -302,137 +454,10 @@ private struct AnswerList: View {
             // measured afresh.
             .id(answer.pick?.detail)
 
-            if let credit = answer.pick?.siteCredit {
-                Section {
-                    SiteCreditDisclosure(credit: credit)
-                }
-                .surfaceRows()
-            }
-
-            if !answer.protections.isEmpty {
-                Section {
-                    ForEach(answer.protections) { ProtectionDisclosure(row: $0) }
-                }
-                .surfaceRows()
-            }
-
-            if let bill = answer.bill {
-                Section {
-                    RowLink(value: Route.bills(bill.key)) {
-                        Text(bill.label)
-                    }
-                }
-                .surfaceRows()
-            }
-
-            if !answer.enroll.isEmpty {
-                Section {
-                    ForEach(answer.enroll) { line in
-                        EnrollLine(text: line.text, button: line.button) {
-                            markEnrolled(line.cardId, line.credit)
-                        }
-                    }
-                }
-                .surfaceRows()
-            }
-
-            if !answer.purchase.hints.isEmpty {
-                Section {
-                    ForEach(answer.purchase.hints) { hint in
-                        Button {
-                            payment = hint.payment
-                        } label: {
-                            Label(hint.text, systemImage: "wave.3.right")
-                                .font(.subheadline)
-                        }
-                    }
-                }
-                .surfaceRows()
-            }
-
-            if !answer.callouts.isEmpty {
-                Section {
-                    ForEach(answer.callouts, id: \.self) { line in
-                        Label {
-                            Text(line)
-                        } icon: {
-                            Image(systemName: "info.circle").foregroundStyle(Color.caution)
-                        }
-                        .font(.subheadline)
-                    }
-                }
-                .surfaceRows()
-            }
-
-            if !answer.credits.isEmpty {
-                Section {
-                    ForEach(answer.credits) { credit in
-                        RowLink(value: Route.card(credit.card.id)) {
-                            CreditRowView(credit: credit, held: answer.labels.held)
-                        }
-                        if let enroll = credit.enroll {
-                            Button {
-                                markEnrolled(credit.card.id, credit.credit)
-                            } label: {
-                                Label(enroll, systemImage: "checkmark.circle")
-                                    .font(.subheadline.weight(.semibold))
-                            }
-                            .accessibilityLabel("\(enroll): \(credit.card.shortName)")
-                        }
-                    }
-                } header: {
-                    SectionTitle(answer.creditsTitle)
-                }
-                .surfaceRows()
-            }
-
-            if !answer.rows.isEmpty {
-                Section {
-                    ForEach(answer.rows) { row in
-                        RankRow(
-                            row: row,
-                            markHeld: answer.scope == .every,
-                            labels: answer.labels,
-                            usedLabel: canRecord(row.card.id) ? answer.record?.label : nil,
-                            expanded: open.contains(row.id),
-                            toggle: { toggle(row.id) },
-                            used: { used(RecordTarget(cardId: row.card.id, name: row.card.shortName, art: row.card.art)) }
-                        )
-                    }
-                    if let more = answer.moreLabel {
-                        Button(more) { all = true }
-                    }
-                } header: {
-                    if let title = answer.rankingTitle { SectionTitle(title) }
-                }
-                .surfaceRows()
-            }
-
-            if !answer.memberRows.isEmpty {
-                Section {
-                    ForEach(answer.memberRows) { MemberRowView(row: $0, cardPage: answer.labels.cardPage) }
-                } header: {
-                    SectionTitle(answer.membersTitle)
-                }
-                .surfaceRows()
-            }
-
-            if !answer.perkLines.isEmpty {
-                Section {
-                    ForEach(answer.perkLines, id: \.self) { line in
-                        Label(line, systemImage: "gift")
-                            .font(.footnote)
-                            .foregroundStyle(Color.inkSecondary)
-                    }
-                }
-                .surfaceRows()
-            }
-
-            if !answer.assumes.isEmpty {
-                Section {
-                    AssumesDisclosure(title: answer.assumesTitle, lines: answer.assumes)
-                }
-                .surfaceRows()
+            if pairing {
+                pairSections
+            } else {
+                personalSections
             }
         }
         .listSectionSpacing(.compact)
@@ -440,6 +465,189 @@ private struct AnswerList: View {
         .washedBar(arts)
         .sensoryFeedback(.selection, trigger: open)
         .refusalAlert($refusal)
+    }
+
+    @ViewBuilder private var scopePicker: some View {
+        if let pair, both != nil {
+            Picker("Which cards", selection: choice) {
+                Text(pair.text.both).tag(Choice.both)
+                if answer.canChooseScope { Text(answer.labels.yours).tag(Choice.yours) }
+                Text(answer.labels.every).tag(Choice.every)
+            }
+            .pickerStyle(.segmented)
+        } else if answer.canChooseScope {
+            Picker("Which cards", selection: $scope) {
+                Text(answer.labels.yours).tag(Scope.yours)
+                Text(answer.labels.every).tag(Scope.every)
+            }
+            .pickerStyle(.segmented)
+        }
+    }
+
+    // Both: who pays between the person and Partner, Partner's cards one
+    // tap away. No row here records, adds or saves anything.
+    @ViewBuilder private var pairSections: some View {
+        if let pair {
+            if let comparison = pair.comparison {
+                WhoPaysResult(comparison: comparison, every: answer.labels.every)
+            } else if let failure = pair.failure {
+                Section {
+                    Label(model.home?.failed.compare ?? "", systemImage: "exclamationmark.triangle")
+                    Text(failure).font(.footnote).foregroundStyle(Color.inkSecondary)
+                    Button(model.home?.failed.retry ?? "", action: pair.retry)
+                }
+                .surfaceRows()
+            } else {
+                ProgressView().frame(maxWidth: .infinity).listRowBackground(Color.clear)
+            }
+            Section {
+                NavigationLink {
+                    PartnerView(text: pair.text, name: model.partner.name)
+                } label: {
+                    LabeledContent(pair.text.sides.saved) {
+                        Text(model.partner.cards?.count ?? 0, format: .number)
+                    }
+                }
+            } footer: {
+                Text(pair.text.partner.saved).foregroundStyle(Color.inkSecondary)
+            }
+            .surfaceRows()
+        }
+    }
+
+    @ViewBuilder private var personalSections: some View {
+        if let credit = answer.pick?.siteCredit {
+            Section {
+                SiteCreditDisclosure(credit: credit)
+            }
+            .surfaceRows()
+        }
+
+        if !answer.protections.isEmpty {
+            Section {
+                ForEach(answer.protections) { ProtectionDisclosure(row: $0) }
+            }
+            .surfaceRows()
+        }
+
+        if let bill = answer.bill {
+            Section {
+                RowLink(value: Route.bills(bill.key)) {
+                    Text(bill.label)
+                }
+            }
+            .surfaceRows()
+        }
+
+        if !answer.enroll.isEmpty {
+            Section {
+                ForEach(answer.enroll) { line in
+                    EnrollLine(text: line.text, button: line.button) {
+                        markEnrolled(line.cardId, line.credit)
+                    }
+                }
+            }
+            .surfaceRows()
+        }
+
+        if !answer.purchase.hints.isEmpty {
+            Section {
+                ForEach(answer.purchase.hints) { hint in
+                    Button {
+                        payment = hint.payment
+                    } label: {
+                        Label(hint.text, systemImage: "wave.3.right")
+                            .font(.subheadline)
+                    }
+                }
+            }
+            .surfaceRows()
+        }
+
+        if !answer.callouts.isEmpty {
+            Section {
+                ForEach(answer.callouts, id: \.self) { line in
+                    Label {
+                        Text(line)
+                    } icon: {
+                        Image(systemName: "info.circle").foregroundStyle(Color.caution)
+                    }
+                    .font(.subheadline)
+                }
+            }
+            .surfaceRows()
+        }
+
+        if !answer.credits.isEmpty {
+            Section {
+                ForEach(answer.credits) { credit in
+                    RowLink(value: Route.card(credit.card.id)) {
+                        CreditRowView(credit: credit, held: answer.labels.held)
+                    }
+                    if let enroll = credit.enroll {
+                        Button {
+                            markEnrolled(credit.card.id, credit.credit)
+                        } label: {
+                            Label(enroll, systemImage: "checkmark.circle")
+                                .font(.subheadline.weight(.semibold))
+                        }
+                        .accessibilityLabel("\(enroll): \(credit.card.shortName)")
+                    }
+                }
+            } header: {
+                SectionTitle(answer.creditsTitle)
+            }
+            .surfaceRows()
+        }
+
+        if !answer.rows.isEmpty {
+            Section {
+                ForEach(answer.rows) { row in
+                    RankRow(
+                        row: row,
+                        markHeld: answer.scope == .every,
+                        labels: answer.labels,
+                        usedLabel: canRecord(row.card.id) ? answer.record?.label : nil,
+                        expanded: open.contains(row.id),
+                        toggle: { toggle(row.id) },
+                        used: { used(RecordTarget(cardId: row.card.id, name: row.card.shortName, art: row.card.art)) }
+                    )
+                }
+                if let more = answer.moreLabel {
+                    Button(more) { all = true }
+                }
+            } header: {
+                if let title = answer.rankingTitle { SectionTitle(title) }
+            }
+            .surfaceRows()
+        }
+
+        if !answer.memberRows.isEmpty {
+            Section {
+                ForEach(answer.memberRows) { MemberRowView(row: $0, cardPage: answer.labels.cardPage) }
+            } header: {
+                SectionTitle(answer.membersTitle)
+            }
+            .surfaceRows()
+        }
+
+        if !answer.perkLines.isEmpty {
+            Section {
+                ForEach(answer.perkLines, id: \.self) { line in
+                    Label(line, systemImage: "gift")
+                        .font(.footnote)
+                        .foregroundStyle(Color.inkSecondary)
+                }
+            }
+            .surfaceRows()
+        }
+
+        if answer.pick?.compact?.explanation == nil && !answer.assumes.isEmpty {
+            Section {
+                AssumesDisclosure(title: answer.assumesTitle, lines: answer.assumes)
+            }
+            .surfaceRows()
+        }
     }
 
     private func markEnrolled(_ cardId: String, _ credit: String) {
@@ -609,6 +817,24 @@ private struct MemberRowView: View {
 }
 
 
+private struct AnswerExplanation: View {
+    let explanation: Answer.Explanation
+    let assumptions: [String]
+
+    var body: some View {
+        DisclosureGroup(explanation.title) {
+            let lines = explanation.rule + assumptions + [explanation.bonus, explanation.confidence].compactMap { $0 }
+            ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
+                Text(line).font(.footnote)
+            }
+            if let evidence = explanation.evidence {
+                Link(evidence.quote, destination: evidence.url)
+                    .font(.footnote)
+            }
+        }
+    }
+}
+
 // The words under the pick: what to use, the rate big, and why.
 private struct PickText: View {
     let pick: Answer.Pick
@@ -624,7 +850,7 @@ private struct PickText: View {
 
     var body: some View {
         VStack(spacing: 4) {
-            Text(pick.label)
+            Text(pick.compact?.bonusLead == nil ? pick.label : "For the welcome bonus")
                 .font(.footnote.weight(.bold))
                 .textCase(.uppercase)
                 .tracking(1.2)
@@ -635,13 +861,18 @@ private struct PickText: View {
             WholeWords(pick.detail)
                 .font(.figure(.largeTitle))
                 .foregroundStyle(pick.detail.isCost ? Color.caution : Color.primary)
-            Text(pick.reason)
-                .font(.subheadline)
-                .foregroundStyle(Color.inkSecondary)
+            if pick.compact == nil {
+                Text(pick.reason)
+                    .font(.subheadline)
+                    .foregroundStyle(Color.inkSecondary)
+            }
             if let site = pick.site {
                 Text(site)
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(Color.primary)
+            }
+            ForEach(pick.compact?.conditions ?? [], id: \.self) { condition in
+                Text(condition).font(.subheadline).foregroundStyle(Color.primary)
             }
             ForEach(pick.siteLines, id: \.self) { line in
                 Text(line)
@@ -653,7 +884,7 @@ private struct PickText: View {
                     .font(.footnote)
                     .foregroundStyle(Color.inkSecondary)
             }
-            if let because = pick.because {
+            if let because = pick.compact?.bonusLead ?? pick.because {
                 Text(because)
                     .font(.footnote)
                     .foregroundStyle(Color.primary)
