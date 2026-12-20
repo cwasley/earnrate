@@ -151,7 +151,6 @@ final class SystemShoppingActivities: ShoppingActivities {
     @ObservationIgnored private var sending: Task<Void, Never>?
     // The trip's picks, made from the unlocked wallet; in memory only.
     @ObservationIgnored private var table: ShoppingTable?
-    // StoreNudges watches only during a trip in Lock Screen mode.
     @ObservationIgnored var changed: (() -> Void)?
 
     init(activities: ShoppingActivities, now: @escaping () -> Date = { .now }, link: @escaping () -> String = { UUID().uuidString }) {
@@ -294,10 +293,7 @@ final class SystemShoppingActivities: ShoppingActivities {
         return Pending(trip: trip.id, generation: generation, table: tableGeneration, place: place, arrived: date, expires: expires)
     }
 
-    // True once the system took the update for this trip and stop: then,
-    // and only then, the stop counts in the nudge log, even if it's left
-    // right after. `still` is the caller's own check (the place still
-    // watched, not muted), made again as the update goes, behind any sent
+    // `still` is checked again when the update goes, behind any sent
     // before it. A stop shows only with its pick: nothing else reaches the
     // Lock Screen.
     @discardableResult
@@ -399,79 +395,40 @@ final class SystemShoppingActivities: ShoppingActivities {
     }
 }
 
-// Where store alerts go. Saved on this phone only, never in the wallet or
-// its iCloud copy.
-enum StoreDelivery: String {
-    case notification
-    case lockScreen = "lock"
-}
-
-// `storeNudgesOn` is what 1.2 to 1.7 read as leave to post a banner, so it's
-// true only for Notification; Lock Screen keeps its own switch, and the
-// switch an older app reads is written off first.
 struct NudgePreference {
     static let onKey = "storeNudgesOn"
-    static let deliveryKey = "storeNudgesDelivery"
-    static let lockOnKey = "storeNudgesLockOn"
-
-    static var offered: Bool { PreviewFeatures.on(.lockScreen) }
+    private static let deliveryKey = "storeNudgesDelivery"
+    private static let lockOnKey = "storeNudgesLockOn"
 
     let defaults: UserDefaults
-    var offered = NudgePreference.offered
 
-    // Nil for a choice saved by a later app that this one doesn't know.
-    var delivery: StoreDelivery? {
-        guard offered, let raw = defaults.string(forKey: Self.deliveryKey) else { return .notification }
-        return StoreDelivery(rawValue: raw)
+    var on: Bool { defaults.bool(forKey: Self.onKey) }
+
+    func migrate() {
+        let delivery = defaults.string(forKey: Self.deliveryKey)
+        if delivery == "lock" || (delivery == nil && defaults.bool(forKey: Self.lockOnKey)) {
+            save(on: false)
+        }
+        defaults.removeObject(forKey: Self.lockOnKey)
+        defaults.removeObject(forKey: Self.deliveryKey)
     }
 
-    var on: Bool {
-        switch delivery {
-        case .notification: defaults.bool(forKey: Self.onKey)
-        case .lockScreen: defaults.bool(forKey: Self.lockOnKey)
-        case nil: false
-        }
-    }
-
-    func save(on: Bool, delivery: StoreDelivery?) {
-        switch delivery {
-        case .notification:
-            defaults.set(false, forKey: Self.lockOnKey)
-            defaults.set(StoreDelivery.notification.rawValue, forKey: Self.deliveryKey)
-            defaults.set(on, forKey: Self.onKey)
-        case .lockScreen:
-            defaults.set(false, forKey: Self.onKey)
-            defaults.set(StoreDelivery.lockScreen.rawValue, forKey: Self.deliveryKey)
-            defaults.set(on, forKey: Self.lockOnKey)
-        case nil:
-            defaults.set(false, forKey: Self.onKey)
-            defaults.set(false, forKey: Self.lockOnKey)
-        }
+    func save(on: Bool) {
+        defaults.set(on, forKey: Self.onKey)
     }
 }
 
-// The Lock Screen choice's words: the settings, Card for here and the
-// first-use sheet. The activity's own words are `ShoppingWords`, which the
-// widget shares.
 enum ShoppingCopy {
-    static let title = "Store alerts"
+    static let title = "Shopping"
+    static let alerts = "Store alerts"
     static let watchStores = "Watch stores"
-    static let notification = "Notification"
-    static let notificationDetail = "Get a notification at eligible stores. You don’t need to start a trip."
-    static let lockScreen = "Lock Screen"
-    static let lockDetail = "Start here or in Card for here. No store alerts between trips."
-    static let between = "No store alerts between trips."
-    static let lockHow = "Tap Start shopping before you go. No store alerts between trips."
-    static let lockVisible = "Anyone who sees your Lock Screen or linked displays may see the store, card and rewards."
-    static let autoMaps = "During a trip, automatic searches send your location and search terms to Apple Maps. earnrate never gets your location."
-    static let pickedMaps = "During a trip, your iPhone watches only the stores you pick, with no searches in the background. earnrate never gets your location."
-    static let addMaps = "Adding stores sends your location to Apple Maps."
-    static let grayed = "Grayed stores can’t show on the Lock Screen. Only Apple Maps gets your location."
-    static let lockNeeds = "Needs location set to Always, and Live Activities."
+    static let how = "Shopping? Start shopping shows the card on your Lock Screen for an hour."
+    static let detail = "Shows the card for every store on your Lock Screen. Anyone who sees it may see the card."
+    static let lockVisible = "Anyone who sees your Lock Screen may see the card."
     static let start = "Start shopping for 1 hour"
     static let end = "End shopping"
     static let waiting = ShoppingWords.waiting
-    static let notStarted = "Your trip didn’t start."
+    static let notStarted = "Shopping didn’t start."
     static let tryAgain = "Try again"
     static let activitiesOff = "Not watching: Live Activities for earnrate are off."
     static let needsCards = "Store alerts need your saved cards."

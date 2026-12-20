@@ -7,7 +7,7 @@ import WidgetKit
 // (`.small`). The layouts are in Shared/ShoppingViews.swift, which the
 // app's Debug builds also draw. Registered in every build: it shows only a
 // trip the app starts, and the app starts one only where previews are on
-// (`NudgePreference.offered`).
+// (`PreviewFeatures.on(.lockScreen)`).
 struct ShoppingActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: ShoppingAttributes.self) { context in

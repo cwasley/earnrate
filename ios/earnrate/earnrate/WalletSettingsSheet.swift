@@ -164,23 +164,18 @@ struct WalletSettingsSheet: View {
                 .surfaceRows()
             }
             #if DEBUG
-            // `-EarnrateOpen settings:icloud` opens at full height, scrolled
-            // to the iCloud switch; `settings:lock` and `settings:lock-trip`
-            // to Store alerts (TripPanel.screenshot).
             .task {
-                guard let detail = model.screenshotDetail, detail == "icloud" || detail.hasPrefix("lock") else { return }
+                guard let detail = model.screenshotDetail, detail == "icloud" || detail.hasPrefix("store-alerts") else { return }
                 detent = .large
-                while settings == nil {
+                while settings == nil || (detail != "icloud" && model.home?.nudges == nil) {
                     try? await Task.sleep(for: .milliseconds(300))
                     if Task.isCancelled { return }
                 }
                 try? await Task.sleep(for: .seconds(1))
-                withAnimation {
-                    if detail == "icloud" {
-                        proxy.scrollTo(Self.icloudAnchor, anchor: .center)
-                    } else {
-                        proxy.scrollTo(StoreNudgesSection.anchor, anchor: .top)
-                    }
+                if detail == "icloud" {
+                    proxy.scrollTo(Self.icloudAnchor, anchor: .center)
+                } else {
+                    proxy.scrollTo(StoreNudgesSection.anchor, anchor: .top)
                 }
             }
             #endif
