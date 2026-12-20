@@ -55,6 +55,17 @@ test('a first shopping tap waits through the upgrade and foreground before start
   expect(wait).toContain('await Task.sleep')
 })
 
+test('an Always request with no prompt stops waiting after three seconds', async () => {
+  const source = await readFile(
+    path.join(ROOT, 'ios/earnrate/earnrate/StoreNudges.swift'),
+    'utf8',
+  )
+  const wait = body(source, 'func waitForUpgrade()')
+  expect(wait).toMatch(
+    /for poll in 0\.\.<1200[\s\S]*if inactive \{[\s\S]*\} else if poll == 30 \{\s*return\s*\}[\s\S]*Task\.sleep\(for: \.milliseconds\(100\)\)/,
+  )
+})
+
 test('with banners off and no shopping hour, nothing watches, looks or searches', async () => {
   const source = await readFile(
     path.join(ROOT, 'ios/earnrate/earnrate/StoreNudges.swift'),

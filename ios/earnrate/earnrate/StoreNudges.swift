@@ -1863,12 +1863,14 @@ private final class LocationAsk {
     // even when iOS never makes the app inactive for the prompt.
     func waitForUpgrade() async {
         var inactive = false
-        for _ in 0..<1200 {
+        for poll in 0..<1200 {
             if UIApplication.shared.applicationState == .active {
                 if manager.authorizationStatus != .authorizedWhenInUse { return }
                 if inactive {
                     try? await Task.sleep(for: .milliseconds(500))
                     if UIApplication.shared.applicationState == .active { return }
+                } else if poll == 30 {
+                    return
                 }
             } else {
                 inactive = true
