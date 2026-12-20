@@ -1,5 +1,6 @@
 import {
   membersOnlyLines,
+  shownCategoryNote,
   topOf,
   type Exploration,
   type ExploreEntry,
@@ -83,15 +84,16 @@ export function formatExploration(
       ? categoryScope(catalog, m.category)
       : null
   const leftOut = leftOutLines(r.excluded)
+  const shown = all ? r.ranked : r.ranked.slice(0, TOP_BEST)
+  const categoryNote = shownCategoryNote(catalog, r, shown)
   const lead = [
-    ...(r.categoryNote === null ? [] : [r.categoryNote, '']),
+    ...(categoryNote === null ? [] : [categoryNote, '']),
     ...(leftOut.length === 0 ? [] : [...leftOut, '']),
   ]
   if (noteOnly(r) && r.membersOnly.length === 0)
     return `${[...lead, ...r.assumptions].join('\n').trimEnd()}\n`
   if (r.ranked.length === 0)
     return `${[...lead, `No cards match at ${midSentence}.`, ...membersOnlyLines(catalog, r.membersOnly)].join('\n')}\n`
-  const shown = all ? r.ranked : r.ranked.slice(0, TOP_BEST)
   const width = Math.max(...shown.map((e) => e.cardName.length))
   const lines = [
     `Best cards for ${title}`,

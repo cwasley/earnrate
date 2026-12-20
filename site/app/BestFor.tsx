@@ -5,6 +5,7 @@ import { cardChecked, checkedLine } from '../../src/engine/checked.ts'
 import {
   exploreCards,
   membersOnlyLines,
+  shownCategoryNote,
   topOf,
   type CreditPick,
   type Exploration,
@@ -597,6 +598,7 @@ export function BestFor({
       ? result.ranked
       : result.ranked.slice(0, TOP)
     : []
+  const categoryNote = result ? shownCategoryNote(catalog, result, shown) : null
   const notes = answer
     ? [
         ...(asked.problem === null ? [] : [asked.problem]),
@@ -741,10 +743,8 @@ export function BestFor({
             ) : result ? (
               <>
                 <Excluded r={result} />
-                {result.categoryNote ? (
-                  <p class="callout">{result.categoryNote}</p>
-                ) : null}
-                {result.categoryNote ? (
+                {categoryNote ? <p class="callout">{categoryNote}</p> : null}
+                {categoryNote ? (
                   <NamedCards
                     ids={categoryCards(catalog, result.merchant.category)}
                   />

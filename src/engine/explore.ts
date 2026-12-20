@@ -712,7 +712,8 @@ export function exploreCards(
   return {
     merchant,
     filtered: narrowsCards(options.filters),
-    categoryNote: taxFee?.note ?? categoryNote(catalog, merchant.category),
+    categoryNote:
+      taxFee?.note ?? categoryNote(catalog, merchant.category, open),
     taxNet: taxFee?.net ?? null,
     credits: creditPicks(catalog, merchant, open, query.date, purchase.country),
     perks: storePerks(catalog, merchant, open, query.date),
@@ -939,6 +940,16 @@ export function topOf(r: Exploration, n: number, beats = false): Exploration {
       beats ? compareExplored : placesBy,
     ),
   }
+}
+
+export function shownCategoryNote(
+  catalog: Catalog,
+  result: Exploration,
+  shown: readonly ExploreEntry[],
+): string | null {
+  return result.taxNet !== null || result.categoryNote === null
+    ? result.categoryNote
+    : categoryNote(catalog, result.merchant.category, shown)
 }
 
 // "With a Verizon wireless or Fios account, Verizon Visa Card earns 4%."

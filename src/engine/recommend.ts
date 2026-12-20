@@ -2312,7 +2312,11 @@ export function recommend(
     ...[activateFirst, pickFirst].flatMap((l) => (l ? [l.text] : [])),
   )
 
-  const note = categoryNote(catalog, merchant.category)
+  const note = categoryNote(
+    catalog,
+    merchant.category,
+    entries.map((entry) => entry.card),
+  )
   const taxFee =
     chosen && top
       ? taxFeeLines(

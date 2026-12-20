@@ -629,11 +629,27 @@ export function categoryReadsOn(catalog: Catalog, id: string): boolean {
   return dot !== -1 && categoryReadsOn(catalog, id.slice(0, dot))
 }
 
-export function categoryNote(catalog: Catalog, id: string): string | null {
+const CATEGORY_NOTE_ISSUERS: Partial<Record<string, string>> = {
+  'travel.cruise': 'chase',
+  cruise_onboard: 'chase',
+}
+
+export function categoryNote(
+  catalog: Catalog,
+  id: string,
+  ranked?: readonly { issuer: string }[],
+): string | null {
   const note = catalog.categories.find((c) => c.id === id)?.note
-  if (note !== undefined) return note
+  if (note !== undefined) {
+    const issuer = CATEGORY_NOTE_ISSUERS[id]
+    return issuer !== undefined &&
+      ranked !== undefined &&
+      !ranked.some((card) => card.issuer === issuer)
+      ? null
+      : note
+  }
   const dot = id.lastIndexOf('.')
-  return dot === -1 ? null : categoryNote(catalog, id.slice(0, dot))
+  return dot === -1 ? null : categoryNote(catalog, id.slice(0, dot), ranked)
 }
 
 // Kinds of bill whose billers commonly add a fee for paying by card:
