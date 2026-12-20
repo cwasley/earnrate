@@ -142,11 +142,12 @@ test('the listing wallet shows the iPhone’s Freedom Flex picks for groceries a
       tag: null,
     })
   }
-  expect(
-    routes.some((r) =>
-      ['category:grocery.supermarket', 'category:dining'].includes(r.rowId),
-    ),
-  ).toBe(false)
+  expect(routes).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ rowId: 'category:grocery.supermarket' }),
+      expect.objectContaining({ rowId: 'category:dining' }),
+    ]),
+  )
 })
 
 test('Amex Gold dining shows 4x on Everyday and More picks with delivery terms in the detail', () => {
@@ -351,7 +352,10 @@ test("a store's own rule keeps its terms in detail, as at Lowe's", () => {
     open: null,
     reason: null,
   })
-  expect(w.routes.some((r) => r.rowId === 'here')).toBe(false)
+  expect(w.routes.find((r) => r.rowId === 'here')).toMatchObject({
+    cardId: 'mylowes-rewards-credit-card',
+    merchantId: 'lowes',
+  })
 })
 
 test('a welcome bonus that picks a card earning less opens on iPhone with why', () => {

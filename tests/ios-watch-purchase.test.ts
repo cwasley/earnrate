@@ -220,7 +220,7 @@ test('a Here token keeps earnrate’s name for the store, never the place’s na
   }
 })
 
-test('routes name the shown card and leave out picks with unapproved rule notes', () => {
+test('every shown pick has a route naming its card', () => {
   const w = watch({
     wallet: nine,
     today: TODAY,
@@ -234,11 +234,19 @@ test('routes name the shown card and leave out picks with unapproved rule notes'
     'merchant:netflix',
     'amex-blue-cash-preferred',
   ])
-  expect(w.routes.map((r) => [r.rowId, r.cardId])).toEqual(
-    picked.filter(([id]) => id !== 'merchant:netflix'),
-  )
+  expect(w.routes.map((r) => [r.rowId, r.cardId])).toEqual(picked)
   expect(w.routes.map((r) => r.rowId)).not.toContain('kind:dining')
   expect(JSON.stringify(w.compact)).not.toContain('ticket')
+})
+
+test('a shown pick with an unapproved rule note can be sent and goes to review', () => {
+  const wallet = { cards: [{ id: 'amex-gold' }] }
+  const token = tokenOf(routeOf(wallet, 'here', 'Olive Garden'))
+  expect(check(token, eventOf(token), { wallet })).toMatchObject({
+    outcome: 'review',
+    cardId: 'amex-gold',
+    reason: 'conditions',
+  })
 })
 
 test('an exact amount becomes one booking for the card shown, at the counter', () => {
@@ -274,13 +282,13 @@ test('an exact amount becomes one booking for the card shown, at the counter', (
   })
 })
 
-test('every route the nine-card wallet shows books exactly at its own store', () => {
+test('the nine-card wallet books each eligible route at its own store', () => {
   for (const route of routesOf(nine)) {
     const token = tokenOf(route)
     const result = check(token, eventOf(token))
     expect([route.rowId, result.outcome]).toEqual([
       route.rowId,
-      route.abroad ? 'review' : 'exact',
+      route.abroad || route.rowId === 'merchant:netflix' ? 'review' : 'exact',
     ])
   }
   const here = tokenOf(routeOf(nine, 'here'))
