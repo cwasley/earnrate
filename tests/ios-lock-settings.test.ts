@@ -89,6 +89,27 @@ test('the Start shopping tap requests location directly', async () => {
   expect(controls).toContain('ShoppingCopy.activitiesOff')
 })
 
+test('reduced accuracy blocks starting and is checked again on return', async () => {
+  const nudges = await swift('StoreNudges.swift')
+  expect(declaration(nudges, 'static func access(')).toContain(
+    'manager.accuracyAuthorization == .reducedAccuracy',
+  )
+  for (const method of ['func startTrip()', 'func refreshAccess()'])
+    expect(declaration(nudges, method)).toContain(
+      'access = Self.access(CLLocationManager())',
+    )
+  expect(declaration(nudges, 'static func blocker(')).toContain(
+    'if access == .reduced { return .needsPrecise }',
+  )
+  const views = await swift('NudgeViews.swift')
+  expect(declaration(views, 'struct ShoppingControls')).toMatch(
+    /case \.needsPrecise:\s*StoreNudgesSection\.Problem\(text: ShoppingCopy\.precise, button: text\.denied\.open\) \{\s*openSettings\(\)/,
+  )
+  expect(await swift('ShoppingSession.swift')).toContain(
+    'Turn on Precise Location to find stores.',
+  )
+})
+
 test('the screenshot sweep reaches both states of Watch stores and a running hour', () => {
   expect(
     SCREENS.filter((s) => s.name.startsWith('settings-store-alerts')).map(
@@ -125,14 +146,15 @@ preference.save(on: true)
 preference.migrate()
 print("enabled \\(preference.on)")
 
-func panel(cards: Bool = true, picked: Bool = false, watchable: Bool = false, unchecked: Bool = false, activitiesOff: Bool = false) -> ShoppingPanel {
-    ShoppingPanel.of(deadline: nil, waiting: true, hasCards: cards, picked: picked, watchable: watchable, unchecked: unchecked, activitiesOff: activitiesOff)
+func panel(reduced: Bool = false, cards: Bool = true, picked: Bool = false, watchable: Bool = false, unchecked: Bool = false, activitiesOff: Bool = false) -> ShoppingPanel {
+    ShoppingPanel.of(deadline: nil, waiting: true, hasCards: cards, picked: picked, watchable: watchable, unchecked: unchecked, activitiesOff: activitiesOff, reduced: reduced)
 }
 print(panel())
 print(panel(cards: false))
 print(panel(picked: true, watchable: true))
 print(panel(picked: true, unchecked: true))
 print(panel(activitiesOff: true))
+print(panel(reduced: true))
 
 let unchecked = WatchedPlace(id: "a", name: "Target", query: "Target", kind: nil, latitude: 0, longitude: 0, muted: false, exact: nil)
 let rechecked = unchecked.rechecked(name: "Target Downtown", latitude: 1, longitude: 2, exact: true)!
@@ -191,17 +213,18 @@ ${declaration(places, 'struct WatchedPlace')}`,
   })
 
   test('start shows with a usable wallet or explains the prerequisite', () => {
-    expect(lines.slice(4, 9)).toEqual([
+    expect(lines.slice(4, 10)).toEqual([
       'ready',
       'needsCards',
       'ready',
       'needsStores(again: true)',
       'needsActivities',
+      'needsPrecise',
     ])
   })
 
   test('a rechecked store keeps its id and can start a shopping hour', () => {
-    expect(lines.slice(9)).toEqual([
+    expect(lines.slice(10)).toEqual([
       'rechecked true a 1.0 true',
       'kind false false',
     ])

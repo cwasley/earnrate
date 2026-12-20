@@ -434,6 +434,7 @@ enum ShoppingCopy {
     static let waiting = ShoppingWords.waiting
     static let notStarted = "Shopping didn’t start."
     static let tryAgain = "Try again"
+    static let precise = "Turn on Precise Location to find stores."
     static let activitiesOff = "Not watching: Live Activities for earnrate are off."
     static let needsCards = "Store alerts need your saved cards."
     static let addCards = "Add my cards"

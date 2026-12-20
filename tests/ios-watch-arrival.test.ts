@@ -313,7 +313,7 @@ describe('the app feeds Here from the arrivals store nudges take', () => {
       'hereChanged(here.reset(now: .now))',
     )
     expect(body(nudges, 'private func hereArrived(')).toMatch(
-      /^[^\n]*\{\s*guard Self\.access\(CLLocationManager\(\)\.authorizationStatus\) == \.always else \{ return \}/,
+      /^[^\n]*\{\s*guard Self\.access\(CLLocationManager\(\)\) == \.always else \{ return \}/,
     )
     expect(body(nudges, 'private func start(')).toMatch(
       /\} else \{\s*session\?\.invalidate\(\)\s*session = nil\s*hereChanged\(here\.clear\(\)\)/,

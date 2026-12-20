@@ -172,6 +172,7 @@ nonisolated struct NudgeWatchRows: Decodable {
 
     enum Access: Equatable {
         case unasked
+        case reduced
         case always
         case whileUsing
         case denied
@@ -304,7 +305,7 @@ nonisolated struct NudgeWatchRows: Decodable {
         on = preference.on
         mode = Mode(rawValue: UserDefaults.standard.string(forKey: Self.modeKey) ?? "") ?? .auto
         offerDismissed = UserDefaults.standard.bool(forKey: Self.offerKey)
-        access = Self.access(CLLocationManager().authorizationStatus)
+        access = Self.access(CLLocationManager())
     }
 
     // At every launch, before anything else: the session that lets Always
@@ -380,6 +381,7 @@ nonisolated struct NudgeWatchRows: Decodable {
     enum TripStart: Equatable {
         case started
         case needsAlways
+        case needsPrecise
         case needsActivities
         case needsCards
         case needsStores
@@ -388,6 +390,7 @@ nonisolated struct NudgeWatchRows: Decodable {
 
     // What stands in the way of a trip, before asking the system for one.
     static func blocker(access: Access, hasCards: Bool, mode: Mode, watchable: Bool) -> TripStart? {
+        if access == .reduced { return .needsPrecise }
         guard access == .always else { return .needsAlways }
         guard hasCards else { return .needsCards }
         if mode == .picked, !watchable { return .needsStores }
@@ -397,7 +400,7 @@ nonisolated struct NudgeWatchRows: Decodable {
     // A tap in the app, never an arrival, starts a trip.
     func startTrip() async -> TripStart {
         guard PreviewFeatures.on(.lockScreen) else { return .failed }
-        access = Self.access(CLLocationManager().authorizationStatus)
+        access = Self.access(CLLocationManager())
         let firstAsk = access == .unasked
         if firstAsk || access == .whileUsing { await askLocation() }
         if firstAsk, access == .whileUsing || access == .always {
@@ -479,7 +482,7 @@ nonisolated struct NudgeWatchRows: Decodable {
 
     // Whether location or notifications were changed in the Settings app.
     func refreshAccess() async {
-        access = Self.access(CLLocationManager().authorizationStatus)
+        access = Self.access(CLLocationManager())
         notificationsDenied = await ReminderSchedule.denied()
         activitiesOff = !ShoppingSession.shared.activities.enabled
         if access != .always {
@@ -1168,7 +1171,7 @@ nonisolated struct NudgeWatchRows: Decodable {
     // from before the trip. An exit or departure recorded while the batch
     // waited lets its place go, as `live` checks before its pick.
     private func hereArrived(_ batch: [ArrivalGather.Entry], epoch begun: Int) {
-        guard Self.access(CLLocationManager().authorizationStatus) == .always else { return }
+        guard Self.access(CLLocationManager()) == .always else { return }
         let since = ShoppingSession.shared.trip?.started
         let reach = visitReach
         let day = Day.text(.now)
@@ -1579,8 +1582,11 @@ nonisolated struct NudgeWatchRows: Decodable {
         try? data.write(to: Self.url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
     }
 
-    static func access(_ status: CLAuthorizationStatus) -> Access {
-        switch status {
+    static func access(_ manager: CLLocationManager) -> Access {
+        let status = manager.authorizationStatus
+        if status == .authorizedAlways || status == .authorizedWhenInUse,
+           manager.accuracyAuthorization == .reducedAccuracy { return .reduced }
+        return switch status {
         case .authorizedAlways: .always
         case .authorizedWhenInUse: .whileUsing
         case .denied, .restricted: .denied
@@ -1850,7 +1856,7 @@ private final class LocationAsk {
         if manager.authorizationStatus == .authorizedWhenInUse {
             manager.requestAlwaysAuthorization()
         }
-        return StoreNudges.access(manager.authorizationStatus)
+        return StoreNudges.access(manager)
     }
 
     // Keep Only While Using leaves authorization unchanged. Bound the wait

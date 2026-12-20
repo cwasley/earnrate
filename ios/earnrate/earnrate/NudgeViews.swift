@@ -182,6 +182,9 @@ struct StoreNudgesSection: View {
     // What stops nudges, once location has been asked: one line, one button.
     private var offText: String? {
         let nudges = StoreNudges.shared
+        if nudges.access == .reduced {
+            return PreviewFeatures.on(.lockScreen) ? nil : ShoppingCopy.precise
+        }
         let location = nudges.access != .always
         switch (location, nudges.notificationsDenied) {
         case (true, true): return text.denied.bothOff
@@ -516,13 +519,15 @@ enum ShoppingPanel: Equatable {
     case needsCards
     case needsStores(again: Bool)
     case needsActivities
+    case needsPrecise
     case ready
 
     static func of(
         deadline: Date?, waiting: Bool, hasCards: Bool, picked: Bool, watchable: Bool,
-        unchecked: Bool, activitiesOff: Bool
+        unchecked: Bool, activitiesOff: Bool, reduced: Bool
     ) -> ShoppingPanel {
         if let deadline { return .running(until: deadline, waiting: waiting) }
+        if reduced { return .needsPrecise }
         if !hasCards { return .needsCards }
         if activitiesOff { return .needsActivities }
         if picked, !watchable { return .needsStores(again: unchecked) }
@@ -534,6 +539,7 @@ enum ShoppingPanel: Equatable {
         let nudges = StoreNudges.shared
         let session = ShoppingSession.shared
         #if DEBUG
+        if model.screenshotDetail == "store-alerts-precise" { return .needsPrecise }
         if model.screenshotDetail == "store-alerts-active" {
             return .running(until: .now.addingTimeInterval(60 * 60), waiting: true)
         }
@@ -541,7 +547,8 @@ enum ShoppingPanel: Equatable {
         return of(
             deadline: session.trip?.deadline, waiting: session.stop == nil, hasCards: model.hasCards,
             picked: nudges.mode == .picked, watchable: nudges.places.contains(where: \.lockReady),
-            unchecked: nudges.places.contains(where: \.readdable), activitiesOff: nudges.activitiesOff
+            unchecked: nudges.places.contains(where: \.readdable), activitiesOff: nudges.activitiesOff,
+            reduced: nudges.access == .reduced
         )
     }
 }
@@ -624,6 +631,11 @@ struct ShoppingControls: View {
             Text(again ? ShoppingCopy.readdStores : ShoppingCopy.needsStores)
                 .foregroundStyle(Color.inkSecondary)
             NavigationLink(ShoppingCopy.addStores) { AddStoresView(text: text) }
+        case .needsPrecise:
+            StoreNudgesSection.Problem(text: ShoppingCopy.precise, button: text.denied.open) {
+                openSettings()
+            }
+            .id(ShoppingSection.anchor)
         case .needsActivities:
             StoreNudgesSection.Problem(text: ShoppingCopy.activitiesOff, button: text.denied.open) {
                 openSettings()
