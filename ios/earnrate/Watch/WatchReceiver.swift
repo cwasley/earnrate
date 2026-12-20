@@ -70,7 +70,7 @@ import WidgetKit
     // the Watch says Queued only for one it keeps. It goes once the session
     // is up.
     func queue(_ purchase: WatchPurchase) -> Bool {
-        if case .screen(let screen) = status, !screen.recording || (purchase.delivery != nil && screen.nudgeUsedOff) { return false }
+        if case .screen(let screen) = status, !WatchRecording.enabled(screen) || (purchase.delivery != nil && screen.nudgeUsedOff) { return false }
         guard let outbox, (try? outbox.queue(purchase)) != nil else { return false }
         flush()
         reload()
