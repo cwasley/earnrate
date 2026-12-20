@@ -346,6 +346,18 @@
         "by": "browser"
       }
     },
+    "bank-of-america-royal-one": {
+      "offers": {
+        "passed": "2026-12-20",
+        "hash": "4eb912c1072607f0",
+        "by": "hand"
+      },
+      "full": {
+        "passed": "2026-12-20",
+        "hash": "4c77fd09c242ec0d",
+        "by": "hand"
+      }
+    },
     "bank-of-america-travel-rewards": {
       "offers": {
         "passed": "2026-12-17",
@@ -368,6 +380,18 @@
         "passed": "2026-12-14",
         "hash": "c6df46f63bfd1762",
         "by": "browser"
+      }
+    },
+    "barclays-carnival-rewards-mastercard": {
+      "offers": {
+        "passed": "2026-12-20",
+        "hash": "336d3fb36a856d31",
+        "by": "hand"
+      },
+      "full": {
+        "passed": "2026-12-20",
+        "hash": "7dab0f1c6dd2ac08",
+        "by": "hand"
       }
     },
     "barclays-gap-encore-credit-card": {
