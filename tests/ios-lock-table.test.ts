@@ -59,13 +59,15 @@ test('golden: a watched place finds the pick its store would show', () => {
     'Target',
     'Dunkin',
     'Whole Foods',
+    'In-N-Out',
   ])
   expect(t.day).toBe(TODAY)
   expect(t.places).toEqual([
     { id: 'place-0', merchantId: 'whole-foods' },
     { id: 'place-3', merchantId: 'whole-foods' },
+    { id: 'place-4', merchantId: 'in-n-out' },
   ])
-  expect(Object.keys(t.stores)).toEqual(['whole-foods'])
+  expect(Object.keys(t.stores)).toEqual(['in-n-out', 'whole-foods'])
   expect(shown(t, 'whole-foods')).toEqual([
     'Whole Foods Market',
     'Amex Gold',
@@ -73,6 +75,46 @@ test('golden: a watched place finds the pick its store would show', () => {
     'Up to $25,000 of spending a calendar year.',
   ])
   expect(t.stores['whole-foods']?.art).toMatchObject({ light: true })
+  expect(shown(t, 'in-n-out')).toEqual([
+    'In-N-Out Burger',
+    'Amex Gold',
+    '4x Amex Membership Rewards',
+    'Up to $50,000 of spending a calendar year.',
+  ])
+})
+
+test('JetBlue dining has no row while its payment warning applies', () => {
+  const wallet = {
+    cards: [{ id: 'barclays-jetblue-plus' }, { id: 'capital-one-quicksilver' }],
+    valuations: { 'trueblue-points': 1.35 },
+  }
+  const query = 'In-N-Out'
+  expect(arrival({ query, wallet, today: TODAY })?.cardId).toBe(
+    'barclays-jetblue-plus',
+  )
+  expect(table(wallet, [query]).places).toEqual([])
+
+  const updated = structuredClone(catalog)
+  const dining = updated.cards
+    .find((card) => card.id === 'barclays-jetblue-plus')
+    ?.rules.find((rule) => rule.id === 'restaurants')
+  if (!dining?.note) throw new Error('Missing JetBlue dining note')
+  try {
+    dining.note = 'A digital wallet may earn the base rate.'
+    useCatalog(updated)
+    expect(table(wallet, [query]).stores['in-n-out']).toBeUndefined()
+
+    dining.note = 'Restaurants and fast food, by category code.'
+    useCatalog(updated)
+    expect(shown(table(wallet, [query]), 'in-n-out')).toEqual([
+      'In-N-Out Burger',
+      'JetBlue Plus',
+      '2x JetBlue TrueBlue points',
+      null,
+    ])
+  } finally {
+    useCatalog(catalog)
+  }
 })
 
 test('a row is the lock pick for its store, made from the same wallet', () => {

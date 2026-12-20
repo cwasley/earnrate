@@ -1,7 +1,6 @@
 import { checkoutChannel } from '../../src/engine/checkout-channel.ts'
 import { EPSILON } from '../../src/engine/compare.ts'
 import { membershipName } from '../../src/engine/memberships.ts'
-import { plainRuleNote } from '../../src/engine/plain-notes.ts'
 import {
   protectionCategory,
   protectionFor,
@@ -37,6 +36,15 @@ import type {
   Recommendation,
 } from '../../src/engine/types.ts'
 import type { Catalog } from '../../src/schema/catalog.ts'
+import { noteHash } from '../../src/schema/checks.ts'
+
+const PAYMENT_NOTE = [
+  /\b(?:apple pay|google pay|samsung pay|amazon pay|paypal|venmo|cash app)\b/i,
+  /\b(?:(?:mobile|digital|contactless|e)[ -]wallets?|tap[ -]to[ -]pay|contactless (?:methods?|payments?)|mobile card readers?)\b/i,
+  /\b(?:financing|financed|afterpay|klarna|affirm|extendpay|installments?|equal monthly payments|buy[ -]now[ -]pay[ -]later|pay[ -]later)\b/i,
+  /\b(?:pay|paid) (?:with (?:this|the) card )?in full\b|\bin full (?:with|on) (?:this|the) card\b/i,
+  /\b(?:third[ -]party (?:payment|bill payment|processor)|charged to (?:the room|those bills)|(?:the part|any part).*paid with|purchases paid with .*credits?|covered by .*credit and earns no)\b/i,
+]
 
 // A line longer than this won't fit beside the card on the Lock Screen or
 // in a Watch row.
@@ -281,15 +289,18 @@ export function pickBlocked(input: {
     block(`Spend at least ${money(rule.min_amount)}.`)
   const flagged = winner.warnings.filter((w) => !allowedWarning(w))
   if (flagged.length > 0) block(...flagged)
-  // The app downloads rules but bundles note approvals. A changed note
-  // needs review, and a first sentence can leave out what matters.
-  if (
-    !input.allowRuleNote &&
-    rule?.note &&
-    why.length === 0 &&
-    !plainRuleNote(catalog, card.id, rule)
-  )
-    block(rule.note.length <= PICK_LINE_MAX ? rule.note : null)
+  if (!input.allowRuleNote && rule?.note && why.length === 0) {
+    const payment = catalog.perks?.payment_rule_notes?.find(
+      (entry) => entry.card === card.id && entry.rule === rule.id,
+    )
+    // Rules can update before the app's bundled payment list does.
+    if (
+      payment &&
+      (payment.note_hash === noteHash(rule.note) ||
+        PAYMENT_NOTE.some((keyword) => keyword.test(rule.note ?? '')))
+    )
+      block(rule.note.length <= PICK_LINE_MAX ? rule.note : null)
+  }
 
   if (why.length === 0) return null
   return {
