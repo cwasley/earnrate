@@ -1,0 +1,110 @@
+id: bank-of-america-norwegian-cruise-line
+name: Norwegian Cruise Line World Mastercard
+short_name: Norwegian Cruise Line
+color: '#0a2d5c'
+issuer: bank-of-america
+network: mastercard
+currency: ncl-worldpoints
+last_verified: 2026-12-18
+verified_by: claude
+source_urls:
+  - https://www.bankofamerica.com/credit-cards/products/norwegian-cruise-lines-credit-card/
+  # The terms for the offer Norwegian's own card page links to (30,000 points).
+  - https://www.bankofamerica.com/credit-cards/terms-and-conditions/?campaignid=4081937&productoffercode=PH&locale=en_US
+  - https://www.ncl.com/world-points
+  - https://www.bankofamerica.com/bofa-rewards/increasing-bofa-rewards-with-credit-cards/
+base_rate: 1
+annual_fee: 0
+foreign_transaction_fee: 0
+welcome_offer:
+  points: 30000
+  spend: 1500
+  months: 3
+  note: Online offer through Norwegian's card page; the window is 90 days from account opening. One bonus per new account, and not for converting an existing card. Bank of America's own card page shows a smaller offer (20,000 points after $1,000).
+rules:
+  - id: norwegian
+    match: { merchants: [norwegian-cruise-line] }
+    rate: 3
+    note: Charges that show "Norwegian Cruise Line" or a Norwegian ship's name on the statement, onboard purchases included. Not cruises booked through a travel agency or another site.
+  - id: airlines-and-hotels
+    match: { categories: [travel.flights, travel.hotels] }
+    rate: 2
+    note: Airlines and hotels, motels, inns and resorts, by category code. Travel agencies and booking sites don't count.
+  # BofA Rewards members earn a tier bonus on points: 10% for Member, 25%
+  # Preferred Plus, 50% Preferred Honors, 75% Premier. Only the 1x base is
+  # modeled with it; see the todo.
+  - id: everything-bofa-rewards-member
+    match: { any: true }
+    rate: 1.1
+    requires: { membership: bofa-rewards-member }
+    note: 1x plus the 10% BofA Rewards Member bonus.
+  - id: everything-bofa-rewards-preferred-plus
+    match: { any: true }
+    rate: 1.25
+    requires: { membership: bofa-rewards-preferred-plus }
+    note: 1x plus the 25% BofA Rewards Preferred Plus bonus.
+  - id: everything-bofa-rewards-preferred-honors
+    match: { any: true }
+    rate: 1.5
+    requires: { membership: bofa-rewards-preferred-honors }
+    note: 1x plus the 50% BofA Rewards Preferred Honors bonus.
+  - id: everything-bofa-rewards-premier
+    match: { any: true }
+    rate: 1.75
+    requires: { membership: bofa-rewards-premier }
+    note: 1x plus the 75% BofA Rewards Premier bonus.
+evidence:
+  - rule: base_rate
+    url: https://www.bankofamerica.com/credit-cards/products/norwegian-cruise-lines-credit-card/
+    quote: 'Earn 1 WorldPoints® point per $1 spent on all other purchases'
+  - rule: base_rate
+    url: https://www.bankofamerica.com/credit-cards/terms-and-conditions/?campaignid=4081937&productoffercode=PH&locale=en_US
+    quote: 'Earn 1 point (base point) for every $1 of Net Purchases'
+  - rule: norwegian
+    url: https://www.bankofamerica.com/credit-cards/products/norwegian-cruise-lines-credit-card/
+    quote: 'Earn 3 WorldPoints® points for every $1 spent on Norwegian purchases'
+  - rule: norwegian
+    url: https://www.bankofamerica.com/credit-cards/terms-and-conditions/?campaignid=4081937&productoffercode=PH&locale=en_US
+    quote: 'contain either “Norwegian Cruise Line” or the name of a Norwegian Cruise Line vessel'
+  - rule: airlines-and-hotels
+    url: https://www.bankofamerica.com/credit-cards/products/norwegian-cruise-lines-credit-card/
+    quote: 'Earn 2 WorldPoints® points per $1 spent on eligible air and hotel purchases'
+  - rule: airlines-and-hotels
+    url: https://www.bankofamerica.com/credit-cards/terms-and-conditions/?campaignid=4081937&productoffercode=PH&locale=en_US
+    quote: 'Net Purchases made at Airlines, Hotels, Motels, Inns and Resorts (individual major airline carriers and hotel/motel chains)'
+  - rule: everything-bofa-rewards-member
+    url: https://www.bankofamerica.com/credit-cards/products/norwegian-cruise-lines-credit-card/
+    quote: 'starting with a rewards bonus on every credit card purchase'
+  - rule: everything-bofa-rewards-member
+    url: https://www.bankofamerica.com/bofa-rewards/increasing-bofa-rewards-with-credit-cards/
+    quote: 'bonus of 10% for the Member tier'
+  - rule: everything-bofa-rewards-member
+    url: https://www.bankofamerica.com/bofa-rewards/increasing-bofa-rewards-with-credit-cards/
+    quote: 'a purchase that earns 100 base points will actually earn 110, 125, 150, or 175 points'
+  - rule: everything-bofa-rewards-preferred-plus
+    url: https://www.bankofamerica.com/bofa-rewards/increasing-bofa-rewards-with-credit-cards/
+    quote: '25% for the Preferred Plus tier'
+  - rule: everything-bofa-rewards-preferred-honors
+    url: https://www.bankofamerica.com/bofa-rewards/increasing-bofa-rewards-with-credit-cards/
+    quote: '50% for the Preferred Honors tier'
+  - rule: everything-bofa-rewards-premier
+    url: https://www.bankofamerica.com/bofa-rewards/increasing-bofa-rewards-with-credit-cards/
+    quote: 'or 75% for the Premier tier'
+  - rule: annual_fee
+    url: https://www.bankofamerica.com/credit-cards/terms-and-conditions/?campaignid=4081937&productoffercode=PH&locale=en_US
+    quote: 'Annual Fee None'
+  - rule: foreign_transaction_fee
+    url: https://www.bankofamerica.com/credit-cards/terms-and-conditions/?campaignid=4081937&productoffercode=PH&locale=en_US
+    quote: 'Foreign Transaction None'
+  - rule: welcome_offer
+    url: https://www.ncl.com/world-points
+    quote: 'after making at least $1,500 in purchases in the first 90 days of account opening'
+  - rule: welcome_offer
+    url: https://www.ncl.com/world-points
+    quote: 'Apply Now and Get a 30,000 Bonus Points offer'
+  - rule: welcome_offer
+    url: https://www.bankofamerica.com/credit-cards/terms-and-conditions/?campaignid=4081937&productoffercode=PH&locale=en_US
+    quote: 'You will qualify for 30,000 bonus points if you use your new credit card account'
+todo:
+  - 'The BofA Rewards rules use proposed membership ids: bofa-rewards-member, bofa-rewards-preferred-plus, bofa-rewards-preferred-honors and bofa-rewards-premier. Bank of America''s example adds the bonus to "base points" and says it "does not apply to the bonus earn for certain programs", so whether it applies to the extra points on Norwegian, airline and hotel purchases is unclear; only the 1x base rate is modeled with it.'
+  - WorldPoints can also be redeemed for cash, but no page says what a point is worth as cash; points are valued at their stated onboard-credit and cruise-discount value (1¢).

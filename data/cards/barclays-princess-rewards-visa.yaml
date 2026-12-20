@@ -1,0 +1,56 @@
+id: barclays-princess-rewards-visa
+name: Princess Rewards Visa Card
+short_name: Princess Rewards Visa
+color: '#0d2a52'
+issuer: barclays
+network: visa # Visa Signature
+currency: princess-rewards-points
+last_verified: 2026-12-18
+verified_by: claude
+source_urls:
+  # Barclays' card page, the one Princess's card FAQ links to (Barclays' old
+  # card page now says the offer has expired), and its Terms and Conditions.
+  - https://cards.barclaycardus.com/banking/credit-card/princess/visa-signature/co-brand-partner-site/e423c6db-0d35-4c90-b12e-eb4514d30704/
+  - https://www.barclaycardus.com/applycontent/TnCs.jsp?tc49250
+base_rate: 1
+annual_fee: 0
+foreign_transaction_fee: 0
+welcome_offer:
+  points: 25000
+  spend: 1000
+  months: 3
+  repeat: { may: true }
+  note: Within 90 days of account opening. Not for current or previous Princess Rewards Visa cardmembers; Barclays may also decline for suspected abusive or gaming activity.
+rules:
+  - id: princess
+    match: { merchants: [princess-cruises] }
+    rate: 2
+    note: Purchases from Princess, online and onboard included. Not cruises booked through a travel agency or another site. Paying with a mobile or digital wallet, a third-party payment account or a seller's mobile card reader may not earn the bonus.
+evidence:
+  - rule: base_rate
+    url: https://cards.barclaycardus.com/banking/credit-card/princess/visa-signature/co-brand-partner-site/e423c6db-0d35-4c90-b12e-eb4514d30704/
+    quote: 'per $1 spent on all other purchases'
+  - rule: base_rate
+    url: https://www.barclaycardus.com/applycontent/TnCs.jsp?tc49250
+    quote: 'You earn 1 Point for every $1 spent on all other Net Purchases.'
+  - rule: princess
+    url: https://cards.barclaycardus.com/banking/credit-card/princess/visa-signature/co-brand-partner-site/e423c6db-0d35-4c90-b12e-eb4514d30704/
+    quote: 'per $1 spent on all Princess purchases including onboard purchases'
+  - rule: princess
+    url: https://www.barclaycardus.com/applycontent/TnCs.jsp?tc49250
+    quote: 'You earn 2 Points for every $1 spent on Net Purchases from Princess including eligible online and onboard purchases.'
+  - rule: annual_fee
+    url: https://cards.barclaycardus.com/banking/credit-card/princess/visa-signature/co-brand-partner-site/e423c6db-0d35-4c90-b12e-eb4514d30704/
+    quote: 'Annual Fee is $0.'
+  - rule: foreign_transaction_fee
+    url: https://www.barclaycardus.com/applycontent/TnCs.jsp?tc49250
+    quote: 'Foreign Transaction 0% of each transaction in U.S. dollars.'
+  - rule: welcome_offer
+    url: https://cards.barclaycardus.com/banking/credit-card/princess/visa-signature/co-brand-partner-site/e423c6db-0d35-4c90-b12e-eb4514d30704/
+    quote: 'after spending $1,000 in qualifying purchases within the first 90 days'
+  - rule: welcome_offer
+    url: https://www.barclaycardus.com/applycontent/TnCs.jsp?tc49250
+    quote: 'Earn 25,000 bonus Points after spending $1,000 on purchases, less credits, returns, and adjustments'
+  - rule: repeat
+    url: https://cards.barclaycardus.com/banking/credit-card/princess/visa-signature/co-brand-partner-site/e423c6db-0d35-4c90-b12e-eb4514d30704/
+    quote: 'if you currently have or previously had an account with us in this program'
