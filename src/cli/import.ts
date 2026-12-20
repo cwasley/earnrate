@@ -206,7 +206,7 @@ function formatAnalysis(
   for (const b of a.bonuses) {
     out.push(
       b.firstPurchase
-        ? `Welcome bonus on ${labelOf(b.cardId)}: qualifying purchase recorded.`
+        ? `Welcome bonus on ${labelOf(b.cardId)}: qualifying purchase found.`
         : `Welcome bonus on ${labelOf(b.cardId)}: ${dollarsAndCents(b.before)} → ${dollarsAndCents(b.after)} of ${dollarsAndCents(b.spend)}${b.deadline ? ` by ${shortDate(b.deadline)}` : ''}.`,
     )
   }
