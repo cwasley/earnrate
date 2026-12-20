@@ -3833,6 +3833,18 @@ describe('Card for here', () => {
     ).toContain('gas')
   })
 
+  test('generated gas station names match the catalog casing', () => {
+    const { rows } = nearby({
+      places: ['Kroger', 'Costco Gasoline'].map((name, index) => ({
+        name,
+        category: 'MKPOICategoryGasStation',
+        meters: 100 + index,
+      })),
+      today,
+    })
+    expect(rows.map((row) => row.query)).toEqual(['Kroger Gas', 'Costco Gas'])
+  })
+
   test("a store's other places are that store, with no part of it guessed", () => {
     const rows = nearby({
       places: [

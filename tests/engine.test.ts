@@ -729,7 +729,7 @@ describe('gas sold at stores', () => {
   test('"kroger gas" is a grocery-store gas station, not Kroger', () => {
     const m = resolveMerchant(catalog, 'Kroger gas', null)
     expect(m).toMatchObject({
-      resolvedName: 'Kroger gas',
+      resolvedName: 'Kroger Gas',
       category: 'gas.grocery_store',
       confidence: 'medium',
     })
@@ -745,7 +745,7 @@ describe('gas sold at stores', () => {
   test('"7-eleven gas" is a gas station that may code as a convenience store', () => {
     for (const text of ['7-Eleven gas', '7-eleven fuel'])
       expect(resolveMerchant(catalog, text, null), text).toMatchObject({
-        resolvedName: '7-Eleven gas',
+        resolvedName: '7-Eleven Gas',
         category: 'gas',
         confidence: 'medium',
         ambiguity: { mayCodeAs: ['convenience_store'] },
