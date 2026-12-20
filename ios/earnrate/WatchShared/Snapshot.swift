@@ -439,7 +439,7 @@ nonisolated enum WatchWords {
         guard figure.hasSuffix("x"), Double(figure.dropLast()) != nil else { return rate }
         let currency = parts[1].lowercased()
         if currency.hasSuffix("miles") { return "\(figure) miles" }
-        if currency.hasSuffix(" points") || currency == "chase ultimate rewards" { return "\(figure) points" }
+        if currency.hasSuffix(" points") { return "\(figure) points" }
         return String(figure)
     }
 

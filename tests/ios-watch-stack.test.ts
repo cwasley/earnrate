@@ -261,7 +261,7 @@ test.skipIf(!swiftc)(
           'Gas station',
           'earnrate, Check on iPhone',
         ].join('|'),
-        'rates|1x points|4x points|1.5x miles|2x|5%|1% · Gap only|Nets about $12.50 after the IRS fee',
+        'rates|1x|4x points|1.5x miles|2x|5%|1% · Gap only|Nets about $12.50 after the IRS fee',
         // Asked again after every face write, changed or not.
         'written|3',
         // Woken when Here's time is up, the Lock Screen's store goes or the
