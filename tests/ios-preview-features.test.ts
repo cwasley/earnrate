@@ -14,12 +14,23 @@ const source = (file: string) => readFileSync(path.join(SWIFT, file), 'utf8')
 
 const GATE = `import Foundation
 
-let name = "earnrate-preview-\\(ProcessInfo.processInfo.processIdentifier)"
-let defaults = UserDefaults(suiteName: name)!
-defaults.set("80 sandbox", forKey: PreviewFeatures.retiredKey)
-PreviewFeatures.forgetRetired(defaults)
-print("\\(PreviewFeatures.on)|\\(defaults.object(forKey: PreviewFeatures.retiredKey) == nil)")
-defaults.removePersistentDomain(forName: name)
+MainActor.assumeIsolated {
+    let name = "earnrate-preview-\\(ProcessInfo.processInfo.processIdentifier)"
+    let defaults = UserDefaults(suiteName: name)!
+    defaults.set("80 sandbox", forKey: PreviewFeatures.retiredKey)
+    PreviewFeatures.forgetRetired(defaults)
+    print("\\(PreviewFeatures.on)|\\(defaults.object(forKey: PreviewFeatures.retiredKey) == nil)")
+    defaults.removePersistentDomain(forName: name)
+    for feature in PreviewFeatures.Feature.allCases {
+        PreviewFeatures.use([feature.rawValue, "future"])
+        print(PreviewFeatures.Feature.allCases.filter { !PreviewFeatures.on($0) }.map(\\.rawValue).joined(separator: ","))
+    }
+    PreviewFeatures.use(["future"])
+    print(PreviewFeatures.Feature.allCases.allSatisfy { PreviewFeatures.on($0) })
+    PreviewFeatures.use(["nudgeUsed"])
+    PreviewFeatures.use([])
+    print(PreviewFeatures.Feature.allCases.allSatisfy { PreviewFeatures.on($0) })
+}
 `
 
 const WATCH = `import Foundation
@@ -48,7 +59,7 @@ line([WatchRecording.enabled(nil, launched: false), WatchRecording.enabled(nil, 
 `
 
 describe.skipIf(!swiftc)('the preview gate', () => {
-  test('is fixed when the app is built: on in Debug and preview archives, off in a plain Release', async () => {
+  test('ships on in Release, Debug and preview, with one off switch per feature', async () => {
     const dir = await mkdtemp(path.join(tmpdir(), 'earnrate-preview-'))
     try {
       await writeFile(path.join(dir, 'main.swift'), GATE)
@@ -75,7 +86,19 @@ describe.skipIf(!swiftc)('the preview gate', () => {
           built('debug', ['DEBUG']),
           built('preview', ['EARNRATE_PREVIEW']),
         ]),
-      ).toEqual(['false|true', 'true|true', 'true|true'])
+      ).toEqual(
+        Array<string>(3).fill(
+          [
+            'true|true',
+            'lockScreen',
+            'watchHere',
+            'watchPurchases',
+            'nudgeUsed',
+            'true',
+            'true',
+          ].join('\n'),
+        ),
+      )
     } finally {
       await rm(dir, { recursive: true, force: true })
     }
@@ -122,34 +145,24 @@ describe.skipIf(!swiftc)('the preview gate', () => {
 })
 
 describe('what the preview gate turns on', () => {
-  test('the Lock Screen pick, Here on a Watch and Watch purchases read it', () => {
+  test('each of the four features reads its own switch', () => {
     expect(source('earnrate/ShoppingSession.swift')).toContain(
-      'static var offered: Bool { PreviewFeatures.on }',
+      'static var offered: Bool { PreviewFeatures.on(.lockScreen) }',
     )
     expect(source('earnrate/WatchArrival.swift')).toContain(
-      'static var offered: Bool { PreviewFeatures.on }',
-    )
-    expect(source('earnrate/WatchBooking.swift')).toMatch(
-      /#if DEBUG\s*static var enabled: Bool \{ UserDefaults\.standard\.bool\(forKey: "EarnrateWatchBooking"\) \}\s*#else\s*static var enabled: Bool \{ PreviewFeatures\.on \}\s*#endif/,
+      'static var offered: Bool { PreviewFeatures.on(.watchHere) }',
     )
     expect(source('earnrate/WatchBooking.swift')).toContain(
-      'static var shown: Bool { enabled && WatchArrival.offered }',
+      'static var enabled: Bool { PreviewFeatures.on(.watchPurchases) }',
+    )
+    expect(source('earnrate/StoreNudges.swift')).toContain(
+      'static var offersUse: Bool { PreviewFeatures.on(.nudgeUsed) }',
     )
   })
 
-  test('reads nothing at run time: no StoreKit, no saved answer, never in the Release configuration', () => {
-    const gate = source('earnrate/PreviewFeatures.swift')
-    expect(gate).not.toMatch(
-      /StoreKit|AppTransaction|UserDefaults\.standard\.(set|string|bool)/,
-    )
-    expect(gate).toMatch(
-      /#if DEBUG \|\| EARNRATE_PREVIEW\s*static let on = true\s*#else\s*static let on = false\s*#endif/,
-    )
-    expect(source('earnrate/EarnrateApp.swift')).not.toContain(
-      'PreviewFeatures',
-    )
+  test('loads the last list before nudges start and leaves Release without the preview label', () => {
     expect(source('earnrate/Reminders.swift')).toMatch(
-      /didFinishLaunchingWithOptions[^\n]*\{\n[^}]*PreviewFeatures\.forgetRetired\(\)/,
+      /PreviewFeatures\.use\(CardData\.featureOff\(\)\)\s*StoreNudges\.shared\.launch\(\)/,
     )
     expect(source('earnrate.xcodeproj/project.xcproj')).not.toContain(
       'EARNRATE_PREVIEW',

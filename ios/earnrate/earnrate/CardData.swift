@@ -135,6 +135,24 @@ nonisolated enum CardData {
         UserDefaults.standard.set(keep(news, at: storedNews), forKey: newsSavedKey)
     }
 
+    // An empty saved list also marks that the ETag covers the switches.
+    static let featureOffKey = "cardDataFeatureOff"
+
+    static func featureOff() -> [String] {
+        UserDefaults.standard.stringArray(forKey: featureOffKey) ?? []
+    }
+
+    static func saveFeatureOff(_ off: [String]) {
+        UserDefaults.standard.set(off, forKey: featureOffKey)
+    }
+
+    static func featureOff(in versionFile: Data) -> [String] {
+        struct Switches: Decodable {
+            let off: [String]?
+        }
+        return (try? JSONDecoder().decode(Switches.self, from: versionFile))?.off ?? []
+    }
+
     // The `checks` object of a catalog-version.json as it came, if it has
     // one; never a reason to refuse the file.
     static func checks(in versionFile: Data) -> Data? {
@@ -164,7 +182,7 @@ nonisolated struct CardDataFetcher {
 
     enum Latest {
         case unchanged
-        case version(CatalogVersion, etag: String?, checks: Data?, news: Data?)
+        case version(CatalogVersion, etag: String?, checks: Data?, news: Data?, off: [String])
     }
 
     let base: URL
@@ -189,7 +207,7 @@ nonisolated struct CardDataFetcher {
         if http.statusCode == 304 { return .unchanged }
         guard http.statusCode == 200 else { throw URLError(.badServerResponse) }
         let version = try JSONDecoder().decode(CatalogVersion.self, from: data)
-        return .version(version, etag: http.value(forHTTPHeaderField: "ETag"), checks: CardData.checks(in: data), news: CardData.news(in: data))
+        return .version(version, etag: http.value(forHTTPHeaderField: "ETag"), checks: CardData.checks(in: data), news: CardData.news(in: data), off: CardData.featureOff(in: data))
     }
 
     func catalog(_ version: String) async throws -> String {

@@ -24,12 +24,12 @@ const swiftc =
 
 // The app's own fetcher (CardData.swift), compiled on its own, asks a local
 // server for catalog-version.json and prints what it made of it.
-const harness = (news: boolean) => `import Foundation
+const harness = (news: boolean, switches = false) => `import Foundation
 
 let base = URL(string: CommandLine.arguments[1])!
 do {
     let latest = try await CardDataFetcher(base: base).latest(etag: nil)
-    if case .version(let version, _, let checks${news ? ', let news' : ''}) = latest {
+    if case .version(let version, _, let checks${news ? ', let news' : ''}${switches ? ', let off' : ''}) = latest {
         print("version \\(version.version)")
         print("checks \\(checks.map { String(decoding: $0, as: UTF8.self) } ?? "none")")${
           news
@@ -37,12 +37,13 @@ do {
         print("news \\(news.map { String(decoding: $0, as: UTF8.self) } ?? "none")")`
             : ''
         }
+        ${switches ? 'if !off.isEmpty { print("off " + off.joined(separator: ",")) }' : ''}
     }
 } catch {
     print("refused \\(error)")
 }
 `
-const HARNESS = harness(true)
+const HARNESS = harness(true, true)
 // Builds before 1.5.2 had no news in their fetcher's answer.
 const SHIPPED_HARNESS = harness(false)
 
@@ -121,6 +122,8 @@ const FILES: Record<string, unknown> = {
     checks: { 'amex-platinum': '2026-12-01' },
   },
   news: withNews,
+  off: { ...withNews, off: ['watchHere', 'future'] },
+  malformedOff: { ...withNews, off: ['watchHere', 1] },
   without: { format: 1, version: '2026.12.05.6' },
   odd: { format: 1, version: '2026.12.05.6', checks: ['amex-platinum'] },
 }
@@ -228,6 +231,12 @@ describe.skipIf(!swiftc)("the app's card data check", () => {
     expect(await fetchVersion('news')).toBe(
       builtRead(JSON.stringify(sorted(withNews.news ?? []))),
     )
+  })
+
+  test('reads a list of strings and treats an unreadable list as all on', async () => {
+    const expected = builtRead(JSON.stringify(sorted(withNews.news ?? [])))
+    expect(await fetchVersion('off')).toBe(expected + '\noff watchHere,future')
+    expect(await fetchVersion('malformedOff')).toBe(expected)
   })
 
   test('iPhone 1.3 reads one with news too', async () => {

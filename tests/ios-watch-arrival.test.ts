@@ -204,7 +204,9 @@ test('Here lasts as long on the phone as in the engine', async () => {
   )
   expect(lasts).not.toBeNull()
   expect(Number(lasts?.[1]) * Number(lasts?.[2]) * 1000).toBe(WATCH_HERE_MS)
-  expect(arrival).toContain('static var offered: Bool { PreviewFeatures.on }')
+  expect(arrival).toContain(
+    'static var offered: Bool { PreviewFeatures.on(.watchHere) }',
+  )
 })
 
 test('the engine answers the store the phone sends as Here, and nothing once it expires', () => {
