@@ -70,16 +70,15 @@ function checkRule(
   cardId: string,
   ruleId: string | null,
   what: string,
-  checkNote = false,
+  lockScreen = false,
 ) {
-  const rule = catalog.cards
-    .find((c) => c.id === cardId)
-    ?.rules.find((r) => r.id === ruleId)
+  const card = catalog.cards.find((c) => c.id === cardId)
+  const rule = card?.rules.find((r) => r.id === ruleId)
   expect(rule?.requires?.membership, what).toBeUndefined()
   expect(rule?.requires?.payment, what).toBeUndefined()
   expect(rule?.min_amount, what).toBeUndefined()
   expect(['any', 'in_store', undefined], what).toContain(rule?.channel)
-  if (checkNote && rule?.note)
+  if (lockScreen && card?.only_at && rule?.note)
     expect(plainRuleNote(catalog, cardId, rule), what).toBe(true)
 }
 
@@ -174,7 +173,7 @@ test('Watch and Lock Screen picks keep their structured holds across the catalog
   expect(held).toBeGreaterThan(100)
 }, 120_000)
 
-test('a changed rule note keeps the Lock Screen pick on the phone and stays in Watch details', () => {
+test('a long rule note keeps the rate on the Lock Screen and stays in Watch details', () => {
   const gold = {
     cards: [{ id: 'amex-gold' }, { id: 'citi-double-cash' }],
   }
@@ -191,6 +190,8 @@ test('a changed rule note keeps the Lock Screen pick on the phone and stays in W
   expect(listed.lock.pick?.keys.ruleId).toBe('us-supermarkets')
   expect(listed.here?.pick?.cardId).toBe('amex-gold')
 
+  const note =
+    'Supermarket purchases exclude superstores, warehouse clubs, convenience stores and meal-kit delivery services.'
   const changed: Catalog = {
     ...catalog,
     cards: catalog.cards.map((card) =>
@@ -198,9 +199,7 @@ test('a changed rule note keeps the Lock Screen pick on the phone and stays in W
         ? {
             ...card,
             rules: card.rules.map((r) =>
-              r.id === 'us-supermarkets'
-                ? { ...r, note: `${r.note ?? ''} Paid in the app only.` }
-                : r,
+              r.id === 'us-supermarkets' ? { ...r, note } : r,
             ),
           }
         : card,
@@ -209,12 +208,10 @@ test('a changed rule note keeps the Lock Screen pick on the phone and stays in W
   useCatalog(changed)
   try {
     const after = glance()
-    expect(after.lock).toEqual({ pick: null, withheld: 'condition' })
+    expect(after.lock).toEqual(listed.lock)
     expect(after.here?.pick?.cardId).toBe('amex-gold')
     expect(after.here?.open).toBeNull()
-    expect(after.here?.detail.conditions.join(' ')).toContain(
-      'Paid in the app only.',
-    )
+    expect(after.here?.detail.conditions.join(' ')).toContain(note)
   } finally {
     useCatalog(catalog)
   }
