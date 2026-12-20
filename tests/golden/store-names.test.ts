@@ -347,6 +347,16 @@ describe('cruise merchants', () => {
   })
 
   test.each([
+    'Carnival booking onboard through Chase Travel',
+    'Carnival onboard booking through Chase Travel',
+  ])('%s keeps its booking portal', (input) => {
+    expect(resolve(input)).toMatchObject({
+      merchantId: 'chase-travel',
+      bookedThrough: { brand: 'Carnival Cruise Line', site: 'Chase Travel' },
+    })
+  })
+
+  test.each([
     ['Carnival cruise deposit onboard', 'carnival'],
     ['Carnival cruise fares onboard', 'carnival'],
     ['Carnival cruise tickets paid onboard', 'carnival'],
@@ -418,6 +428,8 @@ describe('cruise merchants', () => {
     ['VIKING CRUISES', 'viking-cruises'],
     ['VIKING OCEAN CRUISES', 'viking-cruises'],
     ['VIKING RIVER CRUISES', 'viking-cruises'],
+    ['Viking Ocean Cruise', 'viking-cruises'],
+    ['Viking river cruise on the Rhine', 'viking-cruises'],
     ['Viking', 'viking-cruises'],
     ['Royal Caribbean', 'royal-caribbean'],
     ['ROYAL CARIBBEAN CRUISES', 'royal-caribbean'],
@@ -428,6 +440,28 @@ describe('cruise merchants', () => {
     expect(resolvePlace(catalog, input, null)).toMatchObject({
       category: 'travel.cruise',
       merchantId,
+    })
+  })
+
+  test.each([
+    ['Carnival Grill', 'dining'],
+    ['Carnival Cruise Line Grill', 'dining'],
+    ['Viking', 'grocery.supermarket'],
+    ['Royal Caribbean SeaPass', 'gas'],
+    ['Norwegian Cruise Line', 'travel.hotels'],
+  ])('%s does not match a cruise line at a %s place', (input, kind) => {
+    expect(resolvePlace(catalog, input, null, kind).merchantId).toBeNull()
+  })
+
+  test.each([
+    ['Carnival', 'marina'],
+    ['Carnival Terminal', 'port'],
+    ['Carnival Office', 'travel'],
+    ['Carnival Terminal', 'travel.cruise'],
+  ])('%s matches Carnival at a %s place', (input, kind) => {
+    expect(resolvePlace(catalog, input, null, kind)).toMatchObject({
+      category: 'travel.cruise',
+      merchantId: 'carnival',
     })
   })
 

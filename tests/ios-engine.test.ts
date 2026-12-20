@@ -3676,6 +3676,56 @@ describe('Card for here', () => {
     { name: 'Little Shop', category: 'MKPOICategoryStore', meters: 30 },
   ]
 
+  test('the Maps kind decides whether a name belongs to a cruise line', () => {
+    const rows = nearby({
+      places: [
+        {
+          name: 'Carnival Grill',
+          category: 'MKPOICategoryRestaurant',
+          meters: 10,
+        },
+        {
+          name: 'Carnival Cruise Line Grill',
+          category: 'MKPOICategoryRestaurant',
+          meters: 20,
+        },
+        { name: 'Viking', category: 'MKPOICategoryFoodMarket', meters: 30 },
+        { name: 'Royal Caribbean', category: 'MKPOICategoryStore', meters: 40 },
+        { name: 'Carnival', category: 'MKPOICategoryMarina', meters: 50 },
+      ],
+      today,
+    }).rows
+    expect(rows.map(({ query, kind }) => [query, kind])).toEqual([
+      ['Carnival Grill', 'dining'],
+      ['Carnival Cruise Line Grill', 'dining'],
+      ['Viking', 'grocery.supermarket'],
+      ['Royal Caribbean', null],
+      ['Carnival Cruise Line', null],
+    ])
+    const opened = answer({
+      query: 'Viking',
+      kind: 'grocery.supermarket',
+      kindFrom: 'apple',
+      whole: true,
+      today,
+    })
+    expect(opened.kinds?.lead).toBeDefined()
+    const storefront = answer({
+      query: 'Royal Caribbean',
+      appleKind: 'MKPOICategoryStore',
+      whole: true,
+      today,
+    })
+    expect(storefront.kinds).not.toBeNull()
+    expect(
+      nudgeStores({
+        places: [
+          { name: 'Viking', category: 'MKPOICategoryFoodMarket', meters: 30 },
+        ],
+      }).everyday,
+    ).toMatchObject([{ query: 'Viking', kind: 'grocery.supermarket' }])
+  })
+
   test('places come nearest first: by name, by Apple kind, or asking', () => {
     const rows = nearby({ places, today }).rows
     expect(rows.map((r) => r.title)).toEqual([
