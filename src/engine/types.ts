@@ -266,6 +266,7 @@ export type Recommendation = {
 }
 
 export type RecordedPurchase = {
+  payment?: PaymentMethod | null
   cardId: string
   merchant: string
   amount: number

@@ -28,7 +28,7 @@ struct TripSections: View {
 }
 
 // A section's title with a quiet note at its end ("Every card").
-private struct TitleWithNote: View {
+struct TitleWithNote: View {
     let title: String
     let note: String?
     @Environment(\.dynamicTypeSize) private var size
@@ -60,7 +60,7 @@ private struct TitleWithNote: View {
 }
 
 // A small chip: gray, or the accent's tint for the backup.
-private struct TripChip: View {
+struct TripChip: View {
     let text: String
     var tone: Tone = .plain
 
@@ -98,7 +98,7 @@ private struct TripChip: View {
 }
 
 // Side by side, or one above the other at the accessibility sizes.
-private struct Pairs<Content: View>: View {
+struct Pairs<Content: View>: View {
     @Environment(\.dynamicTypeSize) private var size
     @ViewBuilder let content: Content
 
@@ -113,7 +113,7 @@ private struct Pairs<Content: View>: View {
 // A tile that opens a screen. Tiles share a list row, and a row fires every
 // NavigationLink in it, so each is a borderless button that pushes its one
 // route onto the showing tab's path.
-private struct TileButton<Label: View>: View {
+struct TileButton<Label: View>: View {
     let route: Route
     let open: (Route) -> Void
     @ViewBuilder let label: Label
@@ -131,7 +131,7 @@ private struct TileButton<Label: View>: View {
 }
 
 // A tile on the backdrop: the surface, rounded, as the list's rows are.
-private extension View {
+extension View {
     func tile() -> some View {
         padding(14)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -148,6 +148,7 @@ private extension View {
 // With no cards saved: every card's best two abroad, side by side.
 struct TripPairSection: View {
     let pair: TripState.Pair
+    let localCurrency: String?
     let open: (Route) -> Void
     @Environment(\.dynamicTypeSize) private var size
 
@@ -179,10 +180,11 @@ struct TripPairSection: View {
         } header: {
             TitleWithNote(title: pair.title, note: pair.note)
         } footer: {
-            if let line = pair.line {
-                Text(line)
-                    .foregroundStyle(Color.inkSecondary)
+            VStack(alignment: .leading, spacing: 4) {
+                if let line = pair.line { Text(line) }
+                if let localCurrency { Text(localCurrency) }
             }
+            .foregroundStyle(Color.inkSecondary)
         }
         .surfaceRows()
     }
@@ -225,12 +227,22 @@ private struct TripPackSection: View {
 
 // A card's row: its picture, its name and what's under it, and a figure at
 // the end; at the accessibility sizes the figure goes under the name.
-private struct TripCardLine<Below: View>: View {
+struct TripCardLine<Below: View>: View {
     let card: CardRow
     let rate: String
     var title: String?
+    // Small, over the name: "Put on the account".
+    var label: String?
     @ViewBuilder let below: Below
     @Environment(\.dynamicTypeSize) private var size
+
+    @ViewBuilder private var over: some View {
+        if let label {
+            Text(label)
+                .font(.footnote)
+                .foregroundStyle(Color.inkSecondary)
+        }
+    }
 
     private var name: some View {
         WholeWords(card.narrowName)
@@ -252,6 +264,7 @@ private struct TripCardLine<Below: View>: View {
                 if let title {
                     Text(title).font(.body.weight(.semibold))
                 }
+                over
                 name
                 figure
                 below
@@ -265,6 +278,7 @@ private struct TripCardLine<Below: View>: View {
                     if let title {
                         Text(title).font(.body.weight(.semibold))
                     }
+                    over
                     name
                     below
                 }
@@ -276,10 +290,6 @@ private struct TripCardLine<Below: View>: View {
     }
 }
 
-// Book with: the flights and hotels tiles, the one line the engine gives
-// when a credit named a tile's card, with its "Why"; in the U.S. the car
-// rental row; with no cards, the
-// highest rates with an annual fee.
 private struct TripBookSections: View {
     let state: TripState
     let open: (Route) -> Void
@@ -288,8 +298,16 @@ private struct TripBookSections: View {
 
     var body: some View {
         Section {
-            Pairs {
-                ForEach(state.tiles) { TripBookTile(book: $0, open: open) }
+            VStack(alignment: .leading, spacing: 10) {
+                ForEach(Array(stride(from: 0, to: state.tiles.count, by: 2)), id: \.self) { i in
+                    Pairs {
+                        ForEach(state.tiles[i..<min(i + 2, state.tiles.count)]) { TripBookTile(book: $0, open: open) }
+                        if i + 1 >= state.tiles.count {
+                            Color.clear.frame(maxWidth: .infinity, maxHeight: 0)
+                        }
+                    }
+                    .fixedSize(horizontal: false, vertical: true)
+                }
             }
             .tilesRow()
         } header: {
@@ -409,7 +427,7 @@ private struct TripIcon: View {
 // A booking tile: the kind, the card, its rate, the site it needs and its
 // unused credit. At the accessibility sizes the icon and card picture give
 // their room to the words.
-private struct TripBookTile: View {
+struct TripBookTile: View {
     let book: TripState.Book
     let open: (Route) -> Void
     @Environment(\.dynamicTypeSize) private var size
@@ -432,9 +450,10 @@ private struct TripBookTile: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 6) {
                 if !size.isAccessibilitySize {
-                    Image(systemName: book.key == "travel.hotels" ? "bed.double" : "airplane")
+                    Image(systemName: CategorySymbol.of(book.key))
                         .font(.caption)
                         .foregroundStyle(.tint)
+                        .accessibilityHidden(true)
                 }
                 Text(book.label)
                     .font(.footnote)

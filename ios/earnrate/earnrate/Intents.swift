@@ -195,7 +195,7 @@ struct EarnrateShortcuts: AppShortcutsProvider {
                 "Which card here in \(.applicationName)",
                 "Card for here in \(.applicationName)",
             ],
-            shortTitle: "Card for Here",
+            shortTitle: "Card for here",
             systemImageName: "location.fill"
         )
     }

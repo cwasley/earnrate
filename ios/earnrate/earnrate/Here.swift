@@ -161,6 +161,7 @@ struct HereScreen: View {
         .background { CardBackdrop(arts: []) }
         .navigationTitle(model.home?.here.title ?? "")
         .task(id: attempt) { await find() }
+        .task { await checkTrip() }
         // A kind picked on a place's answer shows when coming back.
         .onChange(of: PlaceKinds.shared.revision) {
             Task { await relist() }
@@ -172,49 +173,109 @@ struct HereScreen: View {
         .onChange(of: scenePhase) {
             // Back from Settings with location turned on.
             if scenePhase == .active, state == .denied, !HereFinder.denied { attempt += 1 }
+            if scenePhase == .active { Task { await checkTrip() } }
         }
     }
 
+    private var lockScreen: Bool {
+        NudgePreference.offered && StoreNudges.shared.on && StoreNudges.shared.delivery == .lockScreen
+    }
+
+    // Access or Live Activities changed in the Settings app, or the trip's
+    // hour passed while the app was away.
+    private func checkTrip() async {
+        guard lockScreen else { return }
+        ShoppingSession.shared.reconcile()
+        await StoreNudges.shared.refreshAccess()
+    }
+
+    // With Lock Screen chosen, the trip's controls come first, above the
+    // stores or whatever stands in their place.
     @ViewBuilder
     private func content(_ here: Here) -> some View {
+        if lockScreen, let nudges = model.home?.nudges {
+            List {
+                Section {
+                    TripControls(text: nudges, place: .here)
+                } header: {
+                    Text(ShoppingCopy.lockScreen).foregroundStyle(Color.inkSecondary)
+                } footer: {
+                    TripFooter(place: .here, running: TripPanel.current(model).onTrip, auto: StoreNudges.shared.mode == .auto)
+                }
+                .surfaceRows()
+                switch state {
+                case .finding:
+                    Section {
+                        ProgressView { Text(here.finding).foregroundStyle(Color.inkSecondary) }
+                            .frame(maxWidth: .infinity)
+                    }
+                    .listRowBackground(Color.clear)
+                case .denied:
+                    Section { Notice(notice: here.denied, symbol: "location.slash") { openSettings() } }
+                        .listRowBackground(Color.clear)
+                case .failed:
+                    Section { Notice(notice: here.failed, symbol: "location.magnifyingglass") { attempt += 1 } }
+                        .listRowBackground(Color.clear)
+                case .rows(let rows, _) where rows.isEmpty:
+                    Section { Notice(notice: here.empty, symbol: "mappin.slash", action: nil) }
+                        .listRowBackground(Color.clear)
+                case .rows(let rows, let found):
+                    rowsSection(rows, found, here)
+                }
+            }
+            .cardBackdrop([])
+            .refreshable { await find() }
+        } else {
+            places(here)
+        }
+    }
+
+    private func openSettings() {
+        if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+    }
+
+    @ViewBuilder
+    private func places(_ here: Here) -> some View {
         switch state {
         case .finding:
             ProgressView { Text(here.finding).foregroundStyle(Color.inkSecondary) }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         case .denied:
-            Notice(notice: here.denied, symbol: "location.slash") {
-                if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
-            }
+            Notice(notice: here.denied, symbol: "location.slash") { openSettings() }
         case .failed:
             Notice(notice: here.failed, symbol: "location.magnifyingglass") { attempt += 1 }
         case .rows(let rows, _) where rows.isEmpty:
             Notice(notice: here.empty, symbol: "mappin.slash", action: nil)
         case .rows(let rows, let found):
             List {
-                Section {
-                    ForEach(rows) { row in
-                        RowLink(value: Route.place(row.query, kind: row.kind, from: row.kindFrom, at: Spot(row.title, place: row.place, in: found))) {
-                            HereRow(row: row)
-                        }
-                    }
-                } header: {
-                    // A header, not a row: a row's link gets List's own
-                    // chevron next to the banner's.
-                    if AbroadMode.shared.on {
-                        AbroadBanner()
-                            .textCase(nil)
-                            .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 8, trailing: 0))
-                    }
-                } footer: {
-                    Text(here.footer)
-                        .foregroundStyle(Color.inkSecondary)
-                        .endsList()
-                }
-                .surfaceRows()
+                rowsSection(rows, found, here)
             }
             .cardBackdrop([])
             .refreshable { await find() }
         }
+    }
+
+    private func rowsSection(_ rows: [NearbyRow], _ found: [FoundPlace], _ here: Here) -> some View {
+        Section {
+            ForEach(rows) { row in
+                RowLink(value: Route.place(row.query, kind: row.kind, from: row.kindFrom, at: Spot(row.title, place: row.place, in: found, exact: row.exact))) {
+                    HereRow(row: row)
+                }
+            }
+        } header: {
+            // A header, not a row: a row's link gets List's own
+            // chevron next to the banner's.
+            if AbroadMode.shared.on {
+                AbroadBanner()
+                    .textCase(nil)
+                    .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 8, trailing: 0))
+            }
+        } footer: {
+            Text(here.footer)
+                .foregroundStyle(Color.inkSecondary)
+                .endsList()
+        }
+        .surfaceRows()
     }
 
     private func relist() async {

@@ -47,7 +47,7 @@ Each area's rules sit in a `CLAUDE.md` in its folder, which Claude Code loads wh
 
 ## Releasing
 
-The steps are in `scripts/CLAUDE.md` (Releasing): `yarn check:no-minus`, the version in four files, a GitHub release that stages the npm package for Collin's 2FA approval, the registry workflow, then `yarn deploy remote`. Nothing is live until he approves. A data release (any change under `data/`) also needs the site, the hosted server and the pass signer redeployed: see `data/CLAUDE.md`.
+The steps are in `scripts/CLAUDE.md` (Releasing): `yarn check:no-minus`, the version in four files, a GitHub release that stages the npm package for Collin's 2FA approval, the registry workflow, then `yarn deploy remote`. Nothing is live until he approves. iPhone archives come from `yarn ios:archive` (`scripts/CLAUDE.md`, iPhone archives): App Review only ever gets one made without `--preview`. A data release (any change under `data/`) also needs the site, the hosted server and the pass signer redeployed: see `data/CLAUDE.md`.
 
 ## Working agreement
 

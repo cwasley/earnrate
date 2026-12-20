@@ -117,6 +117,27 @@ function representative(catalog: Catalog, key: string) {
     : null
 }
 
+export const canDefault = (catalog: Catalog, card: Card) =>
+  !card.only_at &&
+  card.network !== 'store' &&
+  countsAt(catalog, card.currency, [])
+
+// What a saved mapping must pass, short of the wallet, before any surface
+// shows a pick from it.
+export function easyRulesHold(catalog: Catalog, mapping: EasyMapping) {
+  const card = (id: string) => catalog.cards.find((c) => c.id === id)
+  const general = card(mapping.defaultId)
+  if (!general || !canDefault(catalog, general)) return false
+  const { exception } = mapping
+  if (!exception) return true
+  const special = card(exception.cardId)
+  return (
+    special !== undefined &&
+    exception.cardId !== mapping.defaultId &&
+    supportsException(catalog, special, exception.keys)
+  )
+}
+
 export function supportsException(
   catalog: Catalog,
   card: Card,

@@ -58,7 +58,12 @@ import {
   shortDate,
 } from './text.ts'
 import { travelSiteOf } from './travel-sites.ts'
-import type { Confidence, RankedCard, TravelSiteBooking } from './types.ts'
+import type {
+  Confidence,
+  MerchantResolution,
+  RankedCard,
+  TravelSiteBooking,
+} from './types.ts'
 
 type Network = Card['network']
 
@@ -257,7 +262,7 @@ export const TRIP_BOOKINGS = [
 const RENTAL = 'travel.car_rental'
 const PHONE = 'phone'
 
-type Ranking = {
+export type Ranking = {
   ranked: RankedCard[]
   assumptions: string[]
   confidence: Confidence
@@ -285,9 +290,9 @@ function cardOf(catalog: Catalog, id: string): Card {
   return card
 }
 
-type Namer = (cardId: string) => string
+export type Namer = (cardId: string) => string
 
-const namer =
+export const namer =
   (
     catalog: Catalog,
     wallet: Wallet | null,
@@ -298,7 +303,7 @@ const namer =
     wallet?.cards.find((c) => c.id === id)?.checkout_label ??
     shortCardName(catalog.cards.find((c) => c.id === id)?.name ?? id)
 
-function tripCard(
+export function tripCard(
   catalog: Catalog,
   name: Namer,
   r: RankedCard,
@@ -340,16 +345,17 @@ function tripCard(
 
 // The saved cards for one kind of purchase, by rate alone, as the cheat
 // sheet ranks them.
-function heldRanking(
+export function heldRanking(
   catalog: Catalog,
   wallet: Wallet,
-  category: string,
+  place: string | MerchantResolution,
   country: string,
   date: string,
   today: string,
   travelSites = false,
 ): Ranking {
-  const merchant = categoryResolution(catalog, category, null)
+  const merchant =
+    typeof place === 'string' ? categoryResolution(catalog, place, null) : place
   const rec = recommend(
     catalog,
     wallet,
@@ -367,18 +373,28 @@ function heldRanking(
 }
 
 // Every personal card for one kind of purchase, narrowed by `filters`.
-function everyRanking(
+export function everyRanking(
   catalog: Catalog,
-  category: string,
+  place: string | MerchantResolution,
   country: string,
   date: string,
   filters: CardFilters,
   travelSites = false,
 ): Ranking {
+  const merchant =
+    typeof place === 'string' ? categoryResolution(catalog, place, null) : place
   const e = exploreCards(
     catalog,
-    { merchant: null, category, amount: null, channel: null, date, country },
+    {
+      merchant: merchant.input,
+      category: merchant.category,
+      amount: null,
+      channel: null,
+      date,
+      country,
+    },
     { filters, memberships: [], valuations: {}, travelSites },
+    merchant,
   )
   return {
     ranked: e.ranked,
@@ -926,38 +942,39 @@ export const tripDay = (
   today: string,
 ): string => (dates !== null && dates.from > today ? dates.from : today)
 
-export function tripPlan(catalog: Catalog, request: TripRequest): TripPlan {
-  const { today } = request
-  const wallet =
-    request.wallet !== null && request.wallet.cards.length > 0
-      ? request.wallet
-      : null
-  const name = namer(catalog, wallet, request.nameOf)
-  const { abroad, named, place, where } = placeOf(
-    request.country,
-    request.place,
-  )
-  const country = abroad ? request.country.toUpperCase() : 'US'
-  const dates = request.dates ?? null
-  if (dates !== null && dates.to < dates.from)
-    throw new Error(`the trip ends ${dates.to}, before it starts ${dates.from}`)
-  const date = tripDay(dates, today)
-  const datesOut =
-    dates === null
-      ? null
-      : {
-          from: dates.from,
-          to: dates.to,
-          text: dateRange(dates.from, dates.to),
-          now: dates.from <= today && today <= dates.to,
-        }
-  const lead = abroad ? (named ? place : TRIP_TEXT.abroadTitle) : TRIP_TEXT.inUS
-  const title = datesOut === null ? lead : `${lead} · ${datesOut.text}`
-  const assumptions: string[] = [
-    TRIP_TEXT.booked,
-    ...(date === today ? [] : [TRIP_TEXT.firstDay(shortDate(date))]),
-  ]
+export type AbroadPicks = Pick<
+  TripPlan,
+  | 'best'
+  | 'second'
+  | 'bestLine'
+  | 'allCharge'
+  | 'noFeeCards'
+  | 'alsoPack'
+  | 'backup'
+  | 'noBackup'
+>
 
+const NO_PICKS: AbroadPicks = {
+  best: null,
+  second: null,
+  bestLine: null,
+  allCharge: null,
+  noFeeCards: [],
+  alsoPack: [],
+  backup: null,
+  noBackup: null,
+}
+
+// Abroad in one country: the card to use, what else to pack and the backup
+// on another network (every card: the best no-fee pair).
+export function abroadPicks(
+  catalog: Catalog,
+  wallet: Wallet | null,
+  name: Namer,
+  country: string,
+  date: string,
+  today: string,
+): AbroadPicks {
   let best: TripCard | null = null
   let second: TripCard | null = null
   let bestLine: string | null = null
@@ -966,16 +983,15 @@ export function tripPlan(catalog: Catalog, request: TripRequest): TripPlan {
   const alsoPack: TripPackRow[] = []
   let backup: TripCard | null = null
   let noBackup: string | null = null
-  const whileThere: TripPlan['whileThere'] = []
 
-  if (wallet === null && abroad) {
+  if (wallet === null) {
     const pair = everyAbroad(catalog, name, country, date)
     best = pair[0] ?? null
     second = pair[1] ?? null
     if (second) bestLine = TRIP_TEXT.bestLine
   }
 
-  if (wallet !== null && abroad) {
+  if (wallet !== null) {
     const ranking = heldRanking(catalog, wallet, 'other', country, date, today)
     const [top, ...rest] = ranking.ranked
     // Abroad a card whose rewards spend only at its brand is still packed
@@ -1056,6 +1072,65 @@ export function tripPlan(catalog: Catalog, request: TripRequest): TripPlan {
             : TRIP_TEXT.sameNetwork(networkName(best.network))
     }
   }
+
+  return {
+    best,
+    second,
+    bestLine,
+    allCharge,
+    noFeeCards,
+    alsoPack,
+    backup,
+    noBackup,
+  }
+}
+
+export function tripPlan(catalog: Catalog, request: TripRequest): TripPlan {
+  const { today } = request
+  const wallet =
+    request.wallet !== null && request.wallet.cards.length > 0
+      ? request.wallet
+      : null
+  const name = namer(catalog, wallet, request.nameOf)
+  const { abroad, named, place, where } = placeOf(
+    request.country,
+    request.place,
+  )
+  const country = abroad ? request.country.toUpperCase() : 'US'
+  const dates = request.dates ?? null
+  if (dates !== null && dates.to < dates.from)
+    throw new Error(`the trip ends ${dates.to}, before it starts ${dates.from}`)
+  const date = tripDay(dates, today)
+  const datesOut =
+    dates === null
+      ? null
+      : {
+          from: dates.from,
+          to: dates.to,
+          text: dateRange(dates.from, dates.to),
+          now: dates.from <= today && today <= dates.to,
+        }
+  const lead = abroad ? (named ? place : TRIP_TEXT.abroadTitle) : TRIP_TEXT.inUS
+  const title = datesOut === null ? lead : `${lead} · ${datesOut.text}`
+  const assumptions: string[] = [
+    TRIP_TEXT.booked,
+    ...(date === today ? [] : [TRIP_TEXT.firstDay(shortDate(date))]),
+  ]
+
+  const picks = abroad
+    ? abroadPicks(catalog, wallet, name, country, date, today)
+    : NO_PICKS
+  const {
+    best,
+    second,
+    bestLine,
+    allCharge,
+    noFeeCards,
+    alsoPack,
+    backup,
+    noBackup,
+  } = picks
+  const whileThere: TripPlan['whileThere'] = []
 
   if (!abroad) {
     const rank = (category: string) =>

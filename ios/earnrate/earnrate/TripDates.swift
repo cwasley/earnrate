@@ -12,12 +12,55 @@ struct SavedTrip: Codable, Equatable {
     var from: String // YYYY-MM-DD
     var to: String
     var remind: Bool
+    // A cruise; a trip saved before cruises decodes with none.
+    var cruise: Cruise?
 
-    var abroad: Bool { country != "US" }
+    // `country` is the first place abroad it sails from or stops in, or
+    // "US"; `line` nil is a line earnrate doesn't list.
+    struct Cruise: Codable, Equatable {
+        var line: String?
+        var from: String
+        var ports: [String]
+        // Nights on land where it sails from, before and after; a cruise
+        // saved before 1.8 decodes with none.
+        var nightsBefore: Int?
+        var nightsAfter: Int?
+
+        var places: [String] {
+            var seen: [String] = []
+            for code in (from == "US" ? [] : [from]) + ports where !seen.contains(code) {
+                seen.append(code)
+            }
+            return seen
+        }
+
+        // Stops in the U.S. and abroad: abroad mode goes by where the
+        // phone is, not the cruise's days.
+        var mixed: Bool { places.contains("US") && places.contains { $0 != "US" } }
+
+        var fields: [String: Any] {
+            var fields: [String: Any] = ["line": line ?? NSNull(), "from": from, "ports": ports]
+            if let nightsBefore, nightsBefore > 0 { fields["nightsBefore"] = nightsBefore }
+            if let nightsAfter, nightsAfter > 0 { fields["nightsAfter"] = nightsAfter }
+            return fields
+        }
+    }
+
+    var abroad: Bool { country != "US" && cruise?.mixed != true }
     // The trip as abroad mode remembers it: new dates are a new trip.
     var key: String { "\(country)-\(from)" }
 
-    var fields: [String: Any] { ["country": country, "from": from, "to": to, "remind": remind] }
+    var fields: [String: Any] {
+        var fields: [String: Any] = ["country": country, "from": from, "to": to, "remind": remind]
+        if let cruise { fields["cruise"] = cruise.fields }
+        return fields
+    }
+
+    // What the trip page is worked out from.
+    var cacheKey: String {
+        let cruise = cruise.map { "\($0.line ?? "") \($0.from) \($0.ports.joined(separator: ",")) \($0.nightsBefore ?? 0) \($0.nightsAfter ?? 0)" } ?? ""
+        return "\(country) \(from) \(to) \(remind) \(cruise)"
+    }
 
     func now(_ today: String = Day.text(.now)) -> Bool {
         from <= today && today <= to
@@ -66,11 +109,21 @@ struct SavedTrip: Codable, Equatable {
 
     #if DEBUG
     // `-EarnrateTrip JP:2027-03-12:2027-03-22` (`:remind` to add the
-    // reminder): that trip for this launch only, for screenshots.
+    // reminder, `:cruise=royal-caribbean/US/BS+MX` for a cruise, `-` as the
+    // line for another, `/3/2` after the ports for nights on land before and
+    // after): that trip for this launch only, for screenshots.
     func pretend(_ spec: String) {
         let parts = spec.split(separator: ":").map(String.init)
         guard parts.count >= 3 else { return }
-        trip = SavedTrip(country: parts[0], from: parts[1], to: parts[2], remind: parts.contains("remind"))
+        let cruise = parts.first { $0.hasPrefix("cruise=") }.flatMap { part -> SavedTrip.Cruise? in
+            let bits = part.dropFirst("cruise=".count).split(separator: "/").map(String.init)
+            guard bits.count >= 3 else { return nil }
+            return SavedTrip.Cruise(
+                line: bits[0] == "-" ? nil : bits[0], from: bits[1], ports: bits[2].split(separator: "+").map(String.init),
+                nightsBefore: bits.count > 3 ? Int(bits[3]) : nil, nightsAfter: bits.count > 4 ? Int(bits[4]) : nil
+            )
+        }
+        trip = SavedTrip(country: parts[0], from: parts[1], to: parts[2], remind: parts.contains("remind"), cruise: cruise)
     }
     #endif
 }
@@ -144,6 +197,18 @@ struct TripDatesSheet: View {
     @State private var denied = false
     @State private var removing = false
     @State private var all = false
+    @State private var cruise: Bool
+    // The line's merchant id; `lineSet` with none is Another line.
+    @State private var line: String?
+    @State private var lineSet: Bool
+    @State private var sails: String
+    @State private var ports: [String]
+    // Nights on land where it sails from, only when that's abroad.
+    @State private var before: Int
+    @State private var after: Int
+    @State private var allFrom = false
+    @State private var allPorts = false
+    @State private var pickingLine = false
     // Each picked day closes its calendar: SwiftUI can't close a compact
     // picker's calendar, so a new identity draws the picker afresh.
     @State private var picked = [0, 0]
@@ -159,12 +224,26 @@ struct TripDatesSheet: View {
             _leave = State(initialValue: leave)
             _back = State(initialValue: Day.date(saved.to) ?? leave)
             _remind = State(initialValue: saved.remind)
+            _cruise = State(initialValue: saved.cruise != nil)
+            _line = State(initialValue: saved.cruise?.line)
+            _lineSet = State(initialValue: saved.cruise != nil)
+            _sails = State(initialValue: saved.cruise?.from ?? "US")
+            _ports = State(initialValue: saved.cruise?.ports ?? [])
+            _before = State(initialValue: saved.cruise?.nightsBefore ?? 0)
+            _after = State(initialValue: saved.cruise?.nightsAfter ?? 0)
         } else {
             let leave = Calendar.current.date(byAdding: .day, value: 1, to: today) ?? today
             _country = State(initialValue: start)
             _leave = State(initialValue: leave)
             _back = State(initialValue: Calendar.current.date(byAdding: .day, value: 7, to: leave) ?? leave)
             _remind = State(initialValue: false)
+            _cruise = State(initialValue: false)
+            _line = State(initialValue: nil)
+            _lineSet = State(initialValue: false)
+            _sails = State(initialValue: "US")
+            _ports = State(initialValue: [])
+            _before = State(initialValue: 0)
+            _after = State(initialValue: 0)
         }
     }
 
@@ -179,19 +258,90 @@ struct TripDatesSheet: View {
         NavigationStack {
             Form {
                 Section {
-                    FlowLayout(spacing: 8) {
-                        ForEach(chips) { c in
-                            chip(c.flag, c.name, picked: country == c.code) { country = c.code }
+                    Toggle(isOn: Binding(get: { cruise }, set: { setCruise($0) }).animation(.snappy)) {
+                        Label {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(sheet.cruise.label)
+                                Text(sheet.cruise.line)
+                                    .font(.footnote)
+                                    .foregroundStyle(Color.inkSecondary)
+                            }
+                        } icon: {
+                            if !size.isAccessibilitySize {
+                                Image(systemName: "ferry")
+                                    .foregroundStyle(.tint)
+                            }
                         }
-                        chip(nil, sheet.more, picked: false) { all = true }
                     }
-                    .padding(.vertical, 4)
-                } header: {
-                    Text(sheet.where)
+                    if cruise {
+                        Button { pickingLine = true } label: {
+                            LabeledContent(sheet.cruise.lineTitle) {
+                                HStack(spacing: 6) {
+                                    if let name = lineName {
+                                        Text(name)
+                                            .multilineTextAlignment(.trailing)
+                                    }
+                                    RowChevron()
+                                }
+                            }
+                            .foregroundStyle(Color.primary)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+
+                if cruise {
+                    Section {
+                        FlowLayout(spacing: 8) {
+                            ForEach(fromChips) { c in
+                                chip(c.flag, c.name, picked: sails == c.code) { sails = c.code }
+                            }
+                            chip(nil, sheet.more, picked: false) { allFrom = true }
+                        }
+                        .padding(.vertical, 4)
+                    } header: {
+                        Text(sheet.cruise.from)
+                    }
+
+                    if sails != "US" {
+                        nightsSection(sheet.cruise.nightsFirst, $before, other: after)
+                        nightsSection(sheet.cruise.nightsAfter, $after, other: before)
+                    }
+
+                    Section {
+                        FlowLayout(spacing: 8) {
+                            ForEach(portChips) { c in
+                                chip(c.flag, c.name, picked: ports.contains(c.code)) { togglePort(c.code) }
+                            }
+                            chip(nil, sheet.more, picked: false) { allPorts = true }
+                        }
+                        .padding(.vertical, 4)
+                    } header: {
+                        HStack(alignment: .firstTextBaseline) {
+                            Text(sheet.cruise.ports)
+                            Spacer(minLength: 8)
+                            Text(sheet.cruise.portsNote)
+                                .textCase(nil)
+                        }
+                    }
+                } else {
+                    Section {
+                        FlowLayout(spacing: 8) {
+                            ForEach(chips) { c in
+                                chip(c.flag, c.name, picked: country == c.code) { country = c.code }
+                            }
+                            chip(nil, sheet.more, picked: false) { all = true }
+                        }
+                        .padding(.vertical, 4)
+                    } header: {
+                        Text(sheet.where)
+                    }
                 }
 
                 Section {
-                    dateRow(sheet.leave, $leave, from: earliest, row: 0)
+                    // Flying out first, the trip starts when you fly.
+                    dateRow(cruise && !(sails != "US" && before > 0) ? sheet.cruise.leave : sheet.leave, $leave, from: earliest, row: 0)
                     dateRow(sheet.back, $back, from: leave, row: 1)
                 } header: {
                     Text(sheet.when)
@@ -241,7 +391,22 @@ struct TripDatesSheet: View {
             .navigationTitle(sheet.title)
             .navigationBarTitleDisplayMode(.inline)
             .navigationDestination(isPresented: $all) {
-                TripCountryList(sheet: sheet, picked: $country) { all = false }
+                TripCountryList(places: sheet.all, title: sheet.moreTitle, find: sheet.find, isPicked: { $0 == country }, pick: { country = $0 }) { all = false }
+            }
+            .navigationDestination(isPresented: $allFrom) {
+                TripCountryList(places: sheet.cruise.portAll, title: sheet.cruise.from, find: sheet.find, isPicked: { $0 == sails }, pick: { sails = $0 }) { allFrom = false }
+            }
+            .navigationDestination(isPresented: $allPorts) {
+                TripCountryList(places: sheet.cruise.portAll, title: sheet.cruise.ports, find: sheet.find, isPicked: { ports.contains($0) }, pick: { code in
+                    if !ports.contains(code) { ports.append(code) }
+                }) { allPorts = false }
+            }
+            .navigationDestination(isPresented: $pickingLine) {
+                CruiseLineList(sheet: sheet.cruise, picked: lineSet ? .some(line) : nil) { picked in
+                    line = picked
+                    lineSet = true
+                    pickingLine = false
+                }
             }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -250,7 +415,7 @@ struct TripDatesSheet: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button(sheet.done) { done() }
                         .fontWeight(.semibold)
-                        .disabled(country == nil)
+                        .disabled(cruise ? ports.isEmpty : country == nil)
                 }
             }
         }
@@ -258,8 +423,100 @@ struct TripDatesSheet: View {
             // Back follows a Leave moved past it, so the dates are never the
             // wrong way round.
             if back < leave { back = leave }
+            fitNights()
         }
+        .onChange(of: back) { fitNights() }
         .sensoryFeedback(.selection, trigger: country)
+        .sensoryFeedback(.selection, trigger: ports)
+        .sensoryFeedback(.selection, trigger: sails)
+        .onAppear {
+            #if DEBUG
+            if model.screenshotDetail == "dates-line" { pickingLine = true }
+            #endif
+        }
+    }
+
+    // Nights the trip's dates have, less one night on the ship.
+    private var room: Int {
+        max(0, (Calendar.current.dateComponents([.day], from: leave, to: max(back, leave)).day ?? 0) - 1)
+    }
+
+    // Dates moved closer together take the nights on land down with them,
+    // after first.
+    private func fitNights() {
+        if before + after > room { after = max(0, room - before) }
+        if before > room { before = room }
+    }
+
+    // None, 1, 2, 3 and 4+, the tap rows the trip's other choices use; 4+
+    // adds a stepper for the exact number. A number the dates can't hold is
+    // off.
+    private func nightsSection(_ title: String, _ nights: Binding<Int>, other: Int) -> some View {
+        let most = max(0, room - other)
+        return Section {
+            FlowLayout(spacing: 8) {
+                ForEach(0..<4) { n in
+                    chip(nil, n == 0 ? sheet.cruise.nightsNone : "\(n)", picked: nights.wrappedValue == n) { nights.wrappedValue = n }
+                        .disabled(n > most)
+                        .opacity(n > most ? 0.4 : 1)
+                }
+                chip(nil, sheet.cruise.nightsMore, picked: nights.wrappedValue >= 4) { nights.wrappedValue = max(nights.wrappedValue, 4) }
+                    .disabled(most < 4)
+                    .opacity(most < 4 ? 0.4 : 1)
+            }
+            .padding(.vertical, 4)
+            if nights.wrappedValue >= 4 {
+                Stepper(value: nights, in: 4...max(4, most)) {
+                    Text("\(nights.wrappedValue)")
+                        .monospacedDigit()
+                }
+                .accessibilityLabel(title)
+                .accessibilityValue("\(nights.wrappedValue)")
+            }
+        } header: {
+            Text(title)
+        }
+        .sensoryFeedback(.selection, trigger: nights.wrappedValue)
+    }
+
+    private var lineName: String? {
+        guard lineSet else { return nil }
+        guard let line else { return sheet.cruise.another }
+        return sheet.cruise.lines.first { $0.id == line }?.name ?? sheet.cruise.another
+    }
+
+    // The common places to sail from, and one picked from More.
+    private var fromChips: [Trip.Country] {
+        var list = sheet.cruise.fromCommon
+        if !list.contains(where: { $0.code == sails }), let picked = sheet.cruise.portAll.first(where: { $0.code == sails }) {
+            list.append(picked)
+        }
+        return list
+    }
+
+    // The common port countries, and each one picked from More.
+    private var portChips: [Trip.Country] {
+        var list = sheet.cruise.portCommon
+        for code in ports where !list.contains(where: { $0.code == code }) {
+            if let picked = sheet.cruise.portAll.first(where: { $0.code == code }) { list.append(picked) }
+        }
+        return list
+    }
+
+    private func togglePort(_ code: String) {
+        if let at = ports.firstIndex(of: code) { ports.remove(at: at) } else { ports.append(code) }
+    }
+
+    // On, a trip already headed abroad starts as a cruise stopping there.
+    // Off, a cruise's U.S. territory isn't a trip's place: it's unpicked.
+    private func setCruise(_ on: Bool) {
+        cruise = on
+        if on, ports.isEmpty, let country, country != "US", sheet.cruise.portAll.contains(where: { $0.code == country }) {
+            ports = [country]
+        }
+        if !on, let country, !(sheet.common + sheet.all).contains(where: { $0.code == country }) {
+            self.country = nil
+        }
     }
 
     // A date as the system's compact picker shows it, drawn here: the
@@ -343,9 +600,23 @@ struct TripDatesSheet: View {
     }
 
     private func done() {
-        guard let country else { return }
-        let trip = SavedTrip(country: country, from: Day.text(leave), to: Day.text(max(back, leave)), remind: remind && canRemind)
-        model.setTrip(trip)
+        fitNights()
+        let from = Day.text(leave)
+        let to = Day.text(max(back, leave))
+        let remind = remind && canRemind
+        if cruise {
+            guard !ports.isEmpty else { return }
+            let abroad = sails != "US"
+            let saved = SavedTrip.Cruise(
+                line: line, from: sails, ports: ports,
+                nightsBefore: abroad && before > 0 ? before : nil, nightsAfter: abroad && after > 0 ? after : nil
+            )
+            let place = saved.places.first { $0 != "US" } ?? "US"
+            model.setTrip(SavedTrip(country: place, from: from, to: to, remind: remind, cruise: saved))
+        } else {
+            guard let country else { return }
+            model.setTrip(SavedTrip(country: country, from: from, to: to, remind: remind))
+        }
         dismiss()
     }
 }
@@ -353,14 +624,17 @@ struct TripDatesSheet: View {
 // Every place behind More, by name, with a search field over them; a tap
 // picks one and goes back.
 private struct TripCountryList: View {
-    let sheet: Trip.Sheet
-    @Binding var picked: String?
+    let places: [Trip.Country]
+    let title: String
+    let find: String
+    let isPicked: (String) -> Bool
+    let pick: (String) -> Void
     let close: () -> Void
     @State private var query = ""
 
     private var shown: [Trip.Country] {
         let q = Self.plain(query)
-        return q.isEmpty ? sheet.all : sheet.all.filter { c in
+        return q.isEmpty ? places : places.filter { c in
             Self.names(c).contains { Self.plain($0).localizedStandardContains(q) }
         }
     }
@@ -386,7 +660,7 @@ private struct TripCountryList: View {
     private func pick(_ tapped: Trip.Country) {
         let now = shown
         guard let place = now.contains(tapped) ? tapped : now.count == 1 ? now.first : nil else { return }
-        picked = place.code
+        pick(place.code)
         close()
     }
 
@@ -400,7 +674,7 @@ private struct TripCountryList: View {
                     Text(c.name)
                         .foregroundStyle(Color.primary)
                     Spacer(minLength: 0)
-                    if picked == c.code {
+                    if isPicked(c.code) {
                         Image(systemName: "checkmark")
                             .foregroundStyle(.tint)
                             .accessibilityHidden(true)
@@ -409,15 +683,62 @@ private struct TripCountryList: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityAddTraits(picked == c.code ? [.isSelected] : [])
+            .accessibilityAddTraits(isPicked(c.code) ? [.isSelected] : [])
         }
         .overlay {
             if shown.isEmpty { ContentUnavailableView.search(text: query) }
         }
-        .navigationTitle(sheet.moreTitle)
+        .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
-        .searchHintColor(sheet.find)
-        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: sheet.find)
+        .searchHintColor(find)
+        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: find)
         .autocorrectionDisabled()
+    }
+}
+
+// Every cruise line earnrate lists, by name, with a search field, and
+// Another line last for one it doesn't; a tap picks one and goes back.
+private struct CruiseLineList: View {
+    let sheet: Trip.CruiseSheet
+    // `.some(nil)` is Another line; nil is none picked yet.
+    let picked: String??
+    let pick: (String?) -> Void
+    @State private var query = ""
+
+    private var shown: [Trip.CruiseSheet.Line] {
+        let q = query.trimmingCharacters(in: .whitespaces)
+        return q.isEmpty ? sheet.lines : sheet.lines.filter { $0.name.localizedStandardContains(q) }
+    }
+
+    var body: some View {
+        List {
+            ForEach(shown) { l in
+                row(l.name, on: picked == .some(l.id)) { pick(l.id) }
+            }
+            row(sheet.another, on: picked == .some(nil)) { pick(nil) }
+        }
+        .navigationTitle(sheet.lineTitle)
+        .navigationBarTitleDisplayMode(.inline)
+        .searchHintColor(sheet.findLine)
+        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: sheet.findLine)
+        .autocorrectionDisabled()
+    }
+
+    private func row(_ name: String, on: Bool, tap: @escaping () -> Void) -> some View {
+        Button(action: tap) {
+            HStack(spacing: 10) {
+                Text(name)
+                    .foregroundStyle(Color.primary)
+                Spacer(minLength: 0)
+                if on {
+                    Image(systemName: "checkmark")
+                        .foregroundStyle(.tint)
+                        .accessibilityHidden(true)
+                }
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(on ? [.isSelected] : [])
     }
 }

@@ -287,6 +287,14 @@ function rowPick(rec: Recommendation): RankedCard | undefined {
     : first
 }
 
+type WalletSheetAnswer = {
+  id: string
+  row: CheatSheetRow
+  country: string
+  recommendation: Recommendation | undefined
+  winner: RankedCard | undefined
+}
+
 type WalletSheetOptions = {
   today?: string
   values?: readonly string[]
@@ -305,7 +313,7 @@ export function cheatSheet(
   items: CheatSheetItem[] = EVERYDAY_PURCHASES,
   options: WalletSheetOptions = {},
 ) {
-  return walletSheet(catalog, wallet, date, items, options).sheet
+  return walletSheetAnswers(catalog, wallet, date, items, options).sheet
 }
 
 export function sheetWording(
@@ -314,10 +322,8 @@ export function sheetWording(
   date: string,
   items = EVERYDAY_PURCHASES,
 ) {
-  const { sheet, answers } = walletSheet(catalog, wallet, date, items, {})
-  const rows = sheet.rows.map((row) => {
-    const rec = answers.get(row)
-    const pick = rec?.ranked.find((r) => r.cardId === row.cardId)
+  const { sheet, answers } = walletSheetAnswers(catalog, wallet, date, items)
+  const rows = answers.map(({ row, recommendation: rec, winner: pick }) => {
     const card = catalog.cards.find((c) => c.id === row.cardId)
     const why = rec && pick && rowWording(catalog, rec.merchant, pick)
     const confidence =
@@ -349,8 +355,9 @@ export function sheetWording(
     sheet,
     rows,
     subtitle: `${sheet.quarter} · Your cards · ${SHEET_SCOPE}`,
-    bonus: [...answers].some(
-      ([row, r]) => r.bonus && r.bonus.cardId !== row.cardId,
+    bonus: answers.some(
+      ({ row, recommendation }) =>
+        recommendation?.bonus && recommendation.bonus.cardId !== row.cardId,
     )
       ? 'A single purchase may favor another card to help you reach a welcome bonus.'
       : null,
@@ -358,15 +365,14 @@ export function sheetWording(
   }
 }
 
-function walletSheet(
+export function walletSheetAnswers(
   catalog: Catalog,
   wallet: Wallet,
   date: string,
-  items: CheatSheetItem[],
-  options: WalletSheetOptions,
+  items: CheatSheetItem[] = EVERYDAY_PURCHASES,
+  options: WalletSheetOptions = {},
 ) {
   const today = options.today ?? date
-  const answers = new Map<CheatSheetRow, Recommendation>()
   const held = effectiveMemberships(
     catalog,
     wallet.memberships,
@@ -393,7 +399,7 @@ function walletSheet(
     )
     return { rec, cards: rec.ranked, top: rowPick(rec) }
   }
-  const rows = items.map((item): CheatSheetRow => {
+  const answers = items.map((item): WalletSheetAnswer => {
     const sources: RowSource[] =
       'category' in item && item.travel !== undefined
         ? travelSources(
@@ -437,15 +443,29 @@ function walletSheet(
       ...(site ? { via: site.via } : {}),
       ...(top?.brandOnly ? { brandOnly: { short: top.brandOnly.short } } : {}),
     }
-    if (best) answers.set(row, best.rec)
-    return row
+    return {
+      id:
+        'merchant' in item
+          ? `merchant:${item.merchant}`
+          : `category:${item.category}`,
+      row,
+      country: 'US',
+      recommendation: best?.rec,
+      winner: top,
+    }
   })
   const abroad = abroadRow(catalog, wallet, date, today)
-  answers.set(abroad.row, abroad.rec)
-  rows.push(abroad.row)
+  answers.push({
+    id: 'abroad',
+    row: abroad.row,
+    country: ABROAD,
+    recommendation: abroad.rec,
+    winner: abroad.top,
+  })
+  const rows = answers.map(({ row }) => row)
   ranked.push({
     phrase: ABROAD_PHRASE,
-    cards: abroad.ranked,
+    cards: abroad.rec.ranked,
     listed: abroad.row.cardId ?? undefined,
   })
   const bonuses = wallet.cards.flatMap((held) => {
@@ -545,7 +565,10 @@ function walletSheet(
       : { previewBrandOnly: brandOnly(ranked.slice(0, options.previewRows)) }),
     assumptions: sheetAssumptions(
       catalog,
-      [...ranked.flatMap((r) => r.cards.slice(0, 1)), ...abroad.top],
+      [
+        ...ranked.flatMap((r) => r.cards.slice(0, 1)),
+        ...(abroad.top ? [abroad.top] : []),
+      ],
       membershipsThatCount(
         catalog,
         held,
@@ -587,7 +610,7 @@ const ABROAD_PHRASE = 'spending abroad'
 
 // Everyday spending outside the U.S., after each card's foreign transaction
 // fee.
-function abroadRow(
+export function abroadRow(
   catalog: Catalog,
   wallet: Wallet,
   date: string,
@@ -595,8 +618,7 @@ function abroadRow(
 ): {
   rec: Recommendation
   row: CheatSheetRow
-  top: RankedCard[]
-  ranked: RankedCard[]
+  top: RankedCard | undefined
 } {
   const merchant = categoryResolution(catalog, 'other', null)
   const rec = recommend(
@@ -638,8 +660,7 @@ function abroadRow(
             null),
       ...(top?.brandOnly ? { brandOnly: { short: top.brandOnly.short } } : {}),
     },
-    top: top === undefined ? [] : [top],
-    ranked: rec.ranked,
+    top,
   }
 }
 

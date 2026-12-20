@@ -65,11 +65,13 @@ enum ReminderSchedule {
         #if DEBUG
         // `-EarnrateRemindSoon YES`: the first morning again, ten seconds
         // out, to see one arrive; `digest` the first with several
-        // reminders; `renewal` the first annual-fee one; `trip` the trip's.
+        // reminders; `renewal` the first annual-fee one; `trip` the trip's;
+        // `setup` the first with a Day one setup review.
         let soon = UserDefaults.standard.string(forKey: "EarnrateRemindSoon")
         let pick = switch soon {
         case "renewal": mornings.first { $0.opens == .keep }
         case "trip": mornings.first { $0.items.contains { $0.hasPrefix("trip-") } }
+        case "setup": mornings.first { $0.items.contains { $0.hasPrefix("enroll-") } }
         case "digest": mornings.first { $0.items.count > 1 }
         case "YES": mornings.first
         default: Reminders.Morning?.none
@@ -111,14 +113,19 @@ enum ReminderSchedule {
 
 // Shows a reminder or store nudge that arrives with the app open; a tapped
 // reminder opens the card's settings (an annual fee's, its page at whether
-// the fee is worth it), a tapped nudge the store's answer, a tapped card
+// the fee is worth it), a tapped nudge the store's answer (its I used it,
+// the record sheet there or a place in Watch purchases), a tapped card
 // change What changed, and a tapped announcement its card or page.
 // Store nudges start watching here, at every launch, so an arrival that
-// launched the app in the background reaches them.
+// launched the app in the background reaches them; so does the Watch link,
+// for an ask from the Watch.
 final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         UNUserNotificationCenter.current().delegate = self
+        PreviewFeatures.forgetRetired()
+        PreviewFeatures.use(CardData.featureOff())
         StoreNudges.shared.launch()
+        WatchSender.shared.start()
         return true
     }
 
@@ -139,8 +146,11 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         let info = response.notification.request.content.userInfo
         let place = info["nudge"] as? String
         let mute = response.actionIdentifier == StoreNudges.muteAction
+        let category = response.notification.request.content.categoryIdentifier
+        let use = NudgeUse.asked(info, category: category, action: response.actionIdentifier)
         let changes = info["changes"] != nil
         let applePay = info["applePay"] != nil
+        let watchPurchases = response.notification.request.identifier == Notices.watchPurchasesID
         let offer = info["offer"] as? String
         let news = info["news"] as? [String: String]
         let cardId = info["cardId"] as? String
@@ -148,15 +158,20 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         let keep = info["opens"] as? String == Reminders.Opens.keep.rawValue
         let todo = info["opens"] as? String == Reminders.Opens.todo.rawValue
         let trip = info["opens"] as? String == Reminders.Opens.trip.rawValue
+        let dayOne = info["opens"] as? String == Reminders.Opens.dayOne.rawValue
         DispatchQueue.main.async {
             if let place {
                 if mute {
                     StoreNudges.shared.setMuted(place, true)
+                } else if let use {
+                    StoreNudges.shared.used(use.delivery, place: place, opens: category == NudgeUse.open)
                 } else {
                     AppModel.shared.go(.watched(place))
                 }
             } else if changes {
                 AppModel.shared.go(.changes)
+            } else if watchPurchases {
+                AppModel.shared.go(.watchPurchases)
             } else if applePay {
                 AppModel.shared.go(.purchases)
             } else if let offer {
@@ -165,6 +180,8 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
                 Announcements.open(news)
             } else if trip {
                 AppModel.shared.go(.trip)
+            } else if let cardId, dayOne, !cardId.isEmpty {
+                AppModel.shared.go(.dayOne(cardId))
             } else if todo {
                 AppModel.shared.go(.todo)
             } else if let cardId, keep {

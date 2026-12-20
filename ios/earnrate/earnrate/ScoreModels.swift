@@ -266,7 +266,7 @@ extension WalletScore {
         ]
       },
       "how": {
-        "title": "How it's worked out",
+        "title": "How this is worked out",
         "lines": [
           "$644 ÷ $729 = 88 out of 100",
           "100 means your cards with your 2 to-dos done and the best card added",
@@ -351,7 +351,7 @@ extension WalletScore {
         ]
       },
       "how": {
-        "title": "How it's worked out",
+        "title": "How this is worked out",
         "lines": [
           "$1,489 ÷ $1,772 = 84 out of 100",
           "100 means your cards with your to-do done and the best card added",

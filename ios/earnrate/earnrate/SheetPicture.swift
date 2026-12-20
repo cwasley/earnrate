@@ -286,12 +286,25 @@ struct SheetActions: View {
     @State private var failure: (title: String, message: String)?
 
     var body: some View {
+        let canAddPass = PKAddPassesViewController.canAddPasses()
         VStack(spacing: 10) {
+            if canAddPass {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(sheet.pass.note)
+                    if let values = sheet.pass.values {
+                        Text(values)
+                    }
+                }
+                .font(.footnote)
+                .foregroundStyle(Color.inkSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
             let layout = size.isAccessibilitySize
                 ? AnyLayout(VStackLayout(spacing: 12))
                 : AnyLayout(HStackLayout(alignment: .center, spacing: 12))
             layout {
-                if PKAddPassesViewController.canAddPasses() {
+                if canAddPass {
                     ZStack {
                         AddPassButton(dark: scheme == .dark) { Task { await addPass() } }
                             .frame(width: 136, height: 44)
@@ -314,13 +327,6 @@ struct SheetActions: View {
                     .disabled(sharing)
                     .accessibilityLabel(sheet.share.accessibility)
                 }
-            }
-            if PKAddPassesViewController.canAddPasses(), let values = sheet.pass.values {
-                Text(values)
-                    .font(.footnote)
-                    .foregroundStyle(Color.inkSecondary)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
             }
         }
         .frame(maxWidth: .infinity)

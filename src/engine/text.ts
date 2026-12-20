@@ -1652,7 +1652,7 @@ const verbOn = (verb: CreditVerb) =>
 // The issuer's step before marking a credit enrolled in the wallet: "enroll
 // with American Express", "activate DashPass with the card", "opt in with
 // Chase each year".
-const setUpStep = (s: CreditSetup = ENROLLED, issuer = 'the bank') =>
+export const setUpStep = (s: CreditSetup = ENROLLED, issuer = 'the bank') =>
   s.with === null
     ? `${s.verb} with ${issuer}${eachYear(s)}`
     : `${s.verb} ${s.with} with the card`

@@ -37,9 +37,14 @@ import WidgetKit
 }
 
 enum Route: Hashable {
-    case answer(String)
+    case answer(String, personal: Bool = false)
     case here
-    case place(String, kind: String?, from: String? = nil, at: Spot? = nil) // a place Card for here found, or a watched one
+    // A place Card for here found, or a watched one; `shown`, the card the
+    // trip's Lock Screen showed there; `tap`, one per accepted Lock Screen tap
+    // so each opens its own answer; `use`, a nudge's I used it, which opens
+    // the record sheet for the card it named.
+    case place(String, kind: String?, from: String? = nil, at: Spot? = nil, shown: String? = nil, tap: String? = nil,
+               use: NudgeRecord? = nil)
     case card(String)
     case keep(String) // a saved card's page at its fee section, from a fee reminder
     case offer(String) // a card's page at its welcome offer, from an offer watch
@@ -57,6 +62,12 @@ enum Route: Hashable {
     case changes
     case score
     case scoreCredits
+    case easyMode
+    case easyDetails(EasyDetails)
+    case fullSheet // every row of the cheat sheet while Easy mode is on
+    case mySpending
+    case dayOne(String, preview: Bool) // a card's credits to set up, or a preview that saves nothing
+    case dayOneOffer(String, preview: Bool) // Day one's welcome bonus
 }
 
 struct RootView: View {
@@ -88,6 +99,7 @@ struct RootView: View {
                 TripStore.shared.dropIfOver()
                 AbroadMode.shared.followTrip()
                 model.noteOpened()
+                model.showWaitingUse()
                 model.refreshElsewhereIfNewDay()
                 model.powerChanged()
                 Task {
@@ -124,6 +136,10 @@ struct RootView: View {
             AddCardsFlow()
                 .tint(Color("AccentColor"))
         }
+        .sheet(item: $model.dayOneInvite) { invitation in
+            DayOneInvitationSheet(invitation: invitation)
+                .tint(Color("AccentColor"))
+        }
         .sheet(item: $model.incoming) { link in
             IncomingLinkView(link: link)
                 .tint(Color("AccentColor"))
@@ -137,11 +153,17 @@ struct RootView: View {
             if model.screenshotDetail == "lock" || model.screenshotDetail == "home", let snapshot = SharedSheet.read() {
                 WidgetsMock(snapshot: snapshot, lock: model.screenshotDetail == "lock")
             }
+            if model.screenshotDetail == "easy", let snapshot = model.screenshotEasyWidgets {
+                EasyWidgetsMock(snapshot: snapshot)
+            }
             if model.screenshotDetail == "bonus", let bonuses = SharedBonuses.read() {
                 BonusLockMock(snapshot: bonuses)
             }
             if model.screenshotDetail == "bonus-home", let bonuses = SharedBonuses.read() {
                 BonusHomeMock(snapshot: bonuses)
+            }
+            if let detail = model.screenshotDetail, detail.hasPrefix("shopping") {
+                ShoppingMock(page: detail)
             }
             if let detail = model.screenshotDetail, detail.hasPrefix("badges") {
                 ScoreBadgeGallery(startAtLarge: detail == "badges-large")
@@ -175,9 +197,10 @@ extension View {
         // for Groceries); the id makes it a new screen that loads its own.
         navigationDestination(for: Route.self) { route in
             switch route {
-            case .answer(let asked): AnswerScreen(query: asked).id(asked)
+            case .answer(let asked, let personal): AnswerScreen(query: asked, personal: personal).id(route)
             case .here: HereScreen()
-            case .place(let name, let kind, let from, let at): AnswerScreen(query: name, kind: kind, kindFrom: from, whole: true, at: at).id("\(name)|\(kind ?? "")")
+            case .place(let name, let kind, let from, let at, let shown, let tap, let use):
+                AnswerScreen(query: name, kind: kind, kindFrom: from, whole: true, at: at, personal: shown != nil, shown: shown, use: use).id("\(name)|\(kind ?? "")|\(shown ?? "")|\(tap ?? "")|\(use?.delivery ?? "")")
             case .card(let id): CardPageView(id: id).id(id)
             case .keep(let id): CardPageView(id: id, feeFirst: true).id("keep|\(id)")
             case .offer(let id): CardPageView(id: id, offerFirst: true).id("offer|\(id)")
@@ -195,6 +218,12 @@ extension View {
             case .changes: WhatChangedView()
             case .score: ScoreView()
             case .scoreCredits: ScoreCreditsRoute()
+            case .easyMode: EasyModeView()
+            case .easyDetails(let details): EasyDetailsView(details: details)
+            case .fullSheet: FullSheetView()
+            case .mySpending: MySpendingView()
+            case .dayOne(let id, let preview): DayOneView(id: id, preview: preview).id("dayone|\(id)|\(preview)")
+            case .dayOneOffer(let id, let preview): DayOneBonusView(id: id, preview: preview).id("dayoneoffer|\(id)|\(preview)")
             }
         }
     }
@@ -363,6 +392,49 @@ private struct WidgetsMock: View {
     }
 }
 
+// `-EarnrateOpen widgets:easy`: the purchase widget with Easy mode on, in
+// both sizes, for a purchase on each rule and two that show the prompt,
+// inline too.
+private struct EasyWidgetsMock: View {
+    let snapshot: WidgetSnapshot
+
+    private var sheet: WidgetSnapshot.Sheet? { snapshot.sheet(on: Day.text(.now)) }
+    private var labels: [String] {
+        guard case .shown(let easy)? = sheet?.easy else { return ["Dining", "Everything else", "Abroad", "Flights & travel"] }
+        let everything = "Everything else"
+        let first = easy.rows.first { row in easy.rows.contains { $0.label == everything && $0.name != row.name } }?.label
+        return [first ?? "Dining", everything, "Abroad", "Flights & travel"]
+    }
+
+    var body: some View {
+        let day = Day.text(.now)
+        ZStack {
+            LinearGradient(colors: [Color(hex: "#1c1a33"), Color(hex: "#3a3f6b")], startPoint: .top, endPoint: .bottom)
+                .ignoresSafeArea()
+            VStack(spacing: 10) {
+                PurchaseView(row: sheet?.row(for: labels[0]), easy: sheet?.easyPick(for: labels[0], on: day), family: .accessoryInline)
+                    .font(.subheadline.weight(.semibold))
+                Text(Date.now, format: .dateTime.hour().minute())
+                    .font(.system(size: 92, weight: .semibold, design: .rounded))
+                ForEach([0, 2], id: \.self) { start in
+                    HStack(spacing: 12) {
+                        ForEach(labels[start..<start + 2], id: \.self) { label in
+                            PurchaseView(row: sheet?.row(for: label), easy: sheet?.easyPick(for: label, on: day),
+                                         family: .accessoryRectangular)
+                                .frame(width: 160, height: 72)
+                        }
+                    }
+                }
+                PurchaseView(row: sheet?.row(for: labels[2]), easy: sheet?.easyPick(for: labels[2], on: day), family: .accessoryInline)
+                    .font(.subheadline.weight(.semibold))
+                Spacer()
+            }
+            .foregroundStyle(.white.opacity(0.92))
+            .padding(.top, 70)
+        }
+    }
+}
+
 // `-EarnrateOpen widgets:bonus`: the welcome-bonus widget's Lock Screen
 // sizes the same way, with today's bonuses over the no-bonus state.
 private struct BonusLockMock: View {
@@ -393,6 +465,79 @@ private struct BonusLockMock: View {
             .foregroundStyle(.white.opacity(0.92))
             .padding(.top, 70)
         }
+    }
+}
+
+// `-EarnrateOpen widgets:shopping`, `widgets:shopping-more` and
+// `widgets:shopping-island`: the trip's Live Activity with each fixture, as
+// the Lock Screen, the Island and a paired Watch draw it, at the heights
+// the system allows.
+private struct ShoppingMock: View {
+    let page: String
+    private let deadline = Calendar.current.date(bySettingHour: 10, minute: 12, second: 0, of: .now) ?? .now
+
+    var body: some View {
+        ZStack(alignment: .top) {
+            LinearGradient(colors: [Color(hex: "#1c1a33"), Color(hex: "#3a3f6b")], startPoint: .top, endPoint: .bottom)
+                .ignoresSafeArea()
+            VStack(spacing: 12) {
+                if page == "shopping-island" {
+                    island
+                } else {
+                    ForEach(page == "shopping-more" ? [ShoppingFixture.rate, .expired, .hidden, .over] : [.waiting, .credit, .cap], id: \.self) { fixture in
+                        ShoppingLockView(face: fixture.face(deadline: deadline), height: ShoppingLockView.lockHeight)
+                            .padding(ShoppingLockView.lockPadding)
+                            .frame(maxHeight: 160)
+                            .background(Color.surface.opacity(0.94), in: RoundedRectangle(cornerRadius: 24))
+                    }
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 12)
+            .padding(.top, 70)
+        }
+    }
+
+    private var island: some View {
+        VStack(spacing: 12) {
+            ForEach([ShoppingFixture.waiting, .rate], id: \.self) { fixture in
+                HStack {
+                    Image(systemName: "bag.fill")
+                        .font(ShoppingGlyph.islandFont)
+                        .foregroundStyle(Color("AccentColor"))
+                    Spacer()
+                    ShoppingGlyph(face: fixture.face(deadline: deadline))
+                        .font(ShoppingGlyph.islandFont)
+                }
+                .padding(.horizontal, 14)
+                .frame(width: 250, height: 37)
+                .background(.black, in: Capsule())
+            }
+            HStack(spacing: 12) {
+                ForEach([ShoppingFixture.waiting, .rate], id: \.self) { fixture in
+                    ShoppingGlyph(face: fixture.face(deadline: deadline))
+                        .font(ShoppingGlyph.islandFont)
+                        .frame(width: 37, height: 37)
+                        .background(.black, in: Circle())
+                }
+            }
+            ForEach([ShoppingFixture.waiting, .credit], id: \.self) { fixture in
+                ShoppingLockView(face: fixture.face(deadline: deadline), island: true, height: ShoppingLockView.islandHeight)
+                    .padding(.horizontal, 20)
+                    .padding(.vertical, 16)
+                    .frame(maxHeight: 160)
+                    .background(.black, in: RoundedRectangle(cornerRadius: 44))
+            }
+            HStack(spacing: 12) {
+                ForEach([ShoppingFixture.waiting, .credit], id: \.self) { fixture in
+                    ShoppingSmallView(face: fixture.face(deadline: deadline))
+                        .padding(10)
+                        .frame(width: 170, height: 76)
+                        .background(Color(white: 0.12), in: RoundedRectangle(cornerRadius: 18))
+                }
+            }
+        }
+        .environment(\.colorScheme, .dark)
     }
 }
 

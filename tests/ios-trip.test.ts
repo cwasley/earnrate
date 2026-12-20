@@ -6,8 +6,10 @@ import {
   tripNote,
   useCatalog,
   walletHome,
+  type TravelRow,
 } from '../ios/engine/entry.ts'
 import { tripPlan, type TripBooking } from '../src/engine/trip.ts'
+import { LOCAL_CURRENCY } from '../src/engine/text.ts'
 import type { Catalog } from '../src/schema/catalog.ts'
 import { WalletSchema } from '../src/schema/wallet.ts'
 
@@ -51,6 +53,7 @@ describe('the trip page', () => {
     expect(a.tiles.map((b) => [b.label, b.card?.id, b.rate, b.via])).toEqual([
       ['Flights', 'chase-freedom-flex', '5%', 'via Chase Travel'],
       ['Hotels', 'chase-sapphire-preferred', '5%', 'via Chase Travel'],
+      ['Cruises', 'chase-freedom-flex', '5%', 'via Chase Travel'],
     ])
     expect(a.tiles[1]?.credit).toBe('+ $100 credit')
     expect(a.rental).toBeNull()
@@ -134,6 +137,7 @@ describe('the trip page', () => {
     expect(names(u.tiles)).toEqual([
       'chase-freedom-flex',
       'chase-sapphire-preferred',
+      'chase-freedom-flex',
     ])
     expect([u.rental?.label, u.rental?.card?.id, u.rental?.rate]).toEqual([
       'Car rentals',
@@ -174,11 +178,16 @@ describe('the trip page', () => {
       ['sofi-unlimited-2', '2%', 'Mastercard'],
     ])
     expect(a.pair?.line).toBe('No annual fee, no foreign fee, two networks.')
+    expect(a.localCurrency).toBe(LOCAL_CURRENCY)
     expect(a.bookNote).toBe('No annual fee')
     expect(a.notes).toEqual([])
-    expect(names(a.tiles)).toEqual(['chase-freedom-flex', 'usbank-smartly'])
+    expect(names(a.tiles)).toEqual([
+      'chase-freedom-flex',
+      'usbank-smartly',
+      'chase-freedom-flex',
+    ])
     expect(a.fee?.title).toBe('Highest rates, with an annual fee')
-    expect(a.fee?.text).toBe('Flights 8% · Hotels 12%')
+    expect(a.fee?.text).toBe('Flights 8% · Hotels 12% · Cruises 8%')
     expect(a.coverage.map((c) => [c.tag, c.line])).toEqual([
       [null, '9 cards with primary coverage'],
       [null, '12 cards cover it'],
@@ -197,7 +206,19 @@ describe('the trip page', () => {
     const u = t.trip.us
     expect(u.pair).toBeNull()
     expect(u.rental?.card?.id).toBe('usbank-smartly')
-    expect(u.fee?.text).toBe('Flights 8% · Hotels 12% · Car rentals 12%')
+    expect(u.fee?.text).toBe(
+      'Flights 8% · Hotels 12% · Car rentals 12% · Cruises 8%',
+    )
+    for (const state of [a, u]) {
+      expect(
+        state.fee?.picks.find((pick) => pick.key === 'travel.cruise'),
+      ).toMatchObject({
+        label: 'Cruises',
+        card: { id: 'chase-sapphire-reserve' },
+        rate: '8%',
+        via: 'via Chase Travel',
+      })
+    }
     expect(u.whileThere.length).toBeGreaterThan(0)
   })
 
@@ -293,7 +314,7 @@ describe('the trip page', () => {
       today,
     })
     for (const state of [t.trip.us, t.trip.abroad]) {
-      expect(state.tiles.map((b) => b.card)).toEqual([null, null])
+      expect(state.tiles.map((b) => b.card)).toEqual([null, null, null])
       expect(state.notes).toEqual([
         {
           key: 'none',
@@ -405,5 +426,176 @@ describe('abroad with only store cards', () => {
       }).noneAbroad,
     ).toBeNull()
     expect(travel({ today }).noneAbroad).toBeNull()
+  })
+})
+
+describe("the Abroad rows' foreign fee", () => {
+  const wallet = (...ids: string[]) => ({ cards: ids.map((id) => ({ id })) })
+  const REI = 'capital-one-rei-co-op-mastercard'
+  const KOHLS = 'capital-one-kohls-rewards-visa'
+  const FEE_WORDS = /foreign (transaction )?fee|fee not on file|% fee/i
+  const feeMentions = (r: TravelRow) =>
+    [r.rate, r.fee, r.why, ...r.kinds, ...r.conditions].filter((s) =>
+      FEE_WORDS.test(s),
+    )
+  const row = (r: TravelRow | null | undefined) =>
+    r && [r.card.id, r.rate, r.fee, r.charges, r.why]
+
+  test.each([
+    {
+      fee: 'no fee',
+      cards: SAMPLE.cards.map((c) => c.id),
+      best: [
+        'sofi-unlimited-2',
+        '2%',
+        'No foreign fee',
+        false,
+        '2x SoFi Member Rewards on everything.',
+      ],
+    },
+    {
+      fee: 'a charged fee',
+      cards: ['citi-double-cash'],
+      best: [
+        'citi-double-cash',
+        'Costs 1%',
+        '3% fee',
+        true,
+        '2% cash back on everything else.',
+      ],
+    },
+    {
+      fee: 'a fee not on file',
+      cards: [KOHLS],
+      best: [
+        KOHLS,
+        'Costs 3%',
+        'Fee not on file',
+        true,
+        "1x Kohl's Rewards on everything else.",
+      ],
+    },
+  ])(
+    'the best card with $fee shows it beside its figure, and its rule says only what it earns',
+    ({ cards, best }) => {
+      const t = travel({ wallet: wallet(...cards), today })
+      expect(row(t.best)).toEqual(best)
+      expect(t.best && feeMentions(t.best)).toEqual([t.best?.fee])
+    },
+  )
+
+  test.each([
+    {
+      fee: 'no fee',
+      cards: SAMPLE.cards.map((c) => c.id),
+      other: [
+        'amex-gold',
+        '1%',
+        'No foreign fee',
+        false,
+        '1x Amex Membership Rewards on everything else.',
+      ],
+    },
+    {
+      fee: 'a charged fee',
+      cards: [REI, 'citi-double-cash', 'amex-blue-cash-everyday'],
+      other: [
+        'amex-blue-cash-everyday',
+        'Costs 1.7%',
+        '2.7% fee',
+        true,
+        '1% cash back on everything else.',
+      ],
+    },
+    {
+      fee: 'a fee not on file',
+      cards: ['chase-freedom-flex', KOHLS],
+      other: [
+        KOHLS,
+        'Costs 3%',
+        'Fee not on file',
+        true,
+        "1x Kohl's Rewards on everything else.",
+      ],
+    },
+  ])(
+    'another saved card with $fee shows it beside its figure, and its rule says only what it earns',
+    ({ cards, other }) => {
+      const t = travel({ wallet: wallet(...cards), today })
+      const r = t.yours.find((y) => y.card.id === other[0])
+      expect(row(r)).toEqual(other)
+      expect(r && feeMentions(r)).toEqual([r?.fee])
+    },
+  )
+
+  test('every saved card, whatever its fee, names its fee once, beside its figure', () => {
+    const t = travel({
+      wallet: wallet(...catalog.cards.map((c) => c.id)),
+      today,
+    })
+    const rows = [t.best, ...t.yours].filter((r) => r !== null)
+    expect(rows.map((r) => r.fee)).toEqual(
+      expect.arrayContaining(['No foreign fee', '3% fee', 'Fee not on file']),
+    )
+    for (const r of rows) {
+      expect(r.why, r.card.id).toMatch(/\.$/)
+      expect(feeMentions(r), r.card.id).toEqual([r.fee])
+      expect(r.charges, r.card.id).toBe(r.fee !== 'No foreign fee')
+    }
+  })
+
+  test.each([
+    { wallet: 'no cards', w: undefined },
+    { wallet: 'cards that charge a fee', w: wallet('citi-double-cash', KOHLS) },
+  ])(
+    'the every-card list, with $wallet, lists only cards with no fee and says so beside each figure',
+    ({ w }) => {
+      const t = travel({ wallet: w, today })
+      const rows = [...t.picks, ...t.more]
+      expect(rows.length).toBeGreaterThan(0)
+      expect(names(rows)).not.toContain('citi-double-cash')
+      expect(names(rows)).not.toContain(KOHLS)
+      for (const r of rows) {
+        expect([r.fee, r.charges], r.card.id).toEqual(['No foreign fee', false])
+        expect(feeMentions(r), r.card.id).toEqual([r.fee])
+      }
+    },
+  )
+
+  test("the REI card's rule still says whose fee it avoids, and that card's row still shows the fee", () => {
+    const t = travel({
+      wallet: wallet(REI, 'citi-double-cash', 'amex-blue-cash-everyday'),
+      today,
+    })
+    expect(row(t.best)).toEqual([
+      REI,
+      '1.5% · REI only',
+      'No foreign fee',
+      false,
+      "1.5x REI Co-op Mastercard rewards on everything else. Avoids Citi Double Cash's 3% fee abroad.",
+    ])
+    expect(row(t.yours[0])).toEqual([
+      'citi-double-cash',
+      'Costs 1%',
+      '3% fee',
+      true,
+      '2% cash back on everything else.',
+    ])
+  })
+
+  test("beside a card whose fee isn't on file, the REI card claims no fee avoided", () => {
+    const t = travel({ wallet: wallet(REI, KOHLS), today })
+    expect(row(t.best)).toEqual([
+      REI,
+      '1.5% · REI only',
+      'No foreign fee',
+      false,
+      '1.5x REI Co-op Mastercard rewards on everything else.',
+    ])
+    expect(row(t.yours[0])?.slice(2)).toEqual([
+      'Fee not on file',
+      true,
+      "1x Kohl's Rewards on everything else.",
+    ])
   })
 })

@@ -33,6 +33,15 @@ private struct StoreSearch: View {
             .searchHintColor(model.home?.searchPrompt ?? "")
             .searchable(text: $query, isPresented: $searching, placement: .navigationBarDrawer(displayMode: .always), prompt: model.home?.searchPrompt ?? "")
             .autocorrectionDisabled()
+            #if DEBUG
+            .onAppear {
+                if let screen = UserDefaults.standard.string(forKey: "EarnrateOpen"),
+                   screen.hasPrefix("store:"),
+                   let terms = model.screenshotDetail {
+                    query = terms
+                }
+            }
+            #endif
             .onSubmit(of: .search) { submit() }
             .task(id: query) {
                 let found = await model.suggest(query)

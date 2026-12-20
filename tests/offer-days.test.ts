@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest'
 import { catalogProblems } from '../src/data/integrity.ts'
 import { loadCatalog } from '../src/data/load.ts'
+import { offerDeadline } from '../src/engine/bonus.ts'
 import { withOfferDays } from '../src/engine/offers.ts'
 
 const catalog = await loadCatalog()
@@ -111,6 +112,19 @@ test("a downloaded welcome offer whose quotes no longer say outside REI isn't ca
       e.quote =
         'Earn a $100 REI gift card after your first purchase within 60 days from account opening.'
   const terms = withOfferDays(copy, changed.card.id, changed.offer)
-  expect(terms).toMatchObject({ days: 60 })
+  expect(terms).not.toHaveProperty('days')
   expect(terms).not.toHaveProperty('outside')
+})
+
+test("a day window isn't applied once the card's offer quote no longer says it", async () => {
+  const copy = await loadCatalog()
+  const card = copy.cards.find((c) => c.id === 'barclays-jetblue-plus')
+  if (!card?.welcome_offer) throw new Error('Missing JetBlue Plus')
+  expect(offerDeadline(copy, card, '2026-07-01')).toBe('2026-09-29')
+  card.evidence = card.evidence.map((e) =>
+    e.rule === 'welcome_offer'
+      ? { ...e, quote: 'after spending $1,000 within 3 months of opening' }
+      : e,
+  )
+  expect(offerDeadline(copy, card, '2026-07-01')).toBe('2026-10-01')
 })

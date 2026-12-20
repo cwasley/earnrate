@@ -2,9 +2,12 @@ import { walletProblems } from '../data/integrity.ts'
 import { IsoDate } from '../schema/common.ts'
 import { WalletSchema } from '../schema/wallet.ts'
 import { EPSILON, takenFewerPlaces } from './compare.ts'
-import { supportsException, type EasyMapping } from './easy-groups.ts'
+import {
+  canDefault,
+  supportsException,
+  type EasyMapping,
+} from './easy-groups.ts'
 import { easyAllocations, type EasyProjection } from './easy-projection.ts'
-import { countsAt } from './valuation.ts'
 
 export type PreviewContext = {
   basis: 'typical' | 'edited'
@@ -103,11 +106,7 @@ export function pooledProjection(
   const candidates = p.candidates.map((c) => {
     if (!ids.has(c.card.id)) return c
     const card = cards.find((card) => card.id === c.card.id) ?? c.card
-    const canDefault =
-      !card.only_at &&
-      card.network !== 'store' &&
-      countsAt(catalog, card.currency, [])
-    return { ...c, card, canDefault }
+    return { ...c, card, canDefault: canDefault(catalog, card) }
   })
   return { ...p, catalog, candidates }
 }
@@ -328,10 +327,12 @@ export function easyPreview(
     (prior ? prior.next !== from || prior.total !== total : from !== 0)
   )
     return unavailable('invalid-batch')
+  // Source-check dates can refresh between batches without changing rates.
+  const { checks: _checks, ...catalogRules } = p.catalog
   const input =
     prior || to < total
       ? checksum([
-          p.catalog,
+          catalogRules,
           p.wallet,
           context.savedMemberships,
           p.start,

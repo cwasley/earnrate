@@ -18,10 +18,20 @@ const REQUIRED_REASON = {
 
 // Each target's own folder and the one both compile (project.xcproj).
 const TARGETS = [
-  { name: 'earnrate', folders: ['earnrate', 'Shared'], reasons: ['CA92.1'] },
+  {
+    name: 'earnrate',
+    folders: ['earnrate', 'Shared', 'WatchShared'],
+    reasons: ['CA92.1'],
+  },
   {
     name: 'earnrateWidgets',
     folders: ['earnrateWidgets', 'Shared'],
+    reasons: [],
+  },
+  { name: 'Watch', folders: ['Watch', 'WatchShared'], reasons: [] },
+  {
+    name: 'WatchWidgets',
+    folders: ['WatchWidgets', 'WatchShared'],
     reasons: [],
   },
 ]

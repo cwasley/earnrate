@@ -87,12 +87,16 @@ test('both Swift buttons keep the displayed request through refresh and sheet pr
     /used: \{ target in[\s\S]*recording = Recording\([\s\S]*abroad: displayed\.key\.abroad/,
   )
   expect(screen).toContain('abroad: booking.abroad')
+  expect(screen).toContain('payment: displayed.key.payment')
+  expect(screen).toContain('payment: booking.payment')
   expect(await swift('AnswerOptions')).toMatch(
-    /model\.record\(.*abroad: abroad, whole: whole/,
+    /model\.record\([\s\S]*?kindFrom: kindFrom, amount: amount, abroad: abroad, whole: whole, payment: payment/,
   )
-  const model = await swift('AppModel')
-  expect(model).toMatch(
-    /func record\(.*\n.*"abroad": abroad[\s\S]*?raw\("recordPurchase", fields/,
+  expect(await swift('AppModel')).toMatch(
+    /func record\([\s\S]*?ApplePayLog.shared.manual\([\s\S]*?kindFrom: kindFrom, abroad: abroad[\s\S]*?payment: payment/,
+  )
+  expect(await swift('ApplePayLog')).toMatch(
+    /func bookManual\([\s\S]*?"abroad": row.abroad \?\? false[\s\S]*?raw\("recordPurchase", fields/,
   )
 })
 

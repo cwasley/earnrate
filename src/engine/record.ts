@@ -65,6 +65,7 @@ export function capBooking(
       amount: purchase.amount,
       date: purchase.date,
       country: purchase.country ?? 'US',
+      payment: purchase.payment ?? null,
     })
   return nominalBooking(
     card,

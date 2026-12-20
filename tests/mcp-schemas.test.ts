@@ -3,7 +3,9 @@ import { afterEach, describe, expect, test } from 'vitest'
 import { parseWalletYaml } from '../src/format/wallet-yaml.ts'
 import { JsonWalletStore } from '../src/data/store.ts'
 import { ALL_PERSONAL_CARDS, exploreCards } from '../src/engine/explore.ts'
-import { ExplorationSchema } from '../src/mcp/schemas.ts'
+import { compareOffers } from '../src/engine/offers.ts'
+import { ExplorationSchema, OfferComparisonSchema } from '../src/mcp/schemas.ts'
+import { WalletSchema } from '../src/schema/wallet.ts'
 import { EXAMPLE_WALLET, memoryBackend, text } from './helpers.ts'
 import { catalog, closeClients, serve } from './mcp-helpers.ts'
 
@@ -25,6 +27,19 @@ test('exploration accepts older rankings without activationClosed', () => {
   expect(current.ranked[0]?.activationClosed).toBe(false)
   for (const entry of current.ranked) delete entry.activationClosed
   expect(ExplorationSchema.safeParse(current).success).toBe(true)
+})
+
+test('offer comparison accepts older answers without days', () => {
+  const result = compareOffers(
+    catalog,
+    WalletSchema.parse({}),
+    { kind: 'any', business: false, noAnnualFee: false, includeHeld: false },
+    '2026-12-16',
+  )
+  const current = OfferComparisonSchema.parse({ ...result, membersOnly: [] })
+  expect(current.offers.some((o) => typeof o.days === 'number')).toBe(true)
+  for (const offer of current.offers) delete offer.days
+  expect(OfferComparisonSchema.safeParse(current).success).toBe(true)
 })
 
 describe('wallet setup', () => {
