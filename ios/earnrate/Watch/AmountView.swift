@@ -33,8 +33,7 @@ extension WatchReceiver {
 }
 
 // Amount for the card the row showed: the Crown turns dollars, a tap on the
-// cents turns those. Nothing is sent until Send to iPhone or the typical
-// estimate is tapped; Cancel writes nothing.
+// cents turns those.
 struct AmountView: View {
     enum Part { case dollars, cents }
 
@@ -97,7 +96,7 @@ struct AmountView: View {
                 .buttonStyle(.borderedProminent)
                 .disabled(total == 0 || done)
                 if let ticket = record.ticket {
-                    Button("Estimate · \(WatchWords.money(ticket))") { send(ticket, .estimate) }
+                    Button("Estimate · \(WatchWords.money(ticket))") { fill(ticket) }
                         .disabled(done)
                         .privacySensitive()
                         .accessibilityLabel(redaction.contains(.privacy)
@@ -162,6 +161,12 @@ struct AmountView: View {
         case .decrement: value = max(value.rounded() - 1, 0)
         @unknown default: break
         }
+    }
+
+    private func fill(_ ticket: Int) {
+        dollars = min(Double(ticket / 100), Self.most)
+        cents = Double(ticket % 100)
+        part = .dollars
     }
 
     private func send(_ cents: Int, _ amount: WatchPurchase.Amount) {

@@ -286,8 +286,10 @@ test('a purchase is recorded only from its own controls, gated like the phone’
   expect(app).toMatch(
     /private func open\(_ route: Route\) \{\s*guard path\.last != route, !path\.contains\(where: \\\.isRecord\)/,
   )
-  // Nothing goes until Send to iPhone or the typical estimate; one event
-  // per screen, so a second tap sends nothing more; Cancel writes nothing.
+  expect(amount).toMatch(/Button\("Estimate · [^\n]*\{ fill\(ticket\) \}/)
+  expect(amount).toMatch(
+    /func fill\(_ ticket: Int\) \{\s*dollars = min\(Double\(ticket \/ 100\), Self\.most\)\s*cents = Double\(ticket % 100\)\s*part = \.dollars\s*\}/,
+  )
   expect(amount).toMatch(/@State private var event = UUID\(\)\.uuidString/)
   expect(amount).toMatch(/\.disabled\(total == 0 \|\| done\)/)
   expect(amount).toMatch(/guard !done else \{ return \}/)
@@ -307,8 +309,12 @@ test('a purchase is recorded only from its own controls, gated like the phone’
   expect(amount).toContain('min(99, Int(cents.rounded()))')
   expect(amount.match(/Int\(cents\.rounded\(\)\)/g)).toHaveLength(1)
   // The Crown and VoiceOver both adjust dollars and cents.
-  expect(amount).toMatch(/digitalCrownRotation\(\$dollars, [^\n]*sensitivity: \.medium/)
-  expect(amount).toMatch(/digitalCrownRotation\(\$cents, [^\n]*sensitivity: \.low/)
+  expect(amount).toMatch(
+    /digitalCrownRotation\(\$dollars, [^\n]*sensitivity: \.medium/,
+  )
+  expect(amount).toMatch(
+    /digitalCrownRotation\(\$cents, [^\n]*sensitivity: \.low/,
+  )
   expect(amount.match(/\.accessibilityAdjustableAction/g)).toHaveLength(2)
   // Amounts and card names are hidden on a locked or dimmed Watch, and
   // spoken only as "Purchase" then.
