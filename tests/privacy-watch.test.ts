@@ -55,17 +55,18 @@ test('what the Watch and phone keep stays protected, out of backups and hidden w
     expect(storage).toContain(claim)
 })
 
-test('a purchase recorded on the Watch goes only to the iPhone, and an estimate counts nothing until confirmed', () => {
+test('a purchase recorded on the Watch goes only to the iPhone and counts right away', () => {
   const purchases = paragraph('watch-purchases')
   for (const claim of [
     'Where the Watch app offers it, you can record a purchase there',
-    "The Watch sends your iPhone that amount (or that it's the typical estimate), the card it showed, when you paid and your time zone, with random ids for the purchase, the pick and your Watch and a number for your wallet's version, through WatchConnectivity and never to earnrate",
+    'turn the Crown to the amount (or tap its typical estimate to start from that) and tap Send',
+    "The Watch sends your iPhone that amount, the card it showed, when you paid and your time zone, with random ids for the purchase, the pick and your Watch and a number for your wallet's version, through WatchConnectivity and never to earnrate",
     "The iPhone answers with each purchase's status",
     'the Watch keeps it in a protected file, out of backups, and sends it again for up to 7 days; once the phone has it, the Watch keeps only its status',
     'The Watch forgets a purchase 30 days after its last change, and one your iPhone never answered keeps its amount until then',
     'Your iPhone keeps what it receives in protected files, out of backups and the iCloud copy, and records it in Purchases like one you enter on the phone',
-    'A typical estimate counts toward nothing until you confirm it on the phone',
-    'A purchase still waiting there loses its details after 30 days, or 90 for a Watch you disconnected',
+    'records it in Purchases like one you enter on the phone, where you can remove it',
+    "One it can't count on its own waits in Watch purchases, and earnrate tells you with a notification that shows no amount or card; it loses its details after 30 days, or 90 for a Watch you disconnected",
     'A recorded purchase counts toward your caps and welcome bonuses in your wallet, which its iCloud copy includes',
     'When the Watch is locked or its screen dims, it hides amounts and card names',
   ])
@@ -82,7 +83,7 @@ test("a store nudge's I used it stays on your devices and never records by itsel
     "otherwise the Watch sends your iPhone the nudge's id through WatchConnectivity, keeping it in a protected file, out of backups, and sending it again for up to 7 days",
     'A purchase recorded from the nudge carries its id too, and your iPhone counts it only for that store and card on that day; anything else waits in Watch purchases for you to check',
     'Your iPhone keeps what each such nudge named, when it came and when you tapped I used it in a protected file, out of backups and the iCloud copy',
-    "It clears one out when a later nudge comes, once it's 7 days old, or 30 if it's still waiting in Watch purchases for an amount",
+    "It forgets one after 7 days, or 30 if it's still waiting in Watch purchases for an amount",
     'None of this goes to earnrate',
   ])
     expect(nudges).toContain(claim)
