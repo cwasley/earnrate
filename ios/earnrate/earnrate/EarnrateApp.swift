@@ -481,10 +481,30 @@ private struct ShoppingMock: View {
             LinearGradient(colors: [Color(hex: "#1c1a33"), Color(hex: "#3a3f6b")], startPoint: .top, endPoint: .bottom)
                 .ignoresSafeArea()
             VStack(spacing: 12) {
-                if page == "shopping-island" {
+                if page == "shopping-island-two-stores" {
+                    let face = ShoppingFixture.twoStores.face(deadline: deadline)
+                    HStack(spacing: 12) {
+                        HStack {
+                            ShoppingIslandMark(face: face, position: .leading)
+                            Spacer()
+                            ShoppingIslandMark(face: face, position: .trailing)
+                        }
+                        .padding(.horizontal, 14)
+                        .frame(width: 155, height: 37)
+                        .background(.black, in: Capsule())
+                        ShoppingIslandMark(face: face, position: .minimal)
+                            .frame(width: 37, height: 37)
+                            .background(.black, in: Circle())
+                    }
+                    ShoppingLockView(face: face, island: true, height: ShoppingLockView.islandHeight)
+                        .padding(.horizontal, 20)
+                        .padding(.vertical, 16)
+                        .frame(maxHeight: 160)
+                        .background(.black, in: RoundedRectangle(cornerRadius: 44))
+                } else if page == "shopping-island" {
                     island
                 } else {
-                    ForEach(page == "shopping-more" ? [ShoppingFixture.rate, .expired, .hidden, .over] : [.waiting, .credit, .cap], id: \.self) { fixture in
+                    ForEach(lockFixtures, id: \.self) { fixture in
                         ShoppingLockView(face: fixture.face(deadline: deadline), height: ShoppingLockView.lockHeight)
                             .padding(ShoppingLockView.lockPadding)
                             .frame(maxHeight: 160)
@@ -495,6 +515,14 @@ private struct ShoppingMock: View {
             }
             .padding(.horizontal, 12)
             .padding(.top, 70)
+        }
+    }
+
+    private var lockFixtures: [ShoppingFixture] {
+        switch page {
+        case "shopping-more": [.rate, .expired, .hidden, .over]
+        case "shopping-two-stores": [.twoStores]
+        default: [.waiting, .credit, .cap]
         }
     }
 

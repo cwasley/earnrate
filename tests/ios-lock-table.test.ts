@@ -349,10 +349,18 @@ test('restaurant discovery is limited to shopping and prepares the everyday card
   expect(nudgeWatch({ places, targets, shopping: true }).rows).toMatchObject([
     { query: 'Chick-fil-A', exact: true, shoppingOnly: true },
   ])
-  expect(table(wallet, [], { targets }).stores).toEqual({})
-  const t = table(wallet, ['Chick-fil-A'], { targets })
-  expect(Object.keys(t.stores)).toEqual(['chick-fil-a'])
+  const t = table(wallet, [], { targets })
+  expect(t.places).toEqual([])
+  expect(
+    table(wallet, [], { targets: { ...targets, shoppingKinds: [] } }).stores,
+  ).toEqual({})
   expect(t.stores['chick-fil-a']?.keys.cardId).toBe('citi-double-cash')
+})
+
+test('a restaurant is prepared before the wallet locks whichever card wins there', () => {
+  const targets = nudgeTargets({ wallet: GOLD, today: TODAY })
+  const t = table(GOLD, [], { targets })
+  expect(t.stores['chick-fil-a']?.keys.cardId).toBe('amex-gold')
 })
 
 describe('lookups', () => {
@@ -382,7 +390,9 @@ describe('lookups', () => {
 
 describe('targets and places from any app', () => {
   const targets = nudgeTargets({ wallet: GOLD, today: TODAY })
-  const stores = Object.keys(table(GOLD, [], { targets }).stores)
+  const stores = Object.keys(
+    table(GOLD, [], { targets: { ...targets, shoppingKinds: [] } }).stores,
+  )
 
   test('targets saved before 1.4 still name their stores', () => {
     expect(stores).toContain('whole-foods')
@@ -407,6 +417,7 @@ describe('targets and places from any app', () => {
     const later = {
       ...targets,
       periods: targets.periods.filter((p) => p.from > TODAY),
+      shoppingKinds: [],
     }
     for (const damaged of [
       later,

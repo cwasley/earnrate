@@ -48,13 +48,14 @@ test('store selection stays available with banners off', async () => {
   )
 })
 
-test('shopping keeps the Maps privacy line below the Lock Screen footer', async () => {
+test('shopping privacy follows the store selection mode below the Lock Screen footer', async () => {
   const section = declaration(
     await swift('NudgeViews.swift'),
     'struct ShoppingSection',
   )
+  expect(section).toContain('let picked = StoreNudges.shared.mode == .picked')
   expect(section).toMatch(
-    /ShoppingCopy\.lockVisible[\s\S]*\}\s*Text\(text\.explainer\.privacy\)/,
+    /ShoppingCopy\.lockVisible[\s\S]*Text\(picked \? text\.explainer\.pickedPrivacy : text\.explainer\.privacy\)/,
   )
 })
 
@@ -103,11 +104,36 @@ test('reduced accuracy blocks starting and is checked again on return', async ()
   )
   const views = await swift('NudgeViews.swift')
   expect(declaration(views, 'struct ShoppingControls')).toMatch(
-    /case \.needsPrecise:\s*StoreNudgesSection\.Problem\(text: ShoppingCopy\.precise, button: text\.denied\.open\) \{\s*openSettings\(\)/,
+    /case \.needsPrecise:\s*PreciseLocationProblem\(/,
   )
   expect(await swift('ShoppingSession.swift')).toContain(
     'Turn on Precise Location to find stores.',
   )
+})
+
+test('the Precise Location problem keeps the notifications warning below it', async () => {
+  const views = await swift('NudgeViews.swift')
+  const settings = declaration(views, 'struct StoreNudgesSection')
+  const shopping = declaration(views, 'struct ShoppingControls')
+  expect(settings).toMatch(
+    /else if nudges\.access == \.reduced[\s\S]*PreciseLocationProblem/,
+  )
+  expect(shopping).toContain(
+    'showNotifications: inSettings && nudges.on && nudges.notificationsDenied',
+  )
+  const precise = declaration(views, 'struct PreciseLocationProblem')
+  expect(precise).toMatch(
+    /Text\(ShoppingCopy\.precise\)[\s\S]*if showNotifications \{\s*Text\(text\.denied\.notificationsOff\)/,
+  )
+})
+
+test('the Precise Location button leads both lines when it wraps', async () => {
+  const views = await swift('NudgeViews.swift')
+  const precise = declaration(views, 'struct PreciseLocationProblem')
+  expect(precise).toMatch(
+    /label: \{\s*Text\(text\.denied\.open\)\s*\.multilineTextAlignment\(\.leading\)/,
+  )
+  expect(precise).toContain('.buttonStyle(.plain)')
 })
 
 test('the screenshot sweep reaches both states of Watch stores and a running hour', () => {

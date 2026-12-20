@@ -29,21 +29,22 @@ const GOLD = {
 const SWIFT = path.join(ROOT, 'ios/earnrate/earnrate')
 const swift = (file: string) => readFile(path.join(SWIFT, file), 'utf8')
 
-test('only an unshown single shopping arrival can fall back to a banner', async () => {
+test('an unshown shopping batch reaches the banner decision together', async () => {
   const source = await swift('StoreNudges.swift')
   const live = declaration(source, 'private func live(')
-  expect(live).toContain('await session.show(pending, row: row, still: stands)')
+  expect(live).toContain(
+    'await session.show(pending, stores: stores, still: stands)',
+  )
   expect(live).not.toMatch(/Notices\.|nudgeStop|state\.log|post\(/)
   const arrival = declaration(source, 'private func arrived(at batch:')
   expect(arrival).toMatch(
-    /let fallback = await self\.live[\s\S]*guard let fallback, self\.on else \{ return \}\s*stores = \[fallback\][\s\S]*await self\.decide\(stores,/,
-  )
-  expect(live).toContain('pending.places.count == 1 ? candidates.first : nil')
-  expect(live).toMatch(
-    /guard let pick = await tripRow.*else \{ return fallback \}/,
+    /let fallback = await self\.live[\s\S]*guard let fallback, self\.on else \{ return \}\s*stores = fallback[\s\S]*await self\.decide\(stores,/,
   )
   expect(live).toMatch(
-    /await session\.show[\s\S]*hereChanged\(true\)\s*return nil/,
+    /guard !stores\.isEmpty else \{ return candidates\.filter \{ !hasLeft\(\$0\) \} \}/,
+  )
+  expect(live).toMatch(
+    /await session\.show[^\n]*else \{ return nil \}\s*hereChanged\(true\)\s*return nil/,
   )
   expect(declaration(source, 'private func decide(')).not.toContain(
     '!ShoppingSession.shared.running',
@@ -132,7 +133,7 @@ describe('the app commits a Lock Screen stop once, at dispatch', () => {
       /guard let trip, trip\.id == id, trip\.id == pending\.trip, time < trip\.deadline else \{ return false \}\s*return generation == pending\.generation && pending\.table == tableGeneration && pending\.expires > time/,
     )
     expect(source).toMatch(
-      /if stop\?\.places == Set\(places\) \{ return nil \}/,
+      /if stop\?\.places == Set\(arrivals\.keys\) \{ return nil \}/,
     )
   })
 
@@ -150,11 +151,11 @@ describe('the app commits a Lock Screen stop once, at dispatch', () => {
     )
     const show = source.slice(source.indexOf('func show('))
     expect(show.slice(0, show.indexOf('\n    }\n'))).toMatch(
-      /sent = await activities\.update\(trip\.id, \.arrived\(row\.shown, link: shown\.link\), stale: pending\.expires\)\s*\}\s*await settled\(\)[\s\S]*return sent$/,
+      /sent = await activities\.update\(trip\.id, shown\.state, stale: pending\.expires\)\s*\}\s*await settled\(\)[\s\S]*return sent$/,
     )
     const checks = await swift('ShoppingChecks.swift')
     expect(checks).toMatch(
-      /fake\.updating = \{ fake\.states\[id\] = \.dismissed \}\s*check\(!\(await session\.show\(pending, row: pick\(\)\)\)/,
+      /fake\.updating = \{ fake\.states\[id\] = \.dismissed \}\s*check\(!\(await show\(session, pending, row: pick\(\)\)\)/,
     )
   })
 })
@@ -164,8 +165,9 @@ describe('a stop left while its pick was decided is not sent', () => {
     const source = await swift('StoreNudges.swift')
     const start = source.indexOf('private func live(')
     const body = source.slice(start, source.indexOf('\n    }\n', start))
+    expect(body).toContain('let arrived = pending.arrivals[place.id]')
     expect(body).toMatch(
-      /!self\.gather\.left\(place\.id, since: pending\.arrived, epoch: begun, departed: self\.departures\.last\(near: place\.location, within: reach\)\)/,
+      /self\.gather\.left\(place\.id, since: arrived, epoch: begun, departed: self\.departures\.last\(near: place\.location, within: reach\)\)/,
     )
     const check = body.indexOf('stands()')
     expect(check).toBeGreaterThan(body.indexOf('await tripRow('))

@@ -182,9 +182,6 @@ struct StoreNudgesSection: View {
     // What stops nudges, once location has been asked: one line, one button.
     private var offText: String? {
         let nudges = StoreNudges.shared
-        if nudges.access == .reduced {
-            return PreviewFeatures.on(.lockScreen) ? nil : ShoppingCopy.precise
-        }
         let location = nudges.access != .always
         switch (location, nudges.notificationsDenied) {
         case (true, true): return text.denied.bothOff
@@ -225,6 +222,10 @@ struct StoreNudgesSection: View {
                 if nudges.access == .unasked {
                     Problem(text: text.denied.unasked, button: text.denied.ask) {
                         Task { await nudges.askLocation() }
+                    }
+                } else if nudges.access == .reduced {
+                    if !PreviewFeatures.on(.lockScreen) {
+                        PreciseLocationProblem(text: text, showNotifications: nudges.notificationsDenied)
                     }
                 } else if let off = offText {
                     // The app's own page in Settings holds both switches.
@@ -358,6 +359,31 @@ struct StoreNudgesSection: View {
                 Button(button, action: action)
                     .buttonStyle(.borderless)
             }
+        }
+    }
+}
+
+private struct PreciseLocationProblem: View {
+    @Environment(\.openURL) private var openURL
+    let text: NudgeText
+    let showNotifications: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(ShoppingCopy.precise)
+                .foregroundStyle(Color.caution)
+            if showNotifications {
+                Text(text.denied.notificationsOff)
+                    .foregroundStyle(Color.caution)
+            }
+            Button {
+                if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+            } label: {
+                Text(text.denied.open)
+                    .multilineTextAlignment(.leading)
+                    .foregroundStyle(Color("AccentColor"))
+            }
+            .buttonStyle(.plain)
         }
     }
 }
@@ -562,6 +588,7 @@ struct ShoppingSection: View {
 
     var body: some View {
         let panel = ShoppingPanel.current(model)
+        let picked = StoreNudges.shared.mode == .picked
         Section {
             ShoppingControls(text: text, panel: panel, inSettings: inSettings)
         } header: {
@@ -577,7 +604,8 @@ struct ShoppingSection: View {
             default:
                 EmptyView()
             }
-            Text(text.explainer.privacy).foregroundStyle(Color.inkSecondary)
+            Text(picked ? text.explainer.pickedPrivacy : text.explainer.privacy)
+                .foregroundStyle(Color.inkSecondary)
         }
         .surfaceRows()
     }
@@ -632,9 +660,9 @@ struct ShoppingControls: View {
                 .foregroundStyle(Color.inkSecondary)
             NavigationLink(ShoppingCopy.addStores) { AddStoresView(text: text) }
         case .needsPrecise:
-            StoreNudgesSection.Problem(text: ShoppingCopy.precise, button: text.denied.open) {
-                openSettings()
-            }
+            PreciseLocationProblem(
+                text: text, showNotifications: inSettings && nudges.on && nudges.notificationsDenied
+            )
             .id(ShoppingSection.anchor)
         case .needsActivities:
             StoreNudgesSection.Problem(text: ShoppingCopy.activitiesOff, button: text.denied.open) {

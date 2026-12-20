@@ -133,10 +133,10 @@ describe('the trip table is made at the start and dropped on every change', () =
       live.indexOf('session.arriving('),
     )
     expect(live).toMatch(
-      /await session\.show\(pending, row: row, still: stands\)/,
+      /await session\.show\(pending, stores: stores, still: stands\)/,
     )
     expect(live).toMatch(
-      /let stands = \{\s*self\.epoch == begun && !time\.expired && basis == Self\.tableBasis\(\)\s*&& candidates\.allSatisfy \{ place in\s*WatchedPlace\.pickable\(place\.id, in: self\.places\)\s*&& !self\.gather\.left\(place\.id, since: pending\.arrived, epoch: begun, departed: self\.departures\.last\(near: place\.location, within: reach\)\)/,
+      /let stands = \{\s*currentBasis\(\) && picked\.allSatisfy \{ place in\s*WatchedPlace\.pickable\(place\.id, in: self\.places\) && !hasLeft\(place\)/,
     )
     expect(nudges).not.toMatch(/\bdeparted = max\(/)
   })
@@ -150,13 +150,11 @@ describe('the trip table is made at the start and dropped on every change', () =
     expect(live.indexOf('let basis = Self.tableBasis()')).toBeLessThan(
       live.indexOf('session.arriving('),
     )
-    const stands = live.slice(
-      live.indexOf('let stands = {'),
-      live.indexOf('guard let row'),
-    )
-    expect(stands).toMatch(/basis == Self\.tableBasis\(\)/)
     expect(live).toMatch(
-      /await session\.show\(pending, row: row, still: stands\)/,
+      /let currentBasis = \{[^}]*basis == Self\.tableBasis\(\)/,
+    )
+    expect(live).toMatch(
+      /await session\.show\(pending, stores: stores, still: stands\)/,
     )
   })
 
@@ -214,11 +212,7 @@ describe('the trip table is made at the start and dropped on every change', () =
     expect(live).toMatch(
       /await prepareTableIfWanted\(\)\s*let basis = Self\.tableBasis\(\)\s*guard epoch == begun, !time\.expired else \{ return nil \}/,
     )
-    const stands = live.slice(
-      live.indexOf('let stands = {'),
-      live.indexOf('guard let row'),
-    )
-    expect(stands).toContain('!time.expired')
+    expect(live).toMatch(/let currentBasis = \{[^}]*!time\.expired/)
     expect(nudges).toMatch(
       /func stopped\(at location: CLLocation[\s\S]*?await self\.arrived\(at: near/,
     )
@@ -389,6 +383,10 @@ let pick = try! JSONDecoder().decode(ShoppingRow.self, from: Data("""
 {"store":"Costco","name":"Card","art":{"color":"#000000","chip":"#ffffff","light":false},"line":"2% cash back","limit":null,"keys":{"day":"\\(day)","merchantId":"costco","cardId":"card","ruleId":null,"creditId":null,"capId":null,"period":null,"until":null}}
 """.utf8))
 
+func show(_ session: ShoppingSession, _ pending: ShoppingSession.Pending, row: ShoppingRow, still: @escaping () -> Bool = { true }) async -> Bool {
+    await session.show(pending, stores: [.init(place: pending.places.first!, row: row, meters: nil)], still: still)
+}
+
 // Invalidation
 let fake = Fake()
 let session = ShoppingSession(activities: fake, now: { clock.now })
@@ -405,7 +403,7 @@ clock.advance(30)
 let before = session.arriving(at: ["a"], on: clock.now)!
 session.invalidateTable()
 let count = fake.sent.count
-line("arrival from before a change shown", await session.show(before, row: session.row(place: "a", on: day) ?? pick))
+line("arrival from before a change shown", await show(session, before, row: session.row(place: "a", on: day) ?? pick))
 line("arrival from before a change sent", fake.sent.count != count)
 session.use(table(session.tableGeneration))
 session.forget(places: ["a"])
@@ -414,7 +412,7 @@ line("renamed place's store kept", session.row(store: "costco", on: day) != nil)
 session.use(table(session.tableGeneration))
 clock.advance(30)
 let up = session.arriving(at: ["a"], on: clock.now)!
-_ = await session.show(up, row: session.row(place: "a", on: day) ?? pick)
+_ = await show(session, up, row: session.row(place: "a", on: day) ?? pick)
 session.invalidateTable()
 await session.settled()
 line("invalidated stop kept", session.stop != nil)
@@ -430,7 +428,7 @@ _ = session.start(foreground: true)
 session.use(table(session.tableGeneration, basis: "home"))
 clock.advance(30)
 let abroad = session.arriving(at: ["a"], on: clock.now)!
-_ = await session.show(abroad, row: session.row(place: "a", on: day)!)
+_ = await show(session, abroad, row: session.row(place: "a", on: day)!)
 line("other basis took", session.refresh(basis: "abroad"))
 await session.settled()
 line("other basis kept the stop", session.stop != nil)
@@ -442,7 +440,7 @@ _ = session.start(foreground: true)
 session.use(table(session.tableGeneration))
 clock.advance(30)
 let renamed = session.arriving(at: ["a"], on: clock.now)!
-_ = await session.show(renamed, row: pick)
+_ = await show(session, renamed, row: pick)
 session.forget(places: ["a"])
 line("renamed stop kept", session.stop != nil)
 
@@ -451,14 +449,14 @@ line("renamed stop kept", session.stop != nil)
 var arrivedCount: Int { fake.sent.filter { $0.hasPrefix("arrived") }.count }
 func showing(_ id: String) async {
     clock.advance(5)
-    _ = await session.show(session.arriving(at: [id], on: clock.now)!, row: pick)
+    _ = await show(session, session.arriving(at: [id], on: clock.now)!, row: pick)
 }
 await showing("b")
 clock.advance(5)
 let ended = session.arriving(at: ["c"], on: clock.now)!
 var shownBefore = arrivedCount
 fake.updating = { session.end() }
-line("ended before its update counted", await session.show(ended, row: pick))
+line("ended before its update counted", await show(session, ended, row: pick))
 fake.updating = nil
 line("ended before its update reached the trip", arrivedCount != shownBefore)
 
@@ -470,7 +468,7 @@ var watched = true
 let muted = session.arriving(at: ["d"], on: clock.now)!
 shownBefore = arrivedCount
 fake.updating = { watched = false }
-line("muted before its update counted", await session.show(muted, row: pick, still: { watched }))
+line("muted before its update counted", await show(session, muted, row: pick, still: { watched }))
 fake.updating = nil
 line("muted before its update sent", arrivedCount != shownBefore)
 
@@ -479,14 +477,14 @@ clock.advance(5)
 let removed = session.arriving(at: ["e"], on: clock.now)!
 shownBefore = arrivedCount
 fake.updating = { session.keep(["a"]) }
-line("removed before its update counted", await session.show(removed, row: pick))
+line("removed before its update counted", await show(session, removed, row: pick))
 fake.updating = nil
 line("removed before its update sent", arrivedCount != shownBefore)
 
 clock.advance(5)
 let left = session.arriving(at: ["f"], on: clock.now)!
 fake.updating = { session.left("f", on: clock.now) }
-line("taken then left counted", await session.show(left, row: pick))
+line("taken then left counted", await show(session, left, row: pick))
 fake.updating = nil
 line("taken then left cleared", session.stop == nil)
 

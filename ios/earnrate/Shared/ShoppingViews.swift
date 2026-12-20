@@ -18,13 +18,12 @@ enum ShoppingWords {
     }
 }
 
-// What a layout may show. Only the phone's own Lock Screen and the
-// expanded Island name the store and card; a stop past its ten minutes,
-// the trip's end and a view the system hides show nothing of the pick,
-// to VoiceOver either.
+// A stop past its ten minutes, the trip's end and a view the system hides
+// show nothing of the pick, to VoiceOver either.
 enum ShoppingFace: Equatable {
     case waiting(until: Date)
     case pick(ShoppingAttributes.Pick)
+    case stores(ShoppingAttributes.Pick, ShoppingAttributes.Pick, more: Int?)
     case over
     case expired
     case hidden
@@ -34,12 +33,14 @@ enum ShoppingFace: Equatable {
         case .ended: self = .over
         // Waiting goes stale only at the trip's hour.
         case .waiting: self = stale ? .over : .waiting(until: deadline)
-        case .arrived(let pick, _):
+        case .arrived(let pick, _, let second, let more):
             if stale {
                 // A stop shown near the end can go stale at the trip's hour.
                 self = now >= deadline ? .over : .expired
             } else if redacted {
                 self = .hidden
+            } else if let second {
+                self = .stores(pick, second, more: more)
             } else {
                 self = .pick(pick)
             }
@@ -56,7 +57,7 @@ enum ShoppingFace: Equatable {
     // its time, Card for here; the trip's end, the app as it was.
     func link(_ state: ShoppingAttributes.ContentState) -> URL? {
         switch (self, state) {
-        case (.pick, .arrived(_, let link)), (.hidden, .arrived(_, let link)): AppLink.pick(link).url
+        case (.pick, .arrived(_, let link, nil, _)), (.hidden, .arrived(_, let link, nil, _)): AppLink.pick(link).url
         case (.over, _): nil
         default: AppLink.here.url
         }
@@ -93,6 +94,14 @@ struct ShoppingLockView: View {
                             status(glyph: "creditcard.fill", title: pick.name, detail: nil, sensitive: true)
                         }
                         status(glyph: "creditcard.fill", title: pick.store, detail: ShoppingWords.tap, sensitive: true)
+                    }
+                }
+            case .stores(let first, let second, let more):
+                HeightBudget(height: height) {
+                    ViewThatFits(in: .vertical) {
+                        ShoppingStoreRows(first: first, second: second, more: more, font: .subheadline)
+                        ShoppingStoreRows(first: first, second: second, more: more, font: .subheadline)
+                            .dynamicTypeSize(...DynamicTypeSize.large)
                     }
                 }
             case .over:
@@ -187,6 +196,74 @@ struct ShoppingLockView: View {
     }
 }
 
+struct ShoppingStoreRows: View {
+    let first: ShoppingAttributes.Pick
+    let second: ShoppingAttributes.Pick
+    let more: Int?
+    let font: Font
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            row(first)
+            row(second)
+            if let more {
+                Text("+\(more) more")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .privacySensitive()
+        .accessibilityHint(ShoppingWords.opens)
+    }
+
+    private func row(_ pick: ShoppingAttributes.Pick) -> some View {
+        let store = Text(pick.store).foregroundStyle(.secondary)
+        let card = Text(pick.name).fontWeight(.semibold)
+        let rate = Text(pick.line).foregroundStyle(Color("AccentColor"))
+        return Text("\(store) · \(card) \(rate)")
+            .font(font)
+            .accessibilityLabel(pick.spoken)
+    }
+}
+
+struct ShoppingIslandMark: View {
+    enum Position { case leading, trailing, minimal }
+
+    let face: ShoppingFace
+    let position: Position
+
+    var body: some View {
+        if case .stores(let first, _, let more) = face {
+            let count = 2 + (more ?? 0)
+            switch position {
+            case .leading: swatch(first.art)
+            case .trailing: Text("\(count) stores").font(.system(size: 11, weight: .semibold))
+            case .minimal:
+                VStack(spacing: 1) {
+                    swatch(first.art)
+                    Text("\(count) stores").font(.system(size: 8, weight: .semibold))
+                }
+            }
+        } else if position == .leading {
+            Image(systemName: "bag.fill")
+                .font(ShoppingGlyph.islandFont)
+                .foregroundStyle(Color("AccentColor"))
+                .accessibilityHidden(true)
+        } else {
+            ShoppingGlyph(face: face).font(ShoppingGlyph.islandFont)
+        }
+    }
+
+    private func swatch(_ art: CardArt) -> some View {
+        RoundedRectangle(cornerRadius: 2)
+            .fill(Color(hex: art.color))
+            .frame(width: 14, height: 9)
+            .accessibilityHidden(true)
+    }
+}
+
 // Proposes at most `height` to its view, also when offered no height,
 // which ViewThatFits would take as room for its first choice; the view
 // keeps its own size.
@@ -225,7 +302,7 @@ struct ShoppingGlyph: View {
         switch face {
         case .waiting: ShoppingWords.waiting
         case .over: ShoppingWords.over
-        case .pick, .expired, .hidden: ShoppingWords.cardForHere
+        case .pick, .stores, .expired, .hidden: ShoppingWords.cardForHere
         }
     }
 }
@@ -234,6 +311,15 @@ struct ShoppingSmallView: View {
     let face: ShoppingFace
 
     var body: some View {
+        if case .stores(let first, let second, let more) = face {
+            ShoppingStoreRows(first: first, second: second, more: more, font: .caption2)
+                .dynamicTypeSize(...DynamicTypeSize.large)
+        } else {
+            status
+        }
+    }
+
+    private var status: some View {
         HStack(spacing: 8) {
             ShoppingGlyph(face: face)
                 .font(.title3)
@@ -259,7 +345,7 @@ struct ShoppingSmallView: View {
         switch face {
         case .waiting: ShoppingWords.watching
         case .over: ShoppingWords.over
-        case .pick, .expired, .hidden: ShoppingWords.cardForHere
+        case .pick, .stores, .expired, .hidden: ShoppingWords.cardForHere
         }
     }
 
@@ -267,7 +353,7 @@ struct ShoppingSmallView: View {
         switch face {
         case .waiting(let deadline): "Until \(deadline.formatted(date: .omitted, time: .shortened))"
         case .over: nil
-        case .pick, .expired, .hidden: ShoppingWords.onPhone
+        case .pick, .stores, .expired, .hidden: ShoppingWords.onPhone
         }
     }
 }
@@ -305,6 +391,7 @@ extension ShoppingAttributes.Pick {
 // The states the Debug launches and previews draw, by name.
 enum ShoppingFixture: String, CaseIterable {
     case waiting, credit, cap, rate, expired, hidden, over
+    case twoStores = "two-stores"
 
     var state: ShoppingAttributes.ContentState {
         switch self {
@@ -312,6 +399,7 @@ enum ShoppingFixture: String, CaseIterable {
         case .credit: .arrived(.credit, link: Self.link)
         case .cap, .hidden, .expired: .arrived(.cap, link: Self.link)
         case .rate: .arrived(.rate, link: Self.link)
+        case .twoStores: .arrived(ShoppingAttributes.Pick.cap.withoutLimit, link: Self.link, second: .rate)
         }
     }
 

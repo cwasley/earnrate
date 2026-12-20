@@ -491,6 +491,16 @@ export const SCREENS: Screen[] = [
   { name: 'widgets-shopping', open: 'widgets:shopping' },
   { name: 'widgets-shopping-more', open: 'widgets:shopping-more' },
   { name: 'widgets-shopping-island', open: 'widgets:shopping-island' },
+  {
+    name: 'shopping-two-stores-lock',
+    open: 'widgets:shopping-two-stores',
+    args: ['-EarnrateShoppingDemo', 'two-stores'],
+  },
+  {
+    name: 'shopping-two-stores-island',
+    open: 'widgets:shopping-island-two-stores',
+    args: ['-EarnrateShoppingDemo', 'two-stores'],
+  },
   { name: 'badges', open: 'debug:badges' },
   { name: 'score', open: 'debug:score' },
   { name: 'score-credits', open: 'debug:score-credits' },

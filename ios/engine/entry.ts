@@ -15269,6 +15269,7 @@ function lockPickIn(
 
 import { findMerchant } from '../../src/merchants/resolve.ts'
 import {
+  shoppingKindsOf,
   shoppingTableFor,
   targetStores,
   type ShoppingTable,
@@ -15291,6 +15292,8 @@ export function shoppingStore(request: {
   }
 }
 
+// Prepare named stores before the wallet locks, including walk-in stores
+// that Maps may find only after the shopping hour begins.
 export function shoppingTable(request: {
   places?: unknown // { id, query, kind?, muted?, exact? }[]
   targets?: unknown // NudgeTargets as the app saved them
@@ -15303,16 +15306,30 @@ export function shoppingTable(request: {
   const wallet = lockWallet(c, request.wallet)
   if (wallet === null || request.abroad === true)
     return { day: today, places: [], stores: {} }
+  const targetIds = new Set(targetStores(request.targets, today))
+  const categories = shoppingKindsOf(request.targets)
+    .map((kind) => applePoi[kind])
+    .filter((id) => id !== undefined)
+  const added = (category: string) =>
+    categories.some((id) => within(category, id))
+  const hourIds = [...c.merchants.overrides, ...c.merchants.seed]
+    .filter((merchant) =>
+      added(merchant.in_store?.category ?? merchant.category),
+    )
+    .map((merchant) => merchant.id)
   return shoppingTableFor({
     day: today,
     places: request.places,
-    stores: targetStores(request.targets, today),
+    stores: [...targetIds, ...hourIds],
     named: (query) => namedStore(c, query),
-    row: (id) => {
+    row: (id, watched) => {
       const name = findMerchant(c, id)?.name
       if (name === undefined) return null
       const resolved = resolvePlace(c, name, null)
       if (resolved.merchantId !== id) return null
+      const hourOnly = !watched && !targetIds.has(id)
+      if (hourOnly && (!added(resolved.category) || !walkIn(c, resolved)))
+        return null
       if (
         protectionFor(resolved.category) === 'car_rental' &&
         arrivalAt(c, wallet, null, name, resolved, today).coverage
