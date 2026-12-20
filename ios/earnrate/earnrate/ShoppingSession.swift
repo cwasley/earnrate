@@ -70,7 +70,7 @@ final class SystemShoppingActivities: ShoppingActivities {
     }
 
     #if DEBUG
-    // `-EarnrateShoppingDemo waiting|credit|cap|rate|expired|over`: a trip's
+    // `-EarnrateShoppingDemo waiting|credit|cap|rate|two-stores|expired|over`: a trip's
     // Live Activity showing that fixture, for the system's own layouts on
     // the Lock Screen, in the Island and on a paired Watch. No session,
     // location, table or nudge log: the next launch ends it, as it ends
@@ -85,8 +85,8 @@ final class SystemShoppingActivities: ShoppingActivities {
 }
 
 // The one owner of the shopping trip: started by a tap in the app, for an
-// hour, showing at most one store at a time. It never renews itself, never
-// revives a dismissed trip, and depends on no timer to end: every callback
+// hour. It never renews itself, revives a dismissed trip or depends on a
+// timer to end: every callback
 // and every return to the app checks the clock first. A trip from before
 // the app's process ended is ended at launch, since what it showed is gone.
 @Observable final class ShoppingSession {
@@ -101,11 +101,34 @@ final class SystemShoppingActivities: ShoppingActivities {
     }
 
     struct Stop: Equatable {
-        let places: Set<String>
+        struct Store: Equatable {
+            let place: String
+            let row: ShoppingRow
+            let meters: Double?
+        }
+
+        var places: Set<String>
         let arrived: Date
         let expires: Date
-        let row: ShoppingRow // the pick it shows
+        var stores: [Store]
         let link: String // random, made for this stop alone
+
+        var state: ShoppingAttributes.ContentState {
+            guard let first = stores.first?.row else { return .waiting }
+            let pick = first.shown
+            guard stores.count > 1 else { return .arrived(pick, link: link) }
+            if stores.allSatisfy({
+                $0.row.keys.cardId == first.keys.cardId && $0.row.line == first.line
+            }) {
+                let names = stores.map(\.row.store).joined(separator: ", ")
+                let title = names.count <= 30 ? names : "\(stores.count) stores nearby"
+                let limit = stores.allSatisfy { $0.row.limit == pick.limit } ? pick.limit : nil
+                let shared = ShoppingAttributes.Pick(store: title, name: pick.name, art: pick.art, line: pick.line, limit: limit)
+                return .arrived(shared, link: link)
+            }
+            let more = stores.count > 2 ? stores.count - 2 : nil
+            return .arrived(pick.withoutLimit, link: link, second: stores[1].row.shown.withoutLimit, more: more)
+        }
     }
 
     // An arrival accepted and not yet shown. Anything that changes the trip
@@ -117,17 +140,6 @@ final class SystemShoppingActivities: ShoppingActivities {
         let places: [String]
         let arrived: Date
         let expires: Date
-
-        func pick(_ rows: [ShoppingRow]) -> ShoppingRow? {
-            guard rows.count == places.count, let first = rows.first else { return nil }
-            guard rows.count > 1 else { return first }
-            guard rows.allSatisfy({
-                $0.keys.cardId == first.keys.cardId && $0.line == first.line && $0.limit == first.limit
-            }) else { return nil }
-            let names = rows.map(\.store).joined(separator: ", ")
-            let title = names.count <= 30 ? names : "\(rows.count) stores nearby"
-            return ShoppingRow(store: title, name: first.name, art: first.art, line: first.line, limit: first.limit, keys: first.keys)
-        }
     }
 
     enum Start: Equatable {
@@ -297,17 +309,17 @@ final class SystemShoppingActivities: ShoppingActivities {
     }
 
     // `still` is checked again when the update goes, behind any sent
-    // before it. A stop shows only with its pick: nothing else reaches the
-    // Lock Screen.
+    // before it. Each store must have a pick made from the current table.
     @discardableResult
-    func show(_ pending: Pending, row: ShoppingRow, still: @escaping () -> Bool = { true }) async -> Bool {
-        guard reconcile(), let trip, stands(pending, on: trip.id) else { return false }
-        let shown = Stop(places: Set(pending.places), arrived: pending.arrived, expires: pending.expires, row: row, link: newLink())
+    func show(_ pending: Pending, stores: [Stop.Store], still: @escaping () -> Bool = { true }) async -> Bool {
+        guard !stores.isEmpty, reconcile(), let trip, stands(pending, on: trip.id) else { return false }
+        let ordered = stores.sorted { ($0.meters ?? .infinity) < ($1.meters ?? .infinity) }
+        let shown = Stop(places: Set(pending.places), arrived: pending.arrived, expires: pending.expires, stores: ordered, link: newLink())
         stop = shown
         var sent = false
         send { [weak self] activities in
             guard let self, self.stands(pending, on: trip.id), self.stop == shown, still() else { return }
-            sent = await activities.update(trip.id, .arrived(row.shown, link: shown.link), stale: pending.expires)
+            sent = await activities.update(trip.id, shown.state, stale: pending.expires)
         }
         await settled()
         if !sent, stop == shown { stop = nil }
@@ -332,16 +344,24 @@ final class SystemShoppingActivities: ShoppingActivities {
     // never the card it showed. Never changes the wallet.
     func reopen(_ link: String) -> (place: String, card: String)? {
         guard reconcile(), let stop, stop.link == link, stop.expires > now() else { return nil }
-        guard stop.places.count == 1, let place = stop.places.first else { return nil }
-        return (place, stop.row.keys.cardId)
+        guard stop.places.count == 1, let store = stop.stores.first else { return nil }
+        return (store.place, store.row.keys.cardId)
     }
 
     // The phone left a place: its store stops showing. An exit from before
     // the store's arrival belongs to an earlier visit. A trip found over
     // ends here, as at an arrival.
     func left(_ place: String, on date: Date) {
-        guard reconcile(), let stop, stop.places.contains(place), date >= stop.arrived else { return }
-        retire()
+        guard reconcile(), var stop, let trip, date >= stop.arrived, stop.places.remove(place) != nil else { return }
+        stop.stores.removeAll { $0.place == place }
+        guard !stop.stores.isEmpty else { return retire() }
+        self.stop = stop
+        let remaining = stop
+        generation += 1
+        send { [weak self] activities in
+            guard let self, self.stop == remaining, self.reconcile() else { return }
+            await activities.update(trip.id, remaining.state, stale: remaining.expires)
+        }
     }
 
     // The places still watched and not muted; a store no longer among them

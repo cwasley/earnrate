@@ -320,7 +320,7 @@ describe('the app feeds Here from the arrivals store nudges take', () => {
     )
     const live = body(nudges, 'private func live(')
     expect(live).toMatch(
-      /await session\.show\([^)]*\)\s*else \{ return stands\(\) \? fallback : nil \}\s*hereChanged\(true\)\s*return nil\s*\}$/,
+      /await session\.show\([^)]*\) else \{ return nil \}\s*hereChanged\(true\)\s*return nil\s*\}$/,
     )
     expect(body(nudges, 'private func hereChanged(')).toMatch(
       /self\.here\.store\?\.expires == expires,\s*self\.here\.expire\(now: \.now\)\s*else \{ return \}\s*AppModel\.shared\.updateWatch\(\)/,

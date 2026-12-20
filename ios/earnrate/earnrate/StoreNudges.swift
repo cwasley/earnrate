@@ -1096,7 +1096,7 @@ nonisolated struct NudgeWatchRows: Decodable {
             self.hereArrived(batch, epoch: begun)
             var stores = batch.map(\.place)
             if ShoppingSession.shared.running {
-                let fallback = await self.live(batch, epoch: begun)
+                let fallback = await self.live(batch, near: here, epoch: begun)
                 // `arriving` may have retired the stop shown, with no new one.
                 self.hereChanged(false)
                 guard let fallback, self.on else { return }
@@ -1213,7 +1213,7 @@ nonisolated struct NudgeWatchRows: Decodable {
         }
     }
 
-    private func live(_ batch: [ArrivalGather.Entry], epoch begun: Int) async -> [WatchedPlace]? {
+    private func live(_ batch: [ArrivalGather.Entry], near here: CLLocation?, epoch begun: Int) async -> [WatchedPlace]? {
         let session = ShoppingSession.shared
         // Before the table's rebuild, which a visit's wake can be cut short in.
         let time = BackgroundTime("store stop")
@@ -1227,23 +1227,29 @@ nonisolated struct NudgeWatchRows: Decodable {
         let day = Day.text(.now)
         let reach = visitReach
         let candidates = places.filter { pending.places.contains($0.id) }
-        let stands = {
+        let currentBasis = {
             self.epoch == begun && !time.expired && basis == Self.tableBasis()
-                && candidates.allSatisfy { place in
-                    WatchedPlace.pickable(place.id, in: self.places)
-                        && !self.gather.left(place.id, since: pending.arrived, epoch: begun, departed: self.departures.last(near: place.location, within: reach))
-                }
         }
-        var rows: [ShoppingRow] = []
+        let hasLeft = { (place: WatchedPlace) in
+            self.gather.left(place.id, since: pending.arrived, epoch: begun, departed: self.departures.last(near: place.location, within: reach))
+        }
+        var stores: [ShoppingSession.Stop.Store] = []
+        var picked: [WatchedPlace] = []
         for place in candidates {
-            guard WatchedPlace.pickable(place.id, in: places) else { return candidates }
-            guard let pick = await tripRow(for: place, on: day) else { return candidates }
-            rows.append(pick)
+            guard WatchedPlace.pickable(place.id, in: places),
+                  let pick = await tripRow(for: place, on: day)
+            else { continue }
+            stores.append(.init(place: place.id, row: pick, meters: here.map { place.location.distance(from: $0) }))
+            picked.append(place)
         }
-        guard stands() else { return nil }
-        guard let row = pending.pick(rows) else { return candidates }
-        guard await session.show(pending, row: row, still: stands)
-        else { return stands() ? candidates : nil }
+        guard currentBasis() else { return nil }
+        guard !stores.isEmpty else { return candidates.filter { !hasLeft($0) } }
+        let stands = {
+            currentBasis() && picked.allSatisfy { place in
+                WatchedPlace.pickable(place.id, in: self.places) && !hasLeft(place)
+            }
+        }
+        guard stands(), await session.show(pending, stores: stores, still: stands) else { return nil }
         hereChanged(true)
         return nil
     }

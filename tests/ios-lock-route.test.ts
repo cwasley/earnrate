@@ -4,6 +4,8 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { promisify } from 'node:util'
 import { afterAll, beforeAll, describe, expect, test } from 'vitest'
+import { shoppingTable, useCatalog } from '../ios/engine/entry.ts'
+import { loadCatalog } from '../src/data/load.ts'
 import { ROOT } from './helpers.ts'
 
 const SWIFT = path.join(ROOT, 'ios/earnrate')
@@ -144,6 +146,10 @@ func row(_ card: String, _ store: String = "Costco", _ rate: String = "2% cash b
     """.utf8))
 }
 
+func show(_ session: ShoppingSession, _ pending: ShoppingSession.Pending, row: ShoppingRow, still: @escaping () -> Bool = { true }) async -> Bool {
+    await session.show(pending, stores: [.init(place: pending.places[0], row: row, meters: nil)], still: still)
+}
+
 // Links
 let token = UUID().uuidString
 let pickURL = AppLink.pick(token).url
@@ -176,7 +182,7 @@ let session = ShoppingSession(activities: fake, now: { clock.now })
 line("no trip", session.reopen(token) == nil)
 _ = session.start(foreground: true)
 clock.advance(30)
-_ = await session.show(session.arriving(at: ["a"], on: clock.now)!, row: row("gold"))
+_ = await show(session, session.arriving(at: ["a"], on: clock.now)!, row: row("gold"))
 let first = session.stop!.link
 line("sent the stop's link", fake.sent.last == .arrived(row("gold").shown, link: first))
 let sentBefore = fake.sent.count
@@ -187,7 +193,7 @@ line("reopen sent nothing", fake.sent.count == sentBefore)
 line("reopen kept the stop", session.stop?.link == first)
 line("another link", session.reopen(UUID().uuidString) == nil)
 clock.advance(30)
-_ = await session.show(session.arriving(at: ["b"], on: clock.now)!, row: row("cash"))
+_ = await show(session, session.arriving(at: ["b"], on: clock.now)!, row: row("cash"))
 let second = session.stop!.link
 line("links differ per stop", first != second)
 line("replaced stop's link", session.reopen(first) == nil)
@@ -195,38 +201,87 @@ line("new stop's link", session.reopen(second)?.place ?? "none")
 clock.advance(601)
 line("past its ten minutes", session.reopen(second) == nil)
 clock.advance(30)
-_ = await session.show(session.arriving(at: ["c"], on: clock.now)!, row: row("gold"))
+_ = await show(session, session.arriving(at: ["c"], on: clock.now)!, row: row("gold"))
 let third = session.stop!.link
 session.left("c", on: clock.now)
 line("left the store", session.reopen(third) == nil)
 clock.advance(30)
-_ = await session.show(session.arriving(at: ["d"], on: clock.now)!, row: row("gold"))
+_ = await show(session, session.arriving(at: ["d"], on: clock.now)!, row: row("gold"))
 let fourth = session.stop!.link
 session.end()
 line("trip ended", session.reopen(fourth) == nil)
 _ = session.start(foreground: true)
 line("next trip", session.reopen(fourth) == nil)
 clock.advance(30)
-_ = await session.show(session.arriving(at: ["e"], on: clock.now)!, row: row("gold"))
+_ = await show(session, session.arriving(at: ["e"], on: clock.now)!, row: row("gold"))
 let fifth = session.stop!.link
 fake.states = fake.states.mapValues { _ in .dismissed }
 line("dismissed", session.reopen(fifth) == nil)
 
 _ = session.start(foreground: true)
-if let overlap = session.arriving(at: ["a", "b"], on: clock.now) {
-    let firstRow = row("gold")
-    let same = overlap.pick([firstRow, row("gold", "Target")])
-    line("matching", same?.store ?? "none")
-    line("long", overlap.pick([firstRow, row("gold", "A very long name for a supermarket")])?.store ?? "none")
-    line("different cards", overlap.pick([firstRow, row("cash")]) == nil)
-    line("different rates", overlap.pick([firstRow, row("gold", "Target", "3% cash back")]) == nil)
-    line("missing", overlap.pick([firstRow]) == nil)
-    if let same, await session.show(overlap, row: same), let stop = session.stop {
-        line("no guessed store", session.reopen(stop.link) == nil)
-        session.left("b", on: clock.now)
-        line("either exit", session.stop == nil)
-    }
+let overlap = session.arriving(at: ["a", "b"], on: clock.now)!
+let same: [ShoppingSession.Stop.Store] = [
+    .init(place: "a", row: row("gold"), meters: nil),
+    .init(place: "b", row: row("gold", "Target"), meters: nil),
+]
+_ = await session.show(overlap, stores: same)
+line("matching", fake.sent.last?.pick?.store ?? "none")
+line("no guessed store", session.reopen(session.stop!.link) == nil)
+session.left("b", on: clock.now)
+await session.settled()
+line("remaining store", fake.sent.last?.pick?.store ?? "none")
+let long = session.arriving(at: ["a", "b"], on: clock.now)!
+_ = await session.show(long, stores: [same[0], .init(place: "b", row: row("gold", "A very long name for a supermarket"), meters: nil)])
+line("long", fake.sent.last?.pick?.store ?? "none")
+
+session.left("b", on: clock.now)
+clock.advance(30)
+let rates = session.arriving(at: ["a", "b"], on: clock.now)!
+_ = await session.show(rates, stores: [same[0], .init(place: "b", row: row("gold", "Target", "3% cash back"), meters: nil)])
+if case .arrived(let first, _, let second, _) = fake.sent.last {
+    line("same card different rates", first.line == "2% cash back" && second?.line == "3% cash back")
 }
+
+func showArrivals(_ file: String, _ arrivals: [(place: String, meters: Double?)]) async -> ShoppingAttributes.ContentState? {
+    clock.advance(30)
+    let data = try! Data(contentsOf: URL(fileURLWithPath: file))
+    let table = ShoppingTable(data, generation: session.tableGeneration, basis: "")!
+    session.use(table)
+    let pending = session.arriving(at: arrivals.map(\\.place), on: clock.now)!
+    let stores = arrivals.compactMap { entry in
+        session.row(place: entry.place, on: table.day).map {
+            ShoppingSession.Stop.Store(place: entry.place, row: $0, meters: entry.meters)
+        }
+    }
+    let shown = await session.show(pending, stores: stores)
+    return shown ? fake.sent.last : nil
+}
+
+func describe(_ state: ShoppingAttributes.ContentState?) -> String {
+    guard case .arrived(let first, _, let second, let more) = state else { return "nothing" }
+    if let second {
+        return "\\(first.name), \\(second.name), +\\(more ?? 0) more, limits omitted \\(first.limit == nil && second.limit == nil)"
+    }
+    return "\\(first.name) at \\(first.store)"
+}
+
+let different = CommandLine.arguments[1]
+let partial = CommandLine.arguments[2]
+let labels = [("target", 80.0), ("whole-foods", 15.0)]
+if let pair = await showArrivals(different, labels) {
+    line("different", describe(pair))
+    line("pair opens Here", link(pair))
+    let expires = session.stop!.expires
+    line("pair lasts ten minutes", expires == clock.now.addingTimeInterval(600))
+    session.left("whole-foods", on: clock.now)
+    await session.settled()
+    line("pair exit", describe(fake.sent.last))
+    line("pair exit keeps expiry", session.stop?.expires == expires)
+}
+line("three", describe(await showArrivals(different, labels + [("shell", 25)])))
+line("unknown distances", describe(await showArrivals(different, [("target", nil), ("whole-foods", nil)])))
+line("one withheld", describe(await showArrivals(partial, [("in-n-out", 5), ("target", 10)])))
+line("all withheld", describe(await showArrivals(partial, [("in-n-out", 5), ("chick-fil-a", 10)])))
 
 // A launch since the tap: a new session never knows the old stop.
 let relaunched = ShoppingSession(activities: Fake(), now: { clock.now })
@@ -288,7 +343,44 @@ describe.skipIf(!swiftc)('the trip link opens only the stop showing', () => {
       ],
       { timeout: 180_000 },
     )
-    lines = (await run(path.join(dir, 'route'))).stdout.trim().split('\n')
+    useCatalog(await loadCatalog())
+    const places = [
+      ['target', 'Target'],
+      ['whole-foods', 'Whole Foods Market'],
+      ['shell', 'Shell'],
+      ['in-n-out', 'In-N-Out'],
+      ['chick-fil-a', 'Chick-fil-A'],
+    ].flatMap(([id, query]) =>
+      id && query ? [{ id, query, exact: true }] : [],
+    )
+    const today = '2026-12-06'
+    const wallets = [
+      {
+        cards: [
+          { id: 'amex-gold' },
+          { id: 'citi-double-cash' },
+          { id: 'wells-fargo-autograph' },
+        ],
+      },
+      {
+        cards: [
+          { id: 'barclays-jetblue-plus' },
+          { id: 'capital-one-quicksilver' },
+        ],
+        valuations: { 'trueblue-points': 1.35 },
+      },
+    ]
+    const tables = await Promise.all(
+      wallets.map(async (wallet, i) => {
+        const file = path.join(dir, `table-${String(i)}.json`)
+        const table = shoppingTable({ wallet, places, today })
+        await writeFile(file, JSON.stringify(table))
+        return file
+      }),
+    )
+    lines = (await run(path.join(dir, 'route'), tables)).stdout
+      .trim()
+      .split('\n')
   }, 200_000)
 
   afterAll(async () => {
@@ -301,14 +393,38 @@ describe.skipIf(!swiftc)('the trip link opens only the stop showing', () => {
     return found.slice(label.length + 1)
   }
 
-  test('overlapping stores show only a shared card and rate without guessing a store', () => {
+  test('matching picks share one row without guessing which store', () => {
     expect(said('matching')).toBe('Costco, Target')
     expect(said('long')).toBe('2 stores nearby')
-    expect(said('different cards')).toBe('true')
-    expect(said('different rates')).toBe('true')
-    expect(said('missing')).toBe('true')
     expect(said('no guessed store')).toBe('true')
-    expect(said('either exit')).toBe('true')
+    expect(said('remaining store')).toBe('Costco')
+    expect(said('same card different rates')).toBe('true')
+  })
+
+  test('two different picks show nearest first and an exit keeps the other pick and expiry', () => {
+    expect(said('different')).toBe(
+      'Amex Gold, Citi Double Cash, +0 more, limits omitted true',
+    )
+    expect(said('pair opens Here')).toBe('earnrate://here')
+    expect(said('pair lasts ten minutes')).toBe('true')
+    expect(said('pair exit')).toBe('Citi Double Cash at Target')
+    expect(said('pair exit keeps expiry')).toBe('true')
+  })
+
+  test('three different picks show the nearest two and count the third', () => {
+    expect(said('three')).toBe(
+      'Amex Gold, Wells Fargo Autograph, +1 more, limits omitted true',
+    )
+    expect(said('unknown distances')).toBe(
+      'Citi Double Cash, Amex Gold, +0 more, limits omitted true',
+    )
+  })
+
+  test('payment holds leave one ordinary pick or no pick at all', () => {
+    expect(said('one withheld')).toBe(
+      'Capital One Quicksilver Cash Rewards at Target',
+    )
+    expect(said('all withheld')).toBe('nothing')
   })
 
   test('a link carries only a random id, read back only as one', () => {

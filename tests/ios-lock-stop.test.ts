@@ -32,20 +32,19 @@ const swift = (file: string) => readFile(path.join(SWIFT, file), 'utf8')
 test('an unshown shopping batch reaches the banner decision together', async () => {
   const source = await swift('StoreNudges.swift')
   const live = declaration(source, 'private func live(')
-  expect(live).toContain('await session.show(pending, row: row, still: stands)')
+  expect(live).toContain(
+    'await session.show(pending, stores: stores, still: stands)',
+  )
   expect(live).not.toMatch(/Notices\.|nudgeStop|state\.log|post\(/)
   const arrival = declaration(source, 'private func arrived(at batch:')
   expect(arrival).toMatch(
     /let fallback = await self\.live[\s\S]*guard let fallback, self\.on else \{ return \}\s*stores = fallback[\s\S]*await self\.decide\(stores,/,
   )
   expect(live).toMatch(
-    /guard let pick = await tripRow.*else \{ return candidates \}/,
+    /guard !stores\.isEmpty else \{ return candidates\.filter \{ !hasLeft\(\$0\) \} \}/,
   )
   expect(live).toMatch(
-    /guard let row = pending\.pick\(rows\) else \{ return candidates \}/,
-  )
-  expect(live).toMatch(
-    /await session\.show[\s\S]*hereChanged\(true\)\s*return nil/,
+    /await session\.show[^\n]*else \{ return nil \}\s*hereChanged\(true\)\s*return nil/,
   )
   expect(declaration(source, 'private func decide(')).not.toContain(
     '!ShoppingSession.shared.running',
@@ -152,11 +151,11 @@ describe('the app commits a Lock Screen stop once, at dispatch', () => {
     )
     const show = source.slice(source.indexOf('func show('))
     expect(show.slice(0, show.indexOf('\n    }\n'))).toMatch(
-      /sent = await activities\.update\(trip\.id, \.arrived\(row\.shown, link: shown\.link\), stale: pending\.expires\)\s*\}\s*await settled\(\)[\s\S]*return sent$/,
+      /sent = await activities\.update\(trip\.id, shown\.state, stale: pending\.expires\)\s*\}\s*await settled\(\)[\s\S]*return sent$/,
     )
     const checks = await swift('ShoppingChecks.swift')
     expect(checks).toMatch(
-      /fake\.updating = \{ fake\.states\[id\] = \.dismissed \}\s*check\(!\(await session\.show\(pending, row: pick\(\)\)\)/,
+      /fake\.updating = \{ fake\.states\[id\] = \.dismissed \}\s*check\(!\(await show\(session, pending, row: pick\(\)\)\)/,
     )
   })
 })
@@ -167,7 +166,7 @@ describe('a stop left while its pick was decided is not sent', () => {
     const start = source.indexOf('private func live(')
     const body = source.slice(start, source.indexOf('\n    }\n', start))
     expect(body).toMatch(
-      /!self\.gather\.left\(place\.id, since: pending\.arrived, epoch: begun, departed: self\.departures\.last\(near: place\.location, within: reach\)\)/,
+      /self\.gather\.left\(place\.id, since: pending\.arrived, epoch: begun, departed: self\.departures\.last\(near: place\.location, within: reach\)\)/,
     )
     const check = body.indexOf('stands()')
     expect(check).toBeGreaterThan(body.indexOf('await tripRow('))
