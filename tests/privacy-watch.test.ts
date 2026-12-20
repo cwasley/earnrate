@@ -21,7 +21,7 @@ test('the Watch gets picks only once asked, and only from the paired iPhone', ()
     'If the app (version 1.8 or later) comes with an Apple Watch app',
     'your iPhone sends your Watch nothing until you tap Show picks there',
     'picks from your saved cards only',
-    "the card's name, rate and conditions (which can include what's left of a credit or cap), the rule it matched and how sure that is, and each card's color",
+    "the card's name, rate and conditions (which can include what's left of a credit or cap) and each card's color;",
     "how much you've spent of what each takes, the days left and your pace",
     'Not the names you gave your cards, your purchases or your monthly totals',
     "through Apple's WatchConnectivity, never through earnrate",
@@ -29,6 +29,8 @@ test('the Watch gets picks only once asked, and only from the paired iPhone', ()
     "watchOS may suggest its Smart Stack card when you're near a kind of place, such as a gas station; it decides that on the Watch and never tells earnrate where you are",
   ])
     expect(picks).toContain(claim)
+  expect(picks).not.toContain('the rule it matched')
+  expect(picks).not.toContain('how sure')
 })
 
 test('the store on the Watch is a name for five minutes, never a place', () => {
@@ -59,14 +61,14 @@ test('a purchase recorded on the Watch goes only to the iPhone and counts right 
   const purchases = paragraph('watch-purchases')
   for (const claim of [
     'Where the Watch app offers it, you can record a purchase there',
-    'turn the Crown to the amount (or tap its typical estimate to start from that) and tap Send',
+    'turn the Crown to the amount (or tap its typical estimate to start from that) and tap Send to iPhone',
     "The Watch sends your iPhone that amount, the card it showed, when you paid and your time zone, with random ids for the purchase, the pick and your Watch and a number for your wallet's version, through WatchConnectivity and never to earnrate",
     "The iPhone answers with each purchase's status",
     'the Watch keeps it in a protected file, out of backups, and sends it again for up to 7 days; once the phone has it, the Watch keeps only its status',
     'The Watch forgets a purchase 30 days after its last change, and one your iPhone never answered keeps its amount until then',
     'Your iPhone keeps what it receives in protected files, out of backups and the iCloud copy, and records it in Purchases like one you enter on the phone',
     'records it in Purchases like one you enter on the phone, where you can remove it',
-    "One it can't count on its own waits in Watch purchases, and earnrate tells you with a notification that shows no amount or card; it loses its details after 30 days, or 90 for a Watch you disconnected",
+    "One it can't count on its own waits in Watch purchases, which To do in your wallet opens, and earnrate tells you with a notification, if they're allowed, that shows no amount or card; it loses its details after 30 days, or 90 for a Watch you disconnected",
     'A recorded purchase counts toward your caps and welcome bonuses in your wallet, which its iCloud copy includes',
     'When the Watch is locked or its screen dims, it hides amounts and card names',
   ])
