@@ -337,6 +337,18 @@ describe('cruise merchants', () => {
   })
 
   test.each([
+    ['Carnival cruise deposit onboard', 'carnival'],
+    ['Carnival cruise fares onboard', 'carnival'],
+    ['Carnival cruise tickets paid onboard', 'carnival'],
+    ['Paid onboard Royal Caribbean cruises fares', 'royal-caribbean'],
+  ])('%s keeps the fare named across the cruise alias', (input, merchantId) => {
+    expect(resolve(input)).toMatchObject({
+      category: 'travel.cruise',
+      merchantId,
+    })
+  })
+
+  test.each([
     'Silversea onboard cruise ticket through Chase Travel',
     'Buy a cruise ticket onboard Silversea through Chase Travel',
   ])('%s uses the booking portal', (input) => {

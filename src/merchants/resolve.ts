@@ -501,10 +501,11 @@ function onboardCruise(
   const exact = overrides.get(query) ?? seeds.get(query)
   if (exact && exact.id !== merchant.id) return null
 
-  const details = first
-    ? [before.slice(first.key.length).trim(), after]
-    : [before, after.slice(match.key.length).trim()]
+  const remainder = (first ? before : after).slice(match.key.length).trim()
+  const details = [remainder, first ? after : before]
+  const cruiseNoun = /\bcruises?$/.exec(withoutFinalPeriods(match.key))?.[0]
   if (
+    (cruiseNoun && CRUISE_BOOKING.test(`${cruiseNoun} ${remainder}`)) ||
     details.some(
       (words) =>
         BARE_BOOKING.test(words) ||
