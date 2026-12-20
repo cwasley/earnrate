@@ -12344,6 +12344,7 @@ export function nudgeWatch(request: {
   )
   const rows: NudgeWatchRow[] = []
   const byKind: NudgeWatchRow[] = []
+  const hour: NudgeWatchRow[] = []
   const perStore = new Map<string, number>()
   for (const place of matchedPlaces(c, request.places)) {
     const { name, query, kind, from, resolved, store } = place
@@ -12382,7 +12383,7 @@ export function nudgeWatch(request: {
     const count = perStore.get(key) ?? 0
     if (count === (byApple ? AUTO_KIND_PLACES : AUTO_STORE_PLACES)) continue
     perStore.set(key, count + 1)
-    const list = byApple ? byKind : rows
+    const list = shoppingOnly ? hour : byApple ? byKind : rows
     list.push({
       place: place.index,
       title: store ? query : name,
@@ -12393,7 +12394,13 @@ export function nudgeWatch(request: {
       ...(shoppingOnly ? { shoppingOnly: true as const } : {}),
     })
   }
-  return { rows: [...rows, ...byKind].slice(0, NUDGE_MAX) }
+  return {
+    rows: [
+      ...rows,
+      ...byKind,
+      ...hour.slice(0, Math.floor(NUDGE_MAX / 2)),
+    ].slice(0, NUDGE_MAX),
+  }
 }
 
 // What the app remembers of the nudges it showed, kept on the phone with

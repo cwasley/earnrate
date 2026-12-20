@@ -787,7 +787,7 @@ nonisolated struct NudgeWatchRows: Decodable {
         var targets = first
         var json = firstJSON
         let text = AppModel.shared.home?.nudges
-        if (!now || shopping), let last = state.looked {
+        if !stop, !now || shopping, let last = state.looked {
             let every = text.map { TimeInterval($0.auto.every) } ?? Self.lookEvery
             let moved = text.map { CLLocationDistance($0.auto.moved) } ?? Self.lookMoved
             if Date.now.timeIntervalSince(last) < every { return }

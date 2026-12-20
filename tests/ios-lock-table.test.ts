@@ -267,6 +267,38 @@ test('nothing without a usable wallet, or abroad', () => {
   expect(table(GOLD, ['Whole Foods Market'], { abroad: true })).toEqual(none)
 })
 
+test('stores with nudges precede at most nine hour-only places', () => {
+  const targets = nudgeTargets({ wallet: GOLD, today: TODAY })
+  const places = [
+    'Chick-fil-A',
+    'Chipotle',
+    'McDonald’s',
+    'In-N-Out',
+    'Taco Bell',
+    'Starbucks',
+    'Subway',
+    'Wendy’s',
+    'Burger King',
+    'Panera Bread',
+    'Pizza Hut',
+    'KFC',
+  ].flatMap((name, i) =>
+    [1, 2].map((n) => ({
+      name,
+      category: 'MKPOICategoryRestaurant',
+      meters: 10 * i + n,
+    })),
+  )
+  places.push({
+    name: 'Whole Foods Market',
+    category: 'MKPOICategoryFoodMarket',
+    meters: 400,
+  })
+  const { rows } = nudgeWatch({ places, targets, shopping: true })
+  expect(rows[0]?.query).toBe('Whole Foods Market')
+  expect(rows.filter((row) => row.shoppingOnly)).toHaveLength(9)
+})
+
 test('restaurant discovery is limited to shopping and prepares the everyday card', () => {
   const wallet = { cards: [{ id: 'citi-double-cash' }] }
   const targets = nudgeTargets({ wallet, today: TODAY })

@@ -106,6 +106,16 @@ test('an arrival keeps the settings and trip it was received in', async () => {
   expect(enter).toMatch(/epoch: begun\)/)
 })
 
+test('visit looks bypass the shopping throttle', async () => {
+  const source = await readFile(
+    path.join(ROOT, 'ios/earnrate/earnrate/StoreNudges.swift'),
+    'utf8',
+  )
+  expect(body(source, 'func look(near')).toContain(
+    'if !stop, !now || shopping, let last = state.looked',
+  )
+})
+
 test('circle changes are applied one at a time, the newest last', async () => {
   const source = await readFile(
     path.join(ROOT, 'ios/earnrate/earnrate/StoreNudges.swift'),
