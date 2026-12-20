@@ -349,6 +349,8 @@ describe('cruise merchants', () => {
   test.each([
     'Carnival booking onboard through Chase Travel',
     'Carnival onboard booking through Chase Travel',
+    'Carnival fare onboard through Chase Travel',
+    'Carnival onboard fare through Chase Travel',
   ])('%s keeps its booking portal', (input) => {
     expect(resolve(input)).toMatchObject({
       merchantId: 'chase-travel',
@@ -466,6 +468,8 @@ describe('cruise merchants', () => {
   })
 
   test.each([
+    ['Carnival drinks onboard through Chase Travel', 'carnival'],
+    ['Carnival onboard tickets at guest services', 'carnival'],
     ['PRINCESS CRUISES-ONBOARD', 'princess-cruises'],
     ['PRINCESS CRUISES-ONBOARD*1234', 'princess-cruises'],
     ['DISNEY CRUISE LINE-ONBOARD', 'disney-cruise-line'],

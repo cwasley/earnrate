@@ -519,22 +519,35 @@ function onboardCruise(
   const remainder = (first ? before : after).slice(match.key.length).trim()
   const details = [remainder, first ? after : before]
   const cruiseNoun = /\bcruises?$/.exec(withoutFinalPeriods(match.key))?.[0]
-  if (
-    (cruiseNoun && CRUISE_BOOKING.test(`${cruiseNoun} ${remainder}`)) ||
+  const fare =
+    (cruiseNoun !== undefined &&
+      CRUISE_BOOKING.test(`${cruiseNoun} ${remainder}`)) ||
     details.some(
       (words) =>
-        BARE_BOOKING.test(THING_THEN_SITE.exec(words)?.[1] ?? words) ||
+        BARE_BOOKING.test(words) ||
         CRUISE_BOOKING.test(words) ||
         BOOKING_A_CRUISE.test(words),
     )
-  )
-    return resolveQuery(
+  const purchase = first ? `${remainder} ${after}`.trim() : remainder
+  const throughSite = THING_THEN_SITE.exec(purchase)?.[1]
+  if (
+    fare ||
+    (throughSite !== undefined && BARE_CRUISE_PURCHASE.test(throughSite))
+  ) {
+    const booking = resolveQuery(
       catalog,
       first ? `${before} ${after}`.trimEnd() : after,
       input,
       channel,
       true,
     )
+    if (
+      fare ||
+      booking.bookedThrough !== undefined ||
+      booking.source === 'none'
+    )
+      return booking
+  }
 
   const source = catalog.merchants.overrides.includes(merchant)
     ? 'override'
