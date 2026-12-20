@@ -22,6 +22,15 @@ import {
   writeWallet,
 } from '../scripts/ios-sim.ts'
 
+test('the simulator uses the Card for here name', () => {
+  const script = readFileSync(
+    new URL('../scripts/ios-sim.ts', import.meta.url),
+    'utf8',
+  )
+  expect(script).toContain('Card for here control')
+  expect(script).not.toContain('Card for Here')
+})
+
 function png(
   width: number,
   height: number,

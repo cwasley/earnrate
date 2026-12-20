@@ -619,7 +619,7 @@ export function buildInput(file: string): boolean {
 }
 
 // Without Metadata.appintents the system knows none of the bundle's intents:
-// the Card for Here control does nothing and the Lock Screen widget stays a
+// the Card for here control does nothing and the Lock Screen widget stays a
 // placeholder.
 export function missingIntents(app: string): string[] {
   return [app, path.join(app, WIDGETS)]
@@ -664,7 +664,7 @@ export function build(force = false): void {
     const still = missingIntents(APP)
     if (still.length > 0)
       throw new Error(
-        `A clean Debug build still has no App Intents metadata (Metadata.appintents) in ${still.join(' or ')}, so the Card for Here control and the Lock Screen widget won't work (log: ${log})`,
+        `A clean Debug build still has no App Intents metadata (Metadata.appintents) in ${still.join(' or ')}, so the Card for here control and the Lock Screen widget won't work (log: ${log})`,
       )
   }
   writeFileSync(STAMP, `${began.toISOString()}\n`)
