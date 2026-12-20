@@ -50,6 +50,7 @@ nonisolated struct WatchedPlace: Codable, Identifiable, Hashable {
     var muted: Bool
     // Found by automatic nudges, not picked; replaced on the next look.
     var auto: Bool? = nil
+    var shoppingOnly: Bool? = nil
     // Apple Maps named the store itself, not a part of it (the engine's
     // `exact`); only such a place gets a Lock Screen pick.
     var exact: Bool? = nil
@@ -64,7 +65,7 @@ nonisolated struct WatchedPlace: Codable, Identifiable, Hashable {
 
     // A picked store a Lock Screen trip can watch: named exactly, as every
     // arrival needs (`pickable`).
-    var lockReady: Bool { picked && !muted && exact == true }
+    var lockReady: Bool { picked && !muted && Self.lockable(exact: exact, kind: kind) }
 
     // Picked before names were checked; adding it again checks its name.
     var unchecked: Bool { picked && !muted && exact == nil }
@@ -78,27 +79,10 @@ nonisolated struct WatchedPlace: Codable, Identifiable, Hashable {
         exact == true && kind == nil
     }
 
-    // Whether the store picker shows a watched place as added: with Lock
-    // Screen, only one that can be its pick, so the rest can be added again.
-    static func added(_ place: WatchedPlace?, lock: Bool) -> Bool {
-        guard let place else { return false }
-        return !lock || lockable(exact: place.exact, kind: place.kind)
-    }
-
-    // A store picker row's mark: added, a plus, a gray plus the Lock Screen
-    // can't take, or nothing for a watched place it can't show.
-    enum Mark { case added, add, unavailable, none }
-
-    static func mark(_ place: WatchedPlace?, exact: Bool?, kind: String?, lock: Bool) -> Mark {
-        if added(place, lock: lock) { return .added }
-        if !lock || lockable(exact: exact, kind: kind) { return .add }
-        return place == nil ? .unavailable : .none
-    }
-
     // A later look can keep a place's id for a department of the store, so
     // a pick decided for it is sent only while it's still named exactly.
     static func pickable(_ id: String, in places: [WatchedPlace]) -> Bool {
-        places.contains { $0.id == id && !$0.muted && $0.exact == true }
+        places.contains { $0.id == id && !$0.muted && lockable(exact: $0.exact, kind: $0.kind) }
     }
 
     // A picked place added again from Apple Maps as it is now: one whose
@@ -148,6 +132,7 @@ nonisolated struct NudgeTargets: Decodable, Equatable {
     }
 
     let kinds: [String]
+    let shoppingKinds: [String]?
     let search: String?
     let credits: [String]? // stores with a credit running out, searched by name
     let watching: String?
@@ -168,6 +153,7 @@ nonisolated struct NudgeWatchRow: Decodable {
     let kind: String?
     let exact: Bool?
     let nudges: [Arrival?]
+    let shoppingOnly: Bool?
 }
 
 nonisolated struct NudgeWatchRows: Decodable {
@@ -186,6 +172,7 @@ nonisolated struct NudgeWatchRows: Decodable {
 
     enum Access: Equatable {
         case unasked
+        case reduced
         case always
         case whileUsing
         case denied
@@ -196,11 +183,8 @@ nonisolated struct NudgeWatchRows: Decodable {
         case picked
     }
 
-    // Watch stores, for the delivery chosen.
     private(set) var on: Bool
     private(set) var mode: Mode
-    // Nil when a later app saved a choice this one doesn't know: off.
-    private(set) var delivery: StoreDelivery?
     private(set) var activitiesOff = false
     private(set) var places: [WatchedPlace]
     private(set) var access: Access = .unasked
@@ -224,29 +208,15 @@ nonisolated struct NudgeWatchRows: Decodable {
     var picked: [WatchedPlace] { places.filter(\.picked) }
     var nearby: [WatchedPlace] { places.filter { !$0.picked } }
 
-    // Whether anything watches for stores: always for Notification, only
-    // during a trip for Lock Screen. Off, nothing looks, listens or searches.
-    var monitoring: Bool {
-        Self.monitors(on: on, delivery: delivery, trip: ShoppingSession.shared.running)
-    }
+    var monitoring: Bool { on || ShoppingSession.shared.running }
 
-    static func monitors(on: Bool, delivery: StoreDelivery?, trip: Bool) -> Bool {
-        switch delivery {
-        case .notification: on
-        case .lockScreen: on && trip
-        case nil: false
-        }
-    }
-
-    // A location callback can come before ActivityKit reports the trip's
-    // end, so the trip is checked against its clock and Live Activity
-    // first; one found over ends there and stops the watching.
-    static func accepts(on: Bool, delivery: StoreDelivery?, session: ShoppingSession) -> Bool {
-        monitors(on: on, delivery: delivery, trip: delivery == .lockScreen && session.reconcile())
+    static func accepts(on: Bool, session: ShoppingSession) -> Bool {
+        let shopping = session.reconcile()
+        return on || shopping
     }
 
     private func accepting() -> Bool {
-        Self.accepts(on: on, delivery: delivery, session: ShoppingSession.shared)
+        Self.accepts(on: on, session: ShoppingSession.shared)
     }
 
     @ObservationIgnored private var state: NudgeState
@@ -331,11 +301,11 @@ nonisolated struct NudgeWatchRows: Decodable {
         looked = state.looked
         storedDeliveries = NudgeDeliveryFile.shared.read() ?? []
         let preference = NudgePreference(defaults: .standard)
+        preference.migrate()
         on = preference.on
-        delivery = preference.delivery
         mode = Mode(rawValue: UserDefaults.standard.string(forKey: Self.modeKey) ?? "") ?? .auto
         offerDismissed = UserDefaults.standard.bool(forKey: Self.offerKey)
-        access = Self.access(CLLocationManager().authorizationStatus)
+        access = Self.access(CLLocationManager())
     }
 
     // At every launch, before anything else: the session that lets Always
@@ -352,8 +322,6 @@ nonisolated struct NudgeWatchRows: Decodable {
         }
         #endif
         ShoppingSession.shared.changed = { [weak self] in self?.tripChanged() }
-        on = preference.on
-        delivery = preference.delivery
         ShoppingSession.shared.launch()
         NotificationCenter.default.addObserver(forName: .NSSystemTimeZoneDidChange, object: nil, queue: .main) { _ in
             Task { @MainActor in
@@ -374,87 +342,46 @@ nonisolated struct NudgeWatchRows: Decodable {
         accessWatcher = AccessWatcher { [weak self] in
             Task { await self?.refreshAccess() }
         }
-        if on { start() }
+        if on || !places.isEmpty || !stateRead { start() }
+        dropShoppingPlaces()
     }
 
     func featureOffChanged(lockChanged: Bool) {
         registerCategory()
-        guard lockChanged else { return }
-        let preference = preference
-        guard delivery != preference.delivery else { return }
-        delivery = preference.delivery
-        on = preference.on
-        if !NudgePreference.offered { ShoppingSession.shared.end() }
-        start()
+        if lockChanged, !PreviewFeatures.on(.lockScreen) { ShoppingSession.shared.end() }
     }
 
-    // MARK: Turning on and off
-
-    // The explainer's button: notifications, then location, one prompt at a
-    // time. Location comes second because its Always prompt is the one iOS
-    // doesn't report the end of, so nothing may be asked after it. Lock
-    // Screen asks for location only; Live Activities have no prompt, only a
-    // switch in Settings. Nudges are on either way, automatic unless the
-    // person chose only their own stores; the setting says what's missing
-    // until it's given.
-    func turnOn(mode: Mode? = nil, delivery chosen: StoreDelivery? = nil) async {
-        let delivery = chosen ?? self.delivery ?? .notification
-        guard delivery != .lockScreen || NudgePreference.offered else { return }
-        if delivery == .notification {
-            notificationsDenied = !(await ReminderSchedule.allow())
-        }
+    // Ask for notifications first: iOS may not report when its Always
+    // prompt closes, so no other permission can be requested after it.
+    func turnOn(mode: Mode? = nil) async {
+        notificationsDenied = !(await ReminderSchedule.allow())
         access = await locationAsk.always()
-        guard delivery != .lockScreen || NudgePreference.offered else { return }
-        if delivery == .lockScreen {
-            activitiesOff = !ShoppingSession.shared.activities.enabled
-        }
         if let mode {
             self.mode = mode
             UserDefaults.standard.set(mode.rawValue, forKey: Self.modeKey)
         }
         epoch += 1
         on = true
-        self.delivery = delivery
-        preference.save(on: true, delivery: delivery)
+        preference.save(on: true)
         dismissOffer()
         start()
         AppModel.shared.updateNudges()
     }
 
     func turnOff() async {
-        epoch += 1
-        ShoppingSession.shared.end()
         on = false
-        hereChanged(here.clear())
-        preference.save(on: false, delivery: delivery)
-        stopMoves()
-        dropNearby()
-        session?.invalidate()
-        session = nil
-        await sync()
-    }
-
-    // Choosing Notification ends a trip first. Switching back asks for
-    // notifications only if never asked; a refusal shows the way to Settings.
-    // Lock Screen starts nothing: a trip waits for its own tap.
-    func setDelivery(_ next: StoreDelivery) async {
-        guard next != delivery, next != .lockScreen || NudgePreference.offered else { return }
+        preference.save(on: false)
+        guard !ShoppingSession.shared.running else { return }
         epoch += 1
-        ShoppingSession.shared.end()
-        hereChanged(here.clear())
-        delivery = next
-        preference.save(on: on, delivery: next)
-        if next == .notification {
-            if on { notificationsDenied = !(await ReminderSchedule.allow()) }
-        } else {
-            activitiesOff = !ShoppingSession.shared.activities.enabled
-        }
-        if on { start() }
+        dropNearby()
+        start()
+        await sync()
     }
 
     enum TripStart: Equatable {
         case started
         case needsAlways
+        case needsPrecise
         case needsActivities
         case needsCards
         case needsStores
@@ -462,8 +389,8 @@ nonisolated struct NudgeWatchRows: Decodable {
     }
 
     // What stands in the way of a trip, before asking the system for one.
-    static func blocker(on: Bool, delivery: StoreDelivery?, access: Access, hasCards: Bool, mode: Mode, watchable: Bool) -> TripStart? {
-        guard on, delivery == .lockScreen else { return .failed }
+    static func blocker(access: Access, hasCards: Bool, mode: Mode, watchable: Bool) -> TripStart? {
+        if access == .reduced { return .needsPrecise }
         guard access == .always else { return .needsAlways }
         guard hasCards else { return .needsCards }
         if mode == .picked, !watchable { return .needsStores }
@@ -471,10 +398,18 @@ nonisolated struct NudgeWatchRows: Decodable {
     }
 
     // A tap in the app, never an arrival, starts a trip.
-    func startTrip() -> TripStart {
-        guard NudgePreference.offered else { return .failed }
+    func startTrip() async -> TripStart {
+        guard PreviewFeatures.on(.lockScreen) else { return .failed }
+        access = Self.access(CLLocationManager())
+        let firstAsk = access == .unasked
+        if firstAsk || access == .whileUsing { await askLocation() }
+        if firstAsk, access == .whileUsing || access == .always {
+            await locationAsk.waitForUpgrade()
+            await refreshAccess()
+        }
+        guard PreviewFeatures.on(.lockScreen) else { return .failed }
         let watchable = places.contains(where: \.lockReady)
-        if let blocker = Self.blocker(on: on, delivery: delivery, access: access, hasCards: AppModel.shared.hasCards, mode: mode, watchable: watchable) {
+        if let blocker = Self.blocker(access: access, hasCards: AppModel.shared.hasCards, mode: mode, watchable: watchable) {
             return blocker
         }
         switch ShoppingSession.shared.start(foreground: UIApplication.shared.applicationState == .active) {
@@ -493,8 +428,6 @@ nonisolated struct NudgeWatchRows: Decodable {
         ShoppingSession.shared.end()
     }
 
-    // A trip started or ended: the first move of a new one looks again, and
-    // arrivals gathered before don't carry over.
     private func tripChanged() {
         epoch += 1
         gather = ArrivalGather(epoch: epoch)
@@ -505,9 +438,19 @@ nonisolated struct NudgeWatchRows: Decodable {
             state.lookedAt = nil
             looked = nil
             save()
-            Task { await prepareTable() }
+            let begun = epoch
+            Task {
+                await AppModel.shared.workOutNudgesNow()
+                if self.epoch == begun, let location = Self.lastKnown() {
+                    await self.look(near: location)
+                }
+            }
+        } else if on {
+            dropShoppingPlaces()
+        } else {
+            dropNearby()
         }
-        if on { start() }
+        start()
     }
 
     func setMode(_ mode: Mode) {
@@ -517,10 +460,12 @@ nonisolated struct NudgeWatchRows: Decodable {
         self.mode = mode
         UserDefaults.standard.set(mode.rawValue, forKey: Self.modeKey)
         if mode == .auto {
-            state.looked = nil
-            state.lookedAt = nil
-            looked = nil
-            save()
+            if !ShoppingSession.shared.running {
+                state.looked = nil
+                state.lookedAt = nil
+                looked = nil
+                save()
+            }
             startMoves()
         } else {
             stopMoves()
@@ -537,14 +482,14 @@ nonisolated struct NudgeWatchRows: Decodable {
 
     // Whether location or notifications were changed in the Settings app.
     func refreshAccess() async {
-        access = Self.access(CLLocationManager().authorizationStatus)
+        access = Self.access(CLLocationManager())
         notificationsDenied = await ReminderSchedule.denied()
         activitiesOff = !ShoppingSession.shared.activities.enabled
         if access != .always {
             ShoppingSession.shared.end()
             hereChanged(here.reset(now: .now))
         }
-        if on { start() }
+        if monitoring { start() }
     }
 
     // The setting's button when nudges are on but location was never asked
@@ -645,13 +590,14 @@ nonisolated struct NudgeWatchRows: Decodable {
     func useTargets(_ json: String) {
         let next = NudgeTargets.read(json)
         state.targets = json
-        if next?.kinds != targets?.kinds || next?.search != targets?.search || next?.credits != targets?.credits || next?.picks != targets?.picks {
+        let shopping = ShoppingSession.shared.running
+        if !shopping, next?.kinds != targets?.kinds || next?.search != targets?.search || next?.credits != targets?.credits || next?.picks != targets?.picks {
             state.looked = nil
             state.lookedAt = nil
             looked = nil
         }
         targets = next
-        if next?.empty ?? true { dropNearby() }
+        if next?.empty ?? true, !shopping || next?.shoppingKinds?.isEmpty != false { dropNearby() }
         save()
     }
 
@@ -675,6 +621,14 @@ nonisolated struct NudgeWatchRows: Decodable {
         save()
         Task { await sync() }
         if moved { AppModel.shared.updateWatch() }
+    }
+
+    private func dropShoppingPlaces() {
+        let removed = Set(places.filter { $0.shoppingOnly == true }.map(\.id))
+        guard !removed.isEmpty else { return }
+        places.removeAll { removed.contains($0.id) }
+        state.autoNudges = state.autoNudges?.filter { !removed.contains($0.key) }
+        changed()
     }
 
     // The Watch's prepared Here is for the places as they were watched.
@@ -829,14 +783,19 @@ nonisolated struct NudgeWatchRows: Decodable {
     // the last look's.
     func look(near location: CLLocation, now: Bool = false, stop: Bool = false, fresh: Bool = true) async {
         guard accepting(), lookingAllowed || now, mode == .auto, stateRead, !looking,
-              let first = targets, !first.empty, let firstJSON = state.targets
+              let first = targets, let firstJSON = state.targets
         else { return }
+        let shopping = ShoppingSession.shared.running
+        let kinds: (NudgeTargets) -> [String] = { target in
+            target.kinds + (shopping ? target.shoppingKinds ?? [] : [])
+        }
+        guard !first.empty || !kinds(first).isEmpty else { return }
         let begun = epoch
-        let current = { self.epoch == begun && self.accepting() && self.mode == .auto }
+        let current = { self.accepting() && self.epoch == begun && self.mode == .auto }
         var targets = first
         var json = firstJSON
         let text = AppModel.shared.home?.nudges
-        if !now, let last = state.looked {
+        if !stop, !now || shopping, let last = state.looked {
             let every = text.map { TimeInterval($0.auto.every) } ?? Self.lookEvery
             let moved = text.map { CLLocationDistance($0.auto.moved) } ?? Self.lookMoved
             if Date.now.timeIntervalSince(last) < every { return }
@@ -854,26 +813,26 @@ nonisolated struct NudgeWatchRows: Decodable {
         let radius = text.map { CLLocationDistance($0.auto.radius) } ?? Self.lookRadius
         // Offline, the last look's places stay.
         let names = ([targets.search].compactMap { $0 } + (targets.credits ?? []))
-        guard var searched = await Self.find(near: location, radius: radius, kinds: targets.kinds, names: names, while: current), current() else { return }
+        guard var searched = await Self.find(near: location, radius: radius, kinds: kinds(targets), names: names, while: current), current() else { return }
         // In or back from another country: what to look for changes (cards
         // compare after foreign fees), so it's worked out again and looked
         // for once more here before choosing.
         if fresh, AbroadMode.shared.saw(searched) {
             await AppModel.shared.workOutNudgesNow()
-            guard current(), let next = self.targets, let nextJSON = state.targets, !next.empty else { return }
+            guard current(), let next = self.targets, let nextJSON = state.targets, !next.empty || !kinds(next).isEmpty else { return }
             targets = next
             json = nextJSON
             let names = ([targets.search].compactMap { $0 } + (targets.credits ?? []))
-            guard let again = await Self.find(near: location, radius: radius, kinds: targets.kinds, names: names, while: current), current() else { return }
+            guard let again = await Self.find(near: location, radius: radius, kinds: kinds(targets), names: names, while: current), current() else { return }
             searched = again
         }
         let found = searched + Self.picked(near: location, radius: radius, kinds: targets.picks ?? [], besides: searched)
         guard let parsed = try? JSONSerialization.jsonObject(with: Data(json.utf8)),
-              let data = try? await AppModel.shared.raw("nudgeWatch", ["places": found.map(\.engine), "targets": parsed], wallet: false),
+              let data = try? await AppModel.shared.raw("nudgeWatch", ["places": found.map(\.engine), "targets": parsed, "shopping": shopping], wallet: false),
               let rows = try? JSONDecoder().decode(NudgeWatchRows.self, from: data).rows,
               current()
         else { return }
-        replaceNearby(rows, found: found, max: text?.max ?? 19, stoppedAt: stop ? location : nil)
+        await replaceNearby(rows, found: found, max: text?.max ?? 19, stoppedAt: stop ? location : nil)
     }
 
     // Places the person said the kind of, of a kind that nudges, that the
@@ -943,7 +902,7 @@ nonisolated struct NudgeWatchRows: Decodable {
     // look starts as arrived when the stop is inside its circle: the stop
     // nudges for the places there itself, and a circle added around the
     // phone would otherwise report an arrival at once, one for each.
-    private func replaceNearby(_ rows: [NudgeWatchRow], found: [FoundPlace], max: Int, stoppedAt stop: CLLocation? = nil) {
+    private func replaceNearby(_ rows: [NudgeWatchRow], found: [FoundPlace], max: Int, stoppedAt stop: CLLocation? = nil) async {
         let before = nearby
         let watched = watchPlaces()
         var kept: [WatchedPlace] = []
@@ -966,7 +925,7 @@ nonisolated struct NudgeWatchRows: Decodable {
             }
             kept.append(WatchedPlace(
                 id: id, name: spot.name, query: row.query, kind: row.kind,
-                latitude: spot.latitude, longitude: spot.longitude, muted: false, auto: true, exact: row.exact
+                latitude: spot.latitude, longitude: spot.longitude, muted: false, auto: true, shoppingOnly: row.shoppingOnly, exact: row.exact
             ))
             nudges[id] = row.nudges
         }
@@ -978,7 +937,11 @@ nonisolated struct NudgeWatchRows: Decodable {
         keepStop()
         save()
         Task { await sync() }
-        AppModel.shared.updateNudges()
+        if stop != nil && ShoppingSession.shared.running {
+            await AppModel.shared.workOutNudgesNow()
+        } else {
+            AppModel.shared.updateNudges()
+        }
     }
 
     // MARK: Watching
@@ -1022,6 +985,7 @@ nonisolated struct NudgeWatchRows: Decodable {
             }
         }
         reread()
+        if !ShoppingSession.shared.running { dropShoppingPlaces() }
         let monitor = await CLMonitor(Self.monitorName)
         self.monitor = monitor
         for id in await monitor.identifiers {
@@ -1128,16 +1092,17 @@ nonisolated struct NudgeWatchRows: Decodable {
     private func arrived(at batch: [ArrivalGather.Entry], near here: CLLocation?, after delay: TimeInterval? = nil, again: Bool = false, epoch received: Int? = nil) async {
         let begun = received ?? epoch
         await serially {
-            guard self.epoch == begun, self.on else { return }
+            guard self.accepting(), self.epoch == begun else { return }
             self.hereArrived(batch, epoch: begun)
-            switch self.delivery {
-            case .lockScreen:
-                await self.live(batch, epoch: begun)
+            var stores = batch.map(\.place)
+            if ShoppingSession.shared.running {
+                let fallback = await self.live(batch, epoch: begun)
                 // `arriving` may have retired the stop shown, with no new one.
                 self.hereChanged(false)
-            case .notification: await self.decide(batch.map(\.place), near: here, after: delay, again: again, epoch: begun)
-            case nil: return
+                guard let fallback, self.on else { return }
+                stores = [fallback]
             }
+            await self.decide(stores, near: here, after: delay, again: again, epoch: begun)
         }
     }
 
@@ -1189,7 +1154,7 @@ nonisolated struct NudgeWatchRows: Decodable {
     // When the trip's Lock Screen pick stops showing its store, while it
     // shows one: the Watch's Smart Stack promotes nothing beside it.
     func watchLive(at now: Date) -> Date? {
-        guard WatchArrival.offered, delivery == .lockScreen,
+        guard WatchArrival.offered,
               let stop = ShoppingSession.shared.stop, stop.expires > now
         else { return nil }
         return stop.expires
@@ -1206,8 +1171,8 @@ nonisolated struct NudgeWatchRows: Decodable {
     // from before the trip. An exit or departure recorded while the batch
     // waited lets its place go, as `live` checks before its pick.
     private func hereArrived(_ batch: [ArrivalGather.Entry], epoch begun: Int) {
-        guard Self.access(CLLocationManager().authorizationStatus) == .always else { return }
-        let since = delivery == .lockScreen ? ShoppingSession.shared.trip?.started : nil
+        guard Self.access(CLLocationManager()) == .always else { return }
+        let since = ShoppingSession.shared.trip?.started
         let reach = visitReach
         let day = Day.text(.now)
         let entries = batch.compactMap { entry -> WatchArrival.Entry? in
@@ -1248,65 +1213,39 @@ nonisolated struct NudgeWatchRows: Decodable {
         }
     }
 
-    // During a trip a store shows on its Live Activity, never as a banner,
-    // and takes no notification's place in the day's four. A store removed
-    // or muted since is let go with its time. The stop shows the trip's
-    // pick for its one place only when `nudgeStop` lets it through the same
-    // quiet rules and three a day as a banner, against the log as it is
-    // now: another stop may have said its credit since the trip began. The
-    // log is saved once the update is sent, never for a stop not shown; a
-    // repeat callback for the stop shown is let go before it's counted. A
-    // pick made before the day, zone, country or card data changed isn't sent.
-    private func live(_ batch: [ArrivalGather.Entry], epoch begun: Int) async {
+    private func live(_ batch: [ArrivalGather.Entry], epoch begun: Int) async -> WatchedPlace? {
         let session = ShoppingSession.shared
         // Before the table's rebuild, which a visit's wake can be cut short in.
         let time = BackgroundTime("store stop")
         defer { time.end() }
         await prepareTableIfWanted()
         let basis = Self.tableBasis()
-        guard epoch == begun, !time.expired else { return }
+        guard epoch == begun, !time.expired else { return nil }
         let current = batch.filter { entry in places.contains { $0.id == entry.place.id && !$0.muted } }
-        guard stateRead, let pending = session.arriving(current.map { ($0.place.id, $0.date) }),
-              let place = places.first(where: { $0.id == pending.place })
-        else { return }
+        guard stateRead, let pending = session.arriving(current.map { ($0.place.id, $0.date) })
+        else { return nil }
         let day = Day.text(.now)
-        let row = await tripRow(for: place, on: day)
-        var fields: [String: Any] = [
-            "places": [[
-                "id": place.id,
-                "nudge": nudge(for: place.id, on: day)?.engine ?? NSNull(),
-                "muted": place.muted,
-                "picked": place.picked,
-                "query": place.query,
-                "kind": place.kind ?? NSNull(),
-                "exact": place.exact == true,
-                "at": ["latitude": place.latitude, "longitude": place.longitude],
-            ] as [String: Any]],
-            "search": targets?.search ?? NSNull(),
-            "now": Date.now.timeIntervalSince1970 * 1000,
-            "day": day,
-            "live": ["row": row.flatMap(Self.engine) ?? NSNull()],
-        ]
-        if let log = state.log, let parsed = try? JSONSerialization.jsonObject(with: Data(log.utf8)) {
-            fields["log"] = parsed
-        }
-        let still = { self.epoch == begun && self.on && self.delivery == .lockScreen && WatchedPlace.pickable(place.id, in: self.places) }
         let reach = visitReach
+        let candidates = places.filter { pending.places.contains($0.id) }
+        let fallback = pending.places.count == 1 ? candidates.first : nil
         let stands = {
-            still() && !time.expired && basis == Self.tableBasis()
-                && !self.gather.left(place.id, since: pending.arrived, epoch: begun, departed: self.departures.last(near: place.location, within: reach))
+            self.epoch == begun && !time.expired && basis == Self.tableBasis()
+                && candidates.allSatisfy { place in
+                    WatchedPlace.pickable(place.id, in: self.places)
+                        && !self.gather.left(place.id, since: pending.arrived, epoch: begun, departed: self.departures.last(near: place.location, within: reach))
+                }
         }
-        guard let data = try? await AppModel.shared.raw("nudgeStop", fields, wallet: false), stands(),
-              let stop = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              stop["show"] as? Bool == true,
-              let picked = stop["live"] as? [String: Any], let logged = stop["log"] as? [String: Any],
-              let shown = (try? JSONSerialization.data(withJSONObject: picked)).flatMap({ try? JSONDecoder().decode(ShoppingRow.self, from: $0) }),
-              let log = try? JSONSerialization.data(withJSONObject: logged)
-        else { return }
-        guard await session.show(pending, row: shown, still: stands) else { return }
-        state.log = String(decoding: log, as: UTF8.self)
-        save()
+        var rows: [ShoppingRow] = []
+        for place in candidates {
+            guard WatchedPlace.pickable(place.id, in: places) else { return fallback }
+            guard let pick = await tripRow(for: place, on: day) else { return fallback }
+            rows.append(pick)
+        }
+        guard let row = pending.pick(rows), stands() else { return nil }
+        guard await session.show(pending, row: row, still: stands)
+        else { return stands() ? fallback : nil }
         hereChanged(true)
+        return nil
     }
 
     // The trip's picks, made again from the wallet as it is now: at the
@@ -1316,7 +1255,7 @@ nonisolated struct NudgeWatchRows: Decodable {
     func prepareTable() async {
         let session = ShoppingSession.shared
         session.refresh(basis: Self.tableBasis())
-        guard on, delivery == .lockScreen, stateRead, session.running,
+        guard stateRead, session.running,
               UIApplication.shared.isProtectedDataAvailable, AppModel.shared.isReady, !AppModel.shared.writesWaiting
         else { return }
         let generation = session.tableGeneration
@@ -1336,7 +1275,6 @@ nonisolated struct NudgeWatchRows: Decodable {
         ShoppingTable.fields(
             places: places.map { (id: $0.id, query: $0.query, kind: $0.kind, muted: $0.muted, exact: $0.exact == true) },
             targets: state.targets,
-            log: state.log,
             day: day,
             abroad: AbroadMode.shared.on
         )
@@ -1365,10 +1303,6 @@ nonisolated struct NudgeWatchRows: Decodable {
               let store = found["merchantId"] as? String
         else { return nil }
         return session.row(store: store, on: day)
-    }
-
-    private static func engine(_ row: ShoppingRow) -> Any? {
-        (try? JSONEncoder().encode(row)).flatMap { try? JSONSerialization.jsonObject(with: $0) }
     }
 
     private func decide(_ batch: [WatchedPlace], near here: CLLocation?, after delay: TimeInterval?, again: Bool, epoch begun: Int) async {
@@ -1401,7 +1335,7 @@ nonisolated struct NudgeWatchRows: Decodable {
             fields["log"] = parsed
         }
         guard let data = try? await AppModel.shared.raw("nudgeStop", fields, wallet: false),
-              epoch == begun, on, delivery == .notification,
+              epoch == begun, on,
               let stop = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let show = stop["show"] as? Bool
         else { return }
@@ -1423,7 +1357,7 @@ nonisolated struct NudgeWatchRows: Decodable {
         // the places aren't counted as nudged. Checked again as the limit
         // counts it, which can wait behind other notices, and posted in
         // the same turn: both logs are saved only once it's posted.
-        let still: @MainActor () -> Bool = { self.places.contains { $0.id == id && !$0.muted } && self.epoch == begun && self.on && self.delivery == .notification }
+        let still: @MainActor () -> Bool = { self.places.contains { $0.id == id && !$0.muted } && self.epoch == begun && self.on }
         guard still() else { return }
         let identity = NudgeDeliveries.identity(stop)
         _ = await Notices.ask(.nudge, still: still, submit: {
@@ -1648,8 +1582,11 @@ nonisolated struct NudgeWatchRows: Decodable {
         try? data.write(to: Self.url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
     }
 
-    static func access(_ status: CLAuthorizationStatus) -> Access {
-        switch status {
+    static func access(_ manager: CLLocationManager) -> Access {
+        let status = manager.authorizationStatus
+        if status == .authorizedAlways || status == .authorizedWhenInUse,
+           manager.accuracyAuthorization == .reducedAccuracy { return .reduced }
+        return switch status {
         case .authorizedAlways: .always
         case .authorizedWhenInUse: .whileUsing
         case .denied, .restricted: .denied
@@ -1911,16 +1848,32 @@ private final class LocationAsk {
             manager.requestWhenInUseAuthorization()
             // Any answer changes this, so wait for it (up to two minutes)
             // before Always.
-            for _ in 0..<1200 where manager.authorizationStatus == .notDetermined {
+            for _ in 0..<1200 {
+                if manager.authorizationStatus != .notDetermined, UIApplication.shared.applicationState == .active { break }
                 try? await Task.sleep(for: .milliseconds(100))
             }
         }
-        // Not waited for: Keep Only While Using changes nothing, and the
-        // prompt doesn't reliably make the app inactive, so there's no
-        // telling when it has gone. AccessWatcher reports Always if given.
         if manager.authorizationStatus == .authorizedWhenInUse {
             manager.requestAlwaysAuthorization()
         }
-        return StoreNudges.access(manager.authorizationStatus)
+        return StoreNudges.access(manager)
+    }
+
+    // Keep Only While Using leaves authorization unchanged. Bound the wait
+    // even when iOS never makes the app inactive for the prompt.
+    func waitForUpgrade() async {
+        var inactive = false
+        for _ in 0..<1200 {
+            if UIApplication.shared.applicationState == .active {
+                if manager.authorizationStatus != .authorizedWhenInUse { return }
+                if inactive {
+                    try? await Task.sleep(for: .milliseconds(500))
+                    if UIApplication.shared.applicationState == .active { return }
+                }
+            } else {
+                inactive = true
+            }
+            try? await Task.sleep(for: .milliseconds(100))
+        }
     }
 }

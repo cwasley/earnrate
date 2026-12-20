@@ -84,7 +84,6 @@ enum ShoppingChecks {
         await relaunch()
         preferences()
         blockers()
-        gates()
         await callbacks()
         gathering()
         readings()
@@ -153,7 +152,7 @@ enum ShoppingChecks {
         let arrival = clock.now.addingTimeInterval(-30)
         guard let first = session.arriving(at: ["a"], on: arrival) else { return check(false, "a fresh arrival didn't count") }
         check(await session.show(first, row: pick("a")), "a fresh arrival didn't show")
-        check(session.stop?.place == "a", "the stop isn't a")
+        check(session.stop?.places == ["a"], "the stop isn't a")
         check(fake.sent.last == .init(id: "trip-1", state: .arrived(pick("a").shown, link: session.stop?.link ?? ""), stale: arrival.addingTimeInterval(600)), "the stop isn't stale ten minutes after arriving")
 
         let count = fake.sent.count
@@ -175,14 +174,14 @@ enum ShoppingChecks {
         clock.advance(1)
         guard let fresh = session.arriving(at: ["d"], on: clock.now) else { return check(false, "d didn't count") }
         check(!(await session.show(stale, row: pick())), "an overtaken arrival showed")
-        check(await session.show(fresh, row: pick()) && session.stop?.place == "d", "the later arrival didn't show")
+        check(await session.show(fresh, row: pick()) && session.stop?.places == ["d"], "the later arrival didn't show")
 
         // Exits: another place's, or one from before this visit, change nothing.
         let shown = fake.sent.count
         session.left("a", on: clock.now)
         session.left("d", on: clock.now.addingTimeInterval(-60))
         await session.settled()
-        check(session.stop?.place == "d" && fake.sent.count == shown, "an unrelated exit cleared the stop")
+        check(session.stop?.places == ["d"] && fake.sent.count == shown, "an unrelated exit cleared the stop")
         session.left("d", on: clock.now)
         await session.settled()
         check(session.stop == nil && fake.sent.last?.state == .waiting, "leaving didn't clear the stop")
@@ -193,15 +192,14 @@ enum ShoppingChecks {
         guard let fresher = session.arriving([("old", clock.now.addingTimeInterval(-601)), ("new", clock.now.addingTimeInterval(-2))]) else {
             return check(false, "an old entry made a fresh one look old")
         }
-        check(fresher.place == "new" && fresher.arrived == clock.now.addingTimeInterval(-2), "a fresh entry didn't keep its own time")
+        check(fresher.places == ["new"] && fresher.arrived == clock.now.addingTimeInterval(-2), "a fresh entry didn't keep its own time")
         check(session.arriving([("old", clock.now.addingTimeInterval(-601))]) == nil, "an old entry counted")
 
-        // Several places at once: nothing shows until one stands out.
         clock.advance(5)
         guard let again = session.arriving(at: ["e"], on: clock.now) else { return check(false, "e didn't count") }
         await session.show(again, row: pick())
         clock.advance(5)
-        check(session.arriving(at: ["f", "g"], on: clock.now) == nil, "two places at once showed one")
+        check(session.arriving(at: ["f", "g"], on: clock.now)?.places == ["f", "g"], "lost an overlapping place")
         await session.settled()
         check(session.stop == nil && fake.sent.last?.state == .waiting, "two places at once kept the old stop")
 
@@ -210,7 +208,7 @@ enum ShoppingChecks {
         guard let kept = session.arriving(at: ["h"], on: clock.now) else { return check(false, "h didn't count") }
         await session.show(kept, row: pick())
         session.keep(["h", "i"])
-        check(session.stop?.place == "h", "keeping the place cleared it")
+        check(session.stop?.places == ["h"], "keeping the place cleared it")
         session.keep(["i"])
         check(session.stop == nil, "a place no longer watched kept showing")
     }
@@ -396,7 +394,7 @@ enum ShoppingChecks {
         _ = lateTrip.start(foreground: true)
         lateClock.now = midnight.addingTimeInterval(180)
         let crossed = lateTrip.arriving([("before", midnight.addingTimeInterval(-120)), ("after", midnight.addingTimeInterval(120))])
-        check(crossed?.place == "after" && crossed?.expires == midnight.addingTimeInterval(720), "an entry expired at midnight hid one after it")
+        check(crossed?.places == ["after"] && crossed?.expires == midnight.addingTimeInterval(720), "an entry expired at midnight hid one after it")
     }
 
     private static func dismissal() async {
@@ -430,52 +428,31 @@ enum ShoppingChecks {
         guard let defaults = UserDefaults(suiteName: name) else { return check(false, "no defaults") }
         defer { defaults.removePersistentDomain(forName: name) }
         let current = NudgePreference(defaults: defaults)
-        var older = NudgePreference(defaults: defaults)
-        older.offered = false
-
-        check(current.delivery == .notification && !current.on, "a fresh install isn't Notification and off")
+        current.migrate()
+        check(!current.on, "a fresh install has alerts on")
         defaults.set(true, forKey: NudgePreference.onKey)
-        check(current.delivery == .notification && current.on, "an upgrade with nudges on didn't keep them")
+        defaults.set("notification", forKey: "storeNudgesDelivery")
+        current.migrate()
+        check(current.on, "Notification lost its banner switch")
 
-        current.save(on: true, delivery: .lockScreen)
-        check(current.delivery == .lockScreen && current.on, "Lock Screen didn't save")
-        check(!defaults.bool(forKey: NudgePreference.onKey), "Lock Screen left the banner switch on")
-        check(older.delivery == .notification && !older.on, "an app without Lock Screen would post banners")
-
-        current.save(on: false, delivery: .lockScreen)
-        check(current.delivery == .lockScreen && !current.on, "Lock Screen off didn't save")
-
-        current.save(on: true, delivery: .notification)
-        check(current.delivery == .notification && current.on, "switching back didn't turn banners on")
-        check(!defaults.bool(forKey: NudgePreference.lockOnKey), "switching back left Lock Screen on")
-
-        defaults.set("watch", forKey: NudgePreference.deliveryKey)
-        check(current.delivery == nil && !current.on, "an unknown choice didn't fail closed")
-        current.save(on: false, delivery: nil)
-        check(!defaults.bool(forKey: NudgePreference.onKey) && defaults.string(forKey: NudgePreference.deliveryKey) == "watch", "turning off overwrote a later app's choice")
+        defaults.set("lock", forKey: "storeNudgesDelivery")
+        defaults.set(true, forKey: "storeNudgesLockOn")
+        current.migrate()
+        check(!current.on, "Lock Screen migrated to banners")
+        current.save(on: true)
+        current.migrate()
+        check(current.on, "migration ran again after enabling banners")
     }
 
     private static func blockers() {
         let ok = { (access: StoreNudges.Access, cards: Bool, mode: StoreNudges.Mode, watchable: Bool) in
-            StoreNudges.blocker(on: true, delivery: .lockScreen, access: access, hasCards: cards, mode: mode, watchable: watchable)
+            StoreNudges.blocker(access: access, hasCards: cards, mode: mode, watchable: watchable)
         }
-        check(StoreNudges.blocker(on: true, delivery: .notification, access: .always, hasCards: true, mode: .auto, watchable: true) == .failed, "a trip started for Notification")
-        check(StoreNudges.blocker(on: false, delivery: .lockScreen, access: .always, hasCards: true, mode: .auto, watchable: true) == .failed, "a trip started with alerts off")
-        check(ok(.whileUsing, true, .auto, true) == .needsAlways, "a trip started without Always")
-        check(ok(.always, false, .auto, true) == .needsCards, "a trip started without cards")
-        check(ok(.always, true, .picked, false) == .needsStores, "a picked trip started without stores")
-        check(ok(.always, true, .auto, false) == nil, "an automatic trip needed picked stores")
-        check(ok(.always, true, .picked, true) == nil, "a ready trip was blocked")
-    }
-
-    // Between trips Lock Screen watches nothing; Notification is as before.
-    private static func gates() {
-        check(StoreNudges.monitors(on: true, delivery: .notification, trip: false), "Notification stopped watching")
-        check(!StoreNudges.monitors(on: false, delivery: .notification, trip: false), "watching while off")
-        check(!StoreNudges.monitors(on: true, delivery: .lockScreen, trip: false), "Lock Screen watched between trips")
-        check(StoreNudges.monitors(on: true, delivery: .lockScreen, trip: true), "Lock Screen didn't watch during a trip")
-        check(!StoreNudges.monitors(on: false, delivery: .lockScreen, trip: true), "a trip watched with alerts off")
-        check(!StoreNudges.monitors(on: true, delivery: nil, trip: true), "an unknown choice watched")
+        check(ok(.whileUsing, true, .auto, true) == .needsAlways, "shopping started without Always")
+        check(ok(.always, false, .auto, true) == .needsCards, "shopping started without cards")
+        check(ok(.always, true, .picked, false) == .needsStores, "shopping started without picked stores")
+        check(ok(.always, true, .auto, false) == nil, "automatic shopping needed picked stores")
+        check(ok(.always, true, .picked, true) == nil, "a ready shopping hour was blocked")
     }
 
     // A location callback that comes before ActivityKit says the trip is
@@ -486,10 +463,10 @@ enum ShoppingChecks {
         let session = ShoppingSession(activities: fake, now: { clock.now })
         var changes = 0
         session.changed = { changes += 1 }
-        let accepts = { StoreNudges.accepts(on: true, delivery: .lockScreen, session: session) }
+        let accepts = { StoreNudges.accepts(on: false, session: session) }
 
         check(!accepts(), "a callback between trips was taken")
-        check(StoreNudges.accepts(on: true, delivery: .notification, session: session), "Notification needed a trip")
+        check(StoreNudges.accepts(on: true, session: session), "Notification needed a trip")
         _ = session.start(foreground: true)
         check(accepts(), "a callback during the trip wasn't taken")
 

@@ -93,7 +93,6 @@ nonisolated struct ShoppingTable: Equatable {
     static func fields(
         places: [(id: String, query: String, kind: String?, muted: Bool, exact: Bool)],
         targets: String?,
-        log: String?,
         day: String,
         abroad: Bool
     ) -> [String: Any] {
@@ -110,10 +109,8 @@ nonisolated struct ShoppingTable: Equatable {
             "today": day,
             "abroad": abroad,
         ]
-        for (key, json) in [("targets", targets), ("log", log)] {
-            if let json, let parsed = try? JSONSerialization.jsonObject(with: Data(json.utf8)) {
-                fields[key] = parsed
-            }
+        if let targets, let parsed = try? JSONSerialization.jsonObject(with: Data(targets.utf8)) {
+            fields["targets"] = parsed
         }
         return fields
     }

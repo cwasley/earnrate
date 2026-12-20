@@ -262,9 +262,13 @@ describe('the app feeds Here from the arrivals store nudges take', () => {
     const arrived = body(nudges, 'private func arrived(at batch:')
     const capture = arrived.indexOf('self.hereArrived(batch, epoch: begun)')
     expect(capture).toBeGreaterThan(
-      arrived.indexOf('guard self.epoch == begun, self.on else { return }'),
+      arrived.indexOf(
+        'guard self.accepting(), self.epoch == begun else { return }',
+      ),
     )
-    expect(capture).toBeLessThan(arrived.indexOf('switch self.delivery'))
+    expect(capture).toBeLessThan(
+      arrived.indexOf('if ShoppingSession.shared.running'),
+    )
     for (const head of [
       'private func hereArrived(',
       'private func hereLeft(',
@@ -293,14 +297,15 @@ describe('the app feeds Here from the arrivals store nudges take', () => {
       'hereChanged(here.keep(kept))',
     )
     for (const head of [
-      'func turnOff(',
-      'func setDelivery(',
       'private func tripChanged(',
       'func setMode(',
       'private func start(',
     ]) {
       expect(body(nudges, head)).toContain('hereChanged(here.clear())')
     }
+    expect(body(nudges, 'func turnOff(')).toMatch(
+      /guard !ShoppingSession\.shared\.running else \{ return \}[\s\S]+start\(\)/,
+    )
     expect(body(nudges, 'func refreshAccess(')).toMatch(
       /if access != \.always \{\s*ShoppingSession\.shared\.end\(\)\s*hereChanged\(here\.reset\(now: \.now\)\)/,
     )
@@ -308,13 +313,15 @@ describe('the app feeds Here from the arrivals store nudges take', () => {
       'hereChanged(here.reset(now: .now))',
     )
     expect(body(nudges, 'private func hereArrived(')).toMatch(
-      /^[^\n]*\{\s*guard Self\.access\(CLLocationManager\(\)\.authorizationStatus\) == \.always else \{ return \}/,
+      /^[^\n]*\{\s*guard Self\.access\(CLLocationManager\(\)\) == \.always else \{ return \}/,
     )
     expect(body(nudges, 'private func start(')).toMatch(
       /\} else \{\s*session\?\.invalidate\(\)\s*session = nil\s*hereChanged\(here\.clear\(\)\)/,
     )
     const live = body(nudges, 'private func live(')
-    expect(live).toMatch(/save\(\)\s*hereChanged\(true\)\s*\}$/)
+    expect(live).toMatch(
+      /await session\.show\([^)]*\)\s*else \{ return stands\(\) \? fallback : nil \}\s*hereChanged\(true\)\s*return nil\s*\}$/,
+    )
     expect(body(nudges, 'private func hereChanged(')).toMatch(
       /self\.here\.store\?\.expires == expires,\s*self\.here\.expire\(now: \.now\)\s*else \{ return \}\s*AppModel\.shared\.updateWatch\(\)/,
     )
@@ -336,7 +343,7 @@ describe('the app feeds Here from the arrivals store nudges take', () => {
     const nudges = await source('earnrate/StoreNudges.swift')
     expect(body(nudges, 'func watchStore(')).toContain('WatchArrival.offered')
     expect(body(nudges, 'func watchLive(')).toMatch(
-      /WatchArrival\.offered, delivery == \.lockScreen,\s*let stop = ShoppingSession\.shared\.stop, stop\.expires > now/,
+      /WatchArrival\.offered,\s*let stop = ShoppingSession\.shared\.stop, stop\.expires > now/,
     )
   })
 

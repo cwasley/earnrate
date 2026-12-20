@@ -1138,11 +1138,11 @@ struct BillRequest: Equatable {
 
     private static func useFeatureOff(_ off: [String]) {
         CardData.saveFeatureOff(off)
-        let hadLockScreen = NudgePreference.offered
+        let hadLockScreen = PreviewFeatures.on(.lockScreen)
         let hadWatchPurchases = WatchBooking.enabled
         guard PreviewFeatures.use(off) else { return }
         if !hadWatchPurchases && WatchBooking.enabled { WatchHereTable.shared.invalidate() }
-        StoreNudges.shared.featureOffChanged(lockChanged: hadLockScreen != NudgePreference.offered)
+        StoreNudges.shared.featureOffChanged(lockChanged: hadLockScreen != PreviewFeatures.on(.lockScreen))
         shared.updateWatch()
     }
 
@@ -3607,7 +3607,7 @@ struct BillRequest: Equatable {
 
     private func workOutNudges() async {
         let nudges = StoreNudges.shared
-        guard nudges.on, let sent = try? readableWallet() else { return }
+        guard nudges.monitoring, let sent = try? readableWallet() else { return }
         let abroad = AbroadMode.shared.on
         // Rental counters' coverage differs by country: abroad, the engine
         // names a card's only for the country found.
@@ -3741,7 +3741,7 @@ struct BillRequest: Equatable {
         let basis = StoreNudges.tableBasis()
         let places = nudges.watchPlaces()
         let sender = WatchSender.shared
-        guard WatchArrival.offered, nudges.on, !places.isEmpty, !writesWaiting,
+        guard WatchArrival.offered, nudges.monitoring, !places.isEmpty, !writesWaiting,
               table.current(basis: basis, link: link, pairing: sender.pairing()) == nil
         else { return }
         let started = table.generation
@@ -3790,7 +3790,7 @@ struct BillRequest: Equatable {
     // are worked out again, with the Watch's.
     func prepareWatchIfWanted() {
         let sender = WatchSender.shared
-        guard WatchArrival.offered, StoreNudges.shared.on, !StoreNudges.shared.watchPlaces().isEmpty,
+        guard WatchArrival.offered, StoreNudges.shared.monitoring, !StoreNudges.shared.watchPlaces().isEmpty,
               let link = sender.asked(),
               WatchHereTable.shared.current(basis: StoreNudges.tableBasis(), link: link, pairing: sender.pairing()) == nil
         else { return }

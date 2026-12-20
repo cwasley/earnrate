@@ -101,7 +101,7 @@ final class SystemShoppingActivities: ShoppingActivities {
     }
 
     struct Stop: Equatable {
-        let place: String
+        let places: Set<String>
         let arrived: Date
         let expires: Date
         let row: ShoppingRow // the pick it shows
@@ -114,9 +114,20 @@ final class SystemShoppingActivities: ShoppingActivities {
         let trip: String
         let generation: Int
         let table: Int
-        let place: String
+        let places: [String]
         let arrived: Date
         let expires: Date
+
+        func pick(_ rows: [ShoppingRow]) -> ShoppingRow? {
+            guard rows.count == places.count, let first = rows.first else { return nil }
+            guard rows.count > 1 else { return first }
+            guard rows.allSatisfy({
+                $0.keys.cardId == first.keys.cardId && $0.line == first.line && $0.limit == first.limit
+            }) else { return nil }
+            let names = rows.map(\.store).joined(separator: ", ")
+            let title = names.count <= 30 ? names : "\(rows.count) stores nearby"
+            return ShoppingRow(store: title, name: first.name, art: first.art, line: first.line, limit: first.limit, keys: first.keys)
+        }
     }
 
     enum Start: Equatable {
@@ -151,7 +162,6 @@ final class SystemShoppingActivities: ShoppingActivities {
     @ObservationIgnored private var sending: Task<Void, Never>?
     // The trip's picks, made from the unlocked wallet; in memory only.
     @ObservationIgnored private var table: ShoppingTable?
-    // StoreNudges watches only during a trip in Lock Screen mode.
     @ObservationIgnored var changed: (() -> Void)?
 
     init(activities: ShoppingActivities, now: @escaping () -> Date = { .now }, link: @escaping () -> String = { UUID().uuidString }) {
@@ -246,7 +256,7 @@ final class SystemShoppingActivities: ShoppingActivities {
     func forget(places ids: Set<String>) {
         guard !ids.isEmpty else { return }
         table?.forget(ids)
-        if let stop, ids.contains(stop.place) { retire() }
+        if let stop, !ids.isDisjoint(with: stop.places) { retire() }
     }
 
     func row(place: String, on day: String) -> ShoppingRow? {
@@ -264,8 +274,7 @@ final class SystemShoppingActivities: ShoppingActivities {
     // An arrival at the watched places iOS reported together, each at the
     // time it says the phone got there; one already expired (ten minutes,
     // the hour or midnight) or out of order is let go first, so it can't
-    // make the others look old or hide them. Only one place can show:
-    // several at once clear the store shown until one stands out.
+    // make the others look old or hide them.
     func arriving(_ entries: [(place: String, date: Date)]) -> Pending? {
         guard reconcile(), let trip else { return nil }
         let time = now()
@@ -276,14 +285,7 @@ final class SystemShoppingActivities: ShoppingActivities {
         }
         guard let date = current.map(\.date).min() else { return nil }
         let places = current.map(\.place)
-        guard places.count == 1, let place = places.first else {
-            if !places.isEmpty {
-                latest = date
-                retire()
-            }
-            return nil
-        }
-        if stop?.place == place { return nil }
+        if stop?.places == Set(places) { return nil }
         let expires = trip.attributes.expiration(for: date)
         latest = date
         if stop != nil { retire() }
@@ -291,19 +293,16 @@ final class SystemShoppingActivities: ShoppingActivities {
         #if DEBUG
         mark("Callback", at: time)
         #endif
-        return Pending(trip: trip.id, generation: generation, table: tableGeneration, place: place, arrived: date, expires: expires)
+        return Pending(trip: trip.id, generation: generation, table: tableGeneration, places: places, arrived: date, expires: expires)
     }
 
-    // True once the system took the update for this trip and stop: then,
-    // and only then, the stop counts in the nudge log, even if it's left
-    // right after. `still` is the caller's own check (the place still
-    // watched, not muted), made again as the update goes, behind any sent
+    // `still` is checked again when the update goes, behind any sent
     // before it. A stop shows only with its pick: nothing else reaches the
     // Lock Screen.
     @discardableResult
     func show(_ pending: Pending, row: ShoppingRow, still: @escaping () -> Bool = { true }) async -> Bool {
         guard reconcile(), let trip, stands(pending, on: trip.id) else { return false }
-        let shown = Stop(place: pending.place, arrived: pending.arrived, expires: pending.expires, row: row, link: newLink())
+        let shown = Stop(places: Set(pending.places), arrived: pending.arrived, expires: pending.expires, row: row, link: newLink())
         stop = shown
         var sent = false
         send { [weak self] activities in
@@ -333,21 +332,22 @@ final class SystemShoppingActivities: ShoppingActivities {
     // never the card it showed. Never changes the wallet.
     func reopen(_ link: String) -> (place: String, card: String)? {
         guard reconcile(), let stop, stop.link == link, stop.expires > now() else { return nil }
-        return (stop.place, stop.row.keys.cardId)
+        guard stop.places.count == 1, let place = stop.places.first else { return nil }
+        return (place, stop.row.keys.cardId)
     }
 
     // The phone left a place: its store stops showing. An exit from before
     // the store's arrival belongs to an earlier visit. A trip found over
     // ends here, as at an arrival.
     func left(_ place: String, on date: Date) {
-        guard reconcile(), let stop, stop.place == place, date >= stop.arrived else { return }
+        guard reconcile(), let stop, stop.places.contains(place), date >= stop.arrived else { return }
         retire()
     }
 
     // The places still watched and not muted; a store no longer among them
     // stops showing.
     func keep(_ places: Set<String>) {
-        guard let stop, !places.contains(stop.place) else { return }
+        guard let stop, !stop.places.isSubset(of: places) else { return }
         retire()
     }
 
@@ -399,80 +399,42 @@ final class SystemShoppingActivities: ShoppingActivities {
     }
 }
 
-// Where store alerts go. Saved on this phone only, never in the wallet or
-// its iCloud copy.
-enum StoreDelivery: String {
-    case notification
-    case lockScreen = "lock"
-}
-
-// `storeNudgesOn` is what 1.2 to 1.7 read as leave to post a banner, so it's
-// true only for Notification; Lock Screen keeps its own switch, and the
-// switch an older app reads is written off first.
 struct NudgePreference {
     static let onKey = "storeNudgesOn"
-    static let deliveryKey = "storeNudgesDelivery"
-    static let lockOnKey = "storeNudgesLockOn"
-
-    static var offered: Bool { PreviewFeatures.on(.lockScreen) }
+    private static let deliveryKey = "storeNudgesDelivery"
+    private static let lockOnKey = "storeNudgesLockOn"
 
     let defaults: UserDefaults
-    var offered = NudgePreference.offered
 
-    // Nil for a choice saved by a later app that this one doesn't know.
-    var delivery: StoreDelivery? {
-        guard offered, let raw = defaults.string(forKey: Self.deliveryKey) else { return .notification }
-        return StoreDelivery(rawValue: raw)
+    var on: Bool { defaults.bool(forKey: Self.onKey) }
+
+    func migrate() {
+        let delivery = defaults.string(forKey: Self.deliveryKey)
+        if delivery == "lock" || (delivery == nil && defaults.bool(forKey: Self.lockOnKey)) {
+            save(on: false)
+        }
+        defaults.removeObject(forKey: Self.lockOnKey)
+        defaults.removeObject(forKey: Self.deliveryKey)
     }
 
-    var on: Bool {
-        switch delivery {
-        case .notification: defaults.bool(forKey: Self.onKey)
-        case .lockScreen: defaults.bool(forKey: Self.lockOnKey)
-        case nil: false
-        }
-    }
-
-    func save(on: Bool, delivery: StoreDelivery?) {
-        switch delivery {
-        case .notification:
-            defaults.set(false, forKey: Self.lockOnKey)
-            defaults.set(StoreDelivery.notification.rawValue, forKey: Self.deliveryKey)
-            defaults.set(on, forKey: Self.onKey)
-        case .lockScreen:
-            defaults.set(false, forKey: Self.onKey)
-            defaults.set(StoreDelivery.lockScreen.rawValue, forKey: Self.deliveryKey)
-            defaults.set(on, forKey: Self.lockOnKey)
-        case nil:
-            defaults.set(false, forKey: Self.onKey)
-            defaults.set(false, forKey: Self.lockOnKey)
-        }
+    func save(on: Bool) {
+        defaults.set(on, forKey: Self.onKey)
     }
 }
 
-// The Lock Screen choice's words: the settings, Card for here and the
-// first-use sheet. The activity's own words are `ShoppingWords`, which the
-// widget shares.
 enum ShoppingCopy {
-    static let title = "Store alerts"
+    static let title = "Shopping"
+    static let alerts = "Store alerts"
     static let watchStores = "Watch stores"
-    static let notification = "Notification"
-    static let notificationDetail = "Get a notification at eligible stores. You don’t need to start a trip."
-    static let lockScreen = "Lock Screen"
-    static let lockDetail = "Start here or in Card for here. No store alerts between trips."
-    static let between = "No store alerts between trips."
-    static let lockHow = "Tap Start shopping before you go. No store alerts between trips."
-    static let lockVisible = "Anyone who sees your Lock Screen or linked displays may see the store, card and rewards."
-    static let autoMaps = "During a trip, automatic searches send your location and search terms to Apple Maps. earnrate never gets your location."
-    static let pickedMaps = "During a trip, your iPhone watches only the stores you pick, with no searches in the background. earnrate never gets your location."
-    static let addMaps = "Adding stores sends your location to Apple Maps."
-    static let grayed = "Grayed stores can’t show on the Lock Screen. Only Apple Maps gets your location."
-    static let lockNeeds = "Needs location set to Always, and Live Activities."
+    static let how = "Shopping? Start shopping shows the card on your Lock Screen for an hour."
+    static let detail = "Shows the card for every store on your Lock Screen. Anyone who sees it may see the card."
+    static let lockVisible = "Anyone who sees your Lock Screen may see the card."
     static let start = "Start shopping for 1 hour"
     static let end = "End shopping"
     static let waiting = ShoppingWords.waiting
-    static let notStarted = "Your trip didn’t start."
+    static let notStarted = "Shopping didn’t start."
     static let tryAgain = "Try again"
+    static let precise = "Turn on Precise Location to find stores."
     static let activitiesOff = "Not watching: Live Activities for earnrate are off."
     static let needsCards = "Store alerts need your saved cards."
     static let addCards = "Add my cards"

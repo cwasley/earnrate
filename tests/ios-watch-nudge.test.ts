@@ -8,7 +8,6 @@ import {
   arrival,
   arrivals,
   nudgeStop,
-  shoppingTable,
   useApplePoi,
   useCatalog,
   usePlaceWords,
@@ -205,44 +204,6 @@ describe('a stop names one store for an action only when that’s safe', () => {
       merchantId: 'dunkin',
       cardId: credit?.without?.cardId,
     })
-  })
-})
-
-describe('the Lock Screen stop shares the nudge’s store and card', () => {
-  const table = shoppingTable({
-    wallet: GOLD,
-    today: DAY,
-    places: [{ id: 'a', query: 'Whole Foods Market', exact: true }],
-  })
-  const row = table.stores['whole-foods']
-  const wf = place('Whole Foods Market')
-  const live = (p: NudgeStopPlace) =>
-    nudgeStop({ places: [p], now: NOW, day: DAY, live: { row } })
-
-  test('its identity is the row’s, which is the nudge’s', () => {
-    expect(row).toBeDefined()
-    const shown = live(wf)
-    expect(shown.show).toBe(true)
-    expect(shown.identity).toEqual({
-      merchantId: row?.keys.merchantId,
-      cardId: row?.keys.cardId,
-    })
-    expect(shown.identity).toEqual({
-      merchantId: wf.nudge?.merchantId,
-      cardId: wf.nudge?.cardId,
-    })
-  })
-
-  test('a nudge naming another store or card withholds the pick, whatever the name', () => {
-    const nudge = wf.nudge as Arrival
-    expect(
-      live({ ...wf, nudge: { ...nudge, merchantId: 'costco' } }),
-    ).toMatchObject({ show: false, quiet: 'withheld', identity: null })
-    expect(
-      live({ ...wf, nudge: { ...nudge, cardId: 'citi-double-cash' } }),
-    ).toMatchObject({ show: false, quiet: 'withheld', identity: null })
-    const { merchantId: _m, cardId: _c, ...legacy } = nudge
-    expect(live({ ...wf, nudge: legacy }).show, 'by name before 1.8').toBe(true)
   })
 })
 
