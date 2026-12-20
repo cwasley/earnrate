@@ -303,6 +303,31 @@ receiver.session(watch, didReceiveUserInfo: phone.deliver()!)
 steps += [state(), "\\(try outbox.entries().first?.purchase == nil)"]
 line("answered", steps)
 
+watch.isReachable = true
+let quick = WatchPurchase(format: 1, pairing: "pair-1", generation: 1, event: "quick", delivery: nil, token: "tok",
+                          cardId: purchase.cardId, instant: now, day: purchase.day, zone: purchase.zone, cents: 1200, amount: .exact)
+watch.messageReply = { message in
+    var reply: [String: Any] = [:]
+    sender.session(phone, didReceiveMessage: message, replyHandler: { reply = $0 })
+    return reply
+}
+let queuedQuick = receiver.queue(quick)
+let quickState = try outbox.entries().first { $0.event == "quick" }?.state.rawValue ?? "missing"
+let backgroundCount = watch.outstandingUserInfoTransfers.count
+sender.session(phone, didReceiveUserInfo: quick.userInfo!)
+let inboxCount = try inbox.entries().filter { $0.event == "quick" }.count
+let duplicateReply = phone.deliver()?[WatchReceipt.key] as? Data
+let duplicateReceipt = duplicateReply.flatMap { try? WatchReceipt.decode($0) }
+line("fast", ["\\(queuedQuick)", quickState, "\\(backgroundCount)", "\\(inboxCount)", duplicateReceipt?.event ?? "none"])
+let fallback = WatchPurchase(format: 1, pairing: "pair-1", generation: 1, event: "fallback", delivery: nil, token: "tok",
+                             cardId: purchase.cardId, instant: now, day: purchase.day, zone: purchase.zone, cents: 1200, amount: .exact)
+watch.messageReply = { _ in throw CocoaError(.fileWriteUnknown) }
+_ = receiver.queue(fallback)
+line("fallback", ["\\(watch.outstandingUserInfoTransfers.count)", WatchMessages.event(watch.deliver() ?? [:]) ?? "none"])
+_ = try outbox.apply(WatchReceipt(pairing: fallback.pairing, event: fallback.event, step: 1, state: .pending))
+watch.isReachable = false
+
+
 // No receipt back: a transfer that finished, one that failed within its
 // wait, and one lost before a snapshot came. None goes again at once; each
 // goes once its wait is up, and nothing more once the phone answers.
@@ -440,6 +465,8 @@ test.skipIf(!swiftc)(
         'no-link|0|false|0|false',
         'locked|true|queued|1|1|0|queued',
         'answered|1|1|1|2|1|pending|true',
+        'fast|true|pending|0|1|quick',
+        'fallback|1|purchase:fallback',
         'unanswered|true|1|0|1|0|1|0|1|pending|0',
         'owed|1|1|1|0|recorded',
         'cleared|true|0|0|false|true|true',

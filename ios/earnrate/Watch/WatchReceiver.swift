@@ -121,7 +121,17 @@ import WidgetKit
         var outstanding = Set(session.outstandingUserInfoTransfers.compactMap { WatchMessages.event($0.userInfo) })
         if let finished { outstanding.remove(finished) }
         guard let due = try? outbox.due(outstanding: outstanding) else { return }
-        for out in due { session.transferUserInfo(out.message) }
+        for out in due {
+            guard session.isReachable, out.message[WatchPurchase.key] != nil else {
+                session.transferUserInfo(out.message)
+                continue
+            }
+            session.sendMessage(out.message, replyHandler: { reply in
+                if !self.receiveReceipt(reply) { session.transferUserInfo(out.message) }
+            }, errorHandler: { _ in
+                session.transferUserInfo(out.message)
+            })
+        }
         Task { @MainActor in self.retryLater(finished: finished) }
     }
 
@@ -286,9 +296,15 @@ import WidgetKit
 
     // The phone's receipt or outcome for a purchase.
     nonisolated func session(_ session: WCSession, didReceiveUserInfo userInfo: [String: Any]) {
-        guard let data = userInfo[WatchReceipt.key] as? Data, let receipt = try? WatchReceipt.decode(data) else { return }
-        _ = try? outbox?.apply(receipt)
+        _ = receiveReceipt(userInfo)
+    }
+
+    nonisolated private func receiveReceipt(_ userInfo: [String: Any]) -> Bool {
+        guard let data = userInfo[WatchReceipt.key] as? Data, let receipt = try? WatchReceipt.decode(data),
+              let outbox, (try? outbox.apply(receipt)) != nil
+        else { return false }
         Task { @MainActor in self.reload() }
+        return true
     }
 
     // Delivered or not, a purchase still without an answer goes again once

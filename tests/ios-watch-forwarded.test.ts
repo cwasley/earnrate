@@ -433,7 +433,7 @@ describe('the notification’s actions', () => {
       'nonisolated func session(_ session: WCSession, didReceiveUserInfo',
     )
     expect(received).toMatch(
-      /^[^]*?if let used = WatchNudgeUsed\.decode\(userInfo\) \{\s*Self\.waitOnMain \{ StoreNudges\.shared\.used\(used\.delivery, place: nil, opens: false\) \}\s*return\s*\}\s*guard let inbox = WatchInbox\.shared\(\)/,
+      /^[^]*?if let used = WatchNudgeUsed\.decode\(userInfo\) \{\s*Self\.waitOnMain \{ StoreNudges\.shared\.used\(used\.delivery, place: nil, opens: false\) \}\s*return\s*\}\s*if let receipt = receivePurchase\(userInfo, from: session\)/,
     )
     expect(body(sender, 'func nudgeUse() -> String')).toMatch(
       /guard let session, session\.activationState == \.activated else \{ return NudgeUse\.open \}/,

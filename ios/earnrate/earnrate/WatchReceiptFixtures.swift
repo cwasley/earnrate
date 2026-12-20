@@ -152,7 +152,10 @@ enum WatchBookingChecks {
         func book() async -> Bool { await booking.book(pairing: pairing, inbox: inbox, engine: engine) }
 
         // Exact: booked once, as a manual row with its spending, no wallet delta.
-        _ = try inbox.take(purchase("exact"), retired: [])
+        let exactMessage = purchase("exact")
+        let firstReceipt = try inbox.take(exactMessage, retired: [])
+        let duplicateReceipt = try inbox.take(exactMessage, retired: [])
+        precondition(firstReceipt != nil && firstReceipt == duplicateReceipt)
         var owed = await book()
         let exact = try rows("exact")
         let exactState = try state("exact")
