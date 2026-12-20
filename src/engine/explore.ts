@@ -35,7 +35,6 @@ import {
 } from './memberships.ts'
 import { choicePeriod, periodKey } from './periods.ts'
 import {
-  FOREIGN_ASSUMPTION,
   foreignFeeFor,
   isForeign,
   placedPurchase,
@@ -79,9 +78,8 @@ import {
   TRAVEL_SITES_ASSUMPTION,
   unknownStoreExploreWarning,
   placeAssumption,
-  TERRITORY_FEES,
+  foreignFeeAssumption,
 } from './text.ts'
-import { isUsTerritory } from './countries.ts'
 import type {
   Channel,
   ExcludedCard,
@@ -1158,8 +1156,8 @@ function exploreAssumptions(
   const place = placeAssumption(merchant, isForeign(purchase))
   if (place !== null) assumptions.push(place)
   assumptions.push(...bookedThroughAssumptions(catalog, merchant))
-  if (isForeign(purchase)) assumptions.push(FOREIGN_ASSUMPTION)
-  if (isUsTerritory(purchase.country)) assumptions.push(TERRITORY_FEES)
+  if (isForeign(purchase))
+    assumptions.push(foreignFeeAssumption(purchase.country))
   if (ranked.slice(0, SHOWN).some((e) => e.through !== undefined))
     assumptions.push(TRAVEL_SITES_ASSUMPTION)
   if (purchase.payment) assumptions.push(paidText(purchase.payment))

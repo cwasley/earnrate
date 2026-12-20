@@ -151,7 +151,7 @@ import {
   widerTakenText,
   addAnniversaryText,
   placeAssumption,
-  TERRITORY_FEES,
+  foreignFeeAssumption,
 } from './text.ts'
 import type {
   Channel,
@@ -185,10 +185,6 @@ import {
 } from './travel-sites.ts'
 
 export const STALE_AFTER_DAYS = 180
-
-// The engine only tells the U.S. from everywhere else.
-export const FOREIGN_ASSUMPTION =
-  'Treats this as a purchase outside the U.S.: each card is ranked after its foreign transaction fee.'
 
 export const isForeign = (purchase: Pick<Purchase, 'country'>) =>
   purchase.country !== 'US'
@@ -1583,8 +1579,8 @@ function assumptionsFor(
   const place = placeAssumption(merchant, isForeign(purchase))
   if (place !== null) assumptions.push(place)
   assumptions.push(...bookedThroughAssumptions(catalog, merchant))
-  if (isForeign(purchase)) assumptions.push(FOREIGN_ASSUMPTION)
-  if (isUsTerritory(purchase.country)) assumptions.push(TERRITORY_FEES)
+  if (isForeign(purchase))
+    assumptions.push(foreignFeeAssumption(purchase.country))
   if (entries.some((e) => e.through !== null))
     assumptions.push(TRAVEL_SITES_ASSUMPTION)
   if (purchase.payment) assumptions.push(paidText(purchase.payment))

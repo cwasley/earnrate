@@ -19,6 +19,7 @@ import {
   stateOfficeTitle,
 } from '../merchants/resolve.ts'
 import { HALF_CENT } from './compare.ts'
+import { isUsTerritory } from './countries.ts'
 import { singleMcc } from './evaluate.ts'
 import { currentPeriodEnd, daysBetween, periodKey } from './periods.ts'
 import type {
@@ -1187,6 +1188,12 @@ export const NETWORK_NAMES: Record<string, string> = {
 
 export const TERRITORY_FEES =
   'In U.S. territories, foreign fees are counted in case a bank charges them.'
+
+export const FOREIGN_ASSUMPTION =
+  'Treats this as a purchase outside the U.S.: each card is ranked after its foreign transaction fee.'
+
+export const foreignFeeAssumption = (country: string): string =>
+  isUsTerritory(country) ? TERRITORY_FEES : FOREIGN_ASSUMPTION
 
 // The fee as a fee, never beside a card's name where it reads as a rate:
 // "Citi Double Cash charges a 3% foreign transaction fee here"; with
