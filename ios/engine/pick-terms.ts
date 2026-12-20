@@ -1,8 +1,3 @@
-// What keeps a pick off the Watch and the Lock Screen: anything the phone's
-// answer says about the purchase beyond the card's rate, its cap, when the
-// rate ends and a credit's own terms. Read from the answer's structure, so
-// new rules and credits are covered without a list of cards; only a rule's
-// note needs approving, in `plain_rule_notes`. Node-free.
 import { checkoutChannel } from '../../src/engine/checkout-channel.ts'
 import { EPSILON } from '../../src/engine/compare.ts'
 import { membershipName } from '../../src/engine/memberships.ts'
@@ -46,7 +41,6 @@ import type { Catalog } from '../../src/schema/catalog.ts'
 // A line longer than this won't fit beside the card on the Lock Screen or
 // in a Watch row.
 export const PICK_LINE_MAX = 80
-export const DELIVERY_TERMS = 'Delivery terms: check on iPhone'
 
 // The first line the answer says about what keeps the pick off, when one
 // fits; with none, the row opens on iPhone with no reason.
@@ -54,7 +48,6 @@ export const DELIVERY_TERMS = 'Delivery terms: check on iPhone'
 export type Blocked = {
   reason: string | null
   first: string | null
-  fallback?: string | undefined
 }
 
 // The parts of the pick the surface shows itself, so the answer's line
@@ -184,6 +177,7 @@ export function pickBlocked(input: {
   winner: RankedCard
   counter: boolean
   shown?: Shown
+  allowRuleNote?: boolean
 }): Blocked | null {
   const { catalog, rec, winner, counter } = input
   const shown = input.shown ?? {}
@@ -287,27 +281,19 @@ export function pickBlocked(input: {
     block(`Spend at least ${money(rule.min_amount)}.`)
   const flagged = winner.warnings.filter((w) => !allowedWarning(w))
   if (flagged.length > 0) block(...flagged)
-  // A rule's note keeps the pick on the phone unless `plain_rule_notes`
-  // approves that exact note (`plainRuleNote`): the app downloads rules but
-  // bundles the list, so a changed note hands off until it's reviewed again.
-  // A first sentence can leave out the terms that keep the pick on the phone.
-  let fallback: string | undefined
+  // The app downloads rules but bundles note approvals. A changed note
+  // needs review, and a first sentence can leave out what matters.
   if (
+    !input.allowRuleNote &&
     rule?.note &&
     why.length === 0 &&
     !plainRuleNote(catalog, card.id, rule)
-  ) {
-    if (rule.note.length <= PICK_LINE_MAX) why.push(rule.note)
-    else
-      fallback = /\bthird-party delivery\b/i.test(rule.note)
-        ? DELIVERY_TERMS
-        : 'Terms apply'
-  }
+  )
+    block(rule.note.length <= PICK_LINE_MAX ? rule.note : null)
 
-  if (why.length === 0 && !fallback) return null
+  if (why.length === 0) return null
   return {
     reason: why.map(shortLine).find((l) => l !== null) ?? null,
-    fallback,
     first: why[0] ?? null,
   }
 

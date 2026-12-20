@@ -87,12 +87,16 @@
     {
       "id": "merchant:netflix",
       "label": "Streaming (Netflix)",
-      "cardId": null,
-      "name": null,
-      "rate": null,
-      "conditions": [],
-      "open": "phone",
-      "reason": "Terms apply",
+      "cardId": "amex-blue-cash-preferred",
+      "name": "Amex Blue Cash Preferred",
+      "rate": "6% cash back",
+      "conditions": [
+        "Assumes an online purchase.",
+        "U.S. purchases only.",
+        "Only the services on Amex's Select U.S. Streaming list, like Netflix, Hulu, Disney+, Spotify and Audible. Subscriptions bundled with or billed by another company (cable, phone, a car maker) may not count."
+      ],
+      "open": null,
+      "reason": null,
       "tag": null
     },
     {

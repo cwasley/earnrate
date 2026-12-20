@@ -66,7 +66,12 @@ function checkPick(
   expect(card && held, what).toBeTruthy()
 }
 
-function checkRule(cardId: string, ruleId: string | null, what: string) {
+function checkRule(
+  cardId: string,
+  ruleId: string | null,
+  what: string,
+  checkNote = false,
+) {
   const rule = catalog.cards
     .find((c) => c.id === cardId)
     ?.rules.find((r) => r.id === ruleId)
@@ -74,10 +79,11 @@ function checkRule(cardId: string, ruleId: string | null, what: string) {
   expect(rule?.requires?.payment, what).toBeUndefined()
   expect(rule?.min_amount, what).toBeUndefined()
   expect(['any', 'in_store', undefined], what).toContain(rule?.channel)
-  if (rule?.note) expect(plainRuleNote(catalog, cardId, rule), what).toBe(true)
+  if (checkNote && rule?.note)
+    expect(plainRuleNote(catalog, cardId, rule), what).toBe(true)
 }
 
-test('every Watch and Lock Screen pick across the catalog has nothing to it beyond its rate, cap, end date or short credit terms', () => {
+test('Watch and Lock Screen picks keep their structured holds across the catalog', () => {
   let shown = 0
   let held = 0
   for (const card of catalog.cards) {
@@ -114,6 +120,8 @@ test('every Watch and Lock Screen pick across the catalog has nothing to it beyo
         expect(phone.taxFee, what).toBeNull()
         checkRule(cardId, ruleId, what)
       }
+      if (lock.pick)
+        checkRule(lock.pick.cardId, lock.pick.keys.ruleId, what, true)
       if (lock.pick?.limit)
         expect(lock.pick.limit.length, what).toBeLessThanOrEqual(PICK_LINE_MAX)
       const credit = here?.detail.credit
@@ -166,7 +174,7 @@ test('every Watch and Lock Screen pick across the catalog has nothing to it beyo
   expect(held).toBeGreaterThan(100)
 }, 120_000)
 
-test('a listed rule whose note changed since it was approved keeps its pick on the phone', () => {
+test('a changed rule note keeps the Lock Screen pick on the phone and stays in Watch details', () => {
   const gold = {
     cards: [{ id: 'amex-gold' }, { id: 'citi-double-cash' }],
   }
@@ -202,24 +210,33 @@ test('a listed rule whose note changed since it was approved keeps its pick on t
   try {
     const after = glance()
     expect(after.lock).toEqual({ pick: null, withheld: 'condition' })
-    expect(after.here?.pick).toBeNull()
-    expect(after.here?.open).toBe('phone')
+    expect(after.here?.pick?.cardId).toBe('amex-gold')
+    expect(after.here?.open).toBeNull()
+    expect(after.here?.detail.conditions.join(' ')).toContain(
+      'Paid in the app only.',
+    )
   } finally {
     useCatalog(catalog)
   }
 })
 
-test('a rule note too long to say whole is never cut to a reason that leaves out its terms', () => {
+test('Watch dining keeps the pick with either a long or short unapproved rule note', () => {
   const gold = { cards: [{ id: 'amex-gold' }] }
   const dining = () =>
     watch({ wallet: gold, today: TODAY, now: NOW }).kinds.find(
       (r) => r.id === 'kind:dining',
     )
-  expect(dining()).toMatchObject({
-    pick: null,
-    open: 'phone',
-    reason: 'Delivery terms: check on iPhone',
-  })
+  const expected = {
+    pick: {
+      cardId: 'amex-gold',
+      name: 'Amex Gold',
+      rate: '4x Amex Membership Rewards',
+    },
+    open: null,
+    reason: null,
+  }
+  expect(dining()).toMatchObject(expected)
+  expect(dining()?.detail.conditions.join(' ')).toMatch(/third-party delivery/i)
 
   const short = 'Paid in the app only.'
   useCatalog({
@@ -236,7 +253,8 @@ test('a rule note too long to say whole is never cut to a reason that leaves out
     ),
   })
   try {
-    expect(dining()).toMatchObject({ pick: null, reason: short })
+    expect(dining()).toMatchObject(expected)
+    expect(dining()?.detail.conditions).toContain(short)
   } finally {
     useCatalog(catalog)
   }

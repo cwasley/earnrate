@@ -6,6 +6,7 @@ import { z } from 'zod'
 import { walletProblems } from '../../src/data/integrity.ts'
 import { bonusTerms, countsTowardBonus } from '../../src/engine/bonus.ts'
 import { addDays } from '../../src/engine/periods.ts'
+import { plainRuleNote } from '../../src/engine/plain-notes.ts'
 import type { Channel, Recommendation } from '../../src/engine/types.ts'
 import { findMerchant } from '../../src/merchants/resolve.ts'
 import type { Catalog } from '../../src/schema/catalog.ts'
@@ -639,8 +640,7 @@ type WatchShown = {
   compact: WatchCompact
 }
 
-// The route behind each row the Watch shows a pick on, for the phone to
-// keep under that row's token.
+// The routes the phone can issue for recording a purchase from a Watch row.
 export function watchRoutes(
   catalog: Catalog,
   rawWallet: unknown,
@@ -720,6 +720,10 @@ export function watchRoutes(
     const sent = compact.find((r) => r.id === row.id)
     if (!pick || !held.has(pick.cardId) || sent?.cardId !== pick.cardId)
       return []
+    const rule = catalog.cards
+      .find((card) => card.id === pick.cardId)
+      ?.rules.find((r) => r.id === row.detail.ruleId)
+    if (rule?.note && !plainRuleNote(catalog, pick.cardId, rule)) return []
     const route = {
       ...at,
       rowId: row.id,

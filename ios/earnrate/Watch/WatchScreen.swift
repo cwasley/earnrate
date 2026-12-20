@@ -74,10 +74,17 @@ nonisolated struct WatchScreen: Equatable {
             return onPhone ? nil : "No pick"
         }
 
-        // VoiceOver reads the card, what it's for and every condition together.
         var spoken: String {
+            spoken(includingConditions: false)
+        }
+
+        var spokenDetail: String {
+            spoken(includingConditions: true)
+        }
+
+        private func spoken(includingConditions: Bool) -> String {
             let parts = if let pick {
-                [label, "\(pick.name), \(pick.rate)"] + pick.conditions
+                [label, "\(pick.name), \(pick.rate)"] + (includingConditions ? pick.conditions : [])
             } else {
                 [label] + [reason].compactMap { $0 } + (needsPhonePrompt ? [WatchScreen.checkPhone] : [])
             }

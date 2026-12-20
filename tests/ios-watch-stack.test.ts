@@ -217,6 +217,10 @@ test.skipIf(!swiftc)(
         'kind:grocery.supermarket=MKPOICategoryFoodMarket,kind:gas=MKPOICategoryGasStation,kind:drugstore=MKPOICategoryPharmacy'
       const abroad =
         'kind:gas=MKPOICategoryGasStation,kind:drugstore=MKPOICategoryPharmacy'
+      const gold = kinds.replace(
+        'kind:gas',
+        'kind:dining=MKPOICategoryRestaurant,kind:dining.fast_food|Coffee shop=MKPOICategoryCafe,kind:dining.bars=MKPOICategoryNightlife,kind:gas',
+      )
       const here = `here ${String(NOW)}-${String(HERE_ENDS)}`
       const [nineFace, refreshedFace] = lines.slice(-3, -1)
       expect([...lines.slice(0, -3), lines.at(-1)]).toEqual([
@@ -228,7 +232,7 @@ test.skipIf(!swiftc)(
         `nine|${here}|${kinds}`,
         // Abroad, U.S.-only picks aren't sent.
         `abroad|${abroad}|${abroad}`,
-        `choice|${kinds.replace('kind:gas', 'kind:dining.bars=MKPOICategoryNightlife,kind:gas')}|${kinds.replace('kind:gas', 'kind:dining.bars=MKPOICategoryNightlife,kind:gas')}`,
+        `choice|${gold}|${gold}`,
         // Out of date or in another zone, nothing.
         `times||${kinds}|0`,
         // While the Lock Screen shows a store, nothing; Here only for what's
@@ -239,10 +243,7 @@ test.skipIf(!swiftc)(
           `here ${String(NOW + 2 * 60 * 1000)}-${String(HERE_ENDS)}`,
           here,
           '',
-          kinds.replace(
-            'kind:gas',
-            'kind:dining.bars=MKPOICategoryNightlife,kind:gas',
-          ),
+          gold,
         ].join('|'),
         `no pick||${kinds}||${kinds}|unnamed`,
         'places|Whole Foods Market|none|Chase Sapphire Preferred|none|none|none',

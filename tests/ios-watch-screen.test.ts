@@ -72,6 +72,7 @@ let none = try screen("no-pick").row("category:gas")!
 let choice = try screen("choice")
 let unsure = choice.here!
 line("delivery", [choice.row("category:dining")!.spoken])
+line("detail", [groceries.spokenDetail])
 line("no-pick", [none.spoken, "\\(none.onPhone)", unsure.spoken, "\\(unsure.onPhone)"])
 line("routes", [
     nine.shows(.answer(groceries.id)),
@@ -192,30 +193,31 @@ test.skipIf(!swiftc)(
         'empty|Add cards on iPhone',
         'invalid|Open earnrate on iPhone',
         'no-pick|11 everyday, 7 places, 0 picks, here none',
-        'nine|11 everyday, 7 places, 9 picks, here Whole Foods Market',
+        'nine|11 everyday, 7 places, 10 picks, here Whole Foods Market',
         'abroad|1 everyday, 7 places, 3 picks, here none',
-        'choice|11 everyday, 7 places, 11 picks, here This place',
+        'choice|11 everyday, 7 places, 15 picks, here This place',
         // Here goes at its own expiry; the rest stay until the day's end.
-        `here|${String(NOW + 4 * 60 * 1000)}|11 everyday, 7 places, 9 picks, here none|${String(Date.parse('2026-12-07T08:00:00Z'))}`,
+        `here|${String(NOW + 4 * 60 * 1000)}|11 everyday, 7 places, 10 picks, here none|${String(Date.parse('2026-12-07T08:00:00Z'))}`,
         // Expired or another zone: the phone has to send new picks. An
         // empty wallet still says to add cards.
         'expired|Open earnrate on iPhone|Open earnrate on iPhone|Add cards on iPhone',
         [
           'rows',
-          'Groceries. Amex Blue Cash Preferred, 6% cash back. U.S. purchases only. Up to $6,000 of spending a calendar year. Superstores, convenience stores, warehouse clubs and meal-kit delivery services are not supermarkets',
+          'Groceries. Amex Blue Cash Preferred, 6% cash back',
           'none',
           "Dining. Activate Freedom Flex's bonus by Dec 14 to earn 7% here. Check on iPhone",
           'true',
-          'Costco. Chase Sapphire Preferred, 1x Chase Ultimate Rewards. Visa only in-store. Assumes an in-store purchase',
+          'Costco. Chase Sapphire Preferred, 1x Chase Ultimate Rewards',
           'none',
-          'Streaming (Netflix). Terms apply. Check on iPhone',
+          'Streaming (Netflix). Amex Blue Cash Preferred, 6% cash back',
           'Whole Foods Market',
           'true',
           'none',
           'Gas station',
           'none',
         ].join('|'),
-        'delivery|Dining. Delivery terms: check on iPhone',
+        'delivery|Dining. Amex Gold, 4x Amex Membership Rewards',
+        'detail|Groceries. Amex Blue Cash Preferred, 6% cash back. U.S. purchases only. Up to $6,000 of spending a calendar year. Superstores, convenience stores, warehouse clubs and meal-kit delivery services are not supermarkets',
         'no-pick|Gas. None of your cards earns rewards you can spend here|false|This place. Check on iPhone|true',
         'routes|true|true|false',
         'arrival|true|false|false|false',
@@ -285,7 +287,7 @@ test.skipIf(!swiftc)(
           'markers',
           'Activate first',
           'Requires Amazon Prime.',
-          'Terms apply',
+          'none',
           'No pick',
           'none',
           'none',
@@ -319,12 +321,12 @@ test('the Watch screens keep picks private, spoken whole and one tap from their 
   // too, and so is the list's few words in its place.
   expect(answer).toMatch(/Text\(reason\)[^}]*?\.privacySensitive\(\)/)
   expect(list).toMatch(/Text\(marker\)[^}]*?\.privacySensitive\(\)/)
-  // Each row and answer is read as one: card, what it's for, every
-  // condition, and only what it's for while private text is hidden.
-  for (const view of [list, answer])
-    expect(view).toMatch(
-      /\.accessibilityLabel\(redaction\.contains\(\.privacy\) \? row\.spokenPrivately : row\.spoken\)/,
-    )
+  expect(list).toMatch(
+    /\.accessibilityLabel\(redaction\.contains\(\.privacy\) \? row\.spokenPrivately : row\.spoken\)/,
+  )
+  expect(answer).toMatch(
+    /\.accessibilityLabel\(redaction\.contains\(\.privacy\) \? row\.spokenPrivately : row\.spokenDetail\)/,
+  )
   // Every condition shows on the answer.
   expect(answer).toMatch(/ForEach\(pick\.conditions/)
   expect(views).not.toContain('How this is worked out')
