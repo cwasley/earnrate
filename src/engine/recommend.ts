@@ -121,6 +121,7 @@ import {
   merchantCodeText,
   money,
   onlineAssumption,
+  onlineAlternativeText,
   NETWORK_NAMES,
   NETWORK_SHORT,
   notEverywhereText,
@@ -820,9 +821,8 @@ function leftOutText(
   card: Card,
   rule: Rule,
   merchant: MerchantResolution,
+  online: { rate: string; domain: string } | null,
 ): string {
-  const issuer =
-    catalog.issuers.find((i) => i.id === card.issuer)?.name ?? card.issuer
   const store =
     merchant.merchantId !== null &&
     rule.named?.not_earning?.includes(merchant.merchantId) === true
@@ -833,11 +833,41 @@ function leftOutText(
     pick !== undefined && rule.match.choice !== undefined
       ? `on ${pickName(catalog, card, rule.match.choice, pick)}`
       : `${rulePreposition(catalog, [rule])} ${ruleWhat(catalog, rule, card)}`
-  return `${possessive(issuer)} ${bareRate(rule.rate, card.currency)} ${what} doesn't count ${store ? merchant.resolvedName : categoryPhrase(catalog, merchant.category)}.`
+  const bonus = `${bareRate(rule.rate, card.currency)} ${what}`
+  if (online !== null)
+    return onlineAlternativeText(bonus, merchant.resolvedName, online)
+  return `${possessive(issuerName(catalog, card))} ${bonus} doesn't count ${store ? merchant.resolvedName : categoryPhrase(catalog, merchant.category)}.`
 }
 
 const issuerName = (catalog: Catalog, card: Card) =>
   catalog.issuers.find((i) => i.id === card.issuer)?.name ?? card.issuer
+
+function onlineRetailAlternative(
+  catalog: Catalog,
+  wallet: Wallet,
+  entry: Entry,
+  purchase: Purchase,
+  merchant: MerchantResolution,
+): { rate: string; domain: string } | null {
+  if (
+    purchase.payment != null ||
+    merchant.channel === 'online' ||
+    merchant.merchantId === null
+  )
+    return null
+  const domain = findMerchant(catalog, merchant.merchantId)?.domains[0]
+  if (domain === undefined) return null
+  const online = resolveMerchantById(catalog, merchant.merchantId, 'online')
+  if (online === null || !usableAt(entry.card, online)) return null
+  const at = byAmount(catalog, online, purchase.amount)
+  const context = purchaseContext(catalog, wallet, at, at.category, purchase)
+  const { best } = evaluateCard(entry.card, entry.held, context)
+  return best.rule?.channel === 'online' &&
+    best.rule.match.categories?.includes('online_retail') &&
+    best.rate > entry.evaluation.best.rate + EPSILON
+    ? { rate: bareRate(best.rate, entry.valuation.currency), domain }
+    : null
+}
 
 // A bonus rule on this store's category that leaves the store out by name
 // (Wells Fargo's 3x at restaurants and DoorDash): its note says why, in the
@@ -958,9 +988,15 @@ function reasoningFor(
       entry.held,
     )
     const skips = out === null ? excludedBy(catalog, card, merchant) : null
+    const online =
+      out !== null &&
+      merchant.merchantId !== null &&
+      out.named?.not_earning?.includes(merchant.merchantId)
+        ? onlineRetailAlternative(catalog, wallet, entry, purchase, merchant)
+        : null
     lines.push(
       out !== null
-        ? `${standard}, its everyday rate${valued}. ${leftOutText(catalog, card, out, merchant)}`
+        ? `${standard}${online === null ? ', its everyday rate' : ''}${valued}. ${leftOutText(catalog, card, out, merchant, online)}`
         : skips
           ? `${standard}, its everyday rate${valued}: earnrate leaves ${merchant.resolvedName} out of ${possessive(issuerName(catalog, card))} ${bareRate(skips.rate, card.currency)} ${rulePreposition(catalog, [skips])} ${ruleWhat(catalog, skips, card)}.${skips.note ? ` ${skips.note}` : ''}`
           : `${standard}, its everyday rate (no bonus here)${valued}.`,
