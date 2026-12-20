@@ -440,6 +440,16 @@ describe('the notification’s actions', () => {
     )
   })
 
+  test('opens the first waiting amount once when Watch purchases are off', () => {
+    const show = body(
+      source('earnrate/AppModel.swift'),
+      'func showWaitingUse()',
+    )
+    expect(show).toMatch(
+      /else if PreviewFeatures\.on\(\.nudgeUsed\) \{\s*go\(\.used\(first\.id, fromReview: true\)\)\s*\}/,
+    )
+  })
+
   test('I used it that waits on the phone is counted and opens Watch purchases once', () => {
     const used = body(
       nudges,

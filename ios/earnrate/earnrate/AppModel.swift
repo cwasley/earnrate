@@ -3126,7 +3126,6 @@ struct BillRequest: Equatable {
         if WatchBooking.shown {
             go(.watchPurchases)
         } else if PreviewFeatures.on(.nudgeUsed) {
-            if waiting.count > 1 { useWaits(now: false) }
             go(.used(first.id, fromReview: true))
         }
     }
