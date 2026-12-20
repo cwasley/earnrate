@@ -8,10 +8,10 @@ struct CardForHereControl: ControlWidget {
     var body: some ControlWidgetConfiguration {
         StaticControlConfiguration(kind: "CardForHere") {
             ControlWidgetButton(action: CardForHereIntent()) {
-                Label("Card for Here", systemImage: "location.fill")
+                Label("Card for here", systemImage: "location.fill")
             }
         }
-        .displayName("Card for Here")
+        .displayName("Card for here")
         .description("Finds the store you're in and the card to use there.")
     }
 }

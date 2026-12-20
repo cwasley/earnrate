@@ -76,7 +76,7 @@ test('the scan reaches every kind of intent metadata', async () => {
 test('the scan reaches Card for here: its intent, shortcut and control', async () => {
   const found = await intentStrings()
   const texts = found.map((s) => s.text)
-  expect(texts).toContain('Card for Here')
+  expect(texts).toContain('Card for here')
   expect(
     texts.some((t) => t.startsWith('Opens earnrate at Card for here')),
   ).toBe(true)
@@ -86,11 +86,11 @@ test('the scan reaches Card for here: its intent, shortcut and control', async (
     .map((s) => s.text)
   expect(control).toEqual(
     expect.arrayContaining([
-      'Card for Here',
+      'Card for here',
       "Finds the store you're in and the card to use there.",
     ]),
   )
-  expect(control.filter((t) => t === 'Card for Here')).toHaveLength(2)
+  expect(control.filter((t) => t === 'Card for here')).toHaveLength(2)
 })
 
 test('no intent metadata says Apple, which App Store processing refuses', async () => {

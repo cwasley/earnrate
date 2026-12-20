@@ -8,7 +8,7 @@ import AppIntents
 // processing refuses a build whose intent metadata says "Apple"
 // (tests/ios-intents.test.ts).
 nonisolated struct CardForHereIntent: AppIntent {
-    static let title: LocalizedStringResource = "Card for Here"
+    static let title: LocalizedStringResource = "Card for here"
     static let description = IntentDescription("Opens earnrate at Card for here, which finds the store you're in and the card to use there.")
     static let supportedModes: IntentModes = .foreground
 

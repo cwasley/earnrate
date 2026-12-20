@@ -898,7 +898,7 @@ const OUTSIDE_TEXT: OutsideText = {
   },
   control: {
     title: 'Control Center',
-    name: 'Card for Here',
+    name: 'Card for here',
     how: 'In Control Center, tap +, then Add a Control, and search for earnrate.',
   },
   siri: {
