@@ -123,6 +123,10 @@ line("spoken", [
     StackCard.spoken(face, place: gas, privately: true),
     StackCard.spoken(face, place: nil, privately: false),
 ])
+line("rates", [
+    "1x Chase Ultimate Rewards", "4x Membership Rewards", "1.5x Capital One Miles",
+    "5% cash back", "1% · Gap only", "Nets about $12.50 after the IRS fee",
+].map(WatchWords.stackRate))
 
 let before = written.n
 let refreshed = try saved("nine")
@@ -251,11 +255,12 @@ test.skipIf(!swiftc)(
         `once|kind:grocery.supermarket=MKPOICategoryFoodMarket,kind:gas=MKPOICategoryGasStation,kind:drugstore=MKPOICategoryPharmacy`,
         [
           'spoken',
-          'Whole Foods Market, Amex Blue Cash Preferred, 6% cash back, 3 conditions',
+          'Whole Foods Market, Amex Blue Cash Preferred, 6% cash back',
           'Here',
           'Gas station',
           'earnrate, Check on iPhone',
         ].join('|'),
+        'rates|1x points|4x points|1.5x miles|5%|1% · Gap only|Nets about $12.50 after the IRS fee',
         // Asked again after every face write, changed or not.
         'written|3',
         // Woken when Here's time is up, the Lock Screen's store goes or the

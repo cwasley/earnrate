@@ -431,6 +431,16 @@ nonisolated enum WatchStack {
 
 // Words the Watch app and its face share.
 nonisolated enum WatchWords {
+    static func stackRate(_ rate: String) -> String {
+        let parts = rate.split(separator: " ", maxSplits: 1)
+        guard parts.count == 2 else { return rate }
+        let figure = parts[0]
+        if figure.hasSuffix("%"), parts[1] == "cash back" { return String(figure) }
+        guard figure.hasSuffix("x"), Double(figure.dropLast()) != nil else { return rate }
+        let unit = parts[1].lowercased().hasSuffix("miles") ? "miles" : "points"
+        return "\(figure) \(unit)"
+    }
+
     // How many conditions come with a pick, where only the count shows: the
     // row's own screen lists them.
     static func conditions(_ count: Int) -> String? {
