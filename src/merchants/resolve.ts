@@ -56,9 +56,10 @@ function lookup(index: Map<string, Merchant>, query: string): Found | null {
   // in a space, so these are the only keys it can start with.
   for (let end = query.lastIndexOf(' '); end > 0;) {
     const key = query.slice(0, end)
-    const merchant = WHOLE_ONLY.has(key)
+    const normalized = withoutFinalPeriods(key)
+    const merchant = WHOLE_ONLY.has(normalized)
       ? undefined
-      : index.get(withoutFinalPeriods(key))
+      : index.get(normalized)
     if (merchant) return { key, merchant }
     end = query.lastIndexOf(' ', end - 1)
   }

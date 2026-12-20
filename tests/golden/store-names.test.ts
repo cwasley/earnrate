@@ -350,6 +350,7 @@ describe('cruise merchants', () => {
 
   test.each([
     'Viking Pizza',
+    'Viking. Pizza',
     'Viking Gas',
     'Viking Supermarket',
     'Viking Range',
@@ -359,6 +360,7 @@ describe('cruise merchants', () => {
     'Carnival Foods',
     'CARNIVAL MARKET',
     'Royal Caribbean Bakery',
+    'Royal Caribbean. Bakery',
   ])('%s is a store, not the cruise line its name starts with', (input) => {
     expect(resolvePlace(catalog, input, null).category).not.toBe(
       'travel.cruise',
