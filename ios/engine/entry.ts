@@ -9447,7 +9447,7 @@ function appleCategory(c: Catalog, kind: string | null): string | null {
 }
 
 const applePlaceKind = (kind: string | null, mapped: string | null) =>
-  mapped ?? (kind === APPLE_MARINA ? 'marina' : kind)
+  mapped ?? (kind === APPLE_MARINA ? 'marina' : null)
 
 // A place by its name first, with the query its answer opens with. A store's
 // place of another kind is that store ("Costco Pharmacy" is Costco: how its

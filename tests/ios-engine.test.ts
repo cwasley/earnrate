@@ -3700,7 +3700,11 @@ describe('Card for here', () => {
           meters: 20,
         },
         { name: 'Viking', category: 'MKPOICategoryFoodMarket', meters: 30 },
-        { name: 'Royal Caribbean', category: 'MKPOICategoryStore', meters: 40 },
+        {
+          name: 'Royal Caribbean Cruise Terminal',
+          category: 'MKPOICategoryStore',
+          meters: 40,
+        },
         { name: 'Carnival', category: 'MKPOICategoryMarina', meters: 50 },
       ],
       today,
@@ -3720,13 +3724,6 @@ describe('Card for here', () => {
       today,
     })
     expect(opened.kinds?.lead).toBeDefined()
-    const storefront = answer({
-      query: 'Royal Caribbean',
-      appleKind: 'MKPOICategoryStore',
-      whole: true,
-      today,
-    })
-    expect(storefront.kinds).not.toBeNull()
     expect(
       nudgeStores({
         places: [
@@ -3735,6 +3732,24 @@ describe('Card for here', () => {
       }).everyday,
     ).toMatchObject([{ query: 'Viking', kind: 'grocery.supermarket' }])
   })
+
+  test.each([
+    'MKPOICategoryStore',
+    'MKPOICategoryLandmark',
+    'MKPOICategoryAirport',
+  ])(
+    'an unmapped Maps kind (%s) leaves a cruise name recognizable',
+    (appleKind) => {
+      const opened = answer({
+        query: 'Royal Caribbean Cruise Terminal',
+        appleKind,
+        whole: true,
+        today,
+      })
+      expect(opened.title).toBe('Royal Caribbean')
+      expect(opened.kinds).toBeNull()
+    },
+  )
 
   test('places come nearest first: by name, by Apple kind, or asking', () => {
     const rows = nearby({ places, today }).rows
