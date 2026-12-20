@@ -547,6 +547,8 @@ enum ShoppingPanel: Equatable {
 }
 
 struct ShoppingSection: View {
+    static let anchor = "shopping"
+
     @Environment(AppModel.self) private var model
     let text: NudgeText
     var inSettings = false
@@ -597,6 +599,7 @@ struct ShoppingControls: View {
                 }
             }
             .accessibilityElement(children: .combine)
+            .id(ShoppingSection.anchor)
             .task(id: until) {
                 try? await Task.sleep(for: .seconds(max(0, until.timeIntervalSinceNow)))
                 if !Task.isCancelled { ShoppingSession.shared.reconcile() }
@@ -646,6 +649,7 @@ struct ShoppingControls: View {
                     .frame(maxWidth: .infinity)
             }
             .buttonStyle(AccentButtonStyle())
+            .id(ShoppingSection.anchor)
             .disabled(asking)
         }
     }

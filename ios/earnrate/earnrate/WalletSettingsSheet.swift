@@ -8,6 +8,7 @@ struct WalletSettingsSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.dynamicTypeSize) private var size
     @State private var settings: WalletSettings?
     @State private var failure: String?
     @State private var attempt = 0
@@ -174,6 +175,8 @@ struct WalletSettingsSheet: View {
                 try? await Task.sleep(for: .seconds(1))
                 if detail == "icloud" {
                     proxy.scrollTo(Self.icloudAnchor, anchor: .center)
+                } else if size.isAccessibilitySize, ["store-alerts-on", "store-alerts-active"].contains(detail) {
+                    proxy.scrollTo(ShoppingSection.anchor, anchor: .top)
                 } else {
                     proxy.scrollTo(StoreNudgesSection.anchor, anchor: .top)
                 }
