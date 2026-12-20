@@ -104,16 +104,7 @@ export function lockPickFor(input: {
   const held = wallet.cards.find((h) => h.id === decision.cardId)
   if (!winner || !card || !held || winner.cardId !== candidate.cardId)
     return withheld('disagrees')
-  // A store card's note can describe exclusions from its own store discount.
-  if (
-    pickBlocked({
-      catalog,
-      rec,
-      winner,
-      counter: true,
-      allowRuleNote: !card.only_at,
-    })
-  )
+  if (pickBlocked({ catalog, rec, winner, counter: true }))
     return withheld('condition')
   if (
     winner.brandOnly ||

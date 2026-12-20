@@ -97,16 +97,6 @@ test('a row is the lock pick for its store, made from the same wallet', () => {
   }
 })
 
-test('a long rule note keeps its rate on the live activity', () => {
-  const t = table(GOLD, ['Olive Garden'])
-  expect(shown(t, 'olive-garden')).toEqual([
-    'Olive Garden',
-    'Amex Gold',
-    '4x Amex Membership Rewards',
-    'Up to $50,000 of spending a calendar year.',
-  ])
-})
-
 test('a credit row carries its period, and a credit already said has none', () => {
   const t = table(RESERVE, ['Lyft', 'Uber'])
   expect(t.places.map((p) => p.merchantId)).toEqual(['lyft', 'uber'])
