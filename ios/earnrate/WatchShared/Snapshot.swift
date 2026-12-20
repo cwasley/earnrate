@@ -437,8 +437,10 @@ nonisolated enum WatchWords {
         let figure = parts[0]
         if figure.hasSuffix("%"), parts[1] == "cash back" { return String(figure) }
         guard figure.hasSuffix("x"), Double(figure.dropLast()) != nil else { return rate }
-        let unit = parts[1].lowercased().hasSuffix("miles") ? "miles" : "points"
-        return "\(figure) \(unit)"
+        let currency = parts[1].lowercased()
+        if currency.hasSuffix("miles") { return "\(figure) miles" }
+        if currency.hasSuffix(" points") || currency == "chase ultimate rewards" { return "\(figure) points" }
+        return String(figure)
     }
 
     // How many conditions come with a pick, where only the count shows: the
