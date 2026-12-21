@@ -3,6 +3,7 @@ import { loadCatalog } from '../../src/data/load.ts'
 import { recommend, rowWording } from '../../src/engine/recommend.ts'
 import { resolvePlace } from '../../src/merchants/resolve.ts'
 import type { Catalog } from '../../src/schema/catalog.ts'
+import type { PaymentMethod } from '../../src/schema/card.ts'
 import { WalletSchema } from '../../src/schema/wallet.ts'
 import { purchase, TODAY } from './fixtures.ts'
 
@@ -65,6 +66,56 @@ describe("rules that leave out what the issuer's terms exclude", () => {
       expect(
         rowWording(catalog, rec.merchant, row).conditions.join(' '),
       ).toContain('Not nightclubs or convenience stores')
+    },
+  )
+})
+
+describe("Nordstrom Rack's 5% needs the card itself, not Apple Pay or PayPal", () => {
+  const DOUBLE_CASH = 'citi-double-cash'
+  const rack = (cardId: string, payment: PaymentMethod | null) =>
+    recommend(
+      catalog,
+      WalletSchema.parse({ cards: [{ id: cardId }, { id: DOUBLE_CASH }] }),
+      purchase('Nordstrom Rack', { payment }),
+      resolvePlace(catalog, 'Nordstrom Rack', null),
+      { today: TODAY },
+    )
+
+  describe.each(['td-bank-nordstrom-visa', 'td-bank-nordstrom-credit-card'])(
+    '%s',
+    (cardId) => {
+      goldenTest.each(['card', 'google-pay', null] as const)(
+        'paid with %s: 5%%, and the pick',
+        (payment) => {
+          const rec = rack(cardId, payment)
+          expect(rec.decision?.cardId).toBe(cardId)
+          expect(rec.ranked.find((r) => r.cardId === cardId)).toMatchObject({
+            rate: 5,
+            matchedRule: 'nordstrom-rack',
+          })
+        },
+      )
+
+      goldenTest.each(['apple-pay', 'paypal'] as const)(
+        'paid with %s: no 5%%, and the other card is the pick',
+        (payment) => {
+          const rec = rack(cardId, payment)
+          expect(rec.decision?.cardId).toBe(DOUBLE_CASH)
+          expect(
+            rec.ranked.find((r) => r.cardId === cardId)?.matchedRule,
+          ).toBeNull()
+        },
+      )
+    },
+  )
+
+  goldenTest.each(['apple-pay', 'paypal'] as const)(
+    'the store card earns 0 paid with %s',
+    (payment) => {
+      const id = 'td-bank-nordstrom-credit-card'
+      expect(
+        rack(id, payment).ranked.find((r) => r.cardId === id),
+      ).toMatchObject({ rate: 0, effectiveReturnPct: 0 })
     },
   )
 })
