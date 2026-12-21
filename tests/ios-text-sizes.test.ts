@@ -188,3 +188,10 @@ test('the unknown store lead and question both wrap in the answer header', async
     /Text\(kinds\.prompt\)[^}]*\.fixedSize\(horizontal: false, vertical: true\)/,
   )
 })
+
+test('Who pays uses the native title between Share and Done from XXXL up', async () => {
+  const who = await swift('earnrate', 'WhoPaysView.swift')
+  expect(who).toContain(
+    '.featureTitle(text?.title ?? "", reservedWidth: size >= .xxxLarge ? .infinity : 208)',
+  )
+})
