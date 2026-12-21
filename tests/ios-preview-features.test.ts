@@ -199,10 +199,10 @@ describe('what the preview gate turns on', () => {
     )
   })
 
-  test('bypasses the daily throttle and ETag until the off list has been saved', () => {
+  test('ignores pre-switch checks and ETags until the off list has been saved', () => {
     const model = source('earnrate/AppModel.swift')
     expect(model).toMatch(
-      /if base == CardDataFetcher\.site,\s*defaults\.stringArray\(forKey: CardData\.featureOffKey\) != nil,\s*let last = defaults\.object\(forKey: dataCheckedKey\) as\? Date,\s*Date\.now\.timeIntervalSince\(last\) < 24 \* 60 \* 60 \{\s*return nil/,
+      /var attemptKey: String \{\s*defaults\.stringArray\(forKey: CardData\.featureOffKey\) == nil \? "cardDataFirstAttempt" : dataCheckedKey\s*\}\s*if base == CardDataFetcher\.site,\s*let last = defaults\.object\(forKey: attemptKey\) as\? Date,\s*Date\.now\.timeIntervalSince\(last\) < 24 \* 60 \* 60 \{\s*return nil/,
     )
     expect(model).toMatch(
       /let hasMetadata = defaults\.bool\(forKey: CardData\.newsSavedKey\) && defaults\.stringArray\(forKey: CardData\.featureOffKey\) != nil\s*let sent = hasMetadata \? defaults\.string\(forKey: CardData\.etagKey\) : nil\s*let latest = try await fetcher\.latest\(etag: sent\)/,

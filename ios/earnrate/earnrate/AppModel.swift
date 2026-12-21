@@ -1091,9 +1091,12 @@ struct BillRequest: Equatable {
         defer { finish() }
         let base = dataBase
         let defaults = UserDefaults.standard
+        // The first off list can arrive between the version request and a failed catalog download.
+        var attemptKey: String {
+            defaults.stringArray(forKey: CardData.featureOffKey) == nil ? "cardDataFirstAttempt" : dataCheckedKey
+        }
         if base == CardDataFetcher.site,
-           defaults.stringArray(forKey: CardData.featureOffKey) != nil,
-           let last = defaults.object(forKey: dataCheckedKey) as? Date,
+           let last = defaults.object(forKey: attemptKey) as? Date,
            Date.now.timeIntervalSince(last) < 24 * 60 * 60 {
             return nil
         }
@@ -1164,6 +1167,8 @@ struct BillRequest: Equatable {
                 throw error
             }
         } catch {
+            guard !Task.isCancelled, !(error is CancellationError), (error as? URLError)?.code != .cancelled else { return nil }
+            defaults.set(Date.now, forKey: attemptKey)
             #if DEBUG
             print("card data: \(error.localizedDescription)")
             #endif

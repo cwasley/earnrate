@@ -234,6 +234,18 @@ describe('planning announcements', () => {
     )
   })
 
+  test('throttles failed catalog requests but leaves canceled attempts retryable', async () => {
+    const download = body(
+      await swift('AppModel.swift'),
+      'private static func downloadNewer(',
+    )
+    const failure = download.slice(download.lastIndexOf('} catch {'))
+    expect(failure).toMatch(
+      /guard !Task\.isCancelled, !\(error is CancellationError\), \(error as\? URLError\)\?\.code != \.cancelled else \{ return nil \}\s*defaults\.set\(Date\.now, forKey: attemptKey\)/,
+    )
+    expect(failure).not.toContain('CardData.etagKey')
+  })
+
   test('a committed catalog refreshes the app views even if the task expires', async () => {
     const model = await swift('AppModel.swift')
     const check = body(model, 'func checkForData() async')
