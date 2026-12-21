@@ -454,6 +454,7 @@ struct AnswerHero: View {
 
             let conditions = [pick.site].compactMap { $0 }
                 + (pick.compact?.conditions ?? [])
+                + pick.siteLines
                 + [pick.ends, pick.compact?.bonusLead ?? pick.because].compactMap { $0 }
             if !conditions.isEmpty || !warnings.isEmpty {
                 VStack(alignment: .leading, spacing: 4) {

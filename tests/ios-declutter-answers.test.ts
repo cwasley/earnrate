@@ -82,6 +82,14 @@ test('the hero shows site and conditions before deadlines and reasons', () => {
   )
 })
 
+test('travel site alternatives stay in the hero outside the disclosure', () => {
+  const hero = swift('Deck').split('struct AnswerHero: View')[1]
+  expect(hero).toMatch(
+    /pick\.compact\?\.conditions[\s\S]*?pick\.siteLines[\s\S]*?pick\.ends/,
+  )
+  expect(swift('AnswerScreen')).not.toContain('pick.siteLines')
+})
+
 test('the personal answer folds its rule, assumptions, confidence and evidence by default', () => {
   const disclosure = swift('AnswerScreen')
     .split('struct AnswerExplanation: View')[1]

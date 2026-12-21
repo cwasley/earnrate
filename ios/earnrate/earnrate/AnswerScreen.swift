@@ -811,7 +811,7 @@ private struct AnswerExplanation: View {
     var body: some View {
         let explanation = pick.compact?.explanation
         DisclosureGroup(isExpanded: $open) {
-            let lines = (explanation?.rule ?? [pick.reason]) + pick.siteLines
+            let lines = (explanation?.rule ?? [pick.reason])
                 + assumptions + [explanation?.bonus, explanation?.confidence].compactMap { $0 }
             VStack(alignment: .leading, spacing: 6) {
                 ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
