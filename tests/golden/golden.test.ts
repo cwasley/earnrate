@@ -3758,15 +3758,17 @@ describe('#41 online stores', () => {
     }
   })
 
-  goldenTest(
-    'Target omits the online rate for an explicit in-store purchase',
-    () => {
+  goldenTest.each(['Target', 'Walmart'])(
+    '%s uses the same exclusion wording without an online rate in store',
+    (store) => {
       const rec = recommend(
         catalog,
         onlineSpend(0),
-        purchase('Target', { channel: 'in_store' }),
+        purchase(store, { channel: 'in_store' }),
       )
-      expect(rec.ranked[0]?.reasoning[0]).not.toContain('target.com')
+      expect(rec.ranked[0]?.reasoning[0]).toBe(
+        `1% cash back. 3% at supermarkets doesn't count ${store}.`,
+      )
     },
   )
 

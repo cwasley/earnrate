@@ -912,12 +912,12 @@ export function placeAssumption(
 // and the store's page: "since Chewy sells online".
 export const sellsOnline = (name: string) => `since ${name} sells online`
 
-export const onlineAlternativeText = (
+export const excludedRateText = (
   excludedRate: string,
   merchant: string,
-  online: { rate: string; domain: string },
+  online: { rate: string; domain: string } | null,
 ) =>
-  `${excludedRate} doesn't count ${merchant}; ${online.domain} earns ${online.rate}.`
+  `${excludedRate} doesn't count ${merchant}${online === null ? '' : `; ${online.domain} earns ${online.rate}`}.`
 
 // "Assumes Vons counts as a supermarket; for Amex Gold, American Express
 // names it as one." `namedBy` is the issuers whose own lists name the store
