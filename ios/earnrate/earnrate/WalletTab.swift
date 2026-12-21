@@ -802,7 +802,12 @@ private struct NudgeOffer: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
-            FeatureBadge(feature: .storeAlerts)
+            Image(systemName: "bell.badge.fill")
+                .font(.title3)
+                .foregroundStyle(Color.onAccent)
+                .frame(width: 40, height: 40)
+                .background(Color("AccentColor"), in: RoundedRectangle(cornerRadius: 10))
+                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
                 Text(text.offer.title)
                     .font(.subheadline.weight(.semibold))

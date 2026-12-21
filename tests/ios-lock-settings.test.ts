@@ -59,6 +59,13 @@ test('shopping privacy follows the store selection mode below the Lock Screen fo
   )
 })
 
+test('the wallet Store alerts offer keeps its filled square', async () => {
+  const offer = declaration(await swift('WalletTab.swift'), 'struct NudgeOffer')
+  expect(offer).toContain('Image(systemName: "bell.badge.fill")')
+  expect(offer).toContain('.frame(width: 40, height: 40)')
+  expect(offer).toContain('.background(Color("AccentColor"), in: RoundedRectangle(')
+})
+
 test('the Store alerts sheet explains shopping and turns on banners', async () => {
   const explainer = declaration(
     await swift('NudgeViews.swift'),

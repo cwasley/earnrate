@@ -62,7 +62,6 @@ test('named features share the approved badge and symbols', async () => {
       '.rentalCarCoverage',
       '.bills',
       'FeatureBadge(feature: .whatChanged)',
-      'FeatureBadge(feature: .storeAlerts)',
     ],
     EasyModeView: ['FeatureActionStyle(feature: .mySpending)'],
     EasySheetView: ['FeatureBadge(feature: .easyMode)'],
