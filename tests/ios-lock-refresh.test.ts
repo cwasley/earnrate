@@ -61,6 +61,18 @@ describe('the trip table is made at the start and dropped on every change', () =
     )
   })
 
+  test('trip transitions reset the last look and drop nearby places even with unchanged empty targets', async () => {
+    const nudges = await swift('earnrate/StoreNudges.swift')
+    const changed = body(nudges, 'private func tripChanged(')
+    expect(changed).toMatch(
+      /state\.looked = nil\s*state\.lookedAt = nil\s*looked = nil\s*save\(\)\s*if ShoppingSession\.shared\.running/,
+    )
+    expect(changed).toMatch(/else if on \{\s*dropShoppingPlaces\(\)/)
+    expect(body(nudges, 'private func dropShoppingPlaces(')).toMatch(
+      /if targets\?\.empty == true \{\s*dropNearby\(\)\s*return\s*\}\s*let removed/,
+    )
+  })
+
   test('the table reuses a matching preparation only after reading a settled wallet', async () => {
     const nudges = await swift('earnrate/StoreNudges.swift')
     const prepare = body(nudges, 'func prepareTable(')

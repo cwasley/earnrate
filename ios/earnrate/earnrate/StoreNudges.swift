@@ -465,11 +465,11 @@ nonisolated struct NudgeWatchRows: Decodable {
         gather = ArrivalGather(epoch: epoch)
         departures.clear()
         hereChanged(here.clear())
+        state.looked = nil
+        state.lookedAt = nil
+        looked = nil
+        save()
         if ShoppingSession.shared.running {
-            state.looked = nil
-            state.lookedAt = nil
-            looked = nil
-            save()
             let begun = epoch
             Task {
                 await AppModel.shared.workOutNudgesNow()
@@ -658,6 +658,10 @@ nonisolated struct NudgeWatchRows: Decodable {
     }
 
     private func dropShoppingPlaces() {
+        if targets?.empty == true {
+            dropNearby()
+            return
+        }
         let removed = Set(places.filter { $0.shoppingOnly == true }.map(\.id))
         guard !removed.isEmpty else { return }
         places.removeAll { removed.contains($0.id) }
