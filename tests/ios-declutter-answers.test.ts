@@ -97,6 +97,12 @@ test('multiline purchase hints use a rounded rectangle at accessibility sizes', 
   expect(hints).toContain('.buttonBorderShape(.roundedRectangle)')
 })
 
+test('the ranking header uses the title for the current scope', () => {
+  expect(swift('AnswerScreen')).toMatch(
+    /if let title = answer\.rankingTitle \{\s*SectionTitle\(title\)/,
+  )
+})
+
 test('the personal answer folds its rule, assumptions, confidence and evidence by default', () => {
   const disclosure = swift('AnswerScreen')
     .split('struct AnswerExplanation: View')[1]

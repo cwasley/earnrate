@@ -600,7 +600,7 @@ private struct AnswerList: View {
                 }
             } header: {
                 if let title = answer.rankingTitle {
-                    SectionTitle(answer.scope == .yours && answer.pick != nil ? "Other cards" : title)
+                    SectionTitle(title)
                 }
             }
             .surfaceRows()
