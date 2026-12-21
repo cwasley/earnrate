@@ -614,6 +614,8 @@ struct ShoppingSection: View {
 struct ShoppingControls: View {
     @Environment(AppModel.self) private var model
     @Environment(\.openURL) private var openURL
+    @Environment(\.dynamicTypeSize) private var size
+    @AppStorage(ShoppingLength.key) private var length: ShoppingLength = .hour
     let text: NudgeText
     let panel: ShoppingPanel
     let inSettings: Bool
@@ -677,19 +679,46 @@ struct ShoppingControls: View {
                 Text(ShoppingCopy.notStarted)
                     .foregroundStyle(Color.caution)
             }
-            Button {
-                asking = true
-                Task {
-                    let result = await nudges.startTrip()
-                    needsAlways = result == .needsAlways
-                    failed = result == .failed
-                    asking = false
+            let layout = size.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+                : AnyLayout(HStackLayout(spacing: 10))
+            layout {
+                Button {
+                    let selected = length
+                    asking = true
+                    Task {
+                        let result = await nudges.startTrip(length: selected)
+                        needsAlways = result == .needsAlways
+                        failed = result == .failed
+                        asking = false
+                    }
+                } label: {
+                    Text(failed ? ShoppingCopy.tryAgain : ShoppingCopy.start)
+                        .frame(maxWidth: .infinity, minHeight: 26)
                 }
-            } label: {
-                Text(failed ? ShoppingCopy.tryAgain : ShoppingCopy.start)
-                    .frame(maxWidth: .infinity)
+                .buttonStyle(AccentButtonStyle())
+                Menu {
+                    Picker("Shopping length", selection: $length) {
+                        ForEach(ShoppingLength.allCases, id: \.self) { option in
+                            Text(option.title).tag(option)
+                        }
+                    }
+                    .pickerStyle(.inline)
+                } label: {
+                    HStack(spacing: 5) {
+                        Text(length.title)
+                        Image(systemName: "chevron.down")
+                            .font(.caption.weight(.semibold))
+                    }
+                    .frame(minHeight: 26)
+                    .fixedSize(horizontal: !size.isAccessibilitySize, vertical: true)
+                }
+                .menuIndicator(.hidden)
+                .buttonStyle(PlateButtonStyle())
+                .overlay(Capsule().strokeBorder(Color.accentColor.opacity(0.25)).allowsHitTesting(false))
+                .accessibilityLabel("Shopping length")
+                .accessibilityValue(length.title)
             }
-            .buttonStyle(AccentButtonStyle())
             .id(ShoppingSection.anchor)
             .disabled(asking)
         }

@@ -95,9 +95,9 @@ final class SystemShoppingActivities: ShoppingActivities {
     struct Trip: Equatable {
         let id: String
         let started: Date
+        let deadline: Date
 
-        var attributes: ShoppingAttributes { ShoppingAttributes(started: started) }
-        var deadline: Date { attributes.deadline }
+        var attributes: ShoppingAttributes { ShoppingAttributes(started: started, deadline: deadline) }
     }
 
     struct Stop: Equatable {
@@ -193,7 +193,7 @@ final class SystemShoppingActivities: ShoppingActivities {
         activities.watch { [weak self] in self?.reconcile() }
     }
 
-    func start(foreground: Bool) -> Start {
+    func start(foreground: Bool, length: ShoppingLength = .hour) -> Start {
         reconcile()
         if trip != nil { return .running }
         guard foreground else { return .background }
@@ -201,10 +201,11 @@ final class SystemShoppingActivities: ShoppingActivities {
             failed = true
             return .activitiesOff
         }
-        let attributes = ShoppingAttributes(started: now())
+        let started = now()
+        let attributes = ShoppingAttributes(started: started, deadline: started.addingTimeInterval(length.seconds))
         do {
             let id = try activities.request(attributes, stale: attributes.deadline)
-            trip = Trip(id: id, started: attributes.started)
+            trip = Trip(id: id, started: started, deadline: attributes.deadline)
             stop = nil
             latest = nil
             failed = false
@@ -446,14 +447,34 @@ struct NudgePreference {
     }
 }
 
+enum ShoppingLength: Int, CaseIterable {
+    case halfHour = 30
+    case hour = 60
+    case twoHours = 120
+    case fourHours = 240
+
+    static let key = "shoppingLengthMinutes"
+
+    var seconds: TimeInterval { TimeInterval(rawValue * 60) }
+
+    var title: String {
+        switch self {
+        case .halfHour: "30 minutes"
+        case .hour: "1 hour"
+        case .twoHours: "2 hours"
+        case .fourHours: "4 hours"
+        }
+    }
+}
+
 enum ShoppingCopy {
     static let title = "Shopping"
     static let alerts = "Store alerts"
     static let watchStores = "Watch stores"
-    static let how = "Shopping? Start shopping shows the card on your Lock Screen for an hour."
+    static let how = "Start shopping shows your card on the Lock Screen."
     static let detail = "Shows the card for every store on your Lock Screen. Anyone who sees it may see the card."
     static let lockVisible = "Anyone who sees your Lock Screen may see the card."
-    static let start = "Start shopping for 1 hour"
+    static let start = "Start shopping"
     static let end = "End shopping"
     static let waiting = ShoppingWords.waiting
     static let notStarted = "Shopping didn’t start."

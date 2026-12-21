@@ -398,7 +398,7 @@ nonisolated struct NudgeWatchRows: Decodable {
     }
 
     // A tap in the app, never an arrival, starts a trip.
-    func startTrip() async -> TripStart {
+    func startTrip(length: ShoppingLength) async -> TripStart {
         guard PreviewFeatures.on(.lockScreen) else { return .failed }
         access = Self.access(CLLocationManager())
         let firstAsk = access == .unasked
@@ -412,7 +412,7 @@ nonisolated struct NudgeWatchRows: Decodable {
         if let blocker = Self.blocker(access: access, hasCards: AppModel.shared.hasCards, mode: mode, watchable: watchable) {
             return blocker
         }
-        switch ShoppingSession.shared.start(foreground: UIApplication.shared.applicationState == .active) {
+        switch ShoppingSession.shared.start(foreground: UIApplication.shared.applicationState == .active, length: length) {
         case .started, .running:
             activitiesOff = false
             return .started

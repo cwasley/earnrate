@@ -336,6 +336,7 @@ test('an exact store found during shopping can show the usual card without a nud
     { targets },
   )
   expect(t.stores['whole-foods']?.keys.cardId).toBe('citi-double-cash')
+  expect(t.stores['whole-foods']?.line).toBe('2% cash back')
 })
 
 test('restaurant discovery is limited to shopping and prepares the everyday card', () => {

@@ -79,6 +79,7 @@ enum ShoppingChecks {
 
     static func run() async {
         await lifetime()
+        await lengths()
         await stops()
         await tables()
         await invalidation()
@@ -379,6 +380,7 @@ enum ShoppingChecks {
         guard let late = session.arriving(at: ["b"], on: clock.now) else { return check(false, "b didn't count") }
         await show(session, late, row: pick())
         check(fake.sent.last?.stale == deadline, "a stop outlived the trip")
+        check(session.trip?.deadline == deadline && fake.requests.count == 1, "showing a stop renewed the trip")
 
         clock.now = deadline
         check(!session.reconcile() && !session.running, "the trip outlived its hour")
@@ -400,6 +402,28 @@ enum ShoppingChecks {
         lateClock.now = midnight.addingTimeInterval(180)
         let crossed = lateTrip.arriving([("before", midnight.addingTimeInterval(-120)), ("after", midnight.addingTimeInterval(120))])
         check(crossed?.places == ["after"] && crossed?.expires == midnight.addingTimeInterval(720), "an entry expired at midnight hid one after it")
+    }
+
+    private static func lengths() async {
+        let started = morning()
+        let clock = Clock(started)
+        let fake = FakeActivities()
+        let session = ShoppingSession(activities: fake, now: { clock.now })
+        for (length, minutes) in zip(ShoppingLength.allCases, [30, 60, 120, 240]) {
+            clock.now = started
+            let deadline = started.addingTimeInterval(TimeInterval(minutes * 60))
+            check(session.start(foreground: true, length: length) == .started, "selected length didn't start")
+            check(session.trip?.deadline == deadline && fake.requests.last?.1 == deadline, "selected deadline changed")
+            clock.advance(TimeInterval(minutes * 60 - 60))
+            let arrival = session.arriving(at: ["store"], on: clock.now)
+            check(arrival?.expires == deadline, "a late stop didn't respect the selected deadline")
+            clock.now = deadline
+            check(!session.reconcile(), "the selected deadline didn't end shopping")
+            await session.settled()
+        }
+        let old = try! JSONEncoder().encode(["started": started])
+        let decoded = try! JSONDecoder().decode(ShoppingAttributes.self, from: old)
+        check(decoded.deadline == started.addingTimeInterval(3600), "a legacy activity lost its one-hour deadline")
     }
 
     private static func dismissal() async {
@@ -658,6 +682,7 @@ enum ShoppingChecks {
         after.launch()
         await after.settled()
         check(fake.ended == ["trip-1"] && !after.running, "a trip from before the relaunch survived")
+        check(fake.requests.count == 1, "launch started a replacement")
         check(after.arriving(at: ["a"], on: clock.now) == nil, "a relaunch took an arrival without a new start")
     }
 }
