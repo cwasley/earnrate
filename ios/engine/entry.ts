@@ -929,8 +929,8 @@ export type AbroadText = {
 }
 
 const ABROAD_TEXT: AbroadText = {
-  named: 'In {country} · ranked after foreign fees',
-  plain: 'Ranked after foreign fees',
+  named: 'Picks for {country}',
+  plain: 'Picks for abroad',
   until: { today: 'Until {time}', tomorrow: 'Until {time} tomorrow' },
   back: "I'm in the U.S.",
   open: 'Opens the trip page',
@@ -10234,7 +10234,7 @@ export function cardIndex(request: {
   const { shortName, issuerName } = names()
   const query = request.query?.trim() ?? ''
   const screen = {
-    title: 'Cards',
+    title: 'All cards',
     searchPrompt: CARDS_INDEX.filterLabel,
     lead: `${cardsIndexLead(c.cards.length)}.`,
     art: CARDS_INDEX.art,
@@ -11316,8 +11316,8 @@ function storeNudges(): StoreNudges {
     .filter(([, id]) => everydayKind(id))
     .map(([k]) => k)
   return {
-    title: 'Store nudges',
-    toggle: "Nudge me when my usual card isn't the best",
+    title: 'Store alerts',
+    toggle: 'Store alerts',
     footer:
       'Your iPhone watches the stores you pick, with no searches in the background. Your location goes to Apple Maps only when you look up stores near you.',
     autoFooter:
@@ -11340,17 +11340,17 @@ function storeNudges(): StoreNudges {
       visit: NUDGE_VISIT_NEAR,
     },
     offer: {
-      title: 'Get a nudge at the register',
+      title: 'Store alerts',
       text: 'A heads-up as you walk into a store where another card earns more.',
       button: 'See how it works',
       close: 'Close',
     },
-    needsCards: 'Add your cards first. Nudges pick from your cards.',
-    none: "No stores yet. Add some near you, or tap Nudge me when I'm here on a store in Card for here.",
+    needsCards: 'Add your cards to use store alerts.',
+    none: 'No stores yet. Add stores near you or tap Alert me here on a store answer.',
     add: 'Add stores near me',
-    watch: "Nudge me when I'm here",
-    watching: 'Nudges on here',
-    stop: 'Stop nudges here',
+    watch: 'Alert me here',
+    watching: 'Alerts on here',
+    stop: 'Stop alerts here',
     remove: 'Remove',
     muted: 'Muted',
     unmute: 'Unmute',
@@ -11362,7 +11362,7 @@ function storeNudges(): StoreNudges {
       location: 'Not watching: location for earnrate is off.',
       whileUsing:
         'Not watching: location for earnrate is set to While Using, not Always.',
-      unasked: 'Not watching yet: nudges need location set to Always.',
+      unasked: 'Store alerts need location set to Always.',
       ask: 'Turn on location',
       notifications: 'Notifications for earnrate are off in the Settings app.',
       notificationsOff: 'Not watching: notifications for earnrate are off.',
@@ -11370,10 +11370,10 @@ function storeNudges(): StoreNudges {
       open: 'Open Settings',
     },
     explainer: {
-      title: 'Store nudges',
+      title: 'Store alerts',
       lead: 'Which card to use, as you walk into a store where another card earns more.',
       quiet: `Only when another card earns ${String(NUDGE_GAIN)}% more, a credit is left or a card has primary rental car coverage. At most ${String(NUDGES_A_DAY)} times a day.`,
-      quietMore: `The same nudge comes at most twice at a store, and each credit once until it renews.`,
+      quietMore: `The same alert comes at most twice at a store, and each credit once until it renews.`,
       privacy:
         'Apple Maps finds the stores near you. earnrate never gets your location.',
       pickedPrivacy:

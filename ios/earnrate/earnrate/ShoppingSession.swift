@@ -532,8 +532,6 @@ enum ShoppingLength: Int, CaseIterable {
 
 enum ShoppingCopy {
     static let title = "Shopping"
-    static let alerts = "Store alerts"
-    static let watchStores = "Watch stores"
     static let how = "Start shopping shows your card on the Lock Screen."
     static let detail = "Shows the card for every store on your Lock Screen. Anyone who sees it may see the card."
     static let lockVisible = "Anyone who sees your Lock Screen may see the card."

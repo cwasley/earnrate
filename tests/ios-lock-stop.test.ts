@@ -51,7 +51,7 @@ test('an unshown shopping batch reaches the banner decision together', async () 
   )
 })
 
-describe('Nudge me from Card for here keeps the exact name', () => {
+describe('Alert me here from Card for here keeps the exact name', () => {
   const rows = (name: string) =>
     nearby({
       places: [{ name, category: 'MKPOICategoryFoodMarket', meters: 40 }],
