@@ -22,6 +22,7 @@ enum ShoppingWords {
 // show nothing of the pick, to VoiceOver either.
 enum ShoppingFace: Equatable {
     case waiting(until: Date)
+    case timeOnly(until: Date)
     case pick(ShoppingAttributes.Pick)
     case stores(ShoppingAttributes.Pick, ShoppingAttributes.Pick, more: Int?)
     case over
@@ -29,14 +30,17 @@ enum ShoppingFace: Equatable {
     case hidden
 
     init(_ state: ShoppingAttributes.ContentState, deadline: Date, stale: Bool, redacted: Bool, now: Date = .now) {
+        guard now < deadline else {
+            self = .over
+            return
+        }
         switch state {
         case .ended: self = .over
-        // Waiting goes stale only at the trip's hour.
         case .waiting: self = stale ? .over : .waiting(until: deadline)
+        case .timeOnly: self = stale ? .over : .timeOnly(until: deadline)
         case .arrived(let pick, _, let second, let more):
             if stale {
-                // A stop shown near the end can go stale at the trip's hour.
-                self = now >= deadline ? .over : .expired
+                self = .expired
             } else if redacted {
                 self = .hidden
             } else if let second {
@@ -82,7 +86,9 @@ struct ShoppingLockView: View {
         Group {
             switch face {
             case .waiting(let deadline):
-                status(glyph: "bag.fill", title: ShoppingWords.waiting, detail: ShoppingWords.until(deadline))
+                status(glyph: "bag.fill", title: ShoppingWords.until(deadline), detail: ShoppingWords.waiting)
+            case .timeOnly(let deadline):
+                status(glyph: "bag.fill", title: ShoppingWords.until(deadline), detail: nil)
             case .pick(let pick):
                 HeightBudget(height: height) {
                     ViewThatFits(in: .vertical) {
@@ -301,6 +307,7 @@ struct ShoppingGlyph: View {
     var label: String {
         switch face {
         case .waiting: ShoppingWords.waiting
+        case .timeOnly(let deadline): ShoppingWords.until(deadline)
         case .over: ShoppingWords.over
         case .pick, .stores, .expired, .hidden: ShoppingWords.cardForHere
         }
@@ -344,6 +351,7 @@ struct ShoppingSmallView: View {
     private var title: String {
         switch face {
         case .waiting: ShoppingWords.watching
+        case .timeOnly(let deadline): ShoppingWords.until(deadline)
         case .over: ShoppingWords.over
         case .pick, .stores, .expired, .hidden: ShoppingWords.cardForHere
         }
@@ -352,7 +360,7 @@ struct ShoppingSmallView: View {
     private var detail: String? {
         switch face {
         case .waiting(let deadline): "Until \(deadline.formatted(date: .omitted, time: .shortened))"
-        case .over: nil
+        case .over, .timeOnly: nil
         case .pick, .stores, .expired, .hidden: ShoppingWords.onPhone
         }
     }

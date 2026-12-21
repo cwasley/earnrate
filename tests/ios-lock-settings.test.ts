@@ -73,7 +73,7 @@ test('the Watch stores sheet explains shopping and turns on banners', async () =
 test('the Start shopping tap requests location directly', async () => {
   const nudges = declaration(
     await swift('StoreNudges.swift'),
-    'func startTrip()',
+    'func startTrip(',
   )
   expect(nudges).toMatch(
     /if firstAsk \|\| access == \.whileUsing \{ await askLocation\(\) \}/,
@@ -85,9 +85,20 @@ test('the Start shopping tap requests location directly', async () => {
     await swift('NudgeViews.swift'),
     'struct ShoppingControls',
   )
-  expect(controls).toContain('await nudges.startTrip()')
+  expect(controls).toContain('await nudges.startTrip(length: selected)')
   expect(controls).toContain('ShoppingCopy.addCards')
   expect(controls).toContain('ShoppingCopy.activitiesOff')
+})
+
+test('shopping stacks at larger sizes and keeps separate button styles in the list row', async () => {
+  const controls = declaration(
+    await swift('NudgeViews.swift'),
+    'struct ShoppingControls',
+  )
+  expect(controls).toMatch(/size >= \.xLarge\s*\? AnyLayout\(VStackLayout/)
+  expect(controls).toMatch(
+    /ShoppingCopy\.start[\s\S]*\.buttonStyle\(AccentButtonStyle\(\)\)\s*Menu \{[\s\S]*\.buttonStyle\(PlateButtonStyle\(\)\)/,
+  )
 })
 
 test('reduced accuracy blocks starting and is checked again on return', async () => {
@@ -95,7 +106,7 @@ test('reduced accuracy blocks starting and is checked again on return', async ()
   expect(declaration(nudges, 'static func access(')).toContain(
     'manager.accuracyAuthorization == .reducedAccuracy',
   )
-  for (const method of ['func startTrip()', 'func refreshAccess()'])
+  for (const method of ['func startTrip(', 'func refreshAccess()'])
     expect(declaration(nudges, method)).toContain(
       'access = Self.access(CLLocationManager())',
     )

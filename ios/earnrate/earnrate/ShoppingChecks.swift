@@ -25,6 +25,7 @@ enum ShoppingChecks {
         var refuse = false
         var states: [String: ActivityState] = [:]
         var requests: [(ShoppingAttributes, Date)] = []
+        var requested: [String: ShoppingAttributes] = [:]
         var sent: [Sent] = []
         var ended: [String] = []
         // Runs as an update reaches the system: the system can dismiss the
@@ -35,12 +36,14 @@ enum ShoppingChecks {
         var ids: [String] { states.filter { $0.value == .active || $0.value == .stale }.keys.sorted() }
 
         func state(_ id: String) -> ActivityState? { states[id] }
+        func attributes(_ id: String) -> ShoppingAttributes? { requested[id] }
 
         func request(_ attributes: ShoppingAttributes, stale: Date) throws -> String {
             if refuse { throw CocoaError(.featureUnsupported) }
             count += 1
             let id = "trip-\(count)"
             states[id] = .active
+            requested[id] = attributes
             requests.append((attributes, stale))
             return id
         }
@@ -79,6 +82,7 @@ enum ShoppingChecks {
 
     static func run() async {
         await lifetime()
+        await lengths()
         await stops()
         await tables()
         await invalidation()
@@ -87,6 +91,8 @@ enum ShoppingChecks {
         await clock()
         await dismissal()
         await relaunch()
+        await restore()
+        await refuseRestore()
         preferences()
         blockers()
         await callbacks()
@@ -379,6 +385,7 @@ enum ShoppingChecks {
         guard let late = session.arriving(at: ["b"], on: clock.now) else { return check(false, "b didn't count") }
         await show(session, late, row: pick())
         check(fake.sent.last?.stale == deadline, "a stop outlived the trip")
+        check(session.trip?.deadline == deadline && fake.requests.count == 1, "showing a stop renewed the trip")
 
         clock.now = deadline
         check(!session.reconcile() && !session.running, "the trip outlived its hour")
@@ -400,6 +407,28 @@ enum ShoppingChecks {
         lateClock.now = midnight.addingTimeInterval(180)
         let crossed = lateTrip.arriving([("before", midnight.addingTimeInterval(-120)), ("after", midnight.addingTimeInterval(120))])
         check(crossed?.places == ["after"] && crossed?.expires == midnight.addingTimeInterval(720), "an entry expired at midnight hid one after it")
+    }
+
+    private static func lengths() async {
+        let started = morning()
+        let clock = Clock(started)
+        let fake = FakeActivities()
+        let session = ShoppingSession(activities: fake, now: { clock.now })
+        for (length, minutes) in zip(ShoppingLength.allCases, [30, 60, 120, 240]) {
+            clock.now = started
+            let deadline = started.addingTimeInterval(TimeInterval(minutes * 60))
+            check(session.start(foreground: true, length: length) == .started, "selected length didn't start")
+            check(session.trip?.deadline == deadline && fake.requests.last?.1 == deadline, "selected deadline changed")
+            clock.advance(TimeInterval(minutes * 60 - 60))
+            let arrival = session.arriving(at: ["store"], on: clock.now)
+            check(arrival?.expires == deadline, "a late stop didn't respect the selected deadline")
+            clock.now = deadline
+            check(!session.reconcile(), "the selected deadline didn't end shopping")
+            await session.settled()
+        }
+        let old = try! JSONEncoder().encode(["started": started])
+        let decoded = try! JSONDecoder().decode(ShoppingAttributes.self, from: old)
+        check(decoded.deadline == started.addingTimeInterval(3600), "a legacy activity lost its one-hour deadline")
     }
 
     private static func dismissal() async {
@@ -657,8 +686,82 @@ enum ShoppingChecks {
         let after = ShoppingSession(activities: fake, now: { clock.now })
         after.launch()
         await after.settled()
-        check(fake.ended == ["trip-1"] && !after.running, "a trip from before the relaunch survived")
+        check(fake.ended == ["trip-1"] && !after.running, "an activity without a saved trip survived")
+        check(fake.requests.count == 1, "launch started a replacement")
         check(after.arriving(at: ["a"], on: clock.now) == nil, "a relaunch took an arrival without a new start")
+    }
+
+    private static func restore() async {
+        let clock = Clock(morning())
+        let fake = FakeActivities()
+        let file = ShoppingSessionFile(url: FileManager.default.temporaryDirectory.appending(path: UUID().uuidString))
+        defer { file.clear() }
+        let before = ShoppingSession(activities: fake, file: file, now: { clock.now })
+        before.launch()
+        check(before.start(foreground: true, length: .fourHours) == .started, "the original trip didn't start")
+        let trip = before.trip!
+        let record = try! JSONSerialization.jsonObject(with: Data(contentsOf: file.url)) as! [String: Any]
+        check(Set(record.keys) == ["format", "id", "started", "deadline"], "the session file kept extra data")
+        clock.advance(90 * 60)
+        let arrival = clock.now
+        let shown = before.arriving(at: ["a"], on: arrival)!
+        await show(before, shown, row: pick())
+        let oldLink = before.stop!.link
+        fake.states[trip.id] = .stale
+        fake.requested[trip.id] = ShoppingAttributes(
+            started: trip.started.addingTimeInterval(-0.4), deadline: trip.deadline.addingTimeInterval(0.4)
+        )
+
+        let after = ShoppingSession(activities: fake, file: file, now: { clock.now })
+        after.launch(unlocked: false)
+        await after.settled()
+        check(after.trip == trip && fake.requests.count == 1, "the restored trip changed identity or deadline")
+        check(after.stop == nil && after.reopen(oldLink) == nil && after.tableWanted, "a restored trip kept a pick")
+        check(fake.sent.last == .init(id: trip.id, state: .timeOnly, stale: trip.deadline), "restore didn't replace the old card with the deadline")
+        check(after.arriving(at: ["too-old"], on: arrival.addingTimeInterval(-601)) == nil, "restore revived an expired stop")
+        let stillThere = after.arriving(at: ["a"], on: arrival)!
+        check(stillThere.expires == arrival.addingTimeInterval(600), "restore extended the stop")
+        clock.now = trip.deadline
+        check(!after.reconcile(), "a restored trip ran past its original deadline")
+        await after.settled()
+        guard case .missing = file.load() else { return check(false, "expiry kept the file") }
+        check(fake.ended == [trip.id], "expiry didn't end the restored activity")
+    }
+
+    private static func refuseRestore() async {
+        for reason in ["switch off", "dismissed", "missing", "corrupt", "permission lost"] {
+            let fake = FakeActivities()
+            let clock = Clock(morning())
+            let file = ShoppingSessionFile(url: FileManager.default.temporaryDirectory.appending(path: UUID().uuidString))
+            defer { file.clear() }
+            let before = ShoppingSession(activities: fake, file: file, now: { clock.now })
+            before.launch()
+            check(before.start(foreground: true) == .started, "couldn't prepare the restore check")
+            switch reason {
+            case "dismissed": fake.states["trip-1"] = .dismissed
+            case "missing": fake.states["trip-1"] = nil
+            case "corrupt": try! Data("broken".utf8).write(to: file.url)
+            default: break
+            }
+            let after = ShoppingSession(activities: fake, file: file, now: { clock.now })
+            after.launch(allowed: reason != "switch off" && reason != "permission lost")
+            await after.settled()
+            check(!after.running && fake.sent.isEmpty && fake.requests.count == 1, "\(reason) restored a trip")
+            guard case .missing = file.load() else { return check(false, "\(reason) kept the file") }
+        }
+
+        let fake = FakeActivities()
+        let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        let file = ShoppingSessionFile(url: directory.appending(path: "session"))
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let session = ShoppingSession(activities: fake, file: file, now: { morning() })
+        session.launch(unlocked: false)
+        check(session.awaitingRestore, "a locked missing file was treated as settled")
+        session.restore(allowed: true, unlocked: true)
+        try! Data().write(to: directory)
+        check(session.start(foreground: true) == .failed && !session.running, "an unsaved activity started shopping")
+        await session.settled()
+        check(fake.ended == ["trip-1"], "a failed save left an activity")
     }
 }
 #endif

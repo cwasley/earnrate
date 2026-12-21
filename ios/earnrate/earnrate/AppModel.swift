@@ -467,6 +467,10 @@ struct BillRequest: Equatable {
     // card data.
     func start() async {
         guard case .loading = phase else { return }
+        guard UIApplication.shared.isProtectedDataAvailable else {
+            retryAfterUnlock = true
+            return
+        }
         do {
             let opened = UserDefaults.standard.string(forKey: Self.firstOpenedKey) != nil
             try await purchases.classifyInstall(opened: opened, note: WalletCopy.noteInstall)
@@ -3607,7 +3611,8 @@ struct BillRequest: Equatable {
 
     private func workOutNudges() async {
         let nudges = StoreNudges.shared
-        guard nudges.monitoring, let sent = try? readableWallet() else { return }
+        guard nudges.monitoring, UIApplication.shared.isProtectedDataAvailable,
+              let sent = try? readableWallet() else { return }
         let abroad = AbroadMode.shared.on
         // Rental counters' coverage differs by country: abroad, the engine
         // names a card's only for the country found.

@@ -307,7 +307,7 @@ describe('the app feeds Here from the arrivals store nudges take', () => {
       /guard !ShoppingSession\.shared\.running else \{ return \}[\s\S]+start\(\)/,
     )
     expect(body(nudges, 'func refreshAccess(')).toMatch(
-      /if access != \.always \{\s*ShoppingSession\.shared\.end\(\)\s*hereChanged\(here\.reset\(now: \.now\)\)/,
+      /if !shoppingAccess \{\s*ShoppingSession\.shared\.end\(\)\s*hereChanged\(here\.reset\(now: \.now\)\)/,
     )
     expect(body(nudges, 'func forgetHere(')).toContain(
       'hereChanged(here.reset(now: .now))',

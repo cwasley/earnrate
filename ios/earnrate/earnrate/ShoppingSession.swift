@@ -9,6 +9,7 @@ protocol ShoppingActivities: AnyObject {
     var enabled: Bool { get }
     var ids: [String] { get }
     func state(_ id: String) -> ActivityState?
+    func attributes(_ id: String) -> ShoppingAttributes?
     func request(_ attributes: ShoppingAttributes, stale: Date) throws -> String
     // False when there was no running activity to update.
     @discardableResult
@@ -27,6 +28,7 @@ final class SystemShoppingActivities: ShoppingActivities {
     private func find(_ id: String) -> Trip? { Trip.activities.first { $0.id == id } }
 
     func state(_ id: String) -> ActivityState? { find(id)?.activityState }
+    func attributes(_ id: String) -> ShoppingAttributes? { find(id)?.attributes }
 
     func request(_ attributes: ShoppingAttributes, stale: Date) throws -> String {
         try Trip.request(
@@ -84,20 +86,18 @@ final class SystemShoppingActivities: ShoppingActivities {
     #endif
 }
 
-// The one owner of the shopping trip: started by a tap in the app, for an
-// hour. It never renews itself, revives a dismissed trip or depends on a
-// timer to end: every callback
-// and every return to the app checks the clock first. A trip from before
-// the app's process ended is ended at launch, since what it showed is gone.
 @Observable final class ShoppingSession {
-    static let shared = ShoppingSession(activities: SystemShoppingActivities())
+    static let shared = ShoppingSession(
+        activities: SystemShoppingActivities(),
+        file: ShoppingSessionFile(url: URL.applicationSupportDirectory.appending(path: "shopping-session.json"))
+    )
 
     struct Trip: Equatable {
         let id: String
         let started: Date
+        let deadline: Date
 
-        var attributes: ShoppingAttributes { ShoppingAttributes(started: started) }
-        var deadline: Date { attributes.deadline }
+        var attributes: ShoppingAttributes { ShoppingAttributes(started: started, deadline: deadline) }
     }
 
     struct Stop: Equatable {
@@ -157,6 +157,7 @@ final class SystemShoppingActivities: ShoppingActivities {
 
     private(set) var trip: Trip?
     private(set) var stop: Stop?
+    private(set) var restoringPicks = false
     private(set) var failed = false
     private(set) var generation = 0
     // Bumped at each start and end.
@@ -170,6 +171,8 @@ final class SystemShoppingActivities: ShoppingActivities {
     #endif
 
     @ObservationIgnored let activities: ShoppingActivities
+    @ObservationIgnored private let file: ShoppingSessionFile?
+    @ObservationIgnored private var needsRestore = true
     @ObservationIgnored private let now: () -> Date
     @ObservationIgnored private let newLink: () -> String
     @ObservationIgnored private var latest: Date?
@@ -178,33 +181,80 @@ final class SystemShoppingActivities: ShoppingActivities {
     @ObservationIgnored private var table: ShoppingTable?
     @ObservationIgnored var changed: (() -> Void)?
 
-    init(activities: ShoppingActivities, now: @escaping () -> Date = { .now }, link: @escaping () -> String = { UUID().uuidString }) {
+    init(
+        activities: ShoppingActivities, file: ShoppingSessionFile? = nil,
+        now: @escaping () -> Date = { .now }, link: @escaping () -> String = { UUID().uuidString }
+    ) {
         self.activities = activities
+        self.file = file
         self.now = now
         newLink = link
     }
 
     var running: Bool { trip != nil }
+    var awaitingRestore: Bool { file != nil && needsRestore }
 
-    func launch() {
-        for id in activities.ids where id != trip?.id {
-            send { await $0.end(id) }
-        }
+    func launch(allowed: Bool = true, unlocked: Bool = true) {
+        restore(allowed: allowed, unlocked: unlocked)
         activities.watch { [weak self] in self?.reconcile() }
     }
 
-    func start(foreground: Bool) -> Start {
+    func restore(allowed: Bool, unlocked: Bool) {
+        guard needsRestore else { return }
+        let record = file?.load() ?? .missing
+        switch record {
+        case .unavailable where !unlocked, .missing where !unlocked && file != nil:
+            return
+        default:
+            break
+        }
+        needsRestore = false
+        if case .saved(let saved) = record, allowed, activities.enabled,
+           saved.started <= now().addingTimeInterval(Self.skew), now() < saved.deadline,
+           let attributes = activities.attributes(saved.id),
+           abs(attributes.started.timeIntervalSince(saved.started)) <= 1,
+           abs(attributes.deadline.timeIntervalSince(saved.deadline)) <= 1,
+           runningActivity(saved.id) {
+            trip = saved
+            restoringPicks = true
+            generation += 1
+            tripGeneration += 1
+            invalidateTable()
+            observe(saved.id)
+            send { [weak self] activities in
+                let updated = await activities.update(saved.id, .timeOnly, stale: saved.deadline)
+                if !updated { self?.reconcile() }
+            }
+        } else {
+            file?.clear()
+        }
+        for id in activities.ids where id != trip?.id {
+            send { await $0.end(id) }
+        }
+    }
+
+    func start(foreground: Bool, length: ShoppingLength = .hour) -> Start {
         reconcile()
         if trip != nil { return .running }
         guard foreground else { return .background }
+        guard !awaitingRestore else { return .failed }
         guard activities.enabled else {
             failed = true
             return .activitiesOff
         }
-        let attributes = ShoppingAttributes(started: now())
+        let started = now()
+        let attributes = ShoppingAttributes(started: started, deadline: started.addingTimeInterval(length.seconds))
         do {
             let id = try activities.request(attributes, stale: attributes.deadline)
-            trip = Trip(id: id, started: attributes.started)
+            let session = Trip(id: id, started: started, deadline: attributes.deadline)
+            do {
+                try file?.save(session)
+            } catch {
+                send { await $0.end(id) }
+                failed = true
+                return .failed
+            }
+            trip = session
             stop = nil
             latest = nil
             failed = false
@@ -214,7 +264,7 @@ final class SystemShoppingActivities: ShoppingActivities {
             #if DEBUG
             times = []
             #endif
-            activities.observe(id) { [weak self] in self?.reconcile() }
+            observe(id)
             changed?()
             return .started
         } catch {
@@ -223,13 +273,12 @@ final class SystemShoppingActivities: ShoppingActivities {
         }
     }
 
-    // False once the trip is over: past its hour, dismissed, or Live
+    // False once the trip is over: past its deadline, dismissed, or Live
     // Activities turned off. A stop past its time goes back to waiting.
     @discardableResult
     func reconcile() -> Bool {
         guard let trip else { return false }
-        let state = activities.state(trip.id)
-        guard activities.enabled, now() < trip.deadline, state == .active || state == .stale else {
+        guard activities.enabled, now() < trip.deadline, runningActivity(trip.id) else {
             end()
             return false
         }
@@ -237,12 +286,25 @@ final class SystemShoppingActivities: ShoppingActivities {
         return true
     }
 
+    private func runningActivity(_ id: String) -> Bool {
+        let state = activities.state(id)
+        return state == .active || state == .stale
+    }
+
+    private func observe(_ id: String) {
+        activities.observe(id) { [weak self] in self?.reconcile() }
+    }
+
     // The table for this trip, made with the `tableGeneration` read when
     // its making began: refused if anything was invalidated since.
     @discardableResult
     func use(_ table: ShoppingTable) -> Bool {
-        guard trip != nil, table.generation == tableGeneration else { return false }
+        guard let trip, table.generation == tableGeneration, reconcile() else { return false }
         self.table = table
+        if restoringPicks {
+            restoringPicks = false
+            send { await $0.update(trip.id, .waiting, stale: trip.deadline) }
+        }
         return true
     }
 
@@ -378,6 +440,8 @@ final class SystemShoppingActivities: ShoppingActivities {
     func end() {
         guard let trip else { return }
         self.trip = nil
+        restoringPicks = false
+        file?.clear()
         stop = nil
         latest = nil
         generation += 1
@@ -446,14 +510,34 @@ struct NudgePreference {
     }
 }
 
+enum ShoppingLength: Int, CaseIterable {
+    case halfHour = 30
+    case hour = 60
+    case twoHours = 120
+    case fourHours = 240
+
+    static let key = "shoppingLengthMinutes"
+
+    var seconds: TimeInterval { TimeInterval(rawValue * 60) }
+
+    var title: String {
+        switch self {
+        case .halfHour: "30 minutes"
+        case .hour: "1 hour"
+        case .twoHours: "2 hours"
+        case .fourHours: "4 hours"
+        }
+    }
+}
+
 enum ShoppingCopy {
     static let title = "Shopping"
     static let alerts = "Store alerts"
     static let watchStores = "Watch stores"
-    static let how = "Shopping? Start shopping shows the card on your Lock Screen for an hour."
+    static let how = "Start shopping shows your card on the Lock Screen."
     static let detail = "Shows the card for every store on your Lock Screen. Anyone who sees it may see the card."
     static let lockVisible = "Anyone who sees your Lock Screen may see the card."
-    static let start = "Start shopping for 1 hour"
+    static let start = "Start shopping"
     static let end = "End shopping"
     static let waiting = ShoppingWords.waiting
     static let notStarted = "Shopping didn’t start."

@@ -351,8 +351,8 @@ test('every change a trip’s table is dropped for drops the Watch’s too, and 
   // Synchronous in the unlock's own notification, so before WatchSender's
   // work there, which runs in a Task and asks for a table only once none
   // is current.
-  const unlock = nudges.indexOf(
-    'MainActor.assumeIsolated { StoreNudges.shared.unlockedIfOwed() }',
+  const unlock = nudges.search(
+    /MainActor\.assumeIsolated \{\s*StoreNudges\.shared\.resumeShopping\(\)\s*StoreNudges\.shared\.unlockedIfOwed\(\)\s*\}/,
   )
   expect(unlock).toBeGreaterThan(-1)
   expect(unlock).toBeLessThan(

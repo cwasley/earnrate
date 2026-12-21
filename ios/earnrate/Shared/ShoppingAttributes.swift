@@ -6,11 +6,17 @@ import Foundation
 // random link is only usable in the app while that stop is showing.
 nonisolated struct ShoppingAttributes: ActivityAttributes {
   let started: Date
+  private let ends: Date?
 
-  static let length: TimeInterval = 3600
   static let pickLength: TimeInterval = 600
 
-  var deadline: Date { started.addingTimeInterval(Self.length) }
+  init(started: Date, deadline: Date? = nil) {
+    self.started = started
+    ends = deadline
+  }
+
+  // Activities started by older builds encode only their start.
+  var deadline: Date { ends ?? started.addingTimeInterval(3600) }
 
   struct Pick: Codable, Hashable {
     let store: String
@@ -29,6 +35,7 @@ nonisolated struct ShoppingAttributes: ActivityAttributes {
 
   enum ContentState: Codable, Hashable {
     case waiting
+    case timeOnly
     // `link` opens this stop's store while it's the one showing
     // (`ShoppingSession.reopen`); it means nothing to anyone else.
     case arrived(Pick, link: String, second: Pick? = nil, more: Int? = nil)

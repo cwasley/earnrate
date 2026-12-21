@@ -305,6 +305,7 @@ let link = UUID().uuidString
 func face(_ state: ShoppingAttributes.ContentState, stale: Bool = false, redacted: Bool = false, now: Date = deadline.addingTimeInterval(-60)) -> String {
     switch ShoppingFace(state, deadline: deadline, stale: stale, redacted: redacted, now: now) {
     case .waiting(let until): "waiting \\(until == deadline)"
+    case .timeOnly(let until): "time only \\(until == deadline)"
     case .pick(let pick): "pick \\(pick.store)"
     case .stores(let first, let second, let more): "stores \\(first.store), \\(second.store), \\(more ?? 0) more"
     case .over: "over"
@@ -315,6 +316,9 @@ func face(_ state: ShoppingAttributes.ContentState, stale: Bool = false, redacte
 line("waiting", face(.waiting))
 line("waiting stale", face(.waiting, stale: true))
 line("waiting redacted", face(.waiting, redacted: true))
+line("time only", face(.timeOnly, redacted: true))
+line("time only ended", face(.timeOnly, now: deadline))
+line("time only link", ShoppingFace(.timeOnly, deadline: deadline, stale: false, redacted: false, now: deadline.addingTimeInterval(-60)).link(.timeOnly)!.absoluteString)
 line("pick", face(.arrived(cap, link: link)))
 line("pick stale", face(.arrived(cap, link: link), stale: true))
 line("pick redacted", face(.arrived(cap, link: link), redacted: true))
@@ -409,6 +413,12 @@ describe.skipIf(!swiftc)('the layouts decide what shows', () => {
     expect(said('waiting redacted')).toBe('waiting true')
     expect(said('waiting stale')).toBe('over')
     expect(said('ended')).toBe('over')
+  })
+
+  test('a restored session displays just the deadline and opens Card for here', () => {
+    expect(said('time only')).toBe('time only true')
+    expect(said('time only ended')).toBe('over')
+    expect(said('time only link')).toBe('earnrate://here')
   })
 
   test('a pick past its time or hidden by the system shows nothing of it', () => {

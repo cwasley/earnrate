@@ -224,6 +224,7 @@ nonisolated struct NudgeWatchRows: Decodable {
     // False while the file exists but can't be read yet (before the phone's
     // first unlock): nothing is saved over it until it's read.
     @ObservationIgnored private var stateRead: Bool
+    @ObservationIgnored private var restoredTrip: String?
     @ObservationIgnored private var session: CLServiceSession?
     @ObservationIgnored private var monitor: CLMonitor?
     @ObservationIgnored private var watching: Task<Void, Never>?
@@ -322,7 +323,9 @@ nonisolated struct NudgeWatchRows: Decodable {
         }
         #endif
         ShoppingSession.shared.changed = { [weak self] in self?.tripChanged() }
-        ShoppingSession.shared.launch()
+        let shopping = ShoppingSession.shared
+        shopping.launch(allowed: canRestoreShopping, unlocked: UIApplication.shared.isProtectedDataAvailable)
+        restoredTrip = shopping.trip?.id
         NotificationCenter.default.addObserver(forName: .NSSystemTimeZoneDidChange, object: nil, queue: .main) { _ in
             Task { @MainActor in
                 ShoppingSession.shared.invalidateTable()
@@ -332,7 +335,10 @@ nonisolated struct NudgeWatchRows: Decodable {
         }
         NotificationCenter.default.addObserver(forName: UIApplication.protectedDataDidBecomeAvailableNotification, object: nil, queue: .main) { _ in
             // Synchronous, so before WatchSender's unlock work, which runs in a Task.
-            MainActor.assumeIsolated { StoreNudges.shared.unlockedIfOwed() }
+            MainActor.assumeIsolated {
+                StoreNudges.shared.resumeShopping()
+                StoreNudges.shared.unlockedIfOwed()
+            }
             Task { @MainActor in await StoreNudges.shared.prepareTableIfWanted() }
         }
         NotificationCenter.default.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { _ in
@@ -342,13 +348,32 @@ nonisolated struct NudgeWatchRows: Decodable {
         accessWatcher = AccessWatcher { [weak self] in
             Task { await self?.refreshAccess() }
         }
-        if on || !places.isEmpty || !stateRead { start() }
-        dropShoppingPlaces()
+        if monitoring || !places.isEmpty || !stateRead { start() }
+        if !shopping.running, !shopping.awaitingRestore { dropShoppingPlaces() }
+    }
+
+    private var shoppingAccess: Bool {
+        access == .always || (access == .unasked && !UIApplication.shared.isProtectedDataAvailable)
+    }
+
+    private var canRestoreShopping: Bool { PreviewFeatures.on(.lockScreen) && shoppingAccess }
+
+    private func resumeShopping() {
+        let session = ShoppingSession.shared
+        guard session.awaitingRestore else { return }
+        access = Self.access(CLLocationManager())
+        session.restore(allowed: canRestoreShopping, unlocked: UIApplication.shared.isProtectedDataAvailable)
+        restoredTrip = session.trip?.id
+        if session.running { start() }
     }
 
     func featureOffChanged(lockChanged: Bool) {
         registerCategory()
-        if lockChanged, !PreviewFeatures.on(.lockScreen) { ShoppingSession.shared.end() }
+        if lockChanged, !PreviewFeatures.on(.lockScreen) {
+            resumeShopping()
+            ShoppingSession.shared.end()
+            if !ShoppingSession.shared.awaitingRestore { dropShoppingPlaces() }
+        }
     }
 
     // Ask for notifications first: iOS may not report when its Always
@@ -398,8 +423,9 @@ nonisolated struct NudgeWatchRows: Decodable {
     }
 
     // A tap in the app, never an arrival, starts a trip.
-    func startTrip() async -> TripStart {
+    func startTrip(length: ShoppingLength) async -> TripStart {
         guard PreviewFeatures.on(.lockScreen) else { return .failed }
+        resumeShopping()
         access = Self.access(CLLocationManager())
         let firstAsk = access == .unasked
         if firstAsk || access == .whileUsing { await askLocation() }
@@ -412,7 +438,7 @@ nonisolated struct NudgeWatchRows: Decodable {
         if let blocker = Self.blocker(access: access, hasCards: AppModel.shared.hasCards, mode: mode, watchable: watchable) {
             return blocker
         }
-        switch ShoppingSession.shared.start(foreground: UIApplication.shared.applicationState == .active) {
+        switch ShoppingSession.shared.start(foreground: UIApplication.shared.applicationState == .active, length: length) {
         case .started, .running:
             activitiesOff = false
             return .started
@@ -429,6 +455,7 @@ nonisolated struct NudgeWatchRows: Decodable {
     }
 
     private func tripChanged() {
+        restoredTrip = nil
         epoch += 1
         gather = ArrivalGather(epoch: epoch)
         departures.clear()
@@ -483,9 +510,10 @@ nonisolated struct NudgeWatchRows: Decodable {
     // Whether location or notifications were changed in the Settings app.
     func refreshAccess() async {
         access = Self.access(CLLocationManager())
+        resumeShopping()
         notificationsDenied = await ReminderSchedule.denied()
         activitiesOff = !ShoppingSession.shared.activities.enabled
-        if access != .always {
+        if !shoppingAccess {
             ShoppingSession.shared.end()
             hereChanged(here.reset(now: .now))
         }
@@ -985,13 +1013,15 @@ nonisolated struct NudgeWatchRows: Decodable {
             }
         }
         reread()
-        if !ShoppingSession.shared.running { dropShoppingPlaces() }
+        resumeShopping()
+        if !ShoppingSession.shared.running, !ShoppingSession.shared.awaitingRestore { dropShoppingPlaces() }
         let monitor = await CLMonitor(Self.monitorName)
         self.monitor = monitor
         for id in await monitor.identifiers {
             if await monitor.record(for: id)?.lastEvent.state == .unknown { readings.added(id, assuming: nil) }
         }
         await sync()
+        Task { await recheckRestoredStop() }
         do {
             for try await event in await monitor.events {
                 await arrived(event)
@@ -1019,7 +1049,7 @@ nonisolated struct NudgeWatchRows: Decodable {
     }
 
     private func applyCircles() async {
-        guard let monitor else { return }
+        guard let monitor, !ShoppingSession.shared.awaitingRestore else { return }
         let wanted = monitoring ? places.filter { !$0.muted } : []
         let ids = Set(wanted.map(\.id))
         let moved = recentered
@@ -1234,6 +1264,7 @@ nonisolated struct NudgeWatchRows: Decodable {
             guard let arrived = pending.arrivals[place.id] else { return true }
             return self.gather.left(place.id, since: arrived, epoch: begun, departed: self.departures.last(near: place.location, within: reach))
         }
+        if session.restoringPicks { return candidates.filter { !hasLeft($0) } }
         var stores: [ShoppingSession.Stop.Store] = []
         var picked: [WatchedPlace] = []
         for place in candidates {
@@ -1263,7 +1294,8 @@ nonisolated struct NudgeWatchRows: Decodable {
         let session = ShoppingSession.shared
         session.refresh(basis: Self.tableBasis())
         guard stateRead, session.running,
-              UIApplication.shared.isProtectedDataAvailable, AppModel.shared.isReady, !AppModel.shared.writesWaiting
+              UIApplication.shared.isProtectedDataAvailable, AppModel.shared.isReady,
+              AppModel.shared.walletLoaded, !AppModel.shared.writesWaiting
         else { return }
         let generation = session.tableGeneration
         let basis = Self.tableBasis()
@@ -1271,7 +1303,26 @@ nonisolated struct NudgeWatchRows: Decodable {
               basis == Self.tableBasis(),
               let table = ShoppingTable(data, generation: generation, basis: basis)
         else { return }
-        session.use(table)
+        if session.use(table), restoredTrip != nil {
+            Task { await recheckRestoredStop() }
+        }
+    }
+
+    private func recheckRestoredStop() async {
+        let session = ShoppingSession.shared
+        guard let id = restoredTrip, id == session.trip?.id, let monitor, !session.tableWanted else { return }
+        restoredTrip = nil
+        let begun = epoch
+        let candidates = places.filter { !$0.muted }
+        await serially {
+            var entries: [ArrivalGather.Entry] = []
+            for place in candidates {
+                guard let event = await monitor.record(for: place.id)?.lastEvent, event.state == .satisfied else { continue }
+                entries.append((place, event.date))
+            }
+            guard self.epoch == begun, session.trip?.id == id, session.stop == nil else { return }
+            _ = await self.live(entries, near: Self.lastKnown(), epoch: begun)
+        }
     }
 
     func prepareTableIfWanted() async {
