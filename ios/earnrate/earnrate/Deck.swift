@@ -468,7 +468,7 @@ struct AnswerHero: View {
                 .foregroundStyle(Color.primary)
                 .padding(10)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Color.accentColor.opacity(0.1), in: RoundedRectangle(cornerRadius: 12))
+                .background(Color.accentColor.opacity(0.1), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
             }
             if let usedLabel {
                 UsedButton(label: usedLabel, name: pick.name) {
@@ -479,6 +479,6 @@ struct AnswerHero: View {
         .multilineTextAlignment(.leading)
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.surface, in: RoundedRectangle(cornerRadius: 22))
+        .background(Color.surface, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
     }
 }
