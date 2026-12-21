@@ -50,6 +50,15 @@ struct NotificationOffers {
         self.history = history
     }
 
+    static func migrateCardChanges(_ defaults: UserDefaults, opened: Bool, allowed: Bool) {
+        let key = "cardChangesMigrated"
+        guard !defaults.bool(forKey: key) else { return }
+        if opened, allowed, defaults.object(forKey: "cardChangesOn") == nil {
+            defaults.set(true, forKey: "cardChangesOn")
+        }
+        defaults.set(true, forKey: key)
+    }
+
     static func priorChoices(_ defaults: UserDefaults) -> Set<Kind> {
         let switches: [Kind: String] = [
             .store: "storeNudgesOn",

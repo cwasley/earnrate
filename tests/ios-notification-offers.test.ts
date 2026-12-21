@@ -101,6 +101,24 @@ struct NotificationOfferChecks {
 
         let defaults = UserDefaults(suiteName: "notification-offers-checks")!
         defaults.removePersistentDomain(forName: "notification-offers-checks")
+        func migrate(opened: Bool, allowed: Bool) {
+            NotificationOffers.migrateCardChanges(defaults, opened: opened, allowed: allowed)
+        }
+        migrate(opened: false, allowed: false)
+        migrate(opened: true, allowed: true)
+        assert(defaults.object(forKey: "cardChangesOn") == nil)
+        defaults.removePersistentDomain(forName: "notification-offers-checks")
+        migrate(opened: true, allowed: false)
+        migrate(opened: true, allowed: true)
+        assert(defaults.object(forKey: "cardChangesOn") == nil)
+        defaults.removePersistentDomain(forName: "notification-offers-checks")
+        migrate(opened: true, allowed: true)
+        assert(defaults.bool(forKey: "cardChangesOn"))
+        defaults.removePersistentDomain(forName: "notification-offers-checks")
+        defaults.set(false, forKey: "cardChangesOn")
+        migrate(opened: true, allowed: true)
+        assert(!defaults.bool(forKey: "cardChangesOn"))
+        defaults.removePersistentDomain(forName: "notification-offers-checks")
         assert(NotificationOffers.priorChoices(defaults).isEmpty)
         defaults.set(true, forKey: "storeNudgesOfferDismissed")
         defaults.set(true, forKey: "reminderOfferAnswered")

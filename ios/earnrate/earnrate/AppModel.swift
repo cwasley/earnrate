@@ -563,6 +563,9 @@ struct BillRequest: Equatable {
         do {
             let opened = UserDefaults.standard.string(forKey: Self.firstOpenedKey) != nil
             try await purchases.classifyInstall(opened: opened, note: WalletCopy.noteInstall)
+            await checkNotifications()
+            NotificationOffers.migrateCardChanges(notificationOfferDefaults, opened: opened, allowed: notificationsAllowed)
+            cardChangesOn = CardChanges.on
         } catch {
             retryAfterUnlock = true
             if UIApplication.shared.isProtectedDataAvailable { phase = .failed("Couldn't read My wallet.") }
