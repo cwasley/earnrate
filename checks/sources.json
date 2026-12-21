@@ -312,14 +312,14 @@
     },
     "bank-of-america-atmos-rewards-summit": {
       "offers": {
-        "passed": "2026-12-17",
+        "passed": "2026-12-21",
         "hash": "12fd2135ec429f2a",
-        "by": "browser"
+        "by": "hand"
       },
       "full": {
-        "passed": "2026-12-14",
-        "hash": "b068db2eb6c5f07b",
-        "by": "browser"
+        "passed": "2026-12-21",
+        "hash": "42f43ca16e108f4c",
+        "by": "hand"
       }
     },
     "bank-of-america-customized-cash-rewards": {
