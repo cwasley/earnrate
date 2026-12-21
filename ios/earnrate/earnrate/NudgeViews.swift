@@ -137,10 +137,8 @@ struct NudgeButton: View {
                             explaining = true
                         }
                     } label: {
-                        HStack(spacing: 8) {
-                            FeatureBadge(feature: .storeAlerts)
-                            Text(text.watch).font(.subheadline.weight(.semibold))
-                        }
+                        Label(text.watch, systemImage: "bell.badge")
+                            .font(.subheadline.weight(.semibold))
                     }
                 }
             }

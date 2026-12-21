@@ -66,6 +66,11 @@ test('the wallet Store alerts offer keeps its filled square', async () => {
   expect(offer).toContain('.background(Color("AccentColor"), in: RoundedRectangle(')
 })
 
+test('the store watch button uses a bell label inside its capsule', async () => {
+  const button = declaration(await swift('NudgeViews.swift'), 'struct NudgeButton')
+  expect(button).toContain('Label(text.watch, systemImage: "bell.badge")')
+})
+
 test('the Store alerts sheet explains shopping and turns on banners', async () => {
   const explainer = declaration(
     await swift('NudgeViews.swift'),
