@@ -4535,7 +4535,7 @@ describe('automatic store nudges', () => {
     expect(page).toContain(`within ${String(nudges.auto.visit)} meters`)
     expect(nudges.auto.radius).toBe(1000)
     expect(page).toContain('within about a kilometer')
-    expect(page).toContain('at most 3 nudges a day')
+    expect(page).toContain('at most 3 alerts a day')
     expect(page).toContain('makes no searches in the background')
   })
 

@@ -78,13 +78,13 @@ test('a purchase recorded on the Watch goes only to the iPhone and counts right 
 test("a store nudge's I used it stays on your devices and never records by itself", () => {
   const nudges = paragraph('watch-nudges')
   for (const claim of [
-    'Where the app offers it, a store nudge has an I used it button, and iOS may show the nudge on your Watch too',
-    "the nudge carries a random id, the card it named, earnrate's id for the store and the app's random id for the place",
+    'Where the app offers it, a store alert has an I used it button, and iOS may show the alert on your Watch too',
+    "the alert carries a random id, the card it named, earnrate's id for the store and the app's random id for the place",
     'The button never records anything by itself',
     'it opens the amount only when the Watch is showing that store with that card',
-    "otherwise the Watch sends your iPhone the nudge's id through WatchConnectivity, keeping it in a protected file, out of backups, and sending it again for up to 7 days",
-    'A purchase recorded from the nudge carries its id too, and your iPhone counts it only for that store and card on that day; anything else waits in Watch purchases for you to check',
-    'Your iPhone keeps what each such nudge named, when it came and when you tapped I used it in a protected file, out of backups and the iCloud copy',
+    "otherwise the Watch sends your iPhone the alert's id through WatchConnectivity, keeping it in a protected file, out of backups, and sending it again for up to 7 days",
+    'A purchase recorded from the alert carries its id too, and your iPhone counts it only for that store and card on that day; anything else waits in Watch purchases for you to check',
+    'Your iPhone keeps what each such alert named, when it came and when you tapped I used it in a protected file, out of backups and the iCloud copy',
     "It forgets one after 7 days, or 30 if it's still waiting in Watch purchases for an amount",
     'None of this goes to earnrate',
   ])
