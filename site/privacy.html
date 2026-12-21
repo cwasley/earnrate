@@ -90,7 +90,7 @@
           encrypted so that only your recovery code or the apps you connect can
           open it. Here's where your data goes, and where it doesn't.
         </p>
-        <p class="updated">Updated December 19, 2026.</p>
+        <p class="updated">Updated December 21, 2026.</p>
       </header>
 
       <section aria-labelledby="leaves">
@@ -675,13 +675,13 @@
           before using. Those requests carry nothing about you, your cards or
           your searches, and no cookies. Cloudflare handles your IP address to
           serve them, as for any download, and earnrate.dev keeps no log of
-          them. Apart from Add to Apple Wallet, Card for here and store nudges'
-          searches of Apple Maps, and what it sends your own Apple Watch
-          (below), the app sends nothing else. Its links to banks' pages open in
-          Safari, and earnrate.dev pages it has no screen for open inside the
-          app, as an ordinary visit to earnrate.dev. Share at the bottom of such
-          a page shares its address, including any part after the #, such as a
-          search, and it goes only where you send it.
+          them. Apart from Add to Apple Wallet, searches of Apple Maps for Card
+          for here, store nudges and shopping trips, and what it sends your own
+          Apple Watch (below), the app sends nothing else. Its links to banks'
+          pages open in Safari, and earnrate.dev pages it has no screen for open
+          inside the app, as an ordinary visit to earnrate.dev. Share at the
+          bottom of such a page shares its address, including any part after the
+          #, such as a search, and it goes only where you send it.
         </p>
         <p>
           With the app installed, earnrate.dev links to a store, a card, a sent
@@ -873,89 +873,91 @@
           Maps' identifier for it and where it is (to about 10 meters), so Card
           for here and store nudges know it next time. That's never sent
           anywhere, and choosing Not sure there forgets it. When the places
-          Apple Maps returns (here or for store nudges) are outside the U.S.,
-          the app keeps their country on the phone and ranks cards for paying
-          abroad until it finds you back in the U.S.; earnrate never gets the
-          country either. Apart from store nudges (below), it doesn't check
-          where you are at any other time or in the background. How Apple
-          handles the search is up to Apple and its privacy policy.
+          Apple Maps returns (here, for store nudges or on a shopping trip) are
+          outside the U.S., the app keeps their country on the phone and ranks
+          cards for paying abroad until it finds you back in the U.S.; earnrate
+          never gets the country either. Apart from store nudges and shopping
+          trips (below), it doesn't check where you are at any other time or in
+          the background. How Apple handles the search is up to Apple and its
+          privacy policy.
         </p>
         <p id="store-nudges">
           Store nudges are off until you turn them on in the app's settings.
           Then, when you walk into a store where your usual card isn't the best,
           or where one of your cards has a credit left to use, the app shows a
           notification saying which of your cards to use there. They need
-          location set to Always, which iOS asks for when you turn them on. By
-          default they're automatic: when your iPhone has moved a good way
-          (iOS's significant location changes, which can wake the app in the
-          background), at most every 2 minutes and only once it's about 500
-          meters from where it last looked, and when you've stopped somewhere
-          (iOS's visits, which can also wake the app), the app sends your
-          location to Apple Maps to find the stores within about a kilometer of
-          you of the kinds where one of your cards earns more (supermarkets,
-          say), Costco or another store that takes only some cards when one of
-          yours can't be used there, and, in the month a credit on one of your
-          cards runs out, a few of the stores it pays at (Dunkin', say),
-          searched by name. It also watches stores within that kilometer that
-          you told Card for here the kind of, when one of your cards earns more
-          there; it finds those on the phone, without a search. When you've
-          stopped within 150 meters of one of those stores, the app takes it as
-          arriving there. With "Only stores I pick", the app makes no searches
-          in the background: you pick stores yourself (from Card for here, or
-          Add stores near me, which searches Apple Maps the same way). Either
-          way, your iPhone watches the stores (Core Location's monitoring, which
-          runs in iOS) and wakes the app when you arrive. Stores close together
-          give one nudge, which names the others. A store stays quiet once the
-          same nudge has shown there twice, until the answer changes, and there
-          are at most 3 nudges a day. The stores, where they are, what each
-          nudge says and the nudges you were shown are kept on the phone (a
-          paired Apple Watch can get a store's name for five minutes: below), in
-          the app's own storage, readable after the phone's first unlock so a
-          nudge can come while it's locked. Your location, the stores and your
-          arrivals are never sent to earnrate; your location goes only to Apple
-          Maps, as above, and how Apple handles those searches is up to Apple.
-          Turning nudges off, or choosing "Only stores I pick", stops the
-          automatic searches; deleting the app deletes the stores. When a card
-          you saved gives primary rental car coverage, store nudges also watch
-          for rental car counters, the same way.
+          Precise Location, and location set to Always, which iOS asks for when
+          you turn them on. By default they're automatic: when your iPhone has
+          moved a good way (iOS's significant location changes, which can wake
+          the app in the background), at most every 2 minutes and only once it's
+          about 500 meters from where it last looked, and when you've stopped
+          somewhere (iOS's visits, which can also wake the app), the app sends
+          your location to Apple Maps to find the stores within about a
+          kilometer of you of the kinds where one of your cards earns more
+          (supermarkets, say), Costco or another store that takes only some
+          cards when one of yours can't be used there, and, in the month a
+          credit on one of your cards runs out, a few of the stores it pays at
+          (Dunkin', say), searched by name. It also watches stores within that
+          kilometer that you told Card for here the kind of, when one of your
+          cards earns more there; it finds those on the phone, without a search.
+          When you've stopped within 150 meters of one of those stores, the app
+          takes it as arriving there. With "Only stores I pick", the app makes
+          no searches in the background: you pick stores yourself (from Card for
+          here, or Add stores near me, which searches Apple Maps the same way).
+          Either way, your iPhone watches the stores (Core Location's
+          monitoring, which runs in iOS) and wakes the app when you arrive.
+          Stores close together give one nudge, which names the others. A store
+          stays quiet once the same nudge has shown there twice, until the
+          answer changes, and there are at most 3 nudges a day. The stores,
+          where they are, what each nudge says and the nudges you were shown are
+          kept on the phone (a paired Apple Watch can get a store's name for
+          five minutes: below), in the app's own storage, readable after the
+          phone's first unlock so a nudge can come while it's locked. Your
+          location, the stores and your arrivals are never sent to earnrate;
+          your location goes only to Apple Maps, as above, and how Apple handles
+          those searches is up to Apple. Choosing "Only stores I pick" stops the
+          automatic searches, as does turning nudges off, except on a shopping
+          trip (below); deleting the app deletes the stores. When a card you
+          saved gives primary rental car coverage, store nudges also watch for
+          rental car counters, the same way.
         </p>
-        <h3 id="lock-screen">Store alerts on the Lock Screen</h3>
+        <h3 id="lock-screen">Shopping on the Lock Screen</h3>
         <p id="lock-trip">
-          If the app (version 1.8 or later) offers Lock Screen under Store
-          alerts in its settings, you can choose it to show store nudges there
-          instead of as notifications. Then a trip starts only when you tap
-          Start shopping for 1 hour, there or in Card for here, and there are no
-          store alerts between trips. A trip needs location set to Always, Live
-          Activities and saved cards. During it, the app watches stores as store
-          nudges do (above): in automatic mode it sends your location and search
-          terms to Apple Maps, and with "Only stores I pick" it makes no
-          searches in the background. Your location is never sent to earnrate.
-          With either choice, in automatic mode the app keeps where and when you
-          last left a place, for at most 20 places and 30 minutes, in memory
-          only, so a store you've left isn't shown.
+          From version 1.8.1, the app can show which card to use on your Lock
+          Screen while you shop, with store nudges on or off. A trip starts only
+          when you tap Start shopping for 1 hour, in the app's settings or Card
+          for here. It needs Live Activities, saved cards and the same location
+          access as store nudges. During it, the app watches stores as store
+          nudges do (above), plus restaurants and other kinds of store: in
+          automatic mode it sends your location and search terms to Apple Maps,
+          when you start and as you move or stop, and with "Only stores I pick"
+          it makes no searches in the background. Your location is never sent to
+          earnrate. If a trip has no card to show at a store, a store nudge can
+          still come when those are on. In automatic mode the app keeps where
+          and when you last left a place, for at most 20 places and 30 minutes,
+          in memory only, so a store you've left isn't shown.
         </p>
         <p id="lock-pick">
           The trip is a Live Activity. When you arrive at a store, the app
           updates it on the phone, with no notification or push, and sends
-          nothing to earnrate. For up to 10 minutes it shows the store, the
-          card's name and drawing, and the rate or what's left of a credit or
-          cap, sometimes with a limit, such as how much more spending earns that
-          rate this year. It can show on the Lock Screen, in StandBy and in the
-          Dynamic Island, and anyone who sees your Lock Screen or linked
-          displays may see the store, card and rewards. When iOS hides private
-          content, it shows Unlock to see the card instead. On a paired Apple
-          Watch or in CarPlay, the Live Activity says only Card for here (for
-          the earnrate Watch app, see below). Besides that, the Live Activity
-          holds only when the trip started and a random link for the stop, which
-          opens the store's answer in the app: no ids, location, amounts spent
-          or wallet. A stop counts toward store nudges' 3 a day and is logged
-          with them on the phone, as above: the store's nudge, when it showed
-          and where the store is. The trip's picks are made from your wallet and
-          kept only in the app's memory. The trip ends after an hour, when you
-          tap End shopping or when you swipe it away, and the app forgets its
-          picks; the stop log stays on the phone. Your choice of Notification or
-          Lock Screen is saved on the phone, not in your wallet or its iCloud
-          copy.
+          nothing to earnrate. For up to 10 minutes it shows the store (or
+          stores close together), the card's name and drawing, and the rate or
+          what's left of a credit or cap, sometimes with a limit, such as how
+          much more spending earns that rate this year. It can show on the Lock
+          Screen, in StandBy and in the Dynamic Island, and anyone who sees your
+          Lock Screen or linked displays may see the store, card and rewards.
+          When iOS hides private content, it shows Unlock to see the card
+          instead. On a paired Apple Watch or in CarPlay, the Live Activity says
+          only Card for here at one store, but can name the stores, cards and
+          rewards when you're at more than one (for the earnrate Watch app, see
+          below). Besides that, the Live Activity holds only when the trip
+          started and a random link for the stop, which opens the app: no ids,
+          location, amounts spent or wallet. These stops don't count toward
+          store nudges' 3 a day, and the app keeps no log of them. The trip's
+          picks are made from your wallet and kept only in the app's memory. The
+          trip ends after an hour, when you tap End shopping or when you swipe
+          it away, and the app forgets its picks and the extra stores it was
+          watching.
         </p>
         <h3 id="watch">Apple Watch</h3>
         <p id="watch-picks">
@@ -1223,7 +1225,11 @@
           to earnrate. December 19, 2026: where the app offers it, a store nudge
           can have I used it, on your iPhone or a Watch it's shown on, which
           opens an amount or waits in Watch purchases; what it names stays on
-          your devices, never sent to earnrate.
+          your devices, never sent to earnrate. December 21, 2026: from version
+          1.8.1, the iPhone app's shopping trip works with store nudges on or
+          off, also searches Apple Maps for restaurants and other kinds of
+          store, can show more than one store, on a paired Apple Watch or in
+          CarPlay too, and no longer logs its stops.
         </p>
       </section>
 
