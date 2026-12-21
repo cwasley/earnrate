@@ -2,13 +2,7 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { parseArgs } from 'node:util'
-import {
-  DATA_DIR,
-  loadCatalog,
-  checksFile,
-  loadChecks,
-  loadTaxPayments,
-} from '../data/load.ts'
+import { DATA_DIR, loadCatalog, checksFile, loadChecks } from '../data/load.ts'
 import { localToday } from '../engine/periods.ts'
 import {
   compareOfferSources,
@@ -24,7 +18,6 @@ import {
   takingTurns,
   withLoads,
   type LineCache,
-  type OtherSource,
   hasChanges,
   loadLine,
   needsHandCheck,
@@ -32,8 +25,8 @@ import {
   sourceUrls,
   type SourcesLock,
   type SourcesReport,
-  withPerkEvidence,
 } from './check.ts'
+import { readSourceFiles, uncoveredSources, weeklySources } from './coverage.ts'
 import { fetchSnapshots } from './fetch.ts'
 import {
   applyResults,
@@ -110,54 +103,7 @@ try {
   if (!(e instanceof Error && 'code' in e && e.code === 'ENOENT')) throw e
 }
 
-// data/perks.yaml's quotes are read with their card's pages, as its own.
-const catalog = withPerkEvidence(await loadCatalog())
-// Pages that aren't a card's, checked the same way; `--cards` takes their ids.
-const tax = await loadTaxPayments()
-const prices = catalog.billPrices
-const brandPrices = catalog.perks?.brand_prices
-const currencies = catalog.countryCurrencies
-const costcoTravel = catalog.costcoTravel
-const portQuotes = (catalog.ports ?? []).flatMap((p) =>
-  (p.evidence ?? []).map((e) => ({ rule: `paid_on.${p.id}`, ...e })),
-)
-const cruiseQuotes = (catalog.cruiseLines ?? []).flatMap((l) =>
-  l.evidence.map((e) => ({ ...e, rule: `${l.line}.${e.rule}` })),
-)
-const others: OtherSource[] = [
-  { id: 'tax-payments', ...tax },
-  ...(prices ? [{ id: 'bill-prices', ...prices }] : []),
-  ...(brandPrices ? [{ id: 'brand-prices', ...brandPrices }] : []),
-  // Only the pages its quotes are from: the ISO list is a large XML file.
-  ...(currencies && currencies.evidence.length > 0
-    ? [
-        {
-          id: 'country-currencies',
-          source_urls: [...new Set(currencies.evidence.map((e) => e.url))],
-          evidence: currencies.evidence,
-        },
-      ]
-    : []),
-  ...(costcoTravel ? [{ id: 'costco-travel', ...costcoTravel }] : []),
-  ...(portQuotes.length > 0
-    ? [
-        {
-          id: 'ports',
-          source_urls: [...new Set(portQuotes.map((e) => e.url))],
-          evidence: portQuotes,
-        },
-      ]
-    : []),
-  ...(cruiseQuotes.length > 0
-    ? [
-        {
-          id: 'cruise-lines',
-          source_urls: [...new Set(cruiseQuotes.map((e) => e.url))],
-          evidence: cruiseQuotes,
-        },
-      ]
-    : []),
-]
+const { catalog, others } = weeklySources(await loadCatalog())
 const idList = (value: string | undefined) =>
   value === undefined
     ? undefined
@@ -231,6 +177,12 @@ if (
 ) {
   process.stderr.write('--pause takes a number of seconds\n')
   process.exit(1)
+}
+if (!offersOnly && only === undefined) {
+  const uncovered = uncoveredSources(await readSourceFiles(), catalog, others)
+  if (uncovered.length > 0) {
+    throw new Error(`Uncovered data sources:\n${uncovered.join('\n')}`)
+  }
 }
 const checked = cardsToCheck(catalog, others, only, issuers, skipIssuers)
 const urls = offersOnly

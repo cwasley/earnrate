@@ -95,10 +95,10 @@ export type OtherSource = {
 
 type Sourced = OtherSource & { welcome_offer?: { varies?: boolean } }
 
-const sourced = (catalog: Catalog, others: OtherSource[]): Sourced[] => [
-  ...catalog.cards,
-  ...others,
-]
+const sourced = (
+  catalog: Pick<Catalog, 'cards'>,
+  others: OtherSource[],
+): Sourced[] => [...catalog.cards, ...others]
 
 // A plain read with none of its page's quotes is a page whose scripts write
 // the details in (Bank of America's): unreachable, not every rule gone.
@@ -126,7 +126,7 @@ export function withoutEmptyPlainReads(
 }
 
 export function sourceUrls(
-  catalog: Catalog,
+  catalog: Pick<Catalog, 'cards'>,
   only?: ReadonlySet<string>,
   others: OtherSource[] = [],
 ): Map<string, string[]> {
