@@ -462,6 +462,7 @@ struct Answer: Decodable {
         let detail: String
         let reason: String
         let ends: String?
+        let notWith: String? // "Not with Apple Pay or PayPal"
         // "Only for hotels booked through Capital One Travel.": the rate
         // holds only there.
         let site: String?

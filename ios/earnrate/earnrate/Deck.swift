@@ -461,7 +461,7 @@ struct AnswerHero: View {
             .buttonStyle(.plain)
             .navigationLinkIndicatorVisibility(.hidden)
 
-            let conditions = [pick.site].compactMap { $0 }
+            let conditions = [pick.notWith, pick.site].compactMap { $0 }
                 + (pick.compact?.conditions ?? [])
                 + pick.siteLines
                 + [pick.ends, pick.compact?.bonusLead ?? pick.because].compactMap { $0 }
