@@ -15,6 +15,7 @@ struct AnswerScreen: View {
     private var answer: Answer? { displayed?.answer }
     @State private var failure: String?
     @State private var attempt = 0
+    @State private var countedOfferAnswer = false
     @State private var scope: Scope?
     @State private var kind: String?
     // Where the kind came from: "apple", "picked" (the person said so) or
@@ -158,6 +159,10 @@ struct AnswerScreen: View {
                 let result = try await model.answer(query, scope: key.scope, kind: key.kind, kindFrom: key.kindFrom, appleKind: at?.appleKind, all: key.all, payment: key.payment, abroad: key.abroad, whole: whole, amount: key.amount)
                 guard !Task.isCancelled else { return }
                 displayed = (result, key)
+                if !countedOfferAnswer {
+                    countedOfferAnswer = true
+                    model.noteNotificationAnswer(result.title)
+                }
                 failure = nil
                 openUsed(result, key: key)
             } catch {

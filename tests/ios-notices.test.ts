@@ -198,25 +198,22 @@ describe('the Notify me switches', () => {
     expect(getters).toEqual([
       ['model.remindersOn && model.notificationsAllowed', 'setReminders'],
       ['model.cardChangesOn && model.notificationsAllowed', 'setCardChanges'],
-      [
-        'model.announcementsOn && model.notificationsAllowed',
-        'setAnnouncements',
-      ],
+      ['model.announcementsOn', 'setAnnouncements'],
     ])
     const changes = await swift('CardChanges.swift')
-    expect(changes).toMatch(/forKey: onKey\) as\? Bool \?\? true/)
+    expect(changes).toMatch(/forKey: onKey\) as\? Bool \?\? false/)
   })
 
-  test('card changes stay on by default, and other switches never write them', async () => {
+  test('card changes start off, and other switches never write them', async () => {
     const reminders = await swift('Reminders.swift')
     const allow = reminders.slice(
       reminders.indexOf('static func allow() async -> Bool'),
       reminders.indexOf('\n    }\n', reminders.indexOf('static func allow()')),
     )
-    expect(allow).toContain('case .notDetermined:')
-    expect(allow).not.toContain('CardChanges')
+    expect(allow).toContain('case .notDetermined: permission = .undecided')
+    expect(allow).toContain('await permission.resolve')
     const changes = await swift('CardChanges.swift')
-    expect(changes).toMatch(/forKey: onKey\) as\? Bool \?\? true/)
+    expect(changes).toMatch(/forKey: onKey\) as\? Bool \?\? false/)
     expect(
       changes.match(/UserDefaults\.standard\.set\([^)]*forKey: onKey/g),
     ).toHaveLength(1)
@@ -227,9 +224,7 @@ describe('the Notify me switches', () => {
       return model.slice(from, model.indexOf('\n    }\n', from))
     }
     const setCardChanges = fn('func setCardChanges(')
-    expect(setCardChanges.indexOf('CardChanges.setOn(on)')).toBeLessThan(
-      setCardChanges.indexOf('ReminderSchedule.allow()'),
-    )
+    expect(setCardChanges).toContain('CardChanges.setOn(allowed)')
     expect(fn('private func noteNotifications(')).toContain(
       'cardChangesOn = CardChanges.on',
     )
@@ -237,10 +232,10 @@ describe('the Notify me switches', () => {
       'cardChangesOn = CardChanges.on',
     )
     expect(fn('func setReminders(')).toContain(
-      'if await switchReminders(on) { await scheduleReminders() }',
+      'if allowed { await scheduleReminders() }',
     )
     for (const start of [
-      'private func switchReminders(',
+      'func setReminders(',
       'func setAnnouncements(',
       'func watchOffer(',
     ]) {
@@ -251,18 +246,21 @@ describe('the Notify me switches', () => {
     }
   })
 
-  test('with notifications off, a kept choice survives: the switches show off and cannot be tapped', async () => {
+  test('with notifications off, a kept choice survives: news can still be turned off', async () => {
     const sheet = await swift('WalletSettingsSheet.swift')
-    for (const [kept, set] of [
-      ['remindersOn', 'setReminders'],
-      ['cardChangesOn', 'setCardChanges'],
-      ['announcementsOn', 'setAnnouncements'],
-    ] as const)
-      expect(sheet).toMatch(
-        new RegExp(
-          `SwiftUI\\.Toggle\\(isOn: Binding\\(get: \\{ model\\.${kept} && model\\.notificationsAllowed \\}, set: \\{ on in\\s*Task \\{ await model\\.${set}\\(on\\) \\}\\s*\\}\\)\\) \\{[^}]*\\}\\s*\\.disabled\\(model\\.notificationsDenied\\)`,
-        ),
+    for (const setting of ['reminders', 'cardChanges']) {
+      const start = sheet.indexOf(
+        `NotifyLabel(title: settings.${setting}.label`,
       )
+      expect(start).toBeGreaterThan(-1)
+      expect(
+        sheet.slice(start, sheet.indexOf('SwiftUI.Toggle', start)),
+      ).toContain('.disabled(model.notificationsDenied)')
+    }
+    expect(sheet).toContain('Binding(get: { model.announcementsOn }, set:')
+    expect(sheet).toContain(
+      '.disabled(model.notificationsDenied && !model.announcementsOn)',
+    )
     const model = await swift('AppModel.swift')
     const check = model.slice(
       model.indexOf('func checkNotifications('),

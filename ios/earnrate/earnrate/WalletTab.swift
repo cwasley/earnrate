@@ -268,7 +268,15 @@ private struct WalletList: View {
                     .padding(.top, 4)
                     .padding(.bottom, 6)
                     .textCase(nil)
+                    .offerAnchor(model.walletNotificationOffer, current: walletIsVisible)
                 }
+            }
+
+            if let offer = model.walletNotificationOffer, model.showsNotificationOffer(offer) {
+                Section {
+                    NotificationOfferRow(placement: offer, openStoreSetup: offer == .store ? { explainingNudges = true } : nil)
+                }
+                .surfaceRows()
             }
 
             if !home.plans.tiles.isEmpty {
@@ -281,13 +289,6 @@ private struct WalletList: View {
                     RowLink(value: Route.purchases) {
                         Text(count == 1 ? text.list.attentionOne : "\(count) \(text.list.attention)")
                     }
-                }
-                .surfaceRows()
-            }
-
-            if let text = model.home?.nudges, !home.cards.isEmpty, !StoreNudges.shared.on, !StoreNudges.shared.offerDismissed {
-                Section {
-                    NudgeOffer(text: text) { explainingNudges = true }
                 }
                 .surfaceRows()
             }
@@ -338,8 +339,13 @@ private struct WalletList: View {
                 Section {
                     if WatchPurchaseTodo.count(in: model) > 0 { WatchPurchaseTodo() }
                     ForEach(allTodo ? home.todo : Array(home.todo.prefix(home.todoShown))) { item in
+                        let placement = NotificationOffers.Placement.todo(item.id)
                         TodoRow(item: item, open: open)
                             .id(item.id)
+                            .offerAnchor(item.reminderEligible ? placement : nil, current: walletIsVisible)
+                        if item.reminderEligible && model.showsNotificationOffer(placement) {
+                            NotificationOfferRow(placement: placement)
+                        }
                     }
                     if let more = home.todoMore {
                         Button(allTodo ? home.todoFewer : more) {
@@ -351,12 +357,6 @@ private struct WalletList: View {
                         Text(note.text)
                             .font(.footnote)
                             .foregroundStyle(Color.inkSecondary)
-                    }
-                    if model.showsReminderOffer, let offer = home.reminderOffer {
-                        ReminderOfferRow(offer: offer)
-                    } else if model.showsNewsOffer, let offer = home.reminderOffer {
-                        NewsOfferRow(offer: offer)
-                            .id(Self.newsOfferId)
                     }
                 } header: {
                     Text(home.todoTitle)
@@ -409,7 +409,9 @@ private struct WalletList: View {
     private static let todoId = "todo"
     private static let worthId = "worth"
     private static let easyId = "easy"
-    private static let newsOfferId = "news-offer"
+    private var walletIsVisible: Bool {
+        model.tab == .wallet && model.walletPath.isEmpty && !explainingNudges
+    }
 
     private func currentScore() -> WalletScore? {
         #if DEBUG
@@ -438,7 +440,7 @@ private struct WalletList: View {
         case "plans":
             try? await Task.sleep(for: .milliseconds(600))
             proxy.scrollTo(PlanSection.id, anchor: .top)
-        case "todo":
+        case "todo", "offer-todo":
             for pause in [1200, 800] {
                 try? await Task.sleep(for: .milliseconds(pause))
                 proxy.scrollTo(Self.todoId, anchor: UnitPoint(x: 0.5, y: 0.25))
@@ -446,14 +448,6 @@ private struct WalletList: View {
         case "worth":
             try? await Task.sleep(for: .milliseconds(1500))
             proxy.scrollTo(Self.worthId, anchor: .bottom)
-        case "news-offer":
-            for _ in 0..<40 where !model.showsNewsOffer || home.reminderOffer == nil {
-                try? await Task.sleep(for: .milliseconds(250))
-            }
-            for pause in [800, 800] {
-                try? await Task.sleep(for: .milliseconds(pause))
-                proxy.scrollTo(Self.newsOfferId, anchor: .center)
-            }
         case "deck":
             for step in 1...8 {
                 try? await Task.sleep(for: .milliseconds(1100))
@@ -794,125 +788,6 @@ private struct TodoRow: View {
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .combine)
-    }
-}
-
-// Store nudges, offered once near the top of My wallet while they're off:
-// the button explains them first (and turns on automatic nudges), the X
-// puts the card away for good. The setting stays in Settings.
-private struct NudgeOffer: View {
-    let text: NudgeText
-    let open: () -> Void
-
-    var body: some View {
-        HStack(alignment: .top, spacing: 12) {
-            Image(systemName: "bell.badge.fill")
-                .font(.title3)
-                .foregroundStyle(Color.onAccent)
-                .frame(width: 40, height: 40)
-                .background(Color("AccentColor"), in: RoundedRectangle(cornerRadius: 10))
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 4) {
-                Text(text.offer.title)
-                    .font(.subheadline.weight(.semibold))
-                Text(text.offer.text)
-                    .font(.footnote)
-                    .foregroundStyle(Color.inkSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                Button(text.offer.button, action: open)
-                    .buttonStyle(AccentButtonStyle())
-                    .padding(.top, 6)
-            }
-            Spacer(minLength: 0)
-            Button {
-                withAnimation { StoreNudges.shared.dismissOffer() }
-            } label: {
-                Image(systemName: "xmark")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(Color.inkSecondary)
-                    .frame(width: 28, height: 28)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(text.offer.close)
-        }
-        .padding(.vertical, 4)
-    }
-}
-
-// Asked once, the first time the to-do has a deadline: either answer puts
-// it away for good, and the switch stays in Settings.
-private struct ReminderOfferRow: View {
-    @Environment(AppModel.self) private var model
-    let offer: WalletHome.ReminderOffer
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Label {
-                Text(offer.text)
-                    .font(.subheadline)
-            } icon: {
-                Image(systemName: "bell")
-                    .foregroundStyle(.tint)
-            }
-            OfferButtons(yes: offer.yes, no: offer.no) {
-                Task { await model.acceptReminderOffer() }
-            } onNo: {
-                withAnimation { model.answerReminderOffer() }
-            }
-        }
-        .padding(.vertical, 4)
-    }
-}
-
-// Right after Remind me was allowed, in its place: reminders are on, and
-// big card news is offered once. Either answer puts it away for good.
-private struct NewsOfferRow: View {
-    @Environment(AppModel.self) private var model
-    let offer: WalletHome.ReminderOffer
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("\(Image(systemName: "checkmark")) \(offer.on)")
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(Color.positive)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(offer.news.ask)
-                    .font(.subheadline)
-                Text(offer.news.line)
-                    .font(.footnote)
-                    .foregroundStyle(Color.inkSecondary)
-            }
-            .fixedSize(horizontal: false, vertical: true)
-            OfferButtons(yes: offer.news.yes, no: offer.news.no) {
-                withAnimation { model.answerNewsOffer(true) }
-            } onNo: {
-                withAnimation { model.answerNewsOffer(false) }
-            }
-        }
-        .padding(.vertical, 4)
-    }
-}
-
-// Side by side, stacked at the accessibility sizes.
-private struct OfferButtons: View {
-    let yes: String
-    let no: String
-    let onYes: () -> Void
-    let onNo: () -> Void
-    @Environment(\.dynamicTypeSize) private var size
-
-    var body: some View {
-        let layout = size.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
-            : AnyLayout(HStackLayout(spacing: 8))
-        layout {
-            Button(yes, action: onYes)
-                .buttonStyle(AccentButtonStyle())
-            Button(no, action: onNo)
-                .font(.subheadline.weight(.semibold))
-                .buttonStyle(.borderless)
-        }
     }
 }
 

@@ -271,10 +271,9 @@ struct BillRequest: Equatable {
     var webPage: WebPage?
     private(set) var nudgeDismissed: Bool
     private(set) var remindersOn: Bool
-    private(set) var reminderOfferAnswered: Bool
-    private(set) var newsOfferAnswered: Bool
-    // Only for the visit where Remind me in the to-do turned reminders on.
-    private(set) var newsOfferPending = false
+    private var notificationOffers = NotificationOffers()
+    @ObservationIgnored private let notificationOfferDefaults = UserDefaults.standard
+    @ObservationIgnored private var notificationSwitchPending = false
     // The phone has notifications off for earnrate, so reminders can't be.
     private(set) var notificationsDenied = false
     // The phone lets earnrate notify, so card changes can be told.
@@ -301,6 +300,13 @@ struct BillRequest: Equatable {
         settings: { [unowned self] in copySettings },
         apply: { [unowned self] settings in try restoreCopy(settings) },
         publish: { [unowned self] saved, changed in
+            if walletLoaded, !notificationOffers.history.gotValue,
+               saved.entries.contains(where: { row in
+                   (row.state == .recorded || ([.nothing, .needsKind].contains(row.state) && row.spending != nil))
+                       && !ApplePayLog.shared.entries.contains { $0.id == row.id }
+               }) {
+                noteNotificationValue()
+            }
             ApplePayLog.shared.publish(saved)
             // A Watch purchase settled here (booked, matched, undone): its Watch hears.
             if let inbox = WatchInbox.shared(), WatchBooking.follow(saved, inbox: inbox) {
@@ -380,8 +386,7 @@ struct BillRequest: Equatable {
     private static let billPicksKey = "bills"
     nonisolated private static let dataCheckedKey = "cardDataChecked"
     private static let remindersKey = "remindersOn"
-    private static let reminderOfferKey = "reminderOfferAnswered"
-    private static let newsOfferKey = "newsOfferAnswered"
+    private static let notificationOffersKey = "notificationOffers"
     private static let indexedKey = "spotlightIndexedPlaces"
     private static let firstOpenedKey = "firstOpenedDay"
     private static let lastOpenedKey = "lastOpenedDay"
@@ -402,18 +407,88 @@ struct BillRequest: Equatable {
     // Not until the saved wallet has loaded, or it flashes for people with cards.
     var showsNudge: Bool { walletLoaded && !hasCards && !nudgeDismissed }
 
-    var showsReminderOffer: Bool {
-        #if DEBUG
-        if screenshotDetail == "news-offer" { return false }
-        #endif
-        return walletHome.reminderOffer != nil && !remindersOn && !reminderOfferAnswered
+    private var blockedOffers: Set<NotificationOffers.Kind> {
+        var blocked = NotificationOffers.priorChoices(notificationOfferDefaults)
+        if StoreNudges.shared.on || StoreNudges.shared.offerDismissed { blocked.insert(.store) }
+        if remindersOn { blocked.insert(.deadlines) }
+        if cardChangesOn { blocked.insert(.changes) }
+        if announcementsOn { blocked.insert(.news) }
+        return blocked
     }
 
-    var showsNewsOffer: Bool {
-        #if DEBUG
-        if screenshotDetail == "news-offer" { return walletHome.reminderOffer != nil && !newsOfferAnswered }
-        #endif
-        return newsOfferPending && !newsOfferAnswered && remindersOn && notificationsAllowed && !announcementsOn
+    private var canOfferNotifications: Bool {
+        walletLoaded && !showingWelcome && !addingCards && !addCardsOnScreen
+            && !showingSettings && dayOneInvite == nil && incoming == nil && webPage == nil
+    }
+
+    var walletNotificationOffer: NotificationOffers.Placement? {
+        if canShowNotificationOffer(.store) { return .store }
+        if canShowNotificationOffer(.changes) { return .changes }
+        return nil
+    }
+
+    func canShowNotificationOffer(_ placement: NotificationOffers.Placement) -> Bool {
+        guard canOfferNotifications,
+              (placement.kind != .store && placement.kind != .changes || hasCards)
+        else { return false }
+        if case .todo = placement, canShowNotificationOffer(.store) { return false }
+        return notificationOffers.canShow(placement, blocked: blockedOffers, now: .now, calendar: .current)
+    }
+
+    func showsNotificationOffer(_ placement: NotificationOffers.Placement) -> Bool {
+        notificationOffers.isShowing(placement, blocked: blockedOffers, now: .now, calendar: .current)
+    }
+
+    func showNotificationOffer(_ placement: NotificationOffers.Placement) {
+        guard canShowNotificationOffer(placement) else { return }
+        updateNotificationOffers { _ = $0.show(placement, blocked: blockedOffers, now: .now, calendar: .current) }
+    }
+
+    func noteNotificationForeground() {
+        updateNotificationOffers { $0.foreground(hasCards: hasCards, now: .now, calendar: .current) }
+    }
+
+    func endNotificationForeground() {
+        notificationOffers.background()
+    }
+
+    func noteNotificationAnswer(_ title: String) {
+        updateNotificationOffers { $0.openAnswer(title) }
+    }
+
+    private func noteNotificationValue() {
+        updateNotificationOffers { $0.completeValue() }
+    }
+
+    func retireNotificationOffer(_ kind: NotificationOffers.Kind) {
+        updateNotificationOffers { $0.retire(kind) }
+    }
+
+    private func updateNotificationOffers(_ update: (inout NotificationOffers) -> Void) {
+        var next = notificationOffers
+        update(&next)
+        if next.history != notificationOffers.history {
+            #if DEBUG
+            if notificationOfferDefaults.object(forKey: "EarnrateOfferDays") == nil {
+                notificationOfferDefaults.set(try? JSONEncoder().encode(next.history), forKey: Self.notificationOffersKey)
+            }
+            #else
+            notificationOfferDefaults.set(try? JSONEncoder().encode(next.history), forKey: Self.notificationOffersKey)
+            #endif
+        }
+        notificationOffers = next
+    }
+
+    var showsDayOneNotificationOffer: Bool {
+        let path: [Route]
+        switch tab {
+        case .store: path = storePath
+        case .wallet: path = walletPath
+        case .next: path = nextPath
+        case .cards: path = cardsPath
+        }
+        if case .dayOne = path.last { return true }
+        return false
     }
 
     @ObservationIgnored private var retryAfterUnlock = false
@@ -424,10 +499,25 @@ struct BillRequest: Equatable {
         recents = UserDefaults.standard.stringArray(forKey: Self.recentsKey) ?? []
         nudgeDismissed = UserDefaults.standard.bool(forKey: Self.nudgeKey)
         remindersOn = UserDefaults.standard.bool(forKey: Self.remindersKey)
-        reminderOfferAnswered = UserDefaults.standard.bool(forKey: Self.reminderOfferKey)
-        newsOfferAnswered = UserDefaults.standard.bool(forKey: Self.newsOfferKey)
         filters = UserDefaults.standard.data(forKey: Self.filtersKey)
             .flatMap { try? JSONDecoder().decode(NextFilters.self, from: $0) } ?? NextFilters()
+        if let data = UserDefaults.standard.data(forKey: Self.notificationOffersKey),
+           let history = try? JSONDecoder().decode(NotificationOffers.History.self, from: data) {
+            notificationOffers = NotificationOffers(history: history)
+        }
+        #if DEBUG
+        if UserDefaults.standard.object(forKey: "EarnrateOfferDays") != nil {
+            let days = min(5, max(0, UserDefaults.standard.integer(forKey: "EarnrateOfferDays")))
+            notificationOffers = NotificationOffers()
+            for offset in 0..<days {
+                if let day = Calendar.current.date(byAdding: .day, value: -offset, to: .now) {
+                    notificationOffers.foreground(hasCards: true, now: day, calendar: .current)
+                }
+            }
+            if days > 0 { notificationOffers.completeValue() }
+            notificationOffers.background()
+        }
+        #endif
         // Versions before 1.4 kept no word on whether the reward kind was
         // picked. One saved that isn't the default was, so an update keeps
         // it instead of following the saved cards.
@@ -474,6 +564,9 @@ struct BillRequest: Equatable {
         do {
             let opened = UserDefaults.standard.string(forKey: Self.firstOpenedKey) != nil
             try await purchases.classifyInstall(opened: opened, note: WalletCopy.noteInstall)
+            await checkNotifications()
+            NotificationOffers.migrateCardChanges(notificationOfferDefaults, opened: opened, allowed: notificationsAllowed)
+            cardChangesOn = CardChanges.on
         } catch {
             retryAfterUnlock = true
             if UIApplication.shared.isProtectedDataAvailable { phase = .failed("Couldn't read My wallet.") }
@@ -584,6 +677,12 @@ struct BillRequest: Equatable {
             home = try await request("home", Self.homeFields)
             if let home { StoreNudges.shared.useText(home.nudges) }
             dayOne.load()
+            #if DEBUG
+            if let id = UserDefaults.standard.string(forKey: "EarnrateOfferDayOne"),
+               let added = Self.addedDays(wallet.load())[id] {
+                dayOne.record(id, added: added)
+            }
+            #endif
             do {
                 try await refreshWallet()
             } catch {
@@ -642,6 +741,7 @@ struct BillRequest: Equatable {
             // After a reinstall, Welcome back shows in place of the welcome.
             let offered = arriving ? false : await lookForCopy()
             if welcome && !offered { showingWelcome = true }
+            if notificationOffers.foregrounded { noteNotificationForeground() }
         } catch {
             phase = .failed(error.localizedDescription)
             return
@@ -661,7 +761,7 @@ struct BillRequest: Equatable {
     // `compare:amex-gold,chase-sapphire-preferred` (from the first card's page),
     // `wallet:sheet` (scrolled to the cheat sheet), `wallet:deck` (each
     // card brought forward in turn), `wallet:worth` (the year's figure's
-    // (i) open) or `wallet:news-offer` (the to-do's big card news offer),
+    // (i) open),
     // `credits-back` (Back from the score's credits step),
     // `score-race` (a credit marked and put back before its score's card
     // part lands),
@@ -1055,6 +1155,8 @@ struct BillRequest: Equatable {
     // first engine, and the screens open whatever data is stored by then.
     func refreshInBackground() async {
         guard !Task.isCancelled else { return }
+        let opened = notificationOfferDefaults.string(forKey: Self.firstOpenedKey) != nil
+        NotificationOffers.migrateCardChanges(notificationOfferDefaults, opened: opened, allowed: await CardChanges.allowed())
         OfferWatch.scheduleRefresh()
         if isReady {
             await checkForData()
@@ -2638,7 +2740,19 @@ struct BillRequest: Equatable {
 
     @discardableResult
     func edit(_ id: String, _ edit: [String: Any]) async -> String? {
-        await change("editCard", ["id": id, "edit": edit])
+        let todo = notificationOffers.history.gotValue ? [] : walletHome.todo.filter { item in
+            (item.cardId == id || item.cards.contains { $0.cardId == id }) && item.focus != nil
+        }
+        let error = await change("editCard", ["id": id, "edit": edit])
+        if error == nil, todo.contains(where: { before in
+            !walletHome.todo.contains { after in
+                after.title == before.title && after.focus == before.focus
+                    && (after.cardId == id || after.cards.contains { $0.cardId == id })
+            }
+        }) {
+            noteNotificationValue()
+        }
+        return error
     }
 
     @discardableResult
@@ -2695,14 +2809,18 @@ struct BillRequest: Equatable {
     }
 
     func dayOneScreen(_ id: String, preview: Bool) async throws -> DayOneScreen {
-        try await request("dayOneScreen", ["id": id, "preview": preview, "icloud": walletCopyOn, "today": Day.text(.now)], wallet: true)
+        try await request("dayOneScreen", ["id": id, "preview": preview, "icloud": walletCopyOn, "today": Day.text(.now), "adds": dayOne.fields], wallet: true)
     }
 
     // One credit's answer: `was` is the answer the screen showed, so one
     // another screen changed first is refused rather than written over.
     func dayOneCredit(_ id: String, credit: String, answer: String, was: DayOneAnswer?) async -> String? {
         let edit: [String: Any] = ["id": id, "credit": credit, "answer": answer, "was": was?.rawValue ?? NSNull()]
-        return await change("dayOneCredit", ["edit": edit, "today": Day.text(.now)])
+        return await change("dayOneCredit", ["edit": edit, "today": Day.text(.now)]) { _ in
+            if was == nil, ["use", "skip"].contains(answer) {
+                self.noteNotificationValue()
+            }
+        }
     }
 
     func dayOneOffer(_ id: String, preview: Bool, opened: String? = nil, draft: OfferDraft? = nil) async throws -> DayOneOffer {
@@ -3442,26 +3560,25 @@ struct BillRequest: Equatable {
         return stores.filter { seen.insert($0.id.lowercased()).inserted }
     }
 
-    // Reminders on or off. Turning them on is when the phone asks to allow
-    // notifications; refused, they stay off.
     func setReminders(_ on: Bool) async {
-        if await switchReminders(on) { await scheduleReminders() }
-    }
-
-    // The switch alone, without planning the reminders: true when they're on.
-    private func switchReminders(_ on: Bool) async -> Bool {
-        answerReminderOffer()
+        guard !notificationSwitchPending else { return }
+        notificationSwitchPending = true
+        defer { notificationSwitchPending = false }
         guard on else {
             remindersOn = false
             UserDefaults.standard.set(false, forKey: Self.remindersKey)
+            retireNotificationOffer(.deadlines)
             await ReminderSchedule.clear()
-            return false
+            return
         }
         let allowed = await ReminderSchedule.allow()
         noteNotifications(allowed)
-        remindersOn = allowed
-        UserDefaults.standard.set(allowed, forKey: Self.remindersKey)
-        return allowed
+        if allowed {
+            remindersOn = true
+            UserDefaults.standard.set(true, forKey: Self.remindersKey)
+            retireNotificationOffer(.deadlines)
+        }
+        if allowed { await scheduleReminders() }
     }
 
     // Watching an offer needs notifications; refused, it stays off.
@@ -3508,24 +3625,19 @@ struct BillRequest: Equatable {
     }
     #endif
 
-    func answerReminderOffer() {
-        reminderOfferAnswered = true
-        UserDefaults.standard.set(true, forKey: Self.reminderOfferKey)
+    func awaitNotificationSettings(_ kind: NotificationOffers.Kind) {
+        updateNotificationOffers { $0.awaitSettings(kind) }
     }
 
-    // Remind me in the to-do. Allowed, it offers big card news once, with
-    // no second ask to allow notifications.
-    // "Reminders on" shows before they're planned, which takes a moment.
-    func acceptReminderOffer() async {
-        let on = await switchReminders(true)
-        newsOfferPending = remindersOn && !announcementsOn && !newsOfferAnswered
-        if on { await scheduleReminders() }
-    }
-
-    func answerNewsOffer(_ yes: Bool) {
-        newsOfferAnswered = true
-        UserDefaults.standard.set(true, forKey: Self.newsOfferKey)
-        if yes { Task { await setAnnouncements(true) } }
+    func acceptNotificationOffer(_ kind: NotificationOffers.Kind) async {
+        let wasDenied = notificationsDenied
+        switch kind {
+        case .store: break
+        case .deadlines: await setReminders(true)
+        case .changes: await setCardChanges(true)
+        case .news: await setAnnouncements(true)
+        }
+        if !wasDenied && notificationsDenied { retireNotificationOffer(kind) }
     }
 
     // Whether notifications were turned off in the Settings app since.
@@ -3548,6 +3660,11 @@ struct BillRequest: Equatable {
         notificationsDenied = await ReminderSchedule.denied()
         notificationsAllowed = await CardChanges.allowed()
         cardChangesOn = CardChanges.on
+        if notificationOffers.history.pendingSettings != nil {
+            var kind: NotificationOffers.Kind?
+            updateNotificationOffers { kind = $0.takePendingSettings(allowed: notificationsAllowed) }
+            if let kind { await acceptNotificationOffer(kind) }
+        }
     }
 
     // After an ask to allow notifications.
@@ -3557,29 +3674,43 @@ struct BillRequest: Equatable {
         cardChangesOn = CardChanges.on
     }
 
-    // Card change notifications on or off. On, the phone asks to allow
-    // notifications if it never has, as turning on reminders does.
     func setCardChanges(_ on: Bool) async {
-        cardChangesOn = on
-        CardChanges.setOn(on)
-        guard on else { return }
-        noteNotifications(await ReminderSchedule.allow())
+        guard !notificationSwitchPending else { return }
+        notificationSwitchPending = true
+        defer { notificationSwitchPending = false }
+        guard on else {
+            CardChanges.setOn(false)
+            cardChangesOn = false
+            retireNotificationOffer(.changes)
+            return
+        }
+        let allowed = await ReminderSchedule.allow()
+        if allowed {
+            CardChanges.setOn(allowed)
+            retireNotificationOffer(.changes)
+        }
+        noteNotifications(allowed)
     }
 
-    // Announcements on or off: on asks to allow notifications if the phone
-    // never has, and refused, the switch goes back off.
     func setAnnouncements(_ on: Bool) async {
+        guard !notificationSwitchPending else { return }
+        notificationSwitchPending = true
+        defer { notificationSwitchPending = false }
         guard on else {
             announcementsOn = false
             await Announcements.setOn(false)
             await Announcements.plan()
+            retireNotificationOffer(.news)
             return
         }
         let allowed = await ReminderSchedule.allow()
         noteNotifications(allowed)
-        announcementsOn = allowed
-        await Announcements.setOn(allowed)
-        if allowed { await Announcements.plan() }
+        if allowed {
+            announcementsOn = allowed
+            await Announcements.setOn(allowed)
+            retireNotificationOffer(.news)
+            await Announcements.plan()
+        }
     }
 
     func whatChanged() async throws -> WhatChanged {

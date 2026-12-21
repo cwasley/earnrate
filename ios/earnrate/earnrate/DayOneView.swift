@@ -91,7 +91,7 @@ struct DayOneView: View {
             }
 
             if !screen.pending.isEmpty {
-                tiles(screen.pendingTitle, screen.pending, footnote: screen.footnote)
+                tiles(screen.pendingTitle, screen.pending, footnote: screen.footnote, reminderCredit: screen.reminderCredit)
             }
             if !screen.reviewed.isEmpty {
                 tiles(screen.reviewedTitle, screen.reviewed, footnote: screen.pending.isEmpty ? screen.footnote : nil)
@@ -202,7 +202,7 @@ struct DayOneView: View {
         .padding(.vertical, 6)
     }
 
-    private func tiles(_ title: String, _ credits: [DayOneCredit], footnote: String?) -> some View {
+    private func tiles(_ title: String, _ credits: [DayOneCredit], footnote: String?, reminderCredit: String? = nil) -> some View {
         Section {
             let columns = size.isAccessibilitySize
                 ? [GridItem(.flexible())]
@@ -215,10 +215,16 @@ struct DayOneView: View {
                         .accessibilityLabel(credit.spoken)
                         .accessibilityAddTraits(.isButton)
                         .accessibilityFocused($focused, equals: credit.id)
+                        .offerAnchor(credit.id == reminderCredit ? .dayOne(id, credit.id) : nil,
+                                     current: model.showsDayOneNotificationOffer && !preview && open == nil)
                 }
             }
             .listRowBackground(Color.clear)
             .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
+            if let reminderCredit, model.showsNotificationOffer(.dayOne(id, reminderCredit)) {
+                NotificationOfferRow(placement: .dayOne(id, reminderCredit))
+                    .listRowBackground(Color.surface)
+            }
         } header: {
             SectionTitle(title)
         } footer: {

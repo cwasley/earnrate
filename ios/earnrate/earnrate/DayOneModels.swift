@@ -58,6 +58,7 @@ nonisolated struct DayOneScreen: Decodable, Hashable {
     let progress: Progress?
     let pendingTitle: String
     let pending: [DayOneCredit]
+    let reminderCredit: String?
     let reviewedTitle: String
     let reviewed: [DayOneCredit]
     let footnote: String?

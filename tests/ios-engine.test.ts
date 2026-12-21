@@ -2190,11 +2190,15 @@ describe('phase 2: widgets, Siri, Spotlight and reminders', () => {
       ),
     ).toBe(false)
     expect(
-      walletHome({ wallet: walletWith(['amex-gold']), today }).reminderOffer,
-    ).toBeNull()
-    expect(walletHome({ wallet, today: '2026-12-20' }).reminderOffer).not.toBe(
-      null,
-    )
+      walletHome({ wallet: walletWith(['amex-gold']), today }).todo.some(
+        (row) => row.reminderEligible,
+      ),
+    ).toBe(false)
+    expect(
+      walletHome({ wallet, today: '2026-12-20' }).todo.some(
+        (row) => row.reminderEligible,
+      ),
+    ).toBe(true)
   })
 
   test('the same thing to do on several cards is one row, with the cards to pick', () => {
@@ -2310,18 +2314,17 @@ describe('phase 2: widgets, Siri, Spotlight and reminders', () => {
 
   test('the offer to remind shows only with a deadline in the to-do', () => {
     const dated = walletWith(['chase-freedom-flex'])
-    expect(walletHome({ wallet: dated, today }).reminderOffer).toMatchObject({
-      yes: 'Remind me',
-      on: 'Reminders on',
-      news: {
-        ask: 'Also tell me about big card news?',
-        line: 'A new card or a short-lived offer, a few times a year at most.',
-        yes: 'Tell me',
-        no: 'No thanks',
-      },
-    })
+    expect(
+      walletHome({ wallet: dated, today }).todo.some(
+        (row) => row.reminderEligible,
+      ),
+    ).toBe(true)
     const none = walletWith(['citi-double-cash'])
-    expect(walletHome({ wallet: none, today }).reminderOffer).toBeNull()
+    expect(
+      walletHome({ wallet: none, today }).todo.some(
+        (row) => row.reminderEligible,
+      ),
+    ).toBe(false)
     expect(walletSettings({ wallet: none }).reminders.label).toBe(
       'Deadlines and credit setup',
     )
@@ -7247,6 +7250,25 @@ describe('the app says it in figures, with the sentences a tap away', () => {
       const dollars = Number(net.replace(/[^\d]/g, ''))
       expect(net).toMatch(dollars > 0 ? /^\+\$[\d,]+$/ : /^\$0$/)
     }
+  })
+
+  test('notification offer titles match their Settings switches', async () => {
+    const swift = await readFile(
+      'ios/earnrate/earnrate/NotificationOffers.swift',
+      'utf8',
+    )
+    const settings = walletSettings({})
+    const titles = swift.slice(
+      swift.indexOf('private var title:'),
+      swift.indexOf('private var line:'),
+    )
+    for (const [kind, label] of Object.entries({
+      store: home().nudges.toggle,
+      deadlines: settings.reminders.label,
+      changes: settings.cardChanges.label,
+      news: settings.announcements.label,
+    }))
+      expect(titles).toContain(`case .${kind}: "${label}"`)
   })
 
   test("settings footers are one line and where it's worked out, with only what they don't say a tap away", () => {

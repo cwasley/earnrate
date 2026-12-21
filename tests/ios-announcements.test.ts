@@ -1,4 +1,4 @@
-import { readFile } from 'node:fs/promises'
+import { readFile, readdir } from 'node:fs/promises'
 import path from 'node:path'
 import { describe, expect, test } from 'vitest'
 import { ROOT } from './helpers.ts'
@@ -28,58 +28,34 @@ describe('the announcements switch', () => {
     )
   })
 
-  test('is turned on only in Settings or by Tell me after Remind me, never during onboarding', async () => {
-    const files = [
-      'AddCardsFlow.swift',
-      'WalletTab.swift',
-      'StoreTab.swift',
-      'NextCardTab.swift',
-      'CardsTab.swift',
-      'EarnrateApp.swift',
-    ]
-    for (const file of files)
-      expect(await swift(file)).not.toContain('setAnnouncements')
-    expect(await swift('WalletSettingsSheet.swift')).toMatch(
-      /isOn: Binding\(get: \{ model\.announcementsOn && model\.notificationsAllowed \}, set: \{ on in\s*Task \{ await model\.setAnnouncements\(on\) \}\s*\}\)\) \{\s*NotifyLabel\(title: settings\.announcements\.label/,
-    )
-    const model = withoutDebug(await swift('AppModel.swift'))
-    expect(model.match(/setAnnouncements\(/g)).toHaveLength(2)
-    expect(body(model, 'func answerNewsOffer(')).toContain(
-      'if yes { Task { await setAnnouncements(true) } }',
-    )
-    expect(model.match(/answerNewsOffer\(/g)).toHaveLength(1)
-    expect(withoutDebug(await swift('WalletTab.swift'))).toMatch(
-      /model\.answerNewsOffer\(true\)[\s\S]*model\.answerNewsOffer\(false\)/,
-    )
+  test('only Settings and accepting the news offer call setAnnouncements, never onboarding', async () => {
+    for (const file of await readdir(SWIFT)) {
+      if (!file.endsWith('.swift')) continue
+      const source = withoutDebug(await swift(file))
+      const calls = source.match(/setAnnouncements\(/g) ?? []
+      if (file === 'AppModel.swift') {
+        expect(calls).toHaveLength(2)
+        expect(body(source, 'func acceptNotificationOffer(')).toContain(
+          'case .news: await setAnnouncements(true)',
+        )
+      } else if (file === 'WalletSettingsSheet.swift') {
+        expect(calls).toHaveLength(1)
+        expect(source).toContain('Task { await model.setAnnouncements(on) }')
+      } else {
+        expect(calls, file).toHaveLength(0)
+      }
+    }
   })
 
-  test('is offered once, only right after Remind me was allowed, while news is off', async () => {
-    const model = await swift('AppModel.swift')
-    const shows = withoutDebug(body(model, 'var showsNewsOffer: Bool'))
-    expect(shows).toContain(
-      'return newsOfferPending && !newsOfferAnswered && remindersOn && notificationsAllowed && !announcementsOn',
+  test('news has a direct switch and an offer on unfiltered Cards', async () => {
+    const cards = await swift('CardsTab.swift')
+    expect(cards).toMatch(
+      /if query\.isEmpty \{[^]*?index\.rules\.title[^]*?offerAnchor\(\.news/,
     )
-    expect(model).toContain('private(set) var newsOfferPending = false\n')
-    const accept = body(model, 'func acceptReminderOffer()')
-    expect(accept).toMatch(
-      /let on = await switchReminders\(true\)\s*newsOfferPending = remindersOn && !announcementsOn && !newsOfferAnswered\s*if on \{ await scheduleReminders\(\) \}/,
-    )
-    expect(accept).not.toContain('ReminderSchedule.allow')
-    const answer = body(model, 'func answerNewsOffer(')
-    expect(
-      answer.indexOf(
-        'UserDefaults.standard.set(true, forKey: Self.newsOfferKey)',
-      ),
-    ).toBeLessThan(answer.indexOf('setAnnouncements'))
-    expect(model).toContain(
-      'newsOfferAnswered = UserDefaults.standard.bool(forKey: Self.newsOfferKey)',
-    )
-    const wallet = withoutDebug(await swift('WalletTab.swift'))
-    expect(wallet).toMatch(
-      /if model\.showsReminderOffer, let offer = home\.reminderOffer \{\s*ReminderOfferRow\(offer: offer\)\s*\} else if model\.showsNewsOffer, let offer = home\.reminderOffer \{\s*NewsOfferRow\(offer: offer\)/,
-    )
-    expect(wallet).toContain('Task { await model.acceptReminderOffer() }')
-    expect(wallet).not.toContain('model.setReminders(true)')
+    expect(cards).toContain('NotificationOfferRow(placement: .news)')
+    const model = withoutDebug(await swift('AppModel.swift'))
+    expect(model).not.toContain('newsOfferPending')
+    expect(await swift('WalletTab.swift')).not.toContain('NewsOfferRow')
   })
 
   test('shares the Notify me footnote, its own footer behind the (i) with the other two', async () => {

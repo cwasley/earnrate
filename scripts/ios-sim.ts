@@ -122,7 +122,8 @@ function endedTripArgs(): string[] {
   ]
 }
 
-type WalletName = 'empty' | 'one' | 'nine' | 'smoke' | 'trip'
+type WalletName =
+  'empty' | 'one' | 'nine' | 'smoke' | 'trip' | 'offers' | 'offers-todo'
 
 // Partner's cards kept for one launch (`-EarnratePartner`).
 const PARTNER = [
@@ -150,7 +151,44 @@ export const SCREENS: Screen[] = [
   { name: 'wallet-plans', open: 'wallet:plans' },
   { name: 'wallet-plans-empty', open: 'wallet:plans', wallet: 'empty' },
   { name: 'wallet-deck', open: 'wallet:deck', wait: 10 },
-  { name: 'wallet-news-offer', open: 'wallet:news-offer', wait: 6 },
+  {
+    name: 'offer-store-alerts',
+    open: 'wallet',
+    wallet: 'offers',
+    args: ['-EarnrateOfferDays', '1'],
+  },
+  {
+    name: 'offer-card-changes',
+    open: 'wallet',
+    wallet: 'offers',
+    args: ['-EarnrateOfferDays', '3', '-storeNudgesOfferDismissed', 'YES'],
+  },
+  {
+    name: 'offer-big-card-news',
+    open: 'cards',
+    wallet: 'empty',
+    args: ['-EarnrateOfferDays', '5', '-welcomed', 'YES'],
+  },
+  {
+    name: 'offer-deadlines-todo',
+    open: 'wallet:offer-todo',
+    wallet: 'offers-todo',
+    wait: 7,
+    args: ['-EarnrateOfferDays', '1', '-storeNudgesOfferDismissed', 'YES'],
+  },
+  {
+    name: 'offer-deadlines-day-one',
+    open: 'day-one:amex-gold',
+    wallet: 'offers',
+    args: ['-EarnrateOfferDays', '1', '-EarnrateOfferDayOne', 'amex-gold'],
+  },
+  {
+    name: 'offer-settings',
+    open: 'settings:news',
+    wallet: 'offers',
+    wait: 6,
+    args: ['-EarnrateOfferDays', '1'],
+  },
   { name: 'settings', open: 'settings' },
   { name: 'settings-notify', open: 'settings:news', wait: 6 },
   { name: 'settings-notify-off', open: 'settings:notify-off', wait: 6 },
@@ -896,6 +934,17 @@ export async function wallet(name: string): Promise<Wallet | null> {
   if (name === 'empty') return null
   if (name === 'one')
     return WalletSchema.parse({ cards: [{ id: 'amex-gold' }] })
+  if (name === 'offers' || name === 'offers-todo')
+    return WalletSchema.parse({
+      cards: [
+        {
+          id: 'amex-gold',
+          added: daysAgo(0),
+          ...(name === 'offers-todo' && { anniversary: daysAgo(-10).slice(5) }),
+        },
+        { id: 'citi-double-cash' },
+      ],
+    })
   if (name === 'trip')
     return WalletSchema.parse({
       cards: [

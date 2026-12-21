@@ -18,13 +18,14 @@ enum ReminderSchedule {
     private static var center: UNUserNotificationCenter { .current() }
 
     static func allow() async -> Bool {
+        let permission: NotificationOffers.Permission
         switch await center.notificationSettings().authorizationStatus {
-        case .notDetermined:
-            return (try? await center.requestAuthorization(options: [.alert, .sound])) ?? false
-        case .denied:
-            return false
-        default:
-            return true
+        case .notDetermined: permission = .undecided
+        case .denied: permission = .denied
+        default: permission = .allowed
+        }
+        return await permission.resolve {
+            (try? await center.requestAuthorization(options: [.alert, .sound])) ?? false
         }
     }
 
