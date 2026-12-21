@@ -123,7 +123,7 @@ test('the ranking header uses the title for the current scope', () => {
 
 test('both hero backgrounds have continuous corners', () => {
   const hero = swift('Deck').split('struct AnswerHero: View')[1]
-  for (const radius of [12, 22]) {
+  for (const radius of ['12', '22']) {
     expect(hero).toContain(
       `RoundedRectangle(cornerRadius: ${radius}, style: .continuous)`,
     )
