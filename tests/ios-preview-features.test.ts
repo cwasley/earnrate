@@ -175,7 +175,7 @@ describe('what the preview gate turns on', () => {
 
   test('loads the last list before nudges start and leaves Release without the preview label', () => {
     expect(source('earnrate/Reminders.swift')).toMatch(
-      /PreviewFeatures\.use\(CardData\.featureOff\(\)\)\s*StoreNudges\.shared\.launch\(\)/,
+      /PreviewFeatures\.use\(CardData\.featureOff\(\)\)[\s\S]*?StoreNudges\.shared\.launch\(\)/,
     )
     expect(source('earnrate.xcodeproj/project.xcproj')).not.toContain(
       'EARNRATE_PREVIEW',

@@ -124,6 +124,9 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         UNUserNotificationCenter.current().delegate = self
         PreviewFeatures.forgetRetired()
         PreviewFeatures.use(CardData.featureOff())
+        #if DEBUG || EARNRATE_PREVIEW
+        LocalPerformance.shared.start()
+        #endif
         StoreNudges.shared.launch()
         WatchSender.shared.start()
         return true
