@@ -791,7 +791,7 @@ struct BarTitle: View {
         let fontSize = min(scaledSize, 30)
         Group {
             if marked, let one = titles.first(where: {
-                FeatureTitle.fits($0, at: fontSize, width: barWidth - 104)
+                FeatureTitle.fits($0, at: fontSize, width: barWidth - FeatureTitle.defaultReservedWidth)
             }) {
                 Text(one)
                     .font(.system(size: fontSize, weight: .semibold))
@@ -1023,12 +1023,14 @@ private struct MarkedTitle: ViewModifier {
 }
 
 extension View {
-    func featureTitle(_ title: String, reservedWidth: CGFloat = 104) -> some View {
+    func featureTitle(_ title: String, reservedWidth: CGFloat = FeatureTitle.defaultReservedWidth) -> some View {
         modifier(FeatureTitle(title: title, reservedWidth: reservedWidth))
     }
 }
 
 private struct FeatureTitle: ViewModifier {
+    static let defaultReservedWidth: CGFloat = 104
+
     let title: String
     let reservedWidth: CGFloat
     @ScaledMetric(relativeTo: .title2) private var scaledSize = 24.0

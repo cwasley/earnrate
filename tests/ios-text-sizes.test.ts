@@ -141,3 +141,12 @@ test('marked titles start at phone width until geometry arrives', async () => {
     '.onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }',
   )
 })
+
+test('Compare and feature titles reserve the same toolbar space by default', async () => {
+  const components = await swift('earnrate', 'Components.swift')
+  expect(components).toContain('static let defaultReservedWidth: CGFloat = 104')
+  expect(components).toContain('barWidth - FeatureTitle.defaultReservedWidth')
+  expect(components).toContain(
+    'reservedWidth: CGFloat = FeatureTitle.defaultReservedWidth',
+  )
+})
