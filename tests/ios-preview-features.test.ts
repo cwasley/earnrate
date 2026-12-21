@@ -195,7 +195,7 @@ describe('what the preview gate turns on', () => {
       /guard PreviewFeatures\.use\(off\) else \{ return \}[\s\S]+?StoreNudges\.shared\.featureOffChanged\(lockChanged: hadLockScreen != PreviewFeatures\.on\(\.lockScreen\)\)/,
     )
     expect(source('earnrate/StoreNudges.swift')).toMatch(
-      /func featureOffChanged\(lockChanged: Bool\) \{\s*registerCategory\(\)\s*if lockChanged, !PreviewFeatures\.on\(\.lockScreen\) \{ ShoppingSession\.shared\.end\(\) \}\s*\}/,
+      /func featureOffChanged\(lockChanged: Bool\) \{\s*registerCategory\(\)\s*if lockChanged, !PreviewFeatures\.on\(\.lockScreen\) \{\s*resumeShopping\(\)\s*ShoppingSession\.shared\.end\(\)/,
     )
   })
 

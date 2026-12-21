@@ -54,7 +54,7 @@ describe('the trip table is made at the start and dropped on every change', () =
       work.indexOf('nudges.useNudges(found.periods)'),
     )
     expect(nudges).toMatch(
-      /protectedDataDidBecomeAvailableNotification, object: nil, queue: \.main\) \{ _ in\n(?:\s*\/\/[^\n]*\n)?\s*MainActor\.assumeIsolated \{ StoreNudges\.shared\.unlockedIfOwed\(\) \}\s*Task \{ @MainActor in await StoreNudges\.shared\.prepareTableIfWanted\(\) \}/,
+      /protectedDataDidBecomeAvailableNotification, object: nil, queue: \.main\) \{ _ in[\s\S]*?StoreNudges\.shared\.resumeShopping\(\)[\s\S]*?Task \{ @MainActor in await StoreNudges\.shared\.prepareTableIfWanted\(\) \}/,
     )
     expect(nudges).toMatch(
       /\.NSSystemTimeZoneDidChange[\s\S]{0,160}ShoppingSession\.shared\.invalidateTable\(\)\s*WatchHereTable\.shared\.invalidate\(\)\s*await StoreNudges\.shared\.prepareTable\(\)/,
@@ -65,7 +65,7 @@ describe('the trip table is made at the start and dropped on every change', () =
     const nudges = await swift('earnrate/StoreNudges.swift')
     const prepare = body(nudges, 'func prepareTable(')
     expect(prepare).toMatch(
-      /guard stateRead, session\.running,\s*UIApplication\.shared\.isProtectedDataAvailable, AppModel\.shared\.isReady, !AppModel\.shared\.writesWaiting/,
+      /guard stateRead, session\.running,\s*UIApplication\.shared\.isProtectedDataAvailable, AppModel\.shared\.isReady,\s*AppModel\.shared\.walletLoaded, !AppModel\.shared\.writesWaiting/,
     )
     const generation = prepare.indexOf(
       'let generation = session.tableGeneration',
@@ -318,6 +318,7 @@ class Fake: ShoppingActivities {
     private var count = 0
     var ids: [String] { states.filter { $0.value == .active || $0.value == .stale }.keys.sorted() }
     func state(_ id: String) -> ActivityState? { states[id] }
+    func attributes(_ id: String) -> ShoppingAttributes? { nil }
     func request(_ attributes: ShoppingAttributes, stale: Date) throws -> String {
         count += 1
         states["trip-\\(count)"] = .active
@@ -578,6 +579,9 @@ describe.skipIf(!swiftc)('the app keeps the trip table current', () => {
       'Stub.swift': STUB,
       'Attributes.swift': attributes,
       'Table.swift': await swift('earnrate/ShoppingTable.swift'),
+      'ShoppingSessionFile.swift': await swift(
+        'earnrate/ShoppingSessionFile.swift',
+      ),
       'Art.swift': `import Foundation\n\n${declaration(art, 'nonisolated struct CardArt')}\n`,
       'Day.swift': `import Foundation\n\n${day}\n`,
       'Session.swift': [
@@ -585,6 +589,7 @@ describe.skipIf(!swiftc)('the app keeps the trip table current', () => {
         'import Observation',
         declaration(session, 'protocol ShoppingActivities'),
         declaration(session, '@Observable final class ShoppingSession'),
+        declaration(session, 'enum ShoppingLength'),
         '',
       ].join('\n\n'),
       'Places.swift': [

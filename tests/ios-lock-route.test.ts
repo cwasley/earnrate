@@ -113,6 +113,7 @@ class Fake: ShoppingActivities {
     private var count = 0
     var ids: [String] { states.filter { $0.value == .active || $0.value == .stale }.keys.sorted() }
     func state(_ id: String) -> ActivityState? { states[id] }
+    func attributes(_ id: String) -> ShoppingAttributes? { nil }
     func request(_ attributes: ShoppingAttributes, stale: Date) throws -> String {
         count += 1
         states["trip-\\(count)"] = .active
@@ -322,6 +323,9 @@ describe.skipIf(!swiftc)('the trip link opens only the stop showing', () => {
       'Stub.swift': STUB,
       'Attributes.swift': attributes,
       'Table.swift': await swift('earnrate/ShoppingTable.swift'),
+      'ShoppingSessionFile.swift': await swift(
+        'earnrate/ShoppingSessionFile.swift',
+      ),
       'Art.swift': `import Foundation\n\n${declaration(art, 'nonisolated struct CardArt')}\n`,
       'Day.swift': `import Foundation\n\n${day}\n`,
       'Faces.swift': [
@@ -336,6 +340,7 @@ describe.skipIf(!swiftc)('the trip link opens only the stop showing', () => {
         'import Observation',
         declaration(session, 'protocol ShoppingActivities'),
         declaration(session, '@Observable final class ShoppingSession'),
+        declaration(session, 'enum ShoppingLength'),
         '',
       ].join('\n\n'),
       'main.swift': HARNESS,

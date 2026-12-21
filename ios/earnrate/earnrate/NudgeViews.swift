@@ -571,7 +571,7 @@ enum ShoppingPanel: Equatable {
         }
         #endif
         return of(
-            deadline: session.trip?.deadline, waiting: session.stop == nil, hasCards: model.hasCards,
+            deadline: session.trip?.deadline, waiting: session.stop == nil && !session.restoringPicks, hasCards: model.hasCards,
             picked: nudges.mode == .picked, watchable: nudges.places.contains(where: \.lockReady),
             unchecked: nudges.places.contains(where: \.readdable), activitiesOff: nudges.activitiesOff,
             reduced: nudges.access == .reduced

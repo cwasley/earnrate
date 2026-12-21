@@ -35,6 +35,7 @@ nonisolated struct ShoppingAttributes: ActivityAttributes {
 
   enum ContentState: Codable, Hashable {
     case waiting
+    case timeOnly
     // `link` opens this stop's store while it's the one showing
     // (`ShoppingSession.reopen`); it means nothing to anyone else.
     case arrived(Pick, link: String, second: Pick? = nil, more: Int? = nil)
