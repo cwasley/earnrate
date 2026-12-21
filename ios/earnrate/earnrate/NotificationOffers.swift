@@ -45,6 +45,7 @@ struct NotificationOffers {
     private(set) var history: History
     private(set) var foregrounded = false
     private var placement: Placement?
+    private var placementDay: String?
 
     init(history: History = History()) {
         self.history = history
@@ -101,8 +102,7 @@ struct NotificationOffers {
     }
 
     func isShowing(_ candidate: Placement, blocked: Set<Kind>, now: Date, calendar: Calendar) -> Bool {
-        let shownToday = history.shown[candidate.kind].map { calendar.isDate($0, inSameDayAs: now) } ?? false
-        return foregrounded && placement == candidate && shownToday
+        return foregrounded && placement == candidate && placementDay == Self.day(now, calendar)
             && !blocked.contains(candidate.kind) && !history.retired.contains(candidate.kind)
     }
 
@@ -110,7 +110,7 @@ struct NotificationOffers {
         if isShowing(candidate, blocked: blocked, now: now, calendar: calendar) { return true }
         let kind = candidate.kind
         guard foregrounded, placement == nil, !history.offerDays.contains(Self.day(now, calendar)),
-              history.shown[kind] == nil, !history.retired.contains(kind), !blocked.contains(kind)
+              !history.retired.contains(kind), !blocked.contains(kind)
         else { return false }
         switch kind {
         case .store, .deadlines:
@@ -118,7 +118,7 @@ struct NotificationOffers {
         case .changes, .news:
             let enoughDays = kind == .changes ? history.walletDays.count >= 3 : history.activeDays.count >= 5
             guard enoughDays, history.gotValue else { return false }
-            guard let latest = history.shown.values.max() else { return true }
+            guard let latest = history.shown.filter({ $0.key != kind }).values.max() else { return true }
             let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: latest), to: calendar.startOfDay(for: now)).day ?? 0
             return days >= 7
         }
@@ -128,8 +128,10 @@ struct NotificationOffers {
     mutating func show(_ candidate: Placement, blocked: Set<Kind> = [], now: Date, calendar: Calendar) -> Bool {
         guard placement == nil, canShow(candidate, blocked: blocked, now: now, calendar: calendar) else { return false }
         placement = candidate
-        history.shown[candidate.kind] = now
-        history.offerDays.insert(Self.day(now, calendar))
+        let day = Self.day(now, calendar)
+        placementDay = day
+        if history.shown[candidate.kind] == nil { history.shown[candidate.kind] = now }
+        history.offerDays.insert(day)
         return true
     }
 
