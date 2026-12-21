@@ -20,13 +20,15 @@ test('waking on a new day refreshes My wallet and its slow answers, then the wid
   expect(marked).toBeGreaterThan(-1)
   expect(refresh).toBeGreaterThan(marked)
   expect(newDay.slice(0, refresh)).not.toContain('updateElsewhere()')
-  expect(newDay.slice(refresh)).toMatch(/catch\s*\{\s*updateElsewhere\(\)/)
+  expect(newDay.slice(refresh)).toMatch(
+    /catch\s*\{\s*if !walletRefreshOwed \{ updateElsewhere\(\) \}/,
+  )
 
   const wallet = body(source, 'private func refreshWallet()')
   for (const step of [
     'walletHome = ',
     'revision += 1',
-    'forgetAnswers()',
+    'forgetAnswers(current)',
     'updateElsewhere()',
   ]) {
     expect(wallet).toContain(step)

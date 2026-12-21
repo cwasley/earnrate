@@ -6,7 +6,6 @@ import { z } from 'zod'
 import { walletProblems } from '../../src/data/integrity.ts'
 import { bonusTerms, countsTowardBonus } from '../../src/engine/bonus.ts'
 import { addDays } from '../../src/engine/periods.ts'
-import { plainRuleNote } from '../../src/engine/plain-notes.ts'
 import type { Channel, Recommendation } from '../../src/engine/types.ts'
 import { findMerchant } from '../../src/merchants/resolve.ts'
 import type { Catalog } from '../../src/schema/catalog.ts'
@@ -555,7 +554,8 @@ function unbookable(
   if (periodTurned(catalog, held, day, today)) return 'period'
   // Abroad the Watch's dollars may be another currency's.
   if (route.abroad) return 'route'
-  const { rec, paid } = deps.route(wallet, route, day, input.cents / 100)
+  const amount = input.cents / 100
+  const { rec, paid } = deps.route(wallet, route, day, amount)
   const { merchant } = rec
   // The store the Watch showed, never another its name reads as now.
   if (route.merchantId !== null && merchant.merchantId !== route.merchantId)
@@ -587,6 +587,7 @@ function unbookable(
     winner: ranked,
     counter: true,
     shown: { taxNet: true, bonus: true },
+    allowRuleNote: true,
   })
   return blocked ? 'conditions' : null
 }
@@ -716,14 +717,11 @@ export function watchRoutes(
       : []),
   ]
   return rows.flatMap(({ row, at }): WatchRoute[] => {
+    if (at.abroad || row.detail.channel === 'online') return []
     const pick = row.open === null ? row.pick : null
     const sent = compact.find((r) => r.id === row.id)
     if (!pick || !held.has(pick.cardId) || sent?.cardId !== pick.cardId)
       return []
-    const rule = catalog.cards
-      .find((card) => card.id === pick.cardId)
-      ?.rules.find((r) => r.id === row.detail.ruleId)
-    if (rule?.note && !plainRuleNote(catalog, pick.cardId, rule)) return []
     const route = {
       ...at,
       rowId: row.id,

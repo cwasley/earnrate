@@ -7,6 +7,7 @@ import {
   binaryKind,
   checksEnvPlan,
   exportOptions,
+  kindText,
   parseArchiveArgs,
   PREVIEW_MARKER,
   PREVIEW_SETTING,
@@ -20,6 +21,11 @@ const SWIFT = path.join(ROOT, 'ios/earnrate')
 const source = (file: string) => readFileSync(path.join(SWIFT, file), 'utf8')
 
 describe('yarn ios:archive', () => {
+  test('names the archive kind', () => {
+    expect(kindText('app-store')).toBe('App Store build')
+    expect(kindText('preview')).toBe('Preview build')
+  })
+
   test('archives for the App Store unless --preview is given', () => {
     expect(parseArchiveArgs(['--out', 'dir'])).toEqual({
       command: 'archive',

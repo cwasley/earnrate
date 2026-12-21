@@ -3,7 +3,7 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { promisify } from 'node:util'
-import { afterAll, beforeAll, describe, expect, test } from 'vitest'
+import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest'
 import {
   arrival,
   lockPick,
@@ -16,6 +16,7 @@ import {
   useCatalog,
   usePlaceWords,
 } from '../ios/engine/entry.ts'
+import * as lock from '../ios/engine/lock-pick.ts'
 import { LOCK_LINE_MAX, shoppingTableFor } from '../ios/engine/lock-pick.ts'
 import {
   loadApplePoi,
@@ -59,13 +60,16 @@ test('golden: a watched place finds the pick its store would show', () => {
     'Target',
     'Dunkin',
     'Whole Foods',
+    'In-N-Out',
   ])
   expect(t.day).toBe(TODAY)
   expect(t.places).toEqual([
     { id: 'place-0', merchantId: 'whole-foods' },
+    { id: 'place-1', merchantId: 'target' },
     { id: 'place-3', merchantId: 'whole-foods' },
+    { id: 'place-4', merchantId: 'in-n-out' },
   ])
-  expect(Object.keys(t.stores)).toEqual(['whole-foods'])
+  expect(t.stores.target?.keys.cardId).toBe('citi-double-cash')
   expect(shown(t, 'whole-foods')).toEqual([
     'Whole Foods Market',
     'Amex Gold',
@@ -73,6 +77,46 @@ test('golden: a watched place finds the pick its store would show', () => {
     'Up to $25,000 of spending a calendar year.',
   ])
   expect(t.stores['whole-foods']?.art).toMatchObject({ light: true })
+  expect(shown(t, 'in-n-out')).toEqual([
+    'In-N-Out Burger',
+    'Amex Gold',
+    '4x Amex Membership Rewards',
+    'Up to $50,000 of spending a calendar year.',
+  ])
+})
+
+test('JetBlue dining has no row while its payment warning applies', () => {
+  const wallet = {
+    cards: [{ id: 'barclays-jetblue-plus' }, { id: 'capital-one-quicksilver' }],
+    valuations: { 'trueblue-points': 1.35 },
+  }
+  const query = 'In-N-Out'
+  expect(arrival({ query, wallet, today: TODAY })?.cardId).toBe(
+    'barclays-jetblue-plus',
+  )
+  expect(table(wallet, [query]).places).toEqual([])
+
+  const updated = structuredClone(catalog)
+  const dining = updated.cards
+    .find((card) => card.id === 'barclays-jetblue-plus')
+    ?.rules.find((rule) => rule.id === 'restaurants')
+  if (!dining?.note) throw new Error('Missing JetBlue dining note')
+  try {
+    dining.note = 'A digital wallet may earn the base rate.'
+    useCatalog(updated)
+    expect(table(wallet, [query]).stores['in-n-out']).toBeUndefined()
+
+    dining.note = 'Restaurants and fast food, by category code.'
+    useCatalog(updated)
+    expect(shown(table(wallet, [query]), 'in-n-out')).toEqual([
+      'In-N-Out Burger',
+      'JetBlue Plus',
+      '2x JetBlue TrueBlue points',
+      null,
+    ])
+  } finally {
+    useCatalog(catalog)
+  }
 })
 
 test('a row is the lock pick for its store, made from the same wallet', () => {
@@ -82,8 +126,13 @@ test('a row is the lock pick for its store, made from the same wallet', () => {
       targets,
     })
     for (const [id, row] of Object.entries(t.stores)) {
+      const merchant = [
+        ...catalog.merchants.overrides,
+        ...catalog.merchants.seed,
+      ].find((m) => m.id === id)
+      expect(merchant).toBeDefined()
       const { pick } = lockPick({
-        query: row.store,
+        query: merchant?.name ?? '',
         merchantId: id,
         wallet,
         today: TODAY,
@@ -92,12 +141,11 @@ test('a row is the lock pick for its store, made from the same wallet', () => {
       const { cardId: _card, ...shownPick } = pick ?? { cardId: '' }
       const { art: _art, ...rest } = row
       expect(rest).toEqual(shownPick)
-      expect(arrival({ query: row.store, wallet, today: TODAY })).not.toBeNull()
     }
   }
 })
 
-test('a credit row carries its period, and a credit already said has none', () => {
+test('a credit row carries its period', () => {
   const t = table(RESERVE, ['Lyft', 'Uber'])
   expect(t.places.map((p) => p.merchantId)).toEqual(['lyft', 'uber'])
   expect(shown(t, 'lyft')).toEqual([
@@ -110,30 +158,16 @@ test('a credit row carries its period, and a credit already said has none', () =
     creditId: 'rideshare',
     period: '2026-12',
   })
-  const log = (until: string) => ({
-    places: {},
-    day: TODAY,
-    shown: 0,
-    credits: { 'amex-delta-skymiles-reserve|rideshare|2026-12': until },
-  })
-  expect(table(RESERVE, ['Lyft'], { log: log('2026-12-31') })).toEqual({
-    day: TODAY,
-    places: [],
-    stores: {},
-  })
-  expect(
-    Object.keys(table(RESERVE, ['Lyft'], { log: log('2026-11-30') }).stores),
-  ).toEqual(['lyft'])
 })
 
-test('no row for coverage advice, a refused card, a kind or a muted place', () => {
+test('uses an eligible card at Costco and skips muted and inexact places', () => {
   const rental = {
     cards: [{ id: 'chase-ink-business-cash' }, { id: 'citi-double-cash' }],
   }
   expect(
     arrival({ query: 'Hertz', wallet: rental, today: TODAY })?.body,
   ).toMatch(/primary rental car coverage/)
-  expect(table(rental, ['Hertz', 'Enterprise']).stores).toEqual({})
+  expect(table(rental, ['Hertz', 'Enterprise']).places).toEqual([])
 
   const visa = {
     cards: [{ id: 'citi-double-cash' }, { id: 'chase-sapphire-preferred' }],
@@ -147,8 +181,8 @@ test('no row for coverage advice, a refused card, a kind or a muted place', () =
   const targets = nudgeTargets({ wallet: visa, today: TODAY })
   expect(Object.keys(targets.periods[0]?.stores ?? {})).toContain('costco')
   const costco = table(visa, ['Costco'], { targets })
-  expect(costco.places).toEqual([])
-  expect(costco.stores.costco).toBeUndefined()
+  expect(costco.places).toEqual([{ id: 'place-0', merchantId: 'costco' }])
+  expect(costco.stores.costco?.keys.cardId).toBe('chase-sapphire-preferred')
 
   const t = shoppingTable({
     wallet: GOLD,
@@ -201,6 +235,26 @@ test('a place Apple Maps names as part of a store gets no row, by either way it 
   ).toBeNull()
 })
 
+test('primary rental coverage skips rate picks for watched and targeted counters', () => {
+  const wallet = {
+    cards: [{ id: 'chase-sapphire-preferred' }, { id: 'citi-double-cash' }],
+  }
+  const targets = nudgeTargets({ wallet, today: TODAY })
+  expect(targets.periods[0]?.stores.avis?.body).toContain(
+    'primary rental car coverage',
+  )
+  const picks = vi.spyOn(lock, 'lockPickFor')
+  try {
+    expect(table(wallet, [], { targets }).stores.avis).toBeUndefined()
+    expect(table(wallet, ['Avis']).places).toEqual([])
+    expect(
+      picks.mock.calls.some(([input]) => input.candidate.merchantId === 'avis'),
+    ).toBe(false)
+  } finally {
+    picks.mockRestore()
+  }
+})
+
 test('a rental counter gets a row when its nudge is about the rate, not coverage', () => {
   const select = {
     cards: [
@@ -234,9 +288,84 @@ test('nothing without a usable wallet, or abroad', () => {
   expect(table(GOLD, ['Whole Foods Market'], { abroad: true })).toEqual(none)
 })
 
+test('stores with nudges precede at most nine hour-only places', () => {
+  const targets = nudgeTargets({ wallet: GOLD, today: TODAY })
+  const places = [
+    'Chick-fil-A',
+    'Chipotle',
+    'McDonald’s',
+    'In-N-Out',
+    'Taco Bell',
+    'Starbucks',
+    'Subway',
+    'Wendy’s',
+    'Burger King',
+    'Panera Bread',
+    'Pizza Hut',
+    'KFC',
+  ].flatMap((name, i) =>
+    [1, 2].map((n) => ({
+      name,
+      category: 'MKPOICategoryRestaurant',
+      meters: 10 * i + n,
+    })),
+  )
+  places.push({
+    name: 'Whole Foods Market',
+    category: 'MKPOICategoryFoodMarket',
+    meters: 400,
+  })
+  const { rows } = nudgeWatch({ places, targets, shopping: true })
+  expect(rows[0]?.query).toBe('Whole Foods Market')
+  expect(rows.filter((row) => row.shoppingOnly)).toHaveLength(9)
+})
+
+test('an exact store found during shopping can show the usual card without a nudge', () => {
+  const wallet = { cards: [{ id: 'citi-double-cash' }] }
+  const targets = nudgeTargets({ wallet, today: TODAY })
+  expect(targets.shoppingKinds).toContain('MKPOICategoryFoodMarket')
+  const places = ['Whole Foods Market', 'Whole Foods Market Pharmacy'].map(
+    (name, meters) => ({ name, meters, category: 'MKPOICategoryFoodMarket' }),
+  )
+  expect(nudgeWatch({ places, targets }).rows).toEqual([])
+  const { rows } = nudgeWatch({ places, targets, shopping: true })
+  expect(rows).toMatchObject([{ place: 0, exact: true, shoppingOnly: true }])
+  const t = table(
+    wallet,
+    rows.map((row) => row.query),
+    { targets },
+  )
+  expect(t.stores['whole-foods']?.keys.cardId).toBe('citi-double-cash')
+})
+
+test('restaurant discovery is limited to shopping and prepares the everyday card', () => {
+  const wallet = { cards: [{ id: 'citi-double-cash' }] }
+  const targets = nudgeTargets({ wallet, today: TODAY })
+  const category = 'MKPOICategoryRestaurant'
+  const places = [{ name: 'Chick-fil-A', category, meters: 40 }]
+  expect(targets.kinds).not.toContain(category)
+  expect(targets.shoppingKinds).toContain(category)
+  expect(nudgeWatch({ places, targets }).rows).toEqual([])
+  expect(nudgeWatch({ places, targets, shopping: true }).rows).toMatchObject([
+    { query: 'Chick-fil-A', exact: true, shoppingOnly: true },
+  ])
+  const t = table(wallet, [], { targets })
+  expect(t.places).toEqual([])
+  expect(
+    table(wallet, [], { targets: { ...targets, shoppingKinds: [] } }).stores,
+  ).toEqual({})
+  expect(t.stores['chick-fil-a']?.keys.cardId).toBe('citi-double-cash')
+})
+
+test('a restaurant is prepared before the wallet locks whichever card wins there', () => {
+  const targets = nudgeTargets({ wallet: GOLD, today: TODAY })
+  const t = table(GOLD, [], { targets })
+  expect(t.stores['chick-fil-a']?.keys.cardId).toBe('amex-gold')
+})
+
 describe('lookups', () => {
   const targets = nudgeTargets({ wallet: GOLD, today: TODAY })
-  const t = table(GOLD, ['Target'], { targets })
+  const t = table(GOLD, [], { targets })
 
   test('a store automatic nudges watch is found by the name of a place found later', () => {
     expect(t.places).toEqual([])
@@ -261,7 +390,9 @@ describe('lookups', () => {
 
 describe('targets and places from any app', () => {
   const targets = nudgeTargets({ wallet: GOLD, today: TODAY })
-  const stores = Object.keys(table(GOLD, [], { targets }).stores)
+  const stores = Object.keys(
+    table(GOLD, [], { targets: { ...targets, shoppingKinds: [] } }).stores,
+  )
 
   test('targets saved before 1.4 still name their stores', () => {
     expect(stores).toContain('whole-foods')
@@ -286,6 +417,7 @@ describe('targets and places from any app', () => {
     const later = {
       ...targets,
       periods: targets.periods.filter((p) => p.from > TODAY),
+      shoppingKinds: [],
     }
     for (const damaged of [
       later,
@@ -309,7 +441,9 @@ describe('targets and places from any app', () => {
       'targets',
       null,
     ])
-      expect(table(GOLD, [], { targets: damaged }).stores).toEqual({})
+      expect(table(GOLD, [], { targets: damaged }).stores).toEqual(
+        table(GOLD, []).stores,
+      )
   })
 
   test('places as the app saves them, and broken ones, read without a throw', () => {
@@ -457,7 +591,6 @@ for ask in args.dropFirst(2) {
 let fields = ShoppingTable.fields(
     places: [(id: "A", query: "Whole Foods Market", kind: nil, muted: false, exact: true)],
     targets: "{\\"periods\\":[]}",
-    log: "not json",
     day: "${TODAY}",
     abroad: false
 )
@@ -503,7 +636,7 @@ describe.skipIf(!swiftc)('the app decodes the table', () => {
       path.join(dir, 'odd.json'),
       JSON.stringify({
         ...t,
-        places: [...t.places, { id: 'gone', merchantId: 'target' }],
+        places: [...t.places, { id: 'gone', merchantId: 'no-such-store' }],
       }),
     )
     await writeFile(
@@ -559,7 +692,7 @@ describe.skipIf(!swiftc)('the app decodes the table', () => {
       'empty false',
       `place:place-0:${TODAY}:3 ${pick}`,
       `store:whole-foods:${TODAY}:3 ${pick}`,
-      `place:place-1:${TODAY}:3 none`,
+      `place:place-1:${TODAY}:3 Citi Double Cash | 2% cash back | - | #6aa7a8`,
       'place:place-0:2026-12-07:3 none',
       `store:whole-foods:${TODAY}:4 none`,
       `{"abroad":false,"places":[{"exact":true,"id":"A","kind":null,"muted":false,"query":"Whole Foods Market"}],"targets":{"periods":[]},"today":"${TODAY}"}`,

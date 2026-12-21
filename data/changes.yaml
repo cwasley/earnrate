@@ -120,6 +120,56 @@
     - cause: addition
       merchants: [holland-america, disney-cruise-line]
       summary: '"HAL ONBOARD" and "DCL ONBOARD" statement names now resolve as onboard purchases with Holland America and Disney Cruise Line.'
+- version: '2026.12.20.2'
+  date: 2026-12-20
+  changes:
+    - cause: addition
+      cards:
+        - amazon-store-card
+        - amex-blue-cash-everyday
+        - amex-delta-skymiles-platinum
+        - amex-delta-skymiles-platinum-business
+        - amex-hilton-honors
+        - amex-hilton-honors-aspire
+        - amex-hilton-honors-business
+        - amex-hilton-honors-surpass
+        - apple-card
+        - bank-of-america-customized-cash-rewards
+        - bank-of-america-premium-rewards
+        - barclays-carnival-rewards-mastercard
+        - barclays-jetblue-plus
+        - barclays-princess-rewards-visa
+        - barclays-wyndham-rewards-earner
+        - bilt-obsidian
+        - capital-one-venture-x
+        - capital-one-venture-x-business
+        - chase-prime-visa
+        - chase-sapphire-preferred
+        - citi-aadvantage-executive
+        - citi-aadvantage-globe
+        - citi-custom-cash
+        - citi-double-cash
+        - citi-my-best-buy-visa
+        - citi-strata
+        - citi-strata-elite
+        - citi-strata-premier
+        - credit-one-amex-rebuilding
+        - credit-one-platinum-rebuilding
+        - credit-one-platinum-rewards-no-fee
+        - credit-one-platinum-rewards-visa
+        - credit-one-platinum-x5
+        - credit-one-secured
+        - mylowes-rewards-credit-card
+        - paypal-cashback-mastercard
+        - td-bank-nordstrom-credit-card
+        - td-bank-nordstrom-visa
+        - td-bank-target-circle-card
+        - usbank-amazon-business
+        - usbank-amazon-prime-business
+        - usbank-smartly
+        - verizon-visa-card
+      field: rules
+      summary: The Lock Screen holds picks whose rule notes qualify earnings by how you pay, including mobile wallets and financing.
 
 - version: '2026.12.20.1'
   date: 2026-12-20

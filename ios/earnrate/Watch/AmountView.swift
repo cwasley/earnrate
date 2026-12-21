@@ -220,11 +220,11 @@ struct SentView: View {
         }
         .navigationBarBackButtonHidden()
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
+            // Keep Amount's toolbar position so the clock stays on the trailing edge.
+            ToolbarItem(placement: .topBarLeading) {
                 Button(action: done) {
                     Text("Done")
                         .font(.footnote)
-                        .foregroundStyle(.black)
                 }
             }
         }

@@ -67,6 +67,6 @@ test('the app keys Next card and Best setups on the wallet without its credit an
     /card\["enrolled"\] = nil\s*card\["skipped_credits"\] = nil/,
   )
   expect(model).toMatch(
-    /private func forgetAnswers\(\) \{\s*unmarked = unmarkedKey\(\)/,
+    /private func forgetAnswers\(_ sent: Sent\? = nil\) \{\s*unmarked = unmarkedKey\(sent\)/,
   )
 })

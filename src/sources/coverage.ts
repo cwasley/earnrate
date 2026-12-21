@@ -220,6 +220,8 @@ export function uncoveredSources(
         ) {
           continue
         }
+      } else if (exclusions.some((e) => e.field?.test(field) && !e.url)) {
+        continue
       }
       errors.push(`${file}:${field} is not checked`)
     }
