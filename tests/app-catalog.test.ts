@@ -303,7 +303,19 @@ describe("the iPhone app's card data download", () => {
       const written = JSON.parse(
         await readFile(path.join(out, catalogFilePath(file.version)), 'utf8'),
       ) as unknown
-      expect(written).toEqual(JSON.parse(JSON.stringify(file)))
+      const plus = 'bank-of-america-royal-one-plus'
+      const ids = parseCatalogFile(written).catalog.cards.map((c) => c.id)
+      expect(ids).not.toContain(plus)
+      const current = JSON.parse(
+        await readFile(
+          path.join(out, `app/catalog/${file.version}.full.json`),
+          'utf8',
+        ),
+      ) as unknown
+      expect(current).toEqual(JSON.parse(JSON.stringify(file)))
+      const cards = parseCatalogFile(current).catalog.cards
+      expect(cards.some((c) => c.id === plus)).toBe(true)
+      expect(ids).toEqual(cards.map((c) => c.id).filter((id) => id !== plus))
       const configured = JSON.parse(
         await readFile(path.join(ROOT, 'site/app-off.json'), 'utf8'),
       ) as string[]

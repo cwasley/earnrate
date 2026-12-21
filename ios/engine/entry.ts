@@ -75,6 +75,7 @@ import {
   sheetPictureSubtitle,
 } from '../../site/app/sheet-picture-text.ts'
 import {
+  appCards,
   appOfferStatus,
   CATALOG_FILE_FORMAT,
   compareDataVersions,
@@ -13989,6 +13990,7 @@ function withBundleFacts(next: Catalog, bundle?: string): Catalog {
     from?.cruiseLines ?? next.cruiseLines ?? catalog?.cruiseLines
   return {
     ...next,
+    cards: appCards(next.cards, perks),
     ...(perks === undefined ? {} : { perks }),
     ...(protections === undefined ? {} : { protections }),
     ...(travelSites === undefined ? {} : { travelSites }),

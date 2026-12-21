@@ -49,6 +49,33 @@ describe('downloaded card data keeps what only the app has', () => {
     expect(whole.tax).toEqual([TAX_LINE])
   })
 
+  test('Royal ONE Plus needs the bundled redemption restriction after a download', () => {
+    const plus = 'bank-of-america-royal-one-plus'
+    const older = structuredClone(catalog)
+    if (older.perks)
+      older.perks.brand_only = older.perks.brand_only?.filter(
+        (b) => b.currency !== 'royal-one-points',
+      )
+    const stored = JSON.parse(
+      fresh().checkCatalog(
+        JSON.stringify(file),
+        JSON.stringify({ catalog: older }),
+      ),
+    ) as Stored
+    expect(stored.catalog.cards.some((c) => c.id === plus)).toBe(false)
+
+    const current = fresh()
+    current.checkCatalog(JSON.stringify(file), bundle)
+    const cash = 'bank-of-america-unlimited-cash-rewards'
+    const wallet = walletOf(current, [plus, cash])
+    const pick = (query: string) =>
+      ask(current.answer, { query, amount: 100, wallet, today })
+    expect(pick('Hilton')).toMatchObject({ pick: { cardId: cash } })
+    expect(pick('Celebrity Beyond onboard spa')).toMatchObject({
+      pick: { cardId: plus },
+    })
+  })
+
   test('a release checked by an engine with nothing loaded keeps all four', () => {
     const checker = fresh()
     const stored = JSON.parse(

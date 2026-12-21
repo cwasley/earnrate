@@ -53,6 +53,16 @@ export type CatalogSource = {
 const isObject = (v: unknown): v is Record<string, unknown> =>
   typeof v === 'object' && v !== null
 
+// Shipped engines share one URL and some lack the Royal ONE redemption
+// limit. Only clients that can check their bundle request the full file.
+export function appCards<T>(cards: T[], perks?: Catalog['perks']): T[] {
+  if (perks?.brand_only?.some((b) => b.currency === 'royal-one-points'))
+    return cards
+  return cards.filter(
+    (card) => !isObject(card) || card.id !== 'bank-of-america-royal-one-plus',
+  )
+}
+
 // changes.yaml as written, less the changes installed apps' engines would
 // word wrongly for cardholders (offerEndDateChange); the current engine
 // leaves them out of everything the app shows anyway.
