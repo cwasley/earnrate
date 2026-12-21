@@ -143,8 +143,11 @@ describe('quarterly pages', () => {
       for (const qc of q.cards) {
         expect(html).toContain(`/cards/${qc.card.id}`)
         if (qc.kind === 'rotating' && qc.rules.length === 0) {
+          const issuer = catalog.issuers.find((i) => i.id === qc.card.issuer)
           expect(html).toContain(
-            esc(rotationGapText(ctx.shortName(qc.card.id), q.key)),
+            esc(
+              rotationGapText(ctx.shortName(qc.card.id), q.key, issuer?.name),
+            ),
           )
           continue
         }
@@ -179,6 +182,7 @@ describe('quarterly pages', () => {
         ?.split('On American Red Cross</h3>')[1]
         ?.split('</ol>')[0]
       expect(redCross).toBeDefined()
+      expect(q4).not.toContain('gifts to local chapters')
       expect(redCross?.includes('/cards/chase-freedom-flex')).toBe(
         date === '2026-12-14',
       )

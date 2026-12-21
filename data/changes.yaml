@@ -3,6 +3,91 @@
 # changed a term after earnrate had recorded the old value correctly; see
 # src/schema/changes.ts for the fields.
 
+- version: '2026.12.21.3'
+  date: 2026-12-21
+  changes:
+    - cause: issuer
+      card: chase-southwest-plus
+      field: welcome_offer
+      was: { points: 80000, spend: 1000, months: 3 }
+      now: { points: 50000, spend: 1000, months: 3 }
+      source: https://creditcards.chase.com/travel-credit-cards/southwest/plus
+      detected: 2026-12-21
+    - cause: issuer
+      card: chase-southwest-premier
+      field: welcome_offer
+      was: { points: 85000, spend: 2000, months: 3 }
+      now: { points: 55000, spend: 1500, months: 3 }
+      source: https://creditcards.chase.com/travel-credit-cards/southwest/premier
+      detected: 2026-12-21
+    - cause: issuer
+      card: chase-southwest-priority
+      field: welcome_offer
+      was: { points: 90000, spend: 3000, months: 3 }
+      now: { points: 60000, spend: 2000, months: 3 }
+      source: https://creditcards.chase.com/travel-credit-cards/southwest/priority
+      detected: 2026-12-21
+    - cause: wording
+      cards:
+        [
+          chase-southwest-plus,
+          chase-southwest-premier,
+          chase-southwest-priority,
+        ]
+      field: welcome_offer.note
+      summary: Chase no longer labels these offers as limited-time.
+    - cause: quote
+      card: chase-southwest-premier
+      field: evidence
+      summary: The Premier's 1 point per dollar on other purchases now quotes Chase's rewards terms.
+      source: https://creditcards.chase.com/travel-credit-cards/southwest/premier
+    - cause: issuer
+      card: chase-freedom-flex
+      field: rules.q2-2027-gas
+      was: null
+      now:
+        {
+          match: { categories: [gas] },
+          rate: 5,
+          valid_from: 2027-04-01,
+          valid_to: 2027-06-30,
+          activate_from: 2027-03-15,
+          activate_by: 2027-06-14,
+        }
+      source: https://creditcards.chase.com/cash-back-credit-cards/freedom/flex
+      detected: 2026-12-21
+      effective: 2027-04-01
+    - cause: issuer
+      card: chase-freedom-flex
+      field: rules.q2-2027-ev-charging
+      was: null
+      now:
+        {
+          match: { categories: [ev_charging] },
+          rate: 5,
+          valid_from: 2027-04-01,
+          valid_to: 2027-06-30,
+          activate_from: 2027-03-15,
+          activate_by: 2027-06-14,
+        }
+      source: https://creditcards.chase.com/cash-back-credit-cards/freedom/flex
+      detected: 2026-12-21
+      effective: 2027-04-01
+    - cause: quote
+      card: chase-freedom-flex
+      field: evidence
+      summary: Chase now lists October to December as closed for activation and January to March as current. Chase removed its 7% dining statement. The rate still applies through December 31.
+      source: https://www.chase.com/personal/credit-cards/freedom/flex-learnmore
+    - cause: wording
+      card: chase-freedom-flex
+      field: rules.q4-2026-american-red-cross.note
+      summary: Removed the warning about local Red Cross chapters.
+    - cause: wording
+      card: chase-freedom-flex
+      field: todo
+      summary: Public transit and live entertainment await Chase's definitions for April to June 2027. July to September is still unannounced.
+      source: https://creditcards.chase.com/cash-back-credit-cards/freedom/flex
+
 - version: '2026.12.21.2'
   date: 2026-12-21
   changes:

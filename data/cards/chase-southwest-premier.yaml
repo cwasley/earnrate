@@ -7,6 +7,7 @@ network: visa
 currency: southwest-rapid-rewards
 last_verified: 2026-11-01
 verified_by: claude
+offer_checked: 2026-12-21
 source_urls:
   - https://creditcards.chase.com/travel-credit-cards/southwest/premier
   - https://www.chase.com/personal/credit-cards/rewards-category-faq
@@ -15,15 +16,15 @@ base_rate: 1
 annual_fee: 149
 foreign_transaction_fee: 0
 welcome_offer:
-  points: 85000
-  spend: 2000
+  points: 55000
+  spend: 1500
   months: 3
   not_with: [chase-southwest-plus, chase-southwest-priority]
   repeat:
     after_months: 24
     from: bonus
     also: [chase-southwest-plus, chase-southwest-priority]
-  note: 'Chase labels it a limited-time offer and states no end date. Not available to current cardmembers of any Southwest Rapid Rewards Credit Card, or previous cardmembers of any Southwest Rapid Rewards Credit Card who received a new Cardmember bonus within the last 24 months (this does not apply to business cards).'
+  note: 'Not available to current cardmembers of any Southwest Rapid Rewards Credit Card, or previous cardmembers of any Southwest Rapid Rewards Credit Card who received a new Cardmember bonus within the last 24 months (this does not apply to business cards).'
 caps:
   - id: grocery-and-dining
     amount: 8000
@@ -82,10 +83,10 @@ evidence:
     quote: '$149 applied to first billing statement.'
   - rule: welcome_offer
     url: https://creditcards.chase.com/travel-credit-cards/southwest/premier
-    quote: 'Earn 85,000 bonus points after you spend $2,000 on purchases in the first 3 months from account opening'
+    quote: 'Earn 55,000 bonus points after you spend $1,500 on purchases in the first 3 months from account opening.'
   - rule: base_rate
     url: https://creditcards.chase.com/travel-credit-cards/southwest/premier
-    quote: 'Earn 1 point for each dollar spent on all other purchases.'
+    quote: "You'll earn 1 point for each $1 spent on all other purchases."
   - rule: southwest
     url: https://creditcards.chase.com/travel-credit-cards/southwest/premier
     quote: 'Earn 3 points for each dollar spent on Southwest Airlines purchases.'

@@ -2439,25 +2439,36 @@ describe('reminders for picks at the bank and activations that count late', () =
       ['2026-12-11', 'Activate your bonus', 1],
       ['2026-12-15', 'Activate your Q1 2027 bonus', 1],
       ['2027-03-11', 'Activate your bonus', 1],
+      ['2027-03-15', 'Activate your Q2 2027 bonus', 1],
     ])
     expect(morningsOf(flex, '2026-12-15')).toEqual([
       ['2026-12-15', 'Activate your Q1 2027 bonus', 1],
       ['2027-03-11', 'Activate your Q1 2027 bonus', 1],
+      ['2027-03-15', 'Activate your Q2 2027 bonus', 1],
     ])
     expect(morningsOf(flex, '2026-12-20')).toEqual([
       ['2027-03-11', 'Activate your Q1 2027 bonus', 1],
+      ['2027-03-15', 'Activate your Q2 2027 bonus', 1],
     ])
     expect(morningsOf(flex, '2027-03-11')).toEqual([
       ['2027-03-11', 'Activate your bonus', 1],
+      ['2027-03-15', 'Activate your Q2 2027 bonus', 1],
+      ['2027-06-11', 'Activate your bonus', 1],
     ])
   })
 
   test("an activation's deadline reminder keeps its id while its title names the quarter and after, apart from the opening morning's", () => {
     const before = reminders({ wallet: flex, today: '2026-12-15' }).reminders
     const after = reminders({ wallet: flex, today: '2027-03-11' }).reminders
-    expect(before.map((r) => r.due)).toEqual(['2026-12-15', '2027-03-14'])
-    expect(new Set(before.map((r) => r.id)).size).toBe(2)
-    expect(before.slice(1).map((r) => r.id)).toEqual(after.map((r) => r.id))
+    expect(before.map((r) => r.due)).toEqual([
+      '2026-12-15',
+      '2027-03-14',
+      '2027-03-15',
+    ])
+    expect(new Set(before.map((r) => r.id)).size).toBe(3)
+    expect(before.slice(1).map((r) => r.id)).toEqual(
+      after.slice(0, 2).map((r) => r.id),
+    )
     // An id an earlier build saved as arrived still counts as arrived.
     expect(
       reminders({
@@ -2467,7 +2478,7 @@ describe('reminders for picks at the bank and activations that count late', () =
           'activate-chase-freedom-flex-Activate bonus: grocery stores, restaurants and 1 more-2026-12-14',
         ],
       }).mornings.map((m) => m.on),
-    ).toEqual(['2026-12-15', '2027-03-11'])
+    ).toEqual(['2026-12-15', '2027-03-11', '2027-03-15'])
     expect(
       reminders({
         wallet: flex,
@@ -2475,8 +2486,8 @@ describe('reminders for picks at the bank and activations that count late', () =
         sent: [
           'activate-chase-freedom-flex-Activate Q1 2027 bonus: grocery stores and 1 more-2027-03-14',
         ],
-      }).mornings,
-    ).toEqual([])
+      }).mornings.map((m) => m.on),
+    ).toEqual(['2027-03-15', '2027-06-11'])
     expect(
       reminders({
         wallet: flex,
@@ -2484,8 +2495,8 @@ describe('reminders for picks at the bank and activations that count late', () =
         sent: [
           'activate-chase-freedom-flex-grocery stores and 1 more-2027-03-14',
         ],
-      }).mornings,
-    ).toEqual([])
+      }).mornings.map((m) => m.on),
+    ).toEqual(['2027-03-15', '2027-06-11'])
   })
 
   test('an activation reminder an earlier build sent stays sent when a place\'s name has "and" in it', () => {
@@ -2511,7 +2522,7 @@ describe('reminders for picks at the bank and activations that count late', () =
             'activate-chase-freedom-flex-Activate bonus: grocery stores, Red Cross and 1 more-2026-12-14',
           ],
         }).mornings.map((m) => m.on),
-      ).toEqual(['2026-12-15', '2027-03-11'])
+      ).toEqual(['2026-12-15', '2027-03-11', '2027-03-15'])
     } finally {
       useCatalog(catalog)
     }
@@ -2810,21 +2821,12 @@ describe('reminders day by day, as the phone keeps them', () => {
     const flex = sure(
       overlapping.cards.find((k) => k.id === 'chase-freedom-flex'),
     )
-    const q2 = flex.rules
-      .filter((r) => r.id.startsWith('q1-2027-'))
-      .map((r) => ({
-        ...r,
-        id: r.id.replace('q1-', 'q2-'),
-        valid_from: '2027-04-01',
-        valid_to: '2027-06-30',
-        activate_from: '2027-03-01',
-        activate_by: '2027-06-14',
-      }))
-    flex.rules.push(...q2)
+    for (const rule of flex.rules)
+      if (rule.id.startsWith('q2-2027-')) rule.activate_from = '2027-03-01'
     useCatalog(overlapping)
     try {
       const days = arrivals(flexOnly, '2026-12-01', '2027-06-30', everyDay)
-        .filter(([, , , body]) => flexQ1(body))
+        .filter(([, , , body]) => flexQ1(body) || body.includes('EV charging'))
         .map(([day, title]) => `${day} ${title}`)
       expect(days.filter((d) => d.startsWith('2026-12-15'))).toHaveLength(1)
       expect(days.filter((d) => d.startsWith('2027-03-11'))).toHaveLength(1)
@@ -2862,6 +2864,12 @@ describe('reminders day by day, as the phone keeps them', () => {
         'Activate your bonus',
         'Chase Freedom Flex',
         "Activate Chase Freedom Flex's bonus at grocery stores and on select streaming services by Mar 14, 2027.",
+      ],
+      [
+        '2027-03-15',
+        'Activate your Q2 2027 bonus',
+        'Chase Freedom Flex',
+        "Chase Freedom Flex's Q2 2027 bonus at gas stations and on EV charging opens for activation Mar 15, 2027; activate it by Jun 14, 2027.",
       ],
       marCashPlus,
       credits('2027-03-28', 'Wednesday'),

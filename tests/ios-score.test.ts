@@ -333,24 +333,20 @@ describe("the iPhone app's earnrate score", () => {
   test(
     'the rows say nothing the raise-it rows already show',
     () => {
-      for (const wallet of [
-        answered(example),
-        answered(walletWith(CHASE_TRIO)),
-        walletWith(['citi-double-cash']),
-      ]) {
+      for (const [wallet, setup, raiseCount] of [
+        [answered(example), '1 to-do', 0],
+        [answered(walletWith(CHASE_TRIO)), '1 to-do', 1],
+        [walletWith(['citi-double-cash']), 'All set', 0],
+      ] as const) {
         const s = ready(score(wallet))
         for (const row of Object.values(s.rows))
           expect(`${row.value} ${row.detail}`).not.toMatch(/point|\+\d/)
-        expect(s.rows.setUp.value).toMatch(/^(All set|1 to-do|\d+ to-dos)$/)
         const todos = s.raise.rows.filter((r) => r.kind === 'todo')
-        expect(s.rows.setUp.value).toBe(
-          todos.length === 0
-            ? 'All set'
-            : `${String(todos.length)} to-do${todos.length === 1 ? '' : 's'}`,
-        )
+        expect(todos).toHaveLength(raiseCount)
+        expect(s.rows.setUp.value).toBe(setup)
         expect(s.rows.setUp.detail).toBe('')
         expect(s.rows.setUp.opens).toEqual(
-          todos.length === 0 ? null : { kind: 'todo' },
+          setup === 'All set' ? null : { kind: 'todo' },
         )
         expect(s.rows.credits.opens).toEqual(
           s.rows.credits.value === 'None on your cards'
