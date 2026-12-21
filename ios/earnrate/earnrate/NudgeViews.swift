@@ -27,7 +27,7 @@ struct NudgeExplainer: View {
                             .font(.largeTitle.bold())
                             .multilineTextAlignment(.center)
                             .accessibilityAddTraits(.isHeader)
-                        Text("Get a heads-up when another card earns more.")
+                        Text(ShoppingCopy.alertBenefit)
                             .font(.title3)
                             .multilineTextAlignment(.center)
                         if began {
@@ -35,8 +35,8 @@ struct NudgeExplainer: View {
                                 .plate(cornerRadius: 22)
                         } else {
                             VStack(alignment: .leading, spacing: 14) {
-                                point("Uses notifications and Always location.", symbol: "bell.badge.fill")
-                                point("Location goes only to Apple Maps.", symbol: "location.fill")
+                                point(ShoppingCopy.alertPermissions, symbol: "bell.badge.fill")
+                                point(ShoppingCopy.alertPrivacy, symbol: "location.fill")
                             }
                             .plate(cornerRadius: 22)
                         }
@@ -56,7 +56,7 @@ struct NudgeExplainer: View {
                             start()
                         }
                     } label: {
-                        Text("Continue")
+                        Text(ShoppingCopy.continueSetup)
                             .font(.headline)
                             .foregroundStyle(Color.onAccent)
                             .frame(maxWidth: .infinity)
@@ -71,7 +71,7 @@ struct NudgeExplainer: View {
             .background { CardBackdrop(arts: []) }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Close", systemImage: "xmark") { dismiss() }
+                    Button(ShoppingCopy.close, systemImage: "xmark") { dismiss() }
                         .labelStyle(.iconOnly)
                         .disabled(nudges.setupPending)
                 }
@@ -115,11 +115,11 @@ private struct NudgeSetupStatus: View {
         let nudges = StoreNudges.shared
         Group {
             if nudges.setupPending {
-                ProgressView("Setting up Store alerts…")
+                ProgressView(ShoppingCopy.settingUpAlerts)
                     .font(.subheadline)
                     .foregroundStyle(Color.inkSecondary)
             } else if let issue = nudges.setupIssue {
-                StoreNudgesSection.Problem(text: message(issue), button: text.denied.open) {
+                StoreNudgesSection.Problem(text: ShoppingCopy.setupMessage(issue), button: text.denied.open) {
                     if let url = URL(string: UIApplication.openSettingsURLString) {
                         openingSettings = true
                         openURL(url) { opened in
@@ -141,15 +141,6 @@ private struct NudgeSetupStatus: View {
         .onChange(of: nudges.access) { _, access in
             guard access == .always, let issue = nudges.setupIssue, issue != .notifications else { return }
             retry()
-        }
-    }
-
-    private func message(_ issue: StoreNudges.SetupIssue) -> String {
-        switch issue {
-        case .notifications: "Store alerts need notifications."
-        case .always: "Store alerts need Always location."
-        case .precise: "Store alerts need Precise Location."
-        case .permissions: "Check Store alerts permissions."
         }
     }
 }

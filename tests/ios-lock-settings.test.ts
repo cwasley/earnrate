@@ -87,8 +87,15 @@ test('the Store alerts sheet explains the permissions and starts setup', async (
   expect(explainer).toContain(
     'await nudges.turnOn(mode: mode, recovering: recovering)',
   )
-  expect(explainer).toContain('Uses notifications and Always location.')
-  expect(explainer).toContain('Location goes only to Apple Maps.')
+  const copy = declaration(
+    await swift('ShoppingSession.swift'),
+    'enum ShoppingCopy',
+  )
+  expect(explainer).toContain('Text(ShoppingCopy.alertBenefit)')
+  expect(explainer).toContain('point(ShoppingCopy.alertPermissions,')
+  expect(explainer).toContain('point(ShoppingCopy.alertPrivacy,')
+  expect(copy).toContain('Uses notifications and Always location.')
+  expect(copy).toContain('Location goes only to Apple Maps.')
   expect(explainer).not.toContain('ShoppingCopy.lockVisible')
 })
 
@@ -96,8 +103,15 @@ test('setup shows pending and recovery and rechecks on return from Settings', as
   const views = await swift('NudgeViews.swift')
   const status = declaration(views, 'struct NudgeSetupStatus')
   expect(status).toMatch(
-    /if nudges.setupPending[\s\S]*ProgressView\([\s\S]*Setting up Store alerts…[\s\S]*else if let issue = nudges.setupIssue/,
+    /if nudges.setupPending[\s\S]*ProgressView\(ShoppingCopy.settingUpAlerts\)[\s\S]*else if let issue = nudges.setupIssue/,
   )
+  const copy = declaration(
+    await swift('ShoppingSession.swift'),
+    'enum ShoppingCopy',
+  )
+  expect(copy).toContain('Setting up Store alerts…')
+  expect(copy).toContain('case .always: "Store alerts need Always location."')
+  expect(status).toContain('ShoppingCopy.setupMessage(issue)')
   expect(status).toContain('UIApplication.openSettingsURLString')
   expect(status).toMatch(
     /onChange\(of: scenePhase\)[\s\S]*guard phase == \.active else[\s\S]*if openingSettings[\s\S]*retry\(\)/,
