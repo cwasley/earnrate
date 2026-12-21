@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, test } from 'vitest'
 import { loadCatalog } from '../../src/data/load.ts'
 import { ALL_PERSONAL_CARDS, exploreCards } from '../../src/engine/explore.ts'
+import { withValuationProfile } from '../../src/engine/profiles.ts'
 import { recommend } from '../../src/engine/recommend.ts'
 import { resolvePlace } from '../../src/merchants/resolve.ts'
 import type { Catalog } from '../../src/schema/catalog.ts'
@@ -12,6 +13,7 @@ const ROYAL_ONE = 'bank-of-america-royal-one'
 const CARNIVAL = 'barclays-carnival-rewards-mastercard'
 const NORWEGIAN = 'bank-of-america-norwegian-cruise-line'
 const PRINCESS = 'barclays-princess-rewards-visa'
+const SAPPHIRE = 'chase-sapphire-preferred'
 // 1% cash back on everything outside its bonus categories.
 const ONE_PERCENT = 'amex-blue-cash-everyday'
 
@@ -96,6 +98,29 @@ describe("each cruise line's card earns its bonus on that line's fares and onboa
     },
   )
 })
+
+goldenTest(
+  'the Carnival fare comparison names the value of both currencies',
+  () => {
+    const wallet = withValuationProfile(
+      WalletSchema.parse({
+        cards: [{ id: CARNIVAL }, { id: SAPPHIRE }, { id: 'citi-double-cash' }],
+      }),
+      'flat',
+    )
+    const rec = recommend(catalog, wallet, {
+      merchant: 'Carnival Cruise',
+      amount: 100,
+      date: DATE,
+      channel: null,
+      country: 'US',
+    })
+    expect(rec.decision?.cardId).toBe(CARNIVAL)
+    expect(rec.sensitivity).toBe(
+      'At 1¢ per Carnival Rewards point, Chase Sapphire Preferred wins if Chase Ultimate Rewards points are worth more than 1.5¢.',
+    )
+  },
+)
 
 describe('onboard charges earn as onboard, not as a cruise fare', () => {
   goldenTest.each([

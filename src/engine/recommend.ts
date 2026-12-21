@@ -164,6 +164,7 @@ import type {
   Recommendation,
 } from './types.ts'
 import {
+  brandOnlyAt,
   purchaseValuation,
   unpooledNotes,
   type PurchaseValuation,
@@ -1380,6 +1381,17 @@ function tieNote(
 const pointsName = (label: string) =>
   /\b(points|miles)$/i.test(label) ? label : `${label} points`
 
+function brandValueComparison(
+  catalog: Catalog,
+  fixed: PurchaseValuation,
+  text: string,
+): string | null {
+  if (fixed.onlyAt !== null || brandOnlyAt(catalog, fixed.currency) === null)
+    return null
+  const unit = pointsName(currencyName(catalog, fixed.currency)).slice(0, -1)
+  return `At ${num(fixed.centsPerUnit)}¢ per ${unit}, ${text}.`
+}
+
 // Finds the closest point inside a currency's value range where the winner
 // stops winning, varying one currency at a time. Returns are linear in the
 // cents-per-point value, so each pair of cards flips at most once.
@@ -1405,9 +1417,15 @@ function sensitivity(catalog: Catalog, entries: Entry[]): string | null {
       const threshold =
         (other.effectiveReturnPct + winner.fee - winner.creditPct) / wRate
       if (threshold < w.centsPerUnit && threshold >= w.range[0]) {
+        const worth = `${pointsName(currencyName(catalog, w.currency))} are worth less than ${roundDown(threshold)}¢`
         consider(
           (w.centsPerUnit - threshold) / w.centsPerUnit,
-          `If ${pointsName(currencyName(catalog, w.currency))} are worth less than ${roundDown(threshold)}¢ to you, ${displayName(other)} earns more here. This answer counts them at ${num(w.centsPerUnit)}¢.`,
+          brandValueComparison(
+            catalog,
+            o,
+            `${displayName(other)} wins if ${worth}`,
+          ) ??
+            `If ${worth} to you, ${displayName(other)} earns more here. This answer counts them at ${num(w.centsPerUnit)}¢.`,
         )
       }
     }
@@ -1415,9 +1433,15 @@ function sensitivity(catalog: Catalog, entries: Entry[]): string | null {
       const threshold =
         (winner.effectiveReturnPct + other.fee - other.creditPct) / oRate
       if (threshold > o.centsPerUnit && threshold <= o.range[1]) {
+        const worth = `${pointsName(currencyName(catalog, o.currency))} are worth ${worthAbove(threshold)}`
         consider(
           (threshold - o.centsPerUnit) / o.centsPerUnit,
-          `If ${pointsName(currencyName(catalog, o.currency))} are worth ${worthAbove(threshold)} to you, ${displayName(other)} earns more here. This answer counts them at ${num(o.centsPerUnit)}¢.`,
+          brandValueComparison(
+            catalog,
+            w,
+            `${displayName(other)} wins if ${worth}`,
+          ) ??
+            `If ${worth} to you, ${displayName(other)} earns more here. This answer counts them at ${num(o.centsPerUnit)}¢.`,
         )
       }
     }
