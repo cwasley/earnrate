@@ -998,6 +998,58 @@ describe('#24 foreign transaction fees', () => {
     },
   )
 
+  goldenTest.each(['AS', 'GU', 'MP', 'PR', 'VI'])(
+    'Atmos Summit uses everyday rates in %s and foreign rates in France',
+    (country) => {
+      const id = 'bank-of-america-atmos-rewards-summit'
+      for (const memberships of [[], ['bank-of-america-account']]) {
+        const member = memberships.length > 0
+        const wallet = withProfile(
+          WalletSchema.parse({ cards: [{ id }], memberships }),
+          'flat',
+        )
+        const local = recommend(catalog, wallet, purchase('Gap', { country }))
+        expect(entry(local, id).rate).toBeCloseTo(member ? 1.1 : 1)
+        expect(entry(local, id).matchedRule).toBe(
+          member ? 'everything-else-with-boa-account' : null,
+        )
+        const foreign = recommend(
+          catalog,
+          wallet,
+          purchase('Gap', { country: 'FR' }),
+        )
+        expect(entry(foreign, id).rate).toBeCloseTo(member ? 3.3 : 3)
+        expect(local.assumptions).toContain(
+          'In U.S. territories, foreign fees are counted in case a bank charges them.',
+        )
+      }
+    },
+  )
+
+  goldenTest('the Guam Gap ranking counts the Summit everyday rate', () => {
+    const summit = 'bank-of-america-atmos-rewards-summit'
+    const result = exploreCards(
+      catalog,
+      {
+        merchant: 'Gap',
+        category: null,
+        amount: null,
+        channel: null,
+        date: TODAY,
+        country: 'GU',
+      },
+      {
+        filters: ALL_PERSONAL_CARDS,
+        memberships: [],
+        valuations: withProfile(WalletSchema.parse({}), 'flat').valuations,
+      },
+    )
+    expect(result.ranked[0]?.cardId).not.toBe(summit)
+    expect(
+      result.ranked.find((r) => r.cardId === summit)?.effectiveReturnPct,
+    ).toBeCloseTo(1)
+  })
+
   goldenTest('#24e the cheat sheet has an Abroad line, net of fees', () => {
     const sheet = cheatSheet(catalog, withProfile(baseWallet(), 'flat'), TODAY)
     expect(sheet.rows.find((r) => r.label === 'Abroad')).toMatchObject({
