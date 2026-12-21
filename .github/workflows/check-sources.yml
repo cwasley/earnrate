@@ -167,3 +167,13 @@ jobs:
         run: |
           sh scripts/push-source-checks.sh weekly-parts "Weekly source failures: ${{ github.run_id }}" weekly
           cat weekly-summary.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Comment on repeat failures
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ -s weekly-summary.md ]; then
+            number=$(gh issue list --label card-sources --state open --json number --jq '.[0].number')
+            if [ -n "$number" ]; then
+              gh issue comment "$number" --body-file weekly-summary.md
+            fi
+          fi
