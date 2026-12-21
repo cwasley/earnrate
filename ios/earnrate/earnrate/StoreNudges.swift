@@ -228,6 +228,7 @@ nonisolated struct NudgeWatchRows: Decodable {
     @ObservationIgnored private var session: CLServiceSession?
     @ObservationIgnored private var monitor: CLMonitor?
     @ObservationIgnored private var watching: Task<Void, Never>?
+    @ObservationIgnored private var monitorRetry = MonitorRetry()
     @ObservationIgnored private var moves: MoveWatcher?
     @ObservationIgnored private var accessWatcher: AccessWatcher?
     // Kept for the app's life: iOS takes a location prompt down when the
@@ -336,8 +337,12 @@ nonisolated struct NudgeWatchRows: Decodable {
         NotificationCenter.default.addObserver(forName: UIApplication.protectedDataDidBecomeAvailableNotification, object: nil, queue: .main) { _ in
             // Synchronous, so before WatchSender's unlock work, which runs in a Task.
             MainActor.assumeIsolated {
+                let nudges = StoreNudges.shared
+                nudges.reread()
                 StoreNudges.shared.resumeShopping()
                 StoreNudges.shared.unlockedIfOwed()
+                nudges.monitorRetry.unlocked()
+                if nudges.monitoring || !nudges.places.isEmpty || !nudges.stateRead { nudges.start() }
             }
             Task { @MainActor in await StoreNudges.shared.prepareTableIfWanted() }
         }
@@ -986,7 +991,7 @@ nonisolated struct NudgeWatchRows: Decodable {
             hereChanged(here.clear())
         }
         if watching == nil {
-            if access != .unasked {
+            if access != .unasked, monitorRetry.canOpen, Self.monitorReady() {
                 watching = Task { [weak self] in await self?.watch() }
             }
         } else {
@@ -1005,16 +1010,20 @@ nonisolated struct NudgeWatchRows: Decodable {
     // One monitor for the process's life: only one of a name can be open,
     // and its conditions are kept by the system between launches.
     private func watch() async {
-        // CLMonitor keeps its conditions in a protected file, so it can be
-        // opened only once the phone has been unlocked.
-        if !UIApplication.shared.isProtectedDataAvailable {
-            for await _ in NotificationCenter.default.notifications(named: UIApplication.protectedDataDidBecomeAvailableNotification) {
-                break
-            }
-        }
         reread()
         resumeShopping()
         if !ShoppingSession.shared.running, !ShoppingSession.shared.awaitingRestore { dropShoppingPlaces() }
+        await streamCircles()
+        monitor = nil
+        monitorRetry.failed()
+        // A restore already checking circle records can still own the named monitor.
+        await sync()
+        await serially {}
+        watching = nil
+        if monitorRetry.canOpen { start() }
+    }
+
+    private func streamCircles() async {
         let monitor = await CLMonitor(Self.monitorName)
         self.monitor = monitor
         for id in await monitor.identifiers {
@@ -1024,6 +1033,7 @@ nonisolated struct NudgeWatchRows: Decodable {
         Task { await recheckRestoredStop() }
         do {
             for try await event in await monitor.events {
+                guard !event.persistenceUnavailable else { return }
                 await arrived(event)
             }
         } catch { return }
@@ -1049,9 +1059,9 @@ nonisolated struct NudgeWatchRows: Decodable {
     }
 
     private func applyCircles() async {
-        guard let monitor, !ShoppingSession.shared.awaitingRestore else { return }
+        guard let monitor, stateRead, !ShoppingSession.shared.awaitingRestore else { return }
         let wanted = monitoring ? places.filter { !$0.muted } : []
-        let ids = Set(wanted.map(\.id))
+        let ids = Set(wanted.prefix(19).map(\.id))
         let moved = recentered
         recentered = []
         for id in await monitor.identifiers where !ids.contains(id) || moved.contains(id) {
@@ -1059,7 +1069,7 @@ nonisolated struct NudgeWatchRows: Decodable {
             readings.removed(id)
         }
         let have = Set(await monitor.identifiers)
-        for place in wanted where !have.contains(place.id) {
+        for place in wanted.prefix(19) where !have.contains(place.id) {
             let circle = CLMonitor.CircularGeographicCondition(center: place.coordinate, radius: Self.radius)
             let state = assumed.removeValue(forKey: place.id)
             readings.added(place.id, assuming: state)
@@ -1088,7 +1098,8 @@ nonisolated struct NudgeWatchRows: Decodable {
             }
             return
         }
-        guard event.state == .satisfied, accepting(), Date.now.timeIntervalSince(event.date) < Self.late else { return }
+        guard event.state == .satisfied, accepting(), Date.now.timeIntervalSince(event.date) < Self.late,
+              readings.entered(event.identifier, on: event.date) else { return }
         enter(place, on: event.date)
     }
 
@@ -1624,11 +1635,25 @@ nonisolated struct NudgeWatchRows: Decodable {
         URL.applicationSupportDirectory.appending(path: "store-nudges.json")
     }
 
-    private static func read() -> (state: NudgeState?, exists: Bool) {
-        guard let data = try? Data(contentsOf: url) else {
-            return (nil, FileManager.default.fileExists(atPath: url.path(percentEncoded: false)))
+    private static func monitorReady() -> Bool {
+        let unlocked = UIApplication.shared.isProtectedDataAvailable
+        let marker = URL.applicationSupportDirectory.appending(path: "store-monitor-ready")
+        if unlocked {
+            try? FileManager.default.createDirectory(at: URL.applicationSupportDirectory, withIntermediateDirectories: true)
+            try? Data().write(to: marker, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
         }
-        return (try? JSONDecoder().decode(NudgeState.self, from: data), true)
+        return unlocked || (try? Data(contentsOf: marker)) != nil || (try? Data(contentsOf: url)) != nil
+    }
+
+    static func read(_ file: URL? = nil) -> (state: NudgeState?, exists: Bool) {
+        do {
+            let data = try Data(contentsOf: file ?? url)
+            return (try? JSONDecoder().decode(NudgeState.self, from: data), true)
+        } catch CocoaError.fileReadNoSuchFile {
+            return (nil, false)
+        } catch {
+            return (nil, true)
+        }
     }
 
     // Readable after the phone's first unlock, as the widgets' cheat sheet
@@ -1689,11 +1714,25 @@ final class Serial {
     }
 }
 
+struct MonitorRetry {
+    private enum State { case first, waiting, retry, finished }
+    private var state = State.first
+
+    var canOpen: Bool { state == .first || state == .retry }
+
+    mutating func failed() { state = state == .first ? .waiting : .finished }
+
+    mutating func unlocked() {
+        if state == .waiting { state = .retry }
+    }
+}
+
 // What each circle last read. Only leaving an inside reading (an event or
 // an assumed state) is an exit: a circle added without an assumed state
 // starts unknown, and its first outside reading is where the phone already
 // was. A circle watched since an earlier launch counts as inside.
 struct CircleReadings {
+    private var entries: [String: Date] = [:]
     private var last: [String: CLMonitor.Event.State] = [:]
 
     mutating func added(_ id: String, assuming state: CLMonitor.Event.State?) {
@@ -1702,6 +1741,13 @@ struct CircleReadings {
 
     mutating func removed(_ id: String) {
         last[id] = nil
+        entries[id] = nil
+    }
+
+    mutating func entered(_ id: String, on date: Date) -> Bool {
+        if let last = entries[id], last >= date { return false }
+        entries[id] = date
+        return true
     }
 
     // True when this reading is the phone leaving the circle.

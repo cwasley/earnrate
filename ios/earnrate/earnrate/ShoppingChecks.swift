@@ -98,6 +98,7 @@ enum ShoppingChecks {
         await callbacks()
         gathering()
         readings()
+        monitorRecovery()
         departures()
         await serial()
         await searches()
@@ -587,6 +588,33 @@ enum ShoppingChecks {
     }
 
     // A visit left while its Maps search ran isn't shown.
+    private static func monitorRecovery() {
+        let dir = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        let file = dir.appending(path: "nudges.json")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        check(!StoreNudges.read(file).exists, "missing nudge state looked unreadable")
+        try! FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        try! Data("broken".utf8).write(to: file)
+        check(StoreNudges.read(file).exists && StoreNudges.read(file).state == nil, "corrupt nudge state looked empty")
+        check(StoreNudges.read(dir).exists && StoreNudges.read(dir).state == nil, "unreadable nudge state looked empty")
+
+        var retry = MonitorRetry()
+        check(retry.canOpen, "initial monitor did not open")
+        retry.failed()
+        check(!retry.canOpen, "failed monitor reopened while locked")
+        retry.unlocked()
+        check(retry.canOpen, "failed monitor did not retry on unlock")
+        retry.failed()
+        retry.unlocked()
+        check(!retry.canOpen, "failed monitor retried twice")
+
+        var readings = CircleReadings()
+        let date = morning()
+        check(readings.entered("a", on: date), "new circle entry was lost")
+        check(!readings.entered("a", on: date), "replayed circle entry was accepted")
+        check(readings.entered("a", on: date.addingTimeInterval(1)), "next circle entry was lost")
+    }
+
     private static func departures() {
         let t = morning()
         check(!StoreNudges.left(nil, since: t), "a visit with no departure was dropped")
