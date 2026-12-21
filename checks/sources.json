@@ -823,10 +823,10 @@
       "offers": {
         "passed": "2026-12-21",
         "hash": "19155a34d3fb6cb2",
-        "by": "automatic"
+        "by": "hand"
       },
       "full": {
-        "passed": "2026-12-14",
+        "passed": "2026-12-21",
         "hash": "d2da56256fb1a133",
         "by": "hand"
       }
