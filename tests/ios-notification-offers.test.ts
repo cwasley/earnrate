@@ -37,6 +37,14 @@ test('only notification offer tracking runs on the initial scene phase', () => {
   )
 })
 
+test('denied offers open Settings on the first tap and Store alerts keeps its setup', () => {
+  const row = swift('NotificationOffers.swift')
+  expect(row).toContain('Text(model.notificationsDenied && openStoreSetup == nil ? "Open Settings" : yes)')
+  expect(row).toMatch(
+    /if let openStoreSetup \{\s*openStoreSetup\(\)\s*\} else if model\.notificationsDenied \{/,
+  )
+})
+
 const checks = `
 import Foundation
 

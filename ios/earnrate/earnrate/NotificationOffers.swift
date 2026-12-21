@@ -164,7 +164,6 @@ struct NotificationOfferRow: View {
     @Environment(AppModel.self) private var model
     @Environment(\.openURL) private var openURL
     @State private var pending = false
-    @State private var denied = false
     let placement: NotificationOffers.Placement
     var openStoreSetup: (() -> Void)?
 
@@ -227,7 +226,7 @@ struct NotificationOfferRow: View {
 
     @ViewBuilder private var buttons: some View {
         Button(action: accept) {
-            Text(denied && model.notificationsDenied ? "Open Settings" : yes)
+            Text(model.notificationsDenied && openStoreSetup == nil ? "Open Settings" : yes)
                 .frame(minHeight: 26)
         }
         .buttonStyle(AccentButtonStyle())
@@ -242,7 +241,7 @@ struct NotificationOfferRow: View {
     private func accept() {
         if let openStoreSetup {
             openStoreSetup()
-        } else if denied && model.notificationsDenied {
+        } else if model.notificationsDenied {
             if let url = URL(string: UIApplication.openNotificationSettingsURLString) {
                 model.awaitNotificationSettings(placement.kind)
                 openURL(url)
@@ -251,7 +250,6 @@ struct NotificationOfferRow: View {
             pending = true
             Task {
                 await model.acceptNotificationOffer(placement.kind)
-                denied = model.notificationsDenied
                 pending = false
             }
         }
