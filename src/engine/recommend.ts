@@ -108,6 +108,7 @@ import {
   figureAside,
   brandOnlyWhere,
   earnText,
+  excludedRateText,
   foreignFeesText,
   ENROLLED,
   ifEnrolledText,
@@ -121,7 +122,6 @@ import {
   merchantCodeText,
   money,
   onlineAssumption,
-  onlineAlternativeText,
   NETWORK_NAMES,
   NETWORK_SHORT,
   notEverywhereText,
@@ -164,6 +164,7 @@ import type {
   Recommendation,
 } from './types.ts'
 import {
+  brandOnlyAt,
   purchaseValuation,
   unpooledNotes,
   type PurchaseValuation,
@@ -822,6 +823,7 @@ function leftOutText(
   rule: Rule,
   merchant: MerchantResolution,
   online: { rate: string; domain: string } | null,
+  compact: boolean,
 ): string {
   const store =
     merchant.merchantId !== null &&
@@ -834,9 +836,11 @@ function leftOutText(
       ? `on ${pickName(catalog, card, rule.match.choice, pick)}`
       : `${rulePreposition(catalog, [rule])} ${ruleWhat(catalog, rule, card)}`
   const bonus = `${bareRate(rule.rate, card.currency)} ${what}`
-  if (online !== null)
-    return onlineAlternativeText(bonus, merchant.resolvedName, online)
-  return `${possessive(issuerName(catalog, card))} ${bonus} doesn't count ${store ? merchant.resolvedName : categoryPhrase(catalog, merchant.category)}.`
+  return excludedRateText(
+    compact ? bonus : `${possessive(issuerName(catalog, card))} ${bonus}`,
+    store ? merchant.resolvedName : categoryPhrase(catalog, merchant.category),
+    online,
+  )
 }
 
 const issuerName = (catalog: Catalog, card: Card) =>
@@ -851,7 +855,6 @@ function onlineRetailAlternative(
 ): { rate: string; domain: string } | null {
   if (
     purchase.payment != null ||
-    purchase.channel === 'in_store' ||
     merchant.channel === 'online' ||
     merchant.merchantId === null
   )
@@ -989,15 +992,17 @@ function reasoningFor(
       entry.held,
     )
     const skips = out === null ? excludedBy(catalog, card, merchant) : null
-    const online =
-      out !== null &&
+    const namedStore =
       merchant.merchantId !== null &&
-      out.named?.not_earning?.includes(merchant.merchantId)
-        ? onlineRetailAlternative(catalog, wallet, entry, purchase, merchant)
-        : null
+      out?.named?.not_earning?.includes(merchant.merchantId) === true
+    const online = namedStore
+      ? onlineRetailAlternative(catalog, wallet, entry, purchase, merchant)
+      : null
+    const compact = online !== null
+    const alternative = purchase.channel === 'in_store' ? null : online
     lines.push(
       out !== null
-        ? `${standard}${online === null ? ', its everyday rate' : ''}${valued}. ${leftOutText(catalog, card, out, merchant, online)}`
+        ? `${standard}${compact ? '' : ', its everyday rate'}${valued}. ${leftOutText(catalog, card, out, merchant, alternative, compact)}`
         : skips
           ? `${standard}, its everyday rate${valued}: earnrate leaves ${merchant.resolvedName} out of ${possessive(issuerName(catalog, card))} ${bareRate(skips.rate, card.currency)} ${rulePreposition(catalog, [skips])} ${ruleWhat(catalog, skips, card)}.${skips.note ? ` ${skips.note}` : ''}`
           : `${standard}, its everyday rate (no bonus here)${valued}.`,
@@ -1380,6 +1385,17 @@ function tieNote(
 const pointsName = (label: string) =>
   /\b(points|miles)$/i.test(label) ? label : `${label} points`
 
+function brandValueComparison(
+  catalog: Catalog,
+  fixed: PurchaseValuation,
+  text: string,
+): string | null {
+  if (fixed.onlyAt !== null || brandOnlyAt(catalog, fixed.currency) === null)
+    return null
+  const unit = pointsName(currencyName(catalog, fixed.currency)).slice(0, -1)
+  return `At ${num(fixed.centsPerUnit)}¢ per ${unit}, ${text}.`
+}
+
 // Finds the closest point inside a currency's value range where the winner
 // stops winning, varying one currency at a time. Returns are linear in the
 // cents-per-point value, so each pair of cards flips at most once.
@@ -1405,9 +1421,15 @@ function sensitivity(catalog: Catalog, entries: Entry[]): string | null {
       const threshold =
         (other.effectiveReturnPct + winner.fee - winner.creditPct) / wRate
       if (threshold < w.centsPerUnit && threshold >= w.range[0]) {
+        const worth = `${pointsName(currencyName(catalog, w.currency))} are worth less than ${roundDown(threshold)}¢`
         consider(
           (w.centsPerUnit - threshold) / w.centsPerUnit,
-          `If ${pointsName(currencyName(catalog, w.currency))} are worth less than ${roundDown(threshold)}¢ to you, ${displayName(other)} earns more here. This answer counts them at ${num(w.centsPerUnit)}¢.`,
+          brandValueComparison(
+            catalog,
+            o,
+            `${displayName(other)} wins if ${worth}`,
+          ) ??
+            `If ${worth} to you, ${displayName(other)} earns more here. This answer counts them at ${num(w.centsPerUnit)}¢.`,
         )
       }
     }
@@ -1415,9 +1437,15 @@ function sensitivity(catalog: Catalog, entries: Entry[]): string | null {
       const threshold =
         (winner.effectiveReturnPct + other.fee - other.creditPct) / oRate
       if (threshold > o.centsPerUnit && threshold <= o.range[1]) {
+        const worth = `${pointsName(currencyName(catalog, o.currency))} are worth ${worthAbove(threshold)}`
         consider(
           (threshold - o.centsPerUnit) / o.centsPerUnit,
-          `If ${pointsName(currencyName(catalog, o.currency))} are worth ${worthAbove(threshold)} to you, ${displayName(other)} earns more here. This answer counts them at ${num(o.centsPerUnit)}¢.`,
+          brandValueComparison(
+            catalog,
+            w,
+            `${displayName(other)} wins if ${worth}`,
+          ) ??
+            `If ${worth} to you, ${displayName(other)} earns more here. This answer counts them at ${num(o.centsPerUnit)}¢.`,
         )
       }
     }

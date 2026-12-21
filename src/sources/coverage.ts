@@ -34,9 +34,12 @@ export function weeklySources(raw: Catalog): {
   fromQuotes('country-currencies', catalog.countryCurrencies?.evidence ?? [])
   fromQuotes(
     'ports',
-    (catalog.ports ?? []).flatMap((p) =>
-      (p.evidence ?? []).map((e) => ({ ...e, rule: `paid_on.${p.id}` })),
-    ),
+    (catalog.ports ?? []).flatMap((p) => [
+      ...(p.evidence ?? []).map((e) => ({ ...e, rule: `paid_on.${p.id}` })),
+      ...(p.note
+        ? [{ rule: `note.${p.id}`, url: p.note.url, quote: p.note.quote }]
+        : []),
+    ]),
   )
   const lines = catalog.cruiseLines ?? []
   if (lines.length > 0)

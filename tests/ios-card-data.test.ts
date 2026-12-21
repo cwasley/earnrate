@@ -49,6 +49,41 @@ describe('downloaded card data keeps what only the app has', () => {
     expect(whole.tax).toEqual([TAX_LINE])
   })
 
+  test('a download needs the bundled restriction for each cruise currency', () => {
+    const royal = 'bank-of-america-royal-one'
+    const carnival = 'barclays-carnival-rewards-mastercard'
+    const plus = 'bank-of-america-royal-one-plus'
+    const cruiseCards = (missing: string[]) => {
+      const older = structuredClone(catalog)
+      if (older.perks)
+        older.perks.brand_only = older.perks.brand_only?.filter(
+          (b) => !missing.includes(b.currency),
+        )
+      const stored = JSON.parse(
+        fresh().checkCatalog(
+          JSON.stringify(file),
+          JSON.stringify({ catalog: older }),
+        ),
+      ) as Stored
+      const ids = stored.catalog.cards.map((c) => c.id)
+      return [royal, plus, carnival].filter((id) => ids.includes(id))
+    }
+    expect(cruiseCards(['royal-one-points'])).toEqual([carnival])
+    expect(cruiseCards(['carnival-rewards-points'])).toEqual([royal, plus])
+    expect(cruiseCards([])).toEqual([royal, plus, carnival])
+
+    const current = fresh()
+    current.checkCatalog(JSON.stringify(file), bundle)
+    const cash = 'bank-of-america-unlimited-cash-rewards'
+    const wallet = walletOf(current, [plus, cash])
+    const pick = (query: string) =>
+      ask(current.answer, { query, amount: 100, wallet, today })
+    expect(pick('Hilton')).toMatchObject({ pick: { cardId: cash } })
+    expect(pick('Celebrity Beyond onboard spa')).toMatchObject({
+      pick: { cardId: plus },
+    })
+  })
+
   test('a release checked by an engine with nothing loaded keeps all four', () => {
     const checker = fresh()
     const stored = JSON.parse(

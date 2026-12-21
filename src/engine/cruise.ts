@@ -400,7 +400,11 @@ function cruiseAccount(
   const account = onboardAccount(catalog, line)
   if (account === null) return null
   const bill = onboardBill(catalog, line, request.from, request.ports)
-  if (bill === null && account.charged === null && account.hold === null)
+  if (
+    bill === null &&
+    account.charged === null &&
+    account.holdSources.length === 0
+  )
     return null
   return {
     bill,

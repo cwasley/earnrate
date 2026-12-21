@@ -1,0 +1,130 @@
+id: bank-of-america-royal-one-plus
+name: Royal ONE Plus Visa Signature Credit Card
+short_name: Royal ONE Plus Visa
+color: '#2b2b2e'
+issuer: bank-of-america
+network: visa
+currency: royal-one-points
+last_verified: 2026-12-21
+verified_by: claude
+source_urls:
+  - https://www.bankofamerica.com/credit-cards/products/royal-one-plus-credit-card/
+  - https://www.bankofamerica.com/credit-cards/terms-and-conditions/?campaignid=4081136&productoffercode=7F&locale=en_US
+  # Royal Caribbean Group's Royal ONE program terms (a PDF): what points redeem for.
+  - https://www.royalcaribbean.com/royalone
+base_rate: 1
+annual_fee: 99
+foreign_transaction_fee: 0
+welcome_offer:
+  points: 60000
+  spend: 2500
+  months: 3
+  note: Online offer; the window is 90 days from account opening. One bonus per new account, and not for converting an existing card. The offer may not be available elsewhere after leaving the page.
+rules:
+  - id: royal-caribbean-group
+    match: { merchants: [royal-caribbean, celebrity-cruises, silversea] }
+    rate: 4
+    note: Charges that show Royal Caribbean, Celebrity Cruises, Silversea or one of their ships' names on the statement, onboard purchases included. Not cruises booked through a travel agency or another site.
+  - id: airlines
+    match: { categories: [travel.flights] }
+    rate: 2
+    note: Airlines, by category code.
+  - id: hotels
+    match: { categories: [travel.hotels] }
+    rate: 2
+    note: Hotels, motels and resorts, by category code.
+  - id: dining
+    match: { categories: [dining] }
+    rate: 2
+    note: Restaurants (fast food included) and bars, by category code.
+  - id: grocery
+    match: { categories: [grocery.supermarket, bakery] }
+    exclude: { categories: [superstore, warehouse_club] }
+    rate: 2
+    note: Grocery stores and supermarkets, meat, seafood, candy, dairy and bakery shops, by category code. Superstores and smaller stores that also sell groceries, like drugstores, don't count.
+  - id: gas-and-ev-charging
+    match: { categories: [gas, ev_charging] }
+    rate: 2
+    note: Gas stations and fuel dispensers, EV charging, marinas and fuel dealers, by category code.
+milestones:
+  - id: spend-20k
+    spend: 20000
+    period: cardmember_year
+    rewards:
+      - a $200 cruise discount
+    note: Spending in the 365 days before each account anniversary counts; the discount posts 4-6 weeks after it. It's for a future cruise booked directly with Royal Caribbean, Celebrity Cruises or Silversea, and must be used before the next anniversary.
+# Not modeled: the up to $120 TSA PreCheck or Global Entry statement credit,
+# which pays once every four years (named in data/perks.yaml).
+evidence:
+  - rule: base_rate
+    url: https://www.bankofamerica.com/credit-cards/products/royal-one-plus-credit-card/
+    quote: '1 point per dollar spent on all other purchases'
+  - rule: base_rate
+    url: https://www.bankofamerica.com/credit-cards/terms-and-conditions/?campaignid=4081136&productoffercode=7F&locale=en_US
+    quote: 'Earn 1 point (base point) for every $1 of Net Purchases'
+  - rule: royal-caribbean-group
+    url: https://www.bankofamerica.com/credit-cards/products/royal-one-plus-credit-card/
+    quote: '4 points per dollar spent on eligible Royal Caribbean®, Celebrity Cruises® and Silversea® purchases'
+  - rule: royal-caribbean-group
+    url: https://www.bankofamerica.com/credit-cards/terms-and-conditions/?campaignid=4081136&productoffercode=7F&locale=en_US
+    quote: 'is identified as the merchant and appears as such on your monthly credit card statement'
+  - rule: airlines
+    url: https://www.bankofamerica.com/credit-cards/products/royal-one-plus-credit-card/
+    quote: '2 points per dollar spent on eligible airline, hotel, dining, grocery, gas and EV charging station purchases'
+  - rule: airlines
+    url: https://www.bankofamerica.com/credit-cards/terms-and-conditions/?campaignid=4081136&productoffercode=7F&locale=en_US
+    quote: 'Eligible Net Purchases include: Airlines; Air Carriers; Hotels; Motels; Resorts;'
+  - rule: hotels
+    url: https://www.bankofamerica.com/credit-cards/products/royal-one-plus-credit-card/
+    quote: '2 points per dollar spent on eligible airline, hotel, dining, grocery, gas and EV charging station purchases'
+  - rule: hotels
+    url: https://www.bankofamerica.com/credit-cards/terms-and-conditions/?campaignid=4081136&productoffercode=7F&locale=en_US
+    quote: 'Eligible Net Purchases include: Airlines; Air Carriers; Hotels; Motels; Resorts;'
+  - rule: dining
+    url: https://www.bankofamerica.com/credit-cards/products/royal-one-plus-credit-card/
+    quote: '2 points per dollar spent on eligible airline, hotel, dining, grocery, gas and EV charging station purchases'
+  - rule: dining
+    url: https://www.bankofamerica.com/credit-cards/terms-and-conditions/?campaignid=4081136&productoffercode=7F&locale=en_US
+    quote: 'Restaurants including Fast Food, and Drinking Establishments, such as Bars or Taverns'
+  - rule: grocery
+    url: https://www.bankofamerica.com/credit-cards/products/royal-one-plus-credit-card/
+    quote: '2 points per dollar spent on eligible airline, hotel, dining, grocery, gas and EV charging station purchases'
+  - rule: grocery
+    url: https://www.bankofamerica.com/credit-cards/terms-and-conditions/?campaignid=4081136&productoffercode=7F&locale=en_US
+    quote: 'Grocery stores, supermarkets, meat and seafood stores, candy, nut or confection stores, dairy stores, and bakeries.'
+  - rule: grocery
+    url: https://www.bankofamerica.com/credit-cards/terms-and-conditions/?campaignid=4081136&productoffercode=7F&locale=en_US
+    quote: 'Excluded from this Bonus Category are superstores and smaller stores (like drug stores) that sell groceries'
+  - rule: gas-and-ev-charging
+    url: https://www.bankofamerica.com/credit-cards/products/royal-one-plus-credit-card/
+    quote: '2 points per dollar spent on eligible airline, hotel, dining, grocery, gas and EV charging station purchases'
+  - rule: gas-and-ev-charging
+    url: https://www.bankofamerica.com/credit-cards/terms-and-conditions/?campaignid=4081136&productoffercode=7F&locale=en_US
+    quote: 'Service Stations (With or without Ancillary Services); Automated Fuel Dispensers; Electric Vehicle charging'
+  - rule: annual_fee
+    url: https://www.bankofamerica.com/credit-cards/products/royal-one-plus-credit-card/
+    quote: 'Low $99 annual fee'
+  - rule: foreign_transaction_fee
+    url: https://www.bankofamerica.com/credit-cards/terms-and-conditions/?campaignid=4081136&productoffercode=7F&locale=en_US
+    quote: 'Foreign Transaction None'
+  - rule: welcome_offer
+    url: https://www.bankofamerica.com/credit-cards/products/royal-one-plus-credit-card/
+    quote: 'after spending $2,500 on purchases within the first 90 days of account opening'
+  - rule: welcome_offer
+    url: https://www.bankofamerica.com/credit-cards/products/royal-one-plus-credit-card/
+    quote: 'Online Offer: 60,000 bonus points'
+  - rule: welcome_offer
+    url: https://www.bankofamerica.com/credit-cards/terms-and-conditions/?campaignid=4081136&productoffercode=7F&locale=en_US
+    quote: 'You will qualify for 60,000 bonus points if you use your new credit card account'
+  - rule: spend-20k
+    url: https://www.bankofamerica.com/credit-cards/terms-and-conditions/?campaignid=4081136&productoffercode=7F&locale=en_US
+    quote: 'You are eligible to earn a $200 cruise discount on each anniversary'
+  - rule: spend-20k
+    url: https://www.bankofamerica.com/credit-cards/terms-and-conditions/?campaignid=4081136&productoffercode=7F&locale=en_US
+    quote: 'when you spend a minimum of $20,000 on Net Purchases'
+  - rule: spend-20k
+    url: https://www.bankofamerica.com/credit-cards/terms-and-conditions/?campaignid=4081136&productoffercode=7F&locale=en_US
+    quote: 'within the 365 day period prior to that anniversary date'
+todo:
+  - The Royal ONE Plus card page and terms don't offer the BofA Rewards bonus, so none is modeled.
+  - Not modeled (perks, not points per dollar) priority luggage handling; priority suite boarding and the Global Entry/TSA PreCheck credit are named in data/perks.yaml.

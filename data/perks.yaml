@@ -1744,6 +1744,19 @@ card_perks:
         evidence:
           - url: https://www.bankofamerica.com/credit-cards/products/premium-rewards-credit-card/
             quote: 'Get up to $100 in Airport Security Statement Credits for TSA PreCheck or Global Entry application fees'
+  - card: bank-of-america-royal-one-plus
+    perks:
+      - kind: special
+        order: 1
+        label: Priority suite boarding
+        evidence:
+          - url: https://www.bankofamerica.com/credit-cards/products/royal-one-plus-credit-card/
+            quote: 'Embark with priority suite boarding and luggage'
+      - kind: trusted-traveler-credit
+        order: 2
+        evidence:
+          - url: https://www.bankofamerica.com/credit-cards/products/royal-one-plus-credit-card/
+            quote: 'Up to $120 Global Entry/TSA Precheck in statement credits every 4 years'
   - card: chase-disney-premier-visa
     perks: []
   - card: chase-disney-inspire-visa
@@ -2077,6 +2090,12 @@ brand_only:
         url: https://www.bankofamerica.com/credit-cards/products/royal-one-credit-card/
         quote: 'Redeem your points for cruise discounts or onboard credit'
       - card: bank-of-america-royal-one
+        url: https://www.royalcaribbean.com/royalone
+        quote: 'have no cash value, cannot be redeemed for cash or its equivalent'
+      - card: bank-of-america-royal-one-plus
+        url: https://www.bankofamerica.com/credit-cards/products/royal-one-plus-credit-card/
+        quote: 'Redeem your points for cruise discounts or onboard credit'
+      - card: bank-of-america-royal-one-plus
         url: https://www.royalcaribbean.com/royalone
         quote: 'have no cash value, cannot be redeemed for cash or its equivalent'
   - currency: carnival-rewards-points
@@ -2419,6 +2438,12 @@ offer_days:
     evidence:
       - url: https://www.bankofamerica.com/credit-cards/products/premium-rewards-credit-card/
         quote: 'after you make at least $4,000 in purchases in the first 90 days of account opening'
+  - card: bank-of-america-royal-one-plus
+    days: 90
+    offer: { points: 60000, spend: 2500, months: 3 }
+    evidence:
+      - url: https://www.bankofamerica.com/credit-cards/products/royal-one-plus-credit-card/
+        quote: 'after spending $2,500 on purchases within the first 90 days of account opening'
   - card: bank-of-america-royal-one
     days: 90
     offer: { points: 30000, spend: 1500, months: 3 }

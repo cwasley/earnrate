@@ -15,6 +15,9 @@ import type { Recommendation } from '../src/engine/types.ts'
 import { TODAY } from './golden/fixtures.ts'
 import { EXAMPLE_WALLET, ROOT } from './helpers.ts'
 
+const COCOCAY_NOTE =
+  'The island market also takes U.S. dollars in cash, and SeaPass only until 2:30 p.m.'
+
 async function cli(argv: string[], wallet = EXAMPLE_WALLET, today = TODAY) {
   let stdout = ''
   let stderr = ''
@@ -86,7 +89,7 @@ describe('output', () => {
       'Spa ticket paid onboard Silversea',
       1,
       '1% back',
-      'Royal ONE Visa Signature',
+      'Royal ONE Plus Visa Signature',
     ],
     [
       'Silversea onboard cruise fare',
@@ -104,15 +107,15 @@ describe('output', () => {
       'Silversea onboard booking a spa',
       1,
       '1% back',
-      'Royal ONE Visa Signature',
+      'Royal ONE Plus Visa Signature',
     ],
-    ['Silversea onboard casino', 1, '1% back', 'Royal ONE Visa Signature'],
-    ['Silversea spa onboard', 1, '1% back', 'Royal ONE Visa Signature'],
+    ['Silversea onboard casino', 1, '1% back', 'Royal ONE Plus Visa Signature'],
+    ['Silversea spa onboard', 1, '1% back', 'Royal ONE Plus Visa Signature'],
     [
       'https://www.silversea.com/ onboard spa',
       1,
       '1% back',
-      'Royal ONE Visa Signature',
+      'Royal ONE Plus Visa Signature',
     ],
   ])(
     '%s scopes the Chase caveat and rate',
@@ -1033,7 +1036,7 @@ describe('cruises', () => {
   test('ports and --port say when purchases go on the cruise account', async () => {
     const { stdout } = await cli(['ports', 'nassau', 'cococay', '--every-card'])
     expect(stdout).toContain(
-      `Perfect Day at CocoCay, the Bahamas\n  Bahamian dollar · same as US$1\n  ${PORT_TEXT.cruiseAccount}\n\n`,
+      `Perfect Day at CocoCay, the Bahamas\n  Bahamian dollar · same as US$1\n  ${PORT_TEXT.cruiseAccount}\n  ${COCOCAY_NOTE}\n\n`,
     )
   })
 
@@ -1094,12 +1097,13 @@ describe('cruises', () => {
     ])
     expect(answer.code).toBe(0)
     expect(answer.stdout).toBe(
-      `${PORT_TEXT.onAccount('Perfect Day at CocoCay')}\n`,
+      `${PORT_TEXT.onAccount('Perfect Day at CocoCay')}\n${COCOCAY_NOTE}\n`,
     )
     const json = await cli(['shore excursion', '--port', 'cococay', '--json'])
     expect(JSON.parse(json.stdout)).toEqual({
       port: 'cococay',
       note: PORT_TEXT.onAccount('Perfect Day at CocoCay'),
+      portNote: COCOCAY_NOTE,
       paidOn: 'cruise-account',
     })
   })

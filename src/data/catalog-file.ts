@@ -53,6 +53,18 @@ export type CatalogSource = {
 const isObject = (v: unknown): v is Record<string, unknown> =>
   typeof v === 'object' && v !== null
 
+// These currencies first have redemption limits in the 1.8 bundle.
+// A download can't supply a missing limit to an installed engine.
+export function appCards<T>(cards: T[], perks?: Catalog['perks']): T[] {
+  return cards.filter(
+    (card) =>
+      !isObject(card) ||
+      (card.currency !== 'royal-one-points' &&
+        card.currency !== 'carnival-rewards-points') ||
+      perks?.brand_only?.some((b) => b.currency === card.currency),
+  )
+}
+
 // changes.yaml as written, less the changes installed apps' engines would
 // word wrongly for cardholders (offerEndDateChange); the current engine
 // leaves them out of everything the app shows anyway.
