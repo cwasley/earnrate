@@ -1155,6 +1155,8 @@ struct BillRequest: Equatable {
     // first engine, and the screens open whatever data is stored by then.
     func refreshInBackground() async {
         guard !Task.isCancelled else { return }
+        let opened = notificationOfferDefaults.string(forKey: Self.firstOpenedKey) != nil
+        NotificationOffers.migrateCardChanges(notificationOfferDefaults, opened: opened, allowed: await CardChanges.allowed())
         OfferWatch.scheduleRefresh()
         if isReady {
             await checkForData()

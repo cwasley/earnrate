@@ -47,6 +47,12 @@ test('denied offers open Settings on the first tap and Store alerts keeps its se
   )
 })
 
+test('a background launch migrates card changes before scheduling or checking for data', () => {
+  expect(swift('AppModel.swift')).toMatch(
+    /func refreshInBackground\(\) async \{\s*guard !Task.isCancelled else \{ return \}\s*let opened = notificationOfferDefaults\.string\(forKey: Self\.firstOpenedKey\) != nil\s*NotificationOffers\.migrateCardChanges\(notificationOfferDefaults, opened: opened, allowed: await CardChanges\.allowed\(\)\)\s*OfferWatch\.scheduleRefresh\(\)/,
+  )
+})
+
 const checks = `
 import Foundation
 
