@@ -69,7 +69,7 @@ A purchase can say how it's paid (`card`, `apple-pay`, `google-pay` or `paypal`)
 
 - `capital-one-savor`, `bank-of-america-customized-cash-rewards`, `bank-of-america-premium-rewards`, `barclays-jetblue-plus`, `barclays-wyndham-rewards-earner`, `discover-it-cash-back`, `discover-it-chrome`: purchases through third-party payment accounts, mobile card readers or digital wallets "may not" earn the bonus, depending on how the merchant codes them. Not a rule earnrate can apply.
 - `amex-hilton-honors-surpass`: online retail at 4x excludes purchases "through a third-party payment account". PayPal is the usual one, but Amex doesn't name it.
-- `td-bank-nordstrom-credit-card`, `td-bank-nordstrom-visa`: through PayPal or another third-party processor, Nordstrom purchases earn only the member's 1 point, and the Rack discount excludes Apple Pay and PayPal. Nordstrom's pages block the source check, and on the Visa an excluded Nordstrom purchase would fall back to the card's 1x base rate, which the terms don't say it earns.
+- `td-bank-nordstrom-credit-card`, `td-bank-nordstrom-visa`: through PayPal or another third-party processor, Nordstrom purchases earn only the member's 1 point, which these cards' rates leave out. It isn't modeled: the quoted terms don't name PayPal or say what such a purchase earns.
 - `venmo-credit-card`: 3% when the card is the linked payment method in Venmo (Venmo checkout, a business profile or a goods-and-services payment). Venmo isn't one of the payment methods a purchase can name, so it's modeled at each purchase's category rate.
 
 ### Category taxonomy

@@ -102,10 +102,8 @@ describe('answer wording', () => {
     })
     const top = r.ranked[0]
     expect(top?.effectiveReturnPct).toBeCloseTo(0)
-    expect(backWords(top?.effectiveReturnPct ?? 1)).toBe(
-      'nothing back after fees',
-    )
-    expect(verdictDetail(0, 0, null)).toBe('nothing back after fees')
+    expect(backWords(top?.effectiveReturnPct ?? 1)).toBe('nothing back')
+    expect(verdictDetail(0, 0, null)).toBe('nothing back')
     expect(verdictDetail(2, 1, null)).toBe('2% back, about $1.00')
   })
 
