@@ -2803,12 +2803,20 @@ export function withWelcomeBonusText(
 // The welcome bonus less the first year's fee: "The bonus alone is worth
 // about $355 after the first year's fee.", or "The bonus alone falls $150
 // short of the first year's fee."
-export function bonusAloneText(value: number, firstYearFee: number | null) {
+export function bonusAloneText(
+  value: number,
+  firstYearFee: number | null,
+  brandOnly?: string,
+) {
   const r = Math.round(value)
+  if (brandOnly !== undefined && firstYearFee === 0)
+    return `Bonus worth about ${money(r)} · ${brandOnly} only.`
   if (firstYearFee === 0) return `The bonus alone is worth about ${money(r)}.`
-  return r < 0
-    ? `The bonus alone falls ${money(-r)} short of the first year's fee.`
-    : `The bonus alone is worth about ${money(r)} after the first year's fee.`
+  const text =
+    r < 0
+      ? `The bonus alone falls ${money(-r)} short of the first year's fee`
+      : `The bonus alone is worth about ${money(r)} after the first year's fee`
+  return `${text}${brandOnly === undefined ? '' : ` · ${brandOnly} only`}.`
 }
 
 // Whether a welcome offer's minimum spend fits, at the person's spending.

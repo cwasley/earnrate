@@ -1,8 +1,11 @@
 import { beforeAll, describe, expect, test } from 'vitest'
 import { loadCatalog } from '../../src/data/load.ts'
 import { ALL_PERSONAL_CARDS, exploreCards } from '../../src/engine/explore.ts'
+import { compareOffers } from '../../src/engine/offers.ts'
 import { withValuationProfile } from '../../src/engine/profiles.ts'
 import { recommend } from '../../src/engine/recommend.ts'
+import { currencyName } from '../../src/engine/text.ts'
+import { formatOffers } from '../../src/format/offers.ts'
 import { resolvePlace } from '../../src/merchants/resolve.ts'
 import type { Catalog } from '../../src/schema/catalog.ts'
 import { WalletSchema } from '../../src/schema/wallet.ts'
@@ -121,6 +124,35 @@ goldenTest(
     )
   },
 )
+
+goldenTest('welcome offer values name where cruise points can be spent', () => {
+  const offers = compareOffers(
+    catalog,
+    withValuationProfile(
+      WalletSchema.parse({ cards: [{ id: 'citi-double-cash' }] }),
+      'flat',
+    ),
+    {
+      kind: 'any',
+      business: false,
+      noAnnualFee: false,
+      includeHeld: false,
+      only: [ROYAL_ONE, CARNIVAL, SAPPHIRE],
+    },
+    DATE,
+  )
+  const text = formatOffers(
+    offers,
+    (id) => currencyName(catalog, id),
+    true,
+    catalog,
+  )
+  expect(text).toContain('Bonus worth about $500 · Carnival Cruise Line only.')
+  expect(text).toContain('Bonus worth about $300 · Royal Caribbean Group only.')
+  expect(text).toContain(
+    "The bonus alone is worth about $655 after the first year's fee.",
+  )
+})
 
 describe('onboard charges earn as onboard, not as a cruise fare', () => {
   goldenTest.each([
