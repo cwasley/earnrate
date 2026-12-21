@@ -412,10 +412,7 @@ nonisolated struct NudgeWatchRows: Decodable {
             return false
         }
 
-        var locationAnswered = true
-        if !recovering {
-            locationAnswered = await locationAsk.setup()
-        }
+        let locationAnswered = await locationAsk.setup()
         guard await ReminderSchedule.storeAlertsAllowed() else {
             notificationsDenied = await ReminderSchedule.denied()
             notificationsAllowed = false
@@ -2086,17 +2083,20 @@ private final class AccessWatcher: NSObject, CLLocationManagerDelegate {
 // never asked, then the one-time upgrade to Always.
 private final class LocationAsk {
     private let manager = CLLocationManager()
+    private var alwaysAsked = false
 
     func setup() async -> Bool {
         if manager.authorizationStatus == .notDetermined {
+            alwaysAsked = false
             let answered = await waitForSetupPrompt(from: .notDetermined) {
                 manager.requestWhenInUseAuthorization()
             }
             guard answered else { return false }
         }
         if manager.authorizationStatus == .authorizedWhenInUse,
-           manager.accuracyAuthorization == .fullAccuracy {
+           manager.accuracyAuthorization == .fullAccuracy, !alwaysAsked {
             return await waitForSetupPrompt(from: .authorizedWhenInUse) {
+                alwaysAsked = true
                 manager.requestAlwaysAuthorization()
             }
         }
@@ -2134,6 +2134,7 @@ private final class LocationAsk {
 
     func always() async -> StoreNudges.Access {
         if manager.authorizationStatus == .notDetermined {
+            alwaysAsked = false
             manager.requestWhenInUseAuthorization()
             // Any answer changes this, so wait for it (up to two minutes)
             // before Always.
@@ -2142,7 +2143,8 @@ private final class LocationAsk {
                 try? await Task.sleep(for: .milliseconds(100))
             }
         }
-        if manager.authorizationStatus == .authorizedWhenInUse {
+        if manager.authorizationStatus == .authorizedWhenInUse, !alwaysAsked {
+            alwaysAsked = true
             manager.requestAlwaysAuthorization()
         }
         return StoreNudges.access(manager)

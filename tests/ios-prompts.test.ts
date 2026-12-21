@@ -281,3 +281,24 @@ test("only leaving a circle read inside is an exit, never a new circle's first r
     'return state == .unsatisfied && (before == nil || before == .satisfied)',
   )
 })
+
+test('Settings recovery resumes location setup and skips an attempted Always upgrade', async () => {
+  const source = await readFile(
+    path.join(ROOT, 'ios/earnrate/earnrate/StoreNudges.swift'),
+    'utf8',
+  )
+  const turnOn = body(source, 'func turnOn(')
+  expect(turnOn).toMatch(
+    /if !recovering \{\s*guard await ReminderSchedule.allow/,
+  )
+  expect(turnOn).toMatch(
+    /return false\s*\}\s*let locationAnswered = await locationAsk.setup\(\)/,
+  )
+  const setup = body(source, 'func setup() async')
+  expect(setup).toMatch(
+    /manager.accuracyAuthorization == \.fullAccuracy, !alwaysAsked \{[\s\S]*waitForSetupPrompt\(from: \.authorizedWhenInUse\) \{\s*alwaysAsked = true\s*manager.requestAlwaysAuthorization\(\)/,
+  )
+  expect(body(source, 'func always() async')).toMatch(
+    /alwaysAsked = true\s*manager.requestAlwaysAuthorization\(\)/,
+  )
+})
