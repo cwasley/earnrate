@@ -139,7 +139,7 @@ private struct NudgeSetupStatus: View {
             }
         }
         .onChange(of: nudges.access) { _, access in
-            guard access == .always, case .permissions? = nudges.setupIssue else { return }
+            guard access == .always, let issue = nudges.setupIssue, issue != .notifications else { return }
             retry()
         }
     }

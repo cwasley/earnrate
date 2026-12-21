@@ -103,7 +103,7 @@ test('setup shows pending and recovery and rechecks on return from Settings', as
     /onChange\(of: scenePhase\)[\s\S]*guard phase == \.active else[\s\S]*if openingSettings[\s\S]*retry\(\)/,
   )
   expect(status).toMatch(
-    /onChange\(of: nudges.access\)[\s\S]*guard access == \.always, case \.permissions\? = nudges.setupIssue else[\s\S]*retry\(\)/,
+    /onChange\(of: nudges.access\)[\s\S]*guard access == \.always, let issue = nudges.setupIssue, issue != \.notifications else[\s\S]*retry\(\)/,
   )
 })
 
