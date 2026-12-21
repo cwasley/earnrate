@@ -338,7 +338,6 @@ private struct AnswerList: View {
     let watch: (Spot, String)?
     let shown: String?
     @Environment(AppModel.self) private var model
-    @Environment(\.dynamicTypeSize) private var size
     @State private var open: Set<String> = []
     @State private var refusal: String?
 
@@ -377,55 +376,50 @@ private struct AnswerList: View {
     var body: some View {
         List {
             Section {
-                if !pairing, let explanation = answer.pick?.compact?.explanation {
-                    AnswerExplanation(explanation: explanation, assumptions: answer.assumes)
+                if !pairing, let pick = answer.pick {
+                    AnswerExplanation(title: answer.assumesTitle, pick: pick,
+                                      assumptions: answer.assumes)
+                        .surfaceRows()
                 }
             } header: {
-                VStack(alignment: .center, spacing: 16) {
+                VStack(alignment: .leading, spacing: 12) {
                     if abroad {
                         AbroadBanner()
                     }
                     scopePicker
-                    FlowLayout(spacing: 8) {
-                        AmountChip(shown: answer.amount, ask: answer.amountAsk, amount: $amount)
-                        if let chip = answer.scopeChip {
-                            InfoChip(label: chip.label, symbol: CategorySymbol.of(chip.category), lines: chip.info.map { [$0] } ?? [], large: true)
-                        }
-                        PurchaseMenu(options: answer.purchase, payment: $payment, abroad: $abroad)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    // What kind of place it is comes before a pick that
-                    // only knows base rates, and stays there once tapped.
+                    if pairing { purchaseControls }
                     if let kinds = answer.kinds {
                         KindsAsk(kinds: kinds, kind: $kind, confirm: confirm)
                     }
-                    if pairing {
-                        EmptyView()
-                    } else if let pick = answer.pick {
-                        // At the accessibility sizes the stack fills the
-                        // screen, so the pick's words come first.
-                        if !size.isAccessibilitySize {
-                            AnswerHero(pick: pick, behind: Array(answer.rows.prefix(3)))
+                    if !pairing {
+                        purchaseHints
+                        ForEach(answer.enroll) { line in
+                            EnrollLine(text: line.text, button: line.button) {
+                                markEnrolled(line.cardId, line.credit)
+                            }
                         }
-                        PickText(pick: pick)
-                        // Your cards' pick, no longer the one the Lock
-                        // Screen showed: "How this is worked out" says why.
+                        ForEach(answer.callouts, id: \.self) { line in
+                            Label {
+                                Text(line)
+                            } icon: {
+                                Image(systemName: "info.circle").foregroundStyle(Color.caution)
+                            }
+                            .font(.subheadline)
+                        }
+                    }
+                    if !pairing, let pick = answer.pick {
+                        AnswerHero(pick: pick,
+                                   usedLabel: canRecord(pick.cardId) ? answer.record?.label : nil,
+                                   used: used)
                         if let shown, shown != pick.cardId, answer.scope == .yours {
                             Label(ShoppingCopy.changed, systemImage: "arrow.triangle.2.circlepath")
                                 .font(.footnote)
                                 .foregroundStyle(Color.inkSecondary)
                         }
-                        if let ask = answer.record, canRecord(pick.cardId) {
-                            UsedButton(label: ask.label, name: pick.name) {
-                                used(RecordTarget(cardId: pick.cardId, name: pick.name, art: pick.art, beatsEveryday: pick.beatsEveryday))
-                            }
-                        }
-                        if size.isAccessibilitySize {
-                            AnswerHero(pick: pick, behind: Array(answer.rows.prefix(3)))
-                        }
-                    } else if let verdict = answer.verdict {
+                    } else if !pairing, let verdict = answer.verdict {
                         VerdictText(verdict: verdict)
                     }
+                    if !pairing { purchaseControls }
                     if let (spot, query) = watch {
                         NudgeButton(spot: spot, query: query, kind: kind)
                     }
@@ -465,6 +459,30 @@ private struct AnswerList: View {
         .washedBar(arts)
         .sensoryFeedback(.selection, trigger: open)
         .refusalAlert($refusal)
+    }
+
+    private var purchaseControls: some View {
+        FlowLayout(spacing: 8) {
+            AmountChip(shown: answer.amount, ask: answer.amountAsk, amount: $amount)
+            if let chip = answer.scopeChip {
+                InfoChip(label: chip.label, symbol: CategorySymbol.of(chip.category), lines: chip.info.map { [$0] } ?? [], large: true)
+            }
+            PurchaseMenu(options: answer.purchase, payment: $payment, abroad: $abroad)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    @ViewBuilder private var purchaseHints: some View {
+        ForEach(answer.purchase.hints) { hint in
+            Button {
+                payment = hint.payment
+            } label: {
+                Label(hint.text, systemImage: "wave.3.right")
+                    .font(.subheadline)
+            }
+            .buttonStyle(.bordered)
+            .buttonBorderShape(.roundedRectangle)
+        }
     }
 
     @ViewBuilder private var scopePicker: some View {
@@ -542,45 +560,6 @@ private struct AnswerList: View {
             .surfaceRows()
         }
 
-        if !answer.enroll.isEmpty {
-            Section {
-                ForEach(answer.enroll) { line in
-                    EnrollLine(text: line.text, button: line.button) {
-                        markEnrolled(line.cardId, line.credit)
-                    }
-                }
-            }
-            .surfaceRows()
-        }
-
-        if !answer.purchase.hints.isEmpty {
-            Section {
-                ForEach(answer.purchase.hints) { hint in
-                    Button {
-                        payment = hint.payment
-                    } label: {
-                        Label(hint.text, systemImage: "wave.3.right")
-                            .font(.subheadline)
-                    }
-                }
-            }
-            .surfaceRows()
-        }
-
-        if !answer.callouts.isEmpty {
-            Section {
-                ForEach(answer.callouts, id: \.self) { line in
-                    Label {
-                        Text(line)
-                    } icon: {
-                        Image(systemName: "info.circle").foregroundStyle(Color.caution)
-                    }
-                    .font(.subheadline)
-                }
-            }
-            .surfaceRows()
-        }
-
         if !answer.credits.isEmpty {
             Section {
                 ForEach(answer.credits) { credit in
@@ -620,7 +599,9 @@ private struct AnswerList: View {
                     Button(more) { all = true }
                 }
             } header: {
-                if let title = answer.rankingTitle { SectionTitle(title) }
+                if let title = answer.rankingTitle {
+                    SectionTitle(title)
+                }
             }
             .surfaceRows()
         }
@@ -645,7 +626,7 @@ private struct AnswerList: View {
             .surfaceRows()
         }
 
-        if answer.pick?.compact?.explanation == nil && !answer.assumes.isEmpty {
+        if answer.pick == nil && !answer.assumes.isEmpty {
             Section {
                 AssumesDisclosure(title: answer.assumesTitle, lines: answer.assumes)
             }
@@ -800,115 +781,55 @@ private struct MemberRowView: View {
 
     var body: some View {
         RowLink(value: Route.card(row.card.id)) {
-            HStack(alignment: .center, spacing: 10) {
-                if !size.isAccessibilitySize {
-                    CardArtView(art: row.card.art, width: 28)
+            let layout = size.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+                : AnyLayout(HStackLayout(alignment: .center, spacing: 10))
+            layout {
+                CardArtView(art: row.card.art, width: 28, scales: false)
+                LedgerLine(wholeName: NameFit.longestWord(row.card.shortName, size)) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        WholeWords(row.card.shortName, narrow: row.card.narrowName)
+                            .font(.subheadline.weight(.semibold))
+                        MembershipTag(text: row.membership)
+                    }
+                } figure: {
+                    Text(row.rate)
+                        .font(.figure(.body, weight: .semibold))
+                        .foregroundStyle(row.rate.isCost ? Color.caution : Color.primary)
                 }
-                VStack(alignment: .leading, spacing: 3) {
-                    WholeWords(row.card.shortName, narrow: row.card.narrowName)
-                        .font(.subheadline.weight(.semibold))
-                    MembershipTag(text: row.membership)
-                }
-                Spacer(minLength: 6)
-                Text(row.rate)
-                    .font(.figure(.body, weight: .semibold))
-                    .foregroundStyle(row.rate.isCost ? Color.caution : Color.primary)
             }
             .accessibilityElement(children: .combine)
         }
     }
 }
 
-
 private struct AnswerExplanation: View {
-    let explanation: Answer.Explanation
-    let assumptions: [String]
-
-    var body: some View {
-        DisclosureGroup(explanation.title) {
-            let lines = explanation.rule + assumptions + [explanation.bonus, explanation.confidence].compactMap { $0 }
-            ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
-                Text(line).font(.footnote)
-            }
-            if let evidence = explanation.evidence {
-                Link(evidence.quote, destination: evidence.url)
-                    .font(.footnote)
-            }
-        }
-    }
-}
-
-// The words under the pick: what to use, the rate big, and why.
-private struct PickText: View {
+    let title: String
     let pick: Answer.Pick
-
-    // Under a headline that says what the card costs, the shared line's
-    // "so it nets −1%" only repeats it; the fee's size stays.
-    private var warnings: [String] {
-        guard pick.detail.isCost else { return pick.warnings }
-        return pick.warnings.map {
-            $0.replacingOccurrences(of: #", so it nets [^,]+%\.$"#, with: ".", options: .regularExpression)
-        }
-    }
+    let assumptions: [String]
+    @State private var open = false
 
     var body: some View {
-        VStack(spacing: 4) {
-            Text(pick.compact?.bonusLead == nil ? pick.label : "For the welcome bonus")
-                .font(.footnote.weight(.bold))
-                .textCase(.uppercase)
-                .tracking(1.2)
-                .foregroundStyle(.tint)
-            WholeWords(pick.name, narrow: pick.narrowName)
-                .font(.title3.weight(.semibold))
+        let explanation = pick.compact?.explanation
+        DisclosureGroup(isExpanded: $open) {
+            let lines = (explanation?.rule ?? [pick.reason])
+                + assumptions + [explanation?.bonus, explanation?.confidence].compactMap { $0 }
+            VStack(alignment: .leading, spacing: 6) {
+                ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
+                    Text(line)
+                }
+                if let evidence = explanation?.evidence {
+                    Link(evidence.quote, destination: evidence.url)
+                }
+            }
+            .font(.footnote)
+            .padding(.top, 2)
+        } label: {
+            Text(explanation?.title ?? title)
+                .font(.headline)
                 .foregroundStyle(Color.primary)
-            WholeWords(pick.detail)
-                .font(.figure(.largeTitle))
-                .foregroundStyle(pick.detail.isCost ? Color.caution : Color.primary)
-            if pick.compact == nil {
-                Text(pick.reason)
-                    .font(.subheadline)
-                    .foregroundStyle(Color.inkSecondary)
-            }
-            if let site = pick.site {
-                Text(site)
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(Color.primary)
-            }
-            ForEach(pick.compact?.conditions ?? [], id: \.self) { condition in
-                Text(condition).font(.subheadline).foregroundStyle(Color.primary)
-            }
-            ForEach(pick.siteLines, id: \.self) { line in
-                Text(line)
-                    .font(.footnote)
-                    .foregroundStyle(Color.inkSecondary)
-            }
-            if let ends = pick.ends {
-                Text(ends)
-                    .font(.footnote)
-                    .foregroundStyle(Color.inkSecondary)
-            }
-            if let because = pick.compact?.bonusLead ?? pick.because {
-                Text(because)
-                    .font(.footnote)
-                    .foregroundStyle(Color.primary)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 8)
-                    .frame(maxWidth: .infinity)
-                    .background(Color.accentColor.opacity(0.1), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                    .padding(.top, 6)
-            }
-            ForEach(warnings, id: \.self) { warning in
-                Label(warning, systemImage: "exclamationmark.triangle.fill")
-                    .font(.footnote)
-                    .foregroundStyle(Color.caution)
-            }
         }
-        .multilineTextAlignment(.center)
-        .padding(.horizontal, 16)
-        .padding(.vertical, 14)
-        .frame(maxWidth: .infinity)
-        .background(Color.surface, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-        .accessibilityElement(children: .combine)
+        .sensoryFeedback(.selection, trigger: open)
     }
 }
 
@@ -973,11 +894,12 @@ private struct RankRow: View {
     }
 
     private var line: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 10) {
-            if !size.isAccessibilitySize {
-                CardArtView(art: row.card.art, width: 28)
-                    .alignmentGuide(.firstTextBaseline) { $0[.bottom] - 3 }
-            }
+        let layout = size.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 10))
+        return layout {
+            CardArtView(art: row.card.art, width: 28, scales: false)
+                .alignmentGuide(.firstTextBaseline) { $0[.bottom] - 3 }
             VStack(alignment: .leading, spacing: 3) {
                 LedgerLine(wholeName: NameFit.longestWord(row.card.shortName, size)) {
                     HStack(alignment: .firstTextBaseline, spacing: 6) {

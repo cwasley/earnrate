@@ -81,7 +81,8 @@ test('both Swift buttons keep the displayed request through refresh and sheet pr
   expect(screen).toMatch(
     /\.task\(id: key\)[\s\S]*model\.answer\(.*abroad: key\.abroad.*\)\s+guard !Task\.isCancelled else \{ return \}\s+displayed = \(result, key\)/,
   )
-  expect(screen).toContain('used(RecordTarget(cardId: pick.cardId')
+  expect(screen).toContain('used: used)')
+  expect(await swift('Deck')).toContain('used(RecordTarget(cardId: pick.cardId')
   expect(screen).toContain('used(RecordTarget(cardId: row.card.id')
   expect(screen).toMatch(
     /used: \{ target in[\s\S]*recording = Recording\([\s\S]*abroad: displayed\.key\.abroad/,

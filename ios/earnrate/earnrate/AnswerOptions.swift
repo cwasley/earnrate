@@ -138,7 +138,6 @@ private struct AmountSheet: View {
     }
 }
 
-// "I used it" under the pick.
 struct UsedButton: View {
     let label: String
     let name: String
@@ -147,11 +146,9 @@ struct UsedButton: View {
     var body: some View {
         Button(action: action) {
             Label(label, systemImage: "checkmark.circle")
-                .font(.subheadline.weight(.semibold))
+                .frame(maxWidth: .infinity)
         }
-        .labelStyle(.titleAndIcon)
-        .buttonStyle(.bordered)
-        .buttonBorderShape(.capsule)
+        .buttonStyle(AccentButtonStyle())
         .accessibilityLabel("\(label): \(name)")
     }
 }
