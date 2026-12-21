@@ -3775,6 +3775,20 @@ describe('#41 online stores', () => {
     },
   )
 
+  goldenTest.each(['Target', 'Walmart'])(
+    '%s uses short in-store wording for Amex Gold without an online bonus',
+    (store) => {
+      const rec = recommend(
+        catalog,
+        WalletSchema.parse({ cards: [{ id: 'amex-gold' }] }),
+        purchase(store, { channel: 'in_store' }),
+      )
+      expect(rec.ranked[0]?.reasoning[0]).toBe(
+        `1x Amex Membership Rewards, 1% back at 1¢ a point. 4x at supermarkets doesn't count ${store}.`,
+      )
+    },
+  )
+
   goldenTest(
     '#41a Amazon with no channel is an online purchase: Blue Cash Everyday 3%, capped',
     () => {
