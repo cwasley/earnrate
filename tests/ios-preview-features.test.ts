@@ -159,8 +159,8 @@ describe.skipIf(!swiftc)('the preview gate', () => {
 
 describe('what the preview gate turns on', () => {
   test('each of the four features reads its own switch', () => {
-    expect(source('earnrate/ShoppingSession.swift')).toContain(
-      'static var offered: Bool { PreviewFeatures.on(.lockScreen) }',
+    expect(source('earnrate/Here.swift')).toContain(
+      'PreviewFeatures.on(.lockScreen)',
     )
     expect(source('earnrate/WatchArrival.swift')).toContain(
       'static var offered: Bool { PreviewFeatures.on(.watchHere) }',
@@ -188,12 +188,14 @@ describe('what the preview gate turns on', () => {
 
   test('switching Lock Screen off ends the active shopping trip', () => {
     const model = source('earnrate/AppModel.swift')
-    expect(model).toContain('let hadLockScreen = NudgePreference.offered')
+    expect(model).toContain(
+      'let hadLockScreen = PreviewFeatures.on(.lockScreen)',
+    )
     expect(model).toMatch(
-      /guard PreviewFeatures\.use\(off\) else \{ return \}[\s\S]+?StoreNudges\.shared\.featureOffChanged\(lockChanged: hadLockScreen != NudgePreference\.offered\)/,
+      /guard PreviewFeatures\.use\(off\) else \{ return \}[\s\S]+?StoreNudges\.shared\.featureOffChanged\(lockChanged: hadLockScreen != PreviewFeatures\.on\(\.lockScreen\)\)/,
     )
     expect(source('earnrate/StoreNudges.swift')).toMatch(
-      /func featureOffChanged\(lockChanged: Bool\) \{[^]*?guard lockChanged else \{ return \}[^]*?if !NudgePreference\.offered \{ ShoppingSession\.shared\.end\(\) \}\s*start\(\)/,
+      /func featureOffChanged\(lockChanged: Bool\) \{\s*registerCategory\(\)\s*if lockChanged, !PreviewFeatures\.on\(\.lockScreen\) \{ ShoppingSession\.shared\.end\(\) \}\s*\}/,
     )
   })
 

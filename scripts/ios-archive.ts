@@ -116,9 +116,7 @@ export function binaryKind(binary: Buffer): Kind {
 }
 
 export function kindText(kind: Kind): string {
-  return kind === 'preview'
-    ? 'PREVIEW build (previews on): TestFlight internal testing only, never App Review'
-    : 'App Store build (previews off)'
+  return kind === 'preview' ? 'Preview build' : 'App Store build'
 }
 
 // A preview archive uploads only when the person says it's for TestFlight,

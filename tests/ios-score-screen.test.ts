@@ -194,7 +194,9 @@ test('"Working out your score…" shows only while a new score is on its way', a
     /scoreFailed = false\s*do \{[\s\S]*\} catch \{[^}]*if key == scoreKey\(\) && !\(error is CancellationError\) \{\s*scoreFailed = true\s*scoreLanded\(\)\s*\}\s*throw error/,
   )
   const marks = [
-    ...model.matchAll(/scoreStale = !scoreShown\(scoreKey\(\)\)\n\s*(.*)/g),
+    ...model.matchAll(
+      /scoreStale = !scoreShown\(scoreKey\((?:current)?\)\)\n\s*(.*)/g,
+    ),
   ]
   expect(marks.length).toBeGreaterThan(1)
   for (const [, next] of marks) expect(next).toBe('scoreFailed = false')
@@ -414,7 +416,7 @@ test('one score job at a time, the newest wins: a newer ask supersedes the waiti
   expect(run.indexOf('try Task.checkCancellation()')).toBeLessThan(
     run.indexOf('"walletScore"'),
   )
-  const forget = block(model, 'private func forgetAnswers()')
+  const forget = block(model, 'private func forgetAnswers(')
   expect(forget).toContain('done = done.filter')
   expect(forget).toContain('working = working.filter')
   expect(block(model, 'private static func ownKey(')).toContain(

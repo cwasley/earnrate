@@ -72,6 +72,11 @@ enum ShoppingChecks {
         ))
     }
 
+    @discardableResult
+    private static func show(_ session: ShoppingSession, _ pending: ShoppingSession.Pending, row: ShoppingRow, still: @escaping () -> Bool = { true }) async -> Bool {
+        await session.show(pending, stores: [.init(place: pending.places.first!, row: row, meters: nil)], still: still)
+    }
+
     static func run() async {
         await lifetime()
         await stops()
@@ -84,7 +89,6 @@ enum ShoppingChecks {
         await relaunch()
         preferences()
         blockers()
-        gates()
         await callbacks()
         gathering()
         readings()
@@ -152,8 +156,8 @@ enum ShoppingChecks {
 
         let arrival = clock.now.addingTimeInterval(-30)
         guard let first = session.arriving(at: ["a"], on: arrival) else { return check(false, "a fresh arrival didn't count") }
-        check(await session.show(first, row: pick("a")), "a fresh arrival didn't show")
-        check(session.stop?.place == "a", "the stop isn't a")
+        check(await show(session, first, row: pick("a")), "a fresh arrival didn't show")
+        check(session.stop?.places == ["a"], "the stop isn't a")
         check(fake.sent.last == .init(id: "trip-1", state: .arrived(pick("a").shown, link: session.stop?.link ?? ""), stale: arrival.addingTimeInterval(600)), "the stop isn't stale ten minutes after arriving")
 
         let count = fake.sent.count
@@ -165,7 +169,7 @@ enum ShoppingChecks {
         // A neighbor replaces the store shown, the old one cleared first.
         guard let second = session.arriving(at: ["b"], on: clock.now) else { return check(false, "a neighbor didn't count") }
         check(session.stop == nil, "the old stop stayed while deciding")
-        check(await session.show(second, row: pick("b")), "the neighbor didn't show")
+        check(await show(session, second, row: pick("b")), "the neighbor didn't show")
         check(fake.sent.suffix(2).map(\.state) == [.waiting, .arrived(pick("b").shown, link: session.stop?.link ?? "")], "the neighbor didn't replace the stop")
 
         // An arrival overtaken before it shows is dropped.
@@ -174,15 +178,15 @@ enum ShoppingChecks {
         session.keep(["a", "b", "c"])
         clock.advance(1)
         guard let fresh = session.arriving(at: ["d"], on: clock.now) else { return check(false, "d didn't count") }
-        check(!(await session.show(stale, row: pick())), "an overtaken arrival showed")
-        check(await session.show(fresh, row: pick()) && session.stop?.place == "d", "the later arrival didn't show")
+        check(!(await show(session, stale, row: pick())), "an overtaken arrival showed")
+        check(await show(session, fresh, row: pick()) && session.stop?.places == ["d"], "the later arrival didn't show")
 
         // Exits: another place's, or one from before this visit, change nothing.
         let shown = fake.sent.count
         session.left("a", on: clock.now)
         session.left("d", on: clock.now.addingTimeInterval(-60))
         await session.settled()
-        check(session.stop?.place == "d" && fake.sent.count == shown, "an unrelated exit cleared the stop")
+        check(session.stop?.places == ["d"] && fake.sent.count == shown, "an unrelated exit cleared the stop")
         session.left("d", on: clock.now)
         await session.settled()
         check(session.stop == nil && fake.sent.last?.state == .waiting, "leaving didn't clear the stop")
@@ -193,24 +197,23 @@ enum ShoppingChecks {
         guard let fresher = session.arriving([("old", clock.now.addingTimeInterval(-601)), ("new", clock.now.addingTimeInterval(-2))]) else {
             return check(false, "an old entry made a fresh one look old")
         }
-        check(fresher.place == "new" && fresher.arrived == clock.now.addingTimeInterval(-2), "a fresh entry didn't keep its own time")
+        check(fresher.places == ["new"] && fresher.arrivals["new"] == clock.now.addingTimeInterval(-2), "a fresh entry didn't keep its own time")
         check(session.arriving([("old", clock.now.addingTimeInterval(-601))]) == nil, "an old entry counted")
 
-        // Several places at once: nothing shows until one stands out.
         clock.advance(5)
         guard let again = session.arriving(at: ["e"], on: clock.now) else { return check(false, "e didn't count") }
-        await session.show(again, row: pick())
+        await show(session, again, row: pick())
         clock.advance(5)
-        check(session.arriving(at: ["f", "g"], on: clock.now) == nil, "two places at once showed one")
+        check(session.arriving(at: ["f", "g"], on: clock.now)?.places == ["f", "g"], "lost an overlapping place")
         await session.settled()
         check(session.stop == nil && fake.sent.last?.state == .waiting, "two places at once kept the old stop")
 
         // A store removed, muted or replaced stops showing.
         clock.advance(5)
         guard let kept = session.arriving(at: ["h"], on: clock.now) else { return check(false, "h didn't count") }
-        await session.show(kept, row: pick())
+        await show(session, kept, row: pick())
         session.keep(["h", "i"])
-        check(session.stop?.place == "h", "keeping the place cleared it")
+        check(session.stop?.places == ["h"], "keeping the place cleared it")
         session.keep(["i"])
         check(session.stop == nil, "a place no longer watched kept showing")
     }
@@ -244,7 +247,7 @@ enum ShoppingChecks {
         guard let pending = session.arriving(at: ["a"], on: clock.now) else { return check(false, "a didn't count") }
         check(session.row(place: "a", on: day) == row, "an arrival lost the trip's table")
         guard let row else { return check(false, "the trip's row wasn't found") }
-        check(await session.show(pending, row: row) && session.stop?.row == row, "the stop didn't keep its pick")
+        check(await show(session, pending, row: row) && session.stop?.stores.first?.row == row, "the stop didn't keep its pick")
         check(session.arriving(at: ["a"], on: clock.now) == nil, "a repeat arrival at the stop counted twice")
 
         session.end()
@@ -287,7 +290,7 @@ enum ShoppingChecks {
         guard let pending = session.arriving(at: ["a"], on: clock.now) else { return check(false, "a didn't count") }
         session.invalidateTable()
         let sent = fake.sent.count
-        check(!(await session.show(pending, row: session.row(place: "a", on: day) ?? pick())), "an arrival from before a change showed")
+        check(!(await show(session, pending, row: session.row(place: "a", on: day) ?? pick())), "an arrival from before a change showed")
         check(fake.sent.count == sent && session.stop == nil, "an arrival from before a change was sent")
 
         guard let named = table(day, generation: session.tableGeneration) else { return check(false, "a table didn't read") }
@@ -309,31 +312,31 @@ enum ShoppingChecks {
         _ = session.start(foreground: true)
         clock.advance(30)
         guard let first = session.arriving(at: ["a"], on: clock.now) else { return check(false, "a didn't count") }
-        await session.show(first, row: pick())
+        await show(session, first, row: pick())
 
         clock.advance(5)
         guard let ended = session.arriving(at: ["b"], on: clock.now) else { return check(false, "b didn't count") }
         fake.updating = { session.end() }
-        check(!(await session.show(ended, row: pick("b"))), "a stop counted on a trip ended before its update")
+        check(!(await show(session, ended, row: pick("b"))), "a stop counted on a trip ended before its update")
         fake.updating = nil
         check(!fake.sent.contains { $0.state.pick == pick("b").shown }, "a stop reached a trip ended before its update")
 
         _ = session.start(foreground: true)
         clock.advance(30)
         guard let shown = session.arriving(at: ["c"], on: clock.now) else { return check(false, "c didn't count") }
-        await session.show(shown, row: pick())
+        await show(session, shown, row: pick())
         clock.advance(5)
         var watched = true
         guard let muted = session.arriving(at: ["d"], on: clock.now) else { return check(false, "d didn't count") }
         fake.updating = { watched = false }
-        check(!(await session.show(muted, row: pick(), still: { watched })), "a stop muted before its update counted")
+        check(!(await show(session, muted, row: pick(), still: { watched })), "a stop muted before its update counted")
         fake.updating = nil
         check(fake.sent.last?.state == .waiting, "a stop muted before its update was sent")
 
         clock.advance(5)
         guard let left = session.arriving(at: ["e"], on: clock.now) else { return check(false, "e didn't count") }
         fake.updating = { session.left("e", on: clock.now) }
-        check(await session.show(left, row: pick()), "a stop the system took didn't count when left right after")
+        check(await show(session, left, row: pick()), "a stop the system took didn't count when left right after")
         fake.updating = nil
     }
 
@@ -365,7 +368,7 @@ enum ShoppingChecks {
 
         clock.advance(60)
         guard let first = session.arriving(at: ["a"], on: clock.now) else { return check(false, "a didn't count") }
-        await session.show(first, row: pick())
+        await show(session, first, row: pick())
         clock.advance(601)
         check(session.reconcile(), "the trip ended with a stop past its time")
         await session.settled()
@@ -374,7 +377,7 @@ enum ShoppingChecks {
         // Near the hour the stop is stale when the trip ends.
         clock.now = deadline.addingTimeInterval(-120)
         guard let late = session.arriving(at: ["b"], on: clock.now) else { return check(false, "b didn't count") }
-        await session.show(late, row: pick())
+        await show(session, late, row: pick())
         check(fake.sent.last?.stale == deadline, "a stop outlived the trip")
 
         clock.now = deadline
@@ -396,7 +399,7 @@ enum ShoppingChecks {
         _ = lateTrip.start(foreground: true)
         lateClock.now = midnight.addingTimeInterval(180)
         let crossed = lateTrip.arriving([("before", midnight.addingTimeInterval(-120)), ("after", midnight.addingTimeInterval(120))])
-        check(crossed?.place == "after" && crossed?.expires == midnight.addingTimeInterval(720), "an entry expired at midnight hid one after it")
+        check(crossed?.places == ["after"] && crossed?.expires == midnight.addingTimeInterval(720), "an entry expired at midnight hid one after it")
     }
 
     private static func dismissal() async {
@@ -421,7 +424,7 @@ enum ShoppingChecks {
         clock.advance(30)
         guard let pending = session.arriving(at: ["a"], on: clock.now) else { return check(false, "a didn't count") }
         fake.updating = { fake.states[id] = .dismissed }
-        check(!(await session.show(pending, row: pick())), "a stop counted as shown on a trip dismissed before its update")
+        check(!(await show(session, pending, row: pick())), "a stop counted as shown on a trip dismissed before its update")
         fake.updating = nil
     }
 
@@ -430,52 +433,31 @@ enum ShoppingChecks {
         guard let defaults = UserDefaults(suiteName: name) else { return check(false, "no defaults") }
         defer { defaults.removePersistentDomain(forName: name) }
         let current = NudgePreference(defaults: defaults)
-        var older = NudgePreference(defaults: defaults)
-        older.offered = false
-
-        check(current.delivery == .notification && !current.on, "a fresh install isn't Notification and off")
+        current.migrate()
+        check(!current.on, "a fresh install has alerts on")
         defaults.set(true, forKey: NudgePreference.onKey)
-        check(current.delivery == .notification && current.on, "an upgrade with nudges on didn't keep them")
+        defaults.set("notification", forKey: "storeNudgesDelivery")
+        current.migrate()
+        check(current.on, "Notification lost its banner switch")
 
-        current.save(on: true, delivery: .lockScreen)
-        check(current.delivery == .lockScreen && current.on, "Lock Screen didn't save")
-        check(!defaults.bool(forKey: NudgePreference.onKey), "Lock Screen left the banner switch on")
-        check(older.delivery == .notification && !older.on, "an app without Lock Screen would post banners")
-
-        current.save(on: false, delivery: .lockScreen)
-        check(current.delivery == .lockScreen && !current.on, "Lock Screen off didn't save")
-
-        current.save(on: true, delivery: .notification)
-        check(current.delivery == .notification && current.on, "switching back didn't turn banners on")
-        check(!defaults.bool(forKey: NudgePreference.lockOnKey), "switching back left Lock Screen on")
-
-        defaults.set("watch", forKey: NudgePreference.deliveryKey)
-        check(current.delivery == nil && !current.on, "an unknown choice didn't fail closed")
-        current.save(on: false, delivery: nil)
-        check(!defaults.bool(forKey: NudgePreference.onKey) && defaults.string(forKey: NudgePreference.deliveryKey) == "watch", "turning off overwrote a later app's choice")
+        defaults.set("lock", forKey: "storeNudgesDelivery")
+        defaults.set(true, forKey: "storeNudgesLockOn")
+        current.migrate()
+        check(!current.on, "Lock Screen migrated to banners")
+        current.save(on: true)
+        current.migrate()
+        check(current.on, "migration ran again after enabling banners")
     }
 
     private static func blockers() {
         let ok = { (access: StoreNudges.Access, cards: Bool, mode: StoreNudges.Mode, watchable: Bool) in
-            StoreNudges.blocker(on: true, delivery: .lockScreen, access: access, hasCards: cards, mode: mode, watchable: watchable)
+            StoreNudges.blocker(access: access, hasCards: cards, mode: mode, watchable: watchable)
         }
-        check(StoreNudges.blocker(on: true, delivery: .notification, access: .always, hasCards: true, mode: .auto, watchable: true) == .failed, "a trip started for Notification")
-        check(StoreNudges.blocker(on: false, delivery: .lockScreen, access: .always, hasCards: true, mode: .auto, watchable: true) == .failed, "a trip started with alerts off")
-        check(ok(.whileUsing, true, .auto, true) == .needsAlways, "a trip started without Always")
-        check(ok(.always, false, .auto, true) == .needsCards, "a trip started without cards")
-        check(ok(.always, true, .picked, false) == .needsStores, "a picked trip started without stores")
-        check(ok(.always, true, .auto, false) == nil, "an automatic trip needed picked stores")
-        check(ok(.always, true, .picked, true) == nil, "a ready trip was blocked")
-    }
-
-    // Between trips Lock Screen watches nothing; Notification is as before.
-    private static func gates() {
-        check(StoreNudges.monitors(on: true, delivery: .notification, trip: false), "Notification stopped watching")
-        check(!StoreNudges.monitors(on: false, delivery: .notification, trip: false), "watching while off")
-        check(!StoreNudges.monitors(on: true, delivery: .lockScreen, trip: false), "Lock Screen watched between trips")
-        check(StoreNudges.monitors(on: true, delivery: .lockScreen, trip: true), "Lock Screen didn't watch during a trip")
-        check(!StoreNudges.monitors(on: false, delivery: .lockScreen, trip: true), "a trip watched with alerts off")
-        check(!StoreNudges.monitors(on: true, delivery: nil, trip: true), "an unknown choice watched")
+        check(ok(.whileUsing, true, .auto, true) == .needsAlways, "shopping started without Always")
+        check(ok(.always, false, .auto, true) == .needsCards, "shopping started without cards")
+        check(ok(.always, true, .picked, false) == .needsStores, "shopping started without picked stores")
+        check(ok(.always, true, .auto, false) == nil, "automatic shopping needed picked stores")
+        check(ok(.always, true, .picked, true) == nil, "a ready shopping hour was blocked")
     }
 
     // A location callback that comes before ActivityKit says the trip is
@@ -486,10 +468,10 @@ enum ShoppingChecks {
         let session = ShoppingSession(activities: fake, now: { clock.now })
         var changes = 0
         session.changed = { changes += 1 }
-        let accepts = { StoreNudges.accepts(on: true, delivery: .lockScreen, session: session) }
+        let accepts = { StoreNudges.accepts(on: false, session: session) }
 
         check(!accepts(), "a callback between trips was taken")
-        check(StoreNudges.accepts(on: true, delivery: .notification, session: session), "Notification needed a trip")
+        check(StoreNudges.accepts(on: true, session: session), "Notification needed a trip")
         _ = session.start(foreground: true)
         check(accepts(), "a callback during the trip wasn't taken")
 

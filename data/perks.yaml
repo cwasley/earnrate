@@ -2222,14 +2222,281 @@ online_only_credits:
       - url: https://www.citi.com/credit-cards/citi-aadvantage-executive-world-legend-mastercard
         quote: 'eligible prepaid car rentals are booked directly on avis.com or budget.com'
 
-# Card rules whose note says only which places count (or restates a cap,
-# end date or choice the rule already has), or adds a caveat true of every
-# card, such as a restaurant inside a hotel coding as the hotel. A pick
-# under one of these can show on the Watch and the Lock Screen; a rule with
-# any other note keeps its pick on the phone, where the note is shown.
-# `note_hash` fingerprints the note that was approved (`noteHash` in
-# src/schema/checks.ts): when the note changes, the integrity check fails
-# and the pick goes back to the phone until the note is reviewed again.
+payment_rule_notes:
+  - card: amazon-store-card
+    rule: amazon-prime
+    note_hash: da98d8e073d7f1cd
+    quote: Not on purchases paid with special financing or equal monthly payments
+  - card: amex-blue-cash-everyday
+    rule: us-online-retail
+    note_hash: b1ee16817dae9168
+    quote: in-store mobile wallet, phone or mail orders, and buy-now-pay-later don't count
+  - card: amex-delta-skymiles-platinum
+    rule: hotels
+    note_hash: 0c1d3712b0a6e6d5
+    quote: Shops, spas and restaurants inside a hotel don't count unless charged to the room and paid at checkout.
+  - card: amex-delta-skymiles-platinum-business
+    rule: hotels
+    note_hash: 0c1d3712b0a6e6d5
+    quote: Shops, spas and restaurants inside a hotel don't count unless charged to the room and paid at checkout.
+  - card: amex-hilton-honors
+    rule: hilton-purchases
+    note_hash: d7efdad053d38717
+    quote: incidentals (hotel restaurants, spas) count when charged to the room and paid with the card at checkout.
+  - card: amex-hilton-honors-aspire
+    rule: hilton-purchases
+    note_hash: d7efdad053d38717
+    quote: incidentals (hotel restaurants, spas) count when charged to the room and paid with the card at checkout.
+  - card: amex-hilton-honors-business
+    rule: hilton-purchases
+    note_hash: 3cb12f04faa601ab
+    quote: purchases at a Hilton hotel (its restaurants, spas and other on-site places) charged to the room and paid with the card at checkout.
+  - card: amex-hilton-honors-surpass
+    rule: hilton-purchases
+    note_hash: d7efdad053d38717
+    quote: incidentals (hotel restaurants, spas) count when charged to the room and paid with the card at checkout.
+  - card: amex-hilton-honors-surpass
+    rule: us-online-retail
+    note_hash: b7eea92c5fc591ff
+    quote: third-party payment accounts don't count, nor do orders paid in store, in-store mobile wallet, phone or mail orders, or buy-now-pay-later
+  - card: apple-card
+    rule: apple-pay
+    note_hash: 90ab7f1b7578b9df
+    quote: Any purchase paid with Apple Card through Apple Pay, in stores, in apps and on websites. The titanium card or the card number earns 1%.
+  - card: apple-card
+    rule: apple-pay-merchants
+    note_hash: 4359f9472873dcdf
+    quote: Where the store offers Apple Pay
+  - card: bank-of-america-customized-cash-rewards
+    rule: three-percent
+    note_hash: 5187e8f927d217af
+    quote: ordered online but paid in store, in-store mobile wallet and phone or mail orders don't count
+  - card: bank-of-america-premium-rewards
+    rule: travel-dining
+    note_hash: 2261cb0877872d85
+    quote: purchases through third-party payment accounts, mobile card readers or unsupported digital wallets
+  - card: barclays-carnival-rewards-mastercard
+    rule: carnival
+    note_hash: ed6c6e1fa0672100
+    quote: Paying with a mobile or digital wallet, a third-party payment account or a seller's mobile card reader may not earn the bonus.
+  - card: barclays-carnival-rewards-mastercard
+    rule: restaurants
+    note_hash: faccd301442c09d5
+    quote: Paying with a mobile or digital wallet, a third-party payment account or a seller's mobile card reader may not earn the bonus.
+  - card: barclays-jetblue-plus
+    rule: jetblue
+    note_hash: 49eab92c07ec3c9d
+    quote: Not buying TrueBlue points, hotels or cars outside a JetBlue Vacations package, or TrueBlue Travel pay-later hotels
+  - card: barclays-jetblue-plus
+    rule: restaurants
+    note_hash: 6c9c65a5d2d490da
+    quote: Paying with a mobile wallet, a third-party payment account or a seller's mobile card reader may not earn the bonus.
+  - card: barclays-princess-rewards-visa
+    rule: princess
+    note_hash: de1f11a2ebea86ef
+    quote: Paying with a mobile or digital wallet, a third-party payment account or a seller's mobile card reader may not earn the bonus.
+  - card: barclays-wyndham-rewards-earner
+    rule: dining
+    note_hash: 3eb71f1b9be4cc4c
+    quote: Paying with a mobile or digital wallet, a third-party payment account or a seller's mobile card reader, or through an online marketplace, may not earn the bonus.
+  - card: barclays-wyndham-rewards-earner
+    rule: grocery
+    note_hash: 837cd5388fcb5042
+    quote: Paying with a mobile or digital wallet or a third-party payment account may not earn the bonus.
+  - card: bilt-obsidian
+    rule: bilt-travel-hotels
+    note_hash: f73a3a204af362d9
+    quote: No portal bonus if any part is paid with Bilt Points, Bilt Cash or travel credit.
+  - card: capital-one-venture-x
+    rule: capital-one-travel-hotels-and-car-rentals
+    note_hash: e47a820dae5ad28d
+    quote: Purchases paid with the annual $300 Capital One Travel credit earn no miles
+  - card: capital-one-venture-x-business
+    rule: business-travel-hotels-and-car-rentals
+    note_hash: b0829ca0dd2addf6
+    quote: Purchases paid with the travel credits earn no miles
+  - card: chase-prime-visa
+    rule: amazon
+    note_hash: 4a267e403da2ecb1
+    quote: Not on Amazon Pay purchases at other sites, Amazon's international sites, or Amazon.com purchases made with Equal Pay financing.
+  - card: chase-sapphire-preferred
+    rule: chase-travel
+    note_hash: 4e1e054af94319b0
+    quote: The first $100 of Chase Travel hotel purchases each account anniversary year is covered by the hotel credit and earns no points.
+  - card: citi-aadvantage-executive
+    rule: aadvantage-cars
+    note_hash: 2810928986f197b9
+    quote: Only the part paid with the card earns.
+  - card: citi-aadvantage-executive
+    rule: aadvantage-hotels
+    note_hash: 0174a2181d5aaf15
+    quote: Only the part paid with the card earns. Not hotels booked through American Airlines Vacations or with "Reserve Now, Pay Later"
+  - card: citi-aadvantage-globe
+    rule: aadvantage-hotels
+    note_hash: 0174a2181d5aaf15
+    quote: Only the part paid with the card earns. Not hotels booked through American Airlines Vacations or with "Reserve Now, Pay Later"
+  - card: citi-custom-cash
+    rule: citi-travel-hotels-cars-attractions
+    note_hash: e0f5212bc500cb5b
+    quote: Only the part paid with the card earns
+  - card: citi-double-cash
+    rule: citi-travel-hotels-cars-attractions
+    note_hash: 95117fa0dcb7606e
+    quote: Only the part paid with the card earns
+  - card: citi-my-best-buy-visa
+    rule: best-buy
+    note_hash: 096dd23b9c8f72eb
+    quote: Only when paying with Standard Credit, not a financing plan
+  - card: citi-strata
+    rule: citi-travel-hotels-cars-attractions
+    note_hash: 1cdb4d77bc376c61
+    quote: Only the part paid with the card earns, not the part paid with points.
+  - card: citi-strata-elite
+    rule: citi-travel-hotels-cars-attractions
+    note_hash: 13f45038461096b9
+    quote: Only the part paid with the card earns, not the part paid with points or offset by the $300 Annual Hotel Benefit.
+  - card: citi-strata-premier
+    rule: citi-travel-hotels-cars-attractions
+    note_hash: f5e3e90b75c016c8
+    quote: Only the part paid with the card earns, not the part paid with points or offset by the $100 Annual Hotel Benefit.
+  - card: credit-one-amex-rebuilding
+    rule: gas
+    note_hash: 0ef3be5d70136732
+    quote: Purchases through PayPal earn nothing.
+  - card: credit-one-amex-rebuilding
+    rule: grocery
+    note_hash: 69fd08534f90f171
+    quote: Purchases through PayPal earn nothing.
+  - card: credit-one-amex-rebuilding
+    rule: phone
+    note_hash: ed50b7136b23bb69
+    quote: Purchases through PayPal earn nothing.
+  - card: credit-one-amex-rebuilding
+    rule: tv-internet
+    note_hash: 1bae82c168cb4ccb
+    quote: Purchases through PayPal earn nothing.
+  - card: credit-one-platinum-rebuilding
+    rule: gas
+    note_hash: 0ef3be5d70136732
+    quote: Purchases through PayPal earn nothing.
+  - card: credit-one-platinum-rebuilding
+    rule: grocery
+    note_hash: 69fd08534f90f171
+    quote: Purchases through PayPal earn nothing.
+  - card: credit-one-platinum-rebuilding
+    rule: phone
+    note_hash: ed50b7136b23bb69
+    quote: Purchases through PayPal earn nothing.
+  - card: credit-one-platinum-rebuilding
+    rule: tv-internet
+    note_hash: 1bae82c168cb4ccb
+    quote: Purchases through PayPal earn nothing.
+  - card: credit-one-platinum-rewards-no-fee
+    rule: gas
+    note_hash: 0ef3be5d70136732
+    quote: Purchases through PayPal earn nothing.
+  - card: credit-one-platinum-rewards-no-fee
+    rule: grocery
+    note_hash: 69fd08534f90f171
+    quote: Purchases through PayPal earn nothing.
+  - card: credit-one-platinum-rewards-no-fee
+    rule: phone
+    note_hash: ed50b7136b23bb69
+    quote: Purchases through PayPal earn nothing.
+  - card: credit-one-platinum-rewards-no-fee
+    rule: tv-internet
+    note_hash: 1bae82c168cb4ccb
+    quote: Purchases through PayPal earn nothing.
+  - card: credit-one-platinum-rewards-visa
+    rule: gas
+    note_hash: 0ef3be5d70136732
+    quote: Purchases through PayPal earn nothing.
+  - card: credit-one-platinum-rewards-visa
+    rule: grocery
+    note_hash: 69fd08534f90f171
+    quote: Purchases through PayPal earn nothing.
+  - card: credit-one-platinum-rewards-visa
+    rule: phone
+    note_hash: ed50b7136b23bb69
+    quote: Purchases through PayPal earn nothing.
+  - card: credit-one-platinum-rewards-visa
+    rule: tv-internet
+    note_hash: 1bae82c168cb4ccb
+    quote: Purchases through PayPal earn nothing.
+  - card: credit-one-platinum-x5
+    rule: everyday-categories
+    note_hash: 83c23fefe1c49eb5
+    quote: purchases through PayPal earn 1%.
+  - card: credit-one-secured
+    rule: gas
+    note_hash: 0ef3be5d70136732
+    quote: Purchases through PayPal earn nothing.
+  - card: credit-one-secured
+    rule: grocery
+    note_hash: 69fd08534f90f171
+    quote: Purchases through PayPal earn nothing.
+  - card: credit-one-secured
+    rule: phone
+    note_hash: ed50b7136b23bb69
+    quote: Purchases through PayPal earn nothing.
+  - card: credit-one-secured
+    rule: tv-internet
+    note_hash: 1bae82c168cb4ccb
+    quote: Purchases through PayPal earn nothing.
+  - card: mylowes-rewards-credit-card
+    rule: lowes
+    note_hash: 3c1c8c1b27aa486d
+    quote: unless you choose special financing instead
+  - card: paypal-cashback-mastercard
+    rule: paypal-checkout
+    note_hash: f54ae9ef2adefde8
+    quote: Paid with the card through your PayPal account online (choosing it at PayPal checkout), or sending money to other PayPal users through PayPal.
+  - card: td-bank-nordstrom-credit-card
+    rule: nordstrom
+    note_hash: 2d4b573cc19087d2
+    quote: Apple Pay and Google Pay with the card still earn the full rate; through PayPal or another third-party processor, or another contactless method, it's 1 point per dollar, so nothing extra.
+  - card: td-bank-nordstrom-credit-card
+    rule: nordstrom-rack
+    note_hash: e74822315fa7a025
+    quote: Not through Apple Pay, PayPal or Afterpay
+  - card: td-bank-nordstrom-visa
+    rule: nordstrom
+    note_hash: 2d4b573cc19087d2
+    quote: Apple Pay and Google Pay with the card still earn the full rate; through PayPal or another third-party processor, or another contactless method, it's 1 point per dollar, so nothing extra.
+  - card: td-bank-nordstrom-visa
+    rule: nordstrom-rack
+    note_hash: e74822315fa7a025
+    quote: Not through Apple Pay, PayPal or Afterpay
+  - card: td-bank-target-circle-card
+    rule: target
+    note_hash: 372328a483b1ec5e
+    quote: on the part of the purchase paid with the card
+  - card: usbank-amazon-business
+    rule: amazon
+    note_hash: 3d0f930e0b570ac3
+    quote: Amazon Pay or Amazon's sites outside the U.S. A purchase paid with an ExtendPay plan at checkout earns nothing.
+  - card: usbank-amazon-prime-business
+    rule: amazon
+    note_hash: bbb6cd19e291eccc
+    quote: Amazon Pay or Amazon's sites outside the U.S. A purchase paid with an ExtendPay plan at checkout earns nothing.
+  - card: usbank-smartly
+    rule: everything-smartly-100
+    note_hash: 2a21ccf347fe2e52
+    quote: third-party bill payment earn 2% and don't count toward the $10,000.
+  - card: usbank-smartly
+    rule: everything-smartly-25
+    note_hash: 54f0e92eefef3de1
+    quote: third-party bill payment earn 2% and don't count toward the $10,000.
+  - card: usbank-smartly
+    rule: everything-smartly-50
+    note_hash: a9be9ee02b7a664e
+    quote: third-party bill payment earn 2% and don't count toward the $10,000.
+  - card: verizon-visa-card
+    rule: verizon-purchases
+    note_hash: f22dc99322631fa4
+    quote: Not Verizon wireless or Fios bill payments, or items charged to those bills, which earn 1%.
+
+# Approved plain rule notes are bound to the reviewed text by note_hash.
 plain_rule_notes:
   # == Which places count ==
   # Bakeries, caterers and meal kits are their own categories, not under dining; gift card sellers aren't dining merchants

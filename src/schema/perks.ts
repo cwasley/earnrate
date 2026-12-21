@@ -301,6 +301,10 @@ export const PlainRuleNoteSchema = z.strictObject({
   note_hash: z.string().regex(/^[0-9a-f]{16}$/),
 })
 
+export const PaymentRuleNoteSchema = PlainRuleNoteSchema.extend({
+  quote: z.string().min(1),
+})
+
 // A welcome offer whose issuer states its window in days ("within the
 // first 90 days"): its deadline counts those days from opening and its
 // terms say them, while the card's `months` stays the window everywhere
@@ -346,6 +350,7 @@ export const PerksFileSchema = z.strictObject({
   us_only_credits: z.array(UsOnlyCreditSchema).optional(),
   online_only_credits: z.array(OnlineOnlyCreditSchema).optional(),
   plain_rule_notes: z.array(PlainRuleNoteSchema).optional(),
+  payment_rule_notes: z.array(PaymentRuleNoteSchema).optional(),
   offer_days: z.array(OfferDaysSchema).optional(),
 })
 

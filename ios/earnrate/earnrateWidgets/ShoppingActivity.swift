@@ -7,7 +7,7 @@ import WidgetKit
 // (`.small`). The layouts are in Shared/ShoppingViews.swift, which the
 // app's Debug builds also draw. Registered in every build: it shows only a
 // trip the app starts, and the app starts one only where previews are on
-// (`NudgePreference.offered`).
+// (`PreviewFeatures.on(.lockScreen)`).
 struct ShoppingActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: ShoppingAttributes.self) { context in
@@ -21,14 +21,11 @@ struct ShoppingActivity: Widget {
                     ShoppingFaceReader(context: context) { ShoppingLockView(face: $0, island: true, height: ShoppingLockView.islandHeight) }
                 }
             } compactLeading: {
-                Image(systemName: "bag.fill")
-                    .font(ShoppingGlyph.islandFont)
-                    .foregroundStyle(Color("AccentColor"))
-                    .accessibilityHidden(true)
+                ShoppingFaceReader(context: context) { ShoppingIslandMark(face: $0, position: .leading) }
             } compactTrailing: {
-                ShoppingFaceReader(context: context) { ShoppingGlyph(face: $0).font(ShoppingGlyph.islandFont) }
+                ShoppingFaceReader(context: context) { ShoppingIslandMark(face: $0, position: .trailing) }
             } minimal: {
-                ShoppingFaceReader(context: context) { ShoppingGlyph(face: $0).font(ShoppingGlyph.islandFont) }
+                ShoppingFaceReader(context: context) { ShoppingIslandMark(face: $0, position: .minimal) }
             }
             .widgetURL(link(context))
             .keylineTint(Color("AccentColor"))

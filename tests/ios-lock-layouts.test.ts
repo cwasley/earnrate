@@ -119,12 +119,11 @@ describe('what the layouts may show', () => {
       /nonisolated struct ShoppingAttributes: ActivityAttributes \{\n {2}let started: Date\n/,
     )
     const session = await swift('earnrate/ShoppingSession.swift')
-    expect([...session.matchAll(/\.arrived\(/g)]).toHaveLength(1)
     expect(session).toContain(
-      'await activities.update(trip.id, .arrived(row.shown, link: shown.link), stale: pending.expires)',
+      'await activities.update(trip.id, shown.state, stale: pending.expires)',
     )
     expect(session).toMatch(
-      /func show\(_ pending: Pending, row: ShoppingRow, still:/,
+      /func show\(_ pending: Pending, stores: \[Stop\.Store\], still:/,
     )
     const table = await swift('earnrate/ShoppingTable.swift')
     expect(table).toContain(
@@ -132,26 +131,23 @@ describe('what the layouts may show', () => {
     )
   })
 
-  test('compact, minimal and linked layouts never name the store or card', async () => {
+  test('compact and minimal layouts show only a swatch and store count', async () => {
     const views = await swift('Shared/ShoppingViews.swift')
-    for (const head of ['struct ShoppingGlyph', 'struct ShoppingSmallView']) {
-      const view = declaration(views, head)
-      expect(view, head).not.toMatch(
-        /\bpick\.|\.store\b|\.name\b|\.line\b|\.limit\b|CardDrawing/,
-      )
-    }
+    const mark = declaration(views, 'struct ShoppingIslandMark')
+    expect(mark).not.toMatch(/\.store\b|\.name\b|\.line\b|\.limit\b/)
+    expect(mark).toContain('swatch(first.art)')
+    const small = declaration(views, 'struct ShoppingSmallView')
+    expect(small).toContain('ShoppingStoreRows(first: first, second: second')
     const activity = await swift('earnrateWidgets/ShoppingActivity.swift')
     expect(activity).toContain('.supplementalActivityFamilies([.small])')
     expect(activity).toMatch(
       /case \.small: ShoppingSmallView\(face: face\)[\s\S]*default: ShoppingLockView\(face: face, height: /,
     )
     const island = declaration(activity, 'dynamicIsland: { context in')
-    expect(island).toMatch(
-      /compactTrailing: \{\s*ShoppingFaceReader\(context: context\) \{ ShoppingGlyph\(face: \$0\)\.font\(ShoppingGlyph\.islandFont\) \}\s*\} minimal: \{\s*ShoppingFaceReader\(context: context\) \{ ShoppingGlyph\(face: \$0\)\.font\(ShoppingGlyph\.islandFont\) \}/,
-    )
-    expect(island).toMatch(
-      /compactLeading: \{\s*Image\(systemName: "bag\.fill"\)/,
-    )
+    for (const position of ['leading', 'trailing', 'minimal'])
+      expect(island).toContain(
+        `ShoppingIslandMark(face: $0, position: .${position})`,
+      )
     expect(activity).toMatch(/redacted: !redaction\.isEmpty\)\)/)
   })
 
@@ -163,7 +159,10 @@ describe('what the layouts may show', () => {
       /\.privacySensitive\(\)\s*\.accessibilityElement\(children: \.ignore\)\s*\.accessibilityLabel\(pick\.spoken\)\s*\.accessibilityHint\(ShoppingWords\.opens\)/,
     )
     expect(lock).toMatch(
-      /HeightBudget\(height: height\) \{\s*ViewThatFits\(in: \.vertical\) \{\s*whole\(pick\)\s*status\(glyph: "creditcard\.fill", title: pick\.store, detail: ShoppingWords\.tap, sensitive: true\)/,
+      /HeightBudget\(height: height\) \{\s*ViewThatFits\(in: \.vertical\) \{\s*whole\(pick\)/,
+    )
+    expect(lock).toContain(
+      'title: pick.store, detail: ShoppingWords.tap, sensitive: true',
     )
     expect(lock).toMatch(
       /static let lockPadding: CGFloat = 16\s*static let lockHeight: CGFloat = 160 - 2 \* lockPadding/,
@@ -194,6 +193,9 @@ describe('what the layouts may show', () => {
     const views = await swift('Shared/ShoppingViews.swift')
     expect(views).toMatch(
       /static let islandHeight: CGFloat = 160 - 37 - lockPadding/,
+    )
+    expect(views).toMatch(
+      /whole\(pick\)\s*if island \{\s*status\([^\n]*title: pick.name, detail: pick.store, sensitive: true\)\s*\}\s*if island \{\s*status\([^\n]*title: pick.name, detail: nil, sensitive: true\)/,
     )
     const activity = await swift('earnrateWidgets/ShoppingActivity.swift')
     const island = declaration(activity, 'dynamicIsland: { context in')
@@ -275,9 +277,7 @@ describe('the Debug states draw fixtures without a trip or location', () => {
     expect(mock).not.toMatch(
       /StoreNudges|ShoppingSession|CLLocation|Activity\.request/,
     )
-    expect(mock).toMatch(
-      /\[ShoppingFixture\.rate, \.expired, \.hidden, \.over\]/,
-    )
+    expect(mock).toMatch(/\[\.rate, \.expired, \.hidden, \.over\]/)
     const session = await swift('earnrate/ShoppingSession.swift')
     const demo = declaration(session, 'static func demo(')
     expect(demo).not.toMatch(/StoreNudges|ShoppingSession|CLLocation|changed/)
@@ -306,6 +306,7 @@ func face(_ state: ShoppingAttributes.ContentState, stale: Bool = false, redacte
     switch ShoppingFace(state, deadline: deadline, stale: stale, redacted: redacted, now: now) {
     case .waiting(let until): "waiting \\(until == deadline)"
     case .pick(let pick): "pick \\(pick.store)"
+    case .stores(let first, let second, let more): "stores \\(first.store), \\(second.store), \\(more ?? 0) more"
     case .over: "over"
     case .expired: "expired"
     case .hidden: "hidden"
@@ -332,8 +333,18 @@ let long = ShoppingAttributes.Pick(
 let encoder = JSONEncoder()
 let bytes = try! encoder.encode(ShoppingAttributes(started: deadline)).count + encoder.encode(ShoppingAttributes.ContentState.arrived(long, link: link)).count
 line("bytes", "\\(bytes)")
+let pair = ShoppingAttributes.ContentState.arrived(cap.withoutLimit, link: link, second: rate, more: 1)
+let pairBytes = try! encoder.encode(ShoppingAttributes(started: deadline)).count + encoder.encode(pair).count
+line("pair bytes", "\\(pairBytes)")
+line("pair shown", face(pair))
+line("pair stale", face(pair, stale: true))
+line("pair redacted", face(pair, redacted: true))
+line("pair decodes", "\\((try! JSONDecoder().decode(ShoppingAttributes.ContentState.self, from: encoder.encode(pair))) == pair)")
 let sent = try! JSONSerialization.jsonObject(with: encoder.encode(ShoppingAttributes.ContentState.arrived(cap, link: link))) as! [String: Any]
 let arrived = sent["arrived"] as! [String: Any]
+let legacy = try! JSONSerialization.data(withJSONObject: ["arrived": ["_0": arrived["_0"]!, "link": link]])
+let decoded = try! JSONDecoder().decode(ShoppingAttributes.ContentState.self, from: legacy)
+line("legacy decodes", "\\(decoded == .arrived(cap, link: link))")
 let shown = (arrived["_0"] as! [String: Any]).keys.sorted()
 line("keys", shown.joined(separator: ","))
 line("arrived keys", arrived.keys.sorted().joined(separator: ","))
@@ -418,6 +429,15 @@ describe.skipIf(!swiftc)('the layouts decide what shows', () => {
       'Whole Foods Market. Amex Blue Cash Preferred. 6% cash back. $80 more spending earns this rate this year.',
     )
     expect(said('spoken rate')).toBe('Target. Citi Double Cash. 2% cash back.')
+  })
+
+  test('two picks stay private, expire together and preserve the old payload', () => {
+    expect(said('pair shown')).toBe('stores Whole Foods Market, Target, 1 more')
+    expect(said('pair stale')).toBe('expired')
+    expect(said('pair redacted')).toBe('hidden')
+    expect(said('pair decodes')).toBe('true')
+    expect(said('legacy decodes')).toBe('true')
+    expect(Number(said('pair bytes'))).toBeLessThan(1024)
   })
 
   test("the activity stays well under ActivityKit's 4 KB and holds no ids", () => {

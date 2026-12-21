@@ -140,12 +140,9 @@ test('each row gets its approved ticket, and the rest none', () => {
     'category:grocery.supermarket': [6000, 'Typical estimate · $60'],
     'category:dining': [3000, 'Typical estimate · $30'],
     'category:gas': [2500, 'Typical estimate · $25'],
-    'merchant:amazon': [null, null],
     'merchant:costco': [10000, 'Typical estimate · $100'],
-    'merchant:netflix': [null, null],
     'category:drugstore': [2500, 'Typical estimate · $25'],
     'category:other': [null, null],
-    abroad: [null, null],
     'kind:grocery.supermarket': [6000, 'Typical estimate · $60'],
     'kind:dining': [3000, 'Typical estimate · $30'],
     'kind:dining.fast_food': [1500, 'Typical estimate · $15'],
@@ -220,7 +217,7 @@ test('a Here token keeps earnrate’s name for the store, never the place’s na
   }
 })
 
-test('routes name the shown card and leave out picks with unapproved rule notes', () => {
+test('routes name the shown card and omit online-only and abroad picks', () => {
   const w = watch({
     wallet: nine,
     today: TODAY,
@@ -235,10 +232,103 @@ test('routes name the shown card and leave out picks with unapproved rule notes'
     'amex-blue-cash-preferred',
   ])
   expect(w.routes.map((r) => [r.rowId, r.cardId])).toEqual(
-    picked.filter(([id]) => id !== 'merchant:netflix'),
+    picked.filter(
+      ([id]) =>
+        !['merchant:amazon', 'merchant:netflix', 'abroad'].includes(id ?? ''),
+    ),
   )
   expect(w.routes.map((r) => r.rowId)).not.toContain('kind:dining')
   expect(JSON.stringify(w.compact)).not.toContain('ticket')
+})
+
+test('Amazon still shows a pick without a purchase route', () => {
+  const wallet = { cards: [{ id: 'amex-gold' }] }
+  const w = watch({ wallet, today: TODAY, now: NOW })
+  expect(
+    w.compact.everyday.find((row) => row.id === 'merchant:amazon')?.cardId,
+  ).toBe('amex-gold')
+  expect(w.routes.some((route) => route.rowId === 'merchant:amazon')).toBe(
+    false,
+  )
+})
+
+test('abroad mode still shows picks without issuing purchase routes', () => {
+  const w = watch({ wallet: nine, today: TODAY, now: NOW, abroad: true })
+  expect(w.compact.everyday.some((row) => row.cardId !== null)).toBe(true)
+  expect(w.compact.kinds.some((row) => row.cardId !== null)).toBe(true)
+  expect(w.routes).toEqual([])
+})
+
+test('a JetBlue Plus dining purchase with only a rule note books once', () => {
+  const wallet = {
+    cards: [
+      {
+        id: 'barclays-jetblue-plus',
+        bonus: { opened: '2026-11-20', spent: 100 },
+      },
+    ],
+  }
+  const token = tokenOf(routeOf(wallet, 'here', 'Olive Garden'))
+  const event = eventOf(token)
+  const result = check(token, event, { wallet })
+  expect(result).toMatchObject({
+    outcome: 'exact',
+    request: { cardId: 'barclays-jetblue-plus', amount: 12.34 },
+  })
+  if (result.outcome !== 'exact') throw new Error(result.outcome)
+  const booked = recordPurchase({ wallet, ...result.request })
+  expect(booked).toMatchObject({
+    ok: true,
+    recorded: true,
+    wallet: { cards: [{ bonus: { spent: 112.34 } }] },
+  })
+  if (!booked.ok) throw new Error('purchase did not book')
+  expect(
+    check(token, event, { wallet: booked.wallet, seen: [result.event] }),
+  ).toEqual({ outcome: 'duplicate', event: result.event })
+})
+
+test('a Peloton purchase books below the minimum and goes to review when the rule changes', () => {
+  const wallet = { cards: [{ id: 'chase-sapphire-preferred' }] }
+  const updated = structuredClone(catalog)
+  const rule = updated.cards
+    .find((card) => card.id === 'chase-sapphire-preferred')
+    ?.rules.find((rule) => rule.id === 'peloton')
+  if (!rule) throw new Error('missing Peloton rule')
+  rule.min_amount = 150.01
+  useCatalog(updated)
+  try {
+    const token = tokenOf(routeOf(wallet, 'here', 'Peloton'))
+    expect(
+      check(token, eventOf(token, { cents: 15000 }), { wallet }),
+    ).toMatchObject({
+      outcome: 'exact',
+      cents: 15000,
+    })
+    for (const cents of [15001, 16000]) {
+      expect(check(token, eventOf(token, { cents }), { wallet })).toMatchObject(
+        {
+          outcome: 'review',
+          reason: 'conditions',
+          cents,
+        },
+      )
+    }
+  } finally {
+    useCatalog(catalog)
+  }
+})
+
+test('a Watch purchase that still needs activation goes to review', () => {
+  const card = { id: 'chase-freedom-flex' }
+  const active = { cards: [{ ...card, activated: ['q4-2026-dining'] }] }
+  const token = tokenOf(routeOf(active, 'here', 'Olive Garden'))
+  expect(
+    check(token, eventOf(token), { wallet: { cards: [card] } }),
+  ).toMatchObject({
+    outcome: 'review',
+    reason: 'conditions',
+  })
 })
 
 test('an exact amount becomes one booking for the card shown, at the counter', () => {
@@ -274,14 +364,11 @@ test('an exact amount becomes one booking for the card shown, at the counter', (
   })
 })
 
-test('every route the nine-card wallet shows books exactly at its own store', () => {
+test('the nine-card wallet books each eligible route at its own store', () => {
   for (const route of routesOf(nine)) {
     const token = tokenOf(route)
     const result = check(token, eventOf(token))
-    expect([route.rowId, result.outcome]).toEqual([
-      route.rowId,
-      route.abroad ? 'review' : 'exact',
-    ])
+    expect([route.rowId, result.outcome]).toEqual([route.rowId, 'exact'])
   }
   const here = tokenOf(routeOf(nine, 'here'))
   const result = check(here, eventOf(here))
@@ -583,11 +670,17 @@ test('a row that no longer stands, a turned period or another route goes to revi
   const [ahead, aheadEvent] = later('2026-12-07', NOW)
   expect(reason(ahead, { ...aheadEvent, zone: 'Asia/Tokyo' })).toBe('day')
 
-  const abroad = tokenOf(routeOf(nine, 'abroad'))
+  const abroad = tokenOf({ ...routeOf(nine, 'kind:gas'), abroad: true })
   expect(reason(abroad, eventOf(abroad))).toBe('route')
-  const amazon = tokenOf(
-    routeOf({ cards: [{ id: 'amex-gold' }] }, 'merchant:amazon'),
-  )
+  const amazon = tokenOf({
+    ...routeOf({ cards: [{ id: 'amex-gold' }] }, 'kind:gas'),
+    rowId: 'merchant:amazon',
+    query: 'Amazon',
+    kind: null,
+    kindFrom: null,
+    merchantId: 'amazon',
+    category: 'online_retail',
+  })
   expect(
     reason(amazon, eventOf(amazon), {
       wallet: { cards: [{ id: 'amex-gold' }] },
