@@ -174,3 +174,17 @@ test('the answer eyebrow wraps beside a multiline tax cost', async () => {
     /Text\(pick\.compact\?\.bonusLead[^}]*?\.fixedSize\(horizontal: false, vertical: true\)\s*WholeWords\(pick\.name/,
   )
 })
+
+test('the unknown store lead and question both wrap in the answer header', async () => {
+  const answer = await swift('earnrate', 'AnswerScreen.swift')
+  const ask = answer.slice(
+    answer.indexOf('private struct KindsAsk'),
+    answer.indexOf('KindChips(kinds:'),
+  )
+  expect(ask).toMatch(
+    /Text\(lead\)[^}]*\.fixedSize\(horizontal: false, vertical: true\)/,
+  )
+  expect(ask).toMatch(
+    /Text\(kinds\.prompt\)[^}]*\.fixedSize\(horizontal: false, vertical: true\)/,
+  )
+})
