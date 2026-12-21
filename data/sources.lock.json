@@ -3228,7 +3228,7 @@
       "lines": []
     },
     "https://www.royalcaribbean.com/faq/questions/seapass-onboard-spending-account": {
-      "checked": "2026-12-18",
+      "checked": "2026-12-21",
       "lines": []
     },
     "https://www.celebritycruises.com/faqs/all-faqs": {
@@ -3405,6 +3405,10 @@
         "af29bb483066e7d7",
         "e556daaa52d7b0c2"
       ]
+    },
+    "https://www.royalcaribbean.com/faq/questions/will-holds-be-placed-on-my-credit-card": {
+      "checked": "2026-12-21",
+      "lines": []
     }
   }
 }

@@ -29,6 +29,23 @@ describe("a cruise line's onboard account", () => {
     })
   })
 
+  test('Royal Caribbean has two initial hold quotes and no agreed amount', () => {
+    const account = onboardAccount(catalog, 'royal-caribbean')
+    expect(account?.hold).toBeNull()
+    expect(account?.holdSources).toEqual([
+      {
+        url: 'https://www.royalcaribbean.com/faq/questions/seapass-onboard-spending-account',
+        quote:
+          'an initial $100 pending charge or authorization on their credit card',
+      },
+      {
+        url: 'https://www.royalcaribbean.com/faq/questions/will-holds-be-placed-on-my-credit-card',
+        quote:
+          'an initial $99.75 USD pending charge or authorization on their credit card',
+      },
+    ])
+  })
+
   test('a maximum hold says so', () => {
     expect(onboardAccount(catalog, 'norwegian-cruise-line')?.hold).toEqual({
       amount: 300,

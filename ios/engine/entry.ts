@@ -8065,6 +8065,7 @@ const CRUISE = {
   charged: 'Charged',
   hold: 'Hold',
   firstHold: 'First hold',
+  holdWarning: 'An initial hold may reduce your available credit.',
   atEnd: 'At the end',
   asYouGo: 'As you go',
   holdUpTo: (amount: string) => `Up to ${amount}`,
@@ -8746,10 +8747,17 @@ function accountView(
             : amount,
       currency: null,
     })
+  } else if (account.holdSources.length > 0) {
+    facts.push({
+      id: 'hold',
+      label: CRUISE.hold,
+      value: CRUISE.holdWarning,
+      currency: null,
+    })
   }
   const shown = (id: string) => facts.some((f) => f.id === id)
   const charge = shown('charged') ? account.chargedSources : []
-  const held = shown('hold') ? account.holdSources : []
+  const held = hold === null ? [] : account.holdSources
   const lines = (list: { quote: string; url: string }[]) =>
     list.map((x) => CRUISE.source(x.quote, x.url))
   return {

@@ -11,7 +11,7 @@
 # iPhone app downloads. Schema: src/schema/cruise-lines.ts.
 
 - line: royal-caribbean
-  last_verified: 2026-12-18
+  last_verified: 2026-12-21
   verified_by: claude
   source_urls:
     - https://www.royalcaribbean.com/faq/questions/seapass-onboard-spending-account
@@ -25,6 +25,12 @@
     - rule: billed_in.USD
       url: https://www.royalcaribbean.com/faq/questions/seapass-onboard-spending-account
       quote: 'Please note all onboard prices are in USD.'
+    - rule: hold
+      url: https://www.royalcaribbean.com/faq/questions/seapass-onboard-spending-account
+      quote: 'an initial $100 pending charge or authorization on their credit card'
+    - rule: hold
+      url: https://www.royalcaribbean.com/faq/questions/will-holds-be-placed-on-my-credit-card
+      quote: 'an initial $99.75 USD pending charge or authorization on their credit card'
 
 - line: celebrity-cruises
   last_verified: 2026-12-18

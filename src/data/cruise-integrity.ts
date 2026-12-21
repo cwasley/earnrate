@@ -250,6 +250,8 @@ export function cruiseLineProblems(catalog: Catalog): string[] {
         problems.push(`${where}: no hold quote states a maximum`)
       if (hold.currency !== (billed[0]?.currency ?? hold.currency))
         problems.push(`${where}: hold in ${hold.currency}, bills in another`)
+    } else if (said('hold').some((q) => /initial .*pending charge/.test(q))) {
+      facts.add('hold')
     }
     for (const e of line.evidence)
       if (!facts.has(e.rule))
