@@ -218,9 +218,19 @@ struct CardPageView: View {
         Button {
             comparing = true
         } label: {
-            Label(page.compare, systemImage: "rectangle.on.rectangle")
+            HStack(spacing: 8) {
+                FeatureBadge(feature: .compare)
+                Text(page.compare)
+            }
         }
         .buttonStyle(PlateButtonStyle())
+    }
+
+    private func dayOneLabel(_ title: String) -> some View {
+        HStack(spacing: 10) {
+            FeatureBadge(feature: .dayOne)
+            Text(title)
+        }
     }
 
     private func content(_ page: CardPage) -> some View {
@@ -263,14 +273,14 @@ struct CardPageView: View {
                         }
                         if let dayOne = page.dayOne {
                             RowLink(value: Route.dayOne(id, preview: false)) {
-                                Text(dayOne)
+                                dayOneLabel(dayOne)
                             }
                         }
                     }
                 } else if let dayOne = page.dayOne {
                     Section {
                         RowLink(value: Route.dayOne(id, preview: true)) {
-                            Text(dayOne)
+                            dayOneLabel(dayOne)
                         }
                     }
                 }

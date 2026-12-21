@@ -18,10 +18,7 @@ struct EasyWalletRow: View {
             layout {
                 Button { model.walletPath.append(.easyMode) } label: {
                     HStack(spacing: 12) {
-                        Image(systemName: "rectangle.on.rectangle")
-                            .font(.title3)
-                            .foregroundStyle(.tint)
-                            .accessibilityHidden(true)
+                        FeatureBadge(feature: .easyMode)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(text.title).font(.headline)
                             Text(text.subtitle)

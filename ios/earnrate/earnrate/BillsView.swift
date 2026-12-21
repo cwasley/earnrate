@@ -36,8 +36,7 @@ struct BillsView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
-        .navigationTitle(screen?.title ?? "")
-        .navigationBarTitleDisplayMode(.inline)
+        .featureTitle(screen?.title ?? "")
         .onAppear {
             guard !added else { return }
             added = true

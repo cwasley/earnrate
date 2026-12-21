@@ -17,13 +17,8 @@ struct NudgeExplainer: View {
         VStack(spacing: 0) {
             ScrollView {
                 VStack(spacing: 22) {
-                    Image(systemName: "bell.badge.fill")
-                        .font(.system(size: 44, weight: .semibold))
-                        .foregroundStyle(Color.onAccent)
-                        .frame(width: 92, height: 92)
-                        .background(Color("AccentColor"), in: Circle())
+                    FeatureBadge(feature: .storeAlerts)
                         .padding(.top, 44)
-                        .accessibilityHidden(true)
                     Text(explainer.title)
                         .font(.largeTitle.bold())
                         .accessibilityAddTraits(.isHeader)
@@ -142,8 +137,10 @@ struct NudgeButton: View {
                             explaining = true
                         }
                     } label: {
-                        Label(text.watch, systemImage: "bell.badge")
-                            .font(.subheadline.weight(.semibold))
+                        HStack(spacing: 8) {
+                            FeatureBadge(feature: .storeAlerts)
+                            Text(text.watch).font(.subheadline.weight(.semibold))
+                        }
                     }
                 }
             }
@@ -196,13 +193,18 @@ struct StoreNudgesSection: View {
         let auto = nudges.mode == .auto
         let blocked = nudges.access != .always || nudges.notificationsDenied
         Section {
-            SwiftUI.Toggle(text.toggle, isOn: Binding(get: { nudges.on }, set: { on in
+            SwiftUI.Toggle(isOn: Binding(get: { nudges.on }, set: { on in
                 if on {
                     explaining = true
                 } else {
                     Task { await nudges.turnOff() }
                 }
-            }))
+            })) {
+                HStack(spacing: 10) {
+                    FeatureBadge(feature: .storeAlerts)
+                    Text(text.toggle)
+                }
+            }
             .disabled(!nudges.on && !model.hasCards)
             .id(Self.anchor)
             if !model.hasCards {
@@ -651,9 +653,14 @@ struct ShoppingControls: View {
             }
             #endif
         case .needsCards:
-            Button(ShoppingCopy.addCards) {
+            Button {
                 if inSettings { model.showingSettings = false }
                 model.addingCards = true
+            } label: {
+                HStack(spacing: 8) {
+                    FeatureBadge(feature: .startShopping)
+                    Text(ShoppingCopy.addCards)
+                }
             }
         case .needsStores(let again):
             Text(again ? ShoppingCopy.readdStores : ShoppingCopy.needsStores)
@@ -681,20 +688,23 @@ struct ShoppingControls: View {
                 ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
                 : AnyLayout(HStackLayout(spacing: 10))
             layout {
-                Button {
-                    let selected = length
-                    asking = true
-                    Task {
-                        let result = await nudges.startTrip(length: selected)
-                        needsAlways = result == .needsAlways
-                        failed = result == .failed
-                        asking = false
+                HStack(spacing: 8) {
+                    FeatureBadge(feature: .startShopping)
+                    Button {
+                        let selected = length
+                        asking = true
+                        Task {
+                            let result = await nudges.startTrip(length: selected)
+                            needsAlways = result == .needsAlways
+                            failed = result == .failed
+                            asking = false
+                        }
+                    } label: {
+                        Text(failed ? ShoppingCopy.tryAgain : ShoppingCopy.start)
+                            .frame(maxWidth: .infinity, minHeight: 26)
                     }
-                } label: {
-                    Text(failed ? ShoppingCopy.tryAgain : ShoppingCopy.start)
-                        .frame(maxWidth: .infinity, minHeight: 26)
+                    .buttonStyle(AccentButtonStyle())
                 }
-                .buttonStyle(AccentButtonStyle())
                 Menu {
                     Picker("Shopping length", selection: $length) {
                         ForEach(ShoppingLength.allCases, id: \.self) { option in

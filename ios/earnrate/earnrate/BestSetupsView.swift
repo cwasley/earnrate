@@ -43,8 +43,7 @@ struct BestSetupsView: View {
                 progress
             }
         }
-        .navigationTitle(setups?.title ?? model.home?.working.setups ?? "")
-        .navigationBarTitleDisplayMode(.large)
+        .featureTitle(setups?.title ?? model.home?.working.setups ?? "")
         .toolbar {
             if let menu = setups?.filters {
                 ToolbarItem(placement: .primaryAction) {

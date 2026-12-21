@@ -44,8 +44,7 @@ struct TravelView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
-        .navigationTitle(screen?.title ?? "")
-        .navigationBarTitleDisplayMode(.inline)
+        .featureTitle(screen?.title ?? "")
         .task(id: Key(revision: model.revision, attempt: attempt, found: AbroadMode.shared.found)) {
             if let ready = model.cachedTravel() {
                 show(ready)
@@ -618,8 +617,7 @@ struct ProtectionView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
-        .navigationTitle(screen?.title ?? "")
-        .navigationBarTitleDisplayMode(.inline)
+        .featureTitle(screen?.title ?? "")
         .task(id: Key(revision: model.revision, attempt: attempt)) {
             do {
                 screen = try await model.protection(id)

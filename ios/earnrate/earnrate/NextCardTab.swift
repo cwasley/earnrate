@@ -151,7 +151,7 @@ private struct NextCardList: View {
                 bestSetupsLink(next)
                 compareLink(next)
                 RowLink(value: Route.bigPurchase) {
-                    LinkRow(title: next.bigPurchase.title, text: next.bigPurchase.text, symbol: "cart.badge.plus")
+                    LinkRow(title: next.bigPurchase.title, text: next.bigPurchase.text, feature: .bigPurchase)
                 }
                 // The cards for a trip, a phone and a rental car, from every
                 // card: My wallet's Plans answers from the person's own.
@@ -228,7 +228,7 @@ private struct NextCardList: View {
 
     private func bestSetupsLink(_ next: NextCard) -> some View {
         RowLink(value: Route.bestSetups) {
-            LinkRow(title: next.best.title, text: next.best.text, symbol: "square.stack.3d.up")
+            LinkRow(title: next.best.title, text: next.best.text, feature: .bestSetups)
         }
     }
 
@@ -239,7 +239,7 @@ private struct NextCardList: View {
             comparing = true
         } label: {
             HStack {
-                LinkRow(title: next.compare.title, text: next.compare.text, symbol: "rectangle.on.rectangle")
+                LinkRow(title: next.compare.title, text: next.compare.text, feature: .compare)
                 Spacer(minLength: 4)
                 RowChevron()
             }
@@ -333,9 +333,15 @@ struct LinkRow: View {
     let title: String
     let text: String
     var symbol: String?
+    var feature: FeatureIdentity?
 
     var body: some View {
-        if let symbol {
+        if let feature {
+            HStack(spacing: 10) {
+                FeatureBadge(feature: feature)
+                lines
+            }
+        } else if let symbol {
             Label {
                 lines
             } icon: {
@@ -623,27 +629,18 @@ private struct SituationRow: View {
     let row: NextCard.Situation
     @Environment(\.dynamicTypeSize) private var size
 
-    private var symbol: String {
+    private var feature: FeatureIdentity {
         switch row.id {
-        case "abroad": "globe"
-        case "phone": "iphone"
-        case "rental": "car"
-        default: "circle"
+        case "phone": .phoneProtection
+        case "rental": .rentalCarCoverage
+        default: .tripPlanner
         }
     }
 
-    // At the largest text sizes the icon and card art give their room to
-    // the words.
     var body: some View {
-        if size.isAccessibilitySize {
+        HStack(spacing: 10) {
+            FeatureBadge(feature: feature)
             lines
-        } else {
-            Label {
-                lines
-            } icon: {
-                Image(systemName: symbol)
-                    .foregroundStyle(.tint)
-            }
         }
     }
 

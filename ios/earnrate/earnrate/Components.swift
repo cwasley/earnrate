@@ -783,9 +783,30 @@ enum NameFit {
 struct BarTitle: View {
     let titles: [String]
     let barWidth: CGFloat
+    var marked = false
     @Environment(\.dynamicTypeSize) private var size
+    @ScaledMetric(relativeTo: .title2) private var markedSize = 24.0
 
     var body: some View {
+        Group {
+            if marked, let one = titles.first(where: {
+                FeatureTitle.fits($0, at: markedSize, width: barWidth - 104)
+            }) {
+                Text(one)
+                    .font(.system(size: min(markedSize, 30), weight: .semibold))
+                    .lineLimit(1)
+                    .modifier(MarkedTitle())
+            } else if marked && !size.isAccessibilitySize {
+                adaptiveTitle.modifier(MarkedTitle())
+            } else {
+                adaptiveTitle
+            }
+        }
+        .accessibilityLabel(titles.first ?? "")
+        .accessibilityAddTraits(.isHeader)
+    }
+
+    private var adaptiveTitle: some View {
         Group {
             if let one = NameFit.barTitle(titles, barWidth: barWidth) {
                 Text(one)
@@ -804,8 +825,6 @@ struct BarTitle: View {
                     .minimumScaleFactor(0.5)
             }
         }
-        .accessibilityLabel(titles.first ?? "")
-        .accessibilityAddTraits(.isHeader)
     }
 }
 
@@ -905,6 +924,124 @@ private extension TextAlignment {
         case .trailing: .trailing
         default: .leading
         }
+    }
+}
+
+enum FeatureIdentity: String {
+    case tripPlanner = "airplane"
+    case easyMode = "rectangle.on.rectangle"
+    case whoPays = "person.2"
+    case dayOne = "sun.horizon"
+    case nextCard = "sparkles"
+    case bestSetups = "square.grid.2x2"
+    case cardForHere = "location"
+    case startShopping = "bag"
+    case storeAlerts = "bell.badge"
+    case bills = "calendar"
+    case phoneProtection = "iphone"
+    case rentalCarCoverage = "car"
+    case cruise = "ferry"
+    case bigPurchase = "cart.badge.plus"
+    case compare = "arrow.left.arrow.right"
+    case mySpending = "chart.bar"
+    case whatChanged = "clock"
+}
+
+struct FeatureBadge: View {
+    let feature: FeatureIdentity
+
+    var body: some View {
+        Image(systemName: feature.rawValue)
+            .font(.system(size: 16, weight: .semibold))
+            .foregroundStyle(Color.accentColor)
+            .frame(width: 28, height: 28)
+            .background(Color.accentColor.opacity(0.12), in: RoundedRectangle(cornerRadius: 7))
+            .accessibilityHidden(true)
+    }
+}
+
+struct BrandDots: View {
+    let diameter: CGFloat
+    let spacing: CGFloat
+
+    var body: some View {
+        HStack(spacing: spacing) {
+            ForEach(0..<6) { _ in
+                Circle().frame(width: diameter, height: diameter)
+            }
+        }
+        .foregroundStyle(Color("AccentColor"))
+        .accessibilityHidden(true)
+    }
+}
+
+struct EarnrateWordmark: View {
+    var title = "earnrate"
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 10) {
+                wordmark
+                BrandDots(diameter: 5, spacing: 3)
+            }
+            VStack(spacing: 6) {
+                wordmark
+                BrandDots(diameter: 5, spacing: 3)
+            }
+        }
+    }
+
+    private var wordmark: some View {
+        Text(title)
+            .font(.title.bold())
+            .accessibilityAddTraits(.isHeader)
+    }
+}
+
+private struct MarkedTitle: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .overlay(alignment: .top) {
+                BrandDots(diameter: 3, spacing: 4)
+                    .alignmentGuide(.top) { $0[.bottom] + 1 }
+                    .allowsHitTesting(false)
+            }
+    }
+}
+
+extension View {
+    func featureTitle(_ title: String, reservedWidth: CGFloat = 104) -> some View {
+        modifier(FeatureTitle(title: title, reservedWidth: reservedWidth))
+    }
+}
+
+private struct FeatureTitle: ViewModifier {
+    let title: String
+    let reservedWidth: CGFloat
+    @ScaledMetric(relativeTo: .title2) private var fontSize = 24.0
+    @State private var width: CGFloat = 0
+
+    static func fits(_ title: String, at size: CGFloat, width: CGFloat) -> Bool {
+        let font = UIFont.systemFont(ofSize: size, weight: .semibold)
+        return !title.isEmpty && (title as NSString).size(withAttributes: [.font: font]).width <= width
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .navigationTitle(title)
+            .navigationBarTitleDisplayMode(.inline)
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+            .toolbar {
+                if Self.fits(title, at: fontSize, width: width - reservedWidth) {
+                    ToolbarItem(placement: .principal) {
+                        Text(title)
+                            .font(.system(size: min(fontSize, 30), weight: .semibold))
+                            .lineLimit(1)
+                            .modifier(MarkedTitle())
+                            .accessibilityAddTraits(.isHeader)
+                    }
+                }
+            }
     }
 }
 

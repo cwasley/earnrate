@@ -35,8 +35,7 @@ struct BigPurchaseView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
-        .navigationTitle(screen?.title ?? "")
-        .navigationBarTitleDisplayMode(.inline)
+        .featureTitle(screen?.title ?? "")
         .task(id: Key(pick: pick, revision: model.revision, attempt: attempt)) {
             if let ready = model.cachedBigPurchase(pick) {
                 screen = ready

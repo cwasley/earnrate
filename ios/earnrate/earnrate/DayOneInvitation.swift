@@ -33,13 +33,16 @@ struct DayOneInvitationSheet: View {
                             .fixedSize(horizontal: false, vertical: true)
                             .accessibilityElement(children: .ignore)
                             .accessibilityLabel(item.spoken)
-                            Button {
-                                open(item.card.id)
-                            } label: {
-                                Text(invitation.setUp).frame(maxWidth: .infinity)
+                            HStack(spacing: 8) {
+                                FeatureBadge(feature: .dayOne)
+                                Button {
+                                    open(item.card.id)
+                                } label: {
+                                    Text(invitation.setUp).frame(maxWidth: .infinity)
+                                }
+                                .buttonStyle(AccentButtonStyle())
+                                .accessibilityHint(item.card.shortName)
                             }
-                            .buttonStyle(AccentButtonStyle())
-                            .accessibilityHint(item.card.shortName)
                         }
                     }
                 }

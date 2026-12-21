@@ -97,7 +97,7 @@ test('shopping stacks at larger sizes and keeps separate button styles in the li
   )
   expect(controls).toMatch(/size >= \.xLarge\s*\? AnyLayout\(VStackLayout/)
   expect(controls).toMatch(
-    /ShoppingCopy\.start[\s\S]*\.buttonStyle\(AccentButtonStyle\(\)\)\s*Menu \{[\s\S]*\.buttonStyle\(PlateButtonStyle\(\)\)/,
+    /ShoppingCopy\.start[\s\S]*\.buttonStyle\(AccentButtonStyle\(\)\)\s*}\s*Menu \{[\s\S]*\.buttonStyle\(PlateButtonStyle\(\)\)/,
   )
 })
 

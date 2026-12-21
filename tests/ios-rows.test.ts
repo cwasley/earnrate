@@ -17,33 +17,91 @@ async function sources(): Promise<[string, string[]][]> {
 
 const ICON = /systemImage:|titleAndIcon|symbol: "|\} icon: \{/
 
-test('a small row with the row arrow has no icon at its left', async () => {
-  const found: string[] = []
-  for (const [file, lines] of await sources())
-    lines.forEach((line, i) => {
-      if (!line.includes('RowChevron()') || file === 'Components.swift') return
-      const before = lines.slice(Math.max(0, i - 7), i)
-      // Next card's "Compare two cards" is one of that screen's main choices.
-      if (before.some((l) => l.includes('next.compare.title'))) return
-      if (before.some((l) => ICON.test(l)))
-        found.push(`${file}:${String(i + 1)}`)
-    })
-  expect(found).toEqual([])
+test('named features share the approved badge and symbols', async () => {
+  const components = await readFile(
+    path.join(SWIFT, 'Components.swift'),
+    'utf8',
+  )
+  const symbols = {
+    tripPlanner: 'airplane',
+    easyMode: 'rectangle.on.rectangle',
+    whoPays: 'person.2',
+    dayOne: 'sun.horizon',
+    nextCard: 'sparkles',
+    bestSetups: 'square.grid.2x2',
+    cardForHere: 'location',
+    startShopping: 'bag',
+    storeAlerts: 'bell.badge',
+    bills: 'calendar',
+    phoneProtection: 'iphone',
+    rentalCarCoverage: 'car',
+    cruise: 'ferry',
+    bigPurchase: 'cart.badge.plus',
+    compare: 'arrow.left.arrow.right',
+    mySpending: 'chart.bar',
+    whatChanged: 'clock',
+  }
+  for (const [feature, symbol] of Object.entries(symbols))
+    expect(components).toContain(`case ${feature} = "${symbol}"`)
+
+  const badge = components.slice(
+    components.indexOf('struct FeatureBadge: View'),
+    components.indexOf('struct BrandDots: View'),
+  )
+  expect(badge).toContain('.font(.system(size: 16, weight: .semibold))')
+  expect(badge).toContain('.frame(width: 28, height: 28)')
+  expect(badge).toContain('Color.accentColor.opacity(0.12)')
+  expect(badge).toContain('.accessibilityHidden(true)')
+
+  const entries = {
+    EarnrateApp: ['FeatureIdentity.nextCard.rawValue'],
+    WalletTab: [
+      '.whoPays',
+      '.tripPlanner',
+      '.phoneProtection',
+      '.rentalCarCoverage',
+      '.bills',
+      'FeatureBadge(feature: .whatChanged)',
+      'FeatureBadge(feature: .storeAlerts)',
+    ],
+    EasySheetView: ['FeatureBadge(feature: .easyMode)'],
+    NextCardTab: [
+      'feature: .bigPurchase',
+      'feature: .bestSetups',
+      'feature: .compare',
+      '.tripPlanner',
+      '.phoneProtection',
+      '.rentalCarCoverage',
+    ],
+    StoreTab: ['FeatureBadge(feature: .cardForHere)'],
+    WalletSettingsSheet: ['FeatureBadge(feature: .mySpending)'],
+    NudgeViews: [
+      'FeatureBadge(feature: .storeAlerts)',
+      'FeatureBadge(feature: .startShopping)',
+    ],
+    CardPageView: [
+      'FeatureBadge(feature: .dayOne)',
+      'FeatureBadge(feature: .compare)',
+    ],
+    DayOneInvitation: ['FeatureBadge(feature: .dayOne)'],
+    TripDates: ['FeatureBadge(feature: .cruise)'],
+    TripViews: ['.phoneProtection', '.rentalCarCoverage'],
+    AnswerScreen: ['FeatureBadge(feature: .bills)'],
+  }
+  for (const [file, badges] of Object.entries(entries)) {
+    const source = await readFile(path.join(SWIFT, `${file}.swift`), 'utf8')
+    for (const badge of badges) expect(source, file).toContain(badge)
+  }
 })
 
-test("only a screen's main choices keep an icon beside the row arrow", async () => {
+test('ordinary rows keep their arrow and no leading symbol', async () => {
   const found: string[] = []
   for (const [file, lines] of await sources())
     lines.forEach((line, i) => {
       if (!/RowLink(To)?\(/.test(line) || line.includes('struct ')) return
       if (lines.slice(i, i + 6).some((l) => ICON.test(l))) found.push(file)
     })
-  // Next card's Best setups and Big purchase, and At a store's search.
-  expect(found.sort()).toEqual([
-    'NextCardTab.swift',
-    'NextCardTab.swift',
-    'StoreTab.swift',
-  ])
+  expect(found).toEqual([])
 })
 
 test('the fold-out rows in answers and card pages have no icon at their left', async () => {

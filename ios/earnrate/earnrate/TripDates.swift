@@ -259,18 +259,15 @@ struct TripDatesSheet: View {
             Form {
                 Section {
                     Toggle(isOn: Binding(get: { cruise }, set: { setCruise($0) }).animation(.snappy)) {
-                        Label {
+                        HStack(spacing: 10) {
+                            FeatureBadge(feature: .cruise)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(sheet.cruise.label)
                                 Text(sheet.cruise.line)
                                     .font(.footnote)
                                     .foregroundStyle(Color.inkSecondary)
                             }
-                        } icon: {
-                            if !size.isAccessibilitySize {
-                                Image(systemName: "ferry")
-                                    .foregroundStyle(.tint)
-                            }
+                            .fixedSize(horizontal: false, vertical: true)
                         }
                     }
                     if cruise {

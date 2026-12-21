@@ -71,3 +71,46 @@ test('a popover shows its scroll bar on opening, so a cut sentence reads as more
   )
   expect(popover).toContain('.scrollIndicatorsFlash(onAppear: true)')
 })
+
+test('the approved destinations use a marked inline title', async () => {
+  const destinations = {
+    SituationViews: 2,
+    EasyModeView: 1,
+    WhoPaysView: 1,
+    DayOneView: 1,
+    BestSetupsView: 1,
+    Here: 1,
+    BillsView: 1,
+    BigPurchaseView: 1,
+    MySpendingView: 1,
+    WhatChangedView: 1,
+  }
+  for (const [file, count] of Object.entries(destinations)) {
+    const source = await swift('earnrate', `${file}.swift`)
+    expect(source.match(/\.featureTitle\(/g), file).toHaveLength(count)
+  }
+  const compare = await swift('earnrate', 'CompareView.swift')
+  expect(compare).toContain(
+    'BarTitle(titles: titles, barWidth: barWidth, marked: true)',
+  )
+  const who = await swift('earnrate', 'WhoPaysView.swift')
+  expect(who).toContain('Button(text?.done ?? "") { dismiss() }')
+})
+
+test('six decorative dots sit above the title without taking toolbar space', async () => {
+  const components = await swift('earnrate', 'Components.swift')
+  const marks = components.slice(components.indexOf('struct BrandDots: View'))
+  expect(marks).toContain('ForEach(0..<6')
+  expect(marks).toContain('.accessibilityHidden(true)')
+  expect(marks).toMatch(/\.overlay\(alignment: \.top\)\s*\{\s*BrandDots\(/)
+  expect(marks).toContain('.navigationTitle(title)')
+  expect(marks).toContain('.navigationBarTitleDisplayMode(.inline)')
+  expect(marks).toMatch(/if .*fits.*\{\s*ToolbarItem\(placement: \.principal\)/)
+
+  const app = await swift('earnrate', 'EarnrateApp.swift')
+  expect(app).toContain('EarnrateWordmark(title: welcome.title)')
+  expect(app).not.toContain('Text(welcome.title)')
+  expect(await swift('earnrate', 'AboutView.swift')).toContain(
+    'EarnrateWordmark()',
+  )
+})

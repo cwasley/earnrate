@@ -23,8 +23,7 @@ struct WhatChangedView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
-        .navigationTitle(screen?.title ?? "")
-        .navigationBarTitleDisplayMode(.inline)
+        .featureTitle(screen?.title ?? "")
         .task(id: "\(model.revision)|\(model.dataVersion)|\(attempt)") {
             do {
                 screen = try await model.whatChanged()

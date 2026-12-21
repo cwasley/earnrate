@@ -84,7 +84,7 @@ struct RootView: View {
             Tab("My wallet", systemImage: "wallet.pass", value: AppTab.wallet) {
                 WalletTab()
             }
-            Tab("Next card", systemImage: "sparkles", value: AppTab.next) {
+            Tab("Next card", systemImage: FeatureIdentity.nextCard.rawValue, value: AppTab.next) {
                 NextCardTab()
             }
             Tab(CardsTab.title, systemImage: "rectangle.stack", value: AppTab.cards) {
@@ -285,9 +285,7 @@ struct WelcomeView: View {
                         .padding(.top, 40)
                         .padding(.bottom, 20)
                         .accessibilityHidden(true)
-                    Text(welcome.title)
-                        .font(.largeTitle.bold())
-                        .accessibilityAddTraits(.isHeader)
+                    EarnrateWordmark(title: welcome.title)
                     Text(welcome.lead)
                         .font(.title3)
                         .multilineTextAlignment(.center)

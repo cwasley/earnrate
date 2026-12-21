@@ -257,20 +257,14 @@ struct AbroadBanner: View {
             VStack(alignment: .bannerText, spacing: 8) {
                 NavigationLink(value: Route.travel) {
                     HStack(spacing: 8) {
-                        Group {
-                            if let flag = mode.flag {
-                                Text(flag)
-                            } else {
-                                Image(systemName: "globe")
-                                    .foregroundStyle(.tint)
-                            }
-                        }
-                        .font(.title3)
-                        .accessibilityHidden(true)
+                        FeatureBadge(feature: .tripPlanner)
                         VStack(alignment: .leading, spacing: 1) {
-                            Text(line)
-                                .font(.subheadline.weight(.medium))
-                                .foregroundStyle(Color.primary)
+                            HStack(alignment: .firstTextBaseline, spacing: 4) {
+                                if let flag = mode.flag { Text(flag).accessibilityHidden(true) }
+                                Text(line)
+                            }
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(Color.primary)
                             if let until = mode.untilLine(text.until) {
                                 Text(until)
                                     .font(.caption)
