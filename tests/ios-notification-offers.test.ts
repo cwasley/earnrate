@@ -194,7 +194,7 @@ struct NotificationOfferChecks {
         func migrate(opened: Bool, allowed: Bool) {
             NotificationOffers.migrateCardChanges(defaults, opened: opened, allowed: allowed)
         }
-        migrate(opened: false, allowed: false)
+        migrate(opened: false, allowed: true)
         migrate(opened: true, allowed: true)
         assert(defaults.object(forKey: "cardChangesOn") == nil)
         defaults.removePersistentDomain(forName: "notification-offers-checks")
