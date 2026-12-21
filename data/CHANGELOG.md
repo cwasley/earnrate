@@ -2,6 +2,10 @@
 
 Every change to card rules, merchants, categories or currencies under `data/`. Bump `data/VERSION` (`YYYY.MM.DD`, plus `.N` for a second release on the same day) and add a section here in the same commit, with the same release's entries in `data/changes.yaml` (the structured record, each change tagged by cause). Each row cites the issuer page the new value came from.
 
+## 2026.12.21.2
+
+- Atmos Rewards Summit's foreign purchase evidence now quotes the U.S. territory exclusion, and its note says earnrate treats U.S. territories as domestic. [Bank of America disclosure, page 3](https://www.bankofamerica.com/salesservices/getDisclosurePDFInline?cId=4081112&isMobile=true&locale=en_US&poCd=S2#page=3)
+
 ## 2026.12.21.1
 
 One more cruise line card, bringing the catalog to 149 cards, from Bank of America's card page and terms, read 2026-12-21.

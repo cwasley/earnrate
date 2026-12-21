@@ -998,7 +998,8 @@ function reasoningFor(
     const online = namedStore
       ? onlineRetailAlternative(catalog, wallet, entry, purchase, merchant)
       : null
-    const compact = online !== null
+    const compact =
+      online !== null || (namedStore && purchase.channel === 'in_store')
     const alternative = purchase.channel === 'in_store' ? null : online
     lines.push(
       out !== null

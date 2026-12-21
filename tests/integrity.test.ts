@@ -79,6 +79,23 @@ function catalog(cardYaml = cashPlusYaml): Catalog {
 
 const wallet = (yaml: string) => WalletSchema.parse(parse(yaml))
 
+test('foreign-only rules have issuer evidence for excluding U.S. territories', async () => {
+  const { cards } = await loadCatalog()
+  for (const card of cards) {
+    const rules = card.rules.filter((rule) => rule.geography === 'foreign_only')
+    if (rules.length === 0) continue
+    const quotes = card.evidence
+      .filter(({ rule }) => rules.some(({ id }) => id === rule))
+      .map(({ quote }) => quote)
+    expect(
+      quotes,
+      `${card.id}: verify its foreign-only terms for U.S. territories. If the issuer counts them or the terms are unclear, flag it in a TODO before using foreign_only.`,
+    ).toContain(
+      'made in U.S. dollars if the transaction is made or processed outside of the United States and US Territories',
+    )
+  }
+})
+
 test('category notes that name an issuer are scoped to its ranked cards', async () => {
   const loaded = await loadCatalog()
   for (const { id, note, unranked } of loaded.categories) {

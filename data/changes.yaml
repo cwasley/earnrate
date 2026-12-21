@@ -3,6 +3,19 @@
 # changed a term after earnrate had recorded the old value correctly; see
 # src/schema/changes.ts for the fields.
 
+- version: '2026.12.21.2'
+  date: 2026-12-21
+  changes:
+    - cause: quote
+      card: bank-of-america-atmos-rewards-summit
+      field: evidence
+      summary: Bank of America's disclosure now backs the U.S. territory exclusion for the Atmos Rewards Summit foreign purchase bonus.
+      source: https://www.bankofamerica.com/salesservices/getDisclosurePDFInline?cId=4081112&isMobile=true&locale=en_US&poCd=S2
+    - cause: wording
+      card: bank-of-america-atmos-rewards-summit
+      field: rules.foreign-purchases.note
+      summary: The foreign purchase bonus note says earnrate treats U.S. territories as domestic.
+
 - version: '2026.12.21.1'
   date: 2026-12-21
   changes:

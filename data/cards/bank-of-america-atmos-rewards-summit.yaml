@@ -10,6 +10,7 @@ offer_checked: 2026-12-05
 source_urls:
   - https://www.bankofamerica.com/credit-cards/products/alaska-airlines-infinite-credit-card/
   - https://www.bankofamerica.com/credit-cards/terms-and-conditions/?campaignid=4081112&productoffercode=S2&locale=en_US
+  - https://www.bankofamerica.com/salesservices/getDisclosurePDFInline?cId=4081112&isMobile=true&locale=en_US&poCd=S2
 base_rate: 1
 annual_fee: 395
 foreign_transaction_fee: 0
@@ -30,7 +31,7 @@ rules:
     match: { any: true }
     rate: 3
     geography: foreign_only
-    note: Purchases outside the U.S. and its territories, or in a foreign currency, including one made online from home. earnrate treats a purchase as foreign when it's made outside the U.S.
+    note: Purchases outside the U.S. and its territories, or in a foreign currency, including one made online from home. earnrate treats the U.S. and its territories as domestic.
   - id: alaska-and-hawaiian-with-boa-account
     match: { merchants: [alaska-airlines, hawaiian-airlines] }
     rate: 3.3
@@ -85,8 +86,8 @@ evidence:
     url: https://www.bankofamerica.com/credit-cards/terms-and-conditions/?campaignid=4081112&productoffercode=S2&locale=en_US
     quote: 'Earn 3 points for every $1 spent on eligible foreign transaction Net Purchases'
   - rule: foreign-purchases
-    url: https://www.bankofamerica.com/credit-cards/terms-and-conditions/?campaignid=4081112&productoffercode=S2&locale=en_US
-    quote: 'made in U.S. dollars if the transaction is made or processed outside of the United States'
+    url: https://www.bankofamerica.com/salesservices/getDisclosurePDFInline?cId=4081112&isMobile=true&locale=en_US&poCd=S2
+    quote: 'made in U.S. dollars if the transaction is made or processed outside of the United States and US Territories'
   - rule: foreign-purchases-with-boa-account
     url: https://www.bankofamerica.com/credit-cards/products/alaska-airlines-infinite-credit-card/
     quote: '10% rewards bonus on all points earned from card purchases if you have an eligible Bank of America® account'
