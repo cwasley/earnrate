@@ -439,10 +439,18 @@ struct AnswerHero: View {
                             .font(.headline)
                             .foregroundStyle(Color.primary)
                             .fixedSize(horizontal: false, vertical: true)
-                        WholeWords(pick.detail)
+                        let parts = pick.detail.split(separator: ", ", maxSplits: 1)
+                        let hasAmount = parts.count == 2 && parts[1].hasPrefix("about $")
+                        WholeWords(hasAmount ? String(parts[0]) : pick.detail)
                             .font(.figure(.title))
                             .foregroundStyle(pick.detail.isCost ? Color.caution : Color.primary)
                             .fixedSize(horizontal: false, vertical: true)
+                        if hasAmount {
+                            WholeWords(String(parts[1]))
+                                .font(.figure(.subheadline, weight: .semibold))
+                                .foregroundStyle(pick.detail.isCost ? Color.caution : Color.inkSecondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)

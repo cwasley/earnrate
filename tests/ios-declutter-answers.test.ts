@@ -58,7 +58,6 @@ test('the answer has one card hero between its choices and optional controls', (
   const hero = swift('Deck').split('struct AnswerHero: View')[1]
   expect(hero).toContain('CardArtView(art: pick.art')
   expect(hero).toContain('WholeWords(pick.name')
-  expect(hero).toContain('WholeWords(pick.detail')
   expect(hero).toContain('pick.compact?.conditions')
   expect(hero).toContain('pick.compact?.bonusLead ?? pick.because')
   expect(hero).toContain('UsedButton(')
@@ -110,6 +109,15 @@ test('both hero backgrounds have continuous corners', () => {
       `RoundedRectangle(cornerRadius: ${radius}, style: .continuous)`,
     )
   }
+})
+
+test('the hero puts the dollar estimate below the rate in smaller type', () => {
+  const hero = swift('Deck').split('struct AnswerHero: View')[1]
+  expect(hero).toContain('pick.detail.split(separator: ", ", maxSplits: 1)')
+  expect(hero).toContain('parts[1].hasPrefix("about $")')
+  expect(hero).toMatch(
+    /WholeWords\(hasAmount \? String\(parts\[0\]\) : pick\.detail\)\s*\.font\(\.figure\(\.title\)\)[\s\S]*?if hasAmount \{\s*WholeWords\(String\(parts\[1\]\)\)\s*\.font\(\.figure\(\.subheadline/,
+  )
 })
 
 test('the personal answer folds its rule, assumptions, confidence and evidence by default', () => {
