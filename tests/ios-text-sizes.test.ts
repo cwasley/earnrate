@@ -116,7 +116,9 @@ test('six decorative dots sit above the title without taking toolbar space', asy
   expect(marks).toMatch(/if .*fits.*\{\s*ToolbarItem\(placement: \.principal\)/)
 
   const app = await swift('earnrate', 'EarnrateApp.swift')
-  expect(app).toContain('EarnrateWordmark(title: welcome.title)')
+  expect(app).toContain(
+    'EarnrateWordmark(title: welcome.title, font: .system(size: wordmarkSize))',
+  )
   expect(app).not.toContain('Text(welcome.title)')
   expect(await swift('earnrate', 'AboutView.swift')).toContain(
     'EarnrateWordmark()',
@@ -149,4 +151,17 @@ test('Compare and feature titles reserve the same toolbar space by default', asy
   expect(components).toContain(
     'reservedWidth: CGFloat = FeatureTitle.defaultReservedWidth',
   )
+})
+
+test('Welcome scales its 24-point bold wordmark independently of About', async () => {
+  const app = await swift('earnrate', 'EarnrateApp.swift')
+  expect(app).toContain(
+    '@ScaledMetric(relativeTo: .title2) private var wordmarkSize = 24.0',
+  )
+  const components = await swift('earnrate', 'Components.swift')
+  const wordmark = components
+    .split('struct EarnrateWordmark: View')[1]
+    ?.split('\n}')[0]
+  expect(wordmark).toContain('var font: Font = .title')
+  expect(wordmark).toContain('.font(font.bold())')
 })

@@ -273,6 +273,7 @@ struct EngineGate<Content: View>: View {
 struct WelcomeView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var size
+    @ScaledMetric(relativeTo: .title2) private var wordmarkSize = 24.0
     let welcome: Home.Welcome
 
     // At the accessibility sizes the buttons scroll with the words: pinned
@@ -285,7 +286,7 @@ struct WelcomeView: View {
                         .padding(.top, 40)
                         .padding(.bottom, 20)
                         .accessibilityHidden(true)
-                    EarnrateWordmark(title: welcome.title)
+                    EarnrateWordmark(title: welcome.title, font: .system(size: wordmarkSize))
                     Text(welcome.lead)
                         .font(.title3)
                         .multilineTextAlignment(.center)

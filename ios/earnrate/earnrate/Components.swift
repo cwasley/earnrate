@@ -990,6 +990,7 @@ struct BrandDots: View {
 
 struct EarnrateWordmark: View {
     var title = "earnrate"
+    var font: Font = .title
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
@@ -1006,7 +1007,7 @@ struct EarnrateWordmark: View {
 
     private var wordmark: some View {
         Text(title)
-            .font(.title.bold())
+            .font(font.bold())
             .accessibilityAddTraits(.isHeader)
     }
 }
