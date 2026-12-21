@@ -1,6 +1,7 @@
 import { beforeAll, expect, test } from 'vitest'
+import { readFileSync } from 'node:fs'
 import { loadCatalog } from '../src/data/load.ts'
-import { useCatalog } from '../ios/engine/entry.ts'
+import { answer, useCatalog } from '../ios/engine/entry.ts'
 
 beforeAll(async () => useCatalog(await loadCatalog()))
 
@@ -29,6 +30,70 @@ const request = {
   today,
   capturedDay: '2026-11-30',
 }
+
+test('bonus and payment-dependent picks keep the held card as the recording target', () => {
+  const bonusWallet = {
+    cards: [
+      {
+        id: 'chase-sapphire-preferred',
+        bonus: { opened: '2026-11-01', spent: 0 },
+      },
+      { id: 'amex-blue-cash-preferred' },
+    ],
+  }
+  const bonus = answer({ query: 'Whole Foods', today, wallet: bonusWallet })
+  expect(bonus.pick?.cardId).toBe('chase-sapphire-preferred')
+  expect(bonus.record?.cards).toContain(bonus.pick?.cardId)
+  const base = answer({ query: 'Target', today, wallet })
+  expect(base.pick?.cardId).toBe('chase-freedom-unlimited')
+  expect(base.purchase.hints).toContainEqual(
+    expect.objectContaining({ payment: 'apple-pay' }),
+  )
+  const tap = answer({ query: 'Target', today, wallet, payment: 'apple-pay' })
+  expect(tap.pick?.cardId).toBe('apple-card')
+  expect(tap.record?.cards).toEqual(base.record?.cards)
+})
+
+test('empty and unresolved answers offer no recording, and a no-pick answer has no hero target', () => {
+  expect(answer({ query: 'Whole Foods', today }).record).toBeNull()
+  expect(
+    answer({ query: 'Juniper Room', today, wallet, whole: true }).record,
+  ).toBeNull()
+  const noPick = answer({
+    query: 'Costco',
+    today,
+    wallet: { cards: [{ id: 'amex-gold' }] },
+  })
+  expect(noPick.pick).toBeNull()
+  expect(noPick.rows).toEqual([])
+  expect(noPick.verdict).toBeTruthy()
+})
+
+test('Both stays read-only and the hero and row buttons book their own displayed cards', () => {
+  const screen = readFileSync(
+    new URL('../ios/earnrate/earnrate/AnswerScreen.swift', import.meta.url),
+    'utf8',
+  )
+  const hero = readFileSync(
+    new URL('../ios/earnrate/earnrate/Deck.swift', import.meta.url),
+    'utf8',
+  )
+  expect(screen).toContain(
+    '!pairing && answer.record?.cards.contains(id) == true',
+  )
+  expect(screen).toMatch(
+    /if pairing \{\s*pairSections\s*\} else \{\s*personalSections/,
+  )
+  expect(screen).toMatch(
+    /usedLabel: canRecord\(pick.cardId\) \? answer.record\?\.label : nil/,
+  )
+  expect(screen).toContain(
+    'used(RecordTarget(cardId: row.card.id, name: row.card.shortName, art: row.card.art))',
+  )
+  expect(hero).toContain(
+    'used(RecordTarget(cardId: pick.cardId, name: pick.name, art: pick.art, beatsEveryday: pick.beatsEveryday))',
+  )
+})
 test('manual and tap receipts keep their payment context and local capture day', () => {
   expect(call('recordPurchase', { ...request, query: 'Target' })).toMatchObject(
     {

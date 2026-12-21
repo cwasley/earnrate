@@ -78,7 +78,7 @@ describe('a tap on the trip opens a fresh answer, never the card it showed', () 
     )
     // The explanation the hard rule asks for stays on the pick.
     expect(screen).toMatch(
-      /if !pairing, let explanation = answer\.pick\?\.compact\?\.explanation \{\s*AnswerExplanation\(/,
+      /if !pairing, let pick = answer\.pick \{\s*AnswerExplanation\(title: answer\.assumesTitle, pick: pick,/,
     )
     const session = await swift('earnrate/ShoppingSession.swift')
     const copy = declaration(session, 'enum ShoppingCopy')

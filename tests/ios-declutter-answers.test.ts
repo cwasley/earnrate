@@ -1,4 +1,5 @@
 import { beforeAll, expect, test } from 'vitest'
+import { readFileSync } from 'node:fs'
 import { answer, useCatalog } from '../ios/engine/entry.ts'
 import { loadCatalog } from '../src/data/load.ts'
 
@@ -15,6 +16,11 @@ const bonus = {
     { id: 'citi-double-cash' },
   ],
 }
+const swift = (file: string) =>
+  readFileSync(
+    new URL(`../ios/earnrate/earnrate/${file}.swift`, import.meta.url),
+    'utf8',
+  )
 
 beforeAll(async () => {
   useCatalog(await loadCatalog())
@@ -41,6 +47,47 @@ test('the compact bonus pick names the regular alternative', () => {
   expect(pick?.compact?.bonusLead).toContain(
     'Citi Double Cash at 2% vs. 1% here',
   )
+})
+
+test('the answer has one card hero between its choices and optional controls', () => {
+  const screen = swift('AnswerScreen')
+  expect(screen.match(/\bAnswerHero\(/g)).toHaveLength(1)
+  expect(screen).toMatch(
+    /KindsAsk\([\s\S]*?purchaseHints[\s\S]*?if !pairing, let pick = answer\.pick \{[\s\S]*?AnswerHero\(pick: pick[\s\S]*?else if !pairing, let verdict = answer\.verdict[\s\S]*?purchaseControls/,
+  )
+  const hero = swift('Deck').split('struct AnswerHero: View')[1]
+  expect(hero).toContain('CardArtView(art: pick.art')
+  expect(hero).toContain('WholeWords(pick.name')
+  expect(hero).toContain('WholeWords(pick.detail')
+  expect(hero).toContain('pick.compact?.conditions')
+  expect(hero).toContain('pick.compact?.bonusLead ?? pick.because')
+  expect(hero).toContain('UsedButton(')
+  expect(hero).not.toMatch(/CardFace|\bbehind\b/)
+})
+
+test('the personal answer folds its rule, assumptions, confidence and evidence by default', () => {
+  const disclosure = swift('AnswerScreen')
+    .split('struct AnswerExplanation: View')[1]
+    ?.split('\n}\n')[0]
+  expect(disclosure).toContain('@State private var open = false')
+  expect(disclosure).toContain('DisclosureGroup(isExpanded: $open)')
+  for (const field of ['rule', 'bonus', 'confidence', 'evidence']) {
+    expect(disclosure).toContain(`explanation?.${field}`)
+  }
+  expect(disclosure).toContain('assumptions')
+})
+
+test('Other cards and membership rows keep card art at all text sizes', () => {
+  const screen = swift('AnswerScreen')
+  expect(screen).toMatch(/ForEach\(answer\.rows\) \{ row in\s*RankRow\(/)
+  for (const name of ['RankRow', 'MemberRowView']) {
+    const row = (screen.split(`struct ${name}: View`)[1] ?? '').split(
+      '\n}\n',
+    )[0]
+    expect(row).toMatch(
+      /(?:layout|HStack[^\n]*) \{\s*CardArtView\(art: row\.card\.art/,
+    )
+  }
 })
 
 test.each([

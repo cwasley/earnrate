@@ -408,50 +408,75 @@ private struct DeckPress: ButtonStyle {
     }
 }
 
-// An answer's pick, front and big, with the next cards in the ranking
-// peeking out behind it with their rates.
 struct AnswerHero: View {
     let pick: Answer.Pick
-    let behind: [Answer.Row]
+    let usedLabel: String?
+    let used: (RecordTarget) -> Void
+    @Environment(\.dynamicTypeSize) private var size
 
-    @ScaledMetric(relativeTo: .subheadline) private var scaledBand: CGFloat = 36
-    @State private var width: CGFloat = 340
+    private var warnings: [String] {
+        guard pick.detail.isCost else { return pick.warnings }
+        return pick.warnings.map {
+            $0.replacingOccurrences(of: #", so it nets [^,]+%\.$"#, with: ".", options: .regularExpression)
+        }
+    }
 
     var body: some View {
-        let cardWidth = min(width - 24, 340)
-        let cardHeight = (cardWidth * 54 / 86).rounded()
-        let band = min(scaledBand, cardHeight * 0.22)
-        let count = behind.count
-        Color.clear
-            .frame(height: band * CGFloat(count) + cardHeight + 12)
-            .measuredWidth($width)
-            .overlay(alignment: .top) {
-                ZStack(alignment: .top) {
-                    ForEach(Array(behind.enumerated()), id: \.element.id) { index, row in
-                        let depth = index + 1
-                        NavigationLink(value: Route.card(row.card.id)) {
-                            CardFace(art: row.card.art, name: row.card.shortName, narrow: row.card.narrowName, trailing: row.tag ?? row.rate, width: cardWidth)
-                        }
-                        .buttonStyle(.plain)
-                        .scaleEffect(1 - CGFloat(depth) * 0.05, anchor: .top)
-                        .offset(y: CGFloat(count - depth) * band)
-                        .zIndex(Double(-depth))
-                        .accessibilityLabel(row.card.shortName)
-                        .accessibilityValue(row.tag ?? row.rate)
-                        .accessibilitySortPriority(Double(-depth))
+        VStack(alignment: .leading, spacing: 10) {
+            NavigationLink(value: Route.card(pick.cardId)) {
+                let layout = size.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+                    : AnyLayout(HStackLayout(alignment: .center, spacing: 12))
+                layout {
+                    CardArtView(art: pick.art, width: size.isAccessibilitySize ? 56 : 114, shine: true, scales: false)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(pick.compact?.bonusLead == nil ? pick.label : "For the welcome bonus")
+                            .font(.caption2.weight(.bold))
+                            .textCase(.uppercase)
+                            .tracking(0.8)
+                            .foregroundStyle(.tint)
+                        WholeWords(pick.name, narrow: pick.narrowName)
+                            .font(.headline)
+                            .foregroundStyle(Color.primary)
+                            .fixedSize(horizontal: false, vertical: true)
+                        WholeWords(pick.detail)
+                            .font(.figure(.title))
+                            .foregroundStyle(pick.detail.isCost ? Color.caution : Color.primary)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
-                    NavigationLink(value: Route.card(pick.cardId)) {
-                        CardFace(art: pick.art, name: pick.name, narrow: pick.narrowName, width: cardWidth, shine: true, sparkle: true, lifted: true)
-                            .modifier(CardTilt())
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+                .accessibilityElement(children: .combine)
+            }
+            .buttonStyle(.plain)
+            .navigationLinkIndicatorVisibility(.hidden)
+
+            let conditions = [pick.site, pick.ends, pick.compact?.bonusLead ?? pick.because].compactMap { $0 }
+                + (pick.compact?.conditions ?? [])
+            if !conditions.isEmpty || !warnings.isEmpty {
+                VStack(alignment: .leading, spacing: 4) {
+                    ForEach(conditions, id: \.self) { Text($0) }
+                    ForEach(warnings, id: \.self) { warning in
+                        Label(warning, systemImage: "exclamationmark.triangle.fill")
+                            .foregroundStyle(Color.caution)
                     }
-                    .buttonStyle(.plain)
-                    .offset(y: CGFloat(count) * band)
-                    .zIndex(1)
-                    .id(pick.cardId)
-                    .accessibilityLabel(pick.name)
-                    .accessibilityValue(pick.detail)
-                    .accessibilitySortPriority(1)
+                }
+                .font(.subheadline)
+                .foregroundStyle(Color.primary)
+                .padding(10)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Color.accentColor.opacity(0.1), in: RoundedRectangle(cornerRadius: 12))
+            }
+            if let usedLabel {
+                UsedButton(label: usedLabel, name: pick.name) {
+                    used(RecordTarget(cardId: pick.cardId, name: pick.name, art: pick.art, beatsEveryday: pick.beatsEveryday))
                 }
             }
+        }
+        .multilineTextAlignment(.leading)
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.surface, in: RoundedRectangle(cornerRadius: 22))
     }
 }
