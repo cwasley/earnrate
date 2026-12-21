@@ -425,7 +425,7 @@ nonisolated struct NudgeWatchRows: Decodable {
         guard access == .always else {
             if access == .reduced {
                 setupIssue = .precise
-            } else if locationAnswered {
+            } else if locationAnswered || access == .whileUsing {
                 setupIssue = .always
             } else {
                 setupIssue = .permissions

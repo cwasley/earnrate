@@ -318,3 +318,13 @@ test('Settings recovery resumes location setup and skips an attempted Always upg
     /alwaysAsked = true\s*manager.requestAlwaysAuthorization\(\)/,
   )
 })
+
+test('While Using needs Always even after an unconfirmed prompt', async () => {
+  const source = await readFile(
+    path.join(ROOT, 'ios/earnrate/earnrate/StoreNudges.swift'),
+    'utf8',
+  )
+  expect(body(source, 'func turnOn(')).toMatch(
+    /else if locationAnswered \|\| access == \.whileUsing \{\s*setupIssue = \.always\s*\} else \{\s*setupIssue = \.permissions/,
+  )
+})
