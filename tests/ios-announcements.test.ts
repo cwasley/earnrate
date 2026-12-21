@@ -249,6 +249,16 @@ describe('planning announcements', () => {
     )
   })
 
+  test('checks card changes before cancellation can skip a committed release', async () => {
+    const finish = body(
+      await swift('AppModel.swift'),
+      'private func finishDataRefresh(',
+    )
+    expect(finish).toMatch(
+      /async \{\s*await CardChanges\.check\(engine, after: before, version: version\)\s*guard !Task\.isCancelled/,
+    )
+  })
+
   test('reads its records inside the notice line, so each plan starts from the last', async () => {
     const plan = body(await swift('Announcements.swift'), 'static func plan(')
     const logged = plan.indexOf('await Notices.logged(')

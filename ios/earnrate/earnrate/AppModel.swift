@@ -1076,10 +1076,9 @@ struct BillRequest: Equatable {
     }
 
     private func finishDataRefresh(_ engine: Engine, after before: String, version: String) async {
+        await CardChanges.check(engine, after: before, version: version)
         guard !Task.isCancelled else { return }
         await OfferWatch.check(engine)
-        guard !Task.isCancelled else { return }
-        await CardChanges.check(engine, after: before, version: version)
         guard !Task.isCancelled else { return }
         await Announcements.plan(engine: engine)
     }
