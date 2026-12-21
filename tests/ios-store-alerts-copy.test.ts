@@ -61,9 +61,10 @@ test('iPhone and Watch copy use Store alerts', async () => {
     .map((file) => path.relative(ios, path.join(file.parentPath, file.name)))
     .filter(
       (file) =>
-        file.endsWith('.swift') ||
-        file.endsWith('/project.xcproj') ||
-        (file.startsWith('engine/') && file.endsWith('.ts')),
+        !file.split(path.sep).includes('DerivedData') &&
+        (file.endsWith('.swift') ||
+          file.endsWith('/project.xcproj') ||
+          (file.startsWith('engine/') && file.endsWith('.ts'))),
     )
 
   const offending = await Promise.all(

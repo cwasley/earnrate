@@ -1,6 +1,6 @@
 import SwiftUI
 
-// Cards: every card earnrate knows by issuer, as the site's /cards/ lists
+// All cards: every card earnrate knows by issuer, as the site's /cards/ lists
 // them, narrowed the way its box narrows them; and each card's bonus rule.
 struct CardsTab: View {
     static let title = "All cards"
