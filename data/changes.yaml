@@ -7,6 +7,9 @@
   date: 2026-12-21
   changes:
     - cause: addition
+      merchants: [royal-caribbean, celebrity-cruises, silversea]
+      summary: "Charges under a ship's name now match its cruise line."
+    - cause: addition
       card: bank-of-america-royal-one-plus
       summary: "Bank of America's Royal ONE Plus Visa Signature is new, from its card page and terms: 4x on Royal Caribbean, Celebrity Cruises and Silversea, 2x on airlines, hotels, dining, groceries, gas and EV charging, and a $99 annual fee. Answers at those lines can now name it, and the weekly source check reads its pages."
     - cause: addition
