@@ -138,18 +138,7 @@ const JOE = [
   'Joe',
 ]
 
-// Lock Screen chosen with store alerts on, for this launch only (the
-// argument domain): the trip's controls in Settings and Card for here.
-const LOCK_SCREEN = [
-  '-storeNudgesOn',
-  'NO',
-  '-storeNudgesDelivery',
-  'lock',
-  '-storeNudgesLockOn',
-  'YES',
-]
-
-// Watch booking on, for Watch purchases' review on the phone.
+const STORE_ALERTS = ['-storeNudgesOn', 'YES']
 const WATCH_BOOKING = ['-EarnrateWatchBooking', 'YES']
 
 // Every screen `-EarnrateOpen` reaches (AppModel.openForScreenshot), with
@@ -185,17 +174,23 @@ export const SCREENS: Screen[] = [
     args: WATCH_BOOKING,
   },
   {
-    name: 'settings-lock',
-    open: 'settings:lock',
+    name: 'settings-store-alerts-off',
+    open: 'settings:store-alerts-off',
     wait: 6,
-    args: LOCK_SCREEN,
   },
   {
-    name: 'settings-lock-trip',
-    open: 'settings:lock-trip',
+    name: 'settings-store-alerts-on',
+    open: 'settings:store-alerts-on',
     wait: 6,
-    args: LOCK_SCREEN,
+    args: STORE_ALERTS,
   },
+  {
+    name: 'settings-store-alerts-active',
+    open: 'settings:store-alerts-active',
+    wait: 6,
+    args: STORE_ALERTS,
+  },
+  { name: 'store-alerts-intro', open: 'wallet:nudge-intro', wait: 6 },
   { name: 'my-spending', open: 'my-spending', wait: 10 },
   { name: 'my-spending-logged', open: 'my-spending:logged', wait: 10 },
   { name: 'who-pays-plans', open: 'who-pays:plans', wait: 6 },
@@ -486,8 +481,8 @@ export const SCREENS: Screen[] = [
   { name: 'bills', open: 'bills' },
   { name: 'cards', open: 'cards' },
   { name: 'store', open: 'store' },
-  { name: 'here', open: 'here' },
-  { name: 'here-lock-trip', open: 'here:lock-trip', args: LOCK_SCREEN },
+  { name: 'here', open: 'here', wait: 12 },
+  { name: 'here-shopping', open: 'here:store-alerts-active' },
   { name: 'widgets-lock', open: 'widgets:lock' },
   { name: 'widgets-home', open: 'widgets:home' },
   { name: 'widgets-easy', open: 'widgets:easy', wait: 10 },
@@ -496,6 +491,16 @@ export const SCREENS: Screen[] = [
   { name: 'widgets-shopping', open: 'widgets:shopping' },
   { name: 'widgets-shopping-more', open: 'widgets:shopping-more' },
   { name: 'widgets-shopping-island', open: 'widgets:shopping-island' },
+  {
+    name: 'shopping-two-stores-lock',
+    open: 'widgets:shopping-two-stores',
+    args: ['-EarnrateShoppingDemo', 'two-stores'],
+  },
+  {
+    name: 'shopping-two-stores-island',
+    open: 'widgets:shopping-island-two-stores',
+    args: ['-EarnrateShoppingDemo', 'two-stores'],
+  },
   { name: 'badges', open: 'debug:badges' },
   { name: 'score', open: 'debug:score' },
   { name: 'score-credits', open: 'debug:score-credits' },

@@ -89,6 +89,16 @@ describe('the welcome bonus screens', () => {
     expect(editor).toContain('savedBonus: start.savedBonus')
   })
 
+  test('the empty reward field shows a zero prompt and keeps its row tap target', () => {
+    const editor = swift('DayOneOfferView.swift')
+    expect(editor).toContain(
+      'text: $rewardText, prompt: Text("0").foregroundStyle(Color.inkSecondary.opacity(0.75))',
+    )
+    expect(editor).toContain('start.draft.reward.map { Self.plain($0) } ?? ""')
+    expect(editor).toContain('.frame(minWidth: 44, minHeight: 44')
+    expect(editor).toContain('.onTapGesture { rewardFocused = true }')
+  })
+
   test("spending the editor can't read is refused, not saved as its last figure", () => {
     const editor = swift('DayOneOfferView.swift')
     expect(editor).toContain('unreadable: $spendUnreadable')
@@ -179,6 +189,17 @@ describe('the invitation after adding cards', () => {
     })
     expect(invite?.title).toBe('2 to set up')
     expect(invite?.cards).toHaveLength(2)
+  })
+
+  test('one of three added cards needs setup', () => {
+    const ids = ['amex-gold', 'apple-card', 'citi-custom-cash']
+    const invite = dayOneInvitation({
+      wallet: { cards: ids.map((id) => ({ id, added: today })) },
+      ids,
+      today,
+    })
+    expect(invite?.title).toBe('1 to set up')
+    expect(invite?.cards.map((c) => c.card.id)).toEqual(['amex-gold'])
   })
 
   test('nothing to set up, nothing held or nothing added offers nothing', () => {

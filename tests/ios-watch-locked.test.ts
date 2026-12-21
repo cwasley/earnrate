@@ -256,7 +256,7 @@ test('the app prepares while the wallet can be read and sends it only while lock
     /sender\.send\(tables, catalog: catalog, generation: generation, recording: WatchBooking\.enabled\)\s*await prepareWatch\(saved, link: generation, catalog: catalog\)\s*\}$/,
   )
   const prepare = body(app, 'private func prepareWatch(')
-  expect(prepare).toContain('guard WatchArrival.offered, nudges.on')
+  expect(prepare).toContain('guard WatchArrival.offered, nudges.monitoring')
   expect(prepare).toContain('!writesWaiting')
   expect(prepare).toContain('raw("watchPrepared", fields, wallet: true')
   expect(prepare).toContain('table.generation == started')

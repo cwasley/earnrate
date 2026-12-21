@@ -32,7 +32,7 @@ const withCatalog = <T>(next: Catalog, run: () => T): T => {
 }
 
 test('golden: Amex Gold and Citi Double Cash at four stops', () => {
-  expect(at('Dunkin', GOLD)).toEqual({ pick: null, withheld: 'condition' })
+  expect(at('Dunkin', GOLD)).toEqual({ pick: null, withheld: 'too-long' })
   expect(shown('Whole Foods Market', GOLD)).toEqual([
     'Amex Gold',
     '4x Amex Membership Rewards',
@@ -43,6 +43,36 @@ test('golden: Amex Gold and Citi Double Cash at four stops', () => {
     '2% cash back',
     null,
   ])
+  expect(shown('In-N-Out', GOLD)).toEqual([
+    'Amex Gold',
+    '4x Amex Membership Rewards',
+    'Up to $50,000 of spending a calendar year.',
+  ])
+})
+
+test('JetBlue dining stays off the Lock Screen when its payment warning is edited', () => {
+  const wallet = { cards: [{ id: 'barclays-jetblue-plus' }] }
+  const query = 'In-N-Out'
+  expect(at(query, wallet)).toEqual({ pick: null, withheld: 'condition' })
+
+  const updated = structuredClone(catalog)
+  const dining = updated.cards
+    .find((card) => card.id === 'barclays-jetblue-plus')
+    ?.rules.find((rule) => rule.id === 'restaurants')
+  if (!dining?.note) throw new Error('Missing JetBlue dining note')
+  dining.note = 'The bonus may not apply when you tap to pay.'
+  expect(withCatalog(updated, () => at(query, wallet))).toEqual({
+    pick: null,
+    withheld: 'condition',
+  })
+
+  dining.note = 'Restaurants and fast food, by category code.'
+  expect(
+    withCatalog(updated, () => at(query, wallet)).pick?.keys,
+  ).toMatchObject({
+    cardId: 'barclays-jetblue-plus',
+    ruleId: 'restaurants',
+  })
 })
 
 test("a credit's pick carries its terms, or is withheld when they won't fit", () => {
@@ -311,7 +341,7 @@ test('a rate that needs a membership the card must be tied to is withheld', () =
   expect(at('Walmart', onePay)).toEqual({ pick: null, withheld: 'condition' })
 })
 
-test("a store's own terms keep the pick off the Lock Screen", () => {
+test('a special financing note keeps the pick off the Lock Screen', () => {
   expect(
     at("Lowe's", {
       cards: [

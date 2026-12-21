@@ -768,6 +768,40 @@ test('a rule note off plain_rule_notes is not plain', async () => {
   expect(plainRuleNote(catalog, off.card, off.rule)).toBe(false)
 })
 
+test('payment rule notes link to a unique current note with a matching quote', async () => {
+  const catalog = await loadCatalog()
+  const notes = catalog.perks?.payment_rule_notes
+  const [first, second, third] = notes ?? []
+  if (!notes || !first || !second || !third)
+    throw new Error('Missing payment_rule_notes')
+  const noNote = catalog.cards
+    .flatMap((card) => card.rules.map((rule) => ({ card: card.id, rule })))
+    .find(({ rule }) => !rule.note)
+  if (!noNote) throw new Error('No rule without a note')
+
+  notes.push(
+    { ...first },
+    { ...first, card: 'no-such-card' },
+    { ...first, rule: 'no-such-rule' },
+    { ...first, card: noNote.card, rule: noNote.rule.id },
+  )
+  second.note_hash = '0000000000000000'
+  third.quote = 'Some other text'
+
+  expect(catalogProblems(catalog)).toEqual(
+    expect.arrayContaining([
+      `perks payment_rule_notes ${first.card} ${first.rule}: listed twice`,
+      `perks payment_rule_notes no-such-card ${first.rule}: unknown card 'no-such-card'`,
+      `perks payment_rule_notes ${first.card} no-such-rule: ${first.card} has no rule 'no-such-rule'`,
+      `perks payment_rule_notes ${noNote.card} ${noNote.rule.id}: the rule has no note`,
+      expect.stringContaining(
+        `perks payment_rule_notes ${second.card} ${second.rule}: the note changed`,
+      ),
+      `perks payment_rule_notes ${third.card} ${third.rule}: the quote is not in the rule note`,
+    ]),
+  )
+})
+
 test('a membership paid for after its trial is marked for every credit whose quotes say so, and only those', async () => {
   const real = await loadCatalog()
   const marked = (real.perks?.activate ?? [])

@@ -282,6 +282,7 @@ struct DollarField: View {
     // Set while the typed text isn't a figure, which saves nothing, so a form
     // can refuse it instead of submitting the last figure that was.
     var unreadable: Binding<Bool>? = nil
+    var stackAtAccessibilitySize = false
     let onSave: (Double?) -> Void
 
     @State private var text = ""
@@ -289,15 +290,20 @@ struct DollarField: View {
     @FocusState private var focused: Bool
     @Environment(\.revealField) private var reveal
     @Environment(\.refusedChanges) private var refused
+    @Environment(\.dynamicTypeSize) private var size
 
     private var fieldId: String { "dollars-\(label)" }
 
     var body: some View {
         // Not LabeledContent: in a Form it holds its label to one line.
-        HStack {
+        let stacked = stackAtAccessibilitySize && size.isAccessibilitySize
+        let layout = stacked
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
+            : AnyLayout(HStackLayout())
+        layout {
             Text(label)
                 .accessibilityHidden(true)
-            Spacer(minLength: 8)
+            if !stacked { Spacer(minLength: 8) }
             // "$" beside the figure, typed or not; a tap anywhere here
             // types in it.
             HStack(spacing: 1) {
@@ -316,6 +322,7 @@ struct DollarField: View {
                     .accessibilityLabel(label)
             }
             .frame(minWidth: 120, alignment: .trailing)
+            .frame(maxWidth: stacked ? .infinity : nil, alignment: .trailing)
             .contentShape(Rectangle())
             .onTapGesture { focused = true }
         }

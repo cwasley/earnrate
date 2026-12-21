@@ -2,10 +2,8 @@ import ActivityKit
 import Foundation
 
 // The system shows all of this on the Lock Screen and on linked displays:
-// the attributes hold only when the trip began, and a stop only the store
-// and card by their public names, the card's drawing and one rule or
-// limit, plus a random link the app made for that stop alone. Never an id,
-// a place, an amount spent or anything else from the wallet.
+// Keep location, spending and wallet IDs out of ActivityKit. The stop's
+// random link is only usable in the app while that stop is showing.
 nonisolated struct ShoppingAttributes: ActivityAttributes {
   let started: Date
 
@@ -21,6 +19,8 @@ nonisolated struct ShoppingAttributes: ActivityAttributes {
     let line: String
     let limit: String?
 
+    var withoutLimit: Self { Self(store: store, name: name, art: art, line: line, limit: nil) }
+
     // What VoiceOver reads, in the order it's drawn.
     var spoken: String {
       [store, name, line, limit].compactMap { $0 }.map(ShoppingAttributes.sentence).joined(separator: " ")
@@ -31,11 +31,11 @@ nonisolated struct ShoppingAttributes: ActivityAttributes {
     case waiting
     // `link` opens this stop's store while it's the one showing
     // (`ShoppingSession.reopen`); it means nothing to anyone else.
-    case arrived(Pick, link: String)
+    case arrived(Pick, link: String, second: Pick? = nil, more: Int? = nil)
     case ended
 
     var pick: Pick? {
-      if case .arrived(let pick, _) = self { return pick }
+      if case .arrived(let pick, _, _, _) = self { return pick }
       return nil
     }
   }

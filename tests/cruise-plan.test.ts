@@ -282,6 +282,8 @@ test('nights on land where it sails from: the stay, and the morning before says 
   const after = cruiseReminder(rome({ before: 0, after: 2 }))
   expect(after?.title).toBe('MSC Cruises tomorrow')
   expect(after?.body).toContain('in Italy and in port.')
+  expect(rome({ before: -1, after: 1.5 }).stay).toBeNull()
+  expect(rome({ before: 0.5, after: -2 }).stay).toBeNull()
   expect(rome({ before: 0, after: 0 }).stay).toBeNull()
   expect(rome({ before: 3, after: 0 }, 'US').stay).toBeNull()
 })

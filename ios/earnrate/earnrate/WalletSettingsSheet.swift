@@ -8,6 +8,7 @@ struct WalletSettingsSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.dynamicTypeSize) private var size
     @State private var settings: WalletSettings?
     @State private var failure: String?
     @State private var attempt = 0
@@ -164,23 +165,20 @@ struct WalletSettingsSheet: View {
                 .surfaceRows()
             }
             #if DEBUG
-            // `-EarnrateOpen settings:icloud` opens at full height, scrolled
-            // to the iCloud switch; `settings:lock` and `settings:lock-trip`
-            // to Store alerts (TripPanel.screenshot).
             .task {
-                guard let detail = model.screenshotDetail, detail == "icloud" || detail.hasPrefix("lock") else { return }
+                guard let detail = model.screenshotDetail, detail == "icloud" || detail.hasPrefix("store-alerts") else { return }
                 detent = .large
-                while settings == nil {
+                while settings == nil || (detail != "icloud" && model.home?.nudges == nil) {
                     try? await Task.sleep(for: .milliseconds(300))
                     if Task.isCancelled { return }
                 }
                 try? await Task.sleep(for: .seconds(1))
-                withAnimation {
-                    if detail == "icloud" {
-                        proxy.scrollTo(Self.icloudAnchor, anchor: .center)
-                    } else {
-                        proxy.scrollTo(StoreNudgesSection.anchor, anchor: .top)
-                    }
+                if detail == "icloud" {
+                    proxy.scrollTo(Self.icloudAnchor, anchor: .center)
+                } else if size.isAccessibilitySize, ["store-alerts-on", "store-alerts-active", "store-alerts-precise"].contains(detail) {
+                    proxy.scrollTo(ShoppingSection.anchor, anchor: .top)
+                } else {
+                    proxy.scrollTo(StoreNudgesSection.anchor, anchor: .top)
                 }
             }
             #endif

@@ -142,11 +142,12 @@ test('the listing wallet shows the iPhone’s Freedom Flex picks for groceries a
       tag: null,
     })
   }
-  expect(
-    routes.some((r) =>
-      ['category:grocery.supermarket', 'category:dining'].includes(r.rowId),
-    ),
-  ).toBe(false)
+  expect(routes).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ rowId: 'category:grocery.supermarket' }),
+      expect.objectContaining({ rowId: 'category:dining' }),
+    ]),
+  )
 })
 
 test('Amex Gold dining shows 4x on Everyday and More picks with delivery terms in the detail', () => {
@@ -351,7 +352,10 @@ test("a store's own rule keeps its terms in detail, as at Lowe's", () => {
     open: null,
     reason: null,
   })
-  expect(w.routes.some((r) => r.rowId === 'here')).toBe(false)
+  expect(w.routes.find((r) => r.rowId === 'here')).toMatchObject({
+    cardId: 'mylowes-rewards-credit-card',
+    merchantId: 'lowes',
+  })
 })
 
 test('a welcome bonus that picks a card earning less opens on iPhone with why', () => {
@@ -511,6 +515,20 @@ test('the tag says Activate first only when the activation is the first hold', (
   expect(watchTag(rec, reason, { reason, first: long })).toBeNull()
   expect(watchTag(rec, reason, { reason, first: null })).toBeNull()
   expect(watchTag(rec, reason, null)).toBeNull()
+})
+
+test('Here carries the same network restriction as the everyday store row', () => {
+  const wallet = {
+    cards: [{ id: 'chase-sapphire-preferred' }, { id: 'citi-double-cash' }],
+  }
+  const w = watch({ wallet, today: TODAY, now: NOW, store: at('Costco') })
+  const everyday = w.compact.everyday.find((r) => r.id === 'merchant:costco')
+  expect(everyday?.conditions).toContain('Visa only in-store.')
+  expect(w.here?.detail.conditions).toContain('Visa only in-store.')
+  expect(w.compact.here).toMatchObject({
+    cardId: 'chase-sapphire-preferred',
+    conditions: everyday?.conditions,
+  })
 })
 
 test('a store where the card it takes earns nothing spendable says that, not why the other is turned away', () => {

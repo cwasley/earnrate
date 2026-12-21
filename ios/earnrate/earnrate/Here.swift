@@ -178,7 +178,7 @@ struct HereScreen: View {
     }
 
     private var lockScreen: Bool {
-        NudgePreference.offered && StoreNudges.shared.on && StoreNudges.shared.delivery == .lockScreen
+        PreviewFeatures.on(.lockScreen)
     }
 
     // Access or Live Activities changed in the Settings app, or the trip's
@@ -189,20 +189,11 @@ struct HereScreen: View {
         await StoreNudges.shared.refreshAccess()
     }
 
-    // With Lock Screen chosen, the trip's controls come first, above the
-    // stores or whatever stands in their place.
     @ViewBuilder
     private func content(_ here: Here) -> some View {
         if lockScreen, let nudges = model.home?.nudges {
             List {
-                Section {
-                    TripControls(text: nudges, place: .here)
-                } header: {
-                    Text(ShoppingCopy.lockScreen).foregroundStyle(Color.inkSecondary)
-                } footer: {
-                    TripFooter(place: .here, running: TripPanel.current(model).onTrip, auto: StoreNudges.shared.mode == .auto)
-                }
-                .surfaceRows()
+                ShoppingSection(text: nudges)
                 switch state {
                 case .finding:
                     Section {

@@ -6,6 +6,7 @@ import SwiftUI
 struct DayOneOfferView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var size
     let id: String
     let start: DayOneOffer.Editor
     let done: () -> Void
@@ -22,6 +23,7 @@ struct DayOneOfferView: View {
     @State private var spendUnreadable = false
     @State private var spentUnreadable = false
     @AccessibilityFocusState private var failureFocused: Bool
+    @FocusState private var rewardFocused: Bool
 
     private enum Field: String, Identifiable {
         case opened, by
@@ -38,6 +40,11 @@ struct DayOneOfferView: View {
 
     private var units: [DayOneOffer.Unit] { start.units }
     private var unitLabel: String { units.first { $0.unit == draft.unit }?.label ?? "" }
+    private var rewardLayout: AnyLayout {
+        size.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
+            : AnyLayout(HStackLayout(spacing: 8))
+    }
 
     var body: some View {
         NavigationStack {
@@ -53,21 +60,28 @@ struct DayOneOfferView: View {
                         }
                         .pickerStyle(.segmented)
                     }
-                    HStack {
+                    rewardLayout {
                         Text(unitLabel).accessibilityHidden(true)
-                        Spacer(minLength: 8)
-                        if draft.unit != .points {
-                            Text("$").accessibilityHidden(true)
+                        if !size.isAccessibilitySize { Spacer(minLength: 0) }
+                        HStack(spacing: 2) {
+                            if draft.unit != .points {
+                                Text("$").accessibilityHidden(true)
+                            }
+                            TextField("", text: $rewardText, prompt: Text("0").foregroundStyle(Color.inkSecondary.opacity(0.75)))
+                                .keyboardType(draft.unit == .points ? .numberPad : .decimalPad)
+                                .multilineTextAlignment(.trailing)
+                                .fixedSize(horizontal: true, vertical: false)
+                                .frame(minWidth: 44, minHeight: 44, alignment: .trailing)
+                                .focused($rewardFocused)
+                                .accessibilityLabel(unitLabel)
                         }
-                        TextField("", text: $rewardText, prompt: Text("0").foregroundStyle(Color.inkSecondary.opacity(0.75)))
-                            .keyboardType(draft.unit == .points ? .numberPad : .decimalPad)
-                            .multilineTextAlignment(.trailing)
-                            .fixedSize()
-                            .accessibilityLabel(unitLabel)
+                        .frame(maxWidth: size.isAccessibilitySize ? .infinity : nil, alignment: .trailing)
                     }
-                    DollarField(label: start.labels.spend, value: draft.spend, live: true, unreadable: $spendUnreadable) { draft.spend = $0 }
+                    .contentShape(Rectangle())
+                    .onTapGesture { rewardFocused = true }
+                    DollarField(label: start.labels.spend, value: draft.spend, live: true, unreadable: $spendUnreadable, stackAtAccessibilitySize: true) { draft.spend = $0 }
                     dayRow(start.labels.by, draft.by, .by)
-                    DollarField(label: start.labels.spent, value: draft.spent, live: true, unreadable: $spentUnreadable) { draft.spent = $0 ?? 0 }
+                    DollarField(label: start.labels.spent, value: draft.spent, live: true, unreadable: $spentUnreadable, stackAtAccessibilitySize: true) { draft.spent = $0 ?? 0 }
                 } header: {
                     if let card = shown?.card {
                         Text(card.shortName).foregroundStyle(Color.inkSecondary)

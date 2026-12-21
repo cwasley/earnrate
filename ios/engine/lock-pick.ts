@@ -335,6 +335,11 @@ export function targetStores(targets: unknown, day: string): string[] {
     .map(([id]) => id)
 }
 
+export function shoppingKindsOf(targets: unknown): string[] {
+  const kinds = record(targets)?.shoppingKinds
+  return Array.isArray(kinds) ? kinds.filter(text) : []
+}
+
 // The credits the nudge log says were said and whose period hasn't ended,
 // by the arrival's credit key.
 export function saidCredits(log: unknown, day: string): Set<string> {
@@ -357,11 +362,11 @@ export function shoppingTableFor<Art>(input: {
   places: unknown
   stores: string[]
   named: (query: string) => string | null
-  row: (merchantId: string) => ShoppingRow<Art> | null
+  row: (merchantId: string, watched: boolean) => ShoppingRow<Art> | null
 }): ShoppingTable<Art> {
   const rows = new Map<string, ShoppingRow<Art> | null>()
-  const rowFor = (id: string) => {
-    if (!rows.has(id)) rows.set(id, input.row(id))
+  const rowFor = (id: string, watched: boolean) => {
+    if (!rows.has(id)) rows.set(id, input.row(id, watched))
     return rows.get(id) ?? null
   }
   const places: ShoppingTable<Art>['places'] = []
@@ -378,10 +383,10 @@ export function shoppingTableFor<Art>(input: {
     )
       continue
     const merchantId = input.named(query)
-    if (merchantId !== null && rowFor(merchantId))
+    if (merchantId !== null && rowFor(merchantId, true))
       places.push({ id, merchantId })
   }
-  for (const id of input.stores) rowFor(id)
+  for (const id of input.stores) rowFor(id, false)
   const stores: Record<string, ShoppingRow<Art>> = {}
   for (const [id, row] of [...rows].sort(([a], [b]) => a.localeCompare(b)))
     if (row) stores[id] = row

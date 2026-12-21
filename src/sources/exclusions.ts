@@ -58,4 +58,10 @@ export const sourceExclusions: readonly Exclusion[] = [
     url: 'https://visitfaroeislands.com/en/plan-your-stay/get-ready-for-your-trip/general-facts/money',
     reason: 'Faroese currency reference without a stored quote',
   },
+  {
+    file: 'perks.yaml',
+    field: /^payment_rule_notes\.\d+\.quote$/,
+    reason:
+      "Payment words copied from a card rule's own note, pinned by note_hash",
+  },
 ]

@@ -3,7 +3,6 @@ import { answer, lockPick, useCatalog, watch } from '../ios/engine/entry.ts'
 import { PICK_LINE_MAX } from '../ios/engine/pick-terms.ts'
 import { loadCatalog } from '../src/data/load.ts'
 import { membershipName } from '../src/engine/memberships.ts'
-import { plainRuleNote } from '../src/engine/plain-notes.ts'
 import type { Catalog } from '../src/schema/catalog.ts'
 import { placeKinds } from '../site/app/place-kinds.ts'
 
@@ -66,12 +65,7 @@ function checkPick(
   expect(card && held, what).toBeTruthy()
 }
 
-function checkRule(
-  cardId: string,
-  ruleId: string | null,
-  what: string,
-  checkNote = false,
-) {
+function checkRule(cardId: string, ruleId: string | null, what: string) {
   const rule = catalog.cards
     .find((c) => c.id === cardId)
     ?.rules.find((r) => r.id === ruleId)
@@ -79,8 +73,6 @@ function checkRule(
   expect(rule?.requires?.payment, what).toBeUndefined()
   expect(rule?.min_amount, what).toBeUndefined()
   expect(['any', 'in_store', undefined], what).toContain(rule?.channel)
-  if (checkNote && rule?.note)
-    expect(plainRuleNote(catalog, cardId, rule), what).toBe(true)
 }
 
 test('Watch and Lock Screen picks keep their structured holds across the catalog', () => {
@@ -121,7 +113,14 @@ test('Watch and Lock Screen picks keep their structured holds across the catalog
         checkRule(cardId, ruleId, what)
       }
       if (lock.pick)
-        checkRule(lock.pick.cardId, lock.pick.keys.ruleId, what, true)
+        expect(
+          catalog.perks?.payment_rule_notes?.some(
+            (note) =>
+              note.card === lock.pick.cardId &&
+              note.rule === lock.pick.keys.ruleId,
+          ),
+          what,
+        ).toBe(false)
       if (lock.pick?.limit)
         expect(lock.pick.limit.length, what).toBeLessThanOrEqual(PICK_LINE_MAX)
       const credit = here?.detail.credit
@@ -174,7 +173,7 @@ test('Watch and Lock Screen picks keep their structured holds across the catalog
   expect(held).toBeGreaterThan(100)
 }, 120_000)
 
-test('a changed rule note keeps the Lock Screen pick on the phone and stays in Watch details', () => {
+test('a changed nonpayment note keeps the Lock Screen pick and stays in Watch details', () => {
   const gold = {
     cards: [{ id: 'amex-gold' }, { id: 'citi-double-cash' }],
   }
@@ -209,7 +208,7 @@ test('a changed rule note keeps the Lock Screen pick on the phone and stays in W
   useCatalog(changed)
   try {
     const after = glance()
-    expect(after.lock).toEqual({ pick: null, withheld: 'condition' })
+    expect(after.lock).toEqual(listed.lock)
     expect(after.here?.pick?.cardId).toBe('amex-gold')
     expect(after.here?.open).toBeNull()
     expect(after.here?.detail.conditions.join(' ')).toContain(

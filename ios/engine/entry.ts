@@ -12023,6 +12023,7 @@ export type NudgeTargetPeriod = {
 
 export type NudgeTargets = {
   kinds: string[] // Apple Maps' kinds of place to look up
+  shoppingKinds?: string[]
   search: string | null // the one store to search for by name
   // Stores where a saved card's credit runs out this month, to search for
   // by name too, most left first. Missing in targets saved before 1.4.
@@ -12054,8 +12055,8 @@ function creditMerchants(c: Catalog, wallet: Wallet, date: string) {
 // nudges would never stop. EV charging too: most people don't drive one,
 // and chargers would take watch slots from stores they do visit.
 const EV_CHARGING = 'ev_charging'
-const autoCategory = (id: string) =>
-  !within(id, DINING) && !within(id, EV_CHARGING)
+const autoCategory = (id: string, shopping = false) =>
+  (shopping || !within(id, DINING)) && !within(id, EV_CHARGING)
 
 // The category's own words, cut to a stem, so "Charger" and "Chargers" read
 // as its "charging".
@@ -12079,9 +12080,13 @@ function autoPlace(
   c: Catalog,
   place: MatchedPlace,
   credit: boolean = false,
+  shopping = false,
 ): boolean {
   const { category } = place.resolved
-  if (!autoCategory(category) && !(credit && !within(category, EV_CHARGING)))
+  if (
+    !autoCategory(category, shopping) &&
+    !(credit && !within(category, EV_CHARGING))
+  )
     return false
   if (place.apple !== null && within(place.apple, EV_CHARGING)) return false
   const ev = c.categories.find((cat) => cat.id === EV_CHARGING)
@@ -12286,13 +12291,18 @@ export function nudgeTargets(request: {
   const saidNames = pickedCategories
     .filter((id) => said.has(id))
     .map((id) => categoryPhrase(c, id))
-  if (names.length === 0 && picks.length === 0) return none
+  const shoppingKinds = Object.entries(applePoi)
+    .filter(([, id]) => !watched.has(id) && (within(id, DINING) || usable(id)))
+    .map(([kind]) => kind)
+  if (names.length === 0 && picks.length === 0)
+    return { ...none, shoppingKinds }
   const places =
     saidNames.length === 0 ? null : `places you said are ${listed(saidNames)}`
   return {
     kinds: Object.entries(applePoi)
       .filter(([, id]) => watched.has(id))
       .map(([kind]) => kind),
+    shoppingKinds,
     search,
     credits,
     watching:
@@ -12315,6 +12325,7 @@ export type NudgeWatchRow = {
   kind: string | null
   exact: boolean // as NudgeStoreRow's
   nudges: (Arrival | null)[] // one for each of the targets' periods
+  shoppingOnly?: true
 }
 
 // Of each store, its nearest two places. Places known only by Apple's kind
@@ -12335,6 +12346,7 @@ const AUTO_KIND_PLACES = 2
 export function nudgeWatch(request: {
   places: NearbyPlace[]
   targets: NudgeTargets
+  shopping?: boolean
 }): { rows: NudgeWatchRow[] } {
   const c = loaded()
   const { periods } = request.targets
@@ -12345,13 +12357,17 @@ export function nudgeWatch(request: {
   )
   const rows: NudgeWatchRow[] = []
   const byKind: NudgeWatchRow[] = []
+  const hour: NudgeWatchRow[] = []
   const perStore = new Map<string, number>()
   for (const place of matchedPlaces(c, request.places)) {
     const { name, query, kind, from, resolved, store } = place
     const id = resolved.merchantId
     const credit = store && kind === null && id !== null && credited.has(id)
     if (place.market) continue
-    if (resolved.source === 'none' || !autoPlace(c, place, credit)) continue
+    const exact = exactPlace(c, place)
+    const shopping = request.shopping === true && exact && walkIn(c, resolved)
+    if (resolved.source === 'none' || !autoPlace(c, place, credit, shopping))
+      continue
     // A kind's nudge at a rental counter is about its coverage.
     if (
       protectionFor(resolved.category) === 'car_rental' &&
@@ -12370,7 +12386,8 @@ export function nudgeWatch(request: {
         : store && id !== null
           ? periods.map((p) => p.stores[id] ?? null)
           : []
-    if (nudges.every((n) => n === null)) continue
+    const shoppingOnly = nudges.every((n) => n === null)
+    if (shoppingOnly && !shopping) continue
     const byApple = from === 'apple'
     const key = byApple
       ? `kind|${kind ?? ''}`
@@ -12378,17 +12395,24 @@ export function nudgeWatch(request: {
     const count = perStore.get(key) ?? 0
     if (count === (byApple ? AUTO_KIND_PLACES : AUTO_STORE_PLACES)) continue
     perStore.set(key, count + 1)
-    const list = byApple ? byKind : rows
+    const list = shoppingOnly ? hour : byApple ? byKind : rows
     list.push({
       place: place.index,
       title: store ? query : name,
       query,
       kind,
-      exact: exactPlace(c, place),
+      exact,
       nudges,
+      ...(shoppingOnly ? { shoppingOnly: true as const } : {}),
     })
   }
-  return { rows: [...rows, ...byKind].slice(0, NUDGE_MAX) }
+  return {
+    rows: [
+      ...rows,
+      ...byKind,
+      ...hour.slice(0, Math.floor(NUDGE_MAX / 2)),
+    ].slice(0, NUDGE_MAX),
+  }
 }
 
 // What the app remembers of the nudges it showed, kept on the phone with
@@ -12524,10 +12548,6 @@ function creditStill(
 // stop counts once toward the day, and every place it covers as nudged.
 // `again` is for the app's debug hook: it skips the four hours and the
 // stop's hour.
-// With `live`, the stop is for a shopping trip's Lock Screen: one place
-// only, through the same quiet rules and the same three a day, and shown
-// only as the trip's pick for it (`liveRow`). Its log covers that place
-// alone; the app saves it once the update is sent.
 export function nudgeStop(request: {
   places: NudgeStopPlace[]
   search?: string | null // the store automatic nudges search for by name
@@ -12535,7 +12555,6 @@ export function nudgeStop(request: {
   now: number // milliseconds since 1970
   day: string // YYYY-MM-DD, on the phone's clock
   again?: boolean
-  live?: { row?: unknown } | null // the trip's pick for the place, if any
 }): {
   show: boolean
   quiet: NudgeQuiet | null
@@ -12543,12 +12562,10 @@ export function nudgeStop(request: {
   nudge: Arrival | null // the notification's title and body
   identity: StopIdentity | null
   log: NudgeLog
-  live?: ShoppingRow<CardArt> | null // with `live`: what the trip shows
 } {
   const c = loaded()
   const { now, day } = request
   const again = request.again === true
-  const live = request.live ?? null
   const old = request.log ?? { places: {}, day, shown: 0 }
   const places = Object.fromEntries(
     Object.entries(old.places).filter(
@@ -12591,9 +12608,7 @@ export function nudgeStop(request: {
     nudge: null,
     identity: null,
     log,
-    ...(live === null ? {} : { live: null }),
   })
-  if (live !== null && request.places.length !== 1) return quiet('several')
   const ready = ranked.filter((p) => quietWhy(p) === null)
   const lead = ready[0]
   if (lead === undefined || lead.nudge === null) {
@@ -12640,19 +12655,6 @@ export function nudgeStop(request: {
         : {
             last: { at: now, latitude: at.latitude, longitude: at.longitude },
           }),
-    }
-  }
-  if (live !== null) {
-    const row = liveRow(c, request.places[0], lead.nudge, live.row, day)
-    if (row === null) return quiet('withheld')
-    return {
-      show: true,
-      quiet: null,
-      id: lead.id,
-      nudge: main,
-      identity: { merchantId: row.keys.merchantId, cardId: row.keys.cardId },
-      log: shownLog([lead], [main]),
-      live: row,
     }
   }
   const others: Arrival[] = []
@@ -14655,12 +14657,12 @@ export function dayOneInvitation(request: {
       },
     ]
   })
-  const [only] = cards
-  if (!only) return null
+  const [first] = cards
+  if (!first) return null
   return {
     title:
-      cards.length === 1
-        ? `${only.card.shortName} added`
+      ids.length === 1 && cards.length === 1
+        ? `${first.card.shortName} added`
         : `${String(cards.length)} to set up`,
     cards,
     ...INVITE,
@@ -15281,11 +15283,9 @@ function lockPickIn(
 
 import { findMerchant } from '../../src/merchants/resolve.ts'
 import {
-  saidCredits,
-  shoppingRowOf,
+  shoppingKindsOf,
   shoppingTableFor,
   targetStores,
-  type ShoppingRow,
   type ShoppingTable,
 } from './lock-pick.ts'
 
@@ -15294,45 +15294,6 @@ import {
 const namedStore = (c: Catalog, query: string): string | null => {
   const id = resolvePlace(c, query.trim(), null).merchantId
   return id !== null && namedExactly(c, query, id) ? id : null
-}
-
-// The trip's pick for a Lock Screen stop's one place, when it still says
-// what the place's nudge says now: at a place named exactly, the same store
-// and card by the nudge's ids (by the place's name and the card's for a
-// nudge worked out before 1.8), and the same credit, not one the log says
-// was said since the trip began (`creditStill` then changed the nudge).
-// Else null: the stop shows nothing rather than a pick the nudge doesn't
-// back.
-function liveRow(
-  c: Catalog,
-  place: NudgeStopPlace | undefined,
-  still: Arrival | null,
-  row: unknown,
-  day: string,
-): ShoppingRow<CardArt> | null {
-  const pick = shoppingRowOf<CardArt>(row)
-  const nudge = place?.nudge ?? null
-  if (
-    pick === null ||
-    place === undefined ||
-    nudge === null ||
-    still !== nudge ||
-    place.exact !== true ||
-    place.kind != null ||
-    place.query === undefined ||
-    pick.keys.day !== day ||
-    (nudge.merchantId ?? namedStore(c, place.query)) !== pick.keys.merchantId
-  )
-    return null
-  const { cardId, creditId, period } = pick.keys
-  const credit =
-    creditId === null ? null : `${cardId}|${creditId}|${period ?? ''}`
-  return (nudge.credit?.key ?? null) === credit &&
-    (nudge.cardId === undefined
-      ? nudge.card === narrowName(c, cardId)
-      : nudge.cardId === cardId)
-    ? pick
-    : null
 }
 
 export function shoppingStore(request: {
@@ -15345,14 +15306,11 @@ export function shoppingStore(request: {
   }
 }
 
-// Each pick a trip can show today, made at its start from the unlocked
-// wallet: a store has one only where its nudge would say something now, by
-// the same card and credit. Never where the nudge is about a rental
-// counter's coverage, or a card the store turns away.
+// Prepare named stores before the wallet locks, including walk-in stores
+// that Maps may find only after the shopping hour begins.
 export function shoppingTable(request: {
   places?: unknown // { id, query, kind?, muted?, exact? }[]
   targets?: unknown // NudgeTargets as the app saved them
-  log?: unknown // NudgeLog
   wallet?: unknown
   today?: string
   abroad?: boolean
@@ -15362,40 +15320,41 @@ export function shoppingTable(request: {
   const wallet = lockWallet(c, request.wallet)
   if (wallet === null || request.abroad === true)
     return { day: today, places: [], stores: {} }
-  const everyday = everydayCard(c, wallet, today)
-  const said = saidCredits(request.log, today)
+  const targetIds = new Set(targetStores(request.targets, today))
+  const categories = shoppingKindsOf(request.targets)
+    .map((kind) => applePoi[kind])
+    .filter((id) => id !== undefined)
+  const added = (category: string) =>
+    categories.some((id) => within(category, id))
+  const hourIds = [...c.merchants.overrides, ...c.merchants.seed]
+    .filter((merchant) =>
+      added(merchant.in_store?.category ?? merchant.category),
+    )
+    .map((merchant) => merchant.id)
   return shoppingTableFor({
     day: today,
     places: request.places,
-    stores: targetStores(request.targets, today),
+    stores: [...targetIds, ...hourIds],
     named: (query) => namedStore(c, query),
-    row: (id) => {
+    row: (id, watched) => {
       const name = findMerchant(c, id)?.name
       if (name === undefined) return null
       const resolved = resolvePlace(c, name, null)
       if (resolved.merchantId !== id) return null
-      const { arrival, refused, coverage } = arrivalAt(
-        c,
-        wallet,
-        everyday,
-        name,
-        withCallerCategory(resolved, null, c),
-        today,
+      const hourOnly = !watched && !targetIds.has(id)
+      if (hourOnly && (!added(resolved.category) || !walkIn(c, resolved)))
+        return null
+      if (
+        protectionFor(resolved.category) === 'car_rental' &&
+        arrivalAt(c, wallet, null, name, resolved, today).coverage
       )
-      if (arrival === null || refused || coverage) return null
-      const credit = arrival.credit?.key ?? null
+        return null
       const { pick } = lockPickIn(c, wallet, today, {
         query: name,
         merchantId: id,
-        creditSaid: credit !== null && said.has(credit),
       })
       if (pick === null) return null
-      const { creditId, cardId, period } = pick.keys
-      if (
-        (creditId === null ? null : `${cardId}|${creditId}|${period ?? ''}`) !==
-        credit
-      )
-        return null
+      const { cardId } = pick.keys
       const { keys, store, line, limit } = pick
       return { store, name: pick.name, art: artOf(cardId), line, limit, keys }
     },
