@@ -210,6 +210,18 @@ describe('Chase Freedom Flex: Q4 2026 to Q2 2027', () => {
     }
   })
 
+  test('Q4 dining keeps the retired 7% term separate from current quotes', () => {
+    const quotes = flex.evidence
+      .filter((e) => e.rule === 'q4-2026-dining')
+      .map((e) => e.quote)
+    expect(quotes).not.toContainEqual(
+      expect.stringMatching(/4% additional Cash Back rewards$/),
+    )
+    expect(flex.todo).toContainEqual(
+      expect.stringMatching(/7%.*dining.*removed/i),
+    )
+  })
+
   test('Q4 dining stops at 7% after Dec 31 and Q1 grocery starts on Jan 1', () => {
     expect(rateOf(q4Only, 'Chipotle', DEC_31, flex.id)).toBe(7)
     expect(rateOf(q4Only, 'Chipotle', JAN_1, flex.id)).toBe(3)

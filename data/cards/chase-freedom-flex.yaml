@@ -211,9 +211,6 @@ evidence:
   - rule: q4-2026-dining
     url: https://creditcards.chase.com/cash-back-credit-cards/freedom/flex
     quote: 'Earn 3% on dining at restaurants, including takeout and eligible delivery services'
-  - rule: q4-2026-dining
-    url: https://creditcards.chase.com/cash-back-credit-cards/freedom/flex
-    quote: 'each quarter that you activate the bonus (4% additional Cash Back rewards'
   - rule: q4-2026-american-red-cross
     url: https://www.chase.com/personal/credit-cards/freedom/flex-learnmore
     quote: 'Dining American Red Cross® Activation period closed'
@@ -299,5 +296,6 @@ evidence:
     url: https://www.chase.com/personal/credit-cards/rewards-category-faq
     quote: 'Bakeries, caterers, meal kit delivery services, and gift card merchants are not included in the category.'
 todo:
+  - The Q4 2026 rate of 7% on dining through December 31 comes from Chase's Freedom Flex FAQ. Chase removed that statement around December 21, 2026.
   - Chase lists Public Transit and Live Entertainment for Q2 2027. Add them when Chase publishes definitions, usually by the time activation opens on March 15, 2027.
   - 'Add Q3 2027 when Chase posts it. Activation opens June 15, 2027.'
