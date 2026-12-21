@@ -20,8 +20,7 @@ test('a Lock Screen trip starts only from a tap and keeps Apple Maps rules', () 
   for (const claim of [
     'From version 1.8.1, the app can show which card to use on your Lock Screen while you shop, with store nudges on or off',
     "A trip starts only when you tap Start shopping for 1 hour, in the app's settings or Card for here",
-    'plus restaurants and other kinds of store',
-    'in automatic mode it sends your location and search terms to Apple Maps, when you start and as you move or stop',
+    'In automatic mode it also looks for restaurants and other kinds of store, sending your location and search terms to Apple Maps when you start and as you move or stop',
     'If a trip has no card to show at a store, a store nudge can still come when those are on',
     'with "Only stores I pick" it makes no searches in the background',
     'Your location is never sent to earnrate',
@@ -42,7 +41,8 @@ test('the pick says what the Live Activity shows, to whom, and what it holds', (
     'no ids, location, amounts spent or wallet',
     "These stops don't count toward store nudges' 3 a day, and the app keeps no log of them",
     "kept only in the app's memory",
-    'the app forgets its picks and the extra stores it was watching',
+    'when you tap End shopping or swipe it away, if iOS closes the app, or if you turn off the access it needs',
+    'The app forgets its picks and the extra stores then, or when it next runs',
   ])
     expect(pick).toContain(claim)
 })
@@ -53,7 +53,7 @@ test('the Changes line ties the Lock Screen to the app offering it and the stop 
   )
   expect(page).toContain('stops logged on the phone like other nudges')
   expect(page).toContain(
-    "December 21, 2026: from version 1.8.1, the iPhone app's shopping trip works with store nudges on or off, also searches Apple Maps for restaurants and other kinds of store, can show more than one store, on a paired Apple Watch or in CarPlay too, and no longer logs its stops.",
+    "December 21, 2026: from version 1.8.1, the iPhone app's shopping trip works with store nudges on or off, also searches Apple Maps for restaurants and other kinds of store, can show more than one store, on a paired Apple Watch or in CarPlay too, and no longer logs its stops; this page now also says the app keeps where and when it last searched.",
   )
 })
 
@@ -62,7 +62,10 @@ test('a shopping trip is named wherever the page limits location and searches', 
     'searches of Apple Maps for Card for here, store nudges and shopping trips',
     "Apart from store nudges and shopping trips (below), it doesn't check where you are",
     'as does turning nudges off, except on a shopping trip (below)',
-    'They need Precise Location, and location set to Always',
+    'They need location set to Always, which iOS asks for when you turn them on, and Precise Location on',
+    'where and when the app last searched automatically (only the latest) are kept on the phone',
+    "iPhone backups can include them; earnrate's iCloud copy doesn't",
+    'In automatic mode, for store nudges as well as trips, the app keeps where and when you last left a place',
   ])
     expect(page).toContain(claim)
 })
