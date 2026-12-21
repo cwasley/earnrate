@@ -543,6 +543,7 @@ enum ShoppingCopy {
     static let precise = "Turn on Precise Location to find stores."
     static let activitiesOff = "Not watching: Live Activities for earnrate are off."
     static let needsCards = "Store alerts need your saved cards."
+    static let emptyBenefit = "See your best card on the Lock Screen."
     static let addCards = "Add my cards"
     static let needsStores = "Pick a store to watch first."
     static let readdStores = "Add your stores again for the Lock Screen."

@@ -700,6 +700,8 @@ struct ShoppingControls: View {
             }
             #endif
         case .needsCards:
+            Text(ShoppingCopy.emptyBenefit)
+                .foregroundStyle(Color.inkSecondary)
             Button {
                 if inSettings { model.showingSettings = false }
                 model.addingCards = true

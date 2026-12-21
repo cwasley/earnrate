@@ -104,6 +104,17 @@ test('setup shows pending and recovery and rechecks on return from Settings', as
   )
 })
 
+test('both empty Shopping states explain the Lock Screen benefit before Add my cards', async () => {
+  const views = await swift('NudgeViews.swift')
+  const controls = declaration(views, 'struct ShoppingControls')
+  expect(controls).toMatch(
+    /case \.needsCards:\s*Text\(ShoppingCopy.emptyBenefit\)[\s\S]*if inSettings \{ model.showingSettings = false \}[\s\S]*Text\(ShoppingCopy.addCards\)/,
+  )
+  expect(await swift('ShoppingSession.swift')).toContain(
+    'See your best card on the Lock Screen.',
+  )
+})
+
 test('the Start shopping tap requests location directly', async () => {
   const nudges = declaration(
     await swift('StoreNudges.swift'),
