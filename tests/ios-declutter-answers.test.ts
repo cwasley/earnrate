@@ -96,6 +96,25 @@ test('multiline purchase hints use a rounded rectangle at accessibility sizes', 
   expect(hints).toContain('.buttonBorderShape(.roundedRectangle)')
 })
 
+test('the AX3 register example has both a payment choice and a warning above the pick', () => {
+  const example = answer({
+    query: 'Kroger',
+    today,
+    wallet: {
+      cards: [
+        { id: 'apple-card' },
+        { id: 'chase-freedom-unlimited' },
+        { id: 'citi-custom-cash' },
+      ],
+    },
+  })
+  expect(example.pick).toBeTruthy()
+  expect(example.purchase.hints.map((hint) => hint.payment)).toContain(
+    'apple-pay',
+  )
+  expect(example.callouts.length).toBeGreaterThan(0)
+})
+
 test('the ranking header uses the title for the current scope', () => {
   expect(swift('AnswerScreen')).toMatch(
     /if let title = answer\.rankingTitle \{\s*SectionTitle\(title\)/,
