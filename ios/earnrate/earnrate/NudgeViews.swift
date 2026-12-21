@@ -130,8 +130,16 @@ private struct NudgeSetupStatus: View {
             }
         }
         .onChange(of: scenePhase) { _, phase in
-            guard phase == .active, openingSettings else { return }
-            openingSettings = false
+            guard phase == .active else { return }
+            if openingSettings {
+                openingSettings = false
+                retry()
+            } else if case .permissions? = nudges.setupIssue {
+                Task { await nudges.refreshAccess() }
+            }
+        }
+        .onChange(of: nudges.access) { _, access in
+            guard access == .always, case .permissions? = nudges.setupIssue else { return }
             retry()
         }
     }

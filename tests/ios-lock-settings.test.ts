@@ -100,7 +100,10 @@ test('setup shows pending and recovery and rechecks on return from Settings', as
   )
   expect(status).toContain('UIApplication.openSettingsURLString')
   expect(status).toMatch(
-    /onChange\(of: scenePhase\)[\s\S]*guard phase == \.active, openingSettings else[\s\S]*retry\(\)/,
+    /onChange\(of: scenePhase\)[\s\S]*guard phase == \.active else[\s\S]*if openingSettings[\s\S]*retry\(\)/,
+  )
+  expect(status).toMatch(
+    /onChange\(of: nudges.access\)[\s\S]*guard access == \.always, case \.permissions\? = nudges.setupIssue else[\s\S]*retry\(\)/,
   )
 })
 
