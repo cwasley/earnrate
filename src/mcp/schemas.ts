@@ -605,6 +605,7 @@ export const OfferComparisonSchema = z.object({
       issuer: z.string(),
       business: z.boolean(),
       currency: z.string(),
+      brandOnly: z.string().optional(),
       centsPerUnit: z.number(),
       points: z.number().nullable(),
       dollars: z.number().nullable(),

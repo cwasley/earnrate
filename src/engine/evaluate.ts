@@ -3,6 +3,7 @@ import type { Catalog } from '../schema/catalog.ts'
 import type { Wallet, WalletCard } from '../schema/wallet.ts'
 import { merchantFamily, settledChannel } from '../merchants/resolve.ts'
 import { EPSILON } from './compare.ts'
+import { isUsTerritory } from './countries.ts'
 import {
   introCovers,
   introWindows,
@@ -252,7 +253,13 @@ function applicability(
 
   if (rule.channel !== 'any' && rule.channel !== ctx.channel) return 'no'
   if (rule.geography === 'us_only' && ctx.country !== 'US') return 'no'
-  if (rule.geography === 'foreign_only' && ctx.country === 'US') return 'no'
+  // Location stands in for billing and processing. A local USD transaction
+  // in a U.S. territory doesn't qualify for the foreign-purchase bonus.
+  if (
+    rule.geography === 'foreign_only' &&
+    (ctx.country === 'US' || isUsTerritory(ctx.country))
+  )
+    return 'no'
   if (!inEffect(rule, ctx.date)) return 'no'
   if (
     rule.min_amount !== undefined &&

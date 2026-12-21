@@ -71,7 +71,7 @@ export function formatOffers(
       `    ${offerTerms(o, currencyName(o.currency))}${pace}. ${capitalize(feeText(o))}.${o.held ? ` ${heldCardText(named)}` : ''}`,
     )
     lines.push(
-      `    ${offerAsOfText(o)} ${bonusAloneText(o.firstYearValue, o.firstYearFee)}`,
+      `    ${offerAsOfText(o)} ${bonusAloneText(o.firstYearValue, o.firstYearFee, o.brandOnly)}`,
     )
     if (o.offerHigh) lines.push(`    ${o.offerHigh.text}`)
     if (o.plan?.minimumSpend)
