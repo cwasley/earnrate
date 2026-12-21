@@ -167,3 +167,10 @@ test('Welcome scales its 24-point bold wordmark independently of About', async (
   expect(wordmark).toContain('var font: Font = .title')
   expect(wordmark).toContain('.font(font.bold())')
 })
+
+test('the answer eyebrow wraps beside a multiline tax cost', async () => {
+  const deck = await swift('earnrate', 'Deck.swift')
+  expect(deck).toMatch(
+    /Text\(pick\.compact\?\.bonusLead[^}]*?\.fixedSize\(horizontal: false, vertical: true\)\s*WholeWords\(pick\.name/,
+  )
+})
