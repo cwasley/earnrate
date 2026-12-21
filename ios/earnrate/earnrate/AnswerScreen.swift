@@ -481,6 +481,7 @@ private struct AnswerList: View {
                     .font(.subheadline)
             }
             .buttonStyle(.bordered)
+            .buttonBorderShape(.roundedRectangle)
         }
     }
 

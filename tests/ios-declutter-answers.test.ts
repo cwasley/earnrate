@@ -90,6 +90,13 @@ test('travel site alternatives stay in the hero outside the disclosure', () => {
   expect(swift('AnswerScreen')).not.toContain('pick.siteLines')
 })
 
+test('multiline purchase hints use a rounded rectangle at accessibility sizes', () => {
+  const hints = swift('AnswerScreen')
+    .split('var purchaseHints: some View')[1]
+    ?.split('var scopePicker')[0]
+  expect(hints).toContain('.buttonBorderShape(.roundedRectangle)')
+})
+
 test('the personal answer folds its rule, assumptions, confidence and evidence by default', () => {
   const disclosure = swift('AnswerScreen')
     .split('struct AnswerExplanation: View')[1]
