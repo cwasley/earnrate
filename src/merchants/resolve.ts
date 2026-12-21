@@ -509,8 +509,7 @@ function onboardCruise(
   if (!catalog.categories.some((c) => c.id === ONBOARD_CRUISE)) return null
   const overrides = buildIndex(catalog.merchants.overrides)
   const seeds = buildIndex(catalog.merchants.seed)
-  const shortName = (words: string): Found | null => {
-    const key = words.split(' ')[0] ?? ''
+  const shortName = (key: string): Found | null => {
     const id = ONBOARD_SHORT_NAMES[key]
     const merchant =
       id === undefined
@@ -520,15 +519,13 @@ function onboardCruise(
     return merchant ? { key, merchant } : null
   }
   const find = (words: string) =>
-    lookup(overrides, words, true) ??
-    lookup(seeds, words, true) ??
-    shortName(words)
+    lookup(overrides, words, true) ?? lookup(seeds, words, true)
   const before = normalizeMerchantName(input.slice(0, onboard.index))
   const after = normalizeMerchantName(
     input.slice(onboard.index + onboard[0].length),
   ).replace(/^the /, '')
-  const first = find(before)
-  const match = first ?? find(after)
+  const first = find(before) ?? shortName(before)
+  const match = first ?? find(after) ?? shortName(after.split(' ')[0] ?? '')
   if (match?.merchant.category !== CRUISE) return null
   const merchant = match.merchant
   const account = ONBOARD_ACCOUNTS[(onboard[1] ?? '').toLowerCase()]

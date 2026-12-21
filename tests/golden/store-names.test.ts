@@ -268,13 +268,17 @@ describe('cruise merchants', () => {
     },
   )
 
-  test.each(['HAL', 'DCL', 'HAL 9000', 'DCL Logistics'])(
-    '%s without an onboard word is not a cruise line',
-    (input) => {
-      expect(resolve(input).merchantId).not.toBe('holland-america')
-      expect(resolve(input).merchantId).not.toBe('disney-cruise-line')
-    },
-  )
+  test.each([
+    'HAL',
+    'DCL',
+    'HAL 9000',
+    'DCL Logistics',
+    'DCL Logistics onboard training',
+    'HAL 9000 onboard computer',
+  ])('%s without an adjacent onboard word is not a cruise line', (input) => {
+    expect(resolve(input).merchantId).not.toBe('holland-america')
+    expect(resolve(input).merchantId).not.toBe('disney-cruise-line')
+  })
 
   test('keeps an exact configured merchant named like an onboard purchase', () => {
     const hertz = catalog.merchants.seed.find(
