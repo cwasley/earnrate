@@ -914,7 +914,7 @@
       ]
     },
     "https://www.chase.com/personal/credit-cards/rewards-category-faq": {
-      "checked": "2026-12-19",
+      "checked": "2026-12-21",
       "lines": []
     },
     "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC65070.html": {
@@ -928,10 +928,9 @@
       ]
     },
     "https://creditcards.chase.com/cash-back-credit-cards/freedom/flex": {
-      "checked": "2026-12-07",
+      "checked": "2026-12-21",
       "lines": [
         "0be1973dd1080ca4",
-        "8d5b43ecfae20c4f",
         "c4aa062a6cebb860",
         "c8d1771b5db67c2a",
         "cd20353bc41ed6d8",
@@ -939,24 +938,25 @@
       ]
     },
     "https://www.chase.com/personal/credit-cards/education/rewards-benefits/how-to-combine-chase-credit-card-points-in-household": {
-      "checked": "2026-12-12",
+      "checked": "2026-12-21",
       "lines": [
         "143c532e0f7f1e5a",
         "4d1bf77c451033bf"
       ]
     },
     "https://www.chase.com/personal/credit-cards/freedom/flex-learnmore": {
-      "checked": "2026-12-07",
+      "checked": "2026-12-21",
       "lines": [
         "171083c20b5bc170",
         "2c28b6aed108a5f2",
         "352252b14b97b239",
         "7a7d9d4d8dd73181",
+        "8049c5a2bd8173b6",
         "963e0ccd2a4b6339",
         "a316780a411c8c1d",
         "a9c9c9f77cda9467",
         "c668c7d3e7d35c27",
-        "f1c0403efae37393"
+        "dcf43d9668a5d25b"
       ]
     },
     "https://creditcards.chase.com/cash-back-credit-cards/freedom/rise": {
@@ -1276,20 +1276,20 @@
       ]
     },
     "https://creditcards.chase.com/travel-credit-cards/southwest/plus": {
-      "checked": "2026-12-11",
+      "checked": "2026-12-21",
       "lines": [
         "1df3212c22205922",
         "d335efa354650248"
       ]
     },
     "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC64433.html": {
-      "checked": "2026-12-11",
+      "checked": "2026-12-21",
       "lines": [
         "1661d1dd310f3cb0",
-        "444f2a7b16b80787",
-        "46311fe706cc594a",
+        "22075a7f0e0f055f",
         "502280aa5eceac64",
-        "749128751b4a132b"
+        "749128751b4a132b",
+        "ea6c6e43e377e9f2"
       ]
     },
     "https://creditcards.chase.com/southwest/premier-business-credit-card": {
@@ -1320,36 +1320,36 @@
       ]
     },
     "https://creditcards.chase.com/travel-credit-cards/southwest/premier": {
-      "checked": "2026-12-11",
+      "checked": "2026-12-21",
       "lines": [
         "1e8f9a9dc6b709c5",
         "9502f678ac5d4486"
       ]
     },
     "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC64337.html": {
-      "checked": "2026-12-11",
+      "checked": "2026-12-21",
       "lines": [
         "1661d1dd310f3cb0",
-        "444f2a7b16b80787",
-        "46311fe706cc594a",
+        "22075a7f0e0f055f",
         "502280aa5eceac64",
-        "749128751b4a132b"
+        "749128751b4a132b",
+        "ea6c6e43e377e9f2"
       ]
     },
     "https://creditcards.chase.com/travel-credit-cards/southwest/priority": {
-      "checked": "2026-12-11",
+      "checked": "2026-12-21",
       "lines": [
         "50db4f32171a404f"
       ]
     },
     "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC64414.html": {
-      "checked": "2026-12-11",
+      "checked": "2026-12-21",
       "lines": [
         "1661d1dd310f3cb0",
-        "444f2a7b16b80787",
-        "46311fe706cc594a",
+        "22075a7f0e0f055f",
         "502280aa5eceac64",
-        "749128751b4a132b"
+        "749128751b4a132b",
+        "ea6c6e43e377e9f2"
       ]
     },
     "https://creditcards.chase.com/business-credit-cards/united/united-business-card": {
@@ -2355,14 +2355,14 @@
       ]
     },
     "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC60938.html": {
-      "checked": "2026-12-07",
+      "checked": "2026-12-21",
       "lines": [
+        "22075a7f0e0f055f",
         "33839a64c41979a9",
-        "339bc9d21b3bd0a8",
-        "38f76b2bdb0cb431",
+        "428116847b3af856",
         "502280aa5eceac64",
+        "aeadebb95bfc7f9b",
         "b6dd52af6d6cced6",
-        "e1dd23c3e5f832c9",
         "ee006cd120f5fd51"
       ]
     },
@@ -2381,7 +2381,7 @@
       ]
     },
     "https://www.chase.com/personal/credit-cards/education/rewards-benefits/guide-to-chase-freedom-flex-rotating-bonus-categories": {
-      "checked": "2026-12-07",
+      "checked": "2026-12-21",
       "lines": [
         "143c532e0f7f1e5a",
         "1a7ad52558a39513",

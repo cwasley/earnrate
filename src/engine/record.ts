@@ -335,7 +335,8 @@ export function creditBookings(
   }
   const sources = wallet.cards.flatMap((h) => {
     const c = catalog.cards.find((x) => x.id === h.id)
-    if (!c || c.network !== card.network || !usableAt(c, merchant)) return []
+    if (!c || c.network !== card.network || !usableAt(c, merchant, country))
+      return []
     const state = creditAt(catalog, c, h, merchant, purchase.date, country)
     return state?.anyCard && counts(state) && tracksUse(state.credit)
       ? [{ card: c, held: h, state }]

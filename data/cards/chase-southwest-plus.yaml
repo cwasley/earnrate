@@ -7,6 +7,7 @@ network: visa
 currency: southwest-rapid-rewards
 last_verified: 2026-11-01
 verified_by: claude
+offer_checked: 2026-12-21
 source_urls:
   - https://creditcards.chase.com/travel-credit-cards/southwest/plus
   - https://www.chase.com/personal/credit-cards/rewards-category-faq
@@ -15,7 +16,7 @@ base_rate: 1
 annual_fee: 99
 foreign_transaction_fee: 0
 welcome_offer:
-  points: 80000
+  points: 50000
   spend: 1000
   months: 3
   not_with: [chase-southwest-priority, chase-southwest-premier]
@@ -23,7 +24,7 @@ welcome_offer:
     after_months: 24
     from: bonus
     also: [chase-southwest-premier, chase-southwest-priority]
-  note: 'Chase labels it a limited-time offer and states no end date. Not available to current cardmembers of any Southwest Rapid Rewards Credit Card, or previous cardmembers of any Southwest Rapid Rewards Credit Card who received a new Cardmember bonus within the last 24 months (this does not apply to business cards).'
+  note: 'Not available to current cardmembers of any Southwest Rapid Rewards Credit Card, or previous cardmembers of any Southwest Rapid Rewards Credit Card who received a new Cardmember bonus within the last 24 months (this does not apply to business cards).'
 caps:
   - id: gas-and-grocery
     amount: 5000
@@ -82,7 +83,7 @@ evidence:
     quote: '$99 applied to first billing statement.'
   - rule: welcome_offer
     url: https://creditcards.chase.com/travel-credit-cards/southwest/plus
-    quote: 'Earn 80,000 bonus points after you spend $1,000 on purchases in the first 3 months from account opening'
+    quote: 'Earn 50,000 bonus points after you spend $1,000 on purchases in the first 3 months from account opening.'
   - rule: base_rate
     url: https://creditcards.chase.com/travel-credit-cards/southwest/plus
     quote: 'Earn 1 point for each dollar spent on all other purchases.'

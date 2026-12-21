@@ -98,7 +98,7 @@ export function easySupports(
   merchant: MerchantResolution,
 ) {
   return (
-    usableAt(card, merchant) &&
+    usableAt(card, merchant, 'US') &&
     countsAt(
       catalog,
       card.currency,

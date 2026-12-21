@@ -153,7 +153,7 @@ function replay(
     let best: { i: number; card: Card; earned: number } | null = null
     for (const [i, { card }] of holdings.entries()) {
       const raw = wallet.cards[i]
-      if (!raw || !usableAt(card, p.merchant)) continue
+      if (!raw || !usableAt(card, p.merchant, 'US')) continue
       const held = withCurrentPicks(card, raw, p.date)
       const rate = evaluateCard(card, held, ctx).best.rate
       const here = countsAt(catalog, card.currency, ctx.merchantIds)

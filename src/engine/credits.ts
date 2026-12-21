@@ -198,7 +198,7 @@ export function walletCreditsAt(
   const found: HeldCreditAt[] = []
   for (const held of wallet.cards) {
     const card = catalog.cards.find((c) => c.id === held.id)
-    if (!card || !usableAt(card, merchant)) continue
+    if (!card || !usableAt(card, merchant, country)) continue
     const state = creditAt(catalog, card, held, merchant, date, country)
     if (
       state === null ||

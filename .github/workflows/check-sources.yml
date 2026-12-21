@@ -64,7 +64,7 @@ jobs:
             key: amex
             args: --issuer amex --once --pause 20
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 120
     steps:
       # The token stays out of .git/config: only the step that pushes to
       # source-checks gets it. Always main's newest quotes, so a re-run

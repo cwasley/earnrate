@@ -541,6 +541,14 @@ test('a cap that changes the card or figure stays noted when the payer holds', (
   ])
 })
 
+test('Costco abroad ranks both networks and mentions unchecked acceptance once', () => {
+  const { view } = compare('Costco', ['amex-gold'], ['citi-double-cash'], {
+    country: 'JP',
+  })
+  expect(view.rows).toHaveLength(2)
+  expect(view.conditions).toEqual(['Networks unchecked.'])
+})
+
 test('when paying online could change who pays, the answer asks which it is', () => {
   const { result, view } = compare('Costco', [active], ['citi-double-cash'])
   expect(result).toMatchObject({ outcome: 'undecided', delta: null })

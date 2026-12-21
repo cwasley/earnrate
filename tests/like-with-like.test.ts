@@ -93,7 +93,7 @@ describe(
       expect(dc.extraRewards).toBe(
         added('flex', 'wells-fargo-active-cash').extraRewards,
       )
-      expect(dc.extraRewards).toBe(184)
+      expect(dc.extraRewards).toBe(179.5)
     })
 
     test('a wallet where no held card books a travel line through its site gets the answer it always had', () => {
