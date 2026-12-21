@@ -234,6 +234,9 @@ nonisolated struct NudgeWatchRows: Decodable {
     // False while the file exists but can't be read yet (before the phone's
     // first unlock): nothing is saved over it until it's read.
     @ObservationIgnored private var stateRead: Bool
+    // False when launched before the phone's first unlock, when `on` can
+    // read as off with alerts on.
+    @ObservationIgnored private var defaultsRead = false
     @ObservationIgnored private var restoredTrip: String?
     @ObservationIgnored private var session: CLServiceSession?
     @ObservationIgnored private var monitor: CLMonitor?
@@ -333,6 +336,7 @@ nonisolated struct NudgeWatchRows: Decodable {
             }
         }
         #endif
+        defaultsRead = Self.monitorReady()
         ShoppingSession.shared.changed = { [weak self] in self?.tripChanged() }
         let shopping = ShoppingSession.shared
         shopping.launch(allowed: canRestoreShopping, unlocked: UIApplication.shared.isProtectedDataAvailable)
@@ -365,6 +369,20 @@ nonisolated struct NudgeWatchRows: Decodable {
         }
         if monitoring || !places.isEmpty || !stateRead { start() }
         if !shopping.running, !shopping.awaitingRestore { dropShoppingPlaces() }
+        stopLeftovers()
+    }
+
+    // Alerts are off and no trip is running, all of it known for sure.
+    private var idle: Bool {
+        defaultsRead && stateRead && !monitoring && !ShoppingSession.shared.awaitingRestore
+    }
+
+    // After a trip that ended while the app wasn't running: iOS goes on
+    // launching the app for each move until these services are stopped.
+    private func stopLeftovers() {
+        guard idle else { return }
+        MoveWatcher.stopLeftOn()
+        forgetLook()
     }
 
     private var shoppingAccess: Bool {
@@ -379,7 +397,7 @@ nonisolated struct NudgeWatchRows: Decodable {
         access = Self.access(CLLocationManager())
         session.restore(allowed: canRestoreShopping, unlocked: UIApplication.shared.isProtectedDataAvailable)
         restoredTrip = session.trip?.id
-        if session.running { start() }
+        if session.running { start() } else { stopLeftovers() }
     }
 
     func featureOffChanged(lockChanged: Bool) {
@@ -451,6 +469,7 @@ nonisolated struct NudgeWatchRows: Decodable {
         preference.save(on: false)
         guard !ShoppingSession.shared.running else { return }
         epoch += 1
+        forgetLook()
         dropNearby()
         start()
         await sync()
@@ -549,6 +568,7 @@ nonisolated struct NudgeWatchRows: Decodable {
             startMoves()
         } else {
             stopMoves()
+            forgetLook()
             dropNearby()
             Task { await sync() }
         }
@@ -693,6 +713,14 @@ nonisolated struct NudgeWatchRows: Decodable {
         state.useLabel = text.used
         save()
         registerCategory()
+    }
+
+    private func forgetLook() {
+        guard state.looked != nil || state.lookedAt != nil else { return }
+        state.looked = nil
+        state.lookedAt = nil
+        looked = nil
+        save()
     }
 
     private func dropNearby() {
@@ -1157,6 +1185,8 @@ nonisolated struct NudgeWatchRows: Decodable {
                 await monitor.add(circle, identifier: place.id)
             }
         }
+        // Only now: a launch opens the monitor only while places are saved.
+        if idle { dropNearby() }
     }
 
     // Places in one building or lot have circles that overlap, so one
@@ -2017,6 +2047,9 @@ private final class MoveWatcher: NSObject, CLLocationManagerDelegate {
         var departureDate: Date = .distantFuture
     }
 
+    // Kept, so a stop isn't lost with its manager.
+    private static let leftOn = CLLocationManager()
+
     private let manager = CLLocationManager()
     private let moved: (CLLocation) -> Void
     private let stopped: (Stop) -> Void
@@ -2038,6 +2071,13 @@ private final class MoveWatcher: NSObject, CLLocationManagerDelegate {
     func stop() {
         manager.stopMonitoringSignificantLocationChanges()
         manager.stopMonitoringVisits()
+    }
+
+    // The services belong to the app, not the manager that started them, so
+    // any manager stops the ones an earlier launch started.
+    static func stopLeftOn() {
+        leftOn.stopMonitoringSignificantLocationChanges()
+        leftOn.stopMonitoringVisits()
     }
 
     nonisolated func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
