@@ -156,6 +156,15 @@ struct NotificationOfferChecks {
         assert(eligible(changes))
         assert(!eligible(store))
         assert(eligible(news))
+        var retired = policy
+        retired.retire(.changes)
+        day(16)
+        policy.background()
+        active()
+        retired.background()
+        retired.foreground(hasCards: true, now: now, calendar: calendar)
+        assert(eligible(changes))
+        assert(!retired.canShow(changes, blocked: [], now: now, calendar: calendar))
 
         let defaults = UserDefaults(suiteName: "notification-offers-checks")!
         defaults.removePersistentDomain(forName: "notification-offers-checks")
