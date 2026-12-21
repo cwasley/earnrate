@@ -495,7 +495,7 @@
       ]
     },
     "https://www.bankofamerica.com/credit-cards/products/alaska-airlines-infinite-credit-card/": {
-      "checked": "2026-12-11",
+      "checked": "2026-12-21",
       "lines": [
         "3040fd8e982a10ec",
         "530f43079864f83a",
@@ -505,7 +505,7 @@
       ]
     },
     "https://www.bankofamerica.com/credit-cards/terms-and-conditions/?campaignid=4081112&productoffercode=S2&locale=en_US": {
-      "checked": "2026-12-11",
+      "checked": "2026-12-21",
       "lines": [
         "45f48f31c96d2825",
         "4ab969fb06388416",
@@ -3224,11 +3224,11 @@
       ]
     },
     "https://www.royalcaribbean.com/faq/questions/how-do-i-pay-for-things-on-perfect-day-at-cococay": {
-      "checked": "2026-12-17",
+      "checked": "2026-12-21",
       "lines": []
     },
     "https://www.royalcaribbean.com/faq/questions/seapass-onboard-spending-account": {
-      "checked": "2026-12-18",
+      "checked": "2026-12-21",
       "lines": []
     },
     "https://www.celebritycruises.com/faqs/all-faqs": {
@@ -3340,7 +3340,7 @@
       ]
     },
     "https://www.royalcaribbean.com/royalone": {
-      "checked": "2026-12-20",
+      "checked": "2026-12-21",
       "lines": [
         "08f3d3ca0986d78e"
       ]
@@ -3387,6 +3387,44 @@
         "8a2d4979d86e5008",
         "c83be071e8db28c0",
         "e768074ef925be79"
+      ]
+    },
+    "https://www.bankofamerica.com/credit-cards/products/royal-one-plus-credit-card/": {
+      "checked": "2026-12-21",
+      "lines": [
+        "097064283bcd6241",
+        "fb5759b5d9fb6fa8",
+        "febba290430cc989"
+      ]
+    },
+    "https://www.bankofamerica.com/credit-cards/terms-and-conditions/?campaignid=4081136&productoffercode=7F&locale=en_US": {
+      "checked": "2026-12-21",
+      "lines": [
+        "1ad5a1c08997f5e6",
+        "45f48f31c96d2825",
+        "af29bb483066e7d7",
+        "e556daaa52d7b0c2"
+      ]
+    },
+    "https://www.royalcaribbean.com/faq/questions/will-holds-be-placed-on-my-credit-card": {
+      "checked": "2026-12-21",
+      "lines": []
+    },
+    "https://www.bankofamerica.com/salesservices/getDisclosurePDFInline?cId=4081112&isMobile=true&locale=en_US&poCd=S2": {
+      "checked": "2026-12-21",
+      "lines": [
+        "0c777b70c695765a",
+        "2e783642f9dee6ab",
+        "5447a8f9cb146022",
+        "5c834fa3561bcae0",
+        "800f05d043218b60",
+        "860a942ef7458fce",
+        "a1f065f5ed3e33c0",
+        "c33c5c87454e5608",
+        "cf529452196f96de",
+        "d64adfbfde360f49",
+        "e5e62db147c6100c",
+        "f2e40d0f2af4ae64"
       ]
     }
   }

@@ -3,6 +3,38 @@
 # changed a term after earnrate had recorded the old value correctly; see
 # src/schema/changes.ts for the fields.
 
+- version: '2026.12.21.2'
+  date: 2026-12-21
+  changes:
+    - cause: quote
+      card: bank-of-america-atmos-rewards-summit
+      field: evidence
+      summary: Bank of America's disclosure now backs the U.S. territory exclusion for the Atmos Rewards Summit foreign purchase bonus.
+      source: https://www.bankofamerica.com/salesservices/getDisclosurePDFInline?cId=4081112&isMobile=true&locale=en_US&poCd=S2
+    - cause: wording
+      card: bank-of-america-atmos-rewards-summit
+      field: rules.foreign-purchases.note
+      summary: The foreign purchase bonus note says earnrate treats U.S. territories as domestic.
+
+- version: '2026.12.21.1'
+  date: 2026-12-21
+  changes:
+    - cause: addition
+      merchants: [royal-caribbean]
+      summary: "Royal Caribbean's two FAQs disagree on the initial hold. The trip warns about the hold without giving an amount."
+    - cause: addition
+      merchants: [royal-caribbean, celebrity-cruises, silversea]
+      summary: "Charges under a ship's name now match its cruise line."
+    - cause: addition
+      card: bank-of-america-royal-one-plus
+      summary: "Bank of America's Royal ONE Plus Visa Signature is new, from its card page and terms: 4x on Royal Caribbean, Celebrity Cruises and Silversea, 2x on airlines, hotels, dining, groceries, gas and EV charging, and a $99 annual fee. Answers at those lines can now name it, and the weekly source check reads its pages."
+    - cause: addition
+      categories: [travel.cruise]
+      summary: "Perfect Day at CocoCay's answers add the island market's exception from Royal Caribbean's FAQ: it takes U.S. dollars in cash, and SeaPass only until 2:30 p.m. Purchases elsewhere on the island still go on the cruise account."
+      source: https://www.royalcaribbean.com/faq/questions/how-do-i-pay-for-things-on-perfect-day-at-cococay
+    - cause: addition
+      merchants: [holland-america, disney-cruise-line]
+      summary: '"HAL ONBOARD" and "DCL ONBOARD" statement names now resolve as onboard purchases with Holland America and Disney Cruise Line.'
 - version: '2026.12.20.2'
   date: 2026-12-20
   changes:

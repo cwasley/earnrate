@@ -2,13 +2,7 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { parseArgs } from 'node:util'
-import {
-  DATA_DIR,
-  loadCatalog,
-  checksFile,
-  loadChecks,
-  loadTaxPayments,
-} from '../data/load.ts'
+import { DATA_DIR, loadCatalog, checksFile, loadChecks } from '../data/load.ts'
 import { localToday } from '../engine/periods.ts'
 import {
   compareOfferSources,
@@ -24,7 +18,6 @@ import {
   takingTurns,
   withLoads,
   type LineCache,
-  type OtherSource,
   hasChanges,
   loadLine,
   needsHandCheck,
@@ -32,8 +25,13 @@ import {
   sourceUrls,
   type SourcesLock,
   type SourcesReport,
-  withPerkEvidence,
 } from './check.ts'
+import {
+  readSourceFiles,
+  sourceDependencies,
+  uncoveredSources,
+  weeklySources,
+} from './coverage.ts'
 import { fetchSnapshots } from './fetch.ts'
 import {
   applyResults,
@@ -45,9 +43,10 @@ import {
   type RunResults,
 } from './status.ts'
 import { earningLines } from './text.ts'
+import { failedSources } from './weekly.ts'
 
 // Exit codes: 0 nothing changed, 2 only something to check by hand (see
-// needsHandCheck), 3 something changed. 1 stays free for crashes, so CI can
+// needsHandCheck), 3 something changed, 4 uncovered sources. 1 stays free for crashes, so CI can
 // tell them apart.
 const { values } = parseArgs({
   options: {
@@ -69,6 +68,7 @@ const { values } = parseArgs({
     // This run's verdict on each card (status.ts RunResults), for the
     // workflow to merge into the status file and for scripts/check-dates.ts.
     results: { type: 'string' },
+    'weekly-part': { type: 'string' },
     // Merge a results file into --record's status file, reading no pages.
     apply: { type: 'string' },
     // Comma-separated card ids a person re-read in Chrome, every quote found:
@@ -110,54 +110,7 @@ try {
   if (!(e instanceof Error && 'code' in e && e.code === 'ENOENT')) throw e
 }
 
-// data/perks.yaml's quotes are read with their card's pages, as its own.
-const catalog = withPerkEvidence(await loadCatalog())
-// Pages that aren't a card's, checked the same way; `--cards` takes their ids.
-const tax = await loadTaxPayments()
-const prices = catalog.billPrices
-const brandPrices = catalog.perks?.brand_prices
-const currencies = catalog.countryCurrencies
-const costcoTravel = catalog.costcoTravel
-const portQuotes = (catalog.ports ?? []).flatMap((p) =>
-  (p.evidence ?? []).map((e) => ({ rule: `paid_on.${p.id}`, ...e })),
-)
-const cruiseQuotes = (catalog.cruiseLines ?? []).flatMap((l) =>
-  l.evidence.map((e) => ({ ...e, rule: `${l.line}.${e.rule}` })),
-)
-const others: OtherSource[] = [
-  { id: 'tax-payments', ...tax },
-  ...(prices ? [{ id: 'bill-prices', ...prices }] : []),
-  ...(brandPrices ? [{ id: 'brand-prices', ...brandPrices }] : []),
-  // Only the pages its quotes are from: the ISO list is a large XML file.
-  ...(currencies && currencies.evidence.length > 0
-    ? [
-        {
-          id: 'country-currencies',
-          source_urls: [...new Set(currencies.evidence.map((e) => e.url))],
-          evidence: currencies.evidence,
-        },
-      ]
-    : []),
-  ...(costcoTravel ? [{ id: 'costco-travel', ...costcoTravel }] : []),
-  ...(portQuotes.length > 0
-    ? [
-        {
-          id: 'ports',
-          source_urls: [...new Set(portQuotes.map((e) => e.url))],
-          evidence: portQuotes,
-        },
-      ]
-    : []),
-  ...(cruiseQuotes.length > 0
-    ? [
-        {
-          id: 'cruise-lines',
-          source_urls: [...new Set(cruiseQuotes.map((e) => e.url))],
-          evidence: cruiseQuotes,
-        },
-      ]
-    : []),
-]
+const { catalog, others } = weeklySources(await loadCatalog())
 const idList = (value: string | undefined) =>
   value === undefined
     ? undefined
@@ -232,6 +185,15 @@ if (
   process.stderr.write('--pause takes a number of seconds\n')
   process.exit(1)
 }
+const sourceFiles =
+  !offersOnly && only === undefined ? await readSourceFiles() : undefined
+if (values['weekly-part'] !== undefined && sourceFiles === undefined) {
+  throw new Error('--weekly-part requires a full source check')
+}
+const uncovered =
+  sourceFiles === undefined
+    ? []
+    : uncoveredSources(sourceFiles, catalog, others)
 const checked = cardsToCheck(catalog, others, only, issuers, skipIssuers)
 const urls = offersOnly
   ? takingTurns([...offerSourceUrls(catalog, checked).keys()])
@@ -326,7 +288,10 @@ const results = cardResults(
   today,
   browserPages,
 )
-const text = `${formatReport(report, today, previous, offersOnly)}\n${formatResults(results, catalog.checks)}${
+const gaps = uncovered.length
+  ? `## Uncovered data sources\n\n- ${uncovered.join('\n- ')}\n\n`
+  : ''
+const text = `${gaps}${formatReport(report, today, previous, offersOnly)}\n${formatResults(results, catalog.checks)}${
   browserPages.size === 0
     ? ''
     : `\n## Pages read in a full browser\n\nThe first read couldn't read these, or only as plain HTML; a second read in a full browser could.\n\n${[...browserPages].map((u) => `- ${u}`).join('\n')}\n`
@@ -345,5 +310,19 @@ if (values.update) {
   process.stderr.write(`Updated ${path.relative(process.cwd(), LOCK)}\n`)
 }
 await record(results)
+if (values['weekly-part'] !== undefined && sourceFiles !== undefined) {
+  const failures = failedSources(report, sourceDependencies(sourceFiles))
+  await writeFile(
+    values['weekly-part'],
+    `${JSON.stringify({ day: today, failures })}\n`,
+  )
+}
 
-process.exitCode = hasChanges(report) ? 3 : needsHandCheck(report) ? 2 : 0
+process.exitCode =
+  uncovered.length > 0
+    ? 4
+    : hasChanges(report)
+      ? 3
+      : needsHandCheck(report)
+        ? 2
+        : 0

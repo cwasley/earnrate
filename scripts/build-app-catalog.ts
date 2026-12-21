@@ -1,5 +1,5 @@
 // Writes the card data the iPhone app downloads (src/data/catalog-file.ts)
-// into site-dist/app/: the data files in one catalog/<version>.json, and a
+// into site-dist/app/: the full and legacy catalogs, and a
 // tiny catalog-version.json the app checks first (src/data/catalog-file.ts;
 // site/public/_headers sets how long each is cached), with the announcements
 // still to show from site/app-news.yaml (scripts/app-news.ts). `yarn
@@ -8,6 +8,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
+  appCards,
   AppOffSchema,
   CATALOG_VERSION_FILE,
   catalogFilePath,
@@ -36,5 +37,9 @@ const write = async (name: string, value: unknown) => {
   await writeFile(path.join(OUT, name), text)
   console.log(`Wrote ${name} (${String(Buffer.byteLength(text))} bytes).`)
 }
-await write(catalogFilePath(file.version), file)
+await write(catalogFilePath(file.version), {
+  ...file,
+  data: { ...file.data, cards: appCards(file.data.cards) },
+})
+await write(catalogFilePath(`${file.version}.full`), file)
 await write(CATALOG_VERSION_FILE, versionFile(file, catalog, sent, off))

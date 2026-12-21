@@ -324,7 +324,7 @@ export async function runStore(argv: string[], io: Io): Promise<number> {
 
   const catalog = await loadCatalog()
   let country = options.country
-  let onAccount: { port: string; note: string } | null = null
+  let onAccount: { port: string; note: string; portNote?: string } | null = null
   let maybeOnAccount = false
   if (options.port !== null) {
     const port = findPort(catalog, options.port)
@@ -336,7 +336,11 @@ export async function runStore(argv: string[], io: Io): Promise<number> {
     }
     country = port.country
     if (port.paid_on === 'cruise-account')
-      onAccount = { port: port.id, note: PORT_TEXT.onAccount(port.name) }
+      onAccount = {
+        port: port.id,
+        note: PORT_TEXT.onAccount(port.name),
+        ...(port.note ? { portNote: port.note.text } : {}),
+      }
     maybeOnAccount = port.paid_on === 'maybe-cruise-account'
   }
   const loaded = await cardsToUse(catalog, walletPath(io.env), io, options)
@@ -347,7 +351,7 @@ export async function runStore(argv: string[], io: Io): Promise<number> {
     io.stdout(
       options.json
         ? `${JSON.stringify({ ...onAccount, paidOn: 'cruise-account' }, null, 2)}\n`
-        : `${onAccount.note}\n`,
+        : `${[onAccount.note, onAccount.portNote ?? ''].join('\n').trim()}\n`,
     )
     return 0
   }

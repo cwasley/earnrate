@@ -105,7 +105,7 @@ export const RuleSchema = z
     exclude: ExcludeSchema.optional(),
     rate: z.number().nonnegative(), // currency units per dollar
     channel: z.enum(['any', 'online', 'in_store']).default('any'),
-    // A purchase is foreign when its country isn't the U.S.
+    // foreign_only excludes purchases in the U.S. and its territories.
     geography: z
       .enum(['us_only', 'foreign_only', 'worldwide'])
       .default('worldwide'),

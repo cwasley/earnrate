@@ -1,0 +1,246 @@
+import { readdir, readFile } from 'node:fs/promises'
+import path from 'node:path'
+import { parse } from 'yaml'
+import { DATA_DIR } from '../data/load.ts'
+import type { Card } from '../schema/card.ts'
+import type { Catalog } from '../schema/catalog.ts'
+import { sourceUrls, withPerkEvidence, type OtherSource } from './check.ts'
+import { sourceExclusions } from './exclusions.ts'
+import { pageKey } from './text.ts'
+
+export function weeklySources(raw: Catalog): {
+  catalog: Catalog
+  others: OtherSource[]
+} {
+  const catalog = withPerkEvidence(raw)
+  const others: OtherSource[] = []
+  for (const [id, source] of [
+    ['tax-payments', catalog.taxPayments],
+    ['bill-prices', catalog.billPrices],
+    ['brand-prices', catalog.perks?.brand_prices],
+    ['costco-travel', catalog.costcoTravel],
+  ] as const) {
+    if (source) others.push({ id, ...source })
+  }
+
+  const fromQuotes = (id: string, evidence: Card['evidence']) => {
+    if (evidence.length > 0)
+      others.push({
+        id,
+        source_urls: [...new Set(evidence.map((e) => e.url))],
+        evidence,
+      })
+  }
+  fromQuotes('country-currencies', catalog.countryCurrencies?.evidence ?? [])
+  fromQuotes(
+    'ports',
+    (catalog.ports ?? []).flatMap((p) => [
+      ...(p.evidence ?? []).map((e) => ({ ...e, rule: `paid_on.${p.id}` })),
+      ...(p.note
+        ? [{ rule: `note.${p.id}`, url: p.note.url, quote: p.note.quote }]
+        : []),
+    ]),
+  )
+  const lines = catalog.cruiseLines ?? []
+  if (lines.length > 0)
+    others.push({
+      id: 'cruise-lines',
+      source_urls: lines.flatMap((l) => l.source_urls),
+      evidence: lines.flatMap((l) =>
+        l.evidence.map((e) => ({ ...e, rule: `${l.line}.${e.rule}` })),
+      ),
+    })
+  const local = catalog.perks?.local_currency
+  if (local) fromQuotes('perks', [{ ...local, rule: 'local-currency' }])
+  return { catalog, others }
+}
+
+export async function readSourceFiles(
+  dir = DATA_DIR,
+): Promise<Map<string, unknown>> {
+  const files = (await readdir(dir, { recursive: true, withFileTypes: true }))
+    .filter((entry) => entry.isFile() && /\.(?:ya?ml|json)$/.test(entry.name))
+    .map((entry) => path.relative(dir, path.join(entry.parentPath, entry.name)))
+    .sort()
+  return new Map(
+    await Promise.all(
+      files.map(async (file) => {
+        const text = await readFile(path.join(dir, file), 'utf8')
+        const data: unknown = file.endsWith('.json')
+          ? JSON.parse(text)
+          : parse(text)
+        return [file, data] as const
+      }),
+    ),
+  )
+}
+
+type Reference = {
+  field: string
+  owner: string
+  url: string | undefined
+  quote?: string
+  in_popup?: boolean
+  in_collapsed?: boolean
+}
+
+function references(file: string, data: unknown): Reference[] {
+  const result: Reference[] = []
+  function visit(value: unknown, fields: string[], owner: string): void {
+    if (Array.isArray(value)) {
+      value.forEach((item, index) => {
+        visit(item, [...fields, String(index)], owner)
+      })
+      return
+    }
+    if (value === null || typeof value !== 'object') return
+    const record = value as Record<string, unknown>
+    const card = typeof record.card === 'string' ? record.card : owner
+    for (const [key, item] of Object.entries(record)) {
+      const next = [...fields, key]
+      if (['source_urls', 'source_url', 'sources', 'source'].includes(key)) {
+        const entries = Array.isArray(item) ? item : [item]
+        entries.forEach((entry, index) =>
+          result.push({
+            field: (Array.isArray(item) ? [...next, String(index)] : next).join(
+              '.',
+            ),
+            owner: card,
+            url: typeof entry === 'string' ? entry : undefined,
+          }),
+        )
+      } else if (key === 'quote') {
+        result.push({
+          field: next.join('.'),
+          owner: card,
+          url:
+            typeof record.url === 'string' && typeof item === 'string'
+              ? record.url
+              : undefined,
+          ...(typeof item === 'string' ? { quote: item } : {}),
+          in_popup: record.in_popup === true,
+          in_collapsed: record.in_collapsed === true,
+        })
+      } else {
+        const before = result.length
+        visit(
+          item,
+          next,
+          file === 'perks.yaml' && fields.length === 0 && key === 'brand_prices'
+            ? 'brand-prices'
+            : card,
+        )
+        if (
+          /^(?:.*_)?(?:quotes?|evidence)$/.test(key) &&
+          result.length === before &&
+          !(Array.isArray(item) && item.length === 0)
+        )
+          result.push({ field: next.join('.'), owner: card, url: undefined })
+      }
+    }
+  }
+  visit(
+    data,
+    [],
+    file.startsWith('cards/')
+      ? path.basename(file, '.yaml')
+      : file.replace(/\.ya?ml$/, ''),
+  )
+  return result
+}
+
+function quoteKey(
+  owner: string,
+  url: string,
+  quote: string,
+  popup: boolean,
+  collapsed: boolean,
+): string {
+  return JSON.stringify([owner, pageKey(url), quote, popup, collapsed])
+}
+
+export function uncoveredSources(
+  files: ReadonlyMap<string, unknown>,
+  catalog: Pick<Catalog, 'cards'>,
+  others: OtherSource[],
+): string[] {
+  const pages = sourceUrls(catalog, undefined, others)
+  const counts = new Map<string, number>()
+  const offers = new Set<string>()
+  for (const owner of [...catalog.cards, ...others]) {
+    for (const q of owner.evidence) {
+      if (!pages.get(pageKey(q.url))?.includes(owner.id)) continue
+      const key = quoteKey(
+        owner.id,
+        q.url,
+        q.quote,
+        q.in_popup === true,
+        q.in_collapsed === true,
+      )
+      counts.set(key, (counts.get(key) ?? 0) + 1)
+      if (q.rule === 'welcome_offer')
+        offers.add(quoteKey(owner.id, q.url, q.quote, false, false))
+    }
+  }
+
+  const errors: string[] = []
+  for (const [file, data] of files) {
+    const refs = references(file, data)
+    const exclusions = sourceExclusions.filter((e) => e.file === file)
+    if (refs.length === 0 && !exclusions.some((e) => e.field === undefined))
+      errors.push(`${file}: no sources or explicit reason`)
+    for (const { field, owner, url, quote, in_popup, in_collapsed } of refs) {
+      if (url !== undefined) {
+        if (quote !== undefined) {
+          const key = quoteKey(
+            owner,
+            url,
+            quote,
+            in_popup === true,
+            in_collapsed === true,
+          )
+          if (
+            file === 'perks.yaml' &&
+            /^offer_days\.\d+\.evidence\.\d+\.quote$/.test(field)
+          ) {
+            if (offers.has(key)) continue
+          } else {
+            const remaining = counts.get(key) ?? 0
+            if (remaining > 0) {
+              counts.set(key, remaining - 1)
+              continue
+            }
+          }
+        } else if (
+          pages.get(pageKey(url))?.includes(owner) ||
+          exclusions.some(
+            (e) =>
+              e.field?.test(field) && (e.url === undefined || e.url === url),
+          )
+        ) {
+          continue
+        }
+      } else if (exclusions.some((e) => e.field?.test(field) && !e.url)) {
+        continue
+      }
+      errors.push(`${file}:${field} is not checked`)
+    }
+  }
+  return errors
+}
+
+export function sourceDependencies(
+  files: ReadonlyMap<string, unknown>,
+): ReadonlyMap<string, ReadonlySet<string>> {
+  const dependencies = new Map<string, Set<string>>()
+  for (const [file, data] of files) {
+    for (const { url } of references(file, data)) {
+      if (url === undefined) continue
+      const key = pageKey(url)
+      const dependents = dependencies.get(key) ?? new Set()
+      dependents.add(`data/${file}`)
+      dependencies.set(key, dependents)
+    }
+  }
+  return dependencies
+}

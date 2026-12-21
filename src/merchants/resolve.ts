@@ -488,6 +488,12 @@ const ONBOARD_WORD =
 const ONBOARD_ACCOUNTS: Record<string, string> = {
   seapass: 'royal-caribbean',
 }
+// Short names that mean a cruise line only beside an onboard word, as on
+// statements ("HAL ONBOARD"): alone they're too common to be aliases.
+const ONBOARD_SHORT_NAMES: Record<string, string> = {
+  dcl: 'disney-cruise-line',
+  hal: 'holland-america',
+}
 const BARE_BOOKING = /^(?:booking|reservation|sailing)s?$/
 const CRUISE_BOOKING =
   /\b(?:cruise|cabin|sailing|voyage)s? (?:was |were )?(?:bookings?|booked|reservations?|reserved|fares?|deposits?|tickets?|paid|purchased)\b/
@@ -503,14 +509,23 @@ function onboardCruise(
   if (!catalog.categories.some((c) => c.id === ONBOARD_CRUISE)) return null
   const overrides = buildIndex(catalog.merchants.overrides)
   const seeds = buildIndex(catalog.merchants.seed)
+  const shortName = (key: string): Found | null => {
+    const id = ONBOARD_SHORT_NAMES[key]
+    const merchant =
+      id === undefined
+        ? undefined
+        : (catalog.merchants.overrides.find((m) => m.id === id) ??
+          catalog.merchants.seed.find((m) => m.id === id))
+    return merchant ? { key, merchant } : null
+  }
   const find = (words: string) =>
     lookup(overrides, words, true) ?? lookup(seeds, words, true)
   const before = normalizeMerchantName(input.slice(0, onboard.index))
   const after = normalizeMerchantName(
     input.slice(onboard.index + onboard[0].length),
   ).replace(/^the /, '')
-  const first = find(before)
-  const match = first ?? find(after)
+  const first = find(before) ?? shortName(before)
+  const match = first ?? find(after) ?? shortName(after.split(' ')[0] ?? '')
   if (match?.merchant.category !== CRUISE) return null
   const merchant = match.merchant
   const account = ONBOARD_ACCOUNTS[(onboard[1] ?? '').toLowerCase()]
