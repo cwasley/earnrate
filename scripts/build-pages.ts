@@ -1307,7 +1307,17 @@ function rulesList(card: Card): string {
   const rotating = card.caps.find((c) => c.rotating)
   const quarters = new Map<string, Card['rules']>()
   const lasting: Card['rules'] = []
-  for (const rule of card.rules) {
+  // A store that earns nothing except by another of the card's rules is that
+  // rule's row, whose terms say so: never a second row at 0x.
+  const shown = card.rules.filter(
+    (r) =>
+      r.rate > 0 ||
+      !card.rules.some(
+        (o) =>
+          o.rate > 0 && JSON.stringify(o.match) === JSON.stringify(r.match),
+      ),
+  )
+  for (const rule of shown) {
     if (
       rotating &&
       rule.cap === rotating.id &&

@@ -363,18 +363,6 @@ export function evaluateCard(
   const introFor = (ruleId: string | null) =>
     windows.filter((w) => introCovers(w.intro, ruleId))
   const rateOf = (rule: Rule) => withIntro(rule.rate, rule.id, windows)
-  const baseRate = withIntro(card.base_rate, null, windows)
-  const base: Earning = {
-    rule: null,
-    nominalRate: baseRate,
-    standardRate: card.base_rate,
-    intro: introFor(null),
-    rate: baseRate,
-    cap: null,
-    afterCap: null,
-  }
-  let best = base
-  let nominal = base
   const blocked: Rule[] = []
   const applying: Rule[] = []
 
@@ -384,6 +372,23 @@ export function evaluateCard(
     if (status === 'needs-activation') blocked.push(rule)
     else applying.push(rule)
   }
+
+  // A rule at exactly 0 says the purchase earns nothing, so it stands in for
+  // the base rate instead of losing to it.
+  const none = applying.find((r) => r.rate === 0) ?? null
+  const standardRate = none?.rate ?? card.base_rate
+  const baseRate = withIntro(standardRate, none?.id ?? null, windows)
+  const base: Earning = {
+    rule: none,
+    nominalRate: baseRate,
+    standardRate,
+    intro: introFor(none?.id ?? null),
+    rate: baseRate,
+    cap: null,
+    afterCap: null,
+  }
+  let best = base
+  let nominal = base
   const uncapped = Math.max(
     baseRate,
     ...applying.filter((r) => r.cap === undefined).map(rateOf),
