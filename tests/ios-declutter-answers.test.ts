@@ -151,7 +151,7 @@ test('the personal answer folds its rule, assumptions, confidence and evidence b
   expect(disclosure).toContain('assumptions')
 })
 
-test('Other cards and membership rows keep card art at all text sizes', () => {
+test('ranking and membership rows keep 28-point card art at all text sizes', () => {
   const screen = swift('AnswerScreen')
   expect(screen).toMatch(/ForEach\(answer\.rows\) \{ row in\s*RankRow\(/)
   for (const name of ['RankRow', 'MemberRowView']) {
@@ -159,7 +159,7 @@ test('Other cards and membership rows keep card art at all text sizes', () => {
       '\n}\n',
     )[0]
     expect(row).toMatch(
-      /(?:layout|HStack[^\n]*) \{\s*CardArtView\(art: row\.card\.art/,
+      /(?:layout|HStack[^\n]*) \{\s*CardArtView\(art: row\.card\.art, width: 28, scales: false\)/,
     )
   }
 })
