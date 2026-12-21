@@ -17,6 +17,20 @@ async function sources(): Promise<[string, string[]][]> {
 
 const ICON = /systemImage:|titleAndIcon|symbol: "|\} icon: \{/
 
+test('a small row with the row arrow has no icon at its left', async () => {
+  const found: string[] = []
+  for (const [file, lines] of await sources())
+    lines.forEach((line, i) => {
+      if (!line.includes('RowChevron()') || file === 'Components.swift') return
+      const before = lines.slice(Math.max(0, i - 7), i)
+      // Next card's "Compare two cards" is one of that screen's main choices.
+      if (before.some((l) => l.includes('next.compare.title'))) return
+      if (before.some((l) => ICON.test(l)))
+        found.push(`${file}:${String(i + 1)}`)
+    })
+  expect(found).toEqual([])
+})
+
 test('named features share the approved badge and symbols', async () => {
   const components = await readFile(
     path.join(SWIFT, 'Components.swift'),
