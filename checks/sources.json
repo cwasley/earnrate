@@ -732,10 +732,10 @@
       "offers": {
         "passed": "2026-12-21",
         "hash": "e6e56e7e15a2d39d",
-        "by": "automatic"
+        "by": "hand"
       },
       "full": {
-        "passed": "2026-12-17",
+        "passed": "2026-12-21",
         "hash": "efb8cbd9ba1f61ee",
         "by": "hand"
       }
@@ -1255,7 +1255,7 @@
     },
     "mylowes-rewards-credit-card": {
       "full": {
-        "passed": "2026-12-15",
+        "passed": "2026-12-21",
         "hash": "c37d116e2ddfe213",
         "by": "hand"
       }
@@ -1310,7 +1310,7 @@
     },
     "paypal-cashback-mastercard": {
       "full": {
-        "passed": "2026-12-14",
+        "passed": "2026-12-21",
         "hash": "4b7365bef69308dc",
         "by": "hand"
       }
@@ -1331,10 +1331,10 @@
       "offers": {
         "passed": "2026-12-21",
         "hash": "302caddad678cabb",
-        "by": "browser"
+        "by": "hand"
       },
       "full": {
-        "passed": "2026-12-14",
+        "passed": "2026-12-21",
         "hash": "f87f2a0894320610",
         "by": "hand"
       }
@@ -1364,10 +1364,10 @@
       "offers": {
         "passed": "2026-12-21",
         "hash": "0223b64f97ad7f5d",
-        "by": "automatic"
+        "by": "hand"
       },
       "full": {
-        "passed": "2026-12-14",
+        "passed": "2026-12-21",
         "hash": "a6f6b99db64e52ab",
         "by": "hand"
       }
@@ -1388,10 +1388,10 @@
       "offers": {
         "passed": "2026-12-21",
         "hash": "60451b0909ee8bb8",
-        "by": "automatic"
+        "by": "hand"
       },
       "full": {
-        "passed": "2026-12-14",
+        "passed": "2026-12-21",
         "hash": "29b299a98d9311bb",
         "by": "hand"
       }
