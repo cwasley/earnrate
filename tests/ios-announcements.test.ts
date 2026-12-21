@@ -193,17 +193,20 @@ describe('planning announcements', () => {
     const model = await swift('AppModel.swift')
     const check = body(model, 'func checkForData() async')
     expect(check).toMatch(
-      /downloadNewer\(engine\) else \{\s*await useChecks\(\)\s*await Announcements\.plan\(engine: engine\)\s*return/,
+      /downloadNewer\(engine\) else \{\s*guard !Task\.isCancelled else \{ return \}\s*await useChecks\(\)\s*if !Task\.isCancelled \{ await Announcements\.plan\(engine: engine\) \}\s*return/,
     )
     expect(check.trimEnd()).toMatch(
-      /await Announcements\.plan\(engine: fresh\)$/,
+      /await finishDataRefresh\(fresh, after: before, version: version\.version\)$/,
     )
     const background = body(model, 'func refreshInBackground() async')
     expect(background).toMatch(
-      /downloadNewer\(engine\) else \{\s*await Announcements\.plan\(engine: engine\)\s*return/,
+      /downloadNewer\(engine\) else \{\s*if !Task\.isCancelled \{ await Announcements\.plan\(engine: engine\) \}\s*return/,
     )
     expect(background.trimEnd()).toMatch(
-      /await Announcements\.plan\(engine: fresh\)$/,
+      /await finishDataRefresh\(fresh, after: before, version: version\.version\)$/,
+    )
+    expect(body(model, 'private func finishDataRefresh(').trimEnd()).toMatch(
+      /guard !Task\.isCancelled else \{ return \}\s*await Announcements\.plan\(engine: engine\)$/,
     )
     const reminders = body(model, 'private func scheduleReminders() async')
     expect(reminders).toMatch(
@@ -212,6 +215,59 @@ describe('planning announcements', () => {
     const download = body(model, 'private static func downloadNewer(')
     expect(download).toMatch(
       /CardData\.saveChecks\(checks\)\s*CardData\.saveNews\(news\)/,
+    )
+  })
+
+  test('catalog refresh cancels detached validation before adopting or recording a check', async () => {
+    const download = body(
+      await swift('AppModel.swift'),
+      'private static func downloadNewer(',
+    )
+    const validation = download.indexOf('let validation = Task.detached')
+    const cancellation = download.indexOf('validation.cancel()')
+    const save = download.indexOf('try CardData.save(')
+    expect(validation).toBeGreaterThan(-1)
+    expect(cancellation).toBeGreaterThan(validation)
+    expect(save).toBeGreaterThan(cancellation)
+    expect(download.slice(cancellation, save)).toContain(
+      'try Task.checkCancellation()',
+    )
+  })
+
+  test('throttles failed catalog requests but leaves canceled attempts retryable', async () => {
+    const download = body(
+      await swift('AppModel.swift'),
+      'private static func downloadNewer(',
+    )
+    const failure = download.slice(download.lastIndexOf('} catch {'))
+    expect(failure).toMatch(
+      /guard !Task\.isCancelled, !\(error is CancellationError\), \(error as\? URLError\)\?\.code != \.cancelled else \{ return nil \}\s*defaults\.set\(Date\.now, forKey: attemptKey\)/,
+    )
+    expect(failure).not.toContain('CardData.etagKey')
+  })
+
+  test('a committed catalog refreshes the app views even if the task expires', async () => {
+    const model = await swift('AppModel.swift')
+    const check = body(model, 'func checkForData() async')
+    const committed = check.indexOf('dataVersion = version.version')
+    expect(committed).toBeGreaterThan(-1)
+    const refresh = check.slice(committed)
+    expect(refresh).toMatch(
+      /await useChecks\(fresh: true\)[\s\S]*await refreshWallet\(\)[\s\S]*await finishDataRefresh\(/,
+    )
+    expect(refresh).not.toContain('Task.isCancelled')
+    expect(body(model, 'private func finishDataRefresh(')).toMatch(
+      /guard !Task\.isCancelled else \{ return \}\s*await OfferWatch\.check\(engine\)/,
+    )
+  })
+
+  test('checks card changes before cancellation can skip a committed release', async () => {
+    const finish = body(
+      await swift('AppModel.swift'),
+      'private func finishDataRefresh(',
+    )
+    expect(finish).toMatch(
+      /async \{\s*await CardChanges\.check\(engine, after: before, version: version\)\s*guard !Task\.isCancelled/,
     )
   })
 

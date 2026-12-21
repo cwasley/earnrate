@@ -61,42 +61,93 @@ describe('the trip table is made at the start and dropped on every change', () =
     )
   })
 
-  test('the table is made only from a settled, readable wallet', async () => {
+  test('trip transitions reset the last look and drop nearby places even with unchanged empty targets', async () => {
     const nudges = await swift('earnrate/StoreNudges.swift')
-    const prepare = body(nudges, 'func prepareTable(')
-    expect(prepare).toMatch(
-      /guard stateRead, session\.running,\s*UIApplication\.shared\.isProtectedDataAvailable, AppModel\.shared\.isReady,\s*AppModel\.shared\.walletLoaded, !AppModel\.shared\.writesWaiting/,
+    const changed = body(nudges, 'private func tripChanged(')
+    expect(changed).toMatch(
+      /state\.looked = nil\s*state\.lookedAt = nil\s*looked = nil\s*save\(\)\s*if ShoppingSession\.shared\.running/,
     )
-    const generation = prepare.indexOf(
-      'let generation = session.tableGeneration',
-    )
-    expect(generation).toBeGreaterThan(-1)
-    expect(generation).toBeLessThan(prepare.indexOf('await'))
-    expect(prepare).toMatch(
-      /ShoppingTable\(data, generation: generation, basis: basis\)[\s\S]*session\.use\(table\)/,
-    )
-    const app = await swift('earnrate/AppModel.swift')
-    expect(app).toContain(
-      'var writesWaiting: Bool { (try? purchases.waiting().isEmpty) != true',
+    expect(changed).toMatch(/else if on \{\s*dropShoppingPlaces\(\)/)
+    expect(body(nudges, 'private func dropShoppingPlaces(')).toMatch(
+      /if targets\?\.empty == true \{\s*dropNearby\(\)\s*return\s*\}\s*let removed/,
     )
   })
 
-  test('a wallet locked while the engine loads gives no table, so unlock makes one', async () => {
+  test('the table reuses a matching preparation only after reading a settled wallet', async () => {
     const nudges = await swift('earnrate/StoreNudges.swift')
     const prepare = body(nudges, 'func prepareTable(')
     expect(prepare).toMatch(
-      /try\? await AppModel\.shared\.rawReadableWallet\("shoppingTable", [^\n]*worker: true\)/,
+      /guard still\(\), stateRead, session\.running,\s*UIApplication\.shared\.isProtectedDataAvailable, model\.isReady,\s*model\.walletLoaded, !model\.writesWaiting/,
     )
-    expect(prepare).not.toMatch(/AppModel\.shared\.raw\(/)
-    const app = await swift('earnrate/AppModel.swift')
-    const readable = body(app, 'func rawReadableWallet(')
-    expect(body(app, 'private func readableWallet(')).toContain(
-      'try wallet.read()',
+    const read = prepare.indexOf('try? model.readableWallet()')
+    const reuse = prepare.indexOf(
+      '!session.tableWanted, tableKey == request.key',
     )
-    const read = readable.indexOf('try readableWallet()')
+    const engine = prepare.indexOf(
+      'await model.shoppingTable(request.fields, sent: sent)',
+    )
     expect(read).toBeGreaterThan(-1)
-    expect(read).toBeLessThan(readable.indexOf('await'))
-    expect(readable).toMatch(/wallet: true, worker: onWorker, sent: sent\)/)
+    expect(reuse).toBeGreaterThan(read)
+    expect(engine).toBeGreaterThan(reuse)
+    expect(prepare.slice(engine)).toMatch(
+      /still\(\), UIApplication\.shared\.isProtectedDataAvailable, !model\.writesWaiting,[\s\S]*tableRequest\(current\)\?\.key == request\.key[\s\S]*session\.use\(table\)/,
+    )
+    const request = body(nudges, 'private func tableRequest(')
+    expect(request).toContain(
+      'generation: ShoppingSession.shared.tableGeneration',
+    )
+    expect(request).toContain('wallet: sent.walletHash, fields: encoded')
+    const app = await swift('earnrate/AppModel.swift')
+    expect(body(app, 'func readableWallet(')).toContain('try wallet.read()')
+    expect(body(app, 'func shoppingTable(')).toMatch(
+      /raw\("shoppingTable", fields, wallet: true, worker: true, sent: sent\)/,
+    )
+  })
+
+  test('unreadable, pending or committing purchases block table reuse', async () => {
+    const app = await swift('earnrate/AppModel.swift')
+    expect(app).toMatch(
+      /var writesWaiting: Bool \{ \(try\? purchases\.waiting\(\)\.isEmpty\) != true \|\| purchases\.committing \}/,
+    )
+    const commit = await swift('earnrate/PurchaseCommit.swift')
+    expect(body(commit, 'func waiting() throws')).toMatch(
+      /try files\.read\(\.waiting\)[\s\S]*else \{ throw SpendFailure\.corrupt \}/,
+    )
+  })
+
+  test('targets use the same wallet and local day across compute and publish', async () => {
+    const app = await swift('earnrate/AppModel.swift')
+    const basis = body(app, 'private func nudgeBasis(')
+    expect(basis).toContain('wallet: sent.walletHash, catalog: catalog')
+    expect(basis).toContain('ShoppingTable.localDay(zone: zone)')
+    expect(basis).toContain(
+      'zone: zone.identifier, picked: PlaceKinds.shared.kinds',
+    )
+    expect(basis).toContain(
+      'abroad: abroad, country: abroad ? AbroadMode.shared.country : nil',
+    )
+    const work = body(app, 'private func workOutNudges(')
+    expect(work).toContain('self.nudgeBasis(now, catalog: catalog) == basis')
+    expect(work).toContain('cached.basis == basis')
+    expect(work).toMatch(
+      /await raw\("nudgeTargets", fields, wallet: true, worker: isReady, sent: sent\), isCurrent\(\)/,
+    )
+    expect(work).toMatch(/isCurrent\(\), watched == nudges\.places/)
+  })
+
+  test('store targets require a known engine version and expire on either catalog swap', async () => {
+    const app = await swift('earnrate/AppModel.swift')
+    const work = body(app, 'private func workOutNudges(')
+    expect(work).toMatch(
+      /let catalog = try\? await purchaseEngine\(\)\.info\(\)\.version, !catalog\.isEmpty else \{ return \}\s*let basis = nudgeBasis\(sent, catalog: catalog\)/,
+    )
+    expect(work).toContain('!self.isReady || self.dataVersion == catalog')
+    expect(body(app, 'func checkForData()')).toMatch(
+      /lastTargets = nil\s*phase = \.ready\(fresh\)/,
+    )
+    expect(body(app, 'func refreshInBackground()')).toMatch(
+      /nudging\?\.cancel\(\)\s*lastTargets = nil\s*EngineLoader\.reset\(\)/,
+    )
   })
 
   test('a wallet, usage or card data change drops it before anything is worked out', async () => {
@@ -129,7 +180,7 @@ describe('the trip table is made at the start and dropped on every change', () =
   test('a stop checks the table is current before deciding', async () => {
     const nudges = await swift('earnrate/StoreNudges.swift')
     const live = body(nudges, 'private func live(')
-    expect(live.indexOf('await prepareTableIfWanted()')).toBeLessThan(
+    expect(live.indexOf('await prepareTableIfWanted(')).toBeLessThan(
       live.indexOf('session.arriving('),
     )
     expect(live).toMatch(
@@ -145,7 +196,7 @@ describe('the trip table is made at the start and dropped on every change', () =
     const nudges = await swift('earnrate/StoreNudges.swift')
     const live = body(nudges, 'private func live(')
     expect(live).toMatch(
-      /await prepareTableIfWanted\(\)\s*let basis = Self\.tableBasis\(\)/,
+      /await prepareTableIfWanted\(still: \{ time\.active \}\)\s*let basis = Self\.tableBasis\(\)/,
     )
     expect(live.indexOf('let basis = Self.tableBasis()')).toBeLessThan(
       live.indexOf('session.arriving('),
@@ -176,9 +227,6 @@ describe('the trip table is made at the start and dropped on every change', () =
     expect(app).toMatch(
       /landed: \{\s*ShoppingSession\.shared\.invalidateTable\(\)\s*WatchHereTable\.shared\.invalidate\(\)\s*\},?\n/,
     )
-    expect(app).toMatch(
-      /var writesWaiting: Bool \{ \(try\? purchases\.waiting\(\)\.isEmpty\) != true \|\| purchases\.committing \}/,
-    )
   })
 
   test('Abroad mode turning on or off retires a store shown before the rebuild', async () => {
@@ -201,27 +249,21 @@ describe('the trip table is made at the start and dropped on every change', () =
     }
   })
 
-  test('a visit takes its background time before the table is made again', async () => {
+  test('a visit holds background time through its decision and searches only on a miss', async () => {
     const nudges = await swift('earnrate/StoreNudges.swift')
-    const live = body(nudges, 'private func live(')
-    const task = live.indexOf('let time = BackgroundTime("store stop")')
-    expect(task).toBeGreaterThan(-1)
-    expect(task).toBeLessThan(live.indexOf('await prepareTableIfWanted()'))
-    expect(live).toContain('defer { time.end() }')
-    expect(live).not.toContain('beginBackgroundTask')
-    expect(live).toMatch(
-      /await prepareTableIfWanted\(\)\s*let basis = Self\.tableBasis\(\)\s*guard epoch == begun, !time\.expired else \{ return nil \}/,
-    )
-    expect(live).toMatch(/let currentBasis = \{[^}]*!time\.expired/)
-    expect(nudges).toMatch(
-      /func stopped\(at location: CLLocation[\s\S]*?await self\.arrived\(at: near/,
-    )
-    // The visit holds time from before its wait and look until its arrival is through.
     const stopped = body(nudges, 'func stopped(at location: CLLocation')
-    const visit = stopped.indexOf('let time = BackgroundTime("store visit")')
-    expect(visit).toBeGreaterThan(-1)
-    expect(visit).toBeLessThan(stopped.indexOf('for _ in 0..<50 where looking'))
-    expect(stopped).toContain('defer { time.end() }')
+    expect(stopped).toContain('await BackgroundTime.run("store visit")')
+    expect(stopped.indexOf('arrived(at: known.map')).toBeGreaterThan(-1)
+    expect(stopped.indexOf('arrived(at: known.map')).toBeLessThan(
+      stopped.indexOf('await self.look('),
+    )
+    expect(stopped).toMatch(/if foundDuringWait\.isEmpty \{\s*await self\.look/)
+    const live = body(nudges, 'private func live(')
+    expect(live).toMatch(/guard time\.active else \{ return nil \}/)
+    expect(live).toMatch(/let currentBasis = \{[^}]*time\.active/)
+    const decide = body(nudges, 'private func decide(')
+    expect(decide).toMatch(/let still:[\s\S]*?time\.active/)
+    expect(decide).toMatch(/submit: \{\s*guard still\(\) else/)
   })
 
   test('a shopping visit waits for the newly found stores before arrival', async () => {
@@ -388,6 +430,10 @@ func show(_ session: ShoppingSession, _ pending: ShoppingSession.Pending, row: S
     await session.show(pending, stores: [.init(place: pending.places.first!, row: row, meters: nil)], still: still)
 }
 
+let rollover = ISO8601DateFormatter().date(from: "2026-12-21T04:00:00Z")!
+line("local day in Lisbon", ShoppingTable.localDay(rollover, zone: TimeZone(identifier: "Europe/Lisbon")!) == "2026-12-21")
+line("local day in Los Angeles", ShoppingTable.localDay(rollover, zone: TimeZone(identifier: "America/Los_Angeles")!) == "2026-12-20")
+
 // Invalidation
 let fake = Fake()
 let session = ShoppingSession(activities: fake, now: { clock.now })
@@ -547,17 +593,22 @@ away.background(trip: false, near: [far], within: 150, now: t.addingTimeInterval
 line("background far from every place dropped", away.count == 0)
 
 // Background time is given back once, whoever gives it back first.
-let cut = BackgroundTime("store stop")
-UIApplication.shared.expire(1)
-line("cut short expired", cut.expired)
-line("cut short given back", UIApplication.shared.ended == [1])
-cut.end()
+await BackgroundTime.run("store stop") { time in
+    UIApplication.shared.expire(1)
+    line("cut short expired", !time.active)
+    line("cut short given back", UIApplication.shared.ended == [1])
+    do {
+        try await Task.sleep(for: .seconds(1))
+        line("cut short wait canceled", false)
+    } catch {
+        line("cut short wait canceled", true)
+    }
+}
 line("cut short given back once", UIApplication.shared.ended == [1])
-let done = BackgroundTime("store stop")
-done.end()
-done.end()
+await BackgroundTime.run("store stop") { time in
+    line("done expired", !time.active)
+}
 line("done given back once", UIApplication.shared.ended == [1, 2])
-line("done expired", done.expired)
 `
 
 describe.skipIf(!swiftc)('the app keeps the trip table current', () => {
@@ -637,6 +688,11 @@ describe.skipIf(!swiftc)('the app keeps the trip table current', () => {
     return found.slice(label.length + 1)
   }
 
+  test('the same moment can be on different local days', () => {
+    expect(said('local day in Lisbon')).toBe('true')
+    expect(said('local day in Los Angeles')).toBe('true')
+  })
+
   test('a change drops the table and refuses one begun before it', () => {
     expect(said('wanted at start')).toBe('true')
     expect(said('begun before a change taken')).toBe('false')
@@ -691,6 +747,7 @@ describe.skipIf(!swiftc)('the app keeps the trip table current', () => {
     expect(said('cut short expired')).toBe('true')
     expect(said('cut short given back')).toBe('true')
     expect(said('cut short given back once')).toBe('true')
+    expect(said('cut short wait canceled')).toBe('true')
     expect(said('done given back once')).toBe('true')
     expect(said('done expired')).toBe('false')
   })

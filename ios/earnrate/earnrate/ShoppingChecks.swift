@@ -98,9 +98,11 @@ enum ShoppingChecks {
         await callbacks()
         gathering()
         readings()
+        monitorRecovery()
         departures()
         await serial()
         await searches()
+        await expiration()
         await notices()
     }
 
@@ -350,7 +352,7 @@ enum ShoppingChecks {
     // watched places: timed here, measured on a real phone in the version
     // round. Only counts and times are printed.
     private static func tableCost() async {
-        let fields = StoreNudges.shared.tableFields(on: Day.text(.now))
+        let fields = StoreNudges.shared.tableFields(on: ShoppingTable.localDay())
         var times: [Int] = []
         var size = 0
         for _ in 0..<3 {
@@ -587,6 +589,33 @@ enum ShoppingChecks {
     }
 
     // A visit left while its Maps search ran isn't shown.
+    private static func monitorRecovery() {
+        let dir = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        let file = dir.appending(path: "nudges.json")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        check(!StoreNudges.read(file).exists, "missing nudge state looked unreadable")
+        try! FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        try! Data("broken".utf8).write(to: file)
+        check(StoreNudges.read(file).exists && StoreNudges.read(file).state == nil, "corrupt nudge state looked empty")
+        check(StoreNudges.read(dir).exists && StoreNudges.read(dir).state == nil, "unreadable nudge state looked empty")
+
+        var retry = MonitorRetry()
+        check(retry.canOpen, "initial monitor did not open")
+        retry.failed()
+        check(!retry.canOpen, "failed monitor reopened while locked")
+        retry.unlocked()
+        check(retry.canOpen, "failed monitor did not retry on unlock")
+        retry.failed()
+        retry.unlocked()
+        check(!retry.canOpen, "failed monitor retried twice")
+
+        var readings = CircleReadings()
+        let date = morning()
+        check(readings.entered("a", on: date), "new circle entry was lost")
+        check(!readings.entered("a", on: date), "replayed circle entry was accepted")
+        check(readings.entered("a", on: date.addingTimeInterval(1)), "next circle entry was lost")
+    }
+
     private static func departures() {
         let t = morning()
         check(!StoreNudges.left(nil, since: t), "a visit with no departure was dropped")
@@ -645,6 +674,33 @@ enum ShoppingChecks {
             return []
         }
         check(all?.isEmpty == true && started == [1, 2], "searches during a trip didn't all run")
+    }
+
+    private static func expiration() async {
+        await BackgroundTime.run("shopping checks") { time in
+            check(time.active, "background work began expired")
+            let rows = await StoreNudges.search([1, 2], while: { time.active }) { request in
+                check(request == 1, "a search started after expiration")
+                time.expire()
+                try await Task.sleep(for: .seconds(5))
+                preconditionFailure("the expired wait was not canceled")
+            }
+            check(rows == nil && !time.active, "an expired search produced results")
+            check(!time.end(), "background work finished a second time")
+            let delivery = await Notices.settle(.now, still: { time.active }, submit: {
+                preconditionFailure("an expired arrival tried to post")
+            })
+            check(delivery == .drop, "expiration counted a notice")
+        }
+        let failed = await StoreNudges.search([1, 2], while: { true }) { _ in
+            throw URLError(.notConnectedToInternet)
+        }
+        check(failed == nil, "a failed search would clear the last watch list")
+        let partial = await StoreNudges.search([1, 2], while: { true }) { request in
+            if request == 1 { throw URLError(.notConnectedToInternet) }
+            return []
+        }
+        check(partial?.isEmpty == true, "a partial Maps failure dropped the successful search")
     }
 
     // A notice the limit lets through goes only once it's posted, and a

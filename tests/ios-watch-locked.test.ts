@@ -352,7 +352,7 @@ test('every change a trip’s table is dropped for drops the Watch’s too, and 
   // work there, which runs in a Task and asks for a table only once none
   // is current.
   const unlock = nudges.search(
-    /MainActor\.assumeIsolated \{\s*StoreNudges\.shared\.resumeShopping\(\)\s*StoreNudges\.shared\.unlockedIfOwed\(\)\s*\}/,
+    /MainActor\.assumeIsolated \{\s*let nudges = StoreNudges\.shared\s*nudges\.reread\(\)\s*StoreNudges\.shared\.resumeShopping\(\)\s*StoreNudges\.shared\.unlockedIfOwed\(\)\s*nudges\.monitorRetry\.unlocked\(\)/,
   )
   expect(unlock).toBeGreaterThan(-1)
   expect(unlock).toBeLessThan(

@@ -276,10 +276,10 @@ describe('the app carries one store from the nudge to the Watch and Lock Screen'
       'merchantId: merchantId(of: $0.id, on: day)',
     )
     expect(body(nudges, 'func watchHere(')).toContain(
-      'merchantId: merchantId(of: store.place, on: Day.text(now))',
+      'merchantId: merchantId(of: store.place, on: ShoppingTable.localDay(now))',
     )
     expect(body(nudges, 'func watchStore(')).toContain(
-      'merchantId(of: store.place, on: Day.text(now))',
+      'merchantId(of: store.place, on: ShoppingTable.localDay(now))',
     )
     expect(body(nudges, 'func watchHere(')).not.toContain('store.merchantId')
     expect(body(nudges, 'private func tripRow(')).toMatch(

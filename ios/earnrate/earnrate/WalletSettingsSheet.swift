@@ -152,6 +152,12 @@ struct WalletSettingsSheet: View {
                     }
                     .surfaceRows()
                 }
+                #if DEBUG || EARNRATE_PREVIEW
+                Section {
+                    NavigationLink("Performance report", value: Page.performance)
+                }
+                .surfaceRows()
+                #endif
                 Section {
                     if let outside = model.home?.outside {
                         RowLinkTo(title: outside.row) { OutsideAppView(text: outside) }
@@ -188,6 +194,10 @@ struct WalletSettingsSheet: View {
             // purchases (`settings:apple-pay-status` at its end).
             .task {
                 guard let detail = model.screenshotDetail else { return }
+                if detail == "performance" {
+                    detent = .large
+                    path = [.performance]
+                }
                 if detail.hasPrefix("apple-pay") {
                     detent = .large
                     while settings == nil {
@@ -277,6 +287,14 @@ struct WalletSettingsSheet: View {
                 case .applePay:
                     if let applePay = model.home?.applePay { ApplePaySetupView(text: applePay) }
                 case .watchPurchases: WatchPurchasesView()
+                #if DEBUG || EARNRATE_PREVIEW
+                case .performance:
+                    #if DEBUG
+                    PerformanceReportView(fixture: model.screenshotDetail == "performance")
+                    #else
+                    PerformanceReportView(fixture: false)
+                    #endif
+                #endif
                 }
             }
             #if DEBUG
@@ -327,6 +345,9 @@ private enum Page: Hashable {
     case spending
     case applePay // only from `-EarnrateOpen settings:apple-pay`; the row is a link
     case watchPurchases
+    #if DEBUG || EARNRATE_PREVIEW
+    case performance
+    #endif
 }
 
 // "My spending" with "Typical" or "$2,340/mo" beside it, under it at the

@@ -160,6 +160,78 @@ test('a credit row carries its period', () => {
   })
 })
 
+test('successive tables use the current place mapping, wallet, and credit month', () => {
+  const first = table(RESERVE, ['Lyft', 'Uber', 'Costco'])
+  expect(first.places).toEqual([
+    { id: 'place-0', merchantId: 'lyft' },
+    { id: 'place-1', merchantId: 'uber' },
+  ])
+  expect(first.stores.lyft?.keys.period).toBe('2026-12')
+
+  const changed = table(RESERVE, [], {
+    places: [
+      { id: 'place-0', query: 'Uber', exact: true },
+      { id: 'place-1', query: 'Lyft', exact: true, muted: true },
+      { id: 'place-2', query: 'Costco', exact: true },
+    ],
+  })
+  expect(changed.places).toEqual([{ id: 'place-0', merchantId: 'uber' }])
+  expect(changed.stores.uber).toEqual(first.stores.uber)
+  expect(changed.stores.lyft).toBeUndefined()
+  expect(changed.stores.costco).toBeUndefined()
+
+  const nextMonth = table(RESERVE, ['Uber'], { today: '2027-01-01' })
+  expect(nextMonth.stores.uber?.keys.period).toBe('2027-01')
+
+  const spent = {
+    cards: [
+      {
+        id: 'amex-delta-skymiles-reserve',
+        enrolled: ['rideshare'],
+        credit_usage: { rideshare: { period: '2026-12', used: 10 } },
+      },
+      ...RESERVE.cards.slice(1),
+    ],
+  }
+  const afterUse = table(spent, ['Uber'])
+  expect(afterUse.stores.uber?.keys.creditId).toBeNull()
+  expect(afterUse.stores.uber?.keys.cardId).toBe('citi-double-cash')
+})
+
+test('a place rebuild reuses picks and misses until the time zone or catalog changes', () => {
+  const wallet = {
+    cards: [{ id: 'barclays-jetblue-plus' }, { id: 'capital-one-quicksilver' }],
+    valuations: { 'trueblue-points': 1.35 },
+  }
+  const picks = vi.spyOn(lock, 'lockPickFor')
+  const zone = 'America/Los_Angeles'
+  try {
+    const first = table(wallet, ['Whole Foods Market', 'In-N-Out'], { zone })
+    expect(first.places).toEqual([{ id: 'place-0', merchantId: 'whole-foods' }])
+    expect(picks).toHaveBeenCalledTimes(2)
+
+    picks.mockClear()
+    const changed = table(wallet, ['In-N-Out', 'Whole Foods'], { zone })
+    expect(changed.places).toEqual([
+      { id: 'place-1', merchantId: 'whole-foods' },
+    ])
+    expect(changed.stores).toEqual(first.stores)
+    expect(picks).not.toHaveBeenCalled()
+
+    const away = { zone: 'America/New_York' }
+    expect(table(wallet, ['Whole Foods', 'In-N-Out'], away)).toEqual(first)
+    expect(picks).toHaveBeenCalledTimes(2)
+
+    picks.mockClear()
+    useCatalog(catalog, 'cache-test-update')
+    expect(table(wallet, ['Whole Foods', 'In-N-Out'], away)).toEqual(first)
+    expect(picks).toHaveBeenCalledTimes(2)
+  } finally {
+    picks.mockRestore()
+    useCatalog(catalog)
+  }
+})
+
 test('uses an eligible card at Costco and skips muted and inexact places', () => {
   const rental = {
     cards: [{ id: 'chase-ink-business-cash' }, { id: 'citi-double-cash' }],
@@ -593,6 +665,7 @@ let fields = ShoppingTable.fields(
     places: [(id: "A", query: "Whole Foods Market", kind: nil, muted: false, exact: true)],
     targets: "{\\"periods\\":[]}",
     day: "${TODAY}",
+    zone: "UTC",
     abroad: false
 )
 let sent = try! JSONSerialization.data(withJSONObject: fields, options: [.sortedKeys])
@@ -696,7 +769,7 @@ describe.skipIf(!swiftc)('the app decodes the table', () => {
       `place:place-1:${TODAY}:3 Citi Double Cash | 2% cash back | - | #6aa7a8`,
       'place:place-0:2026-12-07:3 none',
       `store:whole-foods:${TODAY}:4 none`,
-      `{"abroad":false,"places":[{"exact":true,"id":"A","kind":null,"muted":false,"query":"Whole Foods Market"}],"targets":{"periods":[]},"today":"${TODAY}"}`,
+      `{"abroad":false,"places":[{"exact":true,"id":"A","kind":null,"muted":false,"query":"Whole Foods Market"}],"targets":{"periods":[]},"today":"${TODAY}","zone":"UTC"}`,
     ])
   })
 

@@ -1011,13 +1011,14 @@ struct BillRequest: Equatable {
     // against the offers being watched. Announcements are set again after
     // every look, a 304 included.
     func checkForData() async {
-        guard case .ready(let engine) = phase, !checkingData else { return }
+        guard !Task.isCancelled, case .ready(let engine) = phase, !checkingData else { return }
         checkingData = true
         defer { checkingData = false }
         let before = dataVersion
         guard let (fresh, stored, version) = await Self.downloadNewer(engine) else {
+            guard !Task.isCancelled else { return }
             await useChecks()
-            await Announcements.plan(engine: engine)
+            if !Task.isCancelled { await Announcements.plan(engine: engine) }
             return
         }
         guard case .ready = phase else { return }
@@ -1025,16 +1026,16 @@ struct BillRequest: Equatable {
         WatchHereTable.shared.invalidate()
         source = CardData.Source(catalog: stored, downloaded: true)
         worker = nil
+        lastTargets = nil
         phase = .ready(fresh)
-        await useChecks(fresh: true)
         dataVersion = version.version
         dataDownloaded = true
+        // A committed catalog must refresh its in-memory views even on expiry.
+        await useChecks(fresh: true)
         home = try? await request("home", Self.homeFields)
         try? await refreshWallet()
         await loadPartner()
-        await OfferWatch.check(fresh)
-        await CardChanges.check(fresh, after: before, version: version.version)
-        await Announcements.plan(engine: fresh)
+        await finishDataRefresh(fresh, after: before, version: version.version)
     }
 
     // The check days stored with the last version file, on the engines
@@ -1053,6 +1054,7 @@ struct BillRequest: Equatable {
     // screens haven't opened an engine: the check runs on the process's
     // first engine, and the screens open whatever data is stored by then.
     func refreshInBackground() async {
+        guard !Task.isCancelled else { return }
         OfferWatch.scheduleRefresh()
         if isReady {
             await checkForData()
@@ -1062,23 +1064,39 @@ struct BillRequest: Equatable {
               let before = try? await engine.info().version
         else { return }
         guard let (fresh, _, version) = await Self.downloadNewer(engine) else {
-            await Announcements.plan(engine: engine)
+            if !Task.isCancelled { await Announcements.plan(engine: engine) }
             return
         }
-        if !isReady { EngineLoader.reset() }
-        await OfferWatch.check(fresh)
-        await CardChanges.check(fresh, after: before, version: version.version)
-        await Announcements.plan(engine: fresh)
+        if !isReady {
+            nudging?.cancel()
+            lastTargets = nil
+            EngineLoader.reset()
+        }
+        await finishDataRefresh(fresh, after: before, version: version.version)
+    }
+
+    private func finishDataRefresh(_ engine: Engine, after before: String, version: String) async {
+        await CardChanges.check(engine, after: before, version: version)
+        guard !Task.isCancelled else { return }
+        await OfferWatch.check(engine)
+        guard !Task.isCancelled else { return }
+        await Announcements.plan(engine: engine)
     }
 
     // A newer release from earnrate.dev, checked and stored, with an engine
     // on it; nil when there's none, it's been checked today, or it fails.
     nonisolated private static func downloadNewer(_ engine: Engine) async -> (Engine, String, CatalogVersion)? {
+        guard !Task.isCancelled else { return nil }
+        let finish = PerformanceSignposts.begin("Catalog refresh")
+        defer { finish() }
         let base = dataBase
         let defaults = UserDefaults.standard
+        // The first off list can arrive between the version request and a failed catalog download.
+        var attemptKey: String {
+            defaults.stringArray(forKey: CardData.featureOffKey) == nil ? "cardDataFirstAttempt" : dataCheckedKey
+        }
         if base == CardDataFetcher.site,
-           defaults.stringArray(forKey: CardData.featureOffKey) != nil,
-           let last = defaults.object(forKey: dataCheckedKey) as? Date,
+           let last = defaults.object(forKey: attemptKey) as? Date,
            Date.now.timeIntervalSince(last) < 24 * 60 * 60 {
             return nil
         }
@@ -1088,11 +1106,15 @@ struct BillRequest: Equatable {
             let hasMetadata = defaults.bool(forKey: CardData.newsSavedKey) && defaults.stringArray(forKey: CardData.featureOffKey) != nil
             let sent = hasMetadata ? defaults.string(forKey: CardData.etagKey) : nil
             let latest = try await fetcher.latest(etag: sent)
-            defaults.set(Date.now, forKey: dataCheckedKey)
-            guard case .version(let release, let etag, let checks, let news, let off) = latest else { return nil }
+            try Task.checkCancellation()
+            guard case .version(let release, let etag, let checks, let news, let off) = latest else {
+                defaults.set(Date.now, forKey: dataCheckedKey)
+                return nil
+            }
             CardData.saveChecks(checks)
             CardData.saveNews(news)
             await useFeatureOff(off)
+            try Task.checkCancellation()
             // The ETag is kept once this release is dealt with, so a check
             // that fails partway is tried again. A release this engine
             // refused once isn't downloaded again.
@@ -1100,32 +1122,44 @@ struct BillRequest: Equatable {
                   release.isNewer(than: current.version),
                   defaults.string(forKey: CardData.refusedKey) != release.version
             else {
+                defaults.set(Date.now, forKey: dataCheckedKey)
                 defaults.set(etag, forKey: CardData.etagKey)
                 return nil
             }
             let file = try await fetcher.catalog(release.version)
+            try Task.checkCancellation()
             #if DEBUG
             let clock = ContinuousClock()
             let began = clock.now
             #endif
-            let checked = await Task.detached(priority: .utility) { () async throws -> (Engine, String, CatalogVersion) in
+            let validation = Task.detached(priority: .utility) { () async throws -> (Engine, String, CatalogVersion) in
+                try Task.checkCancellation()
                 let fresh = try Engine()
                 let stored = try await fresh.adopt(file, bundle: CardData.bundled().catalog)
+                try Task.checkCancellation()
                 let version = try await fresh.info()
                 guard version.isNewer(than: current.version) else {
                     throw Engine.Failure.script("Card data \(version.version) isn't newer.")
                 }
-                try CardData.save(stored, version)
                 return (fresh, stored, version)
-            }.result
+            }
+            let checked = await withTaskCancellationHandler {
+                await validation.result
+            } onCancel: {
+                validation.cancel()
+            }
+            try Task.checkCancellation()
             #if DEBUG
             print("card data: \(release.version) checked in \(began.duration(to: clock.now)): \(checked.map { _ in "used" })")
             #endif
             switch checked {
             case .success(let result):
+                try CardData.save(result.1, result.2)
+                defaults.set(Date.now, forKey: dataCheckedKey)
                 defaults.set(etag, forKey: CardData.etagKey)
                 return result
             case .failure(let error as Engine.Failure):
+                defaults.set(Date.now, forKey: dataCheckedKey)
                 defaults.set(etag, forKey: CardData.etagKey)
                 defaults.set(release.version, forKey: CardData.refusedKey)
                 throw error
@@ -1133,6 +1167,8 @@ struct BillRequest: Equatable {
                 throw error
             }
         } catch {
+            guard !Task.isCancelled, !(error is CancellationError), (error as? URLError)?.code != .cancelled else { return nil }
+            defaults.set(Date.now, forKey: attemptKey)
             #if DEBUG
             print("card data: \(error.localizedDescription)")
             #endif
@@ -1141,6 +1177,7 @@ struct BillRequest: Equatable {
     }
 
     private static func useFeatureOff(_ off: [String]) {
+        guard !Task.isCancelled else { return }
         CardData.saveFeatureOff(off)
         let hadLockScreen = PreviewFeatures.on(.lockScreen)
         let hadWatchPurchases = WatchBooking.enabled
@@ -2371,14 +2408,16 @@ struct BillRequest: Equatable {
     // The wallet and spending one ask sends the engine, read once before
     // any wait: a save landing during the wait would otherwise be worked
     // out and kept under the key of the wallet before it.
-    private struct Sent {
+    struct Sent {
         let wallet: Data?
         let spending: [String: Double]
+
+        var walletHash: SHA256.Digest? { wallet.map { SHA256.hash(data: $0) } }
     }
 
     private func sending() -> Sent { Sent(wallet: wallet.load(), spending: spending) }
 
-    private func readableWallet() throws -> Sent {
+    func readableWallet() throws -> Sent {
         do {
             return Sent(wallet: try wallet.read(), spending: spending)
         } catch {
@@ -3076,6 +3115,10 @@ struct BillRequest: Equatable {
         return try await raw(name, fields, wallet: true, worker: onWorker, sent: sent)
     }
 
+    func shoppingTable(_ fields: [String: Any], sent: Sent) async throws -> Data {
+        try await raw("shoppingTable", fields, wallet: true, worker: true, sent: sent)
+    }
+
     private func raw(_ name: String, _ fields: [String: Any], wallet withWallet: Bool, worker onWorker: Bool, sent: Sent?) async throws -> Data {
         let main: Engine
         if case .ready(let ready) = phase {
@@ -3606,29 +3649,75 @@ struct BillRequest: Equatable {
         nudging?.cancel()
         let task = Task<Void, Never> { [weak self] in await self?.workOutNudges() }
         nudging = task
-        await task.value
+        await withTaskCancellationHandler {
+            await task.value
+        } onCancel: {
+            task.cancel()
+        }
+    }
+
+    private struct NudgeBasis: Equatable {
+        let wallet: SHA256.Digest?
+        let catalog: String
+        let day: String
+        let zone: String
+        let picked: [String]
+        let abroad: Bool
+        let country: String?
+    }
+
+    @ObservationIgnored private var lastTargets: (basis: NudgeBasis, json: String)?
+
+    private func nudgeBasis(_ sent: Sent, catalog: String) -> NudgeBasis {
+        let zone = TimeZone.current
+        let abroad = AbroadMode.shared.on
+        return NudgeBasis(
+            wallet: sent.walletHash, catalog: catalog, day: ShoppingTable.localDay(zone: zone),
+            zone: zone.identifier, picked: PlaceKinds.shared.kinds,
+            abroad: abroad, country: abroad ? AbroadMode.shared.country : nil
+        )
     }
 
     private func workOutNudges() async {
         let nudges = StoreNudges.shared
-        guard nudges.monitoring, UIApplication.shared.isProtectedDataAvailable,
-              let sent = try? readableWallet() else { return }
-        let abroad = AbroadMode.shared.on
-        // Rental counters' coverage differs by country: abroad, the engine
-        // names a card's only for the country found.
-        let country: Any = abroad ? orNull(AbroadMode.shared.country) : NSNull()
-        if let data = try? await raw("nudgeTargets", ["picked": PlaceKinds.shared.kinds, "abroad": abroad, "country": country], wallet: true, worker: true, sent: sent), !Task.isCancelled {
-            nudges.useTargets(String(decoding: data, as: UTF8.self))
+        guard !Task.isCancelled, nudges.monitoring, UIApplication.shared.isProtectedDataAvailable,
+              let sent = try? readableWallet(),
+              let catalog = try? await purchaseEngine().info().version, !catalog.isEmpty else { return }
+        let basis = nudgeBasis(sent, catalog: catalog)
+        let isCurrent = {
+            guard !Task.isCancelled, nudges.monitoring, UIApplication.shared.isProtectedDataAvailable,
+                  !self.isReady || self.dataVersion == catalog,
+                  let now = try? self.readableWallet() else { return false }
+            return self.nudgeBasis(now, catalog: catalog) == basis
         }
-        let places: [[String: Any]] = nudges.places.map { ["id": $0.id, "query": $0.query, "kind": orNull($0.kind)] }
-        guard let data = try? await raw("arrivals", ["places": places, "abroad": abroad, "country": country], wallet: true, worker: true, sent: sent),
+        guard isCurrent() else { return }
+        let dateAndCountry: [String: Any] = ["today": basis.day, "abroad": basis.abroad, "country": orNull(basis.country)]
+        if let cached = lastTargets, cached.basis == basis {
+            PerformanceSignposts.event("Store targets reused")
+            nudges.useTargets(cached.json)
+        } else {
+            let finish = PerformanceSignposts.begin("Store targets")
+            defer { finish() }
+            var fields = dateAndCountry
+            fields["picked"] = basis.picked
+            if let data = try? await raw("nudgeTargets", fields, wallet: true, worker: isReady, sent: sent), isCurrent() {
+                let json = String(decoding: data, as: UTF8.self)
+                lastTargets = (basis, json)
+                nudges.useTargets(json)
+            }
+        }
+        guard isCurrent() else { return }
+        let watched = nudges.places
+        var fields = dateAndCountry
+        fields["places"] = watched.map { ["id": $0.id, "query": $0.query, "kind": orNull($0.kind)] }
+        guard let data = try? await raw("arrivals", fields, wallet: true, worker: isReady, sent: sent),
               let found = try? JSONDecoder().decode(ArrivalPeriods.self, from: data),
-              !Task.isCancelled
+              isCurrent(), watched == nudges.places
         else { return }
         nudges.useNudges(found.periods)
         await nudges.prepareTable()
         #if DEBUG
-        await debugNudges(nudges)
+        if !Task.isCancelled { await debugNudges(nudges) }
         #endif
     }
 
