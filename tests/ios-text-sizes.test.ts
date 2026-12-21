@@ -104,6 +104,7 @@ test('six decorative dots sit above the title without taking toolbar space', asy
     components.indexOf('struct EarnrateWordmark: View'),
   )
   expect(dots).toContain('ForEach(0..<6')
+  expect(dots).toContain('.foregroundStyle(Color("AccentColor"))')
   expect(dots).toContain('.accessibilityHidden(true)')
 
   const marks = components.slice(
@@ -119,6 +120,7 @@ test('six decorative dots sit above the title without taking toolbar space', asy
   expect(app).toContain(
     'EarnrateWordmark(title: welcome.title, font: .system(size: wordmarkSize))',
   )
+  expect(app.match(/EarnrateWordmark\(/g)).toHaveLength(1)
   expect(app).not.toContain('Text(welcome.title)')
   expect(await swift('earnrate', 'AboutView.swift')).toContain(
     'EarnrateWordmark()',
