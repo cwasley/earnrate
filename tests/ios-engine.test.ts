@@ -7252,6 +7252,25 @@ describe('the app says it in figures, with the sentences a tap away', () => {
     }
   })
 
+  test('notification offer titles match their Settings switches', async () => {
+    const swift = await readFile(
+      'ios/earnrate/earnrate/NotificationOffers.swift',
+      'utf8',
+    )
+    const settings = walletSettings({})
+    const titles = swift.slice(
+      swift.indexOf('private var title:'),
+      swift.indexOf('private var line:'),
+    )
+    for (const [kind, label] of Object.entries({
+      store: home().nudges.toggle,
+      deadlines: settings.reminders.label,
+      changes: settings.cardChanges.label,
+      news: settings.announcements.label,
+    }))
+      expect(titles).toContain(`case .${kind}: "${label}"`)
+  })
+
   test("settings footers are one line and where it's worked out, with only what they don't say a tap away", () => {
     const s = walletSettings({})
     for (const x of [s.reminders, s.cardChanges])
