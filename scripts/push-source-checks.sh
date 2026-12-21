@@ -12,6 +12,16 @@
 set -eu
 results=$(cd "$(dirname "$1")" && pwd)/$(basename "$1")
 message=$2
+mode=${3:-dates}
+if [ "$mode" = weekly ]; then
+  for part in other.json amex.json; do
+    if [ ! -f "$results/$part" ]; then
+      echo "::warning::Missing $part from the weekly check. Skipping weekly history."
+      : > weekly-summary.md
+      exit 0
+    fi
+  done
+fi
 branch=source-checks
 dir=.source-checks
 
@@ -38,12 +48,18 @@ while :; do
     git worktree add --detach "$dir"
     (cd "$dir" && git checkout --orphan "$branch" && git rm -rfq .)
   fi
-  yarn -s check-sources --apply "$results" --record "$dir/checks/sources.json"
+  if [ "$mode" = weekly ]; then
+    file=checks/weekly-failures.json
+    node src/sources/weekly-bin.ts "$dir/$file" "$results/other.json" "$results/amex.json" > weekly-summary.md
+  else
+    file=checks/sources.json
+    yarn -s check-sources --apply "$results" --record "$dir/$file"
+  fi
   (
     cd "$dir"
-    git add checks/sources.json
+    git add "$file"
     if git diff --cached --quiet; then
-      echo 'No checked date moved.'
+      echo "No change to $file."
       exit 0
     fi
     git commit -qm "$message"
