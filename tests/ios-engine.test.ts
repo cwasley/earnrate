@@ -5599,8 +5599,8 @@ describe('abroad', () => {
   })
 
   test('the app says it assumes abroad, with a way back', () => {
-    expect(home().abroad.named).toBe('In {country} · ranked after foreign fees')
-    expect(home().abroad.plain).toMatch(/^[A-Z]/)
+    expect(home().abroad.named).toBe('Picks for {country}')
+    expect(home().abroad.plain).toBe('Picks for abroad')
     expect(home().abroad.until).toEqual({
       today: 'Until {time}',
       tomorrow: 'Until {time} tomorrow',

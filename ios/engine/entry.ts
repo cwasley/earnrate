@@ -929,8 +929,8 @@ export type AbroadText = {
 }
 
 const ABROAD_TEXT: AbroadText = {
-  named: 'In {country} · ranked after foreign fees',
-  plain: 'Ranked after foreign fees',
+  named: 'Picks for {country}',
+  plain: 'Picks for abroad',
   until: { today: 'Until {time}', tomorrow: 'Until {time} tomorrow' },
   back: "I'm in the U.S.",
   open: 'Opens the trip page',
