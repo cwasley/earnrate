@@ -132,6 +132,53 @@ rules:
     activate_from: 2026-12-15
     activate_by: 2027-03-14
     note: Only the "top streaming services" Chase lists at chase.com/RewardsCategoryFAQs.
+  - id: q2-2027-gas
+    match: { categories: [gas] }
+    rate: 5
+    cap: five-percent-quarterly
+    requires: { activation: true }
+    valid_from: 2027-04-01
+    valid_to: 2027-06-30
+    activate_from: 2027-03-15
+    activate_by: 2027-06-14
+    note: Not truck stops, marinas, or oil and propane distributors.
+  - id: q2-2027-public-transit
+    match: { categories: [transit] }
+    exclude:
+      {
+        categories: [transit.rideshare, transit.parking, transit.tolls],
+        merchants: [blacklane],
+      }
+    rate: 5
+    cap: five-percent-quarterly
+    requires: { activation: true }
+    valid_from: 2027-04-01
+    valid_to: 2027-06-30
+    activate_from: 2027-03-15
+    activate_by: 2027-06-14
+    note: Public transit only.
+  - id: q2-2027-ev-charging
+    match: { categories: [ev_charging] }
+    rate: 5
+    cap: five-percent-quarterly
+    requires: { activation: true }
+    valid_from: 2027-04-01
+    valid_to: 2027-06-30
+    activate_from: 2027-03-15
+    activate_by: 2027-06-14
+    note: Public charging stations only. The purchase must code as EV charging.
+  - id: q2-2027-live-entertainment
+    match: { categories: [entertainment] }
+    exclude:
+      { categories: [entertainment.amusement_parks, entertainment.attractions] }
+    rate: 5
+    cap: five-percent-quarterly
+    requires: { activation: true }
+    valid_from: 2027-04-01
+    valid_to: 2027-06-30
+    activate_from: 2027-03-15
+    activate_by: 2027-06-14
+    note: Live entertainment only.
 # Listed, never applied to a purchase: earnrate can't tell a
 # non-restaurant DoorDash order from a restaurant one.
 credits:
@@ -175,55 +222,82 @@ evidence:
     quote: 'Activate each quarter to earn 5% cash back on up to $1,500 in combined purchases'
   - rule: q4-2026-grocery
     url: https://creditcards.chase.com/cash-back-credit-cards/freedom/flex
-    quote: 'CURRENT QUARTER Grocery Stores'
+    quote: 'OCT-DEC 2026 PREVIOUS QUARTER Grocery Stores'
   - rule: q4-2026-grocery
     url: https://www.chase.com/personal/credit-cards/rewards-category-faq
     quote: 'Purchases made at gas stations from merchants who also operate grocery stores are not included'
   - rule: q4-2026-grocery
-    url: https://www.chase.com/personal/credit-cards/freedom/flex-learnmore
-    quote: 'This quarter, the deadline for activation is December 14, 2026'
-  - rule: q4-2026-grocery.not_earning
-    url: https://creditcards.chase.com/cash-back-credit-cards/freedom/flex
-    quote: 'CURRENT QUARTER Grocery Stores (excluding Walmart® and Target®)'
-  - rule: q4-2026-dining
-    url: https://www.chase.com/personal/credit-cards/freedom/flex-learnmore
-    quote: 'For Dining purchases, you will earn 7% cash back (3% Dining cash back + 4% bonus category cash back)'
-  - rule: q4-2026-dining
-    url: https://creditcards.chase.com/cash-back-credit-cards/freedom/flex
-    quote: '5% Cash Back rewards total for each $1 spent until $1,500 is spent'
-  - rule: q4-2026-american-red-cross
-    url: https://www.chase.com/personal/credit-cards/freedom/flex-learnmore
-    quote: 'To ensure your charitable donation is eligible for the 5% total Cash Back reward'
-  - rule: q4-2026-american-red-cross
-    url: https://creditcards.chase.com/cash-back-credit-cards/freedom/flex
-    quote: 'American Red Cross'
-  - rule: q4-2026-american-red-cross
-    url: https://www.chase.com/personal/credit-cards/freedom/flex-learnmore
-    quote: 'Local chapters may not be eligible due to transaction processing procedures'
-  - rule: q1-2027-grocery
-    url: https://creditcards.chase.com/cash-back-credit-cards/freedom/flex
-    quote: 'NEXT QUARTER Grocery Stores'
-  - rule: q1-2027-grocery
-    url: https://www.chase.com/personal/credit-cards/freedom/flex-learnmore
-    quote: "You can activate the next quarter's categories starting December 15, 2026"
-  - rule: q1-2027-grocery
     url: https://www.chase.com/personal/credit-cards/education/rewards-benefits/guide-to-chase-freedom-flex-rotating-bonus-categories
     quote: 'Cardmembers can activate these bonus categories until the 14th day of the third month in the quarter'
+  - rule: q4-2026-grocery.not_earning
+    url: https://creditcards.chase.com/cash-back-credit-cards/freedom/flex
+    quote: 'OCT-DEC 2026 PREVIOUS QUARTER Grocery Stores (excluding Walmart® and Target®)'
+  - rule: q4-2026-dining
+    url: https://www.chase.com/personal/credit-cards/freedom/flex-learnmore
+    quote: 'Dining American Red Cross® Activation period closed'
+  - rule: q4-2026-dining
+    url: https://creditcards.chase.com/cash-back-credit-cards/freedom/flex
+    quote: 'Earn 3% on dining at restaurants, including takeout and eligible delivery services'
+  - rule: q4-2026-dining
+    url: https://creditcards.chase.com/cash-back-credit-cards/freedom/flex
+    quote: 'each quarter that you activate the bonus (4% additional Cash Back rewards'
+  - rule: q4-2026-american-red-cross
+    url: https://www.chase.com/personal/credit-cards/freedom/flex-learnmore
+    quote: 'Dining American Red Cross® Activation period closed'
+  - rule: q1-2027-grocery
+    url: https://creditcards.chase.com/cash-back-credit-cards/freedom/flex
+    quote: 'JAN-MAR 2027 CURRENT QUARTER Grocery Stores'
+  - rule: q1-2027-grocery
+    url: https://creditcards.chase.com/cash-back-credit-cards/freedom/flex
+    quote: 'Activate starting December 15, 2026'
+  - rule: q1-2027-grocery
+    url: https://www.chase.com/personal/credit-cards/freedom/flex-learnmore
+    quote: 'This quarter, the deadline for activation is March 14, 2027'
   - rule: q1-2027-grocery.not_earning
     url: https://creditcards.chase.com/cash-back-credit-cards/freedom/flex
-    quote: 'NEXT QUARTER Grocery Stores (excluding Walmart® and Target®)'
+    quote: 'JAN-MAR 2027 CURRENT QUARTER Grocery Stores (excluding Walmart® and Target®)'
   - rule: q1-2027-streaming
     url: https://creditcards.chase.com/cash-back-credit-cards/freedom/flex
     quote: 'Top Streaming Services'
   - rule: q1-2027-streaming
-    url: https://www.chase.com/personal/credit-cards/freedom/flex-learnmore
-    quote: "You can activate the next quarter's categories starting December 15, 2026"
+    url: https://creditcards.chase.com/cash-back-credit-cards/freedom/flex
+    quote: 'Activate starting December 15, 2026'
   - rule: q1-2027-streaming
-    url: https://www.chase.com/personal/credit-cards/education/rewards-benefits/guide-to-chase-freedom-flex-rotating-bonus-categories
-    quote: 'Cardmembers can activate these bonus categories until the 14th day of the third month in the quarter'
+    url: https://www.chase.com/personal/credit-cards/freedom/flex-learnmore
+    quote: 'This quarter, the deadline for activation is March 14, 2027'
   - rule: q1-2027-streaming
     url: https://www.chase.com/personal/credit-cards/rewards-category-faq
     quote: 'Only subscriptions paid for, or purchases made with the following select merchants will qualify'
+  - rule: q2-2027-gas
+    url: https://creditcards.chase.com/cash-back-credit-cards/freedom/flex
+    quote: 'APR-JUN 2027 NEXT QUARTER Gas Stations Public Transit EV Charging Live Entertainment'
+  - rule: q2-2027-gas
+    url: https://www.chase.com/personal/credit-cards/rewards-category-faq
+    quote: 'truck stops, boat marinas, oil and propane distributors, and home heating companies'
+  - rule: q2-2027-public-transit
+    url: https://creditcards.chase.com/cash-back-credit-cards/freedom/flex
+    quote: 'APR-JUN 2027 NEXT QUARTER Gas Stations Public Transit EV Charging Live Entertainment'
+  - rule: q2-2027-ev-charging
+    url: https://creditcards.chase.com/cash-back-credit-cards/freedom/flex
+    quote: 'APR-JUN 2027 NEXT QUARTER Gas Stations Public Transit EV Charging Live Entertainment'
+  - rule: q2-2027-ev-charging
+    url: https://www.chase.com/personal/credit-cards/rewards-category-faq
+    quote: 'electric vehicle (EV) charging services at charging stations available to the public'
+  - rule: q2-2027-ev-charging
+    url: https://www.chase.com/personal/credit-cards/rewards-category-faq
+    quote: 'will qualify only if the merchant classifies these purchases as EV charging services'
+  - rule: q2-2027-live-entertainment
+    url: https://creditcards.chase.com/cash-back-credit-cards/freedom/flex
+    quote: 'APR-JUN 2027 NEXT QUARTER Gas Stations Public Transit EV Charging Live Entertainment'
+  - rule: q2-2027-gas
+    url: https://creditcards.chase.com/cash-back-credit-cards/freedom/flex
+    quote: 'Activate each quarter to earn 5% cash back on up to $1,500 in combined purchases'
+  - rule: q2-2027-gas
+    url: https://www.chase.com/personal/credit-cards/freedom/flex-learnmore
+    quote: "You can activate the next quarter's categories starting March 15, 2027"
+  - rule: q2-2027-gas
+    url: https://www.chase.com/personal/credit-cards/education/rewards-benefits/guide-to-chase-freedom-flex-rotating-bonus-categories
+    quote: 'Cardmembers can activate these bonus categories until the 14th day of the third month in the quarter'
   - rule: pools_into
     url: https://www.chase.com/personal/credit-cards/education/rewards-benefits/how-to-combine-chase-credit-card-points-in-household
     quote: 'You can combine points from one Chase card to another Chase card on your account'
@@ -249,4 +323,4 @@ evidence:
     url: https://www.chase.com/personal/credit-cards/rewards-category-faq
     quote: 'Bakeries, caterers, meal kit delivery services, and gift card merchants are not included in the category.'
 todo:
-  - 'Q2 2027 (Apr-Jun) shows "Coming Soon"; add it after Chase posts it (activation opens March 15, 2027).'
+  - 'Add Q3 2027 when Chase posts it. Activation opens June 15, 2027.'

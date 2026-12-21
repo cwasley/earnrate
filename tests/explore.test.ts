@@ -385,7 +385,7 @@ describe('a year of spending', () => {
     const sim = simulateWallet(catalog, wallet, lines, TODAY, [flex.id])
     // Q4 2026 and Q1 2027: $1,500 at 5% and $600 at 1% each. Q2–Q3 2027: 1%.
     expect(sim.rewards).toBe(204)
-    expect(sim.notes[0]).toMatch(/Q2–Q3 2027 aren't in earnrate's data yet/)
+    expect(sim.notes[0]).toMatch(/Q3 2027 aren't in earnrate's data yet/)
     const unheld = simulateWallet(catalog, wallet, lines, TODAY)
     expect(unheld.rewards).toBe(204)
     expect(unheld.notes.join(' ')).not.toMatch(/data yet/)
@@ -403,7 +403,7 @@ describe('a year of spending', () => {
     expect(notes.join(' ')).not.toMatch(/data yet/)
     const explored = exploreCards(
       catalog,
-      query({ category: 'grocery.supermarket', date: '2027-04-10' }),
+      query({ category: 'grocery.supermarket', date: '2027-07-10' }),
       casual,
     )
     expect(explored.ranked.some((e) => e.cardId === 'chase-freedom-flex')).toBe(

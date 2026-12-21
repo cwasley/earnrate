@@ -143,8 +143,11 @@ describe('quarterly pages', () => {
       for (const qc of q.cards) {
         expect(html).toContain(`/cards/${qc.card.id}`)
         if (qc.kind === 'rotating' && qc.rules.length === 0) {
+          const issuer = catalog.issuers.find((i) => i.id === qc.card.issuer)
           expect(html).toContain(
-            esc(rotationGapText(ctx.shortName(qc.card.id), q.key)),
+            esc(
+              rotationGapText(ctx.shortName(qc.card.id), q.key, issuer?.name),
+            ),
           )
           continue
         }

@@ -99,14 +99,14 @@ describe(
       ).toBe(89)
     })
 
-    test('Freedom Unlimited + Freedom Flex: 76 with the quarter activated, 73 without', () => {
+    test('Freedom Unlimited + Freedom Flex: 77 with the quarter activated, 75 without', () => {
       const ids = ['chase-freedom-unlimited', 'chase-freedom-flex']
       const set = withCard(plain(ids), 'chase-freedom-flex', {
         activated: FLEX_Q4,
       })
-      expect(score(set).score).toBe(76)
+      expect(score(set).score).toBe(77)
       expect(score(set).yardstickKind).toBe('add')
-      expect(score(plain(ids)).score).toBe(73)
+      expect(score(plain(ids)).score).toBe(75)
     })
 
     test('the Chase trio: 81 with the hotel credit used, 79 with the quarter not activated', () => {
@@ -117,8 +117,8 @@ describe(
       expect(now.todos).toEqual([])
       const left = score(base)
       expect(left.score).toBe(79)
-      expect(Math.round(left.net)).toBe(555)
-      expect(Math.round(left.netSetUp)).toBe(572)
+      expect(Math.round(left.net)).toBe(566)
+      expect(Math.round(left.netSetUp)).toBe(583)
       const [todo] = left.raise
       expect(todo).toMatchObject({
         kind: 'todo',
@@ -157,25 +157,25 @@ describe(
       expect(score(answered(catalog, base, 'all')).score).toBe(92)
     })
 
-    test('the nine-card example wallet: 60 and 94 as the file stands, 61 and 95 with the quarter activated', async () => {
+    test('the nine-card example wallet: 62 and 95 as the file stands, 63 and 96 with the quarter activated', async () => {
       const file = await exampleInput(catalog)
       const middle = answered(catalog, file, ORDINARY)
-      expect(score(file).score).toBe(60)
-      expect(score(middle).score).toBe(94)
+      expect(score(file).score).toBe(62)
+      expect(score(middle).score).toBe(95)
       const active = (i: ScoreInput) =>
         withCard(i, 'chase-freedom-flex', { activated: FLEX_Q4 })
-      expect(score(active(file)).score).toBe(61)
+      expect(score(active(file)).score).toBe(63)
       const s = score(active(middle))
-      expect(s.score).toBe(95)
+      expect(s.score).toBe(96)
       expect(s.rank).toBe('5x')
       expect(s.yardstickKind).toBe('add')
       expect(s.rows.cards.cardId).toBe('usbank-altitude-connect')
-      expect(Math.round(s.yardstick - s.netSetUp)).toBe(47)
+      expect(Math.round(s.yardstick - s.netSetUp)).toBe(42)
       const row = s.raise.at(-1)
       expect(row).toMatchObject({
         kind: 'card',
         cardId: 'usbank-altitude-connect',
-        points: 5,
+        points: 4,
       })
       if (row?.kind !== 'card') throw new Error('no card row')
       expect(score(withAdded(active(middle), row)).score).toBe(100)
@@ -221,7 +221,7 @@ describe(
       expect(score(withAdded(input, row)).score).toBe(0)
     })
 
-    test('the cash-back nine: 97, and 100 with Altitude Connect, which adds $36 a year', () => {
+    test('the cash-back nine: 97, and 100 with Altitude Connect, which adds $32 a year', () => {
       let input = answered(catalog, plain(CASHBACK_NINE, ['amazon-prime']), {
         'amex-blue-cash-preferred': ['disney-streaming'],
       })
@@ -243,10 +243,10 @@ describe(
         points: 3,
         cardId: 'usbank-altitude-connect',
       })
-      expect(Math.round(s.net)).toBe(1041)
+      expect(Math.round(s.net)).toBe(1052)
       const row = s.raise.at(-1)
       if (row?.kind !== 'card') throw new Error('no card row')
-      expect(Math.round(row.dollars)).toBe(36)
+      expect(Math.round(row.dollars)).toBe(32)
       expect(score(withAdded(input, row)).score).toBe(100)
     })
 

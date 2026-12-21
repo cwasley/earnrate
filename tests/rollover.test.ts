@@ -154,7 +154,7 @@ describe("today's date and time zones", () => {
   })
 })
 
-describe('Chase Freedom Flex: Q4 2026 to Q1 2027', () => {
+describe('Chase Freedom Flex: Q4 2026 to Q2 2027', () => {
   const flex = cardOf('chase-freedom-flex')
   const q4Only = WalletSchema.parse({
     cards: [{ id: 'chase-freedom-flex', activated: ['q4-2026-grocery'] }],
@@ -171,11 +171,41 @@ describe('Chase Freedom Flex: Q4 2026 to Q1 2027', () => {
     ],
   })
 
-  test('the data covers both quarters, and the next gap is Q2 2027', () => {
+  test('the data covers three quarters, and the next gap is Q3 2027', () => {
     expect(rotationGap(flex, DEC_31)).toBeNull()
     expect(rotationGap(flex, JAN_1)).toBeNull()
     expect(rotationGap(flex, '2027-03-31')).toBeNull()
-    expect(rotationGap(flex, '2027-04-01')).toBe('2027-Q2')
+    expect(rotationGap(flex, '2027-04-01')).toBeNull()
+    expect(rotationGap(flex, '2027-06-30')).toBeNull()
+    expect(rotationGap(flex, '2027-07-01')).toBe('2027-Q3')
+  })
+
+  test('Q2 activation opens March 15 and covers all four categories through June 30', () => {
+    const activation = (date: string) =>
+      checklist(catalog, both, date).find((i) => i.kind === 'activate')
+    expect(activation(MAR_14)?.due).toBe('2027-03-15')
+    expect(activation('2027-03-15')?.due).toBe('2027-06-14')
+    const q2 = WalletSchema.parse({
+      cards: [{ id: flex.id, activated: ['q2-2027-gas'] }],
+    })
+    for (const merchant of ['Shell', 'BART', 'ChargePoint', 'Ticketmaster']) {
+      expect(rateOf(both, merchant, '2027-04-01', flex.id)).toBe(1)
+      expect(rateOf(q2, merchant, '2027-03-31', flex.id)).toBe(1)
+      expect(rateOf(q2, merchant, '2027-04-01', flex.id)).toBe(5)
+      expect(rateOf(q2, merchant, '2027-06-30', flex.id)).toBe(5)
+      expect(rateOf(q2, merchant, '2027-07-01', flex.id)).toBe(1)
+    }
+    for (const merchant of [
+      'Uber',
+      'Blacklane',
+      'parking',
+      'tolls',
+      'Disneyland',
+      'Kroger',
+      'Netflix',
+    ]) {
+      expect(rateOf(q2, merchant, '2027-04-01', flex.id), merchant).toBe(1)
+    }
   })
 
   test('Q4 dining stops at 7% after Dec 31 and Q1 grocery starts on Jan 1', () => {

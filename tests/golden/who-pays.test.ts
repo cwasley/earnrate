@@ -721,13 +721,13 @@ test('Amex Travel needs a known booking and matching booking metadata', () => {
 
 test('a missing Freedom Flex quarter leaves the Kroger comparison open', () => {
   const result = compare(
-    bill('Kroger', { date: '2027-04-10' }),
+    bill('Kroger', { date: '2026-09-10' }),
     [active],
     [flex],
   )
   expectConditional(result, 'rotation')
   expect(result.conditions).toMatchObject([
-    { owner: 'other', cardId: flex, evidence: { period: '2027-Q2' } },
+    { owner: 'other', cardId: flex, evidence: { period: '2026-Q3' } },
   ])
 })
 
