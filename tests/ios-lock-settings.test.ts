@@ -90,6 +90,17 @@ test('the Start shopping tap requests location directly', async () => {
   expect(controls).toContain('ShoppingCopy.activitiesOff')
 })
 
+test('shopping stacks at larger sizes and keeps separate button styles in the list row', async () => {
+  const controls = declaration(
+    await swift('NudgeViews.swift'),
+    'struct ShoppingControls',
+  )
+  expect(controls).toMatch(/size >= \.xLarge\s*\? AnyLayout\(VStackLayout/)
+  expect(controls).toMatch(
+    /ShoppingCopy\.start[\s\S]*\.buttonStyle\(AccentButtonStyle\(\)\)\s*Menu \{[\s\S]*\.buttonStyle\(PlateButtonStyle\(\)\)/,
+  )
+})
+
 test('reduced accuracy blocks starting and is checked again on return', async () => {
   const nudges = await swift('StoreNudges.swift')
   expect(declaration(nudges, 'static func access(')).toContain(

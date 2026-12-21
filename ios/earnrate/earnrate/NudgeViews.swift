@@ -679,7 +679,7 @@ struct ShoppingControls: View {
                 Text(ShoppingCopy.notStarted)
                     .foregroundStyle(Color.caution)
             }
-            let layout = size.isAccessibilitySize
+            let layout = size >= .xLarge
                 ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
                 : AnyLayout(HStackLayout(spacing: 10))
             layout {
