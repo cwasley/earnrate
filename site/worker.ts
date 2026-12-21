@@ -1,5 +1,5 @@
 // earnrate.dev is static files; this Worker runs only for /count, /api/*,
-// /r and /statement. At /count the page's beacon tallies an event name from EVENTS: it
+// /r, /statement and /app/catalog/*. At /count the page's beacon tallies an event name from EVENTS: it
 // keeps no logs and writes only the event and the kind of device to
 // Analytics Engine, no IP address, user agent, cookie or id. /api/* is
 // opt-in wallet sync with Claude (api.ts), and stores nothing here. /r is
@@ -91,6 +91,22 @@ export async function statementPage(
   } as ResponseInit)
 }
 
+// Builds 78–82 bundle both cruise redemption limits but still use the
+// shared URL. Never let a shared cache serve one build's file to another.
+async function appCatalog(request: Request, env: SiteEnv): Promise<Response> {
+  const url = new URL(request.url)
+  if (
+    /^earnrate\/(?:7[89]|8[0-2]) CFNetwork\//.test(
+      request.headers.get('user-agent') ?? '',
+    )
+  )
+    url.pathname = url.pathname.replace(/\.json$/, '.full.json')
+  const asset = await env.ASSETS.fetch(new Request(url, request))
+  const headers = new Headers(asset.headers)
+  headers.set('cache-control', 'no-store')
+  return new Response(asset.body, { status: asset.status, headers })
+}
+
 export default {
   fetch(request: Request, env: SiteEnv): Promise<Response> {
     const { pathname } = new URL(request.url)
@@ -99,6 +115,8 @@ export default {
     if (pathname === '/r' || pathname.startsWith('/r/'))
       return reports(request, env, codes)
     if (pathname === '/statement') return statementPage(request, env)
+    if (/^\/app\/catalog\/[\d.]+\.json$/.test(pathname))
+      return appCatalog(request, env)
     return env.ASSETS.fetch(request)
   },
 }

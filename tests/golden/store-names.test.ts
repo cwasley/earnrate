@@ -252,6 +252,10 @@ describe('cruise merchants', () => {
     ['Spa on-board https://www.silversea.com/', 'silversea'],
     ['Spa on board Silversea', 'silversea'],
     ['Disney Cruise Line on-board purchases', 'disney-cruise-line'],
+    ['HAL ONBOARD', 'holland-america'],
+    ['HAL ONBOARD 0123', 'holland-america'],
+    ['DCL ONBOARD', 'disney-cruise-line'],
+    ['DCL ON BOARD SPA', 'disney-cruise-line'],
   ])(
     '%s keeps the line without matching cruise bookings',
     (input, merchantId) => {
@@ -263,6 +267,18 @@ describe('cruise merchants', () => {
       })
     },
   )
+
+  test.each([
+    'HAL',
+    'DCL',
+    'HAL 9000',
+    'DCL Logistics',
+    'DCL Logistics onboard training',
+    'HAL 9000 onboard computer',
+  ])('%s without an adjacent onboard word is not a cruise line', (input) => {
+    expect(resolve(input).merchantId).not.toBe('holland-america')
+    expect(resolve(input).merchantId).not.toBe('disney-cruise-line')
+  })
 
   test('keeps an exact configured merchant named like an onboard purchase', () => {
     const hertz = catalog.merchants.seed.find(

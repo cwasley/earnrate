@@ -4,7 +4,8 @@
 # on file doesn't state. A cruise line's private island is its country's.
 # `paid_on: cruise-account` only where the cruise line's own page, quoted
 # under `evidence`, says purchases there go on the cruise account; a cruise
-# line's island with no such page is `maybe-cruise-account`.
+# line's island with no such page is `maybe-cruise-account`. A `note` is an
+# exception the line's page states, quoted with it.
 # Schema: src/schema/ports.ts.
 
 # U.S. Gulf and Atlantic coasts
@@ -36,6 +37,10 @@
   evidence:
     - url: https://www.royalcaribbean.com/faq/questions/how-do-i-pay-for-things-on-perfect-day-at-cococay
       quote: 'You’ll need your SeaPass® card to pay for things on the island.'
+  note:
+    text: 'The island market also takes U.S. dollars in cash, and SeaPass only until 2:30 p.m.'
+    url: https://www.royalcaribbean.com/faq/questions/how-do-i-pay-for-things-on-perfect-day-at-cococay
+    quote: 'charged with your SeaPass card (until 2:30 p.m.) and cash (USD) is always accepted'
 - id: half-moon-cay
   name: Half Moon Cay
   country: BS

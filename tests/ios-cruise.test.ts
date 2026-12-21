@@ -291,6 +291,14 @@ describe('the onboard account', () => {
     ])
   })
 
+  test('Royal Caribbean shows only a warning for its initial hold', () => {
+    const account = onboard('royal-caribbean', 'US', ['BS'])
+    expect(account?.facts.find((f) => f.id === 'hold')?.value).toBe(
+      'An initial hold may reduce your available credit.',
+    )
+    expect(JSON.stringify(account)).not.toMatch(/\$(100|99\.75)/)
+  })
+
   test('a hold per person a day, charged as you go, a hold in pounds', () => {
     expect(onboard('holland-america', 'US', ['CA'])?.facts.at(-1)?.value).toBe(
       '$30 a person a day',

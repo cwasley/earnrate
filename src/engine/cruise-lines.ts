@@ -48,10 +48,7 @@ export function onboardAccount(
       entry.charged === undefined
         ? []
         : sourcesOf(entry, (rule) => rule === 'charged'),
-    holdSources:
-      entry.hold === undefined
-        ? []
-        : sourcesOf(entry, (rule) => rule === 'hold'),
+    holdSources: sourcesOf(entry, (rule) => rule === 'hold'),
   }
 }
 

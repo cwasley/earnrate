@@ -211,7 +211,7 @@ nonisolated struct CardDataFetcher {
     }
 
     func catalog(_ version: String) async throws -> String {
-        let (data, response) = try await Self.session.data(from: base.appending(path: "app/catalog/\(version).json"))
+        let (data, response) = try await Self.session.data(from: base.appending(path: "app/catalog/\(version).full.json"))
         guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
             throw URLError(.badServerResponse)
         }

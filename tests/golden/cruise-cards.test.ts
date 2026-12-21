@@ -13,6 +13,7 @@ import { WalletSchema } from '../../src/schema/wallet.ts'
 const goldenTest = test
 const DATE = '2026-12-18'
 const ROYAL_ONE = 'bank-of-america-royal-one'
+const ROYAL_ONE_PLUS = 'bank-of-america-royal-one-plus'
 const CARNIVAL = 'barclays-carnival-rewards-mastercard'
 const NORWEGIAN = 'bank-of-america-norwegian-cruise-line'
 const PRINCESS = 'barclays-princess-rewards-visa'
@@ -58,6 +59,13 @@ describe("each cruise line's card earns its bonus on that line's fares and onboa
     [ROYAL_ONE, 'Royal Caribbean onboard', 3],
     [ROYAL_ONE, 'Celebrity Cruises', 3],
     [ROYAL_ONE, 'Silversea', 3],
+    [ROYAL_ONE_PLUS, 'Royal Caribbean', 4],
+    [ROYAL_ONE_PLUS, 'Royal Caribbean onboard', 4],
+    [ROYAL_ONE_PLUS, 'Celebrity Cruises', 4],
+    [ROYAL_ONE_PLUS, 'Silversea', 4],
+    [ROYAL_ONE_PLUS, 'Icon of the Seas', 4],
+    [ROYAL_ONE_PLUS, 'Celebrity Beyond onboard spa', 4],
+    [ROYAL_ONE_PLUS, 'Silver Nova onboard', 4],
     [CARNIVAL, 'Carnival', 3],
     [CARNIVAL, 'Carnival onboard', 3],
     [NORWEGIAN, 'Norwegian Cruise Line', 3],
@@ -83,6 +91,7 @@ describe("each cruise line's card earns its bonus on that line's fares and onboa
       for (const place of ['Groceries', 'Shell', 'Norwegian Cruise Line']) {
         const ids = everyCard(place).ranked.map((r) => r.cardId)
         expect(ids).not.toContain(ROYAL_ONE)
+        expect(ids).not.toContain(ROYAL_ONE_PLUS)
         expect(ids).not.toContain(CARNIVAL)
       }
     },

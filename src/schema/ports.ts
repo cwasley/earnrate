@@ -18,6 +18,15 @@ export const PortSchema = z.strictObject({
   evidence: z
     .array(z.strictObject({ url: z.url(), quote: z.string().min(1) }))
     .optional(),
+  // An exception to how purchases there are paid, in the line's own terms,
+  // shown with the stop's answer; every figure in `text` is in `quote`.
+  note: z
+    .strictObject({
+      text: z.string().min(1),
+      url: z.url(),
+      quote: z.string().min(1),
+    })
+    .optional(),
 })
 
 export const PortsFileSchema = z.array(PortSchema).min(1)
