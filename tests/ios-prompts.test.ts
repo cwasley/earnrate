@@ -62,6 +62,22 @@ test('the Store alerts location wait rechecks foreground and authorization with 
   expect(body(source, 'func turnOn(')).toContain('setupIssue = .permissions')
 })
 
+test('Start shopping asks While Using before Always and returns without waiting', async () => {
+  const source = await readFile(
+    path.join(ROOT, 'ios/earnrate/earnrate/StoreNudges.swift'),
+    'utf8',
+  )
+  expect(body(source, 'func askLocation()')).toContain(
+    'await locationAsk.always()',
+  )
+  const always = body(source, 'func always() async')
+  const whileUsing = always.indexOf('requestWhenInUseAuthorization()')
+  const upgrade = always.indexOf('requestAlwaysAuthorization()')
+  expect(whileUsing).toBeGreaterThan(-1)
+  expect(upgrade).toBeGreaterThan(whileUsing)
+  expect(always.slice(upgrade)).not.toMatch(/await|sleep/)
+})
+
 test('Start shopping asks for location without a notification prompt', async () => {
   const source = await readFile(
     path.join(ROOT, 'ios/earnrate/earnrate/StoreNudges.swift'),
