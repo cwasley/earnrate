@@ -4,10 +4,12 @@ import path from 'node:path'
 import { expect, it, vi } from 'vitest'
 import { fetchSnapshots } from './fetch.ts'
 
-vi.mock('./fetch.ts', () => ({ fetchSnapshots: vi.fn(async () => new Map()) }))
+vi.mock('./fetch.ts', () => ({
+  fetchSnapshots: vi.fn().mockResolvedValue(new Map()),
+}))
 vi.mock(import('./coverage.ts'), async (original) => ({
   ...(await original()),
-  readSourceFiles: async () => new Map([['new.json', {}]]),
+  readSourceFiles: () => Promise.resolve(new Map([['new.json', {}]])),
 }))
 
 it('reports coverage gaps after reading pages and saving results', async () => {
