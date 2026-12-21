@@ -485,7 +485,7 @@ export function simulateWallet(
           byAmount: boolean
         } | null = null
         for (const [j, { card, byAmount }] of cards.entries()) {
-          if (!usableAt(card, line.merchant)) continue
+          if (!usableAt(card, line.merchant, 'US')) continue
           const cents = lineCents[i]?.[j] ?? 0
           const raw = state.cards.find((h) => h.id === card.id)
           if (!raw) continue

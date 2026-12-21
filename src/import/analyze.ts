@@ -185,7 +185,7 @@ export function takenWith(
   const network =
     card && !card.only_at && card.network !== 'store' ? card.network : null
   const refused =
-    card !== undefined && network !== null && !usableAt(card, merchant)
+    card !== undefined && network !== null && !usableAt(card, merchant, 'US')
   return {
     took:
       refused && merchant.accepts

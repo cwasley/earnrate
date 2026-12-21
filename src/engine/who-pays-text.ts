@@ -5,6 +5,7 @@ import { supportingQuote } from './quotes.ts'
 import { pickName, ruleWhat } from './rule-text.ts'
 import type { SettlementCondition } from './settled.ts'
 import {
+  ACCEPTANCE_UNCHECKED,
   CAP_ADJECTIVES,
   PAYMENT_PHRASES,
   brandOnlyHeadline,
@@ -376,6 +377,8 @@ export function whoPaysView(
         : tax.note
       note(bounds ? `This assumes full cap room. ${text}` : text)
     } else if (rec.categoryNote) conditions.add(rec.categoryNote)
+    if (rec.notes.includes(ACCEPTANCE_UNCHECKED))
+      conditions.add(ACCEPTANCE_UNCHECKED)
     if (
       merchant.accepts &&
       Network.options.some((n) => !merchant.accepts?.includes(n)) &&
