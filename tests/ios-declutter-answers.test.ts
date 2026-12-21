@@ -65,6 +65,14 @@ test('the answer has one card hero between its choices and optional controls', (
   expect(hero).not.toMatch(/CardFace|\bbehind\b/)
 })
 
+test('callouts stay visible above the pick with the explanation closed', () => {
+  const screen = swift('AnswerScreen')
+  expect(screen).toMatch(
+    /if !pairing \{\s*purchaseHints[\s\S]*?ForEach\(answer\.callouts,[\s\S]*?Color\.caution[\s\S]*?if !pairing, let pick = answer\.pick \{\s*AnswerHero\(/,
+  )
+  expect(screen).not.toContain('notes: answer.callouts')
+})
+
 test('the personal answer folds its rule, assumptions, confidence and evidence by default', () => {
   const disclosure = swift('AnswerScreen')
     .split('struct AnswerExplanation: View')[1]

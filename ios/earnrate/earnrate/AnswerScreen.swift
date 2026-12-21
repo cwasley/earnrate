@@ -378,7 +378,7 @@ private struct AnswerList: View {
             Section {
                 if !pairing, let pick = answer.pick {
                     AnswerExplanation(title: answer.assumesTitle, pick: pick,
-                                      assumptions: answer.assumes, notes: answer.callouts)
+                                      assumptions: answer.assumes)
                         .surfaceRows()
                 }
             } header: {
@@ -397,6 +397,14 @@ private struct AnswerList: View {
                             EnrollLine(text: line.text, button: line.button) {
                                 markEnrolled(line.cardId, line.credit)
                             }
+                        }
+                        ForEach(answer.callouts, id: \.self) { line in
+                            Label {
+                                Text(line)
+                            } icon: {
+                                Image(systemName: "info.circle").foregroundStyle(Color.caution)
+                            }
+                            .font(.subheadline)
                         }
                     }
                     if !pairing, let pick = answer.pick {
@@ -546,20 +554,6 @@ private struct AnswerList: View {
                         FeatureBadge(feature: .bills)
                         Text(bill.label)
                     }
-                }
-            }
-            .surfaceRows()
-        }
-
-        if answer.pick == nil && !answer.callouts.isEmpty {
-            Section {
-                ForEach(answer.callouts, id: \.self) { line in
-                    Label {
-                        Text(line)
-                    } icon: {
-                        Image(systemName: "info.circle").foregroundStyle(Color.caution)
-                    }
-                    .font(.subheadline)
                 }
             }
             .surfaceRows()
@@ -812,13 +806,12 @@ private struct AnswerExplanation: View {
     let title: String
     let pick: Answer.Pick
     let assumptions: [String]
-    let notes: [String]
     @State private var open = false
 
     var body: some View {
         let explanation = pick.compact?.explanation
         DisclosureGroup(isExpanded: $open) {
-            let lines = (explanation?.rule ?? [pick.reason]) + pick.siteLines + notes
+            let lines = (explanation?.rule ?? [pick.reason]) + pick.siteLines
                 + assumptions + [explanation?.bonus, explanation?.confidence].compactMap { $0 }
             VStack(alignment: .leading, spacing: 6) {
                 ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
