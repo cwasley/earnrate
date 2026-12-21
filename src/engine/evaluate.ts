@@ -92,7 +92,7 @@ export function acceptanceIn(merchant: MerchantResolution, country: string) {
 export function usableAt(
   card: Card,
   merchant: MerchantResolution,
-  country = 'US',
+  country: string,
 ): boolean {
   if (card.only_at)
     return (

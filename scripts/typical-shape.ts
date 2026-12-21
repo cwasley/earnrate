@@ -174,7 +174,7 @@ export function whyNot(
       return whyNot(catalog, v, { ...line, merchant: at }, date, memberships)
   }
   const merchant = line.merchant
-  if (!usableAt(card, merchant)) return 'store-card'
+  if (!usableAt(card, merchant, 'US')) return 'store-card'
   const holding = idealHolding(card, date, v.picks)
   const ctx = purchaseContext(
     catalog,

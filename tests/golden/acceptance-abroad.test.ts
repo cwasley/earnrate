@@ -1,5 +1,6 @@
-import { describe, expect, test } from 'vitest'
+import { describe, expect, expectTypeOf, test } from 'vitest'
 import { loadCatalog } from '../../src/data/load.ts'
+import { usableAt } from '../../src/engine/evaluate.ts'
 import { ALL_PERSONAL_CARDS, exploreCards } from '../../src/engine/explore.ts'
 import { ABROAD, recommend } from '../../src/engine/recommend.ts'
 import { formatRecommendation } from '../../src/format/recommendation.ts'
@@ -17,6 +18,10 @@ const unchecked = 'Networks unchecked.'
 const japan = purchase('Costco', { country: 'JP', channel: 'in_store' })
 
 describe('#4 Costco network acceptance', () => {
+  test('network checks require an explicit country', () => {
+    expectTypeOf(usableAt).parameter(2).toEqualTypeOf<string>()
+  })
+
   test('in Japan, ranks all three cards after foreign fees and flags unchecked acceptance once', () => {
     const rec = recommend(catalog, wallet, japan)
     expect(rec.decision).toMatchObject({ cardId: visa, confidence: 'medium' })

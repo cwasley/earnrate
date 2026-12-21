@@ -456,7 +456,8 @@ function singleCard(
   let best: NonNullable<BillsAudit['single']> | null = null
   for (const [cardId, picks] of picksBy) {
     const card = catalog.cards.find((c) => c.id === cardId)
-    if (!card || !plan.every((p) => usableAt(card, p.bill.merchant))) continue
+    if (!card || !plan.every((p) => usableAt(card, p.bill.merchant, 'US')))
+      continue
     // Biggest bill first: a pick that no longer fits is left out.
     const joined = picks.reduce<Picks>(
       (all, p) => joinedPicks(card, all, p) ?? all,
@@ -653,7 +654,7 @@ export function billsAudit(
     for (const c of candidatesFor(r)) {
       const holding = holdingFor(c)
       const card = catalog.cards.find((x) => x.id === c.cardId)
-      if (!card || !usableAt(card, r.merchant)) continue
+      if (!card || !usableAt(card, r.merchant, 'US')) continue
       const trial = [
         ...plan,
         { bill: r, cardId: c.cardId, monthly: r.monthly ?? 1 },
