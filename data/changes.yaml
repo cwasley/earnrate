@@ -3,6 +3,17 @@
 # changed a term after earnrate had recorded the old value correctly; see
 # src/schema/changes.ts for the fields.
 
+- version: '2026.12.21.1'
+  date: 2026-12-21
+  changes:
+    - cause: addition
+      categories: [travel.cruise]
+      summary: "Perfect Day at CocoCay's answers add the island market's exception from Royal Caribbean's FAQ: it takes U.S. dollars in cash, and SeaPass only until 2:30 p.m. Purchases elsewhere on the island still go on the cruise account."
+      source: https://www.royalcaribbean.com/faq/questions/how-do-i-pay-for-things-on-perfect-day-at-cococay
+    - cause: addition
+      merchants: [holland-america, disney-cruise-line]
+      summary: '"HAL ONBOARD" and "DCL ONBOARD" statement names now resolve as onboard purchases with Holland America and Disney Cruise Line.'
+
 - version: '2026.12.20.1'
   date: 2026-12-20
   changes:

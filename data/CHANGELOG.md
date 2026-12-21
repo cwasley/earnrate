@@ -2,6 +2,11 @@
 
 Every change to card rules, merchants, categories or currencies under `data/`. Bump `data/VERSION` (`YYYY.MM.DD`, plus `.N` for a second release on the same day) and add a section here in the same commit, with the same release's entries in `data/changes.yaml` (the structured record, each change tagged by cause). Each row cites the issuer page the new value came from.
 
+## 2026.12.21.1
+
+- Perfect Day at CocoCay: Port by port and an answer for a purchase there (`--port cococay`) still say purchases go on the cruise account, and now add the island market's exception from Royal Caribbean's FAQ: it takes U.S. dollars in cash, and SeaPass only until 2:30 p.m. ("charged with your SeaPass card (until 2:30 p.m.) and cash (USD) is always accepted"). [Royal Caribbean](https://www.royalcaribbean.com/faq/questions/how-do-i-pay-for-things-on-perfect-day-at-cococay)
+- "HAL ONBOARD" and "DCL ONBOARD", as Holland America and Disney Cruise Line onboard charges show on statements, now resolve as onboard purchases with each line, as the full names already did. HAL and DCL alone still aren't taken for the cruise lines.
+
 ## 2026.12.20.1
 
 Two more cruise line cards, bringing the catalog to 148 cards, each from its bank's own pages and the cruise line's card page, read 2026-12-20. Bank of America replaced the Royal Caribbean Visa Signature with Royal ONE in 2026, and Barclays replaced the Carnival World Mastercard (FunPoints) with the Carnival Rewards Mastercard on Sep 1, 2026. "Best card for Carnival" and the Royal Caribbean Group lines' fares and onboard charges now name each line's card.

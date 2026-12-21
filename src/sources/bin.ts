@@ -118,9 +118,12 @@ const prices = catalog.billPrices
 const brandPrices = catalog.perks?.brand_prices
 const currencies = catalog.countryCurrencies
 const costcoTravel = catalog.costcoTravel
-const portQuotes = (catalog.ports ?? []).flatMap((p) =>
-  (p.evidence ?? []).map((e) => ({ rule: `paid_on.${p.id}`, ...e })),
-)
+const portQuotes = (catalog.ports ?? []).flatMap((p) => [
+  ...(p.evidence ?? []).map((e) => ({ rule: `paid_on.${p.id}`, ...e })),
+  ...(p.note
+    ? [{ rule: `note.${p.id}`, url: p.note.url, quote: p.note.quote }]
+    : []),
+])
 const cruiseQuotes = (catalog.cruiseLines ?? []).flatMap((l) =>
   l.evidence.map((e) => ({ ...e, rule: `${l.line}.${e.rule}` })),
 )
