@@ -573,12 +573,12 @@ describe('answers', () => {
 
   test('a missing rotating quarter names the issuer that posts it', async () => {
     const out = await call(
-      await local('cards:\n  - id: citi-double-cash\n', '2027-04-10'),
+      await local('cards:\n  - id: citi-double-cash\n', '2027-07-10'),
       'add_card',
       { cardId: 'chase-freedom-flex' },
     )
     expect(out).toContain(
-      "rotating categories for Q2 2027 aren't in earnrate's data yet. An earnrate update adds them once Chase announces them.",
+      "rotating categories for Q3 2027 aren't in earnrate's data yet. An earnrate update adds them once Chase announces them.",
     )
   })
 

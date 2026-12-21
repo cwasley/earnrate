@@ -232,7 +232,7 @@ function takesNote(
     (card) =>
       (cardIds === null || cardIds.includes(card.id)) &&
       !card.only_at &&
-      !usableAt(card, m),
+      !usableAt(card, m, 'US'),
   )
   return turnedAway ? `${onlyNetworksText(m.accepts, m.channel)}.` : null
 }

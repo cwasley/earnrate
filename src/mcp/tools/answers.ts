@@ -7,6 +7,7 @@ import {
   searchDetailIds,
   type CardDetails,
 } from '../../engine/card-details.ts'
+import { acceptanceIn } from '../../engine/evaluate.ts'
 import { catalogCheatSheet, cheatSheet } from '../../engine/cheat-sheet.ts'
 import {
   exploreCards,
@@ -17,7 +18,7 @@ import {
 import { effectiveMemberships, placedAmong } from '../../engine/memberships.ts'
 import { compareOffers, offerOrder } from '../../engine/offers.ts'
 import { withValuationProfile } from '../../engine/profiles.ts'
-import { noteOnly, recommend } from '../../engine/recommend.ts'
+import { noteOnly, placedPurchase, recommend } from '../../engine/recommend.ts'
 import { searchCards } from '../../engine/setup.ts'
 import {
   byNet,
@@ -30,6 +31,7 @@ import {
   typicalSpendLines,
 } from '../../engine/simulate.ts'
 import {
+  ACCEPTANCE_UNCHECKED,
   categoryPhrase,
   currencyName,
   takesNetworks,
@@ -340,6 +342,9 @@ export function registerAnswerTools(
         z.object({
           merchant: Merchant,
           channel: ChannelInput,
+          country: CountryInput.describe(
+            'Two-letter country code for card acceptance. Default US.',
+          ),
           category: CategoryInput,
         }),
       ),
@@ -351,20 +356,29 @@ export function registerAnswerTools(
         openWorldHint: deps.llm !== null,
       },
     },
-    async ({ merchant, channel, category }) => {
+    async ({ merchant, channel, category, country = 'US' }) => {
       const resolved = await ctx.resolve(
         merchant,
         channel ?? null,
         category ?? null,
       )
-      const m = resolved.merchant
+      const placed = placedPurchase(
+        { country: country.toUpperCase() },
+        resolved.merchant,
+      )
+      const { merchant: m, unchecked } = acceptanceIn(
+        resolved.merchant,
+        placed.country,
+      )
       const text = [
         `${m.resolvedName}: ${categoryPhrase(catalog, m.category)}${m.likelyMcc === null ? '' : ` (category code ${String(m.likelyMcc)})`}, ${m.confidence} confidence, ${SOURCES[m.source]}.`,
-        m.accepts === null
-          ? m.source === 'none'
-            ? 'Which card networks it takes is unknown.'
-            : 'Takes all major card networks.'
-          : takesNetworks(m.accepts, limitedChannel(catalog, m)),
+        unchecked
+          ? ACCEPTANCE_UNCHECKED
+          : m.accepts === null
+            ? m.source === 'none'
+              ? 'Which card networks it takes is unknown.'
+              : 'Takes all major card networks.'
+            : takesNetworks(m.accepts, limitedChannel(catalog, m)),
         ...(m.ambiguity ? [m.ambiguity.note] : []),
         ...(m.inference
           ? [`Claude's reasoning: ${m.inference.rationale}`]

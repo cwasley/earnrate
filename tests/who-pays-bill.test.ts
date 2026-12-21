@@ -402,12 +402,12 @@ test.each([
 )
 
 test.each([
-  ['Costco in store abroad', null, 'paypal', 'in_store', null],
-  ['Costco abroad in store', null, 'paypal', 'in_store', null],
+  ['Costco in store abroad', null, 'paypal', 'in_store', -1.2],
+  ['Costco abroad in store', null, 'paypal', 'in_store', -1.2],
   ['Costco in app abroad', null, 'paypal', 'online', 0],
   ['Costco abroad in app', null, 'paypal', 'online', 0],
   ['Costco in store abroad', 'online', 'paypal', 'online', 0],
-  ['Costco in app abroad', 'in_store', 'paypal', 'in_store', null],
+  ['Costco in app abroad', 'in_store', 'paypal', 'in_store', -1.2],
   ['Costco in app abroad', null, 'apple-pay', 'online', -1.2],
 ] as const)(
   '%s keeps the channel and foreign fees with explicit channel %s and payment %s',

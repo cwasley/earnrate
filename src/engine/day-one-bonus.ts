@@ -74,7 +74,7 @@ function forecastFor(
     if (
       !counted.has(line) ||
       merchant.source === 'none' ||
-      !usableAt(card, merchant)
+      !usableAt(card, merchant, 'US')
     ) {
       excluded.push({ label, monthly })
       continue

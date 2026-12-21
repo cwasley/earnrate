@@ -192,13 +192,18 @@ describe('no CLI or MCP answer shows a negative figure', () => {
   )
 
   test('the store answers abroad that once showed a minus say what the card costs', () => {
-    const say = (cards: string[], store: string, amount: number | null) => {
+    const say = (
+      cards: string[],
+      store: string,
+      amount: number | null,
+      country = 'FR',
+    ) => {
       const purchase: Purchase = {
         merchant: store,
         amount,
         channel: null,
         date: TODAY,
-        country: 'FR',
+        country,
       }
       const rec = recommend(
         catalog,
@@ -220,7 +225,9 @@ describe('no CLI or MCP answer shows a negative figure', () => {
     expect(say(double, "Dave & Buster's", 100)).toContain(
       'If it counts as an everyday purchase, Citi Double Cash wins (costs 1%).',
     )
-    expect(say(['citi-double-cash', 'amex-gold'], 'Costco', 100)).toContain(
+    expect(
+      say(['citi-double-cash', 'amex-gold'], 'Costco', 100, 'PR'),
+    ).toContain(
       'Ordering online instead? Citi Double Cash works there (costs 1%).',
     )
     expect(

@@ -382,7 +382,8 @@ function purchaseVariants(
   const locations = purchaseScenarios(base, [places, channels])
   const candidates = base.wallet.cards.flatMap((held) => {
     const card = catalog.cards.find((c) => c.id === held.id)
-    return card && locations.some((at) => usableAt(card, at.merchant))
+    return card &&
+      locations.some((at) => usableAt(card, at.merchant, at.purchase.country))
       ? [{ card, held }]
       : []
   })
@@ -619,7 +620,9 @@ function choiceVariants(
 ): Variant[][] {
   const axes: Variant[][] = []
   const contexts = scenarios
-    .filter(({ merchant }) => usableAt(card, merchant))
+    .filter(({ merchant, purchase }) =>
+      usableAt(card, merchant, purchase.country),
+    )
     .map(({ catalog, wallet, merchant, purchase }) =>
       purchaseContext(catalog, wallet, merchant, merchant.category, purchase),
     )

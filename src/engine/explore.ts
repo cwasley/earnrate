@@ -19,6 +19,7 @@ import {
 import {
   amountUpgrade,
   evaluateCard,
+  acceptanceIn,
   paymentUpgrade,
   purchaseContext,
 } from './evaluate.ts'
@@ -78,6 +79,7 @@ import {
   TRAVEL_SITES_ASSUMPTION,
   unknownStoreExploreWarning,
   placeAssumption,
+  ACCEPTANCE_UNCHECKED,
   foreignFeeAssumption,
 } from './text.ts'
 import type {
@@ -264,10 +266,7 @@ export type Exploration = {
     payment: PaymentMethod
     earn: string
   }[]
-  // With `travelSites`: under a pick that needs its travel site, the best
-  // card booked direct; for a named hotel, airline or rental company, the
-  // travel site booking that would earn more; for a travel site, its
-  // bookings that earn more than the site.
+  // Unchecked acceptance and, with `travelSites`, alternative bookings.
   notes?: string[]
 }
 
@@ -509,22 +508,23 @@ export function exploreCards(
   const assumed = options.travelSites
     ? assumedBooking(catalog, checkout.merchant)
     : null
-  const merchant = byAmount(
+  const atAmount = byAmount(
     catalog,
     assumed?.booking ?? checkout.merchant,
     query.amount,
   )
   const purchase: Purchase = taxPaidAtHome(
     {
-      merchant: merchant.input,
+      merchant: atAmount.input,
       amount: query.amount,
       channel: checkout.channel,
       date: query.date,
-      ...placedPurchase({ country: query.country ?? 'US' }, merchant),
+      ...placedPurchase({ country: query.country ?? 'US' }, atAmount),
       payment: query.payment ?? null,
     },
-    merchant.category,
+    atAmount.category,
   )
+  const { merchant, unchecked } = acceptanceIn(atAmount, purchase.country)
   if (categoryUnranked(catalog, merchant.category))
     return {
       merchant,
@@ -691,6 +691,13 @@ export function exploreCards(
     .filter((e) => e.needsMembership !== null)
     .sort(compareExplored)
 
+  const notes = options.travelSites
+    ? [
+        ...travelSiteNotes(catalog, merchant, open, bookedAs),
+        ...otherBookingNotes(catalog, open[0], others),
+      ]
+    : []
+  if (unchecked) notes.push(ACCEPTANCE_UNCHECKED)
   const first = open[0]
   const taxFee = first
     ? taxFeeLines(
@@ -745,14 +752,7 @@ export function exploreCards(
       payment: paid.payment,
       earn: paid.earn,
     })),
-    ...(options.travelSites
-      ? {
-          notes: [
-            ...travelSiteNotes(catalog, merchant, open, bookedAs),
-            ...otherBookingNotes(catalog, open[0], others),
-          ],
-        }
-      : {}),
+    ...((options.travelSites || notes.length > 0) && { notes }),
   }
 }
 

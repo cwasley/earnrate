@@ -461,15 +461,15 @@ describe('#19 rotating categories missing from the data', () => {
       const rec = recommend(
         catalog,
         wallet,
-        purchase('Kroger', { channel: 'in_store', date: '2027-04-10' }),
+        purchase('Kroger', { channel: 'in_store', date: '2027-07-10' }),
       )
       expectSome(
         rec.warnings,
-        /Freedom Flex's rotating categories for Q2 2027 aren't in earnrate's data yet, so it's ranked without them\. .* An earnrate update adds them once Chase announces them\.$/,
+        /Freedom Flex's rotating categories for Q3 2027 aren't in earnrate's data yet, so it's ranked without them\. .* An earnrate update adds them once Chase announces them\.$/,
       )
-      const todo = checklist(catalog, wallet, '2027-04-10')
+      const todo = checklist(catalog, wallet, '2027-07-10')
       expect(todo.map((i) => i.text)).toContain(
-        "Freedom Flex's Q2 2027 categories aren't out yet; earnrate adds them once Chase posts them.",
+        "Freedom Flex's Q3 2027 categories aren't out yet; earnrate adds them once Chase posts them.",
       )
     },
   )
@@ -492,7 +492,7 @@ describe('#19 rotating categories missing from the data', () => {
     const rec = recommend(
       catalog,
       withProfile(baseWallet(), 'flat'),
-      purchase('Kroger', { channel: 'in_store', date: '2027-04-10' }),
+      purchase('Kroger', { channel: 'in_store', date: '2027-07-10' }),
     )
     expect(rec.warnings.join('\n')).not.toMatch(/rotating/)
   })
@@ -3455,7 +3455,7 @@ describe('#40 keep or replace a fee card', () => {
           { memberships: ['verizon-account'] },
         ),
       )
-      expect(member.members).toEqual([robinhood, usaa])
+      expect(member.members).toEqual([robinhood])
     },
   )
 

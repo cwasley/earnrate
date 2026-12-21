@@ -1,5 +1,6 @@
 import type { Cap, Card, Choice, PaymentMethod, Rule } from '../schema/card.ts'
 import type { Catalog } from '../schema/catalog.ts'
+import { Network } from '../schema/common.ts'
 import type { Wallet, WalletCard } from '../schema/wallet.ts'
 import { merchantFamily, settledChannel } from '../merchants/resolve.ts'
 import { EPSILON } from './compare.ts'
@@ -74,9 +75,25 @@ export function singleMcc(catalog: Catalog, category: string): number | null {
   return mccs.length === 1 ? (mccs[0] ?? null) : null
 }
 
+export const usesUsAcceptance = (country: string) =>
+  country === 'US' || isUsTerritory(country)
+
+export function acceptanceIn(merchant: MerchantResolution, country: string) {
+  const { accepts } = merchant
+  return accepts &&
+    !usesUsAcceptance(country) &&
+    Network.options.some((n) => !accepts.includes(n))
+    ? { merchant: { ...merchant, accepts: null }, unchecked: true }
+    : { merchant, unchecked: false }
+}
+
 // A store card works only at its own stores; any other card wherever the
 // merchant takes its network, which counts as yes when unknown.
-export function usableAt(card: Card, merchant: MerchantResolution): boolean {
+export function usableAt(
+  card: Card,
+  merchant: MerchantResolution,
+  country: string,
+): boolean {
   if (card.only_at)
     return (
       merchant.merchantId !== null && card.only_at.includes(merchant.merchantId)
@@ -84,7 +101,8 @@ export function usableAt(card: Card, merchant: MerchantResolution): boolean {
   return (
     card.network === 'store' ||
     merchant.accepts === null ||
-    merchant.accepts.includes(card.network)
+    merchant.accepts.includes(card.network) ||
+    !usesUsAcceptance(country)
   )
 }
 

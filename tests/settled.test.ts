@@ -180,9 +180,9 @@ test('a bare site checks other booking kinds even if the assumed hotel rate lead
 })
 
 test('a missing quarter matters only for a usable card with room on its rotating cap', () => {
-  const future = { date: '2027-04-10' }
-  expect(check('Kroger', [active, flex], future)).toMatchObject([
-    { kind: 'rotation', cardId: flex, evidence: { period: '2027-Q2' } },
+  const unlisted = { date: '2026-09-10' }
+  expect(check('Kroger', [active, flex], unlisted)).toMatchObject([
+    { kind: 'rotation', cardId: flex, evidence: { period: '2026-Q3' } },
   ])
   expect(
     check(
@@ -192,15 +192,15 @@ test('a missing quarter matters only for a usable card with room on its rotating
         {
           id: flex,
           cap_usage: {
-            'five-percent-quarterly': { period: '2027-Q2', spent: 1500 },
+            'five-percent-quarterly': { period: '2026-Q3', spent: 1500 },
           },
         },
       ],
-      future,
+      unlisted,
     ),
   ).toEqual([])
-  expect(check('Costco in store', [active, flex], future)).toEqual([])
-  expect(check('Costco', [active, flex], future)).toMatchObject([
+  expect(check('Costco in store', [active, flex], unlisted)).toEqual([])
+  expect(check('Costco', [active, flex], unlisted)).toMatchObject([
     { kind: 'rotation', cardId: flex },
   ])
 })
