@@ -194,7 +194,9 @@ test('empty-wallet screens open without the welcome over them', () => {
   const exact = [...exempt.matchAll(/screen == "([^"]+)"/g)].map(
     (m) => m[1] ?? '',
   )
-  const shown = SCREENS.filter((s) => s.wallet === 'empty' && s.open)
+  const shown = SCREENS.filter(
+    (s) => s.wallet === 'empty' && s.open && !s.args?.includes('-welcomed'),
+  )
     .map((s) => s.open ?? '')
     .filter((o) => !exact.includes(o) && !prefixes.some((p) => o.startsWith(p)))
   expect(shown).toEqual([])
@@ -207,6 +209,7 @@ test('every Day one screen the smoke run opens is one the app routes', () => {
   )
   const dayOne = SCREENS.filter((s) => s.open?.startsWith('day-one'))
   expect(dayOne.map((s) => s.name)).toEqual([
+    'offer-deadlines-day-one',
     'day-one',
     'day-one-credit',
     'day-one-preview',
