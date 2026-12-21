@@ -10234,7 +10234,7 @@ export function cardIndex(request: {
   const { shortName, issuerName } = names()
   const query = request.query?.trim() ?? ''
   const screen = {
-    title: 'Cards',
+    title: 'All cards',
     searchPrompt: CARDS_INDEX.filterLabel,
     lead: `${cardsIndexLead(c.cards.length)}.`,
     art: CARDS_INDEX.art,

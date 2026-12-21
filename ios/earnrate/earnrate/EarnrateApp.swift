@@ -87,7 +87,7 @@ struct RootView: View {
             Tab("Next card", systemImage: "sparkles", value: AppTab.next) {
                 NextCardTab()
             }
-            Tab("Cards", systemImage: "rectangle.stack", value: AppTab.cards) {
+            Tab(CardsTab.title, systemImage: "rectangle.stack", value: AppTab.cards) {
                 CardsTab()
             }
         }
