@@ -2,6 +2,10 @@
 
 Every change to card rules, merchants, categories or currencies under `data/`. Bump `data/VERSION` (`YYYY.MM.DD`, plus `.N` for a second release on the same day) and add a section here in the same commit, with the same release's entries in `data/changes.yaml` (the structured record, each change tagged by cause). Each row cites the issuer page the new value came from.
 
+## 2026.12.21.4
+
+- The Nordstrom Visa and Nordstrom Credit Card's 5% at Nordstrom Rack no longer counts when paying with Apple Pay or PayPal, which the [Nordy Club terms](https://www.nordstrom.com/browse/nordy-club/terms-conditions) rule out ("cannot use Apple Pay, PayPal, or Afterpay"). Answers for those payments picked the Nordstrom card at 5%. The terms don't name Google Pay, so it keeps the 5%.
+
 ## 2026.12.21.3
 
 - [Southwest Plus](https://creditcards.chase.com/travel-credit-cards/southwest/plus) now offers 50,000 points after $1,000 in 3 months, down from 80,000 after $1,000.
