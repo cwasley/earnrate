@@ -54,13 +54,13 @@ export const roundCents = (n: number) => Math.round(n * 100) / 100
 export const costsBelowZero = (n: number) => pct(n).startsWith('−')
 export const returnWords = (n: number) =>
   costsBelowZero(n) ? `costs ${pct(-n)}` : pct(n)
-// A headline's figure: "2% back", "nothing back after fees" when a foreign
-// fee takes it all, or "costs 1%" past that.
+// A headline's figure: "2% back", "nothing back" when the card earns nothing
+// there or a foreign fee takes it all, or "costs 1%" past that.
 export const backWords = (n: number) =>
   costsBelowZero(n)
     ? returnWords(n)
     : pct(n) === '0%'
-      ? 'nothing back after fees'
+      ? 'nothing back'
       : `${pct(n)} back`
 // A row's figure: "2%", or "Costs 1%".
 export const returnFigure = (n: number) => capitalize(returnWords(n))
