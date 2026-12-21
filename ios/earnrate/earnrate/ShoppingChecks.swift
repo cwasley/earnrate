@@ -708,6 +708,9 @@ enum ShoppingChecks {
         await show(before, shown, row: pick())
         let oldLink = before.stop!.link
         fake.states[trip.id] = .stale
+        fake.requested[trip.id] = ShoppingAttributes(
+            started: trip.started.addingTimeInterval(-0.4), deadline: trip.deadline.addingTimeInterval(0.4)
+        )
 
         let after = ShoppingSession(activities: fake, file: file, now: { clock.now })
         after.launch(unlocked: false)

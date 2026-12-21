@@ -212,7 +212,8 @@ final class SystemShoppingActivities: ShoppingActivities {
         if case .saved(let saved) = record, allowed, activities.enabled,
            saved.started <= now().addingTimeInterval(Self.skew), now() < saved.deadline,
            let attributes = activities.attributes(saved.id),
-           attributes.started == saved.started, attributes.deadline == saved.deadline,
+           abs(attributes.started.timeIntervalSince(saved.started)) <= 1,
+           abs(attributes.deadline.timeIntervalSince(saved.deadline)) <= 1,
            runningActivity(saved.id) {
             trip = saved
             restoringPicks = true
