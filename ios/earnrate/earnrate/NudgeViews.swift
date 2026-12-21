@@ -688,23 +688,20 @@ struct ShoppingControls: View {
                 ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
                 : AnyLayout(HStackLayout(spacing: 10))
             layout {
-                HStack(spacing: 8) {
-                    FeatureBadge(feature: .startShopping)
-                    Button {
-                        let selected = length
-                        asking = true
-                        Task {
-                            let result = await nudges.startTrip(length: selected)
-                            needsAlways = result == .needsAlways
-                            failed = result == .failed
-                            asking = false
-                        }
-                    } label: {
-                        Text(failed ? ShoppingCopy.tryAgain : ShoppingCopy.start)
-                            .frame(maxWidth: .infinity, minHeight: 26)
+                Button {
+                    let selected = length
+                    asking = true
+                    Task {
+                        let result = await nudges.startTrip(length: selected)
+                        needsAlways = result == .needsAlways
+                        failed = result == .failed
+                        asking = false
                     }
-                    .buttonStyle(AccentButtonStyle())
+                } label: {
+                    Text(failed ? ShoppingCopy.tryAgain : ShoppingCopy.start)
+                        .frame(maxWidth: .infinity, minHeight: 26)
                 }
+                .buttonStyle(FeatureActionStyle(feature: .startShopping))
                 Menu {
                     Picker("Shopping length", selection: $length) {
                         ForEach(ShoppingLength.allCases, id: \.self) { option in

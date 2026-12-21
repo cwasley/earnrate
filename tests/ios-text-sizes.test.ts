@@ -99,9 +99,17 @@ test('the approved destinations use a marked inline title', async () => {
 
 test('six decorative dots sit above the title without taking toolbar space', async () => {
   const components = await swift('earnrate', 'Components.swift')
-  const marks = components.slice(components.indexOf('struct BrandDots: View'))
-  expect(marks).toContain('ForEach(0..<6')
-  expect(marks).toContain('.accessibilityHidden(true)')
+  const dots = components.slice(
+    components.indexOf('struct BrandDots: View'),
+    components.indexOf('struct EarnrateWordmark: View'),
+  )
+  expect(dots).toContain('ForEach(0..<6')
+  expect(dots).toContain('.accessibilityHidden(true)')
+
+  const marks = components.slice(
+    components.indexOf('private struct MarkedTitle: ViewModifier'),
+    components.indexOf('struct RowChevron: View'),
+  )
   expect(marks).toMatch(/\.overlay\(alignment: \.top\)\s*\{\s*BrandDots\(/)
   expect(marks).toContain('.navigationTitle(title)')
   expect(marks).toContain('.navigationBarTitleDisplayMode(.inline)')

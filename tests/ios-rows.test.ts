@@ -64,6 +64,7 @@ test('named features share the approved badge and symbols', async () => {
       'FeatureBadge(feature: .whatChanged)',
       'FeatureBadge(feature: .storeAlerts)',
     ],
+    EasyModeView: ['FeatureActionStyle(feature: .mySpending)'],
     EasySheetView: ['FeatureBadge(feature: .easyMode)'],
     NextCardTab: [
       'feature: .bigPurchase',
@@ -78,12 +79,13 @@ test('named features share the approved badge and symbols', async () => {
     NudgeViews: [
       'FeatureBadge(feature: .storeAlerts)',
       'FeatureBadge(feature: .startShopping)',
+      'FeatureActionStyle(feature: .startShopping)',
     ],
     CardPageView: [
       'FeatureBadge(feature: .dayOne)',
       'FeatureBadge(feature: .compare)',
     ],
-    DayOneInvitation: ['FeatureBadge(feature: .dayOne)'],
+    DayOneInvitation: ['FeatureActionStyle(feature: .dayOne)'],
     TripDates: ['FeatureBadge(feature: .cruise)'],
     TripViews: ['.phoneProtection', '.rentalCarCoverage'],
     AnswerScreen: ['FeatureBadge(feature: .bills)'],

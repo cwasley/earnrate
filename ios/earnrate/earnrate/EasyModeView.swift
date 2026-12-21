@@ -223,11 +223,8 @@ struct EasyModeView: View {
         } actions: {
             switch why.code {
             case "no-counted-spend", "no-feasible-plan":
-                HStack(spacing: 8) {
-                    FeatureBadge(feature: .mySpending)
-                    NavigationLink("My spending", value: Route.mySpending)
-                        .buttonStyle(AccentButtonStyle())
-                }
+                NavigationLink("My spending", value: Route.mySpending)
+                    .buttonStyle(FeatureActionStyle(feature: .mySpending))
             default:
                 Button(model.home?.failed.retry ?? "Try again") { attempt += 1 }
                     .buttonStyle(AccentButtonStyle())
