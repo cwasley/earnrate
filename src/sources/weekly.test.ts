@@ -92,6 +92,10 @@ describe('weekly failures', () => {
     const pages = new Map<string, PageSnapshot>([
       [shared, { url: shared, ok: true, loads }],
       [other, { url: other, ok: false, reason: 'HTTP 403' }],
+      [
+        'https://example.com/faq',
+        { url: 'https://example.com/faq', ok: true, loads, plain: true },
+      ],
       [single, { url: single, ok: true, loads, plain: true }],
     ])
     const { report } = compareSources(
@@ -103,8 +107,9 @@ describe('weekly failures', () => {
       [
         {
           id: 'ports',
-          source_urls: [shared, other, single],
+          source_urls: [shared, other, single, 'https://example.com/faq'],
           evidence: [
+            { url: single, rule: 'terms', quote: 'A page with text' },
             { url: shared + '#faq', rule: 'payment', quote: 'Missing terms' },
           ],
         },

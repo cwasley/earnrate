@@ -38,12 +38,15 @@ export function weeklySources(raw: Catalog): {
       (p.evidence ?? []).map((e) => ({ ...e, rule: `paid_on.${p.id}` })),
     ),
   )
-  fromQuotes(
-    'cruise-lines',
-    (catalog.cruiseLines ?? []).flatMap((l) =>
-      l.evidence.map((e) => ({ ...e, rule: `${l.line}.${e.rule}` })),
-    ),
-  )
+  const lines = catalog.cruiseLines ?? []
+  if (lines.length > 0)
+    others.push({
+      id: 'cruise-lines',
+      source_urls: lines.flatMap((l) => l.source_urls),
+      evidence: lines.flatMap((l) =>
+        l.evidence.map((e) => ({ ...e, rule: `${l.line}.${e.rule}` })),
+      ),
+    })
   const local = catalog.perks?.local_currency
   if (local) fromQuotes('perks', [{ ...local, rule: 'local-currency' }])
   return { catalog, others }

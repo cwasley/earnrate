@@ -28,7 +28,6 @@ export function failedSources(
 ): FailedSources {
   const urls = new Set([
     ...report.unreachable.map((page) => page.url),
-    ...report.plainPages.map((page) => page.url),
     ...report.checkedQuotes
       .filter(
         (q) =>

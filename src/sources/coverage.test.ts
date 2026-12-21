@@ -15,6 +15,10 @@ const catalog = { cards: [] }
 describe('weekly source coverage', () => {
   it('accounts for the sources in every catalog data file', async () => {
     const { catalog, others } = weeklySources(await loadCatalog())
+    const pages = sourceUrls(catalog, undefined, others)
+    for (const line of catalog.cruiseLines ?? [])
+      for (const url of line.source_urls)
+        expect(pages.get(url)).toContain('cruise-lines')
     expect(uncoveredSources(await readSourceFiles(), catalog, others)).toEqual(
       [],
     )

@@ -58,16 +58,4 @@ export const sourceExclusions: readonly Exclusion[] = [
     url: 'https://visitfaroeislands.com/en/plan-your-stay/get-ready-for-your-trip/general-facts/money',
     reason: 'Faroese currency reference without a stored quote',
   },
-  {
-    file: 'cruise-lines.yaml',
-    field: /^\d+\.source_urls\.\d+$/,
-    url: 'https://www.royalcaribbean.com/faq/questions/will-holds-be-placed-on-my-credit-card',
-    reason: 'Royal Caribbean hold FAQ without a stored quote',
-  },
-  {
-    file: 'cruise-lines.yaml',
-    field: /^\d+\.source_urls\.\d+$/,
-    url: 'https://www.vikingcruises.com/oceans/my-trip/frequently-asked-questions/index.html',
-    reason: 'Viking Ocean FAQ without a stored quote',
-  },
 ]
