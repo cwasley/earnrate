@@ -388,7 +388,7 @@ struct BillRequest: Equatable {
     private static let remindersKey = "remindersOn"
     private static let notificationOffersKey = "notificationOffers"
     private static let indexedKey = "spotlightIndexedPlaces"
-    private static let firstOpenedKey = "firstOpenedDay"
+    static let firstOpenedKey = "firstOpenedDay"
     private static let lastOpenedKey = "lastOpenedDay"
     private static let daysOpenedKey = "daysOpened"
     private static let ratingAskedKey = "ratingAskedDay"

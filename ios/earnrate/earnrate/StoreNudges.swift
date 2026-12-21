@@ -234,9 +234,9 @@ nonisolated struct NudgeWatchRows: Decodable {
     // False while the file exists but can't be read yet (before the phone's
     // first unlock): nothing is saved over it until it's read.
     @ObservationIgnored private var stateRead: Bool
-    // False when launched before the phone's first unlock, when `on` can
-    // read as off with alerts on.
-    @ObservationIgnored private var defaultsRead = false
+    // False when `on` may read as off only because UserDefaults came up
+    // empty, as it can before the phone's first unlock and even after it.
+    @ObservationIgnored private let defaultsRead: Bool
     @ObservationIgnored private var restoredTrip: String?
     @ObservationIgnored private var session: CLServiceSession?
     @ObservationIgnored private var monitor: CLMonitor?
@@ -315,6 +315,9 @@ nonisolated struct NudgeWatchRows: Decodable {
         mutedNearby = state.mutedNearby ?? []
         looked = state.looked
         storedDeliveries = NudgeDeliveryFile.shared.read() ?? []
+        // Every opened install has this day. Read before `on`, and before
+        // AppModel can write it, or a failed read would look fine.
+        defaultsRead = UserDefaults.standard.string(forKey: AppModel.firstOpenedKey) != nil
         let preference = NudgePreference(defaults: .standard)
         preference.migrate()
         on = preference.on
@@ -336,7 +339,6 @@ nonisolated struct NudgeWatchRows: Decodable {
             }
         }
         #endif
-        defaultsRead = Self.monitorReady()
         ShoppingSession.shared.changed = { [weak self] in self?.tripChanged() }
         let shopping = ShoppingSession.shared
         shopping.launch(allowed: canRestoreShopping, unlocked: UIApplication.shared.isProtectedDataAvailable)

@@ -3,10 +3,11 @@ import path from 'node:path'
 import { describe, expect, test } from 'vitest'
 import { ROOT } from './helpers.ts'
 
-const source = await readFile(
-  path.join(ROOT, 'ios/earnrate/earnrate/StoreNudges.swift'),
-  'utf8',
-)
+const swift = (name: string) =>
+  readFile(path.join(ROOT, 'ios/earnrate/earnrate', name), 'utf8')
+
+const source = await swift('StoreNudges.swift')
+const model = await swift('AppModel.swift')
 
 const body = (head: string) => {
   const start = source.indexOf(head)
@@ -17,7 +18,7 @@ const body = (head: string) => {
 describe('nothing keeps using location once alerts are off and no trip is running', () => {
   test('a launch or unlock that finds the trip over stops the services the last launch left on', () => {
     expect(body('func launch()')).toMatch(
-      /defaultsRead = Self\.monitorReady\(\)[\s\S]*if monitoring \|\| !places\.isEmpty \|\| !stateRead \{ start\(\) \}[\s\S]*stopLeftovers\(\)$/,
+      /if monitoring \|\| !places\.isEmpty \|\| !stateRead \{ start\(\) \}[\s\S]*stopLeftovers\(\)$/,
     )
     expect(body('private func resumeShopping()')).toMatch(
       /session\.restore\([\s\S]*if session\.running \{ start\(\) \} else \{ stopLeftovers\(\) \}$/,
@@ -34,6 +35,18 @@ describe('nothing keeps using location once alerts are off and no trip is runnin
     expect(source).toMatch(
       /private var idle: Bool \{\s*defaultsRead && stateRead && !monitoring && !ShoppingSession\.shared\.awaitingRestore\s*\}/,
     )
+  })
+
+  test("a switch that reads as off only because settings couldn't be read stops nothing, even once they can be", () => {
+    const read =
+      'defaultsRead = UserDefaults.standard.string(forKey: AppModel.firstOpenedKey) != nil'
+    expect(source.match(/defaultsRead = .*/g)).toEqual([read])
+    const init = body('private init()')
+    expect(init.indexOf(read)).toBeGreaterThan(0)
+    expect(init.indexOf(read)).toBeLessThan(init.indexOf('on = preference.on'))
+    expect(model.match(/\S+ forKey: Self\.firstOpenedKey\)/g)).toEqual([
+      'defaults.set(today, forKey: Self.firstOpenedKey)',
+    ])
   })
 
   test("the trip's automatic stores go only after their circles have", () => {
