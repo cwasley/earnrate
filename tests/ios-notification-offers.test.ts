@@ -177,7 +177,7 @@ struct NotificationOfferChecks {
         func setCardChanges(_ on: Bool) async { notificationsDenied = true }
         func setAnnouncements(_ on: Bool) async { notificationsDenied = true }
         func retireNotificationOffer(_ kind: NotificationOffers.Kind) { policy.retire(kind) }
-        ${swift('AppModel.swift').match(/func acceptNotificationOffer\([^]*?\n    \}/)?.[0]}
+        ${swift('AppModel.swift').match(/func acceptNotificationOffer\([^]*?\n {4}\}/)?.[0] ?? ''}
         for placement in [todo, changes, news] {
             let original = policy
             assert(eligible(placement))
