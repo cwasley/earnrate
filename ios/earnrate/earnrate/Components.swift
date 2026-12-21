@@ -1032,7 +1032,7 @@ private struct FeatureTitle: ViewModifier {
     let title: String
     let reservedWidth: CGFloat
     @ScaledMetric(relativeTo: .title2) private var scaledSize = 24.0
-    @State private var width: CGFloat = 0
+    @State private var width: CGFloat = 390
 
     static func fits(_ title: String, at size: CGFloat, width: CGFloat) -> Bool {
         let font = UIFont.systemFont(ofSize: size, weight: .semibold)

@@ -132,3 +132,12 @@ test('Compare and feature titles measure and draw at the same capped size', asyn
     expect(body, name).toContain('.system(size: fontSize, weight: .semibold)')
   }
 })
+
+test('marked titles start at phone width until geometry arrives', async () => {
+  const components = await swift('earnrate', 'Components.swift')
+  const title = components.split('struct FeatureTitle:')[1]
+  expect(title).toContain('@State private var width: CGFloat = 390')
+  expect(title).toContain(
+    '.onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }',
+  )
+})
