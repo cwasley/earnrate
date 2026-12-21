@@ -27,6 +27,16 @@ test('Store alerts takes priority over a wallet to-do before either anchor runs'
   )
 })
 
+test('only notification offer tracking runs on the initial scene phase', () => {
+  const app = swift('EarnrateApp.swift')
+  expect(app).toMatch(
+    /\.onChange\(of: scenePhase, initial: true\) \{\s*if scenePhase == \.active \{\s*model\.noteNotificationForeground\(\)\s*\} else if scenePhase == \.background \{\s*model\.endNotificationForeground\(\)\s*\}\s*\}/,
+  )
+  expect(app).toMatch(
+    /\.onChange\(of: scenePhase\) \{\s*CardLight\.shared\.setActive[^]*?model\.noteOpened\(\)/,
+  )
+})
+
 const checks = `
 import Foundation
 

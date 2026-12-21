@@ -93,12 +93,18 @@ struct RootView: View {
         }
         .tint(Color("AccentColor"))
         .onChange(of: scenePhase, initial: true) {
+            if scenePhase == .active {
+                model.noteNotificationForeground()
+            } else if scenePhase == .background {
+                model.endNotificationForeground()
+            }
+        }
+        .onChange(of: scenePhase) {
             CardLight.shared.setActive(scenePhase == .active)
             if scenePhase == .active {
                 AbroadMode.shared.expire()
                 TripStore.shared.dropIfOver()
                 AbroadMode.shared.followTrip()
-                model.noteNotificationForeground()
                 model.noteOpened()
                 model.showWaitingUse()
                 model.refreshElsewhereIfNewDay()
@@ -113,7 +119,6 @@ struct RootView: View {
                     await model.lookForCopy()
                 }
             } else if scenePhase == .background {
-                model.endNotificationForeground()
                 OfferWatch.scheduleRefresh()
             }
         }
