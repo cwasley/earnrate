@@ -417,8 +417,7 @@ private struct TripIcon: View {
         switch key {
         case "travel.flights": "airplane"
         case "travel.hotels": "bed.double"
-        case "travel.car_rental", "rental": "car.side"
-        case "phone": "iphone"
+        case "travel.car_rental": "car.side"
         default: "circle"
         }
     }
@@ -493,7 +492,7 @@ private struct TripCoverageSection: View {
             ForEach(state.coverage) { row in
                 RowLink(value: Route.protection(row.id)) {
                     HStack(alignment: .top, spacing: 12) {
-                        TripIcon(key: row.id)
+                        FeatureBadge(feature: row.id == "phone" ? .phoneProtection : .rentalCarCoverage)
                         VStack(alignment: .leading, spacing: 3) {
                             FlowLayout(spacing: 6) {
                                 Text(row.title)

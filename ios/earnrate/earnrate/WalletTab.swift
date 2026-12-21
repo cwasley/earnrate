@@ -375,7 +375,22 @@ private struct WalletList: View {
                 }
                 if let changes = home.changes {
                     RowLink(value: Route.changes) {
-                        LabeledContent(changes.title) { Text(changes.count).foregroundStyle(Color.inkSecondary) }
+                        HStack(spacing: 10) {
+                            FeatureBadge(feature: .whatChanged)
+                            ViewThatFits(in: .horizontal) {
+                                HStack {
+                                    Text(changes.title).foregroundStyle(Color.primary).fixedSize()
+                                    Spacer(minLength: 8)
+                                    Text(changes.count).fixedSize()
+                                }
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(changes.title).foregroundStyle(Color.primary)
+                                    Text(changes.count)
+                                }
+                            }
+                            .foregroundStyle(Color.inkSecondary)
+                            .accessibilityElement(children: .combine)
+                        }
                     }
                 }
                 if home.past.shown {
@@ -544,35 +559,26 @@ private struct PlanRow: View {
     let tile: WalletHome.Plans.Tile
     @Environment(\.dynamicTypeSize) private var size
 
-    private var symbol: String {
+    private var feature: FeatureIdentity {
         switch tile.id {
-        case "who-pays": "person.2"
-        case "phone": "iphone"
-        case "rental": "car"
-        case "bills": "calendar"
-        default: "globe"
+        case "who-pays": .whoPays
+        case "phone": .phoneProtection
+        case "rental": .rentalCarCoverage
+        case "bills": .bills
+        default: .tripPlanner
         }
     }
 
     var body: some View {
         HStack(spacing: 10) {
             if !size.isAccessibilitySize {
-                Group {
-                    if let flag = tile.flag {
-                        Text(flag)
-                    } else {
-                        Image(systemName: symbol)
-                            .foregroundStyle(.tint)
-                    }
-                }
-                .frame(width: 24)
-                .accessibilityHidden(true)
+                FeatureBadge(feature: feature)
             }
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 0) {
-                    title
+                    title.fixedSize()
                     Spacer(minLength: 8)
-                    detail
+                    detail.fixedSize()
                 }
                 VStack(alignment: .leading, spacing: 3) {
                     title
@@ -591,9 +597,14 @@ private struct PlanRow: View {
 
     @ViewBuilder private var detail: some View {
         if let value = tile.value {
-            Text(value)
-                .font(.footnote)
-                .foregroundStyle(Color.inkSecondary)
+            HStack(spacing: 4) {
+                if let flag = tile.flag { Text(flag).accessibilityHidden(true) }
+                Text(value)
+            }
+            .font(.footnote)
+            .foregroundStyle(Color.inkSecondary)
+        } else if let flag = tile.flag {
+            Text(flag).accessibilityHidden(true)
         }
     }
 }

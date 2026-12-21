@@ -50,7 +50,7 @@ struct CompareView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .principal) {
-                BarTitle(titles: titles, barWidth: barWidth)
+                BarTitle(titles: titles, barWidth: barWidth, marked: true)
             }
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { barWidth = $0 }

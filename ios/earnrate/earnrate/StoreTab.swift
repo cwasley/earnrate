@@ -151,12 +151,9 @@ private struct StartList: View {
         if let here = model.home?.here {
             Section {
                 RowLink(value: Route.here) {
-                    Label {
-                        Text(here.button)
-                            .fontWeight(.semibold)
-                    } icon: {
-                        Image(systemName: "location.fill")
-                            .foregroundStyle(.tint)
+                    HStack(spacing: 10) {
+                        FeatureBadge(feature: .cardForHere)
+                        Text(here.button).fontWeight(.semibold)
                     }
                 }
             }

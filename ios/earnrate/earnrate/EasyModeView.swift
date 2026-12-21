@@ -61,8 +61,7 @@ struct EasyModeView: View {
             }
         }
         .background(Color.canvas)
-        .navigationTitle(result?.text.plan?.title ?? "Easy mode")
-        .navigationBarTitleDisplayMode(.inline)
+        .featureTitle(result?.text.plan?.title ?? "Easy mode")
         .task(id: key) { await load() }
         .onDisappear { model.easy.notice = nil }
     }
@@ -146,7 +145,12 @@ struct EasyModeView: View {
             }
             .surfaceRows()
             Section {
-                NavigationLink(plan.spendingTitle, value: Route.mySpending)
+                RowLink(value: Route.mySpending) {
+                    HStack(spacing: 10) {
+                        FeatureBadge(feature: .mySpending)
+                        Text(plan.spendingTitle)
+                    }
+                }
                 NavigationLink(plan.detailsTitle, value: Route.easyDetails(plan.details))
                     .disabled(!current)
             }
@@ -220,7 +224,7 @@ struct EasyModeView: View {
             switch why.code {
             case "no-counted-spend", "no-feasible-plan":
                 NavigationLink("My spending", value: Route.mySpending)
-                    .buttonStyle(AccentButtonStyle())
+                    .buttonStyle(FeatureActionStyle(feature: .mySpending))
             default:
                 Button(model.home?.failed.retry ?? "Try again") { attempt += 1 }
                     .buttonStyle(AccentButtonStyle())

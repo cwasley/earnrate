@@ -159,7 +159,7 @@ struct HereScreen: View {
             }
         }
         .background { CardBackdrop(arts: []) }
-        .navigationTitle(model.home?.here.title ?? "")
+        .featureTitle(model.home?.here.title ?? "")
         .task(id: attempt) { await find() }
         .task { await checkTrip() }
         // A kind picked on a place's answer shows when coming back.

@@ -71,3 +71,99 @@ test('a popover shows its scroll bar on opening, so a cut sentence reads as more
   )
   expect(popover).toContain('.scrollIndicatorsFlash(onAppear: true)')
 })
+
+test('the approved destinations use a marked inline title', async () => {
+  const destinations = {
+    SituationViews: 2,
+    EasyModeView: 1,
+    WhoPaysView: 1,
+    DayOneView: 1,
+    BestSetupsView: 1,
+    Here: 1,
+    BillsView: 1,
+    BigPurchaseView: 1,
+    MySpendingView: 1,
+    WhatChangedView: 1,
+  }
+  for (const [file, count] of Object.entries(destinations)) {
+    const source = await swift('earnrate', `${file}.swift`)
+    expect(source.match(/\.featureTitle\(/g), file).toHaveLength(count)
+  }
+  const compare = await swift('earnrate', 'CompareView.swift')
+  expect(compare).toContain(
+    'BarTitle(titles: titles, barWidth: barWidth, marked: true)',
+  )
+  const who = await swift('earnrate', 'WhoPaysView.swift')
+  expect(who).toContain('Button(text?.done ?? "") { dismiss() }')
+})
+
+test('six decorative dots sit above the title without taking toolbar space', async () => {
+  const components = await swift('earnrate', 'Components.swift')
+  const dots = components.slice(
+    components.indexOf('struct BrandDots: View'),
+    components.indexOf('struct EarnrateWordmark: View'),
+  )
+  expect(dots).toContain('ForEach(0..<6')
+  expect(dots).toContain('.foregroundStyle(Color("AccentColor"))')
+  expect(dots).toContain('.accessibilityHidden(true)')
+
+  const marks = components.slice(
+    components.indexOf('private struct MarkedTitle: ViewModifier'),
+    components.indexOf('struct RowChevron: View'),
+  )
+  expect(marks).toMatch(/\.overlay\(alignment: \.top\)\s*\{\s*BrandDots\(/)
+  expect(marks).toContain('.navigationTitle(title)')
+  expect(marks).toContain('.navigationBarTitleDisplayMode(.inline)')
+  expect(marks).toMatch(/if .*fits.*\{\s*ToolbarItem\(placement: \.principal\)/)
+
+  const app = await swift('earnrate', 'EarnrateApp.swift')
+  expect(app).toContain(
+    'EarnrateWordmark(title: welcome.title, font: .system(size: wordmarkSize))',
+  )
+  expect(app.match(/EarnrateWordmark\(/g)).toHaveLength(1)
+  expect(app).not.toContain('Text(welcome.title)')
+  expect(await swift('earnrate', 'AboutView.swift')).toContain(
+    'EarnrateWordmark()',
+  )
+})
+
+test('Compare and feature titles measure and draw at the same capped size', async () => {
+  const components = await swift('earnrate', 'Components.swift')
+  for (const name of ['BarTitle', 'FeatureTitle']) {
+    const body = components.split(`struct ${name}:`)[1]?.split('\n}')[0]
+    expect(body, name).toContain('let fontSize = min(scaledSize, 30)')
+    expect(body, name).toMatch(/\.fits\(.*at: fontSize, width:/)
+    expect(body, name).toContain('.system(size: fontSize, weight: .semibold)')
+  }
+})
+
+test('marked titles start at phone width until geometry arrives', async () => {
+  const components = await swift('earnrate', 'Components.swift')
+  const title = components.split('struct FeatureTitle:')[1]
+  expect(title).toContain('@State private var width: CGFloat = 390')
+  expect(title).toContain(
+    '.onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }',
+  )
+})
+
+test('Compare and feature titles reserve the same toolbar space by default', async () => {
+  const components = await swift('earnrate', 'Components.swift')
+  expect(components).toContain('static let defaultReservedWidth: CGFloat = 104')
+  expect(components).toContain('barWidth - FeatureTitle.defaultReservedWidth')
+  expect(components).toContain(
+    'reservedWidth: CGFloat = FeatureTitle.defaultReservedWidth',
+  )
+})
+
+test('Welcome scales its 24-point bold wordmark independently of About', async () => {
+  const app = await swift('earnrate', 'EarnrateApp.swift')
+  expect(app).toContain(
+    '@ScaledMetric(relativeTo: .title2) private var wordmarkSize = 24.0',
+  )
+  const components = await swift('earnrate', 'Components.swift')
+  const wordmark = components
+    .split('struct EarnrateWordmark: View')[1]
+    ?.split('\n}')[0]
+  expect(wordmark).toContain('var font: Font = .title')
+  expect(wordmark).toContain('.font(font.bold())')
+})

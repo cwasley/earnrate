@@ -83,8 +83,7 @@ struct MySpendingView: View {
             }
         }
         .canvasList()
-        .navigationTitle(screen?.title ?? "")
-        .navigationBarTitleDisplayMode(.inline)
+        .featureTitle(screen?.title ?? "")
         .onAppear { draft = model.spendingEditorDraft(holding: draft) }
         .task(id: LoadKey(draft: draft?.revision, saved: model.spendingRevision,
                           evidence: model.spendingEvidenceRevision, failed: draft?.saveFailed)) {

@@ -59,11 +59,31 @@ test('shopping privacy follows the store selection mode below the Lock Screen fo
   )
 })
 
+test('the wallet Store alerts offer keeps its filled square', async () => {
+  const offer = declaration(await swift('WalletTab.swift'), 'struct NudgeOffer')
+  expect(offer).toContain('Image(systemName: "bell.badge.fill")')
+  expect(offer).toContain('.frame(width: 40, height: 40)')
+  expect(offer).toContain(
+    '.background(Color("AccentColor"), in: RoundedRectangle(',
+  )
+})
+
+test('the store watch button uses a bell label inside its capsule', async () => {
+  const button = declaration(
+    await swift('NudgeViews.swift'),
+    'struct NudgeButton',
+  )
+  expect(button).toContain('Label(text.watch, systemImage: "bell.badge")')
+})
+
 test('the Store alerts sheet explains shopping and turns on banners', async () => {
   const explainer = declaration(
     await swift('NudgeViews.swift'),
     'struct NudgeExplainer',
   )
+  expect(explainer).toContain('Image(systemName: "bell.badge.fill")')
+  expect(explainer).toContain('.frame(width: 92, height: 92)')
+  expect(explainer).toContain('.background(Color("AccentColor"), in: Circle())')
   expect(explainer).toContain('await StoreNudges.shared.turnOn(mode: mode)')
   expect(explainer).toContain('ShoppingCopy.how')
   expect(explainer).toContain('explainer.always')
@@ -97,7 +117,7 @@ test('shopping stacks at larger sizes and keeps separate button styles in the li
   )
   expect(controls).toMatch(/size >= \.xLarge\s*\? AnyLayout\(VStackLayout/)
   expect(controls).toMatch(
-    /ShoppingCopy\.start[\s\S]*\.buttonStyle\(AccentButtonStyle\(\)\)\s*Menu \{[\s\S]*\.buttonStyle\(PlateButtonStyle\(\)\)/,
+    /ShoppingCopy\.start[\s\S]*\.buttonStyle\(FeatureActionStyle\(feature: \.startShopping\)\)\s*Menu \{[\s\S]*\.buttonStyle\(PlateButtonStyle\(\)\)/,
   )
 })
 

@@ -12,7 +12,10 @@ struct AboutView: View {
         List {
             if let about {
                 Section {
-                    Text(about.lead)
+                    VStack(alignment: .leading, spacing: 12) {
+                        EarnrateWordmark()
+                        Text(about.lead)
+                    }
                 } footer: {
                     Text(about.privacy).foregroundStyle(Color.inkSecondary)
                 }

@@ -38,7 +38,7 @@ struct DayOneInvitationSheet: View {
                             } label: {
                                 Text(invitation.setUp).frame(maxWidth: .infinity)
                             }
-                            .buttonStyle(AccentButtonStyle())
+                            .buttonStyle(FeatureActionStyle(feature: .dayOne))
                             .accessibilityHint(item.card.shortName)
                         }
                     }

@@ -31,8 +31,7 @@ struct DayOneView: View {
                     .background(Color.canvas.ignoresSafeArea())
             }
         }
-        .navigationTitle(screen?.title ?? "")
-        .navigationBarTitleDisplayMode(.inline)
+        .featureTitle(screen?.title ?? "")
         .task(id: "\(model.revision)|\(preview)") {
             await load()
             #if DEBUG

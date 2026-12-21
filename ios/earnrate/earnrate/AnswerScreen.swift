@@ -533,7 +533,10 @@ private struct AnswerList: View {
         if let bill = answer.bill {
             Section {
                 RowLink(value: Route.bills(bill.key)) {
-                    Text(bill.label)
+                    HStack(spacing: 10) {
+                        FeatureBadge(feature: .bills)
+                        Text(bill.label)
+                    }
                 }
             }
             .surfaceRows()
