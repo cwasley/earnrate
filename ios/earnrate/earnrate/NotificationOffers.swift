@@ -28,6 +28,7 @@ struct NotificationOffers {
         var shown: [Kind: Date] = [:]
         var offerDays: Set<String> = []
         var retired: Set<Kind> = []
+        var pendingSettings: Kind?
     }
 
     enum Permission {
@@ -135,7 +136,17 @@ struct NotificationOffers {
         return true
     }
 
+    mutating func awaitSettings(_ kind: Kind) {
+        history.pendingSettings = kind
+    }
+
+    mutating func takePendingSettings(allowed: Bool) -> Kind? {
+        defer { history.pendingSettings = nil }
+        return allowed ? history.pendingSettings : nil
+    }
+
     mutating func retire(_ kind: Kind) {
+        if history.pendingSettings == kind { history.pendingSettings = nil }
         history.retired.insert(kind)
     }
 
@@ -232,7 +243,10 @@ struct NotificationOfferRow: View {
         if let openStoreSetup {
             openStoreSetup()
         } else if denied && model.notificationsDenied {
-            if let url = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(url) }
+            if let url = URL(string: UIApplication.openNotificationSettingsURLString) {
+                model.awaitNotificationSettings(placement.kind)
+                openURL(url)
+            }
         } else if !pending {
             pending = true
             Task {

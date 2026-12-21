@@ -3622,6 +3622,10 @@ struct BillRequest: Equatable {
     }
     #endif
 
+    func awaitNotificationSettings(_ kind: NotificationOffers.Kind) {
+        updateNotificationOffers { $0.awaitSettings(kind) }
+    }
+
     func acceptNotificationOffer(_ kind: NotificationOffers.Kind) async {
         switch kind {
         case .store: break
@@ -3651,6 +3655,11 @@ struct BillRequest: Equatable {
         notificationsDenied = await ReminderSchedule.denied()
         notificationsAllowed = await CardChanges.allowed()
         cardChangesOn = CardChanges.on
+        if notificationOffers.history.pendingSettings != nil {
+            var kind: NotificationOffers.Kind?
+            updateNotificationOffers { kind = $0.takePendingSettings(allowed: notificationsAllowed) }
+            if let kind { await acceptNotificationOffer(kind) }
+        }
     }
 
     // After an ask to allow notifications.

@@ -1,13 +1,25 @@
 import { execFileSync, spawnSync } from 'node:child_process'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { test } from 'vitest'
+import { expect, test } from 'vitest'
 import { ROOT } from './helpers.ts'
 
 const swiftc =
   process.platform === 'darwin' &&
   spawnSync('xcrun', ['--find', 'swiftc']).status === 0
+
+const swift = (file: string) =>
+  readFileSync(path.join(ROOT, 'ios/earnrate/earnrate', file), 'utf8')
+
+test('a Settings grant completes the accepted notification offer', () => {
+  expect(swift('NotificationOffers.swift')).toMatch(
+    /model\.awaitNotificationSettings\(placement\.kind\)\s+openURL\(url\)/,
+  )
+  expect(swift('AppModel.swift')).toMatch(
+    /func checkNotifications\(\)[^]*?takePendingSettings\(allowed: notificationsAllowed\)[^]*?await acceptNotificationOffer\(kind\)/,
+  )
+})
 
 const checks = `
 import Foundation
@@ -140,6 +152,21 @@ struct NotificationOfferChecks {
         defaults.set(false, forKey: "announcementsOn")
         assert(NotificationOffers.priorChoices(defaults) == [.store, .deadlines, .news])
         defaults.removePersistentDomain(forName: "notification-offers-checks")
+
+        policy = NotificationOffers()
+        active()
+        show(todo)
+        policy.awaitSettings(.deadlines)
+        policy.background()
+        let saved = try! JSONEncoder().encode(policy.history)
+        policy = NotificationOffers(history: try! JSONDecoder().decode(NotificationOffers.History.self, from: saved))
+        active()
+        let resumed = policy.takePendingSettings(allowed: true)
+        assert(resumed == .deadlines)
+        assert(policy.takePendingSettings(allowed: true) == nil)
+        policy.awaitSettings(.news)
+        assert(policy.takePendingSettings(allowed: false) == nil)
+        assert(policy.takePendingSettings(allowed: true) == nil)
 
         var requests = 0
         func request() async -> Bool {
