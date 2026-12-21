@@ -186,6 +186,37 @@ test('Amex Gold hotels keeps the Amex Travel booking condition', () => {
   })
 })
 
+test('JetBlue Plus dining holds the payment-note rate in Everyday, More picks and Here', () => {
+  const { compact } = watch({
+    wallet: { cards: [{ id: 'barclays-jetblue-plus' }] },
+    today: TODAY,
+    now: NOW,
+    store: at('Starbucks'),
+  })
+
+  for (const row of [
+    compact.everyday.find((r) => r.id === 'category:dining'),
+    compact.kinds.find((r) => r.id === 'kind:dining'),
+    compact.here,
+  ]) {
+    expect(row).toMatchObject({
+      cardId: null,
+      name: null,
+      rate: null,
+      open: 'phone',
+      reason: null,
+      tag: null,
+    })
+  }
+  expect(compact.everyday.find((r) => r.id === 'category:other')).toMatchObject(
+    {
+      cardId: 'barclays-jetblue-plus',
+      rate: '1x JetBlue TrueBlue points',
+      open: null,
+    },
+  )
+})
+
 test("every kind and named store picks the phone answer's card or opens on iPhone", () => {
   const wallets = [
     nine,
@@ -333,7 +364,7 @@ test("a credit-led pick cites the credit's own source, or opens on iPhone withou
   }
 })
 
-test("a store's own rule keeps its terms in detail, as at Lowe's", () => {
+test("Lowe's financing note holds the Here pick", () => {
   const w = watch({
     wallet: {
       cards: [
@@ -345,17 +376,13 @@ test("a store's own rule keeps its terms in detail, as at Lowe's", () => {
     now: NOW,
     store: at("Lowe's"),
   })
-  expect(w.here?.detail.conditions.join(' ')).toContain('special financing')
   expect(w.compact.here).toMatchObject({
-    cardId: 'mylowes-rewards-credit-card',
-    rate: '5% cash back',
-    open: null,
-    reason: null,
+    label: "Lowe's",
+    cardId: null,
+    rate: null,
+    open: 'phone',
   })
-  expect(w.routes.find((r) => r.rowId === 'here')).toMatchObject({
-    cardId: 'mylowes-rewards-credit-card',
-    merchantId: 'lowes',
-  })
+  expect(w.routes.some((r) => r.rowId === 'here')).toBe(false)
 })
 
 test('a welcome bonus that picks a card earning less opens on iPhone with why', () => {

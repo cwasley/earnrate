@@ -140,7 +140,6 @@ export function watchTables(
             rec: recommendation,
             winner,
             counter: false,
-            allowRuleNote: true,
             shown: { bonus: true, foreignFee: country === ABROAD },
           })
         : null
@@ -557,7 +556,6 @@ function placeRow(
     rec,
     winner,
     counter: true,
-    allowRuleNote: true,
     shown: { taxNet: true, bonus: true, foreignFee: country === ABROAD },
   })
   if (blocked) return open('phone', blocked.reason, blocked)

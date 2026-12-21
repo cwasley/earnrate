@@ -23,7 +23,7 @@ import {
 } from '../ios/engine/watch-purchase.ts'
 import { loadCatalog, loadWallet } from '../src/data/load.ts'
 import type { Wallet } from '../src/schema/wallet.ts'
-import { EXAMPLE_WALLET } from './helpers.ts'
+import { EXAMPLE_WALLET, withoutRuleNotes } from './helpers.ts'
 
 const catalog = await loadCatalog()
 useCatalog(catalog)
@@ -259,7 +259,7 @@ test('abroad mode still shows picks without issuing purchase routes', () => {
   expect(w.routes).toEqual([])
 })
 
-test('a JetBlue Plus dining purchase with only a rule note books once', () => {
+test('a JetBlue Plus dining purchase from before the payment-note hold books once', () => {
   const wallet = {
     cards: [
       {
@@ -268,7 +268,13 @@ test('a JetBlue Plus dining purchase with only a rule note books once', () => {
       },
     ],
   }
-  const token = tokenOf(routeOf(wallet, 'here', 'Olive Garden'))
+  useCatalog(withoutRuleNotes(catalog, ['barclays-jetblue-plus']))
+  let token: WatchToken
+  try {
+    token = tokenOf(routeOf(wallet, 'here', 'Olive Garden'))
+  } finally {
+    useCatalog(catalog)
+  }
   const event = eventOf(token)
   const result = check(token, event, { wallet })
   expect(result).toMatchObject({
