@@ -339,3 +339,19 @@ test('enabled alerts with unasked location offer Ask through shared setup before
     /if nudges.on,[\s\S]*if nudges.access == \.unasked \{\s*Problem\(text: text.denied.unasked, button: text.denied.ask\) \{\s*settingUp = true\s*Task \{ await nudges.turnOn\(\) \}[\s\S]*else if let off = offText/,
   )
 })
+
+test('Alert me here rechecks notification permission on foreground', async () => {
+  const root = declaration(await swift('EarnrateApp.swift'), 'struct RootView')
+  expect(root).toMatch(
+    /if scenePhase == \.active \{[^}]*await StoreNudges.shared.refreshNotifications\(\)/,
+  )
+  const nudges = await swift('StoreNudges.swift')
+  expect(declaration(nudges, 'func refreshNotifications()')).toContain(
+    'notificationsAllowed = await ReminderSchedule.storeAlertsAllowed()',
+  )
+  const button = declaration(
+    await swift('NudgeViews.swift'),
+    'struct NudgeButton',
+  )
+  expect(button).toMatch(/nudges.notificationsAllowed \{\s*add\(text\)/)
+})

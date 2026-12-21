@@ -102,6 +102,7 @@ struct RootView: View {
                 model.showWaitingUse()
                 model.refreshElsewhereIfNewDay()
                 model.powerChanged()
+                Task { await StoreNudges.shared.refreshNotifications() }
                 Task {
                     await ApplePayLog.shared.process()
                     await model.checkForData()

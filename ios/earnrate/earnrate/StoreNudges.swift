@@ -560,12 +560,16 @@ nonisolated struct NudgeWatchRows: Decodable {
         UserDefaults.standard.set(true, forKey: Self.offerKey)
     }
 
+    func refreshNotifications() async {
+        notificationsDenied = await ReminderSchedule.denied()
+        notificationsAllowed = await ReminderSchedule.storeAlertsAllowed()
+    }
+
     // Whether location or notifications were changed in the Settings app.
     func refreshAccess() async {
         access = Self.access(CLLocationManager())
         resumeShopping()
-        notificationsDenied = await ReminderSchedule.denied()
-        notificationsAllowed = await ReminderSchedule.storeAlertsAllowed()
+        await refreshNotifications()
         activitiesOff = !ShoppingSession.shared.activities.enabled
         if !shoppingAccess {
             ShoppingSession.shared.end()
