@@ -7,6 +7,7 @@ import SwiftUI
 struct DayOneInvitationSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var size
     let invitation: DayOneInvitation
 
     var body: some View {
@@ -54,7 +55,7 @@ struct DayOneInvitationSheet: View {
                 }
             }
         }
-        .presentationDetents(invitation.cards.count == 1 ? [.medium, .large] : [.large])
+        .presentationDetents(invitation.cards.count == 1 && !size.isAccessibilitySize ? [.medium, .large] : [.large])
         .presentationBackground(Color.canvas)
     }
 
