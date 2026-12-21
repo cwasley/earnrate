@@ -4267,7 +4267,7 @@ describe('store nudges', () => {
       ]),
     )
     expect(nudges.searches[0]).not.toContain('MKPOICategoryRestaurant')
-    expect(nudges.toggle).toBe("Nudge me when my usual card isn't the best")
+    expect(nudges.toggle).toBe('Store alerts')
     expect(nudges.auto).toEqual({
       radius: 1000,
       every: 120,
@@ -4295,7 +4295,7 @@ describe('store nudges', () => {
       expect(line).toMatch(/^Not watching: /)
       expect(line.split('. ')).toHaveLength(1)
     }
-    expect(denied.unasked).toMatch(/^Not watching yet: /)
+    expect(denied.unasked).toBe('Store alerts need location set to Always.')
     expect(denied.open).toBe('Open Settings')
   })
 })

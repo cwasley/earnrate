@@ -24,7 +24,7 @@ struct NudgeExplainer: View {
                         .background(Color("AccentColor"), in: Circle())
                         .padding(.top, 44)
                         .accessibilityHidden(true)
-                    Text(ShoppingCopy.alerts)
+                    Text(explainer.title)
                         .font(.largeTitle.bold())
                         .accessibilityAddTraits(.isHeader)
                     Text(explainer.lead)
@@ -106,7 +106,7 @@ struct NudgeExplainer: View {
     }
 }
 
-// "Nudge me when I'm here" on a place's answer from Card for here, which
+// "Alert me here" on a place's answer from Card for here, which
 // knows where the place is. Once watched, a tap offers to stop.
 struct NudgeButton: View {
     @Environment(AppModel.self) private var model
@@ -196,7 +196,7 @@ struct StoreNudgesSection: View {
         let auto = nudges.mode == .auto
         let blocked = nudges.access != .always || nudges.notificationsDenied
         Section {
-            SwiftUI.Toggle(ShoppingCopy.watchStores, isOn: Binding(get: { nudges.on }, set: { on in
+            SwiftUI.Toggle(text.toggle, isOn: Binding(get: { nudges.on }, set: { on in
                 if on {
                     explaining = true
                 } else {
@@ -235,8 +235,6 @@ struct StoreNudgesSection: View {
                     }
                 }
             }
-        } header: {
-            Text(ShoppingCopy.alerts).foregroundStyle(Color.inkSecondary)
         }
         if PreviewFeatures.on(.lockScreen) {
             ShoppingSection(text: text, inSettings: true)

@@ -59,7 +59,7 @@ test('shopping privacy follows the store selection mode below the Lock Screen fo
   )
 })
 
-test('the Watch stores sheet explains shopping and turns on banners', async () => {
+test('the Store alerts sheet explains shopping and turns on banners', async () => {
   const explainer = declaration(
     await swift('NudgeViews.swift'),
     'struct NudgeExplainer',
@@ -147,7 +147,7 @@ test('the Precise Location button leads both lines when it wraps', async () => {
   expect(precise).toContain('.buttonStyle(.plain)')
 })
 
-test('the screenshot sweep reaches both states of Watch stores and a running hour', () => {
+test('the screenshot sweep reaches both states of Store alerts and a running hour', () => {
   expect(
     SCREENS.filter((s) => s.name.startsWith('settings-store-alerts')).map(
       (s) => s.open,
