@@ -836,9 +836,16 @@ nonisolated struct NudgeWatchRows: Decodable {
         }
         guard !first.empty || !kinds(first).isEmpty else { return }
         let begun = epoch
-        let current = { time.active && self.accepting() && self.epoch == begun && self.mode == .auto }
+        let session = ShoppingSession.shared
+        var generation = session.tableGeneration
+        var basis = Self.tableBasis()
         var targets = first
         var json = firstJSON
+        let current = {
+            time.active && self.accepting() && self.epoch == begun && self.mode == .auto
+                && session.tableGeneration == generation && Self.tableBasis() == basis
+                && self.state.targets == json
+        }
         let text = AppModel.shared.home?.nudges
         if !stop, !now || shopping, let last = state.looked {
             let every = text.map { TimeInterval($0.auto.every) } ?? Self.lookEvery
@@ -859,10 +866,14 @@ nonisolated struct NudgeWatchRows: Decodable {
         // compare after foreign fees), so it's worked out again and looked
         // for once more here before choosing.
         if fresh, AbroadMode.shared.saw(searched) {
+            guard UIApplication.shared.isProtectedDataAvailable else { return }
+            generation = session.tableGeneration
+            basis = Self.tableBasis()
             await AppModel.shared.workOutNudgesNow()
-            guard current(), let next = self.targets, let nextJSON = state.targets, !next.empty || !kinds(next).isEmpty else { return }
+            guard let next = self.targets, let nextJSON = state.targets, !next.empty || !kinds(next).isEmpty else { return }
             targets = next
             json = nextJSON
+            guard current() else { return }
             let names = ([targets.search].compactMap { $0 } + (targets.credits ?? []))
             guard let again = await Self.find(near: location, radius: radius, kinds: kinds(targets), names: names, while: current), current() else { return }
             searched = again

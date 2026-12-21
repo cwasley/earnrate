@@ -159,6 +159,13 @@ test('an automatic look checks the trip before each Maps search', async () => {
   const look = body(source, 'private func look(near')
   expect(look.match(/Self\.find\(/g)).toHaveLength(2)
   expect(look.match(/names: names, while: current\)/g)).toHaveLength(2)
+  expect(look).toContain(
+    'session.tableGeneration == generation && Self.tableBasis() == basis',
+  )
+  expect(look).toContain('self.state.targets == json')
+  expect(look).toMatch(
+    /let rows = try\? JSONDecoder\(\)\.decode[\s\S]*?current\(\)[\s\S]*?await replaceNearby\(/,
+  )
   const search = body(source, 'static func search<')
   expect(search.indexOf('guard going(), !Task.isCancelled else')).toBeLessThan(
     search.indexOf('await run('),

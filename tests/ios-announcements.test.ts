@@ -234,6 +234,21 @@ describe('planning announcements', () => {
     )
   })
 
+  test('a committed catalog refreshes the app views even if the task expires', async () => {
+    const model = await swift('AppModel.swift')
+    const check = body(model, 'func checkForData() async')
+    const committed = check.indexOf('dataVersion = version.version')
+    expect(committed).toBeGreaterThan(-1)
+    const refresh = check.slice(committed)
+    expect(refresh).toMatch(
+      /await useChecks\(fresh: true\)[\s\S]*await refreshWallet\(\)[\s\S]*await finishDataRefresh\(/,
+    )
+    expect(refresh).not.toContain('Task.isCancelled')
+    expect(body(model, 'private func finishDataRefresh(')).toMatch(
+      /guard !Task\.isCancelled else \{ return \}\s*await OfferWatch\.check\(engine\)/,
+    )
+  })
+
   test('reads its records inside the notice line, so each plan starts from the last', async () => {
     const plan = body(await swift('Announcements.swift'), 'static func plan(')
     const logged = plan.indexOf('await Notices.logged(')

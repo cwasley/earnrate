@@ -1029,11 +1029,10 @@ struct BillRequest: Equatable {
         phase = .ready(fresh)
         dataVersion = version.version
         dataDownloaded = true
+        // A committed catalog must refresh its in-memory views even on expiry.
         await useChecks(fresh: true)
-        guard !Task.isCancelled else { return }
         home = try? await request("home", Self.homeFields)
         try? await refreshWallet()
-        guard !Task.isCancelled else { return }
         await loadPartner()
         await finishDataRefresh(fresh, after: before, version: version.version)
     }
