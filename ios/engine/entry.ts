@@ -10751,6 +10751,7 @@ function placeWordsOf(map: Record<string, string | null>): PlaceWord[] {
 
 export function usePlaceWords(map: Record<string, string | null>): void {
   placeWords = placeWordsOf(map)
+  shoppingRows = null
 }
 
 // "Joe’s Bar & Grill" → joes, bar, and, grill: the form the word list is
@@ -13954,6 +13955,7 @@ export function useCatalog(next: Catalog, version = ''): number {
   catalog = withOfferChecks(next, version)
   dataVersion = version
   text = null
+  shoppingRows = null
   return next.cards.length
 }
 
@@ -15276,8 +15278,15 @@ import {
   shoppingKindsOf,
   shoppingTableFor,
   targetStores,
+  type ShoppingRow,
   type ShoppingTable,
 } from './lock-pick.ts'
+
+let shoppingRows: {
+  catalog: Catalog
+  key: string
+  rows: Map<string, ShoppingRow<CardArt> | null>
+} | null = null
 
 // The store a watched place's name is, exactly, or null: no wallet, so it
 // works while the phone is locked. A place known by its kind is no store.
@@ -15303,13 +15312,20 @@ export function shoppingTable(request: {
   targets?: unknown // NudgeTargets as the app saved them
   wallet?: unknown
   today?: string
+  zone?: string
   abroad?: boolean
 }): ShoppingTable<CardArt> {
   const c = loaded()
   const today = request.today ?? localToday()
   const wallet = lockWallet(c, request.wallet)
-  if (wallet === null || request.abroad === true)
+  if (wallet === null || request.abroad === true) {
+    shoppingRows = null
     return { day: today, places: [], stores: {} }
+  }
+  const key = JSON.stringify([wallet, today, request.zone], sortedKeys)
+  if (shoppingRows?.catalog !== c || shoppingRows.key !== key)
+    shoppingRows = { catalog: c, key, rows: new Map() }
+  const { rows } = shoppingRows
   const targetIds = new Set(targetStores(request.targets, today))
   const categories = shoppingKindsOf(request.targets)
     .map((kind) => applePoi[kind])
@@ -15334,21 +15350,35 @@ export function shoppingTable(request: {
       const hourOnly = !watched && !targetIds.has(id)
       if (hourOnly && (!added(resolved.category) || !walkIn(c, resolved)))
         return null
-      if (
-        protectionFor(resolved.category) === 'car_rental' &&
-        arrivalAt(c, wallet, null, name, resolved, today).coverage
-      )
-        return null
-      const { pick } = lockPickIn(c, wallet, today, {
-        query: name,
-        merchantId: id,
-      })
-      if (pick === null) return null
-      const { cardId } = pick.keys
-      const { keys, store, line, limit } = pick
-      return { store, name: pick.name, art: artOf(cardId), line, limit, keys }
+      // Table eligibility depends on today's places and targets, so only
+      // cache the result after the eligibility checks.
+      let row = rows.get(id)
+      if (row === undefined) {
+        row = shoppingRow(c, wallet, today, id, name, resolved)
+        rows.set(id, row)
+      }
+      return row && { ...row, art: { ...row.art }, keys: { ...row.keys } }
     },
   })
+}
+
+function shoppingRow(
+  c: Catalog,
+  wallet: Wallet,
+  today: string,
+  id: string,
+  name: string,
+  resolved: MerchantResolution,
+): ShoppingRow<CardArt> | null {
+  if (
+    protectionFor(resolved.category) === 'car_rental' &&
+    arrivalAt(c, wallet, null, name, resolved, today).coverage
+  )
+    return null
+  const { pick } = lockPickIn(c, wallet, today, { query: name, merchantId: id })
+  if (pick === null) return null
+  const { keys, store, line, limit } = pick
+  return { store, name: pick.name, art: artOf(keys.cardId), line, limit, keys }
 }
 
 // ---------------------------------------------------------------------------
