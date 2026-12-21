@@ -431,6 +431,7 @@ struct BillRequest: Equatable {
         guard canOfferNotifications,
               (placement.kind != .store && placement.kind != .changes || hasCards)
         else { return false }
+        if case .todo = placement, canShowNotificationOffer(.store) { return false }
         return notificationOffers.canShow(placement, blocked: blockedOffers, now: .now, calendar: .current)
     }
 

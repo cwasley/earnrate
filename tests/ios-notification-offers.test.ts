@@ -21,6 +21,12 @@ test('a Settings grant completes the accepted notification offer', () => {
   )
 })
 
+test('Store alerts takes priority over a wallet to-do before either anchor runs', () => {
+  expect(swift('AppModel.swift')).toMatch(
+    /func canShowNotificationOffer\([^]*?if case \.todo = placement, canShowNotificationOffer\(\.store\) \{ return false \}\s+return notificationOffers\.canShow/,
+  )
+})
+
 const checks = `
 import Foundation
 
