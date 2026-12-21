@@ -26,7 +26,12 @@ import {
   type SourcesLock,
   type SourcesReport,
 } from './check.ts'
-import { readSourceFiles, uncoveredSources, weeklySources } from './coverage.ts'
+import {
+  readSourceFiles,
+  sourceDependencies,
+  uncoveredSources,
+  weeklySources,
+} from './coverage.ts'
 import { fetchSnapshots } from './fetch.ts'
 import {
   applyResults,
@@ -38,6 +43,7 @@ import {
   type RunResults,
 } from './status.ts'
 import { earningLines } from './text.ts'
+import { failedSources } from './weekly.ts'
 
 // Exit codes: 0 nothing changed, 2 only something to check by hand (see
 // needsHandCheck), 3 something changed. 1 stays free for crashes, so CI can
@@ -62,6 +68,7 @@ const { values } = parseArgs({
     // This run's verdict on each card (status.ts RunResults), for the
     // workflow to merge into the status file and for scripts/check-dates.ts.
     results: { type: 'string' },
+    'weekly-part': { type: 'string' },
     // Merge a results file into --record's status file, reading no pages.
     apply: { type: 'string' },
     // Comma-separated card ids a person re-read in Chrome, every quote found:
@@ -178,8 +185,13 @@ if (
   process.stderr.write('--pause takes a number of seconds\n')
   process.exit(1)
 }
-if (!offersOnly && only === undefined) {
-  const uncovered = uncoveredSources(await readSourceFiles(), catalog, others)
+const sourceFiles =
+  !offersOnly && only === undefined ? await readSourceFiles() : undefined
+if (values['weekly-part'] !== undefined && sourceFiles === undefined) {
+  throw new Error('--weekly-part requires a full source check')
+}
+if (sourceFiles !== undefined) {
+  const uncovered = uncoveredSources(sourceFiles, catalog, others)
   if (uncovered.length > 0) {
     throw new Error(`Uncovered data sources:\n${uncovered.join('\n')}`)
   }
@@ -297,5 +309,12 @@ if (values.update) {
   process.stderr.write(`Updated ${path.relative(process.cwd(), LOCK)}\n`)
 }
 await record(results)
+if (values['weekly-part'] !== undefined && sourceFiles !== undefined) {
+  const failures = failedSources(report, sourceDependencies(sourceFiles))
+  await writeFile(
+    values['weekly-part'],
+    `${JSON.stringify({ day: today, failures })}\n`,
+  )
+}
 
 process.exitCode = hasChanges(report) ? 3 : needsHandCheck(report) ? 2 : 0

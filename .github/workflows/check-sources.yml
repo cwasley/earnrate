@@ -58,8 +58,10 @@ jobs:
       matrix:
         include:
           - part: Every issuer but Amex
+            key: other
             args: --skip-issuer amex
           - part: Amex
+            key: amex
             args: --issuer amex --once --pause 20
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -86,7 +88,7 @@ jobs:
           set +e
           # Pages the first read can't read get a second read in full
           # Chromium, in a window xvfb provides, in this same run.
-          EARNRATE_HEADED=1 xvfb-run -a yarn -s check-sources ${{ matrix.args }} --report report.md --results results.json
+          EARNRATE_HEADED=1 xvfb-run -a yarn -s check-sources ${{ matrix.args }} --report report.md --results results.json --weekly-part ${{ matrix.key }}.json
           code=$?
           if [ -f results.json ]; then
             unchecked=$(node scripts/check-dates.ts results.json --fail-unchecked > dates.txt 2>/dev/null && echo 0 || echo 1)
@@ -101,9 +103,16 @@ jobs:
           fi
           # 0 nothing changed, 2 only pages or quotes to check by hand, 3 changes; anything else is a crash.
           [ "$code" = 0 ] || [ "$code" = 2 ] || [ "$code" = 3 ]
+      - name: Save weekly page failures
+        if: ${{ !cancelled() && hashFiles(format('{0}.json', matrix.key)) != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: weekly-part-${{ matrix.key }}
+          path: ${{ matrix.key }}.json
+          overwrite: true
       # Pages it couldn't read get an issue too, so they're checked by hand.
       - name: Open or update the issue
-        if: steps.check.outputs.code == '2' || steps.check.outputs.code == '3' || steps.check.outputs.unchecked == '1'
+        if: ${{ !cancelled() && hashFiles('body.md') != '' && (steps.check.outputs.code == '2' || steps.check.outputs.code == '3' || steps.check.outputs.unchecked == '1') }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -130,3 +139,31 @@ jobs:
         run: |
           [ -f dates.txt ] && cat dates.txt
           [ "${{ steps.check.outputs.unchecked }}" = 0 ]
+
+  repeat-failures:
+    name: Repeat source failures
+    needs: check
+    if: ${{ !cancelled() && needs.check.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: yarn
+      - run: yarn install --frozen-lockfile
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: weekly-part-*
+          path: weekly-parts
+          merge-multiple: true
+      - name: Record the week and summarize repeat failures
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          sh scripts/push-source-checks.sh weekly-parts "Weekly source failures: ${{ github.run_id }}" weekly
+          cat weekly-summary.md >> "$GITHUB_STEP_SUMMARY"

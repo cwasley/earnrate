@@ -82,9 +82,9 @@ function references(file: string, data: unknown): Reference[] {
   const result: Reference[] = []
   function visit(value: unknown, fields: string[], owner: string): void {
     if (Array.isArray(value)) {
-      value.forEach((item, index) =>
-        visit(item, [...fields, String(index)], owner),
-      )
+      value.forEach((item, index) => {
+        visit(item, [...fields, String(index)], owner)
+      })
       return
     }
     if (value === null || typeof value !== 'object') return
@@ -219,4 +219,20 @@ export function uncoveredSources(
     }
   }
   return errors
+}
+
+export function sourceDependencies(
+  files: ReadonlyMap<string, unknown>,
+): ReadonlyMap<string, ReadonlySet<string>> {
+  const dependencies = new Map<string, Set<string>>()
+  for (const [file, data] of files) {
+    for (const { url } of references(file, data)) {
+      if (url === undefined) continue
+      const key = pageKey(url)
+      const dependents = dependencies.get(key) ?? new Set()
+      dependents.add(`data/${file}`)
+      dependencies.set(key, dependents)
+    }
+  }
+  return dependencies
 }
