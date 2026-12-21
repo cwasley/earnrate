@@ -29,10 +29,12 @@ import {
   amountUpgrade,
   categoryMatches,
   evaluateCard,
+  acceptanceIn,
   paymentUpgrade,
   unpickedUpgrade,
   purchaseContext,
   usableAt,
+  usesUsAcceptance,
   type CardEvaluation,
 } from './evaluate.ts'
 import { introWindows, openedOn, withIntro } from './intro.ts'
@@ -152,6 +154,7 @@ import {
   widerTakenText,
   addAnniversaryText,
   placeAssumption,
+  ACCEPTANCE_UNCHECKED,
   foreignFeeAssumption,
 } from './text.ts'
 import type {
@@ -420,7 +423,7 @@ function balancesAt(
   >()
   for (const held of wallet.cards) {
     const card = catalog.cards.find((c) => c.id === held.id)
-    if (!card || !usableAt(card, merchant)) continue
+    if (!card || !usableAt(card, merchant, country)) continue
     const state = creditAt(catalog, card, held, merchant, date, country)
     if (!state?.anyCard || !state.enrolled) continue
     const key = `${state.anyCard} ${state.called ?? state.credit.id}`
@@ -527,7 +530,7 @@ function rankEntries(
   for (const held of wallet.cards) {
     const card = catalog.cards.find((c) => c.id === held.id)
     if (!card) continue
-    if (!usableAt(card, merchant)) {
+    if (!usableAt(card, merchant, purchase.country)) {
       // A store card elsewhere isn't worth mentioning; a network the merchant
       // doesn't take is.
       if (card.only_at || card.network === 'store' || !merchant.accepts)
@@ -862,7 +865,8 @@ function onlineRetailAlternative(
   const domain = findMerchant(catalog, merchant.merchantId)?.domains[0]
   if (domain === undefined) return null
   const online = resolveMerchantById(catalog, merchant.merchantId, 'online')
-  if (online === null || !usableAt(entry.card, online)) return null
+  if (online === null || !usableAt(entry.card, online, purchase.country))
+    return null
   const at = byAmount(catalog, online, purchase.amount)
   const context = purchaseContext(catalog, wallet, at, at.category, purchase)
   const { best } = evaluateCard(entry.card, entry.held, context)
@@ -1608,7 +1612,9 @@ function assumptionsFor(
     merchant.merchantId !== null
   ) {
     assumptions.push(
-      `Assumes an in-store purchase. ${merchant.resolvedName} takes cards differently online.`,
+      usesUsAcceptance(purchase.country)
+        ? `Assumes an in-store purchase. ${merchant.resolvedName} takes cards differently online.`
+        : 'Assumes an in-store purchase.',
     )
   }
   const online = onlineAssumption(catalog, merchant, purchase.channel)
@@ -1782,15 +1788,16 @@ export function recommend(
     options.travelSites === true
       ? assumedBooking(catalog, checkout.merchant)
       : null
-  const merchant = byAmount(
+  const resolved = byAmount(
     catalog,
     assumedKind?.booking ?? checkout.merchant,
     asked.amount,
   )
   const purchase = taxPaidAtHome(
-    placedPurchase({ ...asked, channel: checkout.channel }, merchant),
-    merchant.category,
+    placedPurchase({ ...asked, channel: checkout.channel }, resolved),
+    resolved.category,
   )
+  const { merchant, unchecked } = acceptanceIn(resolved, purchase.country)
   if (categoryUnranked(catalog, merchant.category))
     return {
       ...(options.checkSettled && { settled: false, conditions: [] }),
@@ -1839,6 +1846,7 @@ export function recommend(
   ]
   const warnings: string[] = []
   const notes: string[] = []
+  if (unchecked) notes.push(ACCEPTANCE_UNCHECKED)
   const charging = entries.filter(
     (e) => e.fee > 0 && e.card.foreign_transaction_fee !== null,
   )
@@ -1944,6 +1952,7 @@ export function recommend(
     const online =
       merchant.channel === 'in_store' &&
       merchant.merchantId !== null &&
+      usesUsAcceptance(purchase.country) &&
       record?.online?.accepts !== undefined
         ? resolveMerchantById(catalog, merchant.merchantId, 'online')
         : null
@@ -2211,7 +2220,7 @@ export function recommend(
     : (leader ?? bonus?.entry ?? creditEntry ?? winner)
   if (
     chosen &&
-    merchant.accepts === null &&
+    resolved.accepts === null &&
     // A card's own travel site takes it.
     chosen.through === null &&
     takenFewerPlaces(chosen.card.network)
@@ -2554,8 +2563,9 @@ export function recommend(
             cardId: top.cardId,
             checkoutLabel: top.checkoutLabel,
             effectiveReturnPct: top.effectiveReturnPct,
-            confidence: feeMayChangePick(
+            confidence: pickConfidence(
               purchase,
+              unchecked,
               entries,
               chosen,
               heldWouldTake ? (passedAbroad?.entry ?? null) : null,
@@ -2721,13 +2731,15 @@ function bonusPick(
 // the pick unsure when it's the pick's or, left out, another card would
 // rank first (a tie by the usual order, not the fixed one) or take the
 // pick for its welcome bonus (`heldWouldTake`).
-function feeMayChangePick(
+function pickConfidence(
   purchase: Purchase,
+  acceptanceUnchecked: boolean,
   entries: readonly Entry[],
   chosen: Entry,
   bonusCard: Entry | null,
   confidence: Confidence,
 ): Confidence {
+  if (acceptanceUnchecked && confidence === 'high') return 'medium'
   const unsure = (e: Entry) =>
     e.fee > 0 &&
     (e.card.foreign_transaction_fee === null || isUsTerritory(purchase.country))

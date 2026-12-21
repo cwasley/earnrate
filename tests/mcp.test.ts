@@ -453,6 +453,25 @@ describe('tools', () => {
     expect(text(lulu)).not.toContain('only')
   })
 
+  test('resolve_merchant leaves network acceptance unknown abroad', async () => {
+    const client = await connect(await walletCopy())
+    for (const args of [
+      { merchant: 'Costco', country: 'JP' },
+      { merchant: 'Costco abroad' },
+    ]) {
+      const result = await client.callTool({
+        name: 'resolve_merchant',
+        arguments: args,
+      })
+      expect(result.structuredContent).toMatchObject({
+        merchantId: 'costco',
+        accepts: null,
+      })
+      expect(text(result)).toContain('Card acceptance unchecked here.')
+      expect(text(result)).not.toMatch(/Takes only|Takes all/)
+    }
+  })
+
   test('recording at an unknown merchant asks for its category', async () => {
     const client = await connect(await walletCopy())
     const result = await client.callTool({
