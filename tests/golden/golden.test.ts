@@ -989,6 +989,9 @@ describe('#24 foreign transaction fees', () => {
       expect(abroad.matchedRule).toBe('foreign-purchases')
       expect(abroad.rate).toBe(3)
       expect(abroad.foreignFee).toBeNull()
+      expect(abroad.reasoning[0]).toContain(
+        'earnrate treats the U.S. and its territories as domestic.',
+      )
       const home = entry(
         recommend(catalog, summit, etsy('US')),
         'bank-of-america-atmos-rewards-summit',

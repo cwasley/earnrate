@@ -495,7 +495,7 @@
       ]
     },
     "https://www.bankofamerica.com/credit-cards/products/alaska-airlines-infinite-credit-card/": {
-      "checked": "2026-12-11",
+      "checked": "2026-12-21",
       "lines": [
         "3040fd8e982a10ec",
         "530f43079864f83a",
@@ -505,7 +505,7 @@
       ]
     },
     "https://www.bankofamerica.com/credit-cards/terms-and-conditions/?campaignid=4081112&productoffercode=S2&locale=en_US": {
-      "checked": "2026-12-11",
+      "checked": "2026-12-21",
       "lines": [
         "45f48f31c96d2825",
         "4ab969fb06388416",
@@ -3409,6 +3409,23 @@
     "https://www.royalcaribbean.com/faq/questions/will-holds-be-placed-on-my-credit-card": {
       "checked": "2026-12-21",
       "lines": []
+    },
+    "https://www.bankofamerica.com/salesservices/getDisclosurePDFInline?cId=4081112&isMobile=true&locale=en_US&poCd=S2": {
+      "checked": "2026-12-21",
+      "lines": [
+        "0c777b70c695765a",
+        "2e783642f9dee6ab",
+        "5447a8f9cb146022",
+        "5c834fa3561bcae0",
+        "800f05d043218b60",
+        "860a942ef7458fce",
+        "a1f065f5ed3e33c0",
+        "c33c5c87454e5608",
+        "cf529452196f96de",
+        "d64adfbfde360f49",
+        "e5e62db147c6100c",
+        "f2e40d0f2af4ae64"
+      ]
     }
   }
 }
