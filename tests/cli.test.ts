@@ -89,7 +89,7 @@ describe('output', () => {
       'Spa ticket paid onboard Silversea',
       1,
       '1% back',
-      'Royal ONE Visa Signature',
+      'Royal ONE Plus Visa Signature',
     ],
     [
       'Silversea onboard cruise fare',
@@ -107,15 +107,15 @@ describe('output', () => {
       'Silversea onboard booking a spa',
       1,
       '1% back',
-      'Royal ONE Visa Signature',
+      'Royal ONE Plus Visa Signature',
     ],
-    ['Silversea onboard casino', 1, '1% back', 'Royal ONE Visa Signature'],
-    ['Silversea spa onboard', 1, '1% back', 'Royal ONE Visa Signature'],
+    ['Silversea onboard casino', 1, '1% back', 'Royal ONE Plus Visa Signature'],
+    ['Silversea spa onboard', 1, '1% back', 'Royal ONE Plus Visa Signature'],
     [
       'https://www.silversea.com/ onboard spa',
       1,
       '1% back',
-      'Royal ONE Visa Signature',
+      'Royal ONE Plus Visa Signature',
     ],
   ])(
     '%s scopes the Chase caveat and rate',
