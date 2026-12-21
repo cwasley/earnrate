@@ -260,7 +260,9 @@ struct TripDatesSheet: View {
                 Section {
                     Toggle(isOn: Binding(get: { cruise }, set: { setCruise($0) }).animation(.snappy)) {
                         HStack(spacing: 10) {
-                            FeatureBadge(feature: .cruise)
+                            if !size.isAccessibilitySize {
+                                FeatureBadge(feature: .cruise)
+                            }
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(sheet.cruise.label)
                                 Text(sheet.cruise.line)

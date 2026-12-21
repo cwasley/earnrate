@@ -557,6 +557,8 @@ private struct PlanSection: View {
 
 private struct PlanRow: View {
     let tile: WalletHome.Plans.Tile
+    @Environment(\.dynamicTypeSize) private var size
+
     private var feature: FeatureIdentity {
         switch tile.id {
         case "who-pays": .whoPays
@@ -569,7 +571,9 @@ private struct PlanRow: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            FeatureBadge(feature: feature)
+            if !size.isAccessibilitySize {
+                FeatureBadge(feature: feature)
+            }
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 0) {
                     title.fixedSize()

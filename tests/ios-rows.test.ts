@@ -198,3 +198,17 @@ test('a card page has no Keep or replace: the fee reminder opens its fee section
     'case .keep(let id): CardPageView(id: id, feeFirst: true)',
   )
 })
+
+test('plans, situations and the cruise toggle hide badges at accessibility sizes', async () => {
+  for (const [file, row] of [
+    ['WalletTab', 'PlanRow'],
+    ['NextCardTab', 'SituationRow'],
+    ['TripDates', 'TripDatesSheet'],
+  ] as const) {
+    const source = await readFile(path.join(SWIFT, `${file}.swift`), 'utf8')
+    const body = source.split(`struct ${row}: View {`)[1]?.split('\n}')[0]
+    expect(body, row).toMatch(
+      /if !size\.isAccessibilitySize \{\s*FeatureBadge\(feature: (?:feature|\.cruise)\)/,
+    )
+  }
+})

@@ -639,7 +639,9 @@ private struct SituationRow: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            FeatureBadge(feature: feature)
+            if !size.isAccessibilitySize {
+                FeatureBadge(feature: feature)
+            }
             lines
         }
     }
