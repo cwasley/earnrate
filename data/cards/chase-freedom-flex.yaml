@@ -87,7 +87,7 @@ rules:
     valid_from: 2026-10-01
     valid_to: 2026-12-31
     activate_by: 2026-12-14
-    note: Donations made directly through the American Red Cross's official channels; gifts to local chapters may not count.
+    note: Donations made directly through the American Red Cross's official channels.
   - id: q1-2027-grocery
     match: { categories: [grocery] }
     exclude: { merchants: [walmart, target] }

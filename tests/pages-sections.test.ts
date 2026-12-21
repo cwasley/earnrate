@@ -182,6 +182,7 @@ describe('quarterly pages', () => {
         ?.split('On American Red Cross</h3>')[1]
         ?.split('</ol>')[0]
       expect(redCross).toBeDefined()
+      expect(q4).not.toContain('gifts to local chapters')
       expect(redCross?.includes('/cards/chase-freedom-flex')).toBe(
         date === '2026-12-14',
       )

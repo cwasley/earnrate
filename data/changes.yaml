@@ -80,6 +80,10 @@
       source: https://www.chase.com/personal/credit-cards/freedom/flex-learnmore
     - cause: wording
       card: chase-freedom-flex
+      field: rules.q4-2026-american-red-cross.note
+      summary: Removed the warning about local Red Cross chapters.
+    - cause: wording
+      card: chase-freedom-flex
       field: todo
       summary: Public transit and live entertainment await Chase's definitions for April to June 2027. July to September is still unannounced.
       source: https://creditcards.chase.com/cash-back-credit-cards/freedom/flex
