@@ -689,11 +689,11 @@
       "offers": {
         "passed": "2026-12-21",
         "hash": "8f0b37dbf2e0ac99",
-        "by": "automatic"
+        "by": "hand"
       },
       "full": {
-        "passed": "2026-12-14",
-        "hash": "934d7e223f0dcb2a",
+        "passed": "2026-12-21",
+        "hash": "d645806733bd809c",
         "by": "hand"
       }
     },
@@ -869,26 +869,26 @@
     },
     "chase-southwest-plus": {
       "offers": {
-        "passed": "2026-12-17",
-        "hash": "d7ec72b2f69136ff",
-        "by": "automatic"
+        "passed": "2026-12-21",
+        "hash": "b8b6c3402b8bceda",
+        "by": "hand"
       },
       "full": {
-        "passed": "2026-12-14",
-        "hash": "6a3207385991120f",
-        "by": "automatic"
+        "passed": "2026-12-21",
+        "hash": "31b3b9e7eb31248a",
+        "by": "hand"
       }
     },
     "chase-southwest-premier": {
       "offers": {
-        "passed": "2026-12-17",
-        "hash": "1b6f6adbe46a5223",
-        "by": "automatic"
+        "passed": "2026-12-21",
+        "hash": "623248ec131a31e0",
+        "by": "hand"
       },
       "full": {
-        "passed": "2026-12-14",
-        "hash": "83569f318f26a9ee",
-        "by": "automatic"
+        "passed": "2026-12-21",
+        "hash": "b9cca484317e0fb2",
+        "by": "hand"
       }
     },
     "chase-southwest-premier-business": {
@@ -905,14 +905,14 @@
     },
     "chase-southwest-priority": {
       "offers": {
-        "passed": "2026-12-17",
-        "hash": "98dbbc3ea66faa28",
-        "by": "automatic"
+        "passed": "2026-12-21",
+        "hash": "ae0215fa3a50ce9c",
+        "by": "hand"
       },
       "full": {
-        "passed": "2026-12-14",
-        "hash": "101c74f4f4ab463b",
-        "by": "automatic"
+        "passed": "2026-12-21",
+        "hash": "3e529c3b42ed6f79",
+        "by": "hand"
       }
     },
     "chase-united-business": {
