@@ -2727,10 +2727,9 @@ function bonusPick(
   return pick
 }
 
-// A fee that only may apply (none on file, or in a U.S. territory) makes
-// the pick unsure when it's the pick's or, left out, another card would
-// rank first (a tie by the usual order, not the fixed one) or take the
-// pick for its welcome bonus (`heldWouldTake`).
+// Unchecked networks cap confidence at medium even when fees are certain.
+// A possible fee matters if the pick pays it or dropping it would change
+// the winner, including ties and welcome bonuses.
 function pickConfidence(
   purchase: Purchase,
   acceptanceUnchecked: boolean,
