@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, test } from 'vitest'
 import { loadCatalog } from '../../src/data/load.ts'
+import { ALL_PERSONAL_CARDS, exploreCards } from '../../src/engine/explore.ts'
 import { recommend, rowWording } from '../../src/engine/recommend.ts'
 import { resolvePlace } from '../../src/merchants/resolve.ts'
 import type { Catalog } from '../../src/schema/catalog.ts'
@@ -72,6 +73,7 @@ describe("rules that leave out what the issuer's terms exclude", () => {
 
 describe("Nordstrom Rack's 5% needs the card itself, not Apple Pay or PayPal", () => {
   const DOUBLE_CASH = 'citi-double-cash'
+  const VISA = 'td-bank-nordstrom-visa'
   const rack = (cardId: string, payment: PaymentMethod | null) =>
     recommend(
       catalog,
@@ -103,19 +105,60 @@ describe("Nordstrom Rack's 5% needs the card itself, not Apple Pay or PayPal", (
           expect(rec.decision?.cardId).toBe(DOUBLE_CASH)
           expect(
             rec.ranked.find((r) => r.cardId === cardId)?.matchedRule,
-          ).toBeNull()
+          ).not.toBe('nordstrom-rack')
         },
       )
     },
   )
 
   goldenTest.each(['apple-pay', 'paypal'] as const)(
-    'the store card earns 0 paid with %s',
+    'both cards earn 0 paid with %s',
     (payment) => {
-      const id = 'td-bank-nordstrom-credit-card'
+      const store = 'td-bank-nordstrom-credit-card'
       expect(
-        rack(id, payment).ranked.find((r) => r.cardId === id),
-      ).toMatchObject({ rate: 0, effectiveReturnPct: 0 })
+        rack(store, payment).ranked.find((r) => r.cardId === store),
+      ).toMatchObject({ rate: 0, effectiveReturnPct: 0, matchedRule: null })
+      expect(
+        rack(VISA, payment).ranked.find((r) => r.cardId === VISA),
+      ).toMatchObject({
+        rate: 0,
+        effectiveReturnPct: 0,
+        matchedRule: 'nordstrom-rack-no-points',
+      })
+    },
+  )
+
+  goldenTest.each(['apple-pay', 'paypal'] as const)(
+    'paid with %s, every card that earns anything ranks above the Visa',
+    (payment) => {
+      const { ranked } = exploreCards(
+        catalog,
+        {
+          merchant: 'Nordstrom Rack',
+          category: null,
+          channel: null,
+          amount: null,
+          date: TODAY,
+          payment,
+        },
+        { filters: ALL_PERSONAL_CARDS, memberships: [], valuations: {} },
+      )
+      const at = ranked.findIndex((r) => r.cardId === VISA)
+      expect(at).toBeGreaterThan(-1)
+      expect(ranked[at]?.effectiveReturnPct).toBe(0)
+      expect(
+        ranked.slice(at + 1).filter((r) => r.effectiveReturnPct > 0),
+      ).toEqual([])
+      expect(ranked.slice(0, at).some((r) => r.effectiveReturnPct === 1)).toBe(
+        true,
+      )
+    },
+  )
+
+  goldenTest(
+    'the Visa keeps its everyday 1x at other department stores',
+    () => {
+      expect(earns(VISA, "Macy's")).toEqual({ rate: 1, rule: null })
     },
   )
 })
