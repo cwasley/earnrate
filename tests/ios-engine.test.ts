@@ -2869,7 +2869,7 @@ describe('reminders day by day, as the phone keeps them', () => {
         '2027-03-15',
         'Activate your Q2 2027 bonus',
         'Chase Freedom Flex',
-        "Chase Freedom Flex's Q2 2027 bonus at gas stations and on transit, EV charging, live entertainment and events opens for activation Mar 15, 2027; activate it by Jun 14, 2027.",
+        "Chase Freedom Flex's Q2 2027 bonus at gas stations and on EV charging opens for activation Mar 15, 2027; activate it by Jun 14, 2027.",
       ],
       marCashPlus,
       credits('2027-03-28', 'Wednesday'),

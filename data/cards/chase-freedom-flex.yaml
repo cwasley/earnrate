@@ -142,21 +142,6 @@ rules:
     activate_from: 2027-03-15
     activate_by: 2027-06-14
     note: Not truck stops, marinas, or oil and propane distributors.
-  - id: q2-2027-public-transit
-    match: { categories: [transit] }
-    exclude:
-      {
-        categories: [transit.rideshare, transit.parking, transit.tolls],
-        merchants: [blacklane],
-      }
-    rate: 5
-    cap: five-percent-quarterly
-    requires: { activation: true }
-    valid_from: 2027-04-01
-    valid_to: 2027-06-30
-    activate_from: 2027-03-15
-    activate_by: 2027-06-14
-    note: Public transit only.
   - id: q2-2027-ev-charging
     match: { categories: [ev_charging] }
     rate: 5
@@ -167,18 +152,6 @@ rules:
     activate_from: 2027-03-15
     activate_by: 2027-06-14
     note: Public charging stations only. The purchase must code as EV charging.
-  - id: q2-2027-live-entertainment
-    match: { categories: [entertainment] }
-    exclude:
-      { categories: [entertainment.amusement_parks, entertainment.attractions] }
-    rate: 5
-    cap: five-percent-quarterly
-    requires: { activation: true }
-    valid_from: 2027-04-01
-    valid_to: 2027-06-30
-    activate_from: 2027-03-15
-    activate_by: 2027-06-14
-    note: Live entertainment only.
 # Listed, never applied to a purchase: earnrate can't tell a
 # non-restaurant DoorDash order from a restaurant one.
 credits:
@@ -274,9 +247,15 @@ evidence:
   - rule: q2-2027-gas
     url: https://www.chase.com/personal/credit-cards/rewards-category-faq
     quote: 'truck stops, boat marinas, oil and propane distributors, and home heating companies'
-  - rule: q2-2027-public-transit
+  - rule: q2-2027-gas
     url: https://creditcards.chase.com/cash-back-credit-cards/freedom/flex
-    quote: 'APR-JUN 2027 NEXT QUARTER Gas Stations Public Transit EV Charging Live Entertainment'
+    quote: 'Activate each quarter to earn 5% cash back on up to $1,500 in combined purchases'
+  - rule: q2-2027-gas
+    url: https://www.chase.com/personal/credit-cards/freedom/flex-learnmore
+    quote: "You can activate the next quarter's categories starting March 15, 2027"
+  - rule: q2-2027-gas
+    url: https://www.chase.com/personal/credit-cards/education/rewards-benefits/guide-to-chase-freedom-flex-rotating-bonus-categories
+    quote: 'Cardmembers can activate these bonus categories until the 14th day of the third month in the quarter'
   - rule: q2-2027-ev-charging
     url: https://creditcards.chase.com/cash-back-credit-cards/freedom/flex
     quote: 'APR-JUN 2027 NEXT QUARTER Gas Stations Public Transit EV Charging Live Entertainment'
@@ -286,16 +265,13 @@ evidence:
   - rule: q2-2027-ev-charging
     url: https://www.chase.com/personal/credit-cards/rewards-category-faq
     quote: 'will qualify only if the merchant classifies these purchases as EV charging services'
-  - rule: q2-2027-live-entertainment
-    url: https://creditcards.chase.com/cash-back-credit-cards/freedom/flex
-    quote: 'APR-JUN 2027 NEXT QUARTER Gas Stations Public Transit EV Charging Live Entertainment'
-  - rule: q2-2027-gas
+  - rule: q2-2027-ev-charging
     url: https://creditcards.chase.com/cash-back-credit-cards/freedom/flex
     quote: 'Activate each quarter to earn 5% cash back on up to $1,500 in combined purchases'
-  - rule: q2-2027-gas
+  - rule: q2-2027-ev-charging
     url: https://www.chase.com/personal/credit-cards/freedom/flex-learnmore
     quote: "You can activate the next quarter's categories starting March 15, 2027"
-  - rule: q2-2027-gas
+  - rule: q2-2027-ev-charging
     url: https://www.chase.com/personal/credit-cards/education/rewards-benefits/guide-to-chase-freedom-flex-rotating-bonus-categories
     quote: 'Cardmembers can activate these bonus categories until the 14th day of the third month in the quarter'
   - rule: pools_into
@@ -323,4 +299,5 @@ evidence:
     url: https://www.chase.com/personal/credit-cards/rewards-category-faq
     quote: 'Bakeries, caterers, meal kit delivery services, and gift card merchants are not included in the category.'
 todo:
+  - Chase lists Public Transit and Live Entertainment for Q2 2027. Add them when Chase publishes definitions, usually by the time activation opens on March 15, 2027.
   - 'Add Q3 2027 when Chase posts it. Activation opens June 15, 2027.'

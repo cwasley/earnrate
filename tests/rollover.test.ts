@@ -180,7 +180,7 @@ describe('Chase Freedom Flex: Q4 2026 to Q2 2027', () => {
     expect(rotationGap(flex, '2027-07-01')).toBe('2027-Q3')
   })
 
-  test('Q2 activation opens March 15 and covers all four categories through June 30', () => {
+  test('Q2 activation opens March 15 and covers gas and EV charging through June 30', () => {
     const activation = (date: string) =>
       checklist(catalog, both, date).find((i) => i.kind === 'activate')
     expect(activation(MAR_14)?.due).toBe('2027-03-15')
@@ -188,7 +188,7 @@ describe('Chase Freedom Flex: Q4 2026 to Q2 2027', () => {
     const q2 = WalletSchema.parse({
       cards: [{ id: flex.id, activated: ['q2-2027-gas'] }],
     })
-    for (const merchant of ['Shell', 'BART', 'ChargePoint', 'Ticketmaster']) {
+    for (const merchant of ['Shell', 'ChargePoint']) {
       expect(rateOf(both, merchant, '2027-04-01', flex.id)).toBe(1)
       expect(rateOf(q2, merchant, '2027-03-31', flex.id)).toBe(1)
       expect(rateOf(q2, merchant, '2027-04-01', flex.id)).toBe(5)
@@ -196,6 +196,8 @@ describe('Chase Freedom Flex: Q4 2026 to Q2 2027', () => {
       expect(rateOf(q2, merchant, '2027-07-01', flex.id)).toBe(1)
     }
     for (const merchant of [
+      'BART',
+      'Ticketmaster',
       'Uber',
       'Blacklane',
       'parking',

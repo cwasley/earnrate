@@ -337,7 +337,7 @@ describe('the score in words', () => {
     )
     const trio = score(answered(catalog, plain(CHASE_TRIO), ORDINARY))
     expect(scoreSentence(trio)).toBe(
-      "Your cards, as set up today, earn $566 a year after fees. With your to-do done and the best card added, they'd earn $716.",
+      "Your cards, as set up today, earn $564 a year after fees. With your to-do done and the best card added, they'd earn $715.",
     )
     expect(scoreSentence(score(plain(['citi-double-cash'])))).toBe(
       "Your card, as set up today, earns $499 a year after fees. Swapped for the best two cards for this spending, from every card earnrate knows, it'd earn $698, counting no credits.",
