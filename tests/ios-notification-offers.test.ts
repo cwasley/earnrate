@@ -39,7 +39,9 @@ test('only notification offer tracking runs on the initial scene phase', () => {
 
 test('denied offers open Settings on the first tap and Store alerts keeps its setup', () => {
   const row = swift('NotificationOffers.swift')
-  expect(row).toContain('Text(model.notificationsDenied && openStoreSetup == nil ? "Open Settings" : yes)')
+  expect(row).toContain(
+    'Text(model.notificationsDenied && openStoreSetup == nil ? "Open Settings" : yes)',
+  )
   expect(row).toMatch(
     /if let openStoreSetup \{\s*openStoreSetup\(\)\s*\} else if model\.notificationsDenied \{/,
   )
@@ -73,6 +75,17 @@ struct NotificationOfferChecks {
             policy.show(placement, now: now, calendar: calendar)
         }
 
+        for offset in 0..<5 {
+            day(offset)
+            active()
+            if offset == 2 || offset == 4 {
+                assert(!eligible(changes, blocked: [.store]))
+                assert(!eligible(news))
+            }
+        }
+
+        policy = NotificationOffers()
+        day(0)
         active()
         for _ in 0..<4 {
             active()
