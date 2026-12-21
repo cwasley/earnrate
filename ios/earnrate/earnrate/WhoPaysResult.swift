@@ -83,7 +83,8 @@ struct WhoPaysResult: View {
                 if let site = pick.site {
                     Text(site).font(.subheadline.weight(.semibold))
                 }
-                ForEach((pick.compact?.conditions ?? []) + pick.siteLines, id: \.self) { line in
+                let conditions = [pick.notWith].compactMap { $0 } + (pick.compact?.conditions ?? []) + pick.siteLines
+                ForEach(conditions, id: \.self) { line in
                     Text(line).font(.footnote)
                 }
                 ForEach(pick.warnings, id: \.self) { warning in

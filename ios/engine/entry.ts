@@ -460,6 +460,7 @@ import {
   num,
   onlineAssumption,
   pairCreditsUsedText,
+  PAYMENT_PHRASES,
   paymentUnknownText,
   pct,
   perksNoun,
@@ -584,7 +585,7 @@ import {
   splitPurchaseText,
   withCallerCategory,
 } from '../../src/merchants/resolve.ts'
-import type { Card, PaymentMethod, Rule } from '../../src/schema/card.ts'
+import { PaymentMethod, type Card, type Rule } from '../../src/schema/card.ts'
 import { currentPicks } from '../../src/engine/link-codes.ts'
 import type { Catalog } from '../../src/schema/catalog.ts'
 import { z } from 'zod'
@@ -1432,6 +1433,9 @@ export type Answer = {
     reason: string
     compact: ReturnType<typeof compactPick>
     ends: string | null // "This rate runs through Dec 31", for a rotating or promotional rate
+    // "Not with Apple Pay or PayPal": ways of paying that lose the rate,
+    // while the person hasn't said how they're paying.
+    notWith: string | null
     // The pick's travel site, as `AnswerRow.site`.
     site: string | null
     // "Booked direct or at the hotel: Chase Sapphire Preferred, 2%.", or
@@ -1906,6 +1910,41 @@ function compactPick(
   }
 }
 
+const payingName = (payment: PaymentMethod) => {
+  const phrase = PAYMENT_PHRASES[payment]
+  return phrase.startsWith('with ')
+    ? phrase.slice('with '.length)
+    : (PAYING_CHOICES.find((p) => p.value === payment)?.label ?? phrase)
+}
+
+// `paidWith`: the pick's card ranked again as paid that way, since another
+// of its rules can earn the same however it's paid.
+function notWithLine(
+  c: Catalog,
+  winner: RankedCard,
+  payment: PaymentMethod | null,
+  conditions: readonly string[],
+  paidWith: (payment: PaymentMethod) => RankedCard | undefined,
+): string | null {
+  if (payment !== null) return null
+  const rule = c.cards
+    .find((card) => card.id === winner.cardId)
+    ?.rules.find((x) => x.id === winner.matchedRule)
+  const lost = PaymentMethod.options.filter(
+    (p) =>
+      rule?.exclude?.payment?.includes(p) &&
+      (paidWith(p)?.effectiveReturnPct ?? 0) <
+        winner.effectiveReturnPct - EPSILON,
+  )
+  if (lost.length === 0) return null
+  const names = lost.map(payingName)
+  const said = conditions.some(
+    (line) =>
+      rule?.note?.includes(line) && names.every((name) => line.includes(name)),
+  )
+  return said ? null : `Not with ${listed(names, 'or')}`
+}
+
 function visibleConditions(
   c: Catalog,
   merchant: MerchantResolution,
@@ -2202,6 +2241,7 @@ function preparedAnswer(
         ? (rec.notes[0] ?? null)
         : balance
     const none = !only && !decided
+    const compact = compactPick(c, rec, top, purchase.country)
     const cantUse = cantUseLines(rec.excluded, shortName)
     return {
       title: titleOf(c, rec.merchant),
@@ -2235,12 +2275,26 @@ function preparedAnswer(
                         top.earned,
                         top.credit ?? null,
                       )),
-              compact: compactPick(c, rec, top, purchase.country),
+              compact,
               reason:
                 lead && top.credit
                   ? creditLeadLine(top.credit)
                   : shortReason(top, today),
               ends: endsLine(top.cardId, top.matchedRule),
+              notWith:
+                lead || top.charged === 0
+                  ? null
+                  : notWithLine(
+                      c,
+                      top,
+                      payment,
+                      compact?.conditions ?? [],
+                      (paying) =>
+                        personalRanking(c, wallet, {
+                          ...prepared,
+                          purchase: { ...purchase, payment: paying },
+                        }).ranked.find((x) => x.cardId === top.cardId),
+                    ),
               site: top.reminder ?? null,
               siteLines,
               siteCredit: siteCreditOf(c, top, today, purchase.country),
@@ -2327,11 +2381,10 @@ function preparedAnswer(
     }
   }
 
-  const r =
-    every ??
+  const explore = (from: Catalog, paying: PaymentMethod | null) =>
     exploreCards(
-      creditCatalog(c, prepared.paid),
-      { ...purchase, category: null },
+      from,
+      { ...purchase, payment: paying, category: null },
       {
         filters: ALL_PERSONAL_CARDS,
         memberships: effectiveMemberships(c, wallet?.memberships ?? [], [
@@ -2343,6 +2396,8 @@ function preparedAnswer(
       },
       resolved,
     )
+  const ranking = creditCatalog(c, prepared.paid)
+  const r = every ?? explore(ranking, payment)
   const only = noteOnly(r)
   const assumptions = [
     ...r.assumptions,
@@ -2352,6 +2407,7 @@ function preparedAnswer(
   const shown = request.all === true ? r : topOf(r, TOP)
   const categoryNote = shownCategoryNote(c, r, shown.ranked)
   const first = r.ranked[0]
+  const compact = compactPick(c, r, first, purchase.country)
   const creditSaid = siteCreditSaid(c, first, today, purchase.country)
   const notes = r.notes ?? []
   const more = r.ranked.length - shown.ranked.length
@@ -2376,9 +2432,23 @@ function preparedAnswer(
             detail:
               r.taxNet?.headline ??
               answerDetail(first.effectiveReturnPct, first.earned, null),
-            compact: compactPick(c, r, first, purchase.country),
+            compact,
             reason: shortReason(first, today),
             ends: endsLine(first.cardId, first.matchedRule),
+            notWith: notWithLine(
+              c,
+              first,
+              payment,
+              compact?.conditions ?? [],
+              (paying) =>
+                explore(
+                  {
+                    ...ranking,
+                    cards: ranking.cards.filter((x) => x.id === first.cardId),
+                  },
+                  paying,
+                ).ranked[0],
+            ),
             site: first.reminder ?? null,
             siteLines: notes.filter(isSiteLine),
             siteCredit: siteCreditOf(c, first, today, purchase.country),
