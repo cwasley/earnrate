@@ -358,6 +358,18 @@
         "by": "hand"
       }
     },
+    "bank-of-america-royal-one-plus": {
+      "offers": {
+        "passed": "2026-12-21",
+        "hash": "f9b783910a60abbb",
+        "by": "hand"
+      },
+      "full": {
+        "passed": "2026-12-21",
+        "hash": "ad0fce38da19b0cc",
+        "by": "hand"
+      }
+    },
     "bank-of-america-travel-rewards": {
       "offers": {
         "passed": "2026-12-17",
