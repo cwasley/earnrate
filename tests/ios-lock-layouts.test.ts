@@ -343,6 +343,10 @@ line("pair bytes", "\\(pairBytes)")
 line("pair shown", face(pair))
 line("pair stale", face(pair, stale: true))
 line("pair redacted", face(pair, redacted: true))
+let shownPair = ShoppingFace(pair, deadline: deadline, stale: false, redacted: false, now: deadline.addingTimeInterval(-60))
+let hiddenPair = ShoppingFace(pair, deadline: deadline, stale: false, redacted: true, now: deadline.addingTimeInterval(-60))
+line("pair link", shownPair.link(pair)!.absoluteString)
+line("hidden pair link", hiddenPair.link(pair)!.absoluteString)
 line("pair decodes", "\\((try! JSONDecoder().decode(ShoppingAttributes.ContentState.self, from: encoder.encode(pair))) == pair)")
 let sent = try! JSONSerialization.jsonObject(with: encoder.encode(ShoppingAttributes.ContentState.arrived(cap, link: link))) as! [String: Any]
 let arrived = sent["arrived"] as! [String: Any]
@@ -445,6 +449,8 @@ describe.skipIf(!swiftc)('the layouts decide what shows', () => {
     expect(said('pair shown')).toBe('stores Whole Foods Market, Target, 1 more')
     expect(said('pair stale')).toBe('expired')
     expect(said('pair redacted')).toBe('hidden')
+    expect(said('pair link')).toBe('earnrate://here')
+    expect(said('hidden pair link')).toBe('earnrate://here')
     expect(said('pair decodes')).toBe('true')
     expect(said('legacy decodes')).toBe('true')
     expect(Number(said('pair bytes'))).toBeLessThan(1024)
@@ -476,18 +482,65 @@ print("unbudgeted \\(shown(nil, first: 150))")
 print("offered none \\(shown(100, first: 150))")
 print("offered more \\(shown(100, first: 150, offered: 300))")
 print("fits \\(shown(100, first: 60))")
+
+func pair(_ face: ShoppingFace, width: CGFloat = 330, height: CGFloat = 128, size: DynamicTypeSize = .large, island: Bool = false) -> String {
+    let renderer = ImageRenderer(content: ShoppingLockView(face: face, island: island, height: height)
+        .dynamicTypeSize(size))
+    renderer.proposedSize = ProposedViewSize(width: width, height: height)
+    guard let image = renderer.cgImage,
+          let colorSpace = CGColorSpace(name: CGColorSpace.sRGB),
+          let bitmap = CGContext(data: nil, width: image.width, height: image.height,
+              bitsPerComponent: 8, bytesPerRow: image.width * 4, space: colorSpace,
+              bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue),
+          let pixels = bitmap.data?.assumingMemoryBound(to: UInt8.self) else { return "no image" }
+    bitmap.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+    func contains(_ red: Int, _ green: Int, _ blue: Int) -> Bool {
+        stride(from: 0, to: image.width * image.height * 4, by: 4).contains { i in
+            pixels[i + 3] == 255 && abs(Int(pixels[i]) - red) < 3 &&
+                abs(Int(pixels[i + 1]) - green) < 3 && abs(Int(pixels[i + 2]) - blue) < 3
+        }
+    }
+    return "\\(image.height) \\(contains(29, 63, 122)) \\(contains(106, 167, 168))"
+}
+
+let normal = ShoppingFace.stores(.cap.withoutLimit, .rate, more: nil)
+let longer = ShoppingFace.stores(.credit.withoutLimit, .rate, more: 1)
+let redacted = ShoppingFace(.arrived(.cap, link: "fixture", second: .rate), deadline: .distantFuture, stale: false, redacted: true)
+print("normal pair \\(pair(normal))")
+print("tight pair \\(pair(normal, height: 64))")
+print("island pair \\(pair(normal, island: true))")
+print("hidden art \\(pair(redacted))")
+print("large long pair \\(pair(longer, width: 280, size: .accessibility5))")
 `
 
 describe.skipIf(!swiftc)(
-  'a pick shows whole only within the height budget',
+  'the Lock Screen fits its picks within the height budget',
   () => {
     let dir = ''
     let lines: string[] = []
     beforeAll(async () => {
       dir = await mkdtemp(path.join(tmpdir(), 'earnrate-lock-budget-'))
       const views = await swift('Shared/ShoppingViews.swift')
+      const attributes = (await swift('Shared/ShoppingAttributes.swift'))
+        .replace('import ActivityKit\n', '')
+        .replace(': ActivityAttributes', ': Codable')
+      const sheet = await swift('Shared/SharedSheet.swift')
       const files: Record<string, string> = {
-        'Budget.swift': `import SwiftUI\n\n${declaration(views, 'struct HeightBudget: Layout')}\n`,
+        'Attributes.swift': attributes,
+        'Art.swift': await swift('Shared/CardDrawing.swift'),
+        'Budget.swift': [
+          'import SwiftUI',
+          ...[
+            'enum ShoppingWords',
+            'enum ShoppingFace: Equatable',
+            'struct ShoppingLockView',
+            'struct ShoppingStoreRows',
+            'struct HeightBudget: Layout',
+            'extension ShoppingAttributes.Pick',
+          ].map((head) => declaration(views, head)),
+          declaration(sheet, 'nonisolated enum AppLink'),
+          '',
+        ].join('\n\n'),
         'main.swift': BUDGET_HARNESS,
       }
       for (const [name, text] of Object.entries(files))
@@ -528,6 +581,19 @@ describe.skipIf(!swiftc)(
 
     test('a layout that fits keeps its own height', () => {
       expect(said('fits')).toBe('60')
+    })
+
+    test('two Lock Screen rows draw both cards when they fit', () => {
+      expect(said('normal pair')).toMatch(/^\d+ true true$/)
+    })
+
+    test('tight rows, the Island and redaction leave out the drawings', () => {
+      for (const label of ['tight pair', 'island pair', 'hidden art']) {
+        expect(said(label), label).toMatch(/^\d+ false false$/)
+      }
+      const [height, blue, teal] = said('large long pair').split(' ')
+      expect(Number(height)).toBeLessThanOrEqual(128)
+      expect([blue, teal]).toEqual(['false', 'false'])
     })
   },
 )

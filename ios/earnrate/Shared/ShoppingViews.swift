@@ -103,13 +103,7 @@ struct ShoppingLockView: View {
                     }
                 }
             case .stores(let first, let second, let more):
-                HeightBudget(height: height) {
-                    ViewThatFits(in: .vertical) {
-                        ShoppingStoreRows(first: first, second: second, more: more, font: .subheadline)
-                        ShoppingStoreRows(first: first, second: second, more: more, font: .subheadline)
-                            .dynamicTypeSize(...DynamicTypeSize.large)
-                    }
-                }
+                storeRows(first, second, more: more)
             case .over:
                 status(glyph: "bag", title: ShoppingWords.over, detail: nil)
             // Shown until the app next runs, which can be after the trip's
@@ -122,6 +116,22 @@ struct ShoppingLockView: View {
         }
         // The system gives a Live Activity a fixed height.
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+    }
+
+    private func storeRows(_ first: ShoppingAttributes.Pick, _ second: ShoppingAttributes.Pick, more: Int?) -> some View {
+        let text = ShoppingStoreRows(first: first, second: second, more: more, font: .subheadline)
+        return HeightBudget(height: height) {
+            ViewThatFits(in: .vertical) {
+                if !island {
+                    ViewThatFits(in: .horizontal) {
+                        ShoppingStoreRows(first: first, second: second, more: more, font: .subheadline, withArt: true)
+                        text
+                    }
+                }
+                text
+                text.dynamicTypeSize(...DynamicTypeSize.large)
+            }
+        }
     }
 
     private func whole(_ pick: ShoppingAttributes.Pick) -> some View {
@@ -207,9 +217,10 @@ struct ShoppingStoreRows: View {
     let second: ShoppingAttributes.Pick
     let more: Int?
     let font: Font
+    var withArt = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: withArt ? 8 : 4) {
             row(first)
             row(second)
             if let more {
@@ -228,9 +239,27 @@ struct ShoppingStoreRows: View {
         let store = Text(pick.store).foregroundStyle(.secondary)
         let card = Text(pick.name).fontWeight(.semibold)
         let rate = Text(pick.line).foregroundStyle(Color("AccentColor"))
-        return Text("\(store) · \(card) \(rate)")
-            .font(font)
-            .accessibilityLabel(pick.spoken)
+        return Group {
+            if withArt {
+                HStack(spacing: 8) {
+                    CardDrawing(art: pick.art)
+                        .frame(width: 30)
+                    VStack(alignment: .leading, spacing: 2) {
+                        HStack(alignment: .firstTextBaseline, spacing: 0) {
+                            store
+                            Spacer(minLength: 8)
+                            rate
+                        }
+                        card
+                    }
+                }
+            } else {
+                Text("\(store) · \(card) \(rate)")
+            }
+        }
+        .font(font)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(pick.spoken)
     }
 }
 
