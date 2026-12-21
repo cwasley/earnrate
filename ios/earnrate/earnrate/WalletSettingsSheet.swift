@@ -14,6 +14,7 @@ struct WalletSettingsSheet: View {
     @State private var attempt = 0
     @State private var refusal: String?
     @State private var explainingNudges = false
+    @State private var settingUpNudges = false
     @State private var path: [Page] = []
     @State private var detent = PresentationDetent.medium
     @State private var watchWaiting = 0
@@ -78,7 +79,7 @@ struct WalletSettingsSheet: View {
                     }
                     .surfaceRows()
                     if let nudges = model.home?.nudges {
-                        StoreNudgesSection(text: nudges, explaining: $explainingNudges)
+                        StoreNudgesSection(text: nudges, explaining: $explainingNudges, settingUp: $settingUpNudges)
                             .surfaceRows()
                     }
                     if let applePay = model.home?.applePay {
@@ -316,7 +317,10 @@ struct WalletSettingsSheet: View {
             .closedFromOutside($explainingNudges)
             .sheet(isPresented: $explainingNudges) {
                 if let nudges = model.home?.nudges {
-                    NudgeExplainer(text: nudges) {}
+                    NudgeExplainer(text: nudges, startInSettings: {
+                        settingUpNudges = true
+                        Task { await StoreNudges.shared.turnOn() }
+                    }) {}
                 }
             }
         }

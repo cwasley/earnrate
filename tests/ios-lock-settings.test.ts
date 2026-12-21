@@ -76,7 +76,7 @@ test('the store watch button uses a bell label inside its capsule', async () => 
   expect(button).toContain('Label(text.watch, systemImage: "bell.badge")')
 })
 
-test('the Store alerts sheet explains shopping and turns on banners', async () => {
+test('the Store alerts sheet explains the permissions and starts setup', async () => {
   const explainer = declaration(
     await swift('NudgeViews.swift'),
     'struct NudgeExplainer',
@@ -84,10 +84,52 @@ test('the Store alerts sheet explains shopping and turns on banners', async () =
   expect(explainer).toContain('Image(systemName: "bell.badge.fill")')
   expect(explainer).toContain('.frame(width: 92, height: 92)')
   expect(explainer).toContain('.background(Color("AccentColor"), in: Circle())')
-  expect(explainer).toContain('await StoreNudges.shared.turnOn(mode: mode)')
-  expect(explainer).toContain('ShoppingCopy.how')
-  expect(explainer).toContain('explainer.always')
+  expect(explainer).toContain(
+    'await nudges.turnOn(mode: mode, recovering: recovering)',
+  )
+  const copy = declaration(
+    await swift('ShoppingSession.swift'),
+    'enum ShoppingCopy',
+  )
+  expect(explainer).toContain('Text(ShoppingCopy.alertBenefit)')
+  expect(explainer).toContain('point(ShoppingCopy.alertPermissions,')
+  expect(explainer).toContain('point(ShoppingCopy.alertPrivacy,')
+  expect(copy).toContain('Uses notifications and Always location.')
+  expect(copy).toContain('Location goes only to Apple Maps.')
   expect(explainer).not.toContain('ShoppingCopy.lockVisible')
+})
+
+test('setup shows pending and recovery and rechecks on return from Settings', async () => {
+  const views = await swift('NudgeViews.swift')
+  const status = declaration(views, 'struct NudgeSetupStatus')
+  expect(status).toMatch(
+    /if nudges.setupPending[\s\S]*ProgressView\(ShoppingCopy.settingUpAlerts\)[\s\S]*else if let issue = nudges.setupIssue/,
+  )
+  const copy = declaration(
+    await swift('ShoppingSession.swift'),
+    'enum ShoppingCopy',
+  )
+  expect(copy).toContain('Setting up Store alerts…')
+  expect(copy).toContain('case .always: "Store alerts need Always location."')
+  expect(status).toContain('ShoppingCopy.setupMessage(issue)')
+  expect(status).toContain('UIApplication.openSettingsURLString')
+  expect(status).toMatch(
+    /onChange\(of: scenePhase\)[\s\S]*guard phase == \.active else[\s\S]*if openingSettings[\s\S]*retry\(\)/,
+  )
+  expect(status).toMatch(
+    /onChange\(of: nudges.access\)[\s\S]*guard access == \.always, let issue = nudges.setupIssue, issue != \.notifications else[\s\S]*retry\(\)/,
+  )
+})
+
+test('both empty Shopping states explain the Lock Screen benefit before Add my cards', async () => {
+  const views = await swift('NudgeViews.swift')
+  const controls = declaration(views, 'struct ShoppingControls')
+  expect(controls).toMatch(
+    /case \.needsCards:\s*Text\(ShoppingCopy.emptyBenefit\)[\s\S]*if inSettings \{ model.showingSettings = false \}[\s\S]*Text\(ShoppingCopy.addCards\)/,
+  )
+  expect(await swift('ShoppingSession.swift')).toContain(
+    'See your best card on the Lock Screen.',
+  )
 })
 
 test('the Start shopping tap requests location directly', async () => {
@@ -147,7 +189,7 @@ test('the Precise Location problem keeps the notifications warning below it', as
   const settings = declaration(views, 'struct StoreNudgesSection')
   const shopping = declaration(views, 'struct ShoppingControls')
   expect(settings).toMatch(
-    /else if nudges\.access == \.reduced[\s\S]*PreciseLocationProblem/,
+    /if nudges\.access == \.reduced[\s\S]*PreciseLocationProblem/,
   )
   expect(shopping).toContain(
     'showNotifications: inSettings && nudges.on && nudges.notificationsDenied',
@@ -286,4 +328,30 @@ ${declaration(places, 'struct WatchedPlace')}`,
       'kind false false',
     ])
   })
+})
+
+test('enabled alerts with unasked location offer Ask through shared setup before Settings', async () => {
+  const settings = declaration(
+    await swift('NudgeViews.swift'),
+    'struct StoreNudgesSection',
+  )
+  expect(settings).toMatch(
+    /if nudges.on,[\s\S]*if nudges.access == \.unasked \{\s*Problem\(text: text.denied.unasked, button: text.denied.ask\) \{\s*settingUp = true\s*Task \{ await nudges.turnOn\(\) \}[\s\S]*else if let off = offText/,
+  )
+})
+
+test('Alert me here rechecks notification permission on foreground', async () => {
+  const root = declaration(await swift('EarnrateApp.swift'), 'struct RootView')
+  expect(root).toMatch(
+    /if scenePhase == \.active \{[^}]*await StoreNudges.shared.refreshNotifications\(\)/,
+  )
+  const nudges = await swift('StoreNudges.swift')
+  expect(declaration(nudges, 'func refreshNotifications()')).toContain(
+    'notificationsAllowed = await ReminderSchedule.storeAlertsAllowed()',
+  )
+  const button = declaration(
+    await swift('NudgeViews.swift'),
+    'struct NudgeButton',
+  )
+  expect(button).toMatch(/nudges.notificationsAllowed \{\s*add\(text\)/)
 })

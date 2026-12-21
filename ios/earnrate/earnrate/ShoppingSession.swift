@@ -542,12 +542,28 @@ enum ShoppingCopy {
     static let tryAgain = "Try again"
     static let precise = "Turn on Precise Location to find stores."
     static let activitiesOff = "Not watching: Live Activities for earnrate are off."
+    static let alertBenefit = "Get a heads-up when another card earns more."
+    static let alertPermissions = "Uses notifications and Always location."
+    static let alertPrivacy = "Location goes only to Apple Maps."
+    static let continueSetup = "Continue"
+    static let close = "Close"
+    static let settingUpAlerts = "Setting up Store alerts…"
     static let needsCards = "Store alerts need your saved cards."
+    static let emptyBenefit = "See your best card on the Lock Screen."
     static let addCards = "Add my cards"
     static let needsStores = "Pick a store to watch first."
     static let readdStores = "Add your stores again for the Lock Screen."
     static let addStores = "Add stores near me"
     static let changed = "Changed since your Lock Screen"
+
+    static func setupMessage(_ issue: StoreNudges.SetupIssue) -> String {
+        switch issue {
+        case .notifications: "Store alerts need notifications."
+        case .always: "Store alerts need Always location."
+        case .precise: "Store alerts need Precise Location."
+        case .permissions: "Check Store alerts permissions."
+        }
+    }
 
     static func until(_ deadline: Date) -> String {
         ShoppingWords.until(deadline)
