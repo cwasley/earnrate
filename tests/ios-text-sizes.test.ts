@@ -122,3 +122,13 @@ test('six decorative dots sit above the title without taking toolbar space', asy
     'EarnrateWordmark()',
   )
 })
+
+test('Compare and feature titles measure and draw at the same capped size', async () => {
+  const components = await swift('earnrate', 'Components.swift')
+  for (const name of ['BarTitle', 'FeatureTitle']) {
+    const body = components.split(`struct ${name}:`)[1]?.split('\n}')[0]
+    expect(body, name).toContain('let fontSize = min(scaledSize, 30)')
+    expect(body, name).toMatch(/\.fits\(.*at: fontSize, width:/)
+    expect(body, name).toContain('.system(size: fontSize, weight: .semibold)')
+  }
+})

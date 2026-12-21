@@ -785,15 +785,16 @@ struct BarTitle: View {
     let barWidth: CGFloat
     var marked = false
     @Environment(\.dynamicTypeSize) private var size
-    @ScaledMetric(relativeTo: .title2) private var markedSize = 24.0
+    @ScaledMetric(relativeTo: .title2) private var scaledSize = 24.0
 
     var body: some View {
+        let fontSize = min(scaledSize, 30)
         Group {
             if marked, let one = titles.first(where: {
-                FeatureTitle.fits($0, at: markedSize, width: barWidth - 104)
+                FeatureTitle.fits($0, at: fontSize, width: barWidth - 104)
             }) {
                 Text(one)
-                    .font(.system(size: min(markedSize, 30), weight: .semibold))
+                    .font(.system(size: fontSize, weight: .semibold))
                     .lineLimit(1)
                     .modifier(MarkedTitle())
             } else if marked && !size.isAccessibilitySize {
@@ -1030,7 +1031,7 @@ extension View {
 private struct FeatureTitle: ViewModifier {
     let title: String
     let reservedWidth: CGFloat
-    @ScaledMetric(relativeTo: .title2) private var fontSize = 24.0
+    @ScaledMetric(relativeTo: .title2) private var scaledSize = 24.0
     @State private var width: CGFloat = 0
 
     static func fits(_ title: String, at size: CGFloat, width: CGFloat) -> Bool {
@@ -1039,7 +1040,8 @@ private struct FeatureTitle: ViewModifier {
     }
 
     func body(content: Content) -> some View {
-        content
+        let fontSize = min(scaledSize, 30)
+        return content
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
@@ -1047,7 +1049,7 @@ private struct FeatureTitle: ViewModifier {
                 if Self.fits(title, at: fontSize, width: width - reservedWidth) {
                     ToolbarItem(placement: .principal) {
                         Text(title)
-                            .font(.system(size: min(fontSize, 30), weight: .semibold))
+                            .font(.system(size: fontSize, weight: .semibold))
                             .lineLimit(1)
                             .modifier(MarkedTitle())
                             .accessibilityAddTraits(.isHeader)
