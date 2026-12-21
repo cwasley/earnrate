@@ -1,4 +1,4 @@
-import { readFile } from 'node:fs/promises'
+import { readFile, readdir } from 'node:fs/promises'
 import path from 'node:path'
 import { describe, expect, test } from 'vitest'
 import { ROOT } from './helpers.ts'
@@ -28,17 +28,32 @@ describe('the announcements switch', () => {
     )
   })
 
+  test('only Settings and accepting the news offer call setAnnouncements, never onboarding', async () => {
+    for (const file of await readdir(SWIFT)) {
+      if (!file.endsWith('.swift')) continue
+      const source = withoutDebug(await swift(file))
+      const calls = source.match(/setAnnouncements\(/g) ?? []
+      if (file === 'AppModel.swift') {
+        expect(calls).toHaveLength(2)
+        expect(body(source, 'func acceptNotificationOffer(')).toContain(
+          'case .news: await setAnnouncements(true)',
+        )
+      } else if (file === 'WalletSettingsSheet.swift') {
+        expect(calls).toHaveLength(1)
+        expect(source).toContain('Task { await model.setAnnouncements(on) }')
+      } else {
+        expect(calls, file).toHaveLength(0)
+      }
+    }
+  })
+
   test('news has a direct switch and an offer on unfiltered Cards', async () => {
     const cards = await swift('CardsTab.swift')
     expect(cards).toMatch(
       /if query\.isEmpty \{[^]*?index\.rules\.title[^]*?offerAnchor\(\.news/,
     )
     expect(cards).toContain('NotificationOfferRow(placement: .news)')
-    expect(await swift('WalletSettingsSheet.swift')).toContain(
-      'Task { await model.setAnnouncements(on) }',
-    )
     const model = withoutDebug(await swift('AppModel.swift'))
-    expect(model).toContain('case .news: await setAnnouncements(true)')
     expect(model).not.toContain('newsOfferPending')
     expect(await swift('WalletTab.swift')).not.toContain('NewsOfferRow')
   })
