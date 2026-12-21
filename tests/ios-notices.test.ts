@@ -248,6 +248,15 @@ describe('the Notify me switches', () => {
 
   test('with notifications off, a kept choice survives: news can still be turned off', async () => {
     const sheet = await swift('WalletSettingsSheet.swift')
+    for (const setting of ['reminders', 'cardChanges']) {
+      const start = sheet.indexOf(
+        `NotifyLabel(title: settings.${setting}.label`,
+      )
+      expect(start).toBeGreaterThan(-1)
+      expect(
+        sheet.slice(start, sheet.indexOf('SwiftUI.Toggle', start)),
+      ).toContain('.disabled(model.notificationsDenied)')
+    }
     expect(sheet).toContain('Binding(get: { model.announcementsOn }, set:')
     expect(sheet).toContain(
       '.disabled(model.notificationsDenied && !model.announcementsOn)',
