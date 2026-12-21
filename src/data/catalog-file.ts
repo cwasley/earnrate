@@ -53,13 +53,15 @@ export type CatalogSource = {
 const isObject = (v: unknown): v is Record<string, unknown> =>
   typeof v === 'object' && v !== null
 
-// Shipped engines share one URL and some lack the Royal ONE redemption
-// limit. Only clients that can check their bundle request the full file.
+// These currencies first have redemption limits in the 1.8 bundle.
+// A download can't supply a missing limit to an installed engine.
 export function appCards<T>(cards: T[], perks?: Catalog['perks']): T[] {
-  if (perks?.brand_only?.some((b) => b.currency === 'royal-one-points'))
-    return cards
   return cards.filter(
-    (card) => !isObject(card) || card.id !== 'bank-of-america-royal-one-plus',
+    (card) =>
+      !isObject(card) ||
+      (card.currency !== 'royal-one-points' &&
+        card.currency !== 'carnival-rewards-points') ||
+      perks?.brand_only?.some((b) => b.currency === card.currency),
   )
 }
 

@@ -248,8 +248,8 @@ describe('the built statement check', () => {
       )
 
     test('sends the gzipped copy, with the headers _headers gives the page', async () => {
-      expect(read('wrangler.jsonc')).toContain(
-        '"run_worker_first": ["/count", "/api/*", "/r", "/r/*", "/statement"]',
+      expect(read('wrangler.jsonc').replace(/\s+/g, ' ')).toContain(
+        '"run_worker_first": [ "/count", "/api/*", "/r", "/r/*", "/statement", "/app/catalog/*", ]',
       )
       const response = await get({ 'accept-encoding': 'gzip, deflate, br' })
       expect(response.status).toBe(200)
