@@ -101,8 +101,8 @@ jobs:
             printf '### %s\n\n' "${{ matrix.part }}" | cat - report.md > body.md
             cat body.md >> "$GITHUB_STEP_SUMMARY"
           fi
-          # 0 nothing changed, 2 only pages or quotes to check by hand, 3 changes; anything else is a crash.
-          [ "$code" = 0 ] || [ "$code" = 2 ] || [ "$code" = 3 ]
+          # 0 nothing changed, 2 only pages or quotes to check by hand, 3 changes, 4 uncovered sources; anything else is a crash.
+          [ "$code" = 0 ] || [ "$code" = 2 ] || [ "$code" = 3 ] || [ "$code" = 4 ]
       - name: Save weekly page failures
         if: ${{ !cancelled() && hashFiles(format('{0}.json', matrix.key)) != '' }}
         uses: actions/upload-artifact@v4
@@ -112,7 +112,7 @@ jobs:
           overwrite: true
       # Pages it couldn't read get an issue too, so they're checked by hand.
       - name: Open or update the issue
-        if: ${{ !cancelled() && hashFiles('body.md') != '' && (steps.check.outputs.code == '2' || steps.check.outputs.code == '3' || steps.check.outputs.unchecked == '1') }}
+        if: ${{ !cancelled() && hashFiles('body.md') != '' && (steps.check.outputs.code == '2' || steps.check.outputs.code == '3' || steps.check.outputs.code == '4' || steps.check.outputs.unchecked == '1') }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -135,10 +135,11 @@ jobs:
           sh scripts/push-source-checks.sh results.json "Source check: ${{ matrix.part }}, ${{ github.run_id }}"
       # Green only when every card it checked passed: a card that keeps an
       # old date fails the run, after its issue comment and dates are saved.
-      - name: Every card checked
+      - name: Every card checked and source covered
         run: |
           [ -f dates.txt ] && cat dates.txt
           [ "${{ steps.check.outputs.unchecked }}" = 0 ]
+          [ "${{ steps.check.outputs.code }}" != 4 ]
 
   repeat-failures:
     name: Repeat source failures

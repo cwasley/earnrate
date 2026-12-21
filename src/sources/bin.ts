@@ -46,7 +46,7 @@ import { earningLines } from './text.ts'
 import { failedSources } from './weekly.ts'
 
 // Exit codes: 0 nothing changed, 2 only something to check by hand (see
-// needsHandCheck), 3 something changed. 1 stays free for crashes, so CI can
+// needsHandCheck), 3 something changed, 4 uncovered sources. 1 stays free for crashes, so CI can
 // tell them apart.
 const { values } = parseArgs({
   options: {
@@ -190,12 +190,10 @@ const sourceFiles =
 if (values['weekly-part'] !== undefined && sourceFiles === undefined) {
   throw new Error('--weekly-part requires a full source check')
 }
-if (sourceFiles !== undefined) {
-  const uncovered = uncoveredSources(sourceFiles, catalog, others)
-  if (uncovered.length > 0) {
-    throw new Error(`Uncovered data sources:\n${uncovered.join('\n')}`)
-  }
-}
+const uncovered =
+  sourceFiles === undefined
+    ? []
+    : uncoveredSources(sourceFiles, catalog, others)
 const checked = cardsToCheck(catalog, others, only, issuers, skipIssuers)
 const urls = offersOnly
   ? takingTurns([...offerSourceUrls(catalog, checked).keys()])
@@ -290,7 +288,10 @@ const results = cardResults(
   today,
   browserPages,
 )
-const text = `${formatReport(report, today, previous, offersOnly)}\n${formatResults(results, catalog.checks)}${
+const gaps = uncovered.length
+  ? `## Uncovered data sources\n\n- ${uncovered.join('\n- ')}\n\n`
+  : ''
+const text = `${gaps}${formatReport(report, today, previous, offersOnly)}\n${formatResults(results, catalog.checks)}${
   browserPages.size === 0
     ? ''
     : `\n## Pages read in a full browser\n\nThe first read couldn't read these, or only as plain HTML; a second read in a full browser could.\n\n${[...browserPages].map((u) => `- ${u}`).join('\n')}\n`
@@ -317,4 +318,11 @@ if (values['weekly-part'] !== undefined && sourceFiles !== undefined) {
   )
 }
 
-process.exitCode = hasChanges(report) ? 3 : needsHandCheck(report) ? 2 : 0
+process.exitCode =
+  uncovered.length > 0
+    ? 4
+    : hasChanges(report)
+      ? 3
+      : needsHandCheck(report)
+        ? 2
+        : 0
