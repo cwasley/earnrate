@@ -315,3 +315,13 @@ ${declaration(places, 'struct WatchedPlace')}`,
     ])
   })
 })
+
+test('enabled alerts with unasked location offer Ask through shared setup before Settings', async () => {
+  const settings = declaration(
+    await swift('NudgeViews.swift'),
+    'struct StoreNudgesSection',
+  )
+  expect(settings).toMatch(
+    /if nudges.on,[\s\S]*if nudges.access == \.unasked \{\s*Problem\(text: text.denied.unasked, button: text.denied.ask\) \{\s*settingUp = true\s*Task \{ await nudges.turnOn\(\) \}[\s\S]*else if let off = offText/,
+  )
+})

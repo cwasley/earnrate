@@ -274,13 +274,18 @@ struct StoreNudgesSection: View {
                 Text(text.modes.auto).tag(StoreNudges.Mode.auto)
                 Text(text.modes.picked).tag(StoreNudges.Mode.picked)
             }
-            if nudges.on {
+            if nudges.on, !settingUp || (!nudges.setupPending && nudges.setupIssue == nil) {
                 if auto, !blocked, let targets = nudges.targets {
                     Text(targets.watching ?? text.nothing)
                         .font(.subheadline)
                         .foregroundStyle(Color.inkSecondary)
                 }
-                if nudges.access == .reduced {
+                if nudges.access == .unasked {
+                    Problem(text: text.denied.unasked, button: text.denied.ask) {
+                        settingUp = true
+                        Task { await nudges.turnOn() }
+                    }
+                } else if nudges.access == .reduced {
                     if !PreviewFeatures.on(.lockScreen) {
                         PreciseLocationProblem(text: text, showNotifications: nudges.notificationsDenied)
                     }
