@@ -61,42 +61,55 @@ describe('the trip table is made at the start and dropped on every change', () =
     )
   })
 
-  test('the table is made only from a settled, readable wallet', async () => {
+  test('the table reuses a matching preparation only after reading a settled wallet', async () => {
     const nudges = await swift('earnrate/StoreNudges.swift')
     const prepare = body(nudges, 'func prepareTable(')
     expect(prepare).toMatch(
-      /guard still\(\), stateRead, session\.running,\s*UIApplication\.shared\.isProtectedDataAvailable, AppModel\.shared\.isReady,\s*AppModel\.shared\.walletLoaded, !AppModel\.shared\.writesWaiting/,
+      /guard still\(\), stateRead, session\.running,\s*UIApplication\.shared\.isProtectedDataAvailable, model\.isReady,\s*model\.walletLoaded, !model\.writesWaiting/,
     )
-    const generation = prepare.indexOf(
-      'let generation = session.tableGeneration',
+    const read = prepare.indexOf('try? model.readableWallet()')
+    const reuse = prepare.indexOf(
+      '!session.tableWanted, tableKey == request.key',
     )
-    expect(generation).toBeGreaterThan(-1)
-    expect(generation).toBeLessThan(prepare.indexOf('await'))
-    expect(prepare).toMatch(
-      /ShoppingTable\(data, generation: generation, basis: basis\)[\s\S]*session\.use\(table\)/,
+    const engine = prepare.indexOf(
+      'await model.shoppingTable(request.fields, sent: sent)',
     )
+    expect(read).toBeGreaterThan(-1)
+    expect(reuse).toBeGreaterThan(read)
+    expect(engine).toBeGreaterThan(reuse)
+    expect(prepare.slice(engine)).toMatch(
+      /still\(\), UIApplication\.shared\.isProtectedDataAvailable, !model\.writesWaiting,[\s\S]*tableRequest\(current\)\?\.key == request\.key[\s\S]*session\.use\(table\)/,
+    )
+    const request = body(nudges, 'private func tableRequest(')
+    expect(request).toContain(
+      'generation: ShoppingSession.shared.tableGeneration',
+    )
+    expect(request).toContain('wallet: sent.walletHash, fields: encoded')
     const app = await swift('earnrate/AppModel.swift')
-    expect(app).toContain(
-      'var writesWaiting: Bool { (try? purchases.waiting().isEmpty) != true',
+    expect(body(app, 'func readableWallet(')).toContain('try wallet.read()')
+    expect(body(app, 'func shoppingTable(')).toMatch(
+      /raw\("shoppingTable", fields, wallet: true, worker: true, sent: sent\)/,
     )
   })
 
-  test('a wallet locked while the engine loads gives no table, so unlock makes one', async () => {
-    const nudges = await swift('earnrate/StoreNudges.swift')
-    const prepare = body(nudges, 'func prepareTable(')
-    expect(prepare).toMatch(
-      /try\? await AppModel\.shared\.rawReadableWallet\("shoppingTable", [^\n]*worker: true\)/,
-    )
-    expect(prepare).not.toMatch(/AppModel\.shared\.raw\(/)
+  test('targets use the same wallet and local day across compute and publish', async () => {
     const app = await swift('earnrate/AppModel.swift')
-    const readable = body(app, 'func rawReadableWallet(')
-    expect(body(app, 'private func readableWallet(')).toContain(
-      'try wallet.read()',
+    const basis = body(app, 'private func nudgeBasis(')
+    expect(basis).toContain('wallet: sent.walletHash, catalog: dataVersion')
+    expect(basis).toContain('ShoppingTable.localDay(zone: zone)')
+    expect(basis).toContain(
+      'zone: zone.identifier, picked: PlaceKinds.shared.kinds',
     )
-    const read = readable.indexOf('try readableWallet()')
-    expect(read).toBeGreaterThan(-1)
-    expect(read).toBeLessThan(readable.indexOf('await'))
-    expect(readable).toMatch(/wallet: true, worker: onWorker, sent: sent\)/)
+    expect(basis).toContain(
+      'abroad: abroad, country: abroad ? AbroadMode.shared.country : nil',
+    )
+    const work = body(app, 'private func workOutNudges(')
+    expect(work).toContain('self.nudgeBasis(now) == basis')
+    expect(work).toContain('cached.basis == basis')
+    expect(work).toMatch(
+      /await raw\("nudgeTargets", fields, wallet: true, worker: true, sent: sent\), isCurrent\(\)/,
+    )
+    expect(work).toMatch(/isCurrent\(\), watched == nudges\.places/)
   })
 
   test('a wallet, usage or card data change drops it before anything is worked out', async () => {
@@ -382,6 +395,10 @@ func show(_ session: ShoppingSession, _ pending: ShoppingSession.Pending, row: S
     await session.show(pending, stores: [.init(place: pending.places.first!, row: row, meters: nil)], still: still)
 }
 
+let rollover = ISO8601DateFormatter().date(from: "2026-12-21T04:00:00Z")!
+line("local day in Lisbon", ShoppingTable.localDay(rollover, zone: TimeZone(identifier: "Europe/Lisbon")!) == "2026-12-21")
+line("local day in Los Angeles", ShoppingTable.localDay(rollover, zone: TimeZone(identifier: "America/Los_Angeles")!) == "2026-12-20")
+
 // Invalidation
 let fake = Fake()
 let session = ShoppingSession(activities: fake, now: { clock.now })
@@ -635,6 +652,11 @@ describe.skipIf(!swiftc)('the app keeps the trip table current', () => {
     if (found === undefined) throw new Error(`${label} not printed`)
     return found.slice(label.length + 1)
   }
+
+  test('the same moment can be on different local days', () => {
+    expect(said('local day in Lisbon')).toBe('true')
+    expect(said('local day in Los Angeles')).toBe('true')
+  })
 
   test('a change drops the table and refuses one begun before it', () => {
     expect(said('wanted at start')).toBe('true')

@@ -2400,14 +2400,16 @@ struct BillRequest: Equatable {
     // The wallet and spending one ask sends the engine, read once before
     // any wait: a save landing during the wait would otherwise be worked
     // out and kept under the key of the wallet before it.
-    private struct Sent {
+    struct Sent {
         let wallet: Data?
         let spending: [String: Double]
+
+        var walletHash: SHA256.Digest? { wallet.map { SHA256.hash(data: $0) } }
     }
 
     private func sending() -> Sent { Sent(wallet: wallet.load(), spending: spending) }
 
-    private func readableWallet() throws -> Sent {
+    func readableWallet() throws -> Sent {
         do {
             return Sent(wallet: try wallet.read(), spending: spending)
         } catch {
@@ -3105,6 +3107,10 @@ struct BillRequest: Equatable {
         return try await raw(name, fields, wallet: true, worker: onWorker, sent: sent)
     }
 
+    func shoppingTable(_ fields: [String: Any], sent: Sent) async throws -> Data {
+        try await raw("shoppingTable", fields, wallet: true, worker: true, sent: sent)
+    }
+
     private func raw(_ name: String, _ fields: [String: Any], wallet withWallet: Bool, worker onWorker: Bool, sent: Sent?) async throws -> Data {
         let main: Engine
         if case .ready(let ready) = phase {
@@ -3642,26 +3648,65 @@ struct BillRequest: Equatable {
         }
     }
 
+    private struct NudgeBasis: Equatable {
+        let wallet: SHA256.Digest?
+        let catalog: String
+        let day: String
+        let zone: String
+        let picked: [String]
+        let abroad: Bool
+        let country: String?
+    }
+
+    @ObservationIgnored private var lastTargets: (basis: NudgeBasis, json: String)?
+
+    private func nudgeBasis(_ sent: Sent) -> NudgeBasis {
+        let zone = TimeZone.current
+        let abroad = AbroadMode.shared.on
+        return NudgeBasis(
+            wallet: sent.walletHash, catalog: dataVersion, day: ShoppingTable.localDay(zone: zone),
+            zone: zone.identifier, picked: PlaceKinds.shared.kinds,
+            abroad: abroad, country: abroad ? AbroadMode.shared.country : nil
+        )
+    }
+
     private func workOutNudges() async {
         let nudges = StoreNudges.shared
-        guard nudges.monitoring, UIApplication.shared.isProtectedDataAvailable,
+        guard !Task.isCancelled, nudges.monitoring, UIApplication.shared.isProtectedDataAvailable,
               let sent = try? readableWallet() else { return }
-        let abroad = AbroadMode.shared.on
-        // Rental counters' coverage differs by country: abroad, the engine
-        // names a card's only for the country found.
-        let country: Any = abroad ? orNull(AbroadMode.shared.country) : NSNull()
-        if let data = try? await raw("nudgeTargets", ["picked": PlaceKinds.shared.kinds, "abroad": abroad, "country": country], wallet: true, worker: true, sent: sent), !Task.isCancelled {
-            nudges.useTargets(String(decoding: data, as: UTF8.self))
+        let basis = nudgeBasis(sent)
+        let isCurrent = {
+            guard !Task.isCancelled, nudges.monitoring, UIApplication.shared.isProtectedDataAvailable,
+                  let now = try? self.readableWallet() else { return false }
+            return self.nudgeBasis(now) == basis
         }
-        let places: [[String: Any]] = nudges.places.map { ["id": $0.id, "query": $0.query, "kind": orNull($0.kind)] }
-        guard let data = try? await raw("arrivals", ["places": places, "abroad": abroad, "country": country], wallet: true, worker: true, sent: sent),
+        let dateAndCountry: [String: Any] = ["today": basis.day, "abroad": basis.abroad, "country": orNull(basis.country)]
+        if let cached = lastTargets, cached.basis == basis {
+            PerformanceSignposts.event("Store targets reused")
+            nudges.useTargets(cached.json)
+        } else {
+            let finish = PerformanceSignposts.begin("Store targets")
+            defer { finish() }
+            var fields = dateAndCountry
+            fields["picked"] = basis.picked
+            if let data = try? await raw("nudgeTargets", fields, wallet: true, worker: true, sent: sent), isCurrent() {
+                let json = String(decoding: data, as: UTF8.self)
+                lastTargets = (basis, json)
+                nudges.useTargets(json)
+            }
+        }
+        guard isCurrent() else { return }
+        let watched = nudges.places
+        var fields = dateAndCountry
+        fields["places"] = watched.map { ["id": $0.id, "query": $0.query, "kind": orNull($0.kind)] }
+        guard let data = try? await raw("arrivals", fields, wallet: true, worker: true, sent: sent),
               let found = try? JSONDecoder().decode(ArrivalPeriods.self, from: data),
-              !Task.isCancelled
+              isCurrent(), watched == nudges.places
         else { return }
         nudges.useNudges(found.periods)
         await nudges.prepareTable()
         #if DEBUG
-        await debugNudges(nudges)
+        if !Task.isCancelled { await debugNudges(nudges) }
         #endif
     }
 

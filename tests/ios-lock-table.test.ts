@@ -665,6 +665,7 @@ let fields = ShoppingTable.fields(
     places: [(id: "A", query: "Whole Foods Market", kind: nil, muted: false, exact: true)],
     targets: "{\\"periods\\":[]}",
     day: "${TODAY}",
+    zone: "UTC",
     abroad: false
 )
 let sent = try! JSONSerialization.data(withJSONObject: fields, options: [.sortedKeys])
@@ -768,7 +769,7 @@ describe.skipIf(!swiftc)('the app decodes the table', () => {
       `place:place-1:${TODAY}:3 Citi Double Cash | 2% cash back | - | #6aa7a8`,
       'place:place-0:2026-12-07:3 none',
       `store:whole-foods:${TODAY}:4 none`,
-      `{"abroad":false,"places":[{"exact":true,"id":"A","kind":null,"muted":false,"query":"Whole Foods Market"}],"targets":{"periods":[]},"today":"${TODAY}"}`,
+      `{"abroad":false,"places":[{"exact":true,"id":"A","kind":null,"muted":false,"query":"Whole Foods Market"}],"targets":{"periods":[]},"today":"${TODAY}","zone":"UTC"}`,
     ])
   })
 

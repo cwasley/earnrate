@@ -621,6 +621,7 @@ nonisolated struct NudgeWatchRows: Decodable {
     // changes (a card added, a new quarter), the next move looks again
     // without waiting.
     func useTargets(_ json: String) {
+        guard stateRead, state.targets != json else { return }
         let next = NudgeTargets.read(json)
         state.targets = json
         let shopping = ShoppingSession.shared.running
@@ -1172,7 +1173,7 @@ nonisolated struct NudgeWatchRows: Decodable {
         guard WatchArrival.offered, var field = here.field(at: now), let store = here.store(at: now) else { return nil }
         field["exact"] = WatchedPlace.pickable(store.place, in: places)
         field["merchantId"] = nil
-        if let id = merchantId(of: store.place, on: Day.text(now)) { field["merchantId"] = id }
+        if let id = merchantId(of: store.place, on: ShoppingTable.localDay(now)) { field["merchantId"] = id }
         return field
     }
 
@@ -1182,13 +1183,13 @@ nonisolated struct NudgeWatchRows: Decodable {
         guard WatchArrival.offered, let store = here.store(at: now) else { return nil }
         return WatchPrepared.Here(place: store.place, query: store.query, kind: store.kind,
                                   exact: WatchedPlace.pickable(store.place, in: places),
-                                  merchantId: merchantId(of: store.place, on: Day.text(now)),
+                                  merchantId: merchantId(of: store.place, on: ShoppingTable.localDay(now)),
                                   seen: store.seen)
     }
 
     // The places an arrival can make Here, as `watchPrepared` takes them.
     func watchPlaces() -> [WatchPrepared.Watched] {
-        let day = Day.text(.now)
+        let day = ShoppingTable.localDay()
         return places.filter { !$0.muted }.map {
             (id: $0.id, query: $0.query, kind: $0.kind, exact: WatchedPlace.pickable($0.id, in: places),
              merchantId: merchantId(of: $0.id, on: day))
@@ -1227,7 +1228,7 @@ nonisolated struct NudgeWatchRows: Decodable {
         guard Self.access(CLLocationManager()) == .always else { return }
         let since = ShoppingSession.shared.trip?.started
         let reach = visitReach
-        let day = Day.text(.now)
+        let day = ShoppingTable.localDay()
         let entries = batch.compactMap { entry -> WatchArrival.Entry? in
             guard let place = places.first(where: { $0.id == entry.place.id && !$0.muted }),
                   since.map({ entry.date >= $0 }) ?? true,
@@ -1275,7 +1276,7 @@ nonisolated struct NudgeWatchRows: Decodable {
         let current = batch.filter { entry in places.contains { $0.id == entry.place.id && !$0.muted } }
         guard stateRead, let pending = session.arriving(current.map { ($0.place.id, $0.date) })
         else { return nil }
-        let day = Day.text(.now)
+        let day = ShoppingTable.localDay()
         let reach = visitReach
         let candidates = places.filter { pending.arrivals[$0.id] != nil }
         let currentBasis = {
@@ -1308,26 +1309,44 @@ nonisolated struct NudgeWatchRows: Decodable {
         return nil
     }
 
-    // The trip's picks, made again from the wallet as it is now: at the
-    // start, after anything they're made from changes, and on unlock. Not
-    // while the wallet can't be read or a purchase waits to be recorded:
-    // until then the trip shows no store rather than an old pick.
+    @ObservationIgnored private var tableKey: ShoppingTable.RequestKey?
+
     func prepareTable(still: () -> Bool = { !Task.isCancelled }) async {
         let session = ShoppingSession.shared
         session.refresh(basis: Self.tableBasis())
+        let model = AppModel.shared
         guard still(), stateRead, session.running,
-              UIApplication.shared.isProtectedDataAvailable, AppModel.shared.isReady,
-              AppModel.shared.walletLoaded, !AppModel.shared.writesWaiting
+              UIApplication.shared.isProtectedDataAvailable, model.isReady,
+              model.walletLoaded, !model.writesWaiting,
+              let sent = try? model.readableWallet(), let request = tableRequest(sent)
         else { return }
-        let generation = session.tableGeneration
-        let basis = Self.tableBasis()
-        guard let data = try? await AppModel.shared.rawReadableWallet("shoppingTable", tableFields(on: Day.text(.now)), worker: true),
-              still(), basis == Self.tableBasis(),
-              let table = ShoppingTable(data, generation: generation, basis: basis)
-        else { return }
-        if session.use(table), restoredTrip != nil {
-            Task { await recheckRestoredStop() }
+        if !session.tableWanted, tableKey == request.key {
+            PerformanceSignposts.event("Shopping table reused")
+            return
         }
+        let finish = PerformanceSignposts.begin("Shopping table")
+        defer { finish() }
+        guard let data = try? await model.shoppingTable(request.fields, sent: sent),
+              still(), UIApplication.shared.isProtectedDataAvailable, !model.writesWaiting,
+              let current = try? model.readableWallet(), tableRequest(current)?.key == request.key,
+              let table = ShoppingTable(data, generation: request.key.generation, basis: request.key.basis),
+              session.use(table)
+        else { return }
+        tableKey = request.key
+        if restoredTrip != nil { Task { await recheckRestoredStop() } }
+    }
+
+    private func tableRequest(_ sent: AppModel.Sent) -> (key: ShoppingTable.RequestKey, fields: [String: Any])? {
+        let now = Date.now
+        let zone = TimeZone.current
+        let day = ShoppingTable.localDay(now, zone: zone)
+        let fields = tableFields(on: day, zone: zone)
+        guard let encoded = try? JSONSerialization.data(withJSONObject: fields, options: [.sortedKeys]) else { return nil }
+        let key = ShoppingTable.RequestKey(
+            generation: ShoppingSession.shared.tableGeneration, basis: Self.tableBasis(now: now, zone: zone),
+            wallet: sent.walletHash, fields: encoded
+        )
+        return (key, fields)
     }
 
     private func recheckRestoredStop() async {
@@ -1353,21 +1372,19 @@ nonisolated struct NudgeWatchRows: Decodable {
         if still(), ShoppingSession.shared.refresh(basis: Self.tableBasis()) { await prepareTable(still: still) }
     }
 
-    func tableFields(on day: String) -> [String: Any] {
+    func tableFields(on day: String, zone: TimeZone = .current) -> [String: Any] {
         ShoppingTable.fields(
             places: places.map { (id: $0.id, query: $0.query, kind: $0.kind, muted: $0.muted, exact: $0.exact == true) },
-            targets: state.targets,
-            day: day,
-            abroad: AbroadMode.shared.on
+            targets: state.targets, day: day, zone: zone.identifier, abroad: AbroadMode.shared.on
         )
     }
 
     // Readable while the phone is locked: the day, time zone, country and
     // card data a table was made for.
-    static func tableBasis(now: Date = .now) -> String {
+    static func tableBasis(now: Date = .now, zone: TimeZone = .current) -> String {
         let abroad = AbroadMode.shared
         return ShoppingTable.basis(
-            day: Day.text(now), zone: TimeZone.current.identifier,
+            day: ShoppingTable.localDay(now, zone: zone), zone: zone.identifier,
             country: abroad.on ? abroad.country ?? "abroad" : nil, data: AppModel.shared.dataVersion
         )
     }
@@ -1391,7 +1408,7 @@ nonisolated struct NudgeWatchRows: Decodable {
         guard time.active, on, stateRead, !batch.isEmpty else { return }
         let finish = PerformanceSignposts.begin("Store decision")
         defer { finish() }
-        let day = Day.text(.now)
+        let day = ShoppingTable.localDay()
         let rows: [[String: Any]] = batch.map { place in
             var row: [String: Any] = [
                 "id": place.id,
@@ -1456,14 +1473,14 @@ nonisolated struct NudgeWatchRows: Decodable {
     // What a watched place's nudge says today, for the setting's list.
     func today(_ id: String) -> Arrival? {
         _ = nudgesWorkedOut
-        let day = Day.text(.now)
+        let day = ShoppingTable.localDay()
         return nudge(for: id, on: day)?.on(day)
     }
 
     // Why a watched place has no nudge today, when the engine says why.
     func quiet(_ id: String) -> String? {
         _ = nudgesWorkedOut
-        let day = Day.text(.now)
+        let day = ShoppingTable.localDay()
         guard let period = state.periods.first(where: { $0.from <= day && day <= $0.until }),
               let found = period.nudges[id], found == nil
         else { return nil }

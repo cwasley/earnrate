@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 
 // One Lock Screen pick, as the engine's shoppingTable made it: what the
@@ -67,6 +68,20 @@ nonisolated struct ShoppingTable: Equatable {
         stores = rows.stores.filter { $0.value.keys.day == rows.day && $0.value.keys.merchantId == $0.key }
     }
 
+    struct RequestKey: Equatable {
+        let generation: Int
+        let basis: String
+        let wallet: SHA256.Digest?
+        let fields: Data
+    }
+
+    static func localDay(_ date: Date = .now, zone: TimeZone = .current) -> String {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = zone
+        let parts = calendar.dateComponents([.year, .month, .day], from: date)
+        return String(format: "%04d-%02d-%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0)
+    }
+
     var isEmpty: Bool { stores.isEmpty }
 
     static func basis(day: String, zone: String, country: String?, data: String) -> String {
@@ -94,6 +109,7 @@ nonisolated struct ShoppingTable: Equatable {
         places: [(id: String, query: String, kind: String?, muted: Bool, exact: Bool)],
         targets: String?,
         day: String,
+        zone: String = TimeZone.current.identifier,
         abroad: Bool
     ) -> [String: Any] {
         var fields: [String: Any] = [
@@ -107,6 +123,7 @@ nonisolated struct ShoppingTable: Equatable {
                 ] as [String: Any]
             },
             "today": day,
+            "zone": zone,
             "abroad": abroad,
         ]
         if let targets, let parsed = try? JSONSerialization.jsonObject(with: Data(targets.utf8)) {

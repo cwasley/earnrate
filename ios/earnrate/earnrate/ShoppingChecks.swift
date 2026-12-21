@@ -352,7 +352,7 @@ enum ShoppingChecks {
     // watched places: timed here, measured on a real phone in the version
     // round. Only counts and times are printed.
     private static func tableCost() async {
-        let fields = StoreNudges.shared.tableFields(on: Day.text(.now))
+        let fields = StoreNudges.shared.tableFields(on: ShoppingTable.localDay())
         var times: [Int] = []
         var size = 0
         for _ in 0..<3 {
