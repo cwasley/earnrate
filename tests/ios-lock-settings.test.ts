@@ -76,7 +76,7 @@ test('the store watch button uses a bell label inside its capsule', async () => 
   expect(button).toContain('Label(text.watch, systemImage: "bell.badge")')
 })
 
-test('the Store alerts sheet explains shopping and turns on banners', async () => {
+test('the Store alerts sheet explains the permissions and starts setup', async () => {
   const explainer = declaration(
     await swift('NudgeViews.swift'),
     'struct NudgeExplainer',
@@ -84,10 +84,24 @@ test('the Store alerts sheet explains shopping and turns on banners', async () =
   expect(explainer).toContain('Image(systemName: "bell.badge.fill")')
   expect(explainer).toContain('.frame(width: 92, height: 92)')
   expect(explainer).toContain('.background(Color("AccentColor"), in: Circle())')
-  expect(explainer).toContain('await StoreNudges.shared.turnOn(mode: mode)')
-  expect(explainer).toContain('ShoppingCopy.how')
-  expect(explainer).toContain('explainer.always')
+  expect(explainer).toContain(
+    'await nudges.turnOn(mode: mode, recovering: recovering)',
+  )
+  expect(explainer).toContain('Uses notifications and Always location.')
+  expect(explainer).toContain('Location goes only to Apple Maps.')
   expect(explainer).not.toContain('ShoppingCopy.lockVisible')
+})
+
+test('setup shows pending and recovery and rechecks on return from Settings', async () => {
+  const views = await swift('NudgeViews.swift')
+  const status = declaration(views, 'struct NudgeSetupStatus')
+  expect(status).toMatch(
+    /if nudges.setupPending[\s\S]*ProgressView\([\s\S]*Setting up Store alerts…[\s\S]*else if let issue = nudges.setupIssue/,
+  )
+  expect(status).toContain('UIApplication.openSettingsURLString')
+  expect(status).toMatch(
+    /onChange\(of: scenePhase\)[\s\S]*guard phase == \.active, openingSettings else[\s\S]*retry\(\)/,
+  )
 })
 
 test('the Start shopping tap requests location directly', async () => {
@@ -147,7 +161,7 @@ test('the Precise Location problem keeps the notifications warning below it', as
   const settings = declaration(views, 'struct StoreNudgesSection')
   const shopping = declaration(views, 'struct ShoppingControls')
   expect(settings).toMatch(
-    /else if nudges\.access == \.reduced[\s\S]*PreciseLocationProblem/,
+    /if nudges\.access == \.reduced[\s\S]*PreciseLocationProblem/,
   )
   expect(shopping).toContain(
     'showNotifications: inSettings && nudges.on && nudges.notificationsDenied',

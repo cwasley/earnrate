@@ -28,6 +28,10 @@ enum ReminderSchedule {
         }
     }
 
+    static func storeAlertsAllowed() async -> Bool {
+        await center.notificationSettings().authorizationStatus == .authorized
+    }
+
     static func denied() async -> Bool {
         await center.notificationSettings().authorizationStatus == .denied
     }

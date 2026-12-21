@@ -1,107 +1,147 @@
 import SwiftUI
 import UIKit
 
-// What store nudges do, before iOS asks for anything: shown the first time
-// they're turned on, from the setting or a store's answer.
 struct NudgeExplainer: View {
     @Environment(\.dismiss) private var dismiss
     let text: NudgeText
-    // My wallet's offer turns automatic nudges on; elsewhere the last choice stays.
     var mode: StoreNudges.Mode? = nil
-    // After turning on: add the store the button was tapped on.
+    var startInSettings: (() -> Void)? = nil
     let turnedOn: () -> Void
-    @State private var asking = false
+    @State private var began = false
+
     var body: some View {
         let explainer = text.explainer
-        let picked = (mode ?? StoreNudges.shared.mode) == .picked
-        VStack(spacing: 0) {
-            ScrollView {
-                VStack(spacing: 22) {
-                    Image(systemName: "bell.badge.fill")
-                        .font(.system(size: 44, weight: .semibold))
-                        .foregroundStyle(Color.onAccent)
-                        .frame(width: 92, height: 92)
-                        .background(Color("AccentColor"), in: Circle())
-                        .padding(.top, 44)
-                        .accessibilityHidden(true)
-                    Text(explainer.title)
-                        .font(.largeTitle.bold())
-                        .accessibilityAddTraits(.isHeader)
-                    Text(explainer.lead)
-                        .font(.title3)
-                        .multilineTextAlignment(.center)
-                    VStack(alignment: .leading, spacing: 18) {
-                        Point(symbol: "creditcard", text: explainer.quiet, more: explainer.quietMore)
-                        if PreviewFeatures.on(.lockScreen) {
-                            Point(symbol: "bag", text: ShoppingCopy.how)
+        let nudges = StoreNudges.shared
+        NavigationStack {
+            VStack(spacing: 0) {
+                ScrollView {
+                    VStack(spacing: 22) {
+                        Image(systemName: "bell.badge.fill")
+                            .font(.system(size: 44, weight: .semibold))
+                            .foregroundStyle(Color.onAccent)
+                            .frame(width: 92, height: 92)
+                            .background(Color("AccentColor"), in: Circle())
+                            .padding(.top, 10)
+                            .accessibilityHidden(true)
+                        Text(explainer.title)
+                            .font(.largeTitle.bold())
+                            .multilineTextAlignment(.center)
+                            .accessibilityAddTraits(.isHeader)
+                        Text("Get a heads-up when another card earns more.")
+                            .font(.title3)
+                            .multilineTextAlignment(.center)
+                        if began {
+                            NudgeSetupStatus(text: text) { start(recovering: true) }
+                                .plate(cornerRadius: 22)
+                        } else {
+                            VStack(alignment: .leading, spacing: 14) {
+                                point("Uses notifications and Always location.", symbol: "bell.badge.fill")
+                                point("Location goes only to Apple Maps.", symbol: "location.fill")
+                            }
+                            .plate(cornerRadius: 22)
                         }
-                        Point(symbol: "lock.iphone", text: picked ? explainer.pickedPrivacy : explainer.privacy)
-                        Point(symbol: "location.fill", text: explainer.always)
                     }
-                    .plate(cornerRadius: 22)
+                    .padding(.horizontal, 24)
+                    .padding(.bottom, 24)
+                    .frame(maxWidth: .infinity)
+                    .foregroundStyle(Color.primary)
                 }
-                .padding(.horizontal, 28)
-                .padding(.bottom, 24)
-                .frame(maxWidth: .infinity)
-                // Shown from an answer's header, whose quieter ink it would take.
-                .foregroundStyle(Color.primary)
-            }
-            VStack(spacing: 12) {
-                Button {
-                    asking = true
-                    Task {
-                        await StoreNudges.shared.turnOn(mode: mode)
-                        turnedOn()
-                        dismiss()
+                if !began {
+                    Button {
+                        if let startInSettings {
+                            startInSettings()
+                            dismiss()
+                        } else {
+                            began = true
+                            start()
+                        }
+                    } label: {
+                        Text("Continue")
+                            .font(.headline)
+                            .foregroundStyle(Color.onAccent)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 6)
                     }
-                } label: {
-                    Text(explainer.on)
-                        .font(.headline)
-                        .foregroundStyle(Color.onAccent)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 6)
+                    .buttonStyle(.glassProminent)
+                    .disabled(nudges.setupPending)
+                    .padding(.horizontal, 24)
+                    .padding(.bottom, 16)
                 }
-                .buttonStyle(.glassProminent)
-                .disabled(asking)
-                Button {
-                    dismiss()
-                } label: {
-                    Text(explainer.later)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 6)
-                }
-                .buttonStyle(.glass)
-                .disabled(asking)
             }
-            .padding(.horizontal, 24)
-            .padding(.bottom, 16)
+            .background { CardBackdrop(arts: []) }
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Close", systemImage: "xmark") { dismiss() }
+                        .labelStyle(.iconOnly)
+                        .disabled(nudges.setupPending)
+                }
+            }
         }
-        .background { CardBackdrop(arts: []) }
-        .interactiveDismissDisabled(asking)
+        .interactiveDismissDisabled(nudges.setupPending)
         .tint(Color("AccentColor"))
     }
 
-    private struct Point: View {
-        let symbol: String
-        let text: String
-        var more: String? = nil
+    private func start(recovering: Bool = false) {
+        let nudges = StoreNudges.shared
+        Task {
+            if await nudges.turnOn(mode: mode, recovering: recovering) {
+                turnedOn()
+                dismiss()
+            }
+        }
+    }
 
-        var body: some View {
-            Label {
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Text(text)
-                        .foregroundStyle(Color.primary)
-                    if let more {
-                        InfoButton(lines: [more])
+    private func point(_ text: String, symbol: String) -> some View {
+        Label {
+            Text(text)
+        } icon: {
+            Image(systemName: symbol)
+                .foregroundStyle(.tint)
+                .frame(width: 26)
+        }
+        .font(.subheadline)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+private struct NudgeSetupStatus: View {
+    @Environment(\.openURL) private var openURL
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var openingSettings = false
+    let text: NudgeText
+    let retry: () -> Void
+
+    var body: some View {
+        let nudges = StoreNudges.shared
+        Group {
+            if nudges.setupPending {
+                ProgressView("Setting up Store alerts…")
+                    .font(.subheadline)
+                    .foregroundStyle(Color.inkSecondary)
+            } else if let issue = nudges.setupIssue {
+                StoreNudgesSection.Problem(text: message(issue), button: text.denied.open) {
+                    if let url = URL(string: UIApplication.openSettingsURLString) {
+                        openingSettings = true
+                        openURL(url) { opened in
+                            if !opened { openingSettings = false }
+                        }
                     }
                 }
-            } icon: {
-                Image(systemName: symbol)
-                    .foregroundStyle(.tint)
-                    .frame(width: 26)
             }
-            .font(.subheadline)
-            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .onChange(of: scenePhase) { _, phase in
+            guard phase == .active, openingSettings else { return }
+            openingSettings = false
+            retry()
+        }
+    }
+
+    private func message(_ issue: StoreNudges.SetupIssue) -> String {
+        switch issue {
+        case .notifications: "Store alerts need notifications."
+        case .always: "Store alerts need Always location."
+        case .precise: "Store alerts need Precise Location."
+        case .permissions: "Check Store alerts permissions."
         }
     }
 }
@@ -136,7 +176,7 @@ struct NudgeButton: View {
                     }
                 } else {
                     Button {
-                        if nudges.on {
+                        if nudges.on, nudges.access == .always, nudges.notificationsAllowed {
                             add(text)
                         } else {
                             explaining = true
@@ -145,6 +185,7 @@ struct NudgeButton: View {
                         Label(text.watch, systemImage: "bell.badge")
                             .font(.subheadline.weight(.semibold))
                     }
+                    .disabled(nudges.setupPending)
                 }
             }
             .labelStyle(.titleAndIcon)
@@ -176,6 +217,7 @@ struct StoreNudgesSection: View {
     // Owned by the settings sheet: a sheet attached inside the form is torn
     // down when the form redraws, which turning nudges on makes it do.
     @Binding var explaining: Bool
+    @Binding var settingUp: Bool
 
     static let anchor = "store-alerts"
 
@@ -200,6 +242,7 @@ struct StoreNudgesSection: View {
                 if on {
                     explaining = true
                 } else {
+                    settingUp = false
                     Task { await nudges.turnOff() }
                 }
             })) {
@@ -208,11 +251,16 @@ struct StoreNudgesSection: View {
                     Text(text.toggle)
                 }
             }
-            .disabled(!nudges.on && !model.hasCards)
+            .disabled(nudges.setupPending || (!nudges.on && !model.hasCards))
             .id(Self.anchor)
             if !model.hasCards {
                 Text(text.needsCards)
                     .foregroundStyle(Color.inkSecondary)
+            }
+            if settingUp {
+                NudgeSetupStatus(text: text) {
+                    Task { await nudges.turnOn(recovering: true) }
+                }
             }
             Picker(text.modes.title, selection: Binding(get: { nudges.mode }, set: { nudges.setMode($0) })) {
                 Text(text.modes.auto).tag(StoreNudges.Mode.auto)
@@ -224,11 +272,7 @@ struct StoreNudgesSection: View {
                         .font(.subheadline)
                         .foregroundStyle(Color.inkSecondary)
                 }
-                if nudges.access == .unasked {
-                    Problem(text: text.denied.unasked, button: text.denied.ask) {
-                        Task { await nudges.askLocation() }
-                    }
-                } else if nudges.access == .reduced {
+                if nudges.access == .reduced {
                     if !PreviewFeatures.on(.lockScreen) {
                         PreciseLocationProblem(text: text, showNotifications: nudges.notificationsDenied)
                     }

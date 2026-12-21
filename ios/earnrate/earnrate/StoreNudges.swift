@@ -183,12 +183,22 @@ nonisolated struct NudgeWatchRows: Decodable {
         case picked
     }
 
+    enum SetupIssue {
+        case notifications
+        case always
+        case precise
+        case permissions
+    }
+
+    private(set) var setupPending = false
+    private(set) var setupIssue: SetupIssue?
     private(set) var on: Bool
     private(set) var mode: Mode
     private(set) var activitiesOff = false
     private(set) var places: [WatchedPlace]
     private(set) var access: Access = .unasked
     private(set) var notificationsDenied = false
+    private(set) var notificationsAllowed = false
     // What automatic nudges look for, once the engine has worked it out.
     private(set) var targets: NudgeTargets?
     private(set) var mutedNearby: [WatchedPlace]
@@ -381,11 +391,51 @@ nonisolated struct NudgeWatchRows: Decodable {
         }
     }
 
-    // Ask for notifications first: iOS may not report when its Always
-    // prompt closes, so no other permission can be requested after it.
-    func turnOn(mode: Mode? = nil) async {
-        notificationsDenied = !(await ReminderSchedule.allow())
-        access = await locationAsk.always()
+    func turnOn(mode: Mode? = nil, recovering: Bool = false) async -> Bool {
+        guard !setupPending else { return false }
+        setupPending = true
+        defer { setupPending = false }
+        setupIssue = nil
+
+        if !recovering {
+            guard await ReminderSchedule.allow() else {
+                notificationsDenied = await ReminderSchedule.denied()
+                notificationsAllowed = false
+                setupIssue = .notifications
+                return false
+            }
+        }
+        guard await ReminderSchedule.storeAlertsAllowed() else {
+            notificationsDenied = await ReminderSchedule.denied()
+            notificationsAllowed = false
+            setupIssue = .notifications
+            return false
+        }
+
+        var locationAnswered = true
+        if !recovering {
+            locationAnswered = await locationAsk.setup()
+        }
+        guard await ReminderSchedule.storeAlertsAllowed() else {
+            notificationsDenied = await ReminderSchedule.denied()
+            notificationsAllowed = false
+            setupIssue = .notifications
+            return false
+        }
+        notificationsDenied = false
+        notificationsAllowed = true
+        access = Self.access(CLLocationManager())
+        guard access == .always else {
+            if access == .reduced {
+                setupIssue = .precise
+            } else if locationAnswered {
+                setupIssue = .always
+            } else {
+                setupIssue = .permissions
+            }
+            return false
+        }
+
         if let mode {
             self.mode = mode
             UserDefaults.standard.set(mode.rawValue, forKey: Self.modeKey)
@@ -396,6 +446,7 @@ nonisolated struct NudgeWatchRows: Decodable {
         dismissOffer()
         start()
         AppModel.shared.updateNudges()
+        return true
     }
 
     func turnOff() async {
@@ -517,6 +568,7 @@ nonisolated struct NudgeWatchRows: Decodable {
         access = Self.access(CLLocationManager())
         resumeShopping()
         notificationsDenied = await ReminderSchedule.denied()
+        notificationsAllowed = await ReminderSchedule.storeAlertsAllowed()
         activitiesOff = !ShoppingSession.shared.activities.enabled
         if !shoppingAccess {
             ShoppingSession.shared.end()
@@ -525,8 +577,6 @@ nonisolated struct NudgeWatchRows: Decodable {
         if monitoring { start() }
     }
 
-    // The setting's button when nudges are on but location was never asked
-    // (or was reset in the Settings app): the same questions as turning on.
     func askLocation() async {
         _ = await locationAsk.always()
         await refreshAccess()
@@ -2036,6 +2086,51 @@ private final class AccessWatcher: NSObject, CLLocationManagerDelegate {
 // never asked, then the one-time upgrade to Always.
 private final class LocationAsk {
     private let manager = CLLocationManager()
+
+    func setup() async -> Bool {
+        if manager.authorizationStatus == .notDetermined {
+            let answered = await waitForSetupPrompt(from: .notDetermined) {
+                manager.requestWhenInUseAuthorization()
+            }
+            guard answered else { return false }
+        }
+        if manager.authorizationStatus == .authorizedWhenInUse,
+           manager.accuracyAuthorization == .fullAccuracy {
+            return await waitForSetupPrompt(from: .authorizedWhenInUse) {
+                manager.requestAlwaysAuthorization()
+            }
+        }
+        return true
+    }
+
+    private func waitForSetupPrompt(from prior: CLAuthorizationStatus, request: () -> Void) async -> Bool {
+        let clock = ContinuousClock()
+        let foregroundDeadline = clock.now + .seconds(3)
+        while UIApplication.shared.applicationState != .active {
+            guard clock.now < foregroundDeadline else { return false }
+            try? await Task.sleep(for: .milliseconds(100))
+        }
+        let deadline = clock.now + .seconds(120)
+        let activeUntil = clock.now + .seconds(3)
+        var wasInactive = false
+        request()
+        while clock.now < deadline {
+            if UIApplication.shared.applicationState == .active {
+                if manager.authorizationStatus != prior { return true }
+                if wasInactive {
+                    // Keeping While Using can return without an authorization callback.
+                    try? await Task.sleep(for: .milliseconds(500))
+                    if UIApplication.shared.applicationState == .active { return true }
+                } else if clock.now >= activeUntil {
+                    return false
+                }
+            } else {
+                wasInactive = true
+            }
+            try? await Task.sleep(for: .milliseconds(100))
+        }
+        return false
+    }
 
     func always() async -> StoreNudges.Access {
         if manager.authorizationStatus == .notDetermined {

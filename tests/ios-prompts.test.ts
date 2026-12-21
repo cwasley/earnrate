@@ -9,23 +9,57 @@ const body = (source: string, start: string) => {
   return source.slice(from, source.indexOf('\n    }\n', from))
 }
 
-test('turning on store nudges asks one thing at a time, the Always prompt last', async () => {
+test('Store alerts stop on notification denial before asking for location', async () => {
   const source = await readFile(
     path.join(ROOT, 'ios/earnrate/earnrate/StoreNudges.swift'),
     'utf8',
   )
   const turnOn = body(source, 'func turnOn(')
-  const notifications = turnOn.indexOf('ReminderSchedule.allow()')
-  const location = turnOn.indexOf('locationAsk.always()')
-  expect(notifications).toBeGreaterThan(-1)
-  expect(location).toBeGreaterThan(notifications)
+  expect(turnOn).toMatch(
+    /guard await ReminderSchedule.allow\(\) else \{[\s\S]*setupIssue = \.notifications\s*return false\s*\}[\s\S]*await locationAsk.setup\(\)/,
+  )
+})
 
-  const always = body(source, 'func always() async')
-  const whileUsing = always.indexOf('requestWhenInUseAuthorization()')
-  const upgrade = always.indexOf('requestAlwaysAuthorization()')
-  expect(whileUsing).toBeGreaterThan(-1)
-  expect(upgrade).toBeGreaterThan(whileUsing)
-  expect(always.slice(upgrade)).not.toMatch(/await|sleep/)
+test('Store alerts prevent duplicate requests before the first suspension', async () => {
+  const source = await readFile(
+    path.join(ROOT, 'ios/earnrate/earnrate/StoreNudges.swift'),
+    'utf8',
+  )
+  const turnOn = body(source, 'func turnOn(')
+  expect(turnOn).toMatch(
+    /guard !setupPending else \{ return false \}\s*setupPending = true\s*defer \{ setupPending = false \}/,
+  )
+  expect(turnOn.indexOf('setupPending = true')).toBeLessThan(
+    turnOn.indexOf('await'),
+  )
+})
+
+test('Store alerts skip preauthorized prompts and enable only with both permissions', async () => {
+  const source = await readFile(
+    path.join(ROOT, 'ios/earnrate/earnrate/StoreNudges.swift'),
+    'utf8',
+  )
+  const setup = body(source, 'func setup() async')
+  expect(setup).toMatch(
+    /if manager.authorizationStatus == \.notDetermined[\s\S]*requestWhenInUseAuthorization\(\)[\s\S]*if manager.authorizationStatus == \.authorizedWhenInUse[\s\S]*requestAlwaysAuthorization\(\)/,
+  )
+  const turnOn = body(source, 'func turnOn(')
+  expect(turnOn).toMatch(
+    /guard await ReminderSchedule.storeAlertsAllowed\(\) else[\s\S]*guard access == \.always else[\s\S]*preference.save\(on: true\)/,
+  )
+})
+
+test('the Store alerts location wait rechecks foreground and authorization with a timeout', async () => {
+  const source = await readFile(
+    path.join(ROOT, 'ios/earnrate/earnrate/StoreNudges.swift'),
+    'utf8',
+  )
+  const wait = body(source, 'func waitForSetupPrompt(')
+  expect(wait).toContain('UIApplication.shared.applicationState == .active')
+  expect(wait).toContain('manager.authorizationStatus != prior')
+  expect(wait).toContain('await Task.sleep')
+  expect(wait).toMatch(/while clock.now < deadline[\s\S]*return false/)
+  expect(body(source, 'func turnOn(')).toContain('setupIssue = .permissions')
 })
 
 test('Start shopping asks for location without a notification prompt', async () => {
@@ -37,7 +71,15 @@ test('Start shopping asks for location without a notification prompt', async () 
   expect(start.indexOf('await askLocation()')).toBeLessThan(
     start.indexOf('ShoppingSession.shared.start('),
   )
-  expect(start).not.toContain('ReminderSchedule')
+  expect(start).not.toMatch(/ReminderSchedule|turnOn\(/)
+  expect(body(source, 'func askLocation()')).not.toMatch(
+    /ReminderSchedule|turnOn\(/,
+  )
+  const session = await readFile(
+    path.join(ROOT, 'ios/earnrate/earnrate/ShoppingSession.swift'),
+    'utf8',
+  )
+  expect(session).not.toMatch(/requestAuthorization|ReminderSchedule/)
 })
 
 test('a first shopping tap waits through the upgrade and foreground before starting', async () => {
