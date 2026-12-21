@@ -59,12 +59,12 @@ struct WalletSettingsSheet: View {
                             NotifyLabel(title: settings.cardChanges.label, line: settings.cardChanges.short)
                         }
                         .disabled(model.notificationsDenied)
-                        SwiftUI.Toggle(isOn: Binding(get: { model.announcementsOn && model.notificationsAllowed }, set: { on in
+                        SwiftUI.Toggle(isOn: Binding(get: { model.announcementsOn }, set: { on in
                             Task { await model.setAnnouncements(on) }
                         })) {
                             NotifyLabel(title: settings.announcements.label, line: settings.announcements.short)
                         }
-                        .disabled(model.notificationsDenied)
+                        .disabled(model.notificationsDenied && !model.announcementsOn)
                         if model.notificationsDenied {
                             Text(settings.reminders.denied)
                                 .foregroundStyle(Color.caution)

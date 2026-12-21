@@ -3916,6 +3916,7 @@ export function setup(request: {
 
 export type TodoRow = {
   id: string
+  reminderEligible: boolean
   cardId: string
   art: CardArt
   title: string
@@ -3958,6 +3959,7 @@ function groupTodo(rows: (TodoRow & { name: string })[]): TodoRow[] {
     return {
       ...row,
       id: same.map((r) => r.id).join('+'),
+      reminderEligible: same.some((r) => r.reminderEligible),
       detail: `${cardCount(same.length)}${first.detail.slice(first.name.length)}`,
       cards: same.map((r) => ({ cardId: r.cardId, name: r.name, art: r.art })),
     }
@@ -4063,16 +4065,6 @@ export type WalletHome = {
   past: { title: string; count: string; shown: boolean }
   settings: string
   problems: string[]
-  // Asked once, beside the to-do, when something in it has a deadline a
-  // reminder could fall before.
-  reminderOffer: {
-    text: string
-    yes: string
-    no: string
-    on: string
-    // Asked once under `on`, right after Remind me was tapped and allowed.
-    news: { ask: string; line: string; yes: string; no: string }
-  } | null
   // The What changed list's row, while there are saved cards.
   changes: { title: string; count: string } | null
   // The earnrate score's link, shown before the slow score arrives; null
@@ -4236,7 +4228,6 @@ export function walletHome(request: {
       request.trip,
       today,
     ),
-    reminderOffer: null,
     changes:
       wallet && wallet.cards.length > 0
         ? {
@@ -4285,6 +4276,8 @@ export function walletHome(request: {
       .filter((i) => i.row.note !== true)
       .map((i): TodoRow & { name: string } => ({
         id: `${i.kind}-${i.cardId}-${i.ref ?? i.text}`,
+        reminderEligible:
+          reminderLead(i) !== null && (reminderDue(i) ?? '') >= today,
         cardId: i.cardId,
         art: artOf(i.cardId),
         title: i.row.title,
@@ -4326,9 +4319,6 @@ export function walletHome(request: {
   })
   return {
     ...base,
-    reminderOffer: items.some((i) => reminderLead(i) !== null)
-      ? REMINDER_OFFER
-      : null,
     todo,
     todoShown: TODO_SHOWN,
     todoMore:
@@ -11229,7 +11219,6 @@ export type StoreNudges = {
   // within `visit` meters of it.
   auto: { radius: number; every: number; moved: number; visit: number }
   // The card on My wallet that offers nudges once.
-  offer: { title: string; text: string; button: string; close: string }
   needsCards: string
   none: string // no stores picked yet
   add: string
@@ -11338,12 +11327,6 @@ function storeNudges(): StoreNudges {
       every: NUDGE_AUTO_EVERY,
       moved: NUDGE_AUTO_MOVED,
       visit: NUDGE_VISIT_NEAR,
-    },
-    offer: {
-      title: 'Store alerts',
-      text: 'A heads-up as you walk into a store where another card earns more.',
-      button: 'See how it works',
-      close: 'Close',
     },
     needsCards: 'Add your cards to use store alerts.',
     none: 'No stores yet. Add stores near you or tap Alert me here on a store answer.',
@@ -12757,19 +12740,6 @@ const ICLOUD_SETTING = {
   short: 'Brings your cards back if you delete the app',
   footer:
     "Your cards and their settings, My spending and your bills, kept in your own iCloud, where earnrate can't see them. The copy is the last one saved from any of your iPhones. Turning this off deletes the copy.",
-}
-
-const REMINDER_OFFER = {
-  text: 'Get a reminder before deadlines like these.',
-  yes: 'Remind me',
-  no: 'No thanks',
-  on: 'Reminders on',
-  news: {
-    ask: 'Also tell me about big card news?',
-    line: 'A new card or a short-lived offer, a few times a year at most.',
-    yes: 'Tell me',
-    no: 'No thanks',
-  },
 }
 
 // The date an item is reminded ahead of: its deadline, or the day a bonus
@@ -14582,10 +14552,11 @@ export function dayOneScreen(request: {
   today?: string
   preview?: boolean
   icloud?: boolean
-}): DayOneScreen<CardRow> {
+  adds?: unknown
+}): DayOneScreen<CardRow> & { reminderCredit: string | null } {
   const wallet = walletOf(request.wallet)
   const today = request.today ?? localToday()
-  return dayOneScreenOf(
+  const screen = dayOneScreenOf(
     loaded(),
     wallet,
     {
@@ -14596,6 +14567,14 @@ export function dayOneScreen(request: {
     },
     (id) => cardRow(id, heldIds(wallet)),
   )
+  const scheduled =
+    wallet !== null && screen.state === 'held' && screen.pending.length > 0
+      ? setupRowReviews(loaded(), wallet, request.adds, today).get(request.id)
+      : undefined
+  const reminderCredit =
+    screen.pending.find((credit) => scheduled?.ids.includes(credit.id))?.id ??
+    null
+  return { ...screen, reminderCredit }
 }
 
 // The one offer after an Add cards batch: each card just added with credits

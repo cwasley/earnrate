@@ -43,8 +43,15 @@ private struct CardsList: View {
                         RowLink(value: Route.bonusRules) {
                             LinkRow(title: index.rules.title, text: index.rules.text)
                         }
+                        .offerAnchor(.news, current: model.tab == .cards && model.cardsPath.isEmpty)
                     }
                     .surfaceRows()
+                    if model.showsNotificationOffer(.news) {
+                        Section {
+                            NotificationOfferRow(placement: .news)
+                        }
+                        .surfaceRows()
+                    }
                 }
                 ForEach(index.groups) { group in
                     Section {

@@ -92,23 +92,28 @@ struct RootView: View {
             }
         }
         .tint(Color("AccentColor"))
-        .onChange(of: scenePhase) {
+        .onChange(of: scenePhase, initial: true) {
             CardLight.shared.setActive(scenePhase == .active)
             if scenePhase == .active {
                 AbroadMode.shared.expire()
                 TripStore.shared.dropIfOver()
                 AbroadMode.shared.followTrip()
+                model.noteNotificationForeground()
                 model.noteOpened()
                 model.showWaitingUse()
                 model.refreshElsewhereIfNewDay()
                 model.powerChanged()
-                Task { await StoreNudges.shared.refreshNotifications() }
+                Task {
+                    await StoreNudges.shared.refreshNotifications()
+                    await model.checkNotifications()
+                }
                 Task {
                     await ApplePayLog.shared.process()
                     await model.checkForData()
                     await model.lookForCopy()
                 }
             } else if scenePhase == .background {
+                model.endNotificationForeground()
                 OfferWatch.scheduleRefresh()
             }
         }
@@ -122,7 +127,11 @@ struct RootView: View {
                 .merge(with: NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification))
                 .receive(on: DispatchQueue.main)
         ) { _ in
+            if scenePhase == .active { model.noteNotificationForeground() }
             model.refreshElsewhereIfNewDay()
+        }
+        .onChange(of: model.hasCards) { _, _ in
+            if scenePhase == .active { model.noteNotificationForeground() }
         }
         // Apple's own prompt, which iOS shows or not, at most 3 times a year.
         .onChange(of: model.ratingRequests) { requestReview() }

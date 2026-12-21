@@ -3,7 +3,13 @@ import { beforeAll, describe, expect, test } from 'vitest'
 import { loadCatalog } from '../src/data/load.ts'
 import { addDays } from '../src/engine/periods.ts'
 import { WalletSchema, type Wallet } from '../src/schema/wallet.ts'
-import { reminders, useCatalog, walletSettings } from '../ios/engine/entry.ts'
+import {
+  reminders,
+  useCatalog,
+  walletSettings,
+  walletHome,
+  dayOneScreen,
+} from '../ios/engine/entry.ts'
 import {
   SETUP_TITLE,
   setupReviews,
@@ -389,6 +395,46 @@ describe('on the phone', () => {
       new URL(`../ios/earnrate/earnrate/${file}`, import.meta.url),
       'utf8',
     )
+
+  test('offers attach to dated to-do rows and scheduled pending setup', () => {
+    const w = goldNew({ anniversary: '12-30' })
+    const home = walletHome({ wallet: w, today: added, adds: [goldAdd] })
+    expect(
+      home.todo.some(
+        (row) => row.reminderEligible && row.id.startsWith('renewal-'),
+      ),
+    ).toBe(true)
+    const setup = dayOneScreen({
+      wallet: w,
+      id: gold,
+      today: added,
+      adds: [goldAdd],
+    })
+    expect(setup.pending.map((credit) => credit.id)).toContain(
+      setup.reminderCredit,
+    )
+    expect(
+      dayOneScreen({ wallet: w, id: gold, today: added }).reminderCredit,
+    ).toBeNull()
+    expect(
+      dayOneScreen({
+        wallet: w,
+        id: gold,
+        today: added,
+        adds: [goldAdd],
+        preview: true,
+      }).reminderCredit,
+    ).toBeNull()
+  })
+
+  test('a completed pending credit review counts toward notification offers', () => {
+    const screen = swift('DayOneCreditView.swift')
+    expect(screen).toContain('await save("use")')
+    expect(screen).toContain('await save("skip")')
+    expect(swift('AppModel.swift')).toMatch(
+      /if was == nil, \["use", "skip"\]\.contains\(answer\) \{\s*self\.noteNotificationValue\(\)/,
+    )
+  })
 
   test('the reminder setting names credit setup and says when it comes', () => {
     const { reminders: setting } = walletSettings({})

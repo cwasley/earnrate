@@ -281,12 +281,6 @@ struct NudgeText: Decodable {
         let visit: Double
     }
 
-    struct Offer: Decodable {
-        let title: String
-        let text: String
-        let button: String
-        let close: String
-    }
 
     let title: String
     let toggle: String
@@ -299,7 +293,6 @@ struct NudgeText: Decodable {
     let notYet: String
     let nothing: String
     let auto: Auto
-    let offer: Offer
     let needsCards: String
     let none: String
     let add: String
@@ -953,6 +946,7 @@ struct WalletWorth: Decodable, Equatable {
 struct WalletHome: Decodable {
     struct Todo: Decodable, Identifiable {
         let id: String
+        let reminderEligible: Bool
         let cardId: String
         let art: CardArt
         let title: String
@@ -1060,7 +1054,6 @@ struct WalletHome: Decodable {
     let past: Past
     let settings: String
     let problems: [String]
-    let reminderOffer: ReminderOffer?
     let changes: ChangesRow?
     // A tile for each plan's page, right under the cards.
     let plans: Plans
@@ -1090,24 +1083,9 @@ struct WalletHome: Decodable {
         }
     }
 
-    struct ReminderOffer: Decodable, Hashable {
-        struct News: Decodable, Hashable {
-            let ask: String
-            let line: String
-            let yes: String
-            let no: String
-        }
-
-        let text: String
-        let yes: String
-        let no: String
-        let on: String
-        let news: News
-    }
-
     static let empty = WalletHome(
         todoTitle: "", todoShown: 3, todoMore: nil, todoFewer: "", todo: [], notes: [], sheet: nil, cardsTitle: "",
-        cards: [], cardPage: "", addCards: "", deckShown: 6, deckMore: nil, deckFewer: "", past: Past(title: "", count: "", shown: false), settings: "", problems: [], reminderOffer: nil, changes: nil, plans: Plans(title: "", tiles: []), score: nil
+        cards: [], cardPage: "", addCards: "", deckShown: 6, deckMore: nil, deckFewer: "", past: Past(title: "", count: "", shown: false), settings: "", problems: [], changes: nil, plans: Plans(title: "", tiles: []), score: nil
     )
 }
 

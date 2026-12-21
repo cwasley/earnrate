@@ -1,0 +1,152 @@
+import { execFileSync, spawnSync } from 'node:child_process'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+import { test } from 'vitest'
+import { ROOT } from './helpers.ts'
+
+const swiftc =
+  process.platform === 'darwin' &&
+  spawnSync('xcrun', ['--find', 'swiftc']).status === 0
+
+const checks = `
+import Foundation
+
+@main
+struct NotificationOfferChecks {
+    static func main() async {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        var now = start
+        func day(_ offset: Int) { now = calendar.date(byAdding: .day, value: offset, to: start)! }
+        let store = NotificationOffers.Placement.store
+        let changes = NotificationOffers.Placement.changes
+        let news = NotificationOffers.Placement.news
+        let todo = NotificationOffers.Placement.todo("credit-a")
+        let setup = NotificationOffers.Placement.dayOne("card", "credit-a")
+
+        var policy = NotificationOffers()
+        func active(_ held: Bool = true) {
+            policy.foreground(hasCards: held, now: now, calendar: calendar)
+        }
+        func eligible(_ placement: NotificationOffers.Placement, blocked: Set<NotificationOffers.Kind> = []) -> Bool {
+            policy.canShow(placement, blocked: blocked, now: now, calendar: calendar)
+        }
+        func show(_ placement: NotificationOffers.Placement) {
+            policy.show(placement, now: now, calendar: calendar)
+        }
+
+        active()
+        for _ in 0..<4 {
+            active()
+            policy.openAnswer("Whole Foods")
+            policy.openAnswer(" WHOLE FOODS ")
+        }
+        assert(policy.history.answers.count == 1)
+        day(1)
+        active()
+        policy.openAnswer("Target")
+        policy.openAnswer("Costco")
+        assert(!eligible(changes))
+        day(2)
+        active()
+        assert(eligible(changes, blocked: [.store]))
+        day(3)
+        active(false)
+        assert(!eligible(news))
+        day(4)
+        active(false)
+        assert(eligible(news))
+
+        policy = NotificationOffers()
+        day(0)
+        active()
+        assert(eligible(store))
+        show(store)
+        assert(eligible(store))
+        assert(!eligible(todo))
+        assert(!eligible(news))
+        policy.retire(.store)
+        assert(!eligible(store))
+        assert(!eligible(setup))
+        policy.background()
+        active()
+        assert(!eligible(todo))
+        day(1)
+        policy.background()
+        active()
+        show(todo)
+        assert(!eligible(setup))
+        assert(!eligible(.todo("different")))
+        policy.completeValue()
+        day(7)
+        policy.background()
+        active()
+        assert(!eligible(changes))
+        day(8)
+        policy.background()
+        active()
+        assert(eligible(changes))
+        assert(!eligible(store))
+        show(changes)
+        assert(!eligible(news))
+        let data = try! JSONEncoder().encode(policy.history)
+        policy = NotificationOffers(history: try! JSONDecoder().decode(NotificationOffers.History.self, from: data))
+        day(16)
+        active()
+        assert(!eligible(changes))
+        assert(!eligible(store))
+        assert(eligible(news))
+
+        let defaults = UserDefaults(suiteName: "notification-offers-checks")!
+        defaults.removePersistentDomain(forName: "notification-offers-checks")
+        assert(NotificationOffers.priorChoices(defaults).isEmpty)
+        defaults.set(true, forKey: "storeNudgesOfferDismissed")
+        defaults.set(true, forKey: "reminderOfferAnswered")
+        defaults.set(true, forKey: "newsOfferAnswered")
+        defaults.set(false, forKey: "cardChangesOn")
+        assert(NotificationOffers.priorChoices(defaults) == Set(NotificationOffers.Kind.allCases))
+        defaults.removePersistentDomain(forName: "notification-offers-checks")
+        defaults.set(false, forKey: "storeNudgesOn")
+        defaults.set(false, forKey: "remindersOn")
+        defaults.set(false, forKey: "announcementsOn")
+        assert(NotificationOffers.priorChoices(defaults) == [.store, .deadlines, .news])
+        defaults.removePersistentDomain(forName: "notification-offers-checks")
+
+        var requests = 0
+        func request() async -> Bool {
+            requests += 1
+            return true
+        }
+        let authorized = await NotificationOffers.Permission.allowed.resolve(request: request)
+        let denied = await NotificationOffers.Permission.denied.resolve(request: request)
+        assert(authorized && !denied && requests == 0)
+        let undecided = await NotificationOffers.Permission.undecided.resolve(request: request)
+        assert(undecided && requests == 1)
+    }
+}
+`
+
+test.skipIf(!swiftc)(
+  'notification offer policy across foreground days and sessions',
+  () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'notification-offers-'))
+    try {
+      const executable = path.join(dir, 'checks')
+      const source = path.join(dir, 'NotificationOfferChecks.swift')
+      writeFileSync(source, checks)
+      execFileSync('xcrun', [
+        'swiftc',
+        path.join(ROOT, 'ios/earnrate/earnrate/NotificationOffers.swift'),
+        source,
+        '-o',
+        executable,
+      ])
+      execFileSync(executable)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  },
+  30_000,
+)
