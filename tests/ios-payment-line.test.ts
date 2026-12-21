@@ -123,10 +123,14 @@ test('a visible note that says it already is not said twice', () => {
   expect(unsaid?.notWith).toBe('Not with PayPal')
 })
 
-test('the hero shows the line first, whether or not the pick has details', () => {
-  const deck = readFileSync(
-    new URL('../ios/earnrate/earnrate/Deck.swift', import.meta.url),
-    'utf8',
+test("the hero and Who pays?'s every-card pick show the line first", () => {
+  const swift = (name: string) =>
+    readFileSync(
+      new URL(`../ios/earnrate/earnrate/${name}.swift`, import.meta.url),
+      'utf8',
+    )
+  expect(swift('Deck')).toMatch(
+    /let conditions = \[pick\.notWith, pick\.site\]/,
   )
-  expect(deck).toMatch(/let conditions = \[pick\.notWith, pick\.site\]/)
+  expect(swift('WhoPaysResult')).toMatch(/let conditions = \[pick\.notWith\]/)
 })
