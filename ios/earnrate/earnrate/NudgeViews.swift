@@ -17,8 +17,13 @@ struct NudgeExplainer: View {
         VStack(spacing: 0) {
             ScrollView {
                 VStack(spacing: 22) {
-                    FeatureBadge(feature: .storeAlerts)
+                    Image(systemName: "bell.badge.fill")
+                        .font(.system(size: 44, weight: .semibold))
+                        .foregroundStyle(Color.onAccent)
+                        .frame(width: 92, height: 92)
+                        .background(Color("AccentColor"), in: Circle())
                         .padding(.top, 44)
+                        .accessibilityHidden(true)
                     Text(explainer.title)
                         .font(.largeTitle.bold())
                         .accessibilityAddTraits(.isHeader)

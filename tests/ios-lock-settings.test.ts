@@ -76,6 +76,9 @@ test('the Store alerts sheet explains shopping and turns on banners', async () =
     await swift('NudgeViews.swift'),
     'struct NudgeExplainer',
   )
+  expect(explainer).toContain('Image(systemName: "bell.badge.fill")')
+  expect(explainer).toContain('.frame(width: 92, height: 92)')
+  expect(explainer).toContain('.background(Color("AccentColor"), in: Circle())')
   expect(explainer).toContain('await StoreNudges.shared.turnOn(mode: mode)')
   expect(explainer).toContain('ShoppingCopy.how')
   expect(explainer).toContain('explainer.always')
