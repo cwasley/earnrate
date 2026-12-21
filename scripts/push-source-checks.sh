@@ -13,6 +13,15 @@ set -eu
 results=$(cd "$(dirname "$1")" && pwd)/$(basename "$1")
 message=$2
 mode=${3:-dates}
+if [ "$mode" = weekly ]; then
+  for part in other.json amex.json; do
+    if [ ! -f "$results/$part" ]; then
+      echo "::warning::Missing $part from the weekly check. Skipping weekly history."
+      : > weekly-summary.md
+      exit 0
+    fi
+  done
+fi
 branch=source-checks
 dir=.source-checks
 
