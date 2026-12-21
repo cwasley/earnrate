@@ -95,7 +95,7 @@ describe('the trip table is made at the start and dropped on every change', () =
   test('targets use the same wallet and local day across compute and publish', async () => {
     const app = await swift('earnrate/AppModel.swift')
     const basis = body(app, 'private func nudgeBasis(')
-    expect(basis).toContain('wallet: sent.walletHash, catalog: dataVersion')
+    expect(basis).toContain('wallet: sent.walletHash, catalog: catalog')
     expect(basis).toContain('ShoppingTable.localDay(zone: zone)')
     expect(basis).toContain(
       'zone: zone.identifier, picked: PlaceKinds.shared.kinds',
@@ -104,12 +104,27 @@ describe('the trip table is made at the start and dropped on every change', () =
       'abroad: abroad, country: abroad ? AbroadMode.shared.country : nil',
     )
     const work = body(app, 'private func workOutNudges(')
-    expect(work).toContain('self.nudgeBasis(now) == basis')
+    expect(work).toContain('self.nudgeBasis(now, catalog: catalog) == basis')
     expect(work).toContain('cached.basis == basis')
     expect(work).toMatch(
-      /await raw\("nudgeTargets", fields, wallet: true, worker: true, sent: sent\), isCurrent\(\)/,
+      /await raw\("nudgeTargets", fields, wallet: true, worker: isReady, sent: sent\), isCurrent\(\)/,
     )
     expect(work).toMatch(/isCurrent\(\), watched == nudges\.places/)
+  })
+
+  test('store targets require a known engine version and expire on either catalog swap', async () => {
+    const app = await swift('earnrate/AppModel.swift')
+    const work = body(app, 'private func workOutNudges(')
+    expect(work).toMatch(
+      /let catalog = try\? await purchaseEngine\(\)\.info\(\)\.version, !catalog\.isEmpty else \{ return \}\s*let basis = nudgeBasis\(sent, catalog: catalog\)/,
+    )
+    expect(work).toContain('!self.isReady || self.dataVersion == catalog')
+    expect(body(app, 'func checkForData()')).toMatch(
+      /lastTargets = nil\s*phase = \.ready\(fresh\)/,
+    )
+    expect(body(app, 'func refreshInBackground()')).toMatch(
+      /nudging\?\.cancel\(\)\s*lastTargets = nil\s*EngineLoader\.reset\(\)/,
+    )
   })
 
   test('a wallet, usage or card data change drops it before anything is worked out', async () => {

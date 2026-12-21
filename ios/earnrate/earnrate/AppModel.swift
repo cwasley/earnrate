@@ -1026,6 +1026,7 @@ struct BillRequest: Equatable {
         WatchHereTable.shared.invalidate()
         source = CardData.Source(catalog: stored, downloaded: true)
         worker = nil
+        lastTargets = nil
         phase = .ready(fresh)
         dataVersion = version.version
         dataDownloaded = true
@@ -1066,7 +1067,11 @@ struct BillRequest: Equatable {
             if !Task.isCancelled { await Announcements.plan(engine: engine) }
             return
         }
-        if !isReady { EngineLoader.reset() }
+        if !isReady {
+            nudging?.cancel()
+            lastTargets = nil
+            EngineLoader.reset()
+        }
         await finishDataRefresh(fresh, after: before, version: version.version)
     }
 
@@ -3659,11 +3664,11 @@ struct BillRequest: Equatable {
 
     @ObservationIgnored private var lastTargets: (basis: NudgeBasis, json: String)?
 
-    private func nudgeBasis(_ sent: Sent) -> NudgeBasis {
+    private func nudgeBasis(_ sent: Sent, catalog: String) -> NudgeBasis {
         let zone = TimeZone.current
         let abroad = AbroadMode.shared.on
         return NudgeBasis(
-            wallet: sent.walletHash, catalog: dataVersion, day: ShoppingTable.localDay(zone: zone),
+            wallet: sent.walletHash, catalog: catalog, day: ShoppingTable.localDay(zone: zone),
             zone: zone.identifier, picked: PlaceKinds.shared.kinds,
             abroad: abroad, country: abroad ? AbroadMode.shared.country : nil
         )
@@ -3672,13 +3677,16 @@ struct BillRequest: Equatable {
     private func workOutNudges() async {
         let nudges = StoreNudges.shared
         guard !Task.isCancelled, nudges.monitoring, UIApplication.shared.isProtectedDataAvailable,
-              let sent = try? readableWallet() else { return }
-        let basis = nudgeBasis(sent)
+              let sent = try? readableWallet(),
+              let catalog = try? await purchaseEngine().info().version, !catalog.isEmpty else { return }
+        let basis = nudgeBasis(sent, catalog: catalog)
         let isCurrent = {
             guard !Task.isCancelled, nudges.monitoring, UIApplication.shared.isProtectedDataAvailable,
+                  !self.isReady || self.dataVersion == catalog,
                   let now = try? self.readableWallet() else { return false }
-            return self.nudgeBasis(now) == basis
+            return self.nudgeBasis(now, catalog: catalog) == basis
         }
+        guard isCurrent() else { return }
         let dateAndCountry: [String: Any] = ["today": basis.day, "abroad": basis.abroad, "country": orNull(basis.country)]
         if let cached = lastTargets, cached.basis == basis {
             PerformanceSignposts.event("Store targets reused")
@@ -3688,7 +3696,7 @@ struct BillRequest: Equatable {
             defer { finish() }
             var fields = dateAndCountry
             fields["picked"] = basis.picked
-            if let data = try? await raw("nudgeTargets", fields, wallet: true, worker: true, sent: sent), isCurrent() {
+            if let data = try? await raw("nudgeTargets", fields, wallet: true, worker: isReady, sent: sent), isCurrent() {
                 let json = String(decoding: data, as: UTF8.self)
                 lastTargets = (basis, json)
                 nudges.useTargets(json)
@@ -3698,7 +3706,7 @@ struct BillRequest: Equatable {
         let watched = nudges.places
         var fields = dateAndCountry
         fields["places"] = watched.map { ["id": $0.id, "query": $0.query, "kind": orNull($0.kind)] }
-        guard let data = try? await raw("arrivals", fields, wallet: true, worker: true, sent: sent),
+        guard let data = try? await raw("arrivals", fields, wallet: true, worker: isReady, sent: sent),
               let found = try? JSONDecoder().decode(ArrivalPeriods.self, from: data),
               isCurrent(), watched == nudges.places
         else { return }
