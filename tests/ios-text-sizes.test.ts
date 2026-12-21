@@ -167,3 +167,31 @@ test('Welcome scales its 24-point bold wordmark independently of About', async (
   expect(wordmark).toContain('var font: Font = .title')
   expect(wordmark).toContain('.font(font.bold())')
 })
+
+test('the answer eyebrow wraps beside a multiline tax cost', async () => {
+  const deck = await swift('earnrate', 'Deck.swift')
+  expect(deck).toMatch(
+    /Text\(pick\.compact\?\.bonusLead[^}]*?\.fixedSize\(horizontal: false, vertical: true\)\s*WholeWords\(pick\.name/,
+  )
+})
+
+test('the unknown store lead and question both wrap in the answer header', async () => {
+  const answer = await swift('earnrate', 'AnswerScreen.swift')
+  const ask = answer.slice(
+    answer.indexOf('private struct KindsAsk'),
+    answer.indexOf('KindChips(kinds:'),
+  )
+  expect(ask).toMatch(
+    /Text\(lead\)[^}]*\.fixedSize\(horizontal: false, vertical: true\)/,
+  )
+  expect(ask).toMatch(
+    /Text\(kinds\.prompt\)[^}]*\.fixedSize\(horizontal: false, vertical: true\)/,
+  )
+})
+
+test('Who pays uses the native title between Share and Done from XXXL up', async () => {
+  const who = await swift('earnrate', 'WhoPaysView.swift')
+  expect(who).toContain(
+    '.featureTitle(text?.title ?? "", reservedWidth: size >= .xxxLarge ? .infinity : 208)',
+  )
+})

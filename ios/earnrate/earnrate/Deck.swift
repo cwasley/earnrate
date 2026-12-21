@@ -435,6 +435,7 @@ struct AnswerHero: View {
                             .textCase(.uppercase)
                             .tracking(0.8)
                             .foregroundStyle(.tint)
+                            .fixedSize(horizontal: false, vertical: true)
                         WholeWords(pick.name, narrow: pick.narrowName)
                             .font(.headline)
                             .foregroundStyle(Color.primary)

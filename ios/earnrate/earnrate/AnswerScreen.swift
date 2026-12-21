@@ -665,10 +665,12 @@ private struct KindsAsk: View {
                 Text(lead)
                     .font(.subheadline)
                     .foregroundStyle(Color.inkSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             Text(kinds.prompt)
                 .font(.headline)
                 .foregroundStyle(Color.primary)
+                .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
             KindChips(kinds: kinds, kind: $kind)
             if let right = kinds.confirm {
