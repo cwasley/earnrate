@@ -377,7 +377,7 @@ describe('the notification’s actions', () => {
   test('a nudge gets I used it only for one store and card, kept before it is posted, within the one notice', () => {
     const decide = body(nudges, 'private func decide(')
     expect(decide).toMatch(
-      /let identity = NudgeDeliveries\.identity\(stop\)\s*_ = await Notices\.ask\(\.nudge, still: still, submit: \{\s*let use = identity\.flatMap \{ self\.issue\(for: id,[^\n]+\}\s*guard await self\.post\(title: title, body: body, for: id, after: delay, use: use\) else \{ return false \}/,
+      /let identity = NudgeDeliveries\.identity\(stop\)\s*_ = await Notices\.ask\(\.nudge, still: still, submit: \{\s*guard still\(\) else \{ return false \}\s*let use = identity\.flatMap \{ self\.issue\(for: id,[^\n]+\}\s*guard await self\.post\(title: title, body: body, for: id, after: delay, use: use\) else \{ return false \}/,
     )
     expect(decide.match(/Notices\.ask/g)).toHaveLength(1)
     const issue = body(nudges, 'private func issue(for place: String')

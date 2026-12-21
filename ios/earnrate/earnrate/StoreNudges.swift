@@ -733,30 +733,34 @@ nonisolated struct NudgeWatchRows: Decodable {
             && now.timeIntervalSince(location.timestamp) < late
     }
 
-    // A stop (iOS's visits): the phone has stayed somewhere a few minutes.
-    // Moves come on the way, so the last look may not have reached this
-    // store: a look here now, then one arrival at the watched places within
-    // reach of the stop, through the same quiet rules as a circle's.
     func stopped(at location: CLLocation, arrived: Date) async {
         pruneDepartures()
         guard accepting(), mode == .auto, Date.now.timeIntervalSince(arrived) < Self.late else { return }
-        // A visit's wake is short: held through the look and the arrival
-        // (whose table rebuild takes its own), so neither is cut off between.
-        let time = BackgroundTime("store visit")
-        defer { time.end() }
         let begun = epoch
-        for _ in 0..<50 where looking {
-            try? await Task.sleep(for: .milliseconds(200))
-        }
-        guard epoch == begun else { return }
-        await look(near: location, now: true, stop: true)
         let reach = visitReach
-        let near = places.filter {
-            $0.location.distance(from: location) <= reach
-                && !gather.left($0.id, since: arrived, epoch: begun, departed: departures.last(near: $0.location, within: reach))
+        let nearby: () -> [WatchedPlace] = {
+            self.places.filter {
+                !$0.muted && $0.location.distance(from: location) <= reach
+                    && !self.gather.left($0.id, since: arrived, epoch: begun, departed: self.departures.last(near: $0.location, within: reach))
+            }
         }
-        guard !near.isEmpty else { return }
-        await self.arrived(at: near.map { ($0, arrived) }, near: location, epoch: begun)
+        await BackgroundTime.run("store visit") { time in
+            let known = nearby()
+            if !known.isEmpty {
+                await self.arrived(at: known.map { ($0, arrived) }, near: location, epoch: begun, time: time)
+                return
+            }
+            for _ in 0..<50 where self.looking {
+                do { try await Task.sleep(for: .milliseconds(200)) } catch { return }
+            }
+            guard time.active, self.epoch == begun else { return }
+            let foundDuringWait = nearby()
+            if foundDuringWait.isEmpty {
+                await self.look(near: location, now: true, stop: true, time: time)
+            }
+            let near = foundDuringWait.isEmpty ? nearby() : foundDuringWait
+            await self.arrived(at: near.map { ($0, arrived) }, near: location, epoch: begun, time: time)
+        }
     }
 
     private var visitReach: CLLocationDistance {
@@ -814,8 +818,15 @@ nonisolated struct NudgeWatchRows: Decodable {
     // where a credit runs out this month; then the engine picks the nearest
     // that would nudge, and as many as fit beside the picked stores replace
     // the last look's.
-    func look(near location: CLLocation, now: Bool = false, stop: Bool = false, fresh: Bool = true) async {
-        guard accepting(), lookingAllowed || now, mode == .auto, stateRead, !looking,
+    func look(near location: CLLocation, now: Bool = false, fresh: Bool = true) async {
+        guard accepting(), lookingAllowed || now else { return }
+        await BackgroundTime.run("store nudges look") { time in
+            await self.look(near: location, now: now, fresh: fresh, time: time)
+        }
+    }
+
+    private func look(near location: CLLocation, now: Bool, stop: Bool = false, fresh: Bool = true, time: BackgroundTime) async {
+        guard accepting(), time.active, lookingAllowed || now, mode == .auto, stateRead, !looking,
               let first = targets, let firstJSON = state.targets
         else { return }
         let shopping = ShoppingSession.shared.running
@@ -824,7 +835,7 @@ nonisolated struct NudgeWatchRows: Decodable {
         }
         guard !first.empty || !kinds(first).isEmpty else { return }
         let begun = epoch
-        let current = { self.accepting() && self.epoch == begun && self.mode == .auto }
+        let current = { time.active && self.accepting() && self.epoch == begun && self.mode == .auto }
         var targets = first
         var json = firstJSON
         let text = AppModel.shared.home?.nudges
@@ -837,12 +848,8 @@ nonisolated struct NudgeWatchRows: Decodable {
         }
         looking = true
         defer { looking = false }
-        let task = UIApplication.shared.beginBackgroundTask(withName: "store nudges look")
-        defer { UIApplication.shared.endBackgroundTask(task) }
-        state.looked = .now
-        state.lookedAt = [location.coordinate.latitude, location.coordinate.longitude]
-        looked = .now
-        save()
+        let finish = PerformanceSignposts.begin("Store look")
+        defer { finish() }
         let radius = text.map { CLLocationDistance($0.auto.radius) } ?? Self.lookRadius
         // Offline, the last look's places stay.
         let names = ([targets.search].compactMap { $0 } + (targets.credits ?? []))
@@ -865,6 +872,9 @@ nonisolated struct NudgeWatchRows: Decodable {
               let rows = try? JSONDecoder().decode(NudgeWatchRows.self, from: data).rows,
               current()
         else { return }
+        state.looked = .now
+        state.lookedAt = [location.coordinate.latitude, location.coordinate.longitude]
+        looked = state.looked
         await replaceNearby(rows, found: found, max: text?.max ?? 19, stoppedAt: stop ? location : nil)
     }
 
@@ -887,18 +897,18 @@ nonisolated struct NudgeWatchRows: Decodable {
     }
 
     private static func find(near location: CLLocation, radius: CLLocationDistance, kinds: [String], names: [String], while going: () -> Bool) async -> [FoundPlace]? {
-        var requests: [MKLocalSearch] = []
+        var requests: [StoreMapSearch] = []
         if !kinds.isEmpty {
             let request = MKLocalPointsOfInterestRequest(center: location.coordinate, radius: radius)
             request.pointOfInterestFilter = MKPointOfInterestFilter(including: kinds.map { MKPointOfInterestCategory(rawValue: $0) })
-            requests.append(MKLocalSearch(request: request))
+            requests.append(StoreMapSearch(MKLocalSearch(request: request)))
         }
         for search in names {
             let request = MKLocalSearch.Request()
             request.naturalLanguageQuery = search
             request.resultTypes = .pointOfInterest
             request.region = MKCoordinateRegion(center: location.coordinate, latitudinalMeters: radius * 2, longitudinalMeters: radius * 2)
-            requests.append(MKLocalSearch(request: request))
+            requests.append(StoreMapSearch(MKLocalSearch(request: request)))
         }
         return await search(requests, while: going) { places(try await $0.start(), from: location, within: radius) }
     }
@@ -909,7 +919,7 @@ nonisolated struct NudgeWatchRows: Decodable {
         var found: [FoundPlace] = []
         var failures = 0
         for request in requests {
-            guard going() else { return nil }
+            guard going(), !Task.isCancelled else { return nil }
             do {
                 found += try await run(request)
             } catch let error as MKError where error.code == .placemarkNotFound {
@@ -918,6 +928,7 @@ nonisolated struct NudgeWatchRows: Decodable {
                 failures += 1
             }
         }
+        guard going(), !Task.isCancelled else { return nil }
         return failures == requests.count && !requests.isEmpty ? nil : found
     }
 
@@ -1086,6 +1097,7 @@ nonisolated struct NudgeWatchRows: Decodable {
     // notification, and the log's stop rule keeps a later one there quiet.
     private func arrived(_ event: CLMonitor.Event) async {
         pruneDepartures()
+        PerformanceSignposts.event("Store circle callback")
         let exited = readings.read(event.identifier, event.state)
         guard let place = places.first(where: { $0.id == event.identifier }) else { return }
         if event.state == .unsatisfied {
@@ -1107,11 +1119,11 @@ nonisolated struct NudgeWatchRows: Decodable {
         let begun = epoch
         guard gather.enter(place, on: date, epoch: begun) else { return }
         Task {
-            let task = UIApplication.shared.beginBackgroundTask(withName: "store nudges entered")
-            defer { UIApplication.shared.endBackgroundTask(task) }
-            try? await Task.sleep(for: .seconds(Self.gather))
-            guard epoch == begun, let batch = gather.take(epoch: begun) else { return }
-            await arrived(at: batch, near: Self.lastKnown(), epoch: begun)
+            await BackgroundTime.run("store nudges entered") { time in
+                try? await Task.sleep(for: .seconds(Self.gather))
+                guard self.epoch == begun, let batch = self.gather.take(epoch: begun), time.active else { return }
+                await self.arrived(at: batch, near: Self.lastKnown(), epoch: begun, time: time)
+            }
         }
     }
 
@@ -1130,20 +1142,20 @@ nonisolated struct NudgeWatchRows: Decodable {
     // notification names the others with a different card; a tap opens the
     // main store's answer, and Mute here mutes it.
     // `epoch` is the one the arrival was received in: a change since drops it.
-    private func arrived(at batch: [ArrivalGather.Entry], near here: CLLocation?, after delay: TimeInterval? = nil, again: Bool = false, epoch received: Int? = nil) async {
+    private func arrived(at batch: [ArrivalGather.Entry], near here: CLLocation?, after delay: TimeInterval? = nil, again: Bool = false, epoch received: Int? = nil, time: BackgroundTime) async {
         let begun = received ?? epoch
         await serially {
-            guard self.accepting(), self.epoch == begun else { return }
+            guard time.active, !batch.isEmpty, self.accepting(), self.epoch == begun else { return }
             self.hereArrived(batch, epoch: begun)
             var stores = batch.map(\.place)
             if ShoppingSession.shared.running {
-                let fallback = await self.live(batch, near: here, epoch: begun)
+                let fallback = await self.live(batch, near: here, epoch: begun, time: time)
                 // `arriving` may have retired the stop shown, with no new one.
                 self.hereChanged(false)
                 guard let fallback, self.on else { return }
                 stores = fallback
             }
-            await self.decide(stores, near: here, after: delay, again: again, epoch: begun)
+            await self.decide(stores, near: here, after: delay, again: again, epoch: begun, time: time)
         }
     }
 
@@ -1254,14 +1266,12 @@ nonisolated struct NudgeWatchRows: Decodable {
         }
     }
 
-    private func live(_ batch: [ArrivalGather.Entry], near here: CLLocation?, epoch begun: Int) async -> [WatchedPlace]? {
+    private func live(_ batch: [ArrivalGather.Entry], near here: CLLocation?, epoch begun: Int, time: BackgroundTime) async -> [WatchedPlace]? {
         let session = ShoppingSession.shared
-        // Before the table's rebuild, which a visit's wake can be cut short in.
-        let time = BackgroundTime("store stop")
-        defer { time.end() }
-        await prepareTableIfWanted()
+        guard time.active else { return nil }
+        await prepareTableIfWanted(still: { time.active })
         let basis = Self.tableBasis()
-        guard epoch == begun, !time.expired else { return nil }
+        guard epoch == begun, time.active else { return nil }
         let current = batch.filter { entry in places.contains { $0.id == entry.place.id && !$0.muted } }
         guard stateRead, let pending = session.arriving(current.map { ($0.place.id, $0.date) })
         else { return nil }
@@ -1269,7 +1279,7 @@ nonisolated struct NudgeWatchRows: Decodable {
         let reach = visitReach
         let candidates = places.filter { pending.arrivals[$0.id] != nil }
         let currentBasis = {
-            self.epoch == begun && !time.expired && basis == Self.tableBasis()
+            self.epoch == begun && time.active && basis == Self.tableBasis()
         }
         let hasLeft = { (place: WatchedPlace) -> Bool in
             guard let arrived = pending.arrivals[place.id] else { return true }
@@ -1279,6 +1289,7 @@ nonisolated struct NudgeWatchRows: Decodable {
         var stores: [ShoppingSession.Stop.Store] = []
         var picked: [WatchedPlace] = []
         for place in candidates {
+            guard time.active else { return nil }
             guard WatchedPlace.pickable(place.id, in: places),
                   let pick = await tripRow(for: place, on: day)
             else { continue }
@@ -1301,17 +1312,17 @@ nonisolated struct NudgeWatchRows: Decodable {
     // start, after anything they're made from changes, and on unlock. Not
     // while the wallet can't be read or a purchase waits to be recorded:
     // until then the trip shows no store rather than an old pick.
-    func prepareTable() async {
+    func prepareTable(still: () -> Bool = { !Task.isCancelled }) async {
         let session = ShoppingSession.shared
         session.refresh(basis: Self.tableBasis())
-        guard stateRead, session.running,
+        guard still(), stateRead, session.running,
               UIApplication.shared.isProtectedDataAvailable, AppModel.shared.isReady,
               AppModel.shared.walletLoaded, !AppModel.shared.writesWaiting
         else { return }
         let generation = session.tableGeneration
         let basis = Self.tableBasis()
         guard let data = try? await AppModel.shared.rawReadableWallet("shoppingTable", tableFields(on: Day.text(.now)), worker: true),
-              basis == Self.tableBasis(),
+              still(), basis == Self.tableBasis(),
               let table = ShoppingTable(data, generation: generation, basis: basis)
         else { return }
         if session.use(table), restoredTrip != nil {
@@ -1332,12 +1343,14 @@ nonisolated struct NudgeWatchRows: Decodable {
                 entries.append((place, event.date))
             }
             guard self.epoch == begun, session.trip?.id == id, session.stop == nil else { return }
-            _ = await self.live(entries, near: Self.lastKnown(), epoch: begun)
+            await BackgroundTime.run("restore store stop") { time in
+                _ = await self.live(entries, near: Self.lastKnown(), epoch: begun, time: time)
+            }
         }
     }
 
-    func prepareTableIfWanted() async {
-        if ShoppingSession.shared.refresh(basis: Self.tableBasis()) { await prepareTable() }
+    func prepareTableIfWanted(still: () -> Bool = { !Task.isCancelled }) async {
+        if still(), ShoppingSession.shared.refresh(basis: Self.tableBasis()) { await prepareTable(still: still) }
     }
 
     func tableFields(on day: String) -> [String: Any] {
@@ -1374,10 +1387,10 @@ nonisolated struct NudgeWatchRows: Decodable {
         return session.row(store: store, on: day)
     }
 
-    private func decide(_ batch: [WatchedPlace], near here: CLLocation?, after delay: TimeInterval?, again: Bool, epoch begun: Int) async {
-        guard on, stateRead, !batch.isEmpty else { return }
-        let task = UIApplication.shared.beginBackgroundTask(withName: "store nudge")
-        defer { UIApplication.shared.endBackgroundTask(task) }
+    private func decide(_ batch: [WatchedPlace], near here: CLLocation?, after delay: TimeInterval?, again: Bool, epoch begun: Int, time: BackgroundTime) async {
+        guard time.active, on, stateRead, !batch.isEmpty else { return }
+        let finish = PerformanceSignposts.begin("Store decision")
+        defer { finish() }
         let day = Day.text(.now)
         let rows: [[String: Any]] = batch.map { place in
             var row: [String: Any] = [
@@ -1404,7 +1417,7 @@ nonisolated struct NudgeWatchRows: Decodable {
             fields["log"] = parsed
         }
         guard let data = try? await AppModel.shared.raw("nudgeStop", fields, wallet: false),
-              epoch == begun, on,
+              time.active, epoch == begun, on,
               let stop = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let show = stop["show"] as? Bool
         else { return }
@@ -1426,10 +1439,13 @@ nonisolated struct NudgeWatchRows: Decodable {
         // the places aren't counted as nudged. Checked again as the limit
         // counts it, which can wait behind other notices, and posted in
         // the same turn: both logs are saved only once it's posted.
-        let still: @MainActor () -> Bool = { self.places.contains { $0.id == id && !$0.muted } && self.epoch == begun && self.on }
+        let still: @MainActor () -> Bool = {
+            time.active && self.places.contains { $0.id == id && !$0.muted } && self.epoch == begun && self.on
+        }
         guard still() else { return }
         let identity = NudgeDeliveries.identity(stop)
         _ = await Notices.ask(.nudge, still: still, submit: {
+            guard still() else { return false }
             let use = identity.flatMap { self.issue(for: id, merchantId: $0.merchantId, cardId: $0.cardId, on: day) }
             guard await self.post(title: title, body: body, for: id, after: delay, use: use) else { return false }
             keepLog()
@@ -1617,7 +1633,9 @@ nonisolated struct NudgeWatchRows: Decodable {
     // nudge (or the quiet) without walking in.
     func nudgeNow(_ name: String) async {
         guard let place = places.first(where: { $0.name == name }) else { return }
-        await arrived(at: [(place, .now)], near: nil, after: 10, again: true)
+        await BackgroundTime.run("test store nudge") { time in
+            await self.arrived(at: [(place, .now)], near: nil, after: 10, again: true, time: time)
+        }
     }
 
     // `-EarnrateNudgeEnter "Steep Brew|Whole Foods Market"`: those watched
@@ -1625,7 +1643,9 @@ nonisolated struct NudgeWatchRows: Decodable {
     // seconds later so the phone can be locked first.
     func enterNow(_ names: [String]) async {
         let batch = names.compactMap { name in places.first { $0.name == name } }
-        await arrived(at: batch.map { ($0, .now) }, near: Self.lastKnown(), after: 10)
+        await BackgroundTime.run("test store entry") { time in
+            await self.arrived(at: batch.map { ($0, .now) }, near: Self.lastKnown(), after: 10, time: time)
+        }
     }
     #endif
 
@@ -1678,24 +1698,62 @@ nonisolated struct NudgeWatchRows: Decodable {
     }
 }
 
-// Background time given back once, by its owner or when iOS takes it
-// back: time not given back by then gets the app ended. Work that finds
-// it expired stops.
+private final class StoreMapSearch {
+    private let search: MKLocalSearch
+
+    init(_ search: MKLocalSearch) { self.search = search }
+
+    func start() async throws -> MKLocalSearch.Response {
+        try await withTaskCancellationHandler {
+            try Task.checkCancellation()
+            return try await search.start()
+        } onCancel: {
+            Task { @MainActor in self.search.cancel() }
+        }
+    }
+}
+
 final class BackgroundTime {
     private var task = UIBackgroundTaskIdentifier.invalid
-    private(set) var expired = false
+    private var work: Task<Void, Never>?
+    private var expired = false
+    var active: Bool { !expired && work?.isCancelled != true && !Task.isCancelled }
 
-    init(_ name: String) {
+    private init(_ name: String) {
         task = UIApplication.shared.beginBackgroundTask(withName: name) { [weak self] in
-            self?.expired = true
-            self?.end()
+            self?.expire()
         }
     }
 
-    func end() {
-        guard task != .invalid else { return }
-        UIApplication.shared.endBackgroundTask(task)
+    static func run(_ name: String, _ operation: @escaping (BackgroundTime) async -> Void) async {
+        guard !Task.isCancelled else { return }
+        let time = BackgroundTime(name)
+        let work = Task { await operation(time) }
+        time.work = work
+        defer {
+            time.work = nil
+            time.end()
+        }
+        await withTaskCancellationHandler {
+            await work.value
+        } onCancel: {
+            work.cancel()
+        }
+    }
+
+    func expire() {
+        expired = true
+        work?.cancel()
+        end()
+    }
+
+    @discardableResult
+    func end() -> Bool {
+        guard task != .invalid else { return false }
+        let ending = task
         task = .invalid
+        UIApplication.shared.endBackgroundTask(ending)
+        return true
     }
 }
 

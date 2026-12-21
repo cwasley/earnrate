@@ -109,10 +109,10 @@ test('an arrival keeps the settings and trip it was received in', async () => {
   expect(begun).toBeGreaterThan(-1)
   expect(begun).toBeLessThan(stopped.indexOf('await'))
   expect(stopped).toMatch(
-    /guard epoch == begun else \{ return \}\n\s+await look\(/,
+    /guard time\.active, self\.epoch == begun else \{ return \}/,
   )
   expect(stopped).toMatch(
-    /arrived\(at: near\.map \{ \(\$0, arrived\) \}, .*epoch: begun\)/,
+    /arrived\(at: near\.map \{ \(\$0, arrived\) \}, .*epoch: begun, time: time\)/,
   )
 
   const enter = body(source, 'private func enter(')
@@ -127,7 +127,7 @@ test('an arrival keeps the settings and trip it was received in', async () => {
   expect(
     live.indexOf('session.arriving(current.map { ($0.place.id, $0.date) })'),
   ).toBeGreaterThan(kept)
-  expect(enter).toMatch(/epoch: begun\)/)
+  expect(enter).toMatch(/epoch: begun, time: time\)/)
 })
 
 test('visit looks bypass the shopping throttle', async () => {
@@ -135,7 +135,7 @@ test('visit looks bypass the shopping throttle', async () => {
     path.join(ROOT, 'ios/earnrate/earnrate/StoreNudges.swift'),
     'utf8',
   )
-  expect(body(source, 'func look(near')).toContain(
+  expect(body(source, 'private func look(near')).toContain(
     'if !stop, !now || shopping, let last = state.looked',
   )
 })
@@ -156,11 +156,11 @@ test('an automatic look checks the trip before each Maps search', async () => {
     path.join(ROOT, 'ios/earnrate/earnrate/StoreNudges.swift'),
     'utf8',
   )
-  const look = body(source, 'func look(near')
+  const look = body(source, 'private func look(near')
   expect(look.match(/Self\.find\(/g)).toHaveLength(2)
   expect(look.match(/names: names, while: current\)/g)).toHaveLength(2)
   const search = body(source, 'static func search<')
-  expect(search.indexOf('guard going() else')).toBeLessThan(
+  expect(search.indexOf('guard going(), !Task.isCancelled else')).toBeLessThan(
     search.indexOf('await run('),
   )
 })
@@ -178,7 +178,7 @@ test('a banner is checked again and posted inside the notice limit', async () =>
   expect(decide.lastIndexOf('keepLog()')).toBeGreaterThan(ask)
   expect(decide.indexOf('await self.post(')).toBeGreaterThan(ask)
   expect(decide).toMatch(
-    /let still: @MainActor \(\) -> Bool = \{ self\.places\.contains \{ \$0\.id == id && !\$0\.muted \} && self\.epoch == begun && self\.on \}/,
+    /let still: @MainActor \(\) -> Bool = \{\s*time\.active && self\.places\.contains \{ \$0\.id == id && !\$0\.muted \} && self\.epoch == begun && self\.on\s*\}/,
   )
 })
 
@@ -194,14 +194,12 @@ test('a visit left during its Maps search is never shown', async () => {
   expect(record).toBeLessThan(left.indexOf('await'))
 
   const stopped = body(source, 'func stopped(at')
-  const check = stopped.indexOf(
-    '!gather.left($0.id, since: arrived, epoch: begun, departed: departures.last(near: $0.location, within: reach))',
+  expect(stopped).toContain(
+    '!self.gather.left($0.id, since: arrived, epoch: begun, departed: self.departures.last(near: $0.location, within: reach))',
   )
-  expect(check).toBeGreaterThan(stopped.lastIndexOf('await look('))
-  expect(check).toBeLessThan(stopped.indexOf('await self.arrived('))
-  expect(
-    stopped.slice(check, stopped.indexOf('await self.arrived(')),
-  ).not.toMatch(/await/)
+  expect(stopped).toMatch(
+    /await self\.look\([^\n]+\)\s*\}\s*let near = foundDuringWait\.isEmpty \? nearby\(\) : foundDuringWait\s*await self\.arrived\(at: near/,
+  )
 })
 
 test("only leaving a circle read inside is an exit, never a new circle's first reading", async () => {

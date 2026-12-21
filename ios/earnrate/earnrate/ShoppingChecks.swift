@@ -102,6 +102,7 @@ enum ShoppingChecks {
         departures()
         await serial()
         await searches()
+        await expiration()
         await notices()
     }
 
@@ -673,6 +674,33 @@ enum ShoppingChecks {
             return []
         }
         check(all?.isEmpty == true && started == [1, 2], "searches during a trip didn't all run")
+    }
+
+    private static func expiration() async {
+        await BackgroundTime.run("shopping checks") { time in
+            check(time.active, "background work began expired")
+            let rows = await StoreNudges.search([1, 2], while: { time.active }) { request in
+                check(request == 1, "a search started after expiration")
+                time.expire()
+                try await Task.sleep(for: .seconds(5))
+                preconditionFailure("the expired wait was not canceled")
+            }
+            check(rows == nil && !time.active, "an expired search produced results")
+            check(!time.end(), "background work finished a second time")
+            let delivery = await Notices.settle(.now, still: { time.active }, submit: {
+                preconditionFailure("an expired arrival tried to post")
+            })
+            check(delivery == .drop, "expiration counted a notice")
+        }
+        let failed = await StoreNudges.search([1, 2], while: { true }) { _ in
+            throw URLError(.notConnectedToInternet)
+        }
+        check(failed == nil, "a failed search would clear the last watch list")
+        let partial = await StoreNudges.search([1, 2], while: { true }) { request in
+            if request == 1 { throw URLError(.notConnectedToInternet) }
+            return []
+        }
+        check(partial?.isEmpty == true, "a partial Maps failure dropped the successful search")
     }
 
     // A notice the limit lets through goes only once it's posted, and a

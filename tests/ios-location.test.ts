@@ -20,8 +20,10 @@ test('every move looks for stores, and only a recent, close enough fix changes a
     'await look(near: location, fresh: Self.usable(location))',
   )
 
-  const look = body(source, 'func look(near location: CLLocation')
-  expect(look).toContain('fresh: Bool = true')
+  expect(body(source, 'func look(near location: CLLocation')).toContain(
+    'fresh: Bool = true',
+  )
+  const look = body(source, 'private func look(near location: CLLocation')
   expect(look).toContain('if fresh, AbroadMode.shared.saw(searched) {')
   expect(look.match(/AbroadMode\.shared\.saw\(/g)).toHaveLength(1)
 

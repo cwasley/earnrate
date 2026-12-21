@@ -65,7 +65,7 @@ describe('the trip table is made at the start and dropped on every change', () =
     const nudges = await swift('earnrate/StoreNudges.swift')
     const prepare = body(nudges, 'func prepareTable(')
     expect(prepare).toMatch(
-      /guard stateRead, session\.running,\s*UIApplication\.shared\.isProtectedDataAvailable, AppModel\.shared\.isReady,\s*AppModel\.shared\.walletLoaded, !AppModel\.shared\.writesWaiting/,
+      /guard still\(\), stateRead, session\.running,\s*UIApplication\.shared\.isProtectedDataAvailable, AppModel\.shared\.isReady,\s*AppModel\.shared\.walletLoaded, !AppModel\.shared\.writesWaiting/,
     )
     const generation = prepare.indexOf(
       'let generation = session.tableGeneration',
@@ -129,7 +129,7 @@ describe('the trip table is made at the start and dropped on every change', () =
   test('a stop checks the table is current before deciding', async () => {
     const nudges = await swift('earnrate/StoreNudges.swift')
     const live = body(nudges, 'private func live(')
-    expect(live.indexOf('await prepareTableIfWanted()')).toBeLessThan(
+    expect(live.indexOf('await prepareTableIfWanted(')).toBeLessThan(
       live.indexOf('session.arriving('),
     )
     expect(live).toMatch(
@@ -145,7 +145,7 @@ describe('the trip table is made at the start and dropped on every change', () =
     const nudges = await swift('earnrate/StoreNudges.swift')
     const live = body(nudges, 'private func live(')
     expect(live).toMatch(
-      /await prepareTableIfWanted\(\)\s*let basis = Self\.tableBasis\(\)/,
+      /await prepareTableIfWanted\(still: \{ time\.active \}\)\s*let basis = Self\.tableBasis\(\)/,
     )
     expect(live.indexOf('let basis = Self.tableBasis()')).toBeLessThan(
       live.indexOf('session.arriving('),
@@ -201,27 +201,21 @@ describe('the trip table is made at the start and dropped on every change', () =
     }
   })
 
-  test('a visit takes its background time before the table is made again', async () => {
+  test('a visit holds background time through its decision and searches only on a miss', async () => {
     const nudges = await swift('earnrate/StoreNudges.swift')
-    const live = body(nudges, 'private func live(')
-    const task = live.indexOf('let time = BackgroundTime("store stop")')
-    expect(task).toBeGreaterThan(-1)
-    expect(task).toBeLessThan(live.indexOf('await prepareTableIfWanted()'))
-    expect(live).toContain('defer { time.end() }')
-    expect(live).not.toContain('beginBackgroundTask')
-    expect(live).toMatch(
-      /await prepareTableIfWanted\(\)\s*let basis = Self\.tableBasis\(\)\s*guard epoch == begun, !time\.expired else \{ return nil \}/,
-    )
-    expect(live).toMatch(/let currentBasis = \{[^}]*!time\.expired/)
-    expect(nudges).toMatch(
-      /func stopped\(at location: CLLocation[\s\S]*?await self\.arrived\(at: near/,
-    )
-    // The visit holds time from before its wait and look until its arrival is through.
     const stopped = body(nudges, 'func stopped(at location: CLLocation')
-    const visit = stopped.indexOf('let time = BackgroundTime("store visit")')
-    expect(visit).toBeGreaterThan(-1)
-    expect(visit).toBeLessThan(stopped.indexOf('for _ in 0..<50 where looking'))
-    expect(stopped).toContain('defer { time.end() }')
+    expect(stopped).toContain('await BackgroundTime.run("store visit")')
+    expect(stopped.indexOf('arrived(at: known.map')).toBeGreaterThan(-1)
+    expect(stopped.indexOf('arrived(at: known.map')).toBeLessThan(
+      stopped.indexOf('await self.look('),
+    )
+    expect(stopped).toMatch(/if foundDuringWait\.isEmpty \{\s*await self\.look/)
+    const live = body(nudges, 'private func live(')
+    expect(live).toMatch(/guard time\.active else \{ return nil \}/)
+    expect(live).toMatch(/let currentBasis = \{[^}]*time\.active/)
+    const decide = body(nudges, 'private func decide(')
+    expect(decide).toMatch(/let still:[\s\S]*?time\.active/)
+    expect(decide).toMatch(/submit: \{\s*guard still\(\) else/)
   })
 
   test('a shopping visit waits for the newly found stores before arrival', async () => {
@@ -547,17 +541,22 @@ away.background(trip: false, near: [far], within: 150, now: t.addingTimeInterval
 line("background far from every place dropped", away.count == 0)
 
 // Background time is given back once, whoever gives it back first.
-let cut = BackgroundTime("store stop")
-UIApplication.shared.expire(1)
-line("cut short expired", cut.expired)
-line("cut short given back", UIApplication.shared.ended == [1])
-cut.end()
+await BackgroundTime.run("store stop") { time in
+    UIApplication.shared.expire(1)
+    line("cut short expired", !time.active)
+    line("cut short given back", UIApplication.shared.ended == [1])
+    do {
+        try await Task.sleep(for: .seconds(1))
+        line("cut short wait canceled", false)
+    } catch {
+        line("cut short wait canceled", true)
+    }
+}
 line("cut short given back once", UIApplication.shared.ended == [1])
-let done = BackgroundTime("store stop")
-done.end()
-done.end()
+await BackgroundTime.run("store stop") { time in
+    line("done expired", !time.active)
+}
 line("done given back once", UIApplication.shared.ended == [1, 2])
-line("done expired", done.expired)
 `
 
 describe.skipIf(!swiftc)('the app keeps the trip table current', () => {
@@ -691,6 +690,7 @@ describe.skipIf(!swiftc)('the app keeps the trip table current', () => {
     expect(said('cut short expired')).toBe('true')
     expect(said('cut short given back')).toBe('true')
     expect(said('cut short given back once')).toBe('true')
+    expect(said('cut short wait canceled')).toBe('true')
     expect(said('done given back once')).toBe('true')
     expect(said('done expired')).toBe('false')
   })

@@ -1011,13 +1011,14 @@ struct BillRequest: Equatable {
     // against the offers being watched. Announcements are set again after
     // every look, a 304 included.
     func checkForData() async {
-        guard case .ready(let engine) = phase, !checkingData else { return }
+        guard !Task.isCancelled, case .ready(let engine) = phase, !checkingData else { return }
         checkingData = true
         defer { checkingData = false }
         let before = dataVersion
         guard let (fresh, stored, version) = await Self.downloadNewer(engine) else {
+            guard !Task.isCancelled else { return }
             await useChecks()
-            await Announcements.plan(engine: engine)
+            if !Task.isCancelled { await Announcements.plan(engine: engine) }
             return
         }
         guard case .ready = phase else { return }
@@ -1026,15 +1027,15 @@ struct BillRequest: Equatable {
         source = CardData.Source(catalog: stored, downloaded: true)
         worker = nil
         phase = .ready(fresh)
-        await useChecks(fresh: true)
         dataVersion = version.version
         dataDownloaded = true
+        await useChecks(fresh: true)
+        guard !Task.isCancelled else { return }
         home = try? await request("home", Self.homeFields)
         try? await refreshWallet()
+        guard !Task.isCancelled else { return }
         await loadPartner()
-        await OfferWatch.check(fresh)
-        await CardChanges.check(fresh, after: before, version: version.version)
-        await Announcements.plan(engine: fresh)
+        await finishDataRefresh(fresh, after: before, version: version.version)
     }
 
     // The check days stored with the last version file, on the engines
@@ -1053,6 +1054,7 @@ struct BillRequest: Equatable {
     // screens haven't opened an engine: the check runs on the process's
     // first engine, and the screens open whatever data is stored by then.
     func refreshInBackground() async {
+        guard !Task.isCancelled else { return }
         OfferWatch.scheduleRefresh()
         if isReady {
             await checkForData()
@@ -1062,18 +1064,28 @@ struct BillRequest: Equatable {
               let before = try? await engine.info().version
         else { return }
         guard let (fresh, _, version) = await Self.downloadNewer(engine) else {
-            await Announcements.plan(engine: engine)
+            if !Task.isCancelled { await Announcements.plan(engine: engine) }
             return
         }
         if !isReady { EngineLoader.reset() }
-        await OfferWatch.check(fresh)
-        await CardChanges.check(fresh, after: before, version: version.version)
-        await Announcements.plan(engine: fresh)
+        await finishDataRefresh(fresh, after: before, version: version.version)
+    }
+
+    private func finishDataRefresh(_ engine: Engine, after before: String, version: String) async {
+        guard !Task.isCancelled else { return }
+        await OfferWatch.check(engine)
+        guard !Task.isCancelled else { return }
+        await CardChanges.check(engine, after: before, version: version)
+        guard !Task.isCancelled else { return }
+        await Announcements.plan(engine: engine)
     }
 
     // A newer release from earnrate.dev, checked and stored, with an engine
     // on it; nil when there's none, it's been checked today, or it fails.
     nonisolated private static func downloadNewer(_ engine: Engine) async -> (Engine, String, CatalogVersion)? {
+        guard !Task.isCancelled else { return nil }
+        let finish = PerformanceSignposts.begin("Catalog refresh")
+        defer { finish() }
         let base = dataBase
         let defaults = UserDefaults.standard
         if base == CardDataFetcher.site,
@@ -1088,11 +1100,15 @@ struct BillRequest: Equatable {
             let hasMetadata = defaults.bool(forKey: CardData.newsSavedKey) && defaults.stringArray(forKey: CardData.featureOffKey) != nil
             let sent = hasMetadata ? defaults.string(forKey: CardData.etagKey) : nil
             let latest = try await fetcher.latest(etag: sent)
-            defaults.set(Date.now, forKey: dataCheckedKey)
-            guard case .version(let release, let etag, let checks, let news, let off) = latest else { return nil }
+            try Task.checkCancellation()
+            guard case .version(let release, let etag, let checks, let news, let off) = latest else {
+                defaults.set(Date.now, forKey: dataCheckedKey)
+                return nil
+            }
             CardData.saveChecks(checks)
             CardData.saveNews(news)
             await useFeatureOff(off)
+            try Task.checkCancellation()
             // The ETag is kept once this release is dealt with, so a check
             // that fails partway is tried again. A release this engine
             // refused once isn't downloaded again.
@@ -1100,32 +1116,44 @@ struct BillRequest: Equatable {
                   release.isNewer(than: current.version),
                   defaults.string(forKey: CardData.refusedKey) != release.version
             else {
+                defaults.set(Date.now, forKey: dataCheckedKey)
                 defaults.set(etag, forKey: CardData.etagKey)
                 return nil
             }
             let file = try await fetcher.catalog(release.version)
+            try Task.checkCancellation()
             #if DEBUG
             let clock = ContinuousClock()
             let began = clock.now
             #endif
-            let checked = await Task.detached(priority: .utility) { () async throws -> (Engine, String, CatalogVersion) in
+            let validation = Task.detached(priority: .utility) { () async throws -> (Engine, String, CatalogVersion) in
+                try Task.checkCancellation()
                 let fresh = try Engine()
                 let stored = try await fresh.adopt(file, bundle: CardData.bundled().catalog)
+                try Task.checkCancellation()
                 let version = try await fresh.info()
                 guard version.isNewer(than: current.version) else {
                     throw Engine.Failure.script("Card data \(version.version) isn't newer.")
                 }
-                try CardData.save(stored, version)
                 return (fresh, stored, version)
-            }.result
+            }
+            let checked = await withTaskCancellationHandler {
+                await validation.result
+            } onCancel: {
+                validation.cancel()
+            }
+            try Task.checkCancellation()
             #if DEBUG
             print("card data: \(release.version) checked in \(began.duration(to: clock.now)): \(checked.map { _ in "used" })")
             #endif
             switch checked {
             case .success(let result):
+                try CardData.save(result.1, result.2)
+                defaults.set(Date.now, forKey: dataCheckedKey)
                 defaults.set(etag, forKey: CardData.etagKey)
                 return result
             case .failure(let error as Engine.Failure):
+                defaults.set(Date.now, forKey: dataCheckedKey)
                 defaults.set(etag, forKey: CardData.etagKey)
                 defaults.set(release.version, forKey: CardData.refusedKey)
                 throw error
@@ -1141,6 +1169,7 @@ struct BillRequest: Equatable {
     }
 
     private static func useFeatureOff(_ off: [String]) {
+        guard !Task.isCancelled else { return }
         CardData.saveFeatureOff(off)
         let hadLockScreen = PreviewFeatures.on(.lockScreen)
         let hadWatchPurchases = WatchBooking.enabled
@@ -3606,7 +3635,11 @@ struct BillRequest: Equatable {
         nudging?.cancel()
         let task = Task<Void, Never> { [weak self] in await self?.workOutNudges() }
         nudging = task
-        await task.value
+        await withTaskCancellationHandler {
+            await task.value
+        } onCancel: {
+            task.cancel()
+        }
     }
 
     private func workOutNudges() async {
