@@ -166,6 +166,29 @@ struct NotificationOfferChecks {
         assert(eligible(changes))
         assert(!retired.canShow(changes, blocked: [], now: now, calendar: calendar))
 
+        var notificationsDenied = false
+        func setReminders(_ on: Bool) async { notificationsDenied = true }
+        func setCardChanges(_ on: Bool) async { notificationsDenied = true }
+        func setAnnouncements(_ on: Bool) async { notificationsDenied = true }
+        func retireNotificationOffer(_ kind: NotificationOffers.Kind) { policy.retire(kind) }
+        ${swift('AppModel.swift').match(/func acceptNotificationOffer\([^]*?\n    \}/)?.[0]}
+        for placement in [todo, changes, news] {
+            let original = policy
+            assert(eligible(placement))
+            show(placement)
+            notificationsDenied = true
+            await acceptNotificationOffer(placement.kind)
+            assert(eligible(placement))
+            notificationsDenied = false
+            await acceptNotificationOffer(placement.kind)
+            policy.background()
+            day(17)
+            active()
+            assert(!eligible(placement))
+            policy = original
+            day(16)
+        }
+
         let defaults = UserDefaults(suiteName: "notification-offers-checks")!
         defaults.removePersistentDomain(forName: "notification-offers-checks")
         func migrate(opened: Bool, allowed: Bool) {

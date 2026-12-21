@@ -3628,12 +3628,14 @@ struct BillRequest: Equatable {
     }
 
     func acceptNotificationOffer(_ kind: NotificationOffers.Kind) async {
+        let wasDenied = notificationsDenied
         switch kind {
         case .store: break
         case .deadlines: await setReminders(true)
         case .changes: await setCardChanges(true)
         case .news: await setAnnouncements(true)
         }
+        if !wasDenied && notificationsDenied { retireNotificationOffer(kind) }
     }
 
     // Whether notifications were turned off in the Settings app since.
