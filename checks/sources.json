@@ -1376,10 +1376,10 @@
       "offers": {
         "passed": "2026-12-21",
         "hash": "0223b64f97ad7f5d",
-        "by": "automatic"
+        "by": "hand"
       },
       "full": {
-        "passed": "2026-12-14",
+        "passed": "2026-12-21",
         "hash": "e752629f95d3822c",
         "by": "hand"
       }
