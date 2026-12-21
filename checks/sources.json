@@ -17,266 +17,266 @@
     },
     "amex-blue-business-cash": {
       "offers": {
-        "passed": "2026-12-17",
+        "passed": "2026-12-21",
         "hash": "490de9f21813e3ac",
         "by": "automatic"
       },
       "full": {
-        "passed": "2026-12-14",
+        "passed": "2026-12-21",
         "hash": "388ff441c17b1620",
         "by": "automatic"
       }
     },
     "amex-blue-business-plus": {
       "offers": {
-        "passed": "2026-12-17",
+        "passed": "2026-12-21",
         "hash": "a5cec89cd8a86f1d",
         "by": "automatic"
       },
       "full": {
-        "passed": "2026-12-14",
+        "passed": "2026-12-21",
         "hash": "3bd3f469baf8524a",
         "by": "automatic"
       }
     },
     "amex-blue-cash-everyday": {
       "offers": {
-        "passed": "2026-12-17",
+        "passed": "2026-12-21",
         "hash": "c326b653e7a925bd",
         "by": "automatic"
       },
       "full": {
-        "passed": "2026-12-15",
+        "passed": "2026-12-21",
         "hash": "af9ab354bf71f90e",
-        "by": "hand"
+        "by": "automatic"
       }
     },
     "amex-blue-cash-preferred": {
       "offers": {
-        "passed": "2026-12-17",
+        "passed": "2026-12-21",
         "hash": "3e937a3aacaa0d6c",
         "by": "automatic"
       },
       "full": {
-        "passed": "2026-12-15",
+        "passed": "2026-12-21",
         "hash": "162eabaa0d9a994c",
-        "by": "hand"
+        "by": "automatic"
       }
     },
     "amex-business-gold": {
       "offers": {
-        "passed": "2026-12-17",
+        "passed": "2026-12-21",
         "hash": "98c02661a518f685",
         "by": "automatic"
       },
       "full": {
-        "passed": "2026-12-14",
+        "passed": "2026-12-21",
         "hash": "17694161ac9227e0",
         "by": "automatic"
       }
     },
     "amex-business-platinum": {
       "offers": {
-        "passed": "2026-12-17",
+        "passed": "2026-12-21",
         "hash": "479154d205af0116",
         "by": "automatic"
       },
       "full": {
-        "passed": "2026-12-14",
+        "passed": "2026-12-21",
         "hash": "4f5384261a662498",
         "by": "automatic"
       }
     },
     "amex-delta-skymiles-blue": {
       "offers": {
-        "passed": "2026-12-17",
+        "passed": "2026-12-21",
         "hash": "5a5fef0eebbd895a",
         "by": "automatic"
       },
       "full": {
-        "passed": "2026-12-14",
+        "passed": "2026-12-21",
         "hash": "a80fc9643da17bad",
         "by": "automatic"
       }
     },
     "amex-delta-skymiles-gold": {
       "offers": {
-        "passed": "2026-12-17",
+        "passed": "2026-12-21",
         "hash": "fc9aa52665d35083",
         "by": "automatic"
       },
       "full": {
-        "passed": "2026-12-15",
+        "passed": "2026-12-21",
         "hash": "be54bf0a2e34beb3",
-        "by": "hand"
+        "by": "automatic"
       }
     },
     "amex-delta-skymiles-gold-business": {
       "offers": {
-        "passed": "2026-12-17",
+        "passed": "2026-12-21",
         "hash": "672f3b93b5605249",
         "by": "automatic"
       },
       "full": {
-        "passed": "2026-12-15",
+        "passed": "2026-12-21",
         "hash": "18eb9e1bb96296cf",
-        "by": "hand"
+        "by": "automatic"
       }
     },
     "amex-delta-skymiles-platinum": {
       "offers": {
-        "passed": "2026-12-17",
+        "passed": "2026-12-21",
         "hash": "dd735fe3257bb6bd",
         "by": "automatic"
       },
       "full": {
-        "passed": "2026-12-15",
+        "passed": "2026-12-21",
         "hash": "a60384061844ade4",
-        "by": "hand"
+        "by": "automatic"
       }
     },
     "amex-delta-skymiles-platinum-business": {
       "offers": {
-        "passed": "2026-12-17",
+        "passed": "2026-12-21",
         "hash": "3db50097d8404960",
         "by": "automatic"
       },
       "full": {
-        "passed": "2026-12-15",
+        "passed": "2026-12-21",
         "hash": "ffb4fdf672befdba",
-        "by": "hand"
+        "by": "automatic"
       }
     },
     "amex-delta-skymiles-reserve": {
       "offers": {
-        "passed": "2026-12-17",
+        "passed": "2026-12-21",
         "hash": "6ef21908bd804faf",
         "by": "automatic"
       },
       "full": {
-        "passed": "2026-12-15",
+        "passed": "2026-12-21",
         "hash": "9ce50ef248665372",
-        "by": "hand"
+        "by": "automatic"
       }
     },
     "amex-delta-skymiles-reserve-business": {
       "offers": {
-        "passed": "2026-12-17",
+        "passed": "2026-12-21",
         "hash": "05ac3d02a28f8af2",
         "by": "automatic"
       },
       "full": {
-        "passed": "2026-12-15",
+        "passed": "2026-12-21",
         "hash": "cc5ad432aabcb50a",
-        "by": "hand"
+        "by": "automatic"
       }
     },
     "amex-gold": {
       "offers": {
-        "passed": "2026-12-17",
+        "passed": "2026-12-21",
         "hash": "13280b545bc437b6",
-        "by": "hand"
+        "by": "automatic"
       },
       "full": {
-        "passed": "2026-12-17",
+        "passed": "2026-12-21",
         "hash": "f553bafb03158c80",
-        "by": "hand"
+        "by": "automatic"
       }
     },
     "amex-hilton-honors": {
       "offers": {
-        "passed": "2026-12-17",
+        "passed": "2026-12-21",
         "hash": "ddcc30187979999b",
         "by": "automatic"
       },
       "full": {
-        "passed": "2026-12-14",
+        "passed": "2026-12-21",
         "hash": "926b4a4aca7dd0e5",
         "by": "automatic"
       }
     },
     "amex-hilton-honors-aspire": {
       "offers": {
-        "passed": "2026-12-17",
+        "passed": "2026-12-21",
         "hash": "569d9b00d46ecb33",
         "by": "automatic"
       },
       "full": {
-        "passed": "2026-12-14",
+        "passed": "2026-12-21",
         "hash": "4ddbae878dcd91f4",
         "by": "automatic"
       }
     },
     "amex-hilton-honors-business": {
       "offers": {
-        "passed": "2026-12-17",
+        "passed": "2026-12-21",
         "hash": "a261e7d75b250133",
         "by": "automatic"
       },
       "full": {
-        "passed": "2026-12-14",
+        "passed": "2026-12-21",
         "hash": "15ac1dc80aa1cd04",
         "by": "automatic"
       }
     },
     "amex-hilton-honors-surpass": {
       "offers": {
-        "passed": "2026-12-17",
+        "passed": "2026-12-21",
         "hash": "61f6616813eadf7b",
         "by": "automatic"
       },
       "full": {
-        "passed": "2026-12-14",
+        "passed": "2026-12-21",
         "hash": "7a375665c68aecc7",
         "by": "automatic"
       }
     },
     "amex-marriott-bonvoy-bevy": {
       "offers": {
-        "passed": "2026-12-17",
+        "passed": "2026-12-21",
         "hash": "3e104afc5cb1240c",
         "by": "automatic"
       },
       "full": {
-        "passed": "2026-12-14",
+        "passed": "2026-12-21",
         "hash": "e3ffdc0f7b9d050a",
         "by": "automatic"
       }
     },
     "amex-marriott-bonvoy-brilliant": {
       "offers": {
-        "passed": "2026-12-17",
+        "passed": "2026-12-21",
         "hash": "de658a7f58f2b871",
         "by": "automatic"
       },
       "full": {
-        "passed": "2026-12-14",
+        "passed": "2026-12-21",
         "hash": "ce6fd66704ab2d40",
         "by": "automatic"
       }
     },
     "amex-marriott-bonvoy-business": {
       "offers": {
-        "passed": "2026-12-17",
+        "passed": "2026-12-21",
         "hash": "318dd7c4be8edfb9",
         "by": "automatic"
       },
       "full": {
-        "passed": "2026-12-14",
+        "passed": "2026-12-21",
         "hash": "73a34cc4a8faaa2f",
         "by": "automatic"
       }
     },
     "amex-platinum": {
       "offers": {
-        "passed": "2026-12-17",
+        "passed": "2026-12-21",
         "hash": "5e1218ba0d6b29fd",
         "by": "automatic"
       },
       "full": {
-        "passed": "2026-12-15",
+        "passed": "2026-12-21",
         "hash": "80ed04060a550e01",
-        "by": "hand"
+        "by": "automatic"
       }
     },
     "apple-card": {
