@@ -73,6 +73,15 @@ test('callouts stay visible above the pick with the explanation closed', () => {
   expect(screen).not.toContain('notes: answer.callouts')
 })
 
+test('the hero shows site and conditions before deadlines and reasons', () => {
+  const conditions = swift('Deck')
+    .split('let conditions =')[1]
+    ?.split('if !conditions')[0]
+  expect(conditions).toMatch(
+    /pick\.site\b[\s\S]*?pick\.compact\?\.conditions[\s\S]*?pick\.ends[\s\S]*?pick\.because/,
+  )
+})
+
 test('the personal answer folds its rule, assumptions, confidence and evidence by default', () => {
   const disclosure = swift('AnswerScreen')
     .split('struct AnswerExplanation: View')[1]
