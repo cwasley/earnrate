@@ -15,6 +15,8 @@ import {
   type CatalogFile,
 } from '../src/data/catalog-file.ts'
 import { catalogFile, loadCatalog } from '../src/data/load.ts'
+import { answer, useCatalog } from '../ios/engine/entry.ts'
+import worker from '../site/worker.ts'
 import { CardSchema } from '../src/schema/card.ts'
 
 const ROOT = path.join(import.meta.dirname, '..')
@@ -287,6 +289,28 @@ describe("the iPhone app's card data download", () => {
     expect(compareDataVersions('2026.11.17.2', '2026.11.17.2')).toBe(0)
   })
 
+  test('only shipped builds with both cruise restrictions get the full file at the shared URL', async () => {
+    const path = `/${catalogFilePath(file.version)}`
+    const full = `/app/catalog/${file.version}.full.json`
+    const fetch = (request: Request) =>
+      Promise.resolve(new Response(new URL(request.url).pathname))
+    for (const build of ['77', '78', '79', '80', '81', '82', '800', '']) {
+      const agent = build
+        ? `earnrate/${build} CFNetwork/3896.200.61 Darwin/27.3.0`
+        : ''
+      const response = await worker.fetch(
+        new Request(`https://earnrate.dev${path}`, {
+          headers: { 'user-agent': agent },
+        }),
+        { ASSETS: { fetch } },
+      )
+      expect(await response.text(), agent).toBe(
+        ['78', '79', '80', '81', '82'].includes(build) ? full : path,
+      )
+      expect(response.headers.get('cache-control')).toContain('no-store')
+    }
+  })
+
   test('yarn site:build writes it and its version to /app/, cached briefly', async () => {
     const out = await mkdtemp(path.join(tmpdir(), 'earnrate-app-'))
     const news = path.join(out, 'no-news.yaml')
@@ -303,7 +327,41 @@ describe("the iPhone app's card data download", () => {
       const written = JSON.parse(
         await readFile(path.join(out, catalogFilePath(file.version)), 'utf8'),
       ) as unknown
-      expect(written).toEqual(JSON.parse(JSON.stringify(file)))
+      const royal = 'bank-of-america-royal-one'
+      const plus = 'bank-of-america-royal-one-plus'
+      const carnival = 'barclays-carnival-rewards-mastercard'
+      const legacy = parseCatalogFile(written).catalog
+      useCatalog(legacy)
+      const today = '2026-12-21'
+      for (const [id, query] of [
+        [royal, 'supermarket'],
+        [carnival, 'Whole Foods'],
+      ] as const) {
+        const wallet = {
+          version: 1,
+          cards: [id, 'bank-of-america-unlimited-cash-rewards'].map((id) => ({
+            id,
+            added: today,
+          })),
+        }
+        expect(
+          answer({ query, amount: 100, today, wallet }).pick?.cardId,
+        ).not.toBe(id)
+      }
+      const current = JSON.parse(
+        await readFile(
+          path.join(out, `app/catalog/${file.version}.full.json`),
+          'utf8',
+        ),
+      ) as unknown
+      expect(current).toEqual(JSON.parse(JSON.stringify(file)))
+      const cards = parseCatalogFile(current).catalog.cards
+      const cruise = [royal, plus, carnival]
+      const ids = cards.map((c) => c.id)
+      expect(ids).toEqual(expect.arrayContaining(cruise))
+      expect(legacy.cards.map((c) => c.id)).toEqual(
+        ids.filter((id) => !cruise.includes(id)),
+      )
       const configured = JSON.parse(
         await readFile(path.join(ROOT, 'site/app-off.json'), 'utf8'),
       ) as string[]

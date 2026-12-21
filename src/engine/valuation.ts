@@ -91,6 +91,8 @@ export function purchaseValuation(
   alsoHeld: readonly { id: string }[] = [],
 ): PurchaseValuation {
   const valuation = cardValuation(catalog, wallet, card, alsoHeld)
+  // At its own stores the rewards count at face value, so the row can show
+  // the rate and earned amount. The comparison names the restricted currency.
   return countsAt(catalog, valuation.currency, merchantIds)
     ? { ...valuation, onlyAt: null, brandCents: null }
     : {

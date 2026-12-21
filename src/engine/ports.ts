@@ -54,8 +54,9 @@ export type PortStop = {
   // A source on file says purchases there go on the cruise account, so
   // there's no card pick or currency tip.
   cruiseAccount: boolean
-  // A cruise line's island where none says how purchases are paid: the card
-  // pick is less sure, and this says they may go on the cruise account.
+  // The port's own exception from data/ports.yaml (CocoCay's market), or at
+  // a cruise line's island where none says how purchases are paid, that
+  // they may go on the cruise account (the card pick is less sure).
   note: string | null
   noCard: string | null // in place of a card: NONE_SPENDABLE, NONE_USABLE
   tip: string | null // at most one
@@ -185,7 +186,7 @@ export function portByPort(
       line: currencyLine(currency, perDollar, dollarsTaken),
       card,
       cruiseAccount,
-      note: maybe ? PORT_TEXT.maybeCruiseAccount : null,
+      note: port.note?.text ?? (maybe ? PORT_TEXT.maybeCruiseAccount : null),
       noCard: made.noCard,
       tip:
         currency !== null && !dollarIsLocal && !cruiseAccount

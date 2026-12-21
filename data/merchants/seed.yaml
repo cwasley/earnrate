@@ -2121,6 +2121,37 @@
         rccl,
         royal caribbean cruise,
         royal caribbean cruises,
+        adventure of the seas,
+        allure of the seas,
+        anthem of the seas,
+        brilliance of the seas,
+        enchantment of the seas,
+        explorer of the seas,
+        freedom of the seas,
+        grandeur of the seas,
+        harmony of the seas,
+        hero of the seas,
+        icon of the seas,
+        independence of the seas,
+        jewel of the seas,
+        legend of the seas,
+        liberty of the seas,
+        mariner of the seas,
+        navigator of the seas,
+        oasis of the seas,
+        odyssey of the seas,
+        ovation of the seas,
+        quantum of the seas,
+        radiance of the seas,
+        rhapsody of the seas,
+        serenade of the seas,
+        spectrum of the seas,
+        star of the seas,
+        symphony of the seas,
+        utopia of the seas,
+        vision of the seas,
+        voyager of the seas,
+        wonder of the seas,
       ],
     domains: [royalcaribbean.com],
     category: travel.cruise,
@@ -2149,7 +2180,31 @@
 - {
     id: celebrity-cruises,
     name: Celebrity Cruises,
-    aliases: [celebrity cruise],
+    aliases:
+      [
+        celebrity cruise,
+        celebrity apex,
+        celebrity ascent,
+        celebrity beyond,
+        celebrity constellation,
+        celebrity edge,
+        celebrity eclipse,
+        celebrity equinox,
+        celebrity flora,
+        celebrity infinity,
+        celebrity millennium,
+        celebrity reflection,
+        celebrity silhouette,
+        celebrity solstice,
+        celebrity summit,
+        celebrity xcel,
+        celebrity xcite,
+        celebrity boundless,
+        celebrity compass,
+        celebrity roamer,
+        celebrity seeker,
+        celebrity wanderer,
+      ],
     domains: [celebritycruises.com],
     category: travel.cruise,
   }
@@ -2353,6 +2408,19 @@
   category: travel.cruise
 - id: silversea
   name: Silversea
+  aliases:
+    - silver cloud
+    - silver dawn
+    - silver endeavour
+    - silver moon
+    - silver muse
+    - silver nova
+    - silver origin
+    - silver ray
+    - silver shadow
+    - silver spirit
+    - silver whisper
+    - silver wind
   domains: [silversea.com]
   category: travel.cruise
 - id: seabourn

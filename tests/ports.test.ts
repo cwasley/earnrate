@@ -17,6 +17,8 @@ import { WalletSchema, type Wallet } from '../src/schema/wallet.ts'
 
 const catalog = await loadCatalog()
 const TODAY = '2026-12-17'
+const COCOCAY_NOTE =
+  'The island market also takes U.S. dollars in cash, and SeaPass only until 2:30 p.m.'
 
 const wallet = (ids: string[]): Wallet =>
   WalletSchema.parse({ cards: ids.map((id) => ({ id })) })
@@ -95,6 +97,11 @@ describe('port by port', () => {
       })
     }
     expect(run(null, ['cococay']).everyPort).toBeNull()
+  })
+
+  test("a cruise-account stop gives its line's exception", () => {
+    const [cococay] = run(null, ['cococay']).stops
+    expect(cococay?.note).toBe(COCOCAY_NOTE)
   })
 
   test("a card's intro rate says what it earns and when that ends", () => {
@@ -365,6 +372,16 @@ describe('ports and currency data', () => {
       island.evidence = [{ url: 'https://www.hollandamerica.com/', quote: 'x' }]
     expect(catalogProblems(c)).toContain(
       'ports.yaml half-moon-cay: evidence for no fact on file',
+    )
+  })
+
+  test("a port note's figures need its quote", () => {
+    const c = broken()
+    const cococay = c.ports?.find((p) => p.id === 'cococay')
+    if (cococay?.note)
+      cococay.note.text = cococay.note.text.replace('2:30', '3:30')
+    expect(catalogProblems(c)).toContain(
+      "ports.yaml cococay: the note's quote doesn't state 3:30",
     )
   })
 

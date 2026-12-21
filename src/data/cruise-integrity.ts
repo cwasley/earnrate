@@ -102,6 +102,15 @@ export function cruiseProblems(catalog: Catalog): string[] {
         quotes,
       ),
     )
+    if (port.note) {
+      const { text, url, quote } = port.note
+      problems.push(
+        ...quoteProblems(where, [url], [{ rule: 'note', url, quote }]),
+      )
+      for (const figure of text.match(/\d+(?::\d+)?/g) ?? [])
+        if (!quote.includes(figure))
+          problems.push(`${where}: the note's quote doesn't state ${figure}`)
+    }
     if (port.paid_on === 'cruise-account' && quotes.length === 0)
       problems.push(`${where}: no quote says how purchases there are paid`)
     if (port.paid_on !== 'cruise-account' && quotes.length > 0)
@@ -241,6 +250,8 @@ export function cruiseLineProblems(catalog: Catalog): string[] {
         problems.push(`${where}: no hold quote states a maximum`)
       if (hold.currency !== (billed[0]?.currency ?? hold.currency))
         problems.push(`${where}: hold in ${hold.currency}, bills in another`)
+    } else if (said('hold').some((q) => /initial .*pending charge/.test(q))) {
+      facts.add('hold')
     }
     for (const e of line.evidence)
       if (!facts.has(e.rule))

@@ -21,6 +21,7 @@ import { inEffect } from './periods.ts'
 import { merchantName } from './rule-text.ts'
 import {
   CREDITS_APART,
+  brandOnlyBrand,
   heldName,
   linesCountSitesText,
   listed,
@@ -46,6 +47,7 @@ export type OfferSummary = {
   issuer: string
   business: boolean
   currency: string // after pooling with the cards in the wallet
+  brandOnly?: string
   centsPerUnit: number
   points: number | null
   dollars: number | null
@@ -430,12 +432,17 @@ export function compareOffers(
           }
         })()
       : null
+    const brandOnly =
+      offer.points === undefined
+        ? null
+        : brandOnlyBrand(catalog, valuation.currency)
     const summary: OfferSummary = {
       cardId: card.id,
       cardName: card.name,
       issuer: card.issuer,
       business: card.business,
       currency: valuation.currency,
+      ...(brandOnly === null ? {} : { brandOnly }),
       centsPerUnit: valuation.centsPerUnit,
       points: offer.points ?? null,
       dollars: offer.dollars ?? null,

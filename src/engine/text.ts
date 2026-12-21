@@ -912,12 +912,12 @@ export function placeAssumption(
 // and the store's page: "since Chewy sells online".
 export const sellsOnline = (name: string) => `since ${name} sells online`
 
-export const onlineAlternativeText = (
+export const excludedRateText = (
   excludedRate: string,
   merchant: string,
-  online: { rate: string; domain: string },
+  online: { rate: string; domain: string } | null,
 ) =>
-  `${excludedRate} doesn't count ${merchant}; ${online.domain} earns ${online.rate}.`
+  `${excludedRate} doesn't count ${merchant}${online === null ? '' : `; ${online.domain} earns ${online.rate}`}.`
 
 // "Assumes Vons counts as a supermarket; for Amex Gold, American Express
 // names it as one." `namedBy` is the issuers whose own lists name the store
@@ -2803,12 +2803,20 @@ export function withWelcomeBonusText(
 // The welcome bonus less the first year's fee: "The bonus alone is worth
 // about $355 after the first year's fee.", or "The bonus alone falls $150
 // short of the first year's fee."
-export function bonusAloneText(value: number, firstYearFee: number | null) {
+export function bonusAloneText(
+  value: number,
+  firstYearFee: number | null,
+  brandOnly?: string,
+) {
   const r = Math.round(value)
+  if (brandOnly !== undefined && firstYearFee === 0)
+    return `Bonus worth about ${money(r)} · ${brandOnly} only.`
   if (firstYearFee === 0) return `The bonus alone is worth about ${money(r)}.`
-  return r < 0
-    ? `The bonus alone falls ${money(-r)} short of the first year's fee.`
-    : `The bonus alone is worth about ${money(r)} after the first year's fee.`
+  const text =
+    r < 0
+      ? `The bonus alone falls ${money(-r)} short of the first year's fee`
+      : `The bonus alone is worth about ${money(r)} after the first year's fee`
+  return `${text}${brandOnly === undefined ? '' : ` · ${brandOnly} only`}.`
 }
 
 // Whether a welcome offer's minimum spend fits, at the person's spending.
