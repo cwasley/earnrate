@@ -104,6 +104,17 @@ describe('the trip table is made at the start and dropped on every change', () =
     )
   })
 
+  test('unreadable, pending or committing purchases block table reuse', async () => {
+    const app = await swift('earnrate/AppModel.swift')
+    expect(app).toMatch(
+      /var writesWaiting: Bool \{ \(try\? purchases\.waiting\(\)\.isEmpty\) != true \|\| purchases\.committing \}/,
+    )
+    const commit = await swift('earnrate/PurchaseCommit.swift')
+    expect(body(commit, 'func waiting() throws')).toMatch(
+      /try files\.read\(\.waiting\)[\s\S]*else \{ throw SpendFailure\.corrupt \}/,
+    )
+  })
+
   test('targets use the same wallet and local day across compute and publish', async () => {
     const app = await swift('earnrate/AppModel.swift')
     const basis = body(app, 'private func nudgeBasis(')
@@ -215,9 +226,6 @@ describe('the trip table is made at the start and dropped on every change', () =
     const app = await swift('earnrate/AppModel.swift')
     expect(app).toMatch(
       /landed: \{\s*ShoppingSession\.shared\.invalidateTable\(\)\s*WatchHereTable\.shared\.invalidate\(\)\s*\},?\n/,
-    )
-    expect(app).toMatch(
-      /var writesWaiting: Bool \{ \(try\? purchases\.waiting\(\)\.isEmpty\) != true \|\| purchases\.committing \}/,
     )
   })
 
