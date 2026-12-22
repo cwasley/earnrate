@@ -1362,13 +1362,13 @@
     },
     "td-bank-nordstrom-credit-card": {
       "offers": {
-        "passed": "2026-12-21",
+        "passed": "2026-12-22",
         "hash": "0223b64f97ad7f5d",
         "by": "hand"
       },
       "full": {
-        "passed": "2026-12-21",
-        "hash": "bb06911f837923ae",
+        "passed": "2026-12-22",
+        "hash": "5495bc36df56c8e7",
         "by": "hand"
       }
     },
