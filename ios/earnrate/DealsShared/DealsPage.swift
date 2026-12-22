@@ -1,0 +1,121 @@
+import Foundation
+
+// What the engine reads (src/engine/deals.ts). Every key is always present, so
+// a missing value is written as null.
+nonisolated struct DealsPage: Encodable, Equatable, Sendable {
+    enum Kind: String, Encodable, Sendable { case offers, added }
+    enum Status: String, Encodable, Sendable { case full, partial }
+
+    let bank: DealsBank
+    let page: Kind
+    let status: Status
+    let pageSays: Int?
+    let deals: [PageDeal]
+
+    private enum Key: CodingKey { case format, bank, page, status, pageSays, deals }
+
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: Key.self)
+        try c.encode(1, forKey: .format)
+        try c.encode(bank, forKey: .bank)
+        try c.encode(page, forKey: .page)
+        try c.encode(status, forKey: .status)
+        try c.encode(pageSays, forKey: .pageSays)
+        try c.encode(deals, forKey: .deals)
+    }
+}
+
+nonisolated struct PageDeal: Encodable, Equatable, Sendable {
+    enum Channel: String, Encodable, Sendable { case online, inStore = "in_store" }
+
+    var store: String
+    var amount: String
+    var terms: String?
+    var ends: String?
+    var added: Bool?
+    var channel: Channel?
+
+    private enum Key: CodingKey { case store, amount, terms, ends, added, channel }
+
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: Key.self)
+        try c.encode(store, forKey: .store)
+        try c.encode(amount, forKey: .amount)
+        try c.encode(terms, forKey: .terms)
+        try c.encode(ends, forKey: .ends)
+        try c.encode(added, forKey: .added)
+        try c.encode(channel, forKey: .channel)
+    }
+}
+
+// Counts only, for the bank's row and Report a problem: never a store or page text.
+nonisolated struct DealsRefusal: Encodable, Equatable, Sendable {
+    enum Reason: String, Encodable, Sendable {
+        case unsupported
+        case signedOut = "signed_out"
+        case nothing
+        case tooLittle = "too_little"
+    }
+
+    let reason: Reason
+    var bank: DealsBank?
+    var read = 0
+    var unreadable = 0
+    var pageSays: Int?
+
+    private enum Key: CodingKey { case format, refused, bank, read, unreadable, pageSays }
+
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: Key.self)
+        try c.encode(1, forKey: .format)
+        try c.encode(reason, forKey: .refused)
+        try c.encode(bank, forKey: .bank)
+        try c.encode(read, forKey: .read)
+        try c.encode(unreadable, forKey: .unreadable)
+        try c.encode(pageSays, forKey: .pageSays)
+    }
+}
+
+nonisolated enum DealsRead: Encodable, Equatable, Sendable {
+    case page(DealsPage)
+    case refused(DealsRefusal)
+
+    func encode(to encoder: Encoder) throws {
+        switch self {
+        case .page(let page): try page.encode(to: encoder)
+        case .refused(let refusal): try refusal.encode(to: encoder)
+        }
+    }
+}
+
+// A new bank needs a case here, its reader file, and its domain in PageReader.js.
+nonisolated enum DealsBank: String, Encodable, Sendable {
+    case chase, usbank
+
+    var reader: any BankReader.Type {
+        switch self {
+        case .chase: ChaseReader.self
+        case .usbank: USBankReader.self
+        }
+    }
+}
+
+nonisolated protocol BankReader {
+    // Nil unless the box itself says so.
+    static func added(_ box: BoxText) -> Bool?
+}
+
+nonisolated enum DealsReader {
+    // `json` is the string PageReader.js hands back under "json".
+    static func read(_ json: String) -> DealsRead {
+        guard let sent = try? JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any], sent["failed"] == nil
+        else { return .refused(DealsRefusal(reason: .nothing)) }
+        guard let bank = (sent["bank"] as? String).flatMap(DealsBank.init) else {
+            return .refused(DealsRefusal(reason: .unsupported))
+        }
+        guard let tree = sent["tree"] as? [Any] else { return .refused(DealsRefusal(reason: .nothing, bank: bank)) }
+        if sent["signIn"] as? Bool == true { return .refused(DealsRefusal(reason: .signedOut, bank: bank)) }
+        return TreeParser(tree).read(
+            bank, addedPage: sent["addedPage"] as? Bool == true, cutShort: sent["cutShort"] as? Bool == true)
+    }
+}
