@@ -936,7 +936,6 @@ enum FeatureIdentity: String {
     case nextCard = "sparkles"
     case bestSetups = "square.grid.2x2"
     case cardForHere = "location"
-    case startShopping = "bag"
     case storeAlerts = "bell.badge"
     case bills = "calendar"
     case phoneProtection = "iphone"

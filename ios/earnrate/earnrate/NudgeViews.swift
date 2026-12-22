@@ -678,15 +678,21 @@ struct ShoppingControls: View {
         let nudges = StoreNudges.shared
         switch panel {
         case .running(let until, let waiting):
-            VStack(alignment: .leading, spacing: 2) {
-                Label(ShoppingCopy.until(until), systemImage: "lock")
-                    .font(.headline)
-                if waiting {
-                    Text(ShoppingCopy.waiting)
-                        .font(.subheadline)
-                        .foregroundStyle(Color.inkSecondary)
+            Label {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(ShoppingCopy.until(until))
+                        .font(.headline)
+                    if waiting {
+                        Text(ShoppingCopy.waiting)
+                            .font(.subheadline)
+                            .foregroundStyle(Color.inkSecondary)
+                    }
                 }
+            } icon: {
+                Image(systemName: "lock")
+                    .font(.headline)
             }
+            .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
             .accessibilityElement(children: .combine)
             .id(ShoppingSection.anchor)
             .task(id: until) {
@@ -706,14 +712,9 @@ struct ShoppingControls: View {
         case .needsCards:
             Text(ShoppingCopy.emptyBenefit)
                 .foregroundStyle(Color.inkSecondary)
-            Button {
+            Button(ShoppingCopy.addCards) {
                 if inSettings { model.showingSettings = false }
                 model.addingCards = true
-            } label: {
-                HStack(spacing: 8) {
-                    FeatureBadge(feature: .startShopping)
-                    Text(ShoppingCopy.addCards)
-                }
             }
         case .needsStores(let again):
             Text(again ? ShoppingCopy.readdStores : ShoppingCopy.needsStores)
@@ -754,7 +755,7 @@ struct ShoppingControls: View {
                     Text(failed ? ShoppingCopy.tryAgain : ShoppingCopy.start)
                         .frame(maxWidth: .infinity, minHeight: 26)
                 }
-                .buttonStyle(FeatureActionStyle(feature: .startShopping))
+                .buttonStyle(AccentButtonStyle())
                 Menu {
                     Picker("Shopping length", selection: $length) {
                         ForEach(ShoppingLength.allCases, id: \.self) { option in
