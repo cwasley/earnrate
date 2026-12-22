@@ -3,42 +3,49 @@ import SwiftUI
 struct ShareSheet: View {
     let read: () async -> DealsRead
     let close: () -> Void
-    @State private var step = ShareStep.reading
+    @State private var run = ShareRun(flow: ShareFlow(inbox: DealsInbox(), today: Day.text(.now)))
     @State private var saves = 0
-    private let flow = ShareFlow(inbox: DealsInbox(), today: Day.text(.now))
 
     var body: some View {
         NavigationStack {
             ScrollView {
-                switch step {
+                switch run.step {
                 case .reading:
                     ProgressView("Reading this page")
                         .foregroundStyle(Color.inkSecondary)
                         .padding(.top, 120)
-                case .pick(let cards, let page):
-                    WhichCard(cards: cards) { card in show(flow.save(page, for: card)) }
+                case .pick(let cards, _):
+                    WhichCard(cards: cards) { card in if run.pick(card) { arrived() } }
                 default:
-                    if let result = ShareResult(step) { ShareResultView(result: result) }
+                    if let result = ShareResult(run.step) { ShareResultView(result: result) }
                 }
             }
             .scrollBounceBehavior(.basedOnSize)
             .frame(maxWidth: .infinity)
             .background { ShareBackdrop() }
             .toolbar {
-                if !step.isSaved { SheetClose(close: close) }
+                if !run.step.isSaved { SheetClose(close: end) }
             }
-            .sheetBar(ShareResult(step) != nil) {
-                Button("Done", action: close)
+            .sheetBar(ShareResult(run.step) != nil) {
+                Button("Done", action: end)
                     .buttonStyle(SheetButtonStyle())
             }
         }
         .sensoryFeedback(.success, trigger: saves)
-        .task { show(flow.start(await read())) }
+        .task {
+            let read = await read()
+            // Canceled when the sheet is swiped away.
+            if !Task.isCancelled, run.start(read) { arrived() }
+        }
     }
 
-    private func show(_ next: ShareStep) {
-        step = next
-        switch next {
+    private func end() {
+        run.close()
+        close()
+    }
+
+    private func arrived() {
+        switch run.step {
         case .saved, .partlySaved: saves += 1
         default: break
         }
@@ -136,24 +143,34 @@ struct ShareResultView: View {
                 }
             }
             .multilineTextAlignment(.center)
-            if let tip = result.tip {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(tip.title)
-                        .font(.headline)
-                    Text(tip.line)
-                        .font(.subheadline)
-                        .foregroundStyle(Color.inkSecondary)
+            if !result.tips.isEmpty {
+                VStack(spacing: 12) {
+                    ForEach(result.tips, id: \.title) { TipBlock(tip: $0) }
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(18)
-                .shareBlock()
-                .accessibilityElement(children: .combine)
             }
         }
         .padding(.horizontal, 16)
         // With no Close button there's no bar above to leave room.
         .padding(.top, result.done ? 110 : 40)
         .padding(.bottom, 24)
+    }
+}
+
+private struct TipBlock: View {
+    let tip: ShareResult.Tip
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(tip.title)
+                .font(.headline)
+            Text(tip.line)
+                .font(.subheadline)
+                .foregroundStyle(Color.inkSecondary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(18)
+        .shareBlock()
+        .accessibilityElement(children: .combine)
     }
 }
 

@@ -10,7 +10,7 @@ nonisolated struct ShareResult: Equatable {
     let symbol: String
     let title: String
     var line: String?
-    var tip: Tip?
+    var tips: [Tip] = []
     var done = false
 
     init?(_ step: ShareStep) {
@@ -21,14 +21,18 @@ nonisolated struct ShareResult: Equatable {
             symbol = "checkmark"
             title = Self.saved(count)
             line = card
-            tip = next.map { Tip(title: "\($0.name) is next", line: "Go back to earnrate to open it.") }
+            tips = Self.next(next)
             done = true
-        case .partlySaved(let count, let card, let pageSays):
+        case .partlySaved(let count, let card, let pageSays, let next):
             symbol = "list.bullet"
             title = Self.saved(count)
-            line = pageSays.map { "This page has \($0.formatted())." } ?? card
-            tip = Tip(title: pageSays == nil ? "There may be more" : "Get the rest",
-                      line: "Tap Done, scroll to the end of the page, then share it again.")
+            if let pageSays {
+                line = "This page has \(pageSays.formatted())."
+                tips = [Tip(title: "Get the rest", line: "Tap Done, scroll to the end of the page, then share it again.")]
+            } else {
+                line = card
+                tips = [Tip(title: "Didn't reach the end?", line: "Scroll down, then share it again.")] + Self.next(next)
+            }
         case .notSaved:
             symbol = "exclamationmark.triangle"
             title = "Couldn't save these deals"
@@ -38,7 +42,7 @@ nonisolated struct ShareResult: Equatable {
             title = "Couldn't read this page"
             line = Day.date(day).map { "Nothing changed. Your \($0.formatted(.dateTime.month(.abbreviated).day())) deals are still saved." }
                 ?? "Nothing changed."
-            tip = Tip(title: "Try once more", line: "Let the page finish loading, then share it again.")
+            tips = [Tip(title: "Try once more", line: "Let the page finish loading, then share it again.")]
         case .signedOut:
             symbol = "lock"
             title = "You're signed out"
@@ -60,6 +64,10 @@ nonisolated struct ShareResult: Equatable {
             title = "Nothing saved yet"
             line = "Open earnrate once, then share again."
         }
+    }
+
+    private static func next(_ bank: DealsBank?) -> [Tip] {
+        bank.map { [Tip(title: "\($0.name) is next", line: "Go back to earnrate to open it.")] } ?? []
     }
 
     private static func saved(_ count: Int) -> String {

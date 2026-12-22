@@ -5,7 +5,7 @@ nonisolated enum ShareStep: Equatable {
     case reading
     case pick([DealsCards.Card], DealsPage)
     case saved(count: Int, card: String, next: DealsBank?)
-    case partlySaved(count: Int, card: String, pageSays: Int?)
+    case partlySaved(count: Int, card: String, pageSays: Int?, next: DealsBank?)
     case notSaved
     case unreadable(lastSaved: String?)
     case signedOut
@@ -56,7 +56,7 @@ nonisolated struct ShareFlow {
         let count = page.deals.count
         return switch page.status {
         case .full: .saved(count: count, card: card.name, next: next)
-        case .partial: .partlySaved(count: count, card: card.name, pageSays: page.pageSays.flatMap { $0 > count ? $0 : nil })
+        case .partial: .partlySaved(count: count, card: card.name, pageSays: page.pageSays.flatMap { $0 > count ? $0 : nil }, next: next)
         }
     }
 
@@ -65,7 +65,7 @@ nonisolated struct ShareFlow {
     private func next(after card: DealsCards.Card) -> DealsBank? {
         guard let cards = try? inbox.cards(), let waiting = try? inbox.waiting() else { return nil }
         let shared = Set(waiting.compactMap { file in
-            if case .share(let cardId?, _, _) = file.contents { cardId } else { nil }
+            if case .share(let cardId?, _, let share) = file.contents, !isRefusal(share) { cardId } else { nil }
         })
         return cards.banks.first { bank in
             bank != card.bank && cards.cards.contains {
@@ -73,4 +73,32 @@ nonisolated struct ShareFlow {
             }
         }
     }
+
+    private func isRefusal(_ share: Data) -> Bool {
+        (try? JSONSerialization.jsonObject(with: share) as? [String: Any])?["refused"] != nil
+    }
+}
+
+// One share from start to end: only the first card picked is saved to, and
+// nothing is once the sheet is closed. Each step says whether it was taken.
+nonisolated struct ShareRun {
+    let flow: ShareFlow
+    private(set) var step = ShareStep.reading
+    private var closed = false
+
+    init(flow: ShareFlow) { self.flow = flow }
+
+    mutating func start(_ read: DealsRead) -> Bool {
+        guard !closed, step == .reading else { return false }
+        step = flow.start(read)
+        return true
+    }
+
+    mutating func pick(_ card: DealsCards.Card) -> Bool {
+        guard !closed, case .pick(_, let page) = step else { return false }
+        step = flow.save(page, for: card)
+        return true
+    }
+
+    mutating func close() { closed = true }
 }

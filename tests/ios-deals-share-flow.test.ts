@@ -28,7 +28,8 @@ struct Asked: Decodable {
     struct Refusal: Decodable { let reason: String; let bank: DealsBank? }
     let page: Page?
     let refusal: Refusal?
-    let pick: String?
+    let pick: [String]?
+    let close: String?
 }
 
 let inbox = DealsInbox(directory: URL(filePath: CommandLine.arguments[1]))
@@ -45,15 +46,18 @@ case "share":
     } else {
         read = .refused(DealsRefusal(reason: .init(rawValue: asked.refusal!.reason)!, bank: asked.refusal!.bank))
     }
-    let flow = ShareFlow(inbox: inbox, today: "${TODAY}")
-    var step = flow.start(read)
-    if case .pick(let cards, let page) = step {
+    var run = ShareRun(flow: ShareFlow(inbox: inbox, today: "${TODAY}"))
+    if asked.close == "reading" { run.close() }
+    guard run.start(read) else { print("closed"); break }
+    if case .pick(let cards, _) = run.step {
         print("pick", cards.map(\\.id).joined(separator: ","))
-        guard let card = cards.first(where: { $0.id == asked.pick }) else { break }
-        step = flow.save(page, for: card)
+        if asked.close == "pick" { run.close() }
+        for id in asked.pick ?? [] {
+            if !run.pick(cards.first { $0.id == id }!) { print("ignored", id) }
+        }
     }
-    guard let words = ShareResult(step) else { fatalError("nothing to show") }
-    print([words.title, words.line, words.tip?.title, words.tip?.line].compactMap(\\.self).joined(separator: " / "))
+    guard let words = ShareResult(run.step) else { break }
+    print(([words.title, words.line] + words.tips.flatMap { [$0.title, $0.line] }).compactMap(\\.self).joined(separator: " / "))
 case "cards":
     do {
         guard let cards = try inbox.cards() else { print("none"); break }
@@ -208,8 +212,28 @@ describe.skipIf(process.platform !== 'darwin')(
         'pick chase-freedom-unlimited,chase-freedom-flex',
       )
       expect(left(dir)).toEqual([])
-      share(dir, { ...page(), pick: 'chase-freedom-flex' })
+      share(dir, { ...page(), pick: ['chase-freedom-flex'] })
       expect(only(dir).cardId).toBe('chase-freedom-flex')
+    })
+
+    test('two cards tapped at once save to the first only', () => {
+      const dir = inbox([UNLIMITED, FLEX])
+      const pick = ['chase-freedom-flex', 'chase-freedom-unlimited']
+      expect(share(dir, { ...page(), pick })).toContain(
+        'ignored chase-freedom-unlimited',
+      )
+      expect(only(dir).cardId).toBe('chase-freedom-flex')
+    })
+
+    test('nothing is saved once the sheet is closed', () => {
+      const one = inbox()
+      expect(share(one, { ...page(), close: 'reading' })).toBe('closed')
+      expect(left(one)).toEqual([])
+      share(one, { ...refusal('nothing'), close: 'reading' })
+      expect(left(one)).toEqual([])
+      const two = inbox([UNLIMITED, FLEX])
+      share(two, { ...page(), pick: ['chase-freedom-flex'], close: 'pick' })
+      expect(left(two)).toEqual([])
     })
 
     test('the next bank is one still to do in this round', () => {
@@ -224,22 +248,24 @@ describe.skipIf(process.platform !== 'darwin')(
       const dir = inbox()
       share(dir, page('usbank'))
       expect(share(dir, page())).toBe(done)
+      const refused = inbox()
+      share(refused, refusal('signed_out', 'usbank'))
+      expect(share(refused, page())).toContain('U.S. Bank is next')
     })
 
+    const REST =
+      'Get the rest / Tap Done, scroll to the end of the page, then share it again.'
+    const END = "Didn't reach the end? / Scroll down, then share it again."
+    const NEXT = 'U.S. Bank is next / Go back to earnrate to open it.'
     test.each([
-      [{ full: false, pageSays: 112 }, 'This page has 112. / Get the rest'],
-      [
-        { full: false, pageSays: null },
-        'chase-freedom-unlimited / There may be more',
-      ],
-      [
-        { full: false, pageSays: 40 },
-        'chase-freedom-unlimited / There may be more',
-      ],
-    ])('partly loaded: %o', (more, words) => {
-      const dir = inbox()
-      expect(share(dir, page('chase', 40, more))).toBe(
-        `40 deals saved / ${words} / Tap Done, scroll to the end of the page, then share it again.`,
+      [112, CARDS, `This page has 112. / ${REST}`],
+      [null, CARDS, `chase-freedom-unlimited / ${END} / ${NEXT}`],
+      [40, CARDS, `chase-freedom-unlimited / ${END} / ${NEXT}`],
+      [null, [UNLIMITED], `chase-freedom-unlimited / ${END}`],
+    ])('partly loaded, the page says %s', (pageSays, cards, words) => {
+      const dir = inbox(cards)
+      expect(share(dir, page('chase', 40, { full: false, pageSays }))).toBe(
+        `40 deals saved / ${words}`,
       )
       expect(only(dir).share).toMatchObject({ status: 'partial' })
     })
