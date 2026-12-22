@@ -1419,6 +1419,25 @@ describe('Next card and Cards in the app', () => {
     expect(tab).not.toMatch(/(Text\(|name: )row\.card\.narrowName/)
   })
 
+  test('a pair in Best setups is Yours only when both its cards are held', async () => {
+    const one = bestSetups({ today }).pairs[0]?.cards.map((c) => c.id) ?? []
+    expect(one).toHaveLength(2)
+    const heldIn = (ids: string[]) =>
+      bestSetups({ wallet: walletWith(ids), today })
+        .pairs.find((p) => p.cards.every((c) => one.includes(c.id)))
+        ?.cards.map((c) => c.held)
+        .sort()
+    expect(heldIn(one.slice(0, 1))).toEqual([false, true])
+    expect(heldIn(one)).toEqual([true, true])
+    const view = await readFile(
+      new URL('../ios/earnrate/earnrate/BestSetupsView.swift', import.meta.url),
+      'utf8',
+    )
+    expect(view).toMatch(
+      /if row\.cards\.allSatisfy\(\\\.held\) \{\s*Text\(held\)/,
+    )
+  })
+
   test('the card list searches as Add cards does, common cards first, with the same names', () => {
     const all = cardIndex({})
     expect(all.groups.flatMap((g) => g.cards)).toHaveLength(
