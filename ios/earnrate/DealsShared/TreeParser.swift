@@ -29,6 +29,13 @@ nonisolated final class PageNode {
             || ["main", "banner", "navigation", "contentinfo", "tablist"].contains(attrs["role"] ?? "")
     }
     var isItem: Bool { ["li", "article", "tr"].contains(tag) || ["listitem", "article", "row"].contains(attrs["role"] ?? "") }
+    var isTile: Bool { isItem || attrs["tile"] == "box" }
+    // The list item or box of Chase's this is in, or is.
+    var tile: PageNode? {
+        var p: PageNode? = self
+        while let q = p, !q.isTile { p = q.parent }
+        return p
+    }
     var isHeading: Bool { tag.count == 2 && tag.first == "h" && ("1"..."6").contains(String(tag.last!)) || attrs["role"] == "heading" }
     var headingLevel: Int { attrs["role"] == "heading" ? attrs["aria-level"].flatMap { Int($0) } ?? 2 : Int(tag.dropFirst()) ?? 2 }
     var isChooser: Bool {
@@ -261,10 +268,10 @@ nonisolated final class TreeParser {
                     i = found.end - 1
                     continue
                 }
-                core = found
+                core = wholeTile(found)
             } else if leaf.kind == .label, amounts(leaf.node) == 0, !leaf.node.isWholePage, LabelPair(leaf.text) != nil,
                 !leaf.node.above(12, where: { !$0.isWholePage && amounts($0) == 1 }) {
-                core = leaf.node
+                core = wholeTile(leaf.node)
             } else { continue }
 
             var end = core.end
@@ -325,6 +332,32 @@ nonisolated final class TreeParser {
             n = p
         }
         return nil
+    }
+
+    // Out to every amount of the same tile, since one outside the box can hold
+    // its limit. A short amount and a sentence are one tile too, even where a
+    // slogan beside the sentence looks like a second store.
+    private func wholeTile(_ box: PageNode) -> PageNode {
+        func names(_ n: PageNode) -> Set<String> {
+            let part = n.first..<n.end
+            return Set((seenNames(part) + pictureNames(part) + ownNames(n)).map(Words.key))
+        }
+        lazy var own = names(box)
+        func isSameTile(_ p: PageNode) -> Bool {
+            if p.end - p.first > Self.mostLeaves, amounts(p) >= 10 { return false }
+            let (inner, outer) = (box.tile, p.tile)
+            return leaves[p.first..<p.end].allSatisfy { l in l.amount == nil || [inner, outer].contains { $0 === l.node.tile } }
+                && (shortAmounts(p) == 1 && (outer != nil || amounts(p) == 2) || names(p) == own)
+        }
+        var (out, n) = (box, box)
+        while let p = n.parent, !p.isWholePage, !n.isTile || p.above(12, where: \.isTile) {
+            if amounts(p) > amounts(n) {
+                if !isSameTile(p) { break }
+                out = p
+            }
+            n = p
+        }
+        return out
     }
 
     private func seenNames(_ part: Range<Int>) -> [String] {
