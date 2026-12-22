@@ -129,6 +129,16 @@ describe('trip dates', () => {
     expect(sheet.done).toBe('Save trip')
   })
 
+  test('a saved one has Remove trip in view under Save trip, and it still asks', () => {
+    const sheet = block(swift('TripDates.swift'), 'struct TripDatesSheet')
+    const bar = block(sheet, '.sheetBar')
+    expect(bar).toMatch(
+      /if saved != nil \{[^{]*Button\(sheet\.remove, role: \.destructive\) \{ removing = true \}\s*\.buttonStyle\(SheetChoiceStyle\(\)\)\s*\.confirmationDialog\(sheet\.removeAsk, isPresented: \$removing/,
+    )
+    expect(sheet.match(/model\.setTrip\(nil\)/g)).toHaveLength(1)
+    expect(block(bar, '.confirmationDialog(')).toContain('model.setTrip(nil)')
+  })
+
   test('it and the lists behind it sit on the warm canvas', () => {
     const trip = swift('TripDates.swift')
     for (const head of [

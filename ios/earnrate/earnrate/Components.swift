@@ -960,18 +960,6 @@ struct FeatureBadge: View {
     }
 }
 
-struct FeatureActionStyle: ButtonStyle {
-    let feature: FeatureIdentity
-
-    func makeBody(configuration: Configuration) -> some View {
-        HStack(spacing: 8) {
-            FeatureBadge(feature: feature)
-            AccentButtonStyle().makeBody(configuration: configuration)
-        }
-        .contentShape(Rectangle())
-    }
-}
-
 struct BrandDots: View {
     let diameter: CGFloat
     let spacing: CGFloat

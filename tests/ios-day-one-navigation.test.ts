@@ -109,6 +109,19 @@ describe('the welcome bonus screens', () => {
     )
   })
 
+  test("a refusal goes once what it's about changes, and one from Save's own spend-by day stays", () => {
+    const editor = swift('DayOneOfferView.swift')
+    expect(editor).toContain(
+      '.onChange(of: entered) { if failure?.entered != entered { failure = nil } }',
+    )
+    expect(editor).toContain(
+      'Entered(draft: draft, spendUnreadable: spendUnreadable, spentUnreadable: spentUnreadable)',
+    )
+    expect(editor).toContain(
+      'failure = Failure(error: error, entered: entered)',
+    )
+  })
+
   test("a spend-by day worked out for an earlier opening day isn't taken", () => {
     const editor = swift('DayOneOfferView.swift')
     expect(editor.match(/, for: asked\)/g)).toHaveLength(2)

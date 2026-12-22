@@ -383,24 +383,9 @@ struct TripDatesSheet: View {
                         .foregroundStyle(Color.inkSecondary)
                 }
                 .surfaceRows()
-
-                if saved != nil {
-                    Section {
-                        // Asked from the button itself, so the question sits
-                        // by it and leaves the dates above in view.
-                        Button(sheet.remove, role: .destructive) { removing = true }
-                            .confirmationDialog(sheet.removeAsk, isPresented: $removing, titleVisibility: .visible) {
-                                Button(sheet.remove, role: .destructive) {
-                                    model.setTrip(nil)
-                                    dismiss()
-                                }
-                            }
-                    }
-                    .surfaceRows()
-                    .gapOnPixel(headed: false)
-                }
             }
             .canvasList()
+            .contentMargins(.top, 8, for: .scrollContent)
             .navigationTitle(sheet.title)
             .navigationBarTitleDisplayMode(.inline)
             .navigationDestination(isPresented: $all) {
@@ -428,6 +413,18 @@ struct TripDatesSheet: View {
                 Button(sheet.done) { done() }
                     .buttonStyle(SheetButtonStyle())
                     .disabled(cruise ? ports.isEmpty : country == nil)
+                if saved != nil {
+                    // Asked from the button itself, so the question sits
+                    // by it and leaves the dates above in view.
+                    Button(sheet.remove, role: .destructive) { removing = true }
+                        .buttonStyle(SheetChoiceStyle())
+                        .confirmationDialog(sheet.removeAsk, isPresented: $removing, titleVisibility: .visible) {
+                            Button(sheet.remove, role: .destructive) {
+                                model.setTrip(nil)
+                                dismiss()
+                            }
+                        }
+                }
             }
         }
         .onChange(of: leave) {

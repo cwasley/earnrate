@@ -111,7 +111,7 @@ private struct MovingUpSheet: View {
                 SheetClose { dismiss() }
             }
         }
-        .presentationDetents(size.isAccessibilitySize ? [.large] : [.fraction(0.62), .large])
+        .presentationDetents(size.isAccessibilitySize ? [.large] : [.height(480), .large])
         .presentationBackground(Color.canvas)
         .sensoryFeedback(.success, trigger: appeared)
         .onAppear {
