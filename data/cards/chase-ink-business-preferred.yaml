@@ -10,6 +10,7 @@ source_urls:
   - https://creditcards.chase.com/business-credit-cards/ink/business-preferred
   - https://www.chase.com/personal/credit-cards/rewards-category-faq
   - https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC63764.html
+  - https://static.chasecdn.com/content/services/structured-document/document.en.pdf/card/benefits-center/product-benefits-guide-pdf/BGC11375_v2.pdf
 base_rate: 1
 business: true
 annual_fee: 95

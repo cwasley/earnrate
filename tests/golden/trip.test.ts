@@ -349,6 +349,43 @@ describe('#59 the trip page', () => {
   )
 
   goldenTest(
+    "#59v Active Cash's rental coverage isn't named for a trip to Ireland or used to book the car there, and nothing says a card has none",
+    () => {
+      const w = wallet(['sofi-unlimited-2', 'wells-fargo-active-cash'])
+      const home = plan(w, 'US')
+      expect(booking(home, 'travel.car_rental')?.pick?.cardId).toBe(
+        'wells-fargo-active-cash',
+      )
+      expect(coverage(home, 'car_rental')?.cardId).toBe(
+        'wells-fargo-active-cash',
+      )
+      const ireland = plan(w, 'IE')
+      expect(booking(ireland, 'travel.car_rental')?.pick?.cardId).toBe(
+        'sofi-unlimited-2',
+      )
+      expect(coverage(ireland, 'car_rental')).toMatchObject({
+        cardId: null,
+        coverage: null,
+        text: 'earnrate has none on file',
+      })
+      const uk = plan(w, 'GB')
+      expect(coverage(uk, 'car_rental')).toMatchObject({
+        cardId: null,
+        coverage: null,
+        terms: null,
+        text: "Check the bank's guide before relying on Wells Fargo Active Cash for rental car coverage there.",
+      })
+      const none = plan(wallet(['citi-double-cash']), 'US')
+      for (const row of none.coverage) {
+        expect(row.text).toBe('earnrate has none on file')
+        expect(row.text.length).toBeLessThanOrEqual(
+          'None of your cards has it'.length,
+        )
+      }
+    },
+  )
+
+  goldenTest(
     '#59h Strata Premier and Venture X: the $300 travel credit names Venture X for hotels and car rentals; once used, Premier is the engine pick with its $500-stay hotel credit and no credit tie',
     () => {
       const open = plan(

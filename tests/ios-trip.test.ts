@@ -72,7 +72,7 @@ describe('the trip page', () => {
         'Primary',
         'Chase Sapphire Preferred · up to $60,000',
       ],
-      ['phone', 'Phone', null, 'None of your cards has it'],
+      ['phone', 'Phone', null, 'earnrate has none on file'],
     ])
     expect(
       a.credits.map((c) => [c.cardId, c.figure, c.name, c.detail]),

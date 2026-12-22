@@ -578,3 +578,14 @@ test('a side with no cards says so before what could change a comparison', () =>
   const dinner = compare('Chipotle', gold, [], { amount: null }).view
   expect(dinner.headline).toBe('No comparison yet')
 })
+
+test("a rental abroad that a card's guide may leave out says to check the guide, for either person", () => {
+  const { view } = compare('Hertz', [active], [active], { country: 'GB' })
+  expect(view.protections[0]).toBe(
+    "Check the bank's guide before relying on your Wells Fargo Active Cash for rental car coverage there.",
+  )
+  expect(view.protections.join(' ')).not.toMatch(/declin|comes with/)
+  expect(
+    compare('Hertz', [active], [active], { country: 'IE' }).view.protections,
+  ).toEqual([])
+})

@@ -581,11 +581,16 @@ function quoteLengthProblems(
   })
 }
 
+// The part of a country a rental coverage can leave out that has no
+// two-letter code of its own (`not_in_part`).
+const PARTS_WITHOUT_CODES: Record<string, string> = { GB: 'Northern Ireland' }
+
 // data/protections.yaml: each card listed once per protection, its quotes
 // from its own pages, and every term it records stated in one of them: the
 // dollar amounts, the claim count, primary or secondary, and what the
 // benefit needs (the phone bill paid with the card; the rental company's
-// waiver declined), and where it holds (the U.S. only, or a country left out).
+// waiver declined), and where it holds (the U.S. only, worldwide, or a
+// country or part of one left out).
 function protectionsProblems(catalog: Catalog): string[] {
   const protections = catalog.protections
   if (!protections) return []
@@ -603,6 +608,7 @@ function protectionsProblems(catalog: Catalog): string[] {
       coverage?: string | undefined
       geography?: string | undefined
       not_in?: string[] | undefined
+      not_in_part?: string[] | undefined
       note?: string | undefined
       note_geography?: string | undefined
       evidence: { url: string; quote: string }[]
@@ -637,6 +643,12 @@ function protectionsProblems(catalog: Catalog): string[] {
         problems.push(`${where}: no quote says it's ${p.coverage}`)
       if (p.geography === 'us_only' && !said(/\b(U\.S\.|United States)/))
         problems.push(`${where}: no quote says it's for the U.S.`)
+      if (p.geography === 'worldwide') {
+        if (!said(/\bworldwide\b(?! except)/i))
+          problems.push(`${where}: no quote says it's worldwide`)
+        if (p.not_in !== undefined || p.not_in_part !== undefined)
+          problems.push(`${where}: worldwide, but it leaves places out`)
+      }
       if (p.note_geography === 'us_only') {
         if (p.note === undefined)
           problems.push(`${where}: note_geography without a note`)
@@ -647,6 +659,13 @@ function protectionsProblems(catalog: Catalog): string[] {
         const name = countryNames.of(code) ?? code
         if (!said(new RegExp(`\\b${name}\\b`)))
           problems.push(`${where}: no quote names ${name}`)
+      }
+      for (const code of p.not_in_part ?? []) {
+        const part = PARTS_WITHOUT_CODES[code]
+        if (part === undefined)
+          problems.push(`${where}: no part of ${code} is known`)
+        else if (!said(new RegExp(`\\b${part}\\b`)))
+          problems.push(`${where}: no quote names ${part}`)
       }
       for (const [re, what] of needs)
         if (!said(re)) problems.push(`${where}: no quote says ${what}`)

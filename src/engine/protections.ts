@@ -45,6 +45,10 @@ export type ProtectionNote = {
   // pick: that card, and the dollars it earns less than the pick on this
   // purchase (negative when more, null with no amount).
   trade: { cardId: string; less: number | null } | null
+  // A rental outside the U.S. where the places on file don't settle whether
+  // this card covers it: `text` says to check the bank's guide, and `cards`
+  // stays empty so nothing reads the card as covered.
+  check?: string
   text: string
   // An answer's line in the pieces a page places apart: the sentence that
   // names the covered card, any trade and the cap, then what the coverage
@@ -105,21 +109,80 @@ function entriesFor(catalog: Catalog, kind: ProtectionKind): Entry[] {
   return kind === 'cell_phone' ? p.cell_phone : p.car_rental
 }
 
-// Whether the coverage as recorded holds for a purchase in `country`: not
-// in a country the issuer leaves out, and only in the U.S. when its terms
-// are stated only there. A purchase abroad with no country named (ZZ) is
-// outside the U.S. but in no country left out, so its note says which.
-export const coversIn = (e: Entry, country: string): boolean =>
-  !(e.not_in ?? []).includes(country.toUpperCase()) &&
-  (e.geography !== 'us_only' || country.toUpperCase() === 'US')
+// recommend.ts's ABROAD, which can't be imported here (it imports this file).
+const UNNAMED_PLACE = 'ZZ'
 
-// The entries for a purchase in this category and country.
+// Whether a rental coverage holds in `country` by the places on file, or
+// 'check' when they don't settle it: a blank is not worldwide. Abroad with
+// no country named, one that leaves places out holds only if its note says
+// which.
+function holdsIn(e: Entry, country: string): 'yes' | 'no' | 'check' {
+  const at = country.toUpperCase()
+  if (e.not_in?.includes(at)) return 'no'
+  if (at === 'US') return 'yes'
+  if (e.geography === 'us_only') return 'no'
+  if (e.geography === 'worldwide') return 'yes'
+  if (e.not_in === undefined || e.not_in_part?.includes(at)) return 'check'
+  return at === UNNAMED_PLACE &&
+    (e.note === undefined || e.note_geography === 'us_only')
+    ? 'check'
+    : 'yes'
+}
+
+export const coversIn = (e: Entry, country: string): boolean =>
+  holdsIn(e, country) === 'yes'
+
+// The entries for a purchase in this category and country. A phone's have
+// no places.
 function entriesAt(
   catalog: Catalog,
   kind: ProtectionKind,
   country: string,
 ): Entry[] {
-  return entriesFor(catalog, kind).filter((e) => coversIn(e, country))
+  const entries = entriesFor(catalog, kind)
+  return kind === 'cell_phone'
+    ? entries
+    : entries.filter((e) => coversIn(e, country))
+}
+
+export const checkGuideText = (name: string): string =>
+  `Check the bank's guide before relying on ${name} for rental car coverage there.`
+
+// With none of the person's cards known to cover a rental there: the one to
+// check, the pick first, then the strongest coverage and the best earner.
+function checkFirst(
+  catalog: Catalog,
+  cards: Named[],
+  country: string,
+  pick: string | null,
+): ProtectionNote[] {
+  const entries = entriesFor(catalog, 'car_rental').filter(
+    (e) => holdsIn(e, country) === 'check',
+  )
+  const [first] = cards
+    .flatMap((c) => {
+      const e = entries.find((x) => x.card === c.cardId)
+      return e ? [{ ...c, e }] : []
+    })
+    .sort(
+      (a, b) =>
+        Number(b.cardId === pick) - Number(a.cardId === pick) ||
+        coverRank('car_rental', a.e) - coverRank('car_rental', b.e) ||
+        (b.pct ?? -Infinity) - (a.pct ?? -Infinity),
+    )
+  if (!first) return []
+  const text = checkGuideText(first.name)
+  return [
+    {
+      kind: 'car_rental',
+      coverage: null,
+      cards: [],
+      trade: null,
+      check: first.cardId,
+      text,
+      lead: text,
+    },
+  ]
 }
 
 const cardTerms = (e: Entry): ProtectionNote['cards'][number] => ({
@@ -324,7 +387,10 @@ export function heldProtections(
         (b.pct ?? -Infinity) - (a.pct ?? -Infinity),
     )
   const [best] = held
-  if (!best) return []
+  if (!best)
+    return kind === 'car_rental'
+      ? checkFirst(catalog, cards, country, pick)
+      : []
   const picked = cards.find((c) => c.cardId === pick)
   const own = held.find((h) => h.cardId === pick)
   // A covered pick is traded only for primary rental coverage it lacks.
@@ -453,7 +519,7 @@ export function counterCoverage(
       ? 'rental car coverage'
       : `${e.coverage} rental car coverage`
   const note =
-    e.not_in === undefined && e.geography === undefined
+    e.not_in === undefined && e.geography !== 'us_only'
       ? noteFor(e, country)
       : ''
   const trade =

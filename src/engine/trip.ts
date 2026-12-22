@@ -216,7 +216,7 @@ export const TRIP_TEXT = {
   backup: (network: string) => `Backup ${network}`,
   rental: 'Rental car',
   phone: 'Phone',
-  noneOnFile: 'None of your cards has it',
+  noneOnFile: 'earnrate has none on file',
   primaryCount: (n: number) =>
     `${String(n)} ${n === 1 ? 'card' : 'cards'} with primary coverage`,
   coverCount: (n: number) =>
@@ -353,6 +353,7 @@ export function heldRanking(
   date: string,
   today: string,
   travelSites = false,
+  coverCountry = country,
 ): Ranking {
   const merchant =
     typeof place === 'string' ? categoryResolution(catalog, place, null) : place
@@ -361,7 +362,7 @@ export function heldRanking(
     wallet,
     { merchant: merchant.input, amount: null, channel: null, date, country },
     merchant,
-    { credits: false, today, travelSites },
+    { credits: false, today, travelSites, coverCountry },
   )
   return {
     ranked: rec.ranked,
@@ -603,6 +604,7 @@ function heldBooking(
     today,
     today,
     true,
+    country,
   )
   const tied = tiedWith(ranking.ranked)
   const credited = tied.flatMap((r) => {

@@ -131,7 +131,7 @@ describe('the trip page with a trip saved', () => {
         'Primary',
         'Chase Sapphire Preferred · up to $60,000',
       ],
-      ['Phone', null, 'None of your cards has it'],
+      ['Phone', null, 'earnrate has none on file'],
     ])
     expect(t.abroad.how).toContain(
       'Purchases on the trip are ranked as on Mar 12, 2027, its first day.',
