@@ -59,7 +59,7 @@ export function dealsReminder(request: {
   tapped?: boolean // one was tapped since the last call
   // The day of the last share, null when nothing is saved. Left out while
   // the deals can't be used: that isn't the same as having none.
-  shared?: string | null
+  shared?: string | null | undefined
   banks?: string[] // the names of the banks shared
 }): DealsReminder {
   const { today, shared, banks = [] } = request

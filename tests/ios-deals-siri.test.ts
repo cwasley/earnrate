@@ -136,8 +136,10 @@ describe('each spoken state', () => {
       'extension DealsFailure: CustomLocalizedStringResourceConvertible',
       '\n}\n',
     )
-    const said = Object.fromEntries(
-      [...words.matchAll(/case \.(\w+): "(.*)"/g)].map((m) => [m[1], m[2]]),
+    const said = Object.fromEntries<string>(
+      [...words.matchAll(/case \.(\w+): "(.*)"/g)].map(
+        (m): [string, string] => [m[1] ?? '', m[2] ?? ''],
+      ),
     )
     expect(said).toEqual({
       off: "Deals isn't on.",
