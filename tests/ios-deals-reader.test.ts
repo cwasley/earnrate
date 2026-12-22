@@ -1907,6 +1907,21 @@ describe.skipIf(process.platform !== 'darwin')(
           '<span data-testid="not-activated-offer"></span>',
           false,
         ],
+        [
+          'added, with a class that says it is not',
+          '<span class="activated-offer--false" data-testid="activated-offer"></span>',
+          null,
+        ],
+        [
+          'added, beside the button to activate it',
+          '<span data-testid="activated-offer"></span><span class="activate-offer-button"></span>',
+          null,
+        ],
+        [
+          'not added, beside a badge that says it is',
+          '<span data-testid="activate-offer"></span><span class="activated-badge"></span>',
+          null,
+        ],
       ])('own mark: %s', (_name, mark, added) => {
         expect(
           deals(page(`<main>${card('Shop A', mark)}</main>`), USBANK).deals.map(
