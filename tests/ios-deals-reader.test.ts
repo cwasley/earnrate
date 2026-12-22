@@ -1756,8 +1756,8 @@ describe.skipIf(process.platform !== 'darwin')(
     describe('U.S. Bank: deals in counted groups', () => {
       const html = fixture('usbank-groups.html')
       // One tile as the bank builds it, with its wrappers and its own mark.
-      const card = (name: string, mark: string, extra = '') =>
-        `<section><button aria-label="Non Favorited deal"></button><button aria-disabled="false" aria-label="Offer from ${name} 5% cash back"><img alt="${name}" /><section><p>${name}</p><p>5% cash back</p></section></button><div class="vicinityCard__activate--button"><p class="vicinityCard__activate--text"><span>Online only</span></p>${mark}</div>${extra}</section>`
+      const card = (name: string, mark: string, extra = '', amount = '5%') =>
+        `<section><button aria-label="Non Favorited deal"></button><button aria-disabled="false" aria-label="Offer from ${name} ${amount} cash back"><img alt="${name}" /><section><p>${name}</p><p>${amount} cash back</p></section></button><div class="vicinityCard__activate--button"><p class="vicinityCard__activate--text"><span>Online only</span></p>${mark}</div>${extra}</section>`
       const YES =
         '<span class="vicinityCard__activated-offer" data-testid="activated-offer"></span>'
       const NO =
@@ -2022,6 +2022,38 @@ describe.skipIf(process.platform !== 'darwin')(
           )
         expect(load('Shop C', 'Shop D')).toBe('full')
         expect(load('Shop C', 'Shop A')).toBe('partial')
+      })
+
+      test('two deals from one store are read when a group holds only them', () => {
+        const load = (...amounts: string[]) => {
+          const out = deals(
+            page(
+              `<button><span aria-label="All deals is selected">All deals</span></button><section><div><h2>Pets (${String(amounts.length)})</h2><div>${amounts.map((a) => card('Shop Z', NO, '', a)).join('')}</div></div><div><h2>Travel (1)</h2><div>${card('Shop A', NO)}</div></div></section>`,
+            ),
+            USBANK,
+          )
+          return [out.status, ...out.deals.map((d) => `${d.store} ${d.amount}`)]
+        }
+        for (const amounts of [
+          ['5%', '10%'],
+          ['5%', '$5.00'],
+          ['5%', '10%', '15%'],
+        ])
+          expect(load(...amounts)).toEqual([
+            'full',
+            ...amounts.map((a) => `Shop Z ${a} cash back`),
+            'Shop A 5% cash back',
+          ])
+      })
+
+      test('two labeled amounts in one known tile are not split', () => {
+        const half = (amount: string) =>
+          `<div><button aria-label="Shop Z ${amount} cash back"></button><p>Shop Z</p><p>${amount} cash back</p></div>`
+        const both = half('5%') + half('10%') + '<p>Online only</p>'
+        expect(none(both)).toMatchObject({ refused: 'nothing', unreadable: 2 })
+        expect(
+          refused(page(`<main><ul><li>${both}</li></ul></main>`), USBANK),
+        ).toMatchObject({ refused: 'nothing', unreadable: 2 })
       })
 
       test('is no proof on Chase', () => {
