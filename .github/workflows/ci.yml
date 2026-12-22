@@ -161,3 +161,6 @@ jobs:
       - run: yarn install --frozen-lockfile
       - run: yarn mcpb:pack
       - run: yarn smoke:mcpb
+      # The deals readers are Swift, so the Linux test shards skip them.
+      - if: runner.os == 'macOS'
+        run: yarn test tests/ios-deals-reader.test.ts
