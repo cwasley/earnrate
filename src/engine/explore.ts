@@ -79,7 +79,6 @@ import {
   TRAVEL_SITES_ASSUMPTION,
   unknownStoreExploreWarning,
   placeAssumption,
-  unusedWordsText,
   ACCEPTANCE_UNCHECKED,
   foreignFeeAssumption,
 } from './text.ts'
@@ -102,7 +101,6 @@ import {
   travelSiteOf,
   type OtherBooking,
 } from './travel-sites.ts'
-import { purchaseKindLines, termQuote } from './purchase-terms.ts'
 import { supportingQuote } from './quotes.ts'
 import { taxFeeLines, taxPaidAtHome, type TaxNet } from './tax-payments.ts'
 
@@ -497,17 +495,15 @@ export function compareExplored(a: ExploreEntry, b: ExploreEntry): number {
 export function exploreCards(
   catalog: Catalog,
   query: ExploreQuery,
-  asOptions: ExploreOptions,
+  options: ExploreOptions,
   resolved?: MerchantResolution,
 ): Exploration {
+  const activationDate = activationAsOf(query.date, options.today)
   const given =
     resolved ??
     (query.merchant !== null
       ? resolvePlace(catalog, query.merchant, query.channel)
       : categoryResolution(catalog, query.category ?? 'other', query.channel))
-  const options =
-    given.said?.kind == null ? asOptions : { ...asOptions, travelSites: false }
-  const activationDate = activationAsOf(query.date, options.today)
   const checkout = checkoutChannel(catalog, query, given)
   const assumed = options.travelSites
     ? assumedBooking(catalog, checkout.merchant)
@@ -643,12 +639,10 @@ export function exploreCards(
         )
       : null
     const evidenceRule = top.matchedRule ?? 'base_rate'
-    const evidence =
-      termQuote(catalog, at, card.id, top.matchedRule) ??
-      supportingQuote(catalog, card, evidenceRule, {
-        merchantId: at.merchantId,
-        category: at.category,
-      })
+    const evidence = supportingQuote(catalog, card, evidenceRule, {
+      merchantId: at.merchantId,
+      category: at.category,
+    })
     ranked.push({
       ...top,
       issuer: card.issuer,
@@ -1161,8 +1155,6 @@ function exploreAssumptions(
   )
   const place = placeAssumption(merchant, isForeign(purchase))
   if (place !== null) assumptions.push(place)
-  const unused = unusedWordsText(merchant)
-  if (unused !== null) assumptions.push(unused)
   assumptions.push(...bookedThroughAssumptions(catalog, merchant))
   if (isForeign(purchase))
     assumptions.push(foreignFeeAssumption(purchase.country))
@@ -1217,6 +1209,5 @@ function exploreWarnings(
       `${merchant.resolvedName} may count ${alternatives.join(' or ')} instead: ${merchant.ambiguity.note}`,
     )
   }
-  warnings.push(...purchaseKindLines(catalog, merchant))
   return warnings
 }

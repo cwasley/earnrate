@@ -20,7 +20,7 @@ import { cardValuation, currencyValuation } from '../engine/valuation.ts'
 import { isValuationProfile, savedValueIds } from '../engine/profiles.ts'
 import { cardText } from '../format/card-text.ts'
 import { formatNotes } from '../format/cards.ts'
-import { resolveTyped, withCallerCategory } from '../merchants/resolve.ts'
+import { resolvePlace, withCallerCategory } from '../merchants/resolve.ts'
 import type { Wallet, WalletCard } from '../schema/wallet.ts'
 import { defined, type NamedCard } from './inputs.ts'
 import type { ServerDeps } from './server.ts'
@@ -114,7 +114,7 @@ export function makeContext(deps: ServerDeps) {
     channel: Channel | null,
     category: string | null,
   ): Promise<{ merchant: MerchantResolution; notices: string[] }> {
-    const known = resolveTyped(catalog, merchant, channel)
+    const known = resolvePlace(catalog, merchant, channel)
     const resolved =
       known.source !== 'none' || category !== null || !deps.llm
         ? {

@@ -47,19 +47,6 @@ export type MerchantResolution = {
   // How it's paid, typed after what's bought: "in store", "in app". The
   // answer then takes `channel` as given.
   channelWords?: string
-  // Words typed with the store that its name doesn't account for: a kind of
-  // purchase from data/perks.yaml's `purchase_words` ("gift card"), with the
-  // other store they name (`at`: "in target"), or neither when earnrate
-  // can't tell what they mean, so the answer says it didn't use them.
-  // `of`: whose gift card it is, when not the store's own ("visa").
-  // `cards`: store cards that work there because of `at`.
-  said?: {
-    words: string
-    kind: string | null
-    at: string | null
-    of?: string
-    cards?: string[]
-  }
   // A booking made through a travel site or agency: "Hilton through Chase
   // Travel" is ranked as that site's hotel booking and `brand` names the
   // hotel left out; "hotel through Expedia" keeps the agency, with no brand.

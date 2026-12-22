@@ -24,7 +24,7 @@ import {
   WalletAnswer,
 } from './WalletAnswer.tsx'
 import {
-  resolveTyped,
+  resolvePlace,
   withCallerCategory,
 } from '../../src/merchants/resolve.ts'
 import { askedPurchase } from './typed-amount.ts'
@@ -136,7 +136,7 @@ function explore(
     kind === null
       ? undefined
       : withCallerCategory(
-          resolveTyped(catalog, merchant, null),
+          resolvePlace(catalog, merchant, null),
           kindCategory(kind),
           catalog,
         ),

@@ -3,7 +3,6 @@ import type { Catalog } from '../schema/catalog.ts'
 import { Network } from '../schema/common.ts'
 import type { Wallet, WalletCard } from '../schema/wallet.ts'
 import { merchantFamily, settledChannel } from '../merchants/resolve.ts'
-import { purchaseTerms, termKey, type PurchaseTerms } from './purchase-terms.ts'
 import { EPSILON } from './compare.ts'
 import { isUsTerritory } from './countries.ts'
 import {
@@ -26,9 +25,6 @@ export type PurchaseContext = {
   amount: number | null
   memberships: Set<string>
   payment: PaymentMethod | null
-  // What cards' own terms say about the kind of purchase typed with the
-  // store ("gift card"): absent when none was.
-  terms?: PurchaseTerms
 }
 
 // PayPal checkout happens online, so paying through it says the channel.
@@ -45,7 +41,6 @@ export function purchaseContext(
   purchase: Pick<Purchase, 'amount' | 'date' | 'country' | 'payment'>,
 ): PurchaseContext {
   const payment = purchase.payment ?? null
-  const terms = purchaseTerms(catalog, merchant)
   return {
     category,
     merchantIds: merchantFamily(catalog, merchant.merchantId),
@@ -70,7 +65,6 @@ export function purchaseContext(
       ),
     ),
     payment,
-    ...(terms && { terms }),
   }
 }
 
@@ -102,9 +96,7 @@ export function usableAt(
 ): boolean {
   if (card.only_at)
     return (
-      merchant.merchantId !== null &&
-      (card.only_at.includes(merchant.merchantId) ||
-        merchant.said?.cards?.includes(card.id) === true)
+      merchant.merchantId !== null && card.only_at.includes(merchant.merchantId)
     )
   return (
     card.network === 'store' ||
@@ -254,15 +246,8 @@ function applicability(
   const { match, exclude } = rule
   const inCategory = (cats: string[]) =>
     cats.some((c) => categoryMatches(c, ctx.category))
-  const key = termKey(card.id, rule.id)
-  if (
-    ctx.terms?.unpaid.has(key) ||
-    (ctx.terms?.nothing.has(card.id) && !ctx.terms.paid.has(key))
-  )
-    return 'no'
-  const host = ctx.terms?.hosted.get(key)
   const named = (ids: string[] | undefined) =>
-    ids?.some((id) => ctx.merchantIds.includes(id) || id === host) ?? false
+    ids?.some((id) => ctx.merchantIds.includes(id)) ?? false
 
   if (match.categories?.length && !inCategory(match.categories)) return 'no'
   if (match.merchants?.length && !named(match.merchants)) return 'no'
@@ -391,8 +376,7 @@ export function evaluateCard(
   // A rule at exactly 0 says the purchase earns nothing, so it stands in for
   // the base rate instead of losing to it.
   const none = applying.find((r) => r.rate === 0) ?? null
-  const standardRate =
-    none?.rate ?? (ctx.terms?.nothing.has(card.id) ? 0 : card.base_rate)
+  const standardRate = none?.rate ?? card.base_rate
   const baseRate = withIntro(standardRate, none?.id ?? null, windows)
   const base: Earning = {
     rule: none,

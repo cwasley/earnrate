@@ -55,7 +55,7 @@ import { formatRecommendation } from '../../format/recommendation.ts'
 import {
   findMerchant,
   namesUsState,
-  resolveTyped,
+  resolvePlace,
   withCallerCategory,
 } from '../../merchants/resolve.ts'
 import { ALL_CARDS_NOTE, fail, type Context } from '../context.ts'
@@ -622,7 +622,7 @@ export function registerAnswerTools(
         args.merchant === undefined
           ? undefined
           : withCallerCategory(
-              resolveTyped(catalog, args.merchant, channel),
+              resolvePlace(catalog, args.merchant, channel),
               args.category ?? null,
               catalog,
             ),

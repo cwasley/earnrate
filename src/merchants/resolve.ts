@@ -2,7 +2,6 @@ import type { Channel, MerchantResolution } from '../engine/types.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import { Network } from '../schema/common.ts'
 import { stripProcessorPrefixes } from './descriptor.ts'
-import { withSaid } from './said.ts'
 import type { Merchant } from '../schema/merchant.ts'
 
 // "Café" finds "cafe" and "Häagen-Dazs" "haagen dazs": accents are dropped.
@@ -981,55 +980,14 @@ export const namesUsState = (words: string): boolean => {
 const CHANNEL_AT_END =
   /^(.+?)\s+(in store|in-store|in stores|in person|in app|in the app)$/i
 
-// The store some words are or start with, and the part that names it.
-export const knownStore = (
-  catalog: Catalog,
-  words: string,
-  whole = false,
-): Found | null => {
-  const overrides = buildIndex(catalog.merchants.overrides)
-  const seeds = buildIndex(catalog.merchants.seed)
-  if (!whole) return lookup(overrides, words) ?? lookup(seeds, words)
-  const merchant = overrides.get(words) ?? seeds.get(words)
-  return merchant ? { key: words, merchant } : null
-}
-
 // What someone typed: a store earnrate knows, else a category word
 // ("restaurants", "gas"), else unrecognized, with where it's paid when the
-// text ends in one ("in paris", "abroad"), and the other words that say
-// what's bought or where. A map's name for a place (`placeKind`) has none.
+// text ends in one ("in paris", "abroad").
 export function resolvePlace(
   catalog: Catalog,
   text: string,
   channel: Channel | null,
   placeKind: string | null = null,
-): MerchantResolution {
-  const found = placeNamed(catalog, text, channel, placeKind)
-  return placeKind === null
-    ? withSaid(catalog, text, found, (t) => resolvePlace(catalog, t, channel))
-    : found
-}
-
-// `resolvePlace` for text a person typed. Words it can't place may name
-// another business ("delta dental"), so the answer isn't sure. A map's name
-// for a store it has already matched ("Target Optical") goes to
-// `resolvePlace` and stays sure.
-export function resolveTyped(
-  catalog: Catalog,
-  text: string,
-  channel: Channel | null,
-): MerchantResolution {
-  const found = resolvePlace(catalog, text, channel)
-  return found.said?.kind === null && found.confidence === 'high'
-    ? { ...found, confidence: 'medium' }
-    : found
-}
-
-function placeNamed(
-  catalog: Catalog,
-  text: string,
-  channel: Channel | null,
-  placeKind: string | null,
 ): MerchantResolution {
   const asGiven = resolveWords(catalog, text, channel, placeKind)
   const how = CHANNEL_AT_END.exec(text.trim())
@@ -1041,7 +999,7 @@ function placeNamed(
     )
       return asGiven
     const [, head = '', words = ''] = how
-    const found = placeNamed(
+    const found = resolvePlace(
       catalog,
       head,
       channel ?? (/app/i.test(words) ? 'online' : 'in_store'),
@@ -1082,7 +1040,7 @@ function placeNamed(
   )
     return asGiven
   const qualified = CHANNEL_AT_END.test(head)
-    ? placeNamed(catalog, head, channel, placeKind)
+    ? resolvePlace(catalog, head, channel, placeKind)
     : null
   const resolved =
     qualified?.channelWords &&

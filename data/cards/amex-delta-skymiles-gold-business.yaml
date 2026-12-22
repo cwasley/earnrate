@@ -40,7 +40,7 @@ rules:
     match: { categories: [dining] }
     exclude: { merchants: [dodger-stadium, bellagio], mccs: [5813] }
     rate: 2
-    note: Worldwide, including takeout; third-party delivery counts only in the U.S. Not at bars, nightclubs, cafeterias and convenience stores. A restaurant inside a hotel, casino or event venue may not count.
+    note: Worldwide, including takeout; third-party delivery counts only in the U.S. Not at restaurants inside hotels, casinos or event venues, or at bars, nightclubs, cafeterias and convenience stores.
   - id: us-shipping
     match: { categories: [shipping] }
     rate: 2

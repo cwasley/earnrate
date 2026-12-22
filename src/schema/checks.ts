@@ -126,8 +126,7 @@ export const passedOn = (
 // data/travel-sites.yaml's quotes added to their cards' evidence, under
 // `<credit>.checkout`, the perk's id, `choose-ahead`,
 // `activation-not-backdated`, `<choice>.change-months`, `perk.<kind>`,
-// `brand-only.<currency>`, `<credit>.us-only`, `<credit>.online-only`,
-// `<rule>.<kind of purchase>`, the
+// `brand-only.<currency>`, `<credit>.us-only`, `<credit>.online-only`, the
 // protection's or `travel-site.<merchant>`, so `--cards` checks them too.
 export function withPerkEvidence(catalog: Catalog): Catalog {
   const perks = catalog.perks ?? { checkout: [], perks: [], activate: [] }
@@ -165,8 +164,6 @@ export function withPerkEvidence(catalog: Catalog): Catalog {
     add(u.card, `${u.credit}.us-only`, u.evidence)
   for (const o of perks.online_only_credits ?? [])
     add(o.card, `${o.credit}.online-only`, o.evidence)
-  for (const t of perks.purchase_words?.terms ?? [])
-    add(t.card, `${t.rule ?? 'base_rate'}.${t.kind}`, t.evidence)
   for (const p of protections.cell_phone)
     add(p.card, 'cell-phone-protection', p.evidence)
   for (const p of protections.car_rental)

@@ -34,7 +34,6 @@ import {
   normalizeMerchantName,
   resolveMerchant,
   resolvePlace,
-  resolveTyped,
 } from '../merchants/resolve.ts'
 import { effectiveMemberships } from '../engine/memberships.ts'
 import { fromEveryCardText } from '../engine/text.ts'
@@ -300,7 +299,6 @@ export async function runBest(argv: string[], io: Io): Promise<number> {
       payment: paying.payment,
     },
     { ...settings, today: io.today, travelSites: true },
-    resolveTyped(catalog, text, channelOf(values)),
   )
   io.stdout(
     values.json
