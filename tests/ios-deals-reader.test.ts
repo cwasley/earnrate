@@ -1914,6 +1914,99 @@ describe.skipIf(process.platform !== 'darwin')(
           ),
         ).toEqual([added])
       })
+
+      const status = (body: string) => deals(body, USBANK).status
+
+      test('is full when every group holds what it counts', () => {
+        expect(deals(html, USBANK)).toMatchObject({
+          page: 'offers',
+          status: 'full',
+          pageSays: null,
+        })
+      })
+
+      test.each<[string, string | RegExp, string]>([
+        ['a group one short', 'Shopping (4)', 'Shopping (5)'],
+        ['a group one over', 'Shopping (4)', 'Shopping (3)'],
+        [
+          'two groups off by one',
+          /Travel \(3\)|Entertainment \(2\)/g,
+          'Travel (4)',
+        ],
+        ['a group with no count', 'Travel (3)', 'Travel'],
+        ['a group with none loaded', '<footer>', '<h2>Home (4)</h2><footer>'],
+        [
+          'a closed group',
+          '<footer>',
+          '<button><h2>Home (4)</h2></button><footer>',
+        ],
+        [
+          'an uncounted group with none loaded',
+          '<footer>',
+          '<h2>Ending soon</h2><footer>',
+        ],
+        [
+          'a search typed',
+          '<input type="text" />',
+          '<input type="text" value="x" />',
+        ],
+        [
+          'another tab',
+          '<span aria-label="All deals is selected">All deals</span>',
+          '<span aria-label="Activated deals is selected">Activated deals</span>',
+        ],
+        [
+          'a second tab',
+          '<form',
+          '<b aria-label="Travel is selected"></b><form',
+        ],
+        [
+          'a tab not said to be on',
+          'aria-label="All deals is selected"',
+          'aria-label="All deals"',
+        ],
+        ['a filter', '<form', '<p>Deals for one card</p><form'],
+        ['more to load', '<footer>', '<button>Show more</button><footer>'],
+        ['another count of them all', '<form', '<p>All 20 deals</p><form'],
+        [
+          'a tile that cannot be read',
+          /<p>Harbor Drug<\/p>/,
+          '<p>Harbor Mart</p>',
+        ],
+      ])('is partial with %s', (_name, from, to) => {
+        const changed = html.replaceAll(
+          typeof from === 'string' ? from : new RegExp(from.source, 'g'),
+          to,
+        )
+        expect(changed).not.toBe(html)
+        expect(status(changed)).toBe('partial')
+      })
+
+      test('is partial when a repeat fills a group', () => {
+        const group = (name: string, ...stores: string[]) =>
+          `<div><h2>${name} (${String(stores.length)})</h2><div>${stores.map((s) => card(s, NO)).join('')}</div></div>`
+        const load = (...last: string[]) =>
+          status(
+            page(
+              `<button><span aria-label="All deals is selected">All deals</span></button><section>${group('Travel', 'Shop A', 'Shop B')}${group('Shopping', ...last)}</section>`,
+            ),
+          )
+        expect(load('Shop C', 'Shop D')).toBe('full')
+        expect(load('Shop C', 'Shop A')).toBe('partial')
+      })
+
+      test('is no proof on Chase', () => {
+        const body = (tag: string) =>
+          grid(
+            `<h2>Travel (2)</h2>${boxes(2)}`,
+            `<button><span ${tag}>All offers</span></button>`,
+          )
+        for (const tag of [
+          'aria-label="All offers is selected"',
+          'aria-selected="true"',
+        ])
+          expect(deals(body(tag)).status).toBe('partial')
+      })
     })
 
     test('a signed-out page is refused, whatever it advertises', () => {

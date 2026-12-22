@@ -114,6 +114,7 @@ nonisolated enum Words {
     static let suggestion = re(#"^(?:you (?:may|might)\b.*|(?:recommended|suggested|picked|selected|chosen|curated|handpicked)\b.*|(?:more|other|similar|new|popular|trending|top|featured|available|additional|related)\b.*\b(?:offers|deals)\b.*|(?:explore|discover)\b.*\b(?:offers|deals|more)\b.*|more to (?:explore|love|like)\b.*|(?:offers|deals) (?:for|you)\b.*|based on .*|because you .*|(?:just )?for you|not (?:yet )?(?:added|activated)\b.+)$"#)
     static let account = re(#"\bbalance\b|\bavailable (?:cash|credit|now|rewards)\b|\bcredit limit\b|\bminimum payment\b|\bpayment due\b|\(\s*[.•*…\u2062-]+\s*\)"#)
     static let count = re(#"^(.{2,60}?)\s*\((\d{1,3}(?:,\d{3})+|\d{1,5})\)(?:\s+view all)?$"#)
+    static let selected = re(#"^(.{2,60}) is selected$"#)
     // Headings over a section of deals, all of which are read.
     static let section = re(#"^(?:(?:just |picked |recommended |suggested |new )?for you|you (?:may|might) also like|more to explore|(?:expiring|ending) soon)$"#)
     static let allNumbered = re(#"^(?:showing |viewing )?all (\d[\d,]*) (?:cash back |merchant )?(?:offers|deals)$"#)

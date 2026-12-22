@@ -5,7 +5,9 @@ nonisolated enum USBankReader: BankReader {
         countsRepeats: true,
         needsTileMark: false,
         needsCount: true,
-        everything: re(#"^(?:all|(?:all )?(?:cash[ -]back )?(?:offers|deals))$"#))
+        everything: re(#"^(?:all|(?:all )?(?:cash[ -]back )?(?:offers|deals))$"#),
+        groupsProve: true,
+        ownLines: re(#"^(?:keyword|total amount saved to date: \$[\d,]+\.\d\d|activate deals and earn cash back when you use your eligible u\.s\. bank credit or debit cards at top retailers, restaurants and more\.)$"#))
 
     static func added(_ box: BoxStatus) -> Bool? {
         if box.isOff { return nil }
