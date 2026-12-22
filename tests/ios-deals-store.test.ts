@@ -80,7 +80,7 @@ describe.skipIf(!swiftc)('the deals file and the inbox', () => {
       // A check that fails says which on its way out.
       const { stdout } = await run(path.join(dir, 'checks'), [dir], {
         timeout: 60_000,
-      }).catch((stopped: { stdout: string }) => stopped)
+      }).catch((stopped: unknown) => stopped as { stdout: string })
       expect(stdout.trim().split('\n').at(-1)).toBe('passed')
     } finally {
       await rm(dir, { recursive: true, force: true })
@@ -110,7 +110,7 @@ describe('deals stay out of', () => {
   test("the wallet's copy, the Watch, the widgets and the Lock Screen, even when sent", () => {
     vi.useFakeTimers({ now: Date.parse(`${TODAY}T18:00:00Z`) })
     for (const make of [walletCopy, watch, widgets, shoppingTable]) {
-      const plain = make(request as never)
+      const plain = make(request)
       const sent = make({ ...request, deals: DEALS } as never)
       expect(sent).toEqual(plain)
       expect(JSON.stringify(sent)).not.toMatch(/"deals?"|Harbor Drug/)

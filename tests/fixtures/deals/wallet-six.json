@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "cards": [
+    { "id": "usbank-cash-plus" },
+    { "id": "amex-gold" },
+    { "id": "chase-freedom-unlimited" },
+    { "id": "amex-blue-cash-everyday" },
+    { "id": "citi-double-cash" },
+    { "id": "capital-one-savor" }
+  ]
+}
