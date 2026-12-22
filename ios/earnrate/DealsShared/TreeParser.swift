@@ -7,6 +7,9 @@ nonisolated final class PageNode {
     private(set) weak var parent: PageNode?
     private(set) var kids: [PageNode] = []
     private(set) var order: [Any] = []
+    private(set) var placeInParent = 0
+    // Kept, since a long list is asked again for every deal in it.
+    private(set) lazy var saysAd = Words.ad.hits(attrs["aria-label"] ?? "") || order.contains { ($0 as? String).map(Words.ad.hits) ?? false }
     var first = 0
     var end = 0
 
@@ -17,6 +20,7 @@ nonisolated final class PageNode {
         for k in (json.count > 2 ? json[2] as? [Any] : nil) ?? [] {
             if let s = k as? String { order.append(Scrub.line(s)) } else if let a = k as? [Any] {
                 let n = PageNode(a, parent: self)
+                n.placeInParent = kids.count
                 kids.append(n)
                 order.append(n)
             }
@@ -310,9 +314,9 @@ nonisolated final class TreeParser {
         if leaves[n.first..<n.end].contains(where: { Words.ad.hits($0.text) }) { return true }
         var at: PageNode? = n
         while let q = at, let p = q.parent, !p.isWholePage {
-            if Words.ad.hits(p.attrs["aria-label"] ?? "") || p.order.contains(where: { ($0 as? String).map(Words.ad.hits) ?? false }) { return true }
-            if let k = p.kids.firstIndex(where: { $0 === q }), k > 0 {
-                let before = p.kids[k - 1]
+            if p.saysAd { return true }
+            if q.placeInParent > 0 {
+                let before = p.kids[q.placeInParent - 1]
                 if before.end - before.first == 1, Words.ad.hits(leaves[before.first].text) { return true }
             }
             at = p
