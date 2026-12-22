@@ -129,6 +129,13 @@ describe('one filled button at the bottom', () => {
     expect(reveals).toContain('reveal(Self.reward)')
   })
 
+  test("My offer keeps each reward type's own figure", () => {
+    const sheet = block(swift('DayOneOfferView.swift'), 'struct DayOneOfferView')
+    expect(sheet).toMatch(
+      /\.onChange\(of: draft\.unit\) \{ old, new in\s*\(rewardText, otherRewards\) = Self\.switched\(rewardText, from: old, to: new, others: otherRewards\)/,
+    )
+  })
+
   test('a recorded purchase leaves only the ✕, with Undo in the page', () => {
     const record = block(swift('AnswerOptions.swift'), 'struct RecordSheet')
     expect(record).toContain('.sheetBar(receipt == nil)')

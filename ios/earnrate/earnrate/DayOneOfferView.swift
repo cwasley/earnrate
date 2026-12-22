@@ -13,6 +13,8 @@ struct DayOneOfferView: View {
 
     @State private var draft: OfferDraft
     @State private var rewardText: String
+    // What was typed under the units not shown: points are never dollars.
+    @State private var otherRewards: [OfferUnit: String] = [:]
     @State private var shown: DayOneOffer?
     @State private var failure: Failure?
     @State private var moving: String?
@@ -81,18 +83,23 @@ struct DayOneOfferView: View {
                     rewardLayout {
                         Text(unitLabel).accessibilityHidden(true)
                         if !size.isAccessibilitySize { Spacer(minLength: 0) }
-                        HStack(spacing: 2) {
+                        // As in DollarField: the width is the pair's, or a long
+                        // figure runs over the "$".
+                        HStack(spacing: 1) {
                             if draft.unit != .points {
-                                Text("$").accessibilityHidden(true)
+                                Text("$")
+                                    .foregroundStyle(rewardText.isEmpty ? Color.inkSecondary.opacity(0.75) : Color.primary)
+                                    .accessibilityHidden(true)
                             }
                             TextField("", text: $rewardText, prompt: Text("0").foregroundStyle(Color.inkSecondary.opacity(0.75)))
                                 .keyboardType(draft.unit == .points ? .numberPad : .decimalPad)
                                 .multilineTextAlignment(.trailing)
-                                .fixedSize(horizontal: true, vertical: false)
-                                .frame(minWidth: 44, minHeight: 44, alignment: .trailing)
+                                .fixedSize()
+                                .frame(minHeight: 44)
                                 .focused($rewardFocused)
                                 .accessibilityLabel(unitLabel)
                         }
+                        .frame(minWidth: 120, alignment: .trailing)
                         .frame(maxWidth: size.isAccessibilitySize ? .infinity : nil, alignment: .trailing)
                     }
                     .contentShape(Rectangle())
@@ -115,7 +122,7 @@ struct DayOneOfferView: View {
                         Text(card.shortName).foregroundStyle(Color.inkSecondary)
                     }
                 } footer: {
-                    if rewardText.isEmpty, let needed = start.rewardNeeded {
+                    if rewardText.isEmpty, let needed = (shown?.editor ?? start).rewardNeeded {
                         Text(needed).foregroundStyle(Color.inkSecondary)
                     }
                 }
@@ -166,6 +173,9 @@ struct DayOneOfferView: View {
                     .disabled(saving)
             }
             .task(id: draft) { await rework() }
+            .onChange(of: draft.unit) { old, new in
+                (rewardText, otherRewards) = Self.switched(rewardText, from: old, to: new, others: otherRewards)
+            }
             .onChange(of: rewardText) { draft.reward = Self.number(rewardText) }
             // Save can fill the spend-by day and then fail at once: that
             // failure is about the filled draft, so it stays.
@@ -256,6 +266,13 @@ struct DayOneOfferView: View {
     }
 
     static func latestDay(spendBy: Bool) -> Date? { spendBy ? nil : .now }
+
+    // The reward to show for a newly picked unit, empty until one is typed.
+    static func switched(_ text: String, from old: OfferUnit, to new: OfferUnit, others: [OfferUnit: String]) -> (text: String, others: [OfferUnit: String]) {
+        var kept = others
+        kept[old] = text
+        return (kept[new] ?? "", kept)
+    }
 
     // A day picked into the draft, and whether the next rework moves the
     // spend-by day to the offer's: only a new opening day does, and only
