@@ -4,6 +4,8 @@ import UIKit
 // Notifications, store nudges, memberships and point values: most people never
 // change them, so they live behind the gear.
 struct WalletSettingsSheet: View {
+    // Opens the deals sheet once this one has closed.
+    let updateDeals: () -> Void
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
@@ -65,6 +67,14 @@ struct WalletSettingsSheet: View {
                             NotifyLabel(title: settings.announcements.label, line: settings.announcements.short)
                         }
                         .disabled(model.notificationsDenied && !model.announcementsOn)
+                        if let deals = model.dealsHome, !deals.banks.isEmpty, deals.updated != nil || model.dealsRemind {
+                            SwiftUI.Toggle(isOn: Binding(get: { model.dealsRemind && model.notificationsAllowed }, set: { on in
+                                Task { await model.setDealsReminder(on) }
+                            })) {
+                                NotifyLabel(title: "Deals", line: "Once a month, when it's time to update.")
+                            }
+                            .disabled(model.notificationsDenied)
+                        }
                         if model.notificationsDenied {
                             Text(settings.reminders.denied)
                                 .foregroundStyle(Color.caution)
@@ -82,6 +92,7 @@ struct WalletSettingsSheet: View {
                         StoreNudgesSection(text: nudges, explaining: $explainingNudges, settingUp: $settingUpNudges)
                             .surfaceRows()
                     }
+                    DealsSettings(update: updateDeals)
                     if let applePay = model.home?.applePay {
                         Section {
                             RowLinkTo(title: applePay.title) { ApplePaySetupView(text: applePay) }
@@ -172,6 +183,12 @@ struct WalletSettingsSheet: View {
                 .surfaceRows()
             }
             #if DEBUG
+            .task {
+                guard DealsFixture.launched?.screen == "settings" else { return }
+                detent = .large
+                try? await Task.sleep(for: .seconds(4))
+                proxy.scrollTo(DealsSettings.anchor, anchor: .center)
+            }
             .task {
                 guard let detail = model.screenshotDetail, detail == "icloud" || detail.hasPrefix("store-alerts") else { return }
                 detent = .large
@@ -325,6 +342,42 @@ struct WalletSettingsSheet: View {
         .presentationDetents([.medium, .large], selection: $detent)
         // Solid at every height: over the deck, glass let card colors show through the footnotes.
         .presentationBackground(Color.canvas)
+    }
+}
+
+// The saved deals, or the first time's sheet, and deleting them all.
+private struct DealsSettings: View {
+    static let anchor = "deals"
+
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    let update: () -> Void
+
+    var body: some View {
+        if let trouble = model.dealsTrouble {
+            Section { DealsTroubleRow(line: trouble) }
+                .surfaceRows()
+                .id(Self.anchor)
+        } else if let home = model.dealsHome, !home.banks.isEmpty {
+            Section {
+                Button { open(home) } label: {
+                    HStack(spacing: 8) {
+                        DealsCountRow(count: home.count, font: .body)
+                        RowChevron()
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                if model.deals.state == .kept { DeleteDealsButton() }
+            }
+            .surfaceRows()
+            .id(Self.anchor)
+        }
+    }
+
+    private func open(_ home: DealsScreen) {
+        if home.updated == nil { update() } else { model.walletPath = [.deals()] }
+        dismiss()
     }
 }
 

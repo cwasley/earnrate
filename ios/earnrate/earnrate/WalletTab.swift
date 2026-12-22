@@ -4,6 +4,7 @@ import SwiftUI
 // the to-do, and the cards they've had. Looking up a store is At a store's.
 struct WalletTab: View {
     @Environment(AppModel.self) private var model
+    @State private var updatesDeals = false
 
     var body: some View {
         @Bindable var model = model
@@ -30,8 +31,13 @@ struct WalletTab: View {
                 }
             }
             .earnrateDestinations()
-            .sheet(isPresented: $model.showingSettings) {
-                WalletSettingsSheet()
+            // The deals sheet is another view's, so it waits for this one to go.
+            .sheet(isPresented: $model.showingSettings, onDismiss: {
+                guard updatesDeals else { return }
+                updatesDeals = false
+                model.showingDealsUpdate = true
+            }) {
+                WalletSettingsSheet { updatesDeals = true }
             }
         }
         .refusalAlert($model.walletRefusal)
@@ -251,7 +257,12 @@ private struct WalletList: View {
                 }
             }
 
-            if let block = model.dealsBlock { DealsBlockView(block: block) }
+            if let block = model.dealsBlock {
+                DealsBlockView(block: block)
+            } else if let trouble = model.dealsTrouble {
+                Section { DealsTroubleRow(line: trouble) }
+                    .surfaceRows()
+            }
 
             if let offer = model.walletNotificationOffer, model.showsNotificationOffer(offer) {
                 Section {

@@ -1,0 +1,267 @@
+import { execFile } from 'node:child_process'
+import { readdirSync, readFileSync } from 'node:fs'
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+import { promisify } from 'node:util'
+import { beforeAll, describe, expect, test } from 'vitest'
+import { dealsScreen, useCatalog } from '../ios/engine/entry.ts'
+import { loadCatalog } from '../src/data/load.ts'
+import { NO_DEALS } from '../src/engine/deals.ts'
+import {
+  CHASE,
+  deal,
+  merged,
+  share,
+  TODAY,
+  USBANK,
+  WALLET,
+} from './golden/deals-fixtures.ts'
+import { ROOT } from './helpers.ts'
+import { swiftc } from './ios-watch-swift.ts'
+
+const run = promisify(execFile)
+const APP = path.join(ROOT, 'ios/earnrate/earnrate')
+const SHARED = path.join(ROOT, 'ios/earnrate/DealsShared')
+const swift = (name: string) => readFileSync(path.join(APP, name), 'utf8')
+const between = (source: string, start: string, end: string) => {
+  const from = source.indexOf(start)
+  expect(from, start).toBeGreaterThan(-1)
+  const to = source.indexOf(end, from)
+  expect(to, end).toBeGreaterThan(from)
+  return source.slice(from, to)
+}
+
+const catalog = await loadCatalog()
+beforeAll(() => {
+  useCatalog(catalog)
+})
+
+const SAPPHIRE = 'chase-sapphire-preferred'
+const chase = share('chase', [
+  deal('Harbor Drug', '10% back'),
+  deal('Oak & Ember', '7% back', { added: true }),
+])
+const usbank = share('usbank', [deal('Northside Pets', '10% back')])
+const one = (day: string) => merged(NO_DEALS, chase, CHASE, day)
+const both = (day: string, second = day) =>
+  merged(one(day), usbank, USBANK, second)
+
+describe.skipIf(!swiftc)("the update sheet's banks", () => {
+  test('which are done, which is next and what each says', async () => {
+    const screen = (deals: unknown, cards = WALLET.cards) => {
+      const shown = dealsScreen({
+        deals,
+        wallet: { ...WALLET, cards },
+        today: TODAY,
+      })
+      return {
+        ...shown,
+        banks: shown?.banks.filter((b) => b.bank !== 'amex'),
+      }
+    }
+    const pair = [{ id: CHASE }, { id: SAPPHIRE }]
+    const screens = {
+      none: screen(NO_DEALS),
+      chase: screen(one(TODAY)),
+      both: screen(both(TODAY)),
+      yesterday: screen(one('2026-12-20')),
+      yesterdayBoth: screen(both('2026-12-20')),
+      month: screen(both('2026-11-21')),
+      twoCards: screen(NO_DEALS, pair),
+      oneOfTwo: screen(one(TODAY), pair),
+      oneOfTwoBefore: screen(one('2026-11-21'), pair),
+      bothOfTwo: screen(merged(one(TODAY), chase, SAPPHIRE), pair),
+    }
+    const dir = await mkdtemp(path.join(tmpdir(), 'earnrate-deals-round-'))
+    try {
+      await writeFile(path.join(dir, 'screens.json'), JSON.stringify(screens))
+      await writeFile(
+        path.join(dir, 'main.swift'),
+        readFileSync(
+          path.join(ROOT, 'tests/fixtures/deals/round-checks.swift'),
+          'utf8',
+        ),
+      )
+      await run(
+        'xcrun',
+        [
+          'swiftc',
+          '-swift-version',
+          '5',
+          '-o',
+          path.join(dir, 'checks'),
+          ...readdirSync(SHARED)
+            .filter((f) => f.endsWith('.swift'))
+            .map((f) => path.join(SHARED, f)),
+          ...[
+            'DealsRound.swift',
+            'DealsStore.swift',
+            'PreviewFeatures.swift',
+            'Models.swift',
+            'WhoPaysModels.swift',
+          ].map((f) => path.join(APP, f)),
+          path.join(ROOT, 'ios/earnrate/Shared/CardDrawing.swift'),
+          path.join(dir, 'main.swift'),
+        ],
+        { timeout: 180_000 },
+      )
+      const { stdout } = await run(
+        path.join(dir, 'checks'),
+        [path.join(dir, 'screens.json')],
+        { timeout: 60_000 },
+      )
+      expect(stdout).toMatchInlineSnapshot(`
+        "nothing: Add your deals
+          next | Chase | Freedom Unlimited | - | chase-freedom-unlimited
+          waiting | U.S. Bank | Cash+ | - | usbank-cash-plus
+        chase: Add your deals
+          done | Chase | Freedom Unlimited | 2 | chase-freedom-unlimited
+          next | U.S. Bank | Cash+ | - | usbank-cash-plus
+        chase, skipped to it again: Add your deals
+          next | Chase | Freedom Unlimited | 2 | chase-freedom-unlimited
+          waiting | U.S. Bank | Cash+ | - | usbank-cash-plus
+        both, first time: Your deals
+          done | Chase | Freedom Unlimited | 2 | chase-freedom-unlimited
+          done | U.S. Bank | Cash+ | 1 | usbank-cash-plus
+        both, opened again: Your deals
+          done | Chase | Freedom Unlimited | Today | chase-freedom-unlimited
+          done | U.S. Bank | Cash+ | Today | usbank-cash-plus
+        yesterday, usbank to do: Add your deals
+          done | Chase | Freedom Unlimited | 2 | chase-freedom-unlimited
+          next | U.S. Bank | Cash+ | - | usbank-cash-plus
+        yesterday, both: Update your deals
+          next | Chase | Freedom Unlimited | Dec 20 | chase-freedom-unlimited
+          waiting | U.S. Bank | Cash+ | Dec 20 | usbank-cash-plus
+        month: Update your deals
+          next | Chase | Freedom Unlimited | Nov 21 | chase-freedom-unlimited
+          waiting | U.S. Bank | Cash+ | Nov 21 | usbank-cash-plus
+        month, chase missed: Update your deals
+          next | Chase | Couldn't read it today | Nov 21 | chase-freedom-unlimited | failed
+          waiting | U.S. Bank | Cash+ | Nov 21 | usbank-cash-plus
+        month, chase missed before: Update your deals
+          next | Chase | Couldn't read it last time | Nov 21 | chase-freedom-unlimited | failed
+          waiting | U.S. Bank | Cash+ | Nov 21 | usbank-cash-plus
+        missed after it was read: Your deals
+          done | Chase | Freedom Unlimited | Today | chase-freedom-unlimited
+          done | U.S. Bank | Cash+ | Today | usbank-cash-plus
+        two cards: Add your deals
+          next | Chase | 2 cards | - | chase-freedom-unlimited
+        one of two: Add your deals
+          next | Chase | Sapphire Preferred is left | 2 | chase-sapphire-preferred
+        one of two, opened again: Update your deals
+          next | Chase | Sapphire Preferred is left | Today | chase-sapphire-preferred
+        one of two, a month ago: Update your deals
+          next | Chase | 2 cards | Nov 21 | chase-freedom-unlimited
+        both of two: Your deals
+          done | Chase | 2 cards | Today | chase-freedom-unlimited
+        mailto:support@earnrate.dev?subject=Couldn't read my Chase deals&body=Bank: Chase
+        earnrate: 1.9 (90)
+        Deals read: 3
+        Page says: 112
+
+
+        every row
+        3 1
+        3 1
+        1 0
+        "
+      `)
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  }, 240_000)
+})
+
+describe('My wallet', () => {
+  const wallet = swift('WalletTab.swift')
+
+  test('has the deals right under the stack, and nothing there without a block', () => {
+    const list = wallet.slice(wallet.indexOf('private var list: some View'))
+    const stack = list.indexOf('WalletStack(')
+    const block = list.indexOf('if let block = model.dealsBlock {')
+    expect(stack).toBeGreaterThan(-1)
+    expect(block).toBeGreaterThan(stack)
+    expect(list.indexOf('PlanSection(plans:')).toBeGreaterThan(block)
+    expect(wallet).not.toMatch(/\.add\b|DealsAsk|DealsNotNow/)
+  })
+
+  test('Not now hides the first ask for good', () => {
+    const block = between(
+      swift('DealsView.swift'),
+      'struct DealsBlockView: View',
+      '\n}\n',
+    )
+    expect(block).toContain(
+      'DealsNotNow { withAnimation { model.dismissDeals() } }',
+    )
+    expect(swift('AppModel.swift')).toContain('return dealsNotNow ? nil : .add')
+  })
+})
+
+test('a deals file that cannot be used is never called empty, and can be deleted', () => {
+  const view = swift('DealsView.swift')
+  const trouble = between(view, 'var dealsTrouble: String?', '\n    }\n')
+  expect(trouble).toContain('case .damaged, .failed:')
+  expect(trouble).toContain('case .newer:')
+  expect(trouble).toContain('case .unopened, .missing, .kept, .locked: nil')
+  expect(trouble).not.toMatch(/"[^"]*\b(no|none|empty)\b[^"]*"/i)
+  expect(between(view, 'struct DealsTroubleRow', '\n}\n')).toContain(
+    'DeleteDealsButton()',
+  )
+  for (const file of [
+    'WalletTab.swift',
+    'WalletSettingsSheet.swift',
+    'DealsView.swift',
+    'DealsUpdateSheet.swift',
+  ])
+    expect(swift(file), file).toContain('DealsTroubleRow(line: trouble)')
+})
+
+test('Delete all deals asks first', () => {
+  const button = between(
+    swift('DealsView.swift'),
+    'struct DeleteDealsButton: View',
+    '\n}\n',
+  )
+  expect(button).toMatch(
+    /Button\("Delete all deals", role: \.destructive\) \{ asking = true \}/,
+  )
+  expect(button.match(/model\.deleteDeals\(\)/g)).toHaveLength(1)
+  expect(button.indexOf('model.deleteDeals()')).toBeGreaterThan(
+    button.indexOf('.confirmationDialog('),
+  )
+})
+
+describe('the update sheet', () => {
+  const sheet = swift('DealsUpdateSheet.swift')
+
+  test('its button opens the bank and does nothing else', () => {
+    expect(sheet).toMatch(/\{ BankPages\.open\(next\.bank\) \}/)
+    expect(sheet.match(/BankPages\./g)).toHaveLength(1)
+  })
+
+  test('always says where the page is read', () => {
+    expect(sheet).toContain(
+      '"Read on this iPhone. Nothing is tracked or sent."',
+    )
+    const page = between(sheet, 'private struct DealsRoundPage', '\n}\n')
+    expect(page.match(/DealsPrivacy\(\)/g)).toHaveLength(2)
+  })
+
+  test('sends nothing itself: a report is an email the person sends', () => {
+    expect(sheet).not.toMatch(/URLSession|URLRequest/)
+    expect(between(sheet, 'private func report', '\n    }\n')).toContain(
+      'DealsReport.email(row.name, unread, version: version)',
+    )
+  })
+})
+
+test('no Deals screen names a bank that is switched off', () => {
+  for (const file of [
+    'DealsView.swift',
+    'DealsUpdateSheet.swift',
+    'DealsRound.swift',
+  ])
+    expect(swift(file), file).not.toMatch(/amex|american express/i)
+})
