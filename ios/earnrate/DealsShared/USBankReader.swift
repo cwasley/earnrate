@@ -5,7 +5,7 @@ nonisolated enum USBankReader: BankReader {
         countsRepeats: true,
         needsTileMark: false,
         needsCount: true,
-        everything: re(#"^(?:all|(?:all )?(?:cash back )?(?:offers|deals))$"#))
+        everything: re(#"^(?:all|(?:all )?(?:cash[ -]back )?(?:offers|deals))$"#))
 
     static func added(_ box: BoxStatus) -> Bool? {
         if box.isOff { return nil }

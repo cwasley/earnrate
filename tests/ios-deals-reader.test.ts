@@ -1753,6 +1753,119 @@ describe.skipIf(process.platform !== 'darwin')(
         }
     })
 
+    describe('U.S. Bank: deals in counted groups', () => {
+      const html = fixture('usbank-groups.html')
+      // One tile as the bank builds it, with its wrappers and its own mark.
+      const card = (name: string, mark: string, extra = '') =>
+        `<section><button aria-label="Non Favorited deal"></button><button aria-disabled="false" aria-label="Offer from ${name} 5% cash back"><img alt="${name}" /><section><p>${name}</p><p>5% cash back</p></section></button><div class="vicinityCard__activate--button"><p class="vicinityCard__activate--text"><span>Online only</span></p>${mark}</div>${extra}</section>`
+      const YES =
+        '<span class="vicinityCard__activated-offer" data-testid="activated-offer"></span>'
+      const NO =
+        '<span class="vicinityCard__activate-offer" data-testid="activate-offer"><svg><title>Activate Offer</title></svg></span>'
+      const save = (share: Page) => {
+        const out = saveDeals({
+          deals: null,
+          share,
+          cardId: USBANK_CARD,
+          wallet: WALLET,
+          readOn: '2026-12-22',
+          today: '2026-12-22',
+        })
+        if (!out.ok) throw new Error(out.reason)
+        return out.deals.deals
+      }
+
+      test('the title and the favorite button add no terms', () => {
+        const out = deals(html, USBANK)
+        expect(out.deals).toHaveLength(15)
+        expect(byStore(out, 'terms')).toEqual({
+          'Tidewater Hotel': 'Online only',
+          'Gull & Anchor Inn': null,
+          'Paper Lantern Tours': 'Online only',
+          'Velvet Curtain Cinema': 'In store only',
+          'Marble Run Arcade': null,
+          'Harbor Drug': null,
+          'Little Fox Books': 'Online only',
+          'Northside Pets': 'Online only',
+          'Juniper Hound Supply': null,
+          Dining: null,
+          Grocery: null,
+          'Fern Bakery': 'In store only',
+          'Gas / EV Charging': null,
+          'Copper Kettle Fuel': 'Pay at pump only',
+          'Willow Street Florist': null,
+        })
+      })
+
+      test('a limit in the title still marks its deals', () => {
+        for (const title of [
+          'Your online-only cash-back deals',
+          'New customer cash-back deals',
+          'Your cash-back deals on your first purchase',
+        ])
+          for (const d of deals(
+            html.replace('Your cash-back deals', title),
+            USBANK,
+          ).deals)
+            expect(d.terms).toContain(MORE)
+      })
+
+      test('a group with a limit in its heading marks only its own deals', () => {
+        const out = deals(html.replace('Travel (3)', 'New members (3)'), USBANK)
+        expect(out.deals.map((d) => d.terms?.endsWith(MORE) ?? false)).toEqual(
+          Array.from({ length: 15 }, (_, i) => i < 3),
+        )
+      })
+
+      test('ends and ways to pay come through saveDeals', () => {
+        const saved = save(deals(html, USBANK))
+        expect(saved).toHaveLength(15)
+        const by = Object.fromEntries(saved.map((d) => [d.store, d]))
+        expect(by).toMatchObject({
+          'Tidewater Hotel': {
+            ends: { date: '2026-12-29' },
+            channel: 'online',
+            unclear: false,
+          },
+          'Paper Lantern Tours': {
+            ends: { date: '2026-12-22' },
+            channel: 'online',
+            unclear: false,
+          },
+          'Little Fox Books': { ends: { date: '2026-12-24' } },
+          'Fern Bakery': { ends: null, channel: 'in_store', unclear: false },
+          'Copper Kettle Fuel': {
+            terms: 'Pay at pump only',
+            channel: null,
+            unclear: true,
+          },
+        })
+        expect(saved.filter((d) => d.unclear)).toHaveLength(1)
+      })
+
+      test('a category is the store only when the label says the offer is from it', () => {
+        const store = (line: string, label: string) => {
+          const out = read(
+            grid(
+              `<div><button aria-label="${label}"><p>${line}</p><p>5% cash back</p></button></div>`,
+            ),
+            USBANK,
+          )
+          return 'deals' in out ? out.deals.map((d) => d.store) : out.refused
+        }
+        expect(store('Dining', 'Offer from Dining 5% cash back')).toEqual([
+          'Dining',
+        ])
+        expect(store('Dining', 'Dining 5% cash back')).toBe('nothing')
+        expect(store('Harbor Drug', 'Offer from Dining 5% cash back')).toBe(
+          'nothing',
+        )
+        expect(store('Hi Jordan', 'Offer from Hi Jordan 5% cash back')).toBe(
+          'nothing',
+        )
+      })
+    })
+
     test('a signed-out page is refused, whatever it advertises', () => {
       const out = refused(fixture('signed-out.html'))
       expect(out).toMatchObject({ refused: 'signed_out', bank: 'chase' })
