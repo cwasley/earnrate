@@ -175,6 +175,15 @@ let fox = PageDeal(store: "Little Fox Books", amount: "Spend $50, earn $10.25 ba
         check(phone.bytes() == nil && store.state == .missing, "a cleared wallet kept deals")
     }
 
+    do { // Flown west over midnight: read on a day this phone hasn't reached.
+        let phone = Phone()
+        let store = await phone.open()
+        try phone.leave(page(.chase, [harbor]), chase, "2026-12-22")
+        try await take(store)
+        let left = try phone.waiting()
+        check(stores(store) == ["Harbor Drug"] && store.unread.isEmpty && left == 0, "a share dated tomorrow was lost")
+    }
+
     do { // Pages and shares that can't be read.
         let phone = Phone()
         let store = await phone.open()

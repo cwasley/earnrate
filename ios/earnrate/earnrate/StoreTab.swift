@@ -44,7 +44,7 @@ private struct StoreSearch: View {
             #endif
             .onSubmit(of: .search) { submit() }
             .task(id: query) {
-                let found = await model.suggest(query)
+                let found = await model.suggest(query, deals: true)
                 guard !Task.isCancelled else { return }
                 suggestions = found
                 suggestedFor = query

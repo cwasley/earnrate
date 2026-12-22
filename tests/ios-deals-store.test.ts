@@ -152,6 +152,14 @@ describe('deals stay out of', () => {
   })
 })
 
+test("a deal's store is offered in the search box, never to Siri or Shortcuts", () => {
+  expect(swift('AppModel.swift')).toMatch(
+    /func suggest\(_ query: String, deals: Bool = false\)[^}]*if deals \{ addDeals\(to: &fields\) \}/,
+  )
+  expect(swift('StoreTab.swift')).toContain('model.suggest(query, deals: true)')
+  expect(swift('Intents.swift')).toContain('.suggest(asked)')
+})
+
 test('a replaced wallet deletes its deals, and every change settles them', () => {
   const model = swift('AppModel.swift')
   expect(model).toMatch(/replaced: \{[^}]*try deals\.reset\(\)/)

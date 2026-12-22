@@ -237,7 +237,8 @@ nonisolated enum DealsState: Equatable {
                 } else if bank == nil {
                     try note(unread)
                 } else {
-                    var fields: [String: Any] = ["share": share, "cardId": cardId ?? "", "readOn": readOn, "today": today]
+                    // Flying west can put the phone's day before the share's.
+                    var fields: [String: Any] = ["share": share, "cardId": cardId ?? "", "readOn": readOn, "today": max(today, readOn)]
                     fields["deals"] = saved
                     fields["wallet"] = try wallet()
                     guard let data = try? await ask("saveDeals", fields),

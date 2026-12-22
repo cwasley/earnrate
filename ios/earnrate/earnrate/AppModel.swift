@@ -1431,9 +1431,11 @@ struct BillRequest: Equatable {
 
     // MARK: Engine calls
 
-    func suggest(_ query: String) async -> [Suggestion] {
+    // `deals` adds the stores of saved deals, for the search box only: Siri and
+    // Shortcuts must never be given one.
+    func suggest(_ query: String, deals: Bool = false) async -> [Suggestion] {
         var fields: [String: Any] = ["query": query]
-        addDeals(to: &fields)
+        if deals { addDeals(to: &fields) }
         let found: Suggestions? = try? await request("suggest", fields)
         return found?.suggestions ?? []
     }
