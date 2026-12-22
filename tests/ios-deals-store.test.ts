@@ -192,7 +192,7 @@ test('one file holds every bank address and way to open one', () => {
     'case .chase: ("https://secure.chase.com/web/auth/nav?navKey=reviewMerchantOffers&treatment=chase#/logon/logon/chaseOnline", .safari)',
   )
   expect(pages).toContain(
-    'case .usbank: ("https://onlinebanking.usbank.com/auth/login/", .link)',
+    'case .usbank: ("https://onlinebanking.usbank.com/digital/servicing/dominjection/cashback-deals", .link)',
   )
   expect(pages).not.toMatch(/amex/i)
 })
@@ -200,6 +200,10 @@ test('one file holds every bank address and way to open one', () => {
 test('earnrate.dev can switch off each part of Deals', () => {
   const keys = ['deals', 'dealsChase', 'dealsUSBank', 'dealsAmex']
   expect(AppOffSchema.parse(keys)).toEqual(keys)
+  // With every bank off, Siri says Deals is off, never that there are none.
+  expect(swift('AppModel.swift')).toMatch(
+    /func dealsAtStore\([^{]*\{\s*guard PreviewFeatures\.on\(\.deals\), !DealsBank\.allOn\.isEmpty else \{ throw DealsFailure\.off \}/,
+  )
 })
 
 test('the made-up deals are only in Debug builds', () => {
