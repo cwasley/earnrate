@@ -100,8 +100,11 @@ describe.each(TARGETS)(
         path.join(APP, 'earnrate.xcodeproj', 'project.xcproj'),
         'utf8',
       )
-      expect(project).toContain(
-        `{ "kind": "folder", "path": "${name}", "target-membership": [ "${name}" ] }`,
+      const { files } = JSON.parse(
+        project.replaceAll(/,(\s*[\]}])/g, '$1'),
+      ) as { files: { path?: string; 'target-membership'?: string[] }[] }
+      expect(files.find((f) => f.path === name)?.['target-membership']).toEqual(
+        [name],
       )
     })
   },

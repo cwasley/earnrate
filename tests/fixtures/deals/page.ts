@@ -211,6 +211,7 @@ export function readPage(
           return openDocument(fixture(src))
         },
         assignedNodes: () => [],
+        matches: () => !el.attrs.value,
         checked: 'checked' in el.attrs,
         selectedIndex: Math.max(
           0,
