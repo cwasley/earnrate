@@ -1864,6 +1864,56 @@ describe.skipIf(process.platform !== 'darwin')(
           'nothing',
         )
       })
+
+      test("a deal's own mark says whether it is added, never its wrappers", () => {
+        const out = deals(html, USBANK)
+        expect(out.deals.filter((d) => d.added).map((d) => d.store)).toEqual([
+          'Tidewater Hotel',
+          'Velvet Curtain Cinema',
+          'Harbor Drug',
+          'Juniper Hound Supply',
+        ])
+        expect(out.deals.filter((d) => d.added === null)).toEqual([])
+      })
+
+      test.each([
+        ['added', YES, true],
+        ['not added', NO, false],
+        [
+          'not added, with no words',
+          '<span data-testid="activate-offer"></span>',
+          false,
+        ],
+        ['both', YES + NO, null],
+        [
+          'both, with no words',
+          `${YES}<span data-testid="activate-offer"></span>`,
+          null,
+        ],
+        ['neither', '', null],
+        ['added beside Activate', `${YES}<button>Activate</button>`, null],
+        [
+          'not added beside Activated',
+          '<span data-testid="activate-offer"></span><p>Activated</p>',
+          null,
+        ],
+        [
+          'added, with a switch that is off',
+          `${YES}<div role="switch" aria-checked="false"></div>`,
+          null,
+        ],
+        [
+          'a negated name',
+          '<span data-testid="not-activated-offer"></span>',
+          false,
+        ],
+      ])('own mark: %s', (_name, mark, added) => {
+        expect(
+          deals(page(`<main>${card('Shop A', mark)}</main>`), USBANK).deals.map(
+            (d) => d.added,
+          ),
+        ).toEqual([added])
+      })
     })
 
     test('a signed-out page is refused, whatever it advertises', () => {
