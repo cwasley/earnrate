@@ -142,9 +142,11 @@ export const isAdded = (deal: SavedDeal) =>
 // ---------------------------------------------------------------------------
 // Reading an amount, its terms and its end date
 
+// NFKC makes digits of footnote marks and fractions ("$10¹" reads $101), so
+// those stay as they are, which no phrase below understands.
 const plain = (text: string) =>
   text
-    .normalize('NFKC')
+    .replace(/\P{No}+/gu, (run) => run.normalize('NFKC'))
     .replace(/[’‘]/g, "'")
     .replace(/\s+/g, ' ')
     .trim()

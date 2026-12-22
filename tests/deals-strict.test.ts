@@ -8,7 +8,12 @@ import {
   useCatalog,
 } from '../ios/engine/entry.ts'
 import { loadCatalog } from '../src/data/load.ts'
-import { isAdded, NO_DEALS, type DealsFile } from '../src/engine/deals.ts'
+import {
+  isAdded,
+  NO_DEALS,
+  parseTerms,
+  type DealsFile,
+} from '../src/engine/deals.ts'
 import {
   AMEX,
   CHASE,
@@ -109,6 +114,58 @@ describe('no dollars from terms that are not all understood', () => {
       expect(worth('Spend $50 or more, get $10 back', terms, 60).lead).toBe(
         '$10 back',
       )
+  })
+})
+
+describe('a footnote mark is never a digit', () => {
+  test.each<[string, string | null]>([
+    ['$10¹ back', 'Spend $50 or more'],
+    ['$10₁ back', 'Spend $50 or more'],
+    ['$¹10 back', 'Spend $50 or more'],
+    ['$10① back', 'Spend $50 or more'],
+    ['$10⒈ back', 'Spend $50 or more'],
+    ['$10½ back', 'Spend $50 or more'],
+    ['1¹% back', 'Spend $50 or more, up to $500 back'],
+    ['10% back', 'Spend $50 or more, up to $25² back'],
+    ['10% back', 'Spend $50 or more. 10% back, up to $25²'],
+    ['$10 back', 'Spend $5⁰ or more'],
+    ['$10 back', 'Spend $50 or more. Expires 1/3¹'],
+  ])('%s · %s', (amount, terms) => {
+    expect(worth(amount, terms, 1000)).toEqual(NOTHING)
+  })
+
+  test('nor in an end date', () => {
+    const [saved] = file([
+      deal('Best Buy', '$10 back', { ends: '1¹ days left' }),
+    ]).deals
+    expect(saved).toMatchObject({ ends: null, endsText: '1¹ days left' })
+  })
+
+  test('whatever character it is', () => {
+    const wrong: string[] = []
+    for (let code = 0x80; code < 0x20000; code++) {
+      const mark = String.fromCodePoint(code)
+      if (/\p{Nd}|\p{Cs}/u.test(mark) || !/\d/.test(mark.normalize('NFKC')))
+        continue
+      const { reward, cap, minimum } = parseTerms(
+        '10% back',
+        `Spend $50${mark} or more, up to $25${mark} back. Up to $25${mark}`,
+        { store: 'Best Buy', seen: TODAY },
+      )
+      const own = parseTerms(`$10${mark} back`, null, {
+        store: 'Best Buy',
+        seen: TODAY,
+      })
+      if (reward === null || cap !== null || minimum !== null || own.reward)
+        wrong.push(mark)
+    }
+    expect(wrong).toEqual([])
+  })
+
+  test('full-width digits are digits', () => {
+    expect(worth('＄１０ back', 'Spend ＄５０ or more', 60).lead).toBe(
+      '$10 back',
+    )
   })
 })
 
