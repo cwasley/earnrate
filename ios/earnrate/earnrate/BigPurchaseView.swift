@@ -54,7 +54,7 @@ struct BigPurchaseView: View {
                 }
             }
         }
-        .speaksWait(waiting, done: screen.map { $0.prompt ?? $0.count ?? $0.empty ?? "" })
+        .speaksWait(waiting, done: failure == nil ? screen.map { $0.prompt ?? $0.count ?? $0.empty ?? "" } : nil)
         .sensoryFeedback(.selection, trigger: pick)
         .refusalAlert($refusal)
     }

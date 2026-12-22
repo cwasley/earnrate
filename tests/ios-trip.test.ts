@@ -1,7 +1,6 @@
 import { beforeAll, describe, expect, test } from 'vitest'
 import { loadCatalog } from '../src/data/load.ts'
 import {
-  nextCard,
   travel,
   tripNote,
   useCatalog,

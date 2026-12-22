@@ -39,6 +39,9 @@ private struct NextCardList: View {
                             }
                         }
                         .dimmedWhile(waiting)
+                        // Tighter than the system's, so the tools' first row
+                        // clears the tab bar on a 6.1-inch phone.
+                        .listRowInsets(EdgeInsets(top: 11, leading: 20, bottom: 11, trailing: 20))
                     } header: {
                         NextChips(chips: next.chips)
                     }
@@ -61,6 +64,7 @@ private struct NextCardList: View {
                     .surfaceRows()
                 }
                 .listSectionSpacing(.compact)
+                .environment(\.defaultMinListRowHeight, 0)
                 .cardBackdrop(next.rows.first.map { [$0.card.art] } ?? [])
                 #if DEBUG
                 .onAppear {
@@ -115,7 +119,7 @@ struct NextOffersView: View {
                     NextChips(chips: next.chips)
                 } footer: {
                     VStack(alignment: .leading, spacing: 6) {
-                        ForEach(next.allMembers, id: \.self) { Text($0) }
+                        ForEach(next.allMembers, id: \.self) { Text($0.amountsWhole) }
                         Text(next.mayDiffer)
                     }
                     .font(.caption)
@@ -198,7 +202,7 @@ private struct NextCardAnswer<Content: View>: View {
             }
             await model.warmNextCardChips()
         }
-        .speaksWait(waiting, done: next.map(Self.spoken))
+        .speaksWait(waiting, done: failure == nil ? next.map(Self.spoken) : nil)
         .refusalAlert($refusal)
     }
 
@@ -242,14 +246,16 @@ private struct TopOffers: View {
             .alignmentGuide(.listRowSeparatorLeading) { _ in row.id == shown.last?.id ? 0 : nameColumn }
         }
         ForEach(next.members, id: \.self) {
-            Text($0)
+            Text($0.amountsWhole)
                 .font(.caption)
                 .foregroundStyle(Color.inkSecondary)
+                .fixedSize(horizontal: false, vertical: true)
         }
         if let more = next.moreLabel {
             RowLink(value: Route.nextOffers) {
                 Text(more)
                     .foregroundStyle(.tint)
+                    .frame(minHeight: 24)
             }
         }
     }
@@ -257,6 +263,11 @@ private struct TopOffers: View {
     private var nameColumn: CGFloat {
         size.isAccessibilitySize ? 0 : OfferLine.artWidth * min(scale, 2) + OfferLine.gap
     }
+}
+
+private extension String {
+    // "+$533" never breaks after its plus.
+    var amountsWhole: String { replacingOccurrences(of: "+$", with: "+\u{2060}$") }
 }
 
 // In the offers' place when none is ahead: why, and the filters' way out.
@@ -295,9 +306,9 @@ private struct BestOffer: View {
             VStack(alignment: .leading, spacing: 8) {
                 let layout = size.isAccessibilitySize
                     ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10))
-                    : AnyLayout(HStackLayout(alignment: .center, spacing: 14))
+                    : AnyLayout(HStackLayout(alignment: .center, spacing: 12))
                 layout {
-                    CardArtView(art: row.card.art, width: size.isAccessibilitySize ? 200 : 132, shine: true, scales: false)
+                    CardArtView(art: row.card.art, width: size.isAccessibilitySize ? 200 : 124, shine: true, scales: false)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(row.card.narrowName)
                             .font(.body.weight(.semibold))
@@ -340,6 +351,10 @@ private struct BestOffer: View {
     private var amount: some View {
         ViewThatFits(in: .horizontal) {
             HStack(alignment: .firstTextBaseline, spacing: 2) {
+                total.fixedSize()
+                per.fixedSize()
+            }
+            VStack(alignment: .leading, spacing: 0) {
                 total.fixedSize()
                 per.fixedSize()
             }
@@ -563,7 +578,7 @@ private struct OfferTerms: View {
 
     var body: some View {
         if let flag = row.flag {
-            Text("\(Text("\(row.fee) · \(row.asOfWhole)").foregroundStyle(Color.inkSecondary)) · \(Text("\(Image(systemName: "exclamationmark.triangle.fill")) \(flag)").foregroundStyle(Color.caution))")
+            Text("\(Text("\(row.fee) · \(row.asOfWhole)").foregroundStyle(Color.inkSecondary)) · \(Text("\(Image(systemName: "exclamationmark.triangle.fill"))\u{00A0}\(flag)").foregroundStyle(Color.caution))")
                 .font(.caption)
         } else {
             Text("\(row.fee) · \(row.asOfWhole)")

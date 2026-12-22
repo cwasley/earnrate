@@ -99,11 +99,7 @@ describe('no iPhone app screen shows a negative figure', () => {
       const from = found.length
       for (const business of [false, true]) {
         const filters = { kind: 'any' as const, noAnnualFee: false, business }
-        scan(
-          'app next card',
-          nextCard({ filters, today: TODAY }),
-          found,
-        )
+        scan('app next card', nextCard({ filters, today: TODAY }), found)
         scan(
           'app big purchase',
           bigPurchase({ business, all: true, today: TODAY }),

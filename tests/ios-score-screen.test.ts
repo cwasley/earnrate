@@ -348,11 +348,20 @@ test('every answer kept under a wallet key was worked out from that exact wallet
   expect(block(model, 'private func scoreScratch(')).toContain(
     '"scoreScratch", ["today": Day.text(.now)], sent: sent)',
   )
-  for (const ask of ['func nextCardData(', 'func bestSetups()']) {
+  for (const [ask, key] of [
+    ['func nextCardData(', 'slow(nextKey(sent, filters), "nextCard"'],
+    ['func bestSetups()', 'slow(setupsKey(sent), "bestSetups"'],
+  ] as const) {
     const body = block(model, ask)
-    expect(body).toMatch(/let sent = sending\(\)/)
-    expect(body).toMatch(/Key\(sent(, filters)?\), "(nextCard|bestSetups)"/)
+    expect(body).toContain('let sent = sending()')
+    expect(body.split('sending()')).toHaveLength(2)
+    expect(body).toContain(key)
     expect(body).toContain('sent: sent)')
+  }
+  for (const ask of ['func nextCard()', 'func warmNextCardChips()']) {
+    const body = block(model, ask)
+    expect(body).toContain('await nextCardData(')
+    expect(body).not.toContain('sending()')
   }
   const keep = block(model, 'private func keep(')
   expect(keep).toMatch(

@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process'
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { promisify } from 'node:util'
@@ -192,6 +192,19 @@ test(
   TIMEOUT,
 )
 
+test.each(['NextCardTab', 'BigPurchaseView', 'BestSetupsView'])(
+  '%s never says Loaded over an error',
+  async (view) => {
+    const swift = await readFile(
+      path.join(ROOT, `ios/earnrate/earnrate/${view}.swift`),
+      'utf8',
+    )
+    expect(swift).toMatch(
+      /\.speaksWait\(waiting, done: failure == nil \? .+ : nil\)\n/,
+    )
+  },
+)
+
 describe.skipIf(!swiftc)('a slow answer on screen', () => {
   test('shows only a real wait and drops an answer for something since left', async () => {
     const dir = await mkdtemp(path.join(tmpdir(), 'earnrate-slow-answer-'))
@@ -211,6 +224,7 @@ describe.skipIf(!swiftc)('a slow answer on screen', () => {
         'quick: a, waited false',
         'slow: b, waited true, waiting false',
         'left: c, waiting false',
+        'left for a ready one: e, waited false, waiting false',
         'failed, waiting false',
       ])
     } finally {
@@ -259,6 +273,16 @@ first.cancel()
 await left.ask("c", after: 0.5)
 await first.value
 print("left: \\(left.shown), waiting \\(left.waiting)")
+
+let ready = Screen()
+let unready = Task { await ready.ask("late", after: 1) }
+try await Task.sleep(for: .seconds(0.05))
+unready.cancel()
+ready.shown = "e"
+ready.waiting = false
+ready.waited = false
+await unready.value
+print("left for a ready one: \\(ready.shown), waited \\(ready.waited), waiting \\(ready.waiting)")
 
 let failing = Screen()
 await failing.ask("d", after: 0.5, fails: true)
