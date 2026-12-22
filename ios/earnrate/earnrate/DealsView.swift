@@ -517,18 +517,22 @@ struct DeleteDealsButton: View {
     @State private var refusal: String?
 
     var body: some View {
-        Button("Delete all deals", role: .destructive) { asking = true }
-            .buttonStyle(.borderless)
-            .destructiveText()
-            .confirmationDialog("Delete all deals?", isPresented: $asking, titleVisibility: .visible) {
-                Button("Delete all deals", role: .destructive) {
-                    Task {
-                        if await !model.deleteDeals() { refusal = "Your deals weren't deleted. Try again." }
-                    }
+        Button(role: .destructive) {
+            asking = true
+        } label: {
+            Text("Delete all deals").multilineTextAlignment(.leading)
+        }
+        .buttonStyle(.borderless)
+        .destructiveText()
+        .confirmationDialog("Delete all deals?", isPresented: $asking, titleVisibility: .visible) {
+            Button("Delete all deals", role: .destructive) {
+                Task {
+                    if await !model.deleteDeals() { refusal = "Your deals weren't deleted. Try again." }
                 }
-            } message: {
-                Text("Deals you added at your bank stay added there.")
             }
-            .refusalAlert($refusal)
+        } message: {
+            Text("Deals you added at your bank stay added there.")
+        }
+        .refusalAlert($refusal)
     }
 }

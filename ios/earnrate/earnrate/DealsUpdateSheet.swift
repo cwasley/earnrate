@@ -301,6 +301,7 @@ private struct DealsReminderAsk: View {
     @Environment(\.openURL) private var openURL
     @AppStorage("dealsReminderAnswered") private var answered = false
     @State private var pending = false
+    @State private var justSet = false
 
     var body: some View {
         if !model.dealsRemind, !answered {
@@ -316,7 +317,7 @@ private struct DealsReminderAsk: View {
                 }
             }
             .surfaceRows()
-        } else if model.dealsRemind {
+        } else if justSet {
             Section {
                 Text("You'll get a reminder once a month.")
             }
@@ -331,7 +332,10 @@ private struct DealsReminderAsk: View {
         }
         pending = true
         Task {
-            if await model.setDealsReminder(true) { answered = true }
+            if await model.setDealsReminder(true) {
+                justSet = true
+                answered = true
+            }
             pending = false
         }
     }

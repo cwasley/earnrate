@@ -251,7 +251,7 @@ test('Delete all deals asks first', () => {
     '\n}\n',
   )
   expect(button).toMatch(
-    /Button\("Delete all deals", role: \.destructive\) \{ asking = true \}/,
+    /Button\(role: \.destructive\) \{\s*asking = true\s*\}/,
   )
   expect(button.match(/model\.deleteDeals\(\)/g)).toHaveLength(1)
   expect(button.indexOf('model.deleteDeals()')).toBeGreaterThan(
