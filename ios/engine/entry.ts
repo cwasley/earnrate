@@ -587,7 +587,6 @@ import {
   resolvePlace,
   splitPurchaseText,
   withCallerCategory,
-  normalizeMerchantName,
 } from '../../src/merchants/resolve.ts'
 import { PaymentMethod, type Card, type Rule } from '../../src/schema/card.ts'
 import { currentPicks } from '../../src/engine/link-codes.ts'
@@ -1265,16 +1264,14 @@ export function suggest(request: {
           request.deals,
           amount === null ? request.query : typed.merchant,
           request.today ?? localToday(),
-          (key) =>
-            candidates.some((s) =>
-              s.terms.some((t) => normalizeMerchantName(t) === key),
-            ),
+          limit - scored.length,
+          (store) => namedStore(c, store) !== null,
         ).map((text) => asSuggestion(text, 'store'))
   if (scored.length === 0) {
     const typed = request.query.trim()
     return {
       suggestions: [
-        ...withDeals.slice(0, limit),
+        ...withDeals,
         {
           text: typed,
           kind: 'search',

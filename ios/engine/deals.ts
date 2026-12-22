@@ -535,12 +535,13 @@ export function spokenDeals<Art>(
 // The search box
 
 // Stores with a saved deal whose name has a word starting with what's typed,
-// besides `known`, which the box already suggests.
+// up to `room` of them, besides `known` ones, which the box has already.
 export function dealStores(
   saved: unknown,
   asked: string,
   today: string,
-  known: (key: string) => boolean,
+  room: number,
+  known: (store: string) => boolean,
 ): string[] {
   const file = dealsFile(saved)
   const typed = normalizeMerchantName(asked)
@@ -552,12 +553,16 @@ export function dealStores(
       !d.hidden &&
       ` ${key}`.includes(` ${typed}`) &&
       !stores.has(key) &&
-      !known(key) &&
       dealState(d, today) !== 'gone'
     )
       stores.set(key, d.store)
   }
-  return [...stores.values()].sort(
+  const shown: string[] = []
+  for (const store of [...stores.values()].sort(
     (a, b) => a.length - b.length || a.localeCompare(b),
-  )
+  )) {
+    if (shown.length >= room) break
+    if (!known(store)) shown.push(store)
+  }
+  return shown
 }
