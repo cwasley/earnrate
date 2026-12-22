@@ -9,7 +9,7 @@ nonisolated enum ChaseReader: BankReader {
 
     static func added(_ box: BoxStatus) -> Bool? {
         if box.hasButton { return box.hasIcon || box.saysAdded ? nil : false }
-        if box.saysNotAdded || box.isUnclear { return nil }
+        if box.saysNotAdded || box.isUnclear || box.isOff { return nil }
         return box.hasIcon || box.saysAdded ? true : nil
     }
 }

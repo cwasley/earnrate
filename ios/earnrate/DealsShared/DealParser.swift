@@ -91,7 +91,7 @@ nonisolated enum Words {
     static let end = re("(?<![\\p{L}\\d])(?:(?:offer |deal )?\(endLead)\\s*\(endDay)|\\d{1,3}\\s?(?:d|days?|h|hrs?|hours?) (?:left|remaining)|last day)(?=$|[\\s,;:)·]|\\.(?!\\d))")
     static let endLeadOnly = re("^(?:offer |deal )?\(endLead)\\s*")
     static let endSoon = re(#"^(?:(?:offer|deal) )?(?:expir(?:ing|es)|end(?:ing|s)) soon$|^last chance$"#)
-    static let over = re(#"^(?:(?:offer|deal) )?(?:has )?(?:expired|ended)$"#)
+    static let over = re("^(?:(?:this )?(?:offer|deal) )?(?:has |is )?(?:expired|ended)(?::? (?:on )?(?:\(endDay)|yesterday|\\d{1,3} days? ago))?[.!]?$")
     private static let endLead = #"(?:exp\.|(?:expires|expiration(?: date)?|exp|ends|(?:valid|good) (?:thru|through|until|to))\b):?(?: (?:on|in|by)\b)?"#
     private static let month = #"(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?"#
     private static let endDay = "(?:(?:(?:mon|tue|wed|thu|fri|sat|sun)[a-z]*,? )?(?:\\d{1,2}[/.-]\\d{1,2}[/.-]\\d{4}|\\d{1,2}[/.-]\\d{1,2}(?:[/.-]\\d{2})?|\\d{4}-\\d{1,2}-\\d{1,2}|\(month) \\d{1,2}(?:st|nd|rd|th)?(?:,? \\d{4}\\b)?|\(month),? \\d{4})(?:,? (?:at )?\\d{1,2}(?::\\d{2})? ?[ap]\\.?m\\.?(?: ?(?:et|ct|mt|pt|est|cst|mst|pst))?)?|today|tomorrow|\\d{1,3} ?(?:d|days?|h|hrs?|hours?|weeks?|months?))"
@@ -124,6 +124,11 @@ nonisolated enum Words {
     static let more = re(#"^(?:loading\b.*|(?:see|show|load|view)\s+(?:\d+ )?(?:more|all|additional)\b(?!.*\b(?:terms|details)\b).*|more (?:offers|deals)|page \d.*|next(?: page)?|pagination\b.*|go to page\b.*|.*\(\d[\d,]*\)\s+view all)$"#)
     static let narrowed = re(#"^(?:(?:\d[\d,]* )?(?:search )?(?:results?|matches)\b.*|showing (?:results|matches)\b.*|filter(?:ed|ing) by\b.*|(?:clear|reset|remove)\b.*\b(?:filters?|search|all)\b.*|clear|[1-9]\d* filters?(?: (?:applied|on|selected))?|filters? \([1-9]\d*\))$"#)
     static let region = re(#"^(?:main )?(?:content|region|section|list|carousel)$"#)
+    // The person's own rewards or card, which can look like a deal at a store.
+    static let ownRewards = re(#"\byou(?:['’]ve| have)? (?:earned|saved|redeemed)\b|\b(?:cash ?back|rewards?|savings?|total) (?:earned|saved|redeemed)\b|\b(?:earned|saved) (?:so far|to date|this (?:month|quarter|year)|last (?:month|quarter|year))\b|\b(?:lifetime|total) (?:cash ?back|earnings|rewards|savings)\b|^(?:my|your|.*['’]s) (?:\S+ ){0,4}card$"#)
+    static let cardDigits = re(#"\b\d{4,5}\b|\b\d(?:[ -]\d){3,}\b"#)
+    static func isCardNumber(_ s: String) -> Bool { !s.contains(where: \.isLetter) && (cardDigits.hits(s) || s.contains(Scrub.cut)) }
+    static let heart = re(#"^[♥♡❤\x{FE0F}\s]+$|^(?:(?:add|save|remove|mark)\b.* (?:to|from|as) |un)?(?:a |my |your )?(?:favou?rites?|wish ?list|heart)(?: (?:icon|button|offer|deal))?$"#)
     static let partOfPage = re(#"\b(?:carousel|slide|list|region|section|content|next|previous|amount|cash ?back|details)\b"#)
     static let logo = re(#"\s+(?:logo|icon|image)$"#)
 
@@ -191,10 +196,13 @@ nonisolated enum Words {
         let s = left.removed(from: line).trimmingCharacters(in: CharacterSet(charactersIn: " ,·-|"))
         guard s.count <= 120, s.contains(where: { $0.isLetter }), Scrub.isWhole(s) else { return nil }
         let others = [
-            chrome, notStore, category, ad, suggestion, more, numbered, upTo, account, shortAmount, amountTail, sentence, expiry, condition, count, ofTotal, inLabel, added, notAdded, signIn,
+            chrome, notStore, category, ad, suggestion, more, numbered, upTo, account, shortAmount, amountTail, sentence, expiry, over, condition, count, ofTotal, inLabel, added, notAdded, signIn,
         ]
         return others.contains { $0.hits(s) } ? nil : s
     }
+
+    static let footnoteMarks = CharacterSet(charactersIn: "*†‡§")
+    static func hasFootnote(_ s: String) -> Bool { s.rangeOfCharacter(from: footnoteMarks) != nil }
 
     static func key(_ s: String) -> String { s.lowercased().filter { $0.isLetter || $0.isNumber } }
 
@@ -224,15 +232,16 @@ nonisolated struct LabelPair {
 nonisolated struct KnownDeal {
     let store: String
     let amount: String
-    let ends: String?
+    private(set) var ends: String?
     private var phrases: [String] = []
 
     init(store: String, alias: String?, amount: String, texts: [String]) {
         (self.store, self.amount) = (store, amount)
         let found = texts.flatMap { Words.end.all(in: $0) }
-        ends = texts.first { Words.over.hits($0) } ?? found.first ?? texts.first { Words.endSoon.hits($0) }
+        ends = found.first ?? texts.first { Words.endSoon.hits($0) }
         // A label's shorter form of the store's name.
         phrases = Self.phrases([store] + (alias.map { Words.key(store).contains(Words.key($0)) ? [$0] : [] } ?? []))
+        ends = texts.lazy.map(rest).first { Words.over.hits($0) } ?? ends
     }
 
     private static func phrases(_ all: [String]) -> [String] { all.filter { !$0.isEmpty }.sorted { $0.count > $1.count } }
@@ -279,6 +288,7 @@ nonisolated struct KnownDeal {
     func explains(_ line: String) -> Bool {
         guard Scrub.isWhole(line) else { return false }
         let rest = rest(of: line)
+        if Words.hasFootnote(rest) { return false }
         return !rest.contains { $0.isLetter || $0.isNumber } || Words.isFiller(rest) || Words.notAdded.hits(rest) || Words.endSoon.hits(rest) || Words.over.hits(rest)
             || Words.control.hits(rest) || Words.control.hits(line)
     }
@@ -303,7 +313,7 @@ nonisolated struct DealTerms {
 
     mutating func add(_ line: String, store: String) {
         if kept.contains(where: { $0.lowercased() == line.lowercased() }) { return }
-        if line.count > Self.mostInLine || Words.isPersonal(line, store: store) || kept.reduce(line.count, { $0 + $1.count }) > Self.mostInAll {
+        if !line.contains(where: { $0.isLetter || $0.isNumber }) || line.count > Self.mostInLine || Words.isPersonal(line, store: store) || kept.reduce(line.count, { $0 + $1.count }) > Self.mostInAll {
             isShort = true
         } else { kept.append(line) }
     }
@@ -319,6 +329,8 @@ nonisolated struct BoxStatus {
     var marks: [String] = []
     var tiles: [String] = []
     var pressed = false
+    // A switch, checkbox or button of the deal's that isn't a heart is off.
+    var isOff = false
     private(set) var saysAdded = false
     private(set) var saysNotAdded = false
     // It speaks of adding in words that aren't plainly one or the other.
@@ -337,5 +349,4 @@ nonisolated struct BoxStatus {
     var isYes: Bool { saysAdded && !saysNotAdded && !isUnclear }
     var hasButton: Bool { tiles.contains { $0 == "button" || $0 == "both" } }
     var hasIcon: Bool { tiles.contains { $0 == "icon" || $0 == "both" } }
-    var mayNotBeAdded: Bool { saysNotAdded || isUnclear || hasButton || marks.contains { Words.markSays($0) == false } }
 }

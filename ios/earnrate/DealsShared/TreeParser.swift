@@ -30,6 +30,7 @@ nonisolated final class PageNode {
     }
     var isItem: Bool { ["li", "article", "tr"].contains(tag) || ["listitem", "article", "row"].contains(attrs["role"] ?? "") }
     var isHeading: Bool { tag.count == 2 && tag.first == "h" && ("1"..."6").contains(String(tag.last!)) || attrs["role"] == "heading" }
+    var headingLevel: Int { attrs["role"] == "heading" ? attrs["aria-level"].flatMap { Int($0) } ?? 2 : Int(tag.dropFirst()) ?? 2 }
     var isChooser: Bool {
         ["tab", "radio", "checkbox", "option", "menuitem"].contains(attrs["role"] ?? "") || isSelected
     }
@@ -37,6 +38,11 @@ nonisolated final class PageNode {
     private var states: [String?] { [attrs["aria-selected"], attrs["aria-checked"], attrs["aria-pressed"]] }
     var isOn: Bool { isSelected || states.contains("true") }
     var isOff: Bool { !isOn && states.contains("false") }
+    // Not a tab or an option, whose state is only which one is showing.
+    var isOffSwitch: Bool {
+        tag != "select" && [attrs["aria-checked"], attrs["aria-pressed"]].contains { ["false", "mixed"].contains($0 ?? "") }
+            || ["off", "unchecked"].contains(attrs["state"]?.lowercased() ?? "")
+    }
     var isControl: Bool { isChooser || isOff || tag == "button" || attrs["role"] == "button" }
 
     func isInside(_ n: PageNode) -> Bool {
@@ -65,7 +71,9 @@ nonisolated private struct Leaf {
     var isPartOfAmount = false
 
     var isText: Bool { kind == .seen || kind == .label }
-    var hasWords: Bool { isText && (text.contains { $0.isLetter || $0.isNumber } || !Scrub.isWhole(text)) }
+    var isPlainWords: Bool { isText && (text.contains { $0.isLetter || $0.isNumber } || !Scrub.isWhole(text)) }
+    // A footnote mark points to a limit that's somewhere else.
+    var hasWords: Bool { isPlainWords || isText && Words.hasFootnote(text) }
     var isStatusTile: Bool { kind == .tile && ["icon", "button", "both"].contains(text) }
 }
 
@@ -74,8 +82,6 @@ nonisolated private struct Box {
     let deal: PageDeal
     // A picture or label names the store too.
     let isConfirmed: Bool
-    // Something in the box says the deal isn't added.
-    let mayNotBeAdded: Bool
 }
 
 nonisolated private enum BoxRead { case deal(Box), unreadable, unmarked, ad }
@@ -90,6 +96,8 @@ nonisolated final class TreeParser {
     private let root: PageNode
     private var leaves: [Leaf] = []
     private var on: [PageNode] = []
+    private var offSwitches: [PageNode] = []
+    private var holdsOffSwitch = Set<ObjectIdentifier>()
     private var amountsBefore = [0]
     private var isCapped = false
 
@@ -98,9 +106,13 @@ nonisolated final class TreeParser {
         root = PageNode(json, parent: nil)
         flatten(root, hidden: false)
         findAmounts()
+        for n in offSwitches where !isHeart(n) {
+            var p: PageNode? = n
+            while let q = p, !q.isWholePage, holdsOffSwitch.insert(ObjectIdentifier(q)).inserted { p = q.parent }
+        }
     }
 
-    func read(addedPage: Bool, cutShort: Bool) -> DealsRead {
+    func read(cutShort: Bool) -> DealsRead {
         let said = leaves.filter(\.isText).map(\.text)
         if said.contains(where: { Words.signIn.hits($0) }), !said.contains(where: { Words.signOut.hits($0) }) {
             return .refused(DealsRefusal(reason: .signedOut, bank: bank))
@@ -117,12 +129,13 @@ nonisolated final class TreeParser {
         let lostSome = leaves.indices.contains { !inBox[$0] && leaves[$0].kind == .dropped && !isSitesOwn($0, boxes) }
         let isAllUnderstood = !lostSome && outside.allSatisfy { isOther[$0] || isUnderstood($0) }
 
-        let view = view(boxes, outside, addedPage: addedPage)
-        // Where the bank marks some of its deals added, one with no mark isn't known to be.
-        let addedList = view.kind == .added && !boxes.contains { $0.deal.added == true } ? inAddedList(boxes, inBox) : []
+        let view = view(boxes, outside)
+        let limited = underLimits(boxes, inBox, isOther)
         let deals = Self.different(boxes.enumerated().map { k, box in
             var d = box.deal
-            if d.added == nil, !box.mayNotBeAdded, addedList.contains(k) { d.added = true }
+            if limited.contains(k), d.terms?.hasSuffix(DealTerms.more) != true {
+                d.terms = [d.terms, DealTerms.more].compactMap { $0 }.joined(separator: " · ")
+            }
             return d
         })
         // Two readings of one deal can differ enough to look like two deals.
@@ -142,13 +155,10 @@ nonisolated final class TreeParser {
         }
         if shares.contains(where: { $0.0 * 2 < $0.1 }) { return refusal(.tooLittle) }
 
-        // The engine takes every deal on the added page as added unless it's
-        // told otherwise, so a mixed page can't go by that name.
-        let isAdded = view.kind == .added && deals.allSatisfy { $0.added == true } && !lostSome
-        let isFull = (view.kind == .added ? isAdded : view.kind == .offers) && !view.isNarrowed && !cutShort && !isCapped && unreadable == 0 && isAllUnderstood && isDistinct
+        let isFull = view.isOfAll && !view.isNarrowed && !cutShort && !isCapped && unreadable == 0 && isAllUnderstood && isDistinct
             && !outside.contains { Words.more.hits(leaves[$0].text) } && counts.agree(deals: deals.count, boxes: boxes.count, rules)
         return .page(DealsPage(
-            bank: bank, page: isAdded ? .added : .offers, status: isFull ? .full : .partial, pageSays: pageSays, deals: deals))
+            bank: bank, page: .offers, status: isFull ? .full : .partial, pageSays: pageSays, deals: deals))
     }
 
     // MARK: Text in page order
@@ -156,6 +166,7 @@ nonisolated final class TreeParser {
     private func flatten(_ n: PageNode, hidden: Bool) {
         n.first = leaves.count
         if n.isOn { on.append(n) }
+        if n.isOffSwitch { offSwitches.append(n) }
         let hidden = hidden || n.attrs["sr"] != nil
         func add(_ text: String, _ kind: Leaf.Kind) {
             guard !text.isEmpty else { return }
@@ -180,7 +191,7 @@ nonisolated final class TreeParser {
 
     private func findAmounts() {
         // Bullets and icons between two parts of an amount don't part them.
-        let seen = leaves.indices.filter { i in leaves[i].kind == .seen && (leaves[i].hasWords || leaves[i].text.contains("$")) }
+        let seen = leaves.indices.filter { i in leaves[i].kind == .seen && (leaves[i].isPlainWords || leaves[i].text.contains("$")) }
         for (at, i) in seen.enumerated() {
             let s = leaves[i].text
             func neighbor(_ step: Int) -> Leaf? {
@@ -365,7 +376,10 @@ nonisolated final class TreeParser {
         if leaves[part].contains(where: { $0.isBroken || $0.kind == .dropped }) || isCutOff(node) { return .unreadable }
 
         let pairs = leaves[part].filter { $0.kind == .label }.compactMap { LabelPair($0.text) }
-        guard let (store, isConfirmed) = store(core, node, pairs) else { return .unreadable }
+        guard let (name, isConfirmed) = store(core, node, pairs) else { return .unreadable }
+        // The mark itself stays with the terms.
+        let store = name.trimmingCharacters(in: Words.footnoteMarks.union(.whitespaces))
+        if store.isEmpty || !rules.needsTileMark && isPersonsOwn(store, node) { return .unreadable }
         let seen = part.filter { leaves[$0].amount != nil }
         guard seen.isEmpty || isOneAmount(node) else { return .unreadable }
         let amounts = seen.compactMap { leaves[$0].amount } + pairs.map(\.amount)
@@ -392,17 +406,25 @@ nonisolated final class TreeParser {
             deal: PageDeal(
                 store: store, amount: amount, terms: terms.text, ends: known.ends, added: bank.reader.added(status),
                 channel: online == inStore ? nil : online ? .online : .inStore),
-            isConfirmed: isConfirmed,
-            mayNotBeAdded: status.mayNotBeAdded))
+            isConfirmed: isConfirmed))
+    }
+
+    // Without the bank's own mark, a card or a rewards total can look like a deal.
+    private func isPersonsOwn(_ store: String, _ node: PageNode) -> Bool {
+        if Words.ownRewards.hits(store) { return true }
+        if node.isItem || !pictureNames(node.first..<node.end).isEmpty { return false }
+        return Words.cardDigits.hits(store)
+            || leaves[node.first..<node.end].contains { $0.hasWords && (Words.ownRewards.hits($0.text) || Words.isCardNumber($0.text)) }
     }
 
     private func status(_ n: PageNode, _ known: KnownDeal, _ knownToo: KnownDeal) -> BoxStatus {
         var out = BoxStatus()
-        let said = (n.first..<n.end).filter { leaves[$0].hasWords }.map { leaves[$0] }
+        out.isOff = hasOffSwitch(n)
+        let said = (n.first..<n.end).filter { leaves[$0].isPlainWords }.map { leaves[$0] }
         func isWhole(_ l: Leaf) -> Bool {
             l.isPartOfAmount || known.explains(l.text) || [Words.condition, Words.sentence, Words.end].contains { $0.hits(l.text) }
         }
-        for (at, l) in said.enumerated() where !l.node.isChooser {
+        for (at, l) in said.enumerated() where !l.node.isChooser && !Words.heart.hits(l.text) {
             let isAlone = [at - 1, at + 1].allSatisfy { !said.indices.contains($0) || isWhole(said[$0]) }
             out.hear((l.kind == .seen ? known : knownToo).rest(of: l.text), isAlone: isAlone)
         }
@@ -416,6 +438,23 @@ nonisolated final class TreeParser {
             }
         }
         return out
+    }
+
+    // In the box, or around it on the same tile.
+    private func hasOffSwitch(_ n: PageNode) -> Bool {
+        var at: PageNode? = n
+        while let q = at, !q.isWholePage, q === n || amounts(n) > 0 && amounts(q) == amounts(n) {
+            if holdsOffSwitch.contains(ObjectIdentifier(q)) { return true }
+            if q.isItem || q.attrs["tile"] == "box" { return false }
+            at = q.parent
+        }
+        return false
+    }
+
+    private func isHeart(_ n: PageNode) -> Bool {
+        guard n.end - n.first <= Self.mostLeaves, n.tag != "input" || (n.parent?.order.count ?? 0) <= Self.mostLeaves else { return false }
+        let says = n.tag == "input" ? wordsBeside(n) : words(n)
+        return !says.isEmpty && says.allSatisfy { Words.heart.hits($0) }
     }
 
     // Text of the deal's own tile, or right beside it, that the box doesn't
@@ -520,16 +559,16 @@ nonisolated final class TreeParser {
     // MARK: How much of the page this is
 
     private struct View {
-        // Nil when the page doesn't say which of the two it is.
-        let kind: DealsPage.Kind?
+        // It says it's a list of all the deals, and no other tab is on.
+        let isOfAll: Bool
         // A tab, filter or search leaves some deals out.
         let isNarrowed: Bool
-        // The tab that's on holds everything of its kind.
+        // The tab that's on is the one for all of them.
         let isWholeTab: Bool
     }
 
     private struct Counts {
-        var all: [Int] = []        // "All offers (86)", of the kind of page this is
+        var all: [Int] = []        // "All offers (86)"
         var elsewhere: [Int] = []  // the same on a tab that's off
         var numbered: [Int] = []   // "86 offers"
         var ofTotals: [Int] = []   // "12 of 86"
@@ -552,24 +591,18 @@ nonisolated final class TreeParser {
         rules.everything.hits(Words.count.groups(text)?[1] ?? text)
     }
 
-    private func view(_ boxes: [Box], _ outside: [Int], addedPage: Bool) -> View {
+    private func view(_ boxes: [Box], _ outside: [Int]) -> View {
         let inBoxes = Set(boxes.map { ObjectIdentifier($0.node) })
-        var hasAdded = false
-        var hasAll = false
         var isWholeTab = false
+        var hasOtherTab = false
         var isNarrowed = outside.contains { Words.narrowed.hits(leaves[$0].text) }
         for n in on where !n.above(200, where: { inBoxes.contains(ObjectIdentifier($0)) }) {
             var says = words(n)
             if says.isEmpty, n.tag == "input" { says = wordsBeside(n) }
-            if says.contains(where: { Words.addedTab.hits($0) }) { hasAdded = true } else if says.count == 1, isEverything(says[0]) {
-                hasAll = true
-                isWholeTab = isWholeTab || says[0].lowercased().hasPrefix("all")
-            } else { isNarrowed = true }
+            if says.count != 1 || !isEverything(says[0]) { isNarrowed = true } else if says[0].lowercased().hasPrefix("all") { isWholeTab = true } else { hasOtherTab = true }
         }
-        if hasAdded { return View(kind: .added, isNarrowed: isNarrowed, isWholeTab: true) }
-        if addedPage { return View(kind: hasAll ? nil : .added, isNarrowed: isNarrowed, isWholeTab: false) }
-        let isOffers = hasAll || outside.contains { countOfAll($0) != nil }
-        return View(kind: isOffers ? .offers : nil, isNarrowed: isNarrowed, isWholeTab: isWholeTab)
+        let isOfAll = !hasOtherTab && (isWholeTab || outside.contains { countOfAll($0) != nil })
+        return View(isOfAll: isOfAll, isNarrowed: isNarrowed, isWholeTab: isWholeTab)
     }
 
     private func words(_ n: PageNode) -> [String] {
@@ -608,9 +641,9 @@ nonisolated final class TreeParser {
         for i in outside {
             let text = leaves[i].text
             if let n = everyCount(i) {
-                if view.kind == .added || isOff(i) { out.elsewhere.append(n) } else { out.all.append(n) }
+                if isOff(i) { out.elsewhere.append(n) } else { out.all.append(n) }
             } else if let g = Words.count.groups(text), let n = Words.number(g[2]), n > 0 {
-                if view.kind == .added, Words.addedTab.hits(text), !isOff(i) { out.all.append(n) } else if leaves[i].kind == .seen, !leaves[i].node.above(2, where: \.isControl) {
+                if leaves[i].kind == .seen, !leaves[i].node.above(2, where: \.isControl) {
                     heads.append((i, n, leaves[i].node.above(2) { $0.isHeading }))
                 }
             } else if let n = Words.numbered.groups(text).flatMap({ Words.number($0[1]) }) {
@@ -665,31 +698,62 @@ nonisolated final class TreeParser {
         if l.kind == .label, Words.region.hits(l.text) { return true }
         if Words.category.hits(l.text), l.node.above(2, where: \.isControl) { return true }
         return [
-            Words.title, rules.everything, Words.addedTab, Words.allNumbered, Words.numbered, Words.numberedOf, Words.count, Words.section, Words.endSoon, Words.control, Words.signOut, Words.ad,
+            Words.title, rules.everything, Words.allNumbered, Words.numbered, Words.numberedOf, Words.count, Words.section, Words.endSoon, Words.control, Words.signOut, Words.ad,
         ].contains { $0.hits(l.text) }
     }
 
-    // The boxes with nothing between them and the added tab that could start a
-    // list of other deals.
-    private func inAddedList(_ boxes: [Box], _ inBox: [Bool]) -> Set<Int> {
+    // The deals under a heading that may be a limit on them, as in "Online only".
+    private func underLimits(_ boxes: [Box], _ inBox: [Bool], _ isOther: [Bool]) -> Set<Int> {
+        var startsBefore = [Int](repeating: 0, count: leaves.count + 1)
+        for b in boxes { startsBefore[b.node.first + 1] += 1 }
+        for i in leaves.indices { startsBefore[i + 1] += startsBefore[i] }
+        // The heading of a tile that couldn't be read is over nothing.
+        func isInTile(_ n: PageNode) -> Bool {
+            n.above(12) { ($0.isItem || $0.attrs["tile"] != nil) && startsBefore[$0.end] == startsBefore[$0.first] }
+        }
         var out = Set<Int>()
         var next = 0
-        var isAdded = true
-        var isAfterBox = false
+        // The headings a deal here is under, outermost first.
+        var open: [(node: PageNode, level: Int, isLimit: Bool)] = []
         for i in leaves.indices {
             while next < boxes.count, boxes[next].node.first <= i {
-                if isAdded { out.insert(next) }
-                (next, isAfterBox) = (next + 1, true)
+                if open.contains(where: \.isLimit) { out.insert(next) }
+                next += 1
             }
-            let l = leaves[i]
-            if inBox[i] || !l.isText && l.kind != .dropped { continue }
-            if l.kind == .dropped { isAdded = isAdded && l.text == "site" && !isAfterBox } else if Words.addedTab.hits(l.text), !isOff(i) {
-                (isAdded, isAfterBox) = (true, false)
-            } else if l.hasWords, !isOff(i), !Words.signOut.hits(l.text), !Words.control.hits(l.text) || l.node.above(2, where: \.isHeading),
-                isAfterBox || !(Words.title.hits(l.text) || Words.numbered.hits(l.text) || l.kind == .label && Words.region.hits(l.text))
-            { isAdded = false }
+            if inBox[i] || isOther[i] { continue }
+            guard let (node, level) = heading(i), !isInTile(node) else { continue }
+            let text = leaves[i].text
+            let isLimit = leaves[i].kind == .dropped || !isPlainHeading(text)
+            if let last = open.last, last.node === node {
+                open[open.count - 1].isLimit = last.isLimit || isLimit
+                continue
+            }
+            if !isLimit, text.lowercased().hasPrefix("all") { open = [] }
+            open.removeAll { $0.level >= level }
+            open.append((node, level, isLimit))
         }
         return out
+    }
+
+    // A line with a count ranks below any real heading.
+    private func heading(_ i: Int) -> (PageNode, Int)? {
+        let l = leaves[i]
+        if l.kind == .dropped {
+            let isSections = l.text == "other" && l.node.tag == "header" && l.node.above(200) { ["section", "article"].contains($0.tag) }
+            return isSections ? (l.node, 2) : nil
+        }
+        guard l.isText, !isOff(i), l.text.contains(where: \.isLetter) || !Scrub.isWhole(l.text) else { return nil }
+        var p: PageNode? = l.node
+        for _ in 0...4 { if let q = p, q.isHeading { return (q, q.headingLevel) }; p = p?.parent }
+        return l.kind == .seen && Words.count.hits(l.text) && !l.node.above(2, where: \.isControl) ? (l.node, 7) : nil
+    }
+
+    private func isPlainHeading(_ text: String) -> Bool {
+        let name = Words.count.groups(text)?[1] ?? text
+        if name.lowercased().contains("online") { return false }
+        return [
+            Words.title, rules.everything, Words.addedTab, Words.allNumbered, Words.numbered, Words.numberedOf, Words.section, Words.endSoon, Words.category,
+        ].contains { $0.hits(name) }
     }
 
     // MARK: Repeats

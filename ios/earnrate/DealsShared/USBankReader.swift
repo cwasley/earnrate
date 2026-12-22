@@ -8,6 +8,7 @@ nonisolated enum USBankReader: BankReader {
         everything: re(#"^(?:all|(?:all )?(?:cash back )?(?:offers|deals))$"#))
 
     static func added(_ box: BoxStatus) -> Bool? {
+        if box.isOff { return nil }
         if box.isYes { return true }
         // Words a person sees outrank the names of the page's parts. A pressed
         // "Activate" could mean either.
