@@ -4,7 +4,7 @@ Every change to card rules, merchants, categories or currencies under `data/`. B
 
 ## 2026.12.21.6
 
-- The Nordstrom Visa's answer for Nordstrom Rack with Apple Pay or PayPal, where it earns nothing, now says to pay with the card itself for 5%.
+- The Nordstrom Visa's and Nordstrom Credit Card's answers for Nordstrom Rack with Apple Pay or PayPal, where they earn nothing, now say to pay with the card itself for 5%. The credit card's zero rate there, until now its everyday rate, is its own rule: the [Nordy Club terms](https://www.nordstrom.com/browse/nordy-club/terms-conditions) say "No points will be awarded at Nordstrom Rack".
 
 ## 2026.12.21.5
 
