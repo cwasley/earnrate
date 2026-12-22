@@ -1960,6 +1960,20 @@ describe.skipIf(process.platform !== 'darwin')(
           '<form',
           '<b aria-label="Travel is selected"></b><form',
         ],
+        ...[
+          '<h2><button aria-expanded="false">Home</button></h2>',
+          '<h2><button aria-pressed="false">Home</button></h2>',
+          '<button><h2>Home</h2></button>',
+          '<h2>Home (0)</h2>',
+          '<button>Home (0)</button>',
+          '<h2>Favorites</h2>',
+          '<h2>Just added</h2>',
+          '<h2>Your deals</h2>',
+        ].map((group): [string, string, string] => [
+          `a group that may hold more: ${group}`,
+          '<footer>',
+          `${group}<footer>`,
+        ]),
         [
           'a tab not said to be on',
           'aria-label="All deals is selected"',

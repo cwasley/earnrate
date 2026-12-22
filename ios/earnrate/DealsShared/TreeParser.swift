@@ -697,7 +697,8 @@ nonisolated final class TreeParser {
                 out.numbered.append(n)
             } else if let n = Words.ofTotal.groups(text).flatMap({ Words.number($0[1]) }), n > 0 {
                 out.ofTotals.append(n)
-            } else if heading(i) != nil, Words.section.hits(text) || Words.endSoon.hits(text) {
+            } else if Words.count.hits(text) || leaves[i].hasWords && leaves[i].node.above(4, where: \.isHeading)
+                && !(heads.isEmpty && (Words.title.hits(text) || rules.everything.hits(text))) {
                 hasOtherGroup = true
             }
         }
