@@ -107,6 +107,7 @@ nonisolated final class TreeParser {
     private var holdsOffSwitch = Set<ObjectIdentifier>()
     private var amountsBefore = [0]
     private var isCapped = false
+    private var tileNames: [ObjectIdentifier: Set<String>] = [:]
 
     init(_ json: [Any], _ bank: DealsBank, _ rules: BankRules) {
         (self.bank, self.rules) = (bank, rules)
@@ -339,8 +340,11 @@ nonisolated final class TreeParser {
     // slogan beside the sentence looks like a second store.
     private func wholeTile(_ box: PageNode) -> PageNode {
         func names(_ n: PageNode) -> Set<String> {
+            if let known = tileNames[ObjectIdentifier(n)] { return known }
             let part = n.first..<n.end
-            return Set((seenNames(part) + pictureNames(part) + ownNames(n)).map(Words.key))
+            let found = Set((seenNames(part) + pictureNames(part) + ownNames(n)).map(Words.key))
+            tileNames[ObjectIdentifier(n)] = found
+            return found
         }
         lazy var own = names(box)
         func isSameTile(_ p: PageNode) -> Bool {
@@ -478,7 +482,7 @@ nonisolated final class TreeParser {
         var at: PageNode? = n
         while let q = at, !q.isWholePage, q === n || amounts(n) > 0 && amounts(q) == amounts(n) {
             if holdsOffSwitch.contains(ObjectIdentifier(q)) { return true }
-            if q.isItem || q.attrs["tile"] == "box" { return false }
+            if q.isTile, q.parent?.tile == nil { return false }
             at = q.parent
         }
         return false

@@ -2009,6 +2009,28 @@ describe.skipIf(process.platform !== 'darwin')(
       })
     })
 
+    test('a switch that is off beside an article in its list item counts', () => {
+      const off = '<div role="switch" aria-checked="false"></div>'
+      const li = (i: number, extra: string) =>
+        `<li><article><h3>${shop(i)}</h3><p>5% cash back</p><p>Activated</p></article>${extra}</li>`
+      expect(
+        deals(
+          page(`<main><ul>${li(0, off)}${li(1, '')}</ul></main>`),
+          USBANK,
+        ).deals.map((d) => d.added),
+      ).toEqual([null, true])
+    })
+
+    test('nine deals beside thousands of labels take no time', () => {
+      const html = grid(
+        boxes(9) + '<i aria-label="Some words"></i>'.repeat(15_000),
+      )
+      const { json } = readPage(html, CHASE)
+      const start = performance.now()
+      expect(JSON.parse(parse(json))).toMatchObject({ page: 'offers' })
+      expect(performance.now() - start).toBeLessThan(4000)
+    })
+
     test('a signed-out page is refused, whatever it advertises', () => {
       const out = refused(fixture('signed-out.html'))
       expect(out).toMatchObject({ refused: 'signed_out', bank: 'chase' })
