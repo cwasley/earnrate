@@ -349,12 +349,23 @@ describe('the update sheet', () => {
     expect(usbank.match(/DealsStep\(number/g)).toHaveLength(2)
   })
 
-  test('always says where the page is read', () => {
-    expect(sheet).toContain(
-      '"Read on this iPhone. Nothing is tracked or sent."',
-    )
+  test('says it is safe before the bank opens: all of it at first, then one line', () => {
     const page = between(sheet, 'private struct DealsRoundPage', '\n}\n')
-    expect(page.match(/DealsPrivacy\(\)/g)).toHaveLength(2)
+    expect(page.match(/DealsPrivacy\(isFirst: (?:adding|false)\)/g)).toEqual([
+      'DealsPrivacy(isFirst: adding)',
+      'DealsPrivacy(isFirst: false)',
+    ])
+    const says = between(sheet, 'private struct DealsPrivacy', '\n}\n')
+    const [first = '', always = ''] = says
+      .slice(says.indexOf('if isFirst {'))
+      .split(/\n {12}\}\n/)
+    const lines = (part: string) =>
+      [...part.matchAll(/line\("[\w.]+", "([^"]+)"\)/g)].map((m) => m[1])
+    expect(lines(first)).toEqual([
+      'You sign in with your bank. earnrate never sees your login.',
+      "It only reads the page you share. It can't add deals or change anything.",
+    ])
+    expect(lines(always)).toEqual(['Your deals stay on this iPhone.'])
   })
 
   test('sends nothing itself: a report is an email the person sends', () => {

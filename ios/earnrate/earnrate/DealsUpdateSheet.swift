@@ -71,14 +71,16 @@ private struct DealsRoundPage: View {
                 } header: {
                     SectionTitle("In Safari")
                 } footer: {
-                    DealsPrivacy()
+                    DealsPrivacy(isFirst: adding)
                 }
                 .surfaceRows()
             } else {
                 DealsReminderAsk()
-                Section {} footer: { DealsPrivacy() }
+                Section {} footer: { DealsPrivacy(isFirst: false) }
             }
         }
+        .listSectionSpacing(.compact)
+        .contentMargins(.top, 0, for: .scrollContent)
         .cardBackdrop([])
         .navigationTitle(round.title)
         .animation(.default, value: round)
@@ -197,16 +199,33 @@ private struct DealsBankRow: View {
     }
 }
 
+// All of it the first time through, then only where the deals are.
 private struct DealsPrivacy: View {
+    let isFirst: Bool
+    @ScaledMetric(relativeTo: .footnote) private var side: CGFloat = 18
+
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Image(systemName: "lock.fill")
-                .foregroundStyle(Color("AccentColor"))
-                .accessibilityHidden(true)
-            Text("Read on this iPhone. Nothing is tracked or sent.")
-                .foregroundStyle(Color.primary)
+        VStack(alignment: .leading, spacing: 4) {
+            if isFirst {
+                line("lock.fill", "You sign in with your bank. earnrate never sees your login.")
+                line("eye.fill", "It only reads the page you share. It can't add deals or change anything.")
+            }
+            line("iphone", "Your deals stay on this iPhone.")
         }
         .font(.footnote)
+    }
+
+    private func line(_ symbol: String, _ words: LocalizedStringKey) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Image(systemName: symbol)
+                .foregroundStyle(Color("AccentColor"))
+                .frame(width: side)
+                .accessibilityHidden(true)
+            Text(words)
+                .foregroundStyle(Color.primary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .accessibilityElement(children: .combine)
     }
 }
 
