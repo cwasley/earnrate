@@ -1554,6 +1554,27 @@ describe.skipIf(process.platform !== 'darwin')(
         expect(terms(head + boxes(2))).toEqual([null, null])
       })
 
+      test.each([
+        '<h3>Online only (2)</h3>',
+        '<div><div><h2>New customers</h2></div></div>',
+        '<h3>Online only (2)</h3><a href="/x">View all</a>',
+        '<p>Online only (2)</p>',
+        'Online only (2)',
+      ])('covers them from a row or tile part of its own: %s', (head) => {
+        const both = [MORE, MORE]
+        expect(
+          terms(`<div class="commerce-tile-header">${head}</div>${boxes(2)}`),
+        ).toEqual(both)
+        expect(
+          terms(
+            `<ul><li>${head}</li><li>${box(0)}</li><li>${box(1)}</li></ul>`,
+          ),
+        ).toEqual(both)
+        expect(
+          terms(`<ul><li>${head}</li>${li(0)}${li(1)}</ul>`, USBANK),
+        ).toEqual(both)
+      })
+
       test('covers the deals of its section, list item or article', () => {
         const part = (tag: string, head: string, i: number) =>
           `<${tag}>${head}<ul>${li(i)}</ul></${tag}>`

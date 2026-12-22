@@ -740,9 +740,16 @@ nonisolated final class TreeParser {
         var startsBefore = [Int](repeating: 0, count: leaves.count + 1)
         for b in boxes { startsBefore[b.node.first + 1] += 1 }
         for i in leaves.indices { startsBefore[i + 1] += startsBefore[i] }
+        func hasDeals(_ n: PageNode) -> Bool { startsBefore[n.end] > startsBefore[n.first] }
+        // A row of a list of deals with nothing else in it. One in a list of its
+        // own is a filter, unless it's a real heading.
+        func isOwnRow(_ q: PageNode, _ n: PageNode) -> Bool {
+            q.end - q.first <= Self.mostLeaves && (n.isHeading || q.parent.map(hasDeals) ?? false)
+                && (q.first..<q.end).allSatisfy { leaves[$0].node.isInside(n) || !leaves[$0].isStatusTile && isUnderstood($0) }
+        }
         // The heading of a tile that couldn't be read is over nothing.
         func isInTile(_ n: PageNode) -> Bool {
-            n.above(12) { ($0.isItem || $0.attrs["tile"] != nil) && startsBefore[$0.end] == startsBefore[$0.first] }
+            n.above(12) { ($0.isItem || $0.attrs["tile"] != nil) && !hasDeals($0) && !isOwnRow($0, n) }
         }
         var out = Set<Int>()
         var next = 0
@@ -753,6 +760,7 @@ nonisolated final class TreeParser {
                 if open.contains(where: \.isLimit) { out.insert(next) }
                 next += 1
             }
+            if next == boxes.count { break }
             if inBox[i] || isOther[i] { continue }
             guard let (node, level) = heading(i), !isInTile(node) else { continue }
             let text = leaves[i].text
