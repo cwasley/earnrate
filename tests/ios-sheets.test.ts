@@ -110,6 +110,25 @@ describe('one filled button at the bottom', () => {
     )
   })
 
+  test("My offer's Save steps aside while a field is typed in, and every field has Done and scrolls clear of it", () => {
+    const file = swift('DayOneOfferView.swift')
+    const sheet = block(file, 'struct DayOneOfferView')
+    expect(sheet).toMatch(
+      /keyboardWillShowNotification\)\) \{ _ in typing = true \}/,
+    )
+    expect(sheet).toMatch(
+      /keyboardWillHideNotification\)\) \{ _ in typing = false \}/,
+    )
+    expect(sheet).toContain('.sheetBar(!typing) {')
+    expect(sheet).toMatch(
+      /if rewardFocused \{\s*ToolbarItemGroup\(placement: \.keyboard\) \{\s*Spacer\(\)\s*Button\("Done"\) \{ rewardFocused = false \}/,
+    )
+    expect(sheet).toContain('RevealsFields(rewardFocused: rewardFocused)')
+    const reveals = block(file, 'private struct RevealsFields')
+    expect(reveals).toContain('.environment(\\.revealField, reveal)')
+    expect(reveals).toContain('reveal(Self.reward)')
+  })
+
   test('a recorded purchase leaves only the ✕, with Undo in the page', () => {
     const record = block(swift('AnswerOptions.swift'), 'struct RecordSheet')
     expect(record).toContain('.sheetBar(receipt == nil)')

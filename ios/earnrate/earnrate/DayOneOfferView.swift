@@ -24,6 +24,7 @@ struct DayOneOfferView: View {
     @State private var spentUnreadable = false
     @AccessibilityFocusState private var failureFocused: Bool
     @FocusState private var rewardFocused: Bool
+    @State private var typing = false
 
     private struct Failure {
         let error: String
@@ -96,6 +97,16 @@ struct DayOneOfferView: View {
                     }
                     .contentShape(Rectangle())
                     .onTapGesture { rewardFocused = true }
+                    .toolbar {
+                        if rewardFocused {
+                            ToolbarItemGroup(placement: .keyboard) {
+                                Spacer()
+                                Button("Done") { rewardFocused = false }
+                                    .fontWeight(.semibold)
+                            }
+                        }
+                    }
+                    .id(RevealsFields.reward)
                     DollarField(label: start.labels.spend, value: draft.spend, live: true, unreadable: $spendUnreadable, stackAtAccessibilitySize: true) { draft.spend = $0 }
                     dayRow(start.labels.by, draft.by, .by)
                     DollarField(label: start.labels.spent, value: draft.spent, live: true, unreadable: $spentUnreadable, stackAtAccessibilitySize: true) { draft.spent = $0 ?? 0 }
@@ -132,13 +143,18 @@ struct DayOneOfferView: View {
                     Text(start.privacy).foregroundStyle(Color.inkSecondary)
                 }
             }
+            .modifier(RevealsFields(rewardFocused: rewardFocused))
+            .scrollDismissesKeyboard(.interactively)
             .canvasList()
             .navigationTitle(start.title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 SheetClose { dismiss() }
             }
-            .sheetBar {
+            // Save would sit under the keyboard's Done, so it steps aside.
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in typing = true }
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in typing = false }
+            .sheetBar(!typing) {
                 if let failure {
                     Text(failure.error)
                         .font(.footnote)
@@ -270,5 +286,28 @@ struct DayOneOfferView: View {
 
     static func plain(_ value: Double, locale: Locale = .current) -> String {
         DollarField.editable(value, locale: locale)
+    }
+}
+
+// The keyboard clears the field being typed in, but its Done doesn't.
+private struct RevealsFields: ViewModifier {
+    static let reward = "reward"
+    let rewardFocused: Bool
+
+    func body(content: Content) -> some View {
+        ScrollViewReader { proxy in
+            let reveal = RevealField { id in
+                withAnimation { proxy.scrollTo(id, anchor: UnitPoint(x: 0.5, y: 0.25)) }
+            }
+            content
+                .environment(\.revealField, reveal)
+                .onChange(of: rewardFocused) {
+                    guard rewardFocused else { return }
+                    Task {
+                        try? await Task.sleep(for: .milliseconds(350))
+                        reveal(Self.reward)
+                    }
+                }
+        }
     }
 }
