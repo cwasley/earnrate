@@ -25,8 +25,8 @@ struct AnswerScreen: View {
     @State private var placed = false
     @State private var width: CGFloat = 390
     // With Partner's cards kept, Both (theirs beside yours) leads unless the
-    // route asked for the person's own answer; nil until a scope is tapped,
-    // and kept through amount and purchase changes.
+    // route asked for the person's own answer; nil until a scope is tapped
+    // or remembered, and kept through amount and purchase changes.
     private let personal: Bool
     // The card the trip's Lock Screen showed for this place.
     private let shown: String?
