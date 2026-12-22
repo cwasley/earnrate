@@ -9,6 +9,7 @@ import { afterEach, beforeAll, describe, expect, test, vi } from 'vitest'
 import {
   answer,
   shoppingTable,
+  suggest,
   useCatalog,
   walletCopy,
   watch,
@@ -158,6 +159,19 @@ test("a deal's store is offered in the search box, never to Siri or Shortcuts", 
   )
   expect(swift('StoreTab.swift')).toContain('model.suggest(query, deals: true)')
   expect(swift('Intents.swift')).toContain('.suggest(asked)')
+})
+
+test("a deal's store tapped in the search box isn't kept in recent searches", () => {
+  const { suggestions } = suggest({
+    query: 'harbor dr',
+    deals: saved({ [CHASE]: [deal('Harbor Drug', '10% back')] }),
+    today: TODAY,
+  })
+  const ofDeals = suggestions.filter((s) => s.deal)
+  expect(ofDeals.map((s) => s.text)).toEqual(['Harbor Drug'])
+  expect(swift('StoreTab.swift')).toMatch(
+    /if typed \|\| !suggestions\.contains\(where: \{ \$0\.deal == true && \$0\.query == trimmed \}\) \{ model\.remember\(trimmed\) \}/,
+  )
 })
 
 test('a replaced wallet deletes its deals, and every change settles them', () => {
