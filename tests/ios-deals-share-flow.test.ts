@@ -253,6 +253,30 @@ describe.skipIf(process.platform !== 'darwin')(
       expect(share(refused, page())).toContain('U.S. Bank is next')
     })
 
+    test('a page read today is done, also once none of its deals show', () => {
+      const old = { ...UNLIMITED, read: '2026-11-21', kept: true }
+      const next = (more: object) =>
+        share(inbox([old, { ...CASH, ...more }]), page()).includes(
+          'U.S. Bank is next',
+        )
+      expect(next({ read: TODAY, kept: false })).toBe(false)
+      expect(next({ read: '2026-11-21', kept: false })).toBe(true)
+      expect(next({ read: null, kept: false })).toBe(true)
+    })
+
+    test('a page that can’t be read names the last one only while its deals show', () => {
+      const said = (more: object) =>
+        share(
+          inbox([{ ...UNLIMITED, read: '2026-12-14', ...more }]),
+          refusal('too_little'),
+        )
+      const still = 'Nothing changed. Your Dec 14 deals are still saved.'
+      expect(said({ kept: true })).toContain(still)
+      expect(said({ kept: false })).toContain('/ Nothing changed. /')
+      // Written by an app from before `kept`.
+      expect(said({})).toContain(still)
+    })
+
     const REST =
       'Get the rest / Tap Done, scroll to the end of the page, then share it again.'
     const END = "Didn't reach the end? / Scroll down, then share it again."
@@ -433,7 +457,7 @@ describe.skipIf(process.platform !== 'darwin')(
     })
 
     test('the list of cards keeps its shape', () => {
-      const cards = [{ ...UNLIMITED, read: '2026-11-21' }, CASH]
+      const cards = [{ ...UNLIMITED, read: '2026-11-21', kept: false }, CASH]
       const dir = inbox(cards)
       expect(run(dir, 'cards')).toBe('wrote')
       expect(

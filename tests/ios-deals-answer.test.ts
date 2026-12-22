@@ -3,6 +3,7 @@ import path from 'node:path'
 import { beforeAll, describe, expect, test } from 'vitest'
 import {
   answer,
+  dealNamedAt,
   editDeal,
   recordPurchase,
   useCatalog,
@@ -10,6 +11,7 @@ import {
 import { quotedTerms } from '../src/engine/deals.ts'
 import { loadCatalog } from '../src/data/load.ts'
 import {
+  AMEX,
   CHASE,
   deal,
   saved,
@@ -96,7 +98,118 @@ describe('I used it on a deal in the pick’s place', () => {
   })
 })
 
+describe('the note on a pick that isn’t taken everywhere', () => {
+  const NOTE = /^Not every business takes American Express/
+  const at = (cards: string[]) => ({
+    ...BOOKS,
+    kind: 'gas',
+    wallet: { ...WALLET, cards: cards.map((id) => ({ id })) },
+  })
+
+  test('is left out where it names the card already in the pick’s place', () => {
+    const own = at([AMEX, USBANK])
+    const shown = answer({ ...own, deals: DEAL })
+    expect(shown.pick?.cardId).toBe(AMEX)
+    expect(shown.deals?.lead?.card.id).toBe(USBANK)
+    const [note = ''] = shown.callouts.filter((c) => NOTE.test(c))
+    expect(note).toContain('U.S. Bank Cash+ is your best card')
+    expect(shown.deals?.lead?.hides).toEqual([note])
+    expect(shown.callouts).toEqual(answer(own).callouts)
+    expect(shown.callouts.length).toBeGreaterThan(1)
+  })
+
+  test('stays where it names another card', () => {
+    const shown = answer({
+      ...at([AMEX, USBANK, 'citi-double-cash']),
+      deals: DEAL,
+    })
+    expect(shown.callouts.find((c) => NOTE.test(c))).toContain(
+      'Citi Double Cash is your best card',
+    )
+    expect(shown.deals?.lead?.hides).toEqual([])
+  })
+})
+
+describe('a store known from a deal', () => {
+  const deals = saved({
+    [CHASE]: [deal('Harbor Drug', '10% back'), deal('Pier 54', '5% back')],
+  })
+  const named = (query: string, more = {}) =>
+    dealNamedAt({ query, deals, today: TODAY, ...more })
+
+  test.each(['Harbor Drug', 'harbor drug', 'Harbor Drug $200', 'Pier 54'])(
+    '%s is one, whichever cards it’s asked for',
+    (query) => {
+      expect(named(query)).toBe(true)
+    },
+  )
+
+  test('nothing else is', () => {
+    for (const query of ['Fern Bakery', 'Best Buy $200', 'Groceries', ''])
+      expect(named(query), query).toBe(false)
+    expect(named('Harbor Drug', { deals: null })).toBe(false)
+    expect(named('Harbor Drug', { today: '2027-06-01' })).toBe(false)
+  })
+
+  describe('and named like a kind of purchase', () => {
+    const kinds = saved({
+      [CHASE]: [
+        deal('The Coffee Shop', '10% back'),
+        deal('The Wine Store', '5% back'),
+      ],
+    })
+
+    test.each([
+      'The Coffee Shop',
+      'coffee shop',
+      'The Wine Store',
+      'wine store $40',
+      'the wine store $40',
+      '$40 at the wine store',
+    ])('%s is one, though no deal shows there', (query) => {
+      expect(named(query, { deals: kinds })).toBe(true)
+      expect(answer({ ...BOOKS, query, deals: kinds }).deals ?? null).toBeNull()
+    })
+
+    test('as typed for a place, and when hidden', () => {
+      expect(named('The Wine Store', { deals: kinds, whole: true })).toBe(true)
+      const key = kinds.deals.find((d) => d.store === 'The Wine Store')?.key
+      const hidden = editDeal({ deals: kinds, key: key ?? '', edit: 'hide' })
+      if (!hidden.ok) throw new Error('Not saved')
+      expect(hidden.deals.deals.some((d) => d.hidden)).toBe(true)
+      expect(named('wine store', { deals: hidden.deals })).toBe(true)
+    })
+
+    test('other kinds and stores are not', () => {
+      for (const query of ['Groceries', 'coffee', 'gas station', 'Best Buy'])
+        expect(named(query, { deals: kinds }), query).toBe(false)
+      for (const query of ['coffee shop', 'wine store $40'])
+        expect(named(query), query).toBe(false)
+    })
+  })
+})
+
 describe('the deal box', () => {
+  test('Not added is offered only for a deal the person marked', () => {
+    const buttons = (added: boolean | null, marked: boolean) => {
+      const file = saved({
+        [CHASE]: [deal('Little Fox Books', '10% back', { added })],
+      })
+      const key = file.deals[0]?.key ?? ''
+      const after = editDeal({ deals: file, key, edit: 'added' })
+      if (!after.ok) throw new Error('Not saved')
+      const [row] =
+        answer({ ...BOOKS, deals: marked ? after.deals : file }).deals?.rows ??
+        []
+      return [row?.addedButton, row?.notAddedButton, row?.hideButton]
+    }
+    expect(buttons(false, true)).toEqual([null, 'Not added', 'Hide deal'])
+    expect(buttons(null, true)).toEqual([null, 'Not added', 'Hide deal'])
+    expect(buttons(true, false)).toEqual([null, null, 'Hide deal'])
+    expect(buttons(true, true)).toEqual([null, null, 'Hide deal'])
+    expect(buttons(false, false)).toEqual(['I added it', null, null])
+  })
+
   test('words the bank wrote are shown only where earnrate can’t read them all', () => {
     const rows = (terms: string | null) =>
       answer({
@@ -236,12 +349,6 @@ describe('the deal box', () => {
 
   test('nothing about a deal is kept outside the deals file', () => {
     expect(SCREEN.match(/noteNotificationAnswer/g)).toHaveLength(1)
-    expect(SCREEN).toContain(
-      'if !fromDeal(result) { model.noteNotificationAnswer(result.title) }',
-    )
-    expect(SCREEN).toContain(
-      'return answer.deals != nil || model.dealsHome?.rows.contains { $0.store == query } == true',
-    )
     for (const code of [SCREEN, BOX])
       expect(code.replaceAll(/\/\/.*$/gm, '')).not.toMatch(
         /UserDefaults|AppStorage|SceneStorage|remember\(|\.write\(/,

@@ -2296,10 +2296,7 @@ struct BillRequest: Equatable {
         guard at == deals.revision, banks == DealsBank.allOn else { return }
         if let screen {
             if holdsDealsCard == screen.banks.isEmpty { holdsDealsCard.toggle() }
-            let cards = screen.banks.flatMap { bank in
-                bank.cards.map { DealsCards.Card(id: $0.card.id, bank: bank.bank, name: $0.card.name, colors: $0.card.art, read: $0.count > 0 ? $0.read?.day : nil) }
-            }
-            let listed = DealsCards(banks: [DealsBank.chase, .usbank].filter(banks.contains), cards: cards)
+            let listed = DealsCards(screen, on: banks)
             if (try? deals.inbox.cards()) != listed { try? deals.inbox.writeCards(listed) }
         }
         let next = PreviewFeatures.on(.deals) && deals.state.usable ? screen : nil
@@ -2345,7 +2342,17 @@ struct BillRequest: Equatable {
         return said
     }
 
-    // I added it and Hide deal; `edit.undo` takes either back. False when it
+    // Counting an answer keeps its store's name in UserDefaults, which is
+    // backed up; a store known from a saved deal is never kept there.
+    func dealNamed(_ query: String, whole: Bool) async -> Bool {
+        if recents.contains(where: { $0.caseInsensitiveCompare(query) == .orderedSame }) { return false }
+        var fields: [String: Any] = ["query": query, "whole": whole]
+        addDeals(to: &fields)
+        guard fields["deals"] != nil else { return false }
+        return (try? await request("dealNamedAt", fields)) ?? true
+    }
+
+    // I added it, Not added and Hide deal; `edit.undo` takes either back. False when it
     // couldn't be saved, with the deal as it was.
     @discardableResult
     func editDeal(_ key: String, _ edit: DealEdit) async -> Bool {
@@ -3818,10 +3825,11 @@ struct BillRequest: Equatable {
 
     // The everyday purchases, recent searches and well-known stores, for
     // Siri to offer and to match by name.
-    func suggestedStores() async -> [StoreEntity] {
+    // `only` leaves out what can be a kind of purchase.
+    func suggestedStores(only: Bool = false) async -> [StoreEntity] {
         var loaded = home
         if loaded == nil { loaded = try? await request("home", Self.homeFields) }
-        let named = (loaded?.quick ?? []) + recents
+        let named = only ? [] : (loaded?.quick ?? []) + recents
         let stores = named.map { StoreEntity(id: $0) }
             + (loaded?.siriStores ?? []).map { StoreEntity(id: $0.name, synonyms: $0.also) }
         var seen = Set<String>()

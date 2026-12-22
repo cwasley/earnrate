@@ -123,7 +123,15 @@ function endedTripArgs(): string[] {
 }
 
 type WalletName =
-  'empty' | 'one' | 'nine' | 'smoke' | 'trip' | 'offers' | 'offers-todo'
+  | 'empty'
+  | 'one'
+  | 'nine'
+  | 'smoke'
+  | 'trip'
+  | 'offers'
+  | 'offers-todo'
+  | 'deals'
+  | 'deals-six'
 
 // Partner's cards kept for one launch (`-EarnratePartner`).
 const PARTNER = [
@@ -141,6 +149,15 @@ const JOE = [
 
 const STORE_ALERTS = ['-storeNudgesOn', 'YES']
 const WATCH_BOOKING = ['-EarnrateWatchBooking', 'YES']
+
+// A Deals screen from the made-up deals in DealsFixtures.swift.
+const deals = (name: string, open: string, more: Partial<Screen> = {}) => ({
+  name: `deals-${name}`,
+  open: `deals:${open}`,
+  wallet: 'deals' as const,
+  wait: 6,
+  ...more,
+})
 
 // Every screen `-EarnrateOpen` reaches (AppModel.openForScreenshot), with
 // the welcome a fresh install shows.
@@ -559,6 +576,38 @@ export const SCREENS: Screen[] = [
   { name: 'credits-back', open: 'credits-back', wait: 10 },
   { name: 'wallet-worth', open: 'wallet:worth', wait: 8 },
   { name: 'raise-your-score', open: 'score:raise', wait: 10 },
+  deals('wallet-add', 'none'),
+  deals('wallet-add-six', 'none', { wallet: 'deals-six' }),
+  deals('wallet', 'full'),
+  deals('wallet-six', 'full', { wallet: 'deals-six' }),
+  deals('wallet-month', 'month'),
+  deals('wallet-damaged', 'damaged'),
+  deals('list', 'full#list'),
+  deals('list-added', 'full#list=added'),
+  deals('list-search', 'full#list=?harb'),
+  deals('list-hidden', 'full#list=hide'),
+  deals('list-old', 'old#list'),
+  deals('list-unclear', 'unclear#list'),
+  deals('list-damaged', 'damaged#list'),
+  deals('sheet-first', 'none#sheet'),
+  deals('sheet-next', 'chase#sheet'),
+  deals('sheet-done', 'full#sheet'),
+  deals('sheet-month', 'month#sheet'),
+  deals('sheet-unread', 'unread#sheet'),
+  deals('sheet-damaged', 'damaged#sheet'),
+  deals('settings', 'full#settings'),
+  deals('answer-added', 'full#answer=Oak & Ember'),
+  deals('answer-not-added', 'full#answer=Harbor Drug@drugstore'),
+  deals('answer-lines', 'full#lines=Harbor Drug@drugstore'),
+  deals('answer-other-card', 'full#answer=Northside Pets@'),
+  deals('answer-old', 'old#answer=Bluebird Coffee@'),
+  deals('answer-sure', 'full#answer=Little Fox Books@gas@62'),
+  deals('answer-unclear', 'unclear#answer=Harbor Drug@drugstore'),
+  deals('answer-worked', 'full#worked=Harbor Drug@drugstore'),
+  deals('answer-just-added', 'full#added=Harbor Drug@drugstore'),
+  deals('answer-just-hidden', 'full#hide=Harbor Drug@drugstore'),
+  deals('siri-yes', 'full#siri=Harbor Drug'),
+  deals('siri-none', 'full#siri=Fern Bakery'),
 ]
 
 // --- simctl ---------------------------------------------------------------
@@ -955,6 +1004,13 @@ export async function wallet(name: string): Promise<Wallet | null> {
         { id: 'chase-freedom-flex' },
       ],
     })
+  if (name === 'deals' || name === 'deals-six') {
+    const cards = name === 'deals' ? 'three' : 'six'
+    const file = `tests/fixtures/deals/wallet-${cards}.json`
+    return WalletSchema.parse(
+      JSON.parse(readFileSync(path.join(ROOT, file), 'utf8')),
+    )
+  }
   if (name !== 'nine' && name !== 'smoke')
     return WalletSchema.parse(JSON.parse(readFileSync(name, 'utf8')))
   const nine = await loadWallet(path.join(ROOT, 'wallet.example.yaml'))

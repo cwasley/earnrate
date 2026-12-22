@@ -139,6 +139,10 @@ export function dealsFile(raw: unknown): DealsFile | null {
 export const isAdded = (deal: SavedDeal) =>
   deal.pageAdded === true || deal.personAdded
 
+// Only the person's word says it's added, so they can take it back.
+export const isMarkedAdded = (deal: SavedDeal) =>
+  deal.personAdded && deal.pageAdded !== true
+
 // ---------------------------------------------------------------------------
 // Reading an amount, its terms and its end date
 
@@ -411,6 +415,48 @@ export type DealTerms = Pick<
   'reward' | 'minimum' | 'cap' | 'unclear' | 'channel' | 'ends'
 >
 
+const readAll = (text: string, store: string) =>
+  sentences(text, store).map((text) => ({ text, said: readSentence(text) }))
+
+// What talk of spending holds, in a sentence that isn't understood.
+const SPEND_WORDS = /\$|\b(?:usd|dollars?|spend(?:ing)?|min(?:imum)?)\b/
+// More than one purchase: "two (2) purchases", "2nd purchase", "3 times". It
+// matches loosely, since a match by mistake only leaves the minimum out.
+const SEVERAL = new RegExp(
+  `(?:^|[ (])(?:${[
+    'twice',
+    String.raw`(?:[2-9]|[1-9]\d|two|three|four|five|six|seven|eight|nine|ten)(?:[ ()]+[\w-]+){0,3}[ )]+(?:purchase|transaction|time)s`,
+    String.raw`(?:\d(?:nd|rd|th)|second|third|fourth|fifth)(?: [\w-]+)? (?:purchase|transaction|time)`,
+  ].join('|')})\\b`,
+)
+
+// The minimum an unclear deal's terms state and its amount leaves out. Null
+// when anything else the page says could be about another one.
+function leftOutMinimum(deal: SavedDeal): number | null {
+  const { minimum, reward } = deal
+  if (!deal.unclear || minimum === null || reward === null) return null
+  const inAmount = readAll(deal.amount, deal.store)
+  const all = [...inAmount, ...readAll(deal.terms ?? '', deal.store)]
+  if (
+    inAmount.some(({ said }) => (said?.minimums.length ?? 0) > 0) ||
+    all.some(
+      ({ text, said }) =>
+        said === null && (SPEND_WORDS.test(text) || SEVERAL.test(text)),
+    ) ||
+    (reward.kind === 'dollars' && reward.dollars > minimum)
+  )
+    return null
+  const said = all.flatMap(({ said }) => said ?? [])
+  const minimums = new Set(said.flatMap((s) => s.minimums))
+  return minimums.size === 1 &&
+    minimums.has(minimum) &&
+    said
+      .flatMap((s) => s.rewards)
+      .every((r) => rewardKey(r) === rewardKey(reward))
+    ? minimum
+    : null
+}
+
 const WAY_WORDS = /\bonline\b|\bstores?\b|\bin person\b/
 
 // The deal's figures, from its amount and terms as written on `seen`, the day
@@ -420,13 +466,8 @@ export function parseTerms(
   terms: string | null,
   at: { store: string; seen: string; channel?: DealTerms['channel'] },
 ): DealTerms {
-  const read = (text: string) =>
-    sentences(text, at.store).map((text) => ({
-      text,
-      said: readSentence(text),
-    }))
-  const inAmount = read(amount)
-  const all = [...inAmount, ...read(terms ?? '')]
+  const inAmount = readAll(amount, at.store)
+  const all = [...inAmount, ...readAll(terms ?? '', at.store)]
   const every = <T>(of: (said: Said) => T[]): T[] =>
     all.flatMap(({ said }) => (said === null ? [] : of(said)))
 
@@ -954,7 +995,7 @@ export type DealsQuery = {
 }
 
 // "Barnes & Noble" and "barnes and noble" as one run of letters.
-const squeezed = (name: string) =>
+export const squeezed = (name: string) =>
   storeKey(name)
     .replace(/&/g, ' and ')
     .replace(/\band\b|^the /g, '')
@@ -1195,10 +1236,17 @@ const capWords = (d: SavedDeal) =>
     : `, up to ${money(d.cap)}${d.reward?.kind === 'dollars' ? ' total' : ''}`
 
 // "$20 back on $100", "10% back, up to $50", or the page's own words.
-export const dealAmount = (d: SavedDeal): string =>
-  worded(d) === null
-    ? asWritten(d)
-    : `${dealBack(d)}${d.minimum === null ? '' : ` on ${money(d.minimum)}`}${capWords(d)}`
+export function dealAmount(d: SavedDeal): string {
+  if (worded(d) !== null)
+    return `${dealBack(d)}${d.minimum === null ? '' : ` on ${money(d.minimum)}`}${capWords(d)}`
+  const own = asWritten(d)
+  const minimum = leftOutMinimum(d)
+  return minimum === null
+    ? own
+    : /\bback$/i.test(own)
+      ? `${own} on ${money(minimum)}`
+      : `${own}, ${money(minimum)} minimum`
+}
 
 // "a 7% back deal", "an 8% back deal", "an $80 back deal".
 const aBack = (r: DealReward) =>
@@ -1241,6 +1289,7 @@ export type DealWords = {
   pays: string | null
   open: string | null // "Open Chase"
   addedButton: string | null
+  notAddedButton: string | null // takes back "I added it"
   hideButton: string | null
   worked: string // for How this is worked out
 }
@@ -1268,6 +1317,7 @@ export function dealWords(
       pays: null,
       open: `Open ${bank}`,
       addedButton: null,
+      notAddedButton: null,
       hideButton: null,
       worked,
     }
@@ -1296,6 +1346,7 @@ export function dealWords(
     pays,
     open: here.added ? null : `Open ${bank}`,
     addedButton: here.added ? null : 'I added it',
+    notAddedButton: isMarkedAdded(deal) ? 'Not added' : null,
     hideButton: here.added ? 'Hide deal' : null,
     worked,
   }
@@ -1334,9 +1385,7 @@ function workedWords(
     ...(here.state === 'had'
       ? []
       : [
-          ...(deal.personAdded && deal.pageAdded !== true
-            ? ['You marked it added.']
-            : []),
+          ...(isMarkedAdded(deal) ? ['You marked it added.'] : []),
           ...(missing === null
             ? []
             : [
@@ -1376,9 +1425,7 @@ export function sureDealWords(
     worked: [
       `${at.card} goes first because its ${money(dollars)} deal alone is more than ${at.pick} earns on ${money(at.amount)}.`,
       `It's on your ${at.card} page, read ${monthDay(deal.seen.slice(5))}.`,
-      ...(deal.personAdded && deal.pageAdded !== true
-        ? ['You marked it added.']
-        : []),
+      ...(isMarkedAdded(deal) ? ['You marked it added.'] : []),
     ].join(' '),
   }
 }

@@ -7,10 +7,10 @@ struct DealsView: View {
     @State private var filter: DealsFilter
     @State private var query: String
     @State private var screen: DealsScreen?
+    @State private var loaded: String // the search `screen` is of
     @State private var failed = false
     @State private var attempt = 0
     @State private var hidden: DealLine.Hidden?
-    @State private var justAdded: Set<String> = []
     @State private var refusal: String?
 
     private static let prompt = "Store"
@@ -26,6 +26,7 @@ struct DealsView: View {
     init(filter: DealsFilter, query: String) {
         _filter = State(initialValue: filter)
         _query = State(initialValue: query)
+        _loaded = State(initialValue: query)
     }
 
     private var searching: Bool { !query.isEmpty }
@@ -60,6 +61,8 @@ struct DealsView: View {
                 .surfaceRows()
             }
         }
+        // Another search's rows are another list, which starts at its top.
+        .id(loaded)
         .cardBackdrop([])
         .overlay {
             if model.dealsTrouble == nil {
@@ -107,6 +110,7 @@ struct DealsView: View {
             let next = try await model.dealsList(searching ? .all : filter, query: query)
             guard !Task.isCancelled, asked == key else { return }
             screen = next
+            loaded = asked.query
             failed = false
         } catch {
             guard !Task.isCancelled, asked == key else { return }
@@ -118,10 +122,10 @@ struct DealsView: View {
     @ViewBuilder private func actions(_ row: DealsScreen.Row) -> some View {
         Button("Hide deal") { hide(row) }
             .tint(Color.caution)
-        if row.added, justAdded.contains(row.key) {
-            Button("Undo") { edit(row, .added.undo) { justAdded.remove(row.key) } }
+        if row.marked {
+            Button("Not added") { edit(row, .notAdded) }
         } else if !row.added, !row.had {
-            Button("I added it") { edit(row, .added) { justAdded.insert(row.key) } }
+            Button("I added it") { edit(row, .added) }
                 .tint(Color.ember)
         }
     }
@@ -140,7 +144,7 @@ struct DealsView: View {
         }
     }
 
-    private func edit(_ row: DealsScreen.Row, _ edit: DealEdit, then: @escaping () -> Void) {
+    private func edit(_ row: DealsScreen.Row, _ edit: DealEdit, then: @escaping () -> Void = {}) {
         Task {
             if await model.editDeal(row.key, edit) {
                 then()
@@ -185,9 +189,20 @@ private struct DealsChips: View {
 private struct DealRow: View {
     let row: DealsScreen.Row
     @Environment(\.dynamicTypeSize) private var size
+    // As CardArtView scales.
+    @ScaledMetric private var scale: CGFloat = 1
+    @ScaledMetric(relativeTo: .subheadline) private var enough: CGFloat = 120
 
+    private var indent: CGFloat { 32 * min(scale, 2) + 10 }
+
+    // The names stay beside the amount on a line each, or where a long one
+    // has a column wide enough to wrap well.
     private var words: CGFloat {
-        max(NameFit.longestWord(row.store, size, .subheadline), NameFit.longestWord(row.card.narrowName, size, .footnote, .regular)) + 42
+        func line(_ name: String, _ style: Font.TextStyle, _ weight: UIFont.Weight) -> CGFloat {
+            min((name as NSString).size(withAttributes: [.font: NameFit.font(style, weight, size)]).width, enough)
+        }
+        return max(NameFit.longestWord(row.store, size, .subheadline), NameFit.longestWord(row.card.narrowName, size, .footnote, .regular),
+                   line(row.store, .subheadline, .semibold), line(row.card.name, .footnote, .regular)) + indent
     }
 
     var body: some View {
@@ -209,6 +224,8 @@ private struct DealRow: View {
                     }
                 } trail: { beside in
                     figures(beside ? .trailing : .leading)
+                        .padding(.leading, beside ? 0 : indent)
+                        .alignmentGuide(.nameColumn) { _ in indent }
                 }
             }
         }
@@ -492,13 +509,15 @@ extension AppModel {
 struct DealsTroubleRow: View {
     @Environment(AppModel.self) private var model
     let line: String
+    var inSettings = false
 
     var body: some View {
-        if model.deals.state.passes {
+        if !model.deals.state.offersDelete(inSettings: inSettings) {
             DealsAsk(symbol: "tag.fill", title: "Deals", line: line) { EmptyView() }
         } else {
             DealsAsk(symbol: "tag.fill", title: "Deals", line: line) {
                 DeleteDealsButton()
+                    .buttonStyle(.borderless)
                     .font(.subheadline.weight(.semibold))
                     .frame(minHeight: 44)
             }
@@ -518,7 +537,6 @@ struct DeleteDealsButton: View {
         } label: {
             Text("Delete all deals").multilineTextAlignment(.leading)
         }
-        .buttonStyle(.borderless)
         .destructiveText()
         .confirmationDialog("Delete all deals?", isPresented: $asking, titleVisibility: .visible) {
             Button("Delete all deals", role: .destructive) {

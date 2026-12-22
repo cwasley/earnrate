@@ -213,34 +213,53 @@ private struct DealsPrivacy: View {
 private struct DealsSteps: View {
     let bank: DealsBank
 
-    private var page: LocalizedStringKey {
+    var body: some View {
         switch bank {
-        case .chase: "Sign in and go to Chase Offers"
-        case .usbank: "Sign in and go to your offers"
+        case .chase:
+            DealsStep(number: 1) { Text("Sign in and go to Chase Offers") }
+            share(from: 2)
+        case .usbank:
+            DealsStep(number: 1) {
+                Text("Sign in. On your card, tap \(Image(systemName: "ellipsis")) then View rewards")
+                    .accessibilityLabel("Sign in. On your card, tap More, then View rewards")
+            }
+            DealsStep(number: 2) { Text("Scroll down and tap View all deals") }
+            share(from: 3)
         }
     }
 
-    var body: some View {
-        DealsStep(number: 1) { Text(page) }
-        DealsStep(number: 2) {
-            ViewThatFits(in: .horizontal) {
+    @ViewBuilder private func share(from number: Int) -> some View {
+        DealsStep(number: number) {
+            VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 8) {
-                    Text("Tap")
-                    KeyPicture(symbol: "ellipsis")
-                    Text("then Share")
+                    Text("Tap Share")
                     KeyPicture(symbol: "square.and.arrow.up")
                 }
-                Text("Tap \(Image(systemName: "ellipsis")) then Share \(Image(systemName: "square.and.arrow.up"))")
-            }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Tap More, then Share")
-        }
-        DealsStep(number: 3) {
-            HStack(spacing: 8) {
-                Text("Pick earnrate")
-                EarnrateIcon()
+                DealsStepNote("It may be in the menu by the address")
             }
         }
+        DealsStep(number: number + 1) {
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 8) {
+                    Text("Pick earnrate")
+                    EarnrateIcon()
+                }
+                DealsStepNote("The first time, it's under More")
+            }
+        }
+    }
+}
+
+private struct DealsStepNote: View {
+    let words: LocalizedStringKey
+
+    init(_ words: LocalizedStringKey) { self.words = words }
+
+    var body: some View {
+        Text(words)
+            .font(.subheadline)
+            .foregroundStyle(Color.inkSecondary)
+            .fixedSize(horizontal: false, vertical: true)
     }
 }
 
@@ -304,6 +323,7 @@ private struct DealsReminderAsk: View {
     @AppStorage("dealsReminderAnswered") private var answered = false
     @State private var pending = false
     @State private var justSet = false
+    @State private var inSettings = false
 
     var body: some View {
         if !model.dealsRemind, !answered {
@@ -319,6 +339,10 @@ private struct DealsReminderAsk: View {
                 }
             }
             .surfaceRows()
+            // Back from the Settings app, where they were just allowed.
+            .onChange(of: model.notificationsAllowed) { _, allowed in
+                if inSettings, allowed { accept() }
+            }
         } else if justSet {
             Section {
                 Text("You'll get a reminder once a month.")
@@ -329,9 +353,13 @@ private struct DealsReminderAsk: View {
 
     private func accept() {
         if model.notificationsDenied {
-            if let url = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(url) }
+            if let url = URL(string: UIApplication.openNotificationSettingsURLString) {
+                inSettings = true
+                openURL(url)
+            }
             return
         }
+        inSettings = false
         pending = true
         Task {
             if await model.setDealsReminder(true) {
@@ -354,8 +382,14 @@ private struct FindEarnrateSheet: View {
                 Section { ShareRowPicture() }
                     .surfaceRows()
                 Section {
-                    DealsStep(number: 1) { Text("Swipe the apps left and tap More") }
-                    DealsStep(number: 2) { Text("Tap Edit, then add earnrate") }
+                    DealsStep(number: 1) { Text("Swipe to the end and tap More") }
+                    DealsStep(number: 2) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Scroll down and tap earnrate")
+                            DealsStepNote("To keep it in the row, tap Edit, then \(Image(systemName: "plus.circle.fill"))")
+                        }
+                        .accessibilityLabel("Scroll down and tap earnrate. To keep it in the row, tap Edit, then add earnrate")
+                    }
                 }
                 .surfaceRows()
             }

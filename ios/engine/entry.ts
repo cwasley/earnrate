@@ -636,6 +636,7 @@ import { ratingDue } from './rating.ts'
 import {
   answerDeals,
   dealsScreen as dealsScreenOf,
+  dealNamed,
   dealStores,
   keepHeldDeals,
   savedDeals,
@@ -14986,6 +14987,28 @@ export function dealsScreen(request: {
   })
 }
 
+// True when an answer's store has a saved deal, whichever cards it's asked
+// for: the app then never keeps the store's name outside the deals file.
+export function dealNamedAt(request: {
+  query: string
+  whole?: boolean
+  deals?: unknown
+  today?: string
+}): boolean {
+  const c = loaded()
+  const today = request.today ?? localToday()
+  const { resolved, asked } = preparePhonePurchase(
+    c,
+    { query: request.query, whole: request.whole ?? false },
+    today,
+  )
+  return dealNamed(c, request.deals, {
+    names: [asked.merchant, resolved.input, request.query],
+    merchant: resolved,
+    today,
+  })
+}
+
 // Siri's "Any deals at …". Null when the file can't be read.
 export function dealsAtStore(request: {
   query: string
@@ -15129,6 +15152,7 @@ const engine = {
   keepDeals: call(keepDeals),
   dealsScreen: call(dealsScreen),
   dealsAtStore: call(dealsAtStore),
+  dealNamedAt: call(dealNamedAt),
 }
 
 ;(globalThis as { earnrate?: typeof engine }).earnrate = engine

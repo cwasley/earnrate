@@ -40,6 +40,27 @@ struct StoreQuery: EntityStringQuery {
     }
 }
 
+// Stores only: a kind of purchase never has a deal.
+struct DealStoreQuery: EntityStringQuery {
+    func entities(for identifiers: [String]) async throws -> [StoreEntity] {
+        try await StoreQuery().entities(for: identifiers)
+    }
+
+    func entities(matching string: String) async throws -> [StoreEntity] {
+        let asked = string.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !asked.isEmpty else { return [] }
+        let found = await AppModel.shared.suggest(asked)
+        let stores = found.filter { $0.kind != .place }.map { StoreEntity(id: $0.text) }
+        // "Groceries" matches only kinds of purchase, so it isn't a store.
+        let known = stores.isEmpty ? !found.isEmpty : stores.contains { $0.id.caseInsensitiveCompare(asked) == .orderedSame }
+        return known ? stores : stores + [StoreEntity(id: asked)]
+    }
+
+    func suggestedEntities() async throws -> [StoreEntity] {
+        await AppModel.shared.suggestedStores(only: true)
+    }
+}
+
 // A card in My wallet, for Spotlight.
 struct CardEntity: AppEntity, IndexedEntity {
     static let typeDisplayRepresentation = TypeDisplayRepresentation(name: "Card")
@@ -100,7 +121,7 @@ struct DealsAtStoreIntent: AppIntent {
     // The deals file is readable only while the phone is unlocked.
     static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
 
-    @Parameter(title: "Store", requestValueDialog: "Which store?")
+    @Parameter(title: "Store", requestValueDialog: "Which store?", query: DealStoreQuery())
     var store: StoreEntity
 
     static var parameterSummary: some ParameterSummary {

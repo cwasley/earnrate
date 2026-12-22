@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, test } from 'vitest'
 import {
   answer,
+  dealNamedAt,
   dealsAtStore,
   dealsScreen,
   keepDeals,
@@ -602,14 +603,13 @@ describe('names of one earnrate merchant that are different businesses', () => {
   test.each([
     ['Viking Ocean Cruises', 'Viking River Cruises'],
     ['Viking', 'Viking River Cruises'],
-  ])('%s and %s, asked for their deals', (a, b) => {
+  ])('%s and %s, which no answer shows a deal for', (a, b) => {
     const lists = (query: string, store: string) =>
-      (dealsAtStore({
+      dealNamedAt({
         query,
         deals: file([deal(store, '10% back')]),
-        wallet: WALLET,
         today: TODAY,
-      })?.rows.length ?? 0) > 0
+      })
     expect(lists(a, a)).toBe(true)
     expect(lists(b, b)).toBe(true)
     expect(lists(a, b)).toBe(false)
@@ -699,6 +699,74 @@ describe('words', () => {
     )
     expect(shown?.worked[0]).toMatch(/read Dec 21\. Check its terms\.$/)
   })
+})
+
+describe('an unclear deal in the list shows a minimum its terms state', () => {
+  const MORE = "More terms on the bank's page."
+  const listed = (amount: string, terms: string | null) => {
+    const deals = file([deal('Best Buy', amount, { terms })])
+    expect(deals.deals[0]?.unclear).toBe(true)
+    return dealsScreen({ deals, wallet: WALLET, today: TODAY })?.rows[0]?.amount
+  }
+
+  test.each([
+    ['$20 back', `Spend $100 or more, get $20 back · ${MORE}`, ' on $100'],
+    ['10% cash back', 'Spend $50 or more. New customers only.', ' on $50'],
+    ['10% back, up to $20', `Spend $50 or more. ${MORE}`, ', $50 minimum'],
+    ...[
+      'Must be made in a single purchase.',
+      'Valid on one purchase.',
+      'Limit 2 items per purchase.',
+      'Valid on your first purchase.',
+      'Good through 12/31/26 on eligible purchases.',
+      'Must post by Dec 12th in one transaction.',
+    ].map((rule) => ['$20 back', `Spend $50 or more. ${rule}`, ' on $50']),
+  ])('%s · %s', (amount, terms, more) => {
+    expect(listed(amount, terms)).toBe(amount + more)
+  })
+
+  test.each([
+    // The amount has it already.
+    ['Spend $25, earn $5 back', MORE],
+    // None is stated, or it's one of several.
+    ['$20 back', MORE],
+    ['$20 back', 'Spend $50 or more. Spend $100 or more.'],
+    ['$20 back', 'Spend $50 or more. New customers must spend $100.'],
+    ['$20 back', 'Spend $50 or more. Half that minimum in store.'],
+    ['$30 back', 'Spend $50 or more on 3 separate purchases'],
+    // It takes more than one purchase.
+    ['$20 back', 'On purchases of $50 or more. Requires two purchases.'],
+    ['$20 back', 'Spend $100 or more. Valid after 2 purchases.'],
+    ['$20 back', 'Spend $50 or more. Requires two (2) purchases.'],
+    ['$20 back', 'Spend $50 or more. Make 3 or more separate transactions.'],
+    ['$20 back', 'Spend $50 or more. Two qualifying in-store purchases.'],
+    ['$20 back', 'Spend $50 or more. Paid after your second purchase.'],
+    ['$20 back', 'Spend $50 or more. Good on the 2nd eligible transaction.'],
+    ['$20 back', 'Spend $50 or more. You must shop twice.'],
+    ['$20 back', 'Spend $50 or more. You must shop 3 times.'],
+    // It goes with another reward, or can't be this one's.
+    ['$10 back', 'Spend $100 or more, get $20 back'],
+    ['$30 back', 'Spend $20 or more'],
+    ['Get double rewards', 'Spend $50 or more'],
+  ])('and none it is not sure of: %s · %s', (amount, terms) => {
+    expect(listed(amount, terms)).toBe(amount)
+  })
+})
+
+test('a minimum that takes two purchases is in no title and not said', () => {
+  const at = (rule: string) => {
+    const deals = file([
+      deal('Best Buy', '$20 back', { terms: `Spend $50 or more. ${rule}` }),
+    ])
+    const siri = { query: 'Best Buy', deals, wallet: WALLET, today: TODAY }
+    return [ask('Best Buy', deals)?.rows[0]?.title, dealsAtStore(siri)?.say]
+  }
+  for (const words of at('Valid on one purchase.'))
+    expect(words).toContain('$20 back on $50')
+  for (const words of at('Requires two purchases.')) {
+    expect(words).toContain('$20 back')
+    expect(words).not.toContain('$50')
+  }
 })
 
 test('the same file text is read once, and changed text is read again', () => {
@@ -810,7 +878,7 @@ describe("the iPhone reader's own output", () => {
       ['Little Owl Toyshop', '$12.50 back'],
       ['Moss & Main Books', '5% back'],
       ['Quarry Road Cycles', '$20 back on $100'],
-      ['Tandem Fox Luggage', '$20 back'],
+      ['Tandem Fox Luggage', '$20 back on $100'],
     ])
     expect(result.deals.deals.some((d) => d.cardId === USBANK)).toBe(false)
   })

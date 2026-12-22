@@ -77,6 +77,28 @@ describe('Any deals at a store', () => {
     )
   })
 
+  test('its picker offers stores, never a kind of purchase', () => {
+    expect(intent).toContain('query: DealStoreQuery())')
+    const query = between(intents, 'struct DealStoreQuery', '\n}\n')
+    expect(query).toContain('found.filter { $0.kind != .place }')
+    expect(query).toContain('suggestedStores(only: true)')
+    expect(
+      between(swift('AppModel.swift'), 'func suggestedStores(', '\n    }\n'),
+    ).toContain('let named = only ? [] : (loaded?.quick ?? []) + recents')
+    expect(
+      suggest({ query: 'Groceries' }).suggestions.map((s) => s.kind),
+    ).toEqual(['place'])
+    expect(
+      suggest({ query: 'Fern Bakery' }).suggestions.map((s) => [
+        s.text,
+        s.kind,
+      ]),
+    ).toEqual([['Fern Bakery', 'search']])
+    expect(between(intents, 'struct WhichCardIntent', '\n}\n')).not.toContain(
+      'DealStoreQuery',
+    )
+  })
+
   test("never keeps the store asked about, nor offers a saved deal's", () => {
     expect(intent).not.toContain('remember(')
     expect(intents).not.toContain('deals: true')
@@ -88,6 +110,9 @@ describe('Any deals at a store', () => {
     expect(known.map((s) => s.text)).toEqual(['Harbor Drug'])
     expect(intents).toContain(
       'return named ? found : found + [StoreEntity(id: asked)]',
+    )
+    expect(intents).toContain(
+      'return known ? stores : stores + [StoreEntity(id: asked)]',
     )
     expect(
       dealsAtStore({
@@ -128,6 +153,32 @@ describe('each spoken state', () => {
     expect(ask('Harbor Drug', null)?.say).toBe(
       'No deals saved yet. Add them from My wallet in earnrate.',
     )
+  })
+
+  test('an end only the bank can word is shown as it wrote it', () => {
+    const deals = saved({
+      [CHASE]: [
+        deal('Fern Bakery', '5% back', { ends: 'While supplies last.' }),
+      ],
+    })
+    expect(ask('Fern Bakery', deals)?.rows.map((r) => r.detail)).toEqual([
+      'Not added · “While supplies last”',
+    ])
+  })
+
+  test.each([
+    'Royal Caribbean',
+    'Royal Caribbean cruise',
+    'Royal Caribbean onboard',
+    'Shore excursions',
+  ])('a cruise asked as %s has none, as on its answer', (query) => {
+    const deals = saved({
+      [CHASE]: [deal('Royal Caribbean', '10% back')],
+      [USBANK]: [deal(query, '$50 back', { added: true })],
+    })
+    const said = ask(query, deals)
+    expect(said?.say).toMatch(/^None saved for .*You last updated on Dec 21\.$/)
+    expect(said).toMatchObject({ rows: [], empty: { title: 'No deals saved' } })
   })
 
   test('off, locked, damaged and failed are short, and never sound like none', () => {

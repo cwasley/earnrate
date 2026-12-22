@@ -65,6 +65,10 @@ describe.skipIf(!swiftc)("the update sheet's banks", () => {
       none: screen(NO_DEALS),
       chase: screen(one(TODAY)),
       both: screen(both(TODAY)),
+      bothHidden: screen({
+        ...both(TODAY),
+        deals: both(TODAY).deals.map((d) => ({ ...d, hidden: true })),
+      }),
       yesterday: screen(one('2026-12-20')),
       yesterdayBoth: screen(both('2026-12-20')),
       month: screen(both('2026-11-21')),
@@ -192,7 +196,10 @@ describe.skipIf(!swiftc)("the update sheet's banks", () => {
         locked: -
         damaged: Your saved deals can't be opened.
         newer: Your deals were saved by a newer earnrate. Update the app to see them.
-        failed: Your saved deals can't be opened right now. Try again later. | may pass
+        failed: Your saved deals can't be opened right now. Try again later. | delete in Settings only
+        both told: ["chase", "usbank"] ["chase-freedom-unlimited 2026-12-21 true", "usbank-cash-plus 2026-12-21 true"]
+        bothHidden told: ["chase", "usbank"] ["chase-freedom-unlimited 2026-12-21 false", "usbank-cash-plus 2026-12-21 false"]
+        none told: ["chase", "usbank"] ["chase-freedom-unlimited - false", "usbank-cash-plus - false"]
         mailto:support@earnrate.dev?subject=Couldn't read my Chase deals&body=Bank: Chase
         earnrate: 1.9 (90)
         Deals read: 3
@@ -259,16 +266,20 @@ test('a deals file that cannot be used is never called empty, and can be deleted
     '\n}\n',
   )
   const [passes, stays] = row.split('} else {')
-  expect(passes).toContain('if model.deals.state.passes {')
+  expect(passes).toContain(
+    'if !model.deals.state.offersDelete(inSettings: inSettings) {',
+  )
   expect(passes).not.toContain('DeleteDealsButton()')
   expect(stays).toContain('DeleteDealsButton()')
   for (const file of [
     'WalletTab.swift',
-    'WalletSettingsSheet.swift',
     'DealsView.swift',
     'DealsUpdateSheet.swift',
   ])
     expect(swift(file), file).toContain('DealsTroubleRow(line: trouble)')
+  expect(swift('WalletSettingsSheet.swift')).toContain(
+    'DealsTroubleRow(line: trouble, inSettings: true)',
+  )
 })
 
 test("a deal's store is kept nowhere but the deals file", () => {
@@ -319,6 +330,23 @@ describe('the update sheet', () => {
   test('its button opens the bank and does nothing else', () => {
     expect(sheet).toMatch(/\{ BankPages\.open\(next\.bank\) \}/)
     expect(sheet.match(/BankPages\./g)).toHaveLength(1)
+  })
+
+  test("keeps the round's first day while it's open", () => {
+    const page = between(sheet, 'private struct DealsRoundPage', '\n}\n')
+    expect(page).toContain('@State private var since: String')
+    expect(page).toContain('_since = State(initialValue: today)')
+    expect(page).toMatch(/since: since, today: model\.dealsToday\)/)
+  })
+
+  test('has at most four steps, and the same two last for each bank', () => {
+    const steps = between(sheet, 'private struct DealsSteps', '\n}\n')
+    const [banks = '', last = ''] = steps.split('private func share(from')
+    expect(last.match(/DealsStep\(number/g)).toHaveLength(2)
+    const [chase = '', usbank = ''] = banks.split('case .usbank:')
+    expect(chase).toContain('share(from: 2)')
+    expect(usbank).toContain('share(from: 3)')
+    expect(usbank.match(/DealsStep\(number/g)).toHaveLength(2)
   })
 
   test('always says where the page is read', () => {
