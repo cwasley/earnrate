@@ -33,6 +33,7 @@ say("both, opened again", "both")
 say("yesterday, usbank to do", "yesterday")
 say("yesterday, both", "yesterdayBoth")
 say("month", "month")
+say("chase a month ago, a U.S. Bank card added since", "monthChase")
 say("month, chase missed", "month", unread: [missed(.chase, today)])
 say("month, chase missed before", "month", unread: [missed(.chase, "2026-12-01")])
 say("missed after it was read", "both", unread: [missed(.chase, today)])
@@ -58,6 +59,25 @@ for name in ["both", "bothHidden", "none"] {
     let told = DealsCards(screens[name]!, on: [.usbank, .chase])
     print("\(name) told: \(told.banks.map(\.rawValue)) \(told.cards.map { "\($0.id) \($0.read ?? "-") \($0.kept!)" })")
 }
+
+var offer = DealsOffer()
+func offered(_ step: String, _ screen: String) {
+    print("offer \(step): \(offer.shows(for: screens[screen]!.banks) ? "shown" : "hidden") \(offer.refused)")
+}
+offered("at first", "onlyChase")
+offered("with no card of a bank's", "noBank")
+offer.refuse(screens["onlyChase"]!.banks)
+offered("after Not now", "onlyChase")
+offered("with a second Chase card", "twoCards")
+offered("with a U.S. Bank card", "none")
+offered("with it instead", "onlyUSBank")
+offer.refuse(screens["none"]!.banks)
+offered("after Not now again", "none")
+offered("with the first one gone", "onlyUSBank")
+offer = DealsOffer(refused: offer.refused)
+offered("read back", "none")
+offer = DealsOffer(refused: ["chase"])
+offered("for a bank supported since", "none")
 
 let mail = DealsReport.email("Chase", missed(.chase, today), version: "1.9 (90)")!
 print(mail.absoluteString.removingPercentEncoding!)

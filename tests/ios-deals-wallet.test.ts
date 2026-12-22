@@ -73,6 +73,10 @@ describe.skipIf(!swiftc)("the update sheet's banks", () => {
       yesterdayBoth: screen(both('2026-12-20')),
       month: screen(both('2026-11-21')),
       twoCards: screen(NO_DEALS, pair),
+      onlyChase: screen(NO_DEALS, [{ id: CHASE }]),
+      onlyUSBank: screen(NO_DEALS, [{ id: USBANK }]),
+      noBank: screen(NO_DEALS, [{ id: 'citi-double-cash' }]),
+      monthChase: screen(one('2026-11-21')),
       oneOfTwo: screen(one(TODAY), pair),
       oneOfTwoBefore: screen(one('2026-11-21'), pair),
       bothOfTwo: screen(merged(one(TODAY), chase, SAPPHIRE), pair),
@@ -153,6 +157,9 @@ describe.skipIf(!swiftc)("the update sheet's banks", () => {
         month: Update your deals
           next | Chase | Freedom Unlimited | Nov 21 | chase-freedom-unlimited
           waiting | U.S. Bank | Cash+ | Nov 21 | usbank-cash-plus
+        chase a month ago, a U.S. Bank card added since: Update your deals
+          next | Chase | Freedom Unlimited | Nov 21 | chase-freedom-unlimited
+          waiting | U.S. Bank | Cash+ | - | usbank-cash-plus
         month, chase missed: Update your deals
           next | Chase | Couldn't read it today | Nov 21 | chase-freedom-unlimited | failed
           waiting | U.S. Bank | Cash+ | Nov 21 | usbank-cash-plus
@@ -200,6 +207,16 @@ describe.skipIf(!swiftc)("the update sheet's banks", () => {
         both told: ["chase", "usbank"] ["chase-freedom-unlimited 2026-12-21 true", "usbank-cash-plus 2026-12-21 true"]
         bothHidden told: ["chase", "usbank"] ["chase-freedom-unlimited 2026-12-21 false", "usbank-cash-plus 2026-12-21 false"]
         none told: ["chase", "usbank"] ["chase-freedom-unlimited - false", "usbank-cash-plus - false"]
+        offer at first: shown []
+        offer with no card of a bank's: hidden []
+        offer after Not now: hidden ["chase"]
+        offer with a second Chase card: hidden ["chase"]
+        offer with a U.S. Bank card: shown ["chase"]
+        offer with it instead: shown ["chase"]
+        offer after Not now again: hidden ["chase", "usbank"]
+        offer with the first one gone: hidden ["chase", "usbank"]
+        offer read back: hidden ["chase", "usbank"]
+        offer for a bank supported since: shown ["chase"]
         mailto:support@earnrate.dev?subject=Couldn't read my Chase deals&body=Bank: Chase
         earnrate: 1.9 (90)
         Deals read: 3
@@ -240,7 +257,7 @@ describe('My wallet', () => {
     )
   })
 
-  test('Not now hides the first ask for good', () => {
+  test('Not now hides the first ask for the banks it was said for', () => {
     const block = between(
       swift('DealsView.swift'),
       'struct DealsBlockView: View',
@@ -249,7 +266,16 @@ describe('My wallet', () => {
     expect(block).toContain(
       'DealsNotNow { withAnimation { model.dismissDeals() } }',
     )
-    expect(swift('AppModel.swift')).toContain('return dealsNotNow ? nil : .add')
+    const model = swift('AppModel.swift')
+    expect(model).toContain(
+      'if dealsHome.updated != nil { return .saved(dealsHome) }\n        return dealsOffer.shows(for: dealsHome.banks) ? .add : nil',
+    )
+    expect(model).toMatch(
+      /dealsOffer\.refuse\(dealsHome\?\.banks \?\? \[\]\)\s*Self\.dealsDefaults\?\.set\(dealsOffer\.refused, forKey: Self\.dealsNotNowKey\)/,
+    )
+    expect(model).toContain(
+      'DealsOffer(refused: AppModel.dealsDefaults?.stringArray(forKey: AppModel.dealsNotNowKey) ?? [])',
+    )
   })
 })
 

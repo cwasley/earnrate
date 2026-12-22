@@ -2199,7 +2199,7 @@ struct BillRequest: Equatable {
     @ObservationIgnored private var dealsShown: (revision: Int, banks: Set<DealsBank>) = (0, [])
     @ObservationIgnored private var settlingDeals: Task<Void, Never>?
     @ObservationIgnored private var settleDealsAgain = false
-    private(set) var dealsNotNow = AppModel.dealsDefaults?.bool(forKey: AppModel.dealsNotNowKey) ?? false
+    private(set) var dealsOffer = DealsOffer(refused: AppModel.dealsDefaults?.stringArray(forKey: AppModel.dealsNotNowKey) ?? [])
     private(set) var dealsRemind = AppModel.dealsDefaults?.bool(forKey: AppModel.dealsRemindKey) ?? false
     private static let dealsNotNowKey = "dealsNotNow"
     private static let dealsRemindKey = "dealsRemind"
@@ -2229,7 +2229,7 @@ struct BillRequest: Equatable {
     var dealsBlock: DealsBlock? {
         guard hasCards, let dealsHome, !dealsHome.banks.isEmpty else { return nil }
         if dealsHome.updated != nil { return .saved(dealsHome) }
-        return dealsNotNow ? nil : .add
+        return dealsOffer.shows(for: dealsHome.banks) ? .add : nil
     }
 
     // The bank's last page, when it couldn't be read and none has been saved
@@ -2369,10 +2369,11 @@ struct BillRequest: Equatable {
         return true
     }
 
-    // Not now, for good: My wallet's block stays away until a page is saved.
+    // Not now: My wallet's block stays away until a page is saved, or the
+    // wallet gets a card from another bank.
     func dismissDeals() {
-        dealsNotNow = true
-        Self.dealsDefaults?.set(true, forKey: Self.dealsNotNowKey)
+        dealsOffer.refuse(dealsHome?.banks ?? [])
+        Self.dealsDefaults?.set(dealsOffer.refused, forKey: Self.dealsNotNowKey)
     }
 
     // Remind me. False when the phone won't let earnrate notify.

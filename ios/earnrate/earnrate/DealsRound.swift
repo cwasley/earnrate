@@ -71,6 +71,20 @@ nonisolated struct DealsRound: Equatable {
     }
 }
 
+// My wallet's offer to add deals: shown while the wallet has a card from a
+// bank that Not now wasn't said for. The engine names the banks.
+nonisolated struct DealsOffer: Equatable {
+    private(set) var refused: [String] = []
+
+    func shows(for banks: [DealsScreen.Bank]) -> Bool {
+        banks.contains { !refused.contains($0.bank.rawValue) }
+    }
+
+    mutating func refuse(_ banks: [DealsScreen.Bank]) {
+        refused = Set(refused).union(banks.map(\.bank.rawValue)).sorted()
+    }
+}
+
 // What the share extension is told of the cards it may be for.
 nonisolated extension DealsCards {
     init(_ screen: DealsScreen, on banks: Set<DealsBank>) {
