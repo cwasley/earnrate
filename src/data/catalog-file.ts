@@ -98,7 +98,16 @@ export type AppChecks = Record<string, string | OfferChecks>
 // `checks`, never inside it, and only when there's an announcement to send,
 // so the file and its ETag don't change without one.
 export const AppOffSchema = z.array(
-  z.enum(['lockScreen', 'watchHere', 'watchPurchases', 'nudgeUsed']),
+  z.enum([
+    'lockScreen',
+    'watchHere',
+    'watchPurchases',
+    'nudgeUsed',
+    'deals',
+    'dealsChase',
+    'dealsUSBank',
+    'dealsAmex',
+  ]),
 )
 
 export type VersionFile = CatalogVersion & {
