@@ -14,7 +14,7 @@ The root `CLAUDE.md`'s hard rules apply here too. The static pages built by `scr
 - Cards are drawn, never shown with issuer card art: `src/format/card-art.ts` draws a plain card in the card's `color` (or its issuer's), used by the app (`CardArt.tsx`) and the static pages.
 - The service worker (`site/public/sw.js`) serves the manifest and icons network-first; bump its `CACHE` name when changing what it pre-caches, and the `?v=N` on icon links when the icons change.
 
-- To turn off an iPhone 1.8 feature, add its key to `site/app-off.json` and run `yarn deploy site` after the change lands on main. Remove the key and redeploy to restore it. The keys are `lockScreen`, `watchHere`, `watchPurchases` and `nudgeUsed`. Use the list only for features shipped in the app. The list can only turn features off. The app normally checks when opened, at most once every 24 hours, and the version file is cached for 5 minutes.
+- To turn off an iPhone 1.8 feature, add its key to `site/app-off.json` and run `yarn deploy site` after the change lands on main. Remove the key and redeploy to restore it. The keys are `lockScreen`, `watchHere`, `watchPurchases` and `nudgeUsed`. From 1.9 there are also `deals` (all of Deals), `dealsChase`, `dealsUSBank` and `dealsAmex` (one bank each; Amex is off in the app itself, whatever the list says). Use the list only for features shipped in the app. The list can only turn features off. The app normally checks when opened, at most once every 24 hours, and the version file is cached for 5 minutes.
 
 ## Nothing the visitor types leaves the browser
 
