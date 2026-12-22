@@ -112,9 +112,9 @@ private struct DealsRoundPage: View {
 
     private func seeDeals() {
         dismiss()
-        model.tab = .wallet
-        if case .deals = model.walletPath.last { return }
-        model.walletPath = [.deals()]
+        if model.tab == .wallet, case .deals = model.walletPath.last { return }
+        model.showWallet()
+        model.walletPath.append(.deals())
     }
 
     private func report(_ row: DealsRound.Row) {
@@ -214,7 +214,7 @@ private struct DealsSteps: View {
     private var page: LocalizedStringKey {
         switch bank {
         case .chase: "Sign in and go to Chase Offers"
-        case .usbank: "Sign in and go to your deals"
+        case .usbank: "Sign in and go to your offers"
         }
     }
 

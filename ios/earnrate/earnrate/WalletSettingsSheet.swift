@@ -376,7 +376,7 @@ private struct DealsSettings: View {
     }
 
     private func open(_ home: DealsScreen) {
-        if home.updated == nil { update() } else { model.walletPath = [.deals()] }
+        if home.updated == nil { update() } else { model.walletPath.append(.deals()) }
         dismiss()
     }
 }
