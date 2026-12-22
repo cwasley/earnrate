@@ -25,7 +25,7 @@ struct DealBox: View {
                             DealWhole(row: row, onPick: row.card.id == pickId, edit: edit)
                         } else {
                             if row.id != first.id { Divider() }
-                            DealLine(row: row, edit: edit)
+                            DealBoxLine(row: row, edit: edit)
                         }
                     }
                 }
@@ -82,7 +82,7 @@ private struct DealWhole: View {
 
 // "$5 back on $25", its card and "Not added · Ends Jan 30": a tap opens the
 // rest.
-private struct DealLine: View {
+private struct DealBoxLine: View {
     let row: AnswerDeals.Row
     let edit: (String, DealEdit) -> Void
     @State private var open = DealBox.startsOpen
