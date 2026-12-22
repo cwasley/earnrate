@@ -467,6 +467,7 @@ struct BillRequest: Equatable {
     }
 
     func noteNotificationAnswer(_ title: String) {
+        guard !answersDeal else { return }
         updateNotificationOffers { $0.openAnswer(title) }
     }
 

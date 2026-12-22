@@ -487,6 +487,17 @@ extension AppModel {
     }
 }
 
+extension AppModel {
+    // My wallet is showing a saved deal's store. Its name is kept nowhere but
+    // the deals file: not in recent searches, nor in what offers count.
+    var answersDeal: Bool {
+        walletPath.contains { route in
+            guard case .answer(let asked, _, _) = route else { return false }
+            return dealsHome?.rows.contains { $0.store == asked } == true
+        }
+    }
+}
+
 struct DealsTroubleRow: View {
     let line: String
 

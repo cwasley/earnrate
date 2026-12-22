@@ -218,6 +218,32 @@ test('a deals file that cannot be used is never called empty, and can be deleted
     expect(swift(file), file).toContain('DealsTroubleRow(line: trouble)')
 })
 
+test("a deal's store is kept nowhere but the deals file", () => {
+  const view = swift('DealsView.swift')
+  const opened = view.match(/Route\.answer\(.*?\)|\.append\(\.answer\(.*?\)\)/g)
+  expect(opened).toEqual([
+    'Route.answer(line.row.store, personal: true)',
+    '.append(.answer(deal.store, personal: true))',
+  ])
+  expect(view).not.toMatch(/remember\(|UserDefaults|AppStorage/)
+
+  // The answer it opens saves no search, and the one place that would count
+  // its name leaves a deal's out.
+  expect(swift('AnswerScreen.swift')).not.toMatch(
+    /model\.remember\(|UserDefaults|AppStorage/,
+  )
+  const model = swift('AppModel.swift')
+  expect(model).toMatch(
+    /func noteNotificationAnswer\(_ title: String\) \{\s*guard !answersDeal else \{ return \}/,
+  )
+  expect(model.match(/\$0\.openAnswer\(/g)).toHaveLength(1)
+  const guard = between(view, 'var answersDeal: Bool', '\n    }\n')
+  expect(guard).toContain('walletPath.contains')
+  expect(guard).toContain(
+    'dealsHome?.rows.contains { $0.store == asked } == true',
+  )
+})
+
 test('Delete all deals asks first', () => {
   const button = between(
     swift('DealsView.swift'),
