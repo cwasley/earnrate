@@ -3,6 +3,14 @@
 # changed a term after earnrate had recorded the old value correctly; see
 # src/schema/changes.ts for the fields.
 
+- version: '2026.12.21.6'
+  date: 2026-12-21
+  changes:
+    - cause: wording
+      card: td-bank-nordstrom-visa
+      field: rules.nordstrom-rack-no-points.note
+      summary: The Nordstrom Visa's zero rate at Nordstrom Rack with Apple Pay or PayPal now says to pay with the card itself for 5%.
+
 - version: '2026.12.21.5'
   date: 2026-12-21
   changes:
