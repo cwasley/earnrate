@@ -13479,6 +13479,7 @@ export function noticeMornings(request: {
 }
 
 import { newsMornings } from './news.ts'
+import { dealsReminder } from './deals-reminder.ts'
 
 // ---------------------------------------------------------------------------
 // Add to Apple Wallet: exactly the form the site's button posts to
@@ -15100,6 +15101,7 @@ const engine = {
   notice: call(notice),
   noticeMornings: call(noticeMornings),
   newsMornings: call(newsMornings),
+  dealsReminder: call(dealsReminder),
   watchOffer: call(watchOffer),
   offerNews: call(offerNews),
   cardNews: call(cardNews),

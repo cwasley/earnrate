@@ -798,6 +798,7 @@ struct BillRequest: Equatable {
     // recordings from the command line.
     var screenshotDetail: String?
     var screenshotBrief: Brief?
+    var screenshotSpokenDeals: SpokenDeals?
     // `widgets:easy`: the Lock Screen widgets with Easy mode's field.
     // `widgets:shopping` (waiting, a credit and a cap), `widgets:shopping-more`
     // (a rate, past its time, hidden and ended) and `widgets:shopping-island`

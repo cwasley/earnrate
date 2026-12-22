@@ -10,11 +10,12 @@ import Foundation
 // (Chase's page couldn't be read today), `unclear` (whether they're added, or
 // their terms, can't be read) or `damaged`.
 // screen: My wallet without one, `list` (`list=added`, `list=?harb`),
-// `sheet`, `settings`, or `answer=Harbor Drug`; `worked=` opens How this
-// is worked out, `lines=` every deal, and `added=` and `hide=` tap I added it
-// and Hide deal on the first. The stores are made up, so each asks what kind of
-// place it is; `Harbor Drug@drugstore`, or `@` alone, answers as at a store
-// earnrate knows, and `Little Fox Books@gas@62` has the amount entered.
+// `sheet`, `settings`, `siri=Harbor Drug` (Siri's snippet for it), or
+// `answer=Harbor Drug`; `worked=` opens How this is worked out, `lines=` every
+// deal, and `added=` and `hide=` tap I added it and Hide deal on the first.
+// The stores are made up, so each asks what kind of place it is; `Harbor
+// Drug@drugstore`, or `@` alone, answers as at a store earnrate knows, and
+// `Little Fox Books@gas@62` has the amount entered.
 struct DealsFixture {
     enum Saved: String { case none, chase, full, month, old, unread, unclear, damaged }
 
@@ -138,6 +139,7 @@ struct DealsFixture {
             let asked = (detail ?? "Harbor Drug").split(separator: "@").map(String.init)
             model.walletPath = [asked.count > 1 ? .place(asked[0], kind: asked[1]) : .answer(asked[0])]
         case "settings": model.showingSettings = true
+        case "siri": Task { model.screenshotSpokenDeals = try? await model.dealsAtStore(detail ?? "Harbor Drug") }
         case "sheet":
             Task {
                 try? await Task.sleep(for: .seconds(1))
