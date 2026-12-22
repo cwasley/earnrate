@@ -18,8 +18,21 @@
     { "path": "WatchWidgets.entitlements" },
     { "path": "Watch-Info.plist" },
     { "path": "WatchWidgets-Info.plist" },
-    { "kind": "folder", "path": "earnrate", "target-membership": [ "earnrate" ] },
     {
+      "kind": "folder",
+      "path": "earnrate",
+      "target-membership": [
+        "earnrate",
+      ],
+      "membership-exceptions": [
+        {
+          "target": "earnrateDeals",
+          "inclusions": [
+            "SheetChrome.swift",
+          ],
+        },
+      ],
+    }, {
       "kind": "folder",
       "path": "Shared",
       "target-membership": [
