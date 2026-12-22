@@ -29,6 +29,13 @@ nonisolated final class PageNode {
             || ["main", "banner", "navigation", "contentinfo", "tablist"].contains(attrs["role"] ?? "")
     }
     var isItem: Bool { ["li", "article", "tr"].contains(tag) || ["listitem", "article", "row"].contains(attrs["role"] ?? "") }
+    var isTile: Bool { isItem || attrs["tile"] == "box" }
+    // The list item or box of Chase's this is in, or is.
+    var tile: PageNode? {
+        var p: PageNode? = self
+        while let q = p, !q.isTile { p = q.parent }
+        return p
+    }
     var isHeading: Bool { tag.count == 2 && tag.first == "h" && ("1"..."6").contains(String(tag.last!)) || attrs["role"] == "heading" }
     var headingLevel: Int { attrs["role"] == "heading" ? attrs["aria-level"].flatMap { Int($0) } ?? 2 : Int(tag.dropFirst()) ?? 2 }
     var isChooser: Bool {
@@ -261,10 +268,10 @@ nonisolated final class TreeParser {
                     i = found.end - 1
                     continue
                 }
-                core = found
+                core = wholeTile(found)
             } else if leaf.kind == .label, amounts(leaf.node) == 0, !leaf.node.isWholePage, LabelPair(leaf.text) != nil,
                 !leaf.node.above(12, where: { !$0.isWholePage && amounts($0) == 1 }) {
-                core = leaf.node
+                core = wholeTile(leaf.node)
             } else { continue }
 
             var end = core.end
@@ -325,6 +332,32 @@ nonisolated final class TreeParser {
             n = p
         }
         return nil
+    }
+
+    // Out to every amount of the same tile, since one outside the box can hold
+    // its limit. A short amount and a sentence are one tile too, even where a
+    // slogan beside the sentence looks like a second store.
+    private func wholeTile(_ box: PageNode) -> PageNode {
+        func names(_ n: PageNode) -> Set<String> {
+            let part = n.first..<n.end
+            return Set((seenNames(part) + pictureNames(part) + ownNames(n)).map(Words.key))
+        }
+        lazy var own = names(box)
+        func isSameTile(_ p: PageNode) -> Bool {
+            if p.end - p.first > Self.mostLeaves, amounts(p) >= 10 { return false }
+            let (inner, outer) = (box.tile, p.tile)
+            return leaves[p.first..<p.end].allSatisfy { l in l.amount == nil || [inner, outer].contains { $0 === l.node.tile } }
+                && (shortAmounts(p) == 1 && (outer != nil || amounts(p) == 2) || names(p) == own)
+        }
+        var (out, n) = (box, box)
+        while let p = n.parent, !p.isWholePage, !n.isTile || p.above(12, where: \.isTile) {
+            if amounts(p) > amounts(n) {
+                if !isSameTile(p) { break }
+                out = p
+            }
+            n = p
+        }
+        return out
     }
 
     private func seenNames(_ part: Range<Int>) -> [String] {
@@ -707,9 +740,16 @@ nonisolated final class TreeParser {
         var startsBefore = [Int](repeating: 0, count: leaves.count + 1)
         for b in boxes { startsBefore[b.node.first + 1] += 1 }
         for i in leaves.indices { startsBefore[i + 1] += startsBefore[i] }
+        func hasDeals(_ n: PageNode) -> Bool { startsBefore[n.end] > startsBefore[n.first] }
+        // A row of a list of deals with nothing else in it. One in a list of its
+        // own is a filter, unless it's a real heading.
+        func isOwnRow(_ q: PageNode, _ n: PageNode) -> Bool {
+            q.end - q.first <= Self.mostLeaves && (n.isHeading || q.parent.map(hasDeals) ?? false)
+                && (q.first..<q.end).allSatisfy { leaves[$0].node.isInside(n) || !leaves[$0].isStatusTile && isUnderstood($0) }
+        }
         // The heading of a tile that couldn't be read is over nothing.
         func isInTile(_ n: PageNode) -> Bool {
-            n.above(12) { ($0.isItem || $0.attrs["tile"] != nil) && startsBefore[$0.end] == startsBefore[$0.first] }
+            n.above(12) { ($0.isItem || $0.attrs["tile"] != nil) && !hasDeals($0) && !isOwnRow($0, n) }
         }
         var out = Set<Int>()
         var next = 0
@@ -720,6 +760,7 @@ nonisolated final class TreeParser {
                 if open.contains(where: \.isLimit) { out.insert(next) }
                 next += 1
             }
+            if next == boxes.count { break }
             if inBox[i] || isOther[i] { continue }
             guard let (node, level) = heading(i), !isInTile(node) else { continue }
             let text = leaves[i].text

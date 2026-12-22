@@ -69,6 +69,8 @@ test('the scan reaches every kind of intent metadata', async () => {
   expect(texts.some((t) => t.startsWith('Logs a purchase toward'))).toBe(true)
   expect(texts).toContain('The card to use for one kind of purchase.')
   expect(texts).toContain('Cheat sheet')
+  expect(texts).toContain('Any deals at \\(\\.$store) in \\(.applicationName)')
+  expect(texts).toContain('Deals at a Store')
   expect(texts).toContain('Welcome bonus')
   expect(texts).toContain('Spending toward each welcome bonus you track.')
 })
@@ -128,6 +130,7 @@ test("what Siri learns of stores stays under Apple's cap of about 1,000", async 
   expect(phrases).toContain(
     'Which card at \\(\\.$store) using \\(.applicationName)',
   )
+  expect(phrases).toHaveLength(13)
   const names = await suggestedNames()
   expect(names).toBeGreaterThan(40)
   expect(names * phrases.length).toBeLessThan(1000)

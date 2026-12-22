@@ -90,6 +90,47 @@ struct WhichCardIntent: AppIntent {
     }
 }
 
+// The store picker offers no store from a saved deal: one picked there is
+// kept in the person's shortcut, outside the deals file. A store said or
+// typed is matched as given, so any store with a deal still works.
+struct DealsAtStoreIntent: AppIntent {
+    static let title: LocalizedStringResource = "Deals at a Store"
+    static let description = IntentDescription("Finds the deals you saved from your banks for a store, which card each is on and whether it's added.")
+    static let supportedModes: IntentModes = .background
+    // The deals file is readable only while the phone is unlocked.
+    static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
+
+    @Parameter(title: "Store", requestValueDialog: "Which store?")
+    var store: StoreEntity
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Deals at \(\.$store)")
+    }
+
+    func perform() async throws -> some IntentResult & ReturnsValue<String> & ProvidesDialog & ShowsSnippetView {
+        let deals: SpokenDeals
+        do {
+            deals = try await AppModel.shared.dealsAtStore(store.id)
+        } catch {
+            throw error as? DealsFailure ?? .failed
+        }
+        return .result(value: deals.say, dialog: IntentDialog(stringLiteral: deals.say), view: DealsSnippet(deals: deals).modifier(SystemAppearance()))
+    }
+}
+
+// Thrown, not returned: a shortcut stops with these words, and none of them
+// can pass for a store with no deals.
+extension DealsFailure: CustomLocalizedStringResourceConvertible {
+    nonisolated var localizedStringResource: LocalizedStringResource {
+        switch self {
+        case .off: "Deals isn't on."
+        case .locked: "Unlock your iPhone to check your deals."
+        case .unreadable: "earnrate can't read your saved deals."
+        case .failed: "earnrate couldn't check your deals. Try again."
+        }
+    }
+}
+
 // Shortcuts and Siri hand the snippet light in dark mode until the phone's
 // appearance changes after they start; their dark is always right. The app's
 // own trait covers the rest, though it can lag while the app is suspended.
@@ -238,9 +279,50 @@ struct EarnrateShortcuts: AppShortcutsProvider {
             shortTitle: "End shopping",
             systemImageName: "bag.badge.minus"
         )
+        AppShortcut(
+            intent: DealsAtStoreIntent(),
+            phrases: [
+                "Any deals at \(\.$store) in \(.applicationName)",
+                "Deals at \(\.$store) in \(.applicationName)",
+                "Any deals in \(.applicationName)",
+            ],
+            shortTitle: "Deals",
+            systemImageName: "tag"
+        )
     }
 
     static let shortcutTileColor: ShortcutTileColor = .orange
+}
+
+// Siri gives a snippet a set height: past this size the whole answer
+// doesn't fit on an iPhone 17e and Siri cuts it.
+private let largestSnippetSize = DynamicTypeSize.accessibility1
+
+private struct SnippetHeader: View {
+    let title: String
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline) {
+            WholeWords(title)
+                .font(.headline)
+            Spacer(minLength: 8)
+            Text("earnrate")
+                .font(.system(.footnote, design: .rounded, weight: .bold))
+                .foregroundStyle(Color("AccentColor"))
+                .fixedSize()
+                .accessibilityHidden(true)
+        }
+    }
+}
+
+private extension View {
+    func snippetCard() -> some View {
+        padding(16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color.surface, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .dynamicTypeSize(...largestSnippetSize)
+            .accessibilityElement(children: .combine)
+    }
 }
 
 // Siri's answer under what it says: the place, the pick and its rate, and
@@ -249,23 +331,11 @@ struct BriefSnippet: View {
     let brief: Brief
     @Environment(\.dynamicTypeSize) private var asked
 
-    // Siri gives a snippet a set height: past this size the whole answer
-    // doesn't fit on an iPhone 17e and Siri cuts it.
-    private static let largest = DynamicTypeSize.accessibility1
-    private var size: DynamicTypeSize { min(asked, Self.largest) }
+    private var size: DynamicTypeSize { min(asked, largestSnippetSize) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .firstTextBaseline) {
-                WholeWords(brief.title)
-                    .font(.headline)
-                Spacer(minLength: 8)
-                Text("earnrate")
-                    .font(.system(.footnote, design: .rounded, weight: .bold))
-                    .foregroundStyle(Color("AccentColor"))
-                    .fixedSize()
-                    .accessibilityHidden(true)
-            }
+            SnippetHeader(title: brief.title)
             if let subtitle = brief.subtitle {
                 Text(subtitle)
                     .font(.footnote)
@@ -302,11 +372,7 @@ struct BriefSnippet: View {
                     .foregroundStyle(Color.inkSecondary)
             }
         }
-        .padding(16)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.surface, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-        .dynamicTypeSize(...Self.largest)
-        .accessibilityElement(children: .combine)
+        .snippetCard()
     }
 
     // The card and its rate on one line where both fit whole; else the
@@ -366,6 +432,78 @@ struct BriefSnippet: View {
                 .font(.figure(.title2))
                 .foregroundStyle(Color.primary)
         }
+    }
+}
+
+// A store's saved deals under what Siri says, every word the engine's.
+struct DealsSnippet: View {
+    let deals: SpokenDeals
+    @Environment(\.dynamicTypeSize) private var asked
+
+    // As many as Siri says; the rest are "more in earnrate".
+    private static let shown = 3
+    private var size: DynamicTypeSize { min(asked, largestSnippetSize) }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            SnippetHeader(title: deals.title)
+            TearLine()
+            ForEach(Array(deals.rows.prefix(Self.shown).enumerated()), id: \.offset) { _, row in
+                line(row)
+            }
+            if let empty = deals.empty { none(empty) }
+        }
+        .snippetCard()
+    }
+
+    @ViewBuilder private func line(_ row: SpokenDeals.Row) -> some View {
+        if size.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: 2) {
+                words(row.card.name, row.detail)
+                figure(row)
+            }
+        } else {
+            HStack(spacing: 12) {
+                CardDrawing(art: row.card.art)
+                    .frame(width: 56, height: 35)
+                words(row.card.name, row.detail)
+                Spacer(minLength: 8)
+                figure(row)
+            }
+        }
+    }
+
+    private func none(_ empty: SpokenDeals.Empty) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: "tag")
+                .font(.system(size: 16, weight: .semibold))
+                .foregroundStyle(Color("AccentColor"))
+                .frame(width: 28, height: 28)
+                .background(Color("AccentColor").opacity(0.12), in: RoundedRectangle(cornerRadius: 7))
+                .accessibilityHidden(true)
+            words(empty.title, empty.detail)
+        }
+    }
+
+    private func words(_ title: String, _ detail: String?) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            WholeWords(title)
+                .font(.headline)
+            if let detail {
+                Text(detail)
+                    .font(.footnote)
+                    .foregroundStyle(Color.inkSecondary)
+            }
+        }
+        // Else the stack can hand a line one line's height and cut it.
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func figure(_ row: SpokenDeals.Row) -> some View {
+        Text(row.figure)
+            .font(.figure(.title3))
+            .foregroundStyle(Color.primary)
+            .fixedSize()
     }
 }
 

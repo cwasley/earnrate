@@ -199,6 +199,7 @@ describe('the Notify me switches', () => {
       ['model.remindersOn && model.notificationsAllowed', 'setReminders'],
       ['model.cardChangesOn && model.notificationsAllowed', 'setCardChanges'],
       ['model.announcementsOn', 'setAnnouncements'],
+      ['model.dealsRemind && model.notificationsAllowed', 'setDealsReminder'],
     ])
     const changes = await swift('CardChanges.swift')
     expect(changes).toMatch(/forKey: onKey\) as\? Bool \?\? false/)
@@ -269,7 +270,7 @@ describe('the Notify me switches', () => {
     expect(check).not.toMatch(/setOn|remindersKey|UserDefaults/)
   })
 
-  test('the notifications-off line shows once, under the three switches', async () => {
+  test('the notifications-off line shows once, under the switches', async () => {
     const sheet = await swift('WalletSettingsSheet.swift')
     expect(sheet.match(/Text\(settings\.reminders\.denied\)/g)).toHaveLength(1)
     expect(

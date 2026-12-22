@@ -798,6 +798,7 @@ struct BillRequest: Equatable {
     // recordings from the command line.
     var screenshotDetail: String?
     var screenshotBrief: Brief?
+    var screenshotSpokenDeals: SpokenDeals?
     // `widgets:easy`: the Lock Screen widgets with Easy mode's field.
     // `widgets:shopping` (waiting, a credit and a cap), `widgets:shopping-more`
     // (a rate, past its time, hidden and ended) and `widgets:shopping-island`
@@ -2191,6 +2192,8 @@ struct BillRequest: Equatable {
     // Everything saved from the banks that are switched on. Nil while Deals
     // is off, or its file can't be used (`deals.state` says why).
     private(set) var dealsHome: DealsScreen?
+    // A card of a bank that's switched on, known also while the file can't be used.
+    private(set) var holdsDealsCard = false
     // Goes up when the deals an answer would show can have changed.
     private(set) var dealsRevision = 0
     @ObservationIgnored private var dealsShown: (revision: Int, banks: Set<DealsBank>) = (0, [])
@@ -2292,6 +2295,7 @@ struct BillRequest: Equatable {
         // Whatever changed them since shows them itself.
         guard at == deals.revision, banks == DealsBank.allOn else { return }
         if let screen {
+            if holdsDealsCard == screen.banks.isEmpty { holdsDealsCard.toggle() }
             let cards = screen.banks.flatMap { bank in
                 bank.cards.map { DealsCards.Card(id: $0.card.id, bank: bank.bank, name: $0.card.name, colors: $0.card.art, read: $0.count > 0 ? $0.read?.day : nil) }
             }
@@ -2328,7 +2332,7 @@ struct BillRequest: Equatable {
     // Siri's "Any deals at …", also before any screen has opened. Throws
     // rather than say there are none when they can't be read.
     func dealsAtStore(_ query: String) async throws -> SpokenDeals {
-        guard PreviewFeatures.on(.deals) else { throw DealsFailure.off }
+        guard PreviewFeatures.on(.deals), !DealsBank.allOn.isEmpty else { throw DealsFailure.off }
         guard UIApplication.shared.isProtectedDataAvailable else { throw DealsFailure.locked }
         await settleDeals()
         if let failure = deals.state.failure { throw failure }

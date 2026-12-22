@@ -946,6 +946,7 @@ enum FeatureIdentity: String {
     case compare = "arrow.left.arrow.right"
     case mySpending = "chart.bar"
     case whatChanged = "clock"
+    case deals = "tag"
 }
 
 struct FeatureBadge: View {

@@ -1174,6 +1174,7 @@ export type Suggestion = {
   // and the row, "Hertz · $200".
   query: string
   label: string
+  deal?: true // a store known only from a saved deal
 }
 
 const fold = (s: string) =>
@@ -1268,7 +1269,10 @@ export function suggest(request: {
           request.today ?? localToday(),
           limit - scored.length,
           (store) => namedStore(c, store) !== null,
-        ).map((text) => asSuggestion(text, 'store'))
+        ).map((text) => ({
+          ...asSuggestion(text, 'store'),
+          deal: true as const,
+        }))
   if (scored.length === 0) {
     const typed = request.query.trim()
     return {
@@ -13475,6 +13479,7 @@ export function noticeMornings(request: {
 }
 
 import { newsMornings } from './news.ts'
+import { dealsReminder } from './deals-reminder.ts'
 
 // ---------------------------------------------------------------------------
 // Add to Apple Wallet: exactly the form the site's button posts to
@@ -15096,6 +15101,7 @@ const engine = {
   notice: call(notice),
   noticeMornings: call(noticeMornings),
   newsMornings: call(newsMornings),
+  dealsReminder: call(dealsReminder),
   watchOffer: call(watchOffer),
   offerNews: call(offerNews),
   cardNews: call(cardNews),
