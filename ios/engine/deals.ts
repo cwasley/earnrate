@@ -68,6 +68,7 @@ export type DealRow<Art> = Omit<DealWords, 'worked'> & {
   card: DealCard<Art>
   amount: string // "$5 back on $25", for a second deal's short row
   had: boolean // the dashed box, in the past tense
+  terms: string | null // the bank's own words, when they can't all be read
 }
 
 export type AnswerDeals<Art> = {
@@ -188,6 +189,7 @@ export function answerDeals<Art>(
         ...said,
         amount: dealAmount(h.deal),
         had: h.state === 'had',
+        terms: h.deal.unclear && h.state !== 'had' ? h.deal.terms : null,
       }
       return { row, worked }
     })

@@ -53,6 +53,9 @@ struct AnswerScreen: View {
         let start = model.answerChoices.start(outside: outside, partner: model.partner.cards != nil, cards: model.hasCards)
         _scope = State(initialValue: start == .yours ? .yours : start == .every ? .every : nil)
         _both = State(initialValue: start.map { $0 == .both })
+        #if DEBUG
+        if let entered = DealsFixture.launched?.amount { _amount = State(initialValue: entered) }
+        #endif
     }
 
     private var pairing: Bool { model.partner.cards != nil && (both ?? !personal) }
@@ -356,12 +359,39 @@ private struct AnswerList: View {
     @Environment(AppModel.self) private var model
     @State private var open: Set<String> = []
     @State private var refusal: String?
+    @State private var dealEdited: DealEdited?
 
     private var arts: [CardArt] {
-        [answer.pick?.art, answer.rows.first?.card.art].compactMap { $0 }
+        [lead?.card.art ?? answer.pick?.art, answer.rows.first?.card.art].compactMap { $0 }
     }
 
     private var pairing: Bool { both?.wrappedValue == true }
+
+    private var kinds: Answer.Kinds? {
+        #if DEBUG
+        if DealsFixture.launched?.known == true { return nil }
+        #endif
+        return answer.kinds
+    }
+
+    private var lead: AnswerDeals.Lead? { pairing ? nil : answer.deals?.lead }
+
+    // Nil without a deal, so the answer is drawn as if there were no deals.
+    private var dealBox: DealBox? {
+        let rows = answer.deals?.rows ?? []
+        guard !pairing, answer.scope == .yours, !rows.isEmpty || dealEdited != nil else { return nil }
+        return DealBox(rows: rows, pickId: answer.pick?.cardId, led: lead != nil, edited: dealEdited, edit: editDeal)
+    }
+
+    private func editDeal(_ key: String, _ edit: DealEdit) {
+        Task {
+            guard await model.editDeal(key, edit) else {
+                refusal = "Couldn't save this change. Try again."
+                return
+            }
+            dealEdited = edit == .added || edit == .hide ? DealEdited(key: key, edit: edit) : nil
+        }
+    }
 
     private var choice: Binding<AnswerChoice> {
         Binding(get: {
@@ -394,7 +424,7 @@ private struct AnswerList: View {
             Section {
                 if !pairing, let pick = answer.pick {
                     AnswerExplanation(title: answer.assumesTitle, pick: pick,
-                                      assumptions: answer.assumes)
+                                      deals: answer.deals?.worked ?? [], assumptions: answer.assumes)
                         .surfaceRows()
                 }
             } header: {
@@ -404,7 +434,7 @@ private struct AnswerList: View {
                     }
                     scopePicker
                     if pairing { purchaseControls }
-                    if let kinds = answer.kinds {
+                    if let kinds {
                         KindsAsk(kinds: kinds, kind: $kind, confirm: confirm)
                     }
                     if !pairing {
@@ -423,8 +453,12 @@ private struct AnswerList: View {
                             .font(.subheadline)
                         }
                     }
-                    if !pairing, let pick = answer.pick {
-                        AnswerHero(pick: pick,
+                    if let lead, let pick = answer.pick {
+                        DealHero(lead: lead, pick: pick, deal: dealBox,
+                                 usedLabel: canRecord(lead.card.id) ? answer.record?.label : nil,
+                                 used: used)
+                    } else if !pairing, let pick = answer.pick {
+                        AnswerHero(pick: pick, deal: dealBox,
                                    usedLabel: canRecord(pick.cardId) ? answer.record?.label : nil,
                                    used: used)
                         if let shown, shown != pick.cardId, answer.scope == .yours {
@@ -434,6 +468,11 @@ private struct AnswerList: View {
                         }
                     } else if !pairing, let verdict = answer.verdict {
                         VerdictText(verdict: verdict)
+                        if let dealBox {
+                            dealBox
+                                .padding(14)
+                                .background(Color.surface, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+                        }
                     }
                     if !pairing { purchaseControls }
                     if let (spot, query) = watch {
@@ -474,7 +513,14 @@ private struct AnswerList: View {
         .cardBackdrop(arts)
         .washedBar(arts)
         .sensoryFeedback(.selection, trigger: open)
+        .sensoryFeedback(.selection, trigger: dealEdited)
         .refusalAlert($refusal)
+        #if DEBUG
+        .task {
+            guard let edit = DealsFixture.launched?.edit, let key = answer.deals?.rows.first?.key else { return }
+            editDeal(key, edit)
+        }
+        #endif
     }
 
     private var purchaseControls: some View {
@@ -598,9 +644,10 @@ private struct AnswerList: View {
             .surfaceRows()
         }
 
-        if !answer.rows.isEmpty {
+        let others = answer.rows.filter { $0.card.id != lead?.card.id }
+        if !others.isEmpty {
             Section {
-                ForEach(answer.rows) { row in
+                ForEach(others) { row in
                     RankRow(
                         row: row,
                         markHeld: answer.scope == .every,
@@ -642,9 +689,10 @@ private struct AnswerList: View {
             .surfaceRows()
         }
 
-        if answer.pick == nil && !answer.assumes.isEmpty {
+        let assumes = answer.assumes + (answer.deals?.worked ?? [])
+        if answer.pick == nil && !assumes.isEmpty {
             Section {
-                AssumesDisclosure(title: answer.assumesTitle, lines: answer.assumes)
+                AssumesDisclosure(title: answer.assumesTitle, lines: assumes)
             }
             .surfaceRows()
         }
@@ -824,6 +872,7 @@ private struct MemberRowView: View {
 private struct AnswerExplanation: View {
     let title: String
     let pick: Answer.Pick
+    let deals: [String]
     let assumptions: [String]
     @State private var open = false
 
@@ -831,7 +880,7 @@ private struct AnswerExplanation: View {
         let explanation = pick.compact?.explanation
         DisclosureGroup(isExpanded: $open) {
             let lines = (explanation?.rule ?? [pick.reason])
-                + assumptions + [explanation?.bonus, explanation?.confidence].compactMap { $0 }
+                + deals + assumptions + [explanation?.bonus, explanation?.confidence].compactMap { $0 }
             VStack(alignment: .leading, spacing: 6) {
                 ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
                     Text(line)
@@ -848,6 +897,9 @@ private struct AnswerExplanation: View {
                 .foregroundStyle(Color.primary)
         }
         .sensoryFeedback(.selection, trigger: open)
+        #if DEBUG
+        .onAppear { if DealsFixture.launched?.opens("worked") == true { open = true } }
+        #endif
     }
 }
 
