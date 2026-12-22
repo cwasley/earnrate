@@ -518,6 +518,10 @@ enum ShoppingLength: Int, CaseIterable {
 
     static let key = "shoppingLengthMinutes"
 
+    static var saved: ShoppingLength {
+        ShoppingLength(rawValue: UserDefaults.standard.integer(forKey: key)) ?? .hour
+    }
+
     var seconds: TimeInterval { TimeInterval(rawValue * 60) }
 
     var title: String {

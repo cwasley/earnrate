@@ -160,6 +160,28 @@ struct OpenCardIntent: OpenIntent {
     }
 }
 
+struct StartShoppingIntent: AppIntent {
+    static let title: LocalizedStringResource = "Start Shopping"
+    static let description = IntentDescription("Opens earnrate and starts shopping for the length you used last. Your Lock Screen shows your card at each store.")
+    static let supportedModes: IntentModes = .foreground
+
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        let said = await ShoppingShortcut.start()
+        return .result(dialog: IntentDialog(stringLiteral: said))
+    }
+}
+
+struct EndShoppingIntent: AppIntent {
+    static let title: LocalizedStringResource = "End Shopping"
+    static let description = IntentDescription("Opens earnrate and ends shopping.")
+    static let supportedModes: IntentModes = .foreground
+
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        let said = await ShoppingShortcut.end()
+        return .result(dialog: IntentDialog(stringLiteral: said))
+    }
+}
+
 // Card for here, for CardForHereIntent (Shared/), however it was run.
 enum HereOpener {
     static func open() {
@@ -197,6 +219,24 @@ struct EarnrateShortcuts: AppShortcutsProvider {
             ],
             shortTitle: "Card for here",
             systemImageName: "location.fill"
+        )
+        AppShortcut(
+            intent: StartShoppingIntent(),
+            phrases: [
+                "Start shopping in \(.applicationName)",
+                "Start shopping with \(.applicationName)",
+            ],
+            shortTitle: "Start shopping",
+            systemImageName: "bag"
+        )
+        AppShortcut(
+            intent: EndShoppingIntent(),
+            phrases: [
+                "End shopping in \(.applicationName)",
+                "Stop shopping in \(.applicationName)",
+            ],
+            shortTitle: "End shopping",
+            systemImageName: "bag.badge.minus"
         )
     }
 

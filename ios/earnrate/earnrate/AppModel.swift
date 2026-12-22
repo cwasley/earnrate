@@ -3396,6 +3396,16 @@ struct BillRequest: Equatable {
         }
     }
 
+    // Waits for a launch to finish: true once the wallet is read and `go`
+    // lands, false if that failed.
+    func opened() async -> Bool {
+        for _ in 0..<200 where !routable {
+            if case .failed = phase { return false }
+            try? await Task.sleep(for: .milliseconds(100))
+        }
+        return routable
+    }
+
     private func openHere() {
         tab = .store
         storePath = [.here]

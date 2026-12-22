@@ -195,6 +195,8 @@ nonisolated struct NudgeWatchRows: Decodable {
     private(set) var on: Bool
     private(set) var mode: Mode
     private(set) var activitiesOff = false
+    // How the shortcut's last start went, for the controls it lands on.
+    private(set) var shortcutStart: TripStart?
     private(set) var places: [WatchedPlace]
     private(set) var access: Access = .unasked
     private(set) var notificationsDenied = false
@@ -496,8 +498,10 @@ nonisolated struct NudgeWatchRows: Decodable {
         return nil
     }
 
-    // A tap in the app, never an arrival, starts a trip.
-    func startTrip(length: ShoppingLength) async -> TripStart {
+    // A tap in the app or the Start shopping shortcut, never an arrival,
+    // starts a trip.
+    func startTrip(length: ShoppingLength, fromShortcut: Bool = false) async -> TripStart {
+        shortcutStart = nil
         guard PreviewFeatures.on(.lockScreen) else { return .failed }
         resumeShopping()
         access = Self.access(CLLocationManager())
@@ -512,7 +516,10 @@ nonisolated struct NudgeWatchRows: Decodable {
         if let blocker = Self.blocker(access: access, hasCards: AppModel.shared.hasCards, mode: mode, watchable: watchable) {
             return blocker
         }
-        switch ShoppingSession.shared.start(foreground: UIApplication.shared.applicationState == .active, length: length) {
+        // Siri over the app leaves it inactive, though still in front.
+        let state = UIApplication.shared.applicationState
+        let foreground = state == .active || (fromShortcut && state == .inactive)
+        switch ShoppingSession.shared.start(foreground: foreground, length: length) {
         case .started, .running:
             activitiesOff = false
             return .started
@@ -522,6 +529,19 @@ nonisolated struct NudgeWatchRows: Decodable {
         case .background, .failed:
             return .failed
         }
+    }
+
+    func startFromShortcut(length: ShoppingLength) async -> TripStart {
+        for _ in 0..<30 where UIApplication.shared.applicationState != .active {
+            try? await Task.sleep(for: .milliseconds(100))
+        }
+        let result = await startTrip(length: length, fromShortcut: true)
+        shortcutStart = result
+        return result
+    }
+
+    func forgetShortcutStart() {
+        shortcutStart = nil
     }
 
     func endTrip() {

@@ -910,6 +910,7 @@ const OUTSIDE_TEXT: OutsideText = {
       'Which card at Costco in earnrate',
       'Best card at Target in earnrate',
       'Card for here in earnrate',
+      'Start shopping in earnrate',
     ],
     how: 'Say one to Siri, with any store.',
   },
