@@ -69,7 +69,7 @@ struct BestSetupsView: View {
                 }
             }
         }
-        .speaksWait(waiting, done: setups.map { $0.callout ?? $0.singles.first?.name ?? "" })
+        .speaksWait(waiting, done: failure == nil ? setups.map { $0.callout ?? $0.singles.first?.name ?? "" } : nil)
         .sensoryFeedback(.selection, trigger: open)
         .refusalAlert($refusal)
     }

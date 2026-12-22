@@ -4,7 +4,8 @@ import SwiftUI
 // to `landed`. `waiting` turns on only once the wait is long enough to see,
 // so a quick answer never flashes. When what was asked for has since changed,
 // `landed` isn't called (the late answer would replace the newer one) and
-// `waiting` is left to the newer ask.
+// `waiting` is left to the newer ask: `showing` ends with the caller, or it
+// would turn `waiting` on after a newer answer turned it off.
 @MainActor
 func slowAnswer<Answer>(
     _ waiting: Binding<Bool>,
@@ -16,8 +17,11 @@ func slowAnswer<Answer>(
         guard !Task.isCancelled else { return }
         waiting.wrappedValue = true
     }
-    let result: Result<Answer, Error>
-    do { result = .success(try await work()) } catch { result = .failure(error) }
+    let result: Result<Answer, Error> = await withTaskCancellationHandler {
+        do { return .success(try await work()) } catch { return .failure(error) }
+    } onCancel: {
+        showing.cancel()
+    }
     showing.cancel()
     guard !Task.isCancelled else { return }
     landed(result)
@@ -32,7 +36,8 @@ extension View {
     }
 
     // VoiceOver's words for the wait: that it's loading (over an answer
-    // already on screen), then the new answer's first words, `done`.
+    // already on screen), then the new answer's first words, `done` (nil when
+    // it failed, so the old answer is never read out as the new one).
     func speaksWait(_ waiting: Bool, done: String?) -> some View {
         onChange(of: waiting) {
             guard let done else { return }

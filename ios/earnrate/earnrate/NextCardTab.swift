@@ -111,7 +111,7 @@ private struct NextCardList: View {
             await model.warmNextCardChips()
         }
         .onChange(of: model.filters) { allFor = nil }
-        .speaksWait(waiting, done: next.map(Self.spoken))
+        .speaksWait(waiting, done: failure == nil ? next.map(Self.spoken) : nil)
         .closedFromOutside($comparing)
         .sheet(isPresented: $comparing) {
             ComparePickerSheet(first: nil)
