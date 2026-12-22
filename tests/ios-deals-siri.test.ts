@@ -155,6 +155,32 @@ describe('each spoken state', () => {
     )
   })
 
+  test('an end only the bank can word is shown as it wrote it', () => {
+    const deals = saved({
+      [CHASE]: [
+        deal('Fern Bakery', '5% back', { ends: 'While supplies last.' }),
+      ],
+    })
+    expect(ask('Fern Bakery', deals)?.rows.map((r) => r.detail)).toEqual([
+      'Not added · “While supplies last”',
+    ])
+  })
+
+  test.each([
+    'Royal Caribbean',
+    'Royal Caribbean cruise',
+    'Royal Caribbean onboard',
+    'Shore excursions',
+  ])('a cruise asked as %s has none, as on its answer', (query) => {
+    const deals = saved({
+      [CHASE]: [deal('Royal Caribbean', '10% back')],
+      [USBANK]: [deal(query, '$50 back', { added: true })],
+    })
+    const said = ask(query, deals)
+    expect(said?.say).toMatch(/^None saved for .*You last updated on Dec 21\.$/)
+    expect(said).toMatchObject({ rows: [], empty: { title: 'No deals saved' } })
+  })
+
   test('off, locked, damaged and failed are short, and never sound like none', () => {
     const words = between(
       intents,

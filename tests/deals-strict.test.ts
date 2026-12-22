@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, test } from 'vitest'
 import {
   answer,
+  dealNamedAt,
   dealsAtStore,
   dealsScreen,
   keepDeals,
@@ -602,14 +603,13 @@ describe('names of one earnrate merchant that are different businesses', () => {
   test.each([
     ['Viking Ocean Cruises', 'Viking River Cruises'],
     ['Viking', 'Viking River Cruises'],
-  ])('%s and %s, asked for their deals', (a, b) => {
+  ])('%s and %s, which no answer shows a deal for', (a, b) => {
     const lists = (query: string, store: string) =>
-      (dealsAtStore({
+      dealNamedAt({
         query,
         deals: file([deal(store, '10% back')]),
-        wallet: WALLET,
         today: TODAY,
-      })?.rows.length ?? 0) > 0
+      })
     expect(lists(a, a)).toBe(true)
     expect(lists(b, b)).toBe(true)
     expect(lists(a, b)).toBe(false)

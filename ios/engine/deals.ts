@@ -560,18 +560,20 @@ export function spokenDeals<Art>(
   at: {
     title: string
     names: readonly string[]
-    merchant: DealsQuery['merchant']
+    merchant: Recommendation['merchant']
     today: string
     card: CardNamer<Art>
   },
 ): SpokenDeals<Art> {
   const { title, today } = at
-  const here = dealsAt(catalog, file, {
-    names: at.names,
-    merchant: at.merchant,
-    held: heldOf(catalog, wallet),
-    today,
-  })
+  const here = isCruise(catalog, at.merchant)
+    ? []
+    : dealsAt(catalog, file, {
+        names: at.names,
+        merchant: at.merchant,
+        held: heldOf(catalog, wallet),
+        today,
+      })
   const now = here.filter((h) => h.state === 'current')
   const [had] = here.filter((h) => h.state === 'had')
   const last = lastRead(file)
