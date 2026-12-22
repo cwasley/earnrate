@@ -1,9 +1,19 @@
-import { readdirSync, readFileSync } from 'node:fs'
+import { spawnSync } from 'node:child_process'
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  writeFileSync,
+} from 'node:fs'
+import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { describe, expect, test } from 'vitest'
 import {
   dealsProblems,
   parseArchiveArgs,
+  PREVIEW_MARKER,
   type DealsExtension,
 } from '../scripts/ios-archive.ts'
 import { fixtureFor, patched } from '../scripts/ios-deals-pages.ts'
@@ -87,9 +97,11 @@ describe('a build for people', () => {
     point: 'com.apple.share-services',
     script: 'PageReader',
     groups: ['group.dev.earnrate.app'],
+    version: { version: '1.9', build: '90' },
   }
+  const app = { version: '1.9', build: '90' }
   const problems = (change: Partial<DealsExtension>) =>
-    dealsProblems({ ...right, ...change }, reader)
+    dealsProblems({ ...right, ...change }, reader, app)
 
   test('passes with the extension as it should be', () => {
     expect(problems({})).toEqual([])
@@ -118,6 +130,16 @@ describe('a build for people', () => {
       },
       'debug string localhost',
     ],
+    [
+      'version',
+      { version: { version: '1.8.3', build: '90' } },
+      "It's 1.8.3 (90), the app 1.9 (90)",
+    ],
+    [
+      'build number',
+      { version: { version: '1.9', build: '89' } },
+      "It's 1.9 (89), the app 1.9 (90)",
+    ],
   ])('stops on a wrong %s', (_, change, words) => {
     expect(problems(change).join()).toContain(words)
   })
@@ -131,8 +153,50 @@ describe('a build for people', () => {
       "Its PageReader.js isn't the one in the source",
       'PageReader.js holds the debug string localhost',
     ])
-    expect(dealsProblems(null, reader)).toHaveLength(1)
+    expect(dealsProblems(null, reader, app)).toHaveLength(1)
   })
+
+  test('stops when neither the app nor the extension has a version', () => {
+    const none = { version: null, build: null }
+    expect(dealsProblems({ ...right, version: none }, reader, none)).toEqual([
+      "It's no version (no build), the app no version (no build)",
+    ])
+  })
+
+  test.each([[''], [PREVIEW_MARKER]])(
+    'an archive with a wrong extension never uploads (%s)',
+    (binary) => {
+      const dir = mkdtempSync(path.join(tmpdir(), 'deals-upload-'))
+      const bin = path.join(dir, 'bin')
+      const called = path.join(dir, 'called')
+      const archived = path.join(dir, 'a.xcarchive')
+      const product = path.join(archived, 'Products/Applications/earnrate.app')
+      mkdirSync(bin)
+      mkdirSync(product, { recursive: true })
+      writeFileSync(path.join(product, 'earnrate'), binary)
+      writeFileSync(
+        path.join(bin, 'xcodebuild'),
+        `#!/bin/sh\ntouch '${called}'\n`,
+        { mode: 0o755 },
+      )
+      const result = spawnSync(
+        process.execPath,
+        [
+          path.join(ROOT, 'scripts/ios-archive.ts'),
+          'upload',
+          archived,
+          '--testflight-only',
+        ],
+        {
+          encoding: 'utf8',
+          env: { ...process.env, PATH: `${bin}:${process.env.PATH ?? ''}` },
+        },
+      )
+      expect(existsSync(called)).toBe(false)
+      expect(result.stderr).toContain('No share extension')
+      expect(result.status).toBe(1)
+    },
+  )
 
   test('yarn ios:archive check takes an archive or an app', () => {
     expect(parseArchiveArgs(['check', 'earnrate.app'])).toEqual({

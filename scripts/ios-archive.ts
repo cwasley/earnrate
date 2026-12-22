@@ -195,16 +195,24 @@ export interface DealsExtension {
   script: string | null // its Info.plist's JavaScript file, without .js
   // The App Groups it's signed with; null for a build that isn't signed.
   groups: string[] | null
+  version: Version
+}
+
+interface Version {
+  version: string | null
+  build: string | null
 }
 
 // Everything wrong with the share extension in a build meant for people.
-// `reader` is the page script as it is in the source.
+// `reader` is the page script as it is in the source, `app` the version of
+// the app that holds it.
 export function dealsProblems(
   extension: DealsExtension | null,
   reader: Buffer,
+  app: Version,
 ): string[] {
   if (extension === null) return [`No share extension at ${DEALS}`]
-  const { files, id, point, script, groups } = extension
+  const { files, id, point, script, groups, version } = extension
   const problems: string[] = []
   if (id !== DEALS_ID)
     problems.push(`Its bundle id is ${id ?? 'missing'}, not ${DEALS_ID}`)
@@ -218,6 +226,13 @@ export function dealsProblems(
     problems.push('It has no PrivacyInfo.xcprivacy')
   if (groups !== null && !groups.includes(APP_GROUP))
     problems.push(`It isn't signed for ${APP_GROUP}`)
+  if (
+    version.version === null ||
+    version.build === null ||
+    version.version !== app.version ||
+    version.build !== app.build
+  )
+    problems.push(`It's ${versionText(version)}, the app ${versionText(app)}`)
   for (const [file, bytes] of Object.entries(files)) {
     if (file.endsWith('.js') && file !== 'PageReader.js')
       problems.push(`It holds a second script, ${file}`)
@@ -228,6 +243,10 @@ export function dealsProblems(
   return problems
 }
 
+function versionText({ version, build }: Version): string {
+  return `${version ?? 'no version'} (${build ?? 'no build'})`
+}
+
 function plistValue(file: string, key: string): string | null {
   const result = spawnSync(
     'plutil',
@@ -235,6 +254,14 @@ function plistValue(file: string, key: string): string | null {
     { encoding: 'utf8' },
   )
   return result.status === 0 ? result.stdout.trim() : null
+}
+
+function bundleVersion(bundle: string): Version {
+  const info = path.join(bundle, 'Info.plist')
+  return {
+    version: plistValue(info, 'CFBundleShortVersionString'),
+    build: plistValue(info, 'CFBundleVersion'),
+  }
 }
 
 function signedGroups(bundle: string): string[] | null {
@@ -269,6 +296,7 @@ function readDealsExtension(app: string): DealsExtension | null {
       'NSExtension.NSExtensionAttributes.NSExtensionJavaScriptPreprocessingFile',
     ),
     groups: signedGroups(dir),
+    version: bundleVersion(dir),
   }
 }
 
@@ -283,6 +311,7 @@ export function checkDeals(build: string): string {
   const problems = dealsProblems(
     extension,
     readFileSync(path.join(ROOT, 'ios/earnrate/DealsShared/PageReader.js')),
+    bundleVersion(app),
   )
   if (archived && extension?.groups === null) problems.push("It isn't signed")
   if (problems.length > 0)
@@ -345,6 +374,7 @@ function upload(archivePath: string, testflightOnly: boolean): void {
   const kind = archiveKind(archivePath)
   const plan = uploadPlan(kind, testflightOnly)
   if (typeof plan === 'string') throw new Error(plan)
+  checkDeals(archivePath)
   const temp = mkdtempSync(path.join(tmpdir(), 'earnrate-export-'))
   const options = path.join(temp, 'ExportOptions.plist')
   writeFileSync(options, exportOptions(plan.internalOnly))
