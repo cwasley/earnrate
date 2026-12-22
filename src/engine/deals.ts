@@ -420,6 +420,15 @@ const readAll = (text: string, store: string) =>
 
 // What talk of spending holds, in a sentence that isn't understood.
 const SPEND_WORDS = /\$|\b(?:usd|dollars?|spend(?:ing)?|min(?:imum)?)\b/
+// More than one purchase: "two (2) purchases", "2nd purchase", "3 times". It
+// matches loosely, since a match by mistake only leaves the minimum out.
+const SEVERAL = new RegExp(
+  `(?:^|[ (])(?:${[
+    'twice',
+    String.raw`(?:[2-9]|[1-9]\d|two|three|four|five|six|seven|eight|nine|ten)(?:[ ()]+[\w-]+){0,3}[ )]+(?:purchase|transaction|time)s`,
+    String.raw`(?:\d(?:nd|rd|th)|second|third|fourth|fifth)(?: [\w-]+)? (?:purchase|transaction|time)`,
+  ].join('|')})\\b`,
+)
 
 // The minimum an unclear deal's terms state and its amount leaves out. Null
 // when anything else the page says could be about another one.
@@ -430,7 +439,10 @@ function leftOutMinimum(deal: SavedDeal): number | null {
   const all = [...inAmount, ...readAll(deal.terms ?? '', deal.store)]
   if (
     inAmount.some(({ said }) => (said?.minimums.length ?? 0) > 0) ||
-    all.some(({ text, said }) => said === null && SPEND_WORDS.test(text)) ||
+    all.some(
+      ({ text, said }) =>
+        said === null && (SPEND_WORDS.test(text) || SEVERAL.test(text)),
+    ) ||
     (reward.kind === 'dollars' && reward.dollars > minimum)
   )
     return null
