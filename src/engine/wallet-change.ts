@@ -13,7 +13,12 @@ import {
 } from '../schema/wallet.ts'
 import { bonusTerms } from './bonus.ts'
 import { capByKey } from './evaluate.ts'
-import { openingDeadline, openingOffer, savedAtOffer } from './opening-offer.ts'
+import {
+  openingDeadline,
+  openingOffer,
+  savedAtOffer,
+  savedOffer,
+} from './opening-offer.ts'
 import { choicePeriod, isAnniversary, periodKey } from './periods.ts'
 import { periodAmount, tracksUse } from './credits.ts'
 import {
@@ -448,7 +453,10 @@ export function cardFields(
     // offer, or a wallet exported and imported again, keeps the user's own.
     const offer = openingOffer(catalog, card, b.opened)
     const saved = input.bonus?.keepTerms === true ? held?.bonus : undefined
-    const savedAt = saved && openingOffer(catalog, card, saved.opened)
+    const savedAt =
+      saved &&
+      (savedOffer(catalog, card, saved, today) ??
+        openingOffer(catalog, card, saved.opened))
     const refilled =
       offer !== undefined &&
       saved !== undefined &&

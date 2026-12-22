@@ -84,6 +84,15 @@ function withRecord(
   }
 }
 
+const EARLIER = { points: 100000, spend: 6000, months: 6 }
+const EASIER = { points: 60000, spend: 4000, months: 3 }
+const ENDED = {
+  points: 90000,
+  spend: 3000,
+  months: 6,
+  valid_to: '2027-01-13',
+}
+
 const start = (date: string) => ({
   date,
   changes: [{ cause: 'addition', summary: 'A new card.' }],
@@ -484,6 +493,77 @@ describe('terms already typed or saved', () => {
       by: '2027-06-05',
     })
   })
+
+  test.each([
+    {
+      name: 'an offer since withdrawn, there and back',
+      saveWith: 'after',
+      days: ['2026-11-20', '2027-01-05', '2026-11-20'],
+      now: undefined,
+      changes: [['2026-12-01', EARLIER, null]],
+    },
+    {
+      name: 'across days with no offer',
+      saveWith: 'after',
+      days: ['2026-11-20', '2026-12-10', '2026-12-25'],
+      now: EARLIER,
+      changes: [
+        ['2026-12-20', null, EARLIER],
+        ['2026-12-01', EASIER, null],
+      ],
+    },
+    {
+      name: 'an ended offer dropped after it was saved',
+      saveWith: 'before',
+      days: ['2027-01-20', '2027-01-05'],
+      now: undefined,
+      changes: [['2027-01-14', ENDED, null]],
+    },
+    {
+      name: 'an ended offer replaced after it was saved',
+      saveWith: 'before',
+      days: ['2027-01-20', '2027-01-25'],
+      now: EARLIER,
+      changes: [['2027-01-14', ENDED, EARLIER]],
+    },
+  ] as const)(
+    'correcting the date saves what that day would have: $name',
+    ({ saveWith, days, now, changes }) => {
+      const later = '2027-02-28'
+      const after = withRecord(now, [
+        ...changes.map(([date, was, next]) => ({
+          date,
+          changes: [issuer(was, next)],
+        })),
+        start('2026-10-01'),
+      ])
+      const before = withRecord(ENDED, [start('2026-10-01')])
+      const [first, ...corrections] = days
+      const saved = add(
+        ID,
+        { opened: first },
+        saveWith === 'before' ? before : after,
+        later,
+      )
+      if (!saved.ok) throw new Error(saved.error)
+      let wallet = saved.wallet
+      let last: string = first
+      for (const opened of corrections) {
+        const change = updateInWallet(
+          after,
+          wallet,
+          { id: ID, bonus: { opened, keepTerms: true } },
+          later,
+        )
+        if (!change.ok) throw new Error(change.error)
+        wallet = change.wallet
+        last = opened
+      }
+      expect(wallet.cards[0]?.bonus).toEqual(
+        bonusOf(add(ID, { opened: last }, after, later)),
+      )
+    },
+  )
 
   test("a new date alone takes the new day's offer whole", () => {
     expect(
