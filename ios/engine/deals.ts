@@ -11,6 +11,7 @@ import {
   dealAmount,
   dealBack,
   dealEnds,
+  dealLasts,
   dealsAt,
   dealsFile,
   dealState,
@@ -19,6 +20,7 @@ import {
   isAdded,
   keepDealCards,
   mergeDeals,
+  quotedTerms,
   sureDeal,
   sureDealWords,
   WITH_DEAL,
@@ -39,7 +41,10 @@ import {
   pct,
 } from '../../src/engine/text.ts'
 import type { Channel, Recommendation } from '../../src/engine/types.ts'
-import { normalizeMerchantName } from '../../src/merchants/resolve.ts'
+import {
+  findMerchant,
+  normalizeMerchantName,
+} from '../../src/merchants/resolve.ts'
 import type { Catalog } from '../../src/schema/catalog.ts'
 import type { Wallet } from '../../src/schema/wallet.ts'
 
@@ -66,8 +71,12 @@ export type DealRow<Art> = Omit<DealWords, 'worked'> & {
   key: string // for `editDeal`; never shown
   bank: DealBank
   card: DealCard<Art>
-  amount: string // "$5 back on $25", for a second deal's short row
+  // A second deal's short row: "$5 back on $25", then "Not added · Ends Jan
+  // 30 · Terms apply", null for one it had.
+  amount: string
+  brief: string | null
   had: boolean // the dashed box, in the past tense
+  terms: string | null // the bank's own words, quoted, when they can't all be read
 }
 
 export type AnswerDeals<Art> = {
@@ -106,6 +115,25 @@ const heldOf = (catalog: Catalog, wallet: Wallet | null) => {
   )
 }
 
+const CRUISES = ['travel.cruise', 'cruise_onboard', 'cruise_excursion']
+const isCruise = (
+  catalog: Catalog,
+  { merchantId, category }: Recommendation['merchant'],
+) =>
+  CRUISES.includes(category) ||
+  (merchantId !== null &&
+    findMerchant(catalog, merchantId)?.category === 'travel.cruise')
+
+const briefOf = (h: DealHere, terms: string | null, today: string) =>
+  [
+    ADDED_WORDS[addedState(h)],
+    channelOnly(h.deal),
+    ...dealLasts(h.deal, today),
+    terms === null ? null : 'Terms apply',
+  ]
+    .filter((x) => x !== null)
+    .join(' · ')
+
 // What the saved deals add beside one answer from the person's own cards, or
 // null when they add nothing.
 export function answerDeals<Art>(
@@ -123,7 +151,8 @@ export function answerDeals<Art>(
 ): AnswerDeals<Art> | null {
   const file = savedDeals(saved)
   // The banks' deals are for purchases in the U.S.
-  if (file === null || at.country !== 'US') return null
+  if (file === null || at.country !== 'US' || isCruise(catalog, rec.merchant))
+    return null
   const pickId = rec.decision?.cardId ?? null
   const top = rec.ranked.find((r) => r.cardId === pickId)
   const query: DealsQuery = {
@@ -181,6 +210,10 @@ export function answerDeals<Art>(
         { ...h, onPick: h.onPick && sure === null },
         { card: card.name, today: at.today, rate },
       )
+      const terms =
+        h.deal.unclear && h.deal.terms !== null && h.state !== 'had'
+          ? quotedTerms(h.deal.terms)
+          : null
       const row: DealRow<Art> = {
         key: h.deal.key,
         bank: h.deal.bank,
@@ -188,6 +221,8 @@ export function answerDeals<Art>(
         ...said,
         amount: dealAmount(h.deal),
         had: h.state === 'had',
+        brief: h.state === 'had' ? null : briefOf(h, terms, at.today),
+        terms,
       }
       return { row, worked }
     })

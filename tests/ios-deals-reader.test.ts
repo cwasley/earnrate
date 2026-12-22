@@ -85,6 +85,14 @@ describe('the page script', () => {
     expect(json).toMatch(/Sign out/)
   })
 
+  test('a page of 26,000 elements is cut short', () => {
+    const sent = (n: number) =>
+      readPage(page('<i title="a"></i>'.repeat(n)), CHASE).sent
+    expect(sent(24_000).cutShort).toBe(false)
+    expect(sent(26_000)).toMatchObject({ cutShort: true })
+    expect(JSON.stringify(sent(26_000).tree).split('"i"')).toHaveLength(25_000)
+  })
+
   test.each([
     'https://chase.com/offers',
     'https://secure.chase.com/offers',
@@ -1114,6 +1122,95 @@ describe.skipIf(process.platform !== 'darwin')(
           refused(page(`<main><ul>${li}</ul></main>`), USBANK),
         ).toMatchObject({ refused: 'nothing', unreadable: 1 })
       })
+
+      describe('a second amount in another part of the tile', () => {
+        const offer = '<h3>Shop A</h3><p>5% cash back</p>'
+        const cap =
+          '<p>Earn 5% cash back on your purchase, with a $8.00 cash back maximum</p>'
+        const spend = '<p>Spend $50 or more, get 5% cash back</p>'
+        const slogan = '<p>Fresh every day</p>'
+        const part = (html: string) =>
+          `<div class="commerce-tile-part">${html}</div>`
+        // The tile, then two that are fine.
+        const tiles = (html: string): [string, string][] => [
+          [grid(tile(html) + box(1) + box(2)), CHASE],
+          ...['li', 'div'].map((tag): [string, string] => [
+            page(
+              `<main>${[html, box(1), box(2)].map((t) => `<${tag}>${t}</${tag}>`).join('')}</main>`,
+            ),
+            USBANK,
+          ]),
+        ]
+
+        test.each([
+          ['after it', part(offer) + part(cap)],
+          ['deeper', part(part(offer)) + part(part(cap))],
+          ['beside a logo', part(offer) + part(cap + logo)],
+          [
+            'far below',
+            part(offer) + '<p>Some words</p>'.repeat(45) + part(cap),
+          ],
+          [
+            'under a label',
+            `<a aria-label="Shop A 5% cash back"></a>${part('<p>5% cash back</p>')}${part(cap)}`,
+          ],
+          ['beside a slogan', part(offer) + part(slogan + cap)],
+          ['before it, with a slogan', part(slogan + cap) + part(offer)],
+        ])('is never lost: %s', (_name, html) => {
+          for (const [body, address] of tiles(html)) {
+            const out = deals(body, address)
+            expect(out.status).toBe('partial')
+            expect(out.deals.map((d) => d.store)).toEqual(['Shop B', 'Shop C'])
+          }
+        })
+
+        test('is never lost outside an article in a list item', () => {
+          const li = `<li><article>${offer}</article>${part(cap)}</li>`
+          expect(
+            deals(
+              page(`<main><ul>${li}<li>${box(1)}</li></ul></main>`),
+              USBANK,
+            ).deals.map((d) => d.store),
+          ).toEqual(['Shop B'])
+        })
+
+        test('is kept in the terms when it repeats the first', () => {
+          for (const [body, address] of tiles(part(offer) + part(spend)))
+            expect(byStore(deals(body, address), 'terms')).toEqual({
+              'Shop A': 'Spend $50 or more, get 5% cash back',
+              'Shop B': null,
+              'Shop C': null,
+            })
+        })
+
+        test('never hides a switch that is off', () => {
+          const off = '<div role="switch" aria-checked="false"></div>'
+          for (const rest of [spend + off, slogan + spend + off, cap + off])
+            for (const [body, address] of tiles(
+              part(`${offer}<p>Added</p>`) + part(rest),
+            ))
+              expect(byStore(deals(body, address), 'added')).not.toMatchObject({
+                'Shop A': true,
+              })
+        })
+
+        test('is not taken from another tile', () => {
+          const next = '<h3>Shop B</h3><p>Earn 10% cash back</p>'
+          const list = `<ul><li>${offer}</li><li>${next}</li></ul>`
+          expect(
+            deals(page(`<main>${list}</main>`), USBANK).deals,
+          ).toMatchObject([
+            { store: 'Shop A', amount: '5% cash back', terms: null },
+            { store: 'Shop B', amount: '10% cash back' },
+          ])
+          const ad = `<div>${next}</div>`
+          for (const html of [box(0) + ad, ad + box(0)])
+            expect(deals(grid(html, all(1)))).toMatchObject({
+              status: 'full',
+              deals: [{ store: 'Shop A', terms: null }],
+            })
+        })
+      })
     })
 
     test('the pretend pages give dollars where their terms are understood', () => {
@@ -1465,6 +1562,27 @@ describe.skipIf(process.platform !== 'darwin')(
         '<ul><li><h3>Shop Z</h3><p>Surprise</p></li></ul>',
       ])('says nothing of them when it is plain: %s', (head) => {
         expect(terms(head + boxes(2))).toEqual([null, null])
+      })
+
+      test.each([
+        '<h3>Online only (2)</h3>',
+        '<div><div><h2>New customers</h2></div></div>',
+        '<h3>Online only (2)</h3><a href="/x">View all</a>',
+        '<p>Online only (2)</p>',
+        'Online only (2)',
+      ])('covers them from a row or tile part of its own: %s', (head) => {
+        const both = [MORE, MORE]
+        expect(
+          terms(`<div class="commerce-tile-header">${head}</div>${boxes(2)}`),
+        ).toEqual(both)
+        expect(
+          terms(
+            `<ul><li>${head}</li><li>${box(0)}</li><li>${box(1)}</li></ul>`,
+          ),
+        ).toEqual(both)
+        expect(
+          terms(`<ul><li>${head}</li>${li(0)}${li(1)}</ul>`, USBANK),
+        ).toEqual(both)
       })
 
       test('covers the deals of its section, list item or article', () => {

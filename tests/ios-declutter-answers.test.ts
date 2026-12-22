@@ -153,7 +153,7 @@ test('the personal answer folds its rule, assumptions, confidence and evidence b
 
 test('ranking and membership rows keep 28-point card art at all text sizes', () => {
   const screen = swift('AnswerScreen')
-  expect(screen).toMatch(/ForEach\(answer\.rows\) \{ row in\s*RankRow\(/)
+  expect(screen).toMatch(/ForEach\(others\) \{ row in\s*RankRow\(/)
   for (const name of ['RankRow', 'MemberRowView']) {
     const row = (screen.split(`struct ${name}: View`)[1] ?? '').split(
       '\n}\n',

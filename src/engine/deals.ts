@@ -1149,6 +1149,34 @@ export function dealEnds(deal: SavedDeal, today: string): string | null {
   return days < 330 ? `Ends ${day}` : `Ends ${day}, ${date.slice(0, 4)}`
 }
 
+// The bank's own words, told apart from earnrate's.
+const quoted = (text: string) => `“${text}”`
+
+// How long it lasts: a day, then an end only the page can word.
+export const dealLasts = (deal: SavedDeal, today: string) =>
+  [
+    dealEnds(deal, today),
+    deal.endsText === null
+      ? null
+      : quoted(deal.endsText.replace(/[\s.,;:]+$/, '')),
+  ].filter((x) => x !== null)
+
+// Added to the terms by the reader (`DealTerms.more` in DealParser.swift), so
+// it isn't the bank's.
+const MORE_TERMS = "More terms on the bank's page."
+
+export function quotedTerms(terms: string): string {
+  const more = terms.endsWith(MORE_TERMS)
+  const own = (more ? terms.slice(0, -MORE_TERMS.length) : terms).replace(
+    / · $/,
+    '',
+  )
+  return [
+    ...(own === '' ? [] : [quoted(own)]),
+    ...(more ? [MORE_TERMS] : []),
+  ].join(' · ')
+}
+
 // The reward as earnrate words it, or null for a deal shown as written.
 const worded = (d: SavedDeal) => (d.unclear ? null : d.reward)
 const asWritten = (d: SavedDeal) => d.amount.replace(/[\s.,;:]+$/, '')
@@ -1246,7 +1274,7 @@ export function dealWords(
   const facts = [
     here.short && deal.minimum !== null ? `Needs ${money(deal.minimum)}` : null,
     channelOnly(deal),
-    dealEnds(deal, at.today),
+    ...dealLasts(deal, at.today),
   ].filter((x) => x !== null)
   const first =
     deal.pageAdded === false
@@ -1316,7 +1344,7 @@ function workedWords(
               ]),
           ...(deal.endsText === null
             ? []
-            : [`For its end, the page says “${deal.endsText}”.`]),
+            : [`For its end, the page says ${quoted(deal.endsText)}.`]),
           ...(deal.unclear
             ? [missing === null ? 'Check its terms.' : 'Check its terms too.']
             : []),

@@ -18,7 +18,8 @@ PageReader.prototype = {
 var ExtensionPreprocessingJS = new PageReader()
 
 var BANKS = { 'chase.com': 'chase', 'usbank.com': 'usbank' }
-var MAX_ELEMENTS = 60000
+// iOS stops a share extension near 120 MB, and 59,000 labeled elements take 177.
+var MAX_ELEMENTS = 25000
 var MAX_CHARS = 2000000
 var MAX_LINE = 1000
 var MAX_LABEL = 300

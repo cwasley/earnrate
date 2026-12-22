@@ -1174,6 +1174,7 @@ export type Suggestion = {
   // and the row, "Hertz · $200".
   query: string
   label: string
+  deal?: true // a store known only from a saved deal
 }
 
 const fold = (s: string) =>
@@ -1268,7 +1269,10 @@ export function suggest(request: {
           request.today ?? localToday(),
           limit - scored.length,
           (store) => namedStore(c, store) !== null,
-        ).map((text) => asSuggestion(text, 'store'))
+        ).map((text) => ({
+          ...asSuggestion(text, 'store'),
+          deal: true as const,
+        }))
   if (scored.length === 0) {
     const typed = request.query.trim()
     return {

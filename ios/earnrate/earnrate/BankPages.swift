@@ -13,7 +13,7 @@ enum BankPages {
     static func page(_ bank: DealsBank) -> (address: String, way: Way) {
         switch bank {
         case .chase: ("https://secure.chase.com/web/auth/nav?navKey=reviewMerchantOffers&treatment=chase#/logon/logon/chaseOnline", .safari)
-        case .usbank: ("https://onlinebanking.usbank.com/auth/login/", .link)
+        case .usbank: ("https://onlinebanking.usbank.com/digital/servicing/dominjection/cashback-deals", .link)
         }
     }
 
