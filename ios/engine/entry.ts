@@ -594,6 +594,7 @@ import type { Catalog } from '../../src/schema/catalog.ts'
 import { z } from 'zod'
 import { IsoDate } from '../../src/schema/common.ts'
 import {
+  WALLET_VERSION,
   WalletSchema,
   type PastCard,
   type Wallet,
@@ -632,6 +633,27 @@ import {
 } from '../../src/engine/bills.ts'
 import { savedBills, type SavedBill } from '../../site/bills/saved.ts'
 import { ratingDue } from './rating.ts'
+import {
+  answerDeals,
+  dealsScreen as dealsScreenOf,
+  dealStores,
+  keepHeldDeals,
+  savedDeals,
+  saveShare,
+  spokenDeals,
+  type AnswerDeals,
+  type DealCard,
+  type DealsFilter,
+  type DealsSaved,
+  type DealsScreen,
+  type SpokenDeals,
+} from './deals.ts'
+import {
+  dealsFile,
+  editDeal as editDealOf,
+  type DealEdit,
+  type DealsFile,
+} from '../../src/engine/deals.ts'
 import {
   lockPickFor,
   type LockCandidate,
@@ -1166,7 +1188,13 @@ const fold = (s: string) =>
 // search box suggests them. An exact store alias precedes a partial name;
 // otherwise names come before aliases. Never inside a word ("irs" isn't First
 // Watch).
-export function suggest(request: { query: string; limit?: number }): {
+// `deals`: the saved deals, whose stores go below the ones earnrate knows.
+export function suggest(request: {
+  query: string
+  limit?: number
+  deals?: unknown
+  today?: string
+}): {
   suggestions: Suggestion[]
 } {
   const c = loaded()
@@ -1224,10 +1252,28 @@ export function suggest(request: { query: string; limit?: number }): {
       seen.add(key)
       return true
     })
+  const limit = request.limit ?? 8
+  const asSuggestion = (text: string, kind: Suggestion['kind']) => ({
+    text,
+    kind,
+    query: amount === null ? text : `${text} ${amount}`,
+    label: amount === null ? text : `${text}\u00a0·\u00a0${amount}`,
+  })
+  const withDeals =
+    request.deals === undefined || scored.length >= limit
+      ? []
+      : dealStores(
+          request.deals,
+          amount === null ? request.query : typed.merchant,
+          request.today ?? localToday(),
+          limit - scored.length,
+          (store) => namedStore(c, store) !== null,
+        ).map((text) => asSuggestion(text, 'store'))
   if (scored.length === 0) {
     const typed = request.query.trim()
     return {
       suggestions: [
+        ...withDeals,
         {
           text: typed,
           kind: 'search',
@@ -1238,12 +1284,10 @@ export function suggest(request: { query: string; limit?: number }): {
     }
   }
   return {
-    suggestions: scored.slice(0, request.limit ?? 8).map((s) => ({
-      text: s.text,
-      kind: s.kind,
-      query: amount === null ? s.text : `${s.text} ${amount}`,
-      label: amount === null ? s.text : `${s.text}\u00a0·\u00a0${amount}`,
-    })),
+    suggestions: [
+      ...scored.map((s) => asSuggestion(s.text, s.kind)),
+      ...withDeals,
+    ].slice(0, limit),
   }
 }
 
@@ -1539,6 +1583,9 @@ export type Answer = {
   // "I used it" on the saved cards ranked here, with a saved wallet and a
   // store earnrate can tell the caps of.
   record: RecordAsk | null
+  // Only when the request has saved deals and one is at this store. Every
+  // other field is what it is without them.
+  deals?: AnswerDeals<CardArt>
   labels: {
     yours: string
     every: string
@@ -2012,6 +2059,8 @@ type AnswerRequest = Omit<PhonePurchaseRequest, 'channel' | 'country'> & {
   wallet?: unknown
   scope?: 'yours' | 'every'
   all?: boolean
+  // The deals file as `saveDeals` returned it.
+  deals?: unknown
 }
 
 function preparePhonePurchase(
@@ -2271,7 +2320,7 @@ function preparedAnswer(
     const none = !only && !decided
     const compact = compactPick(c, rec, top, purchase.country)
     const cantUse = cantUseLines(rec.excluded, shortName)
-    return {
+    const shown: Answer = {
       title: titleOf(c, rec.merchant),
       subtitle: subtitleOf(rec.merchant),
       amount: amountOf(),
@@ -2407,6 +2456,22 @@ function preparedAnswer(
         : recordAsk(wallet, rec.merchant, asked.amount, problems),
       labels: ANSWER_LABELS,
     }
+    if (request.deals === undefined || request.deals === null) return shown
+    const deals = answerDeals(c, request.deals, wallet, rec, {
+      names: [asked.merchant, rec.merchant.input],
+      whole: request.query,
+      chosenAmount:
+        typeof request.amount === 'number' && request.amount > 0
+          ? asked.amount
+          : null,
+      amount: asked.amount,
+      today,
+      country: purchase.country,
+      channel: prepared.paid,
+      detail: shown.pick?.detail ?? null,
+      card: dealCard,
+    })
+    return deals === null ? shown : { ...shown, deals }
   }
 
   const explore = (from: Catalog, paying: PaymentMethod | null) =>
@@ -14833,6 +14898,117 @@ const call =
   (request: string): string =>
     JSON.stringify(f(JSON.parse(request) as never))
 
+// ---------------------------------------------------------------------------
+// Deals
+
+const dealCard = (id: string): DealCard<CardArt> => ({
+  id,
+  name: names().shortName(id),
+  narrowName: narrowName(loaded(), id),
+  art: artOf(id),
+})
+
+// One share of a bank's page, for the card the person said it's for. `readOn`
+// is the day the page was read, which can be before `today`. The app writes
+// `deals` over its file only when `ok`.
+export function saveDeals(request: {
+  deals?: unknown
+  share: unknown
+  cardId: string
+  readOn: string
+  wallet?: unknown
+  today?: string
+}): DealsSaved {
+  return saveShare(loaded(), walletOf(request.wallet), {
+    deals: request.deals,
+    share: request.share,
+    cardId: request.cardId,
+    readOn: request.readOn,
+    today: request.today ?? localToday(),
+  })
+}
+
+type DealsChanged = { ok: true; deals: DealsFile } | { ok: false }
+
+// "I added it" and Hide deal, and taking either back.
+export function editDeal(request: {
+  deals?: unknown
+  key: string
+  edit: DealEdit
+}): DealsChanged {
+  const file = dealsFile(request.deals)
+  return file === null
+    ? { ok: false }
+    : { ok: true, deals: editDealOf(file, request.key, request.edit) }
+}
+
+// After a wallet change: the deals of cards still in it. Only a wallet that
+// can be read may remove any, one with no cards included; none given isn't
+// an empty one.
+export function keepDeals(request: {
+  deals?: unknown
+  wallet?: unknown
+}): DealsChanged {
+  const { wallet } = request
+  // The schema fills in a missing list as an empty one.
+  const listed = (wallet as { cards?: unknown } | null | undefined)?.cards
+  const read = WalletSchema.safeParse(wallet)
+  const deals =
+    read.success &&
+    listed !== undefined &&
+    (read.data.version ?? 1) <= WALLET_VERSION
+      ? keepHeldDeals(read.data, request.deals)
+      : null
+  return deals === null ? { ok: false } : { ok: true, deals }
+}
+
+// The Deals page, My wallet's block and the update sheet's banks. Null when
+// the file can't be read.
+export function dealsScreen(request: {
+  deals?: unknown
+  wallet?: unknown
+  today?: string
+  filter?: DealsFilter
+  query?: string
+}): DealsScreen<CardArt> | null {
+  const file = savedDeals(request.deals)
+  if (file === null) return null
+  return dealsScreenOf(loaded(), walletOf(request.wallet), file, {
+    today: request.today ?? localToday(),
+    filter: request.filter ?? 'all',
+    query: request.query ?? '',
+    card: dealCard,
+  })
+}
+
+// Siri's "Any deals at …". Null when the file can't be read.
+export function dealsAtStore(request: {
+  query: string
+  deals?: unknown
+  wallet?: unknown
+  today?: string
+}): SpokenDeals<CardArt> | null {
+  const c = loaded()
+  const file = savedDeals(request.deals)
+  if (file === null) return null
+  const today = request.today ?? localToday()
+  const { resolved, asked } = preparePhonePurchase(
+    c,
+    { query: request.query, whole: true },
+    today,
+  )
+  return spokenDeals(c, walletOf(request.wallet), file, {
+    title:
+      resolved.source === 'category'
+        ? titleOf(c, resolved)
+        : resolved.resolvedName,
+    names: [asked.merchant, resolved.input],
+    merchant: resolved,
+    today,
+    card: dealCard,
+  })
+}
+
 const engine = {
   load: loadStored,
   checkCatalog,
@@ -14942,6 +15118,11 @@ const engine = {
   easyModeScreen: call(easyModeScreen),
   easyWallet: call(easyWallet),
   easyWidget: call(easyWidget),
+  saveDeals: call(saveDeals),
+  editDeal: call(editDeal),
+  keepDeals: call(keepDeals),
+  dealsScreen: call(dealsScreen),
+  dealsAtStore: call(dealsAtStore),
 }
 
 ;(globalThis as { earnrate?: typeof engine }).earnrate = engine
