@@ -127,7 +127,6 @@ nonisolated enum DealsReader {
         }
         guard let tree = sent["tree"] as? [Any] else { return .refused(DealsRefusal(reason: .nothing, bank: bank)) }
         if sent["signIn"] as? Bool == true { return .refused(DealsRefusal(reason: .signedOut, bank: bank)) }
-        return TreeParser(tree, bank, rules ?? bank.reader.rules).read(
-            addedPage: sent["addedPage"] as? Bool == true, cutShort: sent["cutShort"] as? Bool == true)
+        return TreeParser(tree, bank, rules ?? bank.reader.rules).read(cutShort: sent["cutShort"] as? Bool == true)
     }
 }

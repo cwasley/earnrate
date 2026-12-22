@@ -23,7 +23,7 @@ var MAX_CHARS = 2000000
 var MAX_LINE = 1000
 var MAX_LABEL = 300
 var SKIP = /^(script|style|noscript|template|link|meta|head|select|option|input|textarea|object|embed|video|audio|canvas)$/
-var LABELS = ['role', 'aria-label', 'aria-description', 'aria-pressed', 'aria-checked', 'aria-selected', 'aria-current', 'title']
+var LABELS = ['role', 'aria-label', 'aria-description', 'aria-pressed', 'aria-checked', 'aria-selected', 'aria-current', 'aria-level', 'title']
 var PARTS = ['text', 'label', 'type', 'state', 'accessible-text']
 var TILE_MARK = /^commerce-tile(?:-(icon|button)(?:-?\d+)?|-[A-Za-z][\w-]*)?$/
 var STATUS_MARK = /^(?=[A-Za-z_-]{3,40}$)(?!.*(padd|address)).*(add|activat|enroll|check)/i
@@ -73,16 +73,6 @@ function scrub(s) {
     .replace(/(\$\s?)?\d[\d,]*(?:\.\d+)?/g, function (m, dollar) {
       return !dollar && /\d{6}/.test(m) ? CUT : m
     })
-}
-
-// Only a part of the address made of nothing else: "date-added" is a sort order.
-var ADDED_WORDS = /^(?:my|your|card|merchant|cash|back|offers?|deals?|added|activated|enrolled)$/
-
-function saysAdded(address) {
-  return address.split('/').some(function (part) {
-    var words = part.replace(/([a-z])([A-Z])/g, '$1-$2').toLowerCase().split(/[^a-z0-9]+/).filter(Boolean)
-    return /(?:^|-)(?:added|activated|enrolled)(?:-|$)/.test(words.join('-')) && words.every(function (w) { return ADDED_WORDS.test(w) })
-  })
 }
 
 function readPage() {
@@ -141,7 +131,7 @@ function readPage() {
   }
 
   function lose(line) {
-    if (!/[^\s\d!-/:-@[-`{-~•·–—|›»×]|\d/.test(line)) return
+    if (!/[^\s\d!-/:-@[-`{-~•·–—|›»×]|[\d*]/.test(line)) return
     // A long line in the page's own frame is legal text.
     var isSite = SITE_LINE.test(line) || (isSiteFrame && (line.length > 120 || !ABOUT_LIST.test(line)))
     if (!isSite) lost = 'other'
@@ -199,6 +189,11 @@ function readPage() {
     var isTyped = tag === 'input' && /^(?:|text|search)$/.test(type || '')
     if (SKIP.test(tag) && !isPassword && !isChoice && !isTyped) return
     var cs = (el.ownerDocument.defaultView || window).getComputedStyle(el)
+    if (type === 'checkbox' && !el.checked) {
+      // Even when it isn't seen: a drawn switch hides the box it stands for.
+      out.push([tag, { 'aria-checked': 'false' }, []])
+      return
+    }
     if (cs.display === 'none') return
     var visible = cs.visibility === 'visible'
     if (isPassword) { signIn = signIn || visible; return }
@@ -274,8 +269,6 @@ function readPage() {
   return {
     v: 1,
     bank: bank,
-    // A yes or no only: the address itself can hold an account key.
-    addedPage: saysAdded(location.pathname + location.hash.split('?')[0]),
     signIn: signIn,
     cutShort: cutShort,
     tree: ['body', 0, tidy(top)],

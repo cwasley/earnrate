@@ -648,7 +648,7 @@ describe.skipIf(process.platform !== 'darwin')(
 
     test('a page of lines before its deals takes no time', () => {
       const html = grid(boxes(3).repeat(200), '<p>Some words</p>'.repeat(6000))
-      const { json } = readPage(html, 'https://secure.chase.com/x/added')
+      const { json } = readPage(html, CHASE)
       const start = performance.now()
       expect(JSON.parse(parse(json))).toMatchObject({ page: 'offers' })
       expect(performance.now() - start).toBeLessThan(4000)
@@ -1281,101 +1281,360 @@ describe.skipIf(process.platform !== 'darwin')(
       expect(one(html, USBANK).map((d) => d.added)).toEqual([added])
     })
 
-    describe('the added page', () => {
-      const tabs = (on: string) =>
-        ['Offers', 'Added (1)'].map((t) => tab(t, t.startsWith(on))).join('')
+    describe('added comes only from a tile, never from its page', () => {
+      const at = (path: string) => `https://secure.chase.com/x${path}`
+      const tabs = (...names: [string, boolean][]) =>
+        `<div role="tablist">${names.map(([t, on]) => tab(t, on)).join('')}</div>`
       const kind = (html: string, address = CHASE) => {
         const out = deals(html, address)
         return [out.page, out.status, ...out.deals.map((d) => d.added)]
       }
-      const at = (path: string) => `https://secure.chase.com/x${path}`
+      const added = tabs(['Offers', false], ['Added (2)', true])
 
-      test('is known by its address or its selected tab', () => {
-        expect(kind(grid(box(0), tabs('Added')))).toEqual([
-          'added',
-          'full',
-          true,
-        ])
-        expect(kind(grid(box(0), tabs('Offers')))).toEqual([
+      test.each([
+        ['the tab', added, CHASE],
+        ["U.S. Bank's tab", tabs(['All', false], ['Activated', true]), USBANK],
+        ['the heading', '<h2>Added offers (2)</h2>', CHASE],
+        ['the address', '', at('/added')],
+        ['the address and tab', added, at('#/added?id=9')],
+      ])('an added page known by %s says nothing', (_name, head, address) => {
+        expect(kind(grid(boxes(2), head), address)).toEqual([
           'offers',
           'partial',
           null,
+          null,
         ])
-        expect(kind(grid(box(0)), at('#/added?id=9'))).toEqual([
-          'added',
+      })
+
+      test('only the tile with a mark of its own is added on the added tab', () => {
+        const icon = '<b class="commerce-tile-icon"></b>'
+        const button = '<b class="commerce-tile-button"></b>'
+        expect(
+          kind(grid(box(0, icon) + box(1) + box(2, button), added)),
+        ).toEqual(['offers', 'partial', true, null, false])
+        const said = '<p>Activated</p>'
+        expect(kind(grid(box(0, said) + box(1), added), USBANK)).toEqual([
+          'offers',
           'partial',
           true,
+          null,
         ])
-        for (const path of [
-          '#/all?s=added',
-          '#/not-added',
-          '#/recentlyAdded',
-          '/sort/date-added',
-        ])
-          expect(kind(grid(box(0)), at(path))).toEqual([
-            'offers',
-            'partial',
-            null,
-          ])
-        expect(
-          kind(grid(box(0), tab('All offers', true)), at('#/added')),
-        ).toEqual(['offers', 'partial', null])
-        const pressed =
-          '<button aria-pressed="true" aria-current="true">Added</button>'
-        expect(kind(grid(box(0, pressed) + box(1)))[0]).toBe('offers')
       })
 
       test.each([
-        '<h2>You may also like</h2>',
-        '<p>You may also like</p>',
-        '<h3>More offers for you</h3>',
-        '<h2>Ending soon</h2>',
-        '<header><h2>Recommended for you</h2></header>',
-        '<p>Still waiting for you</p>',
-        '<h2>Cash back deals</h2>',
-        '<p>3 offers</p>',
-      ])('says nothing of the deals after %s', (head) => {
-        const html = `${box(0)}</div>${head}<div>${box(1)}${box(2)}`
-        for (const address of [CHASE, USBANK])
-          expect(kind(grid(html, tabs('Added')), address)).toEqual([
-            'offers',
-            'partial',
-            true,
-            null,
-            null,
-          ])
-      })
-
-      test('says nothing of a tile with no mark beside one with the icon', () => {
+        ['added', tabs(['All offers (4)', false], ['Added (1)', true])],
+        ['added, over a count of all', added + all(1)],
+        ['a category', tabs(['All', false], ['Dining', true]) + all(1)],
+        ['offers', tabs(['Offers', true], ['Added', false]) + all(1)],
+        ['added and all', tabs(['All (1)', true], ['Added (1)', true])],
+        ['added, by its heading', '<h2>Added offers</h2><p>All 1 offers</p>'],
+        [
+          'added, with no state',
+          '<button>Added</button><p>Showing all 1 offers</p>',
+        ],
+      ])('a page with only the tab for %s removes no deal', (_name, head) => {
         const icon = '<b class="commerce-tile-icon"></b>'
-        const html = `${box(0, icon)}</div><section aria-label="Offers you have not added">${box(1)}${box(2)}</section><div>`
-        expect(kind(grid(html, tabs('Added')))).toEqual([
-          'offers',
-          'partial',
-          true,
-          null,
-          null,
-        ])
+        const save = (saved: unknown, share: Page) => {
+          const out = saveDeals({
+            deals: saved,
+            share,
+            cardId: CHASE_CARD,
+            wallet: WALLET,
+            readOn: '2026-12-21',
+            today: '2026-12-21',
+          })
+          if (!out.ok) throw new Error(out.reason)
+          return out.deals
+        }
+        const first = save(null, deals(grid(boxes(4), all(4))))
+        expect(first.deals).toHaveLength(4)
+        for (const extra of ['', icon]) {
+          const share = deals(grid(box(0, extra), head))
+          expect(share).toMatchObject({ page: 'offers', status: 'partial' })
+          expect(
+            save(first, share)
+              .deals.map((d) => d.store)
+              .sort(),
+          ).toEqual(['Shop A', 'Shop B', 'Shop C', 'Shop D'])
+        }
+      })
+    })
+
+    describe('a switch that is off', () => {
+      const shopA =
+        '<img src="x.png" alt="Shop A" /><p>Shop A</p><p>5% cash back</p>'
+      const said = '<p>Activated</p>'
+      const added = (extra: string, address: string) =>
+        one(shopA + extra, address).map((d) => d.added)
+
+      test.each([
+        '<button aria-pressed="false">Activated</button>',
+        '<button aria-pressed="false" aria-label="Activated"></button>',
+        '<button aria-pressed="mixed">Activated</button>',
+        '<div role="switch" aria-checked="false" aria-label="Activated"></div>',
+        '<div role="checkbox" aria-checked="false">Activated</div>',
+        '<label><input type="checkbox" />Activated</label>',
+        '<label><input type="checkbox" style="display: none" />Activated</label>',
+        `<div role="switch" aria-checked="false"></div>${said}`,
+        `<div role="checkbox" aria-checked="false"></div>${said}`,
+        `<button aria-pressed="false"><svg></svg></button>${said}`,
+        `<button aria-pressed="false">✓</button>${said}`,
+        `<div role="switch" aria-checked="false">Off</div>${said}`,
+        `<x-switch state="off"></x-switch>${said}`,
+        '<button aria-pressed="false">Activate</button>',
+        '<i class="deal-activated-badge" aria-checked="false"></i>',
+      ])('never says added: %s', (extra) => {
+        expect(added(extra, USBANK)).toEqual([null])
+        expect(added(extra, CHASE)).toEqual([null])
+        expect(
+          added(`${extra}<b class="commerce-tile-icon"></b>`, CHASE),
+        ).toEqual([null])
       })
 
-      test("a tile's own mark beats the tab", () => {
-        const second = (extra: string, address = CHASE) =>
-          kind(grid(box(0) + box(1, extra), tabs('Added')), address)
-        const mark = '<b class="commerce-tile-button"></b>'
-        expect(second(mark)).toEqual(['offers', 'partial', true, false])
-        expect(second('<button>Add offer</button>')).toEqual([
-          'offers',
-          'partial',
-          true,
-          null,
-        ])
-        expect(second('<i class="not-activated"></i>', USBANK)).toEqual([
-          'offers',
-          'partial',
-          true,
+      test('counts when it is around the tile too', () => {
+        const li = `<li role="checkbox" aria-checked="false"><div><h3>Shop A</h3><p>5% cash back</p><p>Activated</p></div></li>`
+        const beside = `<li><div><h3>Shop B</h3><p>5% cash back</p><p>Activated</p></div><div role="switch" aria-checked="false"></div></li>`
+        const fine = `<li><h3>Shop C</h3><p>5% cash back</p><p>Activated</p></li>`
+        expect(
+          deals(
+            page(`<main><ul>${li}${beside}${fine}</ul></main>`),
+            USBANK,
+          ).deals.map((d) => d.added),
+        ).toEqual([null, null, true])
+      })
+
+      test.each([
+        '<button aria-pressed="false">♥</button>',
+        '<button aria-pressed="false" aria-label="Favorite">♡</button>',
+        '<button aria-pressed="false" aria-label="Add Shop A to favorites"><svg></svg></button>',
+        '<div role="switch" aria-checked="false" aria-label="Heart icon"></div>',
+        '<label><input type="checkbox" />Favorite</label>',
+      ])('says nothing when it is a heart: %s', (heart) => {
+        expect(added(`${heart}<p>Activated</p>`, USBANK)).toEqual([true])
+        expect(added(`${heart}<button>Activate</button>`, USBANK)).toEqual([
           false,
         ])
+        expect(
+          added(`${heart}<b class="commerce-tile-icon"></b>`, CHASE),
+        ).toEqual([true])
       })
+    })
+
+    describe('a heading over deals', () => {
+      const terms = (html: string, address = CHASE) =>
+        deals(page(`<main>${html}</main>`), address).deals.map((d) => d.terms)
+      const li = (i: number, extra = '') =>
+        `<li><h3>${shop(i)}</h3><p>5% cash back</p>${extra}</li>`
+
+      test.each([
+        '<h2>Online only (1)</h2>',
+        '<h2>New customers (1)</h2>',
+        '<h2>First purchase deals</h2>',
+        '<h2>Online</h2>',
+        '<p>In-store only (2)</p>',
+        '<div role="heading">New customers</div>',
+        '<h2><button>New customers</button></h2>',
+        '<h2><span>New</span><div>customers</div></h2>',
+        '<h2 style="position: absolute; width: 1px; height: 1px">New customers</h2>',
+        '<h2>On your card ending in 4821</h2>',
+        '<h2>New customers</h2><h3>Dining (2)</h3>',
+        '<h2>New customers</h2><p>Dining (2)</p>',
+        '<h2><b style="display: block">New customers</b><b style="display: block">Ending soon</b></h2>',
+      ])('may be a limit on them: %s', (head) => {
+        expect(terms(head + boxes(2))).toEqual([MORE, MORE])
+        expect(terms(`${head}<ul>${li(0)}${li(1)}</ul>`, USBANK)).toEqual([
+          MORE,
+          MORE,
+        ])
+      })
+
+      test.each([
+        '<h1>Chase offers</h1>',
+        '<h2>All offers (2)</h2>',
+        '<h2>My offers</h2>',
+        '<h2>Added offers (2)</h2>',
+        '<h2>Ending soon (2)</h2>',
+        '<h2>Picked for you</h2>',
+        '<h2>Food &amp; drink (2)</h2>',
+        '<p>Dining (2)</p>',
+        '<h1>Good evening, Jordan</h1><h2>All offers (2)</h2>',
+        '<h2>New customers</h2><h2>Dining</h2>',
+        '<h3>New customers</h3><h2>Dining</h2>',
+        '<ul><li><a href="/x">Online only (2)</a></li></ul>',
+        '<button>Online only (12)</button>',
+        '<ul><li><h3>Shop Z</h3><p>Surprise</p></li></ul>',
+      ])('says nothing of them when it is plain: %s', (head) => {
+        expect(terms(head + boxes(2))).toEqual([null, null])
+      })
+
+      test('covers the deals of its section, list item or article', () => {
+        const part = (tag: string, head: string, i: number) =>
+          `<${tag}>${head}<ul>${li(i)}</ul></${tag}>`
+        for (const tag of ['section', 'article', 'div'])
+          expect(
+            terms(
+              part(tag, '<h2>New customers (1)</h2>', 0) +
+                part(tag, '<h2>Dining (1)</h2>', 1),
+              USBANK,
+            ),
+          ).toEqual([MORE, null])
+        expect(
+          terms(
+            `<ul>${part('li', '<h2>New customers</h2>', 0)}${part('li', '<h2>Dining</h2>', 1)}</ul>`,
+            USBANK,
+          ),
+        ).toEqual([MORE, null])
+        expect(
+          terms(
+            part('section', '<header><h2>New customers</h2></header>', 0) +
+              part('section', '<h2>Dining</h2>', 1),
+            USBANK,
+          ),
+        ).toEqual([MORE, null])
+      })
+
+      test('goes after the terms a deal has, once', () => {
+        const head = '<h2>New customers</h2>'
+        expect(terms(head + box(0, '<p>Online only</p>'))).toEqual([
+          `Online only · ${MORE}`,
+        ])
+        expect(terms(head + box(0, '<p>Valid at Elm Plaza</p>'))).toEqual([
+          MORE,
+        ])
+      })
+
+      test('leaves its deals with no dollars', () => {
+        const save = (head: string) => {
+          const out = saveDeals({
+            deals: null,
+            share: deals(grid(boxes(1), head)),
+            cardId: CHASE_CARD,
+            wallet: WALLET,
+            readOn: '2026-12-21',
+            today: '2026-12-21',
+          })
+          return out.ok ? out.deals.deals.map((d) => d.unclear) : out.reason
+        }
+        expect(save('<h2>Online only (1)</h2>')).toEqual([true])
+        expect(save('<h2>All offers (1)</h2>')).toEqual([false])
+      })
+    })
+
+    describe("U.S. Bank: the person's own card or rewards", () => {
+      const amount = '<p>5% cash back</p>'
+      const list = `<ul>${[0, 1, 2].map((i) => `<li><h3>${shop(i)}</h3>${amount}</li>`).join('')}</ul>`
+      const stores = (html: string) => {
+        const out = deals(
+          page(`<main><h1>All deals (3)</h1>${html}${list}</main>`),
+          USBANK,
+        )
+        expect(out.status).toBe('partial')
+        return out.deals.map((d) => d.store)
+      }
+
+      test.each([
+        `<p>Cash+ 4821</p>${amount}`,
+        `<p>Cash+ 2045</p>${amount}`,
+        `<p>Cash+ 4 8 2 1</p>${amount}`,
+        `<p>Cash+</p><p>4821</p>${amount}`,
+        `<p>Cash+</p><p>•••• 4821</p>${amount}`,
+        `<p>Cash+ 4821</p>${amount}<button>Activate</button>`,
+        '<p>Jordan, you’ve earned</p><p>$25 cash back</p>',
+        "<p>You've earned</p><p>$25 cash back</p>",
+        '<p>Your summary</p><p>You have earned</p><p>$25 cash back</p>',
+        '<p>Cash back earned</p><p>$25 cash back</p>',
+        '<p>Lifetime savings</p><p>$25 back</p>',
+        '<p>Jordan’s card</p><p>$25 cash back</p>',
+        "<p>Jordan's Cash+ card</p><p>$25 cash back</p>",
+      ])('is never a deal: %s', (html) => {
+        expect(stores(`<div>${html}</div>`)).toEqual([
+          'Shop A',
+          'Shop B',
+          'Shop C',
+        ])
+      })
+
+      test('a store with four digits is one in a list or with its logo', () => {
+        const studio = `<h3>Studio 1893</h3>${amount}`
+        const load = (html: string) =>
+          deals(page(`<main>${html}</main>`), USBANK).deals.map((d) => d.store)
+        expect(load(`<ul><li>${studio}</li></ul>`)).toEqual(['Studio 1893'])
+        expect(
+          load(
+            `<div><img src="x.png" alt="Studio 1893 logo" />${studio}</div>`,
+          ),
+        ).toEqual(['Studio 1893'])
+      })
+    })
+
+    test.each(['*', '†', '‡', '§'])(
+      'a lone %s makes the deal unclear',
+      (mark) => {
+        const sup = `<sup style="display: block">${mark}</sup>`
+        for (const inside of [
+          `<p>Shop A</p><p>5% cash back</p>${sup}`,
+          `<p>Shop A</p>${sup}<p>5% cash back</p>`,
+          `<p>Shop A</p><p>5%</p>${sup}<p>cash back</p>`,
+          `<p>Shop A<sup>${mark}</sup></p><p>5% cash back</p>`,
+          `<img src="x.png" alt="Shop A" /><p>Shop A</p><p>5% cash back</p><a href="/x">Details${mark}</a>`,
+          `<p>Shop A</p><p>5% cash back</p><i aria-label="Shop A 5% cash back${mark}"></i>`,
+        ])
+          for (const address of [CHASE, USBANK]) {
+            const share = deals(grid(tile(inside)), address)
+            expect(share.deals).toMatchObject([
+              { store: 'Shop A', amount: '5% cash back' },
+            ])
+            const out = saveDeals({
+              deals: null,
+              share,
+              cardId: address === CHASE ? CHASE_CARD : USBANK_CARD,
+              wallet: WALLET,
+              readOn: '2026-12-21',
+              today: '2026-12-21',
+            })
+            expect(out.ok && out.deals.deals).toMatchObject([{ unclear: true }])
+          }
+        expect(one(`<p>Shop A</p><p>5% cash back</p>${sup}`)[0]?.terms).toBe(
+          MORE,
+        )
+      },
+    )
+
+    test('a mark beside Added does not hide it', () => {
+      expect(
+        one('<p>Shop A</p><p>5% cash back</p><p>*</p><p>Added</p>')[0]?.added,
+      ).toBe(true)
+    })
+
+    test.each([
+      'Expired 12/1/2026',
+      'Expired: 12/1/2026',
+      'Offer expired on 12/1/2026.',
+      'This deal has expired',
+      'Ended Dec 1, 2026',
+      'Expired yesterday',
+      'Expired 3 days ago',
+    ])('"%s" is a deal that has ended', (line) => {
+      for (const html of [
+        `<p>Shop A</p><p>5% cash back</p><p>${line}</p>`,
+        `<p>Shop A</p><p>5% cash back</p><i aria-label="Shop A 5% cash back, ${line}"></i>`,
+      ])
+        for (const address of [CHASE, USBANK]) {
+          const share = deals(grid(tile(html)), address)
+          expect(share.deals).toMatchObject([
+            { store: 'Shop A', terms: null, ends: line.replace(/\.$/, '') },
+          ])
+          expect(
+            saveDeals({
+              deals: null,
+              share,
+              cardId: address === CHASE ? CHASE_CARD : USBANK_CARD,
+              wallet: WALLET,
+              readOn: '2026-12-21',
+              today: '2026-12-21',
+            }),
+          ).toMatchObject({ ok: true, saved: 0, deals: { deals: [] } })
+        }
     })
 
     test('a signed-out page is refused, whatever it advertises', () => {
