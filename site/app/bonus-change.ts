@@ -1,7 +1,7 @@
 // The changes a card's Settings sends for its opening date and welcome
 // bonus. Each sends only what the control changes: a bonus already saved
-// keeps the spending and terms the wallet holds (perhaps changed in Claude,
-// since the panel opened) when its date changes.
+// keeps the spending and the person's own terms the wallet holds (perhaps
+// changed in Claude, since the panel opened) when its date changes.
 import type { CardInput } from '../../src/engine/wallet-change.ts'
 import type { WalletCard } from '../../src/schema/wallet.ts'
 

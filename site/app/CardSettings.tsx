@@ -242,7 +242,7 @@ export function CardSettings({
     changeIf(spentChange(held, opened, text))
   }
 
-  const offer = offerLine(catalog, card, today, opened)
+  const offer = offerLine(catalog, card, today, opened, held.bonus)
   const offered = Boolean(card.welcome_offer || held.bonus || offer)
   const fee = hasFee(held)
   const anniversaryText = anniversaryLabel(info.needsAnniversary, fee)

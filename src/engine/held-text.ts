@@ -2,6 +2,7 @@
 // earnrate.dev and the iPhone app both show. Node-free.
 import type { Card } from '../schema/card.ts'
 import type { Catalog } from '../schema/catalog.ts'
+import { IsoDate } from '../schema/common.ts'
 import type { Wallet, WalletCard } from '../schema/wallet.ts'
 import {
   behindPace,
@@ -16,7 +17,7 @@ import { activationGroup } from './evaluate.ts'
 import { effectiveMemberships, pickRate } from './memberships.ts'
 import { milestoneSummaries } from './milestones.ts'
 import { offerTerms, withOfferDays } from './offers.ts'
-import { recordedOffer, windowOffer } from './opening-offer.ts'
+import { openingOffer, savedOffer, windowOffer } from './opening-offer.ts'
 import { inEffect } from './periods.ts'
 import type { MonthAsk } from './repeat-bonus.ts'
 import { ruleWhat } from './rule-text.ts'
@@ -107,22 +108,24 @@ export function anniversaryLabel(needsAnniversary: boolean, fee: boolean) {
       : 'When its annual fee posts, so earnrate can check it still pays for itself first'
 }
 
-// With the day the account opened, the offer a bonus tracked from that day is
-// saved at.
+// The offer a bonus tracked from the day the account opened is saved at, or
+// the one a saved bonus holds: none when its terms are the person's own, which
+// no bank published.
 export function offerLine(
   catalog: Catalog,
   card: Card,
   today: string,
   opened = '',
+  saved?: WalletCard['bonus'],
 ): string {
   const now = card.welcome_offer
-  const recorded = recordedOffer(catalog, card, opened)
-  const o =
-    recorded === undefined
-      ? now && inEffect(now, today)
+  const o = saved
+    ? savedOffer(catalog, card, saved, today)
+    : IsoDate.safeParse(opened).success
+      ? openingOffer(catalog, card, opened)
+      : now && inEffect(now, today)
         ? now
-        : null
-      : recorded
+        : undefined
   if (!o) return ''
   const terms = {
     ...withOfferDays(catalog, card.id, o),

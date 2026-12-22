@@ -13,7 +13,7 @@ import {
 } from '../schema/wallet.ts'
 import { bonusTerms } from './bonus.ts'
 import { capByKey } from './evaluate.ts'
-import { openingDeadline, openingOffer } from './opening-offer.ts'
+import { openingDeadline, openingOffer, savedAtOffer } from './opening-offer.ts'
 import { choicePeriod, isAnniversary, periodKey } from './periods.ts'
 import { periodAmount, tracksUse } from './credits.ts'
 import {
@@ -75,9 +75,10 @@ export type CardInput = {
     dollars?: number
     statementCredit?: boolean
     met?: string // YYYY-MM the spend was reached
-    // A corrected opening date: keep the reward, spending and deadline the
-    // wallet holds when the change is written, never a caller's copy. Only a
-    // deadline that followed the offer's window moves with the date.
+    // A corrected opening date: keep the spending and any terms of the
+    // person's own the wallet holds when the change is written, never a
+    // caller's copy. Terms that are all the old date's offer become the new
+    // date's; otherwise only a deadline that followed an offer's window moves.
     keepTerms?: boolean
   } | null
   // YYYY-MM the welcome bonus posted, or 'none' when the card never paid
@@ -446,7 +447,14 @@ export function cardFields(
     // The terms are saved with the bonus, so a later change to the published
     // offer, or a wallet exported and imported again, keeps the user's own.
     const offer = openingOffer(catalog, card, b.opened)
-    const kept = input.bonus?.keepTerms === true ? held?.bonus : undefined
+    const saved = input.bonus?.keepTerms === true ? held?.bonus : undefined
+    const savedAt = saved && openingOffer(catalog, card, saved.opened)
+    const refilled =
+      offer !== undefined &&
+      saved !== undefined &&
+      savedAt !== undefined &&
+      savedAtOffer(catalog, card, savedAt, saved)
+    const kept = refilled ? undefined : saved
     if (
       input.bonus?.keepTerms === true &&
       (b.spend !== undefined ||
@@ -463,7 +471,7 @@ export function cardFields(
     const keptOffer =
       kept === undefined || kept.opened === b.opened
         ? undefined
-        : [openingOffer(catalog, card, kept.opened), card.welcome_offer].find(
+        : [savedAt, card.welcome_offer].find(
             (o) =>
               o !== undefined &&
               openingDeadline(catalog, card, o, kept.opened) === kept.by,
