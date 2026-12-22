@@ -9,7 +9,8 @@ import Foundation
 // a month ago), `old` (a day more, so undated ones read "Had"), `unread`
 // (Chase's page couldn't be read today) or `damaged`.
 // screen: My wallet without one, `list` (`list=added`, `list=?harb`),
-// `sheet`, `settings`, or `answer=Harbor Drug`.
+// `sheet`, `settings`, `answer=Harbor Drug`, or `siri=Harbor Drug` (Siri's
+// snippet for it).
 struct DealsFixture {
     enum Saved: String { case none, chase, full, month, old, unread, damaged }
 
@@ -105,6 +106,7 @@ struct DealsFixture {
                                        query: search ? String(detail?.dropFirst() ?? "") : "")]
         case "answer": model.walletPath = [.answer(detail ?? "Harbor Drug")]
         case "settings": model.showingSettings = true
+        case "siri": Task { model.screenshotSpokenDeals = try? await model.dealsAtStore(detail ?? "Harbor Drug") }
         case "sheet":
             Task {
                 try? await Task.sleep(for: .seconds(1))

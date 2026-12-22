@@ -201,6 +201,14 @@ struct RootView: View {
                         .padding(.top, 60)
                 }
             }
+            if let deals = model.screenshotSpokenDeals {
+                ZStack(alignment: .top) {
+                    Rectangle().fill(.ultraThinMaterial).ignoresSafeArea()
+                    DealsSnippet(deals: deals)
+                        .padding(.horizontal, 12)
+                        .padding(.top, 60)
+                }
+            }
         }
         .onChange(of: model.screenshotDetail, initial: true) {
             switch model.screenshotDetail {
