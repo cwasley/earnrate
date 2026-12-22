@@ -7,6 +7,7 @@ import {
   behindPace,
   bonusStatus,
   firstPurchaseBonus,
+  offerDays,
   onPace,
   type BonusStatus,
 } from './bonus.ts'
@@ -15,6 +16,7 @@ import { activationGroup } from './evaluate.ts'
 import { effectiveMemberships, pickRate } from './memberships.ts'
 import { milestoneSummaries } from './milestones.ts'
 import { offerTerms, withOfferDays } from './offers.ts'
+import { recordedOffer, windowOffer } from './opening-offer.ts'
 import { inEffect } from './periods.ts'
 import type { MonthAsk } from './repeat-bonus.ts'
 import { ruleWhat } from './rule-text.ts'
@@ -105,10 +107,28 @@ export function anniversaryLabel(needsAnniversary: boolean, fee: boolean) {
       : 'When its annual fee posts, so earnrate can check it still pays for itself first'
 }
 
-export function offerLine(catalog: Catalog, card: Card, today: string): string {
-  const o = card.welcome_offer
-  if (!o || !inEffect(o, today)) return ''
-  return `Published offer: ${offerTerms(withOfferDays(catalog, card.id, o), currencyName(catalog, card.currency))}.`
+// With the day the account opened, the offer a bonus tracked from that day is
+// saved at.
+export function offerLine(
+  catalog: Catalog,
+  card: Card,
+  today: string,
+  opened = '',
+): string {
+  const now = card.welcome_offer
+  const recorded = recordedOffer(catalog, card, opened)
+  const o =
+    recorded === undefined
+      ? now && inEffect(now, today)
+        ? now
+        : null
+      : recorded
+  if (!o) return ''
+  const terms = {
+    ...withOfferDays(catalog, card.id, o),
+    days: offerDays(catalog, card.id, windowOffer(card, o)),
+  }
+  return `Published offer: ${offerTerms(terms, currencyName(catalog, card.currency))}.`
 }
 
 // "Welcome bonus: $1,200 of $4,000 · 41 days left"

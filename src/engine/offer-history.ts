@@ -138,13 +138,21 @@ export const offerRank = (a: OfferPeriod, b: OfferPeriod) =>
   b.months - a.months ||
   Number(a.varies) - Number(b.varies)
 
+// The day earnrate started recording a card's offer.
+export const offerRecordedSince = (
+  catalog: Pick<Catalog, 'offerRecords'>,
+  cardId: string,
+): string | undefined =>
+  catalog.offerRecords?.find((r) => r.card === cardId && r.change === undefined)
+    ?.from
+
 export function offerHistory(
   catalog: Catalog,
   card: Card,
   today: string,
 ): OfferHistory | null {
   const records = (catalog.offerRecords ?? []).filter((r) => r.card === card.id)
-  const since = records.find((r) => r.change === undefined)?.from
+  const since = offerRecordedSince(catalog, card.id)
   if (since === undefined) return null
   const cents = currencyValuation(
     catalog,

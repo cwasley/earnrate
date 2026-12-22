@@ -242,6 +242,8 @@ export function CardSettings({
     changeIf(spentChange(held, opened, text))
   }
 
+  const offer = offerLine(catalog, card, today, opened)
+  const offered = Boolean(card.welcome_offer || held.bonus || offer)
   const fee = hasFee(held)
   const anniversaryText = anniversaryLabel(info.needsAnniversary, fee)
 
@@ -492,17 +494,13 @@ export function CardSettings({
           )}
         </fieldset>
       ) : null}
-      {card.welcome_offer || held.bonus || milestones.length > 0 ? (
+      {offered || milestones.length > 0 ? (
         <details class="how more-settings" open={tracking}>
-          <summary>
-            {card.welcome_offer || held.bonus ? 'Welcome bonus' : 'More'}
-          </summary>
-          {card.welcome_offer || held.bonus ? (
+          <summary>{offered ? 'Welcome bonus' : 'More'}</summary>
+          {offered ? (
             <fieldset>
               <legend>Welcome bonus</legend>
-              {card.welcome_offer ? (
-                <p class="muted small">{offerLine(catalog, card, today)}</p>
-              ) : null}
+              {offer ? <p class="muted small">{offer}</p> : null}
               <label class="check">
                 <input
                   type="checkbox"
