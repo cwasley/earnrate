@@ -378,6 +378,7 @@ import {
 } from '../../src/engine/travel-sites.ts'
 import {
   byNet,
+  additionsRun,
   countedLines,
   nothingCounted,
   resolveSpendLines,
@@ -385,6 +386,7 @@ import {
   spendLineFor,
   TYPICAL_MONTHLY_SPEND,
   typicalSpendLines,
+  type AdditionsRun,
   type PairSimulation,
   type Simulation,
 } from '../../src/engine/simulate.ts'
@@ -7294,6 +7296,33 @@ function sharedRules(
   })
 }
 
+// Each card tried beside the wallet, kept for the next filter: trying them
+// is nearly all of Next card's work, and a filter or an issuer left out only
+// changes which are asked about. The latest wallet, spending, day and card
+// data only.
+let triedCache: { catalog: Catalog; key: string; run: AdditionsRun } | null =
+  null
+
+function triedBeside(
+  c: Catalog,
+  wallet: Wallet,
+  spending: Spending,
+  today: string,
+): AdditionsRun {
+  const key = JSON.stringify([
+    today,
+    { ...wallet, skipped_issuers: [] },
+    spending.lines,
+  ])
+  if (triedCache?.catalog !== c || triedCache.key !== key)
+    triedCache = {
+      catalog: c,
+      key,
+      run: additionsRun(c, wallet, spending.lines, { start: today }),
+    }
+  return triedCache.run
+}
+
 // Every card the saved wallet doesn't hold (or every card, with none), by
 // what it adds over its first two years with its welcome offer, on typical
 // spending. The same ranking as compare_welcome_offers and the site's "A new
@@ -7320,6 +7349,8 @@ export function nextCard(request: {
     { ...filters, includeHeld: false },
     today,
     spending,
+    null,
+    triedBeside(c, wallet, spending, today),
   )
   const ahead = comparison.offers.filter((o) => (o.plan?.twoYears ?? 0) > 0)
   const shown = request.all === true ? ahead : ahead.slice(0, OFFERS_SHOWN)
@@ -7439,7 +7470,21 @@ const PROTECTION_CATEGORY: Record<ProtectionSituation, string> = {
   rental: 'travel.car_rental',
 }
 
+// The same for every wallet and filter, so worked out once a day and card
+// data.
+let situationCache: {
+  catalog: Catalog
+  today: string
+  rows: SituationRow[]
+} | null = null
+
 function situationRows(c: Catalog, today: string): SituationRow[] {
+  if (situationCache?.catalog !== c || situationCache.today !== today)
+    situationCache = { catalog: c, today, rows: workOutSituations(c, today) }
+  return situationCache.rows
+}
+
+function workOutSituations(c: Catalog, today: string): SituationRow[] {
   // The trip page's own best with no cards: no annual fee either.
   const abroad = exploreAbroad(c, today, 'other', true).ranked[0]
   const protection = (id: ProtectionSituation): SituationRow => ({

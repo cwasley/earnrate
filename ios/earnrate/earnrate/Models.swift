@@ -1615,6 +1615,13 @@ struct NextFilters: Codable, Hashable {
     var json: [String: Any] {
         ["kind": kind, "noAnnualFee": noAnnualFee, "business": business]
     }
+
+    // What a tap on Next card's chips can ask for from here.
+    var chips: [NextFilters] {
+        ["any", "cash", "points"].flatMap { kind in
+            [false, true].map { NextFilters(kind: kind, noAnnualFee: $0, business: business) }
+        }
+    }
 }
 
 struct FilterMenu: Decodable {

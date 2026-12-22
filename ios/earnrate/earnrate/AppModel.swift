@@ -1593,12 +1593,25 @@ struct BillRequest: Equatable {
     }
 
     func cachedNextCard(all: Bool) -> NextCard? {
-        done[nextKey(all, sending())].flatMap { try? JSONDecoder().decode(NextCard.self, from: $0) }
+        done[nextKey(all, sending(), filters)].flatMap { try? JSONDecoder().decode(NextCard.self, from: $0) }
     }
 
     func nextCard(all: Bool) async throws -> NextCard {
+        try JSONDecoder().decode(NextCard.self, from: try await nextCardData(all: all, filters))
+    }
+
+    private func nextCardData(all: Bool, _ filters: NextFilters) async throws -> Data {
         let sent = sending()
-        return try JSONDecoder().decode(NextCard.self, from: try await slow(nextKey(all, sent), "nextCard", ["filters": filters.json, "all": all], sent: sent))
+        return try await slow(nextKey(all, sent, filters), "nextCard", ["filters": filters.json, "all": all], sent: sent)
+    }
+
+    // Next card's answer for every chip, so a tap finds it kept: quick once
+    // one is worked out, since the engine tries each card once.
+    func warmNextCardChips() async {
+        for filters in filters.chips {
+            guard !Task.isCancelled, !holdsForPower else { return }
+            _ = try? await nextCardData(all: false, filters)
+        }
     }
 
     // The slowest answer the app asks for (every card alone and in pairs).
@@ -2477,13 +2490,13 @@ struct BillRequest: Equatable {
         return await editSettings(["skippedIssuers": [String]()])
     }
 
-    private var filtersKey: String {
+    private static func text(_ filters: NextFilters) -> String {
         "\(filters.kind)|\(filters.noAnnualFee)|\(filters.business)"
     }
 
-    private func setupsKey(_ sent: Sent) -> String { "setups|\(unmarkedKey(sent))|\(filtersKey)" }
+    private func setupsKey(_ sent: Sent) -> String { "setups|\(unmarkedKey(sent))|\(Self.text(filters))" }
 
-    private func nextKey(_ all: Bool, _ sent: Sent) -> String { "next|\(unmarkedKey(sent))|\(filtersKey)|\(all)" }
+    private func nextKey(_ all: Bool, _ sent: Sent, _ filters: NextFilters) -> String { "next|\(unmarkedKey(sent))|\(Self.text(filters))|\(all)" }
 
     // The wallet as Next card and Best setups see it, for their keys: without
     // its credit answers, which change neither. Best setups reads only which
@@ -2607,6 +2620,9 @@ struct BillRequest: Equatable {
             self.powerSkipped = self.holdsForPower
             guard !self.powerSkipped else { return }
             _ = try? await self.nextCard(all: false)
+            // Before Best setups, which would hold a chip's tap up for
+            // seconds: the engine can't stop a run.
+            await self.warmNextCardChips()
             guard !Task.isCancelled else { return }
             _ = try? await self.bestSetups()
         }

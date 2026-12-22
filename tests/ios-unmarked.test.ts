@@ -58,10 +58,10 @@ test('the app keys Next card and Best setups on the wallet without its credit an
     'utf8',
   )
   expect(model).toContain(
-    'private func setupsKey(_ sent: Sent) -> String { "setups|\\(unmarkedKey(sent))|\\(filtersKey)" }',
+    'private func setupsKey(_ sent: Sent) -> String { "setups|\\(unmarkedKey(sent))|\\(Self.text(filters))" }',
   )
   expect(model).toContain(
-    'private func nextKey(_ all: Bool, _ sent: Sent) -> String { "next|\\(unmarkedKey(sent))|\\(filtersKey)|\\(all)" }',
+    'private func nextKey(_ all: Bool, _ sent: Sent, _ filters: NextFilters) -> String { "next|\\(unmarkedKey(sent))|\\(Self.text(filters))|\\(all)" }',
   )
   expect(model).toMatch(
     /card\["enrolled"\] = nil\s*card\["skipped_credits"\] = nil/,

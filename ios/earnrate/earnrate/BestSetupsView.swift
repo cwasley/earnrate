@@ -9,7 +9,7 @@ struct BestSetupsView: View {
     @State private var setups: BestSetups?
     @State private var failure: String?
     @State private var attempt = 0
-    @State private var working = false
+    @State private var waiting = false
     @State private var open: Set<String> = []
     @State private var refusal: String?
 
@@ -21,7 +21,12 @@ struct BestSetupsView: View {
 
     var body: some View {
         Group {
-            if let setups {
+            if let failure {
+                LoadFailed(title: model.home?.failed.answer ?? "", message: failure) {
+                    self.failure = nil
+                    attempt += 1
+                }
+            } else if let setups {
                 #if DEBUG
                 ScrollViewReader { proxy in
                     list(setups)
@@ -34,11 +39,6 @@ struct BestSetupsView: View {
                 #else
                 list(setups)
                 #endif
-            } else if let failure {
-                LoadFailed(title: model.home?.failed.answer ?? "", message: failure) {
-                    self.failure = nil
-                    attempt += 1
-                }
             } else {
                 progress
             }
@@ -54,17 +54,22 @@ struct BestSetupsView: View {
         .task(id: Key(filters: model.filters, revision: model.revision, attempt: attempt)) {
             if let ready = model.cachedSetups() {
                 setups = ready
+                failure = nil
+                waiting = false
                 return
             }
-            working = true
-            defer { working = false }
-            do {
-                setups = try await model.bestSetups()
-                failure = nil
-            } catch {
-                failure = error.localizedDescription
+            await slowAnswer($waiting) {
+                try await model.bestSetups()
+            } landed: {
+                switch $0 {
+                case .success(let ready):
+                    setups = ready
+                    failure = nil
+                case .failure(let error): failure = error.localizedDescription
+                }
             }
         }
+        .speaksWait(waiting, done: setups.map { $0.callout ?? $0.singles.first?.name ?? "" })
         .sensoryFeedback(.selection, trigger: open)
         .refusalAlert($refusal)
     }
@@ -136,14 +141,14 @@ struct BestSetupsView: View {
         }
         .listSectionSpacing(.compact)
         .cardBackdrop([])
-        .opacity(working ? 0.5 : 1)
+        .dimmedWhile(waiting)
         .overlay {
-            if working {
+            if waiting {
                 ProgressView()
                     .controlSize(.large)
             }
         }
-        .animation(.default, value: working)
+        .animation(.default, value: waiting)
     }
 
     private func toggle(_ key: String) {

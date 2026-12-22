@@ -12,6 +12,7 @@ import {
   directBookingListText,
   simulateAdditions,
   typicalSpendLines,
+  type AdditionsRun,
   type MembersOnly,
 } from './simulate.ts'
 import { missingMembership, paidMemberships } from './memberships.ts'
@@ -321,7 +322,8 @@ function minimumSpend(
 
 // `history`, for offers ranked from no cards (`wallet` holds none): the
 // cards the person holds and has had, which decide only who can get each
-// bonus (historyOf).
+// bonus (historyOf). `run`, for a caller asking again with other filters:
+// the cards already tried beside this wallet on this spending today.
 export function compareOffers(
   catalog: Catalog,
   wallet: Wallet,
@@ -329,6 +331,7 @@ export function compareOffers(
   today: string,
   spending: Spending = { lines: typicalSpendLines(catalog), typical: true },
   history: Wallet | null = null,
+  run?: AdditionsRun,
 ): OfferComparison {
   const held = new Set(wallet.cards.map((c) => c.id))
   const skipped = new Set(wallet.skipped_issuers ?? [])
@@ -358,6 +361,7 @@ export function compareOffers(
         start: today,
       },
       only === null ? undefined : (card) => only.includes(card.id),
+      run,
     )
     return { all: [...additions, ...membersOnly], direct }
   }
