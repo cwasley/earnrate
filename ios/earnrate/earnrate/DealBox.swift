@@ -163,6 +163,7 @@ private struct DealFacts: View {
 private struct DealBankWords: View {
     let row: AnswerDeals.Row
     @State private var open = DealBox.startsOpen
+    @Environment(\.dynamicTypeSize) private var size
 
     var body: some View {
         if let terms = row.terms {
@@ -170,7 +171,7 @@ private struct DealBankWords: View {
                 Text(terms)
                     .font(.footnote)
                     .foregroundStyle(Color.inkSecondary)
-                    .lineLimit(open ? nil : 3)
+                    .lineLimit(open ? nil : size.isAccessibilitySize ? 8 : 3)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .contentShape(Rectangle())
