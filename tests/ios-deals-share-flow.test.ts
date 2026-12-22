@@ -127,7 +127,9 @@ describe.skipIf(process.platform !== 'darwin')(
     }, 240_000)
 
     const run = (dir: string, ...args: string[]) =>
-      execFileSync(program, [dir, ...args], { encoding: 'utf8' }).trim()
+      execFileSync(program, [dir, ...args], { encoding: 'utf8' })
+        .replaceAll('\u00a0', ' ')
+        .trim()
 
     const inbox = (cards: unknown = CARDS, banks = ['chase', 'usbank']) => {
       const dir = path.join(

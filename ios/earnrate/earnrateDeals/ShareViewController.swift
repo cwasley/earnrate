@@ -5,6 +5,8 @@ import UniformTypeIdentifiers
 final class ShareViewController: UIViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
+        // An extension gets the system's blue, not its own accent color.
+        view.tintColor = UIColor(named: "AccentColor")
         let host = UIHostingController(rootView: ShareSheet(
             read: { [weak self] in await Self.read(self?.extensionContext) },
             close: { [weak self] in self?.extensionContext?.completeRequest(returningItems: nil) }

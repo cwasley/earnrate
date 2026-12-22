@@ -132,10 +132,10 @@ struct ShareResultView: View {
                     Text(line)
                         .font(.title3)
                         .foregroundStyle(Color.inkSecondary)
+                        .padding(.horizontal, 16)
                 }
             }
             .multilineTextAlignment(.center)
-            .padding(.horizontal, 16)
             if let tip = result.tip {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(tip.title)
@@ -151,7 +151,8 @@ struct ShareResultView: View {
             }
         }
         .padding(.horizontal, 16)
-        .padding(.top, 40)
+        // With no Close button there's no bar above to leave room.
+        .padding(.top, result.done ? 110 : 40)
         .padding(.bottom, 24)
     }
 }

@@ -71,7 +71,7 @@ nonisolated extension DealsBank {
     var name: String {
         switch self {
         case .chase: "Chase"
-        case .usbank: "U.S. Bank"
+        case .usbank: "U.S.\u{a0}Bank"
         }
     }
 }
