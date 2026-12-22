@@ -161,6 +161,7 @@ jobs:
       - run: yarn install --frozen-lockfile
       - run: yarn mcpb:pack
       - run: yarn smoke:mcpb
-      # The deals readers are Swift, so the Linux test shards skip them.
+      # The deals readers and the share extension are Swift, so the Linux test
+      # shards skip them. One file at a time: the reader has a time limit.
       - if: runner.os == 'macOS'
-        run: yarn test tests/ios-deals-reader.test.ts
+        run: yarn test --no-file-parallelism tests/ios-deals-reader.test.ts tests/ios-deals-share-flow.test.ts

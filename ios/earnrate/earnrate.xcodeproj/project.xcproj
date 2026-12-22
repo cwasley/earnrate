@@ -18,13 +18,61 @@
     { "path": "WatchWidgets.entitlements" },
     { "path": "Watch-Info.plist" },
     { "path": "WatchWidgets-Info.plist" },
-    { "kind": "folder", "path": "earnrate", "target-membership": [ "earnrate" ] },
-    { "kind": "folder", "path": "Shared", "target-membership": [ "earnrate", "earnrateWidgets" ] },
+    {
+      "kind": "folder",
+      "path": "earnrate",
+      "target-membership": [
+        "earnrate",
+      ],
+      "membership-exceptions": [
+        {
+          "target": "earnrateDeals",
+          "inclusions": [
+            "SheetChrome.swift",
+          ],
+        },
+      ],
+    }, {
+      "kind": "folder",
+      "path": "Shared",
+      "target-membership": [
+        "earnrate",
+        "earnrateWidgets",
+      ],
+      "membership-exceptions": [
+        {
+          "target": "earnrateDeals",
+          "inclusions": [
+            "CardDrawing.swift",
+            "Colors.xcassets",
+            "LedgerParts.swift",
+          ],
+        },
+      ],
+    }, {
+      "kind": "folder",
+      "path": "DealsShared",
+      "target-membership": [
+        "earnrate",
+        "earnrateDeals",
+      ],
+      "membership-exceptions": [
+        {
+          "target": "earnrate",
+          "exclusions": [
+            "PageReader.js",
+          ],
+        },
+      ],
+    },
+    { "kind": "folder", "path": "earnrateDeals", "target-membership": [ "earnrateDeals" ] },
     { "kind": "folder", "path": "earnrateWidgets", "target-membership": [ "earnrateWidgets" ] },
     { "path": "earnrate.entitlements" },
     { "path": "earnrateWidgets.entitlements" },
+    { "path": "earnrateDeals.entitlements" },
     { "path": "earnrate-Info.plist" },
     { "path": "earnrateWidgets-Info.plist" },
+    { "path": "earnrateDeals-Info.plist" },
     {
       "kind": "group",
       "name": "Products",
@@ -33,6 +81,7 @@
         { "path": "<PRODUCTS>/WatchWidgets.appex", "id": "000000000000000000000123", "type": "wrapper.app-extension", "index": false, "target-membership": [ { "build-phase": "Watch/copy/Embed Foundation Extensions", "code-sign-on-copy": true } ] },
         { "path": "<PRODUCTS>/earnrate.app", "id": "000000000000000000000120", "type": "wrapper.application", "index": false },
         { "path": "<PRODUCTS>/earnrateWidgets.appex", "id": "000000000000000000000121", "type": "wrapper.app-extension", "index": false, "target-membership": [ { "build-phase": "earnrate/copy/Embed Foundation Extensions", "code-sign-on-copy": true } ] },
+        { "path": "<PRODUCTS>/earnrateDeals.appex", "id": "000000000000000000000124", "type": "wrapper.app-extension", "index": false, "target-membership": [ { "build-phase": "earnrate/copy/Embed Foundation Extensions", "code-sign-on-copy": true } ] },
       ],
     },
   ],
@@ -44,6 +93,7 @@
       "product-type": "application",
       "dependencies": [
         "earnrateWidgets",
+        "earnrateDeals",
         "Watch",
       ],
       "build-phases": [
@@ -144,6 +194,48 @@
         "SUPPORTED_PLATFORMS": "iphoneos iphonesimulator",
         "SUPPORTS_MACCATALYST": "NO",
         "SWIFT_APPROACHABLE_CONCURRENCY": "YES",
+        "SWIFT_EMIT_LOC_STRINGS": "YES",
+        "SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY": "YES",
+        "SWIFT_VERSION": "5.0",
+        "TARGETED_DEVICE_FAMILY": "1",
+      },
+    }, {
+      "name": "earnrateDeals",
+      "id": "000000000000000500000000",
+      "product": "Products/earnrateDeals.appex",
+      "product-type": "app-extension",
+      "build-phases": [
+        "compile-sources",
+        "frameworks",
+        "resources",
+      ],
+      "build-settings": {
+        "ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME": "AccentColor",
+        "CODE_SIGN_ENTITLEMENTS": "earnrateDeals.entitlements",
+        "CODE_SIGN_STYLE": "Automatic",
+        "CURRENT_PROJECT_VERSION": "88",
+        "DEVELOPMENT_TEAM": "W9CW43H7L6",
+        "ENABLE_PREVIEWS": "YES",
+        "GENERATE_INFOPLIST_FILE": "YES",
+        "INFOPLIST_FILE": "earnrateDeals-Info.plist",
+        "INFOPLIST_KEY_CFBundleDisplayName": "earnrate",
+        "IPHONEOS_DEPLOYMENT_TARGET": "26.0",
+        "LD_RUNPATH_SEARCH_PATHS": [
+          "$(inherited)",
+          "@executable_path/Frameworks",
+          "@executable_path/../../Frameworks",
+        ],
+        "MARKETING_VERSION": "1.8.3",
+        "PRODUCT_BUNDLE_IDENTIFIER": "dev.earnrate.app.deals",
+        "PRODUCT_NAME": "$(TARGET_NAME)",
+        "REGISTER_APP_GROUPS": "YES",
+        "SDKROOT": "auto",
+        "SKIP_INSTALL": "YES",
+        "STRING_CATALOG_GENERATE_SYMBOLS": "YES",
+        "SUPPORTED_PLATFORMS": "iphoneos iphonesimulator",
+        "SUPPORTS_MACCATALYST": "NO",
+        "SWIFT_APPROACHABLE_CONCURRENCY": "YES",
+        "SWIFT_DEFAULT_ACTOR_ISOLATION": "MainActor",
         "SWIFT_EMIT_LOC_STRINGS": "YES",
         "SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY": "YES",
         "SWIFT_VERSION": "5.0",

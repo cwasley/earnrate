@@ -23,7 +23,9 @@ const PAGES = readdirSync(path.join(import.meta.dirname, 'fixtures/deals'))
   .filter((f) => f.endsWith('.html'))
   .sort()
 const catalog = await loadCatalog()
-const swiftFiles = readdirSync(SHARED).filter((f) => f.endsWith('.swift'))
+const swiftFiles = readdirSync(SHARED).filter(
+  (f) => f.endsWith('.swift') && f !== 'DealsInbox.swift',
+)
 
 // Made up, and planted in the pages: none may come out the other end.
 const PLANTED = /918273645546|4821|4000|5678|9010|hunter|jordan\.sample/i

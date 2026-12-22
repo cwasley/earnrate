@@ -16,16 +16,22 @@ const REQUIRED_REASON = {
   NSPrivacyAccessedAPICategoryActiveKeyboards: /activeInputModes/,
 }
 
-// Each target's own folder and the one both compile (project.xcproj).
+// Each target's own folder and the shared ones it compiles, whole or in part
+// (project.xcproj).
 const TARGETS = [
   {
     name: 'earnrate',
-    folders: ['earnrate', 'Shared', 'WatchShared'],
+    folders: ['earnrate', 'Shared', 'DealsShared', 'WatchShared'],
     reasons: ['CA92.1'],
   },
   {
     name: 'earnrateWidgets',
     folders: ['earnrateWidgets', 'Shared'],
+    reasons: [],
+  },
+  {
+    name: 'earnrateDeals',
+    folders: ['earnrateDeals', 'DealsShared', 'Shared'],
     reasons: [],
   },
   { name: 'Watch', folders: ['Watch', 'WatchShared'], reasons: [] },
@@ -94,8 +100,11 @@ describe.each(TARGETS)(
         path.join(APP, 'earnrate.xcodeproj', 'project.xcproj'),
         'utf8',
       )
-      expect(project).toContain(
-        `{ "kind": "folder", "path": "${name}", "target-membership": [ "${name}" ] }`,
+      const { files } = JSON.parse(
+        project.replaceAll(/,(\s*[\]}])/g, '$1'),
+      ) as { files: { path?: string; 'target-membership'?: string[] }[] }
+      expect(files.find((f) => f.path === name)?.['target-membership']).toEqual(
+        [name],
       )
     })
   },
