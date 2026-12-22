@@ -239,7 +239,7 @@ private struct TopOffers: View {
             Button {
                 model.nextPath.append(.card(row.card.id))
             } label: {
-                OfferLine(row: row, name: row.card.narrowName)
+                OfferLine(row: row, name: row.card.shortName)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -310,7 +310,7 @@ private struct BestOffer: View {
                 layout {
                     CardArtView(art: row.card.art, width: size.isAccessibilitySize ? 200 : 124, shine: true, scales: false)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(row.card.narrowName)
+                        Text(row.card.shortName)
                             .font(.body.weight(.semibold))
                             .fixedSize(horizontal: false, vertical: true)
                         amount
