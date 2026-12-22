@@ -2293,7 +2293,7 @@ struct BillRequest: Equatable {
         guard at == deals.revision, banks == DealsBank.allOn else { return }
         if let screen {
             let cards = screen.banks.flatMap { bank in
-                bank.cards.map { DealsCards.Card(id: $0.card.id, bank: bank.bank, name: $0.card.name, colors: $0.card.art, read: $0.read?.day) }
+                bank.cards.map { DealsCards.Card(id: $0.card.id, bank: bank.bank, name: $0.card.name, colors: $0.card.art, read: $0.count > 0 ? $0.read?.day : nil) }
             }
             let listed = DealsCards(banks: [DealsBank.chase, .usbank].filter(banks.contains), cards: cards)
             if (try? deals.inbox.cards()) != listed { try? deals.inbox.writeCards(listed) }
