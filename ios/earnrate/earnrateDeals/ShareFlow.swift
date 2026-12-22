@@ -54,10 +54,8 @@ nonisolated struct ShareFlow {
             return .notSaved
         }
         let count = page.deals.count
-        return switch page.status {
-        case .full: .saved(count: count, card: card.name, next: next)
-        case .partial: .partlySaved(count: count, card: card.name, pageSays: page.pageSays.flatMap { $0 > count ? $0 : nil }, next: next)
-        }
+        if page.status == .full || page.reachedEnd { return .saved(count: count, card: card.name, next: next) }
+        return .partlySaved(count: count, card: card.name, pageSays: page.pageSays.flatMap { $0 > count ? $0 : nil }, next: next)
     }
 
     // Another bank with a card last read no later than this one was: still to

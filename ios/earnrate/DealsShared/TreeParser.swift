@@ -175,10 +175,13 @@ nonisolated final class TreeParser {
         }
         if shares.contains(where: { $0.0 * 2 < $0.1 }) { return refusal(.tooLittle) }
 
-        let isFull = view.isOfAll && !view.isNarrowed && !cutShort && !isCapped && unreadable == 0 && isAllUnderstood && isDistinct
+        let isAllHere = view.isOfAll && !view.isNarrowed && !cutShort && !isCapped && unreadable == 0 && isDistinct
             && !outside.contains { Words.more.hits(leaves[$0].text) } && counts.agree(deals: deals.count, boxes: boxes.count, rules)
+        let isFull = isAllHere && isAllUnderstood
+        let isProved = isAllHere && counts.groupsAgree(deals: deals.count, boxes: boxes.count, rules)
+            && leaves.indices.allSatisfy { inBox[$0] || isOther[$0] || saysNothingOfList($0, boxes) }
         return .page(DealsPage(
-            bank: bank, page: .offers, status: isFull ? .full : .partial, pageSays: pageSays, deals: deals))
+            bank: bank, page: .offers, status: isFull ? .full : .partial, pageSays: pageSays, deals: deals, reachedEnd: isFull || isProved))
     }
 
     // MARK: Text in page order
@@ -628,11 +631,15 @@ nonisolated final class TreeParser {
         // Every deal is under a group whose own count is what was read there.
         var isEveryGroupWhole = false
 
+        func groupsAgree(deals: Int, boxes: Int, _ rules: BankRules) -> Bool {
+            rules.groupsProve && isWholeTab && isEveryGroupWhole && boxes == deals && elsewhere.allSatisfy { $0 == deals }
+        }
+
         func agree(deals: Int, boxes: Int, _ rules: BankRules) -> Bool {
             // A number of offers with no "all" can be a section's, or a filter's.
             // Every place from 1 to the last taken is a count of them all.
             let hasProof = !all.isEmpty || isWholeTab && placed.1 > 0 && placed.0 == placed.1
-                || rules.groupsProve && isWholeTab && isEveryGroupWhole && boxes == deals && elsewhere.allSatisfy { $0 == deals }
+                || groupsAgree(deals: deals, boxes: boxes, rules)
             if rules.needsCount, !hasProof { return false }
             return sectioned.0 == sectioned.1 && placed.0 == placed.1 && all.allSatisfy { $0 == deals }
                 && (numbered + ofTotals).allSatisfy { $0 == deals || rules.countsRepeats && $0 == boxes }
@@ -768,6 +775,16 @@ nonisolated final class TreeParser {
         return [
             Words.title, rules.everything, Words.allNumbered, Words.numbered, Words.numberedOf, Words.count, Words.section, Words.endSoon, Words.control, Words.signOut, Words.ad,
         ].contains { $0.hits(l.text) }
+    }
+
+    // Understood, or part of the site around the deals with no word of a list.
+    // A frame that wouldn't open can hold deals wherever it is.
+    private func saysNothingOfList(_ i: Int, _ boxes: [Box]) -> Bool {
+        let l = leaves[i]
+        if l.kind != .dropped, !l.isText || isUnderstood(i) { return true }
+        guard let first = boxes.first, let last = boxes.last, i < first.node.first || i >= last.node.end else { return false }
+        if l.kind == .dropped { return ["header", "nav", "footer"].contains(l.node.tag) }
+        return Scrub.isWhole(l.text) && !Words.ofList.hits(l.text)
     }
 
     // The deals under a heading that may be a limit on them, as in "Online only".

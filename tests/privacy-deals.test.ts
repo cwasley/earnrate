@@ -71,7 +71,7 @@ describe('reading a page', () => {
       'When you tap earnrate in the Share menu, it reads the page once, on your iPhone',
     )
     expect(says).toContain(
-      'It never reads what you type there, such as a password',
+      'It never reads what you type there, such as a password, only whether a search box is empty',
     )
     const { json, calls, forbidden } = readPage(html, CHASE_PAGE)
     expect(calls).toBe(1)

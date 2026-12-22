@@ -125,6 +125,7 @@ nonisolated enum Words {
     // The page holds more than it shows, or shows only part of it.
     static let more = re(#"^(?:loading\b.*|(?:see|show|load|view)\s+(?:\d+ )?(?:more|all|additional)\b(?!.*\b(?:terms|details)\b).*|more (?:offers|deals)|page \d.*|next(?: page)?|pagination\b.*|go to page\b.*|.*\(\d[\d,]*\)\s+view all)$"#)
     static let narrowed = re(#"^(?:(?:\d[\d,]* )?(?:search )?(?:results?|matches)\b.*|showing (?:results|matches)\b.*|filter(?:ed|ing) by\b.*|(?:clear|reset|remove)\b.*\b(?:filters?|search|all)\b.*|clear|[1-9]\d* filters?(?: (?:applied|on|selected))?|filters? \([1-9]\d*\))$"#)
+    static let ofList = re(#"\b(?:filter|sort|result|match|search|page|show|load|offer|deal|pick|recommend|suggest|select|add|activat|enroll)|\b(?:more|next|previous|only|for you|\d+ of \d+)\b|^\W*\d{1,3}\W*$"#)
     static let region = re(#"^(?:main )?(?:content|region|section|list|carousel)$"#)
     // The person's own rewards or card, which can look like a deal at a store.
     static let ownRewards = re(#"\byou(?:['’]ve| have)? (?:earned|saved|redeemed)\b|\b(?:cash ?back|rewards?|savings?|total) (?:earned|saved|redeemed)\b|\b(?:earned|saved) (?:so far|to date|this (?:month|quarter|year)|last (?:month|quarter|year))\b|\b(?:lifetime|total) (?:cash ?back|earnings|rewards|savings)\b|^(?:my|your|.*['’]s) (?:\S+ ){0,4}card$"#)

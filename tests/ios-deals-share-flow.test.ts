@@ -24,7 +24,7 @@ import SwiftUI
 extension Color { static let inkSecondary = Color.gray }
 
 struct Asked: Decodable {
-    struct Page: Decodable { let bank: DealsBank; let count: Int; let full: Bool; let pageSays: Int? }
+    struct Page: Decodable { let bank: DealsBank; let count: Int; let full: Bool; let pageSays: Int?; let end: Bool? }
     struct Refusal: Decodable { let reason: String; let bank: DealsBank? }
     let page: Page?
     let refusal: Refusal?
@@ -42,7 +42,8 @@ case "share":
     let read: DealsRead
     if let page = asked.page {
         read = .page(DealsPage(bank: page.bank, page: .offers, status: page.full ? .full : .partial, pageSays: page.pageSays,
-                               deals: (0..<page.count).map { PageDeal(store: "Fern Bakery \\($0)", amount: "5% cash back", added: false) }))
+                               deals: (0..<page.count).map { PageDeal(store: "Fern Bakery \\($0)", amount: "5% cash back", added: false) },
+                               reachedEnd: page.end ?? false))
     } else {
         read = .refused(DealsRefusal(reason: .init(rawValue: asked.refusal!.reason)!, bank: asked.refusal!.bank))
     }
@@ -292,6 +293,24 @@ describe.skipIf(process.platform !== 'darwin')(
         `40 deals saved / ${words}`,
       )
       expect(only(dir).share).toMatchObject({ status: 'partial' })
+    })
+
+    test('partly read but all there: saved as any other, and partial to the app', () => {
+      const dir = inbox([CASH])
+      const asked = { full: false, pageSays: null, end: true }
+      expect(share(dir, page('usbank', 90, asked))).toBe(
+        '90 deals saved / usbank-cash-plus',
+      )
+      const left = only(dir).share
+      expect(left).toMatchObject({ status: 'partial', pageSays: null })
+      expect(Object.keys(left).sort()).toEqual([
+        'bank',
+        'deals',
+        'format',
+        'page',
+        'pageSays',
+        'status',
+      ])
     })
 
     test('one deal and thousands read right', () => {

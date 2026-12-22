@@ -50,7 +50,13 @@ describe('the page script', () => {
   })
 
   test('has no step that changes, moves, stores or sends anything', () => {
-    expect(readerSource.replaceAll(/^\s*\/\/.*$/gm, '')).not.toMatch(
+    // Its one look at a search box: whether it's empty.
+    const [before = '', after = '', ...more] = readerSource
+      .replaceAll(/^\s*\/\/.*$/gm, '')
+      .split('if (visible && el.value) out.push(')
+    expect(after).not.toBe('')
+    expect(more).toEqual([])
+    expect(before + after).not.toMatch(
       /finalize|\.click|scroll|dispatchEvent|\.focus|\.submit|fetch|XMLHttp|sendBeacon|WebSocket|localStorage|sessionStorage|indexedDB|cookie|innerHTML|setAttribute|appendChild|insert|\.remove|\.style|location\s*=|\.href|\.search\b|\.value\b|setTimeout|MutationObserver|eval|import|new Image|navigator|history/,
     )
   })
@@ -70,6 +76,19 @@ describe('the page script', () => {
     expect(readPage(fixture('chase.html'), CHASE, source).forbidden).toEqual([
       name,
     ])
+  })
+
+  test.each([
+    ['<input type="search" />', false],
+    ['<input type="search" placeholder="Search deals" />', false],
+    ['<input value="Harbor Drug" />', true],
+    ['<input placeholder="Search deals" value="Harbor Drug" />', true],
+    ['<input style="display: none" value="Harbor Drug" />', false],
+  ])('%s is a typed search: %s, and never what', (box, typed) => {
+    const { json, forbidden } = readPage(page(`<main>${box}</main>`), USBANK)
+    expect(forbidden).toEqual([])
+    expect(json.includes('["search",{"aria-checked":"true"},[]]')).toBe(typed)
+    expect(json).not.toContain('Harbor Drug')
   })
 
   test('names, balances and card digits in the page frame are not taken', () => {
@@ -155,7 +174,12 @@ const MAIN = `import Foundation
 let input = String(data: FileHandle.standardInput.readDataToEndOfFile(), encoding: .utf8)!
 let loose = CommandLine.arguments.contains("loose")
   ? BankRules(countsRepeats: false, needsTileMark: false, needsCount: false, everything: ChaseReader.rules.everything) : nil
-let output = try JSONEncoder().encode(DealsReader.read(input, rules: loose))
+let read = DealsReader.read(input, rules: loose)
+if CommandLine.arguments.contains("end") {
+  if case .page(let page) = read { print(page.status, page.deals.count, page.reachedEnd ? "all here" : "maybe more") }
+  exit(0)
+}
+let output = try JSONEncoder().encode(read)
 FileHandle.standardOutput.write(output)
 `
 
@@ -1933,6 +1957,19 @@ describe.skipIf(process.platform !== 'darwin')(
       })
 
       const status = (body: string) => deals(body, USBANK).status
+      const end = (body: string, address = USBANK) =>
+        parse(readPage(body, address).json, 'end').trim()
+      // The site's own parts around the list, as its real page has them.
+      const framed = (body: string) =>
+        body
+          .replace(
+            '<header>',
+            '<button aria-label="Hamburger Menu"></button><button>Rewards &amp; benefits</button><header>',
+          )
+          .replace(
+            '</footer>',
+            '<p>Find more cards that fit you</p></footer><div><p>Notifications</p><a aria-label="settings">Settings</a></div>',
+          )
 
       test('is full when every group holds what it counts', () => {
         expect(deals(html, USBANK)).toMatchObject({
@@ -2011,6 +2048,44 @@ describe.skipIf(process.platform !== 'darwin')(
         )
         expect(changed).not.toBe(html)
         expect(status(changed)).toBe('partial')
+        expect(end(framed(changed))).toMatch(/^partial \d+ maybe more$/)
+      })
+
+      test('is all here with every group whole, whatever else its site says', () => {
+        expect(end(html)).toBe('full 15 all here')
+        expect(end(framed(html))).toBe('partial 15 all here')
+        expect(framed(html)).toContain('Hamburger Menu')
+        expect(end(fixture('usbank.html'))).toMatch(/maybe more$/)
+      })
+
+      test.each<[string, string, string]>([
+        ['text between groups', '<h2>Other', '<p>Rewards</p><h2>Other'],
+        [
+          'a frame that will not open',
+          '</body>',
+          '<iframe src="https://example.com/"></iframe></body>',
+        ],
+        [
+          'a frame in the footer',
+          '</footer>',
+          '<iframe src="https://example.com/"></iframe></footer>',
+        ],
+        [
+          'a side list left out',
+          '</body>',
+          '<aside>9 more deals</aside></body>',
+        ],
+        [
+          'text about the list',
+          '</body>',
+          '<p>12 deals were left out</p></body>',
+        ],
+        ['a line cut out', '</body>', '<p>See www.example.com</p></body>'],
+      ])('may have more with %s', (_name, from, to) => {
+        expect(framed(html)).toContain(from)
+        expect(end(framed(html).replace(from, to))).toMatch(
+          /^partial 1[45] maybe more$/,
+        )
       })
 
       test('is partial when a repeat fills a group', () => {
@@ -2024,6 +2099,13 @@ describe.skipIf(process.platform !== 'darwin')(
           )
         expect(load('Shop C', 'Shop D')).toBe('full')
         expect(load('Shop C', 'Shop A')).toBe('partial')
+        expect(
+          end(
+            framed(html)
+              .replaceAll('Northside Pets', 'Harbor Drug')
+              .replaceAll('$12.50', '10%'),
+          ),
+        ).toMatch(/^partial \d+ maybe more$/)
       })
 
       test('is no proof on Chase', () => {
@@ -2035,8 +2117,10 @@ describe.skipIf(process.platform !== 'darwin')(
         for (const tag of [
           'aria-label="All offers is selected"',
           'aria-selected="true"',
-        ])
+        ]) {
           expect(deals(body(tag)).status).toBe('partial')
+          expect(end(body(tag), CHASE)).toBe('partial 2 maybe more')
+        }
       })
     })
 

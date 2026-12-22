@@ -205,7 +205,7 @@ function readPage() {
     }
     if (isTyped) {
       // Whether a search is typed in, never what.
-      if (visible && !el.matches(':placeholder-shown')) out.push(['search', { 'aria-checked': 'true' }, []])
+      if (visible && el.value) out.push(['search', { 'aria-checked': 'true' }, []])
       return
     }
     var isAside = !quiet && (ASIDE.test(tag) || ASIDE.test(el.getAttribute('role') || ''))

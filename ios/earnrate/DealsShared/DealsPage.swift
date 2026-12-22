@@ -11,6 +11,10 @@ nonisolated struct DealsPage: Encodable, Equatable, Sendable {
     let status: Status
     let pageSays: Int?
     let deals: [PageDeal]
+    // Every deal was on the page, also where `status` is partial because of
+    // other text on it. Only for the sheet's words: the engine refuses a share
+    // with a key it doesn't know.
+    var reachedEnd = false
 
     private enum Key: CodingKey { case format, bank, page, status, pageSays, deals }
 
