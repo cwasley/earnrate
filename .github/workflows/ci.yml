@@ -164,4 +164,4 @@ jobs:
       # The deals readers and the share extension are Swift, so the Linux test
       # shards skip them. One file at a time: the reader has a time limit.
       - if: runner.os == 'macOS'
-        run: yarn test --no-file-parallelism tests/ios-deals-reader.test.ts tests/ios-deals-share-flow.test.ts
+        run: yarn test --no-file-parallelism tests/ios-deals-reader.test.ts tests/ios-deals-share-flow.test.ts tests/ios-deals-store.test.ts

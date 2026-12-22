@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "usbank-cash-plus",
+      "chosen": {
+        "period": "2026-Q4",
+        "picks": {
+          "five-percent": ["tv-internet-streaming", "movie-theaters"],
+          "two-percent": ["gas-ev-charging"]
+        }
+      }
+    },
+    { "id": "amex-gold" },
+    { "id": "chase-freedom-unlimited" },
+    { "id": "amex-blue-cash-everyday" },
+    { "id": "citi-double-cash" },
+    { "id": "capital-one-savor" }
+  ]
+}

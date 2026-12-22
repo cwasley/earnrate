@@ -107,6 +107,7 @@ struct AnswerScreen: View {
         let abroad: Bool
         let amount: Double?
         let revision: Int
+        let deals: Int
         let attempt: Int
     }
 
@@ -116,7 +117,7 @@ struct AnswerScreen: View {
     }
 
     var body: some View {
-        let key = Key(scope: scope, kind: kind, kindFrom: kindFrom, all: all, payment: payment, abroad: abroad, amount: amount, revision: model.revision, attempt: attempt)
+        let key = Key(scope: scope, kind: kind, kindFrom: kindFrom, all: all, payment: payment, abroad: abroad, amount: amount, revision: model.revision, deals: model.dealsRevision, attempt: attempt)
         Group {
             if let displayed {
                 let answer = displayed.answer

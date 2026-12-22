@@ -230,7 +230,7 @@ test('the reveal waits until no sheet covers the score screen, Add cards until i
     'private var covered: Bool { sheetOver || model.addCardsOnScreen }',
   )
   expect(block(view, 'private var sheetOver: Bool')).toMatch(
-    /model\.addingCards \|\| model\.showingSettings\s*\|\| model\.showingWelcome \|\| model\.incoming != nil \|\| model\.webPage != nil/,
+    /model\.addingCards \|\| model\.showingSettings\s*\|\| model\.showingWelcome \|\| model\.showingDealsUpdate \|\| model\.incoming != nil \|\| model\.webPage != nil/,
   )
   const flow = await swift('AddCardsFlow.swift')
   expect(flow).toMatch(/\.onAppear \{[^}]*model\.addCardsOnScreen = true\s*\}/)

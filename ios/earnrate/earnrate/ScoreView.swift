@@ -115,7 +115,7 @@ struct ScoreView: View {
     // A sheet over the screen, Add cards only until it starts to close.
     private var sheetOver: Bool {
         model.addingCards || model.showingSettings
-            || model.showingWelcome || model.incoming != nil || model.webPage != nil
+            || model.showingWelcome || model.showingDealsUpdate || model.incoming != nil || model.webPage != nil
     }
 
     // On top of My wallet, in the tab shown, with no sheet over it: only

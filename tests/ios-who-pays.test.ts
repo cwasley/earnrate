@@ -1,5 +1,5 @@
 import { execFileSync, spawnSync } from 'node:child_process'
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
@@ -319,6 +319,9 @@ test.skipIf(!swiftAvailable)(
 import Foundation
 import JavaScriptCore
 
+// What the deals inbox takes from the app.
+enum Day { static func date(_ text: String?) -> Date? { nil } }
+
 var guest = WhoPaysGuest(cards: ["friend"])
 precondition(guest.resolved(partner: ["other"]) == guest)
 guest.role = .saved
@@ -378,6 +381,9 @@ for fixture in fixtures {
         path.join(native, 'WhoPaysModels.swift'),
         path.join(native, 'Models.swift'),
         path.join(shared, 'CardDrawing.swift'),
+        ...readdirSync(path.join(native, '../DealsShared'))
+          .filter((f) => f.endsWith('.swift'))
+          .map((f) => path.join(native, '../DealsShared', f)),
         main,
       ])
       expect(

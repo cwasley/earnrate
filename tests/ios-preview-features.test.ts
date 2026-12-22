@@ -15,6 +15,11 @@ const source = (file: string) => readFileSync(path.join(SWIFT, file), 'utf8')
 const GATE = `import Foundation
 
 MainActor.assumeIsolated {
+    // Amex's part of Deals is off in the app itself.
+    @MainActor func off() -> [PreviewFeatures.Feature] {
+        PreviewFeatures.Feature.allCases.filter { $0 != .dealsAmex && !PreviewFeatures.on($0) }
+    }
+    print(PreviewFeatures.on(.dealsAmex))
     let name = "earnrate-preview-\\(ProcessInfo.processInfo.processIdentifier)"
     let defaults = UserDefaults(suiteName: name)!
     defaults.set("80 sandbox", forKey: PreviewFeatures.retiredKey)
@@ -23,13 +28,13 @@ MainActor.assumeIsolated {
     defaults.removePersistentDomain(forName: name)
     for feature in PreviewFeatures.Feature.allCases {
         PreviewFeatures.use([feature.rawValue, "future"])
-        print(PreviewFeatures.Feature.allCases.filter { !PreviewFeatures.on($0) }.map(\\.rawValue).joined(separator: ","))
+        print(off().map(\\.rawValue).joined(separator: ","))
     }
     PreviewFeatures.use(["future"])
-    print(PreviewFeatures.Feature.allCases.allSatisfy { PreviewFeatures.on($0) })
+    print(off().isEmpty)
     PreviewFeatures.use(["nudgeUsed"])
     PreviewFeatures.use([])
-    print(PreviewFeatures.Feature.allCases.allSatisfy { PreviewFeatures.on($0) })
+    print(off().isEmpty)
 }
 `
 
@@ -101,11 +106,16 @@ describe.skipIf(!swiftc)('the preview gate', () => {
       ).toEqual(
         Array<string>(3).fill(
           [
+            'false',
             'true|true',
             'lockScreen',
             'watchHere',
             'watchPurchases',
             'nudgeUsed',
+            'deals',
+            'dealsChase',
+            'dealsUSBank',
+            '',
             'true',
             'true',
           ].join('\n'),

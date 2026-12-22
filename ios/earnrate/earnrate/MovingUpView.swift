@@ -30,7 +30,7 @@ struct MovingUpModifier: ViewModifier {
             fresh: !model.scoreStale,
             inSight: model.tab == .wallet && Self.showsScore(model.walletPath)
                 && !model.addingCards && !model.addCardsOnScreen && !model.showingSettings
-                && !model.showingWelcome && model.incoming == nil && model.webPage == nil
+                && !model.showingWelcome && !model.showingDealsUpdate && model.incoming == nil && model.webPage == nil
         )
     }
 

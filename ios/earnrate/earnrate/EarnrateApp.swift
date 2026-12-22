@@ -71,6 +71,7 @@ enum Route: Hashable {
     case mySpending
     case dayOne(String, preview: Bool) // a card's credits to set up, or a preview that saves nothing
     case dayOneOffer(String, preview: Bool) // Day one's welcome bonus
+    case deals(DealsFilter = .all, query: String = "") // every saved deal
 }
 
 struct RootView: View {
@@ -158,6 +159,10 @@ struct RootView: View {
             DayOneInvitationSheet(invitation: invitation)
                 .tint(Color("AccentColor"))
         }
+        .sheet(isPresented: $model.showingDealsUpdate) {
+            DealsUpdateSheet()
+                .tint(Color("AccentColor"))
+        }
         .sheet(item: $model.incoming) { link in
             IncomingLinkView(link: link)
                 .tint(Color("AccentColor"))
@@ -242,6 +247,7 @@ extension View {
             case .fullSheet: FullSheetView()
             case .mySpending: MySpendingView()
             case .dayOne(let id, let preview): DayOneView(id: id, preview: preview).id("dayone|\(id)|\(preview)")
+            case .deals(let filter, let query): DealsView(filter: filter, query: query)
             case .dayOneOffer(let id, let preview): DayOneBonusView(id: id, preview: preview).id("dayoneoffer|\(id)|\(preview)")
             }
         }

@@ -54,7 +54,7 @@ test('a score is recorded, and can bring up Moving up, only once it is seen on t
     /static func showsScore\(_ path: \[Route\]\) -> Bool \{\s*path\.isEmpty \|\| path\.last == \.score\s*\}/,
   )
   expect(moving).toMatch(
-    /inSight: model\.tab == \.wallet && Self\.showsScore\(model\.walletPath\)\s*&& !model\.addingCards && !model\.addCardsOnScreen && !model\.showingSettings\s*&& !model\.showingWelcome && model\.incoming == nil && model\.webPage == nil/,
+    /inSight: model\.tab == \.wallet && Self\.showsScore\(model\.walletPath\)\s*&& !model\.addingCards && !model\.addCardsOnScreen && !model\.showingSettings\s*&& !model\.showingWelcome && !model\.showingDealsUpdate && model\.incoming == nil && model\.webPage == nil/,
   )
   const check = moving.slice(moving.indexOf('private func check('))
   expect(check).toMatch(

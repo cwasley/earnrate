@@ -29,7 +29,7 @@ private struct StoreSearch: View {
     var body: some View {
         // The matches are the list's own rows, not searchSuggestions, whose
         // list iOS draws on its plain white background.
-        StartList(suggestions: query.isEmpty ? nil : suggestions, current: suggestedFor == query, open: open)
+        StartList(suggestions: query.isEmpty ? nil : suggestions, current: suggestedFor == query) { open($0) }
             .searchHintColor(model.home?.searchPrompt ?? "")
             .searchable(text: $query, isPresented: $searching, placement: .navigationBarDrawer(displayMode: .always), prompt: model.home?.searchPrompt ?? "")
             .autocorrectionDisabled()
@@ -44,7 +44,7 @@ private struct StoreSearch: View {
             #endif
             .onSubmit(of: .search) { submit() }
             .task(id: query) {
-                let found = await model.suggest(query)
+                let found = await model.suggest(query, deals: true)
                 guard !Task.isCancelled else { return }
                 suggestions = found
                 suggestedFor = query
@@ -69,15 +69,16 @@ private struct StoreSearch: View {
     // text, so a submit counts only while the search is still open.
     private func submit() {
         guard searching, pending == nil else { return }
-        open(query)
+        open(query, typed: true)
     }
 
     // The search closes before the answer is pushed: pushed from an open
     // search, the answer's title stayed blank.
-    private func open(_ asked: String) {
+    private func open(_ asked: String, typed: Bool = false) {
         let trimmed = asked.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
-        model.remember(trimmed)
+        // Recent searches are backed up, and deals never are.
+        if typed || !suggestions.contains(where: { $0.deal == true && $0.query == trimmed }) { model.remember(trimmed) }
         if searching {
             pending = trimmed
             searching = false

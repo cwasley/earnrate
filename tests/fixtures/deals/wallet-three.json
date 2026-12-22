@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "cards": [
+    { "id": "chase-freedom-unlimited" },
+    {
+      "id": "usbank-cash-plus",
+      "chosen": {
+        "period": "2026-Q4",
+        "picks": {
+          "five-percent": ["tv-internet-streaming", "movie-theaters"],
+          "two-percent": ["gas-ev-charging"]
+        }
+      }
+    },
+    { "id": "amex-blue-cash-everyday" }
+  ]
+}

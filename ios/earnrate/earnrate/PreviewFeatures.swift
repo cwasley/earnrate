@@ -4,14 +4,18 @@ import Observation
 @MainActor @Observable final class PreviewFeatures {
     enum Feature: String, CaseIterable {
         case lockScreen, watchHere, watchPurchases, nudgeUsed
+        // `deals` off hides all of it and saves nothing, but deletes nothing.
+        case deals, dealsChase, dealsUSBank, dealsAmex
     }
 
     static let on = true
+    // Off in the app itself, whatever earnrate.dev's list says.
+    private static let unbuilt: Set<Feature> = [.dealsAmex]
     private static let shared = PreviewFeatures()
     private var off: Set<Feature> = []
 
     static func on(_ feature: Feature) -> Bool {
-        on && !shared.off.contains(feature)
+        on && !unbuilt.contains(feature) && !shared.off.contains(feature)
     }
 
     @discardableResult
