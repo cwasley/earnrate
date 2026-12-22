@@ -37,12 +37,10 @@ struct WhoPaysScreenText: Decodable {
     struct Picker: Decodable {
         let search: String
         let done: String
-        let cancel: String
         let clear: String
     }
 
     let title: String
-    let done: String
     let back: String
     let search: String
     let quick: [String]
@@ -90,7 +88,7 @@ struct WhoPaysPartnerText: Decodable {
 // like; the result follows what's shown now and an older answer is never
 // put over a newer ask. Nothing is recorded. A link's cards are shown first
 // and used only after Compare; a friend's cards are kept only with Keep,
-// and Done forgets the rest.
+// and closing forgets the rest.
 struct WhoPaysView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
@@ -193,14 +191,11 @@ struct WhoPaysView: View {
             .featureTitle(text?.title ?? model.home?.titles.whoPays ?? "", reservedWidth: size >= .xxxLarge ? .infinity : 208)
             .toolbar {
                 if let text, !sharing, !previewing, model.hasCards {
-                    ToolbarItem(placement: .topBarLeading) {
+                    ToolbarItem(placement: .topBarTrailing) {
                         Button {
                             sharing = true
                         } label: {
-                            HStack(spacing: 6) {
-                                Image(systemName: "square.and.arrow.up")
-                                Text(text.share.button)
-                            }
+                            Image(systemName: "square.and.arrow.up")
                         }
                         .accessibilityLabel(text.share.title)
                     }
@@ -215,9 +210,8 @@ struct WhoPaysView: View {
                         }
                         .accessibilityLabel(text.back)
                     }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(text?.done ?? "") { dismiss() }
+                } else {
+                    SheetClose { dismiss() }
                 }
             }
             .navigationDestination(isPresented: $showingPartner) {

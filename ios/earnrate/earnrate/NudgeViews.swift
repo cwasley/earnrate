@@ -70,11 +70,7 @@ struct NudgeExplainer: View {
             }
             .background { CardBackdrop(arts: []) }
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(ShoppingCopy.close, systemImage: "xmark") { dismiss() }
-                        .labelStyle(.iconOnly)
-                        .disabled(nudges.setupPending)
-                }
+                SheetClose(disabled: nudges.setupPending) { dismiss() }
             }
         }
         .interactiveDismissDisabled(nudges.setupPending)

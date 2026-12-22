@@ -1,7 +1,7 @@
 import SwiftUI
 
 // Offered once, after an Add cards batch closes with Done: each card just
-// added with something to set up, and Set it up beside each. Later, a swipe
+// added with something to set up, and Set it up beside each. The ✕, a swipe
 // or a tap elsewhere closes it and marks nothing; Day one stays a tap away
 // on each card's page.
 struct DayOneInvitationSheet: View {
@@ -50,9 +50,7 @@ struct DayOneInvitationSheet: View {
             .navigationTitle(invitation.title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(invitation.later) { dismiss() }
-                }
+                SheetClose { dismiss() }
             }
         }
         .presentationDetents(invitation.cards.count == 1 && !size.isAccessibilitySize ? [.medium, .large] : [.large])

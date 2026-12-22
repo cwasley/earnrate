@@ -3,8 +3,6 @@ import SwiftUI
 
 struct WhoPaysShareText: Decodable {
     let title: String
-    // The top bar's Share.
-    let button: String
     let note: String
     let cards: String
     let warning: String

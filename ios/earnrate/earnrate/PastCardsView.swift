@@ -176,9 +176,7 @@ private struct AddPastCard: View {
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Close", systemImage: "xmark") { dismiss() }
-                }
+                SheetClose { dismiss() }
             }
         }
     }

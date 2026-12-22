@@ -153,7 +153,6 @@ describe('the invitation after adding cards', () => {
     ).toMatchObject({
       title: 'Amex Gold added',
       setUp: 'Set it up',
-      later: 'Later',
       cards: [
         {
           card: { id: 'amex-gold' },

@@ -60,7 +60,6 @@ export type DayOneCredit = {
   lines: string[]
   yes: string
   no: string
-  later: string
   undo: string | null
   spoken: string
 }
@@ -111,7 +110,6 @@ export const DAY_ONE = {
   add: 'Add to My wallet',
   done: 'Done',
   no: 'Skip this credit',
-  later: 'Decide later',
   undo: 'Undo',
   previewEdit: 'Nothing is saved in a preview.',
   staleCredit: 'That credit changed. Check it again.',
@@ -209,7 +207,6 @@ function creditOf(
     lines,
     yes,
     no: DAY_ONE.no,
-    later: DAY_ONE.later,
     undo: !preview && tile.answer !== null ? DAY_ONE.undo : null,
     spoken: [
       capitalize(tile.name),
@@ -499,7 +496,6 @@ export type DayOneOffer<L> = {
     rewardNeeded: string | null
     privacy: string
     save: string
-    cancel: string
   } | null
 }
 
@@ -513,7 +509,6 @@ export const DAY_ONE_OFFER = {
   confirm: 'Confirm my offer',
   enter: 'Enter my own offer',
   save: 'Save and track',
-  cancel: 'Cancel',
   opened: 'Opened',
   ifOpened: 'If opened',
   spend: 'Spend goal',
@@ -1037,7 +1032,6 @@ export function dayOneOffer<L>(
           privacy:
             request.icloud === false ? DAY_ONE.icloudOff : DAY_ONE.icloudOn,
           save: DAY_ONE_OFFER.save,
-          cancel: DAY_ONE_OFFER.cancel,
         },
   }
 }

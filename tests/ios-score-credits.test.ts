@@ -179,9 +179,8 @@ test("the first cards' last button names the score, since Day one takes the cred
   expect(flow).toContain(
     'private var leadsOn: Bool { setup?.asksAnything == true }',
   )
-  expect(flow).toContain('Button(leadsOn ? "Next" : "Done") { next() }')
   expect(flow).toContain(
-    '.finishBar(added.isEmpty || leadsOn ? nil : finishLabel, working: closing) { next() }',
+    '.finishBar(added.isEmpty ? nil : leadsOn ? "Next" : finishLabel ?? "Done", working: closing) { next() }',
   )
   expect(flow).not.toContain('creditsChecking')
 })
@@ -202,11 +201,13 @@ test("the first cards' credits step opens with its words: the first score is wor
   )
   const bar = block(flow, 'private struct FinishBar')
   expect(bar).toContain('.opacity(working ? 0 : 1)')
-  expect(bar).toContain('if working { ProgressView().tint(.white) }')
+  expect(bar).toContain('if working { ProgressView().tint(Color.onAccent) }')
   expect(bar).toContain('.allowsHitTesting(!working)')
   const setup = block(flow, 'struct SetupView')
   expect(setup).toContain('.disabled(working)')
-  expect(setup).toContain('.finishBar(finish, working: working) { done() }')
+  expect(setup).toContain(
+    '.finishBar(finish ?? (answered ? setup?.done : setup?.skip), working: working) { done() }',
+  )
   expect(flow).toMatch(
     /CardPicker\(added: \$added, before: before\)\s*\.disabled\(closing\)/,
   )
@@ -221,7 +222,7 @@ test('a swipe down with cards added ends where Close does, unless a tap from out
     /\.onAppear \{[^}]*closesAtOpen = model\.sheetCloses[^}]*\}/,
   )
   expect(flow).toContain(
-    'Button("Close", systemImage: "xmark") {\n                            if added.isEmpty { dismiss() } else { done(invite: false) }',
+    'SheetClose {\n                        if added.isEmpty { dismiss() } else { done(invite: false) }',
   )
   expect(block(flow, 'private func done(')).toContain('closing = true')
   const swiped = block(flow, 'private func swipedDown()')

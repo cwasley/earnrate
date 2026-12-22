@@ -629,9 +629,7 @@ private struct ComparePickerList: View {
         .navigationTitle(picker?.title ?? "")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .cancellationAction) {
-                Button(role: .cancel) { dismiss() }
-            }
+            SheetClose { dismiss() }
             ToolbarItem(placement: .principal) {
                 BarTitle(titles: picker.map { [$0.title, $0.narrowTitle] } ?? [], barWidth: barWidth)
             }

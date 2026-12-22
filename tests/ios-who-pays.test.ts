@@ -580,7 +580,6 @@ test('the tiles’ words, Keep for next time and one privacy line', () => {
     privacy: 'Nothing is saved or sent.',
     privacyKept: 'Partner’s cards stay on this iPhone. Nothing is sent.',
     share: {
-      button: 'Share',
       note: 'Choose the cards your friend can compare.',
     },
   })

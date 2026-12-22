@@ -93,8 +93,6 @@ test('the approved destinations use a marked inline title', async () => {
   expect(compare).toContain(
     'BarTitle(titles: titles, barWidth: barWidth, marked: true)',
   )
-  const who = await swift('earnrate', 'WhoPaysView.swift')
-  expect(who).toContain('Button(text?.done ?? "") { dismiss() }')
 })
 
 test('six decorative dots sit above the title without taking toolbar space', async () => {

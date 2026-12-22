@@ -2,7 +2,7 @@ import SwiftUI
 
 // Picks cards for one side of a Who pays? sheet by hand: theirs when there's
 // no link, or yours for this purchase only. A tap marks a card; Done hands
-// the list back and Cancel leaves it as it was. Nothing is added to My
+// the list back and the ✕ leaves it as it was. Nothing is added to My
 // wallet or saved.
 struct WhoPaysPicker: View {
     @Environment(AppModel.self) private var model
@@ -54,19 +54,17 @@ struct WhoPaysPicker: View {
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(words.cancel) { dismiss() }
+                SheetClose { dismiss() }
+            }
+            .sheetBar {
+                Button(words.done) {
+                    done(picked)
+                    dismiss()
                 }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(words.done) {
-                        done(picked)
-                        dismiss()
-                    }
-                }
+                .buttonStyle(SheetButtonStyle())
                 if !picked.isEmpty {
-                    ToolbarItem(placement: .bottomBar) {
-                        Button(words.clear, role: .destructive) { picked = [] }
-                    }
+                    Button(words.clear, role: .destructive) { picked = [] }
+                        .buttonStyle(SheetChoiceStyle())
                 }
             }
         }

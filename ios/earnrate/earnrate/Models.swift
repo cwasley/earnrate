@@ -645,7 +645,6 @@ struct RecordAsk: Decodable {
     let button: String
     let undo: String
     let undone: String
-    let done: String
     let details: String
 }
 
@@ -1813,7 +1812,6 @@ struct Trip: Decodable {
     struct Sheet: Decodable {
         let title: String
         let done: String
-        let cancel: String
         let `where`: String
         let more: String
         let moreTitle: String

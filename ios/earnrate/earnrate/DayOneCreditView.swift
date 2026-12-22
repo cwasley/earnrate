@@ -1,8 +1,7 @@
 import SwiftUI
 
 // One credit's terms and setup, and its answer: what the person did, a
-// skip, or Decide later, which writes nothing. A preview shows the terms
-// only.
+// skip, or the ✕, which writes nothing. A preview shows the terms only.
 struct DayOneCreditSheet: View {
     @Environment(\.dismiss) private var dismiss
     let credit: DayOneCredit
@@ -35,6 +34,10 @@ struct DayOneCreditSheet: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.vertical, 4)
                     .accessibilityElement(children: .combine)
+                    if !preview, let undo = credit.undo {
+                        Button(undo) { Task { await save("clear") } }
+                            .disabled(saving)
+                    }
                 }
                 .surfaceRows()
 
@@ -45,68 +48,41 @@ struct DayOneCreditSheet: View {
                     .surfaceRows()
                 }
 
-                if !credit.lines.isEmpty {
+                if !credit.lines.isEmpty || !preview {
                     Section {
                         ForEach(credit.lines, id: \.self) { line in
                             Text(line)
                                 .font(.subheadline)
                                 .foregroundStyle(Color.inkSecondary)
                         }
+                    } footer: {
+                        if !preview { Text(credit.told).foregroundStyle(Color.inkSecondary) }
                     }
                     .surfaceRows()
-                }
-
-                if !preview {
-                    Section {
-                        VStack(spacing: 12) {
-                            Button {
-                                Task { await save("use") }
-                            } label: {
-                                Text(credit.yes).frame(maxWidth: .infinity)
-                            }
-                            .buttonStyle(AccentButtonStyle())
-                            if credit.answer != .skipped {
-                                Button {
-                                    Task { await save("skip") }
-                                } label: {
-                                    Text(credit.no).frame(maxWidth: .infinity)
-                                }
-                                .buttonStyle(PlateButtonStyle())
-                            }
-                            if let undo = credit.undo {
-                                Button(undo) { Task { await save("clear") } }
-                                    .font(.subheadline.weight(.semibold))
-                                    .frame(minHeight: 44)
-                            } else {
-                                Button(credit.later) { dismiss() }
-                                    .font(.subheadline.weight(.semibold))
-                                    .frame(minHeight: 44)
-                            }
-                            if let failure {
-                                Text(failure)
-                                    .font(.footnote)
-                                    .foregroundStyle(Color.destructive)
-                                    .accessibilityFocused($failureFocused)
-                            }
-                        }
-                        .disabled(saving)
-                        .frame(maxWidth: .infinity)
-                        .listRowBackground(Color.clear)
-                    } footer: {
-                        Text(credit.told)
-                            .foregroundStyle(Color.inkSecondary)
-                            .multilineTextAlignment(.center)
-                            .frame(maxWidth: .infinity)
-                    }
                 }
             }
             .canvasList()
             .navigationTitle(card)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Close", systemImage: "xmark") { dismiss() }
+                SheetClose { dismiss() }
+            }
+            .sheetBar(!preview) {
+                Group {
+                    if let failure {
+                        Text(failure)
+                            .font(.footnote)
+                            .foregroundStyle(Color.destructive)
+                            .accessibilityFocused($failureFocused)
+                    }
+                    Button(credit.yes) { Task { await save("use") } }
+                        .buttonStyle(SheetButtonStyle())
+                    if credit.answer != .skipped {
+                        Button(credit.no) { Task { await save("skip") } }
+                            .buttonStyle(SheetChoiceStyle())
+                    }
                 }
+                .disabled(saving)
             }
         }
         .presentationDetents([.large])

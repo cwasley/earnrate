@@ -237,9 +237,7 @@ struct WalletSettingsSheet: View {
             .navigationTitle(model.walletHome.settings)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { dismiss() }
-                }
+                SheetClose { dismiss() }
             }
             .task(id: "\(model.revision)|\(attempt)") {
                 await model.checkNotifications()

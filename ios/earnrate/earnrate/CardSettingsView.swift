@@ -738,7 +738,7 @@ private struct OpenedPicker: View {
                     asking = false
                     save(Day.text(date))
                 }
-                .presentationDetents([.medium, .large])
+                .presentationDetents([.large])
                 .presentationBackground(Color.canvas)
             }
         }
@@ -771,12 +771,11 @@ private struct DaySheet: View {
             .navigationTitle(label)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel", systemImage: "xmark") { dismiss() }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Save", systemImage: "checkmark") { save(date) }
-                }
+                SheetClose { dismiss() }
+            }
+            .sheetBar {
+                Button("Save") { save(date) }
+                    .buttonStyle(SheetButtonStyle())
             }
         }
     }
