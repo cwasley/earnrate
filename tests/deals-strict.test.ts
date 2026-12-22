@@ -244,31 +244,55 @@ describe('a share saved days after it was read', () => {
     expect(save(TODAY).ok).toBe(true)
   })
 
-  test("one read before the page's last read takes nothing back", () => {
-    const now = file([{ ...TWO_LEFT, ends: null }], {
-      readOn: '2026-12-22',
-      today: '2026-12-27',
+  describe("one read before the page's last read is refused", () => {
+    const save = (
+      deals: unknown,
+      listed: SharedDeal[],
+      readOn: string,
+      more: Parameters<typeof share>[2] = {},
+    ) =>
+      saveDeals({
+        deals,
+        share: share('amex', listed, more),
+        cardId: AMEX,
+        wallet: WALLET,
+        readOn,
+        today: TODAY,
+      })
+    const kept = (...args: Parameters<typeof save>) => {
+      const result = save(...args)
+      if (!result.ok) throw new Error(result.reason)
+      return result.deals
+    }
+    const DROPPED = { ...TWO_LEFT, ends: null }
+    const OTHER = deal('Harbor Drug', '5% back')
+    const refused = { ok: false, reason: 'older' }
+
+    test('so a deal the last read dropped stays gone', () => {
+      const before = kept(null, [DROPPED, OTHER], '2026-12-10')
+      expect(ask('Best Buy $60', before)?.lead?.figure).toBe('$10 back')
+      const now = kept(before, [OTHER], '2026-12-20')
+      expect(ask('Best Buy $60', now)).toBeNull()
+      for (const status of ['full', 'partial'])
+        expect(save(now, [DROPPED], '2026-12-12', { status })).toEqual(refused)
     })
-    const older = saveDeals({
-      deals: now,
-      share: share('amex', [
-        { ...TWO_LEFT, added: false },
-        deal('Harbor Drug', '5% back'),
-      ]),
-      cardId: AMEX,
-      wallet: WALLET,
-      readOn: TODAY,
-      today: '2026-12-27',
+
+    test('also when a partial read came after the full one', () => {
+      const full = kept(null, [OTHER], '2026-12-19')
+      const now = kept(full, [OTHER], '2026-12-20', { status: 'partial' })
+      expect(save(now, [DROPPED], '2026-12-12')).toEqual(refused)
     })
-    if (!older.ok) throw new Error('Not saved.')
-    expect(older.full).toBe(false)
-    expect(older.deals.reads).toEqual(now.reads)
-    expect(
-      older.deals.deals.map((d) => [d.store, d.pageAdded, d.seen]),
-    ).toEqual([
-      ['Best Buy', true, '2026-12-22'],
-      ['Harbor Drug', false, TODAY],
-    ])
+
+    test('but not one of the same day, or of the other page', () => {
+      const now = kept(null, [OTHER], '2026-12-20')
+      const same = kept(now, [DROPPED], '2026-12-20')
+      expect(same.deals.map((d) => d.store)).toEqual(['Best Buy'])
+      expect(
+        kept(now, [DROPPED], '2026-12-12', { page: 'added' }).deals.map(
+          (d) => d.store,
+        ),
+      ).toEqual(['Harbor Drug', 'Best Buy'])
+    })
   })
 })
 

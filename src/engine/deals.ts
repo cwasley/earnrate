@@ -671,8 +671,9 @@ export type DealsMerge =
       ok: false
       // 'share' isn't in this format or was read on no day up to today,
       // 'deals' are mostly malformed or none, 'saved' can't be read, so
-      // nothing may be written over it.
-      reason: 'share' | 'deals' | 'saved'
+      // nothing may be written over it. 'older' was read before the last read
+      // of the same page.
+      reason: 'share' | 'deals' | 'saved' | 'older'
     }
 
 // A share of one card's page, read on `readOn` and saved on `today`, which can
@@ -700,10 +701,12 @@ export function mergeDeals(
   if (dropped > shared.length || shared.length === 0)
     return { ok: false, reason: 'deals' }
 
+  // It could bring back a deal the page has dropped since. After a partial
+  // read too: `reads` no longer says there was a full one before it.
   const last = file.reads.find((r) => r.cardId === cardId && r.page === page)
-  // One read before the page's last read can only add to it.
-  const late = last !== undefined && last.day > readOn
-  const full = status === 'full' && dropped === 0 && !late
+  if (last !== undefined && last.day > readOn)
+    return { ok: false, reason: 'older' }
+  const full = status === 'full' && dropped === 0
   const { single: incoming, split } = collapse(
     shared.map((d) => toSaved(d, { bank, page }, cardId, readOn)),
   )
@@ -783,9 +786,7 @@ export function mergeDeals(
       deals: [...new Map(deals.map((d) => [d.key, d])).values()],
       reads: [
         ...file.reads.filter((r) => r.cardId !== cardId || r.page !== page),
-        late
-          ? last
-          : { bank, cardId, page, day: readOn, full, saved: kinds, pageSays },
+        { bank, cardId, page, day: readOn, full, saved: kinds, pageSays },
       ],
     },
     saved: kinds,
