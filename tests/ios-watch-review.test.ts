@@ -114,6 +114,82 @@ describe('Watch purchases on the phone', () => {
     )
   })
 
+  test('a purchase on a card no longer in My wallet says so and offers only Discard, until the card is back', async () => {
+    const removed = body(
+      await source('WatchBooking.swift'),
+      'func cardRemoved(',
+    )
+    expect(removed).toContain(
+      'guard let held, let cardId, !held.contains(cardId) else { return false }',
+    )
+    expect(removed).toMatch(
+      /case \.estimate: true\s*case \.held\(let reason\): WatchBooking\.countable\.contains\(reason\)\s*case \.match, \.expired: false/,
+    )
+    const view = await source('WatchPurchasesView.swift')
+    expect(view).toContain(
+      'static let cardRemoved = "This card isn\'t in My wallet anymore"',
+    )
+    expect(body(view, 'private func details(')).toContain(
+      'if let reason = removed(item) ? Self.cardRemoved : Self.reason(item.kind) {',
+    )
+    const actions = body(view, 'private func actions(')
+    const confirms = body(actions, 'if item.countable, !removed(item)')
+    expect(confirms).toContain('Button("Confirm')
+    expect(confirms).toContain('Button("Edit amount")')
+    expect(confirms).toContain('Button("Try again")')
+    expect(actions.replace(confirms, '').match(/Button\("[^"]+"\)/g)).toEqual([
+      'Button("Discard")',
+    ])
+  })
+
+  test('a card reads as removed only from a wallet that has loaded with no problem', async () => {
+    const view = await source('WatchPurchasesView.swift')
+    expect(body(view, 'private var held: Set<String>?')).toMatch(
+      /guard model\.walletLoaded, model\.walletProblems\.isEmpty else \{ return nil \}\s*return Set\(model\.walletCards\.map\(\\\.id\)\)/,
+    )
+  })
+
+  test('a refusal’s title fits what was tried, and other screens keep the shared one', async () => {
+    const view = await source('WatchPurchasesView.swift')
+    expect(view).toContain('.refusalAlert($refusal, title: refusalTitle)')
+    expect(view).toContain(
+      'static let countFailed = "Couldn\'t count this purchase"',
+    )
+    expect(body(view, 'private func confirm(')).toContain(
+      'run(Self.countFailed)',
+    )
+    expect(body(view, 'private func discard(')).toContain(
+      'run("Couldn\'t discard this purchase")',
+    )
+    expect(body(view, 'private func undo(')).toContain(
+      'run("Couldn\'t undo this purchase", undo: true)',
+    )
+    expect(body(view, 'private func run(')).toMatch(
+      /catch WatchBooking\.NotBooked\.review\("stale"\) \{[^}]*refusal = "\\\(Self\.cardRemoved\)\."/,
+    )
+    expect(await source('Components.swift')).toContain(
+      'content.alert(title ?? model.home?.failed.change ?? ""',
+    )
+  })
+
+  test('another wallet change still reads as changed cards', async () => {
+    expect(
+      body(await source('WatchPurchasesView.swift'), 'static func reason('),
+    ).toContain('case "stale": "Your cards changed"')
+  })
+
+  test('the debug screen shows a purchase on a removed card', async () => {
+    const view = await source('WatchPurchasesView.swift')
+    const fixtures = view.slice(view.indexOf('enum WatchReviewFixtures'))
+    const held = /static let held: Set<String> = \[([^\]]+)\]/.exec(fixtures)
+    const row =
+      /event: "fixture-removed", kind: \.held\("stale"\)[\s\S]*?cardId: "([^"]+)"/.exec(
+        fixtures,
+      )
+    expect(row?.[1]).toBeDefined()
+    expect(held?.[1]).not.toContain(row?.[1])
+  })
+
   test('every settled Watch row moves its inbox entry on, and the Watch hears', async () => {
     const app = await source('AppModel.swift')
     expect(app).toMatch(

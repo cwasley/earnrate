@@ -215,7 +215,7 @@ private struct SetupRowView: View {
                 Text(row.name)
                     .font(.body.weight(.semibold))
                     .fixedSize(horizontal: false, vertical: true)
-                if row.cards.contains(where: \.held) {
+                if row.cards.allSatisfy(\.held) {
                     Text(held)
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(.tint)

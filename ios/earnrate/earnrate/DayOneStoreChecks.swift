@@ -37,6 +37,12 @@ enum DayOneStoreChecks {
         precondition(own.draft.by == "2026-12-01" && !own.fillBy, "a spend-by day picked by hand would be replaced")
         precondition(DayOneOfferView.filled(moved.draft, offerBy: "2026-11-01").by == "2026-11-01" && DayOneOfferView.filled(moved.draft, offerBy: nil) == moved.draft, "a new opening day's spend-by day wasn't taken")
 
+        let credit = DayOneOfferView.switched("75000", from: .points, to: .credit, others: [:])
+        precondition(credit.text.isEmpty, "a points reward became dollars")
+        let points = DayOneOfferView.switched("200", from: .credit, to: .points, others: credit.others)
+        precondition(points.text == "75000", "tapping back lost the points reward")
+        precondition(DayOneOfferView.switched(points.text, from: .points, to: .credit, others: points.others).text == "200", "tapping back lost the statement credit")
+
         precondition(AddCardsFlow.batch(["amex-gold"], held: ["citi-double-cash", "amex-gold", "chase-freedom-unlimited"], before: ["citi-double-cash"])
             == ["amex-gold", "chase-freedom-unlimited"], "a card still saving at Done was left out of the batch")
     }

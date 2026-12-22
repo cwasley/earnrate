@@ -95,7 +95,8 @@ describe('the welcome bonus screens', () => {
       'text: $rewardText, prompt: Text("0").foregroundStyle(Color.inkSecondary.opacity(0.75))',
     )
     expect(editor).toContain('start.draft.reward.map { Self.plain($0) } ?? ""')
-    expect(editor).toContain('.frame(minWidth: 44, minHeight: 44')
+    expect(editor).toContain('.frame(minHeight: 44)')
+    expect(editor).toContain('.frame(minWidth: 120, alignment: .trailing)')
     expect(editor).toContain('.onTapGesture { rewardFocused = true }')
   })
 

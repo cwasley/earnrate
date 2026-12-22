@@ -1114,6 +1114,17 @@ test('a held purchase confirmed on the phone runs the booking checks again', () 
     reason: 'route',
   })
   expect(count({ wallet: flat })).toEqual({ ok: false, reason: 'stale' })
+  // The card held in a wallet that changed another way still counts.
+  expect(
+    count({
+      wallet: {
+        cards: [
+          ...flat.cards,
+          ...nine.cards.filter((c) => c.id === route.cardId),
+        ],
+      },
+    }),
+  ).toMatchObject({ ok: true, cents: 1234 })
   expect(count({ cents: 0 })).toEqual({ ok: false, reason: 'amount' })
   expect(count({ cents: 2 ** 53 })).toEqual({ ok: false, reason: 'amount' })
 

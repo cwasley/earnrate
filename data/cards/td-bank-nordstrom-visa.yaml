@@ -41,6 +41,7 @@ rules:
   - id: nordstrom-rack-no-points
     match: { merchants: [nordstrom-rack] }
     rate: 0
+    note: Pay with the card itself for 5%.
   - id: gas-ev
     match: { categories: [gas, ev_charging] }
     rate: 2

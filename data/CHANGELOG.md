@@ -2,6 +2,10 @@
 
 Every change to card rules, merchants, categories or currencies under `data/`. Bump `data/VERSION` (`YYYY.MM.DD`, plus `.N` for a second release on the same day) and add a section here in the same commit, with the same release's entries in `data/changes.yaml` (the structured record, each change tagged by cause). Each row cites the issuer page the new value came from.
 
+## 2026.12.21.6
+
+- The Nordstrom Visa's and Nordstrom Credit Card's answers for Nordstrom Rack with Apple Pay or PayPal, where they earn nothing, now say to pay with the card itself for 5%. The credit card's zero rate there, until now its everyday rate, is its own rule: the [Nordy Club terms](https://www.nordstrom.com/browse/nordy-club/terms-conditions) say "No points will be awarded at Nordstrom Rack".
+
 ## 2026.12.21.5
 
 - The Nordstrom Visa earns nothing at Nordstrom Rack when paying with Apple Pay or PayPal: the [Nordy Club terms](https://www.nordstrom.com/browse/nordy-club/terms-conditions) leave those payments out of the 5% discount and say "No points will be awarded at Nordstrom Rack". Answers for those payments showed its 1x everyday rate. A rule can now have a rate of 0, for a store where a card earns nothing.
