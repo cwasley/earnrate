@@ -100,16 +100,26 @@ nonisolated enum DealsBank: String, Encodable, Sendable {
     }
 }
 
-nonisolated protocol BankReader {
+nonisolated struct BankRules: Sendable {
     // The page's own numbers count a deal once for each section it's in.
-    static var countsRepeats: Bool { get }
+    var countsRepeats: Bool
+    // Only a box with one of the bank's own tile marks is a deal, not an ad.
+    var needsTileMark: Bool
+    // Full only when the page's count of all its deals matches what was read.
+    var needsCount: Bool
+    // The name of a tab or heading that holds every deal, without its count.
+    var everything: NSRegularExpression
+}
+
+nonisolated protocol BankReader {
+    static var rules: BankRules { get }
     // Nil unless the box itself says so.
     static func added(_ box: BoxText) -> Bool?
 }
 
 nonisolated enum DealsReader {
     // `json` is the string PageReader.js hands back under "json".
-    static func read(_ json: String) -> DealsRead {
+    static func read(_ json: String, rules: BankRules? = nil) -> DealsRead {
         guard let sent = try? JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any], sent["failed"] == nil
         else { return .refused(DealsRefusal(reason: .nothing)) }
         guard let bank = (sent["bank"] as? String).flatMap(DealsBank.init) else {
@@ -117,7 +127,7 @@ nonisolated enum DealsReader {
         }
         guard let tree = sent["tree"] as? [Any] else { return .refused(DealsRefusal(reason: .nothing, bank: bank)) }
         if sent["signIn"] as? Bool == true { return .refused(DealsRefusal(reason: .signedOut, bank: bank)) }
-        return TreeParser(tree).read(
-            bank, addedPage: sent["addedPage"] as? Bool == true, cutShort: sent["cutShort"] as? Bool == true)
+        return TreeParser(tree, bank, rules ?? bank.reader.rules).read(
+            addedPage: sent["addedPage"] as? Bool == true, cutShort: sent["cutShort"] as? Bool == true)
     }
 }

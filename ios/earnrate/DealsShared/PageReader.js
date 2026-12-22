@@ -23,7 +23,7 @@ var MAX_CHARS = 2000000
 var SKIP = /^(script|style|noscript|template|link|meta|head|select|option|input|textarea|object|embed|video|audio|canvas)$/
 var LABELS = ['role', 'aria-label', 'aria-pressed', 'aria-checked', 'aria-selected', 'aria-current', 'title']
 var PARTS = ['text', 'label', 'type', 'state', 'accessible-text']
-var TILE_MARK = /^commerce-tile-(icon|button)(-?\d+)?$/
+var TILE_MARK = /^commerce-tile(?:-(icon|button)(?:-?\d+)?|-[A-Za-z][\w-]*)?$/
 var STATUS_MARK = /^(?=[A-Za-z_-]{3,40}$)(?!.*(padd|address)).*(add|activat|enroll|check)/i
 
 function bankOf(place) {
@@ -35,25 +35,35 @@ function bankOf(place) {
   return found
 }
 
+// Parts that hold names and balances. Only the KEEP lines in them are read.
+var ASIDE = /^(header|nav|footer|aside|banner|navigation|contentinfo|complementary)$/
+var KEEP = /^(?:(?:sign|log) ?(?:in|on|out|off)|forgot (?:your )?(?:username|user id|password)(?: or (?:username|user id|password))?\??|(?:your )?session (?:has )?(?:expired|timed out|ended)[.!]?|(?:my |your )?(?:all|added|activated|enrolled)?\s*(?:cash back |merchant )?(?:offers|deals)?\s*(?:\([\d,]+\))?|pagination|next(?: page)?|page \d+ of \d+|(?:see|show|load|view) (?:more|all) (?:offers|deals)|loading more (?:offers|deals)[.…]*)$/i
+
+// EDGE is where two elements meet, for tidy only. The other two reach Swift:
+// CUT where something was scrubbed, JOIN where digits of two elements touched.
+var EDGE = '\u0001'
+var CUT = '\u2062'
+var JOIN = '\u2063'
+
 // Same rules as Scrub in DealParser.swift, so nothing they drop reaches the extension.
 function scrub(s) {
   return s
-    .replace(/\b(?:https?:\/\/|www\.)\S+/gi, '')
-    .replace(/\S+@\S+\.\S+/g, '')
-    .replace(/\s*\b(?:ending|ends)\s+(?:in|with)\s+[.•*x…]*\s*\d{4,5}\b/gi, '')
-    .replace(/[.•*x…]{2,}\s?-?\d{3,6}\b(?!%)/gi, '')
+    .replace(/\b(?:https?:\/\/|www\.)\S+/gi, CUT)
+    .replace(/\S+@\S+\.\S+/g, CUT)
+    .replace(/\s*\b(?:ending|ends)\s*(?:in|with|:)\s*[.•*x…]*\s*\d{2,6}\b(?!\s*(?:%|d\b|days?|hours?|hrs?|weeks?|months?|min))/gi, CUT)
+    .replace(/\b(?:cards?|account|acct|checking|savings|visa|mastercard|member(?:ship)?|number)\b[\s.:#(…•*x-]*(?:(?:ending|number|no|in|with|is)\b[\s.:#…•*x-]*)*\d{3,6}(?:[ -]\d{2,6})*\b(?!\s*%)/gi, CUT)
+    .replace(/(?:[.•*x]{2,}|[…•*]|\bx|\([-–])\s?-?\d{3,6}(?:[ -]\d{2,6})*\b(?!\s?%)/gi, CUT)
     .replace(/\b\d{2,6}(?:[ -]\d{2,6}){2,}\b/g, function (m) {
-      return m.replace(/\D/g, '').length > 8 ? '' : m
+      return m.replace(/\D/g, '').length > 8 ? CUT : m
     })
-    .replace(/(\$\s?)?\d[\d,]*(?:\.\d+)?/g, function (m, dollar, at, all) {
-      if (dollar || !/\d{4}/.test(m)) return m
-      var before = all.slice(Math.max(0, at - 14), at)
-      var after = all.slice(at + m.length, at + m.length + 6)
-      var year = /^20[2-4]\d,?$/.test(m)
-      if (year && /^-\d\d-\d\d/.test(after)) return m
-      if (year && /(\d[/-]|(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+(\d{1,2},?\s+)?)$/i.test(before)) return m
-      return ''
+    .replace(/(\$\s?)?\d[\d,]*(?:\.\d+)?/g, function (m, dollar) {
+      return !dollar && /\d{6}/.test(m) ? CUT : m
     })
+}
+
+function saysAdded(address) {
+  var words = address.replace(/([a-z])([A-Z])/g, '$1-$2').toLowerCase()
+  return /(^|[^a-z])(enrolled|activated|added)(?![a-z])/.test(words) && !/(^|[^a-z])(not|un|non|just|newly|recently|false)(?![a-z])/.test(words)
 }
 
 function readPage() {
@@ -64,14 +74,25 @@ function readPage() {
   var chars = 0
   var cutShort = false
   var signIn = false
+  var quiet = false
+  var lost = 0
+  var within = 0
 
   function attrsOf(el, tag, visible) {
     var a = {}
     function put(name) {
       var v = el.getAttribute(name)
       if (v === null) return
-      v = scrub(v).replace(/\s+/g, ' ').trim().slice(0, 300)
-      if (v) a[name] = v
+      v = scrub(plain(v)).trim().slice(0, 300)
+      if (v && (!quiet || KEEP.test(v))) a[name] = v
+    }
+    if (quiet) {
+      put('aria-label')
+      ;['aria-pressed', 'aria-checked', 'aria-selected'].forEach(function (name) {
+        var v = el.getAttribute(name)
+        if (v === 'true' || v === 'false') a[name] = v
+      })
+      return Object.keys(a).length ? a : null
     }
     LABELS.forEach(put)
     if (tag === 'img') put('alt')
@@ -83,12 +104,17 @@ function readPage() {
       })
       marks.forEach(function (m) {
         var tile = TILE_MARK.exec(m)
-        if (tile) a.tile = a.tile && a.tile !== tile[1] ? 'both' : tile[1]
+        if (!tile || (a.tile && !tile[1])) return
+        a.tile = !a.tile || a.tile === 'part' || a.tile === tile[1] ? tile[1] || 'part' : 'both'
       })
-      marks = marks.slice(1).filter(function (m) { return STATUS_MARK.test(m) }).slice(0, 4)
+      marks = marks.slice(1).filter(function (m) { return STATUS_MARK.test(m) }).slice(0, 12)
       if (marks.length) a.marks = marks.join(' ')
     }
     return Object.keys(a).length ? a : null
+  }
+
+  function plain(s) {
+    return s.replace(/[\u0001\u2062\u2063]/g, '').replace(/\s+/g, ' ')
   }
 
   function addText(out, s) {
@@ -101,7 +127,10 @@ function readPage() {
     kids.forEach(function (k) {
       if (typeof k !== 'string') { done.push(k); return }
       k.split('\n').forEach(function (line) {
+        // "$12" with a raised "50" is $12.50, and joined up would read $1250.
+        line = line.replace(/[\d.,]*\d\u0001+\d[\d.,\u0001]*/g, JOIN).replace(/\u0001/g, '')
         line = scrub(line.replace(/\s+/g, ' ')).trim()
+        if (line && quiet && !KEEP.test(line)) { lost++; return }
         if (line) { done.push(line); chars += line.length }
       })
     })
@@ -111,7 +140,7 @@ function readPage() {
   function walkKids(nodes, out, visible) {
     for (var i = 0; i < nodes.length; i++) {
       var n = nodes[i]
-      if (n.nodeType === 3) { if (visible) addText(out, n.nodeValue.replace(/\s+/g, ' ')) }
+      if (n.nodeType === 3) { if (visible) addText(out, plain(n.nodeValue)) }
       else if (n.nodeType === 1) walk(n, out)
     }
   }
@@ -129,12 +158,29 @@ function readPage() {
     elements++
     var tag = el.localName
     if (tag === 'br') { addText(out, '\n'); return }
-    var isPassword = tag === 'input' && el.getAttribute('type') === 'password'
-    if (SKIP.test(tag) && !isPassword) return
+    var type = tag === 'input' ? el.getAttribute('type') : null
+    var isPassword = type === 'password'
+    var isChoice = type === 'checkbox' || type === 'radio' || tag === 'select'
+    if (SKIP.test(tag) && !isPassword && !isChoice) return
     var cs = (el.ownerDocument.defaultView || window).getComputedStyle(el)
     if (cs.display === 'none') return
     var visible = cs.visibility === 'visible'
     if (isPassword) { signIn = signIn || visible; return }
+    if (isChoice) {
+      // Whether something is picked, never what.
+      if (visible) out.push([tag, { 'aria-checked': String(tag === 'select' ? el.selectedIndex > 0 : el.checked) }, []])
+      return
+    }
+    var isAside = !quiet && (ASIDE.test(tag) || ASIDE.test(el.getAttribute('role') || ''))
+    if (isAside) { quiet = true; lost = 0 }
+    var isGroup = /^(main|article|section|li)$/.test(tag)
+    if (isGroup) within++
+    readElement(el, out, tag, cs, visible, isAside)
+    if (isGroup) within--
+    if (isAside) quiet = false
+  }
+
+  function readElement(el, out, tag, cs, visible, isAside) {
     var a = attrsOf(el, tag, visible)
     var kids = []
     if (tag === 'svg') {
@@ -156,11 +202,15 @@ function readPage() {
       var r = el.getBoundingClientRect()
       if (r.width <= 2 || r.height <= 2 || /rect\((0|1)px/.test(cs.clip)) { a = a || {}; a.sr = '1' }
     }
-    if (!a && (cs.display === 'inline' || cs.display === 'contents')) {
+    if (!a && !isAside && (cs.display === 'inline' || cs.display === 'contents')) {
+      addText(out, EDGE)
       kids.forEach(function (k) { if (typeof k === 'string') addText(out, k); else out.push(k) })
+      addText(out, EDGE)
       return
     }
     kids = tidy(kids)
+    // A tile can have a header of its own, and it may have named the store.
+    if (isAside && lost && (within || lost <= 2)) { a = a || {}; a.dropped = '1' }
     if (!kids.length && !a) return
     if (!a && kids.length === 1 && typeof kids[0] !== 'string' && /^(div|span|slot)$/.test(tag)) { out.push(kids[0]); return }
     out.push([tag, a || 0, kids])
@@ -172,7 +222,7 @@ function readPage() {
     v: 1,
     bank: bank,
     // A yes or no only: the address itself can hold an account key.
-    addedPage: /(^|[^a-z])(enrolled|activated|added)/i.test(location.pathname + location.hash.split('?')[0]),
+    addedPage: saysAdded(location.pathname + location.hash.split('?')[0]),
     signIn: signIn,
     cutShort: cutShort,
     tree: ['body', 0, tidy(top)],

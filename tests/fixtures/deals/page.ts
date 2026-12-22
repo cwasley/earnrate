@@ -12,7 +12,16 @@ export const fixture = (name: string) =>
   readFileSync(path.join(import.meta.dirname, name), 'utf8')
 
 const VOID = new Set(['meta', 'link', 'img', 'input', 'br'])
-const INLINE = new Set(['a', 'span', 'strong', 'small', 'b', 'i', 'label'])
+const INLINE = new Set([
+  'a',
+  'span',
+  'strong',
+  'small',
+  'sup',
+  'b',
+  'i',
+  'label',
+])
 
 interface El {
   tag: string
@@ -98,9 +107,44 @@ export const CHASE =
   'https://secure.chase.com/web/offers?accountId=918273645546'
 export const USBANK = 'https://onlinebanking.usbank.com/deals?id=918273645546'
 
+// Browser globals a reader has no use for. Without them here a use inside
+// try/catch would pass unseen.
+const GLOBALS = [
+  'Image',
+  'Audio',
+  'navigator',
+  'history',
+  'fetch',
+  'XMLHttpRequest',
+  'WebSocket',
+  'EventSource',
+  'Worker',
+  'BroadcastChannel',
+  'localStorage',
+  'sessionStorage',
+  'indexedDB',
+  'caches',
+  'cookieStore',
+  'setTimeout',
+  'setInterval',
+  'requestAnimationFrame',
+  'MutationObserver',
+  'postMessage',
+  'open',
+  'close',
+  'alert',
+  'webkit',
+  'parent',
+  'self',
+]
+
 // Runs PageReader.js against a page that only offers what reading needs. Any
 // other property, and every write, is refused and noted.
-export function readPage(html: string, address: string): Reading {
+export function readPage(
+  html: string,
+  address: string,
+  source = readerSource,
+): Reading {
   const forbidden: string[] = []
   const guard = <T extends object>(name: string, target: T): T =>
     new Proxy(target, {
@@ -167,6 +211,13 @@ export function readPage(html: string, address: string): Reading {
           return openDocument(fixture(src))
         },
         assignedNodes: () => [],
+        checked: 'checked' in el.attrs,
+        selectedIndex: Math.max(
+          0,
+          el.kids
+            .filter((k) => typeof k !== 'string')
+            .findIndex((k) => 'selected' in k.attrs),
+        ),
         getBoundingClientRect: () => ({
           width: Number.parseFloat(style.width ?? '100'),
           height: Number.parseFloat(style.height ?? '100'),
@@ -202,10 +253,14 @@ export function readPage(html: string, address: string): Reading {
       },
     },
   })
-  vm.runInContext(
-    `${readerSource}\nExtensionPreprocessingJS.run(args)`,
-    context,
-  )
+  for (const name of GLOBALS)
+    Object.defineProperty(context, name, {
+      get() {
+        forbidden.push(name)
+        throw new Error('not allowed')
+      },
+    })
+  vm.runInContext(`${source}\nExtensionPreprocessingJS.run(args)`, context)
   const json = results[0]?.json ?? ''
   return {
     json,
