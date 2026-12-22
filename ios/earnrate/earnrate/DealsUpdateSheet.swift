@@ -382,11 +382,11 @@ private struct FindEarnrateSheet: View {
                 Section { ShareRowPicture() }
                     .surfaceRows()
                 Section {
-                    DealsStep(number: 1) { Text("Swipe the row of apps to the end and tap More") }
+                    DealsStep(number: 1) { Text("Swipe to the end and tap More") }
                     DealsStep(number: 2) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Scroll down and tap earnrate")
-                            DealsStepNote("To keep it in the row, tap Edit, then \(Image(systemName: "plus.circle.fill")) by earnrate")
+                            DealsStepNote("To keep it in the row, tap Edit, then \(Image(systemName: "plus.circle.fill"))")
                         }
                         .accessibilityLabel("Scroll down and tap earnrate. To keep it in the row, tap Edit, then add earnrate")
                     }

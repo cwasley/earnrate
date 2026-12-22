@@ -300,7 +300,7 @@ test("a deal's store is kept nowhere but the deals file", () => {
 test('rows asked for before the chip or search changed are dropped', () => {
   const load = between(
     swift('DealsView.swift'),
-    'private func load(',
+    'private func load() async',
     '\n    }\n',
   )
   expect(load).toContain('let asked = key')

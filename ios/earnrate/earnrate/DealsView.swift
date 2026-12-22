@@ -35,35 +35,34 @@ struct DealsView: View {
     }
 
     var body: some View {
-        ScrollViewReader { proxy in
-            List {
-                if let trouble = model.dealsTrouble {
-                    Section { DealsTroubleRow(line: trouble) }
-                        .surfaceRows()
-                } else if let screen {
-                    Section {
-                        ForEach(DealLine.lines(screen.rows, hidden: hidden)) { line in
-                            if line.hidden {
-                                HiddenDealRow(store: line.row.store) { show(line.row) }
-                            } else {
-                                NavigationLink(value: Route.answer(line.row.store, personal: true)) {
-                                    DealRow(row: line.row)
-                                }
-                                .navigationLinkIndicatorVisibility(.hidden)
-                                .swipeActions { actions(line.row) }
-                            }
-                        }
-                        if !searching, let empty = screen.empty, hidden == nil {
-                            Text(empty).foregroundStyle(Color.inkSecondary)
-                        }
-                    } header: {
-                        if !searching { DealsChips(filters: screen.filters, filter: $filter) }
-                    }
+        List {
+            if let trouble = model.dealsTrouble {
+                Section { DealsTroubleRow(line: trouble) }
                     .surfaceRows()
+            } else if let screen {
+                Section {
+                    ForEach(DealLine.lines(screen.rows, hidden: hidden)) { line in
+                        if line.hidden {
+                            HiddenDealRow(store: line.row.store) { show(line.row) }
+                        } else {
+                            NavigationLink(value: Route.answer(line.row.store, personal: true)) {
+                                DealRow(row: line.row)
+                            }
+                            .navigationLinkIndicatorVisibility(.hidden)
+                            .swipeActions { actions(line.row) }
+                        }
+                    }
+                    if !searching, let empty = screen.empty, hidden == nil {
+                        Text(empty).foregroundStyle(Color.inkSecondary)
+                    }
+                } header: {
+                    if !searching { DealsChips(filters: screen.filters, filter: $filter) }
                 }
+                .surfaceRows()
             }
-            .task(id: key) { await load(proxy) }
         }
+        // Another search's rows are another list, which starts at its top.
+        .id(loaded)
         .cardBackdrop([])
         .overlay {
             if model.dealsTrouble == nil {
@@ -91,6 +90,7 @@ struct DealsView: View {
         .textInputAutocapitalization(.never)
         .onChange(of: filter) { hidden = nil }
         .onChange(of: query) { hidden = nil }
+        .task(id: key) { await load() }
         .refusalAlert($refusal)
         #if DEBUG
         // `deals:full#list=hide`: just after Hide deal on the first row.
@@ -104,17 +104,14 @@ struct DealsView: View {
 
     // A search is of every deal, whichever chip was on. Rows asked for before
     // the chip or the search changed are dropped.
-    private func load(_ proxy: ScrollViewProxy? = nil) async {
+    private func load() async {
         let asked = key
         do {
             let next = try await model.dealsList(searching ? .all : filter, query: query)
             guard !Task.isCancelled, asked == key else { return }
             screen = next
-            failed = false
-            guard loaded != asked.query else { return }
             loaded = asked.query
-            // At the bottom, the first row pulls the list to its very top.
-            if let first = next.rows.first { proxy?.scrollTo(first.key, anchor: .bottom) }
+            failed = false
         } catch {
             guard !Task.isCancelled, asked == key else { return }
             screen = nil
