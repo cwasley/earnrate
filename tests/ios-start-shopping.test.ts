@@ -120,6 +120,9 @@ test('what stopped the shortcut shows on the screen it lands on, until the next 
   )
   expect(controls).toContain('nudges.shortcutStart == .needsAlways')
   expect(controls).toContain('nudges.shortcutStart == .failed')
+  expect(await swift('ShoppingShortcut.swift')).toMatch(
+    /guard await model\.opened\(\) else \{\s*nudges\.shortcutFailed\(\)/,
+  )
   const nudges = await swift('StoreNudges.swift')
   expect(declaration(nudges, 'func startTrip(')).toMatch(
     /\{\s*shortcutStart = nil/,

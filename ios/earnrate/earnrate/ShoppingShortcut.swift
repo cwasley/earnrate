@@ -8,7 +8,10 @@ enum ShoppingShortcut {
         let nudges = StoreNudges.shared
         model.go(.here)
         // Until the wallet is read, everyone looks like they have no cards.
-        guard await model.opened() else { return ShoppingCopy.notStarted }
+        guard await model.opened() else {
+            nudges.shortcutFailed()
+            return ShoppingCopy.notStarted
+        }
         guard PreviewFeatures.on(.lockScreen) else { return ShoppingReply.unavailable }
         await nudges.refreshAccess()
         ShoppingSession.shared.reconcile()

@@ -540,6 +540,10 @@ nonisolated struct NudgeWatchRows: Decodable {
         return result
     }
 
+    func shortcutFailed() {
+        shortcutStart = .failed
+    }
+
     func forgetShortcutStart() {
         shortcutStart = nil
     }
