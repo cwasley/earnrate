@@ -44,7 +44,6 @@ test('named features share the approved badge and symbols', async () => {
     nextCard: 'sparkles',
     bestSetups: 'square.grid.2x2',
     cardForHere: 'location',
-    startShopping: 'bag',
     storeAlerts: 'bell.badge',
     bills: 'calendar',
     phoneProtection: 'iphone',
@@ -89,11 +88,7 @@ test('named features share the approved badge and symbols', async () => {
     ],
     StoreTab: ['FeatureBadge(feature: .cardForHere)'],
     WalletSettingsSheet: ['FeatureBadge(feature: .mySpending)'],
-    NudgeViews: [
-      'FeatureBadge(feature: .storeAlerts)',
-      'FeatureBadge(feature: .startShopping)',
-      'FeatureActionStyle(feature: .startShopping)',
-    ],
+    NudgeViews: ['FeatureBadge(feature: .storeAlerts)'],
     CardPageView: [
       'FeatureBadge(feature: .dayOne)',
       'FeatureBadge(feature: .compare)',

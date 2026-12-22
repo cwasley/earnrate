@@ -46,14 +46,14 @@ test("an earnrate.dev answer link opens on At a store; a widget's answer still o
     web.indexOf('case "card":'),
   )
   expect(answer).toContain('tab = .store')
-  expect(answer).toContain('storePath = [.answer(query)]')
+  expect(answer).toContain('storePath = [.answer(query, outside: true)]')
   expect(answer).not.toContain('go(')
   const go = source.slice(source.indexOf('func go(_ destination: Destination)'))
   const link = go.slice(
     go.indexOf('case .link(.answer(let query)):'),
     go.indexOf('case .link(.sheet):'),
   )
-  expect(link).toContain('setWalletPath([.answer(query)])')
+  expect(link).toContain('setWalletPath([.answer(query, outside: true)])')
   expect(go).toContain('case .here, .link(.here):\n            openHere()')
   const here = go.slice(go.indexOf('private func openHere()'))
   expect(here.slice(0, here.indexOf('\n    }\n'))).toContain(
@@ -99,8 +99,10 @@ test('My wallet cheat sheet opens Your cards while store searches still default 
   const wallet = await readFile(path.join(SWIFT, 'WalletTab.swift'), 'utf8')
   const app = await readFile(path.join(SWIFT, 'EarnrateApp.swift'), 'utf8')
   expect(wallet).toMatch(/PocketCard\(sheet:.*\.answer\(\$0, personal: true\)/)
-  expect(app).toContain('case answer(String, personal: Bool = false)')
   expect(app).toContain(
-    'AnswerScreen(query: asked, personal: personal).id(route)',
+    'case answer(String, personal: Bool = false, outside: Bool = false)',
+  )
+  expect(app).toContain(
+    'AnswerScreen(query: asked, personal: personal, outside: outside).id(route)',
   )
 })

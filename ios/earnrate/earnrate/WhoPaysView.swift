@@ -190,7 +190,7 @@ struct WhoPaysView: View {
             .scrollContentBackground(.hidden)
             .background(Color.canvas)
             .scrollDismissesKeyboard(.interactively)
-            .featureTitle(text?.title ?? "", reservedWidth: size >= .xxxLarge ? .infinity : 208)
+            .featureTitle(text?.title ?? model.home?.titles.whoPays ?? "", reservedWidth: size >= .xxxLarge ? .infinity : 208)
             .toolbar {
                 if let text, !sharing, !previewing, model.hasCards {
                     ToolbarItem(placement: .topBarLeading) {

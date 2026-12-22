@@ -478,8 +478,8 @@ test('a score wanted soon goes first: Next card and Best setups wait for it to l
   const work = block(model, 'private func workOutScore(')
   expect(work).toMatch(/scoreStale = false\s*scoreLanded\(\)/)
   expect(work).toMatch(/scoreFailed = true\s*scoreLanded\(\)/)
-  expect(model).toContain(
-    'didSet { if tab != oldValue && warmingAfterScore { warmUp(after: .zero) } }',
+  expect(model).toMatch(
+    /didSet \{[^}]*\}?\s*if tab != oldValue && warmingAfterScore \{ warmUp\(after: \.zero\) \}\s*\}/,
   )
 })
 

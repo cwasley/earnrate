@@ -44,7 +44,7 @@ describe('a tap on the trip opens a fresh answer, never the card it showed', () 
     expect(go).toContain('case .here, .link(.here):\n            openHere()')
     const place = body(model, 'private func openPlace(')
     expect(place).toContain(
-      'Route.place(place.query, kind: place.kind, from: picked ? "picked" : nil, at: Spot(place), shown: shown, tap: tap)',
+      'Route.place(place.query, kind: place.kind, from: picked ? "picked" : nil, at: Spot(place), shown: shown, tap: tap, outside: true)',
     )
     expect(go).toMatch(/case \.watched\(let id\):[^]*?openPlace\(place\)/)
   })
@@ -56,10 +56,10 @@ describe('a tap on the trip opens a fresh answer, never the card it showed', () 
     )
     const app = await swift('earnrate/EarnrateApp.swift')
     expect(app).toContain(
-      'case .place(let name, let kind, let from, let at, let shown, let tap, let use):',
+      'case .place(let name, let kind, let from, let at, let shown, let tap, let use, let outside):',
     )
     expect(app).toContain(
-      '.id("\\(name)|\\(kind ?? "")|\\(shown ?? "")|\\(tap ?? "")|\\(use?.delivery ?? "")")',
+      '.id("\\(name)|\\(kind ?? "")|\\(shown ?? "")|\\(tap ?? "")|\\(use?.delivery ?? "")|\\(outside)")',
     )
     expect(app).toContain('personal: shown != nil')
   })
@@ -70,7 +70,7 @@ describe('a tap on the trip opens a fresh answer, never the card it showed', () 
       'case place(String, kind: String?, from: String? = nil, at: Spot? = nil, shown: String? = nil, tap: String? = nil,',
     )
     expect(app).toContain(
-      'AnswerScreen(query: name, kind: kind, kindFrom: from, whole: true, at: at, personal: shown != nil, shown: shown, use: use)',
+      'AnswerScreen(query: name, kind: kind, kindFrom: from, whole: true, at: at, personal: shown != nil, shown: shown, use: use, outside: outside)',
     )
     const screen = await swift('earnrate/AnswerScreen.swift')
     expect(screen).toMatch(

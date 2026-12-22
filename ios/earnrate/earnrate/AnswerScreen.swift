@@ -25,8 +25,8 @@ struct AnswerScreen: View {
     @State private var placed = false
     @State private var width: CGFloat = 390
     // With Partner's cards kept, Both (theirs beside yours) leads unless the
-    // route asked for the person's own answer; nil until a scope is tapped,
-    // and kept through amount and purchase changes.
+    // route asked for the person's own answer; nil until a scope is tapped
+    // or remembered, and kept through amount and purchase changes.
     private let personal: Bool
     // The card the trip's Lock Screen showed for this place.
     private let shown: String?
@@ -40,7 +40,7 @@ struct AnswerScreen: View {
     @State private var pair: AnswerPair?
 
     init(query: String, kind: String? = nil, kindFrom: String? = nil, whole: Bool = false, at: Spot? = nil,
-         personal: Bool = false, shown: String? = nil, use: NudgeRecord? = nil) {
+         personal: Bool = false, shown: String? = nil, use: NudgeRecord? = nil, outside: Bool = false) {
         self.query = query
         self.whole = whole
         self.at = at
@@ -49,13 +49,20 @@ struct AnswerScreen: View {
         self.use = use
         _kind = State(initialValue: kind)
         _kindFrom = State(initialValue: kind == nil ? nil : kindFrom)
+        let model = AppModel.shared
+        let start = model.answerChoices.start(outside: outside, partner: model.partner.cards != nil, cards: model.hasCards)
+        _scope = State(initialValue: start == .yours ? .yours : start == .every ? .every : nil)
+        _both = State(initialValue: start.map { $0 == .both })
     }
 
     private var pairing: Bool { model.partner.cards != nil && (both ?? !personal) }
 
     private var bothBinding: Binding<Bool>? {
         guard model.partner.cards != nil else { return nil }
-        return Binding(get: { pairing }, set: { both = $0 })
+        return Binding(get: { pairing }, set: {
+            both = $0
+            if $0 { model.answerChoices.tap(.both) }
+        })
     }
 
     private struct PairKey: Equatable {
@@ -208,7 +215,12 @@ struct AnswerScreen: View {
     }
 
     private func scopeBinding(_ answer: Answer) -> Binding<Scope> {
-        Binding(get: { answer.scope }, set: { scope = $0; all = false; both = false })
+        Binding(get: { answer.scope }, set: {
+            scope = $0
+            all = false
+            both = false
+            model.answerChoices.tap($0 == .yours ? .yours : .every)
+        })
     }
 
     // Both: this purchase, as asked here, for the person's cards and the
@@ -325,8 +337,6 @@ struct AnswerPair {
 }
 
 private struct AnswerList: View {
-    private enum Choice: Hashable { case both, yours, every }
-
     let answer: Answer
     @Binding var scope: Scope
     // Set with Partner's cards kept: Both is offered beside the scopes.
@@ -352,7 +362,7 @@ private struct AnswerList: View {
 
     private var pairing: Bool { both?.wrappedValue == true }
 
-    private var choice: Binding<Choice> {
+    private var choice: Binding<AnswerChoice> {
         Binding(get: {
             if pairing { return .both }
             return answer.scope == .yours ? .yours : .every
@@ -493,9 +503,9 @@ private struct AnswerList: View {
     @ViewBuilder private var scopePicker: some View {
         if let pair, both != nil {
             Picker("Which cards", selection: choice) {
-                Text(pair.text.both).tag(Choice.both)
-                if answer.canChooseScope { Text(answer.labels.yours).tag(Choice.yours) }
-                Text(answer.labels.every).tag(Choice.every)
+                Text(pair.text.both).tag(AnswerChoice.both)
+                if answer.canChooseScope { Text(answer.labels.yours).tag(AnswerChoice.yours) }
+                Text(answer.labels.every).tag(AnswerChoice.every)
             }
             .pickerStyle(.segmented)
         } else if answer.canChooseScope {

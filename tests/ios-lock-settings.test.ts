@@ -128,7 +128,7 @@ test('both empty Shopping states explain the Lock Screen benefit before Add my c
   const views = await swift('NudgeViews.swift')
   const controls = declaration(views, 'struct ShoppingControls')
   expect(controls).toMatch(
-    /case \.needsCards:\s*Text\(ShoppingCopy.emptyBenefit\)[\s\S]*if inSettings \{ model.showingSettings = false \}[\s\S]*Text\(ShoppingCopy.addCards\)/,
+    /case \.needsCards:\s*Text\(ShoppingCopy.emptyBenefit\)\s*\.foregroundStyle\(Color\.inkSecondary\)\s*Button\(ShoppingCopy\.addCards\) \{\s*if inSettings \{ model.showingSettings = false \}/,
   )
   expect(await swift('ShoppingSession.swift')).toContain(
     'See your best card on the Lock Screen.',
@@ -161,8 +161,26 @@ test('shopping stacks at larger sizes and keeps separate button styles in the li
     'struct ShoppingControls',
   )
   expect(controls).toMatch(/size >= \.xLarge\s*\? AnyLayout\(VStackLayout/)
+  expect(controls).not.toMatch(/Feature(Badge|ActionStyle)/)
   expect(controls).toMatch(
-    /ShoppingCopy\.start[\s\S]*\.buttonStyle\(FeatureActionStyle\(feature: \.startShopping\)\)\s*Menu \{[\s\S]*\.buttonStyle\(PlateButtonStyle\(\)\)/,
+    /ShoppingCopy\.start[\s\S]*\.buttonStyle\(AccentButtonStyle\(\)\)\s*Menu \{[\s\S]*\.buttonStyle\(PlateButtonStyle\(\)\)/,
+  )
+})
+
+test('while shopping, the lines share one edge beside the lock and the divider starts with End shopping', async () => {
+  const controls = declaration(
+    await swift('NudgeViews.swift'),
+    'struct ShoppingControls',
+  )
+  const running = controls.slice(
+    controls.indexOf('case .running('),
+    controls.indexOf('Button(ShoppingCopy.end)'),
+  )
+  expect(running).toMatch(
+    /Label \{\s*VStack\(alignment: \.leading, spacing: 2\) \{\s*Text\(ShoppingCopy\.until\(until\)\)[\s\S]*Text\(ShoppingCopy\.waiting\)[\s\S]*\} icon: \{\s*Image\(systemName: "lock"\)/,
+  )
+  expect(running).toContain(
+    '.alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }',
   )
 })
 

@@ -206,8 +206,12 @@ struct BillRequest: Equatable {
     var tab: AppTab = .store {
         // Off to another tab, Next card and Best setups stop waiting for a
         // score no screen there will ask for.
-        didSet { if tab != oldValue && warmingAfterScore { warmUp(after: .zero) } }
+        didSet {
+            if tab != oldValue { answerChoices.forget() }
+            if tab != oldValue && warmingAfterScore { warmUp(after: .zero) }
+        }
     }
+    @ObservationIgnored var answerChoices = AnswerChoiceMemory()
     var storePath: [Route] = []
     var walletPath: [Route] = []
     // Goes up each time code, not Back, sets My wallet's screens: a tap from
@@ -1388,7 +1392,7 @@ struct BillRequest: Equatable {
               !showingWelcome, !addingCards, !showingSettings, incoming == nil, webPage == nil
         else { return }
         if let query, [storePath, walletPath, nextPath, cardsPath].contains(where: {
-            $0.contains(.answer(query)) || $0.contains(.answer(query, personal: true))
+            $0.contains { if case .answer(query, _, _) = $0 { true } else { false } }
         }) { return }
         defaults.set(Day.text(.now), forKey: Self.ratingAskedKey)
         ratingRequests += 1
@@ -3290,10 +3294,10 @@ struct BillRequest: Equatable {
         case .link(.answer(let query)):
             if hasCards {
                 tab = .wallet
-                setWalletPath([.answer(query)])
+                setWalletPath([.answer(query, outside: true)])
             } else {
                 tab = .store
-                storePath = [.answer(query)]
+                storePath = [.answer(query, outside: true)]
             }
         case .link(.easy) where hasCards && easy.choice != nil:
             // The rules as they are now; with Easy mode off since the
@@ -3432,7 +3436,7 @@ struct BillRequest: Equatable {
     // showed there, for the answer to say when its pick has changed.
     private func openPlace(_ place: WatchedPlace, shown: String? = nil, tap: String? = nil) {
         let picked = place.kind != nil && PlaceKinds.shared.kind(name: place.name, mapID: nil, at: place.location) == place.kind
-        let route = Route.place(place.query, kind: place.kind, from: picked ? "picked" : nil, at: Spot(place), shown: shown, tap: tap)
+        let route = Route.place(place.query, kind: place.kind, from: picked ? "picked" : nil, at: Spot(place), shown: shown, tap: tap, outside: true)
         if hasCards {
             tab = .wallet
             setWalletPath([route])
@@ -3452,7 +3456,7 @@ struct BillRequest: Equatable {
         let use = NudgeRecord(delivery: delivery.id, cardId: delivery.cardId, paid: NudgeDeliveries.paid(delivery),
                               fromReview: fromReview)
         let route = Route.place(delivery.query, kind: delivery.kind, from: picked ? "picked" : nil, at: place.map { Spot($0) },
-                                shown: delivery.cardId, tap: UUID().uuidString, use: use)
+                                shown: delivery.cardId, tap: UUID().uuidString, use: use, outside: true)
         if hasCards {
             tab = .wallet
             setWalletPath([route])
@@ -3506,7 +3510,7 @@ struct BillRequest: Equatable {
             // answer goes to My wallet, beside the sheet it comes from.
             guard let query = route.query else { return }
             tab = .store
-            storePath = [.answer(query)]
+            storePath = [.answer(query, outside: true)]
         case "card":
             if let id = route.id { go(.card(id)) }
         case "protection":
