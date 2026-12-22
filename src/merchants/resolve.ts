@@ -431,9 +431,13 @@ function siteBooking(
 }
 
 // An accented or foreign letter in a web address makes it another site's,
-// though names are matched without their accents.
+// though names are matched without their accents. A phone types the
+// apostrophe in "Macy’s.com" curly.
 const LOOKALIKE_ADDRESS =
-  /^\s*(?:https?:\/\/)?(?=[^\s/]*[^\x20-\x7e])[^\s/]+\.[a-z]{2,}(?:[/?#:]\S*)?\s*$/i
+  /^\s*(?:https?:\/\/)?(?=[^\s/]*[^\x20-\x7e’])[^\s/]+\.[a-z]{2,}(?:[/?#:]\S*)?(?=\s|$)/i
+
+// "netflix.com@example.com" opens example.com.
+const HIDDEN_ADDRESS = /^\s*[^\s/@]+\.[a-z]{2,}(?::[^\s/@]*)?@\S/i
 
 // "netflix-billing.com" reads as Netflix and a word once its hyphen is
 // dropped, so an address with one has to be a store's own.
@@ -470,7 +474,11 @@ export function resolveMerchant(
   channel: Channel | null,
   placeKind: string | null = null,
 ): MerchantResolution {
-  if (LOOKALIKE_ADDRESS.test(input) || strangersAddress(catalog, input))
+  if (
+    LOOKALIKE_ADDRESS.test(input) ||
+    HIDDEN_ADDRESS.test(input) ||
+    strangersAddress(catalog, input)
+  )
     return unknownPlace(input, channel)
   const allowCruise =
     placeKind === null ? undefined : CRUISE_PLACE_KINDS.has(placeKind)

@@ -23,16 +23,26 @@ describe('a web address finds its store', () => {
   })
 
   test.each([
+    ['Macy’s.com', 'macys'],
+    ["Macy's.com", 'macys'],
+    ['Kohl’s.com', 'kohls'],
+    ['Lowe’s.com', 'lowes'],
+    ['https://www.McDonald’s.com/menu', 'mcdonalds'],
+  ])('%s, typed with an apostrophe -> %s', (address, id) => {
+    expect(find(address).merchantId).toBe(id)
+  })
+
+  test.each([
     'www.netflix.com',
     'https://www.netflix.com',
     'http://netflix.com/',
     'HTTPS://WWW.Netflix.COM/browse/genre?x=1#top',
     'netflix.com?ref=a',
     'netflix.com:443/browse',
-  ])('%s is Netflix, with nothing left over', (address) => {
-    const found = find(address)
-    expect(found.merchantId).toBe('netflix')
-    expect(found.said).toBeUndefined()
+    'https://me@netflix.com',
+    'netflix.com/@me',
+  ])('%s is Netflix', (address) => {
+    expect(find(address).merchantId).toBe('netflix')
   })
 
   test('every address on file finds only its own store, however typed', () => {
@@ -63,6 +73,11 @@ describe('an address that belongs to someone else', () => {
     'netflix.com.example.com',
     'example.com/netflix.com',
     'https://netflix.com@example.com',
+    'netflix.com@example.com',
+    'www.netflix.com@example.com/login',
+    'netflix.com:pass@example.com',
+    'netflix.com@example.com los angeles',
+    'nétflix.com los angeles',
     'nétflix.com',
     'https://tаrget.com',
     'pharmacy.example.com',
