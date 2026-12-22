@@ -512,16 +512,9 @@ struct DealsTroubleRow: View {
     var inSettings = false
 
     var body: some View {
-        if !model.deals.state.offersDelete(inSettings: inSettings) {
-            DealsAsk(symbol: "tag.fill", title: "Deals", line: line) { EmptyView() }
-        } else {
-            DealsAsk(symbol: "tag.fill", title: "Deals", line: line) {
-                DeleteDealsButton()
-                    .buttonStyle(.borderless)
-                    .font(.subheadline.weight(.semibold))
-                    .frame(minHeight: 44)
-            }
-        }
+        DealsAsk(symbol: "tag.fill", title: "Deals", line: line) { EmptyView() }
+        // A row of its own, so all of it answers.
+        if model.deals.state.offersDelete(inSettings: inSettings) { DeleteDealsButton() }
     }
 }
 

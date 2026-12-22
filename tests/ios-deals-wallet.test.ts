@@ -291,12 +291,9 @@ test('a deals file that cannot be used is never called empty, and can be deleted
     'struct DealsTroubleRow',
     '\n}\n',
   )
-  const [passes, stays] = row.split('} else {')
-  expect(passes).toContain(
-    'if !model.deals.state.offersDelete(inSettings: inSettings) {',
+  expect(row).toContain(
+    'if model.deals.state.offersDelete(inSettings: inSettings) { DeleteDealsButton() }',
   )
-  expect(passes).not.toContain('DeleteDealsButton()')
-  expect(stays).toContain('DeleteDealsButton()')
   for (const file of [
     'WalletTab.swift',
     'DealsView.swift',
@@ -333,6 +330,16 @@ test('rows asked for before the chip or search changed are dropped', () => {
   expect(
     load.match(/guard !Task\.isCancelled, asked == key else \{ return \}/g),
   ).toHaveLength(2)
+})
+
+test('the whole Delete all deals row answers', () => {
+  const row = between(
+    swift('DealsView.swift'),
+    'struct DealsTroubleRow',
+    '\n}\n',
+  )
+  expect(row).toMatch(/DealsAsk\(.*\) \{ EmptyView\(\) \}/)
+  expect(row).not.toMatch(/DeleteDealsButton\(\)\s*\./)
 })
 
 test('Delete all deals asks first', () => {
