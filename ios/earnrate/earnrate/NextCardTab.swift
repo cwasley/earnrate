@@ -27,8 +27,9 @@ private struct NextCardList: View {
     @State private var next: NextCard?
     @State private var failure: String?
     @State private var attempt = 0
-    @State private var all = false
-    @State private var working = false
+    // The filters "Show N more" was tapped under: others start short.
+    @State private var allFor: NextFilters?
+    @State private var waiting = false
     @State private var refusal: String?
     @State private var open: Set<String> = []
     @State private var focused: String?
@@ -43,9 +44,16 @@ private struct NextCardList: View {
         let attempt: Int
     }
 
+    private var all: Bool { allFor == model.filters }
+
     var body: some View {
         Group {
-            if let next, let noMatch = next.noMatch {
+            if let failure {
+                LoadFailed(title: model.home?.failed.answer ?? "", message: failure) {
+                    self.failure = nil
+                    attempt += 1
+                }
+            } else if let next, let noMatch = next.noMatch {
                 ContentUnavailableView {
                     Label(noMatch.title, systemImage: "line.3.horizontal.decrease.circle")
                 } actions: {
@@ -54,6 +62,7 @@ private struct NextCardList: View {
                     }
                     .buttonStyle(AccentButtonStyle())
                 }
+                .dimmedWhile(waiting)
             } else if let next {
                 ScrollViewReader { reader in
                     list(next)
@@ -69,11 +78,6 @@ private struct NextCardList: View {
                             }
                             #endif
                         }
-                }
-            } else if let failure {
-                LoadFailed(title: model.home?.failed.answer ?? "", message: failure) {
-                    self.failure = nil
-                    attempt += 1
                 }
             } else {
                 ProgressView()
@@ -91,18 +95,23 @@ private struct NextCardList: View {
             if let ready = model.cachedNextCard(all: all) {
                 next = ready
                 failure = nil
-                return
+                waiting = false
+            } else {
+                await slowAnswer($waiting) {
+                    try await model.nextCard(all: all)
+                } landed: {
+                    switch $0 {
+                    case .success(let ready):
+                        next = ready
+                        failure = nil
+                    case .failure(let error): failure = error.localizedDescription
+                    }
+                }
             }
-            working = true
-            defer { working = false }
-            do {
-                next = try await model.nextCard(all: all)
-                failure = nil
-            } catch {
-                failure = error.localizedDescription
-            }
+            await model.warmNextCardChips()
         }
-        .onChange(of: model.filters) { all = false }
+        .onChange(of: model.filters) { allFor = nil }
+        .speaksWait(waiting, done: failure == nil ? next.map(Self.spoken) : nil)
         .closedFromOutside($comparing)
         .sheet(isPresented: $comparing) {
             ComparePickerSheet(first: nil)
@@ -110,6 +119,11 @@ private struct NextCardList: View {
         }
         .sensoryFeedback(.selection, trigger: open)
         .refusalAlert($refusal)
+    }
+
+    private static func spoken(_ next: NextCard) -> String {
+        if let nothing = next.noMatch?.title ?? next.empty { return nothing }
+        return next.rows.first.map { "\($0.card.shortName), \($0.totalLabel)" } ?? ""
     }
 
     private func list(_ next: NextCard) -> some View {
@@ -139,6 +153,7 @@ private struct NextCardList: View {
                     .measuredWidth($carouselWidth)
                     .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 12, trailing: 0))
                     .listRowBackground(Color.clear)
+                    .dimmedWhile(waiting)
                 }
             } header: {
                 NextChips(next: next)
@@ -178,7 +193,7 @@ private struct NextCardList: View {
                     OfferRowView(row: row, expanded: open.contains(row.id), toggle: { toggle(row.id) }, refusal: $refusal)
                 }
                 if let more = next.moreLabel {
-                    Button(more) { all = true }
+                    Button(more) { allFor = model.filters }
                 }
             } header: {
                 if !rest.isEmpty { SectionTitle(next.moreTitle) }
@@ -192,8 +207,7 @@ private struct NextCardList: View {
                 .padding(.top, 4)
             }
             .surfaceRows()
-            .opacity(working ? 0.5 : 1)
-            .animation(.default, value: working)
+            .dimmedWhile(waiting)
 
             Section {
                 DisclosureGroup(next.howTitle) {

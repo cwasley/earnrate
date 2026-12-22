@@ -12,7 +12,7 @@ struct BigPurchaseView: View {
     @State private var screen: BigPurchase?
     @State private var failure: String?
     @State private var attempt = 0
-    @State private var working = false
+    @State private var waiting = false
     @State private var refusal: String?
 
     private struct Key: Equatable {
@@ -23,13 +23,13 @@ struct BigPurchaseView: View {
 
     var body: some View {
         Group {
-            if let screen {
-                list(screen)
-            } else if let failure {
+            if let failure {
                 LoadFailed(title: model.home?.failed.answer ?? "", message: failure) {
                     self.failure = nil
                     attempt += 1
                 }
+            } else if let screen {
+                list(screen)
             } else {
                 ProgressView()
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -39,17 +39,22 @@ struct BigPurchaseView: View {
         .task(id: Key(pick: pick, revision: model.revision, attempt: attempt)) {
             if let ready = model.cachedBigPurchase(pick) {
                 screen = ready
+                failure = nil
+                waiting = false
                 return
             }
-            working = true
-            defer { working = false }
-            do {
-                screen = try await model.bigPurchase(pick)
-                failure = nil
-            } catch {
-                failure = error.localizedDescription
+            await slowAnswer($waiting) {
+                try await model.bigPurchase(pick)
+            } landed: {
+                switch $0 {
+                case .success(let ready):
+                    screen = ready
+                    failure = nil
+                case .failure(let error): failure = error.localizedDescription
+                }
             }
         }
+        .speaksWait(waiting, done: failure == nil ? screen.map { $0.prompt ?? $0.count ?? $0.empty ?? "" } : nil)
         .sensoryFeedback(.selection, trigger: pick)
         .refusalAlert($refusal)
     }
@@ -62,23 +67,23 @@ struct BigPurchaseView: View {
                     .foregroundStyle(Color.inkSecondary)
                 choices(s.eventsLabel) {
                     ForEach(s.events) { e in
-                        Chip(label: e.label, on: e.on) {
-                            pick.event = e.on ? nil : e.id
+                        Chip(label: e.label, on: pick.event == e.id) {
+                            pick.event = pick.event == e.id ? nil : e.id
                             pick.all = false
                         }
                     }
                 }
                 choices(s.amountLabel) {
                     ForEach(s.amounts) { a in
-                        Chip(label: a.label, on: a.on) {
-                            pick.amount = a.on ? nil : a.value
+                        Chip(label: a.label, on: pick.amount == a.value) {
+                            pick.amount = pick.amount == a.value ? nil : a.value
                             pick.all = false
                         }
                     }
                 }
                 choices(s.monthsLabel) {
                     ForEach(s.months) { m in
-                        Chip(label: m.label, on: m.on) {
+                        Chip(label: m.label, on: pick.months.map { $0 == m.value } ?? m.on) {
                             pick.months = m.value
                             pick.all = false
                         }
@@ -86,7 +91,7 @@ struct BigPurchaseView: View {
                 }
                 FlowLayout {
                     ForEach(s.kinds) { k in
-                        Chip(label: k.label, on: k.on) {
+                        Chip(label: k.label, on: pick.business == (k.id == "business")) {
                             pick.business = k.id == "business"
                             pick.all = false
                         }
@@ -123,8 +128,7 @@ struct BigPurchaseView: View {
                 }
             }
             .surfaceRows()
-            .opacity(working ? 0.5 : 1)
-            .animation(.default, value: working)
+            .dimmedWhile(waiting)
 
             if s.prompt == nil {
                 Section {
