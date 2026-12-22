@@ -141,13 +141,16 @@ nonisolated struct DealsInbox: Sendable {
             let bytes = try JSONEncoder().encode(value)
             try manager.createDirectory(at: folder, withIntermediateDirectories: true,
                                         attributes: [.protectionKey: FileProtectionType.complete])
-            try secure(folder)
+            try excludeFromBackup(folder)
+            // Each file's own class is what counts.
+            try? protect(folder)
             defer { try? manager.removeItem(at: temporary) }
             guard manager.createFile(atPath: temporary.path, contents: nil,
                                      attributes: [.protectionKey: FileProtectionType.complete])
             else { throw Failure.failed }
             // Secured before it holds anything, so no backup can catch it.
-            try secure(temporary)
+            try excludeFromBackup(temporary)
+            try protect(temporary)
             let handle = try FileHandle(forWritingTo: temporary)
             defer { try? handle.close() }
             try handle.write(contentsOf: bytes)
@@ -159,7 +162,7 @@ nonisolated struct DealsInbox: Sendable {
         }
     }
 
-    private func secure(_ path: URL) throws {
+    private func excludeFromBackup(_ path: URL) throws {
         var target = path
         var changes = URLResourceValues()
         changes.isExcludedFromBackup = true
@@ -167,8 +170,16 @@ nonisolated struct DealsInbox: Sendable {
         target.removeAllCachedResourceValues()
         guard try target.resourceValues(forKeys: [.isExcludedFromBackupKey]).isExcludedFromBackup == true
         else { throw Failure.failed }
+    }
+
+    private func protect(_ path: URL) throws {
         #if os(iOS) && !targetEnvironment(simulator)
-        guard try target.resourceValues(forKeys: [.fileProtectionKey]).fileProtection == .complete
+        var target = path
+        target.removeAllCachedResourceValues()
+        if try target.resourceValues(forKeys: [.fileProtectionKey]).fileProtection == URLFileProtection.complete { return }
+        try FileManager.default.setAttributes([.protectionKey: FileProtectionType.complete], ofItemAtPath: path.path)
+        target.removeAllCachedResourceValues()
+        guard try target.resourceValues(forKeys: [.fileProtectionKey]).fileProtection == URLFileProtection.complete
         else { throw Failure.failed }
         #endif
     }
