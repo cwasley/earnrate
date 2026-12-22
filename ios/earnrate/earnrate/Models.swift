@@ -654,7 +654,9 @@ nonisolated struct AnswerDeals: Decodable, Hashable {
         let addedButton: String?
         let hideButton: String?
         let amount: String // "$5 back on $25", for a second deal's short row
+        let brief: String? // "Not added · Ends Jan 30 · Terms apply", under it
         let had: Bool // the dashed box
+        let terms: String? // the bank's own words, quoted, when they can't all be read
         var id: String { key }
     }
 

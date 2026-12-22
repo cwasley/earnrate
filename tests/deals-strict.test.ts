@@ -588,8 +588,6 @@ describe('names of one earnrate merchant that are different businesses', () => {
     ['ESPN', 'ESPN+'],
     ['ChatGPT', 'ChatGPT Plus'],
     ['Royal Farms', 'Royal Farms Gas'],
-    ['Viking Ocean Cruises', 'Viking River Cruises'],
-    ['Viking', 'Viking River Cruises'],
     ['Air Canada', 'Air Canada Rouge'],
     ['ARCO', 'ARCO ampm'],
     ['Resy', 'Resy Pay'],
@@ -599,6 +597,23 @@ describe('names of one earnrate merchant that are different businesses', () => {
     expect(shows(b, b)).toBe(true)
     expect(shows(a, b)).toBe(false)
     expect(shows(b, a)).toBe(false)
+  })
+
+  test.each([
+    ['Viking Ocean Cruises', 'Viking River Cruises'],
+    ['Viking', 'Viking River Cruises'],
+  ])('%s and %s, asked for their deals', (a, b) => {
+    const lists = (query: string, store: string) =>
+      (dealsAtStore({
+        query,
+        deals: file([deal(store, '10% back')]),
+        wallet: WALLET,
+        today: TODAY,
+      })?.rows.length ?? 0) > 0
+    expect(lists(a, a)).toBe(true)
+    expect(lists(b, b)).toBe(true)
+    expect(lists(a, b)).toBe(false)
+    expect(lists(b, a)).toBe(false)
   })
 
   test.each([

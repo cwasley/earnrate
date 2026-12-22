@@ -192,7 +192,7 @@ test('one file holds every bank address and way to open one', () => {
     'case .chase: ("https://secure.chase.com/web/auth/nav?navKey=reviewMerchantOffers&treatment=chase#/logon/logon/chaseOnline", .safari)',
   )
   expect(pages).toContain(
-    'case .usbank: ("https://onlinebanking.usbank.com/auth/login/", .link)',
+    'case .usbank: ("https://onlinebanking.usbank.com/digital/servicing/dominjection/cashback-deals", .link)',
   )
   expect(pages).not.toMatch(/amex/i)
 })

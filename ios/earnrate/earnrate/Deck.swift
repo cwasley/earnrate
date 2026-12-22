@@ -544,6 +544,7 @@ private struct DeckPress: ButtonStyle {
 
 struct AnswerHero: View {
     let pick: Answer.Pick
+    var deal: DealBox?
     let usedLabel: String?
     let used: (RecordTarget) -> Void
     @Environment(\.dynamicTypeSize) private var size
@@ -613,6 +614,7 @@ struct AnswerHero: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(Color.accentColor.opacity(0.1), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
             }
+            if let deal { deal }
             if let usedLabel {
                 UsedButton(label: usedLabel, name: pick.name) {
                     used(RecordTarget(cardId: pick.cardId, name: pick.name, art: pick.art, beatsEveryday: pick.beatsEveryday))
