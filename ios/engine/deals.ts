@@ -18,6 +18,7 @@ import {
   dealWith,
   dealWords,
   isAdded,
+  isMarkedAdded,
   keepDealCards,
   mergeDeals,
   quotedTerms,
@@ -38,7 +39,9 @@ import {
   costsBelowZero,
   lowerFirst,
   monthDay,
+  notEverywhereText,
   pct,
+  shortCardName,
 } from '../../src/engine/text.ts'
 import type { Channel, Recommendation } from '../../src/engine/types.ts'
 import {
@@ -88,6 +91,9 @@ export type AnswerDeals<Art> = {
     figure: string // "$10 back"
     status: 'Added'
     line: string // "Added. $62 meets the $50 minimum. Ends Fri."
+    // Callouts not to show: the one naming this card as what to use if the
+    // pick is declined.
+    hides: string[]
     without: {
       label: string // "Without the deal"
       card: DealCard<Art>
@@ -234,6 +240,7 @@ export function answerDeals<Art>(
           detail: at.detail ?? '',
           amount,
           today: at.today,
+          hides: rec.warnings.filter(namesAsBackup(rec, sure.deal.cardId)),
         })
   return {
     lead: lead?.lead ?? null,
@@ -242,10 +249,27 @@ export function answerDeals<Art>(
   }
 }
 
+function namesAsBackup(rec: Recommendation, cardId: string) {
+  const card = rec.ranked.find((r) => r.cardId === cardId)
+  if (card === undefined) return () => false
+  const name = card.checkoutLabel ?? shortCardName(card.cardName)
+  const [before = '', after = ''] = notEverywhereText('\u0000', name).split(
+    '\u0000',
+  )
+  return (warning: string) =>
+    warning.startsWith(before) && warning.endsWith(after)
+}
+
 function leadOf<Art>(
   sure: DealHere & { dollars: number },
   card: CardNamer<Art>,
-  at: { pickId: string; detail: string; amount: number; today: string },
+  at: {
+    pickId: string
+    detail: string
+    amount: number
+    today: string
+    hides: string[]
+  },
 ) {
   const own = card(sure.deal.cardId)
   const pick = card(at.pickId)
@@ -264,6 +288,7 @@ function leadOf<Art>(
       figure,
       status: 'Added' as const,
       line,
+      hides: at.hides,
       without: {
         label: WITHOUT_DEAL,
         card: pick,
@@ -327,6 +352,7 @@ export type DealListRow<Art> = {
   card: DealCard<Art>
   amount: string // "$10 back on $50"
   added: boolean
+  marked: boolean // added only by the person's word: "Not added" takes it back
   detail: string | null // "Ends Fri", after "Added · " when added
   had: boolean
 }
@@ -449,6 +475,7 @@ export function dealsScreen<Art>(
         card: at.card(d.cardId),
         amount: dealAmount(d),
         added: !had && isAdded(d),
+        marked: !had && isMarkedAdded(d),
         detail: had ? `From ${readOn(d.seen)}` : dealEnds(d, today),
         had,
       }

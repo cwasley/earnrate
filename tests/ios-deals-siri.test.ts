@@ -77,6 +77,28 @@ describe('Any deals at a store', () => {
     )
   })
 
+  test('its picker offers stores, never a kind of purchase', () => {
+    expect(intent).toContain('query: DealStoreQuery())')
+    const query = between(intents, 'struct DealStoreQuery', '\n}\n')
+    expect(query).toContain('found.filter { $0.kind != .place }')
+    expect(query).toContain('suggestedStores(only: true)')
+    expect(
+      between(swift('AppModel.swift'), 'func suggestedStores(', '\n    }\n'),
+    ).toContain('let named = only ? [] : (loaded?.quick ?? []) + recents')
+    expect(
+      suggest({ query: 'Groceries' }).suggestions.map((s) => s.kind),
+    ).toEqual(['place'])
+    expect(
+      suggest({ query: 'Fern Bakery' }).suggestions.map((s) => [
+        s.text,
+        s.kind,
+      ]),
+    ).toEqual([['Fern Bakery', 'search']])
+    expect(between(intents, 'struct WhichCardIntent', '\n}\n')).not.toContain(
+      'DealStoreQuery',
+    )
+  })
+
   test("never keeps the store asked about, nor offers a saved deal's", () => {
     expect(intent).not.toContain('remember(')
     expect(intents).not.toContain('deals: true')
@@ -88,6 +110,9 @@ describe('Any deals at a store', () => {
     expect(known.map((s) => s.text)).toEqual(['Harbor Drug'])
     expect(intents).toContain(
       'return named ? found : found + [StoreEntity(id: asked)]',
+    )
+    expect(intents).toContain(
+      'return known ? stores : stores + [StoreEntity(id: asked)]',
     )
     expect(
       dealsAtStore({

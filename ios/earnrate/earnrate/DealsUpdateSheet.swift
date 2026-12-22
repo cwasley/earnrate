@@ -323,6 +323,7 @@ private struct DealsReminderAsk: View {
     @AppStorage("dealsReminderAnswered") private var answered = false
     @State private var pending = false
     @State private var justSet = false
+    @State private var inSettings = false
 
     var body: some View {
         if !model.dealsRemind, !answered {
@@ -338,6 +339,10 @@ private struct DealsReminderAsk: View {
                 }
             }
             .surfaceRows()
+            // Back from the Settings app, where they were just allowed.
+            .onChange(of: model.notificationsAllowed) { _, allowed in
+                if inSettings, allowed { accept() }
+            }
         } else if justSet {
             Section {
                 Text("You'll get a reminder once a month.")
@@ -348,9 +353,13 @@ private struct DealsReminderAsk: View {
 
     private func accept() {
         if model.notificationsDenied {
-            if let url = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(url) }
+            if let url = URL(string: UIApplication.openNotificationSettingsURLString) {
+                inSettings = true
+                openURL(url)
+            }
             return
         }
+        inSettings = false
         pending = true
         Task {
             if await model.setDealsReminder(true) {

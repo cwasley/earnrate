@@ -639,6 +639,7 @@ nonisolated struct AnswerDeals: Decodable, Hashable {
         let figure: String // "$10 back"
         let status: String // "Added", the start of `line`
         let line: String
+        let hides: [String] // callouts not to show under it
         let without: Without
     }
 
@@ -652,6 +653,7 @@ nonisolated struct AnswerDeals: Decodable, Hashable {
         let pays: String?
         let open: String? // "Open Chase"
         let addedButton: String?
+        let notAddedButton: String? // takes back "I added it"
         let hideButton: String?
         let amount: String // "$5 back on $25", for a second deal's short row
         let brief: String? // "Not added · Ends Jan 30 · Terms apply", under it
@@ -711,6 +713,7 @@ nonisolated struct DealsScreen: Decodable, Hashable {
         let card: DealCard
         let amount: String
         let added: Bool
+        let marked: Bool // added only by the person's word
         let detail: String?
         let had: Bool
         var id: String { key }

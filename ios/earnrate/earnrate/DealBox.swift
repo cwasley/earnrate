@@ -37,7 +37,8 @@ struct DealBox: View {
                                       style: StrokeStyle(lineWidth: 1, dash: first.had ? [4, 3] : []))
                 }
             }
-            if let edited {
+            // A deal marked added has Not added, unless it's now in the pick's place.
+            if let edited, edited.edit == .hide || !rows.contains(where: { $0.key == edited.key }) {
                 DealUndo(edited: edited, edit: edit)
             }
         }
@@ -196,6 +197,10 @@ private struct DealButtons: View {
             if let added = row.addedButton {
                 Button(added) { edit(row.key, .added) }
                     .buttonStyle(DealTextButton(inset: 8))
+            }
+            if let notAdded = row.notAddedButton {
+                Button(notAdded) { edit(row.key, .notAdded) }
+                    .buttonStyle(DealTextButton())
             }
             if let hide = row.hideButton {
                 Button(hide) { edit(row.key, .hide) }

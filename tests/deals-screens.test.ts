@@ -120,6 +120,20 @@ describe('the Deals page', () => {
     ])
   })
 
+  test("a deal the person marked can be taken back, a bank's own can't", () => {
+    const [first] = screen({ query: 'harb' }).rows
+    const marked = editDeal({
+      deals: FILE,
+      key: first?.key ?? '',
+      edit: 'added',
+    })
+    if (!marked.ok) throw new Error('Not saved')
+    const rows = screen({ deals: marked.deals }).rows
+    expect(rows.filter((r) => r.marked).map((r) => r.key)).toEqual([first?.key])
+    expect(rows.filter((r) => r.added).length).toBeGreaterThan(1)
+    expect(screen().rows.some((r) => r.marked)).toBe(false)
+  })
+
   test('its filters and search', () => {
     const names = (more: Parameters<typeof screen>[0]) =>
       screen(more).rows.map((r) => r.store)

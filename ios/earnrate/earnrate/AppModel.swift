@@ -3818,10 +3818,11 @@ struct BillRequest: Equatable {
 
     // The everyday purchases, recent searches and well-known stores, for
     // Siri to offer and to match by name.
-    func suggestedStores() async -> [StoreEntity] {
+    // `only` leaves out what can be a kind of purchase.
+    func suggestedStores(only: Bool = false) async -> [StoreEntity] {
         var loaded = home
         if loaded == nil { loaded = try? await request("home", Self.homeFields) }
-        let named = (loaded?.quick ?? []) + recents
+        let named = only ? [] : (loaded?.quick ?? []) + recents
         let stores = named.map { StoreEntity(id: $0) }
             + (loaded?.siriStores ?? []).map { StoreEntity(id: $0.name, synonyms: $0.also) }
         var seen = Set<String>()

@@ -701,6 +701,40 @@ describe('words', () => {
   })
 })
 
+describe('an unclear deal in the list shows a minimum its terms state', () => {
+  const MORE = "More terms on the bank's page."
+  const listed = (amount: string, terms: string | null) => {
+    const deals = file([deal('Best Buy', amount, { terms })])
+    expect(deals.deals[0]?.unclear).toBe(true)
+    return dealsScreen({ deals, wallet: WALLET, today: TODAY })?.rows[0]?.amount
+  }
+
+  test.each([
+    ['$20 back', `Spend $100 or more, get $20 back · ${MORE}`, ' on $100'],
+    ['10% cash back', 'Spend $50 or more. New customers only.', ' on $50'],
+    ['10% back, up to $20', `Spend $50 or more. ${MORE}`, ', $50 minimum'],
+  ])('%s · %s', (amount, terms, more) => {
+    expect(listed(amount, terms)).toBe(amount + more)
+  })
+
+  test.each([
+    // The amount has it already.
+    ['Spend $25, earn $5 back', MORE],
+    // None is stated, or it's one of several.
+    ['$20 back', MORE],
+    ['$20 back', 'Spend $50 or more. Spend $100 or more.'],
+    ['$20 back', 'Spend $50 or more. New customers must spend $100.'],
+    ['$20 back', 'Spend $50 or more. Half that minimum in store.'],
+    ['$30 back', 'Spend $50 or more on 3 separate purchases'],
+    // It goes with another reward, or can't be this one's.
+    ['$10 back', 'Spend $100 or more, get $20 back'],
+    ['$30 back', 'Spend $20 or more'],
+    ['Get double rewards', 'Spend $50 or more'],
+  ])('and none it is not sure of: %s · %s', (amount, terms) => {
+    expect(listed(amount, terms)).toBe(amount)
+  })
+})
+
 test('the same file text is read once, and changed text is read again', () => {
   const first = file([deal('Best Buy', '10% back')])
   const second = file([deal('Best Buy', '20% back')])
@@ -810,7 +844,7 @@ describe("the iPhone reader's own output", () => {
       ['Little Owl Toyshop', '$12.50 back'],
       ['Moss & Main Books', '5% back'],
       ['Quarry Road Cycles', '$20 back on $100'],
-      ['Tandem Fox Luggage', '$20 back'],
+      ['Tandem Fox Luggage', '$20 back on $100'],
     ])
     expect(result.deals.deals.some((d) => d.cardId === USBANK)).toBe(false)
   })

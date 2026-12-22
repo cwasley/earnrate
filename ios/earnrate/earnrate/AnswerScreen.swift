@@ -451,7 +451,7 @@ private struct AnswerList: View {
                                 markEnrolled(line.cardId, line.credit)
                             }
                         }
-                        ForEach(answer.callouts, id: \.self) { line in
+                        ForEach(answer.callouts.filter { lead?.hides.contains($0) != true }, id: \.self) { line in
                             Label {
                                 Text(line)
                             } icon: {
