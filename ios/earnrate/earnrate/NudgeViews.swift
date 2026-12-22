@@ -729,11 +729,12 @@ struct ShoppingControls: View {
                 openSettings()
             }
         case .ready:
-            if needsAlways, nudges.access != .always {
+            let notStarted = failed || nudges.shortcutStart == .failed
+            if needsAlways || nudges.shortcutStart == .needsAlways, nudges.access != .always {
                 let why = nudges.access == .whileUsing ? text.denied.whileUsing : text.denied.location
                 StoreNudgesSection.Problem(text: why, button: text.denied.open) { openSettings() }
             }
-            if failed {
+            if notStarted {
                 Text(ShoppingCopy.notStarted)
                     .foregroundStyle(Color.caution)
             }
@@ -751,7 +752,7 @@ struct ShoppingControls: View {
                         asking = false
                     }
                 } label: {
-                    Text(failed ? ShoppingCopy.tryAgain : ShoppingCopy.start)
+                    Text(notStarted ? ShoppingCopy.tryAgain : ShoppingCopy.start)
                         .frame(maxWidth: .infinity, minHeight: 26)
                 }
                 .buttonStyle(FeatureActionStyle(feature: .startShopping))

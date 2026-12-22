@@ -162,6 +162,7 @@ struct HereScreen: View {
         .featureTitle(model.home?.here.title ?? "")
         .task(id: attempt) { await find() }
         .task { await checkTrip() }
+        .onDisappear { StoreNudges.shared.forgetShortcutStart() }
         // A kind picked on a place's answer shows when coming back.
         .onChange(of: PlaceKinds.shared.revision) {
             Task { await relist() }
