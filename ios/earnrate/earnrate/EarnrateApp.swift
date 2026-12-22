@@ -37,14 +37,16 @@ import WidgetKit
 }
 
 enum Route: Hashable {
-    case answer(String, personal: Bool = false)
+    // `outside`: opened by a tap outside the app, so it starts on its own
+    // default, not the choice last tapped here (AnswerChoiceMemory).
+    case answer(String, personal: Bool = false, outside: Bool = false)
     case here
     // A place Card for here found, or a watched one; `shown`, the card the
     // trip's Lock Screen showed there; `tap`, one per accepted Lock Screen tap
     // so each opens its own answer; `use`, a nudge's I used it, which opens
     // the record sheet for the card it named.
     case place(String, kind: String?, from: String? = nil, at: Spot? = nil, shown: String? = nil, tap: String? = nil,
-               use: NudgeRecord? = nil)
+               use: NudgeRecord? = nil, outside: Bool = false)
     case card(String)
     case keep(String) // a saved card's page at its fee section, from a fee reminder
     case offer(String) // a card's page at its welcome offer, from an offer watch
@@ -212,10 +214,10 @@ extension View {
         // for Groceries); the id makes it a new screen that loads its own.
         navigationDestination(for: Route.self) { route in
             switch route {
-            case .answer(let asked, let personal): AnswerScreen(query: asked, personal: personal).id(route)
+            case .answer(let asked, let personal, let outside): AnswerScreen(query: asked, personal: personal, outside: outside).id(route)
             case .here: HereScreen()
-            case .place(let name, let kind, let from, let at, let shown, let tap, let use):
-                AnswerScreen(query: name, kind: kind, kindFrom: from, whole: true, at: at, personal: shown != nil, shown: shown, use: use).id("\(name)|\(kind ?? "")|\(shown ?? "")|\(tap ?? "")|\(use?.delivery ?? "")")
+            case .place(let name, let kind, let from, let at, let shown, let tap, let use, let outside):
+                AnswerScreen(query: name, kind: kind, kindFrom: from, whole: true, at: at, personal: shown != nil, shown: shown, use: use, outside: outside).id("\(name)|\(kind ?? "")|\(shown ?? "")|\(tap ?? "")|\(use?.delivery ?? "")|\(outside)")
             case .card(let id): CardPageView(id: id).id(id)
             case .keep(let id): CardPageView(id: id, feeFirst: true).id("keep|\(id)")
             case .offer(let id): CardPageView(id: id, offerFirst: true).id("offer|\(id)")
