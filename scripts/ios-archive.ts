@@ -43,7 +43,8 @@ export type Kind = 'preview' | 'app-store'
 
 export type Command =
   | { command: 'archive'; out: string; preview: boolean }
-  | { command: 'kind' | 'check'; archive: string }
+  | { command: 'kind'; archive: string }
+  | { command: 'check'; archive: string }
   | { command: 'upload'; archive: string; testflightOnly: boolean }
 
 export function parseArchiveArgs(argv: string[]): Command | string {

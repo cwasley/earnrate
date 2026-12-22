@@ -80,7 +80,7 @@ function serve(port: number): void {
         .writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
         .end(readFileSync(file))
   }).listen(port, '127.0.0.1', () => {
-    console.log(`Made-up pages at http://localhost:${port}/chase`)
+    console.log(`Made-up pages at http://localhost:${String(port)}/chase`)
   })
 }
 

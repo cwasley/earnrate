@@ -364,7 +364,10 @@ describe.skipIf(process.platform !== 'darwin')(
       ]
       bad.forEach((bytes, i) => {
         writeFileSync(
-          path.join(dir, `0000000${i}-0000-7000-8000-000000000000.json`),
+          path.join(
+            dir,
+            `0000000${String(i)}-0000-7000-8000-000000000000.json`,
+          ),
           bytes,
         )
       })
