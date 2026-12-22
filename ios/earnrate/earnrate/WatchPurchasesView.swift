@@ -13,6 +13,7 @@ struct WatchPurchasesView: View {
     @State private var named: [String: String] = [:]
     @State private var busy = false
     @State private var refusal: String?
+    @State private var refusalTitle = Self.countFailed
     @State private var editing: WatchBooking.Review?
     @State private var typed = ""
     @State private var disconnecting = false
@@ -20,6 +21,8 @@ struct WatchPurchasesView: View {
     @State private var paired = false
     @State private var attempt = 0
     static let disconnectAnchor = "disconnect"
+    static let countFailed = "Couldn't count this purchase"
+    static let cardRemoved = "This card isn't in My wallet anymore"
 
     private var fixture: Bool {
         #if DEBUG
@@ -100,6 +103,7 @@ struct WatchPurchasesView: View {
                 .keyboardType(.decimalPad)
             Button("Confirm") {
                 guard let item = editing else { return }
+                refusalTitle = Self.countFailed
                 guard let cents = Self.cents(typed) else {
                     Task { refusal = "Enter the amount you paid." }
                     return
@@ -124,7 +128,7 @@ struct WatchPurchasesView: View {
         } message: {
             Text("Its picks are cleared. Purchases it sent stay here.")
         }
-        .refusalAlert($refusal)
+        .refusalAlert($refusal, title: refusalTitle)
     }
 
     // MARK: Rows
@@ -189,7 +193,7 @@ struct WatchPurchasesView: View {
             } else {
                 line.font(.subheadline)
             }
-            if let reason = Self.reason(item.kind) {
+            if let reason = removed(item) ? Self.cardRemoved : Self.reason(item.kind) {
                 Text(reason)
                     .font(.footnote)
                     .foregroundStyle(Color.inkSecondary)
@@ -204,7 +208,7 @@ struct WatchPurchasesView: View {
     }
 
     @ViewBuilder private func actions(_ item: WatchBooking.Review) -> some View {
-        if item.countable, let cents = item.cents {
+        if item.countable, !removed(item), let cents = item.cents {
             if item.kind == .held("capacity") {
                 Button("Try again") { Task { await confirm(item, cents: cents) } }
                     .buttonStyle(AccentButtonStyle())
@@ -344,6 +348,20 @@ struct WatchPurchasesView: View {
         return log.entries.count < ApplePayLog.kept || log.entries.contains { !$0.needsTap }
     }
 
+    private func removed(_ item: WatchBooking.Review) -> Bool {
+        item.cardRemoved(held: held)
+    }
+
+    // Nil until the wallet has loaded, and while it has a problem:
+    // `walletCards` leaves out a held card the card data doesn't know.
+    private var held: Set<String>? {
+        #if DEBUG
+        if fixture { return WatchReviewFixtures.held }
+        #endif
+        guard model.walletLoaded, model.walletProblems.isEmpty else { return nil }
+        return Set(model.walletCards.map(\.id))
+    }
+
     private func cardName(_ id: String) -> String {
         model.walletCards.first { $0.id == id }?.shortName ?? named[id] ?? ""
     }
@@ -376,7 +394,7 @@ struct WatchPurchasesView: View {
             queue.removeAll { $0.id == item.id }
             return
         }
-        await run { try await model.confirmWatch(item, cents: cents) }
+        await run(Self.countFailed) { try await model.confirmWatch(item, cents: cents) }
     }
 
     private func discard(_ item: WatchBooking.Review) async {
@@ -384,17 +402,18 @@ struct WatchPurchasesView: View {
             queue.removeAll { $0.id == item.id }
             return
         }
-        await run { try await model.discardWatch(item) }
+        await run("Couldn't discard this purchase") { try await model.discardWatch(item) }
     }
 
     private func undo(_ entry: PurchaseEntry) async {
         guard !fixture else { return }
-        await run(undo: true) { try await ApplePayLog.shared.undo(entry) }
+        await run("Couldn't undo this purchase", undo: true) { try await ApplePayLog.shared.undo(entry) }
     }
 
-    private func run(undo: Bool = false, _ work: () async throws -> Void) async {
+    private func run(_ failed: String, undo: Bool = false, _ work: () async throws -> Void) async {
         guard !busy else { return }
         busy = true
+        refusalTitle = failed
         defer {
             busy = false
             attempt += 1
@@ -409,6 +428,10 @@ struct WatchPurchasesView: View {
             refusal = "This is from before you cleared your spending."
         } catch SpendFailure.conflict where undo {
             refusal = "Your wallet changed. This purchase can't be undone."
+        } catch WatchBooking.NotBooked.review("stale") {
+            // The engine's `countWatchHeld` allows any other wallet change, so
+            // from a count this is always a card no longer held.
+            refusal = "\(Self.cardRemoved)."
         } catch WatchBooking.NotBooked.review(let reason) {
             refusal = Self.reason(.held(reason)).map { "\($0)." } ?? "Couldn't be counted."
         } catch {
@@ -472,6 +495,8 @@ extension AppModel {
 // `-EarnrateOpen settings:watch-purchases`: the review's rows from fixtures,
 // never read from or written to the inbox or the purchase log.
 enum WatchReviewFixtures {
+    static let held: Set<String> = ["amex-blue-cash-preferred", "chase-sapphire-preferred", "wells-fargo-active-cash"]
+
     static func queue(now: Date) -> [WatchBooking.Review] {
         [
             WatchBooking.Review(event: "fixture-estimate", kind: .estimate, date: now.addingTimeInterval(-40 * 60),
@@ -481,6 +506,8 @@ enum WatchReviewFixtures {
                                 store: "Shell", cardId: "chase-sapphire-preferred", cents: 4127, countable: true),
             WatchBooking.Review(event: "fixture-match", kind: .match, date: now.addingTimeInterval(-30 * 3600),
                                 store: "Target", cardId: "wells-fargo-active-cash", cents: 2318),
+            WatchBooking.Review(event: "fixture-removed", kind: .held("stale"), date: now.addingTimeInterval(-50 * 3600),
+                                store: "CVS", cardId: "citi-double-cash", cents: 1862, countable: true),
         ]
     }
 
