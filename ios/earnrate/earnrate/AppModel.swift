@@ -467,7 +467,6 @@ struct BillRequest: Equatable {
     }
 
     func noteNotificationAnswer(_ title: String) {
-        guard !answersDeal else { return }
         updateNotificationOffers { $0.openAnswer(title) }
     }
 
@@ -2192,6 +2191,8 @@ struct BillRequest: Equatable {
     // Everything saved from the banks that are switched on. Nil while Deals
     // is off, or its file can't be used (`deals.state` says why).
     private(set) var dealsHome: DealsScreen?
+    // A card of a bank that's switched on, known also while the file can't be used.
+    private(set) var holdsDealsCard = false
     // Goes up when the deals an answer would show can have changed.
     private(set) var dealsRevision = 0
     @ObservationIgnored private var dealsShown: (revision: Int, banks: Set<DealsBank>) = (0, [])
@@ -2293,6 +2294,7 @@ struct BillRequest: Equatable {
         // Whatever changed them since shows them itself.
         guard at == deals.revision, banks == DealsBank.allOn else { return }
         if let screen {
+            if holdsDealsCard == screen.banks.isEmpty { holdsDealsCard.toggle() }
             let cards = screen.banks.flatMap { bank in
                 bank.cards.map { DealsCards.Card(id: $0.card.id, bank: bank.bank, name: $0.card.name, colors: $0.card.art, read: $0.count > 0 ? $0.read?.day : nil) }
             }

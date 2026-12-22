@@ -11,17 +11,18 @@ nonisolated enum Day {
 let screens = try JSONDecoder().decode([String: DealsScreen].self, from: Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[1])))
 let today = "2026-12-21"
 
-func say(_ name: String, _ screen: String, unread: [DealsUnread] = [], adding: Bool? = nil, picked: DealsBank? = nil) {
+func say(_ name: String, _ screen: String, unread: [DealsUnread] = [], adding: Bool? = nil, picked: DealsBank? = nil,
+         since: String = today, now: String = today) {
     let home = screens[screen]!
-    let round = DealsRound(banks: home.banks, unread: unread, adding: adding ?? DealsRound.adding(home), picked: picked, today: today)
+    let round = DealsRound(banks: home.banks, unread: unread, adding: adding ?? DealsRound.adding(home), picked: picked, since: since, today: now)
     print("\(name): \(round.title)")
     for row in round.rows {
         print("  \(row.mark) | \(row.name) | \(row.detail) | \(row.note ?? "-") | \(row.card.id)\(row.failed ? " | failed" : "")")
     }
 }
 
-func missed(_ bank: DealsBank, _ day: String) -> DealsUnread {
-    DealsUnread(bank: bank, cardId: nil, day: day, reason: "too_little", read: 3, pageSays: 112)
+func missed(_ bank: DealsBank, _ day: String, card: String? = nil) -> DealsUnread {
+    DealsUnread(bank: bank, cardId: card, day: day, reason: "too_little", read: 3, pageSays: 112)
 }
 
 say("nothing", "none")
@@ -40,6 +41,17 @@ say("one of two", "oneOfTwo", adding: true)
 say("one of two, opened again", "oneOfTwo")
 say("one of two, a month ago", "oneOfTwoBefore")
 say("both of two", "bothOfTwo")
+say("first time, chase missed a day after it was read", "yesterday", unread: [missed(.chase, today)])
+say("first time, chase missed the day it was read", "chase", unread: [missed(.chase, today)])
+say("past midnight, chase read before it", "chaseNow", since: today, now: "2026-12-22")
+say("past midnight, chase missed after it", "both", unread: [missed(.chase, "2026-12-22")], since: today, now: "2026-12-22")
+say("one of two, the finished one missed", "oneOfTwo", unread: [missed(.chase, today, card: "chase-freedom-unlimited")])
+say("one of two, the other missed", "oneOfTwo", unread: [missed(.chase, today, card: "chase-sapphire-preferred")])
+say("both of two yesterday, one missed", "bothOfTwoYesterday", unread: [missed(.chase, today, card: "chase-sapphire-preferred")], adding: true)
+
+for state in [DealsState.unopened, .missing, .kept, .locked, .damaged, .newer, .failed] {
+    print("\(state): \(state.trouble ?? "-")\(state.passes ? " | may pass" : "")")
+}
 
 let mail = DealsReport.email("Chase", missed(.chase, today), version: "1.9 (90)")!
 print(mail.absoluteString.removingPercentEncoding!)

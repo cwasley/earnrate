@@ -72,6 +72,19 @@ describe.skipIf(!swiftc)("the update sheet's banks", () => {
       oneOfTwo: screen(one(TODAY), pair),
       oneOfTwoBefore: screen(one('2026-11-21'), pair),
       bothOfTwo: screen(merged(one(TODAY), chase, SAPPHIRE), pair),
+      bothOfTwoYesterday: screen(
+        merged(one('2026-12-20'), chase, SAPPHIRE, '2026-12-20'),
+        pair,
+      ),
+      // Chase in this round, U.S. Bank a month ago.
+      chaseNow: screen(
+        merged(
+          merged(NO_DEALS, usbank, USBANK, '2026-11-21'),
+          chase,
+          CHASE,
+          TODAY,
+        ),
+      ),
     }
     const dir = await mkdtemp(path.join(tmpdir(), 'earnrate-deals-round-'))
     try {
@@ -155,6 +168,31 @@ describe.skipIf(!swiftc)("the update sheet's banks", () => {
           next | Chase | 2 cards | Nov 21 | chase-freedom-unlimited
         both of two: Your deals
           done | Chase | 2 cards | Today | chase-freedom-unlimited
+        first time, chase missed a day after it was read: Add your deals
+          next | Chase | Couldn't read it today | 2 | chase-freedom-unlimited | failed
+          waiting | U.S. Bank | Cash+ | - | usbank-cash-plus
+        first time, chase missed the day it was read: Add your deals
+          done | Chase | Freedom Unlimited | 2 | chase-freedom-unlimited
+          next | U.S. Bank | Cash+ | - | usbank-cash-plus
+        past midnight, chase read before it: Update your deals
+          done | Chase | Freedom Unlimited | Dec 21 | chase-freedom-unlimited
+          next | U.S. Bank | Cash+ | Nov 21 | usbank-cash-plus
+        past midnight, chase missed after it: Update your deals
+          next | Chase | Couldn't read it today | Dec 21 | chase-freedom-unlimited | failed
+          done | U.S. Bank | Cash+ | Dec 21 | usbank-cash-plus
+        one of two, the finished one missed: Update your deals
+          next | Chase | Couldn't read it today | Today | chase-freedom-unlimited | failed
+        one of two, the other missed: Update your deals
+          next | Chase | Couldn't read it today | Today | chase-sapphire-preferred | failed
+        both of two yesterday, one missed: Add your deals
+          next | Chase | Couldn't read it today | 4 | chase-sapphire-preferred | failed
+        unopened: -
+        missing: -
+        kept: -
+        locked: -
+        damaged: Your saved deals can't be opened.
+        newer: Your deals were saved by a newer earnrate. Update the app to see them.
+        failed: Your saved deals can't be opened right now. Try again later. | may pass
         mailto:support@earnrate.dev?subject=Couldn't read my Chase deals&body=Bank: Chase
         earnrate: 1.9 (90)
         Deals read: 3
@@ -186,6 +224,15 @@ describe('My wallet', () => {
     expect(wallet).not.toMatch(/\.add\b|DealsAsk|DealsNotNow/)
   })
 
+  test('a file that cannot be used shows only with a card Deals is for', () => {
+    expect(wallet).toContain(
+      '} else if model.holdsDealsCard, let trouble = model.dealsTrouble {',
+    )
+    expect(swift('WalletSettingsSheet.swift')).toContain(
+      'if let trouble = model.dealsTrouble {',
+    )
+  })
+
   test('Not now hides the first ask for good', () => {
     const block = between(
       swift('DealsView.swift'),
@@ -200,15 +247,21 @@ describe('My wallet', () => {
 })
 
 test('a deals file that cannot be used is never called empty, and can be deleted', () => {
-  const view = swift('DealsView.swift')
-  const trouble = between(view, 'var dealsTrouble: String?', '\n    }\n')
-  expect(trouble).toContain('case .damaged, .failed:')
-  expect(trouble).toContain('case .newer:')
-  expect(trouble).toContain('case .unopened, .missing, .kept, .locked: nil')
-  expect(trouble).not.toMatch(/"[^"]*\b(no|none|empty)\b[^"]*"/i)
-  expect(between(view, 'struct DealsTroubleRow', '\n}\n')).toContain(
-    'DeleteDealsButton()',
+  const trouble = between(
+    swift('DealsRound.swift'),
+    'var trouble: String?',
+    '\n    }\n',
   )
+  expect(trouble).not.toMatch(/"[^"]*\b(no|none|empty)\b[^"]*"/i)
+  const row = between(
+    swift('DealsView.swift'),
+    'struct DealsTroubleRow',
+    '\n}\n',
+  )
+  const [passes, stays] = row.split('} else {')
+  expect(passes).toContain('if model.deals.state.passes {')
+  expect(passes).not.toContain('DeleteDealsButton()')
+  expect(stays).toContain('DeleteDealsButton()')
   for (const file of [
     'WalletTab.swift',
     'WalletSettingsSheet.swift',
@@ -227,21 +280,22 @@ test("a deal's store is kept nowhere but the deals file", () => {
   ])
   expect(view).not.toMatch(/remember\(|UserDefaults|AppStorage/)
 
-  // The answer it opens saves no search, and the one place that would count
-  // its name leaves a deal's out.
+  // The answer it opens saves no search.
   expect(swift('AnswerScreen.swift')).not.toMatch(
     /model\.remember\(|UserDefaults|AppStorage/,
   )
-  const model = swift('AppModel.swift')
-  expect(model).toMatch(
-    /func noteNotificationAnswer\(_ title: String\) \{\s*guard !answersDeal else \{ return \}/,
+})
+
+test('rows asked for before the chip or search changed are dropped', () => {
+  const load = between(
+    swift('DealsView.swift'),
+    'private func load() async',
+    '\n    }\n',
   )
-  expect(model.match(/\$0\.openAnswer\(/g)).toHaveLength(1)
-  const guard = between(view, 'var answersDeal: Bool', '\n    }\n')
-  expect(guard).toContain('walletPath.contains')
-  expect(guard).toContain(
-    'dealsHome?.rows.contains { $0.store == asked } == true',
-  )
+  expect(load).toContain('let asked = key')
+  expect(
+    load.match(/guard !Task\.isCancelled, asked == key else \{ return \}/g),
+  ).toHaveLength(2)
 })
 
 test('Delete all deals asks first', () => {

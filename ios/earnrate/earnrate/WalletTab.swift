@@ -259,7 +259,7 @@ private struct WalletList: View {
 
             if let block = model.dealsBlock {
                 DealsBlockView(block: block)
-            } else if let trouble = model.dealsTrouble {
+            } else if model.holdsDealsCard, let trouble = model.dealsTrouble {
                 Section { DealsTroubleRow(line: trouble) }
                     .surfaceRows()
             }

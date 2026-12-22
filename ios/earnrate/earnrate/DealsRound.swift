@@ -2,14 +2,15 @@ import Foundation
 
 // The update sheet's list: each bank, whether its page is done, and the one
 // to open next. `adding` is the first time through, when a page saved on an
-// earlier day still counts; an update asks for every page again.
+// earlier day still counts; an update asks for every page again. A page that
+// couldn't be read on a later day than the one saved is still to do.
 nonisolated struct DealsRound: Equatable {
     enum Mark { case done, next, waiting }
 
     struct Row: Equatable, Identifiable {
         let bank: DealsBank
         let name: String
-        let card: DealCard // one still to do, while there is one
+        let card: DealCard // the one not read, or one still to do, while there is one
         let detail: String
         let note: String?
         let mark: Mark
@@ -27,16 +28,23 @@ nonisolated struct DealsRound: Equatable {
     }
 
     // `picked` is the bank tapped, done or not; otherwise the first to do.
-    init(banks: [DealsScreen.Bank], unread: [DealsUnread], adding: Bool, picked: DealsBank?, today: String) {
+    // `since` is the day the round began: what it did stays done past midnight.
+    init(banks: [DealsScreen.Bank], unread: [DealsUnread], adding: Bool, picked: DealsBank?, since: String, today: String) {
         func left(_ bank: DealsScreen.Bank) -> [DealsScreen.Bank.Held] {
-            bank.cards.filter { adding ? $0.read == nil : $0.read?.day != today }
+            bank.cards.filter { held in
+                guard let read = held.read, adding || read.day >= since else { return true }
+                return unread.contains {
+                    $0.bank == bank.bank && ($0.cardId ?? held.card.id) == held.card.id && $0.day > read.day
+                }
+            }
         }
         let next = picked ?? banks.first { !left($0).isEmpty }?.bank
         title = next == nil ? "Your deals" : adding ? "Add your deals" : "Update your deals"
         rows = banks.compactMap { bank in
             let left = left(bank)
-            guard let card = (left.first ?? bank.cards.first)?.card else { return nil }
             let failed = left.isEmpty ? nil : unread.last { $0.bank == bank.bank }
+            let refused = failed.flatMap { page in bank.cards.first { $0.card.id == page.cardId } }
+            guard let card = (refused ?? left.first ?? bank.cards.first)?.card else { return nil }
             let last = bank.cards.compactMap(\.read).max { $0.day < $1.day }
             return Row(
                 bank: bank.bank,
@@ -61,6 +69,21 @@ nonisolated struct DealsRound: Equatable {
         if left == 1 { return "\(name) is left" }
         return left == 0 || left == all ? "\(all) cards" : "\(left) cards left"
     }
+}
+
+nonisolated extension DealsState {
+    // Why the saved deals can't be shown. Never said as having none.
+    var trouble: String? {
+        switch self {
+        case .damaged: "Your saved deals can't be opened."
+        case .failed: "Your saved deals can't be opened right now. Try again later."
+        case .newer: "Your deals were saved by a newer earnrate. Update the app to see them."
+        case .unopened, .missing, .kept, .locked: nil
+        }
+    }
+
+    // A read that failed may work next time, so deleting isn't offered.
+    var passes: Bool { self == .failed }
 }
 
 // The list as shown: a deal just hidden keeps its place, with Undo, until

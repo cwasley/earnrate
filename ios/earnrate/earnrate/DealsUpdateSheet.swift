@@ -11,7 +11,7 @@ struct DealsUpdateSheet: View {
         NavigationStack {
             Group {
                 if let home = model.dealsHome {
-                    DealsRoundPage(home: home)
+                    DealsRoundPage(home: home, today: model.dealsToday)
                 } else {
                     List {
                         if let trouble = model.dealsTrouble {
@@ -39,17 +39,19 @@ private struct DealsRoundPage: View {
     // Kept from when the sheet opened: the last bank's page would otherwise
     // turn a first time through into an update with every bank to do again.
     @State private var adding: Bool
+    @State private var since: String
     @State private var picked: DealsBank?
     @State private var lost = false
 
-    init(home: DealsScreen) {
+    init(home: DealsScreen, today: String) {
         self.home = home
         _adding = State(initialValue: DealsRound.adding(home))
+        _since = State(initialValue: today)
     }
 
     private var round: DealsRound {
-        DealsRound(banks: home.banks, unread: home.banks.compactMap { model.dealsUnread($0.bank) },
-                   adding: adding, picked: picked, today: model.dealsToday)
+        DealsRound(banks: home.banks, unread: model.deals.unread, adding: adding, picked: picked,
+                   since: since, today: model.dealsToday)
     }
 
     var body: some View {

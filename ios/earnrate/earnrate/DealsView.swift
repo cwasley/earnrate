@@ -29,6 +29,9 @@ struct DealsView: View {
     }
 
     private var searching: Bool { !query.isEmpty }
+    private var key: Key {
+        Key(filter: filter, query: query, deals: model.dealsRevision, wallet: model.revision, attempt: attempt)
+    }
 
     var body: some View {
         List {
@@ -84,7 +87,7 @@ struct DealsView: View {
         .textInputAutocapitalization(.never)
         .onChange(of: filter) { hidden = nil }
         .onChange(of: query) { hidden = nil }
-        .task(id: Key(filter: filter, query: query, deals: model.dealsRevision, wallet: model.revision, attempt: attempt)) { await load() }
+        .task(id: key) { await load() }
         .refusalAlert($refusal)
         #if DEBUG
         // `deals:full#list=hide`: just after Hide deal on the first row.
@@ -96,15 +99,17 @@ struct DealsView: View {
         #endif
     }
 
-    // A search is of every deal, whichever chip was on.
+    // A search is of every deal, whichever chip was on. Rows asked for before
+    // the chip or the search changed are dropped.
     private func load() async {
+        let asked = key
         do {
             let next = try await model.dealsList(searching ? .all : filter, query: query)
-            guard !Task.isCancelled else { return }
+            guard !Task.isCancelled, asked == key else { return }
             screen = next
             failed = false
         } catch {
-            guard !Task.isCancelled else { return }
+            guard !Task.isCancelled, asked == key else { return }
             screen = nil
             failed = true
         }
@@ -451,12 +456,14 @@ struct DealsAsk<Buttons: View>: View {
                     .font(.subheadline)
                     .foregroundStyle(Color.inkSecondary)
                     .fixedSize(horizontal: false, vertical: true)
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 12) { buttons }
-                        .fixedSize(horizontal: true, vertical: false)
-                    VStack(alignment: .leading, spacing: 8) { buttons }
+                if Buttons.self != EmptyView.self {
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 12) { buttons }
+                            .fixedSize(horizontal: true, vertical: false)
+                        VStack(alignment: .leading, spacing: 8) { buttons }
+                    }
+                    .padding(.top, 6)
                 }
-                .padding(.top, 6)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -476,36 +483,25 @@ struct DealsNotNow: View {
 }
 
 extension AppModel {
-    // Why the deals on this iPhone can't be shown. Never said as having none.
     var dealsTrouble: String? {
         guard hasCards, PreviewFeatures.on(.deals) else { return nil }
-        return switch deals.state {
-        case .damaged, .failed: "Your saved deals can't be opened."
-        case .newer: "Your deals were saved by a newer earnrate. Update the app to see them."
-        case .unopened, .missing, .kept, .locked: nil
-        }
-    }
-}
-
-extension AppModel {
-    // My wallet is showing a saved deal's store. Its name is kept nowhere but
-    // the deals file: not in recent searches, nor in what offers count.
-    var answersDeal: Bool {
-        walletPath.contains { route in
-            guard case .answer(let asked, _, _) = route else { return false }
-            return dealsHome?.rows.contains { $0.store == asked } == true
-        }
+        return deals.state.trouble
     }
 }
 
 struct DealsTroubleRow: View {
+    @Environment(AppModel.self) private var model
     let line: String
 
     var body: some View {
-        DealsAsk(symbol: "tag.fill", title: "Deals", line: line) {
-            DeleteDealsButton()
-                .font(.subheadline.weight(.semibold))
-                .frame(minHeight: 44)
+        if model.deals.state.passes {
+            DealsAsk(symbol: "tag.fill", title: "Deals", line: line) { EmptyView() }
+        } else {
+            DealsAsk(symbol: "tag.fill", title: "Deals", line: line) {
+                DeleteDealsButton()
+                    .font(.subheadline.weight(.semibold))
+                    .frame(minHeight: 44)
+            }
         }
     }
 }
