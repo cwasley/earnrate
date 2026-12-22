@@ -22,6 +22,7 @@ import {
   keepDealCards,
   mergeDeals,
   quotedTerms,
+  squeezed,
   sureDeal,
   sureDealWords,
   WITH_DEAL,
@@ -301,15 +302,20 @@ function leadOf<Art>(
 }
 
 // Whether a saved deal is at the store asked, on any card and however the
-// purchase is paid.
+// purchase is paid. The name alone is enough here: a store named like a kind
+// of purchase ("The Wine Store") shows no deal, and a hidden deal shows none.
 export const dealNamed = (
   catalog: Catalog,
   saved: unknown,
   at: Pick<DealsQuery, 'names' | 'merchant' | 'today'>,
 ): boolean => {
   const file = savedDeals(saved)
+  if (file === null) return false
+  const asked = new Set(at.names.map(squeezed).filter((n) => n !== ''))
   return (
-    file !== null &&
+    file.deals.some(
+      (d) => asked.has(squeezed(d.store)) && dealState(d, at.today) !== 'gone',
+    ) ||
     dealsAt(catalog, file, {
       ...at,
       held: new Set(file.deals.map((d) => d.cardId)),

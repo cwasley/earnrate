@@ -150,6 +150,43 @@ describe('a store known from a deal', () => {
     expect(named('Harbor Drug', { deals: null })).toBe(false)
     expect(named('Harbor Drug', { today: '2027-06-01' })).toBe(false)
   })
+
+  describe('and named like a kind of purchase', () => {
+    const kinds = saved({
+      [CHASE]: [
+        deal('The Coffee Shop', '10% back'),
+        deal('The Wine Store', '5% back'),
+      ],
+    })
+
+    test.each([
+      'The Coffee Shop',
+      'coffee shop',
+      'The Wine Store',
+      'wine store $40',
+      'the wine store $40',
+      '$40 at the wine store',
+    ])('%s is one, though no deal shows there', (query) => {
+      expect(named(query, { deals: kinds })).toBe(true)
+      expect(answer({ ...BOOKS, query, deals: kinds }).deals ?? null).toBeNull()
+    })
+
+    test('as typed for a place, and when hidden', () => {
+      expect(named('The Wine Store', { deals: kinds, whole: true })).toBe(true)
+      const key = kinds.deals.find((d) => d.store === 'The Wine Store')?.key
+      const hidden = editDeal({ deals: kinds, key: key ?? '', edit: 'hide' })
+      if (!hidden.ok) throw new Error('Not saved')
+      expect(hidden.deals.deals.some((d) => d.hidden)).toBe(true)
+      expect(named('wine store', { deals: hidden.deals })).toBe(true)
+    })
+
+    test('other kinds and stores are not', () => {
+      for (const query of ['Groceries', 'coffee', 'gas station', 'Best Buy'])
+        expect(named(query, { deals: kinds }), query).toBe(false)
+      for (const query of ['coffee shop', 'wine store $40'])
+        expect(named(query), query).toBe(false)
+    })
+  })
 })
 
 describe('the deal box', () => {

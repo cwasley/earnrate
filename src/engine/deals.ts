@@ -983,7 +983,7 @@ export type DealsQuery = {
 }
 
 // "Barnes & Noble" and "barnes and noble" as one run of letters.
-const squeezed = (name: string) =>
+export const squeezed = (name: string) =>
   storeKey(name)
     .replace(/&/g, ' and ')
     .replace(/\band\b|^the /g, '')
