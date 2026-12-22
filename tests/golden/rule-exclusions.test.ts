@@ -114,17 +114,14 @@ describe("Nordstrom Rack's 5% needs the card itself, not Apple Pay or PayPal", (
   goldenTest.each(['apple-pay', 'paypal'] as const)(
     'both cards earn 0 paid with %s',
     (payment) => {
-      const store = 'td-bank-nordstrom-credit-card'
-      expect(
-        rack(store, payment).ranked.find((r) => r.cardId === store),
-      ).toMatchObject({ rate: 0, effectiveReturnPct: 0, matchedRule: null })
-      expect(
-        rack(VISA, payment).ranked.find((r) => r.cardId === VISA),
-      ).toMatchObject({
-        rate: 0,
-        effectiveReturnPct: 0,
-        matchedRule: 'nordstrom-rack-no-points',
-      })
+      for (const cardId of [VISA, 'td-bank-nordstrom-credit-card'])
+        expect(
+          rack(cardId, payment).ranked.find((r) => r.cardId === cardId),
+        ).toMatchObject({
+          rate: 0,
+          effectiveReturnPct: 0,
+          matchedRule: 'nordstrom-rack-no-points',
+        })
     },
   )
 

@@ -40,6 +40,10 @@ rules:
     exclude: { payment: [apple-pay, paypal] }
     rate: 5
     note: No points at Nordstrom Rack. Instead an instant 5% discount in Rack stores and on NordstromRack.com, counted here as 5 points per dollar because a point is worth 1¢ in Notes. Not through Apple Pay, PayPal or Afterpay, and not on gift cards.
+  - id: nordstrom-rack-no-points
+    match: { merchants: [nordstrom-rack] }
+    rate: 0
+    note: Pay with the card itself for 5%.
 rates_note: 'At Nordstrom, these rates are what the card adds on top of the 1 point per dollar every Nordy Club member earns paying any way: a cardmember earns 2 points per dollar there in all, or 3 with Ambassador or Icon status.'
 todo:
   - "Foreign transaction fee not on file: TD's rates table for this card (a PDF, read 2026-11-09) has no foreign transaction row. It works only at Nordstrom, so it doesn't matter abroad."
@@ -67,6 +71,9 @@ evidence:
   - rule: nordstrom-rack
     url: https://www.nordstrom.com/browse/nordy-club/terms-conditions
     quote: 'for their purchases and cannot use Apple Pay, PayPal, or Afterpay'
+  - rule: nordstrom-rack-no-points
+    url: https://www.nordstrom.com/browse/nordy-club/terms-conditions
+    quote: 'No points will be awarded at Nordstrom Rack and Last Chance.'
   - rule: annual_fee
     url: https://www.nordstrom.com/becomecardmember
     quote: 'with no annual or membership fees'
