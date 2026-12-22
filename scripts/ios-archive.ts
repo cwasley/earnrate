@@ -1,8 +1,9 @@
 // yarn ios:archive --out <dir> [--preview]
 // yarn ios:archive kind <archive>
+// yarn ios:archive check <archive or .app>
 // yarn ios:archive upload <archive> [--testflight-only]
 // Archives the iPhone app (App Store unless --preview), says which kind an
-// archive is, and uploads one to App Store Connect. A preview archive only
+// archive is, checks its share extension, and uploads one to App Store Connect. A preview archive only
 // ever uploads for TestFlight internal testing, which App Store Connect
 // won't let anyone submit for App Review.
 import { execFileSync, spawnSync } from 'node:child_process'
@@ -10,6 +11,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   renameSync,
   writeFileSync,
@@ -17,6 +19,7 @@ import {
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { LOCAL_MARKER } from './ios-deals-pages.ts'
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
 const PROJECT = path.join(ROOT, 'ios/earnrate/earnrate.xcodeproj')
@@ -33,13 +36,14 @@ export const PREVIEW_SETTING =
 
 export const USAGE = `yarn ios:archive --out <dir> [--preview]
 yarn ios:archive kind <archive>
+yarn ios:archive check <archive or .app>
 yarn ios:archive upload <archive> [--testflight-only]`
 
 export type Kind = 'preview' | 'app-store'
 
 export type Command =
   | { command: 'archive'; out: string; preview: boolean }
-  | { command: 'kind'; archive: string }
+  | { command: 'kind' | 'check'; archive: string }
   | { command: 'upload'; archive: string; testflightOnly: boolean }
 
 export function parseArchiveArgs(argv: string[]): Command | string {
@@ -49,14 +53,14 @@ export function parseArchiveArgs(argv: string[]): Command | string {
   const unknown = flags.find((flag) => !known.has(flag))
   if (unknown !== undefined) return `Unknown flag ${unknown}.\n${USAGE}`
   const [first, second, ...rest] = words
-  if (first === 'kind' || first === 'upload') {
+  if (first === 'kind' || first === 'check' || first === 'upload') {
     if (second === undefined || rest.length > 0 || flags.includes('--out'))
       return USAGE
     if (flags.includes('--preview'))
       return 'An archive is already a preview or not: --preview goes with archiving.'
-    if (first === 'kind') {
+    if (first !== 'upload') {
       if (flags.includes('--testflight-only')) return USAGE
-      return { command: 'kind', archive: second }
+      return { command: first, archive: second }
     }
     return {
       command: 'upload',
@@ -177,6 +181,116 @@ export function archiveKind(archive: string): Kind {
   return binaryKind(readFileSync(binary))
 }
 
+const DEALS = 'PlugIns/earnrateDeals.appex'
+const DEALS_ID = 'dev.earnrate.app.deals'
+const APP_GROUP = 'group.dev.earnrate.app'
+// What only a simulator's made-up bank pages need.
+const DEBUG_ONLY = [LOCAL_MARKER, '127.0.0.1']
+
+export interface DealsExtension {
+  files: Record<string, Buffer> // every file in it, by its path there
+  id: string | null
+  point: string | null
+  script: string | null // its Info.plist's JavaScript file, without .js
+  // The App Groups it's signed with; null for a build that isn't signed.
+  groups: string[] | null
+}
+
+// Everything wrong with the share extension in a build meant for people.
+// `reader` is the page script as it is in the source.
+export function dealsProblems(
+  extension: DealsExtension | null,
+  reader: Buffer,
+): string[] {
+  if (extension === null) return [`No share extension at ${DEALS}`]
+  const { files, id, point, script, groups } = extension
+  const problems: string[] = []
+  if (id !== DEALS_ID)
+    problems.push(`Its bundle id is ${id ?? 'missing'}, not ${DEALS_ID}`)
+  if (point !== 'com.apple.share-services')
+    problems.push(`It's a ${point ?? 'nameless'} extension, not a share one`)
+  if (script !== 'PageReader')
+    problems.push(`Its page script is ${script ?? 'missing'}, not PageReader`)
+  if (files['PageReader.js']?.equals(reader) !== true)
+    problems.push("Its PageReader.js isn't the one in the source")
+  if (files['PrivacyInfo.xcprivacy'] === undefined)
+    problems.push('It has no PrivacyInfo.xcprivacy')
+  if (groups !== null && !groups.includes(APP_GROUP))
+    problems.push(`It isn't signed for ${APP_GROUP}`)
+  for (const [file, bytes] of Object.entries(files)) {
+    if (file.endsWith('.js') && file !== 'PageReader.js')
+      problems.push(`It holds a second script, ${file}`)
+    for (const text of DEBUG_ONLY)
+      if (bytes.includes(text))
+        problems.push(`${file} holds the debug string ${text}`)
+  }
+  return problems
+}
+
+function plistValue(file: string, key: string): string | null {
+  const result = spawnSync(
+    'plutil',
+    ['-extract', key, 'raw', '-o', '-', file],
+    { encoding: 'utf8' },
+  )
+  return result.status === 0 ? result.stdout.trim() : null
+}
+
+function signedGroups(bundle: string): string[] | null {
+  if (spawnSync('codesign', ['-d', bundle]).status !== 0) return null
+  const xml = spawnSync(
+    'codesign',
+    ['-d', '--entitlements', '-', '--xml', bundle],
+    { encoding: 'utf8' },
+  ).stdout
+  const list =
+    /<key>com\.apple\.security\.application-groups<\/key>\s*<array>([\s\S]*?)<\/array>/.exec(
+      xml,
+    )?.[1] ?? ''
+  return [...list.matchAll(/<string>([^<]*)<\/string>/g)].map((m) => m[1] ?? '')
+}
+
+function readDealsExtension(app: string): DealsExtension | null {
+  const dir = path.join(app, DEALS)
+  if (!existsSync(dir)) return null
+  const info = path.join(dir, 'Info.plist')
+  const files = readdirSync(dir, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    .map((entry) => path.join(entry.parentPath, entry.name))
+  return {
+    files: Object.fromEntries(
+      files.map((file) => [path.relative(dir, file), readFileSync(file)]),
+    ),
+    id: plistValue(info, 'CFBundleIdentifier'),
+    point: plistValue(info, 'NSExtension.NSExtensionPointIdentifier'),
+    script: plistValue(
+      info,
+      'NSExtension.NSExtensionAttributes.NSExtensionJavaScriptPreprocessingFile',
+    ),
+    groups: signedGroups(dir),
+  }
+}
+
+// Throws on a share extension that mustn't ship. A signed one is required in
+// an archive, which is what gets uploaded.
+export function checkDeals(build: string): string {
+  const archived = !build.replace(/\/$/, '').endsWith('.app')
+  const app = archived
+    ? path.join(build, 'Products/Applications/earnrate.app')
+    : build
+  const extension = readDealsExtension(app)
+  const problems = dealsProblems(
+    extension,
+    readFileSync(path.join(ROOT, 'ios/earnrate/DealsShared/PageReader.js')),
+  )
+  if (archived && extension?.groups === null) problems.push("It isn't signed")
+  if (problems.length > 0)
+    throw new Error(`The share extension: ${problems.join('; ')}`)
+  return extension?.groups === null
+    ? 'Share extension is right (not signed, so its App Group is unchecked)'
+    : 'Share extension is right'
+}
+
 function xcodebuild(args: string[], log: string): void {
   const result = spawnSync('xcodebuild', args, {
     cwd: ROOT,
@@ -219,6 +333,7 @@ function archive(out: string, preview: boolean): void {
     throw new Error(
       `Asked for ${kindText(kind)} but the binary is ${kindText(built)}; left at ${working}`,
     )
+  checkDeals(working)
   renameSync(working, final)
   const note = `earnrate ${version} (${build}): ${kindText(kind)}\n${final}\n`
   writeFileSync(path.join(dir, 'build.txt'), note)
@@ -260,6 +375,8 @@ function main(argv: string[]): number {
     if (parsed.command === 'archive') archive(parsed.out, parsed.preview)
     else if (parsed.command === 'kind')
       process.stdout.write(`${kindText(archiveKind(parsed.archive))}\n`)
+    else if (parsed.command === 'check')
+      process.stdout.write(`${checkDeals(parsed.archive)}\n`)
     else upload(parsed.archive, parsed.testflightOnly)
     return 0
   } catch (error) {
