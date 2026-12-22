@@ -83,6 +83,14 @@ describe('the page script', () => {
     expect(json).toMatch(/Sign out/)
   })
 
+  test('a page of 26,000 elements is cut short', () => {
+    const sent = (n: number) =>
+      readPage(page('<i title="a"></i>'.repeat(n)), CHASE).sent
+    expect(sent(24_000).cutShort).toBe(false)
+    expect(sent(26_000)).toMatchObject({ cutShort: true })
+    expect(JSON.stringify(sent(26_000).tree).split('"i"')).toHaveLength(25_000)
+  })
+
   test.each([
     'https://chase.com/offers',
     'https://secure.chase.com/offers',
