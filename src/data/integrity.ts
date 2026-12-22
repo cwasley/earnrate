@@ -730,6 +730,79 @@ const ONLINE_ONLY =
 const OTHER_CHANNEL =
   /\b(?:phone|call|in[- ](?:person|store)|at the counter|by mail)\b|\bonline or\b|\bor online\b/i
 
+// "May not" leaves it unsure, so it's no term.
+const MAY_NOT = /\bmay not\b|\bmight not\b/i
+
+// data/perks.yaml's `purchase_words`: each id, category, store, card and
+// rule it names exists, a kind's word isn't a store's own name, and a card's
+// terms say one thing about each kind and rate.
+function purchaseWordProblems(
+  catalog: Catalog,
+  merchantIds: ReadonlySet<string>,
+  evidence: (
+    where: string,
+    cardId: string,
+    quotes: { url: string; quote: string }[],
+  ) => void,
+): string[] {
+  const {
+    kinds = [],
+    terms = [],
+    sold_in,
+  } = catalog.perks?.purchase_words ?? {}
+  const problems: string[] = []
+  const categories = new Set(catalog.categories.map((c) => c.id))
+  const kindIds = new Set(kinds.map((k) => k.id))
+  for (const id of duplicates(kinds.map((k) => k.id)))
+    problems.push(`perks purchase_words: duplicate kind '${id}'`)
+  const wordOwner = new Map<string, string>()
+  for (const k of kinds) {
+    const where = `perks purchase_words ${k.id}`
+    for (const c of k.hosts ?? [])
+      if (!categories.has(c)) problems.push(`${where}: unknown category '${c}'`)
+    for (const m of Object.values(k.known_as ?? {}))
+      if (!merchantIds.has(m))
+        problems.push(`${where}: unknown merchant '${m}'`)
+    for (const w of k.words ?? []) {
+      if (resolveMerchant(catalog, w, null).merchantId !== null)
+        problems.push(`${where}: '${w}' is a store's name`)
+      if (wordOwner.has(w)) problems.push(`${where}: '${w}' is listed twice`)
+      wordOwner.set(w, k.id)
+    }
+  }
+  for (const c of [...(sold_in?.things ?? []), ...(sold_in?.stores ?? [])])
+    if (!categories.has(c))
+      problems.push(`perks purchase_words sold_in: unknown category '${c}'`)
+  const seen = new Set<string>()
+  for (const t of terms) {
+    const key = `${t.card} ${t.kind} ${t.rule ?? ''} ${t.at ?? ''} ${String(t.pays)} ${(t.stores ?? []).join()}`
+    const where = `perks purchase_words ${key.trim()}`
+    if (seen.has(key)) problems.push(`${where}: listed twice`)
+    seen.add(key)
+    evidence(where, t.card, t.evidence)
+    if (!kindIds.has(t.kind)) problems.push(`${where}: unknown kind`)
+    const card = catalog.cards.find((c) => c.id === t.card)
+    if (
+      card &&
+      t.rule !== undefined &&
+      !card.rules.some((r) => r.id === t.rule)
+    )
+      problems.push(`${where}: ${t.card} has no rule '${t.rule}'`)
+    for (const c of [...(t.categories ?? []), ...(t.hosts ?? [])])
+      if (!categories.has(c)) problems.push(`${where}: unknown category '${c}'`)
+    for (const m of [
+      ...(t.at === undefined ? [] : [t.at]),
+      ...(t.not_at ?? []),
+      ...(t.stores ?? []),
+    ])
+      if (!merchantIds.has(m))
+        problems.push(`${where}: unknown merchant '${m}'`)
+    if (t.evidence.some((e) => MAY_NOT.test(e.quote)))
+      problems.push(`${where}: a "may not" quote doesn't settle it`)
+  }
+  return problems
+}
+
 // data/perks.yaml: every card, credit and store it names exists, a
 // checkout credit is matched (never listed), and each quote is 3-20 words
 // from one of its card's source_urls, so the source check reads it.
@@ -995,6 +1068,7 @@ function perksProblems(
         problems.push(`${where}: the quote is not in the rule note`)
     }
   }
+  problems.push(...purchaseWordProblems(catalog, merchantIds, evidence))
   const offerDays = new Set<string>()
   for (const d of perks.offer_days ?? []) {
     const where = `perks offer_days ${d.card}`

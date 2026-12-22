@@ -47,6 +47,21 @@ export type MerchantResolution = {
   // How it's paid, typed after what's bought: "in store", "in app". The
   // answer then takes `channel` as given.
   channelWords?: string
+  // Words typed with the store that change what's bought or where: a kind of
+  // purchase from data/perks.yaml's `purchase_words`. `at` is the store it's
+  // inside or billed by, `in` that place's category. For a gift card, `of` is
+  // the words that say whose, and `whose` what they come to: the store's
+  // own, another brand's earnrate knows, or not clear ("birthday").
+  // `cards`: store cards that work there because of `at`.
+  said?: {
+    words: string
+    kind: string
+    at: string | null
+    in?: string
+    of?: string
+    whose?: 'own' | 'other' | 'unclear'
+    cards?: string[]
+  }
   // A booking made through a travel site or agency: "Hilton through Chase
   // Travel" is ranked as that site's hotel booking and `brand` names the
   // hotel left out; "hotel through Expedia" keeps the agency, with no brand.
@@ -125,6 +140,8 @@ export type RankedCard = {
   // `place` names the brand in a sentence ("Gap brands"); `where` lists
   // every store, for the cheat sheet's footer only.
   brandOnly?: { where: string; place: string; short: string }
+  // The kind of purchase this card's terms pay nothing on ("gift cards").
+  nothingOn?: string
 }
 
 export type TravelSiteBooking = {

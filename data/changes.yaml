@@ -3,6 +3,111 @@
 # changed a term after earnrate had recorded the old value correctly; see
 # src/schema/changes.ts for the fields.
 
+- version: '2026.12.22.2'
+  date: 2026-12-22
+  changes:
+    - cause: correction
+      cards:
+        [
+          amex-blue-business-cash,
+          amex-blue-business-plus,
+          amex-blue-cash-everyday,
+          amex-blue-cash-preferred,
+          amex-delta-skymiles-blue,
+          amex-delta-skymiles-gold-business,
+          amex-delta-skymiles-gold,
+          amex-delta-skymiles-platinum-business,
+          amex-delta-skymiles-platinum,
+          amex-delta-skymiles-reserve-business,
+          amex-delta-skymiles-reserve,
+          amex-gold,
+          amex-hilton-honors-aspire,
+          amex-hilton-honors-business,
+          amex-hilton-honors-surpass,
+          amex-hilton-honors,
+        ]
+      summary: These cards earn nothing on gift cards, as American Express's terms say. A store's gift card counted as any other purchase there.
+      source: https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/gold-card/25330-10-0#offer-terms
+    - cause: correction
+      cards:
+        [
+          capital-one-kohls-rewards-visa,
+          chase-prime-visa,
+          mylowes-rewards-credit-card,
+          td-bank-nordstrom-visa,
+          td-bank-nordstrom-credit-card,
+          chase-sapphire-reserve,
+          chase-southwest-performance-business,
+          chase-southwest-plus,
+          chase-southwest-premier-business,
+          chase-southwest-premier,
+          chase-southwest-priority,
+          usbank-smartly,
+          td-bank-target-circle-card,
+          apple-card,
+          capital-one-kohls-card,
+          chase-aeroplan,
+          chase-ink-business-cash,
+          chase-sapphire-preferred,
+        ]
+      summary: A bonus rate whose terms leave out gift cards no longer counts when the purchase is a gift card. Where the page leaves out only ones bought online, only those.
+    - cause: addition
+      cards:
+        [
+          td-bank-target-circle-card,
+          capital-one-rei-co-op-mastercard,
+          chase-prime-visa,
+          chase-southwest-plus,
+          chase-southwest-premier,
+          chase-southwest-priority,
+          chase-southwest-premier-business,
+          chase-southwest-performance-business,
+          amex-marriott-bonvoy-bevy,
+          amex-marriott-bonvoy-brilliant,
+          amex-marriott-bonvoy-business,
+        ]
+      summary: Gift cards the card's own terms say do count (other brands' at Target, and REI, Amazon, Southwest and Marriott gift cards) are marked as earning the bonus rate.
+    - cause: correction
+      cards:
+        [
+          chase-sapphire-preferred,
+          td-bank-target-circle-card,
+          usbank-amazon-business,
+          usbank-amazon-prime-business,
+        ]
+      summary: A bonus rate whose terms leave out the pharmacy (Target, Amazon, online groceries) no longer counts on pharmacy purchases.
+    - cause: correction
+      card: sams-club-mastercard
+      summary: Gift cards and prescriptions bought at Sam's Club earn nothing, as the card's terms say.
+      source: https://www.synchrony.com/partner/sams-club
+    - cause: correction
+      cards:
+        [
+          citi-custom-cash,
+          citi-strata,
+          citi-strata-premier,
+          citi-strata-elite,
+          citi-costco-anywhere-visa,
+          citi-costco-anywhere-visa-business,
+          citi-aadvantage-platinum-select,
+          citi-aadvantage-globe,
+        ]
+      summary: The restaurant rate no longer counts at a restaurant inside another business of the kinds each card's terms leave out, such as a hotel, warehouse club or supercenter.
+    - cause: addition
+      card: td-bank-target-circle-card
+      summary: The 5% also counts at a Starbucks inside a Target store.
+      source: https://www.target.com/circlecard
+    - cause: correction
+      cards:
+        [
+          citi-custom-cash,
+          citi-strata,
+          chase-disney-inspire-visa,
+          chase-disney-premier-visa,
+          chase-prime-visa,
+        ]
+      summary: The streaming rate (Whole Foods on Prime Visa) no longer counts when another company bills the purchase, which the cards' terms leave out.
+
 - version: '2026.12.22'
   date: 2026-12-22
   changes:

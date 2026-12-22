@@ -664,6 +664,37 @@ test.each([
   },
 )
 
+test('purchase_words takes only what an issuer states, about real ids', async () => {
+  const catalog = await loadCatalog()
+  const words = catalog.perks?.purchase_words
+  const term = words?.terms.find(
+    (t) => t.card === 'sams-club-mastercard' && t.kind === 'gift-cards',
+  )
+  if (!words || !term?.evidence[0]) throw new Error('Missing the term')
+  term.evidence = [
+    {
+      ...term.evidence[0],
+      quote: 'purchases of gift cards may not earn rewards',
+    },
+  ]
+  term.stores = ['no-such-store']
+  words.kinds[0]?.words?.push('starbucks')
+  words.sold_in.things.push('no-such-category')
+  const where = 'perks purchase_words sams-club-mastercard gift-cards'
+  expect(catalogProblems(catalog)).toEqual(
+    expect.arrayContaining([
+      expect.stringMatching(
+        new RegExp(`^${where}.*: a "may not" quote doesn't settle it$`),
+      ),
+      expect.stringMatching(
+        new RegExp(`^${where}.*: unknown merchant 'no-such-store'$`),
+      ),
+      "perks purchase_words gift-cards: 'starbucks' is a store's name",
+      "perks purchase_words sold_in: unknown category 'no-such-category'",
+    ]),
+  )
+})
+
 test('plain_rule_notes lists exactly the approved rules', async () => {
   const catalog = await loadCatalog()
   const listed = (catalog.perks?.plain_rule_notes ?? [])
