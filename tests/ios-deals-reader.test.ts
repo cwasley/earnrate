@@ -3,6 +3,8 @@ import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { beforeAll, describe, expect, test } from 'vitest'
+import { saveDeals, useCatalog } from '../ios/engine/entry.ts'
+import { loadCatalog } from '../src/data/load.ts'
 import {
   CHASE,
   USBANK,
@@ -10,11 +12,17 @@ import {
   readPage,
   readerSource,
 } from './fixtures/deals/page.ts'
+import {
+  CHASE as CHASE_CARD,
+  USBANK as USBANK_CARD,
+  WALLET,
+} from './golden/deals-fixtures.ts'
 
 const SHARED = path.join(import.meta.dirname, '../ios/earnrate/DealsShared')
 const PAGES = readdirSync(path.join(import.meta.dirname, 'fixtures/deals'))
   .filter((f) => f.endsWith('.html'))
   .sort()
+const catalog = await loadCatalog()
 const swiftFiles = readdirSync(SHARED).filter((f) => f.endsWith('.swift'))
 
 // Made up, and planted in the pages: none may come out the other end.
@@ -22,6 +30,7 @@ const PLANTED = /918273645546|4821|4000|5678|9010|hunter|jordan\.sample/i
 const PLANTED_WORDS = /Jordan|Sample|4,212|balance|accountId|https?:|\.com/i
 
 const addressOf = (file: string) => (file.startsWith('usbank') ? USBANK : CHASE)
+const MORE = "More terms on the bank's page."
 const page = (body: string) =>
   `<!doctype html><html lang="en"><body>${body}</body></html>`
 
@@ -146,6 +155,7 @@ describe.skipIf(process.platform !== 'darwin')(
     let program = ''
 
     beforeAll(() => {
+      useCatalog(catalog)
       const dir = mkdtempSync(path.join(tmpdir(), 'deals-reader-'))
       const main = path.join(dir, 'main.swift')
       writeFileSync(main, MAIN)
@@ -249,8 +259,8 @@ describe.skipIf(process.platform !== 'darwin')(
       ])
       expect(byStore(out, 'terms')).toMatchObject({
         'Fern Bakery': null,
-        'Harbor Lane Hardware': null,
-        'Tandem Fox Luggage': 'Spend $100 or more, get $20 back',
+        'Harbor Lane Hardware': MORE,
+        'Tandem Fox Luggage': `Spend $100 or more, get $20 back · ${MORE}`,
       })
       expect(byStore(out, 'channel')).toMatchObject({
         'Fern Bakery': null,
@@ -343,7 +353,7 @@ describe.skipIf(process.platform !== 'darwin')(
         'On your card 4000 1234 5678 9010',
         'On your card 123-45-6789',
       ])
-        expect(line(card)).toEqual([null, null])
+        expect(line(card)).toEqual([MORE, null])
       expect(line('Min. purchase $1,250')).toEqual([
         'Min. purchase $1,250',
         null,
@@ -408,6 +418,36 @@ describe.skipIf(process.platform !== 'darwin')(
       ['a button for more', `${all(5)}<button>See more offers</button>`],
       ['another number of offers', '<p>86 offers</p>'],
       ['the same number, not said to be all', '<p>5 offers</p>'],
+      ['a number beside the All tab', `${tab('All', true)}<p>5 offers</p>`],
+      ['the number shown', `${tab('All offers', true)}<p>Showing 5 offers</p>`],
+      [
+        "a section's own count",
+        `${tab('All offers', true)}<h2>New this week</h2><p>5 offers</p>`,
+      ],
+      ['a line nothing here knows', `${all(5)}<p>Only the best ones</p>`],
+      ['a typed search', `<input type="search" value="shop" />${all(5)}`],
+      [
+        'a frame that would not open',
+        `${all(5)}<iframe src="https://example.com/x"></iframe>`,
+      ],
+      [
+        'a filter in a sidebar',
+        `<aside><p>Filtered by Dining</p><button>Clear filters</button></aside>${all(5)}`,
+      ],
+      [
+        'a search in a header',
+        `<header><p>5 results for shop</p></header>${all(5)}`,
+      ],
+      ['a filter in a menu', `${all(5)}<nav><p>1 filter applied</p></nav>`],
+      [
+        'more to show in a footer',
+        `${all(5)}<footer><button>Show more</button></footer>`,
+      ],
+      ['more to load in a menu', `${all(5)}<nav><b>Load more</b></nav>`],
+      [
+        'pages in a menu',
+        `${all(5)}<nav aria-label="Pages"><a href="1">1</a><a href="2">2</a><button aria-label="Go to page 2">›</button></nav>`,
+      ],
       ['a page of pages', `${all(5)}<p>Page 1 of 5</p>`],
       ['a next page', `${all(5)}<nav><a href="/2">Next</a></nav>`],
       [
@@ -448,7 +488,11 @@ describe.skipIf(process.platform !== 'darwin')(
       ['a heading', all(5)],
       ['a sentence', '<p>Showing all 5 offers</p>'],
       ['a tab that is on', tab('All (5)', true) + tab('Dining (3)', false)],
-      ['a number beside the All tab', `${tab('All', true)}<p>5 offers</p>`],
+      ['a search not typed in', `<input type="search" />${all(5)}`],
+      [
+        'the footer of the list',
+        `${all(5)}<footer><a href="/p">Privacy</a><p>Member FDIC</p></footer>`,
+      ],
       [
         'a radio button',
         `<label><input type="radio" checked />All</label>${all(5)}`,
@@ -507,7 +551,7 @@ describe.skipIf(process.platform !== 'darwin')(
         ['', 'partial'],
         ['<h1>Cash back deals (18)</h1>', 'partial'],
         ['<p>Showing 18 of 18</p>', 'partial'],
-        ['<h1>All deals (18)</h1>', 'full'],
+        ['<h1>All deals (18)</h1>', 'partial'],
         ['<h1>All deals (10)</h1>', 'full'],
       ] as const) {
         const out = load(every, head)
@@ -533,6 +577,27 @@ describe.skipIf(process.platform !== 'darwin')(
       })
     })
 
+    test('a repeat never hides a gap, told as one deal or as two', () => {
+      const li = (i: number, extra = '') =>
+        `<li><h3>${shop(i)}</h3><p>5% cash back</p>${extra}</li>`
+      const load = (first: string, last: string, head = '') =>
+        deals(
+          page(
+            `<main>${head}<h2>Ending soon</h2><ul>${first}</ul><h2>All deals (4)</h2><ul>${last}</ul></main>`,
+          ),
+          USBANK,
+        )
+      const three = li(0) + li(1) + li(2)
+      expect(load(li(0), three).status).toBe('partial')
+      expect(load(li(0), three, tab('All (4)', true)).status).toBe('partial')
+      expect(load(li(0), three + li(3)).status).toBe('full')
+      const twice = load(
+        li(0, '<p>9 days left</p>'),
+        li(0, '<p>Exp. Jan 1, 2027</p>') + li(1) + li(2),
+      )
+      expect([twice.deals.length, twice.status]).toEqual([4, 'partial'])
+    })
+
     test('filters with counts are not sections of deals', () => {
       const chips = ['Dining (40)', 'Travel (30)', 'Home (20)']
         .map((c) => `<button>${c}</button>`)
@@ -556,6 +621,49 @@ describe.skipIf(process.platform !== 'darwin')(
       expect(out.status).toBe('partial')
       expect(out.deals).toHaveLength(1500)
     }, 30_000)
+
+    test.each([
+      ['letters', 'a'],
+      ['commas and digits', '1,'],
+      ['a mask', 'x'],
+      ['dots', '.'],
+      ['an address', 'a@'],
+      ['account words', 'number-'],
+      ['digits', '7'],
+      ['dollars', '$1'],
+    ])('a long run of %s takes no time', (_name, part) => {
+      const run = part.repeat(100_000 / part.length)
+      const start = performance.now()
+      for (const html of [
+        grid(boxes(3), `<p>${run}</p>`),
+        grid(boxes(3), `<p>${run.slice(0, 999)}</p>`.repeat(100)),
+        grid(boxes(3), `<header><p>${run}</p></header>`),
+        grid(boxes(3) + `<b aria-label="${run}"></b>`),
+      ])
+        expect(deals(html)).toMatchObject({ status: 'partial' })
+      expect(performance.now() - start).toBeLessThan(4000)
+    })
+
+    test('a page of lines before its deals takes no time', () => {
+      const html = grid(boxes(3).repeat(200), '<p>Some words</p>'.repeat(6000))
+      const { json } = readPage(html, 'https://secure.chase.com/x/added')
+      const start = performance.now()
+      expect(JSON.parse(parse(json))).toMatchObject({ page: 'offers' })
+      expect(performance.now() - start).toBeLessThan(4000)
+    })
+
+    test('counts too big to add up are refused', () => {
+      const heads = [
+        '9,000,000,000,000,000,000',
+        '900,000,000,000,000,000',
+        '99,999,999,999,999,999,999',
+      ]
+      for (const n of heads)
+        expect(
+          refused(grid(boxes(3), `<h2>Points (${n})</h2><h2>Miles (${n})</h2>`))
+            .refused,
+        ).toBe('too_little')
+    })
 
     test('a Chase redesign with renamed parts is refused', () => {
       expect(refused(fixture('chase-redesign.html'))).toMatchObject({
@@ -716,19 +824,20 @@ describe.skipIf(process.platform !== 'darwin')(
             `${logo('Shop A logo')}<p>Shop A</p>${extra}${amount}`,
             `<div>${logo('Shop A')}</div><div>${extra}<h3>Shop A</h3>${amount}</div>`,
           ])
-            expect(one(html)).toMatchObject([{ store: 'Shop A', terms: null }])
+            expect(one(html)).toMatchObject([{ store: 'Shop A', terms: MORE }])
       })
 
-      test('an extra line that may be a limit is not dropped', () => {
+      test('an extra line that may be a limit is kept', () => {
         for (const limit of [
           'Not for gift cards',
           'Cap of $50',
           'One per home',
         ])
           expect(
-            none(`${logo('Shop A')}<p>Shop A</p><p>${limit}</p>${amount}`)
-              .refused,
-          ).toBe('nothing')
+            one(`${logo('Shop A')}<p>Shop A</p><p>${limit}</p>${amount}`),
+          ).toMatchObject([
+            { store: 'Shop A', terms: limit.startsWith('Cap') ? MORE : limit },
+          ])
       })
 
       test('a category never becomes the store, nor hides it', () => {
@@ -745,6 +854,35 @@ describe.skipIf(process.platform !== 'darwin')(
         }
       })
 
+      test('a name that cannot be a store is never swapped for the next line', () => {
+        const next = '<p>Gear for every trail</p>'
+        for (const name of ['Sports &amp; Outdoors', 'Best Lantern Deals'])
+          for (const html of [
+            `${logo(`${name} logo`)}<h3>${name}</h3>${next}${amount}`,
+            `<h3>${name}</h3>${next}${amount}`,
+            `<p>${name}</p>${next}${amount}`,
+            `<h3>${name}</h3><div>${next}${amount}</div>`,
+            `${logo(`${name} logo`)}${next}${amount}`,
+            `<i aria-label="${name} 5% cash back"></i>${next}${amount}`,
+          ])
+            for (const address of [CHASE, USBANK])
+              expect(none(html, address)).toMatchObject({
+                refused: 'nothing',
+                unreadable: 1,
+              })
+      })
+
+      test('a greeting is never a store', () => {
+        for (const name of [
+          'Hi Jordan',
+          'Hello, Jordan',
+          'Good morning Jordan',
+        ])
+          expect(none(`<h2>${name}</h2>${amount}`, USBANK).refused).toBe(
+            'nothing',
+          )
+      })
+
       test('one line over different amounts is not a store', () => {
         const html = ['5%', '10%', '15%']
           .map((n) => tile(`${slogan}<p>${n} cash back</p>`))
@@ -755,6 +893,13 @@ describe.skipIf(process.platform !== 'darwin')(
       test('a tile header is not read, so its tile is not either', () => {
         const html = `<article class="commerce-tile"><header><h3>Shop A</h3></header>${slogan}${amount}</article>`
         expect(refused(grid(html)).refused).toBe('nothing')
+        const long = `<div class="commerce-tile"><header><h3>Shop A</h3><p>Est. 1990</p><p>Downtown</p></header>${slogan}${amount}</div>`
+        expect(
+          refused(page(`<div>${all(1)}<div>${long}</div></div>`)),
+        ).toMatchObject({
+          refused: 'nothing',
+          unreadable: 1,
+        })
       })
 
       test.each(['1800Flowers', 'Studio 1893', 'Forever 21', '1-800-Pretend'])(
@@ -771,17 +916,19 @@ describe.skipIf(process.platform !== 'darwin')(
       'Expires 12/31/2026 for Jordan Sample',
       'Spend $50 or more, Jordan',
       'Min. purchase $40 on card ending in 482',
-    ])('a deal whose limit may name the person is unreadable: %s', (line) => {
-      expect(
-        none(`<p>Shop A</p><p>5% cash back</p><p>${line}</p>`).refused,
-      ).toBe('nothing')
+      'On your card ending in 482',
+      'On your card, Jordan Sample',
+      'On your card 4 8 2 1',
+      'Expires 12/31/2026 4821',
+    ])('a line that may name the person leaves only a mark: %s', (line) => {
+      const [deal] = one(
+        `<img src="x.png" alt="Shop A" /><p>Shop A</p><p>5% cash back</p><p>${line}</p>`,
+      )
+      expect(deal?.terms).toBe(MORE)
+      expect(JSON.stringify(deal)).not.toMatch(/jordan|48|4 8/i)
     })
 
-    test('a personal line with no limit is dropped, and the rest kept', () => {
-      const terms = (line: string) =>
-        one(`<p>Shop A</p><p>5% cash back</p><p>${line}</p>`)[0]?.terms
-      expect(terms('On your card ending in 482')).toBeNull()
-      expect(terms('On your card, Jordan Sample')).toBeNull()
+    test('ordinary terms and ends are kept as written', () => {
       for (const line of [
         'Spend $50 or more at Shop A, get $5 back',
         'Min. Purchase $40',
@@ -793,6 +940,210 @@ describe.skipIf(process.platform !== 'darwin')(
             grid(tile(`<p>Shop A</p><p>$5 back</p><p>${line}</p>`)),
           ).deals.map((d) => d.terms ?? d.ends),
         ).toEqual([line])
+    })
+
+    describe("nothing in a deal's box is dropped in silence", () => {
+      const logo = '<img src="x.png" alt="Fern Bakery logo" />'
+      const fern = (extra: string, amount = '10% cash back', label = '') =>
+        `<div class="commerce-tile"${label && ` aria-label="${label}"`}>${logo}<h3>Fern Bakery</h3><p>${amount}</p>${extra}<button class="commerce-tile-button" aria-label="Get this"></button></div>`
+      const only = (html: string) => {
+        const out = deals(grid(html, all(1)))
+        expect(out.status).toBe('full')
+        return out.deals[0]
+      }
+      const saved = (html: string) => {
+        const out = saveDeals({
+          deals: null,
+          share: deals(grid(html, all(1))),
+          cardId: CHASE_CARD,
+          wallet: WALLET,
+          readOn: '2026-12-21',
+          today: '2026-12-21',
+        })
+        return out.ok ? out.deals.deals[0] : undefined
+      }
+      const hidden = (text: string) =>
+        `<span style="display: block; position: absolute; width: 1px; height: 1px">${text}</span>`
+
+      test.each([
+        'New customers',
+        'First purchase',
+        'First-time customers',
+        'Select locations',
+        'Participating locations',
+        'Single use',
+        'Redeemed',
+        'You may only use this on a first order',
+        'Offers for new customers only',
+        'This deal is only for orders placed directly with the bakery at the counter and it does not cover gift cards, catering or orders placed through other apps',
+        'Online at Fernbakery.com',
+        'Valid until 1/31/2027 with a $50 minimum purchase',
+      ])('a line is kept as written: %s', (line) => {
+        expect(only(fern(`<p>${line}</p>`))?.terms).toBe(
+          line === 'Redeemed' ? MORE : line,
+        )
+        expect(saved(fern(`<p>${line}</p>`))).toMatchObject({ unclear: true })
+      })
+
+      test.each([
+        'In-store at Elm Street',
+        'Online orders at ShopFern',
+        'One-time use at Elm Plaza',
+        'On your first order at ShopFern',
+        `Not for ${'gift cards, '.repeat(60)}or fuel`,
+        'x'.repeat(2000),
+      ])('a line that is not safe to keep leaves a mark: %s', (line) => {
+        expect(only(fern(`<p>${line}</p>`))?.terms).toBe(MORE)
+        expect(saved(fern(`<p>${line}</p>`))).toMatchObject({
+          terms: MORE,
+          unclear: true,
+        })
+      })
+
+      test('parts of an offer in elements of their own are kept', () => {
+        expect(only(fern('<p>3 times</p>', '$5 cash back'))?.terms).toBe(
+          '3 times',
+        )
+        expect(only(fern('<p>after 3 visits</p>', '$5 back'))?.terms).toBe(
+          'after 3 visits',
+        )
+        expect(only(fern('', 'As much as</p><p>10% cash back'))).toMatchObject({
+          amount: '10% cash back',
+          terms: MORE,
+        })
+      })
+
+      test('an end keeps only the date, and its line the rest', () => {
+        const long =
+          'Expires 1/31/2027. Minimum purchase of $50 is required and the most you can get back is $8. This deal can be used one time and cannot be combined with any other deal, and it must be paid directly with the bakery using the card on file.'
+        expect(only(fern(`<p>${long}</p>`))).toMatchObject({
+          ends: 'Expires 1/31/2027',
+          terms: long,
+        })
+        const second = 'Valid until 1/31/2027 with a $50 minimum purchase'
+        expect(
+          only(fern(`<p>Expires 1/31/2027</p><p>${second}</p>`)),
+        ).toMatchObject({ ends: 'Expires 1/31/2027', terms: second })
+        expect(only(fern('<p>Expired</p>'))).toMatchObject({
+          ends: 'Expired',
+          terms: null,
+        })
+        expect(only(fern('<p>Ending soon</p>'))).toMatchObject({
+          ends: 'Ending soon',
+          terms: null,
+        })
+      })
+
+      test('text for a screen reader is kept', () => {
+        for (const html of [
+          hidden('Minimum purchase $50'),
+          '<i aria-label="Minimum purchase $50"></i>',
+          '<i aria-description="Minimum purchase $50"></i>',
+          '<svg><title>Minimum purchase $50</title></svg>',
+        ])
+          expect(only(fern(html))?.terms).toBe('Minimum purchase $50')
+        expect(
+          only(fern(`<p>Online only</p>${hidden('Minimum purchase $50')}`))
+            ?.terms,
+        ).toBe('Online only · Minimum purchase $50')
+        expect(
+          only(fern(`<i aria-label="${'a long story, '.repeat(30)}"></i>`))
+            ?.terms,
+        ).toBe(MORE)
+      })
+
+      test('what a label adds to the text is kept, and what it repeats is not', () => {
+        const label = (text: string, extra = '', amount = '10% cash back') =>
+          only(fern(extra, amount, text))?.terms
+        const online = '<p>Online only</p>'
+        expect(
+          label('Fern Bakery 10% cash back, max $8, online only', online),
+        ).toBe('Online only · max $8, online only')
+        expect(label('Fern Bakery 10% cash back, new customers only')).toBe(
+          'new customers only',
+        )
+        const spend = 'Fern Bakery, spend $50 or more, get $10 back'
+        expect(label(spend, '', '$10 back')).toBe(spend)
+        expect(label('Fern Bakery up to 10% cash back')).toBe(
+          'Fern Bakery up to 10% cash back',
+        )
+        expect(
+          label(
+            '1 of 1 Fern Bakery, 10% cash back, 12 days left, online only',
+            `${online}<p>12 days left</p>`,
+          ),
+        ).toBe('Online only')
+      })
+
+      test('a store known only from a label has to be all of its start', () => {
+        const bare = (label: string) =>
+          `<div class="commerce-tile" aria-label="${label}"><i></i></div>`
+        expect(one(bare('Fern Bakery 10% cash back'))[0]?.store).toBe(
+          'Fern Bakery',
+        )
+        for (const label of [
+          'Fern Bakery, spend $50 or more, get $10 back',
+          'Fern Bakery, new customers, 10% cash back',
+        ])
+          expect(none(bare(label)).refused).toBe('nothing')
+      })
+
+      test('controls, pictures and repeats add no terms', () => {
+        for (const html of [
+          '<button>Learn more</button>',
+          '<button aria-label="Add Fern Bakery offer to card">Add offer</button>',
+          '<button aria-label="Add Fern Bakery 10% cash back offer"></button>',
+          '<a href="/x" aria-label="View details for Fern Bakery">Details</a>',
+          '<p>New</p>',
+          hidden('Opens in a new window'),
+          hidden('Get 10% cash back at Fern Bakery'),
+          '<svg><title>Plus icon</title></svg>',
+        ])
+          expect(only(fern(html))?.terms).toBeNull()
+        expect(saved(fern(''))).toMatchObject({
+          reward: { kind: 'percent', percent: 10 },
+          unclear: false,
+        })
+      })
+
+      test('text of a tile that its box does not take in is not lost', () => {
+        const li = `<li><div><div>${logo}<h3>Fern Bakery</h3><p>10% cash back</p></div><p>New customers</p></div></li>`
+        expect(
+          refused(page(`<main><ul>${li}</ul></main>`), USBANK),
+        ).toMatchObject({ refused: 'nothing', unreadable: 1 })
+      })
+    })
+
+    test('the pretend pages give dollars where their terms are understood', () => {
+      for (const [file, address, card, unclear] of [
+        [
+          'chase.html',
+          CHASE,
+          CHASE_CARD,
+          [
+            'Harbor Lane Hardware',
+            'Juniper Hound Supply',
+            'Tandem Fox Luggage',
+          ],
+        ],
+        ['usbank.html', USBANK, USBANK_CARD, ['Juniper Hound Supply']],
+      ] as const) {
+        const out = saveDeals({
+          deals: null,
+          share: deals(fixture(file), address),
+          cardId: card,
+          wallet: WALLET,
+          readOn: '2026-12-21',
+          today: '2026-12-21',
+        })
+        if (!out.ok) throw new Error(out.reason)
+        expect(
+          out.deals.deals
+            .filter((d) => d.unclear)
+            .map((d) => d.store)
+            .sort(),
+        ).toEqual(unclear)
+      }
     })
 
     test('a label naming store and amount settles which line is the store', () => {
@@ -813,7 +1164,7 @@ describe.skipIf(process.platform !== 'darwin')(
       expect(status('<p>Added</p>')).toEqual([true])
       expect(
         status('<button class="commerce-tile-button">Added</button>'),
-      ).toEqual([true])
+      ).toEqual([null])
       expect(status('<button class="commerce-tile-button"></button>')).toEqual([
         false,
       ])
@@ -827,6 +1178,50 @@ describe.skipIf(process.platform !== 'darwin')(
         '<i class="commerce-tile-icon" style="display: none"></i>',
       ])
         expect(status(unclear)).toEqual([null])
+    })
+
+    test.each([
+      'not yet added',
+      'has not been added',
+      "isn't added",
+      'can be added to your card',
+      'to be added',
+      'once added',
+      'not yet activated',
+    ])('"%s" never means added', (words) => {
+      const label = `aria-label="Shop A 5% cash back, ${words}"`
+      const inside =
+        '<img src="x.png" alt="Shop A" /><p>Shop A</p><p>5% cash back</p>'
+      const button = '<b class="commerce-tile-button"></b>'
+      const icon = '<b class="commerce-tile-icon"></b>'
+      const added = (html: string, address = CHASE) =>
+        deals(grid(html), address).deals.map((d) => d.added)
+      const box = (mark: string) =>
+        `<div class="commerce-tile" ${label}>${inside}${mark}</div>`
+      expect(added(box(button))).toEqual([false])
+      expect(added(box(''))).toEqual([null])
+      expect(added(box(icon))).toEqual([null])
+      expect(added(tile(`${inside}<p>${words}</p>`), USBANK)[0] ?? false).toBe(
+        false,
+      )
+      expect(added(`<ul><li ${label}>${inside}</li></ul>`, USBANK)[0]).not.toBe(
+        true,
+      )
+    })
+
+    test('"added" with half of its sentence in the next element is unknown', () => {
+      const shopA =
+        '<img src="x.png" alt="Shop A" /><p>Shop A</p><p>5% cash back</p>'
+      for (const said of [
+        '<p>Not</p><p>added</p>',
+        '<p>No longer</p><p>added</p>',
+        '<p>Added</p><p>after purchase</p>',
+      ])
+        for (const address of [CHASE, USBANK])
+          expect(one(shopA + said, address).map((d) => d.added)).toEqual([null])
+      expect(
+        one(`${shopA}<p>Online only</p><p>Added</p>`).map((d) => d.added),
+      ).toEqual([true])
     })
 
     test('a Chase tile with no amount counts as unreadable', () => {
@@ -848,6 +1243,9 @@ describe.skipIf(process.platform !== 'darwin')(
       expect(status(heart)).toEqual([null])
       expect(status(`${heart}<button>Activate</button>`)).toEqual([false])
       expect(status('<button aria-pressed="true">Activate</button>')).toEqual([
+        null,
+      ])
+      expect(status('<button aria-pressed="true">Activated</button>')).toEqual([
         true,
       ])
       expect(status('<p>Activated</p><p>Activate</p>')).toEqual([null])
@@ -866,7 +1264,7 @@ describe.skipIf(process.platform !== 'darwin')(
     test.each([
       ['deal-activated-badge', true],
       ['isActivated', true],
-      ['icon-check', true],
+      ['icon-check', null],
       ['activate-button', false],
       ['not-activated', false],
       ['not-added', false],
@@ -874,7 +1272,8 @@ describe.skipIf(process.platform !== 'darwin')(
       ['unactivated', null],
       ['recently-added', null],
       ['show-when-activated', null],
-      ['added-value-club activate', null],
+      ['added-value-club', null],
+      ['deal-added-value', null],
     ])('U.S. Bank: a part named %s means %s', (name, added) => {
       const html = `<p>Shop A</p><p>5% cash back</p><i class="${name}"></i>`
       expect(one(html, USBANK).map((d) => d.added)).toEqual([added])
@@ -905,7 +1304,12 @@ describe.skipIf(process.platform !== 'darwin')(
           'partial',
           true,
         ])
-        for (const path of ['#/all?s=added', '#/not-added', '#/recentlyAdded'])
+        for (const path of [
+          '#/all?s=added',
+          '#/not-added',
+          '#/recentlyAdded',
+          '/sort/date-added',
+        ])
           expect(kind(grid(box(0)), at(path))).toEqual([
             'offers',
             'partial',
@@ -924,6 +1328,10 @@ describe.skipIf(process.platform !== 'darwin')(
         '<p>You may also like</p>',
         '<h3>More offers for you</h3>',
         '<h2>Ending soon</h2>',
+        '<header><h2>Recommended for you</h2></header>',
+        '<p>Still waiting for you</p>',
+        '<h2>Cash back deals</h2>',
+        '<p>3 offers</p>',
       ])('says nothing of the deals after %s', (head) => {
         const html = `${box(0)}</div>${head}<div>${box(1)}${box(2)}`
         for (const address of [CHASE, USBANK])
@@ -934,6 +1342,18 @@ describe.skipIf(process.platform !== 'darwin')(
             null,
             null,
           ])
+      })
+
+      test('says nothing of a tile with no mark beside one with the icon', () => {
+        const icon = '<b class="commerce-tile-icon"></b>'
+        const html = `${box(0, icon)}</div><section aria-label="Offers you have not added">${box(1)}${box(2)}</section><div>`
+        expect(kind(grid(html, tabs('Added')))).toEqual([
+          'offers',
+          'partial',
+          true,
+          null,
+          null,
+        ])
       })
 
       test("a tile's own mark beats the tab", () => {

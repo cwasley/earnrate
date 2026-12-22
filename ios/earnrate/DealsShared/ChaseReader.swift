@@ -7,11 +7,9 @@ nonisolated enum ChaseReader: BankReader {
         needsCount: true,
         everything: re(#"^(?:all|(?:all )?(?:chase |merchant )?(?:offers|deals))$"#))
 
-    static func added(_ box: BoxText) -> Bool? {
-        if box.saysAdded { return box.saysNotAdded ? nil : true }
-        let icon = box.tiles.contains("icon") || box.tiles.contains("both")
-        let button = box.tiles.contains("button") || box.tiles.contains("both")
-        if icon == button { return nil }
-        return icon && box.saysNotAdded ? nil : icon
+    static func added(_ box: BoxStatus) -> Bool? {
+        if box.hasButton { return box.hasIcon || box.saysAdded ? nil : false }
+        if box.saysNotAdded || box.isUnclear { return nil }
+        return box.hasIcon || box.saysAdded ? true : nil
     }
 }

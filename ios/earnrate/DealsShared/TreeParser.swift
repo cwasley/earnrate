@@ -61,6 +61,12 @@ nonisolated private struct Leaf {
     var amount: String?
     // An amount that can't be told for certain, so its box can't be read.
     var isBroken = false
+    // Read as a part of the amount beside it.
+    var isPartOfAmount = false
+
+    var isText: Bool { kind == .seen || kind == .label }
+    var hasWords: Bool { isText && (text.contains { $0.isLetter || $0.isNumber } || !Scrub.isWhole(text)) }
+    var isStatusTile: Bool { kind == .tile && ["icon", "button", "both"].contains(text) }
 }
 
 nonisolated private struct Box {
@@ -95,22 +101,32 @@ nonisolated final class TreeParser {
     }
 
     func read(addedPage: Bool, cutShort: Bool) -> DealsRead {
-        let said = leaves.filter { $0.kind == .seen || $0.kind == .label }.map(\.text)
+        let said = leaves.filter(\.isText).map(\.text)
         if said.contains(where: { Words.signIn.hits($0) }), !said.contains(where: { Words.signOut.hits($0) }) {
             return .refused(DealsRefusal(reason: .signedOut, bank: bank))
         }
 
-        let (boxes, unreadable) = findBoxes()
+        let (boxes, unreadable, others) = findBoxes()
         var inBox = [Bool](repeating: false, count: leaves.count)
         for b in boxes { for i in b.node.first..<b.node.end { inBox[i] = true } }
-        let outside = leaves.indices.filter { !inBox[$0] && (leaves[$0].kind == .seen || leaves[$0].kind == .label) }
+        let outside = leaves.indices.filter { !inBox[$0] && leaves[$0].isText }
+        var isOther = [Bool](repeating: false, count: leaves.count)
+        for r in others { for i in r { isOther[i] = true } }
+        // Text the page script left out, or that nothing here understands, may
+        // say that the list is only a part of the deals, or of other deals.
+        let lostSome = leaves.indices.contains { !inBox[$0] && leaves[$0].kind == .dropped && !isSitesOwn($0, boxes) }
+        let isAllUnderstood = !lostSome && outside.allSatisfy { isOther[$0] || isUnderstood($0) }
 
         let view = view(boxes, outside, addedPage: addedPage)
-        let deals = Self.different(boxes.map { box in
+        // Where the bank marks some of its deals added, one with no mark isn't known to be.
+        let addedList = view.kind == .added && !boxes.contains { $0.deal.added == true } ? inAddedList(boxes, inBox) : []
+        let deals = Self.different(boxes.enumerated().map { k, box in
             var d = box.deal
-            if view.kind == .added, d.added == nil, !box.mayNotBeAdded, isInAddedList(box, outside) { d.added = true }
+            if d.added == nil, !box.mayNotBeAdded, addedList.contains(k) { d.added = true }
             return d
         })
+        // Two readings of one deal can differ enough to look like two deals.
+        let isDistinct = Set(deals.map(Self.offerKey)).count == deals.count
         let counts = counts(view, boxes, outside)
         let pageSays = total(counts, deals: deals.count, repeats: boxes.count - deals.count)
         func refusal(_ reason: DealsRefusal.Reason) -> DealsRead {
@@ -128,8 +144,8 @@ nonisolated final class TreeParser {
 
         // The engine takes every deal on the added page as added unless it's
         // told otherwise, so a mixed page can't go by that name.
-        let isAdded = view.kind == .added && deals.allSatisfy { $0.added == true }
-        let isFull = (view.kind == .added ? isAdded : view.kind == .offers) && !view.isNarrowed && !cutShort && !isCapped && unreadable == 0
+        let isAdded = view.kind == .added && deals.allSatisfy { $0.added == true } && !lostSome
+        let isFull = (view.kind == .added ? isAdded : view.kind == .offers) && !view.isNarrowed && !cutShort && !isCapped && unreadable == 0 && isAllUnderstood && isDistinct
             && !outside.contains { Words.more.hits(leaves[$0].text) } && counts.agree(deals: deals.count, boxes: boxes.count, rules)
         return .page(DealsPage(
             bank: bank, page: isAdded ? .added : .offers, status: isFull ? .full : .partial, pageSays: pageSays, deals: deals))
@@ -145,7 +161,7 @@ nonisolated final class TreeParser {
             guard !text.isEmpty else { return }
             leaves.append(Leaf(text: text, kind: kind, node: n, name: kind == .seen ? Words.name(text) : nil))
         }
-        for k in ["aria-label", "alt", "title", "text", "label", "accessible-text"] {
+        for k in ["aria-label", "aria-description", "alt", "title", "text", "label", "accessible-text"] {
             if let v = n.attrs[k] { add(Scrub.line(v), .label) }
         }
         for k in ["type", "state", "marks"] {
@@ -154,7 +170,7 @@ nonisolated final class TreeParser {
             }
         }
         if let v = n.attrs["tile"] { add(v, .tile) }
-        if n.attrs["dropped"] != nil { add("dropped", .dropped) }
+        if let v = n.attrs["dropped"] { add(v, .dropped) }
         if n.attrs["aria-pressed"] == "true" || n.attrs["aria-checked"] == "true" { add("pressed", .pressed) }
         for o in n.order {
             if let s = o as? String { add(s, hidden ? .label : .seen) } else if let k = o as? PageNode { flatten(k, hidden: hidden) }
@@ -164,7 +180,7 @@ nonisolated final class TreeParser {
 
     private func findAmounts() {
         // Bullets and icons between two parts of an amount don't part them.
-        let seen = leaves.indices.filter { i in leaves[i].kind == .seen && (leaves[i].text.contains { $0.isLetter || $0.isNumber || $0 == "$" } || !Scrub.isWhole(leaves[i].text)) }
+        let seen = leaves.indices.filter { i in leaves[i].kind == .seen && (leaves[i].hasWords || leaves[i].text.contains("$")) }
         for (at, i) in seen.enumerated() {
             let s = leaves[i].text
             func neighbor(_ step: Int) -> Leaf? {
@@ -181,12 +197,15 @@ nonisolated final class TreeParser {
                     // capital after dollars is a button or a balance's name.
                     if Words.amountTail.hits(next.text), g[1].hasSuffix("%") || next.text.first!.isLowercase, !next.node.above(1, where: \.isControl) {
                         amount = "\(g[1]) \(next.text)"
+                        if Words.isOffer(amount!) { leaves[seen[at + 1]].isPartOfAmount = true }
                     } else if Words.digitsFirst.hits(next.text) { isBroken() }
                 }
                 guard let amount, Words.isOffer(amount) else { continue }
                 let before = neighbor(-1)?.text ?? ""
                 if Words.digitsOnly.hits(before) { isBroken() } else {
-                    leaves[i].amount = Words.upTo.hits(before) ? "Up to \(amount)" : amount
+                    let isUpTo = Words.upTo.hits(before)
+                    if isUpTo { leaves[seen[at - 1]].isPartOfAmount = true }
+                    leaves[i].amount = isUpTo ? "Up to \(amount)" : amount
                 }
             } else if s.count < 300, Words.sentence.hits(s), let g = Words.sentenceAmount.groups(s) {
                 // Several offers in one text are given whole, never in part.
@@ -208,8 +227,10 @@ nonisolated final class TreeParser {
 
     // A box whose store or amount isn't certain is counted, never guessed at:
     // a neighbor's amount on the wrong store is worse than no deal.
-    private func findBoxes() -> (boxes: [Box], unreadable: Int) {
+    // `others`: parts of the page known to be an ad or a balance.
+    private func findBoxes() -> (boxes: [Box], unreadable: Int, others: [Range<Int>]) {
         var boxes: [Box] = []
+        var others: [Range<Int>] = []
         var unreadable = 0
         var unmarked = 0
         var i = 0
@@ -224,7 +245,11 @@ nonisolated final class TreeParser {
                     if isMarked(leaf.node, climbing: true) { unreadable += 1 } else { unmarked += 1 }
                     continue
                 }
-                if text(found).said.contains(where: { Words.account.hits($0) }) { i = found.end - 1; continue }
+                if leaves[found.first..<found.end].contains(where: { $0.isText && Words.account.hits($0.text) }) {
+                    others.append(found.first..<found.end)
+                    i = found.end - 1
+                    continue
+                }
                 core = found
             } else if leaf.kind == .label, amounts(leaf.node) == 0, !leaf.node.isWholePage, LabelPair(leaf.text) != nil,
                 !leaf.node.above(12, where: { !$0.isWholePage && amounts($0) == 1 }) {
@@ -235,8 +260,8 @@ nonisolated final class TreeParser {
             switch readBox(core) {
             case .deal(let box): boxes.append(box); end = max(end, box.node.end)
             case .unreadable: unreadable += max(1, shortAmounts(core))
-            case .unmarked: unmarked += 1
-            case .ad: break
+            case .unmarked: (unmarked, others) = (unmarked + 1, others + [core.first..<core.end])
+            case .ad: others.append(core.first..<core.end)
             }
             i = max(i, end - 1)
         }
@@ -248,7 +273,7 @@ nonisolated final class TreeParser {
         var amountsOf: [String: Set<String>] = [:]
         for b in boxes where !b.isConfirmed { amountsOf[Words.key(b.deal.store), default: []].insert(Words.amountKey(b.deal.amount)) }
         let kept = boxes.filter { $0.isConfirmed || amountsOf[Words.key($0.deal.store)]!.count == 1 }
-        return (kept, unreadable + boxes.count - kept.count)
+        return (kept, unreadable + boxes.count - kept.count, others)
     }
 
     private func isMarked(_ n: PageNode, climbing: Bool = false) -> Bool {
@@ -305,7 +330,7 @@ nonisolated final class TreeParser {
     // The box's own label. Other labels describe controls, not stores.
     private func ownNames(_ n: PageNode) -> [String] {
         Self.unique(leaves[n.first..<n.end].filter { $0.kind == .label && ($0.node === n || LabelPair($0.text) != nil) }.compactMap { leaf in
-            LabelPair(leaf.text)?.store ?? (Words.control.hits(leaf.text) ? nil : Words.name(Words.logo.removed(from: leaf.text)))
+            LabelPair(leaf.text)?.store ?? (Words.partOfPage.hits(leaf.text) ? nil : Words.name(Words.logo.removed(from: leaf.text)))
         })
     }
 
@@ -318,7 +343,7 @@ nonisolated final class TreeParser {
     private func hasStatus(_ n: PageNode) -> Bool { hasStatus(n.first..<n.end) }
 
     private func hasStatus(_ part: Range<Int>) -> Bool {
-        leaves[part].contains { $0.kind == .tile && $0.text != "part" || Words.added.hits($0.text) || Words.notAdded.hits($0.text) }
+        leaves[part].contains { $0.isStatusTile || Words.added.hits($0.text) || Words.notAdded.hits($0.text) }
     }
 
     private func shortAmounts(_ n: PageNode) -> Int {
@@ -337,30 +362,79 @@ nonisolated final class TreeParser {
         if isAd(node) { return .ad }
         if !isMarked(node) { return .unmarked }
         let part = node.first..<node.end
-        if leaves[part].contains(where: { $0.isBroken || $0.kind == .dropped }) { return .unreadable }
+        if leaves[part].contains(where: { $0.isBroken || $0.kind == .dropped }) || isCutOff(node) { return .unreadable }
 
         let pairs = leaves[part].filter { $0.kind == .label }.compactMap { LabelPair($0.text) }
         guard let (store, isConfirmed) = store(core, node, pairs) else { return .unreadable }
-        let said = text(node)
-        guard let box = said.withoutPersonal(store: store) else { return .unreadable }
-        // A line nothing here understands may be a limit.
-        let isUnexplained = leaves[part].contains { l in
-            guard l.kind == .seen, l.amount == nil, !BoxText.isTerm(l.text), !Words.expiry.hits(l.text) else { return false }
-            return Words.value.hits(l.text) || l.name.map { Words.key($0) != Words.key(store) && Words.limit.hits($0) } ?? false
-        }
-        if isUnexplained || box.terms == nil && pairs.contains(where: { Words.labelLimit.hits($0.rest) }) { return .unreadable }
-
-        let seen = leaves[part].filter { $0.amount != nil }
+        let seen = part.filter { leaves[$0].amount != nil }
         guard seen.isEmpty || isOneAmount(node) else { return .unreadable }
-        let amounts = seen.compactMap(\.amount) + pairs.map(\.amount)
-        let short = seen.first { Words.shortAmount.hits($0.text) }
-        guard Set(amounts.map(Words.amountKey)).count == 1, let amount = short?.amount ?? amounts.first else { return .unreadable }
+        let amounts = seen.compactMap { leaves[$0].amount } + pairs.map(\.amount)
+        let short = seen.first { Words.shortAmount.hits(leaves[$0].text) }
+        guard Set(amounts.map(Words.amountKey)).count == 1, let amount = short.flatMap({ leaves[$0].amount }) ?? amounts.first else { return .unreadable }
+        // An offer in steps is given whole, so it can't lose a name.
+        if Words.paid.all(in: amount).count > 1, Words.isPersonal(amount, store: store) { return .unreadable }
+
+        let lines = part.filter { leaves[$0].kind == .seen && leaves[$0].hasWords && !leaves[$0].isPartOfAmount && $0 != short }.map { leaves[$0].text }
+        let labels = part.filter { leaves[$0].kind == .label && leaves[$0].hasWords }.map { leaves[$0].text }
+        let known = KnownDeal(store: store, alias: pairs.first?.store, amount: amount, texts: lines + labels)
+        // Whatever the deal doesn't hold already may be a limit, so it goes with it.
+        let added = lines.filter { !known.explains($0) }
+        let knownToo = known.with(added)
+        var terms = DealTerms()
+        for l in added { terms.add(l, store: store) }
+        for l in labels where !knownToo.explains(l) { terms.add(knownToo.added(by: l), store: store) }
+
+        let status = status(node, known, knownToo)
+        let online = (lines + labels).contains { Words.onlineOnly.hits($0) }
+        let inStore = (lines + labels).contains { Words.inStoreOnly.hits($0) }
         return .deal(Box(
             node: node,
             deal: PageDeal(
-                store: store, amount: amount, terms: box.terms, ends: box.ends, added: bank.reader.added(box), channel: box.channel),
+                store: store, amount: amount, terms: terms.text, ends: known.ends, added: bank.reader.added(status),
+                channel: online == inStore ? nil : online ? .online : .inStore),
             isConfirmed: isConfirmed,
-            mayNotBeAdded: box.saysNotAdded || box.tiles.contains { $0 == "button" || $0 == "both" } || box.marks.contains { Words.markSays($0) == false }))
+            mayNotBeAdded: status.mayNotBeAdded))
+    }
+
+    private func status(_ n: PageNode, _ known: KnownDeal, _ knownToo: KnownDeal) -> BoxStatus {
+        var out = BoxStatus()
+        let said = (n.first..<n.end).filter { leaves[$0].hasWords }.map { leaves[$0] }
+        func isWhole(_ l: Leaf) -> Bool {
+            l.isPartOfAmount || known.explains(l.text) || [Words.condition, Words.sentence, Words.end].contains { $0.hits(l.text) }
+        }
+        for (at, l) in said.enumerated() where !l.node.isChooser {
+            let isAlone = [at - 1, at + 1].allSatisfy { !said.indices.contains($0) || isWhole(said[$0]) }
+            out.hear((l.kind == .seen ? known : knownToo).rest(of: l.text), isAlone: isAlone)
+        }
+        for l in leaves[n.first..<n.end] where !l.node.isChooser {
+            switch l.kind {
+            case .mark: out.marks.append(l.text)
+            case .tile: out.tiles.append(l.text)
+            case .seen, .label, .dropped: break
+            // A pressed heart is a favorite.
+            case .pressed: out.pressed = out.pressed || leaves[l.node.first..<l.node.end].contains { Words.notAdded.hits($0.text) }
+            }
+        }
+        return out
+    }
+
+    // Text of the deal's own tile, or right beside it, that the box doesn't
+    // take in and that isn't plainly the page's.
+    private func isCutOff(_ node: PageNode) -> Bool {
+        func hasMore(_ q: PageNode) -> Bool {
+            (q.first..<q.end).contains { i in
+                (i < node.first || i >= node.end) && (leaves[i].kind == .dropped || leaves[i].hasWords && !isUnderstood(i))
+            }
+        }
+        if node.isItem || leaves[node.first..<node.end].contains(where: { $0.kind == .tile && $0.text == "box" }) { return false }
+        guard let p = node.parent, !p.isWholePage else { return false }
+        if amounts(node) > 0, amounts(p) == amounts(node), hasMore(p) { return true }
+        var at: PageNode? = p
+        while let q = at, !q.isWholePage, amounts(q) == amounts(node) {
+            if q.isItem || q.attrs["tile"] == "box" { return hasMore(q) }
+            at = q.parent
+        }
+        return false
     }
 
     // The one name beside the amount that nothing in the box disagrees with.
@@ -388,9 +462,32 @@ nonisolated final class TreeParser {
             guard names.count == 1 else { return nil }
             name = names[0]
         }
+        if paired.isEmpty, pictures.isEmpty || lines.isEmpty, hasRefusedName(node, before: name) { return nil }
+        if pairs.isEmpty, leaves[part].contains(where: { $0.kind == .label && LabelPair.inStoresPlace($0.text).map(isRefusedName) ?? false }) { return nil }
+        // Nothing seen says where a label's store ends and a limit begins.
+        if lines.isEmpty, pictures.isEmpty, !paired.isEmpty, name.contains(where: { ",;:$%|".contains($0) }) || name.contains(" - ") { return nil }
         // A name that only the wider box has may be the tile next door.
         guard stores(core).contains(where: { Self.sameStore($0, name) }) else { return nil }
         return (name, !pictures.isEmpty || !paired.isEmpty)
+    }
+
+    // A line where the store's name goes, that can't be one. The next line is
+    // then a slogan or a category, and never the store.
+    private func hasRefusedName(_ n: PageNode, before name: String) -> Bool {
+        var isBefore = true
+        for l in leaves[n.first..<n.end] where l.hasWords {
+            if Words.key(l.name ?? "") == Words.key(name) { isBefore = false }
+            let isPicture = l.kind == .label && (l.node.attrs["alt"] != nil || l.node.attrs["role"] == "img")
+            guard l.kind == .seen && (isBefore || l.node.above(2, where: \.isHeading)) || isPicture else { continue }
+            if isRefusedName(isPicture ? Words.logo.removed(from: l.text) : l.text) { return true }
+        }
+        return false
+    }
+
+    private func isRefusedName(_ s: String) -> Bool {
+        guard !Scrub.isWhole(s) || s.contains(where: \.isLetter), Words.name(s) == nil else { return false }
+        let others = [Words.control, Words.endSoon, Words.over, Words.expiry, Words.end, Words.condition, Words.sentence, Words.shortAmount, Words.amountTail, Words.upTo, Words.added, Words.notAdded, Words.inLabel, Words.ad]
+        return !Words.isFiller(s) && !others.contains { $0.hits(s) }
     }
 
     // Takes in the deal's picture, end date, terms and button, and stops at
@@ -415,25 +512,9 @@ nonisolated final class TreeParser {
         return n
     }
 
-    private func text(_ n: PageNode) -> BoxText {
-        var t = BoxText()
-        for l in leaves[n.first..<n.end] where !l.node.isChooser {
-            switch l.kind {
-            case .seen: t.lines.append(l.text)
-            case .label: t.labels.append(l.text)
-            case .mark: t.marks.append(l.text)
-            case .tile: t.tiles.append(l.text)
-            case .dropped: break
-            // A pressed heart is a favorite; only a pressed Add means added.
-            case .pressed: t.pressed = t.pressed || leaves[l.node.first..<l.node.end].contains { Words.added.hits($0.text) || Words.notAdded.hits($0.text) }
-            }
-        }
-        return t
-    }
-
     // Tiles with Chase's button or icon but no amount that could be read.
     private func tilesLeftOver(_ boxes: [Box]) -> Int {
-        leaves.filter { l in l.kind == .tile && l.text != "part" && !boxes.contains { l.node.isInside($0.node) } && !l.node.above(12) { !$0.isWholePage && amounts($0) == 1 } }.count
+        leaves.filter { l in l.isStatusTile && !boxes.contains { l.node.isInside($0.node) } && !l.node.above(12) { !$0.isWholePage && amounts($0) == 1 } }.count
     }
 
     // MARK: How much of the page this is
@@ -458,10 +539,12 @@ nonisolated final class TreeParser {
         var isWholeTab = false
 
         func agree(deals: Int, boxes: Int, _ rules: BankRules) -> Bool {
-            let loose = numbered + ofTotals
-            if rules.needsCount, all.isEmpty, !isWholeTab || loose.isEmpty { return false }
-            return sectioned.0 == sectioned.1 && placed.0 == placed.1
-                && (all + loose).allSatisfy { $0 == deals || rules.countsRepeats && $0 == boxes }
+            // A number of offers with no "all" can be a section's, or a filter's.
+            // Every place from 1 to the last taken is a count of them all.
+            let hasProof = !all.isEmpty || isWholeTab && placed.1 > 0 && placed.0 == placed.1
+            if rules.needsCount, !hasProof { return false }
+            return sectioned.0 == sectioned.1 && placed.0 == placed.1 && all.allSatisfy { $0 == deals }
+                && (numbered + ofTotals).allSatisfy { $0 == deals || rules.countsRepeats && $0 == boxes }
         }
     }
 
@@ -568,15 +651,45 @@ nonisolated final class TreeParser {
         return [c.ofTotals.max(), (c.all + c.elsewhere).max(), c.numbered.max(), c.sectionSum].compactMap { $0 }.first { $0 >= deals }
     }
 
-    // Nothing between the added tab and the box starts a list of other deals.
-    private func isInAddedList(_ box: Box, _ outside: [Int]) -> Bool {
-        for i in outside.reversed() where i < box.node.first {
-            let text = leaves[i].text
-            if Words.addedTab.hits(text) { return true }
-            if Words.suggestion.hits(text) { return false }
-            if leaves[i].node.above(2, where: \.isHeading), !Words.title.hits(text) { return false }
+    // The site's own header above the deals, or its footer below them.
+    private func isSitesOwn(_ i: Int, _ boxes: [Box]) -> Bool {
+        guard leaves[i].text == "site", let first = boxes.first, let last = boxes.last else { return false }
+        return i < first.node.first || i >= last.node.end
+    }
+
+    // Text outside the deals that says nothing against this being all of them.
+    private func isUnderstood(_ i: Int) -> Bool {
+        let l = leaves[i]
+        if !l.hasWords || isOff(i) { return true }
+        if !Scrub.isWhole(l.text) { return false }
+        if l.kind == .label, Words.region.hits(l.text) { return true }
+        if Words.category.hits(l.text), l.node.above(2, where: \.isControl) { return true }
+        return [
+            Words.title, rules.everything, Words.addedTab, Words.allNumbered, Words.numbered, Words.numberedOf, Words.count, Words.section, Words.endSoon, Words.control, Words.signOut, Words.ad,
+        ].contains { $0.hits(l.text) }
+    }
+
+    // The boxes with nothing between them and the added tab that could start a
+    // list of other deals.
+    private func inAddedList(_ boxes: [Box], _ inBox: [Bool]) -> Set<Int> {
+        var out = Set<Int>()
+        var next = 0
+        var isAdded = true
+        var isAfterBox = false
+        for i in leaves.indices {
+            while next < boxes.count, boxes[next].node.first <= i {
+                if isAdded { out.insert(next) }
+                (next, isAfterBox) = (next + 1, true)
+            }
+            let l = leaves[i]
+            if inBox[i] || !l.isText && l.kind != .dropped { continue }
+            if l.kind == .dropped { isAdded = isAdded && l.text == "site" && !isAfterBox } else if Words.addedTab.hits(l.text), !isOff(i) {
+                (isAdded, isAfterBox) = (true, false)
+            } else if l.hasWords, !isOff(i), !Words.signOut.hits(l.text), !Words.control.hits(l.text) || l.node.above(2, where: \.isHeading),
+                isAfterBox || !(Words.title.hits(l.text) || Words.numbered.hits(l.text) || l.kind == .label && Words.region.hits(l.text))
+            { isAdded = false }
         }
-        return true
+        return out
     }
 
     // MARK: Repeats
@@ -587,7 +700,7 @@ nonisolated final class TreeParser {
         var disagreed = Set<Int>()
         var alike: [String: [Int]] = [:]
         for d in deals {
-            let key = "\(Words.key(d.store))|\(Words.amountKey(d.amount))"
+            let key = offerKey(d)
             guard let i = alike[key]?.first(where: { isSame(out[$0], d) }) else {
                 alike[key, default: []].append(out.count)
                 out.append(d)
@@ -601,6 +714,8 @@ nonisolated final class TreeParser {
         }
         return out
     }
+
+    private static func offerKey(_ d: PageDeal) -> String { "\(Words.key(d.store))|\(Words.amountKey(d.amount))" }
 
     private static func isSame(_ a: PageDeal, _ b: PageDeal) -> Bool {
         func agree<T: Equatable>(_ x: T?, _ y: T?) -> Bool { x == nil || y == nil || x == y }
