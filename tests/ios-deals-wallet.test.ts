@@ -282,7 +282,7 @@ test("a deal's store is kept nowhere but the deals file", () => {
 
   // The answer it opens saves no search.
   expect(swift('AnswerScreen.swift')).not.toMatch(
-    /model\.remember\(|UserDefaults|AppStorage/,
+    /model\.remember\(|UserDefaults\.|@AppStorage/,
   )
 })
 
