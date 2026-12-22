@@ -14,7 +14,7 @@ export function normalizeMerchantName(input: string): string {
   const name = unaccented(stripProcessorPrefixes(input))
     .toLowerCase()
     .trim()
-    .replace(/^https?:\/\/(?:[^/\s]*@)?/, '')
+    .replace(/^https?:\/\/(?:[^/\s?#\\]*@)?/, '')
     .replace(/^www\./, '')
     .replace(/^([^\s/?#:]+\.[a-z]{2,})[?#:]\S*/, '$1')
     .replace(/^apple\.com\/bill\b/, 'apple.com bill')
@@ -440,12 +440,12 @@ const LOOKALIKE_ADDRESS =
 const HIDDEN_ADDRESS = /^\s*[^\s/@]+\.[a-z]{2,}(?::[^\s/@]*)?@\S/i
 
 // "netflix-billing.com" reads as Netflix and a word once its hyphen is
-// dropped, so an address with one has to be a store's own.
-const HYPHENATED_ADDRESS =
-  /^\s*(?:https?:\/\/)?(?=[^\s/]*-)[a-z0-9.-]+\.[a-z]{2,}(?:[/?#:]\S*)?\s*$/i
+// dropped, so an address with one, a "_" or a "%" has to be a store's own.
+const JOINED_ADDRESS =
+  /^\s*(?:https?:\/\/)?(?=[^\s/]*[-_%])[a-z0-9._%'’-]+\.[a-z]{2,}\.?(?:[/?#:]\S*)?\s*$/i
 
 const strangersAddress = (catalog: Catalog, input: string): boolean =>
-  HYPHENATED_ADDRESS.test(input) &&
+  JOINED_ADDRESS.test(input) &&
   [catalog.merchants.overrides, catalog.merchants.seed].every(
     (list) => !buildIndex(list).has(normalizeMerchantName(input)),
   )
