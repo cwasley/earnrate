@@ -70,7 +70,7 @@ case "waiting":
         }
     } catch { print(said(error)) }
 case "order":
-    let ids = [0.0, 0.002, 1, 60, 86_400 * 365].map { DealsInbox.timeOrdered(Date(timeIntervalSince1970: 1_797_000_000 + $0)).uuidString }
+    let ids = [0.0, 0.002, 1.0, 60.0, 31_536_000.0].map { DealsInbox.timeOrdered(Date(timeIntervalSince1970: 1_797_000_000 + $0)).uuidString }
     print(ids == ids.sorted())
 case "bad":
     for share in [
