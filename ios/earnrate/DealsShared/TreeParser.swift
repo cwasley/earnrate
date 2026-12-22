@@ -354,12 +354,6 @@ nonisolated final class TreeParser {
         func isSameTile(_ p: PageNode) -> Bool {
             if p.end - p.first > Self.mostLeaves, amounts(p) >= 10 { return false }
             let (inner, outer) = (box.tile, p.tile)
-            // Outside a known tile, labels with different amounts are different
-            // deals. Inside one they stay together, so none is read in part.
-            if outer == nil {
-                let labeled = leaves[p.first..<p.end].filter { $0.kind == .label }.compactMap { LabelPair($0.text)?.amount }
-                if Set(labeled.map(Words.amountKey)).count > 1 { return false }
-            }
             return leaves[p.first..<p.end].allSatisfy { l in l.amount == nil || [inner, outer].contains { $0 === l.node.tile } }
                 && (shortAmounts(p) == 1 && (outer != nil || amounts(p) == 2) || names(p) == own)
         }
