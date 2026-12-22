@@ -425,6 +425,7 @@ nonisolated struct Suggestion: Decodable, Hashable {
     let kind: Kind
     let query: String // with a typed amount: "Hertz $200"
     let label: String // "Hertz · $200"
+    var deal: Bool? = nil // a store known only from a saved deal
 }
 
 struct Suggestions: Decodable {

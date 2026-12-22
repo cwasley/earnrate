@@ -9,6 +9,7 @@ import { afterEach, beforeAll, describe, expect, test, vi } from 'vitest'
 import {
   answer,
   shoppingTable,
+  suggest,
   useCatalog,
   walletCopy,
   watch,
@@ -160,6 +161,19 @@ test("a deal's store is offered in the search box, never to Siri or Shortcuts", 
   expect(swift('Intents.swift')).toContain('.suggest(asked)')
 })
 
+test("a deal's store tapped in the search box isn't kept in recent searches", () => {
+  const { suggestions } = suggest({
+    query: 'harbor dr',
+    deals: saved({ [CHASE]: [deal('Harbor Drug', '10% back')] }),
+    today: TODAY,
+  })
+  const ofDeals = suggestions.filter((s) => s.deal)
+  expect(ofDeals.map((s) => s.text)).toEqual(['Harbor Drug'])
+  expect(swift('StoreTab.swift')).toMatch(
+    /if typed \|\| !suggestions\.contains\(where: \{ \$0\.deal == true && \$0\.query == trimmed \}\) \{ model\.remember\(trimmed\) \}/,
+  )
+})
+
 test('a replaced wallet deletes its deals, and every change settles them', () => {
   const model = swift('AppModel.swift')
   expect(model).toMatch(/replaced: \{[^}]*try deals\.reset\(\)/)
@@ -186,6 +200,10 @@ test('one file holds every bank address and way to open one', () => {
 test('earnrate.dev can switch off each part of Deals', () => {
   const keys = ['deals', 'dealsChase', 'dealsUSBank', 'dealsAmex']
   expect(AppOffSchema.parse(keys)).toEqual(keys)
+  // With every bank off, Siri says Deals is off, never that there are none.
+  expect(swift('AppModel.swift')).toMatch(
+    /func dealsAtStore\([^{]*\{\s*guard PreviewFeatures\.on\(\.deals\), !DealsBank\.allOn\.isEmpty else \{ throw DealsFailure\.off \}/,
+  )
 })
 
 test('the made-up deals are only in Debug builds', () => {
