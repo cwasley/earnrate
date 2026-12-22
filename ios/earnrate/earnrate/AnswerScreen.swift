@@ -172,7 +172,7 @@ struct AnswerScreen: View {
                 displayed = (result, key)
                 if !countedOfferAnswer {
                     countedOfferAnswer = true
-                    model.noteNotificationAnswer(result.title)
+                    if !fromDeal(result) { model.noteNotificationAnswer(result.title) }
                 }
                 failure = nil
                 openUsed(result, key: key)
@@ -216,6 +216,13 @@ struct AnswerScreen: View {
             guard failure == nil, answer?.pick?.beatsEveryday == true else { return }
             Task { await model.answerPaidOff(leaving: query) }
         }
+    }
+
+    // Counting an answer keeps its store's name in UserDefaults, which is
+    // backed up; a store known from a saved deal is never kept there.
+    private func fromDeal(_ answer: Answer) -> Bool {
+        if model.recents.contains(where: { $0.caseInsensitiveCompare(query) == .orderedSame }) { return false }
+        return answer.deals != nil || model.dealsHome?.rows.contains { $0.store == query } == true
     }
 
     private func scopeBinding(_ answer: Answer) -> Binding<Scope> {

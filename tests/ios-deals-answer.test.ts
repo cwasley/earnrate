@@ -125,6 +125,20 @@ describe('the deal box', () => {
     ).toBeUndefined()
   })
 
+  test('nothing about a deal is kept outside the deals file', () => {
+    expect(SCREEN.match(/noteNotificationAnswer/g)).toHaveLength(1)
+    expect(SCREEN).toContain(
+      'if !fromDeal(result) { model.noteNotificationAnswer(result.title) }',
+    )
+    expect(SCREEN).toContain(
+      'return answer.deals != nil || model.dealsHome?.rows.contains { $0.store == query } == true',
+    )
+    for (const code of [SCREEN, BOX])
+      expect(code.replaceAll(/\/\/.*$/gm, '')).not.toMatch(
+        /UserDefaults|AppStorage|SceneStorage|remember\(|\.write\(/,
+      )
+  })
+
   test('holds no figure, date, bank or address of its own', () => {
     const words = [
       ...BOX.replaceAll(/\/\/.*$/gm, '').matchAll(/"([^"]*)"/g),
