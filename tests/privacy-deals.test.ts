@@ -165,7 +165,7 @@ describe('what is kept', () => {
 
   test('the list of cards for the Share menu', () => {
     expect(paragraph('deals-files')).toContain(
-      "a list of your cards at those banks, by product, with the day each one's page was last read, so it can ask which card a page is for",
+      "a list of your cards at those banks, by product, with the day each one's page was last read and whether any of its deals still show, so it can ask which card a page is for",
     )
     expect(fields(inbox, 'Card')).toEqual([
       'id',
@@ -173,6 +173,7 @@ describe('what is kept', () => {
       'name',
       'colors',
       'read',
+      'kept',
     ])
     const labeled = {
       ...WALLET,
