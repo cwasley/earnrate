@@ -37,6 +37,7 @@ rules:
     note: Ambassador and Icon status earn 3 points per dollar with the card, 2 more than any member. Ambassador takes $5,000 a calendar year in Nordstrom spending.
   - id: nordstrom-rack
     match: { merchants: [nordstrom-rack] }
+    exclude: { payment: [apple-pay, paypal] }
     rate: 5
     note: No points at Nordstrom Rack. Instead an instant 5% discount in Rack stores and on NordstromRack.com, counted here as 5 points per dollar because a point is worth 1¢ in Notes. Not through Apple Pay, PayPal or Afterpay, and not on gift cards.
 rates_note: 'At Nordstrom, these rates are what the card adds on top of the 1 point per dollar every Nordy Club member earns paying any way: a cardmember earns 2 points per dollar there in all, or 3 with Ambassador or Icon status.'
@@ -63,6 +64,9 @@ evidence:
   - rule: nordstrom-rack
     url: https://www.nordstrom.com/browse/nordy-club/terms-conditions
     quote: 'No points will be awarded at Nordstrom Rack and Last Chance.'
+  - rule: nordstrom-rack
+    url: https://www.nordstrom.com/browse/nordy-club/terms-conditions
+    quote: 'for their purchases and cannot use Apple Pay, PayPal, or Afterpay'
   - rule: annual_fee
     url: https://www.nordstrom.com/becomecardmember
     quote: 'with no annual or membership fees'

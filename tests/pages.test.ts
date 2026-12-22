@@ -280,6 +280,19 @@ describe('the built static pages', () => {
     expect(pages.length).toBeGreaterThan(100)
   })
 
+  test('a card page has one row for a store that pays only by some ways of paying, and none at 0x', () => {
+    const html = readFileSync(
+      path.join(out, 'cards', 'td-bank-nordstrom-visa.html'),
+      'utf8',
+    )
+    const rows = html.split('<ol class="cards rules">')[1]?.split('</ol>')[0]
+    expect(rows?.match(/<strong>Nordstrom Rack<\/strong>/g)).toHaveLength(1)
+    expect(rows).toContain(
+      '<strong>Everything else</strong> <span class="rate">1x</span>',
+    )
+    expect(html).not.toMatch(/\b0x\b/)
+  })
+
   test("a card page's rate that needs a membership sits right above the card's own rate it improves", () => {
     const rates = (id: string) =>
       (

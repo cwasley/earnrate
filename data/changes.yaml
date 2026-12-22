@@ -3,6 +3,41 @@
 # changed a term after earnrate had recorded the old value correctly; see
 # src/schema/changes.ts for the fields.
 
+- version: '2026.12.21.5'
+  date: 2026-12-21
+  changes:
+    - cause: correction
+      card: td-bank-nordstrom-visa
+      field: rules.nordstrom-rack-no-points
+      was: null
+      now: { match: { merchants: [nordstrom-rack] }, rate: 0 }
+      summary: The Nordstrom Visa earns nothing at Nordstrom Rack when paying with Apple Pay or PayPal, as Nordstrom's terms say, not its 1x everyday rate.
+      source: https://www.nordstrom.com/browse/nordy-club/terms-conditions
+    - cause: wording
+      card: td-bank-nordstrom-visa
+      field: todo
+      summary: The known gap about Nordstrom Rack with Apple Pay or PayPal is closed.
+
+- version: '2026.12.21.4'
+  date: 2026-12-21
+  changes:
+    - cause: correction
+      cards: [td-bank-nordstrom-visa, td-bank-nordstrom-credit-card]
+      field: rules.nordstrom-rack.exclude
+      was: null
+      now: { payment: [apple-pay, paypal] }
+      summary: The Nordstrom cards' 5% at Nordstrom Rack doesn't count when paying with Apple Pay or PayPal, as Nordstrom's terms say.
+      source: https://www.nordstrom.com/browse/nordy-club/terms-conditions
+    - cause: quote
+      cards: [td-bank-nordstrom-visa, td-bank-nordstrom-credit-card]
+      field: evidence
+      summary: The Nordstrom Rack rate now quotes the payment methods Nordstrom's terms leave out.
+      source: https://www.nordstrom.com/browse/nordy-club/terms-conditions
+    - cause: wording
+      card: td-bank-nordstrom-visa
+      field: todo
+      summary: A known gap says the Visa earns nothing at Nordstrom Rack with Apple Pay or PayPal, where answers show its 1x everyday rate.
+
 - version: '2026.12.21.3'
   date: 2026-12-21
   changes:
