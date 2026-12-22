@@ -1591,7 +1591,6 @@ export type RecordAsk = {
   button: string
   undo: string
   undone: string
-  done: string
   details: string // opens the full sentence under the short line
 }
 
@@ -1648,7 +1647,6 @@ function recordAsk(
     button: 'Record it',
     undo: 'Undo',
     undone: 'Taken back out of My wallet.',
-    done: 'Done',
     details: 'Details',
   }
 }
@@ -2583,7 +2581,6 @@ export function whoPaysScreen(
   const friend = friendName ? whoseCards(friendName) : 'Their cards'
   return {
     title: WHO_PAYS_TITLE,
-    done: 'Done',
     back: 'Back',
     search: 'Find a store or category',
     quick: whoPaysQuick(),
@@ -2620,11 +2617,9 @@ export function whoPaysScreen(
     picker: {
       search: 'Search cards',
       done: 'Done',
-      cancel: 'Cancel',
       clear: 'Clear',
     },
     share: {
-      button: 'Share',
       title: 'Share your cards',
       note: `Choose the cards ${personName(request.partner) ?? 'your friend'} can compare.`,
       cards: 'Cards to share',
@@ -8098,7 +8093,6 @@ export type TripCountryView = { code: string; name: string; flag: string }
 export type TripSheet = {
   title: string
   done: string
-  cancel: string
   where: string
   more: string
   moreTitle: string
@@ -8154,8 +8148,7 @@ const TRIP = {
   modeAuto: (where: string) => closed(`Comes on by itself ${where}`),
   sheet: {
     title: 'Trip dates',
-    done: 'Done',
-    cancel: 'Cancel',
+    done: 'Save trip',
     where: 'Where',
     more: 'More',
     moreTitle: 'Where to?',
@@ -14737,12 +14730,10 @@ export type DayOneInvitation = {
     spoken: string
   }[]
   setUp: string
-  later: string
 }
 
 const INVITE = {
   setUp: 'Set it up',
-  later: 'Later',
 }
 
 const reviewLine = (credits: number, bonus: boolean) => {

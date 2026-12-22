@@ -95,9 +95,6 @@ private struct MovingUpSheet: View {
                             .multilineTextAlignment(.center)
                             .fixedSize(horizontal: false, vertical: true)
                     }
-                    ScoreShareButton(score: score)
-                        .buttonStyle(AccentButtonStyle())
-                        .padding(.top, 6)
                 }
                 .padding(.horizontal, 24)
                 .padding(.bottom, 24)
@@ -105,14 +102,16 @@ private struct MovingUpSheet: View {
                 .frame(maxWidth: .infinity)
             }
             .background(Color.canvas)
+            .sheetBar {
+                ScoreShareButton(score: score)
+                    .buttonStyle(SheetButtonStyle())
+            }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Close", systemImage: "xmark") { dismiss() }
-                }
+                SheetClose { dismiss() }
             }
         }
-        .presentationDetents(size.isAccessibilitySize ? [.large] : [.medium, .large])
+        .presentationDetents(size.isAccessibilitySize ? [.large] : [.height(480), .large])
         .presentationBackground(Color.canvas)
         .sensoryFeedback(.success, trigger: appeared)
         .onAppear {

@@ -40,9 +40,7 @@ struct WebPageView: View {
             .navigationTitle((page?.url ?? url).host() ?? "")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Close", systemImage: "xmark") { dismiss() }
-                }
+                SheetClose { dismiss() }
                 if let page, failure == nil {
                     ToolbarItem(placement: .bottomBar) {
                         Button("Back", systemImage: "chevron.backward") {

@@ -2,7 +2,7 @@ import SwiftUI
 
 // My offer: the terms the person accepted, from their saved ones or the
 // published offer's, worked out again as they change. Save and track writes
-// them once; Cancel leaves what's saved as it was.
+// them once; the ✕ leaves what's saved as it was.
 struct DayOneOfferView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
@@ -14,7 +14,7 @@ struct DayOneOfferView: View {
     @State private var draft: OfferDraft
     @State private var rewardText: String
     @State private var shown: DayOneOffer?
-    @State private var failure: String?
+    @State private var failure: Failure?
     @State private var moving: String?
     @State private var saving = false
     @State private var picking: Field?
@@ -24,6 +24,23 @@ struct DayOneOfferView: View {
     @State private var spentUnreadable = false
     @AccessibilityFocusState private var failureFocused: Bool
     @FocusState private var rewardFocused: Bool
+
+    private struct Failure {
+        let error: String
+        let entered: Entered
+    }
+
+    // The unreadable flags too: fixing such a figure can leave the draft as
+    // it was.
+    private struct Entered: Equatable {
+        let draft: OfferDraft
+        let spendUnreadable: Bool
+        let spentUnreadable: Bool
+    }
+
+    private var entered: Entered {
+        Entered(draft: draft, spendUnreadable: spendUnreadable, spentUnreadable: spentUnreadable)
+    }
 
     private enum Field: String, Identifiable {
         case opened, by
@@ -111,41 +128,32 @@ struct DayOneOfferView: View {
                 }
 
                 Section {
-                    VStack(spacing: 10) {
-                        Button {
-                            Task { await save(moveDeadline: false) }
-                        } label: {
-                            Text(start.save).frame(maxWidth: .infinity)
-                        }
-                        .buttonStyle(AccentButtonStyle())
-                        .disabled(saving)
-                        if let failure {
-                            Text(failure)
-                                .font(.footnote)
-                                .foregroundStyle(Color.destructive)
-                                .accessibilityFocused($failureFocused)
-                        }
-                    }
-                    .frame(maxWidth: .infinity)
-                    .listRowBackground(Color.clear)
                 } footer: {
-                    Text(start.privacy)
-                        .foregroundStyle(Color.inkSecondary)
-                        .multilineTextAlignment(.center)
-                        .frame(maxWidth: .infinity)
-                        .endsList()
+                    Text(start.privacy).foregroundStyle(Color.inkSecondary)
                 }
             }
             .canvasList()
             .navigationTitle(start.title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(start.cancel, systemImage: "xmark") { dismiss() }
+                SheetClose { dismiss() }
+            }
+            .sheetBar {
+                if let failure {
+                    Text(failure.error)
+                        .font(.footnote)
+                        .foregroundStyle(Color.destructive)
+                        .accessibilityFocused($failureFocused)
                 }
+                Button(start.save) { Task { await save(moveDeadline: false) } }
+                    .buttonStyle(SheetButtonStyle())
+                    .disabled(saving)
             }
             .task(id: draft) { await rework() }
             .onChange(of: rewardText) { draft.reward = Self.number(rewardText) }
+            // Save can fill the spend-by day and then fail at once: that
+            // failure is about the filled draft, so it stays.
+            .onChange(of: entered) { if failure?.entered != entered { failure = nil } }
             .confirmationDialog(moving ?? "", isPresented: Binding(get: { moving != nil }, set: { if !$0 { moving = nil } }), titleVisibility: .visible) {
                 Button(start.save) { Task { await save(moveDeadline: true) } }
             }
@@ -226,7 +234,7 @@ struct DayOneOfferView: View {
     }
 
     private func fail(_ error: String) {
-        failure = error
+        failure = Failure(error: error, entered: entered)
         failureFocused = true
         UIAccessibility.post(notification: .announcement, argument: error)
     }

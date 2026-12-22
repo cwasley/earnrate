@@ -26,7 +26,6 @@ nonisolated struct DayOneCredit: Decodable, Hashable, Identifiable {
     let lines: [String]
     let yes: String
     let no: String
-    let later: String
     let undo: String?
     let spoken: String
 }
@@ -214,7 +213,6 @@ nonisolated struct DayOneOffer: Decodable, Hashable {
         let rewardNeeded: String?
         let privacy: String
         let save: String
-        let cancel: String
     }
 
     let state: DayOneState
@@ -256,7 +254,6 @@ nonisolated struct DayOneInvitation: Decodable, Hashable, Identifiable {
     let title: String
     let cards: [Card]
     let setUp: String
-    let later: String
 
     var id: String { cards.map(\.card.id).joined(separator: ",") }
 }

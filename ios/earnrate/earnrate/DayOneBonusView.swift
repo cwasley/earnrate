@@ -278,12 +278,11 @@ struct OpenedDaySheet: View {
             .navigationTitle(label)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel", systemImage: "xmark") { dismiss() }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done", systemImage: "checkmark") { save(day) }
-                }
+                SheetClose { dismiss() }
+            }
+            .sheetBar {
+                Button("Done") { save(day) }
+                    .buttonStyle(SheetButtonStyle())
             }
         }
     }

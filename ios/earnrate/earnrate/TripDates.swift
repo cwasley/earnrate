@@ -289,6 +289,7 @@ struct TripDatesSheet: View {
                         .buttonStyle(.plain)
                     }
                 }
+                .surfaceRows()
 
                 if cruise {
                     Section {
@@ -300,8 +301,10 @@ struct TripDatesSheet: View {
                         }
                         .padding(.vertical, 4)
                     } header: {
-                        Text(sheet.cruise.from)
+                        Text(sheet.cruise.from).foregroundStyle(Color.inkSecondary)
                     }
+                    .surfaceRows()
+                    .gapOnPixel(headed: true)
 
                     if sails != "US" {
                         nightsSection(sheet.cruise.nightsFirst, $before, other: after)
@@ -323,7 +326,10 @@ struct TripDatesSheet: View {
                             Text(sheet.cruise.portsNote)
                                 .textCase(nil)
                         }
+                        .foregroundStyle(Color.inkSecondary)
                     }
+                    .surfaceRows()
+                    .gapOnPixel(headed: true)
                 } else {
                     Section {
                         FlowLayout(spacing: 8) {
@@ -334,8 +340,10 @@ struct TripDatesSheet: View {
                         }
                         .padding(.vertical, 4)
                     } header: {
-                        Text(sheet.where)
+                        Text(sheet.where).foregroundStyle(Color.inkSecondary)
                     }
+                    .surfaceRows()
+                    .gapOnPixel(headed: true)
                 }
 
                 Section {
@@ -343,8 +351,10 @@ struct TripDatesSheet: View {
                     dateRow(cruise && !(sails != "US" && before > 0) ? sheet.cruise.leave : sheet.leave, $leave, from: earliest, row: 0)
                     dateRow(sheet.back, $back, from: leave, row: 1)
                 } header: {
-                    Text(sheet.when)
+                    Text(sheet.when).foregroundStyle(Color.inkSecondary)
                 }
+                .surfaceRows()
+                .gapOnPixel(headed: true)
 
                 Section {
                     if canRemind {
@@ -372,21 +382,10 @@ struct TripDatesSheet: View {
                     Text(sheet.kept)
                         .foregroundStyle(Color.inkSecondary)
                 }
-
-                if saved != nil {
-                    Section {
-                        // Asked from the button itself, so the question sits
-                        // by it and leaves the dates above in view.
-                        Button(sheet.remove, role: .destructive) { removing = true }
-                            .confirmationDialog(sheet.removeAsk, isPresented: $removing, titleVisibility: .visible) {
-                                Button(sheet.remove, role: .destructive) {
-                                    model.setTrip(nil)
-                                    dismiss()
-                                }
-                            }
-                    }
-                }
+                .surfaceRows()
             }
+            .canvasList()
+            .contentMargins(.top, 8, for: .scrollContent)
             .navigationTitle(sheet.title)
             .navigationBarTitleDisplayMode(.inline)
             .navigationDestination(isPresented: $all) {
@@ -408,13 +407,23 @@ struct TripDatesSheet: View {
                 }
             }
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(sheet.cancel) { dismiss() }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(sheet.done) { done() }
-                        .fontWeight(.semibold)
-                        .disabled(cruise ? ports.isEmpty : country == nil)
+                SheetClose { dismiss() }
+            }
+            .sheetBar {
+                Button(sheet.done) { done() }
+                    .buttonStyle(SheetButtonStyle())
+                    .disabled(cruise ? ports.isEmpty : country == nil)
+                if saved != nil {
+                    // Asked from the button itself, so the question sits
+                    // by it and leaves the dates above in view.
+                    Button(sheet.remove, role: .destructive) { removing = true }
+                        .buttonStyle(SheetChoiceStyle())
+                        .confirmationDialog(sheet.removeAsk, isPresented: $removing, titleVisibility: .visible) {
+                            Button(sheet.remove, role: .destructive) {
+                                model.setTrip(nil)
+                                dismiss()
+                            }
+                        }
                 }
             }
         }
@@ -473,8 +482,10 @@ struct TripDatesSheet: View {
                 .accessibilityValue("\(nights.wrappedValue)")
             }
         } header: {
-            Text(title)
+            Text(title).foregroundStyle(Color.inkSecondary)
         }
+        .surfaceRows()
+        .gapOnPixel(headed: true)
         .sensoryFeedback(.selection, trigger: nights.wrappedValue)
     }
 
@@ -550,7 +561,7 @@ struct TripDatesSheet: View {
                     .padding(.horizontal, 12)
                     .padding(.vertical, 6)
                     .background(.fill.tertiary, in: Capsule())
-                    .background(Color(.secondarySystemGroupedBackground), in: Capsule())
+                    .background(Color.surface, in: Capsule())
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
             }
@@ -683,7 +694,9 @@ private struct TripCountryList: View {
             }
             .buttonStyle(.plain)
             .accessibilityAddTraits(isPicked(c.code) ? [.isSelected] : [])
+            .surfaceRows()
         }
+        .canvasList()
         .overlay {
             if shown.isEmpty { ContentUnavailableView.search(text: query) }
         }
@@ -716,6 +729,7 @@ private struct CruiseLineList: View {
             }
             row(sheet.another, on: picked == .some(nil)) { pick(nil) }
         }
+        .canvasList()
         .navigationTitle(sheet.lineTitle)
         .navigationBarTitleDisplayMode(.inline)
         .searchHintColor(sheet.findLine)
@@ -739,5 +753,6 @@ private struct CruiseLineList: View {
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(on ? [.isSelected] : [])
+        .surfaceRows()
     }
 }

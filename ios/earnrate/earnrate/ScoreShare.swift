@@ -61,27 +61,21 @@ private struct ScoreShareSheet: View {
 
     var body: some View {
         NavigationStack {
-            // Share under the switches while it all fits; past that, the
-            // preview and switches scroll and Share stays above the home
-            // indicator.
-            ViewThatFits(in: .vertical) {
-                column(withButton: true)
-                    .frame(maxHeight: .infinity, alignment: .top)
-                ScrollView {
-                    column(withButton: false)
+            ScrollView {
+                VStack(spacing: 20) {
+                    preview
+                    switches
                 }
-                .safeAreaBar(edge: .bottom) {
-                    shareButton
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 8)
-                }
+                .padding(16)
+                .frame(maxWidth: 520)
+                .frame(maxWidth: .infinity)
             }
+            .scrollBounceBehavior(.basedOnSize)
             .background(Color.canvas)
+            .sheetBar { shareButton }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Close", systemImage: "xmark") { dismiss() }
-                }
+                SheetClose { dismiss() }
             }
         }
         .task(id: choice) {
@@ -93,17 +87,6 @@ private struct ScoreShareSheet: View {
         }
     }
 
-    private func column(withButton: Bool) -> some View {
-        VStack(spacing: 20) {
-            preview
-            switches
-            if withButton { shareButton }
-        }
-        .padding(16)
-        .frame(maxWidth: 520)
-        .frame(maxWidth: .infinity)
-    }
-
     private var shareButton: some View {
         Button { share() } label: {
             Label {
@@ -111,9 +94,8 @@ private struct ScoreShareSheet: View {
             } icon: {
                 if opening { ProgressView() } else { Image(systemName: "square.and.arrow.up") }
             }
-            .frame(minHeight: 26)
         }
-        .buttonStyle(AccentButtonStyle())
+        .buttonStyle(SheetButtonStyle())
         .disabled(ready == nil || opening)
     }
 

@@ -43,7 +43,7 @@ describe('the trip sheet', () => {
     const s = page(null).sheet
     expect(s).toMatchObject({
       title: 'Trip dates',
-      done: 'Done',
+      done: 'Save trip',
       where: 'Where',
       more: 'More',
       when: 'When',

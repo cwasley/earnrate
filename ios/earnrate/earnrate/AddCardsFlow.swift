@@ -32,23 +32,11 @@ struct AddCardsFlow: View {
                 .toolbar {
                     // Cards are added as they're tapped, so closing keeps
                     // them, without the details step.
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button("Close", systemImage: "xmark") {
-                            if added.isEmpty { dismiss() } else { done(invite: false) }
-                        }
-                    }
-                    ToolbarItem(placement: .confirmationAction) {
-                        if !added.isEmpty && (leadsOn || finishLabel == nil) {
-                            if closing {
-                                ProgressView()
-                            } else {
-                                Button(leadsOn ? "Next" : "Done") { next() }
-                                    .buttonStyle(.glassProminent)
-                            }
-                        }
+                    SheetClose {
+                        if added.isEmpty { dismiss() } else { done(invite: false) }
                     }
                 }
-                .finishBar(added.isEmpty || leadsOn ? nil : finishLabel, working: closing) { next() }
+                .finishBar(added.isEmpty ? nil : leadsOn ? "Next" : finishLabel ?? "Done", working: closing) { next() }
                 .navigationDestination(isPresented: $asking) {
                     SetupView(ids: added, finish: finishLabel, working: closing) { done() }
                 }
@@ -497,15 +485,7 @@ struct SetupView: View {
         .canvasList()
         .navigationTitle(setup?.title ?? "")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            if finish == nil {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button((answered ? setup?.done : setup?.skip) ?? "") { done() }
-                        .buttonStyle(.glassProminent)
-                }
-            }
-        }
-        .finishBar(finish, working: working) { done() }
+        .finishBar(finish ?? (answered ? setup?.done : setup?.skip), working: working) { done() }
         .task(id: model.revision) {
             if let next = try? await model.setup(for: ids, asked: setup?.asked) {
                 if setup != nil { answered = true }
@@ -516,33 +496,22 @@ struct SetupView: View {
     }
 }
 
-// A label as long as "See your earnrate score" would squeeze the title out
-// of the bar, so it goes under the list instead.
 private struct FinishBar: ViewModifier {
     let label: String?
     let working: Bool
     let action: () -> Void
 
     func body(content: Content) -> some View {
-        content.safeAreaInset(edge: .bottom) {
-            if let label {
-                Button(action: action) {
-                    Text(label)
-                        .font(.headline)
-                        .multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .opacity(working ? 0 : 1)
-                        .overlay {
-                            if working { ProgressView().tint(.white) }
-                        }
-                        .frame(maxWidth: .infinity)
-                }
-                .allowsHitTesting(!working)
-                .buttonStyle(.glassProminent)
-                .controlSize(.large)
-                .padding(.horizontal, 20)
-                .padding(.bottom, 8)
+        content.sheetBar(label != nil) {
+            Button(action: action) {
+                Text(label ?? "")
+                    .opacity(working ? 0 : 1)
+                    .overlay {
+                        if working { ProgressView().tint(Color.onAccent) }
+                    }
             }
+            .allowsHitTesting(!working)
+            .buttonStyle(SheetButtonStyle())
         }
     }
 }

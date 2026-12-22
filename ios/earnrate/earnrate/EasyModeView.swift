@@ -224,7 +224,7 @@ struct EasyModeView: View {
             switch why.code {
             case "no-counted-spend", "no-feasible-plan":
                 NavigationLink("My spending", value: Route.mySpending)
-                    .buttonStyle(FeatureActionStyle(feature: .mySpending))
+                    .buttonStyle(AccentButtonStyle())
             default:
                 Button(model.home?.failed.retry ?? "Try again") { attempt += 1 }
                     .buttonStyle(AccentButtonStyle())

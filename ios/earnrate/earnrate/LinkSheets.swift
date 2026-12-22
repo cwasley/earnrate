@@ -76,10 +76,7 @@ private struct MoveSheet: View {
             .toolbar {
                 // A refused link has its own OK.
                 if offer?.ok != false {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button(offer?.cancel ?? "Cancel", systemImage: "xmark") { dismiss() }
-                            .disabled(saving)
-                    }
+                    SheetClose(disabled: saving) { dismiss() }
                 }
             }
             .navigationBarTitleDisplayMode(.inline)
@@ -386,9 +383,7 @@ private struct SentSheetView: View {
             }
             .toolbar {
                 if sheet?.ok != false {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button("Close", systemImage: "xmark") { dismiss() }
-                    }
+                    SheetClose { dismiss() }
                 }
             }
             .navigationBarTitleDisplayMode(.inline)

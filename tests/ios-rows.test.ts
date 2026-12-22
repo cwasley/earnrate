@@ -76,7 +76,7 @@ test('named features share the approved badge and symbols', async () => {
       '.bills',
       'FeatureBadge(feature: .whatChanged)',
     ],
-    EasyModeView: ['FeatureActionStyle(feature: .mySpending)'],
+    EasyModeView: ['FeatureBadge(feature: .mySpending)'],
     EasySheetView: ['FeatureBadge(feature: .easyMode)'],
     NextCardTab: [
       'feature: .bigPurchase',
@@ -93,7 +93,6 @@ test('named features share the approved badge and symbols', async () => {
       'FeatureBadge(feature: .dayOne)',
       'FeatureBadge(feature: .compare)',
     ],
-    DayOneInvitation: ['FeatureActionStyle(feature: .dayOne)'],
     TripDates: ['FeatureBadge(feature: .cruise)'],
     TripViews: ['.phoneProtection', '.rentalCarCoverage'],
     AnswerScreen: ['FeatureBadge(feature: .bills)'],
@@ -102,6 +101,17 @@ test('named features share the approved badge and symbols', async () => {
     const source = await readFile(path.join(SWIFT, `${file}.swift`), 'utf8')
     for (const badge of badges) expect(source, file).toContain(badge)
   }
+})
+
+test('no filled button has a badge beside it', async () => {
+  const invite = await readFile(
+    path.join(SWIFT, 'DayOneInvitation.swift'),
+    'utf8',
+  )
+  expect(invite).not.toMatch(/Feature(Badge|Identity|ActionStyle)/)
+  expect(invite).toContain('.buttonStyle(AccentButtonStyle())')
+  for (const [file, lines] of await sources())
+    expect(lines.join('\n'), file).not.toContain('FeatureActionStyle')
 })
 
 test('ordinary rows keep their arrow and no leading symbol', async () => {

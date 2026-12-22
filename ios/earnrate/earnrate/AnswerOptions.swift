@@ -101,31 +101,26 @@ private struct AmountSheet: View {
                         .accessibilityLabel(ask.label)
                 }
                 .surfaceRows()
-                if start != nil {
-                    Section {
-                        Button(ask.clear, role: .destructive) {
-                            save(0)
-                            dismiss()
-                        }
-                        .destructiveText()
-                    }
-                    .surfaceRows()
-                }
             }
             .scrollContentBackground(.hidden)
             .navigationTitle(ask.title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(role: .cancel) { dismiss() }
+                SheetClose { dismiss() }
+            }
+            .sheetBar {
+                Button(ask.done) {
+                    if let value { save(value) }
+                    dismiss()
                 }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(ask.done) {
-                        if let value { save(value) }
+                .buttonStyle(SheetButtonStyle())
+                .disabled(value == nil)
+                if start != nil {
+                    Button(ask.clear, role: .destructive) {
+                        save(0)
                         dismiss()
                     }
-                    .buttonStyle(.glassProminent)
-                    .disabled(value == nil)
+                    .buttonStyle(SheetChoiceStyle())
                 }
             }
         }
@@ -262,6 +257,10 @@ struct RecordSheet: View {
                         if recorded.state == .needsMatch {
                             NavigationLink("Purchases") { PurchaseLogView() }
                         }
+                        if recorded.canUndo && !undoneHere {
+                            Button(ask.undo) { Task { await undo(recorded) } }
+                                .disabled(working)
+                        }
                     }
                     .surfaceRows()
                 } else if receipt != nil {
@@ -300,26 +299,12 @@ struct RecordSheet: View {
             .navigationTitle(ask.title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                if receipt != nil {
-                    if let recorded, recorded.canUndo && !undoneHere {
-                        ToolbarItem(placement: .cancellationAction) {
-                            Button(ask.undo) { Task { await undo(recorded) } }
-                                .disabled(working)
-                        }
-                    }
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button(ask.done) { dismiss() }
-                    }
-                } else {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button(role: .cancel) { dismiss() }
-                    }
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button(ask.button) { Task { await record() } }
-                            .buttonStyle(.glassProminent)
-                            .disabled(amount == nil || working)
-                    }
-                }
+                SheetClose { dismiss() }
+            }
+            .sheetBar(receipt == nil) {
+                Button(ask.button) { Task { await record() } }
+                    .buttonStyle(SheetButtonStyle())
+                    .disabled(amount == nil || working)
             }
         }
         // At the accessibility sizes the sentence needs the whole height.
