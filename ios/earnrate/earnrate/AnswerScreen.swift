@@ -170,12 +170,14 @@ struct AnswerScreen: View {
                 let result = try await model.answer(query, scope: key.scope, kind: key.kind, kindFrom: key.kindFrom, appleKind: at?.appleKind, all: key.all, payment: key.payment, abroad: key.abroad, whole: whole, amount: key.amount)
                 guard !Task.isCancelled else { return }
                 displayed = (result, key)
-                if !countedOfferAnswer {
-                    countedOfferAnswer = true
-                    if !fromDeal(result) { model.noteNotificationAnswer(result.title) }
-                }
                 failure = nil
                 openUsed(result, key: key)
+                if !countedOfferAnswer {
+                    let fromDeal = await model.dealNamed(query, whole: whole)
+                    guard !Task.isCancelled else { return }
+                    countedOfferAnswer = true
+                    if !fromDeal { model.noteNotificationAnswer(result.title) }
+                }
             } catch {
                 guard !Task.isCancelled else { return }
                 failure = error.localizedDescription
@@ -216,13 +218,6 @@ struct AnswerScreen: View {
             guard failure == nil, answer?.pick?.beatsEveryday == true else { return }
             Task { await model.answerPaidOff(leaving: query) }
         }
-    }
-
-    // Counting an answer keeps its store's name in UserDefaults, which is
-    // backed up; a store known from a saved deal is never kept there.
-    private func fromDeal(_ answer: Answer) -> Bool {
-        if model.recents.contains(where: { $0.caseInsensitiveCompare(query) == .orderedSame }) { return false }
-        return answer.deals != nil || model.dealsHome?.rows.contains { $0.store == query } == true
     }
 
     private func scopeBinding(_ answer: Answer) -> Binding<Scope> {

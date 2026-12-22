@@ -355,7 +355,7 @@ private struct DealsSettings: View {
 
     var body: some View {
         if let trouble = model.dealsTrouble {
-            Section { DealsTroubleRow(line: trouble) }
+            Section { DealsTroubleRow(line: trouble, inSettings: true) }
                 .surfaceRows()
                 .id(Self.anchor)
         } else if let home = model.dealsHome, !home.banks.isEmpty {

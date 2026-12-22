@@ -223,6 +223,7 @@ nonisolated struct DealsCards: Codable, Equatable, Sendable {
         let name: String
         let colors: CardArt
         let read: String? // the day its page last saved, YYYY-MM-DD
+        var kept: Bool? // false once none of that page's deals still show; nil from an older app
 
         func encode(to encoder: Encoder) throws {
             var c = encoder.container(keyedBy: CodingKeys.self)
@@ -231,6 +232,7 @@ nonisolated struct DealsCards: Codable, Equatable, Sendable {
             try c.encode(name, forKey: .name)
             try c.encode(colors, forKey: .colors)
             try c.encode(read, forKey: .read)
+            try c.encodeIfPresent(kept, forKey: .kept)
         }
     }
 

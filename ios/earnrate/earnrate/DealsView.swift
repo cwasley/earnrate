@@ -512,9 +512,10 @@ extension AppModel {
 struct DealsTroubleRow: View {
     @Environment(AppModel.self) private var model
     let line: String
+    var inSettings = false
 
     var body: some View {
-        if model.deals.state.passes {
+        if !model.deals.state.offersDelete(inSettings: inSettings) {
             DealsAsk(symbol: "tag.fill", title: "Deals", line: line) { EmptyView() }
         } else {
             DealsAsk(symbol: "tag.fill", title: "Deals", line: line) {

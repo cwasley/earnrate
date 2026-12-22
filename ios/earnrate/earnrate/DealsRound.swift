@@ -71,6 +71,17 @@ nonisolated struct DealsRound: Equatable {
     }
 }
 
+// What the share extension is told of the cards it may be for.
+nonisolated extension DealsCards {
+    init(_ screen: DealsScreen, on banks: Set<DealsBank>) {
+        self.init(banks: [DealsBank.chase, .usbank].filter(banks.contains), cards: screen.banks.flatMap { bank in
+            bank.cards.map {
+                Card(id: $0.card.id, bank: bank.bank, name: $0.card.name, colors: $0.card.art, read: $0.read?.day, kept: $0.count > 0)
+            }
+        })
+    }
+}
+
 nonisolated extension DealsState {
     // Why the saved deals can't be shown. Never said as having none.
     var trouble: String? {
@@ -82,8 +93,9 @@ nonisolated extension DealsState {
         }
     }
 
-    // A read that failed may work next time, so deleting isn't offered.
-    var passes: Bool { self == .failed }
+    // A read that failed may work next time, so deleting is offered only in
+    // Settings, for one that never does.
+    func offersDelete(inSettings: Bool) -> Bool { self != .failed || inSettings }
 }
 
 // The list as shown: a deal just hidden keeps its place, with Undo, until

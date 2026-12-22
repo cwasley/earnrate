@@ -133,6 +133,7 @@ describe('deals stay out of', () => {
     expect(inside.sort()).toEqual([
       'addDeals',
       'answer',
+      'dealNamed',
       'dealsAtStore',
       'dealsScreen',
       'suggest',

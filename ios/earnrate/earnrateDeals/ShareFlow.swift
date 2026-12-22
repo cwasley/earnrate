@@ -42,7 +42,7 @@ nonisolated struct ShareFlow {
             // Only for the bank's row in the app: the sheet says nothing was
             // saved either way.
             _ = try? inbox.leave(.init(cardId: mine.count == 1 ? first.id : nil, readOn: today, share: read))
-            return refusal.reason == .signedOut ? .signedOut : .unreadable(lastSaved: mine.compactMap(\.read).max())
+            return refusal.reason == .signedOut ? .signedOut : .unreadable(lastSaved: mine.filter { $0.kept != false }.compactMap(\.read).max())
         }
     }
 

@@ -50,7 +50,13 @@ say("one of two, the other missed", "oneOfTwo", unread: [missed(.chase, today, c
 say("both of two yesterday, one missed", "bothOfTwoYesterday", unread: [missed(.chase, today, card: "chase-sapphire-preferred")], adding: true)
 
 for state in [DealsState.unopened, .missing, .kept, .locked, .damaged, .newer, .failed] {
-    print("\(state): \(state.trouble ?? "-")\(state.passes ? " | may pass" : "")")
+    print("\(state): \(state.trouble ?? "-")\(state.offersDelete(inSettings: false) ? "" : " | delete in Settings only")")
+    precondition(state.offersDelete(inSettings: true))
+}
+
+for name in ["both", "bothHidden", "none"] {
+    let told = DealsCards(screens[name]!, on: [.usbank, .chase])
+    print("\(name) told: \(told.banks.map(\.rawValue)) \(told.cards.map { "\($0.id) \($0.read ?? "-") \($0.kept!)" })")
 }
 
 let mail = DealsReport.email("Chase", missed(.chase, today), version: "1.9 (90)")!

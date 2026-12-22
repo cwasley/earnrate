@@ -300,6 +300,23 @@ function leadOf<Art>(
   }
 }
 
+// Whether a saved deal is at the store asked, on any card and however the
+// purchase is paid.
+export const dealNamed = (
+  catalog: Catalog,
+  saved: unknown,
+  at: Pick<DealsQuery, 'names' | 'merchant' | 'today'>,
+): boolean => {
+  const file = savedDeals(saved)
+  return (
+    file !== null &&
+    dealsAt(catalog, file, {
+      ...at,
+      held: new Set(file.deals.map((d) => d.cardId)),
+    }).length > 0
+  )
+}
+
 // ---------------------------------------------------------------------------
 // Saving a share
 
@@ -617,7 +634,7 @@ export function spokenDeals<Art>(
       detail: [
         ADDED_WORDS[addedState(h)],
         channelOnly(h.deal),
-        dealEnds(h.deal, today),
+        ...dealLasts(h.deal, today),
       ]
         .filter((x) => x !== null)
         .join(' · '),
