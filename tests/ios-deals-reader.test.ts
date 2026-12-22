@@ -361,6 +361,45 @@ describe.skipIf(process.platform !== 'darwin')(
       expect(of(4)).toMatchObject({ refused: 'too_little', read: 4 })
     })
 
+    test('a complete page of repeated deals is full, half loaded it is partial', () => {
+      const section = (name: string, count: number, shown: number[]) =>
+        `<section><h2>${name} (${String(count)})</h2>${shown.map((i) => box(i)).join('')}</section>`
+      const all = Array.from({ length: 10 }, (_, i) => i)
+      const load = (last: number[], head = '') =>
+        read(
+          page(
+            `<main>${head}${section('Ending soon', 4, [0, 1, 2, 3])}${section('Picked for you', 4, [2, 3, 4, 5])}${section('More to explore', 10, last)}</main>`,
+          ),
+          USBANK,
+        )
+      for (const head of [
+        '',
+        '<h1>Cash back deals (18)</h1>',
+        '<p>Showing 18 of 18</p>',
+      ]) {
+        const full = load(all, head)
+        expect(full).toMatchObject({ status: 'full', pageSays: null })
+        expect('deals' in full && full.deals).toHaveLength(10)
+        expect(load(all.slice(0, 5), head)).toMatchObject({
+          status: 'partial',
+          pageSays: null,
+        })
+      }
+    })
+
+    test('a repeat never stands in for a deal that did not load', () => {
+      const label = (at: number, i: number) =>
+        `<button aria-label="${String(at)} of 10 ${shop(i)} 5% cash back"></button>`
+      const seven = Array.from({ length: 7 }, (_, i) => label(i + 1, i)).join(
+        '',
+      )
+      const again = `<div>${label(1, 0)}${label(2, 1)}${label(3, 2)}</div>`
+      expect(read(grid(seven + again))).toMatchObject({
+        status: 'partial',
+        pageSays: null,
+      })
+    })
+
     test('filters with counts are not sections of deals', () => {
       const chips = ['Dining (40)', 'Travel (30)', 'Home (20)']
         .map((c) => `<button>${c}</button>`)

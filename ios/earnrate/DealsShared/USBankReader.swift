@@ -1,4 +1,6 @@
 nonisolated enum USBankReader: BankReader {
+    static let countsRepeats = true
+
     static func added(_ box: BoxText) -> Bool? {
         if box.pressed { return box.saysNotAdded && box.saysAdded ? nil : true }
         // Words a person sees outrank the names of the page's parts.

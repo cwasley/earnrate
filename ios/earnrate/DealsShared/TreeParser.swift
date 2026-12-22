@@ -95,19 +95,16 @@ nonisolated final class TreeParser {
         }
 
         let sections = countedSections(boxes, outside: outside)
-        let pageSays = total(sections, deals: deals.count, repeats: boxes.count - deals.count)
+        let pageSays = total(bank, sections, deals: deals.count, repeats: boxes.count - deals.count)
         func refusal(_ reason: DealsRefusal.Reason) -> DealsRead {
             .refused(DealsRefusal(reason: reason, bank: bank, read: deals.count, unreadable: unreadable, pageSays: pageSays))
         }
         if deals.isEmpty { return refusal(.nothing) }
 
         // Each pair is what was read and what there was to read.
-        var shares = [(boxes.count, boxes.count + unreadable)]
-        if let pageSays { shares.append((min(deals.count, pageSays), pageSays)) }
-        let counted = sections.reduce(0) { $0 + $1.count }
-        if counted > 0 { shares.append((sections.reduce(0) { $0 + min($1.read, $1.count) }, counted)) }
-        if shares.contains(where: { $0.0 * 2 < $0.1 }) { return refusal(.tooLittle) }
-        let isPartial = cutShort || shares.contains { $0.0 * 10 < $0.1 * 9 }
+        let shares = shares(boxes, sections, outside: outside) + [(boxes.count, boxes.count + unreadable)]
+        if shares.contains(where: { $0.read * 2 < $0.of }) { return refusal(.tooLittle) }
+        let isPartial = cutShort || shares.contains { $0.read * 10 < $0.of * 9 }
         return .page(DealsPage(
             bank: bank, page: onAdded ? .added : .offers, status: isPartial ? .partial : .full, pageSays: pageSays, deals: deals))
     }
@@ -324,22 +321,46 @@ nonisolated final class TreeParser {
             guard leaves[i].kind == .seen, let g = Words.count.groups(leaves[i].text), let count = Int(g[2]), count > 0, outside(i) else { return nil }
             return (i, g[1], count, leaves[i].node.above(2) { $0.isHeading })
         }
+        let everyCount = heads.reduce(0) { $0 + $1.count }
         return heads.enumerated().compactMap { k, h in
             let next = k + 1 < heads.count ? heads[k + 1].at : leaves.count
             let read = boxes.filter { (h.at..<next).contains($0.node.first) }.count
+            // A count for the whole page, with the counted sections under it.
+            if read == 0, h.isHeading, heads.count > 1, Words.everything.hits(h.name) || h.count * 2 == everyCount {
+                return Section(name: h.name, count: h.count, read: boxes.count)
+            }
             // A row of filters has counts too, with no deals under each.
             return read == 0 && !h.isHeading ? nil : Section(name: h.name, count: h.count, read: read)
         }
     }
 
-    // Nil when the page gives no count. Sections can share deals, so several
-    // add up to the page's count only once all of them are read with no repeat.
-    private func total(_ sections: [Section], deals: Int, repeats: Int) -> Int? {
+    // Only a number that counts different deals, as the deals returned do.
+    private func total(_ bank: DealsBank, _ sections: [Section], deals: Int, repeats: Int) -> Int? {
+        if bank.reader.countsRepeats || repeats > 0 { return nil }
         let numbered = leaves.filter { $0.kind != .mark }.compactMap { Words.ofTotal.groups($0.text).flatMap { Int($0[1]) } }.max()
         let all = sections.filter { Words.everything.hits($0.name) }.map(\.count).max()
-        let adds = repeats == 0 && (sections.count == 1 || sections.allSatisfy { $0.read == $0.count })
-        let sum = adds && !sections.isEmpty ? sections.reduce(0) { $0 + $1.count } : nil
+        // Sections can share deals, so several add up only once all are read with no repeat.
+        let adds = sections.count == 1 || !sections.isEmpty && sections.allSatisfy { $0.read == $0.count }
+        let sum = adds ? sections.reduce(0) { $0 + $1.count } : nil
         return [numbered, all, sum].compactMap { $0 }.first { $0 >= deals }
+    }
+
+    // What was read of what the page counts, in boxes, repeats included.
+    private func shares(_ boxes: [Box], _ sections: [Section], outside: (Int) -> Bool) -> [(read: Int, of: Int)] {
+        var out: [(read: Int, of: Int)] = []
+        let counted = sections.reduce(0) { $0 + $1.count }
+        if counted > 0 { out.append((sections.reduce(0) { $0 + min($1.read, $1.count) }, counted)) }
+        // "3 of 86" on the boxes: which of the 86 are here, so a repeat can't stand in for a missing one.
+        var places: [Int: Set<Int>] = [:]
+        for i in leaves.indices where leaves[i].kind != .mark {
+            if leaves[i].kind == .label, let g = Words.place.groups(leaves[i].text), let at = Int(g[1]), let of = Int(g[2]) {
+                places[of, default: []].insert(at)
+            } else if outside(i), let of = Words.ofTotal.groups(leaves[i].text).flatMap({ Int($0[1]) }), of > 0 {
+                out.append((min(boxes.count, of), of))
+            }
+        }
+        if !places.isEmpty { out.append((places.values.reduce(0) { $0 + $1.count }, places.keys.reduce(0, +))) }
+        return out
     }
 
     // MARK: Repeats

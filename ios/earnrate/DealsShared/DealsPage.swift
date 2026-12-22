@@ -101,6 +101,8 @@ nonisolated enum DealsBank: String, Encodable, Sendable {
 }
 
 nonisolated protocol BankReader {
+    // The page's own numbers count a deal once for each section it's in.
+    static var countsRepeats: Bool { get }
     // Nil unless the box itself says so.
     static func added(_ box: BoxText) -> Bool?
 }

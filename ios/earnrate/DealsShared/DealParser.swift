@@ -60,6 +60,7 @@ nonisolated enum Words {
     static let labelVerb = re(#"^(?:add|activate|added|activated|view|see|open|select)\b.*?\b(?:for|from|at)\s+"#)
     static let labelLead = re(#"[,.:]?\s*(?:earn|get|save|for|[-–])\s*$"#)
     static let ofTotal = re(#"(?<!page )(?<!slide )(?<!step )\b\d+ of (\d{1,4})\b"#)
+    static let place = re(#"^(\d{1,4}) of (\d{1,4})\b"#)
     static let expiry = re(#"^(?:offer |deal )?(?:exp\.|(?:expires|expiration|exp|ends|valid (?:thru|through|until|to))\b):?\s*(?:on )?.*(?:\d|today|tomorrow).*$"#)
     static let left = re(#"\b\d+\s?(?:d|days?) (?:left|remaining)\b"#)
     static let condition = re(#"^(?:in[- ]?store.*|online|online(?: only| or .*| & .*| and .*|[,.].*)|(?:pay at pump|in[- ]?app|app|new (?:customers?|members?)|select locations?|curbside|delivery|pickup) only|min(?:imum)?\b.*\$.*|max(?:imum)?\b.*\$.*|\$[\d,.]+ (?:min|max).*|up to \$.*(?:total|max).*|on (?:a |your |purchases? ).*|valid (?:at|on|for|in|only) .*|once per .*|limit \d.*|one[- ]time .*|exclusions .*)$"#)
@@ -140,7 +141,7 @@ nonisolated struct BoxText {
 
     var ends: String? {
         for l in lines {
-            if Words.expiry.hits(l) { return l }
+            if l.count <= 200, Words.expiry.hits(l) { return l }
             if let g = Words.left.groups(l) { return g[0] }
         }
         for l in labels { if let g = LabelPair(l).flatMap({ Words.left.groups($0.rest) }) { return g[0] } }

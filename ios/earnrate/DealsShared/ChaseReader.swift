@@ -1,4 +1,6 @@
 nonisolated enum ChaseReader: BankReader {
+    static let countsRepeats = false
+
     static func added(_ box: BoxText) -> Bool? {
         if box.saysAdded { return true }
         let icon = box.tiles.contains("icon") || box.tiles.contains("both")
