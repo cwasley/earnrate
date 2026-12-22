@@ -2328,7 +2328,7 @@ struct BillRequest: Equatable {
     // Siri's "Any deals at …", also before any screen has opened. Throws
     // rather than say there are none when they can't be read.
     func dealsAtStore(_ query: String) async throws -> SpokenDeals {
-        guard PreviewFeatures.on(.deals) else { throw DealsFailure.off }
+        guard PreviewFeatures.on(.deals), !DealsBank.allOn.isEmpty else { throw DealsFailure.off }
         guard UIApplication.shared.isProtectedDataAvailable else { throw DealsFailure.locked }
         await settleDeals()
         if let failure = deals.state.failure { throw failure }
