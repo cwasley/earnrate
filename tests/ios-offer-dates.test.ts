@@ -58,7 +58,7 @@ const shown = () => ({
   sapphire: cardPage({ id: 'chase-sapphire-preferred', feeWorth: false }).offer
     ?.asOf,
   gold: cardPage({ id: 'amex-gold', feeWorth: false }).offer?.asOf,
-  next: nextCard({ all: true }).rows.map((r) => r.asOf),
+  next: nextCard({}).rows.map((r) => r.asOf),
 })
 
 const expectSeen = () => {

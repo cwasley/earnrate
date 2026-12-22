@@ -52,6 +52,7 @@ enum Route: Hashable {
     case settings(String, SettingsFocus?)
     case credit(String, String) // a credit's "Mark used": the card's settings, open at that credit
     case pastCards
+    case nextOffers // Next card's every offer, behind its Show N more
     case bestSetups
     case bonusRules
     case bigPurchase
@@ -223,6 +224,7 @@ extension View {
             case .settings(let id, let focus): CardSettingsView(id: id, focus: focus).id(id)
             case .credit(let id, let credit): CardSettingsView(id: id, focus: .credits, credit: credit).id(id)
             case .pastCards: PastCardsView()
+            case .nextOffers: NextOffersView()
             case .bestSetups: BestSetupsView()
             case .bonusRules: BonusRulesView()
             case .bigPurchase: BigPurchaseView()

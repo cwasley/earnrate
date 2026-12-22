@@ -68,7 +68,7 @@ describe('My spending', () => {
     const next = nextCard({ wallet, today, spending })
     expect(next.about).toBe(`2-year value · your ${mo}/mo`)
     expect(next.basis).toMatch(/^On your spending, /)
-    expect(next.best.text).toMatch(/your spending/)
+    expect(next.tools[0]?.hint).toMatch(/your spending/)
     const fee = cardFeeCheck({ id: 'amex-gold', today, spending })
     expect(fee.view?.tap?.options.map((l) => l.name)).toEqual([
       'Less',

@@ -51,7 +51,7 @@ describe('a big purchase coming up', () => {
     expect(s.events.some((e) => e.id === 'taxes')).toBe(false)
     const usual = usualMonths(rankedOffers(catalog, today).personal)
     expect(s.months.find((m) => m.on)?.value).toBe(usual)
-    expect(nextCard({ today }).bigPurchase.title).toBe(s.title)
+    expect(nextCard({ today }).tools.find((t) => t.id === 'big')?.title).toBe(s.title)
   })
 
   test('ranks the offers an amount unlocks on the bonus less the first-year fee, as the site does', () => {

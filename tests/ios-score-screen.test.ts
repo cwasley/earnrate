@@ -348,11 +348,11 @@ test('every answer kept under a wallet key was worked out from that exact wallet
   expect(block(model, 'private func scoreScratch(')).toContain(
     '"scoreScratch", ["today": Day.text(.now)], sent: sent)',
   )
-  for (const ask of ['func nextCard(all: Bool)', 'func bestSetups()']) {
+  for (const ask of ['func nextCardData(', 'func bestSetups()']) {
     const body = block(model, ask)
     expect(body).toMatch(/let sent = sending\(\)/)
-    expect(body).toMatch(/Key\((all, )?sent\), "(nextCard|bestSetups)"/)
-    expect(body).toContain('sent: sent))')
+    expect(body).toMatch(/Key\(sent(, filters)?\), "(nextCard|bestSetups)"/)
+    expect(body).toContain('sent: sent)')
   }
   const keep = block(model, 'private func keep(')
   expect(keep).toMatch(
@@ -516,7 +516,7 @@ test("Low Power Mode holds the warm-up's Next card and Best setups and the score
   expect(held).not.toContain('scoreSaved')
   const warm = block(model, 'private func warmUp(')
   expect(warm).toMatch(
-    /self\.powerSkipped = self\.holdsForPower\s*guard !self\.powerSkipped else \{ return \}\s*_ = try\? await self\.nextCard\(all: false\)/,
+    /self\.powerSkipped = self\.holdsForPower\s*guard !self\.powerSkipped else \{ return \}\s*_ = try\? await self\.nextCard\(\)/,
   )
   expect(block(model, 'private func watchPower()')).toContain(
     'notifications(named: .NSProcessInfoPowerStateDidChange)',

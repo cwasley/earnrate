@@ -3,8 +3,8 @@ import SwiftUI
 // Next card: every card ranked by what it adds over its first two years with
 // its welcome offer (to the saved cards, or on its own with none), as the
 // site's "A new card" and compare_welcome_offers rank them, with the reward
-// kinds as chips over them. Then Best setups and Compare, and Situations: a
-// big purchase, travel abroad, bills, phone protection, rental car coverage.
+// kinds as chips over them: the best offer, two more, and the rest on their
+// own page, so the tools under them never move.
 struct NextCardTab: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var size
@@ -24,27 +24,138 @@ struct NextCardTab: View {
 
 private struct NextCardList: View {
     @Environment(AppModel.self) private var model
+    @State private var comparing = false
+
+    var body: some View {
+        NextCardAnswer { next, waiting, clear in
+            ScrollViewReader { reader in
+                List {
+                    Section {
+                        Group {
+                            if next.rows.isEmpty {
+                                NoOffers(next: next, clear: clear)
+                            } else {
+                                TopOffers(next: next)
+                            }
+                        }
+                        .dimmedWhile(waiting)
+                    } header: {
+                        NextChips(chips: next.chips)
+                    }
+                    .surfaceRows()
+
+                    NextTools(tools: next.tools, footer: next.mayDiffer) { open($0) }
+
+                    Section {
+                        DisclosureGroup(next.howTitle) {
+                            ForEach([next.lead, next.basis] + next.how, id: \.self) {
+                                Text($0)
+                                    .font(.footnote)
+                                    .foregroundStyle(Color.inkSecondary)
+                            }
+                        }
+                        RowLink(value: Route.bonusRules) {
+                            LinkRow(title: next.rules.title, text: next.rules.text)
+                        }
+                    }
+                    .surfaceRows()
+                }
+                .listSectionSpacing(.compact)
+                .cardBackdrop(next.rows.first.map { [$0.card.art] } ?? [])
+                #if DEBUG
+                .onAppear {
+                    // `-EarnrateOpen next:plans`: scrolled to the tools.
+                    guard model.screenshotDetail == "plans" else { return }
+                    Task {
+                        try? await Task.sleep(for: .seconds(1))
+                        reader.scrollTo(NextTools.id, anchor: .top)
+                    }
+                }
+                #endif
+            }
+        }
+        .closedFromOutside($comparing)
+        .sheet(isPresented: $comparing) {
+            ComparePickerSheet(first: nil)
+                .tint(Color("AccentColor"))
+        }
+    }
+
+    private func open(_ tool: NextTools.Tool) {
+        switch tool {
+        case .setups: model.nextPath.append(.bestSetups)
+        case .compare: comparing = true
+        case .big: model.nextPath.append(.bigPurchase)
+        case .abroad: model.nextPath.append(.travel)
+        case .phone, .rental: model.nextPath.append(.protection(tool.rawValue))
+        }
+    }
+}
+
+// Every offer, in the tab's order and under its filters, each opening in
+// place to its years, minimum spend, history and who can get the bonus.
+struct NextOffersView: View {
+    @State private var open: Set<String> = []
+    @State private var refusal: String?
+
+    var body: some View {
+        NextCardAnswer { next, waiting, clear in
+            List {
+                Section {
+                    Group {
+                        if next.rows.isEmpty {
+                            NoOffers(next: next, clear: clear)
+                        }
+                        ForEach(next.rows) { row in
+                            OfferRowView(row: row, expanded: open.contains(row.id), toggle: { toggle(row.id) }, refusal: $refusal)
+                        }
+                    }
+                    .dimmedWhile(waiting)
+                } header: {
+                    NextChips(chips: next.chips)
+                } footer: {
+                    VStack(alignment: .leading, spacing: 6) {
+                        ForEach(next.allMembers, id: \.self) { Text($0) }
+                        Text(next.mayDiffer)
+                    }
+                    .font(.caption)
+                    .foregroundStyle(Color.inkSecondary)
+                    .padding(.top, 4)
+                    .endsList()
+                }
+                .surfaceRows()
+            }
+            .cardBackdrop(next.rows.first.map { [$0.card.art] } ?? [])
+            .featureTitle(next.allTitle)
+        }
+        .navigationBarTitleDisplayMode(.inline)
+        .sensoryFeedback(.selection, trigger: open)
+        .refusalAlert($refusal)
+    }
+
+    private func toggle(_ id: String) {
+        withAnimation(.snappy) {
+            if open.contains(id) { open.remove(id) } else { open.insert(id) }
+        }
+    }
+}
+
+// Next card's answer for the filters on, for the tab and the page of every
+// offer: the same one, so a filter tapped on either is worked out once.
+private struct NextCardAnswer<Content: View>: View {
+    @Environment(AppModel.self) private var model
+    @ViewBuilder let content: (_ next: NextCard, _ waiting: Bool, _ clear: @escaping () -> Void) -> Content
     @State private var next: NextCard?
     @State private var failure: String?
     @State private var attempt = 0
-    // The filters "Show N more" was tapped under: others start short.
-    @State private var allFor: NextFilters?
     @State private var waiting = false
     @State private var refusal: String?
-    @State private var open: Set<String> = []
-    @State private var focused: String?
-    @State private var carouselWidth: CGFloat = 400
-    @State private var comparing = false
-    @State private var plansOpen = false
 
     private struct Key: Equatable {
         let filters: NextFilters
         let revision: Int
-        let all: Bool
         let attempt: Int
     }
-
-    private var all: Bool { allFor == model.filters }
 
     var body: some View {
         Group {
@@ -53,31 +164,9 @@ private struct NextCardList: View {
                     self.failure = nil
                     attempt += 1
                 }
-            } else if let next, let noMatch = next.noMatch {
-                ContentUnavailableView {
-                    Label(noMatch.title, systemImage: "line.3.horizontal.decrease.circle")
-                } actions: {
-                    Button(noMatch.clear) {
-                        Task { refusal = await model.clearFilters(next.filters) }
-                    }
-                    .buttonStyle(AccentButtonStyle())
-                }
-                .dimmedWhile(waiting)
             } else if let next {
-                ScrollViewReader { reader in
-                    list(next)
-                        .onAppear {
-                            #if DEBUG
-                            // `-EarnrateOpen next:plans`: A card for a plan, opened.
-                            guard model.screenshotDetail == "plans" else { return }
-                            Task {
-                                try? await Task.sleep(for: .seconds(1))
-                                plansOpen = true
-                                try? await Task.sleep(for: .milliseconds(400))
-                                reader.scrollTo("plans", anchor: .top)
-                            }
-                            #endif
-                        }
+                content(next, waiting) {
+                    Task { refusal = await model.clearFilters(next.filters) }
                 }
             } else {
                 ProgressView()
@@ -91,14 +180,13 @@ private struct NextCardList: View {
                 }
             }
         }
-        .task(id: Key(filters: model.filters, revision: model.revision, all: all, attempt: attempt)) {
-            if let ready = model.cachedNextCard(all: all) {
-                next = ready
-                failure = nil
-                waiting = false
-            } else {
+        // Before the first frame: a page pushed, or gone back to after its
+        // filter changed on the other, never shows a spinner or the old one.
+        .onAppear { _ = showKept() }
+        .task(id: Key(filters: model.filters, revision: model.revision, attempt: attempt)) {
+            if !showKept() {
                 await slowAnswer($waiting) {
-                    try await model.nextCard(all: all)
+                    try await model.nextCard()
                 } landed: {
                     switch $0 {
                     case .success(let ready):
@@ -110,216 +198,158 @@ private struct NextCardList: View {
             }
             await model.warmNextCardChips()
         }
-        .onChange(of: model.filters) { allFor = nil }
         .speaksWait(waiting, done: next.map(Self.spoken))
-        .closedFromOutside($comparing)
-        .sheet(isPresented: $comparing) {
-            ComparePickerSheet(first: nil)
-                .tint(Color("AccentColor"))
-        }
-        .sensoryFeedback(.selection, trigger: open)
         .refusalAlert($refusal)
+    }
+
+    private func showKept() -> Bool {
+        guard let ready = model.cachedNextCard() else { return false }
+        next = ready
+        failure = nil
+        waiting = false
+        return true
     }
 
     private static func spoken(_ next: NextCard) -> String {
         if let nothing = next.noMatch?.title ?? next.empty { return nothing }
         return next.rows.first.map { "\($0.card.shortName), \($0.totalLabel)" } ?? ""
     }
+}
 
-    private func list(_ next: NextCard) -> some View {
-        let top = Array(next.rows.prefix(Self.carousel))
-        let rest = Array(next.rows.dropFirst(Self.carousel))
-        let shown = next.rows.first { $0.id == focused } ?? next.rows.first
-        return List {
-            Section {
-                if !top.isEmpty {
-                    ScrollView(.horizontal) {
-                        HStack(alignment: .top, spacing: 12) {
-                            ForEach(top) { row in
-                                OfferTile(row: row, width: tileWidth, focused: row.id == shown?.id) {
-                                    model.nextPath.append(.card(row.card.id))
-                                }
-                                .frame(maxHeight: .infinity, alignment: .top)
-                                .id(row.id)
-                            }
-                        }
-                        .scrollTargetLayout()
-                    }
-                    .contentMargins(.horizontal, 4, for: .scrollContent)
-                    .scrollClipDisabled()
-                    .scrollTargetBehavior(.viewAligned)
-                    .scrollIndicators(.hidden)
-                    .scrollPosition(id: $focused, anchor: .leading)
-                    .measuredWidth($carouselWidth)
-                    .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 12, trailing: 0))
-                    .listRowBackground(Color.clear)
-                    .dimmedWhile(waiting)
-                }
-            } header: {
-                NextChips(next: next)
-                    .textCase(nil)
-                    .padding(.horizontal, -16)
-                    .padding(.bottom, 4)
+// The tab's offers: the best one big, the next in rows, the rest a page away.
+private struct TopOffers: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var size
+    @ScaledMetric private var scale: CGFloat = 1
+    let next: NextCard
+
+    var body: some View {
+        let shown = next.rows.prefix(next.shown)
+        if let best = shown.first {
+            BestOffer(row: best, about: next.about, title: next.lead, lines: [next.basis]) {
+                model.nextPath.append(.card(best.card.id))
             }
-
-            Section {
-                bestSetupsLink(next)
-                compareLink(next)
-                RowLink(value: Route.bigPurchase) {
-                    LinkRow(title: next.bigPurchase.title, text: next.bigPurchase.text, feature: .bigPurchase)
-                }
-                // The cards for a trip, a phone and a rental car, from every
-                // card: My wallet's Plans answers from the person's own.
-                DisclosureGroup(isExpanded: $plansOpen) {
-                    ForEach(next.plans.rows) { row in
-                        if let route = Self.route(row.id) {
-                            RowLink(value: route) {
-                                SituationRow(row: row)
-                            }
-                        }
-                    }
-                } label: {
-                    LinkRow(title: next.plans.title, text: next.plans.text, symbol: "suitcase")
-                }
-                .id("plans")
+            .alignmentGuide(.listRowSeparatorLeading) { _ in nameColumn }
+        }
+        ForEach(shown.dropFirst()) { row in
+            Button {
+                model.nextPath.append(.card(row.card.id))
+            } label: {
+                OfferLine(row: row, name: row.card.narrowName)
+                    .contentShape(Rectangle())
             }
-            .surfaceRows()
-
-            Section {
-                if let empty = next.empty {
-                    Text(empty)
-                }
-                ForEach(rest) { row in
-                    OfferRowView(row: row, expanded: open.contains(row.id), toggle: { toggle(row.id) }, refusal: $refusal)
-                }
-                if let more = next.moreLabel {
-                    Button(more) { allFor = model.filters }
-                }
-            } header: {
-                if !rest.isEmpty { SectionTitle(next.moreTitle) }
-            } footer: {
-                VStack(alignment: .leading, spacing: 6) {
-                    ForEach(next.members, id: \.self) { Text($0) }
-                    Text(next.mayDiffer)
-                }
+            .buttonStyle(.plain)
+            .alignmentGuide(.listRowSeparatorLeading) { _ in row.id == shown.last?.id ? 0 : nameColumn }
+        }
+        ForEach(next.members, id: \.self) {
+            Text($0)
                 .font(.caption)
                 .foregroundStyle(Color.inkSecondary)
-                .padding(.top, 4)
+        }
+        if let more = next.moreLabel {
+            RowLink(value: Route.nextOffers) {
+                Text(more)
+                    .foregroundStyle(.tint)
             }
-            .surfaceRows()
-            .dimmedWhile(waiting)
+        }
+    }
 
-            Section {
-                DisclosureGroup(next.howTitle) {
-                    ForEach([next.lead, next.basis] + next.how, id: \.self) {
-                        Text($0)
-                            .font(.footnote)
-                            .foregroundStyle(Color.inkSecondary)
-                    }
-                }
-                RowLink(value: Route.bonusRules) {
-                    LinkRow(title: next.rules.title, text: next.rules.text)
-                }
+    private var nameColumn: CGFloat {
+        size.isAccessibilitySize ? 0 : OfferLine.artWidth * min(scale, 2) + OfferLine.gap
+    }
+}
+
+// In the offers' place when none is ahead: why, and the filters' way out.
+private struct NoOffers: View {
+    let next: NextCard
+    let clear: () -> Void
+
+    var body: some View {
+        if let noMatch = next.noMatch {
+            VStack(spacing: 12) {
+                Text(noMatch.title)
+                    .multilineTextAlignment(.center)
+                Button(noMatch.clear, action: clear)
+                    .buttonStyle(AccentButtonStyle())
             }
-            .surfaceRows()
-        }
-        .listSectionSpacing(.compact)
-        .cardBackdrop(shown.map { [$0.card.art] } ?? [])
-    }
-
-    // Each situation's screen; one this app doesn't have yet shows no row.
-    private static func route(_ id: String) -> Route? {
-        switch id {
-        case "abroad": .travel
-        case "phone", "rental": .protection(id)
-        default: nil
-        }
-    }
-
-    private static let carousel = 5
-
-    private var tileWidth: CGFloat { max(240, min(carouselWidth - 40, 360)) }
-
-    private func bestSetupsLink(_ next: NextCard) -> some View {
-        RowLink(value: Route.bestSetups) {
-            LinkRow(title: next.best.title, text: next.best.text, feature: .bestSetups)
-        }
-    }
-
-    // A sheet, not a pushed screen, so it draws the chevron its neighbors'
-    // NavigationLinks get for free.
-    private func compareLink(_ next: NextCard) -> some View {
-        Button {
-            comparing = true
-        } label: {
-            HStack {
-                LinkRow(title: next.compare.title, text: next.compare.text, feature: .compare)
-                Spacer(minLength: 4)
-                RowChevron()
-            }
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-    }
-
-    private func toggle(_ id: String) {
-        withAnimation(.snappy) {
-            if open.contains(id) { open.remove(id) } else { open.insert(id) }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 16)
+        } else if let empty = next.empty {
+            Text(empty)
         }
     }
 }
 
-// One of the top next cards, big: the card, what it adds, its offer. A tap
-// opens the card's page, with the offer's details and history.
-private struct OfferTile: View {
+// The best next card: the card, what it adds, its offer. A tap opens the
+// card's page; the (i) beside the amount says what the figures are.
+private struct BestOffer: View {
     let row: NextCard.Row
-    let width: CGFloat
-    let focused: Bool
+    let about: String
+    let title: String
+    let lines: [String]
     let open: () -> Void
+    @Environment(\.dynamicTypeSize) private var size
 
     var body: some View {
         Button(action: open) {
             VStack(alignment: .leading, spacing: 8) {
-                CardFace(art: row.card.art, name: row.card.shortName, narrow: row.card.narrowName, width: width - 28, shine: focused, lifted: focused)
-                    .padding(.bottom, 4)
-                // "+$710 /2 yrs" on a line where it fits, else the period
-                // under the figure; the figure never breaks.
-                ViewThatFits(in: .horizontal) {
-                    HStack(alignment: .firstTextBaseline, spacing: 2) {
-                        total.fixedSize()
-                        per.fixedSize()
-                    }
-                    VStack(alignment: .leading, spacing: 0) {
-                        total
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.5)
-                        per
+                let layout = size.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10))
+                    : AnyLayout(HStackLayout(alignment: .center, spacing: 14))
+                layout {
+                    CardArtView(art: row.card.art, width: size.isAccessibilitySize ? 200 : 132, shine: true, scales: false)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(row.card.narrowName)
+                            .font(.body.weight(.semibold))
+                            .fixedSize(horizontal: false, vertical: true)
+                        amount
                     }
                 }
-                Text(row.offerShort)
-                    .font(.subheadline)
-                    .foregroundStyle(Color.primary)
-                    .fixedSize(horizontal: false, vertical: true)
-                if let flag = row.flag {
-                    Label(flag, systemImage: "exclamationmark.triangle.fill")
-                        .font(.caption)
-                        .foregroundStyle(Color.caution)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(row.offerShort)
+                        .font(.subheadline)
+                        .fixedSize(horizontal: false, vertical: true)
+                    OfferTerms(row: row)
                 }
-                Text("\(row.fee) · \(row.asOfWhole)")
-                    .font(.caption)
-                    .foregroundStyle(Color.inkSecondary)
             }
-            .padding(14)
-            .frame(width: width, alignment: .topLeading)
-            .frame(maxHeight: .infinity, alignment: .top)
-            .background(Color.surface, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
-            .contentShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(row.card.shortName)
-        .accessibilityValue([row.totalLabel, row.flag, row.offerShort, row.fee, row.asOf].compactMap { $0 }.joined(separator: ". "))
+        .accessibilityValue(row.spokenTerms)
         .accessibilityAddTraits(.isButton)
+        .accessibilityAction(.default, open)
+        // Its own button over the row's: one inside the other's label never
+        // gets the tap.
+        .overlayPreferenceValue(InfoSpot.self) { spot in
+            GeometryReader { proxy in
+                if let spot {
+                    let place = proxy[spot]
+                    FigureInfo(label: about, title: title, lines: lines)
+                        .position(x: place.midX, y: place.midY)
+                }
+            }
+        }
+        .padding(.top, 4)
+    }
+
+    // "+$710 /2 yrs" on a line where it fits, else the period under the
+    // figure; the figure never breaks.
+    private var amount: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .firstTextBaseline, spacing: 2) {
+                total.fixedSize()
+                per.fixedSize()
+            }
+            VStack(alignment: .leading, spacing: 0) {
+                total
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
+                per
+            }
+        }
     }
 
     private var total: some View {
@@ -329,9 +359,175 @@ private struct OfferTile: View {
     }
 
     private var per: some View {
-        Text(row.per)
-            .font(.subheadline)
-            .foregroundStyle(Color.inkSecondary)
+        HStack(alignment: .firstTextBaseline, spacing: 5) {
+            Text(row.per)
+            Image(systemName: "info.circle")
+                .hidden()
+                .anchorPreference(key: InfoSpot.self, value: .bounds) { $0 }
+        }
+        .font(.subheadline)
+        .foregroundStyle(Color.inkSecondary)
+    }
+}
+
+private struct InfoSpot: PreferenceKey {
+    static let defaultValue: Anchor<CGRect>? = nil
+
+    static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) {
+        value = value ?? nextValue()
+    }
+}
+
+private struct FigureInfo: View {
+    let label: String
+    let title: String
+    let lines: [String]
+    @State private var open = false
+
+    var body: some View {
+        Button {
+            open = true
+        } label: {
+            Image(systemName: "info.circle")
+                .font(.subheadline)
+                .foregroundStyle(Color.inkSecondary)
+                .frame(minWidth: 44, minHeight: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+        .accessibilityHint("Shows more")
+        .infoPopover(isPresented: $open, title: title, lines: lines)
+        .sensoryFeedback(.selection, trigger: open)
+    }
+}
+
+// What else there is to do about a next card, as tiles; as rows at the
+// accessibility sizes, where a tile can't hold a word.
+private struct NextTools: View {
+    enum Tool: String {
+        case setups, compare, big, abroad, phone, rental
+
+        var feature: FeatureIdentity {
+            switch self {
+            case .setups: .bestSetups
+            case .compare: .compare
+            case .big: .bigPurchase
+            case .abroad: .tripPlanner
+            case .phone: .phoneProtection
+            case .rental: .rentalCarCoverage
+            }
+        }
+    }
+
+    static let id = "tools"
+    private static let gap: CGFloat = 8
+
+    let tools: [NextCard.Tool]
+    let footer: String
+    let open: (Tool) -> Void
+    @Environment(\.dynamicTypeSize) private var size
+
+    var body: some View {
+        Section {
+            if size.isAccessibilitySize {
+                ForEach(tools) { tool in
+                    if let kind = Tool(rawValue: tool.id) {
+                        ToolRow(tool: tool) { open(kind) }
+                            .id(tool.id == tools.first?.id ? Self.id : tool.id)
+                    }
+                }
+                .surfaceRows()
+            } else {
+                VStack(spacing: Self.gap) {
+                    ForEach(rows, id: \.first?.id) { row in
+                        HStack(spacing: Self.gap) {
+                            ForEach(row) { tool in
+                                if let kind = Tool(rawValue: tool.id) {
+                                    ToolTile(tool: tool, feature: kind.feature) { open(kind) }
+                                }
+                            }
+                        }
+                        .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .listRowInsets(EdgeInsets())
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
+                .id(Self.id)
+            }
+        } footer: {
+            Text(footer)
+                .font(.caption)
+                .foregroundStyle(Color.inkSecondary)
+                .padding(.top, 4)
+        }
+    }
+
+    // Three across until "protection" would break inside a third of a row.
+    private var rows: [[NextCard.Tool]] {
+        let across = size >= .xxLarge ? 2 : 3
+        return stride(from: 0, to: tools.count, by: across).map {
+            Array(tools[$0..<min($0 + across, tools.count)])
+        }
+    }
+}
+
+private struct ToolTile: View {
+    let tool: NextCard.Tool
+    let feature: FeatureIdentity
+    let open: () -> Void
+
+    var body: some View {
+        Button(action: open) {
+            VStack(alignment: .leading, spacing: 1) {
+                FeatureBadge(feature: feature)
+                    .padding(.bottom, 6)
+                Text(tool.title)
+                    .font(.footnote.weight(.semibold))
+                if let text = tool.text {
+                    Text(text)
+                        .font(.caption)
+                        .foregroundStyle(Color.inkSecondary)
+                }
+            }
+            .multilineTextAlignment(.leading)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(12)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .background(Color.surface, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+        .accessibilityHint(tool.hint ?? "")
+    }
+}
+
+private struct ToolRow: View {
+    let tool: NextCard.Tool
+    let open: () -> Void
+
+    var body: some View {
+        Button(action: open) {
+            HStack(spacing: 8) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(tool.title)
+                        .font(.body.weight(.semibold))
+                    if let text = tool.text {
+                        Text(text)
+                            .font(.subheadline)
+                            .foregroundStyle(Color.inkSecondary)
+                    }
+                }
+                Spacer(minLength: 0)
+                RowChevron()
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+        .accessibilityHint(tool.hint ?? "")
     }
 }
 
@@ -339,35 +535,18 @@ private struct OfferTile: View {
 // inside the date.
 private extension NextCard.Row {
     var asOfWhole: String { asOf.replacingOccurrences(of: " ", with: "\u{00A0}") }
+
+    var spokenTerms: String {
+        [totalLabel, flag, offerShort, fee, asOf].compactMap { $0 }.joined(separator: ". ")
+    }
 }
 
-// A row that opens another screen: a title, a line under it and, on a
-// screen's main choices, an icon.
+// A row that opens another screen: a title and a line under it.
 struct LinkRow: View {
     let title: String
     let text: String
-    var symbol: String?
-    var feature: FeatureIdentity?
 
     var body: some View {
-        if let feature {
-            HStack(spacing: 10) {
-                FeatureBadge(feature: feature)
-                lines
-            }
-        } else if let symbol {
-            Label {
-                lines
-            } icon: {
-                Image(systemName: symbol)
-                    .foregroundStyle(.tint)
-            }
-        } else {
-            lines
-        }
-    }
-
-    private var lines: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(title)
                 .font(.body.weight(.semibold))
@@ -375,6 +554,83 @@ struct LinkRow: View {
                 .font(.subheadline)
                 .foregroundStyle(Color.inkSecondary)
         }
+    }
+}
+
+// The fee and the offer's day, and why the bonus may not count.
+private struct OfferTerms: View {
+    let row: NextCard.Row
+
+    var body: some View {
+        if let flag = row.flag {
+            Text("\(Text("\(row.fee) · \(row.asOfWhole)").foregroundStyle(Color.inkSecondary)) · \(Text("\(Image(systemName: "exclamationmark.triangle.fill")) \(flag)").foregroundStyle(Color.caution))")
+                .font(.caption)
+        } else {
+            Text("\(row.fee) · \(row.asOfWhole)")
+                .font(.caption)
+                .foregroundStyle(Color.inkSecondary)
+        }
+    }
+}
+
+// One next card in a line or two: its name, what it adds and its offer.
+private struct OfferLine: View {
+    static let artWidth: CGFloat = 44
+    static let gap: CGFloat = 12
+
+    let row: NextCard.Row
+    let name: String
+    @Environment(\.dynamicTypeSize) private var size
+
+    var body: some View {
+        let layout = size.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: Self.gap))
+        return layout {
+            CardArtView(art: row.card.art, width: Self.artWidth)
+                .padding(.top, 2)
+            VStack(alignment: .leading, spacing: 3) {
+                if size.isAccessibilitySize {
+                    VStack(alignment: .leading, spacing: 2) {
+                        title
+                        total
+                    }
+                } else {
+                    BesideName(alignment: .firstTextBaseline, spacing: 12, below: 2, words: NameFit.longestWord(name, size)) {
+                        title
+                    } lead: {
+                        title
+                    } trail: { _ in
+                        total
+                    }
+                }
+                Text(row.offerShort)
+                    .font(.subheadline)
+                    .fixedSize(horizontal: false, vertical: true)
+                OfferTerms(row: row)
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(row.card.shortName)
+        .accessibilityValue(row.spokenTerms)
+    }
+
+    private var title: some View {
+        WholeWords(name, narrow: row.card.narrowName)
+            .font(.body.weight(.semibold))
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private var total: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 1) {
+            Text(row.total)
+                .font(.body.weight(.semibold))
+                .foregroundStyle(row.ineligible == nil ? AnyShapeStyle(.tint) : AnyShapeStyle(Color.inkSecondary))
+            Text(row.per)
+                .font(.caption)
+                .foregroundStyle(Color.inkSecondary)
+        }
+        .fixedSize()
     }
 }
 
@@ -391,7 +647,7 @@ private struct OfferRowView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Button(action: toggle) {
-                line
+                OfferLine(row: row, name: row.card.shortName)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -404,64 +660,6 @@ private struct OfferRowView: View {
                 Label(row.card.shortName, systemImage: "creditcard")
             }
         }
-    }
-
-    private var line: some View {
-        let layout = size.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
-            : AnyLayout(HStackLayout(alignment: .top, spacing: 12))
-        return layout {
-            CardArtView(art: row.card.art, width: 44)
-                .padding(.top, 2)
-            VStack(alignment: .leading, spacing: 3) {
-                if size.isAccessibilitySize {
-                    VStack(alignment: .leading, spacing: 2) {
-                        name
-                        total
-                    }
-                } else {
-                    BesideName(alignment: .firstTextBaseline, spacing: 12, below: 2, words: NameFit.longestWord(row.card.shortName, size)) {
-                        name
-                    } lead: {
-                        name
-                    } trail: { _ in
-                        total
-                    }
-                }
-                Text(row.offerShort)
-                    .font(.subheadline)
-                    .fixedSize(horizontal: false, vertical: true)
-                if let flag = row.flag {
-                    Text("\(Text("\(row.fee) · \(row.asOfWhole)").foregroundStyle(Color.inkSecondary)) · \(Text("\(Image(systemName: "exclamationmark.triangle.fill")) \(flag)").foregroundStyle(Color.caution))")
-                        .font(.caption)
-                } else {
-                    Text("\(row.fee) · \(row.asOfWhole)")
-                        .font(.caption)
-                        .foregroundStyle(Color.inkSecondary)
-                }
-            }
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(row.card.shortName)
-        .accessibilityValue([row.totalLabel, row.flag, row.offerShort, row.fee, row.asOf].compactMap { $0 }.joined(separator: ". "))
-    }
-
-    private var name: some View {
-        WholeWords(row.card.shortName, narrow: row.card.narrowName)
-            .font(.body.weight(.semibold))
-            .fixedSize(horizontal: false, vertical: true)
-    }
-
-    private var total: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 1) {
-            Text(row.total)
-                .font(.body.weight(.semibold))
-                .foregroundStyle(row.ineligible == nil ? AnyShapeStyle(.tint) : AnyShapeStyle(Color.inkSecondary))
-            Text(row.per)
-                .font(.caption)
-                .foregroundStyle(Color.inkSecondary)
-        }
-        .fixedSize()
     }
 
     private var details: some View {
@@ -599,100 +797,39 @@ struct FiltersMenu: View {
     }
 }
 
-// Over the offers: the reward kinds and No fee as chips, and one chip for
-// what the figures are, with the rest a tap away.
+// Over the offers: the reward kinds and No fee as chips.
 private struct NextChips: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var size
-    let next: NextCard
+    let chips: NextCard.Chips
 
     // At the accessibility sizes one chip can fill the row, so they wrap
     // instead of scrolling off the edge.
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        Group {
             if size.isAccessibilitySize {
-                FlowLayout(spacing: 8) { chips }
-                    .padding(.horizontal, 16)
+                FlowLayout(spacing: 8) { row }
             } else {
                 ScrollView(.horizontal) {
-                    HStack(spacing: 8) { chips }
-                        .padding(.horizontal, 16)
+                    HStack(spacing: 8) { row }
                 }
                 .scrollIndicators(.hidden)
                 .scrollClipDisabled()
             }
-            InfoChip(label: next.about, title: next.lead, lines: [next.basis])
-                .padding(.horizontal, 16)
         }
+        .textCase(nil)
+        .padding(.horizontal, -20)
+        .padding(.bottom, 4)
     }
 
-    @ViewBuilder private var chips: some View {
-        ForEach(next.chips.kinds) { kind in
+    @ViewBuilder private var row: some View {
+        ForEach(chips.kinds) { kind in
             Chip(label: kind.label, on: model.filters.kind == kind.id) {
                 model.filters.kind = kind.id
             }
         }
-        Chip(label: next.chips.noFee, on: model.filters.noAnnualFee) {
+        Chip(label: chips.noFee, on: model.filters.noAnnualFee) {
             model.filters.noAnnualFee.toggle()
         }
-    }
-}
-
-// A plan: its icon and name, and the best of every card at a glance.
-private struct SituationRow: View {
-    let row: NextCard.Situation
-    @Environment(\.dynamicTypeSize) private var size
-
-    private var feature: FeatureIdentity {
-        switch row.id {
-        case "phone": .phoneProtection
-        case "rental": .rentalCarCoverage
-        default: .tripPlanner
-        }
-    }
-
-    var body: some View {
-        HStack(spacing: 10) {
-            if !size.isAccessibilitySize {
-                FeatureBadge(feature: feature)
-            }
-            lines
-        }
-    }
-
-    private var lead: String? {
-        guard let lead = row.lead else { return nil }
-        return AbroadMode.shared.on ? (AbroadMode.shared.flag ?? lead) : lead
-    }
-
-    private var lines: some View {
-        VStack(alignment: .leading, spacing: 3) {
-            Text(row.title)
-                .font(.body.weight(.semibold))
-                .foregroundStyle(Color.primary)
-            if let value = row.value {
-                HStack(alignment: .top, spacing: 6) {
-                    if let art = row.art, !size.isAccessibilitySize {
-                        CardArtView(art: art, width: 24)
-                            .accessibilityHidden(true)
-                    }
-                    Text(value)
-                }
-                if let lead {
-                    HStack(spacing: 5) {
-                        Text(lead)
-                        if let rate = row.rate {
-                            Text(rate)
-                                .fontWeight(.semibold)
-                                .foregroundStyle(.tint)
-                        }
-                    }
-                }
-            }
-        }
-        .font(.subheadline)
-        .foregroundStyle(Color.inkSecondary)
-        .fixedSize(horizontal: false, vertical: true)
-        .accessibilityElement(children: .combine)
     }
 }

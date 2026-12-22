@@ -80,9 +80,10 @@ test('named features share the approved badge and symbols', async () => {
     EasyModeView: ['FeatureActionStyle(feature: .mySpending)'],
     EasySheetView: ['FeatureBadge(feature: .easyMode)'],
     NextCardTab: [
-      'feature: .bigPurchase',
-      'feature: .bestSetups',
-      'feature: .compare',
+      'FeatureBadge(feature: feature)',
+      '.bigPurchase',
+      '.bestSetups',
+      '.compare',
       '.tripPlanner',
       '.phoneProtection',
       '.rentalCarCoverage',
@@ -199,10 +200,9 @@ test('a card page has no Keep or replace: the fee reminder opens its fee section
   )
 })
 
-test('plans, situations and the cruise toggle hide badges at accessibility sizes', async () => {
+test('plans and the cruise toggle hide badges at accessibility sizes', async () => {
   for (const [file, row] of [
     ['WalletTab', 'PlanRow'],
-    ['NextCardTab', 'SituationRow'],
     ['TripDates', 'TripDatesSheet'],
   ] as const) {
     const source = await readFile(path.join(SWIFT, `${file}.swift`), 'utf8')

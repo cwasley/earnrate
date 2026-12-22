@@ -101,7 +101,7 @@ describe('no iPhone app screen shows a negative figure', () => {
         const filters = { kind: 'any' as const, noAnnualFee: false, business }
         scan(
           'app next card',
-          nextCard({ filters, all: true, today: TODAY }),
+          nextCard({ filters, today: TODAY }),
           found,
         )
         scan(
@@ -121,7 +121,6 @@ describe('no iPhone app screen shows a negative figure', () => {
           nextCard({
             wallet: alone(card.id),
             filters,
-            all: true,
             today: TODAY,
           }),
           found,

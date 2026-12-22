@@ -384,6 +384,7 @@ export const SCREENS: Screen[] = [
   { name: 'brief-whole-foods', open: 'brief:Whole Foods' },
   { name: 'next', open: 'next' },
   { name: 'next-plans', open: 'next:plans' },
+  { name: 'next-offers', open: 'next:offers' },
   { name: 'setups', open: 'setups', wait: 12 },
   { name: 'setups-members', open: 'setups:members', wait: 12 },
   { name: 'setups-pairs', open: 'setups:pairs', wait: 12 },

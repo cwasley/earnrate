@@ -1253,9 +1253,7 @@ describe('Next card and Cards in the app', () => {
       { kind: 'any', business: false, noAnnualFee: false, includeHeld: false },
       today,
     ).offers.filter((o) => (o.plan?.twoYears ?? 0) > 0)
-    expect(n.rows.map((r) => r.card.id)).toEqual(
-      offers.slice(0, 10).map((o) => o.cardId),
-    )
+    expect(n.rows.map((r) => r.card.id)).toEqual(offers.map((o) => o.cardId))
     expect(n.rows.map((r) => r.card.id)).not.toContain('amex-gold')
     expect(n.lead).toMatch(/add to yours/)
     expect(n.basis).toMatch(
@@ -1268,16 +1266,12 @@ describe('Next card and Cards in the app', () => {
     expect(first?.offer).toMatch(/Public offer as of \w{3} \d+, \d{4}\.$/)
     for (const r of n.rows)
       expect(r.offer, r.card.id).not.toMatch(/ after \$| with no spending/)
-    expect(n.moreLabel).toMatch(/^Show \d+ more$/)
-    expect(nextCard({ wallet, today, all: true }).rows.length).toBe(
-      offers.length,
-    )
     expect(nextCard({ today }).lead).toMatch(/would earn/)
     expect(n.mayDiffer).toBe(
       `${OFFERS_MAY_DIFFER} Applying can affect your credit score, and approval is up to the bank.`,
     )
     const fees = new Map(
-      nextCard({ today, all: true }).rows.map((r) => [r.card.id, r.fee]),
+      nextCard({ today }).rows.map((r) => [r.card.id, r.fee]),
     )
     expect(fees.get('chase-sapphire-preferred')).toBe('$95/yr')
     expect(fees.get('citi-double-cash')).toBe('No annual fee')
@@ -1318,7 +1312,7 @@ describe('Next card and Cards in the app', () => {
         today,
       }),
     )
-    const all = nextCard({ wallet: had, today, all: true })
+    const all = nextCard({ wallet: had, today })
     const cfu = all.rows.find((r) => r.card.id === 'chase-freedom-unlimited')
     expect(cfu?.eligibility).toMatch(/Tell earnrate when yours posted/)
     expect(cfu?.ask?.label).toBe('Chase Freedom Unlimited: bonus posted')
@@ -1339,7 +1333,7 @@ describe('Next card and Cards in the app', () => {
       'chase',
       'citi',
     ])
-    const next = nextCard({ wallet, today, all: true })
+    const next = nextCard({ wallet, today })
     const issuers = next.rows.map(
       (r) => catalog.cards.find((c) => c.id === r.card.id)?.issuer,
     )
@@ -1523,7 +1517,7 @@ describe('phase 1d: lighter next cards, card pages, card data updates', () => {
         today,
       }),
     )
-    const csp = nextCard({ wallet: had, today, all: true }).rows.find(
+    const csp = nextCard({ wallet: had, today }).rows.find(
       (r) => r.card.id === 'chase-sapphire-preferred',
     )
     expect(csp?.flag).toBe('Bonus unlikely')
@@ -1538,7 +1532,7 @@ describe('phase 1d: lighter next cards, card pages, card data updates', () => {
         today,
       }),
     )
-    const rows = nextCard({ wallet: had, today, all: true }).rows.filter((r) =>
+    const rows = nextCard({ wallet: had, today }).rows.filter((r) =>
       r.card.id.startsWith('chase-southwest-'),
     )
     expect(rows).toHaveLength(3)
@@ -6209,7 +6203,6 @@ describe('card vs card', () => {
     const next = nextCard({
       wallet: walletWith(['amex-gold', 'citi-double-cash']),
       today,
-      all: true,
     })
     const row = next.rows.find((r) => r.card.id === 'chase-sapphire-preferred')
     expect(row?.total).toMatch(/^\+\$/)
@@ -6319,7 +6312,10 @@ describe('card vs card', () => {
 
   test('card pages and Next card offer it', () => {
     expect(cardPage({ id: 'amex-gold', today }).compare).toBe('Compare')
-    expect(nextCard({ today }).compare.title).toBe('Compare two cards')
+    expect(nextCard({ today }).tools[1]).toMatchObject({
+      id: 'compare',
+      title: 'Compare',
+    })
     expect(home().failed.compare).toBe("Couldn't compare these cards")
   })
 })
@@ -6643,18 +6639,17 @@ describe('Next card situations', () => {
     expect(n.about).toMatch(/2-year value/)
   })
 
-  test("Next card's row for a plan opens a trip and the protections, from every card", () => {
-    const plans = nextCard({ wallet: casual(), today }).plans
-    expect([plans.title, plans.text]).toEqual([
-      'A card for a plan',
-      'Trips, phones and rental cars',
+  test("Next card's tools: setups, a comparison, a purchase, then the plans", () => {
+    const { tools } = nextCard({ wallet: casual(), today })
+    expect(tools.map((t) => [t.id, t.title, t.text])).toEqual([
+      ['setups', 'Best setups', 'Top cards and pairs'],
+      ['compare', 'Compare', 'Any two cards'],
+      ['big', 'Big purchase', 'Offers it unlocks'],
+      ['abroad', 'Trip planner', null],
+      ['phone', 'Phone protection', null],
+      ['rental', 'Rental car coverage', null],
     ])
-    expect(plans.rows.map((r) => r.id)).toEqual(['abroad', 'phone', 'rental'])
-    expect(plans.rows.find((r) => r.id === 'phone')?.value).toMatch(
-      /^\d+ cards$/,
-    )
-    expect(nextCard({ today }).plans).toEqual(plans)
-    expect(nextCard({ today }).bigPurchase.title).toBe('Big purchase')
+    expect(nextCard({ today }).tools).toEqual(tools)
   })
 
   test("My wallet's Plans: Who pays? first, then a trip, phone, rental car and bills, each with the person's own card", () => {

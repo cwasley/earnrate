@@ -6999,34 +6999,40 @@ export type OfferRow = {
 export type NextCard = {
   lead: string
   basis: string
-  rows: OfferRow[]
-  shown: number // rows before "Show N more"
-  moreLabel: string | null
+  rows: OfferRow[] // every one; the tab shows the first `shown`
+  shown: number
+  moreLabel: string | null // the rest, on their own page
+  allTitle: string // that page, with every row
   empty: string | null
+  // The members-only cards that would place among the rows shown, and among
+  // every one.
   members: string[]
+  allMembers: string[]
   howTitle: string
   how: string[]
   mayDiffer: string
   filters: FilterMenu
   // When the filters leave nothing to show, in the list's place.
   noMatch: { title: string; clear: string } | null
-  best: { title: string; text: string }
   rules: { title: string; text: string }
-  compare: { title: string; text: string }
-  bigPurchase: { title: string; text: string }
+  tools: NextTool[]
   // The reward kinds and No annual fee as chips over the offers; the menu
   // keeps business cards and issuers.
   chips: { kinds: { id: CardFilters['kind']; label: string }[]; noFee: string }
-  // One chip for what the figures are; a tap shows `lead`, `basis`, `how`.
+  // What the figures are, said for the (i) beside the first one, which
+  // shows `lead` and `basis`.
   about: string
-  // In place of build 71's Times to switch cards, whose pages moved to
-  // My wallet's Plans: one row that opens to what a new card would add for
-  // a trip, a phone and a rental car, from every card.
-  plans: { title: string; text: string; rows: SituationRow[] }
-  moreTitle: string
 }
 
-const OFFERS_SHOWN = 10
+// A tile under the offers; `hint` is VoiceOver's.
+export type NextTool = {
+  id: 'setups' | 'compare' | 'big' | 'abroad' | 'phone' | 'rental'
+  title: string
+  text: string | null
+  hint: string | null
+}
+
+const OFFERS_SHOWN = 3
 
 const typicalLines = (c: Catalog) =>
   typicalSpendLines(c).filter((l) => l.merchant.source !== 'none')
@@ -7334,7 +7340,6 @@ function triedBeside(
 export function nextCard(request: {
   wallet?: unknown
   filters?: NextFilters
-  all?: boolean
   today?: string
   spending?: unknown
 }): NextCard {
@@ -7357,17 +7362,24 @@ export function nextCard(request: {
     triedBeside(c, wallet, spending, today),
   )
   const ahead = comparison.offers.filter((o) => (o.plan?.twoYears ?? 0) > 0)
-  const shown = request.all === true ? ahead : ahead.slice(0, OFFERS_SHOWN)
+  const shown = Math.min(ahead.length, OFFERS_SHOWN)
   const { shortName } = names()
-  const members = placedAmong(
-    comparison.membersOnly.filter(
-      (o) => (o.plan?.twoYears ?? 0) > 0 && o.ineligible === null,
-    ),
-    ahead,
-    shown.length,
-    offerOrder,
-  ).map((o) => `${shortName(o.cardId)} ${signedDollars(o.plan?.twoYears ?? 0)}`)
-  const left = ahead.length - shown.length
+  const membersAmong = (n: number): string[] => {
+    const members = placedAmong(
+      comparison.membersOnly.filter(
+        (o) => (o.plan?.twoYears ?? 0) > 0 && o.ineligible === null,
+      ),
+      ahead,
+      n,
+      offerOrder,
+    ).map(
+      (o) => `${shortName(o.cardId)} ${signedDollars(o.plan?.twoYears ?? 0)}`,
+    )
+    return members.length === 0
+      ? []
+      : [withMembershipText(members, 'over two years')]
+  }
+  const left = ahead.length - shown
   const menu = filterMenu(filters, saved?.skipped_issuers ?? [])
   const matched =
     comparison.offers.length +
@@ -7387,29 +7399,23 @@ export function nextCard(request: {
     rows: sharedRules(
       c,
       wallet,
-      shown,
-      shown.map((o, i) => offerRow(o, i + 1, held)),
+      ahead,
+      ahead.map((o, i) => offerRow(o, i + 1, held)),
       today,
     ),
-    shown: shown.length,
+    shown,
     moreLabel: left > 0 ? showMoreText(left) : null,
+    allTitle: ALL_OFFERS,
     empty: ahead.length === 0 && noMatch === null ? NO_OFFER_AHEAD : null,
-    members:
-      members.length === 0
-        ? []
-        : [withMembershipText(members, 'over two years')],
+    members: membersAmong(shown),
+    allMembers: membersAmong(ahead.length),
     howTitle: HOW_RANKED,
     how: comparison.notes,
     mayDiffer: `${OFFERS_MAY_DIFFER} ${APPLYING_AFFECTS_CREDIT}`,
     filters: menu,
     noMatch,
-    best: {
-      title: BEST_SETUPS,
-      text: spending.typical ? BEST_SETUPS_LEAD : BEST_SETUPS_LEAD_YOURS,
-    },
     rules: { title: BONUS_RULES_SHORT, text: BONUS_RULES_TITLE },
-    compare: { title: COMPARE.title, text: COMPARE.text },
-    bigPurchase: { title: BIG_PURCHASE.title, text: BIG_PURCHASE.text },
+    tools: nextTools(spending.typical),
     chips: {
       kinds: REWARD_KINDS.map((k) => ({ id: k.id, label: KIND_CHIPS[k.id] })),
       noFee: NO_FEE_CHIP,
@@ -7417,20 +7423,14 @@ export function nextCard(request: {
     about: spending.typical
       ? TWO_YEAR_CHIP
       : `2-year value · your ${wholeDollars(monthly)}/mo`,
-    plans: {
-      title: SITUATIONS.title,
-      text: SITUATIONS.text,
-      rows: situationRows(c, today),
-    },
-    moreTitle: MORE_OFFERS,
   }
 }
 
 // ---------------------------------------------------------------------------
-// Next card's quick filters, and its row for a plan: what a new card would
-// add for a trip, a phone or a rental car, each opening its own screen,
-// which My wallet's Plans open too. International travel is also where the
-// abroad banner and the cheat sheet's Abroad row go.
+// Next card's quick filters and its tools: Best setups, Compare, Big
+// purchase, then a trip, a phone and a rental car, whose screens My wallet's
+// Plans open too. International travel is also where the abroad banner and
+// the cheat sheet's Abroad row go.
 
 const KIND_CHIPS: Record<CardFilters['kind'], string> = {
   any: 'All',
@@ -7439,83 +7439,47 @@ const KIND_CHIPS: Record<CardFilters['kind'], string> = {
 }
 const NO_FEE_CHIP = 'No fee'
 const TWO_YEAR_CHIP = '2-year value · typical spending'
-const MORE_OFFERS = 'More offers'
+const ALL_OFFERS = 'Welcome offers'
 
 const SITUATIONS = {
-  title: 'A card for a plan',
-  text: 'Trips, phones and rental cars',
   abroad: 'Trip planner',
-  abroadLead: 'Abroad:',
   phone: 'Phone protection',
   rental: 'Rental car coverage',
   noneYours: 'None of yours',
-  cards: (n: number) => `${String(n)} cards`,
 } as const
 
-export type SituationId = 'abroad' | 'phone' | 'rental'
-
-export type SituationRow = {
-  id: SituationId
-  title: string
-  // From every card: the best no-fee card abroad's name, or how many cards
-  // have the protection.
-  value: string | null
-  art: CardArt | null
-  // A trip: "Abroad:" before the card (the app shows the country's flag
-  // there while abroad) and what it nets, at the row's end.
-  lead: string | null
-  rate: string | null
-}
+const nextTools = (typical: boolean): NextTool[] => [
+  {
+    id: 'setups',
+    title: BEST_SETUPS,
+    text: 'Top cards and pairs',
+    hint: typical ? BEST_SETUPS_LEAD : BEST_SETUPS_LEAD_YOURS,
+  },
+  {
+    id: 'compare',
+    title: COMPARE.button,
+    text: 'Any two cards',
+    hint: COMPARE.text,
+  },
+  {
+    id: 'big',
+    title: BIG_PURCHASE.title,
+    text: 'Offers it unlocks',
+    hint: BIG_PURCHASE.text,
+  },
+  ...(['abroad', 'phone', 'rental'] as const).map((id) => ({
+    id,
+    title: SITUATIONS[id],
+    text: null,
+    hint: null,
+  })),
+]
 
 type ProtectionSituation = 'phone' | 'rental'
 
 const PROTECTION_CATEGORY: Record<ProtectionSituation, string> = {
   phone: 'phone',
   rental: 'travel.car_rental',
-}
-
-// The same for every wallet and filter, so worked out once a day and card
-// data.
-let situationCache: {
-  catalog: Catalog
-  today: string
-  rows: SituationRow[]
-} | null = null
-
-function situationRows(c: Catalog, today: string): SituationRow[] {
-  if (situationCache?.catalog !== c || situationCache.today !== today)
-    situationCache = { catalog: c, today, rows: workOutSituations(c, today) }
-  return situationCache.rows
-}
-
-function workOutSituations(c: Catalog, today: string): SituationRow[] {
-  // The trip page's own best with no cards: no annual fee either.
-  const abroad = exploreAbroad(c, today, 'other', true).ranked[0]
-  const protection = (id: ProtectionSituation): SituationRow => ({
-    id,
-    title: SITUATIONS[id],
-    value: SITUATIONS.cards(everyProtection(c, id, today).covered.length),
-    art: null,
-    lead: null,
-    rate: null,
-  })
-  return [
-    {
-      id: 'abroad',
-      title: SITUATIONS.abroad,
-      // A cost is never the row's figure: it's said after the name, in the
-      // row's quiet text, as build 68 did.
-      value: abroad ? abroadName(c, abroad) : null,
-      art: abroad ? artOf(abroad.cardId) : null,
-      lead: abroad ? SITUATIONS.abroadLead : null,
-      rate:
-        abroad && !costsBelowZero(abroad.effectiveReturnPct)
-          ? rowFigure(abroad.effectiveReturnPct, abroad.brandOnly)
-          : null,
-    },
-    protection('phone'),
-    protection('rental'),
-  ]
 }
 
 // The best card abroad by name, with what it costs where its fee outweighs

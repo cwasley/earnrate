@@ -95,7 +95,7 @@ describe("a card's checked day", () => {
     )
     const next = ask(
       (engine as unknown as { nextCard: (r: string) => string }).nextCard,
-      { all: true, today },
+      { today },
     ) as { rows: { card: { id: string }; offer: string; asOf: string }[] }
     const row = next.rows.find((r) => offerReview(r.card.id) < '2026-12-10')
     expect(row?.offer).toContain(
