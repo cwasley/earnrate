@@ -66,7 +66,7 @@ private struct DealWhole: View {
                         .accessibilityHidden(true)
                 }
                 VStack(alignment: .leading, spacing: 3) {
-                    WholeWords(row.title)
+                    WholeWords(row.title.wholeBank)
                         .font(.headline)
                         .foregroundStyle(Color.primary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -80,7 +80,8 @@ private struct DealWhole: View {
     }
 }
 
-// "$5 back on $25" and its card: a tap opens the rest.
+// "$5 back on $25", its card and "Not added · Ends Jan 30": a tap opens the
+// rest.
 private struct DealLine: View {
     let row: AnswerDeals.Row
     let edit: (String, DealEdit) -> Void
@@ -97,12 +98,17 @@ private struct DealLine: View {
                         CardArtView(art: row.card.art, width: 28, scales: false)
                     }
                     VStack(alignment: .leading, spacing: 2) {
-                        WholeWords(row.had ? row.title : row.amount)
+                        WholeWords((row.had ? row.title : row.amount).wholeBank)
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(Color.primary)
-                        WholeWords(row.card.name, narrow: row.card.narrowName)
+                        WholeWords(row.card.name.wholeBank, narrow: row.card.narrowName.wholeBank)
                             .font(.footnote)
                             .foregroundStyle(Color.inkSecondary)
+                        if !open, let brief = row.brief {
+                            Text(row.marked(brief, .footnote))
+                                .font(.footnote)
+                                .foregroundStyle(Color.inkSecondary)
+                        }
                     }
                     .fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 0)
@@ -125,22 +131,25 @@ private struct DealLine: View {
     }
 }
 
+private extension AnswerDeals.Row {
+    // "Added" in green where it starts a line.
+    func marked(_ line: String, _ font: Font) -> AttributedString {
+        var text = AttributedString(line.wholeBank)
+        if let status, let range = text.range(of: status, options: .anchored) {
+            text[range].foregroundColor = Color.positive
+            text[range].font = font.weight(.semibold)
+        }
+        return text
+    }
+}
+
 // "Added · 9 days left", and what it pays on the amount entered.
 private struct DealFacts: View {
     let row: AnswerDeals.Row
 
-    private var line: AttributedString {
-        var text = AttributedString(row.sub)
-        if let status = row.status, let range = text.range(of: status, options: .anchored) {
-            text[range].foregroundColor = Color.positive
-            text[range].font = .subheadline.weight(.semibold)
-        }
-        return text
-    }
-
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
-            Text(line)
+            Text(row.marked(row.sub, .subheadline))
             if let pays = row.pays { Text(pays) }
         }
         .font(.subheadline)
@@ -179,7 +188,7 @@ private struct DealButtons: View {
     var body: some View {
         FlowLayout(spacing: 8) {
             if let open = row.open {
-                Button(open) { BankPages.open(row.bank) }
+                Button(open.wholeBank) { BankPages.open(row.bank) }
                     .buttonStyle(.bordered)
                     .buttonBorderShape(.capsule)
             }
@@ -249,7 +258,7 @@ struct DealHero: View {
                             .textCase(.uppercase)
                             .tracking(0.8)
                             .foregroundStyle(.tint)
-                        WholeWords(lead.card.name, narrow: lead.card.narrowName)
+                        WholeWords(lead.card.name.wholeBank, narrow: lead.card.narrowName.wholeBank)
                             .font(.headline)
                             .foregroundStyle(Color.primary)
                         WholeWords(lead.figure)
@@ -307,7 +316,7 @@ private struct DealWithout: View {
                         Text(without.label)
                             .font(.footnote)
                             .foregroundStyle(Color.inkSecondary)
-                        WholeWords(without.card.name, narrow: without.card.narrowName)
+                        WholeWords(without.card.name.wholeBank, narrow: without.card.narrowName.wholeBank)
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(Color.primary)
                     }

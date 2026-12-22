@@ -87,3 +87,8 @@ struct WholeWordsLayout: Layout {
         return bounds.minY + subviews[i].dimensions(in: ProposedViewSize(bounds.size))[guide]
     }
 }
+
+extension String {
+    // "U.S. Bank" never breaks after "U.S.".
+    var wholeBank: String { replacingOccurrences(of: "U.S. ", with: "U.S.\u{00A0}") }
+}

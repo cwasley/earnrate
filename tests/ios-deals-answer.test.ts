@@ -7,6 +7,7 @@ import {
   recordPurchase,
   useCatalog,
 } from '../ios/engine/entry.ts'
+import { quotedTerms } from '../src/engine/deals.ts'
 import { loadCatalog } from '../src/data/load.ts'
 import {
   CHASE,
@@ -110,6 +111,114 @@ describe('the deal box', () => {
     ])
     const more = "More terms on the bank's page."
     expect(rows(more)).toEqual([['Plus a deal: 10% back', more]])
+    expect(rows('New customers only.')).toEqual([
+      ['Plus a deal: 10% back', '“New customers only.”'],
+    ])
+    expect(rows(`New customers only. · ${more}`)).toEqual([
+      ['Plus a deal: 10% back', `“New customers only.” · ${more}`],
+    ])
+  })
+
+  test('the line that isn’t the bank’s is worded as the page reader words it', () => {
+    const [, more = ''] =
+      /static let more = "([^"]*)"/.exec(
+        readFileSync(
+          path.join(ROOT, 'ios/earnrate/DealsShared/DealParser.swift'),
+          'utf8',
+        ),
+      ) ?? []
+    expect(more).not.toBe('')
+    expect(quotedTerms(more)).toBe(more)
+  })
+
+  const briefs = (
+    more: Parameters<typeof deal>[2],
+    seen?: string,
+  ): (string | null)[] =>
+    answer({
+      ...BOOKS,
+      deals: saved(
+        {
+          [CHASE]: [deal('Little Fox Books', '10% back')],
+          [USBANK]: [deal('Little Fox Books', '5% back', more)],
+        },
+        seen,
+      ),
+    })
+      .deals?.rows.filter((r) => r.card.id === USBANK)
+      .map((r) => r.brief) ?? []
+
+  test.each([
+    [{ added: true, ends: 'Expires 1/30/27' }, 'Added · Ends Jan 30'],
+    [{ channel: 'online' as const }, 'Not added · Online only'],
+    [
+      { added: null, channel: 'in_store' as const },
+      "Check it's added · In store only",
+    ],
+    [
+      { ends: 'While supplies last.', terms: 'New customers only.' },
+      'Not added · “While supplies last” · Terms apply',
+    ],
+  ])('a second deal’s closed row says %j', (more, brief) => {
+    expect(briefs(more)).toEqual([brief])
+  })
+
+  test('a second deal seen a month ago has nothing more to say closed', () => {
+    expect(briefs({}, '2026-11-20')).toEqual([null])
+    expect(BOX).toContain('if !open, let brief = row.brief {')
+  })
+
+  test('an end the engine can’t date is shown as the bank wrote it', () => {
+    const sub = (added: boolean | null, seen?: string) =>
+      answer({
+        ...BOOKS,
+        deals: saved(
+          {
+            [CHASE]: [
+              deal('Little Fox Books', '10% back', {
+                added,
+                ends: 'While supplies last',
+              }),
+            ],
+          },
+          seen,
+        ),
+      }).deals?.rows[0]?.sub
+    expect(sub(true)).toBe('Added · “While supplies last”')
+    expect(sub(false)).toBe('Add it in Chase first. “While supplies last”.')
+    expect(sub(null)).toBe("Check it's added in Chase. “While supplies last”.")
+    expect(sub(true, '2026-11-20')).not.toContain('supplies')
+  })
+
+  test.each([
+    'Royal Caribbean',
+    'Royal Caribbean cruise',
+    'Royal Caribbean onboard',
+    'Royal Caribbean through Chase Travel',
+  ])('no deal on a cruise asked as %s', (query) => {
+    const asked = {
+      query,
+      amount: 62,
+      today: TODAY,
+      wallet: WALLET,
+    }
+    const deals = saved({
+      [CHASE]: [deal('Royal Caribbean', '10% back')],
+      [USBANK]: [
+        deal('Royal Caribbean', 'Spend $50, earn $10 back', { added: true }),
+      ],
+    })
+    expect(answer({ ...asked, deals })).toEqual(answer(asked))
+  })
+
+  test('U.S. Bank stays on one line wherever the box names it', () => {
+    const shown = [
+      ...BOX.matchAll(
+        /(?:WholeWords|Text|Button)\(\(?(row\.(?!marked)[\w.]+|open|\w+\.card\.name)\b[^\n]*/g,
+      ),
+    ].filter((m) => m[1] !== 'open' || m[0].includes('BankPages'))
+    expect(shown.length).toBeGreaterThan(4)
+    expect(shown.filter((m) => !m[0].includes('.wholeBank'))).toEqual([])
   })
 
   test('no deal in Both, nor on Every card', () => {
@@ -147,7 +256,7 @@ describe('the deal box', () => {
       [],
     )
     expect(BOX.match(/BankPages\./g)).toHaveLength(1)
-    expect(BOX).toContain('Button(open) { BankPages.open(row.bank) }')
+    expect(BOX).toContain('Button(open.wholeBank) { BankPages.open(row.bank) }')
   })
 
   test('the pick is read out before the deal, each on its own', () => {
