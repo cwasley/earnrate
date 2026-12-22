@@ -446,13 +446,15 @@ private struct AnswerList: View {
                                 markEnrolled(line.cardId, line.credit)
                             }
                         }
-                        ForEach(answer.callouts.filter { lead?.hides.contains($0) != true }, id: \.self) { line in
-                            Label {
-                                Text(line)
-                            } icon: {
-                                Image(systemName: "info.circle").foregroundStyle(Color.caution)
+                        ForEach(answer.callouts, id: \.self) { line in
+                            if lead?.hides.contains(line) != true {
+                                Label {
+                                    Text(line)
+                                } icon: {
+                                    Image(systemName: "info.circle").foregroundStyle(Color.caution)
+                                }
+                                .font(.subheadline)
                             }
-                            .font(.subheadline)
                         }
                     }
                     if let lead, let pick = answer.pick {
