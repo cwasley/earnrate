@@ -8,8 +8,9 @@ nonisolated final class PageNode {
     private(set) var kids: [PageNode] = []
     private(set) var order: [Any] = []
     private(set) var placeInParent = 0
-    // Kept, since a long list is asked again for every deal in it.
-    private(set) lazy var saysAd = Words.ad.hits(attrs["aria-label"] ?? "") || order.contains { ($0 as? String).map(Words.ad.hits) ?? false }
+    // Kept, since a long list is asked again for every deal in it. Not `lazy`:
+    // older Swift compilers refuse that in a nonisolated class.
+    private var keptSaysAd: Bool?
     var first = 0
     var end = 0
 
@@ -25,6 +26,13 @@ nonisolated final class PageNode {
                 order.append(n)
             }
         }
+    }
+
+    var saysAd: Bool {
+        if let keptSaysAd { return keptSaysAd }
+        let says = Words.ad.hits(attrs["aria-label"] ?? "") || order.contains { ($0 as? String).map(Words.ad.hits) ?? false }
+        keptSaysAd = says
+        return says
     }
 
     // Parts of the page that hold many things, so never one deal's box.
