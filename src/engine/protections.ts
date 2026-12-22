@@ -4,12 +4,14 @@
 // instead gives up, and only among cards that earn exactly the same does
 // the covered one come first (`coverRanks`, `byEarning` in compare.ts). A
 // card with no entry has none on file, which isn't the same as none: no
-// line ever says a card lacks it.
+// line says a card lacks it, except where its bank's own words leave the
+// rental's country out (`notCovered`).
 import type { Catalog } from '../schema/catalog.ts'
 import { findMerchant } from '../merchants/resolve.ts'
 import type { CarRentalCoverage } from '../schema/protections.ts'
 import type { MerchantResolution } from './types.ts'
 import { EPSILON, HALF_CENT } from './compare.ts'
+import { countryOf, isUsTerritory } from './countries.ts'
 import {
   costsBelowZero,
   dollarsAndCents,
@@ -109,13 +111,15 @@ function entriesFor(catalog: Catalog, kind: ProtectionKind): Entry[] {
   return kind === 'cell_phone' ? p.cell_phone : p.car_rental
 }
 
-// recommend.ts's ABROAD, which can't be imported here (it imports this file).
-const UNNAMED_PLACE = 'ZZ'
+// Abroad with no country earnrate can name: recommend.ts's ABROAD, or a code
+// that isn't a country's own (UK, XI, EL), which could be a place left out.
+const unnamedPlace = (country: string) =>
+  countryOf(country) === null && !isUsTerritory(country)
 
 // Whether a rental coverage holds in `country` by the places on file, or
 // 'check' when they don't settle it: a blank is not worldwide. Abroad with
 // no country named, one that leaves places out holds only if its note says
-// which.
+// which, and never if it leaves out part of a country.
 function holdsIn(e: Entry, country: string): 'yes' | 'no' | 'check' {
   const at = country.toUpperCase()
   if (e.not_in?.includes(at)) return 'no'
@@ -123,8 +127,10 @@ function holdsIn(e: Entry, country: string): 'yes' | 'no' | 'check' {
   if (e.geography === 'us_only') return 'no'
   if (e.geography === 'worldwide') return 'yes'
   if (e.not_in === undefined || e.not_in_part?.includes(at)) return 'check'
-  return at === UNNAMED_PLACE &&
-    (e.note === undefined || e.note_geography === 'us_only')
+  return unnamedPlace(at) &&
+    (e.not_in_part !== undefined ||
+      e.note === undefined ||
+      e.note_geography === 'us_only')
     ? 'check'
     : 'yes'
 }
@@ -143,6 +149,19 @@ function entriesAt(
   return kind === 'cell_phone'
     ? entries
     : entries.filter((e) => coversIn(e, country))
+}
+
+// Abroad with no country named, the places a card's rental coverage leaves
+// out, in its note's words.
+export function placesLeftOut(
+  catalog: Catalog,
+  cardId: string,
+  country: string,
+): string | null {
+  const e = entriesFor(catalog, 'car_rental').find((x) => x.card === cardId)
+  return unnamedPlace(country) && e?.not_in !== undefined
+    ? (e.note ?? null)
+    : null
 }
 
 export const checkGuideText = (name: string): string =>
@@ -170,7 +189,7 @@ function checkFirst(
         coverRank('car_rental', a.e) - coverRank('car_rental', b.e) ||
         (b.pct ?? -Infinity) - (a.pct ?? -Infinity),
     )
-  if (!first) return []
+  if (!first) return notCovered(catalog, cards, country)
   const text = checkGuideText(first.name)
   return [
     {
@@ -179,6 +198,33 @@ function checkFirst(
       cards: [],
       trade: null,
       check: first.cardId,
+      text,
+      lead: text,
+    },
+  ]
+}
+
+// With none to check either: the person's cards whose bank leaves this
+// country out by name (`not_in`). U.S.-only terms aren't that.
+function notCovered(
+  catalog: Catalog,
+  cards: Named[],
+  country: string,
+): ProtectionNote[] {
+  const out = entriesFor(catalog, 'car_rental').filter((e) =>
+    e.not_in?.includes(country.toUpperCase()),
+  )
+  const names = cards
+    .filter((c) => out.some((e) => e.card === c.cardId))
+    .map((c) => c.name)
+  if (names.length === 0) return []
+  const text = `${namedCards(names)} ${names.length === 1 ? "doesn't" : "don't"} cover rental cars there.`
+  return [
+    {
+      kind: 'car_rental',
+      coverage: null,
+      cards: [],
+      trade: null,
       text,
       lead: text,
     },
@@ -543,7 +589,8 @@ function namedCards(names: string[]): string {
 
 // Every card that carries it where the purchase is made, in the order given
 // (the ranking), one line per kind of coverage: primary rental coverage
-// apart from secondary.
+// apart from secondary. These lines carry no card's note, so abroad with no
+// country named a card that leaves places out isn't in them.
 export function catalogProtections(
   catalog: Catalog,
   category: string,
@@ -552,7 +599,9 @@ export function catalogProtections(
 ): ProtectionNote[] {
   const kind = protectionFor(category)
   if (kind === null) return []
-  const entries = entriesAt(catalog, kind, country)
+  const entries = entriesAt(catalog, kind, country).filter(
+    (e) => e.not_in === undefined || !unnamedPlace(country),
+  )
   const found = cards.flatMap((c) => {
     const e = entries.find((x) => x.card === c.cardId)
     return e ? [{ ...c, e }] : []

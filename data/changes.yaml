@@ -13,13 +13,12 @@
           wells-fargo-autograph,
           wells-fargo-autograph-journey,
         ]
-      summary: Wells Fargo's rental car coverage doesn't hold in Ireland, Northern Ireland, Israel or Jamaica, as each card's guide says. Answers for a rental there named it and said to decline the counter's collision waiver.
+      summary: Wells Fargo's rental car coverage doesn't hold in Ireland, Northern Ireland, Israel or Jamaica, as each card's guide says. Answers for a rental there named it and said to decline the counter's collision waiver. Answers that name the coverage now list those places.
       source: https://www.wellsfargo.com/credit-cards/active-cash/guide-to-benefits/
     - cause: quote
       cards:
         [
           chase-ink-business-cash,
-          chase-ink-business-preferred,
           chase-ink-business-unlimited,
           chase-sapphire-preferred,
           chase-sapphire-reserve,
@@ -33,6 +32,9 @@
     - cause: correction
       cards: [citi-costco-anywhere-visa, citi-costco-anywhere-visa-business]
       summary: Where the Costco Anywhere cards' rental car coverage holds outside the U.S. isn't on file, so answers for a rental abroad say to check the bank's guide first.
+    - cause: correction
+      cards: [chase-ink-business-preferred]
+      summary: The guide this card's page links doesn't name it, so where its rental car coverage holds outside the U.S. isn't on file. Answers for a rental abroad say to check the bank's guide first.
 
 - version: '2026.12.21.6'
   date: 2026-12-21

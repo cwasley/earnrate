@@ -5117,9 +5117,12 @@ describe('#46 cell phone and rental car protections', () => {
     () => {
       const named = (cards: string[], country: string) =>
         recommend(catalog, wallet(cards), at('Hertz', { country })).protections
-      expect(named(['amex-gold', 'capital-one-quicksilverone'], 'IT')).toEqual(
-        [],
-      )
+      expect(
+        named(['amex-gold', 'capital-one-quicksilverone'], 'IT').map((p) => [
+          p.cards,
+          p.text,
+        ]),
+      ).toEqual([[[], "Amex Gold doesn't cover rental cars there."]])
       expect(
         named(['chase-freedom-flex', 'capital-one-quicksilverone'], 'IT'),
       ).toEqual([])
@@ -5196,16 +5199,26 @@ describe('#46 cell phone and rental car protections', () => {
     recommend(catalog, wallet(cards), at('Hertz', { country, amount: 400 }))
 
   goldenTest(
-    "#46l Wells Fargo's cards are never named for a rental in Ireland, Israel or Jamaica, which their guides leave out",
+    "#46l Wells Fargo's cards are never said to cover a rental in Ireland, Israel or Jamaica, which their guides leave out",
     () => {
-      for (const id of [
-        'wells-fargo-active-cash',
-        'wells-fargo-autograph',
-        'wells-fargo-autograph-journey',
-      ]) {
+      for (const [id, name] of [
+        ['wells-fargo-active-cash', 'Wells Fargo Active Cash'],
+        ['wells-fargo-autograph', 'Wells Fargo Autograph'],
+        ['wells-fargo-autograph-journey', 'Wells Fargo Autograph Journey'],
+      ] as const) {
+        const text = `${name} doesn't cover rental cars there.`
         for (const country of ['IE', 'IL', 'JM'])
           expect(heldAt([id], country).protections, `${id} ${country}`).toEqual(
-            [],
+            [
+              {
+                kind: 'car_rental',
+                coverage: null,
+                cards: [],
+                trade: null,
+                text,
+                lead: text,
+              },
+            ],
           )
         expect(heldAt([id], 'FR').protections[0]?.coverage, id).toBe(
           'secondary',
@@ -5216,7 +5229,7 @@ describe('#46 cell phone and rental car protections', () => {
           (p) => p.text,
         ),
       ).toEqual([
-        "Wells Fargo Active Cash comes with secondary rental car coverage. It pays after your own car insurance. Pay for the whole rental with it and decline the counter's collision waiver.",
+        "Wells Fargo Active Cash comes with secondary rental car coverage. It pays after your own car insurance. Pay for the whole rental with it and decline the counter's collision waiver. Not for rentals in Ireland, Northern Ireland, Israel or Jamaica.",
       ])
     },
   )
@@ -5224,7 +5237,7 @@ describe('#46 cell phone and rental car protections', () => {
   goldenTest(
     '#46m where only part of a country is left out (Northern Ireland), or the place abroad is unnamed, the answer says to check the guide',
     () => {
-      for (const country of ['GB', ABROAD])
+      for (const country of ['GB', ABROAD, 'UK', 'uk', 'XI', 'EL'])
         expect(
           heldAt(['wells-fargo-active-cash'], country).protections,
         ).toEqual([
@@ -5281,6 +5294,62 @@ describe('#46 cell phone and rental car protections', () => {
       expect(listed('US')).toContain('citi-costco-anywhere-visa')
       expect(listed('FR')).not.toContain('citi-costco-anywhere-visa')
       expect(listed('IE').filter((x) => x.startsWith('wells'))).toEqual([])
+    },
+  )
+
+  goldenTest(
+    "#46p where the bank leaves the country out, one line says the held cards don't cover it, and never for a card whose bank doesn't say so",
+    () => {
+      const said = (cards: string[], country: string) =>
+        heldAt(cards, country).protections.map((p) => p.text)
+      expect(said(['amex-gold', 'amex-platinum'], 'NZ')).toEqual([
+        "Amex Gold and Amex Platinum don't cover rental cars there.",
+      ])
+      expect(said(['chase-freedom-flex', 'citi-double-cash'], 'IT')).toEqual([])
+      expect(
+        said(['wells-fargo-active-cash', 'citi-costco-anywhere-visa'], 'IE'),
+      ).toEqual([
+        "Check the bank's guide before relying on Costco Anywhere Visa by Citi for rental car coverage there.",
+      ])
+      const covered = said(['wells-fargo-active-cash', 'amex-gold'], 'IE')
+      expect(covered).toHaveLength(1)
+      expect(covered[0]).toMatch(/^Amex Gold comes with secondary/)
+      expect(covered[0]).not.toContain("doesn't cover")
+    },
+  )
+
+  goldenTest(
+    '#46q a car rental abroad with no cards and no country lists only cards that leave no place out',
+    () => {
+      const listed = (country: string) =>
+        exploreCards(
+          catalog,
+          {
+            merchant: 'car rental abroad',
+            category: null,
+            amount: null,
+            channel: null,
+            date: DECEMBER,
+            country,
+          },
+          { filters: ALL_PERSONAL_CARDS, memberships: [], valuations: {} },
+        ).protections.flatMap((p) => p.cards.map((c) => c.cardId))
+      expect(listed('US')).toContain('chase-sapphire-preferred')
+      expect(listed('US').filter((id) => !id.startsWith('chase-'))).toEqual([])
+      expect(listed('FR')).toContain('amex-gold')
+    },
+  )
+
+  goldenTest(
+    "#46r Ink Business Preferred, whose page links a guide that doesn't name it, is covered in the U.S. and says to check the guide abroad",
+    () => {
+      const ink = ['chase-ink-business-preferred']
+      expect(heldAt(ink, 'US').protections[0]?.coverage).toBe('primary')
+      for (const country of ['FR', ABROAD])
+        expect(heldAt(ink, country).protections[0]?.check).toBe(ink[0])
+      expect(
+        heldAt(['chase-ink-business-cash'], 'FR').protections[0]?.coverage,
+      ).toBe('primary')
     },
   )
 
@@ -6755,7 +6824,11 @@ describe('#53 a protection says the trade in dollars, and settles an exact tie',
         'Wells Fargo Active Cash wins the tie because it comes with secondary rental car coverage.',
       )
       expect(text).not.toContain('A note for the U.S.')
-      expect(pick('IT')).toEqual(['citi-double-cash', null, ''])
+      expect(pick('IT')).toEqual([
+        'citi-double-cash',
+        null,
+        "Wells Fargo Active Cash doesn't cover rental cars there.",
+      ])
     },
   )
 

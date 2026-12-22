@@ -405,10 +405,11 @@ car_rental:
         in_popup: true
       - url: https://static.chasecdn.com/content/services/structured-document/document.en.pdf/card/benefits-center/product-benefits-guide-pdf/BGC11375_v2.pdf
         quote: 'Coverage is available worldwide.'
+  # No places on file: the guide its page links (BGC11375) names the other Ink
+  # cards but not this one.
   - card: chase-ink-business-preferred
     coverage: primary
     max: 60000
-    geography: worldwide
     note: "That's when you rent for business."
     evidence:
       - url: https://creditcards.chase.com/business-credit-cards/ink/business-preferred
@@ -417,8 +418,6 @@ car_rental:
       - url: https://creditcards.chase.com/business-credit-cards/ink/business-preferred
         quote: 'Coverage is primary when renting for business purposes and provides reimbursement up to $60,000'
         in_popup: true
-      - url: https://static.chasecdn.com/content/services/structured-document/document.en.pdf/card/benefits-center/product-benefits-guide-pdf/BGC11375_v2.pdf
-        quote: 'Coverage is available worldwide.'
   - card: chase-ink-business-unlimited
     coverage: primary
     max: 60000
@@ -579,6 +578,7 @@ car_rental:
     coverage: secondary
     not_in: [IE, IL, JM]
     not_in_part: [GB]
+    note: 'Not for rentals in Ireland, Northern Ireland, Israel or Jamaica.'
     evidence:
       - url: https://creditcards.wellsfargo.com/active-cash-credit-card/
         quote: 'is secondary. In order for coverage to apply, you must pay for all of the cost to rent the car'
@@ -590,6 +590,7 @@ car_rental:
     coverage: secondary
     not_in: [IE, IL, JM]
     not_in_part: [GB]
+    note: 'Not for rentals in Ireland, Northern Ireland, Israel or Jamaica.'
     evidence:
       - url: https://creditcards.wellsfargo.com/autograph-visa-credit-card/
         quote: 'is secondary. In order for coverage to apply, you must pay for all of the cost to rent the car'
@@ -601,6 +602,7 @@ car_rental:
     coverage: secondary
     not_in: [IE, IL, JM]
     not_in_part: [GB]
+    note: 'Not for rentals in Ireland, Northern Ireland, Israel or Jamaica.'
     evidence:
       - url: https://creditcards.wellsfargo.com/autograph-journey-visa-credit-card/
         quote: 'is secondary. In order for coverage to apply, you must pay for all of the cost to rent the car'

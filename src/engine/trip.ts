@@ -32,6 +32,7 @@ import {
 import {
   catalogProtections,
   heldProtections,
+  placesLeftOut,
   type ProtectionNote,
 } from './protections.ts'
 import { ABROAD, recommend } from './recommend.ts'
@@ -159,7 +160,8 @@ export type TripCoverage = {
   cardId: string | null
   cardName: string | null
   coverage: 'primary' | 'secondary' | null
-  terms: string | null // "up to $60,000"
+  // "up to $60,000"; with no country named, the places left out too.
+  terms: string | null
   // Every card: how many have it there.
   count: number | null
   text: string
@@ -782,7 +784,15 @@ function heldCoverage(
       cardId: first?.cardId ?? null,
       cardName: first ? name(first.cardId) : null,
       coverage: first?.coverage ?? null,
-      terms: termsOf(note),
+      terms:
+        [
+          termsOf(note),
+          first && kind === 'car_rental'
+            ? placesLeftOut(catalog, first.cardId, country)
+            : null,
+        ]
+          .filter((x) => x !== null)
+          .join(' · ') || null,
       count: null,
       text: note?.lead ?? TRIP_TEXT.noneOnFile,
       note,

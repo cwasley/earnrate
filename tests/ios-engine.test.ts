@@ -6507,7 +6507,7 @@ describe('answers say what every other surface says', () => {
       ),
     ).toEqual([
       'Wells Fargo Active Cash comes with cell phone protection, up to $600 a claim with a $25 deductible. Pay the monthly bill with it.',
-      "Wells Fargo Active Cash comes with secondary rental car coverage. It pays after your own car insurance. Pay for the whole rental with it and decline the counter's collision waiver.",
+      "Wells Fargo Active Cash comes with secondary rental car coverage. It pays after your own car insurance. Pay for the whole rental with it and decline the counter's collision waiver. Not for rentals in Ireland, Northern Ireland, Israel or Jamaica.",
     ])
   })
 })

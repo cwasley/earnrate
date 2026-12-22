@@ -587,5 +587,8 @@ test("a rental abroad that a card's guide may leave out says to check the guide,
   expect(view.protections.join(' ')).not.toMatch(/declin|comes with/)
   expect(
     compare('Hertz', [active], [active], { country: 'IE' }).view.protections,
-  ).toEqual([])
+  ).toEqual([
+    "Your Wells Fargo Active Cash doesn't cover rental cars there.",
+    "Friend’s Wells Fargo Active Cash doesn't cover rental cars there.",
+  ])
 })

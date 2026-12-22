@@ -401,6 +401,10 @@ export function whoPaysView(
         )
         continue
       }
+      if (protection.cards.length === 0) {
+        protections.push(`${whose} ${protection.text}`)
+        continue
+      }
       const text = protectionText(catalog, protection)
       if (text) protections.push(`${whose} ${text}`)
     }

@@ -10,7 +10,7 @@ export function Protections({ notes }: { notes: ProtectionNote[] }) {
   return (
     <>
       {notes.map((p) => {
-        if (p.check !== undefined)
+        if (p.cards.length === 0)
           return (
             <p class="muted" key={p.text}>
               {p.text}
