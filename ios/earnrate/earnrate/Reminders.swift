@@ -120,7 +120,8 @@ enum ReminderSchedule {
 // reminder opens the card's settings (an annual fee's, its page at whether
 // the fee is worth it), a tapped nudge the store's answer (its I used it,
 // the record sheet there or a place in Watch purchases), a tapped card
-// change What changed, and a tapped announcement its card or page.
+// change What changed, a tapped announcement its card or page, and a tapped
+// deals reminder the sheet to update them.
 // Store nudges start watching here, at every launch, so an arrival that
 // launched the app in the background reaches them; so does the Watch link,
 // for an ask from the Watch.
@@ -159,6 +160,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         let changes = info["changes"] != nil
         let applePay = info["applePay"] != nil
         let watchPurchases = response.notification.request.identifier == Notices.watchPurchasesID
+        let deals = response.notification.request.identifier == DealsReminder.id
         let offer = info["offer"] as? String
         let news = info["news"] as? [String: String]
         let cardId = info["cardId"] as? String
@@ -180,6 +182,8 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
                 AppModel.shared.go(.changes)
             } else if watchPurchases {
                 AppModel.shared.go(.watchPurchases)
+            } else if deals {
+                DealsReminder.opened()
             } else if applePay {
                 AppModel.shared.go(.purchases)
             } else if let offer {
