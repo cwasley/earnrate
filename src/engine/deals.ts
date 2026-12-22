@@ -604,6 +604,70 @@ function toSaved(
 const smaller = (a: number | null, b: number | null) =>
   a === null ? b : b === null ? a : Math.min(a, b)
 
+type Limits = Pick<
+  SavedDeal,
+  'minimum' | 'cap' | 'channel' | 'unclear' | 'ends' | 'endsText' | 'terms'
+>
+
+// Days left are counted from each read, so two can come out a day apart.
+const sameEnd = (a: Ends | null, b: Ends | null) =>
+  a === null ||
+  b === null ||
+  Math.abs(daysBetween(a.date, b.date)) <= (a.counted || b.counted ? 1 : 0)
+
+// Every limit two readings of one deal state. What one leaves out isn't "no
+// limit", and where they contradict each other the deal is unclear.
+const bothLimits = (a: Limits, b: Limits): Limits => ({
+  minimum: Math.max(a.minimum ?? 0, b.minimum ?? 0) || null,
+  cap: smaller(a.cap, b.cap),
+  channel: agree(a.channel, b.channel) ? (a.channel ?? b.channel) : null,
+  unclear:
+    a.unclear ||
+    b.unclear ||
+    !agree(a.minimum, b.minimum) ||
+    !agree(a.cap, b.cap) ||
+    !agree(a.channel, b.channel) ||
+    !sameEnd(a.ends, b.ends),
+  ends: sooner(a.ends, b.ends),
+  endsText: a.endsText ?? b.endsText,
+  terms: a.terms ?? b.terms,
+})
+
+// The limits of `now` with those an earlier reading stated, except an end that
+// had passed when `now` was read. A page's new end takes the place of its last
+// one; on an unclear deal that could be the other page's, so the sooner stays.
+function limitsAfter(now: SavedDeal, before: SavedDeal): Limits {
+  const samePage = now.page === before.page && !before.unclear
+  const over = before.ends !== null && before.ends.date < now.seen
+  return bothLimits(now, {
+    ...before,
+    ends: over || (samePage && now.ends !== null) ? null : before.ends,
+    endsText:
+      samePage && (now.ends !== null || now.endsText !== null)
+        ? null
+        : before.endsText,
+  })
+}
+
+// Two of a share's deals can both be the one deal saved from the other page.
+function byKey(deals: SavedDeal[]): SavedDeal[] {
+  const one = new Map<string, SavedDeal>()
+  for (const d of deals) {
+    const had = one.get(d.key)
+    one.set(
+      d.key,
+      had === undefined
+        ? d
+        : {
+            ...had,
+            ...bothLimits(had, d),
+            pageAdded: had.pageAdded === d.pageAdded ? had.pageAdded : null,
+          },
+    )
+  }
+  return [...one.values()]
+}
+
 // A page can list one deal in several places. Where they differ, the reading
 // that promises least. `split` holds the ones some copies call added and some
 // not.
@@ -632,9 +696,10 @@ function collapse(deals: SavedDeal[]) {
   return { single, split }
 }
 
-// The saved deal that one on the same page only adds terms to. Null unless
-// it's the one deal for that much at that store both times.
-function withoutTerms(
+// The saved deal from the same page that one only adds terms to, or leaves
+// terms out of. Null unless it's the one deal for that much at that store both
+// times.
+function exceptTerms(
   deal: SavedDeal,
   saved: SavedDeal[],
   incoming: SavedDeal[],
@@ -646,15 +711,18 @@ function withoutTerms(
   const [had, ...more] = saved.filter(alike)
   const adds = <T>(before: T | null, now: T | null) =>
     before === null || before === now
+  const addsTerms = (before: SavedDeal, now: SavedDeal) =>
+    (before.terms === null ||
+      plain(now.terms ?? '').includes(plain(before.terms))) &&
+    adds(before.minimum, now.minimum) &&
+    adds(before.cap, now.cap) &&
+    adds(before.channel, now.channel)
   return had !== undefined &&
     more.length === 0 &&
     incoming.filter(alike).length === 1 &&
-    (had.terms === null ||
-      plain(deal.terms ?? '').includes(plain(had.terms))) &&
-    adds(had.minimum, deal.minimum) &&
-    adds(had.cap, deal.cap) &&
-    adds(had.channel, deal.channel) &&
-    adds(had.ends?.date ?? null, deal.ends?.date ?? null)
+    ((addsTerms(had, deal) &&
+      adds(had.ends?.date ?? null, deal.ends?.date ?? null)) ||
+      addsTerms(deal, had))
     ? had
     : null
 }
@@ -718,23 +786,32 @@ export function mergeDeals(
     const same = mine.filter(
       (d) => d.key === deal.key || (d.page !== page && sameDeal(d, deal)),
     )
-    const bare = same.some((d) => d.page === page)
+    const other = same.some((d) => d.page === page)
       ? null
-      : withoutTerms(deal, mine, incoming)
-    const before = bare === null ? same : [...same, bare]
-    if (before.some((d) => d.seen > readOn)) return []
+      : exceptTerms(deal, mine, incoming)
+    const before = other === null ? same : [...same, other]
+    const newer = before.filter((d) => d.seen > readOn)
+    if (newer.length > 0) {
+      for (const d of newer) replaced.add(d)
+      return newer.map((d) => ({ ...d, ...limitsAfter(d, deal) }))
+    }
+    const limits = before
+      .map((d) => limitsAfter(deal, d))
+      .reduce(bothLimits, bothLimits(deal, deal))
     // The offers page previews a few added deals, without their terms.
-    const listed = before.find((d) => d.page === 'added')
+    const [listed, ...more] = before.filter((d) => d.page === 'added')
     if (page === 'offers' && deal.pageAdded !== false) {
       if (listed) {
-        replaced.add(listed)
+        for (const d of [listed, ...more]) replaced.add(d)
         return [
           {
             ...listed,
+            ...limitsAfter(deal, listed),
+            terms: listed.terms ?? deal.terms,
             seen: readOn,
-            ends: endsAfter(deal, listed, readOn),
             pageAdded: split.has(deal.key) ? null : listed.pageAdded,
           },
+          ...more.map((d) => ({ ...d, ...limitsAfter(d, deal) })),
         ]
       }
       if (
@@ -751,10 +828,7 @@ export function mergeDeals(
     return [
       {
         ...deal,
-        ends: before.reduce(
-          (ends, d) => ends ?? endsAfter(deal, d, readOn),
-          deal.ends,
-        ),
+        ...limits,
         pageAdded:
           deal.pageAdded ??
           (!split.has(deal.key) && before.some((d) => d.pageAdded === true)
@@ -783,7 +857,7 @@ export function mergeDeals(
     ok: true,
     deals: {
       format: DEALS_FORMAT,
-      deals: [...new Map(deals.map((d) => [d.key, d])).values()],
+      deals: byKey(deals),
       reads: [
         ...file.reads.filter((r) => r.cardId !== cardId || r.page !== page),
         { bank, cardId, page, day: readOn, full, saved: kinds, pageSays },
@@ -794,11 +868,6 @@ export function mergeDeals(
     full,
   }
 }
-
-// A read that leaves out an end date doesn't take back one still ahead.
-const endsAfter = (deal: SavedDeal, before: SavedDeal, readOn: string) =>
-  deal.ends ??
-  (before.ends !== null && before.ends.date >= readOn ? before.ends : null)
 
 export type DealEdit = 'added' | 'not-added' | 'hide' | 'show'
 

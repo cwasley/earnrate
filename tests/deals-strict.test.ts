@@ -8,7 +8,7 @@ import {
   useCatalog,
 } from '../ios/engine/entry.ts'
 import { loadCatalog } from '../src/data/load.ts'
-import { NO_DEALS, type DealsFile } from '../src/engine/deals.ts'
+import { isAdded, NO_DEALS, type DealsFile } from '../src/engine/deals.ts'
 import {
   AMEX,
   CHASE,
@@ -293,6 +293,201 @@ describe('a share saved days after it was read', () => {
         ),
       ).toEqual(['Harbor Drug', 'Best Buy'])
     })
+  })
+})
+
+// Shares of the card's two pages, saved in the order given.
+type Read = { page?: string; readOn?: string; status?: string }
+const saveAll = (
+  reads: [SharedDeal[], Read?][],
+  today = TODAY,
+): ReturnType<typeof saveDeals> =>
+  reads.reduce<ReturnType<typeof saveDeals>>(
+    (before, [deals, { readOn = today, ...more } = {}]) => {
+      if (!before.ok) throw new Error(before.reason)
+      return saveDeals({
+        deals: before.deals,
+        share: share('amex', deals, more),
+        cardId: AMEX,
+        wallet: WALLET,
+        readOn,
+        today,
+      })
+    },
+    { ok: true, deals: NO_DEALS, saved: 0, pageSays: null, full: true },
+  )
+const savedAll = (...args: Parameters<typeof saveAll>): DealsFile => {
+  const result = saveAll(...args)
+  if (!result.ok) throw new Error(result.reason)
+  return result.deals
+}
+const inStore = (deals: DealsFile, spend = 60, today = TODAY) =>
+  ask(`Best Buy $${String(spend)}`, deals, { channel: 'in_store', today })?.lead
+    ?.figure ?? null
+
+describe("one deal on a card's two pages keeps every limit", () => {
+  const ADDED: Read = { page: 'added' }
+  const bare = (more: Partial<SharedDeal> = {}) =>
+    deal('Best Buy', 'Spend $50, get $10 back', { added: true, ...more })
+  const offer = (terms: string | null, more: Partial<SharedDeal> = {}) =>
+    deal('Best Buy', '$10 back', { terms, added: null, ...more })
+  const orders = (offers: SharedDeal[], added: SharedDeal[], today = TODAY) => [
+    savedAll([[offers], [added, ADDED]], today),
+    savedAll([[added, ADDED], [offers]], today),
+  ]
+
+  test('with no limits on either page it leads', () => {
+    for (const deals of orders([offer('Spend $50 or more')], [bare()])) {
+      expect(deals.deals).toHaveLength(1)
+      expect(inStore(deals)).toBe('$10 back')
+    }
+  })
+
+  test.each<[string, Partial<DealsFile['deals'][number]>]>([
+    ['Spend $50 or more. Online only.', { channel: 'online', unclear: false }],
+    ['Spend $50 or more. Excludes gift cards.', { unclear: true }],
+  ])('%s', (terms, kept) => {
+    for (const deals of orders([offer(terms)], [bare()])) {
+      expect(deals.deals).toHaveLength(1)
+      expect(deals.deals[0]).toMatchObject({ minimum: 50, terms, ...kept })
+      expect(deals.deals.every(isAdded)).toBe(true)
+      expect(inStore(deals)).toBeNull()
+    }
+  })
+
+  test('also when either page is read again without its terms', () => {
+    const online = offer('Spend $50 or more. Online only.')
+    for (const again of [
+      [[bare()], ADDED],
+      [[bare({ added: null })], {}],
+    ] as [SharedDeal[], Read][])
+      for (const reads of [
+        [[[online]], [[bare()], ADDED], again],
+        [[[bare()], ADDED], [[online]], again],
+      ] as [SharedDeal[], Read?][][]) {
+        const deals = savedAll(reads)
+        expect(deals.deals).toHaveLength(1)
+        expect(inStore(deals)).toBeNull()
+      }
+  })
+
+  test('and when one page is read twice, the second time without terms', () => {
+    for (const status of ['full', 'partial']) {
+      const deals = savedAll([
+        [[bare({ terms: 'Online only.' })]],
+        [[bare()], { status }],
+      ])
+      expect(deals.deals).toMatchObject([{ channel: 'online' }])
+      expect(inStore(deals)).toBeNull()
+    }
+  })
+
+  test('whichever share is saved first', () => {
+    const online = offer('Spend $50 or more. Online only.')
+    const deals = savedAll([
+      [[bare()], { ...ADDED, readOn: '2026-12-20' }],
+      [[online], { readOn: '2026-12-12' }],
+    ])
+    expect(deals.deals).toMatchObject([
+      { channel: 'online', pageAdded: true, seen: '2026-12-20' },
+    ])
+    expect(inStore(deals)).toBeNull()
+  })
+
+  test('a minimum, a cap and an end only one page gives', () => {
+    const percent = (terms: string | null, more: Partial<SharedDeal> = {}) =>
+      deal('Best Buy', '10% back', { terms, added: null, ...more })
+    for (const deals of [
+      ...orders(
+        [percent('Spend $50 or more', { ends: 'Expires 1/5/27' })],
+        [percent('Up to $25 back', { added: true })],
+      ),
+      ...orders(
+        [percent('Up to $25 back')],
+        [percent('Spend $50 or more', { added: true, ends: 'Expires 1/5/27' })],
+      ),
+    ])
+      expect(deals.deals).toMatchObject([
+        {
+          minimum: 50,
+          cap: 25,
+          unclear: false,
+          ends: { date: '2027-01-05' },
+        },
+      ])
+    for (const deals of orders(
+      [offer('Spend $50 or more', { ends: 'While supplies last' })],
+      [bare()],
+    ))
+      expect(inStore(deals)).toBeNull()
+  })
+
+  test('two that contradict each other are unclear, at the lesser of each', () => {
+    const percent = (cap: number, ends: string, added: boolean | null) =>
+      deal('Best Buy', '10% back', {
+        terms: `Spend $50 or more, up to $${String(cap)} back`,
+        ends,
+        added,
+      })
+    for (const deals of [
+      ...orders(
+        [percent(20, 'Expires 1/30/27', null)],
+        [percent(30, 'Expires 1/30/27', true)],
+      ),
+      ...orders(
+        [percent(20, 'Expires 1/30/27', null)],
+        [percent(20, 'Expires 2/28/27', true)],
+      ),
+    ]) {
+      expect(deals.deals).toMatchObject([
+        { cap: 20, unclear: true, ends: { date: '2027-01-30' } },
+      ])
+      expect(inStore(deals, 200)).toBeNull()
+    }
+    // The added page's one could be either of these.
+    for (const deals of orders(
+      [
+        offer('Spend $50 or more. Online only.'),
+        offer('Spend $50 or more. In store only.'),
+      ],
+      [bare()],
+    )) {
+      expect(deals.deals).toMatchObject([{ unclear: true, channel: null }])
+      expect(inStore(deals)).toBeNull()
+    }
+  })
+
+  test('the same shares again change nothing', () => {
+    const reads: [SharedDeal[], Read?][] = [
+      [[offer('Spend $50 or more. Online only.', { ends: 'Expires 1/5/27' })]],
+      [[bare({ ends: 'Expires 1/30/27' })], ADDED],
+    ]
+    for (const order of [reads, reads.toReversed()]) {
+      const once = savedAll(order)
+      for (const more of reads)
+        expect(savedAll([...order, more]).deals).toEqual(once.deals)
+    }
+  })
+
+  test('days left, counted a day apart, are one end', () => {
+    for (const deals of orders(
+      [offer('Spend $50 or more', { ends: '9 days left' })],
+      [bare({ ends: 'Expires 12/31/26' })],
+    ))
+      expect(deals.deals).toMatchObject([
+        { unclear: false, ends: { date: '2026-12-30' } },
+      ])
+  })
+
+  test('a later read of the same page can still extend a deal', () => {
+    const deals = savedAll([
+      [[bare({ ends: 'Expires 12/23/26' })], { readOn: '2026-12-10' }],
+      [[bare({ ends: 'Expires 1/30/27' })]],
+    ])
+    expect(deals.deals).toMatchObject([
+      { unclear: false, ends: { date: '2027-01-30' } },
+    ])
+    expect(inStore(deals)).toBe('$10 back')
   })
 })
 
