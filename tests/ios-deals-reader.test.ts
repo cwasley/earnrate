@@ -15,7 +15,10 @@ const SHARED = path.join(import.meta.dirname, '../ios/earnrate/DealsShared')
 const PAGES = readdirSync(path.join(import.meta.dirname, 'fixtures/deals'))
   .filter((f) => f.endsWith('.html'))
   .sort()
-const swiftFiles = readdirSync(SHARED).filter((f) => f.endsWith('.swift'))
+// DealsInbox.swift isn't a reader: tests/ios-deals-share.test.ts has it.
+const swiftFiles = readdirSync(SHARED).filter(
+  (f) => f.endsWith('.swift') && f !== 'DealsInbox.swift',
+)
 
 // Made up, and planted in the pages: none may come out the other end.
 const PLANTED = /918273645546|4821|4000|5678|9010|hunter|jordan\.sample/i

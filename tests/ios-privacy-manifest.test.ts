@@ -16,16 +16,22 @@ const REQUIRED_REASON = {
   NSPrivacyAccessedAPICategoryActiveKeyboards: /activeInputModes/,
 }
 
-// Each target's own folder and the one both compile (project.xcproj).
+// Each target's own folder and the shared ones it compiles, whole or in part
+// (project.xcproj).
 const TARGETS = [
   {
     name: 'earnrate',
-    folders: ['earnrate', 'Shared', 'WatchShared'],
+    folders: ['earnrate', 'Shared', 'DealsShared', 'WatchShared'],
     reasons: ['CA92.1'],
   },
   {
     name: 'earnrateWidgets',
     folders: ['earnrateWidgets', 'Shared'],
+    reasons: [],
+  },
+  {
+    name: 'earnrateDeals',
+    folders: ['earnrateDeals', 'DealsShared', 'Shared'],
     reasons: [],
   },
   { name: 'Watch', folders: ['Watch', 'WatchShared'], reasons: [] },
