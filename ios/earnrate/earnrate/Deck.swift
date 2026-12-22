@@ -311,6 +311,138 @@ struct CardFan: View {
     }
 }
 
+// The top of My wallet: the stack, then its buttons. With the Deals block
+// under it (`short`), four cards or more take less room, and "2 more cards"
+// shares a row with the card page; three or fewer never change.
+struct WalletStack: View {
+    let home: WalletHome
+    let short: Bool
+    let open: (String, SettingsFocus?) -> Void
+    let page: (String) -> Void
+    let remove: (CardRow) -> Void
+    @Binding var all: Bool
+    @Binding var front: String?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var frontCard: WalletHome.Held? {
+        home.cards.first { $0.id == front } ?? home.cards.first
+    }
+
+    var body: some View {
+        let short = short && home.cards.count >= 4
+        VStack(spacing: 6) {
+            WalletDeck(
+                cards: home.cards,
+                limit: all ? nil : home.deckShown,
+                short: short,
+                open: { open($0.card.id, nil) },
+                page: { page($0.id) },
+                remove: remove,
+                front: $front
+            )
+            if !short { more }
+            if let held = frontCard {
+                let shared = short && home.deckMore != nil
+                if !shared || held.hasControls {
+                    FrontControls(
+                        held: held,
+                        cardPage: shared ? nil : home.cardPage,
+                        open: { open(held.card.id, nil) },
+                        renewal: { open(held.card.id, .anniversary) },
+                        page: { page(held.card.id) }
+                    )
+                    .padding(.vertical, 2)
+                }
+                if shared {
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 14) { sharedRow(held) }
+                        VStack(spacing: 8) { sharedRow(held) }
+                    }
+                    .padding(.vertical, 2)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private func sharedRow(_ held: WalletHome.Held) -> some View {
+        more
+        Button(home.cardPage) { page(held.card.id) }
+            .buttonStyle(PlateButtonStyle())
+    }
+
+    @ViewBuilder private var more: some View {
+        if let more = home.deckMore {
+            Button {
+                withAnimation(reduceMotion ? nil : .spring(response: 0.5, dampingFraction: 0.8)) { all.toggle() }
+            } label: {
+                Label(all ? home.deckFewer : more, systemImage: all ? "chevron.up" : "chevron.down")
+                    .labelStyle(.titleAndIcon)
+                    .font(.footnote.weight(.semibold))
+            }
+            .buttonStyle(.borderless)
+            .tint(Color.primary)
+        }
+    }
+}
+
+private extension WalletHome.Held {
+    var hasControls: Bool { note != nil || ask || renewal != nil }
+}
+
+// Under the deck: what the front card is waiting for, the ask for its
+// renewal date, and its page. (A tap on the card itself opens its settings.)
+// Bonus progress is a long line, so with the renewal ask it takes its own
+// row and the two short buttons share the next.
+private struct FrontControls: View {
+    @Environment(\.dynamicTypeSize) private var size
+    let held: WalletHome.Held
+    let cardPage: String? // nil where the card page's button is elsewhere
+    let open: () -> Void
+    let renewal: () -> Void
+    let page: () -> Void
+
+    private var split: Bool { held.note != nil && held.renewal != nil }
+
+    var body: some View {
+        VStack(spacing: 8) {
+            if split { main }
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) { rest }
+                VStack(spacing: 8) { rest }
+            }
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    @ViewBuilder private var main: some View {
+        if let note = held.note {
+            // The bonus line is wider than the deck: one line, shrunk to
+            // fit, up to XL; from XXL it wraps instead.
+            Button(action: open) {
+                Text(note)
+                    .lineLimit(size >= .xxLarge ? nil : 1)
+                    .minimumScaleFactor(size >= .xxLarge ? 1 : 0.5)
+            }
+            .buttonStyle(AccentButtonStyle())
+        } else if held.ask {
+            Button(held.action, action: open)
+                .buttonStyle(AccentButtonStyle())
+        }
+    }
+
+    @ViewBuilder private var rest: some View {
+        if !split { main }
+        if let ask = held.renewal {
+            Button(ask, action: renewal)
+                .buttonStyle(PlateButtonStyle())
+        }
+        if let cardPage {
+            Button(cardPage, action: page)
+                .buttonStyle(PlateButtonStyle())
+        }
+    }
+}
+
 // My wallet's cards as a stack, like Apple Wallet: the front card whole,
 // the others' top edges above it with their names. A tap brings one to the
 // front; a tap on the front card opens its settings. VoiceOver gets each
@@ -320,6 +452,8 @@ struct WalletDeck: View {
     let cards: [WalletHome.Held]
     // At most this many stacked: the front card and the next ones.
     var limit: Int?
+    // Smaller cards, closer together, to leave room for what's under them.
+    var short = false
     let open: (WalletHome.Held) -> Void
     let page: (CardRow) -> Void
     let remove: (CardRow) -> Void
@@ -342,10 +476,10 @@ struct WalletDeck: View {
     }
 
     var body: some View {
-        let cardWidth = min(width - 40, 320)
+        let cardWidth = min(width - 40, 320) * (short ? 0.875 : 1)
         let cardHeight = (cardWidth * 54 / 86).rounded()
         let stack = order
-        let band = min(scaledBand, cardHeight * 0.22, stack.count > 6 ? 30 : .infinity)
+        let band = min(scaledBand, cardHeight * 0.22, short || stack.count > 6 ? 30 : .infinity)
         Color.clear
             .frame(height: band * CGFloat(max(stack.count - 1, 0)) + cardHeight)
             .measuredWidth($width)

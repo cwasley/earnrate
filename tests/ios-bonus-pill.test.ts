@@ -5,7 +5,7 @@ import { ROOT } from './helpers.ts'
 
 test('the bonus pill under the front card keeps to one line up to the extra large text size and wraps from XXL up', async () => {
   const source = await readFile(
-    path.join(ROOT, 'ios/earnrate/earnrate/WalletTab.swift'),
+    path.join(ROOT, 'ios/earnrate/earnrate/Deck.swift'),
     'utf8',
   )
   const controls = source.slice(source.indexOf('private struct FrontControls'))
