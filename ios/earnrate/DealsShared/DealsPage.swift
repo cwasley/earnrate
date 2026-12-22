@@ -114,7 +114,7 @@ nonisolated struct BankRules: Sendable {
 nonisolated protocol BankReader {
     static var rules: BankRules { get }
     // Nil unless the box itself says so.
-    static func added(_ box: BoxText) -> Bool?
+    static func added(_ box: BoxStatus) -> Bool?
 }
 
 nonisolated enum DealsReader {
