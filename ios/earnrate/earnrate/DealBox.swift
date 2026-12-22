@@ -74,7 +74,7 @@ private struct DealWhole: View {
                 }
                 .accessibilityElement(children: .combine)
             }
-            DealTerms(row: row)
+            DealBankWords(row: row)
             DealButtons(row: row, edit: edit)
         }
     }
@@ -117,7 +117,7 @@ private struct DealLine: View {
             if open {
                 DealFacts(row: row)
                     .accessibilityElement(children: .combine)
-                DealTerms(row: row)
+                DealBankWords(row: row)
                 DealButtons(row: row, edit: edit)
             }
         }
@@ -151,7 +151,7 @@ private struct DealFacts: View {
 
 // The bank's own words, where earnrate can't read all of them. They can run
 // to pages, so a long one opens at a tap.
-private struct DealTerms: View {
+private struct DealBankWords: View {
     let row: AnswerDeals.Row
     @State private var open = DealBox.startsOpen
 
