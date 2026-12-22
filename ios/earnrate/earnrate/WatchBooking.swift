@@ -424,6 +424,18 @@ import Foundation
         var countable = false
 
         var id: String { event }
+
+        // Its card isn't in My wallet, so confirming can't book it until the
+        // card is back. A reason confirming can't settle either way stays the
+        // one to show. `held` is nil while the wallet isn't known.
+        func cardRemoved(held: Set<String>?) -> Bool {
+            guard let held, let cardId, !held.contains(cardId) else { return false }
+            return switch kind {
+            case .estimate: true
+            case .held(let reason): WatchBooking.countable.contains(reason)
+            case .match, .expired: false
+            }
+        }
     }
 
     // What waits on the person, newest first: estimates, purchases held for

@@ -411,17 +411,18 @@ struct DollarField: View {
 
 // The alert for a change the engine refused, with its reason.
 extension View {
-    func refusalAlert(_ refusal: Binding<String?>) -> some View {
-        modifier(RefusalAlert(refusal: refusal))
+    func refusalAlert(_ refusal: Binding<String?>, title: String? = nil) -> some View {
+        modifier(RefusalAlert(refusal: refusal, title: title))
     }
 }
 
 private struct RefusalAlert: ViewModifier {
     @Environment(AppModel.self) private var model
     @Binding var refusal: String?
+    let title: String?
 
     func body(content: Content) -> some View {
-        content.alert(model.home?.failed.change ?? "", isPresented: Binding(get: { refusal != nil }, set: { if !$0 { refusal = nil } })) {
+        content.alert(title ?? model.home?.failed.change ?? "", isPresented: Binding(get: { refusal != nil }, set: { if !$0 { refusal = nil } })) {
             Button("OK", role: .cancel) {}
         } message: {
             Text(refusal ?? "")
