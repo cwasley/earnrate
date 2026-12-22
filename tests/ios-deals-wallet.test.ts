@@ -321,6 +321,23 @@ describe('the update sheet', () => {
     expect(sheet.match(/BankPages\./g)).toHaveLength(1)
   })
 
+  test("keeps the round's first day while it's open", () => {
+    const page = between(sheet, 'private struct DealsRoundPage', '\n}\n')
+    expect(page).toContain('@State private var since: String')
+    expect(page).toContain('_since = State(initialValue: today)')
+    expect(page).toMatch(/since: since, today: model\.dealsToday\)/)
+  })
+
+  test('has at most four steps, and the same two last for each bank', () => {
+    const steps = between(sheet, 'private struct DealsSteps', '\n}\n')
+    const [banks = '', last = ''] = steps.split('private func share(from')
+    expect(last.match(/DealsStep\(number/g)).toHaveLength(2)
+    const [chase = '', usbank = ''] = banks.split('case .usbank:')
+    expect(chase).toContain('share(from: 2)')
+    expect(usbank).toContain('share(from: 3)')
+    expect(usbank.match(/DealsStep\(number/g)).toHaveLength(2)
+  })
+
   test('always says where the page is read', () => {
     expect(sheet).toContain(
       '"Read on this iPhone. Nothing is tracked or sent."',
