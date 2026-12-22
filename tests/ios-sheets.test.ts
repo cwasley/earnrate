@@ -130,7 +130,10 @@ describe('one filled button at the bottom', () => {
   })
 
   test("My offer keeps each reward type's own figure", () => {
-    const sheet = block(swift('DayOneOfferView.swift'), 'struct DayOneOfferView')
+    const sheet = block(
+      swift('DayOneOfferView.swift'),
+      'struct DayOneOfferView',
+    )
     expect(sheet).toMatch(
       /\.onChange\(of: draft\.unit\) \{ old, new in\s*\(rewardText, otherRewards\) = Self\.switched\(rewardText, from: old, to: new, others: otherRewards\)/,
     )
