@@ -192,6 +192,6 @@ test('the unknown store lead and question both wrap in the answer header', async
 test('Who pays uses the native title between Share and Done from XXXL up', async () => {
   const who = await swift('earnrate', 'WhoPaysView.swift')
   expect(who).toContain(
-    '.featureTitle(text?.title ?? "", reservedWidth: size >= .xxxLarge ? .infinity : 208)',
+    '.featureTitle(text?.title ?? model.home?.titles.whoPays ?? "", reservedWidth: size >= .xxxLarge ? .infinity : 208)',
   )
 })

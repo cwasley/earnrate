@@ -35,7 +35,7 @@ struct BigPurchaseView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
-        .featureTitle(screen?.title ?? "")
+        .featureTitle(screen?.title ?? model.home?.titles.bigPurchase ?? "")
         .task(id: Key(pick: pick, revision: model.revision, attempt: attempt)) {
             if let ready = model.cachedBigPurchase(pick) {
                 screen = ready

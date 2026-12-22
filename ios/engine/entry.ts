@@ -857,6 +857,20 @@ export type Home = {
   nudge: { text: string; button: string }
   startNote: { yours: string; every: string }
   working: { setups: string } // while the slow answers are worked out
+  // The titles of screens that work out their content as they open: a title
+  // that comes with the content misses the push and pops in after it.
+  titles: {
+    travel: string
+    phone: string
+    rental: string
+    whoPays: string
+    bills: string
+    bigPurchase: string
+    changes: string
+    spending: string
+    dayOne: string
+    dayOnePreview: string
+  }
   held: string // a card in My wallet, marked in lists of every card
   noCards: string
   searchPrompt: string
@@ -1101,6 +1115,18 @@ export function home(request: { ios?: number } = {}): Home {
       every: 'Answers cover every card earnrate knows until you add yours.',
     },
     working: { setups: BEST_SETUPS_WORKING },
+    titles: {
+      travel: TRIP.title,
+      phone: SITUATIONS.phone,
+      rental: SITUATIONS.rental,
+      whoPays: WHO_PAYS_TITLE,
+      bills: BILLS.title,
+      bigPurchase: BIG_PURCHASE.title,
+      changes: WHAT_CHANGED.title,
+      spending: MY_SPENDING.title,
+      dayOne: DAY_ONE.title,
+      dayOnePreview: DAY_ONE.previewTitle,
+    },
     held: ANSWER_LABELS.held,
     noCards: 'No cards yet',
     searchPrompt: 'Store or category',
@@ -2539,6 +2565,8 @@ function preparedAnswer(
 
 const THEM = 'Them'
 
+const WHO_PAYS_TITLE = 'Who pays?'
+
 // The comparison sheet's own words: its title, the search, the quick
 // purchases and the amount chip's keypad, with the kept partner's name and
 // this sheet's friend's where they were given.
@@ -2550,7 +2578,7 @@ export function whoPaysScreen(
   const friendName = personName(request.friend)
   const friend = friendName ? whoseCards(friendName) : 'Their cards'
   return {
-    title: 'Who pays?',
+    title: WHO_PAYS_TITLE,
     done: 'Done',
     back: 'Back',
     search: 'Find a store or category',
@@ -7498,7 +7526,7 @@ export type PlanTile = {
 
 const PLANS = {
   title: 'Plans',
-  whoPays: 'Who pays?',
+  whoPays: WHO_PAYS_TITLE,
   trip: SITUATIONS.abroad,
   phone: SITUATIONS.phone,
   rental: SITUATIONS.rental,

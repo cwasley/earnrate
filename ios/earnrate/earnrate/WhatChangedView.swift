@@ -23,7 +23,7 @@ struct WhatChangedView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
-        .featureTitle(screen?.title ?? "")
+        .featureTitle(screen?.title ?? model.home?.titles.changes ?? "")
         .task(id: "\(model.revision)|\(model.dataVersion)|\(attempt)") {
             do {
                 screen = try await model.whatChanged()

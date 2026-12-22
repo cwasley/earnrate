@@ -36,7 +36,7 @@ struct BillsView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
-        .featureTitle(screen?.title ?? "")
+        .featureTitle(screen?.title ?? model.home?.titles.bills ?? "")
         .onAppear {
             guard !added else { return }
             added = true

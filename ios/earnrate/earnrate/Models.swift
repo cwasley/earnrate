@@ -38,6 +38,21 @@ struct Home: Decodable {
         let setups: String
     }
 
+    // Each screen's title while its content is worked out: one that comes
+    // with the content misses the push and pops in after it.
+    struct Titles: Decodable {
+        let travel: String
+        let phone: String
+        let rental: String
+        let whoPays: String
+        let bills: String
+        let bigPurchase: String
+        let changes: String
+        let spending: String
+        let dayOne: String
+        let dayOnePreview: String
+    }
+
     // A screen's title when the engine couldn't answer it, and the retry.
     struct Failed: Decodable {
         let retry: String
@@ -77,6 +92,7 @@ struct Home: Decodable {
     let nudge: Nudge
     let startNote: StartNote
     let working: Working
+    let titles: Titles
     let held: String
     let noCards: String
     let searchPrompt: String

@@ -83,7 +83,7 @@ struct MySpendingView: View {
             }
         }
         .canvasList()
-        .featureTitle(screen?.title ?? "")
+        .featureTitle(screen?.title ?? model.home?.titles.spending ?? "")
         .onAppear { draft = model.spendingEditorDraft(holding: draft) }
         .task(id: LoadKey(draft: draft?.revision, saved: model.spendingRevision,
                           evidence: model.spendingEvidenceRevision, failed: draft?.saveFailed)) {

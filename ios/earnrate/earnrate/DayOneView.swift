@@ -31,7 +31,7 @@ struct DayOneView: View {
                     .background(Color.canvas.ignoresSafeArea())
             }
         }
-        .featureTitle(screen?.title ?? "")
+        .featureTitle(screen?.title ?? (preview ? model.home?.titles.dayOnePreview : model.home?.titles.dayOne) ?? "")
         .task(id: "\(model.revision)|\(preview)") {
             await load()
             #if DEBUG
